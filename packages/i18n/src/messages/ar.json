@@ -3030,7 +3030,8 @@
       "methods": {
         "cash": "نقدًا",
         "transfer": "تحويل",
-        "check": "شيك"
+        "check": "شيك",
+        "codOffset": "مقاصة من مبالغ الدفع عند الاستلام"
       },
       "columns": {
         "date": "التاريخ",
@@ -3726,7 +3727,8 @@
     "method": {
       "cash": "نقدًا",
       "transfer": "تحويل بنكي",
-      "check": "صك"
+      "check": "صك",
+      "codOffset": "مقاصة من مبالغ الدفع عند الاستلام"
     },
     "ttn": {
       "registered": "الفاتورة مسجّلة على منصة El Fatoora.",

@@ -19,8 +19,8 @@ TeamMember:
     password_set:
       type: boolean
       description: >-
-        False while an invited person has not chosen a password yet (they do it with the reset flow on their phone,
-        `createPasswordReset`).
+        False while the person has no password: an invited person who has not chosen one yet (they do it with the reset flow on their
+        phone, `createPasswordReset`), or a person who signs in with Google only.
     joined_at: { type: string, format: date-time }
 TeamInvite:
   type: object

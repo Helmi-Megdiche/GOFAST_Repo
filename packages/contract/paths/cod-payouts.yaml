@@ -1,0 +1,77 @@
+get:
+  operationId: listCodPayouts
+  summary: List COD payouts
+  description: >-
+    MER4 (PRO-04, FIN-08, EX11, DR30). A merchant sees the payouts of its own company (EX11); the staff of the cahier's row see every
+    company's (DR30: Direction, Opérations, Comptable, Admin). Newest `payout_on` first, then company name; cursor pagination.
+    `company_id` is a staff filter: a merchant who sends it gets 400 VALIDATION_FAILED, reason `staffOnly`. The statement per parcel is
+    `getCodPayout`.
+  tags: [merchants]
+  x-roles: [accountant, merchant, management, operations, admin]
+  x-replay: none
+  x-cahier: cahier
+  parameters:
+    - name: status
+      in: query
+      description: Keeps the payouts in this state.
+      schema: { $ref: "../schemas/cod-payout.yaml#/CodPayoutStatus" }
+    - name: payout_on
+      in: query
+      description: Keeps the payouts of one Tuesday.
+      schema: { type: string, format: date }
+    - name: company_id
+      in: query
+      description: Staff only (`staffOnly` for a merchant). Keeps one company's payouts.
+      schema: { $ref: "../schemas/common.yaml#/ResourceId" }
+    - $ref: "../parameters.yaml#/Cursor"
+    - $ref: "../parameters.yaml#/Limit"
+  responses:
+    "200":
+      description: One page.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/cod-payout.yaml#/CodPayoutList" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }
+post:
+  operationId: createCodPayout
+  summary: Prepare the weekly COD payout of a company
+  description: >-
+    MER4 (FIN-08, R707, R708, D10, DR30). The accountant prepares, on or after the Tuesday `payout_on`, the payout of one company. It
+    takes every parcel of the company's orders that is delivered, whose COD the driver collected (more than 0) and whose cash session was
+    counted by the cashier before `payout_on` in Africa/Tunis (the cash is really at FastGo), and that is on no other payout: a parcel is
+    on one payout only, also under concurrent calls. Fees are deducted (`fees_millimes`, 0 for now, Helmi 21 Dec 2026). When the company's
+    approved contract has `cod_offsets_overdue`, its invoices whose `due_on` is before `payout_on` and that still have a `due_millimes`
+    are taken from what is left, oldest due date first, never more than what is left; each taken amount is a payment of that invoice
+    (source `codPayout`, method `codOffset`, shown on A21 with the others), so the invoice's due and status follow (INV3). A
+    payout whose net is 0 is born `offset`, otherwise `prepared`. The COD is the merchant's money: it makes no invoice, no invoice line
+    and no revenue (R708). One payout per company and Tuesday: a parcel counted later waits for the next Tuesday. Idempotent by key
+    (R202). Refusals, with nothing written: 400 VALIDATION_FAILED `notTuesday`; 404 when the company is unknown; 409 STATE_CONFLICT,
+    reason `tooEarly` (the Tuesday is after today), `alreadyPrepared` (the company already has a payout for that Tuesday) or
+    `nothingToPay` (no parcel to pay); 409 KEY_REUSED when the key was used with other content. One company per call: the back office
+    loops over the companies to prepare a Tuesday (A23 "Préparer les virements").
+  tags: [merchants]
+  x-roles: [accountant]
+  x-replay: key
+  x-cahier: cahier
+  parameters:
+    - $ref: "../parameters.yaml#/IdempotencyKey"
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema: { $ref: "../schemas/cod-payout.yaml#/CodPayoutCreate" }
+  responses:
+    "201":
+      description: The payout with its statement. A replay with the same key and content answers 201 with the same body.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/cod-payout.yaml#/CodPayoutDetail" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "409": { $ref: "../responses/errors.yaml#/StateConflictOrKeyReused" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

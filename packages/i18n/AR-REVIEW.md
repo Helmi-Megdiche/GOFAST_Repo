@@ -137,6 +137,7 @@ native-speaker review before release (CLAUDE.md).
 | `apiPdf.lines.returnFee` | رسوم الإرجاع، الطرد {index} | Frais de retour, colis {index} | [ ] |
 | `apiPdf.method.cash` | نقدًا | Espèces | [ ] |
 | `apiPdf.method.check` | صك | Chèque | [ ] |
+| `apiPdf.method.codOffset` | مقاصة من مبالغ الدفع عند الاستلام | Compensation COD | [ ] |
 | `apiPdf.method.transfer` | تحويل بنكي | Virement | [ ] |
 | `apiPdf.noReference` | بدون مرجع | Sans référence | [ ] |
 | `apiPdf.number` | الرقم | Numéro | [ ] |
@@ -1188,6 +1189,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.payments.loading` | جارٍ تحميل المدفوعات… | Chargement des règlements… | [ ] |
 | `backoffice.payments.methods.cash` | نقدًا | Espèces | [ ] |
 | `backoffice.payments.methods.check` | شيك | Chèque | [ ] |
+| `backoffice.payments.methods.codOffset` | مقاصة من مبالغ الدفع عند الاستلام | Compensation COD | [ ] |
 | `backoffice.payments.methods.transfer` | تحويل | Virement | [ ] |
 | `backoffice.payments.modeAll` | كل الطرق | Tous les modes | [ ] |
 | `backoffice.payments.modeLabel` | الطريقة | Mode | [ ] |

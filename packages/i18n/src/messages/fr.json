@@ -3030,7 +3030,8 @@
       "methods": {
         "cash": "Espèces",
         "transfer": "Virement",
-        "check": "Chèque"
+        "check": "Chèque",
+        "codOffset": "Compensation COD"
       },
       "columns": {
         "date": "Date",
@@ -3726,7 +3727,8 @@
     "method": {
       "cash": "Espèces",
       "transfer": "Virement",
-      "check": "Chèque"
+      "check": "Chèque",
+      "codOffset": "Compensation COD"
     },
     "ttn": {
       "registered": "Facture enregistrée sur El Fatoora.",
