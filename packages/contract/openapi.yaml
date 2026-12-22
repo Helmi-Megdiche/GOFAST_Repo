@@ -281,6 +281,8 @@ paths:
     $ref: paths/order-imports.yaml
   /v1/order-imports/{id}:
     $ref: paths/order-import.yaml
+  /v1/parcel-labels:
+    $ref: paths/parcel-labels.yaml
 components:
   schemas:
     # LIVE1: the frames of the WebSocket at /v1/live. Not an HTTP route, so not under `paths`; the protocol is in live.md.
