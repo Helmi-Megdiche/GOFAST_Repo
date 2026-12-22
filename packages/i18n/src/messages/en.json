@@ -2937,7 +2937,8 @@
         "all": "All",
         "unpaid": "Unpaid",
         "paid": "Paid",
-        "credit": "Credit notes"
+        "credit": "Credit notes",
+        "draft": "Drafts"
       },
       "numberLabel": "Invoice number",
       "numberHint": "Exact number, in the format FAC-YYYY-NNNNNNN.",
@@ -3030,7 +3031,9 @@
           "reference": "TTN identifier",
           "acceptedOn": "Accepted on"
         },
-        "buyerName": "Name"
+        "buyerName": "Name",
+        "period": "Billed month",
+        "dueOn": "Due date"
       },
       "creditNotes": {
         "title": "Credit notes",
@@ -3084,6 +3087,72 @@
       "pdf": {
         "label": "PDF",
         "of": "PDF {number}"
+      },
+      "drafts": {
+        "caption": "Monthly invoice drafts",
+        "loading": "Loading the drafts…",
+        "error": "The drafts could not be loaded.",
+        "empty": "No draft to issue.",
+        "columns": {
+          "merchant": "Merchant",
+          "month": "Month",
+          "orders": "Orders",
+          "total": "Total incl. tax",
+          "state": "Status"
+        },
+        "status": {
+          "running": "Month in progress",
+          "toIssue": "To be issued",
+          "issued": "Issued"
+        },
+        "openOf": "Open the draft of {name}, {month}",
+        "back": "Drafts",
+        "detailLoading": "Loading the draft…",
+        "detailError": "The draft could not be loaded.",
+        "notFoundTitle": "Draft not found",
+        "notFoundText": "This draft does not exist, or you cannot see it.",
+        "summary": "Draft",
+        "orderCount": "Number of orders",
+        "updatedAt": "Last update",
+        "notOver": "The invoice can be issued once the month is over (Tunis time).",
+        "issuedNote": "This draft has been issued. <link>See the invoice</link>",
+        "issue": "Issue the invoice",
+        "issueText": "Invoice of <name></name>, <month></month>: <amount></amount>.",
+        "action": "Issue the monthly invoices",
+        "actionCount": "Issue the monthly invoices ({count})",
+        "title": "Issue the monthly invoices",
+        "listLoading": "Loading the list…",
+        "listError": "Could not load the list.",
+        "nothing": "No invoice to issue.",
+        "list": "Invoices to issue",
+        "total": "Total",
+        "warning": "An issued invoice can no longer be changed: it is corrected with a credit note.",
+        "missingBoth": "VAT and stamp not given: [TVA], [TIMBRE].",
+        "missingVat": "VAT not given: [TVA].",
+        "missingStamp": "Stamp not given: [TIMBRE].",
+        "cancel": "Cancel",
+        "close": "Close",
+        "confirm": "Issue",
+        "sending": "Sending…",
+        "progress": "Issuing: <n>{done}</n> of <n>{of}</n>",
+        "issued": "Issued: <n>{count}</n>",
+        "skipped": "Already issued: <n>{count}</n>",
+        "failed": "Failed: <n>{count}</n>",
+        "retry": "Retry the failed ones",
+        "errors": {
+          "alreadyIssued": "This invoice has already been issued.",
+          "periodOpen": "The month is not over yet.",
+          "noContract": "This merchant never had an approved contract.",
+          "noBuyer": "This merchant has no member to bill.",
+          "busy": "The service is busy. Try again in a moment.",
+          "keyReused": "This request was already sent with other content. Reload the page.",
+          "forbidden": "Your role is not allowed to do this.",
+          "notFound": "This draft was not found. Reload the page.",
+          "stale": "The state changed in the meantime. Reload the page.",
+          "invalid": "The information sent is not valid.",
+          "unavailable": "The service does not answer. Try again.",
+          "changed": "The draft has changed since it was shown. Check it before you issue it."
+        }
       }
     },
     "payments": {

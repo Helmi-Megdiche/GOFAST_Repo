@@ -313,7 +313,11 @@ export const ROWS: Row[] = [
     operations: [],
     blockedBy: `change a ceiling, a rate or an accounting right: ${BO}`,
   },
-  { id: "DR35", letters: { Dir: "V", Adm: "V" }, operations: [], blockedBy: `audit log: ${BO}` },
+  {
+    id: "DR35",
+    letters: { Dir: "V", Adm: "V" },
+    operations: [read("listAuditEvents"), read("getAuditIntegrity")],
+  },
   {
     id: "DR36",
     letters: { Dir: "V", RH: "G" },

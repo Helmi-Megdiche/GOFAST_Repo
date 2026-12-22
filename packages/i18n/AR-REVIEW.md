@@ -906,6 +906,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.invoices.detail.columns.label` | الخدمة | Prestation | [ ] |
 | `backoffice.invoices.detail.columns.net` | المبلغ دون أداءات | Montant HT | [ ] |
 | `backoffice.invoices.detail.columns.tracking` | الطرد | Colis | [ ] |
+| `backoffice.invoices.detail.dueOn` | تاريخ الاستحقاق | Échéance | [ ] |
 | `backoffice.invoices.detail.elFatoora.acceptedOn` | تاريخ القبول | Acceptée le | [ ] |
 | `backoffice.invoices.detail.elFatoora.reference` | معرّف TTN | Identifiant TTN | [ ] |
 | `backoffice.invoices.detail.elFatoora.status.accepted` | مقبولة | Acceptée | [ ] |
@@ -925,6 +926,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.invoices.detail.none` | غير مذكور | Non renseigné | [ ] |
 | `backoffice.invoices.detail.notFoundText` | هذه الفاتورة غير موجودة أو لا يمكنك الاطلاع عليها. | Cette facture n'existe pas ou vous n'y avez pas accès. | [ ] |
 | `backoffice.invoices.detail.notFoundTitle` | الفاتورة غير موجودة | Facture introuvable | [ ] |
+| `backoffice.invoices.detail.period` | الشهر المفوتر | Mois facturé | [ ] |
 | `backoffice.invoices.detail.placeholders.stamp` | [TIMBRE] | [TIMBRE] | [ ] |
 | `backoffice.invoices.detail.placeholders.vat` | [TVA] | [TVA] | [ ] |
 | `backoffice.invoices.detail.services.express` | سريع | Express | [ ] |
@@ -936,6 +938,64 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.invoices.detail.totals.stamp` | الطابع الجبائي | Timbre | [ ] |
 | `backoffice.invoices.detail.totals.total` | المجموع مع الأداءات | Total TTC | [ ] |
 | `backoffice.invoices.detail.totals.vat` | الأداء على القيمة المضافة | TVA | [ ] |
+| `backoffice.invoices.drafts.action` | إصدار الفواتير الشهرية | Émettre les factures mensuelles | [ ] |
+| `backoffice.invoices.drafts.actionCount` | إصدار الفواتير الشهرية ({count}) | Émettre les factures mensuelles ({count}) | [ ] |
+| `backoffice.invoices.drafts.back` | المسودات | Brouillons | [ ] |
+| `backoffice.invoices.drafts.cancel` | إلغاء | Annuler | [ ] |
+| `backoffice.invoices.drafts.caption` | مسودات الفواتير الشهرية | Brouillons de factures mensuelles | [ ] |
+| `backoffice.invoices.drafts.close` | إغلاق | Fermer | [ ] |
+| `backoffice.invoices.drafts.columns.merchant` | التاجر | Commerçant | [ ] |
+| `backoffice.invoices.drafts.columns.month` | الشهر | Mois | [ ] |
+| `backoffice.invoices.drafts.columns.orders` | الطلبيات | Commandes | [ ] |
+| `backoffice.invoices.drafts.columns.state` | الحالة | État | [ ] |
+| `backoffice.invoices.drafts.columns.total` | المبلغ مع الأداءات | Montant TTC | [ ] |
+| `backoffice.invoices.drafts.confirm` | إصدار | Émettre | [ ] |
+| `backoffice.invoices.drafts.detailError` | تعذّر تحميل المسودة. | Impossible de charger le brouillon. | [ ] |
+| `backoffice.invoices.drafts.detailLoading` | جارٍ تحميل المسودة… | Chargement du brouillon… | [ ] |
+| `backoffice.invoices.drafts.empty` | لا توجد مسودة للإصدار. | Aucun brouillon à émettre. | [ ] |
+| `backoffice.invoices.drafts.error` | تعذّر تحميل المسودات. | Impossible de charger les brouillons. | [ ] |
+| `backoffice.invoices.drafts.errors.alreadyIssued` | سبق إصدار هذه الفاتورة. | Cette facture a déjà été émise. | [ ] |
+| `backoffice.invoices.drafts.errors.busy` | الخدمة مشغولة. أعد المحاولة بعد قليل. | Le service est occupé. Réessayez dans un instant. | [ ] |
+| `backoffice.invoices.drafts.errors.changed` | تغيّرت المسودة منذ عرضها. تحقّق منها قبل إصدارها. | Le brouillon a changé depuis son affichage. Vérifiez-le avant de l'émettre. | [ ] |
+| `backoffice.invoices.drafts.errors.forbidden` | دورك لا يخوّل لك تنفيذ هذا الإجراء. | Votre rôle n'a pas le droit d'effectuer cette action. | [ ] |
+| `backoffice.invoices.drafts.errors.invalid` | المعلومات المرسلة غير صالحة. | Les informations envoyées ne sont pas valides. | [ ] |
+| `backoffice.invoices.drafts.errors.keyReused` | سبق إرسال هذا الطلب بمحتوى مختلف. أعد تحميل الصفحة. | Cette demande a déjà été envoyée avec un autre contenu. Rechargez la page. | [ ] |
+| `backoffice.invoices.drafts.errors.noBuyer` | ليس لهذا التاجر أي عضو لفوترته. | Ce commerçant n'a aucun membre à facturer. | [ ] |
+| `backoffice.invoices.drafts.errors.noContract` | لم يكن لهذا التاجر أي عقد معتمد. | Ce commerçant n'a jamais eu de contrat validé. | [ ] |
+| `backoffice.invoices.drafts.errors.notFound` | هذه المسودة غير موجودة. أعد تحميل الصفحة. | Ce brouillon est introuvable. Actualisez la page. | [ ] |
+| `backoffice.invoices.drafts.errors.periodOpen` | لم ينته الشهر بعد. | Le mois n'est pas encore terminé. | [ ] |
+| `backoffice.invoices.drafts.errors.stale` | تغيّرت الحالة في هذه الأثناء. أعد تحميل الصفحة. | L'état a changé entre-temps. Actualisez la page. | [ ] |
+| `backoffice.invoices.drafts.errors.unavailable` | الخدمة لا تستجيب. أعد المحاولة. | Le service ne répond pas. Réessayez. | [ ] |
+| `backoffice.invoices.drafts.failed` | فشلت: <n>{count}</n> | En échec : <n>{count}</n> | [ ] |
+| `backoffice.invoices.drafts.issue` | إصدار الفاتورة | Émettre la facture | [ ] |
+| `backoffice.invoices.drafts.issueText` | فاتورة <name></name>، <month></month>: <amount></amount>. | Facture de <name></name>, <month></month> : <amount></amount>. | [ ] |
+| `backoffice.invoices.drafts.issued` | تم إصدارها: <n>{count}</n> | Émises : <n>{count}</n> | [ ] |
+| `backoffice.invoices.drafts.issuedNote` | صدرت هذه المسودة. <link>عرض الفاتورة</link> | Ce brouillon a été émis. <link>Voir la facture</link> | [ ] |
+| `backoffice.invoices.drafts.list` | الفواتير المطلوب إصدارها | Factures à émettre | [ ] |
+| `backoffice.invoices.drafts.listError` | تعذّر تحميل القائمة. | Impossible de charger la liste. | [ ] |
+| `backoffice.invoices.drafts.listLoading` | جارٍ تحميل القائمة… | Chargement de la liste… | [ ] |
+| `backoffice.invoices.drafts.loading` | جارٍ تحميل المسودات… | Chargement des brouillons… | [ ] |
+| `backoffice.invoices.drafts.missingBoth` | الأداء على القيمة المضافة والطابع الجبائي غير مذكورين: [TVA]، [TIMBRE]. | TVA et timbre non renseignés : [TVA], [TIMBRE]. | [ ] |
+| `backoffice.invoices.drafts.missingStamp` | الطابع الجبائي غير مذكور: [TIMBRE]. | Timbre non renseigné : [TIMBRE]. | [ ] |
+| `backoffice.invoices.drafts.missingVat` | الأداء على القيمة المضافة غير مذكور: [TVA]. | TVA non renseignée : [TVA]. | [ ] |
+| `backoffice.invoices.drafts.notFoundText` | هذه المسودة غير موجودة أو لا يمكنك الاطلاع عليها. | Ce brouillon n'existe pas ou vous n'y avez pas accès. | [ ] |
+| `backoffice.invoices.drafts.notFoundTitle` | المسودة غير موجودة | Brouillon introuvable | [ ] |
+| `backoffice.invoices.drafts.notOver` | يمكن إصدار الفاتورة بعد انتهاء الشهر (بتوقيت تونس). | La facture pourra être émise une fois le mois terminé (heure de Tunis). | [ ] |
+| `backoffice.invoices.drafts.nothing` | لا توجد فاتورة للإصدار. | Aucune facture à émettre. | [ ] |
+| `backoffice.invoices.drafts.openOf` | فتح مسودة {name}، {month} | Ouvrir le brouillon de {name}, {month} | [ ] |
+| `backoffice.invoices.drafts.orderCount` | عدد الطلبيات | Nombre de commandes | [ ] |
+| `backoffice.invoices.drafts.progress` | جارٍ الإصدار: <n>{done}</n> من <n>{of}</n> | Émission : <n>{done}</n> sur <n>{of}</n> | [ ] |
+| `backoffice.invoices.drafts.retry` | إعادة محاولة ما فشل | Réessayer les échecs | [ ] |
+| `backoffice.invoices.drafts.sending` | جارٍ الإرسال… | Envoi… | [ ] |
+| `backoffice.invoices.drafts.skipped` | صادرة من قبل: <n>{count}</n> | Déjà émises : <n>{count}</n> | [ ] |
+| `backoffice.invoices.drafts.status.issued` | صادرة | Émise | [ ] |
+| `backoffice.invoices.drafts.status.running` | الشهر جارٍ | Mois en cours | [ ] |
+| `backoffice.invoices.drafts.status.toIssue` | في انتظار الإصدار | À émettre | [ ] |
+| `backoffice.invoices.drafts.summary` | المسودة | Brouillon | [ ] |
+| `backoffice.invoices.drafts.title` | إصدار الفواتير الشهرية | Émettre les factures mensuelles | [ ] |
+| `backoffice.invoices.drafts.total` | المجموع | Total | [ ] |
+| `backoffice.invoices.drafts.updatedAt` | آخر تحديث | Dernière mise à jour | [ ] |
+| `backoffice.invoices.drafts.warning` | لا يمكن تعديل فاتورة بعد إصدارها: تُصحَّح بإشعار دائن. | Une facture émise ne peut plus être modifiée : on la corrige avec un avoir. | [ ] |
 | `backoffice.invoices.empty` | لا توجد فاتورة تطابق هذه المرشّحات. | Aucune facture ne correspond à ces filtres. | [ ] |
 | `backoffice.invoices.emptyCredit` | لا يوجد إشعار دائن يطابق هذا المرشّح. | Aucun avoir ne correspond à ce filtre. | [ ] |
 | `backoffice.invoices.error` | تعذّر تحميل الفواتير. | Impossible de charger les factures. | [ ] |
@@ -978,6 +1038,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.invoices.title` | الفواتير | Factures | [ ] |
 | `backoffice.invoices.views.all` | الكل | Toutes | [ ] |
 | `backoffice.invoices.views.credit` | إشعارات الدائن | Avoirs | [ ] |
+| `backoffice.invoices.views.draft` | المسودات | Brouillons | [ ] |
 | `backoffice.invoices.views.paid` | المسدَّدة | Réglées | [ ] |
 | `backoffice.invoices.views.unpaid` | غير المسدَّدة | Non réglées | [ ] |
 | `backoffice.invoices.viewsLabel` | العرض | Vue | [ ] |

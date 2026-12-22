@@ -275,9 +275,8 @@
    "name": "Automatic invoice at the end of an order"
   },
   "FIN-02": {
-   "state": "partial",
-   "name": "Monthly grouped invoice for merchants",
-   "note": "API merged (MER2); the back-office screen to issue the monthly invoices is not built"
+   "state": "done",
+   "name": "Monthly grouped invoice for merchants"
   },
   "FIN-03": {
    "state": "partial",
@@ -790,8 +789,11 @@
    "id": "ADM1",
    "group": "admin",
    "title": "Audit log: fingerprint, chain and reading routes",
-   "state": "todo",
-   "prs": []
+   "state": "done",
+   "prs": [
+    392,
+    398
+   ]
   },
   {
    "id": "ADM2",
@@ -846,8 +848,10 @@
    "id": "ADM9",
    "group": "admin",
    "title": "Back office: issue the monthly merchant invoices",
-   "state": "todo",
-   "prs": []
+   "state": "done",
+   "prs": [
+    394
+   ]
   },
   {
    "id": "BOR1",

@@ -6,7 +6,7 @@ import { startWorkerLoops } from "./worker-loops.ts";
 // #139: a worker pass stopped by a database limit leaves one line (job and code); any other failure leaves none,
 // because its message could hold a phone.
 describe("#139: worker passes and the database limits", () => {
-  const passWith = async (code: string, job: "sms" | "cash" | "offers" = "sms") => {
+  const passWith = async (code: string, job: "sms" | "cash" | "offers" | "audit" = "sms") => {
     const failing = {
       withWorker: () =>
         Promise.reject(
@@ -29,6 +29,7 @@ describe("#139: worker passes and the database limits", () => {
         recipientReturnsMs: 600_000,
         liveMs: 1_000_000,
         ttnMs: 1_000_000,
+        auditMs: job === "audit" ? 5 : 1_000_000,
       },
     );
     await new Promise((r) => setTimeout(r, 40));
@@ -52,6 +53,16 @@ describe("#139: worker passes and the database limits", () => {
     const lines = await passWith("55P03", "cash");
     expect(lines.length).toBeGreaterThan(0);
     expect(JSON.parse(lines[0]!)).toEqual({ event: "worker_db_limit", job: "cash", code: "55P03" });
+  });
+
+  it("R805 the sealing of the audit log is a loop named `audit`: a database limit leaves one line with that job", async () => {
+    const lines = await passWith("57014", "audit");
+    expect(lines.length).toBeGreaterThan(0);
+    expect(JSON.parse(lines[0]!)).toEqual({
+      event: "worker_db_limit",
+      job: "audit",
+      code: "57014",
+    });
   });
 
   it("T42 R303 the offer timeouts are a loop named `offers`: a database limit leaves one line with that job", async () => {
@@ -90,6 +101,7 @@ describe("#298 R303: the offers pass logs the orders it skipped", () => {
         recipientReturnsMs: 600_000,
         liveMs: 1_000_000,
         ttnMs: 1_000_000,
+        auditMs: 1_000_000,
       },
     );
     await new Promise((r) => setTimeout(r, 40));
@@ -138,6 +150,7 @@ describe("LIVE1: the live loop of the worker", () => {
         recipientReturnsMs: 600_000,
         liveMs: 5,
         ttnMs: 1_000_000,
+        auditMs: 1_000_000,
       },
     );
     await new Promise((r) => setTimeout(r, 40));
