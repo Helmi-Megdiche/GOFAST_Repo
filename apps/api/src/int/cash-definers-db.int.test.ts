@@ -182,7 +182,7 @@ describe("core.mission_cash_lines: what a mission collects (RV-15), the offer an
       kind: "delivery",
       parcels: [
         { cod: 1000, status: "handed_over" },
-        { cod: 2000, status: "delivery_failed" },
+        { cod: 2000, status: "at_depot" },
         { cod: 3000, status: "canceled" },
         { status: "handed_over" },
       ],
@@ -260,10 +260,12 @@ describe("core.mission_cash_lines: what a mission collects (RV-15), the offer an
       total: 5000,
       parcels: [
         { cod: 1000, status: "handed_over" },
-        { cod: 2000, status: "delivery_failed" },
+        { cod: 2000, status: "at_depot" },
         { cod: 4000, status: "returned" },
         { cod: 8000, status: "lost" },
         { cod: 16000, status: "canceled" },
+        // #437: a failed parcel stays behind until staff retry it, so the driver who takes this leg never holds its cash
+        { cod: 32000, status: "delivery_failed" },
       ],
     });
     const m = await seedMission(db, o.id, d, { kind: "delivery" });

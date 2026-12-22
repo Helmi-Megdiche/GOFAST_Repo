@@ -1,5 +1,5 @@
 -- #436, #437 (R501, R503, R303, R304, R401, T12, T14, T18, T27, T53): a validated loss ends the delivery mission that has nothing left to
--- deliver, and a delivery that waits is offered to a driver again. Numbered 0095: main's highest is 0094.
+-- deliver, and a delivery that waits is offered to a driver again. Numbered 0097: 0097 is the customer records, 0096 the orders report (#440).
 -- Replaced functions are the latest bodies, changed only for this; each is replaced by its owner (pattern of 0055). Time is `p_at` (RV-08).
 
 do $$

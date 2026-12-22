@@ -316,7 +316,7 @@ describe("definer functions", () => {
       "claim_staff_lock", // BO-12 (0088)
       "claim_staff_view", // BO-12 (0088)
       "close_account",
-      "close_empty_delivery", // #436 (0095): internal, ends a delivery mission with nothing left
+      "close_empty_delivery", // #436 (0097): internal, ends a delivery mission with nothing left
       "company_has_approved_contract", // MER1 (0068): the R104 question of the order path
       "confirm_order",
       "contact_order_id",
@@ -341,7 +341,7 @@ describe("definer functions", () => {
       "decide_pickup_fee", // BOR5 (0094)
       "declare_loss",
       "delivery_code_targets",
-      "delivery_ready_parcels", // R501 R503 (0095)
+      "delivery_ready_parcels", // R501 R503 (0097)
       "dispatch_actor", // GH-293 (0046): the dispatch reads, owned by fastgo_order_writer; the actor check and the waiting set are internal
       "dispatch_counts",
       "dispatch_drivers",
@@ -392,7 +392,7 @@ describe("definer functions", () => {
       "mark_phone_verified",
       "mint_recipient_link", // GH-38 (0053): the tracking SMS worker writes the link, owned by fastgo_order_writer
       "mission_arrived",
-      "mission_cash_recorded_elsewhere", // R607 (0095): owned by fastgo_cash_writer, for the driver reads
+      "mission_cash_recorded_elsewhere", // R607 (0097): owned by fastgo_cash_writer, for the driver reads
       "mission_delivery_failed", // GH-230 (0049)
       "mission_live_driver", // LIVE3 (0061): the trigger of core.missions, writes the driver's live event
       "mission_picked_up",
@@ -407,7 +407,7 @@ describe("definer functions", () => {
       "order_travel_fees", // BOR5 (0094)
       "orders_return_fee", // INV4 (0069): the trigger function of core.orders (the fee snapshot), nobody calls it
       "orders_travel_fee", // BOR5 (0094): the trigger function of core.orders, nobody calls it
-      "parcel_attempts_alert", // R501 (0095): the trigger function
+      "parcel_attempts_alert", // R501 (0097): the trigger function
       "parcel_proof",
       "parcel_proof_images", // GH-230 (0050): the proof without a code
       "parcel_queue", // GH-230 (0049): the staff read of GET /v1/parcels, owned by fastgo_order_writer
@@ -451,10 +451,10 @@ describe("definer functions", () => {
       "set_password",
       "sms_slot_payload", // GH-38 SUI-03 (0057): the sender's SMS, read by the worker
       "sms_tracking_payload",
-      "staff_delivery_code_targets", // #437 (0095): the codes of a delivery assigned by phone
+      "staff_delivery_code_targets", // #437 (0097): the codes of a delivery assigned by phone
       "staff_invitation_open", // ADM5 (0089): owned by fastgo_staff_auth, called by the app
       "staff_invitation_secret", // ADM5 (0089): owned by fastgo_staff_auth, called by the app
-      "staff_make_delivery_codes", // #437 (0095)
+      "staff_make_delivery_codes", // #437 (0097)
       "staff_signed_in", // ADM5 (0089): owned by fastgo_staff_auth, called by the app
       "staff_totp_enrol",
       "staff_totp_failed",
@@ -683,7 +683,7 @@ describe("definer functions", () => {
         "driver_duty_track",
         "record_positions",
       ];
-      // 0095: the one definer of the cash writer in `core`, for the driver reads (driver_missions).
+      // 0097: the one definer of the cash writer in `core`, for the driver reads (driver_missions).
       if (f.proname === "mission_cash_recorded_elsewhere") {
         expect(f, f.proname).toMatchObject({
           owner: "fastgo_cash_writer",
@@ -814,7 +814,7 @@ describe("definer functions", () => {
         "run_confirmation_alerts", // BOR4 (0093): the worker's job, owned by fastgo_order_writer
         "unassign_mission",
         "validate_loss",
-        "close_empty_delivery", // 0095
+        "close_empty_delivery", // 0097
         "delivery_ready_parcels",
         "parcel_attempts_alert",
         "staff_delivery_code_targets",
@@ -848,9 +848,9 @@ describe("definer functions", () => {
           "run_offer_timeouts", // GH-296: the worker only
           "run_confirmation_alerts", // BOR4: the worker only
           "move_parcel_apply", // GH-38 SUI-04: internal, called by move_parcel and recipient_return_parcel only
-          "close_empty_delivery", // 0095: internal, called by validate_loss and move_parcel_apply only
-          "delivery_ready_parcels", // 0095: internal (and the driver writer's definers)
-          "parcel_attempts_alert", // 0095: the trigger function, nobody calls it
+          "close_empty_delivery", // 0097: internal, called by validate_loss and move_parcel_apply only
+          "delivery_ready_parcels", // 0097: internal (and the driver writer's definers)
+          "parcel_attempts_alert", // 0097: the trigger function, nobody calls it
           "orders_return_fee", // INV4 (0069): the trigger function, nobody calls it
           "orders_travel_fee", // BOR5 (0094): the trigger function, nobody calls it
           "recipient_return_candidates", // GH-38 SUI-04: the worker only

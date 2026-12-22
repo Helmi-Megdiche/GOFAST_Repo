@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { MIGRATIONS_DIR, migrate } from "../db/migrate.ts";
 import { startTestDb, type TestDb } from "./harness.ts";
 
-// #436, 0095: a database that already holds delivery missions stuck before the fix (accepted or arrived, nothing in transit), with their
+// #436, 0097: a database that already holds delivery missions stuck before the fix (accepted or arrived, nothing in transit), with their
 // cash not recorded, and codes of parcels already back at the depot. Fake names, fake phones.
 let db: TestDb;
 const q = (text: string, values: unknown[] = []) => db.superClient.query(text, values);
@@ -80,7 +80,7 @@ const cash = async (name: string) =>
 beforeAll(async () => {
   const before = mkdtempSync(join(tmpdir(), "fastgo-mig-"));
   for (const f of readdirSync(MIGRATIONS_DIR))
-    if (f.startsWith("R__") || (/^\d{4}_/.test(f) && f.slice(0, 4) < "0095"))
+    if (f.startsWith("R__") || (/^\d{4}_/.test(f) && f.slice(0, 4) < "0097"))
       cpSync(join(MIGRATIONS_DIR, f), join(before, f));
   db = await startTestDb({ migrationsDir: before });
   await q(
@@ -101,7 +101,7 @@ afterAll(async () => {
   await db?.stop();
 });
 
-describe("#436 0095: the missions already stuck", () => {
+describe("#436 0097: the missions already stuck", () => {
   it("#436 an accepted or arrived delivery with nothing in transit is finished at the order's last event, by the system", async () => {
     for (const name of ["lostAll", "handedThenLost"]) {
       expect(await mission(name)).toEqual({

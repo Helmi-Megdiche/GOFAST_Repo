@@ -104,7 +104,7 @@ async function handOver(d: D, m: string, parcelId: string, code: string) {
 }
 
 describe("#436 a validated loss ends the delivery mission that has nothing left to deliver", () => {
-  it("#436 T53 the only parcel lost: the mission is finished with one status event, and the driver can go off duty", async () => {
+  it("#436 the only parcel lost: the mission is finished with one status event, and the driver can go off duty", async () => {
     const { d, mission: m, parcels } = await arrived(1);
     await lose(parcels[0]!, "in_transit");
     expect(await mission(m)).toMatchObject({ status: "finished", end_reason: null });
@@ -227,7 +227,7 @@ const active = async (order: string) =>
     [order],
   );
 
-describe("#436 T27 T53 the cash already in the driver's hand when staff end the mission", () => {
+describe("#436 T27 the cash already in the driver's hand when staff end the mission", () => {
   it("#436 T27 one parcel handed over with its COD, then the other lost: the COD and the cashDelivery freight are in the session exactly once", async () => {
     const {
       d,
@@ -309,7 +309,7 @@ describe("#436 the internal cash and mission functions", () => {
 });
 
 describe("#436 a delivery offer with nothing left to take is withdrawn", () => {
-  it("#436 T53 a proposed delivery: it stays while one parcel is ready, and is withdrawn when the last one is lost", async () => {
+  it("#436 a proposed delivery: it stays while one parcel is ready, and is withdrawn when the last one is lost", async () => {
     const d = await env.driver();
     const o = await env.delivery(d.id, { n: 2 });
     await lose(o.parcels[0]!, "taken");

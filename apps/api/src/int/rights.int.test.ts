@@ -769,7 +769,7 @@ const DRIVER_WRITER: Record<string, Rights> = {
         "occurred_at",
         "order_id",
         "received_at",
-        "seq", // 0095: the leg of a delivery mission reads the history in its own order
+        "seq", // 0097: the leg of a delivery mission reads the history in its own order
         "subject_id",
         "subject_type",
         "to_status",
@@ -871,7 +871,7 @@ const STAFF_AUTH: Record<string, Rights> = {
 // GH-22: the owner of record_order_created and sms_tracking_payload. It writes the history of a new order and reads
 // what the SMS needs; nothing else (no price, no address, no name).
 const ORDER_WRITER: Record<string, Rights> = {
-  // #437 (0095): the codes of a delivery assigned by phone, and the removal of the code of a parcel back at the depot.
+  // #437 (0097): the codes of a delivery assigned by phone, and the removal of the code of a parcel back at the depot.
   "core.delivery_codes": {
     t: ["DELETE"],
     c: {
@@ -1164,7 +1164,7 @@ const ORDER_WRITER: Record<string, Rights> = {
         "occurred_at",
         "order_id",
         "seq",
-        "subject_id", // 0095: since when a parcel waits for its delivery
+        "subject_id", // 0097: since when a parcel waits for its delivery
         "subject_type",
         "to_status",
       ],
