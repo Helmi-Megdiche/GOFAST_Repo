@@ -41,4 +41,6 @@
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <!-- LIV-03 (GH-449): `navigator.vibrate` of the mission alert does nothing without it. -->
+    <uses-permission android:name="android.permission.VIBRATE" />
 </manifest>
