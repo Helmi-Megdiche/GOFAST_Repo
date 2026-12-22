@@ -31,12 +31,15 @@ export function RequestsTab({
   version,
   canApprove,
   onView,
+  onOpen,
   onChanged,
 }: {
   view: ChangeView;
   version: number;
   canApprove: boolean;
   onView: (view: ChangeView) => void;
+  /** A dialog opens: the old notice goes, the list stays (a new read would drop its button, where the focus comes back). */
+  onOpen: () => void;
   onChanged: (message: string | null) => void;
 }) {
   const t = useTranslations("backoffice.settings");
@@ -83,7 +86,7 @@ export function RequestsTab({
             view={view}
             canApprove={canApprove}
             onApprove={(change) => {
-              onChanged(null);
+              onOpen();
               setApproving(change);
             }}
           />

@@ -58,6 +58,7 @@ export function RequestDialog({
   const [off, setOff] = useState(false);
   const [problem, setProblem] = useState<FieldProblem | null>(null);
   const input = useRef<HTMLInputElement>(null);
+  const box = useRef<HTMLInputElement>(null);
 
   const close = (sent: boolean) => {
     const stale = step.error !== null;
@@ -71,7 +72,7 @@ export function RequestDialog({
     const parsed = parseSettingValue(text, off, { ...to, current: to.value }, locale);
     if (!parsed.ok) {
       setProblem(parsed.error === "bounds" ? "outOfBounds" : parsed.error);
-      input.current?.focus();
+      (off ? box : input).current?.focus();
       return;
     }
     setProblem(null);
@@ -136,6 +137,7 @@ export function RequestDialog({
           </Field>
           {target.nullable ? (
             <Checkbox
+              ref={box}
               label={t("disable")}
               checked={off}
               onChange={(e) => setOff(e.target.checked)}
@@ -181,14 +183,14 @@ function Current({ target }: { target: RequestTarget }) {
           {target.contract && target.value !== null ? (
             <Money millimes={target.value} />
           ) : (
-            <SettingValueText value={target.value} unit={target.unit} />
+            <SettingValueText value={target.value} unit={target.unit} exact />
           )}
         </dd>
       </dl>
       {waiting ? (
         <Alert tone="warning">
           {t.rich("already", {
-            value: () => <SettingValueText value={waiting.value_after} unit={waiting.unit} />,
+            value: () => <SettingValueText value={waiting.value_after} unit={waiting.unit} exact />,
           })}
         </Alert>
       ) : null}

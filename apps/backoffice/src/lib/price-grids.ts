@@ -10,6 +10,7 @@ import {
 import type { Locale } from "@fastgo/i18n";
 import { listAnswer, sendStep, type ListAnswer, type StepAnswerOf } from "./answers";
 import type { ApiClient } from "./api";
+import { fetchContracts, type Contract } from "./merchants";
 
 // ADM2 GES-01 R206 (A25 "Grilles tarifaires", DR14 DR15 DR17, CC4): the price grids.
 
@@ -23,14 +24,17 @@ export const canReadGrids = (role: BackofficeRole): boolean => rightOf(role, "DR
 export const canPrepareGrid = (role: BackofficeRole): boolean => rightOf(role, "DR15") !== "–";
 export const canApproveGrid = (role: BackofficeRole): boolean => rightOf(role, "DR17") === "D";
 
-export type GridState = "pending" | "inForce" | "upcoming" | "replaced";
+export type GridState = "pending" | "inForce" | "upcoming" | "waitingContract" | "past";
+/** `draftContracts`: an approved grid prices nothing until its contract is approved too, and the API says only that it is not in force. */
 export function gridState(
-  grid: Pick<PriceList, "status" | "in_force" | "valid_from">,
+  grid: Pick<PriceList, "status" | "in_force" | "valid_from" | "contract_id">,
   now: Date,
+  draftContracts: ReadonlySet<string>,
 ): GridState {
   if (grid.status === "draft") return "pending";
   if (grid.in_force) return "inForce";
-  return grid.valid_from && Date.parse(grid.valid_from) > now.getTime() ? "upcoming" : "replaced";
+  if (grid.contract_id && draftContracts.has(grid.contract_id)) return "waitingContract";
+  return grid.valid_from && Date.parse(grid.valid_from) > now.getTime() ? "upcoming" : "past";
 }
 
 /** A grid starts at 00:00 of `effective_on`: once that day has begun, it starts at the approval (R206). Both are Tunis days. */
@@ -288,6 +292,40 @@ export async function fetchPriceLists(
     return listAnswer(response, data);
   } catch {
     return { status: "unavailable" };
+  }
+}
+
+/** One grid read again: there is no GET by id, so its scope or contract is walked until it is found. */
+export async function refetchGrid(
+  client: ApiClient,
+  grid: Pick<PriceList, "id" | "contract_id">,
+): Promise<ListAnswer<PriceList>> {
+  const query: PriceListQuery = grid.contract_id
+    ? { contract_id: grid.contract_id }
+    : { scope: "general" };
+  let cursor: string | undefined;
+  for (;;) {
+    const page = await fetchPriceLists(client, query, cursor);
+    if (page.status !== "ok") return page;
+    const found = page.items.find((g) => g.id === grid.id);
+    if (found || page.nextCursor === null)
+      return { status: "ok", items: found ? [found] : [], nextCursor: null };
+    cursor = page.nextCursor;
+  }
+}
+
+/** The ids of the contracts that wait for their approval. */
+export async function fetchDraftContracts(
+  client: ApiClient,
+): Promise<{ status: "ok"; ids: Set<string> } | Exclude<ListAnswer<Contract>, { status: "ok" }>> {
+  const ids = new Set<string>();
+  let cursor: string | undefined;
+  for (;;) {
+    const page = await fetchContracts(client, { status: ["draft"], limit: 100 }, cursor);
+    if (page.status !== "ok") return page;
+    for (const contract of page.items) ids.add(contract.id);
+    if (page.nextCursor === null) return { status: "ok", ids };
+    cursor = page.nextCursor;
   }
 }
 

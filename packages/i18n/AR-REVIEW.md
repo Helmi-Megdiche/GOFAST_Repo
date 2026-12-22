@@ -1793,6 +1793,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.orders.phoneOrder.loading` | جارٍ تحميل المعتمديات… | Chargement des délégations… | [ ] |
 | `backoffice.orders.phoneOrder.locked` | ابحث عن العميل أولًا: يُفتح بقية النموذج بعد ذلك. | Cherchez d'abord le client : le reste du formulaire s'ouvre ensuite. | [ ] |
 | `backoffice.orders.phoneOrder.newOrder` | طلب جديد | Nouvelle commande | [ ] |
+| `backoffice.orders.phoneOrder.offersMissing` | تعذر تحميل عروض العقد: هذه هي العروض العامة. أعد البحث عن العميل. | Impossible de charger les offres du contrat : ce sont les offres générales. Relancez la recherche du client. | [ ] |
 | `backoffice.orders.phoneOrder.parcels.cod` | الدفع عند التسليم (د.ت) | Contre-remboursement (TND) | [ ] |
 | `backoffice.orders.phoneOrder.parcels.codHint` | للتجار فقط. فارغ أو 0: لا دفع عند التسليم لهذا الطرد. | Commerçants seulement. Vide ou 0 : pas de contre-remboursement sur ce colis. | [ ] |
 | `backoffice.orders.phoneOrder.parcels.codN` | الدفع عند التسليم للطرد {n} (د.ت) | Contre-remboursement du colis {n} (TND) | [ ] |
@@ -1995,12 +1996,14 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.pricing.approve.action` | الموافقة على الجدول | Valider la grille | [ ] |
 | `backoffice.pricing.approve.cancel` | إلغاء | Annuler | [ ] |
 | `backoffice.pricing.approve.confirm` | الموافقة على الجدول | Valider la grille | [ ] |
+| `backoffice.pricing.approve.contractWaits` | لم تتم الموافقة على العقد بعد: يُعمل بالجدول عند الموافقة عليه. | Le contrat n'est pas encore validé : la grille comptera quand il le sera. | [ ] |
 | `backoffice.pricing.approve.done` | تمت الموافقة على الجدول. | Grille validée. | [ ] |
 | `backoffice.pricing.approve.keep` | تحتفظ الطلبات السابقة بسعرها. | Les commandes déjà passées gardent leur prix. | [ ] |
 | `backoffice.pricing.approve.own` | جدولك: يوافق عليه شخص آخر. | Votre grille : une autre personne la valide. | [ ] |
 | `backoffice.pricing.approve.sending` | جارٍ الموافقة… | Validation… | [ ] |
 | `backoffice.pricing.approve.starts` | يبدأ الجدول في <date></date> على الساعة 00:00. | La grille commencera le <date></date> à 00 h 00. | [ ] |
 | `backoffice.pricing.approve.startsNow` | حلّ تاريخ البدء: يبدأ الجدول فور الموافقة. | La date de départ est atteinte : la grille commence dès la validation. | [ ] |
+| `backoffice.pricing.approve.startsReached` | حلّ تاريخ البدء. | La date de départ est atteinte. | [ ] |
 | `backoffice.pricing.approve.title` | الموافقة على الجدول | Valider la grille | [ ] |
 | `backoffice.pricing.approvedBy` | وافق عليه | Validée par | [ ] |
 | `backoffice.pricing.byOn` | <name></name>، في <date></date> | <name></name>, le <date></date> | [ ] |
@@ -2105,13 +2108,15 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.pricing.scopes.contract` | جداول العقود | Grilles des contrats | [ ] |
 | `backoffice.pricing.scopes.general` | الجدول العام | Grille générale | [ ] |
 | `backoffice.pricing.since.inForce` | ساري منذ <date></date> | En vigueur depuis le <date></date> | [ ] |
+| `backoffice.pricing.since.past` | لم يعد ساريًا | N'est plus en vigueur | [ ] |
 | `backoffice.pricing.since.pending` | مسودة، البدء المطلوب في <date></date> | Brouillon, départ demandé le <date></date> | [ ] |
-| `backoffice.pricing.since.replaced` | تم استبداله | Remplacée | [ ] |
 | `backoffice.pricing.since.upcoming` | مقرر في <date></date> | Prévue pour le <date></date> | [ ] |
+| `backoffice.pricing.since.waitingContract` | تمت الموافقة عليه، يبدأ في <date></date>. يُعمل به عند الموافقة على العقد. | Validée, départ le <date></date>. Elle comptera quand le contrat sera validé. | [ ] |
 | `backoffice.pricing.state.inForce` | ساري | En vigueur | [ ] |
+| `backoffice.pricing.state.past` | سابق | Passée | [ ] |
 | `backoffice.pricing.state.pending` | بانتظار الموافقة | À valider | [ ] |
-| `backoffice.pricing.state.replaced` | مستبدل | Remplacée | [ ] |
 | `backoffice.pricing.state.upcoming` | قادم | À venir | [ ] |
+| `backoffice.pricing.state.waitingContract` | في انتظار العقد | Attend le contrat | [ ] |
 | `backoffice.pricing.surcharges.amount` | المبلغ | Montant | [ ] |
 | `backoffice.pricing.surcharges.askOf` | طلب تغيير: {name} | Demander un changement : {name} | [ ] |
 | `backoffice.pricing.surcharges.cancel` | إلغاء | Annuler | [ ] |

@@ -117,6 +117,7 @@ function PhoneOrderForm({ catalog, locale }: { catalog: Catalog; locale: Locale 
   const [form, setForm] = useState<PhoneOrderForm>(() => emptyForm(""));
   // R206: a merchant's offers are those of its contract's grid, which may have one the general grid lacks, or the reverse.
   const [ownOffers, setOwnOffers] = useState<Catalog["offers"] | null>(null);
+  const [offersMissing, setOffersMissing] = useState(false);
   const choices = ownOffers ?? catalog.offers;
   const [now, setNow] = useState(() => Date.now());
   const [shown, setShown] = useState(false);
@@ -176,6 +177,7 @@ function PhoneOrderForm({ catalog, locale }: { catalog: Catalog; locale: Locale 
       // A cut leaves the general offers: the quote still decides.
       const next = own?.status === "ok" ? own.catalog.offers : null;
       setOwnOffers(next);
+      setOffersMissing(own !== null && next === null);
       setForm((f) =>
         (next ?? catalog.offers).some((o) => o.code === f.service) ? f : { ...f, service: "" },
       );
@@ -254,6 +256,8 @@ function PhoneOrderForm({ catalog, locale }: { catalog: Catalog; locale: Locale 
                   autoComplete="off"
                   inputMode="tel"
                   value={phone}
+                  // Read-only while it searches: the answer is about the number that was sent.
+                  readOnly={lookup.status === "busy"}
                   disabled={frozen}
                   onChange={(e) => {
                     setPhone(e.target.value);
@@ -532,6 +536,7 @@ function PhoneOrderForm({ catalog, locale }: { catalog: Catalog; locale: Locale 
                     />
                   ))}
                 </div>
+                {offersMissing ? <p className="text-2xs text-muted">{t("offersMissing")}</p> : null}
                 {err("service") ? <FieldError>{err("service")}</FieldError> : null}
               </fieldset>
               {form.service === "scheduled" ? (

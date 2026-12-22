@@ -24,10 +24,18 @@ export function useSettingName() {
       : setting;
 }
 
-/** A value with its unit; null is a rule that is off. */
-export function SettingValueText({ value, unit }: { value: number | null; unit: string }) {
+/** A value with its unit; null is a rule that is off. `exact` keeps seconds as seconds, beside a field that takes seconds. */
+export function SettingValueText({
+  value,
+  unit,
+  exact = false,
+}: {
+  value: number | null;
+  unit: string;
+  exact?: boolean;
+}) {
   const t = useTranslations("backoffice.settings");
-  const shown = displayValue(value, unit);
+  const shown = displayValue(value, unit, exact);
   if (shown.kind === "off") return <span>{t("off")}</span>;
   if (shown.kind === "money") return <Money millimes={shown.millimes} />;
   const n = () => <Ltr>{shown.n}</Ltr>;

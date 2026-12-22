@@ -303,11 +303,14 @@ export function pricingApi(
         return error(403, "SAME_ACTOR", "preparedBySelf");
       if (found.status !== "draft") return error(409, "STATE_CONFLICT", "notDraft");
       const now = found.effective_on <= todayTunis();
+      const contractApproved =
+        found.contract_id === null ||
+        init.contracts?.().find((c) => c.id === found.contract_id)?.status === "approved";
       if (now)
         for (const g of state.grids) if (g.contract_id === found.contract_id) g.in_force = false;
       Object.assign(found, {
         status: "approved",
-        in_force: now,
+        in_force: now && contractApproved,
         valid_from: now ? "2026-12-22T10:00:00Z" : `${found.effective_on}T00:00:00+01:00`,
         approved_by: state.actor,
         approved_by_name: NAMES[state.actor] ?? null,

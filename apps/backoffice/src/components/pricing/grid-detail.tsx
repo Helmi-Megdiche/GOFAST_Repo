@@ -30,18 +30,20 @@ type Diff = ReturnType<typeof compareGrids>;
 export function GridDetail({
   grid,
   catalog,
+  draftContracts,
   headingRef,
   onApproved,
   onStale,
 }: {
   grid: PriceList;
+  draftContracts: ReadonlySet<string>;
   catalog: Catalog;
   headingRef: Ref<HTMLHeadingElement>;
   onApproved: (grid: PriceList) => void;
   onStale: () => void;
 }) {
   const t = useTranslations("backoffice.pricing");
-  const state = gridState(grid, new Date());
+  const state = gridState(grid, new Date(), draftContracts);
   const compared = state === "pending" || state === "upcoming";
   const { answer } = useRead(
     async (client) =>
@@ -74,8 +76,8 @@ export function GridDetail({
                 })}
           </h2>
           <p className="text-sm text-muted">
-            {state === "replaced"
-              ? t("since.replaced")
+            {state === "past"
+              ? t("since.past")
               : t.rich(`since.${state}`, {
                   date: () =>
                     state === "pending" || !grid.valid_from ? (
@@ -86,7 +88,7 @@ export function GridDetail({
                 })}
           </p>
         </div>
-        <GridStateBadge grid={grid} />
+        <GridStateBadge grid={grid} draftContracts={draftContracts} />
       </div>
       <Prices grid={grid} catalog={catalog} diff={diff} />
       <div className="flex flex-col gap-4 border-t border-line p-5">
@@ -98,7 +100,12 @@ export function GridDetail({
           <Fees grid={grid} diff={diff} />
           <People grid={grid} />
         </div>
-        <Approval grid={grid} onApproved={onApproved} onStale={onStale} />
+        <Approval
+          grid={grid}
+          contractWaits={grid.contract_id !== null && draftContracts.has(grid.contract_id)}
+          onApproved={onApproved}
+          onStale={onStale}
+        />
       </div>
     </Card>
   );
@@ -256,10 +263,12 @@ function People({ grid }: { grid: PriceList }) {
 /** DR17, CC4: management approves a draft it did not prepare. */
 function Approval({
   grid,
+  contractWaits,
   onApproved,
   onStale,
 }: {
   grid: PriceList;
+  contractWaits: boolean;
   onApproved: (grid: PriceList) => void;
   onStale: () => void;
 }) {
@@ -301,9 +310,10 @@ function Approval({
       >
         <p>
           {startsAtApproval(grid.effective_on, todayTunis())
-            ? t("startsNow")
+            ? t(contractWaits ? "startsReached" : "startsNow")
             : t.rich("starts", { date: () => <DateOnly value={grid.effective_on} /> })}
         </p>
+        {contractWaits ? <p>{t("contractWaits")}</p> : null}
         <p>{t("keep")}</p>
       </ConfirmDialog>
     </>

@@ -2297,7 +2297,8 @@
         "zoneLabel": "{name}, {governorate}",
         "retryCreate": "Try again",
         "checkOrders": "Open the orders list",
-        "frozen": "The form is locked: the server's answer is not known and the order may exist. Try again with the same details, or check the orders list."
+        "frozen": "The form is locked: the server's answer is not known and the order may exist. Try again with the same details, or check the orders list.",
+        "offersMissing": "The contract's offers could not be loaded: these are the general offers. Search for the customer again."
       },
       "edit": {
         "title": "Edit order",
@@ -4369,14 +4370,16 @@
       "since": {
         "inForce": "In force since <date></date>",
         "upcoming": "Planned for <date></date>",
-        "replaced": "Replaced",
-        "pending": "Draft, start asked for <date></date>"
+        "pending": "Draft, start asked for <date></date>",
+        "past": "No longer in force",
+        "waitingContract": "Approved, starts on <date></date>. It will count once the contract is approved."
       },
       "state": {
         "pending": "To approve",
         "inForce": "In force",
         "upcoming": "Upcoming",
-        "replaced": "Replaced"
+        "past": "Past",
+        "waitingContract": "Waits for the contract"
       },
       "prices": {
         "caption": "Prices of the grid",
@@ -4441,7 +4444,9 @@
         "confirm": "Approve the grid",
         "cancel": "Cancel",
         "sending": "Approving…",
-        "done": "Grid approved."
+        "done": "Grid approved.",
+        "startsReached": "The start date has been reached.",
+        "contractWaits": "The contract is not approved yet: the grid will count once it is."
       },
       "created": "Grid prepared. It still has to be approved.",
       "errors": {

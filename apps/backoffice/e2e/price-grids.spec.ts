@@ -362,3 +362,75 @@ test("CC4: an approver is told when the comparison with the grid in force is mis
   await page.goto(`/fr/contrats?grille=${draft().id}`);
   await expect(card(page)).toContainText("Comparaison avec la grille en vigueur indisponible.");
 });
+
+test("CC4 R202: after an approval whose answer is lost, the card shows what the server has, not the old draft", async ({
+  page,
+}) => {
+  const f = fakes({ grids: [grid(), draft()] });
+  f.api.state.actor = "acc-management";
+  await fakeApi(page, {
+    me: me("management"),
+    handlers: [
+      (call) => {
+        if (!call.path.endsWith("/approve")) return undefined;
+        f.api.handler(call);
+        return "abort";
+      },
+      f.api.handler,
+      f.merchants.handler,
+    ],
+  });
+  await page.goto("/fr/contrats?onglet=grilles&etat=a-valider");
+  await page.getByRole("button", { name: "Voir : Grille générale v2" }).click();
+  await page.getByRole("button", { name: "Valider la grille" }).click();
+  const dialog = page.getByRole("dialog", { name: "Valider la grille" });
+  await dialog.getByRole("button", { name: "Valider la grille" }).click();
+  await expect(dialog).toContainText("Le service ne répond pas. Réessayez.");
+  await dialog.getByRole("button", { name: "Annuler" }).click();
+  await expect(rows(page)).toHaveCount(0);
+  await expect(card(page)).toContainText("Grille générale v2");
+  await expect(card(page)).not.toContainText("À valider");
+  await expect(page.getByRole("button", { name: "Valider la grille" })).toHaveCount(0);
+});
+
+test("R206: an approved grid of a contract still to approve waits for the contract", async ({
+  page,
+}) => {
+  const f = fakes();
+  const contract = f.merchants.state.contracts[0]!;
+  Object.assign(contract, { status: "draft", approved_at: null, approved_by: null });
+  f.api.state.grids.push(
+    draft({
+      contract_id: contract.id,
+      company_id: contract.company_id,
+      company_name: contract.company_name,
+      version: 1,
+      effective_on: "2026-12-01",
+    }),
+  );
+  await signIn(page, f, "management");
+  await page.goto("/fr/contrats?onglet=grilles&portee=contrat");
+  await rows(page).getByRole("button").click();
+  await page.getByRole("button", { name: "Valider la grille" }).click();
+  const dialog = page.getByRole("dialog", { name: "Valider la grille" });
+  await expect(dialog).toContainText("Le contrat n'est pas encore validé");
+  await expect(dialog).not.toContainText("dès la validation");
+  await dialog.getByRole("button", { name: "Valider la grille" }).click();
+  await expect(card(page)).toContainText("Attend le contrat");
+  await expect(card(page)).toContainText("Elle comptera quand le contrat sera validé.");
+});
+
+test("GES-01: removing a line of a refused form does not move its error to another line", async ({
+  page,
+}) => {
+  await signIn(page, fakes(), "operations");
+  await page.goto("/fr/contrats/grilles/nouvelle");
+  const base = (n: number) =>
+    page.getByRole("group", { name: `Ligne ${n}` }).getByRole("textbox", { name: "Base (TND)" });
+  await base(2).fill("abc");
+  await page.getByRole("button", { name: "Préparer la grille" }).click();
+  await expect(base(2)).toHaveAttribute("aria-invalid", "true");
+  await page.getByRole("button", { name: "Retirer la ligne 1" }).click();
+  await expect(base(1)).toHaveValue("abc");
+  await expect(page.locator('main fieldset [aria-invalid="true"]')).toHaveCount(0);
+});

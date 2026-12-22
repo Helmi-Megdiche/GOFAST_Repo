@@ -10,10 +10,12 @@ import { fetchCatalog } from "@/lib/phone-order";
 import {
   GRID_SCOPES,
   GRID_VIEWS,
+  fetchDraftContracts,
   fetchPriceLists,
   gridListQuery,
   gridsSearch,
   parseGridsFilters,
+  refetchGrid,
   type GridsFilters,
   type PriceList,
 } from "@/lib/price-grids";
@@ -24,20 +26,35 @@ import { GridDetail } from "./grid-detail";
 import { GridTable } from "./grid-list";
 import { useForbidden } from "./use-forbidden";
 
-async function load(client: ApiClient, filters: GridsFilters) {
-  const [list, current, catalog] = await Promise.all([
+const NO_CONTRACT: ReadonlySet<string> = new Set();
+const failed = <S extends string>(status: S) => ({
+  status: status === "rejected" ? ("unavailable" as const) : (status as Exclude<S, "rejected">),
+});
+
+async function load(client: ApiClient, filters: GridsFilters, picked: PriceList | null) {
+  const [list, current, catalog, drafts, again] = await Promise.all([
     fetchPriceLists(client, gridListQuery(filters)),
     filters.scope === "general"
       ? fetchPriceLists(client, { scope: "general", in_force: true })
       : null,
     fetchCatalog(client),
+    filters.scope === "contract" ? fetchDraftContracts(client) : null,
+    // The grid on screen may be on no page of the list any more (a cut approval under "À valider"): never show the old copy.
+    picked ? refetchGrid(client, picked) : null,
   ]);
-  if (list.status !== "ok")
-    return { status: list.status === "rejected" ? "unavailable" : list.status } as const;
-  if (current && current.status !== "ok")
-    return { status: current.status === "rejected" ? "unavailable" : current.status } as const;
-  if (catalog.status !== "ok") return { status: catalog.status };
-  return { status: "ok" as const, list, current: current?.items[0], catalog: catalog.catalog };
+  if (list.status !== "ok") return failed(list.status);
+  if (current && current.status !== "ok") return failed(current.status);
+  if (drafts && drafts.status !== "ok") return failed(drafts.status);
+  if (again && again.status !== "ok") return failed(again.status);
+  if (catalog.status !== "ok") return failed(catalog.status);
+  return {
+    status: "ok" as const,
+    list,
+    current: current?.items[0],
+    catalog: catalog.catalog,
+    draftContracts: drafts?.ids ?? NO_CONTRACT,
+    again: again?.items[0],
+  };
 }
 
 /** A25 "Grilles tarifaires" (GES-01, DR14, DR17): the grid on screen, then every grid of the scope. */
@@ -48,12 +65,12 @@ export function GridsTab({ onForbidden }: { onForbidden: () => void }) {
   const pathname = usePathname();
   const filters = parseGridsFilters(new URLSearchParams(params.toString()));
   const [version, setVersion] = useState(0);
+  const [picked, setPicked] = useState<PriceList | null>(null);
   const { answer, reload } = useRead(
-    (client) => load(client, filters),
+    (client) => load(client, filters, picked),
     `grids:${filters.scope}:${filters.view}:${version}`,
   );
   useForbidden(answer, onForbidden);
-  const [picked, setPicked] = useState<PriceList | null>(null);
   const [notice, setNotice] = useState<string | null>(params.get("nouvelle") ? t("created") : null);
   // "Voir" moves the focus to the grid it shows.
   const [viewed, setViewed] = useState(0);
@@ -70,7 +87,10 @@ export function GridsTab({ onForbidden }: { onForbidden: () => void }) {
   const wanted = picked && (picked.contract_id === null) === (filters.scope === "general");
   const id = wanted ? picked.id : params.get("grille");
   const grid =
-    ok?.list.items.find((g) => g.id === id) ?? (wanted ? picked : undefined) ?? ok?.current;
+    ok?.list.items.find((g) => g.id === id) ??
+    (ok?.again?.id === id ? ok?.again : undefined) ??
+    (wanted ? picked : undefined) ??
+    ok?.current;
 
   return (
     <div className="flex flex-col gap-4">
@@ -94,6 +114,7 @@ export function GridsTab({ onForbidden }: { onForbidden: () => void }) {
           key={grid.id}
           grid={grid}
           catalog={ok.catalog}
+          draftContracts={ok.draftContracts}
           headingRef={heading}
           onApproved={(approved) => {
             setPicked(approved);
@@ -125,6 +146,7 @@ export function GridsTab({ onForbidden }: { onForbidden: () => void }) {
             answer={ok.list}
             query={gridListQuery(filters)}
             selected={grid?.id}
+            draftContracts={ok.draftContracts}
             onView={(next) => {
               setNotice(null);
               setPicked(next);

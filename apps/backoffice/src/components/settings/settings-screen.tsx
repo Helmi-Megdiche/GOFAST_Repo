@@ -68,6 +68,7 @@ export function SettingsScreen() {
                 onView={(v) =>
                   router.push(`${pathname}?onglet=demandes&demandes=${v}`, { scroll: false })
                 }
+                onOpen={() => setNotice(null)}
                 onChanged={changed}
               />
             ),

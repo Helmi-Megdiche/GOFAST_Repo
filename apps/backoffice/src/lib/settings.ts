@@ -73,10 +73,10 @@ export type ShownValue =
   | { kind: (typeof NUMBER_UNITS)[number] | "number"; n: number };
 
 /** How a value reads: whole minutes of seconds as minutes, an unknown unit as the bare number. */
-export function displayValue(value: number | null, unit: string): ShownValue {
+export function displayValue(value: number | null, unit: string, exact = false): ShownValue {
   if (value === null) return { kind: "off" };
   if (unit === "millimes") return { kind: "money", millimes: value };
-  if (unit === "seconds" && value > 0 && value % 60 === 0)
+  if (!exact && unit === "seconds" && value > 0 && value % 60 === 0)
     return { kind: "minutes", n: value / 60 };
   return { kind: NUMBER_UNITS.find((u) => u === unit) ?? "number", n: value };
 }

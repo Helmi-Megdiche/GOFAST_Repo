@@ -33,11 +33,18 @@ const TONES: Record<GridState, "warning" | "success" | "info" | "neutral"> = {
   pending: "warning",
   inForce: "success",
   upcoming: "info",
-  replaced: "neutral",
+  waitingContract: "warning",
+  past: "neutral",
 };
-export function GridStateBadge({ grid }: { grid: PriceList }) {
+export function GridStateBadge({
+  grid,
+  draftContracts,
+}: {
+  grid: PriceList;
+  draftContracts: ReadonlySet<string>;
+}) {
   const t = useTranslations("backoffice.pricing.state");
-  const state = gridState(grid, new Date());
+  const state = gridState(grid, new Date(), draftContracts);
   return <Badge tone={TONES[state]}>{t(state)}</Badge>;
 }
 

@@ -82,6 +82,8 @@ describe("DR34 the cards of A33", () => {
   });
   it("shows each unit, whole minutes as minutes, null as off", () => {
     expect(displayValue(null, "millimes")).toEqual({ kind: "off" });
+    expect(displayValue(120, "seconds")).toEqual({ kind: "minutes", n: 2 });
+    expect(displayValue(120, "seconds", true)).toEqual({ kind: "seconds", n: 120 });
     expect(displayValue(2500, "millimes")).toEqual({ kind: "money", millimes: 2500 });
     expect(displayValue(120, "seconds")).toEqual({ kind: "minutes", n: 2 });
     expect(displayValue(90, "seconds")).toEqual({ kind: "seconds", n: 90 });

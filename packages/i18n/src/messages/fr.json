@@ -2297,7 +2297,8 @@
         "zoneLabel": "{name}, {governorate}",
         "retryCreate": "Réessayer",
         "checkOrders": "Voir la liste des commandes",
-        "frozen": "Le formulaire est verrouillé : la réponse du serveur n'est pas connue et la commande existe peut-être. Réessayez avec les mêmes informations, ou vérifiez dans la liste des commandes."
+        "frozen": "Le formulaire est verrouillé : la réponse du serveur n'est pas connue et la commande existe peut-être. Réessayez avec les mêmes informations, ou vérifiez dans la liste des commandes.",
+        "offersMissing": "Impossible de charger les offres du contrat : ce sont les offres générales. Relancez la recherche du client."
       },
       "edit": {
         "title": "Modifier la commande",
@@ -4369,14 +4370,16 @@
       "since": {
         "inForce": "En vigueur depuis le <date></date>",
         "upcoming": "Prévue pour le <date></date>",
-        "replaced": "Remplacée",
-        "pending": "Brouillon, départ demandé le <date></date>"
+        "pending": "Brouillon, départ demandé le <date></date>",
+        "past": "N'est plus en vigueur",
+        "waitingContract": "Validée, départ le <date></date>. Elle comptera quand le contrat sera validé."
       },
       "state": {
         "pending": "À valider",
         "inForce": "En vigueur",
         "upcoming": "À venir",
-        "replaced": "Remplacée"
+        "past": "Passée",
+        "waitingContract": "Attend le contrat"
       },
       "prices": {
         "caption": "Prix de la grille",
@@ -4441,7 +4444,9 @@
         "confirm": "Valider la grille",
         "cancel": "Annuler",
         "sending": "Validation…",
-        "done": "Grille validée."
+        "done": "Grille validée.",
+        "startsReached": "La date de départ est atteinte.",
+        "contractWaits": "Le contrat n'est pas encore validé : la grille comptera quand il le sera."
       },
       "created": "Grille préparée. Il reste à la valider.",
       "errors": {

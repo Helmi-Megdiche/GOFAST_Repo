@@ -220,3 +220,26 @@ for (const [name, path, ready] of [
     }
   }
 }
+
+test("CC3: closing the approval dialog gives the focus back to its button", async ({ page }) => {
+  const api = pricingApi();
+  api.state.actor = "acc-admin";
+  await fakeApi(page, { me: me("admin"), handlers: [api.handler] });
+  await page.goto("/fr/parametres");
+  await page.locator('[data-setting="mission_offer_seconds"]').getByRole("button").click();
+  const ask = page.getByRole("dialog", { name: "Demander un changement" });
+  // The field takes seconds, so the value beside it is in seconds too.
+  await expect(ask).toContainText("120 s");
+  await ask.getByRole("textbox").fill("180");
+  await ask.getByRole("button", { name: "Envoyer la demande" }).click();
+  await expect(ask).toBeHidden();
+
+  api.state.actor = "acc-management";
+  await page.unrouteAll({ behavior: "wait" });
+  await fakeApi(page, { me: me("management"), handlers: [api.handler] });
+  await page.goto("/fr/parametres?onglet=demandes");
+  const button = page.getByRole("button", { name: "Valider : Délai de réponse à une mission" });
+  await button.click();
+  await page.getByRole("dialog").getByRole("button", { name: "Annuler" }).click();
+  await expect(button).toBeFocused();
+});

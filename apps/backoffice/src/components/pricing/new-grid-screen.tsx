@@ -197,7 +197,12 @@ function NewGridForm({ catalog }: { catalog: Catalog }) {
               errors={errors?.lines ?? []}
               noLines={errors?.noLines === true}
               catalog={catalog}
-              onChange={(lines) => edit({ lines })}
+              onChange={(lines) => {
+                // The errors are kept by position: they no longer fit once a line comes or goes.
+                if (lines.length !== shown.lines.length)
+                  setErrors((e) => (e ? { ...e, lines: [], noLines: undefined } : e));
+                edit({ lines });
+              }}
             />
             {removed.map((service) => (
               <Alert key={service} tone="warning">

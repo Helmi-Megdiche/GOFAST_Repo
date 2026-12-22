@@ -12,11 +12,13 @@ export function GridTable({
   answer,
   query,
   selected,
+  draftContracts,
   onView,
 }: {
   answer: Extract<ListAnswer<PriceList>, { status: "ok" }>;
   query: PriceListQuery;
   selected: string | undefined;
+  draftContracts: ReadonlySet<string>;
   onView: (grid: PriceList) => void;
 }) {
   const t = useTranslations("backoffice.pricing");
@@ -58,7 +60,7 @@ export function GridTable({
                   )}
                 </Td>
                 <Td label={l("state")}>
-                  <GridStateBadge grid={grid} />
+                  <GridStateBadge grid={grid} draftContracts={draftContracts} />
                 </Td>
                 <Td label={l("preparedBy")}>
                   {grid.created_by === null ? (

@@ -33,7 +33,7 @@ type Options = {
   customer?: Reply;
   quote?: Reply;
   create?: Reply | ((n: number) => Reply);
-  /** The body of GET /v1/services from its query. */
+  /** The body of GET /v1/services from its query; undefined is a 500. */
   services?: (search: string) => unknown;
 };
 
@@ -45,8 +45,10 @@ async function setup(page: Page, options: Options = {}) {
     order: { status: 200, body: ORDER_RECEIVED },
     handlers: [
       (call: Call) => {
-        if (call.method === "GET" && call.path === "/v1/services")
-          return { status: 200, body: options.services?.(call.search) ?? CATALOG };
+        if (call.method === "GET" && call.path === "/v1/services") {
+          const body = options.services ? options.services(call.search) : CATALOG;
+          return body ? { status: 200, body } : { status: 500 };
+        }
         if (call.method === "GET" && call.path === "/v1/customers")
           return options.customer ?? { status: 200, body: CUSTOMER };
         if (call.method === "POST" && call.path === "/v1/quotes")
@@ -375,6 +377,18 @@ test("R206 BO-04 a merchant is offered the services of its contract's grid, not 
     "",
     `?customer_id=${MERCHANT.id}`,
   ]);
+});
+
+test("R206 BO-04 when the contract's offers cannot be read, the page says that these are the general ones", async ({
+  page,
+}) => {
+  await setup(page, {
+    customer: { status: 200, body: MERCHANT },
+    services: (search) => (search ? undefined : CATALOG),
+  });
+  await page.goto("/fr/commandes/nouvelle");
+  await findCaller(page);
+  await expect(page.getByText("Impossible de charger les offres du contrat")).toBeVisible();
 });
 
 test("BO-04 DR04 a merchant: COD per parcel in millimes and payment on account in the order", async ({
