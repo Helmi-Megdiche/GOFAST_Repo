@@ -318,10 +318,12 @@ OrderCancelOption:
       oneOf: [{ $ref: "common.yaml#/Money" }, { type: "null" }]
     travel_fees_millimes:
       description: >-
-        BOR5 (R505, T43). The travel fees of the failed pickups of this order that a cancel leaves to pay, whatever the option: those staff
-        charged plus those still `pending` (staff may charge them, see `POST /v1/failed-pickups/{id}/fee`); a waived one counts 0. 0 when there
-        is none. Each amount is the one in the price settings when the order was created. Shown only: it is never part of
-        `accepted_fee_millimes`. Optional until the API sends it; a reader takes a missing one as unknown.
+        BOR5 (R505, T43). The travel fees of the failed pickups of this order that the customer still pays after a cancel made now: those staff
+        charged and, except with `withFee`, those still `pending` (staff may charge them, see `POST /v1/failed-pickups/{id}/fee`). A cancel
+        with the cancellation fee ends the pending ones, so `withFee` counts the charged ones only. A waived one counts 0. 0 when there is none.
+        Staff who cancel a `pickup_failed` order with `none` waive the pending ones. Each amount is the one in the price settings when the
+        order was created. Shown only: it is never part of `accepted_fee_millimes`. Optional until the API sends it; a reader takes a missing
+        one as unknown.
       $ref: "common.yaml#/Money"
 OrderStaffDriver:
   type: object

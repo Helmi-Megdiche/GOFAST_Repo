@@ -3,8 +3,8 @@ get:
   summary: List failed pickups by the state of their fee
   description: >-
     BOR5 (R505, BO-09, DR09). A failed pickup is one pickup mission that ended with `pickupFailed`: an order that failed twice has two. Used by
-    the incidents screen (A09) with `fee=pending`, the failed pickups that wait for a decision. One stays in this queue when the order got a new
-    window or was canceled by the customer (`backOfficeDecides`), until the fee is decided or can no longer be billed (see
+    the incidents screen (A09) with `fee=pending`, the failed pickups that wait for a decision. One stays in this queue when the order got a new window or
+    was canceled without the cancellation fee, until the fee is decided or can no longer be billed (see
     `POST /v1/failed-pickups/{id}/fee`). Newest failure first, cursor pagination. The photo is read with `GET /v1/photos/{id}`.
   tags: [dispatch]
   x-roles: [operations, agent, logistics, customer_service, admin]
