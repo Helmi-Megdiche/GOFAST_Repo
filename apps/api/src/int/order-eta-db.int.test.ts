@@ -70,9 +70,8 @@ async function newOrder(o: NewOrder = {}): Promise<{ id: string; tracking: strin
 
 const tracking = async (number: string) =>
   (
-    (
-      await appDb.withNoActor((tx) => tx.execute(sql`select core.tracking(${number}, 'fr') as t`))
-    ).rows[0] as { t: Record<string, unknown> }
+    (await appDb.withNoActor((tx) => tx.execute(sql`select core.tracking(${number}, 'fr') as t`)))
+      .rows[0] as { t: Record<string, unknown> }
   ).t;
 const listed = async (late?: boolean) => {
   const page = await orders.list(staff, {

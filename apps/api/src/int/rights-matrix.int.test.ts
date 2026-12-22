@@ -1457,6 +1457,27 @@ const DEFS: Record<string, Def> = {
       };
     },
   },
+  listSurcharges: {
+    success: 200,
+    prepare: async () => ({ method: "GET", url: "/v1/surcharges" }),
+  },
+  // Switching off the night surcharge, on with equal hours: it is in no price, so the other operations see no change of amount.
+  updateSurcharge: {
+    success: 200,
+    prepare: async () => {
+      await q(
+        `update core.pricing_settings set night_surcharge_millimes = 1, night_ceiling_millimes = 1, night_start_hour = 0,
+           night_end_hour = 0, night_active = true`,
+      );
+      return {
+        method: "PATCH",
+        url: "/v1/surcharges/night",
+        body: { active: false },
+        snapshot: async () =>
+          (await q("select night_active from core.pricing_settings")).rows[0].night_active,
+      };
+    },
+  },
   // ---- the staff accounts (ADM5, DR33, DR34) ----------------------------------------------------------------------------------------
   listStaffUsers: { success: 200, prepare: async () => ({ method: "GET", url: "/v1/users" }) },
   createStaffUser: {

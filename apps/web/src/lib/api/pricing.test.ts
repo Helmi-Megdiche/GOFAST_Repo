@@ -77,6 +77,7 @@ const quote: Quote = {
   amount_ttc_millimes: null,
   departure_pinned: false,
   arrival_pinned: false,
+  surcharges: [],
   surcharge: null,
   quoted_at: "2026-11-05T09:00:00.000Z",
   expires_at: "2026-11-05T09:15:00.000Z",
@@ -105,6 +106,7 @@ const ask: QuoteAsk = {
   departure: address("1 rue A", DEPARTURE),
   arrival: address("2 rue B", ARRIVAL),
   declaredValueMillimes: 48_500,
+  pickupStartAt: "2026-11-05T21:00:00.000Z",
 };
 
 const json = (status: number, data: unknown) =>
@@ -292,6 +294,8 @@ describe("api pricing: quote", () => {
       declared_value_millimes: 48_500,
       departure: { text: "1 rue A", landmark: "", zone_id: DEPARTURE },
       arrival: { text: "2 rue B", landmark: "", zone_id: ARRIVAL },
+      // R207: the pickup slot the customer chose decides the night surcharge.
+      pickup_start_at: "2026-11-05T21:00:00.000Z",
     });
     if (answer.status !== "ok") throw new Error(answer.status);
     expect(answer.quote.id).toBe(quote.id);
@@ -311,10 +315,25 @@ describe("api pricing: quote", () => {
       arrivalZoneId: ARRIVAL,
       arrivalZoneName: "La Marsa",
       declaredValueMillimes: 48_500,
+      pickupStartAt: "2026-11-05T21:00:00.000Z",
       unpricedLines: ["vat", "stamp"],
-      surcharge: false,
       taxBasis: null,
     });
+    expect(answer.quote.surcharges).toEqual([]);
+  });
+
+  it("T38: keeps every surcharge of the quote with its amount and ceiling (R207)", async () => {
+    const surcharges = [
+      { code: "night", millimes: 700, ceiling_millimes: 900 },
+      { code: "demand", millimes: 800, ceiling_millimes: 1_000 },
+    ];
+    const { port } = setup(() => json(201, { ...quote, surcharges }));
+    const answer = await port.quote(ask, T0);
+    if (answer.status !== "ok") throw new Error(answer.status);
+    expect(answer.quote.surcharges).toEqual([
+      { code: "night", amountMillimes: 700, ceilingMillimes: 900 },
+      { code: "demand", amountMillimes: 800, ceilingMillimes: 1_000 },
+    ]);
   });
 
   it("expires after the API's validity counted on this device's clock", async () => {

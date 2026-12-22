@@ -182,6 +182,12 @@ const SETTINGS = new Set([
 ]);
 
 /**
+ * ADM4 (CMD-04, R207, DR14, DR15): the surcharges, a setting of the platform and of nobody. The contract roles say who may call; the definer of
+ * 0092 reads the stored role for the switch.
+ */
+const SURCHARGES = new Set(["listSurcharges", "updateSurcharge"]);
+
+/**
  * MER5 (PRO-02, EX08): the order imports. A merchant only; the RLS of `core.order_imports` (the company's own rows) answers 404 for another
  * company's report.
  */
@@ -335,6 +341,7 @@ export class AuthOwners extends OwnerCheck {
       CONTRACTS.has(id) ||
       PRICE_LISTS.has(id) ||
       SETTINGS.has(id) ||
+      SURCHARGES.has(id) ||
       IMPORTS.has(id) ||
       LABELS.has(id) ||
       COD_PAYOUTS.has(id) ||

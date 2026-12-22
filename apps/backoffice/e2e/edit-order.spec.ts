@@ -191,6 +191,51 @@ test("BO-04 DR06 an agent changes the address and a weight, sees the new price, 
   expect(api.unexpected).toEqual([]);
 });
 
+test("T38 BO-04 a new pickup slot: every surcharge of the new price is named with its amount and ceiling before confirming (R207)", async ({
+  page,
+}) => {
+  const priced = {
+    ...PREVIEW,
+    changed: ["sender.slot"],
+    total_millimes: 18060,
+    lines: [
+      { kind: "base", unit_millimes: 16660, count: 1, millimes: 16660 },
+      { kind: "surcharge", unit_millimes: 1400, count: 1, millimes: 1400 },
+    ],
+    surcharges: [
+      { code: "night", millimes: 500, ceiling_millimes: 900 },
+      { code: "rain", millimes: 900, ceiling_millimes: 3000 },
+    ],
+  };
+  const api = await setup(page, {
+    patch: (_, body) => ({
+      status: 200,
+      body: { ...priced, applied: body.accepted_total_millimes !== null },
+    }),
+  });
+  await page.goto(url);
+  await label(region(page, "Collecte"), "Créneau de collecte").selectOption({ index: 1 });
+  await preview(page).click();
+  const row = (name: string) =>
+    aside(page)
+      .locator("dt", { hasText: `Majoration ${name}` })
+      .locator("xpath=..");
+  await expect(row("nuit")).toContainText("0,500");
+  await expect(row("nuit")).toContainText("0,900");
+  await expect(row("pluie")).toContainText("0,900");
+  await expect(row("pluie")).toContainText("3,000");
+  // One row per surcharge, no lump line beside them.
+  await expect(aside(page).getByText("Majoration", { exact: true })).toHaveCount(0);
+  await confirm(page).click();
+  await expect(page.getByRole("status").filter({ hasText: "Commande modifiée" })).toBeVisible();
+  const [asked, accepted] = patches(api).map((call) => call.body) as {
+    sender: { slot: { start_at: string } };
+    accepted_total_millimes: number | null;
+  }[];
+  expect(asked!.sender.slot.start_at).toBeTruthy();
+  expect(accepted).toEqual({ ...asked, accepted_total_millimes: 18060 });
+});
+
 test("BO-04 DR06 a new recipient phone is sent normalised, nothing else, with a warning under the field", async ({
   page,
 }) => {

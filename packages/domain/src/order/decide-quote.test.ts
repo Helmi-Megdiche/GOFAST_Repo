@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import type { ZoneResult } from "../zones";
-import { decideQuote, type PriceInput, type PriceTable } from "./pricing";
+import { decideQuote, type PriceInput, type QuoteTable } from "./pricing";
 
-const TABLE: PriceTable = {
+const TABLE: QuoteTable = {
   rows: {
     express: {
       document: { base: 9_000, vat: 2_375, packaging: 2_000 },
@@ -26,7 +26,7 @@ const TABLE: PriceTable = {
   distance: 2_500,
   weight: { includedKg: 2, perKg: 500 },
   optionsFragile: 0,
-  surcharge: { code: "rain", amount: 1_000, ceiling: null },
+  surcharges: [{ code: "rain", amountMillimes: 1_000, ceilingMillimes: null }],
   discount: 0,
   stamp: 0,
 };

@@ -25,6 +25,7 @@ export * from "./order/proof";
 export * from "./order/recipient-slot";
 export * from "./order/slots";
 export * from "./order/split";
+export * from "./order/surcharges";
 export * from "./order/weight";
 export * from "./phone";
 export * from "./rights";

@@ -6,6 +6,8 @@ import type { Db } from "../db/index.ts";
 import { PricingController } from "./pricing.controller.ts";
 import { PricingRepo } from "./pricing.repo.ts";
 import { PRICING_LIMITS, PricingService } from "./pricing.service.ts";
+import { SurchargesController } from "./surcharges.controller.ts";
+import { SurchargesService } from "./surcharges.service.ts";
 
 /** What issue #10 adds to the HTTP app: the pricing controller and its service. */
 export function pricingOptions(deps: {
@@ -27,8 +29,11 @@ export function pricingOptions(deps: {
     now: deps.now,
   });
   return {
-    controllers: [PricingController],
-    providers: [{ provide: PricingService, useValue: service }],
+    controllers: [PricingController, SurchargesController],
+    providers: [
+      { provide: PricingService, useValue: service },
+      { provide: SurchargesService, useValue: new SurchargesService(deps) },
+    ],
   };
 }
 

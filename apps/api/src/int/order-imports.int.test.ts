@@ -581,7 +581,7 @@ describe("EX08: only the merchant's own company", () => {
     await expect(
       appDb.withActor(as(b), (tx) =>
         tx.execute(
-          sql`select core.record_order_import(${randomUUID()}::uuid, 'x', false, now(), ${JSON.stringify(line)}::jsonb)`,
+          sql`select core.record_order_import(${randomUUID()}::uuid, 'x', false, now(), ${JSON.stringify(line)}::jsonb, '[]'::jsonb)`,
         ),
       ),
     ).rejects.toThrow();

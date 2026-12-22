@@ -114,13 +114,8 @@ export function PriceLines({ quote, serviceName }: { quote: DraftQuote; serviceN
   const zone = api
     ? zoneName(catalog, api.arrivalZoneId, locale, api.arrivalZoneName)
     : quote.input.zone;
-  const name = t(`surchargeNames.${quote.surcharge.code}`);
-  const ceiling: ReactNode =
-    quote.surcharge.ceilingMillimes == null ? (
-      p("ceiling")
-    ) : (
-      <Money millimes={quote.surcharge.ceilingMillimes} />
-    );
+  const ceilingOf = (millimes: number | null): ReactNode =>
+    millimes == null ? p("ceiling") : <Money millimes={millimes} />;
 
   const terms: Record<PriceLine, ReactNode> = {
     base: t("lines.base", { service: serviceName, zone }),
@@ -128,10 +123,8 @@ export function PriceLines({ quote, serviceName }: { quote: DraftQuote; serviceN
     weight: t("lines.weight"),
     options: t("lines.options"),
     packaging: t("lines.packaging"),
-    surcharge:
-      api && !api.surcharge
-        ? t("lines.noSurcharge")
-        : t.rich("lines.surcharge", { name, ceiling: () => ceiling }),
+    // Shown when no surcharge is in the price; else one row per surcharge below.
+    surcharge: t("lines.noSurcharge"),
     discount: t("lines.discount"),
     vat: t("lines.vat"),
     stamp: t("lines.stamp"),
@@ -139,15 +132,30 @@ export function PriceLines({ quote, serviceName }: { quote: DraftQuote; serviceN
 
   return (
     <KeyValue
-      items={priceRows(quote).map(({ kind, amount }) => ({
-        term: (
-          <>
-            {terms[kind]}
-            {amount ? <PriceLineCount line={amount} /> : null}
-          </>
-        ),
-        value: amount ? <Money millimes={amount.totalMillimes} /> : p("price"),
-      }))}
+      items={priceRows(quote).flatMap(
+        ({ kind, amount }): { term: ReactNode; value: ReactNode }[] => {
+          // R207: every surcharge of the price on its own row, with its name, amount and ceiling.
+          if (kind === "surcharge" && quote.surcharges.length > 0)
+            return quote.surcharges.map((item) => ({
+              term: t.rich("lines.surcharge", {
+                name: t(`surchargeNames.${item.code}`),
+                ceiling: () => ceilingOf(item.ceilingMillimes),
+              }),
+              value: <Money millimes={item.amountMillimes} />,
+            }));
+          return [
+            {
+              term: (
+                <>
+                  {terms[kind]}
+                  {amount ? <PriceLineCount line={amount} /> : null}
+                </>
+              ),
+              value: amount ? <Money millimes={amount.totalMillimes} /> : p("price"),
+            },
+          ];
+        },
+      )}
     />
   );
 }

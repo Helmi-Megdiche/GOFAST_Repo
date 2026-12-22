@@ -500,7 +500,7 @@ export class OrdersRepo implements OrdersPort {
                   quote_id, lines, null_lines, price_list_valid_from, price_list_id, departure_zone_id, arrival_zone_id, address_unconfirmed,
                   sender_name, sender_phone, pickup_slot_start, pickup_slot_end, delivery_slot_start, delivery_slot_end,
                   delivery_instructions, content, fragile, packaging, declared_value_millimes, freight_payer_accepted,
-                  terms_accepted_at, idempotency_body_hash)
+                  terms_accepted_at, idempotency_body_hash, surcharges)
                 values (${plan.newTrackingNumber()}, ${owner.account}::uuid, ${owner.company}::uuid, ${actor.userId}::uuid, ${plan.scope},
                   ${quote.service}, ${body.payment_mode}, ${plan.freightPayer}, ${body.recipient.sms_locale ?? "fr"},
                   ${quote.totalMillimes}, ${pickupId}::uuid, ${recipientId}::uuid,
@@ -514,7 +514,7 @@ export class OrdersRepo implements OrdersPort {
                   ${delivery ? sql`${delivery.start_at}::timestamptz` : sql`null`}, ${delivery ? sql`${delivery.end_at}::timestamptz` : sql`null`},
                   ${body.recipient.instructions ?? ""}, ${body.parcel.content}, ${quote.fragile}, ${quote.packaging},
                   ${quote.declaredValueMillimes}, ${body.freight_payer_accepted ?? false}, ${at.toISOString()}::timestamptz,
-                  ${plan.scope ? plan.bodyHash : null})
+                  ${plan.scope ? plan.bodyHash : null}, ${JSON.stringify(quote.surcharges)}::jsonb)
                 returning id, tracking_number`,
           );
           const row = (r.rows as Raw[])[0]!;
@@ -843,6 +843,7 @@ export class OrdersRepo implements OrdersPort {
     const r = (
       await tx.execute(sql`
         select o.status, o.created_at, o.payment_mode, o.owner_company_id is not null as company, o.service, o.total_millimes, o.lines,
+               o.surcharges,
                o.address_unconfirmed, o.sender_name, o.pickup_slot_start, o.pickup_slot_end, o.delivery_slot_start, o.delivery_slot_end,
                o.delivery_instructions, o.content, o.fragile, o.packaging, o.declared_value_millimes, o.recipient_locale,
                coalesce(o.departure_zone_id, pa.zone_id) as departure_zone_id, coalesce(o.arrival_zone_id, ra.zone_id) as arrival_zone_id,
@@ -907,6 +908,7 @@ export class OrdersRepo implements OrdersPort {
         r.declared_value_millimes == null ? null : int(r.declared_value_millimes),
       fragile: Boolean(r.fragile),
       packaging: Boolean(r.packaging),
+      surcharges: r.surcharges as EditStored["surcharges"],
     };
   }
 
@@ -974,7 +976,8 @@ export class OrdersRepo implements OrdersPort {
           total_millimes: w.totalMillimes,
           lines: o.price.lines,
           null_lines: o.price.nullLines,
-          price_list_valid_from: o.price.priceListValidFrom.toISOString(),
+          price_list_valid_from: o.price.priceListValidFrom?.toISOString() ?? null,
+          surcharges: o.price.surcharges,
         }
       : null;
     const parcels = w.parcels.map((p) => ({

@@ -1,4 +1,12 @@
-import type { ParcelTypeCode, PriceRow, PriceTable, ServiceCode } from "@fastgo/domain";
+import {
+  surchargeTotal,
+  type AppliedSurcharge,
+  type ParcelTypeCode,
+  type PriceRow,
+  type PriceTable,
+  type QuoteTable,
+  type ServiceCode,
+} from "@fastgo/domain";
 
 /**
  * EXAMPLE amounts in millimes ("Montants d'exemple", decision 5). Not GOFAST prices: the real price
@@ -39,7 +47,9 @@ export const EXAMPLE_WEIGHT = { includedKg: 2, perKg: 500 };
 export const EXAMPLE_OPTIONS_FRAGILE = 0;
 
 /** Example surcharge (mockup W14: rain, 1,000 TND). Its ceiling is unknown: [PLAFOND] (R207). */
-export const EXAMPLE_SURCHARGE = { code: "rain" as const, amount: 1_000, ceiling: null };
+export const EXAMPLE_SURCHARGES: AppliedSurcharge[] = [
+  { code: "rain", amountMillimes: 1_000, ceilingMillimes: null },
+];
 
 /** No promo code in L1 (CMD-10 is L2): the discount line is always 0. */
 export const EXAMPLE_DISCOUNT = 0;
@@ -48,12 +58,14 @@ export const EXAMPLE_DISCOUNT = 0;
 export const EXAMPLE_STAMP = 0;
 
 /** The example amounts above, in the shape the pricing rules of @fastgo/domain take. */
-export const EXAMPLE_PRICE_TABLE: PriceTable = {
+export const EXAMPLE_PRICE_TABLE: PriceTable & QuoteTable = {
   rows: EXAMPLE_PRICE_ROWS,
   distance: EXAMPLE_DISTANCE,
   weight: EXAMPLE_WEIGHT,
   optionsFragile: EXAMPLE_OPTIONS_FRAGILE,
-  surcharge: EXAMPLE_SURCHARGE,
+  surcharges: EXAMPLE_SURCHARGES,
+  // The line of `priceLines`: the sum of the list, so the two never differ.
+  surcharge: surchargeTotal(EXAMPLE_SURCHARGES),
   discount: EXAMPLE_DISCOUNT,
   stamp: EXAMPLE_STAMP,
 };

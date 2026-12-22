@@ -42,9 +42,11 @@ const SETTINGS: Settings = {
   stampMillimes: null,
   fragileFeeMillimes: null,
   declaredValueFeeMillimes: null,
-  rainActive: false,
-  rainSurchargeMillimes: null,
-  rainCeilingMillimes: null,
+  surcharges: {
+    night: { active: false, amountMillimes: null, ceilingMillimes: null },
+    rain: { active: false, amountMillimes: null, ceilingMillimes: null },
+    demand: { active: false, amountMillimes: null, ceilingMillimes: null },
+  },
   cashCeilingB2bMillimes: 1_000_000,
 };
 const T0 = Date.parse("2026-11-20T10:00:00.000Z");
@@ -311,6 +313,7 @@ describe("R204_T01 the quote lines", () => {
       departure_pinned: true,
       arrival_pinned: false,
       surcharge: null,
+      surcharges: [],
     });
   });
   it("express is 15000, and the quote is stored with the zones, never an address text (RV-18)", async () => {
@@ -322,6 +325,78 @@ describe("R204_T01 the quote lines", () => {
     expect(JSON.stringify(saved)).not.toContain("Rue Test 1");
     expect(String(saved.departureKeyHash)).toMatch(/^[A-Za-z0-9_-]{43}$/);
     expect(saved.departureKeyHash).not.toBe(saved.arrivalKeyHash);
+  });
+});
+
+/** Surcharges that are on, with test amounts; the night is 22 to 6 Tunis time. */
+const SURCHARGED: Settings["surcharges"] = {
+  night: {
+    active: true,
+    amountMillimes: 900,
+    ceilingMillimes: 2000,
+    startHour: 22,
+    endHour: 6,
+  },
+  rain: { active: true, amountMillimes: 3000, ceilingMillimes: 1000 },
+  demand: { active: false, amountMillimes: 500, ceilingMillimes: 800 },
+};
+const RAIN = { code: "rain", millimes: 1000, ceiling_millimes: 1000 };
+const NIGHT = { code: "night", millimes: 900, ceiling_millimes: 2000 };
+
+describe("T38 the surcharges of a price (CMD-04, R205, R207)", () => {
+  const spec = {
+    service: "standard" as const,
+    parcelType: "small" as const,
+    parcels: [{ weight_g: 500 }],
+    fragile: false,
+    packaging: false,
+    departureZoneId: ALPHA.id,
+    arrivalZoneId: BRAVO.id,
+  };
+  const line = (q: { lines: { kind: string; millimes: number | null }[] }) =>
+    q.lines.find((l) => l.kind === "surcharge")!.millimes;
+
+  it("T38: the quote names each surcharge with its amount and ceiling, and the line is their sum", async () => {
+    store.settings.surcharges = SURCHARGED;
+    const q = await service().createQuote(
+      request({ pickup_start_at: "2026-11-20T22:30:00+01:00" }),
+      ctx,
+    );
+    expect(q.surcharges).toEqual([NIGHT, RAIN]);
+    expect(q.surcharge).toEqual({ code: "rain", ceiling_millimes: 1000 });
+    expect(line(q)).toBe(1900);
+    expect(q.total_millimes).toBe(11900);
+    expect(await service().getQuote(q.id)).toMatchObject({ surcharges: [NIGHT, RAIN] });
+  });
+
+  it("T38: in the day the night is left out, and with rain off the deprecated field is null", async () => {
+    store.settings.surcharges = { ...SURCHARGED, rain: SURCHARGED.demand };
+    const q = await service().createQuote(request(), ctx);
+    expect(q.surcharges).toEqual([]);
+    expect(q.surcharge).toBeNull();
+    expect(line(q)).toBe(0);
+  });
+
+  it("R205: a held surcharge replaces the surcharges in force, also when it is 0", async () => {
+    store.settings.surcharges = SURCHARGED;
+    const svc = service();
+    const at = new Date(T0);
+    expect(line(await svc.priceAt(spec, at))).toBe(1000);
+    expect(line(await svc.priceAt({ ...spec, heldSurchargeMillimes: 0 }, at))).toBe(0);
+    expect(line(await svc.priceAt({ ...spec, heldSurchargeMillimes: 250 }, at))).toBe(250);
+  });
+
+  it("R205: quote() holds the surcharges it is given (MER5: one set for a whole import)", async () => {
+    const svc = service();
+    const held = await (async () => {
+      store.settings.surcharges = SURCHARGED;
+      return svc.surchargesFor("2026-11-20T12:00:00+01:00");
+    })();
+    expect(held).toEqual([RAIN]);
+    store.settings.surcharges = SETTINGS.surcharges;
+    const q = await svc.quote(request(), null, held);
+    expect(q.surcharges).toEqual([RAIN]);
+    expect(line(q)).toBe(1000);
   });
 });
 

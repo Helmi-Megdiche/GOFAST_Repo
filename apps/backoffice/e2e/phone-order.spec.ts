@@ -181,6 +181,15 @@ test("BO-04 DR04 an agent finds the customer, reads the price and creates the or
   // A line with no amount yet shows its placeholder, never 0.
   await expect(aside(page).getByText("[TVA]")).toBeVisible();
   await expect(aside(page).getByText("[PRIX]").first()).toBeVisible();
+  // T38 R207: two surcharges, each named with its own amount and ceiling.
+  const surcharge = (name: string) =>
+    aside(page)
+      .locator("dt", { hasText: `Majoration ${name}` })
+      .locator("xpath=..");
+  await expect(surcharge("nuit")).toContainText("0,500");
+  await expect(surcharge("nuit")).toContainText("0,900");
+  await expect(surcharge("forte demande")).toContainText("0,830");
+  await expect(surcharge("forte demande")).toContainText("1,000");
   await expect(aside(page).getByText(/Prix garanti jusqu'à/)).toBeVisible();
   const quote = calls(api, "POST", "/v1/quotes");
   expect(quote).toHaveLength(1);
@@ -188,6 +197,7 @@ test("BO-04 DR04 an agent finds the customer, reads the price and creates the or
     service: "standard",
     parcel_type: "small",
     parcels: [{ weight_g: 2000 }],
+    pickup_start_at: expect.any(String),
     packaging: false,
     fragile: false,
     declared_value_millimes: null,
@@ -208,6 +218,10 @@ test("BO-04 DR04 an agent finds the customer, reads the price and creates the or
   const orders = calls(api, "POST", "/v1/orders");
   expect(orders).toHaveLength(1);
   const slot = orders[0]!.body as { sender: { slot: { start_at: string } } };
+  // R207: the price was asked for the pickup slot of the order.
+  expect((quote[0]!.body as { pickup_start_at: string }).pickup_start_at).toBe(
+    slot.sender.slot.start_at,
+  );
   expect(orders[0]!.headers["idempotency-key"]).toMatch(/^[0-9a-f-]{36}$/);
   expect(orders[0]!.body).toEqual({
     quote_id: QUOTE_ID,
@@ -565,6 +579,10 @@ test("BO-04 DR04 R202 a refusal (422) lifts the freeze: the next try, with an ed
   await create(page).click();
   await expect(content(page)).toBeEnabled();
   await label(region(page, "Collecte"), "Créneau de collecte").selectOption({ index: 2 });
+  // R207: another pickup slot is another price: it is calculated again before the next try.
+  await expect(aside(page).getByText("8,330 TND")).toHaveCount(0);
+  await calculate(page).click();
+  await expect(aside(page).getByText("8,330 TND")).toBeVisible();
   await create(page).click();
   await expect(page).toHaveURL(new RegExp(`/fr/commandes/${ID_B}$`));
   const sent = calls(api, "POST", "/v1/orders");

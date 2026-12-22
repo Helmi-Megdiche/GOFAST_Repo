@@ -34,6 +34,11 @@ function tunisOffsetMinutes(at: number): number {
   return Math.round((asUtc - Math.floor(at / 60_000) * 60_000) / 60_000);
 }
 
+/** The hour of the day (0 to 23) in Africa/Tunis at an instant. */
+export function tunisHour(at: number): number {
+  return new Date(at + tunisOffsetMinutes(at) * 60_000).getUTCHours();
+}
+
 /** A Tunis wall-clock time ("11:00", n days after the Tunis date of `at`) as a UTC instant. */
 export function tunisTimeToUtc(at: number, dayOffset: number, time: string): number {
   const { year, month, day } = tunisDate(at);
@@ -109,7 +114,9 @@ export function isStorableTimestamp(value: string): boolean {
     second > 59
   )
     return false;
-  return Number.isFinite(Date.parse(value));
+  // The offset can move the first or the last day out of the years 0001 to 9999.
+  const utcYear = new Date(value).getUTCFullYear();
+  return utcYear >= 1 && utcYear <= 9999;
 }
 
 export type SlotFieldError = { name: "service.slot" | "sender.slot"; reason: "slotInvalid" };

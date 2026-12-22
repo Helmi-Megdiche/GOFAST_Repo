@@ -18,6 +18,7 @@ import { useSlotLabel } from "./slot-label";
 import { useCatalog } from "./use-catalog";
 import { useNow } from "./use-now";
 import type { useOrderStep } from "./use-order-step";
+import { SurchargeNotice } from "./surcharge-notice";
 
 const SERVICES: ServiceCode[] = ["express", "standard", "scheduled"];
 
@@ -48,7 +49,6 @@ export function ApiServiceForm({
   const t = useTranslations("order.service");
   const o = useTranslations("offers");
   const p = useTranslations("placeholders");
-  const price = useTranslations("order.price");
   const c = useTranslations("cmd");
   const message = useErrorMessage();
   const slotLabel = useSlotLabel();
@@ -181,10 +181,8 @@ export function ApiServiceForm({
   const all = Object.values(answers);
   const unpriced = failed || all.some((answer) => answer.status === "unavailable");
   const tooBig = all.some((answer) => answer.status === "parcelsRefused");
-  // R207: shown only when the quote has a surcharge, with its own amount.
+  // R207: every surcharge of the chosen quote, each with its own amount; nothing when it has none.
   const chosen = quoteMatches(draft) ? draft.quote : null;
-  const surcharge = chosen?.api?.surcharge ? chosen.lines.surcharge : undefined;
-  const ceiling = chosen?.surcharge.ceilingMillimes;
 
   function retry() {
     setAnswers({});
@@ -263,15 +261,7 @@ export function ApiServiceForm({
           </div>
         </Alert>
       ) : null}
-      {surcharge ? (
-        <Alert tone="info">
-          {t.rich("surcharge", {
-            name: price(`surchargeNames.${chosen!.surcharge.code}`),
-            amount: () => <Money millimes={surcharge.totalMillimes} />,
-            ceiling: () => (ceiling == null ? p("ceiling") : <Money millimes={ceiling} />),
-          })}
-        </Alert>
-      ) : null}
+      <SurchargeNotice surcharges={chosen?.surcharges ?? []} />
       <div className="flex flex-wrap-reverse items-center justify-between gap-3">
         <Button
           variant="ghost"

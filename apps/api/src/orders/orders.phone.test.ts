@@ -43,6 +43,7 @@ const quote = (over: Partial<ReadQuote> = {}): ReadQuote =>
     arrivalPinned: true,
     lines: [{ kind: "base", unit_millimes: 6000, count: 1, millimes: 6000 }],
     totalMillimes: 6000,
+    surcharges: [],
     priceListValidFrom: new Date("2026-11-06T00:00:00.000Z"),
     quotedAt: new Date(NOW.getTime() - 60_000),
     expiresAt: new Date(NOW.getTime() + 600_000),
@@ -96,9 +97,11 @@ function build(
       role: "agent",
     })),
     phoneCustomer: vi.fn(async () => (opts.target === undefined ? target() : opts.target)),
-    settings: vi.fn(
-      async () => ({ maxParcels: 10, cashCeilingB2bMillimes: 1_000_000 }) as Settings,
-    ),
+    settings: vi.fn(async () => {
+      const off = { active: false, amountMillimes: null, ceilingMillimes: null };
+      const surcharges = { night: off, rain: off, demand: off };
+      return { maxParcels: 10, cashCeilingB2bMillimes: 1_000_000, surcharges } as Settings;
+    }),
     insert: vi.fn(async (plan) => {
       inserted.push(plan as never);
       return { id: "o1" } as OrderOut;

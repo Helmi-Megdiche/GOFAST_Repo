@@ -1,6 +1,7 @@
 import type { ParcelTypeCode, ServiceCode } from "../services";
 import type { ZoneResult } from "../zones";
 import { QUOTE_VALIDITY_MS } from "./constants";
+import { surchargeTotal, type AppliedSurcharge } from "./surcharges";
 
 /**
  * One row of the grid. `packaging` is the amount GOFAST packaging adds per parcel on this row
@@ -19,7 +20,8 @@ export type PriceTable = {
   distance: number;
   weight: { includedKg: number; perKg: number };
   optionsFragile: number;
-  surcharge: { code: "rain"; amount: number; ceiling: number | null };
+  /** R207: what the surcharges in force add once to the order (`surchargeTotal`). */
+  surcharge: number;
   discount: number;
   stamp: number;
 };
@@ -49,7 +51,7 @@ export const MAX_PARCEL_WEIGHT_G = 999_900;
 
 /** True when this service and parcel type has a packaging price in the table. */
 export function packagingPriced(
-  table: PriceTable,
+  table: Pick<PriceTable, "rows">,
   service: ServiceCode,
   parcelType: ParcelTypeCode,
 ): boolean {
@@ -92,8 +94,8 @@ export type Quote = {
   input: PriceInput;
   lines: PriceLines;
   totalMillimes: number;
-  /** R207: name and ceiling (null = [PLAFOND]) of the surcharge, shown before validation. */
-  surcharge: { code: "rain"; ceilingMillimes: number | null };
+  /** R207: name, amount and ceiling of every surcharge in the price, shown before validation. They sum to the `surcharge` line. */
+  surcharges: AppliedSurcharge[];
   quotedAt: string;
   /** R205: quotedAt + 15 minutes. */
   expiresAt: string;
@@ -143,7 +145,7 @@ export function priceLines(input: PriceInput, table: PriceTable): PriceLines {
     },
     options: perParcel(optionsUnit, count),
     packaging: perParcel(packagingUnit, count),
-    surcharge: oncePerOrder(table.surcharge.amount),
+    surcharge: oncePerOrder(table.surcharge),
     discount: oncePerOrder(table.discount === 0 ? 0 : -table.discount),
     vat: oncePerOrder(row.vat),
     stamp: oncePerOrder(table.stamp),
@@ -169,15 +171,18 @@ export function priceKey(input: PriceInput): string {
   ]);
 }
 
+/** What a quote is made from: the table with its surcharges by name, so the line and the names never differ. */
+export type QuoteTable = Omit<PriceTable, "surcharge"> & { surcharges: AppliedSurcharge[] };
+
 /** The id comes from the caller (a UUID in the browser and in the API): no random source here. */
-export function makeQuote(input: PriceInput, at: number, table: PriceTable, id: string): Quote {
-  const lines = priceLines(input, table);
+export function makeQuote(input: PriceInput, at: number, table: QuoteTable, id: string): Quote {
+  const lines = priceLines(input, { ...table, surcharge: surchargeTotal(table.surcharges) });
   return {
     id,
     input,
     lines,
     totalMillimes: sumLines(lines),
-    surcharge: { code: table.surcharge.code, ceilingMillimes: table.surcharge.ceiling },
+    surcharges: table.surcharges,
     quotedAt: new Date(at).toISOString(),
     expiresAt: new Date(at + QUOTE_VALIDITY_MS).toISOString(),
   };
@@ -207,7 +212,7 @@ export function decideQuote(
   departure: ZoneResult | null,
   arrival: ZoneResult | null,
   at: number,
-  table: PriceTable,
+  table: QuoteTable,
   makeId: () => string,
 ): QuoteResult {
   if (departure?.status === "out-of-zone" || arrival?.status === "out-of-zone")

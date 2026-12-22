@@ -60,9 +60,9 @@
    "name": "Order without an account (light account)"
   },
   "CMD-04": {
-   "state": "partial",
+   "state": "done",
    "name": "Detailed price, 15-minute guarantee, surcharges",
-   "note": "Rain surcharge line built; night and high demand, ceilings and admin settings not built"
+   "note": "Surcharge amounts, ceilings and night hours not given by GOFAST; no back-office screen for them yet (ADM8)"
   },
   "CMD-05": {
    "state": "done",
@@ -815,8 +815,8 @@
    "id": "ADM4",
    "group": "admin",
    "title": "Night, rain and high-demand surcharges with ceilings",
-   "state": "todo",
-   "prs": []
+   "state": "done",
+   "prs": [418, 424]
   },
   {
    "id": "ADM5",

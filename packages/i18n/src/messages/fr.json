@@ -995,7 +995,8 @@
         "scheduled": "Choisissez votre créneau"
       },
       "slot": "Créneau de livraison",
-      "surcharge": "Majoration {name} de <amount></amount> incluse, plafonnée à <ceiling></ceiling>. Elle est affichée pour que le prix ne change pas à la fin.",
+      "surcharge": "Majoration {name} de <amount></amount> incluse, plafonnée à <ceiling></ceiling>.",
+      "surchargeWhy": "Nous l’affichons maintenant pour que le prix ne change pas à la fin.",
       "submit": "Vérifier ma commande",
       "pricing": "Calcul du prix…",
       "unavailable": "Pas encore disponible pour ces adresses.",
@@ -1030,7 +1031,9 @@
         "noSurcharge": "Majoration"
       },
       "surchargeNames": {
-        "rain": "pluie"
+        "rain": "pluie",
+        "night": "nuit",
+        "demand": "forte demande"
       },
       "total": "Total TTC",
       "timeLeft": "Prix garanti encore {time}.",
@@ -1897,7 +1900,8 @@
     "activeOrder": "Une commande est encore en cours. Vous pourrez fermer votre compte quand elle sera terminée.",
     "termsRequired": "Acceptez les conditions générales pour créer votre compte.",
     "otherGoogleAccount": "Ce compte GOFAST est déjà lié à un autre compte Google.",
-    "linkCodeRequired": "Un code vient d'être envoyé par SMS au téléphone de ce compte. Saisissez-le pour lier votre compte Google."
+    "linkCodeRequired": "Un code vient d'être envoyé par SMS au téléphone de ce compte. Saisissez-le pour lier votre compte Google.",
+    "surchargeIncomplete": "Cette majoration ne peut pas être activée : il manque un montant, un plafond ou une heure."
   },
   "apiSms": {
     "code": "GOFAST : votre code est {code}. Il est valable {minutes} minutes. Ne le communiquez à personne.",
@@ -5279,7 +5283,8 @@
       "quoteChanged": "prix changé, à vérifier à nouveau",
       "unknown": "ligne refusée"
     },
-    "required": "(obligatoire)"
+    "required": "(obligatoire)",
+    "surcharge": "Majoration {name} de <amount></amount> par commande, plafonnée à <ceiling></ceiling>."
   },
   "merchantCod": {
     "title": "Votre argent, colis par colis",
