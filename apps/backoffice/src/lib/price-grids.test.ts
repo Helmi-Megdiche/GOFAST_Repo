@@ -38,8 +38,10 @@ const grid = (over: Partial<PriceList> = {}): PriceList => ({
     fragile_millimes: null,
   },
   created_by: null,
+  created_by_name: null,
   created_at: "2026-11-01T08:00:00Z",
   approved_by: null,
+  approved_by_name: null,
   approved_at: "2026-11-30T23:00:00Z",
   ...over,
 });

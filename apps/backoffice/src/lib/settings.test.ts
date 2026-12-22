@@ -40,8 +40,10 @@ const change = (over: Partial<SettingChange> = {}): SettingChange => ({
   status: "pending",
   outdated: false,
   requested_by: "acc-admin",
+  requested_by_name: "Admin Test",
   requested_at: "2026-12-01T08:00:00Z",
   approved_by: null,
+  approved_by_name: null,
   approved_at: null,
   ...over,
 });
