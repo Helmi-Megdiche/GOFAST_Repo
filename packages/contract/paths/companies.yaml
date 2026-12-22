@@ -15,7 +15,7 @@ get:
       in: query
       description: >-
         Keeps the companies whose legal name contains this text, or whose tax number starts with it, letter case ignored. Trimmed;
-        blank is no filter.
+        only spaces is no filter.
       schema: { type: string, minLength: 1, maxLength: 100 }
     - name: status
       in: query

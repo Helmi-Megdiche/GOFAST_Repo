@@ -183,7 +183,10 @@ CodBalanceItem:
       description: The COD collected on these parcels, before fees and deductions.
 CodBalance:
   type: object
-  description: The COD that FastGo holds for the merchants. It is never revenue (R708).
+  description: >-
+    COD figures for one Tuesday. COD is never revenue (R708). The parts do not add up to all the COD that FastGo holds: cash counted on
+    or after that Tuesday 00:00 (Africa/Tunis), and later parcels of a company already prepared for it, are in no figure here; they are in
+    the `to_prepare_millimes` of the next Tuesday.
   required:
     [
       payout_on,

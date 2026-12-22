@@ -3724,6 +3724,10 @@ describe("MER9 FIN-08 BO-10 DR12 DR30: the back-office reads for contracts and C
   it("DR30: the staff of the row read the COD balance of one Tuesday", () => {
     expect(roles("getCodBalance")).toEqual(["accountant", "admin", "management", "operations"]);
     expect(op("getCodBalance")["x-cahier"]).toBe("addition");
-    expect(String(op("getCodBalance").description)).toContain("createCodPayout");
+    const params = op("getCodBalance").parameters as Json[];
+    expect(params.find((p) => p.name === "payout_on")?.required).toBe(true);
+    expect(schemas.CodBalance?.required).toEqual(
+      expect.arrayContaining(["to_prepare_millimes", "with_drivers_millimes", "items"]),
+    );
   });
 });
