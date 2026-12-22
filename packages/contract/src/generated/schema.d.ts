@@ -2164,6 +2164,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/setting-changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the requested and approved changes of the settings
+         * @description ADM3 (DR34, CC3). Newest request first (`requested_at`), cursor pagination.
+         */
+        get: operations["listSettingChanges"];
+        put?: never;
+        /**
+         * Ask for a change of a ceiling, a rate or a threshold
+         * @description ADM3 (DR34). Admin asks for a new value of one setting, or of the credit ceiling of one approved merchant contract (R211). Nothing changes until management approves it (`approveSettingChange`). Several requests may wait for the same setting; once one is approved the others are `outdated`. The step is written in the audit log (R805). Idempotent by key (R202). Refusals, with nothing written: 400 when `contract_id` is missing for `credit_limit_millimes` (reason `required`) or sent with another key (reason `invalid`), or when `value` is outside the bounds of the setting or null for a setting that is not `nullable` (reason `invalid`; `credit_limit_millimes` is not nullable, 0 is allowed and only the technical bound of `SettingValue` applies); 404 when the contract is unknown; 409 STATE_CONFLICT, reason `notApproved` (the contract is a draft or has ended); 422 when `value` is the value in force (reason `unchanged`); 409 KEY_REUSED when the key was used with other content.
+         */
+        post: operations["createSettingChange"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/setting-changes/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve a requested change of a setting
+         * @description ADM3 (DR34, CC3, T54). Management approves a `pending` change. Never the person who asked: 403 SAME_ACTOR, reason `requestedBySelf`, before the state and before anything is written (CC3). The value is in force at once, for the whole platform (provisional, ADM3: no start date). A new delivery promise counts for the orders picked up from then on; an order picked up before keeps its promised time. A new credit ceiling replaces the one of the running contract, which keeps its other terms and its price grid. The step is written in the audit log with the value before and after (R805). Idempotent by key (R202). Refusals, with nothing written: 409 STATE_CONFLICT, reason `notPending` (already approved), `outdated` (another change was approved since the request, or the value in force is no longer the one it was made against) or `notApproved` (the contract has ended); 409 KEY_REUSED when the key was used with other content.
+         */
+        post: operations["approveSettingChange"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the ceilings, rates and thresholds in force
+         * @description ADM3 (DR34). The settings an admin may ask to change (`createSettingChange`), with the value in force and the bounds of a request. The credit ceiling of a merchant is on its contract (`listContracts`).
+         */
+        get: operations["listSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/staff/sessions": {
         parameters: {
             query?: never;
@@ -2488,7 +2552,7 @@ export interface components {
         AtRiskOrder: {
             /** @description `accounts.full_name` of the driver of the order's pickup mission that is `accepted` or `arrived`, or `finished` with `end_reason` null; null otherwise (including a finished mission ended early, with an `end_reason`, and a null name). */
             driver_name: string | null;
-            /** @description The promised time, defined as in `counts.late` (Helmi, 15 Dec, dashboard card A): Express = first `picked_up` status event (`core.status_events.occurred_at`, `subject_type = 'order'`) + 12 h (reponses-gofast.md:27), Standard = end of the Tunis day of that event, meaning the next Tunis midnight (FE-02; a delivery exactly at that instant is on time), Programmée = `delivery_slot_end`, known from creation (when `delivery_slot_end` is null there is no promise). Null for Express and Standard before pickup (no promise yet), for example an order with no driver. */
+            /** @description The promised time, defined as in `counts.late` (Helmi, 15 Dec, dashboard card A): Express = first `picked_up` status event (`core.status_events.occurred_at`, `subject_type = 'order'`) + 12 h (reponses-gofast.md:27), Standard = end of the Tunis day of that event, meaning the next Tunis midnight (FE-02; a delivery exactly at that instant is on time), Programmée = `delivery_slot_end`, known from creation (when `delivery_slot_end` is null there is no promise). The 12 h and the number of days are settings (`promise_express_hours`, `promise_standard_days`, ADM3), taken at the pickup. Null for Express and Standard before pickup (no promise yet), for example an order with no driver. */
             eta_at: components["schemas"]["UtcTimestamp"] | null;
             /** @description floor of (`eta_at` - `generated_at`) in minutes, negative when late. Null when `eta_at` is null. */
             minutes_left: number | null;
@@ -2611,7 +2675,7 @@ export interface components {
             b2b: components["schemas"]["CashCeilingState"];
             b2c: components["schemas"]["CashCeilingState"];
         };
-        /** @description The cash a driver holds in one segment against that segment's ceiling (R304, R701). `ok` below the warning level, `warn` from the warning level (PROVISIONAL (plan #234, approved by Helmi 15 Dec 2026; admin-editable later): 80 % of the ceiling), `reached` when the ceiling is reached. `held_millimes` sums the cash of all the driver's sessions not yet counted (`open` and `declared`), in this segment. */
+        /** @description The cash a driver holds in one segment against that segment's ceiling (R304, R701). `ok` below the warning level, `warn` from the warning level (PROVISIONAL (plan #234, approved by Helmi 15 Dec 2026; admin-editable later), setting `cash_warn_percent` (ADM3): 80 % of the ceiling), `reached` when the ceiling is reached. `held_millimes` sums the cash of all the driver's sessions not yet counted (`open` and `declared`), in this segment. */
         CashCeilingState: {
             ceiling_millimes: components["schemas"]["Money"];
             held_millimes: components["schemas"]["Money"];
@@ -2724,7 +2788,7 @@ export interface components {
             expected: components["schemas"]["CashTotals"];
             /** @description The counted amount minus the expected total (R705), computed by the server. Negative when the driver is short, so it is an integer of either sign, never a float. Null until counted. */
             gap_millimes: components["schemas"]["Money"] | number | null;
-            /** @description When the handover is due (R304, D8, PROVISIONAL (plan #234, approved by Helmi 15 Dec 2026; admin-editable later): 18:00 Africa/Tunis on the day after the oldest unremitted collection). Null when nothing was collected yet. */
+            /** @description When the handover is due (R304, D8, PROVISIONAL (plan #234, approved by Helmi 15 Dec 2026; admin-editable later), setting `cash_handover_cutoff_hour` (ADM3): 18:00 Africa/Tunis on the day after the oldest unremitted collection). Null when nothing was collected yet. */
             handover_due_at: components["schemas"]["UtcTimestamp"] | null;
             id: components["schemas"]["ResourceId"];
             /** @description True when the session is `open` or `declared` and `handover_due_at` is past (R304, D8). A `counted`, `gapPending`, `escalated` or `closed` session is never late: the cash is already in the till. A late driver gets no new cash mission (R304, `cashNotRemitted`). */
@@ -2979,7 +3043,7 @@ export interface components {
             cod_cycle: components["schemas"]["CodCycle"];
             cod_offsets_overdue?: components["schemas"]["CodOffsetsOverdue"];
             company_id: components["schemas"]["ResourceId"];
-            /** @description The authorized outstanding amount (PRO-05, R211). Counted tax included (team choice, MER1; the cahier does not say). 0 is allowed. The stop above it is MER3, not this route. */
+            /** @description The authorized outstanding amount (PRO-05, R211). Counted tax included (team choice, MER1; the cahier does not say). 0 is allowed. Once the contract is approved it changes by `createSettingChange` and `approveSettingChange` (DR34, CC3), or by a new contract, which operations may still prepare and approve alone (provisional, MER1, to confirm). */
             credit_limit_millimes: components["schemas"]["Money"];
             /** @description Days after an invoice is issued before it is late (R211). The bound 365 is technical. */
             payment_terms_days: number;
@@ -3087,9 +3151,9 @@ export interface components {
             failed_pickups: components["schemas"]["DashboardCount"];
             /** @description Snapshot at `generated_at` of the orders not in a final state, that is in `received`, `confirmed`, `assigned`, `picked_up`, `in_transit` and `pickup_failed`: exactly `OrderStatus` minus the final states `delivered`, `partially_delivered`, `returned`, `lost`, `canceled` (RV-14, so a new state is a contract change). The late ones are part of it. */
             in_progress: components["schemas"]["DashboardCount"];
-            /** @description Snapshot at `generated_at` of the orders not in a final state whose promised time is before `generated_at`. Promised time, derived by the API (no stored column for Express and Standard) from GOFAST's promises (Helmi, 15 Dec, dashboard card A): Express = `core.status_events.occurred_at` of the first `picked_up` status event (`subject_type = 'order'`) + 12 h (reponses-gofast.md:27, "moins de 12 h après la collecte effective"; FE-02's "moins de 1 h" is the site text and is not used); Standard = the end of the Africa/Tunis calendar day of that same event, meaning the next Tunis midnight (FE-02 "dans la journée"); a delivery exactly at that instant is on time (at or before); Programmée = the order's column `delivery_slot_end` (migration 0011_orders_api.sql:44), known from creation, whatever the state; when `delivery_slot_end` is null there is no promise. The "null before pickup" rule applies only to Express and Standard, which have no promise until the pickup event. An Express or Standard order before pickup is not late by this rule. */
+            /** @description Snapshot at `generated_at` of the orders not in a final state whose promised time is before `generated_at`. Promised time, derived by the API (no stored column for Express and Standard) from GOFAST's promises (Helmi, 15 Dec, dashboard card A): Express = `core.status_events.occurred_at` of the first `picked_up` status event (`subject_type = 'order'`) + 12 h (reponses-gofast.md:27, "moins de 12 h après la collecte effective"; FE-02's "moins de 1 h" is the site text and is not used); Standard = the end of the Africa/Tunis calendar day of that same event, meaning the next Tunis midnight (FE-02 "dans la journée"); a delivery exactly at that instant is on time (at or before); Programmée = the order's column `delivery_slot_end` (migration 0011_orders_api.sql:44), known from creation, whatever the state; when `delivery_slot_end` is null there is no promise. The 12 h and the number of days are settings (`promise_express_hours`, `promise_standard_days`, ADM3), taken at the pickup. The "null before pickup" rule applies only to Express and Standard, which have no promise until the pickup event. An Express or Standard order before pickup is not late by this rule. */
             late: components["schemas"]["DashboardCount"];
-            /** @description Among the orders whose final status event (order event, `subject_type = 'order'`, `to_status` `delivered` or `partially_delivered`) has `occurred_at` in the period, `part` whose event time is at or before their promised time over `whole`. Null only when no order was delivered in the period (or none of them has a promised time). Promised time, derived by the API (no stored column for Express and Standard) from GOFAST's promises (Helmi, 15 Dec, dashboard card A): Express = `core.status_events.occurred_at` of the first `picked_up` status event (`subject_type = 'order'`) + 12 h (reponses-gofast.md:27, "moins de 12 h après la collecte effective"; FE-02's "moins de 1 h" is the site text and is not used); Standard = the end of the Africa/Tunis calendar day of that same event, meaning the next Tunis midnight (FE-02 "dans la journée"); a delivery exactly at that instant is on time (at or before); Programmée = the order's column `delivery_slot_end` (migration 0011_orders_api.sql:44), known from creation, whatever the state; when `delivery_slot_end` is null there is no promise. The "null before pickup" rule applies only to Express and Standard, which have no promise until the pickup event. A delivered order with no promised time (a Programmée with null `delivery_slot_end`, which migration 0011 allows) is left out of both `part` and `whole`. The ratio is null when `whole` is 0. */
+            /** @description Among the orders whose final status event (order event, `subject_type = 'order'`, `to_status` `delivered` or `partially_delivered`) has `occurred_at` in the period, `part` whose event time is at or before their promised time over `whole`. Null only when no order was delivered in the period (or none of them has a promised time). Promised time, derived by the API (no stored column for Express and Standard) from GOFAST's promises (Helmi, 15 Dec, dashboard card A): Express = `core.status_events.occurred_at` of the first `picked_up` status event (`subject_type = 'order'`) + 12 h (reponses-gofast.md:27, "moins de 12 h après la collecte effective"; FE-02's "moins de 1 h" is the site text and is not used); Standard = the end of the Africa/Tunis calendar day of that same event, meaning the next Tunis midnight (FE-02 "dans la journée"); a delivery exactly at that instant is on time (at or before); Programmée = the order's column `delivery_slot_end` (migration 0011_orders_api.sql:44), known from creation, whatever the state; when `delivery_slot_end` is null there is no promise. The 12 h and the number of days are settings (`promise_express_hours`, `promise_standard_days`, ADM3), taken at the pickup. The "null before pickup" rule applies only to Express and Standard, which have no promise until the pickup event. A delivered order with no promised time (a Programmée with null `delivery_slot_end`, which migration 0011 allows) is left out of both `part` and `whole`. The ratio is null when `whole` is 0. */
             on_time_delivery: components["schemas"]["DashboardRatio"] | null;
             orders_created: components["schemas"]["OrdersCreated"];
         };
@@ -4298,7 +4362,7 @@ export interface components {
             created_at: components["schemas"]["UtcTimestamp"];
             /** @description The délégation of the pickup address, copied from the quote. */
             departure: components["schemas"]["QuoteZone"];
-            /** @description The promised time (SUI-01, GH-272), the same definition as `eta_at` of the dashboard's at-risk orders (Helmi, 15 Dec, dashboard card A; PROVISIONAL, GOFAST has not fixed it): Express = first `picked_up` status event of the order + 12 h (reponses-gofast.md:27), Standard = the next Tunis midnight after that event, Programmée = `delivery_slot_end`. Null for Express and Standard before pickup, and when there is no slot end. Computed in every state, final ones included (a delivered or canceled order keeps its promise; `late` ignores final orders). Derived, not stored. */
+            /** @description The promised time (SUI-01, GH-272), the same definition as `eta_at` of the dashboard's at-risk orders (Helmi, 15 Dec, dashboard card A; PROVISIONAL, GOFAST has not fixed it): Express = first `picked_up` status event of the order + 12 h (reponses-gofast.md:27), Standard = the next Tunis midnight after that event, Programmée = `delivery_slot_end`. Null for Express and Standard before pickup, and when there is no slot end. The 12 h and the number of days are settings (`promise_express_hours`, `promise_standard_days`, ADM3), taken at the pickup. Computed in every state, final ones included (a delivered or canceled order keeps its promise; `late` ignores final orders). Derived, not stored. */
             eta_at: components["schemas"]["UtcTimestamp"] | null;
             /** @description The sender declared the parcels fragile. */
             fragile: boolean;
@@ -4905,7 +4969,7 @@ export interface components {
         };
         /** @description R405. The allowlist of what anyone holding the number may see: no name, phone, address, driver, position or handover code. */
         PublicTracking: {
-            /** @description The promised time (SUI-01, GH-272), the same definition as `eta_at` of the dashboard's at-risk orders (Helmi, 15 Dec, dashboard card A; PROVISIONAL, GOFAST has not fixed it): Express = first `picked_up` status event of the order + 12 h (reponses-gofast.md:27), Standard = the next Tunis midnight after that event, Programmée = `delivery_slot_end`. Null for Express and Standard before pickup, and when there is no slot end. Computed in every state, final ones included (a delivered or canceled order keeps its promise; `late` ignores final orders). Derived, not stored. The history shows when it arrived. */
+            /** @description The promised time (SUI-01, GH-272), the same definition as `eta_at` of the dashboard's at-risk orders (Helmi, 15 Dec, dashboard card A; PROVISIONAL, GOFAST has not fixed it): Express = first `picked_up` status event of the order + 12 h (reponses-gofast.md:27), Standard = the next Tunis midnight after that event, Programmée = `delivery_slot_end`. Null for Express and Standard before pickup, and when there is no slot end. The 12 h and the number of days are settings (`promise_express_hours`, `promise_standard_days`, ADM3), taken at the pickup. Computed in every state, final ones included (a delivered or canceled order keeps its promise; `late` ignores final orders). Derived, not stored. The history shows when it arrived. */
             eta_at: components["schemas"]["UtcTimestamp"] | null;
             from_city: string | null;
             /** @description The order's own events, oldest first. */
@@ -5187,6 +5251,103 @@ export interface components {
         };
         /** @enum {string} */
         ServiceCode: "express" | "standard" | "scheduled";
+        Setting: {
+            /**
+             * Format: date-time
+             * @description The last approved change. Null while the setting has the value that came with the platform.
+             */
+            changed_at: string | null;
+            /**
+             * Format: uuid
+             * @description The management account that approved it. Null with `changed_at`.
+             */
+            changed_by: string | null;
+            /** @description The highest value that may be asked for. A technical bound. */
+            maximum: number;
+            /** @description The lowest value that may be asked for. A technical bound. */
+            minimum: number;
+            /** @description True when null (rule off) may be asked for. */
+            nullable: boolean;
+            setting: components["schemas"]["SettingName"];
+            unit: components["schemas"]["SettingUnit"];
+            /** @description The value in force now. */
+            value: components["schemas"]["SettingValue"];
+        };
+        SettingChange: {
+            /**
+             * Format: date-time
+             * @description The instant the value took effect. Null while `pending`.
+             */
+            approved_at: string | null;
+            /**
+             * Format: uuid
+             * @description The management account that approved, never the one that asked (CC3). Null while `pending`.
+             */
+            approved_by: string | null;
+            /**
+             * Format: uuid
+             * @description The company of that contract, else null.
+             */
+            company_id: string | null;
+            /** @description The company's legal name at the time of the read, else null. */
+            company_name: string | null;
+            /**
+             * Format: uuid
+             * @description The contract of a `credit_limit_millimes` change, else null.
+             */
+            contract_id: string | null;
+            id: components["schemas"]["ResourceId"];
+            /** @description True for a `pending` change that can never be approved: another change of the same setting (or contract) was approved after this request, the value in force is not `value_before`, or the contract is no longer approved. It stays outdated when the value later comes back. Always false once approved. */
+            outdated: boolean;
+            /** Format: date-time */
+            requested_at: string;
+            /** @description The admin account that asked (DR34). */
+            requested_by: components["schemas"]["ResourceId"];
+            setting: components["schemas"]["SettingChangeName"];
+            status: components["schemas"]["SettingChangeStatus"];
+            unit: components["schemas"]["SettingUnit"];
+            /** @description The value asked for. */
+            value_after: components["schemas"]["SettingValue"];
+            /** @description The value in force when the change was asked for. */
+            value_before: components["schemas"]["SettingValue"];
+        };
+        SettingChangeCreate: {
+            /**
+             * Format: uuid
+             * @description The merchant contract, for `credit_limit_millimes` only. Absent or null for a setting of the platform.
+             */
+            contract_id?: string | null;
+            setting: components["schemas"]["SettingChangeName"];
+            value: components["schemas"]["SettingValue"];
+        };
+        /** @description What a change is about. A setting of the platform, or `credit_limit_millimes`, the credit ceiling of one merchant contract (R211). */
+        SettingChangeName: components["schemas"]["SettingName"] | "credit_limit_millimes";
+        SettingChangePage: {
+            items: components["schemas"]["SettingChange"][];
+            /** @description Pass it as `cursor` for the next page. Null on the last page. */
+            next_cursor: string | null;
+        };
+        /**
+         * @description `pending` changes nothing. `approved` is in force. There is no refusal and no withdrawal (provisional, ADM3): a request that is not approved has no effect, and `outdated` says when it can no longer be approved.
+         * @enum {string}
+         */
+        SettingChangeStatus: "pending" | "approved";
+        SettingList: {
+            /** @description Every setting, once, in the order of `SettingName`. No pagination. */
+            items: components["schemas"]["Setting"][];
+        };
+        /**
+         * @description One setting of the platform. Cash: `cash_ceiling_b2b_millimes` and `cash_ceiling_b2c_millimes` (R304, the cash one driver may hold for merchants and for individuals), `cash_warn_percent` (R701, the share of the ceiling that warns), `cash_handover_cutoff_hour` (R304, the hour in Africa/Tunis, the day after, when a handover is late). Risk: `auto_confirm_max_millimes` (an order above it waits for a manual confirmation), `mission_offer_seconds` and `mission_refusals_alert` (R303), `driver_presence_seconds` (R302), `proof_distance_alert_m` (R403), `driver_alerts_escalate_count` and `driver_alerts_window_hours` (R404). Delivery promise (SUI-01): `promise_express_hours` (hours after the pickup) and `promise_standard_days` (the midnight in Africa/Tunis that many days after the day of the pickup). VAT and stamp are not in the list: they wait for the accountant's written answer (reponses-gofast.md). The accounting rights of DR34 come with the staff accounts (ADM5), and the cancel, second-attempt and return fees are not in the list either.
+         * @enum {string}
+         */
+        SettingName: "cash_ceiling_b2b_millimes" | "cash_ceiling_b2c_millimes" | "cash_warn_percent" | "cash_handover_cutoff_hour" | "auto_confirm_max_millimes" | "mission_offer_seconds" | "mission_refusals_alert" | "driver_presence_seconds" | "proof_distance_alert_m" | "driver_alerts_escalate_count" | "driver_alerts_window_hours" | "promise_express_hours" | "promise_standard_days";
+        /**
+         * @description What the integer counts. `hour` is an hour of the day (0 to 23) in Africa/Tunis; `hours` and `days` are durations.
+         * @enum {string}
+         */
+        SettingUnit: "millimes" | "percent" | "hour" | "seconds" | "count" | "meters" | "hours" | "days";
+        /** @description A whole number in the unit of the setting. Money is in millimes. Null switches the rule off, for a `nullable` setting only. */
+        SettingValue: number | null;
         SignInRequest: {
             /** @description A phone number or an e-mail address. */
             identifier: string;
@@ -5472,7 +5633,7 @@ export interface components {
                 "application/json": components["schemas"]["AccessDeniedBody"];
             };
         };
-        /** @description 403 ACCESS_DENIED or SAME_ACTOR. The role lacks the right (ACCESS_DENIED), or the person validates their own work (SAME_ACTOR, technique-api.md:65). The only 403 with two bodies, both of the cahier's error table; used by the four-eyes steps only: `validateLoss`, `resolveCashGap`, `approveCreditNote`, `issueCreditNote` and `approvePriceList` (the contract test lists this exception). */
+        /** @description 403 ACCESS_DENIED or SAME_ACTOR. The role lacks the right (ACCESS_DENIED), or the person validates their own work (SAME_ACTOR, technique-api.md:65). The only 403 with two bodies, both of the cahier's error table; used by the four-eyes steps only: `validateLoss`, `resolveCashGap`, `approveCreditNote`, `issueCreditNote`, `approvePriceList` and `approveSettingChange` (the contract test lists this exception). */
         AccessDeniedOrSameActor: {
             headers: {
                 [name: string]: unknown;
@@ -5620,6 +5781,7 @@ export interface components {
         RecipientId: string;
         /** @description The bearer secret of the link (16 random bytes, 128 bits, as 22 base64url characters without padding). Never log it. */
         RecipientLinkTokenPath: string;
+        SettingChangeId: string;
         /** @description The claim's reference `T-NNNN` (the cahier's `{id}`). */
         TicketRef: components["schemas"]["TicketRef"];
         TrackingNumberPath: components["schemas"]["TrackingNumber"];
@@ -9486,6 +9648,129 @@ export interface operations {
             429: components["responses"]["TooManyAttempts"];
             500: components["responses"]["InternalError"];
             503: components["responses"]["ProviderUnavailable"];
+        };
+    };
+    listSettingChanges: {
+        parameters: {
+            query?: {
+                /** @description Keeps the changes of the credit ceiling of one contract. */
+                contract_id?: components["schemas"]["ResourceId"];
+                /** @description The `next_cursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Page size. Default 20, maximum 100. Both are provisional values of the settings; the schema keeps the provisional maximum. */
+                limit?: components["parameters"]["Limit"];
+                /** @description Keeps the changes of one setting. */
+                setting?: components["schemas"]["SettingChangeName"];
+                /** @description Repeatable. Keeps the changes in any of these states. */
+                status?: components["schemas"]["SettingChangeStatus"][];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingChangePage"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createSettingChange: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID chosen by the client for one attempt. Kept 24 h with a fingerprint of the request. Same key and same content returns the first answer and does nothing again (R202). Same key and other content gives 409 KEY_REUSED. A second call that arrives while the first is running waits for it and gets the same answer; if the first is still running after the wait (30 s), 409 STATE_CONFLICT with the field `request` and the reason `busy` (#193): ask again with the same key. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SettingChangeCreate"];
+            };
+        };
+        responses: {
+            /** @description The change is `pending`. A replay with the same key and content answers 201 with the same body. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingChange"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflictOrKeyReused"];
+            422: components["responses"]["RuleRefused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    approveSettingChange: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID chosen by the client for one attempt. Kept 24 h with a fingerprint of the request. Same key and same content returns the first answer and does nothing again (R202). Same key and other content gives 409 KEY_REUSED. A second call that arrives while the first is running waits for it and gets the same answer; if the first is still running after the wait (30 s), 409 STATE_CONFLICT with the field `request` and the reason `busy` (#193): ask again with the same key. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: components["parameters"]["SettingChangeId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The change is `approved` and in force. A replay with the same key answers 200 with the same body. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingChange"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDeniedOrSameActor"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflictOrKeyReused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Every setting. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingList"];
+                };
+            };
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
         };
     };
     createStaffSession: {
