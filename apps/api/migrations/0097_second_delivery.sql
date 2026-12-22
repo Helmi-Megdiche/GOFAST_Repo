@@ -1,5 +1,5 @@
 -- #436, #437 (R501, R503, R303, R304, R401, T12, T14, T18, T27, T53): a validated loss ends the delivery mission that has nothing left to
--- deliver, and a delivery that waits is offered to a driver again. Numbered 0097: 0097 is the customer records, 0096 the orders report (#440).
+-- deliver, and a delivery that waits is offered to a driver again. Numbered 0097: 0095 is the customer records, 0096 the orders report (#440).
 -- Replaced functions are the latest bodies, changed only for this; each is replaced by its owner (pattern of 0055). Time is `p_at` (RV-08).
 
 do $$
@@ -202,31 +202,6 @@ $$;
 revoke execute on function core.mission_cash_recorded_elsewhere(uuid, uuid, uuid) from public;
 grant execute on function core.mission_cash_recorded_elsewhere(uuid, uuid, uuid) to fastgo_driver_writer;
 
--- mission_cash_lines of 0035: an offer no longer counts a parcel in `delivery_failed`. It stays behind until staff retry or return it, so the
--- driver who takes the other parcels does not collect it (R304 refused him for cash he would never hold).
-create or replace function core.mission_cash_lines(p_mission uuid, p_collected boolean default false)
-  returns table (kind text, parcel_id uuid, amount bigint)
-  language sql stable set search_path = pg_catalog, core, gestion, pg_temp as $$
-  select 'freight'::text, null::uuid, o.total_millimes
-    from core.missions m join core.orders o on o.id = m.order_id
-   where m.id = p_mission and o.total_millimes > 0
-     and not exists (select 1 from gestion.cash_entries e where e.order_id = o.id and e.kind = 'freight')
-     and case when m.kind = 'pickup' then o.payment_mode = 'cashPickup'
-              -- R607: the delivery-leg freight is collected when the first parcel is handed over (B1: a failed delivery collects nothing)
-              else o.payment_mode = 'cashDelivery'
-                   -- the offer needs a parcel still to deliver (nothing left to deliver, nothing to collect)
-                   and exists (select 1 from core.parcels p where p.order_id = o.id
-                                  and case when p_collected then p.status = 'handed_over'
-                                           else p.status not in ('delivery_failed', 'handed_over', 'returning', 'returned', 'lost', 'canceled') end) end
-  union all
-  select 'cod'::text, p.id, p.cod_millimes
-    from core.missions m join core.parcels p on p.order_id = m.order_id
-   where m.id = p_mission and m.kind = 'delivery' and p.cod_millimes > 0
-     and not exists (select 1 from gestion.cash_entries e where e.parcel_id = p.id and e.kind = 'cod')
-     and case when p_collected then p.status = 'handed_over'
-              else p.status not in ('delivery_failed', 'handed_over', 'returning', 'returned', 'lost', 'canceled') end
-$$;
-
 select set_config('role', 'none', true);
 revoke create on schema core, gestion from fastgo_cash_writer;
 
@@ -238,6 +213,7 @@ select set_config('role', 'fastgo_order_writer', true);
 create function core.delivery_attempts_max() returns integer
   language sql immutable set search_path = pg_catalog, pg_temp as $$ select 2 $$;
 revoke execute on function core.delivery_attempts_max() from public;
+grant execute on function core.delivery_attempts_max() to fastgo_cash_writer;
 
 -- The parcels that can leave on a delivery now: a picked up order (a final order stays final), `taken`, or `at_depot` with an attempt left.
 create function core.delivery_ready_parcels(p_order uuid) returns setof uuid
@@ -248,6 +224,17 @@ create function core.delivery_ready_parcels(p_order uuid) returns setof uuid
 $$;
 revoke execute on function core.delivery_ready_parcels(uuid) from public;
 grant execute on function core.delivery_ready_parcels(uuid) to fastgo_driver_writer;
+
+-- R503: the window the recipient picked for this parcel after its latest failure (0057's rule), while it waits or is on the road again.
+create function core.recipient_window(p_parcel uuid) returns table (start_at timestamptz, end_at timestamptz)
+  language sql stable security definer set search_path = pg_catalog, core, pg_temp as $$
+  select c.start_at, c.end_at from core.parcels p
+    join lateral (select x.id from core.mission_failures x where x.parcel_id = p.id order by x.occurred_at desc, x.id desc limit 1) f on true
+    join core.recipient_slot_choices c on c.parcel_id = p.id and c.failure_id = f.id
+   where p.id = p_parcel and p.status in ('at_depot', 'in_transit')
+$$;
+revoke execute on function core.recipient_window(uuid) from public;
+grant execute on function core.recipient_window(uuid) to fastgo_driver_writer;
 
 -- A delivery waits for a driver: no active delivery mission and at least one ready parcel.
 create function core.delivery_waiting(p_order uuid) returns boolean
@@ -632,11 +619,8 @@ create function core.dispatch_waiting()
                (select max(e.occurred_at) from core.status_events e where e.order_id = o.id and e.subject_type = 'order'),
                o.updated_at) as since) w
     left join lateral (
-      select c.start_at, c.end_at from core.parcels p
-        join lateral (select x.id from core.mission_failures x where x.parcel_id = p.id order by x.occurred_at desc, x.id desc limit 1) f on true
-        join core.recipient_slot_choices c on c.parcel_id = p.id and c.failure_id = f.id
-       where p.id in (select core.delivery_ready_parcels(o.id))
-       order by c.start_at, p.id limit 1) s on true
+      select c.start_at, c.end_at from core.delivery_ready_parcels(o.id) as ready (id) cross join lateral core.recipient_window(ready.id) c
+       order by c.start_at, ready.id limit 1) s on true
    where o.status in ('picked_up', 'in_transit')
      and o.pickup_slot_start is not null and o.pickup_slot_end is not null
      and coalesce(o.departure_zone_id, a.zone_id) is not null and coalesce(o.arrival_zone_id, ra.zone_id) is not null
@@ -922,6 +906,39 @@ select set_config('role', 'fastgo_order_writer', true);
 revoke execute on function core.parcel_attempts_alert() from fastgo_migrator;
 select set_config('role', 'none', true);
 
+-- ---- cash: what an offer would collect ------------------------------------------------------------------------------------------------------
+grant select (attempts) on core.parcels to fastgo_cash_writer;
+grant create on schema core to fastgo_cash_writer;
+select set_config('role', 'fastgo_cash_writer', true);
+-- mission_cash_lines of 0035: an offer no longer counts a parcel that cannot leave: `delivery_failed`, or `at_depot` with no attempt left (R501). It stays
+-- behind, so the driver who takes the other parcels does not collect it (R304 refused him for cash he would never hold).
+create or replace function core.mission_cash_lines(p_mission uuid, p_collected boolean default false)
+  returns table (kind text, parcel_id uuid, amount bigint)
+  language sql stable set search_path = pg_catalog, core, gestion, pg_temp as $$
+  select 'freight'::text, null::uuid, o.total_millimes
+    from core.missions m join core.orders o on o.id = m.order_id
+   where m.id = p_mission and o.total_millimes > 0
+     and not exists (select 1 from gestion.cash_entries e where e.order_id = o.id and e.kind = 'freight')
+     and case when m.kind = 'pickup' then o.payment_mode = 'cashPickup'
+              -- R607: the delivery-leg freight is collected when the first parcel is handed over (B1: a failed delivery collects nothing)
+              else o.payment_mode = 'cashDelivery'
+                   -- the offer needs a parcel still to deliver (nothing left to deliver, nothing to collect)
+                   and exists (select 1 from core.parcels p where p.order_id = o.id
+                                  and case when p_collected then p.status = 'handed_over'
+                                           else p.status not in ('delivery_failed', 'handed_over', 'returning', 'returned', 'lost', 'canceled')
+                                                and not (p.status = 'at_depot' and p.attempts >= core.delivery_attempts_max()) end) end
+  union all
+  select 'cod'::text, p.id, p.cod_millimes
+    from core.missions m join core.parcels p on p.order_id = m.order_id
+   where m.id = p_mission and m.kind = 'delivery' and p.cod_millimes > 0
+     and not exists (select 1 from gestion.cash_entries e where e.parcel_id = p.id and e.kind = 'cod')
+     and case when p_collected then p.status = 'handed_over'
+              else p.status not in ('delivery_failed', 'handed_over', 'returning', 'returned', 'lost', 'canceled')
+                                                and not (p.status = 'at_depot' and p.attempts >= core.delivery_attempts_max()) end
+$$;
+select set_config('role', 'none', true);
+revoke create on schema core from fastgo_cash_writer;
+
 -- ---- the driver ----------------------------------------------------------------------------------------------------------------------------
 grant create on schema core to fastgo_driver_writer;
 select set_config('role', 'fastgo_driver_writer', true);
@@ -1035,7 +1052,8 @@ create or replace function core.driver_missions(p_statuses text[], p_after_offer
          public.ST_Y(pa.location::public.geometry), public.ST_X(pa.location::public.geometry), o.pickup_slot_start, o.pickup_slot_end,
          case when m.status = 'proposed' then null else r.name end, coalesce(ra.line, ''), coalesce(o.arrival_zone_id, ra.zone_id), az.name,
          case when m.status = 'proposed' then null else nullif(ra.landmark, '') end, public.ST_Y(ra.location::public.geometry), public.ST_X(ra.location::public.geometry),
-         o.delivery_slot_start, o.delivery_slot_end,
+         -- R503: on a new try, the window the recipient picked wins over the one of the order
+         coalesce(rw.start_at, o.delivery_slot_start), case when rw.start_at is null then o.delivery_slot_end else rw.end_at end,
          p.n, coalesce(p.size, 'document'), p.weight,
          nullif(case when m.kind = 'delivery' then p.cod + (case when o.payment_mode = 'cashDelivery'
                           and not core.mission_cash_recorded_elsewhere(m.id, o.id, null) then o.total_millimes else 0 end)
@@ -1064,6 +1082,10 @@ create or replace function core.driver_missions(p_statuses text[], p_after_offer
                [max(case pc.proof_level when 'codeOrPhotoWithPosition' then 1 when 'codeOrSignatureAndPhoto' then 2 else 3 end)] as proof
         from core.parcels pc where pc.order_id = m.order_id and pc.status <> 'canceled'
          and (m.kind <> 'delivery' or core.delivery_leg_parcel(m.order_id, pc.id, m.id, m.status, m.accepted_at))) p
+    left join lateral (
+      select w.start_at, w.end_at from core.parcels pw cross join lateral core.recipient_window(pw.id) w
+       where m.kind = 'delivery' and pw.order_id = m.order_id and core.delivery_leg_parcel(m.order_id, pw.id, m.id, m.status, m.accepted_at)
+       order by w.start_at, pw.id limit 1) rw on true
    where m.driver_id = core.app_user_id()
      and exists (select 1 from core.accounts a where a.id = core.app_user_id() and a.role = 'driver' and a.status = 'active')
      and coalesce(o.departure_zone_id, pa.zone_id) is not null and coalesce(o.arrival_zone_id, ra.zone_id) is not null
@@ -1097,11 +1119,441 @@ create or replace function core.driver_mission_items(p_ids uuid[], p_limit integ
       select (m.kind = 'delivery' and m.status in ('accepted', 'arrived') and p.status = 'in_transit'
               and c.offline_salt is not null and c.failed_attempts < p_limit and c.expires_at > p_at
               and m.accepted_at + make_interval(secs => p_validity_s) > p_at
-              and not exists (select 1 from core.proof_attempts a where a.parcel_id = p.id and a.verdict = 'rejected' and a.reason = 'codeInvalid')) as ok) k
+              and not exists (select 1 from core.proof_attempts a where a.parcel_id = p.id and a.mission_id = m.id and a.verdict = 'rejected' and a.reason = 'codeInvalid')) as ok) k
    where m.id = any (p_ids) and m.driver_id = core.app_user_id() and m.status in ('accepted', 'arrived', 'finished')
      and exists (select 1 from core.accounts a where a.id = core.app_user_id() and a.role = 'driver' and a.status = 'active')
    order by m.id, p.position, p.id
 $$;
+-- R401 on a new try: the gate of 0050 looked at every proof the parcel ever had, so one wrong code checked offline on the first try closed the
+-- second one for good. A new try has a new driver mission and a new code: only the proofs of THIS mission close it. Bodies of 0050, one condition.
+create or replace function core.parcel_proof(p_parcel uuid, p_event uuid, p_occurred_at timestamptz, p_client_sent_at timestamptz,
+                                  p_lat double precision, p_lng double precision, p_accuracy double precision,
+                                  p_code_hash text, p_offline boolean, p_offline_failed integer, p_limit integer, p_validity_s integer,
+                                  p_skew_s integer, p_at timestamptz)
+  returns jsonb
+  language plpgsql volatile security definer set search_path = pg_catalog, core, pg_temp as $$
+declare
+  v_actor uuid := core.app_user_id();
+  v_order uuid;
+  v_mid uuid;
+  v_mstatus text;
+  v_accepted timestamptz;
+  v_arrived timestamptz;
+  v_finished timestamptz;
+  v_ostatus text;
+  v_oended timestamptz;
+  v_pstatus text;
+  v_dc record;
+  v_prior record;
+  v_ended timestamptz;
+  v_left integer;
+  v_count integer;
+  v_time timestamptz;
+  v_event_time timestamptz;
+  v_loc public.geography;
+  v_untrusted boolean;
+  v_reason text;
+  v_ok boolean;
+  v_proof uuid;
+  v_attempt uuid := gen_random_uuid();
+  v_n integer;
+  v_prev timestamptz;
+  v_valid_until timestamptz;
+  v_total integer;
+  v_handed integer;
+  v_final integer;
+begin
+  if p_parcel is null or p_event is null or p_occurred_at is null or p_client_sent_at is null or p_code_hash is null or p_offline is null
+     or p_offline_failed is null or p_limit is null or p_validity_s is null or p_skew_s is null or p_at is null then
+    raise exception 'every argument but the position is required' using errcode = 'null_value_not_allowed';
+  end if;
+  if p_offline_failed < 0 or p_limit < 1 then raise exception 'p_offline_failed >= 0 and p_limit >= 1' using errcode = '22023', hint = 'offline_failed_attempts'; end if;
+  if (p_lat is null) <> (p_lng is null) or (p_lat is null) <> (p_accuracy is null)
+     or p_lat not between -90 and 90 or p_lng not between -180 and 180 or p_accuracy < 0 then
+    raise exception 'the position is lat, lng and accuracy together, in range' using errcode = '22023', hint = 'position';
+  end if;
+  perform 1 from core.accounts a where a.id = v_actor and a.role = 'driver' and a.status = 'active' for share;
+  if not found then raise exception 'forbidden' using errcode = 'insufficient_privilege'; end if;
+
+  -- 2. the parcel, through the orders the caller works on (the policies of the writer); his delivery mission of it: the live one, else the latest.
+  select p.order_id into v_order from core.parcels p where p.id = p_parcel;
+  if not found then raise exception 'parcel not found' using errcode = 'no_data_found'; end if;
+  select m.id into v_mid from core.missions m where m.order_id = v_order and m.driver_id = v_actor and m.kind = 'delivery'
+   order by (m.status in ('accepted', 'arrived')) desc, m.offered_at desc limit 1;
+  if not found then raise exception 'parcel not found' using errcode = 'no_data_found'; end if;
+  -- LOCK ORDER (0033): the order, the mission, then the parcels in id order, then the code row.
+  select o.status, o.ended_at into v_ostatus, v_oended from core.orders o where o.id = v_order for no key update;
+  select m.status, m.accepted_at, m.arrived_at, m.finished_at into v_mstatus, v_accepted, v_arrived, v_finished
+    from core.missions m where m.id = v_mid and m.driver_id = v_actor for update;
+  if not found then raise exception 'parcel not found' using errcode = 'no_data_found'; end if;
+  perform 1 from core.parcels p where p.order_id = v_order order by p.id for update;
+  select p.status into v_pstatus from core.parcels p where p.id = p_parcel;
+  select c.id, c.code_hash, c.failed_attempts, c.expires_at into v_dc from core.delivery_codes c where c.parcel_id = p_parcel for update;
+
+  -- The time, the last line of the 400 (the API refused these first). A mission that was never accepted has no proof to take.
+  if v_accepted is null then raise exception 'the mission was never accepted' using errcode = '55000', hint = 'illegalMove'; end if;
+  if p_occurred_at < v_accepted or p_occurred_at > p_at + make_interval(secs => p_skew_s) then
+    raise exception 'occurred_at is before the acceptance or too far ahead' using errcode = '22023', hint = 'occurred_at';
+  end if;
+
+  -- 3, 4. replay by event id (per driver), before any state check
+  select a.parcel_id, a.occurred_at, a.verdict, a.reason, a.attempts_left into v_prior
+    from core.proof_attempts a where a.driver_id = v_actor and a.client_event_id = p_event;
+  if found then
+    if v_prior.parcel_id = p_parcel and v_prior.occurred_at = p_occurred_at then
+      return jsonb_build_object('outcome', v_prior.verdict, 'reason', v_prior.reason, 'attempts_left', v_prior.attempts_left,
+                                'mission_status', v_mstatus);
+    end if;
+    raise exception 'the event id was used for another proof' using errcode = '55000', hint = 'eventReused';
+  end if;
+
+  v_untrusted := abs(extract(epoch from (p_client_sent_at - p_at))) > p_skew_s;
+  v_time := least(p_occurred_at, p_at);
+  -- The history reads in order: a queued proof never writes before the last event of the order.
+  v_event_time := greatest(v_time, coalesce((select max(e.occurred_at) from core.status_events e where e.order_id = v_order), v_time));
+  -- The floor of an offline proof: the driver's latest event of ALL his orders (the contract: "never before the driver's previous event"): his
+  -- proof attempts on any parcel and his history rows (arrivals, pickups, failures, proofs), never before this arrival or this acceptance.
+  v_prev := greatest(coalesce(v_arrived, v_accepted), v_accepted,
+                     coalesce((select max(a.occurred_at) from core.proof_attempts a where a.driver_id = v_actor), v_accepted),
+                     coalesce((select max(e.occurred_at) from core.status_events e where e.actor_id = v_actor), v_accepted));
+  v_loc := case when p_lat is null then null else public.ST_SetSRID(public.ST_MakePoint(p_lng, p_lat), 4326)::public.geography end;
+  perform set_config('app.at', p_at::text, true);
+
+  -- 5. a state that no longer allows the proof
+  if v_ostatus = 'canceled' or v_mstatus <> 'arrived' or v_pstatus <> 'in_transit' then
+    if not p_offline or v_mstatus in ('proposed', 'refused', 'expired', 'accepted') then
+      raise exception 'the proof is not allowed in this state' using errcode = '55000', hint = 'illegalMove';
+    end if;
+    -- When the state ended: the cancel, the finish of the mission, the move of the parcel out of `in_transit` (the earliest that applies).
+    v_ended := least(case when v_ostatus = 'canceled' then v_oended end, v_finished,
+                     (select max(e.occurred_at) from core.status_events e
+                       where e.subject_type = 'parcel' and e.subject_id = p_parcel and e.from_status = 'in_transit'));
+    if v_ended is null then raise exception 'the proof is not allowed in this state' using errcode = '55000', hint = 'illegalMove'; end if;
+    v_proof := gen_random_uuid();
+    if p_occurred_at > v_ended then
+      -- captured after the end: no compare, no count
+      insert into core.proofs (id, parcel_id, kind, code_verified, captured_at, location) values (v_proof, p_parcel, 'code', false, v_time, v_loc);
+      insert into core.proof_attempts (id, parcel_id, mission_id, driver_id, client_event_id, occurred_at, received_at, checked_offline,
+                                       offline_failed_attempts, clock_untrusted, verdict, reason, proof_id)
+        values (v_attempt, p_parcel, v_mid, v_actor, p_event, p_occurred_at, p_at, true, p_offline_failed, v_untrusted, 'rejected', 'missionEnded', v_proof);
+      perform core.driver_proof_alert('proofRejected', 'R402', 'agent', v_actor, 'parcel', p_parcel::text, jsonb_build_object('reason', 'missionEnded'),
+                'proof:' || p_parcel::text || ':rejected:missionEnded', p_at);
+      return jsonb_build_object('outcome', 'rejected', 'reason', 'missionEnded', 'attempts_left', null, 'mission_status', v_mstatus);
+    end if;
+    -- captured before the end, received after: the time checks, then the code; stored with the result; no state change, no count, no gate.
+    v_reason := null;
+    v_valid_until := least(v_accepted + make_interval(secs => p_validity_s), v_dc.expires_at);
+    if p_occurred_at < v_prev or p_occurred_at > v_valid_until then v_reason := 'timeOutOfWindow';
+    elsif v_untrusted then v_reason := 'clockUntrusted'; end if;
+    v_ok := v_reason is null and v_dc.code_hash is not null and core.ct_equal(p_code_hash, v_dc.code_hash);
+    insert into core.proofs (id, parcel_id, kind, code_verified, captured_at, location) values (v_proof, p_parcel, 'code', coalesce(v_ok, false), v_time, v_loc);
+    v_reason := coalesce(v_reason, 'stateChanged');
+    insert into core.proof_attempts (id, parcel_id, mission_id, driver_id, client_event_id, occurred_at, received_at, checked_offline,
+                                     offline_failed_attempts, clock_untrusted, verdict, reason, proof_id)
+      values (v_attempt, p_parcel, v_mid, v_actor, p_event, p_occurred_at, p_at, true, p_offline_failed, v_untrusted, 'rejected', v_reason, v_proof);
+    perform core.driver_proof_alert(case when v_reason = 'stateChanged' then 'proofStateChanged' else 'proofRejected' end,
+              case when v_reason = 'stateChanged' then 'R407' else 'R402' end, 'agent', v_actor, 'parcel', p_parcel::text,
+              jsonb_build_object('reason', v_reason), 'proof:' || p_parcel::text || ':rejected:' || v_reason, p_at);
+    return jsonb_build_object('outcome', 'rejected', 'reason', v_reason, 'attempts_left', null, 'mission_status', v_mstatus);
+  end if;
+
+  -- The code row: every parcel of a delivery has one (the API makes it at the acceptance); a missing one cannot be proved.
+  if v_dc.id is null then raise exception 'the parcel has no code' using errcode = '55000', hint = 'illegalMove'; end if;
+
+  -- 6. the gate of R401: a proof rejected with `codeInvalid`, or the count at the limit. An ONLINE proof with a code that has expired is for an agent
+  --    too; offline, the expiry is a time check of step 7 (`timeOutOfWindow` when captured after it).
+  if exists (select 1 from core.proof_attempts a where a.parcel_id = p_parcel and a.mission_id = v_mid and a.verdict = 'rejected' and a.reason = 'codeInvalid')
+     or v_dc.failed_attempts >= p_limit or (not p_offline and p_at > v_dc.expires_at) then
+    if not p_offline and p_at > v_dc.expires_at and v_dc.failed_attempts < p_limit then
+      -- the code is dead: an agent hears of the parcel (R401), once
+      perform core.driver_proof_alert('proofCodeRepeated', 'R401', 'agent', v_actor, 'parcel', p_parcel::text, jsonb_build_object('reason', 'codeExpired'),
+                'proof:' || p_parcel::text || ':agent', p_at);
+    end if;
+    return jsonb_build_object('outcome', 'gate', 'reason', null, 'attempts_left', 0, 'mission_status', v_mstatus);
+  end if;
+
+  -- 7. the count and the compare. The phone's own failures are added for every proof sent (capped at the limit: a bigger number says nothing more).
+  v_left := p_limit - v_dc.failed_attempts;
+  v_count := v_dc.failed_attempts + least(p_offline_failed, p_limit);
+
+  if p_offline then
+    -- The time checks come first and make no compare (the reason would be an oracle): not before the arrival or the acceptance, not before the
+    -- driver's previous event (any order), not after `valid_until` (the acceptance plus the offline validity, cut at the code's expiry: the value of `offline_check`); then the phone's clock.
+    v_valid_until := least(v_accepted + make_interval(secs => p_validity_s), v_dc.expires_at);
+    if p_occurred_at < v_prev or p_occurred_at > v_valid_until then v_reason := 'timeOutOfWindow';
+    elsif v_untrusted then v_reason := 'clockUntrusted';
+    else v_reason := null; end if;
+    if v_reason is not null then
+      update core.delivery_codes set failed_attempts = v_count where id = v_dc.id;
+      v_proof := gen_random_uuid();
+      insert into core.proofs (id, parcel_id, kind, code_verified, captured_at, location) values (v_proof, p_parcel, 'code', false, v_time, v_loc);
+      insert into core.proof_attempts (id, parcel_id, mission_id, driver_id, client_event_id, occurred_at, received_at, checked_offline,
+                                       offline_failed_attempts, clock_untrusted, verdict, reason, proof_id)
+        values (v_attempt, p_parcel, v_mid, v_actor, p_event, p_occurred_at, p_at, true, p_offline_failed, v_untrusted, 'rejected', v_reason, v_proof);
+      perform core.driver_proof_alert('proofRejected', 'R402', 'agent', v_actor, 'parcel', p_parcel::text, jsonb_build_object('reason', v_reason),
+                'proof:' || p_parcel::text || ':rejected:' || v_reason, p_at);
+      return jsonb_build_object('outcome', 'rejected', 'reason', v_reason, 'attempts_left', null, 'mission_status', v_mstatus);
+    end if;
+  end if;
+
+  -- At or over the attempts the server has left: a tampered app (R404). Offline: the rejected path; online: an agent.
+  if least(p_offline_failed, p_limit) >= v_left then
+    update core.delivery_codes set failed_attempts = v_count where id = v_dc.id;
+    if p_offline then
+      v_proof := gen_random_uuid();
+      insert into core.proofs (id, parcel_id, kind, code_verified, captured_at, location) values (v_proof, p_parcel, 'code', false, v_time, v_loc);
+      insert into core.proof_attempts (id, parcel_id, mission_id, driver_id, client_event_id, occurred_at, received_at, checked_offline,
+                                       offline_failed_attempts, clock_untrusted, verdict, reason, proof_id)
+        values (v_attempt, p_parcel, v_mid, v_actor, p_event, p_occurred_at, p_at, true, p_offline_failed, v_untrusted, 'rejected', 'codeInvalid', v_proof);
+      perform core.driver_proof_alert('proofTampered', 'R404', 'operations', v_actor, 'parcel', p_parcel::text, jsonb_build_object('offline_failed_attempts', p_offline_failed),
+                'proof:' || p_parcel::text || ':tampered', p_at);
+      perform core.driver_proof_alert('proofCodeRepeated', 'R401', 'agent', v_actor, 'parcel', p_parcel::text, '{}', 'proof:' || p_parcel::text || ':agent', p_at);
+      return jsonb_build_object('outcome', 'rejected', 'reason', 'codeInvalid', 'attempts_left', null, 'mission_status', v_mstatus);
+    end if;
+    insert into core.proof_attempts (id, parcel_id, mission_id, driver_id, client_event_id, occurred_at, received_at, checked_offline,
+                                     offline_failed_attempts, clock_untrusted, verdict, attempts_left)
+      values (v_attempt, p_parcel, v_mid, v_actor, p_event, p_occurred_at, p_at, false, p_offline_failed, v_untrusted, 'agentRequired', 0);
+    perform core.driver_proof_alert('proofCodeRepeated', 'R401', 'agent', v_actor, 'parcel', p_parcel::text, '{}', 'proof:' || p_parcel::text || ':agent', p_at);
+    return jsonb_build_object('outcome', 'agentRequired', 'reason', null, 'attempts_left', 0, 'mission_status', v_mstatus);
+  end if;
+
+  v_ok := core.ct_equal(p_code_hash, v_dc.code_hash);
+  if v_ok then
+    update core.delivery_codes set failed_attempts = v_count where id = v_dc.id;
+    v_proof := gen_random_uuid();
+    insert into core.proofs (id, parcel_id, kind, code_verified, captured_at, location) values (v_proof, p_parcel, 'code', true, v_time, v_loc);
+    insert into core.proof_attempts (id, parcel_id, mission_id, driver_id, client_event_id, occurred_at, received_at, checked_offline,
+                                     offline_failed_attempts, clock_untrusted, verdict, proof_id)
+      values (v_attempt, p_parcel, v_mid, v_actor, p_event, p_occurred_at, p_at, p_offline, p_offline_failed, v_untrusted, 'verified', v_proof);
+    update core.parcels set status = 'handed_over' where id = p_parcel;
+    get diagnostics v_n = row_count;
+    if v_n <> 1 then raise exception 'the parcel was not updated' using errcode = '55000'; end if;
+    insert into core.status_events (order_id, subject_type, subject_id, from_status, to_status, actor_id, occurred_at, received_at, location, accuracy_m, clock_untrusted)
+      values (v_order, 'parcel', p_parcel, 'in_transit', 'handed_over', v_actor, v_event_time, p_at, v_loc, p_accuracy, v_untrusted);
+    -- The mission finishes when no parcel of the order is still on the road (each is settled: handed over, failed, lost, or an agent's decision).
+    if not exists (select 1 from core.parcels p where p.order_id = v_order and p.status = 'in_transit') then
+      update core.missions set status = 'finished', finished_at = v_event_time where id = v_mid;
+      insert into core.status_events (order_id, subject_type, subject_id, from_status, to_status, actor_id, occurred_at, received_at)
+        values (v_order, 'mission', v_mid, 'arrived', 'finished', v_actor, v_event_time, p_at);
+      v_mstatus := 'finished';
+    end if;
+    -- The order: its parcels are all in a final state (handed over, returned, lost; not the canceled ones): delivered, or delivered in part.
+    select count(*), count(*) filter (where p.status = 'handed_over'), count(*) filter (where p.status in ('handed_over', 'returned', 'lost'))
+      into v_total, v_handed, v_final from core.parcels p where p.order_id = v_order and p.status <> 'canceled';
+    if v_total > 0 and v_final = v_total and v_ostatus = 'in_transit' then
+      update core.orders set status = case when v_handed = v_total then 'delivered' else 'partially_delivered' end where id = v_order;
+      insert into core.status_events (order_id, subject_type, subject_id, from_status, to_status, actor_id, occurred_at, received_at)
+        values (v_order, 'order', v_order, 'in_transit', case when v_handed = v_total then 'delivered' else 'partially_delivered' end,
+                v_actor, v_event_time, p_at);
+    end if;
+    -- R403: a proof far from the delivery address still passes; the alert goes out in the same transaction.
+    perform core.proof_far_alert(p_parcel, v_actor, p_event, v_loc, p_accuracy, p_at);
+    return jsonb_build_object('outcome', 'verified', 'reason', null, 'attempts_left', null, 'mission_status', v_mstatus);
+  end if;
+
+  -- A wrong code: it counts (the phone's failures and this guess), whether the phone checked it or not.
+  v_count := v_count + 1;
+  update core.delivery_codes set failed_attempts = v_count where id = v_dc.id;
+  if p_offline then
+    v_proof := gen_random_uuid();
+    insert into core.proofs (id, parcel_id, kind, code_verified, captured_at, location) values (v_proof, p_parcel, 'code', false, v_time, v_loc);
+    insert into core.proof_attempts (id, parcel_id, mission_id, driver_id, client_event_id, occurred_at, received_at, checked_offline,
+                                     offline_failed_attempts, clock_untrusted, verdict, reason, proof_id)
+      values (v_attempt, p_parcel, v_mid, v_actor, p_event, p_occurred_at, p_at, true, p_offline_failed, v_untrusted, 'rejected', 'codeInvalid', v_proof);
+    perform core.driver_proof_alert('proofCodeRepeated', 'R401', 'agent', v_actor, 'parcel', p_parcel::text, '{}', 'proof:' || p_parcel::text || ':agent', p_at);
+    return jsonb_build_object('outcome', 'rejected', 'reason', 'codeInvalid', 'attempts_left', null, 'mission_status', v_mstatus);
+  end if;
+  insert into core.proof_attempts (id, parcel_id, mission_id, driver_id, client_event_id, occurred_at, received_at, checked_offline,
+                                   offline_failed_attempts, clock_untrusted, verdict, attempts_left)
+    values (v_attempt, p_parcel, v_mid, v_actor, p_event, p_occurred_at, p_at, false, p_offline_failed, v_untrusted,
+            case when v_count >= p_limit then 'agentRequired' else 'codeInvalid' end, greatest(p_limit - v_count, 0));
+  if v_count >= p_limit then
+    perform core.driver_proof_alert('proofCodeRepeated', 'R401', 'agent', v_actor, 'parcel', p_parcel::text, '{}', 'proof:' || p_parcel::text || ':agent', p_at);
+    return jsonb_build_object('outcome', 'agentRequired', 'reason', null, 'attempts_left', 0, 'mission_status', v_mstatus);
+  end if;
+  return jsonb_build_object('outcome', 'codeInvalid', 'reason', null, 'attempts_left', p_limit - v_count, 'mission_status', v_mstatus);
+end $$;
+
+create or replace function core.parcel_proof_images(p_parcel uuid, p_event uuid, p_occurred_at timestamptz, p_client_sent_at timestamptz,
+                                         p_lat double precision, p_lng double precision, p_accuracy double precision,
+                                         p_kind text, p_photo uuid, p_sig uuid, p_limit integer,
+                                         p_skew_s integer, p_at timestamptz)
+  returns jsonb
+  language plpgsql volatile security definer set search_path = pg_catalog, core, pg_temp as $$
+declare
+  v_actor uuid := core.app_user_id();
+  v_order uuid;
+  v_mid uuid;
+  v_mstatus text;
+  v_accepted timestamptz;
+  v_arrived timestamptz;
+  v_finished timestamptz;
+  v_ostatus text;
+  v_oended timestamptz;
+  v_pstatus text;
+  v_level text;
+  v_dc record;
+  v_prior record;
+  v_ph record;
+  v_ended timestamptz;
+  v_time timestamptz;
+  v_event_time timestamptz;
+  v_loc public.geography;
+  v_untrusted boolean;
+  v_reason text;
+  v_proof uuid;
+  v_attempt uuid := gen_random_uuid();
+  v_n integer;
+  v_prev timestamptz;
+  v_total integer;
+  v_handed integer;
+  v_final integer;
+  v_field text;
+  v_id uuid;
+begin
+  if p_parcel is null or p_event is null or p_occurred_at is null or p_client_sent_at is null or p_kind is null or p_photo is null
+     or p_limit is null or p_skew_s is null or p_at is null then
+    raise exception 'every argument but the position and the signature is required' using errcode = 'null_value_not_allowed';
+  end if;
+  if p_kind not in ('photo', 'signatureAndPhoto') or (p_kind = 'photo') <> (p_sig is null) or p_limit < 1 then
+    raise exception 'p_kind is photo (no signature) or signatureAndPhoto (a signature), p_limit >= 1' using errcode = '22023', hint = 'kind';
+  end if;
+  if (p_lat is null) <> (p_lng is null) or (p_lat is null) <> (p_accuracy is null)
+     or p_lat not between -90 and 90 or p_lng not between -180 and 180 or p_accuracy < 0 then
+    raise exception 'the position is lat, lng and accuracy together, in range' using errcode = '22023', hint = 'position';
+  end if;
+  if p_kind = 'photo' and p_lat is null then
+    raise exception 'a photo proof needs the position' using errcode = '22023', hint = 'positionRequired';
+  end if;
+  perform 1 from core.accounts a where a.id = v_actor and a.role = 'driver' and a.status = 'active' for share;
+  if not found then raise exception 'forbidden' using errcode = 'insufficient_privilege'; end if;
+
+  -- 2. the parcel and the caller's delivery mission of it (as parcel_proof)
+  select p.order_id into v_order from core.parcels p where p.id = p_parcel;
+  if not found then raise exception 'parcel not found' using errcode = 'no_data_found'; end if;
+  select m.id into v_mid from core.missions m where m.order_id = v_order and m.driver_id = v_actor and m.kind = 'delivery'
+   order by (m.status in ('accepted', 'arrived')) desc, m.offered_at desc limit 1;
+  if not found then raise exception 'parcel not found' using errcode = 'no_data_found'; end if;
+  -- LOCK ORDER (0033): the order, the mission, then the parcels in id order, then the code row.
+  select o.status, o.ended_at into v_ostatus, v_oended from core.orders o where o.id = v_order for no key update;
+  select m.status, m.accepted_at, m.arrived_at, m.finished_at into v_mstatus, v_accepted, v_arrived, v_finished
+    from core.missions m where m.id = v_mid and m.driver_id = v_actor for update;
+  if not found then raise exception 'parcel not found' using errcode = 'no_data_found'; end if;
+  perform 1 from core.parcels p where p.order_id = v_order order by p.id for update;
+  select p.status, p.proof_level into v_pstatus, v_level from core.parcels p where p.id = p_parcel;
+  select c.id, c.failed_attempts into v_dc from core.delivery_codes c where c.parcel_id = p_parcel for update;
+
+  if v_accepted is null then raise exception 'the mission was never accepted' using errcode = '55000', hint = 'illegalMove'; end if;
+  if p_occurred_at < v_accepted or p_occurred_at > p_at + make_interval(secs => p_skew_s) then
+    raise exception 'occurred_at is before the acceptance or too far ahead' using errcode = '22023', hint = 'occurred_at';
+  end if;
+
+  -- 3, 4. replay by event id (per driver), before any state check
+  select a.parcel_id, a.occurred_at, a.verdict, a.reason, a.attempts_left into v_prior
+    from core.proof_attempts a where a.driver_id = v_actor and a.client_event_id = p_event;
+  if found then
+    if v_prior.parcel_id = p_parcel and v_prior.occurred_at = p_occurred_at then
+      return jsonb_build_object('outcome', v_prior.verdict, 'reason', v_prior.reason, 'attempts_left', v_prior.attempts_left,
+                                'mission_status', v_mstatus);
+    end if;
+    raise exception 'the event id was used for another proof' using errcode = '55000', hint = 'eventReused';
+  end if;
+
+  -- 5a. what only the database knows (400): the images are the caller's, of this delivery mission, unused, and not the same twice
+  if p_sig is not null and p_sig = p_photo then
+    raise exception 'the same photo twice' using errcode = '22023', hint = 'photoUsed:photo_id';
+  end if;
+  for v_field, v_id in select t.f, t.i from (values ('signature_photo_id', p_sig), ('photo_id', p_photo)) as t (f, i) where t.i is not null loop
+    select ph.used_at into v_ph from core.mission_photos ph where ph.id = v_id and ph.driver_id = v_actor and ph.mission_id = v_mid for update;
+    if not found then raise exception 'photo unknown or of another mission' using errcode = '22023', hint = 'unknownPhoto:' || v_field; end if;
+    if v_ph.used_at is not null then raise exception 'photo already used' using errcode = '22023', hint = 'photoUsed:' || v_field; end if;
+  end loop;
+  -- 5b. the kind the parcel's level takes (regles.md section 4: the strongest proof wins). Cash on delivery needs an agent without a code.
+  if not (case v_level when 'codeOrPhotoWithPosition' then true when 'codeOrSignatureAndPhoto' then p_kind = 'signatureAndPhoto' else false end) then
+    return jsonb_build_object('outcome', 'kindNotAllowed', 'reason', null, 'attempts_left', null, 'mission_status', v_mstatus);
+  end if;
+
+  v_untrusted := abs(extract(epoch from (p_client_sent_at - p_at))) > p_skew_s;
+  v_time := least(p_occurred_at, p_at);
+  v_event_time := greatest(v_time, coalesce((select max(e.occurred_at) from core.status_events e where e.order_id = v_order), v_time));
+  v_prev := greatest(coalesce(v_arrived, v_accepted), v_accepted,
+                     coalesce((select max(a.occurred_at) from core.proof_attempts a where a.driver_id = v_actor), v_accepted),
+                     coalesce((select max(e.occurred_at) from core.status_events e where e.actor_id = v_actor), v_accepted));
+  v_loc := case when p_lat is null then null else public.ST_SetSRID(public.ST_MakePoint(p_lng, p_lat), 4326)::public.geography end;
+  perform set_config('app.at', p_at::text, true);
+
+  -- 5. a state that no longer allows the proof: the phone may have queued it, so the offline rules apply to every proof without a code,
+  --    but not the validity cap of the offline check (PROVISIONAL, lead ruling): a photo is no code, and the window is not a limit for it
+  if v_ostatus = 'canceled' or v_mstatus <> 'arrived' or v_pstatus <> 'in_transit' then
+    if v_mstatus in ('proposed', 'refused', 'expired', 'accepted') then
+      raise exception 'the proof is not allowed in this state' using errcode = '55000', hint = 'illegalMove';
+    end if;
+    v_ended := least(case when v_ostatus = 'canceled' then v_oended end, v_finished,
+                     (select max(e.occurred_at) from core.status_events e
+                       where e.subject_type = 'parcel' and e.subject_id = p_parcel and e.from_status = 'in_transit'));
+    if v_ended is null then raise exception 'the proof is not allowed in this state' using errcode = '55000', hint = 'illegalMove'; end if;
+    if p_occurred_at > v_ended then
+      v_reason := 'missionEnded';
+    elsif p_occurred_at < v_prev then v_reason := 'timeOutOfWindow';
+    elsif v_untrusted then v_reason := 'clockUntrusted';
+    else v_reason := 'stateChanged'; end if;
+    v_proof := core.store_image_proofs(p_parcel, p_sig, p_photo, v_time, v_loc, p_at);
+    insert into core.proof_attempts (id, parcel_id, mission_id, driver_id, client_event_id, occurred_at, received_at, checked_offline,
+                                     offline_failed_attempts, clock_untrusted, verdict, reason, proof_id)
+      values (v_attempt, p_parcel, v_mid, v_actor, p_event, p_occurred_at, p_at, true, 0, v_untrusted, 'rejected', v_reason, v_proof);
+    perform core.driver_proof_alert(case when v_reason = 'stateChanged' then 'proofStateChanged' else 'proofRejected' end,
+            case when v_reason = 'stateChanged' then 'R407' else 'R402' end, 'agent', v_actor, 'parcel', p_parcel::text,
+            jsonb_build_object('reason', v_reason), 'proof:' || p_parcel::text || ':rejected:' || v_reason, p_at);
+    return jsonb_build_object('outcome', 'rejected', 'reason', v_reason, 'attempts_left', null, 'mission_status', v_mstatus);
+  end if;
+
+  -- 6. the gate of R401 applies to every kind: a wrong code was rejected for this parcel, or the count is at the limit
+  if exists (select 1 from core.proof_attempts a where a.parcel_id = p_parcel and a.mission_id = v_mid and a.verdict = 'rejected' and a.reason = 'codeInvalid')
+     or coalesce(v_dc.failed_attempts, 0) >= p_limit then
+    return jsonb_build_object('outcome', 'gate', 'reason', null, 'attempts_left', 0, 'mission_status', v_mstatus);
+  end if;
+
+  -- 7. the time checks (no compare, no count)
+  if p_occurred_at < v_prev then v_reason := 'timeOutOfWindow';
+  elsif v_untrusted then v_reason := 'clockUntrusted';
+  else v_reason := null; end if;
+  v_proof := core.store_image_proofs(p_parcel, p_sig, p_photo, v_time, v_loc, p_at);
+  if v_reason is not null then
+    insert into core.proof_attempts (id, parcel_id, mission_id, driver_id, client_event_id, occurred_at, received_at, checked_offline,
+                                     offline_failed_attempts, clock_untrusted, verdict, reason, proof_id)
+      values (v_attempt, p_parcel, v_mid, v_actor, p_event, p_occurred_at, p_at, true, 0, v_untrusted, 'rejected', v_reason, v_proof);
+    perform core.driver_proof_alert('proofRejected', 'R402', 'agent', v_actor, 'parcel', p_parcel::text, jsonb_build_object('reason', v_reason),
+                                    'proof:' || p_parcel::text || ':rejected:' || v_reason, p_at);
+    return jsonb_build_object('outcome', 'rejected', 'reason', v_reason, 'attempts_left', null, 'mission_status', v_mstatus);
+  end if;
+
+  -- verified: the same moves as a right code
+  insert into core.proof_attempts (id, parcel_id, mission_id, driver_id, client_event_id, occurred_at, received_at, checked_offline,
+                                   offline_failed_attempts, clock_untrusted, verdict, proof_id)
+    values (v_attempt, p_parcel, v_mid, v_actor, p_event, p_occurred_at, p_at, true, 0, v_untrusted, 'verified', v_proof);
+  update core.parcels set status = 'handed_over' where id = p_parcel;
+  get diagnostics v_n = row_count;
+  if v_n <> 1 then raise exception 'the parcel was not updated' using errcode = '55000'; end if;
+  insert into core.status_events (order_id, subject_type, subject_id, from_status, to_status, actor_id, occurred_at, received_at, location, accuracy_m, clock_untrusted)
+    values (v_order, 'parcel', p_parcel, 'in_transit', 'handed_over', v_actor, v_event_time, p_at, v_loc, p_accuracy, v_untrusted);
+  if not exists (select 1 from core.parcels p where p.order_id = v_order and p.status = 'in_transit') then
+    update core.missions set status = 'finished', finished_at = v_event_time where id = v_mid;
+    insert into core.status_events (order_id, subject_type, subject_id, from_status, to_status, actor_id, occurred_at, received_at)
+      values (v_order, 'mission', v_mid, 'arrived', 'finished', v_actor, v_event_time, p_at);
+    v_mstatus := 'finished';
+  end if;
+  select count(*), count(*) filter (where p.status = 'handed_over'), count(*) filter (where p.status in ('handed_over', 'returned', 'lost'))
+    into v_total, v_handed, v_final from core.parcels p where p.order_id = v_order and p.status <> 'canceled';
+  if v_total > 0 and v_final = v_total and v_ostatus = 'in_transit' then
+    update core.orders set status = case when v_handed = v_total then 'delivered' else 'partially_delivered' end where id = v_order;
+    insert into core.status_events (order_id, subject_type, subject_id, from_status, to_status, actor_id, occurred_at, received_at)
+      values (v_order, 'order', v_order, 'in_transit', case when v_handed = v_total then 'delivered' else 'partially_delivered' end,
+              v_actor, v_event_time, p_at);
+  end if;
+  perform core.proof_far_alert(p_parcel, v_actor, p_event, v_loc, p_accuracy, p_at);
+  return jsonb_build_object('outcome', 'verified', 'reason', null, 'attempts_left', null, 'mission_status', v_mstatus);
+end $$;
+
 select set_config('role', 'none', true);
 revoke create on schema core from fastgo_driver_writer;
 
@@ -1110,15 +1562,15 @@ select set_config('role', 'fastgo_order_writer', true);
 -- A parcel already back at the depot keeps no code.
 delete from core.delivery_codes c where c.parcel_id in (select p.id from core.parcels p where p.status = 'at_depot');
 -- #436: the delivery missions already stuck (accepted or arrived, nothing in transit) are ended at the time of the order's last event, by the
--- system, and their cash is recorded.
+-- system, and their cash is recorded. An offer with nothing left to take is withdrawn (close_empty_delivery keeps the others).
 do $$
 declare
   r record;
 begin
   for r in select m.order_id, coalesce((select max(e.occurred_at) from core.status_events e where e.order_id = m.order_id), m.accepted_at, m.offered_at) as at
              from core.missions m
-            where m.kind = 'delivery' and m.status in ('accepted', 'arrived') and m.end_reason is null
-              and not exists (select 1 from core.parcels p where p.order_id = m.order_id and p.status = 'in_transit')
+            where m.kind = 'delivery' and m.status in ('proposed', 'accepted', 'arrived') and m.end_reason is null
+              and (m.status = 'proposed' or not exists (select 1 from core.parcels p where p.order_id = m.order_id and p.status = 'in_transit'))
             order by m.order_id loop
     perform 1 from core.orders o where o.id = r.order_id for no key update;
     perform core.close_empty_delivery(r.order_id, r.at, null);

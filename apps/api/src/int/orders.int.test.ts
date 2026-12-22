@@ -431,6 +431,7 @@ describe("definer functions", () => {
       "recipient_return_parcel", // GH-38 SUI-04 (0058): the worker's R503 move
       "recipient_return_snapshot", // GH-38 SUI-04 (0058): the worker's R503 locked read
       "recipient_sms_enqueue", // GH-38 SUI-04 (0058): the trigger of core.status_events, writes the recipient's SMS rows
+      "recipient_window", // R503 (0097): owned by fastgo_order_writer, for the driver reads
       "record_order_created",
       "record_order_import", // MER5 (0073): the write of an import report, owned by fastgo_order_writer, called by the app
       "record_positions", // GH-293 (0046): owned by fastgo_driver_writer, called by the app
@@ -816,6 +817,7 @@ describe("definer functions", () => {
         "validate_loss",
         "close_empty_delivery", // 0097
         "delivery_ready_parcels",
+        "recipient_window",
         "parcel_attempts_alert",
         "staff_delivery_code_targets",
         "staff_make_delivery_codes",
@@ -850,6 +852,7 @@ describe("definer functions", () => {
           "move_parcel_apply", // GH-38 SUI-04: internal, called by move_parcel and recipient_return_parcel only
           "close_empty_delivery", // 0097: internal, called by validate_loss and move_parcel_apply only
           "delivery_ready_parcels", // 0097: internal (and the driver writer's definers)
+          "recipient_window", // 0097: the same
           "parcel_attempts_alert", // 0097: the trigger function, nobody calls it
           "orders_return_fee", // INV4 (0069): the trigger function, nobody calls it
           "orders_travel_fee", // BOR5 (0094): the trigger function, nobody calls it

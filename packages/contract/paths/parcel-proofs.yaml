@@ -45,13 +45,14 @@ post:
     `stateChanged`, an agent alert goes out (R407), and it does not count for R401 and does not trigger the gate of step 6. 6. The R401 gate: a parcel that has a
     proof rejected with the reason `codeInvalid`, or whose failure count reached the R401 limit, answers 422 RULE_REFUSED `agentRequired` for any further proof,
     online or offline, before the code is compared (or, for a photo kind, before the time checks); nothing is stored. The field is `proof.code` for a code proof and
-    `proof.kind` for the others. The phone drops the queued item on this answer. The gate closes
+    `proof.kind` for the others. The phone drops the queued item on this answer. The gate and its count are those of the current delivery mission:
+    a new try (R501) has a new code and starts open. The gate closes
     ONLY on a wrong code (R401, "codes faux répétés"; R402 asks only for a time check). A time rejection (`timeOutOfWindow`,
     `clockUntrusted`), `missionEnded` and `stateChanged` do not close the gate and do not count for R401: a wrong phone clock must not
     block the online retry (PROVISIONAL, Helmi's choice). 7. The code is
     compared (below).
 
-    The R401 count belongs to the parcel and is kept by the server, changed atomically under a row lock on the parcel (parallel tries,
+    The R401 count belongs to the parcel on this delivery mission (a new try, R501, has a new code and starts again at zero) and is kept by the server, changed atomically under a row lock on the parcel (parallel tries,
     T53). Each proof sent adds its `offline_failed_attempts`, then its own guess, to the count before the compare. A right code
     that arrives while the count is within the limit is still `verified` (T53), whatever the wrong tries before it. A wrong code online answers 422 RULE_REFUSED on `proof.code` with the reason `codeInvalid`
     and `details.attempts_left`, stores no proof; when the count reaches the R401 limit the answer is 422 `agentRequired` and the

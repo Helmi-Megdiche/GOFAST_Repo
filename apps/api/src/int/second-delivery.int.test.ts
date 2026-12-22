@@ -554,6 +554,57 @@ describe("R303 R503 T12 offers of a waiting delivery", () => {
     expect(await active(order)).toEqual([]);
   });
 
+  it.each(["code", "photo"] as const)(
+    "R401 R402 T16 a wrong code checked offline on the first try does not close the second one: proved by %s",
+    async (kind) => {
+      const { d, mission: m, order, parcels } = await arrived(1);
+      const p = parcels[0]!;
+      await env.setCode(p, "4821");
+      const wrong = env.proofBody("1111", { proof: { checked_offline: true } });
+      expect(ok(await env.proof(d, p, wrong)).json()).toMatchObject({
+        proof_status: "rejected",
+        reason: "codeInvalid",
+      });
+      // the first try stays closed (R401)
+      expect((await env.proof(d, p, env.proofBody("4821"))).statusCode).toBe(422);
+      await fail(d, m, [p]);
+      await retry(p);
+      const next = await available();
+      const m2 = ok(await assign(order, next), 201).json().mission_id as string;
+      const accepted = ok(await env.accept(next, m2)).json();
+      expect(accepted.parcels.items[0].offline_check).not.toBeNull();
+      env.clock.now += 10 * 60_000;
+      ok(await env.event(next, m2, { type: "arrived" }));
+      const body =
+        kind === "code"
+          ? env.proofBody((await env.codesOf(order))[0]!)
+          : {
+              event_id: randomUUID(),
+              occurred_at: env.iso(),
+              client_sent_at: env.iso(),
+              position: { lat: 36.8066, lng: 10.1816, accuracy_m: 10 },
+              proof: { kind: "photo", photo_id: await env.photo(next.id, m2) },
+            };
+      expect(ok(await env.proof(next, p, body)).json().proof_status).toBe("verified");
+      expect(await orderStatus(order)).toBe("delivered");
+    },
+  );
+
+  it("R304 R501 a parcel at the depot with no try left counts nothing against the ceiling", async () => {
+    const ceiling = Number((await env.one("select gestion.cash_ceiling('b2b') as n")).n);
+    const {
+      d,
+      mission: m,
+      order,
+      parcels,
+    } = await arrived(2, { merchant: true, cods: [10_000, ceiling + 1] });
+    await fail(d, m, parcels);
+    await retry(parcels[0]!);
+    await retry(parcels[1]!);
+    await env.q("update core.parcels set attempts = 2 where id = $1", [parcels[1]]);
+    ok(await assign(order, await available()), 201);
+  });
+
   it("R304 #437 a failed parcel that stays behind counts neither against the ceiling nor on the mission, even when it is retried meanwhile", async () => {
     const ceiling = Number((await env.one("select gestion.cash_ceiling('b2b') as n")).n);
     const {
@@ -579,7 +630,7 @@ describe("R303 R503 T12 offers of a waiting delivery", () => {
     expect(await leg()).toEqual([1, 10_000]);
   });
 
-  it("T12 R503 the window the recipient picked after the latest failure is the delivery_slot; a stale one is not", async () => {
+  it("T12 R503 the window the recipient picked after the latest failure is the delivery_slot, and the new driver sees it", async () => {
     const { d, mission: m, order, parcels } = await arrived(1);
     await slotted(order);
     await fail(d, m, parcels);
@@ -596,7 +647,28 @@ describe("R303 R503 T12 offers of a waiting delivery", () => {
       start_at: "2026-11-25T08:00:00.000Z",
       end_at: "2026-11-25T10:00:00.000Z",
     });
-    // a later failure of the parcel: the choice made for the earlier one no longer counts
+    // the driver of the new try sees the same window, on the offer and once accepted
+    const next = await available();
+    const m2 = ok(await assign(order, next), 201).json().mission_id as string;
+    const window = { start_at: "2026-11-25T08:00:00.000Z", end_at: "2026-11-25T10:00:00.000Z" };
+    expect(ok(await get(next, "/v1/missions")).json().items[0].delivery.window).toEqual(window);
+    expect(ok(await env.accept(next, m2)).json().delivery.window).toEqual(window);
+  });
+
+  it("T12 R503 a window picked for an earlier failure no longer counts", async () => {
+    const { d, mission: m, order, parcels } = await arrived(1);
+    await slotted(order);
+    await fail(d, m, parcels);
+    const failure = (
+      await env.one("select id from core.mission_failures where parcel_id = $1", [parcels[0]])
+    ).id as string;
+    await env.q(
+      `insert into core.recipient_slot_choices (parcel_id, failure_id, start_at, end_at, chosen_at)
+       values ($1, $2, '2026-11-25T08:00:00Z', '2026-11-25T10:00:00Z', now())`,
+      [parcels[0], failure],
+    );
+    await retry(parcels[0]!);
+    expect((await queued(order))!.delivery_slot).not.toBeNull();
     await env.q(
       `insert into core.mission_failures
        select (jsonb_populate_record(f, jsonb_build_object('id', gen_random_uuid(), 'client_event_id', gen_random_uuid(), 'photo_id', $2::uuid,

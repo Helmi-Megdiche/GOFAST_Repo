@@ -1508,7 +1508,8 @@ const CASH_WRITER: Record<string, Rights> = {
     },
   },
   "core.parcels": {
-    c: { SELECT: ["cod_millimes", "id", "order_id", "status"], UPDATE: ["updated_at"] },
+    // #437 (0097): `attempts`, a parcel with no try left does not leave (R304, R501)
+    c: { SELECT: ["attempts", "cod_millimes", "id", "order_id", "status"], UPDATE: ["updated_at"] },
   },
   "core.pricing_settings": {
     c: {
