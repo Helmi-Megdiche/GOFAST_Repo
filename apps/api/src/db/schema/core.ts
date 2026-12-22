@@ -45,20 +45,39 @@ export const services = core.table("services", {
   active: boolean("active").notNull().default(true),
 });
 
+/** ADM2 (R206): a price grid, general (`contractId` null) or of one merchant contract. A null fee keeps the setting. */
+export const priceLists = core.table("price_lists", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  contractId: uuid("contract_id"),
+  version: integer("version").notNull(),
+  status: text("status").notNull().default("draft"),
+  effectiveOn: date("effective_on").notNull(),
+  validFrom: timestamp("valid_from", { withTimezone: true }),
+  distanceMillimes: millimes("distance_millimes"),
+  weightIncludedG: integer("weight_included_g"),
+  weightPerKgMillimes: millimes("weight_per_kg_millimes"),
+  fragileMillimes: millimes("fragile_millimes"),
+  createdBy: uuid("created_by"),
+  createdAt: createdAt(),
+  approvedBy: uuid("approved_by"),
+  approvedAt: timestamp("approved_at", { withTimezone: true }),
+});
+
 /**
- * Versioned and per zone (R204, R206). `zoneId` null = every zone. `withPackaging = false` is the base
- * price; `true` is the packaging supplement per parcel. A unique index on the key and `valid_from`
- * (with a coalesce on the zone) lives in the migration.
+ * The rows of a grid, per zone (R204, R206). `zoneId` null = every zone. `withPackaging = false` is the base
+ * price; `true` is the packaging supplement per parcel. One row per grid, service, packaging and zone.
  */
 export const prices = core.table("prices", {
   id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+  priceListId: uuid("price_list_id")
+    .notNull()
+    .references(() => priceLists.id),
   serviceCode: text("service_code")
     .notNull()
     .references(() => services.code),
   withPackaging: boolean("with_packaging").notNull(),
   millimes: millimes("millimes"),
   zoneId: uuid("zone_id").references(() => zones.id),
-  validFrom: timestamp("valid_from", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -255,6 +274,8 @@ export const orders = core.table("orders", {
   lines: jsonb("lines"),
   nullLines: text("null_lines").array(),
   priceListValidFrom: tstz("price_list_valid_from"),
+  /** ADM2 (0083, R206): the grid the order was priced on; set at its creation, never changed. -> price_lists. */
+  priceListId: uuid("price_list_id"),
   departureZoneId: uuid("departure_zone_id").references(() => zones.id),
   arrivalZoneId: uuid("arrival_zone_id").references(() => zones.id),
   addressUnconfirmed: boolean("address_unconfirmed").notNull().default(false),

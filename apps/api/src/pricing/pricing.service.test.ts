@@ -3,12 +3,14 @@ import { Keys } from "../auth/crypto.ts";
 import { ApiError } from "../http/errors.ts";
 import {
   type PriceRow,
+  type GridFees,
   type PricingStore,
   type Settings,
   type ZoneRow,
   PricingService,
   PRICING_LIMITS,
 } from "./pricing.service.ts";
+import type { Actor } from "../http/session.ts";
 
 const ALPHA: ZoneRow = {
   id: "11111111-1111-4111-8111-111111111111",
@@ -95,7 +97,20 @@ class FakeStore implements PricingStore {
   async settingsRow() {
     return this.settings;
   }
-  async priceList(_tx: never, at: Date, zoneId: string | null) {
+  fees: GridFees = {
+    distanceMillimes: null,
+    weightIncludedG: null,
+    weightPerKgMillimes: null,
+    fragileFeeMillimes: null,
+  };
+  companies: (string | null)[] = [];
+  /** The customers a staff member may price for. */
+  customers = new Map<string, string | null>();
+  async customerCompany(_actor: Actor, id: string) {
+    return this.customers.get(id);
+  }
+  async priceList(_tx: never, at: Date, zoneId: string | null, company: string | null) {
+    this.companies.push(company);
     this.priceListCalls.push({ at, zoneId: zoneId ?? "" });
     // the rule of the SQL: rows in force at `at`; a zone row beats the default; the latest start wins.
     const inForce = this.grid.filter(
@@ -111,7 +126,10 @@ class FakeStore implements PricingStore {
         (r.zoneId === cur.zoneId && r.validFrom > cur.validFrom);
       if (better) best.set(key, r);
     }
-    return [...best.values()];
+    return { id: "grid-1", rows: [...best.values()], fees: this.fees };
+  }
+  async priceListOfOrder(_tx: never, _orderId: string, zoneId: string | null) {
+    return this.priceList(_tx, new Date(T0), zoneId, null);
   }
   async saveQuote(_tx: never, q: Record<string, unknown>) {
     this.saved.push(q);
@@ -631,5 +649,53 @@ describe("the limit is a setting, counted by account when signed in (GH-161 poin
     await svc.createQuote(request(), ctx);
     await svc.createQuote(request(), ctx);
     await refusal(svc.createQuote(request(), ctx));
+  });
+});
+
+describe("ADM2 R206: whose grid prices", () => {
+  const merchant: Actor = { accountId: "company-1", userId: "u1", role: "merchant" };
+  const agent: Actor = { accountId: "u2", userId: "u2", role: "agent" };
+  const individual: Actor = { accountId: "u3", userId: "u3", role: "individual" };
+
+  it("R206: a merchant's quote reads its company's grid; a guest, an individual and a staff quote with no customer the general one", async () => {
+    for (const actor of [undefined, individual, agent, merchant])
+      await service().createQuote(request(), { ...ctx, actor });
+    expect(store.companies).toEqual([null, null, null, "company-1"]);
+  });
+
+  it("R206: a staff quote with customer_id reads the grid of that customer's company", async () => {
+    store.customers.set("c1", "company-9");
+    store.customers.set("c2", null);
+    await service().createQuote(request({ customer_id: "c1" }), { ...ctx, actor: agent });
+    await service().createQuote(request({ customer_id: "c2" }), { ...ctx, actor: agent });
+    expect(store.companies).toEqual(["company-9", null]);
+    const unknown = await refusal(
+      service().createQuote(request({ customer_id: "c3" }), { ...ctx, actor: agent }),
+    );
+    expect(unknown.code).toBe("NOT_FOUND");
+  });
+
+  it("R206: customer_id from anyone but agent, operations or admin is 400 staffOnly", async () => {
+    store.customers.set("c1", "company-9");
+    for (const actor of [undefined, individual, merchant]) {
+      const e = await refusal(
+        service().createQuote(request({ customer_id: "c1" }), { ...ctx, actor }),
+      );
+      expect(e.fields).toEqual([{ name: "customer_id", reason: "staffOnly" }]);
+    }
+    expect(store.companies).toEqual([]);
+  });
+
+  it("R204: a fee of the grid replaces the setting, a null keeps it", async () => {
+    store.settings = { ...store.settings, distanceMillimes: 500 };
+    const lineOf = async (kind: string) => {
+      const q = await service().createQuote(request({ fragile: true }), ctx);
+      return q.lines.find((l) => l.kind === kind)!.millimes;
+    };
+    store.fees = { ...store.fees, fragileFeeMillimes: 700 };
+    expect(await lineOf("options")).toBe(700);
+    expect(await lineOf("distance")).toBe(500);
+    store.fees = { ...store.fees, distanceMillimes: 900 };
+    expect(await lineOf("distance")).toBe(900);
   });
 });

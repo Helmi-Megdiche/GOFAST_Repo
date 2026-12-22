@@ -172,3 +172,26 @@ describe("quote desk (GH-158, no request storm, no stale answer)", () => {
     expect(sent).toHaveLength(2);
   });
 });
+
+describe("the quote desk and the session (ADM2, R206)", () => {
+  it("asks again once somebody else is signed in, and drops the answer asked as the one before", async () => {
+    const { port, sent } = slowPort();
+    let who: string | null = null;
+    const desk = createQuoteDesk(
+      () => port,
+      () => T0,
+      () => who,
+    );
+    const guest = desk.ask(askFor("standard"));
+    sent[0]!.answer(priced("guest"));
+    await guest;
+    who = "merchant-1";
+    const mine = desk.ask(askFor("standard"));
+    expect(sent).toHaveLength(2);
+    who = null; // signed out while the merchant's price was on its way
+    sent[1]!.answer(priced("merchant"));
+    expect(await mine).toBeNull();
+    void desk.ask(askFor("standard"));
+    expect(sent).toHaveLength(3);
+  });
+});

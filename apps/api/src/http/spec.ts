@@ -3,6 +3,7 @@ import { createRequire } from "node:module";
 import { Ajv2020, type ValidateFunction } from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
 import { parse } from "yaml";
+import { UUID_PATTERN } from "./cursor.ts";
 
 export type Role =
   | "public"
@@ -69,6 +70,9 @@ export function bundledSpecPath(): string {
   return createRequire(import.meta.url).resolve("@fastgo/contract/openapi.bundled.yaml");
 }
 
+/** RV-22: ajv-formats also takes `urn:uuid:...`, which the database does not: the 8-4-4-4-12 hex form only, either case. */
+const UUID_FORMAT = new RegExp(`^${UUID_PATTERN}$`, "i");
+
 /**
  * Reads the bundled contract and compiles one validator per body and per parameter. Ajv 2020 is
  * needed for `unevaluatedProperties`, which the contract uses to pin each error code to its status.
@@ -82,6 +86,7 @@ export function loadOperations(path = bundledSpecPath()): Map<string, Operation>
     coerceTypes: false,
   });
   addFormats.default(ajv);
+  ajv.addFormat("uuid", UUID_FORMAT);
   ajv.addFormat("password", true);
   ajv.addSchema({ ...spec, $id: "spec" });
   // Query and path values arrive as strings: parameters are checked with coercion, bodies are not. "array": a repeatable
@@ -93,6 +98,7 @@ export function loadOperations(path = bundledSpecPath()): Map<string, Operation>
     coerceTypes: "array",
   });
   addFormats.default(paramAjv);
+  paramAjv.addFormat("uuid", UUID_FORMAT);
   const deref = (p: Json): Json =>
     typeof p.$ref === "string"
       ? (p.$ref

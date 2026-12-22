@@ -16,6 +16,7 @@ import type {
   MissionCashEntry,
   MissionCashOut,
 } from "./cash.service.ts";
+import { TIMED_CURSOR } from "../http/cursor.ts";
 
 type Json = Record<string, unknown>;
 
@@ -94,8 +95,6 @@ const lockedOf = (j: Json): LockedCash => {
 const first = async (tx: Tx, query: SQL): Promise<Json> =>
   ((await tx.execute(query)).rows as { r: Json }[])[0]!.r;
 
-const CURSOR = /^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{6}Z)\|([0-9a-f-]{36})$/;
-
 /** The cash routes' storage. Every call runs under the actor; the rights and the locks are the definers' (0034), the decisions the service's. */
 export class CashRepo implements CashPort {
   constructor(private readonly db: Db) {}
@@ -125,7 +124,7 @@ export class CashRepo implements CashPort {
       conds.push(q.late ? late : sql`not ${late}`);
     }
     if (q.cursor) {
-      const m = CURSOR.exec(Buffer.from(q.cursor, "base64url").toString("utf8"));
+      const m = TIMED_CURSOR.exec(Buffer.from(q.cursor, "base64url").toString("utf8"));
       if (!m || !isStorableTimestamp(m[1]!)) return "badCursor";
       conds.push(sql`(s.opened_at, s.id) < (${m[1]}::timestamptz, ${m[2]}::uuid)`);
     }

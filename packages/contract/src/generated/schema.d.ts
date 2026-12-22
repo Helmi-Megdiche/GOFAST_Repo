@@ -1489,7 +1489,7 @@ export interface paths {
          * Place an order
          * @description Idempotent (R202). The server refuses a quote that expired (410 QUOTE_EXPIRED), a total that is not the quote's (RV-05), a phone that is not verified, a payment on account without a validated contract (R104) and more parcels than the settings allow. An unknown `quote_id` answers 404 NOT_FOUND; an unverified phone answers 422 RULE_REFUSED `phoneRequired` (field `phone_check_id`). The 422 reasons are `quoteChanged` (the grid or `accepted_total_millimes` moved, RV-05), `phoneRequired`, `contractRequired` (payment `account` from an account that is not a member of a company with an `approved` contract, R104, MER1), `addressMismatch` (an address is not the quoted one), `tooManyParcels`, `freightPayerRequired` (`cashDelivery` without the R607 acceptance), `returnFeeDue` (field `payment_mode`: a private customer with an unpaid return balance orders in cash, R605; checked before the phone proof is spent, and again when the order is written), `invoiceOverdue` and `creditLimitExceeded` (field `payment_mode`, payment `account`, R211, MER3: a monthly invoice of the company is still unpaid after its `due_on`, or the outstanding balance of `getCreditBalance` plus this order's total would pass the contract's `credit_limit_millimes` (the balance's own state is `creditLimitReached`); checked before the phone proof is spent, and again when the order is written, under a lock per company so two orders at once cannot both pass the limit) and `slotInvalid` (field `service.slot` or `sender.slot`: `scheduled` with no slot, a slot for another service, a window that ends before it starts, a delivery slot or a pickup window already over; checked before the phone proof is spent), and `invalid` on `phone_check_id` for a spent or wrong proof (for a guest, `accountExists` is on `sender.phone`, below). Cash on delivery (`parcel.cod_millimes`, PRO-04): an array whose length is not the number of parcels is 400 VALIDATION_FAILED `length` on `parcel.cod_millimes`; an amount above 0 from an account that is not a merchant is 422 RULE_REFUSED `codMerchantOnly`; `codAboveCeiling` (team decision #189: the cahier only sets the ceiling per driver, R304; refusing the order is our addition) when the cash the driver collects on the order is above the B2B cash ceiling, an admin setting (`cash_ceiling_b2b_millimes` in the pricing settings; provisional 1 000 DT, GOFAST answer of 6 Nov), counted as the COD total plus the order total when the payment is `cashDelivery` or `cashPickup`; both 422 name the field `parcel.cod_millimes`. All of these are checked before the phone proof is spent and before anything is written. The COD amounts are part of the body, so a replay with other amounts is KEY_REUSED. A guest is never a merchant: any COD amount is `codMerchantOnly`, and a cash order of a light account that owes a return fee is `returnFeeDue`; both are answered before the proof is spent. A proof for `sender.phone` lets the order through; the account is marked verified only when that phone is the account's phone. Writes the order, its parcels and the tracking SMS in the outbox in one transaction. The cahier's role list for the route family also names staff.
          *     **Guest (CMD-03, #181, addition):** with no session, the request needs `phone_check_id` (purpose `order`) and an allowed `Origin`. Every refusal of the body comes first; then a phone that has a full account answers 422 RULE_REFUSED `accountExists` on `sender.phone` (the phone is the problem, not the proof) and the proof stays usable (R101: nothing before the right code tells whether a phone has an account). A proof for another phone is `invalid` and is not used up. Otherwise the proof is spent, a light account (no password) is found or made for `sender.phone`, the order is created as it, and the 201 sets the session cookie. Signing up later with the same phone, or the password reset, gives that account a password and keeps its orders. R202: a request that carries `phone_check_id` is idempotent per proof, signed in or not, so the retry of a guest order after its cookie arrived (the same key and body) answers the first order again, with no session set. A guest request with no `phone_check_id` is not kept under any key (422 `phoneRequired`). A light account that owes a return fee gets 422 `returnFeeDue` (R605) and a guest is never a merchant (`codMerchantOnly`): both before the proof is spent. One race stays: if a sign-up takes the light account between the check and the spend, the order is refused `accountExists` with the proof already spent, and the client asks for a new code.
-         *     Phone order (BO-04, DR04). Agent, Opérations and Admin create an order on behalf of an existing customer account: `customer_id` is required for them (found with `findCustomer`) and a customer or merchant who sends it gets 400 VALIDATION_FAILED `staffOnly` on that field (a guest too). The order belongs to that customer, its `channel` is `phone` and the staff member is the `actor` of its events. An unknown id, a closed account (R105), a staff account and a driver account all answer the same 404 NOT_FOUND. R102 applies to the customer's phone: when the account's phone is not verified the answer is 422 RULE_REFUSED `phoneNotVerified` (field `customer_id`); there is no staff bypass, and staff do not send `phone_check_id` for the customer. The quote flow is unchanged (R204-R206): the same `quote_id` and validity rules as the customer flow (410 QUOTE_EXPIRED, `quoteChanged`). Staff choose among the payment modes the customer's account may use: cash, and the merchant account only for a merchant with a validated contract (R104), else 422 `contractRequired`, and within its credit (R211), else 422 `invoiceOverdue` or `creditLimitExceeded`. In a phone order `sender.phone` must be the customer account's phone (R102), else 422 RULE_REFUSED `phoneRequired` on `sender.phone`, because staff cannot bring an SMS proof for another phone. Every phone order is journaled in the audit log (R805: the staff member, the order and the customer, no phone number, no name). Served from P2c (#221).
+         *     Phone order (BO-04, DR04). Agent, Opérations and Admin create an order on behalf of an existing customer account: `customer_id` is required for them (found with `findCustomer`) and a customer or merchant who sends it gets 400 VALIDATION_FAILED `staffOnly` on that field (a guest too). The order belongs to that customer, its `channel` is `phone` and the staff member is the `actor` of its events. An unknown id, a closed account (R105), a staff account and a driver account all answer the same 404 NOT_FOUND. R102 applies to the customer's phone: when the account's phone is not verified the answer is 422 RULE_REFUSED `phoneNotVerified` (field `customer_id`); there is no staff bypass, and staff do not send `phone_check_id` for the customer. The quote flow keeps the same `quote_id` and validity rules as the customer flow (R204-R206: 410 QUOTE_EXPIRED, `quoteChanged`), and staff send the same `customer_id` to `createQuote`: the order is priced again on the grid of its own account, so a quote made on another grid (no `customer_id`, or before a merchant signed in) is refused with `quoteChanged` when the price or the start of the grid differs. Staff choose among the payment modes the customer's account may use: cash, and the merchant account only for a merchant with a validated contract (R104), else 422 `contractRequired`, and within its credit (R211), else 422 `invoiceOverdue` or `creditLimitExceeded`. In a phone order `sender.phone` must be the customer account's phone (R102), else 422 RULE_REFUSED `phoneRequired` on `sender.phone`, because staff cannot bring an SMS proof for another phone. Every phone order is journaled in the audit log (R805: the staff member, the order and the customer, no phone number, no name). Served from P2c (#221).
          */
         post: operations["createOrder"];
         delete?: never;
@@ -1955,6 +1955,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/price-lists": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the price grids
+         * @description ADM2 (GES-01, DR14). The general grids and the grids of the merchant contracts, drafts included, newest first (`created_at`), cursor pagination. A merchant does not read this list: it sees its prices in its quotes.
+         */
+        get: operations["listPriceLists"];
+        put?: never;
+        /**
+         * Prepare a price grid (draft)
+         * @description ADM2 (GES-01, BO-13, DR15). Operations or Admin prepares a whole grid, general or for one merchant contract; it is `draft` and prices nothing until management approves it (`approvePriceList`). A grid never changes after this call: a correction is a new grid. Several drafts may exist. The step is written in the audit log (R805). Idempotent by key (R202). Refusals, with nothing written: 400 when two lines have the same service and zone (reason `duplicate`); 404 when the contract is unknown; 409 STATE_CONFLICT, reason `contractEnded`; 422 when `effective_on` is before today in Africa/Tunis (reason `pastDate`) or a zone is unknown (reason `unknownZone`); 409 KEY_REUSED when the key was used with other content.
+         */
+        post: operations["createPriceList"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/price-lists/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve a draft price grid
+         * @description ADM2 (DR17, CC4, T54). Management approves a `draft` grid. Never the person who prepared it: 403 SAME_ACTOR, reason `preparedBySelf`, before the state and before anything is written (CC4). The grid then prices the orders created from its `valid_from`: 00:00 in Africa/Tunis on `effective_on`, or now when that moment has passed. An order that already exists keeps its price (R206, T52). A merchant whose contract is approved gets the grid of that contract in force on the day of the order; without one it gets the general grid (provisional, ADM2: a new contract therefore needs its own grid). When two grids of one scope start at the same instant, the last approved wins, which is how an approved grid is corrected before it starts (provisional, ADM2). The step is written in the audit log with the grid before and after (R805). Idempotent by key (R202). Refusals, with nothing written: 409 STATE_CONFLICT, reason `notDraft` (already approved) or `contractEnded`; 409 KEY_REUSED when the key was used with other content.
+         */
+        post: operations["approvePriceList"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/proofs/{id}/image": {
         parameters: {
             query?: never;
@@ -1986,7 +2030,7 @@ export interface paths {
         put?: never;
         /**
          * Check the zone and price a delivery
-         * @description R201: an address outside the zone is refused before any price is calculated, and so is an address the server cannot confirm (no pin and no picked `zone_id`). Both answer 422 RULE_REFUSED with `fields` holding one entry per address, `name` `departure` or `arrival`, and `reason` `outOfZone` or `addressUnconfirmed`. `POST /v1/zone-checks` answers the same question without a price (`/v1/zones` is staff only). R204: every price line is kept. R205: the quote is valid for the time in the settings (15 min).
+         * @description R201: an address outside the zone is refused before any price is calculated, and so is an address the server cannot confirm (no pin and no picked `zone_id`). Both answer 422 RULE_REFUSED with `fields` holding one entry per address, `name` `departure` or `arrival`, and `reason` `outOfZone` or `addressUnconfirmed`. `POST /v1/zone-checks` answers the same question without a price (`/v1/zones` is staff only). R204: every price line is kept. R205: the quote is valid for the time in the settings (15 min). R206: the price comes from the grid in force now, the grid of its contract for a signed-in merchant.
          */
         post: operations["createQuote"];
         delete?: never;
@@ -2068,7 +2112,7 @@ export interface paths {
         };
         /**
          * The offers, parcel types and extras
-         * @description Addition to the cahier. Read from the settings and price lists; a value GOFAST has not set is null.
+         * @description Addition to the cahier. Read from the settings and price lists; a value GOFAST has not set is null. A signed-in merchant gets the offers and prices of its contract's grid (R206), everyone else those of the general grid. Only a quote is binding.
          */
         get: operations["listServices"];
         put?: never;
@@ -2275,7 +2319,7 @@ export interface paths {
         put?: never;
         /**
          * Is this point or délégation served?
-         * @description Addition to the cahier. R201: answers from a pin or from a picked délégation, never both. The answer never carries a polygon. Out of zone is a normal answer (200 `out_of_zone`, `reason` `outOfZone`), not an error. Attempts are limited per IP (`TOO_MANY_ATTEMPTS`).
+         * @description Addition to the cahier. R201: answers from a pin or from a picked délégation, never both. The answer never carries a polygon. Out of zone is a normal answer (200 `out_of_zone`, `reason` `outOfZone`), not an error. The services are those of the grid a quote of the same caller would use (R206). Attempts are limited per IP (`TOO_MANY_ATTEMPTS`).
          */
         post: operations["createZoneCheck"];
         delete?: never;
@@ -2292,10 +2336,54 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List the délégations with their names and whether they are active
-         * @description The cahier's `/v1/zones` route (technique-api.md: GET, POST, PATCH for Admin, Opérations, Logistique; read Direction). This slice adds GET only. DR18: Direction, Opérations, Logistique and Admin read; every other role gets 403. Cursor pagination, ordered by French name. Inactive zones are listed (`active: false`). Agent is not in the cahier's roles for this route, so the zone filter of the dispatch queue for an Agent uses the zone names carried by the queue items, not this list.
+         * List the zones with their names and whether they are active
+         * @description The cahier's `/v1/zones` route (technique-api.md: GET, POST, PATCH for Admin, Opérations, Logistique; read Direction). DR18: Direction, Opérations, Logistique and Admin read; every other role gets 403. Cursor pagination, ordered by French name. Inactive zones are listed (`active: false`). Agent is not in the cahier's roles for this route, so the zone filter of the dispatch queue for an Agent uses the zone names carried by the queue items, not this list.
          */
         get: operations["listZones"];
+        put?: never;
+        /**
+         * Create a delivery zone from a drawn outline
+         * @description BO-13, R201, DR18. Opérations, Logistique and Admin; Direction only reads (403). An active zone counts from the next zone check and the next quote; quotes and orders already made keep their zones. A name another zone already has in any of the three languages, letter case and accents aside, answers 422 with the field (`name`, `name_ar` or `name_en`) and the reason `zoneNameTaken`: an import file finds a zone by its name (so a second send creates nothing). Points that do not make a surface, or whose sides cross, or a shape over 2 degrees wide or high, answer 400 with `fields: [{ name: points, reason: badOutline }]`. Written to the audit log.
+         */
+        post: operations["createZone"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/zones/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Rename a zone, redraw it, or switch it on or off
+         * @description BO-13, R201, DR18. The PATCH of the cahier row `/v1/zones` (technique-api.md:41), with the zone in the path. Opérations, Logistique and Admin; Direction only reads (403). Only the fields sent change. `points` replaces the whole outline. A zone is never deleted: `active: false` takes it out of the zone checks, the quotes and the choices of a driver, and quotes and orders already made keep it; a driver who covers it keeps it in his profile. Same refusals as `createZone`. A call that changes nothing answers 200 and writes nothing; a change is written to the audit log with the values before and after.
+         */
+        patch: operations["updateZone"];
+        trace?: never;
+    };
+    "/v1/zones/map": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Every zone with its outline and its activity of the day, for the zones screen
+         * @description BO-13, DR18 (screen A17). Addition to the cahier: `GET /v1/zones` has no outline, and `GET /v1/dispatch/zones` has the active zones only and refuses Direction. Switched-off zones are included. Délégation outlines come from OpenStreetMap (ODbL): a screen that shows them shows "© OpenStreetMap contributors".
+         */
+        get: operations["getZonesMap"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4687,6 +4775,105 @@ export interface components {
         };
         /** @description Only a `discount` line may be negative. */
         PriceLine: components["schemas"]["AmountLine"] | components["schemas"]["DiscountLine"];
+        PriceList: {
+            /**
+             * Format: date-time
+             * @description Null while `draft`. The first general grid carries its start.
+             */
+            approved_at: string | null;
+            /**
+             * Format: uuid
+             * @description The management account that approved it (DR17), never the one that prepared it (CC4). Null while `draft`, and for the first general grid.
+             */
+            approved_by: string | null;
+            /**
+             * Format: uuid
+             * @description The company of the contract. Null for the general grid.
+             */
+            company_id: string | null;
+            /** @description The company's legal name at the time of the read. Null for the general grid. */
+            company_name: string | null;
+            /**
+             * Format: uuid
+             * @description Null for the general grid.
+             */
+            contract_id: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /**
+             * Format: uuid
+             * @description The staff account that prepared it. Null for the first general grid, which came with the platform.
+             */
+            created_by: string | null;
+            /**
+             * Format: date
+             * @description The start day that was asked for (Africa/Tunis).
+             */
+            effective_on: string;
+            fees: components["schemas"]["PriceListFees"];
+            id: components["schemas"]["ResourceId"];
+            /** @description True for the grid that prices an order created now: the approved grid with the latest start already reached (at an equal start the last approved), for the general scope or for a contract that is itself approved. */
+            in_force: boolean;
+            prices: components["schemas"]["PriceListLines"];
+            status: components["schemas"]["PriceListStatus"];
+            /**
+             * Format: date-time
+             * @description The instant the grid starts to price. 00:00 in Africa/Tunis on `effective_on`, or the approval when that comes later, so a grid never applies to an order that already exists (R206, T52). Null while `draft`.
+             */
+            valid_from: string | null;
+            /** @description Counts the grids of the general scope, or of one contract, in the order they were prepared. */
+            version: number;
+        };
+        PriceListCreate: {
+            /**
+             * Format: uuid
+             * @description The merchant contract the grid belongs to (R206). Absent or null for the general grid.
+             */
+            contract_id?: string | null;
+            /**
+             * Format: date
+             * @description The day the grid starts, from 00:00 in Africa/Tunis (GES-01). Today or later.
+             */
+            effective_on: string;
+            fees?: components["schemas"]["PriceListFees"];
+            prices: components["schemas"]["PriceListLines"];
+        };
+        /** @description The extra fees of the grid (BO-13, R204: distance, weight, options). A null follows the platform's setting at the moment an order is priced (provisional, ADM2), so a grid that only changes the service prices sends no fee. Provisional (ADM2): one distance amount per order and one weight rate for every service; the mockup A25 shows a rate per km and per kg for each service, the cahier's rules and GOFAST's answers give none. The fees that are not part of a quote (second attempt, return, cancellation) are not in a grid. */
+        PriceListFees: {
+            /** @description Once per order (R204, line `distance`). */
+            distance_millimes: components["schemas"]["Money"] | null;
+            /** @description The fragile option, for one parcel. */
+            fragile_millimes: components["schemas"]["Money"] | null;
+            /** @description The weight of a parcel that the base price covers, in whole kilograms. */
+            weight_included_g: number | null;
+            /** @description Each started kilogram above `weight_included_g`. */
+            weight_per_kg_millimes: components["schemas"]["Money"] | null;
+        };
+        /** @description The price of one service, for every zone (`zone_id` null) or for one arrival zone. In one grid the line of the zone beats the line for every zone. */
+        PriceListLine: {
+            /** @description The base price of one parcel (R204, line `base`). */
+            base_millimes: components["schemas"]["Money"];
+            /** @description The GOFAST packaging supplement of one parcel, on top of the base price. Null when the grid does not offer it. */
+            packaging_millimes: components["schemas"]["Money"] | null;
+            service: components["schemas"]["ServiceCode"];
+            /**
+             * Format: uuid
+             * @description The arrival zone. Null for every zone that has no line of its own.
+             */
+            zone_id: string | null;
+        };
+        /** @description The whole grid, not a change to the one before. A service with no line is not offered under this grid (provisional, ADM2). One line per service and zone. The bound 500 is technical. */
+        PriceListLines: components["schemas"]["PriceListLine"][];
+        PriceListPage: {
+            items: components["schemas"]["PriceList"][];
+            /** @description Pass it as `cursor` for the next page. Null on the last page. */
+            next_cursor: string | null;
+        };
+        /**
+         * @description A `draft` is prepared by operations or admin and prices nothing. Management approves it (DR17); it then prices from its `valid_from`. There is no state for a replaced grid: `in_force` says which one prices now.
+         * @enum {string}
+         */
+        PriceListStatus: "draft" | "approved";
         /**
          * @description The proof the delivery of a parcel needs (the domain's `ProofLevel`, copied value for value; a test compares the two lists).
          * @enum {string}
@@ -4779,6 +4966,8 @@ export interface components {
         }[];
         QuoteRequest: {
             arrival: components["schemas"]["AddressInput"];
+            /** @description ADM2 (R206, BO-04). Staff only (Agent, Opérations, Admin): the customer account a phone order is priced for, the same as `customer_id` of `createOrder`, so a member of a company gets the grid of its contract. Any other caller who sends it gets 400 VALIDATION_FAILED, reason `staffOnly`. An unknown, closed, staff or driver account answers 404, as in `createOrder`. Without it a staff quote uses the general grid. */
+            customer_id?: components["schemas"]["ResourceId"];
             declared_value_millimes?: components["schemas"]["Money"] | null;
             departure: components["schemas"]["AddressInput"];
             /** @default false */
@@ -4789,7 +4978,7 @@ export interface components {
              */
             packaging: boolean;
             parcel_type: components["schemas"]["ParcelTypeCode"];
-            /** @description One entry for each parcel, with its own weight (2 kg are included in the base price of each parcel). The maximum number (provisional 10) comes from the settings; more gives RULE_REFUSED `tooManyParcels` (so the schema sets no upper bound). */
+            /** @description One entry for each parcel, with its own weight (the grid says how much is included in the base price, 2 kg by default). The maximum number (provisional 10) comes from the settings; more gives RULE_REFUSED `tooManyParcels` (so the schema sets no upper bound). */
             parcels: components["schemas"]["QuoteParcels"];
             service: components["schemas"]["ServiceCode"];
         };
@@ -4925,7 +5114,7 @@ export interface components {
                 code?: "RULE_REFUSED";
             };
         };
-        /** @description The body of a SAME_ACTOR answer (technique-api.md:65): the person validates their own work. Only `validateLoss` and `resolveCashGap` answer it, through the response `AccessDeniedOrSameActor`. */
+        /** @description The body of a SAME_ACTOR answer (technique-api.md:65): the person validates their own work. Only the four-eyes steps answer it, through the response `AccessDeniedOrSameActor`. */
         SameActorBody: {
             error: components["schemas"]["ErrorInfo"] & {
                 /** @constant */
@@ -5187,12 +5376,70 @@ export interface components {
         } | {
             zone_id: components["schemas"]["ResourceId"];
         };
+        ZoneCreate: {
+            /**
+             * @description False to prepare a zone before it opens.
+             * @default true
+             */
+            active: boolean;
+            governorate: components["schemas"]["ZoneGovernorate"];
+            /** @description The name in French. */
+            name: components["schemas"]["ZoneName"];
+            name_ar: components["schemas"]["ZoneName"];
+            name_en: components["schemas"]["ZoneName"];
+            points: components["schemas"]["ZonePoints"];
+        };
+        /**
+         * @description D1: the Grand Tunis, the only area served today.
+         * @enum {string}
+         */
+        ZoneGovernorate: "Tunis" | "Ariana" | "Ben Arous" | "Manouba";
         ZoneList: {
             items: components["schemas"]["ZoneStaff"][];
             /** @description Pass it as `cursor` for the next page. Null on the last page. */
             next_cursor: string | null;
         };
-        /** @description DR18. One délégation as staff read it (`GET /v1/zones`). It has the fields of the zones of the service catalog (`ServiceCatalog.zones`, same names) and `active`, because staff also see the zones that are switched off. No polygon. */
+        ZoneMap: {
+            /** @description By French name. Not paged, the map needs all of them. */
+            items: components["schemas"]["ZoneOnMap"][];
+        };
+        /** @description Spaces at both ends are removed. No other zone has it, in any of the three languages. */
+        ZoneName: string;
+        ZoneOnMap: {
+            active: boolean;
+            /** @description A point inside the zone, to place its name. Null while the zone has no outline. */
+            center: components["schemas"]["MapPoint"] | null;
+            /** @description The drivers whose profile covers the zone (R302). */
+            drivers: number;
+            governorate: string;
+            governorate_ar: string;
+            governorate_en: string;
+            id: components["schemas"]["ResourceId"];
+            /** @description The name in French. */
+            name: string;
+            name_ar: string;
+            name_en: string;
+            /** @description PROVISIONAL definition. The orders created today (Tunis time) whose pickup address is in the zone, canceled ones left out. */
+            orders_today: number;
+            /** @description The coordinates of a GeoJSON MultiPolygon, simplified for display. Never use it to decide in which zone a point is. Null while the zone has no outline. */
+            outline: components["schemas"]["MapPolygon"][] | null;
+            /** @description The exact corners, ready to edit and send back, when the zone is one shape with no hole and at most 200 corners. Null for a larger outline such as most délégations: it can only be drawn again. */
+            points: components["schemas"]["ZonePoints"] | null;
+        };
+        /** @description The corners of the zone in order, one shape with no hole. The first point is not repeated at the end: the server closes the shape. At most 200. A shape wider or higher than 2 degrees is refused. */
+        ZonePoints: components["schemas"]["MapPoint"][];
+        /** @description The zone after the change, and the active zones it now overlaps. */
+        ZoneSaved: {
+            /** @description The other active zones that share more than one hectare with it, by French name; empty when the zone is switched off. A point in two active zones belongs to the smaller one (the cahier says nothing of overlaps: provisional). */
+            overlaps: {
+                id: components["schemas"]["ResourceId"];
+                name: string;
+                name_ar: string;
+                name_en: string;
+            }[];
+            zone: components["schemas"]["ZoneOnMap"];
+        };
+        /** @description DR18. One zone as staff read it (`GET /v1/zones`). It has the fields of the zones of the service catalog (`ServiceCatalog.zones`, same names) and `active`, because staff also see the zones that are switched off. No polygon. */
         ZoneStaff: {
             /** @description Only active zones are offered to customers and can be given to a driver. */
             active: boolean;
@@ -5205,6 +5452,15 @@ export interface components {
             name_ar: string;
             name_en: string;
         };
+        ZoneUpdate: {
+            active?: boolean;
+            governorate?: components["schemas"]["ZoneGovernorate"];
+            /** @description The name in French. */
+            name?: components["schemas"]["ZoneName"];
+            name_ar?: components["schemas"]["ZoneName"];
+            name_en?: components["schemas"]["ZoneName"];
+            points?: components["schemas"]["ZonePoints"];
+        };
     };
     responses: {
         /** @description 403 ACCESS_DENIED. The role lacks the right. */
@@ -5216,7 +5472,7 @@ export interface components {
                 "application/json": components["schemas"]["AccessDeniedBody"];
             };
         };
-        /** @description 403 ACCESS_DENIED or SAME_ACTOR. The role lacks the right (ACCESS_DENIED), or the person validates their own work (SAME_ACTOR, technique-api.md:65). The only 403 with two bodies, both of the cahier's error table; used by the four-eyes steps only: `validateLoss`, `resolveCashGap`, `approveCreditNote` and `issueCreditNote` (the contract test lists this exception). */
+        /** @description 403 ACCESS_DENIED or SAME_ACTOR. The role lacks the right (ACCESS_DENIED), or the person validates their own work (SAME_ACTOR, technique-api.md:65). The only 403 with two bodies, both of the cahier's error table; used by the four-eyes steps only: `validateLoss`, `resolveCashGap`, `approveCreditNote`, `issueCreditNote` and `approvePriceList` (the contract test lists this exception). */
         AccessDeniedOrSameActor: {
             headers: {
                 [name: string]: unknown;
@@ -5359,6 +5615,7 @@ export interface components {
         ParcelId: string;
         /** @description A pickup point of the signed-in merchant's company. */
         PickupPointId: string;
+        PriceListId: string;
         QuoteId: string;
         RecipientId: string;
         /** @description The bearer secret of the link (16 random bytes, 128 bits, as 22 base64url characters without padding). Never log it. */
@@ -5366,6 +5623,8 @@ export interface components {
         /** @description The claim's reference `T-NNNN` (the cahier's `{id}`). */
         TicketRef: components["schemas"]["TicketRef"];
         TrackingNumberPath: components["schemas"]["TrackingNumber"];
+        /** @description A delivery zone. */
+        ZoneId: string;
     };
     requestBodies: never;
     headers: never;
@@ -8843,6 +9102,108 @@ export interface operations {
             500: components["responses"]["InternalError"];
         };
     };
+    listPriceLists: {
+        parameters: {
+            query?: {
+                /** @description Keeps the grids of one contract. */
+                contract_id?: components["schemas"]["ResourceId"];
+                /** @description The `next_cursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description `true` keeps only the grids that price an order created now. */
+                in_force?: boolean;
+                /** @description Page size. Default 20, maximum 100. Both are provisional values of the settings; the schema keeps the provisional maximum. */
+                limit?: components["parameters"]["Limit"];
+                /** @description Keeps the general grids, or the grids of the contracts. */
+                scope?: "general" | "contract";
+                /** @description Repeatable. Keeps the grids in any of these states. */
+                status?: components["schemas"]["PriceListStatus"][];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PriceListPage"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createPriceList: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID chosen by the client for one attempt. Kept 24 h with a fingerprint of the request. Same key and same content returns the first answer and does nothing again (R202). Same key and other content gives 409 KEY_REUSED. A second call that arrives while the first is running waits for it and gets the same answer; if the first is still running after the wait (30 s), 409 STATE_CONFLICT with the field `request` and the reason `busy` (#193): ask again with the same key. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PriceListCreate"];
+            };
+        };
+        responses: {
+            /** @description The grid is `draft`. A replay with the same key and content answers 201 with the same body. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PriceList"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflictOrKeyReused"];
+            422: components["responses"]["RuleRefused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    approvePriceList: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID chosen by the client for one attempt. Kept 24 h with a fingerprint of the request. Same key and same content returns the first answer and does nothing again (R202). Same key and other content gives 409 KEY_REUSED. A second call that arrives while the first is running waits for it and gets the same answer; if the first is still running after the wait (30 s), 409 STATE_CONFLICT with the field `request` and the reason `busy` (#193): ask again with the same key. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: components["parameters"]["PriceListId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The grid is `approved`. A replay with the same key answers 200 with the same body. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PriceList"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDeniedOrSameActor"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflictOrKeyReused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
     getProofImage: {
         parameters: {
             query?: never;
@@ -8896,6 +9257,7 @@ export interface operations {
                 };
             };
             400: components["responses"]["ValidationFailed"];
+            404: components["responses"]["NotFound"];
             422: components["responses"]["RuleRefused"];
             429: components["responses"]["TooManyAttempts"];
             500: components["responses"]["InternalError"];
@@ -9404,6 +9766,93 @@ export interface operations {
                 };
             };
             400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createZone: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ZoneCreate"];
+            };
+        };
+        responses: {
+            /** @description Created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ZoneSaved"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            409: components["responses"]["StateConflict"];
+            422: components["responses"]["RuleRefused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    updateZone: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A delivery zone. */
+                id: components["parameters"]["ZoneId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ZoneUpdate"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ZoneSaved"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
+            422: components["responses"]["RuleRefused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getZonesMap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Every zone. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ZoneMap"];
+                };
+            };
             401: components["responses"]["AuthRequired"];
             403: components["responses"]["AccessDenied"];
             500: components["responses"]["InternalError"];

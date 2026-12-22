@@ -1,6 +1,10 @@
 import { sql } from "drizzle-orm";
 import type { Db, Tx } from "../db/index.ts";
+import { pgCode } from "../db/retry.ts";
+import { ApiError } from "../http/errors.ts";
+import type { Actor } from "../http/session.ts";
 import type {
+  PriceList,
   PriceRow,
   PricingStore,
   ReadQuote,
@@ -15,15 +19,15 @@ const int = (v: unknown): number => Number(v);
 const intOrNull = (v: unknown): number | null => (v === null || v === undefined ? null : Number(v));
 
 /**
- * Reads and writes of the pricing module. The app has no identity here (the routes are public), so
- * every call runs without an actor: `core.quotes` is insert and select only for the app, and the
- * reference tables are read only.
+ * Reads and writes of the pricing module. The routes are public, so a call runs without an actor unless a company's grid may be
+ * read: `core.quotes` is insert and select only for the app, the reference tables are read only, and the grids are read through
+ * `core.price_grid_at` only (the app sees no price row without a staff actor).
  */
 export class PricingRepo implements PricingStore<Tx> {
   constructor(private readonly db: Db) {}
 
-  run<T>(fn: (tx: Tx) => Promise<T>): Promise<T> {
-    return this.db.withNoActor(fn);
+  run<T>(fn: (tx: Tx) => Promise<T>, actor?: Actor): Promise<T> {
+    return actor ? this.db.withActor(actor, fn) : this.db.withNoActor(fn);
   }
 
   /** The active délégations, for the picker (never the polygon). */
@@ -78,26 +82,42 @@ export class PricingRepo implements PricingStore<Tx> {
   }
 
   /**
-   * R204, R206: the price rows in force at `at` (`valid_from <= at`), one per service and packaging
-   * option. A row of the zone beats the default row (zone null), and the latest start wins. A service
-   * that is not active has no row.
+   * R204, R206: the grid in force at `at` for this company (null: the general one), by `core.price_grid_at`: one grid whole, one row per
+   * active service and packaging option, the zone's row first. A grid that offers nothing gives one row with no service: its fees stay.
    */
-  async priceList(tx: Tx, at: Date, zoneId: string | null): Promise<PriceRow[]> {
+  async priceList(
+    tx: Tx,
+    at: Date,
+    zoneId: string | null,
+    company: string | null,
+  ): Promise<PriceList> {
     const r = await tx.execute(
-      sql`select distinct on (p.service_code, p.with_packaging)
-                 p.service_code, p.with_packaging, p.millimes, p.zone_id, p.valid_from
-            from core.prices p join core.services s on s.code = p.service_code and s.active
-           where p.valid_from <= ${at.toISOString()}::timestamptz
-             and (p.zone_id is null or p.zone_id = ${zoneId}::uuid)
-           order by p.service_code, p.with_packaging, (p.zone_id is null), p.valid_from desc`,
+      sql`select * from core.price_grid_at(${company}::uuid, ${zoneId}::uuid, ${at.toISOString()}::timestamptz)`,
     );
-    return (r.rows as Raw[]).map((p) => ({
-      serviceCode: p.service_code as PriceRow["serviceCode"],
-      withPackaging: Boolean(p.with_packaging),
-      millimes: intOrNull(p.millimes),
-      zoneId: (p.zone_id as string | null) ?? null,
-      validFrom: new Date(p.valid_from as string | Date),
-    }));
+    return priceListOf(r.rows as Raw[]);
+  }
+
+  /** R206: the grid the order was priced on, by `core.price_grid_of_order` (the staff who edit an order). */
+  async priceListOfOrder(tx: Tx, orderId: string, zoneId: string | null): Promise<PriceList> {
+    const r = await tx.execute(
+      sql`select * from core.price_grid_of_order(${orderId}::uuid, ${zoneId}::uuid)`,
+    );
+    return priceListOf(r.rows as Raw[]);
+  }
+
+  /** BO-04: as `createOrder` resolves the customer (`core.phone_order_customer`, which reads the stored role of the caller). */
+  async customerCompany(actor: Actor, customerId: string): Promise<string | null | undefined> {
+    try {
+      const r = await this.db.withActor(actor, (tx) =>
+        tx.execute(sql`select core.phone_order_customer(${customerId}::uuid) as c`),
+      );
+      const c = (r.rows as Raw[])[0]?.c as Raw | null | undefined;
+      if (!c) return undefined;
+      return c.role === "merchant" ? ((c.company_id as string | null) ?? null) : null;
+    } catch (error) {
+      if (pgCode(error) === "42501") throw new ApiError("ACCESS_DENIED");
+      throw error;
+    }
   }
 
   async saveQuote(tx: Tx, q: StoredQuote): Promise<void> {
@@ -153,6 +173,28 @@ export class PricingRepo implements PricingStore<Tx> {
     };
   }
 }
+
+const priceListOf = (found: Raw[]): PriceList => {
+  const head = found[0];
+  return {
+    id: (head?.list_id as string | undefined) ?? null,
+    fees: {
+      distanceMillimes: intOrNull(head?.fee_distance),
+      weightIncludedG: intOrNull(head?.fee_weight_g),
+      weightPerKgMillimes: intOrNull(head?.fee_per_kg),
+      fragileFeeMillimes: intOrNull(head?.fee_fragile),
+    },
+    rows: found
+      .filter((p) => p.service !== null)
+      .map((p): PriceRow => ({
+        serviceCode: p.service as PriceRow["serviceCode"],
+        withPackaging: Boolean(p.packaging),
+        millimes: intOrNull(p.amount),
+        zoneId: (p.zone as string | null) ?? null,
+        validFrom: new Date(p.list_valid_from as string | Date),
+      })),
+  };
+};
 
 const zoneRow = (z: Raw): ZoneRow => ({
   id: z.id as string,
