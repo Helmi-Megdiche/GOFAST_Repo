@@ -195,7 +195,7 @@ function OrderRow({ order, now }: { order: Order; now: Date }) {
 }
 
 /** SUI-01 GH-272 (mockup A02): "En retard −8 min" under the status of an open order past its promised time. Nothing otherwise. */
-function LateMarker({ order, now }: { order: Order; now: Date }) {
+export function LateMarker({ order, now }: { order: Order; now: Date }) {
   const t = useTranslations("backoffice.orders.list");
   const minutes = lateMinutes(order, now);
   if (minutes === null) return null;

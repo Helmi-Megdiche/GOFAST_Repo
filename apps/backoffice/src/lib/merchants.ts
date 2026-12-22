@@ -103,10 +103,6 @@ export function parseContractForm(
 
 // ---- Reads and steps --------------------------------------------------------------------------------------------------------------
 
-/** GET /v1/companies/{id}. */
-export const fetchCompany = (client: ApiClient, id: string): Promise<OneAnswer<Company>> =>
-  readOne(() => client.GET("/v1/companies/{id}", { params: { path: { id } } }));
-
 /** GET /v1/companies?q=&status=active: the companies a new contract can be for. */
 export async function searchCompanies(client: ApiClient, q: string): Promise<ListAnswer<Company>> {
   try {

@@ -9,17 +9,27 @@ export function Tabs({
   items,
   label,
   defaultValue,
+  value,
+  onChange,
   className,
 }: {
   items: TabItem[];
   /** Accessible name of the tab list. */
   label: string;
   defaultValue?: string;
+  /** The selected tab, when the caller holds it (in the address, say); `onChange` then hears each pick. */
+  value?: string;
+  onChange?: (value: string) => void;
   className?: string;
 }) {
   const baseId = useId();
   const listRef = useRef<HTMLDivElement>(null);
-  const [selected, setSelected] = useState(defaultValue ?? items[0]?.value);
+  const [own, setOwn] = useState(defaultValue ?? items[0]?.value);
+  const selected = value ?? own;
+  function setSelected(next: string) {
+    setOwn(next);
+    if (next !== selected) onChange?.(next);
+  }
 
   function focusTab(value: string) {
     setSelected(value);
