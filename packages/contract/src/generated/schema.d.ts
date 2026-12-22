@@ -661,6 +661,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/dispatch/map": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The drivers on duty and the rides in progress, for the map
+         * @description BO-02, DR07 ("Voir la file du dispatch et la carte"). Addition to the cahier: its table has the queue and no route for the map. The latest position of every driver on duty and the two ends of every ride in progress. A driver who is off duty is never shown, and neither is a point taken before the current duty began (positions are personal data, R405, D9). Read again on `driver.position` and `mission.status` of `/v1/live`.
+         */
+        get: operations["getDispatchMap"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/dispatch/queue": {
         parameters: {
             query?: never;
@@ -673,6 +693,26 @@ export interface paths {
          * @description BO-06, DR07, R301. The orders `confirmed` with no active pickup mission, which are the only ones that can be assigned. Ordered by the start of the pickup slot, then by `waiting_since`. Filters `zone` (pickup délégation) and `service`; cursor pagination. The answer also carries the counts of the header (A06) and the alert threshold of R303 (G-39). Read only: the roles of the cahier's table.
          */
         get: operations["listDispatchQueue"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dispatch/zones": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The outlines of the active délégations, for the map
+         * @description BO-02, DR07. Addition to the cahier: the background of the map, read from our own zones, so no address and no position goes to a map provider. `GET /v1/zones` has no outline and DR18 refuses it to Agent, who sees the map. The outlines change only when a zone does. They come from OpenStreetMap (ODbL): a screen that shows them shows "© OpenStreetMap contributors".
+         */
+        get: operations["listDispatchZones"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1866,7 +1906,7 @@ export interface paths {
         put?: never;
         /**
          * Send a batch of positions
-         * @description Cahier, "Driver on duty", replay by event (R402); LIV-02, LIV-10, R305. The phone sends the positions it kept, at most 100 a request. Each `event_id` is scoped per driver: one already received with the same content is counted in `ignored` and changes nothing; an `event_id` that appears twice in the same batch is recorded once, and the repeat is counted once in `ignored` (a duplicate `event_id` with other content inside one batch is `eventReused`, as above); the same `event_id` with other content answers 409 STATE_CONFLICT with the field `event_id` and the reason `eventReused`, with nothing written (the whole batch is refused). An `occurred_at` later than the server's reception time plus the skew setting answers 400 VALIDATION_FAILED on `items[n].occurred_at`, with nothing written; an old one is valid (kept offline). There is no 409 for a driver who is off duty when the batch arrives: the server judges each point by its `occurred_at` against the driver's duty periods. A point taken on duty is recorded; any other is counted in `ignored` and never stored (privacy). The API therefore needs the duty history (start and end of each period), not only the current `on_duty`. Dispatch reads the time of the last position, not the position, to tell a driver whose position stopped (R305, `positionLost`). That time is `position_at` of `DispatchDriver`: the latest `occurred_at` among the driver's recorded points, each capped at the time the server received it (reception), so it is never later than reception: the value never moves backwards: a late batch of older points leaves it where it is, and a phone clock that runs ahead never extends presence. Positions are personal data: kept 90 days (D9, PROVISIONAL, `reponses-gofast.md`), never shown to a customer or a recipient (R405). There is no route to read positions yet. The same session rules as the other driver routes apply (cookie on the iPhone PWA, bearer on Android).
+         * @description Cahier, "Driver on duty", replay by event (R402); LIV-02, LIV-10, R305. The phone sends the positions it kept, at most 100 a request. Each `event_id` is scoped per driver: one already received with the same content is counted in `ignored` and changes nothing; an `event_id` that appears twice in the same batch is recorded once, and the repeat is counted once in `ignored` (a duplicate `event_id` with other content inside one batch is `eventReused`, as above); the same `event_id` with other content answers 409 STATE_CONFLICT with the field `event_id` and the reason `eventReused`, with nothing written (the whole batch is refused). An `occurred_at` later than the server's reception time plus the skew setting answers 400 VALIDATION_FAILED on `items[n].occurred_at`, with nothing written; an old one is valid (kept offline). There is no 409 for a driver who is off duty when the batch arrives: the server judges each point by its `occurred_at` against the driver's duty periods. A point taken on duty is recorded; any other is counted in `ignored` and never stored (privacy). The API therefore needs the duty history (start and end of each period), not only the current `on_duty`. Dispatch reads the time of the last position, not the position, to tell a driver whose position stopped (R305, `positionLost`). That time is `position_at` of `DispatchDriver`: the latest `occurred_at` among the driver's recorded points, each capped at the time the server received it (reception), so it is never later than reception: the value never moves backwards: a late batch of older points leaves it where it is, and a phone clock that runs ahead never extends presence. Positions are personal data: kept 90 days (D9, PROVISIONAL, `reponses-gofast.md`), never shown to a customer or a recipient (R405). Only the latest point of a driver on duty is read back, by the dispatch map (`GET /v1/dispatch/map`, DR07). The same session rules as the other driver routes apply (cookie on the iPhone PWA, bearer on Android).
          */
         post: operations["createPositions"];
         delete?: never;
@@ -3040,6 +3080,15 @@ export interface components {
          * @enum {string}
          */
         DispatchDriverReason: "onDuty" | "free" | "busy" | "offDuty" | "notAvailable" | "positionLost" | "callOnly" | "zoneNotCovered" | "insuranceExpired" | "inspectionExpired" | "cashCeiling" | "cashNotRemitted";
+        /** @description The drivers on duty and the rides in progress. Not paged, the fleet is small (as `DispatchDriverList`). */
+        DispatchMap: {
+            /** @description The server's time of this answer. The age of a position is counted from it, not from the browser's clock. */
+            at: components["schemas"]["UtcTimestamp"];
+            /** @description By name, then id. */
+            drivers: components["schemas"]["MapDriver"][];
+            /** @description The oldest accepted first, then by id. */
+            rides: components["schemas"]["MapRide"][];
+        };
         /** @description One page of the queue and the counts of the header. */
         DispatchQueue: {
             counts: components["schemas"]["DispatchQueueCounts"];
@@ -3077,6 +3126,22 @@ export interface components {
             tracking_number: components["schemas"]["TrackingNumber"];
             /** @description When the order became `confirmed` (the time of its `confirmed` event). The web shows "waiting more than N min" against an admin setting; no value of N is in the contract. */
             waiting_since: components["schemas"]["UtcTimestamp"];
+        };
+        /** @description One active délégation, drawn as the background of the map. */
+        DispatchZone: {
+            /** @description A point inside the délégation (the same one as `MapStop.point` with the precision `zone`). */
+            center: components["schemas"]["MapPoint"];
+            /** @description French name. */
+            name: string;
+            name_ar: string;
+            name_en: string;
+            /** @description The coordinates of a GeoJSON MultiPolygon, simplified for display. Never use it to decide in which zone a point is. */
+            outline: components["schemas"]["MapPolygon"][];
+            zone_id: components["schemas"]["ResourceId"];
+        };
+        DispatchZoneList: {
+            /** @description By French name. Not paged, the map needs all of them. */
+            items: components["schemas"]["DispatchZone"][];
         };
         /** @description What the sign-in screen needs before the PIN (AL01): the first name of the driver this phone belongs to, and whether the driver is locked. Nothing else about the driver is public. The `device_id` is not echoed: no route ever returns it. */
         DriverDeviceHint: {
@@ -3423,6 +3488,12 @@ export interface components {
             mission_id: string;
             status: components["schemas"]["MissionStatus"];
         };
+        /** @description `driver.position` (BOR1, BO-02): a driver sent a newer position, or went on or off duty. The frame never carries the point: positions are personal data (D9), so the map reads `GET /v1/dispatch/map` again. A client that receives many of them reads at its own pace. */
+        LiveDriverPosition: {
+            /** Format: uuid */
+            driver_id: string;
+            on_duty: boolean;
+        };
         /** @description One change, sent only to the sessions whose rights cover it (the same rights as the REST read of the same thing). At least once: the same `id` can arrive twice, the client ignores a repeat. Order is not promised (live.md): the client keys on what it reads by REST. */
         LiveEvent: {
             /**
@@ -3454,7 +3525,7 @@ export interface components {
          * @description The names of `LiveEvent.name` sent today. A client ignores a name it does not know. `driver.mission` is the driver app's (LIVE3).
          * @enum {string}
          */
-        LiveEventName: "order.status" | "parcel.status" | "mission.status" | "alert.created" | "driver.mission";
+        LiveEventName: "order.status" | "parcel.status" | "mission.status" | "alert.created" | "driver.mission" | "driver.position";
         /** @description Sent every `heartbeat_seconds`. The session is checked again at the same time; an ended session closes the socket with 4401. */
         LiveHeartbeat: {
             /** Format: date-time */
@@ -3553,6 +3624,67 @@ export interface components {
         LossValidate: {
             /** @description The state of the parcel the validator saw (RV-25). */
             from: components["schemas"]["ParcelStatus"];
+        };
+        /** @description BO-02. A driver on duty. No phone: DR07 lets Agent see the map and DR19 refuses Agent the drivers' files. */
+        MapDriver: {
+            driver_id: components["schemas"]["ResourceId"];
+            name: string;
+            /** @description Null when no point was recorded since the driver went on duty. */
+            position: components["schemas"]["MapDriverPosition"] | null;
+            /**
+             * @description `onRun`: a mission `accepted` or `arrived` (as `drivers_on_run` of the queue). `offered`: no such mission, one `proposed`. `free`: neither. It says nothing about papers, zones or cash: `GET /v1/dispatch/drivers` judges a driver for an order.
+             * @enum {string}
+             */
+            state: "free" | "offered" | "onRun";
+            vehicle_kind: components["schemas"]["VehicleKind"] | null;
+        };
+        /** @description The latest recorded point of a driver, taken since the driver went on duty. */
+        MapDriverPosition: {
+            /** @description The accuracy the source gave, in metres. */
+            accuracy_m: number;
+            /** @description When the point was taken, never later than its reception by the server. */
+            at: components["schemas"]["UtcTimestamp"];
+            lat: number;
+            lng: number;
+            /** @description True when the point is older than `driver_presence_seconds` (300 s, G-40, PROVISIONAL): the position stopped, the screen shows where the driver was last seen and says so. Any phone, not only an iPhone: it says the point is old, it is not the reason `positionLost` (R305). */
+            lost: boolean;
+            source: components["schemas"]["MapPositionSource"];
+        };
+        /** @description A point in WGS 84, in degrees. */
+        MapPoint: {
+            lat: number;
+            lng: number;
+        };
+        /** @description The rings of one polygon, the outer one first, each closed. */
+        MapPolygon: number[][][];
+        /**
+         * @description Where a position comes from. `phone`: the driver app (`POST /v1/positions`). GOFAST will later put a GPS in each car: that source is a new value here, and a client shows a value it does not know as a position with no source.
+         * @enum {string}
+         */
+        MapPositionSource: "phone";
+        /** @description BO-02 "courses en cours": a mission `accepted` or `arrived`. No name, phone or address line of the customer or the recipient: the order page has them. */
+        MapRide: {
+            delivery: components["schemas"]["MapStop"];
+            driver_id: components["schemas"]["ResourceId"];
+            driver_name: string;
+            kind: components["schemas"]["MissionKind"];
+            mission_id: components["schemas"]["ResourceId"];
+            order_id: components["schemas"]["ResourceId"];
+            pickup: components["schemas"]["MapStop"];
+            service: components["schemas"]["ServiceCode"];
+            /** @enum {string} */
+            status: "accepted" | "arrived";
+            tracking_number: components["schemas"]["TrackingNumber"];
+        };
+        /** @description One end of a ride. */
+        MapStop: {
+            /** @description Null when neither the address nor its délégation gives a point. */
+            point: components["schemas"]["MapPoint"] | null;
+            /** @description `pin`: the point of the address. `zone`: the address has no pin, the point is inside its délégation. Null with a null `point`. */
+            precision: ("pin" | "zone") | null;
+            zone_id: components["schemas"]["ResourceId"] | null;
+            /** @description The French name of the délégation. Null when the address has none. */
+            zone_name: string | null;
         };
         /** @description The signed-in person and their account. Also the answer of every sign-in route. */
         Me: {
@@ -6302,6 +6434,29 @@ export interface operations {
             500: components["responses"]["InternalError"];
         };
     };
+    getDispatchMap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The map as it is now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DispatchMap"];
+                };
+            };
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
     listDispatchQueue: {
         parameters: {
             query?: {
@@ -6330,6 +6485,29 @@ export interface operations {
                 };
             };
             400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listDispatchZones: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Every active délégation. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DispatchZoneList"];
+                };
+            };
             401: components["responses"]["AuthRequired"];
             403: components["responses"]["AccessDenied"];
             500: components["responses"]["InternalError"];

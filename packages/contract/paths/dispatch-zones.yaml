@@ -1,0 +1,20 @@
+get:
+  operationId: listDispatchZones
+  summary: The outlines of the active délégations, for the map
+  description: >-
+    BO-02, DR07. Addition to the cahier: the background of the map, read from our own zones, so no address and no position goes to a map
+    provider. `GET /v1/zones` has no outline and DR18 refuses it to Agent, who sees the map. The outlines change only when a zone does. They
+    come from OpenStreetMap (ODbL): a screen that shows them shows "© OpenStreetMap contributors".
+  tags: [dispatch]
+  x-roles: [agent, logistics, operations, admin]
+  x-replay: none
+  x-cahier: addition
+  responses:
+    "200":
+      description: Every active délégation.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/dispatch-map.yaml#/DispatchZoneList" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

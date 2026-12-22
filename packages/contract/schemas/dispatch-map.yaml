@@ -1,0 +1,157 @@
+# BOR1 (BO-02, DR07): the live map of the dispatch screen (A06). Two reads: what moves (`DispatchMap`) and what does not (`DispatchZoneList`).
+MapPoint:
+  type: object
+  description: A point in WGS 84, in degrees.
+  required: [lat, lng]
+  additionalProperties: false
+  properties:
+    lat: { type: number, minimum: -90, maximum: 90 }
+    lng: { type: number, minimum: -180, maximum: 180 }
+MapPositionSource:
+  type: string
+  description: >-
+    Where a position comes from. `phone`: the driver app (`POST /v1/positions`). GOFAST will later put a GPS in each car: that source is
+    a new value here, and a client shows a value it does not know as a position with no source.
+  enum: [phone]
+MapDriverPosition:
+  type: object
+  description: The latest recorded point of a driver, taken since the driver went on duty.
+  required: [lat, lng, accuracy_m, at, source, lost]
+  additionalProperties: false
+  properties:
+    lat: { type: number, minimum: -90, maximum: 90 }
+    lng: { type: number, minimum: -180, maximum: 180 }
+    accuracy_m:
+      { type: number, minimum: 0, description: "The accuracy the source gave, in metres." }
+    at:
+      description: When the point was taken, never later than its reception by the server.
+      $ref: "common.yaml#/UtcTimestamp"
+    source: { $ref: "#/MapPositionSource" }
+    lost:
+      type: boolean
+      description: >-
+        True when the point is older than `driver_presence_seconds` (300 s, G-40, PROVISIONAL): the position stopped, the screen shows where
+        the driver was last seen and says so. Any phone, not only an iPhone: it says the point is old, it is not the reason `positionLost` (R305).
+MapDriver:
+  type: object
+  description: >-
+    BO-02. A driver on duty. No phone: DR07 lets Agent see the map and DR19 refuses Agent the drivers' files.
+  required: [driver_id, name, vehicle_kind, state, position]
+  additionalProperties: false
+  properties:
+    driver_id: { $ref: "common.yaml#/ResourceId" }
+    name: { type: string }
+    vehicle_kind:
+      oneOf: [{ $ref: "driver.yaml#/VehicleKind" }, { type: "null" }]
+    state:
+      type: string
+      description: >-
+        `onRun`: a mission `accepted` or `arrived` (as `drivers_on_run` of the queue). `offered`: no such mission, one `proposed`. `free`: neither. It says
+        nothing about papers, zones or cash: `GET /v1/dispatch/drivers` judges a driver for an order.
+      enum: [free, offered, onRun]
+    position:
+      description: Null when no point was recorded since the driver went on duty.
+      oneOf: [{ $ref: "#/MapDriverPosition" }, { type: "null" }]
+MapStop:
+  type: object
+  description: One end of a ride.
+  required: [zone_id, zone_name, point, precision]
+  additionalProperties: false
+  properties:
+    zone_id:
+      oneOf: [{ $ref: "common.yaml#/ResourceId" }, { type: "null" }]
+    zone_name:
+      type: [string, "null"]
+      description: The French name of the délégation. Null when the address has none.
+    point:
+      description: Null when neither the address nor its délégation gives a point.
+      oneOf: [{ $ref: "#/MapPoint" }, { type: "null" }]
+    precision:
+      description: "`pin`: the point of the address. `zone`: the address has no pin, the point is inside its délégation. Null with a null `point`."
+      oneOf: [{ type: string, enum: [pin, zone] }, { type: "null" }]
+MapRide:
+  type: object
+  description: >-
+    BO-02 "courses en cours": a mission `accepted` or `arrived`. No name, phone or address line of the customer or the recipient: the order
+    page has them.
+  required:
+    [
+      mission_id,
+      order_id,
+      tracking_number,
+      service,
+      kind,
+      status,
+      driver_id,
+      driver_name,
+      pickup,
+      delivery,
+    ]
+  additionalProperties: false
+  properties:
+    mission_id: { $ref: "common.yaml#/ResourceId" }
+    order_id: { $ref: "common.yaml#/ResourceId" }
+    tracking_number: { $ref: "common.yaml#/TrackingNumber" }
+    service: { $ref: "common.yaml#/ServiceCode" }
+    kind: { $ref: "common.yaml#/MissionKind" }
+    status: { type: string, enum: [accepted, arrived] }
+    driver_id: { $ref: "common.yaml#/ResourceId" }
+    driver_name: { type: string }
+    pickup: { $ref: "#/MapStop" }
+    delivery: { $ref: "#/MapStop" }
+DispatchMap:
+  type: object
+  description: The drivers on duty and the rides in progress. Not paged, the fleet is small (as `DispatchDriverList`).
+  required: [at, drivers, rides]
+  additionalProperties: false
+  properties:
+    at:
+      description: The server's time of this answer. The age of a position is counted from it, not from the browser's clock.
+      $ref: "common.yaml#/UtcTimestamp"
+    drivers:
+      type: array
+      description: By name, then id.
+      items: { $ref: "#/MapDriver" }
+    rides:
+      type: array
+      description: The oldest accepted first, then by id.
+      items: { $ref: "#/MapRide" }
+MapPolygon:
+  type: array
+  description: The rings of one polygon, the outer one first, each closed.
+  minItems: 1
+  items:
+    type: array
+    minItems: 4
+    items:
+      type: array
+      description: "`[lng, lat]`, the GeoJSON order."
+      minItems: 2
+      maxItems: 2
+      items: { type: number }
+DispatchZone:
+  type: object
+  description: One active délégation, drawn as the background of the map.
+  required: [zone_id, name, name_ar, name_en, center, outline]
+  additionalProperties: false
+  properties:
+    zone_id: { $ref: "common.yaml#/ResourceId" }
+    name: { type: string, description: French name. }
+    name_ar: { type: string }
+    name_en: { type: string }
+    center:
+      description: A point inside the délégation (the same one as `MapStop.point` with the precision `zone`).
+      $ref: "#/MapPoint"
+    outline:
+      type: array
+      description: The coordinates of a GeoJSON MultiPolygon, simplified for display. Never use it to decide in which zone a point is.
+      items: { $ref: "#/MapPolygon" }
+DispatchZoneList:
+  type: object
+  required: [items]
+  additionalProperties: false
+  properties:
+    items:
+      type: array
+      description: By French name. Not paged, the map needs all of them.
+      items: { $ref: "#/DispatchZone" }

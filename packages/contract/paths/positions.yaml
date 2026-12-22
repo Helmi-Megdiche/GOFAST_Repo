@@ -11,7 +11,7 @@ post:
     is counted in `ignored` and never stored (privacy). The API therefore needs the duty history (start and end of each period), not only the
     current `on_duty`.
     Dispatch reads the time of the last position, not the position, to tell a driver whose position stopped (R305, `positionLost`). That time is `position_at` of `DispatchDriver`: the latest `occurred_at` among the driver's recorded points, each capped at the time the server received it (reception), so it is never later than reception: the value never moves backwards: a late batch of older points leaves it where it is, and a phone clock that runs ahead never extends presence. Positions are
-    personal data: kept 90 days (D9, PROVISIONAL, `reponses-gofast.md`), never shown to a customer or a recipient (R405). There is no route to read positions yet.
+    personal data: kept 90 days (D9, PROVISIONAL, `reponses-gofast.md`), never shown to a customer or a recipient (R405). Only the latest point of a driver on duty is read back, by the dispatch map (`GET /v1/dispatch/map`, DR07).
     The same session rules as the other driver routes apply (cookie on the iPhone PWA, bearer on Android).
   tags: [driver]
   x-roles: [driver]
