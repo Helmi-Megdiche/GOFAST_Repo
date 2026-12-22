@@ -85,6 +85,7 @@ function mockReport(request: ImportRequest): OrderImportReport {
     valid_count: 2,
     refused_count: 1,
     total_millimes: 16_000,
+    surcharges: [],
     lines: [
       line(2, "Amel B.", "La Marsa", 8_000, "FG-7K4M-2QXP"),
       line(3, "Karim S.", "Bab Bhar", 8_000, "FG-3WNA-9TZD"),

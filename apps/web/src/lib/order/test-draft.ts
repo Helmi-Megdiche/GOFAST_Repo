@@ -90,7 +90,6 @@ export function apiReadyDraft(at: number): OrderDraft {
       arrivalZoneName: "La Marsa",
       declaredValueMillimes: draft.parcel.declaredValueMillimes,
       unpricedLines: ["vat", "stamp"],
-      surcharge: false,
       taxBasis: null,
     },
   };

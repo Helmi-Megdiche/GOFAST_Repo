@@ -51,7 +51,7 @@ export const MAX_PARCEL_WEIGHT_G = 999_900;
 
 /** True when this service and parcel type has a packaging price in the table. */
 export function packagingPriced(
-  table: PriceTable,
+  table: Pick<PriceTable, "rows">,
   service: ServiceCode,
   parcelType: ParcelTypeCode,
 ): boolean {

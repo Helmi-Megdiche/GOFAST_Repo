@@ -42,7 +42,7 @@ const priced = (id: string): QuoteAnswer => ({
     input: askFor("standard").input,
     lines: {},
     totalMillimes: 10_000,
-    surcharge: { code: "rain", ceilingMillimes: null },
+    surcharges: [],
     quotedAt: new Date(T0).toISOString(),
     expiresAt: new Date(T0 + 15 * MINUTE).toISOString(),
   },

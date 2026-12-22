@@ -35,7 +35,9 @@ export default async function HomePage({ params }: PageParams) {
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: serializeJsonLd(buildHomeJsonLd({ siteUrl: SITE_URL, locale })) }}
+        dangerouslySetInnerHTML={{
+          __html: serializeJsonLd(buildHomeJsonLd({ siteUrl: SITE_URL, locale })),
+        }}
       />
       <HomeHero />
       <PromiseStrip />

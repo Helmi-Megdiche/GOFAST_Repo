@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import {
   Alert,
@@ -742,6 +742,7 @@ function QuoteLines({ quote }: { quote: Quote }) {
   const t = useTranslations("order.price");
   const p = useTranslations("placeholders");
   const offers = useTranslations("offers");
+  const surcharges = quote.surcharges ?? [];
   const label = (line: Quote["lines"][number]) => {
     switch (line.kind) {
       case "base":
@@ -750,17 +751,8 @@ function QuoteLines({ quote }: { quote: Quote }) {
           zone: quote.arrival.zone_name,
         });
       case "surcharge":
-        return quote.surcharge === null
-          ? t("lines.noSurcharge")
-          : t.rich("lines.surcharge", {
-              name: t(`surchargeNames.${quote.surcharge.code}`),
-              ceiling: () =>
-                quote.surcharge?.ceiling_millimes == null ? (
-                  <Ltr>{p("ceiling")}</Ltr>
-                ) : (
-                  <Money millimes={quote.surcharge.ceiling_millimes} />
-                ),
-            });
+        // Shown when no surcharge is in the price; else one row per surcharge below.
+        return t("lines.noSurcharge");
       default:
         return t(`lines.${line.kind}`);
     }
@@ -774,27 +766,40 @@ function QuoteLines({ quote }: { quote: Quote }) {
   return (
     <KeyValue
       items={[
-        ...quote.lines.map((line) => ({
-          term: (
-            <>
-              {label(line)}
-              {line.count > 1 && line.unit_millimes !== null ? (
-                <span className="block text-2xs text-muted">
-                  {t.rich("unitTimes", {
-                    unit: () => <Money millimes={line.unit_millimes!} />,
-                    count: line.count,
-                  })}
-                </span>
-              ) : null}
-            </>
-          ),
-          value:
-            line.millimes === null ? (
-              <Ltr>{line.kind === "vat" ? p("vat") : p("price")}</Ltr>
-            ) : (
-              <Money millimes={line.millimes} />
-            ),
-        })),
+        ...quote.lines.flatMap((line): { term: ReactNode; value: ReactNode }[] => {
+          // R207: every surcharge of the price on its own row, with its name, amount and ceiling.
+          if (line.kind === "surcharge" && surcharges.length > 0)
+            return surcharges.map((item) => ({
+              term: t.rich("lines.surcharge", {
+                name: t(`surchargeNames.${item.code}`),
+                ceiling: () => <Money millimes={item.ceiling_millimes} />,
+              }),
+              value: <Money millimes={item.millimes} />,
+            }));
+          return [
+            {
+              term: (
+                <>
+                  {label(line)}
+                  {line.count > 1 && line.unit_millimes !== null ? (
+                    <span className="block text-2xs text-muted">
+                      {t.rich("unitTimes", {
+                        unit: () => <Money millimes={line.unit_millimes!} />,
+                        count: line.count,
+                      })}
+                    </span>
+                  ) : null}
+                </>
+              ),
+              value:
+                line.millimes === null ? (
+                  <Ltr>{line.kind === "vat" ? p("vat") : p("price")}</Ltr>
+                ) : (
+                  <Money millimes={line.millimes} />
+                ),
+            },
+          ];
+        }),
         {
           term: <b>{total}</b>,
           value: (

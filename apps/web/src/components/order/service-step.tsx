@@ -8,7 +8,7 @@ import { getQuote } from "@/lib/data/pricing";
 import { type ServiceCode, sumLines, isQuoteValid, isSlotInFuture } from "@fastgo/domain";
 import { usesApi } from "@/lib/api/domains";
 import { examplePriceLines, exampleAvailableSlots } from "@/lib/order/example-data";
-import { EXAMPLE_SURCHARGE } from "@/lib/data/fixtures/pricing";
+import { EXAMPLE_SURCHARGES } from "@/lib/data/fixtures/pricing";
 import { useErrorMessage } from "@/lib/forms/use-error-message";
 import { now } from "@/lib/order/clock";
 import type { OrderDraft } from "@/lib/order/draft";
@@ -24,6 +24,7 @@ import { PricePending, PriceTotal } from "./price-aside";
 import { useSlotLabel } from "./slot-label";
 import { useNow } from "./use-now";
 import { useOrderStep } from "./use-order-step";
+import { SurchargeNotice } from "./surcharge-notice";
 
 const SERVICES: ServiceCode[] = ["express", "standard", "scheduled"];
 
@@ -63,7 +64,6 @@ function ServiceForm({
   const t = useTranslations("order.service");
   const o = useTranslations("offers");
   const p = useTranslations("placeholders");
-  const price = useTranslations("order.price");
   const c = useTranslations("cmd");
   const message = useErrorMessage();
   const slotLabel = useSlotLabel();
@@ -142,8 +142,6 @@ function ServiceForm({
     goTo("review");
   }
 
-  const surchargeName = price(`surchargeNames.${EXAMPLE_SURCHARGE.code}`);
-
   return (
     <div className="flex flex-col gap-4">
       <fieldset
@@ -203,13 +201,7 @@ function ServiceForm({
           </p>
         ) : null}
       </fieldset>
-      <Alert tone="info">
-        {t.rich("surcharge", {
-          name: surchargeName,
-          amount: () => <Money millimes={EXAMPLE_SURCHARGE.amount} />,
-          ceiling: () => p("ceiling"),
-        })}
-      </Alert>
+      <SurchargeNotice surcharges={EXAMPLE_SURCHARGES} />
       <div className="flex flex-wrap-reverse items-center justify-between gap-3">
         <Button
           variant="ghost"

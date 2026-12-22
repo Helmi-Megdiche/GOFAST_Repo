@@ -1030,7 +1030,9 @@
         "noSurcharge": "Surcharge"
       },
       "surchargeNames": {
-        "rain": "Rain"
+        "rain": "Rain",
+        "night": "Night",
+        "demand": "High demand"
       },
       "total": "Total incl. VAT",
       "timeLeft": "Price guaranteed for {time} more.",
@@ -1897,7 +1899,8 @@
     "activeOrder": "An order is still in progress. You can close your account once it is over.",
     "termsRequired": "Accept the terms and conditions to create your account.",
     "otherGoogleAccount": "This GOFAST account is already linked to another Google account.",
-    "linkCodeRequired": "A code was sent by SMS to the phone on this account. Enter it to link your Google account."
+    "linkCodeRequired": "A code was sent by SMS to the phone on this account. Enter it to link your Google account.",
+    "surchargeIncomplete": "This surcharge cannot be switched on: an amount, a ceiling or an hour is missing."
   },
   "apiSms": {
     "code": "GOFAST: your code is {code}. It is valid for {minutes} minutes. Do not share it with anyone.",
@@ -4576,7 +4579,8 @@
       "quoteChanged": "price changed, check it again",
       "unknown": "line refused"
     },
-    "required": "(required)"
+    "required": "(required)",
+    "surcharge": "{name} surcharge of <amount></amount> per order, capped at <ceiling></ceiling>."
   },
   "merchantCod": {
     "title": "Your money, parcel by parcel",

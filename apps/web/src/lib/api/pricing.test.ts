@@ -77,6 +77,7 @@ const quote: Quote = {
   amount_ttc_millimes: null,
   departure_pinned: false,
   arrival_pinned: false,
+  surcharges: [],
   surcharge: null,
   quoted_at: "2026-11-05T09:00:00.000Z",
   expires_at: "2026-11-05T09:15:00.000Z",
@@ -312,9 +313,23 @@ describe("api pricing: quote", () => {
       arrivalZoneName: "La Marsa",
       declaredValueMillimes: 48_500,
       unpricedLines: ["vat", "stamp"],
-      surcharge: false,
       taxBasis: null,
     });
+    expect(answer.quote.surcharges).toEqual([]);
+  });
+
+  it("T38: keeps every surcharge of the quote with its amount and ceiling (R207)", async () => {
+    const surcharges = [
+      { code: "night", millimes: 700, ceiling_millimes: 900 },
+      { code: "demand", millimes: 800, ceiling_millimes: 1_000 },
+    ];
+    const { port } = setup(() => json(201, { ...quote, surcharges }));
+    const answer = await port.quote(ask, T0);
+    if (answer.status !== "ok") throw new Error(answer.status);
+    expect(answer.quote.surcharges).toEqual([
+      { code: "night", amountMillimes: 700, ceilingMillimes: 900 },
+      { code: "demand", amountMillimes: 800, ceilingMillimes: 1_000 },
+    ]);
   });
 
   it("expires after the API's validity counted on this device's clock", async () => {

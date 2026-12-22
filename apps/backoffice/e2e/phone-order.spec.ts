@@ -181,6 +181,15 @@ test("BO-04 DR04 an agent finds the customer, reads the price and creates the or
   // A line with no amount yet shows its placeholder, never 0.
   await expect(aside(page).getByText("[TVA]")).toBeVisible();
   await expect(aside(page).getByText("[PRIX]").first()).toBeVisible();
+  // T38 R207: two surcharges, each named with its own amount and ceiling.
+  const surcharge = (name: string) =>
+    aside(page)
+      .locator("dt", { hasText: `Majoration ${name}` })
+      .locator("xpath=..");
+  await expect(surcharge("nuit")).toContainText("0,500");
+  await expect(surcharge("nuit")).toContainText("0,900");
+  await expect(surcharge("forte demande")).toContainText("0,830");
+  await expect(surcharge("forte demande")).toContainText("1,000");
   await expect(aside(page).getByText(/Prix garanti jusqu'à/)).toBeVisible();
   const quote = calls(api, "POST", "/v1/quotes");
   expect(quote).toHaveLength(1);
