@@ -1147,7 +1147,7 @@
       "steps": {
         "checking": "We are checking your order",
         "recipientSms": "{name} has received their tracking link by SMS",
-        "pickup": "A driver comes to your address between <start></start> and <end></end>"
+        "pickup": "A driver comes to your address on <date></date>, between <start></start> and <end></end>"
       },
       "track": "Track my delivery",
       "slip": "Order slip",
@@ -3900,7 +3900,7 @@
       "errors": {
         "emailTaken": "An account already has this e-mail.",
         "ownAccount": "You cannot do this to your own account.",
-        "lastManagement": "This is the only active Management account. Give the role to someone else first.",
+        "lastManagement": "This is the only active Management account able to sign in. Give the role to someone else first.",
         "notInvited": "This account no longer waits for an invitation.",
         "requestedBySelf": "You made this request: someone else must approve it.",
         "notPending": "This request is no longer pending.",

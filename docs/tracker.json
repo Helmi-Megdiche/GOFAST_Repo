@@ -915,6 +915,13 @@
    "prs": [452]
   },
   {
+   "id": "FIX6",
+   "group": "borest",
+   "title": "Small faults of the back-review: live events, last Direction account, credit note drafts, invitation e-mail",
+   "state": "done",
+   "prs": [455]
+  },
+  {
    "id": "BOR6",
    "group": "borest",
    "title": "Parcels and returns screen A08: scan, weight, moves, depot, return decisions",
@@ -994,6 +1001,13 @@
    "prs": [
     337
    ]
+  },
+  {
+   "id": "FIX8",
+   "group": "leftovers",
+   "title": "Text typed while the tracking, sign-in, sign-up and password pages load is kept",
+   "state": "done",
+   "prs": [453]
   },
   {
    "id": "RISK",

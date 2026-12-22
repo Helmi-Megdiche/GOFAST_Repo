@@ -3226,12 +3226,12 @@ describe("GH-221 staff orders: list, detail and phone order (BO-03, BO-04, DR04,
     expect(JSON.stringify(m.properties)).toContain("MissionKind");
   });
 
-  it("BO-03: OrderDetail events carry a nullable `actor` {kind, name}, not required until P2", () => {
+  it("BO-03: OrderDetail events carry a nullable `actor` {kind, name}, always sent, not in `required`", () => {
     const item = (props("OrderDetail").events as Json).items as Json;
     const ip = item.properties as Record<string, Json>;
     expect(item.required).toEqual(["status", "at"]);
     expect(ip.actor).toBeDefined();
-    expect(String(ip.actor?.description)).toMatch(/P2/);
+    expect(String(ip.actor?.description)).toMatch(/always sends it/);
     const actor = schemas.OrderEventActor as Json;
     expect(actor.required).toEqual(["kind", "name"]);
     expect((actor.properties as Json).kind).toMatchObject({

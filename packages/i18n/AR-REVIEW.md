@@ -2778,7 +2778,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.users.errors.invalid` | قيمة مدخلة غير مقبولة. | Une valeur saisie n'est pas acceptée. | [ ] |
 | `backoffice.users.errors.keyReused` | سبق إرسال هذا الإجراء بمحتوى آخر. أعد تحميل الصفحة. | Cette action a déjà été envoyée avec un autre contenu. Rechargez la page. | [ ] |
 | `backoffice.users.errors.lastAdmin` | هذا التغيير لا يُبقي أي مسؤول قادر على الدخول. | Ce changement ne laisserait aucun administrateur pouvant se connecter. | [ ] |
-| `backoffice.users.errors.lastManagement` | هذا هو حساب الإدارة العامة النشط الوحيد. أسند هذا الدور إلى شخص آخر أولًا. | C'est le seul compte Direction actif. Donnez d'abord ce rôle à une autre personne. | [ ] |
+| `backoffice.users.errors.lastManagement` | هذا هو حساب الإدارة العامة النشط الوحيد القادر على الدخول. أسند هذا الدور إلى شخص آخر أولًا. | C'est le seul compte Direction actif qui peut se connecter. Donnez d'abord ce rôle à une autre personne. | [ ] |
 | `backoffice.users.errors.notFound` | هذا الحساب أو الطلب لم يعد موجودًا. | Ce compte ou cette demande n'existe plus. | [ ] |
 | `backoffice.users.errors.notInvited` | لم يعد هذا الحساب في انتظار دعوة. | Ce compte n'attend plus d'invitation. | [ ] |
 | `backoffice.users.errors.notPending` | لم يعد هذا الطلب معلقًا. | Cette demande n'est plus en attente. | [ ] |
@@ -4363,7 +4363,7 @@ native-speaker review before release (CLAUDE.md).
 | `order.confirmation.slip` | وصل الطلب | Bon de commande | [ ] |
 | `order.confirmation.slipExample` | وصل الطلب (مثال) | Bon de commande (exemple) | [ ] |
 | `order.confirmation.steps.checking` | نراجع طلبك | Nous vérifions votre commande | [ ] |
-| `order.confirmation.steps.pickup` | يأتي سائق إلى عنوانك بين <start></start> و<end></end> | Un livreur vient à votre adresse entre <start></start> et <end></end> | [ ] |
+| `order.confirmation.steps.pickup` | يأتي سائق إلى عنوانك يوم <date></date>، بين <start></start> و<end></end> | Un livreur vient à votre adresse le <date></date>, entre <start></start> et <end></end> | [ ] |
 | `order.confirmation.steps.recipientSms` | تلقى {name} رابط التتبع برسالة نصية | {name} a reçu son lien de suivi par SMS | [ ] |
 | `order.confirmation.title` | تم تسجيل طلبك. | Votre commande est enregistrée. | [ ] |
 | `order.confirmation.track` | تتبع توصيلي | Suivre ma livraison | [ ] |

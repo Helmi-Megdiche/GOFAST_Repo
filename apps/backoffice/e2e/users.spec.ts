@@ -206,7 +206,7 @@ test("DR33: a refusal says why and the list is read again on close; Relancer sen
   const dialog = page.getByRole("dialog", { name: "Gérer un utilisateur" });
   await dialog.getByRole("button", { name: "Retirer l'accès" }).click();
   await dialog.getByRole("button", { name: "Confirmer le retrait" }).click();
-  await expect(dialog).toContainText("C'est le seul compte Direction actif.");
+  await expect(dialog).toContainText("C'est le seul compte Direction actif qui peut se connecter.");
   await expect(dialog).not.toContainText("SERVER TEXT");
   const reads = () => api.calls.filter((c) => c.method === "GET" && c.path === "/v1/users").length;
   const before = reads();

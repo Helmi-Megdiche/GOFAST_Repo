@@ -9,10 +9,10 @@ import { SessionStore } from "../auth/sessions.ts";
 import { authOptions } from "../auth/wiring.ts";
 import { claimsOptions } from "../claims/wiring.ts";
 import { Db } from "../db/index.ts";
-import { DbIdempotencyStore } from "../http/idempotency-db.ts";
 import { invoicesOptions } from "../invoices/wiring.ts";
 import { mergeOptions } from "../pricing/wiring.ts";
 import { account } from "./cash-seed.ts";
+import { FlakyStore } from "./flaky-store.ts";
 import { startRedis, startTestDb, type TestDb } from "./harness.ts";
 
 // INV2 (FIN-04, R602 R603 R803, DR22 DR23 DR24, CC1): the credit notes over HTTP, against a real database and Redis. Customer service proposes,
@@ -26,6 +26,9 @@ let redis: Redis;
 let appDb: Db;
 let app: NestFastifyApplication;
 const q = (text: string, values: unknown[] = []) => testDb.superClient.query(text, values);
+/** R202: the store that can lose an answer, and how far the API and the store run ahead of the real clock. */
+let store: FlakyStore;
+const ahead = { api: 0, store: 0 };
 
 beforeAll(async () => {
   testDb = await startTestDb();
@@ -35,14 +38,20 @@ beforeAll(async () => {
   appDb = new Db(testDb.url("fastgo_app"), 8);
   const deps = { db: appDb, redis, authSecret: "s".repeat(40), totpKey: Buffer.alloc(32, 6) };
   const auth = authOptions({ nodeEnv: "test", allowedOrigins: [ORIGIN] }, deps);
-  const merged = mergeOptions(auth, invoicesOptions({ db: appDb }), claimsOptions({ db: appDb }));
+  const now = () => new Date(Date.now() + ahead.api);
+  store = new FlakyStore(appDb, () => Date.now() + ahead.api + ahead.store);
+  const merged = mergeOptions(
+    auth,
+    invoicesOptions({ db: appDb, now }),
+    claimsOptions({ db: appDb }),
+  );
   app = await createApp(
     { trustProxy: false },
     {
       ...auth,
       controllers: merged.controllers,
       providers: merged.providers,
-      idempotency: new DbIdempotencyStore(appDb),
+      idempotency: store,
     },
   );
 }, 240_000);
@@ -867,5 +876,121 @@ describe("BOR3 R802 R803: a credit note proposed from a claim", () => {
         [id, other],
       ),
     ).rejects.toThrow(/never changes/);
+  });
+});
+
+describe("R202: a keyed proposal gives one draft", () => {
+  const send = (body: Json, key: string, who = sc) =>
+    post("/v1/credit-notes", body, who.cookie, key);
+  const body = (inv: string, over: Json = {}) => ({
+    invoice_id: inv,
+    total_millimes: 500,
+    reason: "doublon",
+    ...over,
+  });
+  const fresh = () => invoice(cust, "2026-12-01T09:00:00Z");
+  const notes = async (inv: string) =>
+    (await q("select count(*)::int as n from gestion.credit_notes where invoice_id = $1", [inv]))
+      .rows[0].n as number;
+  /** The answer kept for the key is gone (a lost COMMIT answer, a purge): only `gestion.entry_keys` can tell. */
+  const loseKey = async (key: string) =>
+    expect(
+      (await q("delete from core.idempotency_keys where scope like '%|' || $1", [key])).rowCount,
+    ).toBe(1);
+
+  it("R202 complete() failing after the commit: the same key never makes a second draft, also after the 5 minute lock", async () => {
+    const inv = await fresh();
+    const key = randomUUID();
+    store.failComplete = true;
+    try {
+      const one = await send(body(inv), key);
+      expect(one.statusCode, one.body).toBe(201);
+      ahead.store = 300_001;
+      const two = await send(body(inv), key);
+      expect([two.statusCode, two.json().id]).toEqual([201, one.json().id]);
+      expect(await notes(inv)).toBe(1);
+    } finally {
+      store.failComplete = false;
+      ahead.store = 0;
+    }
+  }, 90_000);
+
+  it("R202 the key row lost, the same call again: 201 with the same draft, also once it was approved", async () => {
+    const inv = await fresh();
+    const key = randomUUID();
+    const one = await send(body(inv, { total_millimes: 10000 }), key);
+    expect(one.statusCode, one.body).toBe(201);
+    await loseKey(key);
+    // the whole invoice is already credited, and the reason is compared trimmed
+    const two = await send(body(inv, { total_millimes: 10000, reason: "  doublon " }), key);
+    expect([two.statusCode, two.json()]).toEqual([201, one.json()]);
+    expect((await approve(one.json().id)).statusCode).toBe(200);
+    await loseKey(key);
+    const three = await send(body(inv, { total_millimes: 10000 }), key);
+    expect([three.statusCode, three.json().id, three.json().status]).toEqual([
+      201,
+      one.json().id,
+      "approved",
+    ]);
+    expect(await notes(inv)).toBe(1);
+  });
+
+  it("R202 the key row lost, the same key with other content: 409 KEY_REUSED, nothing written", async () => {
+    const inv = await fresh();
+    const other = await fresh();
+    for (const over of [
+      { total_millimes: 501 },
+      { reason: "autre motif" },
+      { ticket_ref: "T-999999" },
+      { invoice_id: other },
+    ]) {
+      const key = randomUUID();
+      expect((await send(body(inv, { total_millimes: 100 }), key)).statusCode).toBe(201);
+      await loseKey(key);
+      const res = await send(body(inv, { total_millimes: 100, ...over }), key);
+      expect([over, res.statusCode, res.json().error?.code]).toEqual([over, 409, "KEY_REUSED"]);
+    }
+    expect([await notes(inv), await notes(other)]).toEqual([4, 0]);
+  });
+
+  it("R202 another key with the same body is a second draft", async () => {
+    const inv = await fresh();
+    const one = await send(body(inv), randomUUID());
+    const two = await send(body(inv), randomUUID());
+    expect([one.statusCode, two.statusCode]).toEqual([201, 201]);
+    expect(two.json().id).not.toBe(one.json().id);
+    expect(await notes(inv)).toBe(2);
+  });
+
+  it("R202 24 h later the key may be used again, before any purge", async () => {
+    const inv = await fresh();
+    const key = randomUUID();
+    const one = await send(body(inv), key);
+    ahead.api = 24 * 3_600_000 + 1000;
+    try {
+      const two = await send(body(inv), key);
+      expect(two.statusCode, two.body).toBe(201);
+      expect(two.json().id).not.toBe(one.json().id);
+      expect(await notes(inv)).toBe(2);
+    } finally {
+      ahead.api = 0;
+    }
+  });
+
+  it("R202 RV-21 the definer refuses a scope with no expiry, and another actor's use of a live scope", async () => {
+    const inv = await fresh();
+    const call = (who: Who, expires: string | null) =>
+      asRole(who, "customer_service", (c) =>
+        c.query(
+          "select gestion.propose_credit_note($1, 100, 'motif', '2026-12-10T09:00:00Z', null, null, $2, $3::timestamptz)",
+          [inv, `test|${inv}`, expires],
+        ),
+      );
+    await expect(call(sc, null)).rejects.toMatchObject({ code: "22023" });
+    expect(await notes(inv)).toBe(0);
+    await call(sc, "2026-12-11T09:00:00Z");
+    const second = await person("customer_service");
+    await expect(call(second, "2026-12-11T09:00:00Z")).rejects.toMatchObject({ hint: "keyReused" });
+    expect(await notes(inv)).toBe(1);
   });
 });
