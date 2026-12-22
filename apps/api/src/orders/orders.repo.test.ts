@@ -157,7 +157,11 @@ describe("#181 review: insertGuest keeps main's deadlock retry, the check under 
         const text = JSON.stringify(query.queryChunks ?? []);
         statements.push(text);
         if (text.includes("light_account_for_order"))
-          return { rows: [{ id: "00000000-0000-4000-8000-0000000000aa", created }] };
+          return {
+            rows: [
+              { id: "00000000-0000-4000-8000-0000000000aa", created, verified_before: !created },
+            ],
+          };
         if (text.includes("from core.accounts")) return { rows: [{ status: "active" }] };
         if (text.includes("core.return_balance")) return { rows: [{ b: balance }] };
         if (text.includes("insert into core.orders")) throw pgError("23514", "x");

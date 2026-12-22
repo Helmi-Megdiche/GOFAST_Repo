@@ -18,7 +18,7 @@ export type TeifInput = {
   buyer: { name: string; address: string | null; taxNumber: string | null };
   lines: {
     trackingNumber: string;
-    kind: "freight" | "returnFee" | "cancelFee";
+    kind: "freight" | "returnFee" | "cancelFee" | "travelFee";
     parcelIndex: number | null;
     service: string;
     netMillimes: number;
@@ -64,7 +64,10 @@ const moa = (code: string, millimes: number) =>
 
 export function buildTeif(input: TeifInput, seller: { taxId: string }): string {
   const e = escapeXml;
-  const lines = input.lines
+  // The order of the lines: the order's own, then the travel fees (R505), then the return fees (stable within each).
+  const rank = (kind: string) => (kind === "returnFee" ? 2 : kind === "travelFee" ? 1 : 0);
+  const lines = [...input.lines]
+    .sort((a, b) => rank(a.kind) - rank(b.kind))
     .map((l, i) => {
       const item = e(
         l.parcelIndex === null

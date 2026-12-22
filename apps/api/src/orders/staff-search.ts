@@ -10,6 +10,7 @@ export const STAFF_ONLY_PARAMS = [
   "service",
   "zone",
   "driver_id",
+  "customer_record_id",
   "unassigned",
   "late",
 ] as const;

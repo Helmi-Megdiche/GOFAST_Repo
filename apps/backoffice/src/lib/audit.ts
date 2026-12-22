@@ -38,6 +38,8 @@ const ACTIONS = [
   "codPayoutPrepared",
   "codPayoutTransferred",
   "contact.created",
+  "customer.created",
+  "customer.updated",
   "customerLookup",
   "driver.account.created",
   "driver.device.enrolled",
@@ -68,6 +70,7 @@ const ACTIONS = [
   "staffUser.invitationSent",
   "staffUser.updated",
   "surchargeSwitched",
+  "pickupFeeDecided",
   "team.member_invited",
   "team.member_removed",
   "team.role_set",
@@ -80,6 +83,7 @@ const ENTITIES = [
   "account",
   "cash_session",
   "codPayout",
+  "company",
   "customer",
   "driver_device",
   "loss_declaration",
@@ -187,7 +191,9 @@ export type Value =
   /** A code with a word in the catalog: `backoffice.audit.words.<key>`. */
   | { kind: "word"; key: string }
   | { kind: "text"; text: string }
-  | { kind: "json"; text: string };
+  | { kind: "json"; text: string }
+  /** The names of the fields a change touched (details of a person, without their values). */
+  | { kind: "fields"; names: string[] };
 
 const ROLES = [
   "management",
@@ -219,6 +225,8 @@ const STATUSES = ["awaiting_approval", "invited", "active", "disabled"];
 
 export function valueOf(key: string | null, value: unknown): Value {
   if (value === null || value === undefined || value === "") return { kind: "none" };
+  if (key === "fields" && Array.isArray(value) && value.every((v) => typeof v === "string"))
+    return { kind: "fields", names: value };
   if (typeof value === "object") return { kind: "json", text: JSON.stringify(value) };
   if (typeof value === "boolean") return { kind: "bool", value };
   if (typeof value === "number" && key?.endsWith("_millimes") && Number.isSafeInteger(value))

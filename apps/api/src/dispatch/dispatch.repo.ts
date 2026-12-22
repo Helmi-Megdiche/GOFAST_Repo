@@ -18,6 +18,8 @@ import type {
   LossDeclarationOut,
   ParcelMoveDecision,
   ParcelMoveOut,
+  PickupFeeDecidedOut,
+  PickupFeeDecisionIn,
   RescheduleDecision,
   RescheduleOut,
   UnassignMissionDecision,
@@ -46,6 +48,9 @@ export const dispatchErrorOf = (error: unknown): ApiError | undefined => {
     return new ApiError("STATE_CONFLICT", [{ name: "order", reason: "alreadyAssigned" }]);
   // GH-290: assign_mission checks the rules of the driver again under the lock (DR302: R302, DR304: R304); the first reason is the hint.
   const hint = e.cause?.hint ?? e.hint;
+  // BOR5: decide_pickup_fee refuses with 55000 and the reason as the hint (another decision stands, or nothing to bill).
+  if (code === "55000" && (hint === "alreadyDecided" || hint === "notBillable"))
+    return new ApiError("STATE_CONFLICT", [{ name: "decision", reason: hint }]);
   if ((code === "DR302" || code === "DR304") && typeof hint === "string")
     return new ApiError("RULE_REFUSED", [{ name: "driver_id", reason: hint }]);
   return definerErrorOf(error);
@@ -105,6 +110,26 @@ export class DispatchRepo implements DispatchPort {
     } catch (error) {
       throw dispatchErrorOf(error) ?? error;
     }
+  }
+
+  decidePickupFee(
+    actor: Actor,
+    missionId: string,
+    decision: PickupFeeDecisionIn["decision"],
+    now: () => Date,
+  ): Promise<PickupFeeDecidedOut> {
+    return this.definer(actor, async (tx) => {
+      const done = await first(
+        tx,
+        sql`select core.decide_pickup_fee(${missionId}::uuid, ${decision}, ${now().toISOString()}::timestamptz) as r`,
+      );
+      return {
+        id: done.id as string,
+        order_id: done.order_id as string,
+        fee: done.fee as PickupFeeDecidedOut["fee"],
+        fee_millimes: Number(done.fee_millimes),
+      };
+    });
   }
 
   declareLoss(

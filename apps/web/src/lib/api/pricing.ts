@@ -23,6 +23,7 @@ function toCatalog(data: ApiCatalog): Catalog {
     fragileFeeMillimes: fee("fragile"),
     retryFeeMillimes: fee("retry"),
     returnFeeMillimes: fee("return"),
+    failedPickupFeeMillimes: fee("failedPickup"),
     zones: data.zones.map((zone) => ({
       id: zone.id,
       name: zone.name,

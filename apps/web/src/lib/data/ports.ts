@@ -152,6 +152,8 @@ export type Catalog = {
   fragileFeeMillimes: number | null;
   retryFeeMillimes: number | null;
   returnFeeMillimes: number | null;
+  /** R505: the travel fee of a pickup made impossible by the customer. */
+  failedPickupFeeMillimes: number | null;
   /** The délégations of the picker (api). */
   zones: { id: string; name: string; nameAr: string; nameEn: string; governorate: string }[];
 };

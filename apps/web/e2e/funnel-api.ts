@@ -132,6 +132,7 @@ export const catalog = (over: Partial<Catalog> = {}): Catalog => ({
     { code: "declaredValue", fee_millimes: null },
     { code: "retry", fee_millimes: 0 },
     { code: "return", fee_millimes: 5_300 },
+    { code: "failedPickup", fee_millimes: 5_200 },
   ],
   zones: [
     {

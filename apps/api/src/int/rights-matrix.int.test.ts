@@ -14,6 +14,7 @@ import { paymentsOptions } from "../payments/wiring.ts";
 import { refundsOptions } from "../refunds/wiring.ts";
 import { accountingOptions } from "../accounting/wiring.ts";
 import { merchantsOptions } from "../merchants/wiring.ts";
+import { customersOptions } from "../customers/wiring.ts";
 import { AltchaCaptcha, type CaptchaChallenge, RedisUsedAnswers } from "../contact/captcha.ts";
 import { multipartForm } from "../contact/multipart-form.ts";
 import { MemoryFileStore } from "../files/file-store.ts";
@@ -128,6 +129,7 @@ beforeAll(async () => {
     refundsOptions({ db }),
     accountingOptions({ db }),
     merchantsOptions({ db, redis, imports: { redis, authSecret: SECRET } }),
+    customersOptions({ db, redis, authSecret: SECRET }),
     auditOptions({ db }),
     zonesOptions({ db }),
     dispatchOptions({ db }),
@@ -1274,6 +1276,49 @@ const DEFS: Record<string, Def> = {
     success: 200,
     prepare: async () => ({ method: "GET", url: "/v1/cod-balance?payout_on=2026-12-15" }),
   },
+  // BOR7 (DR12, DR13): the customer records; merchant A's company for the page and the change.
+  listCustomerRecords: {
+    success: 200,
+    prepare: async () => ({ method: "GET", url: "/v1/customer-records" }),
+  },
+  getCustomerRecord: {
+    success: 200,
+    prepare: async () => ({
+      method: "GET",
+      url: `/v1/customer-records/${actors.merchant!.company}`,
+    }),
+  },
+  createCustomerRecord: {
+    success: 201,
+    prepare: async () => {
+      seq += 1;
+      return {
+        method: "POST",
+        url: "/v1/customer-records",
+        body: {
+          kind: "individual",
+          name: "Client Matrice",
+          phone: `+2162366${String(1000 + seq)}`,
+        },
+        snapshot: async () =>
+          String((await q("select count(*) as n from core.accounts")).rows[0].n),
+      };
+    },
+  },
+  updateCustomerRecord: {
+    success: 200,
+    prepare: async () => {
+      const id = actors.merchant!.company!;
+      seq += 1;
+      return {
+        method: "PATCH",
+        url: `/v1/customer-records/${id}`,
+        body: { name: `Boutique Matrice ${seq}` },
+        snapshot: async () =>
+          (await q("select legal_name from core.companies where id = $1", [id])).rows[0].legal_name,
+      };
+    },
+  },
   listCompanies: {
     success: 200,
     prepare: async () => ({ method: "GET", url: "/v1/companies" }),
@@ -1811,6 +1856,34 @@ const DEFS: Record<string, Def> = {
         snapshot: () => roadState(order),
       };
     },
+  },
+  // BOR5 (DR10, R505): a failed pickup waits for its fee; the snapshot proves a refused role wrote nothing.
+  decidePickupFee: {
+    success: 200,
+    prepare: async () => {
+      const { order } = await onTheRoad();
+      await q("update core.orders set status = 'pickup_failed' where id = $1", [order]);
+      const mission = (
+        await q(
+          "insert into core.missions (order_id, kind, status, end_reason) values ($1, 'pickup', 'finished', 'pickupFailed') returning id",
+          [order],
+        )
+      ).rows[0].id as string;
+      return {
+        method: "POST",
+        url: `/v1/failed-pickups/${mission}/fee`,
+        body: { decision: "charge" },
+        snapshot: async () =>
+          JSON.stringify([
+            await roadState(order),
+            (await q("select * from core.pickup_fees where order_id = $1", [order])).rows,
+          ]),
+      };
+    },
+  },
+  listFailedPickups: {
+    success: 200,
+    prepare: async () => ({ method: "GET", url: "/v1/failed-pickups?fee=pending" }),
   },
   assignMission: {
     success: 201,

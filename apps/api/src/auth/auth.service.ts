@@ -414,7 +414,7 @@ export class AuthService {
     try {
       await this.d.db.withNoActor((tx) =>
         tx.execute(
-          sql`select core.link_google(${row.id}::uuid, ${who.sub}, ${who.email}, ${this.now().toISOString()}::timestamptz)`,
+          sql`select core.link_google(${row.id}::uuid, ${row.phone_e164}, ${who.sub}, ${who.email}, ${this.now().toISOString()}::timestamptz)`,
         ),
       );
     } catch (error) {

@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Button, Card, Ltr, PageHeader, Table, TBody, Td, Th, THead, Tr } from "@fastgo/ui";
 import { Link } from "@/i18n/navigation";
-import { canReschedule, incidentTab, type IncidentTab } from "@/lib/incidents";
+import { canReschedule, fetchFailedPickups, incidentTab, type IncidentTab } from "@/lib/incidents";
 import { canCancel } from "@/lib/order-actions";
 import { fetchOrders, type Order } from "@/lib/orders";
 import { DateTime } from "../format";
@@ -19,9 +19,11 @@ import {
 import { ForbiddenPage, Loading, ReadError } from "../orders/read-states";
 import { useRead } from "../orders/use-read";
 import { DeliveriesTab } from "./deliveries-tab";
+import { PickupFeesCard, PickupFeeNotice, type FeeOutcome } from "./pickup-fees-card";
 
 /**
- * A09 (BO-08, BO-09, DR09 to DR11): two tabs, in the address (`?tab=`): the failed pickups (a new window or Cancel) and the failed
+ * A09 (BO-08, BO-09, DR09 to DR11): two tabs, in the address (`?tab=`): the failed pickups (the travel fees to decide, R505, then a new
+ * window or Cancel) and the failed
  * deliveries (a new try or a return, `DeliveriesTab`).
  */
 export function IncidentsScreen() {
@@ -70,19 +72,44 @@ function PickupsTab({ tabs }: { tabs: ReactNode }) {
     `${tab}:${cursors.join(">")}`,
     ["parcel.status", "mission.status"],
   );
+  const [feeCursors, setFeeCursors] = useState<string[]>([]);
+  const [feeOutcome, setFeeOutcome] = useState<FeeOutcome | null>(null);
+  const fees = useRead(
+    (client) => fetchFailedPickups(client, feeCursors.at(-1)),
+    `fees:${feeCursors.join(">")}`,
+    ["parcel.status", "mission.status"],
+  );
+  // An action on one list can change the other (a cancel waives fees): both are read again.
   const acted = (next: Outcome) => {
+    setFeeOutcome(null);
     setOutcome(next);
     reload();
+    fees.reload();
+  };
+  const decided = (next: FeeOutcome) => {
+    setOutcome(null);
+    setFeeOutcome(next);
+    reload();
+    fees.reload();
   };
   const retry = () =>
     answer?.status === "rejected" && cursors.length > 0 ? setCursors([]) : reload();
 
-  if (answer?.status === "forbidden") return <ForbiddenPage />;
+  if (answer?.status === "forbidden" || fees.answer?.status === "forbidden")
+    return <ForbiddenPage />;
   return (
     <>
       <PageHeader title={nav("incidents")} />
       {tabs}
       {outcome ? <OutcomeNotice outcome={outcome} /> : null}
+      {feeOutcome ? <PickupFeeNotice outcome={feeOutcome} /> : null}
+      <PickupFeesCard
+        answer={fees.answer}
+        cursors={feeCursors}
+        setCursors={setFeeCursors}
+        reload={fees.reload}
+        onDecided={decided}
+      />
       <p className="mb-3 text-sm text-muted">{t("intro")}</p>
       {answer === null ? (
         <Loading>{t("loading")}</Loading>

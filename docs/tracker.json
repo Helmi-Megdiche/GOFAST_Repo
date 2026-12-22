@@ -203,12 +203,12 @@
   "BO-09": {
    "state": "partial",
    "name": "Incidents, new tries and returns",
-   "note": "Failed pickups and failed deliveries done; full returns screen not built"
+   "note": "Failed pickups with their travel fee (BOR5) and failed deliveries done; full returns screen not built"
   },
   "BO-10": {
    "state": "partial",
    "name": "Customers: record, history, suspension",
-   "note": "Client page A11 has the head, credit, contracts and COD payouts (MER9); list, addresses, history and suspension not built"
+   "note": "List A10 and record A11 with orders, addresses, contracts and COD payouts, create and edit done (MER9, BOR7); suspension not built (BOR8)"
   },
   "BO-11": {
    "state": "partial",
@@ -892,8 +892,8 @@
    "id": "BOR5",
    "group": "borest",
    "title": "Fee of an impossible pickup, and all fees applied as announced",
-   "state": "todo",
-   "prs": []
+   "state": "done",
+   "prs": [429, 433]
   },
   {
    "id": "BOR6",
@@ -906,8 +906,8 @@
    "id": "BOR7",
    "group": "borest",
    "title": "Customers: list A10 and record A11 with addresses and history, create and edit",
-   "state": "todo",
-   "prs": []
+   "state": "done",
+   "prs": [430, 434]
   },
   {
    "id": "BOR8",

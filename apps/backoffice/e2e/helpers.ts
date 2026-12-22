@@ -91,6 +91,10 @@ export async function fakeApi(
     cancel?: Reply | ((id: string, body: unknown) => Reply);
     /** POST /v1/orders/{id}/reschedule (26c-5). */
     reschedule?: Reply | ((id: string, body: unknown) => Reply);
+    /** GET /v1/failed-pickups (BOR5, A09 travel fees): default none. */
+    failedPickups?: Reply | ((query: URLSearchParams) => Reply);
+    /** POST /v1/failed-pickups/{id}/fee: a reply, or a function of the id and the body. Not given: a failure of the test. */
+    pickupFee?: Reply | ((id: string, body: unknown) => Reply);
     /** GET /v1/parcels (26c-5, A09 failed deliveries): a reply, or a function of the query. */
     parcels?: Reply | ((query: URLSearchParams) => Reply);
     /** GET /v1/photos/{id}: a reply, or a function of the id. Default: a 1x1 png. */
@@ -137,6 +141,11 @@ export async function fakeApi(
     confirm: initial.confirm,
     cancel: initial.cancel,
     reschedule: initial.reschedule,
+    failedPickups:
+      initial.failedPickups ??
+      ({ status: 200, body: { items: [], next_cursor: null } } as
+        Reply | ((query: URLSearchParams) => Reply)),
+    pickupFee: initial.pickupFee,
     parcels:
       initial.parcels ??
       ({ status: 200, body: { items: [], next_cursor: null } } as
@@ -234,6 +243,20 @@ export async function fakeApi(
         state.calls.filter((c) => c.method === "POST" && c.path === "/v1/dispatch/assignments")
           .length - 1;
       const reply = typeof state.assign === "function" ? state.assign(n) : state.assign;
+      if (reply === "abort") return route.abort("connectionfailed");
+      return json(reply);
+    }
+    if (request.method() === "GET" && path === "/v1/failed-pickups") {
+      const pick = state.failedPickups;
+      const reply = typeof pick === "function" ? pick(url.searchParams) : pick;
+      if (reply === "abort") return route.abort("connectionfailed");
+      return json(reply);
+    }
+    const fee = /^\/v1\/failed-pickups\/([^/]+)\/fee$/.exec(path);
+    if (request.method() === "POST" && fee && state.pickupFee !== undefined) {
+      const pick = state.pickupFee;
+      const reply = typeof pick === "function" ? pick(fee[1]!, body) : pick;
+      if (initial.actionDelayMs) await new Promise((r) => setTimeout(r, initial.actionDelayMs));
       if (reply === "abort") return route.abort("connectionfailed");
       return json(reply);
     }

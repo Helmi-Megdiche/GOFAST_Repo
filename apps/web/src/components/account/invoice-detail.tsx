@@ -23,6 +23,7 @@ import {
   type InvoiceDetail,
   type InvoiceLineView,
 } from "@/lib/data/invoices";
+import { invoiceLineLabelKey } from "@/lib/data/invoice-model";
 import { InvoiceStatusBadge } from "./invoices-list";
 import { useLoader } from "./use-loader";
 
@@ -85,8 +86,9 @@ function InvoiceView({ invoice }: { invoice: InvoiceDetail }) {
   const p = useTranslations("placeholders");
   const e = useTranslations("invoices");
   const lineLabel = (line: InvoiceLineView): string => {
-    if (line.kind === "returnFee") return l("returnFee", { index: line.parcelIndex ?? 1 });
-    if (line.kind === "cancelFee") return l("cancelFee");
+    const key = invoiceLineLabelKey(line.kind);
+    if (key === "returnFee") return l(key, { index: line.parcelIndex ?? 1 });
+    if (key !== "freight") return l(key);
     const service = o(`${line.service}.name`);
     return line.parcelIndex === null
       ? l("freight", { service })

@@ -149,7 +149,8 @@ export const ROWS: Row[] = [
     id: "DR09",
     letters: { Ops: "V", Agt: "V", Log: "V", SC: "V", Adm: "V" },
     // GH-230 slice 4 (BO-09): the queue of the undelivered parcels.
-    operations: [read("listParcels")],
+    // BOR5 (R505): the failed pickups and the state of their fee.
+    operations: [read("listParcels"), read("listFailedPickups")],
   },
   {
     id: "DR10",
@@ -159,6 +160,7 @@ export const ROWS: Row[] = [
       write("foundParcel"),
       write("returnParcel"),
       write("handBackParcel"),
+      write("decidePickupFee"),
     ],
   },
   {
@@ -170,14 +172,19 @@ export const ROWS: Row[] = [
   {
     id: "DR12",
     letters: { Dir: "V", Ops: "V", Agt: "V", SC: "V", Cpt: "V", Adm: "V" },
-    // MER9: a merchant company only; the full client page (addresses, history, suspension) is BO-10.
-    operations: [read("listCompanies"), read("getCompany")],
+    // MER9: the merchant companies; BOR7 (BO-10): the customers, private and merchant.
+    operations: [
+      read("listCompanies"),
+      read("getCompany"),
+      read("listCustomerRecords"),
+      read("getCustomerRecord"),
+    ],
   },
   {
     id: "DR13",
     letters: { Ops: "G", Agt: "A", Adm: "G" },
-    operations: [],
-    blockedBy: `create or edit a customer: ${BO}`,
+    // BOR7 (BO-10). Suspension is BOR8.
+    operations: [write("createCustomerRecord"), write("updateCustomerRecord")],
   },
   {
     id: "DR14",

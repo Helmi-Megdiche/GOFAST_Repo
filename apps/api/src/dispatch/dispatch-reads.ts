@@ -23,6 +23,11 @@ const PARCEL_CURSOR = new RegExp(
 );
 
 export type ParcelQueueQuery = { status: string[]; cursor?: string; limit: number };
+export type FailedPickupQuery = {
+  fee: Schemas["PickupFeeStatus"];
+  cursor?: string;
+  limit: number;
+};
 export type QueueQuery = { zone?: string; service?: string; cursor?: string; limit: number };
 
 /**
@@ -177,6 +182,55 @@ export class DispatchReads {
       const hint = pgHint(error);
       if (code === "55000" && (hint === "alreadyAssigned" || hint === "notAssignable"))
         throw new ApiError("STATE_CONFLICT", [{ name: "order", reason: hint }]);
+      throw error;
+    }
+  }
+
+  /** BOR5 (R505, BO-09, DR09): the failed pickups by the state of their fee, newest failure first (`core.failed_pickups`). */
+  async failedPickups(actor: Actor, q: FailedPickupQuery): Promise<Schemas["FailedPickupList"]> {
+    let after: [string, string] | null = null;
+    if (q.cursor) {
+      const [at, id, ...rest] = Buffer.from(q.cursor, "base64url").toString("utf8").split("|");
+      if (rest.length || !at || !id || !isStorableTimestamp(at) || !UUID.test(id))
+        throw new ApiError("VALIDATION_FAILED", [{ name: "cursor", reason: "invalid" }]);
+      after = [at, id];
+    }
+    try {
+      const rows = (
+        await this.db.withActor(actor, (tx) =>
+          tx.execute(
+            sql`select * from core.failed_pickups(${q.fee}, ${after?.[0] ?? null}::timestamptz, ${after?.[1] ?? null}::uuid, ${q.limit + 1})`,
+          ),
+        )
+      ).rows as Row[];
+      const page = rows.slice(0, q.limit);
+      const last = page[page.length - 1];
+      return {
+        items: page.map((r) => ({
+          id: r.id as string,
+          order_id: r.order_id as string,
+          tracking_number: r.tracking_number as string,
+          order_status: r.order_status as Schemas["FailedPickup"]["order_status"],
+          sender_name: (r.sender_name as string | null) ?? null,
+          driver_name: (r.driver_name as string | null) ?? null,
+          failure: {
+            reason_code: r.failure_reason as Schemas["ParcelFailure"]["reason_code"],
+            reason_note: (r.failure_note as string | null) ?? null,
+            at: iso(r.failure_at),
+            photo_id: (r.failure_photo as string | null) ?? null,
+          },
+          fee: r.fee as Schemas["PickupFeeStatus"],
+          fee_millimes: Number(r.fee_millimes),
+        })),
+        next_cursor:
+          rows.length > q.limit && last
+            ? Buffer.from(`${last.cursor_t as string}|${last.id as string}`, "utf8").toString(
+                "base64url",
+              )
+            : null,
+      };
+    } catch (error) {
+      if (pgCode(error) === "42501") throw new ApiError("ACCESS_DENIED");
       throw error;
     }
   }

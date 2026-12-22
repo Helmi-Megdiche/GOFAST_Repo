@@ -34,6 +34,7 @@ const catalog: components["schemas"]["ServiceCatalog"] = {
     { code: "declaredValue", fee_millimes: null },
     { code: "retry", fee_millimes: null },
     { code: "return", fee_millimes: 5_300 },
+    { code: "failedPickup", fee_millimes: 5_400 },
   ],
   zones: [],
 };

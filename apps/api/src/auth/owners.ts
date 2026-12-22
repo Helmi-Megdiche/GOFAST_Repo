@@ -85,6 +85,8 @@ const DISPATCH = new Set([
   "returnParcel",
   // INV4 (R501, R606): the hand-back to the sender; the contract roles and `core.lock_parcel` decide.
   "handBackParcel",
+  // BOR5 (R505, DR10): the decision on a failed pickup's fee; the contract roles and `core.decide_pickup_fee` (stored role) decide.
+  "decidePickupFee",
   "assignMission",
   "unassignMission",
   "rescheduleOrder",
@@ -98,6 +100,8 @@ const DISPATCH = new Set([
   "listDispatchZones",
   // GH-230 slice 4 (BO-09, DR09): the parcel queue; the definer reads the stored role.
   "listParcels",
+  // BOR5 (R505, DR09): the failed pickups; `core.failed_pickups` checks the stored role.
+  "listFailedPickups",
 ]);
 
 /**
@@ -314,6 +318,17 @@ const STAFF_USERS = new Set([
   "acceptStaffInvitation",
 ]);
 
+/**
+ * BOR7 (BO-10, DR12, DR13): the customer records. Staff only; the check is the database: the definers of 0095 read the role (the stored one
+ * for the writes) and answer "not found" for a record that is no customer.
+ */
+const CUSTOMER_RECORDS = new Set([
+  "listCustomerRecords",
+  "createCustomerRecord",
+  "getCustomerRecord",
+  "updateCustomerRecord",
+]);
+
 /** Deny by default: an operation with no rule here is 404 for every signed-in actor. */
 export class AuthOwners extends OwnerCheck {
   override async allows(_actor: Actor, operation: Operation): Promise<boolean> {
@@ -322,6 +337,7 @@ export class AuthOwners extends OwnerCheck {
       OWN_PROFILE.has(id) ||
       TEAM.has(id) ||
       STAFF_USERS.has(id) ||
+      CUSTOMER_RECORDS.has(id) ||
       AUDIT.has(id) ||
       PRICING.has(id) ||
       ORDERS.has(id) ||

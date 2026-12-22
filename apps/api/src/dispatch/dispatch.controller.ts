@@ -15,7 +15,7 @@ import {
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { Operation } from "../http/operation.ts";
 import { PROVISIONAL } from "../provisional.ts";
-import { DispatchReads } from "./dispatch-reads.ts";
+import { DispatchReads, type FailedPickupQuery } from "./dispatch-reads.ts";
 import {
   DriverProfileService,
   type DriverProfileChangeIn,
@@ -33,6 +33,8 @@ import {
   type ParcelMoveIn,
   type ParcelMoveOut,
   type ParcelHandBackIn,
+  type PickupFeeDecidedOut,
+  type PickupFeeDecisionIn,
   type ParcelReturnIn,
   type RescheduleIn,
   type RescheduleOut,
@@ -155,6 +157,34 @@ export class DispatchController {
     @Req() req: FastifyRequest,
   ): Promise<ParcelMoveOut> {
     return this.dispatch.returnParcel(req.actor!, id, body);
+  }
+
+  @Get("failed-pickups")
+  @Operation("listFailedPickups")
+  listFailedPickups(
+    @Req() req: FastifyRequest,
+    @Query() query: { fee: FailedPickupQuery["fee"]; cursor?: string; limit?: number | string },
+  ) {
+    const limit = Math.min(
+      Math.max(Number(query.limit ?? PROVISIONAL.pageSize), 1),
+      PROVISIONAL.maxPageSize,
+    );
+    return this.reads.failedPickups(req.actor!, {
+      fee: query.fee,
+      cursor: query.cursor,
+      limit,
+    });
+  }
+
+  @Post("failed-pickups/:id/fee")
+  @HttpCode(200)
+  @Operation("decidePickupFee")
+  decidePickupFee(
+    @Param("id") id: string,
+    @Body() body: PickupFeeDecisionIn,
+    @Req() req: FastifyRequest,
+  ): Promise<PickupFeeDecidedOut> {
+    return this.dispatch.decidePickupFee(req.actor!, id, body);
   }
 
   @Post("parcels/:id/hand-back")

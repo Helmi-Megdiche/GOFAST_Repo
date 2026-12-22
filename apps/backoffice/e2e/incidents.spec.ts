@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { LOCALES, VIEWPORTS, apiError, checkPage, fakeApi, me } from "./helpers";
-import { ID_B, ID_C, failedPickup } from "./orders-fixtures";
+import { ID_B, ID_C, failedPickup, pendingFee } from "./orders-fixtures";
 
 // 26c-5 BO-08 BO-09 DR09 DR10: A09, the failed pickups (new window, cancel), against a faked /v1.
 // T18 BO-09 R501 R502: the "Remises ratées" tab (failed deliveries: reason, photo, new try or return) is at the end of this file.
@@ -785,3 +785,294 @@ test("T18 DR09 the failed deliveries: empty, error with a retry", async ({ page 
   await page.getByRole("button", { name: "Réessayer" }).click();
   await expect(page.getByText("Aucune remise ratée à traiter.")).toBeVisible();
 });
+
+// T43 R505 BOR5 DR09 DR10: the travel fees to decide, above the failed pickups.
+const FEE_A = pendingFee();
+const FEE_B = pendingFee({
+  id: "9c1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0e02",
+  order_id: ID_C,
+  tracking_number: "FG-D7WS-3KCN",
+  order_status: "canceled",
+  sender_name: null,
+  driver_name: null,
+  failure: {
+    reason_code: "phoneUnreachable",
+    reason_note: null,
+    at: "2026-12-13T14:05:00Z",
+    photo_id: null,
+  },
+});
+const fees = { status: 200, body: { items: [FEE_A, FEE_B], next_cursor: null } };
+const decided = (fee: "charged" | "waived") => ({
+  status: 200,
+  body: { id: FEE_A.id, order_id: ID_B, fee, fee_millimes: fee === "charged" ? 5000 : 0 },
+});
+const card = (page: Page) => page.getByRole("region", { name: /Frais de déplacement à décider/ });
+const feeRow = (page: Page, code: string) =>
+  card(page).getByRole("row", { name: new RegExp(code) });
+const decide = async (page: Page, choice: RegExp) => {
+  await card(page)
+    .getByRole("button", { name: "Décider des frais de la commande FG-7K4M-2QXP" })
+    .click();
+  await dialog(page).getByRole("radio", { name: choice }).check();
+  await dialog(page).getByRole("button", { name: "Enregistrer la décision" }).click();
+};
+
+for (const locale of LOCALES) {
+  for (const viewport of VIEWPORTS) {
+    test(`T43 R505 the travel fees card and its dialog in ${locale.code} at ${viewport.width}px: no horizontal scroll, axe`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      const api = await fakeApi(page, { me: me("agent"), orders: queue, failedPickups: fees });
+      await page.goto(`/${locale.code}/incidents`);
+      await expect(page.getByText("FG-D7WS-3KCN").first()).toBeVisible();
+      const region = page.locator("section[aria-labelledby=fees-title]");
+      await expect(region.locator("tbody tr")).toHaveCount(2);
+      await expect(page.locator("main table")).toHaveCount(2);
+      await checkPage(page, locale);
+      // The first row's buttons: the photo, then the decision.
+      await region.locator("tbody tr").first().getByRole("button").nth(1).click();
+      await expect(dialog(page).getByRole("radio")).toHaveCount(2);
+      await checkPage(page, locale);
+      expect(api.unexpected).toEqual([]);
+    });
+  }
+}
+
+test("T43 R505 DR09 the card asks for the pending fees and shows each failed pickup", async ({
+  page,
+}) => {
+  const api = await fakeApi(page, { me: me("agent"), orders: queue, failedPickups: fees });
+  await page.goto("/fr/incidents");
+  const row = feeRow(page, "FG-7K4M-2QXP");
+  await expect(row).toContainText("Yasmine B.");
+  await expect(row).toContainText("Client absent");
+  await expect(row).toContainText("Boutique fermée à l'heure prévue");
+  await expect(row).toContainText("14 déc");
+  await expect(row).toContainText("10 h 30");
+  await expect(row).toContainText("Livreur : Sami T.");
+  await expect(row).toContainText("5,000");
+  await expect(
+    row.getByRole("link", { name: "Voir la commande FG-7K4M-2QXP des frais de déplacement" }),
+  ).toHaveAttribute("href", `/fr/commandes/${ID_B}`);
+  await expect(feeRow(page, "FG-D7WS-3KCN")).toContainText("Annulée");
+  await expect(feeRow(page, "FG-D7WS-3KCN")).toContainText("Aucune photo");
+  await row
+    .getByRole("button", { name: "Voir la photo de la collecte de la commande FG-7K4M-2QXP" })
+    .click();
+  await expect(
+    dialog(page).getByRole("img", {
+      name: "Photo de la collecte ratée de la commande FG-7K4M-2QXP",
+    }),
+  ).toHaveAttribute("src", `/v1/photos/${FEE_A.failure.photo_id}`);
+  expect(api.calls.find((c) => c.path === "/v1/failed-pickups")?.search).toBe("?fee=pending");
+});
+
+for (const [choice, decision, fee, notice] of [
+  [/Facturer les frais/, "charge", "charged", "Frais de déplacement facturés."],
+  [/Ne rien facturer/, "waive", "waived", "Aucuns frais : décision enregistrée."],
+] as const) {
+  test(`T43 R505 DR10 ${decision}: nothing preselected, one POST, both lists read again`, async ({
+    page,
+  }) => {
+    let done = false;
+    let orderReads = 0;
+    const api = await fakeApi(page, {
+      me: me("agent"),
+      orders: () => {
+        orderReads++;
+        return queue;
+      },
+      failedPickups: () => ({
+        status: 200,
+        body: { items: done ? [FEE_B] : [FEE_A, FEE_B], next_cursor: null },
+      }),
+      pickupFee: () => {
+        done = true;
+        return decided(fee);
+      },
+    });
+    await page.goto("/fr/incidents");
+    await card(page)
+      .getByRole("button", { name: "Décider des frais de la commande FG-7K4M-2QXP" })
+      .click();
+    await expect(dialog(page).getByRole("radio", { checked: true })).toHaveCount(0);
+    await expect(dialog(page)).toContainText("La décision est définitive.");
+    await expect(dialog(page)).toContainText("5,000");
+    const submit = dialog(page).getByRole("button", { name: "Enregistrer la décision" });
+    await expect(submit).toBeDisabled();
+    await dialog(page).getByRole("radio", { name: choice }).check();
+    await submit.click();
+    const status = page.getByRole("status").filter({ hasText: notice });
+    await expect(status).toBeVisible();
+    await expect(status.locator("xpath=..")).toBeFocused();
+    await expect(feeRow(page, "FG-7K4M-2QXP")).toHaveCount(0);
+    await expect.poll(() => orderReads).toBe(2);
+    const posts = api.calls.filter((c) => c.method === "POST");
+    expect(posts).toHaveLength(1);
+    expect(posts[0]).toMatchObject({
+      path: `/v1/failed-pickups/${FEE_A.id}/fee`,
+      body: { decision },
+    });
+    expect(posts[0]!.headers["idempotency-key"]).toBeUndefined();
+  });
+}
+
+for (const [reason, text] of [
+  ["alreadyDecided", "Une autre décision est déjà enregistrée."],
+  ["notBillable", "La commande est terminée sans ces frais"],
+] as const) {
+  test(`T43 R505 409 ${reason} is said as text and the list is read again`, async ({ page }) => {
+    let reads = 0;
+    await fakeApi(page, {
+      me: me("agent"),
+      failedPickups: () => {
+        reads++;
+        return fees;
+      },
+      pickupFee: refusal(409, "STATE_CONFLICT", "decision", reason),
+    });
+    await page.goto("/fr/incidents");
+    await decide(page, /Facturer les frais/);
+    await expect(dialog(page)).toBeHidden();
+    await expect(page.getByRole("status").filter({ hasText: text })).toBeVisible();
+    await expect.poll(() => reads).toBe(2);
+  });
+}
+
+for (const [name, reply] of [
+  ["a 500", apiError(500, "INTERNAL_ERROR")],
+  ["a cut connection", "abort"],
+  ["a 409 request busy (#139)", BUSY_409],
+] as const) {
+  test(`T43 R505 ${name} keeps the decision step, and the retry sends the same body`, async ({
+    page,
+  }) => {
+    let answers = 0;
+    const api = await fakeApi(page, {
+      me: me("agent"),
+      failedPickups: fees,
+      pickupFee: () => (answers++ === 0 ? reply : decided("charged")),
+    });
+    await page.goto("/fr/incidents");
+    await decide(page, /Facturer les frais/);
+    await expect(dialog(page)).toContainText("ne répond pas");
+    await dialog(page).getByRole("button", { name: "Enregistrer la décision" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "facturés" })).toBeVisible();
+    const posts = api.calls.filter((c) => c.method === "POST");
+    expect(posts).toHaveLength(2);
+    expect(posts[1]!.body).toEqual(posts[0]!.body);
+  });
+}
+
+test("T43 R505 403, 404 and 400 on the decision are said as text", async ({ page }) => {
+  const replies = [
+    [apiError(403, "ACCESS_DENIED"), "pas le droit"],
+    [apiError(404, "NOT_FOUND"), "n'existe plus"],
+    [apiError(400, "VALIDATION_FAILED"), "refusée par le serveur"],
+  ] as const;
+  let n = 0;
+  await fakeApi(page, {
+    me: me("agent"),
+    failedPickups: fees,
+    pickupFee: () => replies[n++]![0],
+  });
+  await page.goto("/fr/incidents");
+  for (const [, text] of replies) {
+    await decide(page, /Ne rien facturer/);
+    await expect(page.getByRole("status").filter({ hasText: text })).toBeVisible();
+  }
+});
+
+test("T43 R505 a 401 on the decision sends the person to sign-in", async ({ page }) => {
+  const api = await fakeApi(page, {
+    me: me("agent"),
+    failedPickups: fees,
+    pickupFee: () => {
+      api.me = null;
+      return apiError(401, "AUTH_REQUIRED");
+    },
+  });
+  await page.goto("/fr/incidents");
+  await decide(page, /Facturer les frais/);
+  await expect(page).toHaveURL(/\/fr\/connexion/);
+});
+
+for (const role of ACT_ROLES) {
+  test(`T43 DR10 the ${role} can decide a travel fee`, async ({ page }) => {
+    await fakeApi(page, { me: me(role), failedPickups: fees });
+    await page.goto("/fr/incidents");
+    await expect(card(page).getByRole("button", { name: /Décider des frais/ })).toHaveCount(2);
+  });
+}
+for (const role of VIEW_ONLY) {
+  test(`T43 DR09 DR10 the ${role} sees the travel fees and no action`, async ({ page }) => {
+    await fakeApi(page, { me: me(role), failedPickups: fees });
+    await page.goto("/fr/incidents");
+    await expect(feeRow(page, "FG-7K4M-2QXP")).toBeVisible();
+    await expect(card(page).getByRole("button", { name: /Décider/ })).toHaveCount(0);
+  });
+}
+
+test("T43 R505 the card: unavailable with a retry, then empty", async ({ page }) => {
+  let n = 0;
+  await fakeApi(page, {
+    me: me("agent"),
+    failedPickups: () =>
+      n++ === 0
+        ? apiError(500, "INTERNAL_ERROR")
+        : { status: 200, body: { items: [], next_cursor: null } },
+  });
+  await page.goto("/fr/incidents");
+  await expect(card(page)).toContainText("Impossible de charger les frais à décider.");
+  await card(page).getByRole("button", { name: "Réessayer" }).click();
+  await expect(card(page)).toContainText("Aucuns frais de déplacement à décider.");
+});
+
+test("T43 R505 the travel fees are paged by cursor", async ({ page }) => {
+  const api = await fakeApi(page, {
+    me: me("agent"),
+    failedPickups: (query) => ({
+      status: 200,
+      body: query.get("cursor")
+        ? { items: [FEE_B], next_cursor: null }
+        : { items: [FEE_A], next_cursor: "c2" },
+    }),
+  });
+  await page.goto("/fr/incidents");
+  await expect(feeRow(page, "FG-7K4M-2QXP")).toBeVisible();
+  await card(page).getByRole("button", { name: "Suivant" }).click();
+  await expect(feeRow(page, "FG-D7WS-3KCN")).toBeVisible();
+  await card(page).getByRole("button", { name: "Précédent" }).click();
+  await expect(feeRow(page, "FG-7K4M-2QXP")).toBeVisible();
+  expect(api.calls.some((c) => c.search === "?fee=pending&cursor=c2")).toBe(true);
+});
+
+for (const [option, travel] of [
+  ["mayHaveFee", 10000],
+  ["free", 5000],
+] as const) {
+  test(`T43 R505 DR06 the cancel dialog (${option}) shows the travel fees left to pay`, async ({
+    page,
+  }) => {
+    const items = [
+      failedPickup(ID_B, "FG-7K4M-2QXP", {
+        cancel_option: { option, fee_millimes: null, travel_fees_millimes: travel },
+      }),
+    ];
+    await fakeApi(page, {
+      me: me("agent"),
+      orders: { status: 200, body: { items, next_cursor: null } },
+    });
+    await page.goto("/fr/incidents");
+    await page.getByRole("button", { name: "Annuler la commande FG-7K4M-2QXP" }).click();
+    await expect(dialog(page)).toContainText(
+      new RegExp(`Frais de déplacement pouvant rester à payer[^]*${travel / 1000},000`),
+    );
+    if (option === "mayHaveFee") {
+      await expect(dialog(page)).toContainText("Les frais de déplacement en attente sont aussi");
+      await expect(dialog(page)).toContainText("se prend dans Incidents");
+    }
+  });
+}

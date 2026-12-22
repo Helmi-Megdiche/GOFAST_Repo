@@ -300,6 +300,8 @@ const EXPECTED: Record<string, Expect> = {
   "core.mission_photos": { app: [], ro: "none", rls: true },
   // GH-230 (0037): the failures of a pickup (a delivery later). No right for the app, the worker or the read-only login: the definers write.
   "core.mission_failures": { app: [], ro: "none", rls: true },
+  // BOR5 (0094): the decisions on the fee of a failed pickup. Read under RLS (the staff who read orders), written by the definers.
+  "core.pickup_fees": { app: ["SELECT"], ro: "no-hash", rls: true },
   // GH-230 (0047): the proof attempts (replay by event id, the R401 gate). No right for the app, the worker or the read-only login.
   "core.proof_attempts": { app: [], ro: "none", rls: true },
   // GH-38 SUI-03 (0057): the position a recipient shared and the window a recipient picked. No right for the app, the worker or the read-only
@@ -508,6 +510,17 @@ const ACCOUNT_WRITER: Record<string, Rights> = {
   "core.idempotency_keys": { t: ["DELETE"], c: { SELECT: ["account_id", "body"] } },
   "core.return_charges": {
     c: { SELECT: ["account_id", "amount_millimes", "parcel_id", "settled_at"] },
+  },
+  // BOR7 (0095, DR13): the staff writers of a customer, and their audit lines.
+  "core.companies": {
+    c: {
+      SELECT: ["id", "legal_name", "status", "tax_number"],
+      INSERT: ["id", "legal_name", "tax_number"],
+      UPDATE: ["legal_name", "tax_number", "updated_at"],
+    },
+  },
+  "gestion.audit_events": {
+    c: { INSERT: ["action", "actor_id", "actor_role", "details", "entity", "entity_id"] },
   },
   // INV3 (0067): the readers of the balance also read the invoices (R605: the fee part of an invoice's amount due), as themselves.
   "gestion.invoices": { c: { SELECT: ["company_id", "customer_id", "due_millimes", "id"] } },
@@ -891,11 +904,13 @@ const ORDER_WRITER: Record<string, Rights> = {
         "recipient_id",
         "recipient_locale",
         "return_fee_millimes", // INV4 (0069): hand_back_parcel charges the fee the order announced
+        "sender_name", // BOR5 (0094): the list of failed pickups
         "sender_phone", // GH-38 SUI-03 (0057): the order has a sender to tell (no row when null)
         "service",
         "status",
         "total_millimes",
         "tracking_number",
+        "travel_fee_millimes", // BOR5 (0094): the fee the order announced
         "updated_at", // GH-293 (0046): the time of an order that has no `confirmed` event
       ],
       UPDATE: [
@@ -996,8 +1011,20 @@ const ORDER_WRITER: Record<string, Rights> = {
     },
   },
   // GH-230 (0049): the parcel queue reads the latest failure of a parcel.
+  // BOR5 (0094): decide_pickup_fee and cancel_order write a decision; append-only.
+  "core.pickup_fees": { t: ["INSERT", "SELECT"] },
   "core.mission_failures": {
-    c: { SELECT: ["id", "occurred_at", "parcel_id", "photo_id", "reason_code", "reason_note"] },
+    c: {
+      SELECT: [
+        "id",
+        "mission_id",
+        "occurred_at",
+        "parcel_id",
+        "photo_id",
+        "reason_code",
+        "reason_note",
+      ],
+    },
   },
   // GH-26 R1 (0028): declare_loss inserts, validate_loss sets the two validation columns; no other login touches the table.
   "core.loss_declarations": {
@@ -1107,7 +1134,9 @@ const ORDER_WRITER: Record<string, Rights> = {
     },
   },
   // INV3 (0067): the readers of the balance also read the invoices (R605: the fee part of an invoice's amount due), as themselves.
-  "gestion.invoices": { c: { SELECT: ["company_id", "customer_id", "due_millimes", "id"] } },
+  "gestion.invoices": {
+    c: { SELECT: ["company_id", "customer_id", "due_millimes", "id", "source_order_id"] },
+  },
   "gestion.invoice_lines": { c: { SELECT: ["invoice_id", "kind", "net_millimes", "parcel_id"] } },
   "core.status_events": {
     c: {
@@ -1178,6 +1207,7 @@ const ORDER_WRITER: Record<string, Rights> = {
         "mission_offer_seconds",
         "mission_refusals_alert",
         "return_fee_millimes", // INV4 (0069): the snapshot of the order and the hand-back
+        "travel_fee_millimes", // BOR5 (0094)
       ],
     },
   },
@@ -1280,12 +1310,22 @@ const SETTING_COLUMNS = [
 ].sort();
 const INVOICE_WRITER: Record<string, Rights> = {
   // INV3: the caller's stored role (RV-19), its row locked FOR SHARE (UPDATE on one harmless column, the policy's CHECK is false)
-  "core.accounts": { c: { SELECT: ["full_name", "id", "role", "status"], UPDATE: ["updated_at"] } },
+  // BOR7 (0095): the customer records read the kind, the date and the phone (the search).
+  "core.accounts": {
+    c: {
+      SELECT: ["created_at", "full_name", "id", "kind", "phone_e164", "role", "status"],
+      UPDATE: ["updated_at"],
+    },
+  },
   "core.addresses": { c: { SELECT: ["id", "line"] } },
   "core.companies": {
-    c: { SELECT: ["billing_address_id", "id", "legal_name", "status", "tax_number"] },
+    c: {
+      SELECT: ["billing_address_id", "created_at", "id", "legal_name", "status", "tax_number"],
+    },
   },
-  "core.company_members": { c: { SELECT: ["account_id", "company_id", "created_at"] } },
+  "core.company_members": {
+    c: { SELECT: ["account_id", "company_id", "created_at", "removed_at"] },
+  },
   // ADM2 (0083): the price grid definers insert, approve by column (the guard allows that one step) and read the rows, zones and services.
   "core.price_lists": {
     t: ["INSERT", "SELECT"],
@@ -1336,7 +1376,12 @@ const INVOICE_WRITER: Record<string, Rights> = {
   "core.mission_failures": { c: { SELECT: ["id", "occurred_at", "parcel_id", "reason_code"] } },
   // MER4 (0075): a payout takes the delivered parcels and writes their barcode on its statement.
   "core.parcels": { c: { SELECT: ["barcode", "id", "order_id", "position", "status"] } },
-  "core.return_charges": { c: { SELECT: ["amount_millimes", "order_id", "parcel_id"] } },
+  "core.return_charges": {
+    c: { SELECT: ["account_id", "amount_millimes", "order_id", "parcel_id", "settled_at"] }, // BOR7: the return balance
+  },
+  // BOR5 (0094): the invoice of an order waits for the pending travel fees, then bills the charged ones.
+  "core.missions": { c: { SELECT: ["end_reason", "id", "kind", "order_id"] } },
+  "core.pickup_fees": { t: ["SELECT"] },
   // BOR3 (0091): the claim a credit note compensates.
   "core.tickets": {
     c: { SELECT: ["category", "first_closed_at", "id", "order_id", "ref", "status"] },

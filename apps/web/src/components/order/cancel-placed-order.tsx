@@ -44,7 +44,10 @@ export function CancelPlacedOrder({
   const t = useTranslations("orders.cancel");
   const locale = useLocale();
   const [open, setOpen] = useState(false);
-  const [shown, setShown] = useState<CancellableOffer>({ option: "free" });
+  const [shown, setShown] = useState<CancellableOffer>({
+    option: "free",
+    travelFeesMillimes: null,
+  });
   const [changed, setChanged] = useState(false);
   // The last `feeRequired` offer, and the page read it replaced: a newer page read wins over it.
   const [refused, setRefused] = useState<{ read: CancelOffer; offer: CancellableOffer } | null>(
@@ -120,13 +123,25 @@ export function CancelPlacedOrder({
     }
   }
 
+  // The cancellation fee line, then the travel fees of the failed pickups, apart from it (R505, T43).
   function offerLine() {
-    if (shown.option === "free") return t("free");
-    const { option, feeMillimes } = shown;
-    // No amount to name: say that a fee may apply and who decides (the canceled order's wording).
-    if (feeMillimes === null) return t("canceled.backOfficeDecides");
-    return t.rich(option, { fee: () => <Money millimes={feeMillimes} /> });
+    // "Free" only speaks of the cancellation fee once travel fees may be left to pay.
+    if (shown.option === "free")
+      return shown.travelFeesMillimes === 0 ? t("free") : t("freeApartFromTravel");
+    // Who decides is GOFAST: no cancellation amount, only the travel fees below.
+    if (shown.option === "mayHaveFee") return t("mayHaveFee");
+    const { feeMillimes } = shown;
+    return t.rich("withFee", { fee: () => <Money millimes={feeMillimes} /> });
   }
+
+  function travelLine() {
+    const fees = shown.travelFeesMillimes;
+    // Unknown: said without an amount. With `mayHaveFee` the line above says it already.
+    if (fees === null) return shown.option === "mayHaveFee" ? null : t("travelUnknown");
+    if (fees === 0) return null;
+    return t.rich("travelFees", { fee: () => <Money millimes={fees} /> });
+  }
+  const travel = travelLine();
 
   return (
     <>
@@ -164,6 +179,7 @@ export function CancelPlacedOrder({
         <div className="flex flex-col gap-2">
           {changed ? <p className="font-semibold text-ink">{t("changed")}</p> : null}
           <p>{offerLine()}</p>
+          {travel ? <p>{travel}</p> : null}
         </div>
       </Dialog>
     </>
@@ -173,18 +189,35 @@ export function CancelPlacedOrder({
 /** What a canceled order says: the title, and the fee line the cancel recorded (none, applies, backOfficeDecides). */
 export function CanceledNotice({ cancel }: { cancel: CancelRecord | null }) {
   const t = useTranslations("orders.cancel");
-  const line = () => {
-    if (!cancel) return null; // not expected: the server stores the record with every cancel
-    if (cancel.fee !== "applies") return t(`canceled.${cancel.fee}`);
-    const { feeMillimes } = cancel;
-    return t.rich("canceled.applies", { fee: () => <Money millimes={feeMillimes} /> });
+  // not expected to be null: the server stores the record with every cancel
+  const feeLine = () => {
+    if (!cancel) return null;
+    if (cancel.fee === "applies") {
+      const { feeMillimes } = cancel;
+      return t.rich("canceled.applies", { fee: () => <Money millimes={feeMillimes} /> });
+    }
+    if (cancel.travelFeesMillimes === 0) return t("canceled.none");
+    if (cancel.fee === "none") return t("canceled.noneApartFromTravel");
+    // The travel line below says it with the amount.
+    return cancel.travelFeesMillimes === null ? t("canceled.backOfficeDecides") : null;
   };
+  // R505, T43: the fees of the failed pickups are billed apart from the cancellation fee.
+  const travelLine = () => {
+    if (!cancel || cancel.travelFeesMillimes === 0) return null;
+    const { travelFeesMillimes } = cancel;
+    if (travelFeesMillimes === null)
+      return cancel.fee === "backOfficeDecides" ? null : t("travelUnknown");
+    return t.rich("canceled.travelFees", { fee: () => <Money millimes={travelFeesMillimes} /> });
+  };
+  const lines = [feeLine(), travelLine()].filter((line) => line !== null);
   return (
     <Alert tone="info">
       <span className="flex flex-col gap-1">
         <b>{t("canceled.title")}</b>
         {/* One element: rich text is several nodes, and each would be its own flex item (S4). */}
-        <span>{line()}</span>
+        {lines.map((line, i) => (
+          <span key={i}>{line}</span>
+        ))}
       </span>
     </Alert>
   );

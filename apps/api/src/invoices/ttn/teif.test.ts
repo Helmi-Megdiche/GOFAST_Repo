@@ -111,6 +111,16 @@ describe("FIN-03 TEIF: the file of an invoice", () => {
   });
 });
 
+describe("T43 R505 TEIF: the travel fee", () => {
+  it("is a line of its own, never the freight", () => {
+    const line = { ...base.lines[0]!, kind: "travelFee" as const, netMillimes: 5000 };
+    const xml = buildTeif({ ...base, lines: [base.lines[0]!, line] }, seller);
+    expect(xml).toContain(
+      `<LinNumber>2</LinNumber><ItemIdentifier>${line.trackingNumber} travelFee`,
+    );
+  });
+});
+
 describe("FIN-03 TEIF: amounts and dates", () => {
   it("dinars writes millimes with 3 decimals by integer math", () => {
     expect(dinars(48500)).toBe("48.500");

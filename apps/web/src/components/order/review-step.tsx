@@ -14,6 +14,7 @@ import { now } from "@/lib/order/clock";
 import {
   NEW_ATTEMPT_FEE_MILLIMES,
   RETURN_FEE_MILLIMES,
+  FAILED_PICKUP_FEE_MILLIMES,
   type PaymentCode,
   isQuoteValid,
   msLeft,
@@ -386,6 +387,9 @@ function Review({
     );
   const retryFee = api ? (catalog?.retryFeeMillimes ?? null) : NEW_ATTEMPT_FEE_MILLIMES;
   const returnFee = api ? (catalog?.returnFeeMillimes ?? null) : RETURN_FEE_MILLIMES;
+  const failedPickupFee = api
+    ? (catalog?.failedPickupFeeMillimes ?? null)
+    : FAILED_PICKUP_FEE_MILLIMES;
   const minutesLeft = Math.ceil(left / 60_000);
   const clock = `${String(Math.floor(left / 60_000)).padStart(2, "0")}:${String(Math.floor((left % 60_000) / 1000)).padStart(2, "0")}`;
 
@@ -512,6 +516,8 @@ function Review({
                 { term: t("attempts.newAttempt"), value: feeText(retryFee, true) },
                 // The mock shows its return fee as an amount; an API return fee of 0 is "free".
                 { term: t("attempts.return"), value: feeText(returnFee, api) },
+                // R505, T43: announced here, decided by the back-office after a failed pickup.
+                { term: t("attempts.failedPickup"), value: feeText(failedPickupFee, api) },
               ]}
             />
           ) : null}

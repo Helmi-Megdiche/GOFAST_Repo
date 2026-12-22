@@ -293,6 +293,8 @@ export type StaffFilters = {
   service?: string[];
   zone?: string;
   driverId?: string;
+  /** BOR7 (DR03): the company or the private customer that owns the orders. */
+  customerRecordId?: string;
   unassigned?: boolean;
   late?: boolean;
   at: Date;
@@ -315,17 +317,18 @@ export type ListInput = Omit<ListQuery, "staff"> & {
   service?: string[];
   zone?: string;
   driver_id?: string;
+  customer_record_id?: string;
   unassigned?: boolean;
   late?: boolean;
 };
 
 /**
  * #181: a guest order's plan: no actor yet (the light account is found or made inside the transaction). `autoConfirmFor`
- * gets whether THIS order made the account (R209: a new light account is not verified before its own order).
+ * gets whether the phone was proved BEFORE this order (R209: false for an account this order makes, or that staff made).
  */
 export type GuestPlan = Omit<OrderPlan, "actor" | "autoConfirm" | "markPhoneVerified"> & {
   guest: { phone: string; name: string; locale: Locale };
-  autoConfirmFor: (created: boolean) => (facts: LockedOrder) => boolean;
+  autoConfirmFor: (verifiedBefore: boolean) => (facts: LockedOrder) => boolean;
 };
 
 /** A 23505 on the idempotency scope: the same order was created by another call of the same key. */
@@ -905,13 +908,13 @@ export class OrdersService {
     if (!(await this.d.checks.consume(proofId, body.sender.phone, "order")))
       throw refuse("phone_check_id", "invalid");
     // B2: the light account and the order in ONE transaction. The checks above ran with this `at` and this quote: the write
-    // does not run them again (RV-22). A light account made by THIS order was not verified before it (R209: no
-    // self-confirmation); one made by an earlier order was.
+    // does not run them again (RV-22). A light account made by THIS order, or made by staff (BOR7), was not verified
+    // before it (R209: no self-confirmation); one that ordered before was.
     const plan: GuestPlan = {
       ...this.basePlan(body, ctx.scope, at, quote, codMillimes),
       returnFeeApplies: true,
       guest: { phone: body.sender.phone, name: body.sender.name, locale: ctx.locale },
-      autoConfirmFor: (created) => this.autoConfirmWith(!created),
+      autoConfirmFor: (verifiedBefore) => this.autoConfirmWith(verifiedBefore),
     };
     try {
       const done = await port.insertGuest(plan);
@@ -931,8 +934,25 @@ export class OrdersService {
   // ---- GET /v1/orders, GET /v1/orders/{id} ------------------------------------------------------------------
 
   async list(actor: Actor, input: ListInput): Promise<OrderListOut> {
-    const { q: text, service, zone, driver_id: driverId, unassigned, late, ...rest } = input;
-    const sent = staffOnlyFields({ q: text, service, zone, driver_id: driverId, unassigned, late });
+    const {
+      q: text,
+      service,
+      zone,
+      driver_id: driverId,
+      customer_record_id: customerRecordId,
+      unassigned,
+      late,
+      ...rest
+    } = input;
+    const sent = staffOnlyFields({
+      q: text,
+      service,
+      zone,
+      driver_id: driverId,
+      customer_record_id: customerRecordId,
+      unassigned,
+      late,
+    });
     // BO-03, DR04: the staff filters are for staff. A customer or a merchant who sends one is refused, `false` included.
     if (!isStaffRole(actor.role) && sent.length > 0)
       throw new ApiError(
@@ -947,7 +967,16 @@ export class OrdersService {
       const search = text === undefined ? undefined : parseSearch(text);
       // Nothing can answer this `q` (1 or 2 characters, no tracking prefix): an empty page, as the contract says, not a 400.
       if (search && isEmptySearch(search)) return { items: [], next_cursor: null };
-      q.staff = { search, service, zone, driverId, unassigned, late, at: this.now() };
+      q.staff = {
+        search,
+        service,
+        zone,
+        driverId,
+        customerRecordId,
+        unassigned,
+        late,
+        at: this.now(),
+      };
     }
     // RV-22: a date the database cannot read (year 0000) is a 400 here, not a 500 from the cast.
     const bad = (["from", "to"] as const).filter(
