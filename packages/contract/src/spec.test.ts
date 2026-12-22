@@ -4237,7 +4237,14 @@ describe("ADM5: the staff accounts, their roles and the invitation (DR33, DR34, 
     const text = (id: string) => String(op(id).description).replace(/\s+/g, " ");
     expect(text("createStaffUser")).toContain("no e-mail leaves");
     expect(text("updateStaffUser")).toContain(
-      "is never opened with one, before management approves",
+      "no account is ever opened with one, before management approves",
+    );
+    // Who can approve is an `active` account: one that waits or is disabled does not count, one enrolled by the operator does.
+    expect(text("createStaffUser")).toContain(
+      "while no `management` account is `active` or `invited`",
+    );
+    expect(text("updateStaffUser")).toContain(
+      "the only `management` account whose status is `active`",
     );
     for (const status of ["active", "invited", "awaiting_approval", "disabled"])
       expect(text("updateStaffUser"), status).toContain(`\`${status}\``);
