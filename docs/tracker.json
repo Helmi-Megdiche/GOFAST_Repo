@@ -220,7 +220,7 @@
    "note": "#275"
   },
   "BO-13": {
-   "state": "todo",
+   "state": "partial",
    "name": "Zones, prices, extra fees"
   },
   "BO-17": {
@@ -312,7 +312,7 @@
    "note": "Generic CSV until the accountant's software is known"
   },
   "GES-01": {
-   "state": "todo",
+   "state": "partial",
    "name": "Versioned contracts and price grids"
   },
   "GES-04": {
@@ -798,8 +798,11 @@
    "id": "ADM2",
    "group": "admin",
    "title": "Price grids with effective date, general and per contract, approved by a second person",
-   "state": "todo",
-   "prs": []
+   "state": "done",
+   "prs": [
+    401,
+    406
+   ]
   },
   {
    "id": "ADM3",
@@ -827,7 +830,7 @@
    "group": "admin",
    "title": "Zones: edit and draw",
    "state": "todo",
-   "prs": []
+   "prs": [404]
   },
   {
    "id": "ADM7",

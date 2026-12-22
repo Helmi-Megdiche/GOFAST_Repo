@@ -386,7 +386,8 @@ describe("R104: the table itself (guard trigger, RLS)", () => {
       "delete from core.contracts where id = $1",
     ])
       await expect(q(sql, [id]), sql).rejects.toThrow(/R104|violates/);
-    await expect(q("truncate core.contracts")).rejects.toThrow(/R104/);
+    // the foreign key of the price grids (0083) refuses it before the guard does
+    await expect(q("truncate core.contracts")).rejects.toThrow(/R104|foreign key/);
     // born draft only; two approved for one company never.
     await expect(
       q(

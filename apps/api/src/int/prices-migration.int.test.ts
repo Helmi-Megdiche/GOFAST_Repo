@@ -40,7 +40,8 @@ describe("R206_T52 0008 on a database that already has prices", () => {
   it("dates the old rows 6 Nov 2026 and turns the full packaging prices into the +2000 supplement", async () => {
     const rows = (
       await q(
-        `select service_code, with_packaging, millimes::int as millimes, valid_from::text as valid_from from core.prices
+        `select service_code, with_packaging, millimes::int as millimes, l.valid_from::text as valid_from
+           from core.prices p join core.price_lists l on l.id = p.price_list_id
           order by service_code, with_packaging`,
       )
     ).rows;
@@ -55,16 +56,25 @@ describe("R206_T52 0008 on a database that already has prices", () => {
     for (const r of rows)
       expect(new Date(r.valid_from).toISOString(), r.service_code).toBe("2026-11-06T00:00:00.000Z");
   });
-  it("has one row per version key even with a null zone, and a new row must say its valid_from", async () => {
-    await expect(
-      q(
-        "insert into core.prices (service_code, with_packaging, millimes, zone_id, valid_from) values ('standard', false, 1, null, '2026-11-06T00:00:00Z')",
-      ),
-    ).rejects.toThrow(/unique|duplicate/);
+  it("has one row per grid key even with a null zone, and a row belongs to a draft grid", async () => {
     await expect(
       q(
         "insert into core.prices (service_code, with_packaging, millimes) values ('standard', false, 1)",
       ),
-    ).rejects.toThrow(/valid_from/);
+    ).rejects.toThrow(/never change/);
+    const author = (
+      await q("insert into core.accounts (kind, role) values ('staff', 'operations') returning id")
+    ).rows[0].id as string;
+    const insert = () =>
+      q(
+        `insert into core.prices (price_list_id, service_code, with_packaging, millimes, zone_id)
+           select id, 'standard', false, 1, null from core.price_lists where version = 2`,
+      );
+    await q(
+      "insert into core.price_lists (version, effective_on, created_by) values (2, '2027-01-01', $1)",
+      [author],
+    );
+    await insert();
+    await expect(insert()).rejects.toThrow(/unique|duplicate/);
   });
 });

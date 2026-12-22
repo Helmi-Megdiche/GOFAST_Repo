@@ -120,6 +120,7 @@ function build(
     lines: [],
     totalMillimes: opts.priced ?? 6000,
     priceListValidFrom: new Date("2026-11-06T00:00:00.000Z"),
+    listId: null,
   }));
   const service = new OrdersService({
     port,

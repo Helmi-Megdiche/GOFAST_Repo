@@ -44,6 +44,7 @@ import {
   type RecipientLinkWrite,
   type TrackingOut,
 } from "./orders.service.ts";
+import { TIMED_CURSOR } from "../http/cursor.ts";
 import { ORDER_EMAIL_TOPIC } from "./order-email.ts";
 
 type Raw = Record<string, unknown>;
@@ -495,7 +496,7 @@ export class OrdersRepo implements OrdersPort {
           const r = await tx.execute(
             sql`insert into core.orders (tracking_number, owner_account_id, owner_company_id, created_by, idempotency_scope,
                   service, payment_mode, freight_payer, recipient_locale, total_millimes, pickup_address_id, recipient_id,
-                  quote_id, lines, null_lines, price_list_valid_from, departure_zone_id, arrival_zone_id, address_unconfirmed,
+                  quote_id, lines, null_lines, price_list_valid_from, price_list_id, departure_zone_id, arrival_zone_id, address_unconfirmed,
                   sender_name, sender_phone, pickup_slot_start, pickup_slot_end, delivery_slot_start, delivery_slot_end,
                   delivery_instructions, content, fragile, packaging, declared_value_millimes, freight_payer_accepted,
                   terms_accepted_at, idempotency_body_hash)
@@ -506,7 +507,7 @@ export class OrdersRepo implements OrdersPort {
                     plan.nullLines.map((k) => sql`${k}`),
                     sql`, `,
                   )}${sql.raw("]::text[]")},
-                  ${quote.priceListValidFrom.toISOString()}::timestamptz, ${quote.departureZoneId}::uuid, ${quote.arrivalZoneId}::uuid,
+                  ${quote.priceListValidFrom.toISOString()}::timestamptz, ${quote.priceListId}::uuid, ${quote.departureZoneId}::uuid, ${quote.arrivalZoneId}::uuid,
                   ${plan.addressUnconfirmed}, ${body.sender.name}, ${body.sender.phone},
                   ${body.sender.slot.start_at}::timestamptz, ${body.sender.slot.end_at}::timestamptz,
                   ${delivery ? sql`${delivery.start_at}::timestamptz` : sql`null`}, ${delivery ? sql`${delivery.end_at}::timestamptz` : sql`null`},
@@ -766,9 +767,7 @@ export class OrdersRepo implements OrdersPort {
     if (q.tracking) conds.push(sql`o.tracking_number = ${q.tracking}`);
     if (q.staff) conds.push(...staffConditions(q.staff));
     if (q.cursor) {
-      const m = /^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{6}Z)\|([0-9a-f-]{36})$/.exec(
-        Buffer.from(q.cursor, "base64url").toString("utf8"),
-      );
+      const m = TIMED_CURSOR.exec(Buffer.from(q.cursor, "base64url").toString("utf8"));
       if (!m || !isStorableTimestamp(m[1]!)) return "badCursor"; // a pattern is not a date: 2026-13-45 or year 0000 would be a 500 from the cast
       conds.push(sql`(o.created_at, o.id) < (${m[1]}::timestamptz, ${m[2]}::uuid)`);
     }
@@ -922,7 +921,8 @@ export class OrdersRepo implements OrdersPort {
         if (!this.priceService) throw new Error("OrdersRepo.edit needs the pricing service");
         const plan = await decide(
           await this.readEditable(tx, id),
-          this.priceService.inTx(tx as never),
+          // R206: an edit re-prices on the grid the order was priced on.
+          this.priceService.inTx(tx as never, id),
           async (amount, at) => creditRefusal(tx, await this.companyOf(tx, id), amount, at),
         );
         if (plan.write) await this.writeEdit(tx, actor, id, plan.write);
@@ -967,7 +967,7 @@ export class OrdersRepo implements OrdersPort {
       packaging: o.packaging,
       declared_value_millimes: o.declaredValueMillimes,
     };
-    // A price input changed: the new lines and total, on the grid of the creation day (R206). Otherwise they stay as stored.
+    // A price input changed: the new lines and total, on the order's own grid (R206). Otherwise they stay as stored.
     const price = o.price
       ? {
           total_millimes: w.totalMillimes,

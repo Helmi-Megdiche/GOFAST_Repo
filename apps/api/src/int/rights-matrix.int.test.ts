@@ -1342,6 +1342,55 @@ const DEFS: Record<string, Def> = {
       };
     },
   },
+  listPriceLists: {
+    success: 200,
+    prepare: async () => ({ method: "GET", url: "/v1/price-lists" }),
+  },
+  createPriceList: {
+    success: 201,
+    prepare: async () => {
+      const count = async () =>
+        String((await q("select count(*) as n from core.price_lists")).rows[0].n);
+      return {
+        method: "POST",
+        url: "/v1/price-lists",
+        key: randomUUID(),
+        body: {
+          effective_on: "2099-01-01",
+          prices: [
+            { service: "standard", zone_id: null, base_millimes: 1, packaging_millimes: null },
+          ],
+        },
+        snapshot: count,
+      };
+    },
+  },
+  approvePriceList: {
+    success: 200,
+    prepare: async (actor) => {
+      // Never the author (CC4): the draft is someone else's.
+      const author = (
+        await q(
+          "insert into core.accounts (kind, role, full_name) values ('staff', 'operations', 'Grille Matrice') returning id",
+        )
+      ).rows[0].id as string;
+      expect(author).not.toBe(actor.id);
+      const id = (
+        await q(
+          `insert into core.price_lists (version, effective_on, created_by)
+             select coalesce(max(version), 0) + 1, '2099-01-01', $1 from core.price_lists where contract_id is null returning id`,
+          [author],
+        )
+      ).rows[0].id as string;
+      return {
+        method: "POST",
+        url: `/v1/price-lists/${id}/approve`,
+        key: randomUUID(),
+        snapshot: async () =>
+          (await q("select status from core.price_lists where id = $1", [id])).rows[0].status,
+      };
+    },
+  },
   listTickets: { success: 200, prepare: async () => ({ method: "GET", url: "/v1/tickets" }) },
   getTicket: {
     success: 200,

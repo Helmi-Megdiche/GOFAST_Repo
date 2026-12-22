@@ -11,6 +11,7 @@ import type {
   CreditNoteOut,
   CreditNotesPort,
 } from "./credit-notes.service.ts";
+import { TIMED_CURSOR } from "../http/cursor.ts";
 
 type Raw = Record<string, unknown>;
 
@@ -43,9 +44,6 @@ export const creditNoteErrorOf = (error: unknown): ApiError | undefined => {
 };
 
 const iso = (v: unknown): string | null => (v == null ? null : new Date(v as string).toISOString());
-
-/** `proposed_at|id`, the timestamp with microseconds in UTC so no precision is lost. */
-const CURSOR = /^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{6}Z)\|([0-9a-f-]{36})$/;
 
 const COLUMNS = sql`c.id, c.number, c.status, c.invoice_id, i.number as invoice_number, c.total_millimes, c.reason,
                  c.proposed_by, c.proposed_at, c.approved_by, c.approved_at, c.issued_by, c.issued_at`;
@@ -117,7 +115,7 @@ export class CreditNotesRepo implements CreditNotesPort {
         )})`,
       );
     if (q.cursor) {
-      const m = CURSOR.exec(Buffer.from(q.cursor, "base64url").toString("utf8"));
+      const m = TIMED_CURSOR.exec(Buffer.from(q.cursor, "base64url").toString("utf8"));
       if (!m || !isStorableTimestamp(m[1]!)) return "badCursor";
       conds.push(sql`(c.proposed_at, c.id) < (${m[1]}::timestamptz, ${m[2]}::uuid)`);
     }

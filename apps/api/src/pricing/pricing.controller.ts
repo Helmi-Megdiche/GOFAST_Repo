@@ -23,7 +23,7 @@ export class PricingController {
   ) {}
 
   /**
-   * GH-161 point 5: the two lookup routes are public, so the guard reads no session. A signed-in caller is counted by account;
+   * GH-161 point 5: these routes are public, so the guard reads no session. A signed-in caller is counted by account and priced on its grid;
    * if the session store fails the caller is counted by address, and the route still answers.
    */
   private async ctxOf(req: FastifyRequest): Promise<Ctx> {
@@ -33,7 +33,7 @@ export class PricingController {
         cookies: (req.cookies ?? {}) as Record<string, string | undefined>,
         bearer: null,
       });
-      return actor ? { ...ctx, accountId: actor.accountId } : ctx;
+      return actor ? { ...ctx, accountId: actor.accountId, actor } : ctx;
     } catch {
       return ctx;
     }
@@ -42,8 +42,9 @@ export class PricingController {
   @Get("services")
   @HttpCode(200)
   @Operation("listServices")
-  listServices(): Promise<CatalogOut> {
-    return this.pricing.listServices();
+  async listServices(@Req() req: FastifyRequest): Promise<CatalogOut> {
+    // R206: a signed-in merchant sees the services and prices of its grid.
+    return this.pricing.listServices((await this.ctxOf(req)).actor);
   }
 
   @Post("zone-checks")

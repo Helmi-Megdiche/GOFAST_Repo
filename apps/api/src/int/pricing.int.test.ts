@@ -6,6 +6,7 @@ import { createRedis, type Redis } from "../auth/redis.ts";
 import { Db } from "../db/index.ts";
 import { pricingOptions } from "../pricing/wiring.ts";
 import { startRedis, startTestDb, type TestDb } from "./harness.ts";
+import { addPriceList, removePriceLists } from "./price-grid.ts";
 
 let testDb: TestDb;
 let stopRedis: () => Promise<void>;
@@ -273,14 +274,18 @@ describe("POST /v1/quotes and GET /v1/quotes/{id}", () => {
       400,
     );
   });
-  it("R206_T52: a price that starts later does not apply early (read from core.prices)", async () => {
+  it("R206_T52: a price that starts later does not apply early (read from the grids)", async () => {
     clock = Date.parse("2026-11-20T10:00:00.000Z");
-    await q(
-      `insert into core.prices (service_code, with_packaging, millimes, zone_id, valid_from)
-       values ('standard', false, 11000, null, '2026-12-01T00:00:00Z'),
-              ('standard', false, 9000, $1, '2026-11-06T00:00:00Z')`,
-      [ZONES.bravo],
+    const now = await addPriceList(
+      q,
+      [{ service: "standard", millimes: 9000, zone: ZONES.bravo }],
+      {
+        validFrom: "2026-11-06T00:00:00Z",
+      },
     );
+    const later = await addPriceList(q, [{ service: "standard", millimes: 11000 }], {
+      validFrom: "2026-12-01T00:00:00Z",
+    });
     // arrival in Bravo: the zone row beats the default
     expect((await post("/v1/quotes", quoteBody())).json().total_millimes).toBe(9000);
     // arrival in Alpha: the default, and the later 11000 is not in force yet
@@ -289,5 +294,6 @@ describe("POST /v1/quotes and GET /v1/quotes/{id}", () => {
     clock = Date.parse("2026-12-01T00:00:00.000Z");
     expect((await post("/v1/quotes", toAlpha)).json().total_millimes).toBe(11000);
     clock = Date.parse("2026-11-20T10:00:00.000Z");
+    await removePriceLists(q, [now, later]);
   });
 });

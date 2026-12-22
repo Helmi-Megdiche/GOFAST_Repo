@@ -193,6 +193,7 @@ test("BO-04 DR04 an agent finds the customer, reads the price and creates the or
     declared_value_millimes: null,
     departure: { text: "Avenue Habib Bourguiba", landmark: "Près du café", zone_id: ZONE_LAC },
     arrival: { text: "Rue du Bardo 12", landmark: "", zone_id: ZONE_BARDO },
+    customer_id: CUSTOMER_ID,
   });
 
   // The terms are the customer's: the agent ticks them.

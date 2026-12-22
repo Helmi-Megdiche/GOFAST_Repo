@@ -15,6 +15,7 @@ import { mergeOptions, pricingOptions } from "../pricing/wiring.ts";
 import { asApp, codeOf } from "./cash-seed.ts";
 import { readyDriver } from "./driver-ready.ts";
 import { startRedis, startTestDb, type TestDb } from "./harness.ts";
+import { addPriceList, removePriceLists } from "./price-grid.ts";
 
 // BO-04 DR06: editOrder (PATCH /v1/orders/{id}) over HTTP, against a real database and Redis: the preview and the apply, the grid of the day the
 // order was created (R206), the replay, every refusal with nothing written, the rights of DR06, the audit entry (R805) and the SMS to a new
@@ -385,9 +386,7 @@ describe("BO-04 DR06 editOrder: preview, apply and replay", () => {
   it("DR06 editOrder: priced with the grid of the day the order was created (R206), the settings of today", async () => {
     const { id, staff } = await newOrder();
     const sameOnTheOldGrid = await quoteOf({ weights: [5000, 2000] });
-    await q(
-      `insert into core.prices (service_code, with_packaging, zone_id, millimes, valid_from) values ('standard', false, null, 99000, now())`,
-    );
+    const grid = await addPriceList(q, [{ service: "standard", millimes: 99000 }]);
     try {
       const today = await quoteOf({ weights: [5000, 2000] });
       expect(today.total_millimes).not.toBe(sameOnTheOldGrid.total_millimes); // the new grid is in force for a new quote
@@ -398,9 +397,7 @@ describe("BO-04 DR06 editOrder: preview, apply and replay", () => {
       expect(res.statusCode).toBe(200);
       expect(res.json().total_millimes).toBe(sameOnTheOldGrid.total_millimes);
     } finally {
-      await q(
-        "delete from core.prices where millimes = 99000 and service_code = 'standard' and zone_id is null",
-      );
+      await removePriceLists(q, [grid]);
     }
   });
 
@@ -469,9 +466,7 @@ describe("BO-04 DR06 editOrder: round 1 (contract of #333)", () => {
         )
       ).rows[0];
     const before = await stored();
-    await q(
-      `insert into core.prices (service_code, with_packaging, zone_id, millimes, valid_from) values ('standard', false, null, 99000, now())`,
-    );
+    const grid = await addPriceList(q, [{ service: "standard", millimes: 99000 }]);
     try {
       const body = {
         sender: { name: "Autre Nom" },
@@ -496,9 +491,7 @@ describe("BO-04 DR06 editOrder: round 1 (contract of #333)", () => {
       expect(done.json()).toMatchObject({ applied: true, total_millimes: total });
       expect(await stored()).toEqual(before);
     } finally {
-      await q(
-        "delete from core.prices where millimes = 99000 and service_code = 'standard' and zone_id is null",
-      );
+      await removePriceLists(q, [grid]);
     }
   });
 
@@ -697,6 +690,8 @@ describe("BO-04 DR06 editOrder: refusals, with nothing written", () => {
   });
 
   it("DR06 editOrder: slotInvalid on sender.slot and on service.slot", async () => {
+    // The order's own grid has a price for `scheduled` (R206: an edit re-prices on it, never on a grid added later).
+    await addPriceList(q, [{ service: "scheduled", millimes: 8000 }]);
     const { id, staff } = await newOrder();
     await refused(
       staff,
@@ -712,10 +707,7 @@ describe("BO-04 DR06 editOrder: refusals, with nothing written", () => {
       422,
       [{ name: "service.slot", reason: "slotInvalid" }],
     );
-    // a scheduled order with its window is accepted (the grid has a price for the service)
-    await q(
-      "insert into core.prices (service_code, with_packaging, zone_id, millimes, valid_from) values ('scheduled', false, null, 8000, '2026-11-07T00:00:00Z')",
-    );
+    // a scheduled order with its window is accepted
     const ok = await edit(staff, id, {
       accepted_total_millimes: null,
       service: { code: "scheduled", slot: window(30, 32) },

@@ -71,6 +71,7 @@ function build(
     lines: [{ kind: "base" as const, unit_millimes: 7000, count: 1, millimes: 7000 }],
     totalMillimes: opts.total ?? 7000,
     priceListValidFrom: new Date("2026-11-06T00:00:00.000Z"),
+    listId: null,
   }));
   const resolveAddress = vi.fn(async () => opts.resolve ?? { zoneId: "z9", pinned: true });
   const pricing: EditPricing = {
@@ -190,7 +191,6 @@ describe("DR06 editOrder: what changed, preview and replay", () => {
         departureZoneId: "z1",
         arrivalZoneId: "z2",
       }),
-      CREATED,
     );
   });
 
@@ -264,7 +264,6 @@ describe("DR06 editOrder: what changed, preview and replay", () => {
     expect(r).toMatchObject({ changed: ["recipient.address"], address_unconfirmed: true });
     expect(priceAt).toHaveBeenCalledWith(
       expect.objectContaining({ departureZoneId: "z1", arrivalZoneId: "z5" }),
-      CREATED,
     );
   });
 
