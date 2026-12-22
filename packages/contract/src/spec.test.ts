@@ -2037,9 +2037,11 @@ describe("GH-223 P1b dispatch queue, driver suggestions, driver profile, phone a
     expect(d).toMatch(/never stored/);
     expect(d).toMatch(/duty history/);
     expect(String(props("PositionBatchResult").ignored?.description)).toContain("never stored");
-    // no read route yet
+    // BOR1: the dispatch map is the only read, the latest point of a driver on duty
     expect(d).not.toContain("seen by staff only");
-    expect(d).toMatch(/no route to read positions/);
+    expect(d).toMatch(
+      /Only the latest point of a driver on duty is read back, by the dispatch map/,
+    );
     for (const f of ["lat", "lng", "accuracy_m"])
       expect(props("PositionSample")[f]?.type, f).toBe("number");
     expect(text(schemas.PositionBatch)).toContain("D9");
@@ -2069,9 +2071,11 @@ describe("GH-223 P1b dispatch queue, driver suggestions, driver profile, phone a
       .map((o) => o.id)
       .sort();
     expect(additions).toEqual([
+      "getDispatchMap",
       "getDriver",
       "getDriverProfile",
       "listDispatchDrivers",
+      "listDispatchZones",
       "listDrivers",
       "updateDriverProfile",
     ]);
@@ -3249,13 +3253,14 @@ describe("LIVE2: the events of the back office on /v1/live (BO-05, BO-06, R303, 
     created_at: "2026-12-18T19:00:00Z",
   };
 
-  it("the names sent today are the four of LIVE2 and the driver's of LIVE3, and each matches the name pattern of LiveEvent", () => {
+  it("the names sent today are the four of LIVE2, the driver's of LIVE3 and the map's of BOR1, and each matches the name pattern of LiveEvent", () => {
     expect(schemas.LiveEventName?.enum).toEqual([
       "order.status",
       "parcel.status",
       "mission.status",
       "alert.created",
       "driver.mission",
+      "driver.position",
     ]);
     for (const n of schemas.LiveEventName?.enum as string[])
       expect(n).toMatch(/^[a-z][a-z_]*(\.[a-z][a-z_]*)+$/);
@@ -3884,5 +3889,55 @@ describe("ADM1 R805 DR35 T49: the audit log", () => {
     expect(schemas.AuditIntegrity?.required).toEqual(
       expect.arrayContaining(["status", "altered", "missing", "broken_links", "head"]),
     );
+  });
+});
+
+describe("BOR1 BO-02 DR07: the dispatch map", () => {
+  const op = (id: string) => operations.find((o) => o.id === id)!.op;
+  const check = (name: string, body: unknown) => {
+    const ajv = new Ajv2020({ strict: false, allErrors: true });
+    (addFormatsModule as unknown as (a: Ajv2020) => void)(ajv);
+    ajv.addSchema({ $id: "spec", components: { schemas } });
+    const validate = ajv.getSchema(`spec#/components/schemas/${name}`)!;
+    return validate(body) ? [] : (validate.errors ?? []);
+  };
+  const ID = "5f0c2d7e-1b2a-4c3d-8e9f-0a1b2c3d4e5f";
+  const position = {
+    lat: 36.8,
+    lng: 10.18,
+    accuracy_m: 12,
+    at: "2026-12-22T09:00:00Z",
+    source: "phone",
+    lost: false,
+  };
+  const driver = { driver_id: ID, name: "Sami", vehicle_kind: "moto", state: "onRun", position };
+
+  it("DR07: the roles of the queue read the map and its outlines, nobody else", () => {
+    const queue = [...(op("listDispatchQueue")["x-roles"] as string[])].sort();
+    for (const id of ["getDispatchMap", "listDispatchZones"])
+      expect([...(op(id)["x-roles"] as string[])].sort(), id).toEqual(queue);
+  });
+
+  it("DR19: a driver of the map has no phone, and a ride names no customer (closed objects)", () => {
+    expect(check("MapDriver", driver)).toEqual([]);
+    expect(check("MapDriver", { ...driver, position: null, vehicle_kind: null })).toEqual([]);
+    expect(check("MapDriver", { ...driver, phone: "+21620123456" }).length).toBeGreaterThan(0);
+    const keys = Object.keys((schemas.MapRide as { properties: object }).properties);
+    expect(keys.filter((k) => /phone|recipient|sender|address/.test(k))).toEqual([]);
+  });
+
+  it("R305: the answer gives the delay after which a position is lost, so the screen marks it with no event", () => {
+    const map = { at: position.at, lost_after_seconds: 300, drivers: [driver], rides: [] };
+    expect(check("DispatchMap", map)).toEqual([]);
+    expect(check("DispatchMap", { ...map, lost_after_seconds: undefined }).length).toBeGreaterThan(
+      0,
+    );
+  });
+
+  it("D9: driver.position says who moved, never where", () => {
+    expect(check("LiveDriverPosition", { driver_id: ID, on_duty: true })).toEqual([]);
+    expect(
+      check("LiveDriverPosition", { driver_id: ID, on_duty: true, lat: 36.8, lng: 10.18 }).length,
+    ).toBeGreaterThan(0);
   });
 });

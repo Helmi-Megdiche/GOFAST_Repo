@@ -353,8 +353,7 @@
   },
   {
    "id": "borest",
-   "title": "Back-office rest",
-   "unsplit": "BO-02 map, BO-10, BO-12, full BO-08 and BO-09, BO-17, GES-04"
+   "title": "Back-office rest"
   },
   {
    "id": "clientextras",
@@ -853,6 +852,76 @@
    "prs": [
     394
    ]
+  },
+  {
+   "id": "BOR1",
+   "group": "borest",
+   "title": "Live map of drivers and rides (BO-02)",
+   "state": "todo",
+   "prs": []
+  },
+  {
+   "id": "BOR2",
+   "group": "borest",
+   "title": "Claims for staff, API: queue, priority, thread, internal notes, templates, archiving",
+   "state": "todo",
+   "prs": []
+  },
+  {
+   "id": "BOR3",
+   "group": "borest",
+   "title": "Claims screens A15 and A16, with the credit note proposal",
+   "state": "todo",
+   "prs": []
+  },
+  {
+   "id": "BOR4",
+   "group": "borest",
+   "title": "Alert when an order waits too long for its confirmation, sooner for Express",
+   "state": "todo",
+   "prs": []
+  },
+  {
+   "id": "BOR5",
+   "group": "borest",
+   "title": "Fee of an impossible pickup, and all fees applied as announced",
+   "state": "todo",
+   "prs": []
+  },
+  {
+   "id": "BOR6",
+   "group": "borest",
+   "title": "Parcels and returns screen A08: scan, weight, moves, depot, return decisions",
+   "state": "todo",
+   "prs": []
+  },
+  {
+   "id": "BOR7",
+   "group": "borest",
+   "title": "Customers: list A10 and record A11 with addresses and history, create and edit",
+   "state": "todo",
+   "prs": []
+  },
+  {
+   "id": "BOR8",
+   "group": "borest",
+   "title": "Customers: suspension with a reason",
+   "state": "todo",
+   "prs": []
+  },
+  {
+   "id": "BOR9",
+   "group": "borest",
+   "title": "Orders report on screen with its CSV export (A29)",
+   "state": "todo",
+   "prs": []
+  },
+  {
+   "id": "BOR10",
+   "group": "borest",
+   "title": "Basic indicators: volumes, revenue, receivables, COD to pay out (A30)",
+   "state": "todo",
+   "prs": []
   },
   {
    "id": "SEO2",
