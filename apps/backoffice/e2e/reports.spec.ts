@@ -175,9 +175,7 @@ test("BO-17 DR32: the cashier gets no access, and the report is never asked", as
   expect(asked).toEqual([]);
 });
 
-test("BO-17: the figures, the zones without a name and the closed account are shown", async ({
-  page,
-}) => {
+test("BO-17: the figures, the zone and the customer without a name are shown", async ({ page }) => {
   await signIn(page, "operations");
   await page.goto(`/fr/rapports${PERIOD}`);
   await loaded(page);
@@ -185,7 +183,7 @@ test("BO-17: the figures, the zones without a name and the closed account are sh
   await expect(main(page).getByText("Chiffres lus le")).toContainText("10 h 30");
   await expect(page.getByRole("table", { name: "Par statut" }).locator("tbody tr")).toHaveCount(11);
   await expect(page.getByRole("table", { name: "Par zone" })).toContainText("Zone non renseignée");
-  await expect(page.getByRole("table", { name: "Par client" })).toContainText("Compte fermé");
+  await expect(page.getByRole("table", { name: "Par client" })).toContainText("Nom non renseigné");
   await page.getByRole("button", { name: "Tout afficher" }).click();
   await expect(page.getByRole("table", { name: "Par client" })).toContainText("Autres clients (2)");
   await expect(page.getByRole("button", { name: "Tout afficher" })).toHaveCount(0);

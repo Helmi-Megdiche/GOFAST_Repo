@@ -4701,6 +4701,7 @@
         "person": "Particulier"
       },
       "noZone": "Zone non renseignée",
+      "noName": "Nom non renseigné",
       "others": "Autres clients ({count})",
       "showAll": "Tout afficher",
       "csv": {

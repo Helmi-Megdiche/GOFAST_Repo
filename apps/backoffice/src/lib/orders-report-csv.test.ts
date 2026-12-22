@@ -9,7 +9,7 @@ const rowLabels: ReportLabels = {
   status: (s) => s,
   service: (s) => s,
   noZone: "Zone non renseignée",
-  closedName: "Compte fermé",
+  noName: "Nom non renseigné",
   others: (n) => `Autres clients (${n})`,
 };
 const csvLabels: ReportCsvLabels = {
@@ -49,13 +49,18 @@ describe("BO-17 T31 the CSV of the orders report", () => {
     const all = lines();
     expect(all).toContain("2026-12-01,2026-12-22,client,'=1+1,4,50.0%");
     expect(all).toContain('2026-12-01,2026-12-22,client,"Ben Ali, Sami",2,25.0%');
-    expect(all).toContain("2026-12-01,2026-12-22,client,Compte fermé,1,12.5%");
+    expect(all).toContain("2026-12-01,2026-12-22,client,Nom non renseigné,1,12.5%");
     expect(all).toContain("2026-12-01,2026-12-22,client,Autres clients (2),1,12.5%");
   });
   it("BO-17 a zero total leaves the share empty and keeps plain digits", () => {
     const all = lines({ ...REPORT, total: 0 });
     expect(all[1]).toBe("2026-12-01,2026-12-22,Total,Total,0,");
     expect(lines({ ...REPORT, total: 12345 })[1]).toContain(",12345,");
+  });
+  it("BO-17 an Arabic share has no invisible direction mark, so a spreadsheet reads it", () => {
+    const text = ordersReportCsv(REPORT, "ar", rowLabels, csvLabels);
+    expect(text).toContain('"100,0%"');
+    expect(text).not.toMatch(/[\u061C\u200E\u200F]/);
   });
   it("BO-17 the file is named after the period of the report", () => {
     expect(reportFileName(REPORT)).toBe("gofast-rapport-commandes-2026-12-01-2026-12-22.csv");

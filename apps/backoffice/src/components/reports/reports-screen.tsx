@@ -28,12 +28,12 @@ export function ReportsScreen() {
   const { answer, reload } = useRead<OrdersReportAnswer>(
     (client) =>
       urlFault
-        ? Promise.resolve({ status: "period", problem: urlFault.problem })
+        ? Promise.resolve({ status: "period", fault: urlFault })
         : fetchOrdersReport(client, from, to),
     `report:${key}`,
   );
   const readFault: PeriodFault | null =
-    urlFault ?? (answer?.status === "period" ? { field: "to", problem: answer.problem } : null);
+    urlFault ?? (answer?.status === "period" ? answer.fault : null);
 
   // The fields as typed. `fault` undefined follows the address and the API; null is cleared by an edit.
   const [draft, setDraft] = useState<{

@@ -2,13 +2,13 @@ import type { components } from "@fastgo/contract";
 import type { Locale } from "@fastgo/i18n";
 import { failureOf, type Failure } from "./answers";
 import type { ApiClient } from "./api";
-import type { PeriodProblem } from "./period";
+import type { PeriodFault } from "./period";
 
 // BO-17 (A29, T31): the orders report. The API sends counts; the lines and their shares are worked out here, once, for the screen and the CSV.
 
 export type OrdersReport = components["schemas"]["OrdersReport"];
 export type OrdersReportAnswer =
-  { status: "ok"; report: OrdersReport } | { status: "period"; problem: PeriodProblem } | Failure;
+  { status: "ok"; report: OrdersReport } | { status: "period"; fault: PeriodFault } | Failure;
 
 type ErrorBody = { error?: { fields?: { name?: string; reason?: string }[] } };
 
@@ -24,9 +24,17 @@ export async function fetchOrdersReport(
     });
     if (response.ok && data) return { status: "ok", report: data };
     if (response.status === 400) {
-      const field = (error as ErrorBody | undefined)?.error?.fields?.find((f) => f.name === "to");
-      if (field?.reason === "tooLong") return { status: "period", problem: "tooLong" };
-      if (field?.reason === "invalid") return { status: "period", problem: "order" };
+      const refused = (error as ErrorBody | undefined)?.error?.fields?.[0];
+      if (refused?.name === "from" || refused?.name === "to") {
+        const onTo = refused.name === "to";
+        const problem =
+          onTo && refused.reason === "tooLong"
+            ? "tooLong"
+            : onTo && refused.reason === "invalid"
+              ? "order"
+              : "badDate";
+        return { status: "period", fault: { field: refused.name, problem } };
+      }
     }
     return { status: failureOf(response.status) };
   } catch {
@@ -45,8 +53,8 @@ export type ReportLabels = {
   service: (service: Service) => string;
   /** A line with no zone recorded. */
   noZone: string;
-  /** A customer whose account is closed (name null). */
-  closedName: string;
+  /** A customer with no name: a closed account, or one opened without a name. */
+  noName: string;
   others: (customers: number) => string;
 };
 
@@ -94,7 +102,7 @@ export function reportRows(report: OrdersReport, locale: Locale, labels: ReportL
       row(z.zone_id ?? "none", zoneName(z, locale) ?? labels.noZone, z[side]),
     );
   const customer: CustomerRow[] = report.by_customer.map((c) => ({
-    ...row(c.customer_id, c.name ?? labels.closedName, c.orders),
+    ...row(c.customer_id, c.name ?? labels.noName, c.orders),
     kind: c.kind,
   }));
   const others = report.other_customers;

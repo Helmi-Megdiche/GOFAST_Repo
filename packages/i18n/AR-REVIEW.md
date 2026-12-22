@@ -2187,6 +2187,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.reports.kinds.person` | فرد | Particulier | [ ] |
 | `backoffice.reports.legend` | مفتاح الألوان | Légende | [ ] |
 | `backoffice.reports.loading` | جارٍ تحميل التقرير… | Chargement du rapport… | [ ] |
+| `backoffice.reports.noName` | اسم غير مسجّل | Nom non renseigné | [ ] |
 | `backoffice.reports.noZone` | منطقة غير مسجّلة | Zone non renseignée | [ ] |
 | `backoffice.reports.orders.subtitle` | الأعداد حسب الحالة والعرض والمنطقة والعميل | Volumes par statut, offre, zone et client | [ ] |
 | `backoffice.reports.orders.title` | الطلبات | Commandes | [ ] |

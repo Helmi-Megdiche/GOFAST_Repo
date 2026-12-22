@@ -8,7 +8,7 @@ const labels: ReportLabels = {
   status: (s) => `S:${s}`,
   service: (s) => `O:${s}`,
   noZone: "Zone non renseignée",
-  closedName: "Compte fermé",
+  noName: "Nom non renseigné",
   others: (n) => `Autres clients (${n})`,
 };
 const sum = (rows: { orders: number }[]) => rows.reduce((a, r) => a + r.orders, 0);
@@ -43,7 +43,7 @@ describe("BO-17 T31 the lines of the orders report, shared by the screen and the
     expect(rows.customer.map((r) => r.label)).toEqual([
       "=1+1",
       "Ben Ali, Sami",
-      "Compte fermé",
+      "Nom non renseigné",
       "Autres clients (2)",
     ]);
     expect(rows.pickup.map((r) => r.label)).toEqual(["Centre", "Zone non renseignée"]);
@@ -84,8 +84,19 @@ describe("BO-17 DR32 GET /v1/reports/orders", () => {
     const refused = (reason: string) => ({ error: { fields: [{ name: "to", reason }] } });
     const ask = async (status: number, body: unknown) =>
       fetchOrdersReport(read(status, body).client, "a", "b");
-    expect(await ask(400, refused("tooLong"))).toEqual({ status: "period", problem: "tooLong" });
-    expect(await ask(400, refused("invalid"))).toEqual({ status: "period", problem: "order" });
+    expect(await ask(400, refused("tooLong"))).toEqual({
+      status: "period",
+      fault: { field: "to", problem: "tooLong" },
+    });
+    expect(await ask(400, refused("invalid"))).toEqual({
+      status: "period",
+      fault: { field: "to", problem: "order" },
+    });
+    for (const field of ["from", "to"])
+      expect(await ask(400, { error: { fields: [{ name: field, reason: "format" }] } })).toEqual({
+        status: "period",
+        fault: { field, problem: "badDate" },
+      });
     expect(await ask(400, {})).toEqual({ status: "unavailable" });
     expect(await ask(401, {})).toEqual({ status: "unauthorized" });
     expect(await ask(403, {})).toEqual({ status: "forbidden" });

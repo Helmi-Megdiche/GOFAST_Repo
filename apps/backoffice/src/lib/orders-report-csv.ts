@@ -19,6 +19,9 @@ export type ReportCsvLabels = {
   groups: Record<ReportGroup, string>;
 };
 
+/** The invisible direction marks of an Arabic percentage: a spreadsheet would read the cell as text. */
+const DIRECTION_MARKS = /[\u061C\u200E\u200F]/g;
+
 export function ordersReportCsv(
   report: OrdersReport,
   locale: Locale,
@@ -36,7 +39,7 @@ export function ordersReportCsv(
         labels.groups[group],
         r.label,
         String(r.orders),
-        r.share ?? "",
+        (r.share ?? "").replace(DIRECTION_MARKS, ""),
       ]);
   }
   return BOM + lines.map((l) => l.map(csvCell).join(",")).join("\r\n");

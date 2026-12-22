@@ -25,14 +25,13 @@ function useLabels(): { rows: ReportLabels; csv: ReportCsvLabels } {
   const t = useTranslations("backoffice.reports");
   const status = useTranslations("orders.status");
   const offers = useTranslations("offers");
-  const account = useTranslations("account");
   return {
     rows: {
       total: t("csv.groups.total"),
       status: (s) => status(s),
       service: (s) => offers(`${s}.name`),
       noZone: t("noZone"),
-      closedName: account("closedName"),
+      noName: t("noName"),
       others: (count) => t("others", { count }),
     },
     csv: {

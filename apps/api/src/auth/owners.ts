@@ -112,7 +112,7 @@ const ZONES = new Set(["listZones", "getZonesMap", "createZone", "updateZone"]);
  */
 const DASHBOARD = new Set(["getDashboard"]);
 
-/** BOR9 (BO-17, DR32): the reports, counts over every order. `core.orders_report` checks the stored role. */
+/** BOR9 (BO-17, DR32): the reports, counts over every order. `core.orders_report` checks the role again. */
 const REPORTS = new Set(["getOrdersReport"]);
 
 /**

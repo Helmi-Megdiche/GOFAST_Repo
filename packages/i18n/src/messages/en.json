@@ -4701,6 +4701,7 @@
         "person": "Individual"
       },
       "noZone": "Zone not recorded",
+      "noName": "Name not recorded",
       "others": "Other customers ({count})",
       "showAll": "Show all",
       "csv": {
