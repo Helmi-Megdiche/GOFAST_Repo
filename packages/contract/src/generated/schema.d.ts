@@ -1582,6 +1582,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orders/{id}/slip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download the order slip as a PDF
+         * @description CLX1 (CMD-06 "bon de commande PDF"; W16 and C03, the "Bon de commande" button). Addition to the cahier (its route table names no slip route). Same roles and scope as `getOrder`: an order of another account answers 404 like an unknown one (regles.md:153). The file is made on each call from the order as it is now, never stored: a slip downloaded after an edit (BO-04) shows the new values, and the slip of a canceled order says so. It holds the tracking number, the date, the state, the sender and the recipient (name, phone, address), the offer, the pickup window, the parcels, the price line by line (R204), the total, the payment mode, and the cash on delivery when there is one (never part of the total, R708). It is not an invoice and says so. A name, phone or address erased with the account (R105) is left out. `lang` picks the language of the labels (R901, French by default); Arabic is written right to left, and numbers, amounts and codes stay left to right. PROVISIONAL (the cahier gives no layout): one A4 page, laid out like the invoice (INV7); available in every state of the order; file name `<tracking number>.pdf`.
+         */
+        get: operations["getOrderSlip"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/parcel-labels": {
         parameters: {
             query?: never;
@@ -8112,6 +8132,40 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["StateConflict"];
             422: components["responses"]["RuleRefused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getOrderSlip: {
+        parameters: {
+            query?: {
+                /** @description The language of the document's labels (R901): `fr` (default), `ar` (right to left) or `en`. The client sends the reader's chosen language (R902); the server does not read a saved preference. The data (names, numbers, amounts) is printed as stored. */
+                lang?: components["parameters"]["DocumentLang"];
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["OrderId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The PDF. `Content-Disposition: attachment; filename="<tracking number>.pdf"`, `Cache-Control: no-store`. */
+            200: {
+                headers: {
+                    /** @description Always `no-store`. */
+                    "Cache-Control"?: "no-store";
+                    /** @description The file name, `<tracking number>.pdf`. */
+                    "Content-Disposition"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
             500: components["responses"]["InternalError"];
         };
     };

@@ -121,6 +121,8 @@ paths:
     $ref: paths/order-reschedule.yaml
   /v1/orders/{id}/cancel:
     $ref: paths/order-cancel.yaml
+  /v1/orders/{id}/slip:
+    $ref: paths/order-slip.yaml
   /v1/customers:
     $ref: paths/customers.yaml
   /v1/parcels/{id}/loss-declarations:
