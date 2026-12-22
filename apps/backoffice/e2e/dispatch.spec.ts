@@ -587,3 +587,90 @@ test("BO-02 the map is our own drawing: no canvas, no iframe, no outside request
   await expect(page.locator("canvas, iframe")).toHaveCount(0);
   expect([...hosts].filter((h) => h && h !== "127.0.0.1")).toEqual([]);
 });
+
+// BOR6 #443: the offers nobody answered.
+const offer = (over: Record<string, unknown> = {}) => ({
+  mission_id: "8a1d7c1e-0a52-4c0e-9b6a-1c1a1f5b6001",
+  order_id: ORD_1,
+  tracking_number: "FG-5QHD-8VNB",
+  kind: "delivery",
+  driver_name: "Sami T.",
+  offered_at: "2026-12-14T07:00:00Z",
+  expires_at: null,
+  ...over,
+});
+const offersReply =
+  (
+    items: () => unknown[],
+    act: () => { status: number; body?: unknown } = () => ({ status: 200, body: {} }),
+  ) =>
+  (call: { method: string; path: string }) =>
+    call.path === "/v1/dispatch/offers"
+      ? { status: 200, body: { items: items(), next_cursor: null } }
+      : call.method === "DELETE" && call.path === "/v1/dispatch/assignments"
+        ? act()
+        : undefined;
+
+test("DR07 DR08 #443 an unanswered offer is listed and taken back after a confirm", async ({
+  page,
+}) => {
+  let items = [offer()];
+  const api = await setup(page, {
+    handlers: [
+      offersReply(
+        () => items,
+        () => {
+          items = [];
+          return { status: 200, body: {} };
+        },
+      ),
+    ],
+  });
+  await open(page, "/fr/dispatch");
+  const card = page.getByRole("region", { name: fr.offers.title }).first();
+  await expect(card).toContainText("FG-5QHD-8VNB");
+  await expect(card).toContainText("Livraison");
+  await expect(card).toContainText("Sami T.");
+  await expect(card).toContainText("Sans limite");
+  await card.getByRole("button", { name: "Retirer l'offre de la commande FG-5QHD-8VNB" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Retirer l'offre" }).click();
+  await expect(notice(page)).toContainText("Offre retirée.");
+  await expect(page.getByRole("heading", { name: fr.offers.title })).toHaveCount(0);
+  const sent = api.calls.filter((c) => c.method === "DELETE");
+  expect(sent.map((c) => c.search)).toEqual([
+    "?mission_id=8a1d7c1e-0a52-4c0e-9b6a-1c1a1f5b6001&from=proposed",
+  ]);
+  expect(sent[0]!.headers["idempotency-key"]).toBeTruthy();
+});
+
+test("DR07 DR08 #443 the Agt sees the offers with no button; no offer, no card", async ({
+  page,
+}) => {
+  await setup(page, {
+    me: me("agent"),
+    handlers: [offersReply(() => [offer({ kind: "pickup" })])],
+  });
+  await open(page, "/fr/dispatch");
+  await expect(page.getByRole("heading", { name: fr.offers.title })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Retirer/ })).toHaveCount(0);
+});
+
+test("DR07 #443 with no offer the card is not shown", async ({ page }) => {
+  await setup(page);
+  await open(page, "/fr/dispatch");
+  await expect(page.getByText("FG-7K4M-2QXP")).toBeVisible();
+  await expect(page.getByRole("heading", { name: fr.offers.title })).toHaveCount(0);
+});
+
+for (const locale of LOCALES) {
+  test(`DR08 #443 the offers card and its confirm step in ${locale.code} at 360px: axe`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(VIEWPORTS[1]);
+    const api = await setup(page, { handlers: [offersReply(() => [offer()])] });
+    await page.goto(`/${locale.code}/dispatch`);
+    await expect(page.getByText("FG-5QHD-8VNB")).toBeVisible();
+    await checkPage(page, locale);
+    expect(api.unexpected).toEqual([]);
+  });
+}

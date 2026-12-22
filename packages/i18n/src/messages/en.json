@@ -2727,6 +2727,27 @@
         "clusterTitle": "{count, plural, one {# driver} other {# drivers}} at the same place",
         "clusterClose": "Close the list",
         "nameVehicle": "<driver></driver> <muted>· {vehicle}</muted>"
+      },
+      "offers": {
+        "title": "Unanswered offers",
+        "loading": "Loading offers…",
+        "error": "The offers could not be loaded.",
+        "columns": {
+          "code": "Tracking number",
+          "kind": "Leg",
+          "driver": "Driver",
+          "since": "Offered since",
+          "until": "Until",
+          "action": "Action"
+        },
+        "pickup": "Pickup",
+        "delivery": "Delivery",
+        "noEnd": "No limit",
+        "remove": "Withdraw",
+        "removeLabel": "Withdraw the offer for order {code}",
+        "previous": "Previous",
+        "next": "Next",
+        "pagination": "Offer pages"
       }
     },
     "drivers": {
@@ -4125,7 +4146,8 @@
         "surchargeSwitched": "Surcharge switched on or off",
         "customer_created": "Customer created",
         "customer_updated": "Customer updated",
-        "pickupFeeDecided": "Travel fee decided"
+        "pickupFeeDecided": "Travel fee decided",
+        "parcelWeighed": "Parcel weighed"
       },
       "entities": {
         "account": "Account",
@@ -4143,7 +4165,8 @@
         "ticketTemplate": "Reply template",
         "zone": "Zone",
         "surcharge": "Surcharge",
-        "company": "Company"
+        "company": "Company",
+        "parcel": "Parcel"
       },
       "fields": {
         "name": "Name",
@@ -4934,6 +4957,207 @@
           "delivery": "delivery zone",
           "customer": "customer"
         }
+      }
+    },
+    "parcels": {
+      "title": "Parcels and returns",
+      "scan": {
+        "open": "Scan a parcel",
+        "title": "Scan a parcel",
+        "field": "Scan or type the parcel number",
+        "hint": "Parcel barcode or tracking number, then Enter.",
+        "submit": "Search",
+        "busy": "Searching…",
+        "close": "Close",
+        "none": "No parcel found for <code></code>. Scan again.",
+        "tooLong": "This text is not a parcel number. Scan again.",
+        "several": "Several parcels for this number. Choose one.",
+        "error": "The service is not responding. Press Enter to try again.",
+        "forbidden": "You are not allowed to do this."
+      },
+      "tabs": {
+        "label": "Parcel queues",
+        "undelivered": "Not delivered",
+        "returning": "Returns in progress",
+        "at_depot": "At the depot",
+        "lost_damaged": "Lost or damaged",
+        "count": "<n>({count})</n>"
+      },
+      "list": {
+        "loading": "Loading parcels…",
+        "error": "The parcels could not be loaded.",
+        "empty": "No parcel in this queue.",
+        "columns": {
+          "parcel": "Parcel",
+          "client": "Client",
+          "reason": "Reason",
+          "attempts": "Attempts",
+          "next": "Next action",
+          "deadline": "Deadline",
+          "actions": "Action"
+        },
+        "openLabel": "View parcel {code}",
+        "view": "View",
+        "viewLabel": "View the page of parcel {code}",
+        "decide": "Decide",
+        "decideLabel": "Decide the return of parcel {code}",
+        "ticket": "Ticket",
+        "ticketLabel": "Ticket of the claim for parcel {code}",
+        "summary": "{count, plural, one {# parcel on this page} other {# parcels on this page}} · Page {page}"
+      },
+      "attempts": "<n>{count}</n> of <n>{max}</n>",
+      "claimOpen": "Open claim",
+      "next": {
+        "validateLoss": "Loss to validate",
+        "awaitRecipient": "Waiting for the recipient",
+        "newAttempt": "New attempt",
+        "decideReturn": "Return to decide",
+        "handBack": "Return in progress",
+        "none": "None"
+      },
+      "deadline": {
+        "past": "Overdue",
+        "today": "Today",
+        "tomorrow": "Tomorrow"
+      },
+      "detail": {
+        "back": "Parcels and returns",
+        "loading": "Loading the parcel…",
+        "error": "The parcel could not be loaded.",
+        "notFound": "This parcel does not exist.",
+        "info": "The parcel",
+        "order": "Order",
+        "sender": "Sender",
+        "recipient": "Recipient",
+        "position": "Parcel",
+        "positionValue": "<n>{position}</n> of <n>{count}</n>",
+        "attempts": "Attempts",
+        "failure": "Last failure",
+        "noFailure": "No failure",
+        "slot": "Chosen window",
+        "slotValue": "<date></date>, <start></start> to <end></end>",
+        "deadline": "Deadline",
+        "note": "Note: {note}",
+        "noteRecipientNoAnswer": "The recipient did not answer in time",
+        "photo": "View the photo",
+        "photoTitle": "Photo of the failed delivery of parcel <code></code>",
+        "photoAlt": "Photo of the failed delivery of parcel {code}"
+      },
+      "action": {
+        "title": "Next action",
+        "explain": {
+          "validateLoss": "A loss is declared. Operations must validate it.",
+          "awaitRecipient": "The delivery failed. The recipient can still choose a window.",
+          "newAttempt": "A new delivery attempt has to be organised.",
+          "decideReturn": "The last attempt failed: decide the return to the sender.",
+          "handBack": "The parcel is going back to the sender. Record the hand-back when done.",
+          "none": "Nothing to do for this parcel on this screen."
+        },
+        "proposed": "Return proposed",
+        "fee": "Announced return fee: <amount></amount>",
+        "noFee": "No return fee announced.",
+        "claim": "View claim <code></code>",
+        "offer": "Delivery offered to <name></name>, no answer yet.",
+        "offerNoName": "Delivery offered, no answer yet.",
+        "assigned": "Delivery under way with <name></name>.",
+        "receive": "Received at the depot",
+        "retry": "New attempt",
+        "return": "Return to sender",
+        "handBack": "Handed back to sender",
+        "found": "Parcel found",
+        "removeOffer": "Withdraw the offer",
+        "busy": "Sending…",
+        "close": "Close"
+      },
+      "handBack": {
+        "title": "Parcel <code></code> handed back to the sender?",
+        "legend": "Cause of the return",
+        "none": "Not GOFAST's fault",
+        "gofast": "GOFAST's fault",
+        "charged": "The announced return fee (<amount></amount>) is charged to the sender.",
+        "nothing": "No return fee to charge.",
+        "free": "The return is free: GOFAST is at fault.",
+        "reason": "What GOFAST did wrong",
+        "reasonHint": "Required, 500 characters at most.",
+        "required": "Say what happened.",
+        "submit": "Confirm the hand-back"
+      },
+      "weight": {
+        "title": "Weight",
+        "declared": "Declared",
+        "measured": "Measured",
+        "notMeasured": "Not weighed yet",
+        "kg": "<n>{weight}</n> kg",
+        "gap": "Gap above the tolerance. The client is told by SMS before the invoice.",
+        "field": "Measured weight (kg)",
+        "hint": "For example 2 or 2.5.",
+        "invalid": "Enter a weight in kg, with one decimal at most.",
+        "submit": "Save the weight"
+      },
+      "loss": {
+        "title": "Loss",
+        "open": "Loss declared, waiting for validation.",
+        "reason": "Reason: {reason}",
+        "since": "Declared on <date></date>",
+        "sameActor": "You declared this loss: someone else in Operations must validate it.",
+        "text": "If the parcel cannot be found, declare it lost. Someone else then validates it.",
+        "declare": "Declare the parcel lost",
+        "declareTitle": "Declare parcel <code></code> lost?",
+        "declareText": "The parcel only changes state once someone else validates.",
+        "declareReason": "Reason for the loss",
+        "declareHint": "Required, 500 characters at most.",
+        "declareRequired": "Give the reason for the loss.",
+        "declareSubmit": "Declare the loss",
+        "validate": "Validate the loss",
+        "validateTitle": "Validate the loss of parcel <code></code>?",
+        "validateText": "The parcel becomes \"Lost\". This validation cannot be undone."
+      },
+      "offerDialog": {
+        "title": "Withdraw the offer for order <code></code>?",
+        "text": "The driver will no longer be able to accept it. The order goes back to the queue.",
+        "submit": "Withdraw the offer"
+      },
+      "moves": {
+        "title": "Movements",
+        "empty": "No movement.",
+        "system": "System",
+        "driver": "Driver",
+        "client": "Client",
+        "staff": "Staff",
+        "by": "By <who></who>",
+        "note": "Note: {note}"
+      },
+      "unavailable": "The service is not responding. Try again: the action will not be applied twice.",
+      "outcome": {
+        "received": "Parcel received at the depot.",
+        "retried": "New attempt recorded. The parcel is at the depot.",
+        "returned": "Return recorded. The parcel is going back to the sender.",
+        "handedBack": "Hand-back to the sender recorded.",
+        "found": "Parcel found. It is at the depot.",
+        "weighed": "Weight saved.",
+        "lossDeclared": "Loss declared. Someone else must validate it.",
+        "lossValidated": "Loss validated.",
+        "offerRemoved": "Offer withdrawn.",
+        "staleFrom": "The parcel or the offer changed meanwhile. The information was reloaded.",
+        "notReceivable": "This parcel cannot be received at the depot.",
+        "pickupOpen": "The driver has not finished the pickup yet.",
+        "notWeighable": "This parcel can no longer be weighed.",
+        "notRetryable": "This parcel can no longer be tried again.",
+        "notReturnable": "This parcel can no longer be returned to the sender.",
+        "attemptsExhausted": "No attempt is left: only the return to the sender remains.",
+        "notReturning": "This parcel is not on its way back.",
+        "notLost": "This parcel is not marked as lost.",
+        "notLostable": "A loss cannot be recorded in this state.",
+        "alreadyDeclared": "Someone else already declared this loss.",
+        "alreadyValidated": "This loss is already validated.",
+        "notUnassignable": "The driver already accepted: the offer can no longer be withdrawn.",
+        "other": "This is no longer possible: the information was reloaded.",
+        "sameActor": "You cannot validate a loss you declared.",
+        "forbidden": "You are not allowed to do this.",
+        "notFound": "Not found: the information was reloaded.",
+        "rejected": "The server refused the request. Reload the page.",
+        "keyReused": "The request could not be processed. Reload the page.",
+        "unavailable": "The service is not responding. Try again: the action will not be applied twice."
       }
     }
   },

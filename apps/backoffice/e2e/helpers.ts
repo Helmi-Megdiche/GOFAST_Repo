@@ -297,6 +297,9 @@ export async function fakeApi(
       if (reply === "abort") return route.abort("connectionfailed");
       if (reply) return json(reply);
     }
+    // BOR6 (#443, A06): no unanswered offer unless a handler of the spec says otherwise.
+    if (request.method() === "GET" && path === "/v1/dispatch/offers")
+      return json({ status: 200, body: { items: [], next_cursor: null } });
     if (request.method() === "GET" && path === "/v1/cash-sessions") {
       const reply = typeof state.cash === "function" ? state.cash(url.searchParams) : state.cash;
       if (reply === "abort") return route.abort("connectionfailed");

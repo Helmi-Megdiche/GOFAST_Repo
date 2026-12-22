@@ -20,7 +20,7 @@ import {
   THead,
   Tr,
 } from "@fastgo/ui";
-import { DELIVERY_ATTEMPTS_MAX } from "@fastgo/domain";
+import { DELIVERY_ATTEMPTS_MAX, type ParcelStatus } from "@fastgo/domain";
 import { Link } from "@/i18n/navigation";
 import {
   canMoveParcel,
@@ -42,7 +42,9 @@ import { useSession } from "../session";
 // T18 BO-09 R501 R502 DR09 DR10: A09, the failed deliveries tab. One request per click, the button busy while it runs. The server's
 // message is never shown: every answer has a catalog text.
 
-type Outcome = "retried" | "returned" | ParcelRefusal | "forbidden" | "notFound" | "rejected";
+export type MoveOutcome =
+  "retried" | "returned" | ParcelRefusal | "forbidden" | "notFound" | "rejected";
+type Outcome = MoveOutcome;
 
 /** What a move answered, as a notice key; null when the dialog stays open (a cut: the same button tries again). */
 function outcomeOf(answer: ParcelMoveAnswer, done: "retried" | "returned"): Outcome | null {
@@ -101,12 +103,12 @@ function useMove(
 }
 
 type DialogProps = {
-  parcel: FailedParcel;
+  parcel: Pick<FailedParcel, "parcel_id" | "barcode">;
   onClose: () => void;
   onDone: (outcome: Outcome) => void;
 };
 
-function RetryDialog({ parcel, onClose, onDone }: DialogProps) {
+export function RetryDialog({ parcel, onClose, onDone }: DialogProps) {
   const t = useTranslations("backoffice.incidents.deliveries");
   const { client } = useSession();
   const move = useMove(
@@ -144,13 +146,23 @@ function RetryDialog({ parcel, onClose, onDone }: DialogProps) {
   );
 }
 
-function ReturnDialog({ parcel, onClose, onDone }: DialogProps) {
+/**
+ * R501: the return, with its reason. Shared with A08 (BOR6): `from` is the state seen there (a failed delivery by default), `note` a line
+ * about the return fee.
+ */
+export function ReturnDialog({
+  parcel,
+  from,
+  note,
+  onClose,
+  onDone,
+}: DialogProps & { from?: ParcelStatus; note?: ReactNode }) {
   const t = useTranslations("backoffice.incidents.deliveries");
   const { client } = useSession();
   const [reason, setReason] = useState("");
   const [tried, setTried] = useState(false);
   const move = useMove(
-    () => returnParcel(client, parcel.parcel_id, reason),
+    () => returnParcel(client, parcel.parcel_id, reason, from),
     "returned",
     (o) => {
       onClose();
@@ -179,6 +191,7 @@ function ReturnDialog({ parcel, onClose, onDone }: DialogProps) {
       }
     >
       <p>{t("returnDialog.text")}</p>
+      {note ? <p className="mt-2 font-semibold text-ink">{note}</p> : null}
       <div className="mt-3">
         <Field
           label={t("returnDialog.reason")}
