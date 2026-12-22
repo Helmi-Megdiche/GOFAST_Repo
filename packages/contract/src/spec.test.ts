@@ -1277,7 +1277,8 @@ describe("generated types", () => {
     const committed = read(GENERATED_FILE);
     const fresh = (await generateTypes()).replace(/\r\n/g, "\n");
     expect(committed).toBe(fresh);
-  });
+    // It bundles the whole contract: over the default 5 s on a busy CI runner.
+  }, 30_000);
 });
 
 describe("GH-10 pricing contract (Plan PR 4b-1)", () => {
