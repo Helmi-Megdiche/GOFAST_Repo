@@ -905,8 +905,8 @@
    "id": "BOR7",
    "group": "borest",
    "title": "Customers: list A10 and record A11 with addresses and history, create and edit",
-   "state": "doing",
-   "prs": [430]
+   "state": "done",
+   "prs": [430, 434]
   },
   {
    "id": "BOR8",
