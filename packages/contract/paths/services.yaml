@@ -1,7 +1,9 @@
 get:
   operationId: listServices
   summary: The offers, parcel types and extras
-  description: Addition to the cahier. Read from the settings and price lists; a value GOFAST has not set is null.
+  description: >-
+    Addition to the cahier. Read from the settings and price lists; a value GOFAST has not set is null.
+    A signed-in merchant gets the offers and prices of its contract's grid (R206), everyone else those of the general grid. Only a quote is binding.
   tags: [pricing]
   x-roles: [public]
   x-replay: none
