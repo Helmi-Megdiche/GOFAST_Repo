@@ -905,7 +905,7 @@ export interface paths {
         post?: never;
         /**
          * Close the account
-         * @description Addition to the cahier. R105: the person's name, phone, e-mail and sign-in are erased, and so are their own saved addresses and recipients that no order uses. Orders keep their names and addresses, except the delivery instructions of the person's own orders, which are blanked; the accounting records stay. Orders created for a company and the company's saved addresses and recipients are not changed: they are company records. The stored responses of the person's own idempotent calls are purged (RV-18). Refused with 409 STATE_CONFLICT (field `orders`, reason `activeOrder`) while an order this person created is not final, and (field `amount_due`, reason `amountDue`) while the person owes an amount (today only the return balance, R605, GH-182), and (field `claims`, reason `openClaim`) while a claim this person opened is open or to_complete (GH-24, PROVISIONAL until G-26; a resolved claim does not block, and its messages are kept). After it every writer scoped by the account refuses it and the sessions end. A second call answers 401.
+         * @description Addition to the cahier. R105: the person's name, phone, e-mail and sign-in are erased, and so are their own saved addresses and recipients that no order uses. Orders keep their names and addresses, except the delivery instructions of the person's own orders, which are blanked; the accounting records stay. Orders created for a company and the company's saved addresses and recipients are not changed: they are company records. The stored responses of the person's own idempotent calls are purged (RV-18). Refused with 409 STATE_CONFLICT (field `orders`, reason `activeOrder`) while an order this person created is not final, and (field `amount_due`, reason `amountDue`) while the person owes an amount (today only the return balance, R605, GH-182), and (field `claims`, reason `openClaim`) while a claim this person opened is open or to_complete (GH-24, PROVISIONAL until G-26; a resolved claim does not block, and its messages are kept), and (field `role`, reason `lastAdmin`) while this person is the last `admin` of a company that still has other members (MER6, PROVISIONAL: they name another admin or remove the others first; the only person of a company can close). After it every writer scoped by the account refuses it and the sessions end. A second call answers 401.
          */
         delete: operations["closeMe"];
         options?: never;
@@ -985,6 +985,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/me/pickup-points": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the company's pickup points
+         * @description MER6 (PRO-03, EX12, screen P06). The pickup points of the signed-in merchant's company that are not deleted, oldest first, with no limit on their number. Any member reads them. They are not in the address book (`listAddresses`). The route is an addition.
+         */
+        get: operations["listPickupPoints"];
+        put?: never;
+        /**
+         * Add a pickup point
+         * @description MER6 (PRO-03, EX12). Only an `admin` of the company; a `user` gets 403 ACCESS_DENIED. Only the text is kept, never a zone (R201).
+         */
+        post: operations["createPickupPoint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/pickup-points/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a pickup point
+         * @description MER6 (PRO-03, EX12). Only an `admin`; a `user` gets 403 ACCESS_DENIED. The point is archived, not erased; orders keep their address. Another company's point answers 404; deleting it again answers 204.
+         */
+        delete: operations["deletePickupPoint"];
+        options?: never;
+        head?: never;
+        /**
+         * Change a pickup point
+         * @description MER6 (PRO-03, EX12). Only an `admin`; a `user` gets 403 ACCESS_DENIED. Another company's point, or a deleted one, answers 404. An order already placed keeps the address it was given.
+         */
+        patch: operations["updatePickupPoint"];
+        trace?: never;
+    };
     "/v1/me/recipients": {
         parameters: {
             query?: never;
@@ -1031,6 +1079,54 @@ export interface paths {
          * @description Addition to the cahier. Another account's recipient answers 404.
          */
         patch: operations["updateRecipient"];
+        trace?: never;
+    };
+    "/v1/me/team": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the people of the merchant's company
+         * @description MER6 (PRO-01, EX12, screen P07). Every current member of the signed-in merchant's company, oldest first; a removed member is not listed. Any member reads it. The cahier names `company_members` and EX12 but no route: the route is an addition.
+         */
+        get: operations["listTeamMembers"];
+        put?: never;
+        /**
+         * Add a person to the company
+         * @description MER6 (PRO-01, EX12). Only a member whose team role is `admin` adds people; a `user` gets 403 ACCESS_DENIED. It makes a merchant account for the person (phone not verified, no password) and adds it to the company with the role given; the person chooses a password with the reset flow on that phone (`createPasswordReset`) and then signs in as usual. No SMS or e-mail is sent by this route. PROVISIONAL (team choice, MER6: the cahier does not say how a person joins a company). A phone or e-mail that already has an account gives 422 RULE_REFUSED with the field `phone` or `email` and the reason `phoneTaken` or `emailTaken` (R101), nothing written. The exception is a person removed from this same company: inviting their phone again brings the membership back with the role given (their account, name, e-mail and password are kept; the `name` and `email` sent are ignored), so a wrong removal can be undone. An e-mail that belongs to that same removed person is not `emailTaken`. A person removed before they ever used the account (`removeTeamMember` erased it) is a new person: the invite makes a new account with the `name` and `email` sent. Invites are limited per company (429 TOO_MANY_ATTEMPTS with Retry-After; PROVISIONAL value 20 per company per rolling hour), so the route cannot be used to probe many phones or e-mails. Idempotent by key (R202): a replay is not counted again.
+         */
+        post: operations["inviteTeamMember"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/team/{account_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a person from the company
+         * @description MER6 (PRO-01, EX12). Only an `admin`; a `user` gets 403 ACCESS_DENIED. The membership is ended, not erased (regles.md:219: no physical deletion), and the person's sessions end: their next requests answer 401 AUTH_REQUIRED and a new sign-in is refused like an unknown account, until an admin invites their phone again (`inviteTeamMember` brings the membership back). Orders they placed stay the company's. An invited person who never used the account (no password, no Google identity, phone not verified) also has their identity erased as in R105, so their phone and e-mail are free again (R101). Removing the last `admin` (oneself included) gives 409 STATE_CONFLICT with the field `role` and the reason `lastAdmin`. A person of another company answers 404; removing a removed member again answers 204.
+         */
+        delete: operations["removeTeamMember"];
+        options?: never;
+        head?: never;
+        /**
+         * Change the role of a team member
+         * @description MER6 (PRO-01, EX12). Only an `admin` of the company; a `user` gets 403 ACCESS_DENIED. A person of another company, or a removed member, answers 404. The company keeps at least one `admin`: making the last one a `user` gives 409 STATE_CONFLICT with the field `role` and the reason `lastAdmin`. The new role counts from the person's next request.
+         */
+        patch: operations["updateTeamMember"];
         trace?: never;
     };
     "/v1/missions": {
@@ -3220,7 +3316,7 @@ export interface components {
             notifications: components["schemas"]["NotificationPrefs"];
             phone: components["schemas"]["PhoneE164"] | null;
             phone_verified: boolean;
-            /** @description Staff or team role (an `x-roles` slug); null for a customer. The cahier does not detail the roles inside a company (regles.md:168), so a merchant gets `admin` or `user`. */
+            /** @description Staff or team role (an `x-roles` slug); null for a customer. The cahier does not detail the roles inside a company (regles.md:193), so a merchant gets `admin` or `user`. */
             role: string | null;
             /** @description The person signed in. The account itself for a customer, a team member for a merchant. */
             user_id: components["schemas"]["ResourceId"];
@@ -4019,6 +4115,19 @@ export interface components {
         PhoneE164: string;
         /** @description The `photo_id` of `POST /v1/missions/{id}/photos` for this mission. Usable once, in a `pickupFailed` or `deliveryFailed` event or as an image of a delivery proof (`DeliveryProof`): an unknown one, one of another mission or driver, or one already used answers 400 on `photo_id` with the reason `unknownPhoto` or `photoUsed`. */
         PhotoId: components["schemas"]["ResourceId"];
+        /** @description MER6 (PRO-03). A pickup point of the company (`addresses.is_pickup_point`, regles.md:202). Only the text is kept, never a zone: the address is checked again when an order uses it (R201). */
+        PickupPoint: {
+            id: components["schemas"]["ResourceId"];
+            label: string;
+            landmark: string;
+            text: string;
+        };
+        PickupPointInput: {
+            label: string;
+            /** @default  */
+            landmark: string;
+            text: string;
+        };
         /** @description A point on the map, WGS84. `x` is the longitude and `y` the latitude, as in the web mock. */
         Pin: {
             x: number;
@@ -4407,6 +4516,36 @@ export interface components {
                 code?: "STATE_CONFLICT";
             };
         };
+        TeamInvite: {
+            /**
+             * Format: email
+             * @default null
+             */
+            email: string | null;
+            name: string;
+            phone: components["schemas"]["PhoneE164"];
+            role: components["schemas"]["TeamRole"];
+        };
+        TeamMember: {
+            account_id: components["schemas"]["ResourceId"];
+            /** Format: email */
+            email: string | null;
+            /** Format: date-time */
+            joined_at: string;
+            name: string | null;
+            /** @description False while the person has no password: an invited person who has not chosen one yet (they do it with the reset flow on their phone, `createPasswordReset`), or a person who signs in with Google only. */
+            password_set: boolean;
+            phone: components["schemas"]["PhoneE164"];
+            role: components["schemas"]["TeamRole"];
+        };
+        TeamMemberChange: {
+            role: components["schemas"]["TeamRole"];
+        };
+        /**
+         * @description MER6 (PRO-01). The role of a person inside a merchant company. The cahier does not detail the roles (regles.md:193, `company_members` has only a `role` field); the two values follow the P07 mockup ("Administratrice", "Utilisateur") and `Me.role`. PROVISIONAL (team choice, MER6): an `admin` manages the team and the pickup points (EX12), a `user` reads them and orders. The person who signed the company up is `admin`.
+         * @enum {string}
+         */
+        TeamRole: "admin" | "user";
         TicketCreated: {
             ref: components["schemas"]["TicketRef"];
         };
@@ -4684,9 +4823,13 @@ export interface components {
         /** @description Page size. Default 20, maximum 100. Both are provisional values of the settings; the schema keeps the provisional maximum. */
         Limit: number;
         LossDeclarationId: string;
+        /** @description The account of the team member. */
+        MemberAccountId: string;
         MissionId: string;
         OrderId: string;
         ParcelId: string;
+        /** @description A pickup point of the signed-in merchant's company. */
+        PickupPointId: string;
         QuoteId: string;
         RecipientId: string;
         /** @description The bearer secret of the link (16 random bytes, 128 bits, as 22 base64url characters without padding). Never log it. */
@@ -6424,6 +6567,115 @@ export interface operations {
             500: components["responses"]["InternalError"];
         };
     };
+    listPickupPoints: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The pickup points. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PickupPoint"][];
+                };
+            };
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createPickupPoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PickupPointInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PickupPoint"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    deletePickupPoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A pickup point of the signed-in merchant's company. */
+                id: components["parameters"]["PickupPointId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    updatePickupPoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A pickup point of the signed-in merchant's company. */
+                id: components["parameters"]["PickupPointId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PickupPointInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PickupPoint"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
     listRecipients: {
         parameters: {
             query?: never;
@@ -6528,6 +6780,123 @@ export interface operations {
             401: components["responses"]["AuthRequired"];
             403: components["responses"]["AccessDenied"];
             404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listTeamMembers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The members. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamMember"][];
+                };
+            };
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    inviteTeamMember: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID chosen by the client for one attempt. Kept 24 h with a fingerprint of the request. Same key and same content returns the first answer and does nothing again (R202). Same key and other content gives 409 KEY_REUSED. A second call that arrives while the first is running waits for it and gets the same answer; if the first is still running after the wait (30 s), 409 STATE_CONFLICT with the field `request` and the reason `busy` (#193): ask again with the same key. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TeamInvite"];
+            };
+        };
+        responses: {
+            /** @description Added. A replay with the same key and content answers 201 with the same body. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamMember"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            409: components["responses"]["StateConflictOrKeyReused"];
+            422: components["responses"]["RuleRefused"];
+            429: components["responses"]["TooManyAttempts"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    removeTeamMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The account of the team member. */
+                account_id: components["parameters"]["MemberAccountId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    updateTeamMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The account of the team member. */
+                account_id: components["parameters"]["MemberAccountId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TeamMemberChange"];
+            };
+        };
+        responses: {
+            /** @description Saved. Sending the same role again answers 200 and changes nothing. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamMember"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
             500: components["responses"]["InternalError"];
         };
     };

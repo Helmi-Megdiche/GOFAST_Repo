@@ -2671,7 +2671,7 @@ native-speaker review before release (CLAUDE.md).
 | `parcelLabels.preparing` | جارٍ تحضير ملف PDF… | Préparation du PDF… | [ ] |
 | `parcelLabels.preview.barcode` | الرمز الشريطي {code} | Code-barres {code} | [ ] |
 | `parcelLabels.preview.none` | حدد طلبًا لعرض ملصقه. | Sélectionnez une commande pour voir son étiquette. | [ ] |
-| `parcelLabels.preview.recipient` | المرسل إليه | Destinataire | [ ] |
+| `parcelLabels.preview.recipient` | المستلم | Destinataire | [ ] |
 | `parcelLabels.preview.title` | معاينة | Aperçu | [ ] |
 | `parcelLabels.print` | {count, plural, =0 {طباعة الملصقات} one {طباعة ملصق واحد} two {طباعة ملصقين} few {طباعة # ملصقات} many {طباعة # ملصقًا} other {طباعة # ملصق}} | {count, plural, =0 {Imprimer les étiquettes} one {Imprimer # étiquette} other {Imprimer # étiquettes}} | [ ] |
 | `parcelLabels.printFailed` | تعذّر تحضير ملف PDF. تحقق من اتصالك وأعد المحاولة. | Impossible de préparer le PDF. Vérifiez votre connexion et réessayez. | [ ] |

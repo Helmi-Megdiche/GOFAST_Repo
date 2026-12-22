@@ -151,14 +151,14 @@
    "note": "MER6"
   },
   "PRO-04": {
-   "state": "todo",
+   "state": "partial",
    "name": "COD: collected, fees, payouts, statement",
-   "note": "MER4"
+   "note": "API merged (MER4); merchant screen is MER7"
   },
   "PRO-05": {
    "state": "partial",
    "name": "Monthly statements and credit limit",
-   "note": "Monthly invoice merged (MER2); credit stop is MER3, screens MER7"
+   "note": "Monthly invoice (MER2) and credit stop (MER3) merged on the API; merchant screens are MER7"
   },
   "PRO-06": {
    "state": "done",
@@ -302,9 +302,9 @@
    "note": "L1 is the list only; automatic reminders are L2"
   },
   "FIN-08": {
-   "state": "todo",
+   "state": "partial",
    "name": "COD payouts with statement",
-   "note": "MER4"
+   "note": "API merged (MER4); back-office screen is MER9"
   },
   "FIN-09": {
    "state": "done",
@@ -719,17 +719,22 @@
    "id": "MER3",
    "group": "merchants",
    "title": "Outstanding balance and credit stop",
-   "state": "todo",
+   "state": "done",
    "prs": [
-    377
-   ]
+    377,
+    378
+   ],
+   "note": "Follow-up #379: a staff edit is not checked against the limit yet"
   },
   {
    "id": "MER4",
    "group": "merchants",
    "title": "COD payouts",
-   "state": "todo",
-   "prs": []
+   "state": "done",
+   "prs": [
+    375,
+    386
+   ]
   },
   {
    "id": "MER5",

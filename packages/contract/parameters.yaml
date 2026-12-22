@@ -205,3 +205,19 @@ CodPayoutId:
   schema:
     type: string
     format: uuid
+MemberAccountId:
+  name: account_id
+  in: path
+  required: true
+  description: The account of the team member.
+  schema:
+    type: string
+    format: uuid
+PickupPointId:
+  name: id
+  in: path
+  required: true
+  description: A pickup point of the signed-in merchant's company.
+  schema:
+    type: string
+    format: uuid
