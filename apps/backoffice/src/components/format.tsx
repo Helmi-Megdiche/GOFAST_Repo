@@ -1,12 +1,6 @@
 import { Fragment, type ReactNode } from "react";
 import { useLocale } from "next-intl";
-import {
-  formatDate,
-  formatDateParts,
-  formatMillimes,
-  type DateStyle,
-  type Locale,
-} from "@fastgo/i18n";
+import { formatDateParts, formatMillimes, type DateStyle, type Locale } from "@fastgo/i18n";
 import { Ltr } from "@fastgo/ui";
 import { dateOnlyToInstant } from "@/lib/dates";
 
@@ -57,8 +51,7 @@ export function DateTime({
   );
 }
 
-/** A calendar date (YYYY-MM-DD, no time) in the current language, left-to-right. */
+/** A calendar date (YYYY-MM-DD, no time) in the current language. Arabic reads it in Arabic order (S3), as `DateTime` does. */
 export function DateOnly({ value }: { value: string }) {
-  const locale = useLocale() as Locale;
-  return <Ltr>{formatDate(dateOnlyToInstant(value), locale, "date")}</Ltr>;
+  return <DateTime value={dateOnlyToInstant(value)} style="date" />;
 }

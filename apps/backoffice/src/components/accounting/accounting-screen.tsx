@@ -13,6 +13,7 @@ import {
   type ExportKind,
   type PeriodProblem,
 } from "@/lib/accounting";
+import { saveFile } from "../save-file";
 import { todayTunis } from "@/lib/dates";
 import { useSession } from "../session";
 
@@ -62,7 +63,7 @@ function ExportCard() {
     setBusy(kind);
     try {
       const answer = await downloadAccounting(client, kind, period.from, period.to);
-      if (answer.status === "ok") save(answer.blob, answer.fileName);
+      if (answer.status === "ok") saveFile(answer.blob, answer.fileName);
       else if (answer.status === "period") refuse(answer.problem);
       else if (answer.status === "unauthorized") reloadSession();
       else setFailed(true);
@@ -116,17 +117,4 @@ function ExportCard() {
       {failed ? <Alert tone="error">{t("error")}</Alert> : null}
     </Card>
   );
-}
-
-/** Blob + object URL + a temporary link with `download`. */
-function save(blob: Blob, fileName: string) {
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = fileName;
-  document.body.append(link);
-  link.click();
-  link.remove();
-  // Revoked a moment later: Firefox and older Safari can cancel a download whose URL is revoked at once.
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

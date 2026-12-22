@@ -155,14 +155,19 @@ const LABELS = new Set(["getParcelLabels"]);
 
 /**
  * MER4 (FIN-08, EX11, DR30): the weekly COD payouts. The contract roles say who may call; the check is the RLS of 0075 (a merchant sees its own
- * company's) and, to prepare or transfer, the definers, which read the stored accountant.
+ * company's) and, to prepare or transfer, the definers, which read the stored accountant. The balance (MER9) is a definer of 0077 that
+ * reads the stored role.
  */
 const COD_PAYOUTS = new Set([
   "listCodPayouts",
   "createCodPayout",
   "getCodPayout",
   "transferCodPayout",
+  "getCodBalance",
 ]);
+
+/** MER9 (BO-10, DR12): the company reads. The check is the RLS of `core.companies` (0001): the staff who read customers see all. */
+const COMPANIES = new Set(["listCompanies", "getCompany"]);
 
 /**
  * GH-234 (C3): the cash sessions (FIN-06). The contract roles say who may call; the check is the database: the RLS of `cash_sessions`
@@ -258,6 +263,7 @@ export class AuthOwners extends OwnerCheck {
       CONTACT.has(id) ||
       DISPATCH.has(id) ||
       DASHBOARD.has(id) ||
+      COMPANIES.has(id) ||
       DRIVER.has(id) ||
       POSITIONS.has(id) ||
       DUTY.has(id) ||
