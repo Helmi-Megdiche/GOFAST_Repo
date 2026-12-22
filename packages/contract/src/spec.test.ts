@@ -563,6 +563,23 @@ describe("GH-49 driver routes", () => {
       "none",
       "addition",
     ],
+    // CLX2 (SUI-05): the proof of delivery, for the sender only.
+    [
+      "getOrderProofs",
+      "GET",
+      "/v1/orders/{id}/proofs",
+      ["individual", "merchant"],
+      "none",
+      "addition",
+    ],
+    [
+      "getProofImage",
+      "GET",
+      "/v1/proofs/{id}/image",
+      ["individual", "merchant"],
+      "none",
+      "addition",
+    ],
   ] as const;
 
   it("CMD-06: the order slip is a PDF with the roles of reading the order", () => {
@@ -571,6 +588,23 @@ describe("GH-49 driver routes", () => {
     const responses = slip.responses as Record<string, Json>;
     expect(Object.keys((responses["200"] as Json).content as Json)).toEqual(["application/pdf"]);
     expect(Object.keys(responses)).toContain("404");
+  });
+
+  it("SUI-05: the proof the sender reads holds no code, position, driver or validator, and its images are jpeg or png", () => {
+    expect(Object.keys(schemas.OrderProof!.properties as Json).sort()).toEqual([
+      "captured_at",
+      "code_verified",
+      "images",
+      "parcel_id",
+    ]);
+    expect(Object.keys(schemas.OrderProofImage!.properties as Json).sort()).toEqual(["id", "kind"]);
+    const responses = op("getProofImage")!.op.responses as Record<string, Json>;
+    expect(Object.keys((responses["200"] as Json).content as Json)).toEqual([
+      "image/jpeg",
+      "image/png",
+    ]);
+    for (const id of ["getOrderProofs", "getProofImage"])
+      expect(Object.keys(op(id)!.op.responses as Json)).toContain("404");
   });
 
   it("PRO-06: the labels take 1 to 50 different orders, answer a PDF, and name their refusal", () => {

@@ -1,0 +1,44 @@
+get:
+  operationId: getOrderProofs
+  summary: Read the proofs of delivery of an order (sender)
+  description: >-
+    CLX2 (SUI-05 "Preuve de livraison consultable par l'expéditeur"; LIV-07 code, signature, photo). Addition to the cahier (its route table
+    names no read of a proof). The proof that delivered each parcel of the caller's own order: one item per parcel handed over, in parcel order.
+    Same scope as `getOrder` for the two sender roles: an individual reads the orders of the account, a merchant the orders of the
+    company; an order of another account answers 404 like an unknown one (regles.md:178). An order with no parcel handed over yet answers 200 with an empty list.
+    Only a proof the server accepted is here: a proof it refused (R401, R402) is never in this answer. The answer never holds the
+    code itself, the position, the driver or the validator, and an R403 alert stays with the staff.
+    PROVISIONAL (cahier silent): the sender sees the recipient's signature and the photo as the driver took them. The recipient link
+    (R406) and the public tracking (R405) do not carry the proof.
+  tags: [orders]
+  x-roles: [individual, merchant]
+  x-replay: none
+  x-cahier: addition
+  parameters:
+    - $ref: "../parameters.yaml#/OrderId"
+  responses:
+    "200":
+      description: The proofs, `items` empty while no parcel is handed over.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/order.yaml#/OrderProofs" }
+          examples:
+            photo:
+              summary: Two parcels, one by code and one by signature and photo
+              value:
+                items:
+                  - parcel_id: 5b0f8a52-7f0e-4c43-9a53-2f4be3a1c001
+                    captured_at: "2026-12-15T11:02:00Z"
+                    code_verified: true
+                    images: []
+                  - parcel_id: 5b0f8a52-7f0e-4c43-9a53-2f4be3a1c002
+                    captured_at: "2026-12-15T11:05:00Z"
+                    code_verified: false
+                    images:
+                      - { id: 7a1d9c64-5e3b-4c0f-9a52-6b8e2f4d1c10, kind: photo }
+                      - { id: 7a1d9c64-5e3b-4c0f-9a52-6b8e2f4d1c11, kind: signature }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }
