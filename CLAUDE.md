@@ -12,6 +12,7 @@ Customers order a delivery on the website (or the installable web app on iPhone 
 - UI reference: `docs/ui/` (152 screens). Read `docs/ui/README.md` before any UI work.
 - Test matrix: `docs/spec/recette.md` (T01–T61, DR01–DR36, EX01–EX17, CC1–CC4, with level, priority, gate and coverage). When a PR covers a row, update its status and evidence, and put the scenario ID in the test name.
 - Project status: `docs/status.md` (done, blocked, next actions). Update it when a PR merges or a blocker clears.
+- Delivery tracker: https://helmi-megdiche.github.io/GOFAST_Repo/ is built by GitHub (`.github/workflows/tracker.yml`, `infra/tracker/`) at every merge. It counts from the spec files and from `docs/tracker.json` (state of each L1 feature, the slices, what waits on whom): update the rows your PR changes, in the same PR.
 - API reference: `docs/spec/technique-api.md` (the cahier's "Technique et sécurité" extract: routes and roles, idempotency, error format). The contract is `packages/contract/openapi.yaml`.
 - Servers: `infra/servers/` (setup script and host checklist). Infrastructure changes go there.
 - Lots: L1 = launch (end of week 8), L2 = after launch, L3 = later. Do not build L2 or L3 items unless the ticket says so.
