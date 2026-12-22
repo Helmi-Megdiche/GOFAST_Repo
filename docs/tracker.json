@@ -1027,9 +1027,10 @@
    "id": "HERO",
    "group": "leftovers",
    "title": "Home hero",
-   "state": "blocked",
-   "prs": [],
-   "note": "Waits on a decision (#166)"
+   "state": "done",
+   "prs": [
+    458
+   ]
   },
   {
    "id": "CLX1",
