@@ -1456,8 +1456,8 @@ const DEFS: Record<string, Def> = {
       const [asker, target] = [await invitedStaff(), await invitedStaff()];
       const id = (
         await q(
-          `insert into gestion.role_changes (account_id, role_before, role_after, requested_by, requested_at)
-           values ($1, 'agent', 'accountant', $2, now()) returning id`,
+          `insert into gestion.role_changes (account_id, role_before, role_after, opens_account, requested_by, requested_at)
+           values ($1, 'agent', 'accountant', false, $2, now()) returning id`,
           [target, asker],
         )
       ).rows[0].id as string;

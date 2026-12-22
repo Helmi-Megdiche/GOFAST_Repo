@@ -62,7 +62,7 @@ export interface UsersPort {
     link: Link,
     onInvite: () => Promise<void>,
   ): Promise<StaffUser>;
-  resend(actor: Actor, id: string, link: Link, onInvite: () => Promise<void>): Promise<StaffUser>;
+  resend(actor: Actor, id: string, link: Link): Promise<StaffUser>;
   approve(actor: Actor, id: string, link: Link): Promise<RoleChange>;
   listChanges(actor: Actor, q: ChangeListQuery): Promise<RoleChangePage | "badCursor">;
   invitation(token: string, at: Date): Promise<LiveInvitation | null>;
@@ -86,7 +86,7 @@ export class UsersService {
     private readonly d: {
       port: UsersPort;
       sessions: { destroyAll(accountId: string): Promise<unknown> };
-      /** The hourly cap of invitations of one admin. */
+      /** The hourly cap of one admin: each create and resend, and each update that sends an invitation. */
       inviteLimit: (actor: Actor, at: Date) => Promise<Limit>;
       /** The per-IP cap of the two routes of the invited person. */
       ipLimit: (ip: string) => Promise<Limit>;
@@ -139,7 +139,7 @@ export class UsersService {
   }
 
   async update(actor: Actor, id: string, body: StaffUserUpdate): Promise<StaffUser> {
-    if (body.active === false && body.role !== undefined)
+    if (body.active !== undefined && body.role !== undefined)
       throw new ApiError("VALIDATION_FAILED", [{ name: "role", reason: "invalid" }]);
     const change = body.name === undefined ? body : { ...body, name: this.nameOf(body.name) };
     const link = this.link();
@@ -151,9 +151,10 @@ export class UsersService {
     return user;
   }
 
-  resend(actor: Actor, id: string): Promise<StaffUser> {
+  async resend(actor: Actor, id: string): Promise<StaffUser> {
     const link = this.link();
-    return this.d.port.resend(actor, id, link, () => this.countInvite(actor, link.at));
+    await this.countInvite(actor, link.at);
+    return this.d.port.resend(actor, id, link);
   }
 
   approve(actor: Actor, id: string): Promise<RoleChange> {

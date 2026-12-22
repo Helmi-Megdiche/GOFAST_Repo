@@ -49,6 +49,9 @@ create table gestion.role_changes (
     ('management', 'operations', 'agent', 'logistics', 'customer_service', 'accountant', 'cashier', 'admin', 'hr')),
   role_after text not null check (role_after in
     ('management', 'operations', 'agent', 'logistics', 'customer_service', 'accountant', 'cashier', 'admin', 'hr')),
+  -- The approval also gives access to a new or a disabled account, which held no right when it was asked for.
+  opens_account boolean not null,
+  constraint role_changes_opens check (opens_account = (role_before is null)),
   status text not null default 'pending' check (status in ('pending', 'approved', 'canceled')),
   requested_by uuid not null references core.accounts (id),
   requested_at timestamptz not null,
@@ -102,6 +105,14 @@ create function core.role_needs_approval(p_before text, p_after text) returns bo
   select p_before is distinct from p_after
      and (coalesce(p_after = any (array['accountant', 'management']), false)
        or coalesce(p_before = any (array['accountant', 'management']), false))
+$$;
+
+-- CC3, the first setup: while no management account that is active has a password, nobody can approve, so the role `management` (never
+-- `accountant`) is given without approval.
+create function core.staff_first_setup() returns boolean
+  language sql stable set search_path = pg_catalog, core, pg_temp as $$
+  select not exists (select 1 from core.accounts a
+                      where a.kind = 'staff' and a.role = 'management' and a.status = 'active' and a.password_hash is not null)
 $$;
 
 -- The one lock of the staff writers, then the actor's stored account: an open staff account with that role (RV-19).
@@ -171,7 +182,7 @@ $$;
 
 -- ---- the steps of the admin and of management ---------------------------------------------------------------------------------------------
 -- Errors the API maps (apps/api/src/users/users.repo.ts): P0002 not found, 42501 not allowed, CN001 + hint requestedBySelf / ownAccount
--- (SAME_ACTOR), 55000 + hint ownRole / ownActive / notInvited / notPending / lastAdmin, 23505 the e-mail is taken (R101).
+-- (SAME_ACTOR), 55000 + hint ownRole / ownActive / notInvited / notPending / lastAdmin / lastManagement, 23505 the e-mail is taken (R101).
 
 create function core.create_staff_user(p_name text, p_email text, p_role text, p_locale text, p_token text, p_expires timestamptz,
                                        p_at timestamptz)
@@ -181,25 +192,28 @@ declare
   v_actor uuid := core.staff_actor('admin');
   v_id uuid;
   v_wait boolean;
+  v_first boolean;
 begin
   if p_name is null or p_email is null or p_role is null or p_locale is null or p_at is null
      or p_role not in ('management', 'operations', 'agent', 'logistics', 'customer_service', 'accountant', 'cashier', 'admin', 'hr') then
     raise exception 'name, e-mail, staff role, locale and time are required' using errcode = 'invalid_parameter_value';
   end if;
-  v_wait := core.role_needs_approval(null, p_role);
+  v_first := p_role = 'management' and core.staff_first_setup();
+  v_wait := core.role_needs_approval(null, p_role) and not v_first;
   -- no RETURNING: the SELECT policy would be asked for the new row before the statement ends
   v_id := gen_random_uuid();
   insert into core.accounts (id, kind, role, full_name, email, locale, status, closed_at, created_at)
     values (v_id, 'staff', p_role, p_name, p_email, p_locale, case when v_wait then 'closed' else 'active' end,
             case when v_wait then p_at end, p_at);
   if v_wait then
-    insert into gestion.role_changes (account_id, role_before, role_after, requested_by, requested_at)
-      values (v_id, null, p_role, v_actor, p_at);
+    insert into gestion.role_changes (account_id, role_before, role_after, opens_account, requested_by, requested_at)
+      values (v_id, null, p_role, true, v_actor, p_at);
   else
     perform core.staff_send_invitation(v_id, p_token, p_expires, p_at);
   end if;
   perform core.staff_audit(v_actor, 'staffUser.created', v_id,
-    jsonb_build_object('before', null, 'after', core.staff_snapshot(v_id)));
+    jsonb_build_object('before', null, 'after', core.staff_snapshot(v_id))
+      || case when v_first then jsonb_build_object('first_setup', true) else '{}'::jsonb end);
   return query select v_id, not v_wait;
 end $$;
 
@@ -217,9 +231,12 @@ declare
   v_before jsonb;
   v_after jsonb;
   v_invited boolean := false;
+  v_setup boolean;
+  v_needs boolean;
+  v_first boolean := false;
 begin
-  if p_at is null or (p_active is false and p_role is not null) then
-    raise exception 'p_at is required, and a role is not sent with active false' using errcode = 'invalid_parameter_value';
+  if p_at is null or (p_active is not null and p_role is not null) then
+    raise exception 'p_at is required, and a role is not sent with active' using errcode = 'invalid_parameter_value';
   end if;
   select k.id, k.role, k.status, k.full_name, k.password_hash is not null as finished into a
     from core.accounts k where k.id = p_id;
@@ -235,6 +252,14 @@ begin
   end if;
   v_before := core.staff_snapshot(p_id);
   v_open := a.status = 'active';
+  -- Read before any write, under the staff lock.
+  v_setup := core.staff_first_setup();
+  -- Nobody could approve any more.
+  if p_active is false and v_open and a.role = 'management' and a.finished and not exists (
+       select 1 from core.accounts k
+        where k.id <> p_id and k.kind = 'staff' and k.role = 'management' and k.status = 'active' and k.password_hash is not null) then
+    raise exception 'the last management account' using errcode = '55000', hint = 'lastManagement';
+  end if;
 
   if p_name is not null and p_name is distinct from a.full_name then
     update core.accounts set full_name = p_name, updated_at = p_at where id = p_id;
@@ -254,26 +279,32 @@ begin
   elsif p_role is not null or p_active is true then
     v_target := coalesce(p_role, case when v_pending then c.role_after end, a.role);
     if v_pending and v_target = c.role_after then
-      null; -- the same request again: it keeps waiting
+      null; -- the same request again, or `active: true`: it keeps waiting
+    elsif v_target = a.role and p_active is null and not v_pending then
+      null; -- the role already there, nothing waiting: nothing to do
     else
       update gestion.role_changes set status = 'canceled' where account_id = p_id and status = 'pending';
-      if v_pending and p_role = a.role and p_active is null then
-        null; -- the role already held asks for nothing: the request is only canceled
-      elsif not (v_open or p_active is true or v_pending) then
-        -- a disabled account that stays disabled holds no right: the role changes at once, and `active: true` is judged later
+      if v_open and v_target = a.role then
+        null; -- the role already held asks for nothing: the request, if any, is only canceled
+      elsif not v_open and not v_pending and p_active is null then
+        -- a disabled account stays disabled and holds no right: the role changes at once, and `active: true` is judged later
         update core.accounts set "role" = v_target, updated_at = p_at where id = p_id;
-      elsif core.role_needs_approval(case when v_open then a.role end, v_target) then
-        -- an account never opened shows the role asked for (it gives no right while closed)
-        if not v_open and not a.finished then
-          update core.accounts set "role" = v_target, updated_at = p_at where id = p_id;
-        end if;
-        insert into gestion.role_changes (account_id, role_before, role_after, requested_by, requested_at)
-          values (p_id, case when v_open then a.role end, v_target, v_actor, p_at);
       else
-        update core.accounts set "role" = v_target, status = 'active', closed_at = null, updated_at = p_at where id = p_id;
-        if not v_open and not a.finished then
-          perform core.staff_send_invitation(p_id, p_token, p_expires, p_at);
-          v_invited := true;
+        v_needs := core.role_needs_approval(case when v_open then a.role end, v_target);
+        v_first := v_needs and v_setup and v_target = 'management';
+        if v_needs and not v_first then
+          -- a closed account shows the role asked for (it gives no right while closed)
+          if not v_open then
+            update core.accounts set "role" = v_target, updated_at = p_at where id = p_id;
+          end if;
+          insert into gestion.role_changes (account_id, role_before, role_after, opens_account, requested_by, requested_at)
+            values (p_id, case when v_open then a.role end, v_target, not v_open, v_actor, p_at);
+        else
+          update core.accounts set "role" = v_target, status = 'active', closed_at = null, updated_at = p_at where id = p_id;
+          if not v_open and not a.finished then
+            perform core.staff_send_invitation(p_id, p_token, p_expires, p_at);
+            v_invited := true;
+          end if;
         end if;
       end if;
     end if;
@@ -281,7 +312,8 @@ begin
 
   v_after := core.staff_snapshot(p_id);
   if v_after is distinct from v_before then
-    perform core.staff_audit(v_actor, 'staffUser.updated', p_id, jsonb_build_object('before', v_before, 'after', v_after));
+    perform core.staff_audit(v_actor, 'staffUser.updated', p_id, jsonb_build_object('before', v_before, 'after', v_after)
+      || case when v_first then jsonb_build_object('first_setup', true) else '{}'::jsonb end);
   end if;
   return v_invited;
 end $$;
@@ -311,12 +343,13 @@ declare
   v_before jsonb;
 begin
   if p_at is null then raise exception 'p_at is required' using errcode = 'null_value_not_allowed'; end if;
-  select r.account_id, r.role_before, r.role_after, r.status, r.requested_by into c from gestion.role_changes r where r.id = p_id;
+  select r.account_id, r.role_after, r.opens_account, r.status, r.requested_by into c from gestion.role_changes r where r.id = p_id;
   if not found then raise exception 'role change not found' using errcode = 'no_data_found'; end if;
   if c.requested_by = v_actor then raise exception 'asked by the approver' using errcode = 'CN001', hint = 'requestedBySelf'; end if;
   if c.account_id = v_actor then raise exception 'about the approver' using errcode = 'CN001', hint = 'ownAccount'; end if;
   if c.status <> 'pending' then raise exception 'not pending' using errcode = '55000', hint = 'notPending'; end if;
   select k.role, k.status, k.password_hash is not null as finished into a from core.accounts k where k.id = c.account_id;
+  -- The last management account cannot be demoted here: the approver is another one, who stays.
   -- One admin who can sign in always remains: the asking admin may have been disabled since.
   if a.status = 'active' and a.role = 'admin' and c.role_after <> 'admin' and not exists (
        select 1 from core.accounts k
@@ -325,8 +358,12 @@ begin
   end if;
   v_before := core.staff_snapshot(c.account_id);
   update gestion.role_changes set status = 'approved', approved_by = v_actor, approved_at = p_at where id = p_id;
-  update core.accounts set "role" = c.role_after, status = 'active', closed_at = null, updated_at = p_at where id = c.account_id;
-  if a.status = 'closed' and not a.finished then
+  if c.opens_account then
+    update core.accounts set "role" = c.role_after, status = 'active', closed_at = null, updated_at = p_at where id = c.account_id;
+  else
+    update core.accounts set "role" = c.role_after, updated_at = p_at where id = c.account_id;
+  end if;
+  if c.opens_account and not a.finished then
     perform core.staff_send_invitation(c.account_id, p_token, p_expires, p_at);
   end if;
   perform core.staff_audit(v_actor, 'roleChange.approved', c.account_id,
@@ -419,6 +456,7 @@ $$;
 
 -- ---- rights and ownership -----------------------------------------------------------------------------------------------------------------
 revoke execute on function core.role_needs_approval(text, text) from public;
+revoke execute on function core.staff_first_setup() from public;
 revoke execute on function core.staff_actor(text) from public;
 revoke execute on function core.staff_snapshot(uuid) from public;
 revoke execute on function core.staff_audit(uuid, text, uuid, jsonb) from public;
@@ -446,6 +484,7 @@ grant execute on function core.staff_signed_in(uuid, timestamptz) to fastgo_app;
 
 grant create on schema core to fastgo_staff_auth;
 alter function core.role_needs_approval(text, text) owner to fastgo_staff_auth;
+alter function core.staff_first_setup() owner to fastgo_staff_auth;
 alter function core.staff_actor(text) owner to fastgo_staff_auth;
 alter function core.staff_snapshot(uuid) owner to fastgo_staff_auth;
 alter function core.staff_audit(uuid, text, uuid, jsonb) owner to fastgo_staff_auth;

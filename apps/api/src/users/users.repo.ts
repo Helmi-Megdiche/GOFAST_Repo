@@ -34,6 +34,7 @@ export const userErrorOf = (error: unknown): ApiError | undefined => {
     return new ApiError("SAME_ACTOR", [{ name: "status", reason: hint ?? "requestedBySelf" }]);
   if (code === "55000" && hint === "ownRole") return conflict("role", "ownAccount");
   if (code === "55000" && hint === "ownActive") return conflict("active", "ownAccount");
+  if (code === "55000" && hint === "lastManagement") return conflict("active", hint);
   if (code === "55000") return conflict("status", hint ?? "stale");
   if (code === "23505") {
     const e = error as { cause?: { constraint?: string } };
@@ -69,6 +70,7 @@ const change = (r: Raw): RoleChange => ({
   user_email: r.user_email as string | null,
   role_before: (r.role_before as StaffRole | null) ?? null,
   role_after: r.role_after as StaffRole,
+  opens_account: r.opens_account as boolean,
   status: r.status as RoleChange["status"],
   requested_by: r.requested_by as string,
   requested_at: iso(r.requested_at)!,
@@ -76,7 +78,8 @@ const change = (r: Raw): RoleChange => ({
   approved_at: iso(r.approved_at),
 });
 
-const CHANGE_COLUMNS = sql`c.id, c.account_id, a.full_name as user_name, a.email as user_email, c.role_before, c.role_after, c.status,
+const CHANGE_COLUMNS = sql`c.id, c.account_id, a.full_name as user_name, a.email as user_email, c.role_before, c.role_after, c.opens_account,
+  c.status,
   c.requested_by, c.requested_at, c.approved_by, c.approved_at,
   to_char(c.requested_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as cursor_at`;
 const CHANGE_FROM = sql`gestion.role_changes c join core.accounts a on a.id = c.account_id`;
@@ -95,7 +98,8 @@ async function users(
   const rows = (
     await tx.execute(sql`
       select u.*, to_char(u.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as user_cursor,
-             c.id as change_id, c.role_before, c.role_after, c.status as change_status, c.requested_by, c.requested_at
+             c.id as change_id, c.role_before, c.role_after, c.opens_account,
+             c.status as change_status, c.requested_by, c.requested_at
         from core.staff_user_rows(${q.id ?? null}::uuid, ${textArray(q.role)}, ${textArray(q.status)},
                ${q.after?.at ?? null}::timestamptz, ${q.after?.id ?? null}::uuid, ${q.limit}::integer) u
         left join gestion.role_changes c on c.account_id = u.id and c.status = 'pending'
@@ -190,12 +194,11 @@ export class UsersRepo implements UsersPort {
     });
   }
 
-  resend(actor: Actor, id: string, link: Link, onInvite: () => Promise<void>): Promise<StaffUser> {
+  resend(actor: Actor, id: string, link: Link): Promise<StaffUser> {
     return this.run(actor, async (tx) => {
       await tx.execute(
         sql`select core.resend_staff_invitation(${id}::uuid, ${link.token}, ${at(link.expiresAt)}, ${at(link.at)})`,
       );
-      await onInvite();
       return one(tx, id);
     });
   }

@@ -356,7 +356,7 @@ describe("DR33 T60 creating an account and its invitation", () => {
     ]);
   });
 
-  it("DR33: the 21st invitation of one admin in a rolling hour is 429, and another admin goes on", async () => {
+  it("DR33: the 21st call of one admin in a rolling hour is 429, and another admin goes on", async () => {
     const admin = await make("admin");
     for (let i = 0; i < 19; i += 1) await create(admin);
     const last = await create(admin);
@@ -525,15 +525,17 @@ describe("DR33 changing and taking away access", () => {
     expect((await account(admin.id)).status).toBe("active");
   });
 
-  it("DR33: active false with a role is 400, field role", async () => {
+  it.each([true, false])("DR33: active %s with a role is 400, field role", async (active) => {
     const admin = await make("admin");
     const user = await make("agent");
-    expect(codes(await patch(admin, user.id, { active: false, role: "cashier" }))).toEqual([
+    const before = await counts();
+    expect(codes(await patch(admin, user.id, { active, role: "cashier" }))).toEqual([
       400,
       "VALIDATION_FAILED",
       "role",
       "invalid",
     ]);
+    expect(await counts()).toEqual(before);
   });
 
   it("DR33: disable ends the sessions at once, keeps the name and history, and re-enable gives the access back", async () => {
@@ -578,7 +580,8 @@ describe("DR33 changing and taking away access", () => {
     expect((await patch(admin, other.id, { role: "agent" })).json().role).toBe("agent");
     expect((await call("GET", "/v1/users", other.cookie)).statusCode).toBe(403);
     const before = await counts();
-    expect((await patch(admin, other.id, { role: "agent", active: true })).statusCode).toBe(200);
+    expect((await patch(admin, other.id, { role: "agent" })).statusCode).toBe(200);
+    expect((await patch(admin, other.id, { active: true })).statusCode).toBe(200);
     expect(await counts()).toEqual(before);
   });
 
@@ -626,6 +629,7 @@ describe("DR34 CC3 a right over accounting waits for management", () => {
     expect(pending(user)).toMatchObject({
       role_before: null,
       role_after: "accountant",
+      opens_account: true,
       status: "pending",
       requested_by: admin.id,
       approved_by: null,
@@ -656,7 +660,11 @@ describe("DR34 CC3 a right over accounting waits for management", () => {
     const r = await patch(admin, target.id, { role: to, name: "Nom Direct" });
     expect(r.statusCode, r.body).toBe(200);
     expect(r.json()).toMatchObject({ role: from, name: "Nom Direct" });
-    expect(pending(r.json())).toMatchObject({ role_before: from, role_after: to });
+    expect(pending(r.json())).toMatchObject({
+      role_before: from,
+      role_after: to,
+      opens_account: false,
+    });
     expect((await account(target.id)).role).toBe(from);
     expect((await approve(boss, pending(r.json()).id)).statusCode).toBe(200);
     expect((await account(target.id)).role).toBe(to);
@@ -682,6 +690,7 @@ describe("DR34 CC3 a right over accounting waits for management", () => {
 
   it("CC3: taking the access away never waits", async () => {
     const admin = await make("admin");
+    await make("management");
     const target = await make("management");
     expect((await patch(admin, target.id, { active: false })).json().status).toBe("disabled");
     expect((await account(target.id)).status).toBe("closed");
@@ -826,6 +835,380 @@ describe("DR34 CC3 a right over accounting waits for management", () => {
       expect((await call("GET", "/v1/role-changes", (await make(role)).cookie)).statusCode).toBe(
         403,
       );
+  });
+});
+
+type State = { admin: Who; boss: Who; id: string; email: string };
+/** How each status is reached, through the API but for the seeded signed-in accounts. */
+const STATES: Record<string, (admin: Who, boss: Who) => Promise<{ id: string; email: string }>> = {
+  "active agent": () => make("agent"),
+  "active accountant": () => make("accountant"),
+  "active agent, accountant asked": async (admin) => {
+    const t = await make("agent");
+    await patch(admin, t.id, { role: "accountant" });
+    return t;
+  },
+  "invited agent": (admin) => create(admin) as Promise<any>,
+  "invited accountant": async (admin, boss) => {
+    const u = await create(admin, { role: "accountant" });
+    await approve(boss, u.pending_role_change.id);
+    return u as any;
+  },
+  "awaiting new accountant": (admin) => create(admin, { role: "accountant" }) as Promise<any>,
+  "awaiting finished accountant": async (admin) => {
+    const t = await make("accountant");
+    await patch(admin, t.id, { active: false });
+    await patch(admin, t.id, { active: true });
+    return t;
+  },
+  "disabled invited agent": async (admin) => {
+    const u = await create(admin);
+    await patch(admin, u.id, { active: false });
+    return u as any;
+  },
+  "disabled agent": async (admin) => {
+    const t = await make("agent");
+    await patch(admin, t.id, { active: false });
+    return t;
+  },
+  "disabled accountant": async (admin) => {
+    const t = await make("accountant");
+    await patch(admin, t.id, { active: false });
+    return t;
+  },
+};
+async function reach(state: string): Promise<State> {
+  const [admin, boss] = [await make("admin"), await make("management")];
+  const { id, email } = await STATES[state]!(admin, boss);
+  return { admin, boss, id, email };
+}
+const userOf = async (s: State): Promise<Json> => {
+  let cursor = "";
+  for (;;) {
+    const page = (await call("GET", `/v1/users?limit=100${cursor}`, s.admin.cookie)).json();
+    const found = page.items.find((u: Json) => u.id === s.id);
+    if (found) return found;
+    cursor = `&cursor=${page.next_cursor}`;
+  }
+};
+const mailsTo = async (email: string) => (await mails()).filter((m) => m.to === email).length;
+const written = async (id: string) => ({
+  ...(await counts()),
+  row: (await q("select * from core.accounts where id = $1", [id])).rows[0],
+});
+
+/** [status, role, pending request as [before, after, opens] or null, invitations sent by the call]. */
+type After = [string, string, [string | null, string, boolean] | null, number];
+const nothing = "nothing" as const;
+const PAIRS: [string, Json, After | typeof nothing][] = [
+  ["active agent", { role: "agent" }, nothing],
+  ["active agent", { active: true }, nothing],
+  ["active agent", { role: "cashier" }, ["active", "cashier", null, 0]],
+  ["active agent", { role: "accountant" }, ["active", "agent", ["agent", "accountant", false], 0]],
+  ["active agent", { active: false }, ["disabled", "agent", null, 0]],
+  ["active accountant", { role: "accountant" }, nothing],
+  ["active accountant", { active: true }, nothing],
+  [
+    "active accountant",
+    { role: "agent" },
+    ["active", "accountant", ["accountant", "agent", false], 0],
+  ],
+  ["active accountant", { active: false }, ["disabled", "accountant", null, 0]],
+  ["active agent, accountant asked", { role: "accountant" }, nothing],
+  ["active agent, accountant asked", { active: true }, nothing],
+  [
+    "active agent, accountant asked",
+    { role: "management" },
+    ["active", "agent", ["agent", "management", false], 0],
+  ],
+  ["active agent, accountant asked", { role: "agent" }, ["active", "agent", null, 0]],
+  ["active agent, accountant asked", { role: "cashier" }, ["active", "cashier", null, 0]],
+  ["active agent, accountant asked", { active: false }, ["disabled", "agent", null, 0]],
+  ["invited agent", { role: "agent" }, nothing],
+  ["invited agent", { active: true }, nothing],
+  ["invited agent", { role: "cashier" }, ["invited", "cashier", null, 0]],
+  [
+    "invited agent",
+    { role: "accountant" },
+    ["invited", "agent", ["agent", "accountant", false], 0],
+  ],
+  ["invited agent", { active: false }, ["disabled", "agent", null, 0]],
+  ["invited accountant", { role: "accountant" }, nothing],
+  ["invited accountant", { active: true }, nothing],
+  [
+    "invited accountant",
+    { role: "agent" },
+    ["invited", "accountant", ["accountant", "agent", false], 0],
+  ],
+  ["invited accountant", { active: false }, ["disabled", "accountant", null, 0]],
+  ["awaiting new accountant", { role: "accountant" }, nothing],
+  ["awaiting new accountant", { active: true }, nothing],
+  [
+    "awaiting new accountant",
+    { role: "management" },
+    ["awaiting_approval", "management", [null, "management", true], 0],
+  ],
+  ["awaiting new accountant", { role: "agent" }, ["invited", "agent", null, 1]],
+  ["awaiting new accountant", { active: false }, ["disabled", "accountant", null, 0]],
+  ["awaiting finished accountant", { role: "accountant" }, nothing],
+  ["awaiting finished accountant", { active: true }, nothing],
+  [
+    "awaiting finished accountant",
+    { role: "management" },
+    ["awaiting_approval", "management", [null, "management", true], 0],
+  ],
+  ["awaiting finished accountant", { role: "agent" }, ["active", "agent", null, 0]],
+  ["awaiting finished accountant", { active: false }, ["disabled", "accountant", null, 0]],
+  ["disabled invited agent", { role: "agent" }, nothing],
+  ["disabled invited agent", { active: false }, nothing],
+  ["disabled invited agent", { active: true }, ["invited", "agent", null, 1]],
+  ["disabled invited agent", { role: "accountant" }, ["disabled", "accountant", null, 0]],
+  ["disabled agent", { active: true }, ["active", "agent", null, 0]],
+  ["disabled agent", { active: false }, nothing],
+  ["disabled agent", { role: "cashier" }, ["disabled", "cashier", null, 0]],
+  ["disabled agent", { role: "management" }, ["disabled", "management", null, 0]],
+  [
+    "disabled accountant",
+    { active: true },
+    ["awaiting_approval", "accountant", [null, "accountant", true], 0],
+  ],
+  ["disabled accountant", { role: "agent" }, ["disabled", "agent", null, 0]],
+];
+
+describe("DR33 DR34 CC3 what each call does in each status", () => {
+  it.each(PAIRS)("DR34: %s, %j", async (state, body, want) => {
+    const s = await reach(state);
+    const was = await userOf(s);
+    const sent = await mailsTo(s.email);
+    const before = await written(s.id);
+    const r = await patch(s.admin, s.id, body);
+    expect(r.statusCode, r.body).toBe(200);
+    if (want === nothing) {
+      expect(await written(s.id)).toEqual(before);
+      expect(r.json()).toEqual(was);
+    } else {
+      const [status, role, request, invitations] = want;
+      expect(r.json()).toMatchObject({ status, role });
+      const p = r.json().pending_role_change as Json | null;
+      expect(p && [p.role_before, p.role_after, p.opens_account]).toEqual(request);
+      expect((await mailsTo(s.email)) - sent).toBe(invitations);
+    }
+    // a name is saved at once in every status
+    expect((await patch(s.admin, s.id, { name: "Autre Nom" })).json().name).toBe("Autre Nom");
+  });
+
+  it("DR34: opens_account is listed, and an approval that does not open leaves the account as it was", async () => {
+    const s = await reach("invited agent");
+    await patch(s.admin, s.id, { role: "accountant" });
+    const id = (await userOf(s)).pending_role_change.id;
+    const listed = (await call("GET", "/v1/role-changes?status=pending", s.boss.cookie)).json();
+    expect(listed.items.find((c: Json) => c.id === id)).toMatchObject({ opens_account: false });
+    const sent = await mailsTo(s.email);
+    expect((await approve(s.boss, id)).json()).toMatchObject({
+      status: "approved",
+      opens_account: false,
+    });
+    expect(await userOf(s)).toMatchObject({ status: "invited", role: "accountant" });
+    expect(await mailsTo(s.email)).toBe(sent);
+  });
+});
+
+/** Runs with no management account that can approve: the others are set aside, then put back. */
+async function firstSetup(fn: () => Promise<void>): Promise<void> {
+  const others = (
+    await q(
+      "update core.accounts set role = 'agent' where kind = 'staff' and role = 'management' returning id",
+    )
+  ).rows.map((x) => x.id as string);
+  try {
+    await fn();
+  } finally {
+    await q("update core.accounts set role = 'management' where id = any($1)", [others]);
+  }
+}
+const lastAudit = async (id: string) => (await audits(id)).at(-1)!.details as Json;
+
+describe("DR34 CC3 the first setup", () => {
+  it("CC3: management is given without approval until the first management person has accepted", () =>
+    firstSetup(async () => {
+      const admin = await make("admin");
+      const first = await create(admin, { role: "management" });
+      expect(first).toMatchObject({
+        status: "invited",
+        role: "management",
+        pending_role_change: null,
+      });
+      expect(await lastAudit(first.id)).toMatchObject({ first_setup: true });
+      // never accountant
+      const acc = await create(admin, { role: "accountant" });
+      expect(acc.status).toBe("awaiting_approval");
+      expect(await lastAudit(acc.id)).not.toHaveProperty("first_setup");
+      // invited is not enough to close it: the role can also be given by a change, or by a re-enable
+      const agent = await make("agent");
+      const given = await patch(admin, agent.id, { role: "management" });
+      expect(given.json()).toMatchObject({ status: "active", role: "management" });
+      expect(given.json().pending_role_change).toBeNull();
+      // that account has a password: it closes the setup at once
+      expect(await lastAudit(agent.id)).toMatchObject({ first_setup: true });
+      expect((await create(admin, { role: "management" })).status).toBe("awaiting_approval");
+    }));
+
+  it("CC3: it stays open while the invited one has not accepted, and closes when they have", () =>
+    firstSetup(async () => {
+      const admin = await make("admin");
+      const first = await create(admin, { role: "management" });
+      const off = await make("management");
+      await q("update core.accounts set status = 'closed', closed_at = now() where id = $1", [
+        off.id,
+      ]);
+      const reopened = await patch(admin, off.id, { active: true });
+      expect(reopened.json()).toMatchObject({ status: "active", pending_role_change: null });
+      expect(await lastAudit(off.id)).toMatchObject({ first_setup: true });
+      await q("update core.accounts set role = 'agent' where id = $1", [off.id]);
+      await join(first);
+      const next = await create(admin, { role: "management" });
+      expect(next.status).toBe("awaiting_approval");
+      const agent = await make("agent");
+      expect((await patch(admin, agent.id, { role: "management" })).json()).toMatchObject({
+        role: "agent",
+        pending_role_change: { role_after: "management" },
+      });
+    }));
+
+  it("CC3: the setup also opens an account that waited for accountant and is given management", () =>
+    firstSetup(async () => {
+      const admin = await make("admin");
+      const u = await create(admin, { role: "accountant" });
+      const r = await patch(admin, u.id, { role: "management" });
+      expect(r.json()).toMatchObject({ status: "invited", pending_role_change: null });
+      expect(await lastAudit(u.id)).toMatchObject({ first_setup: true });
+    }));
+});
+
+describe("DR33 the last management account", () => {
+  it("DR33: active false on the only management account with a password is 409 lastManagement", () =>
+    firstSetup(async () => {
+      const admin = await make("admin");
+      const only = await make("management");
+      // neither an invited one nor a disabled one could approve
+      const invited = await create(admin, { role: "management" });
+      expect(invited.status).toBe("awaiting_approval");
+      const disabled = await make("management");
+      await q("update core.accounts set status = 'closed', closed_at = now() where id = $1", [
+        disabled.id,
+      ]);
+      const before = await written(only.id);
+      expect(codes(await patch(admin, only.id, { active: false, name: "Z" }))).toEqual([
+        409,
+        "STATE_CONFLICT",
+        "active",
+        "lastManagement",
+      ]);
+      expect(await written(only.id)).toEqual(before);
+      const second = await make("management");
+      expect((await patch(admin, only.id, { active: false })).json().status).toBe("disabled");
+      expect((await patch(admin, second.id, { active: false })).statusCode).toBe(409);
+    }));
+
+  it("DR33: two admins disabling the two management accounts at once leave one", () =>
+    firstSetup(async () => {
+      const admins = [await make("admin"), await make("admin")];
+      const two = [await make("management"), await make("management")];
+      const rs = await Promise.all(two.map((m, i) => patch(admins[i]!, m.id, { active: false })));
+      expect(rs.map((r) => r.statusCode).sort()).toEqual([200, 409]);
+    }));
+});
+
+describe("DR34 CC3 one admin alone", () => {
+  const inUse = async (id: string) => {
+    const a = await account(id);
+    return a.status === "active" && ["accountant", "management"].includes(a.role);
+  };
+
+  it.each(["accountant", "management"])(
+    "CC3: no sequence of calls puts the role %s in use",
+    async (right) => {
+      const boss = await make("management");
+      const admin = await make("admin");
+      const made = await create(admin, { role: right });
+      const held = await make("agent");
+      const resend = (id: string) => call("POST", `/v1/users/${id}/invitation`, admin.cookie);
+      for (const id of [made.id, held.id] as string[]) {
+        for (const step of [
+          () => patch(admin, id, { role: right }),
+          () => resend(id),
+          () => patch(admin, id, { role: "agent" }),
+          () => patch(admin, id, { role: right }),
+          () => patch(admin, id, { active: false }),
+          () => patch(admin, id, { role: right }),
+          () => patch(admin, id, { active: true }),
+          () => patch(admin, id, { active: true }),
+          () => resend(id),
+          () => patch(admin, id, { role: right }),
+          () => patch(admin, id, { active: false }),
+          () => patch(admin, id, { active: true }),
+        ]) {
+          await step();
+          expect(await inUse(id)).toBe(false);
+        }
+        const p = (
+          await q(
+            "select id from gestion.role_changes where account_id = $1 and status = 'pending'",
+            [id],
+          )
+        ).rows[0].id as string;
+        expect((await approve(admin, p)).statusCode).toBe(403);
+      }
+      expect((await account(boss.id)).status).toBe("active");
+    },
+  );
+
+  it("DR33: two admins disabling each other at once leaves one", async () => {
+    const [a, b] = [await make("admin"), await make("admin")];
+    const rs = await Promise.all([
+      patch(a, b.id, { active: false }),
+      patch(b, a.id, { active: false }),
+    ]);
+    const [won, lost] = rs.map((r) => r.statusCode).sort();
+    expect(won).toBe(200);
+    // 403 from the database, or 401 when the first one already ended the session
+    expect([401, 403]).toContain(lost);
+    const open = [await account(a.id), await account(b.id)].filter((x) => x.status === "active");
+    expect(open).toHaveLength(1);
+  });
+});
+
+describe("T60 a new link has a new secret", () => {
+  it("T60: after a resend the old secret fails, before and after the new link is opened", async () => {
+    const admin = await make("admin");
+    const user = await create(admin);
+    const oldSecret = (await open(await tokenFor(user.email))).json().secret as string;
+    await call("POST", `/v1/users/${user.id}/invitation`, admin.cookie);
+    const stored = async () =>
+      (await q("select secret_enc from core.staff_invitations where account_id = $1", [user.id]))
+        .rows[0].secret_enc as Buffer | null;
+    expect(await stored()).toBeNull();
+    const token = await tokenFor(user.email);
+    const refused = [422, "RULE_REFUSED", "code", "invalid"];
+    expect(codes(await accept(token, oldSecret))).toEqual(refused);
+    expect((await open(token)).json().secret).not.toBe(oldSecret);
+    expect(codes(await accept(token, oldSecret))).toEqual(refused);
+    expect((await account(user.id)).has_password).toBe(false);
+  });
+
+  it("DR33: a refused call counts too in the 20 per hour", async () => {
+    const admin = await make("admin");
+    const active = await make("agent");
+    for (let i = 0; i < 20; i += 1)
+      expect(
+        (await call("POST", `/v1/users/${active.id}/invitation`, admin.cookie)).statusCode,
+      ).toBe(409);
+    const r = await call("POST", "/v1/users", admin.cookie, {
+      name: "X",
+      email: nextEmail(),
+      role: "agent",
+    });
+    expect(r.statusCode).toBe(429);
   });
 });
 
