@@ -866,6 +866,7 @@ const ORDER_WRITER: Record<string, Rights> = {
         "attempts",
         "barcode",
         "cod_millimes",
+        "created_at", // SUI-05 (0085): the order of the parcels in the proofs
         "id",
         "order_id",
         "position",
@@ -1064,6 +1065,14 @@ const ORDER_WRITER: Record<string, Rights> = {
   "core.order_import_lines": { t: ["INSERT"] },
   // GH-293 (0046): the names of the two zones of an order in the queue.
   "core.zones": { c: { SELECT: ["active", "area", "id", "name", "name_ar", "name_en"] } }, // BOR1 (0081): the outlines of the map
+  // SUI-05 (0085): order_proofs and proof_file read the accepted proofs and their scanned files (policies: verified attempts, proof files).
+  "core.proofs": {
+    c: {
+      SELECT: ["captured_at", "code_verified", "created_at", "file_id", "id", "kind", "parcel_id"],
+    },
+  },
+  "core.proof_attempts": { c: { SELECT: ["parcel_id", "proof_id", "verdict"] } },
+  "core.files": { c: { SELECT: ["id", "mime_type", "scanned_at", "storage_key"] } },
 };
 
 // GH-24 B1, S5: the owner of create_claim, reply_claim and reopen_claim. Never `is_internal`, `archived_at`, `first_closed_at` (written by the

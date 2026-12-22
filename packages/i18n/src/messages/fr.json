@@ -1399,7 +1399,16 @@
       },
       "loading": "Chargement de la commande…",
       "fromNoAddress": "Expéditeur : {name}",
-      "toNoAddress": "Destinataire : {name}"
+      "toNoAddress": "Destinataire : {name}",
+      "proofCode": "Code du destinataire vérifié",
+      "proofPhoto": "Remise avec photo",
+      "proofSignaturePhoto": "Remise avec signature et photo",
+      "photo": "Photo",
+      "signature": "Signature",
+      "openPhoto": "Ouvrir la photo en grand (nouvel onglet)",
+      "openSignature": "Ouvrir la signature en grand (nouvel onglet)",
+      "imageFailed": "Image indisponible",
+      "proofsFailed": "Impossible de charger la preuve de remise."
     },
     "cancel": {
       "button": "Annuler la commande",

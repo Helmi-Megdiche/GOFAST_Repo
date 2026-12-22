@@ -1399,7 +1399,16 @@
       },
       "loading": "Loading the order…",
       "fromNoAddress": "From {name}",
-      "toNoAddress": "To {name}"
+      "toNoAddress": "To {name}",
+      "proofCode": "Recipient's code checked",
+      "proofPhoto": "Delivered with a photo",
+      "proofSignaturePhoto": "Delivered with a signature and a photo",
+      "photo": "Photo",
+      "signature": "Signature",
+      "openPhoto": "Open the full photo (new tab)",
+      "openSignature": "Open the full signature (new tab)",
+      "imageFailed": "Picture not available",
+      "proofsFailed": "We could not load the proof of delivery."
     },
     "cancel": {
       "button": "Cancel the order",

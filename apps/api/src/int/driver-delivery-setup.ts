@@ -13,6 +13,8 @@ import { DELIVERY_CODE_SEAL_INFO, openDeliveryCode } from "../driver/delivery-co
 import { enrol } from "../driver/enrol-cli.ts";
 import { dispatchOptions } from "../dispatch/wiring.ts";
 import { driverOptions } from "../driver/wiring.ts";
+import type { MemoryFileStore } from "../files/file-store.ts";
+import { ordersOptions } from "../orders/wiring.ts";
 import { mergeOptions } from "../pricing/wiring.ts";
 import { stagingEnrol, startRedis, startTestDb, type TestDb } from "./harness.ts";
 
@@ -26,7 +28,7 @@ export type Res = { statusCode: number; json: () => any }; // eslint-disable-lin
 export type Env = Awaited<ReturnType<typeof startDelivery>>;
 
 /** The database, redis and the app, with a clock the test moves (ahead of the database's now(), so a mission accepted an hour ago is before every event). */
-export async function startDelivery() {
+export async function startDelivery(extra: { files?: MemoryFileStore } = {}) {
   const testDb: TestDb = await startTestDb();
   const r = await startRedis();
   const redis: Redis = createRedis(r.url);
@@ -50,6 +52,8 @@ export async function startDelivery() {
     driverOptions(deps),
     dispatchOptions({ db, now: () => new Date(clock.now) }),
     cashOptions({ db, now: () => new Date(clock.now) }),
+    // SUI-05: the sender's reads of the proofs, only for the file that asks for them (it brings the object store).
+    ...(extra.files ? [ordersOptions({ ...deps, proofs: { files: extra.files } })] : []),
   );
   const app: NestFastifyApplication = await createApp(
     { trustProxy: false },
@@ -229,6 +233,17 @@ export async function startDelivery() {
       headers: { cookie: `session=${s.cookie}`, origin: ORIGIN },
     }) as unknown as Promise<Res>;
 
+  /** A cookie session of an existing account (a customer: the sender of an order). */
+  async function session(id: string) {
+    const from = (
+      await q(
+        "select extract(epoch from sessions_valid_from)::text as v from core.accounts where id = $1",
+        [id],
+      )
+    ).rows[0].v as string;
+    return { id, cookie: await new SessionStore(redis).create(id, true, from) };
+  }
+
   /** A scanned, stored photo of the mission (what the photo route writes), unused. */
   async function photo(driverId: string, missionId: string) {
     const file = (
@@ -361,6 +376,7 @@ export async function startDelivery() {
     setCode,
     codesOf,
     iso,
+    session,
     staff,
     staffPost,
     staffGet,

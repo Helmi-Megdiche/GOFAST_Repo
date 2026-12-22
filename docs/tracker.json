@@ -99,9 +99,8 @@
    "note": "SMS sender is a fake until a provider is chosen"
   },
   "SUI-05": {
-   "state": "partial",
-   "name": "Proof of delivery visible to the sender",
-   "note": "Screen built on mock data; the real API answer is not shown yet"
+   "state": "done",
+   "name": "Proof of delivery visible to the sender"
   },
   "ESP-01": {
    "state": "partial",
@@ -1009,8 +1008,10 @@
    "id": "CLX2",
    "group": "clientextras",
    "title": "Proof of delivery visible to the sender",
-   "state": "todo",
-   "prs": []
+   "state": "done",
+   "prs": [
+    405
+   ]
   },
   {
    "id": "CLX3",

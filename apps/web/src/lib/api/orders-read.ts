@@ -128,14 +128,40 @@ function recordOf(cancel: ApiOrder["cancel"]): CancelRecord | null {
   return { at, fee, feeMillimes: fee_millimes };
 }
 
+type ApiProof = components["schemas"]["OrderProof"];
+
 /**
- * The detail screen also shows what the API does not carry: the failure reason, and the proof (the
- * API gives the level required and a capture time with no stage). Both stay empty (RV-28).
+ * SUI-05: the proofs of the handed over parcels, or null when they could not be read: the order still
+ * shows and the screen offers to retry. A 401 stays the sign-in signal, as for the other reads.
  */
+async function readProofs(client: Client, id: string): Promise<ApiProof[] | null> {
+  try {
+    const { data, error, response } = await client.GET("/v1/orders/{id}/proofs", {
+      params: { path: { id } },
+    });
+    if (response.status === 401) fail(response.status, error);
+    return response.ok && data ? data.items : null;
+  } catch (e) {
+    if (e instanceof AuthRequiredError) throw e;
+    return null;
+  }
+}
+
+function proofOf(proof: ApiProof): NonNullable<OrderDetail["parcels"][number]["proof"]> {
+  return {
+    capturedAt: proof.captured_at,
+    codeVerified: proof.code_verified,
+    // Same origin: the session cookie goes with the image request.
+    images: proof.images.map((i) => ({ kind: i.kind, src: `/v1/proofs/${i.id}/image` })),
+  };
+}
+
 /** CMD-06: the PDF of the order, made by the API on each call (same session cookie, same scope as the order). */
 const slipOf = (id: string) => (locale: Locale) => `/v1/orders/${id}/slip?lang=${locale}`;
 
-function detailOf(order: ApiOrder, history: ApiTracking): OrderDetail {
+/** The API order carries no failure reason: it stays empty (RV-28). `proofs` null: the read failed. */
+function detailOf(order: ApiOrder, history: ApiTracking, proofs: ApiProof[] | null): OrderDetail {
+  const proofByParcel = new Map((proofs ?? []).map((p) => [p.parcel_id, proofOf(p)]));
   const timeline: TimelineEntry[] = history.history.map((e) => ({
     kind: "order",
     status: e.status,
@@ -148,6 +174,7 @@ function detailOf(order: ApiOrder, history: ApiTracking): OrderDetail {
     status: order.status,
     etaUtc: order.eta_at,
     lossReported: order.loss_reported,
+    proofsFailed: proofs === null,
     sender: { name: order.sender.name ?? CLOSED_ACCOUNT_NAME, address: order.sender.address },
     recipient: {
       name: order.recipient.name ?? CLOSED_ACCOUNT_NAME,
@@ -174,7 +201,7 @@ function detailOf(order: ApiOrder, history: ApiTracking): OrderDetail {
       weightMeasuredG: p.weight_measured_g,
       weightOverTolerance: exceedsWeightTolerance(p.weight_declared_g, p.weight_measured_g),
       failureReason: null,
-      proof: null,
+      proof: proofByParcel.get(p.id) ?? null,
     })),
     timeline,
     slipHref: slipOf(order.id),
@@ -272,8 +299,13 @@ export function createApiOrdersRead(client: Client): OrdersRead {
       const order = await readOrder(client, id);
       if (!order) return { status: "notFound" };
       // Not in the order: the events come from the public tracking, which has no personal data.
-      const history = await readHistory(client, order.tracking_number);
-      return { status: "found", order: detailOf(order, history) };
+      // SUI-05: the proofs are asked only once a parcel is handed over, along with the events.
+      const delivered = order.parcels.some((p) => p.status === "handed_over");
+      const [history, proofs] = await Promise.all([
+        readHistory(client, order.tracking_number),
+        delivered ? readProofs(client, id) : [],
+      ]);
+      return { status: "found", order: detailOf(order, history, proofs) };
     },
 
     async cancelOrder(_session, code, acceptance): Promise<CancelResult> {

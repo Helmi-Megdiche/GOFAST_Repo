@@ -597,6 +597,9 @@ describe("GH-49 driver routes", () => {
     ]);
     expect(Object.keys(schemas.OrderProofImage!.properties as Json).sort()).toEqual(["id", "kind"]);
     const responses = op("getProofImage")!.op.responses as Record<string, Json>;
+    expect((responses["200"] as Json).headers).toMatchObject({
+      "Cache-Control": { schema: { const: "private, no-store" } },
+    });
     expect(Object.keys((responses["200"] as Json).content as Json)).toEqual([
       "image/jpeg",
       "image/png",
