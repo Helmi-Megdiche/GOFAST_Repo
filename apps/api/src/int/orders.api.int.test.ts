@@ -627,7 +627,7 @@ describe("#181 CMD-03: a guest order makes a light account and signs it in", () 
       const r = await asGuest(
         orderBody(await newQuote(), { phone }, { phone_check_id: await proof(phone, "order") }),
       );
-      expect(r.statusCode, r.body).toBe(201);
+      expect(r.statusCode).toBe(201);
       statuses.push(r.json().status);
     }
     expect(statuses).toEqual(["received", "confirmed"]);
