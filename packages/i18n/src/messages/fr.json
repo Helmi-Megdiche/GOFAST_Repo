@@ -2730,7 +2730,6 @@
       },
       "offers": {
         "title": "Offres sans réponse",
-        "loading": "Chargement des offres…",
         "error": "Impossible de charger les offres.",
         "columns": {
           "code": "Numéro de suivi",
@@ -4966,7 +4965,6 @@
         "title": "Scanner un colis",
         "field": "Scannez ou tapez le numéro du colis",
         "hint": "Code du colis ou numéro de suivi, puis Entrée.",
-        "submit": "Chercher",
         "busy": "Recherche…",
         "close": "Fermer",
         "none": "Aucun colis trouvé pour <code></code>. Scannez à nouveau.",
@@ -5011,6 +5009,7 @@
         "validateLoss": "Perte à valider",
         "awaitRecipient": "Attend le destinataire",
         "newAttempt": "Nouvel essai",
+        "firstDelivery": "À livrer",
         "decideReturn": "Retour à décider",
         "handBack": "Retour en cours",
         "none": "Aucune"
@@ -5049,6 +5048,10 @@
           "validateLoss": "Une perte est déclarée. Le responsable des opérations doit la valider.",
           "awaitRecipient": "La remise a raté. Le destinataire peut encore choisir un créneau.",
           "newAttempt": "Un nouvel essai de remise est à organiser.",
+          "firstDelivery": "Le colis attend un livreur pour sa première livraison.",
+          "orderOver": "La commande est déjà terminée : décidez du retour à l'expéditeur.",
+          "receive": "Quand le colis arrive au dépôt, enregistrez sa réception.",
+          "found": "Le colis est déclaré perdu. S'il réapparaît, enregistrez-le.",
           "decideReturn": "Le dernier essai a raté : décidez du retour à l'expéditeur.",
           "handBack": "Le colis repart chez l'expéditeur. Enregistrez sa remise quand c'est fait.",
           "none": "Rien à faire pour ce colis sur cet écran."
@@ -5129,7 +5132,7 @@
       },
       "unavailable": "Le service ne répond pas. Réessayez : l'action ne sera pas appliquée deux fois.",
       "outcome": {
-        "received": "Colis reçu au dépôt.",
+        "received": "Colis reçu au dépôt. S'il restait une offre de livraison sans réponse, elle est retirée et la livraison attend dans Dispatch.",
         "retried": "Nouvel essai enregistré. Le colis est au dépôt.",
         "returned": "Retour enregistré. Le colis repart chez l'expéditeur.",
         "handedBack": "Remise à l'expéditeur enregistrée.",

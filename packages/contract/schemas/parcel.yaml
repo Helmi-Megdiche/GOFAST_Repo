@@ -142,8 +142,7 @@ ParcelWeighing:
         type: integer,
         minimum: 1,
         maximum: 999900,
-        description: The weight on the scale,
-        in grams.,
+        description: "The weight on the scale, in grams.",
       }
 ParcelWeight:
   type: object
@@ -155,7 +154,10 @@ ParcelWeight:
     weight_declared_g: { type: integer, minimum: 1 }
     weight_measured_g: { type: integer, minimum: 1 }
     over_tolerance:
-      { type: boolean, description: "R208. True: the sender is told by SMS, before the invoice." }
+      {
+        type: boolean,
+        description: "R208. True: the sender is told by SMS, before the invoice, unless the weight is corrected first.",
+      }
 DispatchOffer:
   type: object
   description: A mission offered to a driver who has not answered (DR08, R303).

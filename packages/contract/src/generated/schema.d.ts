@@ -1821,7 +1821,7 @@ export interface paths {
         put?: never;
         /**
          * A picked up parcel arrives at the depot
-         * @description BO-08, DR10 (BOR6). `taken` to `at_depot` (regles.md, parcel states: passage through the depot or a check); an order still `picked_up` goes `in_transit`. A delivery offer nobody accepted is withdrawn, so the order waits in the dispatch queue. A failed delivery comes back with `POST /v1/parcels/{id}/retry` or `/return`. Replay by state: a parcel already `at_depot` answers 200 again with no new event. Refusals, with nothing written: 409 STATE_CONFLICT, reason `staleFrom` (the parcel is not in `from`), `notReceivable` (not a `taken` parcel) or `pickupOpen` (the driver has not finished the pickup).
+         * @description BO-08, DR10 (BOR6). `taken` to `at_depot` (regles.md, parcel states: passage through the depot or a check); an order still `picked_up` goes `in_transit`. With the first parcel of the order to arrive, a delivery offer nobody accepted is withdrawn, so the order waits in the dispatch queue. A failed delivery comes back with `POST /v1/parcels/{id}/retry` or `/return`. Replay by state: a parcel already `at_depot` answers 200 again with no new event. Refusals, with nothing written: 409 STATE_CONFLICT, reason `staleFrom` (the parcel is not in `from`), `notReceivable` (not a `taken` parcel) or `pickupOpen` (the driver has not finished the pickup).
          */
         post: operations["receiveParcel"];
         delete?: never;
@@ -5525,13 +5525,13 @@ export interface components {
         ParcelWeighing: {
             /** @description The state of the parcel the staff member saw (RV-25). */
             from: components["schemas"]["ParcelStatus"];
-            /** @description The weight on the scale */
+            /** @description The weight on the scale, in grams. */
             weight_g: number;
         };
         ParcelWeight: {
             id: components["schemas"]["ResourceId"];
             order_id: components["schemas"]["ResourceId"];
-            /** @description R208. True: the sender is told by SMS, before the invoice. */
+            /** @description R208. True: the sender is told by SMS, before the invoice, unless the weight is corrected first. */
             over_tolerance: boolean;
             weight_declared_g: number;
             weight_measured_g: number;

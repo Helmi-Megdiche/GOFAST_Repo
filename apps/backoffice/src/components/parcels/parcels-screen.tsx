@@ -31,6 +31,7 @@ import {
   type ParcelQueue,
   type ParcelRow,
   type QueueCounts,
+  nextLabel,
 } from "@/lib/parcels";
 import { DateTime, Money, ltrNumber } from "../format";
 import { ReturnDialog, type MoveOutcome } from "../incidents/deliveries-tab";
@@ -271,7 +272,7 @@ function Row({
       </Td>
       <Td label={t("list.columns.next")}>
         <span className="flex flex-wrap items-center gap-1.5 group-data-stacked/table:@max-[600px]:justify-end">
-          {next ? <Badge tone={NEXT_TONES[next]}>{t(`next.${next}`)}</Badge> : null}
+          {next ? <Badge tone={NEXT_TONES[next]}>{t(`next.${nextLabel(row)!}`)}</Badge> : null}
           {row.claim_ref ? <Badge tone="danger">{t("claimOpen")}</Badge> : null}
           {!next && !row.claim_ref ? "–" : null}
         </span>

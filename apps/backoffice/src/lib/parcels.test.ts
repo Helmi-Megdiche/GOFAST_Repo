@@ -3,11 +3,13 @@ import { createApiClient } from "./api";
 import {
   declareLoss,
   deadlineOf,
+  explainKey,
   fetchOffers,
   fetchParcel,
   fetchParcelQueue,
   foundParcel,
   handBackParcel,
+  nextLabel,
   parcelActions,
   queueTab,
   receiveParcel,
@@ -137,7 +139,41 @@ const on = (
     .map(([name, value]) => (value === true ? name : `${name}:${value}`))
     .sort();
 
+describe("the next step in words", () => {
+  const step = (over: Partial<ParcelDetail>) => {
+    const p = parcel(over);
+    return [nextLabel(p), explainKey(p)];
+  };
+  it("BO-08 T18 fits the state, the tries and an order already over", () => {
+    expect(step({ status: "taken", next_action: null, attempts: 0 })).toEqual([null, "receive"]);
+    expect(step({ status: "lost", next_action: null, attempts: 0 })).toEqual([null, "found"]);
+    expect(step({ status: "in_transit", next_action: null })).toEqual([null, "none"]);
+    expect(step({ status: "at_depot", next_action: "newAttempt", attempts: 0 })).toEqual([
+      "firstDelivery",
+      "firstDelivery",
+    ]);
+    expect(step({ status: "at_depot", next_action: "newAttempt", attempts: 1 })).toEqual([
+      "newAttempt",
+      "newAttempt",
+    ]);
+    expect(step({ status: "at_depot", next_action: "decideReturn", attempts: 0 })).toEqual([
+      "decideReturn",
+      "orderOver",
+    ]);
+    expect(step({ status: "delivery_failed", next_action: "decideReturn", attempts: 2 })).toEqual([
+      "decideReturn",
+      "decideReturn",
+    ]);
+  });
+});
+
 describe("parcelActions", () => {
+  it("R208 no weighing once the order is over (the API answers notWeighable)", () => {
+    expect(
+      parcelActions(parcel({ status: "at_depot", order_status: "lost" }), "operations", "me").weigh,
+    ).toBe(false);
+  });
+
   it.each([
     ["taken", ["declareLoss", "receive", "weigh"]],
     ["at_depot", ["declareLoss", "returnIt", "weigh"]],

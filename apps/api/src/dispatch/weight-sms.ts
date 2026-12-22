@@ -65,7 +65,7 @@ export async function runWeightSms(
           async (sp) =>
             (
               await sp.execute(
-                sql`select core.sms_weight_payload(${row.payload.order_id ?? null}::uuid, ${row.payload.parcel_id ?? null}::uuid) as p`,
+                sql`select core.sms_weight_payload(${row.payload.order_id ?? null}::uuid, ${row.payload.parcel_id ?? null}::uuid, ${row.payload.measured_g ?? null}::integer) as p`,
               )
             ).rows[0] as typeof found,
         );

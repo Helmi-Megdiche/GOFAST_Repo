@@ -21,8 +21,10 @@ import { Link } from "@/i18n/navigation";
 import { returnReason, retryParcel } from "@/lib/incidents";
 import {
   declareLoss,
+  explainKey,
   foundParcel,
   handBackParcel,
+  nextLabel,
   openDeclaration,
   receiveParcel,
   validateLoss,
@@ -80,10 +82,10 @@ export function NextActionCard({
         {next === "decideReturn" ? (
           <Badge tone="danger">{t("action.proposed")}</Badge>
         ) : next ? (
-          <Badge tone={NEXT_TONES[next]}>{t(`next.${next}`)}</Badge>
+          <Badge tone={NEXT_TONES[next]}>{t(`next.${nextLabel(parcel)!}`)}</Badge>
         ) : null}
       </div>
-      <p className="text-sm">{t(`action.explain.${next ?? "none"}`)}</p>
+      <p className="text-sm">{t(`action.explain.${explainKey(parcel)}`)}</p>
       {next === "decideReturn" || next === "handBack" ? (
         <p className="text-sm font-semibold">
           <ReturnFee millimes={parcel.return_fee_millimes} />

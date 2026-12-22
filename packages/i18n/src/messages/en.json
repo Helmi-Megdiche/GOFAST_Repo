@@ -2730,7 +2730,6 @@
       },
       "offers": {
         "title": "Unanswered offers",
-        "loading": "Loading offers…",
         "error": "The offers could not be loaded.",
         "columns": {
           "code": "Tracking number",
@@ -4966,7 +4965,6 @@
         "title": "Scan a parcel",
         "field": "Scan or type the parcel number",
         "hint": "Parcel barcode or tracking number, then Enter.",
-        "submit": "Search",
         "busy": "Searching…",
         "close": "Close",
         "none": "No parcel found for <code></code>. Scan again.",
@@ -5011,6 +5009,7 @@
         "validateLoss": "Loss to validate",
         "awaitRecipient": "Waiting for the recipient",
         "newAttempt": "New attempt",
+        "firstDelivery": "To deliver",
         "decideReturn": "Return to decide",
         "handBack": "Return in progress",
         "none": "None"
@@ -5049,6 +5048,10 @@
           "validateLoss": "A loss is declared. Operations must validate it.",
           "awaitRecipient": "The delivery failed. The recipient can still choose a window.",
           "newAttempt": "A new delivery attempt has to be organised.",
+          "firstDelivery": "The parcel waits for a driver for its first delivery.",
+          "orderOver": "The order is already over: decide the return to the sender.",
+          "receive": "When the parcel arrives at the depot, record its arrival.",
+          "found": "The parcel is declared lost. If it turns up, record it.",
           "decideReturn": "The last attempt failed: decide the return to the sender.",
           "handBack": "The parcel is going back to the sender. Record the hand-back when done.",
           "none": "Nothing to do for this parcel on this screen."
@@ -5129,7 +5132,7 @@
       },
       "unavailable": "The service is not responding. Try again: the action will not be applied twice.",
       "outcome": {
-        "received": "Parcel received at the depot.",
+        "received": "Parcel received at the depot. If a delivery offer had no answer, it is withdrawn and the delivery waits in Dispatch.",
         "retried": "New attempt recorded. The parcel is at the depot.",
         "returned": "Return recorded. The parcel is going back to the sender.",
         "handedBack": "Hand-back to the sender recorded.",

@@ -395,12 +395,12 @@ test("DR10 Reçu au dépôt: one POST with from=taken, the parcel read again, th
   const api = await openParcel(page, { parcel: detail({ status: "taken", next_action: null }) });
   const before = reads(api);
   await button(page, "Reçu au dépôt").click();
-  await expect(notice(page, "Colis reçu au dépôt.")).toBeVisible();
+  await expect(notice(page, fr.outcome.received)).toBeVisible();
   await expect.poll(() => reads(api)).toBeGreaterThan(before);
   expect(writes(api).map((c) => [c.path, c.body])).toEqual([
     [`/v1/parcels/${P1}/depot`, { from: "taken" }],
   ]);
-  await expect(page.locator("main [tabindex='-1']:focus")).toContainText("Colis reçu au dépôt.");
+  await expect(page.locator("main [tabindex='-1']:focus")).toContainText(fr.outcome.received);
 });
 
 for (const [name, reply, text] of [

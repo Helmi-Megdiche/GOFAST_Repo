@@ -3,7 +3,13 @@ import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { Ajv2020 } from "ajv/dist/2020.js";
 import { parse } from "yaml";
-import { formatKg, parcelNextStep, type OrderStatus, type ParcelStatus } from "@fastgo/domain";
+import {
+  PARCEL_NEXT,
+  formatKg,
+  parcelNextStep,
+  type OrderStatus,
+  type ParcelStatus,
+} from "@fastgo/domain";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Db } from "../db/index.ts";
 import { bundledSpecPath } from "../http/spec.ts";
@@ -209,6 +215,19 @@ describe("BO-08 DR10 the arrival at the depot (POST /v1/parcels/{id}/depot)", ()
     ).toBe(1);
   });
 
+  it("BO-08 DR10 the second parcel to arrive keeps an offer made after the first one", async () => {
+    const { d, order, parcels } = await offered(2);
+    ok(await receive(parcels[0]!));
+    const again = (
+      await env.one(
+        "insert into core.missions (order_id, driver_id, kind, status, offered_at) values ($1, $2, 'delivery', 'proposed', $3) returning id",
+        [order, d.id, env.iso()],
+      )
+    ).id as string;
+    ok(await receive(parcels[1]!));
+    expect(await mission(again)).toEqual({ status: "proposed", end_reason: null });
+  });
+
   it("BO-08 RV-25 a replay answers 200 with no new event; a stale from, another state and an open pickup are refused and write nothing", async () => {
     const { d, order, parcels } = await offered(2);
     ok(await receive(parcels[0]!));
@@ -262,6 +281,8 @@ describe("#443 DR08 staff take back a delivery offer (DELETE /v1/dispatch/assign
       const { order, mission: m } = await offered(1, { orderStatus });
       await slotted(order);
       expect(await waiting(order)).toBeUndefined();
+      env.clock.now += 60_000;
+      const at = env.iso();
       const key = randomUUID();
       const first = ok(await unassign(m, "proposed", key));
       expect(first.json()).toEqual({
@@ -273,7 +294,8 @@ describe("#443 DR08 staff take back a delivery offer (DELETE /v1/dispatch/assign
       });
       inContract("/v1/dispatch/assignments", "delete", first.json());
       expect((await orderRow(order)).status).toBe(orderStatus);
-      expect(await waiting(order)).toMatchObject({ leg: "delivery" });
+      // it waits since the offer was taken back, not since the pickup
+      expect(await waiting(order)).toMatchObject({ leg: "delivery", waiting_since: at });
       const n = await eventCount(order);
       expect(ok(await unassign(m, "proposed", key)).json()).toEqual(first.json());
       expect(ok(await unassign(m, "proposed")).json()).toEqual(first.json());
@@ -443,6 +465,24 @@ describe("BO-08 R208 the measured weight (POST /v1/parcels/{id}/weight)", () => 
     expect(
       await rows("select 1 from core.outbox where topic = 'sms.weight' and processed_at is null"),
     ).toEqual([]);
+  });
+});
+
+describe("R208 a corrected weight", () => {
+  it("R208 a weight corrected before the SMS leaves sends nothing false: only the stored weight is told", async () => {
+    await env.q("update core.outbox set processed_at = now() where topic = 'sms.weight'");
+    const typo = await offered(1);
+    ok(await weigh(typo.parcels[0]!, "taken", 25_000));
+    ok(await weigh(typo.parcels[0]!, "taken", 800));
+    const twice = await offered(1);
+    ok(await weigh(twice.parcels[0]!, "taken", 25_000));
+    ok(await weigh(twice.parcels[0]!, "taken", 2500));
+    const sent: string[] = [];
+    await runWeightSms(workerDb, {
+      send: async (_to: string, text: string) => void sent.push(text),
+    });
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toContain(`${formatKg(2500, "fr")} kg`);
   });
 });
 
@@ -625,6 +665,34 @@ describe("BO-08 BO-09 DR09 the tabs and the search (GET /v1/parcels)", () => {
     expect(ok(await list("status=delivery_failed")).json()).not.toHaveProperty("counts");
   });
 
+  it("BO-08 RV-14 the tabs of every parcel state; the states in no tab are left out on purpose", async () => {
+    // to_collect, taken and in_transit are with the sender or a driver, the others are over: a scan finds them (`q`).
+    const TABS: Record<string, string[]> = {
+      to_collect: [],
+      taken: [],
+      at_depot: ["at_depot"],
+      in_transit: [],
+      delivery_failed: ["undelivered"],
+      returning: ["returning"],
+      handed_over: [],
+      returned: [],
+      lost: ["lost_damaged"],
+      canceled: [],
+    };
+    expect(Object.keys(TABS).sort()).toEqual(Object.keys(PARCEL_NEXT).sort());
+    const { parcels } = await offered(1);
+    for (const [status, tabs] of Object.entries(TABS)) {
+      await env.q("update core.parcels set status = $2 where id = $1", [parcels[0], status]);
+      const found = await rows("select tab from core.parcel_tab_members() where parcel_id = $1", [
+        parcels[0],
+      ]);
+      expect(
+        found.map((r) => r.tab),
+        status,
+      ).toEqual(tabs);
+    }
+  });
+
   it("BO-09 q: a barcode or a tracking number, with or without dashes, in any case; garbage gives an empty page", async () => {
     const { order, parcels } = await offered(3);
     const tracking = (await orderRow(order)).tracking_number as string; // FG-Dnnn-0000
@@ -725,7 +793,7 @@ describe("BO-08 RV-02 the deadline has one rule", () => {
     const r = await env.one(
       `select has_function_privilege('fastgo_app', 'core.parcel_facts(uuid[],integer,integer)', 'execute') as facts,
               has_function_privilege('fastgo_app', 'core.parcel_tab_members()', 'execute') as members,
-              has_function_privilege('fastgo_app', 'core.sms_weight_payload(uuid,uuid)', 'execute') as sms`,
+              has_function_privilege('fastgo_app', 'core.sms_weight_payload(uuid,uuid,integer)', 'execute') as sms`,
     );
     expect(r).toEqual({ facts: false, members: false, sms: false });
   });

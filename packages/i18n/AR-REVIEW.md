@@ -1177,7 +1177,6 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.dispatch.offers.columns.until` | إلى غاية | Jusqu'à | [ ] |
 | `backoffice.dispatch.offers.delivery` | توصيل | Livraison | [ ] |
 | `backoffice.dispatch.offers.error` | تعذر تحميل العروض. | Impossible de charger les offres. | [ ] |
-| `backoffice.dispatch.offers.loading` | جار تحميل العروض… | Chargement des offres… | [ ] |
 | `backoffice.dispatch.offers.next` | التالي | Suivant | [ ] |
 | `backoffice.dispatch.offers.noEnd` | دون أجل | Sans limite | [ ] |
 | `backoffice.dispatch.offers.pagination` | صفحات العروض | Pages des offres | [ ] |
@@ -2027,9 +2026,13 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.parcels.action.close` | إغلاق | Fermer | [ ] |
 | `backoffice.parcels.action.explain.awaitRecipient` | تعذر التسليم. ما زال بإمكان المرسل إليه اختيار موعد. | La remise a raté. Le destinataire peut encore choisir un créneau. | [ ] |
 | `backoffice.parcels.action.explain.decideReturn` | أخفقت المحاولة الأخيرة: قرروا إرجاع الطرد إلى المرسل. | Le dernier essai a raté : décidez du retour à l'expéditeur. | [ ] |
+| `backoffice.parcels.action.explain.firstDelivery` | ينتظر الطرد سائقا لتسليمه الأول. | Le colis attend un livreur pour sa première livraison. | [ ] |
+| `backoffice.parcels.action.explain.found` | الطرد مصرح بضياعه. إذا ظهر من جديد، سجلوه. | Le colis est déclaré perdu. S'il réapparaît, enregistrez-le. | [ ] |
 | `backoffice.parcels.action.explain.handBack` | الطرد في طريقه إلى المرسل. سجلوا تسليمه عند إتمامه. | Le colis repart chez l'expéditeur. Enregistrez sa remise quand c'est fait. | [ ] |
 | `backoffice.parcels.action.explain.newAttempt` | يجب تنظيم محاولة تسليم جديدة. | Un nouvel essai de remise est à organiser. | [ ] |
 | `backoffice.parcels.action.explain.none` | لا يوجد ما يجب فعله لهذا الطرد في هذه الشاشة. | Rien à faire pour ce colis sur cet écran. | [ ] |
+| `backoffice.parcels.action.explain.orderOver` | انتهت الطلبية بالفعل: قرروا إرجاع الطرد إلى المرسل. | La commande est déjà terminée : décidez du retour à l'expéditeur. | [ ] |
+| `backoffice.parcels.action.explain.receive` | عند وصول الطرد إلى المستودع، سجلوا استلامه. | Quand le colis arrive au dépôt, enregistrez sa réception. | [ ] |
 | `backoffice.parcels.action.explain.validateLoss` | تم التصريح بضياع. يجب على مسؤول العمليات المصادقة عليه. | Une perte est déclarée. Le responsable des opérations doit la valider. | [ ] |
 | `backoffice.parcels.action.fee` | رسوم الإرجاع المعلنة: <amount></amount> | Frais de retour annoncés : <amount></amount> | [ ] |
 | `backoffice.parcels.action.found` | تم العثور على الطرد | Colis retrouvé | [ ] |
@@ -2124,6 +2127,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.parcels.moves.title` | حركة الطرد | Mouvements | [ ] |
 | `backoffice.parcels.next.awaitRecipient` | في انتظار المرسل إليه | Attend le destinataire | [ ] |
 | `backoffice.parcels.next.decideReturn` | إرجاع في انتظار القرار | Retour à décider | [ ] |
+| `backoffice.parcels.next.firstDelivery` | للتسليم | À livrer | [ ] |
 | `backoffice.parcels.next.handBack` | إرجاع جار | Retour en cours | [ ] |
 | `backoffice.parcels.next.newAttempt` | محاولة جديدة | Nouvel essai | [ ] |
 | `backoffice.parcels.next.none` | لا شيء | Aucune | [ ] |
@@ -2152,7 +2156,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.parcels.outcome.offerRemoved` | تم سحب العرض. | Offre retirée. | [ ] |
 | `backoffice.parcels.outcome.other` | لم يعد ذلك ممكنا: أعيد تحميل المعلومات. | Ce n'est plus possible : les informations ont été rechargées. | [ ] |
 | `backoffice.parcels.outcome.pickupOpen` | لم ينه السائق عملية الاستلام بعد. | Le livreur n'a pas encore terminé la collecte. | [ ] |
-| `backoffice.parcels.outcome.received` | تم استلام الطرد في المستودع. | Colis reçu au dépôt. | [ ] |
+| `backoffice.parcels.outcome.received` | تم استلام الطرد في المستودع. إذا بقي عرض تسليم دون رد فقد سُحب، والتسليم ينتظر في شاشة التوزيع. | Colis reçu au dépôt. S'il restait une offre de livraison sans réponse, elle est retirée et la livraison attend dans Dispatch. | [ ] |
 | `backoffice.parcels.outcome.rejected` | رفض الخادم الطلب. أعيدوا تحميل الصفحة. | La demande a été refusée par le serveur. Rechargez la page. | [ ] |
 | `backoffice.parcels.outcome.retried` | سُجلت المحاولة الجديدة. الطرد في المستودع. | Nouvel essai enregistré. Le colis est au dépôt. | [ ] |
 | `backoffice.parcels.outcome.returned` | سُجل الإرجاع. الطرد في طريقه إلى المرسل. | Retour enregistré. Le colis repart chez l'expéditeur. | [ ] |
@@ -2169,7 +2173,6 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.parcels.scan.none` | لم يُعثر على أي طرد بالرقم <code></code>. امسحوا من جديد. | Aucun colis trouvé pour <code></code>. Scannez à nouveau. | [ ] |
 | `backoffice.parcels.scan.open` | مسح طرد | Scanner un colis | [ ] |
 | `backoffice.parcels.scan.several` | توجد عدة طرود بهذا الرقم. اختاروا واحدا. | Plusieurs colis pour ce numéro. Choisissez-en un. | [ ] |
-| `backoffice.parcels.scan.submit` | بحث | Chercher | [ ] |
 | `backoffice.parcels.scan.title` | مسح طرد | Scanner un colis | [ ] |
 | `backoffice.parcels.scan.tooLong` | هذا النص ليس رقم طرد. امسحوا من جديد. | Ce texte n'est pas un numéro de colis. Scannez à nouveau. | [ ] |
 | `backoffice.parcels.tabs.at_depot` | في المستودع | Au dépôt | [ ] |

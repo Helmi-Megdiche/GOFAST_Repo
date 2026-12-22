@@ -1,4 +1,5 @@
 import {
+  FINAL_ORDER_STATES,
   PARCEL_NEXT,
   hasAccess,
   rightOf,
@@ -86,7 +87,7 @@ export function parcelActions(
     handBack: act && status === "returning",
     found: act && status === "lost",
     removeOffer: hasAccess(role, ["DR08"]) && parcel.delivery_mission?.status === "proposed",
-    weigh: act && WEIGHABLE.includes(status),
+    weigh: act && WEIGHABLE.includes(status) && !FINAL_ORDER_STATES.includes(parcel.order_status),
     declareLoss: rightOf(role, "DR11") !== "–" && lostable && open === null,
     validate:
       rightOf(role, "DR11") === "D" && lostable && open
@@ -95,6 +96,26 @@ export function parcelActions(
           : "allowed"
         : null,
   };
+}
+
+type Step = Pick<ParcelRow, "next_action" | "attempts">;
+
+/** The name of the next step: a parcel at the depot that never failed waits for its first delivery, not for a new try. */
+export const nextLabel = (row: Step): ParcelStep | null =>
+  row.next_action === "newAttempt" && row.attempts === 0
+    ? "firstDelivery"
+    : (row.next_action ?? null);
+export type ParcelStep = NonNullable<ParcelRow["next_action"]> | "firstDelivery";
+
+/** The sentence of the next step (`backoffice.parcels.action.explain`). H4: a parcel found after its order ended had no last failed try. */
+export function explainKey(
+  parcel: Step & { status: ParcelStatus },
+): ParcelStep | "receive" | "found" | "orderOver" | "none" {
+  if (parcel.next_action === "decideReturn" && !returnProposed(parcel.attempts)) return "orderOver";
+  const step = nextLabel(parcel);
+  if (step) return step;
+  if (parcel.status === "taken") return "receive";
+  return parcel.status === "lost" ? "found" : "none";
 }
 
 // ---- Reads ----------------------------------------------------------------------------------------------------------------------

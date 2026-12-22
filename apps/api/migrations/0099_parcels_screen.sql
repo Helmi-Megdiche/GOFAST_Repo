@@ -316,7 +316,8 @@ begin
   end if;
   -- BOR6: the parcel passes through the depot, so a delivery offer nobody accepted is withdrawn and the order waits for a new one. The order
   -- is locked, as accept_mission and refuse_mission lock it first: the driver's answer and this exclude each other.
-  if p_from = 'taken' then
+  -- Only the first parcel to arrive does it: an offer made after that already counts on the depot.
+  if p_from = 'taken' and not exists (select 1 from core.parcels p where p.order_id = v_order and p.id <> p_parcel and p.status = 'at_depot') then
     select m.id into v_offer from core.missions m
      where m.order_id = v_order and m.kind = 'delivery' and m.status = 'proposed' and m.end_reason is null for update;
     if found then
@@ -413,18 +414,19 @@ end $$;
 revoke execute on function core.weigh_parcel(uuid, text, integer, boolean, timestamptz) from public;
 grant execute on function core.weigh_parcel(uuid, text, integer, boolean, timestamptz) to fastgo_app;
 
--- The sender's phone, language and parcel number, read when the SMS leaves (R105: nothing for a closed account).
-create function core.sms_weight_payload(p_order uuid, p_parcel uuid) returns jsonb
+-- The sender's phone, language and parcel number, read when the SMS leaves (R105: nothing for a closed account; nothing for a
+-- weight staff corrected since).
+create function core.sms_weight_payload(p_order uuid, p_parcel uuid, p_measured_g integer) returns jsonb
   language sql stable security definer set search_path = pg_catalog, core, pg_temp as $$
   select jsonb_build_object('phone', o.sender_phone, 'parcel_number', coalesce(p.barcode, o.tracking_number),
            'locale', coalesce((select a.locale from core.accounts a where a.id = o.owner_account_id),
                               (select a.locale from core.accounts a where a.id = o.created_by), 'fr'))
     from core.orders o join core.parcels p on p.order_id = o.id and p.id = p_parcel
-   where o.id = p_order and o.sender_phone is not null
+   where o.id = p_order and o.sender_phone is not null and p.weight_measured_g = p_measured_g
      and not exists (select 1 from core.accounts a where a.id = o.owner_account_id and a.status = 'closed')
 $$;
-revoke execute on function core.sms_weight_payload(uuid, uuid) from public;
-grant execute on function core.sms_weight_payload(uuid, uuid) to fastgo_worker;
+revoke execute on function core.sms_weight_payload(uuid, uuid, integer) from public;
+grant execute on function core.sms_weight_payload(uuid, uuid, integer) to fastgo_worker;
 
 -- ---- #443: the offers nobody answered yet (DR07, DR08) ------------------------------------------------------------------------------------
 create function core.dispatch_offers(p_at timestamptz, p_after_offered timestamptz, p_after_id uuid, p_limit integer)
