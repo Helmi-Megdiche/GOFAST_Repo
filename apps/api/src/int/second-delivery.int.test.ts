@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { DELIVERY_ATTEMPTS_MAX } from "@fastgo/domain";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { PROVISIONAL } from "../provisional.ts";
 import { type Env, type Res, ORIGIN, startDelivery } from "./driver-delivery-setup.ts";
 import { readyDriver } from "./driver-ready.ts";
 
@@ -589,6 +590,57 @@ describe("R303 R503 T12 offers of a waiting delivery", () => {
       expect(await orderStatus(order)).toBe("delivered");
     },
   );
+
+  it.each([false, true])(
+    "R401 R404 wrong codes on both tries alert the agent for each driver (checked offline: %s)",
+    async (offline) => {
+      const { d, mission: m, order, parcels } = await arrived(1);
+      const p = parcels[0]!;
+      const wrongCodes = async (who: D) => {
+        await env.setCode(p, "4821");
+        for (let i = 0; i < (offline ? 1 : PROVISIONAL.proofCodeLimit); i += 1) {
+          env.clock.now += 1000;
+          await env.proof(who, p, env.proofBody("1111", { proof: { checked_offline: offline } }));
+        }
+      };
+      await wrongCodes(d);
+      await fail(d, m, [p]);
+      await retry(p);
+      const next = await available();
+      const m2 = ok(await assign(order, next), 201).json().mission_id as string;
+      ok(await env.accept(next, m2));
+      env.clock.now += 10 * 60_000;
+      ok(await env.event(next, m2, { type: "arrived" }));
+      await wrongCodes(next);
+      const alerted = await rows(
+        "select driver_id from gestion.staff_alerts where entity_id = $1 and kind = 'proofCodeRepeated' order by created_at",
+        [p],
+      );
+      expect(alerted.map((a) => a.driver_id)).toEqual([d.id, next.id]);
+    },
+  );
+
+  it("R402 T16 one driver on both tries: a proof of the first try sent again or late never touches the second one", async () => {
+    const { d, mission: m, order, parcels } = await arrived(1);
+    const p = parcels[0]!;
+    await env.setCode(p, "4821");
+    const wrong = env.proofBody("1111", { proof: { checked_offline: true } });
+    ok(await env.proof(d, p, wrong));
+    env.clock.now += 1000;
+    const late = env.proofBody("4821", { proof: { checked_offline: true } });
+    env.clock.now += 1000;
+    await fail(d, m, [p]);
+    await retry(p);
+    await readyDriver(env.q, d.id, { seen: env.iso() });
+    const m2 = ok(await assign(order, d), 201).json().mission_id as string;
+    env.clock.now += 60_000;
+    ok(await env.accept(d, m2));
+    expect(ok(await env.proof(d, p, wrong)).json()).toMatchObject({ reason: "codeInvalid" });
+    expect(ok(await env.proof(d, p, late)).json()).toMatchObject({ proof_status: "rejected" });
+    expect((await parcel(p)).status).toBe("in_transit");
+    ok(await handOver(d, m2, p, (await env.codesOf(order))[0]!));
+    expect(await orderStatus(order)).toBe("delivered");
+  });
 
   it("R304 R501 a parcel at the depot with no try left counts nothing against the ceiling", async () => {
     const ceiling = Number((await env.one("select gestion.cash_ceiling('b2b') as n")).n);

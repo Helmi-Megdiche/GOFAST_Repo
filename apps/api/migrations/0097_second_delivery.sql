@@ -1125,7 +1125,9 @@ create or replace function core.driver_mission_items(p_ids uuid[], p_limit integ
    order by m.id, p.position, p.id
 $$;
 -- R401 on a new try: the gate of 0050 looked at every proof the parcel ever had, so one wrong code checked offline on the first try closed the
--- second one for good. A new try has a new driver mission and a new code: only the proofs of THIS mission close it. Bodies of 0050, one condition.
+-- second one for good. A new try has a new driver mission and a new code: only the proofs of THIS mission close it, and its alerts are
+-- its own (one per parcel, mission and reason: with one per parcel for ever, the agent never heard of the second driver, and R404 did not count
+-- him). Bodies of 0050 with three changes: the gate, the alert keys, and which mission of the driver a proof belongs to.
 create or replace function core.parcel_proof(p_parcel uuid, p_event uuid, p_occurred_at timestamptz, p_client_sent_at timestamptz,
                                   p_lat double precision, p_lng double precision, p_accuracy double precision,
                                   p_code_hash text, p_offline boolean, p_offline_failed integer, p_limit integer, p_validity_s integer,
@@ -1179,7 +1181,9 @@ begin
   select p.order_id into v_order from core.parcels p where p.id = p_parcel;
   if not found then raise exception 'parcel not found' using errcode = 'no_data_found'; end if;
   select m.id into v_mid from core.missions m where m.order_id = v_order and m.driver_id = v_actor and m.kind = 'delivery'
-   order by (m.status in ('accepted', 'arrived')) desc, m.offered_at desc limit 1;
+   -- two tries by one driver: the proof belongs to a mission he had accepted when he made it (a late or repeated proof of the first try)
+   order by coalesce(m.accepted_at <= p_occurred_at, false) desc, (m.status in ('accepted', 'arrived')) desc, (m.accepted_at is not null) desc,
+            m.offered_at desc limit 1;
   if not found then raise exception 'parcel not found' using errcode = 'no_data_found'; end if;
   -- LOCK ORDER (0033): the order, the mission, then the parcels in id order, then the code row.
   select o.status, o.ended_at into v_ostatus, v_oended from core.orders o where o.id = v_order for no key update;
@@ -1237,7 +1241,7 @@ begin
                                        offline_failed_attempts, clock_untrusted, verdict, reason, proof_id)
         values (v_attempt, p_parcel, v_mid, v_actor, p_event, p_occurred_at, p_at, true, p_offline_failed, v_untrusted, 'rejected', 'missionEnded', v_proof);
       perform core.driver_proof_alert('proofRejected', 'R402', 'agent', v_actor, 'parcel', p_parcel::text, jsonb_build_object('reason', 'missionEnded'),
-                'proof:' || p_parcel::text || ':rejected:missionEnded', p_at);
+                'proof:' || p_parcel::text || ':' || v_mid::text || ':rejected:missionEnded', p_at);
       return jsonb_build_object('outcome', 'rejected', 'reason', 'missionEnded', 'attempts_left', null, 'mission_status', v_mstatus);
     end if;
     -- captured before the end, received after: the time checks, then the code; stored with the result; no state change, no count, no gate.
@@ -1253,7 +1257,7 @@ begin
       values (v_attempt, p_parcel, v_mid, v_actor, p_event, p_occurred_at, p_at, true, p_offline_failed, v_untrusted, 'rejected', v_reason, v_proof);
     perform core.driver_proof_alert(case when v_reason = 'stateChanged' then 'proofStateChanged' else 'proofRejected' end,
               case when v_reason = 'stateChanged' then 'R407' else 'R402' end, 'agent', v_actor, 'parcel', p_parcel::text,
-              jsonb_build_object('reason', v_reason), 'proof:' || p_parcel::text || ':rejected:' || v_reason, p_at);
+              jsonb_build_object('reason', v_reason), 'proof:' || p_parcel::text || ':' || v_mid::text || ':rejected:' || v_reason, p_at);
     return jsonb_build_object('outcome', 'rejected', 'reason', v_reason, 'attempts_left', null, 'mission_status', v_mstatus);
   end if;
 
@@ -1267,7 +1271,7 @@ begin
     if not p_offline and p_at > v_dc.expires_at and v_dc.failed_attempts < p_limit then
       -- the code is dead: an agent hears of the parcel (R401), once
       perform core.driver_proof_alert('proofCodeRepeated', 'R401', 'agent', v_actor, 'parcel', p_parcel::text, jsonb_build_object('reason', 'codeExpired'),
-                'proof:' || p_parcel::text || ':agent', p_at);
+                'proof:' || p_parcel::text || ':' || v_mid::text || ':agent', p_at);
     end if;
     return jsonb_build_object('outcome', 'gate', 'reason', null, 'attempts_left', 0, 'mission_status', v_mstatus);
   end if;
@@ -1291,7 +1295,7 @@ begin
                                        offline_failed_attempts, clock_untrusted, verdict, reason, proof_id)
         values (v_attempt, p_parcel, v_mid, v_actor, p_event, p_occurred_at, p_at, true, p_offline_failed, v_untrusted, 'rejected', v_reason, v_proof);
       perform core.driver_proof_alert('proofRejected', 'R402', 'agent', v_actor, 'parcel', p_parcel::text, jsonb_build_object('reason', v_reason),
-                'proof:' || p_parcel::text || ':rejected:' || v_reason, p_at);
+                'proof:' || p_parcel::text || ':' || v_mid::text || ':rejected:' || v_reason, p_at);
       return jsonb_build_object('outcome', 'rejected', 'reason', v_reason, 'attempts_left', null, 'mission_status', v_mstatus);
     end if;
   end if;
@@ -1306,14 +1310,14 @@ begin
                                        offline_failed_attempts, clock_untrusted, verdict, reason, proof_id)
         values (v_attempt, p_parcel, v_mid, v_actor, p_event, p_occurred_at, p_at, true, p_offline_failed, v_untrusted, 'rejected', 'codeInvalid', v_proof);
       perform core.driver_proof_alert('proofTampered', 'R404', 'operations', v_actor, 'parcel', p_parcel::text, jsonb_build_object('offline_failed_attempts', p_offline_failed),
-                'proof:' || p_parcel::text || ':tampered', p_at);
-      perform core.driver_proof_alert('proofCodeRepeated', 'R401', 'agent', v_actor, 'parcel', p_parcel::text, '{}', 'proof:' || p_parcel::text || ':agent', p_at);
+                'proof:' || p_parcel::text || ':' || v_mid::text || ':tampered', p_at);
+      perform core.driver_proof_alert('proofCodeRepeated', 'R401', 'agent', v_actor, 'parcel', p_parcel::text, '{}', 'proof:' || p_parcel::text || ':' || v_mid::text || ':agent', p_at);
       return jsonb_build_object('outcome', 'rejected', 'reason', 'codeInvalid', 'attempts_left', null, 'mission_status', v_mstatus);
     end if;
     insert into core.proof_attempts (id, parcel_id, mission_id, driver_id, client_event_id, occurred_at, received_at, checked_offline,
                                      offline_failed_attempts, clock_untrusted, verdict, attempts_left)
       values (v_attempt, p_parcel, v_mid, v_actor, p_event, p_occurred_at, p_at, false, p_offline_failed, v_untrusted, 'agentRequired', 0);
-    perform core.driver_proof_alert('proofCodeRepeated', 'R401', 'agent', v_actor, 'parcel', p_parcel::text, '{}', 'proof:' || p_parcel::text || ':agent', p_at);
+    perform core.driver_proof_alert('proofCodeRepeated', 'R401', 'agent', v_actor, 'parcel', p_parcel::text, '{}', 'proof:' || p_parcel::text || ':' || v_mid::text || ':agent', p_at);
     return jsonb_build_object('outcome', 'agentRequired', 'reason', null, 'attempts_left', 0, 'mission_status', v_mstatus);
   end if;
 
@@ -1360,7 +1364,7 @@ begin
     insert into core.proof_attempts (id, parcel_id, mission_id, driver_id, client_event_id, occurred_at, received_at, checked_offline,
                                      offline_failed_attempts, clock_untrusted, verdict, reason, proof_id)
       values (v_attempt, p_parcel, v_mid, v_actor, p_event, p_occurred_at, p_at, true, p_offline_failed, v_untrusted, 'rejected', 'codeInvalid', v_proof);
-    perform core.driver_proof_alert('proofCodeRepeated', 'R401', 'agent', v_actor, 'parcel', p_parcel::text, '{}', 'proof:' || p_parcel::text || ':agent', p_at);
+    perform core.driver_proof_alert('proofCodeRepeated', 'R401', 'agent', v_actor, 'parcel', p_parcel::text, '{}', 'proof:' || p_parcel::text || ':' || v_mid::text || ':agent', p_at);
     return jsonb_build_object('outcome', 'rejected', 'reason', 'codeInvalid', 'attempts_left', null, 'mission_status', v_mstatus);
   end if;
   insert into core.proof_attempts (id, parcel_id, mission_id, driver_id, client_event_id, occurred_at, received_at, checked_offline,
@@ -1368,7 +1372,7 @@ begin
     values (v_attempt, p_parcel, v_mid, v_actor, p_event, p_occurred_at, p_at, false, p_offline_failed, v_untrusted,
             case when v_count >= p_limit then 'agentRequired' else 'codeInvalid' end, greatest(p_limit - v_count, 0));
   if v_count >= p_limit then
-    perform core.driver_proof_alert('proofCodeRepeated', 'R401', 'agent', v_actor, 'parcel', p_parcel::text, '{}', 'proof:' || p_parcel::text || ':agent', p_at);
+    perform core.driver_proof_alert('proofCodeRepeated', 'R401', 'agent', v_actor, 'parcel', p_parcel::text, '{}', 'proof:' || p_parcel::text || ':' || v_mid::text || ':agent', p_at);
     return jsonb_build_object('outcome', 'agentRequired', 'reason', null, 'attempts_left', 0, 'mission_status', v_mstatus);
   end if;
   return jsonb_build_object('outcome', 'codeInvalid', 'reason', null, 'attempts_left', p_limit - v_count, 'mission_status', v_mstatus);
@@ -1432,7 +1436,9 @@ begin
   select p.order_id into v_order from core.parcels p where p.id = p_parcel;
   if not found then raise exception 'parcel not found' using errcode = 'no_data_found'; end if;
   select m.id into v_mid from core.missions m where m.order_id = v_order and m.driver_id = v_actor and m.kind = 'delivery'
-   order by (m.status in ('accepted', 'arrived')) desc, m.offered_at desc limit 1;
+   -- two tries by one driver: the proof belongs to a mission he had accepted when he made it (a late or repeated proof of the first try)
+   order by coalesce(m.accepted_at <= p_occurred_at, false) desc, (m.status in ('accepted', 'arrived')) desc, (m.accepted_at is not null) desc,
+            m.offered_at desc limit 1;
   if not found then raise exception 'parcel not found' using errcode = 'no_data_found'; end if;
   -- LOCK ORDER (0033): the order, the mission, then the parcels in id order, then the code row.
   select o.status, o.ended_at into v_ostatus, v_oended from core.orders o where o.id = v_order for no key update;
@@ -1503,7 +1509,7 @@ begin
       values (v_attempt, p_parcel, v_mid, v_actor, p_event, p_occurred_at, p_at, true, 0, v_untrusted, 'rejected', v_reason, v_proof);
     perform core.driver_proof_alert(case when v_reason = 'stateChanged' then 'proofStateChanged' else 'proofRejected' end,
             case when v_reason = 'stateChanged' then 'R407' else 'R402' end, 'agent', v_actor, 'parcel', p_parcel::text,
-            jsonb_build_object('reason', v_reason), 'proof:' || p_parcel::text || ':rejected:' || v_reason, p_at);
+            jsonb_build_object('reason', v_reason), 'proof:' || p_parcel::text || ':' || v_mid::text || ':rejected:' || v_reason, p_at);
     return jsonb_build_object('outcome', 'rejected', 'reason', v_reason, 'attempts_left', null, 'mission_status', v_mstatus);
   end if;
 
@@ -1523,7 +1529,7 @@ begin
                                      offline_failed_attempts, clock_untrusted, verdict, reason, proof_id)
       values (v_attempt, p_parcel, v_mid, v_actor, p_event, p_occurred_at, p_at, true, 0, v_untrusted, 'rejected', v_reason, v_proof);
     perform core.driver_proof_alert('proofRejected', 'R402', 'agent', v_actor, 'parcel', p_parcel::text, jsonb_build_object('reason', v_reason),
-                                    'proof:' || p_parcel::text || ':rejected:' || v_reason, p_at);
+                                    'proof:' || p_parcel::text || ':' || v_mid::text || ':rejected:' || v_reason, p_at);
     return jsonb_build_object('outcome', 'rejected', 'reason', v_reason, 'attempts_left', null, 'mission_status', v_mstatus);
   end if;
 
