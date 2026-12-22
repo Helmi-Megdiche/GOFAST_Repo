@@ -3728,7 +3728,7 @@
         "cancelRequest": "Annuler la demande",
         "requestCanceled": "Demande annulée. Le rôle ne change pas.",
         "nameMissing": "Saisissez le nom.",
-        "requestGone": "La demande n'était plus en attente. Le compte a été relu : vérifiez son rôle."
+        "requestGone": "Le compte a changé entre-temps. Fermez cette fenêtre pour relire son rôle."
       },
       "errors": {
         "emailTaken": "Un compte existe déjà avec cet e-mail.",

@@ -109,6 +109,7 @@ function DateInput({
   const [draft, setDraft] = useState(value);
   const [seen, setSeen] = useState(value);
   const [focused, setFocused] = useState(false);
+  const [typed, setTyped] = useState(false);
   if (value !== seen) {
     setSeen(value);
     if (!focused) setDraft(value);
@@ -121,11 +122,15 @@ function DateInput({
       onFocus={() => setFocused(true)}
       onChange={(e) => {
         setDraft(e.target.value);
+        setTyped(true);
         if (e.target.value >= FIRST_DAY) onCommit(e.target.value);
       }}
       onBlur={() => {
         setFocused(false);
-        if (draft !== value) onCommit(draft);
+        setTyped(false);
+        // Not typed: the address changed under the focus (Back), and it wins.
+        if (!typed) setDraft(value);
+        else if (draft !== value) onCommit(draft);
       }}
     />
   );

@@ -3728,7 +3728,7 @@
         "cancelRequest": "Cancel the request",
         "requestCanceled": "Request canceled. The role does not change.",
         "nameMissing": "Enter the name.",
-        "requestGone": "The request was no longer waiting. The account was read again: check its role."
+        "requestGone": "The account changed in the meantime. Close this window to read its role again."
       },
       "errors": {
         "emailTaken": "An account already has this e-mail.",

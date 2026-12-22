@@ -201,3 +201,24 @@ export const approveRoleChange = (
       }),
     userRefusalOf,
   );
+
+/**
+ * Cancels the request `id` by asking for the role already held. The waiting requests are read first: once Direction has decided, the same
+ * call would ask for a new change. No answer to that read, no call.
+ */
+export async function cancelRoleRequest(
+  client: ApiClient,
+  user: Pick<StaffUser, "id" | "role">,
+  id: string,
+): Promise<UserStep<StaffUser>> {
+  let cursor: string | undefined;
+  for (;;) {
+    const page = await fetchRoleChanges(client, { status: ["pending"] }, cursor);
+    if (page.status === "unauthorized") return { status: "unauthorized" };
+    if (page.status !== "ok") return { status: "unavailable" };
+    if (page.items.some((c) => c.id === id))
+      return updateUser(client, user.id, { role: user.role });
+    if (page.nextCursor === null) return { status: "refused", refusal: "notPending" };
+    cursor = page.nextCursor;
+  }
+}

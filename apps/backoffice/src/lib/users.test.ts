@@ -1,8 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { BACKOFFICE_ROLES, RIGHTS } from "@fastgo/domain";
+import { createApiClient } from "./api";
 import {
   MATRIX_COLUMNS,
   approvalState,
+  cancelRoleRequest,
   canApprove,
   canManageUsers,
   matrixRows,
@@ -152,5 +154,34 @@ describe("the matrix", () => {
       "admin",
       "hr",
     ]);
+  });
+});
+
+describe("cancelRoleRequest", () => {
+  const user = { id: "u1", role: "agent" as const };
+  const run = async (pages: Response[]) => {
+    const fetch = vi.fn(async (request: Request) =>
+      request.method === "PATCH" ? Response.json({ id: "u1" }) : pages.shift()!,
+    );
+    const answer = await cancelRoleRequest(
+      createApiClient({ fetch, baseUrl: "http://x" }),
+      user,
+      "c1",
+    );
+    return { answer, patches: fetch.mock.calls.filter(([r]) => r.method === "PATCH").length };
+  };
+  it("follows the pages to the request, then asks for the role held", async () => {
+    const { answer, patches } = await run([
+      Response.json({ items: [{ id: "c0" }], next_cursor: "n" }),
+      Response.json({ items: [{ id: "c1" }], next_cursor: null }),
+    ]);
+    expect(answer.status).toBe("ok");
+    expect(patches).toBe(1);
+  });
+  it("sends nothing when the request no longer waits, or when the read fails", async () => {
+    const gone = await run([Response.json({ items: [], next_cursor: null })]);
+    expect(gone).toEqual({ answer: { status: "refused", refusal: "notPending" }, patches: 0 });
+    const failed = await run([new Response("", { status: 500 })]);
+    expect(failed).toEqual({ answer: { status: "unavailable" }, patches: 0 });
   });
 });

@@ -165,7 +165,7 @@ test("CC3: canceling a request that Direction has just approved asks for nothing
   Object.assign(users.state.changes[0]!, { status: "approved" });
   Object.assign(sana, { role: "accountant", pending_role_change: null });
   await dialog.getByRole("button", { name: "Annuler la demande" }).click();
-  await expect(dialog).toContainText("La demande n'était plus en attente.");
+  await expect(dialog).toContainText("Cette demande n'est plus en attente.");
   expect(api.calls.filter((c) => c.method === "PATCH")).toEqual([]);
   await dialog.getByRole("button", { name: "Fermer" }).click();
   await expect(row(page, "Sana G.")).toContainText("Comptable");

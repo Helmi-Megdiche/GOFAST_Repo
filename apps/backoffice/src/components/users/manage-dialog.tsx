@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { Alert, Button, Dialog, Field, Input, Select } from "@fastgo/ui";
 import {
   STAFF_ROLES,
-  fetchRoleChanges,
+  cancelRoleRequest,
   needsApproval,
   patchOf,
   updateUser,
@@ -35,7 +35,7 @@ export function ManageDialog({
   const roles = useTranslations("backoffice.roles");
   const { state } = useSession();
   const own = state.phase === "ready" && state.me?.account_id === user.id;
-  const { busy, error, setError, run, client } = useUserStep<StaffUser>();
+  const { busy, error, setError, run } = useUserStep<StaffUser>();
   const [name, setName] = useState(user.name ?? "");
   const [role, setRole] = useState<StaffRole>(user.role);
   const [missing, setMissing] = useState(false);
@@ -49,13 +49,8 @@ export function ManageDialog({
     const done = await run(JSON.stringify(body), (client) => updateUser(client, user.id, body));
     if (done) onClose(message(done), false);
   }
-  // Read first: once Direction has decided, "the role already held" would ask for a new change instead of canceling this one.
   async function cancelRequest(id: string) {
-    const read = await fetchRoleChanges(client, { status: ["pending"] });
-    if (read.status === "ok" && !read.nextCursor && !read.items.some((c) => c.id === id))
-      return setError(t("requestGone"));
-    const body = { role: user.role };
-    const done = await run(JSON.stringify(body), (c) => updateUser(c, user.id, body));
+    const done = await run(`cancel:${id}`, (c) => cancelRoleRequest(c, user, id));
     if (!done) return;
     if (done.role === user.role && !done.pending_role_change)
       return onClose(t("requestCanceled"), false);

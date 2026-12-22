@@ -1870,7 +1870,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.users.edit.removeText` | لن يتمكن {name} من الدخول وستُغلق جلساته. | {name} ne pourra plus se connecter et ses sessions seront fermées. | [ ] |
 | `backoffice.users.edit.removed` | تم سحب الوصول. | Accès retiré. | [ ] |
 | `backoffice.users.edit.requestCanceled` | تم إلغاء الطلب. لم يتغير الدور. | Demande annulée. Le rôle ne change pas. | [ ] |
-| `backoffice.users.edit.requestGone` | لم يعد الطلب قيد الانتظار. تمت إعادة قراءة الحساب: تحقق من دوره. | La demande n'était plus en attente. Le compte a été relu : vérifiez son rôle. | [ ] |
+| `backoffice.users.edit.requestGone` | تغير الحساب في هذه الأثناء. أغلق هذه النافذة لإعادة قراءة دوره. | Le compte a changé entre-temps. Fermez cette fenêtre pour relire son rôle. | [ ] |
 | `backoffice.users.edit.role` | الدور | Rôle | [ ] |
 | `backoffice.users.edit.roleChanged` | تم تغيير الدور. | Rôle modifié. | [ ] |
 | `backoffice.users.edit.roleWaits` | تم تسجيل الطلب. يجب أن تصادق الإدارة العامة على الدور. | Demande enregistrée. La Direction doit valider le rôle. | [ ] |

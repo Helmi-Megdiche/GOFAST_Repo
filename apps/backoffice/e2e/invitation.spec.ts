@@ -105,6 +105,17 @@ test("T60: a new link opened in the same tab is read, after a dead one and over 
   expect(api.calls.filter((c) => c.path.endsWith("/open"))).toHaveLength(3);
 });
 
+test("T60: the skip link keeps the form and what was typed", async ({ page }) => {
+  const api = await open(page);
+  await password(page).fill("un long mot de passe");
+  const skip = page.getByRole("link", { name: "Aller au contenu" });
+  await skip.focus();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/#main$/);
+  await expect(password(page)).toHaveValue("un long mot de passe");
+  expect(api.calls.filter((c) => c.path.endsWith("/open"))).toHaveLength(1);
+});
+
 test("T60: a short password and a wrong code are said on their field", async ({ page }) => {
   await open(page, {
     accept: [refused("password", "passwordTooShort"), refused("code", "invalid")],

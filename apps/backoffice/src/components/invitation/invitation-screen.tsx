@@ -46,9 +46,10 @@ export function InvitationScreen() {
     };
   }, [client, round]);
 
-  // Another link opened in the same tab changes only the hash, so the page is not loaded again.
+  // Another link opened in the same tab changes only the hash, so the page is not loaded again. The skip link (#main) is not a token.
   useEffect(() => {
     const again = () => {
+      if (!tokenFromHash(window.location.hash)) return;
       setView({ kind: "loading" });
       setRound((n) => n + 1);
     };
