@@ -1,12 +1,20 @@
 "use client";
 
-import { useSearchParams } from "next/navigation";
+import { useState } from "react";
+import { ParamFromUrl } from "@/components/param-from-url";
 import { TrackingView } from "./tracking-view";
 
 /**
- * Reads ?n= in the browser (so the page stays static) and hands it to the view. Until then the
- * page shows <TrackingView code="" /> as the Suspense fallback.
+ * ?n= is read in the browser (so the page stays static) and handed to the view. Until then the
+ * code is "": the form of the server HTML is the one React hydrates, so a number typed while the
+ * scripts load is kept.
  */
 export function TrackingLookup() {
-  return <TrackingView code={useSearchParams().get("n") ?? ""} />;
+  const [code, setCode] = useState("");
+  return (
+    <>
+      <ParamFromUrl name="n" onValue={(value) => setCode(value ?? "")} />
+      <TrackingView code={code} />
+    </>
+  );
 }

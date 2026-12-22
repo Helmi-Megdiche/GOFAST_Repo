@@ -78,6 +78,25 @@ export async function formHydrated(page: Page) {
 export const isHydrated = (page: Page) => page.evaluate(reactHasForm);
 
 /**
+ * Open a page like a slow phone does: the scripts wait, so only the server HTML can be used.
+ * Call the returned function to let them load; it resolves once React has the first form of `main`.
+ */
+export async function openBeforeScripts(page: Page, url: string) {
+  let release = () => {};
+  const scripts = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/_next/static/**/*.js*", async (route) => {
+    await scripts;
+    await route.continue();
+  });
+  await page.goto(url, { waitUntil: "commit" });
+  return async () => {
+    expect(await isHydrated(page), "used before React has the form").toBe(false);
+    release();
+    await formHydrated(page);
+  };
+}
+
+/**
  * Content-Security-Policy-Report-Only violations (GH-162). The browser logs each one to the console
  * ("[Report Only] Refused to ..."); returns the live list, to read after the page work is done.
  */

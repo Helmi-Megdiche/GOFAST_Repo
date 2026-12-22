@@ -911,6 +911,13 @@
    "prs": [442]
   },
   {
+   "id": "FIX8",
+   "group": "leftovers",
+   "title": "Text typed while the tracking, sign-in, sign-up and password pages load is kept",
+   "state": "done",
+   "prs": []
+  },
+  {
    "id": "BOR6",
    "group": "borest",
    "title": "Parcels and returns screen A08: scan, weight, moves, depot, return decisions",

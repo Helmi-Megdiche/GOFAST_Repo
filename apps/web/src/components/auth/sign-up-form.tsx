@@ -1,6 +1,7 @@
 "use client";
 
-import { useForm, useWatch } from "react-hook-form";
+import { useEffect, useRef } from "react";
+import { useController, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useTranslations } from "next-intl";
 import { Button, Checkbox, Field, Input, RadioCard } from "@fastgo/ui";
@@ -35,7 +36,16 @@ export function SignUpForm({ next }: { next: string | null }) {
     defaultValues: { kind: "customer", name: "", phone: "", email: "", password: "", terms: false },
   });
   const { errors } = formState;
-  const kind = useWatch({ control, name: "kind" });
+  // Controlled, unlike the other fields: react-hook-form keeps a text or a box changed before the
+  // scripts loaded, but `register` selects the default radio again. So the choice is read once, here.
+  const { field: kindField } = useController({ control, name: "kind" });
+  const kind = kindField.value;
+  const kinds = useRef<HTMLFieldSetElement>(null);
+  useEffect(() => {
+    const chosen = kinds.current?.querySelector<HTMLInputElement>("input:checked")?.value;
+    if (chosen === "merchant") kindField.onChange(chosen);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the server HTML is read on mount only
+  }, []);
 
   const onSubmit = handleSubmit((values) => {
     startFlow({
@@ -78,15 +88,18 @@ export function SignUpForm({ next }: { next: string | null }) {
         onSubmit={(event) => void onSubmit(event)}
         className="flex flex-col gap-4"
       >
-        <fieldset className="grid gap-2 sm:grid-cols-2">
+        <fieldset ref={kinds} className="grid gap-2 sm:grid-cols-2">
           <legend className="sr-only">{t("kindLegend")}</legend>
-          {(["customer", "merchant"] as const).map((kind) => (
+          {(["customer", "merchant"] as const).map((value) => (
             <RadioCard
-              key={kind}
-              value={kind}
-              {...register("kind")}
-              title={t(`kinds.${kind}.title`)}
-              description={t(`kinds.${kind}.text`)}
+              key={value}
+              name={kindField.name}
+              value={value}
+              checked={kind === value}
+              onChange={() => kindField.onChange(value)}
+              onBlur={kindField.onBlur}
+              title={t(`kinds.${value}.title`)}
+              description={t(`kinds.${value}.text`)}
             />
           ))}
         </fieldset>
