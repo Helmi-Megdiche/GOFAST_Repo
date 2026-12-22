@@ -172,6 +172,9 @@ const COD_PAYOUTS = new Set([
 /** MER9 (BO-10, DR12): the company reads. The check is the RLS of `core.companies` (0001): the staff who read customers see all. */
 const COMPANIES = new Set(["listCompanies", "getCompany"]);
 
+/** ADM1 (R805, DR35): the audit log. The check is the RLS of `gestion.audit_events` and `gestion.audit_seals` (management and admin). */
+const AUDIT = new Set(["listAuditEvents", "getAuditIntegrity"]);
+
 /**
  * GH-234 (C3): the cash sessions (FIN-06). The contract roles say who may call; the check is the database: the RLS of `cash_sessions`
  * (a driver sees their own, staff who read cash see all), `read_cash_session` and the step definers read the stored role and answer "not found"
@@ -259,6 +262,7 @@ export class AuthOwners extends OwnerCheck {
     return (
       OWN_PROFILE.has(id) ||
       TEAM.has(id) ||
+      AUDIT.has(id) ||
       PRICING.has(id) ||
       ORDERS.has(id) ||
       ADDRESS_BOOK.has(id) ||

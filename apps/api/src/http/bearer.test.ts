@@ -20,7 +20,9 @@ describe("GH-205: the driver bearer", () => {
   });
 
   it("is read only on the operations whose security lists driverBearer: the driver routes and the sign-out", () => {
-    const withBearer = [...loadOperations().values()]
+    // Read once: each read compiles the whole contract, and three of them outgrew the 5 s of a test.
+    const operations = loadOperations();
+    const withBearer = [...operations.values()]
       .filter((o) => o.bearer)
       .map((o) => o.operationId)
       .sort();
@@ -29,7 +31,7 @@ describe("GH-205: the driver bearer", () => {
     );
     for (const id of withBearer)
       expect(id).not.toMatch(/^(getMe|updateMe|closeMe|createOrder|listOrders)$/);
-    expect(loadOperations().get("getMe")!.bearer).toBe(false);
-    expect(loadOperations().get("createDriverSession")!.bearer).toBe(false);
+    expect(operations.get("getMe")!.bearer).toBe(false);
+    expect(operations.get("createDriverSession")!.bearer).toBe(false);
   });
 });

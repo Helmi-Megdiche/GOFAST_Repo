@@ -76,12 +76,14 @@ LiveEvent:
 # Who receives them (provisional, LIVE2, the rights of the matching REST read):
 #   order.status, parcel.status : agent, operations, logistics, customer_service, admin (GET /v1/orders/{id}, DR09)
 #   mission.status              : agent, operations, logistics, admin (the dispatch queue, DR07)
+#   driver.position             : agent, operations, logistics, admin (the dispatch map, DR07; BOR1)
 #   alert.created               : the role the alert is for (`recipient_role`) only, as the RLS read of gestion.staff_alerts (0035)
 # The data never carries a name, a phone, an address or an amount: the screen reads the rest by REST.
 LiveEventName:
   type: string
   description: The names of `LiveEvent.name` sent today. A client ignores a name it does not know. `driver.mission` is the driver app's (LIVE3).
-  enum: [order.status, parcel.status, mission.status, alert.created, driver.mission]
+  enum:
+    [order.status, parcel.status, mission.status, alert.created, driver.mission, driver.position]
 LiveOrderStatus:
   type: object
   description: "`order.status`: an order changed state (a row of its history). `from_status` is null for a first state."
@@ -182,6 +184,17 @@ LiveAlertCreated:
       pattern: "^FG-[A-Z0-9]{4}-[A-Z0-9]{4}$"
       description: The number of that order, to show without a read.
     created_at: { type: string, format: date-time }
+
+LiveDriverPosition:
+  type: object
+  description: >-
+    `driver.position` (BOR1, BO-02): a driver sent a newer position, or went on or off duty. The frame never carries the point: positions
+    are personal data (D9), so the map reads `GET /v1/dispatch/map` again. A client that receives many of them reads at its own pace.
+  required: [driver_id, on_duty]
+  additionalProperties: false
+  properties:
+    driver_id: { type: string, format: uuid }
+    on_duty: { type: boolean }
 
 # ---- LIVE3: the driver's own missions (LIV-03, R303) ----------------------------------------------------------------------------------------
 # Written by the database in the transaction of the change (a trigger on core.missions), for the mission's driver only (his account id), so

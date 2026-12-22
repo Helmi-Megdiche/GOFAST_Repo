@@ -29,6 +29,7 @@ import type { FileStore } from "../files/file-store.ts";
 import { driverOptions } from "../driver/wiring.ts";
 import { meOptions } from "../me/wiring.ts";
 import { ordersOptions } from "../orders/wiring.ts";
+import { auditOptions } from "../audit/wiring.ts";
 import { mergeOptions, pricingOptions } from "../pricing/wiring.ts";
 import {
   KNOWN_FINDINGS,
@@ -124,6 +125,7 @@ beforeAll(async () => {
     refundsOptions({ db }),
     accountingOptions({ db }),
     merchantsOptions({ db, redis, imports: { redis, authSecret: SECRET } }),
+    auditOptions({ db }),
     dispatchOptions({ db }),
     contactOptions({ ...deps, altchaHmacKey: HMAC, files: noFiles, captcha }),
   );
@@ -1165,6 +1167,14 @@ const DEFS: Record<string, Def> = {
   listCompanies: {
     success: 200,
     prepare: async () => ({ method: "GET", url: "/v1/companies" }),
+  },
+  listAuditEvents: {
+    success: 200,
+    prepare: async () => ({ method: "GET", url: "/v1/audit-events" }),
+  },
+  getAuditIntegrity: {
+    success: 200,
+    prepare: async () => ({ method: "GET", url: "/v1/audit-events/integrity" }),
   },
   getCompany: {
     success: 200,

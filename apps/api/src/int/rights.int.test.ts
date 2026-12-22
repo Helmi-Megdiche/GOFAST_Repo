@@ -230,6 +230,8 @@ const EXPECTED: Record<string, Expect> = {
   // GH-26 R1 (0028): the declarations of a loss. No right for the app, the worker or the read-only login: the definers of 26a write and read.
   "core.loss_declarations": { app: [], ro: "none", rls: true },
   "gestion.audit_events": { app: ["INSERT", "SELECT"], ro: "none", rls: true },
+  // ADM1 (0080, R805): the chain over the audit log: the app reads it (management and admin, RLS), the worker links it.
+  "gestion.audit_seals": { app: ["SELECT"], ro: "none", rls: true },
   // GH-234 (0035) RV-21: the cash tables. The app reads them under RLS and writes none: the definers of fastgo_cash_writer do. Nothing for the
   // read-only login (money tied to a driver).
   "gestion.cash_sessions": { app: ["SELECT"], ro: "none", rls: true },
@@ -305,7 +307,9 @@ const WORKER: Record<string, Rights> = {
   "core.idempotency_keys": { t: ["DELETE", "SELECT"] },
   // GH-293 (0046, D9): the purge of the positions older than 90 days: it reads the id and the time of those (the policy shows it nothing newer) and deletes them.
   "core.driver_positions": { t: ["DELETE"], c: { SELECT: ["id", "occurred_at"] } },
-  "gestion.audit_events": { t: ["INSERT"] },
+  // ADM1 (0080): the worker links the entries: the id, the time and the fingerprint of one, never its details.
+  "gestion.audit_events": { t: ["INSERT"], c: { SELECT: ["at", "fingerprint", "id"] } },
+  "gestion.audit_seals": { t: ["INSERT", "SELECT"] },
   "core.status_events": { t: ["SELECT"], c: { UPDATE: ["location"] } },
   "core.outbox": { t: ["SELECT"], c: { UPDATE: ["attempts", "payload", "processed_at"] } },
   // Frees the scope of an expired key (R202); the freeze trigger lets only the worker null it.
@@ -1798,7 +1802,18 @@ describe("audit_events is append-only", () => {
       /append-only/,
     );
     await expect(su.query("delete from gestion.audit_events")).rejects.toThrow(/append-only/);
-    await expect(su.query("truncate gestion.audit_events")).rejects.toThrow(/append-only/);
+    // ADM1 (0080): the chain references the log, so PostgreSQL refuses a plain TRUNCATE before any trigger; CASCADE gets to the triggers,
+    // and the log's own still refuses with that of the chain off.
+    await expect(su.query("truncate gestion.audit_events")).rejects.toThrow(/foreign key/);
+    await su.query("begin");
+    try {
+      await su.query("alter table gestion.audit_seals disable trigger audit_seals_no_truncate");
+      await expect(su.query("truncate gestion.audit_events cascade")).rejects.toThrow(
+        /audit_events is append-only/,
+      );
+    } finally {
+      await su.query("rollback");
+    }
   });
 
   it("the worker may add an event for the system, not for a person", async () => {

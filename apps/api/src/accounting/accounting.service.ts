@@ -21,7 +21,7 @@ export interface AccountingPort {
 }
 
 const DAY = /^(\d{4})-(\d\d)-(\d\d)$/;
-const dayNumber = (day: string): number | null => {
+export const dayNumber = (day: string): number | null => {
   const m = DAY.exec(day);
   if (!m) return null;
   const at = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));

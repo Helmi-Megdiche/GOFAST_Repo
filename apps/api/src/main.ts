@@ -5,6 +5,7 @@ import { JoseGoogleVerifier } from "./auth/google.ts";
 import { bootAuth } from "./auth/wiring.ts";
 import { createRedis } from "./auth/redis.ts";
 import { claimsOptions } from "./claims/wiring.ts";
+import { auditOptions } from "./audit/wiring.ts";
 import { dashboardOptions } from "./dashboard/wiring.ts";
 import { contactOptions } from "./contact/wiring.ts";
 import { S3FileStore } from "./files/file-store.ts";
@@ -62,6 +63,8 @@ const dispatch = dispatchOptions({ db });
 // GH-221 (P2a): the customer lookup of the phone order.
 const customers = customersOptions({ db, redis, authSecret });
 const dashboard = dashboardOptions({ db });
+// ADM1 (R805, DR35): the audit log, read only.
+const audit = auditOptions({ db });
 // GH-234 (C3): the cash sessions (FIN-06).
 const cash = cashOptions({ db });
 // INV1: the invoices (FIN-01), made by the database when an order ends.
@@ -96,6 +99,7 @@ const merged = mergeOptions(
   refunds,
   accounting,
   merchants,
+  audit,
   drivers,
   contact,
   customers,

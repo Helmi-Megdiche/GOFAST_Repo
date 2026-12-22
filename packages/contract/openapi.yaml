@@ -133,6 +133,10 @@ paths:
     $ref: paths/dispatch-queue.yaml
   /v1/dispatch/drivers:
     $ref: paths/dispatch-drivers.yaml
+  /v1/dispatch/map:
+    $ref: paths/dispatch-map.yaml
+  /v1/dispatch/zones:
+    $ref: paths/dispatch-zones.yaml
   /v1/dispatch/assignments:
     $ref: paths/dispatch-assignments.yaml
   /v1/drivers:
@@ -316,6 +320,8 @@ components:
     # LIVE3: the `data` of `driver.mission`, sent to the driver app.
     LiveDriverMission:
       $ref: schemas/live.yaml#/LiveDriverMission
+    LiveDriverPosition:
+      $ref: schemas/live.yaml#/LiveDriverPosition
   securitySchemes:
     sessionCookie:
       type: apiKey
