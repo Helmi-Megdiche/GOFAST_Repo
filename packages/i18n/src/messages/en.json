@@ -2035,7 +2035,8 @@
           "proofStateChanged": "Order <n></n>: state changed after the proof of delivery",
           "driverAlertsRepeated": "A driver keeps raising alerts",
           "ttnDown": "TTN is not answering: invoices are waiting and will be sent later",
-          "ttnRejected": "Order <n></n>: invoice refused by TTN, correct it with a credit note"
+          "ttnRejected": "Order <n></n>: invoice refused by TTN, correct it with a credit note",
+          "confirmationWaiting": "Order <n></n>: waiting too long for confirmation"
         },
         "dismissFor": "Dismiss the alert: {text}",
         "openOrderFor": "Open the order: {text}",

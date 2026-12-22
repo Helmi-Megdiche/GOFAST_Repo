@@ -15,13 +15,19 @@ SettingName:
     - driver_alerts_window_hours
     - promise_express_hours
     - promise_standard_days
+    - confirm_alert_express_minutes
+    - confirm_alert_standard_minutes
   description: >-
     One setting of the platform. Cash: `cash_ceiling_b2b_millimes` and `cash_ceiling_b2c_millimes` (R304, the cash one driver may hold for
     merchants and for individuals), `cash_warn_percent` (R701, the share of the ceiling that warns), `cash_handover_cutoff_hour` (R304, the hour in
     Africa/Tunis, the day after, when a handover is late). Risk: `auto_confirm_max_millimes` (an order above it waits for a manual confirmation),
     `mission_offer_seconds` and `mission_refusals_alert` (R303), `driver_presence_seconds` (R302), `proof_distance_alert_m` (R403),
     `driver_alerts_escalate_count` and `driver_alerts_window_hours` (R404). Delivery promise (SUI-01): `promise_express_hours` (hours after the
-    pickup) and `promise_standard_days` (the midnight in Africa/Tunis that many days after the day of the pickup). VAT and stamp are not in the
+    pickup) and `promise_standard_days` (the midnight in Africa/Tunis that many days after the day of the pickup). Confirmation (R210,
+    15 and 60 minutes at first): `confirm_alert_express_minutes` and `confirm_alert_standard_minutes` (every service other than Express), the minutes an order
+    may stay `received` before the agents are alerted. Express is always strictly sooner: a request that would break this with the other value in
+    force is refused (`VALIDATION_FAILED`, field `value`, reason `invalid`), and an approval that would break it, because the other value changed
+    since the request, is refused (`STATE_CONFLICT`, reason `outdated`). VAT and stamp are not in the
     list: they wait for the accountant's written answer (reponses-gofast.md). The
     accounting rights of DR34 come with the staff accounts (ADM5), and the cancel, second-attempt and return fees are not in the list either.
 SurchargeSettingName:
@@ -49,8 +55,8 @@ SettingChangeName:
     - { type: string, enum: [credit_limit_millimes] }
 SettingUnit:
   type: string
-  enum: [millimes, percent, hour, seconds, count, meters, hours, days]
-  description: What the integer counts. `hour` is an hour of the day (0 to 23) in Africa/Tunis; `hours` and `days` are durations.
+  enum: [millimes, percent, hour, seconds, count, meters, hours, days, minutes]
+  description: What the integer counts. `hour` is an hour of the day (0 to 23) in Africa/Tunis; `hours`, `days` and `minutes` are durations.
 SettingValue:
   type: [integer, "null"]
   minimum: 0
@@ -153,7 +159,8 @@ SettingChange:
       description: >-
         True for a `pending` change that can never be approved: another change of the same setting (or contract) was approved after this request,
         the value in force is not `value_before`, or the contract is no longer approved. It stays outdated when the value later comes back.
-        Always false once approved.
+        Always false once approved. It does not show the case of the two confirmation delays (R210): an approval that would not keep Express
+        strictly sooner answers 409 `outdated` while this is false, and can succeed later if the other delay changes again.
     requested_by:
       $ref: "common.yaml#/ResourceId"
       description: The admin account that asked (DR34).

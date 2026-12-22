@@ -27,6 +27,7 @@ describe("#139: worker passes and the database limits", () => {
         cashMs: job === "cash" ? 5 : 1_000_000,
         positionsMs: 1_000_000,
         offersMs: job === "offers" ? 5 : 1_000_000,
+        confirmationsMs: 1_000_000,
         recipientReturnsMs: 600_000,
         liveMs: 1_000_000,
         ttnMs: 1_000_000,
@@ -100,6 +101,7 @@ describe("#298 R303: the offers pass logs the orders it skipped", () => {
         cashMs: 1_000_000,
         positionsMs: 1_000_000,
         offersMs: 5,
+        confirmationsMs: 1_000_000,
         recipientReturnsMs: 600_000,
         liveMs: 1_000_000,
         ttnMs: 1_000_000,
@@ -128,6 +130,44 @@ describe("#298 R303: the offers pass logs the orders it skipped", () => {
   });
 });
 
+// BOR4 (R210): the same line for the confirmation alerts.
+describe("R210: the confirmations loop", () => {
+  it("T40 R210: a skipped order leaves worker_rows_skipped with the job `confirmations`", async () => {
+    const db = {
+      withWorker: (fn: (tx: unknown) => unknown) =>
+        fn({ execute: () => Promise.resolve({ rows: [{ r: { alerts: 1, skipped: 3 } }] }) }),
+    } as unknown as Db;
+    const warn = vi.spyOn(Logger.prototype, "warn").mockImplementation(() => undefined);
+    const loops = startWorkerLoops(
+      db,
+      { sender: { send: vi.fn() } as never, mailer: { send: vi.fn() } },
+      {
+        smsMs: 1_000_000,
+        emailMs: 1_000_000,
+        quotesMs: 1_000_000,
+        idempotencyMs: 1_000_000,
+        cashMs: 1_000_000,
+        positionsMs: 1_000_000,
+        offersMs: 1_000_000,
+        confirmationsMs: 5,
+        recipientReturnsMs: 600_000,
+        liveMs: 1_000_000,
+        ttnMs: 1_000_000,
+        auditMs: 1_000_000,
+      },
+    );
+    await new Promise((r) => setTimeout(r, 40));
+    await loops.stop();
+    const lines = warn.mock.calls.map((c) => String(c[0]));
+    warn.mockRestore();
+    expect(JSON.parse(lines[0]!)).toEqual({
+      event: "worker_rows_skipped",
+      job: "confirmations",
+      count: 3,
+    });
+  });
+});
+
 // LIVE1: the live outbox loop runs only when a Redis is given.
 describe("LIVE1: the live loop of the worker", () => {
   const run = async (redis?: { publish: ReturnType<typeof vi.fn> }) => {
@@ -150,6 +190,7 @@ describe("LIVE1: the live loop of the worker", () => {
         cashMs: 1_000_000,
         positionsMs: 1_000_000,
         offersMs: 1_000_000,
+        confirmationsMs: 1_000_000,
         recipientReturnsMs: 600_000,
         liveMs: 5,
         ttnMs: 1_000_000,

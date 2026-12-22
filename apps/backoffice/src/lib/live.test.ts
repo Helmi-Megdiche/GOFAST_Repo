@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  ALERT_KINDS,
   addAlert,
   alertTarget,
   backoffDelay,
@@ -21,6 +22,15 @@ const alert = (over: Partial<LiveAlert> = {}): LiveAlert => ({
   tracking_number: "FG-AB12-CD34",
   created_at: "2026-12-18T10:00:00Z",
   ...over,
+});
+
+describe("alert kinds", () => {
+  it("T40 R210: the confirmation alert is read, and leads to its order", () => {
+    expect(ALERT_KINDS).toContain("confirmationWaiting");
+    const waiting = alert({ kind: "confirmationWaiting", rule: "R210", recipient_role: "agent" });
+    expect(parseAlert({ ...waiting })).toEqual(waiting);
+    expect(alertTarget(waiting, "agent")).toEqual({ kind: "order", path: `/commandes/${ID}` });
+  });
 });
 
 describe("liveUrl", () => {

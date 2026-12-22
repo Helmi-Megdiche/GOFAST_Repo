@@ -46,6 +46,8 @@ export const SETTING_NAMES = [
   "driver_alerts_window_hours",
   "promise_express_hours",
   "promise_standard_days",
+  "confirm_alert_express_minutes",
+  "confirm_alert_standard_minutes",
 ] as const satisfies readonly SettingNameOut[];
 
 const pgDetail = (error: unknown): string | undefined => {
