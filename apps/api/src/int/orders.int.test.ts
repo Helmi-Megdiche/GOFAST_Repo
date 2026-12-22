@@ -291,6 +291,7 @@ describe("definer functions", () => {
       "accept_staff_invitation", // ADM5 (0089): owned by fastgo_staff_auth, called by the app
       "account_credit_check", // MER3 (0074): R211, the credit stop of the order path, owned by fastgo_invoice_writer
       "account_for_login",
+      "accounts_release_claims", // BOR3 (0091), #420: a trigger
       "address_book_backfill",
       "approve_contract", // MER1 (0068): R104, the contract definers, owned by fastgo_invoice_writer, called by the app
       "approve_price_list", // ADM2 (0083): the price grid definers, the same owner
@@ -307,6 +308,9 @@ describe("definer functions", () => {
       "claim_for_update",
       "claim_light_account",
       "claim_light_account_google", // GH-212 (0042): the Google claim of a light account, owned by fastgo_account_writer
+      "claim_order", // BOR3 (0091)
+      "claim_proof_file", // BOR3 (0091)
+      "claim_proofs", // BOR3 (0091)
       "claim_queue", // BO-12 (0088)
       "claim_reader", // BO-12 (0088)
       "claim_staff_lock", // BO-12 (0088)
@@ -388,6 +392,8 @@ describe("definer functions", () => {
       "move_parcel_apply", // GH-38 SUI-04 (0058): the shared SQL of the staff return and the R503 return, internal
       "order_event_actors",
       "order_phone_account",
+      "order_proof_file", // BOR3 (0091)
+      "order_proof_rows", // BOR3 (0091)
       "order_proofs", // SUI-05 (0085): the sender reads the accepted proofs, owned by fastgo_order_writer
       "orders_return_fee", // INV4 (0069): the trigger function of core.orders (the fee snapshot), nobody calls it
       "parcel_proof",
@@ -447,6 +453,7 @@ describe("definer functions", () => {
       "team_members",
       "ticket_template_json", // BO-12 (0088)
       "ticket_templates", // BO-12 (0088)
+      "tickets_assignee_check", // BOR3 (0091), #420: a trigger
       "touch_driver_device",
       "touch_driver_live", // LIVE3 (0061): the ws process stamps the phone's live channel, owned by fastgo_driver_writer
       "tracking",
@@ -524,6 +531,11 @@ describe("definer functions", () => {
       const CLAIM_STAFF_HELPERS = [
         "claim_customer",
         "claim_customer_name",
+        "claim_order", // BOR3 (0091), as the four below
+        "accounts_release_claims",
+        "tickets_assignee_check",
+        "order_proof_file",
+        "order_proof_rows",
         "claim_reader",
         "claim_staff_lock",
         "ticket_template_json",
@@ -532,6 +544,8 @@ describe("definer functions", () => {
         [
           ...CLAIM_STAFF_HELPERS,
           "claim_assignees",
+          "claim_proof_file",
+          "claim_proofs",
           "claim_queue",
           "claim_staff_view",
           "create_claim_staff",

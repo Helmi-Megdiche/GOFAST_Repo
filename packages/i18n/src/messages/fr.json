@@ -3085,7 +3085,8 @@
           "propose": "L'avoir est proposé : les opérations doivent le valider.",
           "approve": "L'avoir est validé : le comptable peut l'émettre.",
           "issue": "L'avoir est émis."
-        }
+        },
+        "claim": "Réclamation <ref></ref>"
       },
       "errors": {
         "sameActor": "Vous ne pouvez pas valider ou émettre un avoir que vous avez vous-même proposé ou validé.",
@@ -3627,6 +3628,228 @@
         "forbidden": "Vous n'avez pas le droit de modifier les zones.",
         "notFound": "Cette zone n'existe plus.",
         "unavailable": "Enregistrement impossible. Vérifiez la connexion puis réessayez."
+      }
+    },
+    "claims": {
+      "title": "Réclamations",
+      "loading": "Chargement…",
+      "error": "Impossible de charger les réclamations.",
+      "retry": "Réessayer",
+      "templatesLink": "Modèles de réponse",
+      "viewsLabel": "Vues des réclamations",
+      "views": {
+        "open": "Ouvertes",
+        "mine": "Mes tickets",
+        "due_soon": "Délai bientôt dépassé",
+        "resolved": "Résolues",
+        "archived": "Archivées"
+      },
+      "viewCount": "{view} ({count})",
+      "filters": {
+        "category": "Sujet",
+        "priority": "Priorité",
+        "all": "Tous",
+        "allPriorities": "Toutes"
+      },
+      "priority": {
+        "critical": "Critique",
+        "high": "Haute",
+        "normal": "Normale"
+      },
+      "contactCategory": "Demande de contact",
+      "subjectValue": "{category}, valeur <amount></amount>",
+      "state": {
+        "open": "Ouverte",
+        "to_complete": "En attente du client",
+        "resolved": "Résolue",
+        "archived": "Archivée"
+      },
+      "caption": "Réclamations, par priorité",
+      "empty": "Aucune réclamation dans cette vue.",
+      "columns": {
+        "priority": "Priorité",
+        "ticket": "Ticket",
+        "subject": "Sujet",
+        "client": "Client",
+        "agent": "Agent",
+        "due": "Réponse due",
+        "action": "Action"
+      },
+      "closedAccount": "Compte fermé",
+      "unassigned": "Non attribué",
+      "unnamed": "Sans nom",
+      "openLink": "Ouvrir",
+      "openOf": "Ouvrir {ref}",
+      "due": {
+        "none": "Aucune",
+        "late": "En retard",
+        "minutes": "Dans {minutes} min",
+        "hours": "Dans {hours} h {minutes}",
+        "hoursOnly": "Dans {hours} h",
+        "tomorrow": "Demain, <time></time>"
+      },
+      "new": {
+        "button": "Nouveau ticket",
+        "title": "Nouveau ticket",
+        "order": "Numéro de commande",
+        "category": "Sujet",
+        "choose": "Choisissez un sujet",
+        "message": "Message",
+        "hint": "Le client voit ce message.",
+        "cancel": "Annuler",
+        "submit": "Ouvrir le ticket",
+        "orderRequired": "Saisissez le numéro de commande."
+      },
+      "back": "Réclamations",
+      "notFoundTitle": "Réclamation introuvable",
+      "notFoundText": "Cette réclamation n'existe pas.",
+      "opened": "<ref></ref>, ouvert le <date></date>",
+      "thread": {
+        "label": "Échanges",
+        "client": "Client : <name></name>",
+        "contact": "Demande de contact : <name></name>",
+        "note": "Note interne, <name></name>",
+        "answer": "<name></name>, réponse"
+      },
+      "composer": {
+        "modes": "Type de message",
+        "reply": "Réponse au client",
+        "note": "Note interne",
+        "templates": "Modèles",
+        "noTemplates": "Aucun modèle actif.",
+        "templatesError": "Impossible de charger les modèles.",
+        "replyLabel": "Réponse au client",
+        "noteLabel": "Note interne (le client ne la voit pas)",
+        "awaits": "Attendre une réponse du client",
+        "send": "Envoyer au client",
+        "addNote": "Ajouter la note",
+        "resolvedOnly": "Cette réclamation est résolue : seules les notes internes sont possibles. Rouvrez-la pour répondre au client.",
+        "contactOnly": "Une demande de contact n'a pas de compte client : seules les notes internes sont possibles. Répondez par téléphone ou par e-mail.",
+        "closed": "Vous ne pouvez plus écrire sur cette réclamation. Votre texte est conservé ici.",
+        "required": "Écrivez votre message.",
+        "tooLong": "{max} caractères au maximum.",
+        "invalidText": "Ce texte contient un caractère non accepté."
+      },
+      "actions": {
+        "title": "Actions",
+        "priority": "Priorité",
+        "category": "Sujet",
+        "assignee": "Attribué à",
+        "take": "Prendre",
+        "release": "Rendre",
+        "resolve": "Résoudre",
+        "reopen": "Rouvrir",
+        "reopenableUntil": "Réouverture possible jusqu'au <date></date>."
+      },
+      "client": {
+        "title": "Client",
+        "name": "Nom",
+        "phone": "Téléphone",
+        "language": "Langue",
+        "languages": {
+          "fr": "Français",
+          "ar": "Arabe",
+          "en": "Anglais"
+        }
+      },
+      "contact": {
+        "title": "Demande de contact",
+        "name": "Nom",
+        "phone": "Téléphone",
+        "email": "E-mail",
+        "tracking": "Code de suivi",
+        "none": "Aucun",
+        "file": "Un fichier est joint à la demande. Il ne peut pas encore être ouvert."
+      },
+      "order": {
+        "title": "Commande",
+        "code": "Numéro",
+        "driver": "Livreur",
+        "noDriver": "Aucun",
+        "declared": "Valeur déclarée",
+        "notDeclared": "Non déclarée",
+        "reported": "Signalé",
+        "within": "Sous {hours} h, recevable",
+        "after": "Plus de {hours} h après la livraison",
+        "afterHint": "Le délai de {hours} h peut aussi courir à partir de la constatation (R801).",
+        "notDelivered": "Colis non livré"
+      },
+      "proof": {
+        "button": "Voir la preuve de remise",
+        "title": "Preuve de remise",
+        "close": "Fermer",
+        "error": "Impossible de charger la preuve.",
+        "none": "Aucune preuve",
+        "parcel": "Colis {number}",
+        "verified": "Code vérifié",
+        "photo": "Photo de remise, colis {number}",
+        "signature": "Signature, colis {number}",
+        "noImage": "Aucune image disponible"
+      },
+      "credit": {
+        "title": "Geste commercial",
+        "cap": "Plafond de la commande",
+        "left": "Reste disponible",
+        "invoice": "Facture",
+        "notInvoiced": "La commande n'est pas encore facturée.",
+        "nothingLeft": "Plus aucun montant ne peut être proposé.",
+        "notes": "Avoirs de cette réclamation",
+        "noNumber": "Sans numéro",
+        "invoiceLink": "Facture <number></number>",
+        "amount": "Montant proposé (TND)",
+        "max": "Au maximum <amount></amount>",
+        "reason": "Motif",
+        "submit": "Proposer un avoir",
+        "hint": "À valider par le responsable des opérations.",
+        "done": "Avoir proposé.",
+        "badAmount": "Saisissez un montant valide.",
+        "overMax": "Le montant dépasse le maximum.",
+        "reasonRequired": "Saisissez le motif."
+      },
+      "templates": {
+        "title": "Modèles de réponse",
+        "loading": "Chargement…",
+        "error": "Impossible de charger les modèles.",
+        "empty": "Aucun modèle pour le moment.",
+        "new": "Nouveau modèle",
+        "editTitle": "Modifier le modèle",
+        "name": "Titre",
+        "bodyFr": "Texte en français",
+        "bodyAr": "Texte en arabe (facultatif)",
+        "bodyEn": "Texte en anglais (facultatif)",
+        "save": "Enregistrer",
+        "cancel": "Annuler",
+        "edit": "Modifier",
+        "editOf": "Modifier {title}",
+        "retire": "Retirer",
+        "retireOf": "Retirer {title}",
+        "restore": "Rétablir",
+        "restoreOf": "Rétablir {title}",
+        "retired": "Retiré",
+        "nameRequired": "Saisissez le titre.",
+        "bodyRequired": "Saisissez le texte en français."
+      },
+      "errors": {
+        "unavailable": "Le service ne répond pas. Réessayez : rien n'est envoyé deux fois.",
+        "busy": "La demande est encore en cours. Réessayez dans un instant.",
+        "archived": "Cette réclamation est archivée : elle est en lecture seule.",
+        "resolved": "Cette réclamation vient d'être résolue. Rouvrez-la pour répondre au client.",
+        "forbidden": "Vous n'avez plus le droit d'effectuer cette action sur cette réclamation.",
+        "notFound": "Élément introuvable. Actualisez la page.",
+        "keyReused": "Cette demande a déjà été envoyée avec un autre contenu. Rechargez la page.",
+        "assigneeInvalid": "Cette personne ne peut pas recevoir de réclamation.",
+        "contactCategory": "Le sujet d'une demande de contact ne change pas.",
+        "noClientChannel": "Une demande de contact n'accepte que des notes internes.",
+        "orderNotFound": "Commande introuvable.",
+        "exceedsInvoice": "Le montant dépasse ce qui reste à créditer sur la facture.",
+        "exceedsClaimCap": "Le montant dépasse le plafond de la réclamation pour cette commande.",
+        "invoiceNotOfOrder": "Cette facture ne porte pas sur la commande.",
+        "ticketInvalid": "Cette réclamation ne permet pas de proposer un avoir.",
+        "reasonRequired": "Saisissez le motif.",
+        "titleTaken": "Un autre modèle porte déjà ce titre.",
+        "required": "Un champ obligatoire manque.",
+        "invalid": "La demande est refusée. Vérifiez les champs.",
+        "stale": "L'état a changé entre-temps. Actualisez la page."
       }
     }
   },

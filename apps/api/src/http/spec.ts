@@ -74,11 +74,23 @@ export function bundledSpecPath(): string {
 /** RV-22: ajv-formats also takes `urn:uuid:...`, which the database does not: the 8-4-4-4-12 hex form only, either case. */
 const UUID_FORMAT = new RegExp(`^${UUID_PATTERN}$`, "i");
 
+const loaded = new Map<string, Map<string, Operation>>();
+
+/**
+ * The operations of the contract, read once per process and shared: the file does not change while the API runs, and reading it
+ * takes about a second (several on a busy CI machine), once per app boot in the tests. Callers copy the map before changing it.
+ */
+export function loadOperations(path = bundledSpecPath()): Map<string, Operation> {
+  let operations = loaded.get(path);
+  if (!operations) loaded.set(path, (operations = readOperations(path)));
+  return operations;
+}
+
 /**
  * Reads the bundled contract and compiles one validator per body and per parameter. Ajv 2020 is
  * needed for `unevaluatedProperties`, which the contract uses to pin each error code to its status.
  */
-export function loadOperations(path = bundledSpecPath()): Map<string, Operation> {
+function readOperations(path: string): Map<string, Operation> {
   const spec = parse(readFileSync(path, "utf8")) as Json;
   const ajv = new Ajv2020({
     strict: false,

@@ -174,6 +174,13 @@ export class StaffClaimsService {
         facts.state === "resolved"
           ? isoOrNull(reopenableUntilMs({ status: "resolved", closedAt: first_closed_at }))
           : null,
+      credit: row.credit && {
+        ...row.credit,
+        credit_notes: row.credit.credit_notes.map((n) => ({
+          ...n,
+          proposed_at: iso(n.proposed_at),
+        })),
+      },
       order: row.order && {
         ...row.order,
         delivered_at: row.order.delivered_at && iso(row.order.delivered_at),

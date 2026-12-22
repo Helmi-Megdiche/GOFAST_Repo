@@ -1,4 +1,4 @@
-import { isStorableTimestamp } from "@fastgo/domain";
+import { CLAIM_FLAT_CAP_MILLIMES, isStorableTimestamp } from "@fastgo/domain";
 import { sql, type SQL } from "drizzle-orm";
 import type { Db, Tx } from "../db/index.ts";
 import { ApiError } from "../http/errors.ts";
@@ -15,6 +15,15 @@ import { TIMED_CURSOR } from "../http/cursor.ts";
 
 type Raw = Record<string, unknown>;
 
+const REFUSED_FIELD: Record<string, string> = {
+  reasonRequired: "reason",
+  exceedsInvoice: "total_millimes",
+  // BOR3 (0091)
+  exceedsClaimCap: "total_millimes",
+  invoiceNotOfOrder: "invoice_id",
+  ticketInvalid: "ticket_ref",
+};
+
 /**
  * What the definers of 0065 raise, as the API's own error (the contract's table): P0002 unknown or not the caller's, CN001 SAME_ACTOR (reason in
  * the hint), CN002 a state that does not allow the step (409), 22023 the reason or the cap (422) or an input the service let through.
@@ -27,17 +36,17 @@ export const creditNoteErrorOf = (error: unknown): ApiError | undefined => {
   if (code === "CN001")
     return new ApiError("SAME_ACTOR", hint ? [{ name: "status", reason: hint }] : undefined);
   if (code === "CN002")
-    return new ApiError("STATE_CONFLICT", [{ name: "status", reason: hint ?? "stale" }]);
+    return new ApiError("STATE_CONFLICT", [
+      { name: hint === "archived" ? "ticket_ref" : "status", reason: hint ?? "stale" },
+    ]);
   // CC1 in the table: the net under the definers' own check.
   if (
     code === "23514" &&
     (constraint === "credit_notes_other_approver" || constraint === "credit_notes_other_issuer")
   )
     return new ApiError("SAME_ACTOR");
-  if (code === "22023" && hint === "reasonRequired")
-    return new ApiError("RULE_REFUSED", [{ name: "reason", reason: "reasonRequired" }]);
-  if (code === "22023" && hint === "exceedsInvoice")
-    return new ApiError("RULE_REFUSED", [{ name: "total_millimes", reason: "exceedsInvoice" }]);
+  const field = code === "22023" && hint ? REFUSED_FIELD[hint] : undefined;
+  if (field) return new ApiError("RULE_REFUSED", [{ name: field, reason: hint! }]);
   if (code === "22023" && hint === "invalid")
     return new ApiError("VALIDATION_FAILED", [{ name: "total_millimes", reason: "invalid" }]);
   return definerErrorOf(error);
@@ -46,7 +55,8 @@ export const creditNoteErrorOf = (error: unknown): ApiError | undefined => {
 const iso = (v: unknown): string | null => (v == null ? null : new Date(v as string).toISOString());
 
 const COLUMNS = sql`c.id, c.number, c.status, c.invoice_id, i.number as invoice_number, c.total_millimes, c.reason,
-                 c.proposed_by, c.proposed_at, c.approved_by, c.approved_at, c.issued_by, c.issued_at`;
+                 c.proposed_by, c.proposed_at, c.approved_by, c.approved_at, c.issued_by, c.issued_at,
+                 (select t.ref from core.tickets t where t.id = c.ticket_id) as ticket_ref`;
 
 const read = async (tx: Tx, id: string): Promise<CreditNoteOut> => {
   const r = (
@@ -72,6 +82,7 @@ const view = (r: Raw): CreditNoteOut => {
     approved_at: iso(r.approved_at),
     issued_by: (r.issued_by as string | null) ?? null,
     issued_at: iso(r.issued_at),
+    ticket_ref: (r.ticket_ref as string | null) ?? null,
   };
 };
 
@@ -79,10 +90,18 @@ const view = (r: Raw): CreditNoteOut => {
 export class CreditNotesRepo implements CreditNotesPort {
   constructor(private readonly db: Db) {}
 
-  propose(actor: Actor, at: Date, invoiceId: string, total: number, reason: string) {
+  propose(
+    actor: Actor,
+    at: Date,
+    invoiceId: string,
+    total: number,
+    reason: string,
+    ticketRef: string | null,
+  ) {
     return this.step(actor, (tx) =>
       tx.execute(
-        sql`select gestion.propose_credit_note(${invoiceId}::uuid, ${total}::bigint, ${reason}, ${at.toISOString()}::timestamptz) as id`,
+        sql`select gestion.propose_credit_note(${invoiceId}::uuid, ${total}::bigint, ${reason}, ${at.toISOString()}::timestamptz,
+                                               ${ticketRef}, ${CLAIM_FLAT_CAP_MILLIMES}::bigint) as id`,
       ),
     );
   }
