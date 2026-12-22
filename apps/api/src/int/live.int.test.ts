@@ -41,6 +41,7 @@ const listen = async (
   heartbeatMs: number,
   sub?: Redis,
   onPresent?: Parameters<typeof startLiveGateway>[0]["onPresent"],
+  maxSocketsPerUser?: number,
 ) => {
   server = createServer();
   redisSub = sub ?? createRedis(redisUrl);
@@ -52,6 +53,7 @@ const listen = async (
     cookieName: COOKIE,
     heartbeatMs,
     onPresent,
+    maxSocketsPerUser,
   });
   await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
   port = (server.address() as AddressInfo).port;
@@ -197,7 +199,13 @@ function open(o: Opts = {}): Promise<Client> {
       let body = "";
       res.on("data", (c) => (body += c));
       res.on("end", () =>
-        reject(Object.assign(new Error("refused"), { status: res.statusCode, body })),
+        reject(
+          Object.assign(new Error("refused"), {
+            status: res.statusCode,
+            body,
+            retryAfter: res.headers["retry-after"],
+          }),
+        ),
       );
     });
     ws.once("error", () => undefined);
@@ -591,11 +599,38 @@ describe("LIVE1 gateway start and stop", () => {
       const c = await open({ cookie: ops.session, origin: ORIGIN });
       await c.next("ready");
       expect(refusals).toBe(1);
-      // the retry comes after 500 ms
-      await new Promise((r) => setTimeout(r, 1200));
+      // the retry comes after 500 ms: the socket is told to re-read, with no event needed
+      expect((await c.next("resync")).type).toBe("resync");
       await emit({ roles: ["operations"] });
       expect((await c.next("event")).name).toBe(NAME);
       c.ws.close();
+    } finally {
+      await stop();
+    }
+  });
+
+  it("LIVE1 one person holds at most maxSocketsPerUser open sockets, then 429 with retry-after", async () => {
+    await listen(5000, undefined, undefined, 2);
+    try {
+      const ops = await account("operations");
+      const other = await account("operations");
+      const o = { cookie: ops.session, origin: ORIGIN };
+      const a = await open(o);
+      const b = await open(o);
+      await expect(open(o)).rejects.toMatchObject({
+        status: 429,
+        retryAfter: "5",
+        body: expect.stringContaining("TOO_MANY_ATTEMPTS"),
+      });
+      const c = await open({ cookie: other.session, origin: ORIGIN });
+      await c.next("ready");
+      a.ws.close();
+      await a.closed;
+      // the server drops the socket a moment after the client sees it closed
+      await new Promise((r) => setTimeout(r, 200));
+      const d = await open(o);
+      await d.next("ready");
+      for (const x of [b, c, d]) x.ws.close();
     } finally {
       await stop();
     }

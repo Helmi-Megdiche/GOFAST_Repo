@@ -1,6 +1,7 @@
 import { Body, Controller, Get, HttpCode, Inject, Param, Post, Query, Req } from "@nestjs/common";
 import type { FastifyRequest } from "fastify";
 import { PROVISIONAL } from "../provisional.ts";
+import { scopeOf } from "../http/idempotency.ts";
 import { Operation } from "../http/operation.ts";
 import {
   CreditNotesService,
@@ -48,7 +49,7 @@ export class CreditNotesController {
     @Body() body: CreditNoteCreateIn,
     @Req() req: FastifyRequest,
   ): Promise<CreditNoteOut> {
-    return this.notes.propose(req.actor!, body);
+    return this.notes.propose(req.actor!, body, scopeOf(req));
   }
 
   @Post("credit-notes/:id/approve")

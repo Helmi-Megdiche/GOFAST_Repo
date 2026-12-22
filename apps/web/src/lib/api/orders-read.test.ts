@@ -1000,14 +1000,14 @@ describe("api orders adapter, public tracking (GET /v1/tracking/{number})", () =
 });
 
 describe("api orders adapter, W16 confirmation (GH-137)", () => {
-  it("GH-137 CMD-06 W16: name from the API, no window, the slip link of the order", async () => {
+  it("GH-137 CMD-06 W16: name and pickup window from the API, the slip link of the order", async () => {
     const { calls, orders } = setup(happy());
     const confirmation = await orders.getConfirmation(SESSION, CODE);
     expect(confirmation?.slipHref?.("ar")).toBe(`/v1/orders/${ID}/slip?lang=ar`);
     expect(confirmation).toEqual({
       code: CODE,
       recipientName: "Sami Test",
-      pickup: null,
+      pickup: { startUtc: "2026-11-11T08:00:00Z", endUtc: "2026-11-11T10:00:00Z" },
       slipHref: expect.any(Function),
       status: "confirmed",
       cancelOffer: { option: "free", travelFeesMillimes: null },
@@ -1025,6 +1025,11 @@ describe("api orders adapter, W16 confirmation (GH-137)", () => {
     const { calls, orders } = setup(happy(apiOrder({ status, cancel_option: quote(option) })));
     expect(await orders.getConfirmation(SESSION, CODE)).toMatchObject({ status });
     expect(calls.map((c) => c.path)).toEqual(["/v1/orders", `/v1/orders/${ID}`]);
+  });
+
+  it("GH-137 W16: an answer with no pickup_slot gives no window", async () => {
+    const { orders } = setup(happy(apiOrder({ pickup_slot: undefined })));
+    expect((await orders.getConfirmation(SESSION, CODE))?.pickup).toBeNull();
   });
 
   it("GH-137: a closed account's recipient has the catalog key, not an empty name", async () => {

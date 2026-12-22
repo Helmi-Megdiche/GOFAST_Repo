@@ -1257,6 +1257,58 @@ describe("DR33 the last management account", () => {
       expect((await patch(admin, second.id, { active: false })).statusCode).toBe(409);
     }));
 
+  const LAST_MANAGEMENT = [409, "STATE_CONFLICT", "active", "lastManagement"];
+
+  for (const [what, locked, allowed] of [
+    ["has no second factor", null, false],
+    ["has a locked second factor", true, false],
+    ["can sign in", false, true],
+  ] as const)
+    it(`DR33: a management account that can sign in, when the other one ${what}`, () =>
+      firstSetup(async () => {
+        const admin = await make("admin");
+        const [target, other] = [await make("management"), await make("management")];
+        await factor(target.id);
+        if (locked !== null) await factor(other.id, locked);
+        const before = await written(target.id);
+        const res = await patch(admin, target.id, { active: false });
+        if (allowed) expect(res.statusCode, res.body).toBe(200);
+        else {
+          expect(codes(res)).toEqual(LAST_MANAGEMENT);
+          expect(await written(target.id)).toEqual(before);
+        }
+      }));
+
+  it("DR33: a management account that cannot sign in is taken away while another one stays", () =>
+    firstSetup(async () => {
+      const admin = await make("admin");
+      const [target] = [await make("management"), await make("management")];
+      await factor(target.id, true);
+      expect((await patch(admin, target.id, { active: false })).statusCode).toBe(200);
+    }));
+
+  it("DR33: an approver with a locked second factor cannot demote the last management account that can sign in", () =>
+    firstSetup(async () => {
+      const admin = await make("admin");
+      const [boss, target] = [await make("management"), await make("management")];
+      const asked = (await patch(admin, target.id, { role: "agent" })).json();
+      const change = asked.pending_role_change.id as string;
+      // the approver's session is still open
+      await factor(boss.id, true);
+      await factor(target.id);
+      const before = await written(target.id);
+      expect(codes(await approve(boss, change))).toEqual([
+        409,
+        "STATE_CONFLICT",
+        "status",
+        "lastManagement",
+      ]);
+      expect(await written(target.id)).toEqual(before);
+      await q("update core.staff_totp set locked_at = null where account_id = $1", [boss.id]);
+      expect((await approve(boss, change)).statusCode).toBe(200);
+      expect((await account(target.id)).role).toBe("agent");
+    }));
+
   it("DR33: two admins disabling the two management accounts at once leave one", () =>
     firstSetup(async () => {
       const admins = [await make("admin"), await make("admin")];

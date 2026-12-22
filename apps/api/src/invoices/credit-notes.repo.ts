@@ -2,6 +2,7 @@ import { CLAIM_FLAT_CAP_MILLIMES, isStorableTimestamp } from "@fastgo/domain";
 import { sql, type SQL } from "drizzle-orm";
 import type { Db, Tx } from "../db/index.ts";
 import { ApiError } from "../http/errors.ts";
+import { entryKeyExpiry } from "../http/idempotency.ts";
 import type { Actor } from "../http/session.ts";
 import { pgCode, pgHint } from "../db/retry.ts";
 import { definerErrorOf } from "../orders/orders.repo.ts";
@@ -35,6 +36,7 @@ export const creditNoteErrorOf = (error: unknown): ApiError | undefined => {
   const constraint = e.cause?.constraint ?? e.constraint;
   if (code === "CN001")
     return new ApiError("SAME_ACTOR", hint ? [{ name: "status", reason: hint }] : undefined);
+  if (code === "22023" && hint === "keyReused") return new ApiError("KEY_REUSED");
   if (code === "CN002")
     return new ApiError("STATE_CONFLICT", [
       { name: hint === "archived" ? "ticket_ref" : "status", reason: hint ?? "stale" },
@@ -97,11 +99,14 @@ export class CreditNotesRepo implements CreditNotesPort {
     total: number,
     reason: string,
     ticketRef: string | null,
+    scope: string | null,
   ) {
+    const expiresAt = scope === null ? null : entryKeyExpiry(at);
     return this.step(actor, (tx) =>
       tx.execute(
         sql`select gestion.propose_credit_note(${invoiceId}::uuid, ${total}::bigint, ${reason}, ${at.toISOString()}::timestamptz,
-                                               ${ticketRef}, ${CLAIM_FLAT_CAP_MILLIMES}::bigint) as id`,
+                                               ${ticketRef}, ${CLAIM_FLAT_CAP_MILLIMES}::bigint,
+                                               ${scope}, ${expiresAt}::timestamptz) as id`,
       ),
     );
   }

@@ -9,7 +9,11 @@ import type { WorkerWarn } from "../orders/tracking-sms.ts";
 import { PROVISIONAL } from "../provisional.ts";
 
 export const STAFF_INVITATION_TOPIC = "email.staffInvitation";
-const MAX_ATTEMPTS = 3;
+/**
+ * Provisional. When each try is due, in seconds since the row was created: the n-th entry once n tries have failed, so a mail outage
+ * of up to 2 h does not lose an invitation. After the last one the row is closed.
+ */
+const TRY_AFTER_SECONDS = [0, 30, 120, 600, 1800, 3600, 7200];
 const templates = {
   fr: fr.apiEmail.staffInvitation,
   ar: ar.apiEmail.staffInvitation,
@@ -51,11 +55,14 @@ export async function runStaffInvitationEmails(
   now: () => Date = () => new Date(),
   warn: WorkerWarn = (line) => logger.warn(line),
 ): Promise<number> {
+  const delays = sql.raw(`array[${TRY_AFTER_SECONDS.join(",")}]`);
   return db.withWorker(async (tx) => {
+    // only due rows, so that waiting ones never take the 20 places; a first try is always due (no clock skew with the database)
     const rows = (
       await tx.execute(sql`
         select id, attempts, payload from core.outbox
          where topic = ${STAFF_INVITATION_TOPIC} and processed_at is null
+           and (attempts = 0 or created_at + make_interval(secs => (${delays})[attempts + 1]) <= ${now()})
          order by created_at limit 20 for update skip locked`)
     ).rows as Row[];
     let closed = 0;
@@ -71,7 +78,7 @@ export async function runStaffInvitationEmails(
         warn(JSON.stringify({ event: "worker_row_error", job: "staff_invitation", row: row.id }));
       }
       const attempts = row.attempts + 1;
-      if (sent || attempts >= MAX_ATTEMPTS) {
+      if (sent || attempts >= TRY_AFTER_SECONDS.length) {
         await tx.execute(
           sql`update core.outbox set attempts = ${attempts}, processed_at = ${now()}, payload = '{}'::jsonb where id = ${row.id}`,
         );

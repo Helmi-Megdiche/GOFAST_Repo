@@ -1395,11 +1395,15 @@ const DEFS: Record<string, Def> = {
     success: 200,
     prepare: async () => {
       const id = await newPayout();
+      // A transfer is not dated before the payout's own Tuesday.
+      const day = (
+        await q("select payout_on::text as d from gestion.cod_payouts where id = $1", [id])
+      ).rows[0].d as string;
       return {
         method: "POST",
         url: `/v1/cod-payouts/${id}/transfer`,
         key: randomUUID(),
-        body: { reference: "VIR-MATRICE", transferred_on: "2025-01-07" },
+        body: { reference: "VIR-MATRICE", transferred_on: day },
         snapshot: async () =>
           (await q("select status from gestion.cod_payouts where id = $1", [id])).rows[0].status,
       };
