@@ -475,6 +475,23 @@ describe("GH-49 driver routes", () => {
       "none",
       "addition",
     ],
+    // BOR5 (R505, T43): the fee of a pickup made impossible by the customer, decided by staff.
+    [
+      "listFailedPickups",
+      "GET",
+      "/v1/failed-pickups",
+      ["operations", "agent", "logistics", "customer_service", "admin"],
+      "none",
+      "addition",
+    ],
+    [
+      "decidePickupFee",
+      "POST",
+      "/v1/failed-pickups/{id}/fee",
+      ["operations", "agent", "logistics", "admin"],
+      "state",
+      "addition",
+    ],
     [
       "editOrder",
       "PATCH",
@@ -2597,6 +2614,16 @@ describe("GH-230 P1c: mission events, photos and the parcel queue", () => {
     expect(description("createParcelProof")).toMatch(
       /`proofKindNotAllowed` on the field `proof\.kind`/,
     );
+  });
+
+  it("T43 R505: a failed pickup is charged or waived once, at the amount of the order, as a travelFee line", () => {
+    expect(required("PickupFeeDecision")).toEqual(["decision"]);
+    expect(required("FailedPickup")).toEqual(
+      expect.arrayContaining(["failure", "fee", "fee_millimes"]),
+    );
+    expect(description("decidePickupFee")).toMatch(/alreadyDecided/);
+    expect(description("decidePickupFee")).toMatch(/notBillable/);
+    expect(op("listFailedPickups")?.op["x-roles"]).toEqual(op("listParcels")?.op["x-roles"]);
   });
 
   it("GET /v1/parcels: staff of DR09, status filter, cursor pages, newest failure first; the photo read has the same roles", () => {

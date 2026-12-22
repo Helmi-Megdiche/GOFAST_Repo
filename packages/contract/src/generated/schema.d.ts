@@ -889,6 +889,46 @@ export interface paths {
         patch: operations["updateDriverProfile"];
         trace?: never;
     };
+    "/v1/failed-pickups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List failed pickups by the state of their fee
+         * @description BOR5 (R505, BO-09, DR09). A failed pickup is one pickup mission that ended with `pickupFailed`: an order that failed twice has two. Used by the incidents screen (A09) with `fee=pending`, the failed pickups that wait for a decision. One stays in this queue when the order got a new window or was canceled by the customer (`backOfficeDecides`), until the fee is decided or can no longer be billed (see `POST /v1/failed-pickups/{id}/fee`). Newest failure first, cursor pagination. The photo is read with `GET /v1/photos/{id}`.
+         */
+        get: operations["listFailedPickups"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/failed-pickups/{id}/fee": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Charge or waive the fee of a failed pickup
+         * @description BOR5 (R505, R601, T43, DR10). Staff decide if the customer made the pickup impossible. `charge`: the fee of the order (`fee_millimes` of the item) becomes a `travelFee` line of the order's invoice, or of the month's draft for an order on account. `waive`: nothing is charged. One decision for each failed pickup, final (PROVISIONAL, BOR5): a wrong charge is corrected with a credit note once invoiced (R602). The amount is the one in the price settings when the order was created (PROVISIONAL 5000, reponses-gofast.md R505), so it is the one the customer was told. When it is billed: with the order's invoice when the order ends; at once when the order is already canceled with no invoice. A canceled order with several failed pickups is billed when the last one is decided. PROVISIONAL (BOR5): an order that ends with an undecided fee (delivered, returned, lost, or canceled with the cancellation fee) is not charged for it, and staff who cancel a `pickup_failed` order with the fee `none` waive it. Replay by state: the same decision again answers 200 with nothing written. Refusals, with nothing written: 409 STATE_CONFLICT on `decision`, reason `alreadyDecided` (the other decision stands) or `notBillable` (the order ended without this fee).
+         */
+        post: operations["decidePickupFee"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/health": {
         parameters: {
             query?: never;
@@ -3870,6 +3910,25 @@ export interface components {
             /** @description Required, not blank, when `reason_code` is `other` (R502); else 400 on `parcels[i].reason_note`, reason `required`. */
             reason_note?: string;
         };
+        /** @description A pickup mission that failed (R502), with the fee it may cost the customer (R505). */
+        FailedPickup: {
+            driver_name: string | null;
+            failure: components["schemas"]["ParcelFailure"];
+            fee: components["schemas"]["PickupFeeStatus"];
+            /** @description What `charge` bills, or billed. The amount in the price settings when the order was created. */
+            fee_millimes: components["schemas"]["Money"];
+            /** @description The id of the pickup mission that failed. */
+            id: components["schemas"]["ResourceId"];
+            order_id: components["schemas"]["ResourceId"];
+            order_status: components["schemas"]["OrderStatus"];
+            sender_name: string | null;
+            tracking_number: components["schemas"]["TrackingNumber"];
+        };
+        FailedPickupList: {
+            items: components["schemas"]["FailedPickup"][];
+            /** @description Pass it as `cursor` for the next page. Null on the last page. */
+            next_cursor: string | null;
+        };
         /**
          * @description R502, GOFAST's answers of 6 Nov 2026: recipient absent, phone unreachable, recipient refuses the parcel, address incorrect or not found, other. The domain's `FAILURE_REASONS`, copied value for value (a test imports `FAILURE_REASONS` from `@fastgo/domain` and compares).
          * @enum {string}
@@ -4011,10 +4070,10 @@ export interface components {
             vat_rate: components["schemas"]["VatRate"];
         };
         /**
-         * @description What the line bills (R601): the freight of the order, the return fee of one returned parcel (R504, R605), or the cancellation fee (R212). COD is never a line (R708). The screen writes the label from the kind, in the reader's language.
+         * @description What the line bills (R601): the freight of the order, the return fee of one returned parcel (R504, R605), the cancellation fee (R212), or the travel fee of one pickup made impossible by the customer (R505). COD is never a line (R708). The screen writes the label from the kind, in the reader's language.
          * @enum {string}
          */
-        InvoiceLineKind: "freight" | "returnFee" | "cancelFee";
+        InvoiceLineKind: "freight" | "returnFee" | "cancelFee" | "travelFee";
         InvoiceList: {
             items: components["schemas"]["InvoiceSummary"][];
             /** @description Pass it as `cursor` for the next page. Null on the last page. */
@@ -4609,7 +4668,7 @@ export interface components {
         Order: components["schemas"]["OrderFields"];
         /** @description What cancelling would do right now, so the screen shows what the server will do. Every reader of the order sees the same option: its owner, and the staff roles that read orders (they see `withFee` too). The amount before a cancel is the setting `cancel_fee_millimes`, read when the order is read (PROVISIONAL 5000, answer D7). A cancel sends it back as `accepted_fee_millimes`; if the setting changed in between, the cancel is refused with nothing written (RV-05, #152). */
         OrderCancelOption: {
-            /** @description The fee of a `withFee` cancel. Null for every other option. */
+            /** @description The fee of a `withFee` cancel. With `mayHaveFee`, the travel fee staff may charge for the failed pickup (R505), shown only: it is never sent back as `accepted_fee_millimes`. Null for every other option. */
             fee_millimes: components["schemas"]["Money"] | null;
             option: components["schemas"]["CancelOptionCode"];
         };
@@ -5175,6 +5234,23 @@ export interface components {
         PhoneE164: string;
         /** @description The `photo_id` of `POST /v1/missions/{id}/photos` for this mission. Usable once, in a `pickupFailed` or `deliveryFailed` event or as an image of a delivery proof (`DeliveryProof`): an unknown one, one of another mission or driver, or one already used answers 400 on `photo_id` with the reason `unknownPhoto` or `photoUsed`. */
         PhotoId: components["schemas"]["ResourceId"];
+        PickupFeeDecided: {
+            /** @enum {string} */
+            fee: "charged" | "waived";
+            /** @description The amount charged; 0 when waived. */
+            fee_millimes: components["schemas"]["Money"];
+            id: components["schemas"]["ResourceId"];
+            order_id: components["schemas"]["ResourceId"];
+        };
+        PickupFeeDecision: {
+            /** @enum {string} */
+            decision: "charge" | "waive";
+        };
+        /**
+         * @description `pending` waits for staff and can still be billed; `charged` and `waived` are final. A failed pickup whose order ended undecided is in none of them.
+         * @enum {string}
+         */
+        PickupFeeStatus: "pending" | "charged" | "waived";
         /** @description MER6 (PRO-03). A pickup point of the company (`addresses.is_pickup_point`, regles.md:202). Only the text is kept, never a zone: the address is checked again when an order uses it (R201). */
         PickupPoint: {
             id: components["schemas"]["ResourceId"];
@@ -5647,7 +5723,7 @@ export interface components {
         ServiceCatalog: {
             extras: {
                 /** @enum {string} */
-                code: "fragile" | "declaredValue" | "retry" | "return";
+                code: "fragile" | "declaredValue" | "retry" | "return" | "failedPickup";
                 fee_millimes: components["schemas"]["Money"] | null;
             }[];
             offers: {
@@ -8068,6 +8144,70 @@ export interface operations {
             401: components["responses"]["AuthRequired"];
             403: components["responses"]["AccessDenied"];
             404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listFailedPickups: {
+        parameters: {
+            query: {
+                /** @description The `next_cursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Keeps the failed pickups whose fee is in this state. */
+                fee: components["schemas"]["PickupFeeStatus"];
+                /** @description Page size. Default 20, maximum 100. Both are provisional values of the settings; the schema keeps the provisional maximum. */
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FailedPickupList"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    decidePickupFee: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The `id` of the failed pickup. */
+                id: components["schemas"]["ResourceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PickupFeeDecision"];
+            };
+        };
+        responses: {
+            /** @description The fee is decided. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PickupFeeDecided"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
             500: components["responses"]["InternalError"];
         };
     };

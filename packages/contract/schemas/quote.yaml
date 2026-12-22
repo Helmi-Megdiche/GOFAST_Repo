@@ -40,7 +40,7 @@ ServiceCatalog:
         properties:
           code:
             type: string
-            enum: [fragile, declaredValue, retry, return]
+            enum: [fragile, declaredValue, retry, return, failedPickup]
           fee_millimes:
             oneOf: [{ $ref: "common.yaml#/Money" }, { type: "null" }]
     zones:

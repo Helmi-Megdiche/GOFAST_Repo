@@ -314,7 +314,9 @@ OrderCancelOption:
   properties:
     option: { $ref: "common.yaml#/CancelOptionCode" }
     fee_millimes:
-      description: The fee of a `withFee` cancel. Null for every other option.
+      description: >-
+        The fee of a `withFee` cancel. With `mayHaveFee`, the travel fee staff may charge for the failed pickup (R505), shown only: it is
+        never sent back as `accepted_fee_millimes`. Null for every other option.
       oneOf: [{ $ref: "common.yaml#/Money" }, { type: "null" }]
 OrderStaffDriver:
   type: object

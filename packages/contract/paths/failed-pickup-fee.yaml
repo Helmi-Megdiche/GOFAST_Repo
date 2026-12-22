@@ -1,0 +1,41 @@
+post:
+  operationId: decidePickupFee
+  summary: Charge or waive the fee of a failed pickup
+  description: >-
+    BOR5 (R505, R601, T43, DR10). Staff decide if the customer made the pickup impossible. `charge`: the fee of the order (`fee_millimes` of the
+    item) becomes a `travelFee` line of the order's invoice, or of the month's draft for an order on account. `waive`: nothing is charged. One
+    decision for each failed pickup, final (PROVISIONAL, BOR5): a wrong charge is corrected with a credit note once invoiced (R602). The
+    amount is the one in the price settings when the order was created (PROVISIONAL 5000, reponses-gofast.md R505), so it is the one the
+    customer was told. When it is billed: with the order's invoice when the order ends; at once when the order is already canceled with no
+    invoice. A canceled order with several failed pickups is billed when the last one is decided. PROVISIONAL (BOR5): an order that ends with
+    an undecided fee (delivered, returned, lost, or canceled with the cancellation fee) is not charged for it, and staff who cancel a
+    `pickup_failed` order with the fee `none` waive it. Replay by state: the same decision again answers 200 with nothing written. Refusals,
+    with nothing written: 409 STATE_CONFLICT on `decision`, reason `alreadyDecided` (the other decision stands) or `notBillable` (the order
+    ended without this fee).
+  tags: [dispatch]
+  x-roles: [operations, agent, logistics, admin]
+  x-replay: state
+  x-cahier: addition
+  parameters:
+    - name: id
+      in: path
+      required: true
+      description: The `id` of the failed pickup.
+      schema: { $ref: "../schemas/common.yaml#/ResourceId" }
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema: { $ref: "../schemas/failed-pickup.yaml#/PickupFeeDecision" }
+  responses:
+    "200":
+      description: The fee is decided.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/failed-pickup.yaml#/PickupFeeDecided" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "409": { $ref: "../responses/errors.yaml#/StateConflict" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }
