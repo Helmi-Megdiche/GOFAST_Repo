@@ -1123,7 +1123,9 @@ const ORDER_WRITER: Record<string, Rights> = {
     },
   },
   // INV3 (0067): the readers of the balance also read the invoices (R605: the fee part of an invoice's amount due), as themselves.
-  "gestion.invoices": { c: { SELECT: ["company_id", "customer_id", "due_millimes", "id"] } },
+  "gestion.invoices": {
+    c: { SELECT: ["company_id", "customer_id", "due_millimes", "id", "source_order_id"] },
+  },
   "gestion.invoice_lines": { c: { SELECT: ["invoice_id", "kind", "net_millimes", "parcel_id"] } },
   "core.status_events": {
     c: {

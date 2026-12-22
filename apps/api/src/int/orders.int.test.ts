@@ -464,6 +464,7 @@ describe("definer functions", () => {
       "touch_driver_live", // LIVE3 (0061): the ws process stamps the phone's live channel, owned by fastgo_driver_writer
       "tracking",
       "unassign_mission",
+      "unbilled_travel_fees", // BOR5 (0094): R105, what amount_due adds, owned by fastgo_order_writer
       "update_claim_staff", // BO-12 (0088)
       "update_staff_user", // ADM5 (0089): owned by fastgo_staff_auth, called by the app
       "update_ticket_template", // BO-12 (0088)
@@ -766,6 +767,7 @@ describe("definer functions", () => {
         "decide_pickup_fee", // BOR5 (0094): the decision, the list and the fees of a cancel, owned by fastgo_order_writer, called by the app
         "failed_pickups",
         "order_travel_fees",
+        "unbilled_travel_fees",
         "orders_travel_fee", // BOR5 (0094): the trigger function
         "recipient_return_candidates", // GH-38 SUI-04 (0058): the worker's R503 list
         "recipient_return_due", // GH-38 SUI-04 (0058)
