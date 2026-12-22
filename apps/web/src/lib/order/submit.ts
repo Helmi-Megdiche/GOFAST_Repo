@@ -104,6 +104,10 @@ export async function submitOrder(draft: OrderDraft): Promise<SubmitResult> {
   // that another tab has changed since, e.g. a new weight that needs a new price.
   const saved = buildOrderRequest(stored, stored.termsAccepted);
   if (!pending && (!saved || fingerprint(saved) !== print)) return { status: "changed" };
+  // R205: whatever screen sends it, a first send never carries a price the customer has not accepted.
+  if (!pending && stored.acceptedQuoteId !== stored.quote?.id) {
+    return { status: "refused", error: "quoteNotAccepted" };
+  }
 
   const attemptedAt = stored.submitAttemptedAt ?? draft.submitAttemptedAt ?? now();
   // A retry re-sends the stored bytes, never a new serialization (R202). The key is purged by the

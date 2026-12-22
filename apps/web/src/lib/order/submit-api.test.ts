@@ -460,4 +460,12 @@ describe("a retry goes out as the sender of the first attempt (R202)", () => {
     expect(loadDraft()).toBeNull();
     expect(posts).toHaveLength(1);
   });
+
+  it("R205: a price that was not accepted is never sent, and the key stays", async () => {
+    const draft = saved();
+    const priced = saveDraft({ ...draft, acceptedQuoteId: "another-quote" });
+    expect(await submitOrder(priced)).toEqual({ status: "refused", error: "quoteNotAccepted" });
+    expect(posts).toHaveLength(0);
+    expect(loadDraft()?.idempotencyKey).toBe(draft.idempotencyKey);
+  });
 });

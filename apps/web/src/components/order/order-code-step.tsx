@@ -45,6 +45,8 @@ export function OrderCodeStep({ heading }: { heading: ReactNode }) {
     draft.termsAccepted &&
     (draft.payment !== "cashDelivery" || draft.freightPayerAccepted === true) &&
     draft.pendingSubmit == null &&
+    // R205: a new price is accepted on W15 before any SMS.
+    draft.acceptedQuoteId === draft.quote?.id &&
     !draftPhoneProven(draft);
   const account = usePhoneState(ready ? draft.sender.phone : null);
   const needsCode = ready && (account === "needsCode" || (demanded && account === "verified"));

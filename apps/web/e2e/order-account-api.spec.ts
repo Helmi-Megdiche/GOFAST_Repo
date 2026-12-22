@@ -592,6 +592,32 @@ test("R205: another tab's retry was refused for its price: this tab's retry send
   expect(api.calls("POST /v1/orders")).toHaveLength(2);
 });
 
+test("R205: a new price not accepted yet is not ordered from the code step", async ({ page }) => {
+  const api = await fakeApi(page, { account: null });
+  await review(page);
+  await validate(page).click();
+  await expect(textbox(page, "Code à 6 chiffres")).toBeVisible();
+  // The price was asked again elsewhere (W15 in another tab, or Back then Forward), not accepted.
+  await page.evaluate(() => {
+    const key = "fg.order.draft.v1";
+    const draft = JSON.parse(localStorage.getItem(key)!) as object;
+    localStorage.setItem(key, JSON.stringify({ ...draft, acceptedQuoteId: "an-older-quote" }));
+  });
+  await enterCode(page);
+  await expect(page).toHaveURL(/\/commander\/verification$/);
+  await expect(page.getByRole("button", { name: "Accepter le nouveau prix" })).toBeVisible();
+  expect(api.calls("POST /v1/orders")).toHaveLength(0);
+
+  // Opened again with that price: back to the review, no second SMS.
+  await page.goto("/fr/commander/code");
+  await expect(page).toHaveURL(/\/commander\/verification$/);
+  expect(api.calls("POST /v1/phone-checks")).toHaveLength(1);
+  await page.getByRole("button", { name: "Accepter le nouveau prix" }).click();
+  await validate(page).click();
+  await enterCode(page);
+  await created(page, api);
+});
+
 test("R202: the session ends before the retry: sign-in, then the same key and bytes", async ({
   page,
 }) => {
