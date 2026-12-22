@@ -2561,6 +2561,57 @@
         "notFound": "This order or driver no longer exists.",
         "invalid": "The request is invalid.",
         "keyReused": "This request was already sent with other content. Reload the queue."
+      },
+      "map": {
+        "title": "Map",
+        "counts": "<n>{onRun}</n> on a run · <n>{onDuty}</n> on duty",
+        "loading": "Loading the map…",
+        "error": "The map could not be loaded. The queue still works.",
+        "retry": "Reload the map",
+        "zonesError": "The map background is unavailable.",
+        "zonesRetry": "Reload the background",
+        "label": "Map of drivers and rides",
+        "help": "Arrow keys move the map, plus and minus zoom.",
+        "zoomIn": "Zoom in",
+        "zoomOut": "Zoom out",
+        "fit": "See everything",
+        "legend": "Legend",
+        "pickup": "Pickup point",
+        "delivery": "Delivery point",
+        "markerAria": "{name}, {state}, {position}",
+        "noName": "Driver with no name",
+        "states": {
+          "onRun": "On a run",
+          "free": "Free",
+          "offered": "Offer waiting",
+          "lost": "Position lost"
+        },
+        "age": {
+          "now": "Position just now",
+          "minutes": "Position <n>{minutes}</n> min ago",
+          "hours": "Position <n>{hours}</n> h <n>{minutes}</n> min ago",
+          "lostMinutes": "Position lost, seen <n>{minutes}</n> min ago",
+          "lostHours": "Position lost, seen <n>{hours}</n> h <n>{minutes}</n> min ago",
+          "none": "No position yet"
+        },
+        "onDutyTitle": "Drivers on duty",
+        "onDutyEmpty": "No driver on duty.",
+        "driver": {
+          "label": "Selected driver",
+          "close": "Close",
+          "noRide": "No ride in progress.",
+          "rides": "Rides in progress",
+          "order": "View the order",
+          "orderAria": "View order {code}",
+          "vehicleState": "{vehicle} · {state}",
+          "pickupLine": "<code></code> · Pickup",
+          "deliveryLine": "<code></code> · Delivery"
+        },
+        "noZone": "unknown zone",
+        "cluster": "{count, plural, one {# driver} other {# drivers}} here: {first}, {second}, {third} and {more, plural, one {# other} other {# others}}",
+        "clusterTitle": "{count, plural, one {# driver} other {# drivers}} at the same place",
+        "clusterClose": "Close the list",
+        "nameVehicle": "<driver></driver> <muted>· {vehicle}</muted>"
       }
     },
     "drivers": {

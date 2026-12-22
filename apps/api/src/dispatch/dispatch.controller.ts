@@ -82,6 +82,18 @@ export class DispatchController {
     });
   }
 
+  @Get("dispatch/map")
+  @Operation("getDispatchMap")
+  getDispatchMap(@Req() req: FastifyRequest) {
+    return this.reads.map(req.actor!);
+  }
+
+  @Get("dispatch/zones")
+  @Operation("listDispatchZones")
+  listDispatchZones(@Req() req: FastifyRequest) {
+    return this.reads.zones(req.actor!);
+  }
+
   @Get("dispatch/drivers")
   @Operation("listDispatchDrivers")
   listDispatchDrivers(@Query("order_id") orderId: string, @Req() req: FastifyRequest) {

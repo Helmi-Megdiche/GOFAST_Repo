@@ -1499,6 +1499,15 @@ const DEFS: Record<string, Def> = {
     success: 200,
     prepare: async () => ({ method: "GET", url: "/v1/dispatch/queue" }),
   },
+  // BOR1 (DR07, BO-02): the live map.
+  getDispatchMap: {
+    success: 200,
+    prepare: async () => ({ method: "GET", url: "/v1/dispatch/map" }),
+  },
+  listDispatchZones: {
+    success: 200,
+    prepare: async () => ({ method: "GET", url: "/v1/dispatch/zones" }),
+  },
   // GH-230 slice 4 (DR09, BO-09): the queue of the undelivered parcels.
   listParcels: {
     success: 200,

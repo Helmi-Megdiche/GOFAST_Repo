@@ -78,6 +78,10 @@ export async function fakeApi(
     dashboard?: Reply | ((query: URLSearchParams) => Reply);
     /** GET /v1/dispatch/queue: a reply, or a function of the query. */
     queue?: Reply | ((query: URLSearchParams) => Reply);
+    /** GET /v1/dispatch/map (BOR1): a reply, or a function of the call number (0 is the first). Default: no driver, no ride. */
+    map?: Reply | ((n: number) => Reply);
+    /** GET /v1/dispatch/zones (BOR1): default none. */
+    zones?: Reply;
     /** GET /v1/dispatch/drivers: a reply, or a function of the query. */
     drivers?: Reply | ((query: URLSearchParams) => Reply);
     /** POST /v1/dispatch/assignments: a reply, or a function of the call number (0 is the first). */
@@ -122,6 +126,13 @@ export async function fakeApi(
     drivers:
       initial.drivers ??
       ({ status: 200, body: { items: [] } } as Reply | ((query: URLSearchParams) => Reply)),
+    map:
+      initial.map ??
+      ({
+        status: 200,
+        body: { at: "2026-12-18T10:00:00Z", lost_after_seconds: 300, drivers: [], rides: [] },
+      } as Reply | ((n: number) => Reply)),
+    zones: initial.zones ?? ({ status: 200, body: { items: [] } } as Reply),
     assign: initial.assign ?? ({ status: 201, body: {} } as Reply | ((n: number) => Reply)),
     confirm: initial.confirm,
     cancel: initial.cancel,
@@ -201,6 +212,16 @@ export async function fakeApi(
       const reply = typeof state.queue === "function" ? state.queue(url.searchParams) : state.queue;
       if (reply === "abort") return route.abort("connectionfailed");
       return json(reply);
+    }
+    if (request.method() === "GET" && path === "/v1/dispatch/map") {
+      const n = state.calls.filter((c) => c.path === "/v1/dispatch/map").length - 1;
+      const reply = typeof state.map === "function" ? state.map(n) : state.map;
+      if (reply === "abort") return route.abort("connectionfailed");
+      return json(reply);
+    }
+    if (request.method() === "GET" && path === "/v1/dispatch/zones") {
+      if (state.zones === "abort") return route.abort("connectionfailed");
+      return json(state.zones);
     }
     if (request.method() === "GET" && path === "/v1/dispatch/drivers") {
       const reply =

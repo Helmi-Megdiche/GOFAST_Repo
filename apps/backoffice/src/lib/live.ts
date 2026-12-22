@@ -17,6 +17,7 @@ export const LIVE_EVENTS = [
   "parcel.status",
   "mission.status",
   "alert.created",
+  "driver.position",
 ] as const;
 export type LiveEventName = (typeof LIVE_EVENTS)[number];
 

@@ -107,6 +107,42 @@ export class DispatchReads {
     }
   }
 
+  /** `GET /v1/dispatch/map` (BO-02, DR07): the drivers on duty with their latest point, and the rides in progress, in one snapshot of 0081. */
+  async map(actor: Actor): Promise<Schemas["DispatchMap"]> {
+    const at = this.now().toISOString();
+    try {
+      const { rows } = await this.db.withActor(actor, (tx) =>
+        tx.execute(sql`select core.dispatch_map(${at}::timestamptz) as map`),
+      );
+      return { at, ...(rows[0]!.map as Omit<Schemas["DispatchMap"], "at">) };
+    } catch (error) {
+      if (pgCode(error) === "42501") throw new ApiError("ACCESS_DENIED");
+      throw error;
+    }
+  }
+
+  /** `GET /v1/dispatch/zones` (BO-02, DR07): the background of the map. */
+  async zones(actor: Actor): Promise<Schemas["DispatchZoneList"]> {
+    try {
+      const rows = (
+        await this.db.withActor(actor, (tx) => tx.execute(sql`select * from core.dispatch_zones()`))
+      ).rows as Row[];
+      return {
+        items: rows.map((r) => ({
+          zone_id: r.zone_id as string,
+          name: r.name as string,
+          name_ar: r.name_ar as string,
+          name_en: r.name_en as string,
+          center: { lat: Number(r.lat), lng: Number(r.lng) },
+          outline: r.outline as Schemas["DispatchZone"]["outline"],
+        })),
+      };
+    } catch (error) {
+      if (pgCode(error) === "42501") throw new ApiError("ACCESS_DENIED");
+      throw error;
+    }
+  }
+
   /** `GET /v1/dispatch/drivers`: every active driver account judged for one order; 404 unknown order, 409 `alreadyAssigned` or `notAssignable`. */
   async drivers(actor: Actor, orderId: string): Promise<Schemas["DispatchDriverList"]> {
     const at = this.now().toISOString();

@@ -2561,6 +2561,57 @@
         "notFound": "Cette commande ou ce livreur n'existe plus.",
         "invalid": "La demande est invalide.",
         "keyReused": "Cette demande a déjà été envoyée avec un autre contenu. Rechargez la file."
+      },
+      "map": {
+        "title": "Carte",
+        "counts": "<n>{onRun}</n> en course · <n>{onDuty}</n> en service",
+        "loading": "Chargement de la carte…",
+        "error": "Impossible de charger la carte. La file reste utilisable.",
+        "retry": "Recharger la carte",
+        "zonesError": "Fond de carte indisponible.",
+        "zonesRetry": "Recharger le fond",
+        "label": "Carte des livreurs et des courses",
+        "help": "Flèches pour déplacer la carte, plus et moins pour zoomer.",
+        "zoomIn": "Zoomer",
+        "zoomOut": "Dézoomer",
+        "fit": "Tout voir",
+        "legend": "Légende",
+        "pickup": "Point de collecte",
+        "delivery": "Point de livraison",
+        "markerAria": "{name}, {state}, {position}",
+        "noName": "Livreur sans nom",
+        "states": {
+          "onRun": "En course",
+          "free": "Libre",
+          "offered": "Offre en attente",
+          "lost": "Position perdue"
+        },
+        "age": {
+          "now": "Position à l'instant",
+          "minutes": "Position il y a <n>{minutes}</n> min",
+          "hours": "Position il y a <n>{hours}</n> h <n>{minutes}</n> min",
+          "lostMinutes": "Position perdue, vue il y a <n>{minutes}</n> min",
+          "lostHours": "Position perdue, vue il y a <n>{hours}</n> h <n>{minutes}</n> min",
+          "none": "Pas encore de position"
+        },
+        "onDutyTitle": "Livreurs en service",
+        "onDutyEmpty": "Aucun livreur en service.",
+        "driver": {
+          "label": "Livreur choisi",
+          "close": "Fermer",
+          "noRide": "Aucune course en cours.",
+          "rides": "Courses en cours",
+          "order": "Voir la commande",
+          "orderAria": "Voir la commande {code}",
+          "vehicleState": "{vehicle} · {state}",
+          "pickupLine": "<code></code> · Collecte",
+          "deliveryLine": "<code></code> · Livraison"
+        },
+        "noZone": "zone inconnue",
+        "cluster": "{count, plural, one {# livreur} other {# livreurs}} ici : {first}, {second}, {third} et {more, plural, one {# autre} other {# autres}}",
+        "clusterTitle": "{count, plural, one {# livreur} other {# livreurs}} au même endroit",
+        "clusterClose": "Fermer la liste",
+        "nameVehicle": "<driver></driver> <muted>· {vehicle}</muted>"
       }
     },
     "drivers": {
