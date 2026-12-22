@@ -68,14 +68,14 @@ tier_cases() {
     'apps/web/src/app/[locale]/(site)/aide/page.tsx' 'apps/web/src/app/[locale]/(site)/installer/page.tsx' \
     'apps/web/src/app/[locale]/(site)/dev/ui/page.tsx' \
     apps/web/src/components/help/x.tsx apps/web/src/components/install/x.tsx \
-    'apps/backoffice/src/app/[locale]/(app)/zones/page.tsx' \
-    apps/backoffice/src/components/zones/x.tsx apps/backoffice/src/components/map/x.tsx; do
+    apps/backoffice/src/components/map/x.tsx; do
     tier "$s" "low: $p" $F "$p$nl"
   done
   # Near misses and everything else.
-  for p in apps/backoffice/src/components/invoices/x.tsx 'apps/web/src/app/[locale]/(site)/legal/page.tsx' \
+  for p in 'apps/backoffice/src/app/[locale]/(app)/zones/page.tsx' apps/backoffice/src/components/zones/x.tsx \
+    apps/driver/src/x.tsx packages/domain/src/x.ts infra/servers/x.sh apps/backoffice/src/components/invoices/x.tsx 'apps/web/src/app/[locale]/(site)/legal/page.tsx' \
     'apps/web/src/app/l/(site)/aide/page.tsx' 'apps/web/src/app/[locale]/site/aide/page.tsx' \
-    'apps/backoffice/src/app/l/(app)/zones/page.tsx' packages/ui/src/components/x.tsx packages/i18n/src/messages/de.json \
+    packages/ui/src/components/x.tsx packages/i18n/src/messages/de.json \
     apps/web/README.md REVIEW.md CLAUDE.md .github/CODEOWNERS .github/workflows/ci.yml .github/scripts/changes.sh \
     apps/api/src/x.ts packages/contract/openapi.yaml something.txt; do
     tier "$s" "high: $p" $T "$p$nl"
@@ -88,13 +88,15 @@ tier_cases() {
   # Tests that exist on the base: edited or deleted is high.
   for t in "${OLD_TESTS[@]}"; do tier "$s" "existing or deleted test: $t" $T "$t$nl"; done
   # New tests: nothing in the web and back-office apps, high anywhere else.
-  for p in apps/web/src/new.test.ts apps/web/src/new.spec.ts apps/web/e2e/new.ts \
-    apps/backoffice/src/new.test.ts apps/backoffice/src/new.spec.ts apps/backoffice/e2e/new.ts; do
+  for p in apps/web/src/new.test.ts apps/web/src/new.test.tsx apps/web/src/new.spec.ts apps/web/src/new.spec.tsx apps/web/e2e/new.ts \
+    apps/backoffice/src/new.test.ts apps/backoffice/src/new.test.tsx apps/backoffice/src/new.spec.ts apps/backoffice/src/new.spec.tsx apps/backoffice/e2e/new.ts; do
     tier "$s" "new test: $p" $F "$p$nl"
   done
   for p in apps/api/test/new.int.test.ts apps/driver/e2e/new.spec.ts packages/domain/src/new.test.ts \
     packages/ui/src/icons/new.test.tsx docs/new.test.md \
-    'apps/web/src/app/[locale]/(site)/legal/test/page.tsx' apps/backoffice/src/components/invoices/tests/x.tsx; do
+    'apps/web/src/app/[locale]/(site)/legal/test/page.tsx' apps/backoffice/src/components/invoices/tests/x.tsx \
+    apps/web/src/lib/session.test.d/auth.ts apps/web/src/middleware.spec.helpers.ts \
+    apps/web/src/components/help/__tests__/x.tsx apps/web/src/components/help/__snapshots__/x.snap; do
     tier "$s" "new test: $p" $T "$p$nl"
   done
   # Without a usable base, a test cannot be called new.
@@ -326,7 +328,7 @@ twin_sed recette-without-api '/# MUT-recette$/s/; api=true//'
 # The tier. A dropped low line falls to `*` (high); a high rule is also weakened to do nothing, since `*` would hide
 # a dropped one.
 PART=tier; FIRST_FAIL=1
-for mark in tier-empty tier-tests tier-recette tier-spec tier-docs tier-readme tier-arreview tier-fr tier-ar tier-en tier-icons tier-styles tier-aide tier-installer tier-dev tier-help tier-install tier-bozonespage tier-bozones tier-bomap tier-newweb tier-newbackoffice; do
+for mark in tier-empty tier-tests tier-recette tier-spec tier-docs tier-readme tier-arreview tier-fr tier-ar tier-en tier-icons tier-styles tier-aide tier-installer tier-dev tier-help tier-install  tier-bomap tier-newweb tier-newbackoffice; do
   twin "no-$mark" drop "$mark"
 done
 for mark in tier-quoted tier-spec tier-nobase tier-oldtest tier-newother tier-other; do
@@ -338,11 +340,14 @@ twin_sed tier-no-dot-spec   '/# MUT-tier-tests$/s/\*\.spec\.\* | //'
 twin_sed tier-no-e2e        '/# MUT-tier-tests$/s/ \*\/e2e\/\* |//'
 twin_sed tier-no-test-dir   '/# MUT-tier-tests$/s/ \*\/test\/\* |//'
 twin_sed tier-no-tests-dir  '/# MUT-tier-tests$/s/ | \*\/tests\/\*//'
+twin_sed tier-no-tests-dunder    '/# MUT-tier-tests$/s/ | \*\/__tests__\/\*//'
+twin_sed tier-no-snapshots       '/# MUT-tier-tests$/s/ | \*\/__snapshots__\/\*//'
 # Each pattern of the two new-test rules.
 for app in web backoffice; do
   twin_sed "tier-new-$app-e2e"  "/# MUT-tier-new$app\$/s#apps/$app/e2e/\* | ##"
-  twin_sed "tier-new-$app-test" "/# MUT-tier-new$app\$/s#apps/$app/\*\.test\.\* | ##"
-  twin_sed "tier-new-$app-spec" "/# MUT-tier-new$app\$/s# | apps/$app/\*\.spec\.\*##"
+  for ext in test.ts test.tsx spec.ts spec.tsx; do
+    twin_sed "tier-new-$app-$ext" "/# MUT-tier-new$app\$/s# | apps/$app/\*\.${ext/./\\.}\([ )]\)#\1#"
+  done
 done
 # Order, OR over the files, and the shape of the output.
 twin_sed tier-low-before-tests '/# MUT-tier-quoted$/a\    apps/web/src/components/help/*) ;;'

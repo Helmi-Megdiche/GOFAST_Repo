@@ -12,7 +12,8 @@
 # tests every rule, and every pattern of a list, with a broken copy that must fail (the `# MUT-` markers below).
 # A fifth line, `high=<true|false>`, is the risk tier from the file paths: true as soon as one file is high, and for an
 # unknown path, a quoted path or an empty list. It is information for the reviewer, not a required check: no job depends
-# on it. A back-office screen goes on the low list only when it shows no money and no personal data. Editing the list is
+# on it. A back-office screen goes on the low list only when it shows no money and no personal data and
+# holds no role check. Editing the list is
 # itself high (this script is under .github).
 # RV-26: the diff must list a rename as both paths (git diff --no-renames, see ci.yml); a path git quotes (spaces,
 # non-ASCII) starts with a double quote and runs everything; and a file a test reads is never a "skip" file.
@@ -26,8 +27,8 @@ tier_test() {
   git cat-file -e "${BASE_SHA:-}^{commit}" 2> /dev/null || { high=true; return; } # MUT-tier-nobase
   git cat-file -e "$BASE_SHA:$f" 2> /dev/null && { high=true; return; } # MUT-tier-oldtest
   case "$f" in # new test
-    apps/web/e2e/* | apps/web/*.test.* | apps/web/*.spec.*) ;; # MUT-tier-newweb
-    apps/backoffice/e2e/* | apps/backoffice/*.test.* | apps/backoffice/*.spec.*) ;; # MUT-tier-newbackoffice
+    apps/web/e2e/* | apps/web/*.test.ts | apps/web/*.test.tsx | apps/web/*.spec.ts | apps/web/*.spec.tsx) ;; # MUT-tier-newweb
+    apps/backoffice/e2e/* | apps/backoffice/*.test.ts | apps/backoffice/*.test.tsx | apps/backoffice/*.spec.ts | apps/backoffice/*.spec.tsx) ;; # MUT-tier-newbackoffice
     *) high=true ;; # MUT-tier-newother
   esac
 }
@@ -78,7 +79,7 @@ while IFS= read -r f || [ -n "$f" ]; do
   case "$f" in # risk tier: first match wins
     \"*) high=true ;; # MUT-tier-quoted
     # Tests, before the low list.
-    *.test.* | *.spec.* | */e2e/* | */test/* | */tests/*) tier_test ;; # MUT-tier-tests
+    *.test.* | *.spec.* | */e2e/* | */test/* | */tests/* | */__tests__/* | */__snapshots__/*) tier_test ;; # MUT-tier-tests
     # Low list: nothing set.
     docs/spec/recette.md) ;; # MUT-tier-recette
     # The other specs are binding rules.
@@ -96,8 +97,6 @@ while IFS= read -r f || [ -n "$f" ]; do
     apps/web/src/app/\[locale\]/\(site\)/dev/*) ;; # MUT-tier-dev
     apps/web/src/components/help/*) ;; # MUT-tier-help
     apps/web/src/components/install/*) ;; # MUT-tier-install
-    apps/backoffice/src/app/\[locale\]/\(app\)/zones/*) ;; # MUT-tier-bozonespage
-    apps/backoffice/src/components/zones/*) ;; # MUT-tier-bozones
     apps/backoffice/src/components/map/*) ;; # MUT-tier-bomap
     *) high=true ;; # MUT-tier-other
   esac

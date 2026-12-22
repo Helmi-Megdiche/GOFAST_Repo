@@ -53,7 +53,7 @@ jobs:
           bash .github/scripts/changes.sh < changed-files.txt > decision.txt
           cat decision.txt
           cat decision.txt >> "$GITHUB_OUTPUT"
-          tier=low; if grep -qx 'high=true' decision.txt; then tier=high; fi
+          tier=high; if grep -qx 'high=false' decision.txt; then tier=low; fi
           echo "Risk tier from file paths: $tier (REVIEW.md B; anyone may raise it, nobody may lower it)" >> "$GITHUB_STEP_SUMMARY"
 
   checks:

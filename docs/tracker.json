@@ -203,7 +203,7 @@
   "BO-09": {
    "state": "partial",
    "name": "Incidents, new tries and returns",
-   "note": "Failed pickups and failed deliveries done; a second delivery cannot be assigned (#437), full returns screen not built"
+   "note": "Failed pickups and failed deliveries done; full returns screen not built"
   },
   "BO-10": {
    "state": "partial",
