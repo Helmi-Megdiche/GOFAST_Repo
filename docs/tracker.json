@@ -292,7 +292,8 @@
   },
   "FIN-05": {
    "state": "done",
-   "name": "Offline payments with proof and traced cancel"
+   "name": "Offline payments with proof and traced cancel",
+   "note": "A payment or refund is recorded once, even after a database fault (#438)"
   },
   "FIN-06": {
    "state": "done",

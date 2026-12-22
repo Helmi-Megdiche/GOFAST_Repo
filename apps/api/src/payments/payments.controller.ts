@@ -1,6 +1,7 @@
 import { Body, Controller, Get, HttpCode, Inject, Param, Post, Query, Req } from "@nestjs/common";
 import type { FastifyRequest } from "fastify";
 import { PROVISIONAL } from "../provisional.ts";
+import { scopeOf } from "../http/idempotency.ts";
 import { Operation } from "../http/operation.ts";
 import {
   PaymentsService,
@@ -32,7 +33,7 @@ export class PaymentsController {
   @HttpCode(201)
   @Operation("createPayment")
   createPayment(@Body() body: PaymentCreateIn, @Req() req: FastifyRequest): Promise<PaymentOut> {
-    return this.payments.create(req.actor!, body);
+    return this.payments.create(req.actor!, body, scopeOf(req));
   }
 
   @Get("payments")

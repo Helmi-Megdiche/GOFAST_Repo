@@ -44,6 +44,7 @@ describe("INV3 R608: the payments service", () => {
       reference: "VIR-1",
       paidOn: "2026-12-09",
       at: AT,
+      scope: null,
     });
   });
 

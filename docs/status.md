@@ -137,7 +137,7 @@ The platform is built and tested on fake data. It does not go to production whil
 | 6 | Helmi | Decide #163 and #166 |
 | 7 | Ala | On return: #120b, #214; balance and e-mail routes (#125) |
 | 8 | Helmi, Ala | Build on the team decisions; nothing waits on GOFAST (#189) |
-| 9 | Helmi | Fix the three go-live blockers of the back-review: #435 (guest order), #436 (loss leaves the mission open), #437 (second delivery attempt). The back-review itself is done (22 Dec, 12 PRs); verdicts and Should fix items are in #438 |
+| 9 | Helmi | Fix the three go-live blockers of the back-review: #435 (guest order), #436 (loss leaves the mission open), #437 (second delivery attempt). The back-review itself is done (22 Dec, 12 PRs); verdicts and Should fix items are in #438 (FIX4 takes the first three: payment recorded twice, last admin, "from" price; the rest is queued) |
 | 10 | Helmi, Ala | Before go-live: compare a fresh database with one upgraded from the previous main, as the real separate DB users (schema, grants, RLS). Write the result here |
 
 ## Before launch

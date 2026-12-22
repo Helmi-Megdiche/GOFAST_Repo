@@ -1,5 +1,6 @@
 import { Body, Controller, HttpCode, Inject, Post, Req } from "@nestjs/common";
 import type { FastifyRequest } from "fastify";
+import { scopeOf } from "../http/idempotency.ts";
 import { Operation } from "../http/operation.ts";
 import { RefundsService, type RefundCreateIn, type RefundOut } from "./refunds.service.ts";
 
@@ -12,6 +13,6 @@ export class RefundsController {
   @HttpCode(201)
   @Operation("createRefund")
   createRefund(@Body() body: RefundCreateIn, @Req() req: FastifyRequest): Promise<RefundOut> {
-    return this.refunds.create(req.actor!, body);
+    return this.refunds.create(req.actor!, body, scopeOf(req));
   }
 }

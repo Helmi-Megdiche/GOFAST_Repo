@@ -136,6 +136,13 @@ async function make(role: string): Promise<Who> {
   return { id, email, cookie: await sessionOf(id) };
 }
 
+/** A second factor for this account; `locked` as after too many wrong codes. */
+const factor = (id: string, locked = false) =>
+  q(
+    `insert into core.staff_totp (account_id, secret_enc, locked_at) values ($1, decode(repeat('ab', 40), 'hex'), $2)`,
+    [id, locked ? new Date() : null],
+  );
+
 const account = async (id: string) =>
   (
     await q(
@@ -720,6 +727,8 @@ describe("DR34 CC3 a right over accounting waits for management", () => {
     const admin = await make("admin");
     const boss = await make("management");
     const target = await make(from);
+    // DR33: the asking admin signed in, so has a second factor: an admin who can sign in stays when `target` is one
+    await factor(admin.id);
     const r = await patch(admin, target.id, { role: to, name: "Nom Direct" });
     expect(r.statusCode, r.body).toBe(200);
     expect(r.json()).toMatchObject({ role: from, name: "Nom Direct" });
@@ -854,26 +863,48 @@ describe("DR34 CC3 a right over accounting waits for management", () => {
     expect((await patch(admin, target.id, { active: true })).json().status).toBe("active");
   });
 
-  it("DR33: the last admin who can sign in is not taken away by an approval", async () => {
-    // every other admin of this database is set aside for this test
-    const [admin, target] = [await make("admin"), await make("admin")];
+  /** A pending demotion of `target`, with `other` the only other admin of this database. `restore` brings the rest back. */
+  async function onlyOtherAdmin() {
+    const [other, target] = [await make("admin"), await make("admin")];
     const boss = await make("management");
-    const r = await patch(admin, target.id, { role: "accountant" });
-    const others = (
+    const change = pending((await patch(other, target.id, { role: "accountant" })).json()).id;
+    const aside = (
       await q(
-        "update core.accounts set role = 'agent' where role = 'admin' and id <> $1 returning id",
-        [target.id],
+        "update core.accounts set role = 'agent' where role = 'admin' and id <> all($1) returning id",
+        [[other.id, target.id]],
       )
     ).rows.map((x) => x.id);
-    expect(codes(await approve(boss, pending(r.json()).id))).toEqual([
-      409,
-      "STATE_CONFLICT",
-      "status",
-      "lastAdmin",
-    ]);
-    await q("update core.accounts set role = 'admin' where id = any($1)", [others]);
-    expect((await approve(boss, pending(r.json()).id)).statusCode).toBe(200);
+    const restore = () => q("update core.accounts set role = 'admin' where id = any($1)", [aside]);
+    return { other, boss, change, restore };
+  }
+  const LAST_ADMIN = [409, "STATE_CONFLICT", "status", "lastAdmin"];
+
+  it("DR33: the last admin who can sign in is not taken away by an approval", async () => {
+    const t = await onlyOtherAdmin();
+    await q("update core.accounts set role = 'agent' where id = $1", [t.other.id]);
+    expect(codes(await approve(t.boss, t.change))).toEqual(LAST_ADMIN);
+    await q("update core.accounts set role = 'admin' where id = $1", [t.other.id]);
+    await factor(t.other.id);
+    await t.restore();
+    expect((await approve(t.boss, t.change)).statusCode).toBe(200);
   });
+
+  for (const [what, locked, status] of [
+    ["whose second factor is locked does not count", true, 409],
+    ["with no second factor does not count", null, 409],
+    ["with a working second factor counts", false, 200],
+  ] as const)
+    it(`DR33: an other admin ${what}`, async () => {
+      const t = await onlyOtherAdmin();
+      try {
+        if (locked !== null) await factor(t.other.id, locked);
+        const res = await approve(t.boss, t.change);
+        expect(res.statusCode, JSON.stringify(res.json())).toBe(status);
+        if (status === 409) expect(codes(res)).toEqual(LAST_ADMIN);
+      } finally {
+        await t.restore();
+      }
+    });
 
   it("DR34: admin and management read the requests, newest first, filtered and paged", async () => {
     const admin = await make("admin");
