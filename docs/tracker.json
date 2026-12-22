@@ -196,14 +196,12 @@
    "name": "Fallback: assignment by phone"
   },
   "BO-08": {
-   "state": "partial",
-   "name": "Parcels: barcode, weight, moves, undelivered queue",
-   "note": "Full parcels screen not built"
+   "state": "done",
+   "name": "Parcels: barcode, weight, moves, undelivered queue"
   },
   "BO-09": {
-   "state": "partial",
-   "name": "Incidents, new tries and returns",
-   "note": "Failed pickups with their travel fee (BOR5), failed deliveries and the second try given to a driver (#437) done; full returns screen not built"
+   "state": "done",
+   "name": "Incidents, new tries and returns"
   },
   "BO-10": {
    "state": "partial",
@@ -913,8 +911,8 @@
    "id": "BOR6",
    "group": "borest",
    "title": "Parcels and returns screen A08: scan, weight, moves, depot, return decisions",
-   "state": "todo",
-   "prs": []
+   "state": "done",
+   "prs": [451]
   },
   {
    "id": "BOR7",
