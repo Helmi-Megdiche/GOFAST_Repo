@@ -896,6 +896,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.invoices.drafts.error` | تعذّر تحميل المسودات. | Impossible de charger les brouillons. | [ ] |
 | `backoffice.invoices.drafts.errors.alreadyIssued` | سبق إصدار هذه الفاتورة. | Cette facture a déjà été émise. | [ ] |
 | `backoffice.invoices.drafts.errors.busy` | الخدمة مشغولة. أعد المحاولة بعد قليل. | Le service est occupé. Réessayez dans un instant. | [ ] |
+| `backoffice.invoices.drafts.errors.changed` | تغيّرت المسودة منذ عرضها. تحقّق منها قبل إصدارها. | Le brouillon a changé depuis son affichage. Vérifiez-le avant de l'émettre. | [ ] |
 | `backoffice.invoices.drafts.errors.forbidden` | دورك لا يخوّل لك تنفيذ هذا الإجراء. | Votre rôle n'a pas le droit d'effectuer cette action. | [ ] |
 | `backoffice.invoices.drafts.errors.invalid` | المعلومات المرسلة غير صالحة. | Les informations envoyées ne sont pas valides. | [ ] |
 | `backoffice.invoices.drafts.errors.keyReused` | سبق إرسال هذا الطلب بمحتوى مختلف. أعد تحميل الصفحة. | Cette demande a déjà été envoyée avec un autre contenu. Rechargez la page. | [ ] |

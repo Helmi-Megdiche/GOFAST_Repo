@@ -124,6 +124,15 @@ export function draftApi(init: { drafts?: Draft[]; pageSize?: number } = {}) {
     return invoice;
   };
 
+  /** An order of the month ends: one more line. */
+  const grow = (id: string, millimes: number) => {
+    const d = state.drafts.find((x) => x.id === id)!;
+    d.lines = [...d.lines, { ...d.lines[0]!, net_millimes: millimes }];
+    d.order_count += 1;
+    d.net_millimes += millimes;
+    d.total_millimes += millimes;
+  };
+
   const handler = (call: Call): Reply | undefined => {
     const query = new URLSearchParams(call.search);
     const { method, path } = call;
@@ -167,5 +176,5 @@ export function draftApi(init: { drafts?: Draft[]; pageSize?: number } = {}) {
     return undefined;
   };
 
-  return { state, handler, issue };
+  return { state, handler, issue, grow };
 }

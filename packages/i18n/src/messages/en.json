@@ -3083,7 +3083,8 @@
           "notFound": "This draft was not found. Reload the page.",
           "stale": "The state changed in the meantime. Reload the page.",
           "invalid": "The information sent is not valid.",
-          "unavailable": "The service does not answer. Try again."
+          "unavailable": "The service does not answer. Try again.",
+          "changed": "The draft has changed since it was shown. Check it before you issue it."
         }
       }
     },

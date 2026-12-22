@@ -3083,7 +3083,8 @@
           "notFound": "Ce brouillon est introuvable. Actualisez la page.",
           "stale": "L'état a changé entre-temps. Actualisez la page.",
           "invalid": "Les informations envoyées ne sont pas valides.",
-          "unavailable": "Le service ne répond pas. Réessayez."
+          "unavailable": "Le service ne répond pas. Réessayez.",
+          "changed": "Le brouillon a changé depuis son affichage. Vérifiez-le avant de l'émettre."
         }
       }
     },

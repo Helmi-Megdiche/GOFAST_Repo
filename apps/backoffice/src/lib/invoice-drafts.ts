@@ -66,7 +66,9 @@ export type DraftRefusal =
   | "forbidden"
   | "notFound"
   | "stale"
-  | "invalid";
+  | "invalid"
+  /** Found by `issueSeenDraft`, not by the API: the draft is no longer what the accountant was shown. */
+  | "changed";
 export type DraftStep = StepAnswerOf<InvoiceDetail, DraftRefusal>;
 
 type ErrorBody = { error?: { code?: string; fields?: { reason?: string }[] } };
@@ -96,6 +98,35 @@ export const issueDraft = (client: ApiClient, id: string, key: string): Promise<
       }),
     draftRefusalOf,
   );
+
+const SEEN = [
+  "period",
+  "order_count",
+  "net_millimes",
+  "vat_millimes",
+  "stamp_millimes",
+  "total_millimes",
+  "updated_at",
+] as const satisfies readonly (keyof InvoiceDraft)[];
+
+/**
+ * Issues a draft only as it was shown: it is read again first, and one that gained a line since (a page left open past the end of the month)
+ * is refused as `changed`, because an issued invoice is never modified (R602, FIN-02 "avec contrôle du comptable"). A draft issued meanwhile
+ * still goes to the API, which replays a lost answer by its key (R202) or says `alreadyIssued`.
+ */
+export async function issueSeenDraft(
+  client: ApiClient,
+  seen: InvoiceDraft,
+  key: string,
+): Promise<DraftStep> {
+  const now = await fetchDraft(client, seen.id);
+  if (now.status === "notFound" || now.status === "forbidden")
+    return { status: "refused", refusal: now.status };
+  if (now.status !== "ok") return { status: now.status };
+  if (now.item.status === "open" && SEEN.some((field) => now.item[field] !== seen[field]))
+    return { status: "refused", refusal: "changed" };
+  return issueDraft(client, seen.id, key);
+}
 
 export type IssueResult = {
   issued: InvoiceDraft[];

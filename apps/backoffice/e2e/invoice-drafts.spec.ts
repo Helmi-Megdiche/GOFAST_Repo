@@ -197,6 +197,41 @@ test("FIN-02: already issued is read again, an open month and an issued draft of
   expect(posts(fake)).toHaveLength(1);
 });
 
+test("FIN-02 R602: a draft that gained a line since it was read is not issued; the new amount is shown first", async ({
+  page,
+}) => {
+  const api = draftApi();
+  const fake = await signIn(page, api);
+  await page.goto(`/fr/factures/brouillons/${YASMINE}`);
+  await page.getByRole("button", { name: "Émettre la facture" }).click();
+  api.grow(YASMINE, 500_000);
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("946,000 TND");
+  await dialog.getByRole("button", { name: "Émettre", exact: true }).click();
+  await expect(page.locator("main").getByRole("alert")).toContainText("Le brouillon a changé");
+  await expect(page.locator("dl").filter({ hasText: "Total TTC" })).toContainText("1 446,000 TND");
+  expect(posts(fake)).toHaveLength(0);
+  await page.getByRole("button", { name: "Émettre la facture" }).click();
+  await expect(dialog).toContainText("1 446,000 TND");
+
+  // The same from "issue all": the others go through, the changed one waits for a new look and is not offered to retry.
+  await page.goto("/fr/factures");
+  await issueAll(page).click();
+  await expect(dialog.getByRole("listitem")).toHaveCount(3);
+  api.grow(RIM, 1_000);
+  await dialog.getByRole("button", { name: "Émettre", exact: true }).click();
+  await expect(dialog).toContainText("Émises : 2");
+  await expect(dialog.getByRole("listitem")).toContainText("Maison Rim");
+  await expect(dialog).toContainText("Le brouillon a changé");
+  await expect(dialog.getByRole("button", { name: "Réessayer les échecs" })).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: "Fermer" })).toBeFocused();
+  expect(posts(fake).map((c) => idOf(c.path))).not.toContain(RIM);
+  await dialog.getByRole("button", { name: "Fermer" }).click();
+  await expect(issueAll(page)).toHaveText("Émettre les factures mensuelles (1)");
+  await issueAll(page).click();
+  await expect(dialog.getByRole("listitem")).toContainText("56,500 TND");
+});
+
 test("DR25: the other readers see the drafts without any button, and no one else gets in", async ({
   browser,
 }) => {

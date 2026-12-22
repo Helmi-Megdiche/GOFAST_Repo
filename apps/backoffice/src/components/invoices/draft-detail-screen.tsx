@@ -11,7 +11,7 @@ import {
   canIssueDrafts,
   fetchDraft,
   isMonthOver,
-  issueDraft,
+  issueSeenDraft,
   type DraftRefusal,
   type InvoiceDraftDetail,
 } from "@/lib/invoice-drafts";
@@ -146,9 +146,9 @@ function IssueDraft({
   async function issue() {
     const invoice = await step.run(
       draft.id,
-      (client, key) => issueDraft(client, draft.id, key),
+      (client, key) => issueSeenDraft(client, draft, key),
       (refusal) => {
-        if (refusal === "alreadyIssued" || refusal === "stale") onStale();
+        if (["alreadyIssued", "stale", "changed"].includes(refusal)) onStale();
       },
     );
     if (gone.current) return;

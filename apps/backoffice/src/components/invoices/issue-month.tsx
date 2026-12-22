@@ -8,8 +8,8 @@ import { todayTunis } from "@/lib/dates";
 import {
   fetchOpenDrafts,
   isMonthOver,
-  issueDraft,
   issueDrafts,
+  issueSeenDraft,
   type InvoiceDraft,
   type IssueResult,
 } from "@/lib/invoice-drafts";
@@ -46,6 +46,9 @@ export function IssueMonth({ onDone }: { onDone: () => void }) {
     };
   }, []);
   const running = state.phase === "running";
+  // A draft that changed is not retried from here: the list, read again when the dialog opens, shows its new amount first.
+  const retryable =
+    state.phase === "done" ? state.result.failed.filter((f) => f.refusal !== "changed") : [];
   const counted = useRead(async (api) => {
     const drafts = await fetchOpenDrafts(api);
     if (drafts === "unauthorized") return { status: "unauthorized" as const };
@@ -76,7 +79,7 @@ export function IssueMonth({ onDone }: { onDone: () => void }) {
     const result = await issueDrafts({
       drafts,
       keys: keys.current,
-      send: (draft, key) => issueDraft(client, draft.id, key),
+      send: (draft, key) => issueSeenDraft(client, draft, key),
       onProgress: (done) => setState({ phase: "running", done, total: drafts.length }),
       stopped: () => gone.current,
     });
@@ -108,17 +111,24 @@ export function IssueMonth({ onDone }: { onDone: () => void }) {
         title={t("title")}
         actions={
           <>
-            <Button type="submit" variant="ghost" autoFocus disabled={running}>
+            <Button
+              // A new button when the run ends, so it takes the focus the disabled one lost.
+              key={state.phase === "done" ? "close" : "cancel"}
+              type="submit"
+              variant="ghost"
+              autoFocus
+              disabled={running}
+            >
               {t(state.phase === "done" ? "close" : "cancel")}
             </Button>
             {state.phase === "confirm" && state.items.length > 0 ? (
               <Button onClick={() => void run(state.items)}>{t("confirm")}</Button>
             ) : null}
-            {state.phase === "done" && state.result.failed.length > 0 ? (
+            {state.phase === "done" && retryable.length > 0 ? (
               <Button
                 onClick={() =>
                   void run(
-                    state.result.failed.map((f) => f.draft),
+                    retryable.map((f) => f.draft),
                     state.result,
                   )
                 }
