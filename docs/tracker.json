@@ -723,9 +723,10 @@
    "state": "done",
    "prs": [
     377,
-    378
+    378,
+    395
    ],
-   "note": "Follow-up #379: a staff edit is not checked against the limit yet"
+   "note": "A staff edit that raises the price of an order on account is checked against the limit too (#379)"
   },
   {
    "id": "MER4",
