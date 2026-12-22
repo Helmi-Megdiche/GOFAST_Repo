@@ -502,6 +502,8 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.settings.cash_ceiling_b2c_millimes` | سقف النقد للأفراد | Plafond de caisse particuliers | [ ] |
 | `backoffice.audit.settings.cash_handover_cutoff_hour` | الساعة القصوى لتسليم النقد | Heure limite de remise des espèces | [ ] |
 | `backoffice.audit.settings.cash_warn_percent` | التنبيه قبل سقف النقد (%) | Alerte avant le plafond de caisse (%) | [ ] |
+| `backoffice.audit.settings.confirm_alert_express_minutes` | تنبيه عن طلب سريع بانتظار التأكيد بعد | Alerte commande Express à confirmer après | [ ] |
+| `backoffice.audit.settings.confirm_alert_standard_minutes` | تنبيه عن طلب عادي بانتظار التأكيد بعد | Alerte commande Standard à confirmer après | [ ] |
 | `backoffice.audit.settings.credit_limit_millimes` | سقف الائتمان للعقد | Plafond d'encours d'un contrat | [ ] |
 | `backoffice.audit.settings.demand` | الطلب المرتفع | Forte demande | [ ] |
 | `backoffice.audit.settings.demand_ceiling_millimes` | سقف زيادة الطلب المرتفع | Plafond de la majoration de forte demande | [ ] |
@@ -885,6 +887,8 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.contracts.days` | {count, plural, one {<n>#</n> يوم} two {يومان (<n>#</n>)} few {<n>#</n> أيام} many {<n>#</n> يومًا} other {<n>#</n> يوم}} | {count, plural, one {<n>#</n> jour} other {<n>#</n> jours}} | [ ] |
 | `backoffice.contracts.empty` | لا توجد عقود. | Aucun contrat. | [ ] |
 | `backoffice.contracts.error` | تعذّر تحميل العقود. | Impossible de charger les contrats. | [ ] |
+| `backoffice.contracts.limit.action` | تغيير السقف | Changer le plafond | [ ] |
+| `backoffice.contracts.limit.actionOf` | تغيير السقف: {company} | Changer le plafond de {company} | [ ] |
 | `backoffice.contracts.loading` | جارٍ تحميل العقود… | Chargement des contrats… | [ ] |
 | `backoffice.contracts.offsets` | تُخصم الفواتير المتأخرة | Factures en retard déduites | [ ] |
 | `backoffice.contracts.retry` | إعادة المحاولة | Réessayer | [ ] |
@@ -1988,6 +1992,163 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.payouts.withDrivers` | لا تزال لدى المندوبين | Encore chez les livreurs | [ ] |
 | `backoffice.placeholder.text` | ستُضاف في مرحلة لاحقة من فضاء الفرق. | Il sera ajouté dans une prochaine étape de l'espace équipes. | [ ] |
 | `backoffice.placeholder.title` | هذه الشاشة قادمة قريبًا | Cet écran arrive bientôt | [ ] |
+| `backoffice.pricing.approve.action` | الموافقة على الجدول | Valider la grille | [ ] |
+| `backoffice.pricing.approve.cancel` | إلغاء | Annuler | [ ] |
+| `backoffice.pricing.approve.confirm` | الموافقة على الجدول | Valider la grille | [ ] |
+| `backoffice.pricing.approve.done` | تمت الموافقة على الجدول. | Grille validée. | [ ] |
+| `backoffice.pricing.approve.keep` | تحتفظ الطلبات السابقة بسعرها. | Les commandes déjà passées gardent leur prix. | [ ] |
+| `backoffice.pricing.approve.own` | جدولك: يوافق عليه شخص آخر. | Votre grille : une autre personne la valide. | [ ] |
+| `backoffice.pricing.approve.sending` | جارٍ الموافقة… | Validation… | [ ] |
+| `backoffice.pricing.approve.starts` | يبدأ الجدول في <date></date> على الساعة 00:00. | La grille commencera le <date></date> à 00 h 00. | [ ] |
+| `backoffice.pricing.approve.startsNow` | حلّ تاريخ البدء: يبدأ الجدول فور الموافقة. | La date de départ est atteinte : la grille commence dès la validation. | [ ] |
+| `backoffice.pricing.approve.title` | الموافقة على الجدول | Valider la grille | [ ] |
+| `backoffice.pricing.approvedBy` | وافق عليه | Validée par | [ ] |
+| `backoffice.pricing.byOn` | <name></name>، في <date></date> | <name></name>, le <date></date> | [ ] |
+| `backoffice.pricing.created` | تم إعداد الجدول. تبقى الموافقة عليه. | Grille préparée. Il reste à la valider. | [ ] |
+| `backoffice.pricing.error` | تعذّر تحميل الجداول. | Impossible de charger les grilles. | [ ] |
+| `backoffice.pricing.errors.busy` | الطلب لا يزال قيد المعالجة. أعد المحاولة بعد لحظات. | La demande est encore en cours. Réessayez dans un instant. | [ ] |
+| `backoffice.pricing.errors.contractEnded` | انتهى عقد هذا الجدول. | Le contrat de cette grille est terminé. | [ ] |
+| `backoffice.pricing.errors.duplicate` | يوجد سطران لنفس العرض ونفس المنطقة. | Deux lignes ont la même offre et la même zone. | [ ] |
+| `backoffice.pricing.errors.forbidden` | دورك لا يسمح بهذا الإجراء. | Votre rôle n'a pas le droit d'effectuer cette action. | [ ] |
+| `backoffice.pricing.errors.invalid` | المعلومات المرسلة غير صالحة. | Les informations envoyées ne sont pas valides. | [ ] |
+| `backoffice.pricing.errors.keyReused` | أُرسل هذا الطلب من قبل بمحتوى آخر. أعد تحميل الصفحة. | Cette demande a déjà été envoyée avec un autre contenu. Rechargez la page. | [ ] |
+| `backoffice.pricing.errors.notDraft` | تمت الموافقة على هذا الجدول من قبل. | Cette grille est déjà validée. | [ ] |
+| `backoffice.pricing.errors.notFound` | العنصر غير موجود. حدّث الصفحة. | Élément introuvable. Actualisez la page. | [ ] |
+| `backoffice.pricing.errors.pastDate` | تاريخ البدء في الماضي. | La date de départ est passée. | [ ] |
+| `backoffice.pricing.errors.sameActor` | أنت من أعدّ هذا الجدول: يجب أن يوافق عليه شخص آخر. | Vous avez préparé cette grille : une autre personne doit la valider. | [ ] |
+| `backoffice.pricing.errors.unavailable` | الخدمة لا تستجيب. أعد المحاولة. | Le service ne répond pas. Réessayez. | [ ] |
+| `backoffice.pricing.errors.unknownZone` | إحدى مناطق الجدول لم تعد موجودة. اختر منطقة أخرى. | Une zone de la grille n'existe plus. Choisissez-en une autre. | [ ] |
+| `backoffice.pricing.fees.distance_millimes` | رسوم المسافة | Frais de distance | [ ] |
+| `backoffice.pricing.fees.fragile_millimes` | خيار قابل للكسر | Option fragile | [ ] |
+| `backoffice.pricing.fees.kg` | <n></n> كغ | <n></n> kg | [ ] |
+| `backoffice.pricing.fees.platform` | قيمة المنصة | Valeur de la plateforme | [ ] |
+| `backoffice.pricing.fees.title` | الرسوم | Frais | [ ] |
+| `backoffice.pricing.fees.weight_included_g` | الوزن المشمول | Poids inclus | [ ] |
+| `backoffice.pricing.fees.weight_per_kg_millimes` | لكل كيلوغرام إضافي | Par kilogramme en plus | [ ] |
+| `backoffice.pricing.form.add` | إضافة سطر | Ajouter une ligne | [ ] |
+| `backoffice.pricing.form.amount` | أدخل مبلغاً صالحاً. | Saisissez un montant valide. | [ ] |
+| `backoffice.pricing.form.back` | العودة إلى الجداول | Retour aux grilles | [ ] |
+| `backoffice.pricing.form.base` | السعر الأساسي (TND) | Base (TND) | [ ] |
+| `backoffice.pricing.form.contract` | العقد | Contrat | [ ] |
+| `backoffice.pricing.form.contractChoose` | اختر عقداً | Choisissez un contrat | [ ] |
+| `backoffice.pricing.form.contractMissing` | اختر شركة وعقداً. | Choisissez une société et un contrat. | [ ] |
+| `backoffice.pricing.form.contractOption` | {status}، أُعدّ في {date} | {status}, préparé le {date} | [ ] |
+| `backoffice.pricing.form.contractsError` | تعذّر تحميل عقود هذه الشركة. | Impossible de charger les contrats de cette société. | [ ] |
+| `backoffice.pricing.form.distance` | رسوم المسافة (TND) | Frais de distance (TND) | [ ] |
+| `backoffice.pricing.form.duplicate` | لهذا العرض سعر لهذه المنطقة من قبل. | Cette offre a déjà un prix pour cette zone. | [ ] |
+| `backoffice.pricing.form.error` | تعذّر تحميل بيانات النموذج. | Impossible de charger les données du formulaire. | [ ] |
+| `backoffice.pricing.form.fees` | الرسوم (اختياري) | Frais (facultatif) | [ ] |
+| `backoffice.pricing.form.feesHint` | الحقل الفارغ يتبع قيمة المنصة. | Un champ vide suit la valeur de la plateforme. | [ ] |
+| `backoffice.pricing.form.fragile` | خيار قابل للكسر (TND) | Option fragile (TND) | [ ] |
+| `backoffice.pricing.form.line` | السطر {n} | Ligne {n} | [ ] |
+| `backoffice.pricing.form.lines` | الأسعار حسب العرض والمنطقة | Prix par offre et par zone | [ ] |
+| `backoffice.pricing.form.loading` | جارٍ تحميل الجدول الساري… | Chargement de la grille en vigueur… | [ ] |
+| `backoffice.pricing.form.noContract` | لا يوجد عقد بانتظار الموافقة أو ساري لهذه الشركة. | Aucun contrat à valider ou en vigueur pour cette société. | [ ] |
+| `backoffice.pricing.form.noLines` | أضف سطراً واحداً على الأقل. | Ajoutez au moins une ligne. | [ ] |
+| `backoffice.pricing.form.offer` | العرض | Offre | [ ] |
+| `backoffice.pricing.form.packaging` | تغليف GOFAST (TND) | Emballage GOFAST (TND) | [ ] |
+| `backoffice.pricing.form.perKg` | لكل كيلوغرام إضافي (TND) | Par kilogramme en plus (TND) | [ ] |
+| `backoffice.pricing.form.priceRequired` | أدخل سعراً. | Saisissez un prix. | [ ] |
+| `backoffice.pricing.form.remove` | حذف | Retirer | [ ] |
+| `backoffice.pricing.form.removeOf` | حذف السطر {n} | Retirer la ligne {n} | [ ] |
+| `backoffice.pricing.form.removedService` | ستُحذف صيغة {service} من العرض. | La formule {service} sera retirée de l'offre. | [ ] |
+| `backoffice.pricing.form.replaces` | الجدول الجديد يعوّض الجدول كاملاً: النموذج ينطلق من الجدول الساري. | Une nouvelle grille remplace toute la grille : le formulaire reprend la grille en vigueur. | [ ] |
+| `backoffice.pricing.form.scope` | النطاق | Portée | [ ] |
+| `backoffice.pricing.form.scopeContract` | عقد واحد | Un contrat | [ ] |
+| `backoffice.pricing.form.scopeGeneral` | الجدول العام | Grille générale | [ ] |
+| `backoffice.pricing.form.sending` | جارٍ الإرسال… | Envoi… | [ ] |
+| `backoffice.pricing.form.start` | تاريخ البدء | Date de départ | [ ] |
+| `backoffice.pricing.form.startPast` | لا يمكن أن يكون تاريخ البدء في الماضي. | La date de départ ne peut pas être passée. | [ ] |
+| `backoffice.pricing.form.startRequired` | اختر تاريخ البدء. | Choisissez une date de départ. | [ ] |
+| `backoffice.pricing.form.submit` | إعداد الجدول | Préparer la grille | [ ] |
+| `backoffice.pricing.form.weightInvalid` | أدخل عدداً صحيحاً من 1 إلى 999. | Saisissez un nombre entier de 1 à 999. | [ ] |
+| `backoffice.pricing.form.weightKg` | الوزن المشمول (كغ) | Poids inclus (kg) | [ ] |
+| `backoffice.pricing.form.zone` | منطقة الوصول | Zone d'arrivée | [ ] |
+| `backoffice.pricing.general` | الجدول العام <v></v> | Grille générale <v></v> | [ ] |
+| `backoffice.pricing.list.action` | إجراء | Action | [ ] |
+| `backoffice.pricing.list.companyName` | {company} v{version} | {company} v{version} | [ ] |
+| `backoffice.pricing.list.empty` | لا يوجد جدول. | Aucune grille. | [ ] |
+| `backoffice.pricing.list.generalName` | الجدول العام v{version} | Grille générale v{version} | [ ] |
+| `backoffice.pricing.list.grid` | الجدول | Grille | [ ] |
+| `backoffice.pricing.list.preparedBy` | أعدّه | Préparée par | [ ] |
+| `backoffice.pricing.list.start` | البدء | Départ | [ ] |
+| `backoffice.pricing.list.state` | الحالة | État | [ ] |
+| `backoffice.pricing.list.title` | كل الجداول | Toutes les grilles | [ ] |
+| `backoffice.pricing.list.view` | عرض | Voir | [ ] |
+| `backoffice.pricing.list.viewOf` | عرض: {grid} | Voir : {grid} | [ ] |
+| `backoffice.pricing.list.views.all` | الكل | Toutes | [ ] |
+| `backoffice.pricing.list.views.approved` | تمت الموافقة | Validées | [ ] |
+| `backoffice.pricing.list.views.draft` | بانتظار الموافقة | À valider | [ ] |
+| `backoffice.pricing.list.viewsLabel` | تصفية الجداول | Filtrer les grilles | [ ] |
+| `backoffice.pricing.loading` | جارٍ تحميل الجداول… | Chargement des grilles… | [ ] |
+| `backoffice.pricing.nameMissing` | الاسم غير متاح | Nom non disponible | [ ] |
+| `backoffice.pricing.newGrid` | جدول أسعار جديد | Nouvelle grille | [ ] |
+| `backoffice.pricing.none` | لا يوجد جدول ساري. | Aucune grille en vigueur. | [ ] |
+| `backoffice.pricing.ofCompany` | <name></name> <v></v> | <name></name> <v></v> | [ ] |
+| `backoffice.pricing.pick` | اختر جدولاً من القائمة للاطلاع على أسعاره. | Choisissez une grille dans la liste pour voir ses prix. | [ ] |
+| `backoffice.pricing.preparedBy` | أعدّه | Préparée par | [ ] |
+| `backoffice.pricing.prices.allZones` | كل المناطق | Toutes les zones | [ ] |
+| `backoffice.pricing.prices.base` | السعر الأساسي (TND) | Base (TND) | [ ] |
+| `backoffice.pricing.prices.before` | بدلاً من <v></v> | au lieu de <v></v> | [ ] |
+| `backoffice.pricing.prices.caption` | أسعار الجدول | Prix de la grille | [ ] |
+| `backoffice.pricing.prices.new` | جديد | Nouveau | [ ] |
+| `backoffice.pricing.prices.offer` | العرض | Offre | [ ] |
+| `backoffice.pricing.prices.packaging` | تغليف GOFAST (TND) | Emballage GOFAST (TND) | [ ] |
+| `backoffice.pricing.prices.removed` | العروض المحذوفة: <list></list> | Offres retirées : <list></list> | [ ] |
+| `backoffice.pricing.prices.removedLine` | {service} ({zone}) | {service} ({zone}) | [ ] |
+| `backoffice.pricing.prices.separator` | ؛  |  ;  | [ ] |
+| `backoffice.pricing.prices.zone` | منطقة الوصول | Zone d'arrivée | [ ] |
+| `backoffice.pricing.prices.zoneInactive` | منطقة غير نشطة | Zone inactive | [ ] |
+| `backoffice.pricing.retry` | إعادة المحاولة | Réessayer | [ ] |
+| `backoffice.pricing.scopeLabel` | نطاق الجداول | Portée des grilles | [ ] |
+| `backoffice.pricing.scopes.contract` | جداول العقود | Grilles des contrats | [ ] |
+| `backoffice.pricing.scopes.general` | الجدول العام | Grille générale | [ ] |
+| `backoffice.pricing.since.inForce` | ساري منذ <date></date> | En vigueur depuis le <date></date> | [ ] |
+| `backoffice.pricing.since.pending` | مسودة، البدء المطلوب في <date></date> | Brouillon, départ demandé le <date></date> | [ ] |
+| `backoffice.pricing.since.replaced` | تم استبداله | Remplacée | [ ] |
+| `backoffice.pricing.since.upcoming` | مقرر في <date></date> | Prévue pour le <date></date> | [ ] |
+| `backoffice.pricing.state.inForce` | ساري | En vigueur | [ ] |
+| `backoffice.pricing.state.pending` | بانتظار الموافقة | À valider | [ ] |
+| `backoffice.pricing.state.replaced` | مستبدل | Remplacée | [ ] |
+| `backoffice.pricing.state.upcoming` | قادم | À venir | [ ] |
+| `backoffice.pricing.surcharges.amount` | المبلغ | Montant | [ ] |
+| `backoffice.pricing.surcharges.askOf` | طلب تغيير: {name} | Demander un changement : {name} | [ ] |
+| `backoffice.pricing.surcharges.cancel` | إلغاء | Annuler | [ ] |
+| `backoffice.pricing.surcharges.ceiling` | السقف | Plafond | [ ] |
+| `backoffice.pricing.surcharges.doneOff` | تم إيقاف الزيادة. | Majoration désactivée. | [ ] |
+| `backoffice.pricing.surcharges.doneOn` | تم تفعيل الزيادة. | Majoration activée. | [ ] |
+| `backoffice.pricing.surcharges.end` | نهاية الليل | Fin de la nuit | [ ] |
+| `backoffice.pricing.surcharges.error` | تعذّر تحميل الزيادات. | Impossible de charger les majorations. | [ ] |
+| `backoffice.pricing.surcharges.errors.forbidden` | دورك لا يسمح بهذا الإجراء. | Votre rôle n'a pas le droit d'effectuer cette action. | [ ] |
+| `backoffice.pricing.surcharges.errors.incomplete` | توجد قيمة ناقصة: لا يمكن تفعيل الزيادة. | Une valeur manque : la majoration ne peut pas être activée. | [ ] |
+| `backoffice.pricing.surcharges.errors.invalid` | المعلومات المرسلة غير صالحة. | Les informations envoyées ne sont pas valides. | [ ] |
+| `backoffice.pricing.surcharges.errors.unavailable` | الخدمة لا تستجيب. أعد المحاولة. | Le service ne répond pas. Réessayez. | [ ] |
+| `backoffice.pricing.surcharges.hour` | الساعة <n></n> | <n></n> h | [ ] |
+| `backoffice.pricing.surcharges.loading` | جارٍ تحميل الزيادات… | Chargement des majorations… | [ ] |
+| `backoffice.pricing.surcharges.missing` | لا يمكن التفعيل ما دامت قيمة ناقصة. | Activation impossible tant qu'une valeur manque. | [ ] |
+| `backoffice.pricing.surcharges.noAmount` | [PRIX] | [PRIX] | [ ] |
+| `backoffice.pricing.surcharges.noCeiling` | [PLAFOND] | [PLAFOND] | [ ] |
+| `backoffice.pricing.surcharges.noHour` | [HEURE] | [HEURE] | [ ] |
+| `backoffice.pricing.surcharges.off` | غير مفعّلة | Désactivée | [ ] |
+| `backoffice.pricing.surcharges.offText` | لا تُحتسب في الأسعار الجديدة ابتداءً من الآن. تحتفظ العروض المقدمة سابقاً بزياداتها. | Elle ne compte plus dans les nouveaux prix dès maintenant. Les devis déjà donnés gardent leurs majorations. | [ ] |
+| `backoffice.pricing.surcharges.offTitle` | إيقاف: {name} | Désactiver : {name} | [ ] |
+| `backoffice.pricing.surcharges.on` | مفعّلة | Activée | [ ] |
+| `backoffice.pricing.surcharges.onNightText` | ابتداءً من الآن، تُحتسب في الأسعار الجديدة للطلبات التي يبدأ موعد استلامها ليلاً. تحتفظ العروض المقدمة سابقاً بسعرها. | Dès maintenant, elle compte pour les nouveaux prix des commandes dont le créneau d'enlèvement commence la nuit. Les devis déjà donnés gardent leur prix. | [ ] |
+| `backoffice.pricing.surcharges.onText` | تُحتسب في كل الأسعار الجديدة ابتداءً من الآن. تحتفظ العروض المقدمة سابقاً بسعرها. | Elle compte dans tous les nouveaux prix dès maintenant. Les devis déjà donnés gardent leur prix. | [ ] |
+| `backoffice.pricing.surcharges.onTitle` | تفعيل: {name} | Activer : {name} | [ ] |
+| `backoffice.pricing.surcharges.requests` | عرض الطلبات | Voir les demandes | [ ] |
+| `backoffice.pricing.surcharges.sending` | جارٍ الإرسال… | Envoi… | [ ] |
+| `backoffice.pricing.surcharges.start` | بداية الليل | Début de la nuit | [ ] |
+| `backoffice.pricing.surcharges.stays` | تبقى زيادتا المطر والطلب المرتفع مفعّلتين إلى أن يوقفهما أحد. | La pluie et la forte demande restent actives jusqu'à ce que quelqu'un les désactive. | [ ] |
+| `backoffice.pricing.surcharges.switchOff` | إيقاف | Désactiver | [ ] |
+| `backoffice.pricing.surcharges.switchOffOf` | إيقاف: {name} | Désactiver : {name} | [ ] |
+| `backoffice.pricing.surcharges.switchOn` | تفعيل | Activer | [ ] |
+| `backoffice.pricing.surcharges.switchOnOf` | تفعيل: {name} | Activer : {name} | [ ] |
+| `backoffice.pricing.tabs.contracts` | عقود العملاء | Contrats clients | [ ] |
+| `backoffice.pricing.tabs.grids` | جداول الأسعار | Grilles tarifaires | [ ] |
+| `backoffice.pricing.tabs.surcharges` | الرسوم والزيادات | Frais et majorations | [ ] |
+| `backoffice.pricing.tabsLabel` | أقسام التعريفات | Sections des tarifs | [ ] |
+| `backoffice.pricing.withPlatform` | جاء مع المنصة | Fournie avec la plateforme | [ ] |
 | `backoffice.roles.accountant` | المحاسب | Comptable | [ ] |
 | `backoffice.roles.admin` | المشرف | Administrateur | [ ] |
 | `backoffice.roles.agent` | موظف الطلبات | Agent de commandes | [ ] |
@@ -1997,6 +2158,99 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.roles.logistics` | مسؤول اللوجستيك | Responsable logistique | [ ] |
 | `backoffice.roles.management` | الإدارة العليا | Direction | [ ] |
 | `backoffice.roles.operations` | مسؤول العمليات | Responsable des opérations | [ ] |
+| `backoffice.settings.ask` | طلب تغيير | Demander un changement | [ ] |
+| `backoffice.settings.askOf` | طلب تغيير: {name} | Demander un changement : {name} | [ ] |
+| `backoffice.settings.error` | تعذّر تحميل الإعدادات. | Impossible de charger les paramètres. | [ ] |
+| `backoffice.settings.errors.busy` | الطلب لا يزال قيد المعالجة. أعد المحاولة بعد لحظات. | La demande est encore en cours. Réessayez dans un instant. | [ ] |
+| `backoffice.settings.errors.forbidden` | دورك لا يسمح بهذا الإجراء. | Votre rôle n'a pas le droit d'effectuer cette action. | [ ] |
+| `backoffice.settings.errors.invalid` | هذه القيمة غير مقبولة. | Cette valeur n'est pas acceptée. | [ ] |
+| `backoffice.settings.errors.keyReused` | أُرسل هذا الطلب من قبل بمحتوى آخر. أعد تحميل الصفحة. | Cette demande a déjà été envoyée avec un autre contenu. Rechargez la page. | [ ] |
+| `backoffice.settings.errors.notApproved` | هذا العقد غير ساري. | Ce contrat n'est pas en vigueur. | [ ] |
+| `backoffice.settings.errors.notFound` | العنصر غير موجود. حدّث الصفحة. | Élément introuvable. Actualisez la page. | [ ] |
+| `backoffice.settings.errors.notPending` | تمت الموافقة على هذا الطلب من قبل. حدّث الصفحة. | Cette demande est déjà validée. Actualisez la page. | [ ] |
+| `backoffice.settings.errors.outdated` | هذا الطلب متجاوَز: تغيرت القيمة في الأثناء. | Cette demande est dépassée : la valeur a changé entre-temps. | [ ] |
+| `backoffice.settings.errors.required` | يوجد حقل إجباري فارغ. | Un champ obligatoire est vide. | [ ] |
+| `backoffice.settings.errors.sameActor` | أنت من قدّم هذا الطلب: يجب أن يوافق عليه شخص آخر. | Vous avez fait cette demande : une autre personne doit la valider. | [ ] |
+| `backoffice.settings.errors.unavailable` | الخدمة لا تستجيب. أعد المحاولة. | Le service ne répond pas. Réessayez. | [ ] |
+| `backoffice.settings.errors.unchanged` | هذه هي القيمة السارية بالفعل. | C'est déjà la valeur en vigueur. | [ ] |
+| `backoffice.settings.groups.alerts` | تنبيهات الاستغلال | Alertes d'exploitation | [ ] |
+| `backoffice.settings.groups.cash` | الصندوق | Caisse | [ ] |
+| `backoffice.settings.groups.other` | أخرى | Autres | [ ] |
+| `backoffice.settings.groups.promise` | وعد التسليم | Promesse de livraison | [ ] |
+| `backoffice.settings.groups.risk` | عتبات المخاطر | Seuils de risque | [ ] |
+| `backoffice.settings.initial` | القيمة الأولية | Valeur de départ | [ ] |
+| `backoffice.settings.lastChange` | عُدّل في <date></date> | Modifié le <date></date> | [ ] |
+| `backoffice.settings.loading` | جارٍ تحميل الإعدادات… | Chargement des paramètres… | [ ] |
+| `backoffice.settings.off` | غير مفعّل | Désactivé | [ ] |
+| `backoffice.settings.request.already` | يوجد طلب بانتظار الموافقة: <value></value>. | Une demande attend déjà la validation : <value></value>. | [ ] |
+| `backoffice.settings.request.bounds` | بين <min></min> و<max></max>. | Entre <min></min> et <max></max>. | [ ] |
+| `backoffice.settings.request.cancel` | إلغاء | Annuler | [ ] |
+| `backoffice.settings.request.company` | الشركة | Société | [ ] |
+| `backoffice.settings.request.current` | القيمة الحالية | Valeur actuelle | [ ] |
+| `backoffice.settings.request.disable` | إيقاف هذه القاعدة | Désactiver cette règle | [ ] |
+| `backoffice.settings.request.done` | أُرسل الطلب. لا يتغير شيء قبل موافقة الإدارة. | Demande envoyée. Rien ne change avant la validation par la Direction. | [ ] |
+| `backoffice.settings.request.invalid` | أدخل عدداً صالحاً. | Saisissez un nombre valide. | [ ] |
+| `backoffice.settings.request.label.count` | القيمة الجديدة (العدد) | Nouvelle valeur (nombre) | [ ] |
+| `backoffice.settings.request.label.days` | القيمة الجديدة (بالأيام) | Nouvelle valeur (jours) | [ ] |
+| `backoffice.settings.request.label.hour` | القيمة الجديدة (الساعة، من 0 إلى 23) | Nouvelle valeur (heure, de 0 à 23) | [ ] |
+| `backoffice.settings.request.label.hours` | القيمة الجديدة (بالساعات) | Nouvelle valeur (heures) | [ ] |
+| `backoffice.settings.request.label.meters` | القيمة الجديدة (بالأمتار) | Nouvelle valeur (mètres) | [ ] |
+| `backoffice.settings.request.label.millimes` | القيمة الجديدة (TND) | Nouvelle valeur (TND) | [ ] |
+| `backoffice.settings.request.label.minutes` | القيمة الجديدة (بالدقائق) | Nouvelle valeur (minutes) | [ ] |
+| `backoffice.settings.request.label.number` | القيمة الجديدة | Nouvelle valeur | [ ] |
+| `backoffice.settings.request.label.percent` | القيمة الجديدة (%) | Nouvelle valeur (%) | [ ] |
+| `backoffice.settings.request.label.seconds` | القيمة الجديدة (بالثواني) | Nouvelle valeur (secondes) | [ ] |
+| `backoffice.settings.request.note` | لا يتغير شيء قبل موافقة الإدارة. | Rien ne change avant la validation par la Direction. | [ ] |
+| `backoffice.settings.request.outOfBounds` | هذه القيمة خارج الحدود المسموح بها. | Cette valeur est hors des limites autorisées. | [ ] |
+| `backoffice.settings.request.required` | أدخل قيمة. | Saisissez une valeur. | [ ] |
+| `backoffice.settings.request.sending` | جارٍ الإرسال… | Envoi… | [ ] |
+| `backoffice.settings.request.submit` | إرسال الطلب | Envoyer la demande | [ ] |
+| `backoffice.settings.request.title` | طلب تغيير | Demander un changement | [ ] |
+| `backoffice.settings.request.unchanged` | هذه هي القيمة السارية بالفعل. | C'est déjà la valeur en vigueur. | [ ] |
+| `backoffice.settings.requests.action` | إجراء | Action | [ ] |
+| `backoffice.settings.requests.after` | بعد | Après | [ ] |
+| `backoffice.settings.requests.approve` | موافقة | Valider | [ ] |
+| `backoffice.settings.requests.approveOf` | موافقة: {name} | Valider : {name} | [ ] |
+| `backoffice.settings.requests.approvedBy` | وافق عليه | Validé par | [ ] |
+| `backoffice.settings.requests.asked` | طلبه | Demandé par | [ ] |
+| `backoffice.settings.requests.before` | قبل | Avant | [ ] |
+| `backoffice.settings.requests.cancel` | إلغاء | Annuler | [ ] |
+| `backoffice.settings.requests.caption` | طلبات التغيير | Demandes de changement | [ ] |
+| `backoffice.settings.requests.change` | قبل ← بعد | Avant → Après | [ ] |
+| `backoffice.settings.requests.confirm` | الموافقة على التغيير | Valider le changement | [ ] |
+| `backoffice.settings.requests.creditNote` | يُطبَّق السقف الجديد على العقد الساري. | Le nouveau plafond s'applique au contrat en cours. | [ ] |
+| `backoffice.settings.requests.done` | تمت الموافقة على التغيير. | Changement validé. | [ ] |
+| `backoffice.settings.requests.empty` | لا توجد طلبات. | Aucune demande. | [ ] |
+| `backoffice.settings.requests.now` | تُطبَّق القيمة فور الموافقة. | La valeur s'applique dès la validation. | [ ] |
+| `backoffice.settings.requests.outdatedText` | تمت الموافقة على تغيير آخر أو تغيرت القيمة أو لم يعد العقد سارياً. | Un autre changement a été validé, la valeur a changé ou le contrat n'est plus en vigueur. | [ ] |
+| `backoffice.settings.requests.own` | طلبك: يوافق عليه شخص آخر. | Votre demande : une autre personne la valide. | [ ] |
+| `backoffice.settings.requests.promiseNote` | يسري الوعد الجديد على الطلبات المستلمة ابتداءً من الآن. | La nouvelle promesse compte pour les commandes enlevées à partir de maintenant. | [ ] |
+| `backoffice.settings.requests.sending` | جارٍ الموافقة… | Validation… | [ ] |
+| `backoffice.settings.requests.setting` | الإعداد | Paramètre | [ ] |
+| `backoffice.settings.requests.state` | الحالة | État | [ ] |
+| `backoffice.settings.requests.states.approved` | تمت الموافقة | Validée | [ ] |
+| `backoffice.settings.requests.states.outdated` | متجاوَز | Dépassée | [ ] |
+| `backoffice.settings.requests.states.pending` | قيد الانتظار | En attente | [ ] |
+| `backoffice.settings.requests.title` | الموافقة على التغيير | Valider le changement | [ ] |
+| `backoffice.settings.requests.unknown` | الاسم غير متاح | Nom non disponible | [ ] |
+| `backoffice.settings.requests.views.all` | الكل | Toutes | [ ] |
+| `backoffice.settings.requests.views.approved` | تمت الموافقة | Validées | [ ] |
+| `backoffice.settings.requests.views.pending` | قيد الانتظار | En attente | [ ] |
+| `backoffice.settings.requests.viewsLabel` | تصفية الطلبات | Filtrer les demandes | [ ] |
+| `backoffice.settings.retry` | إعادة المحاولة | Réessayer | [ ] |
+| `backoffice.settings.tabs.requests` | الطلبات | Demandes | [ ] |
+| `backoffice.settings.tabs.values` | القيم السارية | Valeurs en vigueur | [ ] |
+| `backoffice.settings.tabsLabel` | أقسام الإعدادات | Sections des paramètres | [ ] |
+| `backoffice.settings.units.count` | <n></n> | <n></n> | [ ] |
+| `backoffice.settings.units.days` | {count, plural, one {<n>#</n> يوم} two {<n>#</n> يومان} few {<n>#</n> أيام} many {<n>#</n> يوماً} other {<n>#</n> يوم}} | {count, plural, one {<n>#</n> jour} other {<n>#</n> jours}} | [ ] |
+| `backoffice.settings.units.hour` | الساعة <n></n> | <n></n> h | [ ] |
+| `backoffice.settings.units.hours` | <n></n> سا | <n></n> h | [ ] |
+| `backoffice.settings.units.meters` | <n></n> م | <n></n> m | [ ] |
+| `backoffice.settings.units.minutes` | <n></n> د | <n></n> min | [ ] |
+| `backoffice.settings.units.number` | <n></n> | <n></n> | [ ] |
+| `backoffice.settings.units.percent` | <n></n> % | <n></n> % | [ ] |
+| `backoffice.settings.units.seconds` | <n></n> ث | <n></n> s | [ ] |
+| `backoffice.settings.waiting` | طلب قيد الانتظار: <value></value> | Demande en attente : <value></value> | [ ] |
 | `backoffice.shell.alerts.dismissFor` | إغلاق التنبيه: {text} | Fermer l'alerte : {text} | [ ] |
 | `backoffice.shell.alerts.kind.cashCeiling` | وصل أحد السائقين إلى سقف النقد | Un livreur a atteint son plafond d'espèces | [ ] |
 | `backoffice.shell.alerts.kind.cashCollectionGap` | فارق في التحصيل يجب التحقق منه | Écart d'encaissement à vérifier | [ ] |
