@@ -98,7 +98,7 @@ create policy staff_auth_outbox_delete on core.outbox for delete to fastgo_staff
   using (topic = 'email.staffInvitation' and processed_at is null);
 
 -- ---- the helpers (only the definers call them) --------------------------------------------------------------------------------------------
--- DR34, CC3, PROVISIONAL (team choice, the owner may change it): THE list of the roles that carry an accounting right. A change INTO one of them
+-- DR34, CC3, confirmed by Helmi on 22 Dec 2026: THE list of the roles that carry an accounting right. A change INTO one of them
 -- or OUT OF one waits for management. p_before NULL: the account holds no right (new or disabled).
 create function core.role_needs_approval(p_before text, p_after text) returns boolean
   language sql immutable set search_path = pg_catalog as $$
@@ -155,13 +155,17 @@ create function core.staff_drop_unsent_invitation(p_account uuid) returns void
 $$;
 
 -- A new link (the former one stops working: one row per account), and its e-mail in the outbox. The worker empties the payload once sent.
-create function core.staff_send_invitation(p_account uuid, p_token text, p_expires timestamptz, p_at timestamptz) returns void
+-- An account with no e-mail gets neither: false, nothing is queued.
+create function core.staff_send_invitation(p_account uuid, p_token text, p_expires timestamptz, p_at timestamptz) returns boolean
   language plpgsql set search_path = pg_catalog, core, pg_temp as $$
 begin
   if p_account is null or p_token is null or p_expires is null or p_at is null or length(p_token) < 20 then
     raise exception 'account, token and times are required' using errcode = 'null_value_not_allowed';
   end if;
   perform core.staff_drop_unsent_invitation(p_account);
+  if not exists (select 1 from core.accounts a where a.id = p_account and a.email is not null) then
+    return false;
+  end if;
   insert into core.staff_invitations (account_id, token_hash, sent_at, expires_at)
     values (p_account, encode(sha256(convert_to(p_token, 'UTF8')), 'hex'), p_at, p_expires)
     on conflict (account_id) do update
@@ -170,6 +174,7 @@ begin
   insert into core.outbox (topic, payload)
     select 'email.staffInvitation', jsonb_build_object('account_id', a.id, 'email', a.email, 'locale', a.locale, 'token', p_token)
       from core.accounts a where a.id = p_account;
+  return true;
 end $$;
 
 -- The account of a LIVE invitation: not accepted, not expired, the account open and still without a password. Else no row.
@@ -238,6 +243,10 @@ begin
   if p_at is null or (p_active is not null and p_role is not null) then
     raise exception 'p_at is required, and a role is not sent with active' using errcode = 'invalid_parameter_value';
   end if;
+  if p_role is not null
+     and p_role not in ('management', 'operations', 'agent', 'logistics', 'customer_service', 'accountant', 'cashier', 'admin', 'hr') then
+    raise exception 'a staff role is required' using errcode = 'invalid_parameter_value';
+  end if;
   select k.id, k.role, k.status, k.full_name, k.password_hash is not null as finished into a
     from core.accounts k where k.id = p_id;
   if not found then raise exception 'staff account not found' using errcode = 'no_data_found'; end if;
@@ -302,8 +311,7 @@ begin
         else
           update core.accounts set "role" = v_target, status = 'active', closed_at = null, updated_at = p_at where id = p_id;
           if not v_open and not a.finished then
-            perform core.staff_send_invitation(p_id, p_token, p_expires, p_at);
-            v_invited := true;
+            v_invited := core.staff_send_invitation(p_id, p_token, p_expires, p_at);
           end if;
         end if;
       end if;
@@ -325,7 +333,8 @@ declare
   v_invited boolean;
   v_state jsonb;
 begin
-  select k.status = 'active' and k.password_hash is null into v_invited from core.accounts k where k.id = p_id;
+  -- No e-mail, no invitation to send again.
+  select k.status = 'active' and k.password_hash is null and k.email is not null into v_invited from core.accounts k where k.id = p_id;
   if not found then raise exception 'staff account not found' using errcode = 'no_data_found'; end if;
   if not v_invited then raise exception 'the account is not invited' using errcode = '55000', hint = 'notInvited'; end if;
   perform core.staff_send_invitation(p_id, p_token, p_expires, p_at);

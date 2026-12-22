@@ -277,6 +277,23 @@ describe("DR33 who may manage the staff accounts", () => {
     }
   });
 
+  it("DR33: update_staff_user called directly refuses a role that is not a staff role", async () => {
+    const admin = await make("admin");
+    const agent = await make("agent");
+    const actor = { accountId: admin.id, userId: admin.id, role: "admin" as const };
+    for (const role of ["individual", "merchant", "driver", "root", ""])
+      await expectDbError(
+        appDb.withActor(actor, (tx) =>
+          tx.execute(
+            sql`select core.update_staff_user(${agent.id}::uuid, null, ${role}, null, ${"t".repeat(43)}, now() + interval '1 day', now())`,
+          ),
+        ),
+        /a staff role is required/,
+      );
+    const row = await q("select role from core.accounts where id = $1", [agent.id]);
+    expect(row.rows).toEqual([{ role: "agent" }]);
+  });
+
   it("DR33: a customer, a merchant and an unknown id are 404, never a staff account", async () => {
     const admin = await make("admin");
     for (const id of [(await make("individual")).id, (await make("merchant")).id, randomUUID()]) {
@@ -479,6 +496,26 @@ describe("DR33 T60 creating an account and its invitation", () => {
     const active = await make("agent");
     const r = await call("POST", `/v1/users/${active.id}/invitation`, admin.cookie);
     expect(codes(r)).toEqual([409, "STATE_CONFLICT", "status", "notInvited"]);
+  });
+
+  it("DR33: an account with no e-mail gets no invitation: resend is 409 notInvited, a re-enable queues nothing", async () => {
+    const admin = await make("admin");
+    const agent = await make("agent");
+    await q("update core.accounts set email = null, password_hash = null where id = $1", [
+      agent.id,
+    ]);
+    const queued = async () =>
+      (
+        await q("select count(*)::int as n from core.outbox where payload ->> 'account_id' = $1", [
+          agent.id,
+        ])
+      ).rows[0].n;
+    const resent = await call("POST", `/v1/users/${agent.id}/invitation`, admin.cookie);
+    expect(codes(resent)).toEqual([409, "STATE_CONFLICT", "status", "notInvited"]);
+    expect((await patch(admin, agent.id, { active: false })).statusCode).toBe(200);
+    const reopened = await patch(admin, agent.id, { active: true });
+    expect(reopened.json()).toMatchObject({ status: "invited", invitation: null });
+    expect(await queued()).toBe(0);
   });
 
   it("DR33: a resend or a disable removes the unsent e-mail", async () => {

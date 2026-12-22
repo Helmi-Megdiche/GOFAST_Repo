@@ -264,7 +264,8 @@ export class AuthService {
     if (row) {
       // R103: the cahier lists Particulier and Commerçant only; staff and drivers sign in elsewhere.
       if (row.role !== "individual" && row.role !== "merchant") throw new ApiError("ACCESS_DENIED");
-      // Defence only: a closed account has neither e-mail nor Google identity left (R105), so it is never found here.
+      // Defence only: a closed customer or merchant has no e-mail nor Google identity left (R105); a closed staff account keeps its
+      // e-mail (ADM5) and was refused just above.
       if (row.status !== "active") throw new ApiError("AUTH_REQUIRED");
       // MER6 (PRO-01): a removed member is refused here, before a code is sent or an identity joined.
       if (row.role === "merchant") await this.actorOf(row.id);

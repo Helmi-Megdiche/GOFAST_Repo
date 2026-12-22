@@ -178,7 +178,8 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
   }
   for (const name of ["PUBLIC_WEB_URL", "PUBLIC_BACKOFFICE_URL"] as const) {
     const value = e[name];
-    if (value === undefined) continue;
+    // compose passes an unset variable as an empty string: the same as unset.
+    if (!value) continue;
     let url: URL | undefined;
     try {
       url = new URL(value);
@@ -244,7 +245,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     allowedOrigins,
     totpKey,
     publicWebUrl: e.PUBLIC_WEB_URL,
-    publicBackofficeUrl: e.PUBLIC_BACKOFFICE_URL,
+    publicBackofficeUrl: e.PUBLIC_BACKOFFICE_URL || undefined,
     googleClientIds,
     smsProvider: e.SMS_PROVIDER,
     emailProvider: e.EMAIL_PROVIDER,
@@ -318,6 +319,8 @@ export function requireBackofficeUrl(config: Config): string | undefined {
     throw new Error(
       "Missing environment: PUBLIC_BACKOFFICE_URL (the link of the staff invitation)",
     );
+  if (config.nodeEnv === "production" && !config.publicBackofficeUrl?.startsWith("https://"))
+    throw new Error("Invalid environment: PUBLIC_BACKOFFICE_URL must be https in production");
   return config.publicBackofficeUrl;
 }
 

@@ -299,5 +299,10 @@ describe("ADM5 PUBLIC_BACKOFFICE_URL (the link of the staff invitation)", () => 
     expect(() => at("production")).toThrow(/PUBLIC_BACKOFFICE_URL/);
     expect(at("development")).toBeUndefined();
     expect(at("production", "https://bo.gofast.example")).toBe("https://bo.gofast.example");
+    expect(() => at("production", "http://127.0.0.1:3001")).toThrow(/https/);
+  });
+
+  it("an empty value, as compose passes an unset variable, is unset", () => {
+    expect(loadConfig({ PUBLIC_BACKOFFICE_URL: "" }).publicBackofficeUrl).toBeUndefined();
   });
 });

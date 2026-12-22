@@ -261,8 +261,8 @@ beforeAll(async () => {
     const boss = await staff("management", "Direction Contrat", "direction.contrat@fastgo.example");
     const recruit = await staff("agent", "Recrue Contrat", "recrue.contrat@fastgo.example");
     await q(
-      `insert into gestion.role_changes (account_id, role_before, role_after, requested_by, requested_at)
-       values ($1, 'agent', 'accountant', $2, now())`,
+      `insert into gestion.role_changes (account_id, role_before, role_after, opens_account, requested_by, requested_at)
+       values ($1, 'agent', 'accountant', false, $2, now())`,
       [recruit, admin],
     );
     adminCookie = await new SessionStore(redis).create(admin, true, "0");

@@ -823,7 +823,7 @@
    "id": "ADM5",
    "group": "admin",
    "title": "Staff accounts and roles, with the hr role",
-   "state": "todo",
+   "state": "done",
    "prs": []
   },
   {
@@ -838,7 +838,8 @@
    "group": "admin",
    "title": "Back office: users and audit log screens",
    "state": "todo",
-   "prs": []
+   "prs": [],
+   "note": "Includes screen A31 (staff accounts) and the invitation page of the back office; the ADM5 API is ready"
   },
   {
    "id": "ADM8",
