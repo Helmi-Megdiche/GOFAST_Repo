@@ -3018,7 +3018,8 @@
       "methods": {
         "cash": "Cash",
         "transfer": "Transfer",
-        "check": "Cheque"
+        "check": "Cheque",
+        "codOffset": "COD offset"
       },
       "columns": {
         "date": "Date",
@@ -3714,7 +3715,8 @@
     "method": {
       "cash": "Cash",
       "transfer": "Bank transfer",
-      "check": "Cheque"
+      "check": "Cheque",
+      "codOffset": "COD offset"
     },
     "ttn": {
       "registered": "Invoice registered on El Fatoora.",

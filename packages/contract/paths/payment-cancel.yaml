@@ -6,7 +6,7 @@ post:
     it stays with `canceled_at`, `canceled_by` and `cancel_reason`, and an audit event is written (R706: management reviews canceled payments).
     The invoice's `due_millimes` goes back up. A `cashSession` payment may be canceled too (PROVISIONAL, INV3: the cahier does not say; for an
     entry error): it comes back only if the driver's amount is corrected (FIN-06), and the cash session itself is not changed. Idempotent by key (R202). Refusals, with nothing written: 400 VALIDATION_FAILED `required` on
-    `reason` (blank after trimming); 404 for an unknown payment; 409 STATE_CONFLICT, reason `alreadyCanceled`; 409 KEY_REUSED when the key was
+    `reason` (blank after trimming); 404 for an unknown payment; 409 STATE_CONFLICT, reason `alreadyCanceled`, or reason `codPayout` (a payment taken from a COD payout, MER4, is never canceled); 409 KEY_REUSED when the key was
     used with other content.
   tags: [payments]
   x-roles: [accountant]

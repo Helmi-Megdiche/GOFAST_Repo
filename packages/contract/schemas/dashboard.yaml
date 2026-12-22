@@ -165,7 +165,8 @@ AtRiskOrder:
       type: [string, "null"]
 Dashboard:
   type: object
-  required: [period, period_start, period_end, generated_at, counts, by_hour, drivers, to_handle, at_risk]
+  required:
+    [period, period_start, period_end, generated_at, counts, by_hour, drivers, to_handle, at_risk]
   additionalProperties: false
   properties:
     period:
