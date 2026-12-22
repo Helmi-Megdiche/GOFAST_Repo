@@ -398,10 +398,13 @@ test("DR05 DR06 refusals are said as text, then the order is read again", async 
     await dialog(page).getByRole("button", { name: c.submit }).click();
     await expect(page.getByRole("status").filter({ hasText: c.text }), c.name).toBeVisible();
     await expect(dialog(page)).toBeHidden();
-    expect(
-      api.calls.filter((x) => x.method === "GET" && x.path === `/v1/orders/${c.id}`).length,
-      `${c.name}: the order is read again`,
-    ).toBeGreaterThan(reads);
+    // RV-10: the notice can show before the second read is sent.
+    await expect
+      .poll(
+        () => api.calls.filter((x) => x.method === "GET" && x.path === `/v1/orders/${c.id}`).length,
+        { message: `${c.name}: the order is read again` },
+      )
+      .toBeGreaterThan(reads);
     await page.unroute("**/v1/**");
   }
 });

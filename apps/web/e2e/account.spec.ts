@@ -465,7 +465,9 @@ test.describe("CMD-08 cancel (R212, T06)", () => {
     await expect(dialog(page)).toContainText("peuvent s'appliquer selon les CGV");
     await expect(dialog(page)).toContainText("5,000 TND");
     await dialog(page).getByRole("button", { name: "Oui, annuler" }).click();
-    await expect(page.getByText("GOFAST vous le confirmera")).toBeVisible();
+    const notice = page.getByText(/facturés ou à confirmer par GOFAST/);
+    await expect(notice).toContainText("5,000 TND");
+    await expect(page.getByText("Annulation sans frais.")).toHaveCount(0);
   });
 
   test("the safe button has the focus, Escape keeps the order", async ({ page }) => {

@@ -871,7 +871,7 @@ test("T43 R505 DR09 the card asks for the pending fees and shows each failed pic
 
 for (const [choice, decision, fee, notice] of [
   [/Facturer les frais/, "charge", "charged", "Frais de déplacement facturés."],
-  [/Ne rien facturer/, "waive", "waived", "Aucun frais : décision enregistrée."],
+  [/Ne rien facturer/, "waive", "waived", "Aucuns frais : décision enregistrée."],
 ] as const) {
   test(`T43 R505 DR10 ${decision}: nothing preselected, one POST, both lists read again`, async ({
     page,
