@@ -5196,6 +5196,63 @@
         "keyReused": "The request could not be processed. Reload the page.",
         "unavailable": "The service is not responding. Try again: the action will not be applied twice."
       }
+    },
+    "indicators": {
+      "subtitle": "Month shown: {month}",
+      "subtitleRunning": "Running month: {month}, figures so far",
+      "month": "Month",
+      "chooseMonth": "Choose a month",
+      "errors": {
+        "invalid": "Choose a month from the list.",
+        "future": "This month has not started yet."
+      },
+      "loading": "Loading the indicators…",
+      "error": "The indicators could not be loaded.",
+      "retry": "Try again",
+      "tiles": {
+        "revenue": "Revenue",
+        "created": "Orders created",
+        "receivables": "Receivables",
+        "cod": "COD to pay out"
+      },
+      "change": "<percent></percent> compared with {month}",
+      "previous": "{month}: <value></value>",
+      "previousRunning": "Whole of {month}: <value></value>",
+      "overdueDetail": "of which <amount></amount> overdue, {count, plural, one {# invoice} other {# invoices}}",
+      "noneOverdue": "No overdue invoice",
+      "invoices": "{count, plural, one {# invoice} other {# invoices}}",
+      "stateNow": "Current state, read on <time></time>. It does not follow the month chosen.",
+      "volumes": {
+        "title": "Volumes",
+        "created": "Orders created, canceled included",
+        "delivered": "Orders delivered, in full or in part",
+        "link": "See the orders report"
+      },
+      "revenue": {
+        "title": "Revenue",
+        "note": "Before VAT and stamp duty. COD is never part of it.",
+        "orderInvoices": "Invoices per order",
+        "monthly": "Monthly billing of merchants, including drafts not issued yet",
+        "creditNotes": "Less credit notes",
+        "total": "Total",
+        "link": "See the invoices"
+      },
+      "receivables": {
+        "title": "Receivables",
+        "total": "Total to collect",
+        "overdue": "of which overdue",
+        "note": "Only monthly invoices have a due date.",
+        "link": "See the invoices"
+      },
+      "cod": {
+        "title": "COD to pay out",
+        "prepare": "To prepare",
+        "transfer": "To transfer",
+        "total": "Total to pay out",
+        "drivers": "With drivers, not counted yet",
+        "driversNote": "This amount is not in the total.",
+        "link": "See the payouts"
+      }
     }
   },
   "driverApp": {

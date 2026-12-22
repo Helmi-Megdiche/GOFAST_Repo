@@ -1,0 +1,99 @@
+# BOR10 (GES-04, DR02): the basic indicators of screen A30. Totals only: no name, address or phone.
+IndicatorMonth:
+  type: string
+  pattern: "^[0-9]{4}-(0[1-9]|1[0-2])$"
+  description: A calendar month in Africa/Tunis, `YYYY-MM`.
+  examples: ["2026-12"]
+IndicatorCount:
+  type: integer
+  minimum: 0
+IndicatorSignedMoney:
+  type: integer
+  description: An amount in millimes that can be below 0 (the credit notes of a month can pass what it billed). Never a float.
+  examples: [48500]
+IndicatorVolumes:
+  type: object
+  required: [orders_created, orders_delivered]
+  additionalProperties: false
+  properties:
+    orders_created:
+      description: Orders created in the month, canceled ones included, whatever their state now. The same count as `total` of getOrdersReport.
+      $ref: "#/IndicatorCount"
+    orders_delivered:
+      description: Orders that ended in the month as `delivered` or `partially_delivered`, whenever they were created.
+      $ref: "#/IndicatorCount"
+IndicatorRevenue:
+  type: object
+  description: >-
+    What the month billed, before VAT and stamp. `total_millimes` = `order_invoices_millimes` + `monthly_billing_millimes` - `credit_notes_millimes`.
+    The COD is never in it (R708).
+  required:
+    [total_millimes, order_invoices_millimes, monthly_billing_millimes, credit_notes_millimes]
+  additionalProperties: false
+  properties:
+    total_millimes: { $ref: "#/IndicatorSignedMoney" }
+    order_invoices_millimes:
+      description: Net of the invoices of one order issued in the month (R601).
+      $ref: "common.yaml#/Money"
+    monthly_billing_millimes:
+      description: >-
+        Net of the lines of the merchants' monthly drafts of that month (FIN-02), issued or not. The invoice made from a draft is not counted again,
+        whatever day it is issued.
+      $ref: "common.yaml#/Money"
+    credit_notes_millimes:
+      description: Credit notes issued in the month (R602). A proposed or approved one does not count.
+      $ref: "common.yaml#/Money"
+IndicatorPrevious:
+  type: object
+  description: The whole calendar month before, with the same definitions.
+  required: [month, orders_created, orders_delivered, revenue_millimes]
+  additionalProperties: false
+  properties:
+    month: { $ref: "#/IndicatorMonth" }
+    orders_created: { $ref: "#/IndicatorCount" }
+    orders_delivered: { $ref: "#/IndicatorCount" }
+    revenue_millimes: { $ref: "#/IndicatorSignedMoney" }
+IndicatorReceivables:
+  type: object
+  description: Invoices not fully paid at `generated_at`, whatever the month asked. The amounts are what is still due (`due_millimes`).
+  required: [total_millimes, invoices, overdue_millimes, overdue_invoices]
+  additionalProperties: false
+  properties:
+    total_millimes: { $ref: "common.yaml#/Money" }
+    invoices: { $ref: "#/IndicatorCount" }
+    overdue_millimes:
+      description: The part whose `due_on` is before today (Africa/Tunis). Only a monthly invoice has a due date (R211).
+      $ref: "common.yaml#/Money"
+    overdue_invoices: { $ref: "#/IndicatorCount" }
+IndicatorCod:
+  type: object
+  description: >-
+    The COD GOFAST holds for the merchants at `generated_at`, whatever the month asked (R707). `to_pay_out_millimes` = `to_prepare_millimes` +
+    `to_transfer_millimes`. `with_drivers_millimes` is not in it: the cashier has not counted that money yet.
+  required: [to_pay_out_millimes, to_prepare_millimes, to_transfer_millimes, with_drivers_millimes]
+  additionalProperties: false
+  properties:
+    to_pay_out_millimes: { $ref: "common.yaml#/Money" }
+    to_prepare_millimes:
+      description: >-
+        Collected on delivered parcels, counted by the cashier and on no payout yet. All of it up to now, so it can pass the `to_prepare_millimes`
+        of getCodBalance, which stops at one Tuesday.
+      $ref: "common.yaml#/Money"
+    to_transfer_millimes:
+      description: Net of the payouts prepared and not transferred yet. The same figure as in getCodBalance.
+      $ref: "common.yaml#/Money"
+    with_drivers_millimes:
+      description: COD collected in cash sessions not counted yet. The same figure as in getCodBalance.
+      $ref: "common.yaml#/Money"
+Indicators:
+  type: object
+  required: [month, generated_at, volumes, revenue, previous, receivables, cod]
+  additionalProperties: false
+  properties:
+    month: { $ref: "#/IndicatorMonth" }
+    generated_at: { $ref: "common.yaml#/UtcTimestamp" }
+    volumes: { $ref: "#/IndicatorVolumes" }
+    revenue: { $ref: "#/IndicatorRevenue" }
+    previous: { $ref: "#/IndicatorPrevious" }
+    receivables: { $ref: "#/IndicatorReceivables" }
+    cod: { $ref: "#/IndicatorCod" }

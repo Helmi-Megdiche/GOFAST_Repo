@@ -539,6 +539,15 @@ describe("GH-49 driver routes", () => {
       "none",
       "addition",
     ],
+    // BOR10 (GES-04, DR02): the basic indicators of A30.
+    [
+      "getIndicators",
+      "GET",
+      "/v1/indicators",
+      ["management", "operations", "accountant", "admin"],
+      "none",
+      "addition",
+    ],
     // INV7 (ESP-05): the invoice, receipt and credit-note PDFs.
     [
       "getInvoicePdf",
@@ -1253,10 +1262,17 @@ describe("conventions", () => {
     expect(bad).toEqual([]);
   });
 
-  it("types every amount as Money (integer millimes), but a discount line", () => {
+  it("types every amount as Money (integer millimes), but a discount line and the revenue of a month", () => {
     expect(schemas.Money).toMatchObject({ type: "integer", minimum: 0 });
     expect(schemas.DiscountMillimes).toMatchObject({ type: "integer", maximum: 0 });
     const ref = (name: string) => `#/components/schemas/${name}`;
+    // BOR10: the credit notes of a month can pass what it billed, so these two totals can be below 0.
+    expect(schemas.IndicatorSignedMoney).toMatchObject({ type: "integer" });
+    const signed = [
+      "components.schemas.IndicatorRevenue.total_millimes",
+      "components.schemas.IndicatorPrevious.revenue_millimes",
+    ];
+    const signedSeen: string[] = [];
     const isMoney = (schema: Json): boolean =>
       schema.$ref === ref("Money") ||
       // GH-187: one amount per item (`parcel.cod_millimes`), each one Money
@@ -1274,11 +1290,14 @@ describe("conventions", () => {
           discountUses += 1;
           if ((props.kind as Json | undefined)?.const !== "discount" || owner.type !== "object")
             bad.push(`${where}.${key} (negative outside a discount line)`);
+        } else if (schema.$ref === ref("IndicatorSignedMoney")) {
+          signedSeen.push(`${where}.${key}`);
         } else if (!isMoney(schema)) bad.push(`${where}.${key}`);
       }
     }
     expect(bad).toEqual([]);
     expect(discountUses).toBe(2);
+    expect(signedSeen.sort()).toEqual(signed.sort());
   });
 
   it("never sends a float for money: no `number` type next to an amount", () => {
