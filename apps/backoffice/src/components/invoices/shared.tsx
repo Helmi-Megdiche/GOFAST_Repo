@@ -3,6 +3,8 @@
 import { useLocale, useTranslations } from "next-intl";
 import type { Locale } from "@fastgo/i18n";
 import { Badge, type BadgeTone } from "@fastgo/ui";
+import { todayTunis } from "@/lib/dates";
+import { isMonthOver, type InvoiceDraft } from "@/lib/invoice-drafts";
 import type { CreditNoteStatus, InvoiceStatus } from "@/lib/invoices-filters";
 import type { PaymentStatus } from "@/lib/payments-filters";
 import {
@@ -118,6 +120,22 @@ export function PaymentStatusBadge({ status }: { status: PaymentStatus }) {
     <Badge tone="danger" icon="warn">
       {t("canceled")}
     </Badge>
+  );
+}
+
+/** FIN-02: an open draft waits for the end of its month, then for the accountant. */
+export function DraftStatusBadge({ draft }: { draft: Pick<InvoiceDraft, "status" | "period"> }) {
+  const t = useTranslations("backoffice.invoices.drafts.status");
+  if (draft.status === "issued")
+    return (
+      <Badge tone="success" icon="check">
+        {t("issued")}
+      </Badge>
+    );
+  return isMonthOver(draft.period, todayTunis()) ? (
+    <Badge tone="warning">{t("toIssue")}</Badge>
+  ) : (
+    <Badge tone="neutral">{t("running")}</Badge>
   );
 }
 

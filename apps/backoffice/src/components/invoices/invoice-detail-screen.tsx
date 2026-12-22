@@ -14,16 +14,10 @@ import {
   KeyValue,
   Ltr,
   PageHeader,
-  Table,
-  TBody,
-  Td,
   Textarea,
-  Th,
-  THead,
-  Tr,
   type BadgeTone,
 } from "@fastgo/ui";
-import { DateOnly, DateTime, Money, Name } from "@/components/format";
+import { DateOnly, DateTime, Money, Month, Name } from "@/components/format";
 import { Link } from "@/i18n/navigation";
 import {
   canPropose,
@@ -41,7 +35,6 @@ import {
   type Payment,
   type CreditStep,
   type InvoiceDetail,
-  type InvoiceLine,
 } from "@/lib/invoices";
 import { useSession } from "../session";
 import { ForbiddenPage, Loading, ReadError } from "../orders/read-states";
@@ -55,6 +48,7 @@ import {
   ReceiptLink,
   useStep,
 } from "./shared";
+import { LinesCard } from "./lines-card";
 
 const bold = (chunks: ReactNode) => <b>{chunks}</b>;
 
@@ -126,7 +120,14 @@ export function InvoiceDetailScreen({ id }: { id: string }) {
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="flex min-w-0 flex-col gap-5">
           <BuyerCard invoice={invoice} />
-          <LinesCard invoice={invoice} />
+          <LinesCard
+            lines={invoice.lines}
+            net={invoice.net_millimes}
+            vat={invoice.vat_millimes}
+            stamp={invoice.stamp_millimes}
+            total={invoice.total_millimes}
+            due={invoice.due_millimes}
+          />
         </div>
         <div className="flex min-w-0 flex-col gap-5">
           <ElFatooraCard invoice={invoice} />
@@ -158,86 +159,15 @@ function BuyerCard({ invoice }: { invoice: InvoiceDetail }) {
             value: invoice.buyer.tax_number ? <Ltr>{invoice.buyer.tax_number}</Ltr> : none,
           },
           { term: t("issuedOn"), value: <DateTime value={invoice.issued_at} style="date" /> },
+          // FIN-02: only a merchant's monthly invoice has a month, and a due date.
+          ...(invoice.period
+            ? [{ term: t("period"), value: <Month value={invoice.period} /> }]
+            : []),
+          ...(invoice.due_on
+            ? [{ term: t("dueOn"), value: <DateOnly value={invoice.due_on} /> }]
+            : []),
         ]}
       />
-    </Card>
-  );
-}
-
-function LineLabel({ line }: { line: InvoiceLine }) {
-  const t = useTranslations("backoffice.invoices.detail");
-  if (line.kind === "freight")
-    return <>{t("lines.freight", { service: t(`services.${line.service}`) })}</>;
-  if (line.kind === "returnFee")
-    return line.parcel_index === null ? (
-      <>{t("lines.returnFeeNoIndex")}</>
-    ) : (
-      <>{t("lines.returnFee", { index: line.parcel_index })}</>
-    );
-  return <>{t("lines.cancelFee")}</>;
-}
-
-function LinesCard({ invoice }: { invoice: InvoiceDetail }) {
-  const t = useTranslations("backoffice.invoices.detail");
-  const totals = [
-    { term: t("totals.net"), value: <Money millimes={invoice.net_millimes} /> },
-    {
-      term: t("totals.vat"),
-      value:
-        invoice.vat_millimes === null ? (
-          <span>{t("placeholders.vat")}</span>
-        ) : (
-          <Money millimes={invoice.vat_millimes} />
-        ),
-    },
-    {
-      term: t("totals.stamp"),
-      value:
-        invoice.stamp_millimes === null ? (
-          <span>{t("placeholders.stamp")}</span>
-        ) : (
-          <Money millimes={invoice.stamp_millimes} />
-        ),
-    },
-    {
-      term: <b className="text-ink">{t("totals.total")}</b>,
-      value: <Money millimes={invoice.total_millimes} />,
-    },
-    {
-      term: <b className="text-ink">{t("totals.due")}</b>,
-      value: <Money millimes={invoice.due_millimes} />,
-    },
-  ];
-  return (
-    <Card flush className="flex min-w-0 flex-col">
-      <h2 className="px-5 pt-5 pb-3 text-h4">{t("linesTitle")}</h2>
-      <Table label={t("linesCaption")} caption={t("linesCaption")} stacked>
-        <THead>
-          <Tr>
-            <Th>{t("columns.label")}</Th>
-            <Th>{t("columns.tracking")}</Th>
-            <Th alignEnd>{t("columns.net")}</Th>
-          </Tr>
-        </THead>
-        <TBody>
-          {invoice.lines.map((line, index) => (
-            <Tr key={index}>
-              <Td label={t("columns.label")}>
-                <LineLabel line={line} />
-              </Td>
-              <Td label={t("columns.tracking")}>
-                <Ltr mono>{line.tracking_number}</Ltr>
-              </Td>
-              <Td alignEnd label={t("columns.net")}>
-                <Money millimes={line.net_millimes} />
-              </Td>
-            </Tr>
-          ))}
-        </TBody>
-      </Table>
-      <div className="border-t border-line p-5">
-        <KeyValue items={totals} className="ms-auto max-w-sm" />
-      </div>
     </Card>
   );
 }

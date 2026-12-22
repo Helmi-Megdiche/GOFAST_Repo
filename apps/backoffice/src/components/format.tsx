@@ -55,3 +55,8 @@ export function DateTime({
 export function DateOnly({ value }: { value: string }) {
   return <DateTime value={dateOnlyToInstant(value)} style="date" />;
 }
+
+/** A billed month (YYYY-MM) as "month year". */
+export function Month({ value }: { value: string }) {
+  return <DateTime value={dateOnlyToInstant(`${value}-01`)} style="month" />;
+}
