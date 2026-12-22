@@ -2048,7 +2048,8 @@
           "driverAlertsRepeated": "Un livreur déclenche des alertes à répétition",
           "ttnDown": "TTN ne répond pas : les factures attendent et partiront plus tard",
           "ttnRejected": "Commande <n></n> : facture refusée par TTN, à corriger par un avoir",
-          "confirmationWaiting": "Commande <n></n> : en attente de confirmation depuis trop longtemps"
+          "confirmationWaiting": "Commande <n></n> : en attente de confirmation depuis trop longtemps",
+          "attemptsExhausted": "Commande <n></n> : dernier essai de livraison échoué, retour à décider"
         },
         "dismissFor": "Fermer l'alerte : {text}",
         "openOrderFor": "Voir la commande : {text}",
@@ -2556,7 +2557,9 @@
           "slot": "Créneau de collecte",
           "route": "Trajet",
           "refusals": "Refus",
-          "action": "Action"
+          "action": "Action",
+          "slotAny": "Créneau",
+          "slotDelivery": "Créneau du destinataire"
         },
         "waitingMinutes": "<n>{minutes}</n> min",
         "waitingHours": "<n>{hours}</n> h <n>{minutes}</n> min",
@@ -2572,7 +2575,9 @@
         "pagination": "Pages de la file",
         "previous": "Précédent",
         "next": "Suivant",
-        "summary": "{count, plural, one {<n>#</n> commande sur cette page} other {<n>#</n> commandes sur cette page}} · Page <n>{page}</n>"
+        "summary": "{count, plural, one {<n>#</n> commande sur cette page} other {<n>#</n> commandes sur cette page}} · Page <n>{page}</n>",
+        "deliveryAgain": "Livraison à refaire",
+        "noSlot": "Aucun créneau choisi"
       },
       "drivers": {
         "title": "Livreurs pour <code></code>",
@@ -2634,11 +2639,14 @@
         "confirm": "Confirmer",
         "cancel": "Annuler",
         "sending": "Envoi…",
-        "retry": "Renvoyer la même demande"
+        "retry": "Renvoyer la même demande",
+        "textOfferDelivery": "Proposer la livraison de la commande <code></code> à {name} dans l'application. Le livreur doit l'accepter.",
+        "textPhoneDelivery": "Enregistrer que {name} a accepté par téléphone la livraison de la commande <code></code>. Les colis partent aussitôt en livraison."
       },
       "result": {
         "offered": "Offre envoyée à {name}. Elle reste en attente de sa réponse.",
-        "assigned": "Commande affectée à {name} par téléphone."
+        "assigned": "Commande affectée à {name} par téléphone.",
+        "assignedDelivery": "Livraison confiée à {name} par téléphone."
       },
       "refusals": {
         "notAssignable": "Cette commande n'est plus à affecter (elle n'est pas confirmée).",
@@ -2659,7 +2667,10 @@
         "forbidden": "Votre rôle ne peut pas affecter de livreur.",
         "notFound": "Cette commande ou ce livreur n'existe plus.",
         "invalid": "La demande est invalide.",
-        "keyReused": "Cette demande a déjà été envoyée avec un autre contenu. Rechargez la file."
+        "keyReused": "Cette demande a déjà été envoyée avec un autre contenu. Rechargez la file.",
+        "notAssignableDelivery": "Cette commande n'a plus de livraison à affecter.",
+        "alreadyAssignedDelivery": "Un livreur a déjà cette livraison.",
+        "zoneNotCoveredDelivery": "Ce livreur ne couvre pas la zone de livraison."
       },
       "map": {
         "title": "Carte",

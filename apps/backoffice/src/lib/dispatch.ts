@@ -233,3 +233,20 @@ export function refusalKeyOf(answer: AssignAnswer): RefusalKey {
       return answer.status;
   }
 }
+
+/** The délégation the driver must cover (R302): the pickup one, or the recipient's for a delivery. The zone filter is on it too. */
+export const zoneOf = (item: Pick<QueueItem, "leg" | "departure" | "arrival">) =>
+  item.leg === "delivery" ? item.arrival : item.departure;
+
+/** The refusals whose sentence speaks of the pickup: a delivery has its own (R501, R503). */
+const PICKUP_WORDED = ["notAssignable", "alreadyAssigned", "zoneNotCovered"] as const;
+type PickupWorded = (typeof PICKUP_WORDED)[number];
+const isPickupWorded = (key: RefusalKey): key is PickupWorded =>
+  (PICKUP_WORDED as readonly RefusalKey[]).includes(key);
+
+/** The catalog key under `backoffice.dispatch.refusals` for this answer on this leg. */
+export const refusalMessageKey = (
+  key: RefusalKey,
+  leg: QueueItem["leg"],
+): RefusalKey | `${PickupWorded}Delivery` =>
+  leg === "delivery" && isPickupWorded(key) ? `${key}Delivery` : key;

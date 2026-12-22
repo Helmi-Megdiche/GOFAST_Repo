@@ -2048,7 +2048,8 @@
           "driverAlertsRepeated": "A driver keeps raising alerts",
           "ttnDown": "TTN is not answering: invoices are waiting and will be sent later",
           "ttnRejected": "Order <n></n>: invoice refused by TTN, correct it with a credit note",
-          "confirmationWaiting": "Order <n></n>: waiting too long for confirmation"
+          "confirmationWaiting": "Order <n></n>: waiting too long for confirmation",
+          "attemptsExhausted": "Order <n></n>: last delivery attempt failed, return to be decided"
         },
         "dismissFor": "Dismiss the alert: {text}",
         "openOrderFor": "Open the order: {text}",
@@ -2556,7 +2557,9 @@
           "slot": "Pickup slot",
           "route": "Route",
           "refusals": "Refusals",
-          "action": "Action"
+          "action": "Action",
+          "slotAny": "Window",
+          "slotDelivery": "Recipient's window"
         },
         "waitingMinutes": "<n>{minutes}</n> min",
         "waitingHours": "<n>{hours}</n> h <n>{minutes}</n> min",
@@ -2572,7 +2575,9 @@
         "pagination": "Queue pages",
         "previous": "Previous",
         "next": "Next",
-        "summary": "{count, plural, one {<n>#</n> order on this page} other {<n>#</n> orders on this page}} · Page <n>{page}</n>"
+        "summary": "{count, plural, one {<n>#</n> order on this page} other {<n>#</n> orders on this page}} · Page <n>{page}</n>",
+        "deliveryAgain": "Delivery to redo",
+        "noSlot": "No window chosen"
       },
       "drivers": {
         "title": "Drivers for <code></code>",
@@ -2634,11 +2639,14 @@
         "confirm": "Confirm",
         "cancel": "Cancel",
         "sending": "Sending…",
-        "retry": "Send the same request again"
+        "retry": "Send the same request again",
+        "textOfferDelivery": "Offer the delivery of order <code></code> to {name} in the app. The driver has to accept it.",
+        "textPhoneDelivery": "Record that {name} accepted the delivery of order <code></code> by phone. The parcels go out for delivery at once."
       },
       "result": {
         "offered": "Offer sent to {name}. It waits for the answer.",
-        "assigned": "Order assigned to {name} by phone."
+        "assigned": "Order assigned to {name} by phone.",
+        "assignedDelivery": "Delivery given to {name} by phone."
       },
       "refusals": {
         "notAssignable": "This order can no longer be assigned (it is not confirmed).",
@@ -2659,7 +2667,10 @@
         "forbidden": "Your role cannot assign a driver.",
         "notFound": "This order or driver no longer exists.",
         "invalid": "The request is invalid.",
-        "keyReused": "This request was already sent with other content. Reload the queue."
+        "keyReused": "This request was already sent with other content. Reload the queue.",
+        "notAssignableDelivery": "This order has no delivery left to assign.",
+        "alreadyAssignedDelivery": "A driver already has this delivery.",
+        "zoneNotCoveredDelivery": "This driver does not cover the delivery zone."
       },
       "map": {
         "title": "Map",
