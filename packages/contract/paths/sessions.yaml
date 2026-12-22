@@ -49,6 +49,7 @@ delete:
       admin,
       driver,
       cashier,
+      hr,
     ]
   x-replay: none
   x-cahier: cahier
