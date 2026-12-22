@@ -502,7 +502,8 @@ describe("GES-04: the figures of a month", () => {
     const before = await indicators("2026-12");
     expect(before.cod).toEqual(noCod);
 
-    await cod(a3, 48_501, "2026-12-18T16:00:00Z");
+    // Counted on the day of the read: in to prepare at once, whatever the next payout day.
+    await cod(a3, 48_501, NOW);
     await cod(a4, 60_000, "2026-12-18T16:00:00Z");
     await cod(a2, 7_000, null);
     const counted = await indicators("2026-12");
@@ -591,6 +592,17 @@ describe("DR02: who reads the indicators", () => {
         /forbidden/,
       );
     }
+  });
+
+  it("DR02: the database function refuses a reader whose account is no longer active", async () => {
+    const id = await account(testDb, "management");
+    const read = () =>
+      appDb.withActor({ accountId: id, userId: id, role: "management" }, (tx) =>
+        tx.execute(sql`select gestion.indicators('2026-12-01'::date, ${NOW}::timestamptz)`),
+      );
+    expect((await read()).rows).toHaveLength(1);
+    await q("update core.accounts set status = 'suspended' where id = $1", [id]);
+    await expectDbError(read(), /forbidden/);
   });
 
   it("DR02: only the app may execute it, not PUBLIC, the worker or the read-only login", async () => {
