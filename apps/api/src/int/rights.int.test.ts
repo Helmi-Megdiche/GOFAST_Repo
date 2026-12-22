@@ -1124,6 +1124,8 @@ const INVOICE_WRITER: Record<string, Rights> = {
         "owner_account_id",
         "owner_company_id",
         "payment_mode",
+        // MER7 (0079): the parcels to collect today, on the merchant home.
+        "pickup_slot_start",
         "service",
         "status",
         "total_millimes",
@@ -1131,6 +1133,11 @@ const INVOICE_WRITER: Record<string, Rights> = {
       ],
     },
   },
+  // MER7 (0079): the merchant home counts the deliveries by day and the reasons of the returns. Read only.
+  "core.status_events": {
+    c: { SELECT: ["occurred_at", "order_id", "subject_id", "subject_type", "to_status"] },
+  },
+  "core.mission_failures": { c: { SELECT: ["id", "occurred_at", "parcel_id", "reason_code"] } },
   // MER4 (0075): a payout takes the delivered parcels and writes their barcode on its statement.
   "core.parcels": { c: { SELECT: ["barcode", "id", "order_id", "position", "status"] } },
   "core.return_charges": { c: { SELECT: ["amount_millimes", "order_id", "parcel_id"] } },
