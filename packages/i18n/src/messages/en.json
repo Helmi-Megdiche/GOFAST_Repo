@@ -1810,7 +1810,9 @@
         "amountDue": "An amount is still due on your account. Pay it before closing your account.",
         "seeOrders": "See my orders",
         "seeInvoices": "See my invoices",
-        "dismiss": "Close"
+        "dismiss": "Close",
+        "lastAdmin": "You are the only administrator of your company. Make someone else an administrator or remove the other members before you close your account.",
+        "seeTeam": "See my team"
       },
       "unknown": "We do not know whether your account was closed. Sign in to check."
     },

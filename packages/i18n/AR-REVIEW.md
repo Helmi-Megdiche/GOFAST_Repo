@@ -2724,8 +2724,10 @@ native-speaker review before release (CLAUDE.md).
 | `profile.close.refused.activeOrder` | هناك طلب لا يزال قيد التنفيذ. يمكنك إغلاق حسابك عند انتهائه. | Une commande est encore en cours. Vous pourrez fermer votre compte quand elle sera terminée. | [ ] |
 | `profile.close.refused.amountDue` | هناك مبلغ مستحق على حسابك. سدّده قبل إغلاق حسابك. | Un montant reste à régler sur votre compte. Réglez-le avant de fermer votre compte. | [ ] |
 | `profile.close.refused.dismiss` | إغلاق | Fermer | [ ] |
+| `profile.close.refused.lastAdmin` | أنت المسؤول الوحيد في شركتك. عيّن مسؤولاً آخر أو احذف بقية الأعضاء قبل إغلاق حسابك. | Vous êtes le seul administrateur de votre entreprise. Nommez un autre administrateur ou retirez les autres membres avant de fermer votre compte. | [ ] |
 | `profile.close.refused.seeInvoices` | عرض فواتيري | Voir mes factures | [ ] |
 | `profile.close.refused.seeOrders` | عرض طلباتي | Voir mes commandes | [ ] |
+| `profile.close.refused.seeTeam` | عرض فريقي | Voir mon équipe | [ ] |
 | `profile.close.refused.title` | لا يمكنك إغلاق حسابك حاليًا | Vous ne pouvez pas fermer votre compte pour le moment | [ ] |
 | `profile.close.text` | سيُمحى اسمك وهاتفك وبريدك الإلكتروني ولن تتمكن من تسجيل الدخول بها. تبقى فواتيرك محفوظة. لا يمكن التراجع عن هذا الإجراء. | Votre nom, votre téléphone et votre e-mail seront effacés, et vous ne pourrez plus vous connecter avec. Vos factures restent conservées. Cette action est définitive. | [ ] |
 | `profile.close.title` | إغلاق حسابك؟ | Fermer votre compte ? | [ ] |

@@ -409,6 +409,7 @@ describe("definer functions", () => {
       "staff_totp_use",
       "store_image_proofs", // GH-230 (0050): internal, owned by fastgo_driver_writer
       "team_actor",
+      "team_close_lock",
       "team_members",
       "touch_driver_device",
       "touch_driver_live", // LIVE3 (0061): the ws process stamps the phone's live channel, owned by fastgo_driver_writer
@@ -513,6 +514,17 @@ describe("definer functions", () => {
         expect(f, f.proname).toMatchObject({
           owner: "fastgo_account_writer",
           app: true,
+          ro: false,
+          worker: false,
+        });
+        expect(f.cfg, f.proname).toContain("search_path=pg_catalog, core");
+        continue;
+      }
+      // MER6 (0074): the team lock of close_account, owned by fastgo_account_writer; only close_account's owner may call it.
+      if (f.proname === "team_close_lock") {
+        expect(f, f.proname).toMatchObject({
+          owner: "fastgo_account_writer",
+          app: false,
           ro: false,
           worker: false,
         });

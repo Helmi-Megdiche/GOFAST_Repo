@@ -143,7 +143,9 @@ export function removeTeamMember(session: Session, id: string): MerchantResult<n
   // Removing a removed member again answers like the first time.
   if (row.removed) return { status: "ok", value: null };
   if (isLastAdmin(row)) return { status: "lastAdmin" };
-  saveTeamRow({ ...row, removed: true });
+  // A person who never used the account is erased (R105), as on the API: their phone and e-mail are free again.
+  const erased = row.passwordSet ? {} : { name: null, phone: "", email: null };
+  saveTeamRow({ ...row, ...erased, removed: true });
   return { status: "ok", value: null };
 }
 

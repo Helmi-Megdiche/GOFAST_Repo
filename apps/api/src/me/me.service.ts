@@ -49,7 +49,7 @@ export interface MePort {
   /** R105 (GH-23): the definer erases the identity and closes the account in one transaction; a refusal of the state is an outcome, not an error. */
   closeAccount(
     actor: Actor,
-  ): Promise<"closed" | "alreadyClosed" | "activeOrder" | "amountDue" | "openClaim">;
+  ): Promise<"closed" | "alreadyClosed" | "activeOrder" | "amountDue" | "openClaim" | "lastAdmin">;
   /** R605 (GH-182): the caller's unpaid return fees, in millimes (core.return_balance, its own rows only). */
   returnBalance(actor: Actor): Promise<number>;
 }
@@ -194,6 +194,9 @@ export class MeService {
     // GH-24 B3 (PROVISIONAL, G-26): a claim this person opened that is not resolved blocks the close, nothing written.
     if (outcome === "openClaim")
       throw new ApiError("STATE_CONFLICT", [{ name: "claims", reason: "openClaim" }]);
+    // MER6 (PRO-01, PROVISIONAL): a company with other members keeps an admin, nothing written.
+    if (outcome === "lastAdmin")
+      throw new ApiError("STATE_CONFLICT", [{ name: "role", reason: "lastAdmin" }]);
     if (outcome === "alreadyClosed") throw new ApiError("AUTH_REQUIRED");
     try {
       await this.d.sessions?.destroyAll(actor.userId);

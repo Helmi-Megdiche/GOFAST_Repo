@@ -328,8 +328,11 @@ export interface AddressBookPort {
 
 /** GH-20 (20-d): the profile screens (C09). `phoneVerified` is `me.phone_verified` on the api (RV-28). */
 export type PortProfile = Profile & { phoneVerified: boolean };
-/** Why the closing is refused (R105). The api knows only `activeOrder`: no route answers an amount due. */
-export type CloseBlocker = "activeOrder" | "amountDue";
+/**
+ * Why the closing is refused (R105). The api says it when the closing is confirmed. `lastAdmin` (MER6): the only admin of a company
+ * that still has members.
+ */
+export type CloseBlocker = "activeOrder" | "amountDue" | "lastAdmin";
 /**
  * What closing the account came to. `closed`: the account is erased and the session ended here.
  * `refused`: a rule says not now. `notAllowed` (mock): another tab closed it first. `forbidden` (api 403):

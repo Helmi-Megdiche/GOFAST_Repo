@@ -1810,7 +1810,9 @@
         "amountDue": "Un montant reste à régler sur votre compte. Réglez-le avant de fermer votre compte.",
         "seeOrders": "Voir mes commandes",
         "seeInvoices": "Voir mes factures",
-        "dismiss": "Fermer"
+        "dismiss": "Fermer",
+        "lastAdmin": "Vous êtes le seul administrateur de votre entreprise. Nommez un autre administrateur ou retirez les autres membres avant de fermer votre compte.",
+        "seeTeam": "Voir mon équipe"
       },
       "unknown": "Nous ne savons pas si votre compte a été fermé. Connectez-vous pour le vérifier."
     },

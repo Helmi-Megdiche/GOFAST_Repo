@@ -68,6 +68,21 @@ describe("mock team", () => {
     expect(removeTeamMember(admin, admin.userId)).toEqual({ status: "lastAdmin" });
   });
 
+  it("EX12 PRO-01 R105: a never-used invite that is removed is erased; the same phone makes a new person", () => {
+    const admin = sessionOf(ADMIN);
+    const first = inviteMember(admin, { ...INVITE, email: "malek.r@example.tn" });
+    const id = first.status === "ok" ? first.value.accountId : "";
+    expect(removeTeamMember(admin, id).status).toBe("ok");
+    expect(removeTeamMember(admin, id).status).toBe("ok");
+    expect(findTeamMemberByPhone("+21620111222")).toBeNull();
+    const again = inviteMember(admin, { ...INVITE, name: "Nouveau Nom", email: "n@example.tn" });
+    expect(again).toMatchObject({
+      status: "ok",
+      value: { name: "Nouveau Nom", email: "n@example.tn", passwordSet: false },
+    });
+    expect(again.status === "ok" && again.value.accountId).not.toBe(id);
+  });
+
   it("EX12 PRO-01: inviting the phone of a removed person brings them back with the role given", () => {
     const admin = sessionOf(ADMIN);
     removeTeamMember(admin, "usr-walid-user");

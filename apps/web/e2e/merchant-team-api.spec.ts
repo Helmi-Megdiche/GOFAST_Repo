@@ -184,7 +184,8 @@ async function fakeApi(page: Page, opts: { role?: "admin" | "user"; points?: Row
       if (at < 0) return { status: 404, body: err(404) };
       if (method === "DELETE") {
         const [gone] = list.splice(at, 1);
-        if (team && gone) state.removed.push(gone);
+        // A person who never used the account is erased: nothing brings them back.
+        if (team && gone && gone.password_set !== false) state.removed.push(gone);
         return { status: 204 };
       }
       list[at] = { ...list[at], ...(body as Row) };
@@ -303,7 +304,8 @@ test("PRO-01: too many invites is an inline message; the form stays filled", asy
 });
 
 test("EX12 PRO-01: a removed person is invited again and comes back", async ({ page }) => {
-  await fakeApi(page);
+  const api = await fakeApi(page);
+  api.state.members[1]!.password_set = true;
   await openTeam(page);
   await main(page).getByRole("button", { name: "Retirer Malek Romdhani" }).click();
   await dialog(page).getByRole("button", { name: "Oui, retirer" }).click();
@@ -314,6 +316,20 @@ test("EX12 PRO-01: a removed person is invited again and comes back", async ({ p
   await main(page).getByRole("button", { name: "Ajouter à l'équipe" }).click();
   await expect(row(page, "Malek Romdhani")).toBeVisible();
   await expect(row(page, "Autre Nom")).toHaveCount(0);
+});
+
+test("EX12 PRO-01: a removed invite that was never used is made anew", async ({ page }) => {
+  await fakeApi(page);
+  await openTeam(page);
+  await main(page).getByRole("button", { name: "Retirer Malek Romdhani" }).click();
+  await dialog(page).getByRole("button", { name: "Oui, retirer" }).click();
+  await expect(row(page, "Malek Romdhani")).toHaveCount(0);
+  await main(page).getByRole("button", { name: "Inviter" }).click();
+  await main(page).getByRole("textbox", { name: "Nom", exact: true }).fill("Autre Nom");
+  await main(page).getByRole("textbox", { name: "Téléphone", exact: true }).fill("+216 20 000 012");
+  await main(page).getByRole("button", { name: "Ajouter à l'équipe" }).click();
+  await expect(row(page, "Autre Nom")).toBeVisible();
+  await expect(row(page, "Malek Romdhani")).toHaveCount(0);
 });
 
 test("EX12: role change and removal; the last admin is refused inline", async ({ page }) => {

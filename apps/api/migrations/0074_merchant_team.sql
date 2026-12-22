@@ -4,14 +4,20 @@
 -- * A team role is `admin` or `user` (PROVISIONAL, team choice). The sign-up of 0005 wrote 'owner': those rows become 'admin'.
 -- * A membership is ENDED (removed_at), never deleted (regles.md:219). Every definer role that resolves a merchant's company reads only current
 --   memberships: that is the SELECT policy of each role below, so no function has to remember it.
--- * A company always keeps one admin: the writers below take one lock per company, so two admins cannot remove each other into none.
+-- * A company with members always keeps one admin: the writers below AND close_account take one lock per company, so two admins cannot remove
+--   each other into none, and the last admin cannot close their account while other members remain. ONE LOCK ORDER everywhere: the company's
+--   team lock first, then the account row.
+-- * Removing an invited person who never used the account erases their identity as R105 does, so their phone and e-mail are free again.
 -- * The writers are definers owned by the existing NOLOGIN role fastgo_account_writer (it already creates accounts, 0034): no new role to create by
---   hand on the servers.
+--   hand on the servers. close_account stays owned by fastgo_account_eraser.
 
 do $$
 begin
   if not pg_has_role(current_user, 'fastgo_account_writer', 'SET') then
     raise exception 'fastgo_migrator must be allowed to switch to the role fastgo_account_writer: run the server setup (infra/servers) first';
+  end if;
+  if not pg_has_role(current_user, 'fastgo_account_eraser', 'SET') then
+    raise exception 'fastgo_migrator must be allowed to switch to the role fastgo_account_eraser: run the server setup (infra/servers) first';
   end if;
 end $$;
 
@@ -83,6 +89,31 @@ grant insert (email) on core.accounts to fastgo_account_writer;
 create policy team_writer_insert on core.accounts for insert to fastgo_account_writer
   with check (kind = 'merchant' and role = 'merchant' and status = 'active' and password_hash is null and google_sub is null
               and phone_verified_at is null);
+
+-- What erasing a never-used invite needs (remove_member below): the identity columns of 0016, only for a member of the caller's company.
+grant select (phone_verified_at), update (phone_e164, phone_verified_at, status, closed_at) on core.accounts to fastgo_account_writer;
+create policy team_writer_erase on core.accounts for update to fastgo_account_writer
+  using (kind = 'merchant' and role = 'merchant'
+         and exists (select 1 from core.company_members m where m.account_id = accounts.id and m.company_id = core.app_company_id()))
+  with check (status = 'closed' and full_name is null and phone_e164 is null and email is null and google_sub is null
+              and password_hash is null and phone_verified_at is null);
+-- The pending SMS codes to that person's phone (as 0016 S3), and the stored answers of this company's invites that hold them (RV-18).
+grant select (id, topic, payload, processed_at), update (attempts), delete on core.outbox to fastgo_account_writer;
+create policy team_writer_select on core.outbox for select to fastgo_account_writer
+  using (topic = 'sms.code' and processed_at is null and exists (
+    select 1 from core.accounts a join core.company_members m on m.account_id = a.id
+     where m.company_id = core.app_company_id() and a.password_hash is null and a.phone_e164 = payload ->> 'phone'));
+create policy team_writer_update on core.outbox for update to fastgo_account_writer
+  using (topic = 'sms.code' and processed_at is null) with check (false);
+create policy team_writer_delete on core.outbox for delete to fastgo_account_writer
+  using (topic = 'sms.code' and processed_at is null and exists (
+    select 1 from core.accounts a join core.company_members m on m.account_id = a.id
+     where m.company_id = core.app_company_id() and a.password_hash is null and a.phone_e164 = payload ->> 'phone'));
+grant select (account_id, body), delete on core.idempotency_keys to fastgo_account_writer;
+create policy team_writer_select on core.idempotency_keys for select to fastgo_account_writer
+  using (account_id = core.app_company_id()::text);
+create policy team_writer_delete on core.idempotency_keys for delete to fastgo_account_writer
+  using (account_id = core.app_company_id()::text);
 
 -- ---- the steps ---------------------------------------------------------------------------------------------------------------------------
 -- Errors the API maps (apps/api/src/merchants/team.repo.ts): P0002 no such member, 42501 not allowed, 55000 + hint lastAdmin.
@@ -168,6 +199,9 @@ begin
 end $$;
 
 -- True when this call removed the member, false when they were already removed (a replay, 204).
+-- A person who never used the account (no password, no Google identity, phone not verified) is erased as close_account erases (R105). The
+-- account row is locked first (after the company lock), so a password reset that activates it at the same moment either commits before (the
+-- account is kept) or finds it closed.
 create function core.remove_member(p_account uuid, p_at timestamptz) returns boolean
   language plpgsql security definer set search_path = pg_catalog, core, pg_temp as $$
 declare
@@ -175,22 +209,67 @@ declare
   v_role text;
   v_removed timestamptz;
   v_status text;
+  v_phone text;
+  v_unused boolean;
 begin
   if p_at is null then raise exception 'p_at is required' using errcode = 'null_value_not_allowed'; end if;
-  select m.role, m.removed_at, a.status into v_role, v_removed, v_status
-    from core.company_members m join core.accounts a on a.id = m.account_id
-   where m.company_id = v_company and m.account_id = p_account;
+  select m.role, m.removed_at into v_role, v_removed
+    from core.company_members m where m.company_id = v_company and m.account_id = p_account;
   if not found then raise exception 'member not found' using errcode = 'no_data_found'; end if;
   if v_removed is not null then return false; end if;
-  if v_status <> 'active' then raise exception 'member not found' using errcode = 'no_data_found'; end if;
+  select a.status, a.phone_e164, a.password_hash is null and a.google_sub is null and a.phone_verified_at is null
+    into v_status, v_phone, v_unused
+    from core.accounts a where a.id = p_account for update;
+  if not found or v_status <> 'active' then raise exception 'member not found' using errcode = 'no_data_found'; end if;
   if v_role = 'admin' and not exists (
        select 1 from core.company_members m join core.accounts a on a.id = m.account_id
         where m.company_id = v_company and m.account_id <> p_account and m.role = 'admin' and m.removed_at is null and a.status = 'active') then
     raise exception 'the company keeps one admin' using errcode = '55000', hint = 'lastAdmin';
   end if;
   update core.company_members set removed_at = p_at where company_id = v_company and account_id = p_account;
+  if v_unused then
+    -- before the phone is nulled; a row the worker holds is skipped
+    if v_phone is not null then
+      delete from core.outbox where id in (
+        select ob.id from core.outbox ob
+         where ob.topic = 'sms.code' and ob.processed_at is null and ob.payload ->> 'phone' = v_phone
+           for update skip locked);
+    end if;
+    delete from core.idempotency_keys where account_id = v_company::text and body ->> 'account_id' = p_account::text;
+    update core.accounts
+       set full_name = null, phone_e164 = null, email = null, google_sub = null, password_hash = null, phone_verified_at = null,
+           status = 'closed', closed_at = p_at, sessions_valid_from = p_at, updated_at = p_at
+     where id = p_account;
+  end if;
   return true;
 end $$;
+
+-- For close_account: takes the team lock of every company the signed-in person has (or had) a membership in, in id order, and says whether
+-- they are the last admin of a company that still has other members. It reads only core.app_user_id(). A person cannot join another company
+-- later (their phone is taken, R101), so the set of locks is complete.
+create function core.team_close_lock() returns boolean
+  language plpgsql security definer set search_path = pg_catalog, core, pg_temp as $$
+declare
+  v_user uuid := core.app_user_id();
+  v_company uuid;
+  v_last boolean := false;
+begin
+  if v_user is null then raise exception 'forbidden' using errcode = 'insufficient_privilege'; end if;
+  for v_company in select m.company_id from core.company_members m where m.account_id = v_user order by m.company_id loop
+    perform pg_advisory_xact_lock(hashtextextended('team:' || v_company::text, 0));
+    v_last := v_last or (
+      exists (select 1 from core.company_members m
+               where m.company_id = v_company and m.account_id = v_user and m.role = 'admin' and m.removed_at is null)
+      and exists (select 1 from core.company_members m join core.accounts a on a.id = m.account_id
+                   where m.company_id = v_company and m.account_id <> v_user and m.removed_at is null and a.status = 'active')
+      and not exists (select 1 from core.company_members m join core.accounts a on a.id = m.account_id
+                       where m.company_id = v_company and m.account_id <> v_user and m.role = 'admin' and m.removed_at is null
+                         and a.status = 'active'));
+  end loop;
+  return v_last;
+end $$;
+revoke execute on function core.team_close_lock() from public;
+grant execute on function core.team_close_lock() to fastgo_account_eraser;
 
 revoke execute on function core.team_actor(boolean) from public;
 revoke execute on function core.team_members(uuid) from public;
@@ -209,4 +288,86 @@ alter function core.team_members(uuid) owner to fastgo_account_writer;
 alter function core.invite_member(text, text, text, text, timestamptz) owner to fastgo_account_writer;
 alter function core.set_member_role(uuid, text) owner to fastgo_account_writer;
 alter function core.remove_member(uuid, timestamptz) owner to fastgo_account_writer;
+alter function core.team_close_lock() owner to fastgo_account_writer;
 revoke create on schema core from fastgo_account_writer;
+
+-- ---- close_account: the last admin ------------------------------------------------------------------------------------------------------
+-- 0031, line for line, with the team lock before the account row and the lastAdmin outcome after the open claims. Owned by
+-- fastgo_account_eraser: drop and create, rights given back.
+drop function core.close_account();
+create function core.close_account() returns text
+  language plpgsql security definer set search_path = pg_catalog, core, pg_temp as $$
+declare
+  v_actor uuid := core.app_user_id();
+  v_role text;
+  v_status text;
+  v_phone text;
+  v_at timestamptz := now();
+  v_last_admin boolean;
+begin
+  if v_actor is null then raise exception 'forbidden' using errcode = 'insufficient_privilege'; end if;
+  -- MER6: the company's team lock BEFORE the account row (the one lock order of the team writers above).
+  v_last_admin := core.team_close_lock();
+  -- B1: the account row first of the person's rows, FOR UPDATE. Every writer takes it FOR SHARE before its own rows, so the order of locks is the same everywhere.
+  -- No lock_timeout or statement_timeout yet (PROVISIONAL): a stuck writer holds the close. Follow-up #139.
+  select a.role, a.status, a.phone_e164 into v_role, v_status, v_phone from core.accounts a where a.id = v_actor for update;
+  if not found or v_role not in ('individual', 'merchant') then
+    raise exception 'forbidden: not a customer account' using errcode = 'insufficient_privilege';
+  end if;
+  if v_status = 'closed' then return 'alreadyClosed'; end if;
+
+  -- Q1, Q2, M1: an order the person owns, or created, that is not in a final state. The list is that of packages/domain FINAL_ORDER_STATES
+  -- (as in 0012 cancel_order); the tests compare it with the domain list and with the status CHECK of 0004.
+  if exists (select 1 from core.orders o
+              where (o.created_by = v_actor or o.owner_account_id = v_actor)
+                and o.status not in ('delivered', 'partially_delivered', 'returned', 'lost', 'canceled')) then
+    return 'activeOrder';
+  end if;
+  -- GH-182 (R105, R605): the amount the person owes blocks the close, after the active orders and before the first write. Today the
+  -- amount due is only the return balance (no invoices yet, R601 waits for the accountant); core.amount_due is the one reader (RV-15).
+  if core.amount_due(v_actor) > 0 then return 'amountDue'; end if;
+  -- GH-24 B3 (lead's ruling, PROVISIONAL until G-26): a claim this person opened that is not resolved blocks the close, like an active order.
+  -- A resolved one does not. The messages are kept after the close (business data, G-26 "le reste gardé").
+  if exists (select 1 from core.tickets t where t.opened_by = v_actor and t.status in ('open', 'to_complete')) then
+    return 'openClaim';
+  end if;
+  -- MER6 (PRO-01, EX12): the last admin of a company that still has other members names another one or removes them first.
+  if v_last_admin then return 'lastAdmin'; end if;
+
+  -- S3: before the phone is nulled. A row the worker holds is skipped.
+  if v_phone is not null then
+    delete from core.outbox where id in (
+      select ob.id from core.outbox ob
+       where ob.topic = 'sms.code' and ob.processed_at is null and ob.payload ->> 'phone' = v_phone
+         for update skip locked);
+  end if;
+  delete from core.idempotency_keys where account_id = v_actor::text;
+
+  -- Q3: the person's own orders keep everything except the delivery instructions.
+  update core.orders set delivery_instructions = '' where owner_account_id = v_actor and delivery_instructions <> '';
+
+  -- S1: the saved rows that no order uses (also the ones "deleted" from the book, which only carry archived_at). A recipient used by an
+  -- order, and an address used by an order (as its pickup address or as the address of its recipient), stay (Q1).
+  update core.recipients r
+     set name = null, phone_e164 = null, archived_at = coalesce(r.archived_at, v_at), erased_at = v_at
+   where r.owner_account_id = v_actor and r.erased_at is null
+     and not exists (select 1 from core.orders o where o.recipient_id = r.id);
+  update core.addresses a
+     set label = null, line = null, landmark = '', location = null, archived_at = coalesce(a.archived_at, v_at), erased_at = v_at
+   where a.owner_account_id = v_actor and a.erased_at is null
+     and not exists (select 1 from core.orders o where o.pickup_address_id = a.id)
+     and not exists (select 1 from core.recipients r join core.orders o on o.recipient_id = r.id where r.address_id = a.id);
+
+  update core.accounts
+     set full_name = null, phone_e164 = null, email = null, google_sub = null, password_hash = null, phone_verified_at = null,
+         status = 'closed', closed_at = v_at, sessions_valid_from = v_at, updated_at = v_at
+   where id = v_actor;
+  return 'closed';
+end $$;
+
+
+revoke execute on function core.close_account() from public;
+grant execute on function core.close_account() to fastgo_app;
+grant create on schema core to fastgo_account_eraser;
+alter function core.close_account() owner to fastgo_account_eraser;
+revoke create on schema core from fastgo_account_eraser;

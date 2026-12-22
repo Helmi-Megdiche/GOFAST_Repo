@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { randomUUID } from "node:crypto";
 import type { NestFastifyApplication } from "@nestjs/platform-fastify";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createApp } from "../app.ts";
 import { Passwords } from "../auth/password.ts";
 import { createRedis, type Redis } from "../auth/redis.ts";
@@ -368,6 +368,176 @@ describe("PRO-01 EX12 the team", () => {
     expect((await google()).statusCode).toBe(201);
     await call("DELETE", `/v1/me/team/${user.id}`, admin.cookie);
     expect(codes(await google()).slice(0, 2)).toEqual([401, "AUTH_REQUIRED"]);
+  });
+
+  const account = async (id: string) =>
+    (
+      await q(
+        "select full_name, email, phone_e164, password_hash, google_sub, phone_verified_at, status, closed_at is not null as closed from core.accounts where id = $1",
+        [id],
+      )
+    ).rows[0] as Json;
+  /** Every table of the two schemas that still holds the text, whatever the column (RV-18). */
+  const holding = async (value: string) => {
+    const tables = (
+      await q(
+        "select format('%I.%I', schemaname, tablename) as t from pg_tables where schemaname in ('core', 'gestion')",
+      )
+    ).rows as { t: string }[];
+    const found: string[] = [];
+    for (const { t } of tables)
+      if ((await q(`select 1 from ${t} x where strpos(x::text, $1) > 0 limit 1`, [value])).rowCount)
+        found.push(t);
+    return found;
+  };
+
+  it("EX12 PRO-01 R105: removing a never-used invite erases the person; phone and e-mail are free again", async () => {
+    const { company, admin } = await team();
+    const other = await team();
+    const body = { ...invitation({ name: "Jamais Venu" }), email: "jamais.venu@example.test" };
+    const key = randomUUID();
+    const first = (await call("POST", "/v1/me/team", admin.cookie, body, key)).json();
+    const id = first.account_id as string;
+    await q(
+      "insert into core.outbox (topic, payload) values ('sms.code', jsonb_build_object('phone', $1::text, 'code', '000000'))",
+      [body.phone],
+    );
+    for (let i = 0; i < 2; i++)
+      expect((await call("DELETE", `/v1/me/team/${id}`, admin.cookie)).statusCode).toBe(204);
+    expect(await account(id)).toEqual({
+      full_name: null,
+      email: null,
+      phone_e164: null,
+      password_hash: null,
+      google_sub: null,
+      phone_verified_at: null,
+      status: "closed",
+      closed: true,
+    });
+    expect((await memberRow(company, id)).removed_at).not.toBeNull();
+    for (const value of [body.phone, "Jamais Venu", "jamais.venu@example.test"])
+      expect(await holding(value), value).toEqual([]);
+
+    // the same invite, with the same key and body, is made again: a NEW account with what is sent now
+    const again = await call("POST", "/v1/me/team", admin.cookie, body, key);
+    expect(again.statusCode, again.body).toBe(201);
+    expect(again.json().account_id).not.toBe(id);
+    expect(again.json()).toMatchObject({ name: "Jamais Venu", email: body.email });
+
+    // removed again: another company can invite them, and they can sign up
+    const second = again.json().account_id as string;
+    expect((await call("DELETE", `/v1/me/team/${second}`, admin.cookie)).statusCode).toBe(204);
+    const elsewhere = await call("POST", "/v1/me/team", other.admin.cookie, body);
+    expect(elsewhere.statusCode, elsewhere.body).toBe(201);
+    const third = elsewhere.json().account_id as string;
+    expect((await call("DELETE", `/v1/me/team/${third}`, other.admin.cookie)).statusCode).toBe(204);
+    await expect(
+      q("select * from core.create_account('individual', 'Jamais Venu', $1, $2, 'x', 'fr', null)", [
+        body.phone,
+        body.email,
+      ]),
+    ).resolves.toMatchObject({ rowCount: 1 });
+  });
+
+  it("EX12 PRO-01: an invited person who used the account (password, Google or a verified phone) keeps it", async () => {
+    const { admin } = await team();
+    for (const used of [
+      "password_hash = 'x'",
+      "google_sub = 'g-' || id::text",
+      "phone_verified_at = now()",
+    ]) {
+      const id = (await call("POST", "/v1/me/team", admin.cookie, invitation())).json().account_id;
+      await q(`update core.accounts set ${used} where id = $1`, [id]);
+      const before = await account(id);
+      expect((await call("DELETE", `/v1/me/team/${id}`, admin.cookie)).statusCode).toBe(204);
+      expect(await account(id), used).toEqual(before);
+    }
+  });
+
+  it("EX12 PRO-01: a password reset that commits during the removal keeps the account", async () => {
+    const { admin } = await team();
+    const id = (await call("POST", "/v1/me/team", admin.cookie, invitation())).json().account_id;
+    await q("begin");
+    let removal: Promise<{ statusCode: number }>;
+    try {
+      await q("update core.accounts set password_hash = 'x' where id = $1", [id]);
+      removal = call("DELETE", `/v1/me/team/${id}`, admin.cookie).then((r) => r);
+      // the removal waits for the account row
+      await new Promise((done) => setTimeout(done, 300));
+    } finally {
+      await q("commit");
+    }
+    expect((await removal).statusCode).toBe(204);
+    expect(await account(id)).toMatchObject({ status: "active", password_hash: "x" });
+  });
+
+  const close = (who: Who) => call("DELETE", "/v1/me", who.cookie);
+  const activeAdmins = async (company: string) =>
+    Number(
+      (
+        await q(
+          "select count(*) as n from core.company_members m join core.accounts a on a.id = m.account_id where m.company_id = $1 and m.role = 'admin' and m.removed_at is null and a.status = 'active'",
+          [company],
+        )
+      ).rows[0].n,
+    );
+
+  it("EX12 R105: the last admin cannot close the account while other members remain (409 lastAdmin)", async () => {
+    const { company, admin, user } = await team();
+    const r = await close(admin);
+    expect(codes(r), r.body).toEqual([409, "STATE_CONFLICT", "role", "lastAdmin"]);
+    expect((await account(admin.id)).status).toBe("active");
+    expect(await activeAdmins(company)).toBe(1);
+    // a user closes; then the admin is the only person and closes too
+    expect((await close(user)).statusCode).toBe(204);
+    expect((await close(admin)).statusCode).toBe(204);
+  });
+
+  it("EX12 R105: an admin closes when another admin stays; a removed member does not count as remaining", async () => {
+    const a = await team();
+    const second = await member(a.company, "admin");
+    expect((await close(a.admin)).statusCode).toBe(204);
+    expect((await close(second)).statusCode).toBe(409);
+    expect((await call("DELETE", `/v1/me/team/${a.user.id}`, second.cookie)).statusCode).toBe(204);
+    expect((await close(second)).statusCode).toBe(204);
+  });
+
+  it("EX12: closing and removing at the same time never leave members without an admin", async () => {
+    for (let i = 0; i < 6; i++) {
+      const { company, admin } = await team();
+      const other = await member(company, "admin");
+      // even runs: B removes A while A closes; odd runs: A removes B while A closes
+      const [x, y] = await Promise.all([
+        close(admin),
+        i % 2 === 0
+          ? call("DELETE", `/v1/me/team/${admin.id}`, other.cookie)
+          : call("DELETE", `/v1/me/team/${other.id}`, admin.cookie),
+      ]);
+      expect([204, 401, 403, 404, 409], `${x.body} ${y.body}`).toContain(x.statusCode);
+      expect([204, 401, 403, 404, 409], `${x.body} ${y.body}`).toContain(y.statusCode);
+      expect(await activeAdmins(company), `${x.body} ${y.body}`).toBe(1);
+    }
+  });
+
+  it("EX12 PRO-01: a member removed while the password is being checked is refused like an unknown account", async () => {
+    const { user } = await team();
+    const signInAs = (identifier: string) =>
+      call("POST", "/v1/sessions", undefined, { identifier, password: PASSWORD });
+    const real = passwords.verify.bind(passwords);
+    const spy = vi.spyOn(passwords, "verify").mockImplementationOnce(async (stored, given) => {
+      await q("update core.company_members set removed_at = now() where account_id = $1", [
+        user.id,
+      ]);
+      return real(stored, given);
+    });
+    const refused = await signInAs(user.phone);
+    spy.mockRestore();
+    const unknown = await signInAs(nextPhone());
+    const answer = (r: typeof refused) => [
+      r.statusCode,
+      { ...r.json().error, request_id: undefined, trace_id: undefined },
+    ];
+    expect(answer(refused)).toEqual(answer(unknown));
   });
 
   it("every definer role that resolves a company ignores a removed membership", async () => {

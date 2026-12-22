@@ -540,7 +540,8 @@ export class AuthService {
     }
     // The session of the cookie the browser sent is closed: signing in again does not leave it open.
     if (ctx.previousSession) await this.d.sessions.destroy(ctx.previousSession);
-    return this.open(row.id, row.role, row.valid_from);
+    // MER6: removed while the password was checked: the same refusal as above, by the same field.
+    return this.open(row.id, row.role, row.valid_from, "identifier");
   }
 
   /**
@@ -657,15 +658,24 @@ export class AuthService {
   }
 
   /** A fresh session id every time (no fixation), and the profile that goes with it. */
-  private async open(accountId: string, role: Role, validFrom?: string): Promise<SignedIn> {
+  private async open(
+    accountId: string,
+    role: Role,
+    validFrom?: string,
+    /** The field a refusal names (MER6): what the person signed in with. */
+    field = "credential",
+  ): Promise<SignedIn> {
     const staff = STAFF_ROLES.has(role);
-    const { actor, validFrom: current } = await this.actorOf(accountId);
+    const { actor, validFrom: current } = await this.actorOf(accountId, field);
     // Sign-in passes the value read with the hash; a new account has no earlier read, so it takes the current one.
     const sessionId = await this.d.sessions.create(accountId, staff, validFrom ?? current);
     return { me: await this.me(actor), sessionId, staff };
   }
 
-  private async actorOf(accountId: string): Promise<{ actor: Actor; validFrom: string }> {
+  private async actorOf(
+    accountId: string,
+    field = "credential",
+  ): Promise<{ actor: Actor; validFrom: string }> {
     const row = (
       await this.d.db.withNoActor((tx) =>
         tx.execute(
@@ -676,7 +686,7 @@ export class AuthService {
     const actor = row ? toActor(accountId, row.role, row.company_id) : null;
     // MER6: a merchant removed from their company has none left (a Google sign-in still finds the account).
     if (row?.role === "merchant" && !actor)
-      throw new ApiError("AUTH_REQUIRED", [{ name: "credential", reason: "invalidCredentials" }]);
+      throw new ApiError("AUTH_REQUIRED", [{ name: field, reason: "invalidCredentials" }]);
     if (!actor || !row) throw new ApiError("INTERNAL_ERROR");
     return { actor, validFrom: row.valid_from };
   }
