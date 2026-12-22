@@ -235,6 +235,7 @@ describe("operations", () => {
       "approveCreditNote",
       "issueCreditNote",
       "approvePriceList",
+      "approveSettingChange",
     ]);
   });
 
@@ -4107,5 +4108,81 @@ describe("ADM6 BO-13 R201 DR18: the zones admin", () => {
     expect(check("ZoneCreate", { ...zone, governorate: "Sfax" })).toBe(false);
     expect(check("ZoneUpdate", { active: false })).toBe(true);
     expect(check("ZoneUpdate", {})).toBe(false);
+  });
+});
+
+describe("ADM3: the ceilings, rates and thresholds by request and approval (DR34, CC3)", () => {
+  const op = (id: string) => operations.find((o) => o.id === id)!.op;
+  const valid = (name: string, body: unknown) => {
+    const ajv = new Ajv2020({ strict: false, allErrors: true });
+    (addFormatsModule as unknown as (a: Ajv2020) => void)(ajv);
+    ajv.addSchema({ $id: "spec", components: { schemas } });
+    return ajv.getSchema(`spec#/components/schemas/${name}`)!(body);
+  };
+
+  it("DR34 CC3: management and admin read, only admin asks, only management approves", () => {
+    expect(op("listSettings")["x-roles"]).toEqual(["management", "admin"]);
+    expect(op("listSettingChanges")["x-roles"]).toEqual(["management", "admin"]);
+    expect(op("createSettingChange")["x-roles"]).toEqual(["admin"]);
+    expect(op("approveSettingChange")["x-roles"]).toEqual(["management"]);
+  });
+
+  it("a request names a known setting and a whole number, or null", () => {
+    const setting = "cash_ceiling_b2b_millimes";
+    expect(valid("SettingChangeCreate", { setting, value: 1200000 })).toBe(true);
+    expect(valid("SettingChangeCreate", { setting, value: null })).toBe(true);
+    expect(
+      valid("SettingChangeCreate", {
+        setting: "credit_limit_millimes",
+        contract_id: "0190a000-0000-7000-8000-000000000001",
+        value: 0,
+      }),
+    ).toBe(true);
+    expect(valid("SettingChangeCreate", { setting })).toBe(false);
+    expect(valid("SettingChangeCreate", { setting, value: 1.5 })).toBe(false);
+    expect(valid("SettingChangeCreate", { setting, value: -1 })).toBe(false);
+    expect(valid("SettingChangeCreate", { setting: "distance_millimes", value: 1 })).toBe(false);
+  });
+
+  it("VAT and stamp are not settings yet: they wait for the accountant (reponses-gofast.md)", () => {
+    const names = (schemas.SettingName as { enum: string[] }).enum;
+    expect(names.filter((n) => /vat|stamp|tax/.test(n))).toEqual([]);
+  });
+
+  it("the list of settings and the shape of a change are pinned", () => {
+    expect((schemas.SettingName as { enum: string[] }).enum).toEqual([
+      "cash_ceiling_b2b_millimes",
+      "cash_ceiling_b2c_millimes",
+      "cash_warn_percent",
+      "cash_handover_cutoff_hour",
+      "auto_confirm_max_millimes",
+      "mission_offer_seconds",
+      "mission_refusals_alert",
+      "driver_presence_seconds",
+      "proof_distance_alert_m",
+      "driver_alerts_escalate_count",
+      "driver_alerts_window_hours",
+      "promise_express_hours",
+      "promise_standard_days",
+    ]);
+    const change = {
+      id: "0190a000-0000-7000-8000-000000000001",
+      setting: "mission_offer_seconds",
+      unit: "seconds",
+      contract_id: null,
+      company_id: null,
+      company_name: null,
+      value_before: 120,
+      value_after: null,
+      status: "pending",
+      outdated: false,
+      requested_by: "0190a000-0000-7000-8000-000000000002",
+      requested_at: "2026-12-22T08:00:00Z",
+      approved_by: null,
+      approved_at: null,
+    };
+    expect(valid("SettingChange", change)).toBe(true);
+    for (const name of Object.keys(change))
+      expect(valid("SettingChange", { ...change, [name]: undefined }), name).toBe(false);
   });
 });

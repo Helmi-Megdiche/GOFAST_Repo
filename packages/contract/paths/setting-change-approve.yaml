@@ -1,0 +1,30 @@
+post:
+  operationId: approveSettingChange
+  summary: Approve a requested change of a setting
+  description: >-
+    ADM3 (DR34, CC3, T54). Management approves a `pending` change. Never the person who asked: 403 SAME_ACTOR, reason `requestedBySelf`, before the
+    state and before anything is written (CC3). The value is in force at once, for the whole platform (provisional, ADM3: no start date). A new
+    delivery promise counts for the orders picked up from then on; an order picked up before keeps its promised time. A new credit ceiling
+    replaces the one of the running contract, which keeps its other terms and its price grid. The step is written in the audit log with the value before and
+    after (R805). Idempotent by key (R202). Refusals, with nothing written: 409 STATE_CONFLICT, reason `notPending` (already approved),
+    `outdated` (another change was approved since the request, or the value in force is no longer the one it was made against) or `notApproved` (the contract has ended); 409 KEY_REUSED when
+    the key was used with other content.
+  tags: [admin]
+  x-roles: [management]
+  x-replay: key
+  x-cahier: addition
+  parameters:
+    - $ref: "../parameters.yaml#/SettingChangeId"
+    - $ref: "../parameters.yaml#/IdempotencyKey"
+  responses:
+    "200":
+      description: The change is `approved` and in force. A replay with the same key answers 200 with the same body.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/setting.yaml#/SettingChange" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDeniedOrSameActor" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "409": { $ref: "../responses/errors.yaml#/StateConflictOrKeyReused" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

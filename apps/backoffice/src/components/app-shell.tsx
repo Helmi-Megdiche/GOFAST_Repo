@@ -44,6 +44,7 @@ export function AppShell({
               <Button
                 size="sm"
                 variant="secondary"
+                data-sign-out
                 onClick={() => {
                   void signOut().then((done) => {
                     if (done) router.replace("/connexion");

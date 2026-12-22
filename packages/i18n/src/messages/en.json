@@ -3508,6 +3508,122 @@
         },
         "payoutDate": "Payout Tuesday"
       }
+    },
+    "zones": {
+      "title": "Zones",
+      "draw": "Draw a zone",
+      "loading": "Loading zones",
+      "error": "Could not load the zones.",
+      "retry": "Try again",
+      "list": {
+        "title": "Zone list",
+        "search": "Search a zone by name",
+        "filter": "Filter zones",
+        "all": "All",
+        "active": "Active",
+        "inactive": "Inactive",
+        "empty": "No zone matches.",
+        "none": "No zone yet."
+      },
+      "state": {
+        "active": "Active",
+        "inactive": "Inactive"
+      },
+      "counts": {
+        "drivers": "{count, plural, one {<n>#</n> driver} other {<n>#</n> drivers}}",
+        "orders": "{count, plural, one {<n>#</n> order today} other {<n>#</n> orders today}}",
+        "both": "<drivers></drivers>, <orders></orders>"
+      },
+      "map": {
+        "title": "Zone map",
+        "label": "Map of the delivery zones",
+        "help": "Arrow keys move the map, plus and minus zoom.",
+        "zoomIn": "Zoom in",
+        "zoomOut": "Zoom out",
+        "fit": "Show all zones",
+        "corner": "Corner {n} of {count}. Arrow keys move it, Delete removes it."
+      },
+      "panel": {
+        "label": "Selected zone",
+        "governorate": "Governorate",
+        "nameFr": "Name in French",
+        "nameAr": "Name in Arabic",
+        "nameEn": "Name in English",
+        "edit": "Edit",
+        "editShape": "Edit the outline",
+        "redraw": "Redraw",
+        "switchOff": "Switch off",
+        "switchOn": "Switch on",
+        "close": "Close"
+      },
+      "switchOff": {
+        "title": "Switch off {name}?",
+        "text": "New orders in this zone will be refused. Orders already placed go on.",
+        "cancel": "Cancel",
+        "confirm": "Switch off"
+      },
+      "form": {
+        "editTitle": "Edit the zone",
+        "nameRequired": "Enter a name.",
+        "active": "Active zone",
+        "save": "Save",
+        "saving": "Saving",
+        "cancel": "Cancel"
+      },
+      "governorates": {
+        "tunis": "Tunis",
+        "ariana": "Ariana",
+        "benArous": "Ben Arous",
+        "manouba": "Manouba"
+      },
+      "drawing": {
+        "newTitle": "New zone",
+        "redrawTitle": "Outline of {name}",
+        "help": "Click or tap the map to add a corner. Drag a corner to move it.",
+        "replaced": "The delegation outline, dashed, is replaced as a whole.",
+        "count": "{count, plural, =0 {No corner} one {<n>#</n> corner} other {<n>#</n> corners}}",
+        "removeLast": "Remove the last corner",
+        "restart": "Start again",
+        "corners": "Corners of the zone",
+        "corner": "Corner <n></n>",
+        "lat": "Latitude",
+        "lng": "Longitude",
+        "latOf": "Latitude of corner {n}",
+        "lngOf": "Longitude of corner {n}",
+        "remove": "Remove corner {n}",
+        "newLat": "Latitude of the new corner",
+        "newLng": "Longitude of the new corner",
+        "add": "Add the corner",
+        "addCenter": "Add a corner at the map center",
+        "badCoordinate": "Invalid coordinate. Example: 36.8065.",
+        "tooFew": "At least 3 corners are needed.",
+        "tooMany": "200 corners at most.",
+        "crossing": "Some sides cross or touch. Move the corners to save.",
+        "tooWide": "The zone is more than {max} degrees wide or high. Bring the corners closer to save."
+      },
+      "leave": {
+        "title": "Discard the drawing?",
+        "text": "Unsaved changes will be lost.",
+        "stay": "Keep drawing",
+        "confirm": "Discard",
+        "editTitle": "Discard the changes?",
+        "editStay": "Keep editing"
+      },
+      "done": {
+        "created": "Zone created.",
+        "saved": "Zone saved.",
+        "switchedOff": "Zone switched off.",
+        "switchedOn": "Zone switched on.",
+        "overlaps": "This zone overlaps others: {names}. In the shared part, the smaller zone counts."
+      },
+      "errors": {
+        "nameTaken": "Another zone already has this name, in one of the three languages (accents and capitals do not count).",
+        "badOutline": "This outline is not accepted. Check that no sides cross and that the zone is no more than {max} degrees wide or high.",
+        "invalid": "The zone was not accepted. Check the fields.",
+        "forbidden": "You are not allowed to change zones.",
+        "notFound": "This zone no longer exists.",
+        "unavailable": "Could not save. Check the connection and try again."
+      }
     }
   },
   "driverApp": {

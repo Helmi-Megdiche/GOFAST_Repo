@@ -3508,6 +3508,122 @@
         },
         "payoutDate": "Mardi du reversement"
       }
+    },
+    "zones": {
+      "title": "Zones",
+      "draw": "Dessiner une zone",
+      "loading": "Chargement des zones",
+      "error": "Impossible de charger les zones.",
+      "retry": "Réessayer",
+      "list": {
+        "title": "Liste des zones",
+        "search": "Chercher une zone par nom",
+        "filter": "Filtrer les zones",
+        "all": "Toutes",
+        "active": "Actives",
+        "inactive": "Inactives",
+        "empty": "Aucune zone ne correspond.",
+        "none": "Aucune zone pour le moment."
+      },
+      "state": {
+        "active": "Active",
+        "inactive": "Inactive"
+      },
+      "counts": {
+        "drivers": "{count, plural, one {<n>#</n> livreur} other {<n>#</n> livreurs}}",
+        "orders": "{count, plural, one {<n>#</n> commande aujourd'hui} other {<n>#</n> commandes aujourd'hui}}",
+        "both": "<drivers></drivers>, <orders></orders>"
+      },
+      "map": {
+        "title": "Carte des zones",
+        "label": "Carte des zones de livraison",
+        "help": "Flèches pour déplacer la carte, plus et moins pour zoomer.",
+        "zoomIn": "Zoomer",
+        "zoomOut": "Dézoomer",
+        "fit": "Voir toutes les zones",
+        "corner": "Coin {n} sur {count}. Flèches pour le déplacer, Suppr pour le retirer."
+      },
+      "panel": {
+        "label": "Zone sélectionnée",
+        "governorate": "Gouvernorat",
+        "nameFr": "Nom en français",
+        "nameAr": "Nom en arabe",
+        "nameEn": "Nom en anglais",
+        "edit": "Modifier",
+        "editShape": "Modifier le tracé",
+        "redraw": "Redessiner",
+        "switchOff": "Désactiver",
+        "switchOn": "Activer",
+        "close": "Fermer"
+      },
+      "switchOff": {
+        "title": "Désactiver {name} ?",
+        "text": "Les nouvelles commandes dans cette zone seront refusées. Les commandes déjà passées continuent.",
+        "cancel": "Annuler",
+        "confirm": "Désactiver"
+      },
+      "form": {
+        "editTitle": "Modifier la zone",
+        "nameRequired": "Saisissez un nom.",
+        "active": "Zone active",
+        "save": "Enregistrer",
+        "saving": "Enregistrement",
+        "cancel": "Annuler"
+      },
+      "governorates": {
+        "tunis": "Tunis",
+        "ariana": "Ariana",
+        "benArous": "Ben Arous",
+        "manouba": "Manouba"
+      },
+      "drawing": {
+        "newTitle": "Nouvelle zone",
+        "redrawTitle": "Tracé de {name}",
+        "help": "Cliquez ou touchez la carte pour ajouter un coin. Faites glisser un coin pour le déplacer.",
+        "replaced": "Le contour de la délégation, en pointillé, sera remplacé en entier.",
+        "count": "{count, plural, =0 {Aucun coin} one {<n>#</n> coin} other {<n>#</n> coins}}",
+        "removeLast": "Retirer le dernier coin",
+        "restart": "Recommencer",
+        "corners": "Coins de la zone",
+        "corner": "Coin <n></n>",
+        "lat": "Latitude",
+        "lng": "Longitude",
+        "latOf": "Latitude du coin {n}",
+        "lngOf": "Longitude du coin {n}",
+        "remove": "Retirer le coin {n}",
+        "newLat": "Latitude du nouveau coin",
+        "newLng": "Longitude du nouveau coin",
+        "add": "Ajouter le coin",
+        "addCenter": "Ajouter un coin au centre de la carte",
+        "badCoordinate": "Coordonnée invalide. Exemple : 36,8065.",
+        "tooFew": "Il faut au moins 3 coins.",
+        "tooMany": "200 coins au maximum.",
+        "crossing": "Des côtés se croisent ou se touchent. Déplacez les coins pour enregistrer.",
+        "tooWide": "La zone dépasse {max} degrés en largeur ou en hauteur. Rapprochez les coins pour enregistrer."
+      },
+      "leave": {
+        "title": "Abandonner le tracé ?",
+        "text": "Les modifications non enregistrées seront perdues.",
+        "stay": "Continuer le dessin",
+        "confirm": "Abandonner",
+        "editTitle": "Abandonner les modifications ?",
+        "editStay": "Continuer la modification"
+      },
+      "done": {
+        "created": "Zone créée.",
+        "saved": "Zone enregistrée.",
+        "switchedOff": "Zone désactivée.",
+        "switchedOn": "Zone activée.",
+        "overlaps": "Cette zone en chevauche d'autres : {names}. Dans la partie commune, c'est la plus petite zone qui compte."
+      },
+      "errors": {
+        "nameTaken": "Une autre zone porte déjà ce nom, dans l'une des trois langues (les accents et les majuscules ne comptent pas).",
+        "badOutline": "Ce tracé n'est pas accepté. Vérifiez que les côtés ne se croisent pas et que la zone ne dépasse pas {max} degrés en largeur ni en hauteur.",
+        "invalid": "La zone n'a pas été acceptée. Vérifiez les champs.",
+        "forbidden": "Vous n'avez pas le droit de modifier les zones.",
+        "notFound": "Cette zone n'existe plus.",
+        "unavailable": "Enregistrement impossible. Vérifiez la connexion puis réessayez."
+      }
     }
   },
   "driverApp": {

@@ -27,7 +27,7 @@ ContractCreate:
     credit_limit_millimes:
       $ref: "common.yaml#/Money"
       description: >-
-        The authorized outstanding amount (PRO-05, R211). Counted tax included (team choice, MER1; the cahier does not say). 0 is allowed. The stop above it is MER3, not this route.
+        The authorized outstanding amount (PRO-05, R211). Counted tax included (team choice, MER1; the cahier does not say). 0 is allowed. Once the contract is approved it changes by `createSettingChange` and `approveSettingChange` (DR34, CC3), or by a new contract, which operations may still prepare and approve alone (provisional, MER1, to confirm).
     payment_terms_days:
       type: integer
       minimum: 0

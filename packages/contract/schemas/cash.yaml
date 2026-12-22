@@ -41,7 +41,7 @@ CashCeilingState:
   type: object
   description: >-
     The cash a driver holds in one segment against that segment's ceiling (R304, R701). `ok` below the warning level, `warn` from the warning
-    level (PROVISIONAL (plan #234, approved by Helmi 15 Dec 2026; admin-editable later): 80 % of the ceiling), `reached` when the ceiling is reached. `held_millimes` sums the cash of all the driver's sessions not yet
+    level (PROVISIONAL (plan #234, approved by Helmi 15 Dec 2026; admin-editable later), setting `cash_warn_percent` (ADM3): 80 % of the ceiling), `reached` when the ceiling is reached. `held_millimes` sums the cash of all the driver's sessions not yet
     counted (`open` and `declared`), in this segment.
   required: [held_millimes, ceiling_millimes, state]
   additionalProperties: false
@@ -165,7 +165,7 @@ CashSessionFields:
     opened_at: { $ref: "common.yaml#/UtcTimestamp" }
     handover_due_at:
       description: >-
-        When the handover is due (R304, D8, PROVISIONAL (plan #234, approved by Helmi 15 Dec 2026; admin-editable later): 18:00 Africa/Tunis on the day after the oldest unremitted collection).
+        When the handover is due (R304, D8, PROVISIONAL (plan #234, approved by Helmi 15 Dec 2026; admin-editable later), setting `cash_handover_cutoff_hour` (ADM3): 18:00 Africa/Tunis on the day after the oldest unremitted collection).
         Null when nothing was collected yet.
       oneOf: [{ $ref: "common.yaml#/UtcTimestamp" }, { type: "null" }]
     late:
