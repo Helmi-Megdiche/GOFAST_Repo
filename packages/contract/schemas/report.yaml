@@ -1,0 +1,113 @@
+# BOR9 (BO-17, DR32, T31): the orders report of screen A29. Counts only: no amount, address or phone.
+ReportCount:
+  type: integer
+  minimum: 0
+OrdersReportStatus:
+  type: object
+  required: [status, orders]
+  additionalProperties: false
+  properties:
+    status: { $ref: "common.yaml#/OrderStatus" }
+    orders: { $ref: "#/ReportCount" }
+OrdersReportService:
+  type: object
+  required: [service, orders]
+  additionalProperties: false
+  properties:
+    service: { $ref: "common.yaml#/ServiceCode" }
+    orders: { $ref: "#/ReportCount" }
+OrdersReportZone:
+  type: object
+  description: >-
+    One zone with the orders picked up in it and the orders delivered to it. An order inside one zone counts in both columns, so each column sums to
+    `total` and the two are never added together.
+  required: [zone_id, name, name_ar, name_en, pickup_orders, delivery_orders]
+  additionalProperties: false
+  properties:
+    zone_id:
+      description: Null for the orders with no zone recorded; the three names are then null too.
+      oneOf: [{ type: string, format: uuid }, { type: "null" }]
+    name:
+      description: The name in French.
+      type: [string, "null"]
+    name_ar: { type: [string, "null"] }
+    name_en: { type: [string, "null"] }
+    pickup_orders:
+      description: Orders whose pickup address is in the zone.
+      $ref: "#/ReportCount"
+    delivery_orders:
+      description: Orders whose delivery address is in the zone.
+      $ref: "#/ReportCount"
+OrdersReportCustomer:
+  type: object
+  required: [customer_id, kind, name, orders]
+  additionalProperties: false
+  properties:
+    customer_id:
+      description: The company for a merchant, else the account of the person. It tells two customers of the same name apart.
+      type: string
+      format: uuid
+    kind:
+      type: string
+      enum: [company, person]
+    name:
+      description: The legal name of the company or the name of the person. Null when there is none, as after the account is closed (R105).
+      type: [string, "null"]
+    orders: { $ref: "#/ReportCount" }
+OrdersReport:
+  type: object
+  required:
+    - from
+    - to
+    - generated_at
+    - total
+    - by_status
+    - by_service
+    - by_zone
+    - by_customer
+    - other_customers
+  additionalProperties: false
+  properties:
+    from:
+      description: First day of the period (Africa/Tunis), included.
+      type: string
+      format: date
+    to:
+      description: Last day of the period (Africa/Tunis), included.
+      type: string
+      format: date
+    generated_at:
+      description: When the figures were read. A state is the state at this time.
+      $ref: "common.yaml#/UtcTimestamp"
+    total:
+      description: Orders created in the period, canceled ones included.
+      $ref: "#/ReportCount"
+    by_status:
+      description: Every order state, in the order of `OrderStatus`, zero included. Sums to `total`.
+      type: array
+      minItems: 11
+      maxItems: 11
+      items: { $ref: "#/OrdersReportStatus" }
+    by_service:
+      description: Every offer, in the order of `ServiceCode`, zero included. Sums to `total`.
+      type: array
+      minItems: 3
+      maxItems: 3
+      items: { $ref: "#/OrdersReportService" }
+    by_zone:
+      description: The zones with at least one order, most pickups first, then most deliveries, then by French name (no zone last), then by id.
+      type: array
+      items: { $ref: "#/OrdersReportZone" }
+    by_customer:
+      description: The 100 customers with the most orders, most first, then by name (no name last), then by id. With `other_customers` it sums to `total`.
+      type: array
+      maxItems: 100
+      items: { $ref: "#/OrdersReportCustomer" }
+    other_customers:
+      description: The customers after the first 100, together. Both are 0 when there are none.
+      type: object
+      required: [customers, orders]
+      additionalProperties: false
+      properties:
+        customers: { $ref: "#/ReportCount" }
+        orders: { $ref: "#/ReportCount" }
