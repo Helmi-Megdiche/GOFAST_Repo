@@ -442,22 +442,26 @@ grant execute on function core.light_account_for_order(text, text, text, timesta
 reset role;
 revoke create on schema core from fastgo_account_writer;
 
--- 0042 (owner fastgo_public_reader), line for line, but phone_verified_at: the join is made after the SMS code of `googleLink`.
+-- 0042 (owner fastgo_public_reader), line for line, but the phone: the join is made after the SMS code of `googleLink`, which proves p_phone. Staff
+-- may correct the phone of an unproved account in between: the join is then refused, never made with a number nobody proved (R102).
 grant create on schema core to fastgo_public_reader;
 set local role fastgo_public_reader;
-create or replace function core.link_google(p_account uuid, p_sub text, p_email text, p_at timestamptz) returns void
+drop function core.link_google(uuid, text, text, timestamptz);
+create function core.link_google(p_account uuid, p_phone text, p_sub text, p_email text, p_at timestamptz) returns void
   language plpgsql security definer set search_path = pg_catalog, core, pg_temp as $$
 begin
-  if p_sub is null or p_email is null or p_at is null then
-    raise exception 'sub, e-mail and time are required' using errcode = 'null_value_not_allowed';
+  if p_phone is null or p_sub is null or p_email is null or p_at is null then
+    raise exception 'phone, sub, e-mail and time are required' using errcode = 'null_value_not_allowed';
   end if;
   update core.accounts set google_sub = p_sub, updated_at = p_at, phone_verified_at = coalesce(phone_verified_at, p_at)
-   where id = p_account and google_sub is null and status = 'active' and role in ('individual', 'merchant')
+   where id = p_account and phone_e164 = p_phone and google_sub is null and status = 'active' and role in ('individual', 'merchant')
      and email is not null and lower(email) = lower(p_email);
   if not found then
     raise exception 'this account cannot be joined to a Google identity' using errcode = 'check_violation';
   end if;
 end $$;
+revoke all on function core.link_google(uuid, text, text, text, timestamptz) from public;
+grant execute on function core.link_google(uuid, text, text, text, timestamptz) to fastgo_app;
 reset role;
 revoke create on schema core from fastgo_public_reader;
 
