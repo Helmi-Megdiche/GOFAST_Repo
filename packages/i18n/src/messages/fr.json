@@ -4167,7 +4167,8 @@
         "customer_suspended": "Client suspendu",
         "customer_reopened": "Client rouvert",
         "pickupFeeDecided": "Frais de déplacement décidés",
-        "parcelWeighed": "Pesée d'un colis"
+        "parcelWeighed": "Pesée d'un colis",
+        "proof_fileErased": "Fichier de preuve effacé"
       },
       "entities": {
         "account": "Compte",

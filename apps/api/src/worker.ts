@@ -4,6 +4,7 @@ import { createRedis } from "./auth/redis.ts";
 import { FakeSmsSender } from "./auth/sms.ts";
 import { loadConfig, requireBackofficeUrl } from "./config.ts";
 import { Db } from "./db/index.ts";
+import { S3FileStore } from "./files/file-store.ts";
 import { serveHealth } from "./health-server.ts";
 import { FakeEmailSender } from "./mail/sender.ts";
 import { workerShutdownSteps } from "./lifecycle.ts";
@@ -21,6 +22,14 @@ const db = new Db(config.databaseUrl, undefined, undefined, undefined, config.db
 // LIVE1: with a Redis, the live events of the outbox are published to it for the `ws` process.
 const redis = config.redisUrl ? createRedis(config.redisUrl) : undefined;
 if (!redis) new Logger("worker").warn("REDIS_URL not set: the live loop is off");
+// CLX8 (D9): the object store of the proof images the worker erases after 12 months.
+const { endpoint, bucket, accessKey, secretKey, region } = config.s3;
+const files =
+  endpoint && bucket && accessKey && secretKey
+    ? new S3FileStore({ endpoint, bucket, accessKey, secretKey, region })
+    : undefined;
+if (!files)
+  new Logger("worker").warn("S3_* not set: the images of old proofs of delivery are not erased");
 const health = serveHealth("worker", config.workerPort, config.host);
 const loops = startWorkerLoops(db, {
   sender: new FakeSmsSender(),
@@ -28,6 +37,7 @@ const loops = startWorkerLoops(db, {
   publicWebUrl: config.publicWebUrl,
   backofficeUrl: requireBackofficeUrl(config),
   redis,
+  files,
   // INV8: only the `fake` TTN exists; mode `off` starts no loop (config.ts guarantees the two values when it is not off).
   ...(config.ttn.mode === "fake" && config.ttn.sendFrom && config.ttn.sellerTaxId
     ? {

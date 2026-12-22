@@ -4167,7 +4167,8 @@
         "customer_suspended": "Customer suspended",
         "customer_reopened": "Customer reopened",
         "pickupFeeDecided": "Travel fee decided",
-        "parcelWeighed": "Parcel weighed"
+        "parcelWeighed": "Parcel weighed",
+        "proof_fileErased": "Proof file erased"
       },
       "entities": {
         "account": "Account",

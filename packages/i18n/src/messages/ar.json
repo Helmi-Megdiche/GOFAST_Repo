@@ -4167,7 +4167,8 @@
         "customer_suspended": "إيقاف عميل",
         "customer_reopened": "إعادة تفعيل عميل",
         "pickupFeeDecided": "البت في رسوم التنقل",
-        "parcelWeighed": "وزن طرد"
+        "parcelWeighed": "وزن طرد",
+        "proof_fileErased": "حُذف ملف إثبات التسليم"
       },
       "entities": {
         "account": "حساب",

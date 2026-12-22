@@ -57,6 +57,7 @@ const ACTIONS = [
   "paymentProofAttached",
   "priceListApproved",
   "priceListPrepared",
+  "proof.fileErased",
   "refundEntered",
   "roleChange.approved",
   "settingChangeApproved",

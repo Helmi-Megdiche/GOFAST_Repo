@@ -1095,7 +1095,7 @@
    "id": "CLX8",
    "group": "clientextras",
    "title": "Erase the images of a proof of delivery after 12 months",
-   "state": "todo",
+   "state": "done",
    "prs": []
   }
  ],
