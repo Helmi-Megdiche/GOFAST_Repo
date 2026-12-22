@@ -281,6 +281,29 @@ test("DR06 cancel free: 'Sans frais' is the default and sends accepted_fee none 
   ]);
 });
 
+test("T43 R505 a canceled order with a travel fee never says 'Sans frais.': it names the amount", async ({
+  page,
+}) => {
+  await fakeApi(page, {
+    me: me("agent"),
+    order: () => ({
+      status: 200,
+      body: {
+        ...ORDER_RECEIVED,
+        status: "canceled",
+        cancel: { at: "2026-12-10T09:00:00Z", fee: "none", fee_millimes: null },
+        cancel_option: { option: "none", fee_millimes: null, travel_fees_millimes: 5000 },
+      },
+    }),
+  });
+  await page.goto(`/fr/commandes/${ID_B}`);
+  await expect(page.getByText("Sans frais d'annulation.")).toBeVisible();
+  await expect(page.getByText(/^Frais de déplacement, facturés ou à décider/)).toContainText(
+    "5,000",
+  );
+  await expect(page.getByText("Sans frais.", { exact: true })).toHaveCount(0);
+});
+
 test("DR06 cancel with the fee of the order: the amount comes from cancel_option and goes back as accepted_fee_millimes", async ({
   page,
 }) => {
@@ -375,10 +398,13 @@ test("DR05 DR06 refusals are said as text, then the order is read again", async 
     await dialog(page).getByRole("button", { name: c.submit }).click();
     await expect(page.getByRole("status").filter({ hasText: c.text }), c.name).toBeVisible();
     await expect(dialog(page)).toBeHidden();
-    expect(
-      api.calls.filter((x) => x.method === "GET" && x.path === `/v1/orders/${c.id}`).length,
-      `${c.name}: the order is read again`,
-    ).toBeGreaterThan(reads);
+    // RV-10: the notice can show before the second read is sent.
+    await expect
+      .poll(
+        () => api.calls.filter((x) => x.method === "GET" && x.path === `/v1/orders/${c.id}`).length,
+        { message: `${c.name}: the order is read again` },
+      )
+      .toBeGreaterThan(reads);
     await page.unroute("**/v1/**");
   }
 });

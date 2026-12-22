@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { CANCEL_FEE_MILLIMES } from "@fastgo/domain";
+import { CANCEL_FEE_MILLIMES, FAILED_PICKUP_FEE_MILLIMES } from "@fastgo/domain";
 import { setClock } from "../order/clock";
 import { writeJson, useMemoryStorage } from "../storage";
 import { getAccountOrder, getOrderDetail, parcelsOf } from "./account-orders";
@@ -144,7 +144,7 @@ describe("cancelOrder", () => {
     const other = { acceptedFee: "applies", acceptedFeeMillimes: CANCEL_FEE_MILLIMES + 1 } as const;
     expect(await cancelOrder(customer, ARRIVED, other)).toEqual({
       status: "feeRequired",
-      offer: { option: "withFee", feeMillimes: CANCEL_FEE_MILLIMES },
+      offer: { option: "withFee", feeMillimes: CANCEL_FEE_MILLIMES, travelFeesMillimes: 0 },
     });
     expect(statusOf(ARRIVED)).toBe("assigned");
     expect(orderEvents(ARRIVED, "canceled")).toHaveLength(0);
@@ -157,7 +157,7 @@ describe("cancelOrder", () => {
   it("after arrival: feeRequired, nothing written, then canceled with the fee once accepted", async () => {
     expect(await cancelOrder(customer, ARRIVED, { acceptedFee: "none" })).toEqual({
       status: "feeRequired",
-      offer: { option: "withFee", feeMillimes: CANCEL_FEE_MILLIMES },
+      offer: { option: "withFee", feeMillimes: CANCEL_FEE_MILLIMES, travelFeesMillimes: 0 },
     });
     expect(statusOf(ARRIVED)).toBe("assigned");
     expect(orderEvents(ARRIVED, "canceled")).toHaveLength(0);
@@ -171,7 +171,7 @@ describe("cancelOrder", () => {
   it("from pickup_failed: feeRequired, then canceled with backOfficeDecides", async () => {
     expect(await cancelOrder(customer, PICKUP_FAILED, { acceptedFee: "none" })).toEqual({
       status: "feeRequired",
-      offer: { option: "mayHaveFee", feeMillimes: CANCEL_FEE_MILLIMES },
+      offer: { option: "mayHaveFee", travelFeesMillimes: FAILED_PICKUP_FEE_MILLIMES },
     });
     expect(
       await cancelOrder(customer, PICKUP_FAILED, { acceptedFee: "backOfficeDecides" }),
@@ -279,7 +279,7 @@ describe("cancelOrder", () => {
     // The page still believed "free" and sent acceptedFee: "none".
     expect(await cancelOrder(customer, ASSIGNED, { acceptedFee: "none" })).toEqual({
       status: "feeRequired",
-      offer: { option: "withFee", feeMillimes: CANCEL_FEE_MILLIMES },
+      offer: { option: "withFee", feeMillimes: CANCEL_FEE_MILLIMES, travelFeesMillimes: 0 },
     });
     expect(statusOf(ASSIGNED)).toBe("assigned");
   });
@@ -326,7 +326,7 @@ describe("cancelOrder: the consent carries the fee the client saw (RV-05)", () =
       await cancelOrder(customer, PICKUP_FAILED, { acceptedFee: "backOfficeDecides" }),
     ).toEqual({
       status: "feeRequired",
-      offer: { option: "withFee", feeMillimes: CANCEL_FEE_MILLIMES },
+      offer: { option: "withFee", feeMillimes: CANCEL_FEE_MILLIMES, travelFeesMillimes: 0 },
     });
     expect(statusOf(PICKUP_FAILED)).toBe("assigned");
     expect(orderEvents(PICKUP_FAILED, "canceled")).toHaveLength(0);
@@ -343,7 +343,7 @@ describe("cancelOrder: the consent carries the fee the client saw (RV-05)", () =
     });
     expect(await cancelOrder(customer, ARRIVED, APPLIES)).toEqual({
       status: "feeRequired",
-      offer: { option: "mayHaveFee", feeMillimes: CANCEL_FEE_MILLIMES },
+      offer: { option: "mayHaveFee", travelFeesMillimes: FAILED_PICKUP_FEE_MILLIMES },
     });
     expect(statusOf(ARRIVED)).toBe("pickup_failed");
   });
@@ -351,7 +351,7 @@ describe("cancelOrder: the consent carries the fee the client saw (RV-05)", () =
   it("GH-152: a free cancel takes only `none`, whatever else the client sends", async () => {
     expect(await cancelOrder(customer, RECEIVED, APPLIES)).toEqual({
       status: "feeRequired",
-      offer: { option: "free" },
+      offer: { option: "free", travelFeesMillimes: 0 },
     });
     expect(statusOf(RECEIVED)).toBe("received");
     expect(orderEvents(RECEIVED, "canceled")).toHaveLength(0);
@@ -369,6 +369,7 @@ describe("GH-151: the mock offer and record carry the amount the mock screens al
     expect(before.order.cancelOffer).toEqual({
       option: "withFee",
       feeMillimes: CANCEL_FEE_MILLIMES,
+      travelFeesMillimes: 0,
     });
     await cancelOrder(customer, ARRIVED, APPLIES);
     const after = await getOrderDetail(customer, ARRIVED);

@@ -149,7 +149,8 @@ export const ROWS: Row[] = [
     id: "DR09",
     letters: { Ops: "V", Agt: "V", Log: "V", SC: "V", Adm: "V" },
     // GH-230 slice 4 (BO-09): the queue of the undelivered parcels.
-    operations: [read("listParcels")],
+    // BOR5 (R505): the failed pickups and the state of their fee.
+    operations: [read("listParcels"), read("listFailedPickups")],
   },
   {
     id: "DR10",
@@ -159,6 +160,7 @@ export const ROWS: Row[] = [
       write("foundParcel"),
       write("returnParcel"),
       write("handBackParcel"),
+      write("decidePickupFee"),
     ],
   },
   {

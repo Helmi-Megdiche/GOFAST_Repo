@@ -56,6 +56,7 @@ function shown(catalog: Catalog | null): PublicCatalog["catalog"] {
     declaredValue: catalog?.declaredValueFeeMillimes ?? null,
     retry: catalog?.retryFeeMillimes ?? null,
     return: catalog?.returnFeeMillimes ?? null,
+    failedPickup: catalog?.failedPickupFeeMillimes ?? null,
   };
   return {
     offers: SERVICES.map((code) => {

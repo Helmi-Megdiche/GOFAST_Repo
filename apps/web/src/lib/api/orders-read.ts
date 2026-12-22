@@ -104,14 +104,20 @@ async function readHistory(client: Client, code: string): Promise<ApiTracking> {
  * What a cancel would do now, as the server says it (CMD-08, R212): never guessed from the status.
  * A fee with no amount breaks the contract. An option the web does not know offers no cancel.
  */
-function offerOf({ option, fee_millimes }: ApiOrder["cancel_option"]): CancelOffer {
+function offerOf({
+  option,
+  fee_millimes,
+  travel_fees_millimes,
+}: ApiOrder["cancel_option"]): CancelOffer {
+  // Optional in the contract: a missing value is unknown, never 0 (RV-28).
+  const travelFeesMillimes = travel_fees_millimes ?? null;
   switch (option) {
     case "withFee":
       if (typeof fee_millimes !== "number") throw new ServerError(null);
-      return { option, feeMillimes: fee_millimes };
+      return { option, feeMillimes: fee_millimes, travelFeesMillimes };
     case "mayHaveFee":
-      return { option, feeMillimes: fee_millimes ?? null };
     case "free":
+      return { option, travelFeesMillimes };
     case "claimOnly":
       return { option };
     default:
@@ -120,12 +126,16 @@ function offerOf({ option, fee_millimes }: ApiOrder["cancel_option"]): CancelOff
 }
 
 /** The stored record of a cancel: the amount charged then, never the setting of now. */
-function recordOf(cancel: ApiOrder["cancel"]): CancelRecord | null {
+function recordOf({
+  cancel,
+  cancel_option,
+}: Pick<ApiOrder, "cancel" | "cancel_option">): CancelRecord | null {
   if (!cancel) return null;
+  const travelFeesMillimes = cancel_option.travel_fees_millimes ?? null;
   const { at, fee, fee_millimes } = cancel;
-  if (fee !== "applies") return { at, fee, feeMillimes: null };
+  if (fee !== "applies") return { at, fee, feeMillimes: null, travelFeesMillimes };
   if (typeof fee_millimes !== "number") throw new ServerError(null);
-  return { at, fee, feeMillimes: fee_millimes };
+  return { at, fee, feeMillimes: fee_millimes, travelFeesMillimes };
 }
 
 type ApiProof = components["schemas"]["OrderProof"];
@@ -188,7 +198,7 @@ function detailOf(order: ApiOrder, history: ApiTracking, proofs: ApiProof[] | nu
       millimes: line.millimes,
     })),
     paymentMode: order.payment_mode,
-    cancel: recordOf(order.cancel),
+    cancel: recordOf(order),
     cancelOffer: offerOf(order.cancel_option),
     parcels: order.parcels.map((p) => ({
       index: p.index,
@@ -289,7 +299,7 @@ export function createApiOrdersRead(client: Client): OrdersRead {
         slipHref: slipOf(order.id),
         status: order.status,
         cancelOffer: offerOf(order.cancel_option),
-        cancel: recordOf(order.cancel),
+        cancel: recordOf(order),
       };
     },
 

@@ -113,7 +113,7 @@ export async function readInvoice(
     await tx.execute(
       sql`select order_id, tracking_number, kind, parcel_index, service, net_millimes, vat_rate
                 from gestion.invoice_lines where invoice_id = ${id}::uuid
-               order by position nulls last, (kind = 'returnFee'), parcel_index nulls first, id`,
+               order by position nulls last, case kind when 'travelFee' then 1 when 'returnFee' then 2 else 0 end, parcel_index nulls first, id`,
     )
   ).rows as Raw[];
   // FIN-03: the same visibility as the invoice (the table's policy follows the invoice's). `sending` is `queued` to the reader.

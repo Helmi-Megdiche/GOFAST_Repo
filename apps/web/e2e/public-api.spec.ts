@@ -49,6 +49,8 @@ test("GH-164 services shows the API's prices, an unlisted offer and a null fee",
   await expect(extras.filter({ hasText: "Colis fragile" })).toContainText("1,100");
   await expect(extras.filter({ hasText: "Nouvelle tentative" })).toContainText("[TARIF]");
   await expect(extras.filter({ hasText: "Retour à l'expéditeur" })).toContainText("5,300");
+  // T43 R505: the travel fee is announced with the other fees.
+  await expect(extras.filter({ hasText: "Frais de déplacement" })).toContainText("5,400");
   await expect(main(page).getByText("Les prix ne peuvent pas être affichés")).toHaveCount(0);
 });
 

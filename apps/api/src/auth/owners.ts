@@ -85,6 +85,8 @@ const DISPATCH = new Set([
   "returnParcel",
   // INV4 (R501, R606): the hand-back to the sender; the contract roles and `core.lock_parcel` decide.
   "handBackParcel",
+  // BOR5 (R505, DR10): the decision on a failed pickup's fee; the contract roles and `core.decide_pickup_fee` (stored role) decide.
+  "decidePickupFee",
   "assignMission",
   "unassignMission",
   "rescheduleOrder",
@@ -98,6 +100,8 @@ const DISPATCH = new Set([
   "listDispatchZones",
   // GH-230 slice 4 (BO-09, DR09): the parcel queue; the definer reads the stored role.
   "listParcels",
+  // BOR5 (R505, DR09): the failed pickups; `core.failed_pickups` checks the stored role.
+  "listFailedPickups",
 ]);
 
 /**

@@ -67,6 +67,7 @@ export class PricingRepo implements PricingStore<Tx> {
       weightPerKgMillimes: int(s.weight_per_kg_millimes),
       retryFeeMillimes: int(s.retry_fee_millimes),
       returnFeeMillimes: int(s.return_fee_millimes),
+      travelFeeMillimes: int(s.travel_fee_millimes),
       quoteValidityMs: int(s.quote_validity_ms),
       maxParcels: int(s.max_parcels),
       maxParcelWeightG: intOrNull(s.max_parcel_weight_g),

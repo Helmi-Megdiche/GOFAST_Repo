@@ -203,15 +203,25 @@ function ReturnDialog({ parcel, onClose, onDone }: DialogProps) {
   );
 }
 
-function PhotoDialog({ parcel, onClose }: { parcel: FailedParcel; onClose: () => void }) {
+/** The photo of a failure, a parcel's or a pickup's: the screen names it. */
+export function PhotoDialog({
+  photoId,
+  title,
+  alt,
+  onClose,
+}: {
+  photoId: string;
+  title: ReactNode;
+  alt: string;
+  onClose: () => void;
+}) {
   const t = useTranslations("backoffice.incidents.deliveries");
-  const id = parcel.last_failure?.photo_id;
   const [failed, setFailed] = useState(false);
   return (
     <Dialog
       open
       onClose={onClose}
-      title={t.rich("photoTitle", { code: () => <Ltr mono>{parcel.barcode}</Ltr> })}
+      title={title}
       actions={
         <Button type="submit" variant="ghost" autoFocus>
           {t("photoClose")}
@@ -226,8 +236,8 @@ function PhotoDialog({ parcel, onClose }: { parcel: FailedParcel; onClose: () =>
       ) : (
         // eslint-disable-next-line @next/next/no-img-element
         <img
-          src={`/v1/photos/${id}`}
-          alt={t("photoAlt", { code: parcel.barcode })}
+          src={`/v1/photos/${photoId}`}
+          alt={alt}
           onError={() => setFailed(true)}
           className="max-h-[60vh] w-full rounded-lg object-contain"
         />
@@ -414,7 +424,14 @@ export function DeliveriesTab({ tabs }: { tabs: ReactNode }) {
           </div>
         </Card>
       )}
-      {photo ? <PhotoDialog parcel={photo} onClose={() => setPhoto(null)} /> : null}
+      {photo?.last_failure?.photo_id ? (
+        <PhotoDialog
+          photoId={photo.last_failure.photo_id}
+          title={t.rich("photoTitle", { code: () => <Ltr mono>{photo.barcode}</Ltr> })}
+          alt={t("photoAlt", { code: photo.barcode })}
+          onClose={() => setPhoto(null)}
+        />
+      ) : null}
       {retry ? <RetryDialog parcel={retry} onClose={() => setRetry(null)} onDone={done} /> : null}
       {giveBack ? (
         <ReturnDialog parcel={giveBack} onClose={() => setGiveBack(null)} onDone={done} />

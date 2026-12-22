@@ -300,6 +300,8 @@ const EXPECTED: Record<string, Expect> = {
   "core.mission_photos": { app: [], ro: "none", rls: true },
   // GH-230 (0037): the failures of a pickup (a delivery later). No right for the app, the worker or the read-only login: the definers write.
   "core.mission_failures": { app: [], ro: "none", rls: true },
+  // BOR5 (0094): the decisions on the fee of a failed pickup. Read under RLS (the staff who read orders), written by the definers.
+  "core.pickup_fees": { app: ["SELECT"], ro: "no-hash", rls: true },
   // GH-230 (0047): the proof attempts (replay by event id, the R401 gate). No right for the app, the worker or the read-only login.
   "core.proof_attempts": { app: [], ro: "none", rls: true },
   // GH-38 SUI-03 (0057): the position a recipient shared and the window a recipient picked. No right for the app, the worker or the read-only
@@ -891,11 +893,13 @@ const ORDER_WRITER: Record<string, Rights> = {
         "recipient_id",
         "recipient_locale",
         "return_fee_millimes", // INV4 (0069): hand_back_parcel charges the fee the order announced
+        "sender_name", // BOR5 (0094): the list of failed pickups
         "sender_phone", // GH-38 SUI-03 (0057): the order has a sender to tell (no row when null)
         "service",
         "status",
         "total_millimes",
         "tracking_number",
+        "travel_fee_millimes", // BOR5 (0094): the fee the order announced
         "updated_at", // GH-293 (0046): the time of an order that has no `confirmed` event
       ],
       UPDATE: [
@@ -996,8 +1000,20 @@ const ORDER_WRITER: Record<string, Rights> = {
     },
   },
   // GH-230 (0049): the parcel queue reads the latest failure of a parcel.
+  // BOR5 (0094): decide_pickup_fee and cancel_order write a decision; append-only.
+  "core.pickup_fees": { t: ["INSERT", "SELECT"] },
   "core.mission_failures": {
-    c: { SELECT: ["id", "occurred_at", "parcel_id", "photo_id", "reason_code", "reason_note"] },
+    c: {
+      SELECT: [
+        "id",
+        "mission_id",
+        "occurred_at",
+        "parcel_id",
+        "photo_id",
+        "reason_code",
+        "reason_note",
+      ],
+    },
   },
   // GH-26 R1 (0028): declare_loss inserts, validate_loss sets the two validation columns; no other login touches the table.
   "core.loss_declarations": {
@@ -1107,7 +1123,9 @@ const ORDER_WRITER: Record<string, Rights> = {
     },
   },
   // INV3 (0067): the readers of the balance also read the invoices (R605: the fee part of an invoice's amount due), as themselves.
-  "gestion.invoices": { c: { SELECT: ["company_id", "customer_id", "due_millimes", "id"] } },
+  "gestion.invoices": {
+    c: { SELECT: ["company_id", "customer_id", "due_millimes", "id", "source_order_id"] },
+  },
   "gestion.invoice_lines": { c: { SELECT: ["invoice_id", "kind", "net_millimes", "parcel_id"] } },
   "core.status_events": {
     c: {
@@ -1178,6 +1196,7 @@ const ORDER_WRITER: Record<string, Rights> = {
         "mission_offer_seconds",
         "mission_refusals_alert",
         "return_fee_millimes", // INV4 (0069): the snapshot of the order and the hand-back
+        "travel_fee_millimes", // BOR5 (0094)
       ],
     },
   },
@@ -1337,6 +1356,9 @@ const INVOICE_WRITER: Record<string, Rights> = {
   // MER4 (0075): a payout takes the delivered parcels and writes their barcode on its statement.
   "core.parcels": { c: { SELECT: ["barcode", "id", "order_id", "position", "status"] } },
   "core.return_charges": { c: { SELECT: ["amount_millimes", "order_id", "parcel_id"] } },
+  // BOR5 (0094): the invoice of an order waits for the pending travel fees, then bills the charged ones.
+  "core.missions": { c: { SELECT: ["end_reason", "id", "kind", "order_id"] } },
+  "core.pickup_fees": { t: ["SELECT"] },
   // BOR3 (0091): the claim a credit note compensates.
   "core.tickets": {
     c: { SELECT: ["category", "first_closed_at", "id", "order_id", "ref", "status"] },

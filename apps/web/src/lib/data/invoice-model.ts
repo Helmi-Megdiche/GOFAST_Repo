@@ -36,7 +36,7 @@ export type InvoiceLine = {
   id: string;
   invoiceNumber: string;
   orderCode: string;
-  kind: "freight" | "returnFee" | "cancelFee";
+  kind: "freight" | "returnFee" | "cancelFee" | "travelFee";
   /** The parcel the line is about, null for a line of the whole order. */
   parcelIndex: number | null;
   service: ServiceCode;
@@ -44,6 +44,13 @@ export type InvoiceLine = {
   /** null: the rate is not decided ([TVA]). */
   vatRate: number | null;
 };
+
+const LINE_KINDS: readonly string[] = ["freight", "returnFee", "cancelFee", "travelFee"];
+
+/** The catalog key of a line's label. A kind this screen does not know is `other`, never the freight or the cancellation label. */
+export function invoiceLineLabelKey(kind: string): InvoiceLine["kind"] | "other" {
+  return LINE_KINDS.includes(kind) ? (kind as InvoiceLine["kind"]) : "other";
+}
 
 /** `credit_notes`. A proposal not yet issued has `number` and `issuedAt` null: the client never sees it (R803). */
 export type CreditNote = {

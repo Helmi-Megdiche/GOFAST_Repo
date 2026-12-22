@@ -15,6 +15,7 @@ import {
   PAY_PROOF,
   PAY_VALID,
   error,
+  detailOf,
   invoiceApi,
   note,
 } from "./invoices-fixtures";
@@ -792,4 +793,27 @@ test("ESP-05 DR25: a click on the A20 PDF link starts a download of that address
   const url = new URL(download.url());
   expect(url.pathname + url.search).toBe(`/v1/invoices/${INV_UNPAID}/pdf?lang=fr`);
   await expect(page.locator("main h1")).toContainText("FAC-2026-0000012");
+});
+
+test("T43 R505 R601 A20: a travel fee line has its own label, not the freight or the cancellation one", async ({
+  page,
+}) => {
+  const body = detailOf(INVOICES.find((i) => i.id === INV_UNPAID)!);
+  body.lines.push({
+    order_id: "7d1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0c03",
+    tracking_number: "FG-D7WS-3KCN",
+    kind: "travelFee",
+    parcel_index: null,
+    service: "express",
+    net_millimes: 5000,
+    vat_rate: null,
+  });
+  await signIn(page, invoiceApi(), "management");
+  // Registered last, so it answers before the fake API.
+  await page.route(`**/v1/invoices/${INV_UNPAID}`, (route) => route.fulfill({ json: body }));
+  await page.goto(`/fr/factures/${INV_UNPAID}`);
+  const row = page.getByRole("row", { name: /FG-D7WS-3KCN/ });
+  await expect(row).toContainText("Frais de déplacement");
+  await expect(row).not.toContainText("Livraison");
+  await expect(row).not.toContainText("annulation");
 });

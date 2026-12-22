@@ -165,6 +165,12 @@ test("R204_T01: a whole order, every amount from the API, no pin, one catalog re
   // Retry and return fees are the catalog's.
   await expect(main(page).getByText("5,300")).toBeVisible();
   await expect(main(page).getByText("Gratuit")).toBeVisible();
+  // T43 R505: the travel fee of a pickup the customer makes impossible, from the catalog.
+  const attempts = main(page).getByRole("region", {
+    name: "Si la collecte ou la livraison échoue",
+  });
+  await expect(attempts).toContainText("Collecte impossible à cause du client");
+  await expect(attempts).toContainText("5,200");
 
   await payAndAccept(page);
   await validate(page).click();
@@ -187,6 +193,20 @@ test("R204_T01: a whole order, every amount from the API, no pin, one catalog re
     sender.slot.start_at,
   ]);
   expect(api.state.unexpected).toEqual([]);
+});
+
+test("T43 R505 W15: a travel fee the catalog does not name shows the placeholder, never a guess", async ({
+  page,
+}) => {
+  const api = await fakeApi(page);
+  api.state.catalog.extras = api.state.catalog.extras.filter((e) => e.code !== "failedPickup");
+  await start(page);
+  await toReview(page);
+  const attempts = main(page).getByRole("region", {
+    name: "Si la collecte ou la livraison échoue",
+  });
+  await expect(attempts.getByText("[TARIF]")).toBeVisible();
+  await expect(attempts).toContainText("5,300");
 });
 
 test("W14: going back and forth asks no new quote", async ({ page }) => {
