@@ -2132,7 +2132,7 @@ export interface paths {
         };
         /**
          * The orders report for a period (screen A29)
-         * @description BO-17, DR32, T31. Volumes by state, offer, zone and customer of the orders created in the period, read in one consistent read. The days are days in Africa/Tunis, both included. Addition to the cahier (its table has no report route). The CSV of the screen is made from this answer, so the file always has the figures shown. The other reports of A29 (success and failures, drivers, delays, customers, satisfaction) and the PDF are L2. PROVISIONAL (BOR9, the cahier sets none of these): an order belongs to the day it was created; a period of at most 366 days; the first 100 customers by name and the others together. Refusals: 400 VALIDATION_FAILED on a missing or bad `from` or `to`, `to` before `from` (`invalid` on `to`), or more than 366 days (`tooLong` on `to`).
+         * @description BO-17, DR32, T31. Volumes by state, offer, zone and customer of the orders created in the period, read in one consistent read. The days are days in Africa/Tunis, both included. Addition to the cahier (its table has no report route). The CSV of the screen is made from this answer, so the file always has the figures shown. The other reports of A29 (success and failures, drivers, delays, customers, satisfaction), Excel and the PDF are L2. Logistics gets the customer names too: DR32 gives it the report and DR03 already shows it the sender of each order; the customer record (DR12) stays closed to it. PROVISIONAL (BOR9, the cahier sets none of these): an order belongs to the day it was created; a period of at most 366 days; the 100 customers with the most orders are named, the others are counted together. Refusals: 400 VALIDATION_FAILED on a missing or bad `from` or `to`, `to` before `from` (`invalid` on `to`), or more than 366 days (`tooLong` on `to`).
          */
         get: operations["getOrdersReport"];
         put?: never;
@@ -4950,13 +4950,13 @@ export interface components {
             slot: components["schemas"]["TimeWindow"];
         };
         OrdersReport: {
-            /** @description The 100 customers with the most orders, most first, then by name. With `other_customers` it sums to `total`. */
+            /** @description The 100 customers with the most orders, most first, then by name (no name last), then by id. With `other_customers` it sums to `total`. */
             by_customer: components["schemas"]["OrdersReportCustomer"][];
             /** @description Every offer, in the order of `ServiceCode`, zero included. Sums to `total`. */
             by_service: components["schemas"]["OrdersReportService"][];
             /** @description Every order state, in the order of `OrderStatus`, zero included. Sums to `total`. */
             by_status: components["schemas"]["OrdersReportStatus"][];
-            /** @description The zones with at least one order, most pickups first, then most deliveries, then by name. */
+            /** @description The zones with at least one order, most pickups first, then most deliveries, then by French name (no zone last), then by id. */
             by_zone: components["schemas"]["OrdersReportZone"][];
             /**
              * Format: date

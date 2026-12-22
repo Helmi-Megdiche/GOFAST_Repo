@@ -95,11 +95,11 @@ OrdersReport:
       maxItems: 3
       items: { $ref: "#/OrdersReportService" }
     by_zone:
-      description: The zones with at least one order, most pickups first, then most deliveries, then by name.
+      description: The zones with at least one order, most pickups first, then most deliveries, then by French name (no zone last), then by id.
       type: array
       items: { $ref: "#/OrdersReportZone" }
     by_customer:
-      description: The 100 customers with the most orders, most first, then by name. With `other_customers` it sums to `total`.
+      description: The 100 customers with the most orders, most first, then by name (no name last), then by id. With `other_customers` it sums to `total`.
       type: array
       maxItems: 100
       items: { $ref: "#/OrdersReportCustomer" }
