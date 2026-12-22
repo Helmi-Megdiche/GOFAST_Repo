@@ -62,7 +62,11 @@ export type ReportRow = { key: string; label: string; orders: number; share: str
 export type CustomerRow = ReportRow & { kind: CustomerKind | null };
 
 // Arabic keeps Latin digits, as the rest of the app does.
-const NUMBER_LOCALE: Record<Locale, string> = { fr: "fr-TN", en: "en-GB", ar: "ar-TN-u-nu-latn" };
+export const NUMBER_LOCALE: Record<Locale, string> = {
+  fr: "fr-TN",
+  en: "en-GB",
+  ar: "ar-TN-u-nu-latn",
+};
 
 /** A count as the screen writes it (grouped). */
 export const formatCount = (count: number, locale: Locale): string =>

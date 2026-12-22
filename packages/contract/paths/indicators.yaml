@@ -17,8 +17,8 @@ get:
     - name: month
       in: query
       required: true
-      description: The month, `YYYY-MM` in Africa/Tunis. The running month gives its figures so far.
-      schema: { $ref: "../schemas/indicators.yaml#/IndicatorMonth" }
+      description: The month, `YYYY-MM` in Africa/Tunis, from 2000-01. The running month gives its figures so far.
+      schema: { type: string, pattern: "^20[0-9]{2}-(0[1-9]|1[0-2])$" }
   responses:
     "200":
       description: The indicators. A month with nothing gives zeros.
