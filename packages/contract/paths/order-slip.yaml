@@ -1,0 +1,40 @@
+get:
+  operationId: getOrderSlip
+  summary: Download the order slip as a PDF
+  description: >-
+    CLX1 (CMD-06 "bon de commande PDF"; W16 and C03, the "Bon de commande" button). Addition to the cahier (its route table names no slip
+    route). Same roles and scope as `getOrder`: an order of another account answers 404 like an unknown one (regles.md:153). The file is made
+    on each call from the order as it is now, never stored: a slip downloaded after an edit (BO-04) shows the new values, and the slip of a
+    canceled order says so.
+    It holds the tracking number, the date, the state, the sender and the recipient (name, phone, address), the offer, the pickup window, the
+    parcels, the price line by line (R204), the total, the payment mode, and the cash on delivery when there is one (never part of the
+    total, R708). It is not an invoice and says so. A name, phone or address erased with the account (R105) is left out. `lang` picks the
+    language of the labels (R901, French by default); Arabic is written right to left, and numbers, amounts and codes stay left to right.
+    PROVISIONAL (the cahier gives no layout): one A4 page, laid out like the invoice (INV7); available in every state of the order;
+    file name `<tracking number>.pdf`.
+  tags: [orders]
+  x-roles: [individual, merchant, agent, operations, admin, logistics, customer_service]
+  x-replay: none
+  x-cahier: addition
+  parameters:
+    - $ref: "../parameters.yaml#/OrderId"
+    - $ref: "../parameters.yaml#/DocumentLang"
+  responses:
+    "200":
+      description: >-
+        The PDF. `Content-Disposition: attachment; filename="<tracking number>.pdf"`, `Cache-Control: no-store`.
+      headers:
+        Content-Disposition:
+          description: The file name, `<tracking number>.pdf`.
+          schema: { type: string }
+        Cache-Control:
+          description: Always `no-store`.
+          schema: { type: string, const: no-store }
+      content:
+        application/pdf:
+          schema: { type: string, format: binary }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }
