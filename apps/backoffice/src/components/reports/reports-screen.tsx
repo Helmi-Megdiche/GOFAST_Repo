@@ -1,0 +1,124 @@
+"use client";
+
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useSearchParams } from "next/navigation";
+import { useTranslations } from "next-intl";
+import { Button, Card, Field, Input, PageHeader } from "@fastgo/ui";
+import { usePathname, useRouter } from "@/i18n/navigation";
+import { todayTunis } from "@/lib/dates";
+import { fetchOrdersReport, type OrdersReportAnswer } from "@/lib/orders-report";
+import { PERIOD_MAX_DAYS, currentMonthPeriod, periodFault, type PeriodFault } from "@/lib/period";
+import { ForbiddenPage, Loading, ReadError } from "../orders/read-states";
+import { useRead } from "../orders/use-read";
+import { ReportView } from "./report-view";
+
+/** A29 (BO-17, DR32, T31): the orders report. The period lives in the address; the figures are those of one read. */
+export function ReportsScreen() {
+  const t = useTranslations("backoffice.reports");
+  const nav = useTranslations("backoffice.nav.items");
+  const params = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
+  const [today] = useState(() => todayTunis());
+  const defaults = currentMonthPeriod(today);
+  const from = params.get("from") ?? defaults.from;
+  const to = params.get("to") ?? defaults.to;
+  const urlFault = periodFault(from, to);
+  const key = `${from}:${to}`;
+  const { answer, reload } = useRead<OrdersReportAnswer>(
+    (client) =>
+      urlFault
+        ? Promise.resolve({ status: "period", problem: urlFault.problem })
+        : fetchOrdersReport(client, from, to),
+    `report:${key}`,
+  );
+  const readFault: PeriodFault | null =
+    urlFault ?? (answer?.status === "period" ? { field: "to", problem: answer.problem } : null);
+
+  // The fields as typed. `fault` undefined follows the address and the API; null is cleared by an edit.
+  const [draft, setDraft] = useState<{
+    key: string;
+    from: string;
+    to: string;
+    fault?: PeriodFault | null;
+  }>({ key, from, to });
+  // The address moved (back, a link): the fields follow it.
+  if (draft.key !== key) setDraft({ key, from, to });
+  const fault = draft.fault === undefined ? readFault : draft.fault;
+
+  const fromField = useRef<HTMLInputElement>(null);
+  const toField = useRef<HTMLInputElement>(null);
+  const focus = (field: PeriodFault["field"]) =>
+    (field === "from" ? fromField : toField).current?.focus();
+  useEffect(() => {
+    if (readFault) focus(readFault.field);
+    // Only when the fault itself changes, not at each render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, readFault?.field, readFault?.problem]);
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    const bad = periodFault(draft.from, draft.to);
+    if (bad) {
+      setDraft({ ...draft, fault: bad });
+      focus(bad.field);
+      return;
+    }
+    setDraft({ key, from: draft.from, to: draft.to });
+    if (draft.from === from && draft.to === to) reload();
+    else
+      router.push(`${pathname}?${new URLSearchParams({ from: draft.from, to: draft.to })}`, {
+        scroll: false,
+      });
+  };
+  const errorOf = (field: PeriodFault["field"]) =>
+    fault?.field === field
+      ? t(`period.errors.${fault.problem}`, { max: PERIOD_MAX_DAYS })
+      : undefined;
+
+  if (answer?.status === "forbidden") return <ForbiddenPage />;
+  return (
+    <>
+      <PageHeader title={nav("rapports")} />
+      <section aria-labelledby="orders-report-title" className="flex min-w-0 flex-col gap-4">
+        <div className="flex flex-col gap-1">
+          <h2 id="orders-report-title" className="text-h4">
+            {t("orders.title")}
+          </h2>
+          <p className="text-sm text-muted">{t("orders.subtitle")}</p>
+        </div>
+        <Card>
+          <form noValidate onSubmit={submit} className="flex flex-wrap items-start gap-3">
+            {(["from", "to"] as const).map((end) => (
+              <Field
+                key={end}
+                label={t(`period.${end}`)}
+                error={errorOf(end)}
+                className="w-full sm:w-56"
+              >
+                <Input
+                  ref={end === "from" ? fromField : toField}
+                  type="date"
+                  dir="ltr"
+                  value={draft[end]}
+                  onChange={(e) => setDraft({ ...draft, [end]: e.target.value, fault: null })}
+                />
+              </Field>
+            ))}
+            {/* The top margin is the height of a field label, so the button lines up with the inputs. */}
+            <Button type="submit" className="w-full sm:mt-[1.4rem] sm:w-auto">
+              {t("period.show")}
+            </Button>
+          </form>
+        </Card>
+        {urlFault || answer?.status === "period" ? null : answer === null ? (
+          <Loading>{t("loading")}</Loading>
+        ) : answer.status !== "ok" ? (
+          <ReadError message={t("error")} retry={t("retry")} onRetry={reload} />
+        ) : (
+          <ReportView key={answer.report.generated_at} report={answer.report} />
+        )}
+      </section>
+    </>
+  );
+}

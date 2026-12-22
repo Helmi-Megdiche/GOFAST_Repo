@@ -113,6 +113,10 @@ export const PROVISIONAL = {
   recipientLinkDays: 30,
   /** ADM7 (DR35), PROVISIONAL (team choice): the longest period the audit filters are computed over, in days, like the accounting export. */
   auditFiltersMaxDays: 366,
+  /** BOR9 (A29), PROVISIONAL (team choice): the longest period of one orders report, in days, both ends included. */
+  reportMaxPeriodDays: 366,
+  /** BOR9 (A29), PROVISIONAL (team choice): the customers listed by name in the orders report; the others are counted together. */
+  reportCustomers: 100,
   /** Session cookie name. */
   cookieName: "session",
 } as const;

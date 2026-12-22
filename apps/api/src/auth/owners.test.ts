@@ -219,6 +219,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "getOrderImport",
       "getOrderProofs",
       "getOrderSlip",
+      "getOrdersReport",
       "getParcelLabels",
       "getPaymentProof",
       "getPhoto",

@@ -194,7 +194,7 @@ export type Deps = {
 /** `accountId` is set when the caller is signed in: it is then counted by account, not by address (GH-161 point 5). */
 export type Ctx = { ip: string; requestId: string; accountId?: string; actor?: Actor };
 
-const SERVICES: ServiceCode[] = ["express", "standard", "scheduled"];
+export const SERVICES: ServiceCode[] = ["express", "standard", "scheduled"];
 const PARCEL_TYPES: ParcelTypeCode[] = ["document", "small", "medium", "large"];
 const secs = (ms: number) => Math.max(1, Math.ceil(ms / 1000));
 

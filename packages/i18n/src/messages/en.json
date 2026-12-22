@@ -4655,6 +4655,72 @@
         "busy": "The request is still running. Try again in a moment.",
         "unavailable": "The service is not responding. Try again."
       }
+    },
+    "reports": {
+      "orders": {
+        "title": "Orders",
+        "subtitle": "Volumes by status, offer, zone and customer"
+      },
+      "period": {
+        "from": "From",
+        "to": "To",
+        "show": "Show",
+        "errors": {
+          "badDate": "Choose two valid dates.",
+          "order": "The end date must be on or after the start date.",
+          "tooLong": "The period cannot be longer than {max} days."
+        }
+      },
+      "heading": "From <start></start> to <end></end>",
+      "readAt": "Figures read on <time></time>",
+      "loading": "Loading the report…",
+      "error": "The report could not be loaded.",
+      "retry": "Try again",
+      "export": "Export as CSV",
+      "total": "Orders in the period",
+      "empty": "No order in this period.",
+      "cards": {
+        "status": "By status",
+        "service": "By offer",
+        "zone": "By zone",
+        "customer": "By customer"
+      },
+      "columns": {
+        "status": "Status",
+        "service": "Offer",
+        "zone": "Zone",
+        "customer": "Customer",
+        "orders": "Orders",
+        "share": "Share",
+        "pickups": "Pickups",
+        "deliveries": "Deliveries"
+      },
+      "legend": "Legend",
+      "kinds": {
+        "company": "Company",
+        "person": "Individual"
+      },
+      "noZone": "Zone not recorded",
+      "others": "Other customers ({count})",
+      "showAll": "Show all",
+      "csv": {
+        "headers": {
+          "from": "From",
+          "to": "To",
+          "group": "Group",
+          "line": "Line",
+          "orders": "Orders",
+          "share": "Share"
+        },
+        "groups": {
+          "total": "Total",
+          "status": "status",
+          "service": "offer",
+          "pickup": "pickup zone",
+          "delivery": "delivery zone",
+          "customer": "customer"
+        }
+      }
     }
   },
   "driverApp": {
