@@ -9,7 +9,8 @@
 
 -- The fingerprint: SHA-256 of the row's values, each quoted as an SQL literal, so a NULL differs from an empty text (RV-23) and no value
 -- can pass for two. `at` goes in as epoch microseconds: no session setting (TimeZone, DateStyle) changes the result. An infinite time has
--- no epoch and goes in as its text. It must answer for any value the columns can hold: a forged entry has to show, not stop the check.
+-- no epoch and goes in as its text. A forged entry has to show, not stop the check: only one text of over
+-- 500 MB, which no honest entry holds, makes it fail, and then with an error, never as `intact`.
 create function gestion.audit_fingerprint(
   p_id uuid, p_at timestamptz, p_actor_id uuid, p_actor_role text, p_action text, p_entity text, p_entity_id text, p_details jsonb,
   p_request_id text
