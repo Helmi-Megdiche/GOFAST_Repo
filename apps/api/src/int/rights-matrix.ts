@@ -314,8 +314,18 @@ export const ROWS: Row[] = [
   {
     id: "DR34",
     letters: { Dir: "D", Adm: "A" },
-    operations: [],
-    blockedBy: `change a ceiling, a rate or an accounting right: ${BO}`,
+    // ADM3 (CC3): admin asks (A), management approves (D), never the person who asked. Both read the settings and the requests.
+    operations: [
+      write("createSettingChange", ["A"]),
+      write("approveSettingChange", ["D"]),
+      read("listSettings"),
+      read("listSettingChanges"),
+    ],
+    missing: {
+      what: "change the VAT or stamp rate, or an accounting right",
+      blockedBy:
+        "the accountant's written answer (reponses-gofast.md) and the accounts and roles (ADM5)",
+    },
   },
   {
     id: "DR35",
