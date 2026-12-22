@@ -1,5 +1,6 @@
 import type { OrdersPort } from "../data/ports";
 import { phoneProofFor } from "../order/phone-proof";
+import { codeOfKey } from "../order/placed-here";
 import type { OrderRequest } from "../order/request";
 import type { createApiClient } from "./client";
 import { AuthRequiredError, ServerError, mapOrderFailure } from "./errors";
@@ -44,9 +45,10 @@ export function createApiOrders(client: ReturnType<typeof createApiClient>): Ord
       throw new ServerError(failure.traceId);
     },
 
-    // No lookup route: a lost answer is settled by replaying the POST with the same key and bytes.
-    async findOrderByKey() {
-      return null;
+    // No lookup route: a lost answer is settled by replaying the POST with the same key and bytes. Only an
+    // order this browser saw placed (another tab) is known by its key.
+    async findOrderByKey(key) {
+      return codeOfKey(key);
     },
 
     ...createApiOrdersRead(client),

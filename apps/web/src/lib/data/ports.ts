@@ -96,7 +96,7 @@ export interface OrdersPort {
     body?: string,
     asGuest?: boolean,
   ): Promise<CreateOrderResult>;
-  /** Mock: the lookup by key. Api: always null (there is no route; a replay settles it). */
+  /** Mock: the lookup by key. Api: only what this browser saw placed (there is no route; a replay settles it). */
   findOrderByKey(key: string): Promise<string | null>;
   /** How long the server remembers a key; null when it never forgets (mock). */
   readonly keyLifetimeMs: number | null;

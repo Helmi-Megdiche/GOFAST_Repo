@@ -536,6 +536,31 @@ test("R202: a session this device forgot, then found again: the retry is still t
   for (const { cookie } of sent) expect(cookie).toContain("fake_session");
 });
 
+test("R202: another tab retried the lost order: this tab's retry shows that order, no second one", async ({
+  page,
+}) => {
+  const api = await fakeApi(page);
+  api.state.orders.push({ status: 500, body: apiError(500) });
+  await review(page);
+  await validate(page).click();
+  await expect(page.getByRole("button", { name: RETRY })).toBeVisible();
+
+  const other = await page.context().newPage();
+  const otherApi = await fakeApi(other);
+  await other.clock.install({ time: MORNING });
+  await other.goto("/fr/commander/verification");
+  await other.getByRole("button", { name: RETRY }).click();
+  await created(other, otherApi);
+
+  await page.getByRole("button", { name: RETRY }).click();
+  await created(page, api);
+  await expect(card(page).getByText(NUMBER)).toBeVisible();
+  expect(api.calls("POST /v1/orders")).toHaveLength(1);
+  expect(otherApi.calls("POST /v1/orders").map((c) => c.key)).toEqual(
+    api.calls("POST /v1/orders").map((c) => c.key),
+  );
+});
+
 test("R202: the session ends before the retry: sign-in, then the same key and bytes", async ({
   page,
 }) => {

@@ -317,7 +317,9 @@ function Review({
       goToSignIn();
       return;
     }
-    if (result.status === "changed") {
+    // Only a refusal can free the key. The account could not be read: the retry stays offered.
+    if (result.status === "unavailable") return;
+    if (result.status !== "refused") {
       reload();
       return;
     }
@@ -329,17 +331,14 @@ function Review({
       return;
     }
     // The verified code ran out while the answer was missing: a new code, then the new key is sent.
-    if (result.status === "refused" && result.error === "phoneNotVerified") {
+    if (result.error === "phoneNotVerified") {
       askForCode();
       return;
     }
     reload(); // the draft now has a new key and no pending answer
     // A guest's retry after a sign-in: "sign in" is already done, the next click sends as the account.
-    const signedInSince =
-      result.status === "refused" && result.error === "accountExists" && getSession();
-    setProblem(
-      result.status === "refused" && !signedInSince ? { kind: "error", code: result.error } : null,
-    );
+    const signedInSince = result.error === "accountExists" && getSession() !== null;
+    setProblem(signedInSince ? null : { kind: "error", code: result.error });
   }
 
   const editLink = (target: StepId, section: string) =>

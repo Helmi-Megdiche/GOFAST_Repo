@@ -7,7 +7,7 @@ import type { OrderError } from "../data/orders";
 import { now } from "./clock";
 import { clearDraft, isDraftLocked, loadDraft, saveDraft, type OrderDraft } from "./draft";
 import { forgetPhoneProof } from "./phone-proof";
-import { rememberPlaced } from "./placed-here";
+import { rememberKey, rememberPlaced } from "./placed-here";
 import { quoteDesk } from "./quotes";
 import { buildOrderRequest, fingerprint } from "./request";
 
@@ -31,6 +31,7 @@ export type SubmitResult =
 async function existingOrder(idempotencyKey: string): Promise<SubmitResult | null> {
   const code = await ordersPort().findOrderByKey(idempotencyKey);
   if (!code) return null;
+  if (ordersPort().kind === "api" && !hasSessionCopy()) rememberPlaced(code);
   clearDraft(idempotencyKey);
   return { status: "created", code };
 }
@@ -149,6 +150,7 @@ export async function submitOrder(draft: OrderDraft): Promise<SubmitResult> {
     consumeVerification({ channel: "sms", value: request.sender.phone });
     forgetPhoneProof();
     clearDraft();
+    if (port.kind === "api") rememberKey(draft.idempotencyKey, result.code);
     if (asGuest) rememberPlaced(result.code);
     if (port.kind === "api" && !hasSessionCopy()) await openGuestSession(result.code);
     return { status: "created", code: result.code };
@@ -212,9 +214,10 @@ export async function resolveLostSubmit(
   // verified phone that no longer counts) is not undone by the tab's older copy.
   const stored = loadDraft();
   const base = stored && stored.idempotencyKey === draft.idempotencyKey ? stored : draft;
-  // RV-39 (api): an attempt still waiting for its answer has no proof either way.
-  if (base === stored && stored.pendingSubmit && ordersPort().kind === "api") {
-    return { draft: stored };
+  // RV-39 (api): an attempt still waiting for its answer has no proof either way, and one cleared or
+  // replaced in another tab is over: it never comes back under a new key.
+  if (ordersPort().kind === "api" && (base !== stored || stored.pendingSubmit)) {
+    return { draft: base };
   }
   return {
     draft: saveDraft({ ...base, idempotencyKey: crypto.randomUUID(), pendingSubmit: null }),

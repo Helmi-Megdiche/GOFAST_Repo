@@ -444,4 +444,20 @@ describe("a retry goes out as the sender of the first attempt (R202)", () => {
     expect(loadDraft()).toBeNull();
     expect(posts).toHaveLength(0);
   });
+
+  it("another tab placed the order: this tab finds it by its key, and never makes a new one", async () => {
+    const draft = await lose(null, null);
+    expect(await submitOrder(draft)).toEqual({ status: "created", code: CODE });
+    expect(await submitOrder(draft)).toEqual({ status: "created", code: CODE });
+    expect(posts).toHaveLength(2);
+  });
+
+  it("a draft cleared elsewhere with no known order is not saved again under a new key", async () => {
+    const draft = await lose(null, null);
+    clearDraft();
+    expect(await submitOrder(draft)).toEqual({ status: "incomplete" });
+    expect(await resolveLostSubmit(draft)).toEqual({ draft });
+    expect(loadDraft()).toBeNull();
+    expect(posts).toHaveLength(1);
+  });
 });
