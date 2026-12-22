@@ -1,6 +1,6 @@
 -- BOR4 (R210, T40): an alert when an order waits too long for its confirmation, sooner for Express. Numbered 0093: main's highest is 0092.
 --
--- * The two delays are settings (ADM3, request and approval), in minutes. PROVISIONAL: 15 for Express, 60 for every other service. Not
+-- * The two delays are settings (ADM3, request and approval), in minutes. Helmi, 22 Dec 2026: 15 for Express, 60 for every other service. Not
 --   nullable: R210 requires the alert.
 -- * Express is always strictly sooner: a CHECK on core.pricing_settings, a trigger that refuses the request that would break it (22023), and
 --   one that refuses an approval that has become wrong since the request (55000 `outdated`).
