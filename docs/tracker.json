@@ -823,7 +823,7 @@
    "group": "admin",
    "title": "Staff accounts and roles, with the hr role",
    "state": "done",
-   "prs": []
+   "prs": [411, 419]
   },
   {
    "id": "ADM6",
