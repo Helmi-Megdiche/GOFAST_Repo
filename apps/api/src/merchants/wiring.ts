@@ -5,9 +5,15 @@ import type { Redis } from "../auth/redis.ts";
 import type { Db } from "../db/index.ts";
 import { orderServices } from "../orders/wiring.ts";
 import { PROVISIONAL } from "../provisional.ts";
+import { CodBalanceController } from "./cod-balance.controller.ts";
+import { CodBalanceRepo } from "./cod-balance.repo.ts";
+import { CodBalanceService } from "./cod-balance.service.ts";
 import { CodPayoutsController } from "./cod-payouts.controller.ts";
 import { CodPayoutsRepo } from "./cod-payouts.repo.ts";
 import { CodPayoutsService } from "./cod-payouts.service.ts";
+import { CompaniesController } from "./companies.controller.ts";
+import { CompaniesRepo } from "./companies.repo.ts";
+import { CompaniesService } from "./companies.service.ts";
 import { ContractsController } from "./contracts.controller.ts";
 import { ContractsRepo } from "./contracts.repo.ts";
 import { ContractsService } from "./contracts.service.ts";
@@ -18,7 +24,7 @@ import { OrderImportsController } from "./import/imports.controller.ts";
 import { OrderImportsRepo } from "./import/imports.repo.ts";
 import { OrderImportsService } from "./import/imports.service.ts";
 
-/** What MER1, MER3, MER4 and MER5 add to the HTTP app: the contracts of the merchants (PRO-01, R104), their outstanding balance (PRO-05, R211), their weekly COD payouts (FIN-08) and the order import (PRO-02). */
+/** What MER1, MER3, MER4 and MER5 add to the HTTP app: the contracts of the merchants (PRO-01, R104), their outstanding balance (PRO-05, R211), their weekly COD payouts (FIN-08), the company and COD balance reads (MER9, BO-10) and the order import (PRO-02). */
 export function merchantsOptions(deps: {
   db: Db;
   now?: () => Date;
@@ -55,9 +61,19 @@ export function merchantsOptions(deps: {
       ContractsController,
       CreditController,
       CodPayoutsController,
+      CodBalanceController,
+      CompaniesController,
       ...(imports ? [OrderImportsController] : []),
     ],
     providers: [
+      {
+        provide: CompaniesService,
+        useValue: new CompaniesService({ port: new CompaniesRepo(deps.db) }),
+      },
+      {
+        provide: CodBalanceService,
+        useValue: new CodBalanceService({ port: new CodBalanceRepo(deps.db), now: deps.now }),
+      },
       {
         provide: CodPayoutsService,
         useValue: new CodPayoutsService({ port: new CodPayoutsRepo(deps.db), now: deps.now }),

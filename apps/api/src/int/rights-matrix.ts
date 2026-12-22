@@ -174,8 +174,8 @@ export const ROWS: Row[] = [
   {
     id: "DR12",
     letters: { Dir: "V", Ops: "V", Agt: "V", SC: "V", Cpt: "V", Adm: "V" },
-    operations: [],
-    blockedBy: `see a customer: ${BO}`,
+    // MER9: a merchant company only; the full client page (addresses, history, suspension) is BO-10.
+    operations: [read("listCompanies"), read("getCompany")],
   },
   {
     id: "DR13",
@@ -284,6 +284,7 @@ export const ROWS: Row[] = [
     operations: [
       read("listCodPayouts"),
       read("getCodPayout"),
+      read("getCodBalance"),
       write("createCodPayout"),
       write("transferCodPayout"),
     ],
