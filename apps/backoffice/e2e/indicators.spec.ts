@@ -169,6 +169,23 @@ test("GES-04: a month before at 0 shows its figure, no percentage", async ({ pag
   await expect(main(page)).not.toContainText(/%|Infinity|NaN/);
 });
 
+test("GES-04: a month with no credit note shows a plain 0", async ({ page }) => {
+  await signIn(page, "accountant", (month) => ({
+    status: 200,
+    body: indicators(month, {
+      revenue: {
+        total_millimes: 100_000,
+        order_invoices_millimes: 100_000,
+        monthly_billing_millimes: 0,
+        credit_notes_millimes: 0,
+      },
+    }),
+  }));
+  await page.goto("/fr/direction?month=2026-11");
+  await loaded(page);
+  expect(await line(page, "Chiffre d'affaires", "Avoirs, en moins")).toBe("0,000 TND");
+});
+
 test("GES-04: a month whose credit notes pass its billing has a revenue below 0", async ({
   page,
 }) => {

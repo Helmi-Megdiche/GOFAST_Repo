@@ -8925,8 +8925,8 @@ export interface operations {
     getIndicators: {
         parameters: {
             query: {
-                /** @description The month, `YYYY-MM` in Africa/Tunis. The running month gives its figures so far. */
-                month: components["schemas"]["IndicatorMonth"];
+                /** @description The month, `YYYY-MM` in Africa/Tunis, from 2000-01. The running month gives its figures so far. */
+                month: string;
             };
             header?: never;
             path?: never;
