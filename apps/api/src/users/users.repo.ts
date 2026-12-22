@@ -73,16 +73,20 @@ const change = (r: Raw): RoleChange => ({
   opens_account: r.opens_account as boolean,
   status: r.status as RoleChange["status"],
   requested_by: r.requested_by as string,
+  requested_by_name: r.requested_by_name as string | null,
   requested_at: iso(r.requested_at)!,
   approved_by: (r.approved_by as string | null) ?? null,
+  approved_by_name: (r.approved_by_name as string | null) ?? null,
   approved_at: iso(r.approved_at),
 });
 
 const CHANGE_COLUMNS = sql`c.id, c.account_id, a.full_name as user_name, a.email as user_email, c.role_before, c.role_after, c.opens_account,
   c.status,
-  c.requested_by, c.requested_at, c.approved_by, c.approved_at,
+  c.requested_by, rq.full_name as requested_by_name, c.requested_at, c.approved_by, ap.full_name as approved_by_name, c.approved_at,
   to_char(c.requested_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as cursor_at`;
-const CHANGE_FROM = sql`gestion.role_changes c join core.accounts a on a.id = c.account_id`;
+// The names are those of the accounts today. Who reads a request (admin, management) reads every account (RLS of 0001).
+const CHANGE_FROM = sql`gestion.role_changes c join core.accounts a on a.id = c.account_id
+  left join core.accounts rq on rq.id = c.requested_by left join core.accounts ap on ap.id = c.approved_by`;
 
 /** The staff rows of the definer (admin only) with their pending request (RLS), in the shape of the contract. */
 async function users(
@@ -99,10 +103,11 @@ async function users(
     await tx.execute(sql`
       select u.*, to_char(u.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as user_cursor,
              c.id as change_id, c.role_before, c.role_after, c.opens_account,
-             c.status as change_status, c.requested_by, c.requested_at
+             c.status as change_status, c.requested_by, rq.full_name as requested_by_name, c.requested_at
         from core.staff_user_rows(${q.id ?? null}::uuid, ${textArray(q.role)}, ${textArray(q.status)},
                ${q.after?.at ?? null}::timestamptz, ${q.after?.id ?? null}::uuid, ${q.limit}::integer) u
         left join gestion.role_changes c on c.account_id = u.id and c.status = 'pending'
+        left join core.accounts rq on rq.id = c.requested_by
        order by u.created_at, u.id`)
   ).rows as Raw[];
   return rows.map((r) => ({

@@ -836,9 +836,8 @@
    "id": "ADM7",
    "group": "admin",
    "title": "Back office: users and audit log screens",
-   "state": "todo",
-   "prs": [],
-   "note": "Includes screen A31 (staff accounts) and the invitation page of the back office; the ADM5 API is ready"
+   "state": "done",
+   "prs": [422]
   },
   {
    "id": "ADM8",

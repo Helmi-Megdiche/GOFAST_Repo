@@ -111,6 +111,8 @@ export const PROVISIONAL = {
    * (the link closes 24 h after the end of the delivery) is enforced by `core.recipient_link` whatever this says.
    */
   recipientLinkDays: 30,
+  /** ADM7 (DR35), PROVISIONAL (team choice): the longest period the audit filters are computed over, in days, like the accounting export. */
+  auditFiltersMaxDays: 366,
   /** Session cookie name. */
   cookieName: "session",
 } as const;

@@ -232,6 +232,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "issueInvoiceDraft",
       "listAddresses",
       "listAuditEvents",
+      "listAuditFilters",
       "listCashSessions",
       "listCodPayouts",
       "listCompanies",

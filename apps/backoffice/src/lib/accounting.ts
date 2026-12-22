@@ -1,5 +1,6 @@
 import type { components } from "@fastgo/contract";
 import type { ApiClient } from "./api";
+import { dayNumber } from "./dates";
 
 // FIN-09 (INV6): the accountant export of A24, one CSV per kind of record for a period.
 
@@ -15,14 +16,6 @@ export const EXPORT_KINDS = [
 export const ACCOUNTING_EXPORT_MAX_DAYS = 366;
 
 export type PeriodProblem = "badDate" | "order" | "tooLong";
-
-/** A real calendar date (YYYY-MM-DD) as a day number, else null. */
-function dayNumber(date: string): number | null {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
-  const parsed = new Date(`${date}T00:00:00Z`);
-  if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== date) return null;
-  return parsed.getTime() / 86_400_000;
-}
 
 /** Checked before any call; the API checks again. */
 export function periodProblem(from: string, to: string): PeriodProblem | null {

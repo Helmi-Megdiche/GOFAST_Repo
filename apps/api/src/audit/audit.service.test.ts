@@ -23,6 +23,7 @@ const make = (over: Partial<AuditPort> = {}) => {
   const port: AuditPort = {
     list: vi.fn(async () => ({ items: [], next_cursor: null })),
     check: vi.fn(async () => CHECK),
+    filters: vi.fn(async () => ({ actors: [], actions: [], entities: [] })),
     ...over,
   };
   return { port, service: new AuditService({ port }) };
@@ -78,5 +79,34 @@ describe("DR35 R805 the audit service", () => {
       head: CHECK.head,
       checked_at: CHECK.checkedAt,
     });
+  });
+});
+
+describe("DR35 ADM7 the choices of the filters", () => {
+  it.each<[string, string, string, string]>([
+    ["0000-01-01", "2026-03-10", "from", "invalid"],
+    ["2026-03-10", "2026-02-30", "to", "invalid"],
+    ["2026-03-10", "2026-03-09", "to", "invalid"],
+    ["2026-01-01", "2027-01-02", "to", "tooLong"],
+  ])("DR35: %s to %s is refused on `%s` (%s) before any read", async (from, to, name, reason) => {
+    const { port, service } = make();
+    await expect(service.filters(actor, { from, to })).rejects.toMatchObject({
+      code: "VALIDATION_FAILED",
+      fields: [{ name, reason }],
+    });
+    expect(port.filters).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["2026-03-10", "2026-03-10"],
+    ["2026-01-01", "2027-01-01"],
+  ])("DR35: %s to %s (at most 366 days) is read", async (from, to) => {
+    const { port, service } = make();
+    await expect(service.filters(actor, { from, to })).resolves.toEqual({
+      actors: [],
+      actions: [],
+      entities: [],
+    });
+    expect(port.filters).toHaveBeenCalledWith(actor, { from, to });
   });
 });

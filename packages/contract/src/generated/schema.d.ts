@@ -73,7 +73,7 @@ export interface paths {
         };
         /**
          * List what the audit log can be filtered by
-         * @description ADM7 (DR35, screen A32, filters "Utilisateur" and "Type"). The staff accounts, drivers included (`kind` staff today), that did something in the period, by name then id, a null name last, and the codes of the actions and of the kinds of item found there, each one once, in alphabetical order. Customers and merchants are not listed; `actor_id` of `listAuditEvents` still accepts them. Management reads the log but not the accounts (DR33), so the names come from here. The period is at most 366 days: a longer one is a 400 (`tooLong` on `to`). The cahier names no route for it: the route is an addition and its roles are the row DR35.
+         * @description ADM7 (DR35, screen A32, filters "Utilisateur" and "Type"). The staff accounts, drivers included (`kind` staff today), that did something in the period, by name then id, a null name last, and the codes of the actions and of the kinds of item found there, each one once, in alphabetical order. Customers and merchants are not listed; `actor_id` of `listAuditEvents` still accepts them. Management reads the log but not the accounts (DR33), so the names come from here. The period is at most 366 days (PROVISIONAL, a team value as in the accountant export): a longer one is a 400 (`tooLong` on `to`). The cahier names no route for it: the route is an addition and its roles are the row DR35.
          */
         get: operations["listAuditFilters"];
         put?: never;
@@ -2847,7 +2847,7 @@ export interface components {
              * @description The account that did it. Null when the platform did it, or when nobody was signed in.
              */
             actor_id: string | null;
-            /** @description The name of that account today. Null without an actor, or once the account is closed (R105). */
+            /** @description The name of that account today, kept when the access is taken away. Null without an actor, or once the identity is erased (R105). */
             actor_name: string | null;
             /** @description The role of the actor at the time of the action. */
             actor_role: string | null;
@@ -5467,7 +5467,7 @@ export interface components {
              */
             approved_by: string | null;
             /** @description The name of that account today. Null unless `approved`, or once the identity is erased (R105). */
-            approved_by_name?: string | null;
+            approved_by_name: string | null;
             id: components["schemas"]["ResourceId"];
             /** @description True when the approval also gives access to a new or a disabled account, so the approver sees it. Always true with a null `role_before`. */
             opens_account: boolean;
@@ -5476,7 +5476,7 @@ export interface components {
             /** @description The admin account that asked (DR34). */
             requested_by: components["schemas"]["ResourceId"];
             /** @description The name of that account today, so the approver sees who asks; kept when the access is taken away. Null only once the identity is erased (R105). */
-            requested_by_name?: string | null;
+            requested_by_name: string | null;
             role_after: components["schemas"]["StaffRole"];
             /** @description The role held when the change was asked for. Null for a new or a disabled account, which holds no right. */
             role_before: components["schemas"]["StaffRole"] | null;

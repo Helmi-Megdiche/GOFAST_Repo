@@ -25,7 +25,7 @@ AuditEvent:
       description: The account that did it. Null when the platform did it, or when nobody was signed in.
     actor_name:
       type: [string, "null"]
-      description: The name of that account today. Null without an actor, or once the account is closed (R105).
+      description: The name of that account today, kept when the access is taken away. Null without an actor, or once the identity is erased (R105).
     actor_role:
       type: [string, "null"]
       description: The role of the actor at the time of the action.

@@ -539,7 +539,11 @@ describe("DR35 who reads the audit log", () => {
       ? (member ??= (await codMerchant(testDb, { name: "Audit Boutique" })).member)
       : account(testDb, role);
   it("DR35: management and admin read it and check it; every other role is 403, no session 401", async () => {
-    for (const url of ["/v1/audit-events", "/v1/audit-events/integrity"]) {
+    for (const url of [
+      "/v1/audit-events",
+      "/v1/audit-events/integrity",
+      "/v1/audit-events/filters?from=2026-04-01&to=2026-04-30",
+    ]) {
       for (const role of ["management", "admin"])
         expect(
           (await get(url, await signIn(await account(testDb, role), role))).statusCode,
@@ -790,5 +794,99 @@ describe("R805 reading the log", () => {
       await edit("test.action", true);
     }
     expect((await page("entity=shown")).items[0]!.intact).toBe(true);
+  });
+});
+
+describe("DR35 ADM7 the choices of the filters", () => {
+  const filters = async (query: string) => {
+    const r = await get(`/v1/audit-events/filters?${query}`);
+    expect(r.statusCode, r.body).toBe(200);
+    return r.json() as {
+      actors: { id: string; name: string | null }[];
+      actions: string[];
+      entities: string[];
+    };
+  };
+  // A disabled or erased account is `closed`; taking the access away keeps the name, the erasure (R105) removes it.
+  const named = async (role: string, name: string | null, closed = false) => {
+    const id = await account(testDb, role);
+    await q(
+      "update core.accounts set full_name = $2, status = $3, closed_at = case when $3 = 'closed' then now() end where id = $1",
+      [id, name, closed ? "closed" : "active"],
+    );
+    return id;
+  };
+
+  it("DR35: only the staff, actions and kinds of the period, each once and sorted", async () => {
+    const zed = await named("agent", "Zed Fictif");
+    const amel = await named("driver", "Amel Fictive");
+    const gone = await named("accountant", "Mouna Fictive", true);
+    const erased = await named("agent", null, true);
+    const customer = await named("individual", "Client Fictif");
+    const merchant = (await codMerchant(testDb, { name: "Filtres Boutique" })).member;
+    const outsider = await named("admin", "Hors Periode");
+    // 10 to 11 March 2025 in Tunis.
+    const inside = "2025-03-10T12:00:00Z";
+    for (const [actorId, action, entity] of [
+      [zed, "b.two", "zeta"],
+      [zed, "b.two", "zeta"],
+      [amel, "a_one", "Order"],
+      [gone, "B.one", "alpha"],
+      [erased, "a.one", "alpha"],
+      [customer, "c.customer", "order"],
+      [merchant, "c.merchant", "order"],
+      [null, "d.system", "system"],
+    ] as const)
+      await insert({ at: inside, actorId, action, entity });
+    await insert({ at: "2025-03-09T23:00:00Z", actorId: zed, action: "e.first", entity: "alpha" });
+    await insert({ at: "2025-03-11T22:59:59Z", actorId: zed, action: "e.last", entity: "alpha" });
+    for (const at of ["2025-03-09T22:59:59Z", "2025-03-11T23:00:00Z"])
+      await insert({ at, actorId: outsider, action: "f.outside", entity: "outside" });
+
+    expect(await filters("from=2025-03-10&to=2025-03-11")).toEqual({
+      actors: [
+        { id: amel, name: "Amel Fictive" },
+        { id: gone, name: "Mouna Fictive" },
+        { id: zed, name: "Zed Fictif" },
+        { id: erased, name: null },
+      ],
+      // Code point order, whatever the collation of the database.
+      actions: [
+        "B.one",
+        "a.one",
+        "a_one",
+        "b.two",
+        "c.customer",
+        "c.merchant",
+        "d.system",
+        "e.first",
+        "e.last",
+      ],
+      entities: ["Order", "alpha", "order", "system", "zeta"],
+    });
+    expect(await filters("from=2025-05-01&to=2025-05-01")).toEqual({
+      actors: [],
+      actions: [],
+      entities: [],
+    });
+  });
+
+  it("DR35: a period the route cannot use is 400 on its field", async () => {
+    const cases: [string, string, string?][] = [
+      ["to=2025-03-10", "from"],
+      ["from=2025-03-10", "to"],
+      ["from=0000-01-01&to=2025-03-10", "from"],
+      ["from=2025-03-10&to=2025-02-30", "to"],
+      ["from=2025-03-10&to=2025-03-09", "to", "invalid"],
+      ["from=2025-01-01&to=2026-01-02", "to", "tooLong"],
+    ];
+    for (const [query, field, reason] of cases) {
+      const r = await get(`/v1/audit-events/filters?${query}`);
+      expect(r.statusCode, `${query} ${r.body}`).toBe(400);
+      const found = r.json().error.fields[0];
+      expect(found.name, query).toBe(field);
+      if (reason) expect(found.reason, query).toBe(reason);
+    }
+    await filters("from=2025-01-01&to=2026-01-01");
   });
 });

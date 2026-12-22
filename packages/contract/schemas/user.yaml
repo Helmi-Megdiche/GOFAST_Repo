@@ -121,8 +121,10 @@ RoleChange:
       opens_account,
       status,
       requested_by,
+      requested_by_name,
       requested_at,
       approved_by,
+      approved_by_name,
       approved_at,
     ]
   additionalProperties: false
