@@ -1,0 +1,22 @@
+get:
+  operationId: getParcel
+  summary: One parcel, its weight and its moves (staff)
+  description: >-
+    BO-08, DR09 (BOR6, A08). Addition to the cahier: the page a scan opens. Same roles as `GET /v1/parcels`. An unknown id answers 404.
+  tags: [dispatch]
+  x-roles: [operations, agent, logistics, customer_service, admin]
+  x-replay: none
+  x-cahier: addition
+  parameters:
+    - $ref: "../parameters.yaml#/ParcelId"
+  responses:
+    "200":
+      description: The parcel.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/parcel.yaml#/ParcelDetail" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

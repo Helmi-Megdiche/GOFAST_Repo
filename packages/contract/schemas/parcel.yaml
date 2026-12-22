@@ -1,0 +1,184 @@
+# BOR6 (BO-08, BO-09, DR09, DR10, R208): the parcels and returns screen (A08).
+ParcelQueueName:
+  description: >-
+    One tab of A08. `undelivered`: `delivery_failed`, or `at_depot` after a failed delivery. `returning`: on the way back to the sender.
+    `at_depot`: every parcel at the depot (one that failed is in `undelivered` too). `lost_damaged`: `lost`, or a loss declared and not
+    validated yet, or an open claim of the order about a damage.
+  type: string
+  enum: [undelivered, returning, at_depot, lost_damaged]
+ParcelQueueCounts:
+  type: object
+  description: The parcels in every tab, sent with `queue` only.
+  required: [undelivered, returning, at_depot, lost_damaged]
+  additionalProperties: false
+  properties:
+    undelivered: { type: integer, minimum: 0 }
+    returning: { type: integer, minimum: 0 }
+    at_depot: { type: integer, minimum: 0 }
+    lost_damaged: { type: integer, minimum: 0 }
+ParcelNextAction:
+  description: >-
+    What staff do next with the parcel. `validateLoss`: a loss is declared and Operations has not validated it (DR11); this one comes first.
+    `awaitRecipient`: the delivery failed, a try is left and the recipient has not answered (R503). `newAttempt`: a try is left and the
+    recipient picked a window, or the parcel is at the depot. `decideReturn`: no try is left, the return is proposed (R501, T18).
+    `handBack`: the parcel goes back to the sender. Null when staff have nothing to do on this screen.
+  type: [string, "null"]
+  enum: [validateLoss, awaitRecipient, newAttempt, decideReturn, handBack, null]
+ParcelDetail:
+  type: object
+  description: One parcel for staff (A08, BO-08), with everything that happened to it.
+  required:
+    [
+      parcel_id,
+      barcode,
+      order_id,
+      tracking_number,
+      order_status,
+      status,
+      position,
+      parcel_count,
+      attempts,
+      last_failure,
+      recipient_slot,
+      sender_name,
+      recipient_name,
+      next_action,
+      deadline_at,
+      claim_ref,
+      weight_declared_g,
+      weight_measured_g,
+      weight_over_tolerance,
+      return_fee_millimes,
+      loss_declaration,
+      delivery_mission,
+      moves,
+    ]
+  additionalProperties: false
+  properties:
+    parcel_id: { $ref: "common.yaml#/ResourceId" }
+    barcode: { type: string }
+    order_id: { $ref: "common.yaml#/ResourceId" }
+    tracking_number: { $ref: "common.yaml#/TrackingNumber" }
+    order_status: { $ref: "common.yaml#/OrderStatus" }
+    status: { $ref: "common.yaml#/ParcelStatus" }
+    position: { type: integer, minimum: 1, description: Parcel n of `parcel_count`. }
+    parcel_count: { type: integer, minimum: 1 }
+    attempts:
+      { type: integer, minimum: 0, description: The delivery attempts that failed so far (R501). }
+    last_failure:
+      description: Null when the parcel never failed.
+      oneOf: [{ $ref: "mission.yaml#/ParcelFailure" }, { type: "null" }]
+    recipient_slot:
+      description: As on `ParcelQueueItem`.
+      oneOf: [{ $ref: "mission.yaml#/RecipientSlotChoice" }, { type: "null" }]
+    sender_name: { type: [string, "null"] }
+    recipient_name: { type: [string, "null"] }
+    next_action: { $ref: "#/ParcelNextAction" }
+    deadline_at:
+      description: As on `ParcelQueueItem`.
+      oneOf: [{ $ref: "common.yaml#/UtcTimestamp" }, { type: "null" }]
+    claim_ref:
+      description: As on `ParcelQueueItem`.
+      type: [string, "null"]
+    weight_declared_g: { type: integer, minimum: 1 }
+    weight_measured_g:
+      description: Null until staff measure it.
+      type: [integer, "null"]
+      minimum: 1
+    weight_over_tolerance:
+      description: R208. True when the measured weight is above the declared weight plus the tolerance (500 g up to 5 kg, 10 % above).
+      type: boolean
+    return_fee_millimes:
+      description: R504. The return fee the order announced, charged at the hand-back unless GOFAST is at fault (R606).
+      $ref: "common.yaml#/Money"
+    loss_declaration:
+      description: The latest loss declaration of this parcel; null when none. Open while `validated_by` is null.
+      oneOf: [{ $ref: "dispatch.yaml#/LossDeclaration" }, { type: "null" }]
+    delivery_mission:
+      description: The active delivery mission of the order (proposed, accepted or arrived); null when none.
+      oneOf: [{ $ref: "#/ParcelDeliveryMission" }, { type: "null" }]
+    moves:
+      description: Every change of state of the parcel, oldest first.
+      type: array
+      items: { $ref: "#/ParcelMoveEvent" }
+ParcelDeliveryMission:
+  type: object
+  required: [mission_id, status, driver_name]
+  additionalProperties: false
+  properties:
+    mission_id: { $ref: "common.yaml#/ResourceId" }
+    status: { type: string, enum: [proposed, accepted, arrived] }
+    driver_name: { type: [string, "null"] }
+ParcelMoveEvent:
+  type: object
+  required: [from, to, at, actor_role, actor_name, reason_code, reason_note]
+  additionalProperties: false
+  properties:
+    from:
+      description: Null for the creation of the parcel.
+      oneOf: [{ $ref: "common.yaml#/ParcelStatus" }, { type: "null" }]
+    to: { $ref: "common.yaml#/ParcelStatus" }
+    at: { $ref: "common.yaml#/UtcTimestamp" }
+    actor_role:
+      description: The role of the account that made the move; null for the system.
+      type: [string, "null"]
+    actor_name:
+      description: The name of a staff member or a driver; null for a customer, a merchant, the system or a closed account.
+      type: [string, "null"]
+    reason_code:
+      description: The reason the driver picked from the list, for a failed delivery (R502).
+      type: [string, "null"]
+    reason_note: { type: [string, "null"] }
+ParcelWeighing:
+  type: object
+  required: [from, weight_g]
+  additionalProperties: false
+  properties:
+    from:
+      description: The state of the parcel the staff member saw (RV-25).
+      $ref: "common.yaml#/ParcelStatus"
+    weight_g:
+      {
+        type: integer,
+        minimum: 1,
+        maximum: 999900,
+        description: "The weight on the scale, in grams.",
+      }
+ParcelWeight:
+  type: object
+  required: [id, order_id, weight_declared_g, weight_measured_g, over_tolerance]
+  additionalProperties: false
+  properties:
+    id: { $ref: "common.yaml#/ResourceId" }
+    order_id: { $ref: "common.yaml#/ResourceId" }
+    weight_declared_g: { type: integer, minimum: 1 }
+    weight_measured_g: { type: integer, minimum: 1 }
+    over_tolerance:
+      {
+        type: boolean,
+        description: "R208. True: the sender is told by SMS, before the invoice, unless the weight is corrected first.",
+      }
+DispatchOffer:
+  type: object
+  description: A mission offered to a driver who has not answered (DR08, R303).
+  required: [mission_id, order_id, tracking_number, kind, driver_name, offered_at, expires_at]
+  additionalProperties: false
+  properties:
+    mission_id: { $ref: "common.yaml#/ResourceId" }
+    order_id: { $ref: "common.yaml#/ResourceId" }
+    tracking_number: { $ref: "common.yaml#/TrackingNumber" }
+    kind: { type: string, enum: [pickup, delivery] }
+    driver_name: { type: [string, "null"] }
+    offered_at: { $ref: "common.yaml#/UtcTimestamp" }
+    expires_at:
+      description: Null when the offer has no end.
+      oneOf: [{ $ref: "common.yaml#/UtcTimestamp" }, { type: "null" }]
+DispatchOfferList:
+  type: object
+  required: [items, next_cursor]
+  additionalProperties: false
+  properties:
+    items: { type: array, items: { $ref: "#/DispatchOffer" } }
+    next_cursor:
+      description: Pass it as `cursor` for the next page. Null on the last page.
+      type: [string, "null"]

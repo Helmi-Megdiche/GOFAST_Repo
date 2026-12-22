@@ -100,6 +100,11 @@ const DISPATCH = new Set([
   "listDispatchZones",
   // GH-230 slice 4 (BO-09, DR09): the parcel queue; the definer reads the stored role.
   "listParcels",
+  // BOR6 (BO-08, DR09, DR10, #443): one parcel, the depot, the scale and the open offers; the definers read the stored role.
+  "getParcel",
+  "receiveParcel",
+  "weighParcel",
+  "listDispatchOffers",
   // BOR5 (R505, DR09): the failed pickups; `core.failed_pickups` checks the stored role.
   "listFailedPickups",
 ]);

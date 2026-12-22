@@ -20,6 +20,7 @@ import {
 } from "./orders/confirmation-alerts.ts";
 import { runOrderEmails } from "./orders/order-email.ts";
 import { runRecipientSms } from "./orders/recipient-sms.ts";
+import { runWeightSms } from "./dispatch/weight-sms.ts";
 import { runPurgeRecipientPositions, runSlotSms } from "./orders/slot-sms.ts";
 import { runTrackingSms } from "./orders/tracking-sms.ts";
 import { purgeExpiredQuotes, QUOTE_PURGE_EVERY_MS } from "./pricing/quote-purge.ts";
@@ -121,6 +122,8 @@ export function startWorkerLoops(
       )
       // SUI-03 (T12): the sender hears which window the recipient picked
       .then(() => runSlotSms(db, deps.sender))
+      // R208: the sender hears that a parcel weighs more than declared, before the invoice
+      .then(() => runWeightSms(db, deps.sender))
       // SUI-04: the recipient hears the departure, the failure (with a link to pick a window) and the delivery
       .then(() =>
         deps.publicWebUrl ? runRecipientSms(db, deps.sender, deps.publicWebUrl) : undefined,

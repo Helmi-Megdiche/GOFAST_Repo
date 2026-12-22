@@ -164,11 +164,15 @@ export async function retryParcel(client: ApiClient, id: string): Promise<Parcel
   }
 }
 
-/** POST /v1/parcels/{id}/return with the typed reason (1 to 500 characters). Never refused for the number of attempts. */
+/**
+ * POST /v1/parcels/{id}/return with the typed reason (1 to 500 characters). Never refused for the number of attempts. `from` is the state the
+ * screen saw: a failed delivery, or a parcel at the depot (BOR6).
+ */
 export async function returnParcel(
   client: ApiClient,
   id: string,
   reason: string,
+  from: ParcelStatus = FAILED_DELIVERY,
 ): Promise<ParcelMoveAnswer> {
   const text = returnReason(reason);
   if (!UUID.test(id)) return { status: "notFound" };
@@ -176,7 +180,7 @@ export async function returnParcel(
   try {
     const { response, error } = await client.POST("/v1/parcels/{id}/return", {
       params: { path: { id } },
-      body: { from: FAILED_DELIVERY, reason: text },
+      body: { from, reason: text },
     });
     return moveAnswer(response, error, "notReturnable");
   } catch {

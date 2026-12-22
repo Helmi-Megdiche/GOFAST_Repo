@@ -1920,6 +1920,7 @@
     "code": "GOFAST : votre code est {code}. Il est valable {minutes} minutes. Ne le communiquez à personne.",
     "tracking": "GOFAST : un colis vous est destiné. Numéro de suivi {tracking_number}. Suivez-le ici : {link}",
     "slotChosen": "GOFAST : le destinataire du colis {tracking_number} a choisi une nouvelle livraison le {date}, entre {from} et {to}.",
+    "weightOver": "GOFAST : le colis {parcel_number} pèse {measured} kg, au lieu de {declared} kg déclarés. Nous vous prévenons avant la facture.",
     "departure": "GOFAST : le livreur est en route avec votre colis {tracking_number}.",
     "deliveryFailed": "GOFAST : la livraison du colis {tracking_number} n'a pas abouti. Choisissez un nouveau créneau ici : {link}",
     "deliveryFailedFinal": "GOFAST : la livraison du colis {tracking_number} n'a pas abouti. Le colis retourne à l'expéditeur. Suivez-le ici : {link}",
@@ -2726,6 +2727,26 @@
         "clusterTitle": "{count, plural, one {# livreur} other {# livreurs}} au même endroit",
         "clusterClose": "Fermer la liste",
         "nameVehicle": "<driver></driver> <muted>· {vehicle}</muted>"
+      },
+      "offers": {
+        "title": "Offres sans réponse",
+        "error": "Impossible de charger les offres.",
+        "columns": {
+          "code": "Numéro de suivi",
+          "kind": "Trajet",
+          "driver": "Livreur",
+          "since": "Proposée depuis",
+          "until": "Jusqu'à",
+          "action": "Action"
+        },
+        "pickup": "Collecte",
+        "delivery": "Livraison",
+        "noEnd": "Sans limite",
+        "remove": "Retirer",
+        "removeLabel": "Retirer l'offre de la commande {code}",
+        "previous": "Précédent",
+        "next": "Suivant",
+        "pagination": "Pages des offres"
       }
     },
     "drivers": {
@@ -4124,7 +4145,8 @@
         "surchargeSwitched": "Majoration activée ou désactivée",
         "customer_created": "Client créé",
         "customer_updated": "Client modifié",
-        "pickupFeeDecided": "Frais de déplacement décidés"
+        "pickupFeeDecided": "Frais de déplacement décidés",
+        "parcelWeighed": "Pesée d'un colis"
       },
       "entities": {
         "account": "Compte",
@@ -4142,7 +4164,8 @@
         "ticketTemplate": "Modèle de réponse",
         "zone": "Zone",
         "surcharge": "Majoration",
-        "company": "Société"
+        "company": "Société",
+        "parcel": "Colis"
       },
       "fields": {
         "name": "Nom",
@@ -4933,6 +4956,211 @@
           "delivery": "zone de livraison",
           "customer": "client"
         }
+      }
+    },
+    "parcels": {
+      "title": "Colis et retours",
+      "scan": {
+        "open": "Scanner un colis",
+        "title": "Scanner un colis",
+        "field": "Scannez ou tapez le numéro du colis",
+        "hint": "Code du colis ou numéro de suivi, puis Entrée.",
+        "busy": "Recherche…",
+        "close": "Fermer",
+        "none": "Aucun colis trouvé pour <code></code>. Scannez à nouveau.",
+        "tooLong": "Ce texte n'est pas un numéro de colis. Scannez à nouveau.",
+        "several": "Plusieurs colis pour ce numéro. Choisissez-en un.",
+        "error": "Le service ne répond pas. Appuyez sur Entrée pour réessayer.",
+        "forbidden": "Vous n'avez pas le droit d'effectuer cette action."
+      },
+      "tabs": {
+        "label": "Files de colis",
+        "undelivered": "Non livrés",
+        "returning": "Retours en cours",
+        "at_depot": "Au dépôt",
+        "lost_damaged": "Perdus ou endommagés",
+        "count": "<n>({count})</n>"
+      },
+      "list": {
+        "loading": "Chargement des colis…",
+        "error": "Impossible de charger les colis.",
+        "empty": "Aucun colis dans cette file.",
+        "columns": {
+          "parcel": "Colis",
+          "client": "Client",
+          "reason": "Motif",
+          "attempts": "Tentatives",
+          "next": "Prochaine action",
+          "deadline": "Date limite",
+          "actions": "Action"
+        },
+        "openLabel": "Voir le colis {code}",
+        "view": "Voir",
+        "viewLabel": "Voir la page du colis {code}",
+        "decide": "Décider",
+        "decideLabel": "Décider du retour du colis {code}",
+        "ticket": "Ticket",
+        "ticketLabel": "Ticket de la réclamation du colis {code}",
+        "summary": "{count, plural, one {# colis sur cette page} other {# colis sur cette page}} · Page {page}"
+      },
+      "attempts": "<n>{count}</n> sur <n>{max}</n>",
+      "claimOpen": "Réclamation ouverte",
+      "next": {
+        "validateLoss": "Perte à valider",
+        "awaitRecipient": "Attend le destinataire",
+        "newAttempt": "Nouvel essai",
+        "firstDelivery": "À livrer",
+        "decideReturn": "Retour à décider",
+        "handBack": "Retour en cours",
+        "none": "Aucune"
+      },
+      "deadline": {
+        "past": "Dépassée",
+        "today": "Aujourd'hui",
+        "tomorrow": "Demain"
+      },
+      "detail": {
+        "back": "Colis et retours",
+        "loading": "Chargement du colis…",
+        "error": "Impossible de charger le colis.",
+        "notFound": "Ce colis n'existe pas.",
+        "info": "Le colis",
+        "order": "Commande",
+        "sender": "Expéditeur",
+        "recipient": "Destinataire",
+        "position": "Colis",
+        "positionValue": "<n>{position}</n> sur <n>{count}</n>",
+        "attempts": "Tentatives",
+        "failure": "Dernier échec",
+        "noFailure": "Aucun échec",
+        "slot": "Créneau choisi",
+        "slotValue": "<date></date>, <start></start> à <end></end>",
+        "deadline": "Date limite",
+        "note": "Note : {note}",
+        "noteRecipientNoAnswer": "Le destinataire n'a pas répondu à temps",
+        "photo": "Voir la photo",
+        "photoTitle": "Photo de la remise ratée du colis <code></code>",
+        "photoAlt": "Photo de la remise ratée du colis {code}"
+      },
+      "action": {
+        "title": "Prochaine action",
+        "explain": {
+          "validateLoss": "Une perte est déclarée. Le responsable des opérations doit la valider.",
+          "awaitRecipient": "La remise a raté. Le destinataire peut encore choisir un créneau.",
+          "newAttempt": "Un nouvel essai de remise est à organiser.",
+          "firstDelivery": "Le colis attend un livreur pour sa première livraison.",
+          "orderOver": "La commande est déjà terminée : décidez du retour à l'expéditeur.",
+          "receive": "Quand le colis arrive au dépôt, enregistrez sa réception.",
+          "found": "Le colis est déclaré perdu. S'il réapparaît, enregistrez-le.",
+          "decideReturn": "Le dernier essai a raté : décidez du retour à l'expéditeur.",
+          "handBack": "Le colis repart chez l'expéditeur. Enregistrez sa remise quand c'est fait.",
+          "none": "Rien à faire pour ce colis sur cet écran."
+        },
+        "proposed": "Retour proposé",
+        "fee": "Frais de retour annoncés : <amount></amount>",
+        "noFee": "Aucun frais de retour annoncé.",
+        "claim": "Voir la réclamation <code></code>",
+        "offer": "Offre de livraison envoyée à <name></name>, sans réponse.",
+        "offerNoName": "Offre de livraison envoyée, sans réponse.",
+        "assigned": "Livraison en cours avec <name></name>.",
+        "receive": "Reçu au dépôt",
+        "retry": "Nouvel essai",
+        "return": "Retour à l'expéditeur",
+        "handBack": "Rendu à l'expéditeur",
+        "found": "Colis retrouvé",
+        "removeOffer": "Retirer l'offre",
+        "busy": "Envoi…",
+        "close": "Fermer"
+      },
+      "handBack": {
+        "title": "Colis <code></code> rendu à l'expéditeur ?",
+        "legend": "Cause du retour",
+        "none": "Pas une faute de GOFAST",
+        "gofast": "Faute de GOFAST",
+        "charged": "Les frais de retour annoncés (<amount></amount>) sont facturés à l'expéditeur.",
+        "nothing": "Aucun frais de retour à facturer.",
+        "free": "Retour gratuit : GOFAST est en tort.",
+        "reason": "Ce que GOFAST a mal fait",
+        "reasonHint": "Obligatoire, 500 caractères au maximum.",
+        "required": "Indiquez ce qui s'est passé.",
+        "submit": "Confirmer la remise"
+      },
+      "weight": {
+        "title": "Poids",
+        "declared": "Déclaré",
+        "measured": "Mesuré",
+        "notMeasured": "Pas encore pesé",
+        "kg": "<n>{weight}</n> kg",
+        "gap": "Écart au-delà de la tolérance. Le client est prévenu par SMS avant la facture.",
+        "field": "Poids mesuré (kg)",
+        "hint": "Par exemple 2 ou 2,5.",
+        "invalid": "Saisissez un poids en kg, avec une décimale au plus.",
+        "submit": "Enregistrer le poids"
+      },
+      "loss": {
+        "title": "Perte",
+        "open": "Perte déclarée, en attente de validation.",
+        "reason": "Motif : {reason}",
+        "since": "Déclarée le <date></date>",
+        "sameActor": "Vous avez déclaré cette perte : une autre personne des opérations doit la valider.",
+        "text": "Si le colis est introuvable, déclarez sa perte. Une autre personne la valide ensuite.",
+        "declare": "Déclarer le colis perdu",
+        "declareTitle": "Déclarer perdu le colis <code></code> ?",
+        "declareText": "Le colis ne change d'état qu'après validation par une autre personne.",
+        "declareReason": "Motif de la perte",
+        "declareHint": "Obligatoire, 500 caractères au maximum.",
+        "declareRequired": "Indiquez le motif de la perte.",
+        "declareSubmit": "Déclarer la perte",
+        "validate": "Valider la perte",
+        "validateTitle": "Valider la perte du colis <code></code> ?",
+        "validateText": "Le colis passe « Perdu ». Cette validation ne peut pas être annulée."
+      },
+      "offerDialog": {
+        "title": "Retirer l'offre de la commande <code></code> ?",
+        "text": "Le livreur ne pourra plus l'accepter. La commande retourne dans la file.",
+        "submit": "Retirer l'offre"
+      },
+      "moves": {
+        "title": "Mouvements",
+        "empty": "Aucun mouvement.",
+        "system": "Système",
+        "driver": "Livreur",
+        "client": "Client",
+        "staff": "Équipe",
+        "by": "Par <who></who>",
+        "note": "Note : {note}"
+      },
+      "unavailable": "Le service ne répond pas. Réessayez : l'action ne sera pas appliquée deux fois.",
+      "outcome": {
+        "received": "Colis reçu au dépôt. Vérifiez dans Dispatch qu'un livreur est prévu pour la livraison.",
+        "retried": "Nouvel essai enregistré. Le colis est au dépôt.",
+        "returned": "Retour enregistré. Le colis repart chez l'expéditeur.",
+        "handedBack": "Remise à l'expéditeur enregistrée.",
+        "found": "Colis retrouvé. Il est au dépôt.",
+        "weighed": "Poids enregistré.",
+        "lossDeclared": "Perte déclarée. Une autre personne doit la valider.",
+        "lossValidated": "Perte validée.",
+        "offerRemoved": "Offre retirée.",
+        "staleFrom": "Le colis ou l'offre a changé entre-temps. Les informations ont été rechargées.",
+        "notReceivable": "Ce colis ne peut pas être reçu au dépôt.",
+        "pickupOpen": "Le livreur n'a pas encore terminé la collecte.",
+        "notWeighable": "Ce colis ne peut plus être pesé.",
+        "notRetryable": "Ce colis ne peut plus faire l'objet d'un nouvel essai.",
+        "notReturnable": "Ce colis ne peut plus être renvoyé à l'expéditeur.",
+        "attemptsExhausted": "Le nombre d'essais est atteint : seul le retour à l'expéditeur reste possible.",
+        "notReturning": "Ce colis n'est pas en cours de retour.",
+        "notLost": "Ce colis n'est pas déclaré perdu.",
+        "notLostable": "La perte ne peut pas être enregistrée dans cet état.",
+        "alreadyDeclared": "Une autre personne a déjà déclaré cette perte.",
+        "alreadyValidated": "Cette perte est déjà validée.",
+        "notUnassignable": "Le livreur a déjà accepté : l'offre ne peut plus être retirée.",
+        "other": "Ce n'est plus possible : les informations ont été rechargées.",
+        "sameActor": "Vous ne pouvez pas valider la perte que vous avez déclarée.",
+        "forbidden": "Vous n'avez pas le droit d'effectuer cette action.",
+        "notFound": "Introuvable : les informations ont été rechargées.",
+        "rejected": "La demande a été refusée par le serveur. Rechargez la page.",
+        "keyReused": "La demande n'a pas pu être traitée. Rechargez la page.",
+        "unavailable": "Le service ne répond pas. Réessayez : l'action ne sera pas appliquée deux fois."
       }
     }
   },

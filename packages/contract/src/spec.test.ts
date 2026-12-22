@@ -2166,6 +2166,7 @@ describe("GH-223 P1b dispatch queue, driver suggestions, driver profile, phone a
       "getDriver",
       "getDriverProfile",
       "listDispatchDrivers",
+      "listDispatchOffers",
       "listDispatchZones",
       "listDrivers",
       "updateDriverProfile",
@@ -2588,8 +2589,17 @@ describe("GH-230 P1c: mission events, photos and the parcel queue", () => {
     );
     expect(m).toMatch(/only staff move for an `in_transit` parcel is the loss\s+declaration/);
     expect(description("unassignMission")).toMatch(
-      /`kind: delivery` is always refused with `notUnassignable`/,
+      /`kind: delivery` is taken back only while it is `proposed`[\s\S]*`notUnassignable`/,
     );
+  });
+
+  it("BOR6 DR09 DR10: the parcels screen reads with the roles of listParcels and writes with those of returnParcel", () => {
+    const roles = (id: string) => [...((op(id)?.op["x-roles"] ?? []) as string[])].sort();
+    expect(roles("getParcel")).toEqual(roles("listParcels"));
+    for (const id of ["receiveParcel", "weighParcel"])
+      expect(roles(id), id).toEqual(roles("returnParcel"));
+    expect(roles("listDispatchOffers")).toEqual(roles("listDispatchQueue"));
+    expect(description("listParcels")).toMatch(/Exactly one of `status`, `queue` and `q`/);
   });
 
   it("GH-230 review: the offline fingerprint derivation is pinned, with a vector recomputed here (B5, S1)", () => {

@@ -1867,6 +1867,51 @@ const DEFS: Record<string, Def> = {
       };
     },
   },
+  // BOR6 (DR10): a picked up parcel arrives at the depot, and is weighed; the snapshot proves a refused role changed nothing.
+  receiveParcel: {
+    success: 200,
+    prepare: async () => {
+      const { order, parcels } = await onTheRoad();
+      await q("update core.parcels set status = 'taken' where id = $1", [parcels[0]]);
+      return {
+        method: "POST",
+        url: `/v1/parcels/${parcels[0]}/depot`,
+        body: { from: "taken" },
+        snapshot: () => roadState(order),
+      };
+    },
+  },
+  weighParcel: {
+    success: 200,
+    prepare: async () => {
+      const { order, parcels } = await onTheRoad();
+      await q("update core.parcels set status = 'taken' where id = $1", [parcels[0]]);
+      return {
+        method: "POST",
+        url: `/v1/parcels/${parcels[0]}/weight`,
+        body: { from: "taken", weight_g: 4200 },
+        snapshot: async () =>
+          JSON.stringify([
+            await roadState(order),
+            (await q("select weight_measured_g from core.parcels where id = $1", [parcels[0]]))
+              .rows,
+          ]),
+      };
+    },
+  },
+  // BOR6 (DR09): one parcel.
+  getParcel: {
+    success: 200,
+    prepare: async () => {
+      const { parcels } = await onTheRoad();
+      return { method: "GET", url: `/v1/parcels/${parcels[0]}` };
+    },
+  },
+  // BOR6 (DR07): the offers nobody answered.
+  listDispatchOffers: {
+    success: 200,
+    prepare: async () => ({ method: "GET", url: "/v1/dispatch/offers" }),
+  },
   // BOR5 (DR10, R505): a failed pickup waits for its fee; the snapshot proves a refused role wrote nothing.
   decidePickupFee: {
     success: 200,

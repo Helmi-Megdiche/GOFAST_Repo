@@ -207,6 +207,8 @@ export function checkLossValidation(declaredBy: string, validatedBy: string): Mo
  * delivery leaves with a driver (#49, #50).
  */
 export const STAFF_PARCEL_MOVES = Object.freeze({
+  // BO-08 (BOR6): a picked up parcel arrives at the depot.
+  receive: Object.freeze({ from: Object.freeze(["taken"] as const), to: "at_depot" as const }),
   retry: Object.freeze({
     from: Object.freeze(["delivery_failed"] as const),
     to: "at_depot" as const,
@@ -257,6 +259,46 @@ export function assignableLeg(
   return ready ? "delivery" : null;
 }
 
+export type ParcelNextAction =
+  "validateLoss" | "awaitRecipient" | "newAttempt" | "decideReturn" | "handBack";
+
+/**
+ * BO-08 (A08): what staff do next with a parcel, and when the parcel leaves this step. The order of the cases is the contract's
+ * `ParcelNextAction`. `slotStart` is the window the recipient picked after the latest failure; the hours are settings (R503, D2). The API's
+ * queue computes the same in SQL (`core.parcel_next_step`); an int test keeps the two equal. Pure: no clock.
+ */
+export function parcelNextStep(
+  parcel: {
+    status: ParcelStatus;
+    attempts: number;
+    lossOpen: boolean;
+    failedAt: string | null;
+    slotStart: string | null;
+    orderStatus: OrderStatus;
+  },
+  settings: { answerHours: number; keepHours: number },
+): { action: ParcelNextAction | null; deadlineAt: string | null } {
+  const after = (hours: number) =>
+    parcel.failedAt === null
+      ? null
+      : new Date(Date.parse(parcel.failedAt) + hours * 3_600_000).toISOString();
+  const of = (action: ParcelNextAction | null, deadlineAt: string | null = null) => ({
+    action,
+    deadlineAt,
+  });
+  if (parcel.lossOpen) return of("validateLoss");
+  if (parcel.status === "returning") return of("handBack");
+  if (parcel.status !== "delivery_failed" && parcel.status !== "at_depot") return of(null);
+  // H4: a parcel found after its order ended has no new attempt.
+  const final = parcel.status === "at_depot" && FINAL_ORDER_STATES.includes(parcel.orderStatus);
+  if (final || parcel.attempts >= DELIVERY_ATTEMPTS_MAX)
+    return of("decideReturn", after(settings.keepHours));
+  if (parcel.slotStart !== null) return of("newAttempt", new Date(parcel.slotStart).toISOString());
+  return parcel.status === "at_depot"
+    ? of("newAttempt", after(settings.keepHours))
+    : of("awaitRecipient", after(settings.answerHours));
+}
+
 /**
  * R4, DR08: staff take back a proposal. Only a pickup mission that is `proposed` and has not ended; it finishes `withdrawn`.
  * An `accepted` or `arrived` mission is not a proposal: it goes through the order change (checkUnassign).
@@ -287,15 +329,21 @@ export type UnassignDecision =
   | { refused: Refusal; from?: string; to?: string };
 
 /**
- * R4, DR08: what unassigning a pickup mission does. A `proposed` mission is withdrawn and the order (`confirmed`) stays as it is. An `accepted` or
+ * R4, DR08: what unassigning a mission does. #443: a `proposed` delivery mission is withdrawn and the order (`picked_up`, `in_transit`) keeps
+ * its state; once accepted its parcels are on the road and there is no move back. For a pickup: a `proposed` mission is withdrawn and the order (`confirmed`) stays as it is. An `accepted` or
  * `arrived` one ends `driverRemoved` through the order change `assigned → confirmed` (checkOrderMove, cascadesOf). Anything else is refused.
  */
 export function checkUnassign(
   mission: { kind: "pickup" | "delivery"; status: MissionStatus; endReason: EndReason },
   orderStatus: OrderStatus,
 ): UnassignDecision {
-  if (mission.kind !== "pickup" || mission.endReason !== null)
-    return refuse(mission.status, "finished");
+  if (mission.endReason !== null) return refuse(mission.status, "finished");
+  if (mission.kind === "delivery") {
+    if (mission.status !== "proposed") return refuse(mission.status, "finished");
+    if (orderStatus !== "picked_up" && orderStatus !== "in_transit")
+      return refuse(orderStatus, orderStatus);
+    return { ok: true, endReason: "withdrawn", orderFrom: orderStatus, orderTo: orderStatus };
+  }
   if (mission.status === "proposed") {
     if (orderStatus !== "confirmed") return refuse(orderStatus, orderStatus);
     const verdict = checkWithdrawProposal(mission);

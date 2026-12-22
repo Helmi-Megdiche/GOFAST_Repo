@@ -1,0 +1,31 @@
+post:
+  operationId: weighParcel
+  summary: Record the weight measured on a parcel
+  description: >-
+    BO-08, R208, DR10 (BOR6). For a parcel GOFAST holds and has not delivered: `taken`, `at_depot` or `delivery_failed`. A new weight replaces the last one; each change is in the audit
+    log with the weight before and after. Above the tolerance the sender is told by SMS, before the invoice. The price does not change here.
+    Replay by state: the weight already stored answers 200 again, with no new audit event and no new SMS. Refusals, with nothing written: 409
+    STATE_CONFLICT, reason `staleFrom` (the parcel is not in `from`) or `notWeighable`.
+  tags: [dispatch]
+  x-roles: [operations, agent, logistics, admin]
+  x-replay: state
+  x-cahier: addition
+  parameters:
+    - $ref: "../parameters.yaml#/ParcelId"
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema: { $ref: "../schemas/parcel.yaml#/ParcelWeighing" }
+  responses:
+    "200":
+      description: The weight is stored.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/parcel.yaml#/ParcelWeight" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "409": { $ref: "../responses/errors.yaml#/StateConflict" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

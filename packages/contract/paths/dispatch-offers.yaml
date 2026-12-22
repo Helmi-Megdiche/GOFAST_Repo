@@ -1,0 +1,23 @@
+get:
+  operationId: listDispatchOffers
+  summary: The offers no driver has answered yet
+  description: >-
+    BO-06, DR07 (BOR6, #443). Addition to the cahier: the `proposed` missions, oldest offer first, cursor pagination, so staff can take one back with
+    `DELETE /v1/dispatch/assignments` (DR08).
+  tags: [dispatch]
+  x-roles: [agent, logistics, operations, admin]
+  x-replay: none
+  x-cahier: addition
+  parameters:
+    - $ref: "../parameters.yaml#/Cursor"
+    - $ref: "../parameters.yaml#/Limit"
+  responses:
+    "200":
+      description: One page.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/parcel.yaml#/DispatchOfferList" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

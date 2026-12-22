@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { exceedsWeightTolerance, formatKg, weightToleranceG } from "./weight";
+import {
+  exceedsWeightTolerance,
+  formatKg,
+  weightToleranceG,
+  WEIGHABLE_PARCEL_STATES,
+} from "./weight";
 
 describe("R208 weight tolerance", () => {
   it("is 500 g up to 5 kg declared, 10 % above", () => {
@@ -29,5 +34,12 @@ describe("formatKg", () => {
     expect(formatKg(500, "en")).toBe("0.5");
     expect(formatKg(1005, "en")).toBe("1.005");
     expect(formatKg(2000, "fr")).toBe("2");
+  });
+});
+
+describe("WEIGHABLE_PARCEL_STATES (BO-08, R208)", () => {
+  it("only a parcel GOFAST holds and has not delivered", () => {
+    expect([...WEIGHABLE_PARCEL_STATES]).toEqual(["taken", "at_depot", "delivery_failed"]);
+    expect(Object.isFrozen(WEIGHABLE_PARCEL_STATES)).toBe(true);
   });
 });
