@@ -1,0 +1,21 @@
+get:
+  operationId: getAuditIntegrity
+  summary: Check the whole audit log
+  description: >-
+    ADM1 (R805, T49, DR35). Recomputes the fingerprint of every entry and the chain that links them, and says whether a direct change
+    in the database (an entry edited, removed or put in another order) shows. An entry removed before its link was made, within about a minute, does not. `head` is the last link of the chain: keep a copy
+    outside the platform to prove later that the end of the log was not cut. The cahier asks for the fingerprint but names no route:
+    the route is an addition and its roles are the row DR35.
+  tags: [admin]
+  x-roles: [management, admin]
+  x-replay: none
+  x-cahier: addition
+  responses:
+    "200":
+      description: The result of the check.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/audit.yaml#/AuditIntegrity" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

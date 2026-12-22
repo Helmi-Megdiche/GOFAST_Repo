@@ -3862,3 +3862,27 @@ describe("MER9 FIN-08 BO-10 DR12 DR30: the back-office reads for contracts and C
     );
   });
 });
+
+describe("ADM1 R805 DR35 T49: the audit log", () => {
+  const op = (id: string) => operations.find((o) => o.id === id)!.op;
+
+  it("DR35: management and admin read the log and its check, nobody else", () => {
+    for (const id of ["listAuditEvents", "getAuditIntegrity"]) {
+      expect([...(op(id)["x-roles"] as string[])].sort(), id).toEqual(["admin", "management"]);
+      expect(op(id)["x-replay"], id).toBe("none");
+    }
+    expect(op("getAuditIntegrity")["x-cahier"]).toBe("addition");
+  });
+
+  it("R805: no route writes the log", () => {
+    const paths = operations.filter((o) => o.path.startsWith("/v1/audit-events"));
+    expect(paths.map((o) => o.method)).toEqual(["GET", "GET"]);
+  });
+
+  it("T49: every entry says if it is intact, and the check names the problem", () => {
+    expect(schemas.AuditEvent?.required).toContain("intact");
+    expect(schemas.AuditIntegrity?.required).toEqual(
+      expect.arrayContaining(["status", "altered", "missing", "broken_links", "head"]),
+    );
+  });
+});
