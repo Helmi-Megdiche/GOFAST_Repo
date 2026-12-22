@@ -33,6 +33,8 @@ const Env = z.object({
   TOTP_KEY: z.string().optional(),
   /** The public web origin, for the link of the tracking SMS (https://gofast.tn). Required in production. */
   PUBLIC_WEB_URL: z.string().optional(),
+  /** ADM5: the public origin of the back-office, for the link of the staff invitation. Required by the worker in production. */
+  PUBLIC_BACKOFFICE_URL: z.string().optional(),
   /** The limit of the public price routes (zone check, quote), per minute and per caller (account if signed in, else address). Same default as before (120): no new value. */
   PRICING_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).default(120),
   /** GH-212: the Google OAuth client ID(s) the ID tokens must be issued for (`aud`), comma separated. Not a secret. Unset: the Google
@@ -84,6 +86,7 @@ export type Config = {
   allowedOrigins: string[];
   totpKey?: Buffer;
   publicWebUrl?: string;
+  publicBackofficeUrl?: string;
   /** GH-212: the accepted `aud` of Google ID tokens; empty when the Google sign-in is off. */
   googleClientIds: string[];
   smsProvider: "fake";
@@ -173,16 +176,19 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
       "Invalid environment: S3_SECRET_KEY is the example key of .env.example: set a real one (GH-27)",
     );
   }
-  if (e.PUBLIC_WEB_URL !== undefined) {
+  for (const name of ["PUBLIC_WEB_URL", "PUBLIC_BACKOFFICE_URL"] as const) {
+    const value = e[name];
+    // compose passes an unset variable as an empty string: the same as unset.
+    if (!value) continue;
     let url: URL | undefined;
     try {
-      url = new URL(e.PUBLIC_WEB_URL);
+      url = new URL(value);
     } catch {
       url = undefined;
     }
-    if (!url || url.origin !== e.PUBLIC_WEB_URL) {
+    if (!url || url.origin !== value) {
       throw new Error(
-        `Invalid environment: PUBLIC_WEB_URL: ${e.PUBLIC_WEB_URL} must be an origin (scheme, host, port)`,
+        `Invalid environment: ${name}: ${value} must be an origin (scheme, host, port)`,
       );
     }
   }
@@ -239,6 +245,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     allowedOrigins,
     totpKey,
     publicWebUrl: e.PUBLIC_WEB_URL,
+    publicBackofficeUrl: e.PUBLIC_BACKOFFICE_URL || undefined,
     googleClientIds,
     smsProvider: e.SMS_PROVIDER,
     emailProvider: e.EMAIL_PROVIDER,
@@ -301,6 +308,20 @@ export function requireContact(config: Config): {
       region: config.s3.region,
     },
   };
+}
+
+/**
+ * ADM5 (RV-27): only the worker builds the link of a staff invitation. In production it does not start without the back-office origin, else
+ * the invitations would wait in the outbox with nobody told.
+ */
+export function requireBackofficeUrl(config: Config): string | undefined {
+  if (config.nodeEnv === "production" && !config.publicBackofficeUrl)
+    throw new Error(
+      "Missing environment: PUBLIC_BACKOFFICE_URL (the link of the staff invitation)",
+    );
+  if (config.nodeEnv === "production" && !config.publicBackofficeUrl?.startsWith("https://"))
+    throw new Error("Invalid environment: PUBLIC_BACKOFFICE_URL must be https in production");
+  return config.publicBackofficeUrl;
 }
 
 /** What the `api` and `worker` processes cannot start without. */

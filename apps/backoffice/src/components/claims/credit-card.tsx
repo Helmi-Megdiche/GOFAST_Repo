@@ -145,7 +145,9 @@ function ProposeForm({
             ))}
           </Select>
         </Field>
-      ) : null}
+      ) : (
+        <KeyValue items={[{ term: t("invoice"), value: <Ltr>{invoice.number}</Ltr> }]} />
+      )}
       {max === 0 ? (
         <p className="text-sm text-muted">{t("nothingLeft")}</p>
       ) : (

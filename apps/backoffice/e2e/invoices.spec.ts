@@ -318,6 +318,39 @@ test("T24 CC1: customer service proposes, operations approves, the accountant is
   expect(api.state.invoices).toEqual(before);
 });
 
+test("R803 BO-12: a proposal made from a claim links back to it, another one does not", async ({
+  page,
+}) => {
+  const api = invoiceApi({
+    notes: [
+      note({
+        id: NOTE_PROPOSED,
+        status: "proposed",
+        invoice_id: INV_UNPAID,
+        proposed_by: "acc-customer_service",
+        reason: "Colis abîmé",
+        ticket_ref: "T-2041",
+      }),
+      note({
+        id: NOTE_APPROVED,
+        status: "approved",
+        invoice_id: INV_UNPAID,
+        proposed_by: "acc-customer_service",
+        approved_by: "acc-operations",
+        reason: "Erreur de tarif",
+        ticket_ref: null,
+      }),
+    ],
+  });
+  await fakeApi(page, { me: me("operations"), handlers: [api.handler] });
+  await page.goto(`/fr/factures/${INV_UNPAID}`);
+  await expect(page.getByRole("link", { name: /^Réclamation/ })).toHaveCount(1);
+  await expect(page.getByRole("link", { name: "Réclamation T-2041" })).toHaveAttribute(
+    "href",
+    "/fr/reclamations/T-2041",
+  );
+});
+
 test("CC1: the proposer sees no Valider, the approver sees no Émettre, and a SAME_ACTOR refusal is shown", async ({
   browser,
 }) => {

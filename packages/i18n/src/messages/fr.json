@@ -1912,6 +1912,10 @@
     "orderConfirmation": {
       "subject": "GOFAST : votre commande {tracking_number} est enregistrée",
       "text": "Votre commande est enregistrée.\n\nNuméro de suivi : {tracking_number}\n\nTéléchargez votre bon de commande après connexion :\n{link}\n\nGOFAST"
+    },
+    "staffInvitation": {
+      "subject": "GOFAST : activez votre compte équipe",
+      "text": "Un compte équipe GOFAST a été créé pour vous.\n\nChoisissez votre mot de passe et liez votre application d'authentification :\n{link}\n\nCe lien est valable {hours} heures et ne sert qu'une fois.\n\nGOFAST"
     }
   },
   "backoffice": {
@@ -3081,7 +3085,8 @@
           "propose": "L'avoir est proposé : les opérations doivent le valider.",
           "approve": "L'avoir est validé : le comptable peut l'émettre.",
           "issue": "L'avoir est émis."
-        }
+        },
+        "claim": "Réclamation <ref></ref>"
       },
       "errors": {
         "sameActor": "Vous ne pouvez pas valider ou émettre un avoir que vous avez vous-même proposé ou validé.",

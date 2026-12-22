@@ -19,7 +19,8 @@ export type Role =
   | "management"
   | "admin"
   | "driver"
-  | "cashier";
+  | "cashier"
+  | "hr";
 
 export type Operation = {
   operationId: string;

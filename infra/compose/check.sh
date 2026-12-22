@@ -92,6 +92,9 @@ for s in api worker; do
   r=$("${DC[@]}" exec -T "$s" printenv PUBLIC_WEB_URL | tr -d '\r')
   is_origin "$r" && ok "$s has PUBLIC_WEB_URL as an origin ($r)" || bad "$s PUBLIC_WEB_URL is '$r', expected an origin (scheme, host, port, no slash)"
 done
+# ADM5: the worker builds the staff invitation link from the back-office origin.
+r=$("${DC[@]}" exec -T worker printenv PUBLIC_BACKOFFICE_URL | tr -d '\r')
+is_origin "$r" && ok "worker has PUBLIC_BACKOFFICE_URL as an origin ($r)" || bad "worker PUBLIC_BACKOFFICE_URL is '$r', expected an origin"
 # #215, GH-230: the worker and the api (it scans a driver's photo, INSTREAM) reach clamd at CLAMAV_HOST:CLAMAV_PORT; PING proves the path.
 # clamping <host> <port> [service]: the probe runs inside that service's container (default worker).
 clamping() { "${DC[@]}" exec -T "${3:-worker}" node -e '
@@ -172,6 +175,7 @@ if [ "$MODE" = staging ]; then
   r=$("${DC[@]}" exec -T api printenv PUBLIC_WEB_URL | tr -d '\r'); [ "$r" = "https://$STAGING_DOMAIN" ] && ok "staging api: PUBLIC_WEB_URL is the staging origin" || bad "staging api PUBLIC_WEB_URL is '$r', expected https://$STAGING_DOMAIN"
   r=$("${DC[@]}" exec -T api printenv TRUST_PROXY); [ "$r" = 1 ] && ok "staging api: TRUST_PROXY=1 (one hop: Caddy)" || bad "staging api TRUST_PROXY is '$r', expected 1"
   r=$("${DC[@]}" exec -T api printenv ALLOWED_ORIGINS | tr -d '\r'); [ "$r" = "https://$STAGING_DOMAIN,https://bo.$STAGING_DOMAIN" ] && ok "staging api: ALLOWED_ORIGINS has the site and the back-office (GH-192)" || bad "staging api ALLOWED_ORIGINS is '$r', expected the site and https://bo.$STAGING_DOMAIN"
+  r=$("${DC[@]}" exec -T worker printenv PUBLIC_BACKOFFICE_URL | tr -d '\r'); [ "$r" = "https://bo.$STAGING_DOMAIN" ] && ok "staging worker: the invitation link uses the back-office host (ADM5)" || bad "staging worker PUBLIC_BACKOFFICE_URL is '$r', expected https://bo.$STAGING_DOMAIN"
   w=$("${DC[@]}" exec -T ws printenv ALLOWED_ORIGINS | tr -d '\r'); [ "$w" = "$r" ] && ok "staging ws: ALLOWED_ORIGINS is the api's (LIVE1)" || bad "staging ws ALLOWED_ORIGINS is '$w', expected the api's '$r'"
   r=$("${DC[@]}" ps -a --format '{{.Service}} {{.State}} {{.ExitCode}}' | grep '^migrate '); [ "$r" = "migrate exited 0" ] && ok "staging: migrate exited 0" || bad "staging migrate: $r"
   exit $fail

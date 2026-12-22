@@ -1912,6 +1912,10 @@
     "orderConfirmation": {
       "subject": "GOFAST: your order {tracking_number} is recorded",
       "text": "Your order is recorded.\n\nTracking number: {tracking_number}\n\nSign in to download your order slip:\n{link}\n\nGOFAST"
+    },
+    "staffInvitation": {
+      "subject": "GOFAST: activate your staff account",
+      "text": "A GOFAST staff account has been created for you.\n\nChoose your password and link your authenticator app:\n{link}\n\nThis link is valid for {hours} hours and works only once.\n\nGOFAST"
     }
   },
   "backoffice": {
@@ -3081,7 +3085,8 @@
           "propose": "The credit note is proposed: operations must approve it.",
           "approve": "The credit note is approved: the accountant can issue it.",
           "issue": "The credit note is issued."
-        }
+        },
+        "claim": "Claim <ref></ref>"
       },
       "errors": {
         "sameActor": "You cannot approve or issue a credit note you proposed or approved yourself.",

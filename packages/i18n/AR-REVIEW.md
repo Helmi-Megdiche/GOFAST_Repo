@@ -95,6 +95,8 @@ native-speaker review before release (CLAUDE.md).
 | `addressBook.title` | العناوين والمستلمون | Adresses et destinataires | [ ] |
 | `apiEmail.orderConfirmation.subject` | GOFAST: تم تسجيل طلبك {tracking_number} | GOFAST : votre commande {tracking_number} est enregistrée | [ ] |
 | `apiEmail.orderConfirmation.text` | تم تسجيل طلبك.  رقم التتبع: {tracking_number}  سجّل الدخول لتنزيل وصل الطلب: {link}  GOFAST | Votre commande est enregistrée.  Numéro de suivi : {tracking_number}  Téléchargez votre bon de commande après connexion : {link}  GOFAST | [ ] |
+| `apiEmail.staffInvitation.subject` | GOFAST: فعّل حساب الفريق الخاص بك | GOFAST : activez votre compte équipe | [ ] |
+| `apiEmail.staffInvitation.text` | تم إنشاء حساب لك ضمن فريق GOFAST.  اختر كلمة المرور واربط تطبيق المصادقة: {link}  هذا الرابط صالح لمدة {hours} ساعة ويُستعمل مرة واحدة فقط.  GOFAST | Un compte équipe GOFAST a été créé pour vous.  Choisissez votre mot de passe et liez votre application d'authentification : {link}  Ce lien est valable {hours} heures et ne sert qu'une fois.  GOFAST | [ ] |
 | `apiErrors.ACCESS_DENIED` | ليست لديك صلاحية القيام بهذا الإجراء. | Vous n'avez pas le droit d'effectuer cette action. | [ ] |
 | `apiErrors.AUTH_REQUIRED` | تسجيل الدخول مطلوب أو بيانات الدخول غير صحيحة. | Connexion requise ou identifiants incorrects. | [ ] |
 | `apiErrors.INTERNAL_ERROR` | خطأ داخلي. | Erreur interne. | [ ] |
@@ -1090,6 +1092,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.invoices.creditNotes.approve` | اعتماد | Valider | [ ] |
 | `backoffice.invoices.creditNotes.approveOf` | اعتماد إشعار الدائن بمبلغ {amount} | Valider l'avoir de {amount} | [ ] |
 | `backoffice.invoices.creditNotes.cancel` | إلغاء | Annuler | [ ] |
+| `backoffice.invoices.creditNotes.claim` | الشكوى <ref></ref> | Réclamation <ref></ref> | [ ] |
 | `backoffice.invoices.creditNotes.create` | إنشاء إشعار دائن | Créer un avoir | [ ] |
 | `backoffice.invoices.creditNotes.done.approve` | تم اعتماد إشعار الدائن: يمكن للمحاسب إصداره. | L'avoir est validé : le comptable peut l'émettre. | [ ] |
 | `backoffice.invoices.creditNotes.done.issue` | تم إصدار إشعار الدائن. | L'avoir est émis. | [ ] |

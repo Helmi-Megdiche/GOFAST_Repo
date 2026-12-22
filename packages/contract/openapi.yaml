@@ -19,7 +19,7 @@ info:
       en; fr when missing or unsupported); the code never changes.
     - `x-roles` lists the roles allowed on an operation: `public`, `individual`, `merchant`,
       `agent`, `operations`, `logistics`, `customer_service`, `accountant`, `management`, `admin`,
-      `driver`, `cashier`. A guard reads it by `operationId`. "Own only" is decided by the rights
+      `driver`, `cashier`, `hr` (ADM5: only `getMe` and `deleteSession` until its own routes, L2). A guard reads it by `operationId`. "Own only" is decided by the rights
       layer and answers 404.
     - `x-replay` says how a resend has no effect: `key` (Idempotency-Key), `state`, `event` or `none`.
     - `x-cahier` is `cahier` when the route is in the cahier's table, `addition` when it is not
