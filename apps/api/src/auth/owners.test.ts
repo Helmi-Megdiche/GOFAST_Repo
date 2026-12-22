@@ -136,16 +136,18 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
     },
   );
 
-  it("allows exactly these 136 of the operations of the contract, whatever the contract grows to", async () => {
+  it("allows exactly these 144 of the operations of the contract, whatever the contract grows to", async () => {
     const owners = new AuthOwners();
     const allowed: string[] = [];
     for (const id of loadOperations().keys())
       if (await owners.allows(actor, op(id))) allowed.push(id);
     expect(allowed.sort()).toEqual([
       "acceptMission",
+      "acceptStaffInvitation",
       "approveContract",
       "approveCreditNote",
       "approvePriceList",
+      "approveRoleChange",
       "approveSettingChange",
       "assignMission",
       "cancelOrder",
@@ -172,6 +174,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "createRecipient",
       "createRefund",
       "createSettingChange",
+      "createStaffUser",
       "createTicket",
       "createTicketMessage",
       "createTicketTemplate",
@@ -247,20 +250,24 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "listPickupPoints",
       "listPriceLists",
       "listRecipients",
+      "listRoleChanges",
       "listServices",
       "listSettingChanges",
       "listSettings",
+      "listStaffUsers",
       "listTeamMembers",
       "listTicketAssignees",
       "listTicketQueue",
       "listTicketTemplates",
       "listTickets",
       "listZones",
+      "openStaffInvitation",
       "proposeCreditNote",
       "refuseMission",
       "removeTeamMember",
       "reopenTicket",
       "rescheduleOrder",
+      "resendStaffInvitation",
       "resolveCashGap",
       "retryParcel",
       "returnParcel",
@@ -272,6 +279,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "updateMe",
       "updatePickupPoint",
       "updateRecipient",
+      "updateStaffUser",
       "updateTeamMember",
       "updateTicket",
       "updateTicketTemplate",

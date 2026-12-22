@@ -28,6 +28,8 @@ export const LIMITS = {
   resetPerIp: { limit: 10, windowMs: 60 * MIN },
   codeSendPerIp: { limit: 10, windowMs: 15 * MIN },
   codeVerifyPerIp: { limit: 30, windowMs: 15 * MIN },
+  /** ADM5: the two public routes of a staff invitation, together. */
+  invitationPerIp: { limit: 30, windowMs: 15 * MIN },
 } as const;
 
 type LoginRow = {
@@ -262,7 +264,8 @@ export class AuthService {
     if (row) {
       // R103: the cahier lists Particulier and Commerçant only; staff and drivers sign in elsewhere.
       if (row.role !== "individual" && row.role !== "merchant") throw new ApiError("ACCESS_DENIED");
-      // Defence only: a closed account has neither e-mail nor Google identity left (R105), so it is never found here.
+      // Defence only: a closed customer or merchant has no e-mail nor Google identity left (R105); a closed staff account keeps its
+      // e-mail (ADM5) and was refused just above.
       if (row.status !== "active") throw new ApiError("AUTH_REQUIRED");
       // MER6 (PRO-01): a removed member is refused here, before a code is sent or an identity joined.
       if (row.role === "merchant") await this.actorOf(row.id);
@@ -656,6 +659,12 @@ export class AuthService {
     if (ctx.previousSession) await this.d.sessions.destroy(ctx.previousSession);
     // M1: the audit first. If it fails, no session exists yet (a session without its audit row would live 12 h).
     await this.audit(ctx, "staff.signin", row.id, { role: row.role });
+    // ADM5 (screen A31): the last back-office sign-in.
+    await this.d.db.withNoActor((tx) =>
+      tx.execute(
+        sql`select core.staff_signed_in(${row.id}::uuid, ${this.now().toISOString()}::timestamptz)`,
+      ),
+    );
     return this.open(row.id, row.role, row.valid_from);
   }
 

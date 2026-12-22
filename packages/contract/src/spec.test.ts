@@ -33,6 +33,7 @@ const ROLES = [
   "admin",
   "driver",
   "cashier",
+  "hr",
 ];
 
 type Operation = {
@@ -4274,13 +4275,15 @@ describe("ADM5: the staff accounts, their roles and the invitation (DR33, DR34, 
 
   it("the staff roles are the columns of the matrix, hr included (#227), and never a driver or a customer", () => {
     expect([...(schemas.StaffRole as { enum: string[] }).enum].sort()).toEqual(
-      [
-        ...ROLES.filter(
-          (r) => !["public", "guest", "individual", "merchant", "driver"].includes(r),
-        ),
-        "hr",
-      ].sort(),
+      ROLES.filter(
+        (r) => !["public", "guest", "individual", "merchant", "driver"].includes(r),
+      ).sort(),
     );
+  });
+
+  it("#227: hr has only its own profile and sign-out, until its routes (L2)", () => {
+    const open = operations.filter((o) => (o.op["x-roles"] as string[]).includes("hr"));
+    expect(open.map((o) => o.id).sort()).toEqual(["deleteSession", "getMe"]);
   });
 
   it("a creation names the person, the e-mail and a known role; a change is never empty and never the e-mail", () => {

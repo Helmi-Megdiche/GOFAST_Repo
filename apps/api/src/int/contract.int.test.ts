@@ -24,6 +24,7 @@ import { contactOptions } from "../contact/wiring.ts";
 import { MemoryFileStore } from "../files/file-store.ts";
 import { FakeScanner } from "../files/scan.ts";
 import { meOptions } from "../me/wiring.ts";
+import { usersOptions } from "../users/wiring.ts";
 import { ordersOptions } from "../orders/wiring.ts";
 import { auditOptions } from "../audit/wiring.ts";
 import { zonesOptions } from "../zones/wiring.ts";
@@ -49,6 +50,8 @@ let logisticsCookie = "";
 let claimsStaffCookie = "";
 let cashierCookie = "";
 let accountantCookie = "";
+let adminCookie = "";
+let managementCookie = "";
 const ORIGIN = "https://gofast.example";
 // The tracking number the contract gives as an example (common.yaml): Schemathesis tries examples first, so with this order in
 // the database the 200 answer is tested too, not only the 404.
@@ -177,6 +180,7 @@ beforeAll(async () => {
     merchantsOptions(deps),
     auditOptions(deps),
     zonesOptions(deps),
+    usersOptions(deps),
   );
   app = await createApp(
     { trustProxy: false },
@@ -246,6 +250,26 @@ beforeAll(async () => {
     )
   ).rows[0].v as string;
   holderCookie = await new SessionStore(redis).create(holderAccount, false, holderFrom);
+  // ADM5: an admin and a management member for the staff account routes, with one invited person and one pending role change to read.
+  {
+    const staff = async (role: string, name: string, email: string) =>
+      (
+        await q(
+          "insert into core.accounts (kind, role, full_name, email) values ('staff', $1, $2, $3) returning id",
+          [role, name, email],
+        )
+      ).rows[0].id as string;
+    const admin = await staff("admin", "Admin Contrat", "admin.contrat@fastgo.example");
+    const boss = await staff("management", "Direction Contrat", "direction.contrat@fastgo.example");
+    const recruit = await staff("agent", "Recrue Contrat", "recrue.contrat@fastgo.example");
+    await q(
+      `insert into gestion.role_changes (account_id, role_before, role_after, opens_account, requested_by, requested_at)
+       values ($1, 'agent', 'accountant', false, $2, now())`,
+      [recruit, admin],
+    );
+    adminCookie = await new SessionStore(redis).create(admin, true, "0");
+    managementCookie = await new SessionStore(redis).create(boss, true, "0");
+  }
   await stagingEnrol(testDb.superClient);
   // GH-205: a driver with a phone (the staging command's code), signed in with the bearer, and a Logistique member with the cookie.
   const enrolled = await enrol(
@@ -712,6 +736,29 @@ describe("Schemathesis against the contract", () => {
       ["listInvoices", "getInvoice"],
       ["unsupported_method", "positive_data_acceptance", "negative_data_rejection"],
       [`Cookie: session=${accountantCookie}`, `Origin: ${ORIGIN}`],
+    );
+  });
+
+  // ADM5: the staff accounts. An id made by Schemathesis is 404, a role change or a resend depends on the state (409), so
+  // `positive_data_acceptance` is off, and `negative_data_rejection` too (the Cookie header is fixed). The flows are in staff-users.int.test.ts.
+  it("finds no difference on the staff account routes, signed in as an admin", async () => {
+    await schemathesis(
+      ["listStaffUsers", "createStaffUser", "updateStaffUser", "resendStaffInvitation"],
+      ["unsupported_method", "positive_data_acceptance", "negative_data_rejection"],
+      [`Cookie: session=${adminCookie}`, `Origin: ${ORIGIN}`],
+    );
+  });
+  it("finds no difference on the role changes, signed in as management", async () => {
+    await schemathesis(
+      ["listRoleChanges", "approveRoleChange"],
+      ["unsupported_method", "positive_data_acceptance", "negative_data_rejection"],
+      [`Cookie: session=${managementCookie}`, `Origin: ${ORIGIN}`],
+    );
+  });
+  it("finds no difference on the staff invitation routes (public)", async () => {
+    await schemathesis(
+      ["openStaffInvitation", "acceptStaffInvitation"],
+      ["unsupported_method", "positive_data_acceptance"],
     );
   });
 });

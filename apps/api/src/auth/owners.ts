@@ -291,6 +291,21 @@ const TEAM = new Set([
   "deletePickupPoint",
 ]);
 
+/**
+ * ADM5 (DR33, DR34): the staff accounts and the role changes. The check is the database: the definers of 0089 read the STORED role (admin, or
+ * management to approve) and answer "not found" for an account that is no staff member. The two routes of the invited person are public.
+ */
+const STAFF_USERS = new Set([
+  "listStaffUsers",
+  "createStaffUser",
+  "updateStaffUser",
+  "resendStaffInvitation",
+  "listRoleChanges",
+  "approveRoleChange",
+  "openStaffInvitation",
+  "acceptStaffInvitation",
+]);
+
 /** Deny by default: an operation with no rule here is 404 for every signed-in actor. */
 export class AuthOwners extends OwnerCheck {
   override async allows(_actor: Actor, operation: Operation): Promise<boolean> {
@@ -298,6 +313,7 @@ export class AuthOwners extends OwnerCheck {
     return (
       OWN_PROFILE.has(id) ||
       TEAM.has(id) ||
+      STAFF_USERS.has(id) ||
       AUDIT.has(id) ||
       PRICING.has(id) ||
       ORDERS.has(id) ||

@@ -6,6 +6,7 @@ import {
   requireBackends,
   requireContact,
   requireScanner,
+  requireBackofficeUrl,
 } from "./config.ts";
 
 describe("loadConfig", () => {
@@ -279,5 +280,29 @@ describe("GH-230 LIV-10: the virus scan's settings (clamd)", () => {
       host: "clamav",
       port: 3310,
     });
+  });
+});
+
+describe("ADM5 PUBLIC_BACKOFFICE_URL (the link of the staff invitation)", () => {
+  it("is an origin or the process does not start", () => {
+    expect(() => loadConfig({ PUBLIC_BACKOFFICE_URL: "http://127.0.0.1:3001/fr" })).toThrow(
+      /PUBLIC_BACKOFFICE_URL.*origin/,
+    );
+    expect(
+      loadConfig({ PUBLIC_BACKOFFICE_URL: "https://bo.gofast.example" }).publicBackofficeUrl,
+    ).toBe("https://bo.gofast.example");
+  });
+
+  it("RV-27: the worker requires it in production only", () => {
+    const at = (nodeEnv: "production" | "development", publicBackofficeUrl?: string) =>
+      requireBackofficeUrl({ ...loadConfig({}), nodeEnv, publicBackofficeUrl });
+    expect(() => at("production")).toThrow(/PUBLIC_BACKOFFICE_URL/);
+    expect(at("development")).toBeUndefined();
+    expect(at("production", "https://bo.gofast.example")).toBe("https://bo.gofast.example");
+    expect(() => at("production", "http://127.0.0.1:3001")).toThrow(/https/);
+  });
+
+  it("an empty value, as compose passes an unset variable, is unset", () => {
+    expect(loadConfig({ PUBLIC_BACKOFFICE_URL: "" }).publicBackofficeUrl).toBeUndefined();
   });
 });

@@ -119,8 +119,7 @@ describe("T29 every cahier role has a contract code, except the pending ones", (
           `${role} (${code}) has no contract code and is not pending`,
         ).toBeGreaterThan(0);
     }
-    expect(Object.keys(PENDING_ROLES)).toEqual(["RH"]);
-    expect(PENDING_ROLES.RH).toBe(227); // issue number, "hr role"
+    expect(Object.keys(PENDING_ROLES)).toEqual([]); // #227: `hr` has its code since ADM5
   });
 
   it("every x-roles code of the contract is a role the matrix signs in as (a new role must get a column)", () => {
