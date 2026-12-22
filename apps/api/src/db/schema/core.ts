@@ -165,6 +165,8 @@ export const quotes = core.table("quotes", {
   amountTtcMillimes: millimes("amount_ttc_millimes"),
   /** R207: the surcharges of the price by name, amount and ceiling (0089). */
   surcharges: jsonb("surcharges").notNull().default([]),
+  /** R207: the pickup slot start the night surcharge was decided for (0089); null: none was given. */
+  pickupStartAt: timestamp("pickup_start_at", { withTimezone: true }),
   priceListValidFrom: timestamp("price_list_valid_from", { withTimezone: true }).notNull(),
   quotedAt: timestamp("quoted_at", { withTimezone: true }).notNull(),
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),

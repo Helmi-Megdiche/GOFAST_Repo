@@ -98,7 +98,11 @@ function build(
     })),
     phoneCustomer: vi.fn(async () => (opts.target === undefined ? target() : opts.target)),
     settings: vi.fn(
-      async () => ({ maxParcels: 10, cashCeilingB2bMillimes: 1_000_000 }) as Settings,
+      async () => {
+        const off = { active: false, amountMillimes: null, ceilingMillimes: null };
+        const surcharges = { night: off, rain: off, demand: off };
+        return { maxParcels: 10, cashCeilingB2bMillimes: 1_000_000, surcharges } as Settings;
+      },
     ),
     insert: vi.fn(async (plan) => {
       inserted.push(plan as never);

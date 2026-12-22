@@ -33,6 +33,15 @@ export class OrderImportsRepo implements ImportsPort {
     return this.db.withActor(actor, (tx) => creditFacts(tx, actor.accountId, at));
   }
 
+  /** Read under the merchant: the RLS gives its own orders only. */
+  async surchargesOfOrder(actor: Actor, orderId: string) {
+    const r = await this.db.withActor(actor, (tx) =>
+      tx.execute(sql`select surcharges from core.orders where id = ${orderId}::uuid`),
+    );
+    const row = r.rows[0] as Raw | undefined;
+    return (row?.surcharges as ImportOut["surcharges"]) ?? null;
+  }
+
   async record(actor: Actor, report: Parameters<ImportsPort["record"]>[1]): Promise<void> {
     try {
       await this.db.withActor(actor, (tx) =>

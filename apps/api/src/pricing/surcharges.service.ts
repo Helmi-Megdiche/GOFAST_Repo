@@ -1,5 +1,5 @@
 import type { components } from "@fastgo/contract";
-import { appliedSurcharges, SURCHARGE_CODES, type SurchargeCode } from "@fastgo/domain";
+import { SURCHARGE_CODES, type SurchargeCode } from "@fastgo/domain";
 import { sql } from "drizzle-orm";
 import type { Db, Tx } from "../db/index.ts";
 import { pgCode, pgHint } from "../db/retry.ts";
@@ -39,17 +39,15 @@ export class SurchargesService {
     }
   }
 
-  /** The three, in the order of the contract. The amount is the raw value; `applies_now` is the domain's rule. */
+  /** The three, in the order of the contract. The amount is the raw value. */
   private async read(tx: Tx): Promise<SurchargeOut[]> {
     const r = await tx.execute(sql`select * from core.pricing_settings`);
     const table = surchargeTableOf(r.rows[0] as Record<string, unknown>);
-    const now = appliedSurcharges(table, this.now().getTime()).map((s) => s.code);
     return SURCHARGE_CODES.map((code) => {
       const v = table[code];
       return {
         code,
         active: v.active,
-        applies_now: now.includes(code),
         amount_millimes: v.amountMillimes,
         ceiling_millimes: v.ceilingMillimes,
         start_hour: v.startHour ?? null,

@@ -192,7 +192,7 @@ const only = async (...codes: string[]) => {
   for (const code of ["night", "rain", "demand"]) ok(await turn(code, codes.includes(code)));
 };
 
-const quoted = async (customerId?: string) =>
+const quoted = async (customerId?: string, pickupStart?: string) =>
   ok(
     await call("POST", "/v1/quotes", {
       who: customerId ? agent : undefined,
@@ -203,18 +203,17 @@ const quoted = async (customerId?: string) =>
         departure: { text: "12 Rue Test Majoration", pin: PIN.from },
         arrival: { text: "34 Avenue Test Majoration", pin: PIN.to },
         ...(customerId ? { customer_id: customerId } : {}),
+        ...(pickupStart ? { pickup_start_at: pickupStart } : {}),
       },
     }),
     201,
   );
 const lineOf = (lines: any[]) => lines.find((l) => l.kind === "surcharge").millimes as number;
 const iso = (at: number) => new Date(at).toISOString();
-/** A quote and the order placed from it by staff for a customer; `between` runs after the quote. */
-async function quoteThenOrder(between: () => Promise<void> = async () => {}) {
-  const client = await person("individual");
-  const quote = await quoted(client.id);
-  await between();
-  const res = await call("POST", "/v1/orders", {
+const window = (start: string) => ({ start_at: start, end_at: iso(Date.parse(start) + 2 * 3_600_000) });
+/** The order of a quote, placed by staff for its customer with a pickup slot starting at `slot`. */
+const placeAs = (client: Who, quote: any, slot: string) =>
+  call("POST", "/v1/orders", {
     who: agent,
     body: {
       quote_id: quote.id,
@@ -224,7 +223,7 @@ async function quoteThenOrder(between: () => Promise<void> = async () => {}) {
         name: "Expediteur Test",
         phone: client.phone,
         address: { text: "12 Rue Test Majoration", pin: PIN.from },
-        slot: { start_at: iso(clock + 24 * 3_600_000), end_at: iso(clock + 26 * 3_600_000) },
+        slot: window(slot),
       },
       recipient: {
         name: "Destinataire Test",
@@ -244,9 +243,27 @@ async function quoteThenOrder(between: () => Promise<void> = async () => {}) {
       terms_accepted: true,
     },
   });
-  const order = ok(res, 201);
+/** A quote and the order placed from it, both for the same pickup slot; `between` runs after the quote. */
+async function quoteThenOrder(
+  between: () => Promise<void> = async () => {},
+  slot = iso(clock + 24 * 3_600_000),
+) {
+  const client = await person("individual");
+  const quote = await quoted(client.id, slot);
+  await between();
+  const order = ok(await placeAs(client, quote, slot), 201);
   expect(order.total_millimes).toBe(quote.total_millimes);
   return { id: order.id as string, quote, order };
+}
+/** What `core.orders` keeps: the surcharges by name, and the line they make. */
+async function kept(id: string) {
+  const row = (await q("select surcharges, lines, total_millimes from core.orders where id = $1", [id]))
+    .rows[0];
+  const list = row.surcharges as { millimes: number }[];
+  expect(list.reduce((sum, x) => sum + x.millimes, 0), "the list sums to the line").toBe(
+    lineOf(row.lines),
+  );
+  return { list, total: Number(row.total_millimes) };
 }
 
 const RAIN = { code: "rain", millimes: 1500, ceiling_millimes: 1500 };
@@ -261,7 +278,6 @@ describe("T38 CMD-04: values, switch and roles", () => {
       expect(s).toEqual({
         code,
         active: false,
-        applies_now: false,
         amount_millimes: null,
         ceiling_millimes: null,
         start_hour: null,
@@ -325,7 +341,6 @@ describe("T38 CMD-04: values, switch and roles", () => {
     expect(on).toEqual({
       code: "rain",
       active: true,
-      applies_now: true,
       amount_millimes: 2000, // the raw value: above the ceiling
       ceiling_millimes: 1500,
       start_hour: null,
@@ -347,15 +362,8 @@ describe("T38 CMD-04: values, switch and roles", () => {
       ["admin", false],
     ]);
     const night = ok(await turn("night", true));
-    expect(night).toMatchObject({
-      active: true,
-      applies_now: false,
-      start_hour: 22,
-      end_hour: 6,
-    });
-    clock = tunis("23:00");
-    expect((await listed()).night.applies_now).toBe(true);
-    clock = NOON;
+    expect(night).toMatchObject({ active: true, start_hour: 22, end_hour: 6 });
+    expect(night).not.toHaveProperty("applies_now");
   });
 
   it("DR14 DR15: who reads and who switches; a refusal writes nothing, and the database reads the stored role", async () => {
@@ -384,14 +392,12 @@ describe("T38 CMD-04: values, switch and roles", () => {
 
   it("T38: the quote names each surcharge with its amount and ceiling, and the line is their sum", async () => {
     await only("night", "rain", "demand");
-    clock = tunis("23:00");
-    const quote = await quoted();
+    const quote = await quoted(undefined, iso(tunis("23:00", 1)));
     expect(quote.surcharges).toEqual([NIGHT, RAIN, DEMAND]);
     expect(quote.surcharge).toEqual({ code: "rain", ceiling_millimes: 1500 });
     expect(lineOf(quote.lines)).toBe(3000);
     expect(ok(await call("GET", `/v1/quotes/${quote.id}`)).surcharges).toEqual(quote.surcharges);
-    clock = NOON;
-    const day = await quoted();
+    const day = await quoted(undefined, iso(tunis("10:00", 1)));
     expect(day.surcharges).toEqual([RAIN, DEMAND]);
     expect(lineOf(day.lines)).toBe(2300);
     expect(quote.total_millimes - day.total_millimes).toBe(700);
@@ -411,22 +417,6 @@ describe("R205: the price a customer was quoted is held", () => {
     const { order } = await quoteThenOrder(() => only());
     expect(lineOf(order.lines)).toBe(2300);
   });
-
-  it.each([
-    ["21:55", "22:05", 0],
-    ["05:55", "06:05", 700],
-  ])(
-    "T38 R205: quoted at %s and ordered at %s, across an end of the night",
-    async (from, to, surcharge) => {
-      await only("night");
-      clock = tunis(from);
-      const { order } = await quoteThenOrder(async () => {
-        clock = tunis(to);
-      });
-      expect(lineOf(order.lines)).toBe(surcharge);
-      clock = NOON;
-    },
-  );
 
   it.each([
     ["none", [] as string[], 0],
@@ -450,6 +440,150 @@ describe("R205: the price a customer was quoted is held", () => {
       expect(lineOf(applied.lines)).toBe(held);
     },
   );
+});
+
+describe("T38 ADM4: the pickup slot decides the night surcharge", () => {
+  it.each([
+    ["21:59", 1, 0],
+    ["22:00", 1, 700],
+    ["00:30", 2, 700],
+    ["05:59", 2, 700],
+    ["06:00", 2, 0],
+  ])("T38: a pickup slot at %s (day %s), quoted at noon, pays %s", async (time, days, night) => {
+    await only("night");
+    const { id, quote, order } = await quoteThenOrder(undefined, iso(tunis(time, days)));
+    expect(quote.surcharges).toEqual(night ? [NIGHT] : []);
+    expect(lineOf(order.lines)).toBe(night);
+    expect((await kept(id)).list).toEqual(quote.surcharges);
+  });
+
+  it("T38: a day slot ordered in the middle of the night pays nothing", async () => {
+    await only("night");
+    clock = tunis("23:00");
+    const { order, quote } = await quoteThenOrder(undefined, iso(tunis("10:00", 1)));
+    expect(quote.surcharges).toEqual([]);
+    expect(lineOf(order.lines)).toBe(0);
+    clock = NOON;
+  });
+
+  it("T38: an order whose slot is not the quoted one is refused on sender.slot", async () => {
+    await only("night");
+    const client = await person("individual");
+    for (const [from, to] of [
+      [tunis("23:00", 1), tunis("10:00", 1)],
+      [tunis("10:00", 1), tunis("11:00", 1)],
+    ]) {
+      const quote = await quoted(client.id, iso(from!));
+      expect(refusal(await placeAs(client, quote, iso(to!)))).toEqual([
+        422,
+        "RULE_REFUSED",
+        ["sender.slot:quoteChanged"],
+      ]);
+    }
+  });
+
+  it("T38: a quote with no slot is refused only for a slot that carries a night surcharge now", async () => {
+    await only("night");
+    const client = await person("individual");
+    const quote = await quoted(client.id);
+    expect(quote.surcharges).toEqual([]);
+    expect(refusal(await placeAs(client, quote, iso(tunis("23:00", 1))))).toEqual([
+      422,
+      "RULE_REFUSED",
+      ["sender.slot:quoteChanged"],
+    ]);
+    ok(await placeAs(client, quote, iso(tunis("10:00", 1))), 201);
+    await only();
+    ok(await placeAs(client, await quoted(client.id), iso(tunis("23:00", 1))), 201);
+  });
+
+  it("T38: a pickup_start_at that is no instant is a 400", async () => {
+    const res = await call("POST", "/v1/quotes", {
+      body: {
+        service: "standard",
+        parcel_type: "small",
+        parcels: [{ weight_g: 1000 }],
+        departure: { text: "12 Rue Test Majoration", pin: PIN.from },
+        arrival: { text: "34 Avenue Test Majoration", pin: PIN.to },
+        pickup_start_at: "tonight",
+      },
+    });
+    expect([res.statusCode, res.json().error.code]).toEqual([400, "VALIDATION_FAILED"]);
+  });
+});
+
+describe("T38 ADM4: an edit that moves the pickup slot", () => {
+  const DAY_SLOT = () => iso(tunis("10:00", 1));
+  const NIGHT_SLOT = () => iso(tunis("23:00", 1));
+  const edit = (id: string, body: object, accepted: number | null) =>
+    call("PATCH", `/v1/orders/${id}`, {
+      who: agent,
+      body: { accepted_total_millimes: accepted, ...body },
+    });
+  const move = (start: string) => ({ sender: { slot: window(start) } });
+  const others = (lines: any[]) => lines.filter((l) => l.kind !== "surcharge");
+  /** Preview, then accept the total it showed. */
+  async function applied(id: string, body: object) {
+    const preview = ok(await edit(id, body, null));
+    expect(preview.applied).toBe(false);
+    const done = ok(await edit(id, body, preview.total_millimes));
+    expect(done).toMatchObject({ applied: true, surcharges: preview.surcharges });
+    return done;
+  }
+
+  it("T38: day to night adds the night of today and moves only the surcharge line and the total", async () => {
+    await only("night");
+    const { id, order } = await quoteThenOrder(undefined, DAY_SLOT());
+    const preview = ok(await edit(id, move(NIGHT_SLOT()), null));
+    expect(preview.surcharges).toEqual([NIGHT]);
+    expect(preview.total_millimes).toBe(order.total_millimes + 700);
+    expect(others(preview.lines)).toEqual(others(order.lines));
+    expect(refusal(await edit(id, move(NIGHT_SLOT()), order.total_millimes))).toEqual([
+      422,
+      "RULE_REFUSED",
+      ["accepted_total_millimes:quoteChanged"],
+    ]);
+    await applied(id, move(NIGHT_SLOT()));
+    expect(await kept(id)).toEqual({ list: [NIGHT], total: order.total_millimes + 700 });
+  });
+
+  it("T38: night to day removes it, even switched off since", async () => {
+    await only("night", "rain");
+    const { id, order } = await quoteThenOrder(undefined, NIGHT_SLOT());
+    await only();
+    const done = await applied(id, move(DAY_SLOT()));
+    expect(done.surcharges).toEqual([RAIN]);
+    expect(done.total_millimes).toBe(order.total_millimes - 700);
+    expect(await kept(id)).toEqual({ list: [RAIN], total: order.total_millimes - 700 });
+  });
+
+  it("T38: night to night keeps the amount of the order after the amount changed", async () => {
+    await only("night");
+    const { id, order } = await quoteThenOrder(undefined, NIGHT_SLOT());
+    // Written directly: under this file's frozen clock a second approval of one setting reads as outdated.
+    const night = (millimes: number) =>
+      q("update core.pricing_settings set night_surcharge_millimes = $1, night_ceiling_millimes = $1", [
+        millimes,
+      ]);
+    await night(900);
+    const done = await applied(id, move(iso(tunis("23:30", 1))));
+    expect(done.surcharges).toEqual([NIGHT]);
+    expect(done.total_millimes).toBe(order.total_millimes);
+    expect(await kept(id)).toEqual({ list: [NIGHT], total: order.total_millimes });
+    await night(700);
+  });
+
+  it("T38: rain switched on later is not gained, by a new weight or by a night slot", async () => {
+    await only();
+    const { id } = await quoteThenOrder(undefined, DAY_SLOT());
+    await only("night", "rain", "demand");
+    const heavier = await applied(id, { parcel: { parcels: [{ weight_g: 6000 }] } });
+    expect(heavier.surcharges).toEqual([]);
+    expect(lineOf(heavier.lines)).toBe(0);
+    const moved = await applied(id, move(NIGHT_SLOT()));
+    expect(moved.surcharges).toEqual([NIGHT]);
+    expect((await kept(id)).list).toEqual([NIGHT]);
+  });
 });
 
 describe("T38 MER5: one set of surcharges for a whole import", () => {
@@ -491,6 +625,20 @@ describe("T38 MER5: one set of surcharges for a whole import", () => {
       },
     }) as unknown as Promise<Res>;
   };
+
+  it("T38: the night of an import is the one of its pickup slot", async () => {
+    await only("night");
+    const m = await merchant();
+    const night = {
+      pickup_start_at: iso(tunis("23:00", 1)),
+      pickup_end_at: iso(tunis("23:00", 1) + 2 * 3_600_000),
+    };
+    const sent = ok(await send(m, night), 201);
+    expect(sent.surcharges).toEqual([NIGHT]);
+    expect(sent.lines.map((l: any) => l.status)).toEqual(["created", "created"]);
+    for (const line of sent.lines) expect((await kept(line.order_id)).list).toEqual([NIGHT]);
+    expect(ok(await send(m, { dry_run: "true" }), 201).surcharges).toEqual([]);
+  });
 
   it("T38: the report names them, every line is priced with them, and a replay answers the same body", async () => {
     await only("rain", "demand");

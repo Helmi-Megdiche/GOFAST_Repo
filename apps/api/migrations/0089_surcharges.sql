@@ -3,7 +3,8 @@
 -- * `core.pricing_settings` holds each surcharge: on or off, its amount, its ceiling, and the night hours in Africa/Tunis. Every value is null until
 --   GOFAST gives it, and a surcharge is never on while one of its values is missing (R207: a name and a ceiling before the validation).
 -- * The amounts, ceilings and hours change by request and approval (0086). `core.switch_surcharge` switches approved values on or off.
--- * A quote keeps the surcharges of its price by name (R205, R207), and an import report keeps those of its lines (P03).
+-- * A quote keeps the surcharges of its price by name (R205, R207), with the pickup slot start they were made for; the order keeps the list too
+--   (core.edit_order writes it when the night follows a new slot), and an import report keeps those of its lines (P03).
 -- * The previous API version cannot run on this schema (it writes `core.quotes.surcharge`): accepted as in 0083, no server runs main yet.
 -- RV-21: the app writes nothing here; the writers are definers.
 
@@ -136,8 +137,19 @@ revoke create on schema core from fastgo_invoice_writer;
 alter table core.quotes
   drop column surcharge,
   add column surcharges jsonb not null default '[]'::jsonb,
+  add column pickup_start_at timestamptz,
   add constraint quotes_surcharges check (jsonb_typeof(surcharges) = 'array');
-grant select (surcharges) on core.quotes to fastgo_readonly;
+grant select (surcharges, pickup_start_at) on core.quotes to fastgo_readonly;
+
+-- ---- the order keeps the list (same shape); written at creation from the quote, then by core.edit_order. Nothing is backfilled. -------------
+alter table core.orders
+  add column surcharges jsonb not null default '[]'::jsonb,
+  add constraint orders_surcharges check (jsonb_typeof(surcharges) = 'array');
+grant insert (surcharges) on core.orders to fastgo_app;
+grant select (surcharges) on core.orders to fastgo_readonly;
+grant update (surcharges) on core.orders to fastgo_order_writer;
+-- the edit keeps the grid date when only the night moved (it reads the column it writes back)
+grant select (price_list_valid_from) on core.orders to fastgo_order_writer;
 
 -- ---- the import report keeps those of its lines (P03) -------------------------------------------------------------------------------------
 alter table core.order_imports
@@ -181,4 +193,116 @@ revoke execute on function core.record_order_import(uuid, text, boolean, timesta
 grant execute on function core.record_order_import(uuid, text, boolean, timestamptz, jsonb, jsonb) to fastgo_app;
 grant create on schema core to fastgo_order_writer;
 alter function core.record_order_import(uuid, text, boolean, timestamptz, jsonb, jsonb) owner to fastgo_order_writer;
+revoke create on schema core from fastgo_order_writer;
+
+-- ---- the edit writes the list with the price (0059's definer, same signature and owner) ------------------------------------------------------
+-- p_price: null, or {total_millimes, lines, null_lines, price_list_valid_from (null: kept), surcharges}.
+grant create on schema core to fastgo_order_writer;
+select set_config('role', 'fastgo_order_writer', true);
+create or replace function core.edit_order(p_order uuid, p_at timestamptz, p_fields jsonb, p_price jsonb, p_parcels jsonb, p_pickup jsonb, p_delivery jsonb,
+                                p_recipient jsonb) returns void
+  language plpgsql volatile security definer set search_path = pg_catalog, core, pg_temp as $$
+declare
+  v_owner_account uuid;
+  v_owner_company uuid;
+  v_rcp uuid;
+  v_status text;
+  v_addr uuid;
+  v_new uuid;
+  v_name text;
+  v_phone text;
+  v_locale text;
+  v_at timestamptz;
+  v_n integer;
+begin
+  if not core.staff_moves_orders() then raise exception 'forbidden' using errcode = 'insufficient_privilege'; end if;
+  select o.owner_account_id, o.owner_company_id, o.recipient_id, o.status into v_owner_account, v_owner_company, v_rcp, v_status
+    from core.orders o where o.id = p_order for no key update;
+  if not found then raise exception 'order not found' using errcode = 'no_data_found'; end if;
+  -- The pickup missions are locked after the order, as in cancel_order and assign_mission: an assignment waits for this transaction or has
+  -- committed before it, and is then seen below.
+  perform 1 from core.missions m where m.order_id = p_order and m.kind = 'pickup' for no key update;
+  if v_status not in ('received', 'confirmed') then
+    raise exception 'order cannot be edited in this state: %', v_status using errcode = 'ED001';
+  end if;
+  perform 1 from core.missions m
+   where m.order_id = p_order and m.kind = 'pickup' and m.status in ('proposed', 'accepted', 'arrived') and m.end_reason is null;
+  if found then raise exception 'order has an open pickup mission' using errcode = 'ED002'; end if;
+  if p_fields is null or p_parcels is null or jsonb_typeof(p_parcels) <> 'array' then
+    raise exception 'edit without its fields' using errcode = 'invalid_parameter_value';
+  end if;
+
+  v_at := core.history_time(p_order, p_at);
+  perform set_config('app.at', v_at::text, true);
+
+  if p_pickup is not null then
+    insert into core.addresses (owner_account_id, owner_company_id, line, landmark, location, zone_id, archived_at)
+      values (v_owner_account, v_owner_company, p_pickup ->> 'line', coalesce(p_pickup ->> 'landmark', ''),
+              case when p_pickup ->> 'x' is null then null
+                   else public.ST_SetSRID(public.ST_MakePoint((p_pickup ->> 'x')::double precision, (p_pickup ->> 'y')::double precision), 4326)::public.geography end,
+              (p_pickup ->> 'zone_id')::uuid, v_at)
+      returning id into v_new;
+    update core.orders set pickup_address_id = v_new where id = p_order;
+  end if;
+
+  if p_delivery is not null or p_recipient is not null then
+    select r.address_id into v_addr from core.recipients r where r.id = v_rcp;
+    if p_delivery is not null then
+      insert into core.addresses (owner_account_id, owner_company_id, line, landmark, location, zone_id, archived_at)
+        values (v_owner_account, v_owner_company, p_delivery ->> 'line', coalesce(p_delivery ->> 'landmark', ''),
+                case when p_delivery ->> 'x' is null then null
+                     else public.ST_SetSRID(public.ST_MakePoint((p_delivery ->> 'x')::double precision, (p_delivery ->> 'y')::double precision), 4326)::public.geography end,
+                (p_delivery ->> 'zone_id')::uuid, v_at)
+        returning id into v_addr;
+    end if;
+    select r.name, r.phone_e164, r.locale into v_name, v_phone, v_locale from core.recipients r where r.id = v_rcp;
+    insert into core.recipients (owner_account_id, owner_company_id, name, phone_e164, address_id, locale, archived_at)
+      values (v_owner_account, v_owner_company, coalesce(p_recipient ->> 'name', v_name), coalesce(p_recipient ->> 'phone', v_phone), v_addr,
+              coalesce(p_recipient ->> 'locale', v_locale), v_at)
+      returning id into v_new;
+    update core.orders set recipient_id = v_new, recipient_locale = coalesce(p_recipient ->> 'locale', recipient_locale) where id = p_order;
+    if p_recipient ->> 'phone' is not null then
+      update core.recipient_links set expires_at = v_at where order_id = p_order and expires_at > v_at;
+      delete from core.recipient_positions where order_id = p_order;
+    end if;
+  end if;
+
+  update core.orders set
+      service = p_fields ->> 'service',
+      sender_name = p_fields ->> 'sender_name',
+      pickup_slot_start = (p_fields ->> 'pickup_slot_start')::timestamptz,
+      pickup_slot_end = (p_fields ->> 'pickup_slot_end')::timestamptz,
+      delivery_slot_start = (p_fields ->> 'delivery_slot_start')::timestamptz,
+      delivery_slot_end = (p_fields ->> 'delivery_slot_end')::timestamptz,
+      departure_zone_id = (p_fields ->> 'departure_zone_id')::uuid,
+      arrival_zone_id = (p_fields ->> 'arrival_zone_id')::uuid,
+      address_unconfirmed = (p_fields ->> 'address_unconfirmed')::boolean,
+      delivery_instructions = p_fields ->> 'delivery_instructions',
+      content = p_fields ->> 'content',
+      fragile = (p_fields ->> 'fragile')::boolean,
+      packaging = (p_fields ->> 'packaging')::boolean,
+      declared_value_millimes = (p_fields ->> 'declared_value_millimes')::bigint
+    where id = p_order;
+  if p_price is not null then
+    -- A price input changed, or the night followed a new pickup slot (ADM4): the new lines, total and surcharges. A null price_list_valid_from
+    -- keeps the stored one (nothing was priced on the grid). Otherwise they all stay as stored.
+    update core.orders set total_millimes = (p_price ->> 'total_millimes')::bigint, lines = p_price -> 'lines',
+        null_lines = array(select jsonb_array_elements_text(p_price -> 'null_lines')),
+        price_list_valid_from = coalesce((p_price ->> 'price_list_valid_from')::timestamptz, price_list_valid_from),
+        surcharges = p_price -> 'surcharges'
+      where id = p_order;
+  end if;
+
+  -- The parcels, by id (never by a position that may be null): exactly the order's own, in the order the API read them.
+  with ranked as (select p.id, row_number() over (order by p.position nulls last, p.id) as n from core.parcels p where p.order_id = p_order),
+       src as (select t.ord::integer as n, t.e ->> 'size' as size, (t.e ->> 'weight_g')::integer as weight_g, t.e ->> 'proof_level' as proof_level
+                 from jsonb_array_elements(p_parcels) with ordinality as t(e, ord))
+  update core.parcels p set size = src.size, weight_declared_g = src.weight_g, proof_level = src.proof_level
+    from ranked join src on src.n = ranked.n where p.id = ranked.id;
+  get diagnostics v_n = row_count;
+  if v_n <> jsonb_array_length(p_parcels) or v_n <> (select count(*) from core.parcels p where p.order_id = p_order) then
+    raise exception 'the parcels of the edit are not the parcels of the order' using errcode = 'invalid_parameter_value';
+  end if;
+end $$;
+select set_config('role', 'none', true);
 revoke create on schema core from fastgo_order_writer;

@@ -358,8 +358,10 @@ describe("T38 the surcharges of a price (CMD-04, R205, R207)", () => {
 
   it("T38: the quote names each surcharge with its amount and ceiling, and the line is their sum", async () => {
     store.settings.surcharges = SURCHARGED;
-    now = Date.parse("2026-11-20T22:30:00+01:00");
-    const q = await service().createQuote(request(), ctx);
+    const q = await service().createQuote(
+      request({ pickup_start_at: "2026-11-20T22:30:00+01:00" }),
+      ctx,
+    );
     expect(q.surcharges).toEqual([NIGHT, RAIN]);
     expect(q.surcharge).toEqual({ code: "rain", ceiling_millimes: 1000 });
     expect(line(q)).toBe(1900);
@@ -388,7 +390,7 @@ describe("T38 the surcharges of a price (CMD-04, R205, R207)", () => {
     const svc = service();
     const held = await (async () => {
       store.settings.surcharges = SURCHARGED;
-      return svc.surchargesNow();
+      return svc.surchargesFor("2026-11-20T12:00:00+01:00");
     })();
     expect(held).toEqual([RAIN]);
     store.settings.surcharges = SETTINGS.surcharges;

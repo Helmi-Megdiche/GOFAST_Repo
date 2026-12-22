@@ -125,14 +125,14 @@ export class PricingRepo implements PricingStore<Tx> {
             (id, departure_key_hash, arrival_key_hash, service_code, parcel_type, parcels, packaging, fragile,
              declared_value_millimes, departure_zone_id, arrival_zone_id, departure_pinned, arrival_pinned,
              lines, total_millimes, tax_basis, amount_ht_millimes, amount_ttc_millimes, surcharges,
-             price_list_valid_from, quoted_at, expires_at)
+             price_list_valid_from, quoted_at, expires_at, pickup_start_at)
           values (${q.id}, ${q.departureKeyHash}, ${q.arrivalKeyHash}, ${q.service}, ${q.parcelType},
                   ${JSON.stringify(q.parcels)}::jsonb, ${q.packaging}, ${q.fragile}, ${q.declaredValueMillimes},
                   ${q.departureZoneId}, ${q.arrivalZoneId}, ${q.departurePinned}, ${q.arrivalPinned},
                   ${JSON.stringify(q.lines)}::jsonb, ${q.totalMillimes}, ${q.taxBasis}, ${q.amountHtMillimes},
                   ${q.amountTtcMillimes}, ${JSON.stringify(q.surcharges)}::jsonb,
                   ${q.priceListValidFrom.toISOString()}::timestamptz, ${q.quotedAt.toISOString()}::timestamptz,
-                  ${q.expiresAt.toISOString()}::timestamptz)`,
+                  ${q.expiresAt.toISOString()}::timestamptz, ${q.pickupStartAt?.toISOString() ?? null}::timestamptz)`,
     );
   }
 
@@ -166,6 +166,8 @@ export class PricingRepo implements PricingStore<Tx> {
       amountHtMillimes: intOrNull(q.amount_ht_millimes),
       amountTtcMillimes: intOrNull(q.amount_ttc_millimes),
       surcharges: q.surcharges as ReadQuote["surcharges"],
+      pickupStartAt:
+        q.pickup_start_at == null ? null : new Date(q.pickup_start_at as string | Date),
       priceListValidFrom: new Date(q.price_list_valid_from as string | Date),
       quotedAt: new Date(q.quoted_at as string | Date),
       expiresAt: new Date(q.expires_at as string | Date),

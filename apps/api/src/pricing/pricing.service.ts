@@ -3,6 +3,7 @@ import type { components } from "@fastgo/contract";
 import {
   addressPriceKey,
   appliedSurcharges,
+  editedSurcharges,
   isQuoteValid,
   MAX_PARCEL_WEIGHT_G,
   MAX_PARCELS,
@@ -10,6 +11,7 @@ import {
   priceLines,
   sumLines,
   surchargeTotal,
+  type AppliedSurcharge,
   type ParcelTypeCode,
   type PriceLines,
   type PriceTable,
@@ -151,6 +153,8 @@ export type StoredQuote = {
   amountHtMillimes: number | null;
   amountTtcMillimes: number | null;
   surcharges: AppliedSurchargeOut[];
+  /** R207: the pickup slot start the night surcharge was decided for; null: the quote was made without one. */
+  pickupStartAt: Date | null;
   priceListValidFrom: Date;
   quotedAt: Date;
   expiresAt: Date;
@@ -415,8 +419,8 @@ export class PricingService {
       });
       if (heavy.length > 0) throw new ApiError("RULE_REFUSED", heavy);
 
-      // 3. and 4. The price on the grid in force at `quotedAt` (R206), with the surcharges of that instant, by name (R207).
-      const surcharges = held ?? appliedOut(settings.surcharges, quotedAt);
+      // 3. and 4. The price on the grid in force at `quotedAt` (R206), with the surcharges in force by name: the night by the pickup slot (R207).
+      const surcharges = held ?? appliedOut(settings.surcharges, body.pickup_start_at ?? null);
       const priced = this.compute(
         settings,
         {
@@ -463,6 +467,7 @@ export class PricingService {
         amountHtMillimes: null,
         amountTtcMillimes: null,
         surcharges,
+        pickupStartAt: body.pickup_start_at ? new Date(body.pickup_start_at) : null,
         priceListValidFrom: priced.priceListValidFrom,
         quotedAt,
         expiresAt,
@@ -512,7 +517,8 @@ export class PricingService {
         perKg: settings.weightPerKgMillimes,
       },
       optionsFragile: settings.fragileFeeMillimes ?? 0,
-      surcharge: spec.heldSurchargeMillimes ?? totalOf(appliedOut(settings.surcharges, at)),
+      // A spec carries no pickup slot: with nothing held, no night.
+      surcharge: spec.heldSurchargeMillimes ?? totalOf(appliedOut(settings.surcharges, null)),
       discount: 0,
       stamp: settings.stampMillimes ?? 0,
     };
@@ -554,11 +560,10 @@ export class PricingService {
     );
   }
 
-  /** The surcharges in force now (R207), for a caller that holds them over several quotes (MER5: one import). */
-  async surchargesNow(): Promise<AppliedSurchargeOut[]> {
-    const at = this.now();
+  /** The surcharges of a pickup slot that starts at `pickupStart` (R207), for a caller that holds them over several quotes (MER5: one import). */
+  async surchargesFor(pickupStart: string): Promise<AppliedSurchargeOut[]> {
     return this.d.store.run(async (tx) =>
-      appliedOut((await this.d.store.settingsRow(tx)).surcharges, at),
+      appliedOut((await this.d.store.settingsRow(tx)).surcharges, pickupStart),
     );
   }
 
@@ -575,15 +580,34 @@ export class PricingService {
   }
 }
 
-/** The surcharges of a price made at `at`, in the contract's shape (the domain decides which apply). */
-const appliedOut = (table: SurchargeTable, at: Date): AppliedSurchargeOut[] =>
-  appliedSurcharges(table, at.getTime()).map((s) => ({
+const contractShape = (list: AppliedSurcharge[]): AppliedSurchargeOut[] =>
+  list.map((s) => ({
     code: s.code,
     millimes: s.amountMillimes,
     // `appliedSurcharges` drops a surcharge without a ceiling.
     ceiling_millimes: s.ceilingMillimes!,
   }));
-const totalOf = (list: AppliedSurchargeOut[]): number =>
+/** The surcharges of a price for a pickup slot that starts at `pickupStart`, in the contract's shape (the domain decides which apply). */
+const appliedOut = (table: SurchargeTable, pickupStart: string | null): AppliedSurchargeOut[] =>
+  contractShape(appliedSurcharges(table, pickupStart));
+/** The surcharges of an order after an edit (`editedSurcharges` of the domain), from and to the contract's shape. */
+export const surchargesAfterEdit = (
+  stored: AppliedSurchargeOut[],
+  table: SurchargeTable,
+  movedStart: string | null,
+): AppliedSurchargeOut[] =>
+  contractShape(
+    editedSurcharges(
+      stored.map((s) => ({
+        code: s.code,
+        amountMillimes: s.millimes,
+        ceilingMillimes: s.ceiling_millimes,
+      })),
+      table,
+      movedStart,
+    ),
+  );
+export const totalOf = (list: AppliedSurchargeOut[]): number =>
   surchargeTotal(list.map((s) => ({ amountMillimes: s.millimes })));
 /** Deprecated `Quote.surcharge`: the rain entry, else null. */
 const rainOf = (list: AppliedSurchargeOut[]): QuoteOut["surcharge"] => {

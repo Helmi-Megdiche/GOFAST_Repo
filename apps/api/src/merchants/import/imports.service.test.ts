@@ -38,3 +38,57 @@ describe("MER5 review S2: the per-user cap of imports", () => {
     expect((error as ApiError).code).toBe("VALIDATION_FAILED");
   });
 });
+
+describe("T38 ADM4: a retry after a crash keeps the surcharges its first orders paid", () => {
+  const NIGHT = { code: "night" as const, millimes: 700, ceiling_millimes: 700 };
+  const RAIN = { code: "rain" as const, millimes: 900, ceiling_millimes: 900 };
+  const file = Buffer.from(
+    "Nom;Téléphone;Adresse;Ville;Contenu;Poids_kg;Cod_tnd;Repère;Instructions\r\nSami Test;20999101;1 Rue Test;alpha;Livres;1;;;",
+    "utf8",
+  );
+  const upload = { name: "c.csv", size: file.length, bytes: file, sha256: "a".repeat(64) };
+
+  it.each([
+    ["nothing was created", false, [RAIN]],
+    ["a line was created", true, [NIGHT]],
+  ])("T38: when %s", async (_, createdBefore, expected) => {
+    const start = new Date(Date.now() + 86_400_000).toISOString();
+    let recorded: unknown;
+    const service = new OrderImportsService({
+      port: {
+        sender: async () => ({ active: true, phone: "+21620999000", companyName: "Test" }),
+        credit: async () => null,
+        surchargesOfOrder: async () => [NIGHT],
+        record: async (_a: unknown, report: { surcharges: unknown }) => {
+          recorded = report.surcharges;
+        },
+        read: async () => ({}),
+      } as never,
+      orders: {
+        findCreated: async () =>
+          createdBefore ? { id: "o1", tracking_number: "T", total_millimes: 1 } : null,
+      } as never,
+      pricing: {
+        listServices: async () => ({
+          zones: [{ id: "z", name: "Autre", name_ar: "Autre", name_en: "Autre" }],
+        }),
+        surchargesFor: async (at: string) => (at === start ? [RAIN] : []),
+      } as never,
+    });
+    await service.create(
+      actor,
+      {
+        service: "standard",
+        parcel_type: "small",
+        payment_mode: "cashPickup",
+        pickup_address: "12 Rue Test",
+        pickup_zone_id: "z",
+        pickup_start_at: start,
+        pickup_end_at: new Date(Date.parse(start) + 3_600_000).toISOString(),
+      } as never,
+      [upload as never],
+      "scope",
+    );
+    expect(recorded).toEqual(expected);
+  });
+});

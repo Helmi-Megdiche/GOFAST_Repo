@@ -261,6 +261,43 @@ describe("#181 CMD-03: a guest order makes a light account and signs it in", () 
     ).toBe(401);
   });
 
+  it("T38 ADM4: a guest pays the night of its pickup slot; a quote without that slot is refused before the proof is spent", async () => {
+    ip = "10.20.9.8";
+    const phone = guestPhone();
+    const check = await proof(phone, "order");
+    await q(
+      `update core.pricing_settings set night_surcharge_millimes = 700, night_ceiling_millimes = 700, night_start_hour = 22,
+              night_end_hour = 6, night_active = true`,
+    );
+    try {
+      // 23:00 in Africa/Tunis (UTC+1), two days ahead
+      const start = new Date(Date.now() + 2 * 86_400_000);
+      start.setUTCHours(22, 0, 0, 0);
+      const slot = {
+        start_at: start.toISOString(),
+        end_at: new Date(start.getTime() + 3_600_000).toISOString(),
+      };
+      const body = async (quote: unknown) => {
+        const order = orderBody(quote, { phone }, { phone_check_id: check });
+        return { ...order, sender: { ...order.sender, slot } };
+      };
+      const refused = await asGuest(await body(await newQuote()));
+      expect([refused.statusCode, refused.json().error.fields]).toEqual([
+        422,
+        [{ name: "sender.slot", reason: "quoteChanged" }],
+      ]);
+      const quote = await newQuote({ pickup_start_at: slot.start_at });
+      const placed = await asGuest(await body(quote));
+      expect(placed.statusCode, JSON.stringify(placed.json())).toBe(201);
+      expect(
+        (await q("select surcharges from core.orders where id = $1", [placed.json().id])).rows[0]
+          .surcharges,
+      ).toEqual([{ code: "night", millimes: 700, ceiling_millimes: 700 }]);
+    } finally {
+      await q("update core.pricing_settings set night_active = false");
+    }
+  });
+
   it("BO-04 DR04: a guest (Origin and a valid proof) who sends customer_id gets 400 VALIDATION_FAILED staffOnly on that field, no order, no light account", async () => {
     ip = "10.20.9.9";
     const phone = guestPhone();

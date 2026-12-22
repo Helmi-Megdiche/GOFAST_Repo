@@ -1006,6 +1006,8 @@ describe("RV-21: protected columns", () => {
       ["price_list_valid_from", "now()", false],
       // ADM2 (0083): the grid of the order, written once at creation.
       ["price_list_id", "null::uuid", false],
+      // ADM4 (0089): the surcharges by name, written at creation and by core.edit_order.
+      ["surcharges", "'[]'::jsonb", false],
       ["departure_zone_id", "null::uuid", false],
       ["arrival_zone_id", "null::uuid", false],
       ["address_unconfirmed", "true", false],

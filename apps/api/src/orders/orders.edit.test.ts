@@ -1,4 +1,4 @@
-import { proofLevelFor } from "@fastgo/domain";
+import { proofLevelFor, tunisHour } from "@fastgo/domain";
 import { describe, expect, it, vi } from "vitest";
 import { Keys } from "../auth/crypto.ts";
 import { ApiError } from "../http/errors.ts";
@@ -19,7 +19,12 @@ import {
 
 const NOW = new Date();
 const staff: Actor = { accountId: "st", userId: "st", role: "agent" };
-const settings = { maxParcels: 10, cashCeilingB2bMillimes: 1_000_000 } as Settings;
+const OFF = { active: false, amountMillimes: null, ceilingMillimes: null };
+const settings = {
+  maxParcels: 10,
+  cashCeilingB2bMillimes: 1_000_000,
+  surcharges: { night: OFF, rain: OFF, demand: OFF },
+} as Settings;
 const hours = (h: number) => new Date(NOW.getTime() + h * 3_600_000).toISOString();
 const win = (a: number, b: number) => ({ start_at: hours(a), end_at: hours(b) });
 const CREATED = new Date(NOW.getTime() - 5 * 86_400_000);
@@ -54,6 +59,7 @@ const stored = (over: Partial<EditStored> = {}): EditStored => ({
   declaredValueMillimes: null,
   fragile: false,
   packaging: false,
+  surcharges: [],
   ...over,
 });
 
@@ -218,6 +224,7 @@ describe("DR06 editOrder: what changed, preview and replay", () => {
       previous_total_millimes: 6000,
       total_millimes: 6000,
       lines: s.lines,
+      surcharges: [],
       address_unconfirmed: false,
     });
     expect(written()).toBeNull();
@@ -489,6 +496,7 @@ describe("DR06 editOrder: apply and refusals", () => {
       previous_total_millimes: 6000,
       total_millimes: 6000,
       lines: s.lines,
+      surcharges: [],
       address_unconfirmed: false,
     });
     expect(priceAt).not.toHaveBeenCalled();
@@ -561,5 +569,57 @@ describe("DR06 editOrder: apply and refusals", () => {
       [{ name: "sender.name", reason: "invalid" }],
     );
     expect(port.edit).not.toHaveBeenCalled();
+  });
+});
+
+describe("T38 editOrder: a pickup slot moved into the night is a price change (ADM4)", () => {
+  const start = win(46, 48);
+  const hour = tunisHour(Date.parse(start.start_at));
+  const night = { active: true, amountMillimes: 700, ceilingMillimes: 700, startHour: hour, endHour: (hour + 1) % 24 };
+  const withNight = { ...settings, surcharges: { ...settings.surcharges, night } };
+  const lines: EditStored["lines"] = [
+    { kind: "base", unit_millimes: 6000, count: 1, millimes: 6000 },
+    { kind: "surcharge", unit_millimes: 0, count: 1, millimes: 0 },
+  ];
+  const move = (accepted: number | null) =>
+    edit({ accepted_total_millimes: accepted, sender: { slot: start } });
+  const NIGHT = { code: "night" as const, millimes: 700, ceiling_millimes: 700 };
+
+  it("T38: only the surcharge line and the total move, nothing is re-priced", async () => {
+    const t = build({ stored: stored({ lines }), settings: withNight });
+    const r = await t.service.edit(staff, "o1", move(6700));
+    expect(r).toMatchObject({ applied: true, total_millimes: 6700, surcharges: [NIGHT] });
+    expect(r.lines).toEqual([lines[0], { kind: "surcharge", unit_millimes: 700, count: 1, millimes: 700 }]);
+    expect(t.priceAt).not.toHaveBeenCalled();
+    expect(t.written()).toMatchObject({
+      totalMillimes: 6700,
+      order: { price: { surcharges: [NIGHT], priceListValidFrom: null } },
+    });
+  });
+
+  it("T38: an order on account asks the credit for what the night adds", async () => {
+    const t = build({
+      stored: stored({ lines, paymentMode: "account" }),
+      settings: withNight,
+      credit: "creditLimitExceeded",
+    });
+    expect(await fields(t.service.edit(staff, "o1", move(null)))).toEqual([
+      { name: "accepted_total_millimes", reason: "creditLimitExceeded" },
+    ]);
+    expect(t.credit).toHaveBeenCalledWith(700, NOW);
+  });
+
+  it("T38: the COD ceiling counts the night added to cash due", async () => {
+    const t = build({
+      stored: stored({
+        lines,
+        company: true,
+        parcels: [{ weight_g: 1000, codMillimes: 1000 }],
+      }),
+      settings: { ...withNight, cashCeilingB2bMillimes: 7500 },
+    });
+    expect(await fields(t.service.edit(staff, "o1", move(null)))).toEqual([
+      { name: "accepted_total_millimes", reason: "codAboveCeiling" },
+    ]);
   });
 });
