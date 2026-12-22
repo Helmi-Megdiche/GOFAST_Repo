@@ -161,9 +161,9 @@
    "note": "Monthly invoice merged (MER2); credit stop is MER3, screens MER7"
   },
   "PRO-06": {
-   "state": "partial",
+   "state": "done",
    "name": "A6 labels with barcode",
-   "note": "API merged (MER8); screen P09 left"
+   "note": "API and screen P09 (MER8); thermal is L2"
   },
   "BO-01": {
    "state": "done",
@@ -759,7 +759,7 @@
    "id": "MER8",
    "group": "merchants",
    "title": "A6 labels with barcode",
-   "state": "todo",
+   "state": "done",
    "prs": [
     385
    ]

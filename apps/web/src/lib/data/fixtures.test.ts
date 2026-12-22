@@ -137,9 +137,9 @@ describe("order fixtures are built through the transition tables", () => {
     expect(statuses).toContain("lost");
   });
 
-  it("gives the validated merchant two orders, one with COD on each of its 2 parcels", () => {
+  it("gives the validated merchant five orders (PRO-06 adds three), one with COD on each of its 2 parcels", () => {
     const orders = listAccountOrders(merchant);
-    expect(orders).toHaveLength(2);
+    expect(orders).toHaveLength(5);
     const cod = orders.filter((o) => parcelsOf(o.code).every((p) => p.codMillimes != null));
     expect(cod).toHaveLength(1);
     expect(parcelsOf(cod[0]!.code)).toHaveLength(2);

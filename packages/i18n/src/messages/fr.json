@@ -162,6 +162,10 @@
       "installer": {
         "title": "Installer GOFAST sur votre téléphone | GOFAST",
         "description": "Ajoutez GOFAST à l'écran d'accueil de votre iPhone ou de votre téléphone Android en quelques touches."
+      },
+      "proLabels": {
+        "title": "Étiquettes | GOFAST",
+        "description": "Imprimez les étiquettes de vos colis à enlever."
       }
     },
     "cityPage": {
@@ -1425,7 +1429,8 @@
       "import": "Import",
       "cod": "Paiements à la livraison",
       "statements": "Relevés",
-      "company": "Entreprise"
+      "company": "Entreprise",
+      "labels": "Étiquettes"
     },
     "home": {
       "title": "Mon compte",
@@ -3734,6 +3739,38 @@
       "title": "Étiquettes",
       "recipient": "Destinataire",
       "parcel": "Colis {index} / {total}"
+    }
+  },
+  "parcelLabels": {
+    "title": "Imprimer les étiquettes",
+    "loading": "Chargement de vos colis…",
+    "toLabel": "{count, plural, one {# colis à étiqueter} other {# colis à étiqueter}}",
+    "selectAll": "Tout sélectionner",
+    "listLabel": "Commandes à étiqueter",
+    "parcels": "{count, plural, one {# colis} other {# colis}}",
+    "cap": "{max} commandes au maximum par impression.",
+    "format": "Format",
+    "formatValue": "A6 (PDF)",
+    "print": "{count, plural, =0 {Imprimer les étiquettes} one {Imprimer # étiquette} other {Imprimer # étiquettes}}",
+    "preparing": "Préparation du PDF…",
+    "ready": "Votre PDF est prêt. Ouvrez-le, puis imprimez-le.",
+    "open": "Ouvrir le PDF",
+    "nothingToLabel": "Ces colis ont déjà été enlevés. La liste a été mise à jour.",
+    "changed": "La liste a changé. Elle a été mise à jour : vérifiez votre sélection.",
+    "printFailed": "Impossible de préparer le PDF. Vérifiez votre connexion et réessayez.",
+    "retry": "Réessayer",
+    "emptyTitle": "Aucun colis à étiqueter",
+    "emptyText": "Les étiquettes concernent les commandes pas encore enlevées.",
+    "order": "Commander une livraison",
+    "error": {
+      "title": "Impossible de charger vos colis.",
+      "retry": "Réessayer"
+    },
+    "preview": {
+      "title": "Aperçu",
+      "recipient": "Destinataire",
+      "barcode": "Code-barres {code}",
+      "none": "Sélectionnez une commande pour voir son étiquette."
     }
   }
 }

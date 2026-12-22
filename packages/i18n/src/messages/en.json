@@ -162,6 +162,10 @@
       "installer": {
         "title": "Install GOFAST on your phone | GOFAST",
         "description": "Add GOFAST to the home screen of your iPhone or Android phone in a few taps."
+      },
+      "proLabels": {
+        "title": "Labels | GOFAST",
+        "description": "Print the labels of your parcels awaiting pickup."
       }
     },
     "cityPage": {
@@ -1425,7 +1429,8 @@
       "import": "Import",
       "cod": "Cash on delivery",
       "statements": "Statements",
-      "company": "Company"
+      "company": "Company",
+      "labels": "Labels"
     },
     "home": {
       "title": "My account",
@@ -3734,6 +3739,38 @@
       "title": "Labels",
       "recipient": "Recipient",
       "parcel": "Parcel {index} / {total}"
+    }
+  },
+  "parcelLabels": {
+    "title": "Print labels",
+    "loading": "Loading your parcels…",
+    "toLabel": "{count, plural, one {# parcel to label} other {# parcels to label}}",
+    "selectAll": "Select all",
+    "listLabel": "Orders to label",
+    "parcels": "{count, plural, one {# parcel} other {# parcels}}",
+    "cap": "At most {max} orders per print.",
+    "format": "Format",
+    "formatValue": "A6 (PDF)",
+    "print": "{count, plural, =0 {Print labels} one {Print # label} other {Print # labels}}",
+    "preparing": "Preparing the PDF…",
+    "ready": "Your PDF is ready. Open it, then print it.",
+    "open": "Open the PDF",
+    "nothingToLabel": "These parcels have already been picked up. The list has been updated.",
+    "changed": "The list has changed. It has been updated: check your selection.",
+    "printFailed": "The PDF could not be prepared. Check your connection and try again.",
+    "retry": "Try again",
+    "emptyTitle": "No parcel to label",
+    "emptyText": "Labels are for orders not picked up yet.",
+    "order": "Order a delivery",
+    "error": {
+      "title": "Your parcels could not be loaded.",
+      "retry": "Try again"
+    },
+    "preview": {
+      "title": "Preview",
+      "recipient": "Recipient",
+      "barcode": "Barcode {code}",
+      "none": "Select an order to see its label."
     }
   }
 }

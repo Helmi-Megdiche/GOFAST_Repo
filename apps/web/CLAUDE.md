@@ -35,7 +35,7 @@ apps/web/
    │     │     │  └─ dev/ui/page.tsx  component showcase (see below)
    │     ├─ manifest.webmanifest/route.ts   web app manifest of the language (FE-13), static per locale
    │     ├─ (account)/      client space chrome (header, SpaceNav, sign-out, footer): compte (C01), compte/commandes (C02), compte/commandes/[code] (C03), compte/factures(/[number]) (C04, C05), compte/reclamations (C06), reclamations/nouvelle and reclamations/[ref] (C07), compte/adresses (C08), compte/profil (C09), compte/email (ESP-01), noindex
-   │     ├─ (pro)/          merchant space chrome, same parts: pro (P01 skeleton), noindex
+   │     ├─ (pro)/          merchant space chrome, same parts: pro (P01 skeleton), pro/etiquettes (P09 parcel labels), noindex
    │     └─ (cmd)/          order chrome: logo, language, "Enregistrer et quitter", no nav or footer
    │        └─ commander/   entry (first incomplete step), expediteur, destinataire, colis, service,
    │                        verification, code, confirmation, hors-zone (W11 to W17), all noindex
