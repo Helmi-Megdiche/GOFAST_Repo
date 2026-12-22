@@ -26,7 +26,7 @@ const TABLE: PriceTable = {
   distance: 2_500,
   weight: { includedKg: 2, perKg: 500 },
   optionsFragile: 0,
-  surcharge: { code: "rain", amount: 1_000, ceiling: null },
+  surcharge: 1_000,
   discount: 0,
   stamp: 0,
 };
