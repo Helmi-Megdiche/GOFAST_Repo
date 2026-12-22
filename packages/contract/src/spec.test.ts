@@ -3707,3 +3707,23 @@ describe("MER4 PRO-04 FIN-08 R707 R708 EX11 DR30 T28: COD payouts", () => {
     ).toBeGreaterThan(0);
   });
 });
+
+describe("MER9 FIN-08 BO-10 DR12 DR30: the back-office reads for contracts and COD payouts", () => {
+  const op = (id: string) => operations.find((o) => o.id === id)!.op;
+  const roles = (id: string) => [...(op(id)["x-roles"] as string[])].sort();
+
+  it("DR12: the staff of the row read the companies, a merchant does not", () => {
+    const row = ["accountant", "admin", "agent", "customer_service", "management", "operations"];
+    for (const id of ["listCompanies", "getCompany"]) {
+      expect(roles(id), id).toEqual(row);
+      expect(op(id)["x-cahier"], id).toBe("addition");
+      expect(op(id)["x-replay"], id).toBe("none");
+    }
+  });
+
+  it("DR30: the staff of the row read the COD balance of one Tuesday", () => {
+    expect(roles("getCodBalance")).toEqual(["accountant", "admin", "management", "operations"]);
+    expect(op("getCodBalance")["x-cahier"]).toBe("addition");
+    expect(String(op("getCodBalance").description)).toContain("createCodPayout");
+  });
+});

@@ -255,6 +255,12 @@ paths:
     $ref: paths/contracts.yaml
   /v1/contracts/{id}/approve:
     $ref: paths/contract-approve.yaml
+  /v1/companies:
+    $ref: paths/companies.yaml
+  /v1/companies/{id}:
+    $ref: paths/company.yaml
+  /v1/cod-balance:
+    $ref: paths/cod-balance.yaml
   /v1/cod-payouts:
     $ref: paths/cod-payouts.yaml
   /v1/cod-payouts/{id}:
