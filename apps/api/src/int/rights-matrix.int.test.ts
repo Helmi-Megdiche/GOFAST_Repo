@@ -118,7 +118,8 @@ beforeAll(async () => {
   const merged = mergeOptions(
     auth,
     pricingOptions({ ...deps, limitPerMinute: 10_000 }),
-    ordersOptions({ ...deps, webUrl: WEB, guest: auth.csrf }), // the guest wiring of main.ts (#181): without it createOrder answers 401 (orders.controller.ts:68)
+    // the guest wiring of main.ts (#181): without it createOrder answers 401 (orders.controller.ts:68)
+    ordersOptions({ ...deps, webUrl: WEB, guest: auth.csrf, proofs: { files: proofFiles } }),
     meOptions(deps),
     driverOptions({ ...deps, now: () => new Date(clock.now) }),
     claimsOptions({ db }),
@@ -697,6 +698,42 @@ async function newPayment(): Promise<string> {
   ).rows[0].id as string;
 }
 
+/** SUI-05: an accepted photo proof on a fresh order of the owner, inserted by the superuser; returns the image id. */
+async function newImageProof(owner: Actor): Promise<string> {
+  const order = (await newOrder(owner)).id;
+  const parcel = (await q("select id from core.parcels where order_id = $1", [order])).rows[0]
+    .id as string;
+  const key = proofFiles.newKey("photo");
+  await proofFiles.put(key, SAMPLES["image/jpeg"], "image/jpeg");
+  const file = (
+    await q(
+      `insert into core.files (storage_key, mime_type, size_bytes, sha256, scanned_at)
+       values ($1, 'image/jpeg', 10, $2, now()) returning id`,
+      [key, "a".repeat(64)],
+    )
+  ).rows[0].id as string;
+  const proof = (
+    await q(
+      "insert into core.proofs (parcel_id, kind, file_id) values ($1, 'photo', $2) returning id",
+      [parcel, file],
+    )
+  ).rows[0].id as string;
+  const mission = (
+    await q(
+      `insert into core.missions (order_id, driver_id, kind, status, offered_at, accepted_at, finished_at)
+       values ($1, $2, 'delivery', 'finished', now(), now(), now()) returning id`,
+      [order, actors.driver!.id],
+    )
+  ).rows[0].id as string;
+  await q(
+    `insert into core.proof_attempts (parcel_id, mission_id, driver_id, client_event_id, occurred_at, received_at, checked_offline,
+                                      offline_failed_attempts, verdict, proof_id)
+     values ($1, $2, $3, gen_random_uuid(), now(), now(), false, 0, 'verified', $4)`,
+    [parcel, mission, actors.driver!.id, proof],
+  );
+  return proof;
+}
+
 const memberState = async (id: string) =>
   JSON.stringify(
     (await q("select role, removed_at from core.company_members where account_id = $1", [id])).rows,
@@ -728,6 +765,20 @@ const DEFS: Record<string, Def> = {
     prepare: async (actor) => ({
       method: "GET",
       url: `/v1/orders/${(actor.role === "merchant" ? shared.merchantOrder : shared.individualOrder).id}/slip`,
+    }),
+  },
+  getOrderProofs: {
+    success: 200,
+    prepare: async (actor) => ({
+      method: "GET",
+      url: `/v1/orders/${(actor.role === "merchant" ? shared.merchantOrder : shared.individualOrder).id}/proofs`,
+    }),
+  },
+  getProofImage: {
+    success: 200,
+    prepare: async (actor) => ({
+      method: "GET",
+      url: `/v1/proofs/${await newImageProof(ownerOf(actor))}/image`,
     }),
   },
   confirmOrder: {

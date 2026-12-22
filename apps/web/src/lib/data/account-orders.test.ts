@@ -264,7 +264,12 @@ describe("getOrderDetail (C03)", () => {
 
   it("SUI-05: a handed over parcel has its proof, and no phone is in the detail", async () => {
     const order = await detail("FG-5A1D-0008");
-    expect(order.parcels[0]!.proof).toMatchObject({ level: "codeOrPhotoWithPosition" });
+    expect(order.parcels[0]!.proof).toEqual({
+      capturedAt: expect.any(String),
+      codeVerified: true,
+      images: [],
+    });
+    expect(order.proofsFailed).toBe(false);
     expect(JSON.stringify(order)).not.toMatch(/\+216|2000001|phone/i);
   });
 

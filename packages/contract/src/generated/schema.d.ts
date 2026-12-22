@@ -4611,7 +4611,7 @@ export interface components {
             cod_millimes: components["schemas"]["Money"];
             id: components["schemas"]["ResourceId"];
             index: number;
-            /** @description When the latest proof of this parcel was captured, a refused one included (R402). Null until a proof exists. Never the proof itself (no file, no position, no validator). The sender reads the accepted proof with `getOrderProofs`. */
+            /** @description When the latest proof of this parcel was captured, a stored refused one included (R402). Null until a proof exists. Never the proof itself (no file, no position, no validator). The sender reads the accepted proof with `getOrderProofs`. */
             proof_at: components["schemas"]["UtcTimestamp"] | null;
             /** @description The proof the delivery of this parcel needs. */
             proof_level: components["schemas"]["ProofLevel"];

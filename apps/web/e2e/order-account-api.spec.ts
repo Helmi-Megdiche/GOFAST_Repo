@@ -1,8 +1,10 @@
-import { type Page, type Route } from "@playwright/test";
+import path from "node:path";
+import { deflateSync } from "node:zlib";
+import { type Locator, type Page, type Route } from "@playwright/test";
 import { expect, offContract, test } from "./contract";
 import { apiError, uuid } from "./contract-fixtures";
 import type { components } from "@fastgo/contract";
-import { MORNING } from "./helpers";
+import { axe, MORNING, noOverflow, SHOTS } from "./helpers";
 import { ACCOUNTS, funnelReply, meFor, orderFor, ZONES } from "./funnel-api";
 import { fillSender, payAndAccept, start, textbox, toReview } from "./flow";
 
@@ -841,3 +843,181 @@ test("GH-143 R202: a 401 on the order after the code: sign in, same bytes sent a
   expect(sent[1]).toEqual(sent[0]);
   expect(sent[0]?.phone_check_id).toBe(CHECK_IDS[0]);
 });
+
+/* SUI-05: the proof of delivery on C03. */
+
+const CRC = Array.from({ length: 256 }, (_, n) => {
+  let c = n;
+  for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+  return c >>> 0;
+});
+
+function chunk(type: string, data: Buffer) {
+  const body = Buffer.concat([Buffer.from(type, "ascii"), data]);
+  let crc = 0xffffffff;
+  for (const byte of body) crc = CRC[(crc ^ byte) & 0xff]! ^ (crc >>> 8);
+  const out = Buffer.alloc(body.length + 8);
+  out.writeUInt32BE(data.length, 0);
+  body.copy(out, 4);
+  out.writeUInt32BE((crc ^ 0xffffffff) >>> 0, out.length - 4);
+  return out;
+}
+
+/** An RGBA png drawn by `pixel`: invented bytes, never a real picture. */
+function png(width: number, height: number, pixel: (x: number, y: number) => number[]) {
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width, 0);
+  header.writeUInt32BE(height, 4);
+  header.set([8, 6, 0, 0, 0], 8);
+  const rows = Buffer.alloc((width * 4 + 1) * height);
+  for (let y = 0; y < height; y++)
+    for (let x = 0; x < width; x++) rows.set(pixel(x, y), y * (width * 4 + 1) + 1 + x * 4);
+  return Buffer.concat([
+    Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+    chunk("IHDR", header),
+    chunk("IDAT", deflateSync(rows)),
+    chunk("IEND", Buffer.alloc(0)),
+  ]);
+}
+
+/** A parcel box on a floor. */
+const PHOTO = png(160, 120, (x, y) =>
+  x > 45 && x < 115 && y > 40 && y < 95 ? [186, 134, 78, 255] : [205, 208, 212, 255],
+);
+/** A dark wave on a transparent background. */
+const SIGNATURE = png(200, 80, (x, y) =>
+  x > 15 && x < 185 && Math.abs(y - 40 - 20 * Math.sin(x / 14)) < 3
+    ? [20, 30, 60, 255]
+    : [0, 0, 0, 0],
+);
+
+const PHOTO_ID = uuid(401);
+const SIGNATURE_ID = uuid(402);
+const BY_CODE = { code_verified: true, images: [] };
+const BY_PICTURES = {
+  code_verified: false,
+  images: [
+    { id: PHOTO_ID, kind: "photo" },
+    { id: SIGNATURE_ID, kind: "signature" },
+  ],
+};
+
+async function delivered(
+  page: Page,
+  proof: typeof BY_CODE | typeof BY_PICTURES,
+  opts: { proofsStatus?: number; imageStatus?: number } = {},
+) {
+  const api = await fakeApi(page);
+  api.state.order = {
+    ...apiOrder,
+    status: "delivered",
+    cancel_option: NO_CANCEL,
+    parcels: [{ ...apiOrder.parcels[0]!, status: "handed_over", proof_at: MORNING.toISOString() }],
+  };
+  api.state.found = [listed(api.state.order)];
+  const proofs = { status: opts.proofsStatus ?? 200, asked: 0 };
+  await page.route(`**/v1/orders/${ORDER_ID}/proofs`, async (route) => {
+    proofs.asked += 1;
+    await route.fulfill({
+      status: proofs.status,
+      json:
+        proofs.status === 200
+          ? {
+              items: [{ parcel_id: uuid(301), captured_at: MORNING.toISOString(), ...proof }],
+            }
+          : apiError(proofs.status),
+    });
+  });
+  await page.route("**/v1/proofs/*/image", async (route) => {
+    const status = opts.imageStatus ?? 200;
+    if (status !== 200) return route.fulfill({ status, json: apiError(status) });
+    const body = route.request().url().includes(PHOTO_ID) ? PHOTO : SIGNATURE;
+    await route.fulfill({
+      status,
+      contentType: "image/png",
+      body,
+      // The checker reads JSON bodies only and takes a binary answer for a bodyless one.
+      headers: offContract("png bytes of getProofImage: the checker cannot read a binary body"),
+    });
+  });
+  return { ...api, proofs };
+}
+
+const parcelBlock = (page: Page) => page.getByRole("listitem").filter({ hasText: "BC-1" }).first();
+const openOrder = (page: Page, locale = "fr") => page.goto(`/${locale}/compte/commandes/${NUMBER}`);
+const loaded = (image: Locator) =>
+  expect
+    .poll(() => image.evaluate((el) => (el as HTMLImageElement).naturalWidth))
+    .toBeGreaterThan(0);
+
+test("SUI-05: a delivery by code says the code was checked, with no picture", async ({ page }) => {
+  const api = await delivered(page, BY_CODE);
+  await openOrder(page);
+  const parcel = parcelBlock(page);
+  await expect(parcel.getByText("Code du destinataire vérifié")).toBeVisible();
+  await expect(parcel.getByText(/Enregistrée le/)).toBeVisible();
+  await expect(parcel.locator("img")).toHaveCount(0);
+  await expect(parcel.locator("figure")).toHaveCount(0);
+  expect(api.state.unexpected).toEqual([]);
+});
+
+test("SUI-05: signature and photo show as two thumbnails that open in a new tab", async ({
+  page,
+}) => {
+  await delivered(page, BY_PICTURES);
+  await openOrder(page);
+  const parcel = parcelBlock(page);
+  await expect(parcel.getByText("Remise avec signature et photo")).toBeVisible();
+  await expect(parcel.locator("figcaption")).toHaveText(["Photo", "Signature"]);
+  for (const [name, id] of [
+    ["Ouvrir la photo en grand (nouvel onglet)", PHOTO_ID],
+    ["Ouvrir la signature en grand (nouvel onglet)", SIGNATURE_ID],
+  ] as const) {
+    const link = parcel.getByRole("link", { name });
+    await expect(link).toHaveAttribute("href", `/v1/proofs/${id}/image`);
+    await expect(link).toHaveAttribute("target", "_blank");
+    await loaded(link.locator("img"));
+  }
+});
+
+test("SUI-05: failed proofs keep the order, and retry brings them", async ({ page }) => {
+  const api = await delivered(page, BY_CODE, { proofsStatus: 500 });
+  await openOrder(page);
+  const parcel = parcelBlock(page);
+  await expect(parcel.getByText("Impossible de charger la preuve de remise.")).toBeVisible();
+  await expect(page.getByRole("list", { name: "Historique de la commande" })).toBeVisible();
+  api.proofs.status = 200;
+  await parcel.getByRole("button", { name: "Réessayer" }).click();
+  await expect(parcel.getByText("Code du destinataire vérifié")).toBeVisible();
+  await expect(parcel.getByText("Impossible de charger la preuve de remise.")).toHaveCount(0);
+  expect(api.proofs.asked).toBeGreaterThanOrEqual(2);
+});
+
+test("SUI-05: an image the API no longer has is replaced by a text", async ({ page }) => {
+  await delivered(page, BY_PICTURES, { imageStatus: 404 });
+  await openOrder(page);
+  const parcel = parcelBlock(page);
+  await expect(parcel.getByText("Image indisponible")).toHaveCount(2);
+  await expect(parcel.locator("img")).toHaveCount(0);
+  await expect(parcel.locator("figure a")).toHaveCount(0);
+});
+
+for (const locale of ["fr", "ar"] as const) {
+  for (const width of [1440, 360]) {
+    test(`SUI-05: the proof passes axe and does not scroll (${locale}, ${width} px)`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await delivered(page, BY_PICTURES);
+      await openOrder(page, locale);
+      const images = page.locator("figure img");
+      await expect(images).toHaveCount(2);
+      for (const image of await images.all()) await loaded(image);
+      expect(await noOverflow(page), "horizontal overflow in px").toBeLessThanOrEqual(0);
+      expect(await axe(page)).toEqual([]);
+      await parcelBlock(page).screenshot({
+        path: path.join(SHOTS, `sui-05-${locale}-${width}.png`),
+      });
+    });
+  }
+}

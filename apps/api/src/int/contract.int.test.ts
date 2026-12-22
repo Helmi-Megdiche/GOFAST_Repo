@@ -161,7 +161,8 @@ beforeAll(async () => {
   const merged = mergeOptions(
     auth,
     pricingOptions(deps),
-    ordersOptions(deps),
+    // SUI-05: the proofs of delivery, with a memory store.
+    ordersOptions({ ...deps, proofs: { files: new MemoryFileStore() } }),
     meOptions(deps),
     claimsOptions(deps),
     // GH-27: a generated captcha answer never passes, so no run reaches the store; a memory store stands in for S3 here (the real one
@@ -473,7 +474,7 @@ describe("Schemathesis against the contract", () => {
   // reaches the 404 and 422 answers. Every other check runs, and listOrders and getOrder answer 200 for the seeded order.
   it("finds no difference on the order routes, signed in", async () => {
     await schemathesis(
-      ["createOrder", "listOrders", "getOrder", "cancelOrder"],
+      ["createOrder", "listOrders", "getOrder", "cancelOrder", "getOrderProofs", "getProofImage"],
       ["unsupported_method", "positive_data_acceptance", "negative_data_rejection"],
       [`Cookie: session=${sessionCookie}`, `Origin: ${ORIGIN}`],
     );

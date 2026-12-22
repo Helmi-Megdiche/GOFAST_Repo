@@ -1,6 +1,7 @@
 "use client";
 
 import { parcelSummary } from "@/lib/data/order-summary";
+import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import {
   Alert,
@@ -21,16 +22,9 @@ import { Link } from "@/i18n/navigation";
 import type { OrderDetail, ParcelView } from "@/lib/data/account-orders";
 import { ordersPort } from "@/lib/data";
 import { FINAL_ORDER_STATES } from "@/lib/data/states";
-import { type ProofLevel, formatKg, weightToleranceG } from "@fastgo/domain";
+import { formatKg, weightToleranceG } from "@fastgo/domain";
 import { OrderStatusBadge } from "./order-status";
 import { useLoader } from "./use-loader";
-
-/** Level of proof (ADR-1) to the wording of W15's rule ("order.review.proofs.*"). */
-const PROOF_TEXT = {
-  codeOrPhotoWithPosition: "codeOrPhotoPosition",
-  codeOrSignatureAndPhoto: "codeOrSignaturePhoto",
-  codeOrAgentPhoneWithSignatureAndPhoto: "codeElseAgentPhone",
-} as const satisfies Record<ProofLevel, string>;
 
 /** C03 (ESP-04, SUI-05, CMD-08): one order of the account, from the event log. */
 export function OrderDetailView({ code }: { code: string }) {
@@ -202,7 +196,7 @@ function Found({ order, onChanged }: { order: OrderDetail; onChanged: () => void
         <ul className="grid gap-4 md:grid-cols-2">
           {order.parcels.map((parcel) => (
             <li key={parcel.index}>
-              <ParcelCard parcel={parcel} />
+              <ParcelCard parcel={parcel} proofsFailed={order.proofsFailed} onRetry={onChanged} />
             </li>
           ))}
         </ul>
@@ -211,9 +205,16 @@ function Found({ order, onChanged }: { order: OrderDetail; onChanged: () => void
   );
 }
 
-function ParcelCard({ parcel }: { parcel: ParcelView }) {
+function ParcelCard({
+  parcel,
+  proofsFailed,
+  onRetry,
+}: {
+  parcel: ParcelView;
+  proofsFailed: boolean;
+  onRetry: () => void;
+}) {
   const t = useTranslations("orders.detail");
-  const review = useTranslations("order.review");
   const statuses = useTranslations("parcels.status");
   const failure = useTranslations("parcels.failure");
   const locale = useLocale() as Locale;
@@ -251,15 +252,91 @@ function ParcelCard({ parcel }: { parcel: ParcelView }) {
           })}
         </Alert>
       ) : null}
-      {parcel.proof ? (
-        <div className="flex flex-col gap-0.5 text-sm">
-          <p className="font-semibold">{t("proof")}</p>
-          <p className="text-muted">{review(`proofs.${PROOF_TEXT[parcel.proof.level]}`)}</p>
-          <p className="text-muted">
-            {t.rich("proofAt", { date: () => <DateTime value={parcel.proof!.capturedAt} /> })}
-          </p>
-        </div>
+      {parcel.proof ? <ProofBlock proof={parcel.proof} /> : null}
+      {proofsFailed && parcel.status === "handed_over" ? (
+        <Alert tone="warning">
+          <span className="flex flex-col items-start gap-2">
+            {t("proofsFailed")}
+            <Button size="sm" variant="secondary" onClick={onRetry}>
+              {t("error.retry")}
+            </Button>
+          </span>
+        </Alert>
       ) : null}
     </Card>
+  );
+}
+
+type Proof = NonNullable<ParcelView["proof"]>;
+
+/** SUI-05: what happened at the door, when, and the pictures the driver took. */
+function ProofBlock({ proof }: { proof: Proof }) {
+  const t = useTranslations("orders.detail");
+  const has = (kind: Proof["images"][number]["kind"]) => proof.images.some((i) => i.kind === kind);
+  // Erased images (D9) with no code leave nothing to claim: only the time shows (RV-28).
+  const how = proof.codeVerified
+    ? "proofCode"
+    : !has("photo")
+      ? null
+      : has("signature")
+        ? "proofSignaturePhoto"
+        : "proofPhoto";
+
+  return (
+    <div className="flex flex-col gap-1 border-t border-line pt-3 text-sm">
+      <p className="font-semibold">{t("proof")}</p>
+      {how ? (
+        <p className="flex items-center gap-2">
+          {how === "proofCode" ? <Icon name="ok" className="shrink-0 text-success" /> : null}
+          {t(how)}
+        </p>
+      ) : null}
+      <p className="text-muted">
+        {t.rich("proofAt", { date: () => <DateTime value={proof.capturedAt} /> })}
+      </p>
+      {proof.images.length > 0 ? (
+        <div className="mt-2 grid grid-cols-2 gap-3">
+          {proof.images.map((image) => (
+            <ProofImage key={image.src} image={image} />
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function ProofImage({ image }: { image: Proof["images"][number] }) {
+  const t = useTranslations("orders.detail");
+  const [failed, setFailed] = useState(false);
+  const signature = image.kind === "signature";
+
+  return (
+    <figure className="flex min-w-0 flex-col gap-1">
+      {failed ? (
+        <p className="flex aspect-[4/3] items-center justify-center rounded-lg border border-line p-2 text-center text-muted">
+          {t("imageFailed")}
+        </p>
+      ) : (
+        <a
+          href={image.src}
+          target="_blank"
+          rel="noopener"
+          aria-label={t(signature ? "openSignature" : "openPhoto")}
+          className={`block aspect-[4/3] overflow-hidden rounded-lg border border-line ${signature ? "bg-white p-2" : ""}`}
+        >
+          {/* Not next/image: the optimizer would fetch without the session cookie. */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={image.src}
+            alt=""
+            onError={() => setFailed(true)}
+            className={`size-full ${signature ? "object-contain" : "object-cover"}`}
+          />
+        </a>
+      )}
+      <figcaption className="text-center text-muted">
+        {t(signature ? "signature" : "photo")}
+      </figcaption>
+    </figure>
   );
 }

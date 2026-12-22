@@ -501,6 +501,8 @@ export class AuthService {
     phone: string | null;
   }): Promise<LoginRow | undefined> {
     if (!t.isEmail && !t.phone) return undefined;
+    // Postgres refuses a NUL character in text (22021, a 500): no account can have one, so it is an unknown identifier.
+    if (t.subject.includes("\u0000")) return undefined;
     return (
       await this.d.db.withNoActor((tx) =>
         tx.execute(

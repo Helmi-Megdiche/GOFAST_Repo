@@ -687,6 +687,22 @@ describe("staff accounts, RV-19 and the audit throttle", () => {
     });
   });
 
+  it("a NUL character in the e-mail matches no account: 401 on both sign-in routes, never a 500", async () => {
+    currentIp = "10.4.0.9";
+    const identifier = "a\u0000@b.tn";
+    for (const [path, extra] of [
+      ["/v1/sessions", {}],
+      ["/v1/staff/sessions", { code: "123456" }],
+    ] as const) {
+      const res = await call("POST", path, { body: { identifier, password: PASSWORD, ...extra } });
+      expect(res.statusCode, path).toBe(401);
+      expect(res.json().error.fields[0]).toMatchObject({
+        name: "identifier",
+        reason: "invalidCredentials",
+      });
+    }
+  });
+
   it("a customer session on an account that became staff is refused", async () => {
     currentIp = "10.4.0.2";
     const { id, cookie } = await newCustomer("+21620336002");
