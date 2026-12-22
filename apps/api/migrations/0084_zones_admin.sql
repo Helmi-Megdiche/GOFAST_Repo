@@ -1,5 +1,5 @@
 -- ADM6 BO-13 R201 DR18: the delivery zones as staff draw and edit them (contract: GET /v1/zones, GET /v1/zones/map, POST and PATCH).
--- Numbered 0084: 0082 (order slip) and 0083 (price grids) were merged first.
+-- Numbered 0084: 0082 (confirmation e-mail) and 0083 (price grids) were merged first.
 --
 -- * The definers belong to `fastgo_order_writer`, as the dispatch ones (0081), and check the stored role of the caller (RV-19).
 --   `fastgo_app` gets execute only: it still cannot write `core.zones`.

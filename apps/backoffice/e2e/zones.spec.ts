@@ -301,6 +301,26 @@ test("BO-13 DR18 Escape leaves the drawing, after a question when there is work"
   await expect(card(page, Z_CENTRE)).toBeVisible();
 });
 
+test("BO-13 the question asked again at once stays open: the late close event of the first one does not shut it", async ({
+  page,
+}) => {
+  await setup(page);
+  await page.goto("/fr/zones");
+  await button(page, fr.draw).click();
+  await tap(page, 150, 150);
+  await page.keyboard.press("Escape");
+  const dialog = page.getByRole("dialog", { name: fr.leave.title });
+  // "Rester", then Escape before the browser has sent the `close` event of the dialog.
+  await dialog.getByRole("button", { name: fr.leave.stay }).evaluate(async (stay: HTMLElement) => {
+    stay.click();
+    await Promise.resolve();
+    document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    await new Promise((done) => setTimeout(done, 200));
+  });
+  await dialog.getByRole("button", { name: fr.leave.confirm }).click();
+  await expect(corners(page)).toHaveCount(0);
+});
+
 test("BO-13 DR18 redraw: from the corners when there are some, only the points are sent", async ({
   page,
 }) => {
