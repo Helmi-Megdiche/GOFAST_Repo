@@ -1438,6 +1438,56 @@ const DEFS: Record<string, Def> = {
       };
     },
   },
+  listSettings: { success: 200, prepare: async () => ({ method: "GET", url: "/v1/settings" }) },
+  listSettingChanges: {
+    success: 200,
+    prepare: async () => ({ method: "GET", url: "/v1/setting-changes" }),
+  },
+  createSettingChange: {
+    success: 201,
+    prepare: async () => ({
+      method: "POST",
+      url: "/v1/setting-changes",
+      key: randomUUID(),
+      // Never the value in force (422): one hour more.
+      body: {
+        setting: "driver_alerts_window_hours",
+        value: Number(
+          (await q("select driver_alerts_window_hours + 1 as v from core.pricing_settings")).rows[0]
+            .v,
+        ),
+      },
+      snapshot: async () =>
+        String((await q("select count(*) as n from gestion.setting_changes")).rows[0].n),
+    }),
+  },
+  approveSettingChange: {
+    success: 200,
+    prepare: async () => {
+      // Never the author (CC3): the request is someone else's.
+      const author = (
+        await q(
+          "insert into core.accounts (kind, role, full_name) values ('staff', 'admin', 'Reglage Matrice') returning id",
+        )
+      ).rows[0].id as string;
+      const id = (
+        await q(
+          `insert into gestion.setting_changes (setting, value_before, value_after, requested_by)
+           select 'driver_alerts_window_hours', driver_alerts_window_hours, driver_alerts_window_hours + 1, $1
+             from core.pricing_settings returning id`,
+          [author],
+        )
+      ).rows[0].id as string;
+      return {
+        method: "POST",
+        url: `/v1/setting-changes/${id}/approve`,
+        key: randomUUID(),
+        snapshot: async () =>
+          (await q("select status from gestion.setting_changes where id = $1", [id])).rows[0]
+            .status,
+      };
+    },
+  },
   listTickets: { success: 200, prepare: async () => ({ method: "GET", url: "/v1/tickets" }) },
   getTicket: {
     success: 200,

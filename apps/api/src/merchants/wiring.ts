@@ -33,6 +33,9 @@ import { LabelsService } from "./labels/labels.service.ts";
 import { PriceListsController } from "../price-lists/price-lists.controller.ts";
 import { PriceListsRepo } from "../price-lists/price-lists.repo.ts";
 import { PriceListsService } from "../price-lists/price-lists.service.ts";
+import { SettingsController } from "../settings/settings.controller.ts";
+import { SettingsRepo } from "../settings/settings.repo.ts";
+import { SettingsService } from "../settings/settings.service.ts";
 import { TeamController } from "./team.controller.ts";
 import { TeamRepo } from "./team.repo.ts";
 import { TeamService } from "./team.service.ts";
@@ -81,6 +84,7 @@ export function merchantsOptions(deps: {
     controllers: [
       ContractsController,
       PriceListsController,
+      SettingsController,
       TeamController,
       CreditController,
       LabelsController,
@@ -110,6 +114,10 @@ export function merchantsOptions(deps: {
       {
         provide: PriceListsService,
         useValue: new PriceListsService({ port: new PriceListsRepo(deps.db), now: deps.now }),
+      },
+      {
+        provide: SettingsService,
+        useValue: new SettingsService({ port: new SettingsRepo(deps.db), now: deps.now }),
       },
       {
         provide: TeamService,

@@ -261,6 +261,9 @@ const EXPECTED: Record<string, Expect> = {
   "gestion.cod_payout_lines": { app: ["SELECT"], ro: "none", rls: true },
   "gestion.cod_payout_deductions": { app: ["SELECT"], ro: "none", rls: true },
   "gestion.invoice_counters": { app: [], ro: "none", rls: true },
+  // ADM3 (0086) DR34: the requested and approved changes of the settings. Read under RLS (management and admin), written by the definers of
+  // fastgo_invoice_writer. Nothing for the read-only login.
+  "gestion.setting_changes": { app: ["SELECT"], ro: "none", rls: true },
   // INV3 (0067) RV-21, DR26: the payments. The app reads them under RLS (the accountant only) and writes none: the definers of fastgo_invoice_writer do.
   "gestion.payments": { app: ["SELECT"], ro: "none", rls: true },
   // INV4 (0069) RV-21, DR26: the refunds. The app reads them under RLS (the accountant only) and writes none: gestion.create_refund does.
@@ -1182,6 +1185,21 @@ const CLAIM_WRITER: Record<string, Rights> = {
 
 // INV1 (0063): the owner of `issue_invoice` and of the trigger on core.orders. It reads what an invoice is made of, by column, and writes the three
 // invoice tables (it can neither update nor delete an invoice, the guard trigger refuses it too).
+const SETTING_COLUMNS = [
+  "auto_confirm_max_millimes",
+  "cash_ceiling_b2b_millimes",
+  "cash_ceiling_b2c_millimes",
+  "cash_handover_cutoff_hour",
+  "cash_warn_percent",
+  "driver_alerts_escalate_count",
+  "driver_alerts_window_hours",
+  "driver_presence_seconds",
+  "mission_offer_seconds",
+  "mission_refusals_alert",
+  "promise_express_hours",
+  "promise_standard_days",
+  "proof_distance_alert_m",
+];
 const INVOICE_WRITER: Record<string, Rights> = {
   // INV3: the caller's stored role (RV-19), its row locked FOR SHARE (UPDATE on one harmless column, the policy's CHECK is false)
   "core.accounts": { c: { SELECT: ["full_name", "id", "role", "status"], UPDATE: ["updated_at"] } },
@@ -1201,8 +1219,14 @@ const INVOICE_WRITER: Record<string, Rights> = {
   // MER1 (0068): the contract definers insert, and move a contract along by column (the guard trigger allows only the two steps).
   "core.contracts": {
     t: ["INSERT", "SELECT"],
-    c: { UPDATE: ["approved_at", "approved_by", "ended_at", "status"] },
+    c: { UPDATE: ["approved_at", "approved_by", "credit_limit_millimes", "ended_at", "status"] }, // ADM3 (0086): the ceiling
   },
+  // ADM3 (0086): the changes, and the settings an approval writes (by column: the keys of gestion.setting_rule).
+  "gestion.setting_changes": {
+    t: ["INSERT", "SELECT"],
+    c: { UPDATE: ["approved_at", "approved_by", "status"] },
+  },
+  "core.pricing_settings": { c: { SELECT: SETTING_COLUMNS, UPDATE: SETTING_COLUMNS } },
   "core.orders": {
     c: {
       SELECT: [

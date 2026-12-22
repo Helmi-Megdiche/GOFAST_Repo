@@ -99,7 +99,8 @@ export const definerErrorOf = (error: unknown): ApiError | undefined => {
 
 /**
  * GH-272 SUI-01: the promised time of the order, from the first `picked_up` event (the lateral join `pk` of ORDER_JOINS) and the end of the
- * delivery slot, by `core.promised_at` (0051): Express +12 h, Standard the next Tunis midnight, scheduled the slot end, null before the anchor.
+ * delivery slot, by `core.promised_at` (0086): Express and Standard by the promise settings in force at the pickup (+12 h and the next Tunis midnight as
+ * installed), scheduled the slot end, null before the anchor.
  * `late` compares it with the API clock; the aliases are those of ORDER_JOINS.
  */
 const ETA_AT = sql`core.promised_at(o.service, pk.at, o.delivery_slot_end)`;
