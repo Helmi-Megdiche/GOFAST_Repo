@@ -13,6 +13,7 @@ import type {
 } from "./invoice-drafts.service.ts";
 import { readInvoice } from "./invoices.repo.ts";
 import type { InvoiceDetailOut } from "./invoices.service.ts";
+import { UUID } from "../http/cursor.ts";
 
 type Raw = Record<string, unknown>;
 
@@ -33,8 +34,7 @@ const readCursor = (cursor: string): [string, string, string] | null => {
     if (!Array.isArray(v) || v.length !== 3 || !v.every((x) => typeof x === "string")) return null;
     const [period, name, id] = v as [string, string, string];
     // RV-22: nothing the database cannot read (a NUL, a text that is no id).
-    if (name.includes("\u0000") || period.includes("\u0000") || !/^[0-9a-f-]{36}$/.test(id))
-      return null;
+    if (name.includes("\u0000") || period.includes("\u0000") || !UUID.test(id)) return null;
     return [period, name, id];
   } catch {
     return null;

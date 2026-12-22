@@ -33,7 +33,10 @@ const OWNED: Expect = { app: ["INSERT", "SELECT", "UPDATE"], ro: "no-hash", rls:
 const EXPECTED: Record<string, Expect> = {
   "core.zones": REFERENCE,
   "core.services": REFERENCE,
-  "core.prices": REFERENCE,
+  // ADM2 (0083): the price grids and their rows. A contract grid is a commercial secret: read under RLS (the commercial staff), written by
+  // the definers of fastgo_invoice_writer; pricing reads them through core.price_grid_at only.
+  "core.prices": { app: ["SELECT"], ro: "none", rls: true },
+  "core.price_lists": { app: ["SELECT"], ro: "none", rls: true },
   "core.pricing_settings": REFERENCE,
   // GH-10: a public quote has no owner; the app inserts and reads it, never updates or deletes (no hash column).
   "core.quotes": { app: ["INSERT", "SELECT"], ro: "no-hash", rls: true },
@@ -125,6 +128,7 @@ const EXPECTED: Record<string, Expect> = {
         "pickup_address_id",
         "pickup_slot_end",
         "pickup_slot_start",
+        "price_list_id", // ADM2 (0083): the grid of the order, set once
         "price_list_valid_from",
         "quote_id",
         "recipient_id",
@@ -300,7 +304,6 @@ type Rights = { t?: string[]; c?: Cols };
 const WORKER: Record<string, Rights> = {
   "core.zones": { t: ["SELECT"] },
   "core.services": { t: ["SELECT"] },
-  "core.prices": { t: ["SELECT"] },
   "core.pricing_settings": { t: ["SELECT"] },
   // GH-10: the purge of expired quotes (hourly): it reads the id and the expiry, and deletes; nothing else.
   "core.quotes": { t: ["DELETE"], c: { SELECT: ["expires_at", "id"] } },
@@ -1111,6 +1114,14 @@ const INVOICE_WRITER: Record<string, Rights> = {
     c: { SELECT: ["billing_address_id", "id", "legal_name", "status", "tax_number"] },
   },
   "core.company_members": { c: { SELECT: ["account_id", "company_id", "created_at"] } },
+  // ADM2 (0083): the price grid definers insert, approve by column (the guard allows that one step) and read the rows, zones and services.
+  "core.price_lists": {
+    t: ["INSERT", "SELECT"],
+    c: { UPDATE: ["approved_at", "approved_by", "status", "valid_from"] },
+  },
+  "core.prices": { t: ["INSERT", "SELECT"] },
+  "core.services": { c: { SELECT: ["active", "code"] } },
+  "core.zones": { c: { SELECT: ["id"] } },
   // MER1 (0068): the contract definers insert, and move a contract along by column (the guard trigger allows only the two steps).
   "core.contracts": {
     t: ["INSERT", "SELECT"],
@@ -1121,6 +1132,7 @@ const INVOICE_WRITER: Record<string, Rights> = {
       SELECT: [
         "cancel_fee",
         "cancel_fee_millimes",
+        "created_at", // ADM2 (0083): with price_list_id, the grid of an order (price_grid_of_order)
         "created_by",
         "ended_at",
         "id",
@@ -1130,6 +1142,7 @@ const INVOICE_WRITER: Record<string, Rights> = {
         "payment_mode",
         // MER7 (0079): the parcels to collect today, on the merchant home.
         "pickup_slot_start",
+        "price_list_id",
         "service",
         "status",
         "total_millimes",

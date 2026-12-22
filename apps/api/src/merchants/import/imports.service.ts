@@ -8,7 +8,7 @@ import type { Upload } from "../../http/multipart.ts";
 import type { Actor } from "../../http/session.ts";
 import type { OrderCreate, OrdersService } from "../../orders/orders.service.ts";
 import { PROVISIONAL } from "../../provisional.ts";
-import type { PricingService } from "../../pricing/pricing.service.ts";
+import { buyerOf, type PricingService } from "../../pricing/pricing.service.ts";
 import { balanceOf, type CreditFacts } from "../credit.service.ts";
 import { parseCsv } from "./csv.ts";
 import { columnsOf, type LineValue, readLine, zoneIndex } from "./lines.ts";
@@ -254,7 +254,7 @@ export class OrderImportsService {
         continue;
       }
       try {
-        const body = await this.price(value, fields, sender, slot, landmark);
+        const body = await this.price(actor, value, fields, sender, slot, landmark);
         await this.d.orders.check(actor, body);
         // R211: a line that would pass what is left is refused; a later, cheaper line may still fit.
         if (available !== null && counted + body.accepted_total_millimes > available) {
@@ -323,19 +323,23 @@ export class OrderImportsService {
 
   /** The quote of one line, and the body `createOrder` would get for it. */
   private async price(
+    actor: Actor,
     v: LineValue,
     fields: ImportFields,
     sender: Sender,
     slot: { start_at: string; end_at: string },
     landmark: string,
   ): Promise<OrderCreate> {
-    const quote = await this.d.pricing.quote({
-      service: fields.service,
-      parcel_type: fields.parcel_type,
-      parcels: [{ weight_g: v.weightG }],
-      departure: { text: fields.pickup_address, zone_id: fields.pickup_zone_id },
-      arrival: { text: v.address, zone_id: v.zoneId },
-    });
+    const quote = await this.d.pricing.quote(
+      {
+        service: fields.service,
+        parcel_type: fields.parcel_type,
+        parcels: [{ weight_g: v.weightG }],
+        departure: { text: fields.pickup_address, zone_id: fields.pickup_zone_id },
+        arrival: { text: v.address, zone_id: v.zoneId },
+      },
+      buyerOf(actor),
+    );
     return {
       quote_id: quote.id,
       accepted_total_millimes: quote.total_millimes,

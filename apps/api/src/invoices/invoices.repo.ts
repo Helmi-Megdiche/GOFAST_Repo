@@ -9,11 +9,9 @@ import type {
   InvoicesPort,
   InvoiceSummaryOut,
 } from "./invoices.service.ts";
+import { TIMED_CURSOR } from "../http/cursor.ts";
 
 type Raw = Record<string, unknown>;
-
-/** `issued_at|id`, the timestamp with microseconds in UTC so no precision is lost. */
-const CURSOR = /^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{6}Z)\|([0-9a-f-]{36})$/;
 
 /**
  * The caller's invoices, written in the query as well as in the RLS: all for staff (the RLS lets only the finance roles through), the company's
@@ -69,7 +67,7 @@ export class InvoicesRepo implements InvoicesPort {
     if (q.number) conds.push(sql`i.number = ${q.number}`);
     if (q.customerId) conds.push(sql`i.customer_id = ${q.customerId}::uuid`);
     if (q.cursor) {
-      const m = CURSOR.exec(Buffer.from(q.cursor, "base64url").toString("utf8"));
+      const m = TIMED_CURSOR.exec(Buffer.from(q.cursor, "base64url").toString("utf8"));
       if (!m || !isStorableTimestamp(m[1]!)) return "badCursor";
       conds.push(sql`(i.issued_at, i.id) < (${m[1]}::timestamptz, ${m[2]}::uuid)`);
     }

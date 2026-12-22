@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import type { components } from "@fastgo/contract";
 import type { QuoteAsk } from "../data/ports";
+import { setSession, signOut, type Session } from "../data/session";
+import { useMemoryStorage } from "../storage";
 import { createApiClient } from "./client";
 import { lowestFromPrice } from "../order/quotes";
 import { createApiPricing } from "./pricing";
@@ -163,6 +165,29 @@ describe("api pricing: the catalog (GH-158)", () => {
     expect(await port.loadCatalog()).toBeNull();
     expect(await port.loadCatalog()).not.toBeNull();
     expect(calls).toHaveLength(2);
+  });
+
+  // ADM2 (R206): the grid depends on who is signed in.
+  it("is read again after a merchant signs in, and after they sign out", async () => {
+    useMemoryStorage();
+    const merchant: Session = {
+      accountId: "company-1",
+      userId: "user-1",
+      role: "admin",
+      kind: "merchant",
+      contract: "validated",
+      phoneVerified: true,
+      maskedPhone: "",
+    };
+    const { port, calls } = setup(() => json(200, catalog()));
+    await port.loadCatalog();
+    setSession(merchant);
+    await port.loadCatalog();
+    await port.loadCatalog();
+    expect(calls).toHaveLength(2);
+    signOut();
+    await port.loadCatalog();
+    expect(calls).toHaveLength(3);
   });
 
   it("forgetCatalog makes the next call read again", async () => {

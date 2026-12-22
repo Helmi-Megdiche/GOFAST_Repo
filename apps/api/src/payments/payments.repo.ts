@@ -12,11 +12,9 @@ import type {
   PaymentOut,
   PaymentsPort,
 } from "./payments.service.ts";
+import { TIMED_CURSOR } from "../http/cursor.ts";
 
 type Json = Record<string, unknown>;
-
-/** `entered_at|id`, the timestamp with microseconds in UTC so no precision is lost. */
-const CURSOR = /^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{6}Z)\|([0-9a-f-]{36})$/;
 
 /**
  * What the definers of 0067 raise, as the API's own error (the service answers first, this is the net): the rule refusals are 22023 with a hint,
@@ -81,7 +79,7 @@ export class PaymentsRepo implements PaymentsPort {
     let afterAt: string | null = null;
     let afterId: string | null = null;
     if (q.cursor) {
-      const m = CURSOR.exec(Buffer.from(q.cursor, "base64url").toString("utf8"));
+      const m = TIMED_CURSOR.exec(Buffer.from(q.cursor, "base64url").toString("utf8"));
       if (!m || !isStorableTimestamp(m[1]!)) return "badCursor";
       afterAt = m[1]!;
       afterId = m[2]!;

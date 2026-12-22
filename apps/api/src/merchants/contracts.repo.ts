@@ -12,11 +12,9 @@ import type {
   ContractOut,
   ContractsPort,
 } from "./contracts.service.ts";
+import { TIMED_CURSOR } from "../http/cursor.ts";
 
 type Raw = Record<string, unknown>;
-
-/** `created_at|id`, the timestamp with microseconds in UTC so no precision is lost. */
-const CURSOR = /^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{6}Z)\|([0-9a-f-]{36})$/;
 
 /**
  * What the definers of 0068 raise, as the API's own error: P0002 unknown company or contract, 55000 a state that does not allow the step
@@ -79,7 +77,7 @@ export class ContractsRepo implements ContractsPort {
       );
     if (q.companyId) conds.push(sql`k.company_id = ${q.companyId}::uuid`);
     if (q.cursor) {
-      const m = CURSOR.exec(Buffer.from(q.cursor, "base64url").toString("utf8"));
+      const m = TIMED_CURSOR.exec(Buffer.from(q.cursor, "base64url").toString("utf8"));
       if (!m || !isStorableTimestamp(m[1]!)) return "badCursor";
       conds.push(sql`(k.created_at, k.id) < (${m[1]}::timestamptz, ${m[2]}::uuid)`);
     }

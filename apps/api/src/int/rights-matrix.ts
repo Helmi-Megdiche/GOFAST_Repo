@@ -186,19 +186,23 @@ export const ROWS: Row[] = [
   {
     id: "DR14",
     letters: { Dir: "V", Ops: "V", Cpt: "V", Adm: "V" },
-    operations: [read("listContracts"), read("getCreditBalance")],
+    operations: [read("listContracts"), read("getCreditBalance"), read("listPriceLists")],
   },
   {
     id: "DR15",
     letters: { Ops: "G", Adm: "G" },
-    operations: [write("createContract")],
+    operations: [write("createContract"), write("createPriceList")],
   },
   {
     id: "DR16",
     letters: { Ops: "D" },
     operations: [write("approveContract", ["D"])],
   },
-  { id: "DR17", letters: { Dir: "D" }, operations: [], blockedBy: `validate a price grid: ${BO}` },
+  {
+    id: "DR17",
+    letters: { Dir: "D" },
+    operations: [write("approvePriceList", ["D"])],
+  },
   {
     id: "DR18",
     letters: { Dir: "V", Ops: "A", Log: "A", Adm: "G" },

@@ -1,6 +1,7 @@
 import { isQuoteValid, priceKey, type ServiceCode } from "@fastgo/domain";
 import { pricingPort } from "../data";
 import type { Catalog, PricingPort, QuoteAnswer, QuoteAsk } from "../data/ports";
+import { sessionOwner } from "../data/session";
 import { now } from "./clock";
 
 /** A kept quote this close to its end is asked again, not to meet a 410. Web only, unsourced. */
@@ -9,16 +10,19 @@ export const QUOTE_MARGIN_MS = 30_000;
 /**
  * GH-158: the quotes of this page load. One request per offer and quote key while the quote is valid
  * (the API limits quote requests per IP, and mobile users share addresses), and an answer for a key
- * that is no longer the latest of its offer is dropped (null), however late it comes.
+ * that is no longer the latest of its offer is dropped (null), however late it comes. Another person
+ * signed in (or nobody any more) forgets them all: the price grid depends on who asks (R206).
  */
 export function createQuoteDesk(
   port: () => PricingPort = () => pricingPort(),
   clock: () => number = now,
+  signedIn: () => string | null = sessionOwner,
 ) {
   const kept = new Map<string, QuoteAnswer>();
   const asking = new Map<string, Promise<QuoteAnswer>>();
   const latest = new Map<ServiceCode, string>();
   let epoch = 0;
+  let owner: string | null = null;
 
   const keyOf = (ask: QuoteAsk) =>
     JSON.stringify([
@@ -30,6 +34,11 @@ export function createQuoteDesk(
 
   return {
     async ask(ask: QuoteAsk): Promise<QuoteAnswer | null> {
+      const who = signedIn();
+      if (who !== owner) {
+        this.forget();
+        owner = who;
+      }
       const key = keyOf(ask);
       const service = ask.input.service;
       latest.set(service, key);
@@ -43,7 +52,7 @@ export function createQuoteDesk(
         asking.set(key, request);
       }
       const answer = await request;
-      if (epoch !== started) return null;
+      if (epoch !== started || signedIn() !== who) return null;
       asking.delete(key);
       if (answer.status === "ok") kept.set(key, answer);
       return latest.get(service) === key ? answer : null;

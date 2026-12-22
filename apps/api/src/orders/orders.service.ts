@@ -36,6 +36,7 @@ import {
   staffOnlyFields,
 } from "./staff-search.ts";
 import type {
+  Buyer,
   EditPricing,
   PriceSpec,
   Priced,
@@ -239,13 +240,16 @@ export type PhoneCustomer = {
 export const PHONE_ORDER_ROLES: readonly string[] = ["agent", "operations", "admin"];
 
 /** Everything the transaction that creates an order needs: all checks are done, nothing is left to decide. */
+/** The quote of a create, with the grid the recheck priced it on: the order keeps it (R206). */
+export type PricedQuote = ReadQuote & { priceListId: string | null };
+
 export type OrderPlan = {
   scope: string | null;
   at: Date;
   actor: Actor;
   /** BO-04: set for a phone order: the order is owned by this customer, `actor` is the staff member who creates it. */
   customer: PhoneCustomer | null;
-  quote: ReadQuote;
+  quote: PricedQuote;
   body: OrderCreate;
   freightPayer: "sender" | "recipient";
   /** GH-187: the COD of each parcel, in the order of `body.parcel.parcels` (0 = none). */
@@ -398,7 +402,7 @@ export interface OrdersPort {
 export type OrdersDeps = {
   port: OrdersPort;
   /** The price of the quote's inputs on the grid in force at `at` (the pricing module). */
-  priceAt: (spec: PriceSpec, at: Date) => Promise<Priced>;
+  priceAt: (spec: PriceSpec, at: Date, buyer?: Buyer) => Promise<Priced>;
   keys: Keys;
   checks: Pick<PhoneChecks, "consume" | "peek">;
   limiter: RateLimiter;
@@ -599,7 +603,7 @@ export class OrdersService {
     body: OrderCreate,
     scope: string | null,
     at: Date,
-    quote: ReadQuote,
+    quote: PricedQuote,
     codMillimes: number[],
     phone: {
       verifiedBefore: boolean;
@@ -636,7 +640,7 @@ export class OrdersService {
     body: OrderCreate,
     scope: string | null,
     at: Date,
-    quote: ReadQuote,
+    quote: PricedQuote,
     codMillimes: number[],
   ): Omit<OrderPlan, "actor" | "autoConfirm" | "markPhoneVerified" | "returnFeeApplies"> {
     return {
@@ -722,7 +726,7 @@ export class OrdersService {
     beforeQuote?: () => Promise<void>,
     /** R104: the company that would pay on account (the customer's of a phone order, the merchant's own); null when the payer has none. */
     payerCompany: () => string | null = () => null,
-  ): Promise<{ quote: ReadQuote; settings: Settings }> {
+  ): Promise<{ quote: PricedQuote; settings: Settings }> {
     const { port } = this.d;
     // 0a. RV-22: text the database cannot hold, refused before anything is spent.
     const nul = fieldsWithNul(body);
@@ -784,7 +788,9 @@ export class OrdersService {
       wrong.push({ name: "recipient.address", reason: "addressMismatch" });
     if (wrong.length > 0) throw new ApiError("RULE_REFUSED", wrong);
 
-    // 3. The grid of today gives the quote's price and date, then the total the customer saw (RV-05, R206).
+    // 3. The grid of today gives the quote's price and date, then the total the customer saw (RV-05, R206). The grid is the one of the
+    // company of the order (a guest and an individual: the general one).
+    const company = actor ? payerCompany() : null;
     const priced = await this.d.priceAt(
       {
         service: quote.service,
@@ -796,6 +802,7 @@ export class OrdersService {
         arrivalZoneId: quote.arrivalZoneId,
       },
       at,
+      actor && company ? { actor, company } : null,
     );
     if (
       priced.totalMillimes !== quote.totalMillimes ||
@@ -809,7 +816,6 @@ export class OrdersService {
     // with no late invoice and within its limit (R211, MER3); checked here, before the phone proof is read or spent, and again by the write.
     // Freight due needs the acceptance (R607).
     if (body.payment_mode === "account") {
-      const company = actor ? payerCompany() : null;
       if (!actor || !company) throw refuse("payment_mode", "contractRequired");
       const refusal = await port.accountCreditRefusal(actor, company, quote.totalMillimes, at);
       if (refusal) throw refuse("payment_mode", refusal);
@@ -817,7 +823,7 @@ export class OrdersService {
     if (body.payment_mode === "cashDelivery" && body.freight_payer_accepted !== true)
       throw refuse("freight_payer_accepted", "freightPayerRequired");
 
-    return { quote, settings };
+    return { quote: { ...quote, priceListId: priced.listId }, settings };
   }
 
   // ---- POST /v1/orders with no session: the guest (#181, CMD-03) -------------------------------------------
@@ -1159,7 +1165,7 @@ export class OrdersService {
       };
 
     // 6. Only a price input re-prices (service, type, parcels, fragile, packaging, declared value, a zone); otherwise the stored lines and
-    // total stay. Re-priced: the whole order after the change, on the grid in force the day it was created (R206), with today's settings.
+    // total stay. Re-priced: the whole order after the change, on the grid the order was priced on (R206), with today's settings.
     const priceInputs = [
       "service.code",
       "parcel.type",
@@ -1171,18 +1177,15 @@ export class OrdersService {
     const repriced =
       priceInputs.some((n) => changed.includes(n)) || pickup.zoneMoved || delivery.zoneMoved;
     const priced = repriced
-      ? await pricing.priceAt(
-          {
-            service: code,
-            parcelType,
-            parcels: weights.map((weight_g) => ({ weight_g })),
-            fragile,
-            packaging,
-            departureZoneId: pickup.address.zoneId,
-            arrivalZoneId: delivery.address.zoneId,
-          },
-          s.createdAt,
-        )
+      ? await pricing.priceAt({
+          service: code,
+          parcelType,
+          parcels: weights.map((weight_g) => ({ weight_g })),
+          fragile,
+          packaging,
+          departureZoneId: pickup.address.zoneId,
+          arrivalZoneId: delivery.address.zoneId,
+        })
       : null;
     const totalMillimes = priced ? priced.totalMillimes : s.totalMillimes;
     // The COD is frozen; the cash of the order (COD + the freight when due in cash) must still fit under the ceiling.

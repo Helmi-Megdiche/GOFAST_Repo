@@ -29,6 +29,7 @@ import { ApiError } from "../http/errors.ts";
 import type { Actor } from "../http/session.ts";
 import { DELIVERY_CODE_SEAL_INFO, sealDeliveryCode } from "./delivery-code-seal.ts";
 import { PROVISIONAL } from "../provisional.ts";
+import { TIMED_CURSOR } from "../http/cursor.ts";
 
 type Schemas = components["schemas"];
 const MIN = 60_000;
@@ -383,9 +384,7 @@ export class DriverService {
   async list(actor: Actor, q: { cursor?: string; limit: number }): Promise<Schemas["DeviceList"]> {
     let after = sql`true`;
     if (q.cursor) {
-      const m = /^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{6}Z)\|([0-9a-f-]{36})$/.exec(
-        Buffer.from(q.cursor, "base64url").toString("utf8"),
-      );
+      const m = TIMED_CURSOR.exec(Buffer.from(q.cursor, "base64url").toString("utf8"));
       if (!m || !isStorableTimestamp(m[1]!))
         throw new ApiError("VALIDATION_FAILED", [{ name: "cursor", reason: "invalid" }]);
       after = sql`(enrolled_at, id) < (${m[1]}::timestamptz, ${m[2]}::uuid)`;
@@ -587,9 +586,7 @@ export class DriverService {
     let afterAt: string | null = null;
     let afterId: string | null = null;
     if (q.cursor) {
-      const m = /^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{6}Z)\|([0-9a-f-]{36})$/.exec(
-        Buffer.from(q.cursor, "base64url").toString("utf8"),
-      );
+      const m = TIMED_CURSOR.exec(Buffer.from(q.cursor, "base64url").toString("utf8"));
       if (
         !m ||
         !isStorableTimestamp(m[1]!) ||

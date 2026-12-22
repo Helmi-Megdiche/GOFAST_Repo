@@ -5,18 +5,22 @@ import type { Db } from "../db/index.ts";
 import { pgCode, pgHint } from "../db/retry.ts";
 import { ApiError } from "../http/errors.ts";
 import type { Actor } from "../http/session.ts";
+import { UUID_PATTERN } from "../http/cursor.ts";
 
 type Schemas = components["schemas"];
 type Row = Record<string, unknown>;
 const iso = (v: unknown): string => new Date(v as string | Date).toISOString();
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const CURSOR =
-  /^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{6}Z)\|(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{6}Z)\|([0-9a-f-]{36})$/;
+const CURSOR = new RegExp(
+  `^(\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d\\.\\d{6}Z)\\|(\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d\\.\\d{6}Z)\\|(${UUID_PATTERN})$`,
+);
 
 /** What blocks an offer in the app and not a call (R305): the two reasons a phone assignment leaves out. */
 export const APP_ONLY_REASONS: readonly string[] = ["positionLost", "callOnly"];
 
-const PARCEL_CURSOR = /^([01])\|(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{6}Z)\|([0-9a-f-]{36})$/;
+const PARCEL_CURSOR = new RegExp(
+  `^([01])\\|(\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d\\.\\d{6}Z)\\|(${UUID_PATTERN})$`,
+);
 
 export type ParcelQueueQuery = { status: string[]; cursor?: string; limit: number };
 export type QueueQuery = { zone?: string; service?: string; cursor?: string; limit: number };

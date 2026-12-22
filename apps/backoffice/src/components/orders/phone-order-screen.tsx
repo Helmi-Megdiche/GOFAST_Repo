@@ -135,7 +135,7 @@ function PhoneOrderForm({ catalog, locale }: { catalog: Catalog; locale: Locale 
       ),
     [catalog.zones, locale, t],
   );
-  const key = quoteKey(form, locale);
+  const key = quoteKey(form, locale, customer?.id);
   // A quote lives only while the priced fields are the ones it was asked for: any change clears it.
   const current = quoteState !== null && quoteState.key === key ? quoteState.answer : null;
   const quote = current?.status === "ok" ? current.quote : null;
@@ -171,7 +171,7 @@ function PhoneOrderForm({ catalog, locale }: { catalog: Catalog; locale: Locale 
   };
 
   const calculate = () => {
-    const request = quoteRequest(form, locale);
+    const request = quoteRequest(form, locale, customer?.id);
     setShown(true);
     if (request === null || key === null || quoting) return;
     setQuoting(true);

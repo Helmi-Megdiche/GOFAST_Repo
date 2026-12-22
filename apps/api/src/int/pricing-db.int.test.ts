@@ -6,6 +6,7 @@ import { Db } from "../db/index.ts";
 import { PricingRepo } from "../pricing/pricing.repo.ts";
 import { purgeExpiredQuotes } from "../pricing/quote-purge.ts";
 import { expectDbError, startTestDb, type TestDb } from "./harness.ts";
+import { addPriceList, removePriceLists } from "./price-grid.ts";
 
 let db: TestDb;
 let app: Db;
@@ -106,65 +107,88 @@ describe("R206_T52 core.prices: versioned and per zone", () => {
       { service_code: "standard", with_packaging: true, millimes: 2000, zone_id: null },
     ]);
   });
-  it("keeps a later price for the same service beside the one in force, and refuses a duplicate", async () => {
-    await q(
-      `insert into core.prices (service_code, with_packaging, millimes, zone_id, valid_from)
-       values ('standard', false, 11000, null, '2099-01-01T00:00:00Z'),
-              ('standard', false, 9000, $1, '2026-11-06T00:00:00Z')`,
-      [ZONES.alpha],
+  it("keeps a later price for the same service beside the one in force, and refuses a duplicate in one grid", async () => {
+    const later = await addPriceList(q, [{ service: "standard", millimes: 11000 }], {
+      validFrom: "2099-01-01T00:00:00Z",
+    });
+    const current = await q(
+      `select millimes::int as millimes from core.prices where price_list_id = core.price_scope_current(null, now())
+          and service_code = 'standard' and zone_id is null and not with_packaging`,
     );
-    await expectDbError(
+    expect(current.rows).toEqual([{ millimes: 10000 }]);
+    const author = (
+      await q("insert into core.accounts (kind, role) values ('staff', 'operations') returning id")
+    ).rows[0].id as string;
+    const draft = (
+      await q(
+        "insert into core.price_lists (version, effective_on, created_by) values (100, '2099-02-01', $1) returning id",
+        [author],
+      )
+    ).rows[0].id as string;
+    const insert = (zone: string | null) =>
       q(
-        `insert into core.prices (service_code, with_packaging, millimes, zone_id, valid_from)
-         values ('standard', false, 1, null, '2099-01-01T00:00:00Z')`,
-      ),
-      /duplicate key|unique/,
-    );
-    await expectDbError(
-      q(
-        `insert into core.prices (service_code, with_packaging, millimes, zone_id, valid_from)
-         values ('standard', false, 1, $1, '2026-11-06T00:00:00Z')`,
-        [ZONES.alpha],
-      ),
-      /duplicate key|unique/,
-    );
+        "insert into core.prices (price_list_id, service_code, with_packaging, millimes, zone_id) values ($1, 'standard', false, 1, $2)",
+        [draft, zone],
+      );
+    for (const zone of [null, ZONES.alpha]) {
+      await insert(zone);
+      await expectDbError(insert(zone), /duplicate key|unique/);
+    }
+    await removePriceLists(q, [later, draft]);
   });
-  it("R206_T52_precedence: an OLD zone row beats a NEWER default row that is already in force", async () => {
-    // express: the Bravo row dates from 6 Nov, the default row from 10 Nov, the quote is made on 12 Nov.
-    await q(
-      `insert into core.prices (service_code, with_packaging, millimes, zone_id, valid_from) values
-         ('express', false, 14000, $1, '2026-11-06T00:00:00Z'), ('express', false, 16000, null, '2026-11-10T00:00:00Z')`,
-      [ZONES.bravo],
+  it("R206_T52_precedence: a newer grid replaces the older one whole; inside one grid the zone row beats the default", async () => {
+    const first = (await q("select core.price_scope_current(null, '2026-11-07') as id")).rows[0]
+      .id as string;
+    const zoned = await addPriceList(
+      q,
+      [{ service: "express", millimes: 14000, zone: ZONES.bravo }],
+      { validFrom: "2026-11-07T00:00:00Z" },
+    );
+    const whole = await addPriceList(q, [{ service: "express", millimes: 16000 }], {
+      validFrom: "2026-11-10T00:00:00Z",
+      copyOf: first,
+    });
+    const both = await addPriceList(
+      q,
+      [
+        { service: "express", millimes: 14500, zone: ZONES.bravo },
+        { service: "express", millimes: 16500 },
+      ],
+      { validFrom: "2026-11-11T00:00:00Z" },
     );
     try {
       const repo = new PricingRepo(app);
-      const at = new Date("2026-11-12T10:00:00Z");
-      const express = (
-        rows: {
-          serviceCode: string;
-          withPackaging: boolean;
-          millimes: number | null;
-          zoneId: string | null;
-        }[],
-      ) => rows.find((r) => r.serviceCode === "express" && !r.withPackaging);
-      expect(
-        express(await app.withNoActor((tx) => repo.priceList(tx, at, ZONES.bravo))),
-      ).toMatchObject({ millimes: 14000, zoneId: ZONES.bravo });
-      // another zone has no row of its own: the default in force (the newer one) applies
-      expect(
-        express(await app.withNoActor((tx) => repo.priceList(tx, at, ZONES.alpha))),
-      ).toMatchObject({ millimes: 16000, zoneId: null });
+      const express = async (at: string, zone: string) =>
+        (await app.withNoActor((tx) => repo.priceList(tx, new Date(at), zone, null))).rows.find(
+          (r) => r.serviceCode === "express" && !r.withPackaging,
+        );
+      // the zone row of 7 Nov is gone with the grid of 10 Nov
+      expect(await express("2026-11-08T10:00:00Z", ZONES.bravo)).toMatchObject({ millimes: 14000 });
+      expect(await express("2026-11-10T10:00:00Z", ZONES.bravo)).toMatchObject({
+        millimes: 16000,
+        zoneId: null,
+      });
+      expect(await express("2026-11-12T10:00:00Z", ZONES.bravo)).toMatchObject({
+        millimes: 14500,
+        zoneId: ZONES.bravo,
+      });
+      expect(await express("2026-11-12T10:00:00Z", ZONES.alpha)).toMatchObject({
+        millimes: 16500,
+        zoneId: null,
+      });
     } finally {
-      await q(
-        "delete from core.prices where service_code = 'express' and not with_packaging and millimes in (14000, 16000)",
-      );
+      await removePriceLists(q, [zoned, whole, both]);
     }
   });
-  it("the app reads prices and cannot change them", async () => {
-    const r = await app.withNoActor((tx) =>
-      tx.execute(sql`select count(*)::int as n from core.prices`),
+  it("the app reads the grids as commercial staff only, and cannot change them", async () => {
+    const count = sql`select count(*)::int as n from core.prices`;
+    const none = await app.withNoActor((tx) => tx.execute(count));
+    expect(none.rows[0]!.n).toBe(0);
+    const id = randomUUID();
+    const read = await app.withActor({ accountId: id, userId: id, role: "management" }, (tx) =>
+      tx.execute(count),
     );
-    expect(r.rows[0]!.n).toBeGreaterThanOrEqual(6);
+    expect(read.rows[0]!.n).toBeGreaterThanOrEqual(6);
     await expectDbError(
       app.withNoActor((tx) => tx.execute(sql`update core.prices set millimes = 1`)),
       /permission denied/,

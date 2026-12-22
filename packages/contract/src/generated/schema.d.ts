@@ -4733,7 +4733,7 @@ export interface components {
             fees?: components["schemas"]["PriceListFees"];
             prices: components["schemas"]["PriceListLines"];
         };
-        /** @description The extra fees of the grid (BO-13, R204: distance, weight, options). A null follows the platform's setting at the moment an order is priced, so a grid that only changes the service prices sends no fee. Provisional (ADM2): one distance amount per order and one weight rate for every service; the mockup A25 shows a rate per km and per kg for each service, the cahier's rules and GOFAST's answers give none. The fees that are not part of a quote (second attempt, return, cancellation) are not in a grid. */
+        /** @description The extra fees of the grid (BO-13, R204: distance, weight, options). A null follows the platform's setting at the moment an order is priced (provisional, ADM2), so a grid that only changes the service prices sends no fee. Provisional (ADM2): one distance amount per order and one weight rate for every service; the mockup A25 shows a rate per km and per kg for each service, the cahier's rules and GOFAST's answers give none. The fees that are not part of a quote (second attempt, return, cancellation) are not in a grid. */
         PriceListFees: {
             /** @description Once per order (R204, line `distance`). */
             distance_millimes: components["schemas"]["Money"] | null;

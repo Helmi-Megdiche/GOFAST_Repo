@@ -15,6 +15,7 @@ import { merchantsOptions } from "../merchants/wiring.ts";
 import { mergeOptions } from "../pricing/wiring.ts";
 import { account } from "./cash-seed.ts";
 import { startRedis, startTestDb, type TestDb } from "./harness.ts";
+import { addPriceList, removePriceLists } from "./price-grid.ts";
 
 // MER5 (PRO-02, T08, EX08): the order import over HTTP, against a real database and Redis: the lines go through the code of
 // createQuote and createOrder.
@@ -307,22 +308,23 @@ describe("T08 PRO-02: the good lines pass and every bad line is explained", () =
 
   it("R202 RV-05: a retry whose total changed creates nothing more and reports the orders that exist", async () => {
     // The standard price without packaging moves for everyone, and moves back at the end.
-    const raise = (by: number) =>
-      q(
-        `insert into core.prices (service_code, with_packaging, millimes, zone_id, valid_from)
-         select service_code, with_packaging, millimes + $1, zone_id, clock_timestamp() from core.prices
-         where service_code = 'standard' and zone_id is null and not with_packaging and valid_from <= now()
-         order by valid_from desc limit 1`,
-        [by],
-      );
+    const raise = async (by: number) => {
+      const current = (
+        await q(
+          `select millimes::int as millimes from core.prices where price_list_id = core.price_scope_current(null, now())
+             and service_code = 'standard' and zone_id is null and not with_packaging`,
+        )
+      ).rows[0].millimes as number;
+      return addPriceList(q, [{ service: "standard", millimes: current + by }]);
+    };
     const m = await merchant();
     const key = randomUUID();
     const total = (await send(m, csvOf(GOOD, GOOD_COD), { dry_run: "true" })).json().total_millimes;
     const fields = { accepted_total_millimes: String(total) };
     await lostSend(m, key, fields);
-    await raise(500);
+    const raised = await raise(500);
     const retried = await send(m, csvOf(GOOD, GOOD_COD), fields, { key });
-    await raise(-500);
+    await removePriceLists(q, [raised]);
     expect(retried.statusCode, JSON.stringify(retried.json())).toBe(201);
     expect(retried.json()).toMatchObject({ valid_count: 1, refused_count: 1 });
     expect(retried.json().lines.flatMap((l: any) => l.errors)).toEqual([
@@ -391,9 +393,9 @@ describe("T08 PRO-02: the good lines pass and every bad line is explained", () =
   it("T08: a service with no price refuses each line on `order`, and the lines are not limited per address", async () => {
     const m = await merchant();
     // express has no price from now on
-    await q(
-      `insert into core.prices (service_code, with_packaging, millimes, zone_id, valid_from) values ('express', false, null, null, now() - interval '1 second')`,
-    );
+    await addPriceList(q, [{ service: "express", millimes: null }], {
+      validFrom: new Date(Date.now() - 1000),
+    });
     const none = await send(m, csvOf(GOOD), { service: "express", dry_run: "true" });
     expect(none.json().lines[0].errors).toEqual([{ name: "order", reason: "priceUnavailable" }]);
     // more lines than the per-IP limit of the public quote (120 a minute)
@@ -402,6 +404,32 @@ describe("T08 PRO-02: the good lines pass and every bad line is explained", () =
     });
     expect(many.json()).toMatchObject({ valid_count: 130, refused_count: 0 });
   }, 60_000);
+
+  it("R206: the lines of an import are priced on the grid of the merchant's contract", async () => {
+    const m = await merchant();
+    const general = (await send(m, csvOf(GOOD), { dry_run: "true" })).json().total_millimes;
+    const author = await account(testDb, "operations");
+    const contract = (
+      await q(
+        `insert into core.contracts (company_id, credit_limit_millimes, payment_terms_days, cod_cycle, created_by)
+           values ($1, 0, 30, 'weekly', $2) returning id`,
+        [m.company, author],
+      )
+    ).rows[0].id as string;
+    await q(
+      "update core.contracts set status = 'approved', approved_by = $2, approved_at = now() - interval '1 minute' where id = $1",
+      [contract, author],
+    );
+    await addPriceList(q, [{ service: "standard", millimes: general - 1000 }], {
+      contractId: contract,
+      validFrom: new Date(Date.now() - 1000),
+    });
+    const res = await send(m, csvOf(GOOD), {});
+    expect(res.json()).toMatchObject({
+      total_millimes: general - 1000,
+      lines: [{ status: "created", price_millimes: general - 1000 }],
+    });
+  });
 
   it("R104 T08: on account only with an approved contract", async () => {
     const m = await merchant();

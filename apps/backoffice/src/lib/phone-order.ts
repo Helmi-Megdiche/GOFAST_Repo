@@ -203,7 +203,11 @@ function weightsG(form: PhoneOrderForm): number[] | null {
 }
 
 /** The body of POST /v1/quotes, or null while a field that sets the price is missing. The délégation is the picked one: no pin. */
-export function quoteRequest(form: PhoneOrderForm, locale: Locale): QuoteRequest | null {
+export function quoteRequest(
+  form: PhoneOrderForm,
+  locale: Locale,
+  customerId?: string,
+): QuoteRequest | null {
   const grams = weightsG(form);
   const declared = parseMillimes(form.declaredValue, locale);
   if (
@@ -226,12 +230,18 @@ export function quoteRequest(form: PhoneOrderForm, locale: Locale): QuoteRequest
     declared_value_millimes: declared.millimes,
     departure: address(form.sender),
     arrival: address(form.recipient),
+    // R206: the price is the customer's (the grid of its company's contract), so the customer is part of what is asked.
+    ...(customerId ? { customer_id: customerId } : {}),
   };
 }
 
 /** What a quote was asked for. A quote is kept only while this is the same: any change of a priced field clears it. */
-export const quoteKey = (form: PhoneOrderForm, locale: Locale): string | null => {
-  const request = quoteRequest(form, locale);
+export const quoteKey = (
+  form: PhoneOrderForm,
+  locale: Locale,
+  customerId?: string,
+): string | null => {
+  const request = quoteRequest(form, locale, customerId);
   return request === null ? null : JSON.stringify(request);
 };
 
