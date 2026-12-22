@@ -2348,6 +2348,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/surcharges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the night, rain and high-demand surcharges
+         * @description ADM4 (CMD-04, R207, DR14). The three surcharges with their values, and whether each one applies now. Read by the roles that read the price grids.
+         */
+        get: operations["listSurcharges"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/surcharges/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Switch a surcharge on or off
+         * @description ADM4 (CMD-04, R207). Opérations and Admin, the roles that prepare the prices (DR15). It switches approved values on or off, for every new price from that moment; it never changes an amount or a ceiling (`createSettingChange`, approved by Direction). A quote already made keeps its surcharges until it expires (R205), and an order keeps them. `rain` and `demand` apply while they are on; `night` applies while it is on and only in the night hours. PROVISIONAL: the cahier names neither who switches nor how, and the night is read at the time of the quote. Switching on is refused with 422 RULE_REFUSED on `active`, reason `surchargeIncomplete`, while an amount, a ceiling or a night hour is missing (R207: a name and a ceiling before the validation). A call that changes nothing answers 200 and writes nothing; a change is written to the audit log with the value before and after.
+         */
+        patch: operations["updateSurcharge"];
+        trace?: never;
+    };
     "/v1/ticket-templates": {
         parameters: {
             query?: never;
@@ -2748,6 +2788,14 @@ export interface components {
             /** @description Price of one unit: one parcel for `base`, `weight` and `options`, the whole line for `distance`, `surcharge`, `vat` and `stamp` (`count` is 1). Null when the parcels differ (`weight`) or while the line is not confirmed. */
             unit_millimes: components["schemas"]["Money"] | null;
         };
+        /** @description R207. One surcharge inside a price: its name, what it adds to one order and its ceiling, all shown before the customer validates. `millimes` is never above `ceiling_millimes`. */
+        AppliedSurcharge: {
+            ceiling_millimes: components["schemas"]["Money"];
+            code: components["schemas"]["SurchargeCode"];
+            millimes: components["schemas"]["Money"];
+        };
+        /** @description The surcharges of a price, each code at most once, in the order of `SurchargeCode`. Empty when none applies. */
+        AppliedSurcharges: components["schemas"]["AppliedSurcharge"][];
         /** @description A pickup mission given to a driver. `proposed` until the driver answers (driver app) when `via` is `app`; `accepted` at once when `via` is `phone`. R303: while `proposed`, the offer ends at `expires_at`, the delay of the existing admin setting G-32 (120 s provisional, empty = no limit, in which case `expires_at` is null). When it ends with no answer the mission becomes `expired` and the worker offers the pickup to the next eligible driver of `GET /v1/dispatch/drivers`. */
         Assignment: {
             /** Format: uuid */
@@ -4647,6 +4695,8 @@ export interface components {
             /** @description Every data line, in the order of the file. */
             lines: components["schemas"]["OrderImportLine"][];
             refused_count: number;
+            /** @description R207 (ADM4). The surcharges in the price of every line that passes: `millimes` is what each adds to ONE order, not to the file. P03 shows them before the merchant confirms. Optional until the API sends it (ADM4 code); a reader takes a missing one as empty. */
+            surcharges?: components["schemas"]["AppliedSurcharges"];
             /** @description The sum of `price_millimes` of the lines that pass (the estimated total of P03 in a dry run). Grid prices, on the tax basis of the */
             total_millimes: components["schemas"]["Money"];
             /** @description Lines `valid` (dry run) or `created`. */
@@ -5259,11 +5309,17 @@ export interface components {
             parcels: components["schemas"]["QuoteParcels"];
             quoted_at: components["schemas"]["UtcTimestamp"];
             service: components["schemas"]["ServiceCode"];
+            /**
+             * @deprecated
+             * @description Use `surcharges`. The `rain` entry of it, else null; it will be removed once no app reads it.
+             */
             surcharge: null | {
                 ceiling_millimes: components["schemas"]["Money"] | null;
                 /** @enum {string} */
                 code: "rain";
             };
+            /** @description R207 (ADM4). Name, amount and ceiling of each surcharge in the `surcharge` line, shown before the customer validates; the amounts sum to that line. Optional until the API sends it (ADM4 code); a reader takes a missing one as empty. */
+            surcharges?: components["schemas"]["AppliedSurcharges"];
             /** @description Whether the prices are TTC or HT. Null while the admin has not set it (the current state). */
             tax_basis: ("ttc" | "ht") | null;
             /** @description Sum (all parcels) of the lines that have a value. Whether it includes vat and stamp is open (TTC or HT). */
@@ -5609,8 +5665,8 @@ export interface components {
             setting: components["schemas"]["SettingChangeName"];
             value: components["schemas"]["SettingValue"];
         };
-        /** @description What a change is about. A setting of the platform, or `credit_limit_millimes`, the credit ceiling of one merchant contract (R211). */
-        SettingChangeName: components["schemas"]["SettingName"] | "credit_limit_millimes";
+        /** @description What a change is about. A setting of the platform, a value of a surcharge, or `credit_limit_millimes`, the credit ceiling of one merchant contract (R211). */
+        SettingChangeName: components["schemas"]["SettingName"] | components["schemas"]["SurchargeSettingName"] | "credit_limit_millimes";
         SettingChangePage: {
             items: components["schemas"]["SettingChange"][];
             /** @description Pass it as `cursor` for the next page. Null on the last page. */
@@ -5854,6 +5910,39 @@ export interface components {
                 /** @constant */
                 code?: "STATE_CONFLICT";
             };
+        };
+        /** @description One surcharge as staff read it. The amount, the ceiling and the night hours are null until GOFAST gives them ([PRIX], [PLAFOND], [HEURE]); they change by request and approval (`createSettingChange`, `SurchargeSettingName`). */
+        Surcharge: {
+            /** @description Switched on. Never true while a value of the surcharge is missing. */
+            active: boolean;
+            /** @description What it adds once to an order. A price takes the ceiling instead when the ceiling is lower. */
+            amount_millimes: components["schemas"]["Money"] | null;
+            /** @description True when a price made now carries it: `active`, and for `night` the hour in Africa/Tunis is in the night hours. */
+            applies_now: boolean;
+            /** @description The most it may add to an order (R207). */
+            ceiling_millimes: components["schemas"]["Money"] | null;
+            code: components["schemas"]["SurchargeCode"];
+            /** @description `night` only, else null. The night ends when this hour starts. An end before the start is the next morning; equal hours are no night at all. */
+            end_hour: number | null;
+            /** @description `night` only, else null. The night starts at this hour in Africa/Tunis. */
+            start_hour: number | null;
+        };
+        /**
+         * @description The name of a surcharge (R207). The apps show it in the language of the reader.
+         * @enum {string}
+         */
+        SurchargeCode: "night" | "rain" | "demand";
+        SurchargeList: {
+            /** @description The three surcharges, once each, in the order of `SurchargeCode`. No pagination. */
+            items: components["schemas"]["Surcharge"][];
+        };
+        /**
+         * @description ADM4 (CMD-04, R207). The amount and the ceiling of each surcharge, and the night hours in Africa/Tunis. The values in force are in `listSurcharges`, not in `listSettings`. Null until GOFAST gives them; once set, a value is never null again (switch the surcharge off instead, `updateSurcharge`).
+         * @enum {string}
+         */
+        SurchargeSettingName: "night_surcharge_millimes" | "night_ceiling_millimes" | "night_start_hour" | "night_end_hour" | "rain_surcharge_millimes" | "rain_ceiling_millimes" | "demand_surcharge_millimes" | "demand_ceiling_millimes";
+        SurchargeSwitch: {
+            active: boolean;
         };
         TeamInvite: {
             /**
@@ -6348,6 +6437,8 @@ export interface components {
         RoleChangeId: string;
         SettingChangeId: string;
         StaffUserId: string;
+        /** @description A surcharge. */
+        SurchargeCode: components["schemas"]["SurchargeCode"];
         /** @description The claim's reference `T-NNNN` (the cahier's `{id}`). */
         TicketRef: components["schemas"]["TicketRef"];
         /** @description A reply template of the claims. */
@@ -10507,6 +10598,61 @@ export interface operations {
                     };
                 };
             };
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listSurcharges: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The three surcharges. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SurchargeList"];
+                };
+            };
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    updateSurcharge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A surcharge. */
+                code: components["parameters"]["SurchargeCode"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SurchargeSwitch"];
+            };
+        };
+        responses: {
+            /** @description The surcharge as it is now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Surcharge"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            422: components["responses"]["RuleRefused"];
             500: components["responses"]["InternalError"];
         };
     };

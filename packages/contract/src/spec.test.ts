@@ -4338,3 +4338,42 @@ describe("ADM5: the staff accounts, their roles and the invitation (DR33, DR34, 
     }
   });
 });
+
+describe("ADM4: the night, rain and high-demand surcharges (CMD-04, R207)", () => {
+  const op = (id: string) => operations.find((o) => o.id === id)!.op;
+  const valid = (name: string, body: unknown) => {
+    const ajv = new Ajv2020({ strict: false, allErrors: true });
+    (addFormatsModule as unknown as (a: Ajv2020) => void)(ajv);
+    ajv.addSchema({ $id: "spec", components: { schemas } });
+    return ajv.getSchema(`spec#/components/schemas/${name}`)!(body);
+  };
+
+  it("the readers of the price grids read them; those who prepare the prices switch them", () => {
+    expect(op("listSurcharges")["x-roles"]).toEqual(op("listPriceLists")["x-roles"]);
+    expect([...(op("updateSurcharge")["x-roles"] as string[])].sort()).toEqual(
+      [...(op("createPriceList")["x-roles"] as string[])].sort(),
+    );
+  });
+
+  it("R207_T38: a surcharge in a price always has its name, its amount and its ceiling", () => {
+    const one = { code: "night", millimes: 1000, ceiling_millimes: 2000 };
+    expect(valid("AppliedSurcharges", [])).toBe(true);
+    expect(valid("AppliedSurcharges", [one, { ...one, code: "demand" }])).toBe(true);
+    for (const name of Object.keys(one))
+      expect(valid("AppliedSurcharges", [{ ...one, [name]: undefined }]), name).toBe(false);
+    expect(valid("AppliedSurcharges", [{ ...one, ceiling_millimes: null }])).toBe(false);
+    expect(valid("AppliedSurcharges", [{ ...one, code: "holiday" }])).toBe(false);
+  });
+
+  it("DR34: the amounts, the ceilings and the night hours change by request and approval only", () => {
+    const names = (schemas.SurchargeSettingName as { enum: string[] }).enum;
+    for (const code of (schemas.SurchargeCode as { enum: string[] }).enum)
+      expect(names).toEqual(
+        expect.arrayContaining([`${code}_surcharge_millimes`, `${code}_ceiling_millimes`]),
+      );
+    for (const setting of names)
+      expect(valid("SettingChangeCreate", { setting, value: 20 }), setting).toBe(true);
+    expect(valid("SurchargeSwitch", { active: true })).toBe(true);
+    expect(valid("SurchargeSwitch", { active: true, amount_millimes: 5000 })).toBe(false);
+  });
+});

@@ -119,6 +119,11 @@ OrderImport:
       description: The sum of `price_millimes` of the lines that pass (the estimated total of P03 in a dry run). Grid prices, on the tax basis of the
       settings (`tax_basis` of a quote: TTC or HT; P03's "Hors TVA" holds only when the basis is HT).
       $ref: "common.yaml#/Money"
+    surcharges:
+      description: >-
+        R207 (ADM4). The surcharges in the price of every line that passes: `millimes` is what each adds to ONE order, not to the file. P03 shows
+        them before the merchant confirms. Optional until the API sends it (ADM4 code); a reader takes a missing one as empty.
+      $ref: "surcharge.yaml#/AppliedSurcharges"
     lines:
       description: Every data line, in the order of the file.
       type: array

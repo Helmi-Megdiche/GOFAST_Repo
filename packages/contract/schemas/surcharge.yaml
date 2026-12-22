@@ -1,0 +1,68 @@
+# ADM4 (CMD-04, R204, R207, T38): the night, rain and high-demand surcharges. Names are unique across all schema files.
+SurchargeCode:
+  type: string
+  enum: [night, rain, demand]
+  description: The name of a surcharge (R207). The apps show it in the language of the reader.
+AppliedSurcharge:
+  type: object
+  description: >-
+    R207. One surcharge inside a price: its name, what it adds to one order and its ceiling, all shown before the customer validates.
+    `millimes` is never above `ceiling_millimes`.
+  required: [code, millimes, ceiling_millimes]
+  additionalProperties: false
+  properties:
+    code: { $ref: "#/SurchargeCode" }
+    millimes: { $ref: "common.yaml#/Money" }
+    ceiling_millimes: { $ref: "common.yaml#/Money" }
+AppliedSurcharges:
+  type: array
+  maxItems: 3
+  description: The surcharges of a price, each code at most once, in the order of `SurchargeCode`. Empty when none applies.
+  items: { $ref: "#/AppliedSurcharge" }
+Surcharge:
+  type: object
+  description: >-
+    One surcharge as staff read it. The amount, the ceiling and the night hours are null until GOFAST gives them ([PRIX], [PLAFOND], [HEURE]);
+    they change by request and approval (`createSettingChange`, `SurchargeSettingName`).
+  required: [code, active, applies_now, amount_millimes, ceiling_millimes, start_hour, end_hour]
+  additionalProperties: false
+  properties:
+    code: { $ref: "#/SurchargeCode" }
+    active:
+      type: boolean
+      description: Switched on. Never true while a value of the surcharge is missing.
+    applies_now:
+      type: boolean
+      description: >-
+        True when a price made now carries it: `active`, and for `night` the hour in Africa/Tunis is in the night hours.
+    amount_millimes:
+      description: What it adds once to an order. A price takes the ceiling instead when the ceiling is lower.
+      oneOf: [{ $ref: "common.yaml#/Money" }, { type: "null" }]
+    ceiling_millimes:
+      description: The most it may add to an order (R207).
+      oneOf: [{ $ref: "common.yaml#/Money" }, { type: "null" }]
+    start_hour:
+      type: [integer, "null"]
+      minimum: 0
+      maximum: 23
+      description: "`night` only, else null. The night starts at this hour in Africa/Tunis."
+    end_hour:
+      type: [integer, "null"]
+      minimum: 0
+      maximum: 23
+      description: "`night` only, else null. The night ends when this hour starts. An end before the start is the next morning; equal hours are no night at all."
+SurchargeList:
+  type: object
+  required: [items]
+  additionalProperties: false
+  properties:
+    items:
+      type: array
+      items: { $ref: "#/Surcharge" }
+      description: The three surcharges, once each, in the order of `SurchargeCode`. No pagination.
+SurchargeSwitch:
+  type: object
+  required: [active]
+  additionalProperties: false
+  properties:
+    active: { type: boolean }
