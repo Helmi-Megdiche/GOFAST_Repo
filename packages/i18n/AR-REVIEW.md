@@ -2316,6 +2316,53 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.pricing.tabs.surcharges` | الرسوم والزيادات | Frais et majorations | [ ] |
 | `backoffice.pricing.tabsLabel` | أقسام التعريفات | Sections des tarifs | [ ] |
 | `backoffice.pricing.withPlatform` | جاء مع المنصة | Fournie avec la plateforme | [ ] |
+| `backoffice.reports.cards.customer` | حسب العميل | Par client | [ ] |
+| `backoffice.reports.cards.service` | حسب العرض | Par offre | [ ] |
+| `backoffice.reports.cards.status` | حسب الحالة | Par statut | [ ] |
+| `backoffice.reports.cards.zone` | حسب المنطقة | Par zone | [ ] |
+| `backoffice.reports.columns.customer` | العميل | Client | [ ] |
+| `backoffice.reports.columns.deliveries` | التسليم | Livraisons | [ ] |
+| `backoffice.reports.columns.orders` | الطلبات | Commandes | [ ] |
+| `backoffice.reports.columns.pickups` | الاستلام | Collectes | [ ] |
+| `backoffice.reports.columns.service` | العرض | Offre | [ ] |
+| `backoffice.reports.columns.share` | النسبة | Part | [ ] |
+| `backoffice.reports.columns.status` | الحالة | Statut | [ ] |
+| `backoffice.reports.columns.zone` | المنطقة | Zone | [ ] |
+| `backoffice.reports.csv.groups.customer` | العميل | client | [ ] |
+| `backoffice.reports.csv.groups.delivery` | منطقة التسليم | zone de livraison | [ ] |
+| `backoffice.reports.csv.groups.pickup` | منطقة الاستلام | zone de collecte | [ ] |
+| `backoffice.reports.csv.groups.service` | العرض | offre | [ ] |
+| `backoffice.reports.csv.groups.status` | الحالة | statut | [ ] |
+| `backoffice.reports.csv.groups.total` | المجموع | Total | [ ] |
+| `backoffice.reports.csv.headers.from` | من | Du | [ ] |
+| `backoffice.reports.csv.headers.group` | التجميع | Regroupement | [ ] |
+| `backoffice.reports.csv.headers.line` | البند | Ligne | [ ] |
+| `backoffice.reports.csv.headers.orders` | الطلبات | Commandes | [ ] |
+| `backoffice.reports.csv.headers.share` | النسبة | Part | [ ] |
+| `backoffice.reports.csv.headers.to` | إلى | Au | [ ] |
+| `backoffice.reports.empty` | لا توجد طلبات في هذه الفترة. | Aucune commande sur cette période. | [ ] |
+| `backoffice.reports.error` | تعذّر تحميل التقرير. | Impossible de charger le rapport. | [ ] |
+| `backoffice.reports.export` | تصدير بصيغة CSV | Exporter en CSV | [ ] |
+| `backoffice.reports.heading` | من <start></start> إلى <end></end> | Du <start></start> au <end></end> | [ ] |
+| `backoffice.reports.kinds.company` | شركة | Entreprise | [ ] |
+| `backoffice.reports.kinds.person` | فرد | Particulier | [ ] |
+| `backoffice.reports.legend` | مفتاح الألوان | Légende | [ ] |
+| `backoffice.reports.loading` | جارٍ تحميل التقرير… | Chargement du rapport… | [ ] |
+| `backoffice.reports.noName` | اسم غير مسجّل | Nom non renseigné | [ ] |
+| `backoffice.reports.noZone` | منطقة غير مسجّلة | Zone non renseignée | [ ] |
+| `backoffice.reports.orders.subtitle` | الأعداد حسب الحالة والعرض والمنطقة والعميل | Volumes par statut, offre, zone et client | [ ] |
+| `backoffice.reports.orders.title` | الطلبات | Commandes | [ ] |
+| `backoffice.reports.others` | عملاء آخرون ({count}) | Autres clients ({count}) | [ ] |
+| `backoffice.reports.period.errors.badDate` | اختر تاريخين صالحين. | Choisissez deux dates valides. | [ ] |
+| `backoffice.reports.period.errors.order` | يجب أن يكون تاريخ النهاية مساويًا لتاريخ البداية أو بعده. | La date de fin doit être égale ou postérieure à la date de début. | [ ] |
+| `backoffice.reports.period.errors.tooLong` | لا يمكن أن تتجاوز الفترة {max} يومًا. | La période ne peut pas dépasser {max} jours. | [ ] |
+| `backoffice.reports.period.from` | من | Du | [ ] |
+| `backoffice.reports.period.show` | عرض | Afficher | [ ] |
+| `backoffice.reports.period.to` | إلى | Au | [ ] |
+| `backoffice.reports.readAt` | قُرئت الأرقام في <time></time> | Chiffres lus le <time></time> | [ ] |
+| `backoffice.reports.retry` | إعادة المحاولة | Réessayer | [ ] |
+| `backoffice.reports.showAll` | عرض الكل | Tout afficher | [ ] |
+| `backoffice.reports.total` | الطلبات خلال الفترة | Commandes sur la période | [ ] |
 | `backoffice.roles.accountant` | المحاسب | Comptable | [ ] |
 | `backoffice.roles.admin` | المشرف | Administrateur | [ ] |
 | `backoffice.roles.agent` | موظف الطلبات | Agent de commandes | [ ] |

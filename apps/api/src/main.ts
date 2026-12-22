@@ -14,6 +14,7 @@ import { invoicesOptions } from "./invoices/wiring.ts";
 import { paymentsOptions } from "./payments/wiring.ts";
 import { refundsOptions } from "./refunds/wiring.ts";
 import { accountingOptions } from "./accounting/wiring.ts";
+import { reportsOptions } from "./reports/wiring.ts";
 import { merchantsOptions } from "./merchants/wiring.ts";
 import { ClamdScanner } from "./files/scan.ts";
 import { dispatchOptions } from "./dispatch/wiring.ts";
@@ -77,6 +78,8 @@ const invoices = invoicesOptions({ db });
 const refunds = refundsOptions({ db });
 // INV6: the accountant export, one CSV per kind and period (FIN-09).
 const accounting = accountingOptions({ db });
+// BOR9 (BO-17, DR32): the orders report.
+const reports = reportsOptions({ db });
 // INV5: the proof of a payment is scanned by clamd and stored like the failure photo.
 const payments = paymentsOptions({ db, proofs: { files, scanner: new ClamdScanner(clamd) } });
 // MER1: the contracts of the merchants (R104). MER5: the order import (PRO-02). MER6: the team and the pickup points.
@@ -105,6 +108,7 @@ const merged = mergeOptions(
   payments,
   refunds,
   accounting,
+  reports,
   merchants,
   audit,
   zones,

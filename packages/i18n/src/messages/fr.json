@@ -4852,6 +4852,73 @@
         "busy": "La demande est encore en cours. Réessayez dans un instant.",
         "unavailable": "Le service ne répond pas. Réessayez."
       }
+    },
+    "reports": {
+      "orders": {
+        "title": "Commandes",
+        "subtitle": "Volumes par statut, offre, zone et client"
+      },
+      "period": {
+        "from": "Du",
+        "to": "Au",
+        "show": "Afficher",
+        "errors": {
+          "badDate": "Choisissez deux dates valides.",
+          "order": "La date de fin doit être égale ou postérieure à la date de début.",
+          "tooLong": "La période ne peut pas dépasser {max} jours."
+        }
+      },
+      "heading": "Du <start></start> au <end></end>",
+      "readAt": "Chiffres lus le <time></time>",
+      "loading": "Chargement du rapport…",
+      "error": "Impossible de charger le rapport.",
+      "retry": "Réessayer",
+      "export": "Exporter en CSV",
+      "total": "Commandes sur la période",
+      "empty": "Aucune commande sur cette période.",
+      "cards": {
+        "status": "Par statut",
+        "service": "Par offre",
+        "zone": "Par zone",
+        "customer": "Par client"
+      },
+      "columns": {
+        "status": "Statut",
+        "service": "Offre",
+        "zone": "Zone",
+        "customer": "Client",
+        "orders": "Commandes",
+        "share": "Part",
+        "pickups": "Collectes",
+        "deliveries": "Livraisons"
+      },
+      "legend": "Légende",
+      "kinds": {
+        "company": "Entreprise",
+        "person": "Particulier"
+      },
+      "noZone": "Zone non renseignée",
+      "noName": "Nom non renseigné",
+      "others": "Autres clients ({count})",
+      "showAll": "Tout afficher",
+      "csv": {
+        "headers": {
+          "from": "Du",
+          "to": "Au",
+          "group": "Regroupement",
+          "line": "Ligne",
+          "orders": "Commandes",
+          "share": "Part"
+        },
+        "groups": {
+          "total": "Total",
+          "status": "statut",
+          "service": "offre",
+          "pickup": "zone de collecte",
+          "delivery": "zone de livraison",
+          "customer": "client"
+        }
+      }
     }
   },
   "driverApp": {

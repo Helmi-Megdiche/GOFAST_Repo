@@ -13,6 +13,7 @@ import { invoicesOptions } from "../invoices/wiring.ts";
 import { paymentsOptions } from "../payments/wiring.ts";
 import { refundsOptions } from "../refunds/wiring.ts";
 import { accountingOptions } from "../accounting/wiring.ts";
+import { reportsOptions } from "../reports/wiring.ts";
 import { merchantsOptions } from "../merchants/wiring.ts";
 import { customersOptions } from "../customers/wiring.ts";
 import { AltchaCaptcha, type CaptchaChallenge, RedisUsedAnswers } from "../contact/captcha.ts";
@@ -128,6 +129,7 @@ beforeAll(async () => {
     paymentsOptions({ db, proofs: { files: proofFiles, scanner: new FakeScanner() } }),
     refundsOptions({ db }),
     accountingOptions({ db }),
+    reportsOptions({ db }),
     merchantsOptions({ db, redis, imports: { redis, authSecret: SECRET } }),
     customersOptions({ db, redis, authSecret: SECRET }),
     auditOptions({ db }),
@@ -1100,6 +1102,14 @@ const DEFS: Record<string, Def> = {
     prepare: async () => ({
       method: "GET",
       url: "/v1/accounting-export?kind=payments&from=2026-12-01&to=2026-12-31",
+    }),
+  },
+  // BOR9 (BO-17): the orders report.
+  getOrdersReport: {
+    success: 200,
+    prepare: async () => ({
+      method: "GET",
+      url: "/v1/reports/orders?from=2026-12-01&to=2026-12-31",
     }),
   },
   cancelPayment: {

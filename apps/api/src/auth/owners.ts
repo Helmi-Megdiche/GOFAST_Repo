@@ -116,6 +116,9 @@ const ZONES = new Set(["listZones", "getZonesMap", "createZone", "updateZone"]);
  */
 const DASHBOARD = new Set(["getDashboard"]);
 
+/** BOR9 (BO-17, DR32): the reports, counts over every order. `core.orders_report` checks the role again. */
+const REPORTS = new Set(["getOrdersReport"]);
+
 /**
  * INV1 (FIN-01, DR25, EX09): the invoices. The contract roles say who may call; the check is the RLS of `gestion.invoices` (a customer sees
  * their own account's or their company's, the finance staff see all), and the repo answers "not found" for any other.
@@ -346,6 +349,7 @@ export class AuthOwners extends OwnerCheck {
       CONTACT.has(id) ||
       DISPATCH.has(id) ||
       DASHBOARD.has(id) ||
+      REPORTS.has(id) ||
       ZONES.has(id) ||
       COMPANIES.has(id) ||
       DRIVER.has(id) ||

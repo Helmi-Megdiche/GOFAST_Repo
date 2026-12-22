@@ -324,8 +324,7 @@ export const ROWS: Row[] = [
   {
     id: "DR32",
     letters: { Dir: "G", Ops: "G", Agt: "V", Log: "V", SC: "V", Cpt: "G", Adm: "G" },
-    operations: [],
-    blockedBy: `reports: ${BO}`,
+    operations: [read("getOrdersReport")],
   },
   {
     id: "DR33",

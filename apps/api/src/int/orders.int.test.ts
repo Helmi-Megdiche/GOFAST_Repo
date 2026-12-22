@@ -402,6 +402,7 @@ describe("definer functions", () => {
       "order_proof_rows", // BOR3 (0091)
       "order_proofs", // SUI-05 (0085): the sender reads the accepted proofs, owned by fastgo_order_writer
       "order_travel_fees", // BOR5 (0094)
+      "orders_report", // BOR9 (0096): the orders report, owned by fastgo_order_writer, called by the app; it checks the role
       "orders_return_fee", // INV4 (0069): the trigger function of core.orders (the fee snapshot), nobody calls it
       "orders_travel_fee", // BOR5 (0094): the trigger function of core.orders, nobody calls it
       "parcel_proof",
@@ -773,6 +774,7 @@ describe("definer functions", () => {
         "move_parcel",
         "move_parcel_apply", // GH-38 SUI-04 (0058)
         "hand_back_parcel", // INV4 (0069): the hand-back, owned by fastgo_order_writer, called by the app
+        "orders_report", // BOR9 (0096)
         "orders_return_fee", // INV4 (0069): the trigger function
         "decide_pickup_fee", // BOR5 (0094): the decision, the list and the fees of a cancel, owned by fastgo_order_writer, called by the app
         "failed_pickups",
