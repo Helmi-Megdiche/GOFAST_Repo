@@ -292,6 +292,8 @@ export const orders = core.table("orders", {
   priceListValidFrom: tstz("price_list_valid_from"),
   /** ADM2 (0083, R206): the grid the order was priced on; set at its creation, never changed. -> price_lists. */
   priceListId: uuid("price_list_id"),
+  /** ADM4 (0089, R207): the surcharges of the order by name, written at creation and by core.edit_order. */
+  surcharges: jsonb("surcharges").notNull().default([]),
   departureZoneId: uuid("departure_zone_id").references(() => zones.id),
   arrivalZoneId: uuid("arrival_zone_id").references(() => zones.id),
   addressUnconfirmed: boolean("address_unconfirmed").notNull().default(false),
