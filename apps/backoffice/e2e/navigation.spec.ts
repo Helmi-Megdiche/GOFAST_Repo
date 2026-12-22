@@ -47,12 +47,12 @@ test("the admin is not a superuser: 'no access' on /fr/caisses and /fr/reglement
   await expect(links(page)).toHaveCount(22);
 });
 
-test("each role sees exactly its items in the sidebar (16, 20, 11, 13, 9, 11, 1, 22)", async ({
+test("each role sees exactly its items in the sidebar (17, 20, 11, 13, 9, 11, 1, 22)", async ({
   page,
 }) => {
   const api = await fakeApi(page, { me: me("management") });
   for (const [role, count] of [
-    ["management", 16],
+    ["management", 17],
     ["operations", 20],
     ["agent", 11],
     ["logistics", 13],
@@ -115,7 +115,9 @@ test("a staff account with no role (null, hr) goes to /sans-role from anywhere, 
     api.me = me(role);
     await page.goto("/fr/commandes");
     await expect(page).toHaveURL(/\/fr\/sans-role$/);
-    await expect(page.locator("main h1")).toHaveText("Aucun rôle attribué");
+    await expect(page.locator("main h1")).toHaveText(
+      role === "hr" ? "Votre rôle est attribué" : "Aucun rôle attribué",
+    );
     await expect(page.getByRole("navigation", { name: "Back-office" })).toHaveCount(0);
   }
 });

@@ -163,7 +163,10 @@ export function LiveProvider({ children }: { children: ReactNode }) {
     (id) => setAlerts((list) => list.filter((a) => a.alert_id !== id)),
     [],
   );
-  const value = useMemo<Value>(() => ({ subscribe, alerts, dismiss }), [subscribe, alerts, dismiss]);
+  const value = useMemo<Value>(
+    () => ({ subscribe, alerts, dismiss }),
+    [subscribe, alerts, dismiss],
+  );
   return <LiveContext.Provider value={value}>{children}</LiveContext.Provider>;
 }
 

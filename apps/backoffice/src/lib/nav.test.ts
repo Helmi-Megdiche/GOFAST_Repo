@@ -91,7 +91,7 @@ describe("the sidebar of the mockup: 6 groups, 24 items, in order", () => {
 
 describe("what each role sees: anything but a dash on one of the item's rows", () => {
   it.each([
-    ["management", 16],
+    ["management", 17],
     ["operations", 20],
     ["agent", 11],
     ["logistics", 13],
@@ -114,7 +114,7 @@ describe("what each role sees: anything but a dash on one of the item's rows", (
   it("the hidden items of each role (the API's 403 for the same rows)", () => {
     const hidden = (role: BackofficeRole) =>
       NAV_ITEMS.filter((i) => !ids(role).includes(i.id)).map((i) => i.id);
-    expect(hidden("management")).toEqual(["A05", "A06", "A02", "A08", "A09", "A07", "A21", "A31"]);
+    expect(hidden("management")).toEqual(["A05", "A06", "A02", "A08", "A09", "A07", "A21"]);
     expect(hidden("operations")).toEqual(["A21", "A31", "A32", "A33"]);
     expect(hidden("customer_service")).toEqual([
       "A30",

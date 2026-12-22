@@ -1,0 +1,202 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { describe, expect, it, vi } from "vitest";
+import { createApiClient } from "./api";
+import {
+  ACTION_KEYS,
+  ENTITY_KEYS,
+  auditCsv,
+  auditFileName,
+  auditQuery,
+  auditSearch,
+  changeOf,
+  collectAudit,
+  defaultPeriod,
+  elementRef,
+  parseAuditFilters,
+  periodProblem,
+  valueOf,
+  type AuditEvent,
+} from "./audit";
+
+const event = (over: Partial<AuditEvent> = {}): AuditEvent => ({
+  id: "11111111-2222-3333-4444-555555555555",
+  at: "2026-12-22T09:00:00Z",
+  actor_id: "a1",
+  actor_name: "Nadia B.",
+  actor_role: "admin",
+  action: "staffUser.updated",
+  entity: "account",
+  entity_id: "99999999-2222-3333-4444-555555555555",
+  details: {},
+  request_id: "tr-1",
+  intact: true,
+  ...over,
+});
+
+describe("labels", () => {
+  const catalog = (locale: string) =>
+    JSON.parse(
+      readFileSync(
+        path.resolve(import.meta.dirname, `../../../../packages/i18n/src/messages/${locale}.json`),
+        "utf8",
+      ),
+    ).backoffice.audit;
+  it("every code has a key, with no dot, in the three catalogs", () => {
+    for (const locale of ["fr", "en", "ar"]) {
+      const audit = catalog(locale);
+      for (const key of Object.values(ACTION_KEYS)) {
+        expect(key).not.toContain(".");
+        expect(audit.actions[key], `${locale} ${key}`).toBeTruthy();
+      }
+      for (const key of Object.values(ENTITY_KEYS))
+        expect(audit.entities[key], `${locale} ${key}`).toBeTruthy();
+    }
+  });
+});
+
+describe("period and address", () => {
+  const today = "2026-12-22";
+  it("the last 7 days, today included", () => {
+    expect(defaultPeriod(today)).toEqual({ from: "2026-12-16", to: today });
+  });
+  it("reads the address, with the default days", () => {
+    expect(parseAuditFilters(new URLSearchParams(), today)).toEqual({
+      from: "2026-12-16",
+      to: today,
+      actor: "",
+      action: "",
+    });
+    const f = parseAuditFilters(new URLSearchParams("du=&utilisateur=u1&type=zone.create"), today);
+    expect(f).toEqual({ from: "", to: today, actor: "u1", action: "zone.create" });
+    expect(auditSearch(f, today)).toBe("du=&utilisateur=u1&type=zone.create");
+    expect(auditSearch({ ...defaultPeriod(today), actor: "", action: "" }, today)).toBe("");
+  });
+  it("refuses a missing, inverted or too long period", () => {
+    expect(periodProblem("", today)).toEqual({ field: "from", problem: "badDate" });
+    expect(periodProblem(today, "2026-02-30")).toEqual({ field: "to", problem: "badDate" });
+    expect(periodProblem(today, "2026-12-01")).toEqual({ field: "to", problem: "order" });
+    expect(periodProblem("2026-01-01", "2027-01-01")).toBeNull();
+    expect(periodProblem("2026-01-01", "2027-01-02")).toEqual({ field: "to", problem: "tooLong" });
+  });
+  it("sends only the chosen values", () => {
+    expect(auditQuery({ from: "a", to: "b", actor: "", action: "x" })).toEqual({
+      from: "a",
+      to: "b",
+      action: "x",
+    });
+  });
+});
+
+describe("element", () => {
+  it("takes the best reference of the details", () => {
+    expect(elementRef({ details: { setting: "driver_ceiling", before: 1 }, entity_id: null })).toBe(
+      "driver_ceiling",
+    );
+    expect(elementRef(event({ details: { name: "N", tracking_number: "FG-1" } }))).toBe("FG-1");
+    expect(elementRef(event({ details: { reference: "CH-004512" } }))).toBe("CH-004512");
+    expect(elementRef(event({ details: { before: null, after: { name: "Omar L." } } }))).toBe(
+      "Omar L.",
+    );
+  });
+  it("else the first 8 characters of an id, a short reference whole, nothing without an id", () => {
+    expect(elementRef(event())).toBe("99999999");
+    expect(elementRef(event({ entity_id: "REC-2026-000012" }))).toBe("REC-2026-000012");
+    expect(elementRef(event({ entity_id: null }))).toBeNull();
+  });
+});
+
+describe("before and after", () => {
+  it("values", () => {
+    expect(valueOf("credit_limit_millimes", 500)).toEqual({ kind: "money", millimes: 500 });
+    expect(valueOf("role", "admin")).toEqual({ kind: "role", role: "admin" });
+    expect(valueOf("pending_role", null)).toEqual({ kind: "none" });
+    expect(valueOf("status", "disabled")).toEqual({ kind: "status", status: "disabled" });
+    expect(valueOf("status", "weird")).toEqual({ kind: "text", text: "weird" });
+    expect(valueOf("active", false)).toEqual({ kind: "bool", value: false });
+    expect(valueOf("points", [1])).toEqual({ kind: "json", text: "[1]" });
+  });
+  it("objects show only the keys that differ", () => {
+    const change = changeOf({
+      before: { name: "A", role: "agent" },
+      after: { name: "A", role: "admin" },
+    });
+    expect(change).toEqual({
+      before: [{ key: "role", value: { kind: "role", role: "agent" } }],
+      after: [{ key: "role", value: { kind: "role", role: "admin" } }],
+    });
+  });
+  it("a creation has nothing before", () => {
+    const change = changeOf({ before: null, after: { role: "agent" } });
+    expect(change?.before).toEqual([{ key: null, value: { kind: "none" } }]);
+    expect(change?.after).toHaveLength(1);
+  });
+  it("a setting's scalar is money when the setting is", () => {
+    expect(changeOf({ setting: "cash_ceiling_millimes", before: 1, after: 2 })?.after).toEqual([
+      { key: null, value: { kind: "money", millimes: 2 } },
+    ]);
+  });
+  it("the older actions record previous_x beside x", () => {
+    expect(
+      changeOf({ changed: ["service"], previous_total_millimes: 8000, total_millimes: 9500 }),
+    ).toEqual({
+      before: [{ key: "total_millimes", value: { kind: "money", millimes: 8000 } }],
+      after: [{ key: "total_millimes", value: { kind: "money", millimes: 9500 } }],
+    });
+    expect(changeOf({ previous_closed_at: null })).toBeNull();
+  });
+  it("the same values on both sides are no change", () => {
+    expect(changeOf({ before: { role: "agent" }, after: { role: "agent" } })).toBeNull();
+  });
+  it("the coded values of a claim have a word, and an instant is a time", () => {
+    expect(valueOf("state", "open")).toEqual({ kind: "word", key: "state_open" });
+    expect(valueOf("priority", "high")).toEqual({ kind: "word", key: "priority_high" });
+    expect(valueOf("category", "new-one")).toEqual({ kind: "text", text: "new-one" });
+    expect(valueOf("closed_at", "2026-12-20T09:00:00+00:00").kind).toBe("time");
+  });
+  it("no before nor after: nothing", () => {
+    expect(changeOf({ via: "operator" })).toBeNull();
+  });
+});
+
+describe("export", () => {
+  it("walks the pages at 100 and cuts at 50 pages", async () => {
+    const fetch = vi.fn(async (_request: Request) =>
+      Response.json({ items: [event()], next_cursor: "c" }),
+    );
+    const answer = await collectAudit(createApiClient({ fetch, baseUrl: "http://x" }), {
+      from: "2026-12-16",
+    });
+    expect(fetch).toHaveBeenCalledTimes(50);
+    expect(fetch.mock.calls[0]![0].url).toContain("limit=100");
+    expect(answer).toMatchObject({ status: "ok", truncated: true });
+  });
+  it("a failed page gives no rows", async () => {
+    let n = 0;
+    const fetch = async () =>
+      n++ ? new Response("", { status: 500 }) : Response.json({ items: [], next_cursor: "c" });
+    expect(await collectAudit(createApiClient({ fetch, baseUrl: "http://x" }), {})).toEqual({
+      status: "unavailable",
+    });
+  });
+  it("writes a BOM, CRLF, guarded and quoted cells", () => {
+    const csv = auditCsv([event({ actor_name: "=1", details: { a: 1 } })], {
+      headers: ["date", "user", "role", "a", "b", "c", "d", "e", "f", "g", "h", "i"],
+      user: (e) => e.actor_name ?? "",
+      role: (r) => r,
+      action: () => "Action",
+      entity: () => "Compte",
+      change: () => ["x,y", ""],
+      intact: (v) => (v ? "oui" : "non"),
+    });
+    expect(csv.startsWith("\uFEFFdate,user")).toBe(true);
+    expect(csv.split("\r\n")[1]).toBe(
+      `2026-12-22 10:00,'=1,admin,Action,staffUser.updated,Compte,99999999-2222-3333-4444-555555555555,"x,y",,"{""a"":1}",oui,tr-1`,
+    );
+  });
+  it("names the file after the period", () => {
+    expect(auditFileName("2026-12-16", "2026-12-22")).toBe(
+      "gofast-journal-2026-12-16-2026-12-22.csv",
+    );
+  });
+});

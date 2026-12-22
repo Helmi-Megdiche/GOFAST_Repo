@@ -2,7 +2,13 @@ import { Controller, Get, HttpCode, Inject, Query, Req } from "@nestjs/common";
 import type { FastifyRequest } from "fastify";
 import { Operation } from "../http/operation.ts";
 import { PROVISIONAL } from "../provisional.ts";
-import { AuditService, type AuditIntegrityOut, type AuditListOut } from "./audit.service.ts";
+import {
+  AuditService,
+  type AuditFiltersOut,
+  type AuditIntegrityOut,
+  type AuditListOut,
+  type AuditPeriod,
+} from "./audit.service.ts";
 
 type ListParams = {
   from?: string;
@@ -38,6 +44,16 @@ export class AuditController {
       cursor: query.cursor,
       limit,
     });
+  }
+
+  @Get("audit-events/filters")
+  @HttpCode(200)
+  @Operation("listAuditFilters")
+  listAuditFilters(
+    @Query() query: AuditPeriod,
+    @Req() req: FastifyRequest,
+  ): Promise<AuditFiltersOut> {
+    return this.audit.filters(req.actor!, { from: query.from, to: query.to });
   }
 
   @Get("audit-events/integrity")

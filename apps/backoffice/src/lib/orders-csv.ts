@@ -46,7 +46,7 @@ export type CsvLabels = {
   closedName: string;
 };
 
-const BOM = "\uFEFF";
+export const BOM = "\uFEFF";
 const FORMULA_START = /^[=+\-@\t\r]/;
 
 /** One field: guarded against formulas, then quoted when it holds a comma, a quote, CR or LF (inner quotes doubled). */
@@ -70,7 +70,7 @@ function tunisParts(at: Date): Record<string, string> {
 }
 
 /** YYYY-MM-DD HH:mm of a UTC instant in Africa/Tunis. */
-function tunisStamp(iso: string): string {
+export function tunisStamp(iso: string): string {
   const p = tunisParts(new Date(iso));
   return `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}`;
 }

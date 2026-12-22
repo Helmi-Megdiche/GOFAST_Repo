@@ -1,0 +1,108 @@
+"use client";
+
+import { useLocale, useTranslations } from "next-intl";
+import { formatDateParts, formatMillimes, type Locale } from "@fastgo/i18n";
+import { isBackofficeRole } from "@fastgo/domain";
+import { Ltr } from "@fastgo/ui";
+import {
+  ACTION_KEYS,
+  ENTITY_KEYS,
+  keyOfCode,
+  type AuditEvent,
+  type Entry,
+  type Value,
+} from "@/lib/audit";
+import { DateTime, Money, Name } from "../format";
+
+/**
+ * The words of the log in the current language, as plain strings (selects, CSV). A code the catalog does not know is shown as it is.
+ */
+export function useAuditText() {
+  const t = useTranslations("backoffice.audit");
+  const roles = useTranslations("backoffice.roles");
+  const locale = useLocale() as Locale;
+  const action = (code: string) => {
+    const key = keyOfCode(ACTION_KEYS, code);
+    return key ? t(`actions.${key}` as "actions.zone_create") : code;
+  };
+  const entity = (code: string) => {
+    const key = keyOfCode(ENTITY_KEYS, code);
+    return key ? t(`entities.${key}` as "entities.zone") : code;
+  };
+  const role = (code: string) =>
+    code === "hr" || isBackofficeRole(code)
+      ? roles(code)
+      : code === "driver" || code === "individual" || code === "merchant"
+        ? t(`roles.${code}`)
+        : code;
+  const user = (e: AuditEvent) =>
+    e.actor_id === null ? t("system") : (e.actor_name ?? t("deleted"));
+  const field = (key: string) =>
+    t.has(`fields.${key}` as "fields.name") ? t(`fields.${key}` as "fields.name") : null;
+  /** The reference of an element: a setting has a name in the catalog. */
+  const reference = (ref: string) =>
+    t.has(`settings.${ref}` as "settings.cash_warn_percent")
+      ? t(`settings.${ref}` as "settings.cash_warn_percent")
+      : ref;
+  const value = (v: Value): string => {
+    switch (v.kind) {
+      case "none":
+        return t("none");
+      case "money":
+        return formatMillimes(v.millimes, locale);
+      case "role":
+        return role(v.role);
+      case "status":
+        return statuses(v.status);
+      case "bool":
+        return t(v.value ? "yes" : "no");
+      case "time":
+        return formatDateParts(v.at, locale, "dateTime")
+          .map((p) => p.text)
+          .join("");
+      case "word":
+        return t(`words.${v.key}` as "words.state_open");
+      default:
+        return v.text;
+    }
+  };
+  const statusText = useTranslations("backoffice.users.status");
+  const statuses = (s: string) => statusText(s as "active");
+  return { action, entity, role, user, field, reference, value };
+}
+
+/** One value on screen: amounts, codes and JSON stay left to right and never overflow. */
+export function ValueText({ value }: { value: Value }) {
+  const text = useAuditText();
+  if (value.kind === "money") return <Money millimes={value.millimes} />;
+  if (value.kind === "time") return <DateTime value={value.at} />;
+  if (value.kind === "json")
+    return (
+      <Ltr mono className="break-all whitespace-pre-wrap">
+        {value.text}
+      </Ltr>
+    );
+  return <Name>{text.value(value)}</Name>;
+}
+
+/** The "before" or "after" of an entry, one line per changed key. */
+export function Entries({ entries }: { entries: Entry[] }) {
+  const t = useTranslations("backoffice.audit");
+  const text = useAuditText();
+  return (
+    <span className="flex min-w-0 flex-col gap-0.5 break-words">
+      {entries.map((entry) => (
+        <span key={entry.key ?? ""}>
+          {entry.key === null ? (
+            <ValueText value={entry.value} />
+          ) : (
+            t.rich("entry", {
+              field: () => text.field(entry.key!) ?? <Ltr mono>{entry.key}</Ltr>,
+              value: () => <ValueText value={entry.value} />,
+            })
+          )}
+        </span>
+      ))}
+    </span>
+  );
+}

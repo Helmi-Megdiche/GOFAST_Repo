@@ -24,6 +24,7 @@ export function NoRole() {
   const decision = state.phase === "ready" ? guardDecision(state.me, { kind: "landing" }) : null;
   const action = decision?.action;
   const landing = decision?.action === "landing" ? decision.slug : null;
+  const hr = state.phase === "ready" && state.me?.role === "hr";
 
   useEffect(() => {
     if (action === "signIn") router.replace("/connexion");
@@ -37,8 +38,9 @@ export function NoRole() {
   if (action !== "noRole") return <Busy />;
   return (
     <Card className="mx-auto flex w-full max-w-[480px] flex-col gap-4 p-6 sm:p-8">
-      <h1 className="text-d3">{t("noRole.title")}</h1>
-      <p>{t("noRole.text")}</p>
+      {/* ADM7: hr has a role, its screens come later. */}
+      <h1 className="text-d3">{t(hr ? "noRole.hrTitle" : "noRole.title")}</h1>
+      <p>{t(hr ? "noRole.hrText" : "noRole.text")}</p>
       {signOutFailed ? <SignOutFailed /> : null}
       <Button
         variant="secondary"

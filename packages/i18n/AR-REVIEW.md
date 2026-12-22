@@ -320,6 +320,223 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.accounting.export.to` | إلى | Au | [ ] |
 | `backoffice.accounting.journalLater` | ستتوفر دفاتر المحاسبة لاحقًا. | Le journal comptable viendra plus tard. | [ ] |
 | `backoffice.accounting.title` | المحاسبة | Comptabilité | [ ] |
+| `backoffice.audit.actions.account_claimLight` | استرجاع حساب مبسّط | Reprise d'un compte léger | [ ] |
+| `backoffice.audit.actions.account_closed` | إغلاق حساب | Fermeture de compte | [ ] |
+| `backoffice.audit.actions.account_createLight` | إنشاء حساب مبسّط | Création d'un compte léger | [ ] |
+| `backoffice.audit.actions.account_google_claimed` | استرجاع حساب عبر Google | Compte repris avec Google | [ ] |
+| `backoffice.audit.actions.account_google_created` | إنشاء حساب عبر Google | Compte créé avec Google | [ ] |
+| `backoffice.audit.actions.account_google_joined` | ربط الحساب بـ Google | Compte lié à Google | [ ] |
+| `backoffice.audit.actions.cashCollected` | تحصيل نقدي | Encaissement en espèces | [ ] |
+| `backoffice.audit.actions.cashConfirmed` | الرد على عدّ الصندوق | Réponse au comptage de caisse | [ ] |
+| `backoffice.audit.actions.cashCounted` | عدّ الصندوق | Comptage de caisse | [ ] |
+| `backoffice.audit.actions.cashDeclared` | التصريح بالمبلغ النقدي | Déclaration d'espèces | [ ] |
+| `backoffice.audit.actions.cashEntered` | تسجيل تحصيل | Saisie d'un encaissement | [ ] |
+| `backoffice.audit.actions.cashEscalated` | إحالة فارق الصندوق | Écart de caisse transmis | [ ] |
+| `backoffice.audit.actions.cashNotRemittedRaised` | الإبلاغ عن أموال لم تسلّم | Espèces non remises signalées | [ ] |
+| `backoffice.audit.actions.cashResolved` | تسوية فارق الصندوق | Écart de caisse réglé | [ ] |
+| `backoffice.audit.actions.claim_opened` | فتح شكوى | Réclamation ouverte | [ ] |
+| `backoffice.audit.actions.claim_reopened` | إعادة فتح شكوى | Réclamation rouverte | [ ] |
+| `backoffice.audit.actions.claim_updated` | تعديل شكوى | Réclamation modifiée | [ ] |
+| `backoffice.audit.actions.codPayoutPrepared` | إعداد تحويل أموال الدفع عند الاستلام | Reversement COD préparé | [ ] |
+| `backoffice.audit.actions.codPayoutTransferred` | تنفيذ تحويل أموال الدفع عند الاستلام | Reversement COD viré | [ ] |
+| `backoffice.audit.actions.contact_created` | استلام رسالة اتصال | Message de contact reçu | [ ] |
+| `backoffice.audit.actions.customerLookup` | بحث عن حريف | Recherche d'un client | [ ] |
+| `backoffice.audit.actions.driver_account_created` | إنشاء حساب سائق | Compte livreur créé | [ ] |
+| `backoffice.audit.actions.driver_device_enrolled` | تسجيل هاتف سائق | Téléphone de livreur enregistré | [ ] |
+| `backoffice.audit.actions.driver_device_removed` | سحب هاتف سائق | Téléphone de livreur retiré | [ ] |
+| `backoffice.audit.actions.lossDeclared` | التصريح بضياع | Déclaration de perte | [ ] |
+| `backoffice.audit.actions.lossValidated` | المصادقة على ضياع | Validation de perte | [ ] |
+| `backoffice.audit.actions.order_edit` | تعديل طلبية | Commande modifiée | [ ] |
+| `backoffice.audit.actions.order_phone_created` | إنشاء طلبية بالهاتف | Commande créée par téléphone | [ ] |
+| `backoffice.audit.actions.password_reset` | إعادة تعيين كلمة السر | Mot de passe réinitialisé | [ ] |
+| `backoffice.audit.actions.paymentCanceled` | إلغاء دفعة | Annulation de règlement | [ ] |
+| `backoffice.audit.actions.paymentEntered` | تسجيل دفعة | Saisie d'un règlement | [ ] |
+| `backoffice.audit.actions.paymentProofAttached` | إضافة وثيقة إثبات الدفع | Justificatif de règlement ajouté | [ ] |
+| `backoffice.audit.actions.priceListApproved` | المصادقة على جدول أسعار | Validation d'une grille de prix | [ ] |
+| `backoffice.audit.actions.priceListPrepared` | إعداد جدول أسعار | Préparation d'une grille de prix | [ ] |
+| `backoffice.audit.actions.refundEntered` | تسجيل استرجاع مبلغ | Saisie d'un remboursement | [ ] |
+| `backoffice.audit.actions.roleChange_approved` | المصادقة على تغيير الدور | Changement de rôle validé | [ ] |
+| `backoffice.audit.actions.settingChangeApproved` | المصادقة على تغيير إعداد | Changement de paramètre validé | [ ] |
+| `backoffice.audit.actions.settingChangeRequested` | طلب تغيير إعداد | Changement de paramètre demandé | [ ] |
+| `backoffice.audit.actions.signin_google` | دخول عبر Google | Connexion avec Google | [ ] |
+| `backoffice.audit.actions.signin_limited` | حجب الدخول (محاولات كثيرة) | Connexion bloquée (trop d'essais) | [ ] |
+| `backoffice.audit.actions.staffUser_created` | إنشاء مستخدم | Création d'un utilisateur | [ ] |
+| `backoffice.audit.actions.staffUser_invitationAccepted` | قبول الدعوة | Invitation acceptée | [ ] |
+| `backoffice.audit.actions.staffUser_invitationSent` | إرسال الدعوة | Invitation envoyée | [ ] |
+| `backoffice.audit.actions.staffUser_updated` | تعديل مستخدم | Utilisateur modifié | [ ] |
+| `backoffice.audit.actions.staff_signin` | دخول إلى لوحة الإدارة | Connexion au back-office | [ ] |
+| `backoffice.audit.actions.staff_signin_locked` | قفل التحقق الثنائي | Double authentification bloquée | [ ] |
+| `backoffice.audit.actions.staff_signin_refused` | رفض الدخول إلى لوحة الإدارة | Connexion au back-office refusée | [ ] |
+| `backoffice.audit.actions.staff_totp_emergency_reset` | إعادة تعيين طارئة للتحقق الثنائي | Double authentification réinitialisée d'urgence | [ ] |
+| `backoffice.audit.actions.staff_totp_enrolled` | ضبط التحقق الثنائي | Double authentification configurée | [ ] |
+| `backoffice.audit.actions.surchargeSwitched` | تفعيل زيادة أو إيقافها | Majoration activée ou désactivée | [ ] |
+| `backoffice.audit.actions.team_member_invited` | دعوة عضو في الفريق | Membre d'équipe invité | [ ] |
+| `backoffice.audit.actions.team_member_removed` | حذف عضو من الفريق | Membre d'équipe retiré | [ ] |
+| `backoffice.audit.actions.team_role_set` | تغيير دور في الفريق | Rôle d'équipe modifié | [ ] |
+| `backoffice.audit.actions.ticketTemplate_create` | إنشاء نموذج رد | Modèle de réponse créé | [ ] |
+| `backoffice.audit.actions.ticketTemplate_update` | تعديل نموذج رد | Modèle de réponse modifié | [ ] |
+| `backoffice.audit.actions.zone_create` | إنشاء منطقة | Zone créée | [ ] |
+| `backoffice.audit.actions.zone_update` | تعديل منطقة | Zone modifiée | [ ] |
+| `backoffice.audit.altered` | تم العبث بها | Altérée | [ ] |
+| `backoffice.audit.caption` | عمليات السجل | Actions du journal | [ ] |
+| `backoffice.audit.columns.action` | العملية | Action | [ ] |
+| `backoffice.audit.columns.after` | بعد | Après | [ ] |
+| `backoffice.audit.columns.before` | قبل | Avant | [ ] |
+| `backoffice.audit.columns.date` | التاريخ | Date | [ ] |
+| `backoffice.audit.columns.details` | التفاصيل | Détails | [ ] |
+| `backoffice.audit.columns.element` | العنصر | Élément | [ ] |
+| `backoffice.audit.columns.user` | المستخدم | Utilisateur | [ ] |
+| `backoffice.audit.deleted` | حساب محذوف | Compte supprimé | [ ] |
+| `backoffice.audit.detailsAction` | التفاصيل | Détails | [ ] |
+| `backoffice.audit.detailsOf` | التفاصيل: {action}، {date} | Détails : {action}, {date} | [ ] |
+| `backoffice.audit.dialog.actionCode` | رمز العملية | Code de l'action | [ ] |
+| `backoffice.audit.dialog.actorId` | معرّف المستخدم | Identifiant de l'utilisateur | [ ] |
+| `backoffice.audit.dialog.altered` | عُدّل بعد تسجيله | Modifiée après écriture | [ ] |
+| `backoffice.audit.dialog.close` | إغلاق | Fermer | [ ] |
+| `backoffice.audit.dialog.data` | البيانات المسجلة | Données enregistrées | [ ] |
+| `backoffice.audit.dialog.entityId` | معرّف العنصر | Identifiant de l'élément | [ ] |
+| `backoffice.audit.dialog.id` | معرّف الإدخال | Identifiant de l'entrée | [ ] |
+| `backoffice.audit.dialog.intact` | سليم | Intacte | [ ] |
+| `backoffice.audit.dialog.integrity` | السلامة | Intégrité | [ ] |
+| `backoffice.audit.dialog.noData` | لا توجد بيانات | Aucune donnée | [ ] |
+| `backoffice.audit.dialog.requestId` | معرّف الطلب | Identifiant de la requête | [ ] |
+| `backoffice.audit.dialog.role` | الدور | Rôle | [ ] |
+| `backoffice.audit.dialog.title` | تفاصيل الإدخال | Détail de l'entrée | [ ] |
+| `backoffice.audit.empty` | لا توجد عمليات في هذه الفترة. | Aucune action sur cette période. | [ ] |
+| `backoffice.audit.entities.account` | حساب | Compte | [ ] |
+| `backoffice.audit.entities.cash_session` | صندوق | Caisse | [ ] |
+| `backoffice.audit.entities.codPayout` | تحويل الدفع عند الاستلام | Reversement COD | [ ] |
+| `backoffice.audit.entities.customer` | حريف | Client | [ ] |
+| `backoffice.audit.entities.driver_device` | هاتف سائق | Téléphone de livreur | [ ] |
+| `backoffice.audit.entities.loss_declaration` | تصريح بالضياع | Déclaration de perte | [ ] |
+| `backoffice.audit.entities.order` | طلبية | Commande | [ ] |
+| `backoffice.audit.entities.payment` | دفعة | Règlement | [ ] |
+| `backoffice.audit.entities.priceList` | جدول أسعار | Grille de prix | [ ] |
+| `backoffice.audit.entities.refund` | استرجاع مبلغ | Remboursement | [ ] |
+| `backoffice.audit.entities.setting` | إعداد | Paramètre | [ ] |
+| `backoffice.audit.entities.surcharge` | زيادة | Majoration | [ ] |
+| `backoffice.audit.entities.ticket` | شكوى | Réclamation | [ ] |
+| `backoffice.audit.entities.ticketTemplate` | نموذج رد | Modèle de réponse | [ ] |
+| `backoffice.audit.entities.zone` | منطقة | Zone | [ ] |
+| `backoffice.audit.entry` | <field></field>: <value></value> | <field></field> : <value></value> | [ ] |
+| `backoffice.audit.error` | تعذّر تحميل السجل. | Impossible de charger le journal. | [ ] |
+| `backoffice.audit.export.busy` | جارٍ التصدير… | Export en cours… | [ ] |
+| `backoffice.audit.export.button` | تصدير | Exporter | [ ] |
+| `backoffice.audit.export.columns.actionCode` | رمز العملية | Code action | [ ] |
+| `backoffice.audit.export.columns.actionLabel` | العملية | Action | [ ] |
+| `backoffice.audit.export.columns.after` | بعد | Après | [ ] |
+| `backoffice.audit.export.columns.before` | قبل | Avant | [ ] |
+| `backoffice.audit.export.columns.date` | التاريخ | Date | [ ] |
+| `backoffice.audit.export.columns.details` | التفاصيل (JSON) | Détails (JSON) | [ ] |
+| `backoffice.audit.export.columns.entity` | العنصر | Élément | [ ] |
+| `backoffice.audit.export.columns.entityId` | المعرّف | Identifiant | [ ] |
+| `backoffice.audit.export.columns.intact` | سليم | Intacte | [ ] |
+| `backoffice.audit.export.columns.requestId` | الطلب | Requête | [ ] |
+| `backoffice.audit.export.columns.role` | الدور | Rôle | [ ] |
+| `backoffice.audit.export.columns.user` | المستخدم | Utilisateur | [ ] |
+| `backoffice.audit.export.error` | فشل التصدير. لم يُنشأ أي ملف. | L'export a échoué. Aucun fichier n'a été créé. | [ ] |
+| `backoffice.audit.export.truncated` | اقتُطع الملف عند <n>{max}</n> سطرًا. اختر فترة أقصر. | Le fichier est coupé à <n>{max}</n> lignes. Réduisez la période. | [ ] |
+| `backoffice.audit.fields.active` | مفعّل | Actif | [ ] |
+| `backoffice.audit.fields.assignee_id` | المكلّف | Responsable | [ ] |
+| `backoffice.audit.fields.body_ar` | النص العربي | Texte arabe | [ ] |
+| `backoffice.audit.fields.body_en` | النص الإنجليزي | Texte anglais | [ ] |
+| `backoffice.audit.fields.body_fr` | النص الفرنسي | Texte français | [ ] |
+| `backoffice.audit.fields.category` | الصنف | Catégorie | [ ] |
+| `backoffice.audit.fields.closed_at` | تاريخ الإغلاق | Clôturée le | [ ] |
+| `backoffice.audit.fields.fees` | الرسوم الإضافية | Suppléments | [ ] |
+| `backoffice.audit.fields.governorate` | الولاية | Gouvernorat | [ ] |
+| `backoffice.audit.fields.name` | الاسم | Nom | [ ] |
+| `backoffice.audit.fields.name_ar` | الاسم بالعربية | Nom arabe | [ ] |
+| `backoffice.audit.fields.name_en` | الاسم بالإنجليزية | Nom anglais | [ ] |
+| `backoffice.audit.fields.pending_role` | الدور المطلوب | Rôle demandé | [ ] |
+| `backoffice.audit.fields.points` | الحدود | Contour | [ ] |
+| `backoffice.audit.fields.prices` | الأسعار | Prix | [ ] |
+| `backoffice.audit.fields.priority` | الأولوية | Priorité | [ ] |
+| `backoffice.audit.fields.role` | الدور | Rôle | [ ] |
+| `backoffice.audit.fields.state` | الحالة | État | [ ] |
+| `backoffice.audit.fields.status` | الحالة | État | [ ] |
+| `backoffice.audit.fields.title` | العنوان | Titre | [ ] |
+| `backoffice.audit.fields.total_millimes` | المجموع | Total | [ ] |
+| `backoffice.audit.fields.version` | النسخة | Version | [ ] |
+| `backoffice.audit.filters.allTypes` | كل الأنواع | Tous les types | [ ] |
+| `backoffice.audit.filters.allUsers` | كل المستخدمين | Tous les utilisateurs | [ ] |
+| `backoffice.audit.filters.badDate` | أدخل تاريخًا صحيحًا. | Indiquez une date valide. | [ ] |
+| `backoffice.audit.filters.choicesError` | تعذّر تحميل خيارات المرشحات. تبقى القائمة متاحة. | Les choix des filtres n'ont pas pu être chargés. La liste reste affichée. | [ ] |
+| `backoffice.audit.filters.from` | من | Du | [ ] |
+| `backoffice.audit.filters.label` | مرشحات السجل | Filtres du journal | [ ] |
+| `backoffice.audit.filters.order` | تاريخ النهاية قبل تاريخ البداية. | La date de fin précède la date de début. | [ ] |
+| `backoffice.audit.filters.to` | إلى | Au | [ ] |
+| `backoffice.audit.filters.tooLong` | تتجاوز الفترة 366 يومًا. | La période dépasse 366 jours. | [ ] |
+| `backoffice.audit.filters.type` | النوع | Type | [ ] |
+| `backoffice.audit.filters.unnamedOption` | حساب محذوف ({id}) | Compte supprimé ({id}) | [ ] |
+| `backoffice.audit.filters.user` | المستخدم | Utilisateur | [ ] |
+| `backoffice.audit.filters.week` | 7 أيام | 7 jours | [ ] |
+| `backoffice.audit.integrity.again` | تحقق من جديد | Vérifier à nouveau | [ ] |
+| `backoffice.audit.integrity.altered` | الإدخالات المعدّلة: <n></n> | Entrées modifiées : <n></n> | [ ] |
+| `backoffice.audit.integrity.broken` | تم تعديل السجل خارج المنصة. | Le journal a été modifié hors de la plateforme. | [ ] |
+| `backoffice.audit.integrity.brokenLinks` | الروابط المقطوعة: <n></n> | Liens rompus : <n></n> | [ ] |
+| `backoffice.audit.integrity.checked` | {count, plural, one {الإدخالات المتحقق منها: <n>#</n>} two {الإدخالات المتحقق منها: <n>#</n>} few {الإدخالات المتحقق منها: <n>#</n>} many {الإدخالات المتحقق منها: <n>#</n>} other {الإدخالات المتحقق منها: <n>#</n>}} | {count, plural, one {<n>#</n> entrée vérifiée} other {<n>#</n> entrées vérifiées}} | [ ] |
+| `backoffice.audit.integrity.checkedAt` | تم التحقق في <time></time> | Vérifié le <time></time> | [ ] |
+| `backoffice.audit.integrity.checking` | جارٍ التحقق… | Vérification en cours… | [ ] |
+| `backoffice.audit.integrity.failed` | تعذّر إجراء التحقق. | La vérification n'a pas pu se faire. | [ ] |
+| `backoffice.audit.integrity.firstLinked` | أقدم مشكلة: {kind}، الحلقة <link></link>، الإدخال <id></id> | Premier problème : {kind}, maillon <link></link>, entrée <id></id> | [ ] |
+| `backoffice.audit.integrity.firstUnlinked` | أقدم مشكلة: {kind}، الإدخال <id></id> لم يُربط بعد | Premier problème : {kind}, entrée <id></id> pas encore chaînée | [ ] |
+| `backoffice.audit.integrity.intact` | السجل سليم. | Journal intact. | [ ] |
+| `backoffice.audit.integrity.kinds.altered` | محتوى معدّل | contenu modifié | [ ] |
+| `backoffice.audit.integrity.kinds.brokenLink` | رابط مقطوع | lien rompu | [ ] |
+| `backoffice.audit.integrity.kinds.missing` | إدخال مفقود | entrée manquante | [ ] |
+| `backoffice.audit.integrity.missing` | الإدخالات المفقودة: <n></n> | Entrées manquantes : <n></n> | [ ] |
+| `backoffice.audit.integrity.title` | سلامة السجل | Intégrité du journal | [ ] |
+| `backoffice.audit.integrity.waiting` | {count, plural, one {إدخالات في انتظار الربط: <n>#</n>} two {إدخالات في انتظار الربط: <n>#</n>} few {إدخالات في انتظار الربط: <n>#</n>} many {إدخالات في انتظار الربط: <n>#</n>} other {إدخالات في انتظار الربط: <n>#</n>}} | {count, plural, one {<n>#</n> entrée en attente de chaînage} other {<n>#</n> entrées en attente de chaînage}} | [ ] |
+| `backoffice.audit.loading` | جارٍ التحميل… | Chargement… | [ ] |
+| `backoffice.audit.no` | لا | Non | [ ] |
+| `backoffice.audit.noChange` | لا توجد قيمة مسجلة | Pas de valeur enregistrée | [ ] |
+| `backoffice.audit.none` | لا شيء | Aucun | [ ] |
+| `backoffice.audit.rejected` | هذه المرشحات غير مقبولة. | Ces filtres ne sont pas acceptés. | [ ] |
+| `backoffice.audit.retry` | أعد المحاولة | Réessayer | [ ] |
+| `backoffice.audit.roles.driver` | سائق | Livreur | [ ] |
+| `backoffice.audit.roles.individual` | حريف فرد | Particulier | [ ] |
+| `backoffice.audit.roles.merchant` | تاجر | Commerçant | [ ] |
+| `backoffice.audit.settings.auto_confirm_max_millimes` | أقصى مبلغ يُؤكَّد تلقائيًا | Montant maximal confirmé sans vérification | [ ] |
+| `backoffice.audit.settings.cash_ceiling_b2b_millimes` | سقف النقد للتجار | Plafond de caisse commerçants | [ ] |
+| `backoffice.audit.settings.cash_ceiling_b2c_millimes` | سقف النقد للأفراد | Plafond de caisse particuliers | [ ] |
+| `backoffice.audit.settings.cash_handover_cutoff_hour` | الساعة القصوى لتسليم النقد | Heure limite de remise des espèces | [ ] |
+| `backoffice.audit.settings.cash_warn_percent` | التنبيه قبل سقف النقد (%) | Alerte avant le plafond de caisse (%) | [ ] |
+| `backoffice.audit.settings.credit_limit_millimes` | سقف الائتمان للعقد | Plafond d'encours d'un contrat | [ ] |
+| `backoffice.audit.settings.demand` | الطلب المرتفع | Forte demande | [ ] |
+| `backoffice.audit.settings.demand_ceiling_millimes` | سقف زيادة الطلب المرتفع | Plafond de la majoration de forte demande | [ ] |
+| `backoffice.audit.settings.demand_surcharge_millimes` | زيادة الطلب المرتفع | Majoration de forte demande | [ ] |
+| `backoffice.audit.settings.driver_alerts_escalate_count` | عدد تنبيهات السائق قبل التصعيد | Alertes livreur avant transmission | [ ] |
+| `backoffice.audit.settings.driver_alerts_window_hours` | فترة احتساب تنبيهات السائق (س) | Période de comptage des alertes livreur (h) | [ ] |
+| `backoffice.audit.settings.driver_presence_seconds` | مدة حضور السائق (ث) | Présence du livreur (s) | [ ] |
+| `backoffice.audit.settings.mission_offer_seconds` | مهلة الرد على المهمة (ث) | Délai de réponse à une mission (s) | [ ] |
+| `backoffice.audit.settings.mission_refusals_alert` | عدد حالات الرفض قبل التنبيه | Refus avant alerte | [ ] |
+| `backoffice.audit.settings.night` | الليل | Nuit | [ ] |
+| `backoffice.audit.settings.night_ceiling_millimes` | سقف زيادة الليل | Plafond de la majoration de nuit | [ ] |
+| `backoffice.audit.settings.night_end_hour` | نهاية الليل (س) | Fin de la nuit (h) | [ ] |
+| `backoffice.audit.settings.night_start_hour` | بداية الليل (س) | Début de la nuit (h) | [ ] |
+| `backoffice.audit.settings.night_surcharge_millimes` | زيادة الليل | Majoration de nuit | [ ] |
+| `backoffice.audit.settings.promise_express_hours` | مدة التوصيل السريع (س) | Délai de livraison express (h) | [ ] |
+| `backoffice.audit.settings.promise_standard_days` | مدة التوصيل العادي (أيام) | Délai de livraison standard (jours) | [ ] |
+| `backoffice.audit.settings.proof_distance_alert_m` | مسافة التنبيه لإثبات التسليم (م) | Distance d'alerte de la preuve (m) | [ ] |
+| `backoffice.audit.settings.rain` | المطر | Pluie | [ ] |
+| `backoffice.audit.settings.rain_ceiling_millimes` | سقف زيادة المطر | Plafond de la majoration de pluie | [ ] |
+| `backoffice.audit.settings.rain_surcharge_millimes` | زيادة المطر | Majoration de pluie | [ ] |
+| `backoffice.audit.subtitle` | غير قابل للتعديل | Non modifiable | [ ] |
+| `backoffice.audit.system` | النظام | Système | [ ] |
+| `backoffice.audit.title` | سجل التدقيق | Journal d'audit | [ ] |
+| `backoffice.audit.words.category_billing` | فوترة | Facturation | [ ] |
+| `backoffice.audit.words.category_contact` | تواصل | Contact | [ ] |
+| `backoffice.audit.words.category_damage` | ضرر | Dommage | [ ] |
+| `backoffice.audit.words.category_delay` | تأخير | Retard | [ ] |
+| `backoffice.audit.words.category_loss` | ضياع | Perte | [ ] |
+| `backoffice.audit.words.category_other` | أخرى | Autre | [ ] |
+| `backoffice.audit.words.priority_critical` | حرجة | Critique | [ ] |
+| `backoffice.audit.words.priority_high` | عالية | Haute | [ ] |
+| `backoffice.audit.words.priority_normal` | عادية | Normale | [ ] |
+| `backoffice.audit.words.state_open` | مفتوحة | Ouverte | [ ] |
+| `backoffice.audit.words.state_resolved` | تم حلها | Résolue | [ ] |
+| `backoffice.audit.yes` | نعم | Oui | [ ] |
 | `backoffice.cash.caption` | قائمة الصناديق | Liste des caisses | [ ] |
 | `backoffice.cash.columns.counted` | المعدود | Compté | [ ] |
 | `backoffice.cash.columns.driver` | السائق | Livreur | [ ] |
@@ -1068,6 +1285,37 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.incidents.tabs.deliveries` | عمليات التسليم الفاشلة | Remises ratées | [ ] |
 | `backoffice.incidents.tabs.label` | نوع الحادث | Type d'incident | [ ] |
 | `backoffice.incidents.tabs.pickups` | عمليات الاستلام الفاشلة | Collectes ratées | [ ] |
+| `backoffice.invitation.busy` | جارٍ الإرسال… | Envoi… | [ ] |
+| `backoffice.invitation.code` | رمز من 6 أرقام | Code à 6 chiffres | [ ] |
+| `backoffice.invitation.codeHint` | الرمز الذي يظهره التطبيق لهذا الحساب. | Le code affiché par l'application pour ce compte. | [ ] |
+| `backoffice.invitation.confirm` | أكّد كلمة السر | Confirmez le mot de passe | [ ] |
+| `backoffice.invitation.copied` | تم نسخ المفتاح. | Clé copiée. | [ ] |
+| `backoffice.invitation.copy` | نسخ المفتاح | Copier la clé | [ ] |
+| `backoffice.invitation.copyFailed` | تعذّر النسخ: أدخل المفتاح يدويًا. | Copie impossible : saisissez la clé à la main. | [ ] |
+| `backoffice.invitation.doneText` | للدخول، انتظر الرمز التالي في التطبيق: كل رمز يصلح مرة واحدة. | Pour vous connecter, attendez le prochain code de l'application : un code ne sert qu'une fois. | [ ] |
+| `backoffice.invitation.doneTitle` | تم تفعيل الحساب | Compte activé | [ ] |
+| `backoffice.invitation.email` | البريد الإلكتروني | E-mail | [ ] |
+| `backoffice.invitation.errors.codeInvalid` | هذا الرمز غير مقبول. أدخل الرمز المعروض الآن المكوّن من 6 أرقام. | Ce code n'est pas accepté. Saisissez le code à 6 chiffres affiché maintenant. | [ ] |
+| `backoffice.invitation.errors.gone` | لم يعد هذا الرابط يعمل. إن كنت قد أنهيت للتو، سجّل الدخول. وإلا فاطلب رابطًا جديدًا من مسؤول. | Ce lien ne fonctionne plus. Si vous venez de terminer, connectez-vous. Sinon, demandez un nouveau lien à un administrateur. | [ ] |
+| `backoffice.invitation.errors.mismatch` | كلمتا السر مختلفتان. | Les deux mots de passe sont différents. | [ ] |
+| `backoffice.invitation.errors.passwordTooShort` | كلمة السر قصيرة جدًا. | Ce mot de passe est trop court. | [ ] |
+| `backoffice.invitation.errors.required` | أدخل كلمة سر. | Saisissez un mot de passe. | [ ] |
+| `backoffice.invitation.errors.retry` | أعد المحاولة | Réessayer | [ ] |
+| `backoffice.invitation.errors.unavailable` | الخدمة لا تستجيب. | Le service ne répond pas. | [ ] |
+| `backoffice.invitation.errors.wait` | محاولات كثيرة. أعد المحاولة بعد {seconds} ث. | Trop d'essais. Réessayez dans {seconds} s. | [ ] |
+| `backoffice.invitation.hello` | مرحبًا <name></name> | Bonjour <name></name> | [ ] |
+| `backoffice.invitation.helloNoName` | مرحبًا | Bonjour | [ ] |
+| `backoffice.invitation.hide` | إخفاء | Masquer | [ ] |
+| `backoffice.invitation.loading` | جارٍ تحميل الدعوة… | Chargement de l'invitation… | [ ] |
+| `backoffice.invitation.password` | كلمة السر | Mot de passe | [ ] |
+| `backoffice.invitation.qr` | رمز QR لتطبيق المصادقة | Code QR pour l'application d'authentification | [ ] |
+| `backoffice.invitation.role` | الدور | Rôle | [ ] |
+| `backoffice.invitation.scan` | امسح هذا الرمز بتطبيق المصادقة، أو أدخل المفتاح يدويًا. | Scannez ce code avec votre application d'authentification, ou saisissez la clé à la main. | [ ] |
+| `backoffice.invitation.secret` | المفتاح | Clé à saisir | [ ] |
+| `backoffice.invitation.show` | إظهار | Afficher | [ ] |
+| `backoffice.invitation.signIn` | الذهاب إلى تسجيل الدخول | Aller à la connexion | [ ] |
+| `backoffice.invitation.submit` | تفعيل حسابي | Activer mon compte | [ ] |
+| `backoffice.invitation.title` | تفعيل حسابك | Activer votre compte | [ ] |
 | `backoffice.invoices.caption` | قائمة الفواتير | Liste des factures | [ ] |
 | `backoffice.invoices.columns.action` | إجراء | Action | [ ] |
 | `backoffice.invoices.columns.date` | التاريخ | Date | [ ] |
@@ -1307,6 +1555,8 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.noAccess.link` | الانتقال إلى صفحتي الرئيسية | Aller à ma page d'accueil | [ ] |
 | `backoffice.noAccess.text` | دورك لا يمنح الوصول إلى هذه الشاشة. | Votre rôle ne donne pas accès à cet écran. | [ ] |
 | `backoffice.noAccess.title` | لا يوجد وصول | Accès refusé | [ ] |
+| `backoffice.noRole.hrText` | تم إسناد دور مسؤول الموارد البشرية إليك. ستتوفر شاشاته لاحقًا. | Votre rôle de gestionnaire RH est attribué. Ses écrans arriveront plus tard. | [ ] |
+| `backoffice.noRole.hrTitle` | تم إسناد دورك | Votre rôle est attribué | [ ] |
 | `backoffice.noRole.text` | ليس لحسابك دور بعد. اطلب من مشرف أن يسنده إليك. | Votre compte n'a pas encore de rôle. Demandez à un administrateur de vous en attribuer un. | [ ] |
 | `backoffice.noRole.title` | لم يُسنَد أي دور | Aucun rôle attribué | [ ] |
 | `backoffice.orders.actions.cancel` | إلغاء الطلب | Annuler la commande | [ ] |
@@ -1743,6 +1993,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.roles.agent` | موظف الطلبات | Agent de commandes | [ ] |
 | `backoffice.roles.cashier` | أمين الصندوق | Caissier | [ ] |
 | `backoffice.roles.customer_service` | خدمة العملاء | Service client | [ ] |
+| `backoffice.roles.hr` | مسؤول الموارد البشرية | Gestionnaire RH | [ ] |
 | `backoffice.roles.logistics` | مسؤول اللوجستيك | Responsable logistique | [ ] |
 | `backoffice.roles.management` | الإدارة العليا | Direction | [ ] |
 | `backoffice.roles.operations` | مسؤول العمليات | Responsable des opérations | [ ] |
@@ -1790,6 +2041,178 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.signIn.password` | كلمة المرور | Mot de passe | [ ] |
 | `backoffice.signIn.submit` | تسجيل الدخول | Se connecter | [ ] |
 | `backoffice.signIn.title` | فضاء الفرق | Espace équipes | [ ] |
+| `backoffice.users.ago.hours` | {count, plural, one {منذ <n>#</n> س} two {منذ <n>#</n> س} few {منذ <n>#</n> س} many {منذ <n>#</n> س} other {منذ <n>#</n> س}} | {count, plural, one {Il y a <n>#</n> h} other {Il y a <n>#</n> h}} | [ ] |
+| `backoffice.users.ago.minutes` | {count, plural, one {منذ <n>#</n> د} two {منذ <n>#</n> د} few {منذ <n>#</n> د} many {منذ <n>#</n> د} other {منذ <n>#</n> د}} | {count, plural, one {Il y a <n>#</n> min} other {Il y a <n>#</n> min}} | [ ] |
+| `backoffice.users.ago.never` | أبدًا | Jamais | [ ] |
+| `backoffice.users.ago.now` | الآن | À l'instant | [ ] |
+| `backoffice.users.ago.yesterday` | أمس | Hier | [ ] |
+| `backoffice.users.approvalNote` | يتضمن هذا الدور حقًا محاسبيًا: يجب أن تصادق الإدارة العامة أولًا، باستثناء أول حساب للإدارة العامة. | Ce rôle porte un droit comptable : la Direction doit d'abord valider, sauf pour le tout premier compte Direction. | [ ] |
+| `backoffice.users.caption` | حسابات الفرق الداخلية | Comptes des équipes internes | [ ] |
+| `backoffice.users.columns.action` | الإجراءات | Actions | [ ] |
+| `backoffice.users.columns.email` | البريد الإلكتروني | E-mail | [ ] |
+| `backoffice.users.columns.lastSignIn` | آخر دخول | Dernière connexion | [ ] |
+| `backoffice.users.columns.name` | الاسم | Nom | [ ] |
+| `backoffice.users.columns.role` | الدور | Rôle | [ ] |
+| `backoffice.users.columns.status` | الحالة | État | [ ] |
+| `backoffice.users.columns.twoFactor` | التحقق الثنائي | Double auth. | [ ] |
+| `backoffice.users.edit.access` | الوصول | Accès | [ ] |
+| `backoffice.users.edit.cancelRequest` | إلغاء الطلب | Annuler la demande | [ ] |
+| `backoffice.users.edit.close` | إغلاق | Fermer | [ ] |
+| `backoffice.users.edit.give` | إعادة الوصول | Rendre l'accès | [ ] |
+| `backoffice.users.edit.given` | تمت إعادة الوصول. | Accès rendu. | [ ] |
+| `backoffice.users.edit.keep` | الإبقاء على الوصول | Garder l'accès | [ ] |
+| `backoffice.users.edit.name` | الاسم | Nom | [ ] |
+| `backoffice.users.edit.nameMissing` | أدخل الاسم. | Saisissez le nom. | [ ] |
+| `backoffice.users.edit.own` | هذا حسابك: يغيّر دورك أو وصولك مسؤول آخر. | C'est votre compte : un autre administrateur change votre rôle ou votre accès. | [ ] |
+| `backoffice.users.edit.pending` | طلب قيد الانتظار: {role} | Demande en attente : {role} | [ ] |
+| `backoffice.users.edit.remove` | سحب الوصول | Retirer l'accès | [ ] |
+| `backoffice.users.edit.removeConfirm` | تأكيد السحب | Confirmer le retrait | [ ] |
+| `backoffice.users.edit.removeText` | لن يتمكن {name} من الدخول وستُغلق جلساته. | {name} ne pourra plus se connecter et ses sessions seront fermées. | [ ] |
+| `backoffice.users.edit.removed` | تم سحب الوصول. | Accès retiré. | [ ] |
+| `backoffice.users.edit.requestCanceled` | تم إلغاء الطلب. لم يتغير الدور. | Demande annulée. Le rôle ne change pas. | [ ] |
+| `backoffice.users.edit.requestGone` | تغير الحساب في هذه الأثناء. أغلق هذه النافذة لإعادة قراءة دوره. | Le compte a changé entre-temps. Fermez cette fenêtre pour relire son rôle. | [ ] |
+| `backoffice.users.edit.role` | الدور | Rôle | [ ] |
+| `backoffice.users.edit.roleChanged` | تم تغيير الدور. | Rôle modifié. | [ ] |
+| `backoffice.users.edit.roleWaits` | تم تسجيل الطلب. يجب أن تصادق الإدارة العامة على الدور. | Demande enregistrée. La Direction doit valider le rôle. | [ ] |
+| `backoffice.users.edit.save` | حفظ | Enregistrer | [ ] |
+| `backoffice.users.edit.saved` | تم حفظ التغييرات. | Modifications enregistrées. | [ ] |
+| `backoffice.users.edit.sending` | جارٍ الإرسال… | Envoi… | [ ] |
+| `backoffice.users.edit.title` | إدارة مستخدم | Gérer un utilisateur | [ ] |
+| `backoffice.users.empty` | لا يوجد مستخدم في هذا العرض. | Aucun utilisateur dans cette vue. | [ ] |
+| `backoffice.users.error` | تعذّر تحميل القائمة. | Impossible de charger la liste. | [ ] |
+| `backoffice.users.errors.busy` | الخدمة مشغولة. أعد المحاولة بعد لحظة. | Le service est occupé. Réessayez dans un instant. | [ ] |
+| `backoffice.users.errors.emailTaken` | يوجد حساب بهذا البريد الإلكتروني. | Un compte existe déjà avec cet e-mail. | [ ] |
+| `backoffice.users.errors.forbidden` | ليس لك الحق في القيام بذلك. | Vous n'avez pas le droit de faire cela. | [ ] |
+| `backoffice.users.errors.invalid` | قيمة مدخلة غير مقبولة. | Une valeur saisie n'est pas acceptée. | [ ] |
+| `backoffice.users.errors.keyReused` | سبق إرسال هذا الإجراء بمحتوى آخر. أعد تحميل الصفحة. | Cette action a déjà été envoyée avec un autre contenu. Rechargez la page. | [ ] |
+| `backoffice.users.errors.lastAdmin` | هذا التغيير لا يُبقي أي مسؤول قادر على الدخول. | Ce changement ne laisserait aucun administrateur pouvant se connecter. | [ ] |
+| `backoffice.users.errors.lastManagement` | هذا هو حساب الإدارة العامة النشط الوحيد. أسند هذا الدور إلى شخص آخر أولًا. | C'est le seul compte Direction actif. Donnez d'abord ce rôle à une autre personne. | [ ] |
+| `backoffice.users.errors.notFound` | هذا الحساب أو الطلب لم يعد موجودًا. | Ce compte ou cette demande n'existe plus. | [ ] |
+| `backoffice.users.errors.notInvited` | لم يعد هذا الحساب في انتظار دعوة. | Ce compte n'attend plus d'invitation. | [ ] |
+| `backoffice.users.errors.notPending` | لم يعد هذا الطلب معلقًا. | Cette demande n'est plus en attente. | [ ] |
+| `backoffice.users.errors.ownAccount` | لا يمكنك القيام بذلك على حسابك. | Vous ne pouvez pas faire cela sur votre propre compte. | [ ] |
+| `backoffice.users.errors.requestedBySelf` | أنت من قدّم هذا الطلب: يجب أن يصادق عليه شخص آخر. | Vous avez fait cette demande : une autre personne doit la valider. | [ ] |
+| `backoffice.users.errors.tooMany` | أُرسلت دعوات كثيرة. أعد المحاولة لاحقًا. | Trop d'invitations envoyées. Réessayez plus tard. | [ ] |
+| `backoffice.users.errors.unavailable` | الخدمة لا تستجيب. أعد المحاولة. | Le service ne répond pas. Réessayez. | [ ] |
+| `backoffice.users.invite.action` | دعوة | Inviter | [ ] |
+| `backoffice.users.invite.cancel` | إلغاء | Annuler | [ ] |
+| `backoffice.users.invite.chooseRole` | اختر دورًا | Choisir un rôle | [ ] |
+| `backoffice.users.invite.email` | البريد الإلكتروني المهني | E-mail professionnel | [ ] |
+| `backoffice.users.invite.emailInvalid` | أدخل عنوان بريد إلكتروني صحيحًا. | Saisissez une adresse e-mail valide. | [ ] |
+| `backoffice.users.invite.locale` | لغة الدعوة | Langue de l'invitation | [ ] |
+| `backoffice.users.invite.name` | الاسم | Nom | [ ] |
+| `backoffice.users.invite.nameMissing` | أدخل الاسم. | Saisissez le nom. | [ ] |
+| `backoffice.users.invite.role` | الدور | Rôle | [ ] |
+| `backoffice.users.invite.roleMissing` | اختر دورًا. | Choisissez un rôle. | [ ] |
+| `backoffice.users.invite.sending` | جارٍ الإرسال… | Envoi… | [ ] |
+| `backoffice.users.invite.sent` | تم إرسال الدعوة. | Invitation envoyée. | [ ] |
+| `backoffice.users.invite.submit` | إرسال الدعوة | Envoyer l'invitation | [ ] |
+| `backoffice.users.invite.title` | دعوة مستخدم | Inviter un utilisateur | [ ] |
+| `backoffice.users.invite.waiting` | تم إنشاء الحساب. يجب أن تصادق الإدارة العامة على الدور قبل إرسال الدعوة. | Compte créé. La Direction doit valider le rôle avant l'envoi de l'invitation. | [ ] |
+| `backoffice.users.loading` | جارٍ التحميل… | Chargement… | [ ] |
+| `backoffice.users.manage` | إدارة | Gérer | [ ] |
+| `backoffice.users.manageOf` | إدارة {name} | Gérer {name} | [ ] |
+| `backoffice.users.matrix.legend` | مفتاح الرموز | Légende | [ ] |
+| `backoffice.users.matrix.letters.A` | يتصرف في إطار عمله | Agit dans son travail | [ ] |
+| `backoffice.users.matrix.letters.D` | يقرر أو يصادق | Décide ou valide | [ ] |
+| `backoffice.users.matrix.letters.G` | يدير | Gère | [ ] |
+| `backoffice.users.matrix.letters.V` | يطّلع | Voit | [ ] |
+| `backoffice.users.matrix.letters.none` | لا وصول | Aucun accès | [ ] |
+| `backoffice.users.matrix.region` | مصفوفة الصلاحيات حسب الدور | Matrice des droits par rôle | [ ] |
+| `backoffice.users.matrix.right` | الصلاحية | Droit | [ ] |
+| `backoffice.users.matrix.rows.DR01` | الاطلاع على متابعة النشاط | Voir le suivi de l'activité | [ ] |
+| `backoffice.users.matrix.rows.DR02` | الاطلاع على الأرقام المالية | Voir les chiffres financiers | [ ] |
+| `backoffice.users.matrix.rows.DR03` | الاطلاع على الطلبيات | Voir les commandes | [ ] |
+| `backoffice.users.matrix.rows.DR04` | إنشاء طلبية بالهاتف | Créer une commande par téléphone | [ ] |
+| `backoffice.users.matrix.rows.DR05` | تأكيد طلبية في الانتظار | Confirmer une commande en attente | [ ] |
+| `backoffice.users.matrix.rows.DR06` | تعديل طلبية أو إلغاؤها | Modifier ou annuler une commande | [ ] |
+| `backoffice.users.matrix.rows.DR07` | الاطلاع على قائمة التوزيع والخريطة | Voir la file du dispatch et la carte | [ ] |
+| `backoffice.users.matrix.rows.DR08` | تكليف سائق أو سحبه | Attribuer ou retirer un livreur | [ ] |
+| `backoffice.users.matrix.rows.DR09` | الاطلاع على الطرود والإرجاعات والحوادث | Voir les colis, retours et incidents | [ ] |
+| `backoffice.users.matrix.rows.DR10` | معالجة حادثة أو إرجاع | Traiter un incident ou un retour | [ ] |
+| `backoffice.users.matrix.rows.DR11` | التصريح بضياع طرد | Déclarer un colis perdu | [ ] |
+| `backoffice.users.matrix.rows.DR12` | الاطلاع على حريف | Voir un client | [ ] |
+| `backoffice.users.matrix.rows.DR13` | إنشاء حريف أو تعديله | Créer ou modifier un client | [ ] |
+| `backoffice.users.matrix.rows.DR14` | الاطلاع على العقود وجداول الأسعار | Voir contrats et grilles de prix | [ ] |
+| `backoffice.users.matrix.rows.DR15` | إعداد عقد أو جدول أسعار | Préparer un contrat ou une grille | [ ] |
+| `backoffice.users.matrix.rows.DR16` | المصادقة على عقد تاجر | Valider un contrat commerçant | [ ] |
+| `backoffice.users.matrix.rows.DR17` | المصادقة على جدول أسعار | Valider une grille de prix | [ ] |
+| `backoffice.users.matrix.rows.DR18` | الاطلاع على منطقة أو تعديلها | Voir ou modifier une zone | [ ] |
+| `backoffice.users.matrix.rows.DR19` | الاطلاع على السائقين والعربات أو إدارتها | Voir ou gérer livreurs et véhicules | [ ] |
+| `backoffice.users.matrix.rows.DR20` | إلغاء هاتف سائق | Révoquer le téléphone d'un livreur | [ ] |
+| `backoffice.users.matrix.rows.DR21` | معالجة شكوى | Traiter une réclamation | [ ] |
+| `backoffice.users.matrix.rows.DR22` | اقتراح إشعار دائن | Proposer un avoir | [ ] |
+| `backoffice.users.matrix.rows.DR23` | المصادقة على إشعار دائن | Valider un avoir | [ ] |
+| `backoffice.users.matrix.rows.DR24` | إصدار إشعار دائن مصادق عليه | Émettre un avoir validé | [ ] |
+| `backoffice.users.matrix.rows.DR25` | الاطلاع على الفواتير أو إدارتها | Voir ou gérer les factures | [ ] |
+| `backoffice.users.matrix.rows.DR26` | تسجيل دفعة أو إلغاؤها | Saisir ou annuler un règlement | [ ] |
+| `backoffice.users.matrix.rows.DR27` | الاطلاع على الصناديق | Voir les caisses | [ ] |
+| `backoffice.users.matrix.rows.DR28` | عدّ تسليم نقدي | Compter une remise d'espèces | [ ] |
+| `backoffice.users.matrix.rows.DR29` | المصادقة على فارق الصندوق | Valider un écart de caisse | [ ] |
+| `backoffice.users.matrix.rows.DR30` | الاطلاع على تحويل أموال الدفع عند الاستلام أو إعداده | Voir ou préparer un reversement COD | [ ] |
+| `backoffice.users.matrix.rows.DR31` | الاطلاع على الوثائق أو إيداعها | Voir ou déposer des documents | [ ] |
+| `backoffice.users.matrix.rows.DR32` | إعداد التقارير | Produire des rapports | [ ] |
+| `backoffice.users.matrix.rows.DR33` | إنشاء الحسابات وإسناد الأدوار | Créer des comptes et attribuer des rôles | [ ] |
+| `backoffice.users.matrix.rows.DR34` | تغيير سقف أو نسبة أو حق محاسبي | Changer un plafond, un taux ou un droit comptable | [ ] |
+| `backoffice.users.matrix.rows.DR35` | الاطلاع على سجل التدقيق | Consulter le journal d'audit | [ ] |
+| `backoffice.users.matrix.rows.DR36` | إدارة الملفات والعطل والحضور والمستحقات (L2) | Gérer dossiers, congés, pointage et gains (L2) | [ ] |
+| `backoffice.users.noName` | اسم محذوف | Nom effacé | [ ] |
+| `backoffice.users.requested` | المطلوب: {role} | Demandé : {role} | [ ] |
+| `backoffice.users.requests.after` | بعد | Après | [ ] |
+| `backoffice.users.requests.approve` | مصادقة | Valider | [ ] |
+| `backoffice.users.requests.approveOf` | المصادقة على دور {name} | Valider le rôle de {name} | [ ] |
+| `backoffice.users.requests.before` | قبل | Avant | [ ] |
+| `backoffice.users.requests.cancel` | إلغاء | Annuler | [ ] |
+| `backoffice.users.requests.caption` | طلبات تغيير الأدوار | Demandes de changement de rôle | [ ] |
+| `backoffice.users.requests.change` | {before} ← {after} | {before} → {after} | [ ] |
+| `backoffice.users.requests.columns.action` | الإجراء | Action | [ ] |
+| `backoffice.users.requests.columns.approvedBy` | صادق عليه | Validé par | [ ] |
+| `backoffice.users.requests.columns.asked` | طلبه | Demandé par | [ ] |
+| `backoffice.users.requests.columns.change` | الدور | Rôle | [ ] |
+| `backoffice.users.requests.columns.person` | الشخص | Personne | [ ] |
+| `backoffice.users.requests.columns.state` | الحالة | État | [ ] |
+| `backoffice.users.requests.confirm` | المصادقة على الدور | Valider le rôle | [ ] |
+| `backoffice.users.requests.done` | تمت المصادقة على الدور. | Rôle validé. | [ ] |
+| `backoffice.users.requests.empty` | لا يوجد طلب في هذا العرض. | Aucune demande dans cette vue. | [ ] |
+| `backoffice.users.requests.none` | لا شيء | Aucun | [ ] |
+| `backoffice.users.requests.opens` | يفتح الوصول | Ouvre l'accès | [ ] |
+| `backoffice.users.requests.opensText` | تفتح المصادقة أيضًا الوصول إلى هذا الحساب. | La validation ouvre aussi l'accès à ce compte. | [ ] |
+| `backoffice.users.requests.own` | طلبك: يصادق عليه شخص آخر. | Votre demande : une autre personne la valide. | [ ] |
+| `backoffice.users.requests.self` | هذا الطلب يخصك: يصادق عليه شخص آخر. | Cette demande vous concerne : une autre personne la valide. | [ ] |
+| `backoffice.users.requests.sending` | جارٍ الإرسال… | Envoi… | [ ] |
+| `backoffice.users.requests.state.approved` | مصادق عليه | Validée | [ ] |
+| `backoffice.users.requests.state.canceled` | ملغى | Annulée | [ ] |
+| `backoffice.users.requests.state.pending` | في الانتظار | En attente | [ ] |
+| `backoffice.users.requests.text` | يصبح الدور ساريًا فور المصادقة. | Le rôle compte dès la validation. | [ ] |
+| `backoffice.users.requests.title` | المصادقة على الدور | Valider le rôle | [ ] |
+| `backoffice.users.requests.unknown` | الاسم غير متوفر | Nom non disponible | [ ] |
+| `backoffice.users.requests.views.all` | الكل | Toutes | [ ] |
+| `backoffice.users.requests.views.approved` | المصادق عليها | Validées | [ ] |
+| `backoffice.users.requests.views.canceled` | الملغاة | Annulées | [ ] |
+| `backoffice.users.requests.views.pending` | في الانتظار | En attente | [ ] |
+| `backoffice.users.requests.viewsLabel` | تصفية الطلبات | Filtrer les demandes | [ ] |
+| `backoffice.users.resend` | إعادة الإرسال | Relancer | [ ] |
+| `backoffice.users.resendOf` | إعادة إرسال الدعوة إلى {name} | Relancer l'invitation de {name} | [ ] |
+| `backoffice.users.resent` | أعيد إرسال الدعوة. | Invitation envoyée de nouveau. | [ ] |
+| `backoffice.users.retry` | أعد المحاولة | Réessayer | [ ] |
+| `backoffice.users.status.active` | نشط | Actif | [ ] |
+| `backoffice.users.status.awaiting_approval` | في انتظار المصادقة | À valider | [ ] |
+| `backoffice.users.status.disabled` | معطّل | Désactivé | [ ] |
+| `backoffice.users.status.invited` | مدعو | Invité | [ ] |
+| `backoffice.users.tabs.demandes` | طلبات الأدوار | Demandes de rôle | [ ] |
+| `backoffice.users.tabs.matrice` | مصفوفة الصلاحيات | Matrice des droits | [ ] |
+| `backoffice.users.tabs.utilisateurs` | المستخدمون | Utilisateurs | [ ] |
+| `backoffice.users.tabsLabel` | الأقسام | Sections | [ ] |
+| `backoffice.users.title` | المستخدمون والأدوار | Utilisateurs et rôles | [ ] |
+| `backoffice.users.twoFactor.active` | مفعّل | Active | [ ] |
+| `backoffice.users.twoFactor.locked` | مقفل | Bloquée | [ ] |
+| `backoffice.users.twoFactor.to_configure` | للضبط | À configurer | [ ] |
+| `backoffice.users.views.active` | النشطون | Actifs | [ ] |
+| `backoffice.users.views.all` | الكل | Tous | [ ] |
+| `backoffice.users.views.awaiting_approval` | في انتظار المصادقة | À valider | [ ] |
+| `backoffice.users.views.disabled` | المعطّلون | Désactivés | [ ] |
+| `backoffice.users.views.invited` | المدعوون | Invités | [ ] |
+| `backoffice.users.viewsLabel` | تصفية حسب الحالة | Filtrer par état | [ ] |
 | `backoffice.zones.counts.both` | <drivers></drivers>، <orders></orders> | <drivers></drivers>, <orders></orders> | [ ] |
 | `backoffice.zones.counts.drivers` | {count, plural, =0 {لا يوجد سائق} one {سائق واحد} two {سائقان} few {<n>#</n> سائقين} many {<n>#</n> سائقًا} other {<n>#</n> سائق}} | {count, plural, one {<n>#</n> livreur} other {<n>#</n> livreurs}} | [ ] |
 | `backoffice.zones.counts.orders` | {count, plural, =0 {لا توجد طلبات اليوم} one {طلب واحد اليوم} two {طلبان اليوم} few {<n>#</n> طلبات اليوم} many {<n>#</n> طلبًا اليوم} other {<n>#</n> طلب اليوم}} | {count, plural, one {<n>#</n> commande aujourd'hui} other {<n>#</n> commandes aujourd'hui}} | [ ] |
