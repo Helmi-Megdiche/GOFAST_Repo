@@ -845,7 +845,7 @@
    "group": "admin",
    "title": "Back office: price grids and settings screens",
    "state": "done",
-   "prs": [427]
+   "prs": [427, 431]
   },
   {
    "id": "ADM9",
