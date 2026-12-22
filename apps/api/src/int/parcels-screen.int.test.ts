@@ -1,8 +1,12 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { Ajv2020 } from "ajv/dist/2020.js";
+import { parse } from "yaml";
 import { formatKg, parcelNextStep, type OrderStatus, type ParcelStatus } from "@fastgo/domain";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Db } from "../db/index.ts";
+import { bundledSpecPath } from "../http/spec.ts";
 import { runWeightSms } from "../dispatch/weight-sms.ts";
 import { PROVISIONAL } from "../provisional.ts";
 import { type Env, type Res, ORIGIN, startDelivery } from "./driver-delivery-setup.ts";
@@ -19,6 +23,26 @@ afterAll(async () => {
   await workerDb?.close();
   await env?.stop();
 });
+
+const spec = parse(readFileSync(bundledSpecPath(), "utf8")) as Record<string, any>;
+const ajv = new Ajv2020({ strict: false, validateSchema: false });
+const deref = (node: any): any =>
+  typeof node.$ref === "string"
+    ? deref(
+        node.$ref
+          .split("/")
+          .slice(1)
+          .reduce((n: any, k: string) => n[k], spec),
+      )
+    : node;
+/** The 200 body against the contract's schema (RV-12). */
+function inContract(path: string, method: "get" | "post" | "delete", body: unknown) {
+  const validate = ajv.compile({
+    ...deref(spec.paths[path][method].responses["200"]).content["application/json"].schema,
+    components: spec.components,
+  });
+  expect(validate(body), JSON.stringify(validate.errors)).toBe(true);
+}
 
 type S = { id: string; cookie: string };
 type D = { id: string; bearer: string };
@@ -52,12 +76,18 @@ const receive = async (parcel: string, from = "taken", role = "logistics") =>
   send("POST", await env.staff(role), `/v1/parcels/${parcel}/depot`, { from });
 const weigh = async (parcel: string, from: string, weight_g: number) =>
   send("POST", await env.staff("agent"), `/v1/parcels/${parcel}/weight`, { from, weight_g });
-const detail = async (parcel: string) =>
-  ok(
+const detail = async (parcel: string) => {
+  const body = ok(
     await send("GET", await env.staff("customer_service"), `/v1/parcels/${parcel}`),
   ).json() as Item;
-const list = async (query: string) =>
-  send("GET", await env.staff("customer_service"), `/v1/parcels?${query}`);
+  inContract("/v1/parcels/{id}", "get", body);
+  return body;
+};
+const list = async (query: string) => {
+  const res = await send("GET", await env.staff("customer_service"), `/v1/parcels?${query}`);
+  if (res.statusCode === 200) inContract("/v1/parcels", "get", res.json());
+  return res;
+};
 const unassign = async (mission: string, from: string, key?: string) =>
   send(
     "DELETE",
@@ -145,6 +175,7 @@ describe("BO-08 DR10 the arrival at the depot (POST /v1/parcels/{id}/depot)", ()
     const at = env.iso();
     const staff = await env.staff("agent");
     const res = ok(await send("POST", staff, `/v1/parcels/${parcels[0]}/depot`, { from: "taken" }));
+    inContract("/v1/parcels/{id}/depot", "post", res.json());
     expect(res.json()).toEqual({
       id: parcels[0],
       order_id: order,
@@ -240,6 +271,7 @@ describe("#443 DR08 staff take back a delivery offer (DELETE /v1/dispatch/assign
         end_reason: "withdrawn",
         order_status: orderStatus,
       });
+      inContract("/v1/dispatch/assignments", "delete", first.json());
       expect((await orderRow(order)).status).toBe(orderStatus);
       expect(await waiting(order)).toMatchObject({ leg: "delivery" });
       const n = await eventCount(order);
@@ -322,6 +354,7 @@ describe("#443 DR07 the offers nobody answered (GET /v1/dispatch/offers)", () =>
     ).json();
     expect(two.items.map((i: Item) => i.mission_id)).toEqual([made[2]!.mission]);
     expect(two.next_cursor).toBeNull();
+    inContract("/v1/dispatch/offers", "get", one);
     expect((await send("GET", staff, "/v1/dispatch/offers?cursor=abc")).statusCode).toBe(400);
   });
 });
@@ -356,6 +389,7 @@ describe("BO-08 R208 the measured weight (POST /v1/parcels/{id}/weight)", () => 
       over_tolerance: false,
     });
     expect(await sms(order)).toEqual([]);
+    inContract("/v1/parcels/{id}/weight", "post", ok(await weigh(p, "taken", 1300)).json());
     expect(ok(await weigh(p, "taken", 1301)).json().over_tolerance).toBe(true);
     expect((await audit(p)).map((a) => [a.details.before_g, a.details.after_g])).toEqual([
       [null, 1300],
