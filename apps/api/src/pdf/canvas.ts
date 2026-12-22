@@ -14,6 +14,9 @@ export const FONTS = {
   arabicBold: file("noto-sans-arabic/600SemiBold/NotoSansArabic_600SemiBold.ttf"),
 };
 
+/** The part of fontkit's font that is used. */
+type Face = { hasGlyphForCodePoint(codePoint: number): boolean };
+
 export type Style = { size?: number; bold?: boolean; color?: string };
 /** A column measured from the start side of the page, and which of its sides the text holds to. */
 export type Box = { at: number; width: number; align?: "start" | "end" };
@@ -46,42 +49,79 @@ export function canvas(
   const direction = (value: TextValue): Direction =>
     value.ltr ? "ltr" : directionOf(value.text, base);
 
+  /** What each font can draw, by character. */
+  const drawable = new Map<string, boolean>();
+  /** pdfkit draws a missing glyph (an emoji, a control character) wider than it measures it, so it is left out. */
+  const known = (text: string, font: string): string => {
+    const { font: face } = (doc as unknown as { _font: { font: Face } })._font;
+    let out = "";
+    for (const char of text) {
+      const key = `${font}${char}`;
+      let has = drawable.get(key);
+      if (has === undefined) {
+        has = face.hasGlyphForCodePoint(char.codePointAt(0)!);
+        drawable.set(key, has);
+      }
+      if (has) out += char;
+    }
+    return out;
+  };
+
   const measure = (text: string, dir: Direction, s: Style) =>
     visualRuns(text, dir).map((run) => {
-      doc.font(`${run.font}${s.bold ? "Bold" : ""}`).fontSize(s.size ?? 10);
-      return { ...run, width: doc.widthOfString(run.text) };
+      const font = `${run.font}${s.bold ? "Bold" : ""}`;
+      doc.font(font).fontSize(s.size ?? 10);
+      const content = known(run.text, font);
+      return { ...run, text: content, width: doc.widthOfString(content) };
     });
   const widthOf = (text: string, dir: Direction, s: Style): number =>
     measure(text, dir, s).reduce((sum, run) => sum + run.width, 0);
 
   /**
    * Words onto lines no wider than the column, in reading order (before the runs are reordered). A non-breaking space is not split on, so an
-   * amount stays whole; a word wider than the column (a long reference) is cut.
+   * amount stays whole; a word wider than the column (a long reference) is cut. It stops at `max` lines: the caller asks for one more than it
+   * draws to know that text is left out.
    */
-  const wrap = (text: string, dir: Direction, width: number, s: Style): string[] => {
+  const wrap = (
+    text: string,
+    dir: Direction,
+    width: number,
+    s: Style,
+    max = Infinity,
+  ): string[] => {
     const lines: string[] = [];
-    const fits = (line: string) => widthOf(line, dir, s) <= width;
+    const measured = (line: string) => widthOf(line, dir, s) <= width;
+    /** The longest start that fits. It grows from the front, so a stored text of any length costs what one line costs. */
+    const longest = (line: string): number => {
+      let high = 32;
+      while (high < line.length && measured(line.slice(0, high))) high *= 2;
+      if (high >= line.length && measured(line)) return line.length;
+      let cut = 1;
+      for (let low = 2, top = Math.min(high, line.length) - 1; low <= top;) {
+        const middle = (low + top) >> 1;
+        if (measured(line.slice(0, middle))) {
+          cut = middle;
+          low = middle + 1;
+        } else top = middle - 1;
+      }
+      return cut;
+    };
+    const fits = (line: string) =>
+      line.length > 200 ? longest(line) === line.length : measured(line);
     for (const word of text.split(/[ \t\r\n]+/).filter(Boolean)) {
+      if (lines.length >= max) break;
       const last = lines[lines.length - 1];
       if (last !== undefined && fits(`${last} ${word}`)) {
         lines[lines.length - 1] = `${last} ${word}`;
         continue;
       }
       let rest = word;
-      while (rest.length > 1 && !fits(rest)) {
-        // The longest start that fits, by halving: a stored text can be long.
-        let cut = 1;
-        for (let low = 2, high = rest.length - 1; low <= high;) {
-          const middle = (low + high) >> 1;
-          if (fits(rest.slice(0, middle))) {
-            cut = middle;
-            low = middle + 1;
-          } else high = middle - 1;
-        }
+      while (rest.length > 1 && lines.length < max && !fits(rest)) {
+        const cut = longest(rest);
         lines.push(rest.slice(0, cut));
         rest = rest.slice(cut);
       }
-      lines.push(rest);
+      if (lines.length < max) lines.push(rest);
     }
     return lines;
   };

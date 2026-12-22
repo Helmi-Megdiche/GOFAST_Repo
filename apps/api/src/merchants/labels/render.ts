@@ -1,3 +1,4 @@
+import { setImmediate } from "node:timers/promises";
 import PDFDocument from "pdfkit";
 import { PRINT_COLORS } from "@fastgo/ui/print-colors";
 import { canvas, open, type Box, type Style, type TextValue } from "../../pdf/canvas.ts";
@@ -16,7 +17,10 @@ const BARS = { top: 303, height: 72 };
 /** The widest module (0.53 mm), so a short code does not get huge bars. */
 const MAX_MODULE = 1.5;
 
-export function render(model: LabelsModel): Promise<Buffer> {
+/** Pages drawn before the event loop gets a turn (about 50 ms). */
+const PAGES_PER_TURN = 20;
+
+export async function render(model: LabelsModel): Promise<Buffer> {
   const rtl = model.lang === "ar";
   const doc = new PDFDocument({
     size: [PAGE.width, PAGE.height],
@@ -41,7 +45,7 @@ export function render(model: LabelsModel): Promise<Buffer> {
   /** At most `max` lines from baseline `y`, the last one ending with "…" when text is left out. Returns the baseline after them. */
   const capped = (value: TextValue, y: number, max: number, s: Style): number => {
     const dir = direction(value);
-    const lines = wrap(value.text, dir, WIDTH, s);
+    const lines = wrap(value.text, dir, WIDTH, s, max + 1);
     if (lines.length > max) {
       const last = Array.from(lines[max - 1]!);
       while (last.length > 0 && widthOf(`${last.join("")}…`, dir, s) > WIDTH) last.pop();
@@ -105,7 +109,11 @@ export function render(model: LabelsModel): Promise<Buffer> {
     barcode(label.barcode);
   };
 
-  for (const label of model.labels) page(label);
+  for (const [i, label] of model.labels.entries()) {
+    // Up to 500 pages: the other requests get their turn in between.
+    if (i > 0 && i % PAGES_PER_TURN === 0) await setImmediate();
+    page(label);
+  }
   doc.end();
   return done;
 }
