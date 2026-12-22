@@ -552,7 +552,24 @@ describe("GH-49 driver routes", () => {
     ],
     // MER8 (PRO-06): the A6 parcel labels, for the merchant's own orders.
     ["getParcelLabels", "GET", "/v1/parcel-labels", ["merchant"], "none", "addition"],
+    // CLX1 (CMD-06): the order slip, for whoever may read the order.
+    [
+      "getOrderSlip",
+      "GET",
+      "/v1/orders/{id}/slip",
+      ["individual", "merchant", "agent", "operations", "admin", "logistics", "customer_service"],
+      "none",
+      "addition",
+    ],
   ] as const;
+
+  it("CMD-06: the order slip is a PDF with the roles of reading the order", () => {
+    const slip = op("getOrderSlip")!.op;
+    expect(slip["x-roles"]).toEqual(op("getOrder")!.op["x-roles"]);
+    const responses = slip.responses as Record<string, Json>;
+    expect(Object.keys((responses["200"] as Json).content as Json)).toEqual(["application/pdf"]);
+    expect(Object.keys(responses)).toContain("404");
+  });
 
   it("PRO-06: the labels take 1 to 50 different orders, answer a PDF, and name their refusal", () => {
     const labels = op("getParcelLabels")!.op;
