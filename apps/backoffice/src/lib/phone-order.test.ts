@@ -240,7 +240,8 @@ describe("quoteRequest and quoteKey: only the priced fields", () => {
           fragile: true,
           declaredValue: "48,500",
         }),
-        "fr", SLOTS,
+        "fr",
+        SLOTS,
       ),
     ).toEqual({
       service: "standard",
@@ -283,18 +284,24 @@ describe("quoteRequest and quoteKey: only the priced fields", () => {
     expect(
       quoteKey(filled({ recipient: { ...filled().recipient, address: "Autre" } }), "fr", SLOTS),
     ).not.toBe(key);
-    expect(quoteKey(filled({ content: "Autre contenu", payment: "cashDelivery" }), "fr", SLOTS)).toBe(key);
-    expect(quoteKey(filled({ recipient: { ...filled().recipient, name: "Autre" } }), "fr", SLOTS)).toBe(
-      key,
-    );
+    expect(
+      quoteKey(filled({ content: "Autre contenu", payment: "cashDelivery" }), "fr", SLOTS),
+    ).toBe(key);
+    expect(
+      quoteKey(filled({ recipient: { ...filled().recipient, name: "Autre" } }), "fr", SLOTS),
+    ).toBe(key);
   });
 });
 
 describe("R206: the quote of a phone order is the customer's", () => {
   it("sends customer_id, and another customer drops the quote", () => {
-    expect(quoteRequest(filled(), "fr", SLOTS, CUSTOMER_ID)).toMatchObject({ customer_id: CUSTOMER_ID });
+    expect(quoteRequest(filled(), "fr", SLOTS, CUSTOMER_ID)).toMatchObject({
+      customer_id: CUSTOMER_ID,
+    });
     expect(quoteRequest(filled(), "fr", SLOTS)).not.toHaveProperty("customer_id");
-    expect(quoteKey(filled(), "fr", SLOTS, CUSTOMER_ID)).not.toBe(quoteKey(filled(), "fr", SLOTS, "other"));
+    expect(quoteKey(filled(), "fr", SLOTS, CUSTOMER_ID)).not.toBe(
+      quoteKey(filled(), "fr", SLOTS, "other"),
+    );
   });
 });
 

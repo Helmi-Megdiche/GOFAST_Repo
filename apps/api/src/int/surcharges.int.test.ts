@@ -210,7 +210,10 @@ const quoted = async (customerId?: string, pickupStart?: string) =>
   );
 const lineOf = (lines: any[]) => lines.find((l) => l.kind === "surcharge").millimes as number;
 const iso = (at: number) => new Date(at).toISOString();
-const window = (start: string) => ({ start_at: start, end_at: iso(Date.parse(start) + 2 * 3_600_000) });
+const window = (start: string) => ({
+  start_at: start,
+  end_at: iso(Date.parse(start) + 2 * 3_600_000),
+});
 /** The order of a quote, placed by staff for its customer with a pickup slot starting at `slot`. */
 const placeAs = (client: Who, quote: any, slot: string) =>
   call("POST", "/v1/orders", {
@@ -257,12 +260,14 @@ async function quoteThenOrder(
 }
 /** What `core.orders` keeps: the surcharges by name, and the line they make. */
 async function kept(id: string) {
-  const row = (await q("select surcharges, lines, total_millimes from core.orders where id = $1", [id]))
-    .rows[0];
+  const row = (
+    await q("select surcharges, lines, total_millimes from core.orders where id = $1", [id])
+  ).rows[0];
   const list = row.surcharges as { millimes: number }[];
-  expect(list.reduce((sum, x) => sum + x.millimes, 0), "the list sums to the line").toBe(
-    lineOf(row.lines),
-  );
+  expect(
+    list.reduce((sum, x) => sum + x.millimes, 0),
+    "the list sums to the line",
+  ).toBe(lineOf(row.lines));
   return { list, total: Number(row.total_millimes) };
 }
 
@@ -562,9 +567,10 @@ describe("T38 ADM4: an edit that moves the pickup slot", () => {
     const { id, order } = await quoteThenOrder(undefined, NIGHT_SLOT());
     // Written directly: under this file's frozen clock a second approval of one setting reads as outdated.
     const night = (millimes: number) =>
-      q("update core.pricing_settings set night_surcharge_millimes = $1, night_ceiling_millimes = $1", [
-        millimes,
-      ]);
+      q(
+        "update core.pricing_settings set night_surcharge_millimes = $1, night_ceiling_millimes = $1",
+        [millimes],
+      );
     await night(900);
     const done = await applied(id, move(iso(tunis("23:30", 1))));
     expect(done.surcharges).toEqual([NIGHT]);

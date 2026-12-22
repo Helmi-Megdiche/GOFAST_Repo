@@ -98,7 +98,9 @@ describe("T38 the night follows the pickup slot (ADM4, R207)", () => {
   });
 
   it("T38: the start of the slot decides, given as an instant or as an ISO text", () => {
-    expect(appliedSurcharges(all, "2026-12-22T21:00:00.000Z").map((s) => s.code)).toContain("night");
+    expect(appliedSurcharges(all, "2026-12-22T21:00:00.000Z").map((s) => s.code)).toContain(
+      "night",
+    );
     expect(appliedSurcharges(all, "2026-12-22T20:59:59.999Z").map((s) => s.code)).not.toContain(
       "night",
     );
@@ -122,9 +124,9 @@ describe("T38 the night follows the pickup slot (ADM4, R207)", () => {
   });
 
   it("T38: moved into the night while it is off, nothing is added", () => {
-    expect(editedSurcharges([], table({ night: on({ active: false }) }), tunis("23:00:00"))).toEqual(
-      [],
-    );
+    expect(
+      editedSurcharges([], table({ night: on({ active: false }) }), tunis("23:00:00")),
+    ).toEqual([]);
   });
 
   it("T38: moved out of the night, night is removed and the others stay", () => {

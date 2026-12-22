@@ -575,7 +575,13 @@ describe("DR06 editOrder: apply and refusals", () => {
 describe("T38 editOrder: a pickup slot moved into the night is a price change (ADM4)", () => {
   const start = win(46, 48);
   const hour = tunisHour(Date.parse(start.start_at));
-  const night = { active: true, amountMillimes: 700, ceilingMillimes: 700, startHour: hour, endHour: (hour + 1) % 24 };
+  const night = {
+    active: true,
+    amountMillimes: 700,
+    ceilingMillimes: 700,
+    startHour: hour,
+    endHour: (hour + 1) % 24,
+  };
   const withNight = { ...settings, surcharges: { ...settings.surcharges, night } };
   const lines: EditStored["lines"] = [
     { kind: "base", unit_millimes: 6000, count: 1, millimes: 6000 },
@@ -589,7 +595,10 @@ describe("T38 editOrder: a pickup slot moved into the night is a price change (A
     const t = build({ stored: stored({ lines }), settings: withNight });
     const r = await t.service.edit(staff, "o1", move(6700));
     expect(r).toMatchObject({ applied: true, total_millimes: 6700, surcharges: [NIGHT] });
-    expect(r.lines).toEqual([lines[0], { kind: "surcharge", unit_millimes: 700, count: 1, millimes: 700 }]);
+    expect(r.lines).toEqual([
+      lines[0],
+      { kind: "surcharge", unit_millimes: 700, count: 1, millimes: 700 },
+    ]);
     expect(t.priceAt).not.toHaveBeenCalled();
     expect(t.written()).toMatchObject({
       totalMillimes: 6700,

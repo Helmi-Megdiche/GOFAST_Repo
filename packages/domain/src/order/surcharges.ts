@@ -33,7 +33,9 @@ function isNight(startHour: number, endHour: number, at: number): boolean {
 /** The night of the settings, whether it is on or not: no night while an hour is missing. */
 function inNightHours({ startHour, endHour }: SurchargeValues, start: string | number): boolean {
   const at = typeof start === "string" ? Date.parse(start) : start;
-  return Number.isFinite(at) && startHour != null && endHour != null && isNight(startHour, endHour, at);
+  return (
+    Number.isFinite(at) && startHour != null && endHour != null && isNight(startHour, endHour, at)
+  );
 }
 
 /**

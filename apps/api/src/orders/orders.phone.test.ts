@@ -97,13 +97,11 @@ function build(
       role: "agent",
     })),
     phoneCustomer: vi.fn(async () => (opts.target === undefined ? target() : opts.target)),
-    settings: vi.fn(
-      async () => {
-        const off = { active: false, amountMillimes: null, ceilingMillimes: null };
-        const surcharges = { night: off, rain: off, demand: off };
-        return { maxParcels: 10, cashCeilingB2bMillimes: 1_000_000, surcharges } as Settings;
-      },
-    ),
+    settings: vi.fn(async () => {
+      const off = { active: false, amountMillimes: null, ceilingMillimes: null };
+      const surcharges = { night: off, rain: off, demand: off };
+      return { maxParcels: 10, cashCeilingB2bMillimes: 1_000_000, surcharges } as Settings;
+    }),
     insert: vi.fn(async (plan) => {
       inserted.push(plan as never);
       return { id: "o1" } as OrderOut;
