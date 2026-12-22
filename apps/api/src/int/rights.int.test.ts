@@ -247,6 +247,11 @@ const EXPECTED: Record<string, Expect> = {
   // MER2 (0072): the monthly drafts, the same: read under RLS (the finance staff), written by the definers of fastgo_invoice_writer.
   "gestion.invoice_drafts": { app: ["SELECT"], ro: "none", rls: true },
   "gestion.invoice_draft_lines": { app: ["SELECT"], ro: "none", rls: true },
+  // MER4 (0075): the COD payouts, the same: read under RLS (a merchant its company's, the four DR30 roles all), written by the definers of
+  // fastgo_invoice_writer.
+  "gestion.cod_payouts": { app: ["SELECT"], ro: "none", rls: true },
+  "gestion.cod_payout_lines": { app: ["SELECT"], ro: "none", rls: true },
+  "gestion.cod_payout_deductions": { app: ["SELECT"], ro: "none", rls: true },
   "gestion.invoice_counters": { app: [], ro: "none", rls: true },
   // INV3 (0067) RV-21, DR26: the payments. The app reads them under RLS (the accountant only) and writes none: the definers of fastgo_invoice_writer do.
   "gestion.payments": { app: ["SELECT"], ro: "none", rls: true },
@@ -1105,7 +1110,8 @@ const INVOICE_WRITER: Record<string, Rights> = {
       ],
     },
   },
-  "core.parcels": { c: { SELECT: ["id", "order_id", "position"] } },
+  // MER4 (0075): a payout takes the delivered parcels and writes their barcode on its statement.
+  "core.parcels": { c: { SELECT: ["barcode", "id", "order_id", "position", "status"] } },
   "core.return_charges": { c: { SELECT: ["amount_millimes", "order_id", "parcel_id"] } },
   // INV2 (0065): the credit notes. The three definers insert, and move a credit note along by column (the guard trigger allows only the two steps).
   "gestion.credit_notes": {
@@ -1130,20 +1136,38 @@ const INVOICE_WRITER: Record<string, Rights> = {
   "gestion.refunds": { t: ["INSERT", "SELECT"] },
   // INV5 (0071): the proofs are written by attach_payment_proof and read by payment_proof_file and payment_json; append-only.
   "gestion.payment_proofs": { t: ["INSERT", "SELECT"] },
-  // the freight the driver collected (read only), and the audit trail (insert only)
+  // MER4 (0075): the payouts and their statement, inserted; only the transfer columns of a payout ever move.
+  "gestion.cod_payouts": {
+    t: ["INSERT", "SELECT"],
+    c: {
+      UPDATE: [
+        "status",
+        "transfer_reference",
+        "transferred_at",
+        "transferred_by",
+        "transferred_on",
+      ],
+    },
+  },
+  "gestion.cod_payout_lines": { t: ["INSERT", "SELECT"] },
+  "gestion.cod_payout_deductions": { t: ["INSERT", "SELECT"] },
+  // the freight and the COD the drivers collected and when the till counted them (read only), and the audit trail (insert only)
   "gestion.cash_entries": {
     c: {
       SELECT: [
         "collected_at",
         "collected_millimes",
         "driver_id",
+        "expected_millimes",
         "id",
         "kind",
         "order_id",
+        "parcel_id",
         "session_id",
       ],
     },
   },
+  "gestion.cash_sessions": { c: { SELECT: ["counted_at", "id"] } },
   "gestion.audit_events": {
     c: { INSERT: ["action", "actor_id", "actor_role", "details", "entity", "entity_id"] },
   },

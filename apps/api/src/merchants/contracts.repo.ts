@@ -36,7 +36,7 @@ export const contractErrorOf = (error: unknown): ApiError | undefined => {
 
 const iso = (v: unknown): string | null => (v == null ? null : new Date(v as string).toISOString());
 
-const COLUMNS = sql`k.id, k.company_id, co.legal_name as company_name, k.status, k.credit_limit_millimes, k.payment_terms_days, k.cod_cycle,
+const COLUMNS = sql`k.id, k.company_id, co.legal_name as company_name, k.status, k.credit_limit_millimes, k.payment_terms_days, k.cod_cycle, k.cod_offsets_overdue,
   k.created_by, k.created_at, k.approved_by, k.approved_at, k.ended_at,
   to_char(k.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as created_cursor`;
 const FROM = sql`core.contracts k join core.companies co on co.id = k.company_id`;
@@ -49,6 +49,7 @@ const contract = (r: Raw): ContractOut => ({
   credit_limit_millimes: Number(r.credit_limit_millimes),
   payment_terms_days: Number(r.payment_terms_days),
   cod_cycle: r.cod_cycle as ContractOut["cod_cycle"],
+  cod_offsets_overdue: r.cod_offsets_overdue as boolean,
   created_by: r.created_by as string,
   created_at: iso(r.created_at)!,
   approved_by: (r.approved_by as string | null) ?? null,
@@ -107,7 +108,7 @@ export class ContractsRepo implements ContractsPort {
     return this.step(actor, (tx) =>
       tx.execute(
         sql`select core.create_contract(${body.company_id}::uuid, ${body.credit_limit_millimes}::bigint, ${body.payment_terms_days}::integer,
-                                        ${body.cod_cycle}, ${at.toISOString()}::timestamptz) as id`,
+                                        ${body.cod_cycle}, ${body.cod_offsets_overdue ?? false}::boolean, ${at.toISOString()}::timestamptz) as id`,
       ),
     );
   }

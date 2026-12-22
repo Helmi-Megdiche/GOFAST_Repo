@@ -37,7 +37,7 @@ export type DocumentModel = {
 export type PaymentRow = {
   /** A day in Africa/Tunis, `YYYY-MM-DD`. */
   paid_on: string;
-  method: "cash" | "transfer" | "check";
+  method: "cash" | "transfer" | "check" | "codOffset";
   reference: string | null;
   amount_millimes: number;
   canceled_at: Date | string | null;

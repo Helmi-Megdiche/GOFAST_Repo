@@ -280,8 +280,13 @@ export const ROWS: Row[] = [
   {
     id: "DR30",
     letters: { Dir: "V", Ops: "V", Cpt: "G", Adm: "V" },
-    operations: [],
-    blockedBy: `COD payouts: ${BO}`,
+    // MER4: the accountant ("G") prepares and records the transfer.
+    operations: [
+      read("listCodPayouts"),
+      read("getCodPayout"),
+      write("createCodPayout"),
+      write("transferCodPayout"),
+    ],
   },
   {
     id: "DR31",
@@ -379,8 +384,7 @@ export const ROWS: Row[] = [
   {
     id: "EX11",
     letters: { Commerçant: "M" },
-    operations: [],
-    blockedBy: "COD statement routes (#40)",
+    operations: [read("listCodPayouts"), read("getCodPayout")],
   },
   {
     id: "EX12",
