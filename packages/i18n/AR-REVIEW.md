@@ -585,6 +585,44 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.dispatch.filters.zoneAll` | كل المناطق | Toutes les zones | [ ] |
 | `backoffice.dispatch.filters.zoneOther` | المنطقة المحددة | Zone du filtre | [ ] |
 | `backoffice.dispatch.loading` | جارٍ تحميل التوزيع… | Chargement du dispatch… | [ ] |
+| `backoffice.dispatch.map.age.hours` | الموقع منذ <n>{hours}</n> س <n>{minutes}</n> د | Position il y a <n>{hours}</n> h <n>{minutes}</n> min | [ ] |
+| `backoffice.dispatch.map.age.lostHours` | فُقد الموقع، آخر ظهور منذ <n>{hours}</n> س <n>{minutes}</n> د | Position perdue, vue il y a <n>{hours}</n> h <n>{minutes}</n> min | [ ] |
+| `backoffice.dispatch.map.age.lostMinutes` | فُقد الموقع، آخر ظهور منذ <n>{minutes}</n> د | Position perdue, vue il y a <n>{minutes}</n> min | [ ] |
+| `backoffice.dispatch.map.age.minutes` | الموقع منذ <n>{minutes}</n> د | Position il y a <n>{minutes}</n> min | [ ] |
+| `backoffice.dispatch.map.age.none` | لا موقع بعد | Pas encore de position | [ ] |
+| `backoffice.dispatch.map.age.now` | الموقع الآن | Position à l'instant | [ ] |
+| `backoffice.dispatch.map.counts` | في مهمة: <n>{onRun}</n> · في الخدمة: <n>{onDuty}</n> | <n>{onRun}</n> en course · <n>{onDuty}</n> en service | [ ] |
+| `backoffice.dispatch.map.delivery` | نقطة التسليم | Point de livraison | [ ] |
+| `backoffice.dispatch.map.driver.close` | إغلاق | Fermer | [ ] |
+| `backoffice.dispatch.map.driver.deliveryKind` | تسليم | Livraison | [ ] |
+| `backoffice.dispatch.map.driver.label` | السائق المحدد | Livreur choisi | [ ] |
+| `backoffice.dispatch.map.driver.noRide` | لا توجد مهمة جارية. | Aucune course en cours. | [ ] |
+| `backoffice.dispatch.map.driver.order` | عرض الطلب | Voir la commande | [ ] |
+| `backoffice.dispatch.map.driver.orderAria` | عرض الطلب {code} | Voir la commande {code} | [ ] |
+| `backoffice.dispatch.map.driver.pickupKind` | استلام | Collecte | [ ] |
+| `backoffice.dispatch.map.driver.rides` | المهام الجارية | Courses en cours | [ ] |
+| `backoffice.dispatch.map.error` | تعذّر تحميل الخريطة. قائمة الانتظار ما زالت تعمل. | Impossible de charger la carte. La file reste utilisable. | [ ] |
+| `backoffice.dispatch.map.fit` | عرض الكل | Tout voir | [ ] |
+| `backoffice.dispatch.map.help` | استعمل الأسهم لتحريك الخريطة، وزائد وناقص للتكبير والتصغير. | Flèches pour déplacer la carte, plus et moins pour zoomer. | [ ] |
+| `backoffice.dispatch.map.label` | خريطة السائقين والمهام | Carte des livreurs et des courses | [ ] |
+| `backoffice.dispatch.map.legend` | مفتاح الخريطة | Légende | [ ] |
+| `backoffice.dispatch.map.loading` | جارٍ تحميل الخريطة… | Chargement de la carte… | [ ] |
+| `backoffice.dispatch.map.markerAria` | {name}، {state}، {position} | {name}, {state}, {position} | [ ] |
+| `backoffice.dispatch.map.noName` | سائق بدون اسم | Livreur sans nom | [ ] |
+| `backoffice.dispatch.map.noZone` | منطقة غير معروفة | zone inconnue | [ ] |
+| `backoffice.dispatch.map.onDutyEmpty` | لا يوجد سائق في الخدمة. | Aucun livreur en service. | [ ] |
+| `backoffice.dispatch.map.onDutyTitle` | السائقون في الخدمة | Livreurs en service | [ ] |
+| `backoffice.dispatch.map.pickup` | نقطة الاستلام | Point de collecte | [ ] |
+| `backoffice.dispatch.map.retry` | إعادة تحميل الخريطة | Recharger la carte | [ ] |
+| `backoffice.dispatch.map.states.free` | متاح | Libre | [ ] |
+| `backoffice.dispatch.map.states.lost` | فُقد الموقع | Position perdue | [ ] |
+| `backoffice.dispatch.map.states.offered` | عرض في الانتظار | Offre en attente | [ ] |
+| `backoffice.dispatch.map.states.onRun` | في مهمة | En course | [ ] |
+| `backoffice.dispatch.map.title` | الخريطة | Carte | [ ] |
+| `backoffice.dispatch.map.zonesError` | خلفية الخريطة غير متاحة. | Fond de carte indisponible. | [ ] |
+| `backoffice.dispatch.map.zonesRetry` | إعادة تحميل الخلفية | Recharger le fond | [ ] |
+| `backoffice.dispatch.map.zoomIn` | تكبير | Zoomer | [ ] |
+| `backoffice.dispatch.map.zoomOut` | تصغير | Dézoomer | [ ] |
 | `backoffice.dispatch.queue.alert` | بلغ حدّ الرفض | Seuil de refus atteint | [ ] |
 | `backoffice.dispatch.queue.bulky` | كبير الحجم | Volumineux | [ ] |
 | `backoffice.dispatch.queue.caption` | الطلبات التي تنتظر سائقًا | Commandes en attente d'un livreur | [ ] |
