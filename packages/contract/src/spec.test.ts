@@ -4188,6 +4188,63 @@ describe("ADM3: the ceilings, rates and thresholds by request and approval (DR34
   });
 });
 
+describe("BOR2: claims for staff (BO-12, R804)", () => {
+  const op = (id: string) => operations.find((o) => o.id === id)!.op;
+  const HANDLE = ["admin", "agent", "customer_service", "operations"];
+
+  it("DR21: seven roles read, four handle, the three that manage write the templates", () => {
+    const roles = (id: string) => [...(op(id)["x-roles"] as string[])].sort();
+    for (const id of ["listTicketQueue", "getStaffTicket"])
+      expect(roles(id), id).toEqual([...HANDLE, "accountant", "logistics", "management"].sort());
+    for (const id of ["updateTicket", "listTicketAssignees", "listTicketTemplates"])
+      expect(roles(id), id).toEqual(HANDLE);
+    for (const id of ["createTicketTemplate", "updateTicketTemplate"])
+      expect(roles(id), id).toEqual(["admin", "customer_service", "operations"]);
+  });
+
+  it("T30: no operation a customer may call reaches a schema that holds internal notes or staff names", () => {
+    const reached = (node: unknown, seen = new Set<string>()): Set<string> => {
+      if (Array.isArray(node)) node.forEach((n) => reached(n, seen));
+      else if (node && typeof node === "object")
+        for (const [key, value] of Object.entries(node as Json)) {
+          if (key !== "$ref" || typeof value !== "string") reached(value, seen);
+          else if (value.startsWith("#/components/schemas/") && !seen.has(refName(value))) {
+            seen.add(refName(value));
+            reached(schemas[refName(value)], seen);
+          }
+        }
+      return seen;
+    };
+    const staffOnly = ["StaffTicket", "StaffTicketMessage", "TicketQueueItem", "TicketStaffRef"];
+    expect([...reached(op("getStaffTicket").responses)]).toContain("StaffTicketMessage");
+    for (const { id, op: o } of operations) {
+      if (!(o["x-roles"] as string[]).some((r) => ["individual", "merchant"].includes(r))) continue;
+      const names = reached(o.responses);
+      expect(
+        staffOnly.filter((n) => names.has(n)),
+        id,
+      ).toEqual([]);
+    }
+  });
+
+  it("R802: an order with no declared value is null, never 0, in the queue and in the claim", () => {
+    for (const name of ["TicketQueueItem", "StaffTicketOrder"]) {
+      const field = ((schemas[name] as Json).properties as Json).declared_value_millimes as Json;
+      expect(field.oneOf, name).toEqual([{ $ref: "#/components/schemas/Money" }, { type: "null" }]);
+    }
+  });
+
+  it("an update names at least one field and nothing else than the four", () => {
+    expect(schemas.TicketUpdate).toMatchObject({ minProperties: 1, additionalProperties: false });
+    expect(Object.keys((schemas.TicketUpdate as Json).properties as Json).sort()).toEqual([
+      "assignee_id",
+      "category",
+      "priority",
+      "state",
+    ]);
+  });
+});
+
 describe("ADM5: the staff accounts, their roles and the invitation (DR33, DR34, CC3)", () => {
   const op = (id: string) => operations.find((o) => o.id === id)!.op;
   const valid = (name: string, body: unknown) => {

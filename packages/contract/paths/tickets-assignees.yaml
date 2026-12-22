@@ -1,0 +1,21 @@
+get:
+  operationId: listTicketAssignees
+  summary: The staff a claim can be given to
+  description: >-
+    BOR2 (BO-12). Addition to the cahier. The active accounts of the roles that handle claims (Agent, Opérations, Service client, Admin), by
+    name. An agent reads it too, but can only take a claim for themself (`updateTicket`).
+  tags: [claims]
+  x-roles: [operations, agent, customer_service, admin]
+  x-replay: none
+  x-cahier: addition
+  responses:
+    "200":
+      description: The staff, by name.
+      content:
+        application/json:
+          schema:
+            type: array
+            items: { $ref: "../schemas/claim-staff.yaml#/TicketAssignee" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }
