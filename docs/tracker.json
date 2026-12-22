@@ -784,11 +784,13 @@
    ]
   },
   {
-   "id": "MER10",
+   "id": "ADM9",
    "group": "merchants",
    "title": "Back office: check and issue the monthly invoices",
    "state": "done",
-   "prs": []
+   "prs": [
+    394
+   ]
   },
   {
    "id": "SEO2",
