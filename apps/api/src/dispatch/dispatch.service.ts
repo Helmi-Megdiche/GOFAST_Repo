@@ -1,5 +1,6 @@
 import type { components } from "@fastgo/contract";
 import {
+  assignableLeg,
   checkLossValidation,
   checkOrderMove,
   checkOrderSlots,
@@ -60,8 +61,10 @@ export type LockedAssign = {
   driverEligible: boolean;
   /** R302: why this driver cannot take this order now (contract `DispatchDriverReason` codes, in the contract's order); empty when none. */
   driverReasons: string[];
-  /** The active pickup mission of the order (proposed, accepted or arrived, not ended), if any. */
+  /** The active mission of the order, pickup or delivery (proposed, accepted or arrived, not ended), if any. */
   activeMission: { id: string; status: MissionStatus } | null;
+  /** The parcels of the order, for the leg (assignableLeg). */
+  parcels: { status: ParcelStatus; attempts: number }[];
 };
 /** `core.lock_mission`: the mission and the state of its order, under the lock. */
 export type LockedMission = {
@@ -164,7 +167,7 @@ export interface DispatchPort {
     decide: (f: LockedLoss) => ValidateDecision,
     now: () => Date,
   ): Promise<LossDeclarationOut>;
-  /** R4: lock the order, decide, write one `proposed` pickup mission. */
+  /** R4, R501: lock the order, decide, write one mission of the leg that waits. */
   assignMission(
     actor: Actor,
     orderId: string,
@@ -345,9 +348,8 @@ export class DispatchService {
       body.driver_id,
       (f) => {
         if (f.activeMission) throw conflict("order", "alreadyAssigned");
-        // The order goes `assigned` when the driver accepts: assignable is what ORDER_NEXT allows to move there (one rule source).
-        if (!("ok" in checkOrderMove(f.orderStatus, "assigned")))
-          throw conflict("order", "notAssignable");
+        // R301, R501, R503: a pickup to make, or a delivery that waits (the database decides the same leg again under the locks).
+        if (!assignableLeg(f.orderStatus, f.parcels)) throw conflict("order", "notAssignable");
         if (!f.driverEligible)
           throw new ApiError("RULE_REFUSED", [{ name: "driver_id", reason: "notADriver" }]);
         // R305: `positionLost` and `callOnly` refuse the app only; a phone assignment (the dispatcher calls the driver) goes past them.

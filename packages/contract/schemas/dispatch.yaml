@@ -94,8 +94,8 @@ AssignmentVia:
 AssignmentCreate:
   type: object
   description: >-
-    DR08, BO-07. Offers the pickup of an order to a driver, or records that a driver accepted it by phone. The order must be `confirmed` with
-    no active pickup mission (R301). With `via: app` the driver must be offered the mission in the app. The driver is checked against R302
+    DR08, BO-07. Offers an order to a driver, or records that a driver accepted it by phone. The server knows the leg from the order: the pickup
+    of a `confirmed` order with no active pickup mission (R301), or the delivery of the parcels that wait (R501, R503, `DispatchQueueItem.leg`). With `via: app` the driver must be offered the mission in the app. The driver is checked against R302
     to R305 (see the 422 reasons of the route, the codes of `DispatchDriverReason`).
   required: [order_id, driver_id]
   additionalProperties: false
@@ -116,17 +116,17 @@ AssignmentCreate:
 Assignment:
   type: object
   description: >-
-    A pickup mission given to a driver. `proposed` until the driver answers (driver app) when `via` is `app`; `accepted` at once when `via`
+    A mission given to a driver: the pickup, or the delivery of parcels that wait (see `DispatchQueueItem.leg`). `proposed` until the driver answers (driver app) when `via` is `app`; `accepted` at once when `via`
     is `phone`. R303: while `proposed`, the offer ends at `expires_at`, the delay of the existing admin setting G-32 (120 s provisional,
     empty = no limit, in which case `expires_at` is null). When it ends with no answer the mission becomes `expired` and the worker offers
-    the pickup to the next eligible driver of `GET /v1/dispatch/drivers`.
+    it to the next eligible driver of `GET /v1/dispatch/drivers`.
   required: [mission_id, order_id, driver_id, kind, status]
   additionalProperties: false
   properties:
     mission_id: { type: string, format: uuid }
     order_id: { type: string, format: uuid }
     driver_id: { type: string, format: uuid }
-    kind: { type: string, enum: [pickup] }
+    kind: { $ref: "common.yaml#/MissionKind" }
     status: { type: string, enum: [proposed, accepted] }
     via:
       description: >-
@@ -187,9 +187,14 @@ OrderRescheduled:
 DispatchQueueItem:
   type: object
   description: >-
-    BO-06. An order waiting for a pickup driver: `confirmed`, with no active pickup mission (R301: nothing else can be assigned).
+    BO-06. An order waiting for a driver. `leg: pickup`: `confirmed`, with no active pickup mission (R301). `leg: delivery` (R501, R503): the
+    order is picked up or in transit, no delivery mission is active, and at least one parcel can leave: `at_depot` with an attempt left, or
+    still `taken` because the driver of the pickup refused the delivery. For a delivery, `parcel_count`, `cod_total_millimes` and `bulky`
+    cover the parcels that can leave, not the whole order.
   required:
     - order_id
+    - leg
+    - delivery_slot
     - tracking_number
     - service
     - pickup_slot
@@ -207,7 +212,13 @@ DispatchQueueItem:
     order_id: { $ref: "common.yaml#/ResourceId" }
     tracking_number: { $ref: "common.yaml#/TrackingNumber" }
     service: { $ref: "common.yaml#/ServiceCode" }
+    leg: { $ref: "common.yaml#/MissionKind" }
     pickup_slot: { $ref: "common.yaml#/TimeWindow" }
+    delivery_slot:
+      description: >-
+        R503. The window the recipient picked after the last failed delivery (the earliest one when several parcels wait). Null for a pickup and
+        when the recipient picked none.
+      oneOf: [{ $ref: "common.yaml#/TimeWindow" }, { type: "null" }]
     departure: { $ref: "quote.yaml#/QuoteZone" }
     arrival: { $ref: "quote.yaml#/QuoteZone" }
     parcel_count: { type: integer, minimum: 1 }
@@ -221,14 +232,15 @@ DispatchQueueItem:
       description: True when any parcel of the order is of type `large` (the dispatcher sees it before choosing a vehicle).
     waiting_since:
       description: >-
-        When the order became `confirmed` (the time of its `confirmed` event). The web shows "waiting more than N min" against an admin
+        When the order became `confirmed` (the time of its `confirmed` event); for a delivery, when its parcels came to wait (the latest arrival at
+        the depot, or the end of the refused or expired offer). The web shows "waiting more than N min" against an admin
         setting; no value of N is in the contract.
       $ref: "common.yaml#/UtcTimestamp"
     refusals:
       type: integer
       minimum: 0
       description: >-
-        How many missions on this order ended `refused` or `expired` (R303). The alert to the logistics manager after repeated refusals is
+        How many missions of this leg ended `refused` or `expired` (R303); for a delivery, since the last delivery that took place. The alert to the logistics manager after repeated refusals is
         sent by the server (G-39, see `DispatchQueue.refusals_alert_after`).
 DispatchQueueCounts:
   type: object
@@ -278,7 +290,7 @@ DispatchDriverReason:
     is more recent than that. Blocking: `offDuty` (not on duty); `notAvailable` (on duty, but neither a request nor a position within
     `driver_presence_seconds`); `positionLost` (R305, only when `device_platform` is `ios`: on duty and no recent position, the app is not open, whether or not requests continue, and given alongside `notAvailable` when the request is stale too, `reasons` being an array); `callOnly` (no device session able to receive an offer: no enrolled phone, or the driver's phone most recently seen did not have
     the live channel `/v1/live` open within `driver_presence_seconds`, LIVE3, provisional; see live.md); `zoneNotCovered`, `insuranceExpired`, `inspectionExpired`
-    (R302); `cashCeiling`, `cashNotRemitted` (R304, only for a pickup order whose payment is `cashPickup`; reported once cash sessions
+    (R302; the zone is the pickup délégation for a pickup, the délégation of the recipient for a delivery); `cashCeiling`, `cashNotRemitted` (R304, only for a mission that collects cash: a pickup paid `cashPickup`, a delivery with COD or `cashDelivery`; reported once cash sessions
     exist). `positionLost` and `callOnly` refuse `via: app` only: `via: phone` is allowed (BO-07, the dispatcher calls the driver). Every other
     blocking reason refuses both ways. An Android driver with a recent request but no recent position is available, not `positionLost`
     (background positions of Android are tested in T13). A blocking reason on assignment is the same code in the 422 `fields` (callOnly 422

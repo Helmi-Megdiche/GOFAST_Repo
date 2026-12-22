@@ -8,9 +8,12 @@ import {
   DRV_OK,
   ITEM_1,
   ITEM_2,
+  ITEM_AGAIN,
+  ITEM_AGAIN_FREE,
   ORD_1,
   ORD_2,
   Z_BARDO,
+  Z_MARSA,
   assignment,
   conflict,
   queue,
@@ -213,6 +216,69 @@ test("R305 callOnly and positionLost show Call and the phone assignment, no offe
   const ok = card(page, "Sami T.");
   await expect(ok.getByRole("button", { name: /Proposer/ })).toBeVisible();
   await expect(ok.getByRole("link")).toHaveCount(0);
+});
+
+for (const locale of LOCALES.filter((l) => l.code !== "en")) {
+  for (const viewport of VIEWPORTS) {
+    test(`T12 R503 #437 A06 a delivery to make again, in ${locale.code} at ${viewport.width}px: badge, recipient's window, assignment`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      const t = messages[locale.code].backoffice.dispatch;
+      const api = await setup(page, {
+        queue: { status: 200, body: queue([ITEM_AGAIN, ITEM_AGAIN_FREE, ITEM_1]) },
+        assign: { status: 201, body: assignment(DRV_OK, "phone", "delivery", ITEM_AGAIN.order_id) },
+      });
+      await page.goto(`/${locale.code}/dispatch`);
+      const row = (code: string) => page.getByRole("row").filter({ hasText: code });
+      const withWindow = row(ITEM_AGAIN.tracking_number);
+      await expect(withWindow).toContainText(t.queue.deliveryAgain);
+      // 13:00 to 15:00 UTC is 14 h to 16 h in Tunis; the pickup window (09 h) of the order is not shown.
+      await expect(withWindow).toContainText(/14(\sh\s|:)00.*16(\sh\s|:)00/);
+      await expect(withWindow).not.toContainText(/0?9(\sh\s|:)00/);
+      await expect(row(ITEM_AGAIN_FREE.tracking_number)).toContainText(t.queue.noSlot);
+      await expect(row(ITEM_1.tracking_number)).not.toContainText(t.queue.deliveryAgain);
+      await expect(row(ITEM_1.tracking_number)).toContainText(/0?9(\sh\s|:)00/);
+      // The zone of a delivery, the one the filter is on, is the recipient's.
+      await expect(page.locator(`option[value="${Z_MARSA}"]`)).toHaveText("La Marsa");
+      await checkPage(page, locale);
+
+      await withWindow.getByRole("button").click();
+      await page
+        .getByRole("button", { name: t.drivers.phoneAria.replace("{name}", "Sami T.") })
+        .click();
+      const panel = page.getByRole("region", { name: t.confirm.titlePhone });
+      // The sentence of the delivery, from the text before the name and the code to its end.
+      await expect(panel).toContainText(t.confirm.textPhoneDelivery.split("</code>")[1]!.trim());
+      await checkPage(page, locale);
+      await panel.getByRole("button", { name: t.confirm.confirm, exact: true }).click();
+      await expect(notice(page)).toContainText(
+        t.result.assignedDelivery.replace("{name}", "Sami T."),
+      );
+      expect(posts(api)[0]?.body).toEqual({
+        order_id: ITEM_AGAIN.order_id,
+        driver_id: DRV_OK,
+        via: "phone",
+      });
+      expect(api.unexpected).toEqual([]);
+    });
+  }
+}
+
+test("R501 R503 #437 the offer of a delivery and its refusal speak of the delivery", async ({
+  page,
+}) => {
+  await setup(page, {
+    queue: { status: 200, body: queue([ITEM_AGAIN]) },
+    assign: refused("zoneNotCovered"),
+  });
+  await open(page, `/fr/dispatch?order=${ITEM_AGAIN.order_id}`);
+  await page.getByRole("button", { name: "Proposer à Sami T." }).click();
+  await expect(page.getByRole("region", { name: "Confirmer l'offre" })).toContainText(
+    "Proposer la livraison de la commande",
+  );
+  await page.getByRole("button", { name: "Confirmer" }).click();
+  await expect(notice(page)).toContainText(fr.refusals.zoneNotCoveredDelivery);
 });
 
 test("BO-06 DR08 offer through the app: a confirm step first, then POST via app, the notice has the focus, the queue is read again", async ({

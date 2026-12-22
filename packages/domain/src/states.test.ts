@@ -24,6 +24,7 @@ import {
   type MissionStatus,
   type OrderStatus,
   type ParcelStatus,
+  assignableLeg,
 } from "./states";
 import { DELIVERY_ATTEMPTS_MAX } from "./order/constants";
 
@@ -727,5 +728,38 @@ describe("R4 B1 DR08: staff unassign a pickup mission (RV-04)", () => {
     ).toMatchObject({
       refused: "illegalTransition",
     });
+  });
+});
+
+describe("R301 R501 R503 assignableLeg: what staff can give a driver now", () => {
+  const p = (status: ParcelStatus, attempts = 0) => ({ status, attempts });
+
+  it("R301 a confirmed order: its pickup", () => {
+    expect(assignableLeg("confirmed", [p("to_collect")])).toBe("pickup");
+  });
+
+  it("R501 R503 a picked up or in transit order with a ready parcel: its delivery", () => {
+    expect(assignableLeg("picked_up", [p("taken")])).toBe("delivery");
+    expect(assignableLeg("in_transit", [p("handed_over"), p("at_depot", 1)])).toBe("delivery");
+  });
+
+  it("R501 a parcel at the depot with no attempt left, or in another state, is not ready", () => {
+    expect(assignableLeg("in_transit", [p("at_depot", DELIVERY_ATTEMPTS_MAX)])).toBeNull();
+    for (const status of ["in_transit", "delivery_failed", "returning", "lost"] as const)
+      expect(assignableLeg("in_transit", [p(status)])).toBeNull();
+  });
+
+  it("H4 a final order stays final, even with a parcel found again; other states have no leg", () => {
+    for (const status of [
+      "received",
+      "assigned",
+      "pickup_failed",
+      "delivered",
+      "partially_delivered",
+      "returned",
+      "lost",
+      "canceled",
+    ] as const)
+      expect(assignableLeg(status, [p("at_depot")])).toBeNull();
   });
 });

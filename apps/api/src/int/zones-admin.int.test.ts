@@ -57,7 +57,7 @@ beforeAll(async () => {
     auth,
     zonesOptions({ db, now }),
     pricingOptions({ ...deps, limitPerMinute: 10_000 }),
-    dispatchOptions({ db, now }),
+    dispatchOptions({ authSecret: "s".repeat(40), db, now }),
   );
   app = await createApp(
     { trustProxy: false },

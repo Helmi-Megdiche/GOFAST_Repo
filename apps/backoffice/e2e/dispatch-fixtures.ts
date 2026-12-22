@@ -17,11 +17,15 @@ const zone = (id: string, name: string) => ({ zone_id: id, zone_name: name });
 export const Z_LAC = "7a1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0b01";
 export const Z_BARDO = "7a1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0b02";
 
+export const Z_MARSA = "7a1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0b03";
+
 export const ITEM_1: Item = {
   order_id: ORD_1,
   tracking_number: "FG-7K4M-2QXP",
   service: "express",
+  leg: "pickup",
   pickup_slot: { start_at: "2026-12-14T08:00:00Z", end_at: "2026-12-14T10:00:00Z" },
+  delivery_slot: null,
   departure: zone(Z_LAC, "Lac 2"),
   arrival: zone(Z_BARDO, "Bardo"),
   parcel_count: 2,
@@ -53,6 +57,24 @@ export const queue = (items: Item[] = [ITEM_1, ITEM_2], over: Partial<Queue> = {
   refusals_alert_after: 3,
   ...over,
 });
+
+// R501 R503: deliveries to make again, one with the window of the recipient, one without.
+export const ITEM_AGAIN: Item = {
+  ...ITEM_2,
+  order_id: "6f1d7c1e-0a52-4c0e-9b6a-1c1a1f5b1003",
+  tracking_number: "FG-5HRC-4MVD",
+  leg: "delivery",
+  delivery_slot: { start_at: "2026-12-15T13:00:00Z", end_at: "2026-12-15T15:00:00Z" },
+  departure: zone(Z_BARDO, "Bardo"),
+  arrival: zone(Z_MARSA, "La Marsa"),
+  cod_total_millimes: 32000,
+};
+export const ITEM_AGAIN_FREE: Item = {
+  ...ITEM_AGAIN,
+  order_id: "6f1d7c1e-0a52-4c0e-9b6a-1c1a1f5b1004",
+  tracking_number: "FG-8QTB-6NKE",
+  delivery_slot: null,
+};
 
 const driver = (
   over: Partial<Driver> & { driver_id: string; name: string; phone: string },
@@ -102,11 +124,16 @@ export const D_OFF = driver({
 });
 export const DRIVERS = { items: [D_OK, D_CALL, D_LOST, D_OFF] };
 
-export const assignment = (driver_id: string, via: "app" | "phone") => ({
+export const assignment = (
+  driver_id: string,
+  via: "app" | "phone",
+  kind: components["schemas"]["Assignment"]["kind"] = "pickup",
+  order_id: string = ORD_1,
+) => ({
   mission_id: "4f1d7c1e-0a52-4c0e-9b6a-1c1a1f5b3001",
-  order_id: ORD_1,
+  order_id,
   driver_id,
-  kind: "pickup" as const,
+  kind,
   status: via === "app" ? ("proposed" as const) : ("accepted" as const),
   via,
   expires_at: null,

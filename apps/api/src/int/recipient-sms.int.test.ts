@@ -515,6 +515,8 @@ describe("SUI-04 R501 T12 the recipient hears each moment once, through the real
       ).id as string;
       expect((await env.accept(d, m2)).statusCode).toBe(200);
       expect([await count("sms.departure"), await count("sms.failed")]).toEqual([2, 1]);
+      // the retry removed the codes of the first leg: the second departure made new ones (R401, #437)
+      for (const p of m1.parcels) await env.setCode(p, "4821");
       env.clock.now += 30 * 60_000;
       expect((await env.event(d, m2, { type: "arrived" })).statusCode).toBe(200);
       for (const p of m1.parcels)

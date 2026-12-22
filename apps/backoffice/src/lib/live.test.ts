@@ -31,6 +31,13 @@ describe("alert kinds", () => {
     expect(parseAlert({ ...waiting })).toEqual(waiting);
     expect(alertTarget(waiting, "agent")).toEqual({ kind: "order", path: `/commandes/${ID}` });
   });
+
+  it("R501 reads an attemptsExhausted alert and leads to its order", () => {
+    expect(ALERT_KINDS).toContain("attemptsExhausted");
+    const failed = alert({ kind: "attemptsExhausted", rule: "R501", recipient_role: "agent" });
+    expect(parseAlert({ ...failed })).toEqual(failed);
+    expect(alertTarget(failed, "agent")).toEqual({ kind: "order", path: `/commandes/${ID}` });
+  });
 });
 
 describe("liveUrl", () => {

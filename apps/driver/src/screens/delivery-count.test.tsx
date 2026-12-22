@@ -171,25 +171,25 @@ describe("offline wrongs are counted once (R401, R402)", () => {
     server.offline = true;
     await type("1111");
     await type("2222");
-    expect(mem().wrongCount(PARCEL)).toBe(2);
+    expect(mem().wrongCount("m1", PARCEL)).toBe(2);
     server.offline = false;
     await type("3333");
     // The server counted the two offline wrongs and the online one.
     expect(server.count).toBe(3);
-    expect(mem().wrongCount(PARCEL)).toBe(0);
+    expect(mem().wrongCount("m1", PARCEL)).toBe(0);
     await type("4821");
     expect(server.sent).toEqual([2, 0]);
     expect(server.gated).toBe(false);
-    expect(mem().parcelState(PARCEL)).toBe("handedOver");
+    expect(mem().parcelState("m1", PARCEL)).toBe("handedOver");
   });
 
   it("T16 offline wrongs added while an event is in flight stay after its answer", async () => {
     server.offline = true;
     await type("1111");
     server.offline = false;
-    act(() => void mem().addWrong(PARCEL));
-    expect(mem().wrongCount(PARCEL)).toBe(2);
-    act(() => mem().reported(PARCEL, 1));
-    expect(mem().wrongCount(PARCEL)).toBe(1);
+    act(() => void mem().addWrong("m1", PARCEL));
+    expect(mem().wrongCount("m1", PARCEL)).toBe(2);
+    act(() => mem().reported("m1", PARCEL, 1));
+    expect(mem().wrongCount("m1", PARCEL)).toBe(1);
   });
 });

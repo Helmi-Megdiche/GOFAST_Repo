@@ -241,6 +241,23 @@ export function checkStaffParcelMove(
 }
 
 /**
+ * R301, R501, R503: what staff can give a driver for this order, or null. The pickup of a `confirmed` order; the delivery of a picked up
+ * order with a parcel that can leave: `taken` (its delivery offer was refused), or `at_depot` with an attempt left. A final order stays
+ * final (H4). Whether a mission of that leg is already active is the caller's check.
+ */
+export function assignableLeg(
+  orderStatus: OrderStatus,
+  parcels: readonly { status: ParcelStatus; attempts: number }[],
+): "pickup" | "delivery" | null {
+  if (orderStatus === "confirmed") return "pickup";
+  if (orderStatus !== "picked_up" && orderStatus !== "in_transit") return null;
+  const ready = parcels.some(
+    (p) => p.status === "taken" || (p.status === "at_depot" && p.attempts < DELIVERY_ATTEMPTS_MAX),
+  );
+  return ready ? "delivery" : null;
+}
+
+/**
  * R4, DR08: staff take back a proposal. Only a pickup mission that is `proposed` and has not ended; it finishes `withdrawn`.
  * An `accepted` or `arrived` mission is not a proposal: it goes through the order change (checkUnassign).
  */

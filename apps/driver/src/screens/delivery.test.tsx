@@ -147,7 +147,7 @@ describe("delivery code screen (R402, T15, T16)", () => {
     expect(delivery.addWrong).toHaveBeenCalledTimes(2);
     expect(host.textContent).toContain(t.code.locked);
     expect(host.querySelector<HTMLInputElement>("input")!.disabled).toBe(true);
-    expect(delivery.lock).toHaveBeenCalledWith(PARCEL);
+    expect(delivery.lock).toHaveBeenCalledWith("m1", PARCEL);
   });
 
   it("T16 offline: the event carries the unreported wrongs frozen at its creation, and the server's answer takes them off", async () => {
@@ -157,7 +157,7 @@ describe("delivery code screen (R402, T15, T16)", () => {
     expect(port.submitProof.mock.calls[0]![2]).toMatchObject({
       proof: { offlineFailedAttempts: 1 },
     });
-    expect(delivery.reported).toHaveBeenCalledWith(PARCEL, 1);
+    expect(delivery.reported).toHaveBeenCalledWith("m1", PARCEL, 1);
   });
 
   it("T16 offline: a send that got no answer keeps the wrongs (nothing is taken off)", async () => {

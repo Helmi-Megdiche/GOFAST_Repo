@@ -1841,6 +1841,8 @@ describe("GH-223 P1b dispatch queue, driver suggestions, driver profile, phone a
     expect(Object.keys(props("DispatchQueueItem")).sort()).toEqual(
       [
         "order_id",
+        "leg",
+        "delivery_slot",
         "tracking_number",
         "service",
         "pickup_slot",
@@ -3409,6 +3411,7 @@ describe("LIVE2: the events of the back office on /v1/live (BO-05, BO-06, R303, 
       ["ttnDown", "R604", "accountant"],
       ["ttnRejected", "R604", "accountant"],
       ["confirmationWaiting", "R210", "agent"],
+      ["attemptsExhausted", "R501", "agent"],
     ];
     expect(pairs.map((p) => p[0]).sort()).toEqual(
       [...(schemas.StaffAlertKind?.enum as string[])].sort(),

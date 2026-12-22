@@ -62,7 +62,7 @@ beforeAll(async () => {
   const merged = mergeOptions(
     auth,
     driverOptions(deps),
-    dispatchOptions({ db, now: () => new Date(clock.now) }),
+    dispatchOptions({ authSecret: "s".repeat(40), db, now: () => new Date(clock.now) }),
   );
   app = await createApp(
     { trustProxy: false },

@@ -203,7 +203,7 @@
   "BO-09": {
    "state": "partial",
    "name": "Incidents, new tries and returns",
-   "note": "Failed pickups with their travel fee (BOR5) and failed deliveries done; full returns screen not built"
+   "note": "Failed pickups with their travel fee (BOR5), failed deliveries and the second try given to a driver (#437) done; full returns screen not built"
   },
   "BO-10": {
    "state": "partial",
@@ -894,6 +894,20 @@
    "title": "Fee of an impossible pickup, and all fees applied as announced",
    "state": "done",
    "prs": [429, 433]
+  },
+  {
+   "id": "FIX2",
+   "group": "borest",
+   "title": "A validated loss ends the driver's delivery mission",
+   "state": "done",
+   "prs": [442]
+  },
+  {
+   "id": "FIX3",
+   "group": "borest",
+   "title": "Second delivery attempt given to a driver, on the dispatch screen",
+   "state": "done",
+   "prs": [442]
   },
   {
    "id": "BOR6",

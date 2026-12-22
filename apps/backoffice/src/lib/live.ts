@@ -38,6 +38,7 @@ export const ALERT_KINDS: readonly StaffAlertKind[] = [
   "ttnDown",
   "ttnRejected",
   "confirmationWaiting",
+  "attemptsExhausted",
 ];
 
 /** The close code of an ended session: sign in again, never retry with the same session. */
