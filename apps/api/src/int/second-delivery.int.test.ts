@@ -554,6 +554,31 @@ describe("R303 R503 T12 offers of a waiting delivery", () => {
     expect(await active(order)).toEqual([]);
   });
 
+  it("R304 #437 a failed parcel that stays behind counts neither against the ceiling nor on the mission, even when it is retried meanwhile", async () => {
+    const ceiling = Number((await env.one("select gestion.cash_ceiling('b2b') as n")).n);
+    const {
+      d,
+      mission: m,
+      order,
+      parcels,
+    } = await arrived(2, { merchant: true, cods: [10_000, ceiling + 1] });
+    await slotted(order);
+    await fail(d, m, parcels);
+    await retry(parcels[0]!);
+    const next = await available();
+    const m2 = ok(await assign(order, next), 201).json().mission_id as string;
+    const leg = async () => {
+      const seen = ok(await get(next, "/v1/missions")).json();
+      const mine = seen.items.find((x: { id: string }) => x.id === m2);
+      return [mine.parcels.count, mine.cash_to_collect_millimes];
+    };
+    expect(await leg()).toEqual([1, 10_000]);
+    ok(await env.accept(next, m2));
+    expect(await leg()).toEqual([1, 10_000]);
+    await retry(parcels[1]!);
+    expect(await leg()).toEqual([1, 10_000]);
+  });
+
   it("T12 R503 the window the recipient picked after the latest failure is the delivery_slot; a stale one is not", async () => {
     const { d, mission: m, order, parcels } = await arrived(1);
     await slotted(order);

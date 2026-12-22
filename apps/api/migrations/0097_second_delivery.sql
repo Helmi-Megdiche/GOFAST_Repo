@@ -202,6 +202,31 @@ $$;
 revoke execute on function core.mission_cash_recorded_elsewhere(uuid, uuid, uuid) from public;
 grant execute on function core.mission_cash_recorded_elsewhere(uuid, uuid, uuid) to fastgo_driver_writer;
 
+-- mission_cash_lines of 0035: an offer no longer counts a parcel in `delivery_failed`. It stays behind until staff retry or return it, so the
+-- driver who takes the other parcels does not collect it (R304 refused him for cash he would never hold).
+create or replace function core.mission_cash_lines(p_mission uuid, p_collected boolean default false)
+  returns table (kind text, parcel_id uuid, amount bigint)
+  language sql stable set search_path = pg_catalog, core, gestion, pg_temp as $$
+  select 'freight'::text, null::uuid, o.total_millimes
+    from core.missions m join core.orders o on o.id = m.order_id
+   where m.id = p_mission and o.total_millimes > 0
+     and not exists (select 1 from gestion.cash_entries e where e.order_id = o.id and e.kind = 'freight')
+     and case when m.kind = 'pickup' then o.payment_mode = 'cashPickup'
+              -- R607: the delivery-leg freight is collected when the first parcel is handed over (B1: a failed delivery collects nothing)
+              else o.payment_mode = 'cashDelivery'
+                   -- the offer needs a parcel still to deliver (nothing left to deliver, nothing to collect)
+                   and exists (select 1 from core.parcels p where p.order_id = o.id
+                                  and case when p_collected then p.status = 'handed_over'
+                                           else p.status not in ('delivery_failed', 'handed_over', 'returning', 'returned', 'lost', 'canceled') end) end
+  union all
+  select 'cod'::text, p.id, p.cod_millimes
+    from core.missions m join core.parcels p on p.order_id = m.order_id
+   where m.id = p_mission and m.kind = 'delivery' and p.cod_millimes > 0
+     and not exists (select 1 from gestion.cash_entries e where e.parcel_id = p.id and e.kind = 'cod')
+     and case when p_collected then p.status = 'handed_over'
+              else p.status not in ('delivery_failed', 'handed_over', 'returning', 'returned', 'lost', 'canceled') end
+$$;
+
 select set_config('role', 'none', true);
 revoke create on schema core, gestion from fastgo_cash_writer;
 
@@ -901,20 +926,20 @@ select set_config('role', 'none', true);
 grant create on schema core to fastgo_driver_writer;
 select set_config('role', 'fastgo_driver_writer', true);
 
--- Is this parcel part of this delivery mission? An offer: the parcels ready to leave. Otherwise every parcel but one whose latest event is
--- before the acceptance (settled on an earlier leg); a parcel with no event is kept. "Before" is read in the history's own order (`seq`, the
--- acceptance is written before the departure): two events of one instant (a phone clock ahead) still sort. The time decides only for a mission
--- with no acceptance event.
+-- Is this parcel part of this delivery mission? An offer: the parcels ready to leave. Otherwise the parcels that were on the road at some moment
+-- since the acceptance: an event into or out of `in_transit` after it. A parcel settled on an earlier leg has none, and neither has one that
+-- staff move meanwhile (a retry, a return); a parcel with no event at all is kept. "After" is read in the history's own order (`seq`, the
+-- acceptance is written before the departure): two events of one instant still sort. The time decides only for a mission with no acceptance event.
 create function core.delivery_leg_parcel(p_order uuid, p_parcel uuid, p_mission uuid, p_mission_status text, p_accepted timestamptz) returns boolean
   language sql stable set search_path = pg_catalog, core, pg_temp as $$
   select case when p_mission_status = 'proposed' then p_parcel in (select core.delivery_ready_parcels(p_order))
               else coalesce((
-                select coalesce(l.seq > a.seq, l.occurred_at >= p_accepted)
-                  from (select e.seq, e.occurred_at from core.status_events e
-                         where e.order_id = p_order and e.subject_type = 'parcel' and e.subject_id = p_parcel order by e.seq desc limit 1) l
-                  left join lateral (select e.seq from core.status_events e
-                         where e.order_id = p_order and e.subject_type = 'mission' and e.subject_id = p_mission and e.to_status = 'accepted'
-                         limit 1) a on true), true) end
+                select bool_or('in_transit' in (e.from_status, e.to_status) and coalesce(e.seq > a.seq, e.occurred_at >= p_accepted))
+                  from core.status_events e
+                  left join lateral (select x.seq from core.status_events x
+                         where x.order_id = p_order and x.subject_type = 'mission' and x.subject_id = p_mission and x.to_status = 'accepted'
+                         limit 1) a on true
+                 where e.order_id = p_order and e.subject_type = 'parcel' and e.subject_id = p_parcel), true) end
 $$;
 revoke execute on function core.delivery_leg_parcel(uuid, uuid, uuid, text, timestamptz) from public;
 
