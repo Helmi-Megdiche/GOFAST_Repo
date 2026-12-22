@@ -3,7 +3,11 @@ import { describe, expect, it } from "vitest";
 import { labelsModel, type LabelOrder } from "./model.ts";
 
 // PRO-06 (P09): what each label says. Fake data only.
-const parcel = (n: number, status = "to_collect", barcode: string | null = `FG-TEST-0001-${n}`) => ({
+const parcel = (
+  n: number,
+  status = "to_collect",
+  barcode: string | null = `FG-TEST-0001-${n}`,
+) => ({
   barcode,
   status,
 });

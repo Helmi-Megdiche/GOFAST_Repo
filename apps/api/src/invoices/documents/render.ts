@@ -2,7 +2,7 @@ import PDFDocument from "pdfkit";
 import QRCode from "qrcode";
 import { PRINT_COLORS } from "@fastgo/ui/print-colors";
 import { canvas, FONTS, open, type Box, type Style } from "../../pdf/canvas.ts";
-import type { DocumentModel, Field, Value } from "./model.ts";
+import type { DocumentModel, Field } from "./model.ts";
 
 // INV7 (ESP-05): a document model as an A4 PDF, after the C05 and A20 mockups. Arabic mirrors the page (pdf/canvas.ts).
 

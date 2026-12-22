@@ -238,7 +238,8 @@ export class AuthOwners extends OwnerCheck {
       INVOICES.has(id) ||
       PAYMENTS.has(id) ||
       CONTRACTS.has(id) ||
-      IMPORTS.has(id) || LABELS.has(id) ||
+      IMPORTS.has(id) ||
+      LABELS.has(id) ||
       MISSIONS.has(id) ||
       PHOTOS.has(id) ||
       STAFF_LOOKUP.has(id)

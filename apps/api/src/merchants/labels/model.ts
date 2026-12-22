@@ -59,7 +59,9 @@ export function labelsModel(orders: readonly LabelOrder[], lang: Locale): Labels
               barcode: parcel.barcode,
               count:
                 live.length > 1
-                  ? c.parcel.replace("{index}", String(i + 1)).replace("{total}", String(live.length))
+                  ? c.parcel
+                      .replace("{index}", String(i + 1))
+                      .replace("{total}", String(live.length))
                   : null,
             },
           ],

@@ -44,10 +44,7 @@ describe("PRO-06: render", () => {
   it("PRO-06: very long fields do not add a page", async () => {
     const long = "نهج طويل جدا ".repeat(100);
     const pdf = await render(
-      model(
-        [{ ...label, name: "A".repeat(500), address: long, landmark: long, city: long }],
-        "ar",
-      ),
+      model([{ ...label, name: "A".repeat(500), address: long, landmark: long, city: long }], "ar"),
     );
     expect(pages(pdf)).toBe(1);
   });

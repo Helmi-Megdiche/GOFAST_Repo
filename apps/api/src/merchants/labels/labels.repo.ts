@@ -43,8 +43,7 @@ export class LabelsRepo implements LabelsPort {
           address: text("line"),
           landmark: text("landmark"),
           // A zone with no name in a language prints its French one.
-          city:
-            fr === null ? null : { fr, ar: text("city_ar") ?? fr, en: text("city_en") ?? fr },
+          city: fr === null ? null : { fr, ar: text("city_ar") ?? fr, en: text("city_en") ?? fr },
           parcels: [],
         };
         orders.set(id, order);
