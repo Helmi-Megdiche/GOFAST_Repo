@@ -635,6 +635,69 @@ describe("R805 reading the log", () => {
     await same("entity=fil", []);
   });
 
+  it("T49 R805: an entry forged with a time no date can carry shows as altered, and neither the list nor its paging stops", async () => {
+    const forge = async (id: string, at: string) => {
+      await q("begin");
+      await q("set local session_replication_role = replica");
+      await q("update gestion.audit_events set at = $2 where id = $1", [id, at]);
+      await q("commit");
+    };
+    const written = "2026-06-01T10:00:00.000001Z";
+    const honest = await insert({ at: written, entity: "forged" });
+    for (const [at, shown, first] of [
+      ["infinity", "9999-12-31T23:59:59.999Z", true],
+      ["12026-01-01T00:00:00Z", "9999-12-31T23:59:59.999Z", true],
+      ["-infinity", "0001-01-01T00:00:00.000Z", false],
+      ["0044-03-15 00:00:00+00 BC", "0001-01-01T00:00:00.000Z", false],
+    ] as const) {
+      const id = await insert({ at: written, entity: "forged" });
+      await runAuditSeal(workerDb);
+      await forge(id, at);
+      try {
+        const one = await page("entity=forged&limit=1");
+        const two = await page(
+          `entity=forged&limit=1&cursor=${encodeURIComponent(one.next_cursor!)}`,
+        );
+        const seen = [...one.items, ...two.items];
+        expect(
+          seen.map((x) => x.id),
+          at,
+        ).toEqual(first ? [id, honest] : [honest, id]);
+        const bad = seen.find((x) => x.id === id)!;
+        expect([bad.at, bad.intact], at).toEqual([shown, false]);
+        expect(two.next_cursor, at).toBeNull();
+        const check = await get("/v1/audit-events/integrity");
+        expect(check.json(), at).toMatchObject({ status: "broken", altered: 1 });
+      } finally {
+        await forge(id, written);
+        await q("begin");
+        await q("set local session_replication_role = replica");
+        await q("update gestion.audit_events set entity = 'forged-done' where id = $1", [id]);
+        await q(
+          `update gestion.audit_events set fingerprint =
+             gestion.audit_fingerprint(id, at, actor_id, actor_role, action, entity, entity_id, details, request_id) where id = $1`,
+          [id],
+        );
+        await q("delete from gestion.audit_seals");
+        await q("commit");
+        await runAuditSeal(workerDb);
+      }
+    }
+    expect((await get("/v1/audit-events/integrity")).json()).toMatchObject({ status: "intact" });
+  });
+
+  it("DR35: the role of the reader is checked once per statement, not once per entry (a check of 100,000 entries has to end)", async () => {
+    const quals = (
+      await q(
+        `select polname, pg_get_expr(polqual, polrelid) as qual from pg_policy
+          where polname in ('audit_select_app', 'audit_seals_select_app') order by polname`,
+      )
+    ).rows;
+    expect(quals).toHaveLength(2);
+    for (const r of quals)
+      expect(r.qual, r.polname).toMatch(/^\( ?SELECT core\.staff_reads_audit\(\)/);
+  });
+
   it("R805: from and to are days in Africa/Tunis, both included", async () => {
     const at = async (time: string) => insert({ at: time, entity: "days" });
     const before = await at("2026-03-09T22:59:59.999999Z");
@@ -657,11 +720,9 @@ describe("R805 reading the log", () => {
       ["entity=a%00", "entity"],
       ["entity=a&entity_id=%00", "entity_id"],
       ["cursor=nonsense", "cursor"],
-      [
-        `cursor=${cursorOf("2026-02-30T00:00:00.000000Z|00000000-0000-4000-8000-000000000000")}`,
-        "cursor",
-      ],
-      [`cursor=${cursorOf(`2026-02-01T00:00:00.000000Z|${"-".repeat(36)}`)}`, "cursor"],
+      // An id no entry has, and one that is not an id.
+      [`cursor=${cursorOf("00000000-0000-4000-8000-000000000000")}`, "cursor"],
+      [`cursor=${cursorOf("-".repeat(36))}`, "cursor"],
     ];
     for (const [query, field] of cases) {
       const r = await get(`/v1/audit-events?${query}`);

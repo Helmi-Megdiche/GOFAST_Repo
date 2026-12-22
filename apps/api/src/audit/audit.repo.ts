@@ -1,4 +1,3 @@
-import { isStorableTimestamp } from "@fastgo/domain";
 import { sql, type SQL } from "drizzle-orm";
 import type { Db } from "../db/index.ts";
 import type { Actor } from "../http/session.ts";
@@ -6,13 +5,24 @@ import type { AuditCheck, AuditListIn, AuditListOut, AuditPort } from "./audit.s
 
 type Raw = Record<string, unknown>;
 
-// `at|id`, with the microseconds of the database: the entries of one transaction share their time.
-const CURSOR =
-  /^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{6}Z)\|([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
+// The cursor is the id of the last entry of the page; its time is read back from the log, to the microsecond.
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/** PROVISIONAL (ADM1): the check reads the whole log, so it gets more than the 10 s of an ordinary statement. */
+const CHECK_TIMEOUT_MS = 60_000;
+
+/** The log must stay readable when an entry was forged with a time no date can carry (infinity, BC): the nearest one is shown. */
+export const shownAt = (at: string | Date): string => {
+  const d = new Date(at);
+  const year = d.getUTCFullYear();
+  if (year >= 1 && year <= 9999) return d.toISOString();
+  const early = year < 1 || /^-|BC$/.test(String(at));
+  return early ? "0001-01-01T00:00:00.000Z" : "9999-12-31T23:59:59.999Z";
+};
 
 const item = (r: Raw): AuditListOut["items"][number] => ({
   id: r.id as string,
-  at: new Date(r.at as string).toISOString(),
+  at: shownAt(r.at as string),
   actor_id: (r.actor_id as string | null) ?? null,
   actor_name: (r.actor_name as string | null) ?? null,
   actor_role: (r.actor_role as string | null) ?? null,
@@ -37,17 +47,22 @@ export class AuditRepo implements AuditPort {
     if (q.action !== undefined) conds.push(sql`e.action = ${q.action}`);
     if (q.entity !== undefined) conds.push(sql`e.entity = ${q.entity}`);
     if (q.entityId !== undefined) conds.push(sql`e.entity_id = ${q.entityId}`);
-    if (q.cursor) {
-      const m = CURSOR.exec(Buffer.from(q.cursor, "base64url").toString("utf8"));
-      if (!m || !isStorableTimestamp(m[1]!)) return "badCursor";
-      conds.push(sql`(e.at, e.id) < (${m[1]}::timestamptz, ${m[2]}::uuid)`);
-    }
+    const after = q.cursor ? Buffer.from(q.cursor, "base64url").toString("utf8") : undefined;
+    if (after !== undefined && !UUID.test(after)) return "badCursor";
     return this.db.withActor(actor, async (tx) => {
+      if (after !== undefined) {
+        const last = await tx.execute(
+          sql`select 1 from gestion.audit_events where id = ${after}::uuid`,
+        );
+        if (last.rows.length === 0) return "badCursor" as const;
+        conds.push(
+          sql`(e.at, e.id) < ((select c.at from gestion.audit_events c where c.id = ${after}::uuid), ${after}::uuid)`,
+        );
+      }
       const found = (
         await tx.execute(
-          sql`select e.id, e.at, e.actor_id, a.full_name as actor_name, e.actor_role, e.action, e.entity, e.entity_id, e.details,
+          sql`select e.id, e.at::text as at, e.actor_id, a.full_name as actor_name, e.actor_role, e.action, e.entity, e.entity_id, e.details,
                      e.request_id,
-                     to_char(e.at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as cursor_at,
                      gestion.audit_fingerprint(e.id, e.at, e.actor_id, e.actor_role, e.action, e.entity, e.entity_id, e.details,
                        e.request_id) = e.fingerprint and (s.fingerprint is null or s.fingerprint = e.fingerprint) as intact
                 from gestion.audit_events e
@@ -63,9 +78,7 @@ export class AuditRepo implements AuditPort {
         items: page.map(item),
         next_cursor:
           found.length > q.limit && last
-            ? Buffer.from(`${last.cursor_at as string}|${last.id as string}`, "utf8").toString(
-                "base64url",
-              )
+            ? Buffer.from(last.id as string, "utf8").toString("base64url")
             : null,
       };
     });
@@ -73,6 +86,9 @@ export class AuditRepo implements AuditPort {
 
   check(actor: Actor): Promise<AuditCheck> {
     return this.db.withActor(actor, async (tx) => {
+      await tx.execute(
+        sql`select set_config('statement_timeout', ${String(CHECK_TIMEOUT_MS)}, true)`,
+      );
       const r = (await tx.execute(sql`select * from gestion.audit_integrity()`)).rows[0] as Raw;
       return {
         events: Number(r.events),

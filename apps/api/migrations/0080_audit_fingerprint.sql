@@ -1,20 +1,21 @@
 -- ADM1 (R805, T49, DR35): the fingerprint of each audit entry, the chain that links them, and the check of both.
 --
 -- What this can show: an entry edited, removed or given another place directly in the database (by someone who can get past the
--- append-only triggers), and a link of the chain edited, removed or moved.
+-- append-only triggers), and a link of the chain edited, removed or moved (`sealed_at` is information only: the chain does not cover it).
 -- What it cannot show on its own: someone who can rewrite the log AND the whole chain after it, or cut the end of both, leaves a chain
 -- that checks. That is only caught by comparing with a copy of the head kept outside the database, which is why the worker logs the head
 -- after every pass that sealed something. An entry not linked yet (at most about a minute) is covered by its own fingerprint only, so
 -- it can still be rewritten with its fingerprint, or removed, without a trace.
 
 -- The fingerprint: SHA-256 of the row's values as a JSON array, so a NULL (JSON null) differs from an empty text (RV-23). `at` goes in as
--- epoch microseconds: no session setting (TimeZone, DateStyle) changes the result.
+-- epoch microseconds: no session setting (TimeZone, DateStyle) changes the result. An infinite time has no epoch and goes in as its text,
+-- so an entry forged that way shows instead of stopping the check.
 create function gestion.audit_fingerprint(
   p_id uuid, p_at timestamptz, p_actor_id uuid, p_actor_role text, p_action text, p_entity text, p_entity_id text, p_details jsonb,
   p_request_id text
 ) returns text language sql immutable set search_path = pg_catalog as $$
   select encode(sha256(convert_to(jsonb_build_array(
-    p_id, (extract(epoch from p_at) * 1000000)::bigint, p_actor_id, p_actor_role, p_action, p_entity, p_entity_id, p_details,
+    p_id, case when isfinite(p_at) then to_jsonb((extract(epoch from p_at) * 1000000)::bigint) else to_jsonb(p_at::text) end, p_actor_id, p_actor_role, p_action, p_entity, p_entity_id, p_details,
     p_request_id)::text, 'UTF8')), 'hex')
 $$;
 -- A pure function of its arguments. Every role that writes an entry calls it through the trigger, today's and those to come.
@@ -56,7 +57,9 @@ create table gestion.audit_seals (
   sealed_at timestamptz not null default now()
 );
 select core.protect('gestion.audit_seals', 'select', false);
-create policy audit_seals_select_app on gestion.audit_seals for select to fastgo_app using (core.staff_reads_audit());
+-- In a sub-select the role is read once per statement, not once per row: the check reads the whole log. Same rule as 0003.
+create policy audit_seals_select_app on gestion.audit_seals for select to fastgo_app using ((select core.staff_reads_audit()));
+alter policy audit_select_app on gestion.audit_events using ((select core.staff_reads_audit()));
 
 create function gestion.audit_seals_immutable() returns trigger
   language plpgsql set search_path = pg_catalog as $$
