@@ -25,6 +25,7 @@ import { MemoryFileStore } from "../files/file-store.ts";
 import { FakeScanner } from "../files/scan.ts";
 import { meOptions } from "../me/wiring.ts";
 import { ordersOptions } from "../orders/wiring.ts";
+import { auditOptions } from "../audit/wiring.ts";
 import { mergeOptions, pricingOptions } from "../pricing/wiring.ts";
 import { account as cashAccount, asApp, individual, seedMission, seedOrder } from "./cash-seed.ts";
 import { seedMerchants, stagingEnrol, startRedis, startTestDb, type TestDb } from "./harness.ts";
@@ -171,6 +172,7 @@ beforeAll(async () => {
     invoicesOptions(deps),
     paymentsOptions(deps),
     merchantsOptions(deps),
+    auditOptions(deps),
   );
   app = await createApp(
     { trustProxy: false },

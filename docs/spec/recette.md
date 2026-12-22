@@ -14,11 +14,11 @@ Owner: Helmi (`@Helmi-Megdiche`), testing. Built on 20 Nov 2026 from `main` at `
 
 | Group | Rows | Status |
 |---|---|---|
-| T | 61 | Covered 10, Partial 22, Not covered 7, Blocked 22 |
-| DR | 36 | Covered 6, Partial 4, Not covered 1, Blocked 25 |
+| T | 61 | Covered 11, Partial 21, Not covered 7, Blocked 22 |
+| DR | 36 | Covered 6, Partial 5, Not covered 1, Blocked 24 |
 | EX | 17 | Covered 9, Partial 2, Not covered 5, Blocked 1 |
 | CC | 4 | Partial 1, Blocked 3 |
-| **All** | **118** | **Covered 25, Partial 29, Not covered 13, Blocked 51** |
+| **All** | **118** | **Covered 26, Partial 29, Not covered 13, Blocked 50** |
 
 On 8 Nov the total was Covered 10, Partial 15, Not covered 22, Blocked 71.
 
@@ -145,7 +145,7 @@ Web rows follow the plan `docs/superpowers/plans/2026-11-05-prompt-4-umbrella.md
 | T46 | FastGo n'a qu'un comptable → La direction reçoit son contrôle hebdomadaire (R706) | Manual | P2 | G3 | BO | Blocked | No back-office (#25) |
 | T47 | Des colis COD sont encaissés → Le COD n'entre pas dans le chiffre d'affaires (R708) | Unit | P1 | G3 | E, D | Covered | API (MER4): `apps/api/src/int/cod-payouts.int.test.ts` "T47 R708: from before the COD parcel to the prepared payout, the revenue grows by exactly the freight, never the COD" (invoice totals, open draft lines, invoice and payment exports; the dashboard is not evidence: its money values are still null) |
 | T48 | Un client signale une perte après le délai, puis dans le délai → Le délai s'applique et l'indemnité respecte la valeur déclarée ou le forfait (R801, R802) | Unit | P2 | G3 | C, BO | Partial | `apps/web/e2e/billing.spec.ts` "R801 R802 R804: the delay, the declared value or the flat cap, the reply time" checks what the client is shown. Missing: a test of the compensation calculation itself (back-office #25) |
-| T49 | Quelqu'un tente de modifier une ligne du journal d'audit → Le serveur refuse et l'empreinte révèle toute modification directe (R805) | Integration | P1 | G3 | API | Partial | Refusal: `apps/api/src/int/rights.int.test.ts` "refuses UPDATE, DELETE and TRUNCATE for the app, and even for a superuser (trigger)". Missing: the fingerprint (empreinte) that reveals a direct change is not built |
+| T49 | Quelqu'un tente de modifier une ligne du journal d'audit → Le serveur refuse et l'empreinte révèle toute modification directe (R805) | Integration | P1 | G3 | API | Covered | Real API (`apps/api/src/int/audit.int.test.ts`). Refusal: "T49 R805: the app and the worker cannot change or remove an entry or a seal", "T49 R805: the seals are append-only, even for a superuser", and `rights.int.test.ts` "refuses UPDATE, DELETE and TRUNCATE for the app, and even for a superuser (trigger)". Fingerprint and chain: "T49 R805: a superuser who edits `%s` is shown altered" and "T49 R805: editing `%s` and recomputing the fingerprint still shows, against the chain's copy" (every column), "T49 R805: a removed entry shows as missing", "T49 R805: two swapped seals show as broken links". Limit: a rewrite of the whole chain, or a cut at its end, shows only against the head the worker logs outside the database |
 | T50 | Un expéditeur choisit l'anglais pour le SMS, et le destinataire passe en arabe → Les textes suivent la langue, avec le même code, le même montant et le même numéro (R903, R904) | E2E, Integration | P2 | G3 | A, F | Covered | `apps/web/src/lib/data/orders.test.ts` "smsLanguage en: the order and the outbox message are en, stored as template + params". SUI-03 (#38): API `apps/api/src/int/recipient-link-update.int.test.ts` "T50 SUI-03 the sender chose en, the recipient switches to ar: the link answers ar with the same number, codes and amount, and the next SMS to the recipient is ar"; web `apps/web/e2e/recipient-link.spec.ts` "T50 switching to Arabic keeps the tracking number and the code; the language is saved", unit `apps/web/src/lib/data/recipient-links.test.ts` (amount unchanged). Arabic texts await the R905 review |
 | T51 | On contrôle le dossier avant l'ouverture → La relecture des textes et la version des CGV qui fait foi sont signées (R905) | Manual | P2 | G4 | All | Not covered | Manual check before opening (G4) |
 | T52 | Une grille change après la création d'une commande → La commande garde le prix de sa grille (R206) | Unit | P1 | G3 | A | Partial | Real API: `apps/api/src/int/pricing.int.test.ts` "R206_T52: a price that starts later does not apply early (read from core.prices)"; `apps/api/src/int/pricing-db.int.test.ts` "R206_T52_precedence: an OLD zone row beats a NEWER default row that is already in force". Web: `apps/web/src/lib/data/account-orders.test.ts` "R206: a created order keeps the quote it was created with, whatever the clock says later". Missing: merchant contract grids (not built) |
@@ -199,7 +199,7 @@ Cahier key: D decides or validates, G manages, A acts in their own work, V sees,
 | DR32 | Produire des rapports: Dir G, Ops G, Agt V, Log V, SC V, Cpt G, Adm G; every other role gets 403 | Integration | P1 | G3 | API, BO | Blocked | No route yet (reports: back-office routes (#43 to #47)). `apps/api/src/int/rights-matrix.int.test.ts` `it.todo` "DR32 no route yet: reports: back-office routes (#43 to #47)"; the letters are checked by `apps/api/src/rights-matrix.test.ts` |
 | DR33 | Créer des comptes et attribuer des rôles: Adm G; every other role gets 403 | Integration | P1 | G3 | API, BO | Blocked | No route yet (create accounts and give roles: back-office routes (#43 to #47)). `apps/api/src/int/rights-matrix.int.test.ts` `it.todo` "DR33 no route yet: create accounts and give roles: back-office routes (#43 to #47)"; the letters are checked by `apps/api/src/rights-matrix.test.ts` |
 | DR34 | Changer un plafond, un taux ou un droit comptable: Dir D, Adm A; every other role gets 403 | Integration | P1 | G3 | API, BO | Blocked | No route yet (change a ceiling, a rate or an accounting right: back-office routes (#43 to #47)). `apps/api/src/int/rights-matrix.int.test.ts` `it.todo` "DR34 no route yet: change a ceiling, a rate or an accounting right: back-office routes (#43 to #47)"; the letters are checked by `apps/api/src/rights-matrix.test.ts` |
-| DR35 | Consulter le journal d'audit: Dir V, Adm V; every other role gets 403 | Integration | P1 | G3 | API, BO | Blocked | No route yet (audit log: back-office routes (#43 to #47)). `apps/api/src/int/rights-matrix.int.test.ts` `it.todo` "DR35 no route yet: audit log: back-office routes (#43 to #47)"; the letters are checked by `apps/api/src/rights-matrix.test.ts` |
+| DR35 | Consulter le journal d'audit: Dir V, Adm V; every other role gets 403 | Integration | P1 | G3 | API, BO | Partial | Real API: `apps/api/src/int/audit.int.test.ts` "DR35: management and admin read it and check it; every other role is 403, no session 401", and `rights-matrix.int.test.ts` for `listAuditEvents` and `getAuditIntegrity`, every role. Missing: the back-office screen (ADM7) |
 | DR36 | Gérer dossiers, congés, pointage et gains (L2): Dir V, RH G; every other role gets 403 | Integration | P1 | G3 | API, BO | Not covered | L2. L2, and the hr role (#227); `apps/api/src/int/rights-matrix.int.test.ts` `it.todo` "DR36 no route yet: L2, and the hr role (#227)" |
 
 ### Outside people's rights (EX01 to EX17)
@@ -239,7 +239,7 @@ Cahier key: V sees, M own data only (404 outside it), – no access.
 
 | Blocker | Rows held | Unblocked by |
 |---|---|---|
-| API routes missing (invoicing, dispatch, driver, approvals, audit chain; the claim routes are done in #24) | T14, T22, T23, T54, the API half of T19, T20, T24, T36, T49 and T52 | `apps/api` (Ala, #22 and follow-ups) |
+| API routes missing (invoicing, dispatch, driver, approvals; the claim routes are done in #24, the audit chain in ADM1) | T14, T22, T23, T54, the API half of T19, T20, T24, T36 and T52 | `apps/api` (Ala, #22 and follow-ups) |
 | No back-office | T12, T14, T25, T27, T31, T40, T42, T46, T54, CC2 to CC4 and the back-office half of T01, T30 (staff answers, internal notes, the close), T43, T44, T48 | `apps/backoffice` (Ala, #25) |
 | Role matrix tests | T29, DR01 to DR35, CC1 to CC4 (DR36 is L2). The database grant test of T56 exists; the 409 cells need the routes and the back-office | DR and EX tests (Ala) |
 | No driver app | T13, T15 to T18, T21, T27, T42, T45, EX15 to EX17 | `apps/driver` (Helmi) |
