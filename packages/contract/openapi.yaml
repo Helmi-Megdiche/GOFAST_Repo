@@ -183,6 +183,10 @@ paths:
     $ref: paths/parcel-found.yaml
   /v1/parcels/{id}/hand-back:
     $ref: paths/parcel-hand-back.yaml
+  /v1/failed-pickups:
+    $ref: paths/failed-pickups.yaml
+  /v1/failed-pickups/{id}/fee:
+    $ref: paths/failed-pickup-fee.yaml
   /v1/tracking/{number}:
     $ref: paths/tracking.yaml
   /v1/recipient-links/{token}:
