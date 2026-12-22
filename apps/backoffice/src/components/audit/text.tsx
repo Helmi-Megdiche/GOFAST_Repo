@@ -60,6 +60,8 @@ export function useAuditText() {
         return formatDateParts(v.at, locale, "dateTime")
           .map((p) => p.text)
           .join("");
+      case "fields":
+        return v.names.map((name) => field(name) ?? name).join(t("listSeparator"));
       case "word":
         return t(`words.${v.key}` as "words.state_open");
       default:

@@ -120,6 +120,8 @@ export type Settings = {
   weightPerKgMillimes: number;
   retryFeeMillimes: number;
   returnFeeMillimes: number;
+  /** R505: the travel fee of a failed pickup the customer caused. */
+  travelFeeMillimes: number;
   quoteValidityMs: number;
   maxParcels: number;
   maxParcelWeightG: number | null;
@@ -292,6 +294,7 @@ export class PricingService {
           { code: "declaredValue", fee_millimes: null },
           { code: "retry", fee_millimes: settings.retryFeeMillimes },
           { code: "return", fee_millimes: settings.returnFeeMillimes },
+          { code: "failedPickup", fee_millimes: settings.travelFeeMillimes },
         ],
         zones: zones.map((z) => ({
           id: z.id,

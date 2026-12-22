@@ -15,7 +15,10 @@ function LineLabel({ line }: { line: InvoiceLine }) {
     ) : (
       <>{t("lines.returnFee", { index: line.parcel_index })}</>
     );
-  return <>{t("lines.cancelFee")}</>;
+  if (line.kind === "cancelFee") return <>{t("lines.cancelFee")}</>;
+  if (line.kind === "travelFee") return <>{t("lines.travelFee")}</>;
+  // A kind the screen does not know yet: never the freight or the cancellation label.
+  return <>{t("lines.other")}</>;
 }
 
 /**

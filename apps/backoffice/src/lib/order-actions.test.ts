@@ -4,6 +4,7 @@ import {
   canCancel,
   canConfirm,
   cancelBody,
+  canceledFeeKey,
   cancelChoices,
   cancelOrder,
   confirmOrder,
@@ -309,5 +310,30 @@ describe("rescheduleOrder (DR10, 26a)", () => {
     const { client, seen } = answering(200);
     expect(await rescheduleOrder(client, "nope", window, "")).toEqual({ status: "notFound" });
     expect(seen).toEqual([]);
+  });
+});
+
+describe("T43 R505: the fee line of a canceled order", () => {
+  const key = (fee: "none" | "applies" | "backOfficeDecides", travel?: number) =>
+    canceledFeeKey({
+      cancel: { at: "2026-12-10T09:00:00Z", fee, fee_millimes: fee === "applies" ? 5000 : null },
+      cancel_option: {
+        option: "none",
+        fee_millimes: null,
+        ...(travel === undefined ? {} : { travel_fees_millimes: travel }),
+      },
+    });
+
+  it("'none' only when no travel fee is left to pay; a missing amount is unknown", () => {
+    expect([key("none", 0), key("backOfficeDecides", 0)]).toEqual(["none", "none"]);
+    expect([key("none", 5000), key("none")]).toEqual([
+      "noneApartFromTravel",
+      "noneApartFromTravel",
+    ]);
+    expect([key("backOfficeDecides", 5000), key("backOfficeDecides")]).toEqual([
+      "backOfficeDecides",
+      "backOfficeDecides",
+    ]);
+    expect([key("applies", 0), key("applies", 5000)]).toEqual(["applies", "applies"]);
   });
 });

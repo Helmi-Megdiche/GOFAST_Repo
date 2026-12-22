@@ -325,6 +325,7 @@ describe("definer functions", () => {
       "create_claim_staff", // BO-12 (0088)
       "create_contact_request",
       "create_contract", // MER1 (0068)
+      "create_customer", // BOR7 (0095): owned by fastgo_account_writer, called by the app
       "create_google_account",
       "create_mission_photo", // GH-230 (0036): the failure photo definers, owned by fastgo_driver_writer
       "create_price_list", // ADM2 (0083)
@@ -332,7 +333,11 @@ describe("definer functions", () => {
       "create_ticket_template", // BO-12 (0088)
       "create_zone", // ADM6 (0084): the zones admin, owned by fastgo_order_writer
       "credit_balance", // MER3 (0074): the outstanding balance of a company
+      "customer_person", // BOR7 (0095): owned by fastgo_account_writer
+      "customer_record_counts", // BOR7 (0095): the customer records, owned by fastgo_invoice_writer
+      "customer_records",
       "dashboard", // GH-26 (0038): the staff dashboard, owned by fastgo_order_writer
+      "decide_pickup_fee", // BOR5 (0094)
       "declare_loss",
       "delivery_code_targets",
       "dispatch_actor", // GH-293 (0046): the dispatch reads, owned by fastgo_order_writer; the actor check and the waiting set are internal
@@ -361,6 +366,7 @@ describe("definer functions", () => {
       "driver_sign_in_row",
       "edit_order", // BO-04 DR06 (0059): the whole write of an edit, owned by fastgo_order_writer, called by the app; it re-checks role, state and missions
       "email_order_payload", // CLX1 (0082): the confirmation e-mail, read by the worker
+      "failed_pickups", // BOR5 (0094)
       "find_customer",
       "google_account",
       "guest_order_owner",
@@ -395,8 +401,10 @@ describe("definer functions", () => {
       "order_proof_file", // BOR3 (0091)
       "order_proof_rows", // BOR3 (0091)
       "order_proofs", // SUI-05 (0085): the sender reads the accepted proofs, owned by fastgo_order_writer
+      "order_travel_fees", // BOR5 (0094)
       "orders_report", // BOR9 (0096): the orders report, owned by fastgo_order_writer, called by the app; it checks the role
       "orders_return_fee", // INV4 (0069): the trigger function of core.orders (the fee snapshot), nobody calls it
+      "orders_travel_fee", // BOR5 (0094): the trigger function of core.orders, nobody calls it
       "parcel_proof",
       "parcel_proof_images", // GH-230 (0050): the proof without a code
       "parcel_queue", // GH-230 (0049): the staff read of GET /v1/parcels, owned by fastgo_order_writer
@@ -461,7 +469,9 @@ describe("definer functions", () => {
       "touch_driver_live", // LIVE3 (0061): the ws process stamps the phone's live channel, owned by fastgo_driver_writer
       "tracking",
       "unassign_mission",
+      "unbilled_travel_fees", // BOR5 (0094): R105, what amount_due adds, owned by fastgo_order_writer
       "update_claim_staff", // BO-12 (0088)
+      "update_customer", // BOR7 (0095)
       "update_staff_user", // ADM5 (0089): owned by fastgo_staff_auth, called by the app
       "update_ticket_template", // BO-12 (0088)
       "update_zone", // ADM6 (0084)
@@ -584,6 +594,8 @@ describe("definer functions", () => {
           "contract_actor",
           "create_contract",
           "credit_balance",
+          "customer_record_counts", // BOR7 (0095)
+          "customer_records",
         ].includes(f.proname)
       ) {
         expect(f, f.proname).toMatchObject({
@@ -609,6 +621,9 @@ describe("definer functions", () => {
           "set_member_role",
           "team_actor",
           "team_members",
+          "create_customer", // BOR7 (0095)
+          "customer_person",
+          "update_customer",
         ].includes(f.proname)
       ) {
         expect(f, f.proname).toMatchObject({
@@ -761,6 +776,11 @@ describe("definer functions", () => {
         "hand_back_parcel", // INV4 (0069): the hand-back, owned by fastgo_order_writer, called by the app
         "orders_report", // BOR9 (0096)
         "orders_return_fee", // INV4 (0069): the trigger function
+        "decide_pickup_fee", // BOR5 (0094): the decision, the list and the fees of a cancel, owned by fastgo_order_writer, called by the app
+        "failed_pickups",
+        "order_travel_fees",
+        "unbilled_travel_fees",
+        "orders_travel_fee", // BOR5 (0094): the trigger function
         "recipient_return_candidates", // GH-38 SUI-04 (0058): the worker's R503 list
         "recipient_return_due", // GH-38 SUI-04 (0058)
         "recipient_return_parcel", // GH-38 SUI-04 (0058): the worker's R503 move
@@ -809,6 +829,7 @@ describe("definer functions", () => {
           "run_confirmation_alerts", // BOR4: the worker only
           "move_parcel_apply", // GH-38 SUI-04: internal, called by move_parcel and recipient_return_parcel only
           "orders_return_fee", // INV4 (0069): the trigger function, nobody calls it
+          "orders_travel_fee", // BOR5 (0094): the trigger function, nobody calls it
           "recipient_return_candidates", // GH-38 SUI-04: the worker only
           "recipient_return_due", // GH-38 SUI-04: internal
           "recipient_return_parcel", // GH-38 SUI-04: the worker only
@@ -1079,6 +1100,7 @@ describe("RV-21: protected columns", () => {
       ["freight_payer", "'recipient'", false],
       ["recipient_locale", "'ar'", false],
       ["return_fee_millimes", "1", false], // INV4 (0069): the fee the order announced, filled by the database
+      ["travel_fee_millimes", "1", false], // BOR5 (0094): the same for the travel fee
       ["total_millimes", "1", false],
       ["created_at", "now()", false],
       ["updated_at", "now() + interval '1 day'", false],

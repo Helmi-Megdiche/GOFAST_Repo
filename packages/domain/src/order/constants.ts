@@ -72,10 +72,15 @@ export const PROOF_VALUE_THRESHOLD_MILLIMES: number | null = null;
 
 /**
  * Fee when the client cancels once the driver has arrived (CMD-08, R212, D7). Millimes.
- * Provisional: GOFAST answers, 6 Nov 2026 (docs/spec/reponses-gofast.md). Also the amount that may
- * apply after a failed pickup (R505): the back-office decides.
+ * Provisional: GOFAST answers, 6 Nov 2026 (docs/spec/reponses-gofast.md).
  */
 export const CANCEL_FEE_MILLIMES = 5000;
+
+/**
+ * Travel fee of a pickup made impossible by the customer (R505, T43), millimes: the back-office decides if it is charged. Provisional:
+ * GOFAST answers, 6 Nov 2026 (docs/spec/reponses-gofast.md, R505: 5 DT).
+ */
+export const FAILED_PICKUP_FEE_MILLIMES = 5000;
 
 /** Fee of a new delivery attempt (R504, D7), millimes. Provisional: GOFAST answers, 6 Nov 2026: free. */
 export const NEW_ATTEMPT_FEE_MILLIMES = 0;

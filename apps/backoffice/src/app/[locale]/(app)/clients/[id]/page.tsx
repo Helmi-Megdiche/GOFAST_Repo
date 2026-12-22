@@ -1,7 +1,8 @@
+import { Suspense } from "react";
 import { ClientScreen } from "@/components/merchants/client-screen";
 import { resolveLocale } from "@/lib/page";
 
-/** A11 (BO-10): one merchant company. An unknown or malformed id is "not found". */
+/** A11 (BO-10): one customer, merchant or private. An unknown or malformed id is "not found". The tab is read from the address. */
 export default async function ClientPage({
   params,
 }: {
@@ -9,5 +10,9 @@ export default async function ClientPage({
 }) {
   const { id } = await params;
   await resolveLocale(params);
-  return <ClientScreen id={id} />;
+  return (
+    <Suspense>
+      <ClientScreen id={id} />
+    </Suspense>
+  );
 }

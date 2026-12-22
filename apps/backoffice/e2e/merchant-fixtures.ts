@@ -1,4 +1,5 @@
 import type { components } from "@fastgo/contract";
+import { customerRecord } from "./customers-fixtures";
 import type { Call } from "./helpers";
 
 // MER9: a small stateful /v1 for the companies, contracts and COD payouts (A11, A23, A25), typed on the contract, plugged in
@@ -225,10 +226,22 @@ export function merchantApi(init: { contracts?: Contract[]; pageSize?: number } 
         ),
       );
     }
-    const oneCompany = /^\/v1\/companies\/([^/]+)$/.exec(path);
-    if (method === "GET" && oneCompany) {
-      const found = state.companies.find((c) => c.id === oneCompany[1]);
-      return found ? ok(found) : error(404, "NOT_FOUND");
+    // A11 reads the customer record (BOR7): the company as the record gives it. Agent and Service client get no money.
+    const record = /^\/v1\/customer-records\/([^/]+)$/.exec(path);
+    if (method === "GET" && record) {
+      const found = state.companies.find((c) => c.id === record[1]);
+      if (!found) return error(404, "NOT_FOUND");
+      return ok(
+        customerRecord({
+          id: found.id,
+          name: found.legal_name,
+          tax_number: found.tax_number,
+          status: found.status,
+          created_at: found.created_at,
+          revenue_30d_millimes: null,
+          finance: null,
+        }),
+      );
     }
     if (method === "GET" && path === "/v1/contracts") {
       const statuses = query.getAll("status");

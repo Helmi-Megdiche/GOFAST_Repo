@@ -35,6 +35,7 @@ const catalog = (over: Partial<Catalog> = {}): Catalog => ({
     { code: "declaredValue", fee_millimes: null },
     { code: "retry", fee_millimes: 0 },
     { code: "return", fee_millimes: 5_000 },
+    { code: "failedPickup", fee_millimes: 5_200 },
   ],
   zones: [
     {
@@ -146,6 +147,7 @@ describe("api pricing: the catalog (GH-158)", () => {
       fragileFeeMillimes: null,
       retryFeeMillimes: 0,
       returnFeeMillimes: 5_000,
+      failedPickupFeeMillimes: 5_200,
       zones: [
         {
           id: DEPARTURE,

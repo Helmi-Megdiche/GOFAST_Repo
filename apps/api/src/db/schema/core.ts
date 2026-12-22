@@ -89,6 +89,8 @@ export const pricingSettings = core.table("pricing_settings", {
   weightPerKgMillimes: millimes("weight_per_kg_millimes").notNull().default(0),
   retryFeeMillimes: millimes("retry_fee_millimes").notNull().default(0),
   returnFeeMillimes: millimes("return_fee_millimes").notNull().default(5000),
+  /** BOR5 R505 (0094): the travel fee of a pickup made impossible by the customer, PROVISIONAL. */
+  travelFeeMillimes: millimes("travel_fee_millimes").notNull().default(5000),
   quoteValidityMs: millimes("quote_validity_ms").notNull().default(900000),
   maxParcels: integer("max_parcels").notNull().default(10),
   maxParcelWeightG: integer("max_parcel_weight_g"),
@@ -323,6 +325,8 @@ export const orders = core.table("orders", {
   cancelFeeMillimes: bigint("cancel_fee_millimes", { mode: "number" }),
   /** INV4 R504 (0069): the return fee the order announced, set by the database at creation; null on an old order. */
   returnFeeMillimes: bigint("return_fee_millimes", { mode: "number" }),
+  /** BOR5 R505 (0094): the travel fee of the settings at creation, set by the database. */
+  travelFeeMillimes: bigint("travel_fee_millimes", { mode: "number" }),
   canceledBy: uuid("canceled_by").references(() => accounts.id),
 });
 
@@ -625,3 +629,19 @@ export const driverZones = core.table(
   },
   (t) => [primaryKey({ columns: [t.driverId, t.zoneId] })],
 );
+
+/** BOR5 R505 (0094): the decision on the fee of one failed pickup, append-only; written by the definers only. */
+export const pickupFees = core.table("pickup_fees", {
+  missionId: uuid("mission_id")
+    .primaryKey()
+    .references(() => missions.id),
+  orderId: uuid("order_id")
+    .notNull()
+    .references(() => orders.id),
+  decision: text("decision").notNull(),
+  amountMillimes: bigint("amount_millimes", { mode: "number" }).notNull(),
+  decidedBy: uuid("decided_by")
+    .notNull()
+    .references(() => accounts.id),
+  decidedAt: tstz("decided_at").notNull(),
+});

@@ -1,0 +1,288 @@
+import { describe, expect, it, vi } from "vitest";
+import { createApiClient } from "./api";
+import {
+  canEditCustomers,
+  contactNameOf,
+  createBodyOf,
+  customerBadge,
+  customerFiltersToSearch,
+  customerQuery,
+  customerRefusalOf,
+  customerTabs,
+  customerType,
+  editFormOf,
+  fetchCustomerRecords,
+  parseCustomerFilters,
+  parseCustomerTab,
+  patchOfRecord,
+  returnShare,
+  type CustomerRecord,
+  type CustomerRecordSummary,
+} from "./customers";
+
+const filters = (search: string, role: "operations" | "agent" = "operations") =>
+  parseCustomerFilters(new URLSearchParams(search), role);
+
+describe("DR12 filters of A10", () => {
+  it("reads the chip and the search from the address", () => {
+    expect(filters("vue=overdue&q=%20Rim%20")).toEqual({ view: "overdue", q: "Rim" });
+    expect(filters("vue=nothing")).toEqual({ view: "all", q: "" });
+    expect(filters(`q=${"a".repeat(120)}`).q).toHaveLength(100);
+  });
+  it("falls back to all for a money chip the role does not have", () => {
+    expect(filters("vue=overdue", "agent").view).toBe("all");
+    expect(filters("vue=to_approve", "agent").view).toBe("all");
+    expect(filters("vue=individual", "agent").view).toBe("individual");
+  });
+  it("writes the address and the API query", () => {
+    expect(customerFiltersToSearch({ view: "all", q: "" })).toBe("");
+    expect(customerFiltersToSearch({ view: "merchant", q: "Rim B" })).toBe("vue=merchant&q=Rim+B");
+    expect(customerQuery({ view: "all", q: "" })).toEqual({});
+    expect(customerQuery({ view: "individual", q: "Amel" })).toEqual({
+      view: "individual",
+      q: "Amel",
+    });
+  });
+  it("sends the text as typed: 8 digits can be a phone or the start of a tax number", () => {
+    expect(customerQuery({ view: "all", q: "20 123 456" }).q).toBe("20 123 456");
+    expect(customerQuery({ view: "all", q: "1234567/A" }).q).toBe("1234567/A");
+  });
+});
+
+const summary = (
+  over: Partial<CustomerRecordSummary> = {},
+  finance: Partial<NonNullable<CustomerRecordSummary["finance"]>> | null = {},
+): CustomerRecordSummary => ({
+  id: "c1",
+  kind: "merchant",
+  name: "Maison Rim",
+  status: "active",
+  orders_30d: 0,
+  returned_30d: 0,
+  finance: finance && {
+    has_contract: false,
+    contract_to_approve: false,
+    outstanding_millimes: 0,
+    credit_limit_millimes: null,
+    credit_state: "ok",
+    ...finance,
+  },
+  ...over,
+});
+
+describe("DR12 rows of A10", () => {
+  it("gives the returns as a whole share, none without orders", () => {
+    expect(returnShare(0, 0)).toBeNull();
+    expect(returnShare(96, 17)).toBe(18);
+  });
+  it("names the type", () => {
+    expect(customerType(summary({}, { has_contract: true }))).toBe("merchantContract");
+    expect(customerType(summary({}, null))).toBe("merchant");
+    expect(customerType(summary({ kind: "individual" }))).toBe("individual");
+  });
+  it("picks one status badge", () => {
+    expect(customerBadge(summary())).toBe("active");
+    expect(customerBadge(summary({}, { credit_state: "near_limit" }))).toBe("nearLimit");
+    expect(customerBadge(summary({}, { credit_state: "limit_reached" }))).toBe("limitReached");
+    expect(customerBadge(summary({}, { credit_state: "overdue" }))).toBe("invoiceOverdue");
+    expect(customerBadge(summary({ kind: "individual" }, { credit_state: "overdue" }))).toBe(
+      "balanceDue",
+    );
+    expect(customerBadge(summary({}, { contract_to_approve: true }))).toBe("toApprove");
+    expect(customerBadge(summary({}, { contract_to_approve: true, credit_state: "overdue" }))).toBe(
+      "invoiceOverdue",
+    );
+    expect(customerBadge(summary({ status: "closed" }))).toBe("closed");
+    // Agent and Service client have no money: the record is only open or closed.
+    expect(customerBadge(summary({}, null))).toBe("active");
+  });
+});
+
+describe("DR03 DR12 DR14 DR30 tabs of A11", () => {
+  it("gives each role the tabs it may read", () => {
+    expect(customerTabs("operations", "merchant")).toEqual([
+      "commandes",
+      "conditions",
+      "reversements",
+      "adresses",
+    ]);
+    expect(customerTabs("admin", "individual")).toEqual(["commandes", "adresses"]);
+    expect(customerTabs("agent", "merchant")).toEqual(["commandes", "adresses"]);
+    expect(customerTabs("management", "merchant")).toEqual([
+      "conditions",
+      "reversements",
+      "adresses",
+    ]);
+    expect(customerTabs("accountant", "individual")).toEqual(["adresses"]);
+  });
+  it("opens the asked tab, else the first one", () => {
+    expect(parseCustomerTab("conditions", "operations", "merchant")).toBe("conditions");
+    expect(parseCustomerTab("conditions", "agent", "merchant")).toBe("commandes");
+    expect(parseCustomerTab(null, "accountant", "merchant")).toBe("conditions");
+  });
+  it("DR13: Agent, Opérations and Admin edit", () => {
+    expect(
+      (["agent", "operations", "admin", "management", "accountant"] as const).map(canEditCustomers),
+    ).toEqual([true, true, true, false, false]);
+  });
+});
+
+const newForm = {
+  kind: "merchant" as const,
+  name: " Maison Rim ",
+  contactName: " Rim A. ",
+  phone: "20 123 456",
+  email: "",
+  taxNumber: "",
+  locale: "ar" as const,
+};
+
+describe("DR13 the new customer form", () => {
+  it("sends a merchant with E.164 and no empty field", () => {
+    expect(createBodyOf(newForm)).toEqual({
+      ok: true,
+      body: {
+        kind: "merchant",
+        name: "Maison Rim",
+        contact_name: "Rim A.",
+        phone: "+21620123456",
+        email: null,
+        tax_number: null,
+        locale: "ar",
+      },
+    });
+  });
+  it("never sends the merchant fields for a private customer", () => {
+    const made = createBodyOf({
+      ...newForm,
+      kind: "individual",
+      email: " a@x.tn ",
+      taxNumber: "1",
+    });
+    expect(made).toEqual({
+      ok: true,
+      body: {
+        kind: "individual",
+        name: "Maison Rim",
+        phone: "+21620123456",
+        email: "a@x.tn",
+        locale: "ar",
+      },
+    });
+  });
+  it("names each problem", () => {
+    expect(
+      createBodyOf({ ...newForm, name: " ", contactName: "", phone: "12", email: "a@" }),
+    ).toEqual({
+      ok: false,
+      problems: { name: true, contactName: true, phone: true, email: true },
+    });
+  });
+});
+
+const record = (over: Partial<CustomerRecord> = {}): CustomerRecord => ({
+  id: "c1",
+  kind: "merchant",
+  name: "Maison Rim",
+  status: "active",
+  created_at: "2026-09-03T08:00:00Z",
+  phone: "+21620123456",
+  phone_verified: false,
+  email: "rim@example.tn",
+  contact_locked: false,
+  email_locked: false,
+  tax_number: "7654321/B",
+  orders_30d: 0,
+  returned_30d: 0,
+  revenue_30d_millimes: null,
+  finance: null,
+  contacts: [
+    {
+      account_id: "a2",
+      name: "Sami K.",
+      phone: "+21620999999",
+      email: null,
+      role: "user",
+    },
+    {
+      account_id: "a1",
+      name: "Rim A.",
+      phone: "+21620123456",
+      email: "rim@example.tn",
+      role: "admin",
+    },
+  ],
+  addresses: [],
+  ...over,
+});
+
+describe("DR13 only the changed fields", () => {
+  it("fills the form with the contact of the phone", () => {
+    expect(contactNameOf(record())).toBe("Rim A.");
+    expect(editFormOf(record())).toEqual({
+      name: "Maison Rim",
+      contactName: "Rim A.",
+      phone: "+216 20 123 456",
+      email: "rim@example.tn",
+      taxNumber: "7654321/B",
+    });
+  });
+  it("is no call when nothing changed, whatever the spacing", () => {
+    const form = { ...editFormOf(record()), name: " Maison Rim ", phone: "20123456" };
+    expect(patchOfRecord(record(), form)).toEqual({ ok: true, patch: null });
+  });
+  it("sends what changed, an emptied e-mail or tax number as null", () => {
+    const form = { ...editFormOf(record()), phone: "22 333 444", email: "", taxNumber: " " };
+    expect(patchOfRecord(record(), form)).toEqual({
+      ok: true,
+      patch: { phone: "+21622333444", email: null, tax_number: null },
+    });
+  });
+  it("refuses an emptied name or phone and a bad e-mail", () => {
+    const form = { ...editFormOf(record()), name: "", contactName: "", phone: "", email: "x" };
+    expect(patchOfRecord(record(), form)).toEqual({
+      ok: false,
+      problems: { name: true, contactName: true, phone: true, email: true },
+    });
+  });
+  it("leaves alone a value the person never had, and the locked fields", () => {
+    const bare = record({ kind: "individual", name: null, email: null, tax_number: null });
+    expect(patchOfRecord(bare, editFormOf(bare))).toEqual({ ok: true, patch: null });
+    const locked = record({ contact_locked: true, email_locked: true });
+    const form = { ...editFormOf(locked), contactName: "X", phone: "1", email: "y" };
+    expect(patchOfRecord(locked, form)).toEqual({ ok: true, patch: null });
+  });
+});
+
+describe("DR13 refusals", () => {
+  const body = (code: string, reason?: string) => ({
+    error: { code, message: "server text", fields: reason ? [{ name: "phone", reason }] : [] },
+  });
+  it("names them from the status and the reason", () => {
+    expect(customerRefusalOf(422, body("RULE_REFUSED", "phoneTaken"))).toBe("phoneTaken");
+    expect(customerRefusalOf(422, body("RULE_REFUSED", "emailTaken"))).toBe("emailTaken");
+    expect(customerRefusalOf(409, body("STATE_CONFLICT", "accountActive"))).toBe("accountActive");
+    expect(customerRefusalOf(409, body("STATE_CONFLICT", "closed"))).toBe("closed");
+    expect(customerRefusalOf(409, body("STATE_CONFLICT", "noContact"))).toBe("noContact");
+    expect(customerRefusalOf(409, body("STATE_CONFLICT"))).toBe("busy");
+    expect(customerRefusalOf(403, body("ACCESS_DENIED"))).toBe("forbidden");
+    expect(customerRefusalOf(404, body("NOT_FOUND"))).toBe("notFound");
+    expect(customerRefusalOf(400, body("VALIDATION_FAILED"))).toBe("invalid");
+    expect(customerRefusalOf(500, body("INTERNAL_ERROR"))).toBeNull();
+  });
+});
+
+describe("DR12 the list read", () => {
+  it("keeps the counts of the first page", async () => {
+    const fetch = vi.fn<typeof globalThis.fetch>(async () =>
+      Response.json({ items: [], counts: { overdue: 3, to_approve: 2 }, next_cursor: null }),
+    );
+    const client = createApiClient({ baseUrl: "http://api.test", fetch });
+    expect(await fetchCustomerRecords(client, { view: "merchant" })).toEqual({
+      status: "ok",
+      items: [],
+      nextCursor: null,
+      counts: { overdue: 3, to_approve: 2 },
+    });
+  });
+});

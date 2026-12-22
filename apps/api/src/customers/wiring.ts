@@ -6,8 +6,11 @@ import type { Db } from "../db/index.ts";
 import { CustomersController } from "./customers.controller.ts";
 import { CustomersRepo } from "./customers.repo.ts";
 import { CustomersService } from "./customers.service.ts";
+import { RecordsController } from "./records.controller.ts";
+import { RecordsRepo } from "./records.repo.ts";
+import { RecordsService } from "./records.service.ts";
 
-/** What GH-221 (P2a) adds to the HTTP app: the customer lookup of the phone order. */
+/** The customers of the HTTP app: the lookup of the phone order (GH-221, P2a) and the records of the back-office (BOR7, BO-10). */
 export function customersOptions(deps: {
   db: Db;
   redis: Redis;
@@ -19,7 +22,13 @@ export function customersOptions(deps: {
     limiter: new RateLimiter(deps.redis),
   });
   return {
-    controllers: [CustomersController],
-    providers: [{ provide: CustomersService, useValue: service }],
+    controllers: [CustomersController, RecordsController],
+    providers: [
+      { provide: CustomersService, useValue: service },
+      {
+        provide: RecordsService,
+        useValue: new RecordsService({ port: new RecordsRepo(deps.db) }),
+      },
+    ],
   };
 }

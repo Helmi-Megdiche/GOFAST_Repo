@@ -117,6 +117,11 @@ export const PROVISIONAL = {
   reportMaxPeriodDays: 366,
   /** BOR9 (A29), PROVISIONAL (team choice): the customers listed by name in the orders report; the others are counted together. */
   reportCustomers: 100,
+  /**
+   * BOR7 (BO-10, A10 "Proche du plafond"), Helmi's decision of 22 Dec 2026 (the cahier gives no value): a company is near its limit from this
+   * percentage of it. The value is in the contract of `CustomerCreditState`.
+   */
+  customerNearLimitPercent: 80,
   /** Session cookie name. */
   cookieName: "session",
 } as const;
