@@ -156,7 +156,7 @@ OrderParcel:
       x-cahier: addition
       $ref: "common.yaml#/ProofLevel"
     proof_at:
-      description: When the latest proof of this parcel was captured. Null until a proof exists. Never the proof itself (no file, no position, no validator).
+      description: When the latest proof of this parcel was captured. Null until a proof exists. Never the proof itself (no file, no position, no validator), which the sender reads with `getOrderProofs`.
       x-cahier: addition
       oneOf: [{ $ref: "common.yaml#/UtcTimestamp" }, { type: "null" }]
     status: { $ref: "common.yaml#/ParcelStatus" }
@@ -164,6 +164,47 @@ OrderParcel:
     cod_millimes:
       description: The cash on delivery of this parcel (PRO-04), set at order time and never changed. 0 when the parcel has none.
       $ref: "common.yaml#/Money"
+OrderProofs:
+  type: object
+  description: SUI-05, `getOrderProofs`. One item per parcel handed over, in parcel order.
+  x-cahier: addition
+  required: [items]
+  additionalProperties: false
+  properties:
+    items:
+      type: array
+      items: { $ref: "#/OrderProof" }
+OrderProof:
+  type: object
+  description: The accepted proof of one parcel (R401). Either the recipient's code was checked, or there are images (LIV-07).
+  x-cahier: addition
+  required: [parcel_id, captured_at, code_verified, images]
+  additionalProperties: false
+  properties:
+    parcel_id:
+      description: The `id` of the parcel in the order (`OrderParcel.id`).
+      $ref: "common.yaml#/ResourceId"
+    captured_at:
+      description: When the driver took the proof, which can be before the server received it (R402).
+      $ref: "common.yaml#/UtcTimestamp"
+    code_verified:
+      description: True when the recipient gave the right code. The code itself is never shown.
+      type: boolean
+    images:
+      description: The photo, then the signature when there is one. Empty for a proof by code, and once the images are erased (D9).
+      type: array
+      maxItems: 2
+      items: { $ref: "#/OrderProofImage" }
+OrderProofImage:
+  type: object
+  x-cahier: addition
+  required: [id, kind]
+  additionalProperties: false
+  properties:
+    id:
+      description: The id to read the bytes with `getProofImage`.
+      $ref: "common.yaml#/ResourceId"
+    kind: { type: string, enum: [photo, signature] }
 OrderEdit:
   type: object
   description: >-

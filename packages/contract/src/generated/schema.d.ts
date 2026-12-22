@@ -1562,6 +1562,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orders/{id}/proofs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the proofs of delivery of an order (sender)
+         * @description CLX2 (SUI-05 "Preuve de livraison consultable par l'expéditeur"; LIV-07 code, signature, photo). Addition to the cahier (its route table names no read of a proof). The proof that delivered each parcel of the caller's own order: one item per parcel handed over, in parcel order. Same scope as `getOrder` for the two sender roles: an individual reads the orders of the account, a merchant the orders of the company; an order of another account answers 404 like an unknown one (regles.md:153). An order with no parcel handed over yet answers 200 with an empty list. Only a proof the server accepted is here: a proof it refused (R401, R402) is never shown, nor that there was one. The answer never holds the code itself, the position, the driver or the validator, and an R403 alert stays with the staff. PROVISIONAL (cahier silent): the sender sees the recipient's signature and the photo as the driver took them. The recipient link and the public tracking do not carry the proof (R405).
+         */
+        get: operations["getOrderProofs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orders/{id}/reschedule": {
         parameters: {
             query?: never;
@@ -1929,6 +1949,26 @@ export interface paths {
          * @description Cahier, "Driver on duty", replay by event (R402); LIV-02, LIV-10, R305. The phone sends the positions it kept, at most 100 a request. Each `event_id` is scoped per driver: one already received with the same content is counted in `ignored` and changes nothing; an `event_id` that appears twice in the same batch is recorded once, and the repeat is counted once in `ignored` (a duplicate `event_id` with other content inside one batch is `eventReused`, as above); the same `event_id` with other content answers 409 STATE_CONFLICT with the field `event_id` and the reason `eventReused`, with nothing written (the whole batch is refused). An `occurred_at` later than the server's reception time plus the skew setting answers 400 VALIDATION_FAILED on `items[n].occurred_at`, with nothing written; an old one is valid (kept offline). There is no 409 for a driver who is off duty when the batch arrives: the server judges each point by its `occurred_at` against the driver's duty periods. A point taken on duty is recorded; any other is counted in `ignored` and never stored (privacy). The API therefore needs the duty history (start and end of each period), not only the current `on_duty`. Dispatch reads the time of the last position, not the position, to tell a driver whose position stopped (R305, `positionLost`). That time is `position_at` of `DispatchDriver`: the latest `occurred_at` among the driver's recorded points, each capped at the time the server received it (reception), so it is never later than reception: the value never moves backwards: a late batch of older points leaves it where it is, and a phone clock that runs ahead never extends presence. Positions are personal data: kept 90 days (D9, PROVISIONAL, `reponses-gofast.md`), never shown to a customer or a recipient (R405). Only the latest point of a driver on duty is read back, by the dispatch map (`GET /v1/dispatch/map`, DR07). The same session rules as the other driver routes apply (cookie on the iPhone PWA, bearer on Android).
          */
         post: operations["createPositions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/proofs/{id}/image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a photo or signature of a proof of delivery (sender)
+         * @description CLX2 (SUI-05). Addition to the cahier. The bytes of one image of `getOrderProofs` (`OrderProofImage.id`), a jpeg or a png. Same scope as `getOrderProofs`: 404 for an unknown id, an image of an order of another account, or an image of a proof the server refused. An image exists here only after the virus scan (see `POST /v1/missions/{id}/photos`), so there is no pending state. The proofs of delivery are kept 12 months (GOFAST answers, D9, to be confirmed by the legal advisor): an image erased after that answers 404.
+         */
+        get: operations["getProofImage"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -4275,7 +4315,7 @@ export interface components {
             cod_millimes: components["schemas"]["Money"];
             id: components["schemas"]["ResourceId"];
             index: number;
-            /** @description When the latest proof of this parcel was captured. Null until a proof exists. Never the proof itself (no file, no position, no validator). */
+            /** @description When the latest proof of this parcel was captured. Null until a proof exists. Never the proof itself (no file, no position, no validator), which the sender reads with `getOrderProofs`. */
             proof_at: components["schemas"]["UtcTimestamp"] | null;
             /** @description The proof the delivery of this parcel needs. */
             proof_level: components["schemas"]["ProofLevel"];
@@ -4293,6 +4333,27 @@ export interface components {
             name: string | null;
             /** @description Null once the account is closed (R105). */
             phone: components["schemas"]["PhoneE164"] | null;
+        };
+        /** @description The accepted proof of one parcel (R401). Either the recipient's code was checked, or there are images (LIV-07). */
+        OrderProof: {
+            /** @description When the driver took the proof, which can be before the server received it (R402). */
+            captured_at: components["schemas"]["UtcTimestamp"];
+            /** @description True when the recipient gave the right code. The code itself is never shown. */
+            code_verified: boolean;
+            /** @description The photo, then the signature when there is one. Empty for a proof by code, and once the images are erased (D9). */
+            images: components["schemas"]["OrderProofImage"][];
+            /** @description The `id` of the parcel in the order (`OrderParcel.id`). */
+            parcel_id: components["schemas"]["ResourceId"];
+        };
+        OrderProofImage: {
+            /** @description The id to read the bytes with `getProofImage`. */
+            id: components["schemas"]["ResourceId"];
+            /** @enum {string} */
+            kind: "photo" | "signature";
+        };
+        /** @description SUI-05, `getOrderProofs`. One item per parcel handed over, in parcel order. */
+        OrderProofs: {
+            items: components["schemas"]["OrderProof"][];
         };
         OrderRecipientInput: {
             address: components["schemas"]["AddressInput"];
@@ -8102,6 +8163,33 @@ export interface operations {
             500: components["responses"]["InternalError"];
         };
     };
+    getOrderProofs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["OrderId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The proofs, `items` empty while no parcel is handed over. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderProofs"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
     rescheduleOrder: {
         parameters: {
             query?: never;
@@ -8752,6 +8840,36 @@ export interface operations {
             401: components["responses"]["AuthRequired"];
             403: components["responses"]["AccessDenied"];
             409: components["responses"]["StateConflict"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getProofImage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["schemas"]["ResourceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The image. `Cache-Control: private, no-store`: a personal image is never kept by a cache. */
+            200: {
+                headers: {
+                    /** @description Always `private, no-store`. */
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                    "image/png": string;
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
             500: components["responses"]["InternalError"];
         };
     };
