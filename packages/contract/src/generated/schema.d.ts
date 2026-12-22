@@ -1875,6 +1875,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/price-lists": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the price grids
+         * @description ADM2 (GES-01, DR14). The general grids and the grids of the merchant contracts, drafts included, newest first (`created_at`), cursor pagination. A merchant does not read this list: it sees its prices in its quotes.
+         */
+        get: operations["listPriceLists"];
+        put?: never;
+        /**
+         * Prepare a price grid (draft)
+         * @description ADM2 (GES-01, BO-13, DR15). Operations or Admin prepares a whole grid, general or for one merchant contract; it is `draft` and prices nothing until management approves it (`approvePriceList`). A grid never changes after this call: a correction is a new grid. Several drafts may exist. The step is written in the audit log (R805). Idempotent by key (R202). Refusals, with nothing written: 400 when two lines have the same service and zone (reason `duplicate`); 404 when the contract is unknown; 409 STATE_CONFLICT, reason `contractEnded`; 422 when `effective_on` is before today in Africa/Tunis (reason `pastDate`) or a zone is unknown (reason `unknownZone`); 409 KEY_REUSED when the key was used with other content.
+         */
+        post: operations["createPriceList"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/price-lists/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve a draft price grid
+         * @description ADM2 (DR17, CC4, T54). Management approves a `draft` grid. Never the person who prepared it: 403 SAME_ACTOR, reason `preparedBySelf`, before the state and before anything is written (CC4). The grid then prices the orders created from its `valid_from`: 00:00 in Africa/Tunis on `effective_on`, or now when that moment has passed. An order that already exists keeps its price (R206, T52). A merchant whose contract is approved gets the grid of that contract in force on the day of the order; without one it gets the general grid. When two grids of one scope start at the same instant, the last approved wins, which is how an approved grid is corrected before it starts. The step is written in the audit log with the grid before and after (R805). Idempotent by key (R202). Refusals, with nothing written: 409 STATE_CONFLICT, reason `notDraft` (already approved) or `contractEnded`; 409 KEY_REUSED when the key was used with other content.
+         */
+        post: operations["approvePriceList"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/quotes": {
         parameters: {
             query?: never;
@@ -1886,7 +1930,7 @@ export interface paths {
         put?: never;
         /**
          * Check the zone and price a delivery
-         * @description R201: an address outside the zone is refused before any price is calculated, and so is an address the server cannot confirm (no pin and no picked `zone_id`). Both answer 422 RULE_REFUSED with `fields` holding one entry per address, `name` `departure` or `arrival`, and `reason` `outOfZone` or `addressUnconfirmed`. `POST /v1/zone-checks` answers the same question without a price (`/v1/zones` is staff only). R204: every price line is kept. R205: the quote is valid for the time in the settings (15 min).
+         * @description R201: an address outside the zone is refused before any price is calculated, and so is an address the server cannot confirm (no pin and no picked `zone_id`). Both answer 422 RULE_REFUSED with `fields` holding one entry per address, `name` `departure` or `arrival`, and `reason` `outOfZone` or `addressUnconfirmed`. `POST /v1/zone-checks` answers the same question without a price (`/v1/zones` is staff only). R204: every price line is kept. R205: the quote is valid for the time in the settings (15 min). R206: the price comes from the grid in force now, the grid of its contract for a signed-in merchant.
          */
         post: operations["createQuote"];
         delete?: never;
@@ -4470,6 +4514,102 @@ export interface components {
         };
         /** @description Only a `discount` line may be negative. */
         PriceLine: components["schemas"]["AmountLine"] | components["schemas"]["DiscountLine"];
+        PriceList: {
+            /** Format: date-time */
+            approved_at: string | null;
+            /**
+             * Format: uuid
+             * @description The management account that approved it (DR17), never the one that prepared it (CC4). Null while `draft`, and for the first general grid.
+             */
+            approved_by: string | null;
+            /**
+             * Format: uuid
+             * @description The company of the contract. Null for the general grid.
+             */
+            company_id: string | null;
+            /** @description The company's legal name at the time of the read. Null for the general grid. */
+            company_name: string | null;
+            /**
+             * Format: uuid
+             * @description Null for the general grid.
+             */
+            contract_id: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /**
+             * Format: uuid
+             * @description The staff account that prepared it. Null for the first general grid, which came with the platform.
+             */
+            created_by: string | null;
+            /**
+             * Format: date
+             * @description The start day that was asked for (Africa/Tunis).
+             */
+            effective_on: string;
+            fees: components["schemas"]["PriceListFees"];
+            id: components["schemas"]["ResourceId"];
+            /** @description True for the grid that prices an order created now: the approved grid with the latest start already reached, for the general scope or for a contract that is itself approved. */
+            in_force: boolean;
+            prices: components["schemas"]["PriceListLines"];
+            status: components["schemas"]["PriceListStatus"];
+            /**
+             * Format: date-time
+             * @description The instant the grid starts to price. 00:00 in Africa/Tunis on `effective_on`, or the approval when that comes later, so a grid never applies to an order that already exists (R206, T52). Null while `draft`.
+             */
+            valid_from: string | null;
+            /** @description Counts the grids of the general scope, or of one contract, in the order they were prepared. */
+            version: number;
+        };
+        PriceListCreate: {
+            /**
+             * Format: uuid
+             * @description The merchant contract the grid belongs to (R206). Absent or null for the general grid.
+             */
+            contract_id?: string | null;
+            /**
+             * Format: date
+             * @description The day the grid starts, from 00:00 in Africa/Tunis (GES-01). Today or later.
+             */
+            effective_on: string;
+            fees?: components["schemas"]["PriceListFees"];
+            prices: components["schemas"]["PriceListLines"];
+        };
+        /** @description The extra fees of the grid (BO-13, R204: distance, weight, options). A null keeps the platform's setting, so a grid that only changes the service prices sends no fee. The fees that are not part of a quote (second attempt, return, cancellation) are not in a grid. */
+        PriceListFees: {
+            /** @description Once per order (R204, line `distance`). */
+            distance_millimes: components["schemas"]["Money"] | null;
+            /** @description The fragile option, for one parcel. */
+            fragile_millimes: components["schemas"]["Money"] | null;
+            /** @description The weight of a parcel that the base price covers, in whole kilograms. */
+            weight_included_g: number | null;
+            /** @description Each started kilogram above `weight_included_g`. */
+            weight_per_kg_millimes: components["schemas"]["Money"] | null;
+        };
+        /** @description The price of one service, for every zone (`zone_id` null) or for one arrival zone. In one grid the line of the zone beats the line for every zone. */
+        PriceListLine: {
+            /** @description The base price of one parcel (R204, line `base`). */
+            base_millimes: components["schemas"]["Money"];
+            /** @description The GOFAST packaging supplement of one parcel, on top of the base price. Null when the grid does not offer it. */
+            packaging_millimes: components["schemas"]["Money"] | null;
+            service: components["schemas"]["ServiceCode"];
+            /**
+             * Format: uuid
+             * @description The arrival zone. Null for every zone that has no line of its own.
+             */
+            zone_id: string | null;
+        };
+        /** @description The whole grid, not a change to the one before. A service with no line is not offered under this grid. One line per service and zone. The bound 500 is technical. */
+        PriceListLines: components["schemas"]["PriceListLine"][];
+        PriceListPage: {
+            items: components["schemas"]["PriceList"][];
+            /** @description Pass it as `cursor` for the next page. Null on the last page. */
+            next_cursor: string | null;
+        };
+        /**
+         * @description A `draft` is prepared by operations or admin and prices nothing. Management approves it (DR17); it then prices from its `valid_from`. There is no state for a replaced grid: `in_force` says which one prices now.
+         * @enum {string}
+         */
+        PriceListStatus: "draft" | "approved";
         /**
          * @description The proof the delivery of a parcel needs (the domain's `ProofLevel`, copied value for value; a test compares the two lists).
          * @enum {string}
@@ -4562,6 +4702,8 @@ export interface components {
         }[];
         QuoteRequest: {
             arrival: components["schemas"]["AddressInput"];
+            /** @description ADM2 (R206, BO-04). Staff only (Agent, Opérations, Admin): the customer account a phone order is priced for, the same as `customer_id` of `createOrder`, so a member of a company gets the grid of its contract. Any other caller who sends it gets 400 VALIDATION_FAILED, reason `staffOnly`. An unknown account answers 404. Without it a staff quote uses the general grid. */
+            customer_id?: components["schemas"]["ResourceId"];
             declared_value_millimes?: components["schemas"]["Money"] | null;
             departure: components["schemas"]["AddressInput"];
             /** @default false */
@@ -5142,6 +5284,7 @@ export interface components {
         ParcelId: string;
         /** @description A pickup point of the signed-in merchant's company. */
         PickupPointId: string;
+        PriceListId: string;
         QuoteId: string;
         RecipientId: string;
         /** @description The bearer secret of the link (16 random bytes, 128 bits, as 22 base64url characters without padding). Never log it. */
@@ -8519,6 +8662,108 @@ export interface operations {
             500: components["responses"]["InternalError"];
         };
     };
+    listPriceLists: {
+        parameters: {
+            query?: {
+                /** @description Keeps the grids of one contract. */
+                contract_id?: components["schemas"]["ResourceId"];
+                /** @description The `next_cursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description `true` keeps only the grids that price an order created now. */
+                in_force?: boolean;
+                /** @description Page size. Default 20, maximum 100. Both are provisional values of the settings; the schema keeps the provisional maximum. */
+                limit?: components["parameters"]["Limit"];
+                /** @description Keeps the general grids, or the grids of the contracts. */
+                scope?: "general" | "contract";
+                /** @description Repeatable. Keeps the grids in any of these states. */
+                status?: components["schemas"]["PriceListStatus"][];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PriceListPage"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createPriceList: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID chosen by the client for one attempt. Kept 24 h with a fingerprint of the request. Same key and same content returns the first answer and does nothing again (R202). Same key and other content gives 409 KEY_REUSED. A second call that arrives while the first is running waits for it and gets the same answer; if the first is still running after the wait (30 s), 409 STATE_CONFLICT with the field `request` and the reason `busy` (#193): ask again with the same key. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PriceListCreate"];
+            };
+        };
+        responses: {
+            /** @description The grid is `draft`. A replay with the same key and content answers 201 with the same body. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PriceList"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflictOrKeyReused"];
+            422: components["responses"]["RuleRefused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    approvePriceList: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID chosen by the client for one attempt. Kept 24 h with a fingerprint of the request. Same key and same content returns the first answer and does nothing again (R202). Same key and other content gives 409 KEY_REUSED. A second call that arrives while the first is running waits for it and gets the same answer; if the first is still running after the wait (30 s), 409 STATE_CONFLICT with the field `request` and the reason `busy` (#193): ask again with the same key. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: components["parameters"]["PriceListId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The grid is `approved`. A replay with the same key answers 200 with the same body. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PriceList"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDeniedOrSameActor"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflictOrKeyReused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
     createQuote: {
         parameters: {
             query?: never;
@@ -8542,6 +8787,7 @@ export interface operations {
                 };
             };
             400: components["responses"]["ValidationFailed"];
+            404: components["responses"]["NotFound"];
             422: components["responses"]["RuleRefused"];
             429: components["responses"]["TooManyAttempts"];
             500: components["responses"]["InternalError"];

@@ -171,6 +171,13 @@ QuoteRequest:
       oneOf: [{ $ref: "common.yaml#/Money" }, { type: "null" }]
     departure: { $ref: "common.yaml#/AddressInput" }
     arrival: { $ref: "common.yaml#/AddressInput" }
+    customer_id:
+      description: >-
+        ADM2 (R206, BO-04). Staff only (Agent, Opérations, Admin): the customer account a phone order is priced for, the same as
+        `customer_id` of `createOrder`, so a member of a company gets the grid of its contract. Any other caller who sends it gets 400
+        VALIDATION_FAILED, reason `staffOnly`. An unknown account answers 404. Without it a staff quote uses the general grid.
+      x-cahier: addition
+      $ref: "common.yaml#/ResourceId"
 AmountLine:
   type: object
   description: >-

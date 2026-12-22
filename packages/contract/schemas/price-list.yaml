@@ -1,0 +1,145 @@
+# ADM2 (GES-01, BO-13, R206, DR14, DR15, DR17, CC4): the price grids. Names are unique across all schema files.
+PriceListStatus:
+  type: string
+  enum: [draft, approved]
+  description: >-
+    A `draft` is prepared by operations or admin and prices nothing. Management approves it (DR17); it then prices from its
+    `valid_from`. There is no state for a replaced grid: `in_force` says which one prices now.
+PriceListLine:
+  type: object
+  description: The price of one service, for every zone (`zone_id` null) or for one arrival zone. In one grid the line of the zone beats the line for every zone.
+  required: [service, zone_id, base_millimes, packaging_millimes]
+  additionalProperties: false
+  properties:
+    service: { $ref: "common.yaml#/ServiceCode" }
+    zone_id:
+      type: [string, "null"]
+      format: uuid
+      description: The arrival zone. Null for every zone that has no line of its own.
+    base_millimes:
+      $ref: "common.yaml#/Money"
+      description: The base price of one parcel (R204, line `base`).
+    packaging_millimes:
+      description: The GOFAST packaging supplement of one parcel, on top of the base price. Null when the grid does not offer it.
+      oneOf: [{ $ref: "common.yaml#/Money" }, { type: "null" }]
+PriceListFees:
+  type: object
+  description: >-
+    The extra fees of the grid (BO-13, R204: distance, weight, options). A null keeps the platform's setting, so a grid that only changes the
+    service prices sends no fee. The fees that are not part of a quote (second attempt, return, cancellation) are not in a grid.
+  required: [distance_millimes, weight_included_g, weight_per_kg_millimes, fragile_millimes]
+  additionalProperties: false
+  properties:
+    distance_millimes:
+      description: Once per order (R204, line `distance`).
+      oneOf: [{ $ref: "common.yaml#/Money" }, { type: "null" }]
+    weight_included_g:
+      type: [integer, "null"]
+      minimum: 1000
+      maximum: 999000
+      multipleOf: 1000
+      description: The weight of a parcel that the base price covers, in whole kilograms.
+    weight_per_kg_millimes:
+      description: Each started kilogram above `weight_included_g`.
+      oneOf: [{ $ref: "common.yaml#/Money" }, { type: "null" }]
+    fragile_millimes:
+      description: The fragile option, for one parcel.
+      oneOf: [{ $ref: "common.yaml#/Money" }, { type: "null" }]
+PriceListLines:
+  type: array
+  minItems: 1
+  maxItems: 500
+  items: { $ref: "#/PriceListLine" }
+  description: >-
+    The whole grid, not a change to the one before. A service with no line is not offered under this grid. One line per service and zone. The
+    bound 500 is technical.
+PriceListCreate:
+  type: object
+  required: [effective_on, prices]
+  additionalProperties: false
+  properties:
+    contract_id:
+      type: [string, "null"]
+      format: uuid
+      description: The merchant contract the grid belongs to (R206). Absent or null for the general grid.
+    effective_on:
+      type: string
+      format: date
+      description: The day the grid starts, from 00:00 in Africa/Tunis (GES-01). Today or later.
+    prices: { $ref: "#/PriceListLines" }
+    fees: { $ref: "#/PriceListFees" }
+PriceList:
+  type: object
+  required:
+    [
+      id,
+      contract_id,
+      company_id,
+      company_name,
+      version,
+      status,
+      in_force,
+      effective_on,
+      valid_from,
+      prices,
+      fees,
+      created_by,
+      created_at,
+      approved_by,
+      approved_at,
+    ]
+  additionalProperties: false
+  properties:
+    id: { $ref: "common.yaml#/ResourceId" }
+    contract_id:
+      type: [string, "null"]
+      format: uuid
+      description: Null for the general grid.
+    company_id:
+      type: [string, "null"]
+      format: uuid
+      description: The company of the contract. Null for the general grid.
+    company_name:
+      type: [string, "null"]
+      description: The company's legal name at the time of the read. Null for the general grid.
+    version:
+      type: integer
+      minimum: 1
+      description: Counts the grids of the general scope, or of one contract, in the order they were prepared.
+    status: { $ref: "#/PriceListStatus" }
+    in_force:
+      type: boolean
+      description: >-
+        True for the grid that prices an order created now: the approved grid with the latest start already reached, for the general scope or for
+        a contract that is itself approved.
+    effective_on:
+      { type: string, format: date, description: The start day that was asked for (Africa/Tunis). }
+    valid_from:
+      type: [string, "null"]
+      format: date-time
+      description: >-
+        The instant the grid starts to price. 00:00 in Africa/Tunis on `effective_on`, or the approval when that comes later, so a grid never
+        applies to an order that already exists (R206, T52). Null while `draft`.
+    prices: { $ref: "#/PriceListLines" }
+    fees: { $ref: "#/PriceListFees" }
+    created_by:
+      type: [string, "null"]
+      format: uuid
+      description: The staff account that prepared it. Null for the first general grid, which came with the platform.
+    created_at: { type: string, format: date-time }
+    approved_by:
+      type: [string, "null"]
+      format: uuid
+      description: The management account that approved it (DR17), never the one that prepared it (CC4). Null while `draft`, and for the first general grid.
+    approved_at: { type: [string, "null"], format: date-time }
+PriceListPage:
+  type: object
+  required: [items, next_cursor]
+  additionalProperties: false
+  properties:
+    items:
+      type: array
+      items: { $ref: "#/PriceList" }
+    next_cursor:
+      type: [string, "null"]
+      description: Pass it as `cursor` for the next page. Null on the last page.
