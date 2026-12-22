@@ -4,7 +4,7 @@ import { NOTIFICATIONS, apiError, uuid } from "./contract-fixtures";
 import type { components } from "@fastgo/contract";
 
 /**
- * C01 on the API adapter (GH-149): GET /v1/me and two filtered GET /v1/orders. Built with
+ * C01 on the API adapter (GH-149): GET /v1/me, GET /v1/me/balance and two filtered GET /v1/orders. Built with
  * NEXT_PUBLIC_API_DOMAINS=auth,orders,pricing,account (playwright.api.config.ts). Every /v1 call is answered
  * here. Names and tracking numbers are unlike the mock fixtures, so a mock read fails the tests
  * (RV-30): the fixtures greet "Sami" and list FG-5A1…
@@ -84,10 +84,20 @@ const fault = (status: number) => {
   return { ...body, error: { ...body.error, message: "SERVER TEXT, never shown" } };
 };
 
+const balance = (returnFees: number, amountDue: number): Reply => ({
+  status: 200,
+  body: { return_balance_millimes: returnFees, amount_due_millimes: amountDue },
+});
+
 /** The two lists are told apart by their `status` filter. Anything else is unexpected. */
 async function fakeApi(
   page: Page,
-  replies: { me?: () => Reply; open?: () => Reply; done?: () => Reply } = {},
+  replies: {
+    me?: () => Reply;
+    balance?: () => Reply;
+    open?: () => Reply;
+    done?: () => Reply;
+  } = {},
 ) {
   const state = { calls: [] as string[], unexpected: [] as string[] };
   await page.addInitScript(
@@ -114,6 +124,7 @@ async function fakeApi(
     state.calls.push(key);
     let reply: Reply | undefined;
     if (key === "GET /v1/me") reply = replies.me?.() ?? { status: 200, body: ME };
+    else if (key === "GET /v1/me/balance") reply = replies.balance?.() ?? balance(4000, 24000);
     else if (key === "GET /v1/orders" && asked.includes("received"))
       reply = replies.open?.() ?? list([order()]);
     else if (key === "GET /v1/orders" && asked.includes("delivered"))
@@ -133,11 +144,10 @@ async function fakeApi(
 }
 
 const inProgress = (page: Page) => page.locator('[data-slot="inProgress"]');
+const toSettle = (page: Page) => page.locator('[data-slot="toSettle"]');
 const lastDeliveries = (page: Page) => page.locator('[data-slot="lastDeliveries"]');
 
-test("C01: the name and both lists come from the API, with no amount card (RV-28)", async ({
-  page,
-}) => {
+test("ESP-03 C01: the name, both lists and the amount due come from the API", async ({ page }) => {
   const api = await fakeApi(page);
   await page.goto("/fr/compte");
   await expect(page.getByText("Bonjour Nour", { exact: true })).toBeVisible();
@@ -148,7 +158,9 @@ test("C01: the name and both lists come from the API, with no amount card (RV-28
   await expect(lastDeliveries(page).getByRole("row")).toHaveCount(2); // header + 1
   await expect(lastDeliveries(page).getByRole("link", { name: DONE_CODE })).toBeVisible();
   await expect(lastDeliveries(page)).toContainText("9,800 TND");
-  await expect(page.locator('[data-slot="toSettle"]')).toHaveCount(0);
+  // All that is owed, not the return fees alone.
+  await expect(toSettle(page)).toContainText("24,000 TND");
+  await expect(toSettle(page)).not.toContainText("Vous êtes à jour.");
   await expect(page.getByRole("link", { name: "Nouvelle livraison" })).toHaveAttribute(
     "href",
     /\/commander$/,
@@ -160,7 +172,31 @@ test("C01: the name and both lists come from the API, with no amount card (RV-28
   expect(api.unexpected).toEqual([]);
 });
 
-test("C01: with no open order a cold load sends me twice (guard, screen) and two lists", async ({
+test("ESP-03 C01: nothing owed says the account is up to date", async ({ page }) => {
+  await fakeApi(page, { balance: () => balance(0, 0) });
+  await page.goto("/fr/compte");
+  await expect(toSettle(page)).toContainText("0,000 TND");
+  await expect(toSettle(page)).toContainText("Vous êtes à jour.");
+});
+
+test("ESP-03 C01: a failed balance read shows the error, never an empty amount, and retry recovers", async ({
+  page,
+}) => {
+  let broken = true;
+  await fakeApi(page, {
+    balance: () => (broken ? { status: 500, body: fault(500) } : balance(0, 24000)),
+  });
+  await page.goto("/fr/compte");
+  const retry = page.getByRole("button", { name: "Réessayer" });
+  await expect(retry).toBeVisible();
+  await expect(toSettle(page)).toHaveCount(0);
+  await expect(page.getByText("Vous êtes à jour.")).toHaveCount(0);
+  broken = false;
+  await retry.click();
+  await expect(toSettle(page)).toContainText("24,000 TND");
+});
+
+test("ESP-03 C01: with no open order a cold load sends me twice (guard, screen), the balance and two lists", async ({
   page,
 }) => {
   const api = await fakeApi(page, {
@@ -171,6 +207,7 @@ test("C01: with no open order a cold load sends me twice (guard, screen) and two
   expect([...api.calls].sort()).toEqual([
     "GET /v1/me",
     "GET /v1/me",
+    "GET /v1/me/balance",
     "GET /v1/orders",
     "GET /v1/orders",
   ]);

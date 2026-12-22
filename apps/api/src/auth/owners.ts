@@ -3,7 +3,7 @@ import type { Operation } from "../http/tokens.ts";
 
 /**
  * The operations of PR 4a that act on the caller's own profile. Anything else is refused until its PR binds a check. GH-182:
- * getMyBalance reads the caller's own return fees (core.return_balance under the caller's login and its RLS).
+ * getMyBalance reads what the caller owes (core.return_balance and core.amount_due under the caller's login and RLS).
  */
 const OWN_PROFILE = new Set(["deleteSession", "getMe", "updateMe", "closeMe", "getMyBalance"]);
 

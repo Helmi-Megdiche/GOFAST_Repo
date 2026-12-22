@@ -48,6 +48,7 @@ import { useCatalog } from "./use-catalog";
 import { useNow } from "./use-now";
 import { useOrderStep } from "./use-order-step";
 import { usePhoneState } from "./use-phone-state";
+import { useReturnBalance } from "./use-return-balance";
 
 /** W15: check everything, choose how to pay, accept the CGV, validate (CMD-04, CMD-05). */
 export function ReviewStep({ heading }: { heading: ReactNode }) {
@@ -117,9 +118,10 @@ function Review({
 
   const session = getSession();
   const allowAccount = canPayOnAccount(session);
-  // R605: what the account owes for returned parcels, shown before it blocks the order.
-  // The api has GET /v1/me/balance (GH-182); the web does not read it yet, so no line there (GH-125).
-  const returnBalance = orderAccountPort().returnBalanceMillimes(session?.accountId ?? null) ?? 0;
+  // R605: what the account owes for returned parcels, shown before it blocks the order. Asked again
+  // when the server refuses for it, so the warning is there to say why.
+  const [balanceAsked, setBalanceAsked] = useState(0);
+  const returnBalance = useReturnBalance(balanceAsked) ?? 0;
   // For the SMS note only: the click asks again.
   const proven = draftPhoneProven(draft);
   const phoneState = usePhoneState(proven ? null : draft.sender.phone);
@@ -288,6 +290,7 @@ function Review({
       }
       // "It was recalculated" is said only once it was.
       if (result.error === "quoteExpired" && !(await recalculate())) return;
+      if (result.error === "returnFeeDue") setBalanceAsked((n) => n + 1);
       setProblem({ kind: "error", code: result.error });
     } else if (result.status === "changed") {
       // Another tab changed the order: show what is saved (the step guard may send it to W14).
@@ -343,6 +346,7 @@ function Review({
       return;
     }
     reload(); // the draft now has a new key and no pending answer
+    if (result.error === "returnFeeDue") setBalanceAsked((n) => n + 1);
     // A guest's retry after a sign-in: "sign in" is already done, the next click sends as the account.
     const signedInSince = result.error === "accountExists" && getSession() !== null;
     setProblem(signedInSince ? null : { kind: "error", code: result.error });
@@ -501,16 +505,21 @@ function Review({
           />
         ) : null}
 
-        {returnBalance > 0 ? (
-          <Alert tone="warning">
-            <div className="flex flex-col gap-1">
-              <b>{t("returnBalance.title")}</b>
-              <span>
-                {t.rich("returnBalance.text", { amount: () => <Money millimes={returnBalance} /> })}
-              </span>
-            </div>
-          </Alert>
-        ) : null}
+        {/* It arrives after the page: the region is there first, so a screen reader says it. */}
+        <div aria-live="polite" className="empty:sr-only">
+          {returnBalance > 0 ? (
+            <Alert tone="warning">
+              <div className="flex flex-col gap-1">
+                <b>{t("returnBalance.title")}</b>
+                <span>
+                  {t.rich("returnBalance.text", {
+                    amount: () => <Money millimes={returnBalance} />,
+                  })}
+                </span>
+              </div>
+            </Alert>
+          ) : null}
+        </div>
 
         <Card as="section" aria-labelledby="attempts-title" className="flex flex-col gap-3">
           <h2 id="attempts-title" className="text-h4">

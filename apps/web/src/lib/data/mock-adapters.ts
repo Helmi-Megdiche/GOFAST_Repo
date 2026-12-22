@@ -257,7 +257,7 @@ export function createMockOrderAccount(): OrderAccountPort {
     phoneState: async (draftPhone) =>
       isVerifiedPhoneForSession(draftPhone) ? "verified" : "needsCode",
     signedInUser: async () => getSession()?.userId ?? null,
-    returnBalanceMillimes,
+    returnBalanceMillimes: async (accountId) => returnBalanceMillimes(accountId),
     claimPhone: claimOrderPhone,
   };
 }

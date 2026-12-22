@@ -259,6 +259,59 @@ const balanceOf = async (who: { cookie: string }) => {
   expect(r.statusCode, JSON.stringify(r.json())).toBe(200);
   return r.json().return_balance_millimes as number;
 };
+const payInvoice = (cookie: string, invoice: string, amount: number, ref: string) =>
+  call("POST", "/v1/payments", {
+    cookie,
+    key: randomUUID(),
+    body: {
+      invoice_id: invoice,
+      amount_millimes: amount,
+      method: "transfer",
+      reference: ref,
+      paid_on: "2020-01-02",
+    },
+  });
+let staffSeq = 0;
+/** A staff session of a stored role (as the staff sign-in would make it). */
+async function staff(role: string): Promise<string> {
+  staffSeq += 1;
+  const id = (
+    await q(
+      `insert into core.accounts (kind, role, full_name, phone_e164) values ('staff', $1, $2, $3) returning id`,
+      [role, `Staff ${role} ${staffSeq}`, `+2162066${String(1000 + staffSeq)}`],
+    )
+  ).rows[0].id as string;
+  const validFrom = (
+    await q(
+      "select extract(epoch from sessions_valid_from)::text as v from core.accounts where id = $1",
+      [id],
+    )
+  ).rows[0].v as string;
+  return new SessionStore(redis).create(id, true, validFrom);
+}
+/** Both figures of GET /v1/me/balance (ESP-03). */
+const bothOf = async (who: { cookie: string }) => {
+  const r = await call("GET", "/v1/me/balance", { cookie: who.cookie });
+  expect(r.statusCode, JSON.stringify(r.json())).toBe(200);
+  return r.json() as { return_balance_millimes: number; amount_due_millimes: number };
+};
+/** The invoice of an order, read from the database: the expected sums come from here. */
+const invoiceFor = async (order: string) => {
+  const inv = (
+    await rows("select id, total_millimes from gestion.invoices where source_order_id = $1", [
+      order,
+    ])
+  )[0]!;
+  return { id: inv.id as string, total: Number(inv.total_millimes) };
+};
+/** An order of `who`, delivered: its invoice is unpaid and carries no return fee. */
+async function deliveredOrder(who: { cookie: string; phone: string }) {
+  const res = await place(who, orderBody(await newQuote(), who));
+  expect(res.statusCode, JSON.stringify(res.json())).toBe(201);
+  const order = res.json().id as string;
+  await q("update core.orders set status = 'delivered' where id = $1", [order]);
+  return { order, invoice: await invoiceFor(order) };
+}
 const orders = async () => Number((await q("select count(*) as n from core.orders")).rows[0].n);
 /** The app login, as the API runs: identity set for one transaction. */
 const asApp = async (userId: string, sql: string, values: unknown[] = []) => {
@@ -412,6 +465,39 @@ describe("GH-182 RV-21 RV-23: core.return_charges, its rights and its CHECKs", (
 });
 
 describe("GH-182 R605: GET /v1/me/balance", () => {
+  /** One failed pickup of `order`, as LIV-04 writes it (the driver app is not under test here). */
+  let driver: string | undefined;
+  async function failedPickup(order: string): Promise<string> {
+    driver ??= (
+      await rows(
+        "insert into core.accounts (kind, role, full_name, phone_e164) values ('staff', 'driver', 'Chauffeur Test', '+21620777001') returning id",
+      )
+    )[0]!.id as string;
+    const at = new Date(Date.now() - 86_400_000).toISOString();
+    const id = async (text: string, values: unknown[]) =>
+      (await rows(text, values))[0]!.id as string;
+    const mission = await id(
+      `insert into core.missions (order_id, driver_id, kind, status, end_reason, offered_at, accepted_at, arrived_at, finished_at)
+       values ($1, $2, 'pickup', 'finished', 'pickupFailed', $3, $3, $3, $3) returning id`,
+      [order, driver, at],
+    );
+    const file = await id(
+      `insert into core.files (storage_key, mime_type, size_bytes, sha256, scanned_at)
+       values ($1, 'image/jpeg', 2000, $2, now()) returning id`,
+      [`photo/${randomUUID()}`, "a".repeat(64)],
+    );
+    const photo = await id(
+      "insert into core.mission_photos (mission_id, file_id, driver_id) values ($1, $2, $3) returning id",
+      [mission, file, driver],
+    );
+    await q(
+      `insert into core.mission_failures (order_id, mission_id, driver_id, client_event_id, reason_code, reason_note, photo_id, occurred_at, received_at)
+       values ($1, $2, $3, $4, 'other', 'porte fermée', $5, $6, $6)`,
+      [order, mission, driver, randomUUID(), photo, at],
+    );
+    return mission;
+  }
+
   it("0 with no charge; the open charges of the caller only, settled ones not counted, another account's never; a merchant member is 403, no session 401", async () => {
     ip = "10.82.1.1";
     const a = await customer();
@@ -428,6 +514,121 @@ describe("GH-182 R605: GET /v1/me/balance", () => {
     const m = await customer(true, "merchant");
     expect((await call("GET", "/v1/me/balance", { cookie: m.cookie })).statusCode).toBe(403);
     expect((await call("GET", "/v1/me/balance")).statusCode).toBe(401);
+  });
+
+  it("ESP-03 R605 nothing owed: both figures are 0", async () => {
+    ip = "10.82.1.2";
+    expect(await bothOf(await customer())).toEqual({
+      return_balance_millimes: 0,
+      amount_due_millimes: 0,
+    });
+  });
+
+  it("ESP-03 R605 an own delivered order's unpaid invoice is in amount_due, not in return_balance, and a cash order still goes through", async () => {
+    ip = "10.82.1.3";
+    const a = await customer();
+    const { invoice } = await deliveredOrder(a);
+    expect(invoice.total).toBeGreaterThan(0);
+    expect(await bothOf(a)).toEqual({
+      return_balance_millimes: 0,
+      amount_due_millimes: invoice.total,
+    });
+    expect((await place(a, orderBody(await newQuote(), a))).statusCode).toBe(201);
+  });
+
+  it("ESP-03 R605 an open return charge raises both figures; another customer's invoice and charge never count", async () => {
+    ip = "10.82.1.4";
+    const a = await customer();
+    const b = await customer();
+    const own = await returnedOrder(a);
+    const before = await bothOf(a);
+    const theirs = await returnedOrder(b);
+    // delivered first: once b owes a return fee, b's cash order is refused
+    await deliveredOrder(b);
+    await charge(b, theirs.order, theirs.parcels[0]!, 9000);
+    expect(await bothOf(a)).toEqual(before);
+    await charge(a, own.order, own.parcels[0]!, 5000);
+    const total = (await invoiceFor(own.order)).total;
+    expect(await bothOf(a)).toEqual({
+      return_balance_millimes: 5000,
+      amount_due_millimes: total + 5000,
+    });
+    const theirTotal = Number(
+      (
+        await rows("select sum(total_millimes) as s from gestion.invoices where customer_id = $1", [
+          b.id,
+        ])
+      )[0]!.s,
+    );
+    expect(await bothOf(b)).toEqual({
+      return_balance_millimes: 9000,
+      amount_due_millimes: theirTotal + 9000,
+    });
+  });
+
+  it("ESP-03 R605 a return fee already on an invoice line counts once; a partial payment lowers amount_due by that sum, full payment gives 0", async () => {
+    ip = "10.82.1.5";
+    const a = await customer();
+    const res = await place(a, orderBody(await newQuote(), a));
+    const order = res.json().id as string;
+    const parcel = (await rows("select id from core.parcels where order_id = $1", [order]))[0]!
+      .id as string;
+    // in one transaction, as the return flow does: the invoice carries the fee as a returnFee line
+    await q("begin");
+    await charge(a, order, parcel, 4000);
+    await q("update core.orders set status = 'returned' where id = $1", [order]);
+    await q("commit");
+    const inv = await invoiceFor(order);
+    expect(await bothOf(a)).toEqual({
+      return_balance_millimes: 4000,
+      amount_due_millimes: inv.total,
+    });
+    const cookie = await staff("accountant");
+    expect((await payInvoice(cookie, inv.id, 1500, "VIR-ESP03-1")).statusCode).toBe(201);
+    // a payment goes to the freight first, so the fee is still whole
+    expect(await bothOf(a)).toEqual({
+      return_balance_millimes: 4000,
+      amount_due_millimes: inv.total - 1500,
+    });
+    expect((await payInvoice(cookie, inv.id, inv.total - 1500, "VIR-ESP03-2")).statusCode).toBe(
+      201,
+    );
+    expect(await bothOf(a)).toEqual({ return_balance_millimes: 0, amount_due_millimes: 0 });
+  });
+
+  it("ESP-03 R605 a charged travel fee no invoice carries yet is in amount_due only", async () => {
+    ip = "10.82.1.6";
+    const a = await customer();
+    const res = await place(a, orderBody(await newQuote(), a));
+    const order = res.json().id as string;
+    await q("update core.orders set status = 'pickup_failed' where id = $1", [order]);
+    // two failed pickups, one charged and one left pending: the canceled order is billed only at the last decision (R505)
+    const first = await failedPickup(order);
+    await failedPickup(order);
+    const fee = await call("POST", `/v1/failed-pickups/${first}/fee`, {
+      cookie: await staff("operations"),
+      key: randomUUID(),
+      body: { decision: "charge" },
+    });
+    expect(fee.statusCode, JSON.stringify(fee.json())).toBe(200);
+    const canceled = await call("POST", `/v1/orders/${order}/cancel`, {
+      cookie: a.cookie,
+      key: randomUUID(),
+      body: { accepted_fee: "backOfficeDecides" },
+    });
+    expect(canceled.statusCode, JSON.stringify(canceled.json())).toBe(200);
+    expect(
+      await rows("select 1 from gestion.invoices where source_order_id = $1", [order]),
+    ).toEqual([]);
+    const charged = Number(
+      (await rows("select amount_millimes from core.pickup_fees where order_id = $1", [order]))[0]!
+        .amount_millimes,
+    );
+    expect(charged).toBeGreaterThan(0);
+    expect(await bothOf(a)).toEqual({
+      return_balance_millimes: 0,
+      amount_due_millimes: charged,
+    });
   });
 });
 
@@ -592,18 +793,6 @@ describe("INV3 T25 R605 R608: the invoice's return fee is paid by the accountant
     ).rows[0].v as string;
     return new SessionStore(redis).create(id, true, validFrom);
   }
-  const payInvoice = (cookie: string, invoice: string, amount: number, ref: string) =>
-    call("POST", "/v1/payments", {
-      cookie,
-      key: randomUUID(),
-      body: {
-        invoice_id: invoice,
-        amount_millimes: amount,
-        method: "transfer",
-        reference: ref,
-        paid_on: "2020-01-02",
-      },
-    });
 
   it("T25 R605 an individual with a returned parcel's fee on an unpaid invoice cannot order in cash; after the accountant enters the payment the cash order is accepted", async () => {
     ip = "10.82.4.1";
@@ -692,24 +881,6 @@ describe("INV3 T25 R605 R608: the invoice's return fee is paid by the accountant
 });
 
 describe("INV4 T25 R504 R605 R606: the return fee through the hand-back route", () => {
-  let staffSeq = 0;
-  /** A staff session of a stored role (as the staff sign-in would make it). */
-  async function staff(role: string): Promise<string> {
-    staffSeq += 1;
-    const id = (
-      await q(
-        `insert into core.accounts (kind, role, full_name, phone_e164) values ('staff', $1, $2, $3) returning id`,
-        [role, `Staff ${role} ${staffSeq}`, `+2162066${String(1000 + staffSeq)}`],
-      )
-    ).rows[0].id as string;
-    const validFrom = (
-      await q(
-        "select extract(epoch from sessions_valid_from)::text as v from core.accounts where id = $1",
-        [id],
-      )
-    ).rows[0].v as string;
-    return new SessionStore(redis).create(id, true, validFrom);
-  }
   /** An order of `who` on its way back: `in_transit`, both parcels `returning`. */
   async function onItsWayBack(who: {
     cookie: string;
