@@ -1,0 +1,44 @@
+post:
+  operationId: decidePickupFee
+  summary: Charge or waive the fee of a failed pickup
+  description: >-
+    BOR5 (R505, R601, T43, DR10). Staff decide if the customer made the pickup impossible. `charge`: the fee of the order (`fee_millimes` of the
+    item) becomes a `travelFee` line of the order's invoice, or of the monthly draft for an order on account; a fee of 0 bills nothing.
+    `waive`: nothing is charged. One decision for each failed pickup, final (PROVISIONAL, BOR5): a wrong charge is corrected with a credit note
+    once invoiced (R602). The amount is the one in the price settings when the order was created (PROVISIONAL 5000, reponses-gofast.md R505),
+    so it is the one the customer was told; an order older than this rule takes the amount of the settings when it was introduced.
+    When it is billed: with the order's invoice when the order ends (a canceled order with only travel fees gets an invoice of those fees); at
+    once when the order is already canceled with no invoice, dated at the decision, so an order on account goes to the draft of the month of the
+    decision (the next open month when that one is issued). A canceled order with several failed pickups is billed when the last one is decided. PROVISIONAL (BOR5): a `lost` order has no
+    invoice, so its charged fees are not billed; an order that ends with an undecided fee (delivered, returned, lost, or canceled with the
+    cancellation fee) is not charged for it; staff who cancel a `pickup_failed` order with the fee `none` waive every pending fee of the order,
+    and the fees already charged stand and are billed at that cancel. Replay by state: the same decision again answers 200 with nothing written.
+    Refusals, with nothing written: 409 STATE_CONFLICT on `decision`, reason `alreadyDecided` (the other decision stands) or `notBillable` (the
+    order ended without this fee).
+  tags: [dispatch]
+  x-roles: [operations, agent, logistics, admin]
+  x-replay: state
+  x-cahier: addition
+  parameters:
+    - name: id
+      in: path
+      required: true
+      description: The `id` of the failed pickup.
+      schema: { $ref: "../schemas/common.yaml#/ResourceId" }
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema: { $ref: "../schemas/failed-pickup.yaml#/PickupFeeDecision" }
+  responses:
+    "200":
+      description: The fee is decided.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/failed-pickup.yaml#/PickupFeeDecided" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "409": { $ref: "../responses/errors.yaml#/StateConflict" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }
