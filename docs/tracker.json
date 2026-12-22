@@ -830,8 +830,8 @@
    "id": "ADM6",
    "group": "admin",
    "title": "Zones: edit and draw",
-   "state": "todo",
-   "prs": [404]
+   "state": "done",
+   "prs": [404, 408]
   },
   {
    "id": "ADM7",

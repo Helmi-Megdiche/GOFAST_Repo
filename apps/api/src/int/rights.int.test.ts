@@ -1066,7 +1066,14 @@ const ORDER_WRITER: Record<string, Rights> = {
   "core.order_imports": { t: ["INSERT"], c: { SELECT: ["id"] } },
   "core.order_import_lines": { t: ["INSERT"] },
   // GH-293 (0046): the names of the two zones of an order in the queue.
-  "core.zones": { c: { SELECT: ["active", "area", "id", "name", "name_ar", "name_en"] } }, // BOR1 (0081): the outlines of the map
+  // BOR1 (0081): the outlines of the map; ADM6 (0084): the zones admin reads the governorate and writes a zone.
+  "core.zones": {
+    c: {
+      SELECT: ["active", "area", "governorate", "id", "name", "name_ar", "name_en"],
+      INSERT: ["active", "area", "governorate", "name", "name_ar", "name_en"],
+      UPDATE: ["active", "area", "governorate", "name", "name_ar", "name_en"],
+    },
+  },
 };
 
 // GH-24 B1, S5: the owner of create_claim, reply_claim and reopen_claim. Never `is_internal`, `archived_at`, `first_closed_at` (written by the

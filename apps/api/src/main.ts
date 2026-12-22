@@ -27,6 +27,7 @@ import { Db } from "./db/index.ts";
 import { DbIdempotencyStore } from "./http/idempotency-db.ts";
 import { apiShutdownSteps } from "./lifecycle.ts";
 import { onShutdown } from "./shutdown.ts";
+import { zonesOptions } from "./zones/wiring.ts";
 
 const config = loadConfig();
 const { databaseUrl, redisUrl, authSecret, totpKey } = requireBackends(config);
@@ -86,6 +87,8 @@ const drivers = driverOptions({
   authSecret,
   photos: { files, scanner: new ClamdScanner(clamd) },
 });
+// ADM6: the zones admin (BO-13, DR18).
+const zones = zonesOptions({ db });
 const merged = mergeOptions(
   auth,
   pricing,
@@ -100,6 +103,7 @@ const merged = mergeOptions(
   accounting,
   merchants,
   audit,
+  zones,
   drivers,
   contact,
   customers,
