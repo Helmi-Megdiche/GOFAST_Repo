@@ -154,6 +154,53 @@ StaffTicketContact:
     email: { type: string }
     tracking_code: { type: [string, "null"], description: As the person wrote it. }
     has_file: { type: boolean, description: A file came with the request. No route serves it yet. }
+StaffTicketCreditInvoice:
+  type: object
+  required: [id, number, creditable_millimes]
+  additionalProperties: false
+  properties:
+    id: { $ref: "common.yaml#/ResourceId" }
+    number: { type: string, pattern: "^FAC-[0-9]{4}-[0-9]{7}$" }
+    creditable_millimes:
+      $ref: "common.yaml#/Money"
+      description: The invoice's total less every credit note of it, proposed, approved or issued. 0 when nothing is left.
+StaffTicketCreditNote:
+  type: object
+  required: [id, status, number, invoice_id, invoice_number, total_millimes, proposed_at]
+  additionalProperties: false
+  properties:
+    id: { $ref: "common.yaml#/ResourceId" }
+    status: { $ref: "credit-note.yaml#/CreditNoteStatus" }
+    number:
+      type: [string, "null"]
+      pattern: "^AV-[0-9]{4}-[0-9]{7}$"
+      description: Null until the credit note is issued.
+    invoice_id: { $ref: "common.yaml#/ResourceId" }
+    invoice_number: { type: string, pattern: "^FAC-[0-9]{4}-[0-9]{7}$" }
+    total_millimes: { $ref: "common.yaml#/Money" }
+    proposed_at: { $ref: "common.yaml#/UtcTimestamp" }
+StaffTicketCredit:
+  type: object
+  description: >-
+    BOR3 (R802, R803, A16 "Geste commercial"): what customer service needs to propose a credit note from the claim (`proposeCreditNote` with
+    `ticket_ref`).
+  required: [cap_millimes, left_millimes, invoices, credit_notes]
+  additionalProperties: false
+  properties:
+    cap_millimes:
+      $ref: "common.yaml#/Money"
+      description: "R802: the declared value of the order; 100 DT when none was declared (reponses-gofast.md)."
+    left_millimes:
+      $ref: "common.yaml#/Money"
+      description: The cap less every credit note proposed from a claim on this order. 0 when nothing is left.
+    invoices:
+      type: array
+      description: The invoices with a line of this order, oldest first. Empty while the order is not invoiced; there is then nothing to correct.
+      items: { $ref: "#/StaffTicketCreditInvoice" }
+    credit_notes:
+      type: array
+      description: The credit notes proposed from this claim, oldest first.
+      items: { $ref: "#/StaffTicketCreditNote" }
 StaffTicket:
   type: object
   required:
@@ -203,6 +250,11 @@ StaffTicket:
     contact:
       description: Who wrote a contact request; null for a claim.
       oneOf: [{ $ref: "#/StaffTicketContact" }, { type: "null" }]
+    credit:
+      description: >-
+        Null for a contact request, and for the roles that do not read credit notes (DR25: Agent and Logistique). Optional only until the
+        API sends it (BOR3).
+      oneOf: [{ $ref: "#/StaffTicketCredit" }, { type: "null" }]
     messages:
       type: array
       description: Oldest first, internal notes included.

@@ -23,6 +23,10 @@ CreditNoteCreate:
       minLength: 1
       maxLength: 500
       description: Why the invoice is corrected (internal text, shown to staff). Blank after trimming is refused.
+    ticket_ref:
+      $ref: "claim.yaml#/TicketRef"
+      description: >-
+        BOR3 (R802): the claim this credit note compensates. The credit note is then linked to it and the cap of R802 applies.
 CreditNote:
   type: object
   required:

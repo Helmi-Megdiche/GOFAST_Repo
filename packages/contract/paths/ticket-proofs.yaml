@@ -1,0 +1,25 @@
+get:
+  operationId: getTicketProofs
+  summary: The proofs of delivery of a claim's order (staff)
+  description: >-
+    BOR3 (BO-12, DR21, A16 "Voir la preuve de remise"). Addition to the cahier. The same answer as `getOrderProofs`, for the staff who handle
+    the claim: `items` is empty while no parcel is handed over, and for a contact request (it has no order of its own). An unknown claim answers 404.
+    PROVISIONAL (cahier silent): only the roles that handle claims see the recipient's signature and the photo. Direction, Logistique and
+    Comptable read the claim without them. An agent sees them on every claim, as they read every claim.
+  tags: [claims]
+  x-roles: [operations, agent, customer_service, admin]
+  x-replay: none
+  x-cahier: addition
+  parameters:
+    - $ref: "../parameters.yaml#/TicketRef"
+  responses:
+    "200":
+      description: The proofs.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/order.yaml#/OrderProofs" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

@@ -4203,6 +4203,32 @@ describe("BOR2: claims for staff (BO-12, R804)", () => {
       expect(roles(id), id).toEqual(["admin", "customer_service", "operations"]);
   });
 
+  it("BOR3 A16: only the roles that handle claims see the proof of delivery, through its claim, never cached", () => {
+    for (const id of ["getTicketProofs", "getTicketProofImage"]) {
+      expect([...(op(id)["x-roles"] as string[])].sort(), id).toEqual(HANDLE);
+      expect(Object.keys(op(id).responses as Json), id).toContain("404");
+    }
+    const ok = (op("getTicketProofImage").responses as Record<string, Json>)["200"] as Json;
+    expect(ok.headers).toMatchObject({
+      "Cache-Control": { schema: { const: "private, no-store" } },
+    });
+    expect(Object.keys(ok.content as Json)).toEqual(["image/jpeg", "image/png"]);
+  });
+
+  it("BOR3 R802 R803: a credit note may name its claim, and the claim says what may still be proposed", () => {
+    const create = schemas.CreditNoteCreate as Json;
+    expect(create.required).toEqual(["invoice_id", "total_millimes", "reason"]);
+    expect(Object.keys(create.properties as Json)).toContain("ticket_ref");
+    expect((schemas.StaffTicketCredit as Json).required).toEqual([
+      "cap_millimes",
+      "left_millimes",
+      "invoices",
+      "credit_notes",
+    ]);
+    for (const reason of ["ticketInvalid", "invoiceNotOfOrder", "exceedsClaimCap", "archived"])
+      expect(String(op("proposeCreditNote").description)).toContain(`\`${reason}\``);
+  });
+
   it("T30: no operation a customer may call reaches a schema that holds internal notes or staff names", () => {
     const reached = (node: unknown, seen = new Set<string>()): Set<string> => {
       if (Array.isArray(node)) node.forEach((n) => reached(n, seen));
@@ -4216,7 +4242,13 @@ describe("BOR2: claims for staff (BO-12, R804)", () => {
         }
       return seen;
     };
-    const staffOnly = ["StaffTicket", "StaffTicketMessage", "TicketQueueItem", "TicketStaffRef"];
+    const staffOnly = [
+      "StaffTicket",
+      "StaffTicketCredit",
+      "StaffTicketMessage",
+      "TicketQueueItem",
+      "TicketStaffRef",
+    ];
     expect([...reached(op("getStaffTicket").responses)]).toContain("StaffTicketMessage");
     for (const { id, op: o } of operations) {
       if (!(o["x-roles"] as string[]).some((r) => ["individual", "merchant"].includes(r))) continue;

@@ -243,6 +243,10 @@ paths:
     $ref: paths/ticket.yaml
   /v1/tickets/{id}/staff-view:
     $ref: paths/ticket-staff-view.yaml
+  /v1/tickets/{id}/proofs:
+    $ref: paths/ticket-proofs.yaml
+  /v1/tickets/{id}/proofs/{image_id}/image:
+    $ref: paths/ticket-proof-image.yaml
   /v1/tickets/{id}/messages:
     $ref: paths/ticket-messages.yaml
   /v1/tickets/{id}/reopen:
