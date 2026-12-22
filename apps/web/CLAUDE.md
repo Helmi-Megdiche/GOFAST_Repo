@@ -226,12 +226,12 @@ draft, `?next=`, and every code case. Tests use `page.clock` and the fixture cod
 - CMD-03: a guest (401 and no session copy) gets the code; a 401 that ends a session still goes to sign-in (GH-143). `createOrder` with `phone_check_id` makes the light account and its 201 sets the cookie, read at once (`refreshSession`). 422 `accountExists` on `sender.phone` shows the sign-in card on the code step and on the review; the draft is kept.
 - R202: `submitOrder` asks `GET /v1/me` who the API will take the order from (the cookie, not the stored copy; a dead session with a proof is a guest there, never a 401). `pendingSubmit.owner` keeps who sent the first attempt, null for a guest. A retry goes out as the same sender: an account that is not signed in any more signs in first, a guest who signed in since sends without the cookie. Only that sender's refusal allows a new key.
 - A replayed 201 sets no cookie (R202), and the read can fail: the tab remembers the number (`lib/order/placed-here.ts`) and W16 shows it without reading the order, with a link to choose a password.
-- Gap against R605: no API route gives the unpaid return balance, so the web shows no line and blocks nothing.
+- R605: the review step reads `GET /v1/me/balance` (private customers only) and warns about the unpaid return fees. A failed read shows nothing: the API still refuses a cash order (422 `returnFeeDue`), and the step then asks again.
 
 ### C01 on the API (GH-149)
 
 - `homePort()` (`lib/api/home.ts`, under `account`) reads `/v1/me` for the first name and two filtered lists: every page of the orders in progress (bounded, an error rather than a cut list) and one page of the last 3 that ended, canceled excluded. No full history read.
-- Gap against ESP-03: no API route gives the amount to settle, so the card is not rendered.
+- ESP-03: the amount to settle is `amount_due_millimes` of `GET /v1/me/balance`. A failed read fails the screen, so a missing amount never looks like nothing owed.
 - Gap: the API sends `eta_at: null` today. The ETA line is hidden then and shows when a time is there (the mock keeps its `[HEURE]` placeholder).
 
 ### The `account` switch plan (20-d)

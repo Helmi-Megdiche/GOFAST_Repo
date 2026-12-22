@@ -113,9 +113,8 @@
    "name": "Profile, address book, close account"
   },
   "ESP-03": {
-   "state": "partial",
-   "name": "Client dashboard with amount due",
-   "note": "Amount due not shown on the real API yet"
+   "state": "done",
+   "name": "Client dashboard with amount due"
   },
   "ESP-04": {
    "state": "done",
@@ -909,6 +908,13 @@
    "title": "Second delivery attempt given to a driver, on the dispatch screen",
    "state": "done",
    "prs": [442]
+  },
+  {
+   "id": "FIX5",
+   "group": "borest",
+   "title": "Full amount due on the client home, unpaid return fees on the order review",
+   "state": "todo",
+   "prs": []
   },
   {
    "id": "BOR6",
