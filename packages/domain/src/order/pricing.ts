@@ -212,7 +212,7 @@ export function decideQuote(
   departure: ZoneResult | null,
   arrival: ZoneResult | null,
   at: number,
-  table: PriceTable,
+  table: QuoteTable,
   makeId: () => string,
 ): QuoteResult {
   if (departure?.status === "out-of-zone" || arrival?.status === "out-of-zone")
