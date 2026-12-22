@@ -2,8 +2,9 @@ get:
   operationId: listDispatchQueue
   summary: The orders waiting for a driver
   description: >-
-    BO-06, DR07, R301. The orders `confirmed` with no active pickup mission, which are the only ones that can be assigned. Ordered by the
-    start of the pickup slot, then by `waiting_since`. Filters `zone` (pickup délégation) and `service`; cursor pagination. The answer also
+    BO-06, DR07, R301, R501, R503. The orders that wait for a driver, the only ones that can be assigned: a pickup, or a delivery to make again
+    (`leg`). Ordered by the start of the pickup slot (for a delivery: the window the recipient picked, else `waiting_since`), then by
+    `waiting_since`. Filters `zone` (the délégation the driver must cover: the pickup one, or the recipient's for a delivery) and `service`; cursor pagination. The answer also
     carries the counts of the header (A06) and the alert threshold of R303 (G-39). Read only: the roles of the cahier's table.
   tags: [dispatch]
   x-roles: [agent, logistics, operations, admin]
