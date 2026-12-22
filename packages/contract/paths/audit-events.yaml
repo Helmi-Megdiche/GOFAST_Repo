@@ -1,0 +1,48 @@
+get:
+  operationId: listAuditEvents
+  summary: Read the audit log
+  description: >-
+    ADM1 (R805, DR35). The sensitive actions, newest first, for Direction and Admin. The log cannot be changed: this route only reads,
+    and no route writes, edits or deletes an entry by hand. Each entry carries `intact`, which is false when its content no longer
+    matches the fingerprint taken when it was written. Cursor pagination, by time then id.
+  tags: [admin]
+  x-roles: [management, admin]
+  x-replay: none
+  x-cahier: cahier
+  parameters:
+    - name: from
+      in: query
+      description: First day to keep (Africa/Tunis), included.
+      schema: { type: string, format: date }
+    - name: to
+      in: query
+      description: Last day to keep (Africa/Tunis), included. Before `from` is a 400.
+      schema: { type: string, format: date }
+    - name: actor_id
+      in: query
+      description: Keeps the actions of this account.
+      schema: { $ref: "../schemas/common.yaml#/ResourceId" }
+    - name: action
+      in: query
+      description: Keeps one action, by its exact code.
+      schema: { type: string, minLength: 1, maxLength: 100 }
+    - name: entity
+      in: query
+      description: Keeps the actions on one kind of item, by its exact code.
+      schema: { type: string, minLength: 1, maxLength: 100 }
+    - name: entity_id
+      in: query
+      description: Keeps the actions on one item, by its exact id. Given without `entity`, it is a 400.
+      schema: { type: string, minLength: 1, maxLength: 200 }
+    - $ref: "../parameters.yaml#/Cursor"
+    - $ref: "../parameters.yaml#/Limit"
+  responses:
+    "200":
+      description: One page.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/audit.yaml#/AuditEventList" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

@@ -350,8 +350,7 @@
   },
   {
    "id": "admin",
-   "title": "Back-office admin",
-   "unsplit": "BO-13, GES-01, surcharges, staff users, audit, four-eyes"
+   "title": "Back-office admin"
   },
   {
    "id": "borest",
@@ -780,6 +779,69 @@
     388,
     390
    ]
+  },
+  {
+   "id": "ADM1",
+   "group": "admin",
+   "title": "Audit log: fingerprint, chain and reading routes",
+   "state": "todo",
+   "prs": []
+  },
+  {
+   "id": "ADM2",
+   "group": "admin",
+   "title": "Price grids with effective date, general and per contract, approved by a second person",
+   "state": "todo",
+   "prs": []
+  },
+  {
+   "id": "ADM3",
+   "group": "admin",
+   "title": "Ceilings, rates and thresholds changed by request and approval",
+   "state": "todo",
+   "prs": []
+  },
+  {
+   "id": "ADM4",
+   "group": "admin",
+   "title": "Night, rain and high-demand surcharges with ceilings",
+   "state": "todo",
+   "prs": []
+  },
+  {
+   "id": "ADM5",
+   "group": "admin",
+   "title": "Staff accounts and roles, with the hr role",
+   "state": "todo",
+   "prs": []
+  },
+  {
+   "id": "ADM6",
+   "group": "admin",
+   "title": "Zones: edit and draw",
+   "state": "todo",
+   "prs": []
+  },
+  {
+   "id": "ADM7",
+   "group": "admin",
+   "title": "Back office: users and audit log screens",
+   "state": "todo",
+   "prs": []
+  },
+  {
+   "id": "ADM8",
+   "group": "admin",
+   "title": "Back office: price grids and settings screens",
+   "state": "todo",
+   "prs": []
+  },
+  {
+   "id": "ADM9",
+   "group": "admin",
+   "title": "Back office: issue the monthly merchant invoices",
+   "state": "todo",
+   "prs": []
   },
   {
    "id": "SEO2",

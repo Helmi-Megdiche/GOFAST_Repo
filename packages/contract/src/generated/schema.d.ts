@@ -44,6 +44,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/audit-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the audit log
+         * @description ADM1 (R805, DR35). The sensitive actions, newest first, for Direction and Admin. The log cannot be changed: this route only reads, and no route writes, edits or deletes an entry by hand. Each entry carries `intact`, which is false when its content no longer matches the fingerprint taken when it was written. Cursor pagination, by time then id.
+         */
+        get: operations["listAuditEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/audit-events/integrity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Check the whole audit log
+         * @description ADM1 (R805, T49, DR35). Recomputes the fingerprint of every entry and the chain that links them, and says whether a direct change in the database (an entry edited, removed or put in another order) shows. `head` is the last link of the chain: keep a copy outside the platform to prove later that the end of the log was not cut. The cahier asks for the fingerprint but names no route: the route is an addition and its roles are the row DR35.
+         */
+        get: operations["getAuditIntegrity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/captcha-challenges": {
         parameters: {
             query?: never;
@@ -2209,6 +2249,75 @@ export interface components {
             service: components["schemas"]["ServiceCode"];
             status: components["schemas"]["OrderStatus"];
             tracking_number: components["schemas"]["TrackingNumber"];
+        };
+        AuditEvent: {
+            /** @description Code of the action. New codes may appear. */
+            action: string;
+            /**
+             * Format: uuid
+             * @description The account that did it. Null when the platform did it, or when nobody was signed in.
+             */
+            actor_id: string | null;
+            /** @description The name of that account today. Null without an actor, or once the account is closed (R105). */
+            actor_name: string | null;
+            /** @description The role of the actor at the time of the action. */
+            actor_role: string | null;
+            at: components["schemas"]["UtcTimestamp"];
+            /** @description What the action recorded (amounts in millimes, reasons, ids). The keys depend on the action. */
+            details: {
+                [key: string]: unknown;
+            };
+            /** @description Kind of item the action touched. New codes may appear. */
+            entity: string;
+            /** @description The item. Null when the action has none. */
+            entity_id: string | null;
+            id: components["schemas"]["ResourceId"];
+            /** @description False when the content no longer matches the fingerprint taken when the entry was written. */
+            intact: boolean;
+            /** @description The `trace_id` of the request, when it was recorded. */
+            request_id: string | null;
+        };
+        AuditEventList: {
+            items: components["schemas"]["AuditEvent"][];
+            /** @description Pass it as `cursor` for the next page. Null on the last page. */
+            next_cursor: string | null;
+        };
+        AuditHead: {
+            /** @description SHA-256 of this link, which covers every link before it. */
+            fingerprint: string;
+            /** @description Position in the chain. */
+            link: number;
+        };
+        AuditIntegrity: {
+            /** @description Entries whose content no longer matches their fingerprint. */
+            altered: number;
+            /** @description Links that do not follow from the one before (a link edited, removed or moved). */
+            broken_links: number;
+            checked_at: components["schemas"]["UtcTimestamp"];
+            /** @description Entries in the log. */
+            events: number;
+            /** @description The oldest problem found. Null when the log is intact. */
+            first_problem: components["schemas"]["AuditProblem"] | null;
+            /** @description The last link. Null before the first one. */
+            head: components["schemas"]["AuditHead"] | null;
+            /** @description Links whose entry is gone. */
+            missing: number;
+            /** @description Links of the chain, one per sealed entry. */
+            sealed: number;
+            /**
+             * @description `broken` when `altered`, `missing` or `broken_links` is above zero.
+             * @enum {string}
+             */
+            status: "intact" | "broken";
+            /** @description Entries not linked yet. The platform links new entries every minute, so a number that stays up needs a look. */
+            waiting: number;
+        };
+        AuditProblem: {
+            event_id: components["schemas"]["ResourceId"];
+            /** @enum {string} */
+            kind: "altered" | "missing" | "brokenLink";
+            /** @description Position in the chain. Null when the entry is not linked yet. */
+            link: number | null;
         };
         /** @description The body of a AUTH_REQUIRED answer. The code is fixed by the status. */
         AuthRequiredBody: {
@@ -4990,6 +5099,70 @@ export interface operations {
             403: components["responses"]["AccessDenied"];
             422: components["responses"]["RuleRefused"];
             429: components["responses"]["TooManyAttempts"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listAuditEvents: {
+        parameters: {
+            query?: {
+                /** @description Keeps one action, by its exact code. */
+                action?: string;
+                /** @description Keeps the actions of this account. */
+                actor_id?: components["schemas"]["ResourceId"];
+                /** @description The `next_cursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Keeps the actions on one kind of item, by its exact code. */
+                entity?: string;
+                /** @description Keeps the actions on one item, by its exact id. Given without `entity`, it is a 400. */
+                entity_id?: string;
+                /** @description First day to keep (Africa/Tunis), included. */
+                from?: string;
+                /** @description Page size. Default 20, maximum 100. Both are provisional values of the settings; the schema keeps the provisional maximum. */
+                limit?: components["parameters"]["Limit"];
+                /** @description Last day to keep (Africa/Tunis), included. Before `from` is a 400. */
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditEventList"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getAuditIntegrity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The result of the check. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditIntegrity"];
+                };
+            };
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
             500: components["responses"]["InternalError"];
         };
     };
