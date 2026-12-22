@@ -556,6 +556,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/customer-records": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the customers, private and merchant
+         * @description BOR7 (BO-10, DR12, screen A10). One list: each merchant company is one record, and each private customer is one record. By name, then id; cursor pagination. A closed company is listed; a private customer whose account is closed is not, its identity is erased (R105). Staff and drivers are never listed. The cahier names no route: this one is an addition and its roles are the row DR12. The filters `overdue` and `to_approve`, the `finance` part of each record and `counts` follow the rows DR02 and DR14 (Direction, Opérations, Comptable, Admin): for Agent and Service client `finance` and `counts` are null, and these two filters answer 403 ACCESS_DENIED.
+         */
+        get: operations["listCustomerRecords"];
+        put?: never;
+        /**
+         * Create a customer
+         * @description BOR7 (BO-10, DR13, PRO-01). Agent, Opérations and Admin. `individual` creates a private customer; `merchant` creates the company and its first person (`contact_name`, `phone`, `email`), who is `admin` of the company. The account has no password and its phone is not verified: the person verifies the phone and chooses a password (sign-up with the same phone for a private customer, `createPasswordReset` for a merchant). Nothing is sent to them by this call, and there is no staff bypass of R102: a phone order still needs a verified phone. Payment on account needs a contract (R104, `createContract`). `contact_name` is required for a merchant (400 `required`); `contact_name` and `tax_number` are refused for a private customer (400 `invalid`). Refusals, with nothing written: 422 RULE_REFUSED with the field `phone` and the reason `phoneTaken`, or `email` and `emailTaken`, when any account has it (R101), which also stops a call sent twice. Written in the audit log (R805).
+         */
+        post: operations["createCustomerRecord"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/customer-records/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read one customer
+         * @description BOR7 (BO-10, DR12, screen A11). `id` is the company of a merchant or the account of a private customer, as in the list. A closed record is still read here; a closed private customer has no name, phone or e-mail (R105). An unknown id, a staff account, a driver and the account of a merchant's member answer 404. The orders are `listOrders` with `customer_record_id` (DR03); the contracts, the credit and the COD of a company keep their own reads. `finance` is null for Agent and Service client, as in the list.
+         */
+        get: operations["getCustomerRecord"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change a customer
+         * @description BOR7 (BO-10, DR13). Agent, Opérations and Admin. Only the fields sent change. `name` is the legal name of a company or the name of a private customer. `tax_number` is for a company only; `email` and `phone` are for a private customer only (a company's people belong to its own team, EX12): a field of the other kind answers 400 `invalid`. `phone` corrects a number that was never verified; once verified it is the customer's own (R102) and the answer is 409 STATE_CONFLICT with the field `phone` and the reason `phoneVerified`. A closed record answers 409 with the field `id` and the reason `closed`. 422 `phoneTaken` and `emailTaken` as in `createCustomerRecord`. A change is written in the audit log (R805); a call that changes nothing answers 200 and writes nothing. Suspension is not here (BOR8).
+         */
+        patch: operations["updateCustomerRecord"];
+        trace?: never;
+    };
     "/v1/customers": {
         parameters: {
             query?: never;
@@ -1501,7 +1549,7 @@ export interface paths {
         /**
          * List orders
          * @description A customer or merchant sees their own account's orders. Staff see all of them (Agent, Opérations, Admin; read only for Logistique and Service client). Newest first, cursor pagination.
-         *     The staff filters `q`, `service`, `zone`, `driver_id`, `unassigned` and `late` (BO-03) are for staff only. From P2 (#221), a customer or merchant who sends one gets 400 VALIDATION_FAILED, reason `staffOnly` on that field.
+         *     The staff filters `q`, `service`, `zone`, `driver_id`, `customer_record_id`, `unassigned` and `late` (BO-03) are for staff only. From P2 (#221), a customer or merchant who sends one gets 400 VALIDATION_FAILED, reason `staffOnly` on that field.
          */
         get: operations["listOrders"];
         put?: never;
@@ -3491,6 +3539,38 @@ export interface components {
          * @enum {string}
          */
         CreditNoteStatus: "proposed" | "approved" | "issued";
+        /** @description An address the customer saved, or a pickup point of the company (PRO-03). The addresses typed for one order are not here. */
+        CustomerAddress: {
+            id: components["schemas"]["ResourceId"];
+            is_pickup_point: boolean;
+            label: string;
+            landmark: string;
+            text: string;
+        };
+        CustomerContact: {
+            account_id: components["schemas"]["ResourceId"];
+            email: string | null;
+            name: string | null;
+            phone: components["schemas"]["PhoneE164"] | null;
+            role: components["schemas"]["TeamRole"];
+        };
+        /**
+         * @description The first that applies: `overdue` (as the filter), `limit_reached` (the outstanding balance is at or above the contract's limit, R211), `near_limit` (A10 "Proche du plafond": at or above 80 % of the limit. PROVISIONAL, the cahier gives no value), else `ok`.
+         * @enum {string}
+         */
+        CustomerCreditState: "ok" | "near_limit" | "limit_reached" | "overdue";
+        /** @description Null for Agent and Service client (rows DR02 and DR14). */
+        CustomerFinance: {
+            /** @description The company has a contract in `draft`. */
+            contract_to_approve: boolean;
+            /** @description Null without an approved contract. */
+            credit_limit_millimes: components["schemas"]["Money"] | null;
+            credit_state: components["schemas"]["CustomerCreditState"];
+            /** @description The company has an `approved` contract (R104). */
+            has_contract: boolean;
+            /** @description The balance of `getCreditBalance` for a company, the unpaid return balance (R605) for a private customer. Null for a closed company. */
+            outstanding_millimes: components["schemas"]["Money"] | null;
+        };
         /** @description The customer account found by phone (BO-04). Nothing else about the account is sent: no email, address, order or balance. */
         CustomerLookup: {
             id: components["schemas"]["ResourceId"];
@@ -3499,6 +3579,88 @@ export interface components {
             name: string;
             phone_verified: boolean;
         };
+        CustomerRecord: {
+            /** @description By label, then id. */
+            addresses: components["schemas"]["CustomerAddress"][];
+            /** @description The people of the company, oldest first. Empty for a private customer. */
+            contacts: components["schemas"]["CustomerContact"][];
+            /** @description A11 "client depuis". */
+            created_at: components["schemas"]["UtcTimestamp"];
+            /** @description The e-mail of a private customer. Null for a company; its people are in `contacts`. */
+            email: string | null;
+            finance: components["schemas"]["CustomerFinance"] | null;
+            id: components["schemas"]["ResourceId"];
+            kind: components["schemas"]["CustomerRecordKind"];
+            name: string | null;
+            orders_30d: number;
+            /** @description The phone of a private customer; for a company, the phone of its first `admin` (A11 "Appeler"). Null when there is none. */
+            phone: components["schemas"]["PhoneE164"] | null;
+            /** @description Whether `phone` was verified by SMS (R102). False when `phone` is null. */
+            phone_verified: boolean;
+            returned_30d: number;
+            /** @description A11 "Chiffre d'affaires 30 j". The totals, tax included, of the orders of `orders_30d` that are not `canceled` (PROVISIONAL, the cahier gives no definition). Null for Agent and Service client (DR02). */
+            revenue_30d_millimes: components["schemas"]["Money"] | null;
+            status: components["schemas"]["CustomerRecordStatus"];
+            /** @description Matricule fiscal (PRO-01). Null for a private customer. */
+            tax_number: string | null;
+        };
+        CustomerRecordCounts: {
+            overdue: number;
+            to_approve: number;
+        };
+        CustomerRecordCreate: {
+            /** @description Merchant only, and required for it. */
+            contact_name?: string;
+            /**
+             * Format: email
+             * @default null
+             */
+            email: string | null;
+            kind: components["schemas"]["CustomerRecordKind"];
+            /** @description The language of the messages to this person. French when absent. */
+            locale?: components["schemas"]["Locale"];
+            /** @description The legal name of a company, the name of a private customer. */
+            name: string;
+            phone: components["schemas"]["PhoneE164"];
+            /**
+             * @description Merchant only. No format is checked, the cahier gives none.
+             * @default null
+             */
+            tax_number: string | null;
+        };
+        /** @enum {string} */
+        CustomerRecordKind: "individual" | "merchant";
+        CustomerRecordPage: {
+            /** @description The numbers on the chips of A10, over all the customers whatever the filters. On the first page only (no `cursor`), else null; null for Agent and Service client. */
+            counts: components["schemas"]["CustomerRecordCounts"] | null;
+            items: components["schemas"]["CustomerRecordSummary"][];
+            /** @description Pass it as `cursor` for the next page. Null on the last page. */
+            next_cursor: string | null;
+        };
+        /** @enum {string} */
+        CustomerRecordStatus: "active" | "closed";
+        CustomerRecordSummary: {
+            finance: components["schemas"]["CustomerFinance"] | null;
+            /** @description The company of a merchant, the account of a private customer. */
+            id: components["schemas"]["ResourceId"];
+            kind: components["schemas"]["CustomerRecordKind"];
+            /** @description Null when the customer gave none. */
+            name: string | null;
+            /** @description Orders created in the last 30 days, canceled ones included. */
+            orders_30d: number;
+            /** @description Those of `orders_30d` that are `returned`: A10 shows them as a share ("Retours"). */
+            returned_30d: number;
+            status: components["schemas"]["CustomerRecordStatus"];
+        };
+        CustomerRecordUpdate: {
+            /** Format: email */
+            email?: string | null;
+            name?: string;
+            phone?: components["schemas"]["PhoneE164"];
+            tax_number?: string | null;
+        };
+        /** @enum {string} */
+        CustomerRecordView: "merchant" | "individual" | "overdue" | "to_approve";
         Dashboard: {
             /** @description Up to 10 orders, late or with no driver (`confirmed` with no pickup mission in `proposed`, `accepted` or `arrived`, as `to_handle.unassigned`), ordered by `eta_at` ascending (the most late first), nulls last, then `created_at` ascending (oldest order first), then `id` ascending. */
             at_risk: components["schemas"]["AtRiskOrder"][];
@@ -6518,6 +6680,7 @@ export interface components {
         CreditNoteId: string;
         /** @description The `next_cursor` of the previous page. */
         Cursor: string;
+        CustomerRecordId: string;
         DeviceId: string;
         /** @description The order to find a driver for. It must be `confirmed`, else 409 STATE_CONFLICT, reason `notAssignable` (the only case of that code); an order that already has an active pickup mission answers 409 STATE_CONFLICT, reason `alreadyAssigned`. */
         DispatchOrderId: string;
@@ -7529,6 +7692,129 @@ export interface operations {
             401: components["responses"]["AuthRequired"];
             403: components["responses"]["AccessDenied"];
             404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listCustomerRecords: {
+        parameters: {
+            query?: {
+                /** @description The `next_cursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Page size. Default 20, maximum 100. Both are provisional values of the settings; the schema keeps the provisional maximum. */
+                limit?: components["parameters"]["Limit"];
+                /** @description Keeps the records whose name contains this text, whose tax number starts with it, or whose phone (a member's phone for a company) is exactly this E.164 number; letter case ignored. Trimmed; only spaces is no filter. */
+                q?: string;
+                /** @description The chips of A10. `merchant` and `individual` keep one kind. `overdue` ("Avec impayé") keeps the companies with a monthly invoice unpaid after its `due_on` (R211) and the private customers with an unpaid return balance (R605). `to_approve` ("À valider") keeps the companies with a contract in `draft` (R104). Absent: every record. */
+                view?: components["schemas"]["CustomerRecordView"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerRecordPage"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createCustomerRecord: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomerRecordCreate"];
+            };
+        };
+        responses: {
+            /** @description Created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerRecord"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            409: components["responses"]["StateConflict"];
+            422: components["responses"]["RuleRefused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getCustomerRecord: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["CustomerRecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The customer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerRecord"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    updateCustomerRecord: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["CustomerRecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomerRecordUpdate"];
+            };
+        };
+        responses: {
+            /** @description The customer after the call. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerRecord"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
+            422: components["responses"]["RuleRefused"];
             500: components["responses"]["InternalError"];
         };
     };
@@ -9185,6 +9471,8 @@ export interface operations {
             query?: {
                 /** @description The `next_cursor` of the previous page. */
                 cursor?: components["parameters"]["Cursor"];
+                /** @description Staff only: a customer who sends it gets 400 VALIDATION_FAILED `staffOnly`. The `id` of a customer record (BOR7, A11): keeps the orders of this private customer or of this company. An unknown id answers an empty page. */
+                customer_record_id?: components["schemas"]["ResourceId"];
                 /** @description Staff only. From P2 (#221), a customer who sends it gets 400 VALIDATION_FAILED `staffOnly`. Keeps the orders whose active mission (proposed, accepted or arrived) belongs to this driver. */
                 driver_id?: components["schemas"]["ResourceId"];
                 /** @description First creation date to keep, a UTC date. */

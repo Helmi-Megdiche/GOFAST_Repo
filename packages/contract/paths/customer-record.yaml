@@ -1,0 +1,59 @@
+get:
+  operationId: getCustomerRecord
+  summary: Read one customer
+  description: >-
+    BOR7 (BO-10, DR12, screen A11). `id` is the company of a merchant or the account of a private customer, as in the list. A closed record is still read
+    here; a closed private customer has no name, phone or e-mail (R105). An unknown id, a staff account, a driver and the account of a merchant's member
+    answer 404. The orders are `listOrders` with `customer_record_id` (DR03); the contracts, the credit and the COD of a company keep their own reads.
+    `finance` is null for Agent and Service client, as in the list.
+  tags: [merchants]
+  x-roles: [management, operations, agent, customer_service, accountant, admin]
+  x-replay: none
+  x-cahier: addition
+  parameters:
+    - $ref: "../parameters.yaml#/CustomerRecordId"
+  responses:
+    "200":
+      description: The customer.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/customer-record.yaml#/CustomerRecord" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }
+patch:
+  operationId: updateCustomerRecord
+  summary: Change a customer
+  description: >-
+    BOR7 (BO-10, DR13). Agent, Opérations and Admin. Only the fields sent change. `name` is the legal name of a company or the name of a private
+    customer. `tax_number` is for a company only; `email` and `phone` are for a private customer only (a company's people belong to its own team, EX12): a
+    field of the other kind answers 400 `invalid`. `phone` corrects a number that was never verified; once verified it is the customer's own (R102)
+    and the answer is 409 STATE_CONFLICT with the field `phone` and the reason `phoneVerified`. A closed record answers 409 with the field `id` and the
+    reason `closed`. 422 `phoneTaken` and `emailTaken` as in `createCustomerRecord`. A change is written in the audit log (R805); a call that
+    changes nothing answers 200 and writes nothing. Suspension is not here (BOR8).
+  tags: [merchants]
+  x-roles: [agent, operations, admin]
+  x-replay: none
+  x-cahier: addition
+  parameters:
+    - $ref: "../parameters.yaml#/CustomerRecordId"
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema: { $ref: "../schemas/customer-record.yaml#/CustomerRecordUpdate" }
+  responses:
+    "200":
+      description: The customer after the call.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/customer-record.yaml#/CustomerRecord" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "409": { $ref: "../responses/errors.yaml#/StateConflict" }
+    "422": { $ref: "../responses/errors.yaml#/RuleRefused" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

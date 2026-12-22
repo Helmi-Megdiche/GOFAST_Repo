@@ -233,6 +233,13 @@ CompanyId:
   schema:
     type: string
     format: uuid
+CustomerRecordId:
+  name: id
+  in: path
+  required: true
+  schema:
+    type: string
+    format: uuid
 CodPayoutId:
   name: id
   in: path

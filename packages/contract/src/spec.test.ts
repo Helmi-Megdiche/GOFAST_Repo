@@ -4455,3 +4455,69 @@ describe("ADM4: the night, rain and high-demand surcharges (CMD-04, R207)", () =
     expect(valid("SurchargeSwitch", { active: true, amount_millimes: 5000 })).toBe(false);
   });
 });
+
+describe("BOR7 BO-10: the customer records (DR12, DR13)", () => {
+  const op = (id: string) => operations.find((o) => o.id === id)!.op;
+  const valid = (name: string, body: unknown) => {
+    const ajv = new Ajv2020({ strict: false, allErrors: true });
+    (addFormatsModule as unknown as (a: Ajv2020) => void)(ajv);
+    ajv.addSchema({ $id: "spec", components: { schemas } });
+    return ajv.getSchema(`spec#/components/schemas/${name}`)!(body);
+  };
+  const nullable = (schema: string, field: string) => {
+    const p = (schemas[schema]?.properties as Record<string, { oneOf?: { type?: string }[] }>)[
+      field
+    ];
+    return p?.oneOf?.some((s) => s.type === "null") ?? false;
+  };
+
+  it("DR12: Direction, Opérations, Agent, Service client, Comptable and Admin read", () => {
+    for (const id of ["listCustomerRecords", "getCustomerRecord"])
+      expect([...(op(id)["x-roles"] as string[])].sort(), id).toEqual(
+        ["management", "operations", "agent", "customer_service", "accountant", "admin"].sort(),
+      );
+  });
+
+  it("DR13: Opérations, Agent and Admin create and change, and no route deletes", () => {
+    for (const id of ["createCustomerRecord", "updateCustomerRecord"])
+      expect([...(op(id)["x-roles"] as string[])].sort(), id).toEqual(
+        ["agent", "operations", "admin"].sort(),
+      );
+    expect(
+      operations
+        .filter((o) => o.path.startsWith("/v1/customer-records"))
+        .map((o) => o.id)
+        .sort(),
+    ).toEqual([
+      "createCustomerRecord",
+      "getCustomerRecord",
+      "listCustomerRecords",
+      "updateCustomerRecord",
+    ]);
+  });
+
+  it("DR02 DR14: the money parts can be null, for the roles that may not see them", () => {
+    expect(nullable("CustomerRecordSummary", "finance")).toBe(true);
+    expect(nullable("CustomerRecord", "finance")).toBe(true);
+    expect(nullable("CustomerRecord", "revenue_30d_millimes")).toBe(true);
+    expect(nullable("CustomerRecordPage", "counts")).toBe(true);
+  });
+
+  it("the bodies: a phone is required and well formed, an empty change is refused", () => {
+    const person = { kind: "individual", name: "Amel B.", phone: "+21620000001" };
+    expect(valid("CustomerRecordCreate", person)).toBe(true);
+    expect(valid("CustomerRecordCreate", { ...person, phone: "20000001" })).toBe(false);
+    expect(valid("CustomerRecordCreate", { kind: "individual", name: "Amel B." })).toBe(false);
+    expect(valid("CustomerRecordCreate", { ...person, status: "active" })).toBe(false);
+    expect(valid("CustomerRecordUpdate", {})).toBe(false);
+    expect(valid("CustomerRecordUpdate", { tax_number: null })).toBe(true);
+    expect(valid("CustomerRecordUpdate", { status: "closed" })).toBe(false);
+  });
+
+  it("BO-03 A11: the order list keeps the orders of one record, for staff only", () => {
+    const p = (op("listOrders").parameters as { name?: string; description?: string }[]).find(
+      (x) => x.name === "customer_record_id",
+    );
+    expect(p?.description).toContain("staffOnly");
+  });
+});

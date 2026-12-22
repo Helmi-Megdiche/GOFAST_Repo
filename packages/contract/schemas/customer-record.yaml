@@ -1,0 +1,214 @@
+# BOR7 (BO-10, DR12, DR13): customers as the back-office reads and writes them (A10, A11). Names are unique across all schema files.
+CustomerRecordView:
+  type: string
+  enum: [merchant, individual, overdue, to_approve]
+CustomerRecordKind:
+  type: string
+  enum: [individual, merchant]
+CustomerRecordStatus:
+  type: string
+  enum: [active, closed]
+CustomerCreditState:
+  type: string
+  enum: [ok, near_limit, limit_reached, overdue]
+  description: >-
+    The first that applies: `overdue` (as the filter), `limit_reached` (the outstanding balance is at or above the contract's limit, R211),
+    `near_limit` (A10 "Proche du plafond": at or above 80 % of the limit. PROVISIONAL, the cahier gives no value), else `ok`.
+CustomerFinance:
+  type: object
+  description: Null for Agent and Service client (rows DR02 and DR14).
+  required:
+    [has_contract, contract_to_approve, outstanding_millimes, credit_limit_millimes, credit_state]
+  additionalProperties: false
+  properties:
+    has_contract:
+      type: boolean
+      description: The company has an `approved` contract (R104).
+    contract_to_approve:
+      type: boolean
+      description: The company has a contract in `draft`.
+    outstanding_millimes:
+      description: >-
+        The balance of `getCreditBalance` for a company, the unpaid return balance (R605) for a private customer. Null for a closed company.
+      oneOf:
+        - $ref: "common.yaml#/Money"
+        - type: "null"
+    credit_limit_millimes:
+      description: Null without an approved contract.
+      oneOf:
+        - $ref: "common.yaml#/Money"
+        - type: "null"
+    credit_state: { $ref: "#/CustomerCreditState" }
+CustomerRecordSummary:
+  type: object
+  required: [id, kind, name, status, orders_30d, returned_30d, finance]
+  additionalProperties: false
+  properties:
+    id:
+      $ref: "common.yaml#/ResourceId"
+      description: The company of a merchant, the account of a private customer.
+    kind: { $ref: "#/CustomerRecordKind" }
+    name:
+      type: [string, "null"]
+      description: Null when the customer gave none.
+    status: { $ref: "#/CustomerRecordStatus" }
+    orders_30d:
+      type: integer
+      minimum: 0
+      description: Orders created in the last 30 days, canceled ones included.
+    returned_30d:
+      type: integer
+      minimum: 0
+      description: 'Those of `orders_30d` that are `returned`: A10 shows them as a share ("Retours").'
+    finance:
+      oneOf:
+        - $ref: "#/CustomerFinance"
+        - type: "null"
+CustomerRecordPage:
+  type: object
+  required: [items, counts, next_cursor]
+  additionalProperties: false
+  properties:
+    items:
+      type: array
+      items: { $ref: "#/CustomerRecordSummary" }
+    counts:
+      description: >-
+        The numbers on the chips of A10, over all the customers whatever the filters. On the first page only (no `cursor`), else null; null for
+        Agent and Service client.
+      oneOf:
+        - $ref: "#/CustomerRecordCounts"
+        - type: "null"
+    next_cursor:
+      type: [string, "null"]
+      description: Pass it as `cursor` for the next page. Null on the last page.
+CustomerRecordCounts:
+  type: object
+  required: [overdue, to_approve]
+  additionalProperties: false
+  properties:
+    overdue: { type: integer, minimum: 0 }
+    to_approve: { type: integer, minimum: 0 }
+CustomerContact:
+  type: object
+  required: [account_id, name, phone, email, role]
+  additionalProperties: false
+  properties:
+    account_id: { $ref: "common.yaml#/ResourceId" }
+    name: { type: [string, "null"] }
+    phone:
+      oneOf:
+        - $ref: "common.yaml#/PhoneE164"
+        - type: "null"
+    email: { type: [string, "null"] }
+    role: { $ref: "team.yaml#/TeamRole" }
+CustomerAddress:
+  type: object
+  description: An address the customer saved, or a pickup point of the company (PRO-03). The addresses typed for one order are not here.
+  required: [id, label, text, landmark, is_pickup_point]
+  additionalProperties: false
+  properties:
+    id: { $ref: "common.yaml#/ResourceId" }
+    label: { type: string }
+    text: { type: string }
+    landmark: { type: string }
+    is_pickup_point: { type: boolean }
+CustomerRecord:
+  type: object
+  required:
+    - id
+    - kind
+    - name
+    - status
+    - created_at
+    - phone
+    - phone_verified
+    - email
+    - tax_number
+    - orders_30d
+    - returned_30d
+    - revenue_30d_millimes
+    - finance
+    - contacts
+    - addresses
+  additionalProperties: false
+  properties:
+    id: { $ref: "common.yaml#/ResourceId" }
+    kind: { $ref: "#/CustomerRecordKind" }
+    name: { type: [string, "null"] }
+    status: { $ref: "#/CustomerRecordStatus" }
+    created_at:
+      $ref: "common.yaml#/UtcTimestamp"
+      description: A11 "client depuis".
+    phone:
+      description: >-
+        The phone of a private customer; for a company, the phone of its first `admin` (A11 "Appeler"). Null when there is none.
+      oneOf:
+        - $ref: "common.yaml#/PhoneE164"
+        - type: "null"
+    phone_verified:
+      type: boolean
+      description: Whether `phone` was verified by SMS (R102). False when `phone` is null.
+    email:
+      type: [string, "null"]
+      description: The e-mail of a private customer. Null for a company; its people are in `contacts`.
+    tax_number:
+      type: [string, "null"]
+      description: Matricule fiscal (PRO-01). Null for a private customer.
+    orders_30d: { type: integer, minimum: 0 }
+    returned_30d: { type: integer, minimum: 0 }
+    revenue_30d_millimes:
+      description: >-
+        A11 "Chiffre d'affaires 30 j". The totals, tax included, of the orders of `orders_30d` that are not `canceled` (PROVISIONAL, the cahier gives no
+        definition). Null for Agent and Service client (DR02).
+      oneOf:
+        - $ref: "common.yaml#/Money"
+        - type: "null"
+    finance:
+      oneOf:
+        - $ref: "#/CustomerFinance"
+        - type: "null"
+    contacts:
+      type: array
+      description: The people of the company, oldest first. Empty for a private customer.
+      items: { $ref: "#/CustomerContact" }
+    addresses:
+      type: array
+      description: By label, then id.
+      items: { $ref: "#/CustomerAddress" }
+CustomerRecordCreate:
+  type: object
+  required: [kind, name, phone]
+  additionalProperties: false
+  properties:
+    kind: { $ref: "#/CustomerRecordKind" }
+    name:
+      type: string
+      minLength: 1
+      maxLength: 120
+      description: The legal name of a company, the name of a private customer.
+    contact_name:
+      type: string
+      minLength: 1
+      maxLength: 120
+      description: Merchant only, and required for it.
+    phone: { $ref: "common.yaml#/PhoneE164" }
+    email: { type: [string, "null"], format: email, maxLength: 254, default: null }
+    tax_number:
+      type: [string, "null"]
+      minLength: 1
+      maxLength: 40
+      default: null
+      description: Merchant only. No format is checked, the cahier gives none.
+    locale:
+      $ref: "common.yaml#/Locale"
+      description: The language of the messages to this person. French when absent.
+CustomerRecordUpdate:
+  type: object
+  minProperties: 1
+  additionalProperties: false
+  properties:
+    name: { type: string, minLength: 1, maxLength: 120 }
+    tax_number: { type: [string, "null"], minLength: 1, maxLength: 40 }
+    phone: { $ref: "common.yaml#/PhoneE164" }
+    email: { type: [string, "null"], format: email, maxLength: 254 }

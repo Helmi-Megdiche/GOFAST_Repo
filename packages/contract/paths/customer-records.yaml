@@ -1,0 +1,71 @@
+get:
+  operationId: listCustomerRecords
+  summary: List the customers, private and merchant
+  description: >-
+    BOR7 (BO-10, DR12, screen A10). One list: each merchant company is one record, and each private customer is one record. By name, then id; cursor
+    pagination. A closed company is listed; a private customer whose account is closed is not, its identity is erased (R105). Staff and
+    drivers are never listed. The cahier names no route: this one is an addition and its roles are the row DR12.
+    The filters `overdue` and `to_approve`, the `finance` part of each record and `counts` follow the rows DR02 and DR14 (Direction, Opérations,
+    Comptable, Admin): for Agent and Service client `finance` and `counts` are null, and these two filters answer 403 ACCESS_DENIED.
+  tags: [merchants]
+  x-roles: [management, operations, agent, customer_service, accountant, admin]
+  x-replay: none
+  x-cahier: addition
+  parameters:
+    - name: view
+      in: query
+      description: >-
+        The chips of A10. `merchant` and `individual` keep one kind. `overdue` ("Avec impayé") keeps the companies with a monthly invoice unpaid after its
+        `due_on` (R211) and the private customers with an unpaid return balance (R605). `to_approve` ("À valider") keeps the companies with a
+        contract in `draft` (R104). Absent: every record.
+      schema: { $ref: "../schemas/customer-record.yaml#/CustomerRecordView" }
+    - name: q
+      in: query
+      description: >-
+        Keeps the records whose name contains this text, whose tax number starts with it, or whose phone (a member's phone for a company) is exactly this E.164
+        number; letter case ignored. Trimmed; only spaces is no filter.
+      schema: { type: string, minLength: 1, maxLength: 100 }
+    - $ref: "../parameters.yaml#/Cursor"
+    - $ref: "../parameters.yaml#/Limit"
+  responses:
+    "200":
+      description: One page.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/customer-record.yaml#/CustomerRecordPage" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }
+post:
+  operationId: createCustomerRecord
+  summary: Create a customer
+  description: >-
+    BOR7 (BO-10, DR13, PRO-01). Agent, Opérations and Admin. `individual` creates a private customer; `merchant` creates the company and its first person
+    (`contact_name`, `phone`, `email`), who is `admin` of the company. The account has no password and its phone is not verified: the person verifies the phone and
+    chooses a password (sign-up with the same phone for a private customer, `createPasswordReset` for a merchant). Nothing is sent to them
+    by this call, and there is no staff bypass of R102: a phone order still needs a verified phone. Payment on account needs a contract (R104, `createContract`).
+    `contact_name` is required for a merchant (400 `required`); `contact_name` and `tax_number` are refused for a private customer (400 `invalid`).
+    Refusals, with nothing written: 422 RULE_REFUSED with the field `phone` and the reason `phoneTaken`, or `email` and
+    `emailTaken`, when any account has it (R101), which also stops a call sent twice. Written in the audit log (R805).
+  tags: [merchants]
+  x-roles: [agent, operations, admin]
+  x-replay: none
+  x-cahier: addition
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema: { $ref: "../schemas/customer-record.yaml#/CustomerRecordCreate" }
+  responses:
+    "201":
+      description: Created.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/customer-record.yaml#/CustomerRecord" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "409": { $ref: "../responses/errors.yaml#/StateConflict" }
+    "422": { $ref: "../responses/errors.yaml#/RuleRefused" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }
