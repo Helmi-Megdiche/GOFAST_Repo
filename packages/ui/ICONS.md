@@ -55,6 +55,8 @@ every Lucide icon and measuring pixel overlap, then reviewing the doubtful ones 
 | `users`  | Users         | very close                     |                                                |
 | `warn`   | TriangleAlert | very close                     |                                                |
 | `x`      | X             | exact                          |                                                |
+| `fit`    | Maximize      | not in the mockup              | dispatch map                                   |
+| `minus`  | Minus         | not in the mockup              | dispatch map                                   |
 | `info`   | Info          | not in the mockup              | used by `Alert`                                |
 | `ok`     | CircleCheck   | not in the mockup              | used by `Alert`                                |
 | `err`    | CircleAlert   | not in the mockup              | used by `Alert`                                |

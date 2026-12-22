@@ -12,8 +12,8 @@ export const LIVE_DEBOUNCE_MS = 300;
 export const LIVE_MAX_WAIT_MS = 2000;
 
 // The screen is unmounted while the session reads again, so "already asked" lives here. A 401 while GET /v1/me still says signed in would
-// otherwise loop: the session is asked once per read, then the screen shows the failure.
-let askedFor: string | null = null;
+// otherwise loop: the session is asked once per read, then the screen shows the failure. A set: a screen can hold several reads.
+const askedFor = new Set<string>();
 
 /**
  * One read of the API for a screen: `null` while it runs. The read runs again when `key` changes or on `reload`. A 401 asks the session to
@@ -27,7 +27,7 @@ export function useRead<T extends { status: string }>(
   load: (client: ApiClient) => Promise<T>,
   key: string,
   live?: readonly string[],
-): { answer: T | null; reload: () => void } {
+): { answer: T | null; reload: () => void; refresh: () => void } {
   const { client, reload: reloadSession } = useSession();
   const [done, setDone] = useState<{ key: string; answer: T } | null>(null);
   const [round, setRound] = useState(0);
@@ -54,35 +54,54 @@ export function useRead<T extends { status: string }>(
     if (live?.length) debounce.current?.call();
   });
 
+  // What the answers belong to: a new object for each client, key and round, none once unmounted. A quiet read keeps it, so it does not
+  // cancel the read in flight: with answers slower than the events the screen would never update.
+  const scope = useRef<object | null>(null);
   useEffect(() => {
-    let live = true;
+    scope.current = {};
+    return () => {
+      scope.current = null;
+    };
+  }, [client, key, round]);
+  // The reads are numbered: an older answer never replaces a newer one.
+  const asked = useRef(0);
+  const applied = useRef({ read: 0, at: "", ok: false });
+
+  useEffect(() => {
+    const mine = scope.current;
+    const read = ++asked.current;
     const isQuiet = quiet.current;
     quiet.current = false;
     void load(client).then((answer) => {
-      if (!live) return;
+      if (scope.current !== mine || read < applied.current.read) return;
       let shown = answer;
       if (answer.status === "unauthorized") {
-        if (askedFor !== key) {
-          askedFor = key;
+        if (!askedFor.has(key)) {
+          askedFor.add(key);
           reloadSession();
           return;
         }
         shown = { status: "unavailable" } as T;
-      } else askedFor = null;
+      } else askedFor.delete(key);
       const at = `${key}#${round}`;
-      setDone((prev) =>
-        isQuiet && shown.status !== "ok" && prev?.key === at && prev.answer.status === "ok"
-          ? prev
-          : { key: at, answer: shown },
-      );
+      const ok = shown.status === "ok";
+      if (isQuiet && !ok && applied.current.at === at && applied.current.ok) return;
+      applied.current = { read, at, ok };
+      setDone({ key: at, answer: shown });
     });
-    return () => {
-      live = false;
-    };
     // `load` is rebuilt by the caller on each render; `key` says when the read really changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [client, key, round, tick, reloadSession]);
 
   const reload = useCallback(() => setRound((n) => n + 1), []);
-  return { answer: done && done.key === `${key}#${round}` ? done.answer : null, reload };
+  // A quiet read asked by the screen itself (a timer): like a live event, but at once.
+  const refresh = useCallback(() => {
+    quiet.current = true;
+    setTick((n) => n + 1);
+  }, []);
+  return {
+    answer: done && done.key === `${key}#${round}` ? done.answer : null,
+    reload,
+    refresh,
+  };
 }

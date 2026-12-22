@@ -389,7 +389,9 @@ test("DR08 a new choice after a final answer gets a new key", async ({ page }) =
     await expect.poll(() => posts(api).length).toBe(i + 1);
     await expect(page.getByRole("button", { name: "Proposer à Sami T." })).toBeEnabled();
   }
-  expect(posts(api)[1]?.headers["idempotency-key"]).not.toBe(posts(api)[0]?.headers["idempotency-key"]);
+  expect(posts(api)[1]?.headers["idempotency-key"]).not.toBe(
+    posts(api)[0]?.headers["idempotency-key"],
+  );
 });
 
 test("DR08 Escape cancels the confirm step, but not while a request runs", async ({ page }) => {
@@ -508,8 +510,14 @@ test("BO-06 Refresh reads the queue and the drivers again", async ({ page }) => 
   await expect.poll(() => gets(api, "/v1/dispatch/drivers").length).toBeGreaterThan(d);
 });
 
-test("BO-06 no map is drawn (phase 2)", async ({ page }) => {
+test("BO-02 the map is our own drawing: no canvas, no iframe, no outside request", async ({
+  page,
+}) => {
+  const hosts = new Set<string>();
+  page.on("request", (r) => hosts.add(new URL(r.url()).hostname));
   await setup(page);
   await open(page);
+  await expect(page.getByTestId("dispatch-map")).toBeVisible();
   await expect(page.locator("canvas, iframe")).toHaveCount(0);
+  expect([...hosts].filter((h) => h && h !== "127.0.0.1")).toEqual([]);
 });
