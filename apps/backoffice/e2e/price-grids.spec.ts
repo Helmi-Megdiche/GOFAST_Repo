@@ -220,6 +220,52 @@ test("R206: a grid for one contract starts from the general grid", async ({ page
   expect(fake.unexpected).toEqual([]);
 });
 
+test("R206: a change of scope or contract drops the edits, so a contract's prices never reach another grid", async ({
+  page,
+}) => {
+  const f = fakes({ grids: [grid()] });
+  const own = f.merchants.state.contracts.find((c) => c.company_id === YASMINE)!;
+  f.api.state.grids.push(
+    grid({
+      id: ID_B,
+      contract_id: own.id,
+      company_id: YASMINE,
+      company_name: "Boutique Yasmine",
+      prices: [line("express", 1111), line("standard", 2222)],
+    }),
+  );
+  const fake = await signIn(page, f, "operations");
+  await page.goto("/fr/contrats/grilles/nouvelle");
+  const base = (n: number) =>
+    page
+      .getByRole("group", { name: `Ligne ${n}`, exact: true })
+      .getByRole("textbox", { name: "Base (TND)" });
+  const submit = page.getByRole("button", { name: "Préparer la grille" });
+
+  // From the general grid to a contract.
+  await expect(base(1)).toHaveValue("6,000");
+  await base(1).fill("6,500");
+  await page.getByRole("radio", { name: "Un contrat" }).check();
+  await page.getByRole("textbox", { name: "Société" }).fill("Boutique Y");
+  await page.getByRole("button", { name: /Boutique Yasmine/ }).click();
+  await page.getByRole("combobox", { name: "Contrat" }).selectOption(own.id);
+  await expect(base(1)).toHaveValue("1,111");
+
+  // And back, with an edit and an error on the contract's form.
+  await base(2).fill("abc");
+  await submit.click();
+  await expect(page.getByText("Saisissez un montant valide.")).toBeVisible();
+  await page.getByRole("radio", { name: "Grille générale" }).check();
+  await expect(base(1)).toHaveValue("6,000");
+  await expect(page.getByText("Saisissez un montant valide.")).toHaveCount(0);
+  await page.getByLabel("Date de départ").fill("2027-03-01");
+  await submit.click();
+  await expect(page.getByText("Grille préparée. Il reste à la valider.")).toBeVisible();
+  const sent = fake.calls.find((c) => c.method === "POST")!.body as Record<string, unknown>;
+  expect(sent.contract_id ?? null).toBeNull();
+  expect(sent.prices).toEqual(grid().prices);
+});
+
 test("DR14 DR15 DR17: what each role sees on the three tabs and the new grid page", async ({
   browser,
 }) => {

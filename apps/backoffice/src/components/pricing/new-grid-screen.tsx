@@ -101,6 +101,15 @@ function NewGridForm({ catalog }: { catalog: Catalog }) {
       ?.focus();
   }, [attempt]);
 
+  // Another grid is the target: the prices on screen belong to the previous one, and a contract's prices are secret (R206).
+  const aim = (nextScope: GridScope, nextContract: string) => {
+    setScope(nextScope);
+    setContract(nextContract);
+    if ((nextScope === "contract" ? nextContract : "") === contractId) return;
+    setEdited(null);
+    setErrors(null);
+  };
+
   const edit = (patch: Partial<Omit<GridForm, "effectiveOn">>) => {
     if (shown) setEdited({ lines: shown.lines, fees: shown.fees, ...patch });
   };
@@ -143,7 +152,7 @@ function NewGridForm({ catalog }: { catalog: Catalog }) {
                 name="scope"
                 value={value}
                 checked={scope === value}
-                onChange={() => setScope(value)}
+                onChange={() => aim(value, contract)}
                 title={t(value === "general" ? "scopeGeneral" : "scopeContract")}
               />
             ))}
@@ -156,9 +165,9 @@ function NewGridForm({ catalog }: { catalog: Catalog }) {
             missing={noContract}
             onCompany={(next) => {
               setCompany(next);
-              setContract("");
+              aim(scope, "");
             }}
-            onContract={setContract}
+            onContract={(id) => aim(scope, id)}
           />
         ) : null}
         <Field
