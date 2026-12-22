@@ -17,6 +17,9 @@ export type SavedRecipientIn = Omit<
 /** The same pattern as the database CHECK of core.recipients (0001) and the contract's PhoneE164. */
 const PHONE = /^\+216[0-9]{8}$/;
 
+/** In millimes. The return fees are part of the amount due. */
+export type Balance = { returnBalanceMillimes: number; amountDueMillimes: number };
+
 /** What the service asks of the database. Every call runs under the actor (RLS decides who sees what); `null` and `false` mean "not found". */
 export interface MePort {
   readAccount(actor: Actor): Promise<{ status: string } | null>;
@@ -50,8 +53,8 @@ export interface MePort {
   closeAccount(
     actor: Actor,
   ): Promise<"closed" | "alreadyClosed" | "activeOrder" | "amountDue" | "openClaim" | "lastAdmin">;
-  /** R605 (GH-182): the caller's unpaid return fees, in millimes (core.return_balance, its own rows only). */
-  returnBalance(actor: Actor): Promise<number>;
+  /** R605 ESP-03: the unpaid return fees (core.return_balance) and all that is owed (core.amount_due), own rows only. */
+  balance(actor: Actor): Promise<Balance>;
 }
 
 /** What ends the sessions of an account once it is closed (after the commit: a Redis step cannot be rolled back, RV-22). */
@@ -175,8 +178,14 @@ export class MeService {
   }
 
   /** GET /v1/me/balance (R605, GH-182). The contract lets individuals only; the reader sees the caller's own rows only. */
-  async balance(actor: Actor): Promise<{ return_balance_millimes: number }> {
-    return { return_balance_millimes: await this.d.port.returnBalance(actor) };
+  async balance(
+    actor: Actor,
+  ): Promise<{ return_balance_millimes: number; amount_due_millimes: number }> {
+    const b = await this.d.port.balance(actor);
+    return {
+      return_balance_millimes: b.returnBalanceMillimes,
+      amount_due_millimes: b.amountDueMillimes,
+    };
   }
 
   /**

@@ -25,6 +25,13 @@ async function readFirstName(client: Client): Promise<string> {
   return (data.name ?? "").trim().split(/\s+/)[0] ?? "";
 }
 
+/** A failed read fails the page: a missing amount must never look like nothing owed. */
+async function readAmountDue(client: Client): Promise<number> {
+  const { data, error, response } = await client.GET("/v1/me/balance");
+  if (!response.ok || !data) fail(response.status, error);
+  return data.amount_due_millimes;
+}
+
 /** One page: the list is newest first, so these are the last ones. */
 async function readLast(client: Client): Promise<ApiOrder[]> {
   const { data, error, response } = await client.GET("/v1/orders", {
@@ -35,15 +42,16 @@ async function readLast(client: Client): Promise<ApiOrder[]> {
 }
 
 /**
- * C01 on the API (GH-149): the account and two filtered order lists, never the whole history.
- * No route gives the amount to settle, and an ETA that is null has no line (RV-28).
+ * C01 on the API (GH-149): the account, what it owes and two filtered order lists, never the whole
+ * history. An ETA that is null has no line (RV-28).
  */
 export function createApiHome(client: Client): HomePort {
   return {
     kind: "api",
     async getDashboard() {
-      const [firstName, open, last] = await Promise.all([
+      const [firstName, amountDueMillimes, open, last] = await Promise.all([
         readFirstName(client),
+        readAmountDue(client),
         listAll(client, OPEN),
         readLast(client),
       ]);
@@ -58,7 +66,7 @@ export function createApiHome(client: Client): HomePort {
             ...(order.eta_at ? { etaUtc: order.eta_at } : {}),
           })),
         lastDeliveries: last.filter((order) => ENDED.includes(order.status)).map(rowOf),
-        amountDueMillimes: null,
+        amountDueMillimes,
       };
     },
   };

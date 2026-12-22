@@ -25,11 +25,13 @@ import {
 export class MeController {
   constructor(@Inject(MeService) private readonly me: MeService) {}
 
-  /** R605 (GH-182): the return balance of the signed-in private customer. */
+  /** R605 ESP-03: what the signed-in private customer owes, and the return fees in it. */
   @Get("balance")
   @HttpCode(200)
   @Operation("getMyBalance")
-  getMyBalance(@Req() req: FastifyRequest): Promise<{ return_balance_millimes: number }> {
+  getMyBalance(
+    @Req() req: FastifyRequest,
+  ): Promise<{ return_balance_millimes: number; amount_due_millimes: number }> {
     return this.me.balance(req.actor!);
   }
 

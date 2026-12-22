@@ -37,7 +37,7 @@ const port = (over: Partial<Record<keyof MePort, unknown>> = {}) => {
     })),
     archiveRecipient: vi.fn(async () => true),
     closeAccount: vi.fn(async () => "closed"),
-    returnBalance: vi.fn(async () => 0),
+    balance: vi.fn(async () => ({ returnBalanceMillimes: 0, amountDueMillimes: 0 })),
     ...over,
   };
   return {
@@ -333,9 +333,14 @@ describe("GH-23 R105 M2: closeMe answers the outcome of the definer and ends the
 });
 
 describe("GH-182 R605: GET /v1/me/balance answers the reader's value for the caller", () => {
-  it("passes the actor to the reader and answers return_balance_millimes", async () => {
-    const { p, service } = port({ returnBalance: vi.fn(async () => 5000) });
-    expect(await service.balance(actor)).toEqual({ return_balance_millimes: 5000 });
-    expect(p.returnBalance).toHaveBeenCalledWith(actor);
+  it("passes the actor to the reader and answers both figures", async () => {
+    const { p, service } = port({
+      balance: vi.fn(async () => ({ returnBalanceMillimes: 5000, amountDueMillimes: 25000 })),
+    });
+    expect(await service.balance(actor)).toEqual({
+      return_balance_millimes: 5000,
+      amount_due_millimes: 25000,
+    });
+    expect(p.balance).toHaveBeenCalledWith(actor);
   });
 });

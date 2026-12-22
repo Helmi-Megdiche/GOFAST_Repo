@@ -82,13 +82,14 @@ Snapshot of 16 Dec 2026 (morning), from GitHub: merged PRs up to #310, open issu
 | #183 | Full-stack smoke job (CI `e2e-smoke`) | Helmi | Smoke job on `main` since 12 Dec (#209); api-mode fakes checked against the contract (#217). Not a required check yet (Helmi decides after about a week green). Rows: T01, T06, T10, T37 |
 | FE-08 | City and offer pages (`/zones/<city>`, `/services/<offer>`) | Claude session (Helmi reviews) | Built, branch not merged: four city pages (Tunis, Ariana, Ben Arous, Manouba) and three offer pages (express, standard, programmee) in fr, ar, en, in the sitemap with hreflang, with Service and BreadcrumbList JSON-LD (no price, address, phone or hours). Texts restate the site's own; prices and cut-off times come from the catalog with the `[PRIX]` fallback. Open: Arabic keys wait on the native-speaker review (`AR-REVIEW.md`) |
 | FE-09 | Audience measurement after consent (Matomo self-hosted) | Claude session (Helmi reviews) | Built, branch not merged: cookie banner, consent store, page views and order funnel events, behind `NEXT_PUBLIC_ANALYTICS=matomo` (repo variable `ANALYTICS`, empty = off); opt-in `infra/compose/compose.analytics.yaml` and Caddy routes. **Matomo is not deployed and staging is pending** (needs the host, #14). Open: raw-data retention [À FIXER], digests of the Matomo images pulled from Docker Hub, WAF check on `/stats/matomo.php`, consent validity of 6 months and cookieless mode are provisional team values. `fonctionnalites.md` line 5 says FE-09 moved to L2 on 4 Nov while its table says L1; built on Helmi's order |
-| #20, #125 | Web on the real API | Helmi | Issue open. Left: the return balance read in the order flow, which waits for an API route (#125) |
+| #20, #125 | Web on the real API | Helmi | Issue open. The return balance read in the order flow is FIX5 (#125) |
 | #22, #120 | Orders, states, public tracking, cancel; read gaps | Ala | 120a merged (#147). 120b open |
 | #214 | `terms_accepted_at` for the phone sign-up | Ala | New branch needed, migration number above the highest on main |
 | #75 | `packages/domain` | Helmi | PR 3 (from the 20 Nov snapshot) |
 | #62 | Driver application, documents | Helmi | Review of the document storage part (from the 20 Nov snapshot) |
 | #94 | Handover of `apps/api` to Ala | Ala | Open |
 | FIX1 (CMD-03, #435) | A guest orders on the website with a phone code: no sign-in page, light account and session from the 201, sign-in card when the phone has an account, the number shown when a replay opens no session. Real-stack test SMK-10 | Claude session | PR #441 |
+| FIX5 (ESP-03, R605) | A private customer sees all they owe on the client home, and their unpaid return fees in the order review: `GET /v1/me/balance` also gives `amount_due_millimes`, no migration | Claude session | PR #452 |
 
 ## Waiting for a decision
 
@@ -137,7 +138,7 @@ The platform is built and tested on fake data. It does not go to production whil
 | 4 | Helmi | One cleanup PR for the review follow-ups: #295, #298, #283 and the minor items noted in the merged PRs |
 | 5 | Helmi | Acceptance run and the 15 Jan report (freeze Fri 8 Jan). The report lists every open row and never claims all of L1 |
 | 6 | Helmi | Decide #163 and #166 |
-| 7 | Ala | On return: #120b, #214; balance and e-mail routes (#125) |
+| 7 | Ala | On return: #120b, #214; e-mail route (#125) |
 | 8 | Helmi, Ala | Build on the team decisions; nothing waits on GOFAST (#189) |
 | 9 | Helmi | Fix the go-live blockers of the back-review: #435 (guest order, done in PR #441), #436 (loss leaves the mission open), #437 (second delivery attempt). The back-review itself is done (22 Dec, 12 PRs); verdicts and Should fix items are in #438 |
 | 10 | Helmi, Ala | Before go-live: compare a fresh database with one upgraded from the previous main, as the real separate DB users (schema, grants, RLS). Write the result here |

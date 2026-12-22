@@ -250,6 +250,8 @@ export const zoneCheck = (zoneId: string): ZoneCheck =>
 /** The default answer to a funnel call, or null when `key` is another route. */
 export function funnelReply(key: string, body: unknown): { status: number; body: unknown } | null {
   if (key === "GET /v1/services") return { status: 200, body: catalog() };
+  if (key === "GET /v1/me/balance")
+    return { status: 200, body: { return_balance_millimes: 0, amount_due_millimes: 0 } };
   if (key === "POST /v1/zone-checks")
     return { status: 200, body: zoneCheck((body as { zone_id: string }).zone_id) };
   if (key === "POST /v1/quotes") return { status: 201, body: quoteFor(body as QuoteRequest) };

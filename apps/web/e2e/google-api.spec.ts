@@ -118,6 +118,8 @@ async function fakeApi(page: Page) {
       });
     if (key === "POST /v1/phone-checks/verify") return json(200, { phone_check_id: CHECK_ID });
     if (key === "GET /v1/orders") return json(200, { items: [], next_cursor: null });
+    if (key === "GET /v1/me/balance")
+      return json(200, { return_balance_millimes: 0, amount_due_millimes: 0 });
     state.unexpected.push(key);
     return json(501);
   });

@@ -84,6 +84,7 @@ type Replies = {
   me?: () => Response;
   open?: (call: Call) => Response;
   ended?: (call: Call) => Response;
+  balance?: () => Response;
 };
 
 function setup(replies: Replies = {}) {
@@ -93,6 +94,10 @@ function setup(replies: Replies = {}) {
     const call = { path: url.pathname, search: url.searchParams };
     calls.push(call);
     if (call.path === "/v1/me") return replies.me?.() ?? json(200, ME);
+    if (call.path === "/v1/me/balance")
+      return (
+        replies.balance?.() ?? json(200, { return_balance_millimes: 0, amount_due_millimes: 0 })
+      );
     const asked = call.search.getAll("status").join(",");
     if (asked === OPEN) return replies.open?.(call) ?? page([]);
     if (asked === ENDED) return replies.ended?.(call) ?? page([]);
@@ -112,18 +117,26 @@ describe("api home adapter (C01, GH-149)", () => {
     expect((await home.getDashboard(SESSION)).firstName).toBe("");
   });
 
-  it("an account with no order sends three requests: me and the two filtered lists", async () => {
+  it("ESP-03 C01 an account with no order sends four requests: me, the balance and the two filtered lists", async () => {
     const { home, calls, lists } = setup();
     const dash = await home.getDashboard(SESSION);
     expect(dash).toEqual({
       firstName: "Nour",
       inProgress: [],
       lastDeliveries: [],
-      amountDueMillimes: null,
+      amountDueMillimes: 0,
     });
-    expect(calls).toHaveLength(3);
+    expect(calls).toHaveLength(4);
+    expect(calls.map((c) => c.path)).toContain("/v1/me/balance");
     expect(lists(OPEN)[0]?.search.get("limit")).toBe("100");
     expect(lists(ENDED)[0]?.search.get("limit")).toBe("3");
+  });
+
+  it("ESP-03 C01 the amount to settle is amount_due, not the return balance", async () => {
+    const { home } = setup({
+      balance: () => json(200, { return_balance_millimes: 4000, amount_due_millimes: 24000 }),
+    });
+    expect((await home.getDashboard(SESSION)).amountDueMillimes).toBe(24000);
   });
 
   it("follows the next page of the orders in progress, never of the last deliveries", async () => {
@@ -185,15 +198,21 @@ describe("api home adapter (C01, GH-149)", () => {
     expect(dash.lastDeliveries).toEqual([]);
   });
 
-  it.each(["me", "open", "ended"] as const)("a 401 on %s asks to sign in", async (which) => {
-    const { home } = setup({ [which]: () => json(401, fault("AUTH_REQUIRED")) });
-    await expect(home.getDashboard(SESSION)).rejects.toBeInstanceOf(AuthRequiredError);
-  });
+  it.each(["me", "open", "ended", "balance"] as const)(
+    "a 401 on %s asks to sign in",
+    async (which) => {
+      const { home } = setup({ [which]: () => json(401, fault("AUTH_REQUIRED")) });
+      await expect(home.getDashboard(SESSION)).rejects.toBeInstanceOf(AuthRequiredError);
+    },
+  );
 
-  it.each(["me", "open", "ended"] as const)("a 500 on %s fails the whole screen", async (which) => {
-    const { home } = setup({ [which]: () => json(500, fault("INTERNAL_ERROR")) });
-    await expect(home.getDashboard(SESSION)).rejects.toBeInstanceOf(ServerError);
-  });
+  it.each(["me", "open", "ended", "balance"] as const)(
+    "a 500 on %s fails the whole screen",
+    async (which) => {
+      const { home } = setup({ [which]: () => json(500, fault("INTERNAL_ERROR")) });
+      await expect(home.getDashboard(SESSION)).rejects.toBeInstanceOf(ServerError);
+    },
+  );
 
   it("a cut connection is a NetworkError", async () => {
     const { home } = setup({

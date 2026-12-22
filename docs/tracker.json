@@ -113,9 +113,8 @@
    "name": "Profile, address book, close account"
   },
   "ESP-03": {
-   "state": "partial",
-   "name": "Client dashboard with amount due",
-   "note": "Amount due not shown on the real API yet"
+   "state": "done",
+   "name": "Client dashboard with amount due"
   },
   "ESP-04": {
    "state": "done",
@@ -911,11 +910,11 @@
    "prs": [442]
   },
   {
-   "id": "FIX8",
-   "group": "leftovers",
-   "title": "Text typed while the tracking, sign-in, sign-up and password pages load is kept",
+   "id": "FIX5",
+   "group": "borest",
+   "title": "Full amount due on the client home, unpaid return fees on the order review",
    "state": "done",
-   "prs": [453]
+   "prs": [452]
   },
   {
    "id": "BOR6",
@@ -999,6 +998,13 @@
    ]
   },
   {
+   "id": "FIX8",
+   "group": "leftovers",
+   "title": "Text typed while the tracking, sign-in, sign-up and password pages load is kept",
+   "state": "done",
+   "prs": [453]
+  },
+  {
    "id": "RISK",
    "group": "leftovers",
    "title": "Risk inputs for automatic confirmation",
@@ -1076,8 +1082,8 @@
    "id": "CLX7",
    "group": "clientextras",
    "title": "Full amount due on the client home",
-   "state": "todo",
-   "prs": []
+   "state": "done",
+   "prs": [452]
   },
   {
    "id": "CLX8",

@@ -50,6 +50,8 @@ async function fakeApi(page: Page) {
     next: new Map<string, Reply[]>(),
     catalog: catalog(),
     quote: {} as QuoteOptions,
+    /** GET /v1/me/balance, until a planned reply takes its place. */
+    balance: { return_balance_millimes: 0, amount_due_millimes: 0 },
   };
   await page.addInitScript((id) => {
     localStorage.setItem(
@@ -78,6 +80,7 @@ async function fakeApi(page: Page) {
       else if (key === "POST /v1/quotes")
         reply = { status: 201, body: quoteFor(body as unknown as QuoteRequest, state.quote) };
       else if (key === "GET /v1/me") reply = { status: 200, body: meFor() };
+      else if (key === "GET /v1/me/balance") reply = { status: 200, body: state.balance };
       else if (key === "GET /v1/me/addresses" || key === "GET /v1/me/recipients")
         reply = { status: 200, body: [] };
       else if (key === "POST /v1/orders")
@@ -141,6 +144,87 @@ async function review(page: Page) {
   await toReview(page);
   await payAndAccept(page);
 }
+
+const owedWarning = (page: Page) =>
+  main(page).getByRole("status").filter({ hasText: "Frais de retour à régler" });
+const balanceReads = (api: Api) => api.calls("GET /v1/me/balance");
+/** Runs `open`, then waits until the balance answer has reached the page and been drawn (RV-12). */
+async function untilBalanceDrawn(page: Page, open: () => Promise<unknown>) {
+  const answered = page.waitForResponse((r) => new URL(r.url()).pathname === "/v1/me/balance");
+  await open();
+  await (await answered).finished();
+  await page.evaluate(
+    () => new Promise((done) => setTimeout(() => requestAnimationFrame(() => done(null)), 100)),
+  );
+}
+
+test("R605 W15: unpaid return fees are shown with their exact amount, without taking the focus", async ({
+  page,
+}) => {
+  const api = await fakeApi(page);
+  api.state.balance = { return_balance_millimes: 4_000, amount_due_millimes: 24_000 };
+  await start(page);
+  await toReview(page);
+  await expect(owedWarning(page)).toContainText("4,000 TND");
+  await expect(owedWarning(page)).not.toContainText("24,000");
+  // It comes after the page: the live region around it is what a screen reader hears.
+  await expect(
+    main(page)
+      .locator('[aria-live="polite"]')
+      .filter({ has: page.getByRole("status").filter({ hasText: "Frais de retour à régler" }) }),
+  ).toBeVisible();
+  expect(
+    await page.evaluate(() => document.activeElement?.closest('[aria-live="polite"]') ?? null),
+  ).toBeNull();
+  expect(api.state.unexpected).toEqual([]);
+});
+
+test("R605 W15: an amount due with no return fee shows no warning", async ({ page }) => {
+  const api = await fakeApi(page);
+  api.state.balance = { return_balance_millimes: 0, amount_due_millimes: 24_000 };
+  await start(page);
+  await untilBalanceDrawn(page, () => toReview(page));
+  await expect(owedWarning(page)).toHaveCount(0);
+});
+
+test("R605 W15: a balance that cannot be read shows no warning and the order still goes", async ({
+  page,
+}) => {
+  const api = await fakeApi(page);
+  api.plan("GET /v1/me/balance", refused(500));
+  await untilBalanceDrawn(page, () => review(page));
+  await expect(owedWarning(page)).toHaveCount(0);
+  await validate(page).click();
+  await expect(page).toHaveURL(/\/commander\/confirmation/);
+});
+
+test("R605 W15: a returnFeeDue refusal asks the balance again and shows the warning", async ({
+  page,
+}) => {
+  const api = await fakeApi(page);
+  await review(page);
+  await expect.poll(() => balanceReads(api).length).toBe(1);
+  await expect(owedWarning(page)).toHaveCount(0);
+  // The fee appeared after the page was opened.
+  api.state.balance = { return_balance_millimes: 4_000, amount_due_millimes: 4_000 };
+  api.plan(
+    "POST /v1/orders",
+    refused(422, "RULE_REFUSED", [{ name: "payment_mode", reason: "returnFeeDue" }]),
+  );
+  await validate(page).click();
+  await expect(owedWarning(page)).toContainText("4,000 TND");
+});
+
+test("R605 W15: a guest sends no balance request", async ({ page }) => {
+  const api = await fakeApi(page);
+  await page.addInitScript(() => localStorage.removeItem("fg.mock.session"));
+  const guest = refused(401, "AUTH_REQUIRED");
+  api.plan("GET /v1/me", ...Array.from({ length: 10 }, () => guest));
+  await start(page);
+  await toReview(page);
+  await expect(validate(page)).toBeVisible();
+  expect(balanceReads(api)).toHaveLength(0);
+});
 
 test("R204_T01: a whole order, every amount from the API, no pin, one catalog read", async ({
   page,

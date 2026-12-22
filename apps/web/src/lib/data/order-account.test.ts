@@ -107,6 +107,42 @@ describe("api order account: phoneState", () => {
   });
 });
 
+describe("R605 api order account: the return balance", () => {
+  const balance = { return_balance_millimes: 5000, amount_due_millimes: 25000 };
+
+  it("R605 a private customer reads GET /v1/me/balance and gets the return balance, not the total", async () => {
+    seedMockSession("acc-customer");
+    const { fetchImpl, port } = setup(() => json(200, balance));
+    await expect(port.returnBalanceMillimes("acc-customer")).resolves.toBe(5000);
+    await port.returnBalanceMillimes("acc-customer");
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+    const request = fetchImpl.mock.calls[0]![0];
+    expect([request.method, new URL(request.url).pathname]).toEqual(["GET", "/v1/me/balance"]);
+  });
+
+  it.each([401, 403, 500])("R605 %i gives null, not an amount", async (status) => {
+    seedMockSession("acc-customer");
+    const { port } = setup(() => json(status, { error: { code: "X" } }));
+    await expect(port.returnBalanceMillimes("acc-customer")).resolves.toBeNull();
+  });
+
+  it("R605 a network cut gives null", async () => {
+    seedMockSession("acc-customer");
+    const { port } = setup(() => {
+      throw new TypeError("fetch failed");
+    });
+    await expect(port.returnBalanceMillimes("acc-customer")).resolves.toBeNull();
+  });
+
+  it("R605 a guest and a merchant send no request", async () => {
+    const { fetchImpl, port } = setup(() => json(200, balance));
+    await expect(port.returnBalanceMillimes(null)).resolves.toBeNull();
+    seedMockSession("acc-merchant-validated");
+    await expect(port.returnBalanceMillimes("acc-merchant-validated")).resolves.toBeNull();
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+});
+
 describe("api order account: nothing from the mock tables (RV-28, RV-30)", () => {
   it("a verified mock account does not skip the code", async () => {
     seedMockSession("acc-customer");
@@ -114,10 +150,10 @@ describe("api order account: nothing from the mock tables (RV-28, RV-30)", () =>
     await expect(port.phoneState("+21698000001")).resolves.toBe("needsCode");
   });
 
-  it("the mock return balance is never read", () => {
+  it("the mock return balance is never read", async () => {
     seedMockSession("acc-customer-return-due");
-    const { port } = setup(() => json(200, me()));
-    expect(port.returnBalanceMillimes("acc-customer-return-due")).toBeNull();
+    const { port } = setup(() => json(200, { return_balance_millimes: 0, amount_due_millimes: 0 }));
+    await expect(port.returnBalanceMillimes("acc-customer-return-due")).resolves.toBe(0);
   });
 
   it("claimPhone answers ok for a phone the mock gives to somebody else, and writes nothing", () => {
@@ -136,7 +172,7 @@ describe("mock order account: behaviour unchanged", () => {
     seedMockSession("acc-customer-return-due");
     await expect(port.phoneState("98 000 005")).resolves.toBe("verified");
     await expect(port.phoneState("98 000 001")).resolves.toBe("needsCode");
-    expect(port.returnBalanceMillimes("acc-customer-return-due")).toBe(7000);
+    await expect(port.returnBalanceMillimes("acc-customer-return-due")).resolves.toBe(7000);
     expect(port.claimPhone({ name: "Amel Test", phone: "+21698000001" })).toBe("accountExists");
   });
 });

@@ -73,8 +73,8 @@ export type HomeDashboard = {
   inProgress: (OrderRow & { parcelCount: number; etaUtc?: string | null })[];
   /** The last three orders that ended (not canceled), newest first. */
   lastDeliveries: OrderRow[];
-  /** What the account owes (invoices and return balance, R605). null: no source, no card (RV-28). */
-  amountDueMillimes: number | null;
+  /** All that the account owes, invoices and return fees included (ESP-03, R605). */
+  amountDueMillimes: number;
 };
 
 export interface HomePort {
@@ -292,8 +292,11 @@ export interface OrderAccountPort {
   phoneState(draftPhone: string): Promise<PhoneState>;
   /** The user of the live session, null for none, undefined when it could not be read. */
   signedInUser(): Promise<string | null | undefined>;
-  /** R605, in millimes. null: unknown (no API route), so nothing is shown. */
-  returnBalanceMillimes(accountId: string | null): number | null;
+  /**
+   * R605: the unpaid return fees, in millimes. null: no private customer is signed in, or they could
+   * not be read, so nothing is shown.
+   */
+  returnBalanceMillimes(accountId: string | null): Promise<number | null>;
   /** CMD-03, after the right order code (R101). */
   claimPhone(input: { name: string; phone: string }): "ok" | "accountExists";
 }

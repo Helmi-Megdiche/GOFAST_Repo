@@ -73,6 +73,10 @@ async function fakeApi(page: Page) {
     }),
     // A customer who signs in or up lands on C01, which reads two order lists (GH-149).
     "GET /v1/orders": () => ({ status: 200, body: { items: [], next_cursor: null } }),
+    "GET /v1/me/balance": () => ({
+      status: 200,
+      body: { return_balance_millimes: 0, amount_due_millimes: 0 },
+    }),
   };
   await page.route("**/v1/**", async (route: Route) => {
     const request = route.request();

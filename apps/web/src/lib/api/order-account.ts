@@ -1,6 +1,6 @@
 import { normalizePhone } from "@fastgo/domain";
 import type { OrderAccountPort, PhoneState } from "../data/ports";
-import { hasSessionCopy } from "../data/session";
+import { getSession, hasSessionCopy } from "../data/session";
 import type { createApiClient } from "./client";
 import { NetworkError } from "./errors";
 
@@ -45,9 +45,19 @@ export function createApiOrderAccount(client: Client): OrderAccountPort {
       }
     },
 
-    // R605: GET /v1/me/balance gives the unpaid return balance (GH-182); reading it here is the web's follow-up (GH-125).
-    // Until then there is no amount to show (the API still refuses a cash order with 422 returnFeeDue).
-    returnBalanceMillimes: () => null,
+    // R605: only an early notice, so a failed read says nothing: the API still refuses a cash order
+    // with 422 returnFeeDue.
+    async returnBalanceMillimes() {
+      // The route is for private customers: a guest or a merchant sends no request.
+      if (getSession()?.kind !== "customer") return null;
+      try {
+        const { data, response } = await client.GET("/v1/me/balance");
+        return response.status === 200 && data ? data.return_balance_millimes : null;
+      } catch (error) {
+        if (error instanceof NetworkError) return null;
+        throw error;
+      }
+    },
 
     // CMD-03, R101: createOrder makes the light account and refuses a phone that has a full one
     // (422 accountExists). The web writes nothing.
