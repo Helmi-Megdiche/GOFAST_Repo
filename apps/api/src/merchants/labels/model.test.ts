@@ -38,7 +38,7 @@ describe("PRO-06: the label model", () => {
   });
 
   it("PRO-06: n / total counts the parcels not canceled, and only the ones to collect are printed", () => {
-    const parcels = [parcel(1, "canceled"), parcel(2, "picked_up"), parcel(3), parcel(4)];
+    const parcels = [parcel(1, "canceled"), parcel(2, "taken"), parcel(3), parcel(4)];
     const m = labelsModel([order({ parcels })], "fr");
     expect(m.labels.map((l) => [l.barcode, l.count])).toEqual([
       ["FG-TEST-0001-3", "Colis 2 / 3"],

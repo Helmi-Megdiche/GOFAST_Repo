@@ -14,8 +14,11 @@ import { CreditService } from "./credit.service.ts";
 import { OrderImportsController } from "./import/imports.controller.ts";
 import { OrderImportsRepo } from "./import/imports.repo.ts";
 import { OrderImportsService } from "./import/imports.service.ts";
+import { LabelsController } from "./labels/labels.controller.ts";
+import { LabelsRepo } from "./labels/labels.repo.ts";
+import { LabelsService } from "./labels/labels.service.ts";
 
-/** What MER1, MER3 and MER5 add to the HTTP app: the contracts of the merchants (PRO-01, R104), their outstanding balance (PRO-05, R211) and the order import (PRO-02). */
+/** What MER1, MER3, MER5 and MER8 add to the HTTP app: the contracts of the merchants (PRO-01, R104), their outstanding balance (PRO-05, R211), the order import (PRO-02) and the parcel labels (PRO-06). */
 export function merchantsOptions(deps: {
   db: Db;
   now?: () => Date;
@@ -51,6 +54,7 @@ export function merchantsOptions(deps: {
     controllers: [
       ContractsController,
       CreditController,
+      LabelsController,
       ...(imports ? [OrderImportsController] : []),
     ],
     providers: [
@@ -62,6 +66,7 @@ export function merchantsOptions(deps: {
         provide: CreditService,
         useValue: new CreditService({ port: new CreditRepo(deps.db), now: deps.now }),
       },
+      { provide: LabelsService, useValue: new LabelsService({ port: new LabelsRepo(deps.db) }) },
       ...(imports ? [{ provide: OrderImportsService, useValue: imports }] : []),
     ],
   };
