@@ -789,7 +789,10 @@
    "group": "admin",
    "title": "Audit log: fingerprint, chain and reading routes",
    "state": "done",
-   "prs": [392]
+   "prs": [
+    392,
+    398
+   ]
   },
   {
    "id": "ADM2",
