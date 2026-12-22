@@ -47,9 +47,11 @@ const columns = (
 ) => sql`l.id, l.contract_id, k.company_id, co.legal_name as company_name, l.version, l.status,
   coalesce(l.id = core.price_scope_current(l.contract_id, ${at.toISOString()}::timestamptz), false) as in_force,
   to_char(l.effective_on, 'YYYY-MM-DD') as effective_on, l.valid_from, core.price_list_content(l.id) as content,
-  l.created_by, l.created_at, l.approved_by, l.approved_at,
+  l.created_by, cb.full_name as created_by_name, l.created_at, l.approved_by, ap.full_name as approved_by_name, l.approved_at,
   to_char(l.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as created_cursor`;
-const FROM = sql`core.price_lists l left join core.contracts k on k.id = l.contract_id left join core.companies co on co.id = k.company_id`;
+// The names are those of the accounts today. Every role that reads a grid reads every account (RLS of 0001).
+const FROM = sql`core.price_lists l left join core.contracts k on k.id = l.contract_id left join core.companies co on co.id = k.company_id
+  left join core.accounts cb on cb.id = l.created_by left join core.accounts ap on ap.id = l.approved_by`;
 
 const priceList = (r: Raw): PriceListOut => {
   const content = r.content as Pick<PriceListOut, "prices" | "fees">;
@@ -66,8 +68,10 @@ const priceList = (r: Raw): PriceListOut => {
     prices: content.prices,
     fees: content.fees,
     created_by: (r.created_by as string | null) ?? null,
+    created_by_name: (r.created_by_name as string | null) ?? null,
     created_at: iso(r.created_at)!,
     approved_by: (r.approved_by as string | null) ?? null,
+    approved_by_name: (r.approved_by_name as string | null) ?? null,
     approved_at: iso(r.approved_at),
   };
 };

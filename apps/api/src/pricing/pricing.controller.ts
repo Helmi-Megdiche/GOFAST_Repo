@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Inject, Param, Post, Req } from "@nestjs/common";
+import { Body, Controller, Get, HttpCode, Inject, Param, Post, Query, Req } from "@nestjs/common";
 import type { FastifyRequest } from "fastify";
 import { Operation } from "../http/operation.ts";
 import { SessionResolver } from "../http/session.ts";
@@ -42,9 +42,12 @@ export class PricingController {
   @Get("services")
   @HttpCode(200)
   @Operation("listServices")
-  async listServices(@Req() req: FastifyRequest): Promise<CatalogOut> {
-    // R206: a signed-in merchant sees the services and prices of its grid.
-    return this.pricing.listServices((await this.ctxOf(req)).actor);
+  async listServices(
+    @Req() req: FastifyRequest,
+    @Query("customer_id") customerId?: string,
+  ): Promise<CatalogOut> {
+    // R206: a signed-in merchant sees the services and prices of its grid; the staff those of `customer_id`.
+    return this.pricing.listServices((await this.ctxOf(req)).actor, customerId);
   }
 
   @Post("zone-checks")

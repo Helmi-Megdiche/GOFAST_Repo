@@ -131,7 +131,7 @@ PriceList:
     created_by_name:
       type: [string, "null"]
       description: >-
-        The name of that account today, so the approver sees who prepared the grid (CC4); kept when the access is taken away. Null when
+        The name of that account today, so the approver sees who prepared the grid (CC4); every reader of the list sees it. Kept when the access is taken away. Null when
         `created_by` is null, or once the identity is erased (R105). Optional until the API sends it (ADM8).
     created_at: { type: string, format: date-time }
     approved_by:
