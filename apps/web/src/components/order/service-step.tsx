@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
-import { Alert, Button, Field, Icon, RadioCard, Select } from "@fastgo/ui";
+import { Button, Field, Icon, RadioCard, Select } from "@fastgo/ui";
 import { Money } from "@/components/money";
 import { getQuote } from "@/lib/data/pricing";
 import { type ServiceCode, sumLines, isQuoteValid, isSlotInFuture } from "@fastgo/domain";
