@@ -328,6 +328,8 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.actions.account_claimLight` | استرجاع حساب مبسّط | Reprise d'un compte léger | [ ] |
 | `backoffice.audit.actions.account_closed` | إغلاق حساب | Fermeture de compte | [ ] |
 | `backoffice.audit.actions.account_createLight` | إنشاء حساب مبسّط | Création d'un compte léger | [ ] |
+| `backoffice.audit.actions.account_email_released` | أزيل من الحساب بريد إلكتروني لم يتم التحقق منه | E-mail non vérifié retiré du compte | [ ] |
+| `backoffice.audit.actions.account_email_verified` | تم التحقق من البريد الإلكتروني للحساب | E-mail du compte vérifié | [ ] |
 | `backoffice.audit.actions.account_google_claimed` | استرجاع حساب عبر Google | Compte repris avec Google | [ ] |
 | `backoffice.audit.actions.account_google_created` | إنشاء حساب عبر Google | Compte créé avec Google | [ ] |
 | `backoffice.audit.actions.account_google_joined` | ربط الحساب بـ Google | Compte lié à Google | [ ] |
@@ -347,6 +349,8 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.actions.contact_created` | استلام رسالة اتصال | Message de contact reçu | [ ] |
 | `backoffice.audit.actions.customerLookup` | بحث عن حريف | Recherche d'un client | [ ] |
 | `backoffice.audit.actions.customer_created` | إنشاء عميل | Client créé | [ ] |
+| `backoffice.audit.actions.customer_reopened` | إعادة تفعيل عميل | Client rouvert | [ ] |
+| `backoffice.audit.actions.customer_suspended` | إيقاف عميل | Client suspendu | [ ] |
 | `backoffice.audit.actions.customer_updated` | تعديل عميل | Client modifié | [ ] |
 | `backoffice.audit.actions.driver_account_created` | إنشاء حساب سائق | Compte livreur créé | [ ] |
 | `backoffice.audit.actions.driver_device_enrolled` | تسجيل هاتف سائق | Téléphone de livreur enregistré | [ ] |
@@ -875,6 +879,21 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.client.revenue` | رقم المعاملات لـ30 يوما | Chiffre d'affaires 30 j | [ ] |
 | `backoffice.client.revenueDetail` | شامل الأداءات، دون الطلبات الملغاة | TTC, hors annulées | [ ] |
 | `backoffice.client.since` | عميل منذ <date></date> | client depuis <date></date> | [ ] |
+| `backoffice.client.suspended` | موقوف | Suspendu | [ ] |
+| `backoffice.client.suspension.cancel` | إلغاء | Annuler | [ ] |
+| `backoffice.client.suspension.reason` | السبب | Motif | [ ] |
+| `backoffice.client.suspension.reasonHint` | يُحفظ نهائيا في سجل التدقيق: لا تكتب اسما ولا رقم هاتف. | Conservé pour toujours dans le journal d'audit : n'écrivez ni nom ni numéro de téléphone. | [ ] |
+| `backoffice.client.suspension.reasonMissing` | أدخل السبب. | Indiquez le motif. | [ ] |
+| `backoffice.client.suspension.reopen` | إعادة التفعيل | Rouvrir | [ ] |
+| `backoffice.client.suspension.reopenText` | سيتمكن العميل من الطلب من جديد وفق القواعد المعتادة. | Le client pourra de nouveau passer commande, selon les règles habituelles. | [ ] |
+| `backoffice.client.suspension.reopenTitle` | إعادة تفعيل العميل | Rouvrir le client | [ ] |
+| `backoffice.client.suspension.reopenedDone` | تمت إعادة تفعيل العميل. | Client rouvert. | [ ] |
+| `backoffice.client.suspension.sending` | جارٍ الإرسال… | Envoi… | [ ] |
+| `backoffice.client.suspension.since` | موقوف منذ <date></date>. السبب: <reason></reason> | Suspendu le <date></date>. Motif : <reason></reason> | [ ] |
+| `backoffice.client.suspension.suspend` | إيقاف | Suspendre | [ ] |
+| `backoffice.client.suspension.suspendText` | لن يتمكن العميل من الطلب، لا على الموقع ولا عبر الهاتف ولا بملف. تتواصل الطلبات المسجلة من قبل. لا يتم إعلامه. | Le client ne pourra plus passer de commande, ni sur le site, ni par téléphone, ni par fichier. Les commandes déjà passées continuent. Il n'est pas prévenu. | [ ] |
+| `backoffice.client.suspension.suspendTitle` | إيقاف العميل | Suspendre le client | [ ] |
+| `backoffice.client.suspension.suspendedDone` | تم إيقاف العميل. | Client suspendu. | [ ] |
 | `backoffice.client.tabs.adresses` | العناوين | Adresses | [ ] |
 | `backoffice.client.tabs.adressesUsers` | العناوين والمستخدمون | Adresses et utilisateurs | [ ] |
 | `backoffice.client.tabs.commandes` | الطلبات | Commandes | [ ] |
@@ -954,6 +973,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.customers.badges.invoiceOverdue` | فاتورة متأخرة | Facture en retard | [ ] |
 | `backoffice.customers.badges.limitReached` | تم بلوغ السقف | Plafond atteint | [ ] |
 | `backoffice.customers.badges.nearLimit` | قريب من السقف | Proche du plafond | [ ] |
+| `backoffice.customers.badges.suspended` | موقوف | Suspendu | [ ] |
 | `backoffice.customers.badges.toApprove` | بانتظار الموافقة | À valider | [ ] |
 | `backoffice.customers.caption` | قائمة العملاء | Liste des clients | [ ] |
 | `backoffice.customers.columns.action` | الإجراء | Action | [ ] |
@@ -966,6 +986,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.customers.empty` | لا يوجد عملاء. | Aucun client. | [ ] |
 | `backoffice.customers.error` | تعذر تحميل العملاء. | Impossible de charger les clients. | [ ] |
 | `backoffice.customers.errors.accountActive` | أصبح العميل يستعمل حسابه: لم يعد بالإمكان تغيير هذا الحقل هنا. | Le client utilise désormais son compte : ce champ ne peut plus être modifié ici. | [ ] |
+| `backoffice.customers.errors.alreadySuspended` | هذا العميل موقوف بالفعل. تم تحديث بطاقته. | Ce client est déjà suspendu. La fiche a été actualisée. | [ ] |
 | `backoffice.customers.errors.busy` | الطلب قيد المعالجة. أعد المحاولة بعد لحظات. | La demande est encore en cours. Réessayez dans un instant. | [ ] |
 | `backoffice.customers.errors.closed` | هذا الحساب مغلق. | Ce compte est fermé. | [ ] |
 | `backoffice.customers.errors.emailTaken` | يوجد حساب يستعمل هذا البريد الإلكتروني. | Un compte utilise déjà cet e-mail. | [ ] |
@@ -973,6 +994,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.customers.errors.invalid` | المعلومات المرسلة غير صالحة. | Les informations envoyées ne sont pas valides. | [ ] |
 | `backoffice.customers.errors.noContact` | ليس لهذه الشركة أي مسؤول نشط: لا يمكن تغيير هذه الحقول. | Cette société n'a aucun administrateur actif : ces champs ne peuvent pas être modifiés. | [ ] |
 | `backoffice.customers.errors.notFound` | العميل غير موجود. حدّث الصفحة. | Client introuvable. Actualisez la page. | [ ] |
+| `backoffice.customers.errors.notSuspended` | هذا العميل لم يعد موقوفا. تم تحديث بطاقته. | Ce client n'est plus suspendu. La fiche a été actualisée. | [ ] |
 | `backoffice.customers.errors.phoneTaken` | يوجد حساب يستعمل هذا الرقم. | Un compte utilise déjà ce numéro. | [ ] |
 | `backoffice.customers.errors.unavailable` | الخدمة لا تستجيب. أعد المحاولة. | Le service ne répond pas. Réessayez. | [ ] |
 | `backoffice.customers.form.cancel` | إلغاء | Annuler | [ ] |
@@ -1965,6 +1987,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.orders.phoneOrder.customer.search` | بحث | Rechercher | [ ] |
 | `backoffice.orders.phoneOrder.customer.searching` | جارٍ البحث… | Recherche… | [ ] |
 | `backoffice.orders.phoneOrder.customer.unavailable` | الخدمة لا تستجيب. أعد المحاولة. | Le service ne répond pas. Réessayez. | [ ] |
+| `backoffice.orders.phoneOrder.errors.accountSuspended` | هذا العميل موقوف: لا يمكن تسجيل أي طلب جديد له. | Ce client est suspendu : aucune nouvelle commande ne peut être enregistrée pour lui. | [ ] |
 | `backoffice.orders.phoneOrder.errors.codAboveCeiling` | مبلغ الدفع عند التسليم يتجاوز سقف النقد المسموح به لهذا الحساب. | Le contre-remboursement dépasse le plafond d'espèces autorisé pour ce compte. | [ ] |
 | `backoffice.orders.phoneOrder.errors.codMerchantOnly` | الدفع عند التسليم مخصص للتجار فقط. | Le contre-remboursement est réservé aux commerçants. | [ ] |
 | `backoffice.orders.phoneOrder.errors.conflict` | سبق إرسال هذا الطلب بمعلومات أخرى. تحقق من قائمة الطلبات لمعرفة ما إذا كان الطلب موجودًا قبل إعادة البدء. | Cette demande a déjà été envoyée avec d'autres informations. Vérifiez dans la liste des commandes si la commande existe avant de recommencer. | [ ] |
@@ -4013,6 +4036,7 @@ native-speaker review before release (CLAUDE.md).
 | `merchantImport.downloadErrors` | تنزيل الأخطاء | Télécharger les erreurs | [ ] |
 | `merchantImport.drop` | ضع ملفك هنا | Déposez votre fichier ici | [ ] |
 | `merchantImport.dropHint` | CSV أو Excel (.xlsx)، 10 ميغابايت على الأكثر | CSV ou Excel (.xlsx), 10 Mo au maximum | [ ] |
+| `merchantImport.errors.accountSuspended` | حسابك موقوف: لا يمكن استيراد أي طلب. اتصل بـ GOFAST. | Votre compte est suspendu : aucune commande ne peut être importée. Contactez GOFAST. | [ ] |
 | `merchantImport.errors.checkFailed` | لم يكتمل التحقق. لم يتم إنشاء أي شيء: أعد المحاولة. | La vérification n'a pas abouti. Rien n'a été créé : réessayez. | [ ] |
 | `merchantImport.errors.columnMissing` | العمود <c></c> مفقود من السطر الأول. | Il manque la colonne <c></c> dans la première ligne. | [ ] |
 | `merchantImport.errors.contractRequired` | يتطلب الدفع على الحساب عقدًا معتمدًا. | Le paiement sur compte demande un contrat validé. | [ ] |
@@ -4063,6 +4087,7 @@ native-speaker review before release (CLAUDE.md).
 | `merchantImport.pickupFrom` | تنطلق كل الطرود من | Tous les colis partent de | [ ] |
 | `merchantImport.pickupTitle` | نقطة الاستلام | Point d'enlèvement | [ ] |
 | `merchantImport.ready` | الأسطر الجاهزة | Lignes prêtes | [ ] |
+| `merchantImport.reason.accountSuspended` | الحساب موقوف: اتصل بـ GOFAST | compte suspendu : contactez GOFAST | [ ] |
 | `merchantImport.reason.codAboveCeiling` | يتجاوز السقف المسموح | au-dessus du plafond autorisé | [ ] |
 | `merchantImport.reason.contractRequired` | يلزم عقد معتمد | contrat validé nécessaire | [ ] |
 | `merchantImport.reason.creditLimitExceeded` | يتجاوز الرصيد المسموح به | dépasse l'encours autorisé | [ ] |
@@ -4329,6 +4354,7 @@ native-speaker review before release (CLAUDE.md).
 | `order.address.pinText` | علامة على الخريطة | Repère placé sur la carte | [ ] |
 | `order.address.suggestionsLabel` | اقتراحات | Suggestions | [ ] |
 | `order.address.unknown` | لم نتعرّف على العنوان. اختر اقتراحًا أو ضع علامة. | Adresse non reconnue. Choisissez une suggestion ou placez un repère. | [ ] |
+| `order.code.accountExists.googleText` | سجّل الدخول بكلمة المرور ثم تحقق من بريدك الإلكتروني في ملفك الشخصي. بعد ذلك يمكنك استخدام Google. | Connectez-vous avec votre mot de passe, puis vérifiez votre e-mail dans votre profil. Vous pourrez ensuite utiliser Google. | [ ] |
 | `order.code.accountExists.signIn` | تسجيل الدخول | Se connecter | [ ] |
 | `order.code.accountExists.text` | سجّل الدخول لإتمام الطلب. مسودتك محفوظة. | Connectez-vous pour terminer la commande. Votre brouillon est gardé. | [ ] |
 | `order.code.accountExists.title` | لهذا الرقم حساب بالفعل. | Ce numéro a déjà un compte. | [ ] |
@@ -4429,6 +4455,7 @@ native-speaker review before release (CLAUDE.md).
 | `order.review.editSection` | تعديل: {section} | Modifier : {section} | [ ] |
 | `order.review.errors.accountClosed` | هذا الحساب مغلق. سجّل الدخول أو أنشئ حسابًا للطلب. | Ce compte est fermé. Connectez-vous ou créez un compte pour commander. | [ ] |
 | `order.review.errors.accountNotAllowed` | لا يمكن لهذا الحساب تقديم طلب. | Ce compte ne peut pas passer de commande. | [ ] |
+| `order.review.errors.accountSuspended` | حسابك موقوف: لا يمكنك تسجيل طلب جديد. اتصل بـ GOFAST. | Votre compte est suspendu : vous ne pouvez pas passer de nouvelle commande. Contactez GOFAST. | [ ] |
 | `order.review.errors.creditLimitExceeded` | سيتجاوز هذا الطلب الرصيد المسموح به لشركتك. اختر طريقة دفع أخرى. | Cette commande dépasserait l'encours autorisé de votre entreprise. Choisissez un autre mode de paiement. | [ ] |
 | `order.review.errors.draftChanged` | تم تعديل طلبك في علامة تبويب أخرى. راجعه ثم أكّده. | Votre commande a été modifiée dans un autre onglet. Vérifiez-la, puis validez. | [ ] |
 | `order.review.errors.freightPayerNotAccepted` | اقبل شروط الدفع عند التسليم للتأكيد. | Acceptez les conditions du paiement à la livraison pour valider. | [ ] |

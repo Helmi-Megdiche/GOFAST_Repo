@@ -1111,7 +1111,8 @@
         "orderInvalid": "Certaines informations ne sont pas acceptées. Vérifiez la commande.",
         "accountNotAllowed": "Ce compte ne peut pas passer de commande.",
         "invoiceOverdue": "Une facture de votre entreprise est en retard : le paiement sur compte est suspendu. Réglez-la ou choisissez un autre mode de paiement.",
-        "creditLimitExceeded": "Cette commande dépasserait l'encours autorisé de votre entreprise. Choisissez un autre mode de paiement."
+        "creditLimitExceeded": "Cette commande dépasserait l'encours autorisé de votre entreprise. Choisissez un autre mode de paiement.",
+        "accountSuspended": "Votre compte est suspendu : vous ne pouvez pas passer de nouvelle commande. Contactez GOFAST."
       },
       "serviceLines": {
         "express": "{service}, en moins de 1 h",
@@ -1137,7 +1138,8 @@
       "accountExists": {
         "title": "Ce numéro a déjà un compte.",
         "text": "Connectez-vous pour terminer la commande. Votre brouillon est gardé.",
-        "signIn": "Se connecter"
+        "signIn": "Se connecter",
+        "googleText": "Connectez-vous avec votre mot de passe, puis vérifiez votre e-mail dans votre profil. Vous pourrez ensuite utiliser Google."
       }
     },
     "confirmation": {
@@ -2319,7 +2321,8 @@
           "codAboveCeiling": "Le contre-remboursement dépasse le plafond d'espèces autorisé pour ce compte.",
           "tooManyParcels": "Il y a plus de colis que la commande n'en accepte.",
           "zoneDeparture": "L'adresse de collecte est hors zone.",
-          "zoneArrival": "L'adresse de livraison est hors zone."
+          "zoneArrival": "L'adresse de livraison est hors zone.",
+          "accountSuspended": "Ce client est suspendu : aucune nouvelle commande ne peut être enregistrée pour lui."
         },
         "zoneLabel": "{name}, {governorate}",
         "retryCreate": "Réessayer",
@@ -3566,7 +3569,24 @@
       "noAddresses": "Aucune adresse enregistrée.",
       "pickup": "Point d'enlèvement",
       "users": "Utilisateurs",
-      "noUsers": "Aucun utilisateur."
+      "noUsers": "Aucun utilisateur.",
+      "suspended": "Suspendu",
+      "suspension": {
+        "suspend": "Suspendre",
+        "reopen": "Rouvrir",
+        "suspendTitle": "Suspendre le client",
+        "reopenTitle": "Rouvrir le client",
+        "suspendText": "Le client ne pourra plus passer de commande, ni sur le site, ni par téléphone, ni par fichier. Les commandes déjà passées continuent. Il n'est pas prévenu.",
+        "reopenText": "Le client pourra de nouveau passer commande, selon les règles habituelles.",
+        "reason": "Motif",
+        "reasonHint": "Conservé pour toujours dans le journal d'audit : n'écrivez ni nom ni numéro de téléphone.",
+        "reasonMissing": "Indiquez le motif.",
+        "cancel": "Annuler",
+        "sending": "Envoi…",
+        "suspendedDone": "Client suspendu.",
+        "reopenedDone": "Client rouvert.",
+        "since": "Suspendu le <date></date>. Motif : <reason></reason>"
+      }
     },
     "payouts": {
       "title": "Reversements COD",
@@ -4152,8 +4172,12 @@
         "surchargeSwitched": "Majoration activée ou désactivée",
         "customer_created": "Client créé",
         "customer_updated": "Client modifié",
+        "customer_suspended": "Client suspendu",
+        "customer_reopened": "Client rouvert",
         "pickupFeeDecided": "Frais de déplacement décidés",
-        "parcelWeighed": "Pesée d'un colis"
+        "parcelWeighed": "Pesée d'un colis",
+        "account_email_verified": "E-mail du compte vérifié",
+        "account_email_released": "E-mail non vérifié retiré du compte"
       },
       "entities": {
         "account": "Compte",
@@ -4545,7 +4569,8 @@
         "invoiceOverdue": "Facture en retard",
         "balanceDue": "Solde impayé",
         "toApprove": "À valider",
-        "closed": "Fermé"
+        "closed": "Fermé",
+        "suspended": "Suspendu"
       },
       "percent": "<n>{value} %</n>",
       "open": "Ouvrir",
@@ -4592,7 +4617,9 @@
         "notFound": "Client introuvable. Actualisez la page.",
         "busy": "La demande est encore en cours. Réessayez dans un instant.",
         "invalid": "Les informations envoyées ne sont pas valides.",
-        "unavailable": "Le service ne répond pas. Réessayez."
+        "unavailable": "Le service ne répond pas. Réessayez.",
+        "alreadySuspended": "Ce client est déjà suspendu. La fiche a été actualisée.",
+        "notSuspended": "Ce client n'est plus suspendu. La fiche a été actualisée."
       }
     },
     "pricing": {
@@ -6057,7 +6084,8 @@
       "keyReused": "Cet envoi n'a pas pu être rapproché du précédent. Vérifiez à nouveau le fichier.",
       "forbidden": "Vous n'avez pas le droit d'importer des commandes.",
       "checkFailed": "La vérification n'a pas abouti. Rien n'a été créé : réessayez.",
-      "lost": "Nous n'avons pas reçu la réponse. Réessayez : le même envoi est repris et rien n'est créé deux fois."
+      "lost": "Nous n'avons pas reçu la réponse. Réessayez : le même envoi est repris et rien n'est créé deux fois.",
+      "accountSuspended": "Votre compte est suspendu : aucune commande ne peut être importée. Contactez GOFAST."
     },
     "needFile": "Choisissez un fichier.",
     "needAddress": "Indiquez l'adresse d'enlèvement.",
@@ -6120,7 +6148,8 @@
       "slotInvalid": "créneau d'enlèvement plus valable",
       "phoneNotVerified": "téléphone du compte non vérifié",
       "quoteChanged": "prix changé, à vérifier à nouveau",
-      "unknown": "ligne refusée"
+      "unknown": "ligne refusée",
+      "accountSuspended": "compte suspendu : contactez GOFAST"
     },
     "required": "(obligatoire)",
     "surcharge": "Majoration {name} de <amount></amount> par commande, plafonnée à <ceiling></ceiling>."

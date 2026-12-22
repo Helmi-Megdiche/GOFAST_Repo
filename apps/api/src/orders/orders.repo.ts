@@ -21,6 +21,7 @@ import type {
 } from "../pricing/pricing.service.ts";
 import { eventActorOf, isStaffRole } from "./staff-search.ts";
 import {
+  type CustomerOwner,
   type AccountRow,
   type CancelDecision,
   type CancelResultOut,
@@ -168,6 +169,16 @@ function staffConditions(f: NonNullable<ListQuery["staff"]>): SQL[] {
   return conds;
 }
 
+/** BOR8: the one read of a suspension, for the early answer and for the insert. */
+async function suspendedIn(tx: Tx, owner: CustomerOwner): Promise<boolean> {
+  const r = await tx.execute(
+    owner.company
+      ? sql`select suspended_at from core.companies where id = ${owner.company}::uuid`
+      : sql`select suspended_at from core.accounts where id = ${owner.account}::uuid`,
+  );
+  return (r.rows as Raw[])[0]?.suspended_at != null;
+}
+
 /** `core.account_credit_check` (0074), inside a transaction that already acts: null when the payment on account is allowed. */
 async function creditRefusal(tx: Tx, companyId: string | null, amountMillimes: number, at: Date) {
   const r = await tx.execute(
@@ -223,14 +234,30 @@ export class OrdersRepo implements OrdersPort {
     return this.run(actor, (tx) => this.pricing.settingsRow(tx));
   }
 
-  async phoneAccount(
-    phone: string,
-  ): Promise<{ kind: "none" | "light" | "full"; returnBalanceMillimes: number }> {
+  async phoneAccount(phone: string): Promise<{
+    kind: "none" | "light" | "full";
+    returnBalanceMillimes: number;
+    suspended: boolean;
+  }> {
     const r = await this.db.withNoActor((tx) =>
-      tx.execute(sql`select state, return_balance from core.order_phone_account(${phone})`),
+      tx.execute(
+        sql`select state, return_balance, suspended from core.order_phone_account(${phone})`,
+      ),
     );
-    const row = r.rows[0] as { state: "none" | "light" | "full"; return_balance: string | number };
-    return { kind: row.state, returnBalanceMillimes: Number(row.return_balance) };
+    const row = r.rows[0] as {
+      state: "none" | "light" | "full";
+      return_balance: string | number;
+      suspended: boolean;
+    };
+    return {
+      kind: row.state,
+      returnBalanceMillimes: Number(row.return_balance),
+      suspended: row.suspended,
+    };
+  }
+
+  suspended(actor: Actor, owner: CustomerOwner): Promise<boolean> {
+    return this.run(actor, (tx) => suspendedIn(tx, owner));
   }
 
   async guestOrderOwner(scope: string): Promise<string | null> {
@@ -341,7 +368,7 @@ export class OrdersRepo implements OrdersPort {
   /** The insert of `insert`, inside a transaction that already acts as `plan.actor`. */
   private async insertIn(tx: Tx, plan: OrderPlan): Promise<OrderOut> {
     const { actor, body, quote, at } = plan;
-    let owner: { account: string | null; company: string | null };
+    let owner: CustomerOwner;
     if (plan.customer) {
       // BO-04: the customer is read again under its row lock (FOR SHARE, in the definer), before anything is written: a close (R105) that
       // committed since the service's read is seen here. Same order of locks as everywhere: the staff account, then the customer's.
@@ -377,6 +404,12 @@ export class OrdersRepo implements OrdersPort {
           throw new ApiError("RULE_REFUSED", [{ name: "payment_mode", reason: "returnFeeDue" }]);
       }
     }
+    // BOR8: asked again inside the write transaction. No row lock: an order that commits at the same instant as the suspension counts as
+    // placed before it.
+    if (await suspendedIn(tx, owner))
+      throw new ApiError("RULE_REFUSED", [
+        { name: plan.customer ? "customer_id" : "account", reason: "accountSuspended" },
+      ]);
     // R104, R211: asked again inside the write transaction, before anything is written. The service's answer came before the proof was
     // spent; this one sees a company closed or a contract ended since then, and takes the company's credit lock until the commit, so two
     // orders at once cannot both pass the limit.

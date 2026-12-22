@@ -36,6 +36,7 @@ export const customerRecord = (
   return {
     kind,
     status: "active",
+    suspension: null,
     created_at: "2026-09-03T08:00:00Z",
     phone,
     phone_verified: false,
@@ -152,7 +153,7 @@ export function customersApi(
     pageSize: init.pageSize ?? 50,
     /** False for Agent and Service client: no money, no counts. */
     money: init.money ?? true,
-    /** What the next PATCH answers instead of doing it. */
+    /** What the next PATCH, suspend or reopen answers instead of doing it. */
     refuse: null as Reply | null,
   };
   const masked = (r: CustomerRecord): CustomerRecord =>
@@ -162,6 +163,7 @@ export function customersApi(
     kind: r.kind,
     name: r.name,
     status: r.status,
+    suspended: r.suspension !== null,
     orders_30d: r.orders_30d,
     returned_30d: r.returned_30d,
     finance: masked(r).finance,
@@ -222,6 +224,19 @@ export function customersApi(
       });
       state.records.push(made);
       return { status: 201, body: masked(made) };
+    }
+    const step = /^\/v1\/customer-records\/([^/]+)\/(suspend|reopen)$/.exec(path);
+    if (step && method === "POST") {
+      const record = state.records.find((r) => r.id === step[1]);
+      if (!record) return error(404, "NOT_FOUND");
+      if (record.status === "closed") return error(409, "STATE_CONFLICT", "id", "closed");
+      const suspend = step[2] === "suspend";
+      if (suspend === (record.suspension !== null))
+        return error(409, "STATE_CONFLICT", "id", suspend ? "alreadySuspended" : "notSuspended");
+      if (state.refuse) return state.refuse;
+      const { reason } = call.body as components["schemas"]["CustomerSuspensionReason"];
+      record.suspension = suspend ? { reason, suspended_at: "2026-12-20T23:30:00Z" } : null;
+      return { status: 200, body: masked(record) };
     }
     const one = /^\/v1\/customer-records\/([^/]+)$/.exec(path);
     if (!one) return undefined;

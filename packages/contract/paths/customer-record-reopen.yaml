@@ -1,0 +1,30 @@
+post:
+  operationId: reopenCustomerRecord
+  summary: Reopen a suspended customer
+  description: >-
+    BOR8 (BO-10, DR13). Agent, Opérations and Admin. Ends the suspension of `suspendCustomerRecord`: the customer orders again under the usual rules.
+    409 STATE_CONFLICT with the field `id` and the reason `closed` for a closed record, or `notSuspended`, which also stops a call sent twice.
+    Written in the audit log with the reason (R805).
+  tags: [merchants]
+  x-roles: [agent, operations, admin]
+  x-replay: none
+  x-cahier: addition
+  parameters:
+    - $ref: "../parameters.yaml#/CustomerRecordId"
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema: { $ref: "../schemas/customer-record.yaml#/CustomerSuspensionReason" }
+  responses:
+    "200":
+      description: The customer, no longer suspended.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/customer-record.yaml#/CustomerRecord" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "409": { $ref: "../responses/errors.yaml#/StateConflict" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

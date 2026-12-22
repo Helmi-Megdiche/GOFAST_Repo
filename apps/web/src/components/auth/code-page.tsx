@@ -157,7 +157,7 @@ export function CodePage({ next }: { next: string | null }) {
           google: true,
           locale: locale as Locale,
         });
-    if (result.status === "phoneTaken") return <AccountExists signInHref={signInHref} />;
+    if (result.status === "phoneTaken") return <AccountExists google signInHref={signInHref} />;
     if (result.status === "phoneMismatch") {
       return <PhoneMismatch href={withNext("/google-telephone", next)} />;
     }
@@ -342,7 +342,7 @@ function GoogleTokenStep({ flow, next }: { flow: GoogleTokenFlow; next: string |
         done(result);
         return;
       case "phoneTaken":
-        return <AccountExists signInHref={signInHref} />;
+        return <AccountExists google signInHref={signInHref} />;
       case "phoneInvalid":
         patchGoogleFlow({ phone: undefined });
         handoffGoogleFlow();

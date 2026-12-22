@@ -181,12 +181,12 @@ export function CodeVerification({
 }
 
 /** "Ce numéro a déjà un compte": shown only after the right code (no enumeration). */
-export function AccountExists({ signInHref }: { signInHref: string }) {
+export function AccountExists({ signInHref, google }: { signInHref: string; google?: boolean }) {
   const t = useTranslations("order.code.accountExists");
   return (
     <Card tone="flat" className="flex flex-col items-start gap-3 text-start">
       <h2 className="text-h4">{t("title")}</h2>
-      <p className="text-sm">{t("text")}</p>
+      <p className="text-sm">{t(google ? "googleText" : "text")}</p>
       <Button as="a" href={signInHref}>
         {t("signIn")}
       </Button>

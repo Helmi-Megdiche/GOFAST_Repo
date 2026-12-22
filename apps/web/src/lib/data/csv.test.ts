@@ -42,6 +42,13 @@ describe("CSV downloads", () => {
     expect(csv.split("\r\n").slice(1, 3)).toEqual(["4;Test;;phone;invalid", "4;Test;;later;later"]);
   });
 
+  it("BOR8: a line refused because the company is suspended has its own words", () => {
+    expect(lineErrorKeys({ name: "order", reason: "accountSuspended" })).toEqual({
+      column: "order",
+      reason: "accountSuspended",
+    });
+  });
+
   it("PRO-04: the export follows every cursor", async () => {
     const [a, b] = mockPayouts("acc-merchant-validated").items;
     const seen: (string | undefined)[] = [];

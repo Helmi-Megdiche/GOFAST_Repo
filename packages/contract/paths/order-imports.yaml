@@ -18,7 +18,8 @@ post:
     422 RULE_REFUSED on `pickup_zone_id` `outOfZone` (not an active délégation), on `pickup_start_at` `slotInvalid` (a window that ends
     before it starts or is already over), on `payment_mode` `contractRequired` (payment `account` without an approved contract, R104) or `invoiceOverdue` (payment
     `account` while a monthly invoice of the company is unpaid after its `due_on`, R211), on `account` `phoneNotVerified`
-    (the account's phone, the sender of every order, is not verified, R102: no SMS proof is taken by the import), and on
+    (the account's phone, the sender of every order, is not verified, R102: no SMS proof is taken by the import) or `accountSuspended`
+    (staff suspended the company, BO-10; the dry run too), and on
     `accepted_total_millimes` `quoteChanged` (RV-05: sent with the real send, it is not the `total_millimes` of the lines that pass;
     nothing is created, the merchant runs the dry run again).
     After a call that created orders and never answered (R202), the same key never gets one of these 422: the answer is the 201 report,

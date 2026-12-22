@@ -34,7 +34,7 @@ patch:
     identity is set, `email` once a password or a Google identity is set (it signs them in). The answer is then 409 STATE_CONFLICT with that field
     and the reason `accountActive`; sending the value already held is no change. A company with no active `admin` answers 409 `noContact` on these fields. A closed record answers
     409 with the field `id` and the reason `closed`, before any other reason. 422 `phoneTaken` and `emailTaken` as in `createCustomerRecord`. A change is written in the audit log (R805); a call that
-    changes nothing answers 200 and writes nothing. Suspension is not here (BOR8).
+    changes nothing answers 200 and writes nothing. A suspended customer can still be changed; suspension has its own routes (`suspendCustomerRecord`).
   tags: [merchants]
   x-roles: [agent, operations, admin]
   x-replay: none

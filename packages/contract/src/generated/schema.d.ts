@@ -599,9 +599,49 @@ export interface paths {
         head?: never;
         /**
          * Change a customer
-         * @description BOR7 (BO-10, DR13). Agent, Opérations and Admin. Only the fields sent change. `name` is the legal name of a company or the name of a private customer. `tax_number` and `contact_name` are for a company only and answer 400 `invalid` for a private customer. `phone`, `email` and `contact_name` correct a typing error on the person: the private customer, or the first `admin` of the company (the one in `phone`). They stop once the person uses the account, which is then theirs (R102, EX12): `phone` and `contact_name` once the phone is verified or a password or a Google identity is set, `email` once a password or a Google identity is set (it signs them in). The answer is then 409 STATE_CONFLICT with that field and the reason `accountActive`; sending the value already held is no change. A company with no active `admin` answers 409 `noContact` on these fields. A closed record answers 409 with the field `id` and the reason `closed`, before any other reason. 422 `phoneTaken` and `emailTaken` as in `createCustomerRecord`. A change is written in the audit log (R805); a call that changes nothing answers 200 and writes nothing. Suspension is not here (BOR8).
+         * @description BOR7 (BO-10, DR13). Agent, Opérations and Admin. Only the fields sent change. `name` is the legal name of a company or the name of a private customer. `tax_number` and `contact_name` are for a company only and answer 400 `invalid` for a private customer. `phone`, `email` and `contact_name` correct a typing error on the person: the private customer, or the first `admin` of the company (the one in `phone`). They stop once the person uses the account, which is then theirs (R102, EX12): `phone` and `contact_name` once the phone is verified or a password or a Google identity is set, `email` once a password or a Google identity is set (it signs them in). The answer is then 409 STATE_CONFLICT with that field and the reason `accountActive`; sending the value already held is no change. A company with no active `admin` answers 409 `noContact` on these fields. A closed record answers 409 with the field `id` and the reason `closed`, before any other reason. 422 `phoneTaken` and `emailTaken` as in `createCustomerRecord`. A change is written in the audit log (R805); a call that changes nothing answers 200 and writes nothing. A suspended customer can still be changed; suspension has its own routes (`suspendCustomerRecord`).
          */
         patch: operations["updateCustomerRecord"];
+        trace?: never;
+    };
+    "/v1/customer-records/{id}/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reopen a suspended customer
+         * @description BOR8 (BO-10, DR13). Agent, Opérations and Admin. Ends the suspension of `suspendCustomerRecord`: the customer orders again under the usual rules. 409 STATE_CONFLICT with the field `id` and the reason `closed` for a closed record, or `notSuspended`, which also stops a call sent twice. Written in the audit log with the reason (R805).
+         */
+        post: operations["reopenCustomerRecord"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/customer-records/{id}/suspend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Suspend a customer
+         * @description BOR8 (BO-10 "suspension motivée", DR13). Agent, Opérations and Admin. `id` is the company of a merchant or the account of a private customer. From then on no order is placed for this customer, whoever sends it: `createOrder` signed in, as a guest with the phone's code, or by staff, and `createOrderImport` answer 422 RULE_REFUSED `accountSuspended`. PROVISIONAL, the cahier only says the suspension has a reason: the customer still signs in, follows and changes the orders already placed, and pays; those orders go on; a company is suspended as a whole, for all its people. Nothing is sent to the customer. A private customer may still close the account, which erases the identity (R105) and the suspension: the same phone then orders as a new customer. An unknown id answers 404 as `getCustomerRecord` does. 409 STATE_CONFLICT with the field `id` and the reason `closed` for a closed record, or `alreadySuspended`, which also stops a call sent twice. Written in the audit log with the reason (R805), which cannot be erased: the reason must hold no name or phone.
+         */
+        post: operations["suspendCustomerRecord"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v1/customers": {
@@ -1610,7 +1650,7 @@ export interface paths {
         put?: never;
         /**
          * Import orders from a CSV or Excel file (PRO-02)
-         * @description MER5 (PRO-02, T08, EX08). A merchant sends one CSV or Excel (.xlsx) file, one order per line, with the pickup and the service shared by every line. Each line goes through the same checks and the same price as `createOrder` (R206: the grid in force the day the order is created; a contract's own grid is GES-01 and not built, so today it is the standard grid). The good lines pass and every refused line is explained, column by column (T08); one bad line never stops the others. The answer is the report (`OrderImport`), also read later with `getOrderImport`. With `dry_run` `true` nothing is created: every line is checked and priced, the report says which lines would pass (`valid`) and the estimated total (screen P03); the merchant then sends the file again, without `dry_run`, to create the orders. Limits (GOFAST answers of 6 Nov, "Import"): 10 MB (10 485 760 bytes) and 1 000 lines at most, header not counted, empty lines skipped. The file is read and never stored. Idempotent by key (R202): the same key with the same file and fields answers the first 201 again and creates nothing more; each created order also keeps its own scope, so no line is ever created twice. The dry run and the real send differ in `dry_run`, so the real send needs a new key (the same key answers 409 KEY_REUSED). Refusals of the whole file, with nothing written: 400 VALIDATION_FAILED on `file` with the reason `required`, `invalidType` (neither CSV nor xlsx, read from the content), `tooLarge`, `tooManyLines` (details `max`), `empty` (no data line) or `unreadable` (a broken xlsx, a CSV that is not UTF-8); on `columns.<name>` with the reason `required` for each required column missing from the header; and the usual 400 on the text fields. 422 RULE_REFUSED on `pickup_zone_id` `outOfZone` (not an active délégation), on `pickup_start_at` `slotInvalid` (a window that ends before it starts or is already over), on `payment_mode` `contractRequired` (payment `account` without an approved contract, R104) or `invoiceOverdue` (payment `account` while a monthly invoice of the company is unpaid after its `due_on`, R211), on `account` `phoneNotVerified` (the account's phone, the sender of every order, is not verified, R102: no SMS proof is taken by the import), and on `accepted_total_millimes` `quoteChanged` (RV-05: sent with the real send, it is not the `total_millimes` of the lines that pass; nothing is created, the merchant runs the dry run again). After a call that created orders and never answered (R202), the same key never gets one of these 422: the answer is the 201 report, with the orders that exist as `created`; the lines that the refusal stops are `refused` with its reason on `order` (`slotInvalid`, `quoteChanged`). So a 422 always means that no order of this file exists under this key. 429 TOO_MANY_ATTEMPTS when the merchant user sent too many imports (dry runs included) in the window, with `Retry-After` (a technical cap, provisional: 30 per hour per user); counted before the lines of the file are read. Credit (R211, MER3): with payment `account`, the lines are counted in file order against the credit left (`getCreditBalance` `available_millimes`); a line whose price would pass it is refused with the line error `order` `creditLimitExceeded`, in the dry run too, and the lines after it are still counted. Each created order is checked again when it is written. PROVISIONAL (MER5, cahier silent): the column names, the shared fields below, one parcel per line, the city matched to a délégation by its name, payments `account` and `cashPickup` only, services `express` and `standard` only, the sender is the merchant's company and the account's phone. The cahier's table names POST and GET /{id} only: there is no list of imports.
+         * @description MER5 (PRO-02, T08, EX08). A merchant sends one CSV or Excel (.xlsx) file, one order per line, with the pickup and the service shared by every line. Each line goes through the same checks and the same price as `createOrder` (R206: the grid in force the day the order is created; a contract's own grid is GES-01 and not built, so today it is the standard grid). The good lines pass and every refused line is explained, column by column (T08); one bad line never stops the others. The answer is the report (`OrderImport`), also read later with `getOrderImport`. With `dry_run` `true` nothing is created: every line is checked and priced, the report says which lines would pass (`valid`) and the estimated total (screen P03); the merchant then sends the file again, without `dry_run`, to create the orders. Limits (GOFAST answers of 6 Nov, "Import"): 10 MB (10 485 760 bytes) and 1 000 lines at most, header not counted, empty lines skipped. The file is read and never stored. Idempotent by key (R202): the same key with the same file and fields answers the first 201 again and creates nothing more; each created order also keeps its own scope, so no line is ever created twice. The dry run and the real send differ in `dry_run`, so the real send needs a new key (the same key answers 409 KEY_REUSED). Refusals of the whole file, with nothing written: 400 VALIDATION_FAILED on `file` with the reason `required`, `invalidType` (neither CSV nor xlsx, read from the content), `tooLarge`, `tooManyLines` (details `max`), `empty` (no data line) or `unreadable` (a broken xlsx, a CSV that is not UTF-8); on `columns.<name>` with the reason `required` for each required column missing from the header; and the usual 400 on the text fields. 422 RULE_REFUSED on `pickup_zone_id` `outOfZone` (not an active délégation), on `pickup_start_at` `slotInvalid` (a window that ends before it starts or is already over), on `payment_mode` `contractRequired` (payment `account` without an approved contract, R104) or `invoiceOverdue` (payment `account` while a monthly invoice of the company is unpaid after its `due_on`, R211), on `account` `phoneNotVerified` (the account's phone, the sender of every order, is not verified, R102: no SMS proof is taken by the import) or `accountSuspended` (staff suspended the company, BO-10; the dry run too), and on `accepted_total_millimes` `quoteChanged` (RV-05: sent with the real send, it is not the `total_millimes` of the lines that pass; nothing is created, the merchant runs the dry run again). After a call that created orders and never answered (R202), the same key never gets one of these 422: the answer is the 201 report, with the orders that exist as `created`; the lines that the refusal stops are `refused` with its reason on `order` (`slotInvalid`, `quoteChanged`). So a 422 always means that no order of this file exists under this key. 429 TOO_MANY_ATTEMPTS when the merchant user sent too many imports (dry runs included) in the window, with `Retry-After` (a technical cap, provisional: 30 per hour per user); counted before the lines of the file are read. Credit (R211, MER3): with payment `account`, the lines are counted in file order against the credit left (`getCreditBalance` `available_millimes`); a line whose price would pass it is refused with the line error `order` `creditLimitExceeded`, in the dry run too, and the lines after it are still counted. Each created order is checked again when it is written. PROVISIONAL (MER5, cahier silent): the column names, the shared fields below, one parcel per line, the city matched to a délégation by its name, payments `account` and `cashPickup` only, services `express` and `standard` only, the sender is the merchant's company and the account's phone. The cahier's table names POST and GET /{id} only: there is no list of imports.
          */
         post: operations["createOrderImport"];
         delete?: never;
@@ -1655,7 +1695,7 @@ export interface paths {
         put?: never;
         /**
          * Place an order
-         * @description Idempotent (R202). The server refuses a quote that expired (410 QUOTE_EXPIRED), a total that is not the quote's (RV-05), a phone that is not verified, a payment on account without a validated contract (R104) and more parcels than the settings allow. An unknown `quote_id` answers 404 NOT_FOUND; an unverified phone answers 422 RULE_REFUSED `phoneRequired` (field `phone_check_id`). The 422 reasons are `quoteChanged` (the grid or `accepted_total_millimes` moved, RV-05; on `sender.slot`, the pickup slot does not start at the `pickup_start_at` of the quote, or the quote has none and this slot carries a night surcharge, ADM4), `phoneRequired`, `contractRequired` (payment `account` from an account that is not a member of a company with an `approved` contract, R104, MER1), `addressMismatch` (an address is not the quoted one), `tooManyParcels`, `freightPayerRequired` (`cashDelivery` without the R607 acceptance), `returnFeeDue` (field `payment_mode`: a private customer with an unpaid return balance orders in cash, R605; checked before the phone proof is spent, and again when the order is written), `invoiceOverdue` and `creditLimitExceeded` (field `payment_mode`, payment `account`, R211, MER3: a monthly invoice of the company is still unpaid after its `due_on`, or the outstanding balance of `getCreditBalance` plus this order's total would pass the contract's `credit_limit_millimes` (the balance's own state is `creditLimitReached`); checked before the phone proof is spent, and again when the order is written, under a lock per company so two orders at once cannot both pass the limit) and `slotInvalid` (field `service.slot` or `sender.slot`: `scheduled` with no slot, a slot for another service, a window that ends before it starts, a delivery slot or a pickup window already over; checked before the phone proof is spent), and `invalid` on `phone_check_id` for a spent or wrong proof (for a guest, `accountExists` is on `sender.phone`, below). Cash on delivery (`parcel.cod_millimes`, PRO-04): an array whose length is not the number of parcels is 400 VALIDATION_FAILED `length` on `parcel.cod_millimes`; an amount above 0 from an account that is not a merchant is 422 RULE_REFUSED `codMerchantOnly`; `codAboveCeiling` (team decision #189: the cahier only sets the ceiling per driver, R304; refusing the order is our addition) when the cash the driver collects on the order is above the B2B cash ceiling, an admin setting (`cash_ceiling_b2b_millimes` in the pricing settings; provisional 1 000 DT, GOFAST answer of 6 Nov), counted as the COD total plus the order total when the payment is `cashDelivery` or `cashPickup`; both 422 name the field `parcel.cod_millimes`. All of these are checked before the phone proof is spent and before anything is written. The COD amounts are part of the body, so a replay with other amounts is KEY_REUSED. A guest is never a merchant: any COD amount is `codMerchantOnly`, and a cash order of a light account that owes a return fee is `returnFeeDue`; both are answered before the proof is spent. A proof for `sender.phone` lets the order through; the account is marked verified only when that phone is the account's phone. Writes the order, its parcels and the tracking SMS in the outbox in one transaction. The cahier's role list for the route family also names staff.
+         * @description Idempotent (R202). The server refuses a quote that expired (410 QUOTE_EXPIRED), a total that is not the quote's (RV-05), a phone that is not verified, a payment on account without a validated contract (R104) and more parcels than the settings allow. An unknown `quote_id` answers 404 NOT_FOUND; an unverified phone answers 422 RULE_REFUSED `phoneRequired` (field `phone_check_id`). The 422 reasons are `quoteChanged` (the grid or `accepted_total_millimes` moved, RV-05; on `sender.slot`, the pickup slot does not start at the `pickup_start_at` of the quote, or the quote has none and this slot carries a night surcharge, ADM4), `phoneRequired`, `contractRequired` (payment `account` from an account that is not a member of a company with an `approved` contract, R104, MER1), `addressMismatch` (an address is not the quoted one), `tooManyParcels`, `freightPayerRequired` (`cashDelivery` without the R607 acceptance), `returnFeeDue` (field `payment_mode`: a private customer with an unpaid return balance orders in cash, R605; checked before the phone proof is spent, and again when the order is written), `invoiceOverdue` and `creditLimitExceeded` (field `payment_mode`, payment `account`, R211, MER3: a monthly invoice of the company is still unpaid after its `due_on`, or the outstanding balance of `getCreditBalance` plus this order's total would pass the contract's `credit_limit_millimes` (the balance's own state is `creditLimitReached`); checked before the phone proof is spent, and again when the order is written, under a lock per company so two orders at once cannot both pass the limit), `accountSuspended` (BO-10, BOR8: staff suspended this customer; field `account`, or `customer_id` in a phone order; for a guest only after the right code; checked before the phone proof is spent, and again when the order is written) and `slotInvalid` (field `service.slot` or `sender.slot`: `scheduled` with no slot, a slot for another service, a window that ends before it starts, a delivery slot or a pickup window already over; checked before the phone proof is spent), and `invalid` on `phone_check_id` for a spent or wrong proof (for a guest, `accountExists` is on `sender.phone`, below). Cash on delivery (`parcel.cod_millimes`, PRO-04): an array whose length is not the number of parcels is 400 VALIDATION_FAILED `length` on `parcel.cod_millimes`; an amount above 0 from an account that is not a merchant is 422 RULE_REFUSED `codMerchantOnly`; `codAboveCeiling` (team decision #189: the cahier only sets the ceiling per driver, R304; refusing the order is our addition) when the cash the driver collects on the order is above the B2B cash ceiling, an admin setting (`cash_ceiling_b2b_millimes` in the pricing settings; provisional 1 000 DT, GOFAST answer of 6 Nov), counted as the COD total plus the order total when the payment is `cashDelivery` or `cashPickup`; both 422 name the field `parcel.cod_millimes`. All of these are checked before the phone proof is spent and before anything is written. The COD amounts are part of the body, so a replay with other amounts is KEY_REUSED. A guest is never a merchant: any COD amount is `codMerchantOnly`, and a cash order of a light account that owes a return fee is `returnFeeDue`; both are answered before the proof is spent. A proof for `sender.phone` lets the order through; the account is marked verified only when that phone is the account's phone. Writes the order, its parcels and the tracking SMS in the outbox in one transaction. The cahier's role list for the route family also names staff.
          *     **Guest (CMD-03, #181, addition):** with no session, the request needs `phone_check_id` (purpose `order`) and an allowed `Origin`. Every refusal of the body comes first; then a phone that has a full account answers 422 RULE_REFUSED `accountExists` on `sender.phone` (the phone is the problem, not the proof) and the proof stays usable (R101: nothing before the right code tells whether a phone has an account). A proof for another phone is `invalid` and is not used up. Otherwise the proof is spent, a light account (no password) is found or made for `sender.phone`, the order is created as it, and the 201 sets the session cookie. Signing up later with the same phone, or the password reset, gives that account a password and keeps its orders. R202: a request that carries `phone_check_id` is idempotent per proof, signed in or not, so the retry of a guest order after its cookie arrived (the same key and body) answers the first order again, with no session set. A guest request with no `phone_check_id` is not kept under any key (422 `phoneRequired`). A light account that owes a return fee gets 422 `returnFeeDue` (R605) and a guest is never a merchant (`codMerchantOnly`): both before the proof is spent. One race stays: if a sign-up takes the light account between the check and the spend, the order is refused `accountExists` with the proof already spent, and the client asks for a new code.
          *     Phone order (BO-04, DR04). Agent, Opérations and Admin create an order on behalf of an existing customer account: `customer_id` is required for them (found with `findCustomer`) and a customer or merchant who sends it gets 400 VALIDATION_FAILED `staffOnly` on that field (a guest too). The order belongs to that customer, its `channel` is `phone` and the staff member is the `actor` of its events. An unknown id, a closed account (R105), a staff account and a driver account all answer the same 404 NOT_FOUND. R102 applies to the customer's phone: when the account's phone is not verified the answer is 422 RULE_REFUSED `phoneNotVerified` (field `customer_id`); there is no staff bypass, and staff do not send `phone_check_id` for the customer. The quote flow keeps the same `quote_id` and validity rules as the customer flow (R204-R206: 410 QUOTE_EXPIRED, `quoteChanged`), and staff send the same `customer_id` to `createQuote`: the order is priced again on the grid of its own account, so a quote made on another grid (no `customer_id`, or before a merchant signed in) is refused with `quoteChanged` when the price or the start of the grid differs. Staff choose among the payment modes the customer's account may use: cash, and the merchant account only for a merchant with a validated contract (R104), else 422 `contractRequired`, and within its credit (R211), else 422 `invoiceOverdue` or `creditLimitExceeded`. In a phone order `sender.phone` must be the customer account's phone (R102), else 422 RULE_REFUSED `phoneRequired` on `sender.phone`, because staff cannot bring an SMS proof for another phone. Every phone order is journaled in the audit log (R805: the staff member, the order and the customer, no phone number, no name). Served from P2c (#221).
          */
@@ -3781,6 +3821,8 @@ export interface components {
             /** @description A11 "Chiffre d'affaires 30 j". The totals, tax included, of the orders of `orders_30d` that are not `canceled` (PROVISIONAL, the cahier gives no definition). Null for Agent and Service client (DR02). */
             revenue_30d_millimes: components["schemas"]["Money"] | null;
             status: components["schemas"]["CustomerRecordStatus"];
+            /** @description Null unless the customer is suspended. `status` stays `active` meanwhile. */
+            suspension: components["schemas"]["CustomerSuspension"] | null;
             /** @description Matricule fiscal (PRO-01). Null for a private customer. */
             tax_number: string | null;
         };
@@ -3831,6 +3873,8 @@ export interface components {
             /** @description Those of `orders_30d` that are `returned`: A10 shows them as a share ("Retours"). */
             returned_30d: number;
             status: components["schemas"]["CustomerRecordStatus"];
+            /** @description Staff suspended this customer, who cannot place an order (`suspendCustomerRecord`). */
+            suspended: boolean;
         };
         CustomerRecordUpdate: {
             contact_name?: string;
@@ -3842,6 +3886,15 @@ export interface components {
         };
         /** @enum {string} */
         CustomerRecordView: "merchant" | "individual" | "overdue" | "to_approve";
+        CustomerSuspension: {
+            /** @description The reason the staff member wrote. For staff only, the customer is never told it. */
+            reason: string;
+            suspended_at: components["schemas"]["UtcTimestamp"];
+        };
+        /** @description Why a customer is suspended or reopened. Trimmed; only spaces is 400 `invalid`. */
+        CustomerSuspensionReason: {
+            reason: string;
+        };
         Dashboard: {
             /** @description Up to 10 orders, late or with no driver (`confirmed` with no pickup mission in `proposed`, `accepted` or `arrived`, as `to_handle.unassigned`), ordered by `eta_at` ascending (the most late first), nulls last, then `created_at` ascending (oldest order first), then `id` ascending. */
             at_risk: components["schemas"]["AtRiskOrder"][];
@@ -8239,6 +8292,70 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["StateConflict"];
             422: components["responses"]["RuleRefused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    reopenCustomerRecord: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["CustomerRecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomerSuspensionReason"];
+            };
+        };
+        responses: {
+            /** @description The customer, no longer suspended. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerRecord"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    suspendCustomerRecord: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["CustomerRecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomerSuspensionReason"];
+            };
+        };
+        responses: {
+            /** @description The customer, suspended. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerRecord"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
             500: components["responses"]["InternalError"];
         };
     };

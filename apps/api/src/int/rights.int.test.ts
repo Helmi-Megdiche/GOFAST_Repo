@@ -50,7 +50,33 @@ const EXPECTED: Record<string, Expect> = {
     ro: "no-hash",
     rls: true,
   },
-  "core.companies": OWNED,
+  // BOR8 (0101): column by column: the suspension is written by its definer only, and its reason is never read by the app.
+  "core.companies": {
+    app: ["INSERT"],
+    appCols: {
+      SELECT: [
+        "billing_address_id",
+        "created_at",
+        "id",
+        "legal_name",
+        "status",
+        "suspended_at",
+        "tax_number",
+        "updated_at",
+      ],
+      UPDATE: [
+        "billing_address_id",
+        "created_at",
+        "id",
+        "legal_name",
+        "status",
+        "tax_number",
+        "updated_at",
+      ],
+    },
+    ro: "no-hash",
+    rls: true,
+  },
   "core.company_members": OWNED,
   // GH-122 RV-21 (0014): the address book changes only the columns a person edits; the owner and the zone never move.
   // GH-23 (0016): INSERT is column by column too, so the app can never write erased_at (a row that looks erased); only close_account does.
@@ -482,6 +508,8 @@ const ACCOUNT_WRITER: Record<string, Rights> = {
         "role",
         "sessions_valid_from",
         "status",
+        "suspended_at",
+        "suspension_reason",
       ],
       INSERT: ["email", "full_name", "kind", "locale", "phone_e164", "phone_verified_at", "role"],
       UPDATE: [
@@ -496,6 +524,8 @@ const ACCOUNT_WRITER: Record<string, Rights> = {
         "phone_verified_at",
         "sessions_valid_from",
         "status",
+        "suspended_at",
+        "suspension_reason",
         "terms_accepted_at",
         "updated_at",
       ],
@@ -514,9 +544,9 @@ const ACCOUNT_WRITER: Record<string, Rights> = {
   // BOR7 (0095, DR13): the staff writers of a customer, and their audit lines.
   "core.companies": {
     c: {
-      SELECT: ["id", "legal_name", "status", "tax_number"],
+      SELECT: ["id", "legal_name", "status", "suspended_at", "suspension_reason", "tax_number"],
       INSERT: ["id", "legal_name", "tax_number"],
-      UPDATE: ["legal_name", "tax_number", "updated_at"],
+      UPDATE: ["legal_name", "suspended_at", "suspension_reason", "tax_number", "updated_at"],
     },
   },
   "gestion.audit_events": {

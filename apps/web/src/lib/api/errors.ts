@@ -44,6 +44,7 @@ export type OrderFailure =
         | "freightPayerNotAccepted"
         | "returnFeeDue"
         | "slotPast"
+        | "accountSuspended"
         | "orderInvalid"
         | "accountNotAllowed"
         | "accountExists";
@@ -85,6 +86,7 @@ const RULE_REASONS: Record<string, Refusal> = {
   freightPayerRequired: "freightPayerNotAccepted",
   returnFeeDue: "returnFeeDue",
   slotInvalid: "slotPast",
+  accountSuspended: "accountSuspended",
 };
 
 const refused = (error: Refusal): OrderFailure => ({ kind: "refused", error });

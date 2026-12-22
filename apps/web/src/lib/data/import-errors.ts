@@ -29,6 +29,7 @@ const REASONS = [
   "slotInvalid",
   "phoneNotVerified",
   "quoteChanged",
+  "accountSuspended",
 ] as const;
 
 type LineError = OrderImportLine["errors"][number];

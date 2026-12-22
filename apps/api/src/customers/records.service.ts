@@ -11,6 +11,7 @@ import { readNameCursor } from "../merchants/name-cursor.ts";
 export type CustomerRecordOut = components["schemas"]["CustomerRecord"];
 export type CustomerRecordPageOut = components["schemas"]["CustomerRecordPage"];
 export type CustomerRecordViewIn = components["schemas"]["CustomerRecordView"];
+export type CustomerSuspensionReasonIn = components["schemas"]["CustomerSuspensionReason"];
 export type CustomerRecordUpdateIn = components["schemas"]["CustomerRecordUpdate"];
 // The generated types make the defaulted fields required; a body that omits them reaches the service as is (the guard does not apply defaults).
 export type CustomerRecordCreateIn = Omit<
@@ -59,6 +60,14 @@ export interface RecordsPort {
     actor: Actor,
     id: string,
     body: CustomerRecordUpdateIn,
+    at: Date,
+  ): Promise<CustomerRecordOut>;
+  /** BOR8: suspends (`suspended`) or reopens; the database checks the role and the state, and writes the audit line. */
+  setSuspension(
+    actor: Actor,
+    id: string,
+    suspended: boolean,
+    reason: string,
     at: Date,
   ): Promise<CustomerRecordOut>;
 }
@@ -146,5 +155,23 @@ export class RecordsService {
     if (sent.contact_name !== undefined) sent.contact_name = sent.contact_name.trim();
     if (sent.tax_number !== undefined) sent.tax_number = trimmed(sent.tax_number);
     return this.d.port.update(actor, id, sent, this.now());
+  }
+
+  suspend(actor: Actor, id: string, reason: string): Promise<CustomerRecordOut> {
+    return this.setSuspension(actor, id, true, reason);
+  }
+
+  reopen(actor: Actor, id: string, reason: string): Promise<CustomerRecordOut> {
+    return this.setSuspension(actor, id, false, reason);
+  }
+
+  private async setSuspension(
+    actor: Actor,
+    id: string,
+    suspended: boolean,
+    reason: string,
+  ): Promise<CustomerRecordOut> {
+    check(bad("reason", reason, true));
+    return this.d.port.setSuspension(actor, id, suspended, reason.trim(), this.now());
   }
 }
