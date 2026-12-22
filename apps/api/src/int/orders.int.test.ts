@@ -290,6 +290,7 @@ describe("definer functions", () => {
       "accept_mission",
       "account_credit_check", // MER3 (0074): R211, the credit stop of the order path, owned by fastgo_invoice_writer
       "account_for_login",
+      "accounts_release_claims", // BOR3 (0091), #420: a trigger
       "address_book_backfill",
       "approve_contract", // MER1 (0068): R104, the contract definers, owned by fastgo_invoice_writer, called by the app
       "approve_price_list", // ADM2 (0083): the price grid definers, the same owner
@@ -388,6 +389,8 @@ describe("definer functions", () => {
       "move_parcel_apply", // GH-38 SUI-04 (0058): the shared SQL of the staff return and the R503 return, internal
       "order_event_actors",
       "order_phone_account",
+      "order_proof_file", // BOR3 (0091)
+      "order_proof_rows", // BOR3 (0091)
       "order_proofs", // SUI-05 (0085): the sender reads the accepted proofs, owned by fastgo_order_writer
       "orders_return_fee", // INV4 (0069): the trigger function of core.orders (the fee snapshot), nobody calls it
       "parcel_proof",

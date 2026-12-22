@@ -1234,6 +1234,7 @@ const INVOICE_WRITER: Record<string, Rights> = {
         "cancel_fee_millimes",
         "created_at", // ADM2 (0083): with price_list_id, the grid of an order (price_grid_of_order)
         "created_by",
+        "declared_value_millimes", // BOR3 (0091): the cap of R802
         "ended_at",
         "id",
         "lines",
@@ -1258,6 +1259,10 @@ const INVOICE_WRITER: Record<string, Rights> = {
   // MER4 (0075): a payout takes the delivered parcels and writes their barcode on its statement.
   "core.parcels": { c: { SELECT: ["barcode", "id", "order_id", "position", "status"] } },
   "core.return_charges": { c: { SELECT: ["amount_millimes", "order_id", "parcel_id"] } },
+  // BOR3 (0091): the claim a credit note compensates.
+  "core.tickets": {
+    c: { SELECT: ["category", "first_closed_at", "id", "order_id", "ref", "status"] },
+  },
   // INV2 (0065): the credit notes. The three definers insert, and move a credit note along by column (the guard trigger allows only the two steps).
   "gestion.credit_notes": {
     t: ["INSERT", "SELECT"],
