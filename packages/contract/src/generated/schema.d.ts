@@ -487,7 +487,7 @@ export interface paths {
         put?: never;
         /**
          * Propose a credit note on an invoice (first step)
-         * @description INV2 (FIN-04, R602, R803, DR22). Customer service proposes a credit note that corrects an issued invoice; the invoice never changes. The credit note is `proposed`, has no number yet, and must be approved by operations, then issued by the accountant, three different people (CC1). Idempotent by key (R202). Refusals, with nothing written: 404 when the invoice is unknown; 422 RULE_REFUSED, reason `reasonRequired` on `reason` (blank after trimming) or `exceedsInvoice` on `total_millimes` (more than the invoice's total less every other credit note of that invoice, proposed, approved or issued). 409 KEY_REUSED when the key was used with other content; 409 STATE_CONFLICT only while a call with the same key is still running (see Idempotency-Key).
+         * @description INV2 (FIN-04, R602, R803, DR22). Customer service proposes a credit note that corrects an issued invoice; the invoice never changes. The credit note is `proposed`, has no number yet, and must be approved by operations, then issued by the accountant, three different people (CC1). Idempotent by key (R202). Refusals, with nothing written: 404 when the invoice is unknown; 422 RULE_REFUSED, reason `reasonRequired` on `reason` (blank after trimming) or `exceedsInvoice` on `total_millimes` (more than the invoice's total less every other credit note of that invoice, proposed, approved or issued). With `ticket_ref` (BOR3, A16), three more 422: `ticketInvalid` on `ticket_ref` (unknown claim, or a contact request), `invoiceNotOfOrder` on `invoice_id` (the invoice has no line of the claim's order) and `exceedsClaimCap` on `total_millimes` (R802: the credit notes proposed from the claims of one order never exceed its declared value, or 100 DT when none was declared; `exceedsInvoice` still applies and is answered first); and 409 STATE_CONFLICT `archived` on `ticket_ref` (an archived claim is read-only, R804). A resolved claim that is not archived is accepted. 409 KEY_REUSED when the key was used with other content; 409 STATE_CONFLICT `busy` on `request`: ask again with the same key (see Idempotency-Key).
          */
         post: operations["proposeCreditNote"];
         delete?: never;
@@ -1507,7 +1507,7 @@ export interface paths {
         put?: never;
         /**
          * Place an order
-         * @description Idempotent (R202). The server refuses a quote that expired (410 QUOTE_EXPIRED), a total that is not the quote's (RV-05), a phone that is not verified, a payment on account without a validated contract (R104) and more parcels than the settings allow. An unknown `quote_id` answers 404 NOT_FOUND; an unverified phone answers 422 RULE_REFUSED `phoneRequired` (field `phone_check_id`). The 422 reasons are `quoteChanged` (the grid or `accepted_total_millimes` moved, RV-05), `phoneRequired`, `contractRequired` (payment `account` from an account that is not a member of a company with an `approved` contract, R104, MER1), `addressMismatch` (an address is not the quoted one), `tooManyParcels`, `freightPayerRequired` (`cashDelivery` without the R607 acceptance), `returnFeeDue` (field `payment_mode`: a private customer with an unpaid return balance orders in cash, R605; checked before the phone proof is spent, and again when the order is written), `invoiceOverdue` and `creditLimitExceeded` (field `payment_mode`, payment `account`, R211, MER3: a monthly invoice of the company is still unpaid after its `due_on`, or the outstanding balance of `getCreditBalance` plus this order's total would pass the contract's `credit_limit_millimes` (the balance's own state is `creditLimitReached`); checked before the phone proof is spent, and again when the order is written, under a lock per company so two orders at once cannot both pass the limit) and `slotInvalid` (field `service.slot` or `sender.slot`: `scheduled` with no slot, a slot for another service, a window that ends before it starts, a delivery slot or a pickup window already over; checked before the phone proof is spent), and `invalid` on `phone_check_id` for a spent or wrong proof (for a guest, `accountExists` is on `sender.phone`, below). Cash on delivery (`parcel.cod_millimes`, PRO-04): an array whose length is not the number of parcels is 400 VALIDATION_FAILED `length` on `parcel.cod_millimes`; an amount above 0 from an account that is not a merchant is 422 RULE_REFUSED `codMerchantOnly`; `codAboveCeiling` (team decision #189: the cahier only sets the ceiling per driver, R304; refusing the order is our addition) when the cash the driver collects on the order is above the B2B cash ceiling, an admin setting (`cash_ceiling_b2b_millimes` in the pricing settings; provisional 1 000 DT, GOFAST answer of 6 Nov), counted as the COD total plus the order total when the payment is `cashDelivery` or `cashPickup`; both 422 name the field `parcel.cod_millimes`. All of these are checked before the phone proof is spent and before anything is written. The COD amounts are part of the body, so a replay with other amounts is KEY_REUSED. A guest is never a merchant: any COD amount is `codMerchantOnly`, and a cash order of a light account that owes a return fee is `returnFeeDue`; both are answered before the proof is spent. A proof for `sender.phone` lets the order through; the account is marked verified only when that phone is the account's phone. Writes the order, its parcels and the tracking SMS in the outbox in one transaction. The cahier's role list for the route family also names staff.
+         * @description Idempotent (R202). The server refuses a quote that expired (410 QUOTE_EXPIRED), a total that is not the quote's (RV-05), a phone that is not verified, a payment on account without a validated contract (R104) and more parcels than the settings allow. An unknown `quote_id` answers 404 NOT_FOUND; an unverified phone answers 422 RULE_REFUSED `phoneRequired` (field `phone_check_id`). The 422 reasons are `quoteChanged` (the grid or `accepted_total_millimes` moved, RV-05; on `sender.slot`, the pickup slot does not start at the `pickup_start_at` of the quote, or the quote has none and this slot carries a night surcharge, ADM4), `phoneRequired`, `contractRequired` (payment `account` from an account that is not a member of a company with an `approved` contract, R104, MER1), `addressMismatch` (an address is not the quoted one), `tooManyParcels`, `freightPayerRequired` (`cashDelivery` without the R607 acceptance), `returnFeeDue` (field `payment_mode`: a private customer with an unpaid return balance orders in cash, R605; checked before the phone proof is spent, and again when the order is written), `invoiceOverdue` and `creditLimitExceeded` (field `payment_mode`, payment `account`, R211, MER3: a monthly invoice of the company is still unpaid after its `due_on`, or the outstanding balance of `getCreditBalance` plus this order's total would pass the contract's `credit_limit_millimes` (the balance's own state is `creditLimitReached`); checked before the phone proof is spent, and again when the order is written, under a lock per company so two orders at once cannot both pass the limit) and `slotInvalid` (field `service.slot` or `sender.slot`: `scheduled` with no slot, a slot for another service, a window that ends before it starts, a delivery slot or a pickup window already over; checked before the phone proof is spent), and `invalid` on `phone_check_id` for a spent or wrong proof (for a guest, `accountExists` is on `sender.phone`, below). Cash on delivery (`parcel.cod_millimes`, PRO-04): an array whose length is not the number of parcels is 400 VALIDATION_FAILED `length` on `parcel.cod_millimes`; an amount above 0 from an account that is not a merchant is 422 RULE_REFUSED `codMerchantOnly`; `codAboveCeiling` (team decision #189: the cahier only sets the ceiling per driver, R304; refusing the order is our addition) when the cash the driver collects on the order is above the B2B cash ceiling, an admin setting (`cash_ceiling_b2b_millimes` in the pricing settings; provisional 1 000 DT, GOFAST answer of 6 Nov), counted as the COD total plus the order total when the payment is `cashDelivery` or `cashPickup`; both 422 name the field `parcel.cod_millimes`. All of these are checked before the phone proof is spent and before anything is written. The COD amounts are part of the body, so a replay with other amounts is KEY_REUSED. A guest is never a merchant: any COD amount is `codMerchantOnly`, and a cash order of a light account that owes a return fee is `returnFeeDue`; both are answered before the proof is spent. A proof for `sender.phone` lets the order through; the account is marked verified only when that phone is the account's phone. Writes the order, its parcels and the tracking SMS in the outbox in one transaction. The cahier's role list for the route family also names staff.
          *     **Guest (CMD-03, #181, addition):** with no session, the request needs `phone_check_id` (purpose `order`) and an allowed `Origin`. Every refusal of the body comes first; then a phone that has a full account answers 422 RULE_REFUSED `accountExists` on `sender.phone` (the phone is the problem, not the proof) and the proof stays usable (R101: nothing before the right code tells whether a phone has an account). A proof for another phone is `invalid` and is not used up. Otherwise the proof is spent, a light account (no password) is found or made for `sender.phone`, the order is created as it, and the 201 sets the session cookie. Signing up later with the same phone, or the password reset, gives that account a password and keeps its orders. R202: a request that carries `phone_check_id` is idempotent per proof, signed in or not, so the retry of a guest order after its cookie arrived (the same key and body) answers the first order again, with no session set. A guest request with no `phone_check_id` is not kept under any key (422 `phoneRequired`). A light account that owes a return fee gets 422 `returnFeeDue` (R605) and a guest is never a merchant (`codMerchantOnly`): both before the proof is spent. One race stays: if a sign-up takes the light account between the check and the spend, the order is refused `accountExists` with the proof already spent, and the client asks for a new code.
          *     Phone order (BO-04, DR04). Agent, Opérations and Admin create an order on behalf of an existing customer account: `customer_id` is required for them (found with `findCustomer`) and a customer or merchant who sends it gets 400 VALIDATION_FAILED `staffOnly` on that field (a guest too). The order belongs to that customer, its `channel` is `phone` and the staff member is the `actor` of its events. An unknown id, a closed account (R105), a staff account and a driver account all answer the same 404 NOT_FOUND. R102 applies to the customer's phone: when the account's phone is not verified the answer is 422 RULE_REFUSED `phoneNotVerified` (field `customer_id`); there is no staff bypass, and staff do not send `phone_check_id` for the customer. The quote flow keeps the same `quote_id` and validity rules as the customer flow (R204-R206: 410 QUOTE_EXPIRED, `quoteChanged`), and staff send the same `customer_id` to `createQuote`: the order is priced again on the grid of its own account, so a quote made on another grid (no `customer_id`, or before a merchant signed in) is refused with `quoteChanged` when the price or the start of the grid differs. Staff choose among the payment modes the customer's account may use: cash, and the merchant account only for a merchant with a validated contract (R104), else 422 `contractRequired`, and within its credit (R211), else 422 `invoiceOverdue` or `creditLimitExceeded`. In a phone order `sender.phone` must be the customer account's phone (R102), else 422 RULE_REFUSED `phoneRequired` on `sender.phone`, because staff cannot bring an SMS proof for another phone. Every phone order is journaled in the audit log (R805: the staff member, the order and the customer, no phone number, no name). Served from P2c (#221).
          */
@@ -1537,7 +1537,7 @@ export interface paths {
         head?: never;
         /**
          * Change an order before pickup, with a new price
-         * @description BO-04 ("modification avant enlèvement avec recalcul du prix"), DR06 (Ops, Agt, Log, Adm). Only the fields sent change; the others keep their stored value. Editable while the order is `received` or `confirmed` (PROVISIONAL: a `pickup_failed` order goes back to `confirmed` with `rescheduleOrder` first, which owns the new pickup window of that case). The price: when a price input changes (`service.code`, `parcel.type`, `parcel.parcels`, `parcel.fragile`, `parcel.packaging`, `parcel.declared_value_millimes`, or the zone of an address), it is computed again from the whole order as it would be after the change, with the grid in force on the day the order was created (R206) and the settings of today, line by line (R204). When no price input changes, the stored lines and total stay as they are. Two steps on the same route: with `accepted_total_millimes: null` nothing is written and the answer (`applied: false`) shows the new price and the fields that would change; sent again with that total, the change is written (`applied: true`). Replay by state: while the order is editable, a body with a total that changes nothing answers 200 `applied: true` with `changed` empty and writes nothing (with a null total: `applied: false`, `changed` empty). What never changes here (PROVISIONAL, the cahier does not list the fields): the customer, the sender's phone (R102), the payment mode and the freight payer, the COD amounts (frozen at creation) and the number of parcels (their codes may be on labels already). The status does not change either: a `confirmed` order whose new address has no pin keeps its status and shows `address_unconfirmed: true`. When `service.code` changes away from `scheduled`, the stored delivery slot is cleared. A written change goes in the audit log (R805) with the names of the fields and both totals, never their values. A new recipient phone (R406, personal data): every link of the order sent before stops working (404, as an unknown link), the position the recipient shared is erased, and the recipient SMS of the creation goes to the new phone with a new link. `recipient.sms_locale` is the agent's choice of language (R903): it replaces the stored one, also a language the recipient picked on the link, and is listed in `changed` when it differs. Refusals, with nothing written: 409 STATE_CONFLICT on `status`, reason `notEditable` (any other status), or `missionOpen` (a pickup mission is proposed, accepted or arrived: Logistique, Opérations or Admin take it back first with `unassignMission`; PROVISIONAL); 422 RULE_REFUSED `quoteChanged` on `accepted_total_millimes` (not the total computed now), `outOfZone` or `addressUnconfirmed` on `sender.address` or `recipient.address` (R201), `slotInvalid` on `sender.slot` or `service.slot` (the rule of the slots of the create), `parcelCountChanged` on `parcel.parcels`, `tooHeavy` on `parcel.parcels.<i>.weight_g` (as the quote), and the cash ceiling reason of the create on `accepted_total_millimes` when the new price takes the cash of the order over the ceiling (`codAboveCeiling`), and, for an order paid on `account` whose new total is higher, the reasons of the payment on account on `accepted_total_millimes` (R104, R211, MER3): the increase alone is checked, `contractRequired`, `invoiceOverdue` or `creditLimitExceeded` (the increase passes what is left of the limit), also with a null total. The answer does not depend on the staff role that edits. A change that does not raise the total is never refused for credit (PROVISIONAL, cahier silent on edits).
+         * @description BO-04 ("modification avant enlèvement avec recalcul du prix"), DR06 (Ops, Agt, Log, Adm). Only the fields sent change; the others keep their stored value. Editable while the order is `received` or `confirmed` (PROVISIONAL: a `pickup_failed` order goes back to `confirmed` with `rescheduleOrder` first, which owns the new pickup window of that case). The price: when a price input changes (`service.code`, `parcel.type`, `parcel.parcels`, `parcel.fragile`, `parcel.packaging`, `parcel.declared_value_millimes`, or the zone of an address), it is computed again from the whole order as it would be after the change, with the grid in force on the day the order was created (R206) and the settings of today, line by line (R204). When no price input changes, the stored lines and total stay as they are, but for the night surcharge below. The surcharges (ADM4, R207, PROVISIONAL: the cahier does not say) are the exception to "the settings of today": the order keeps the `rain` and `demand` it was created with, and gains none. `night` follows the pickup slot: a new `sender.slot` that starts in the night hours adds it while it is on, one that starts outside them removes it, and an order that has it keeps its amount in another night slot. Only the `surcharge` line and the total then move. `surcharges` names them all before the change is accepted. Two steps on the same route: with `accepted_total_millimes: null` nothing is written and the answer (`applied: false`) shows the new price and the fields that would change; sent again with that total, the change is written (`applied: true`). Replay by state: while the order is editable, a body with a total that changes nothing answers 200 `applied: true` with `changed` empty and writes nothing (with a null total: `applied: false`, `changed` empty). What never changes here (PROVISIONAL, the cahier does not list the fields): the customer, the sender's phone (R102), the payment mode and the freight payer, the COD amounts (frozen at creation) and the number of parcels (their codes may be on labels already). The status does not change either: a `confirmed` order whose new address has no pin keeps its status and shows `address_unconfirmed: true`. When `service.code` changes away from `scheduled`, the stored delivery slot is cleared. A written change goes in the audit log (R805) with the names of the fields and both totals, never their values. A new recipient phone (R406, personal data): every link of the order sent before stops working (404, as an unknown link), the position the recipient shared is erased, and the recipient SMS of the creation goes to the new phone with a new link. `recipient.sms_locale` is the agent's choice of language (R903): it replaces the stored one, also a language the recipient picked on the link, and is listed in `changed` when it differs. Refusals, with nothing written: 409 STATE_CONFLICT on `status`, reason `notEditable` (any other status), or `missionOpen` (a pickup mission is proposed, accepted or arrived: Logistique, Opérations or Admin take it back first with `unassignMission`; PROVISIONAL); 422 RULE_REFUSED `quoteChanged` on `accepted_total_millimes` (not the total computed now), `outOfZone` or `addressUnconfirmed` on `sender.address` or `recipient.address` (R201), `slotInvalid` on `sender.slot` or `service.slot` (the rule of the slots of the create), `parcelCountChanged` on `parcel.parcels`, `tooHeavy` on `parcel.parcels.<i>.weight_g` (as the quote), and the cash ceiling reason of the create on `accepted_total_millimes` when the new price takes the cash of the order over the ceiling (`codAboveCeiling`), and, for an order paid on `account` whose new total is higher, the reasons of the payment on account on `accepted_total_millimes` (R104, R211, MER3): the increase alone is checked, `contractRequired`, `invoiceOverdue` or `creditLimitExceeded` (the increase passes what is left of the limit), also with a null total. The answer does not depend on the staff role that edits. A change that does not raise the total is never refused for credit (PROVISIONAL, cahier silent on edits).
          */
         patch: operations["editOrder"];
         trace?: never;
@@ -2368,6 +2368,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/surcharges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the night, rain and high-demand surcharges
+         * @description ADM4 (CMD-04, R207, DR14). The three surcharges with their values, and whether each one is on. Read by the roles that read the price grids.
+         */
+        get: operations["listSurcharges"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/surcharges/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Switch a surcharge on or off
+         * @description ADM4 (CMD-04, R207). Opérations and Admin, the roles that prepare the prices (DR15). It switches approved values on or off, for every new price from that moment; it never changes an amount or a ceiling (`createSettingChange`, approved by Direction). A quote already made keeps its surcharges until it expires (R205), and so does the order made from it (an edit: `editOrder`). `rain` and `demand` apply while they are on; `night` applies while it is on, to an order whose pickup slot starts in the night hours in Africa/Tunis (Helmi, 22 Dec 2026: the pickup slot decides). PROVISIONAL: the cahier names neither who switches nor how, and it is the start of the slot that counts. Switching on is refused with 422 RULE_REFUSED on `active`, reason `surchargeIncomplete`, while an amount, a ceiling or a night hour is missing (R207: a name and a ceiling before the validation). A call that changes nothing answers 200 and writes nothing; a change is written to the audit log with the value before and after.
+         */
+        patch: operations["updateSurcharge"];
+        trace?: never;
+    };
     "/v1/ticket-templates": {
         parameters: {
             query?: never;
@@ -2474,6 +2514,46 @@ export interface paths {
          * @description While the claim is `open` or `to_complete` (an answer to a claim that waited for the client opens it again). A resolved claim must be reopened first and an archived one is read-only: 409 STATE_CONFLICT with the field `status` and the reason `resolved` or `archived`, with nothing written, as the reopen route answers a state refusal. On this keyed route the other 409 is KEY_REUSED. The message is checked as in createTicket (400). Another account's claim answers 404. A closed or suspended account has no session (401); 403 only when it is closed during the request. Staff (BOR2: Agent, Opérations, Service client, Admin) answer here too, an agent only on a claim that is theirs or nobody's (else 403). `internal: true` writes a note the customer never sees (T30): it answers nothing, changes no state, and is accepted on a resolved claim that is not archived. `awaits_client: true` asks the customer something: the claim becomes `to_complete`. A contact request takes notes only: 422 RULE_REFUSED `noClientChannel` on `internal`. Either field from a customer answers 400 `staffOnly`; both `true` together 400 `invalid` on `awaits_client`. The archive date is 30 days after the FIRST closing of the claim (R804).
          */
         post: operations["createTicketMessage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/tickets/{id}/proofs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The proofs of delivery of a claim's order (staff)
+         * @description BOR3 (BO-12, DR21, A16 "Voir la preuve de remise"). Addition to the cahier. The same answer as `getOrderProofs`, for the staff who handle the claim: `items` is empty while no parcel is handed over, and always for a contact request, even one that names a known order. An unknown claim answers 404. PROVISIONAL (cahier silent): only the roles that handle claims see the recipient's signature and the photo. Direction, Logistique and Comptable read the claim without them. An agent sees them on every claim, as they read every claim.
+         */
+        get: operations["getTicketProofs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/tickets/{id}/proofs/{image_id}/image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a photo or signature of a claim's proof of delivery (staff)
+         * @description BOR3 (BO-12, DR21, A16). Addition to the cahier. The bytes of one image of `getTicketProofs` (`OrderProofImage.id`). 404 for an unknown claim or image, for an image of a proof the server refused, and for an image of another order than the claim's: a proof is read through its claim only. An image erased after 12 months (D9) answers 404.
+         */
+        get: operations["getTicketProofImage"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2768,6 +2848,14 @@ export interface components {
             /** @description Price of one unit: one parcel for `base`, `weight` and `options`, the whole line for `distance`, `surcharge`, `vat` and `stamp` (`count` is 1). Null when the parcels differ (`weight`) or while the line is not confirmed. */
             unit_millimes: components["schemas"]["Money"] | null;
         };
+        /** @description R207. One surcharge inside a price: its name, what it adds to one order and its ceiling, all shown before the customer validates. `millimes` is never above `ceiling_millimes`. */
+        AppliedSurcharge: {
+            ceiling_millimes: components["schemas"]["Money"];
+            code: components["schemas"]["SurchargeCode"];
+            millimes: components["schemas"]["Money"];
+        };
+        /** @description The surcharges of a price, each code at most once, in the order of `SurchargeCode`. Empty when none applies. */
+        AppliedSurcharges: components["schemas"]["AppliedSurcharge"][];
         /** @description A pickup mission given to a driver. `proposed` until the driver answers (driver app) when `via` is `app`; `accepted` at once when `via` is `phone`. R303: while `proposed`, the offer ends at `expires_at`, the delay of the existing admin setting G-32 (120 s provisional, empty = no limit, in which case `expires_at` is null). When it ends with no answer the mission becomes `expired` and the worker offers the pickup to the next eligible driver of `GET /v1/dispatch/drivers`. */
         Assignment: {
             /** Format: uuid */
@@ -3380,12 +3468,16 @@ export interface components {
             proposed_by: components["schemas"]["ResourceId"];
             reason: string;
             status: components["schemas"]["CreditNoteStatus"];
+            /** @description The claim it was proposed from (BOR3), null when none. Optional only until the API sends it. */
+            ticket_ref?: components["schemas"]["TicketRef"] | null;
             total_millimes: components["schemas"]["Money"];
         };
         CreditNoteCreate: {
             invoice_id: components["schemas"]["ResourceId"];
             /** @description Why the invoice is corrected (internal text, shown to staff). Blank after trimming is refused. */
             reason: string;
+            /** @description BOR3 (R802): the claim this credit note compensates. The credit note is then linked to it and the cap of R802 applies. Without it, the credit note corrects the invoice and only the invoice's own cap applies. */
+            ticket_ref?: components["schemas"]["TicketRef"];
             /** @description The amount credited, tax included as the invoice's total. At least 1 (0 answers 400 VALIDATION_FAILED) and never more than what is still creditable on the invoice (its total less every credit note of that invoice, proposed, approved or issued). VAT and stamp are not split here: not coded before the accountant's written answer (reponses-gofast.md:30). */
             total_millimes: components["schemas"]["Money"];
         };
@@ -4620,6 +4712,8 @@ export interface components {
             lines: components["schemas"]["PriceLine"][];
             /** @description The total before the change. */
             previous_total_millimes: components["schemas"]["Money"];
+            /** @description R207 (ADM4). Name, amount and ceiling of each surcharge in the `surcharge` line after the change, shown before the change is confirmed. Optional until the API sends it (ADM4 code); a reader takes a missing one as empty. */
+            surcharges?: components["schemas"]["AppliedSurcharges"];
             /** @description The total after the change (equal to the previous one when the price does not move). */
             total_millimes: components["schemas"]["Money"];
         };
@@ -4679,6 +4773,8 @@ export interface components {
             /** @description Every data line, in the order of the file. */
             lines: components["schemas"]["OrderImportLine"][];
             refused_count: number;
+            /** @description R207 (ADM4). The surcharges in the price of every line that passes: `millimes` is what each adds to ONE order, not to the file. P03 shows them before the merchant confirms. Optional until the API sends it (ADM4 code); a reader takes a missing one as empty. */
+            surcharges?: components["schemas"]["AppliedSurcharges"];
             /** @description The sum of `price_millimes` of the lines that pass (the estimated total of P03 in a dry run). Grid prices, on the tax basis of the */
             total_millimes: components["schemas"]["Money"];
             /** @description Lines `valid` (dry run) or `created`. */
@@ -5291,11 +5387,17 @@ export interface components {
             parcels: components["schemas"]["QuoteParcels"];
             quoted_at: components["schemas"]["UtcTimestamp"];
             service: components["schemas"]["ServiceCode"];
+            /**
+             * @deprecated
+             * @description Use `surcharges`. The `rain` entry of it, else null; it will be removed once no app reads it.
+             */
             surcharge: null | {
                 ceiling_millimes: components["schemas"]["Money"] | null;
                 /** @enum {string} */
                 code: "rain";
             };
+            /** @description R207 (ADM4). Name, amount and ceiling of each surcharge in the `surcharge` line, shown before the customer validates; the amounts sum to that line. Optional until the API sends it (ADM4 code); a reader takes a missing one as empty. */
+            surcharges?: components["schemas"]["AppliedSurcharges"];
             /** @description Whether the prices are TTC or HT. Null while the admin has not set it (the current state). */
             tax_basis: ("ttc" | "ht") | null;
             /** @description Sum (all parcels) of the lines that have a value. Whether it includes vat and stamp is open (TTC or HT). */
@@ -5328,6 +5430,8 @@ export interface components {
             parcel_type: components["schemas"]["ParcelTypeCode"];
             /** @description One entry for each parcel, with its own weight (the grid says how much is included in the base price, 2 kg by default). The maximum number (provisional 10) comes from the settings; more gives RULE_REFUSED `tooManyParcels` (so the schema sets no upper bound). */
             parcels: components["schemas"]["QuoteParcels"];
+            /** @description ADM4 (R207). The start of the pickup slot the customer chose (`sender.slot.start_at` of `createOrder`): it decides the `night` surcharge. The order must then have a pickup slot with this start, else 422 `quoteChanged` on `sender.slot`. Without it the quote has no `night` surcharge, and an order whose slot would carry one is refused the same way. */
+            pickup_start_at?: components["schemas"]["UtcTimestamp"];
             service: components["schemas"]["ServiceCode"];
         };
         /** @description The délégation of an address of a quote. Only the id is stored; the name (French) is read from the zone. */
@@ -5645,8 +5749,8 @@ export interface components {
             setting: components["schemas"]["SettingChangeName"];
             value: components["schemas"]["SettingValue"];
         };
-        /** @description What a change is about. A setting of the platform, or `credit_limit_millimes`, the credit ceiling of one merchant contract (R211). */
-        SettingChangeName: components["schemas"]["SettingName"] | "credit_limit_millimes";
+        /** @description What a change is about. A setting of the platform, a value of a surcharge, or `credit_limit_millimes`, the credit ceiling of one merchant contract (R211). */
+        SettingChangeName: components["schemas"]["SettingName"] | components["schemas"]["SurchargeSettingName"] | "credit_limit_millimes";
         SettingChangePage: {
             items: components["schemas"]["SettingChange"][];
             /** @description Pass it as `cursor` for the next page. Null on the last page. */
@@ -5769,6 +5873,8 @@ export interface components {
             contact: components["schemas"]["StaffTicketContact"] | null;
             /** Format: date-time */
             created_at: string;
+            /** @description Null for a contact request, and for the roles that do not read credit notes (DR25: Agent and Logistique). Optional only until the API sends it (BOR3). */
+            credit?: components["schemas"]["StaffTicketCredit"] | null;
             /** @description Null for a contact request. */
             customer: components["schemas"]["StaffTicketCustomer"] | null;
             /** @description Oldest first, internal notes included. */
@@ -5796,6 +5902,33 @@ export interface components {
             request_type: "question" | "quote" | "claim";
             /** @description As the person wrote it. */
             tracking_code: string | null;
+        };
+        /** @description BOR3 (R802, R803, A16 "Geste commercial"): what customer service needs to propose a credit note from the claim (`proposeCreditNote` with `ticket_ref`). The most that can be proposed on an invoice is the lower of `left_millimes` and its `creditable_millimes`. A credit note corrects an invoice (R602), so it never exceeds it, whatever the declared value (Helmi, 22 Dec 2026). */
+        StaffTicketCredit: {
+            /** @description R802: the declared value of the order, 0 included; 100 DT when none was declared (null; reponses-gofast.md). */
+            cap_millimes: components["schemas"]["Money"];
+            /** @description The credit notes proposed from this claim only, oldest first. Another claim of the same order has its own. */
+            credit_notes: components["schemas"]["StaffTicketCreditNote"][];
+            /** @description The invoices with a line of this order, oldest first. Empty while the order is not invoiced; there is then nothing to correct. */
+            invoices: components["schemas"]["StaffTicketCreditInvoice"][];
+            /** @description The cap less every credit note proposed from ANY claim on this order, so it can be lower than the cap less `credit_notes` below. 0 when nothing is left. */
+            left_millimes: components["schemas"]["Money"];
+        };
+        StaffTicketCreditInvoice: {
+            /** @description The invoice's total less every credit note of it, proposed, approved or issued. 0 when nothing is left. */
+            creditable_millimes: components["schemas"]["Money"];
+            id: components["schemas"]["ResourceId"];
+            number: string;
+        };
+        StaffTicketCreditNote: {
+            id: components["schemas"]["ResourceId"];
+            invoice_id: components["schemas"]["ResourceId"];
+            invoice_number: string;
+            /** @description Null until the credit note is issued. */
+            number: string | null;
+            proposed_at: components["schemas"]["UtcTimestamp"];
+            status: components["schemas"]["CreditNoteStatus"];
+            total_millimes: components["schemas"]["Money"];
         };
         StaffTicketCustomer: {
             /**
@@ -5890,6 +6023,37 @@ export interface components {
                 /** @constant */
                 code?: "STATE_CONFLICT";
             };
+        };
+        /** @description One surcharge as staff read it. The amount, the ceiling and the night hours are null until GOFAST gives them ([PRIX], [PLAFOND], [HEURE]); they change by request and approval (`createSettingChange`, `SurchargeSettingName`). */
+        Surcharge: {
+            /** @description Switched on. Never true while a value of the surcharge is missing. `rain` and `demand` are then in every new price; `night` is in the price of an order whose pickup slot starts in the night hours. */
+            active: boolean;
+            /** @description What it adds once to an order. A price takes the ceiling instead when the ceiling is lower. */
+            amount_millimes: components["schemas"]["Money"] | null;
+            /** @description The most it may add to an order (R207). */
+            ceiling_millimes: components["schemas"]["Money"] | null;
+            code: components["schemas"]["SurchargeCode"];
+            /** @description `night` only, else null. The night ends when this hour starts. An end before the start is the next morning; equal hours are no night at all. */
+            end_hour: number | null;
+            /** @description `night` only, else null. The night starts at this hour in Africa/Tunis. */
+            start_hour: number | null;
+        };
+        /**
+         * @description The name of a surcharge (R207). The apps show it in the language of the reader.
+         * @enum {string}
+         */
+        SurchargeCode: "night" | "rain" | "demand";
+        SurchargeList: {
+            /** @description The three surcharges, once each, in the order of `SurchargeCode`. No pagination. */
+            items: components["schemas"]["Surcharge"][];
+        };
+        /**
+         * @description ADM4 (CMD-04, R207). The amount and the ceiling of each surcharge, and the night hours in Africa/Tunis. The values in force are in `listSurcharges`, not in `listSettings`. Technical bounds: 1 to 100000000 millimes, hours 0 to 23. Null until GOFAST gives them; once set, a value is never null again (switch the surcharge off instead, `updateSurcharge`).
+         * @enum {string}
+         */
+        SurchargeSettingName: "night_surcharge_millimes" | "night_ceiling_millimes" | "night_start_hour" | "night_end_hour" | "rain_surcharge_millimes" | "rain_ceiling_millimes" | "demand_surcharge_millimes" | "demand_ceiling_millimes";
+        SurchargeSwitch: {
+            active: boolean;
         };
         TeamInvite: {
             /**
@@ -6388,6 +6552,8 @@ export interface components {
         RoleChangeId: string;
         SettingChangeId: string;
         StaffUserId: string;
+        /** @description A surcharge. */
+        SurchargeCode: components["schemas"]["SurchargeCode"];
         /** @description The claim's reference `T-NNNN` (the cahier's `{id}`). */
         TicketRef: components["schemas"]["TicketRef"];
         /** @description A reply template of the claims. */
@@ -10579,6 +10745,61 @@ export interface operations {
             500: components["responses"]["InternalError"];
         };
     };
+    listSurcharges: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The three surcharges. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SurchargeList"];
+                };
+            };
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    updateSurcharge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A surcharge. */
+                code: components["parameters"]["SurchargeCode"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SurchargeSwitch"];
+            };
+        };
+        responses: {
+            /** @description The surcharge as it is now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Surcharge"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            422: components["responses"]["RuleRefused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
     listTicketTemplates: {
         parameters: {
             query?: never;
@@ -10820,6 +11041,66 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["StateConflictOrKeyReused"];
             422: components["responses"]["RuleRefused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getTicketProofs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The claim's reference `T-NNNN` (the cahier's `{id}`). */
+                id: components["parameters"]["TicketRef"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The proofs. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderProofs"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getTicketProofImage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The claim's reference `T-NNNN` (the cahier's `{id}`). */
+                id: components["parameters"]["TicketRef"];
+                image_id: components["schemas"]["ResourceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The image. `Cache-Control: private, no-store`: a personal image is never kept by a cache. */
+            200: {
+                headers: {
+                    /** @description Always `private, no-store`. */
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                    "image/png": string;
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
             500: components["responses"]["InternalError"];
         };
     };

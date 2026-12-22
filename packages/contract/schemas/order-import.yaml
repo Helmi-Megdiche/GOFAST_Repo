@@ -3,7 +3,17 @@ OrderImportInput:
   description: >-
     The import (PRO-02), as `multipart/form-data`: one file part named `file` and text fields, each sent once. The fields are shared by every
     line of the file (screen P02: "Tous les colis partent de ..."). PROVISIONAL (MER5): the cahier names the import, not its fields.
-  required: [file, service, parcel_type, payment_mode, pickup_address, pickup_zone_id, pickup_start_at, pickup_end_at]
+  required:
+    [
+      file,
+      service,
+      parcel_type,
+      payment_mode,
+      pickup_address,
+      pickup_zone_id,
+      pickup_start_at,
+      pickup_end_at,
+    ]
   additionalProperties: false
   properties:
     file:
@@ -97,7 +107,17 @@ OrderImportLine:
 OrderImport:
   type: object
   required:
-    [id, file_name, dry_run, created_at, line_count, valid_count, refused_count, total_millimes, lines]
+    [
+      id,
+      file_name,
+      dry_run,
+      created_at,
+      line_count,
+      valid_count,
+      refused_count,
+      total_millimes,
+      lines,
+    ]
   additionalProperties: false
   properties:
     id: { $ref: "common.yaml#/ResourceId" }
@@ -119,6 +139,11 @@ OrderImport:
       description: The sum of `price_millimes` of the lines that pass (the estimated total of P03 in a dry run). Grid prices, on the tax basis of the
       settings (`tax_basis` of a quote: TTC or HT; P03's "Hors TVA" holds only when the basis is HT).
       $ref: "common.yaml#/Money"
+    surcharges:
+      description: >-
+        R207 (ADM4). The surcharges in the price of every line that passes: `millimes` is what each adds to ONE order, not to the file. P03 shows
+        them before the merchant confirms. Optional until the API sends it (ADM4 code); a reader takes a missing one as empty.
+      $ref: "surcharge.yaml#/AppliedSurcharges"
     lines:
       description: Every data line, in the order of the file.
       type: array

@@ -1,0 +1,34 @@
+patch:
+  operationId: updateSurcharge
+  summary: Switch a surcharge on or off
+  description: >-
+    ADM4 (CMD-04, R207). Opérations and Admin, the roles that prepare the prices (DR15). It switches approved values on or off, for every new price
+    from that moment; it never changes an amount or a ceiling (`createSettingChange`, approved by Direction). A quote already made keeps its
+    surcharges until it expires (R205), and so does the order made from it (an edit: `editOrder`). `rain` and `demand` apply while they are on; `night`
+    applies while it is on, to an order whose pickup slot starts in the night hours in Africa/Tunis (Helmi, 22 Dec 2026: the pickup slot decides).
+    PROVISIONAL: the cahier names neither who switches nor how, and it is the start of the slot that counts.
+    Switching on is refused with 422 RULE_REFUSED on `active`, reason `surchargeIncomplete`, while an amount, a ceiling or a night hour is
+    missing (R207: a name and a ceiling before the validation). A call that changes nothing answers 200 and writes nothing; a change is written
+    to the audit log with the value before and after.
+  tags: [pricing]
+  x-roles: [operations, admin]
+  x-replay: none
+  x-cahier: addition
+  parameters:
+    - $ref: "../parameters.yaml#/SurchargeCode"
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema: { $ref: "../schemas/surcharge.yaml#/SurchargeSwitch" }
+  responses:
+    "200":
+      description: The surcharge as it is now.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/surcharge.yaml#/Surcharge" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "422": { $ref: "../responses/errors.yaml#/RuleRefused" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

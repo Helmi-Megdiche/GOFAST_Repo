@@ -4216,6 +4216,39 @@ describe("BOR2: claims for staff (BO-12, R804)", () => {
       expect(roles(id), id).toEqual(["admin", "customer_service", "operations"]);
   });
 
+  it("BOR3 A16: only the roles that handle claims see the proof of delivery, through its claim, never cached", () => {
+    for (const id of ["getTicketProofs", "getTicketProofImage"]) {
+      expect([...(op(id)["x-roles"] as string[])].sort(), id).toEqual(HANDLE);
+      expect(Object.keys(op(id).responses as Json), id).toContain("404");
+    }
+    const ok = (op("getTicketProofImage").responses as Record<string, Json>)["200"] as Json;
+    expect(ok.headers).toMatchObject({
+      "Cache-Control": { schema: { const: "private, no-store" } },
+    });
+    expect(Object.keys(ok.content as Json)).toEqual(["image/jpeg", "image/png"]);
+  });
+
+  it("BOR3 R802 R803: a credit note may name its claim, and the claim says what may still be proposed", () => {
+    const create = schemas.CreditNoteCreate as Json;
+    expect(create.required).toEqual(["invoice_id", "total_millimes", "reason"]);
+    expect(Object.keys(create.properties as Json)).toContain("ticket_ref");
+    expect((schemas.StaffTicketCredit as Json).required).toEqual([
+      "cap_millimes",
+      "left_millimes",
+      "invoices",
+      "credit_notes",
+    ]);
+    expect(Object.keys((schemas.CreditNote as Json).properties as Json)).toContain("ticket_ref");
+    for (const reason of [
+      "ticketInvalid",
+      "invoiceNotOfOrder",
+      "exceedsClaimCap",
+      "archived",
+      "busy",
+    ])
+      expect(String(op("proposeCreditNote").description)).toContain(`\`${reason}\``);
+  });
+
   it("T30: no operation a customer may call reaches a schema that holds internal notes or staff names", () => {
     const reached = (node: unknown, seen = new Set<string>()): Set<string> => {
       if (Array.isArray(node)) node.forEach((n) => reached(n, seen));
@@ -4229,7 +4262,13 @@ describe("BOR2: claims for staff (BO-12, R804)", () => {
         }
       return seen;
     };
-    const staffOnly = ["StaffTicket", "StaffTicketMessage", "TicketQueueItem", "TicketStaffRef"];
+    const staffOnly = [
+      "StaffTicket",
+      "StaffTicketCredit",
+      "StaffTicketMessage",
+      "TicketQueueItem",
+      "TicketStaffRef",
+    ];
     expect([...reached(op("getStaffTicket").responses)]).toContain("StaffTicketMessage");
     for (const { id, op: o } of operations) {
       if (!(o["x-roles"] as string[]).some((r) => ["individual", "merchant"].includes(r))) continue;
@@ -4362,5 +4401,54 @@ describe("ADM5: the staff accounts, their roles and the invitation (DR33, DR34, 
       expect(op(id)["x-roles"], id).toEqual(["public"]);
       expect(Object.keys(op(id).responses as object), id).toContain("429");
     }
+  });
+});
+
+describe("ADM4: the night, rain and high-demand surcharges (CMD-04, R207)", () => {
+  const op = (id: string) => operations.find((o) => o.id === id)!.op;
+  const valid = (name: string, body: unknown) => {
+    const ajv = new Ajv2020({ strict: false, allErrors: true });
+    (addFormatsModule as unknown as (a: Ajv2020) => void)(ajv);
+    ajv.addSchema({ $id: "spec", components: { schemas } });
+    return ajv.getSchema(`spec#/components/schemas/${name}`)!(body);
+  };
+
+  it("the readers of the price grids read them; those who prepare the prices switch them", () => {
+    expect(op("listSurcharges")["x-roles"]).toEqual(op("listPriceLists")["x-roles"]);
+    expect([...(op("updateSurcharge")["x-roles"] as string[])].sort()).toEqual(
+      [...(op("createPriceList")["x-roles"] as string[])].sort(),
+    );
+  });
+
+  it("R207_T38: a surcharge in a price always has its name, its amount and its ceiling", () => {
+    const one = { code: "night", millimes: 1000, ceiling_millimes: 2000 };
+    expect(valid("AppliedSurcharges", [])).toBe(true);
+    expect(valid("AppliedSurcharges", [one, { ...one, code: "demand" }])).toBe(true);
+    for (const name of Object.keys(one))
+      expect(valid("AppliedSurcharges", [{ ...one, [name]: undefined }]), name).toBe(false);
+    expect(valid("AppliedSurcharges", [{ ...one, ceiling_millimes: null }])).toBe(false);
+    expect(valid("AppliedSurcharges", [{ ...one, code: "holiday" }])).toBe(false);
+  });
+
+  it("R207_T38: every price shown before a confirmation can name its surcharges", () => {
+    for (const name of ["Quote", "OrderImport", "OrderEditResult"]) {
+      const { properties } = schemas[name] as { properties: Record<string, { $ref?: string }> };
+      expect(properties.surcharges?.$ref, name).toBe("#/components/schemas/AppliedSurcharges");
+    }
+    const quote = schemas.QuoteRequest as { properties: object; required: string[] };
+    expect(quote.properties).toHaveProperty("pickup_start_at");
+    expect(quote.required).not.toContain("pickup_start_at");
+  });
+
+  it("DR34: the amounts, the ceilings and the night hours change by request and approval only", () => {
+    const names = (schemas.SurchargeSettingName as { enum: string[] }).enum;
+    for (const code of (schemas.SurchargeCode as { enum: string[] }).enum)
+      expect(names).toEqual(
+        expect.arrayContaining([`${code}_surcharge_millimes`, `${code}_ceiling_millimes`]),
+      );
+    for (const setting of names)
+      expect(valid("SettingChangeCreate", { setting, value: 20 }), setting).toBe(true);
+    expect(valid("SurchargeSwitch", { active: true })).toBe(true);
+    expect(valid("SurchargeSwitch", { active: true, amount_millimes: 5000 })).toBe(false);
   });
 });

@@ -171,6 +171,13 @@ QuoteRequest:
       oneOf: [{ $ref: "common.yaml#/Money" }, { type: "null" }]
     departure: { $ref: "common.yaml#/AddressInput" }
     arrival: { $ref: "common.yaml#/AddressInput" }
+    pickup_start_at:
+      description: >-
+        ADM4 (R207). The start of the pickup slot the customer chose (`sender.slot.start_at` of `createOrder`): it decides the `night` surcharge. The
+        order must then have a pickup slot with this start, else 422 `quoteChanged` on `sender.slot`. Without it the quote has no `night` surcharge,
+        and an order whose slot would carry one is refused the same way.
+      x-cahier: addition
+      $ref: "common.yaml#/UtcTimestamp"
     customer_id:
       description: >-
         ADM2 (R206, BO-04). Staff only (Agent, Opérations, Admin): the customer account a phone order is priced for, the same as
@@ -300,7 +307,14 @@ Quote:
     arrival_pinned:
       type: boolean
       description: True when the arrival address came with a pin.
+    surcharges:
+      description: >-
+        R207 (ADM4). Name, amount and ceiling of each surcharge in the `surcharge` line, shown before the customer validates; the amounts sum to that
+        line. Optional until the API sends it (ADM4 code); a reader takes a missing one as empty.
+      $ref: "surcharge.yaml#/AppliedSurcharges"
     surcharge:
+      deprecated: true
+      description: Use `surcharges`. The `rain` entry of it, else null; it will be removed once no app reads it.
       oneOf:
         - type: "null"
         - type: object

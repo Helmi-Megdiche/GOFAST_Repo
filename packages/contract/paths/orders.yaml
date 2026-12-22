@@ -6,7 +6,8 @@ post:
     not the quote's (RV-05), a phone that is not verified, a payment on account without a validated
     contract (R104) and more parcels than the settings allow. An unknown `quote_id` answers 404
     NOT_FOUND; an unverified phone answers 422 RULE_REFUSED `phoneRequired` (field `phone_check_id`). The 422
-    reasons are `quoteChanged` (the grid or `accepted_total_millimes` moved, RV-05), `phoneRequired`,
+    reasons are `quoteChanged` (the grid or `accepted_total_millimes` moved, RV-05; on `sender.slot`, the pickup slot does not start at the
+    `pickup_start_at` of the quote, or the quote has none and this slot carries a night surcharge, ADM4), `phoneRequired`,
     `contractRequired` (payment `account` from an account that is not a member of a company with an `approved` contract, R104, MER1), `addressMismatch` (an address is not the
     quoted one), `tooManyParcels`, `freightPayerRequired` (`cashDelivery` without the R607 acceptance), `returnFeeDue` (field
     `payment_mode`: a private customer with an unpaid return balance orders in cash, R605; checked before the phone proof is
