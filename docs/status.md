@@ -137,14 +137,14 @@ The platform is built and tested on fake data. It does not go to production whil
 | 6 | Helmi | Decide #163 and #166 |
 | 7 | Ala | On return: #120b, #214; balance and e-mail routes (#125) |
 | 8 | Helmi, Ala | Build on the team decisions; nothing waits on GOFAST (#189) |
-| 9 | Helmi | Fix the three go-live blockers of the back-review: #435 (guest order), #436 (loss leaves the mission open), #437 (second delivery attempt). The back-review itself is done (22 Dec, 12 PRs); verdicts and Should fix items are in #438 |
+| 9 | Helmi | Fix the go-live blockers of the back-review: #435 (guest order, done in PR #441), #436 (loss leaves the mission open), #437 (second delivery attempt). The back-review itself is done (22 Dec, 12 PRs); verdicts and Should fix items are in #438 |
 | 10 | Helmi, Ala | Before go-live: compare a fresh database with one upgraded from the previous main, as the real separate DB users (schema, grants, RLS). Write the result here |
 
 ## Before launch
 
 | Item | Why | Who |
 |---|---|---|
-| #435, #436, #437 (label `go-live-blocker`) | A guest cannot order on the web; a validated loss leaves the driver stuck on the mission; a failed delivery cannot be given to a driver again | Helmi |
+| #436, #437 (label `go-live-blocker`) | A validated loss leaves the driver stuck on the mission; a failed delivery cannot be given to a driver again | Helmi |
 | Pricing limit `PRICING_LIMIT_PER_MINUTE` (120 per minute, PROVISIONAL, #161) | Signed-in callers are counted by account, but guests behind one mobile carrier IP are still counted together: raise the value (or measure it on staging) before launch | Ala |
 
 ## Rule kept
