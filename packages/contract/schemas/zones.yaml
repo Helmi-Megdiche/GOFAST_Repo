@@ -9,7 +9,7 @@ ZoneName:
   minLength: 1
   maxLength: 80
   pattern: '\S'
-  description: Spaces at both ends are removed.
+  description: Spaces at both ends are removed. No other zone has it, in any of the three languages.
 ZonePoints:
   type: array
   description: >-
@@ -24,7 +24,7 @@ ZoneCreate:
   additionalProperties: false
   properties:
     name:
-      description: The name in French, unique.
+      description: The name in French.
       $ref: "#/ZoneName"
     name_ar: { $ref: "#/ZoneName" }
     name_en: { $ref: "#/ZoneName" }
@@ -40,7 +40,7 @@ ZoneUpdate:
   additionalProperties: false
   properties:
     name:
-      description: The name in French, unique.
+      description: The name in French.
       $ref: "#/ZoneName"
     name_ar: { $ref: "#/ZoneName" }
     name_en: { $ref: "#/ZoneName" }

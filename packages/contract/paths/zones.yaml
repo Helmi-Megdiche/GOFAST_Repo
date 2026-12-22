@@ -27,8 +27,9 @@ post:
   summary: Create a delivery zone from a drawn outline
   description: >-
     BO-13, R201, DR18. Opérations, Logistique and Admin; Direction only reads (403). An active zone counts from the next zone check and the next
-    quote; quotes and orders already made keep their zones. A name another zone already has, letter case aside, answers 422 with
-    `fields: [{ name: name, reason: zoneNameTaken }]` (so a second send creates nothing). Points that do not make a surface, or whose
+    quote; quotes and orders already made keep their zones. A name another zone already has in any of the three
+    languages, letter case and accents aside, answers 422 with the field (`name`, `name_ar` or `name_en`) and the reason `zoneNameTaken`: an
+    import file finds a zone by its name (so a second send creates nothing). Points that do not make a surface, or whose
     sides cross, or a shape over 2 degrees wide or high, answer 400 with `fields: [{ name: points, reason: badOutline }]`. Written to the audit log.
   tags: [pricing]
   x-roles: [admin, operations, logistics]

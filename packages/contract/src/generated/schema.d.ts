@@ -2259,7 +2259,7 @@ export interface paths {
         put?: never;
         /**
          * Create a delivery zone from a drawn outline
-         * @description BO-13, R201, DR18. Opérations, Logistique and Admin; Direction only reads (403). An active zone counts from the next zone check and the next quote; quotes and orders already made keep their zones. A name another zone already has, letter case aside, answers 422 with `fields: [{ name: name, reason: zoneNameTaken }]` (so a second send creates nothing). Points that do not make a surface, or whose sides cross, or a shape over 2 degrees wide or high, answer 400 with `fields: [{ name: points, reason: badOutline }]`. Written to the audit log.
+         * @description BO-13, R201, DR18. Opérations, Logistique and Admin; Direction only reads (403). An active zone counts from the next zone check and the next quote; quotes and orders already made keep their zones. A name another zone already has in any of the three languages, letter case and accents aside, answers 422 with the field (`name`, `name_ar` or `name_en`) and the reason `zoneNameTaken`: an import file finds a zone by its name (so a second send creates nothing). Points that do not make a surface, or whose sides cross, or a shape over 2 degrees wide or high, answer 400 with `fields: [{ name: points, reason: badOutline }]`. Written to the audit log.
          */
         post: operations["createZone"];
         delete?: never;
@@ -5177,7 +5177,7 @@ export interface components {
              */
             active: boolean;
             governorate: components["schemas"]["ZoneGovernorate"];
-            /** @description The name in French, unique. */
+            /** @description The name in French. */
             name: components["schemas"]["ZoneName"];
             name_ar: components["schemas"]["ZoneName"];
             name_en: components["schemas"]["ZoneName"];
@@ -5197,7 +5197,7 @@ export interface components {
             /** @description By French name. Not paged, the map needs all of them. */
             items: components["schemas"]["ZoneOnMap"][];
         };
-        /** @description Spaces at both ends are removed. */
+        /** @description Spaces at both ends are removed. No other zone has it, in any of the three languages. */
         ZoneName: string;
         ZoneOnMap: {
             active: boolean;
@@ -5249,7 +5249,7 @@ export interface components {
         ZoneUpdate: {
             active?: boolean;
             governorate?: components["schemas"]["ZoneGovernorate"];
-            /** @description The name in French, unique. */
+            /** @description The name in French. */
             name?: components["schemas"]["ZoneName"];
             name_ar?: components["schemas"]["ZoneName"];
             name_en?: components["schemas"]["ZoneName"];
