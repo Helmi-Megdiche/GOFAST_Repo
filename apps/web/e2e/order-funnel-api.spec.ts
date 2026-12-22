@@ -439,7 +439,7 @@ test("T38 two surcharges are each named with their amount and ceiling (R207)", a
 
   // W15, before the customer validates: one row per surcharge, each with its own amount.
   await main(page).getByRole("button", { name: "Vérifier ma commande" }).click();
-  await expect(page).toHaveURL(/\/commander\/recapitulatif$/);
+  await expect(page).toHaveURL(/\/commander\/verification$/);
   const row = (name: string) =>
     main(page)
       .locator("dt", { hasText: `Majoration ${name}` })
