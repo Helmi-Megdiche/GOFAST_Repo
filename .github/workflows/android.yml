@@ -71,6 +71,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@9de80aa3c95575db3e2f0b073e31fbed0151b9b6 # v6.5.0
         with:
           cache-disabled: true
+          cache-provider: basic
 
       # The Gradle distribution and the Maven downloads. actions/cache saves only when the whole job passed, so an entry is always complete.
       # The key follows the Gradle files (after `cap sync`, whose generated files name the Capacitor versions); after a change the last
@@ -85,20 +86,22 @@ jobs:
           restore-keys: gradle-downloads-v1-${{ runner.os }}-
 
       # Up to 3 tries, 60 s apart, for a run that must download (Maven Central answers 429, too many requests). A real build error fails
-      # 3 times and the job stays red. The last line shows whether the cache did its job: 0 files with a complete cache.
+      # 3 times and the job stays red.
       - name: Build the debug APK
         working-directory: apps/driver/android
         run: |
           touch "$RUNNER_TEMP/before-gradle"
-          report() {
-            echo "Files downloaded from the Maven repositories: $(find ~/.gradle/caches/modules-2/files-* -type f -cnewer "$RUNNER_TEMP/before-gradle" | wc -l)"
-          }
-          trap report EXIT
           for try in 1 2 3; do
             if ./gradlew assembleDebug; then exit 0; fi
             if [ "$try" -lt 3 ]; then echo "Gradle failed (try $try of 3), waiting 60 s"; sleep 60; fi
           done
           exit 1
+
+      # Whether the cache did its job: 0 files with a complete cache.
+      - name: Count the files Gradle downloaded
+        if: ${{ !cancelled() }}
+        run: |
+          echo "Files downloaded from the Maven repositories: $(find ~/.gradle/caches/modules-2/files-* -type f -cnewer "$RUNNER_TEMP/before-gradle" | wc -l)"
 
       - name: Upload the APK
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
