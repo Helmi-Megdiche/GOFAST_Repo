@@ -231,7 +231,6 @@ for (const { code, width } of [
 
     // One hint for both rows, read with each street.
     await expect(form.getByText(TEXT.hint)).toHaveCount(1);
-    const boxes = [];
     for (const name of [TEXT.departure, TEXT.arrival]) {
       const group = form.getByRole("group", { name, exact: true });
       const street = group.getByRole("textbox", { name, exact: true });
@@ -254,12 +253,12 @@ for (const { code, width } of [
         expect(d.y).toBeGreaterThan(s.y + s.height);
         expect(d.width).toBe(s.width);
       }
-      boxes.push(s);
+      // The status is there for screen readers and takes no room while it is empty.
+      const status = group.getByRole("status");
+      await expect(status).toBeEmpty();
+      expect(await status.evaluate((el) => el.getBoundingClientRect().height)).toBe(0);
+      expect(await status.evaluate((el) => getComputedStyle(el).marginTop)).toBe("0px");
     }
-    // The page does not move when a zone answers nothing: the empty status takes no room.
-    const [first, second] = boxes;
-    const rowStep = second!.y - first!.y;
-    expect(rowStep).toBeLessThanOrEqual(width >= 768 ? 90 : 150);
 
     // Keyboard order: street, délégation, street, délégation, button.
     const order: string[] = [];
@@ -269,6 +268,46 @@ for (const { code, width } of [
       await page.keyboard.press("Tab");
     }
     expect(order).toEqual(["INPUT", "SELECT", "INPUT", "SELECT", "BUTTON"]);
+  });
+}
+
+for (const width of [1440, 360]) {
+  test(`GH-166 home form ${width}: a failed list and a failed check keep the rows`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const api = await fakeApi(page);
+    // The browser's catalog read fails once: no délégation to pick, a retry button instead.
+    let failed = false;
+    await page.route("**/v1/services", async (route) => {
+      if (failed) return route.fallback();
+      failed = true;
+      await route.fulfill({
+        status: 500,
+        contentType: "application/json",
+        body: JSON.stringify(apiError(500)),
+      });
+    });
+    await page.goto("/fr");
+    const departure = page.getByRole("group", { name: "Départ", exact: true });
+    await expect(
+      departure.getByText("La liste des délégations ne peut pas être chargée."),
+    ).toBeVisible();
+    await expect(departure.getByRole("combobox")).toHaveCount(0);
+    expect(await noOverflow(page), "failed list overflow").toBeLessThanOrEqual(0);
+    await departure.getByRole("button", { name: "Réessayer" }).click();
+    await expect(departure.locator(`option[value="${ZONES.marsa}"]`)).toBeAttached();
+
+    // The zone check fails: the message and its retry sit under the row.
+    api.next.push({ status: 500, body: apiError(500) });
+    await departure.getByRole("combobox").selectOption(ZONES.marsa);
+    await expect(
+      departure.getByText("L'adresse ne peut pas être vérifiée pour le moment."),
+    ).toBeVisible();
+    expect(await noOverflow(page), "failed check overflow").toBeLessThanOrEqual(0);
+    expect(await axe(page), "axe").toEqual([]);
+    await departure.getByRole("button", { name: "Réessayer" }).click();
+    await expect(departure.getByText("Adresse desservie.")).toBeVisible();
   });
 }
 
