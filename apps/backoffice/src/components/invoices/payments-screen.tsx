@@ -55,14 +55,8 @@ import {
 import { useSession } from "../session";
 import { ForbiddenPage, Loading, ReadError } from "../orders/read-states";
 import { useRead } from "../orders/use-read";
-import {
-  MoreFooter,
-  PaymentStatusBadge,
-  ReceiptLink,
-  useRefusalText,
-  usePagedList,
-  useStep,
-} from "./shared";
+import { MoreFooter, usePagedList } from "../list";
+import { PaymentStatusBadge, ReceiptLink, useRefusalText, useStep } from "./shared";
 
 type Notice = "saved" | "savedNoProof" | "proofAdded" | "canceled";
 

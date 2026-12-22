@@ -367,6 +367,88 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.cash.tiles.noGap` | لا فرق في هذه الصفحة | Aucun écart sur cette page | [ ] |
 | `backoffice.cash.tiles.onPage` | في هذه الصفحة | sur cette page | [ ] |
 | `backoffice.cash.title` | صناديق اليوم | Caisses du jour | [ ] |
+| `backoffice.client.active` | نشط | Actif | [ ] |
+| `backoffice.client.back` | العملاء | Clients | [ ] |
+| `backoffice.client.backContracts` | العقود والأسعار | Contrats et tarifs | [ ] |
+| `backoffice.client.closed` | مغلق | Fermé | [ ] |
+| `backoffice.client.closedTile` | الحساب مغلق | Compte fermé | [ ] |
+| `backoffice.client.cod` | مبالغ الدفع عند الاستلام المستحقة | COD à reverser | [ ] |
+| `backoffice.client.codOn` | الثلاثاء <date></date> | Mardi <date></date> | [ ] |
+| `backoffice.client.conditions` | الشروط | Conditions | [ ] |
+| `backoffice.client.error` | تعذّر تحميل الشركة. | Impossible de charger la société. | [ ] |
+| `backoffice.client.limit` | السقف <amount></amount> | Plafond <amount></amount> | [ ] |
+| `backoffice.client.limitReached` | الدفع على الحساب موقوف: تم بلوغ السقف | Paiement en compte suspendu : plafond atteint | [ ] |
+| `backoffice.client.loading` | جارٍ تحميل الشركة… | Chargement de la société… | [ ] |
+| `backoffice.client.noContract` | لا يوجد عقد ساري | Aucun contrat en vigueur | [ ] |
+| `backoffice.client.noTaxNumber` | المعرّف الجبائي غير مذكور | Matricule fiscal non renseigné | [ ] |
+| `backoffice.client.notFound` | الشركة غير موجودة | Société introuvable | [ ] |
+| `backoffice.client.notFoundText` | لا توجد شركة مطابقة لهذا العنوان. | Aucune société ne correspond à cette adresse. | [ ] |
+| `backoffice.client.outstanding` | المستحقات | Encours | [ ] |
+| `backoffice.client.overdue` | الدفع على الحساب موقوف: فاتورة متأخرة | Paiement en compte suspendu : facture en retard | [ ] |
+| `backoffice.client.payouts` | تحويلات الدفع عند الاستلام | Reversements COD | [ ] |
+| `backoffice.client.retry` | إعادة المحاولة | Réessayer | [ ] |
+| `backoffice.client.since` | عميل منذ <date></date> | client depuis <date></date> | [ ] |
+| `backoffice.client.taxNumber` | المعرّف الجبائي <n></n> | MF <n></n> | [ ] |
+| `backoffice.client.tileError` | غير متوفر | Indisponible | [ ] |
+| `backoffice.client.tileLoading` | جارٍ التحميل… | Chargement… | [ ] |
+| `backoffice.client.tiles` | الوضعية المالية | Situation financière | [ ] |
+| `backoffice.contracts.approve.action` | مصادقة | Valider | [ ] |
+| `backoffice.contracts.approve.actionOf` | المصادقة على عقد {company} | Valider le contrat de {company} | [ ] |
+| `backoffice.contracts.approve.cancel` | إلغاء | Annuler | [ ] |
+| `backoffice.contracts.approve.confirm` | المصادقة على العقد | Valider le contrat | [ ] |
+| `backoffice.contracts.approve.done` | تمت المصادقة على العقد. | Contrat validé. | [ ] |
+| `backoffice.contracts.approve.offsets` | خصم الفواتير المتأخرة | Déduire les factures en retard | [ ] |
+| `backoffice.contracts.approve.offsetsNo` | لا | Non | [ ] |
+| `backoffice.contracts.approve.offsetsYes` | نعم | Oui | [ ] |
+| `backoffice.contracts.approve.sending` | جارٍ المصادقة… | Validation… | [ ] |
+| `backoffice.contracts.approve.text` | بعد المصادقة، يمكن لـ<company></company> دفع طلباتها على الحساب، في حدود السقف ودون فاتورة متأخرة. وينتهي عقدها الساري إن وُجد. | Après validation, <company></company> pourra payer ses commandes en compte, dans la limite du plafond et sans facture en retard. Son contrat en vigueur, s'il y en a un, prend fin. | [ ] |
+| `backoffice.contracts.approve.title` | المصادقة على العقد | Valider le contrat | [ ] |
+| `backoffice.contracts.caption` | العقود | Contrats | [ ] |
+| `backoffice.contracts.columns.action` | إجراء | Action | [ ] |
+| `backoffice.contracts.columns.cod` | الدفع عند الاستلام | COD | [ ] |
+| `backoffice.contracts.columns.company` | الشركة | Société | [ ] |
+| `backoffice.contracts.columns.limit` | سقف المستحقات | Plafond d'encours | [ ] |
+| `backoffice.contracts.columns.prepared` | تاريخ الإعداد | Préparé le | [ ] |
+| `backoffice.contracts.columns.status` | الحالة | Statut | [ ] |
+| `backoffice.contracts.columns.terms` | أجل الدفع | Délai de paiement | [ ] |
+| `backoffice.contracts.create.action` | عقد جديد | Nouveau contrat | [ ] |
+| `backoffice.contracts.create.cancel` | إلغاء | Annuler | [ ] |
+| `backoffice.contracts.create.change` | تغيير الشركة | Changer de société | [ ] |
+| `backoffice.contracts.create.company` | الشركة | Société | [ ] |
+| `backoffice.contracts.create.companyHint` | اكتب اسم شركة نشطة أو معرّفها الجبائي. | Saisissez le nom ou le matricule fiscal d'une société active. | [ ] |
+| `backoffice.contracts.create.companyMissing` | اختر شركة. | Choisissez une société. | [ ] |
+| `backoffice.contracts.create.cycle` | تحويل مبالغ الدفع عند الاستلام | Reversement du COD | [ ] |
+| `backoffice.contracts.create.cycleText` | أسبوعيًا، يوم الثلاثاء. | Chaque semaine, le mardi. | [ ] |
+| `backoffice.contracts.create.done` | تم إعداد العقد. يبقى المصادقة عليه. | Contrat préparé. Il reste à le valider. | [ ] |
+| `backoffice.contracts.create.limit` | سقف المستحقات (د.ت) | Plafond d'encours (TND) | [ ] |
+| `backoffice.contracts.create.limitInvalid` | أدخل مبلغًا صالحًا. | Saisissez un montant valide. | [ ] |
+| `backoffice.contracts.create.noResult` | لم يتم العثور على شركة نشطة. | Aucune société active trouvée. | [ ] |
+| `backoffice.contracts.create.offsets` | خصم الفواتير المتأخرة | Déduire les factures en retard | [ ] |
+| `backoffice.contracts.create.results` | الشركات المطابقة | Sociétés trouvées | [ ] |
+| `backoffice.contracts.create.searchError` | فشل البحث. أعد المحاولة. | La recherche a échoué. Réessayez. | [ ] |
+| `backoffice.contracts.create.searching` | جارٍ البحث… | Recherche… | [ ] |
+| `backoffice.contracts.create.sending` | جارٍ الإرسال… | Envoi… | [ ] |
+| `backoffice.contracts.create.submit` | إعداد العقد | Préparer le contrat | [ ] |
+| `backoffice.contracts.create.terms` | أجل الدفع (بالأيام) | Délai de paiement (jours) | [ ] |
+| `backoffice.contracts.create.termsInvalid` | أدخل عدد أيام بين 0 و365. | Saisissez un nombre de jours entre 0 et 365. | [ ] |
+| `backoffice.contracts.create.title` | عقد جديد | Nouveau contrat | [ ] |
+| `backoffice.contracts.days` | {count, plural, one {<n>#</n> يوم} two {يومان (<n>#</n>)} few {<n>#</n> أيام} many {<n>#</n> يومًا} other {<n>#</n> يوم}} | {count, plural, one {<n>#</n> jour} other {<n>#</n> jours}} | [ ] |
+| `backoffice.contracts.empty` | لا توجد عقود. | Aucun contrat. | [ ] |
+| `backoffice.contracts.error` | تعذّر تحميل العقود. | Impossible de charger les contrats. | [ ] |
+| `backoffice.contracts.loading` | جارٍ تحميل العقود… | Chargement des contrats… | [ ] |
+| `backoffice.contracts.offsets` | تُخصم الفواتير المتأخرة | Factures en retard déduites | [ ] |
+| `backoffice.contracts.retry` | إعادة المحاولة | Réessayer | [ ] |
+| `backoffice.contracts.section` | عقود العملاء | Contrats clients | [ ] |
+| `backoffice.contracts.status.approved` | ساري | En vigueur | [ ] |
+| `backoffice.contracts.status.draft` | بانتظار المصادقة | À valider | [ ] |
+| `backoffice.contracts.status.ended` | منتهٍ | Terminé | [ ] |
+| `backoffice.contracts.title` | العقود والأسعار | Contrats et tarifs | [ ] |
+| `backoffice.contracts.views.all` | الكل | Tous | [ ] |
+| `backoffice.contracts.views.approved` | سارية | En vigueur | [ ] |
+| `backoffice.contracts.views.draft` | بانتظار المصادقة | À valider | [ ] |
+| `backoffice.contracts.views.ended` | منتهية | Terminés | [ ] |
+| `backoffice.contracts.viewsLabel` | التصفية حسب الحالة | Filtrer par statut | [ ] |
+| `backoffice.contracts.weekly` | كل يوم ثلاثاء | Chaque mardi | [ ] |
 | `backoffice.dashboard.atRisk.assign` | تعيين سائق | Affecter un livreur | [ ] |
 | `backoffice.dashboard.atRisk.caption` | الطلبات المتأخرة أو بلا سائق | Commandes en retard ou sans livreur | [ ] |
 | `backoffice.dashboard.atRisk.code` | الرقم | Numéro | [ ] |
@@ -814,7 +896,6 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.invoices.errors.tooLarge` | حجم وثيقة الإثبات يتجاوز 5 ميغابايت. | Le justificatif dépasse 5 Mo. | [ ] |
 | `backoffice.invoices.errors.unavailable` | الخدمة لا تستجيب. أعد المحاولة. | Le service ne répond pas. Réessayez. | [ ] |
 | `backoffice.invoices.filtersLabel` | تصفية الفواتير | Filtrer les factures | [ ] |
-| `backoffice.invoices.loadMore` | عرض المزيد | Afficher plus | [ ] |
 | `backoffice.invoices.loading` | جارٍ تحميل الفواتير… | Chargement des factures… | [ ] |
 | `backoffice.invoices.numberHint` | الرقم كاملًا بصيغة FAC-AAAA-NNNNNNN. | Numéro exact, au format FAC-AAAA-NNNNNNN. | [ ] |
 | `backoffice.invoices.numberInvalid` | يجب أن يكون الرقم بصيغة FAC-AAAA-NNNNNNN. | Le numéro doit avoir la forme FAC-AAAA-NNNNNNN. | [ ] |
@@ -826,7 +907,6 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.invoices.reset` | إعادة التعيين | Réinitialiser | [ ] |
 | `backoffice.invoices.retry` | إعادة المحاولة | Réessayer | [ ] |
 | `backoffice.invoices.search` | بحث | Chercher | [ ] |
-| `backoffice.invoices.shown` | {count, plural, zero {لا عناصر معروضة} one {عنصر واحد معروض} two {عنصران معروضان} few {<n>#</n> عناصر معروضة} many {<n>#</n> عنصرًا معروضًا} other {<n>#</n> عنصر معروض}} | {count, plural, one {<n>#</n> élément affiché} other {<n>#</n> éléments affichés}} | [ ] |
 | `backoffice.invoices.status.paid` | مسدَّدة | Réglée | [ ] |
 | `backoffice.invoices.status.partial` | مسدَّدة جزئيًا | Partielle | [ ] |
 | `backoffice.invoices.status.unpaid` | مستحقة السداد | À régler | [ ] |
@@ -837,6 +917,24 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.invoices.views.paid` | المسدَّدة | Réglées | [ ] |
 | `backoffice.invoices.views.unpaid` | غير المسدَّدة | Non réglées | [ ] |
 | `backoffice.invoices.viewsLabel` | العرض | Vue | [ ] |
+| `backoffice.list.loadMore` | عرض المزيد | Afficher plus | [ ] |
+| `backoffice.list.moreError` | تعذّر تحميل المزيد. | Impossible de charger la suite. | [ ] |
+| `backoffice.list.shown` | {count, plural, one {عنصر معروض: <n>#</n>} two {عنصران معروضان: <n>#</n>} few {<n>#</n> عناصر معروضة} many {<n>#</n> عنصرًا معروضًا} other {<n>#</n> عنصر معروض}} | {count, plural, one {<n>#</n> élément affiché} other {<n>#</n> éléments affichés}} | [ ] |
+| `backoffice.merchantErrors.alreadyPrepared` | تم إعداد تحويل هذا الثلاثاء من قبل. | Le reversement de ce mardi est déjà préparé. | [ ] |
+| `backoffice.merchantErrors.busy` | الطلب لا يزال قيد التنفيذ. أعد المحاولة بعد لحظات. | La demande est encore en cours. Réessayez dans un instant. | [ ] |
+| `backoffice.merchantErrors.companyClosed` | حساب هذه الشركة مغلق. | Le compte de cette société est fermé. | [ ] |
+| `backoffice.merchantErrors.forbidden` | دورك لا يسمح بتنفيذ هذا الإجراء. | Votre rôle n'a pas le droit d'effectuer cette action. | [ ] |
+| `backoffice.merchantErrors.futureDate` | لا يمكن أن يكون تاريخ التحويل في المستقبل. | La date du virement ne peut pas être dans le futur. | [ ] |
+| `backoffice.merchantErrors.invalid` | المعلومات المرسلة غير صالحة. | Les informations envoyées ne sont pas valides. | [ ] |
+| `backoffice.merchantErrors.keyReused` | سبق إرسال هذا الطلب بمحتوى مختلف. أعد تحميل الصفحة. | Cette demande a déjà été envoyée avec un autre contenu. Rechargez la page. | [ ] |
+| `backoffice.merchantErrors.notDraft` | هذا العقد لم يعد مسودة. | Ce contrat n'est plus un brouillon. | [ ] |
+| `backoffice.merchantErrors.notFound` | العنصر غير موجود. حدّث الصفحة. | Élément introuvable. Actualisez la page. | [ ] |
+| `backoffice.merchantErrors.notPrepared` | هذا المبلغ لم يعد في انتظار التحويل. | Ce reversement n'est plus à virer. | [ ] |
+| `backoffice.merchantErrors.nothingToPay` | لا توجد طرود لتحويل مبالغها. | Aucun colis à reverser. | [ ] |
+| `backoffice.merchantErrors.required` | يوجد حقل إلزامي فارغ. | Un champ obligatoire est vide. | [ ] |
+| `backoffice.merchantErrors.stale` | تغيّرت الحالة في الأثناء. حدّث الصفحة. | L'état a changé entre-temps. Actualisez la page. | [ ] |
+| `backoffice.merchantErrors.tooEarly` | لم يحن هذا الثلاثاء بعد. | Ce mardi n'est pas encore arrivé. | [ ] |
+| `backoffice.merchantErrors.unavailable` | الخدمة لا تستجيب. أعد المحاولة. | Le service ne répond pas. Réessayez. | [ ] |
 | `backoffice.meta.title` | فضاء فرق GOFAST | Espace équipes GOFAST | [ ] |
 | `backoffice.nav.groups.administration` | الإشراف | Administration | [ ] |
 | `backoffice.nav.groups.exploitation` | التشغيل | Exploitation | [ ] |
@@ -1210,6 +1308,93 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.payments.subtitle` | المدفوعات المستلمة التي يدخلها المحاسب. تبقى الدفعة الملغاة في القائمة. | Les règlements reçus, saisis par le comptable. Un règlement annulé reste dans la liste. | [ ] |
 | `backoffice.payments.system` | النظام | Système | [ ] |
 | `backoffice.payments.title` | التسويات | Règlements | [ ] |
+| `backoffice.payouts.caption` | التحويلات | Reversements | [ ] |
+| `backoffice.payouts.columns.action` | إجراء | Action | [ ] |
+| `backoffice.payouts.columns.collected` | المحصّل | Collecté | [ ] |
+| `backoffice.payouts.columns.deductions` | الاقتطاعات | Déductions | [ ] |
+| `backoffice.payouts.columns.merchant` | التاجر | Commerçant | [ ] |
+| `backoffice.payouts.columns.net` | الصافي | Net | [ ] |
+| `backoffice.payouts.columns.parcels` | الطرود | Colis | [ ] |
+| `backoffice.payouts.columns.period` | الفترة | Période | [ ] |
+| `backoffice.payouts.columns.status` | الحالة | Statut | [ ] |
+| `backoffice.payouts.empty` | لا توجد تحويلات. | Aucun reversement. | [ ] |
+| `backoffice.payouts.error` | تعذّر تحميل التحويلات. | Impossible de charger les reversements. | [ ] |
+| `backoffice.payouts.loading` | جارٍ تحميل التحويلات… | Chargement des reversements… | [ ] |
+| `backoffice.payouts.merchants` | {count, plural, one {تاجر واحد (<n>#</n>)} two {تاجران (<n>#</n>)} few {<n>#</n> تجار} many {<n>#</n> تاجرًا} other {<n>#</n> تاجر}} | {count, plural, one {<n>#</n> commerçant} other {<n>#</n> commerçants}} | [ ] |
+| `backoffice.payouts.next` | الموعد القادم: الثلاثاء <date></date> | Prochaine échéance : mardi <date></date> | [ ] |
+| `backoffice.payouts.open` | الكشف | Relevé | [ ] |
+| `backoffice.payouts.openOf` | كشف {company} | Relevé de {company} | [ ] |
+| `backoffice.payouts.paidIn` | المحوّل في <month></month> | Reversé en <month></month> | [ ] |
+| `backoffice.payouts.period` | من <from></from> إلى <to></to> | <from></from> au <to></to> | [ ] |
+| `backoffice.payouts.prepare.action` | إعداد التحويلات | Préparer les virements | [ ] |
+| `backoffice.payouts.prepare.actionCount` | إعداد التحويلات ({count}) | Préparer les virements ({count}) | [ ] |
+| `backoffice.payouts.prepare.cancel` | إلغاء | Annuler | [ ] |
+| `backoffice.payouts.prepare.close` | إغلاق | Fermer | [ ] |
+| `backoffice.payouts.prepare.confirm` | إعداد | Préparer | [ ] |
+| `backoffice.payouts.prepare.failed` | فشلت: <n>{count}</n> | En échec : <n>{count}</n> | [ ] |
+| `backoffice.payouts.prepare.list` | التجار المطلوب إعداد تحويلاتهم | Commerçants à préparer | [ ] |
+| `backoffice.payouts.prepare.loadError` | تعذّر تحميل القائمة. | Impossible de charger la liste. | [ ] |
+| `backoffice.payouts.prepare.loading` | جارٍ تحميل القائمة… | Chargement de la liste… | [ ] |
+| `backoffice.payouts.prepare.nothing` | لا يوجد ما يتم إعداده. | Rien à préparer. | [ ] |
+| `backoffice.payouts.prepare.prepared` | تم إعدادها: <n>{count}</n> | Préparés : <n>{count}</n> | [ ] |
+| `backoffice.payouts.prepare.progress` | جارٍ الإعداد: <n>{done}</n> من <n>{of}</n> | Préparation : <n>{done}</n> sur <n>{of}</n> | [ ] |
+| `backoffice.payouts.prepare.retry` | إعادة محاولة ما فشل | Réessayer les échecs | [ ] |
+| `backoffice.payouts.prepare.skipped` | معدّة من قبل أو لا شيء للتحويل: <n>{count}</n> | Déjà préparés ou rien à reverser : <n>{count}</n> | [ ] |
+| `backoffice.payouts.prepare.text` | المبالغ قبل الاقتطاعات، ليوم الثلاثاء <date></date>. | Montants avant déductions, pour le mardi <date></date>. | [ ] |
+| `backoffice.payouts.prepare.title` | إعداد التحويلات | Préparer les virements | [ ] |
+| `backoffice.payouts.prepare.total` | المجموع | Total | [ ] |
+| `backoffice.payouts.prepare.warning` | لا يمكن التراجع عن تحويل تم إعداده. | Un reversement préparé ne peut pas être annulé. | [ ] |
+| `backoffice.payouts.retry` | إعادة المحاولة | Réessayer | [ ] |
+| `backoffice.payouts.statement.back` | تحويلات الدفع عند الاستلام | Reversements COD | [ ] |
+| `backoffice.payouts.statement.collected` | المحصّل | Collecté | [ ] |
+| `backoffice.payouts.statement.columns.amount` | المبلغ المخصوم | Montant déduit | [ ] |
+| `backoffice.payouts.statement.columns.asked` | المبلغ المطلوب | COD demandé | [ ] |
+| `backoffice.payouts.statement.columns.barcode` | الرمز الشريطي للطرد | Code-barres du colis | [ ] |
+| `backoffice.payouts.statement.columns.collected` | المقبوض | Encaissé | [ ] |
+| `backoffice.payouts.statement.columns.delivered` | تاريخ التسليم | Livré le | [ ] |
+| `backoffice.payouts.statement.columns.due` | تاريخ الاستحقاق | Échéance | [ ] |
+| `backoffice.payouts.statement.columns.fee` | الرسوم | Frais | [ ] |
+| `backoffice.payouts.statement.columns.invoice` | الفاتورة | Facture | [ ] |
+| `backoffice.payouts.statement.columns.tracking` | رقم التتبع | Numéro de suivi | [ ] |
+| `backoffice.payouts.statement.deducted` | الفواتير المخصومة | Factures déduites | [ ] |
+| `backoffice.payouts.statement.download` | تنزيل (CSV) | Télécharger (CSV) | [ ] |
+| `backoffice.payouts.statement.error` | تعذّر تحميل الكشف. | Impossible de charger le relevé. | [ ] |
+| `backoffice.payouts.statement.fees` | الرسوم | Frais | [ ] |
+| `backoffice.payouts.statement.figures` | مبالغ التحويل | Montants du reversement | [ ] |
+| `backoffice.payouts.statement.lines` | الطرود | Colis | [ ] |
+| `backoffice.payouts.statement.linesCaption` | طرود الكشف | Colis du relevé | [ ] |
+| `backoffice.payouts.statement.loading` | جارٍ تحميل الكشف… | Chargement du relevé… | [ ] |
+| `backoffice.payouts.statement.mismatch` | مجاميع الأسطر لا تطابق مبالغ التحويل. لا تقم بالتحويل وأبلغ عن ذلك. | Les totaux des lignes ne correspondent pas aux montants du reversement. Ne virez pas et signalez-le. | [ ] |
+| `backoffice.payouts.statement.net` | الصافي للتحويل | Net à reverser | [ ] |
+| `backoffice.payouts.statement.notFound` | الكشف غير موجود | Relevé introuvable | [ ] |
+| `backoffice.payouts.statement.notFoundText` | لا يوجد تحويل مطابق لهذا العنوان. | Aucun reversement ne correspond à cette adresse. | [ ] |
+| `backoffice.payouts.statement.payoutDate` | ثلاثاء التحويل | Mardi du reversement | [ ] |
+| `backoffice.payouts.statement.retry` | إعادة المحاولة | Réessayer | [ ] |
+| `backoffice.payouts.statement.subtitle` | <company></company>، الثلاثاء <date></date> | <company></company>, mardi <date></date> | [ ] |
+| `backoffice.payouts.statement.title` | كشف التحويل | Relevé de reversement | [ ] |
+| `backoffice.payouts.statement.total` | المجموع | Total | [ ] |
+| `backoffice.payouts.statement.transfer.date` | تاريخ التحويل | Date du virement | [ ] |
+| `backoffice.payouts.statement.transfer.dateInvalid` | اختر تاريخًا لا يتجاوز اليوم. | Choisissez une date, au plus tard aujourd'hui. | [ ] |
+| `backoffice.payouts.statement.transfer.done` | تم تسجيل التحويل. | Virement enregistré. | [ ] |
+| `backoffice.payouts.statement.transfer.reference` | مرجع التحويل | Référence du virement | [ ] |
+| `backoffice.payouts.statement.transfer.referenceMissing` | أدخل المرجع. | Saisissez la référence. | [ ] |
+| `backoffice.payouts.statement.transfer.sending` | جارٍ الحفظ… | Enregistrement… | [ ] |
+| `backoffice.payouts.statement.transfer.submit` | تسجيل التحويل | Enregistrer le virement | [ ] |
+| `backoffice.payouts.statement.transfer.title` | تسجيل التحويل | Enregistrer le virement | [ ] |
+| `backoffice.payouts.statement.transferredOn` | تم التحويل في <date></date>، المرجع <ref></ref> | Viré le <date></date>, référence <ref></ref> | [ ] |
+| `backoffice.payouts.status.offset` | مقاصّة، فاتورة متأخرة | Compensé, facture en retard | [ ] |
+| `backoffice.payouts.status.prepared` | للتحويل | À virer | [ ] |
+| `backoffice.payouts.status.transferred` | تم التحويل، <ref></ref> | Viré, <ref></ref> | [ ] |
+| `backoffice.payouts.tiles` | المبالغ | Montants | [ ] |
+| `backoffice.payouts.title` | تحويلات الدفع عند الاستلام | Reversements COD | [ ] |
+| `backoffice.payouts.toPrepare` | للإعداد ليوم الثلاثاء <date></date> | À préparer pour le mardi <date></date> | [ ] |
+| `backoffice.payouts.toTransfer` | للتحويل | À virer | [ ] |
+| `backoffice.payouts.views.all` | الكل | Tous | [ ] |
+| `backoffice.payouts.views.offset` | مقاصّة | Compensés | [ ] |
+| `backoffice.payouts.views.prepared` | للتحويل | À virer | [ ] |
+| `backoffice.payouts.views.transferred` | محوّلة | Virés | [ ] |
+| `backoffice.payouts.viewsLabel` | التصفية حسب الحالة | Filtrer par statut | [ ] |
+| `backoffice.payouts.withDrivers` | لا تزال لدى المندوبين | Encore chez les livreurs | [ ] |
 | `backoffice.placeholder.text` | ستُضاف في مرحلة لاحقة من فضاء الفرق. | Il sera ajouté dans une prochaine étape de l'espace équipes. | [ ] |
 | `backoffice.placeholder.title` | هذه الشاشة قادمة قريبًا | Cet écran arrive bientôt | [ ] |
 | `backoffice.roles.accountant` | المحاسب | Comptable | [ ] |

@@ -1,6 +1,14 @@
 import type { components } from "@fastgo/contract";
 import { MAX_ATTACHMENT_BYTES, parseMillimes, rightOf, type BackofficeRole } from "@fastgo/domain";
 import type { Locale } from "@fastgo/i18n";
+import {
+  failureOf,
+  listAnswer,
+  type Failure,
+  type ListAnswer,
+  type OneAnswer,
+  type StepAnswerOf,
+} from "./answers";
 import type { ApiClient } from "./api";
 import type { CreditNoteQuery, InvoiceQuery } from "./invoices-filters";
 import type { PaymentQuery } from "./payments-filters";
@@ -16,10 +24,7 @@ export type CreditNote = components["schemas"]["CreditNote"];
 export type Payment = components["schemas"]["Payment"];
 export type PaymentCreate = components["schemas"]["PaymentCreateRequest"];
 
-export type Failure = { status: "unauthorized" | "forbidden" | "unavailable" };
-export type ListAnswer<T> =
-  { status: "ok"; items: T[]; nextCursor: string | null } | { status: "rejected" } | Failure;
-export type OneAnswer<T> = { status: "ok"; item: T } | { status: "notFound" } | Failure;
+export type { Failure, ListAnswer, OneAnswer };
 
 /** Why a step was refused: a key of `backoffice.invoices.errors`. */
 export type Refusal =
@@ -42,13 +47,7 @@ export type Refusal =
   | "tooLarge"
   | "scanDown"
   | "invalid";
-export type StepAnswer<T> =
-  | { status: "ok"; item: T }
-  | { status: "refused"; refusal: Refusal }
-  | { status: "unauthorized" | "unavailable" };
-
-const failure = (code: number): Failure["status"] =>
-  code === 401 ? "unauthorized" : code === 403 ? "forbidden" : "unavailable";
+export type StepAnswer<T> = StepAnswerOf<T, Refusal>;
 
 type ErrorBody = { error?: { code?: string; fields?: { name?: string; reason?: string }[] } };
 
@@ -94,15 +93,6 @@ function step<T>(response: Response, data: T | undefined, error: unknown): StepA
 
 const ARRAYS = { array: { style: "form", explode: true } } as const;
 
-function listAnswer<T>(
-  response: Response,
-  data: { items: T[]; next_cursor: string | null } | undefined,
-): ListAnswer<T> {
-  if (response.ok && data) return { status: "ok", items: data.items, nextCursor: data.next_cursor };
-  if (response.status === 400) return { status: "rejected" };
-  return { status: failure(response.status) };
-}
-
 /** GET /v1/invoices. */
 export async function fetchInvoices(
   client: ApiClient,
@@ -129,7 +119,7 @@ export async function fetchInvoice(
     const { data, response } = await client.GET("/v1/invoices/{id}", { params: { path: { id } } });
     if (response.ok && data) return { status: "ok", item: data };
     if (response.status === 404 || response.status === 400) return { status: "notFound" };
-    return { status: failure(response.status) };
+    return { status: failureOf(response.status) };
   } catch {
     return { status: "unavailable" };
   }
