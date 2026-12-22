@@ -110,7 +110,7 @@ async function person(role: string): Promise<Who> {
       )
     ).rows[0].id as string;
     await q(
-      "insert into core.company_members (company_id, account_id, role) values ($1, $2, 'owner')",
+      "insert into core.company_members (company_id, account_id, role) values ($1, $2, 'admin')",
       [company, id],
     );
   }

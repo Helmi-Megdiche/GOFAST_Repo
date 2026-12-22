@@ -1,0 +1,45 @@
+get:
+  operationId: listPickupPoints
+  summary: List the company's pickup points
+  description: >-
+    MER6 (PRO-03, EX12, screen P06). The pickup points of the signed-in merchant's company that are not deleted, oldest first, with no
+    limit on their number. Any member reads them. They are not in the address book (`listAddresses`). The route is an addition.
+  tags: [merchants]
+  x-roles: [merchant]
+  x-replay: none
+  x-cahier: addition
+  responses:
+    "200":
+      description: The pickup points.
+      content:
+        application/json:
+          schema:
+            type: array
+            items: { $ref: "../schemas/team.yaml#/PickupPoint" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }
+post:
+  operationId: createPickupPoint
+  summary: Add a pickup point
+  description: >-
+    MER6 (PRO-03, EX12). Only an `admin` of the company; a `user` gets 403 ACCESS_DENIED. Only the text is kept, never a zone (R201).
+  tags: [merchants]
+  x-roles: [merchant]
+  x-replay: none
+  x-cahier: addition
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema: { $ref: "../schemas/team.yaml#/PickupPointInput" }
+  responses:
+    "201":
+      description: Saved.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/team.yaml#/PickupPoint" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

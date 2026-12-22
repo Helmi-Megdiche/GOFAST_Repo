@@ -1,0 +1,128 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { useMemoryStorage } from "../storage";
+import { findTeamMemberByPhone, sessionForMember } from "./accounts";
+import { signIn } from "./auth";
+import { FIXTURE_PASSWORD } from "./fixtures/accounts";
+import type { Session } from "./session";
+import {
+  archivePickupPoint,
+  changeMemberRole,
+  inviteMember,
+  listPickupPoints,
+  listTeam,
+  removeTeamMember,
+  savePickupPoint,
+} from "./team";
+
+/** MER6 (PRO-01, PRO-03, EX12): the mock refuses what the API refuses. */
+
+const sessionOf = (phone: string): Session => sessionForMember(findTeamMemberByPhone(phone)!)!;
+const HOLDER = "+21671000001";
+const ADMIN = "+21671000011";
+const USER = "+21671000012";
+const INVITE = { name: "Malek R.", phone: "+216 20 111 222", email: null, role: "user" } as const;
+const POINT = { label: "Dépôt", text: "5 Rue des Entrepreneurs", landmark: "" };
+
+beforeEach(() => useMemoryStorage());
+
+describe("mock team", () => {
+  it("PRO-01: lists the holder and the members, oldest first", () => {
+    expect(listTeam(sessionOf(USER)).map((m) => [m.name, m.role])).toEqual([
+      ["Boutique Yasmine", "admin"],
+      ["Yasmine K.", "admin"],
+      ["Walid H.", "user"],
+    ]);
+  });
+
+  it("EX12: a user writes nothing", () => {
+    const user = sessionOf(USER);
+    const forbidden = { status: "forbidden" };
+    expect(inviteMember(user, INVITE)).toEqual(forbidden);
+    expect(changeMemberRole(user, user.userId, "admin")).toEqual(forbidden);
+    expect(removeTeamMember(user, "usr-yasmine-admin")).toEqual(forbidden);
+    expect(savePickupPoint(user, null, POINT)).toEqual(forbidden);
+    expect(archivePickupPoint(user, "pup-centre")).toEqual(forbidden);
+    expect(listTeam(user)).toHaveLength(3);
+    expect(listPickupPoints(user)).toHaveLength(2);
+  });
+
+  it("EX12 RV-19: the stored role decides, not the session's", () => {
+    const forged: Session = { ...sessionOf(USER), role: "admin" };
+    expect(inviteMember(forged, INVITE)).toEqual({ status: "forbidden" });
+  });
+
+  it("PRO-01 R101: invites once; a taken phone or e-mail is refused", () => {
+    const admin = sessionOf(ADMIN);
+    const added = inviteMember(admin, INVITE);
+    expect(added.status === "ok" && added.value.passwordSet).toBe(false);
+    expect(inviteMember(admin, INVITE)).toEqual({ status: "taken", fields: ["phone"] });
+    expect(
+      inviteMember(admin, { ...INVITE, phone: "+21620111333", email: "Sami.T@example.tn" }),
+    ).toEqual({ status: "taken", fields: ["email"] });
+  });
+
+  it("EX12: the last admin stays an admin and stays in the team", () => {
+    const admin = sessionOf(ADMIN);
+    expect(removeTeamMember(admin, "acc-merchant-validated").status).toBe("ok");
+    expect(changeMemberRole(admin, admin.userId, "user")).toEqual({ status: "lastAdmin" });
+    expect(removeTeamMember(admin, admin.userId)).toEqual({ status: "lastAdmin" });
+  });
+
+  it("EX12 PRO-01 R105: a never-used invite that is removed is erased; the same phone makes a new person", () => {
+    const admin = sessionOf(ADMIN);
+    const first = inviteMember(admin, { ...INVITE, email: "malek.r@example.tn" });
+    const id = first.status === "ok" ? first.value.accountId : "";
+    expect(removeTeamMember(admin, id).status).toBe("ok");
+    expect(removeTeamMember(admin, id).status).toBe("ok");
+    expect(findTeamMemberByPhone("+21620111222")).toBeNull();
+    const again = inviteMember(admin, { ...INVITE, name: "Nouveau Nom", email: "n@example.tn" });
+    expect(again).toMatchObject({
+      status: "ok",
+      value: { name: "Nouveau Nom", email: "n@example.tn", passwordSet: false },
+    });
+    expect(again.status === "ok" && again.value.accountId).not.toBe(id);
+  });
+
+  it("EX12 PRO-01: inviting the phone of a removed person brings them back with the role given", () => {
+    const admin = sessionOf(ADMIN);
+    removeTeamMember(admin, "usr-walid-user");
+    const back = inviteMember(admin, { ...INVITE, name: "Autre Nom", phone: USER, role: "admin" });
+    expect(back).toMatchObject({
+      status: "ok",
+      value: { accountId: "usr-walid-user", name: "Walid H.", role: "admin", passwordSet: true },
+    });
+    expect(listTeam(admin)).toHaveLength(3);
+    expect(inviteMember(admin, { ...INVITE, phone: USER })).toEqual({
+      status: "taken",
+      fields: ["phone"],
+    });
+  });
+
+  it("EX12: a removed person can no longer sign in, by phone or e-mail", async () => {
+    const admin = sessionOf(ADMIN);
+    removeTeamMember(admin, "acc-merchant-validated");
+    removeTeamMember(admin, "usr-walid-user");
+    for (const identifier of [HOLDER, "boutique.yasmine@example.tn", USER]) {
+      expect((await signIn(identifier, FIXTURE_PASSWORD)).status).toBe("invalidCredentials");
+    }
+    expect(listTeam(admin).map((m) => m.name)).toEqual(["Yasmine K."]);
+  });
+});
+
+describe("mock pickup points", () => {
+  it("PRO-03: adds, changes and archives; another company's point is not found", () => {
+    const admin = sessionOf(ADMIN);
+    const created = savePickupPoint(admin, null, POINT);
+    const id = created.status === "ok" ? created.value.id : "";
+    expect(savePickupPoint(admin, id, { ...POINT, label: "Lac" }).status).toBe("ok");
+    expect(listPickupPoints(admin).map((p) => p.label)).toContain("Lac");
+    expect(archivePickupPoint(admin, id).status).toBe("ok");
+    expect(archivePickupPoint(admin, id).status).toBe("ok");
+    expect(listPickupPoints(admin).map((p) => p.label)).not.toContain("Lac");
+    expect(savePickupPoint(admin, id, POINT)).toEqual({ status: "notFound" });
+    const other = sessionOf("+21671000002");
+    expect(listPickupPoints(other)).toEqual([]);
+    expect(savePickupPoint(other, "pup-centre", POINT)).toEqual({ status: "notFound" });
+    expect(archivePickupPoint(other, "pup-centre")).toEqual({ status: "notFound" });
+  });
+});

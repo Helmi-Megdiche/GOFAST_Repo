@@ -224,12 +224,28 @@ const PHOTOS = new Set(["createMissionPhoto", "getPhoto"]);
  */
 const STAFF_LOOKUP = new Set(["findCustomer"]);
 
+/**
+ * MER6 (PRO-01, PRO-03, EX12): the team and the pickup points. The check is the database: the definers of 0076 and the RLS answer "not found"
+ * for another company.
+ */
+const TEAM = new Set([
+  "listTeamMembers",
+  "inviteTeamMember",
+  "updateTeamMember",
+  "removeTeamMember",
+  "listPickupPoints",
+  "createPickupPoint",
+  "updatePickupPoint",
+  "deletePickupPoint",
+]);
+
 /** Deny by default: an operation with no rule here is 404 for every signed-in actor. */
 export class AuthOwners extends OwnerCheck {
   override async allows(_actor: Actor, operation: Operation): Promise<boolean> {
     const id = (operation as { operationId?: string }).operationId ?? "";
     return (
       OWN_PROFILE.has(id) ||
+      TEAM.has(id) ||
       PRICING.has(id) ||
       ORDERS.has(id) ||
       ADDRESS_BOOK.has(id) ||

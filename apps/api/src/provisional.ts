@@ -37,6 +37,11 @@ export const PROVISIONAL = {
    * and report lines and send 1 000 SMS.
    */
   orderImportsPerUser: { limit: 30, windowMs: 60 * 60_000 },
+  /**
+   * MER6 (PRO-01), provisional (#189): team invites per company in a rolling hour, refused ones included, so the route cannot be used to
+   * probe many phones or e-mails. The value is in the contract of `inviteTeamMember`.
+   */
+  teamInvitesPerCompany: { limit: 20, windowMs: 60 * 60_000 },
   /** Most parcels in one order. */
   maxParcelsPerOrder: 10,
   /** List pages. */

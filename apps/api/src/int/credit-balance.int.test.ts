@@ -53,7 +53,7 @@ beforeAll(async () => {
     auth,
     pricingOptions(deps),
     ordersOptions({ ...deps, webUrl: "https://app.gofast.example", guest: auth.csrf }),
-    merchantsOptions({ db: appDb, imports: { redis, authSecret: SECRET } }),
+    merchantsOptions({ db: appDb, redis, imports: { redis, authSecret: SECRET } }),
     paymentsOptions({ db: appDb }),
   );
   app = await createApp(
@@ -114,7 +114,7 @@ async function merchant(limit: number | null = 1_000_000_000): Promise<Who> {
     await q("insert into core.companies (legal_name) values ('Boutique Fictive') returning id")
   ).rows[0].id as string;
   await q(
-    "insert into core.company_members (company_id, account_id, role) values ($1, $2, 'owner')",
+    "insert into core.company_members (company_id, account_id, role) values ($1, $2, 'admin')",
     [company, id],
   );
   await q("update core.accounts set phone_verified_at = now() where id = $1", [id]);

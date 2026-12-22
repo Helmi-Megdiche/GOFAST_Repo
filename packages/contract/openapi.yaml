@@ -77,7 +77,7 @@ tags:
   - name: payments
     description: Offline payments of invoices, entered and canceled by the accountant with a trace (FIN-05, R608).
   - name: merchants
-    description: Merchant contracts and, later, imports and COD payouts (PRO-01 to PRO-05, R104, R211, FIN-08).
+    description: Merchant contracts, team and pickup points and, later, imports and COD payouts (PRO-01 to PRO-05, R104, R211, FIN-08).
 security:
   - sessionCookie: []
 paths:
@@ -207,6 +207,14 @@ paths:
     $ref: paths/me-recipients.yaml
   /v1/me/recipients/{id}:
     $ref: paths/me-recipients-id.yaml
+  /v1/me/team:
+    $ref: paths/me-team.yaml
+  /v1/me/team/{account_id}:
+    $ref: paths/me-team-member.yaml
+  /v1/me/pickup-points:
+    $ref: paths/me-pickup-points.yaml
+  /v1/me/pickup-points/{id}:
+    $ref: paths/me-pickup-point.yaml
   /v1/tickets:
     $ref: paths/tickets.yaml
   /v1/tickets/{id}:

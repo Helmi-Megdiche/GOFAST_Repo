@@ -24,7 +24,9 @@ export type FixtureTeamMember = {
   accountId: string;
   name: string;
   phone: string;
+  email: string | null;
   role: "admin" | "user";
+  joinedAt: string;
 };
 
 export const FIXTURE_TEAM_MEMBERS: FixtureTeamMember[] = [
@@ -33,14 +35,18 @@ export const FIXTURE_TEAM_MEMBERS: FixtureTeamMember[] = [
     accountId: "acc-merchant-validated",
     name: "Yasmine K.",
     phone: "+21671000011",
+    email: "yasmine.k@example.tn",
     role: "admin",
+    joinedAt: "2026-02-02T09:00:00Z",
   },
   {
     userId: "usr-walid-user",
     accountId: "acc-merchant-validated",
     name: "Walid H.",
     phone: "+21671000012",
+    email: "walid.h@example.tn",
     role: "user",
+    joinedAt: "2026-03-03T09:00:00Z",
   },
 ];
 

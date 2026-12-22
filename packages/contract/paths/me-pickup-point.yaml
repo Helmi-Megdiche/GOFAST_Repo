@@ -1,0 +1,48 @@
+patch:
+  operationId: updatePickupPoint
+  summary: Change a pickup point
+  description: >-
+    MER6 (PRO-03, EX12). Only an `admin`; a `user` gets 403 ACCESS_DENIED. Another company's point, or a deleted one, answers 404. An order
+    already placed keeps the address it was given.
+  tags: [merchants]
+  x-roles: [merchant]
+  x-replay: none
+  x-cahier: addition
+  parameters:
+    - $ref: "../parameters.yaml#/PickupPointId"
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema: { $ref: "../schemas/team.yaml#/PickupPointInput" }
+  responses:
+    "200":
+      description: Saved.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/team.yaml#/PickupPoint" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }
+delete:
+  operationId: deletePickupPoint
+  summary: Delete a pickup point
+  description: >-
+    MER6 (PRO-03, EX12). Only an `admin`; a `user` gets 403 ACCESS_DENIED. The point is archived, not erased; orders keep their address.
+    Another company's point answers 404; deleting it again answers 204.
+  tags: [merchants]
+  x-roles: [merchant]
+  x-replay: state
+  x-cahier: addition
+  parameters:
+    - $ref: "../parameters.yaml#/PickupPointId"
+  responses:
+    "204":
+      description: Deleted.
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

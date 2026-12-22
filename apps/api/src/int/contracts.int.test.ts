@@ -34,7 +34,7 @@ beforeAll(async () => {
   appDb = new Db(testDb.url("fastgo_app"), 8);
   const deps = { db: appDb, redis, authSecret: "s".repeat(40), totpKey: Buffer.alloc(32, 6) };
   const auth = authOptions({ nodeEnv: "test", allowedOrigins: [ORIGIN] }, deps);
-  const merged = mergeOptions(auth, merchantsOptions({ db: appDb }));
+  const merged = mergeOptions(auth, merchantsOptions({ db: appDb, redis }));
   app = await createApp(
     { trustProxy: false },
     {
@@ -99,7 +99,7 @@ async function person(role: string, company?: string): Promise<Who> {
       )
     ).rows[0].id as string;
     await q(
-      "insert into core.company_members (company_id, account_id, role) values ($1, $2, 'owner')",
+      "insert into core.company_members (company_id, account_id, role) values ($1, $2, 'admin')",
       [companyId, id],
     );
   }

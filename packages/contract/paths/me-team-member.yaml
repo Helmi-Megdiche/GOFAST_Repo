@@ -1,0 +1,56 @@
+patch:
+  operationId: updateTeamMember
+  summary: Change the role of a team member
+  description: >-
+    MER6 (PRO-01, EX12). Only an `admin` of the company; a `user` gets 403 ACCESS_DENIED. A person of another company, or a removed member,
+    answers 404. The company keeps at least one `admin`: making the last one a `user` gives 409 STATE_CONFLICT with the field `role` and the
+    reason `lastAdmin`. The new role counts from the person's next request.
+  tags: [merchants]
+  x-roles: [merchant]
+  x-replay: state
+  x-cahier: addition
+  parameters:
+    - $ref: "../parameters.yaml#/MemberAccountId"
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema: { $ref: "../schemas/team.yaml#/TeamMemberChange" }
+  responses:
+    "200":
+      description: Saved. Sending the same role again answers 200 and changes nothing.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/team.yaml#/TeamMember" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "409": { $ref: "../responses/errors.yaml#/StateConflict" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }
+delete:
+  operationId: removeTeamMember
+  summary: Remove a person from the company
+  description: >-
+    MER6 (PRO-01, EX12). Only an `admin`; a `user` gets 403 ACCESS_DENIED. The membership is ended, not erased (regles.md:219: no
+    physical deletion), and the person's sessions end: their next requests answer 401 AUTH_REQUIRED and a new sign-in is refused like an
+    unknown account, until an admin invites their phone again (`inviteTeamMember` brings the membership back). Orders they placed stay the
+    company's. An invited person who never used the account (no password, no Google identity, phone not verified) also has their identity erased as in R105, so
+    their phone and e-mail are free again (R101).
+    Removing the last `admin` (oneself included) gives 409 STATE_CONFLICT with the field `role` and the reason `lastAdmin`. A person of
+    another company answers 404; removing a removed member again answers 204.
+  tags: [merchants]
+  x-roles: [merchant]
+  x-replay: state
+  x-cahier: addition
+  parameters:
+    - $ref: "../parameters.yaml#/MemberAccountId"
+  responses:
+    "204":
+      description: Removed.
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "409": { $ref: "../responses/errors.yaml#/StateConflict" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }
