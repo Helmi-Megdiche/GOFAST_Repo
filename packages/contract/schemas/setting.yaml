@@ -159,7 +159,8 @@ SettingChange:
       description: >-
         True for a `pending` change that can never be approved: another change of the same setting (or contract) was approved after this request,
         the value in force is not `value_before`, or the contract is no longer approved. It stays outdated when the value later comes back.
-        Always false once approved.
+        Always false once approved. It does not show the case of the two confirmation delays (R210): an approval that would not keep Express
+        strictly sooner answers 409 `outdated` while this is false, and can succeed later if the other delay changes again.
     requested_by:
       $ref: "common.yaml#/ResourceId"
       description: The admin account that asked (DR34).

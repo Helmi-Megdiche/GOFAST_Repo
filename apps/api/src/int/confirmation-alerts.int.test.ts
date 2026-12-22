@@ -151,6 +151,46 @@ describe("R210: the alert of an order that waits for its confirmation", () => {
     expect(await pass(16)).toEqual({ alerts: 1 });
   });
 
+  it("T40 R210: an order confirmed while the pass is running raises nothing", async () => {
+    await quiet();
+    // The pass takes the orders by age, then by id: it stops on the first one's alert while the second is confirmed.
+    const [first, second] = [await order("express"), await order("express")].sort() as [
+      string,
+      string,
+    ];
+    await q(`create function public.bor4_wait() returns trigger language plpgsql as $f$
+             begin if new.entity_id = '${first}' then perform pg_advisory_xact_lock(4210); end if; return new; end $f$`);
+    await q(
+      "create trigger bor4_wait before insert on gestion.staff_alerts for each row execute function public.bor4_wait()",
+    );
+    const holder = new pg.Client({ connectionString: testDb.url("fastgo_migrator") });
+    await holder.connect();
+    try {
+      await holder.query("select pg_advisory_lock(4210)");
+      const running = pass(15);
+      await expect
+        .poll(
+          async () =>
+            (
+              await q(
+                "select 1 from pg_locks where locktype = 'advisory' and objid = 4210 and not granted",
+              )
+            ).rowCount,
+          { timeout: 5_000 },
+        )
+        .toBe(1);
+      await q("update core.orders set status = 'confirmed' where id = $1", [second]);
+      await holder.query("select pg_advisory_unlock(4210)");
+      expect(await running).toEqual({ alerts: 1 });
+      expect(await alertsOf(first)).toHaveLength(1);
+      expect(await alertsOf(second)).toEqual([]);
+    } finally {
+      await holder.end();
+      await q("drop trigger bor4_wait on gestion.staff_alerts");
+      await q("drop function public.bor4_wait()");
+    }
+  });
+
   it("T40 R210: one order that fails is skipped and does not stop the others", async () => {
     await quiet();
     const bad = await order("express");
