@@ -210,12 +210,14 @@ describe("PRO-06: GET /v1/parcel-labels", () => {
   it("PRO-06 R105: an erased recipient still gives a label with its barcode", async () => {
     const closed = await person("merchant");
     const own = await order(closed);
-    await q("update core.recipients set name = null, phone_e164 = null where id = $1", [
-      closed.recipient,
-    ]);
-    await q("update core.addresses set line = null, landmark = null where id = $1", [
-      closed.address,
-    ]);
+    await q(
+      "update core.recipients set name = null, phone_e164 = null, archived_at = now(), erased_at = now() where id = $1",
+      [closed.recipient],
+    );
+    await q(
+      "update core.addresses set line = null, landmark = '', archived_at = now(), erased_at = now() where id = $1",
+      [closed.address],
+    );
     expectPdf(await labels([own], closed.cookie), 1);
   });
 
