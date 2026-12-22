@@ -2623,6 +2623,8 @@ describe("GH-230 P1c: mission events, photos and the parcel queue", () => {
     );
     expect(description("decidePickupFee")).toMatch(/alreadyDecided/);
     expect(description("decidePickupFee")).toMatch(/notBillable/);
+    expect(description("decidePickupFee")).toMatch(/`lost` order has no invoice/);
+    expect(required("OrderCancelOption")).not.toContain("travel_fees_millimes");
     expect(op("listFailedPickups")?.op["x-roles"]).toEqual(op("listParcels")?.op["x-roles"]);
   });
 
