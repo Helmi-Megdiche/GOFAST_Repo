@@ -228,7 +228,7 @@ build); the condition is inline in `app.tsx` and `app.test.tsx` checks the flag 
 8. The accept delay (120 s is the AL05 mockup) and what happens to an expired offer (re-offered to another driver? the cahier does not say).
 9. Can a driver refuse while off duty? D1 allows the refusal and refuses only the acceptance.
 10. What is "En cours" when two missions are accepted: D1 shows an `arrived` mission first, then the oldest offer. Is there a route order set by dispatch?
-11. Offer sound and vibration: no spec; D1 uses a short repeating tone.
+11. Offer sound and vibration: no spec; D1 uses a short repeating tone. On Android the vibration is marked as an alarm (PROVISIONAL, GH-449).
 12. The proof level shown on the alert is the order's `proof_level` of the cahier (three levels), not the three words "code, signature, photo" of the plan.
 13. Answered by the contract: every driver route answers the standard `Date` header (failures included) and `GET /v1/missions` carries `server_time`.
     The API adapter feeds `serverNow` from them; the countdown keeps reading the server clock.

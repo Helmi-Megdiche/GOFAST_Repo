@@ -12,7 +12,7 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 import org.json.JSONException;
 
 /**
- * The vibration of the mission alert (LIV-03, GH-449). It is marked as an alarm: Android files the vibration of a web page, and a
+ * The vibration of the mission alert (LIV-03, GH-449). It is marked as an alarm (PROVISIONAL): Android files the vibration of a web page, and a
  * short one with no mark, as touch feedback and drops it on a phone where touch feedback is off.
  */
 @CapacitorPlugin(name = "AlertVibration")

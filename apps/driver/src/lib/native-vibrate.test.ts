@@ -40,9 +40,13 @@ describe("LIV-03 the native vibration of the mission alert", () => {
   });
 
   it("T21 a phone that refuses the vibration raises nothing", async () => {
-    native.plugin.vibrate.mockRejectedValueOnce(new Error("no vibrator"));
-    expect(() => createNativeVibrate()(400)).not.toThrow();
-    await Promise.resolve();
+    // A plain object: `vi.fn` handles the rejection itself, so the test could not fail.
+    const vibrate = createNativeVibrate({
+      vibrate: () => Promise.reject(new Error("no vibrator")),
+      cancel: () => Promise.resolve(),
+    });
+    expect(() => vibrate(400)).not.toThrow();
+    await new Promise((resolve) => setTimeout(resolve, 0));
   });
 
   it("T21 the plugin has the same name in Java, is registered, and vibrates as an alarm", () => {
@@ -51,6 +55,9 @@ describe("LIV-03 the native vibration of the mission alert", () => {
       `@CapacitorPlugin(name = "${native.names[0]}")`,
     );
     expect(java("AlertVibrationPlugin.java")).toContain("AudioAttributes.USAGE_ALARM");
+    expect(java("AlertVibrationPlugin.java")).toMatch(
+      /\.vibrate\(VibrationEffect\.createWaveform\([^)]*\), ALARM\);/,
+    );
     const activity = java("MainActivity.java");
     const registered = activity.indexOf("registerPlugin(AlertVibrationPlugin.class)");
     expect(registered).toBeGreaterThan(-1);

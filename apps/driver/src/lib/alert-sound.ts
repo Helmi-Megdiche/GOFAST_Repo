@@ -161,7 +161,10 @@ export function createAlertSound(env: AlertSoundEnv) {
       sync();
     },
 
-    /** Call it from a tap: allows audio for the session. Plays the tone if an alert is open. */
+    /**
+     * Allows audio for the session, and plays the tone if an alert is open. A browser needs a tap for it; the Android app does not and
+     * calls it when the button's place on the home screen is shown (`EnableSound`).
+     */
     async unlock() {
       const audio = ensureContext();
       if (audio === null) return;
