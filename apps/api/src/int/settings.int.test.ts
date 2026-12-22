@@ -319,6 +319,53 @@ describe("DR34 CC3: who asks and who approves", () => {
   });
 });
 
+describe("T40 R210: the delays before an order that waits is alerted", () => {
+  it("T40 R210: both settings are listed in minutes, 15 for Express and 60 for the others", async () => {
+    for (const [name, value] of [
+      ["confirm_alert_express_minutes", 15],
+      ["confirm_alert_standard_minutes", 60],
+    ] as const)
+      expect(await setting(name)).toMatchObject({
+        unit: "minutes",
+        value,
+        nullable: false,
+        minimum: 1,
+        maximum: 10080,
+      });
+  });
+
+  it("T40 R210: Express must stay strictly sooner, refused at the request, and nothing is written", async () => {
+    const before = await counts();
+    for (const [name, value] of [
+      ["confirm_alert_express_minutes", 60],
+      ["confirm_alert_express_minutes", 61],
+      ["confirm_alert_standard_minutes", 15],
+      ["confirm_alert_standard_minutes", 14],
+    ] as const)
+      expect(refusal(await ask(name, value)), `${name} ${value}`).toEqual([
+        400,
+        "VALIDATION_FAILED",
+        ["value:invalid"],
+      ]);
+    expect(await counts()).toEqual(before);
+  });
+
+  it("T40 R210: two requests that cross: the second approval is 409 outdated and writes nothing", async () => {
+    const express = await asked("confirm_alert_express_minutes", 40);
+    const standard = await asked("confirm_alert_standard_minutes", 30);
+    expect((await approve(standard.id as string)).status).toBe(200);
+    const before = await counts();
+    expect(refusal(await approve(express.id as string))).toEqual([
+      409,
+      "STATE_CONFLICT",
+      ["status:outdated"],
+    ]);
+    expect(await counts()).toEqual(before);
+    expect(await column("confirm_alert_express_minutes")).toBe(15);
+    await approved("confirm_alert_standard_minutes", 60);
+  });
+});
+
 describe("DR34: the refusals", () => {
   it("DR34: unchanged, unknown contract, unknown change, a contract missing or out of place, and they write nothing", async () => {
     const c = await contract(1000);
@@ -368,7 +415,7 @@ describe("DR34: the refusals", () => {
         ],
       )
     ).rows as Json[];
-    expect(rules).toHaveLength(14);
+    expect(rules).toHaveLength(16);
     for (const rule of rules) {
       const name = rule.setting as string;
       const over = name === "credit_limit_millimes" ? { contract_id: c.id } : {};
@@ -381,7 +428,14 @@ describe("DR34: the refusals", () => {
           "value",
         ]);
       }
-      for (const good of [min, max])
+      // R210: the two delays are also bound by each other (Express strictly sooner), so the other one in force narrows them.
+      const goods =
+        name === "confirm_alert_express_minutes"
+          ? [min, (await column("confirm_alert_standard_minutes"))! - 1]
+          : name === "confirm_alert_standard_minutes"
+            ? [(await column("confirm_alert_express_minutes"))! + 1, max]
+            : [min, max];
+      for (const good of goods)
         if (good !== current)
           expect((await ask(name, good, over)).status, `${name} ${good}`).toBe(201);
       if (rule.nullable) expect((await ask(name, null, over)).status, `${name} null`).toBe(201);

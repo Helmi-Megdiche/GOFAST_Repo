@@ -3349,7 +3349,7 @@ describe("LIVE2: the events of the back office on /v1/live (BO-05, BO-06, R303, 
   });
 
   it("T42 T45 every alert kind with the rule and the role the migrations write is accepted, and no other role (admin reads no alerts)", () => {
-    // From apps/api/migrations (cash_alert, driver_proof_alert, order_alert, 0050 driverAlertsRepeated). The API checks the same list.
+    // From apps/api/migrations (cash_alert, driver_proof_alert, order_alert, 0050 driverAlertsRepeated, 0093 confirmationWaiting). The API checks the same list.
     const pairs: [string, string, string][] = [
       ["missionRefusals", "R303", "logistics"],
       ["ceilingWarn", "R701", "logistics"],
@@ -3366,6 +3366,7 @@ describe("LIVE2: the events of the back office on /v1/live (BO-05, BO-06, R303, 
       ["driverAlertsRepeated", "R404", "operations"],
       ["ttnDown", "R604", "accountant"],
       ["ttnRejected", "R604", "accountant"],
+      ["confirmationWaiting", "R210", "agent"],
     ];
     expect(pairs.map((p) => p[0]).sort()).toEqual(
       [...(schemas.StaffAlertKind?.enum as string[])].sort(),
@@ -4179,6 +4180,8 @@ describe("ADM3: the ceilings, rates and thresholds by request and approval (DR34
       "driver_alerts_window_hours",
       "promise_express_hours",
       "promise_standard_days",
+      "confirm_alert_express_minutes",
+      "confirm_alert_standard_minutes",
     ]);
     const change = {
       id: "0190a000-0000-7000-8000-000000000001",

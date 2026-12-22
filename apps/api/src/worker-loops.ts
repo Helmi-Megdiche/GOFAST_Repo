@@ -14,6 +14,10 @@ import type { TeifSigner } from "./invoices/ttn/signer.ts";
 import { runTtnOutbox, TTN_EVERY_MS } from "./invoices/ttn/run-ttn.ts";
 import { runLiveOutbox } from "./live/outbox-live.ts";
 import type { EmailSender } from "./mail/sender.ts";
+import {
+  CONFIRMATION_ALERT_EVERY_MS,
+  runConfirmationAlerts,
+} from "./orders/confirmation-alerts.ts";
 import { runOrderEmails } from "./orders/order-email.ts";
 import { runRecipientSms } from "./orders/recipient-sms.ts";
 import { runPurgeRecipientPositions, runSlotSms } from "./orders/slot-sms.ts";
@@ -31,6 +35,7 @@ export type WorkerEvery = {
   cashMs: number;
   positionsMs: number;
   offersMs: number;
+  confirmationsMs: number;
   recipientReturnsMs: number;
   liveMs: number;
   ttnMs: number;
@@ -44,6 +49,7 @@ export const WORKER_EVERY: WorkerEvery = {
   cashMs: CASH_RECONCILE_EVERY_MS,
   positionsMs: POSITION_PURGE_EVERY_MS,
   offersMs: OFFER_TIMEOUT_EVERY_MS,
+  confirmationsMs: CONFIRMATION_ALERT_EVERY_MS,
   recipientReturnsMs: RECIPIENT_RETURN_EVERY_MS,
   liveMs: 250,
   ttnMs: TTN_EVERY_MS,
@@ -59,7 +65,7 @@ export type WorkerLoops = {
  * The jobs of the `worker` process, each on its own interval and never overlapping itself: the SMS
  * outbox and the tracking SMS, the confirmation e-mails of the orders (their own loop: a mail problem never holds an SMS), the purge of the expired quotes, the purge of the expired
  * idempotency keys (the stored answer of an order holds names, phones and addresses: it goes after
- * 24 h, with the scope of the order, R202), and the late cash handovers (R304: one alert per session), the purge of the positions older than 90 days (D9), and the offers of missions nobody answered (R303: expiry, the next driver, the alert after the refusals), and the chain over the new audit entries (R805: the only line a pass logs on success holds the head of the chain). A failed pass is retried by the next one. Nothing of the error
+ * 24 h, with the scope of the order, R202), and the late cash handovers (R304: one alert per session), the purge of the positions older than 90 days (D9), and the offers of missions nobody answered (R303: expiry, the next driver, the alert after the refusals), the orders that wait too long for their confirmation (R210: one alert for the agents), and the chain over the new audit entries (R805: the only line a pass logs on success holds the head of the chain). A failed pass is retried by the next one. Nothing of the error
  * is logged (it could hold a phone), except one line with the job and the Postgres code when a database limit
  * stopped it (#139: 55P03 lock not given in time, 57014 statement too long). The tracking SMS job also handles a database
  * error row by row itself (#188: a savepoint per row, the same line, and one `worker_row_error` line with the row id). The jobs'
@@ -146,6 +152,15 @@ export function startWorkerLoops(
     const { skipped } = await runOfferTimeouts(db);
     if (skipped)
       logger.warn(JSON.stringify({ event: "worker_rows_skipped", job: "offers", count: skipped }));
+  });
+
+  // BOR4 (R210): an order that waits too long in `received` alerts the agents, sooner for Express.
+  loop("confirmations", every.confirmationsMs, async () => {
+    const { skipped } = await runConfirmationAlerts(db);
+    if (skipped)
+      logger.warn(
+        JSON.stringify({ event: "worker_rows_skipped", job: "confirmations", count: skipped }),
+      );
   });
 
   // SUI-04 (R503): a failed parcel the recipient did not answer for within 24 h (no chosen window, a try left) goes back.

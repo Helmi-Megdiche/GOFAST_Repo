@@ -431,6 +431,7 @@ describe("definer functions", () => {
       "reply_claim_staff", // BO-12 (0088)
       "reschedule_order",
       "resend_staff_invitation", // ADM5 (0089): owned by fastgo_staff_auth, called by the app
+      "run_confirmation_alerts", // BOR4 (0093): the worker's R210 alerts
       "run_offer_timeouts", // GH-296 (0048): the worker's offer timeouts
       "session_account",
       "set_driver_duty",
@@ -773,6 +774,7 @@ describe("definer functions", () => {
         "journal_phone_order",
         "reschedule_order",
         "run_offer_timeouts", // GH-296 (0048): the worker's job, owned by fastgo_order_writer
+        "run_confirmation_alerts", // BOR4 (0093): the worker's job, owned by fastgo_order_writer
         "unassign_mission",
         "validate_loss",
       ].includes(f.proname);
@@ -802,6 +804,7 @@ describe("definer functions", () => {
           "zone_saved",
           "driver_position_live", // BOR1: the trigger function, nobody calls it
           "run_offer_timeouts", // GH-296: the worker only
+          "run_confirmation_alerts", // BOR4: the worker only
           "move_parcel_apply", // GH-38 SUI-04: internal, called by move_parcel and recipient_return_parcel only
           "orders_return_fee", // INV4 (0069): the trigger function, nobody calls it
           "recipient_return_candidates", // GH-38 SUI-04: the worker only
@@ -824,6 +827,7 @@ describe("definer functions", () => {
           f.proname === "purge_recipient_positions" ||
           f.proname === "mint_recipient_link" ||
           f.proname === "run_offer_timeouts" ||
+          f.proname === "run_confirmation_alerts" || // BOR4
           f.proname === "recipient_return_candidates" || // GH-38 SUI-04
           f.proname === "recipient_return_parcel" ||
           f.proname === "recipient_retry_left" ||
