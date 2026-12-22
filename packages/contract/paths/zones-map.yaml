@@ -1,0 +1,20 @@
+get:
+  operationId: getZonesMap
+  summary: Every zone with its outline and its activity of the day, for the zones screen
+  description: >-
+    BO-13, DR18 (screen A17). Addition to the cahier: `GET /v1/zones` has no outline, and `GET /v1/dispatch/zones` has the active zones only and
+    refuses Direction. Switched-off zones are included. Délégation outlines come from OpenStreetMap (ODbL): a screen that shows them shows
+    "© OpenStreetMap contributors".
+  tags: [pricing]
+  x-roles: [admin, operations, logistics, management]
+  x-replay: none
+  x-cahier: addition
+  responses:
+    "200":
+      description: Every zone.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/zones.yaml#/ZoneMap" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

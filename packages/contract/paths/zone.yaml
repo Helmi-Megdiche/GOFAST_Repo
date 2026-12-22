@@ -1,0 +1,32 @@
+patch:
+  operationId: updateZone
+  summary: Rename a zone, redraw it, or switch it on or off
+  description: >-
+    BO-13, R201, DR18. The PATCH of the cahier row `/v1/zones` (technique-api.md:41), with the zone in the path. Opérations, Logistique and
+    Admin; Direction only reads (403). Only the fields sent change. `points` replaces the whole
+    outline. A zone is never deleted: `active: false` takes it out of the zone checks, the quotes and the choices of a driver, and quotes and
+    orders already made keep it. Same refusals as `createZone`. A call that changes nothing answers 200 and writes nothing; a change is
+    written to the audit log with the values before and after.
+  tags: [pricing]
+  x-roles: [admin, operations, logistics]
+  x-replay: none
+  x-cahier: addition
+  parameters:
+    - $ref: "../parameters.yaml#/ZoneId"
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema: { $ref: "../schemas/zones.yaml#/ZoneUpdate" }
+  responses:
+    "200":
+      description: Saved.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/zones.yaml#/ZoneSaved" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "409": { $ref: "../responses/errors.yaml#/StateConflict" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

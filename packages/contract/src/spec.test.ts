@@ -2208,13 +2208,12 @@ describe("GH-223 P1b dispatch queue, driver suggestions, driver profile, phone a
     expect(find("listZones").op.tags).toEqual(find("createZoneCheck")?.op.tags ?? ["pricing"]);
   });
 
-  it("DR18 GH-223: GET /v1/zones is the cahier route, read by Admin, Ops, Log, Dir, no replay, no write here", () => {
+  it("DR18 GH-223: GET /v1/zones is the cahier route, read by Admin, Ops, Log, Dir, no replay", () => {
     const o = find("listZones");
     expect(o.path).toBe("/v1/zones");
     expect(rolesOf("listZones")).toEqual(["admin", "logistics", "management", "operations"]);
     expect(o.op["x-cahier"]).not.toBe("addition");
     expect(o.op["x-replay"]).toBe("none");
-    expect(operations.filter((x) => x.path === "/v1/zones").map((x) => x.method)).toEqual(["GET"]);
     expect(String(o.op.description)).toContain("Agent");
     expect(Object.keys(props("ZoneStaff")).sort()).toEqual([
       "active",
@@ -3956,5 +3955,44 @@ describe("BOR1 BO-02 DR07: the dispatch map", () => {
     expect(
       check("LiveDriverPosition", { driver_id: ID, on_duty: true, lat: 36.8, lng: 10.18 }).length,
     ).toBeGreaterThan(0);
+  });
+});
+
+describe("ADM6 BO-13 R201 DR18: the zones admin", () => {
+  const op = (id: string) => operations.find((o) => o.id === id)!;
+  const roles = (id: string) => [...(op(id).op["x-roles"] as string[])].sort();
+  const check = (name: string, body: unknown) => {
+    const ajv = new Ajv2020({ strict: false, allErrors: true });
+    (addFormatsModule as unknown as (a: Ajv2020) => void)(ajv);
+    ajv.addSchema({ $id: "spec", components: { schemas } });
+    return ajv.getSchema(`spec#/components/schemas/${name}`)!(body);
+  };
+  const points = [
+    { lat: 36.8, lng: 10.1 },
+    { lat: 36.8, lng: 10.2 },
+    { lat: 36.9, lng: 10.2 },
+  ];
+  const zone = { name: "Lac", name_ar: "البحيرة", name_en: "Lake", governorate: "Tunis", points };
+
+  it("DR18: Opérations, Logistique and Admin write, Direction only reads, and nothing deletes a zone", () => {
+    expect(
+      operations
+        .filter((o) => /^\/v1\/zones(\/|$)/.test(o.path))
+        .map((o) => `${o.method} ${o.path}`)
+        .sort(),
+    ).toEqual(["GET /v1/zones", "GET /v1/zones/map", "PATCH /v1/zones/{id}", "POST /v1/zones"]);
+    for (const id of ["createZone", "updateZone"])
+      expect(roles(id), id).toEqual(["admin", "logistics", "operations"]);
+    expect(roles("getZonesMap")).toEqual(roles("listZones"));
+  });
+
+  it("BO-13: a zone has three names and at least three corners", () => {
+    expect(check("ZoneCreate", zone)).toBe(true);
+    expect(check("ZoneCreate", { ...zone, name_ar: undefined })).toBe(false);
+    expect(check("ZoneCreate", { ...zone, name_ar: "  " })).toBe(false);
+    expect(check("ZoneCreate", { ...zone, points: points.slice(1) })).toBe(false);
+    expect(check("ZoneCreate", { ...zone, governorate: "Sfax" })).toBe(false);
+    expect(check("ZoneUpdate", { active: false })).toBe(true);
+    expect(check("ZoneUpdate", {})).toBe(false);
   });
 });
