@@ -118,6 +118,11 @@ CodPayoutLine:
     parcel_id: { $ref: "common.yaml#/ResourceId" }
     barcode: { type: string }
     tracking_number: { type: string }
+    recipient_name:
+      type: [string, "null"]
+      description: >-
+        MER7 (P05 "Destinataire"). Only in the answer to the merchant, who gave the name; absent for the staff. Null once the
+        recipient's data is erased.
     delivered_at:
       $ref: "common.yaml#/UtcTimestamp"
       description: When the driver recorded the COD at the delivery.

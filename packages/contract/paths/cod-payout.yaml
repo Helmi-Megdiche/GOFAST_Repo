@@ -3,8 +3,7 @@ get:
   summary: Read one COD payout with its statement per parcel
   description: >-
     MER4 (PRO-04 "relevé", R707 "un relevé par colis", EX11, DR30). The payout, every parcel it pays and the overdue invoices it took.
-    Same roles as `listCodPayouts`. PRO-04 "relevé téléchargeable": the client builds the file (PDF or CSV) from `lines` and
-    `deductions`; a server-made file is the screens' slice (MER7) if one is needed. A merchant reads only its own company's: another company's, like an unknown id, answers 404 (EX11).
+    Same roles as `listCodPayouts`. PRO-04 "relevé téléchargeable": `getCodPayoutPdf` (MER7). A merchant reads only its own company's: another company's, like an unknown id, answers 404 (EX11).
   tags: [merchants]
   x-roles: [accountant, merchant, management, operations, admin]
   x-replay: none

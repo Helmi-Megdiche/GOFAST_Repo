@@ -1,0 +1,98 @@
+# MER7 (PRO-04, PRO-05, P01, P04): the home of the merchant space. Names are unique across all schema files.
+MerchantDashboard:
+  type: object
+  required: [generated_at, parcels, deliveries_by_day, results_30d, return_reasons, cod]
+  additionalProperties: false
+  properties:
+    generated_at: { $ref: "common.yaml#/UtcTimestamp" }
+    parcels: { $ref: "#/MerchantParcelCounts" }
+    deliveries_by_day:
+      type: array
+      minItems: 14
+      maxItems: 14
+      description: The last 14 days, oldest first, today last. A day with no delivery is there with 0.
+      items: { $ref: "#/MerchantDeliveryDay" }
+    results_30d: { $ref: "#/MerchantResults" }
+    return_reasons:
+      type: array
+      description: >-
+        Why the parcels counted in `results_30d.returned` came back, most frequent first: the reason of the last failed delivery of each
+        (R502). A parcel sent back with no failed delivery is in no row, so the counts may add up to less than `returned`.
+      items: { $ref: "#/MerchantReturnReason" }
+    cod: { $ref: "#/MerchantCod" }
+MerchantParcelCounts:
+  type: object
+  required: [in_progress, to_collect_today, delivery_failed]
+  additionalProperties: false
+  properties:
+    in_progress:
+      type: integer
+      minimum: 0
+      description: Parcels in a state that is not final (not handed over, returned, lost or canceled).
+    to_collect_today:
+      type: integer
+      minimum: 0
+      description: Of these, the parcels still `to_collect` whose pickup window starts today.
+    delivery_failed:
+      type: integer
+      minimum: 0
+      description: Of these, the parcels in state `delivery_failed`, which wait for a new try or for their return (P01 "attendent une décision").
+MerchantDeliveryDay:
+  type: object
+  required: [date, delivered]
+  additionalProperties: false
+  properties:
+    date: { type: string, format: date, description: A day in Africa/Tunis. }
+    delivered: { type: integer, minimum: 0, description: Parcels handed over that day. }
+MerchantResults:
+  type: object
+  description: >-
+    The last 30 days. The delivery rate of P01 is `delivered / (delivered + returned)`; with both at 0 there is no rate to show.
+  required: [delivered, returned]
+  additionalProperties: false
+  properties:
+    delivered: { type: integer, minimum: 0, description: Parcels handed over in the span. }
+    returned:
+      type: integer
+      minimum: 0
+      description: Parcels whose return started in the span (state `returning`), each counted once.
+MerchantReturnReason:
+  type: object
+  required: [reason_code, count]
+  additionalProperties: false
+  properties:
+    reason_code: { $ref: "mission.yaml#/FailureReasonCode" }
+    count: { type: integer, minimum: 1 }
+MerchantCod:
+  type: object
+  description: The company's COD that is not transferred yet. It is the merchant's money, never FastGo revenue (R708).
+  required:
+    [
+      next_payout_on,
+      next_payout_millimes,
+      to_transfer_millimes,
+      with_drivers_millimes,
+      collected_week_millimes,
+    ]
+  additionalProperties: false
+  properties:
+    next_payout_on:
+      type: string
+      format: date
+      description: >-
+        The Tuesday of the next payout to prepare (D10), in Africa/Tunis. It is today on a Tuesday while today's payout is still to be
+        prepared and has something to pay; else the first Tuesday after today.
+    next_payout_millimes:
+      $ref: "common.yaml#/Money"
+      description: >-
+        What that payout would pay as known now, by the rule of `createCodPayout`: COD of delivered parcels, cash session counted before
+        that Tuesday 00:00, parcel on no payout. Before the deduction of overdue invoices, which only the payout computes.
+    to_transfer_millimes:
+      $ref: "common.yaml#/Money"
+      description: The net of the payouts already prepared whose transfer is not recorded yet (`prepared`).
+    with_drivers_millimes:
+      $ref: "common.yaml#/Money"
+      description: COD collected by the drivers whose cash session is not counted yet (P04 "Encore chez les livreurs").
+    collected_week_millimes:
+      $ref: "common.yaml#/Money"
+      description: COD the drivers collected since the Tuesday one week before `next_payout_on` 00:00, counted or not (P04 "Collecté cette semaine").

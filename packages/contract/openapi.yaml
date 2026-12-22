@@ -211,6 +211,8 @@ paths:
     $ref: paths/me-team.yaml
   /v1/me/team/{account_id}:
     $ref: paths/me-team-member.yaml
+  /v1/me/merchant-dashboard:
+    $ref: paths/me-merchant-dashboard.yaml
   /v1/me/pickup-points:
     $ref: paths/me-pickup-points.yaml
   /v1/me/pickup-points/{id}:
@@ -267,6 +269,8 @@ paths:
     $ref: paths/cod-payouts.yaml
   /v1/cod-payouts/{id}:
     $ref: paths/cod-payout.yaml
+  /v1/cod-payouts/{id}/pdf:
+    $ref: paths/cod-payout-pdf.yaml
   /v1/cod-payouts/{id}/transfer:
     $ref: paths/cod-payout-transfer.yaml
   /v1/credit-balance:
