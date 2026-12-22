@@ -395,6 +395,7 @@ describe("definer functions", () => {
       "order_proof_file", // BOR3 (0091)
       "order_proof_rows", // BOR3 (0091)
       "order_proofs", // SUI-05 (0085): the sender reads the accepted proofs, owned by fastgo_order_writer
+      "orders_report", // BOR9 (0096): the orders report, owned by fastgo_order_writer, called by the app; it checks the role
       "orders_return_fee", // INV4 (0069): the trigger function of core.orders (the fee snapshot), nobody calls it
       "parcel_proof",
       "parcel_proof_images", // GH-230 (0050): the proof without a code
@@ -758,6 +759,7 @@ describe("definer functions", () => {
         "move_parcel",
         "move_parcel_apply", // GH-38 SUI-04 (0058)
         "hand_back_parcel", // INV4 (0069): the hand-back, owned by fastgo_order_writer, called by the app
+        "orders_report", // BOR9 (0096)
         "orders_return_fee", // INV4 (0069): the trigger function
         "recipient_return_candidates", // GH-38 SUI-04 (0058): the worker's R503 list
         "recipient_return_due", // GH-38 SUI-04 (0058)
