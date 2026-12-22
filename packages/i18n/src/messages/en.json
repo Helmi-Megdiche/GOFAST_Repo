@@ -4608,8 +4608,8 @@
         "busy": "The request is still running. Try again in a moment.",
         "invalid": "The information sent is not valid.",
         "unavailable": "The service is not responding. Try again.",
-        "alreadySuspended": "Someone else already suspended this customer. The record has been reloaded.",
-        "notSuspended": "Someone else already reopened this customer. The record has been reloaded."
+        "alreadySuspended": "This customer is already suspended. The record has been reloaded.",
+        "notSuspended": "This customer is no longer suspended. The record has been reloaded."
       }
     },
     "pricing": {

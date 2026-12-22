@@ -4608,8 +4608,8 @@
         "busy": "La demande est encore en cours. Réessayez dans un instant.",
         "invalid": "Les informations envoyées ne sont pas valides.",
         "unavailable": "Le service ne répond pas. Réessayez.",
-        "alreadySuspended": "Quelqu'un d'autre a déjà suspendu ce client. La fiche a été actualisée.",
-        "notSuspended": "Quelqu'un d'autre a déjà rouvert ce client. La fiche a été actualisée."
+        "alreadySuspended": "Ce client est déjà suspendu. La fiche a été actualisée.",
+        "notSuspended": "Ce client n'est plus suspendu. La fiche a été actualisée."
       }
     },
     "pricing": {

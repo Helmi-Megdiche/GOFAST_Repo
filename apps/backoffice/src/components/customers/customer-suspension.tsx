@@ -16,7 +16,7 @@ import type { BackofficeRole } from "@fastgo/domain";
 import { useStepWith } from "../use-step";
 
 /**
- * "Suspendre" and "Rouvrir" (BOR8, BO-10, DR13). Both ask for a reason. When someone else already did it, the dialog closes, `onMoved`
+ * "Suspendre" and "Rouvrir" (BOR8, BO-10, DR13). Both ask for a reason. When it is already done (someone else, or a first answer that was lost), the dialog closes, `onMoved`
  * gets the sentence and the record is read again; any other failure keeps the dialog and the text.
  */
 export function CustomerSuspension({

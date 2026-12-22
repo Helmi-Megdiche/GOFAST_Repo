@@ -981,7 +981,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.customers.empty` | لا يوجد عملاء. | Aucun client. | [ ] |
 | `backoffice.customers.error` | تعذر تحميل العملاء. | Impossible de charger les clients. | [ ] |
 | `backoffice.customers.errors.accountActive` | أصبح العميل يستعمل حسابه: لم يعد بالإمكان تغيير هذا الحقل هنا. | Le client utilise désormais son compte : ce champ ne peut plus être modifié ici. | [ ] |
-| `backoffice.customers.errors.alreadySuspended` | سبق لشخص آخر أن أوقف هذا العميل. تم تحديث بطاقته. | Quelqu'un d'autre a déjà suspendu ce client. La fiche a été actualisée. | [ ] |
+| `backoffice.customers.errors.alreadySuspended` | هذا العميل موقوف بالفعل. تم تحديث بطاقته. | Ce client est déjà suspendu. La fiche a été actualisée. | [ ] |
 | `backoffice.customers.errors.busy` | الطلب قيد المعالجة. أعد المحاولة بعد لحظات. | La demande est encore en cours. Réessayez dans un instant. | [ ] |
 | `backoffice.customers.errors.closed` | هذا الحساب مغلق. | Ce compte est fermé. | [ ] |
 | `backoffice.customers.errors.emailTaken` | يوجد حساب يستعمل هذا البريد الإلكتروني. | Un compte utilise déjà cet e-mail. | [ ] |
@@ -989,7 +989,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.customers.errors.invalid` | المعلومات المرسلة غير صالحة. | Les informations envoyées ne sont pas valides. | [ ] |
 | `backoffice.customers.errors.noContact` | ليس لهذه الشركة أي مسؤول نشط: لا يمكن تغيير هذه الحقول. | Cette société n'a aucun administrateur actif : ces champs ne peuvent pas être modifiés. | [ ] |
 | `backoffice.customers.errors.notFound` | العميل غير موجود. حدّث الصفحة. | Client introuvable. Actualisez la page. | [ ] |
-| `backoffice.customers.errors.notSuspended` | سبق لشخص آخر أن أعاد تفعيل هذا العميل. تم تحديث بطاقته. | Quelqu'un d'autre a déjà rouvert ce client. La fiche a été actualisée. | [ ] |
+| `backoffice.customers.errors.notSuspended` | هذا العميل لم يعد موقوفا. تم تحديث بطاقته. | Ce client n'est plus suspendu. La fiche a été actualisée. | [ ] |
 | `backoffice.customers.errors.phoneTaken` | يوجد حساب يستعمل هذا الرقم. | Un compte utilise déjà ce numéro. | [ ] |
 | `backoffice.customers.errors.unavailable` | الخدمة لا تستجيب. أعد المحاولة. | Le service ne répond pas. Réessayez. | [ ] |
 | `backoffice.customers.form.cancel` | إلغاء | Annuler | [ ] |

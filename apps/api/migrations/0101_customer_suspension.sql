@@ -19,7 +19,7 @@ alter table core.accounts
   add column suspension_reason text,
   add constraint accounts_suspension check ((suspended_at is null) = (suspension_reason is null));
 
--- ---- the app: reads `suspended_at`, writes neither column ------------------------------------------------------------------------------
+-- ---- the app: reads `suspended_at`, updates neither column ------------------------------------------------------------------------------
 -- The readonly login reads every column but the hashes (core.protect).
 grant select (suspended_at, suspension_reason) on core.accounts to fastgo_readonly;
 grant select (suspended_at, suspension_reason) on core.companies to fastgo_readonly;
@@ -133,6 +133,8 @@ grant execute on function core.order_phone_account(text) to fastgo_app;
 reset role;
 revoke create on schema core from fastgo_account_writer;
 
+-- A suspended person may still close the account (R105 erases the identity, the cahier sets no condition): with nothing left to recognize them by,
+-- a later order with the same phone is a new customer's (PROVISIONAL, written in the contract).
 -- ---- R105: the reason does not outlive the erasure of an account ------------------------------------------------------------------------
 create function core.clear_suspension_on_close() returns trigger
   language plpgsql set search_path = pg_catalog, core as $$

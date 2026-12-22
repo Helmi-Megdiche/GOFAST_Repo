@@ -493,7 +493,7 @@ test("DR13 A11: a failure keeps the dialog and the text, a 409 rereads the recor
   };
   await dialog.getByRole("button", { name: "Suspendre" }).click();
   await expect(dialog).toBeHidden();
-  await expect(page.getByText("Quelqu'un d'autre a déjà suspendu ce client.")).toBeVisible();
+  await expect(page.getByText("Ce client est déjà suspendu.")).toBeVisible();
   await expect(page.getByText("Autre motif")).toBeVisible();
 
   await reopenButton(page).click();
@@ -501,7 +501,7 @@ test("DR13 A11: a failure keeps the dialog and the text, a 409 rereads the recor
   api.state.records.find((r) => r.id === AMEL_ID)!.suspension = null;
   await dialog.getByRole("button", { name: "Rouvrir" }).click();
   await expect(dialog).toBeHidden();
-  await expect(page.getByText("Quelqu'un d'autre a déjà rouvert ce client.")).toBeVisible();
+  await expect(page.getByText("Ce client n'est plus suspendu.")).toBeVisible();
   await expect(suspendButton(page)).toBeVisible();
 });
 
