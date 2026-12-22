@@ -2,7 +2,7 @@ get:
   operationId: listSurcharges
   summary: List the night, rain and high-demand surcharges
   description: >-
-    ADM4 (CMD-04, R207, DR14). The three surcharges with their values, and whether each one applies now. Read by the roles that read the price grids.
+    ADM4 (CMD-04, R207, DR14). The three surcharges with their values, and whether each one is on. Read by the roles that read the price grids.
   tags: [pricing]
   x-roles: [management, operations, accountant, admin]
   x-replay: none

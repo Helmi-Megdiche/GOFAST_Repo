@@ -4365,6 +4365,16 @@ describe("ADM4: the night, rain and high-demand surcharges (CMD-04, R207)", () =
     expect(valid("AppliedSurcharges", [{ ...one, code: "holiday" }])).toBe(false);
   });
 
+  it("R207_T38: every price shown before a confirmation can name its surcharges", () => {
+    for (const name of ["Quote", "OrderImport", "OrderEditResult"]) {
+      const { properties } = schemas[name] as { properties: Record<string, { $ref?: string }> };
+      expect(properties.surcharges?.$ref, name).toBe("#/components/schemas/AppliedSurcharges");
+    }
+    const quote = schemas.QuoteRequest as { properties: object; required: string[] };
+    expect(quote.properties).toHaveProperty("pickup_start_at");
+    expect(quote.required).not.toContain("pickup_start_at");
+  });
+
   it("DR34: the amounts, the ceilings and the night hours change by request and approval only", () => {
     const names = (schemas.SurchargeSettingName as { enum: string[] }).enum;
     for (const code of (schemas.SurchargeCode as { enum: string[] }).enum)

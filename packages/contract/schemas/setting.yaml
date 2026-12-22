@@ -37,7 +37,7 @@ SurchargeSettingName:
     - demand_ceiling_millimes
   description: >-
     ADM4 (CMD-04, R207). The amount and the ceiling of each surcharge, and the night hours in Africa/Tunis. The values in force are in
-    `listSurcharges`, not in `listSettings`. Null until GOFAST gives them; once set, a value is never null again (switch the surcharge off
+    `listSurcharges`, not in `listSettings`. Technical bounds: 1 to 100000000 millimes, hours 0 to 23. Null until GOFAST gives them; once set, a value is never null again (switch the surcharge off
     instead, `updateSurcharge`).
 SettingChangeName:
   description: >-
