@@ -1,0 +1,25 @@
+post:
+  operationId: acceptStaffInvitation
+  summary: Choose a password and link the authenticator app
+  description: >-
+    ADM5 (T60). The account becomes `active` and the link stops working. No session is opened: the person then signs in with `createStaffSession`, with a later code, since a code works once.
+    Refusals, with nothing written: 422 RULE_REFUSED with the field `password` and the reason `passwordTooShort`, or the field `code` and the reason `invalid` (a wrong code, or `openStaffInvitation` was never called);
+    404 for an unknown, expired, replaced or used token. Limited per IP (429).
+  tags: [auth]
+  x-roles: [public]
+  x-replay: none
+  x-cahier: addition
+  security: []
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema: { $ref: "../schemas/user.yaml#/StaffInvitationAccept" }
+  responses:
+    "204":
+      description: Done.
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "422": { $ref: "../responses/errors.yaml#/RuleRefused" }
+    "429": { $ref: "../responses/errors.yaml#/TooManyAttempts" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }
