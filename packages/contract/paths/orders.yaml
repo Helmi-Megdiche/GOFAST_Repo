@@ -96,7 +96,7 @@ get:
     A customer or merchant sees their own account's orders. Staff see all of them (Agent,
     Opérations, Admin; read only for Logistique and Service client). Newest first, cursor pagination.
 
-    The staff filters `q`, `service`, `zone`, `driver_id`, `unassigned` and `late` (BO-03) are for staff only. From P2 (#221), a
+    The staff filters `q`, `service`, `zone`, `driver_id`, `customer_record_id`, `unassigned` and `late` (BO-03) are for staff only. From P2 (#221), a
     customer or merchant who sends one gets 400 VALIDATION_FAILED, reason `staffOnly` on that field.
   tags: [orders]
   x-roles: [individual, merchant, agent, operations, admin, logistics, customer_service]
@@ -149,6 +149,13 @@ get:
     - name: driver_id
       in: query
       description: Staff only. From P2 (#221), a customer who sends it gets 400 VALIDATION_FAILED `staffOnly`. Keeps the orders whose active mission (proposed, accepted or arrived) belongs to this driver.
+      x-cahier: addition
+      schema: { $ref: "../schemas/common.yaml#/ResourceId" }
+    - name: customer_record_id
+      in: query
+      description: >-
+        Staff only: a customer who sends it gets 400 VALIDATION_FAILED `staffOnly`. The `id` of a customer record (BOR7, A11): keeps the orders of
+        this private customer or of this company. An unknown id answers an empty page.
       x-cahier: addition
       schema: { $ref: "../schemas/common.yaml#/ResourceId" }
     - name: unassigned
