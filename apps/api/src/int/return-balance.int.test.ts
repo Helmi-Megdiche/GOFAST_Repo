@@ -82,7 +82,7 @@ async function buildApp(now?: () => Date): Promise<NestFastifyApplication> {
     meOptions(deps),
     paymentsOptions({ db: appDb, now }),
     refundsOptions({ db: appDb, now }),
-    dispatchOptions({ db: appDb, now }),
+    dispatchOptions({ authSecret: "s".repeat(40), db: appDb, now }),
   );
   // The shared store of the real API (main.ts): the replay of an order lives in core.idempotency_keys, as in production.
   const idempotency = new DbIdempotencyStore(appDb, now ? () => now().getTime() : Date.now);

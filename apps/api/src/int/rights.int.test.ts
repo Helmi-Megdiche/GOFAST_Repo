@@ -773,6 +773,7 @@ const DRIVER_WRITER: Record<string, Rights> = {
         "occurred_at",
         "order_id",
         "received_at",
+        "seq", // 0097: the leg of a delivery mission reads the history in its own order
         "subject_id",
         "subject_type",
         "to_status",
@@ -874,6 +875,22 @@ const STAFF_AUTH: Record<string, Rights> = {
 // GH-22: the owner of record_order_created and sms_tracking_payload. It writes the history of a new order and reads
 // what the SMS needs; nothing else (no price, no address, no name).
 const ORDER_WRITER: Record<string, Rights> = {
+  // #437 (0097): the codes of a delivery assigned by phone, and the removal of the code of a parcel back at the depot.
+  "core.delivery_codes": {
+    t: ["DELETE"],
+    c: {
+      SELECT: ["parcel_id"],
+      INSERT: [
+        "code_hash",
+        "code_sealed",
+        "expires_at",
+        "offline_fingerprint",
+        "offline_iterations",
+        "offline_salt",
+        "parcel_id",
+      ],
+    },
+  },
   // GH-38 SUI-03 (0057): the PATCH of the recipient link (lock, apply), the sender's SMS and the erasure of the positions.
   "core.recipient_positions": { t: ["DELETE", "INSERT", "SELECT", "UPDATE"] },
   "core.recipient_slot_choices": { t: ["DELETE", "INSERT", "SELECT", "UPDATE"] },
@@ -1145,7 +1162,16 @@ const ORDER_WRITER: Record<string, Rights> = {
   "core.status_events": {
     c: {
       // occurred_at: core.history_time (the time of a change is never before the last event); seq and actor_id: order_event_actors (0039, who made each event); to_status: GH-26 (0038_dashboard) for the dashboard
-      SELECT: ["actor_id", "id", "occurred_at", "order_id", "seq", "subject_type", "to_status"],
+      SELECT: [
+        "actor_id",
+        "id",
+        "occurred_at",
+        "order_id",
+        "seq",
+        "subject_id", // 0097: since when a parcel waits for its delivery
+        "subject_type",
+        "to_status",
+      ],
       INSERT: [
         "actor_id",
         "from_status",
@@ -1488,7 +1514,8 @@ const CASH_WRITER: Record<string, Rights> = {
     },
   },
   "core.parcels": {
-    c: { SELECT: ["cod_millimes", "id", "order_id", "status"], UPDATE: ["updated_at"] },
+    // #437 (0097): `attempts`, a parcel with no try left does not leave (R304, R501)
+    c: { SELECT: ["attempts", "cod_millimes", "id", "order_id", "status"], UPDATE: ["updated_at"] },
   },
   "core.pricing_settings": {
     c: {

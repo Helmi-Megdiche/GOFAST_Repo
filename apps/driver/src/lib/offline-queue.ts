@@ -65,10 +65,17 @@ export type StoredRefusedCash = {
   at: string;
 };
 
+/**
+ * The key of what the phone knows about one try: the mission and the parcel. A parcel gets a second delivery mission with a new code
+ * (R501), and what happened on the first one must not lock or settle it.
+ */
+export const tryKey = (missionId: string, parcelId: string) => `${missionId}:${parcelId}`;
+
 export type StoredState = {
   items: QueueItem[];
   /** By mission id. */
   refused: Record<string, StoredRefusedCash>;
+  /** By `tryKey`, like `locked`. */
   wrong: Record<string, number>;
   locked: Record<string, true>;
   finished: Record<string, StoredFinished>;
@@ -129,6 +136,10 @@ const isRefused = (v: unknown): v is StoredRefusedCash =>
   isStr(v.reason) &&
   REFUSED.includes(v.reason);
 
+/** Rows of an older app are keyed by the parcel alone: which try they belong to is unknown, so they are dropped (the server keeps the gate). */
+const perTry = <T>(record: Record<string, T>): Record<string, T> =>
+  Object.fromEntries(Object.entries(record).filter(([key]) => key.includes(":")));
+
 function pick<T>(v: unknown, ok: (x: unknown) => x is T): Record<string, T> {
   const out: Record<string, T> = {};
   if (isObject(v)) for (const [k, x] of Object.entries(v)) if (ok(x)) out[k] = x;
@@ -157,8 +168,8 @@ export function loadQueue(driverId: string): StoredState {
     items,
     refused: pick(parsed.refused, isRefused),
     finished,
-    wrong: pick(parsed.wrong, (x): x is number => typeof x === "number" && x > 0),
-    locked: pick(parsed.locked, (x): x is true => x === true),
+    wrong: perTry(pick(parsed.wrong, (x): x is number => typeof x === "number" && x > 0)),
+    locked: perTry(pick(parsed.locked, (x): x is true => x === true)),
   };
 }
 

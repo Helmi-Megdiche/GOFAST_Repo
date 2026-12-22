@@ -1077,7 +1077,9 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.dispatch.confirm.retry` | إعادة إرسال الطلب نفسه | Renvoyer la même demande | [ ] |
 | `backoffice.dispatch.confirm.sending` | جارٍ الإرسال… | Envoi… | [ ] |
 | `backoffice.dispatch.confirm.textOffer` | اقتراح الطلب <code></code> على {name} في التطبيق. على السائق أن يقبله. | Proposer la commande <code></code> à {name} dans l'application. Le livreur doit l'accepter. | [ ] |
+| `backoffice.dispatch.confirm.textOfferDelivery` | اقتراح تسليم الطلب <code></code> على {name} في التطبيق. على السائق أن يقبله. | Proposer la livraison de la commande <code></code> à {name} dans l'application. Le livreur doit l'accepter. | [ ] |
 | `backoffice.dispatch.confirm.textPhone` | تسجيل أن {name} قبل الطلب <code></code> عبر الهاتف. يصبح الطلب معيّنًا. | Enregistrer que {name} a accepté la commande <code></code> par téléphone. La commande est alors affectée. | [ ] |
+| `backoffice.dispatch.confirm.textPhoneDelivery` | تسجيل أن {name} قبل عبر الهاتف تسليم الطلب <code></code>. تخرج الطرود للتسليم فورًا. | Enregistrer que {name} a accepté par téléphone la livraison de la commande <code></code>. Les colis partent aussitôt en livraison. | [ ] |
 | `backoffice.dispatch.confirm.titleOffer` | تأكيد العرض | Confirmer l'offre | [ ] |
 | `backoffice.dispatch.confirm.titlePhone` | تأكيد التعيين عبر الهاتف | Confirmer l'affectation par téléphone | [ ] |
 | `backoffice.dispatch.counts` | في الانتظار: <n>{waiting}</n> · في مهمة: <n>{onRun}</n> · متاحون: <n>{available}</n> | En attente : <n>{waiting}</n> · En course : <n>{onRun}</n> · Disponibles : <n>{available}</n> | [ ] |
@@ -1175,10 +1177,14 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.dispatch.queue.columns.route` | المسار | Trajet | [ ] |
 | `backoffice.dispatch.queue.columns.service` | العرض | Offre | [ ] |
 | `backoffice.dispatch.queue.columns.slot` | فترة الاستلام | Créneau de collecte | [ ] |
+| `backoffice.dispatch.queue.columns.slotAny` | الفترة | Créneau | [ ] |
+| `backoffice.dispatch.queue.columns.slotDelivery` | فترة المستلم | Créneau du destinataire | [ ] |
 | `backoffice.dispatch.queue.columns.waiting` | الانتظار | Attente | [ ] |
+| `backoffice.dispatch.queue.deliveryAgain` | تسليم يُعاد | Livraison à refaire | [ ] |
 | `backoffice.dispatch.queue.empty` | لا يوجد طلب ينتظر سائقًا. | Aucune commande n'attend de livreur. | [ ] |
 | `backoffice.dispatch.queue.fragile` | قابل للكسر | Fragile | [ ] |
 | `backoffice.dispatch.queue.next` | التالي | Suivant | [ ] |
+| `backoffice.dispatch.queue.noSlot` | لم تُختر فترة | Aucun créneau choisi | [ ] |
 | `backoffice.dispatch.queue.pagination` | صفحات قائمة الانتظار | Pages de la file | [ ] |
 | `backoffice.dispatch.queue.parcels` | {count, plural, zero {# طرد} one {طرد واحد} two {طردان} few {# طرود} many {# طردًا} other {# طرد}} | {count, plural, one {# colis} other {# colis}} | [ ] |
 | `backoffice.dispatch.queue.previous` | السابق | Précédent | [ ] |
@@ -1205,6 +1211,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.dispatch.reasons.zoneNotCovered` | المنطقة غير مغطاة | Zone non couverte | [ ] |
 | `backoffice.dispatch.refresh` | تحديث | Actualiser | [ ] |
 | `backoffice.dispatch.refusals.alreadyAssigned` | لدى سائق هذا الاستلام بالفعل. | Un livreur a déjà cette collecte. | [ ] |
+| `backoffice.dispatch.refusals.alreadyAssignedDelivery` | لدى سائق هذا التسليم بالفعل. | Un livreur a déjà cette livraison. | [ ] |
 | `backoffice.dispatch.refusals.busy` | الخدمة مشغولة: لم يُكتب شيء. أعد إرسال الطلب نفسه. | Le service est occupé : rien n'a été écrit. Renvoyez la même demande. | [ ] |
 | `backoffice.dispatch.refusals.callOnly` | لا يمكن لهذا السائق تلقي عرض في التطبيق: اتصل به. | Ce livreur ne peut pas recevoir d'offre dans l'application : appelez-le. | [ ] |
 | `backoffice.dispatch.refusals.cashCeiling` | بلغ هذا السائق سقف النقد. | Ce livreur a atteint son plafond d'espèces. | [ ] |
@@ -1216,6 +1223,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.dispatch.refusals.keyReused` | أُرسل هذا الطلب سابقًا بمحتوى مختلف. أعد تحميل القائمة. | Cette demande a déjà été envoyée avec un autre contenu. Rechargez la file. | [ ] |
 | `backoffice.dispatch.refusals.notADriver` | هذا الحساب ليس سائقًا. | Ce compte n'est pas un livreur. | [ ] |
 | `backoffice.dispatch.refusals.notAssignable` | لم يعد هذا الطلب قابلًا للتعيين (غير مؤكد). | Cette commande n'est plus à affecter (elle n'est pas confirmée). | [ ] |
+| `backoffice.dispatch.refusals.notAssignableDelivery` | لم يعد في هذا الطلب تسليم لتعيينه. | Cette commande n'a plus de livraison à affecter. | [ ] |
 | `backoffice.dispatch.refusals.notAvailable` | هذا السائق في الخدمة لكن دون إشارة حديثة. | Ce livreur est en service mais n'a donné aucun signe récent. | [ ] |
 | `backoffice.dispatch.refusals.notFound` | هذا الطلب أو السائق لم يعد موجودًا. | Cette commande ou ce livreur n'existe plus. | [ ] |
 | `backoffice.dispatch.refusals.offDuty` | هذا السائق ليس في الخدمة. | Ce livreur n'est pas en service. | [ ] |
@@ -1223,7 +1231,9 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.dispatch.refusals.unavailable` | الخدمة لا تستجيب. ربما نُفّذ الطلب: أعد إرسال الطلب نفسه. | Le service ne répond pas. La demande a peut-être été faite : renvoyez la même demande. | [ ] |
 | `backoffice.dispatch.refusals.unknown` | رُفض الطلب. | La demande est refusée. | [ ] |
 | `backoffice.dispatch.refusals.zoneNotCovered` | هذا السائق لا يغطي منطقة الاستلام. | Ce livreur ne couvre pas la zone de collecte. | [ ] |
+| `backoffice.dispatch.refusals.zoneNotCoveredDelivery` | هذا السائق لا يغطي منطقة التسليم. | Ce livreur ne couvre pas la zone de livraison. | [ ] |
 | `backoffice.dispatch.result.assigned` | عُيّن الطلب لـ {name} عبر الهاتف. | Commande affectée à {name} par téléphone. | [ ] |
+| `backoffice.dispatch.result.assignedDelivery` | أُسند التسليم إلى {name} عبر الهاتف. | Livraison confiée à {name} par téléphone. | [ ] |
 | `backoffice.dispatch.result.offered` | أُرسل العرض إلى {name}. ينتظر ردّه. | Offre envoyée à {name}. Elle reste en attente de sa réponse. | [ ] |
 | `backoffice.dispatch.retry` | إعادة المحاولة | Réessayer | [ ] |
 | `backoffice.drivers.detail.back` | السائقون | Livreurs | [ ] |
@@ -2466,6 +2476,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.settings.units.seconds` | <n></n> ث | <n></n> s | [ ] |
 | `backoffice.settings.waiting` | طلب قيد الانتظار: <value></value> | Demande en attente : <value></value> | [ ] |
 | `backoffice.shell.alerts.dismissFor` | إغلاق التنبيه: {text} | Fermer l'alerte : {text} | [ ] |
+| `backoffice.shell.alerts.kind.attemptsExhausted` | الطلب <n></n>: فشلت آخر محاولة تسليم، يجب اتخاذ قرار الإرجاع | Commande <n></n> : dernier essai de livraison échoué, retour à décider | [ ] |
 | `backoffice.shell.alerts.kind.cashCeiling` | وصل أحد السائقين إلى سقف النقد | Un livreur a atteint son plafond d'espèces | [ ] |
 | `backoffice.shell.alerts.kind.cashCollectionGap` | فارق في التحصيل يجب التحقق منه | Écart d'encaissement à vérifier | [ ] |
 | `backoffice.shell.alerts.kind.cashEscalated` | تمت إحالة فارق في الصندوق إلى الإدارة | Un écart de caisse est remonté à la direction | [ ] |

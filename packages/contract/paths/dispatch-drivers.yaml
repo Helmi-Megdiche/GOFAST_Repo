@@ -7,8 +7,8 @@ get:
     (position lost, call only). "Available" never rests on `on_duty` alone: the server reads the last request and the last position within
     `driver_presence_seconds` (300 s, G-40), DA2. The codes are those of `DispatchDriverReason`.
     The vehicle is shown, not checked against the parcels (G-41). Ranked as `DispatchDriverList` says. The same checks refuse
-    `POST /v1/dispatch/assignments`, so what is `eligible` here (an app offer) is accepted there. An order that is not `confirmed` answers 409 STATE_CONFLICT, reason `notAssignable`; an order that already has an active
-    pickup mission answers 409 STATE_CONFLICT, reason `alreadyAssigned` (the same codes as `POST /v1/dispatch/assignments`). Unknown order: 404.
+    `POST /v1/dispatch/assignments`, so what is `eligible` here (an app offer) is accepted there. An order that is not `confirmed` and has no delivery waiting answers 409 STATE_CONFLICT, reason `notAssignable`; an order that already has an active pickup mission
+    or an active delivery mission answers 409 STATE_CONFLICT, reason `alreadyAssigned` (the same codes as `POST /v1/dispatch/assignments`). Unknown order: 404.
   tags: [dispatch]
   x-roles: [logistics, operations, admin]
   x-replay: none

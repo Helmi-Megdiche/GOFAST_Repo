@@ -1,4 +1,4 @@
--- R202 (R608, T26, DR26) and, at the end, DR33 (0097 is taken by an open pull request): a payment or a refund is recorded once.
+-- R202 (R608, T26, DR26) and, at the end, DR33: a payment or a refund is recorded once.
 --
 -- * The answer of a keyed call is kept in core.idempotency_keys AFTER the handler has committed, so it can be missing (a lost COMMIT answer, a store
 --   that fails). `gestion.entry_keys` keeps the scope of the call in the SAME transaction as the money row: the same call again gets that row,
@@ -175,7 +175,7 @@ alter function gestion.create_refund(uuid, bigint, text, text, date, timestamptz
 revoke create on schema gestion from fastgo_invoice_writer;
 
 -- ---- DR33: the last admin who can sign in ----------------------------------------------------------------------------------------------
--- 0089's core.approve_role_change, but for that check (create or replace keeps the owner and the grants; fastgo_staff_auth reads staff_totp, 0013).
+-- 0089's core.approve_role_change and core.update_staff_user, but for that check (create or replace keeps the owner and the grants; fastgo_staff_auth reads staff_totp, 0013).
 grant create on schema core to fastgo_staff_auth;
 select set_config('role', 'fastgo_staff_auth', true);
 create or replace function core.approve_role_change(p_id uuid, p_token text, p_expires timestamptz, p_at timestamptz) returns void
@@ -213,6 +213,121 @@ begin
   end if;
   perform core.staff_audit(v_actor, 'roleChange.approved', c.account_id,
     jsonb_build_object('change_id', p_id, 'requested_by', c.requested_by, 'before', v_before, 'after', core.staff_snapshot(c.account_id)));
+end $$;
+
+-- 0089's core.update_staff_user, plus the same check on the changes that count at once.
+create or replace function core.update_staff_user(p_id uuid, p_name text, p_role text, p_active boolean, p_token text, p_expires timestamptz,
+                                                  p_at timestamptz) returns boolean
+  language plpgsql security definer set search_path = pg_catalog, core, pg_temp as $$
+declare
+  v_actor uuid := core.staff_actor('admin');
+  a record;
+  c record;
+  v_pending boolean;
+  v_open boolean;
+  v_target text;
+  v_before jsonb;
+  v_after jsonb;
+  v_invited boolean := false;
+  v_setup boolean;
+  v_needs boolean;
+  v_first boolean := false;
+begin
+  if p_at is null or (p_active is not null and p_role is not null) then
+    raise exception 'p_at is required, and a role is not sent with active' using errcode = 'invalid_parameter_value';
+  end if;
+  if p_role is not null
+     and p_role not in ('management', 'operations', 'agent', 'logistics', 'customer_service', 'accountant', 'cashier', 'admin', 'hr') then
+    raise exception 'a staff role is required' using errcode = 'invalid_parameter_value';
+  end if;
+  select k.id, k.role, k.status, k.full_name, k.password_hash is not null as finished into a
+    from core.accounts k where k.id = p_id;
+  if not found then raise exception 'staff account not found' using errcode = 'no_data_found'; end if;
+  select r.id, r.role_after into c from gestion.role_changes r where r.account_id = p_id and r.status = 'pending';
+  v_pending := found;
+  -- An admin changes neither their own role (nor a request about it) nor their own access, so one admin always remains.
+  if p_id = v_actor and p_role is not null and (p_role <> a.role or v_pending) then
+    raise exception 'own role' using errcode = '55000', hint = 'ownRole';
+  end if;
+  if p_id = v_actor and p_active is false then
+    raise exception 'own access' using errcode = '55000', hint = 'ownActive';
+  end if;
+  v_before := core.staff_snapshot(p_id);
+  v_open := a.status = 'active';
+  -- Read before any write, under the staff lock.
+  v_setup := core.staff_first_setup();
+  -- Nobody could approve any more.
+  if p_active is false and v_open and a.role = 'management' and a.finished and not exists (
+       select 1 from core.accounts k
+        where k.id <> p_id and k.kind = 'staff' and k.role = 'management' and k.status = 'active' and k.password_hash is not null) then
+    raise exception 'the last management account' using errcode = '55000', hint = 'lastManagement';
+  end if;
+  -- DR33: the actor stays, but their own second factor may be locked or gone while their session is open. An admin who can sign in is not taken
+  -- away at once (a role that waits is checked at its approval) when no other one could sign in.
+  if v_open and a.role = 'admin' and a.finished
+     and (p_active is false
+          or (p_role <> 'admin' and (not core.role_needs_approval(a.role, p_role) or (v_setup and p_role = 'management'))))
+     and exists (select 1 from core.staff_totp t where t.account_id = p_id and t.locked_at is null)
+     and not exists (
+       select 1 from core.accounts k join core.staff_totp t on t.account_id = k.id and t.locked_at is null
+        where k.id <> p_id and k.role = 'admin' and k.status = 'active' and k.password_hash is not null) then
+    raise exception 'the last admin' using errcode = '55000', hint = 'lastAdmin';
+  end if;
+
+  if p_name is not null and p_name is distinct from a.full_name then
+    update core.accounts set full_name = p_name, updated_at = p_at where id = p_id;
+  end if;
+
+  if p_active is false then
+    -- Taking access away never waits.
+    if v_open then
+      update core.accounts
+         set status = 'closed', closed_at = p_at, updated_at = p_at,
+             sessions_valid_from = greatest(p_at, sessions_valid_from + interval '1 millisecond')
+       where id = p_id;
+    end if;
+    update gestion.role_changes set status = 'canceled' where account_id = p_id and status = 'pending';
+    delete from core.staff_invitations where account_id = p_id and accepted_at is null;
+    perform core.staff_drop_unsent_invitation(p_id);
+  elsif p_role is not null or p_active is true then
+    v_target := coalesce(p_role, case when v_pending then c.role_after end, a.role);
+    if v_pending and v_target = c.role_after then
+      null; -- the same request again, or `active: true`: it keeps waiting
+    elsif v_target = a.role and p_active is null and not v_pending then
+      null; -- the role already there, nothing waiting: nothing to do
+    else
+      update gestion.role_changes set status = 'canceled' where account_id = p_id and status = 'pending';
+      if v_open and v_target = a.role then
+        null; -- the role already held asks for nothing: the request, if any, is only canceled
+      elsif not v_open and not v_pending and p_active is null then
+        -- a disabled account stays disabled and holds no right: the role changes at once, and `active: true` is judged later
+        update core.accounts set "role" = v_target, updated_at = p_at where id = p_id;
+      else
+        v_needs := core.role_needs_approval(case when v_open then a.role end, v_target);
+        v_first := v_needs and v_setup and v_target = 'management';
+        if v_needs and not v_first then
+          -- a closed account shows the role asked for (it gives no right while closed)
+          if not v_open then
+            update core.accounts set "role" = v_target, updated_at = p_at where id = p_id;
+          end if;
+          insert into gestion.role_changes (account_id, role_before, role_after, opens_account, requested_by, requested_at)
+            values (p_id, case when v_open then a.role end, v_target, not v_open, v_actor, p_at);
+        else
+          update core.accounts set "role" = v_target, status = 'active', closed_at = null, updated_at = p_at where id = p_id;
+          if not v_open and not a.finished then
+            v_invited := core.staff_send_invitation(p_id, p_token, p_expires, p_at);
+          end if;
+        end if;
+      end if;
+    end if;
+  end if;
+
+  v_after := core.staff_snapshot(p_id);
+  if v_after is distinct from v_before then
+    perform core.staff_audit(v_actor, 'staffUser.updated', p_id, jsonb_build_object('before', v_before, 'after', v_after)
+      || case when v_first then jsonb_build_object('first_setup', true) else '{}'::jsonb end);
+  end if;
+  return v_invited;
 end $$;
 select set_config('role', 'fastgo_migrator', true);
 revoke create on schema core from fastgo_staff_auth;

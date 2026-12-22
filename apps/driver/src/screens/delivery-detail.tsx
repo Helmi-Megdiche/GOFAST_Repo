@@ -27,7 +27,7 @@ export function DeliveryDetail({ mission }: { mission: Mission }) {
   const arrived = mission.status === "arrived";
   const finished = delivery.finished(mission.id);
   const waiting = delivery.pendingFor(mission.id);
-  const states = mission.items.map((i) => delivery.parcelState(i.parcelId));
+  const states = mission.items.map((i) => delivery.parcelState(mission.id, i.parcelId));
   const todo = states.filter((s) => s === "inTransit").length;
 
   // The final check of the last parcel came back: the mission is done (AL13).
@@ -145,7 +145,7 @@ export function DeliveryDetail({ mission }: { mission: Mission }) {
             <ul aria-label={t("listLabel")} className="flex flex-col gap-2">
               {mission.items.map((item, index) => {
                 const state = states[index] ?? "inTransit";
-                const problem = delivery.problem(item.parcelId);
+                const problem = delivery.problem(mission.id, item.parcelId);
                 return (
                   <li
                     key={item.parcelId}

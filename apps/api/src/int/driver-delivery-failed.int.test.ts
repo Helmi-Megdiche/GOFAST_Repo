@@ -437,7 +437,7 @@ describe("T18 LIV-06 the answer order of the contract for deliveryFailed", () =>
 });
 
 describe("T18 R501 two failed attempts close the retry; the return is the way on", () => {
-  it("T18 R501 the second deliveryFailed makes attempts 2: retryParcel is then 422 attemptsExhausted and returnParcel is 200 returning (no new alert: the queue shows attempts)", async () => {
+  it("T18 R501 the second deliveryFailed makes attempts 2: retryParcel is then 422 attemptsExhausted and returnParcel is 200 returning (one R501 attemptsExhausted alert, #437)", async () => {
     const { d, mission: m, order, parcels } = await ready(1);
     const p = parcels[0]!;
     expect((await failed(d, m, [await failure(d, m, p)])).json().status).toBe("finished");
@@ -469,8 +469,14 @@ describe("T18 R501 two failed attempts close the retry; the return is the way on
     expect(second.statusCode, JSON.stringify(second.json())).toBe(200);
     expect(await parcelRow(p)).toEqual({ status: "delivery_failed", attempts: 2 });
     expect((await env.one("select count(*)::int as n from gestion.staff_alerts")).n).toBe(
-      alertsBefore,
+      alertsBefore + 1,
     );
+    expect(
+      await env.one(
+        "select rule, recipient_role from gestion.staff_alerts where kind = 'attemptsExhausted' and entity_id = $1",
+        [order],
+      ),
+    ).toEqual({ rule: "R501", recipient_role: "agent" });
 
     const refused = await env.staffPost(ops, `/v1/parcels/${p}/retry`, { from: "delivery_failed" });
     expect([

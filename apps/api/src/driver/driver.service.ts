@@ -8,14 +8,12 @@ import {
   MISSION_REFUSAL_REASON_MAX_CODE_POINTS,
   MISSION_REFUSAL_REASON_MIN_CODE_POINTS,
   type MissionStatus,
-  offlineFingerprint,
   INITIAL_PIN_STATE,
   isPinFormat,
   isStorableTimestamp,
   type PinState,
   pinLock,
 } from "@fastgo/domain";
-import { randomBytes, randomInt } from "node:crypto";
 import { sql } from "drizzle-orm";
 import type { Keys } from "../auth/crypto.ts";
 import { ipKey } from "../auth/ip.ts";
@@ -27,7 +25,7 @@ import type { Db, Tx } from "../db/index.ts";
 import { pgCode, pgHint } from "../db/retry.ts";
 import { ApiError } from "../http/errors.ts";
 import type { Actor } from "../http/session.ts";
-import { DELIVERY_CODE_SEAL_INFO, sealDeliveryCode } from "./delivery-code-seal.ts";
+import { DELIVERY_CODE_PURPOSE, makeDeliveryCodeEntries } from "./delivery-code-maker.ts";
 import { PROVISIONAL } from "../provisional.ts";
 import { TIMED_CURSOR } from "../http/cursor.ts";
 
@@ -111,8 +109,6 @@ const win = (a: unknown, b: unknown) =>
     : { start_at: iso(a), end_at: iso(b) };
 const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
 
-/** The HMAC purpose of a delivery code: the key is the API's (AUTH_SECRET), the parcel is part of what is signed. */
-const codePurpose = "delivery-code";
 type ItemRow = {
   mission_id: string;
   parcel_id: string;
@@ -714,47 +710,16 @@ export class DriverService {
     }
   }
 
-  /**
-   * LIV-07, R401, R402: a code for each parcel of the accepted delivery leg that has none. Every parcel has its own random 4-digit code and its
-   * own 16-byte salt (never shared). Only an HMAC of the code and its offline fingerprint are stored; the code itself is kept
-   * only sealed (AES-256-GCM, `code_sealed`) for the recipient link (SUI-02, not built): no SMS. Nothing is logged. True when codes were made.
-   */
+  /** LIV-07: the codes of the accepted delivery leg's parcels that have none (`delivery-code-maker.ts`). True when codes were made. */
   private async makeDeliveryCodes(tx: Tx, mission: Schemas["Mission"], at: Date): Promise<boolean> {
     const targets = (
       await tx.execute(sql`select core.delivery_code_targets(${mission.id}::uuid) as id`)
     ).rows.map((r) => (r as { id: string }).id);
     if (targets.length === 0) return false;
-    const sealKey = this.d.keys.derive(DELIVERY_CODE_SEAL_INFO);
-    const made = await Promise.all(
-      targets.map(async (parcelId) => {
-        const code = String(randomInt(0, 10 ** DELIVERY_CODE_DIGITS)).padStart(
-          DELIVERY_CODE_DIGITS,
-          "0",
-        );
-        const salt = randomBytes(16);
-        return {
-          parcelId,
-          code,
-          entry: {
-            parcel_id: parcelId,
-            code_hash: this.d.keys.mac(codePurpose, `${parcelId}:${code}`),
-            code_sealed: sealDeliveryCode(sealKey, code),
-            salt_hex: salt.toString("hex"),
-            iterations: PROVISIONAL.offlineIterations,
-            fingerprint: await offlineFingerprint(
-              code,
-              salt,
-              parcelId,
-              PROVISIONAL.offlineIterations,
-            ),
-          },
-        };
-      }),
-    );
-    const expires = new Date(at.getTime() + PROVISIONAL.deliveryCodeDays * 24 * 3_600_000);
+    const made = await makeDeliveryCodeEntries(this.d.keys, targets, at);
     const stored = (
       await tx.execute(
-        sql`select core.make_delivery_codes(${mission.id}::uuid, ${JSON.stringify(made.map((m) => m.entry))}::jsonb, ${expires.toISOString()}::timestamptz, ${at.toISOString()}::timestamptz) as id`,
+        sql`select core.make_delivery_codes(${mission.id}::uuid, ${JSON.stringify(made.entries)}::jsonb, ${made.expiresAt.toISOString()}::timestamptz, ${at.toISOString()}::timestamptz) as id`,
       )
     ).rows.map((r) => (r as { id: string }).id);
     return stored.length > 0;
@@ -824,7 +789,7 @@ export class DriverService {
         const res =
           proof?.kind === "code"
             ? await tx.execute(
-                sql`select core.parcel_proof(${parcelId}::uuid, ${body.event_id}::uuid, ${occurredAt}::timestamptz, ${sentAt}::timestamptz, ${pos.lat}::double precision, ${pos.lng}::double precision, ${pos.accuracy}::double precision, ${this.d.keys.mac(codePurpose, `${parcelId.toLowerCase()}:${proof.code}`)}, ${proof.checked_offline}::boolean, ${proof.offline_failed_attempts}::integer, ${PROVISIONAL.proofCodeLimit}::integer, ${PROVISIONAL.offlineCheckHours * 3600}::integer, ${MISSION_EVENT_MAX_SKEW_MS / 1000}::integer, ${received.toISOString()}::timestamptz) as r`,
+                sql`select core.parcel_proof(${parcelId}::uuid, ${body.event_id}::uuid, ${occurredAt}::timestamptz, ${sentAt}::timestamptz, ${pos.lat}::double precision, ${pos.lng}::double precision, ${pos.accuracy}::double precision, ${this.d.keys.mac(DELIVERY_CODE_PURPOSE, `${parcelId.toLowerCase()}:${proof.code}`)}, ${proof.checked_offline}::boolean, ${proof.offline_failed_attempts}::integer, ${PROVISIONAL.proofCodeLimit}::integer, ${PROVISIONAL.offlineCheckHours * 3600}::integer, ${MISSION_EVENT_MAX_SKEW_MS / 1000}::integer, ${received.toISOString()}::timestamptz) as r`,
               )
             : await tx.execute(
                 sql`select core.parcel_proof_images(${parcelId}::uuid, ${body.event_id}::uuid, ${occurredAt}::timestamptz, ${sentAt}::timestamptz, ${pos.lat}::double precision, ${pos.lng}::double precision, ${pos.accuracy}::double precision, ${proof?.kind}, ${imageIds?.photo}::uuid, ${imageIds?.signature ?? null}::uuid, ${PROVISIONAL.proofCodeLimit}::integer, ${MISSION_EVENT_MAX_SKEW_MS / 1000}::integer, ${received.toISOString()}::timestamptz) as r`,

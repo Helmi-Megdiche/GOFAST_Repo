@@ -42,6 +42,8 @@ import {
   fetchQueue,
   isFinal,
   refusalKeyOf,
+  refusalMessageKey,
+  zoneOf,
   type AssignmentCreate,
   type DispatchDriver,
   type QueueItem,
@@ -64,7 +66,8 @@ type Confirm = { driver: DispatchDriver; via: Via };
 type Attempt = { key: string; body: AssignmentCreate };
 
 /**
- * A06 (BO-06, BO-07, DR07, DR08): the orders waiting for a driver, oldest slot first, and the drivers of the chosen order. The address is
+ * A06 (BO-06, BO-07, DR07, DR08): the orders waiting for a driver (a pickup, or a delivery to make again, R501 R503), oldest slot first,
+ * and the drivers of the chosen order. The address is
  * the source of truth (zone, service, cursors, order). Every role of DR07 reads the queue; the drivers (they carry phones) and the two
  * ways to assign (offer in the app, assigned by phone) are for the DR08 roles. A confirm step comes before each assignment, and the same
  * Idempotency-Key and body go again until the API gives a final answer. The queue reads again on live events; beside it, the live map of
@@ -99,8 +102,7 @@ export function DispatchScreen() {
       if (read.status === "ok")
         setZones((known) => {
           const next = { ...known };
-          for (const item of read.queue.items)
-            next[item.departure.zone_id] = item.departure.zone_name;
+          for (const item of read.queue.items) next[zoneOf(item).zone_id] = zoneOf(item).zone_name;
           return Object.keys(next).length === Object.keys(known).length ? known : next;
         });
       // `at` is when the queue was read: the waiting times are counted from here, not from each render.
@@ -142,7 +144,9 @@ export function DispatchScreen() {
     answer?.status === "ok"
       ? (answer.queue.items.find((i) => i.order_id === filters.order) ?? null)
       : null;
-  const attemptId = (c: Confirm) => `${filters.order}|${c.driver.driver_id}|${c.via}`;
+  // The leg is part of the choice: the delivery of an order is not a retry of its pickup.
+  const attemptId = (c: Confirm) =>
+    `${filters.order}|${selected?.leg}|${c.driver.driver_id}|${c.via}`;
   const pending = confirm ? attempts[attemptId(confirm)] : undefined;
 
   const choose = (driver: DispatchDriver, via: Via) => {
@@ -156,7 +160,8 @@ export function DispatchScreen() {
   };
 
   const send = async () => {
-    if (!confirm || !filters.order || running) return;
+    if (!confirm || !filters.order || !selected || running) return;
+    const { leg } = selected;
     const id = attemptId(confirm);
     let attempt = attempts[id];
     if (!attempt) {
@@ -185,12 +190,20 @@ export function DispatchScreen() {
     if (result.status === "created") {
       setNotice({
         tone: "success",
-        text: t(confirm.via === "phone" ? "result.assigned" : "result.offered", {
-          name: confirm.driver.name,
-        }),
+        text: t(
+          confirm.via !== "phone"
+            ? "result.offered"
+            : leg === "delivery"
+              ? "result.assignedDelivery"
+              : "result.assigned",
+          { name: confirm.driver.name },
+        ),
       });
     } else {
-      setNotice({ tone: "error", text: t(`refusals.${refusalKeyOf(result)}`) });
+      setNotice({
+        tone: "error",
+        text: t(`refusals.${refusalMessageKey(refusalKeyOf(result), leg)}`),
+      });
     }
     if (isFinal(result)) {
       // The order may have moved: read the queue and the drivers again, whatever the answer.
@@ -284,7 +297,13 @@ export function DispatchScreen() {
                       <Th>{t("queue.columns.service")}</Th>
                       <Th>{t("queue.columns.parcels")}</Th>
                       <Th alignEnd>{t("queue.columns.cod")}</Th>
-                      <Th>{t("queue.columns.slot")}</Th>
+                      <Th>
+                        {t(
+                          answer.queue.items.some((i) => i.leg === "delivery")
+                            ? "queue.columns.slotAny"
+                            : "queue.columns.slot",
+                        )}
+                      </Th>
                       <Th>{t("queue.columns.route")}</Th>
                       <Th>{t("queue.columns.refusals")}</Th>
                       {canAssign ? <Th>{t("queue.columns.action")}</Th> : null}
@@ -380,6 +399,7 @@ export function DispatchScreen() {
               {confirm ? (
                 <ConfirmPanel
                   confirm={confirm}
+                  leg={selected.leg}
                   code={selected.tracking_number}
                   reason={pending ? (pending.body.reason ?? "") : reason}
                   locked={pending !== undefined}
@@ -449,6 +469,20 @@ function Waiting({ since, now }: { since: string; now: number }) {
   );
 }
 
+function SlotWindow({ slot }: { slot: NonNullable<QueueItem["delivery_slot"]> }) {
+  const t = useTranslations("backoffice.dispatch.queue");
+  return t.rich("slot", {
+    from: () => <DateTime value={slot.start_at} />,
+    // A slot that ends on another day (Africa/Tunis) shows the date of its end too.
+    to: () => (
+      <DateTime
+        value={slot.end_at}
+        style={tunisDay(slot.start_at) === tunisDay(slot.end_at) ? "time" : "dateTime"}
+      />
+    ),
+  });
+}
+
 function QueueRow({
   now,
   item,
@@ -467,10 +501,18 @@ function QueueRow({
   const t = useTranslations("backoffice.dispatch.queue");
   const offers = useTranslations("offers");
   const alerted = atRefusalAlert(item.refusals, alertAfter);
+  const delivery = item.leg === "delivery";
   return (
     <Tr tone={selected ? "highlight" : alerted ? "error" : "default"}>
       <Td label={t("columns.code")}>
-        <Ltr mono>{item.tracking_number}</Ltr>
+        {delivery ? (
+          <span className="flex flex-col items-start gap-1 group-data-stacked/table:@max-[600px]:items-end">
+            <Ltr mono>{item.tracking_number}</Ltr>
+            <Badge tone="info">{t("deliveryAgain")}</Badge>
+          </span>
+        ) : (
+          <Ltr mono>{item.tracking_number}</Ltr>
+        )}
       </Td>
       <Td label={t("columns.waiting")}>
         <Waiting since={item.waiting_since} now={now} />
@@ -486,21 +528,17 @@ function QueueRow({
       <Td alignEnd label={t("columns.cod")}>
         {item.cod_total_millimes > 0 ? <Money millimes={item.cod_total_millimes} /> : "–"}
       </Td>
-      <Td label={t("columns.slot")}>
-        {t.rich("slot", {
-          from: () => <DateTime value={item.pickup_slot.start_at} />,
-          // A slot that ends on another day (Africa/Tunis) shows the date of its end too.
-          to: () => (
-            <DateTime
-              value={item.pickup_slot.end_at}
-              style={
-                tunisDay(item.pickup_slot.start_at) === tunisDay(item.pickup_slot.end_at)
-                  ? "time"
-                  : "dateTime"
-              }
-            />
-          ),
-        })}
+      <Td label={t(delivery ? "columns.slotDelivery" : "columns.slot")}>
+        {!delivery ? (
+          <SlotWindow slot={item.pickup_slot} />
+        ) : item.delivery_slot ? (
+          // One block, so the card reads it as one sentence.
+          <span>
+            <SlotWindow slot={item.delivery_slot} />
+          </span>
+        ) : (
+          t("noSlot")
+        )}
       </Td>
       <Td label={t("columns.route")}>
         {t("route", { from: item.departure.zone_name, to: item.arrival.zone_name })}
@@ -530,6 +568,7 @@ function QueueRow({
 
 function ConfirmPanel({
   confirm,
+  leg,
   code,
   reason,
   locked,
@@ -540,6 +579,7 @@ function ConfirmPanel({
   onCancel,
 }: {
   confirm: Confirm;
+  leg: QueueItem["leg"];
   code: string;
   reason: string;
   /** The request of a first try is kept for the retry: its reason cannot change. */
@@ -574,7 +614,7 @@ function ConfirmPanel({
     >
       <h3 className="text-h4">{t(phone ? "titlePhone" : "titleOffer")}</h3>
       <p className="text-sm">
-        {t.rich(phone ? "textPhone" : "textOffer", {
+        {t.rich(`${phone ? "textPhone" : "textOffer"}${leg === "delivery" ? "Delivery" : ""}`, {
           name: confirm.driver.name,
           code: () => <Ltr mono>{code}</Ltr>,
         })}

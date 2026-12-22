@@ -875,7 +875,7 @@ describe("DR34 CC3 a right over accounting waits for management", () => {
       )
     ).rows.map((x) => x.id);
     const restore = () => q("update core.accounts set role = 'admin' where id = any($1)", [aside]);
-    return { other, boss, change, restore };
+    return { other, target, boss, change, restore };
   }
   const LAST_ADMIN = [409, "STATE_CONFLICT", "status", "lastAdmin"];
 
@@ -901,6 +901,31 @@ describe("DR34 CC3 a right over accounting waits for management", () => {
         const res = await approve(t.boss, t.change);
         expect(res.statusCode, JSON.stringify(res.json())).toBe(status);
         if (status === 409) expect(codes(res)).toEqual(LAST_ADMIN);
+      } finally {
+        await t.restore();
+      }
+    });
+
+  for (const [what, body] of [
+    ["disabled", { active: false }],
+    ["given another role", { role: "agent" }],
+  ] as const)
+    it(`DR33: the last admin who can sign in is not ${what} by an admin whose own second factor is locked`, async () => {
+      const t = await onlyOtherAdmin();
+      try {
+        // the session of the acting admin is still open
+        await factor(t.other.id, true);
+        // a target who cannot sign in either is not the last one: nothing is lost by the change
+        const idle = await make("admin");
+        expect((await patch(t.other, idle.id, body)).statusCode).toBe(200);
+        await factor(t.target.id);
+        const before = await written(t.target.id);
+        expect(codes(await patch(t.other, t.target.id, { ...body, name: "Z" }))).toEqual(
+          LAST_ADMIN,
+        );
+        expect(await written(t.target.id)).toEqual(before);
+        await q("update core.staff_totp set locked_at = null where account_id = $1", [t.other.id]);
+        expect((await patch(t.other, t.target.id, body)).statusCode).toBe(200);
       } finally {
         await t.restore();
       }

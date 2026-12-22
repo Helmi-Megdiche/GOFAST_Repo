@@ -85,7 +85,7 @@ beforeAll(async () => {
     pricingOptions({ ...deps, now }),
     ordersOptions({ ...deps, now, webUrl: ORIGIN, guest: auth.csrf }),
     invoicesOptions({ db: appDb }),
-    dispatchOptions({ db: appDb, now }),
+    dispatchOptions({ authSecret: "s".repeat(40), db: appDb, now }),
   );
   app = await createApp(
     { trustProxy: false },

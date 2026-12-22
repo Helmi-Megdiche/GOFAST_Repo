@@ -63,7 +63,7 @@ await files
 const contact = contactOptions({ db, redis, authSecret, altchaHmacKey, files });
 // GH-22: the orders; SUI-05 reads the images of the proofs from the same store.
 const orders = ordersOptions({ db, redis, authSecret, guest: auth.csrf, proofs: { files } });
-const dispatch = dispatchOptions({ db });
+const dispatch = dispatchOptions({ db, authSecret });
 // GH-221 (P2a): the customer lookup of the phone order.
 const customers = customersOptions({ db, redis, authSecret });
 const dashboard = dashboardOptions({ db });

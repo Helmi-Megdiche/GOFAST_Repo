@@ -466,6 +466,7 @@ describe("GH-26 R4 B1 DR08: assign and unassign decisions", () => {
   const lockedAssign = (over: Partial<LockedAssign> = {}): LockedAssign => ({
     orderStatus: "confirmed",
     driverEligible: true,
+    parcels: [],
     driverReasons: [],
     activeMission: null,
     ...over,

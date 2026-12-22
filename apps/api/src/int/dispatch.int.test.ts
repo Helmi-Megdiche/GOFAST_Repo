@@ -40,7 +40,7 @@ beforeAll(async () => {
   appDb = new Db(testDb.url("fastgo_app"), 8);
   const deps = { db: appDb, redis, authSecret: "s".repeat(40), totpKey: Buffer.alloc(32, 6) };
   const auth = authOptions({ nodeEnv: "test", allowedOrigins: [ORIGIN] }, deps);
-  const merged = mergeOptions(auth, dispatchOptions({ db: appDb }));
+  const merged = mergeOptions(auth, dispatchOptions({ authSecret: "s".repeat(40), db: appDb }));
   app = await createApp(
     { trustProxy: false },
     {

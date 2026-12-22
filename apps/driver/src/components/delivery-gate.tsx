@@ -30,7 +30,7 @@ export function DeliveryGate({
       (withParcel &&
         delivery.finished(mission.id) === null &&
         (!mission.items.some((i) => i.parcelId === parcelId) ||
-          delivery.parcelState(parcelId) !== "inTransit")));
+          delivery.parcelState(mission.id, parcelId) !== "inTransit")));
   useEffect(() => {
     if (notReady) void navigate(`/${locale}/missions/${id}`, { replace: true });
   }, [notReady, navigate, locale, id]);

@@ -1,14 +1,16 @@
 post:
   operationId: assignMission
-  summary: Offer a pickup to a driver
+  summary: Offer a pickup or a waiting delivery to a driver
   description: >-
-    DR08, R4, BO-07. Creates one pickup mission for an active driver account. With `via: app` (the default) it is `proposed` and the order stays
+    DR08, R4, BO-07. Creates one mission for an active driver account: the pickup of a `confirmed` order or, R501 and R503, the delivery of the
+    parcels that wait (`at_depot` with an attempt left, or `taken` after a refused delivery offer). A delivery leaves when the driver accepts:
+    its parcels go `in_transit` with a new delivery code, at once with `via: phone`. What follows is written for a pickup; for a delivery the order keeps its state until the departure. With `via: app` (the default) it is `proposed` and the order stays
     `confirmed` until the driver accepts (driver app). With `via: phone` the dispatcher called the driver, who accepted: the mission is created
     `accepted`, with `accepted_at` set to the assignment time, and the order goes `assigned` in the same step; the events carry the staff actor, `via: phone` and the optional `reason`. R303: a
     `proposed` mission ends at `expires_at` (the existing setting G-32, empty = no limit); the worker re-offers it to the next eligible driver
     (the offer ends after `mission_offer_seconds`) and alerts the logistics manager once per order at 3 refused or expired offers (`missionRefusals`; G-39, admin setting `mission_refusals_alert`, PROVISIONAL). Idempotent
-    by key (R202). Refusals, with nothing written: 409 STATE_CONFLICT, reason `notAssignable` (R301: the order is not `confirmed`) or
-    `alreadyAssigned` (an active pickup mission exists, also when two requests race); 422 RULE_REFUSED on `driver_id` with the reason
+    by key (R202). Refusals, with nothing written: 409 STATE_CONFLICT, reason `notAssignable` (R301: the order is not `confirmed`, and no parcel waits for a delivery) or
+    `alreadyAssigned` (an active mission of the leg exists, also when two requests race); 422 RULE_REFUSED on `driver_id` with the reason
     `notADriver`, or one of the rules of the driver (R302, R304, R305), checked in this order: `offDuty` (not on duty), `notAvailable` (on duty, but neither a request nor a
     position within `driver_presence_seconds` (300 s, G-40): never `on_duty` alone), `zoneNotCovered` (the pickup délégation is not in the driver's
     profile), `insuranceExpired`, `inspectionExpired` (the dates of the profile are before today, or missing), then, only with `via: app`,

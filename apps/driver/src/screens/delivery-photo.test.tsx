@@ -17,7 +17,7 @@ const delivery = {
   parcelState: vi.fn(() => "inTransit"),
   wrongCount: vi.fn(() => 0),
   reported: vi.fn(),
-  isLocked: vi.fn((id: string) => lockedIds.has(id)),
+  isLocked: vi.fn((_mission: string, id: string) => lockedIds.has(id)),
   lock: vi.fn((id: string) => void lockedIds.add(id)),
   settle: vi.fn(),
   finish: vi.fn(),
@@ -185,7 +185,7 @@ describe("delivery photo screen (R401, R403, T15)", () => {
     expect(host.textContent).toContain(t.code.locked);
     expect(host.textContent).not.toContain("Le serveur a refusé ces données");
     expect(host.querySelector("form")).toBeNull();
-    expect(delivery.lock).toHaveBeenCalledWith(PARCEL);
+    expect(delivery.lock).toHaveBeenCalledWith("m1", PARCEL);
     expect(port.submitProof).toHaveBeenCalledTimes(1);
   });
 

@@ -134,7 +134,7 @@ beforeAll(async () => {
     customersOptions({ db, redis, authSecret: SECRET }),
     auditOptions({ db }),
     zonesOptions({ db }),
-    dispatchOptions({ db }),
+    dispatchOptions({ authSecret: "s".repeat(40), db }),
     contactOptions({ ...deps, altchaHmacKey: HMAC, files: noFiles, captcha }),
     usersOptions(deps),
   );

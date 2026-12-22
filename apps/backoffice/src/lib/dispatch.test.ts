@@ -16,6 +16,8 @@ import {
   mapAssignAnswer,
   REASON_MAX,
   refusalKeyOf,
+  refusalMessageKey,
+  zoneOf,
   type DispatchDriver,
 } from "./dispatch";
 
@@ -297,5 +299,25 @@ describe("RV-07 the reason limit", () => {
     );
     const block = yaml.slice(yaml.indexOf("StaffReason:"));
     expect(Number(/maxLength:\s*(\d+)/.exec(block)?.[1])).toBe(REASON_MAX);
+  });
+});
+
+describe("R501 R503 a delivery to make again", () => {
+  const departure = { zone_id: "d", zone_name: "Lac 2" };
+  const arrival = { zone_id: "a", zone_name: "Bardo" };
+
+  it("R302 is covered in the recipient's zone, a pickup in the pickup zone", () => {
+    expect(zoneOf({ leg: "delivery", departure, arrival })).toBe(arrival);
+    expect(zoneOf({ leg: "pickup", departure, arrival })).toBe(departure);
+  });
+
+  it("has its own sentence for each refusal that speaks of the pickup, in the three languages", () => {
+    for (const key of ["notAssignable", "alreadyAssigned", "zoneNotCovered"] as const) {
+      expect(refusalMessageKey(key, "pickup")).toBe(key);
+      expect(refusalMessageKey(key, "delivery")).toBe(`${key}Delivery`);
+      for (const locale of ["fr", "ar", "en"] as const)
+        expect(messages[locale].backoffice.dispatch.refusals).toHaveProperty(`${key}Delivery`);
+    }
+    expect(refusalMessageKey("offDuty", "delivery")).toBe("offDuty");
   });
 });

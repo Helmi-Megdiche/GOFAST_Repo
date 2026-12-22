@@ -55,7 +55,7 @@ beforeAll(async () => {
     invoicesOptions({ db: appDb }),
     paymentsOptions({ db: appDb, now }),
     refundsOptions({ db: appDb, now }),
-    dispatchOptions({ db: appDb, now }),
+    dispatchOptions({ authSecret: "s".repeat(40), db: appDb, now }),
   );
   app = await createApp(
     { trustProxy: false },

@@ -1,6 +1,8 @@
 import { sql } from "drizzle-orm";
 import type { ParcelStatus, OrderStatus } from "@fastgo/domain";
+import type { Keys } from "../auth/crypto.ts";
 import type { Db, Tx } from "../db/index.ts";
+import { makeDeliveryCodeEntries } from "../driver/delivery-code-maker.ts";
 import { ApiError } from "../http/errors.ts";
 import type { Actor } from "../http/session.ts";
 import { definerErrorOf } from "../orders/orders.repo.ts";
@@ -44,7 +46,10 @@ export const dispatchErrorOf = (error: unknown): ApiError | undefined => {
   if (code === "23514" && constraint === "loss_declarations_other_validator")
     return new ApiError("SAME_ACTOR");
   // B1: the unique index is the net under the check made under lock_order; a race answers 409, never a 500 (RV-22).
-  if (code === "23505" && constraint === "missions_one_active_pickup")
+  if (
+    code === "23505" &&
+    (constraint === "missions_one_active_pickup" || constraint === "missions_one_active_delivery")
+  )
     return new ApiError("STATE_CONFLICT", [{ name: "order", reason: "alreadyAssigned" }]);
   // GH-290: assign_mission checks the rules of the driver again under the lock (DR302: R302, DR304: R304); the first reason is the hint.
   const hint = e.cause?.hint ?? e.hint;
@@ -80,6 +85,7 @@ const lockedAssignOf = (j: Json): LockedAssign => ({
   driverEligible: j.driver_eligible === true,
   driverReasons: (j.driver_reasons as string[] | undefined) ?? [],
   activeMission: j.active_mission ? (j.active_mission as LockedAssign["activeMission"]) : null,
+  parcels: j.parcels as LockedAssign["parcels"],
 });
 const lockedMissionOf = (j: Json): LockedMission => {
   const m = j.mission as Json;
@@ -102,7 +108,10 @@ const first = async (tx: Tx, query: ReturnType<typeof sql>): Promise<Json> =>
 
 /** The writes of 26a. Every call runs under the actor; the locks and the rights are the definers' (0028), the decisions the service's. */
 export class DispatchRepo implements DispatchPort {
-  constructor(private readonly db: Db) {}
+  constructor(
+    private readonly db: Db,
+    private readonly keys: Keys,
+  ) {}
 
   private async definer<T>(actor: Actor, fn: (tx: Tx) => Promise<T>): Promise<T> {
     try {
@@ -208,7 +217,8 @@ export class DispatchRepo implements DispatchPort {
   ): Promise<AssignmentOut> {
     return this.definer(actor, async (tx) => {
       // One reading of the clock for the presence window, the dates of the papers and the event time (R406).
-      const at = now().toISOString();
+      const atDate = now();
+      const at = atDate.toISOString();
       const decision = decide(
         lockedAssignOf(
           await first(
@@ -221,17 +231,31 @@ export class DispatchRepo implements DispatchPort {
         tx,
         sql`select core.assign_mission(${orderId}::uuid, ${driverId}::uuid, ${decision.orderStatus}, ${decision.via}, ${decision.reasonNote}, ${at}::timestamptz) as r`,
       );
+      // A delivery taken on the phone has left: its codes are made now, in the same transaction (LIV-07). Never logged.
+      if (done.kind === "delivery" && done.status === "accepted")
+        await this.makeCodes(tx, done.mission_id as string, atDate);
       return {
         mission_id: done.mission_id as string,
         order_id: done.order_id as string,
         driver_id: done.driver_id as string,
-        kind: "pickup",
+        kind: done.kind as AssignmentOut["kind"],
         status: done.status as AssignmentOut["status"],
         via: done.via as "app" | "phone",
         expires_at:
           done.expires_at == null ? null : new Date(done.expires_at as string).toISOString(),
       };
     });
+  }
+
+  private async makeCodes(tx: Tx, missionId: string, at: Date): Promise<void> {
+    const targets = (
+      await tx.execute(sql`select core.staff_delivery_code_targets(${missionId}::uuid) as id`)
+    ).rows.map((r) => (r as { id: string }).id);
+    if (targets.length === 0) return;
+    const made = await makeDeliveryCodeEntries(this.keys, targets, at);
+    await tx.execute(
+      sql`select core.staff_make_delivery_codes(${missionId}::uuid, ${JSON.stringify(made.entries)}::jsonb, ${made.expiresAt.toISOString()}::timestamptz)`,
+    );
   }
 
   unassignMission(
