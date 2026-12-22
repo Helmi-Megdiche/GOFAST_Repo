@@ -21,7 +21,7 @@ get:
       headers:
         Cache-Control:
           description: Always `private, no-store`.
-          schema: { type: string }
+          schema: { type: string, const: "private, no-store" }
       content:
         image/jpeg:
           schema: { type: string, format: binary }

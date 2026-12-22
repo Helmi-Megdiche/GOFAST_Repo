@@ -1571,7 +1571,7 @@ export interface paths {
         };
         /**
          * Read the proofs of delivery of an order (sender)
-         * @description CLX2 (SUI-05 "Preuve de livraison consultable par l'expéditeur"; LIV-07 code, signature, photo). Addition to the cahier (its route table names no read of a proof). The proof that delivered each parcel of the caller's own order: one item per parcel handed over, in parcel order. Same scope as `getOrder` for the two sender roles: an individual reads the orders of the account, a merchant the orders of the company; an order of another account answers 404 like an unknown one (regles.md:153). An order with no parcel handed over yet answers 200 with an empty list. Only a proof the server accepted is here: a proof it refused (R401, R402) is never shown, nor that there was one. The answer never holds the code itself, the position, the driver or the validator, and an R403 alert stays with the staff. PROVISIONAL (cahier silent): the sender sees the recipient's signature and the photo as the driver took them. The recipient link and the public tracking do not carry the proof (R405).
+         * @description CLX2 (SUI-05 "Preuve de livraison consultable par l'expéditeur"; LIV-07 code, signature, photo). Addition to the cahier (its route table names no read of a proof). The proof that delivered each parcel of the caller's own order: one item per parcel handed over, in parcel order. Same scope as `getOrder` for the two sender roles: an individual reads the orders of the account, a merchant the orders of the company; an order of another account answers 404 like an unknown one (regles.md:178). An order with no parcel handed over yet answers 200 with an empty list. Only a proof the server accepted is here: a proof it refused (R401, R402) is never in this answer. The answer never holds the code itself, the position, the driver or the validator, and an R403 alert stays with the staff. PROVISIONAL (cahier silent): the sender sees the recipient's signature and the photo as the driver took them. The recipient link (R406) and the public tracking (R405) do not carry the proof.
          */
         get: operations["getOrderProofs"];
         put?: never;
@@ -4315,7 +4315,7 @@ export interface components {
             cod_millimes: components["schemas"]["Money"];
             id: components["schemas"]["ResourceId"];
             index: number;
-            /** @description When the latest proof of this parcel was captured. Null until a proof exists. Never the proof itself (no file, no position, no validator), which the sender reads with `getOrderProofs`. */
+            /** @description When the latest proof of this parcel was captured, a refused one included (R402). Null until a proof exists. Never the proof itself (no file, no position, no validator). The sender reads the accepted proof with `getOrderProofs`. */
             proof_at: components["schemas"]["UtcTimestamp"] | null;
             /** @description The proof the delivery of this parcel needs. */
             proof_level: components["schemas"]["ProofLevel"];
@@ -4334,7 +4334,7 @@ export interface components {
             /** @description Null once the account is closed (R105). */
             phone: components["schemas"]["PhoneE164"] | null;
         };
-        /** @description The accepted proof of one parcel (R401). Either the recipient's code was checked, or there are images (LIV-07). */
+        /** @description The accepted proof of one parcel (R401). Either the recipient's code was checked, or there are images (LIV-07); neither means that the images were erased (D9). */
         OrderProof: {
             /** @description When the driver took the proof, which can be before the server received it (R402). */
             captured_at: components["schemas"]["UtcTimestamp"];
@@ -8858,7 +8858,7 @@ export interface operations {
             200: {
                 headers: {
                     /** @description Always `private, no-store`. */
-                    "Cache-Control"?: string;
+                    "Cache-Control"?: "private, no-store";
                     [name: string]: unknown;
                 };
                 content: {

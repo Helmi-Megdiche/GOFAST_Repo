@@ -156,7 +156,7 @@ OrderParcel:
       x-cahier: addition
       $ref: "common.yaml#/ProofLevel"
     proof_at:
-      description: When the latest proof of this parcel was captured. Null until a proof exists. Never the proof itself (no file, no position, no validator), which the sender reads with `getOrderProofs`.
+      description: When the latest proof of this parcel was captured, a refused one included (R402). Null until a proof exists. Never the proof itself (no file, no position, no validator). The sender reads the accepted proof with `getOrderProofs`.
       x-cahier: addition
       oneOf: [{ $ref: "common.yaml#/UtcTimestamp" }, { type: "null" }]
     status: { $ref: "common.yaml#/ParcelStatus" }
@@ -176,7 +176,7 @@ OrderProofs:
       items: { $ref: "#/OrderProof" }
 OrderProof:
   type: object
-  description: The accepted proof of one parcel (R401). Either the recipient's code was checked, or there are images (LIV-07).
+  description: The accepted proof of one parcel (R401). Either the recipient's code was checked, or there are images (LIV-07); neither means that the images were erased (D9).
   x-cahier: addition
   required: [parcel_id, captured_at, code_verified, images]
   additionalProperties: false

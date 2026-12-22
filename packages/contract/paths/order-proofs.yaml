@@ -5,11 +5,11 @@ get:
     CLX2 (SUI-05 "Preuve de livraison consultable par l'expéditeur"; LIV-07 code, signature, photo). Addition to the cahier (its route table
     names no read of a proof). The proof that delivered each parcel of the caller's own order: one item per parcel handed over, in parcel order.
     Same scope as `getOrder` for the two sender roles: an individual reads the orders of the account, a merchant the orders of the
-    company; an order of another account answers 404 like an unknown one (regles.md:153). An order with no parcel handed over yet answers 200 with an empty list.
-    Only a proof the server accepted is here: a proof it refused (R401, R402) is never shown, nor that there was one. The answer never holds the
+    company; an order of another account answers 404 like an unknown one (regles.md:178). An order with no parcel handed over yet answers 200 with an empty list.
+    Only a proof the server accepted is here: a proof it refused (R401, R402) is never in this answer. The answer never holds the
     code itself, the position, the driver or the validator, and an R403 alert stays with the staff.
     PROVISIONAL (cahier silent): the sender sees the recipient's signature and the photo as the driver took them. The recipient link
-    and the public tracking do not carry the proof (R405).
+    (R406) and the public tracking (R405) do not carry the proof.
   tags: [orders]
   x-roles: [individual, merchant]
   x-replay: none
