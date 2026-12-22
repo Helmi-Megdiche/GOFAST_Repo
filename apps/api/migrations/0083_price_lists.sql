@@ -347,7 +347,7 @@ create policy price_writer_all on core.price_lists for all to fastgo_invoice_wri
 create policy price_writer_all on core.prices for all to fastgo_invoice_writer using (true) with check (true);
 grant select (id) on core.zones to fastgo_invoice_writer;
 grant select (code, active) on core.services to fastgo_invoice_writer;
--- core.orders: the app writes the grid with the order and never reads it; `price_grid_of_order` reads it (the id is the writer's since 0063).
+-- core.orders: the app writes the grid with the order and the API never returns it; `price_grid_of_order` reads it (the id is the writer's since 0063).
 grant insert (price_list_id) on core.orders to fastgo_app;
 grant select (price_list_id) on core.orders to fastgo_readonly;
 grant select (price_list_id, created_at) on core.orders to fastgo_invoice_writer;
