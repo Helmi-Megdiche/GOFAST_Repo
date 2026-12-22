@@ -128,25 +128,22 @@ describe("PRO-06: render", () => {
     expect(read?.text).toBe(label.barcode);
   });
 
-  it("PRO-06: a character the fonts lack is left out, so nothing runs off the label", async () => {
-    const odd = "Amel \u{1F600}\u{1F381}\u{1F600}\u{1F381} \u0007\u0001 B";
+  it("PRO-06: a character the fonts lack is left out: the label is the one without it", async () => {
+    const odd = "Amel\u{1F600}\u{1F381}\u0007\u0001 B";
     for (const lang of ["fr", "ar"] as const) {
-      const { texts } = drawn(
-        await render(model([{ ...label, name: odd, address: odd, landmark: odd }], lang)),
-      );
-      for (const { x } of texts) {
-        expect(x).toBeGreaterThanOrEqual(PAGE.margin - 0.01);
-        expect(x).toBeLessThan(PAGE.width - PAGE.margin);
-      }
-      const plain = drawn(await render(model([{ ...label, name: "Amel  B" }], lang)));
-      expect(texts[1]!.y).toBe(plain.texts[1]!.y);
+      const of = (text: string) =>
+        render(model([{ ...label, name: text, address: text, landmark: text }], lang));
+      expect((await of(odd)).equals(await of("Amel B"))).toBe(true);
     }
   });
 
   it("PRO-06: a stored text of any length costs what the lines drawn cost", async () => {
     // Before the bound, one 10 000-character word took 46 s and stopped every other request.
     const start = performance.now();
-    for (const long of ["A".repeat(100_000), "ن".repeat(100_000), "a ".repeat(50_000)])
+    const texts = ["A", "ن", "a ", "\u0301", "\u064e", "\u200b", "\u200d"].map(
+      (c) => `a${c.repeat(50_000)}`,
+    );
+    for (const long of texts)
       await render(model([{ ...label, name: long, address: long, landmark: long, city: long }]));
     expect(performance.now() - start).toBeLessThan(5_000);
   }, 60_000);

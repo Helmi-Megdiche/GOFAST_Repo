@@ -45,6 +45,7 @@ export function LabelsView() {
   const inFlight = useRef(false);
   const notice = useRef<HTMLDivElement>(null);
   const ready = useRef<HTMLDivElement>(null);
+  const printer = useRef<HTMLDivElement>(null);
 
   // The blob URL is freed when another file replaces it, when the choice changes and on leaving.
   useEffect(() => {
@@ -113,6 +114,7 @@ export function LabelsView() {
   const count = labelCount(orders, ids);
   const first = orders.find((order) => order.id === ids[0]);
   const full = ids.length >= MAX_ORDERS;
+  const all = ids.length === Math.min(orders.length, MAX_ORDERS);
 
   return (
     <div className="flex flex-col gap-4">
@@ -122,7 +124,15 @@ export function LabelsView() {
             <span className="flex flex-col items-start gap-2">
               {t(problem)}
               {problem === "printFailed" && ids.length > 0 ? (
-                <Button size="sm" variant="secondary" onClick={() => print(session, ids)}>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => {
+                    // This button goes away with the message: the focus moves to the busy one.
+                    printer.current?.querySelector("button")?.focus();
+                    void print(session, ids);
+                  }}
+                >
                   {t("retry")}
                 </Button>
               ) : null}
@@ -157,7 +167,7 @@ export function LabelsView() {
                 disabled={busy}
                 onClick={() => choose(toggleAll(orders, picked))}
               >
-                {t("selectAll")}
+                {t(all ? "clearAll" : "selectAll")}
               </Button>
             </div>
             {orders.length > MAX_ORDERS ? (
@@ -182,16 +192,18 @@ export function LabelsView() {
               <span className="font-medium">{t("format")}</span>
               <Ltr>{t("formatValue")}</Ltr>
             </p>
-            <Button
-              className="self-start"
-              disabled={count === 0}
-              aria-disabled={busy || undefined}
-              aria-busy={busy || undefined}
-              onClick={() => print(session, ids)}
-            >
-              <Icon name="print" />
-              {busy ? t("preparing") : t("print", { count })}
-            </Button>
+            <div ref={printer} className="self-start">
+              {" "}
+              <Button
+                disabled={count === 0}
+                aria-disabled={busy || undefined}
+                aria-busy={busy || undefined}
+                onClick={() => print(session, ids)}
+              >
+                <Icon name="print" />
+                {busy ? t("preparing") : t("print", { count })}
+              </Button>
+            </div>
             <div ref={ready} role="status" className="flex flex-col items-start gap-2 empty:hidden">
               {file ? (
                 <>

@@ -2656,6 +2656,7 @@ native-speaker review before release (CLAUDE.md).
 | `orders.status.returned` | تمت الإعادة | Rendue | [ ] |
 | `parcelLabels.cap` | {max} طلبًا كحد أقصى في كل عملية طباعة. | {max} commandes au maximum par impression. | [ ] |
 | `parcelLabels.changed` | تغيّرت القائمة. تم تحديثها: تحقق من اختيارك. | La liste a changé. Elle a été mise à jour : vérifiez votre sélection. | [ ] |
+| `parcelLabels.clearAll` | إلغاء تحديد الكل | Tout désélectionner | [ ] |
 | `parcelLabels.emptyText` | الملصقات خاصة بالطلبات التي لم تُستلم بعد. | Les étiquettes concernent les commandes pas encore enlevées. | [ ] |
 | `parcelLabels.emptyTitle` | لا توجد طرود تحتاج إلى ملصق | Aucun colis à étiqueter | [ ] |
 | `parcelLabels.error.retry` | إعادة المحاولة | Réessayer | [ ] |
@@ -2674,7 +2675,7 @@ native-speaker review before release (CLAUDE.md).
 | `parcelLabels.preview.recipient` | المستلم | Destinataire | [ ] |
 | `parcelLabels.preview.title` | معاينة | Aperçu | [ ] |
 | `parcelLabels.print` | {count, plural, =0 {طباعة الملصقات} one {طباعة ملصق واحد} two {طباعة ملصقين} few {طباعة # ملصقات} many {طباعة # ملصقًا} other {طباعة # ملصق}} | {count, plural, =0 {Imprimer les étiquettes} one {Imprimer # étiquette} other {Imprimer # étiquettes}} | [ ] |
-| `parcelLabels.printFailed` | تعذّر تحضير ملف PDF. تحقق من اتصالك وأعد المحاولة. | Impossible de préparer le PDF. Vérifiez votre connexion et réessayez. | [ ] |
+| `parcelLabels.printFailed` | تعذّر تحضير ملف PDF. أعد المحاولة بعد قليل. | Impossible de préparer le PDF. Réessayez dans un instant. | [ ] |
 | `parcelLabels.ready` | ملف PDF جاهز. افتحه ثم اطبعه. | Votre PDF est prêt. Ouvrez-le, puis imprimez-le. | [ ] |
 | `parcelLabels.retry` | إعادة المحاولة | Réessayer | [ ] |
 | `parcelLabels.selectAll` | تحديد الكل | Tout sélectionner | [ ] |

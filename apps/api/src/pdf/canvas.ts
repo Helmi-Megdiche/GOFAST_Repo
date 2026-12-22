@@ -17,6 +17,12 @@ export const FONTS = {
 /** The part of fontkit's font that is used. */
 type Face = { hasGlyphForCodePoint(codePoint: number): boolean };
 
+/**
+ * No line of these pages has room for that many characters that take space. Marks and joiners take none, so without it a text made of them
+ * would be measured whole, again and again.
+ */
+const MAX_LINE = 500;
+
 export type Style = { size?: number; bold?: boolean; color?: string };
 /** A column measured from the start side of the page, and which of its sides the text holds to. */
 export type Box = { at: number; width: number; align?: "start" | "end" };
@@ -93,11 +99,12 @@ export function canvas(
     const measured = (line: string) => widthOf(line, dir, s) <= width;
     /** The longest start that fits. It grows from the front, so a stored text of any length costs what one line costs. */
     const longest = (line: string): number => {
+      const end = Math.min(line.length, MAX_LINE);
       let high = 32;
-      while (high < line.length && measured(line.slice(0, high))) high *= 2;
-      if (high >= line.length && measured(line)) return line.length;
+      while (high < end && measured(line.slice(0, high))) high *= 2;
+      if (high >= end && measured(line.slice(0, end))) return end;
       let cut = 1;
-      for (let low = 2, top = Math.min(high, line.length) - 1; low <= top;) {
+      for (let low = 2, top = Math.min(high, end) - 1; low <= top;) {
         const middle = (low + top) >> 1;
         if (measured(line.slice(0, middle))) {
           cut = middle;
