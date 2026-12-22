@@ -122,6 +122,9 @@ export const pricingSettings = core.table("pricing_settings", {
   driverAlertsEscalateCount: integer("driver_alerts_escalate_count").default(3),
   /** GH-230 (0050, R404, PROVISIONAL): the window of that count, in hours. NULL: off. */
   driverAlertsWindowHours: integer("driver_alerts_window_hours").default(168),
+  /** ADM3 (0086, SUI-01): the delivery promise, hours after the pickup (Express) and days to the Tunis midnight (Standard). Admin-editable. */
+  promiseExpressHours: integer("promise_express_hours").notNull().default(12),
+  promiseStandardDays: integer("promise_standard_days").notNull().default(1),
 });
 
 /** A public quote: no owner, a keyed hash of each address and no address text. */

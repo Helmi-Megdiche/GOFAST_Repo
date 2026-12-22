@@ -153,6 +153,17 @@ const CONTRACTS = new Set([
 const PRICE_LISTS = new Set(["listPriceLists", "createPriceList", "approvePriceList"]);
 
 /**
+ * ADM3 (DR34, CC3): the ceilings, rates and thresholds. Staff only; the check is the RLS of `gestion.setting_changes` (0086) and, for the two
+ * steps, the definers, which read the stored role.
+ */
+const SETTINGS = new Set([
+  "listSettings",
+  "listSettingChanges",
+  "createSettingChange",
+  "approveSettingChange",
+]);
+
+/**
  * MER5 (PRO-02, EX08): the order imports. A merchant only; the RLS of `core.order_imports` (the company's own rows) answers 404 for another
  * company's report.
  */
@@ -288,6 +299,7 @@ export class AuthOwners extends OwnerCheck {
       PAYMENTS.has(id) ||
       CONTRACTS.has(id) ||
       PRICE_LISTS.has(id) ||
+      SETTINGS.has(id) ||
       IMPORTS.has(id) ||
       LABELS.has(id) ||
       COD_PAYOUTS.has(id) ||
