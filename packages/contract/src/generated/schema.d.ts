@@ -1241,8 +1241,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The return balance of the signed-in private customer
-         * @description Addition to the cahier (R605, GH-182). The return fees the customer still owes, in millimes: one per returned parcel whose fee was not paid when it came back (PROVISIONAL: per parcel, G-35). While it is above 0, a new order paid in cash (`cashPickup` or `cashDelivery`) is refused with 422 RULE_REFUSED `returnFeeDue`, and closing the account with 409 `amountDue`. Paying it online is not offered (L3): it is settled in cash with GOFAST. Today it is always 0: the return flow that writes the fees comes with the driver work.
+         * What the signed-in private customer owes
+         * @description Addition to the cahier (R605, GH-182, ESP-03), in millimes. `return_balance_millimes` is the return fees the customer still owes, one per returned parcel whose fee was not paid when it came back. `amount_due_millimes` is everything the customer owes: what is left on their own invoices, plus the return fees and failed-pickup travel fees no invoice carries yet. It includes `return_balance_millimes`, so it is never lower. While `return_balance_millimes` is above 0, a new order paid in cash (`cashPickup` or `cashDelivery`) is refused with 422 RULE_REFUSED `returnFeeDue` (R605). While `amount_due_millimes` is above 0, closing the account is refused with 409 `amountDue` (R105). Paying online is not offered (L3): it is settled with GOFAST.
          */
         get: operations["getMyBalance"];
         put?: never;
@@ -5884,8 +5884,9 @@ export interface components {
         ReportCount: number;
         /** Format: uuid */
         ResourceId: string;
-        /** @description R605 (GH-182). The unpaid return fees of the signed-in private customer. */
+        /** @description R605 (GH-182), ESP-03. What the signed-in private customer owes; the return fees are part of the amount due. */
         ReturnBalance: {
+            amount_due_millimes: components["schemas"]["Money"];
             return_balance_millimes: components["schemas"]["Money"];
         };
         /**
@@ -9069,7 +9070,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The balance. */
+            /** @description The two figures. */
             200: {
                 headers: {
                     [name: string]: unknown;

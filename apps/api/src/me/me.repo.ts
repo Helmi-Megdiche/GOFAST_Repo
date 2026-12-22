@@ -2,7 +2,7 @@ import { sql } from "drizzle-orm";
 import type { Db, DeadlockRetryOp, Tx } from "../db/index.ts";
 import { ApiError } from "../http/errors.ts";
 import type { Actor } from "../http/session.ts";
-import type { MePort, SavedAddress, SavedRecipient } from "./me.service.ts";
+import type { Balance, MePort, SavedAddress, SavedRecipient } from "./me.service.ts";
 
 type Raw = Record<string, unknown>;
 type Locale = SavedRecipient["locale"];
@@ -120,11 +120,14 @@ export class MeRepo implements MePort {
     return this.run(actor, fn, op);
   }
 
-  /** R605 (GH-182): the caller's unpaid return fees, through the one reader (its own rows only, RLS). */
-  async returnBalance(actor: Actor): Promise<number> {
+  /** R605 ESP-03 (GH-182): what the caller owes (their own rows only, RLS). One statement, so both figures share a snapshot. */
+  async balance(actor: Actor): Promise<Balance> {
     return this.run(actor, async (tx) => {
-      const r = await tx.execute(sql`select core.return_balance(${actor.userId}::uuid) as b`);
-      return Number((r.rows[0] as Raw).b);
+      const r = await tx.execute(
+        sql`select core.return_balance(${actor.userId}::uuid) as returns, core.amount_due(${actor.userId}::uuid) as due`,
+      );
+      const row = r.rows[0] as Raw;
+      return { returnBalanceMillimes: Number(row.returns), amountDueMillimes: Number(row.due) };
     });
   }
 
