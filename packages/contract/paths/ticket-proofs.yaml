@@ -3,7 +3,7 @@ get:
   summary: The proofs of delivery of a claim's order (staff)
   description: >-
     BOR3 (BO-12, DR21, A16 "Voir la preuve de remise"). Addition to the cahier. The same answer as `getOrderProofs`, for the staff who handle
-    the claim: `items` is empty while no parcel is handed over, and for a contact request (it has no order of its own). An unknown claim answers 404.
+    the claim: `items` is empty while no parcel is handed over, and always for a contact request, even one that names a known order. An unknown claim answers 404.
     PROVISIONAL (cahier silent): only the roles that handle claims see the recipient's signature and the photo. Direction, Logistique and
     Comptable read the claim without them. An agent sees them on every claim, as they read every claim.
   tags: [claims]

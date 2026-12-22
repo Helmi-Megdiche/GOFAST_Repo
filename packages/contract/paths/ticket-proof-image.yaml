@@ -3,7 +3,7 @@ get:
   summary: Read a photo or signature of a claim's proof of delivery (staff)
   description: >-
     BOR3 (BO-12, DR21, A16). Addition to the cahier. The bytes of one image of `getTicketProofs` (`OrderProofImage.id`). 404 for an unknown
-    claim or image, and for an image of another order than the claim's: a proof is read through its claim only. An image erased after
+    claim or image, for an image of a proof the server refused, and for an image of another order than the claim's: a proof is read through its claim only. An image erased after
     12 months (D9) answers 404.
   tags: [claims]
   x-roles: [operations, agent, customer_service, admin]

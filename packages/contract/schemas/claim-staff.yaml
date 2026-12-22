@@ -183,23 +183,24 @@ StaffTicketCredit:
   type: object
   description: >-
     BOR3 (R802, R803, A16 "Geste commercial"): what customer service needs to propose a credit note from the claim (`proposeCreditNote` with
-    `ticket_ref`).
+    `ticket_ref`). The most that can be proposed on an invoice is the lower of `left_millimes` and its `creditable_millimes`. A credit
+    note corrects an invoice (R602), so it never exceeds it, whatever the declared value (Helmi, 22 Dec 2026).
   required: [cap_millimes, left_millimes, invoices, credit_notes]
   additionalProperties: false
   properties:
     cap_millimes:
       $ref: "common.yaml#/Money"
-      description: "R802: the declared value of the order; 100 DT when none was declared (reponses-gofast.md)."
+      description: "R802: the declared value of the order, 0 included; 100 DT when none was declared (null; reponses-gofast.md)."
     left_millimes:
       $ref: "common.yaml#/Money"
-      description: The cap less every credit note proposed from a claim on this order. 0 when nothing is left.
+      description: The cap less every credit note proposed from ANY claim on this order, so it can be lower than the cap less `credit_notes` below. 0 when nothing is left.
     invoices:
       type: array
       description: The invoices with a line of this order, oldest first. Empty while the order is not invoiced; there is then nothing to correct.
       items: { $ref: "#/StaffTicketCreditInvoice" }
     credit_notes:
       type: array
-      description: The credit notes proposed from this claim, oldest first.
+      description: The credit notes proposed from this claim only, oldest first. Another claim of the same order has its own.
       items: { $ref: "#/StaffTicketCreditNote" }
 StaffTicket:
   type: object

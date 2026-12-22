@@ -4225,7 +4225,14 @@ describe("BOR2: claims for staff (BO-12, R804)", () => {
       "invoices",
       "credit_notes",
     ]);
-    for (const reason of ["ticketInvalid", "invoiceNotOfOrder", "exceedsClaimCap", "archived"])
+    expect(Object.keys((schemas.CreditNote as Json).properties as Json)).toContain("ticket_ref");
+    for (const reason of [
+      "ticketInvalid",
+      "invoiceNotOfOrder",
+      "exceedsClaimCap",
+      "archived",
+      "busy",
+    ])
       expect(String(op("proposeCreditNote").description)).toContain(`\`${reason}\``);
   });
 
