@@ -3,7 +3,17 @@ OrderImportInput:
   description: >-
     The import (PRO-02), as `multipart/form-data`: one file part named `file` and text fields, each sent once. The fields are shared by every
     line of the file (screen P02: "Tous les colis partent de ..."). PROVISIONAL (MER5): the cahier names the import, not its fields.
-  required: [file, service, parcel_type, payment_mode, pickup_address, pickup_zone_id, pickup_start_at, pickup_end_at]
+  required:
+    [
+      file,
+      service,
+      parcel_type,
+      payment_mode,
+      pickup_address,
+      pickup_zone_id,
+      pickup_start_at,
+      pickup_end_at,
+    ]
   additionalProperties: false
   properties:
     file:
@@ -97,7 +107,17 @@ OrderImportLine:
 OrderImport:
   type: object
   required:
-    [id, file_name, dry_run, created_at, line_count, valid_count, refused_count, total_millimes, lines]
+    [
+      id,
+      file_name,
+      dry_run,
+      created_at,
+      line_count,
+      valid_count,
+      refused_count,
+      total_millimes,
+      lines,
+    ]
   additionalProperties: false
   properties:
     id: { $ref: "common.yaml#/ResourceId" }

@@ -4,6 +4,8 @@ import { AuthOwners } from "./owners.ts";
 
 const actor = { accountId: "a", userId: "a", role: "customer" } as never;
 const op = (operationId: string) => ({ operationId }) as never;
+// Read here, not in a test: parsing the whole contract took more than the 5 s of a test on a busy CI machine.
+const OPERATION_IDS = [...loadOperations().keys()];
 
 describe("AuthOwners: deny by default (PR 4a)", () => {
   it("allows only the caller's own profile and session", async () => {
@@ -139,8 +141,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
   it("allows exactly these 146 of the operations of the contract, whatever the contract grows to", async () => {
     const owners = new AuthOwners();
     const allowed: string[] = [];
-    for (const id of loadOperations().keys())
-      if (await owners.allows(actor, op(id))) allowed.push(id);
+    for (const id of OPERATION_IDS) if (await owners.allows(actor, op(id))) allowed.push(id);
     expect(allowed.sort()).toEqual([
       "acceptMission",
       "acceptStaffInvitation",
