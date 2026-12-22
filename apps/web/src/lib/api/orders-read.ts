@@ -126,12 +126,16 @@ function offerOf({
 }
 
 /** The stored record of a cancel: the amount charged then, never the setting of now. */
-function recordOf(cancel: ApiOrder["cancel"]): CancelRecord | null {
+function recordOf({
+  cancel,
+  cancel_option,
+}: Pick<ApiOrder, "cancel" | "cancel_option">): CancelRecord | null {
   if (!cancel) return null;
+  const travelFeesMillimes = cancel_option.travel_fees_millimes ?? null;
   const { at, fee, fee_millimes } = cancel;
-  if (fee !== "applies") return { at, fee, feeMillimes: null };
+  if (fee !== "applies") return { at, fee, feeMillimes: null, travelFeesMillimes };
   if (typeof fee_millimes !== "number") throw new ServerError(null);
-  return { at, fee, feeMillimes: fee_millimes };
+  return { at, fee, feeMillimes: fee_millimes, travelFeesMillimes };
 }
 
 type ApiProof = components["schemas"]["OrderProof"];
@@ -194,7 +198,7 @@ function detailOf(order: ApiOrder, history: ApiTracking, proofs: ApiProof[] | nu
       millimes: line.millimes,
     })),
     paymentMode: order.payment_mode,
-    cancel: recordOf(order.cancel),
+    cancel: recordOf(order),
     cancelOffer: offerOf(order.cancel_option),
     parcels: order.parcels.map((p) => ({
       index: p.index,
@@ -295,7 +299,7 @@ export function createApiOrdersRead(client: Client): OrdersRead {
         slipHref: slipOf(order.id),
         status: order.status,
         cancelOffer: offerOf(order.cancel_option),
-        cancel: recordOf(order.cancel),
+        cancel: recordOf(order),
       };
     },
 

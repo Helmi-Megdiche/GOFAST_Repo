@@ -186,10 +186,6 @@ export class DispatchReads {
     }
   }
 
-  /**
-   * `GET /v1/parcels` (BO-09, DR09): the parcels in any of the states asked, the newest failure first, then the parcels that never failed
-   * (newest order first). The definer `core.parcel_queue` checks the stored role of the caller (403 for any other).
-   */
   /** BOR5 (R505, BO-09, DR09): the failed pickups by the state of their fee, newest failure first (`core.failed_pickups`). */
   async failedPickups(actor: Actor, q: FailedPickupQuery): Promise<Schemas["FailedPickupList"]> {
     let after: [string, string] | null = null;
@@ -239,6 +235,10 @@ export class DispatchReads {
     }
   }
 
+  /**
+   * `GET /v1/parcels` (BO-09, DR09): the parcels in any of the states asked, the newest failure first, then the parcels that never failed
+   * (newest order first). The definer `core.parcel_queue` checks the stored role of the caller (403 for any other).
+   */
   async parcels(actor: Actor, q: ParcelQueueQuery): Promise<Schemas["ParcelQueueList"]> {
     let after: [number, string, string] | null = null;
     if (q.cursor) {

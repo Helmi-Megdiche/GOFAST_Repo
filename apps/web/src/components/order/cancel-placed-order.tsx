@@ -189,18 +189,35 @@ export function CancelPlacedOrder({
 /** What a canceled order says: the title, and the fee line the cancel recorded (none, applies, backOfficeDecides). */
 export function CanceledNotice({ cancel }: { cancel: CancelRecord | null }) {
   const t = useTranslations("orders.cancel");
-  const line = () => {
-    if (!cancel) return null; // not expected: the server stores the record with every cancel
-    if (cancel.fee !== "applies") return t(`canceled.${cancel.fee}`);
-    const { feeMillimes } = cancel;
-    return t.rich("canceled.applies", { fee: () => <Money millimes={feeMillimes} /> });
+  // not expected to be null: the server stores the record with every cancel
+  const feeLine = () => {
+    if (!cancel) return null;
+    if (cancel.fee === "applies") {
+      const { feeMillimes } = cancel;
+      return t.rich("canceled.applies", { fee: () => <Money millimes={feeMillimes} /> });
+    }
+    if (cancel.travelFeesMillimes === 0) return t("canceled.none");
+    if (cancel.fee === "none") return t("canceled.noneApartFromTravel");
+    // The travel line below says it with the amount.
+    return cancel.travelFeesMillimes === null ? t("canceled.backOfficeDecides") : null;
   };
+  // R505, T43: the fees of the failed pickups are billed apart from the cancellation fee.
+  const travelLine = () => {
+    if (!cancel || cancel.travelFeesMillimes === 0) return null;
+    const { travelFeesMillimes } = cancel;
+    if (travelFeesMillimes === null)
+      return cancel.fee === "backOfficeDecides" ? null : t("travelUnknown");
+    return t.rich("canceled.travelFees", { fee: () => <Money millimes={travelFeesMillimes} /> });
+  };
+  const lines = [feeLine(), travelLine()].filter((line) => line !== null);
   return (
     <Alert tone="info">
       <span className="flex flex-col gap-1">
         <b>{t("canceled.title")}</b>
         {/* One element: rich text is several nodes, and each would be its own flex item (S4). */}
-        <span>{line()}</span>
+        {lines.map((line, i) => (
+          <span key={i}>{line}</span>
+        ))}
       </span>
     </Alert>
   );

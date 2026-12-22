@@ -23,7 +23,7 @@ import { FINAL_ORDER_STATES, formatKg, formatPhone, type ProofLevel } from "@fas
 import type { Locale } from "@fastgo/i18n";
 import { Link } from "@/i18n/navigation";
 import { canEdit } from "@/lib/edit-order";
-import { canCancel, canConfirm } from "@/lib/order-actions";
+import { canCancel, canConfirm, canceledFeeKey } from "@/lib/order-actions";
 import { fetchOrder, type OrderDetail } from "@/lib/orders";
 import { DateTime, Money } from "../format";
 import { CancelDialog, ConfirmDialog, OutcomeNotice, useRole, type Outcome } from "./order-actions";
@@ -95,6 +95,7 @@ function Found({
   const offers = useTranslations("offers");
   const payments = useTranslations("order.review.payments");
   const lines = useTranslations("orders.detail.priceLines");
+  const travelFees = order.cancel_option.travel_fees_millimes ?? 0;
   const orders = useTranslations("orders");
   const final = FINAL_ORDER_STATES.includes(order.status);
   const showEta = order.eta_at !== null && !final && order.status !== "pickup_failed";
@@ -149,13 +150,16 @@ function Found({
         <Alert tone="info">
           <p>{t.rich("canceled", { date: () => <DateTime value={order.cancel!.at} /> })}</p>
           <p>
-            {t.rich(`cancelFee.${order.cancel.fee}`, {
+            {t.rich(`cancelFee.${canceledFeeKey(order)}`, {
               amount: () =>
                 order.cancel!.fee_millimes === null ? null : (
                   <Money millimes={order.cancel!.fee_millimes} />
                 ),
             })}
           </p>
+          {travelFees > 0 ? (
+            <p>{t.rich("cancelFee.travelFees", { fee: () => <Money millimes={travelFees} /> })}</p>
+          ) : null}
         </Alert>
       ) : null}
 

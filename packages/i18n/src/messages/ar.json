@@ -1433,7 +1433,9 @@
         "title": "تم إلغاء الطلب",
         "none": "تم الإلغاء دون رسوم.",
         "applies": "رسوم الإلغاء: <fee></fee>.",
-        "backOfficeDecides": "قد تُطبَّق رسوم: ستؤكد لك GOFAST ذلك."
+        "backOfficeDecides": "قد تُطبَّق رسوم: ستؤكد لك GOFAST ذلك.",
+        "noneApartFromTravel": "لا توجد رسوم إلغاء.",
+        "travelFees": "رسوم التنقل بسبب تعذّر الاستلام، مفوترة أو بانتظار تأكيد GOFAST: <fee></fee>."
       },
       "freeApartFromTravel": "لا رسوم إلغاء: لم يصل السائق بعد.",
       "travelFees": "بمعزل عن رسوم الإلغاء، قد تبقى رسوم التنقل لاستلام تعذّر مستحقة: <fee></fee>.",
@@ -2124,7 +2126,9 @@
         "cancelFee": {
           "none": "بلا رسوم.",
           "applies": "رسوم الإلغاء: <amount></amount>.",
-          "backOfficeDecides": "الرسوم يقرّرها المكتب الإداري."
+          "backOfficeDecides": "الرسوم يقرّرها المكتب الإداري.",
+          "noneApartFromTravel": "دون رسوم إلغاء.",
+          "travelFees": "رسوم التنقل، مفوترة أو تنتظر القرار في صفحة الحوادث: <fee></fee>."
         },
         "pickup": "الاستلام",
         "delivery": "التسليم",

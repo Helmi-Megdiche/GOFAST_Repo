@@ -281,6 +281,29 @@ test("DR06 cancel free: 'Sans frais' is the default and sends accepted_fee none 
   ]);
 });
 
+test("T43 R505 a canceled order with a travel fee never says 'Sans frais.': it names the amount", async ({
+  page,
+}) => {
+  await fakeApi(page, {
+    me: me("agent"),
+    order: () => ({
+      status: 200,
+      body: {
+        ...ORDER_RECEIVED,
+        status: "canceled",
+        cancel: { at: "2026-12-10T09:00:00Z", fee: "none", fee_millimes: null },
+        cancel_option: { option: "none", fee_millimes: null, travel_fees_millimes: 5000 },
+      },
+    }),
+  });
+  await page.goto(`/fr/commandes/${ID_B}`);
+  await expect(page.getByText("Sans frais d'annulation.")).toBeVisible();
+  await expect(page.getByText(/^Frais de déplacement, facturés ou à décider/)).toContainText(
+    "5,000",
+  );
+  await expect(page.getByText("Sans frais.", { exact: true })).toHaveCount(0);
+});
+
 test("DR06 cancel with the fee of the order: the amount comes from cancel_option and goes back as accepted_fee_millimes", async ({
   page,
 }) => {

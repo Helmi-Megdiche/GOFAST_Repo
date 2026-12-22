@@ -1433,7 +1433,9 @@
         "title": "Commande annulée",
         "none": "Annulation sans frais.",
         "applies": "Frais d'annulation : <fee></fee>.",
-        "backOfficeDecides": "Des frais peuvent s'appliquer : GOFAST vous le confirmera."
+        "backOfficeDecides": "Des frais peuvent s'appliquer : GOFAST vous le confirmera.",
+        "noneApartFromTravel": "Aucuns frais d'annulation.",
+        "travelFees": "Frais de déplacement pour une collecte impossible, facturés ou à confirmer par GOFAST : <fee></fee>."
       },
       "freeApartFromTravel": "Aucuns frais d'annulation : le livreur n'est pas encore arrivé.",
       "travelFees": "À part des frais d'annulation, des frais de déplacement peuvent rester à payer pour une collecte impossible : <fee></fee>.",
@@ -2124,7 +2126,9 @@
         "cancelFee": {
           "none": "Sans frais.",
           "applies": "Frais d'annulation : <amount></amount>.",
-          "backOfficeDecides": "Frais à décider par le back-office."
+          "backOfficeDecides": "Frais à décider par le back-office.",
+          "noneApartFromTravel": "Sans frais d'annulation.",
+          "travelFees": "Frais de déplacement, facturés ou à décider dans Incidents : <fee></fee>."
         },
         "pickup": "Collecte",
         "delivery": "Livraison",
@@ -2499,7 +2503,7 @@
           "charge": "Facturer les frais",
           "chargeText": "Ajoutés à la facture de la commande, ou à la facture mensuelle d'un client en compte.",
           "waive": "Ne rien facturer",
-          "waiveText": "Aucun frais de déplacement pour cette collecte ratée.",
+          "waiveText": "Aucuns frais de déplacement pour cette collecte ratée.",
           "final": "La décision est définitive. Les frais facturés figurent sur la facture.",
           "submit": "Enregistrer la décision",
           "busy": "Envoi…",
@@ -2508,7 +2512,7 @@
         },
         "outcome": {
           "charged": "Frais de déplacement facturés.",
-          "waived": "Aucun frais : décision enregistrée.",
+          "waived": "Aucuns frais : décision enregistrée.",
           "alreadyDecided": "Une autre décision est déjà enregistrée. La liste a été rechargée.",
           "notBillable": "La commande est terminée sans ces frais : ils ne peuvent plus être facturés.",
           "forbidden": "Vous n'avez pas le droit d'effectuer cette action.",

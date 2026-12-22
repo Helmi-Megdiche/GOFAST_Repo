@@ -461,18 +461,27 @@ describe("api orders adapter, detail (GET /v1/orders/{id})", () => {
   });
 
   it.each([
-    ["applies", 8000],
-    ["none", null],
-    ["backOfficeDecides", null],
-  ] as [Fee, number | null][])(
-    "GH-151: a canceled order carries the stored record (%s)",
-    async (fee, fee_millimes) => {
+    ["applies", 8000, undefined],
+    ["none", null, undefined],
+    ["backOfficeDecides", null, undefined],
+    ["none", null, 5100],
+  ] as [Fee, number | null, number | undefined][])(
+    "GH-151 T43: a canceled order carries the stored record and the travel fees (%s, %s, %s)",
+    async (fee, fee_millimes, travel) => {
       const order = apiOrder({
         status: "canceled",
         cancel: { at: "2026-11-10T09:00:00Z", fee, fee_millimes },
-        cancel_option: quote("none"),
+        cancel_option: {
+          ...quote("none"),
+          ...(travel === undefined ? {} : { travel_fees_millimes: travel }),
+        },
       });
-      const expected = { at: "2026-11-10T09:00:00Z", fee, feeMillimes: fee_millimes };
+      const expected = {
+        at: "2026-11-10T09:00:00Z",
+        fee,
+        feeMillimes: fee_millimes,
+        travelFeesMillimes: travel ?? null,
+      };
       const { orders } = setup(happy(order));
       const detail = await orders.getOrderDetail(SESSION, CODE);
       expect(detail.status === "found" && detail.order.cancel).toEqual(expected);

@@ -1288,7 +1288,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.incidents.fees.dialog.title` | رسوم التنقل، الطلب <code></code> | Frais de déplacement, commande <code></code> | [ ] |
 | `backoffice.incidents.fees.dialog.unavailable` | الخدمة لا تستجيب. أعد المحاولة: لن يُطبَّق القرار مرتين. | Le service ne répond pas. Réessayez : la décision ne sera pas appliquée deux fois. | [ ] |
 | `backoffice.incidents.fees.dialog.waive` | عدم احتساب أي رسوم | Ne rien facturer | [ ] |
-| `backoffice.incidents.fees.dialog.waiveText` | لا رسوم تنقل عن عملية الاستلام الفاشلة هذه. | Aucun frais de déplacement pour cette collecte ratée. | [ ] |
+| `backoffice.incidents.fees.dialog.waiveText` | لا رسوم تنقل عن عملية الاستلام الفاشلة هذه. | Aucuns frais de déplacement pour cette collecte ratée. | [ ] |
 | `backoffice.incidents.fees.driver` | السائق: <name></name> | Livreur : <name></name> | [ ] |
 | `backoffice.incidents.fees.empty` | لا توجد رسوم تنقل تنتظر القرار. | Aucuns frais de déplacement à décider. | [ ] |
 | `backoffice.incidents.fees.error` | تعذّر تحميل الرسوم المنتظرة. | Impossible de charger les frais à décider. | [ ] |
@@ -1304,7 +1304,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.incidents.fees.outcome.notBillable` | انتهى الطلب دون هذه الرسوم: لم يعد من الممكن احتسابها. | La commande est terminée sans ces frais : ils ne peuvent plus être facturés. | [ ] |
 | `backoffice.incidents.fees.outcome.notFound` | عملية الاستلام الفاشلة هذه لم تعد موجودة. | Cette collecte ratée n'existe plus. | [ ] |
 | `backoffice.incidents.fees.outcome.rejected` | رفض الخادم الطلب. أعد تحميل الصفحة. | La demande a été refusée par le serveur. Rechargez la page. | [ ] |
-| `backoffice.incidents.fees.outcome.waived` | لا رسوم: سُجِّل القرار. | Aucun frais : décision enregistrée. | [ ] |
+| `backoffice.incidents.fees.outcome.waived` | لا رسوم: سُجِّل القرار. | Aucuns frais : décision enregistrée. | [ ] |
 | `backoffice.incidents.fees.pagination` | صفحات الرسوم المنتظرة | Pages des frais à décider | [ ] |
 | `backoffice.incidents.fees.photo` | صورة | Photo | [ ] |
 | `backoffice.incidents.fees.photoAlt` | صورة الاستلام الفاشل للطلب {code} | Photo de la collecte ratée de la commande {code} | [ ] |
@@ -1661,6 +1661,8 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.orders.detail.cancelFee.applies` | رسوم الإلغاء: <amount></amount>. | Frais d'annulation : <amount></amount>. | [ ] |
 | `backoffice.orders.detail.cancelFee.backOfficeDecides` | الرسوم يقرّرها المكتب الإداري. | Frais à décider par le back-office. | [ ] |
 | `backoffice.orders.detail.cancelFee.none` | بلا رسوم. | Sans frais. | [ ] |
+| `backoffice.orders.detail.cancelFee.noneApartFromTravel` | دون رسوم إلغاء. | Sans frais d'annulation. | [ ] |
+| `backoffice.orders.detail.cancelFee.travelFees` | رسوم التنقل، مفوترة أو تنتظر القرار في صفحة الحوادث: <fee></fee>. | Frais de déplacement, facturés ou à décider dans Incidents : <fee></fee>. | [ ] |
 | `backoffice.orders.detail.canceled` | أُلغي في <date></date> | Annulée le <date></date> | [ ] |
 | `backoffice.orders.detail.codNone` | لا يوجد | Aucun | [ ] |
 | `backoffice.orders.detail.codTotal` | المبلغ المطلوب تحصيله عند الاستلام | Contre-remboursement à encaisser | [ ] |
@@ -3889,7 +3891,9 @@ native-speaker review before release (CLAUDE.md).
 | `orders.cancel.canceled.applies` | رسوم الإلغاء: <fee></fee>. | Frais d'annulation : <fee></fee>. | [ ] |
 | `orders.cancel.canceled.backOfficeDecides` | قد تُطبَّق رسوم: ستؤكد لك GOFAST ذلك. | Des frais peuvent s'appliquer : GOFAST vous le confirmera. | [ ] |
 | `orders.cancel.canceled.none` | تم الإلغاء دون رسوم. | Annulation sans frais. | [ ] |
+| `orders.cancel.canceled.noneApartFromTravel` | لا توجد رسوم إلغاء. | Aucuns frais d'annulation. | [ ] |
 | `orders.cancel.canceled.title` | تم إلغاء الطلب | Commande annulée | [ ] |
+| `orders.cancel.canceled.travelFees` | رسوم التنقل بسبب تعذّر الاستلام، مفوترة أو بانتظار تأكيد GOFAST: <fee></fee>. | Frais de déplacement pour une collecte impossible, facturés ou à confirmer par GOFAST : <fee></fee>. | [ ] |
 | `orders.cancel.canceling` | جارٍ الإلغاء… | Annulation… | [ ] |
 | `orders.cancel.changed` | تغيّرت حالة طلبك. أعد القراءة قبل التأكيد. | La situation de votre commande a changé. Relisez avant de confirmer. | [ ] |
 | `orders.cancel.claim` | فتح شكوى | Ouvrir une réclamation | [ ] |

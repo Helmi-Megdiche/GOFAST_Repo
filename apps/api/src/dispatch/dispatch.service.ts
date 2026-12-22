@@ -404,10 +404,6 @@ export class DispatchService {
     return this.staffMove(actor, id, "return", body, noteOf("reason", body.reason));
   }
 
-  /**
-   * INV4 (R501, R606, R607, DR10): staff record that a `returning` parcel is back with the sender. `fault` says who caused the return; with
-   * `gofast` the reason is required (400 before anything is read, RV-22). Replay by state: already `returned`, 200, nothing written.
-   */
   /** BOR5 (R505, DR10). */
   decidePickupFee(
     actor: Actor,
@@ -417,6 +413,10 @@ export class DispatchService {
     return this.d.port.decidePickupFee(actor, id, body.decision, this.now);
   }
 
+  /**
+   * INV4 (R501, R606, R607, DR10): staff record that a `returning` parcel is back with the sender. `fault` says who caused the return; with
+   * `gofast` the reason is required (400 before anything is read, RV-22). Replay by state: already `returned`, 200, nothing written.
+   */
   async handBackParcel(actor: Actor, id: string, body: ParcelHandBackIn): Promise<ParcelMoveOut> {
     const note = noteOf("reason", body.reason);
     if (body.fault === "gofast" && (note === null || note.trim() === ""))

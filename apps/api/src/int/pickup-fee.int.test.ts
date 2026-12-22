@@ -199,10 +199,15 @@ async function failedMission(order: string, at = clock.now - 2 * DAY): Promise<s
   return mission;
 }
 
-type Seed = { segment?: "b2b" | "b2c"; paymentMode?: "cashPickup" | "account"; total?: number };
+type Seed = {
+  owner?: Awaited<ReturnType<typeof individual>>;
+  segment?: "b2b" | "b2c";
+  paymentMode?: "cashPickup" | "account";
+  total?: number;
+};
 /** An order in `pickup_failed` with its failed pickup. */
 async function failedOrder(o: Seed = {}, at?: number) {
-  const order = await seedOrder(testDb, merchant, priv, {
+  const order = await seedOrder(testDb, merchant, o.owner ?? priv, {
     segment: o.segment ?? "b2c",
     total: o.total ?? 20000,
     paymentMode: o.paymentMode,
@@ -607,6 +612,30 @@ describe("T43 R505: charge or waive a failed pickup", () => {
       fee_millimes: 5000,
       travel_fees_millimes: 5000,
     });
+  });
+
+  it("T43 R505 R105 a charged fee not billed yet blocks closing the account; a pending one does not, and can no longer be charged", async () => {
+    const claim = (who: Who) => ({ user: who.id, role: "individual" });
+    const close = async (who: Who) =>
+      (await asApp(testDb, claim(who), "select core.close_account() as r"))[0]!.r;
+    const oneSeed = await individual(testDb);
+    const one = await session(oneSeed.owner);
+    const o = await failedOrder({ owner: oneSeed });
+    const second = await failedMission(o.id, clock.now - DAY);
+    expect((await decide(o.mission, "charge")).statusCode).toBe(200);
+    await cancel(o.id, one, "backOfficeDecides");
+    expect(await close(one)).toBe("amountDue");
+    expect((await decide(second, "waive")).statusCode).toBe(200);
+    expect(await close(one)).toBe("amountDue"); // billed now, unpaid
+
+    const twoSeed = await individual(testDb);
+    const two = await session(twoSeed.owner);
+    const p = await failedOrder({ owner: twoSeed });
+    await cancel(p.id, two, "backOfficeDecides");
+    expect(await close(two)).toBe("closed");
+    const late = await decide(p.mission, "charge");
+    expect([late.statusCode, late.json().error.fields[0].reason]).toEqual([409, "notBillable"]);
+    expect(await invoiceOf(p.id)).toBeUndefined();
   });
 
   it("T43 R505 RV-21 the app login cannot write the fees; another customer reads none; no one updates or deletes a row", async () => {

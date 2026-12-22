@@ -4,6 +4,7 @@
 --   column's default when it was added (no row is updated).
 -- * Staff decide each failed pickup (a pickup mission ended `pickupFailed`) once: `charged` or `waived`, in `core.pickup_fees`, append-only.
 -- * `core.pending_pickup_fees` is the ONE definition of "pending": not decided, and the order can still bill it.
+-- * R105: a charged fee that waits for its invoice is an amount due (it blocks closing the account); a pending one is dropped at the close.
 -- * The invoice of an order (or its account draft) has one `travelFee` line per charged fee above 0. A canceled order whose cancellation fee does not
 --   apply waits until no fee is pending. `lost` bills nothing.
 --
@@ -89,6 +90,8 @@ create function core.pending_pickup_fees(p_orders uuid[]) returns table (mission
      and o.status not in ('delivered', 'partially_delivered', 'returned', 'lost')
      and not (o.status = 'canceled' and o.cancel_fee is not distinct from 'applies')
      and not exists (select 1 from core.pickup_fees f where f.mission_id = m.id)
+     -- R105: the account of a customer is closed only with nothing owed; a fee still undecided then is dropped (PROVISIONAL, BOR5).
+     and not exists (select 1 from core.accounts a where a.id = o.owner_account_id and a.status = 'closed')
 $$;
 revoke execute on function core.pending_pickup_fees(uuid[]) from public;
 grant execute on function core.pending_pickup_fees(uuid[]) to fastgo_order_writer, fastgo_invoice_writer;
@@ -307,6 +310,8 @@ begin
   v_after := case p_decision when 'charge' then 'charged' else 'waived' end;
   select m.order_id into v_order from core.missions m where m.id = p_mission and m.kind = 'pickup' and m.end_reason = 'pickupFailed';
   if not found then raise exception 'failed pickup not found' using errcode = 'no_data_found'; end if;
+  -- The account before the order, as every writer (0016): a close and a charge never pass each other.
+  perform 1 from core.accounts a where a.id = (select x.owner_account_id from core.orders x where x.id = v_order) for share;
   select x.status, x.payment_mode, x.travel_fee_millimes into o from core.orders x where x.id = v_order for no key update;
   perform 1 from core.missions m where m.order_id = v_order and m.kind = 'pickup' for no key update;
   select f.decision, f.amount_millimes into v_done from core.pickup_fees f where f.mission_id = p_mission;
@@ -392,6 +397,31 @@ begin
   select s.id, coalesce(sum(f.charged), 0)::bigint, coalesce(sum(f.pending), 0)::bigint from seen s left join fees f on f.oid = s.id group by s.id;
 end $$;
 
+-- ---- R105: what blocks closing an account (0067) --------------------------------------------------------------------------------------
+-- The travel fees charged on the caller's canceled orders that wait for their invoice (another fee of the order is still pending). An open order
+-- blocks the close by itself. Only the caller's own (RV-19).
+create function core.unbilled_travel_fees(p_account uuid) returns bigint
+  language sql stable security definer set search_path = pg_catalog, core, gestion, pg_temp as $$
+  select coalesce(sum(f.amount_millimes), 0)::bigint
+    from core.pickup_fees f
+    join core.orders o on o.id = f.order_id
+   where p_account = core.app_user_id() and o.owner_account_id = p_account and o.status = 'canceled'
+     and not exists (select 1 from gestion.invoices i where i.source_order_id = o.id)
+$$;
+grant select (source_order_id) on gestion.invoices to fastgo_order_writer;
+create or replace function core.amount_due(p_account uuid) returns bigint
+  language sql stable set search_path = pg_catalog, core, gestion, pg_temp as $$
+  select (
+    coalesce((select sum(i.due_millimes - least(i.due_millimes, f.fees))
+                from gestion.invoices i
+                cross join lateral (select coalesce(sum(l.net_millimes), 0) as fees from gestion.invoice_lines l
+                                     where l.invoice_id = i.id and l.kind = 'returnFee') f
+               where i.company_id is null and i.customer_id = p_account), 0)
+    + core.return_balance(p_account)
+    + core.unbilled_travel_fees(p_account)
+  )::bigint
+$$;
+
 -- ---- the cancel (0012), waiving the pending travel fees of a staff cancel without a fee ------------------------------------------------
 -- Owned by fastgo_order_writer: drop and create.
 drop function core.cancel_order(uuid, text, text, bigint, timestamptz);
@@ -461,10 +491,12 @@ end $$;
 revoke execute on function core.decide_pickup_fee(uuid, text, timestamptz) from public;
 revoke execute on function core.failed_pickups(text, timestamptz, uuid, integer) from public;
 revoke execute on function core.order_travel_fees(uuid[]) from public;
+revoke execute on function core.unbilled_travel_fees(uuid) from public;
 revoke execute on function core.cancel_order(uuid, text, text, bigint, timestamptz) from public;
 grant execute on function core.decide_pickup_fee(uuid, text, timestamptz) to fastgo_app;
 grant execute on function core.failed_pickups(text, timestamptz, uuid, integer) to fastgo_app;
 grant execute on function core.order_travel_fees(uuid[]) to fastgo_app;
+grant execute on function core.unbilled_travel_fees(uuid) to fastgo_app, fastgo_account_eraser;
 grant execute on function core.cancel_order(uuid, text, text, bigint, timestamptz) to fastgo_app;
 
 -- ---- ownership of the definers (at the end of the file) ----------------------------------------------------------------------------
@@ -475,5 +507,6 @@ alter function core.orders_travel_fee() owner to fastgo_order_writer;
 alter function core.decide_pickup_fee(uuid, text, timestamptz) owner to fastgo_order_writer;
 alter function core.failed_pickups(text, timestamptz, uuid, integer) owner to fastgo_order_writer;
 alter function core.order_travel_fees(uuid[]) owner to fastgo_order_writer;
+alter function core.unbilled_travel_fees(uuid) owner to fastgo_order_writer;
 alter function core.cancel_order(uuid, text, text, bigint, timestamptz) owner to fastgo_order_writer;
 revoke create on schema core, gestion from fastgo_invoice_writer, fastgo_order_writer;

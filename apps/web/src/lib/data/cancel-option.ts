@@ -16,10 +16,10 @@ export type CancellableOffer = { travelFeesMillimes: number | null } & (
 
 export type CancelOffer = CancellableOffer | { option: "claimOnly" } | { option: "none" };
 
-/** What a canceled order recorded. An amount exactly when the fee applies. */
-export type CancelRecord =
-  | { at: string; fee: "applies"; feeMillimes: number }
-  | { at: string; fee: "none" | "backOfficeDecides"; feeMillimes: null };
+/** What a canceled order recorded: an amount exactly when the fee applies, and the travel fees left to pay (as in `CancellableOffer`). */
+export type CancelRecord = { at: string; travelFeesMillimes: number | null } & (
+  { fee: "applies"; feeMillimes: number } | { fee: "none" | "backOfficeDecides"; feeMillimes: null }
+);
 
 /**
  * What the client agreed to in the dialog (RV-05, #152): the fee line it showed and, with a fee that
@@ -69,6 +69,11 @@ export function mockCancelRecord(cancel: AccountOrder["cancel"]): CancelRecord |
   if (!cancel) return null;
   const { at, fee } = cancel;
   return fee === "applies"
-    ? { at, fee, feeMillimes: CANCEL_FEE_MILLIMES }
-    : { at, fee, feeMillimes: null };
+    ? { at, fee, feeMillimes: CANCEL_FEE_MILLIMES, travelFeesMillimes: 0 }
+    : {
+        at,
+        fee,
+        feeMillimes: null,
+        travelFeesMillimes: fee === "backOfficeDecides" ? FAILED_PICKUP_FEE_MILLIMES : 0,
+      };
 }

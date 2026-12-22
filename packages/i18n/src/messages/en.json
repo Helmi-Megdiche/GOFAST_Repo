@@ -1433,7 +1433,9 @@
         "title": "Order cancelled",
         "none": "Cancelled at no cost.",
         "applies": "Cancellation fee: <fee></fee>.",
-        "backOfficeDecides": "A fee may apply: GOFAST will confirm it to you."
+        "backOfficeDecides": "A fee may apply: GOFAST will confirm it to you.",
+        "noneApartFromTravel": "No cancellation fee.",
+        "travelFees": "Travel fees for an impossible pickup, invoiced or to be confirmed by GOFAST: <fee></fee>."
       },
       "freeApartFromTravel": "No cancellation fee: the driver has not arrived yet.",
       "travelFees": "Apart from any cancellation fee, a travel fee may remain to be paid for a failed pickup: <fee></fee>.",
@@ -2124,7 +2126,9 @@
         "cancelFee": {
           "none": "No fee.",
           "applies": "Cancellation fee: <amount></amount>.",
-          "backOfficeDecides": "Fee to be decided by the back-office."
+          "backOfficeDecides": "Fee to be decided by the back-office.",
+          "noneApartFromTravel": "No cancellation fee.",
+          "travelFees": "Travel fees, invoiced or to be decided in Incidents: <fee></fee>."
         },
         "pickup": "Pickup",
         "delivery": "Delivery",
