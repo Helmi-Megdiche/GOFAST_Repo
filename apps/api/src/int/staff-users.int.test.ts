@@ -171,7 +171,7 @@ const inbox: Email[] = [];
 /** Runs the worker's passes until none is left, and gives every e-mail not yet taken. */
 async function mails(): Promise<Email[]> {
   const sender = { send: async (m: Email) => void inbox.push(m) };
-  while ((await runStaffInvitationEmails(workerDb, sender, ORIGIN)) > 0);
+  while ((await runStaffInvitationEmails(workerDb, sender, ORIGIN, now)) > 0);
   return inbox;
 }
 const tokenIn = (mail: Email) => /#([A-Za-z0-9_-]+)/.exec(mail.text)![1]!;
