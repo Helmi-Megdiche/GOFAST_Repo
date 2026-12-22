@@ -1108,7 +1108,7 @@
   {
    "on": "Helmi",
    "what": "Phone session for the driver app",
-   "why": "Android scan, camera, photo and offline codes passed on 22 Dec on mock data (T16, T21). Left: iPhone (needs an HTTPS address), the real API, and a day with the screen locked on 3 phones (T13)."
+   "why": "Android scan, camera, photo, offline codes and the mission alert (ring, vibration) passed on 22 Dec on mock data (T16, T21). Left: iPhone (needs an HTTPS address), the real API, and a day with the screen locked on 3 phones (T13)."
   },
   {
    "on": "Helmi",
