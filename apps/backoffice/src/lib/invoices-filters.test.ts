@@ -42,6 +42,15 @@ describe("A19 filters in the address", () => {
   });
 });
 
+describe("FIN-02 the drafts chip", () => {
+  it("is in the address as vue=draft, without a number filter", () => {
+    expect(parse("vue=draft").view).toBe("draft");
+    const drafts = withView(parse("numero=FAC-2026-0000012"), "draft");
+    expect(filtersToSearch(drafts)).toBe("vue=draft");
+    expect(filtersToSearch(parse("vue=draft&numero=FAC-2026-0000012"))).toBe("vue=draft");
+  });
+});
+
 describe("A21 filters in the address", () => {
   it("reads the mode and the invoice number the form is prefilled with", () => {
     const f = parsePaymentFilters(new URLSearchParams("mode=check&facture=fac-2026-0000012"));

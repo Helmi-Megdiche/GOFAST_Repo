@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
+import { isBackofficeRole } from "@fastgo/domain";
 import {
   Button,
   Card,
@@ -43,6 +44,10 @@ import {
   type CreditNoteStatus,
   type InvoiceFilters,
 } from "@/lib/invoices-filters";
+import { canIssueDrafts } from "@/lib/invoice-drafts";
+import { useSession } from "../session";
+import { DraftList } from "./draft-list";
+import { IssueMonth } from "./issue-month";
 import { ForbiddenPage, Loading, ReadError } from "../orders/read-states";
 import { useRead } from "../orders/use-read";
 import { MoreFooter, usePagedList } from "../list";
@@ -51,8 +56,9 @@ import { CreditNotePdfLink, CreditStatusBadge, InvoicePdfLink, InvoiceStatusBadg
 /**
  * A19 (FIN-04, FIN-07, DR25): the invoices, newest first. The address is the source of truth: the chip (`vue`), the exact invoice number
  * (`numero`) and, on the credit-note chip, the step (`avoir`). "Non réglées" is the FIN-07 list (unpaid and partial), a list only: no reminder.
+ * FIN-02: the "Brouillons" chip lists the monthly drafts of merchants, and the accountant issues the months that are over from the header.
  * Not drawn, because the API does not return it or the ticket leaves it out: the customer name (the list carries `customer_id` only), the tiles,
- * the due date, the El Fatoora column, the export and the monthly issue (FIN-02).
+ * the due date column, the El Fatoora column and the export.
  */
 export function InvoicesScreen() {
   const t = useTranslations("backoffice.invoices");
@@ -64,14 +70,27 @@ export function InvoicesScreen() {
     const q = filtersToSearch(next);
     router.push(q ? `${pathname}?${q}` : pathname);
   };
+  const { state } = useSession();
+  const me = state.phase === "ready" ? state.me : null;
+  const role = me && isBackofficeRole(me.role) ? me.role : null;
+  // Bumped when an issue run ends: the list on screen is read again.
+  const [round, setRound] = useState(0);
   return (
     <>
-      <PageHeader title={t("title")} subtitle={t("subtitle")} />
+      <PageHeader
+        title={t("title")}
+        subtitle={t("subtitle")}
+        actions={
+          role && canIssueDrafts(role) ? <IssueMonth onDone={() => setRound((n) => n + 1)} /> : null
+        }
+      />
       <FilterBar filters={filters} onChange={go} />
       {filters.view === "credit" ? (
-        <CreditList key="credit" filters={filters} />
+        <CreditList key={`credit-${round}`} filters={filters} />
+      ) : filters.view === "draft" ? (
+        <DraftList key={`draft-${round}`} />
       ) : (
-        <InvoiceList key="invoices" filters={filters} />
+        <InvoiceList key={`invoices-${round}`} filters={filters} />
       )}
     </>
   );
@@ -126,7 +145,7 @@ function FilterBar({
             ))}
           </Select>
         </Field>
-      ) : (
+      ) : filters.view === "draft" ? null : (
         <form onSubmit={submit} noValidate className="flex flex-wrap items-end gap-2">
           <Field
             label={t("numberLabel")}

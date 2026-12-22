@@ -276,6 +276,8 @@ export function invoiceApi(
   const handler = (call: Call): Reply | undefined => {
     const query = new URLSearchParams(call.search);
     const { method, path } = call;
+    // FIN-02: the accountant's header counts the open monthly drafts; none here (invoice-drafts.spec.ts has its own fake).
+    if (method === "GET" && path === "/v1/invoice-drafts") return page([], query);
     if (method === "GET" && path === "/v1/invoices") {
       const statuses = query.getAll("status");
       const number = query.get("number");
