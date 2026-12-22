@@ -407,7 +407,6 @@ afterAll(async () => {
 const IMPLEMENTED = [
   "getHealth",
   "getStaging",
-  "listServices",
   "createZoneCheck",
   "getQuote",
   "getTracking",
@@ -459,8 +458,12 @@ describe("Schemathesis against the contract", () => {
   // "rejected" (`positive_data_acceptance`, ST202). The contract documents that 422. Every other check
   // still runs on this operation: status codes, response schema, headers, content type, and that an
   // invalid body is rejected.
-  it("finds no difference on createQuote, which may answer 422 for a valid body", async () => {
-    await schemathesis(["createQuote"], ["unsupported_method", "positive_data_acceptance"]);
+  // listServices is with it: this run has no session, so a well-formed `customer_id` answers 400 `staffOnly` (ADM8).
+  it("finds no difference on createQuote (422) and listServices (400 staffOnly), which may refuse a valid request", async () => {
+    await schemathesis(
+      ["createQuote", "listServices"],
+      ["unsupported_method", "positive_data_acceptance"],
+    );
   });
 
   // GH-25 T60: the staff sign-in answers 401 to a schema-valid body that is not a staff member with the right code, which Schemathesis

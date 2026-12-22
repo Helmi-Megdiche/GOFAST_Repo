@@ -324,6 +324,37 @@ describe("R206: who is priced on which grid", () => {
     ).toBe(404);
   });
 
+  it("R206 BO-04: the staff see the offers of one customer's grid through customer_id, and nobody else may send it", async () => {
+    const customer = await person("merchant");
+    const its = await contractFor(customer);
+    // Scheduled exists on this contract's grid only.
+    await grid(7000, {
+      contract_id: its,
+      prices: [
+        ...lines(7000),
+        { service: "scheduled", zone_id: null, base_millimes: 6000, packaging_millimes: null },
+      ],
+    });
+    const services = (who?: Who, customerId?: string) =>
+      call("GET", `/v1/services${customerId ? `?customer_id=${customerId}` : ""}`, { who });
+    const codes = (r: { body: Json }) => (r.body.offers as Json[]).map((o) => o.code);
+    for (const who of [agent, ops, admin]) {
+      const res = await services(who, customer.id);
+      expect(res.status, JSON.stringify(res.body)).toBe(200);
+      expect(codes(res)).toEqual(["scheduled", "standard"]);
+      expect(codes(await services(who))).not.toContain("scheduled");
+      expect(codes(await services(who, individual.id))).not.toContain("scheduled");
+    }
+    for (const who of [customer, individual, mgmt, undefined])
+      expect(refusal(await services(who, customer.id))).toEqual([
+        400,
+        "VALIDATION_FAILED",
+        ["customer_id:staffOnly"],
+      ]);
+    for (const unknown of [randomUUID(), ops.id])
+      expect((await services(agent, unknown)).status).toBe(404);
+  });
+
   it("R206: a grid of a later day does not price yet, and in_force names the one that does", async () => {
     const later = await grid(5000, { contract_id: contract, effective_on: "2099-03-01" });
     expect(later).toMatchObject({ valid_from: "2099-02-28T23:00:00.000Z", in_force: false });
@@ -414,6 +445,34 @@ describe("CC4 T54 DR15 DR17: preparing and approving a grid", () => {
       "STATE_CONFLICT",
       ["status:notDraft"],
     ]);
+  });
+
+  it("CC4 DR15: every role that reads the grids reads who prepared and who approved; the first general grid names nobody", async () => {
+    const author = await person("operations");
+    const approver = await person("management");
+    await q("update core.accounts set full_name = 'Auteur Test' where id = $1", [author.id]);
+    await q("update core.accounts set full_name = 'Direction Test' where id = $1", [approver.id]);
+    // a later day: it prices nothing, so the other tests keep their general grid
+    const made = await draft(8000, { effective_on: "2099-01-01" }, author);
+    expect(made).toMatchObject({ created_by_name: "Auteur Test", approved_by_name: null });
+    const done = await approve(made.id as string, approver);
+    expect(done.body).toMatchObject({
+      created_by_name: "Auteur Test",
+      approved_by_name: "Direction Test",
+    });
+    const accountant = await person("accountant");
+    for (const who of [mgmt, ops, accountant, admin]) {
+      const res = await call("GET", "/v1/price-lists?scope=general&limit=100", { who });
+      const items = res.body.items as Json[];
+      expect(
+        items.find((l) => l.id === made.id),
+        who.id,
+      ).toMatchObject({ created_by_name: "Auteur Test", approved_by_name: "Direction Test" });
+      expect(items.find((l) => l.created_by === null)).toMatchObject({
+        created_by_name: null,
+        approved_by_name: null,
+      });
+    }
   });
 
   it("DR15: admin prepares too; the refusals write nothing", async () => {

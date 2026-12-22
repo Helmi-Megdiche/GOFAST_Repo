@@ -268,9 +268,10 @@ export class PricingService {
 
   // ---- GET /v1/services ----------------------------------------------------------------------
 
-  async listServices(actor?: Actor): Promise<CatalogOut> {
+  /** `customerId` as for a quote: the staff see the offers of the grid that will price the phone order (BO-04). */
+  async listServices(actor?: Actor, customerId?: string): Promise<CatalogOut> {
     const at = this.now();
-    const buyer = buyerOf(actor);
+    const buyer = await this.quoteBuyer(customerId, actor);
     return this.d.store.run(async (tx) => {
       const [zones, base, list] = await Promise.all([
         this.d.store.zones(tx),

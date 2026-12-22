@@ -763,6 +763,25 @@ describe("ADM2 R206: whose grid prices", () => {
     expect(store.companies).toEqual([]);
   });
 
+  it("R206: the catalog of customer_id is read on that customer's grid for the staff; unknown is 404", async () => {
+    store.customers.set("c1", "company-9");
+    store.customers.set("c2", null);
+    await service().listServices(agent, "c1");
+    await service().listServices(agent, "c2");
+    await service().listServices(agent);
+    expect(store.companies).toEqual(["company-9", null, null]);
+    expect((await refusal(service().listServices(agent, "c3"))).code).toBe("NOT_FOUND");
+  });
+
+  it("R206: customer_id on the catalog from anyone but agent, operations or admin is 400 staffOnly", async () => {
+    store.customers.set("c1", "company-9");
+    for (const actor of [undefined, individual, merchant]) {
+      const e = await refusal(service().listServices(actor, "c1"));
+      expect(e.fields).toEqual([{ name: "customer_id", reason: "staffOnly" }]);
+    }
+    expect(store.companies).toEqual([]);
+  });
+
   it("R204: a fee of the grid replaces the setting, a null keeps it", async () => {
     store.settings = { ...store.settings, distanceMillimes: 500 };
     const lineOf = async (kind: string) => {

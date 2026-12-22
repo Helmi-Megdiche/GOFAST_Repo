@@ -1,0 +1,264 @@
+import { expect, test, type Page } from "@playwright/test";
+import { LOCALES, VIEWPORTS, checkPage, fakeApi, me } from "./helpers";
+import { YASMINE, merchantApi } from "./merchant-fixtures";
+import { pricingApi } from "./pricing-fixtures";
+
+// ADM8 DR34 CC3 T54 (A33 Paramètres, and the credit ceiling asked from A25), against a stateful fake /v1.
+
+type Role = Parameters<typeof me>[0] & string;
+
+function fakes() {
+  const merchants = merchantApi();
+  const api = pricingApi({ contracts: () => merchants.state.contracts });
+  return { api, merchants };
+}
+async function signIn(page: Page, f: ReturnType<typeof fakes>, role: Role) {
+  f.api.state.actor = `acc-${role}`;
+  f.merchants.state.actor = `acc-${role}`;
+  return fakeApi(page, { me: me(role), handlers: [f.api.handler, f.merchants.handler] });
+}
+const row = (page: Page, name: string) => page.locator(`main li[data-setting="${name}"]`);
+const changes = (page: Page) => page.locator("main tr[data-change]");
+const B2B = "cash_ceiling_b2b_millimes";
+
+test("T54 CC3 DR34: admin asks, the value waits, management approves", async ({
+  page,
+  browser,
+}) => {
+  const f = fakes();
+  const admin = await signIn(page, f, "admin");
+  await page.goto("/fr/parametres");
+  await expect(row(page, B2B)).toContainText("1 500,000 TND");
+  await page
+    .getByRole("button", { name: "Demander un changement : Plafond de caisse commerçants" })
+    .click();
+  const dialog = page.getByRole("dialog", { name: "Demander un changement" });
+  const value = dialog.getByRole("textbox", { name: "Nouvelle valeur (TND)" });
+  await expect(dialog).toContainText("Rien ne change avant la validation par la Direction");
+  await value.fill("1500");
+  await dialog.getByRole("button", { name: "Envoyer la demande" }).click();
+  await expect(dialog.getByText("C'est déjà la valeur en vigueur.")).toBeVisible();
+  await expect(value).toBeFocused();
+  await value.fill("2 000,5");
+  await dialog.getByRole("button", { name: "Envoyer la demande" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(row(page, B2B)).toContainText("1 500,000 TND");
+  await expect(row(page, B2B)).toContainText("Demande en attente : 2 000,500 TND");
+  const sent = admin.calls.find((c) => c.method === "POST")!;
+  expect(sent.body).toEqual({ setting: B2B, value: 2_000_500 });
+  expect(sent.headers["idempotency-key"]).toBeTruthy();
+  // The dialog says that a request already waits.
+  await page
+    .getByRole("button", { name: "Demander un changement : Plafond de caisse commerçants" })
+    .click();
+  await expect(dialog).toContainText("Une demande attend déjà la validation");
+  await dialog.getByRole("button", { name: "Annuler" }).click();
+  await page.getByRole("tab", { name: "Demandes" }).click();
+  await expect(changes(page)).toContainText("En attente");
+  await expect(page.getByRole("button", { name: /^Valider :/ })).toHaveCount(0);
+  expect(admin.unexpected).toEqual([]);
+
+  const context = await browser.newContext();
+  const boss = await context.newPage();
+  const fake = await signIn(boss, f, "management");
+  await boss.goto("/fr/parametres?onglet=demandes");
+  await expect(changes(boss)).toContainText("Nadia B.");
+  await boss.getByRole("button", { name: "Valider : Plafond de caisse commerçants" }).click();
+  const confirm = boss.getByRole("dialog", { name: "Valider le changement" });
+  await expect(confirm).toContainText("1 500,000 TND");
+  await expect(confirm).toContainText("2 000,500 TND");
+  await expect(confirm).toContainText("La valeur s'applique dès la validation.");
+  await confirm.getByRole("button", { name: "Valider le changement" }).click();
+  await expect(confirm).toBeHidden();
+  await expect(boss.getByText("Changement validé.")).toBeVisible();
+  await boss.getByRole("tab", { name: "Valeurs en vigueur" }).click();
+  await expect(row(boss, B2B)).toContainText("2 000,500 TND");
+  await expect(row(boss, B2B)).not.toContainText("Demande en attente");
+  await expect(boss.getByRole("button", { name: /Demander un changement/ })).toHaveCount(0);
+  expect(fake.unexpected).toEqual([]);
+  await context.close();
+});
+
+test("CC3 DR34: no button on one's own request, none on an outdated one", async ({ page }) => {
+  const f = fakes();
+  const ask = (value: number, by: string) => {
+    const made = f.api.askChange({ setting: "cash_warn_percent", value }, by);
+    if (made === "abort" || !("setting" in made)) throw new Error("refused");
+    f.api.state.changes.push(made);
+    return made;
+  };
+  ask(70, "acc-management");
+  ask(90, "acc-admin").outdated = true;
+  await signIn(page, f, "management");
+  await page.goto("/fr/parametres?onglet=demandes");
+  await expect(changes(page)).toHaveCount(2);
+  await expect(changes(page).filter({ hasText: "Votre demande" })).toHaveCount(1);
+  await expect(changes(page).filter({ hasText: "Dépassée" })).toContainText(
+    "Un autre changement a été validé",
+  );
+  await expect(page.getByRole("button", { name: /^Valider :/ })).toHaveCount(0);
+  // An outdated request does not show as waiting.
+  await page.getByRole("tab", { name: "Valeurs en vigueur" }).click();
+  await expect(row(page, "cash_warn_percent")).toContainText("Demande en attente : 70 %");
+  await expect(row(page, "cash_warn_percent")).not.toContainText("90 %");
+});
+
+test("DR34 A33: units, a rule that is off, and a setting the screen does not know", async ({
+  page,
+}) => {
+  const f = fakes();
+  await signIn(page, f, "admin");
+  await page.goto("/fr/parametres");
+  await expect(row(page, "mission_offer_seconds")).toContainText("2 min");
+  await expect(row(page, "driver_presence_seconds")).toContainText("90 s");
+  await expect(row(page, "cash_handover_cutoff_hour")).toContainText("20 h");
+  await expect(row(page, "auto_confirm_max_millimes")).toContainText("Désactivé");
+  await expect(row(page, "promise_standard_days")).toContainText("1 jour");
+  await expect(row(page, B2B)).toContainText("Modifié le");
+  await expect(row(page, "cash_warn_percent")).toContainText("Valeur de départ");
+  const alerts = page.getByRole("region", { name: "Alertes d'exploitation" });
+  await expect(alerts).toContainText("Alerte commande Express à confirmer après");
+  const other = page.getByRole("region", { name: "Autres" });
+  await expect(other).toContainText("brand_new_setting");
+  await expect(other).toContainText("7");
+  await expect(page.getByRole("button", { name: "Enregistrer" })).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Demander un changement : Refus avant alerte" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("Entre 1 et 100.");
+  await dialog.getByRole("textbox", { name: "Nouvelle valeur (nombre)" }).fill("101");
+  await dialog.getByRole("button", { name: "Envoyer la demande" }).click();
+  await expect(dialog).toContainText("hors des limites");
+});
+
+test("R211 DR34: admin asks for a new credit ceiling from the contracts", async ({ page }) => {
+  const f = fakes();
+  const fake = await signIn(page, f, "admin");
+  await page.goto("/fr/contrats?onglet=contrats");
+  await page.getByRole("button", { name: "Changer le plafond de Boutique Yasmine" }).click();
+  const dialog = page.getByRole("dialog", { name: "Demander un changement" });
+  await expect(dialog).toContainText("Boutique Yasmine");
+  await dialog.getByRole("textbox", { name: "Nouvelle valeur (TND)" }).fill("3000");
+  await dialog.getByRole("button", { name: "Envoyer la demande" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText("Demande envoyée.")).toBeVisible();
+  expect(fake.calls.find((c) => c.method === "POST")!.body).toEqual({
+    setting: "credit_limit_millimes",
+    value: 3_000_000,
+    contract_id: f.merchants.state.contracts[0]!.id,
+  });
+  expect(f.merchants.state.contracts[0]!.company_id).toBe(YASMINE);
+  expect(fake.unexpected).toEqual([]);
+});
+
+test("DR34: only management and admin open A33, on both tabs", async ({ browser }) => {
+  for (const role of [
+    "management",
+    "admin",
+    "operations",
+    "agent",
+    "logistics",
+    "customer_service",
+    "accountant",
+    "cashier",
+  ]) {
+    const allowed = role === "management" || role === "admin";
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    const fake = await signIn(page, fakes(), role);
+    for (const tab of ["valeurs", "demandes"]) {
+      await page.goto(`/fr/parametres?onglet=${tab}`);
+      await expect(page.locator("main h1")).toHaveText(allowed ? "Paramètres" : "Accès refusé");
+      if (allowed) await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
+    }
+    if (!allowed)
+      expect(
+        fake.calls.filter((c) => c.path !== "/v1/me"),
+        role,
+      ).toEqual([]);
+    expect(fake.unexpected, role).toEqual([]);
+    await context.close();
+  }
+});
+
+for (const [name, path, ready] of [
+  ["A33-valeurs", "/parametres", "main li[data-setting]"],
+  ["A33-demandes", "/parametres?onglet=demandes&demandes=all", "main tr[data-change]"],
+] as const) {
+  for (const locale of LOCALES) {
+    for (const viewport of VIEWPORTS) {
+      test(`DR34 ${name} in ${locale.code} at ${viewport.width}px: lang, dir, no horizontal scroll, axe`, async ({
+        page,
+      }) => {
+        await page.setViewportSize(viewport);
+        const f = fakes();
+        for (const [setting, value, by] of [
+          [B2B, 2_000_000, "acc-admin"],
+          ["promise_express_hours", 6, "acc-management"],
+          ["cash_warn_percent", 70, "acc-admin"],
+        ] as const) {
+          const made = f.api.askChange({ setting, value }, by);
+          if (made !== "abort" && "setting" in made) f.api.state.changes.push(made);
+        }
+        f.api.approveChange(f.api.state.changes[2]!);
+        f.api.state.changes[1]!.outdated = true;
+        const fake = await signIn(page, f, "management");
+        await page.goto(`/${locale.code}${path}`);
+        await expect(page.locator(ready).first()).toBeVisible();
+        await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
+        await checkPage(page, locale);
+        const shot =
+          (viewport.width === 1440 && locale.code !== "en") ||
+          (viewport.width === 360 && locale.code === "fr");
+        if (shot && process.env.SHOTS_DIR)
+          await page.screenshot({
+            path: `${process.env.SHOTS_DIR}/${name}-${locale.code}-${viewport.width}.png`,
+            fullPage: true,
+          });
+        expect(fake.unexpected).toEqual([]);
+      });
+    }
+  }
+}
+
+test("CC3: closing the approval dialog gives the focus back to its button", async ({
+  page,
+  context,
+}) => {
+  const api = pricingApi();
+  api.state.actor = "acc-admin";
+  await fakeApi(page, { me: me("admin"), handlers: [api.handler] });
+  await page.goto("/fr/parametres");
+  await page.locator('[data-setting="mission_offer_seconds"]').getByRole("button").click();
+  const ask = page.getByRole("dialog", { name: "Demander un changement" });
+  // The field takes seconds, so the value beside it is in seconds too.
+  await expect(ask).toContainText("120 s");
+  await ask.getByRole("textbox").fill("180");
+  await ask.getByRole("button", { name: "Envoyer la demande" }).click();
+  await expect(ask).toBeHidden();
+
+  api.state.actor = "acc-management";
+  const other = await context.newPage();
+  await fakeApi(other, { me: me("management"), handlers: [api.handler] });
+  await other.goto("/fr/parametres?onglet=demandes");
+  const button = other.getByRole("button", { name: "Valider : Délai de réponse à une mission" });
+  await button.click();
+  await other.getByRole("dialog").getByRole("button", { name: "Annuler" }).click();
+  await expect(button).toBeFocused();
+});
+
+test("DR34: asking to switch off a rule that is off already puts the focus on the box", async ({
+  page,
+}) => {
+  const api = pricingApi();
+  api.state.actor = "acc-admin";
+  await fakeApi(page, { me: me("admin"), handlers: [api.handler] });
+  await page.goto("/fr/parametres");
+  await page.locator('[data-setting="auto_confirm_max_millimes"]').getByRole("button").click();
+  const ask = page.getByRole("dialog", { name: "Demander un changement" });
+  const off = ask.getByRole("checkbox", { name: "Désactiver cette règle" });
+  await off.check();
+  await ask.getByRole("button", { name: "Envoyer la demande" }).click();
+  await expect(ask).toContainText("C'est déjà la valeur en vigueur.");
+  await expect(off).toBeFocused();
+});

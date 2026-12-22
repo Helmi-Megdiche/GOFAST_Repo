@@ -5308,8 +5308,8 @@ export interface components {
              * @description The management account that approved it (DR17), never the one that prepared it (CC4). Null while `draft`, and for the first general grid.
              */
             approved_by: string | null;
-            /** @description The name of that account today. Null when `approved_by` is null, or once the identity is erased (R105). Optional until the API sends it (ADM8). */
-            approved_by_name?: string | null;
+            /** @description The name of that account today. Null when `approved_by` is null, or once the identity is erased (R105). */
+            approved_by_name: string | null;
             /**
              * Format: uuid
              * @description The company of the contract. Null for the general grid.
@@ -5329,8 +5329,8 @@ export interface components {
              * @description The staff account that prepared it. Null for the first general grid, which came with the platform.
              */
             created_by: string | null;
-            /** @description The name of that account today, so the approver sees who prepared the grid (CC4); every reader of the list sees it. Kept when the access is taken away. Null when `created_by` is null, or once the identity is erased (R105). Optional until the API sends it (ADM8). */
-            created_by_name?: string | null;
+            /** @description The name of that account today, so the approver sees who prepared the grid (CC4); every reader of the list sees it. Kept when the access is taken away. Null when `created_by` is null, or once the identity is erased (R105). */
+            created_by_name: string | null;
             /**
              * Format: date
              * @description The start day that was asked for (Africa/Tunis).
@@ -5795,8 +5795,8 @@ export interface components {
              * @description The management account that approved, never the one that asked (CC3). Null while `pending`.
              */
             approved_by: string | null;
-            /** @description The name of that account today. Null while `pending`, or once the identity is erased (R105). Optional until the API sends it (ADM8). */
-            approved_by_name?: string | null;
+            /** @description The name of that account today. Null while `pending`, or once the identity is erased (R105). */
+            approved_by_name: string | null;
             /**
              * Format: uuid
              * @description The company of that contract, else null.
@@ -5816,8 +5816,8 @@ export interface components {
             requested_at: string;
             /** @description The admin account that asked (DR34). */
             requested_by: components["schemas"]["ResourceId"];
-            /** @description The name of that account today, so the approver sees who asks (CC3); kept when the access is taken away. Null only once the identity is erased (R105). Optional until the API sends it (ADM8). */
-            requested_by_name?: string | null;
+            /** @description The name of that account today, so the approver sees who asks (CC3); kept when the access is taken away. Null only once the identity is erased (R105). */
+            requested_by_name: string | null;
             setting: components["schemas"]["SettingChangeName"];
             status: components["schemas"]["SettingChangeStatus"];
             unit: components["schemas"]["SettingUnit"];
@@ -10566,7 +10566,7 @@ export interface operations {
     listServices: {
         parameters: {
             query?: {
-                /** @description ADM8 (R206, BO-04). Staff only (Agent, Opérations, Admin), as `customer_id` of `createQuote`: the customer account a phone order is for, so the offers are those of the grid that prices it. Any other caller who sends it gets 400 VALIDATION_FAILED, reason `staffOnly`. An unknown, closed, staff or driver account answers 404. Ignored until the API reads it (ADM8). */
+                /** @description ADM8 (R206, BO-04). Staff only (Agent, Opérations, Admin), as `customer_id` of `createQuote`: the customer account a phone order is for, so the offers are those of the grid that prices it. Any other caller who sends it gets 400 VALIDATION_FAILED, reason `staffOnly`. An unknown, closed, staff or driver account answers 404. */
                 customer_id?: components["schemas"]["ResourceId"];
             };
             header?: never;

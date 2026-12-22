@@ -282,6 +282,27 @@ describe("DR34 CC3: who asks and who approves", () => {
     expect((await call("GET", "/v1/settings")).status).toBe(401);
   });
 
+  it("CC3 DR34: management and admin read the names of who asked and who approved", async () => {
+    const author = await person("admin");
+    const approver = await person("management");
+    await q("update core.accounts set full_name = 'Admin Test' where id = $1", [author.id]);
+    await q("update core.accounts set full_name = 'Direction Test' where id = $1", [approver.id]);
+    const made = await asked("cash_warn_percent", 83, {}, author);
+    expect(made).toMatchObject({ requested_by_name: "Admin Test", approved_by_name: null });
+    const done = await approve(made.id as string, approver);
+    expect(done.body).toMatchObject({
+      requested_by_name: "Admin Test",
+      approved_by_name: "Direction Test",
+    });
+    for (const who of [mgmt, admin]) {
+      const res = await call("GET", "/v1/setting-changes?limit=100", { who });
+      expect((res.body.items as Json[]).find((c) => c.id === made.id)).toMatchObject({
+        requested_by_name: "Admin Test",
+        approved_by_name: "Direction Test",
+      });
+    }
+  });
+
   it("DR34: every setting once, in the order of the contract, with the value in force", async () => {
     const items = (await call("GET", "/v1/settings", { who: admin })).body.items as Json[];
     expect(items.map((s) => s.setting)).toEqual(
