@@ -885,7 +885,7 @@
    "group": "borest",
    "title": "Alert when an order waits too long for its confirmation, sooner for Express",
    "state": "done",
-   "prs": []
+   "prs": [428]
   },
   {
    "id": "BOR5",
