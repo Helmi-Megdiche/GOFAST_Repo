@@ -7,8 +7,8 @@
 --   fastgo_account_writer. A writer reads the actor's STORED role (RV-19).
 -- * R102, EX12: staff correct a person's contact only until the person uses the account. R805: a person's name, phone and e-mail never enter the
 --   audit log, which cannot be erased (R105).
--- * A light account that its person takes over (sign-up, Google sign-up, a guest order) has its phone proved at that moment: a staff-made one
---   never had it, so the three definers now record it.
+-- * A light account that its person takes over (sign-up, Google sign-up or join, a guest order) has its phone proved at that moment: a staff-made
+--   one never had it, so the four definers now record it. R209: the guest order also answers whether it was proved BEFORE.
 
 do $$
 begin
@@ -17,6 +17,9 @@ begin
   end if;
   if not pg_has_role(current_user, 'fastgo_account_writer', 'SET') then
     raise exception 'fastgo_migrator must be allowed to switch to the role fastgo_account_writer: run the server setup (infra/servers) first';
+  end if;
+  if not pg_has_role(current_user, 'fastgo_public_reader', 'SET') then
+    raise exception 'fastgo_migrator must be allowed to switch to the role fastgo_public_reader: run the server setup (infra/servers) first';
   end if;
 end $$;
 
@@ -39,6 +42,14 @@ create function core.customer_overdue(p_kind text, p_id uuid, p_at timestamptz) 
          -- the open charge is the cheap test; the balance decides (a fee whose invoice a credit note cleared is not owed)
          else exists (select 1 from core.return_charges r where r.account_id = p_id and r.settled_at is null) and core.return_balance(p_id) > 0
          end
+$$;
+
+-- The candidates of customer_overdue, from the open debts (few rows, both indexed) and not from every customer. Never an answer by itself.
+create function core.customer_owing() returns table (kind text, id uuid)
+  language sql stable set search_path = pg_catalog, core, gestion, pg_temp as $$
+  select distinct 'merchant'::text, v.company_id from gestion.invoices v where v.company_id is not null and v.period is not null and v.due_millimes > 0
+  union all
+  select distinct 'individual'::text, r.account_id from core.return_charges r where r.account_id is not null and r.settled_at is null
 $$;
 
 -- p_id: that one record, a closed private customer included. Otherwise a page by (name, id) of the records that match; p_name and p_tax are LIKE
@@ -74,7 +85,9 @@ begin
        where (p_id is null or r.id = p_id)
          and (p_view is null
               or (p_view in ('merchant', 'individual') and r.kind = p_view)
-              or (p_view = 'overdue' and core.customer_overdue(r.kind, r.id, p_at))
+              -- CASE: the definition is asked for the few candidates only, never for every account
+              or (p_view = 'overdue' and case when r.id in (select o.id from core.customer_owing() o)
+                                              then core.customer_overdue(r.kind, r.id, p_at) else false end)
               or (p_view = 'to_approve' and r.kind = 'merchant' and r.status = 'active'
                   and exists (select 1 from core.contracts k where k.company_id = r.id and k.status = 'draft')))
          and ((p_name is null and p_tax is null and p_phone is null)
@@ -125,9 +138,9 @@ begin
   if p_at is null then raise exception 'p_at is required' using errcode = 'null_value_not_allowed'; end if;
   if not core.actor_has('management', 'operations', 'accountant', 'admin') then return; end if;
   return query select
-    ((select count(*) from core.companies c where core.customer_overdue('merchant', c.id, p_at))
-     + (select count(*) from core.accounts a
-         where a.kind = 'customer' and a.role = 'individual' and a.status = 'active' and core.customer_overdue('individual', a.id, p_at)))::integer,
+    (select count(*) from core.customer_owing() o
+      where core.customer_overdue(o.kind, o.id, p_at)
+        and (o.kind = 'merchant' or exists (select 1 from core.accounts a where a.id = o.id and a.role = 'individual' and a.status = 'active')))::integer,
     (select count(*) from core.companies c
       where c.status = 'active' and exists (select 1 from core.contracts k where k.company_id = c.id and k.status = 'draft'))::integer;
 end $$;
@@ -343,7 +356,7 @@ begin
 end $$;
 
 -- ---- a light account that its person takes over has its phone proved ----------------------------------------------------------------------
--- 0034 and 0042, line for line, but phone_verified_at. They belong to fastgo_account_writer, so it replaces them as itself.
+-- 0034 and 0042, line for line, but phone_verified_at (and `verified_before` of the guest order). They belong to fastgo_account_writer, so it replaces them as itself.
 grant create on schema core to fastgo_account_writer;
 set local role fastgo_account_writer;
 
@@ -382,33 +395,38 @@ begin
   return v_id;
 end $$;
 
-create or replace function core.light_account_for_order(p_phone text, p_name text, p_locale text, p_at timestamptz)
-  returns table (id uuid, created boolean)
+-- verified_before (R209): the phone was proved before THIS order, read under the row lock. An order never confirms itself with its own proof, and
+-- an account that staff made was never proved.
+drop function core.light_account_for_order(text, text, text, timestamptz);
+create function core.light_account_for_order(p_phone text, p_name text, p_locale text, p_at timestamptz)
+  returns table (id uuid, created boolean, verified_before boolean)
   language plpgsql security definer set search_path = pg_catalog, core, pg_temp as $$
 declare
   v_id uuid;
   v_light boolean;
+  v_before boolean;
 begin
   if p_phone is null or p_at is null then
     raise exception 'a phone and a time are required' using errcode = 'not_null_violation';
   end if;
   for i in 1..2 loop
-    select a.id as aid, (a.role = 'individual' and a.status = 'active' and a.password_hash is null and a.google_sub is null)
-      into v_id, v_light from core.accounts a where a.phone_e164 = p_phone for update;
+    select a.id as aid, (a.role = 'individual' and a.status = 'active' and a.password_hash is null and a.google_sub is null),
+           a.phone_verified_at is not null
+      into v_id, v_light, v_before from core.accounts a where a.phone_e164 = p_phone for update;
     if found then
       if not v_light then
         raise exception 'accountExists' using errcode = 'unique_violation', constraint = 'accounts_phone_full';
       end if;
       -- the code of this order proved the phone (an account staff made never had)
       update core.accounts a set phone_verified_at = p_at, updated_at = p_at where a.id = v_id and a.phone_verified_at is null;
-      return query select v_id, false;
+      return query select v_id, false, v_before;
       return;
     end if;
     begin
       insert into core.accounts (kind, role, full_name, phone_e164, phone_verified_at, locale)
         values ('customer', 'individual', p_name, p_phone, p_at, coalesce(p_locale, 'fr'))
         returning core.accounts.id into v_id;
-      return query select v_id, true;
+      return query select v_id, true, false;
       return;
     exception when unique_violation then
       -- another call created it between the read and the insert: read it again (once)
@@ -418,12 +436,36 @@ begin
   raise exception 'light account race not settled' using errcode = 'serialization_failure';
 end $$;
 
+revoke all on function core.light_account_for_order(text, text, text, timestamptz) from public;
+grant execute on function core.light_account_for_order(text, text, text, timestamptz) to fastgo_app;
+
 reset role;
 revoke create on schema core from fastgo_account_writer;
+
+-- 0042 (owner fastgo_public_reader), line for line, but phone_verified_at: the join is made after the SMS code of `googleLink`.
+grant create on schema core to fastgo_public_reader;
+set local role fastgo_public_reader;
+create or replace function core.link_google(p_account uuid, p_sub text, p_email text, p_at timestamptz) returns void
+  language plpgsql security definer set search_path = pg_catalog, core, pg_temp as $$
+begin
+  if p_sub is null or p_email is null or p_at is null then
+    raise exception 'sub, e-mail and time are required' using errcode = 'null_value_not_allowed';
+  end if;
+  update core.accounts set google_sub = p_sub, updated_at = p_at, phone_verified_at = coalesce(phone_verified_at, p_at)
+   where id = p_account and google_sub is null and status = 'active' and role in ('individual', 'merchant')
+     and email is not null and lower(email) = lower(p_email);
+  if not found then
+    raise exception 'this account cannot be joined to a Google identity' using errcode = 'check_violation';
+  end if;
+end $$;
+reset role;
+revoke create on schema core from fastgo_public_reader;
 
 -- ---- rights and ownership (at the end of the file) ---------------------------------------------------------------------------------------
 revoke execute on function core.customer_overdue(text, uuid, timestamptz) from public;
 grant execute on function core.customer_overdue(text, uuid, timestamptz) to fastgo_invoice_writer;
+revoke execute on function core.customer_owing() from public;
+grant execute on function core.customer_owing() to fastgo_invoice_writer;
 revoke execute on function core.customer_records(uuid, text, text, text, text, text, uuid, integer, timestamptz, integer) from public;
 revoke execute on function core.customer_record_counts(timestamptz) from public;
 revoke execute on function core.customer_person(uuid) from public;

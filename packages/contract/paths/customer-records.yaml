@@ -22,8 +22,8 @@ get:
     - name: q
       in: query
       description: >-
-        Keeps the records whose name contains this text, whose tax number starts with it, or whose phone (a member's phone for a company) is exactly this E.164
-        number; letter case ignored. Trimmed; only spaces is no filter. Not limited and not audited: these roles read every customer here (DR12).
+        Keeps the records whose name contains this text, whose tax number starts with it, or whose phone (a member's phone for a company) is exactly this number, local
+        (8 digits) or E.164; letter case ignored. Trimmed; only spaces is no filter. Not limited and not audited: these roles read every customer here (DR12).
       schema: { type: string, minLength: 1, maxLength: 100 }
     - $ref: "../parameters.yaml#/Cursor"
     - $ref: "../parameters.yaml#/Limit"

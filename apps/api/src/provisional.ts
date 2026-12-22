@@ -114,7 +114,7 @@ export const PROVISIONAL = {
   /** ADM7 (DR35), PROVISIONAL (team choice): the longest period the audit filters are computed over, in days, like the accounting export. */
   auditFiltersMaxDays: 366,
   /**
-   * BOR7 (BO-10, A10 "Proche du plafond"), PROVISIONAL (team choice, the cahier gives no value): a company is near its limit from this
+   * BOR7 (BO-10, A10 "Proche du plafond"), Helmi's decision of 22 Dec 2026 (the cahier gives no value): a company is near its limit from this
    * percentage of it. The value is in the contract of `CustomerCreditState`.
    */
   customerNearLimitPercent: 80,

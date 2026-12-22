@@ -59,8 +59,8 @@ export function customerFiltersToSearch(f: CustomerFilters): string {
 export function customerQuery(f: CustomerFilters): CustomerQuery {
   const query: CustomerQuery = {};
   if (f.view !== "all") query.view = f.view;
-  // The API matches a phone only in E.164: a number typed the local way is sent that way.
-  if (f.q) query.q = normalizePhone(f.q) ?? f.q;
+  // As typed: the API reads it as a name, a tax number and a phone at once.
+  if (f.q) query.q = f.q;
   return query;
 }
 

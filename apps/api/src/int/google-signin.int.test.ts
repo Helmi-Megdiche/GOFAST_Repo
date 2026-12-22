@@ -442,6 +442,8 @@ describe("GH-212 T07 R103: a known e-mail joins its account after the SMS code",
     freshIp();
     const email = `Join-${nextSub()}@Example.tn`;
     const acc = await phoneAccount(email);
+    // BOR7: an account that staff made was never proved; the code of the join proves it (R102)
+    await q("update core.accounts set phone_verified_at = null where id = $1", [acc.id]);
     const sub = nextSub();
     const credential = await idToken({ sub, email: email.toLowerCase() });
     const first = await google({ credential });
@@ -463,6 +465,8 @@ describe("GH-212 T07 R103: a known e-mail joins its account after the SMS code",
     const rows = await accounts(email);
     expect(rows.length).toBe(1);
     expect(rows[0]).toMatchObject({ id: acc.id, google_sub: sub, locale: "ar" });
+    const proved = await q("select phone_verified_at from core.accounts where id = $1", [acc.id]);
+    expect(proved.rows[0].phone_verified_at).not.toBeNull();
     // joined: the next Google sign-in needs no code
     expect((await google({ credential: await idToken({ sub, email }) })).statusCode).toBe(201);
     // the code is used once: the same e-mail with a fresh identity and the used code finds no code (review S3)

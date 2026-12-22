@@ -13,7 +13,7 @@ CustomerCreditState:
   enum: [ok, near_limit, limit_reached, overdue]
   description: >-
     The first that applies: `overdue` (as the filter), `limit_reached` (the outstanding balance is at or above the contract's limit, R211),
-    `near_limit` (A10 "Proche du plafond": at or above 80 % of the limit. PROVISIONAL, the cahier gives no value), else `ok`. Without a limit (a
+    `near_limit` (A10 "Proche du plafond": at or above 80 % of the limit. Helmi, 22 Dec 2026), else `ok`. Without a limit (a
     private customer, or no approved contract) only `overdue` and `ok` apply. A closed company is always `ok`.
 CustomerFinance:
   type: object

@@ -1,4 +1,5 @@
 import type { components } from "@fastgo/contract";
+import { normalizePhone } from "@fastgo/domain";
 import { ApiError } from "../http/errors.ts";
 import type { Actor } from "../http/session.ts";
 import { bad, check } from "../me/me.service.ts";
@@ -40,7 +41,7 @@ export type RecordListIn = {
 
 export type RecordListQuery = {
   view?: CustomerRecordViewIn;
-  /** LIKE patterns already escaped (`\` is the escape character), and the text as typed for the exact phone. */
+  /** LIKE patterns already escaped (`\` is the escape character), and the exact phone in E.164 when the text is one. */
   search?: { name: string; taxNumber: string; phone: string };
   /** `[name, id]` of the last record of the page before. */
   after?: [string, string];
@@ -91,7 +92,9 @@ export class RecordsService {
     const escaped = text.replace(/[\\%_]/g, (c) => `\\${c}`);
     return this.d.port.list(actor, {
       view,
-      search: text ? { name: `%${escaped}%`, taxNumber: `${escaped}%`, phone: text } : undefined,
+      search: text
+        ? { name: `%${escaped}%`, taxNumber: `${escaped}%`, phone: normalizePhone(text) ?? text }
+        : undefined,
       after,
       limit,
       at: this.now(),

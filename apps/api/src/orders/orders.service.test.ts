@@ -144,7 +144,7 @@ function build(
       inserted.push({
         ...plan,
         actor: { userId: "light-1", accountId: "light-1", role: "individual" },
-        autoConfirm: plan.autoConfirmFor(created),
+        autoConfirm: plan.autoConfirmFor(!created),
         markPhoneVerified: false,
       });
       return { order: { id: "o1" } as OrderOut, accountId: "light-1" };

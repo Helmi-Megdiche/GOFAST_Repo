@@ -3555,7 +3555,7 @@ export interface components {
             role: components["schemas"]["TeamRole"];
         };
         /**
-         * @description The first that applies: `overdue` (as the filter), `limit_reached` (the outstanding balance is at or above the contract's limit, R211), `near_limit` (A10 "Proche du plafond": at or above 80 % of the limit. PROVISIONAL, the cahier gives no value), else `ok`. Without a limit (a private customer, or no approved contract) only `overdue` and `ok` apply. A closed company is always `ok`.
+         * @description The first that applies: `overdue` (as the filter), `limit_reached` (the outstanding balance is at or above the contract's limit, R211), `near_limit` (A10 "Proche du plafond": at or above 80 % of the limit. Helmi, 22 Dec 2026), else `ok`. Without a limit (a private customer, or no approved contract) only `overdue` and `ok` apply. A closed company is always `ok`.
          * @enum {string}
          */
         CustomerCreditState: "ok" | "near_limit" | "limit_reached" | "overdue";
@@ -7707,7 +7707,7 @@ export interface operations {
                 cursor?: components["parameters"]["Cursor"];
                 /** @description Page size. Default 20, maximum 100. Both are provisional values of the settings; the schema keeps the provisional maximum. */
                 limit?: components["parameters"]["Limit"];
-                /** @description Keeps the records whose name contains this text, whose tax number starts with it, or whose phone (a member's phone for a company) is exactly this E.164 number; letter case ignored. Trimmed; only spaces is no filter. Not limited and not audited: these roles read every customer here (DR12). */
+                /** @description Keeps the records whose name contains this text, whose tax number starts with it, or whose phone (a member's phone for a company) is exactly this number, local (8 digits) or E.164; letter case ignored. Trimmed; only spaces is no filter. Not limited and not audited: these roles read every customer here (DR12). */
                 q?: string;
                 /** @description The chips of A10. `merchant` and `individual` keep one kind. `overdue` ("Avec impayé") keeps the companies with a monthly invoice unpaid after its `due_on` (R211) and the private customers with an unpaid return balance (R605). `to_approve` ("À valider") keeps the companies with a contract in `draft` (R104; PROVISIONAL reading of the mockup). Both leave closed companies out. Absent: every record. */
                 view?: components["schemas"]["CustomerRecordView"];

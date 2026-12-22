@@ -244,13 +244,13 @@ export class OrdersRepo implements OrdersPort {
   async insertGuest(plan: GuestPlan): Promise<{ order: OrderOut; accountId: string }> {
     const { guest, autoConfirmFor, ...base } = plan;
     return this.db.withNoActor(async (tx) => {
-      let light: { id: string; created: boolean };
+      let light: { id: string; created: boolean; verified_before: boolean };
       try {
         light = (
           await tx.execute(
-            sql`select id, created from core.light_account_for_order(${guest.phone}, ${guest.name}, ${guest.locale}, ${base.at.toISOString()}::timestamptz)`,
+            sql`select id, created, verified_before from core.light_account_for_order(${guest.phone}, ${guest.name}, ${guest.locale}, ${base.at.toISOString()}::timestamptz)`,
           )
-        ).rows[0] as { id: string; created: boolean };
+        ).rows[0] as { id: string; created: boolean; verified_before: boolean };
       } catch (error) {
         // a full account appeared with this phone after the check (a race): the same answer as the check gives
         const cause = (error as { cause?: { code?: string; constraint?: string } }).cause;
@@ -274,7 +274,7 @@ export class OrdersRepo implements OrdersPort {
         ...base,
         actor,
         markPhoneVerified: false,
-        autoConfirm: autoConfirmFor(light.created),
+        autoConfirm: autoConfirmFor(light.verified_before),
       });
       return { order, accountId: light.id };
     }, "createOrder");

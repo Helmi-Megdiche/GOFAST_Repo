@@ -8,6 +8,7 @@ import {
   customerRecord,
   customersApi,
 } from "./customers-fixtures";
+import { merchantApi } from "./merchant-fixtures";
 import { LOCALES, VIEWPORTS, apiError, checkPage, fakeApi, me } from "./helpers";
 import { ITEMS } from "./orders-fixtures";
 
@@ -18,9 +19,14 @@ test.use({ deviceScaleFactor: SHOTS ? 2 : 1 });
 
 type Api = ReturnType<typeof customersApi>;
 const orders = { status: 200, body: { items: ITEMS, next_cursor: null } };
-async function signIn(page: Page, role: string, api: Api = customersApi()) {
+async function signIn(
+  page: Page,
+  role: string,
+  api: Api = customersApi(),
+  more: Api["handler"][] = [],
+) {
   api.state.money = !["agent", "customer_service"].includes(role);
-  const fake = await fakeApi(page, { me: me(role), handlers: [api.handler], orders });
+  const fake = await fakeApi(page, { me: me(role), handlers: [api.handler, ...more], orders });
   return { api, fake };
 }
 const rows = (page: Page) => page.locator("main tr[data-customer]");
@@ -102,7 +108,7 @@ test("DR12 A10: the chip and the search live in the address", async ({ page }) =
   await chip(page, "Tous").click();
   await expect(row(page, "Amel B.")).toBeVisible();
   const last = fake.calls.filter((c) => c.path === "/v1/customer-records").at(-1)!;
-  expect(new URLSearchParams(last.search).get("q")).toBe("+21622333444");
+  expect(new URLSearchParams(last.search).get("q")).toBe("22 333 444");
   await search.fill("zzz");
   await expect(page.getByText("Aucun client.")).toBeVisible();
   await page.goBack();
@@ -359,7 +365,7 @@ for (const locale of LOCALES) {
     }) => {
       await page.setViewportSize(viewport);
       // An operator, on the addresses tab for the record: the orders tab has its own list.
-      const { fake } = await signIn(page, "operations");
+      const { fake } = await signIn(page, "operations", customersApi(), [merchantApi().handler]);
       const shot = async (name: string) => {
         const phone = viewport.width === 360 && locale.code === "fr" && name === "a10";
         const wide = viewport.width === 1440 && locale.code !== "en";
@@ -374,6 +380,11 @@ for (const locale of LOCALES) {
       await checkPage(page, locale);
       await shot("a10");
       await page.goto(`/${locale.code}/clients/${AMEL_ID}`);
+      await expect(page.locator("main tbody tr")).toHaveCount(ITEMS.length);
+      await settled(page);
+      await checkPage(page, locale);
+      // A company: four tiles and four tabs.
+      await page.goto(`/${locale.code}/clients/${YASMINE_ID}`);
       await expect(page.locator("main tbody tr")).toHaveCount(ITEMS.length);
       await settled(page);
       await checkPage(page, locale);

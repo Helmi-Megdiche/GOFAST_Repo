@@ -324,11 +324,11 @@ export type ListInput = Omit<ListQuery, "staff"> & {
 
 /**
  * #181: a guest order's plan: no actor yet (the light account is found or made inside the transaction). `autoConfirmFor`
- * gets whether THIS order made the account (R209: a new light account is not verified before its own order).
+ * gets whether the phone was proved BEFORE this order (R209: false for an account this order makes, or that staff made).
  */
 export type GuestPlan = Omit<OrderPlan, "actor" | "autoConfirm" | "markPhoneVerified"> & {
   guest: { phone: string; name: string; locale: Locale };
-  autoConfirmFor: (created: boolean) => (facts: LockedOrder) => boolean;
+  autoConfirmFor: (verifiedBefore: boolean) => (facts: LockedOrder) => boolean;
 };
 
 /** A 23505 on the idempotency scope: the same order was created by another call of the same key. */
@@ -908,13 +908,13 @@ export class OrdersService {
     if (!(await this.d.checks.consume(proofId, body.sender.phone, "order")))
       throw refuse("phone_check_id", "invalid");
     // B2: the light account and the order in ONE transaction. The checks above ran with this `at` and this quote: the write
-    // does not run them again (RV-22). A light account made by THIS order was not verified before it (R209: no
-    // self-confirmation); one made by an earlier order was.
+    // does not run them again (RV-22). A light account made by THIS order, or made by staff (BOR7), was not verified
+    // before it (R209: no self-confirmation); one that ordered before was.
     const plan: GuestPlan = {
       ...this.basePlan(body, ctx.scope, at, quote, codMillimes),
       returnFeeApplies: true,
       guest: { phone: body.sender.phone, name: body.sender.name, locale: ctx.locale },
-      autoConfirmFor: (created) => this.autoConfirmWith(!created),
+      autoConfirmFor: (verifiedBefore) => this.autoConfirmWith(verifiedBefore),
     };
     try {
       const done = await port.insertGuest(plan);

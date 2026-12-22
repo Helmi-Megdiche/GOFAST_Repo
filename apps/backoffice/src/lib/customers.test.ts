@@ -43,8 +43,8 @@ describe("DR12 filters of A10", () => {
       q: "Amel",
     });
   });
-  it("sends a typed phone as E.164, the only form the API matches", () => {
-    expect(customerQuery({ view: "all", q: "20 123 456" }).q).toBe("+21620123456");
+  it("sends the text as typed: 8 digits can be a phone or the start of a tax number", () => {
+    expect(customerQuery({ view: "all", q: "20 123 456" }).q).toBe("20 123 456");
     expect(customerQuery({ view: "all", q: "1234567/A" }).q).toBe("1234567/A");
   });
 });

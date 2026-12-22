@@ -1,3 +1,4 @@
+import { normalizePhone } from "@fastgo/domain";
 import type { components } from "@fastgo/contract";
 import type { Call } from "./helpers";
 
@@ -10,7 +11,8 @@ type Finance = components["schemas"]["CustomerFinance"];
 type Reply = { status: number; body?: unknown } | "abort";
 
 const id = (n: number) => `aa1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0a0${n}`;
-export const YASMINE_ID = id(1);
+// The company of merchant-fixtures.ts, so that its credit and COD answer for this record.
+export const YASMINE_ID = "aa1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0a01";
 export const RIM_ID = id(2);
 export const NOUR_ID = id(3);
 export const SALMA_ID = id(4);
@@ -181,7 +183,9 @@ export function customersApi(
       const q = (query.get("q") ?? "").toLowerCase();
       const found = state.records.filter(
         (r) =>
-          (!q || r.name?.toLowerCase().includes(q) || r.phone === q) &&
+          (!q ||
+            r.name?.toLowerCase().includes(q) ||
+            (r.phone !== null && r.phone === normalizePhone(q))) &&
           (view === "merchant" || view === "individual" ? r.kind === view : true) &&
           (view === "overdue" ? r.finance?.credit_state === "overdue" : true) &&
           (view === "to_approve" ? r.finance?.contract_to_approve : true),
