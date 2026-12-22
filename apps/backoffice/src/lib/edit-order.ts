@@ -221,12 +221,23 @@ export type EditRefusal =
   | "missionOpen"
   | "quoteChanged"
   | "codAboveCeiling"
+  | "contractRequired"
+  | "invoiceOverdue"
+  | "creditLimitExceeded"
   | "outOfZone"
   | "addressUnconfirmed"
   | "slotPast"
   | "parcelCountChanged"
   | "tooHeavy"
   | "invalid";
+/** What the server may refuse about the new total itself (the cash ceiling; R104, R211 for an order on account). */
+export const TOTAL_REFUSALS = [
+  "codAboveCeiling",
+  "contractRequired",
+  "invoiceOverdue",
+  "creditLimitExceeded",
+] as const;
+export type TotalRefusal = (typeof TOTAL_REFUSALS)[number];
 /** Keys: `status`, `quote`, `senderAddress`, `recipientAddress`, `senderSlot`, `deliverySlot`, `parcels`, `weight:<i>`, `form`. */
 export type EditRefusals = Record<string, EditRefusal>;
 
@@ -247,6 +258,9 @@ const REASONS = new Set<string>([
   "missionOpen",
   "quoteChanged",
   "codAboveCeiling",
+  "contractRequired",
+  "invoiceOverdue",
+  "creditLimitExceeded",
   "outOfZone",
   "addressUnconfirmed",
   "parcelCountChanged",

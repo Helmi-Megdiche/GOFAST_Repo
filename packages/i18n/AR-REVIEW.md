@@ -1069,7 +1069,10 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.orders.edit.error` | تعذّر تحميل الطلب أو المعتمديات. | La commande ou les délégations n'ont pas pu être chargées. | [ ] |
 | `backoffice.orders.edit.errors.addressUnconfirmed` | يجب التحقق من هذا العنوان: صحّحه أو غيّر المعتمدية. | Cette adresse doit être vérifiée : corrigez-la ou changez la délégation. | [ ] |
 | `backoffice.orders.edit.errors.codAboveCeiling` | بهذا السعر الجديد يتجاوز مبلغ النقد في الطلب السقف المسموح به. | Avec ce nouveau prix, les espèces de la commande dépassent le plafond autorisé. | [ ] |
+| `backoffice.orders.edit.errors.contractRequired` | لا يوجد عقد ساري المفعول للشركة: لا يمكن رفع سعر هذا الطلب على الحساب. | Le contrat de l'entreprise n'est plus en vigueur : le prix de cette commande sur compte ne peut pas augmenter. | [ ] |
+| `backoffice.orders.edit.errors.creditLimitExceeded` | بهذا السعر الجديد تتجاوز الشركة سقف عقدها. | Avec ce nouveau prix, l'entreprise dépasse le plafond de son contrat. | [ ] |
 | `backoffice.orders.edit.errors.invalid` | رُفض التعديل. تحقق من الحقول. | La modification est refusée. Vérifiez les champs. | [ ] |
+| `backoffice.orders.edit.errors.invoiceOverdue` | للشركة فاتورة متأخرة الدفع: لا يمكن رفع سعر هذا الطلب على الحساب. | Une facture de l'entreprise est en retard de paiement : le prix de cette commande sur compte ne peut pas augmenter. | [ ] |
 | `backoffice.orders.edit.errors.missionOpen` | لدى سائق مهمة الاستلام بالفعل. أزل السائق من المهمة أولًا ثم عدّل الطلب. | Un livreur a déjà la mission d'enlèvement. Retirez d'abord le livreur de la mission, puis modifiez la commande. | [ ] |
 | `backoffice.orders.edit.errors.notEditable` | لم يعد بالإمكان تعديل هذا الطلب: تغيّرت حالته. | Cette commande ne peut plus être modifiée : son état a changé. | [ ] |
 | `backoffice.orders.edit.errors.parcelCountChanged` | لا يمكن تغيير عدد الطرود. | Le nombre de colis ne peut pas changer. | [ ] |

@@ -25,6 +25,7 @@ import {
   type CancelDecision,
   type CancelResultOut,
   type EditPlan,
+  type EditCredit,
   type EditStored,
   type EditWrite,
   type GuestPlan,
@@ -899,7 +900,7 @@ export class OrdersRepo implements OrdersPort {
   async edit(
     actor: Actor,
     id: string,
-    decide: (stored: EditStored, pricing: EditPricing) => Promise<EditPlan>,
+    decide: (stored: EditStored, pricing: EditPricing, credit: EditCredit) => Promise<EditPlan>,
   ): Promise<OrderEditOut> {
     return this.definer(() =>
       this.runRetry("editOrder", actor, async (tx) => {
@@ -909,11 +910,19 @@ export class OrdersRepo implements OrdersPort {
         const plan = await decide(
           await this.readEditable(tx, id),
           this.priceService.inTx(tx as never),
+          async (amount, at) => creditRefusal(tx, await this.companyOf(tx, id), amount, at),
         );
         if (plan.write) await this.writeEdit(tx, actor, id, plan.write);
         return plan.result;
       }),
     );
+  }
+
+  private async companyOf(tx: Tx, id: string): Promise<string | null> {
+    const r = await tx.execute(
+      sql`select owner_company_id from core.orders where id = ${id}::uuid`,
+    );
+    return (r.rows[0] as { owner_company_id: string | null }).owner_company_id;
   }
 
   /** The writes of one edit, in the transaction that holds the lock: the parties, the order, the parcels, the SMS, the audit entry (R805). */
