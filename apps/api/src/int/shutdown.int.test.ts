@@ -180,6 +180,7 @@ describe("GH-118: the worker finishes the pass in flight, starts no other, then 
         recipientReturnsMs: 600_000,
         liveMs: 1_000_000,
         ttnMs: 1_000_000,
+        auditMs: 1_000_000,
       },
     );
     await q("begin");
@@ -234,6 +235,7 @@ describe("GH-118: the worker finishes the pass in flight, starts no other, then 
         recipientReturnsMs: 600_000,
         liveMs: 1_000_000,
         ttnMs: 1_000_000,
+        auditMs: 1_000_000,
       },
     );
     const proc = fakeProcess();

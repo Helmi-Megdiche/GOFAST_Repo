@@ -1,4 +1,5 @@
 import { Logger } from "@nestjs/common";
+import { AUDIT_SEAL_EVERY_MS, runAuditSeal } from "./audit/seal.ts";
 import { runSmsOutbox } from "./auth/outbox-worker.ts";
 import type { Redis } from "./auth/redis.ts";
 import type { SmsSender } from "./auth/sms.ts";
@@ -29,6 +30,7 @@ export type WorkerEvery = {
   recipientReturnsMs: number;
   liveMs: number;
   ttnMs: number;
+  auditMs: number;
 };
 export const WORKER_EVERY: WorkerEvery = {
   smsMs: 2_000,
@@ -40,6 +42,7 @@ export const WORKER_EVERY: WorkerEvery = {
   recipientReturnsMs: RECIPIENT_RETURN_EVERY_MS,
   liveMs: 250,
   ttnMs: TTN_EVERY_MS,
+  auditMs: AUDIT_SEAL_EVERY_MS,
 };
 
 export type WorkerLoops = {
@@ -51,7 +54,7 @@ export type WorkerLoops = {
  * The jobs of the `worker` process, each on its own interval and never overlapping itself: the SMS
  * outbox and the tracking SMS, the purge of the expired quotes, the purge of the expired
  * idempotency keys (the stored answer of an order holds names, phones and addresses: it goes after
- * 24 h, with the scope of the order, R202), and the late cash handovers (R304: one alert per session), the purge of the positions older than 90 days (D9), and the offers of missions nobody answered (R303: expiry, the next driver, the alert after the refusals). A failed pass is retried by the next one. Nothing of the error
+ * 24 h, with the scope of the order, R202), and the late cash handovers (R304: one alert per session), the purge of the positions older than 90 days (D9), and the offers of missions nobody answered (R303: expiry, the next driver, the alert after the refusals), and the chain over the new audit entries (R805: the only line a pass logs on success holds the head of the chain). A failed pass is retried by the next one. Nothing of the error
  * is logged (it could hold a phone), except one line with the job and the Postgres code when a database limit
  * stopped it (#139: 55P03 lock not given in time, 57014 statement too long). The tracking SMS job also handles a database
  * error row by row itself (#188: a savepoint per row, the same line, and one `worker_row_error` line with the row id). The jobs'
@@ -129,6 +132,9 @@ export function startWorkerLoops(
 
   // SUI-04 (R503): a failed parcel the recipient did not answer for within 24 h (no chosen window, a try left) goes back.
   loop("recipient_returns", every.recipientReturnsMs, () => runRecipientReturns(db));
+
+  // ADM1 (R805): the new audit entries are linked into the chain.
+  loop("audit", every.auditMs, () => runAuditSeal(db));
 
   // LIVE1: the live events of the outbox go to Redis for the `ws` process (no Redis: no loop, the worker logs one line at start).
   if (deps.redis) {
