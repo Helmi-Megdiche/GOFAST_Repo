@@ -531,7 +531,7 @@ test("services: no simulator, placeholders for prices, hours, limits and fees", 
   await expect(main.getByText("[PRIX] TND")).toHaveCount(3);
   await expect(main.getByText("[HEURE]")).toHaveCount(3);
   await expect(main.getByText("[LIMITE]")).toHaveCount(4);
-  await expect(main.getByText("[TARIF]")).toHaveCount(4);
+  await expect(main.getByText("[TARIF]")).toHaveCount(5); // T43 R505: the travel fee is the fifth
   await expect(main).toContainText("[LISTE À VALIDER PAR GOFAST]");
   await expect(main).not.toContainText("La veille");
   await expect(main).not.toContainText("Estimer un prix");

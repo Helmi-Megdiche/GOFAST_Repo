@@ -34,6 +34,7 @@ const SETTINGS: Settings = {
   weightPerKgMillimes: 0,
   retryFeeMillimes: 0,
   returnFeeMillimes: 5000,
+  travelFeeMillimes: 5000,
   quoteValidityMs: 900_000,
   maxParcels: 10,
   maxParcelWeightG: null,
@@ -628,6 +629,7 @@ describe("the catalog and the zone check", () => {
       { code: "declaredValue", fee_millimes: null },
       { code: "retry", fee_millimes: 0 },
       { code: "return", fee_millimes: 5000 },
+      { code: "failedPickup", fee_millimes: 5000 },
     ]);
     expect(c.parcel_types.map((p) => p.code)).toEqual(["document", "small", "medium", "large"]);
   });

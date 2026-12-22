@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { createApiClient } from "./api";
 import {
+  canDecidePickupFee,
   canMoveParcel,
+  decidePickupFee,
+  fetchFailedPickups,
   canReschedule,
   fetchFailedDeliveries,
   incidentTab,
@@ -262,5 +265,86 @@ describe("returnParcel", () => {
   ])("%i %j is %j", async (code, body, expected) => {
     const { client } = answering(code, body);
     expect(await returnParcel(client, ID, "x")).toEqual(expected);
+  });
+});
+
+// BOR5 R505 T43 DR09 DR10: the travel fee of a failed pickup.
+
+describe("T43 R505 canDecidePickupFee (DR10)", () => {
+  it.each(["operations", "agent", "logistics", "admin"] as const)("%s decides", (role) => {
+    expect(canDecidePickupFee(role)).toBe(true);
+  });
+  it.each(["customer_service", "management", "accountant", "cashier"] as const)(
+    "%s does not decide",
+    (role) => {
+      expect(canDecidePickupFee(role)).toBe(false);
+    },
+  );
+});
+
+describe("T43 R505 fetchFailedPickups", () => {
+  it("asks for the pending fees, with the cursor when there is one", async () => {
+    const { client, seen } = answering(200, { items: [], next_cursor: null });
+    await fetchFailedPickups(client);
+    await fetchFailedPickups(client, "c1");
+    expect(seen.map((s) => s.line)).toEqual([
+      "GET /v1/failed-pickups?fee=pending",
+      "GET /v1/failed-pickups?fee=pending&cursor=c1",
+    ]);
+  });
+  it("200 gives the items and the next cursor", async () => {
+    const { client } = answering(200, { items: [{ id: "x" }], next_cursor: "n1" });
+    expect(await fetchFailedPickups(client)).toEqual({
+      status: "ok",
+      items: [{ id: "x" }],
+      nextCursor: "n1",
+    });
+  });
+  it.each([
+    [400, "rejected"],
+    [401, "unauthorized"],
+    [403, "forbidden"],
+    [404, "unavailable"],
+    [500, "unavailable"],
+  ])("%i is %s", async (code, expected) => {
+    const { client } = answering(code);
+    expect((await fetchFailedPickups(client)).status).toBe(expected);
+  });
+});
+
+describe("T43 R505 decidePickupFee", () => {
+  const ID = "5c1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0c01";
+  const refused = (fields: { name: string; reason: string }[]) => ({
+    error: { code: "STATE_CONFLICT", message: "x", fields, trace_id: "t" },
+  });
+
+  it.each(["charge", "waive"] as const)("posts %s on the failed pickup", async (decision) => {
+    const { client, seen } = answering(200, { fee: decision === "charge" ? "charged" : "waived" });
+    expect(await decidePickupFee(client, ID, decision)).toEqual({ status: "ok" });
+    expect(seen.map((s) => s.line)).toEqual([`POST /v1/failed-pickups/${ID}/fee`]);
+    expect(seen[0]!.body).toEqual({ decision });
+  });
+  it.each(["alreadyDecided", "notBillable"])("409 %s is a refusal", async (reason) => {
+    const { client } = answering(409, refused([{ name: "decision", reason }]));
+    expect(await decidePickupFee(client, ID, "charge")).toEqual({ status: "refused", reason });
+  });
+  it("409 request busy (#139) is unavailable: the same body goes again", async () => {
+    const { client } = answering(409, refused([{ name: "request", reason: "busy" }]));
+    expect((await decidePickupFee(client, ID, "charge")).status).toBe("unavailable");
+  });
+  it.each([
+    [400, "rejected"],
+    [401, "unauthorized"],
+    [403, "forbidden"],
+    [404, "notFound"],
+    [500, "unavailable"],
+  ])("%i is %s", async (code, expected) => {
+    const { client } = answering(code);
+    expect((await decidePickupFee(client, ID, "waive")).status).toBe(expected);
+  });
+  it("an id that is not one sends nothing", async () => {
+    const { client, seen } = answering(200, {});
+    expect((await decidePickupFee(client, "x", "waive")).status).toBe("notFound");
+    expect(seen).toEqual([]);
   });
 });

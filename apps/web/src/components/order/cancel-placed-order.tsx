@@ -44,7 +44,10 @@ export function CancelPlacedOrder({
   const t = useTranslations("orders.cancel");
   const locale = useLocale();
   const [open, setOpen] = useState(false);
-  const [shown, setShown] = useState<CancellableOffer>({ option: "free" });
+  const [shown, setShown] = useState<CancellableOffer>({
+    option: "free",
+    travelFeesMillimes: null,
+  });
   const [changed, setChanged] = useState(false);
   // The last `feeRequired` offer, and the page read it replaced: a newer page read wins over it.
   const [refused, setRefused] = useState<{ read: CancelOffer; offer: CancellableOffer } | null>(
@@ -120,13 +123,25 @@ export function CancelPlacedOrder({
     }
   }
 
+  // The cancellation fee line, then the travel fees of the failed pickups, apart from it (R505, T43).
   function offerLine() {
-    if (shown.option === "free") return t("free");
-    const { option, feeMillimes } = shown;
-    // No amount to name: say that a fee may apply and who decides (the canceled order's wording).
-    if (feeMillimes === null) return t("canceled.backOfficeDecides");
-    return t.rich(option, { fee: () => <Money millimes={feeMillimes} /> });
+    // "Free" only speaks of the cancellation fee once travel fees may be left to pay.
+    if (shown.option === "free")
+      return shown.travelFeesMillimes === 0 ? t("free") : t("freeApartFromTravel");
+    // Who decides is GOFAST: no cancellation amount, only the travel fees below.
+    if (shown.option === "mayHaveFee") return t("mayHaveFee");
+    const { feeMillimes } = shown;
+    return t.rich("withFee", { fee: () => <Money millimes={feeMillimes} /> });
   }
+
+  function travelLine() {
+    const fees = shown.travelFeesMillimes;
+    // Unknown: said without an amount. With `mayHaveFee` the line above says it already.
+    if (fees === null) return shown.option === "mayHaveFee" ? null : t("travelUnknown");
+    if (fees === 0) return null;
+    return t.rich("travelFees", { fee: () => <Money millimes={fees} /> });
+  }
+  const travel = travelLine();
 
   return (
     <>
@@ -164,6 +179,7 @@ export function CancelPlacedOrder({
         <div className="flex flex-col gap-2">
           {changed ? <p className="font-semibold text-ink">{t("changed")}</p> : null}
           <p>{offerLine()}</p>
+          {travel ? <p>{travel}</p> : null}
         </div>
       </Dialog>
     </>

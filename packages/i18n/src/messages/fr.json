@@ -476,7 +476,8 @@
       "fragile": "Colis fragile",
       "declaredValue": "Valeur déclarée",
       "retry": "Nouvelle tentative",
-      "return": "Retour à l'expéditeur"
+      "return": "Retour à l'expéditeur",
+      "failedPickup": "Frais de déplacement (collecte impossible à cause du client)"
     },
     "forbiddenLabel": "Objets interdits :",
     "forbiddenNote": "Le client le confirme à la commande."
@@ -1118,10 +1119,11 @@
         "scheduled": "{service}, {slot}"
       },
       "attempts": {
-        "title": "Si la livraison échoue",
+        "title": "Si la collecte ou la livraison échoue",
         "newAttempt": "Frais d'un nouvel essai",
         "return": "Frais de retour",
-        "free": "Gratuit"
+        "free": "Gratuit",
+        "failedPickup": "Collecte impossible à cause du client"
       },
       "freight": {
         "accept": "J'accepte que, si le destinataire refuse le colis, le port (<freight></freight>) et le retour (<fee></fee>) soient à ma charge."
@@ -1418,7 +1420,7 @@
       "title": "Annuler cette commande ?",
       "free": "L'annulation est gratuite : le livreur n'est pas encore arrivé.",
       "withFee": "Le livreur est arrivé. Des frais d'annulation s'appliquent selon les CGV : <fee></fee>.",
-      "mayHaveFee": "La collecte n'a pas pu se faire. Des frais d'annulation peuvent s'appliquer selon les CGV : <fee></fee>. C'est GOFAST qui décide.",
+      "mayHaveFee": "La collecte n'a pas pu se faire. Des frais de déplacement peuvent s'appliquer selon les CGV. C'est GOFAST qui décide.",
       "changed": "La situation de votre commande a changé. Relisez avant de confirmer.",
       "keep": "Garder la commande",
       "confirm": "Oui, annuler",
@@ -1432,7 +1434,10 @@
         "none": "Annulation sans frais.",
         "applies": "Frais d'annulation : <fee></fee>.",
         "backOfficeDecides": "Des frais peuvent s'appliquer : GOFAST vous le confirmera."
-      }
+      },
+      "freeApartFromTravel": "Aucuns frais d'annulation : le livreur n'est pas encore arrivé.",
+      "travelFees": "À part des frais d'annulation, des frais de déplacement peuvent rester à payer pour une collecte impossible : <fee></fee>.",
+      "travelUnknown": "Des frais de déplacement peuvent rester dus selon les CGV."
     }
   },
   "parcels": {
@@ -1581,7 +1586,9 @@
         "freight": "Livraison {service}",
         "freightParcel": "Livraison {service}, colis {index}",
         "returnFee": "Frais de retour, colis {index}",
-        "cancelFee": "Frais d'annulation"
+        "cancelFee": "Frais d'annulation",
+        "travelFee": "Frais de déplacement",
+        "other": "Autre prestation"
       },
       "totals": {
         "subtotal": "Sous-total",
@@ -2170,10 +2177,12 @@
           "applies": "Avec frais d'annulation",
           "appliesText": "Les frais qui s'appliquent maintenant à cette commande.",
           "backOfficeDecides": "Frais à décider ensuite",
-          "backOfficeDecidesText": "Le back-office décidera des frais après l'échec de la collecte.",
+          "backOfficeDecidesText": "La décision sur les frais de déplacement se prend dans Incidents.",
           "submit": "Annuler la commande",
           "busy": "Annulation…",
-          "keep": "Garder la commande"
+          "keep": "Garder la commande",
+          "travelFees": "Frais de déplacement pouvant rester à payer pour les collectes impossibles : <fee></fee>.",
+          "noneTravelText": "Sans frais d'annulation. Les frais de déplacement en attente sont aussi abandonnés ; ceux déjà facturés restent dus."
         },
         "unavailable": "Le service ne répond pas. Réessayez : l'action ne sera pas appliquée deux fois.",
         "outcome": {
@@ -2453,6 +2462,63 @@
         },
         "photoError": "La photo ne peut pas être chargée.",
         "recipientSlot": "Créneau choisi par le destinataire : <date></date>, <start></start> à <end></end>"
+      },
+      "fees": {
+        "title": "Frais de déplacement à décider",
+        "intro": "Collectes ratées : facturez les frais si le client en est la cause. Une décision par collecte ratée.",
+        "caption": "Frais de déplacement à décider",
+        "loading": "Chargement des frais à décider…",
+        "empty": "Aucuns frais de déplacement à décider.",
+        "error": "Impossible de charger les frais à décider.",
+        "columns": {
+          "order": "Commande",
+          "reason": "Motif",
+          "failed": "Échec",
+          "amount": "Montant",
+          "action": "Action"
+        },
+        "note": "Note : <note></note>",
+        "photo": "Photo",
+        "photoLabel": "Voir la photo de la collecte de la commande {code}",
+        "photoTitle": "Photo de la collecte ratée, commande <code></code>",
+        "photoAlt": "Photo de la collecte ratée de la commande {code}",
+        "noPhoto": "Aucune photo",
+        "driver": "Livreur : <name></name>",
+        "noDriver": "Livreur non renseigné",
+        "openLabel": "Voir la commande {code} des frais de déplacement",
+        "decide": "Décider",
+        "decideLabel": "Décider des frais de la commande {code}",
+        "summary": "{count, plural, one {# collecte} other {# collectes}}, page {page}",
+        "pagination": "Pages des frais à décider",
+        "dialog": {
+          "title": "Frais de déplacement, commande <code></code>",
+          "legend": "Décision",
+          "charge": "Facturer les frais",
+          "chargeText": "Ajoutés à la facture de la commande, ou à la facture mensuelle d'un client en compte.",
+          "waive": "Ne rien facturer",
+          "waiveText": "Aucun frais de déplacement pour cette collecte ratée.",
+          "final": "La décision est définitive. Les frais facturés figurent sur la facture.",
+          "submit": "Enregistrer la décision",
+          "busy": "Envoi…",
+          "keep": "Fermer",
+          "unavailable": "Le service ne répond pas. Réessayez : la décision ne sera pas appliquée deux fois."
+        },
+        "outcome": {
+          "charged": "Frais de déplacement facturés.",
+          "waived": "Aucun frais : décision enregistrée.",
+          "alreadyDecided": "Une autre décision est déjà enregistrée. La liste a été rechargée.",
+          "notBillable": "La commande est terminée sans ces frais : ils ne peuvent plus être facturés.",
+          "forbidden": "Vous n'avez pas le droit d'effectuer cette action.",
+          "notFound": "Cette collecte ratée n'existe plus.",
+          "rejected": "La demande a été refusée par le serveur. Rechargez la page."
+        },
+        "reasons": {
+          "recipientAbsent": "Client absent",
+          "phoneUnreachable": "Téléphone injoignable",
+          "recipientRefused": "Le client refuse de remettre le colis",
+          "addressIncorrect": "Adresse introuvable",
+          "other": "Autre"
+        }
       }
     },
     "dispatch": {
@@ -3032,7 +3098,9 @@
           "freight": "Livraison {service}",
           "returnFee": "Frais de retour, colis {index}",
           "returnFeeNoIndex": "Frais de retour",
-          "cancelFee": "Frais d'annulation"
+          "cancelFee": "Frais d'annulation",
+          "travelFee": "Frais de déplacement",
+          "other": "Autre prestation"
         },
         "services": {
           "express": "Express",
@@ -4431,7 +4499,8 @@
     "lines": {
       "freight": "Livraison {service}",
       "returnFee": "Frais de retour, colis {index}",
-      "cancelFee": "Frais d'annulation"
+      "cancelFee": "Frais d'annulation",
+      "travelFee": "Frais de déplacement"
     },
     "service": {
       "standard": "Standard",

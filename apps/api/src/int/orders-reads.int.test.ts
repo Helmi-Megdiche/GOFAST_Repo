@@ -278,21 +278,38 @@ describe("GH-120a R212: cancel_option, from the state, the arrival and the setti
     ip = "10.30.1.1";
     const who = await customer();
     const order = await placed(who);
-    expect(order.cancel_option).toEqual({ option: "free", fee_millimes: null });
+    expect(order.cancel_option).toEqual({
+      option: "free",
+      fee_millimes: null,
+      travel_fees_millimes: 0,
+    });
     expect(order.cancel).toBeNull();
     await setStatus(order.id, "confirmed");
-    expect(await optionOf(who, order.id)).toEqual({ option: "free", fee_millimes: null });
+    expect(await optionOf(who, order.id)).toEqual({
+      option: "free",
+      fee_millimes: null,
+      travel_fees_millimes: 0,
+    });
     await setStatus(order.id, "assigned");
-    expect(await optionOf(who, order.id)).toEqual({ option: "free", fee_millimes: null }); // no mission yet
+    expect(await optionOf(who, order.id)).toEqual({
+      option: "free",
+      fee_millimes: null,
+      travel_fees_millimes: 0,
+    }); // no mission yet
     await arrive(order.id);
     const fee = await setting();
-    expect(await optionOf(who, order.id)).toEqual({ option: "withFee", fee_millimes: fee });
+    expect(await optionOf(who, order.id)).toEqual({
+      option: "withFee",
+      fee_millimes: fee,
+      travel_fees_millimes: 0,
+    });
     // The fee follows the setting: it is read, never written in the code.
     await setSetting(fee + 2000);
     try {
       expect(await optionOf(who, order.id)).toEqual({
         option: "withFee",
         fee_millimes: fee + 2000,
+        travel_fees_millimes: 0,
       });
     } finally {
       await setSetting(fee);
@@ -300,12 +317,12 @@ describe("GH-120a R212: cancel_option, from the state, the arrival and the setti
   });
 
   it.each([
-    ["pickup_failed", { option: "mayHaveFee", fee_millimes: null }],
-    ["picked_up", { option: "claimOnly", fee_millimes: null }],
-    ["in_transit", { option: "claimOnly", fee_millimes: null }],
-    ["delivered", { option: "none", fee_millimes: null }],
-    ["returned", { option: "none", fee_millimes: null }],
-    ["lost", { option: "none", fee_millimes: null }],
+    ["pickup_failed", { option: "mayHaveFee", fee_millimes: null, travel_fees_millimes: 0 }],
+    ["picked_up", { option: "claimOnly", fee_millimes: null, travel_fees_millimes: 0 }],
+    ["in_transit", { option: "claimOnly", fee_millimes: null, travel_fees_millimes: 0 }],
+    ["delivered", { option: "none", fee_millimes: null, travel_fees_millimes: 0 }],
+    ["returned", { option: "none", fee_millimes: null, travel_fees_millimes: 0 }],
+    ["lost", { option: "none", fee_millimes: null, travel_fees_millimes: 0 }],
   ])("%s answers %j", async (status, expected) => {
     ip = freshIp();
     const who = await customer();
@@ -334,7 +351,11 @@ describe("GH-120a R212: cancel_option, from the state, the arrival and the setti
       expect(f.cancel).toMatchObject({ fee: "none", fee_millimes: null });
       expect(l.cancel).toMatchObject({ fee: "backOfficeDecides", fee_millimes: null });
       for (const o of [a, f, l])
-        expect(o.cancel_option).toEqual({ option: "none", fee_millimes: null });
+        expect(o.cancel_option).toEqual({
+          option: "none",
+          fee_millimes: null,
+          travel_fees_millimes: 0,
+        });
     } finally {
       await setSetting(before);
     }

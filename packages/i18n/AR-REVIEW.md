@@ -166,6 +166,7 @@ native-speaker review before release (CLAUDE.md).
 | `apiPdf.lines.cancelFee` | رسوم الإلغاء | Frais d'annulation | [ ] |
 | `apiPdf.lines.freight` | توصيل {service} | Livraison {service} | [ ] |
 | `apiPdf.lines.returnFee` | رسوم الإرجاع، الطرد {index} | Frais de retour, colis {index} | [ ] |
+| `apiPdf.lines.travelFee` | رسوم التنقل | Frais de déplacement | [ ] |
 | `apiPdf.method.cash` | نقدًا | Espèces | [ ] |
 | `apiPdf.method.check` | صك | Chèque | [ ] |
 | `apiPdf.method.codOffset` | مقاصة من مبالغ الدفع عند الاستلام | Compensation COD | [ ] |
@@ -1051,6 +1052,53 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.incidents.deliveries.returnDialog.title` | إعادة الطرد <code></code> إلى المرسل؟ | Retour à l'expéditeur du colis <code></code> ? | [ ] |
 | `backoffice.incidents.deliveries.returnLabel` | إعادة الطرد {code} إلى المرسل | Retour à l'expéditeur du colis {code} | [ ] |
 | `backoffice.incidents.deliveries.unavailable` | الخدمة لا تستجيب. أعد المحاولة: لن يُطبَّق الإجراء مرتين. | Le service ne répond pas. Réessayez : l'action ne sera pas appliquée deux fois. | [ ] |
+| `backoffice.incidents.fees.caption` | رسوم تنقل تنتظر القرار | Frais de déplacement à décider | [ ] |
+| `backoffice.incidents.fees.columns.action` | الإجراء | Action | [ ] |
+| `backoffice.incidents.fees.columns.amount` | المبلغ | Montant | [ ] |
+| `backoffice.incidents.fees.columns.failed` | وقت الفشل | Échec | [ ] |
+| `backoffice.incidents.fees.columns.order` | الطلب | Commande | [ ] |
+| `backoffice.incidents.fees.columns.reason` | السبب | Motif | [ ] |
+| `backoffice.incidents.fees.decide` | قرّر | Décider | [ ] |
+| `backoffice.incidents.fees.decideLabel` | البتّ في رسوم الطلب {code} | Décider des frais de la commande {code} | [ ] |
+| `backoffice.incidents.fees.dialog.busy` | جارٍ الإرسال… | Envoi… | [ ] |
+| `backoffice.incidents.fees.dialog.charge` | احتساب الرسوم | Facturer les frais | [ ] |
+| `backoffice.incidents.fees.dialog.chargeText` | تُضاف إلى فاتورة الطلب، أو إلى الفاتورة الشهرية للعميل صاحب الحساب. | Ajoutés à la facture de la commande, ou à la facture mensuelle d'un client en compte. | [ ] |
+| `backoffice.incidents.fees.dialog.final` | القرار نهائي. وتظهر الرسوم المحتسبة في الفاتورة. | La décision est définitive. Les frais facturés figurent sur la facture. | [ ] |
+| `backoffice.incidents.fees.dialog.keep` | إغلاق | Fermer | [ ] |
+| `backoffice.incidents.fees.dialog.legend` | القرار | Décision | [ ] |
+| `backoffice.incidents.fees.dialog.submit` | تسجيل القرار | Enregistrer la décision | [ ] |
+| `backoffice.incidents.fees.dialog.title` | رسوم التنقل، الطلب <code></code> | Frais de déplacement, commande <code></code> | [ ] |
+| `backoffice.incidents.fees.dialog.unavailable` | الخدمة لا تستجيب. أعد المحاولة: لن يُطبَّق القرار مرتين. | Le service ne répond pas. Réessayez : la décision ne sera pas appliquée deux fois. | [ ] |
+| `backoffice.incidents.fees.dialog.waive` | عدم احتساب أي رسوم | Ne rien facturer | [ ] |
+| `backoffice.incidents.fees.dialog.waiveText` | لا رسوم تنقل عن عملية الاستلام الفاشلة هذه. | Aucun frais de déplacement pour cette collecte ratée. | [ ] |
+| `backoffice.incidents.fees.driver` | السائق: <name></name> | Livreur : <name></name> | [ ] |
+| `backoffice.incidents.fees.empty` | لا توجد رسوم تنقل تنتظر القرار. | Aucuns frais de déplacement à décider. | [ ] |
+| `backoffice.incidents.fees.error` | تعذّر تحميل الرسوم المنتظرة. | Impossible de charger les frais à décider. | [ ] |
+| `backoffice.incidents.fees.intro` | عمليات استلام فاشلة: احتسب الرسوم إذا كان العميل سبب الفشل. قرار واحد لكل عملية. | Collectes ratées : facturez les frais si le client en est la cause. Une décision par collecte ratée. | [ ] |
+| `backoffice.incidents.fees.loading` | جارٍ تحميل الرسوم المنتظرة… | Chargement des frais à décider… | [ ] |
+| `backoffice.incidents.fees.noDriver` | السائق غير مسجَّل | Livreur non renseigné | [ ] |
+| `backoffice.incidents.fees.noPhoto` | لا توجد صورة | Aucune photo | [ ] |
+| `backoffice.incidents.fees.note` | ملاحظة: <note></note> | Note : <note></note> | [ ] |
+| `backoffice.incidents.fees.openLabel` | عرض الطلب {code} الخاص برسوم التنقل | Voir la commande {code} des frais de déplacement | [ ] |
+| `backoffice.incidents.fees.outcome.alreadyDecided` | سُجِّل قرار آخر من قبل. أُعيد تحميل القائمة. | Une autre décision est déjà enregistrée. La liste a été rechargée. | [ ] |
+| `backoffice.incidents.fees.outcome.charged` | تم احتساب رسوم التنقل. | Frais de déplacement facturés. | [ ] |
+| `backoffice.incidents.fees.outcome.forbidden` | لا تملك صلاحية تنفيذ هذا الإجراء. | Vous n'avez pas le droit d'effectuer cette action. | [ ] |
+| `backoffice.incidents.fees.outcome.notBillable` | انتهى الطلب دون هذه الرسوم: لم يعد من الممكن احتسابها. | La commande est terminée sans ces frais : ils ne peuvent plus être facturés. | [ ] |
+| `backoffice.incidents.fees.outcome.notFound` | عملية الاستلام الفاشلة هذه لم تعد موجودة. | Cette collecte ratée n'existe plus. | [ ] |
+| `backoffice.incidents.fees.outcome.rejected` | رفض الخادم الطلب. أعد تحميل الصفحة. | La demande a été refusée par le serveur. Rechargez la page. | [ ] |
+| `backoffice.incidents.fees.outcome.waived` | لا رسوم: سُجِّل القرار. | Aucun frais : décision enregistrée. | [ ] |
+| `backoffice.incidents.fees.pagination` | صفحات الرسوم المنتظرة | Pages des frais à décider | [ ] |
+| `backoffice.incidents.fees.photo` | صورة | Photo | [ ] |
+| `backoffice.incidents.fees.photoAlt` | صورة الاستلام الفاشل للطلب {code} | Photo de la collecte ratée de la commande {code} | [ ] |
+| `backoffice.incidents.fees.photoLabel` | عرض صورة الاستلام للطلب {code} | Voir la photo de la collecte de la commande {code} | [ ] |
+| `backoffice.incidents.fees.photoTitle` | صورة الاستلام الفاشل، الطلب <code></code> | Photo de la collecte ratée, commande <code></code> | [ ] |
+| `backoffice.incidents.fees.reasons.addressIncorrect` | العنوان غير موجود | Adresse introuvable | [ ] |
+| `backoffice.incidents.fees.reasons.other` | أخرى | Autre | [ ] |
+| `backoffice.incidents.fees.reasons.phoneUnreachable` | الهاتف لا يرد | Téléphone injoignable | [ ] |
+| `backoffice.incidents.fees.reasons.recipientAbsent` | العميل غائب | Client absent | [ ] |
+| `backoffice.incidents.fees.reasons.recipientRefused` | العميل يرفض تسليم الطرد | Le client refuse de remettre le colis | [ ] |
+| `backoffice.incidents.fees.summary` | {count, plural, one {# عملية استلام} two {عمليتا استلام} few {# عمليات استلام} many {# عملية استلام} other {# عملية استلام}}، الصفحة {page} | {count, plural, one {# collecte} other {# collectes}}, page {page} | [ ] |
+| `backoffice.incidents.fees.title` | رسوم تنقل تنتظر القرار | Frais de déplacement à décider | [ ] |
 | `backoffice.incidents.pickups.actions` | الإجراءات | Actions | [ ] |
 | `backoffice.incidents.pickups.cancelLabel` | إلغاء الطلب {code} | Annuler la commande {code} | [ ] |
 | `backoffice.incidents.pickups.cancelShort` | إلغاء | Annuler | [ ] |
@@ -1131,8 +1179,10 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.invoices.detail.issuedOn` | تاريخ الإصدار | Émise le | [ ] |
 | `backoffice.invoices.detail.lines.cancelFee` | رسوم الإلغاء | Frais d'annulation | [ ] |
 | `backoffice.invoices.detail.lines.freight` | توصيل {service} | Livraison {service} | [ ] |
+| `backoffice.invoices.detail.lines.other` | خدمة أخرى | Autre prestation | [ ] |
 | `backoffice.invoices.detail.lines.returnFee` | رسوم الإرجاع، الطرد {index} | Frais de retour, colis {index} | [ ] |
 | `backoffice.invoices.detail.lines.returnFeeNoIndex` | رسوم الإرجاع | Frais de retour | [ ] |
+| `backoffice.invoices.detail.lines.travelFee` | رسوم التنقل | Frais de déplacement | [ ] |
 | `backoffice.invoices.detail.linesCaption` | الخدمات المفوترة | Prestations facturées | [ ] |
 | `backoffice.invoices.detail.linesTitle` | الخدمات | Prestations | [ ] |
 | `backoffice.invoices.detail.loading` | جارٍ تحميل الفاتورة… | Chargement de la facture… | [ ] |
@@ -1313,15 +1363,17 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.orders.actions.cancelDialog.applies` | مع رسوم الإلغاء | Avec frais d'annulation | [ ] |
 | `backoffice.orders.actions.cancelDialog.appliesText` | الرسوم المطبَّقة على هذا الطلب الآن. | Les frais qui s'appliquent maintenant à cette commande. | [ ] |
 | `backoffice.orders.actions.cancelDialog.backOfficeDecides` | الرسوم تُحدَّد لاحقًا | Frais à décider ensuite | [ ] |
-| `backoffice.orders.actions.cancelDialog.backOfficeDecidesText` | يقرّر المكتب الخلفي الرسوم بعد فشل الاستلام. | Le back-office décidera des frais après l'échec de la collecte. | [ ]      |
+| `backoffice.orders.actions.cancelDialog.backOfficeDecidesText` | يُتخذ قرار رسوم التنقل في صفحة الحوادث. | La décision sur les frais de déplacement se prend dans Incidents. | [ ]      |
 | `backoffice.orders.actions.cancelDialog.busy` | جارٍ الإلغاء… | Annulation… | [ ] |
 | `backoffice.orders.actions.cancelDialog.keep` | إبقاء الطلب | Garder la commande | [ ] |
 | `backoffice.orders.actions.cancelDialog.legend` | رسوم الإلغاء | Frais d'annulation | [ ] |
 | `backoffice.orders.actions.cancelDialog.none` | بدون رسوم | Sans frais | [ ] |
 | `backoffice.orders.actions.cancelDialog.noneText` | يُسجَّل الإلغاء مجانًا. | L'annulation est enregistrée gratuite. | [ ] |
+| `backoffice.orders.actions.cancelDialog.noneTravelText` | بدون رسوم إلغاء. ويُتنازل أيضًا عن رسوم التنقل المعلّقة، أما المحتسبة سابقًا فتبقى مستحقة. | Sans frais d'annulation. Les frais de déplacement en attente sont aussi abandonnés ; ceux déjà facturés restent dus. | [ ] |
 | `backoffice.orders.actions.cancelDialog.submit` | إلغاء الطلب | Annuler la commande | [ ] |
 | `backoffice.orders.actions.cancelDialog.text` | اختر الرسوم التي ستُسجَّل لهذا الإلغاء. | Choisissez les frais à enregistrer pour cette annulation. | [ ] |
 | `backoffice.orders.actions.cancelDialog.title` | إلغاء الطلب <code></code>؟ | Annuler la commande <code></code> ? | [ ] |
+| `backoffice.orders.actions.cancelDialog.travelFees` | رسوم التنقل التي قد تبقى مستحقة عن عمليات الاستلام المتعذّرة: <fee></fee>. | Frais de déplacement pouvant rester à payer pour les collectes impossibles : <fee></fee>. | [ ] |
 | `backoffice.orders.actions.confirm` | تأكيد | Confirmer | [ ] |
 | `backoffice.orders.actions.confirmDialog.busy` | جارٍ التأكيد… | Confirmation… | [ ] |
 | `backoffice.orders.actions.confirmDialog.keep` | رجوع | Retour | [ ] |
@@ -2765,8 +2817,10 @@ native-speaker review before release (CLAUDE.md).
 | `invoices.detail.lines.caption` | الخدمات المفوترة | Prestations facturées | [ ] |
 | `invoices.detail.lines.freight` | توصيل {service} | Livraison {service} | [ ] |
 | `invoices.detail.lines.freightParcel` | توصيل {service}، الطرد {index} | Livraison {service}, colis {index} | [ ] |
+| `invoices.detail.lines.other` | خدمة أخرى | Autre prestation | [ ] |
 | `invoices.detail.lines.returnFee` | رسوم الإرجاع، الطرد {index} | Frais de retour, colis {index} | [ ] |
 | `invoices.detail.lines.service` | الخدمة | Prestation | [ ] |
+| `invoices.detail.lines.travelFee` | رسوم التنقل | Frais de déplacement | [ ] |
 | `invoices.detail.loading` | جارٍ تحميل الفاتورة… | Chargement de la facture… | [ ] |
 | `invoices.detail.notFound.text` | هذه الفاتورة غير موجودة في حسابك. | Cette facture n'existe pas dans votre compte. | [ ] |
 | `invoices.detail.notFound.title` | الفاتورة غير موجودة | Facture introuvable | [ ] |
@@ -3318,10 +3372,11 @@ native-speaker review before release (CLAUDE.md).
 | `order.recipient.save` | حفظ هذا المستلم | Enregistrer ce destinataire | [ ] |
 | `order.recipient.smsLanguage` | لغة الرسالة والرابط | Langue du SMS et du lien | [ ] |
 | `order.recipient.title` | إلى أين يذهب؟ | Où va-t-il ? | [ ] |
+| `order.review.attempts.failedPickup` | تعذّر الاستلام بسبب العميل | Collecte impossible à cause du client | [ ] |
 | `order.review.attempts.free` | مجاني | Gratuit | [ ] |
 | `order.review.attempts.newAttempt` | رسوم محاولة جديدة | Frais d'un nouvel essai | [ ] |
 | `order.review.attempts.return` | رسوم الإرجاع | Frais de retour | [ ] |
-| `order.review.attempts.title` | إذا فشل التسليم | Si la livraison échoue | [ ] |
+| `order.review.attempts.title` | إذا فشل الاستلام أو التسليم | Si la collecte ou la livraison échoue | [ ] |
 | `order.review.delivery` | توصيلك | Votre livraison | [ ] |
 | `order.review.dropoff` | التسليم | Livraison | [ ] |
 | `order.review.edit` | تعديل | Modifier | [ ] |
@@ -3417,11 +3472,14 @@ native-speaker review before release (CLAUDE.md).
 | `orders.cancel.claimOnly` | تم استلام طردك: لم يعد الإلغاء ممكنًا. استخدم شكوى بدلًا من ذلك. | Votre colis est pris en charge : l'annulation n'est plus possible. Passez par une réclamation. | [ ] |
 | `orders.cancel.confirm` | نعم، ألغِ | Oui, annuler | [ ] |
 | `orders.cancel.free` | الإلغاء مجاني: لم يصل السائق بعد. | L'annulation est gratuite : le livreur n'est pas encore arrivé. | [ ] |
+| `orders.cancel.freeApartFromTravel` | لا رسوم إلغاء: لم يصل السائق بعد. | Aucuns frais d'annulation : le livreur n'est pas encore arrivé. | [ ] |
 | `orders.cancel.keep` | الاحتفاظ بالطلب | Garder la commande | [ ] |
-| `orders.cancel.mayHaveFee` | تعذّر الاستلام. قد تُطبَّق رسوم إلغاء حسب الشروط العامة للبيع: <fee></fee>. وتقرّر GOFAST ذلك. | La collecte n'a pas pu se faire. Des frais d'annulation peuvent s'appliquer selon les CGV : <fee></fee>. C'est GOFAST qui décide. | [ ] |
+| `orders.cancel.mayHaveFee` | تعذّر الاستلام. قد تُطبَّق رسوم تنقل حسب الشروط العامة للبيع. وتقرّر GOFAST ذلك. | La collecte n'a pas pu se faire. Des frais de déplacement peuvent s'appliquer selon les CGV. C'est GOFAST qui décide. | [ ] |
 | `orders.cancel.network` | انقطع الاتصال. أعد المحاولة. | La connexion a été coupée. Réessayez. | [ ] |
 | `orders.cancel.notCancellable` | لم يعد بالإمكان إلغاء هذا الطلب. | Cette commande ne peut plus être annulée. | [ ] |
 | `orders.cancel.title` | هل تريد إلغاء هذا الطلب؟ | Annuler cette commande ? | [ ] |
+| `orders.cancel.travelFees` | بمعزل عن رسوم الإلغاء، قد تبقى رسوم التنقل لاستلام تعذّر مستحقة: <fee></fee>. | À part des frais d'annulation, des frais de déplacement peuvent rester à payer pour une collecte impossible : <fee></fee>. | [ ] |
+| `orders.cancel.travelUnknown` | قد تبقى رسوم تنقل مستحقة حسب الشروط العامة للبيع. | Des frais de déplacement peuvent rester dus selon les CGV. | [ ] |
 | `orders.cancel.withFee` | وصل السائق. تُطبَّق رسوم إلغاء حسب الشروط العامة للبيع: <fee></fee>. | Le livreur est arrivé. Des frais d'annulation s'appliquent selon les CGV : <fee></fee>. | [ ] |
 | `orders.client.assigned` | سيأتي سائق لاستلام طردك | Un livreur vient chercher votre colis | [ ] |
 | `orders.client.canceled` | تم إلغاء طلبك | Votre commande est annulée | [ ] |
@@ -3714,6 +3772,7 @@ native-speaker review before release (CLAUDE.md).
 | `recipientLink.title` | توصيلتك | Votre livraison | [ ] |
 | `recipientLink.toPay` | المبلغ المطلوب نقدًا | À payer en espèces | [ ] |
 | `services.extras.declaredValue` | القيمة المصرّح بها | Valeur déclarée | [ ] |
+| `services.extras.failedPickup` | رسوم التنقل (تعذّر الاستلام بسبب العميل) | Frais de déplacement (collecte impossible à cause du client) | [ ] |
 | `services.extras.fragile` | طرد هش | Colis fragile | [ ] |
 | `services.extras.retry` | محاولة جديدة | Nouvelle tentative | [ ] |
 | `services.extras.return` | الإرجاع إلى المرسل | Retour à l'expéditeur | [ ] |

@@ -202,7 +202,7 @@
   "BO-09": {
    "state": "partial",
    "name": "Incidents, new tries and returns",
-   "note": "Failed pickups and failed deliveries done; full returns screen not built"
+   "note": "Failed pickups with their travel fee (BOR5) and failed deliveries done; full returns screen not built"
   },
   "BO-10": {
    "state": "partial",
@@ -891,8 +891,8 @@
    "id": "BOR5",
    "group": "borest",
    "title": "Fee of an impossible pickup, and all fees applied as announced",
-   "state": "todo",
-   "prs": []
+   "state": "done",
+   "prs": [429, 430]
   },
   {
    "id": "BOR6",

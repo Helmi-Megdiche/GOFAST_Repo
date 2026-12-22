@@ -102,6 +102,7 @@ export function invoiceModel(invoice: InvoiceDetailOut, lang: Locale): DocumentM
     millimes === null ? { text: placeholder } : money(millimes, lang);
   const label = (line: InvoiceDetailOut["lines"][number]): string => {
     if (line.kind === "cancelFee") return p.lines.cancelFee;
+    if (line.kind === "travelFee") return p.lines.travelFee;
     if (line.kind === "returnFee")
       return p.lines.returnFee.replace("{index}", String(line.parcel_index ?? 1));
     return p.lines.freight.replace("{service}", p.service[line.service]);

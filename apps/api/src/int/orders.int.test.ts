@@ -333,6 +333,7 @@ describe("definer functions", () => {
       "create_zone", // ADM6 (0084): the zones admin, owned by fastgo_order_writer
       "credit_balance", // MER3 (0074): the outstanding balance of a company
       "dashboard", // GH-26 (0038): the staff dashboard, owned by fastgo_order_writer
+      "decide_pickup_fee", // BOR5 (0094)
       "declare_loss",
       "delivery_code_targets",
       "dispatch_actor", // GH-293 (0046): the dispatch reads, owned by fastgo_order_writer; the actor check and the waiting set are internal
@@ -361,6 +362,7 @@ describe("definer functions", () => {
       "driver_sign_in_row",
       "edit_order", // BO-04 DR06 (0059): the whole write of an edit, owned by fastgo_order_writer, called by the app; it re-checks role, state and missions
       "email_order_payload", // CLX1 (0082): the confirmation e-mail, read by the worker
+      "failed_pickups", // BOR5 (0094)
       "find_customer",
       "google_account",
       "guest_order_owner",
@@ -395,7 +397,9 @@ describe("definer functions", () => {
       "order_proof_file", // BOR3 (0091)
       "order_proof_rows", // BOR3 (0091)
       "order_proofs", // SUI-05 (0085): the sender reads the accepted proofs, owned by fastgo_order_writer
+      "order_travel_fees", // BOR5 (0094)
       "orders_return_fee", // INV4 (0069): the trigger function of core.orders (the fee snapshot), nobody calls it
+      "orders_travel_fee", // BOR5 (0094): the trigger function of core.orders, nobody calls it
       "parcel_proof",
       "parcel_proof_images", // GH-230 (0050): the proof without a code
       "parcel_queue", // GH-230 (0049): the staff read of GET /v1/parcels, owned by fastgo_order_writer
@@ -759,6 +763,10 @@ describe("definer functions", () => {
         "move_parcel_apply", // GH-38 SUI-04 (0058)
         "hand_back_parcel", // INV4 (0069): the hand-back, owned by fastgo_order_writer, called by the app
         "orders_return_fee", // INV4 (0069): the trigger function
+        "decide_pickup_fee", // BOR5 (0094): the decision, the list and the fees of a cancel, owned by fastgo_order_writer, called by the app
+        "failed_pickups",
+        "order_travel_fees",
+        "orders_travel_fee", // BOR5 (0094): the trigger function
         "recipient_return_candidates", // GH-38 SUI-04 (0058): the worker's R503 list
         "recipient_return_due", // GH-38 SUI-04 (0058)
         "recipient_return_parcel", // GH-38 SUI-04 (0058): the worker's R503 move
@@ -807,6 +815,7 @@ describe("definer functions", () => {
           "run_confirmation_alerts", // BOR4: the worker only
           "move_parcel_apply", // GH-38 SUI-04: internal, called by move_parcel and recipient_return_parcel only
           "orders_return_fee", // INV4 (0069): the trigger function, nobody calls it
+          "orders_travel_fee", // BOR5 (0094): the trigger function, nobody calls it
           "recipient_return_candidates", // GH-38 SUI-04: the worker only
           "recipient_return_due", // GH-38 SUI-04: internal
           "recipient_return_parcel", // GH-38 SUI-04: the worker only
@@ -1077,6 +1086,7 @@ describe("RV-21: protected columns", () => {
       ["freight_payer", "'recipient'", false],
       ["recipient_locale", "'ar'", false],
       ["return_fee_millimes", "1", false], // INV4 (0069): the fee the order announced, filled by the database
+      ["travel_fee_millimes", "1", false], // BOR5 (0094): the same for the travel fee
       ["total_millimes", "1", false],
       ["created_at", "now()", false],
       ["updated_at", "now() + interval '1 day'", false],

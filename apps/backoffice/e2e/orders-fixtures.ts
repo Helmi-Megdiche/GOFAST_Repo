@@ -182,3 +182,24 @@ export const failedPickup = (id: string, tracking_number: string, over: Partial<
     cancel_option: { option: "free", fee_millimes: null },
     ...over,
   });
+
+type FailedPickupRow = components["schemas"]["FailedPickup"];
+
+/** BOR5 (R505): a failed pickup whose travel fee waits for a decision, as A09 reads it. */
+export const pendingFee = (over: Partial<FailedPickupRow> = {}): FailedPickupRow => ({
+  id: "9c1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0e01",
+  order_id: ID_B,
+  tracking_number: "FG-7K4M-2QXP",
+  order_status: "pickup_failed",
+  sender_name: "Yasmine B.",
+  driver_name: "Sami T.",
+  failure: {
+    reason_code: "recipientAbsent",
+    reason_note: "Boutique fermée à l'heure prévue",
+    at: "2026-12-14T09:30:00Z",
+    photo_id: "4c1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0d01",
+  },
+  fee: "pending",
+  fee_millimes: 5000,
+  ...over,
+});

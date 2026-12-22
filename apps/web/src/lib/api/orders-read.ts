@@ -104,14 +104,20 @@ async function readHistory(client: Client, code: string): Promise<ApiTracking> {
  * What a cancel would do now, as the server says it (CMD-08, R212): never guessed from the status.
  * A fee with no amount breaks the contract. An option the web does not know offers no cancel.
  */
-function offerOf({ option, fee_millimes }: ApiOrder["cancel_option"]): CancelOffer {
+function offerOf({
+  option,
+  fee_millimes,
+  travel_fees_millimes,
+}: ApiOrder["cancel_option"]): CancelOffer {
+  // Optional in the contract: a missing value is unknown, never 0 (RV-28).
+  const travelFeesMillimes = travel_fees_millimes ?? null;
   switch (option) {
     case "withFee":
       if (typeof fee_millimes !== "number") throw new ServerError(null);
-      return { option, feeMillimes: fee_millimes };
+      return { option, feeMillimes: fee_millimes, travelFeesMillimes };
     case "mayHaveFee":
-      return { option, feeMillimes: fee_millimes ?? null };
     case "free":
+      return { option, travelFeesMillimes };
     case "claimOnly":
       return { option };
     default:

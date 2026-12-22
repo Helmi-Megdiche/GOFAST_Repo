@@ -584,11 +584,13 @@ test.describe("W15: R504, R605, R607 and R903", () => {
     page,
   }) => {
     await reviewAs(page, CUSTOMER);
-    const box = page.getByRole("region", { name: "Si la livraison échoue" });
+    const box = page.getByRole("region", { name: "Si la collecte ou la livraison échoue" });
     await expect(box).toContainText("Frais d'un nouvel essai");
     await expect(box).toContainText("Gratuit");
     await expect(box).toContainText("Frais de retour");
     await expect(box).toContainText("5,000 TND");
+    // T43 R505: the travel fee is announced before validating.
+    await expect(box).toContainText("Collecte impossible à cause du client");
   });
 
   test("R607: port dû needs the box; the order stores the acceptance", async ({ page }) => {

@@ -45,9 +45,14 @@ const PARCEL: Order["parcels"][number] = {
 };
 
 /** The API's `cancel_option`: an amount for `withFee` only (7500, never the mock's constant). */
-const quote = (option: Option, fee: number | null = option === "withFee" ? 7500 : null) => ({
+const quote = (
+  option: Option,
+  fee: number | null = option === "withFee" ? 7500 : null,
+  travel?: number,
+) => ({
   option,
   fee_millimes: fee,
+  ...(travel === undefined ? {} : { travel_fees_millimes: travel }),
 });
 
 /** What the dialog sends for a fee: with `applies`, the amount it named (7500, as `quote`). */
@@ -285,7 +290,7 @@ describe("api orders adapter, detail (GET /v1/orders/{id})", () => {
       totalMillimes: 12500,
       paymentMode: "cashPickup",
       cancel: null,
-      cancelOffer: { option: "free" },
+      cancelOffer: { option: "free", travelFeesMillimes: null },
     });
     expect(result.order.priceLines).toEqual([
       { kind: "base", unitMillimes: 8000, count: 1, millimes: 8000 },
@@ -402,9 +407,28 @@ describe("api orders adapter, detail (GET /v1/orders/{id})", () => {
   });
 
   it.each([
-    ["free", quote("free"), { option: "free" }],
-    ["withFee", quote("withFee"), { option: "withFee", feeMillimes: 7500 }],
-    ["mayHaveFee", quote("mayHaveFee"), { option: "mayHaveFee", feeMillimes: null }],
+    ["free", quote("free"), { option: "free", travelFeesMillimes: null }],
+    [
+      "withFee",
+      quote("withFee"),
+      { option: "withFee", feeMillimes: 7500, travelFeesMillimes: null },
+    ],
+    ["mayHaveFee", quote("mayHaveFee"), { option: "mayHaveFee", travelFeesMillimes: null }],
+    [
+      "free with travel fees",
+      quote("free", null, 5100),
+      { option: "free", travelFeesMillimes: 5100 },
+    ],
+    [
+      "withFee with no travel fee",
+      quote("withFee", 7500, 0),
+      { option: "withFee", feeMillimes: 7500, travelFeesMillimes: 0 },
+    ],
+    [
+      "mayHaveFee with travel fees",
+      quote("mayHaveFee", null, 10200),
+      { option: "mayHaveFee", travelFeesMillimes: 10200 },
+    ],
     ["claimOnly", quote("claimOnly"), { option: "claimOnly" }],
     ["none", quote("none"), { option: "none" }],
   ])(
@@ -418,8 +442,8 @@ describe("api orders adapter, detail (GET /v1/orders/{id})", () => {
   );
 
   it.each([
-    [quote("withFee"), { option: "withFee", feeMillimes: 7500 }],
-    [quote("free"), { option: "free" }],
+    [quote("withFee"), { option: "withFee", feeMillimes: 7500, travelFeesMillimes: null }],
+    [quote("free"), { option: "free", travelFeesMillimes: null }],
   ])("GH-151: an assigned order is what the API says, never a guess (%o)", async (q, expected) => {
     const { orders } = setup(happy(apiOrder({ status: "assigned", cancel_option: q })));
     const result = await orders.getOrderDetail(SESSION, CODE);
@@ -696,7 +720,7 @@ describe("api orders adapter, cancel (POST /v1/orders/{id}/cancel)", () => {
     // Same fee kind (applies), new amount: ask again, never a server error (the old fee-only check).
     expect(await orders.cancelOrder(SESSION, CODE, accept("applies", 7500))).toEqual({
       status: "feeRequired",
-      offer: { option: "withFee", feeMillimes: 8000 },
+      offer: { option: "withFee", feeMillimes: 8000, travelFeesMillimes: null },
     });
     expect(calls.filter((c) => c.path === `/v1/orders/${ID}` && c.method === "GET")).toHaveLength(
       1,
@@ -731,7 +755,7 @@ describe("api orders adapter, cancel (POST /v1/orders/{id}/cancel)", () => {
       const result = await orders.cancelOrder(SESSION, CODE, accept("applies", 7500));
       expect(result).toEqual({
         status: "feeRequired",
-        offer: option === "free" ? { option: "free" } : { option, feeMillimes: null },
+        offer: { option, travelFeesMillimes: null },
       });
       expect(calls.filter((c) => c.path === `/v1/orders/${ID}` && c.method === "GET")).toHaveLength(
         1,
@@ -800,15 +824,23 @@ describe("api orders adapter, cancel (POST /v1/orders/{id}/cancel)", () => {
       "mayHaveFee",
       "mayHaveFee",
       "none",
-      { status: "feeRequired", offer: { option: "mayHaveFee", feeMillimes: null } },
+      { status: "feeRequired", offer: { option: "mayHaveFee", travelFeesMillimes: null } },
     ],
     [
       "withFee",
       "withFee",
       "none",
-      { status: "feeRequired", offer: { option: "withFee", feeMillimes: 7500 } },
+      {
+        status: "feeRequired",
+        offer: { option: "withFee", feeMillimes: 7500, travelFeesMillimes: null },
+      },
     ],
-    ["free", "free", "applies", { status: "feeRequired", offer: { option: "free" } }],
+    [
+      "free",
+      "free",
+      "applies",
+      { status: "feeRequired", offer: { option: "free", travelFeesMillimes: null } },
+    ],
   ] as [string, Option, Fee, unknown][])(
     "B2: 422 then one re-read answers from cancel_option (%s)",
     async (_name, option, acceptedFee, expected) => {
@@ -969,7 +1001,7 @@ describe("api orders adapter, W16 confirmation (GH-137)", () => {
       pickup: null,
       slipHref: expect.any(Function),
       status: "confirmed",
-      cancelOffer: { option: "free" },
+      cancelOffer: { option: "free", travelFeesMillimes: null },
       cancel: null,
     });
     // The card shows no history, so it does not read the public tracking.

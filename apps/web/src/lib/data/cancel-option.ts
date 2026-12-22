@@ -1,16 +1,18 @@
 // CMD-08, R212: the rule lives in packages/domain (GH-22, shared with the API); this file keeps the old
 // import path and holds what the screens show before and after a cancel.
-import { CANCEL_FEE_MILLIMES, type CancelOption } from "@fastgo/domain";
+import { CANCEL_FEE_MILLIMES, FAILED_PICKUP_FEE_MILLIMES, type CancelOption } from "@fastgo/domain";
 import type { AccountOrder } from "./order-model";
 
 export { cancelOption, type CancelOption } from "@fastgo/domain";
 
-/** A cancel the client may confirm, with the amount its dialog names. */
-export type CancellableOffer =
-  | { option: "free" }
-  | { option: "withFee"; feeMillimes: number }
-  /** `feeMillimes` null: the source names no amount (api), so the dialog names none (RV-28). */
-  | { option: "mayHaveFee"; feeMillimes: number | null };
+/**
+ * A cancel the client may confirm, with the amounts its dialog names. `travelFeesMillimes` (R505, T43) is what a cancel leaves to pay for
+ * the failed pickups, apart from the cancellation fee; 0 is none and null is unknown (the source does not say: no amount, RV-28). Shown
+ * only: it is never part of the acceptance.
+ */
+export type CancellableOffer = { travelFeesMillimes: number | null } & (
+  { option: "free" } | { option: "withFee"; feeMillimes: number } | { option: "mayHaveFee" }
+);
 
 export type CancelOffer = CancellableOffer | { option: "claimOnly" } | { option: "none" };
 
@@ -53,7 +55,14 @@ export function mockCancelOffer(option: CancelOption): CancelOffer {
 export function mockCancellableOffer(
   option: Exclude<CancelOption, "claimOnly" | "none">,
 ): CancellableOffer {
-  return option === "free" ? { option } : { option, feeMillimes: CANCEL_FEE_MILLIMES };
+  switch (option) {
+    case "free":
+      return { option, travelFeesMillimes: 0 };
+    case "withFee":
+      return { option, feeMillimes: CANCEL_FEE_MILLIMES, travelFeesMillimes: 0 };
+    case "mayHaveFee":
+      return { option, travelFeesMillimes: FAILED_PICKUP_FEE_MILLIMES };
+  }
 }
 
 export function mockCancelRecord(cancel: AccountOrder["cancel"]): CancelRecord | null {
