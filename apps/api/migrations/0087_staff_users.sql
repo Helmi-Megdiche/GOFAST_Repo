@@ -1,4 +1,4 @@
--- ADM5 (DR33, DR34, CC3, T60; numbered 0087: 0085 and 0086 belong to other open PRs): the staff accounts, their roles and the invitation.
+-- ADM5 (DR33, DR34, CC3, T60; numbered 0087: the highest on main is 0086): the staff accounts, their roles and the invitation.
 --
 -- * A disabled or awaiting account has status `closed` (every guard already refuses it) and KEEPS its identity: the erasure of 0016 stays for
 --   customers, merchants and drivers. `invited` = active with no password. `awaiting_approval` = closed with a pending role change.
