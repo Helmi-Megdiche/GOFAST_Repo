@@ -98,8 +98,8 @@ const check = (fields: FieldError[]): void => {
   if (fields.length > 0) throw new ApiError("VALIDATION_FAILED", fields);
 };
 
-/** A timestamp as PostgreSQL writes one in a key (`2026-12-22 10:00:00.5+00`), or `infinity`. */
-const PG_TIME = /^(\d{4}-\d\d-\d\d) (\d\d:\d\d:\d\d(?:\.\d{1,6})?)([+-]\d\d)(:\d\d)?$/;
+/** A timestamp as PostgreSQL writes one in a key (`2026-12-22 10:00:00.5+00`), or `infinity`. PostgreSQL refuses an offset of 16 h or more. */
+const PG_TIME = /^(\d{4}-\d\d-\d\d) (\d\d:\d\d:\d\d(?:\.\d{1,6})?)([+-](?:0\d|1[0-5]))(:[0-5]\d)?$/;
 const isKeyTime = (v: unknown): v is string => {
   if (v === "infinity") return true;
   const m = typeof v === "string" ? PG_TIME.exec(v) : null;

@@ -4,7 +4,8 @@
 -- * The staff definers belong to `fastgo_order_writer`, as those of dispatch (0081) and zones (0084), and check the STORED role of the
 --   caller (RV-19) with core.dispatch_actor. `fastgo_app` gets execute only and still writes no ticket.
 -- * T30: what the customer can see is `tickets.updated_at`, `category`, `status` and the messages that are not internal. A note, a priority
---   or an assignee therefore never moves `updated_at`.
+--   or an assignee therefore never moves `updated_at`. The app login may read `priority`, `assignee_id` and `waiting_since` of a ticket it
+--   sees (its SELECT is on the whole table, 0004): no customer route returns them, and the contract test keeps it so.
 -- * `waiting_since`: since when the customer waits for an answer (R804, the 48 h are counted by the API). Null once staff answered and while
 --   the claim is not `open`.
 -- * PROVISIONAL (DR21 gives Agent the letter A): an agent writes on a claim that is theirs or nobody's.
@@ -401,7 +402,7 @@ begin
         category = coalesce(v_after ->> 'category', category),
         assignee_id = case when v_after ? 'assignee_id' then v_assignee else assignee_id end,
         status = case v_after ->> 'state' when 'resolved' then 'resolved' when 'open' then 'open' else status end,
-        closed_at = case v_after ->> 'state' when 'resolved' then greatest(p_at, created_at) when 'open' then null else closed_at end,
+        closed_at = case v_after ->> 'state' when 'resolved' then greatest(p_at, created_at, first_closed_at) when 'open' then null else closed_at end,
         waiting_since = case v_after ->> 'state' when 'open' then p_at else waiting_since end,
         updated_at = case when v_after ? 'state' or v_after ? 'category' then greatest(updated_at, p_at) else updated_at end
       where id = v_t.id;
@@ -513,3 +514,91 @@ alter function core.ticket_templates() owner to fastgo_order_writer;
 alter function core.create_ticket_template(text, text, text, text, timestamptz) owner to fastgo_order_writer;
 alter function core.update_ticket_template(uuid, jsonb, timestamptz) owner to fastgo_order_writer;
 revoke create on schema core from fastgo_order_writer;
+
+-- ---- close_account: a claim staff opened for the person ------------------------------------------------------------------------------
+-- 0076, line for line, but the open-claim check: a claim on an order the person owns blocks too, whoever opened it (B3 of 0031, PROVISIONAL,
+-- G-26). Else staff would lose the name and the phone of the customer they must answer.
+grant select (order_id, category) on core.tickets to fastgo_account_eraser;
+create policy eraser_select_owned on core.tickets for select to fastgo_account_eraser
+  using (order_id is not null and exists (select 1 from core.orders o where o.id = order_id and o.owner_account_id = core.app_user_id()));
+drop function core.close_account();
+create function core.close_account() returns text
+  language plpgsql security definer set search_path = pg_catalog, core, pg_temp as $$
+declare
+  v_actor uuid := core.app_user_id();
+  v_role text;
+  v_status text;
+  v_phone text;
+  v_at timestamptz := now();
+  v_last_admin boolean;
+begin
+  if v_actor is null then raise exception 'forbidden' using errcode = 'insufficient_privilege'; end if;
+  -- MER6: the company's team lock BEFORE the account row (the one lock order of the team writers above).
+  v_last_admin := core.team_close_lock();
+  -- B1: the account row first of the person's rows, FOR UPDATE. Every writer takes it FOR SHARE before its own rows, so the order of locks is the same everywhere.
+  -- No lock_timeout or statement_timeout yet (PROVISIONAL): a stuck writer holds the close. Follow-up #139.
+  select a.role, a.status, a.phone_e164 into v_role, v_status, v_phone from core.accounts a where a.id = v_actor for update;
+  if not found or v_role not in ('individual', 'merchant') then
+    raise exception 'forbidden: not a customer account' using errcode = 'insufficient_privilege';
+  end if;
+  if v_status = 'closed' then return 'alreadyClosed'; end if;
+
+  -- Q1, Q2, M1: an order the person owns, or created, that is not in a final state. The list is that of packages/domain FINAL_ORDER_STATES
+  -- (as in 0012 cancel_order); the tests compare it with the domain list and with the status CHECK of 0004.
+  if exists (select 1 from core.orders o
+              where (o.created_by = v_actor or o.owner_account_id = v_actor)
+                and o.status not in ('delivered', 'partially_delivered', 'returned', 'lost', 'canceled')) then
+    return 'activeOrder';
+  end if;
+  -- GH-182 (R105, R605): the amount the person owes blocks the close, after the active orders and before the first write. Today the
+  -- amount due is only the return balance (no invoices yet, R601 waits for the accountant); core.amount_due is the one reader (RV-15).
+  if core.amount_due(v_actor) > 0 then return 'amountDue'; end if;
+  -- GH-24 B3 (lead's ruling, PROVISIONAL until G-26): a claim this person opened that is not resolved blocks the close, like an active order.
+  -- A resolved one does not. The messages are kept after the close (business data, G-26 "le reste gardé").
+  if exists (select 1 from core.tickets t
+              where t.status in ('open', 'to_complete')
+                and (t.opened_by = v_actor
+                     or (t.category <> 'contact' and exists (select 1 from core.orders o where o.id = t.order_id and o.owner_account_id = v_actor)))) then
+    return 'openClaim';
+  end if;
+  -- MER6 (PRO-01, EX12): the last admin of a company that still has other members names another one or removes them first.
+  if v_last_admin then return 'lastAdmin'; end if;
+
+  -- S3: before the phone is nulled. A row the worker holds is skipped.
+  if v_phone is not null then
+    delete from core.outbox where id in (
+      select ob.id from core.outbox ob
+       where ob.topic = 'sms.code' and ob.processed_at is null and ob.payload ->> 'phone' = v_phone
+         for update skip locked);
+  end if;
+  delete from core.idempotency_keys where account_id = v_actor::text;
+  -- MER6: the answer of the invite that created this person belongs to the company's admin and leaves with its 24 h expiry (RV-18, #387).
+
+  -- Q3: the person's own orders keep everything except the delivery instructions.
+  update core.orders set delivery_instructions = '' where owner_account_id = v_actor and delivery_instructions <> '';
+
+  -- S1: the saved rows that no order uses (also the ones "deleted" from the book, which only carry archived_at). A recipient used by an
+  -- order, and an address used by an order (as its pickup address or as the address of its recipient), stay (Q1).
+  update core.recipients r
+     set name = null, phone_e164 = null, archived_at = coalesce(r.archived_at, v_at), erased_at = v_at
+   where r.owner_account_id = v_actor and r.erased_at is null
+     and not exists (select 1 from core.orders o where o.recipient_id = r.id);
+  update core.addresses a
+     set label = null, line = null, landmark = '', location = null, archived_at = coalesce(a.archived_at, v_at), erased_at = v_at
+   where a.owner_account_id = v_actor and a.erased_at is null
+     and not exists (select 1 from core.orders o where o.pickup_address_id = a.id)
+     and not exists (select 1 from core.recipients r join core.orders o on o.recipient_id = r.id where r.address_id = a.id);
+
+  update core.accounts
+     set full_name = null, phone_e164 = null, email = null, google_sub = null, password_hash = null, phone_verified_at = null,
+         status = 'closed', closed_at = v_at, sessions_valid_from = v_at, updated_at = v_at
+   where id = v_actor;
+  return 'closed';
+end $$;
+
+
+revoke execute on function core.close_account() from public;
+grant execute on function core.close_account() to fastgo_app;
+grant create on schema core to fastgo_account_eraser;
+alter function core.close_account() owner to fastgo_account_eraser;
+revoke create on schema core from fastgo_account_eraser;

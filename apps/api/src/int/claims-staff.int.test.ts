@@ -4,6 +4,7 @@ import type { NestFastifyApplication } from "@nestjs/platform-fastify";
 import addFormatsModule from "ajv-formats";
 import { Ajv2020 } from "ajv/dist/2020.js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { sql } from "drizzle-orm";
 import { parse } from "yaml";
 import { createApp } from "../app.ts";
 import { createRedis, type Redis } from "../auth/redis.ts";
@@ -460,6 +461,101 @@ describe("BO-12 R804: the writes and their refusals", () => {
     await patch(sc, ref, { state: "resolved" });
     await call("POST", `/v1/tickets/${ref}/reopen`, me);
     expect(await due()).toBe(at(clock.now + 48 * HOUR));
+  });
+
+  it("RV-19: the definers read the stored role: a session that says admin for someone else is refused (42501), nothing written", async () => {
+    const me = await account("individual");
+    const manager = await account("management");
+    const ref = await open(me, (await order(me)).code);
+    const { code } = await order(me);
+    const template = (
+      await one(
+        "insert into gestion.ticket_templates (title, body_fr, created_at, updated_at) values ('Titre RV-19', 'Texte', now(), now()) returning id",
+      )
+    ).id as string;
+    const now = at();
+    const reads = [
+      sql`select core.claim_queue('open', null, null, ${now}::timestamptz, null, 10, ${now}::timestamptz)`,
+      sql`select core.claim_staff_view(${ref}, ${now}::timestamptz)`,
+    ];
+    const rest = [
+      sql`select core.claim_assignees()`,
+      sql`select core.create_claim_staff(${code}, 'damage', 'Texte', ${now}::timestamptz)`,
+      sql`select core.reply_claim_staff(${ref}, 'Texte', true, false, ${now}::timestamptz)`,
+      sql`select core.update_claim_staff(${ref}, '{"priority":"high"}'::jsonb, ${now}::timestamptz)`,
+      sql`select core.ticket_templates()`,
+      sql`select core.create_ticket_template('Autre', 'Texte', null, null, ${now}::timestamptz)`,
+      sql`select core.update_ticket_template(${template}::uuid, '{"active":false}'::jsonb, ${now}::timestamptz)`,
+    ];
+    const state = async () =>
+      one(
+        `select (select count(*) from core.tickets) as t, (select count(*) from core.ticket_messages) as m,
+                (select json_agg(k order by k.id) from gestion.ticket_templates k)::text as k,
+                (select priority from core.tickets where ref = $1) as p, (select count(*) from gestion.audit_events) as a`,
+        [ref],
+      );
+    const before = await state();
+    const code42501 = (id: string, query: ReturnType<typeof sql>) =>
+      db
+        .withActor({ userId: id, accountId: id, role: "admin" }, (tx) => tx.execute(query))
+        .then(
+          () => "ok",
+          (e: { code?: string; cause?: { code?: string } }) => e.cause?.code ?? e.code,
+        );
+    for (const query of [...reads, ...rest]) expect(await code42501(me.id, query)).toBe("42501");
+    for (const query of rest) expect(await code42501(manager.id, query)).toBe("42501");
+    for (const query of reads) expect(await code42501(manager.id, query)).toBe("ok");
+    expect(await state()).toEqual(before);
+  });
+
+  it("R202: a replayed POST of staff answers the same and writes once; other content is KEY_REUSED", async () => {
+    const sc = await account("customer_service");
+    const { code } = await order(await account("individual"));
+    const key = randomUUID();
+    const body = { order_code: code, category: "loss", message: "Colis perdu" };
+    const first = await call("POST", "/v1/tickets", sc, body, key);
+    const again = await call("POST", "/v1/tickets", sc, body, key);
+    expect([first.statusCode, again.statusCode]).toEqual([201, 201]);
+    expect(again.json()).toEqual(first.json());
+    const url = `/v1/tickets/${first.json().ref}/messages`;
+    const noteKey = randomUUID();
+    const note = { message: "Vérifier la photo", internal: true };
+    const one1 = await call("POST", url, sc, note, noteKey);
+    expect((await call("POST", url, sc, note, noteKey)).json()).toEqual(one1.json());
+    expect(
+      errorOf(await call("POST", url, sc, { ...note, internal: false }, noteKey)).slice(0, 2),
+    ).toEqual([409, "KEY_REUSED"]);
+    expect((await staffView(sc, first.json().ref)).messages).toHaveLength(2);
+  });
+
+  it("B3: an open claim staff opened on her order keeps the customer from closing her account; resolved, it does not", async () => {
+    const me = await account("individual");
+    const sc = await account("customer_service");
+    const ref = await open(sc, (await order(me)).code);
+    const close = () =>
+      db
+        .withActor({ userId: me.id, accountId: me.id, role: "individual" }, (tx) =>
+          tx.execute(sql`select core.close_account() as r`),
+        )
+        .then((r) => r.rows[0]!.r);
+    expect(await close()).toBe("openClaim");
+    expect((await patch(sc, ref, { state: "resolved" })).statusCode).toBe(200);
+    expect(await close()).toBe("closed");
+  });
+
+  it("R804: a second close on a clock a little behind the first is saved, never before the first closing", async () => {
+    const me = await account("individual");
+    const sc = await account("customer_service");
+    const ref = await open(me, (await order(me)).code);
+    expect((await patch(sc, ref, { state: "resolved" })).statusCode).toBe(200);
+    expect((await patch(sc, ref, { state: "open" })).statusCode).toBe(200);
+    clock.now -= 200;
+    expect((await patch(sc, ref, { state: "resolved" })).statusCode).toBe(200);
+    clock.now += 200;
+    const t = await one("select closed_at, first_closed_at from core.tickets where ref = $1", [
+      ref,
+    ]);
+    expect(t.closed_at).toEqual(t.first_closed_at);
   });
 
   it("BO-12: the refused writes change nothing", async () => {

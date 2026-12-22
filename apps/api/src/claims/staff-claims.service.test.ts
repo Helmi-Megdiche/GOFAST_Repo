@@ -37,6 +37,8 @@ describe("BO-12 RV-22: the queue cursor is checked strictly", () => {
     ["a rank as text", cursor({ view: "open", key: ["0", AT, 1] })],
     ["a day that does not exist", cursor({ view: "open", key: [0, "2026-02-30 09:00:00+00", 1] })],
     ["a word as the time", cursor({ view: "open", key: [0, "now", 1] })],
+    ["an offset of +16", cursor({ view: "open", key: [0, "2026-12-10 09:00:00+16", 1] })],
+    ["an offset of -23:59", cursor({ view: "open", key: [0, "2026-12-10 09:00:00-23:59", 1] })],
     ["a number of 0", cursor({ view: "open", key: [0, AT, 0] })],
     ["a number past 2^53", cursor({ view: "open", key: [0, AT, 2 ** 53] })],
   ])("%s is 400 cursor", async (_name, c) => {

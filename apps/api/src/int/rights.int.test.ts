@@ -378,7 +378,7 @@ const ERASER: Record<string, Rights> = {
   "gestion.invoices": { c: { SELECT: ["company_id", "customer_id", "due_millimes", "id"] } },
   "gestion.invoice_lines": { c: { SELECT: ["invoice_id", "kind", "net_millimes", "parcel_id"] } },
   // GH-24 B3: close_account reads the person's unresolved claims (its own rows only, eraser_select).
-  "core.tickets": { c: { SELECT: ["opened_by", "status"] } },
+  "core.tickets": { c: { SELECT: ["category", "opened_by", "order_id", "status"] } },
 };
 const PUBLIC_READER: Record<string, Rights> = {
   "core.orders": {
