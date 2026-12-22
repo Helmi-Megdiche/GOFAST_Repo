@@ -1,0 +1,31 @@
+get:
+  operationId: getIndicators
+  summary: The basic indicators of a month (screen A30)
+  description: >-
+    GES-04, DR02, R708. Volumes, revenue, receivables and COD to pay out, read in one consistent read. The volumes and the revenue are those of
+    `month` (Africa/Tunis) and of the month before; the receivables and the COD are those of `generated_at`. Addition to the cahier (its table has no
+    indicator route). The margin, the targets and the on-time rate of the mockup are not in GES-04 (cost and margin are GES-08, L2).
+    PROVISIONAL (BOR10, the cahier sets none of these): an order counts in the month it was created, canceled included, as in the orders report;
+    revenue is what the month billed before VAT and stamp, less the credit notes issued in it; a merchant's monthly billing counts in the month of
+    its draft, not on the day the accountant issues it. While no VAT is decided (reponses-gofast.md:30) a credit note is taken whole.
+    Refusals: 400 VALIDATION_FAILED on a missing or bad `month`, or a month that has not started (`future` on `month`).
+  tags: [reports]
+  x-roles: [management, operations, accountant, admin]
+  x-replay: none
+  x-cahier: addition
+  parameters:
+    - name: month
+      in: query
+      required: true
+      description: The month, `YYYY-MM` in Africa/Tunis. The running month gives its figures so far.
+      schema: { $ref: "../schemas/indicators.yaml#/IndicatorMonth" }
+  responses:
+    "200":
+      description: The indicators. A month with nothing gives zeros.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/indicators.yaml#/Indicators" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }
