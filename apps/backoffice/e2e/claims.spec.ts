@@ -428,6 +428,25 @@ test("R804 DR21: a refused answer keeps the text when the claim was resolved or 
   await expect(addNote(page)).toBeDisabled();
 });
 
+test("T30: an answer that became a note when the claim was resolved stays a note once it is reopened", async ({
+  page,
+}) => {
+  const { api } = await signIn(page, "agent");
+  await page.goto("/fr/reclamations/T-2041");
+  await replyBox(page).fill("Vérifier avec Sami.");
+  api.find("T-2041")!.state = "resolved";
+  await send(page).click();
+  await expect(noteBox(page)).toHaveValue("Vérifier avec Sami.");
+  await page.route("**/v1/tickets/T-2041/messages", (route) => route.abort());
+  await addNote(page).click();
+  await expect(page.locator("main").getByRole("alert").last()).toBeVisible();
+  api.find("T-2041")!.state = "open";
+  await page.getByRole("button", { name: "Rouvrir" }).click();
+  await expect(badge(page)).toHaveText("Ouverte");
+  await expect(noteBox(page)).toHaveValue("Vérifier avec Sami.");
+  await expect(send(page)).toHaveCount(0);
+});
+
 test("R804: a note refused because the claim was archived meanwhile stays on screen", async ({
   page,
 }) => {

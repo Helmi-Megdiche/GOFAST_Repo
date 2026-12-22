@@ -104,7 +104,7 @@ function Queue() {
                 go({ priority: PRIORITIES.find((p) => p === e.target.value) ?? null })
               }
             >
-              <option value="">{t("filters.all")}</option>
+              <option value="">{t("filters.allPriorities")}</option>
               {PRIORITIES.map((p) => (
                 <option key={p} value={p}>
                   {t(`priority.${p}`)}

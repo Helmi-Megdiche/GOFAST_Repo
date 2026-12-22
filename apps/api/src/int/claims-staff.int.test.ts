@@ -668,8 +668,40 @@ describe("BO-12 R804: the writes and their refusals", () => {
       });
     }
     expect((await staffView(boss, gone.refs[0]!)).updated_at).toBe(seen); // T30: the customer sees no change
+    // Reopened later, by staff or by the customer: free again, so another agent can take it.
+    expect((await patch(boss, gone.refs[1]!, { state: "open" })).statusCode).toBe(200);
+    expect((await call("POST", `/v1/tickets/${moved.refs[1]!}/reopen`, cust)).statusCode).toBe(200);
+    const other = await account("agent");
+    for (const ref of [gone.refs[1]!, moved.refs[1]!]) {
+      expect(await assignee(ref)).toBeNull();
+      expect((await patch(other, ref, { assignee_id: other.id })).statusCode).toBe(200);
+      await patch(boss, ref, { state: "resolved" });
+    }
     // Out of the first page the tests below read.
     for (const { refs } of [gone, moved]) await patch(boss, refs[0]!, { state: "resolved" });
+  });
+
+  it("BO-12 #420: a claim given to someone who is being disabled at that moment is refused, never left with them", async () => {
+    const boss = await account("operations");
+    const cust = await account("individual");
+    const { code } = await order(cust);
+    const ref = await open(cust, code);
+    const leaving = await account("agent");
+    await q("begin");
+    await q(
+      "update core.accounts set status = 'closed', closed_at = now(), full_name = null, phone_e164 = null where id = $1",
+      [leaving.id],
+    );
+    const sent = patch(boss, ref, { assignee_id: leaving.id });
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    await q("commit");
+    expect(errorOf(await sent)).toEqual([
+      422,
+      "RULE_REFUSED",
+      field("assignee_id", "assigneeInvalid"),
+    ]);
+    expect((await staffView(boss, ref)).assignee).toBeNull();
+    await patch(boss, ref, { state: "resolved" });
   });
 
   it("BO-12: the assignees are the active accounts of the roles that handle claims", async () => {

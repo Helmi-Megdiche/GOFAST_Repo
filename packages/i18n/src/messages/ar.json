@@ -3648,7 +3648,8 @@
       "filters": {
         "category": "الموضوع",
         "priority": "الأولوية",
-        "all": "الكل"
+        "all": "الكل",
+        "allPriorities": "الكل"
       },
       "priority": {
         "critical": "حرجة",

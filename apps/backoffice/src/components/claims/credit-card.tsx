@@ -111,6 +111,8 @@ function ProposeForm({
 
   async function propose() {
     onSend();
+    // What is typed is for this invoice: a refresh after a refusal never moves it to another one.
+    setInvoiceId(invoice.id);
     const parsed = parseAmount(amount, locale);
     const problem = !parsed.ok ? "badAmount" : parsed.millimes > max ? "overMax" : null;
     setAmountError(problem);

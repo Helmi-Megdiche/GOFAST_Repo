@@ -453,6 +453,7 @@ describe("definer functions", () => {
       "team_members",
       "ticket_template_json", // BO-12 (0088)
       "ticket_templates", // BO-12 (0088)
+      "tickets_assignee_check", // BOR3 (0091), #420: a trigger
       "touch_driver_device",
       "touch_driver_live", // LIVE3 (0061): the ws process stamps the phone's live channel, owned by fastgo_driver_writer
       "tracking",
@@ -532,6 +533,7 @@ describe("definer functions", () => {
         "claim_customer_name",
         "claim_order", // BOR3 (0091), as the four below
         "accounts_release_claims",
+        "tickets_assignee_check",
         "order_proof_file",
         "order_proof_rows",
         "claim_reader",

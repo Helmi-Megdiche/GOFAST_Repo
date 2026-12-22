@@ -3648,7 +3648,8 @@
       "filters": {
         "category": "Sujet",
         "priority": "Priorité",
-        "all": "Tous"
+        "all": "Tous",
+        "allPriorities": "Toutes"
       },
       "priority": {
         "critical": "Critique",

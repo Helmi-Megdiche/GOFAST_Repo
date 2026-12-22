@@ -787,6 +787,21 @@ describe("BOR3 R802 R803: a credit note proposed from a claim", () => {
     expect(await count(inv)).toBe(1);
   });
 
+  it("R802: the cap also holds when the two proposals are on two invoices of the order", async () => {
+    const { inv, order, ref } = await claimed(6_000);
+    const second = await claimOn(order);
+    const { inv: inv2 } = await claimed(6_000);
+    // A second invoice that bills this order too (a return fee billed later, for example).
+    await q("begin");
+    await q("set local session_replication_role = replica");
+    await q("update gestion.invoice_lines set order_id = $2 where invoice_id = $1", [inv2, order]);
+    await q("commit");
+    expect((await creditOf(ref))!.invoices).toHaveLength(2);
+    const got = await Promise.all([from(ref, inv, 4_000), from(second, inv2, 4_000)]);
+    expect(got.map((r) => r.statusCode).sort()).toEqual([201, 422]);
+    expect((await count(inv)) + (await count(inv2))).toBe(1);
+  });
+
   it("R804 BO-12: an unknown claim, a contact request, another order's invoice and an archived claim are refused, nothing written", async () => {
     const { inv, order, ref } = await claimed(6_000);
     const elsewhere = await claimed(6_000);

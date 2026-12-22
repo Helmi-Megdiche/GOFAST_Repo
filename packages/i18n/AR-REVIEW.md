@@ -513,6 +513,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.claims.errors.titleTaken` | يوجد نموذج آخر بهذا العنوان. | Un autre modèle porte déjà ce titre. | [ ] |
 | `backoffice.claims.errors.unavailable` | الخدمة لا تستجيب. أعد المحاولة: لن يُرسل شيء مرتين. | Le service ne répond pas. Réessayez : rien n'est envoyé deux fois. | [ ] |
 | `backoffice.claims.filters.all` | الكل | Tous | [ ] |
+| `backoffice.claims.filters.allPriorities` | الكل | Toutes | [ ] |
 | `backoffice.claims.filters.category` | الموضوع | Sujet | [ ] |
 | `backoffice.claims.filters.priority` | الأولوية | Priorité | [ ] |
 | `backoffice.claims.loading` | جارٍ التحميل… | Chargement… | [ ] |

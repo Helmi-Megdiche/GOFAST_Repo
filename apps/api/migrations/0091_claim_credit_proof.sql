@@ -1,12 +1,13 @@
 -- BOR3 BO-12 R802 R803 R804 DR21 DR22 (#275, #413, #420): what the claim screens A15 and A16 need. Contract: PR #421.
--- Numbered 0091: 0089 and 0090 are held by open pull requests.
+-- Numbered 0091: another open pull request holds 0090.
 --
 -- * A credit note may name the claim it compensates (`ticket_id`). R802: the credit notes proposed from the claims of ONE order never exceed its
 --   declared value (0 included), or the flat cap the API passes (100 DT, packages/domain) when none was declared. The invoice's own cap
 --   stays and goes first: a credit note never exceeds its invoice (R602; Helmi, 22 Dec 2026).
 -- * The staff who handle claims read the proof of delivery of the claim's order, through the claim only. The two reads of 0085 and the two
 --   new ones share the same rows: the owner check of the sender's reads is unchanged.
--- * #420: an account that is no longer active, or no longer handles claims, gives its unresolved claims back to the queue.
+-- * #420: an account that is no longer active, or no longer handles claims, gives its unresolved claims back to the queue; a
+--   claim reopened after that goes back too.
 
 do $$
 begin
@@ -282,6 +283,33 @@ begin
   return null;
 end $$;
 
+-- An assignee is an active handler when they get the claim and when it is reopened. The account is locked (FOR SHARE), so an assignment and a
+-- disabling at the same moment wait for each other: neither leaves the claim with someone who is gone.
+create function core.tickets_assignee_check() returns trigger
+  language plpgsql security definer set search_path = pg_catalog, core, pg_temp as $$
+begin
+  perform 1 from core.accounts a
+    where a.id = new.assignee_id and a.status = 'active' and a.role = any (core.claim_handlers()) for share;
+  if found then return new; end if;
+  if new.assignee_id is distinct from old.assignee_id then
+    raise exception 'assignee' using errcode = 'object_not_in_prerequisite_state', hint = 'assigneeInvalid';
+  end if;
+  insert into gestion.audit_events (actor_id, actor_role, action, entity, entity_id, details)
+    values (core.app_user_id(), (select a.role from core.accounts a where a.id = core.app_user_id()), 'claim.updated', 'ticket', new.ref,
+            jsonb_build_object('before', jsonb_build_object('assignee_id', new.assignee_id),
+                               'after', jsonb_build_object('assignee_id', null), 'reason', 'assigneeUnavailable'));
+  new.assignee_id := null;
+  return new;
+end $$;
+
+-- The accounts that were already gone before this migration.
+update core.tickets t set assignee_id = null
+ where t.status <> 'resolved' and t.assignee_id is not null
+   and not exists (select 1 from core.accounts a
+                    where a.id = t.assignee_id and a.status = 'active' and a.role = any (core.claim_handlers()));
+
+revoke execute on function core.tickets_assignee_check() from public;
+grant execute on function core.tickets_assignee_check() to fastgo_migrator;
 revoke execute on function core.order_proof_rows(uuid) from public;
 revoke execute on function core.order_proof_file(uuid, uuid) from public;
 revoke execute on function core.claim_order(text) from public;
@@ -297,3 +325,7 @@ revoke create on schema core from fastgo_order_writer;
 create trigger accounts_release_claims after update of status, role on core.accounts for each row
   when (new.status is distinct from old.status or new.role is distinct from old.role)
   execute function core.accounts_release_claims();
+create trigger tickets_assignee_check before update of assignee_id, status on core.tickets for each row
+  when (new.assignee_id is not null
+        and (new.assignee_id is distinct from old.assignee_id or (old.status = 'resolved' and new.status <> 'resolved')))
+  execute function core.tickets_assignee_check();

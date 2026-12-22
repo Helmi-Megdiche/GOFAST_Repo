@@ -37,6 +37,7 @@ export function Composer({ ticket, onChanged }: { ticket: Ticket; onChanged: () 
   async function send() {
     const found = claimMessageProblem(text);
     setProblem(found);
+    setMode(shown);
     if (found) return;
     const body: MessageInput = {
       message: text,
