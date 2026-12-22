@@ -4048,8 +4048,10 @@ describe("ADM2: the price grids (GES-01, BO-13, R206)", () => {
       fragile_millimes: null,
     },
     created_by: "0190a000-0000-7000-8000-000000000002",
+    created_by_name: "Admin Test",
     created_at: "2026-12-22T08:00:00Z",
     approved_by: null,
+    approved_by_name: null,
     approved_at: null,
   };
 
@@ -4195,8 +4197,10 @@ describe("ADM3: the ceilings, rates and thresholds by request and approval (DR34
       status: "pending",
       outdated: false,
       requested_by: "0190a000-0000-7000-8000-000000000002",
+      requested_by_name: "Admin Test",
       requested_at: "2026-12-22T08:00:00Z",
       approved_by: null,
+      approved_by_name: null,
       approved_at: null,
     };
     expect(valid("SettingChange", change)).toBe(true);
@@ -4333,6 +4337,43 @@ describe("ADM5: the staff accounts, their roles and the invitation (DR33, DR34, 
       expect(properties[field]?.type, field).toEqual(["string", "null"]);
       expect(schemas.RoleChange?.required, field).toContain(field);
     }
+  });
+
+  it.each([
+    ["CC4", "PriceList", "created_by_name"],
+    ["CC4", "PriceList", "approved_by_name"],
+    ["CC3", "SettingChange", "requested_by_name"],
+    ["CC3", "SettingChange", "approved_by_name"],
+  ])(
+    "%s ADM8: %s.%s names the account, null once that identity is erased (R105)",
+    (_, schema, field) => {
+      const properties = schemas[schema]?.properties as Record<
+        string,
+        { type?: unknown; description?: string }
+      >;
+      expect(properties[field]?.type).toEqual(["string", "null"]);
+      expect(properties[field]?.description).toContain("R105");
+      expect(schemas[schema]?.required).toContain(field);
+    },
+  );
+
+  it("R206 BO-04 ADM8: staff may read the offers of one customer's grid; anyone else gets 400 staffOnly, an unknown one 404", () => {
+    const services = op("listServices") as {
+      parameters?: {
+        name: string;
+        in: string;
+        required?: boolean;
+        description?: string;
+        schema?: { $ref?: string; format?: string };
+      }[];
+      responses: Record<string, unknown>;
+    };
+    const p = services.parameters?.find((x) => x.name === "customer_id");
+    expect(p).toMatchObject({ in: "query" });
+    expect(p?.required).not.toBe(true);
+    expect(p?.description).toContain("staffOnly");
+    expect(p?.schema?.$ref ?? p?.schema?.format).toMatch(/ResourceId|uuid/);
+    expect(Object.keys(services.responses).sort()).toEqual(["200", "400", "404", "500"]);
   });
 
   it("the staff roles are the columns of the matrix, hr included (#227), and never a driver or a customer", () => {

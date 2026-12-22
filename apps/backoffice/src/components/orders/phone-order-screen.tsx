@@ -115,6 +115,10 @@ function PhoneOrderForm({ catalog, locale }: { catalog: Catalog; locale: Locale 
   const [phone, setPhone] = useState("");
   const [lookup, setLookup] = useState<Lookup>({ status: "idle" });
   const [form, setForm] = useState<PhoneOrderForm>(() => emptyForm(""));
+  // R206: a merchant's offers are those of its contract's grid, which may have one the general grid lacks, or the reverse.
+  const [ownOffers, setOwnOffers] = useState<Catalog["offers"] | null>(null);
+  const [offersMissing, setOffersMissing] = useState(false);
+  const choices = ownOffers ?? catalog.offers;
   const [now, setNow] = useState(() => Date.now());
   const [shown, setShown] = useState(false);
   const [quoteState, setQuoteState] = useState<QuoteState | null>(null);
@@ -164,8 +168,19 @@ function PhoneOrderForm({ catalog, locale }: { catalog: Catalog; locale: Locale 
     if (lookup.status === "busy") return;
     setNow(Date.now());
     setLookup({ status: "busy" });
-    void findCustomer(client, phone).then((answer) => {
+    void findCustomer(client, phone).then(async (answer) => {
       if (answer.status === "unauthorized") return reloadSession();
+      const own =
+        answer.status === "found" && answer.customer.kind === "merchant"
+          ? await fetchCatalog(client, answer.customer.id)
+          : null;
+      // A cut leaves the general offers: the quote still decides.
+      const next = own?.status === "ok" ? own.catalog.offers : null;
+      setOwnOffers(next);
+      setOffersMissing(own !== null && next === null);
+      setForm((f) =>
+        (next ?? catalog.offers).some((o) => o.code === f.service) ? f : { ...f, service: "" },
+      );
       setLookup(answer);
       if (answer.status === "found") setSender({ name: answer.customer.name });
     });
@@ -241,6 +256,8 @@ function PhoneOrderForm({ catalog, locale }: { catalog: Catalog; locale: Locale 
                   autoComplete="off"
                   inputMode="tel"
                   value={phone}
+                  // Read-only while it searches: the answer is about the number that was sent.
+                  readOnly={lookup.status === "busy"}
                   disabled={frozen}
                   onChange={(e) => {
                     setPhone(e.target.value);
@@ -507,7 +524,7 @@ function PhoneOrderForm({ catalog, locale }: { catalog: Catalog; locale: Locale 
               <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
                 <legend className="mb-1 text-xs font-medium text-ink">{service("legend")}</legend>
                 <div className="grid gap-2 sm:grid-cols-3">
-                  {catalog.offers.map((offer) => (
+                  {choices.map((offer) => (
                     <RadioCard
                       key={offer.code}
                       name="service"
@@ -519,6 +536,7 @@ function PhoneOrderForm({ catalog, locale }: { catalog: Catalog; locale: Locale 
                     />
                   ))}
                 </div>
+                {offersMissing ? <p className="text-2xs text-muted">{t("offersMissing")}</p> : null}
                 {err("service") ? <FieldError>{err("service")}</FieldError> : null}
               </fieldset>
               {form.service === "scheduled" ? (

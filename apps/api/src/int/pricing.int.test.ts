@@ -109,6 +109,19 @@ describe("GET /v1/services", () => {
   });
 });
 
+describe("GET /v1/services?customer_id=", () => {
+  it("R206 BO-04: a visitor gets 400 staffOnly, and a malformed id 400", async () => {
+    const res = await app.inject({
+      method: "GET",
+      url: `/v1/services?customer_id=${randomUUID()}`,
+    });
+    expect(res.statusCode).toBe(400);
+    expect(res.json().error.fields).toEqual([{ name: "customer_id", reason: "staffOnly" }]);
+    const bad = await app.inject({ method: "GET", url: "/v1/services?customer_id=abc" });
+    expect([bad.statusCode, bad.json().error.code]).toEqual([400, "VALIDATION_FAILED"]);
+  });
+});
+
 describe("R201_T04 POST /v1/zone-checks", () => {
   it("in zone from a pin, out of zone from a pin, from a picked zone, and a paused délégation", async () => {
     let res = await post("/v1/zone-checks", { pin: { x: 10.05, y: 36.05 } });

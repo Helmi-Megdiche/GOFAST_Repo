@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { LOCALES, VIEWPORTS, checkPage, fakeApi, me } from "./helpers";
 import { NOUR, OLD_CONTRACT, RIM, YASMINE, merchantApi } from "./merchant-fixtures";
+import { pricingApi } from "./pricing-fixtures";
 
 // MER9 R104 R211, T36, DR12 DR14 DR15 DR16 (A25 Contrats, A11 Fiche client), against a stateful fake /v1 (merchant-fixtures.ts).
 
@@ -8,7 +9,7 @@ type Role = Parameters<typeof me>[0] & string;
 
 async function signIn(page: Page, api: ReturnType<typeof merchantApi>, role: Role) {
   api.state.actor = `acc-${role}`;
-  return fakeApi(page, { me: me(role), handlers: [api.handler] });
+  return fakeApi(page, { me: me(role), handlers: [api.handler, pricingApi().handler] });
 }
 const rows = (page: Page) => page.locator("main tr[data-contract]");
 
@@ -39,7 +40,7 @@ test("T36 R104 DR15 DR16: admin prepares a draft, operations approves it and the
   await page.goto(`/fr/clients/${RIM}?onglet=conditions`);
   await expect(page.locator("main h1")).toHaveText("Maison Rim");
   await expect(page.getByText("Aucun contrat en vigueur")).toBeVisible();
-  await page.goto("/fr/contrats");
+  await page.goto("/fr/contrats?onglet=contrats");
   await prepare(page, "Maison Rim", "2 500", "45");
   await expect(page.getByText("Contrat préparé. Il reste à le valider.")).toBeVisible();
   await expect(rows(page).filter({ hasText: "Maison Rim" })).toContainText("À valider");
@@ -80,7 +81,7 @@ test("T36 R104 DR15 DR16: admin prepares a draft, operations approves it and the
     await expect(rows(ops).filter({ hasText: company })).toHaveCount(0);
   }
   await ops.getByRole("button", { name: "Terminés" }).click();
-  await expect(ops).toHaveURL(/vue=ended/);
+  await expect(ops).toHaveURL(/onglet=contrats&vue=ended/);
   await expect(rows(ops)).toHaveAttribute("data-contract", OLD_CONTRACT);
   await ops.goto(`/fr/clients/${RIM}?onglet=conditions`);
   await expect(ops.getByText("Plafond 2 500,000")).toBeVisible();
@@ -117,7 +118,7 @@ test("DR12 DR14 DR15 DR16: what each role sees on A25 and A11, with no refused c
     const context = await browser.newContext();
     const page = await context.newPage();
     const fake = await signIn(page, draft(), c.role);
-    await page.goto("/fr/contrats");
+    await page.goto("/fr/contrats?onglet=contrats");
     await expect(page.locator("main h1")).toHaveText(
       c.list ? "Contrats et tarifs" : "Accès refusé",
     );
@@ -178,9 +179,10 @@ test("R104 A25: unavailable offers a retry, a 403 is no access, a refusal is tra
                 body: { error: { code: "STATE_CONFLICT", fields: [{ reason: "companyClosed" }] } },
               }
             : api.handler(call),
+      pricingApi().handler,
     ],
   });
-  await page.goto("/fr/contrats");
+  await page.goto("/fr/contrats?onglet=contrats");
   await expect(page.getByText("Impossible de charger les contrats.")).toBeVisible();
   answer = null;
   api.state.contracts[0]!.status = "draft";
@@ -195,7 +197,7 @@ test("R104 A25: unavailable offers a retry, a 403 is no access, a refusal is tra
 });
 
 for (const [screen, path] of [
-  ["A25", "/contrats"],
+  ["A25", "/contrats?onglet=contrats"],
   ["A11", `/clients/${YASMINE}?onglet=conditions`],
 ] as const) {
   for (const locale of LOCALES) {
@@ -230,7 +232,7 @@ test("DR15 A25 the new contract dialog at 360 px in ar with its errors: no horiz
 }) => {
   await page.setViewportSize({ width: 360, height: 800 });
   await signIn(page, merchantApi(), "admin");
-  await page.goto("/ar/contrats");
+  await page.goto("/ar/contrats?onglet=contrats");
   await page.getByRole("button", { name: "عقد جديد" }).click();
   await page.getByRole("button", { name: "إعداد العقد" }).click();
   await expect(page.getByText("اختر شركة.")).toBeVisible();
