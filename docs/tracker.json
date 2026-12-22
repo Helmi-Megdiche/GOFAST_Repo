@@ -801,7 +801,8 @@
    "title": "Price grids with effective date, general and per contract, approved by a second person",
    "state": "done",
    "prs": [
-    401
+    401,
+    406
    ]
   },
   {
