@@ -78,14 +78,26 @@ begin
   if p_email is null or p_at is null then
     raise exception 'e-mail and time are required' using errcode = 'null_value_not_allowed';
   end if;
+  -- both rows in id order: two persons who prove each other's typed e-mail at once wait for each other, with no deadlock
+  perform 1 from core.accounts k
+   where (k.id = v_actor or lower(k.email) = lower(p_email)) and k.kind in ('customer', 'merchant') and k.status = 'active'
+   order by k.id for update;
   select k.role, k.email, k.email_verified_at into a from core.accounts k
    where k.id = v_actor and k.status = 'active' and k.role in ('individual', 'merchant') for update;
   if not found then
     raise exception 'forbidden: not allowed to set this e-mail' using errcode = 'insufficient_privilege';
   end if;
   if a.email_verified_at is not null and lower(a.email) = lower(p_email) then return; end if;
-  perform core.release_unproved_email(p_email, v_actor, p_at);
-  update core.accounts set email = p_email, updated_at = p_at where id = v_actor;
+  for i in 1..2 loop
+    begin
+      perform core.release_unproved_email(p_email, v_actor, p_at);
+      update core.accounts set email = p_email, updated_at = p_at where id = v_actor;
+      exit;
+    exception when unique_violation then
+      -- an account that only typed this e-mail was committed in between: released on the second turn; anything else is refused
+      if i = 2 then raise; end if;
+    end;
+  end loop;
   update core.accounts set email_verified_at = p_at where id = v_actor;
   insert into gestion.audit_events (actor_id, actor_role, action, entity, entity_id, details)
     values (v_actor, a.role, 'account.email.verified', 'account', v_actor::text, jsonb_build_object('changed', a.email is not null));
@@ -115,12 +127,20 @@ begin
    where a.phone_e164 = p_phone and a.role = 'individual' and a.status = 'active' and a.password_hash is null and a.google_sub is null
      for update;
   if not found then return null; end if;
-  perform core.release_unproved_email(p_email, v_id, p_at);
-  update core.accounts
-     set full_name = nullif(btrim(p_name), ''), email = p_email, google_sub = p_sub, locale = coalesce(p_locale, locale),
-         terms_accepted_at = p_at, updated_at = p_at, phone_verified_at = coalesce(phone_verified_at, p_at),
-         sessions_valid_from = greatest(p_at, sessions_valid_from + interval '1 millisecond')
-   where id = v_id;
+  for i in 1..2 loop
+    begin
+      perform core.release_unproved_email(p_email, v_id, p_at);
+      update core.accounts
+         set full_name = nullif(btrim(p_name), ''), email = p_email, google_sub = p_sub, locale = coalesce(p_locale, locale),
+             terms_accepted_at = p_at, updated_at = p_at, phone_verified_at = coalesce(phone_verified_at, p_at),
+             sessions_valid_from = greatest(p_at, sessions_valid_from + interval '1 millisecond')
+       where id = v_id;
+      exit;
+    exception when unique_violation then
+      -- an account that only typed this e-mail was committed in between: released on the second turn; anything else is refused
+      if i = 2 then raise; end if;
+    end;
+  end loop;
   update core.accounts set email_verified_at = p_at where id = v_id;
   return v_id;
 end $$;
@@ -171,10 +191,18 @@ begin
   if p_phone is null or p_sub is null or p_email is null or p_at is null then
     raise exception 'phone, e-mail, identity and time are required' using errcode = 'null_value_not_allowed';
   end if;
-  perform core.release_unproved_email(p_email, null, p_at);
-  insert into core.accounts (id, kind, role, full_name, phone_e164, email, email_verified_at, google_sub, password_hash, locale,
-                             phone_verified_at, terms_accepted_at)
-    values (v_id, 'customer', 'individual', nullif(btrim(p_full_name), ''), p_phone, p_email, p_at, p_sub, null, p_locale, p_at, p_at);
+  for i in 1..2 loop
+    begin
+      perform core.release_unproved_email(p_email, null, p_at);
+      insert into core.accounts (id, kind, role, full_name, phone_e164, email, email_verified_at, google_sub, password_hash, locale,
+                                 phone_verified_at, terms_accepted_at)
+        values (v_id, 'customer', 'individual', nullif(btrim(p_full_name), ''), p_phone, p_email, p_at, p_sub, null, p_locale, p_at, p_at);
+      exit;
+    exception when unique_violation then
+      -- an account that only typed this e-mail was committed in between: released on the second turn; anything else is refused
+      if i = 2 then raise; end if;
+    end;
+  end loop;
   return v_id;
 end $$;
 

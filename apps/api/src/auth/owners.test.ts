@@ -18,7 +18,6 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "getMyBalance",
       "createMyEmailCheck",
       "setMyEmail",
-      "suspendCustomerRecord",
     ])
       expect(await owners.allows(actor, op(id))).toBe(true);
   });

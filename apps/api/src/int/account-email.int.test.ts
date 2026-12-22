@@ -2,6 +2,7 @@ import { cpSync, mkdtempSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { NestFastifyApplication } from "@nestjs/platform-fastify";
+import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../app.ts";
 import { runEmailCodes } from "../auth/email-code.ts";
@@ -288,7 +289,93 @@ describe("ESP-01 R101: adding and changing the e-mail with a code", () => {
   });
 });
 
+/** Holds `run` in an open transaction of the app until another call waits on a lock, then commits it. */
+async function whileUncommitted<T>(
+  run: (tx: Parameters<Parameters<Db["withNoActor"]>[0]>[0]) => Promise<unknown>,
+  contender: () => Promise<T>,
+): Promise<T> {
+  let result: Promise<T> | undefined;
+  await appDb.withNoActor(async (tx) => {
+    await run(tx);
+    result = contender();
+    result.catch(() => undefined);
+    await expect
+      .poll(
+        async () =>
+          (await q("select count(*)::int as n from pg_locks where not granted")).rows[0].n,
+        { timeout: 5_000 },
+      )
+      .toBeGreaterThan(0);
+  });
+  return result as Promise<T>;
+}
+
 describe("R101: whose e-mail it is", () => {
+  it("one person's refused sends do not use up the address: its owner still gets a code", async () => {
+    const pest = await person();
+    const email = nextEmail("owner");
+    const answers = [];
+    for (let i = 0; i < 10; i += 1) answers.push((await ask(pest, email)).statusCode);
+    expect(answers).toEqual([202, ...Array(9).fill(429)]);
+    const owner = await person();
+    expect((await ask(owner, email)).statusCode).toBe(202);
+    await drain();
+  });
+
+  it("two persons who typed each other's e-mail and prove their own at once: both get it, no deadlock", async () => {
+    for (let round = 0; round < 8; round += 1) {
+      const [mine, yours] = [nextEmail("swap"), nextEmail("swap")];
+      const a = await person({ email: yours });
+      const b = await person({ email: mine });
+      const [codeA, codeB] = [await codeFor(a, mine), await codeFor(b, yours)];
+      const results = await Promise.all([put(a, mine, codeA), put(b, yours, codeB)]);
+      expect(results.map((r) => r.statusCode)).toEqual([200, 200]);
+      expect([(await row(a.id)).email, (await row(b.id)).email]).toEqual([mine, yours]);
+    }
+  });
+
+  it("a sign-up that only types the address, committed during the proof, does not block it (code, Google, Google on a light account)", async () => {
+    const typeIt = (email: string) => (tx: Parameters<Parameters<Db["withNoActor"]>[0]>[0]) =>
+      tx.execute(
+        sql`select core.create_account('individual', 'Client Test', ${nextPhone()}, ${email}, ${passwordHash}, 'fr', null)`,
+      );
+    const holders = async (email: string) =>
+      (
+        await q(
+          "select id, email_verified_at is not null as proved from core.accounts where lower(email) = $1",
+          [email],
+        )
+      ).rows;
+
+    const byCode = nextEmail("late");
+    const who = await person();
+    const code = await codeFor(who, byCode);
+    const r = await whileUncommitted(typeIt(byCode), () => put(who, byCode, code));
+    expect(r.statusCode).toBe(200);
+    expect(await holders(byCode)).toEqual([{ id: who.id, proved: true }]);
+
+    const byGoogle = nextEmail("late");
+    const made = await whileUncommitted(typeIt(byGoogle), () =>
+      appDb.withNoActor((tx) =>
+        tx.execute(
+          sql`select core.create_google_account('Client Test', ${nextPhone()}, ${byGoogle}, ${`sub-${byGoogle}`}, 'fr', now()) as id`,
+        ),
+      ),
+    );
+    expect(await holders(byGoogle)).toEqual([{ id: made.rows[0]?.id, proved: true }]);
+
+    const onLight = nextEmail("late");
+    const light = await person({ light: true });
+    await whileUncommitted(typeIt(onLight), () =>
+      appDb.withNoActor((tx) =>
+        tx.execute(
+          sql`select core.claim_light_account_google(${light.phone}, 'Client Test', ${onLight}, ${`sub-${onLight}`}, 'fr', now()) as id`,
+        ),
+      ),
+    );
+    expect(await holders(onLight)).toEqual([{ id: light.id, proved: true }]);
+  });
+
   it("the same 202 for a free, a typed, a verified and a staff address; emailTaken only after the right code, the holder unchanged", async () => {
     const verified = await person({ email: nextEmail(), verified: true });
     const typed = await person({ email: nextEmail() });

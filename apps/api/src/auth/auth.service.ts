@@ -183,6 +183,7 @@ export class AuthService {
     ctx: Ctx,
   ): Promise<{ expires_at: string; resend_at: string }> {
     const email = normalizeEmail(body.email);
+    let addressKey = "";
     for (const [scope, subject, cfg] of [
       ["code-ip", ipKey(ctx.ip), LIMITS.codeSendPerIp],
       ["email-code-person", actor.userId, LIMITS.emailCodePerPerson],
@@ -190,10 +191,15 @@ export class AuthService {
     ] as const) {
       const hit = await this.limit(scope, subject, cfg);
       if (!hit.allowed) throw this.tooMany(hit.retryAfterMs);
+      if (scope === "email-code-address") addressKey = hit.key;
     }
     const code = sixDigitCode(CODE_LENGTH);
     const sent = await this.d.checks.send(email, "emailConfirm", code, actor.userId);
-    if (!sent.ok) throw this.tooMany(sent.retryAfterMs);
+    if (!sent.ok) {
+      // Only a code really sent counts against the address: one person cannot use up the owner's sends with refused ones.
+      await this.d.limiter.undo(addressKey);
+      throw this.tooMany(sent.retryAfterMs);
+    }
     // The e-mail goes through the outbox, in the account's language (R904); the worker sends it and then empties the payload.
     await this.d.db.withActor(actor, async (tx) => {
       const account = (
