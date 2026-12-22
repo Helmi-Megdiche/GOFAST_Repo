@@ -116,9 +116,16 @@ export function DispatchScreen() {
   const [round, setRound] = useState(0);
   const [confirm, setConfirm] = useState<Confirm | null>(null);
   const map = useMapData(round);
-  // The driver chosen on the map or in the list. Choosing another order drops him, so the map shows that order.
-  const [driver, setDriver] = useState<Selection>(null);
-  const chooseDriver = (id: string | null) => setDriver(id === null ? null : { id });
+  // The driver chosen on the map or in the list, under the order selected at that moment. Any change of the order (a row, the browser's
+  // Back) drops him, so the map shows that order.
+  const [chosen, setDriver] = useState<{ selection: Selection; order: string | null }>({
+    selection: null,
+    order: filters.order,
+  });
+  if (chosen.order !== filters.order) setDriver({ selection: null, order: filters.order });
+  const driver = chosen.order === filters.order ? chosen.selection : null;
+  const chooseDriver = (id: string | null) =>
+    setDriver({ selection: id === null ? null : { id }, order: filters.order });
   const [reason, setReason] = useState("");
   const [running, setRunning] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -294,7 +301,7 @@ export function DispatchScreen() {
                         selected={item.order_id === filters.order}
                         onSelect={() => {
                           setConfirm(null);
-                          setDriver(null);
+                          chooseDriver(null);
                           go(select(filters, item.order_id));
                         }}
                       />

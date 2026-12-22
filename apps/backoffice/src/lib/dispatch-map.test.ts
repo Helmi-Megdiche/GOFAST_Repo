@@ -7,6 +7,7 @@ import {
   clampView,
   fetchMap,
   fetchZones,
+  fitBesideControls,
   fitView,
   initialOf,
   isCovered,
@@ -16,7 +17,7 @@ import {
   placeLabels,
   project,
   spanAround,
-  spreadMarkers,
+  layoutMarkers,
   targetOf,
   toPixel,
   zoomView,
@@ -87,6 +88,12 @@ describe("view", () => {
       expect(pixel.x).toBeLessThanOrEqual(564.1);
     }
   });
+  it("BO-02 DR07 fits the points left of the zoom buttons", () => {
+    const view = fitBesideControls(points, size)!;
+    const [west, east] = points.map((p) => toPixel(p, view, size).x);
+    expect(west).toBeCloseTo(36, 5);
+    expect(east).toBeCloseTo(600 - 48 - 36, 5);
+  });
   it("keeps a minimum span around one point, and has none with no point", () => {
     expect(fitView([{ x: 5, y: 5 }], size)).toEqual({ x: 5, y: 5, span: FIT_MIN_SPAN });
     expect(fitView([], size)).toBeNull();
@@ -121,25 +128,49 @@ describe("view", () => {
 });
 
 describe("markers", () => {
-  it("leaves a lone marker where it is and spreads a group to at least the gap", () => {
-    const places = spreadMarkers(
-      [
-        { id: "a", x: 10, y: 10 },
-        { id: "b", x: 10, y: 10 },
-        { id: "c", x: 12, y: 11 },
-        { id: "d", x: 200, y: 200 },
-      ],
-      30,
+  const box = { width: 328, height: 340 };
+  const at = (n: number, x: number, y: number) =>
+    Array.from({ length: n }, (_, i) => ({ id: `d${String(i).padStart(2, "0")}`, x, y }));
+  const apart = (places: { x: number; y: number }[], gap: number) =>
+    places.forEach((p, i) =>
+      places
+        .slice(i + 1)
+        .forEach((q) => expect(Math.hypot(p.x - q.x, p.y - q.y)).toBeGreaterThan(gap - 0.01)),
     );
-    expect(places.get("d")).toEqual({ x: 200, y: 200 });
-    for (const [one, two] of [
-      ["a", "b"],
-      ["b", "c"],
-      ["a", "c"],
-    ] as const) {
-      const p = places.get(one)!;
-      const q = places.get(two)!;
-      expect(Math.hypot(p.x - q.x, p.y - q.y)).toBeCloseTo(30, 5);
+
+  it("BO-02 DR07 draws up to four overlapping drivers side by side, near their real place", () => {
+    for (const n of [1, 2, 3, 4]) {
+      const { places, clusters } = layoutMarkers(at(n, 100, 100), 34, box);
+      expect(clusters).toEqual([]);
+      apart([...places.values()], 34);
+      for (const p of places.values())
+        expect(Math.hypot(p.x - 100, p.y - 100)).toBeLessThanOrEqual(51.01);
+    }
+    expect(layoutMarkers(at(1, 100, 100), 34, box).places.get("d00")).toEqual({ x: 100, y: 100 });
+  });
+  it("BO-02 DR07 makes one cluster of five or more, at their place", () => {
+    for (const n of [5, 30]) {
+      const { places, clusters } = layoutMarkers(at(n, 100, 100), 34, box);
+      expect(places.size).toBe(0);
+      expect(clusters).toHaveLength(1);
+      expect(clusters[0]).toMatchObject({ x: 100, y: 100 });
+      expect(clusters[0]!.ids).toHaveLength(n);
+    }
+  });
+  it("BO-02 DR07 keeps the selected driver at his own place, the others out from under him", () => {
+    for (const n of [2, 3, 4, 5, 30]) {
+      const { places, clusters } = layoutMarkers(at(n, 100, 100), 34, box, "d00");
+      expect(places.get("d00")).toEqual({ x: 100, y: 100 });
+      apart([...places.values(), ...clusters], 34);
+    }
+  });
+  it("BO-02 DR07 never draws a marker of the box outside it", () => {
+    for (const n of [2, 4, 30]) {
+      const { places, clusters } = layoutMarkers(at(n, 2, 338), 34, box);
+      for (const p of [...places.values(), ...clusters]) {
+        expect(p.x).toBeGreaterThanOrEqual(22);
+        expect(p.y).toBeLessThanOrEqual(318);
+      }
     }
   });
   it("takes the first letter of a name, Latin or Arabic", () => {

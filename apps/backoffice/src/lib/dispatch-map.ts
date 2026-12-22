@@ -128,6 +128,18 @@ export function fitView(
   };
 }
 
+/** The width the zoom buttons take on the right of the box (the drawing never mirrors). */
+const CONTROLS_WIDTH = 48;
+
+/** `fitView` in the part of the box left of the zoom buttons, so no marker is drawn under them. */
+export function fitBesideControls(points: readonly XY[], size: Size): View | null {
+  const width = Math.max(1, size.width - CONTROLS_WIDTH);
+  const view = fitView(points, { width, height: size.height });
+  if (!view) return null;
+  const unit = view.span / width;
+  return { x: view.x + (CONTROLS_WIDTH / 2) * unit, y: view.y, span: size.width * unit };
+}
+
 /** The span that shows all `points` with `center` kept in the middle, never narrower than `span`. */
 export function spanAround(
   center: XY,
@@ -200,32 +212,117 @@ export const isInside = (pixel: XY, size: Size, margin = 20): boolean =>
 
 /* ── Markers ─────────────────────────────────────────────────────────────── */
 
+/** At most this many overlapping drivers are drawn side by side; more make one counted marker. */
+export const SPREAD_MAX = 4;
+/** A driver drawn beside his real place is never further from it than this many gaps. */
+const REACH = 1.5;
+
+export type Cluster = XY & { ids: string[] };
+type Marker = XY & { id: string };
+
+const middle = (group: readonly Marker[]): XY => ({
+  x: group.reduce((sum, m) => sum + m.x, 0) / group.length,
+  y: group.reduce((sum, m) => sum + m.y, 0) / group.length,
+});
+const near = (a: XY, b: XY, gap: number) => Math.hypot(a.x - b.x, a.y - b.y) < gap;
+
+/** Offsets in gaps, side by side; `aside` leaves the real spot free, for the selected driver drawn there. */
+const BESIDE: readonly (readonly (readonly [number, number])[])[] = [
+  [[0, 0]],
+  [
+    [-0.5, 0],
+    [0.5, 0],
+  ],
+  [
+    [-1, 0],
+    [0, 0],
+    [1, 0],
+  ],
+  [
+    [-0.5, -0.5],
+    [0.5, -0.5],
+    [-0.5, 0.5],
+    [0.5, 0.5],
+  ],
+];
+const ASIDE: typeof BESIDE = [
+  [[0, 1]],
+  [
+    [-0.5, 1],
+    [0.5, 1],
+  ],
+  [
+    [-1, 1],
+    [0, 1],
+    [1, 1],
+  ],
+  [
+    [-0.5, -1],
+    [0.5, -1],
+    [-0.5, 1],
+    [0.5, 1],
+  ],
+];
+
 /**
- * Drivers at (nearly) the same spot stay readable: markers closer than `gap` pixels make a group, drawn on a small circle around the
- * group's middle. A marker alone keeps its place. The order of the ids decides the places, so they do not jump between reads.
+ * Markers closer than `gap` pixels overlap and make a group. Up to `SPREAD_MAX` are drawn side by side near their real place; a larger
+ * group is one cluster at its middle. The `alone` marker (the selected driver) always keeps its own place, and the others move out from
+ * under it. A place inside the box stays inside it. The order of the ids decides the places, so they do not jump between reads.
  */
-export function spreadMarkers(
-  markers: readonly (XY & { id: string })[],
+export function layoutMarkers(
+  markers: readonly Marker[],
   gap: number,
-): Map<string, XY> {
-  const groups: (XY & { id: string })[][] = [];
+  size: Size,
+  alone?: string | null,
+): { places: Map<string, XY>; clusters: Cluster[] } {
+  const places = new Map<string, XY>();
+  const chosen = markers.find((m) => m.id === alone);
+  if (chosen) places.set(chosen.id, { x: chosen.x, y: chosen.y });
+  const groups: Marker[][] = [];
   for (const marker of [...markers].sort((a, b) => a.id.localeCompare(b.id))) {
-    const group = groups.find((g) => Math.hypot(g[0]!.x - marker.x, g[0]!.y - marker.y) < gap);
+    if (marker === chosen) continue;
+    const group = groups.find((g) => near(g[0]!, marker, gap));
     if (group) group.push(marker);
     else groups.push([marker]);
   }
-  const places = new Map<string, XY>();
+  // Two groups whose middles overlap would be drawn on each other: they make one.
+  for (let i = 0; i < groups.length; i++) {
+    for (let j = i + 1; j < groups.length; j++) {
+      if (!near(middle(groups[i]!), middle(groups[j]!), gap)) continue;
+      groups[i]!.push(...groups.splice(j, 1)[0]!);
+      j = i;
+    }
+  }
+  const inside = (place: XY, real: XY): XY => {
+    const half = gap / 2 + 5;
+    const hold = (value: number, from: number, length: number) =>
+      from >= 0 && from <= length ? Math.max(half, Math.min(value, length - half)) : value;
+    return { x: hold(place.x, real.x, size.width), y: hold(place.y, real.y, size.height) };
+  };
+  const clusters: Cluster[] = [];
   for (const group of groups) {
-    const n = group.length;
-    const x = group.reduce((sum, m) => sum + m.x, 0) / n;
-    const y = group.reduce((sum, m) => sum + m.y, 0) / n;
-    const radius = n === 1 ? 0 : gap / (2 * Math.sin(Math.PI / n));
+    const center = middle(group);
+    const under = chosen !== undefined && near(center, chosen, gap);
+    const from = under ? chosen : center;
+    if (group.length > SPREAD_MAX) {
+      const point = inside(under ? { x: from.x, y: from.y + gap } : center, center);
+      clusters.push({ ...point, ids: group.map((m) => m.id) });
+      continue;
+    }
+    const offsets = (under ? ASIDE : BESIDE)[group.length - 1]!;
     group.forEach((m, i) => {
-      const angle = (2 * Math.PI * i) / n - Math.PI;
-      places.set(m.id, { x: x + radius * Math.cos(angle), y: y + radius * Math.sin(angle) });
+      const [dx, dy] = offsets[i]!;
+      let x = from.x + dx * gap - m.x;
+      let y = from.y + dy * gap - m.y;
+      const far = Math.hypot(x, y) / (REACH * gap);
+      if (far > 1) {
+        x /= far;
+        y /= far;
+      }
+      places.set(m.id, inside({ x: m.x + x, y: m.y + y }, m));
     });
   }
-  return places;
+  return { places, clusters };
 }
 
 /** The names that fit: inside their area on screen and not over a name already placed, the largest areas first. */

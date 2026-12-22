@@ -1,9 +1,10 @@
 "use client";
 
-import { cn } from "@fastgo/ui";
+import { useTranslations } from "next-intl";
+import { Ltr, cn } from "@fastgo/ui";
 import {
+  layoutMarkers,
   project,
-  spreadMarkers,
   targetOf,
   toPixel,
   type MapDriver,
@@ -12,7 +13,7 @@ import {
   type View,
   type XY,
 } from "@/lib/dispatch-map";
-import { MarkerDot, stateOf, useDriverWords } from "./marker";
+import { MarkerDot, lostOf, useDriverWords } from "./marker";
 import type { MapData } from "./use-map-data";
 
 /** The two ends of a route drawn in full: the selected driver's rides, or the selected waiting order. */
@@ -53,6 +54,7 @@ export function MarkerLayer({
   selected,
   glide,
   onSelect,
+  onCluster,
 }: {
   data: NonNullable<MapData["data"]>;
   now: number;
@@ -65,13 +67,28 @@ export function MarkerLayer({
   /** A marker moved by new data slides to its place; a change of view is immediate. */
   glide: boolean;
   onSelect: (driverId: string) => void;
+  onCluster: (driverIds: string[]) => void;
 }) {
   const words = useDriverWords(data, now);
   const px = (p: XY) => toPixel(p, view, size);
   const located = data.map.drivers.flatMap((driver) =>
     driver.position ? [{ driver, id: driver.driver_id, ...px(project(driver.position)) }] : [],
   );
-  const places = spreadMarkers(located, MARKER_GAP);
+  const { places, clusters } = layoutMarkers(located, MARKER_GAP, size, selected);
+  const t = useTranslations("backoffice.dispatch.map");
+  // A cluster has more than four members: three are named, the others counted.
+  const clusterLabel = (ids: readonly string[]) => {
+    const [first, second, third] = located
+      .filter((m) => ids.includes(m.id))
+      .map((m) => words.name(m.driver));
+    return t("cluster", {
+      count: ids.length,
+      first: first!,
+      second: second!,
+      third: third!,
+      more: ids.length - 3,
+    });
+  };
 
   return (
     <>
@@ -115,6 +132,8 @@ export function MarkerLayer({
       </div>
       {located.map(({ driver, id }: { driver: MapDriver; id: string }) => {
         const chosen = id === selected;
+        const place = places.get(id);
+        if (!place) return null;
         return (
           <button
             key={id}
@@ -130,16 +149,38 @@ export function MarkerLayer({
               chosen ? "z-20" : "z-10",
               glide && "motion-safe:transition-[inset-inline-start,top] motion-safe:duration-700",
             )}
-            style={at(places.get(id)!)}
+            style={at(place)}
           >
             <MarkerDot
-              state={stateOf(driver, data, now)}
+              state={driver.state}
+              lost={lostOf(driver, data, now)}
               name={driver.name}
               className={cn(chosen && "scale-115 outline-3 outline-offset-2 outline-orange")}
             />
           </button>
         );
       })}
+      {clusters.map((cluster) => (
+        <button
+          key={cluster.ids[0]}
+          type="button"
+          data-cluster={cluster.ids[0]}
+          aria-label={clusterLabel(cluster.ids)}
+          onClick={() => onCluster(cluster.ids)}
+          className={cn(
+            CENTERED,
+            "z-10 flex size-11 cursor-pointer items-center justify-center rounded-full",
+          )}
+          style={at(cluster)}
+        >
+          <span
+            aria-hidden="true"
+            className="flex size-9 items-center justify-center rounded-full border-2 border-surface bg-inverse text-sm font-bold text-on-inverse outline-2 outline-ink"
+          >
+            <Ltr>{cluster.ids.length}</Ltr>
+          </span>
+        </button>
+      ))}
     </>
   );
 }

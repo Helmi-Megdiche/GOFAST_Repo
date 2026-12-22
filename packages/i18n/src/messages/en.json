@@ -2601,12 +2601,17 @@
           "close": "Close",
           "noRide": "No ride in progress.",
           "rides": "Rides in progress",
-          "pickupKind": "Pickup",
-          "deliveryKind": "Delivery",
           "order": "View the order",
-          "orderAria": "View order {code}"
+          "orderAria": "View order {code}",
+          "vehicleState": "{vehicle} · {state}",
+          "pickupLine": "<code></code> · Pickup",
+          "deliveryLine": "<code></code> · Delivery"
         },
-        "noZone": "unknown zone"
+        "noZone": "unknown zone",
+        "cluster": "{count, plural, one {# driver} other {# drivers}} here: {first}, {second}, {third} and {more, plural, one {# other} other {# others}}",
+        "clusterTitle": "{count, plural, one {# driver} other {# drivers}} at the same place",
+        "clusterClose": "Close the list",
+        "nameVehicle": "<driver></driver> <muted>· {vehicle}</muted>"
       }
     },
     "drivers": {

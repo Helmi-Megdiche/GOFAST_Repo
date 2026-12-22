@@ -2601,12 +2601,17 @@
           "close": "Fermer",
           "noRide": "Aucune course en cours.",
           "rides": "Courses en cours",
-          "pickupKind": "Collecte",
-          "deliveryKind": "Livraison",
           "order": "Voir la commande",
-          "orderAria": "Voir la commande {code}"
+          "orderAria": "Voir la commande {code}",
+          "vehicleState": "{vehicle} · {state}",
+          "pickupLine": "<code></code> · Collecte",
+          "deliveryLine": "<code></code> · Livraison"
         },
-        "noZone": "zone inconnue"
+        "noZone": "zone inconnue",
+        "cluster": "{count, plural, one {# livreur} other {# livreurs}} ici : {first}, {second}, {third} et {more, plural, one {# autre} other {# autres}}",
+        "clusterTitle": "{count, plural, one {# livreur} other {# livreurs}} au même endroit",
+        "clusterClose": "Fermer la liste",
+        "nameVehicle": "<driver></driver> <muted>· {vehicle}</muted>"
       }
     },
     "drivers": {

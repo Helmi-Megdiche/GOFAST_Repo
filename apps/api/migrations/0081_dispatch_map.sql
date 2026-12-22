@@ -25,13 +25,15 @@ create policy order_writer_select_on_duty on core.driver_positions for select to
                   where d.driver_id = driver_positions.driver_id and d.on_duty and driver_positions.occurred_at >= d.since));
 create index driver_positions_latest on core.driver_positions (driver_id, occurred_at desc);
 
--- The latest known position of a driver, whatever the source. No row: none since he went on duty.
+-- The latest known position of a driver, whatever the source. No row: none since he went on duty. The start of the duty is in the query as
+-- well as in the policy: it bounds the read of the index, (a value known before the scan) which would else walk the 90 days of a driver who has not sent a point yet.
 create function core.driver_last_position(p_driver uuid)
   returns table (lat double precision, lng double precision, accuracy_m double precision, taken_at timestamptz, source text)
   language sql stable security definer set search_path = pg_catalog, core, pg_temp as $$
   select public.ST_Y(p.location), public.ST_X(p.location), p.accuracy_m, least(p.occurred_at, p.received_at), 'phone'
     from core.driver_positions p
    where p.driver_id = p_driver
+     and p.occurred_at >= (select d.since from core.driver_duty d where d.driver_id = p_driver and d.on_duty)
    order by p.occurred_at desc
    limit 1
 $$;

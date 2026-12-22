@@ -2601,12 +2601,17 @@
           "close": "إغلاق",
           "noRide": "لا توجد مهمة جارية.",
           "rides": "المهام الجارية",
-          "pickupKind": "استلام",
-          "deliveryKind": "تسليم",
           "order": "عرض الطلب",
-          "orderAria": "عرض الطلب {code}"
+          "orderAria": "عرض الطلب {code}",
+          "vehicleState": "{vehicle} · {state}",
+          "pickupLine": "<code></code> · استلام",
+          "deliveryLine": "<code></code> · تسليم"
         },
-        "noZone": "منطقة غير معروفة"
+        "noZone": "منطقة غير معروفة",
+        "cluster": "السائقون هنا ({count, plural, zero {#} one {#} two {#} few {#} many {#} other {#}}): {first}، {second}، {third}، و{more, plural, zero {# غيرهم} one {سائق آخر} two {سائقان آخران} few {# آخرين} many {# آخرًا} other {# آخرين}}",
+        "clusterTitle": "السائقون في المكان نفسه: {count, plural, zero {#} one {#} two {#} few {#} many {#} other {#}}",
+        "clusterClose": "إغلاق القائمة",
+        "nameVehicle": "<driver></driver> <muted>· {vehicle}</muted>"
       }
     },
     "drivers": {

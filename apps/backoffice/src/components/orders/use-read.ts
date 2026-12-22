@@ -54,12 +54,26 @@ export function useRead<T extends { status: string }>(
     if (live?.length) debounce.current?.call();
   });
 
+  // What the answers belong to: a new object for each client, key and round, none once unmounted. A quiet read keeps it, so it does not
+  // cancel the read in flight: with answers slower than the events the screen would never update.
+  const scope = useRef<object | null>(null);
   useEffect(() => {
-    let live = true;
+    scope.current = {};
+    return () => {
+      scope.current = null;
+    };
+  }, [client, key, round]);
+  // The reads are numbered: an older answer never replaces a newer one.
+  const asked = useRef(0);
+  const applied = useRef({ read: 0, at: "", ok: false });
+
+  useEffect(() => {
+    const mine = scope.current;
+    const read = ++asked.current;
     const isQuiet = quiet.current;
     quiet.current = false;
     void load(client).then((answer) => {
-      if (!live) return;
+      if (scope.current !== mine || read < applied.current.read) return;
       let shown = answer;
       if (answer.status === "unauthorized") {
         if (!askedFor.has(key)) {
@@ -70,15 +84,11 @@ export function useRead<T extends { status: string }>(
         shown = { status: "unavailable" } as T;
       } else askedFor.delete(key);
       const at = `${key}#${round}`;
-      setDone((prev) =>
-        isQuiet && shown.status !== "ok" && prev?.key === at && prev.answer.status === "ok"
-          ? prev
-          : { key: at, answer: shown },
-      );
+      const ok = shown.status === "ok";
+      if (isQuiet && !ok && applied.current.at === at && applied.current.ok) return;
+      applied.current = { read, at, ok };
+      setDone({ key: at, answer: shown });
     });
-    return () => {
-      live = false;
-    };
     // `load` is rebuilt by the caller on each render; `key` says when the read really changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [client, key, round, tick, reloadSession]);

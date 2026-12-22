@@ -8,8 +8,8 @@ import type { MapData } from "./use-map-data";
 export type MarkerState = MapDriver["state"] | "lost";
 export const MARKER_STATES: readonly MarkerState[] = ["onRun", "free", "offered", "lost"];
 
-// Each state differs by its shape or ring as well as its colour: full disc (on a run), open ring (free), square (offer waiting), dashed
-// ring (position lost). No position at all: a plain grey disc, only in the list.
+// Each state differs by its shape or ring as well as its colour: full disc (on a run), open ring (free), square (offer waiting). A lost
+// position keeps the shape of the state, muted, with a dashed ring. No position at all: a plain grey disc, only in the list.
 const LOOK: Record<MarkerState | "none", string> = {
   onRun: "rounded-full border-2 border-surface bg-inverse text-on-inverse",
   free: "rounded-full border-[3px] border-success bg-surface text-success",
@@ -18,14 +18,25 @@ const LOOK: Record<MarkerState | "none", string> = {
   none: "rounded-full border-2 border-fill bg-fill text-ink",
 };
 
+const LOST_LOOK: Record<MapDriver["state"], string> = {
+  onRun:
+    "rounded-full border-2 border-dashed border-muted bg-muted bg-clip-content p-0.5 text-surface",
+  free: "rounded-full border-[3px] border-dashed border-muted bg-surface text-muted",
+  offered:
+    "rounded-[5px] border-2 border-dashed border-muted bg-muted bg-clip-content p-0.5 text-surface",
+};
+
 export function MarkerDot({
   state,
+  lost,
   name,
   small,
   className,
 }: {
   state: MarkerState | "none";
   name?: string;
+  /** The position is lost: the state stays readable. */
+  lost?: boolean;
   /** The legend's size. */
   small?: boolean;
   className?: string;
@@ -34,10 +45,11 @@ export function MarkerDot({
     <span
       aria-hidden="true"
       data-state={state}
+      data-lost={lost ? "" : undefined}
       className={cn(
         "flex shrink-0 items-center justify-center text-xs leading-none font-bold",
         small ? "size-4" : "size-[30px]",
-        LOOK[state],
+        lost && state !== "none" && state !== "lost" ? LOST_LOOK[state] : LOOK[state],
         className,
       )}
     >
@@ -46,10 +58,8 @@ export function MarkerDot({
   );
 }
 
-export const stateOf = (driver: MapDriver, data: NonNullable<MapData["data"]>, now: number) =>
-  driver.position && isLost(driver.position, data.map, data.receivedAt, now)
-    ? "lost"
-    : driver.state;
+export const lostOf = (driver: MapDriver, data: NonNullable<MapData["data"]>, now: number) =>
+  driver.position !== null && isLost(driver.position, data.map, data.receivedAt, now);
 
 /** The words of a driver on the map: the name, the state and the age of the position. */
 export function useDriverWords(data: MapData["data"], now: number) {
@@ -85,8 +95,8 @@ export function useDriverWords(data: MapData["data"], now: number) {
   };
 
   const name = (driver: MapDriver) => driver.name || t("noName");
-  const state = (driver: MapDriver) =>
-    t(`states.${data ? stateOf(driver, data, now) : driver.state}`);
+  // A lost position is said by the age: the state stays the driver's own.
+  const state = (driver: MapDriver) => t(`states.${driver.state}`);
   return {
     name,
     state,

@@ -5,9 +5,11 @@ import { useTranslations } from "next-intl";
 import { Alert, Button, Card, Icon, Ltr, cn } from "@fastgo/ui";
 import {
   FIT_MIN_SPAN,
+  ZOOM_MIN_SPAN,
   ZOOM_STEP,
   boundsOf,
   clampView,
+  fitBesideControls,
   fitView,
   isInside,
   outlinePoints,
@@ -23,6 +25,7 @@ import {
 } from "@/lib/dispatch-map";
 import type { QueueItem } from "@/lib/dispatch";
 import { Loading } from "../../orders/read-states";
+import { ClusterList } from "./cluster-list";
 import { MARKER_STATES, MarkerDot } from "./marker";
 import { MarkerLayer, type Route } from "./marker-layer";
 import { SelectedDriver } from "./selected-driver";
@@ -97,7 +100,7 @@ export function MapCard({
   const bounds = boundsOf(all);
   const maxSpan = size ? (fitView(all, size)?.span ?? FIT_MIN_SPAN) * 2 : FIT_MIN_SPAN;
   const everything = () =>
-    size ? fitView(livePoints.length ? livePoints : zonePoints, size) : null;
+    size ? fitBesideControls(livePoints.length ? livePoints : zonePoints, size) : null;
 
   // The first fit is kept: a new position must not move the view under the dispatcher's eyes.
   const first = view === null && data && (livePoints.length || zones || map.zonesFailed);
@@ -163,12 +166,69 @@ export function MapCard({
       (p): p is XY => p !== null,
     );
     const off = ends.some((p) => !isInside(toPixel(p, current, size), size));
-    const next = off ? fitView([...livePoints, ...ends], size) : null;
+    const next = off ? fitBesideControls([...livePoints, ...ends], size) : null;
     if (next) {
       setGlide(false);
       setView(next);
     }
   }
+
+  // The cluster opened on the map: its members, listed under it. A change of the selected order closes it.
+  const orderId = order?.order_id ?? null;
+  const [opened, setOpened] = useState<{ ids: string[]; order: string | null } | null>(null);
+  if (opened && opened.order !== orderId) setOpened(null);
+  const members = opened
+    ? (data?.map.drivers.filter((d) => opened.ids.includes(d.driver_id)) ?? [])
+    : [];
+  const card = useRef<HTMLDivElement>(null);
+  // Where the focus goes once the screen is drawn again: the control that had it is gone.
+  const [refocus, setRefocus] = useState<{ to: string[] } | null>(null);
+  useEffect(() => {
+    if (!refocus) return;
+    const found = refocus.to
+      .map((selector) => document.querySelector<HTMLElement>(selector))
+      .find((el) => el !== null);
+    (found ?? box.current)?.focus();
+  }, [refocus]);
+  const openCluster = (ids: string[]) => {
+    if (!data || !size) return;
+    onSelect(null);
+    setOpened({ ids, order: orderId });
+    const next = fitView(
+      data.map.drivers.flatMap((d) =>
+        ids.includes(d.driver_id) && d.position ? [project(d.position)] : [],
+      ),
+      size,
+      ZOOM_MIN_SPAN,
+    );
+    if (next) {
+      setGlide(false);
+      setView((from) =>
+        clampView({ ...next, span: Math.min(next.span, from?.span ?? next.span) }, bounds, maxSpan),
+      );
+    }
+    setRefocus({ to: ["[data-cluster-member]"] });
+  };
+  const closeDriver = (id: string) => {
+    onSelect(null);
+    setRefocus({ to: [`button[data-driver="${id}"]`, `[data-driver-row="${id}"]`] });
+  };
+  const closeCluster = () => {
+    const id = members[0]?.driver_id;
+    setOpened(null);
+    setRefocus({ to: id ? [`button[data-cluster="${id}"]`, `[data-driver-row="${id}"]`] : [] });
+  };
+
+  // One finger pans the map only once it was tapped or focused: before that a swipe scrolls the page.
+  const [armed, setArmed] = useState(false);
+  useEffect(() => {
+    if (!armed) return;
+    const outside = (e: PointerEvent) => {
+      if (!card.current?.contains(e.target as Node)) setArmed(false);
+    };
+    document.addEventListener("pointerdown", outside, true);
+    return () => document.removeEventListener("pointerdown", outside, true);
+  }, [armed]);
 
   // The wheel zooms only with Ctrl (a pinch on a trackpad does the same): a plain wheel always scrolls the page.
   const wheel = useRef(zoom);
@@ -224,7 +284,16 @@ export function MapCard({
         </div>
       ) : (
         <>
-          <div dir="ltr" className="relative">
+          <div
+            ref={card}
+            dir="ltr"
+            className="relative"
+            onFocus={() => setArmed(true)}
+            onClick={() => setArmed(true)}
+            onBlur={(e) => {
+              if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) setArmed(false);
+            }}
+          >
             {/* The drawing takes the keyboard (arrows, plus, minus); the buttons over it do the same by pointer. */}
             <div
               ref={box}
@@ -238,7 +307,10 @@ export function MapCard({
                   ? `${current.x.toFixed(1)} ${current.y.toFixed(1)} ${current.span.toFixed(1)}`
                   : undefined
               }
-              className="relative h-[340px] cursor-grab touch-pan-y overflow-hidden bg-map select-none focus-visible:-outline-offset-2 active:cursor-grabbing sm:h-[420px] lg:h-[460px]"
+              className={cn(
+                "relative h-[340px] cursor-grab overflow-hidden bg-map select-none focus-visible:-outline-offset-2 active:cursor-grabbing sm:h-[420px] lg:h-[460px]",
+                armed ? "touch-none" : "touch-pan-y",
+              )}
               onKeyDown={(e) => {
                 const arrow = ARROWS[e.key];
                 if (arrow && size) {
@@ -254,6 +326,7 @@ export function MapCard({
               }}
               onPointerDown={(e) => {
                 if (e.button !== 0 || (e.target as Element).closest("button")) return;
+                if (e.pointerType === "touch" && !armed) return;
                 drag.current = { x: e.clientX, y: e.clientY };
                 e.currentTarget.setPointerCapture(e.pointerId);
               }}
@@ -268,7 +341,8 @@ export function MapCard({
               // A marker reached by Tab outside the box would scroll it: the box never scrolls, the view does.
               onScroll={(e) => e.currentTarget.scrollTo(0, 0)}
               onFocus={(e) => {
-                const id = (e.target as HTMLElement).dataset.driver;
+                const { driver: marker, cluster } = (e.target as HTMLElement).dataset;
+                const id = marker ?? cluster;
                 const driver = data.map.drivers.find((d) => d.driver_id === id);
                 if (!driver?.position || !current || !size) return;
                 const p = project(driver.position);
@@ -300,6 +374,7 @@ export function MapCard({
                     selected={chosen?.driver_id ?? null}
                     glide={glide}
                     onSelect={onSelect}
+                    onCluster={openCluster}
                   />
                 </>
               ) : null}
@@ -332,7 +407,17 @@ export function MapCard({
               rides={chosenRides}
               data={data}
               now={now}
-              onClose={() => onSelect(null)}
+              onClose={() => closeDriver(chosen.driver_id)}
+            />
+          ) : null}
+          {members.length ? (
+            <ClusterList
+              drivers={members}
+              data={data}
+              now={now}
+              selected={chosen?.driver_id ?? null}
+              onSelect={onSelect}
+              onClose={closeCluster}
             />
           ) : null}
           <Legend />

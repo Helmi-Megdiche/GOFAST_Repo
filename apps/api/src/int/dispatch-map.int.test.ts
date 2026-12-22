@@ -277,6 +277,41 @@ describe("BOR1 BO-02 the drivers of the map", () => {
     expect(await seen()).toBe(0);
   });
 
+  it("a driver who has just gone on duty costs no walk through his 90 days of points", async () => {
+    const d = await driver(-1);
+    await q(
+      `insert into core.driver_positions (driver_id, event_id, occurred_at, received_at, location, accuracy_m)
+       select $1, gen_random_uuid(), t, t, public.ST_SetSRID(public.ST_MakePoint(10.1, 36.8), 4326), 10
+         from generate_series($2::timestamptz - interval '20 days', $2::timestamptz - interval '1 hour', interval '2 minutes') t`,
+      [d.id, at(0)],
+    );
+    await q("analyze core.driver_positions");
+    expect((await readMap()).drivers[0].position).toBeNull();
+    await q("begin");
+    try {
+      // The body of core.driver_last_position, as its owner: the index condition carries the start of the duty, so no old point is read.
+      const { body } = await one(
+        "select prosrc as body from pg_proc where proname = 'driver_last_position'",
+      );
+      await q("set local role fastgo_order_writer");
+      await q("set local enable_seqscan = off");
+      await q("set local search_path = pg_catalog, core");
+      const plan = (
+        await q(
+          `explain (analyze, format json) ${(body as string).replaceAll("p_driver", `'${d.id}'::uuid`)}`,
+        )
+      ).rows[0]["QUERY PLAN"];
+      const removed: number[] = [];
+      JSON.stringify(plan, (key, value) => {
+        if (key.startsWith("Rows Removed by")) removed.push(value as number);
+        return value;
+      });
+      expect(removed.reduce((a, b) => a + b, 0)).toBeLessThan(10);
+    } finally {
+      await q("rollback");
+    }
+  });
+
   it("the state follows the missions: offered, on a run, free again", async () => {
     const d = await driver();
     const m = await mission(d.id, "proposed");

@@ -4,7 +4,7 @@ import { useTranslations } from "next-intl";
 import { Card, cn } from "@fastgo/ui";
 import { Name } from "../../format";
 import { Loading } from "../../orders/read-states";
-import { MarkerDot, stateOf, useDriverWords } from "./marker";
+import { MarkerDot, lostOf, useDriverWords } from "./marker";
 import type { MapData } from "./use-map-data";
 
 /** The drivers on duty, under the map: its text alternative, and the only place of a driver with no position yet. No phone (DR19). */
@@ -34,11 +34,11 @@ export function OnDutyList({
         <Card flush>
           <ul aria-label={t("onDutyTitle")}>
             {data.map.drivers.map((driver) => {
-              const state = driver.position ? stateOf(driver, data, now) : "none";
               return (
                 <li key={driver.driver_id} className="border-b border-row-line last:border-b-0">
                   <button
                     type="button"
+                    data-driver-row={driver.driver_id}
                     aria-pressed={selected === driver.driver_id}
                     onClick={() => onSelect(driver.driver_id)}
                     className={cn(
@@ -46,16 +46,24 @@ export function OnDutyList({
                       selected === driver.driver_id && "bg-orange-light",
                     )}
                   >
-                    <MarkerDot state={state} name={driver.name} />
+                    <MarkerDot
+                      state={driver.position ? driver.state : "none"}
+                      lost={lostOf(driver, data, now)}
+                      name={driver.name}
+                    />
                     <span className="flex min-w-0 flex-1 flex-col">
                       <span className="font-semibold">
-                        <Name>{words.name(driver)}</Name>
                         {driver.vehicle_kind ? (
-                          <span className="font-normal text-muted">
-                            {" "}
-                            · {vehicles(driver.vehicle_kind)}
-                          </span>
-                        ) : null}
+                          t.rich("nameVehicle", {
+                            driver: () => <Name>{words.name(driver)}</Name>,
+                            muted: (chunks) => (
+                              <span className="font-normal text-muted">{chunks}</span>
+                            ),
+                            vehicle: vehicles(driver.vehicle_kind),
+                          })
+                        ) : (
+                          <Name>{words.name(driver)}</Name>
+                        )}
                       </span>
                       <span className="text-muted">{words.age(driver)}</span>
                     </span>
