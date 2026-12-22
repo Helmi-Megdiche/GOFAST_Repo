@@ -100,7 +100,7 @@ export const pricingSettings = core.table("pricing_settings", {
   rainActive: boolean("rain_active").notNull().default(false),
   rainSurchargeMillimes: millimes("rain_surcharge_millimes"),
   rainCeilingMillimes: millimes("rain_ceiling_millimes"),
-  /** ADM4 (0090, R207): the night and high-demand surcharges, null until GOFAST gives them; a surcharge is never on while a value is missing. */
+  /** ADM4 (0092, R207): the night and high-demand surcharges, null until GOFAST gives them; a surcharge is never on while a value is missing. */
   nightActive: boolean("night_active").notNull().default(false),
   nightSurchargeMillimes: millimes("night_surcharge_millimes"),
   nightCeilingMillimes: millimes("night_ceiling_millimes"),
@@ -163,9 +163,9 @@ export const quotes = core.table("quotes", {
   taxBasis: text("tax_basis"),
   amountHtMillimes: millimes("amount_ht_millimes"),
   amountTtcMillimes: millimes("amount_ttc_millimes"),
-  /** R207: the surcharges of the price by name, amount and ceiling (0090). */
+  /** R207: the surcharges of the price by name, amount and ceiling (0092). */
   surcharges: jsonb("surcharges").notNull().default([]),
-  /** R207: the pickup slot start the night surcharge was decided for (0090); null: none was given. */
+  /** R207: the pickup slot start the night surcharge was decided for (0092); null: none was given. */
   pickupStartAt: timestamp("pickup_start_at", { withTimezone: true }),
   priceListValidFrom: timestamp("price_list_valid_from", { withTimezone: true }).notNull(),
   quotedAt: timestamp("quoted_at", { withTimezone: true }).notNull(),
@@ -294,7 +294,7 @@ export const orders = core.table("orders", {
   priceListValidFrom: tstz("price_list_valid_from"),
   /** ADM2 (0083, R206): the grid the order was priced on; set at its creation, never changed. -> price_lists. */
   priceListId: uuid("price_list_id"),
-  /** ADM4 (0090, R207): the surcharges of the order by name, written at creation and by core.edit_order. */
+  /** ADM4 (0092, R207): the surcharges of the order by name, written at creation and by core.edit_order. */
   surcharges: jsonb("surcharges").notNull().default([]),
   departureZoneId: uuid("departure_zone_id").references(() => zones.id),
   arrivalZoneId: uuid("arrival_zone_id").references(() => zones.id),

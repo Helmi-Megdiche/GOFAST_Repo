@@ -27,6 +27,7 @@ export function SurchargeNotice({ surcharges }: { surcharges: readonly AppliedSu
           })}
         </span>
       ))}
+      <span className="block">{t("surchargeWhy")}</span>
     </Alert>
   );
 }

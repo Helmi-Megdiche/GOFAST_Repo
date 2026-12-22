@@ -181,7 +181,7 @@ const SETTINGS = new Set([
 
 /**
  * ADM4 (CMD-04, R207, DR14, DR15): the surcharges, a setting of the platform and of nobody. The contract roles say who may call; the definer of
- * 0090 reads the stored role for the switch.
+ * 0092 reads the stored role for the switch.
  */
 const SURCHARGES = new Set(["listSurcharges", "updateSurcharge"]);
 

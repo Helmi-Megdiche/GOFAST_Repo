@@ -995,7 +995,8 @@
         "scheduled": "Choose your time slot"
       },
       "slot": "Delivery time slot",
-      "surcharge": "{name} surcharge of <amount></amount> included, capped at <ceiling></ceiling>. It is shown now so the price does not change at the end.",
+      "surcharge": "{name} surcharge of <amount></amount> included, capped at <ceiling></ceiling>.",
+      "surchargeWhy": "We show this now so the price does not change at the end.",
       "submit": "Review my order",
       "pricing": "Calculating the price…",
       "unavailable": "Not available yet for these addresses.",

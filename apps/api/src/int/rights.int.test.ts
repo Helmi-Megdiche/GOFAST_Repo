@@ -136,7 +136,7 @@ const EXPECTED: Record<string, Expect> = {
         "sender_name",
         "sender_phone",
         "service",
-        "surcharges", // ADM4 (0090): the surcharges by name
+        "surcharges", // ADM4 (0092): the surcharges by name
         "terms_accepted_at",
         "total_millimes",
         "tracking_number",
@@ -887,7 +887,7 @@ const ORDER_WRITER: Record<string, Rights> = {
         "pickup_address_id", // GH-290 (0044): the zone of the pickup address when the order has none of its own
         "pickup_slot_end",
         "pickup_slot_start",
-        "price_list_valid_from", // ADM4 (0090): the edit writes it back when only the night moved
+        "price_list_valid_from", // ADM4 (0092): the edit writes it back when only the night moved
         "recipient_id",
         "recipient_locale",
         "return_fee_millimes", // INV4 (0069): hand_back_parcel charges the fee the order announced
@@ -925,7 +925,7 @@ const ORDER_WRITER: Record<string, Rights> = {
         "sender_name",
         "service",
         "status",
-        "surcharges", // ADM4 (0090)
+        "surcharges", // ADM4 (0092)
         "total_millimes",
       ],
     },
@@ -1261,7 +1261,7 @@ const SETTING_COLUMNS = [
   "promise_express_hours",
   "promise_standard_days",
   "proof_distance_alert_m",
-  // ADM4 (0090): the values of the surcharges (request and approval) and their switches (`core.switch_surcharge`).
+  // ADM4 (0092): the values of the surcharges (request and approval) and their switches (`core.switch_surcharge`).
   "demand_active",
   "demand_ceiling_millimes",
   "demand_surcharge_millimes",

@@ -995,7 +995,8 @@
         "scheduled": "Choisissez votre créneau"
       },
       "slot": "Créneau de livraison",
-      "surcharge": "Majoration {name} de <amount></amount> incluse, plafonnée à <ceiling></ceiling>. Elle est affichée pour que le prix ne change pas à la fin.",
+      "surcharge": "Majoration {name} de <amount></amount> incluse, plafonnée à <ceiling></ceiling>.",
+      "surchargeWhy": "Nous l’affichons maintenant pour que le prix ne change pas à la fin.",
       "submit": "Vérifier ma commande",
       "pricing": "Calcul du prix…",
       "unavailable": "Pas encore disponible pour ces adresses.",

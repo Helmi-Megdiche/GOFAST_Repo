@@ -995,7 +995,8 @@
         "scheduled": "اختر موعدك"
       },
       "slot": "موعد التسليم",
-      "surcharge": "رسوم إضافية ({name}) بقيمة <amount></amount> مشمولة، بحد أقصى <ceiling></ceiling>. نعرضها الآن حتى لا يتغير السعر في النهاية.",
+      "surcharge": "رسوم إضافية ({name}) بقيمة <amount></amount> مشمولة، بحد أقصى <ceiling></ceiling>.",
+      "surchargeWhy": "نعرضها الآن حتى لا يتغير السعر في النهاية.",
       "submit": "مراجعة طلبي",
       "pricing": "جارٍ حساب السعر…",
       "unavailable": "غير متاح بعد لهذين العنوانين.",

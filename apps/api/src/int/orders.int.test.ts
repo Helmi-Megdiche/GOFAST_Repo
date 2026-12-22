@@ -442,7 +442,7 @@ describe("definer functions", () => {
       "staff_totp_use",
       "staff_user_rows", // ADM5 (0089): owned by fastgo_staff_auth, called by the app
       "store_image_proofs", // GH-230 (0050): internal, owned by fastgo_driver_writer
-      "switch_surcharge", // ADM4 (0090): the switch of a surcharge, owned by fastgo_invoice_writer
+      "switch_surcharge", // ADM4 (0092): the switch of a surcharge, owned by fastgo_invoice_writer
       "team_actor",
       "team_close_lock",
       "team_members",
@@ -560,7 +560,7 @@ describe("definer functions", () => {
           "approve_contract",
           "approve_price_list", // ADM2 (0083): the same owner, the app calls the three
           "create_price_list",
-          "switch_surcharge", // ADM4 (0090): the same owner, called by the app
+          "switch_surcharge", // ADM4 (0092): the same owner, called by the app
           "price_grid_at",
           "price_grid_of_order",
           "promised_at", // ADM3 (0086): a definer since it reads the setting changes; still no grant to readonly or worker
@@ -1073,7 +1073,7 @@ describe("RV-21: protected columns", () => {
       ["price_list_valid_from", "now()", false],
       // ADM2 (0083): the grid of the order, written once at creation.
       ["price_list_id", "null::uuid", false],
-      // ADM4 (0090): the surcharges by name, written at creation and by core.edit_order.
+      // ADM4 (0092): the surcharges by name, written at creation and by core.edit_order.
       ["surcharges", "'[]'::jsonb", false],
       ["departure_zone_id", "null::uuid", false],
       ["arrival_zone_id", "null::uuid", false],

@@ -58,7 +58,8 @@ describe("T38 ADM4: a retry after a crash keeps the surcharges its first orders 
       port: {
         sender: async () => ({ active: true, phone: "+21620999000", companyName: "Test" }),
         credit: async () => null,
-        surchargesOfOrders: async () => [NIGHT],
+        surchargesOfOrders: async (_a: unknown, ids: string[], at: string) =>
+          ids.join() === "o1" && at === start ? [NIGHT] : null,
         record: async (_a: unknown, report: { surcharges: unknown }) => {
           recorded = report.surcharges;
         },

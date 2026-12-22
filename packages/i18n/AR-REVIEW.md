@@ -3212,7 +3212,8 @@ native-speaker review before release (CLAUDE.md).
 | `order.service.retry` | أعد المحاولة | Réessayer | [ ] |
 | `order.service.slot` | موعد التسليم | Créneau de livraison | [ ] |
 | `order.service.submit` | مراجعة طلبي | Vérifier ma commande | [ ] |
-| `order.service.surcharge` | رسوم إضافية ({name}) بقيمة <amount></amount> مشمولة، بحد أقصى <ceiling></ceiling>. نعرضها الآن حتى لا يتغير السعر في النهاية. | Majoration {name} de <amount></amount> incluse, plafonnée à <ceiling></ceiling>. Elle est affichée pour que le prix ne change pas à la fin. | [ ] |
+| `order.service.surcharge` | رسوم إضافية ({name}) بقيمة <amount></amount> مشمولة، بحد أقصى <ceiling></ceiling>. | Majoration {name} de <amount></amount> incluse, plafonnée à <ceiling></ceiling>. | [ ] |
+| `order.service.surchargeWhy` | نعرضها الآن حتى لا يتغير السعر في النهاية. | Nous l’affichons maintenant pour que le prix ne change pas à la fin. | [ ] |
 | `order.service.title` | متى يجب أن يصل؟ | Quand doit-il arriver ? | [ ] |
 | `order.service.unavailable` | غير متاح بعد لهذين العنوانين. | Pas encore disponible pour ces adresses. | [ ] |
 | `order.service.unavailablePackaging` | لا يوجد سعر بعد مع تغليف GOFAST. | Pas encore de prix avec l'emballage GOFAST. | [ ] |
