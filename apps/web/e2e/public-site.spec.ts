@@ -606,6 +606,7 @@ const NOINDEX_URLS = [
   "/fr/google-telephone",
   "/fr/compte",
   "/fr/pro",
+  "/fr/pro/etiquettes",
 ];
 
 for (const url of NOINDEX_URLS) {

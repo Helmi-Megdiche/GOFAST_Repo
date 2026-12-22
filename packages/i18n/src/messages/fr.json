@@ -170,6 +170,10 @@
       "proTeam": {
         "title": "Équipe | GOFAST",
         "description": "Les personnes de votre entreprise chez GOFAST."
+      },
+      "proLabels": {
+        "title": "Étiquettes | GOFAST",
+        "description": "Imprimez les étiquettes de vos colis à enlever."
       }
     },
     "cityPage": {
@@ -1435,7 +1439,8 @@
       "statements": "Relevés",
       "company": "Entreprise",
       "points": "Points d'enlèvement",
-      "team": "Équipe"
+      "team": "Équipe",
+      "labels": "Étiquettes"
     },
     "home": {
       "title": "Mon compte",
@@ -3960,7 +3965,12 @@
       "invoice": "Facture corrigée",
       "invoiceDate": "Date de la facture"
     },
-    "noReference": "Sans référence"
+    "noReference": "Sans référence",
+    "label": {
+      "title": "Étiquettes",
+      "recipient": "Destinataire",
+      "parcel": "Colis {index} / {total}"
+    }
   },
   "pickupPoints": {
     "title": "Points d'enlèvement",
@@ -4052,6 +4062,39 @@
       "text": "<name></name> ne pourra plus agir pour l'entreprise. Les commandes passées restent à l'entreprise.",
       "confirm": "Oui, retirer",
       "keep": "Non, garder"
+    }
+  },
+  "parcelLabels": {
+    "title": "Imprimer les étiquettes",
+    "loading": "Chargement de vos colis…",
+    "toLabel": "{count, plural, one {# colis à étiqueter} other {# colis à étiqueter}}",
+    "selectAll": "Tout sélectionner",
+    "clearAll": "Tout désélectionner",
+    "listLabel": "Commandes à étiqueter",
+    "parcels": "{count, plural, one {# colis} other {# colis}}",
+    "cap": "{max} commandes au maximum par impression.",
+    "format": "Format",
+    "formatValue": "A6 (PDF)",
+    "print": "{count, plural, =0 {Imprimer les étiquettes} one {Imprimer # étiquette} other {Imprimer # étiquettes}}",
+    "preparing": "Préparation du PDF…",
+    "ready": "Votre PDF est prêt. Ouvrez-le, puis imprimez-le.",
+    "open": "Ouvrir le PDF",
+    "nothingToLabel": "Ces colis ont déjà été enlevés. La liste a été mise à jour.",
+    "changed": "La liste a changé. Elle a été mise à jour : vérifiez votre sélection.",
+    "printFailed": "Impossible de préparer le PDF. Réessayez dans un instant.",
+    "retry": "Réessayer",
+    "emptyTitle": "Aucun colis à étiqueter",
+    "emptyText": "Les étiquettes concernent les commandes pas encore enlevées.",
+    "order": "Commander une livraison",
+    "error": {
+      "title": "Impossible de charger vos colis.",
+      "retry": "Réessayer"
+    },
+    "preview": {
+      "title": "Aperçu",
+      "recipient": "Destinataire",
+      "barcode": "Code-barres {code}",
+      "none": "Sélectionnez une commande pour voir son étiquette."
     }
   }
 }

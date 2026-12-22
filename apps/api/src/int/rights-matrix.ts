@@ -484,6 +484,8 @@ export const NO_SESSION_ROLES: Record<string, string[]> = {
  * its PR adds a row (or a line here).
  */
 export const NO_ROW: Record<string, string> = {
+  getParcelLabels:
+    "MER8 (PRO-06): a merchant prints the labels of its own company's parcels; no DR or EX row names it; the roles are called in parcel-labels.int.test.ts",
   getHealth: "health probe, public, no data",
   createSession: "sign-in of a customer (R101); the rights of sessions are in auth.int.test.ts",
   createGoogleSession:

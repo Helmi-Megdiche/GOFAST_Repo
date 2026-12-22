@@ -149,6 +149,11 @@ const CONTRACTS = new Set([
 const IMPORTS = new Set(["createOrderImport", "getOrderImport"]);
 
 /**
+ * MER8 (PRO-06): the parcel labels. A merchant only; the RLS of the orders and the company in the read keep it to their own, 404 for any other.
+ */
+const LABELS = new Set(["getParcelLabels"]);
+
+/**
  * MER4 (FIN-08, EX11, DR30): the weekly COD payouts. The contract roles say who may call; the check is the RLS of 0075 (a merchant sees its own
  * company's) and, to prepare or transfer, the definers, which read the stored accountant. The balance (MER9) is a definer of 0077 that
  * reads the stored role.
@@ -271,6 +276,7 @@ export class AuthOwners extends OwnerCheck {
       PAYMENTS.has(id) ||
       CONTRACTS.has(id) ||
       IMPORTS.has(id) ||
+      LABELS.has(id) ||
       COD_PAYOUTS.has(id) ||
       MISSIONS.has(id) ||
       PHOTOS.has(id) ||

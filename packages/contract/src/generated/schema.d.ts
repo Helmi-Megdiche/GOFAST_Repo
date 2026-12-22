@@ -53,7 +53,7 @@ export interface paths {
         };
         /**
          * Read the audit log
-         * @description ADM1 (R805, DR35). The sensitive actions, newest first, for Direction and Admin. The log cannot be changed: this route only reads, and no route writes, edits or deletes an entry by hand. Each entry carries `intact`, which is false when its content no longer matches the fingerprint taken when it was written. Cursor pagination, by time then id.
+         * @description ADM1 (R805, DR35). The sensitive actions, newest first, for Direction and Admin. The log cannot be changed: this route only reads, and no route writes, edits or deletes an entry by hand. Each entry carries `intact`, which is false when its content no longer matches its fingerprint. Cursor pagination, by time then id.
          */
         get: operations["listAuditEvents"];
         put?: never;
@@ -73,7 +73,7 @@ export interface paths {
         };
         /**
          * Check the whole audit log
-         * @description ADM1 (R805, T49, DR35). Recomputes the fingerprint of every entry and the chain that links them, and says whether a direct change in the database (an entry edited, removed or put in another order) shows. `head` is the last link of the chain: keep a copy outside the platform to prove later that the end of the log was not cut. The cahier asks for the fingerprint but names no route: the route is an addition and its roles are the row DR35.
+         * @description ADM1 (R805, T49, DR35). Recomputes the fingerprint of every entry and the chain that links them, and says whether a direct change in the database (an entry edited, removed or put in another order) shows. An entry removed before its link was made, within about a minute, does not. `head` is the last link of the chain: keep a copy outside the platform to prove later that the end of the log was not cut. The cahier asks for the fingerprint but names no route: the route is an addition and its roles are the row DR35.
          */
         get: operations["getAuditIntegrity"];
         put?: never;
@@ -277,9 +277,29 @@ export interface paths {
         };
         /**
          * Read one COD payout with its statement per parcel
-         * @description MER4 (PRO-04 "relevé", R707 "un relevé par colis", EX11, DR30). The payout, every parcel it pays and the overdue invoices it took. Same roles as `listCodPayouts`. PRO-04 "relevé téléchargeable": the client builds the file (PDF or CSV) from `lines` and `deductions`; a server-made file is the screens' slice (MER7) if one is needed. A merchant reads only its own company's: another company's, like an unknown id, answers 404 (EX11).
+         * @description MER4 (PRO-04 "relevé", R707 "un relevé par colis", EX11, DR30). The payout, every parcel it pays and the overdue invoices it took. Same roles as `listCodPayouts`. PRO-04 "relevé téléchargeable": `getCodPayoutPdf` (MER7). A merchant reads only its own company's: another company's, like an unknown id, answers 404 (EX11).
          */
         get: operations["getCodPayout"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/cod-payouts/{id}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download the statement of one COD payout as a PDF
+         * @description MER7 (PRO-04 "relevé téléchargeable", R707 "un relevé par colis", D10, EX11, DR30; screen P05). Same roles and scope as `getCodPayout`: another company's payout answers 404 like an unknown one (EX11). The file is made on each call from the stored payout, never stored: the company, the week, every parcel with its COD, fee and net, the overdue invoices taken, the totals and the transfer once recorded. The recipient's name is only in the merchant's file, never in the staff's (as `CodPayoutLine.recipient_name`). It is a statement, not an invoice (R708). The seller's legal mentions are visible placeholders until GOFAST gives them. `lang` picks the language of the labels (R901, French by default); Arabic is written right to left, numbers, amounts and codes left to right. PROVISIONAL (MER7, the cahier gives no layout): the layout of the invoice PDF, on as many pages as the parcels need; file name `cod-<payout_on>.pdf`.
+         */
+        get: operations["getCodPayoutPdf"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1085,6 +1105,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/me/merchant-dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The merchant space home (screen P01) and the COD figures of P04
+         * @description MER7 (PRO-04, PRO-05, EX11). The signed-in merchant's own company, read only: parcels in progress, the deliveries of the last 14 Tunis days, the delivery result and the reasons of the returns over the last 30 Tunis days, and the COD still on its way to the merchant. Every day is a day in Africa/Tunis and today is the last day of each span. The outstanding balance beside them on P01 is `getCreditBalance`, the payouts are `listCodPayouts`. A read, nothing is written or kept. The cahier names no route for this screen: the route is an addition. PROVISIONAL (MER7, cahier silent on what P01 counts): the definitions of the fields.
+         */
+        get: operations["getMerchantDashboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me/pickup-points": {
         parameters: {
             query?: never;
@@ -1362,7 +1402,7 @@ export interface paths {
         put?: never;
         /**
          * Import orders from a CSV or Excel file (PRO-02)
-         * @description MER5 (PRO-02, T08, EX08). A merchant sends one CSV or Excel (.xlsx) file, one order per line, with the pickup and the service shared by every line. Each line goes through the same checks and the same price as `createOrder` (R206: the grid in force the day the order is created; a contract's own grid is GES-01 and not built, so today it is the standard grid). The good lines pass and every refused line is explained, column by column (T08); one bad line never stops the others. The answer is the report (`OrderImport`), also read later with `getOrderImport`. With `dry_run` `true` nothing is created: every line is checked and priced, the report says which lines would pass (`valid`) and the estimated total (screen P03); the merchant then sends the file again, without `dry_run`, to create the orders. Limits (GOFAST answers of 6 Nov, "Import"): 10 MB (10 485 760 bytes) and 1 000 lines at most, header not counted, empty lines skipped. The file is read and never stored. Idempotent by key (R202): the same key with the same file and fields answers the first 201 again and creates nothing more; each created order also keeps its own scope, so no line is ever created twice. The dry run and the real send differ in `dry_run`, so the real send needs a new key (the same key answers 409 KEY_REUSED). Refusals of the whole file, with nothing written: 400 VALIDATION_FAILED on `file` with the reason `required`, `invalidType` (neither CSV nor xlsx, read from the content), `tooLarge`, `tooManyLines` (details `max`), `empty` (no data line) or `unreadable` (a broken xlsx, a CSV that is not UTF-8); on `columns.<name>` with the reason `required` for each required column missing from the header; and the usual 400 on the text fields. 422 RULE_REFUSED on `pickup_zone_id` `outOfZone` (not an active délégation), on `pickup_start_at` `slotInvalid` (a window that ends before it starts or is already over), on `payment_mode` `contractRequired` (payment `account` without an approved contract, R104) or `invoiceOverdue` (payment `account` while a monthly invoice of the company is unpaid after its `due_on`, R211), on `account` `phoneNotVerified` (the account's phone, the sender of every order, is not verified, R102: no SMS proof is taken by the import), and on `accepted_total_millimes` `quoteChanged` (RV-05: sent with the real send, it is not the `total_millimes` of the lines that pass; nothing is created, the merchant runs the dry run again). 429 TOO_MANY_ATTEMPTS when the merchant user sent too many imports (dry runs included) in the window, with `Retry-After` (a technical cap, provisional: 30 per hour per user); counted before the lines of the file are read. Credit (R211, MER3): with payment `account`, the lines are counted in file order against the credit left (`getCreditBalance` `available_millimes`); a line whose price would pass it is refused with the line error `order` `creditLimitExceeded`, in the dry run too, and the lines after it are still counted. Each created order is checked again when it is written. PROVISIONAL (MER5, cahier silent): the column names, the shared fields below, one parcel per line, the city matched to a délégation by its name, payments `account` and `cashPickup` only, services `express` and `standard` only, the sender is the merchant's company and the account's phone. The cahier's table names POST and GET /{id} only: there is no list of imports.
+         * @description MER5 (PRO-02, T08, EX08). A merchant sends one CSV or Excel (.xlsx) file, one order per line, with the pickup and the service shared by every line. Each line goes through the same checks and the same price as `createOrder` (R206: the grid in force the day the order is created; a contract's own grid is GES-01 and not built, so today it is the standard grid). The good lines pass and every refused line is explained, column by column (T08); one bad line never stops the others. The answer is the report (`OrderImport`), also read later with `getOrderImport`. With `dry_run` `true` nothing is created: every line is checked and priced, the report says which lines would pass (`valid`) and the estimated total (screen P03); the merchant then sends the file again, without `dry_run`, to create the orders. Limits (GOFAST answers of 6 Nov, "Import"): 10 MB (10 485 760 bytes) and 1 000 lines at most, header not counted, empty lines skipped. The file is read and never stored. Idempotent by key (R202): the same key with the same file and fields answers the first 201 again and creates nothing more; each created order also keeps its own scope, so no line is ever created twice. The dry run and the real send differ in `dry_run`, so the real send needs a new key (the same key answers 409 KEY_REUSED). Refusals of the whole file, with nothing written: 400 VALIDATION_FAILED on `file` with the reason `required`, `invalidType` (neither CSV nor xlsx, read from the content), `tooLarge`, `tooManyLines` (details `max`), `empty` (no data line) or `unreadable` (a broken xlsx, a CSV that is not UTF-8); on `columns.<name>` with the reason `required` for each required column missing from the header; and the usual 400 on the text fields. 422 RULE_REFUSED on `pickup_zone_id` `outOfZone` (not an active délégation), on `pickup_start_at` `slotInvalid` (a window that ends before it starts or is already over), on `payment_mode` `contractRequired` (payment `account` without an approved contract, R104) or `invoiceOverdue` (payment `account` while a monthly invoice of the company is unpaid after its `due_on`, R211), on `account` `phoneNotVerified` (the account's phone, the sender of every order, is not verified, R102: no SMS proof is taken by the import), and on `accepted_total_millimes` `quoteChanged` (RV-05: sent with the real send, it is not the `total_millimes` of the lines that pass; nothing is created, the merchant runs the dry run again). After a call that created orders and never answered (R202), the same key never gets one of these 422: the answer is the 201 report, with the orders that exist as `created` and every other line `refused` with the reason on `order` (for example `slotInvalid`, `quoteChanged`). So a 422 always means that no order of this file exists under this key. 429 TOO_MANY_ATTEMPTS when the merchant user sent too many imports (dry runs included) in the window, with `Retry-After` (a technical cap, provisional: 30 per hour per user); counted before the lines of the file are read. Credit (R211, MER3): with payment `account`, the lines are counted in file order against the credit left (`getCreditBalance` `available_millimes`); a line whose price would pass it is refused with the line error `order` `creditLimitExceeded`, in the dry run too, and the lines after it are still counted. Each created order is checked again when it is written. PROVISIONAL (MER5, cahier silent): the column names, the shared fields below, one parcel per line, the city matched to a délégation by its name, payments `account` and `cashPickup` only, services `express` and `standard` only, the sender is the merchant's company and the account's phone. The cahier's table names POST and GET /{id} only: there is no list of imports.
          */
         post: operations["createOrderImport"];
         delete?: never;
@@ -1437,7 +1477,7 @@ export interface paths {
         head?: never;
         /**
          * Change an order before pickup, with a new price
-         * @description BO-04 ("modification avant enlèvement avec recalcul du prix"), DR06 (Ops, Agt, Log, Adm). Only the fields sent change; the others keep their stored value. Editable while the order is `received` or `confirmed` (PROVISIONAL: a `pickup_failed` order goes back to `confirmed` with `rescheduleOrder` first, which owns the new pickup window of that case). The price: when a price input changes (`service.code`, `parcel.type`, `parcel.parcels`, `parcel.fragile`, `parcel.packaging`, `parcel.declared_value_millimes`, or the zone of an address), it is computed again from the whole order as it would be after the change, with the grid in force on the day the order was created (R206) and the settings of today, line by line (R204). When no price input changes, the stored lines and total stay as they are. Two steps on the same route: with `accepted_total_millimes: null` nothing is written and the answer (`applied: false`) shows the new price and the fields that would change; sent again with that total, the change is written (`applied: true`). Replay by state: while the order is editable, a body with a total that changes nothing answers 200 `applied: true` with `changed` empty and writes nothing (with a null total: `applied: false`, `changed` empty). What never changes here (PROVISIONAL, the cahier does not list the fields): the customer, the sender's phone (R102), the payment mode and the freight payer, the COD amounts (frozen at creation) and the number of parcels (their codes may be on labels already). The status does not change either: a `confirmed` order whose new address has no pin keeps its status and shows `address_unconfirmed: true`. When `service.code` changes away from `scheduled`, the stored delivery slot is cleared. A written change goes in the audit log (R805) with the names of the fields and both totals, never their values. A new recipient phone (R406, personal data): every link of the order sent before stops working (404, as an unknown link), the position the recipient shared is erased, and the recipient SMS of the creation goes to the new phone with a new link. `recipient.sms_locale` is the agent's choice of language (R903): it replaces the stored one, also a language the recipient picked on the link, and is listed in `changed` when it differs. Refusals, with nothing written: 409 STATE_CONFLICT on `status`, reason `notEditable` (any other status), or `missionOpen` (a pickup mission is proposed, accepted or arrived: Logistique, Opérations or Admin take it back first with `unassignMission`; PROVISIONAL); 422 RULE_REFUSED `quoteChanged` on `accepted_total_millimes` (not the total computed now), `outOfZone` or `addressUnconfirmed` on `sender.address` or `recipient.address` (R201), `slotInvalid` on `sender.slot` or `service.slot` (the rule of the slots of the create), `parcelCountChanged` on `parcel.parcels`, `tooHeavy` on `parcel.parcels.<i>.weight_g` (as the quote), and the cash ceiling reason of the create on `accepted_total_millimes` when the new price takes the cash of the order over the ceiling (`codAboveCeiling`).
+         * @description BO-04 ("modification avant enlèvement avec recalcul du prix"), DR06 (Ops, Agt, Log, Adm). Only the fields sent change; the others keep their stored value. Editable while the order is `received` or `confirmed` (PROVISIONAL: a `pickup_failed` order goes back to `confirmed` with `rescheduleOrder` first, which owns the new pickup window of that case). The price: when a price input changes (`service.code`, `parcel.type`, `parcel.parcels`, `parcel.fragile`, `parcel.packaging`, `parcel.declared_value_millimes`, or the zone of an address), it is computed again from the whole order as it would be after the change, with the grid in force on the day the order was created (R206) and the settings of today, line by line (R204). When no price input changes, the stored lines and total stay as they are. Two steps on the same route: with `accepted_total_millimes: null` nothing is written and the answer (`applied: false`) shows the new price and the fields that would change; sent again with that total, the change is written (`applied: true`). Replay by state: while the order is editable, a body with a total that changes nothing answers 200 `applied: true` with `changed` empty and writes nothing (with a null total: `applied: false`, `changed` empty). What never changes here (PROVISIONAL, the cahier does not list the fields): the customer, the sender's phone (R102), the payment mode and the freight payer, the COD amounts (frozen at creation) and the number of parcels (their codes may be on labels already). The status does not change either: a `confirmed` order whose new address has no pin keeps its status and shows `address_unconfirmed: true`. When `service.code` changes away from `scheduled`, the stored delivery slot is cleared. A written change goes in the audit log (R805) with the names of the fields and both totals, never their values. A new recipient phone (R406, personal data): every link of the order sent before stops working (404, as an unknown link), the position the recipient shared is erased, and the recipient SMS of the creation goes to the new phone with a new link. `recipient.sms_locale` is the agent's choice of language (R903): it replaces the stored one, also a language the recipient picked on the link, and is listed in `changed` when it differs. Refusals, with nothing written: 409 STATE_CONFLICT on `status`, reason `notEditable` (any other status), or `missionOpen` (a pickup mission is proposed, accepted or arrived: Logistique, Opérations or Admin take it back first with `unassignMission`; PROVISIONAL); 422 RULE_REFUSED `quoteChanged` on `accepted_total_millimes` (not the total computed now), `outOfZone` or `addressUnconfirmed` on `sender.address` or `recipient.address` (R201), `slotInvalid` on `sender.slot` or `service.slot` (the rule of the slots of the create), `parcelCountChanged` on `parcel.parcels`, `tooHeavy` on `parcel.parcels.<i>.weight_g` (as the quote), and the cash ceiling reason of the create on `accepted_total_millimes` when the new price takes the cash of the order over the ceiling (`codAboveCeiling`), and, for an order paid on `account` whose new total is higher, the reasons of the payment on account on `accepted_total_millimes` (R104, R211, MER3): the increase alone is checked, `contractRequired`, `invoiceOverdue` or `creditLimitExceeded` (the increase passes what is left of the limit), also with a null total. The answer does not depend on the staff role that edits. A change that does not raise the total is never refused for credit (PROVISIONAL, cahier silent on edits).
          */
         patch: operations["editOrder"];
         trace?: never;
@@ -1496,6 +1536,26 @@ export interface paths {
          * @description B2, DR10, R7. An order in `pickup_failed` goes back to `confirmed` with a new pickup window, and waits for a new assignment. The window is checked by the one rule of the slots (the same as when an order is created), with the delivery slot stored on the order and the server clock: it must end after it starts, not be over, and for a `scheduled` order start before its delivery slot ends. Replay by state: an order already `confirmed` with this window answers 200 again with no new event. Refusals, with nothing written: 422 RULE_REFUSED, reason `slotInvalid` on `slot`, or on `service.slot` when the stored delivery slot of a `scheduled` order is already over (the order needs a new delivery slot, which this route does not change: staff cancel instead); 409 STATE_CONFLICT, reason `staleFrom` (the order is not in `from`).
          */
         post: operations["rescheduleOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/parcel-labels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Print the parcel labels of one or more orders as a PDF
+         * @description MER8 (PRO-06 "Étiquettes A6 ou thermiques avec code-barres", screen P09). Addition to the cahier (its route table names no label route). One A6 page per parcel, for the merchant's own company: the recipient's name, the phone with its middle digits hidden as on P09, the address line, the landmark when there is one, the city, and the parcel's own barcode (BO-08, one per parcel) with its text under it. No amount is printed. The orders come in the order sent, their parcels by number. The file is made on each call and never stored. Only parcels still to be picked up (`to_collect`) are printed; the others, and a parcel stored without a barcode, are left out, so a screen offers only orders not picked up yet. Refusals: 400 when `order_id` is missing, repeated with the same id or sent more than 50 times; an order that is unknown or of another account answers 404 for the whole request; 409 STATE_CONFLICT (field `order_id`, reason `noParcelToLabel`) when no parcel is left to print. Thermal labels are L2 (decision of 4 Nov 2026), so there is no format to choose. `lang` picks the language of the labels (R901). PROVISIONAL (MER8, the cahier gives no symbology or limit): Code 128, which the driver app already scans; 50 orders per call.
+         */
+        get: operations["getParcelLabels"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2263,7 +2323,7 @@ export interface components {
             /** @description The role of the actor at the time of the action. */
             actor_role: string | null;
             at: components["schemas"]["UtcTimestamp"];
-            /** @description What the action recorded (amounts in millimes, reasons, ids). The keys depend on the action. */
+            /** @description What the action recorded (amounts in millimes, reasons, ids). The keys depend on the action. An action that changes a value records it under `before` and `after`; the actions that existed before this rule keep their own keys. */
             details: {
                 [key: string]: unknown;
             };
@@ -2272,7 +2332,7 @@ export interface components {
             /** @description The item. Null when the action has none. */
             entity_id: string | null;
             id: components["schemas"]["ResourceId"];
-            /** @description False when the content no longer matches the fingerprint taken when the entry was written. */
+            /** @description False when the content no longer matches its fingerprint. The fingerprint is taken when the entry is written; the entries written before the fingerprint existed got theirs on the day it was installed, so it says nothing about them before that day. An entry still `waiting` for its link is checked against its own fingerprint only. */
             intact: boolean;
             /** @description The `trace_id` of the request, when it was recorded. */
             request_id: string | null;
@@ -2300,7 +2360,7 @@ export interface components {
             first_problem: components["schemas"]["AuditProblem"] | null;
             /** @description The last link. Null before the first one. */
             head: components["schemas"]["AuditHead"] | null;
-            /** @description Links whose entry is gone. */
+            /** @description Links whose entry is gone. An entry removed while it was still `waiting` had no link and is not counted. */
             missing: number;
             /** @description Links of the chain, one per sealed entry. */
             sealed: number;
@@ -2622,6 +2682,8 @@ export interface components {
             /** @description The parcel's fee (0, Helmi 21 Dec 2026; see `fees_millimes`). */
             fee_millimes: components["schemas"]["Money"];
             parcel_id: components["schemas"]["ResourceId"];
+            /** @description MER7 (P05 "Destinataire"). Only in the answer to the merchant, who gave the name; absent for the staff. Null once the recipient's data is erased. */
+            recipient_name?: string | null;
             tracking_number: string;
         };
         CodPayoutList: {
@@ -3521,6 +3583,60 @@ export interface components {
             locale?: components["schemas"]["Locale"];
             name?: string;
             notifications?: components["schemas"]["NotificationPrefs"];
+        };
+        /** @description The company's COD on its way to it. What is collected and not transferred is `with_drivers` + `to_prepare` + `to_transfer`, less what a payout took for overdue invoices (R707). It is the merchant's money, never FastGo revenue (R708). */
+        MerchantCod: {
+            /** @description COD the drivers collected since the Tuesday one week before `next_payout_on` 00:00, counted or not (P04 "Collecté cette semaine"). */
+            collected_week_millimes: components["schemas"]["Money"];
+            /**
+             * Format: date
+             * @description The next Tuesday (D10, Africa/Tunis): today on a Tuesday while the company has no payout for today, else the first Tuesday after today. A Tuesday the accountant has missed is not named here, its money is in `to_prepare_millimes`.
+             */
+            next_payout_on: string;
+            /** @description COD of delivered parcels whose cash session is counted and that is on no payout yet, whenever it was counted. The next payout pays it, except what is counted on that Tuesday itself, which waits for the one after (`createCodPayout`). Before the deduction of overdue invoices, which only the payout computes. */
+            to_prepare_millimes: components["schemas"]["Money"];
+            /** @description The net of the payouts already prepared whose transfer is not recorded yet (`prepared`). */
+            to_transfer_millimes: components["schemas"]["Money"];
+            /** @description COD collected by the drivers whose cash session is not counted yet (P04 "Encore chez les livreurs"). */
+            with_drivers_millimes: components["schemas"]["Money"];
+        };
+        MerchantDashboard: {
+            cod: components["schemas"]["MerchantCod"];
+            /** @description The last 14 days, oldest first, today last. A day with no delivery is there with 0. */
+            deliveries_by_day: components["schemas"]["MerchantDeliveryDay"][];
+            generated_at: components["schemas"]["UtcTimestamp"];
+            parcels: components["schemas"]["MerchantParcelCounts"];
+            results_30d: components["schemas"]["MerchantResults"];
+            /** @description Why the parcels counted in `results_30d.returned` came back, most frequent first: the reason of the last failed delivery of each (R502). A parcel sent back with no failed delivery is in no row, so the counts may add up to less than `returned`. */
+            return_reasons: components["schemas"]["MerchantReturnReason"][];
+        };
+        MerchantDeliveryDay: {
+            /**
+             * Format: date
+             * @description A day in Africa/Tunis.
+             */
+            date: string;
+            /** @description Parcels handed over that day. */
+            delivered: number;
+        };
+        MerchantParcelCounts: {
+            /** @description Of these, the parcels in state `delivery_failed`, which wait for a new try or for their return (P01 "attendent une décision"). */
+            delivery_failed: number;
+            /** @description Parcels in state `to_collect`, `taken`, `at_depot`, `in_transit`, `delivery_failed` or `returning`. */
+            in_progress: number;
+            /** @description Of these, the parcels still `to_collect` whose pickup window starts today. A window missed on an earlier day is not counted. */
+            to_collect_today: number;
+        };
+        /** @description The last 30 days. The delivery rate of P01 is `delivered / (delivered + returned)`; with both at 0 there is no rate to show. */
+        MerchantResults: {
+            /** @description Parcels handed over in the span. */
+            delivered: number;
+            /** @description Parcels whose return started in the span (state `returning`), each counted once. */
+            returned: number;
+        };
+        MerchantReturnReason: {
+            count: number;
+            reason_code: components["schemas"]["FailureReasonCode"];
         };
         /** @description A mission of the signed-in driver (LIV-03, LIV-04; the `missions` table of regles.md). No customer phone and no earnings. `kind: delivery` (P1c, Helmi 14 Dec): after `pickedUp` the delivery leg is a mission of its own. It goes to the pickup driver by default, created `proposed` (he accepts it like any offer); it goes out as a new dispatch offer (a `proposed` mission of `kind: delivery`, in `GET /v1/missions`) instead when R304 applies (the leg collects cash, COD or `cashDelivery`, and the pickup driver is at his cash ceiling or late with his cash handover) or when the parcel goes through the depot. The delivery leg (P1c, regles.md lines 33-34, 47). A delivery mission covers the parcels of its order that are `taken` or `at_depot` when it is made (not `canceled`, `lost`, `handed_over`). When the driver accepts it (`POST /v1/missions/{id}/accept`), those parcels go `in_transit` and the order goes from `picked_up` (Prise en charge) to `in_transit` (En route) if it is still `picked_up` (it is already En route when a parcel is `at_depot`), in the same transaction. Taking the acceptance as the departure ("Départ vers le destinataire") is a PROVISIONAL team choice for Helmi to confirm: regles.md lines 45-46 allow it, lines 34 and 47 do not name the trigger; a parcel that goes through the depot waits `at_depot` until a delivery mission of a driver covers it. Then `arrived`, then the proofs and `deliveryFailed`; a parcel left `rejected` or `agentRequired` ends by the driver's `deliveryFailed` (then R501, regles.md line 48) or by a loss declaration (see `POST /v1/parcels/{id}/proofs`). `deliveryFailed` needs the parcel `in_transit` and makes it `delivery_failed`. L1 has NO removal or reassignment of a delivery-leg driver: the mission keeps its driver (the return to Confirmée on removal, regles.md line 31, is for the pickup only). If the delivery driver cannot finish, he records `deliveryFailed` with a reason, and the parcel follows `delivery_failed` then a retry or a return (R501, regles.md line 48). A staff-side `deliveryFailed` does not exist in this slice (follow-up ticket): if the driver is gone, the only staff move for an `in_transit` parcel is the loss declaration (`POST /v1/parcels/{id}/loss-declarations`, Perdu from `in_transit`, regles.md line 47). The order cannot be cancelled while a parcel is `in_transit`: line 47 lets such a parcel go only to Remis, Remise ratée or Perdu, and R212 (line 86) sends the customer to a claim after pickup, so the cancel is refused. The times are UTC; `GET /v1/missions` answers the server's time so the phone can count down against `expires_at` when it is set. */
         Mission: {
@@ -5113,13 +5229,13 @@ export interface operations {
                 cursor?: components["parameters"]["Cursor"];
                 /** @description Keeps the actions on one kind of item, by its exact code. */
                 entity?: string;
-                /** @description Keeps the actions on one item, by its exact id. Given without `entity`, it is a 400. */
+                /** @description Keeps the actions on one item, by its exact id. Given without `entity`, it is a 400 (`invalid` on `entity_id`). */
                 entity_id?: string;
                 /** @description First day to keep (Africa/Tunis), included. */
                 from?: string;
                 /** @description Page size. Default 20, maximum 100. Both are provisional values of the settings; the schema keeps the provisional maximum. */
                 limit?: components["parameters"]["Limit"];
-                /** @description Last day to keep (Africa/Tunis), included. Before `from` is a 400. */
+                /** @description Last day to keep (Africa/Tunis), included. Before `from` is a 400 (`invalid` on `to`). */
                 to?: string;
             };
             header?: never;
@@ -5515,6 +5631,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CodPayoutDetail"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getCodPayoutPdf: {
+        parameters: {
+            query?: {
+                /** @description The language of the document's labels (R901): `fr` (default), `ar` (right to left) or `en`. The client sends the reader's chosen language (R902); the server does not read a saved preference. The data (names, numbers, amounts) is printed as stored. */
+                lang?: components["parameters"]["DocumentLang"];
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["CodPayoutId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The PDF. `Content-Disposition: attachment; filename="cod-<payout_on>.pdf"`, `Cache-Control: no-store`. */
+            200: {
+                headers: {
+                    /** @description Always `no-store`. */
+                    "Cache-Control"?: "no-store";
+                    /** @description The file name, `cod-<payout_on>.pdf`. */
+                    "Content-Disposition"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
                 };
             };
             400: components["responses"]["ValidationFailed"];
@@ -6920,6 +7070,29 @@ export interface operations {
             500: components["responses"]["InternalError"];
         };
     };
+    getMerchantDashboard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The figures at the time of the read. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerchantDashboard"];
+                };
+            };
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
     listPickupPoints: {
         parameters: {
             query?: never;
@@ -7757,6 +7930,41 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["StateConflict"];
             422: components["responses"]["RuleRefused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getParcelLabels: {
+        parameters: {
+            query: {
+                /** @description The language of the document's labels (R901): `fr` (default), `ar` (right to left) or `en`. The client sends the reader's chosen language (R902); the server does not read a saved preference. The data (names, numbers, amounts) is printed as stored. */
+                lang?: components["parameters"]["DocumentLang"];
+                /** @description Repeatable. The orders to print, each once. */
+                order_id: components["schemas"]["ResourceId"][];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The PDF. `Content-Disposition: attachment; filename="labels.pdf"`, `Cache-Control: no-store`. */
+            200: {
+                headers: {
+                    /** @description Always `no-store`. */
+                    "Cache-Control"?: "no-store";
+                    /** @description The file name, `labels.pdf`. */
+                    "Content-Disposition"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
             500: components["responses"]["InternalError"];
         };
     };

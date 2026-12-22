@@ -550,7 +550,20 @@ describe("GH-49 driver routes", () => {
       "none",
       "addition",
     ],
+    // MER8 (PRO-06): the A6 parcel labels, for the merchant's own orders.
+    ["getParcelLabels", "GET", "/v1/parcel-labels", ["merchant"], "none", "addition"],
   ] as const;
+
+  it("PRO-06: the labels take 1 to 50 different orders, answer a PDF, and name their refusal", () => {
+    const labels = op("getParcelLabels")!.op;
+    const orders = (labels.parameters as Json[]).find((p) => p.name === "order_id")!;
+    expect(orders).toMatchObject({ required: true, explode: true });
+    expect(orders.schema).toMatchObject({ minItems: 1, maxItems: 50, uniqueItems: true });
+    const responses = labels.responses as Record<string, Json>;
+    expect(Object.keys((responses["200"] as Json).content as Json)).toEqual(["application/pdf"]);
+    expect(Object.keys(responses)).toEqual(expect.arrayContaining(["404", "409"]));
+    expect(String(labels.description)).toContain("noParcelToLabel");
+  });
 
   it.each(ROUTES)(
     "%s: %s %s has its roles, replay and cahier mark",
@@ -3642,6 +3655,54 @@ describe("MER4 PRO-04 FIN-08 R707 R708 EX11 DR30 T28: COD payouts", () => {
     expect(op("createCodPayout")["x-cahier"]).toBe("cahier");
     expect(op("getCodPayout")["x-cahier"]).toBe("addition");
     expect(op("transferCodPayout")["x-cahier"]).toBe("addition");
+  });
+
+  it("MER7 PRO-04 EX11: the statement PDF has the roles of the payout it prints; the recipient's name is optional on a line", () => {
+    expect(op("getCodPayoutPdf")["x-roles"]).toEqual(op("getCodPayout")["x-roles"]);
+    expect(op("getCodPayoutPdf")["x-replay"]).toBe("none");
+    expect(op("getCodPayoutPdf")["x-cahier"]).toBe("addition");
+    const named = { ...line, recipient_name: "Destinataire Test" };
+    expect(check("CodPayoutLine", named)).toEqual([]);
+    expect(check("CodPayoutLine", { ...line, recipient_name: null })).toEqual([]);
+    expect(check("CodPayoutLine", line)).toEqual([]);
+  });
+
+  it("MER7 PRO-04 PRO-05: the merchant home is the merchant's alone; 14 days, whole counts, integer millimes", () => {
+    const home = op("getMerchantDashboard");
+    expect(home["x-roles"]).toEqual(["merchant"]);
+    expect(home["x-replay"]).toBe("none");
+    expect(home["x-cahier"]).toBe("addition");
+    const days = Array.from({ length: 14 }, (_, i) => ({
+      date: `2026-12-${String(i + 9).padStart(2, "0")}`,
+      delivered: i,
+    }));
+    const body = {
+      generated_at: "2026-12-22T08:00:00Z",
+      parcels: { in_progress: 4, to_collect_today: 1, delivery_failed: 1 },
+      deliveries_by_day: days,
+      results_30d: { delivered: 9, returned: 1 },
+      return_reasons: [{ reason_code: "recipientAbsent", count: 1 }],
+      cod: {
+        next_payout_on: "2026-12-29",
+        to_prepare_millimes: 48500,
+        to_transfer_millimes: 0,
+        with_drivers_millimes: 12000,
+        collected_week_millimes: 60500,
+      },
+    };
+    expect(check("MerchantDashboard", body)).toEqual([]);
+    expect(check("MerchantDashboard", { ...body, deliveries_by_day: days.slice(1) })).not.toEqual(
+      [],
+    );
+    expect(
+      check("MerchantDashboard", { ...body, cod: { ...body.cod, to_prepare_millimes: 48.5 } }),
+    ).not.toEqual([]);
+  });
+
+  it("MER7 R211: editOrder names the credit refusals of a raised price on account", () => {
+    const edit = String(op("editOrder").description);
+    for (const reason of ["contractRequired", "invoiceOverdue", "creditLimitExceeded"])
+      expect(edit).toContain(reason);
   });
 
   it("the routes name their refusals; R708 keeps the COD out of revenue; one parcel on one payout", () => {

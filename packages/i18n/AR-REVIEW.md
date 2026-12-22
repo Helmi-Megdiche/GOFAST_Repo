@@ -45,6 +45,7 @@ native-speaker review before release (CLAUDE.md).
 | `account.nav.import` | الاستيراد | Import | [ ] |
 | `account.nav.invoices` | الفواتير | Factures | [ ] |
 | `account.nav.label` | مساحتي | Mon espace | [ ] |
+| `account.nav.labels` | الملصقات | Étiquettes | [ ] |
 | `account.nav.orders` | الطلبات | Commandes | [ ] |
 | `account.nav.points` | نقاط الاستلام | Points d'enlèvement | [ ] |
 | `account.nav.profile` | الملف الشخصي | Profil | [ ] |
@@ -132,6 +133,9 @@ native-speaker review before release (CLAUDE.md).
 | `apiPdf.creditNote.invoice` | الفاتورة المصحَّحة | Facture corrigée | [ ] |
 | `apiPdf.creditNote.invoiceDate` | تاريخ الفاتورة | Date de la facture | [ ] |
 | `apiPdf.date` | تاريخ الإصدار | Date d'émission | [ ] |
+| `apiPdf.label.parcel` | الطرد ⁦{index} / {total}⁩ | Colis {index} / {total} | [ ] |
+| `apiPdf.label.recipient` | المستلم | Destinataire | [ ] |
+| `apiPdf.label.title` | الملصقات | Étiquettes | [ ] |
 | `apiPdf.lines.cancelFee` | رسوم الإلغاء | Frais d'annulation | [ ] |
 | `apiPdf.lines.freight` | توصيل {service} | Livraison {service} | [ ] |
 | `apiPdf.lines.returnFee` | رسوم الإرجاع، الطرد {index} | Frais de retour, colis {index} | [ ] |
@@ -2492,6 +2496,8 @@ native-speaker review before release (CLAUDE.md).
 | `meta.pages.privacy.title` | الخصوصية \| GOFAST | Confidentialité \| GOFAST | [ ] |
 | `meta.pages.pro.description` | مساحة التاجر الخاصة بك في GOFAST. | Votre espace commerçant GOFAST. | [ ] |
 | `meta.pages.pro.title` | مساحة التاجر \| GOFAST | Espace commerçant \| GOFAST | [ ] |
+| `meta.pages.proLabels.description` | اطبع ملصقات طرودك التي تنتظر الاستلام. | Imprimez les étiquettes de vos colis à enlever. | [ ] |
+| `meta.pages.proLabels.title` | الملصقات \| GOFAST | Étiquettes \| GOFAST | [ ] |
 | `meta.pages.proPoints.description` | نقاط الاستلام الخاصة بمؤسستك لدى GOFAST. | Les points d'enlèvement de votre entreprise chez GOFAST. | [ ] |
 | `meta.pages.proPoints.title` | نقاط الاستلام \| GOFAST | Points d'enlèvement \| GOFAST | [ ] |
 | `meta.pages.proTeam.description` | أشخاص مؤسستك لدى GOFAST. | Les personnes de votre entreprise chez GOFAST. | [ ] |
@@ -2839,6 +2845,33 @@ native-speaker review before release (CLAUDE.md).
 | `orders.status.pickup_failed` | تعذّر الاستلام | Collecte ratée | [ ] |
 | `orders.status.received` | تم الاستلام | Reçue | [ ] |
 | `orders.status.returned` | تمت الإعادة | Rendue | [ ] |
+| `parcelLabels.cap` | {max} طلبًا كحد أقصى في كل عملية طباعة. | {max} commandes au maximum par impression. | [ ] |
+| `parcelLabels.changed` | تغيّرت القائمة. تم تحديثها: تحقق من اختيارك. | La liste a changé. Elle a été mise à jour : vérifiez votre sélection. | [ ] |
+| `parcelLabels.clearAll` | إلغاء تحديد الكل | Tout désélectionner | [ ] |
+| `parcelLabels.emptyText` | الملصقات خاصة بالطلبات التي لم تُستلم بعد. | Les étiquettes concernent les commandes pas encore enlevées. | [ ] |
+| `parcelLabels.emptyTitle` | لا توجد طرود تحتاج إلى ملصق | Aucun colis à étiqueter | [ ] |
+| `parcelLabels.error.retry` | إعادة المحاولة | Réessayer | [ ] |
+| `parcelLabels.error.title` | تعذّر تحميل طرودك. | Impossible de charger vos colis. | [ ] |
+| `parcelLabels.format` | المقاس | Format | [ ] |
+| `parcelLabels.formatValue` | A6 (PDF) | A6 (PDF) | [ ] |
+| `parcelLabels.listLabel` | الطلبات المراد وضع ملصقات عليها | Commandes à étiqueter | [ ] |
+| `parcelLabels.loading` | جارٍ تحميل طرودك… | Chargement de vos colis… | [ ] |
+| `parcelLabels.nothingToLabel` | تم استلام هذه الطرود من قبل. تم تحديث القائمة. | Ces colis ont déjà été enlevés. La liste a été mise à jour. | [ ] |
+| `parcelLabels.open` | فتح ملف PDF | Ouvrir le PDF | [ ] |
+| `parcelLabels.order` | اطلب توصيلًا | Commander une livraison | [ ] |
+| `parcelLabels.parcels` | {count, plural, zero {لا طرود} one {طرد واحد} two {طردان} few {# طرود} many {# طردًا} other {# طرد}} | {count, plural, one {# colis} other {# colis}} | [ ] |
+| `parcelLabels.preparing` | جارٍ تحضير ملف PDF… | Préparation du PDF… | [ ] |
+| `parcelLabels.preview.barcode` | الرمز الشريطي {code} | Code-barres {code} | [ ] |
+| `parcelLabels.preview.none` | حدد طلبًا لعرض ملصقه. | Sélectionnez une commande pour voir son étiquette. | [ ] |
+| `parcelLabels.preview.recipient` | المستلم | Destinataire | [ ] |
+| `parcelLabels.preview.title` | معاينة | Aperçu | [ ] |
+| `parcelLabels.print` | {count, plural, =0 {طباعة الملصقات} one {طباعة ملصق واحد} two {طباعة ملصقين} few {طباعة # ملصقات} many {طباعة # ملصقًا} other {طباعة # ملصق}} | {count, plural, =0 {Imprimer les étiquettes} one {Imprimer # étiquette} other {Imprimer # étiquettes}} | [ ] |
+| `parcelLabels.printFailed` | تعذّر تحضير ملف PDF. أعد المحاولة بعد قليل. | Impossible de préparer le PDF. Réessayez dans un instant. | [ ] |
+| `parcelLabels.ready` | ملف PDF جاهز. افتحه ثم اطبعه. | Votre PDF est prêt. Ouvrez-le, puis imprimez-le. | [ ] |
+| `parcelLabels.retry` | إعادة المحاولة | Réessayer | [ ] |
+| `parcelLabels.selectAll` | تحديد الكل | Tout sélectionner | [ ] |
+| `parcelLabels.title` | طباعة الملصقات | Imprimer les étiquettes | [ ] |
+| `parcelLabels.toLabel` | {count, plural, zero {لا طرود تحتاج إلى ملصق} one {طرد واحد يحتاج إلى ملصق} two {طردان يحتاجان إلى ملصق} few {# طرود تحتاج إلى ملصقات} many {# طردًا يحتاج إلى ملصق} other {# طرد يحتاج إلى ملصق}} | {count, plural, one {# colis à étiqueter} other {# colis à étiqueter}} | [ ] |
 | `parcels.failure.addressIncorrect` | العنوان غير صحيح أو يتعذّر إيجاده | Adresse incorrecte ou introuvable | [ ] |
 | `parcels.failure.other` | سبب آخر | Autre | [ ] |
 | `parcels.failure.phoneUnreachable` | تعذّر الاتصال بالهاتف | Téléphone injoignable | [ ] |

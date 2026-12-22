@@ -3,6 +3,7 @@ import { createApiClient } from "../api/client";
 import { usesApi } from "../api/domains";
 import { createApiAuth } from "../api/auth";
 import { createApiOrders } from "../api/orders";
+import { createApiLabels, LABELS_TIMEOUT_MS } from "../api/labels";
 import { createApiPricing } from "../api/pricing";
 import { createApiProfile } from "../api/profile";
 import { createApiAddressBook } from "../api/address-book";
@@ -20,6 +21,7 @@ import {
   createMockMerchant,
   createMockOrderAccount,
   createMockOrders,
+  createMockLabels,
   createMockPricing,
   createMockProfile,
 } from "./mock-adapters";
@@ -29,6 +31,7 @@ import type {
   ClaimsPort,
   ContactPort,
   HomePort,
+  LabelsPort,
   MerchantPort,
   OrderAccountPort,
   OrdersPort,
@@ -59,6 +62,16 @@ export function ordersPort(
     apiOrders.set(key, port);
   }
   return port;
+}
+
+/** MER8 (P09): the parcel labels. Under `orders`; the api adapter holds nothing. */
+export function labelsPort(
+  flag: string | undefined = process.env.NEXT_PUBLIC_API_DOMAINS,
+  locale: Locale | undefined = pageLocale(),
+): LabelsPort {
+  return usesApi("orders", flag)
+    ? createApiLabels(createApiClient({ locale, timeoutMs: LABELS_TIMEOUT_MS }))
+    : createMockLabels();
 }
 
 const apiProfiles = new Map<string, ProfilePort>();

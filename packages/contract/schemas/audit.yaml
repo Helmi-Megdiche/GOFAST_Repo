@@ -41,13 +41,18 @@ AuditEvent:
     details:
       type: object
       additionalProperties: true
-      description: What the action recorded (amounts in millimes, reasons, ids). The keys depend on the action.
+      description: >-
+        What the action recorded (amounts in millimes, reasons, ids). The keys depend on the action. An action that changes a value
+        records it under `before` and `after`; the actions that existed before this rule keep their own keys.
     request_id:
       type: [string, "null"]
       description: The `trace_id` of the request, when it was recorded.
     intact:
       type: boolean
-      description: False when the content no longer matches the fingerprint taken when the entry was written.
+      description: >-
+        False when the content no longer matches its fingerprint. The fingerprint is taken when the entry is written; the entries
+        written before the fingerprint existed got theirs on the day it was installed, so it says nothing about them before that day.
+        An entry still `waiting` for its link is checked against its own fingerprint only.
 AuditEventList:
   type: object
   required: [items, next_cursor]
@@ -99,7 +104,7 @@ AuditIntegrity:
     missing:
       type: integer
       minimum: 0
-      description: Links whose entry is gone.
+      description: Links whose entry is gone. An entry removed while it was still `waiting` had no link and is not counted.
     broken_links:
       type: integer
       minimum: 0
