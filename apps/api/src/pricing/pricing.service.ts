@@ -175,6 +175,8 @@ export interface PricingStore<Tx = never> {
   activeZone(tx: Tx, id: string): Promise<ZoneRow | null>;
   settingsRow(tx: Tx): Promise<Settings>;
   priceList(tx: Tx, at: Date, zoneId: string | null, company: string | null): Promise<PriceList>;
+  /** The grid of each zone of `zoneIds`, in the same order, read at once. */
+  priceLists(tx: Tx, at: Date, zoneIds: string[], company: string | null): Promise<PriceList[]>;
   /** The grid an order was priced on (`core.price_grid_of_order`), for the edit. */
   priceListOfOrder(tx: Tx, orderId: string, zoneId: string | null): Promise<PriceList>;
   /** The company of a customer a staff member prices for (BO-04); null when it has none, undefined when there is no such customer. */
@@ -266,6 +268,37 @@ export class PricingService {
     return SERVICES.filter((s) => grid.get(`${s}/false`)?.millimes != null).sort();
   }
 
+  /**
+   * One offer per service sold in at least one of these grids (one per zone): the lowest base price plus the distance amount of the
+   * grid (else the platform's), as a quote of one light parcel with no option adds them; the lowest packaging supplement where sold.
+   */
+  private offers(
+    platform: Settings,
+    grids: { rows: Grid; fees: GridFees }[],
+  ): CatalogOut["offers"] {
+    const lowest = (values: number[]) => (values.length === 0 ? null : Math.min(...values));
+    return [...SERVICES].sort().flatMap((code) => {
+      const sold = grids.filter((g) => g.rows.get(`${code}/false`)?.millimes != null);
+      if (sold.length === 0) return [];
+      return [
+        {
+          code,
+          from_price_millimes: lowest(
+            sold.map(
+              (g) =>
+                g.rows.get(`${code}/false`)!.millimes! +
+                withFees(platform, g.fees).distanceMillimes,
+            ),
+          ),
+          packaging_price_millimes: lowest(
+            sold.flatMap((g) => g.rows.get(`${code}/true`)?.millimes ?? []),
+          ),
+          cutoff_time: null,
+        },
+      ];
+    });
+  }
+
   // ---- GET /v1/services ----------------------------------------------------------------------
 
   /** `customerId` as for a quote: the staff see the offers of the grid that will price the phone order (BO-04). */
@@ -279,14 +312,20 @@ export class PricingService {
         this.grid(tx, at, null, buyer?.company ?? null),
       ]);
       const settings = withFees(base, list.fees);
-      const grid = list.rows;
+      // FE-02 (R204, R206): a price depends on the arrival zone, so "from" is the lowest over the zones.
+      const perZone =
+        zones.length === 0
+          ? [list]
+          : (
+              await this.d.store.priceLists(
+                tx,
+                at,
+                zones.map((z) => z.id),
+                buyer?.company ?? null,
+              )
+            ).map(keyed);
       return {
-        offers: this.offered(grid).map((code) => ({
-          code,
-          from_price_millimes: grid.get(`${code}/false`)?.millimes ?? null,
-          packaging_price_millimes: grid.get(`${code}/true`)?.millimes ?? null,
-          cutoff_time: null,
-        })),
+        offers: this.offers(base, perZone),
         parcel_types: PARCEL_TYPES.map((code) => ({ code, limit: null })),
         extras: [
           { code: "fragile", fee_millimes: settings.fragileFeeMillimes },

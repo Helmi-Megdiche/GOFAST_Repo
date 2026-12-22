@@ -4,6 +4,7 @@ import {
   type ExecutionContext,
   Inject,
   Injectable,
+  Logger,
   type NestInterceptor,
 } from "@nestjs/common";
 import type { FastifyReply, FastifyRequest } from "fastify";
@@ -161,6 +162,10 @@ function proofPrintOf(req: FastifyRequest): string | null {
   return `guest:${createHash("sha256").update(proof).digest("base64url")}`;
 }
 
+/** R202: until when a money entry remembers the scope of the call that made it (`gestion.entry_keys`). */
+export const entryKeyExpiry = (at: Date): string =>
+  new Date(at.getTime() + PROVISIONAL.idempotencyHours * 3_600_000).toISOString();
+
 /** JSON with object keys sorted at every depth: key order in the body does not change the print. */
 export const canonical = (value: unknown): string =>
   JSON.stringify(value ?? null, (_k, v: unknown) =>
@@ -185,15 +190,39 @@ const POLL_MAX_MS = 500;
 /** The wait for a running call with the same key (30 s, the one source: the contract text says "the wait"). */
 export const MAX_WAIT_MS = 30_000;
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+/** The waits between the three tries of `complete` after a successful handler (under 1 s in all). */
+const COMPLETE_RETRY_MS = [100, 300];
 
 /**
  * Same key and same content: the first answer again, nothing done twice. Same key and other
  * content: 409 KEY_REUSED. A second call while the first runs waits and gets the same answer. Only a
- * successful answer is kept; a failed attempt can be tried again with the same key.
+ * successful answer is kept; a failed attempt can be tried again with the same key. Once the handler
+ * has succeeded its effect is committed, so the key is never freed: if the answer cannot be stored,
+ * it is given anyway.
  */
 @Injectable()
 export class IdempotencyInterceptor implements NestInterceptor {
   constructor(@Inject(IdempotencyStore) private readonly store: IdempotencyStore) {}
+
+  private readonly log = new Logger("idempotency");
+
+  /** Stores the answer of a call that succeeded, with a few tries. Never throws. */
+  private async complete(scope: string, token: string, answer: Answer, owner?: string) {
+    for (let tries = 0; ; tries += 1) {
+      try {
+        await this.store.complete(scope, token, answer, owner);
+        return;
+      } catch {
+        const wait = COMPLETE_RETRY_MS[tries];
+        // the error is not logged: it may quote the statement's values, the scope among them
+        if (wait === undefined) {
+          this.log.error("the answer of a successful call could not be stored");
+          return;
+        }
+        await sleep(wait);
+      }
+    }
+  }
 
   intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
     const http = context.switchToHttp();
@@ -226,20 +255,24 @@ export class IdempotencyInterceptor implements NestInterceptor {
           wait = Math.min(wait * 2, POLL_MAX_MS);
           continue;
         }
+        let body: unknown;
         try {
-          const body = await lastValueFrom(next.handle(), { defaultValue: undefined });
-          // a guest order (#181) is signed in by the handler: its answer then belongs to the new account
-          await this.store.complete(
-            scope,
-            found.token,
-            { status: reply.statusCode, body },
-            req.actor?.accountId,
-          );
-          return body;
+          body = await lastValueFrom(next.handle(), { defaultValue: undefined });
         } catch (error) {
-          await this.store.abort(scope, found.token);
+          // no scope in the log, and the handler's error is the one that is answered
+          await this.store
+            .abort(scope, found.token)
+            .catch(() => this.log.warn("the key of a failed call could not be freed"));
           throw error;
         }
+        // a guest order (#181) is signed in by the handler: its answer then belongs to the new account
+        await this.complete(
+          scope,
+          found.token,
+          { status: reply.statusCode, body },
+          req.actor?.accountId,
+        );
+        return body;
       }
     });
   }

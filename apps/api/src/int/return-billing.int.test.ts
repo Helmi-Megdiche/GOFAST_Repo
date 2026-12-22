@@ -11,13 +11,13 @@ import { SessionStore } from "../auth/sessions.ts";
 import { authOptions } from "../auth/wiring.ts";
 import { Db } from "../db/index.ts";
 import { dispatchOptions } from "../dispatch/wiring.ts";
-import { DbIdempotencyStore } from "../http/idempotency-db.ts";
 import { bundledSpecPath } from "../http/spec.ts";
 import { invoicesOptions } from "../invoices/wiring.ts";
 import { paymentsOptions } from "../payments/wiring.ts";
 import { mergeOptions } from "../pricing/wiring.ts";
 import { refundsOptions } from "../refunds/wiring.ts";
 import { account, asApp, codeOf, individual, seedOrder } from "./cash-seed.ts";
+import { FlakyStore } from "./flaky-store.ts";
 import { startRedis, startTestDb, type TestDb } from "./harness.ts";
 
 // INV4 (R501, R504, R605, R606, R607, R608; T25, T44; DR10, DR26): the hand-back of a returned parcel, the return fee it charges, the invoice at the
@@ -33,6 +33,9 @@ let stopRedis: () => Promise<void>;
 let redis: Redis;
 let appDb: Db;
 let app: NestFastifyApplication;
+/** The idempotency store and its own lead on the API clock (the 5 minute lock). */
+let store: FlakyStore;
+const storeClock = { ahead: 0 };
 const q = (text: string, values: unknown[] = []) => testDb.superClient.query(text, values);
 const rows = async (text: string, values: unknown[] = []) =>
   (await q(text, values)).rows as Record<string, any>[];
@@ -45,6 +48,7 @@ beforeAll(async () => {
   appDb = new Db(testDb.url("fastgo_app"), 8);
   const now = () => new Date(clock.now);
   const deps = { db: appDb, redis, authSecret: "s".repeat(40), totpKey: Buffer.alloc(32, 6) };
+  store = new FlakyStore(appDb, () => clock.now + storeClock.ahead);
   const auth = authOptions({ nodeEnv: "test", allowedOrigins: [ORIGIN] }, deps);
   const merged = mergeOptions(
     auth,
@@ -59,7 +63,7 @@ beforeAll(async () => {
       ...auth,
       controllers: merged.controllers,
       providers: merged.providers,
-      idempotency: new DbIdempotencyStore(appDb),
+      idempotency: store,
     },
   );
 }, 240_000);
@@ -604,6 +608,86 @@ describe("T25 R606 R608 #358: credit note, refund, and what is still due", () =>
       (await rows("select 1 from gestion.refunds where invoice_id = $1", [inv.id])).length,
     ).toBe(0);
   });
+
+  /** A credit note of the whole freight on an invoice 15000 of which was paid: 15000 can be refunded. */
+  async function refundable(): Promise<{ note: string; invoice: string }> {
+    const o = await onItsWay();
+    await handBack(o.parcels[0]!, { fault: "gofast", reason: "erreur" });
+    const inv = (await invoiceOf(o.id))!;
+    expect((await pay(inv.id, 15000)).statusCode).toBe(201);
+    return { note: await issuedNote(inv.id, 20000), invoice: inv.id as string };
+  }
+  const refundState = async (invoice: string) => ({
+    refunds: (await rows("select 1 from gestion.refunds where invoice_id = $1", [invoice])).length,
+    due: (await due(invoice)).due_millimes as string,
+    audit: (await rows("select 1 from gestion.audit_events where entity = 'refund'")).length,
+  });
+  const loseKey = async (key: string) =>
+    expect(
+      (await q("delete from core.idempotency_keys where scope like '%|' || $1", [key])).rowCount,
+    ).toBe(1);
+
+  it("R202 DR26 complete() failing after the commit: 201 with the refund, and the same key never makes a second row after the 5 minute lock", async () => {
+    const { note, invoice } = await refundable();
+    const key = randomUUID();
+    store.failComplete = true;
+    try {
+      const one = await refund(note, 5000, {}, key);
+      expect(one.statusCode, JSON.stringify(one.json())).toBe(201);
+      storeClock.ahead = 300_001;
+      const two = await refund(note, 5000, {}, key);
+      expect([two.statusCode, two.json().id]).toEqual([201, one.json().id]);
+      expect((await refundState(invoice)).refunds).toBe(1);
+    } finally {
+      store.failComplete = false;
+      storeClock.ahead = 0;
+    }
+  });
+
+  for (const [what, amount] of [
+    ["a partial refund", 5000],
+    ["all that can be refunded", 15000],
+  ] as const)
+    it(`R202 DR26 the key row lost, the same refund again (${what}): 201, the same refund, one row, due and audit unchanged`, async () => {
+      const { note, invoice } = await refundable();
+      const key = randomUUID();
+      const one = await refund(note, amount, {}, key);
+      expect(one.statusCode, JSON.stringify(one.json())).toBe(201);
+      const before = await refundState(invoice);
+      await loseKey(key);
+      const two = await refund(note, amount, { reference: "  VIR-INV4 " }, key);
+      expect([two.statusCode, two.json()]).toEqual([201, one.json()]);
+      expect(await refundState(invoice)).toEqual(before);
+    });
+
+  it("R202 DR26 the key row lost, the same key with another amount: 409 KEY_REUSED, nothing written; another key refunds again", async () => {
+    const { note, invoice } = await refundable();
+    const key = randomUUID();
+    expect((await refund(note, 5000, {}, key)).statusCode).toBe(201);
+    const before = await refundState(invoice);
+    await loseKey(key);
+    const other = await refund(note, 4000, {}, key);
+    expect([other.statusCode, other.json().error?.code]).toEqual([409, "KEY_REUSED"]);
+    expect(await refundState(invoice)).toEqual(before);
+    expect((await refund(note, 5000)).statusCode).toBe(201);
+    expect((await refundState(invoice)).refunds).toBe(2);
+  });
+
+  it("R202 24 h later the key of a refund may be used again, before any purge", async () => {
+    const { note, invoice } = await refundable();
+    const key = randomUUID();
+    const one = await refund(note, 5000, {}, key);
+    const started = clock.now;
+    clock.now += 24 * 3_600_000 + 1000;
+    try {
+      const two = await refund(note, 5000, {}, key);
+      expect(two.statusCode, JSON.stringify(two.json())).toBe(201);
+      expect(two.json().id).not.toBe(one.json().id);
+      expect((await refundState(invoice)).refunds).toBe(2);
+    } finally {
+      clock.now = started;
+    }
+  });
 });
 
 describe("RV-21 RV-23 R608: the tables and their CHECKs", () => {
@@ -680,7 +764,9 @@ describe("RV-21 RV-23 R608: the tables and their CHECKs", () => {
       /never changes/,
     );
     await expect(q("delete from gestion.refunds")).rejects.toThrow(/never changes/);
-    await expect(q("truncate gestion.refunds")).rejects.toThrow(/never changes/);
+    // 0098: entry_keys references the refunds, so a lone TRUNCATE is refused by the foreign key (0A000); with CASCADE the guard answers
+    expect(await codeOf(q("truncate gestion.refunds"))).toBe("0A000");
+    await expect(q("truncate gestion.refunds cascade")).rejects.toThrow(/never changes/);
     expect(
       (
         await rows("select amount_millimes from gestion.refunds where invoice_id = $1", [r.invoice])

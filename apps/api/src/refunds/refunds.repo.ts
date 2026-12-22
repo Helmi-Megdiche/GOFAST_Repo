@@ -3,6 +3,7 @@ import { pgCode, pgHint } from "../db/retry.ts";
 import type { Db } from "../db/index.ts";
 import { ApiError } from "../http/errors.ts";
 import type { Actor } from "../http/session.ts";
+import { entryKeyExpiry } from "../http/idempotency.ts";
 import { definerErrorOf } from "../orders/orders.repo.ts";
 import type { RefundEntry, RefundOut, RefundsPort } from "./refunds.service.ts";
 
@@ -21,6 +22,7 @@ export const refundErrorOf = (error: unknown): ApiError | undefined => {
       return new ApiError("RULE_REFUSED", [
         { name: "amount_millimes", reason: "exceedsRefundable" },
       ]);
+    if (hint === "keyReused") return new ApiError("KEY_REUSED");
     if (hint === "futureDate")
       return new ApiError("RULE_REFUSED", [{ name: "refunded_on", reason: "futureDate" }]);
     if (hint === "required")
@@ -35,11 +37,13 @@ export class RefundsRepo implements RefundsPort {
   constructor(private readonly db: Db) {}
 
   async create(actor: Actor, e: RefundEntry): Promise<RefundOut> {
+    const expiresAt = e.scope === null ? null : entryKeyExpiry(e.at);
     try {
       return await this.db.withActor(actor, async (tx) => {
         const r = await tx.execute(
           sql`select gestion.create_refund(${e.creditNoteId}::uuid, ${e.amountMillimes}::bigint, ${e.method}, ${e.reference},
-                                           ${e.refundedOn}::date, ${e.at.toISOString()}::timestamptz) as r`,
+                                           ${e.refundedOn}::date, ${e.at.toISOString()}::timestamptz,
+                                           ${e.scope}, ${expiresAt}::timestamptz) as r`,
         );
         return (r.rows[0] as { r: RefundOut }).r;
       });

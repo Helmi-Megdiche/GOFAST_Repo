@@ -292,7 +292,8 @@
   },
   "FIN-05": {
    "state": "done",
-   "name": "Offline payments with proof and traced cancel"
+   "name": "Offline payments with proof and traced cancel",
+   "note": "A payment or refund is recorded once, even after a database fault (#438)"
   },
   "FIN-06": {
    "state": "done",
@@ -1107,7 +1108,7 @@
   {
    "on": "Helmi",
    "what": "Phone session for the driver app",
-   "why": "Android and iPhone: label scan, camera, photo, positions with the screen locked (rows T13, T16, T21)."
+   "why": "Android scan, camera, photo and offline codes passed on 22 Dec on mock data (T16, T21). Left: iPhone (needs an HTTPS address), the real API, and a day with the screen locked on 3 phones (T13)."
   },
   {
    "on": "Helmi",

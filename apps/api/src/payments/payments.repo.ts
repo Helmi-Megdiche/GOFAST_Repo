@@ -4,6 +4,7 @@ import { pgCode, pgHint } from "../db/retry.ts";
 import type { Db } from "../db/index.ts";
 import { ApiError } from "../http/errors.ts";
 import type { Actor } from "../http/session.ts";
+import { entryKeyExpiry } from "../http/idempotency.ts";
 import { definerErrorOf } from "../orders/orders.repo.ts";
 import type {
   PaymentEntry,
@@ -31,6 +32,7 @@ export const paymentErrorOf = (
       return new ApiError("RULE_REFUSED", [{ name: "invoice_id", reason: "invoiceNotFound" }]);
     if (hint === "exceedsDue")
       return new ApiError("RULE_REFUSED", [{ name: "amount_millimes", reason: "exceedsDue" }]);
+    if (hint === "keyReused") return new ApiError("KEY_REUSED");
     if (hint === "futureDate")
       return new ApiError("RULE_REFUSED", [{ name: "paid_on", reason: "futureDate" }]);
     if (hint === "required")
@@ -49,11 +51,13 @@ export class PaymentsRepo implements PaymentsPort {
   constructor(private readonly db: Db) {}
 
   async create(actor: Actor, e: PaymentEntry): Promise<PaymentOut> {
+    const expiresAt = e.scope === null ? null : entryKeyExpiry(e.at);
     try {
       return await this.db.withActor(actor, async (tx) => {
         const r = await tx.execute(
           sql`select gestion.create_payment(${e.invoiceId}::uuid, ${e.amountMillimes}::bigint, ${e.method}, ${e.reference},
-                                            ${e.paidOn}::date, ${e.at.toISOString()}::timestamptz) as r`,
+                                            ${e.paidOn}::date, ${e.at.toISOString()}::timestamptz,
+                                            ${e.scope}, ${expiresAt}::timestamptz) as r`,
         );
         return (r.rows[0] as { r: PaymentOut }).r;
       });
