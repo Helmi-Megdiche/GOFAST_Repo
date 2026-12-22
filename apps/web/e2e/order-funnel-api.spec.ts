@@ -148,6 +148,15 @@ async function review(page: Page) {
 const owedWarning = (page: Page) =>
   main(page).getByRole("status").filter({ hasText: "Frais de retour à régler" });
 const balanceReads = (api: Api) => api.calls("GET /v1/me/balance");
+/** Runs `open`, then waits until the balance answer has reached the page and been drawn (RV-12). */
+async function untilBalanceDrawn(page: Page, open: () => Promise<unknown>) {
+  const answered = page.waitForResponse((r) => new URL(r.url()).pathname === "/v1/me/balance");
+  await open();
+  await (await answered).finished();
+  await page.evaluate(
+    () => new Promise((done) => setTimeout(() => requestAnimationFrame(() => done(null)), 100)),
+  );
+}
 
 test("R605 W15: unpaid return fees are shown with their exact amount, without taking the focus", async ({
   page,
@@ -174,8 +183,7 @@ test("R605 W15: an amount due with no return fee shows no warning", async ({ pag
   const api = await fakeApi(page);
   api.state.balance = { return_balance_millimes: 0, amount_due_millimes: 24_000 };
   await start(page);
-  await toReview(page);
-  await expect.poll(() => balanceReads(api).length).toBeGreaterThan(0);
+  await untilBalanceDrawn(page, () => toReview(page));
   await expect(owedWarning(page)).toHaveCount(0);
 });
 
@@ -184,8 +192,7 @@ test("R605 W15: a balance that cannot be read shows no warning and the order sti
 }) => {
   const api = await fakeApi(page);
   api.plan("GET /v1/me/balance", refused(500));
-  await review(page);
-  await expect.poll(() => balanceReads(api).length).toBe(1);
+  await untilBalanceDrawn(page, () => review(page));
   await expect(owedWarning(page)).toHaveCount(0);
   await validate(page).click();
   await expect(page).toHaveURL(/\/commander\/confirmation/);

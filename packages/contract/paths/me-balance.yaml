@@ -4,8 +4,8 @@ get:
   description: >-
     Addition to the cahier (R605, GH-182, ESP-03), in millimes. `return_balance_millimes` is the return fees the customer
     still owes, one per returned parcel whose fee was not paid when it came back. `amount_due_millimes` is everything the
-    customer owes: what is left on their own invoices, plus the return fees and failed-pickup travel fees no invoice carries
-    yet. It includes `return_balance_millimes`, so it is never lower. While `return_balance_millimes` is above 0, a new order
+    customer owes: what is left on their own invoices, plus what no invoice carries yet: return fees, and the failed-pickup
+    travel fees of canceled orders. It includes `return_balance_millimes`, so it is never lower. While `return_balance_millimes` is above 0, a new order
     paid in cash (`cashPickup` or `cashDelivery`) is refused with 422 RULE_REFUSED `returnFeeDue` (R605). While
     `amount_due_millimes` is above 0, closing the account is refused with 409 `amountDue` (R105). Paying online is not offered
     (L3): it is settled with GOFAST.
