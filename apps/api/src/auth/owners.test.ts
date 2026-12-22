@@ -70,6 +70,21 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
     },
   );
 
+  it.each([
+    "listTicketQueue",
+    "listTicketAssignees",
+    "getStaffTicket",
+    "updateTicket",
+    "listTicketTemplates",
+    "createTicketTemplate",
+    "updateTicketTemplate",
+  ])(
+    "BO-12 DR21: %s is on the allow-list (the definers read the stored role and the agent's scope)",
+    async (id) => {
+      expect(await new AuthOwners().allows(actor, op(id))).toBe(true);
+    },
+  );
+
   it.each(["getCaptchaChallenge", "createContactRequest"])(
     "GH-27: %s (the public contact form) is on the allow-list",
     async (id) => {
@@ -121,7 +136,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
     },
   );
 
-  it("allows exactly these 120 of the operations of the contract, whatever the contract grows to", async () => {
+  it("allows exactly these 127 of the operations of the contract, whatever the contract grows to", async () => {
     const owners = new AuthOwners();
     const allowed: string[] = [];
     for (const id of loadOperations().keys())
@@ -157,6 +172,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "createRefund",
       "createTicket",
       "createTicketMessage",
+      "createTicketTemplate",
       "createZone",
       "createZoneCheck",
       "declareCashHandover",
@@ -202,6 +218,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "getPhoto",
       "getProofImage",
       "getQuote",
+      "getStaffTicket",
       "getTicket",
       "getZonesMap",
       "handBackParcel",
@@ -230,6 +247,9 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "listRecipients",
       "listServices",
       "listTeamMembers",
+      "listTicketAssignees",
+      "listTicketQueue",
+      "listTicketTemplates",
       "listTickets",
       "listZones",
       "proposeCreditNote",
@@ -249,6 +269,8 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "updatePickupPoint",
       "updateRecipient",
       "updateTeamMember",
+      "updateTicket",
+      "updateTicketTemplate",
       "updateZone",
       "uploadPaymentProof",
       "validateLoss",

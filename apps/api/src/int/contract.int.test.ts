@@ -46,6 +46,7 @@ let sessionCookie = "";
 let staffCookie = "";
 let driverBearer = "";
 let logisticsCookie = "";
+let claimsStaffCookie = "";
 let cashierCookie = "";
 let accountantCookie = "";
 const ORIGIN = "https://gofast.example";
@@ -302,6 +303,14 @@ beforeAll(async () => {
     )
   ).rows[0].v as string;
   logisticsCookie = await new SessionStore(redis).create(logistics, true, logisticsFrom);
+  // BO-12: a Service client account, for the staff claim routes.
+  const claimsStaff = (
+    await q(
+      `insert into core.accounts (kind, role, full_name) values ('staff', 'customer_service', 'Service Contrat')
+       returning id, extract(epoch from sessions_valid_from)::text as v`,
+    )
+  ).rows[0] as { id: string; v: string };
+  claimsStaffCookie = await new SessionStore(redis).create(claimsStaff.id, true, claimsStaff.v);
   // GH-234 (C3): the cash routes. One session per state for the enrolled driver (made through the definers, as the driver), a cashier and an
   // accountant with the cookie. Ids made by Schemathesis answer 404 (documented); the lists carry the real sessions in every state, so the
   // response schema is checked on each of them.
@@ -548,6 +557,29 @@ describe("Schemathesis against the contract", () => {
       [`Cookie: session=${sessionCookie}`, `Origin: ${ORIGIN}`],
     );
   });
+
+  // BO-12: the staff claim routes, signed in as Service client, the two POSTs shared with customers included. A made-up reference is 404, a
+  // blank text 400, a taken title or an assignee that is nobody 422, all documented, so `positive_data_acceptance` is off as above. The
+  // success paths are in claims-staff.int.test.ts.
+  for (const [name, ids] of [
+    [
+      "the staff claim queue and claims",
+      ["listTicketQueue", "listTicketAssignees", "getStaffTicket", "updateTicket"],
+    ],
+    ["the claim POSTs as staff", ["createTicket", "createTicketMessage"]],
+    [
+      "the reply templates",
+      ["listTicketTemplates", "createTicketTemplate", "updateTicketTemplate"],
+    ],
+  ] as const) {
+    it(`finds no difference on ${name}, signed in as staff`, async () => {
+      await schemathesis(
+        [...ids],
+        ["unsupported_method", "positive_data_acceptance", "negative_data_rejection"],
+        [`Cookie: session=${claimsStaffCookie}`, `Origin: ${ORIGIN}`],
+      );
+    });
+  }
 
   // GH-27: the public contact form and its captcha. A schema-valid form answers 422 (`captcha` `failed`: Schemathesis cannot solve the
   // proof of work), and 429 after the per-IP limit, both documented, so `positive_data_acceptance` is off. Every other check runs,

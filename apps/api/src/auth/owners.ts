@@ -55,6 +55,14 @@ const CLAIMS = new Set([
   "getTicket",
   "createTicketMessage",
   "reopenTicket",
+  // BO-12, DR21: the staff's, checked by the definers of 0088 (the stored role, and an agent's own scope).
+  "listTicketQueue",
+  "listTicketAssignees",
+  "getStaffTicket",
+  "updateTicket",
+  "listTicketTemplates",
+  "createTicketTemplate",
+  "updateTicketTemplate",
 ]);
 
 /**

@@ -215,9 +215,9 @@
    "note": "List and profile done; documents with expiry and applications not built"
   },
   "BO-12": {
-   "state": "todo",
+   "state": "partial",
    "name": "Claims queue, notes, templates",
-   "note": "#275"
+   "note": "API done; screens A15, A16 not built (BOR3)"
   },
   "BO-13": {
    "state": "partial",
@@ -869,8 +869,8 @@
    "id": "BOR2",
    "group": "borest",
    "title": "Claims for staff, API: queue, priority, thread, internal notes, templates, archiving",
-   "state": "todo",
-   "prs": []
+   "state": "done",
+   "prs": [412]
   },
   {
    "id": "BOR3",

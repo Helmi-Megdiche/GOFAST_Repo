@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { PATH_METADATA } from "@nestjs/common/constants.js";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { routesOf } from "./http/routes.ts";
 import { loadOperations } from "./http/spec.ts";
 import {
@@ -233,8 +233,13 @@ describe("T29 every route the API registers is in a row or in the short list of 
     return out;
   }
 
+  // Loading every controller is set-up, not the check: on a busy CI machine the first load alone passed the 5 s of a test.
+  let routes: Map<string, string>;
+  beforeAll(async () => {
+    routes = await registered();
+  }, 60_000);
+
   it("every registered operation is mapped by a row or listed in NO_ROW, and the two never overlap", async () => {
-    const routes = await registered();
     expect(routes.size).toBeGreaterThan(30);
     const mapped = mappedOperations();
     const unplaced = [...routes]
@@ -245,13 +250,11 @@ describe("T29 every route the API registers is in a row or in the short list of 
   });
 
   it("nothing in the data is stale: every mapped operation and every NO_ROW entry is registered today", async () => {
-    const routes = await registered();
     expect([...mappedOperations().keys()].filter((id) => !routes.has(id))).toEqual([]);
     expect(Object.keys(NO_ROW).filter((id) => !routes.has(id))).toEqual([]);
   });
 
   it("every mapped operation's kind fits its method (a GET is a read; a quote POST is a read of the cahier)", async () => {
-    const routes = await registered();
     for (const [id, { kinds }] of mappedOperations()) {
       const method = routes.get(id)!.split(" ")[0];
       if (method === "GET") expect([...kinds], id).toEqual(["read"]);
@@ -260,7 +263,6 @@ describe("T29 every route the API registers is in a row or in the short list of 
   });
 
   it("M1: the POST routes mapped as a read are exactly POST_READS (a new one is a decision, not a side effect)", async () => {
-    const routes = await registered();
     const postReads = [...mappedOperations()]
       .filter(([id, { kinds }]) => routes.get(id)!.startsWith("POST ") && kinds.has("read"))
       .map(([id]) => id);

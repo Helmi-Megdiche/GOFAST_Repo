@@ -233,3 +233,21 @@ describe("GH-24 R804: state in the answers, reply and reopen", () => {
     }
   });
 });
+
+describe("BO-12: internal and awaits_client are the staff's", () => {
+  it.each([
+    [{ internal: false }, ["internal"]],
+    [{ awaits_client: false }, ["awaits_client"]],
+    [{ internal: true, awaits_client: true }, ["internal", "awaits_client"]],
+  ])("from a customer %j is 400 staffOnly before anything else", async (flags, names) => {
+    const { port, calls } = fakePort();
+    expect(await refusal(service(port).reply(actor, "T-0001", { message: " ", ...flags }))).toEqual(
+      {
+        status: 400,
+        code: "VALIDATION_FAILED",
+        fields: names.map((name) => ({ name, reason: "staffOnly" })),
+      },
+    );
+    expect(calls).toEqual([]);
+  });
+});

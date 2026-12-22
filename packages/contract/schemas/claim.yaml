@@ -95,3 +95,9 @@ TicketMessageInput:
       minLength: 1
       maxLength: 2000
       description: As in TicketInput.
+    internal:
+      type: boolean
+      description: Staff only (BOR2). A note the customer never sees; `false` when absent.
+    awaits_client:
+      type: boolean
+      description: Staff only (BOR2). The answer asks the customer something; `false` when absent.
