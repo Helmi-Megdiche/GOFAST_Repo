@@ -608,14 +608,11 @@ test("R205: a new price not accepted yet is not ordered from the code step", asy
   await expect(page.getByRole("button", { name: "Accepter le nouveau prix" })).toBeVisible();
   expect(api.calls("POST /v1/orders")).toHaveLength(0);
 
-  // Opened again with that price: back to the review, no second SMS.
-  await page.goto("/fr/commander/code");
-  await expect(page).toHaveURL(/\/commander\/verification$/);
-  expect(api.calls("POST /v1/phone-checks")).toHaveLength(1);
+  // The checked phone is kept: no second SMS once the price is accepted.
   await page.getByRole("button", { name: "Accepter le nouveau prix" }).click();
   await validate(page).click();
-  await enterCode(page);
   await created(page, api);
+  expect(api.calls("POST /v1/phone-checks")).toHaveLength(1);
 });
 
 test("R202: the session ends before the retry: sign-in, then the same key and bytes", async ({
