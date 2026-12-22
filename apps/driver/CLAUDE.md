@@ -209,7 +209,9 @@ build); the condition is inline in `app.tsx` and `app.test.tsx` checks the flag 
   refuse step, expiry or close. It never throws without `AudioContext` or `vibrate`. A browser that blocks audio until a tap: the alert shows a
   line "Le son est désactivé" and the button "Activer le son" (AL03 and AL04) unlocks audio for the session.
   The Android app needs no tap (Capacitor lets the WebView play): it unlocks audio by itself and shows the button only if audio is still off after 1 s.
-  Its vibration needs the `VIBRATE` permission of the manifest (GH-449).
+  Its vibration is native (`lib/native-vibrate.ts`, `AlertVibrationPlugin.java`, permission `VIBRATE`), for two reasons seen on the phone (22 Dec, GH-449):
+  the WebView refuses `navigator.vibrate` until the app has been touched, and Android drops it as touch feedback when that setting is off.
+  It is marked as an alarm (PROVISIONAL, no spec), so it also vibrates on a silent phone.
 - Dev screen: the buttons "Envoyer une nouvelle offre" (`expires_at = now + accept delay`) and "Envoyer une offre sans délai" (`expires_at: null`) create a `proposed`
   mission for the signed-in driver; while off duty they create nothing and say so. The tool is `lib/data/mock/dev-offers.ts` (`createDevOfferTool`), built from the gated dev screen only and
   not from the production mock port; it carries its own marker (`fg-driver-dev-offer-tool`), and `check:dist` fails if the bundle holds that marker or the

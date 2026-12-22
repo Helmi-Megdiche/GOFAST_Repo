@@ -15,6 +15,7 @@ let sound: AlertSound;
 
 vi.mock("@capacitor/core", () => ({
   Capacitor: { isNativePlatform: () => platform.native },
+  registerPlugin: () => ({}),
 }));
 vi.mock("@/lib/alert-sound", async (original) => ({
   ...(await original<typeof AlertSoundModule>()),
