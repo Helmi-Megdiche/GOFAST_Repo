@@ -1,0 +1,255 @@
+# BOR2 (BO-12, R804, DR21): claims as staff handle them. These answers hold internal notes and names: no customer operation uses them (T30).
+TicketPriority:
+  type: string
+  enum: [critical, high, normal]
+  description: The three priorities of A15. A new claim is `normal`; only staff change it, and the customer never sees it.
+TicketQueueView:
+  type: string
+  enum: [open, mine, due_soon, resolved, archived]
+  description: >-
+    `open`: not resolved (waiting for the customer included). `mine`: the open ones given to the caller. `due_soon`: the open ones whose answer
+    is late or due within 4 hours (PROVISIONAL, the cahier gives no figure). `resolved`: closed and still reopenable. `archived`: 30 days or
+    more after the first closing (R804).
+TicketAssignee:
+  type: object
+  required: [id, name, role]
+  additionalProperties: false
+  properties:
+    id: { $ref: "common.yaml#/ResourceId" }
+    name: { type: [string, "null"], description: Null when the account has no name. }
+    role:
+      type: string
+      enum: [agent, operations, customer_service, admin]
+      description: The role that lets this person handle claims.
+TicketStaffRef:
+  type: object
+  required: [id, name]
+  additionalProperties: false
+  properties:
+    id: { $ref: "common.yaml#/ResourceId" }
+    name: { type: [string, "null"], description: Null when the account has no name. }
+TicketQueueItem:
+  type: object
+  required:
+    [
+      ref,
+      category,
+      priority,
+      state,
+      customer_name,
+      order_code,
+      declared_value_millimes,
+      assignee,
+      answer_due_at,
+      created_at,
+      updated_at,
+    ]
+  additionalProperties: false
+  properties:
+    ref: { $ref: "claim.yaml#/TicketRef" }
+    category:
+      type: string
+      description: A category of `createTicket`, or `contact` for a contact request.
+    priority: { $ref: "#/TicketPriority" }
+    state: { $ref: "claim.yaml#/ClaimState" }
+    customer_name:
+      type: [string, "null"]
+      description: The company of the order, else its owner; the name given in a contact request. Null for a closed account.
+    order_code:
+      description: Null for a contact request with no known order.
+      oneOf: [{ $ref: "common.yaml#/TrackingNumber" }, { type: "null" }]
+    declared_value_millimes:
+      description: The declared value of the order's parcels together; null with no order.
+      oneOf: [{ $ref: "common.yaml#/Money" }, { type: "null" }]
+    assignee:
+      description: Null while nobody has it.
+      oneOf: [{ $ref: "#/TicketStaffRef" }, { type: "null" }]
+    answer_due_at:
+      type: [string, "null"]
+      format: date-time
+      description: >-
+        R804: 48 hours after the customer started to wait (the opening, their first message since GOFAST's last answer, or the reopening).
+        Null once GOFAST has answered, and while the claim is resolved. An internal note is not an answer.
+    created_at: { type: string, format: date-time }
+    updated_at:
+      { type: string, format: date-time, description: The last change the customer can see. }
+TicketQueueCounts:
+  type: object
+  required: [open, mine, due_soon, resolved]
+  additionalProperties: false
+  properties:
+    open: { type: integer, minimum: 0 }
+    mine: { type: integer, minimum: 0 }
+    due_soon: { type: integer, minimum: 0 }
+    resolved: { type: integer, minimum: 0 }
+TicketQueuePage:
+  type: object
+  required: [items, counts, next_cursor]
+  additionalProperties: false
+  properties:
+    items:
+      type: array
+      items: { $ref: "#/TicketQueueItem" }
+    counts: { $ref: "#/TicketQueueCounts" }
+    next_cursor:
+      type: [string, "null"]
+      description: Pass it as `cursor` for the next page. Null on the last page.
+StaffTicketMessage:
+  type: object
+  required: [id, author, author_name, internal, body, created_at]
+  additionalProperties: false
+  properties:
+    id: { $ref: "common.yaml#/ResourceId" }
+    author:
+      type: string
+      enum: [client, staff, contact]
+      description: "`contact` is the text of a contact request, written with no account."
+    author_name: { type: [string, "null"] }
+    internal: { type: boolean, description: "`true` for a note the customer never sees (T30)." }
+    body: { type: string }
+    created_at: { type: string, format: date-time }
+StaffTicketCustomer:
+  type: object
+  required: [name, phone, locale]
+  additionalProperties: false
+  properties:
+    name: { type: [string, "null"] }
+    phone:
+      type: [string, "null"]
+      description: The phone of the account that owns the order, or of the member who opened the claim.
+    locale: { type: string, enum: [fr, ar, en], description: The language to answer in. }
+StaffTicketOrder:
+  type: object
+  required: [id, code, status, declared_value_millimes, delivered_at, driver_name]
+  additionalProperties: false
+  properties:
+    id: { $ref: "common.yaml#/ResourceId" }
+    code: { $ref: "common.yaml#/TrackingNumber" }
+    status: { type: string, description: The state of the order. }
+    declared_value_millimes: { $ref: "common.yaml#/Money" }
+    delivered_at:
+      type: [string, "null"]
+      format: date-time
+      description: When a parcel was last delivered, for the 48 hours of R801; null when none was.
+    driver_name:
+      {
+        type: [string, "null"],
+        description: The driver of the last mission that was not refused or expired.,
+      }
+StaffTicketContact:
+  type: object
+  required: [request_type, name, phone, email, tracking_code, has_file]
+  additionalProperties: false
+  properties:
+    request_type: { type: string, enum: [question, quote, claim] }
+    name: { type: string }
+    phone: { $ref: "common.yaml#/PhoneE164" }
+    email: { type: string }
+    tracking_code: { type: [string, "null"], description: As the person wrote it. }
+    has_file: { type: boolean, description: A file came with the request. No route serves it yet. }
+StaffTicket:
+  type: object
+  required:
+    [
+      ref,
+      category,
+      priority,
+      state,
+      assignee,
+      answer_due_at,
+      created_at,
+      updated_at,
+      reopenable_until,
+      can_act,
+      customer,
+      order,
+      contact,
+      messages,
+    ]
+  additionalProperties: false
+  properties:
+    ref: { $ref: "claim.yaml#/TicketRef" }
+    category: { type: string, description: As in TicketQueueItem. }
+    priority: { $ref: "#/TicketPriority" }
+    state: { $ref: "claim.yaml#/ClaimState" }
+    assignee:
+      oneOf: [{ $ref: "#/TicketStaffRef" }, { type: "null" }]
+    answer_due_at:
+      { type: [string, "null"], format: date-time, description: As in TicketQueueItem. }
+    created_at: { type: string, format: date-time }
+    updated_at: { type: string, format: date-time }
+    reopenable_until:
+      type: [string, "null"]
+      format: date-time
+      description: While the claim is resolved, the end of the 30 days of R804; otherwise null.
+    can_act:
+      type: boolean
+      description: >-
+        Whether the caller may write on this claim now. False for the roles that only read, for an agent when someone else has it, and once it
+        is archived.
+    customer:
+      description: Null for a contact request.
+      oneOf: [{ $ref: "#/StaffTicketCustomer" }, { type: "null" }]
+    order:
+      description: Null for a contact request with no known order.
+      oneOf: [{ $ref: "#/StaffTicketOrder" }, { type: "null" }]
+    contact:
+      description: Who wrote a contact request; null for a claim.
+      oneOf: [{ $ref: "#/StaffTicketContact" }, { type: "null" }]
+    messages:
+      type: array
+      description: Oldest first, internal notes included.
+      items: { $ref: "#/StaffTicketMessage" }
+TicketUpdate:
+  type: object
+  minProperties: 1
+  additionalProperties: false
+  properties:
+    priority: { $ref: "#/TicketPriority" }
+    category: { type: string, minLength: 1, maxLength: 50 }
+    assignee_id:
+      description: Who handles it; null gives it back to the queue.
+      oneOf: [{ $ref: "common.yaml#/ResourceId" }, { type: "null" }]
+    state: { type: string, enum: [open, resolved] }
+TicketTemplateTitle:
+  type: string
+  minLength: 1
+  maxLength: 80
+TicketTemplateBody:
+  type: string
+  minLength: 1
+  maxLength: 2000
+  description: The text to insert in an answer, at most the length of a message.
+TicketTemplateBodyOrNull:
+  description: Null when this language has no text; the screen then offers the French one.
+  oneOf: [{ $ref: "#/TicketTemplateBody" }, { type: "null" }]
+TicketTemplate:
+  type: object
+  required: [id, title, body_fr, body_ar, body_en, active]
+  additionalProperties: false
+  properties:
+    id: { $ref: "common.yaml#/ResourceId" }
+    title: { $ref: "#/TicketTemplateTitle" }
+    body_fr: { $ref: "#/TicketTemplateBody" }
+    body_ar: { $ref: "#/TicketTemplateBodyOrNull" }
+    body_en: { $ref: "#/TicketTemplateBodyOrNull" }
+    active: { type: boolean }
+TicketTemplateCreate:
+  type: object
+  required: [title, body_fr]
+  additionalProperties: false
+  properties:
+    title: { $ref: "#/TicketTemplateTitle" }
+    body_fr: { $ref: "#/TicketTemplateBody" }
+    body_ar: { $ref: "#/TicketTemplateBodyOrNull" }
+    body_en: { $ref: "#/TicketTemplateBodyOrNull" }
+TicketTemplateUpdate:
+  type: object
+  minProperties: 1
+  additionalProperties: false
+  properties:
+    title: { $ref: "#/TicketTemplateTitle" }
+    body_fr: { $ref: "#/TicketTemplateBody" }
+    body_ar: { $ref: "#/TicketTemplateBodyOrNull" }
+    body_en: { $ref: "#/TicketTemplateBodyOrNull" }
+    active: { type: boolean }

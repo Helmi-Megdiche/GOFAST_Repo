@@ -250,3 +250,11 @@ ZoneId:
   schema:
     type: string
     format: uuid
+TicketTemplateId:
+  name: id
+  in: path
+  required: true
+  description: A reply template of the claims.
+  schema:
+    type: string
+    format: uuid
