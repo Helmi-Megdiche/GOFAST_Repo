@@ -2407,7 +2407,7 @@ export interface paths {
         put?: never;
         /**
          * Open a claim on an order
-         * @description ESP-06, R801-R804. Opens a claim with its first message. Refusals, all before anything is written: 400 VALIDATION_FAILED for a message that is blank after trimming (`message`, `minLength`), holds a NUL (`invalid`) or is too long (`maxLength`), and for a category that is not in the list (`category`, `categoryInvalid`); 422 RULE_REFUSED (`order_code`, `orderNotFound`) for an unknown order and for another account's order alike. R801 (report within 48 h of the delivery or the discovery) is not checked: the discovery date is the client's word. A closed or suspended account has no session (401); 403 only when it is closed during the request. No attachments yet (Part of #24).
+         * @description ESP-06, R801-R804. Opens a claim with its first message. Refusals, all before anything is written: 400 VALIDATION_FAILED for a message that is blank after trimming (`message`, `minLength`), holds a NUL (`invalid`) or is too long (`maxLength`), and for a category that is not in the list (`category`, `categoryInvalid`); 422 RULE_REFUSED (`order_code`, `orderNotFound`) for an unknown order and for another account's order alike. R801 (report within 48 h of the delivery or the discovery) is not checked: the discovery date is the client's word. Staff (BOR2, technique-api.md line 34: Agent, Opérations, Service client, Admin) open a claim for a customer on the phone, on any order; the first message is then theirs, and the customer sees it. A closed or suspended account has no session (401); 403 only when it is closed during the request. No attachments yet (Part of #24).
          */
         post: operations["createTicket"];
         delete?: never;
@@ -2435,7 +2435,7 @@ export interface paths {
         head?: never;
         /**
          * Sort, assign, resolve or reopen a claim (staff)
-         * @description BOR2 (BO-12, R804, DR21). Addition to the cahier. Only the fields sent change, all or none. Opérations, Service client and Admin act on every claim. PROVISIONAL (DR21 gives Agent the letter A, their own work): an agent acts on a claim that is theirs or nobody's, and `assignee_id` can only be themself or null; else 403. `state: resolved` closes the claim; `state: open` reopens a resolved one until exactly 30 days after its FIRST closing (R804) and leaves one that is not resolved (`open` or `to_complete`) as it is. A claim reopened in time and closed again after those 30 days is archived at once. An archived claim is read-only: 409 STATE_CONFLICT, field `status`, reason `archived`. 422 RULE_REFUSED: `assigneeInvalid` on `assignee_id` (unknown, not active, or not a role that handles claims) and `contactCategory` on `category` (a contact request keeps its category, and a claim cannot become one; the category it already has is no change). 400 `categoryInvalid` for a category outside the list of `createTicket`. A call that changes nothing answers 200 and writes nothing; a change is written to the audit log with the values before and after (R805).
+         * @description BOR2 (BO-12, R804, DR21). Addition to the cahier. Only the fields sent change, all or none. Opérations, Service client and Admin act on every claim. PROVISIONAL (DR21 gives Agent the letter A, their own work): an agent acts on a claim that is theirs or nobody's, and `assignee_id` can only be themself or null; else 403. `state: resolved` closes the claim; `state: open` reopens a resolved one until exactly 30 days after its FIRST closing (R804) and leaves one that is not resolved (`open` or `to_complete`) as it is. A claim reopened in time and closed again after those 30 days is archived at once. An archived claim is read-only, whatever valid change is sent: 409 STATE_CONFLICT, field `status`, reason `archived`. 422 RULE_REFUSED: `assigneeInvalid` on `assignee_id` (unknown, not active, or not a role that handles claims) and `contactCategory` on `category` (a contact request keeps its category, and a claim cannot become one; the category it already has is no change). 400 `categoryInvalid` for a category outside the list of `createTicket`. A call that changes nothing answers 200 and writes nothing; a change is written to the audit log with the values before and after (R805).
          */
         patch: operations["updateTicket"];
         trace?: never;
@@ -2451,7 +2451,7 @@ export interface paths {
         put?: never;
         /**
          * Answer on a claim
-         * @description While the claim is `open` or `to_complete` (an answer to a claim that waited for the client opens it again). A resolved claim must be reopened first and an archived one is read-only: 409 STATE_CONFLICT with the field `status` and the reason `resolved` or `archived`, with nothing written, as the reopen route answers a state refusal. On this keyed route the other 409 is KEY_REUSED. The message is checked as in createTicket (400). Another account's claim answers 404. A closed or suspended account has no session (401); 403 only when it is closed during the request. The archive date is 30 days after the FIRST closing of the claim (R804).
+         * @description While the claim is `open` or `to_complete` (an answer to a claim that waited for the client opens it again). A resolved claim must be reopened first and an archived one is read-only: 409 STATE_CONFLICT with the field `status` and the reason `resolved` or `archived`, with nothing written, as the reopen route answers a state refusal. On this keyed route the other 409 is KEY_REUSED. The message is checked as in createTicket (400). Another account's claim answers 404. A closed or suspended account has no session (401); 403 only when it is closed during the request. Staff (BOR2: Agent, Opérations, Service client, Admin) answer here too, an agent only on a claim that is theirs or nobody's (else 403). `internal: true` writes a note the customer never sees (T30): it answers nothing, changes no state, and is accepted on a resolved claim that is not archived. `awaits_client: true` asks the customer something: the claim becomes `to_complete`. A contact request takes notes only: 422 RULE_REFUSED `noClientChannel` on `internal`. Either field from a customer answers 400 `staffOnly`; both `true` together 400 `invalid` on `awaits_client`. The archive date is 30 days after the FIRST closing of the claim (R804).
          */
         post: operations["createTicketMessage"];
         delete?: never;
@@ -5795,7 +5795,7 @@ export interface components {
              * @description When a parcel was last delivered, for the 48 hours of R801; null when none was.
              */
             delivered_at: string | null;
-            /** @description The driver of the last mission a driver accepted and that was not withdrawn; null when none was. */
+            /** @description The driver of the last mission a driver accepted and that staff did not take back from them (`driverRemoved`); null when none was. */
             driver_name: string | null;
             id: components["schemas"]["ResourceId"];
             /** @description The state of the order. */
@@ -5935,6 +5935,10 @@ export interface components {
             id: components["schemas"]["ResourceId"];
         };
         TicketMessageInput: {
+            /** @description Staff only (BOR2). The answer asks the customer something; `false` when absent. */
+            awaits_client?: boolean;
+            /** @description Staff only (BOR2). A note the customer never sees; `false` when absent. */
+            internal?: boolean;
             /** @description As in TicketInput. */
             message: string;
         };
@@ -10750,6 +10754,7 @@ export interface operations {
             403: components["responses"]["AccessDenied"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["StateConflictOrKeyReused"];
+            422: components["responses"]["RuleRefused"];
             500: components["responses"]["InternalError"];
         };
     };

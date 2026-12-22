@@ -141,7 +141,7 @@ StaffTicketOrder:
     driver_name:
       {
         type: [string, "null"],
-        description: The driver of the last mission a driver accepted and that was not withdrawn; null when none was.,
+        description: The driver of the last mission a driver accepted and that staff did not take back from them (`driverRemoved`); null when none was.,
       }
 StaffTicketContact:
   type: object

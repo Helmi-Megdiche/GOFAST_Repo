@@ -301,9 +301,16 @@ describe("definer functions", () => {
       "can_reset_password",
       "cancel_order",
       "claim_actor",
+      "claim_assignees", // BO-12 (0088)
+      "claim_customer", // BO-12 (0088)
+      "claim_customer_name", // BO-12 (0088)
       "claim_for_update",
       "claim_light_account",
       "claim_light_account_google", // GH-212 (0042): the Google claim of a light account, owned by fastgo_account_writer
+      "claim_queue", // BO-12 (0088)
+      "claim_reader", // BO-12 (0088)
+      "claim_staff_lock", // BO-12 (0088)
+      "claim_staff_view", // BO-12 (0088)
       "close_account",
       "company_has_approved_contract", // MER1 (0068): the R104 question of the order path
       "confirm_order",
@@ -311,12 +318,14 @@ describe("definer functions", () => {
       "contract_actor", // MER1 (0068): internal, the stored role of the caller
       "create_account",
       "create_claim",
+      "create_claim_staff", // BO-12 (0088)
       "create_contact_request",
       "create_contract", // MER1 (0068)
       "create_google_account",
       "create_mission_photo", // GH-230 (0036): the failure photo definers, owned by fastgo_driver_writer
       "create_price_list", // ADM2 (0083)
       "create_staff_user", // ADM5 (0089): owned by fastgo_staff_auth, called by the app
+      "create_ticket_template", // BO-12 (0088)
       "create_zone", // ADM6 (0084): the zones admin, owned by fastgo_order_writer
       "credit_balance", // MER3 (0074): the outstanding balance of a company
       "dashboard", // GH-26 (0038): the staff dashboard, owned by fastgo_order_writer
@@ -413,6 +422,7 @@ describe("definer functions", () => {
       "remove_member",
       "reopen_claim",
       "reply_claim",
+      "reply_claim_staff", // BO-12 (0088)
       "reschedule_order",
       "resend_staff_invitation", // ADM5 (0089): owned by fastgo_staff_auth, called by the app
       "run_offer_timeouts", // GH-296 (0048): the worker's offer timeouts
@@ -435,11 +445,15 @@ describe("definer functions", () => {
       "team_actor",
       "team_close_lock",
       "team_members",
+      "ticket_template_json", // BO-12 (0088)
+      "ticket_templates", // BO-12 (0088)
       "touch_driver_device",
       "touch_driver_live", // LIVE3 (0061): the ws process stamps the phone's live channel, owned by fastgo_driver_writer
       "tracking",
       "unassign_mission",
+      "update_claim_staff", // BO-12 (0088)
       "update_staff_user", // ADM5 (0089): owned by fastgo_staff_auth, called by the app
+      "update_ticket_template", // BO-12 (0088)
       "update_zone", // ADM6 (0084)
       "validate_loss",
       "zone_outline", // ADM6 (0084)
@@ -500,6 +514,37 @@ describe("definer functions", () => {
         expect(f, f.proname).toMatchObject({
           owner: "fastgo_claim_writer",
           app: !f.proname.startsWith("claim_"),
+          ro: false,
+          worker: false,
+        });
+        expect(f.cfg, f.proname).toContain("search_path=pg_catalog, core");
+        continue;
+      }
+      // BO-12 (0088): the staff claim definers belong to fastgo_order_writer; the app calls the entry points, nobody calls the helpers directly.
+      const CLAIM_STAFF_HELPERS = [
+        "claim_customer",
+        "claim_customer_name",
+        "claim_reader",
+        "claim_staff_lock",
+        "ticket_template_json",
+      ];
+      if (
+        [
+          ...CLAIM_STAFF_HELPERS,
+          "claim_assignees",
+          "claim_queue",
+          "claim_staff_view",
+          "create_claim_staff",
+          "create_ticket_template",
+          "reply_claim_staff",
+          "ticket_templates",
+          "update_claim_staff",
+          "update_ticket_template",
+        ].includes(f.proname)
+      ) {
+        expect(f, f.proname).toMatchObject({
+          owner: "fastgo_order_writer",
+          app: !CLAIM_STAFF_HELPERS.includes(f.proname),
           ro: false,
           worker: false,
         });

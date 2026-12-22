@@ -207,6 +207,8 @@ const EXPECTED: Record<string, Expect> = {
   "core.files": { app: [], ro: "none", rls: true },
   "core.ticket_files": { app: [], ro: "none", rls: true },
   "core.ticket_contacts": { app: [], ro: "none", rls: true },
+  // BO-12 (0088): the reply templates, read and written by the definers of fastgo_order_writer only.
+  "gestion.ticket_templates": { app: [], ro: "none", rls: true },
   "core.idempotency_keys": {
     app: ["DELETE", "INSERT", "SELECT", "UPDATE"],
     ro: "none",
@@ -383,7 +385,7 @@ const ERASER: Record<string, Rights> = {
   "gestion.invoices": { c: { SELECT: ["company_id", "customer_id", "due_millimes", "id"] } },
   "gestion.invoice_lines": { c: { SELECT: ["invoice_id", "kind", "net_millimes", "parcel_id"] } },
   // GH-24 B3: close_account reads the person's unresolved claims (its own rows only, eraser_select).
-  "core.tickets": { c: { SELECT: ["opened_by", "status"] } },
+  "core.tickets": { c: { SELECT: ["category", "opened_by", "order_id", "status"] } },
 };
 const PUBLIC_READER: Record<string, Rights> = {
   "core.orders": {
@@ -858,7 +860,8 @@ const ORDER_WRITER: Record<string, Rights> = {
   "core.recipient_positions": { t: ["DELETE", "INSERT", "SELECT", "UPDATE"] },
   "core.recipient_slot_choices": { t: ["DELETE", "INSERT", "SELECT", "UPDATE"] },
   // SUI-03 (0057): the in-place landmark update checks that the address is no company's billing address.
-  "core.companies": { c: { SELECT: ["billing_address_id", "id"] } },
+  // BO-12 (0088): the name of a company on its claim.
+  "core.companies": { c: { SELECT: ["billing_address_id", "id", "legal_name"] } },
   "core.orders": {
     c: {
       SELECT: [
@@ -869,6 +872,7 @@ const ORDER_WRITER: Record<string, Rights> = {
         "canceled_at",
         "created_at",
         "created_by",
+        "declared_value_millimes", // BO-12 (0088): the cap of R802 on a claim
         "delivery_slot_end", // GH-26 B2 (0028): lock_reschedule reads the slots, reschedule_order sets the pickup window
         "delivery_slot_start",
         "departure_zone_id", // GH-290 (0044): the pickup délégation, read by driver_block_reasons
@@ -921,6 +925,53 @@ const ORDER_WRITER: Record<string, Rights> = {
         "status",
         "total_millimes",
       ],
+    },
+  },
+  // BO-12 (0088): the staff claim definers (queue, one claim, opening, answer, update).
+  "core.tickets": {
+    c: {
+      SELECT: [
+        "assignee_id",
+        "category",
+        "closed_at",
+        "created_at",
+        "first_closed_at",
+        "id",
+        "opened_by",
+        "order_id",
+        "priority",
+        "ref",
+        "status",
+        "updated_at",
+        "waiting_since",
+      ],
+      INSERT: ["category", "created_at", "opened_by", "order_id", "updated_at"],
+      UPDATE: [
+        "assignee_id",
+        "category",
+        "closed_at",
+        "priority",
+        "status",
+        "updated_at",
+        "waiting_since",
+      ],
+    },
+  },
+  "core.ticket_messages": {
+    c: {
+      SELECT: ["author_id", "author_kind", "body", "created_at", "id", "is_internal", "ticket_id"],
+      INSERT: ["author_id", "author_kind", "body", "created_at", "is_internal", "ticket_id"],
+    },
+  },
+  "core.ticket_contacts": {
+    c: { SELECT: ["email", "name", "phone_e164", "request_type", "ticket_id", "tracking_code"] },
+  },
+  "core.ticket_files": { c: { SELECT: ["ticket_id"] } },
+  "gestion.ticket_templates": {
+    c: {
+      SELECT: ["active", "body_ar", "body_en", "body_fr", "id", "title"],
+      INSERT: ["body_ar", "body_en", "body_fr", "created_at", "title", "updated_at"],
+      UPDATE: ["active", "body_ar", "body_en", "body_fr", "title", "updated_at"],
     },
   },
   // GH-26 (0028): `attempts` is read by lock_parcel (the API decides on it).
@@ -1169,10 +1220,11 @@ const CLAIM_WRITER: Record<string, Rights> = {
         "ref",
         "status",
         "updated_at",
+        "waiting_since", // 0088: a reply or a reopen starts the wait again
       ],
       // GH-27: id and ref too, so create_contact_request makes them and never reads a contact ticket back.
       INSERT: ["category", "created_at", "id", "opened_by", "order_id", "ref", "updated_at"],
-      UPDATE: ["closed_at", "status", "updated_at"],
+      UPDATE: ["closed_at", "status", "updated_at", "waiting_since"],
     },
   },
   "core.ticket_messages": {
