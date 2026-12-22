@@ -109,8 +109,7 @@ export const ROWS: Row[] = [
   {
     id: "DR02",
     letters: { Dir: "V", Ops: "V", Cpt: "V", Adm: "V" },
-    operations: [],
-    blockedBy: `financial figures: ${BO}`,
+    operations: [read("getIndicators")],
   },
   {
     id: "DR03",
@@ -592,7 +591,7 @@ export const NO_ROW: Record<string, string> = {
   getDriverSession:
     "the driver's own session; DR19 and DR20 tests call it as every role in driver-signin.int.test.ts",
   getDashboard:
-    'BO-01 (GH-26): the six roles of DR01 read it, the `money` block (DR02) only management, operations and admin; `dashboard.int.test.ts` "DR01" and "DR02" call it as every role. DR01 and DR02 stay blocked in the matrix: no row maps this route yet',
+    'BO-01 (GH-26): the six roles of DR01 read it, the `money` block (DR02) only management, operations and admin; `dashboard.int.test.ts` "DR01" and "DR02" call it as every role. DR01 stays blocked in the matrix, and the DR02 row maps getIndicators (BOR10), not this route',
   createMissionPhoto:
     'driver only (x-roles [driver]; an addition to the cahier, no DR row; EX15 stays for the proofs); `driver-photos.int.test.ts` "LIV-10: no session is 401, a customer and staff (who do not take photos) are 403"',
   getPhoto:

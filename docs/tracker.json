@@ -315,8 +315,9 @@
    "name": "Versioned contracts and price grids"
   },
   "GES-04": {
-   "state": "todo",
-   "name": "Basic indicators"
+   "state": "done",
+   "name": "Basic indicators",
+   "note": "Screen A30 (BOR10): margin and targets are GES-08, L2"
   },
   "FE-08": {
    "state": "done",
@@ -952,8 +953,8 @@
    "id": "BOR10",
    "group": "borest",
    "title": "Basic indicators: volumes, revenue, receivables, COD to pay out (A30)",
-   "state": "todo",
-   "prs": []
+   "state": "done",
+   "prs": [457]
   },
   {
    "id": "SEO2",

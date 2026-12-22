@@ -5186,6 +5186,63 @@
         "keyReused": "La demande n'a pas pu être traitée. Rechargez la page.",
         "unavailable": "Le service ne répond pas. Réessayez : l'action ne sera pas appliquée deux fois."
       }
+    },
+    "indicators": {
+      "subtitle": "Mois affiché : {month}",
+      "subtitleRunning": "Mois en cours : {month}, chiffres à ce jour",
+      "month": "Mois",
+      "chooseMonth": "Choisir un mois",
+      "errors": {
+        "invalid": "Choisissez un mois dans la liste.",
+        "future": "Ce mois n'a pas encore commencé."
+      },
+      "loading": "Chargement des indicateurs…",
+      "error": "Impossible de charger les indicateurs.",
+      "retry": "Réessayer",
+      "tiles": {
+        "revenue": "Chiffre d'affaires",
+        "created": "Commandes créées",
+        "receivables": "Créances",
+        "cod": "COD à reverser"
+      },
+      "change": "<percent></percent> par rapport à {month}",
+      "previous": "{month} : <value></value>",
+      "previousRunning": "{month} en entier : <value></value>",
+      "overdueDetail": "dont <amount></amount> en retard, {count, plural, one {# facture} other {# factures}}",
+      "noneOverdue": "Aucune facture en retard",
+      "invoices": "{count, plural, one {# facture} other {# factures}}",
+      "stateNow": "Situation actuelle, lue le <time></time>. Elle ne suit pas le mois choisi.",
+      "volumes": {
+        "title": "Volumes",
+        "created": "Commandes créées, annulées comprises",
+        "delivered": "Commandes livrées, en entier ou en partie",
+        "link": "Voir le rapport des commandes"
+      },
+      "revenue": {
+        "title": "Chiffre d'affaires",
+        "note": "Avant TVA et timbre. Le COD n'en fait jamais partie.",
+        "orderInvoices": "Factures à la commande",
+        "monthly": "Facturation mensuelle des marchands, brouillons pas encore émis compris",
+        "creditNotes": "Avoirs, en moins",
+        "total": "Total",
+        "link": "Voir les factures"
+      },
+      "receivables": {
+        "title": "Créances",
+        "total": "Total à encaisser",
+        "overdue": "dont en retard",
+        "note": "Seules les factures mensuelles ont une date d'échéance.",
+        "link": "Voir les factures"
+      },
+      "cod": {
+        "title": "COD à reverser",
+        "prepare": "À préparer",
+        "transfer": "À virer",
+        "total": "Total à reverser",
+        "drivers": "Chez les livreurs, pas encore compté",
+        "driversNote": "Ce montant n'est pas dans le total.",
+        "link": "Voir les reversements"
+      }
     }
   },
   "driverApp": {

@@ -5,7 +5,7 @@ import type { Actor } from "../http/session.ts";
 import type { ReportCounts, ReportPeriod, ReportsPort } from "./reports.service.ts";
 
 /** The pg error code, wrapped by the driver in `cause`. */
-const pgCode = (error: unknown): string | undefined => {
+export const pgCode = (error: unknown): string | undefined => {
   const e = error as { code?: string; cause?: { code?: string } };
   return e.cause?.code ?? e.code;
 };

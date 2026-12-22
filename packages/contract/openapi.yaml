@@ -115,6 +115,8 @@ paths:
     $ref: paths/dashboard.yaml
   /v1/reports/orders:
     $ref: paths/reports-orders.yaml
+  /v1/indicators:
+    $ref: paths/indicators.yaml
   /v1/orders:
     $ref: paths/orders.yaml
   /v1/orders/{id}:

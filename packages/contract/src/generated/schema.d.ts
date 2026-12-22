@@ -1057,6 +1057,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/indicators": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The basic indicators of a month (screen A30)
+         * @description GES-04, DR02, R708. Volumes, revenue, receivables and COD to pay out, read in one consistent read. The volumes and the revenue are those of `month` (Africa/Tunis) and of the month before; the receivables and the COD are those of `generated_at`. Addition to the cahier (its table has no indicator route). The margin, the targets and the on-time rate of the mockup are not in GES-04 (cost and margin are GES-08, L2). PROVISIONAL (BOR10, the cahier sets none of these): an order counts in the month it was created, canceled included, as in the orders report; revenue is what the month billed before VAT and stamp, less the credit notes issued in it; a merchant's monthly billing counts in the month of its draft, not on the day the accountant issues it. While no VAT is decided (reponses-gofast.md:30) a credit note is taken whole. Refusals: 400 VALIDATION_FAILED on a missing or bad `month`, or a month that has not started (`future` on `month`).
+         */
+        get: operations["getIndicators"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/invoice-drafts": {
         parameters: {
             query?: never;
@@ -4309,6 +4329,67 @@ export interface components {
             hour: number;
             /** @description The same hour on the same weekday one week earlier. Null for a future hour of today. For the current hour it is the full hour a week earlier, not cut at the clock time. */
             last_week: components["schemas"]["DashboardCount"] | null;
+        };
+        /** @description The COD GOFAST holds for the merchants at `generated_at`, whatever the month asked (R707). `to_pay_out_millimes` = `to_prepare_millimes` + `to_transfer_millimes`. `with_drivers_millimes` is not in it: the cashier has not counted that money yet. */
+        IndicatorCod: {
+            to_pay_out_millimes: components["schemas"]["Money"];
+            /** @description Collected on delivered parcels, counted by the cashier and on no payout yet. All of it up to now, so it can pass the `to_prepare_millimes` of getCodBalance, which stops at one Tuesday. */
+            to_prepare_millimes: components["schemas"]["Money"];
+            /** @description Net of the payouts prepared and not transferred yet. The same figure as in getCodBalance. */
+            to_transfer_millimes: components["schemas"]["Money"];
+            /** @description COD collected in cash sessions not counted yet. The same figure as in getCodBalance. */
+            with_drivers_millimes: components["schemas"]["Money"];
+        };
+        IndicatorCount: number;
+        /**
+         * @description A calendar month in Africa/Tunis, `YYYY-MM`.
+         * @example 2026-12
+         */
+        IndicatorMonth: string;
+        /** @description The whole calendar month before, with the same definitions. */
+        IndicatorPrevious: {
+            month: components["schemas"]["IndicatorMonth"];
+            orders_created: components["schemas"]["IndicatorCount"];
+            orders_delivered: components["schemas"]["IndicatorCount"];
+            revenue_millimes: components["schemas"]["IndicatorSignedMoney"];
+        };
+        /** @description Invoices not fully paid at `generated_at`, whatever the month asked. The amounts are what is still due (`due_millimes`). */
+        IndicatorReceivables: {
+            invoices: components["schemas"]["IndicatorCount"];
+            overdue_invoices: components["schemas"]["IndicatorCount"];
+            /** @description The part whose `due_on` is before today (Africa/Tunis). Only a monthly invoice has a due date (R211). */
+            overdue_millimes: components["schemas"]["Money"];
+            total_millimes: components["schemas"]["Money"];
+        };
+        /** @description What the month billed, before VAT and stamp. `total_millimes` = `order_invoices_millimes` + `monthly_billing_millimes` - `credit_notes_millimes`. The COD is never in it (R708). */
+        IndicatorRevenue: {
+            /** @description Credit notes issued in the month (R602). A proposed or approved one does not count. */
+            credit_notes_millimes: components["schemas"]["Money"];
+            /** @description Net of the lines of the merchants' monthly drafts of that month (FIN-02), issued or not. The invoice made from a draft is not counted again, whatever day it is issued. */
+            monthly_billing_millimes: components["schemas"]["Money"];
+            /** @description Net of the invoices of one order issued in the month (R601). */
+            order_invoices_millimes: components["schemas"]["Money"];
+            total_millimes: components["schemas"]["IndicatorSignedMoney"];
+        };
+        Indicators: {
+            cod: components["schemas"]["IndicatorCod"];
+            generated_at: components["schemas"]["UtcTimestamp"];
+            month: components["schemas"]["IndicatorMonth"];
+            previous: components["schemas"]["IndicatorPrevious"];
+            receivables: components["schemas"]["IndicatorReceivables"];
+            revenue: components["schemas"]["IndicatorRevenue"];
+            volumes: components["schemas"]["IndicatorVolumes"];
+        };
+        /**
+         * @description An amount in millimes that can be below 0 (the credit notes of a month can pass what it billed). Never a float.
+         * @example 48500
+         */
+        IndicatorSignedMoney: number;
+        IndicatorVolumes: {
+            /** @description Orders created in the month, canceled ones included, whatever their state now. The same count as `total` of getOrdersReport. */
+            orders_created: components["schemas"]["IndicatorCount"];
+            /** @description Orders that ended in the month as `delivered` or `partially_delivered`, whenever they were created. */
+            orders_delivered: components["schemas"]["IndicatorCount"];
         };
         /** @description The body of a INTERNAL_ERROR answer. The code is fixed by the status. */
         InternalErrorBody: {
@@ -8955,6 +9036,33 @@ export interface operations {
                     };
                 };
             };
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getIndicators: {
+        parameters: {
+            query: {
+                /** @description The month, `YYYY-MM` in Africa/Tunis, from 2000-01. The running month gives its figures so far. */
+                month: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The indicators. A month with nothing gives zeros. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Indicators"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
             500: components["responses"]["InternalError"];
         };
     };

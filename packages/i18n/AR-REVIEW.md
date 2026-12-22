@@ -1493,6 +1493,49 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.incidents.tabs.deliveries` | عمليات التسليم الفاشلة | Remises ratées | [ ] |
 | `backoffice.incidents.tabs.label` | نوع الحادث | Type d'incident | [ ] |
 | `backoffice.incidents.tabs.pickups` | عمليات الاستلام الفاشلة | Collectes ratées | [ ] |
+| `backoffice.indicators.change` | <percent></percent> مقارنة بشهر {month} | <percent></percent> par rapport à {month} | [ ] |
+| `backoffice.indicators.chooseMonth` | اختر شهرًا | Choisir un mois | [ ] |
+| `backoffice.indicators.cod.drivers` | لدى السائقين، لم يُعدّ بعد | Chez les livreurs, pas encore compté | [ ] |
+| `backoffice.indicators.cod.driversNote` | هذا المبلغ غير داخل في المجموع. | Ce montant n'est pas dans le total. | [ ] |
+| `backoffice.indicators.cod.link` | عرض التحويلات | Voir les reversements | [ ] |
+| `backoffice.indicators.cod.prepare` | للإعداد | À préparer | [ ] |
+| `backoffice.indicators.cod.title` | مبالغ الدفع عند الاستلام للتحويل | COD à reverser | [ ] |
+| `backoffice.indicators.cod.total` | المجموع الواجب تحويله | Total à reverser | [ ] |
+| `backoffice.indicators.cod.transfer` | للتحويل | À virer | [ ] |
+| `backoffice.indicators.error` | تعذّر تحميل المؤشرات. | Impossible de charger les indicateurs. | [ ] |
+| `backoffice.indicators.errors.future` | هذا الشهر لم يبدأ بعد. | Ce mois n'a pas encore commencé. | [ ] |
+| `backoffice.indicators.errors.invalid` | اختر شهرًا من القائمة. | Choisissez un mois dans la liste. | [ ] |
+| `backoffice.indicators.invoices` | {count, plural, zero {لا فواتير} one {فاتورة واحدة} two {فاتورتان} few {# فواتير} many {# فاتورة} other {# فاتورة}} | {count, plural, one {# facture} other {# factures}} | [ ] |
+| `backoffice.indicators.loading` | جارٍ تحميل المؤشرات… | Chargement des indicateurs… | [ ] |
+| `backoffice.indicators.month` | الشهر | Mois | [ ] |
+| `backoffice.indicators.noneOverdue` | لا توجد فواتير متأخرة | Aucune facture en retard | [ ] |
+| `backoffice.indicators.overdueDetail` | منها <amount></amount> متأخرة، {count, plural, zero {لا فواتير} one {فاتورة واحدة} two {فاتورتان} few {# فواتير} many {# فاتورة} other {# فاتورة}} | dont <amount></amount> en retard, {count, plural, one {# facture} other {# factures}} | [ ] |
+| `backoffice.indicators.previous` | {month}: <value></value> | {month} : <value></value> | [ ] |
+| `backoffice.indicators.previousRunning` | كامل شهر {month}: <value></value> | {month} en entier : <value></value> | [ ] |
+| `backoffice.indicators.receivables.link` | عرض الفواتير | Voir les factures | [ ] |
+| `backoffice.indicators.receivables.note` | للفواتير الشهرية فقط تاريخ استحقاق. | Seules les factures mensuelles ont une date d'échéance. | [ ] |
+| `backoffice.indicators.receivables.overdue` | منها المتأخرة | dont en retard | [ ] |
+| `backoffice.indicators.receivables.title` | المستحقات | Créances | [ ] |
+| `backoffice.indicators.receivables.total` | المجموع المطلوب تحصيله | Total à encaisser | [ ] |
+| `backoffice.indicators.retry` | إعادة المحاولة | Réessayer | [ ] |
+| `backoffice.indicators.revenue.creditNotes` | إشعارات دائنة (تُطرح) | Avoirs, en moins | [ ] |
+| `backoffice.indicators.revenue.link` | عرض الفواتير | Voir les factures | [ ] |
+| `backoffice.indicators.revenue.monthly` | الفوترة الشهرية للتجار، بما فيها المسودات غير المُصدرة بعد | Facturation mensuelle des marchands, brouillons pas encore émis compris | [ ] |
+| `backoffice.indicators.revenue.note` | قبل الأداء على القيمة المضافة والطابع. مبالغ الدفع عند الاستلام لا تدخل فيه أبدًا. | Avant TVA et timbre. Le COD n'en fait jamais partie. | [ ] |
+| `backoffice.indicators.revenue.orderInvoices` | فواتير حسب الطلب | Factures à la commande | [ ] |
+| `backoffice.indicators.revenue.title` | رقم المعاملات | Chiffre d'affaires | [ ] |
+| `backoffice.indicators.revenue.total` | المجموع | Total | [ ] |
+| `backoffice.indicators.stateNow` | الوضع الحالي، قُرئ في <time></time>. لا يتبع الشهر المختار. | Situation actuelle, lue le <time></time>. Elle ne suit pas le mois choisi. | [ ] |
+| `backoffice.indicators.subtitle` | الشهر المعروض: {month} | Mois affiché : {month} | [ ] |
+| `backoffice.indicators.subtitleRunning` | الشهر الجاري: {month}، الأرقام حتى الآن | Mois en cours : {month}, chiffres à ce jour | [ ] |
+| `backoffice.indicators.tiles.cod` | مبالغ الدفع عند الاستلام للتحويل | COD à reverser | [ ] |
+| `backoffice.indicators.tiles.created` | الطلبات المنشأة | Commandes créées | [ ] |
+| `backoffice.indicators.tiles.receivables` | المستحقات | Créances | [ ] |
+| `backoffice.indicators.tiles.revenue` | رقم المعاملات | Chiffre d'affaires | [ ] |
+| `backoffice.indicators.volumes.created` | الطلبات المنشأة، بما فيها الملغاة | Commandes créées, annulées comprises | [ ] |
+| `backoffice.indicators.volumes.delivered` | الطلبات المسلَّمة، كليًا أو جزئيًا | Commandes livrées, en entier ou en partie | [ ] |
+| `backoffice.indicators.volumes.link` | عرض تقرير الطلبات | Voir le rapport des commandes | [ ] |
+| `backoffice.indicators.volumes.title` | الأعداد | Volumes | [ ] |
 | `backoffice.invitation.busy` | جارٍ الإرسال… | Envoi… | [ ] |
 | `backoffice.invitation.code` | رمز من 6 أرقام | Code à 6 chiffres | [ ] |
 | `backoffice.invitation.codeHint` | الرمز الذي يظهره التطبيق لهذا الحساب. | Le code affiché par l'application pour ce compte. | [ ] |
