@@ -184,6 +184,94 @@ test("GH-164 home: 'Voir le prix' hands the délégations to W11", async ({ page
   expect(draft.recipient.address).toMatchObject({ zoneId: ZONES.outside, text: "", zone: null });
 });
 
+/**
+ * GH-166: the form follows the mockup (Main). One labelled row per address with its placeholder and
+ * its route mark, the délégation beside the street from md and under it on a phone, one hint.
+ */
+for (const { code, width } of [
+  { code: "fr", width: 1440 },
+  { code: "ar", width: 1440 },
+  { code: "en", width: 1440 },
+  { code: "fr", width: 360 },
+  { code: "ar", width: 360 },
+  { code: "en", width: 360 },
+] as const) {
+  test(`GH-166 home form ${code} ${width}: rows, placeholder, one hint, tap targets`, async ({
+    page,
+  }) => {
+    const TEXT = {
+      fr: {
+        departure: "Départ",
+        arrival: "Arrivée",
+        street: "Rue, quartier ou ville",
+        delegation: "Délégation",
+        hint: "Écrivez la rue et le numéro, puis choisissez la délégation.",
+      },
+      ar: {
+        departure: "من",
+        arrival: "إلى",
+        street: "الشارع أو الحي أو المدينة",
+        delegation: "المعتمدية",
+        hint: "اكتب النهج والرقم ثم اختر المعتمدية.",
+      },
+      en: {
+        departure: "From",
+        arrival: "To",
+        street: "Street, area or city",
+        delegation: "Delegation",
+        hint: "Type the street and number, then choose the delegation.",
+      },
+    }[code];
+    await page.setViewportSize({ width, height: 900 });
+    await fakeApi(page);
+    await page.goto(`/${code}`);
+    const form = page.locator("form").filter({ has: page.getByRole("group") });
+    await expect(form.locator(`option[value="${ZONES.marsa}"]`).first()).toBeAttached();
+    await page.evaluate(() => document.fonts.ready);
+
+    // One hint for both rows, read with each street.
+    await expect(form.getByText(TEXT.hint)).toHaveCount(1);
+    const boxes = [];
+    for (const name of [TEXT.departure, TEXT.arrival]) {
+      const group = form.getByRole("group", { name, exact: true });
+      const street = group.getByRole("textbox", { name, exact: true });
+      const delegation = group.getByRole("combobox", { name: TEXT.delegation, exact: true });
+      await expect(street).toHaveAttribute("placeholder", TEXT.street);
+      await expect(street).toHaveAccessibleDescription(TEXT.hint);
+      await expect(delegation.locator("option").first()).toHaveText(TEXT.delegation);
+      const s = (await street.boundingBox())!;
+      const d = (await delegation.boundingBox())!;
+      // Tap targets: 48 px high, as in the mockup.
+      expect(s.height).toBeGreaterThanOrEqual(48);
+      expect(d.height).toBeGreaterThanOrEqual(48);
+      if (width >= 768) {
+        // Side by side, the délégation after the street in reading order.
+        expect(d.y).toBe(s.y);
+        if (code === "ar") expect(d.x + d.width).toBeLessThan(s.x);
+        else expect(d.x).toBeGreaterThan(s.x + s.width);
+      } else {
+        // Stacked, same width.
+        expect(d.y).toBeGreaterThan(s.y + s.height);
+        expect(d.width).toBe(s.width);
+      }
+      boxes.push(s);
+    }
+    // The page does not move when a zone answers nothing: the empty status takes no room.
+    const [first, second] = boxes;
+    const rowStep = second!.y - first!.y;
+    expect(rowStep).toBeLessThanOrEqual(width >= 768 ? 90 : 150);
+
+    // Keyboard order: street, délégation, street, délégation, button.
+    const order: string[] = [];
+    await form.getByRole("textbox").first().focus();
+    for (let i = 0; i < 5; i += 1) {
+      order.push(await page.evaluate(() => document.activeElement?.tagName ?? ""));
+      await page.keyboard.press("Tab");
+    }
+    expect(order).toEqual(["INPUT", "SELECT", "INPUT", "SELECT", "BUTTON"]);
+  });
+}
+
 for (const locale of LOCALES) {
   for (const viewport of VIEWPORTS) {
     test(`GH-164 public pages ${locale.code} ${viewport.width}: no overflow, axe`, async ({

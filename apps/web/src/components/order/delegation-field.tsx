@@ -11,32 +11,12 @@ import { DelegationSelect } from "./delegation-select";
 import { useCatalog } from "./use-catalog";
 
 /**
- * The address on the API (GH-158): free text and a délégation picked from the catalog, no suggestion
- * and no map pin. The zone check runs on the délégation; typing never changes it.
+ * What an address on the API needs (GH-158): the catalog's délégations, the pick and its zone check.
+ * The zone check runs on the délégation; typing never changes it. Shared by the funnel field below
+ * and by the home form's row (`components/home/api-quote-form.tsx`), which only differ in layout.
  */
-export function DelegationAddressField({
-  label,
-  value,
-  onChange,
-  error,
-  autoComplete,
-  inputRef,
-  required = true,
-}: {
-  label: string;
-  value: AddressDraft;
-  onChange: (next: AddressDraft) => void;
-  error?: string;
-  autoComplete?: string;
-  /** react-hook-form's field.ref: given to the first of the two controls that is wrong. */
-  inputRef?: RefCallback<HTMLElement>;
-  /** False on the home form, where both addresses may be left empty (GH-164). */
-  required?: boolean;
-}) {
+export function useDelegationAddress(value: AddressDraft, onChange: (next: AddressDraft) => void) {
   const t = useTranslations("order.address");
-  const s = useTranslations("order.service");
-  const message = useErrorMessage();
-  const apiError = useTranslations("apiErrors");
   const { catalog, failed, reload } = useCatalog();
   const [checking, setChecking] = useState(false);
   const [checkFailed, setCheckFailed] = useState<"failed" | "limited" | null>(null);
@@ -76,7 +56,6 @@ export function DelegationAddressField({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const textWrong = value.text.trim().length < MIN_ADDRESS_TEXT;
   const status = checking
     ? t("checking")
     : value.zone?.status === "in-zone"
@@ -84,6 +63,54 @@ export function DelegationAddressField({
       : value.zone?.status === "out-of-zone"
         ? t("outOfZone")
         : null;
+
+  return {
+    catalog,
+    /** The catalog could not be read: no délégation to pick. */
+    failed,
+    reload,
+    pick,
+    /** The line under the address: checking, served or not served; null when there is nothing to say. */
+    status,
+    /** The check of the picked délégation did not answer: "limited" after too many tries. */
+    checkFailed: checkFailed && !checking && value.zoneId ? checkFailed : null,
+    retryCheck: () => void check(latest.current),
+  };
+}
+
+/**
+ * The address on the API (GH-158): free text and a délégation picked from the catalog, no suggestion
+ * and no map pin.
+ */
+export function DelegationAddressField({
+  label,
+  value,
+  onChange,
+  error,
+  autoComplete,
+  inputRef,
+  required = true,
+}: {
+  label: string;
+  value: AddressDraft;
+  onChange: (next: AddressDraft) => void;
+  error?: string;
+  autoComplete?: string;
+  /** react-hook-form's field.ref: given to the first of the two controls that is wrong. */
+  inputRef?: RefCallback<HTMLElement>;
+  /** False where both addresses may be left empty. */
+  required?: boolean;
+}) {
+  const t = useTranslations("order.address");
+  const s = useTranslations("order.service");
+  const message = useErrorMessage();
+  const apiError = useTranslations("apiErrors");
+  const { catalog, failed, reload, pick, status, checkFailed, retryCheck } = useDelegationAddress(
+    value,
+    onChange,
+  );
+
+  const textWrong = value.text.trim().length < MIN_ADDRESS_TEXT;
 
   return (
     <div className="flex flex-col gap-3">
@@ -133,13 +160,13 @@ export function DelegationAddressField({
       >
         {status}
       </p>
-      {checkFailed && !checking && value.zoneId ? (
+      {checkFailed ? (
         <Alert tone="error">
           <div className="flex flex-col items-start gap-2">
             <span>
               {checkFailed === "limited" ? apiError("TOO_MANY_ATTEMPTS") : t("checkFailed")}
             </span>
-            <Button variant="secondary" size="sm" onClick={() => void check(latest.current)}>
+            <Button variant="secondary" size="sm" onClick={retryCheck}>
               {s("retry")}
             </Button>
           </div>

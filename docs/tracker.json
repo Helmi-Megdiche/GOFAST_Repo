@@ -12,8 +12,7 @@
  "features": {
   "FE-01": {
    "state": "done",
-   "name": "Home page",
-   "note": "Hero design choice open (#166)"
+   "name": "Home page"
   },
   "FE-02": {
    "state": "done",
@@ -1130,7 +1129,7 @@
   },
   {
    "on": "Helmi",
-   "what": "Decide the map pin and the home hero",
+   "what": "Decide the map pin",
    "why": "Proposals are on the issues.",
    "issue": 163
   },
