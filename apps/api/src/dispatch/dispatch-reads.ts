@@ -74,7 +74,12 @@ export class DispatchReads {
           order_id: r.order_id as string,
           tracking_number: r.tracking_number as string,
           service: r.service as Schemas["DispatchQueueItem"]["service"],
+          leg: r.leg as Schemas["DispatchQueueItem"]["leg"],
           pickup_slot: { start_at: iso(r.slot_start), end_at: iso(r.slot_end) },
+          delivery_slot:
+            r.delivery_start == null
+              ? null
+              : { start_at: iso(r.delivery_start), end_at: iso(r.delivery_end) },
           departure: {
             zone_id: r.departure_zone_id as string,
             zone_name: r.departure_zone_name as string,

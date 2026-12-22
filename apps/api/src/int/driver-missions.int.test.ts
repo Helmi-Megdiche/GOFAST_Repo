@@ -561,9 +561,9 @@ describe("GH-205 DA3 LIV-04: the list", () => {
 
 // ---- the cash --------------------------------------------------------------------------------------------------------------------------
 describe("GH-205 DA3 supervisor change 2: cash_to_collect_millimes", () => {
-  const cash = async (kind: string, o: PlaceOpts) => {
+  const cash = async (kind: string, o: PlaceOpts, status = "proposed") => {
     const d = await driver();
-    const m = await offer(d.id, { kind }, o);
+    const m = await offer(d.id, { kind, status }, o);
     return (await list(d)).json().items.find((x: { id: string }) => x.id === m.id)
       .cash_to_collect_millimes as number | null;
   };
@@ -594,36 +594,54 @@ describe("GH-205 DA3 supervisor change 2: cash_to_collect_millimes", () => {
   });
 
   it("a delivery mission: the COD of the parcels plus the order total when cashDelivery", async () => {
+    // an offered delivery asks for the parcels ready to leave (R501, #437): a picked up order, parcels taken
+    const taken = { status: "taken" };
     expect(
       await cash("delivery", {
+        status: "picked_up",
         merchant: true,
         payment: "cashDelivery",
         total: 9000,
-        parcels: [{ cod: 40000 }, { cod: 2500 }],
+        parcels: [
+          { cod: 40000, ...taken },
+          { cod: 2500, ...taken },
+        ],
       }),
     ).toBe(51500);
     expect(
       await cash("delivery", {
+        status: "picked_up",
         merchant: true,
         payment: "account",
         total: 9000,
-        parcels: [{ cod: 40000 }, {}],
+        parcels: [{ cod: 40000, ...taken }, taken],
       }),
     ).toBe(40000);
-    expect(await cash("delivery", { payment: "cashDelivery", total: 9000 })).toBe(9000);
+    expect(
+      await cash("delivery", {
+        status: "picked_up",
+        payment: "cashDelivery",
+        total: 9000,
+        parcels: [taken],
+      }),
+    ).toBe(9000);
   });
 
   it("a canceled parcel's COD is left out; a delivered one still counts", async () => {
     expect(
-      await cash("delivery", {
-        merchant: true,
-        payment: "account",
-        parcels: [
-          { cod: 40000, status: "canceled" },
-          { cod: 3000 },
-          { cod: 700, status: "handed_over" },
-        ],
-      }),
+      await cash(
+        "delivery",
+        {
+          merchant: true,
+          payment: "account",
+          parcels: [
+            { cod: 40000, status: "canceled" },
+            { cod: 3000 },
+            { cod: 700, status: "handed_over" },
+          ],
+        },
+        "accepted",
+      ),
     ).toBe(3700);
   });
 
@@ -668,14 +686,13 @@ describe("GH-205 DA3 LIV-03: accept", () => {
     }
   });
 
-  it("a DELIVERY mission: accepted; only a `picked_up` order moves (to in_transit, with its event), `in_transit` and `assigned` stay (GH-230 0047, was supervisor change 3)", async () => {
+  it("a DELIVERY mission: accepted; a `picked_up` order moves (to in_transit, with its event) and an `in_transit` one stays; an order never picked up has nothing ready and is notOffered (GH-230 0047, #437)", async () => {
     const d = await driver();
     for (const [orderState, after] of [
       ["picked_up", "in_transit"],
       ["in_transit", "in_transit"],
-      ["assigned", "assigned"],
     ] as const) {
-      const p = await place({ status: orderState });
+      const p = await place({ status: orderState, parcels: [{ status: "taken" }] });
       const m = await offer(d.id, { kind: "delivery", order: p.order });
       const r = await accept(d, m.id);
       expect([orderState, r.statusCode, r.json().status]).toEqual([orderState, 200, "accepted"]);
@@ -684,11 +701,24 @@ describe("GH-205 DA3 LIV-03: accept", () => {
         orderState === "picked_up"
           ? [
               ["mission", "accepted"],
+              ["parcel", "in_transit"],
               ["order", "in_transit"],
             ]
-          : [["mission", "accepted"]],
+          : [
+              ["mission", "accepted"],
+              ["parcel", "in_transit"],
+            ],
       );
     }
+    const p = await place({ status: "assigned" });
+    const m = await offer(d.id, { kind: "delivery", order: p.order });
+    const r = await accept(d, m.id);
+    expect([r.statusCode, r.json().error.fields]).toEqual([
+      409,
+      [{ name: "status", reason: "notOffered" }],
+    ]);
+    expect(await orderStatus(p.order)).toBe("assigned");
+    expect(await events(p.order)).toEqual([]);
   });
 
   it("replay by state comes first: even after going off duty and after expires_at, the answer is 200 again with nothing written", async () => {
@@ -1671,6 +1701,9 @@ describe("GH-205 DA3 round 1 N2: the history keeps the phone's time clamped to t
     const again = await arrive(d, pickup.id, body); // same id and phone time, later: still the replay
     expect([again.statusCode, again.json().arrived_at]).toEqual([200, phone]);
     tick(1000);
+    // the parcel is picked up meanwhile: the delivery has something ready to take (#437)
+    await q("update core.parcels set status = 'taken' where order_id = $1", [p.order]);
+    await q("update core.orders set status = 'picked_up' where id = $1", [p.order]);
     expect((await accept(d, delivery.id)).statusCode).toBe(200);
     const acc = await one(
       "select occurred_at from core.status_events where subject_id = $1 and to_status = 'accepted'",
@@ -1734,7 +1767,7 @@ describe("GH-205 DA3 round 1 S4: a delivery mission on an order that has ended i
 
   it("a delivery mission on an order still on its way is listed and accepted (the control)", async () => {
     const d = await driver();
-    const p = await place({ status: "in_transit" });
+    const p = await place({ status: "in_transit", parcels: [{ status: "taken" }] });
     const m = await offer(d.id, { kind: "delivery", order: p.order });
     expect((await list(d)).json().items.map((x: { id: string }) => x.id)).toContain(m.id);
     expect((await accept(d, m.id)).statusCode).toBe(200);

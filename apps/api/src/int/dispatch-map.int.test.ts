@@ -54,7 +54,11 @@ beforeAll(async () => {
   const now = () => new Date(clock.now);
   const deps = { db, redis, authSecret: SECRET, totpKey: Buffer.alloc(32, 7), now, passwords };
   const auth = authOptions({ nodeEnv: "test", allowedOrigins: [ORIGIN] }, deps);
-  const merged = mergeOptions(auth, driverOptions(deps), dispatchOptions({ db, now }));
+  const merged = mergeOptions(
+    auth,
+    driverOptions(deps),
+    dispatchOptions({ authSecret: "s".repeat(40), db, now }),
+  );
   app = await createApp(
     { trustProxy: false },
     {

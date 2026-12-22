@@ -1,4 +1,5 @@
 import type { AppOptions } from "../app.module.ts";
+import { Keys } from "../auth/crypto.ts";
 import type { Db } from "../db/index.ts";
 import { DispatchReads } from "./dispatch-reads.ts";
 import { DispatchController } from "./dispatch.controller.ts";
@@ -9,9 +10,14 @@ import { DriverProfileService } from "./driver-profile.ts";
 /** What GH-26 (26a) adds to the HTTP app: the staff moves of dispatch and incidents. */
 export function dispatchOptions(deps: {
   db: Db;
+  /** For the codes of a delivery assigned by phone (the driver's accept makes them otherwise). */
+  authSecret: string;
   now?: () => Date;
 }): Pick<AppOptions, "controllers" | "providers"> {
-  const service = new DispatchService({ port: new DispatchRepo(deps.db), now: deps.now });
+  const service = new DispatchService({
+    port: new DispatchRepo(deps.db, new Keys(deps.authSecret)),
+    now: deps.now,
+  });
   return {
     controllers: [DispatchController],
     providers: [

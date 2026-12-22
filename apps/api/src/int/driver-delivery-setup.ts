@@ -50,7 +50,7 @@ export async function startDelivery(extra: { files?: MemoryFileStore } = {}) {
   const merged = mergeOptions(
     auth,
     driverOptions(deps),
-    dispatchOptions({ db, now: () => new Date(clock.now) }),
+    dispatchOptions({ db, authSecret: SECRET, now: () => new Date(clock.now) }),
     cashOptions({ db, now: () => new Date(clock.now) }),
     // SUI-05: the sender's reads of the proofs, only for the file that asks for them (it brings the object store).
     ...(extra.files ? [ordersOptions({ ...deps, proofs: { files: extra.files } })] : []),
