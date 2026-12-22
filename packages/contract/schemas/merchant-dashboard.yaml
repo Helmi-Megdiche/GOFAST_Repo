@@ -28,11 +28,11 @@ MerchantParcelCounts:
     in_progress:
       type: integer
       minimum: 0
-      description: Parcels in a state that is not final (not handed over, returned, lost or canceled).
+      description: Parcels in state `to_collect`, `taken`, `at_depot`, `in_transit`, `delivery_failed` or `returning`.
     to_collect_today:
       type: integer
       minimum: 0
-      description: Of these, the parcels still `to_collect` whose pickup window starts today.
+      description: Of these, the parcels still `to_collect` whose pickup window starts today. A window missed on an earlier day is not counted.
     delivery_failed:
       type: integer
       minimum: 0
@@ -65,11 +65,11 @@ MerchantReturnReason:
     count: { type: integer, minimum: 1 }
 MerchantCod:
   type: object
-  description: The company's COD that is not transferred yet. It is the merchant's money, never FastGo revenue (R708).
+  description: The company's COD on its way to it. What is collected and not transferred is `with_drivers` + `to_prepare` + `to_transfer`. It is the merchant's money, never FastGo revenue (R708).
   required:
     [
       next_payout_on,
-      next_payout_millimes,
+      to_prepare_millimes,
       to_transfer_millimes,
       with_drivers_millimes,
       collected_week_millimes,
@@ -80,13 +80,14 @@ MerchantCod:
       type: string
       format: date
       description: >-
-        The Tuesday of the next payout to prepare (D10), in Africa/Tunis. It is today on a Tuesday while today's payout is still to be
-        prepared and has something to pay; else the first Tuesday after today.
-    next_payout_millimes:
+        The next Tuesday (D10, Africa/Tunis): today on a Tuesday while the company has no payout for today, else the first Tuesday after
+        today. A Tuesday the accountant has missed is not named here, its money is in `to_prepare_millimes`.
+    to_prepare_millimes:
       $ref: "common.yaml#/Money"
       description: >-
-        What that payout would pay as known now, by the rule of `createCodPayout`: COD of delivered parcels, cash session counted before
-        that Tuesday 00:00, parcel on no payout. Before the deduction of overdue invoices, which only the payout computes.
+        COD of delivered parcels whose cash session is counted and that is on no payout yet, whenever it was counted. The next payout pays
+        it, except what is counted on that Tuesday itself, which waits for the one after (`createCodPayout`). Before the deduction of
+        overdue invoices, which only the payout computes.
     to_transfer_millimes:
       $ref: "common.yaml#/Money"
       description: The net of the payouts already prepared whose transfer is not recorded yet (`prepared`).

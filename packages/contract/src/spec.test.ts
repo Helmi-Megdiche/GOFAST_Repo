@@ -3671,7 +3671,7 @@ describe("MER4 PRO-04 FIN-08 R707 R708 EX11 DR30 T28: COD payouts", () => {
       return_reasons: [{ reason_code: "recipientAbsent", count: 1 }],
       cod: {
         next_payout_on: "2026-12-29",
-        next_payout_millimes: 48500,
+        to_prepare_millimes: 48500,
         to_transfer_millimes: 0,
         with_drivers_millimes: 12000,
         collected_week_millimes: 60500,
@@ -3682,7 +3682,7 @@ describe("MER4 PRO-04 FIN-08 R707 R708 EX11 DR30 T28: COD payouts", () => {
       [],
     );
     expect(
-      check("MerchantDashboard", { ...body, cod: { ...body.cod, next_payout_millimes: 48.5 } }),
+      check("MerchantDashboard", { ...body, cod: { ...body.cod, to_prepare_millimes: 48.5 } }),
     ).not.toEqual([]);
   });
 
