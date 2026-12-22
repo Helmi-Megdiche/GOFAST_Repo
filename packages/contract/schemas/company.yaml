@@ -1,0 +1,32 @@
+# MER9 (BO-10, DR12, PRO-01): merchant companies as the back-office reads them. Names are unique across all schema files.
+CompanyStatus:
+  type: string
+  enum: [active, closed]
+  description: A `closed` company gets no new contract (`createContract` answers 404).
+Company:
+  type: object
+  required: [id, legal_name, tax_number, status, created_at]
+  additionalProperties: false
+  properties:
+    id: { $ref: "common.yaml#/ResourceId" }
+    legal_name:
+      type: string
+      description: Raison sociale (PRO-01).
+    tax_number:
+      type: [string, "null"]
+      description: Matricule fiscal (PRO-01). Null when the merchant gave none.
+    status: { $ref: "#/CompanyStatus" }
+    created_at:
+      $ref: "common.yaml#/UtcTimestamp"
+      description: When the company account was opened (A11 "client depuis").
+CompanyList:
+  type: object
+  required: [items, next_cursor]
+  additionalProperties: false
+  properties:
+    items:
+      type: array
+      items: { $ref: "#/Company" }
+    next_cursor:
+      type: [string, "null"]
+      description: Pass it as `cursor` for the next page. Null on the last page.

@@ -3790,3 +3790,27 @@ describe("MER6 PRO-01 PRO-03 EX12: merchant team and pickup points", () => {
     expect(check("PickupPointInput", { label: "A", text: "" }).length).toBeGreaterThan(0);
   });
 });
+
+describe("MER9 FIN-08 BO-10 DR12 DR30: the back-office reads for contracts and COD payouts", () => {
+  const op = (id: string) => operations.find((o) => o.id === id)!.op;
+  const roles = (id: string) => [...(op(id)["x-roles"] as string[])].sort();
+
+  it("DR12: the staff of the row read the companies, a merchant does not", () => {
+    const row = ["accountant", "admin", "agent", "customer_service", "management", "operations"];
+    for (const id of ["listCompanies", "getCompany"]) {
+      expect(roles(id), id).toEqual(row);
+      expect(op(id)["x-cahier"], id).toBe("addition");
+      expect(op(id)["x-replay"], id).toBe("none");
+    }
+  });
+
+  it("DR30: the staff of the row read the COD balance of one Tuesday", () => {
+    expect(roles("getCodBalance")).toEqual(["accountant", "admin", "management", "operations"]);
+    expect(op("getCodBalance")["x-cahier"]).toBe("addition");
+    const params = op("getCodBalance").parameters as Json[];
+    expect(params.find((p) => p.name === "payout_on")?.required).toBe(true);
+    expect(schemas.CodBalance?.required).toEqual(
+      expect.arrayContaining(["to_prepare_millimes", "with_drivers_millimes", "items"]),
+    );
+  });
+});

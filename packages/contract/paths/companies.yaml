@@ -1,0 +1,35 @@
+get:
+  operationId: listCompanies
+  summary: List merchant companies
+  description: >-
+    MER9 (BO-10 "fiche", DR12, PRO-01). The back-office picks the company of a new contract (`createContract`) here and opens its page
+    (A11). Every company, active and closed, by legal name then id; cursor pagination. It holds no contact and no person: the full
+    client page (addresses, history, suspension) is BO-10. The cahier names the `companies` table but no route: the route is an
+    addition and its roles are the row DR12.
+  tags: [merchants]
+  x-roles: [management, operations, agent, customer_service, accountant, admin]
+  x-replay: none
+  x-cahier: addition
+  parameters:
+    - name: q
+      in: query
+      description: >-
+        Keeps the companies whose legal name contains this text, or whose tax number starts with it, letter case ignored. Trimmed;
+        only spaces is no filter.
+      schema: { type: string, minLength: 1, maxLength: 100 }
+    - name: status
+      in: query
+      description: Keeps the companies in this state.
+      schema: { $ref: "../schemas/company.yaml#/CompanyStatus" }
+    - $ref: "../parameters.yaml#/Cursor"
+    - $ref: "../parameters.yaml#/Limit"
+  responses:
+    "200":
+      description: One page.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/company.yaml#/CompanyList" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }
