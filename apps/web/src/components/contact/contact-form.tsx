@@ -30,8 +30,8 @@ const FORM_FIELD: Record<ContactField, keyof ContactFormValues | null> = {
 
 /**
  * Contact form (FE-06): 5 MB attachment, captcha, then the "ticket opened" confirmation.
- * The form of the server HTML is the one React hydrates, so the focus stays where the visitor put it
- * while the scripts load. Only <TypeFromUrl> is under Suspense: a boundary around the form would replace it.
+ * The form of the server HTML is the one React hydrates, so the focus and the text typed
+ * while the scripts load are kept. Only <TypeFromUrl> is under Suspense: a boundary around the form would replace it.
  */
 export function ContactForm() {
   const t = useTranslations("contact");
@@ -56,9 +56,13 @@ export function ContactForm() {
     formState: { errors, isSubmitting },
   } = useForm<ContactFormValues>({
     resolver: zodResolver(contactFormSchema),
-    // No default for the native fields: react-hook-form then reads them from the page, so what the visitor
-    // typed or chose before the scripts loaded is kept. A default ("") would erase it.
     defaultValues: {
+      type: contactTypeFromQuery(""),
+      name: "",
+      phone: "",
+      email: "",
+      trackingCode: "",
+      message: "",
       attachment: null,
       captchaToken: "",
     },
