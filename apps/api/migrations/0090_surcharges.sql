@@ -26,7 +26,9 @@ alter table core.pricing_settings
   add column demand_surcharge_millimes bigint,
   add column demand_ceiling_millimes bigint;
 
--- `rain_active` could only be set by hand: a rain surcharge that is on with a value missing is switched off, never completed with an amount.
+-- The rain columns of 0008 could only be set by hand: a 0 there is no value, and a rain surcharge that is on with a value missing is switched
+-- off, never completed with an amount.
+update core.pricing_settings set rain_surcharge_millimes = nullif(rain_surcharge_millimes, 0), rain_ceiling_millimes = nullif(rain_ceiling_millimes, 0);
 update core.pricing_settings set rain_active = false
  where rain_active and (rain_surcharge_millimes is null or rain_ceiling_millimes is null);
 

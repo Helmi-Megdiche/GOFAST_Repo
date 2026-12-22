@@ -114,7 +114,9 @@ export function isStorableTimestamp(value: string): boolean {
     second > 59
   )
     return false;
-  return Number.isFinite(Date.parse(value));
+  // The offset can move the first or the last day out of the years 0001 to 9999.
+  const utcYear = new Date(value).getUTCFullYear();
+  return utcYear >= 1 && utcYear <= 9999;
 }
 
 export type SlotFieldError = { name: "service.slot" | "sender.slot"; reason: "slotInvalid" };

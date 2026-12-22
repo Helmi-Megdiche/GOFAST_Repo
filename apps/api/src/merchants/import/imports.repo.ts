@@ -33,10 +33,14 @@ export class OrderImportsRepo implements ImportsPort {
     return this.db.withActor(actor, (tx) => creditFacts(tx, actor.accountId, at));
   }
 
-  /** Read under the merchant: the RLS gives its own orders only. */
-  async surchargesOfOrder(actor: Actor, orderId: string) {
+  /** Read under the merchant: the RLS gives its own orders only. An order that staff moved to another pickup slot since is not asked. */
+  async surchargesOfOrders(actor: Actor, orderIds: string[], pickupStart: string) {
     const r = await this.db.withActor(actor, (tx) =>
-      tx.execute(sql`select surcharges from core.orders where id = ${orderId}::uuid`),
+      tx.execute(sql`select surcharges from core.orders
+         where id in (${sql.join(
+           orderIds.map((id) => sql`${id}::uuid`),
+           sql`, `,
+         )}) and pickup_slot_start = ${pickupStart}::timestamptz order by created_at, id limit 1`),
     );
     const row = r.rows[0] as Raw | undefined;
     return (row?.surcharges as ImportOut["surcharges"]) ?? null;

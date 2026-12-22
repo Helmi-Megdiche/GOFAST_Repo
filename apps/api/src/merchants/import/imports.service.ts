@@ -34,8 +34,15 @@ export type ImportsPort = {
   sender(actor: Actor): Promise<Sender | null>;
   /** R211: the facts of `core.credit_balance` for the merchant's own company; null when it has none to read. */
   credit(actor: Actor, at: Date): Promise<CreditFacts | null>;
-  /** The surcharges an order of an earlier call of this import keeps (`core.orders.surcharges`); null when it cannot be read. */
-  surchargesOfOrder(actor: Actor, orderId: string): Promise<AppliedSurchargeOut[] | null>;
+  /**
+   * The surcharges kept by an order of an earlier call of this import (`core.orders.surcharges`), one whose pickup slot still starts at
+   * `pickupStart`; null when there is none.
+   */
+  surchargesOfOrders(
+    actor: Actor,
+    orderIds: string[],
+    pickupStart: string,
+  ): Promise<AppliedSurchargeOut[] | null>;
   record(
     actor: Actor,
     report: {
@@ -238,10 +245,11 @@ export class OrderImportsService {
 
     // R205, R207: the surcharges of this run, the same for every line of the file, the night by the one pickup slot of the form. A retry
     // that finds orders already made keeps what they paid, whatever is in force now.
-    const first = earlier.values().next().value;
+    const made = [...earlier.values()].map((order) => order.id);
     const surcharges =
-      (first && (await this.d.port.surchargesOfOrder(actor, first.id))) ??
-      (await this.d.pricing.surchargesFor(fields.pickup_start_at));
+      (made.length > 0
+        ? await this.d.port.surchargesOfOrders(actor, made, fields.pickup_start_at)
+        : null) ?? (await this.d.pricing.surchargesFor(fields.pickup_start_at));
 
     // Every line is checked and priced first: nothing is created before the total is compared.
     const lines: Line[] = [];

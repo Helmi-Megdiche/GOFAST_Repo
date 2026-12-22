@@ -4,6 +4,7 @@ import {
   addressPriceKey,
   appliedSurcharges,
   editedSurcharges,
+  isStorableTimestamp,
   isQuoteValid,
   MAX_PARCEL_WEIGHT_G,
   MAX_PARCELS,
@@ -392,6 +393,9 @@ export class PricingService {
     buyer: Buyer = null,
     held?: AppliedSurchargeOut[],
   ): Promise<QuoteOut> {
+    // RV-22: the date-time of the contract also lets through instants that the database cannot store.
+    if (body.pickup_start_at != null && !isStorableTimestamp(body.pickup_start_at))
+      throw new ApiError("VALIDATION_FAILED", [{ name: "pickup_start_at", reason: "invalid" }]);
     const quotedAt = this.now();
     return this.d.store.run(async (tx) => {
       // 1. The zone of each address (R201), before anything else: no price, no row.

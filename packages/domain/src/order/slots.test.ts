@@ -215,6 +215,9 @@ describe("isStorableTimestamp and the slots: the database's range", () => {
       "0000-01-01T00:00:00.000Z",
       "2026-13-01T00:00:00Z",
       "2026-02-30T00:00:00Z",
+      // In UTC, year 10000 and year 0000: `toISOString` writes neither as a date the database reads.
+      "9999-12-31T23:59:59-05:00",
+      "0001-01-01T00:00:00+05:00",
       "nope",
       "",
     ])

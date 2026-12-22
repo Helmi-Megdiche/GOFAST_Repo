@@ -9,6 +9,7 @@ import { authOptions } from "../auth/wiring.ts";
 import { multipartForm } from "../contact/multipart-form.ts";
 import { Db } from "../db/index.ts";
 import { DbIdempotencyStore } from "../http/idempotency-db.ts";
+import { OrderImportsRepo } from "../merchants/import/imports.repo.ts";
 import { merchantsOptions } from "../merchants/wiring.ts";
 import { ordersOptions } from "../orders/wiring.ts";
 import { mergeOptions, pricingOptions } from "../pricing/wiring.ts";
@@ -502,19 +503,24 @@ describe("T38 ADM4: the pickup slot decides the night surcharge", () => {
     ok(await placeAs(client, await quoted(client.id), iso(tunis("23:00", 1))), 201);
   });
 
-  it("T38: a pickup_start_at that is no instant is a 400", async () => {
-    const res = await call("POST", "/v1/quotes", {
-      body: {
-        service: "standard",
-        parcel_type: "small",
-        parcels: [{ weight_g: 1000 }],
-        departure: { text: "12 Rue Test Majoration", pin: PIN.from },
-        arrival: { text: "34 Avenue Test Majoration", pin: PIN.to },
-        pickup_start_at: "tonight",
-      },
-    });
-    expect([res.statusCode, res.json().error.code]).toEqual([400, "VALIDATION_FAILED"]);
-  });
+  // The date-time of the contract lets the last three through; neither JavaScript nor PostgreSQL may meet them (RV-22).
+  it.each(["tonight", "0000-01-01T00:00:00Z", "2026-12-31T23:59:60Z", "9999-12-31T23:59:59-05:00"])(
+    "T38: a pickup_start_at of %s is a 400",
+    async (pickup_start_at) => {
+      const res = await call("POST", "/v1/quotes", {
+        body: {
+          service: "standard",
+          parcel_type: "small",
+          parcels: [{ weight_g: 1000 }],
+          departure: { text: "12 Rue Test Majoration", pin: PIN.from },
+          arrival: { text: "34 Avenue Test Majoration", pin: PIN.to },
+          pickup_start_at,
+        },
+      });
+      expect([res.statusCode, res.json().error.code]).toEqual([400, "VALIDATION_FAILED"]);
+      expect(res.json().error.fields[0].name).toBe("pickup_start_at");
+    },
+  );
 });
 
 describe("T38 ADM4: an edit that moves the pickup slot", () => {
@@ -631,6 +637,29 @@ describe("T38 MER5: one set of surcharges for a whole import", () => {
       },
     }) as unknown as Promise<Res>;
   };
+
+  it("T38: a retry reads the surcharges of an order still in the slot of the form, not of one staff moved", async () => {
+    const m = await merchant();
+    const company = await q("select company_id from core.company_members where account_id = $1", [
+      m.id,
+    ]);
+    const actor = {
+      accountId: company.rows[0].company_id,
+      userId: m.id,
+      role: "merchant",
+    } as const;
+    const night = iso(tunis("23:00", 1));
+    await only("night");
+    const kept = ok(await placeAs(m, await quoted(m.id, night), night), 201);
+    const moved = ok(await placeAs(m, await quoted(m.id, night), night), 201);
+    await q("update core.orders set pickup_slot_start = $2, surcharges = '[]' where id = $1", [
+      moved.id,
+      iso(tunis("10:00", 1)),
+    ]);
+    const repo = new OrderImportsRepo(appDb);
+    expect(await repo.surchargesOfOrders(actor, [moved.id, kept.id], night)).toEqual([NIGHT]);
+    expect(await repo.surchargesOfOrders(actor, [moved.id], night)).toBeNull();
+  });
 
   it("T38: the night of an import is the one of its pickup slot", async () => {
     await only("night");
