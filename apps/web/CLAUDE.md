@@ -241,7 +241,7 @@ Rule: `ProfilePort` has capability flags. A screen with no API route is hidden o
 | Screen / port | With `account` on | Waits for |
 |---|---|---|
 | C09 name, language, notifications, phone (`ProfilePort`) | on the API (`GET`/`PATCH /v1/me`) | none |
-| C09 e-mail row, ESP-01 | hidden | an e-mail route (follow-up issue) |
+| C09 e-mail row, ESP-01 | on the API (`POST /v1/me/email-checks`, `PUT /v1/me/email`; a lost PUT answer is settled by one `GET /v1/me`); the profile says "Vérifié" or "Non vérifié" (`Me.email_verified`) | none |
 | C09 close account | on the API (`DELETE /v1/me`, GH-160) | none |
 | C09 Google card | hidden | Google on the API (#9) |
 | C08 address book, saved pickers in the order flow (`addressBookPort()`) | on the API (`/v1/me/addresses`, `/v1/me/recipients`; `cache: "no-store"` on every call, no mock rows, one error screen if either GET fails) | none |
@@ -250,7 +250,7 @@ Rule: `ProfilePort` has capability flags. A screen with no API route is hidden o
 | P06 pickup points, P07 team (`merchantPort()`) | on the API (`/v1/me/pickup-points`, `/v1/me/team`; `cache: "no-store"`, no mock rows). Only an `admin` (`Me.role`) sees write buttons; the API checks again. Gaps against the mockups: no collection hours, "Par défaut" or "Dernière activité" (not in the data model) | none |
 | C01 home (`homePort()`) | on the API (see "C01 on the API") | an amount-to-settle route; an ETA from the API |
 | Order flow account reads (`orderAccountPort()`, under `auth`) | on the API (see "The order flow under `auth`") | a return-balance route (R605) |
-| Sign-up "add an e-mail later" link (`code-page.tsx`, to `/compte/email`) | lives under `auth`; the page it opens is hidden under `account` | an e-mail route (#125) |
+| Sign-up "add an e-mail later" link (`code-page.tsx`, to `/compte/email`) | lives under `auth`; the page it opens is on the API under `account` | none |
 
 Notifications: one `PATCH` at a time, built from the latest wanted state (`lib/data/prefs-queue.ts`).
 

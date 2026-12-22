@@ -235,6 +235,10 @@ paths:
     $ref: paths/me.yaml
   /v1/me/balance:
     $ref: paths/me-balance.yaml
+  /v1/me/email-checks:
+    $ref: paths/me-email-checks.yaml
+  /v1/me/email:
+    $ref: paths/me-email.yaml
   /v1/me/addresses:
     $ref: paths/me-addresses.yaml
   /v1/me/addresses/{id}:

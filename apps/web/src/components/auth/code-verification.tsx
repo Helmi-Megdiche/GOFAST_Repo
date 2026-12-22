@@ -32,7 +32,7 @@ export function CodeVerification({
   /** Called once the code is right. May return something to show instead of the form. */
   onVerified: (checkId?: string) => Promise<ReactNode | void>;
   footer?: ReactNode;
-  /** Sign-up, reset and order: send and verify through the auth port. Otherwise the mock otp. */
+  /** Sign-up, reset, order (auth port) and the account e-mail (profile port). Otherwise the mock otp. */
   auth?: { port: Pick<AuthPort, "sendCode" | "verifyCode">; purpose: AuthPurpose };
   /** Replaces the "code sent to ..." line, when the phone is not known here (Google, known e-mail). */
   intro?: string;
@@ -78,7 +78,8 @@ export function CodeVerification({
     } else if (result.status === "tooMany") {
       setNotice({ tone: "error", text: t("results.tooMany", { time: time(result.retryAt) }) });
     } else {
-      setNotice({ tone: "error", text: t("results.invalidTarget") });
+      const key = target.channel === "email" ? "results.invalidEmail" : "results.invalidTarget";
+      setNotice({ tone: "error", text: t(key) });
     }
   }
 

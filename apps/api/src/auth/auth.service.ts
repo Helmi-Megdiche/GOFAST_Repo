@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import { CODE_LENGTH, CODE_VALIDITY_MS, PASSWORD_MIN_LENGTH, normalizePhone } from "@fastgo/domain";
 import type { components } from "@fastgo/contract";
-import type { Db, Tx } from "../db/index.ts";
+import { type Db, pgCode, type Tx } from "../db/index.ts";
 import { ApiError } from "../http/errors.ts";
 import { PROVISIONAL } from "../provisional.ts";
 import type { Actor } from "../http/session.ts";
@@ -9,9 +9,10 @@ import type { Role } from "../http/spec.ts";
 import { type Keys, sixDigitCode } from "./crypto.ts";
 import { ipKey } from "./ip.ts";
 import { GoogleTokenInvalid, GoogleUnavailable, type GoogleVerifier } from "./google.ts";
+import { EMAIL_CODE_TOPIC } from "./email-code.ts";
 import { SMS_TOPIC } from "./outbox-worker.ts";
 import type { Passwords } from "./password.ts";
-import type { PhoneChecks, Purpose } from "./phone-check.ts";
+import type { PhoneChecks, Purpose, VerifyResult } from "./phone-check.ts";
 import type { RateLimiter } from "./rate-limit.ts";
 import { STAFF_ROLES, type SessionStore, toActor } from "./sessions.ts";
 import { decryptSecret, verifyTotp, totpStep } from "./totp.ts";
@@ -28,6 +29,9 @@ export const LIMITS = {
   resetPerIp: { limit: 10, windowMs: 60 * MIN },
   codeSendPerIp: { limit: 10, windowMs: 15 * MIN },
   codeVerifyPerIp: { limit: 30, windowMs: 15 * MIN },
+  /** PROVISIONAL (#213): e-mail codes of one person, and to one address whoever asks. */
+  emailCodePerPerson: { limit: 10, windowMs: 15 * MIN },
+  emailCodePerAddress: { limit: 10, windowMs: 15 * MIN },
   /** ADM5: the two public routes of a staff invitation, together. */
   invitationPerIp: { limit: 30, windowMs: 15 * MIN },
 } as const;
@@ -64,6 +68,7 @@ const NO_ACCOUNT = "00000000-0000-0000-0000-000000000000";
 
 export type Ctx = { ip: string; requestId: string; locale?: string; previousSession?: string };
 
+const normalizeEmail = (raw: string): string => raw.trim().toLowerCase();
 const secs = (ms: number) => Math.max(1, Math.ceil(ms / 1000));
 const iso = (ms: number) => new Date(ms).toISOString();
 
@@ -148,10 +153,15 @@ export class AuthService {
     if (!ip.allowed) throw this.tooMany(ip.retryAfterMs);
     const r = await this.d.checks.verify(this.phoneOf(body.phone), body.purpose, body.code);
     if (r.ok) return { phone_check_id: r.checkId, valid_until: iso(r.validUntil) };
-    if (r.reason === "locked") throw this.tooMany(r.retryAfterMs);
+    throw this.codeRefused(r, "code");
+  }
+
+  /** A wrong, expired or missing code is a refusal on `field`; too many wrong codes are 429. */
+  private codeRefused(r: Extract<VerifyResult, { ok: false }>, field: string): ApiError {
+    if (r.reason === "locked") return this.tooMany(r.retryAfterMs);
     // The contract puts the number on the field (FieldError.details), never at the top of the error.
-    throw new ApiError("RULE_REFUSED", [
-      { name: "code", reason: r.reason, details: { attempts_left: r.attemptsLeft } },
+    return new ApiError("RULE_REFUSED", [
+      { name: field, reason: r.reason, details: { attempts_left: r.attemptsLeft } },
     ]);
   }
 
@@ -159,6 +169,70 @@ export class AuthService {
     const phone = normalizePhone(raw);
     if (!phone) throw new ApiError("VALIDATION_FAILED", [{ name: "phone", reason: "format" }]);
     return phone;
+  }
+
+  // ---- the e-mail of the account (ESP-01, R101, R103, #213) --------------------------------------
+
+  /**
+   * A code for the address the person wants on their account. It is bound to this person and this address. No account is looked up:
+   * the answer is the same whether or not another one has the address.
+   */
+  async sendEmailCode(
+    actor: Actor,
+    body: { email: string },
+    ctx: Ctx,
+  ): Promise<{ expires_at: string; resend_at: string }> {
+    const email = normalizeEmail(body.email);
+    for (const [scope, subject, cfg] of [
+      ["code-ip", ipKey(ctx.ip), LIMITS.codeSendPerIp],
+      ["email-code-person", actor.userId, LIMITS.emailCodePerPerson],
+      ["email-code-address", email, LIMITS.emailCodePerAddress],
+    ] as const) {
+      const hit = await this.limit(scope, subject, cfg);
+      if (!hit.allowed) throw this.tooMany(hit.retryAfterMs);
+    }
+    const code = sixDigitCode(CODE_LENGTH);
+    const sent = await this.d.checks.send(email, "emailConfirm", code, actor.userId);
+    if (!sent.ok) throw this.tooMany(sent.retryAfterMs);
+    // The e-mail goes through the outbox, in the account's language (R904); the worker sends it and then empties the payload.
+    await this.d.db.withActor(actor, async (tx) => {
+      const account = (
+        await tx.execute(sql`select locale from core.accounts where id = ${actor.userId}::uuid`)
+      ).rows[0] as { locale: string } | undefined;
+      const payload = {
+        account_id: actor.userId,
+        email,
+        code,
+        locale: account?.locale ?? "fr",
+        expires_at: iso(sent.expiresAt),
+      };
+      await tx.execute(
+        sql`insert into core.outbox (topic, payload) values (${EMAIL_CODE_TOPIC}, ${JSON.stringify(payload)}::jsonb)`,
+      );
+    });
+    return { expires_at: iso(sent.expiresAt), resend_at: iso(sent.resendAt) };
+  }
+
+  /** The right code stores the e-mail as proved; an account that only typed it gives it up (`core.set_verified_email`). */
+  async setEmail(actor: Actor, body: { email: string; code: string }, ctx: Ctx): Promise<Me> {
+    const ip = await this.limit("verify-ip", ipKey(ctx.ip), LIMITS.codeVerifyPerIp);
+    if (!ip.allowed) throw this.tooMany(ip.retryAfterMs);
+    const email = normalizeEmail(body.email);
+    const r = await this.d.checks.verify(email, "emailConfirm", body.code, actor.userId);
+    if (!r.ok) throw this.codeRefused(r, "code");
+    // The verify left a one-time proof in Redis; it is not needed (the change happens now), so it is burnt.
+    await this.d.checks.consume(r.checkId, email, "emailConfirm", actor.userId);
+    try {
+      await this.d.db.withActor(actor, (tx) =>
+        tx.execute(
+          sql`select core.set_verified_email(${email}, ${this.now().toISOString()}::timestamptz)`,
+        ),
+      );
+    } catch (error) {
+      if (pgCode(error) === "42501") throw new ApiError("ACCESS_DENIED");
+      throw this.duplicate(error);
+    }
+    return this.me(actor);
   }
 
   // ---- sign-up (R101) ------------------------------------------------------------------------
@@ -403,12 +477,7 @@ export class AuthService {
       linkCode,
       this.linkScope(who.sub),
     );
-    if (!r.ok) {
-      if (r.reason === "locked") throw this.tooMany(r.retryAfterMs);
-      throw new ApiError("RULE_REFUSED", [
-        { name: "link_code", reason: r.reason, details: { attempts_left: r.attemptsLeft } },
-      ]);
-    }
+    if (!r.ok) throw this.codeRefused(r, "link_code");
     // The verify left a one-time proof in Redis; it is not needed (the join happens now), so it is burnt.
     await this.d.checks.consume(r.checkId, row.phone_e164, "googleLink", this.linkScope(who.sub));
     try {
@@ -744,7 +813,7 @@ export class AuthService {
   async me(actor: Actor, tx?: Tx): Promise<Me> {
     const read = (t: Tx) =>
       t.execute(
-        sql`select a.kind, a.role, a.full_name, a.phone_e164, a.phone_verified_at, a.email,
+        sql`select a.kind, a.role, a.full_name, a.phone_e164, a.phone_verified_at, a.email, a.email_verified_at,
                    (a.google_sub is not null) as google, a.locale,
                    a.notify_sms, a.notify_email, a.notify_offers, m.role as member_role
               from core.accounts a
@@ -760,6 +829,7 @@ export class AuthService {
           phone_e164: string | null;
           phone_verified_at: Date | null;
           email: string | null;
+          email_verified_at: Date | null;
           google: boolean;
           locale: Me["locale"];
           notify_sms: boolean;
@@ -781,6 +851,7 @@ export class AuthService {
       name: r.full_name,
       phone: r.phone_e164,
       email: r.email,
+      email_verified: r.email_verified_at !== null,
       google: r.google,
       locale: r.locale,
       notifications: { sms: r.notify_sms, email: r.notify_email, offers: r.notify_offers },

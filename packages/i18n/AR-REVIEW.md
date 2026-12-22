@@ -93,6 +93,8 @@ native-speaker review before release (CLAUDE.md).
 | `addressBook.removeDialog.recipientTitle` | حذف هذا المستلم؟ | Supprimer ce destinataire ? | [ ] |
 | `addressBook.removeFailed` | فشل الحذف. حاول مرة أخرى. | La suppression a échoué. Réessayez. | [ ] |
 | `addressBook.title` | العناوين والمستلمون | Adresses et destinataires | [ ] |
+| `apiEmail.emailCode.subject` | GOFAST: رمز التأكيد الخاص بك | GOFAST : votre code de confirmation | [ ] |
+| `apiEmail.emailCode.text` | رمزك هو {code}. وهو صالح لمدة {minutes} دقيقة.  أدخله في موقع GOFAST لتأكيد عنوان البريد الإلكتروني هذا.  إذا لم تطلب ذلك، فتجاهل هذه الرسالة.  GOFAST | Votre code est {code}. Il est valable {minutes} minutes.  Saisissez-le sur le site GOFAST pour confirmer cette adresse e-mail.  Si vous n'avez rien demandé, ignorez ce message.  GOFAST | [ ] |
 | `apiEmail.orderConfirmation.subject` | GOFAST: تم تسجيل طلبك {tracking_number} | GOFAST : votre commande {tracking_number} est enregistrée | [ ] |
 | `apiEmail.orderConfirmation.text` | تم تسجيل طلبك.  رقم التتبع: {tracking_number}  سجّل الدخول لتنزيل وصل الطلب: {link}  GOFAST | Votre commande est enregistrée.  Numéro de suivi : {tracking_number}  Téléchargez votre bon de commande après connexion : {link}  GOFAST | [ ] |
 | `apiEmail.staffInvitation.subject` | GOFAST: فعّل حساب الفريق الخاص بك | GOFAST : activez votre compte équipe | [ ] |
@@ -233,6 +235,7 @@ native-speaker review before release (CLAUDE.md).
 | `auth.code.resendIn` | إعادة الإرسال بعد {seconds} ث | Renvoyer dans {seconds} s | [ ] |
 | `auth.code.results.expired` | انتهت صلاحية هذا الرمز. اطلب رمزًا جديدًا. | Ce code a expiré. Demandez-en un nouveau. | [ ] |
 | `auth.code.results.incomplete` | أدخل الأرقام الـ{length}. | Saisissez les {length} chiffres. | [ ] |
+| `auth.code.results.invalidEmail` | عنوان البريد الإلكتروني غير صالح. | Adresse e-mail invalide. | [ ] |
 | `auth.code.results.invalidTarget` | رقم غير صالح. | Numéro invalide. | [ ] |
 | `auth.code.results.locked` | محاولات كثيرة. أعد المحاولة عند {time}. | Trop d'essais. Réessayez à {time}. | [ ] |
 | `auth.code.results.noCode` | لا يوجد رمز حالي. اطلب رمزًا. | Aucun code en cours. Demandez un code. | [ ] |
@@ -3698,7 +3701,6 @@ native-speaker review before release (CLAUDE.md).
 | `emailScreen.intro` | نرسل رمزًا إلى هذا العنوان لتأكيده. لا يُضاف إلى حسابك إلا بعد ذلك. | Nous envoyons un code à cette adresse pour la confirmer. Elle ne sera ajoutée à votre compte qu'après. | [ ] |
 | `emailScreen.loading` | جارٍ التحميل… | Chargement… | [ ] |
 | `emailScreen.network` | فشلت العملية. أعد المحاولة. | L'opération a échoué. Réessayez. | [ ] |
-| `emailScreen.notVerified` | لم يعد الرمز صالحًا. اطلب رمزًا جديدًا. | Le code n'est plus valable. Demandez-en un nouveau. | [ ] |
 | `emailScreen.send` | إرسال رمز إليّ | Recevoir un code | [ ] |
 | `emailScreen.sending` | جارٍ إرسال الرمز… | Envoi du code… | [ ] |
 | `emailScreen.taken` | عنوان البريد هذا مستخدم في حساب آخر. استخدم عنوانًا آخر. | Cette adresse e-mail est déjà utilisée par un autre compte. Utilisez une autre adresse. | [ ] |
@@ -4752,6 +4754,8 @@ native-speaker review before release (CLAUDE.md).
 | `profile.info.addEmail` | إضافة بريد إلكتروني | Ajouter un e-mail | [ ] |
 | `profile.info.changeEmail` | تغيير البريد الإلكتروني | Changer l'e-mail | [ ] |
 | `profile.info.email` | البريد الإلكتروني | E-mail | [ ] |
+| `profile.info.emailUnverified` | لم يتم التحقق | Non vérifié | [ ] |
+| `profile.info.emailVerified` | تم التحقق | Vérifié | [ ] |
 | `profile.info.name` | الاسم الكامل | Nom complet | [ ] |
 | `profile.info.noEmail` | لا يوجد بريد إلكتروني | Aucun e-mail | [ ] |
 | `profile.info.phone` | الهاتف | Téléphone | [ ] |
@@ -4759,6 +4763,7 @@ native-speaker review before release (CLAUDE.md).
 | `profile.info.phoneVerified` | تم التحقق | Vérifié | [ ] |
 | `profile.info.save` | حفظ | Enregistrer | [ ] |
 | `profile.info.title` | معلوماتي | Mes informations | [ ] |
+| `profile.info.verifyEmail` | تحقق من هذا العنوان | Vérifier cette adresse | [ ] |
 | `profile.language.names.ar` | العربية | العربية | [ ] |
 | `profile.language.names.en` | English | English | [ ] |
 | `profile.language.names.fr` | Français | Français | [ ] |

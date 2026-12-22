@@ -1,5 +1,6 @@
 import { Logger } from "@nestjs/common";
 import { AUDIT_SEAL_EVERY_MS, runAuditSeal } from "./audit/seal.ts";
+import { runEmailCodes } from "./auth/email-code.ts";
 import { runSmsOutbox } from "./auth/outbox-worker.ts";
 import type { Redis } from "./auth/redis.ts";
 import type { SmsSender } from "./auth/sms.ts";
@@ -134,6 +135,8 @@ export function startWorkerLoops(
     const url = deps.publicWebUrl;
     loop("email", every.emailMs, () => runOrderEmails(db, deps.mailer, url));
   }
+  // #213: the codes that prove an e-mail; no link in them, so no web address is needed.
+  loop("email_code", every.emailMs, () => runEmailCodes(db, deps.mailer));
   // ADM5: the staff invitations, only with the back-office address, which the link needs.
   if (deps.backofficeUrl) {
     const url = deps.backofficeUrl;

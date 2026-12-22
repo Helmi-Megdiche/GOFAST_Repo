@@ -136,6 +136,6 @@ export async function attachEmail(session: Session, email: string): Promise<Atta
   consumeVerification(target, "emailConfirm");
   const owner = findByEmail(typed);
   if (owner && owner.id !== account.id) return { status: "emailTaken" };
-  saveAccount({ ...account, email: typed });
+  saveAccount({ ...account, email: typed, emailVerified: true });
   return { status: "attached" };
 }

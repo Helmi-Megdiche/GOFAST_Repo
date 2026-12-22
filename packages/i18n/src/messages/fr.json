@@ -1251,7 +1251,8 @@
         "sent": "Nouveau code envoyé.",
         "noCode": "Aucun code en cours. Demandez un code.",
         "invalidTarget": "Numéro invalide.",
-        "incomplete": "Saisissez les {length} chiffres."
+        "incomplete": "Saisissez les {length} chiffres.",
+        "invalidEmail": "Adresse e-mail invalide."
       },
       "missing": {
         "title": "Aucune vérification en cours.",
@@ -1819,7 +1820,10 @@
       "noEmail": "Aucun e-mail",
       "addEmail": "Ajouter un e-mail",
       "changeEmail": "Changer l'e-mail",
-      "save": "Enregistrer"
+      "save": "Enregistrer",
+      "emailVerified": "Vérifié",
+      "emailUnverified": "Non vérifié",
+      "verifyEmail": "Vérifier cette adresse"
     },
     "notifications": {
       "title": "Notifications",
@@ -1878,7 +1882,6 @@
     "back": "Retour au profil",
     "done": "Votre e-mail est confirmé et ajouté à votre compte.",
     "taken": "Cette adresse e-mail est déjà utilisée par un autre compte. Utilisez une autre adresse.",
-    "notVerified": "Le code n'est plus valable. Demandez-en un nouveau.",
     "network": "L'opération a échoué. Réessayez.",
     "loading": "Chargement…"
   },
@@ -1934,6 +1937,10 @@
     "staffInvitation": {
       "subject": "GOFAST : activez votre compte équipe",
       "text": "Un compte équipe GOFAST a été créé pour vous.\n\nChoisissez votre mot de passe et liez votre application d'authentification :\n{link}\n\nCe lien est valable {hours} heures et ne sert qu'une fois.\n\nGOFAST"
+    },
+    "emailCode": {
+      "subject": "GOFAST : votre code de confirmation",
+      "text": "Votre code est {code}. Il est valable {minutes} minutes.\n\nSaisissez-le sur le site GOFAST pour confirmer cette adresse e-mail.\n\nSi vous n'avez rien demandé, ignorez ce message.\n\nGOFAST"
     }
   },
   "backoffice": {

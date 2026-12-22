@@ -1273,6 +1273,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/me/email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Add or change the e-mail of the account, with the code sent to it
+         * @description Addition to the cahier (ESP-01, R101, R103, #213). A wrong code gives 422 RULE_REFUSED with the field `code`, the reason `wrong`, `expired` or `noCode`, and `details.attempts_left`; too many wrong codes give 429. After the right code the e-mail is stored as verified. An e-mail that another account only typed is taken from it. An e-mail that another account verified gives 422 with the field `email`, reason `emailTaken`: said only after the right code. The code is used once, whatever the outcome.
+         */
+        put: operations["setMyEmail"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/email-checks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a code to the e-mail the person wants on their account
+         * @description Addition to the cahier (ESP-01, R101, #213). The code goes to `email` through the outbox and works only for this person and this address. The same answer whether or not another account has the e-mail. Attempts are limited as for the phone (`TOO_MANY_ATTEMPTS` with `Retry-After`), per address, per person and per IP. Nothing changes on the account yet.
+         */
+        post: operations["createMyEmailCheck"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me/merchant-dashboard": {
         parameters: {
             query?: never;
@@ -4167,6 +4207,21 @@ export interface components {
          * @enum {string}
          */
         ElFatooraStatus: "notSent" | "queued" | "accepted" | "rejected";
+        EmailChange: {
+            /** @description The digits of the code sent to `email`. Their number comes from the settings. */
+            code: string;
+            /** Format: email */
+            email: string;
+        };
+        EmailCheckRequest: {
+            /** Format: email */
+            email: string;
+        };
+        /** @description The answer is the same whether or not another account has this e-mail. */
+        EmailCheckSent: {
+            expires_at: components["schemas"]["UtcTimestamp"];
+            resend_at: components["schemas"]["UtcTimestamp"];
+        };
         /**
          * @description The code never changes; the message follows Accept-Language. The first eleven are the cahier's table. INTERNAL_ERROR (500) is an addition, accepted on 14 Nov 2026.
          * @enum {string}
@@ -4630,6 +4685,8 @@ export interface components {
             contract: "validated" | "pending" | null;
             /** Format: email */
             email: string | null;
+            /** @description R101, ESP-01: true once a code sent to `email` was typed back, or Google proved it. Until then the e-mail joins no Google sign-in (R103), and the person who proves it takes it over. */
+            email_verified: boolean;
             /** @description True while a Google account is linked (R103). */
             google: boolean;
             /** @enum {string} */
@@ -9300,6 +9357,65 @@ export interface operations {
             };
             401: components["responses"]["AuthRequired"];
             403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    setMyEmail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailChange"];
+            };
+        };
+        responses: {
+            /** @description The profile after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Me"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            422: components["responses"]["RuleRefused"];
+            429: components["responses"]["TooManyAttempts"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createMyEmailCheck: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailCheckRequest"];
+            };
+        };
+        responses: {
+            /** @description A code was sent. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailCheckSent"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            429: components["responses"]["TooManyAttempts"];
             500: components["responses"]["InternalError"];
         };
     };

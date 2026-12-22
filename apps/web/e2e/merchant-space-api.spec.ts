@@ -263,6 +263,7 @@ async function fakeApi(page: Page) {
         role: "admin",
         contract: "validated",
         phone_verified: true,
+        email_verified: false,
         name: "Boutique Test",
         phone: "+21620000011",
         email: null,

@@ -3,9 +3,18 @@ import type { Operation } from "../http/tokens.ts";
 
 /**
  * The operations of PR 4a that act on the caller's own profile. Anything else is refused until its PR binds a check. GH-182:
- * getMyBalance reads what the caller owes (core.return_balance and core.amount_due under the caller's login and RLS).
+ * getMyBalance reads what the caller owes (core.return_balance and core.amount_due under the caller's login and RLS). #213: the two
+ * e-mail routes act on the caller's own account (the code is bound to them, the definer reads the session's account).
  */
-const OWN_PROFILE = new Set(["deleteSession", "getMe", "updateMe", "closeMe", "getMyBalance"]);
+const OWN_PROFILE = new Set([
+  "deleteSession",
+  "getMe",
+  "updateMe",
+  "closeMe",
+  "getMyBalance",
+  "createMyEmailCheck",
+  "setMyEmail",
+]);
 
 /**
  * The four public routes of issue #10 (pricing). A public route never reaches the owner check (the guard

@@ -25,6 +25,7 @@ const me = (over: Partial<Me> = {}): Me => ({
   role: null,
   contract: null,
   phone_verified: true,
+  email_verified: true,
   name: "Nour H.",
   phone: PHONE_E164,
   email: "nour.h@example.test",

@@ -72,6 +72,7 @@ import {
   setAccountLocale,
   setNotifications,
   updateName,
+  attachEmail,
 } from "./profile";
 import { closeAccount, closeBlocker } from "./close-account";
 import { getSession, setSession, signOut, type Session } from "./session";
@@ -224,6 +225,10 @@ export function createMockAddressBook(): AddressBookPort {
   };
 }
 
+const hasVerifiedEmail = (
+  account: { email: string | null; emailVerified?: boolean } | null | undefined,
+) => account?.email != null && account.emailVerified !== false;
+
 /** The mock profile: everything is offered, the data is the fixture accounts (mock only). */
 export function createMockProfile(): ProfilePort {
   return {
@@ -237,7 +242,20 @@ export function createMockProfile(): ProfilePort {
     get: async (session) => ({
       ...(await getProfile(session)),
       phoneVerified: findById(session.accountId)?.phoneVerified ?? false,
+      emailVerified: hasVerifiedEmail(findById(session.accountId)),
     }),
+    sendEmailCode: (_session, email) =>
+      sendCode({ channel: "email", value: email }, "emailConfirm"),
+    async confirmEmail(session, email, code) {
+      const checked = await verifyCode({ channel: "email", value: email }, code, "emailConfirm");
+      if (checked.status !== "ok") return checked;
+      const attached = await attachEmail(session, email);
+      if (attached.status === "attached") return { status: "ok" };
+      if (attached.status === "emailTaken") return { status: "emailTaken" };
+      // The account was closed in another tab: the same path as a lost session.
+      if (attached.status === "notFound") throw new AuthRequiredError();
+      return { status: "noCode" };
+    },
     updateName,
     setNotifications: (session, prefs) => setNotifications(session, prefs),
     setLocale: setAccountLocale,

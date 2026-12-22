@@ -8,6 +8,8 @@ export type FixtureAccount = {
   name: string;
   phone: string;
   email: string | null;
+  /** A stored e-mail counts as verified unless this says false. */
+  emailVerified?: boolean;
   /** Merchants only (R104): "Compte client" needs a validated contract. */
   contract: "validated" | "pending" | null;
   phoneVerified: boolean;

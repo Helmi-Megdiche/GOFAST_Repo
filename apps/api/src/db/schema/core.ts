@@ -192,6 +192,8 @@ export const accounts = core.table("accounts", {
     .notNull()
     .default(sql`'epoch'`),
   email: text("email"),
+  // 0103 (#213): set once a code sent to `email` was typed back, or Google proved it. Written by definers only.
+  emailVerifiedAt: timestamp("email_verified_at", { withTimezone: true }),
   googleSub: text("google_sub").unique(),
   // 0042 (GH-212): when a new account accepted the terms. Written by the sign-up definers only.
   termsAcceptedAt: timestamp("terms_accepted_at", { withTimezone: true }),

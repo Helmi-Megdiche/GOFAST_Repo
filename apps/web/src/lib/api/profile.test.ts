@@ -33,6 +33,7 @@ function me(over: Record<string, unknown> = {}) {
     role: null,
     contract: null,
     phone_verified: true,
+    email_verified: true,
     name: "Amel Test",
     phone: "+21698000001",
     email: "amel@example.test",
@@ -45,7 +46,7 @@ function me(over: Record<string, unknown> = {}) {
 
 type Call = { method: string; path: string; body: string };
 
-function setup(respond: (call: Call) => Promise<Response> | Response) {
+function setup(respond: (call: Call) => Promise<Response> | Response, now?: () => number) {
   const calls: Call[] = [];
   const fetchImpl = vi.fn(async (request: Request) => {
     const call: Call = {
@@ -58,6 +59,7 @@ function setup(respond: (call: Call) => Promise<Response> | Response) {
   });
   const profile = createApiProfile(
     createApiClient({ fetch: fetchImpl, baseUrl: "http://web.test" }),
+    now,
   );
   return { calls, profile };
 }
@@ -75,6 +77,7 @@ describe("api profile adapter, read (GET /v1/me)", () => {
       locale: "ar",
       notifications: { sms: true, email: false, offers: true },
       phoneVerified: true,
+      emailVerified: true,
     });
     expect(calls).toEqual([{ method: "GET", path: "/v1/me", body: "" }]);
   });
@@ -247,7 +250,7 @@ describe("api profile adapter, header switcher (R902 / RV-17)", () => {
   it("capabilities: nothing the API has no route for is offered", () => {
     const { profile } = setup(() => json(200, me()));
     expect(profile.kind).toBe("api");
-    expect(profile.emailAvailable).toBe(false);
+    expect(profile.emailAvailable).toBe(true);
     expect(profile.googleAvailable).toBe(false);
     expect(profile.closeAvailable).toBe(true);
   });
@@ -497,5 +500,99 @@ describe("api profile adapter, close the account (DELETE /v1/me)", () => {
   it("the api decides: no local blocker, whatever the stored copy says", () => {
     const { profile } = closing(() => new Response(null, { status: 204 }));
     expect(profile.closeBlocker(OWNER)).toBeNull();
+  });
+});
+
+describe("api profile adapter, e-mail (POST /v1/me/email-checks, PUT /v1/me/email)", () => {
+  const T0 = Date.parse("2026-11-04T08:30:00Z");
+  const EMAIL = "amel@example.test";
+  const sent = { expires_at: "2026-11-04T08:40:00Z", resend_at: "2026-11-04T08:31:00Z" };
+  const limited = () =>
+    new Response(JSON.stringify(err("TOO_MANY_ATTEMPTS")), {
+      status: 429,
+      headers: { "content-type": "application/json", "retry-after": "120" },
+    });
+  const refused = (name: string, reason: string, details?: Record<string, number>) =>
+    json(422, err("RULE_REFUSED", [{ name, reason, ...(details ? { details } : {}) }]));
+
+  beforeEach(() => setClock(() => T0));
+  afterEach(() => setClock());
+
+  it("send: 202 is sent, with the body {email}", async () => {
+    const { profile, calls } = setup(() => json(202, sent));
+    expect(await profile.sendEmailCode(SESSION, EMAIL)).toEqual({
+      status: "sent",
+      expiresAt: sent.expires_at,
+      resendAt: sent.resend_at,
+    });
+    expect(calls).toEqual([
+      { method: "POST", path: "/v1/me/email-checks", body: JSON.stringify({ email: EMAIL }) },
+    ]);
+  });
+
+  it("send: 429 is a wait from Retry-After, 400 an invalid target, 500 and a cut unavailable", async () => {
+    expect(await setup(limited, () => T0).profile.sendEmailCode(SESSION, EMAIL)).toEqual({
+      status: "wait",
+      retryAt: new Date(T0 + 120_000).toISOString(),
+    });
+    const bad = setup(() => json(400, err("VALIDATION_FAILED")));
+    expect(await bad.profile.sendEmailCode(SESSION, EMAIL)).toEqual({ status: "invalidTarget" });
+    const broken = setup(() => json(500, err("INTERNAL_ERROR")));
+    expect(await broken.profile.sendEmailCode(SESSION, EMAIL)).toEqual({ status: "unavailable" });
+    const cut = setup(() => Promise.reject(new TypeError("cut")));
+    expect(await cut.profile.sendEmailCode(SESSION, EMAIL)).toEqual({ status: "unavailable" });
+  });
+
+  it("401 on either call throws AuthRequiredError", async () => {
+    const { profile } = setup(() => json(401, err("AUTH_REQUIRED")));
+    await expect(profile.sendEmailCode(SESSION, EMAIL)).rejects.toThrow(AuthRequiredError);
+    await expect(profile.confirmEmail(SESSION, EMAIL, "123456")).rejects.toThrow(AuthRequiredError);
+  });
+
+  it("confirm: 200 is ok, with the body {email, code}", async () => {
+    const { profile, calls } = setup(() => json(200, me()));
+    expect(await profile.confirmEmail(SESSION, EMAIL, "123456")).toEqual({ status: "ok" });
+    expect(calls).toEqual([
+      {
+        method: "PUT",
+        path: "/v1/me/email",
+        body: JSON.stringify({ email: EMAIL, code: "123456" }),
+      },
+    ]);
+  });
+
+  it.each([
+    [() => refused("code", "wrong", { attempts_left: 3 }), { status: "wrong", attemptsLeft: 3 }],
+    [() => refused("code", "expired"), { status: "expired" }],
+    [() => refused("code", "noCode"), { status: "noCode" }],
+    [() => refused("email", "emailTaken"), { status: "emailTaken" }],
+    [limited, { status: "locked", retryAt: new Date(T0 + 120_000).toISOString() }],
+    [() => json(500, err("INTERNAL_ERROR")), { status: "unavailable" }],
+  ])("confirm: refusal %#", async (respond, expected) => {
+    expect(await setup(respond, () => T0).profile.confirmEmail(SESSION, EMAIL, "000000")).toEqual(
+      expected,
+    );
+  });
+
+  /** The PUT answer is cut; GET /v1/me then says `body`. */
+  const lost = (body: Record<string, unknown> | null) =>
+    setup((call) =>
+      call.method === "GET" && body ? json(200, me(body)) : Promise.reject(new TypeError("cut")),
+    );
+
+  it("lost answer: GET /v1/me shows the address verified, so it is ok", async () => {
+    const { profile, calls } = lost({ email: "Amel@Example.test", email_verified: true });
+    expect(await profile.confirmEmail(SESSION, EMAIL, "123456")).toEqual({ status: "ok" });
+    expect(calls.map((c) => c.method)).toEqual(["PUT", "GET"]);
+  });
+
+  it.each([
+    { email: EMAIL, email_verified: false },
+    { email: "other@example.test", email_verified: true },
+    null,
+  ])("lost answer and no proof (%o): unavailable", async (body) => {
+    expect(await lost(body).profile.confirmEmail(SESSION, EMAIL, "123456")).toEqual({
+      status: "unavailable",
+    });
   });
 });

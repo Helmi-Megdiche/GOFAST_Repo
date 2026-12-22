@@ -1,0 +1,29 @@
+put:
+  operationId: setMyEmail
+  summary: Add or change the e-mail of the account, with the code sent to it
+  description: >-
+    Addition to the cahier (ESP-01, R101, R103, #213). A wrong code gives 422 RULE_REFUSED with the field `code`, the reason `wrong`,
+    `expired` or `noCode`, and `details.attempts_left`; too many wrong codes give 429. After the right code the e-mail is stored as
+    verified. An e-mail that another account only typed is taken from it. An e-mail that another account verified gives 422 with the
+    field `email`, reason `emailTaken`: said only after the right code. The code is used once, whatever the outcome.
+  tags: [account]
+  x-roles: [individual, merchant]
+  x-replay: none
+  x-cahier: addition
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema: { $ref: "../schemas/account.yaml#/EmailChange" }
+  responses:
+    "200":
+      description: The profile after the change.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/account.yaml#/Me" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "422": { $ref: "../responses/errors.yaml#/RuleRefused" }
+    "429": { $ref: "../responses/errors.yaml#/TooManyAttempts" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

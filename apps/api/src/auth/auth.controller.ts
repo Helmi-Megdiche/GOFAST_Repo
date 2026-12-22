@@ -7,6 +7,7 @@ import {
   Inject,
   Patch,
   Post,
+  Put,
   Req,
   Res,
 } from "@nestjs/common";
@@ -163,5 +164,26 @@ export class AuthController {
   @Operation("updateMe")
   updateMe(@Body() body: Schemas["MeChange"], @Req() req: FastifyRequest): Promise<Schemas["Me"]> {
     return this.auth.updateMe(req.actor as NonNullable<FastifyRequest["actor"]>, body);
+  }
+
+  @Post("me/email-checks")
+  @HttpCode(202)
+  @Operation("createMyEmailCheck")
+  createMyEmailCheck(@Body() body: Schemas["EmailCheckRequest"], @Req() req: FastifyRequest) {
+    return this.auth.sendEmailCode(
+      req.actor as NonNullable<FastifyRequest["actor"]>,
+      body,
+      ctxOf(req),
+    );
+  }
+
+  @Put("me/email")
+  @HttpCode(200)
+  @Operation("setMyEmail")
+  setMyEmail(
+    @Body() body: Schemas["EmailChange"],
+    @Req() req: FastifyRequest,
+  ): Promise<Schemas["Me"]> {
+    return this.auth.setEmail(req.actor as NonNullable<FastifyRequest["actor"]>, body, ctxOf(req));
   }
 }

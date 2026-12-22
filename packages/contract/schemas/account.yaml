@@ -20,6 +20,7 @@ Me:
       name,
       phone,
       email,
+      email_verified,
       google,
       locale,
       notifications,
@@ -49,6 +50,11 @@ Me:
         - $ref: "common.yaml#/PhoneE164"
         - type: "null"
     email: { type: [string, "null"], format: email }
+    email_verified:
+      type: boolean
+      description: >-
+        R101, ESP-01: true once a code sent to `email` was typed back, or Google proved it. Until then the e-mail joins no Google
+        sign-in (R103), and the person who proves it takes it over.
     google:
       type: boolean
       description: True while a Google account is linked (R103).
@@ -184,6 +190,30 @@ PhoneCheckSent:
   properties:
     expires_at: { $ref: "common.yaml#/UtcTimestamp" }
     resend_at: { $ref: "common.yaml#/UtcTimestamp" }
+EmailCheckRequest:
+  type: object
+  required: [email]
+  additionalProperties: false
+  properties:
+    email: { type: string, format: email, maxLength: 254 }
+EmailCheckSent:
+  type: object
+  description: The answer is the same whether or not another account has this e-mail.
+  required: [expires_at, resend_at]
+  additionalProperties: false
+  properties:
+    expires_at: { $ref: "common.yaml#/UtcTimestamp" }
+    resend_at: { $ref: "common.yaml#/UtcTimestamp" }
+EmailChange:
+  type: object
+  required: [email, code]
+  additionalProperties: false
+  properties:
+    email: { type: string, format: email, maxLength: 254 }
+    code:
+      type: string
+      pattern: "^[0-9]+$"
+      description: The digits of the code sent to `email`. Their number comes from the settings.
 PhoneCheckVerifyRequest:
   type: object
   required: [phone, purpose, code]

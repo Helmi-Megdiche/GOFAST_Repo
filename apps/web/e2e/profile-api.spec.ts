@@ -1,6 +1,7 @@
 import { type Page, type Route } from "@playwright/test";
 import { expect, offContract, test } from "./contract";
 import { NOTIFICATIONS, uuid } from "./contract-fixtures";
+import { axe, noOverflow } from "./helpers";
 import type { components, ErrorBody, ErrorCode } from "@fastgo/contract";
 
 /**
@@ -29,6 +30,7 @@ const meBody = (over: Record<string, unknown> = {}) => ({
   role: null,
   contract: null,
   phone_verified: false,
+  email_verified: false,
   name: "Nour Hamdi",
   phone: "+21655123456",
   email: null,
@@ -119,12 +121,10 @@ test("C09: the profile reads GET /v1/me and shows what the API says, nothing def
   expect(api.state.unexpected).toEqual([]);
 });
 
-test("C09: no e-mail link and no Google card on the API; the page says only Google is missing", async ({
-  page,
-}) => {
+test("C09: no Google card on the API; the page says only Google is missing", async ({ page }) => {
   await fakeApi(page);
   await openProfile(page);
-  await expect(main(page).getByRole("link", { name: "Ajouter un e-mail" })).toHaveCount(0);
+  await expect(main(page).getByRole("link", { name: "Ajouter un e-mail" })).toBeVisible();
   await expect(main(page).getByText("Compte Google")).toHaveCount(0);
   await expect(main(page).getByText("Google n'est pas encore disponible.")).toBeVisible();
   // GH-160: DELETE /v1/me exists, so the notice no longer claims the closing is missing.
@@ -245,11 +245,9 @@ test("20-d: a failed notification save puts the toggle back", async ({ page }) =
 });
 
 // RV-28: screens with no API route are hidden. Each fails if mock data renders with the flag on.
-// The fixture values a mock screen would print: a known e-mail, an invoice number.
-const FIXTURE_EMAIL = "sami.t@example.tn";
+// The fixture value a mock screen would print: an invoice number.
 const FIXTURE_INVOICE = "FAC-2026-0000001";
 const HIDDEN = [
-  ["ESP-01 e-mail", "/fr/compte/email", FIXTURE_EMAIL],
   ["C04 invoices", "/fr/compte/factures", FIXTURE_INVOICE],
   ["C05 invoice detail", "/fr/compte/factures/F-2026-0001", FIXTURE_INVOICE],
   // ESP-06 (GH-33): C06 and C07 are on the API now, see claims-api.spec.ts.
@@ -271,6 +269,136 @@ for (const [name, path, absent] of HIDDEN) {
     expect(api.state.unexpected).toEqual([]);
   });
 }
+
+// ESP-01 (R101, R102): the e-mail of the account, POST /v1/me/email-checks then PUT /v1/me/email.
+const EMAIL = "nour.hamdi@example.tn";
+const CODE = "482615";
+
+const sent: Handler = () => ({
+  status: 202,
+  body: {
+    expires_at: new Date(Date.now() + 600_000).toISOString(),
+    resend_at: new Date(Date.now() + 60_000).toISOString(),
+  },
+});
+const refused = (name: string, reason: string, details?: { attempts_left: number }) => ({
+  status: 422,
+  body: err("RULE_REFUSED", [{ name, reason, ...(details ? { details } : {}) }]),
+});
+const field = (page: Page) => main(page).locator('input[type="email"]');
+const codeBox = (page: Page) => page.locator('main input[autocomplete="one-time-code"]');
+const verify = (page: Page) => main(page).getByRole("button", { name: "Vérifier", exact: true });
+
+async function sendTo(page: Page, email: string) {
+  await field(page).fill(email);
+  await main(page).getByRole("button", { name: "Recevoir un code" }).click();
+  await expect(codeBox(page)).toBeVisible();
+  await expect(main(page).getByText(/Renvoyer dans \d+ s/)).toBeVisible();
+}
+
+test("ESP-01: add an e-mail; the profile then shows it verified", async ({ page }) => {
+  const api = await fakeApi(page, {
+    "POST /v1/me/email-checks": sent,
+    "PUT /v1/me/email": () => {
+      api.state.me = meBody({ email: EMAIL, email_verified: true });
+      return { status: 200, body: api.state.me };
+    },
+  });
+  await openProfile(page);
+  await main(page).getByRole("link", { name: "Ajouter un e-mail" }).click();
+  await expect(field(page)).toHaveValue("");
+  await sendTo(page, "Nour.Hamdi@Example.tn");
+  await codeBox(page).fill(CODE);
+  await verify(page).click();
+  await expect(main(page).getByText("Votre e-mail est confirmé")).toBeVisible();
+  expect(api.calls("POST /v1/me/email-checks")[0]?.body).toEqual({ email: EMAIL });
+  expect(api.calls("PUT /v1/me/email")[0]?.body).toEqual({ email: EMAIL, code: CODE });
+  await main(page).getByRole("link", { name: "Retour au profil" }).click();
+  await expect(main(page).getByText(EMAIL)).toBeVisible();
+  await expect(main(page).getByText("Vérifié", { exact: true })).toBeVisible();
+  await expect(main(page).getByRole("link", { name: "Vérifier cette adresse" })).toHaveCount(0);
+  await expect(main(page).getByRole("link", { name: "Changer l'e-mail" })).toBeVisible();
+  expect(api.state.unexpected).toEqual([]);
+});
+
+test("ESP-01: change the e-mail; a wrong code says the attempts left, the right one passes", async ({
+  page,
+}) => {
+  let n = 0;
+  const api = await fakeApi(page, {
+    "POST /v1/me/email-checks": sent,
+    "PUT /v1/me/email": () =>
+      ++n === 1
+        ? refused("code", "wrong", { attempts_left: 4 })
+        : { status: 200, body: meBody({ email: EMAIL, email_verified: true }) },
+  });
+  api.state.me = meBody({ email: "ancien@example.tn", email_verified: true });
+  await page.goto("/fr/compte/email");
+  // A verified address is not offered again.
+  await expect(field(page)).toHaveValue("");
+  await sendTo(page, EMAIL);
+  await codeBox(page).fill("000000");
+  await verify(page).click();
+  await expect(main(page).getByText(/Code incorrect. Il reste 4 essais/)).toBeVisible();
+  await codeBox(page).fill(CODE);
+  await verify(page).click();
+  await expect(main(page).getByText("Votre e-mail est confirmé")).toBeVisible();
+});
+
+test("ESP-01, R101: 'already used' is said only after the right code", async ({ page }) => {
+  await fakeApi(page, {
+    "POST /v1/me/email-checks": sent,
+    "PUT /v1/me/email": () => refused("email", "emailTaken"),
+  });
+  await page.goto("/fr/compte/email");
+  await sendTo(page, EMAIL);
+  await expect(main(page).getByText(/déjà utilisée/)).toHaveCount(0);
+  await codeBox(page).fill(CODE);
+  await verify(page).click();
+  await expect(main(page).getByText(/déjà utilisée par un autre compte/)).toBeVisible();
+  await expect(codeBox(page)).toHaveCount(0);
+  await main(page).getByRole("button", { name: "Changer d'adresse" }).click();
+  await expect(field(page)).toBeVisible();
+});
+
+test("ESP-01: an unverified e-mail is flagged on the profile and prefilled", async ({ page }) => {
+  const api = await fakeApi(page);
+  api.state.me = meBody({ email: EMAIL, email_verified: false });
+  await openProfile(page);
+  await expect(main(page).getByText("Non vérifié", { exact: true })).toBeVisible();
+  await expect(main(page).getByRole("link", { name: "Changer l'e-mail" })).toBeVisible();
+  await main(page).getByRole("link", { name: "Vérifier cette adresse" }).click();
+  await expect(field(page)).toHaveValue(EMAIL);
+  expect(api.state.unexpected).toEqual([]);
+});
+
+test("ESP-01: a 401 on the send goes to sign-in and back", async ({ page }) => {
+  await fakeApi(page, {
+    "POST /v1/me/email-checks": () => ({ status: 401, body: err("AUTH_REQUIRED") }),
+  });
+  await page.goto("/fr/compte/email");
+  await field(page).fill(EMAIL);
+  await main(page).getByRole("button", { name: "Recevoir un code" }).click();
+  await expect(page).toHaveURL(/\/fr\/connexion\?.*email/);
+});
+
+test("ESP-01 (ar): profile and code step, axe and no horizontal scroll at 360 px", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  const api = await fakeApi(page, { "POST /v1/me/email-checks": sent });
+  api.state.me = meBody({ email: EMAIL, email_verified: false, locale: "ar" });
+  await page.goto("/ar/compte/profil");
+  await expect(main(page).getByText("لم يتم التحقق")).toBeVisible();
+  expect(await noOverflow(page)).toBeLessThanOrEqual(0);
+  expect(await axe(page)).toEqual([]);
+  await main(page).getByRole("link", { name: "تحقق من هذا العنوان" }).click();
+  await expect(field(page)).toHaveValue(EMAIL);
+  await main(page).locator('button[type="submit"]').click();
+  await expect(codeBox(page)).toBeVisible();
+  expect(await noOverflow(page)).toBeLessThanOrEqual(0);
+  expect(await axe(page)).toEqual([]);
+});
 
 // 20-e: C08 and the saved pickers are on the API now: see address-book-api.spec.ts.
 
