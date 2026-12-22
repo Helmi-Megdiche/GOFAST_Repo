@@ -1002,8 +1002,12 @@ describe("GH-26 R4 B1 DR08: assign and unassign a pickup (HTTP)", () => {
 describe("GH-26 B2 R7 DR10: reschedule a failed pickup (HTTP)", () => {
   const resched = (cookie: string | undefined, order: string, body: unknown) =>
     post(`/v1/orders/${order}/reschedule`, body, cookie);
-  const hours = (h: number) => new Date(Date.now() + h * 3_600_000).toISOString();
-  const slot = (a: number, b: number) => ({ start_at: hours(a), end_at: hours(b) });
+  const hours = (h: number, now = Date.now()) => new Date(now + h * 3_600_000).toISOString();
+  // One clock read for both ends: with two, an "empty" slot(24, 24) could last 1 ms and be accepted.
+  const slot = (a: number, b: number) => {
+    const now = Date.now();
+    return { start_at: hours(a, now), end_at: hours(b, now) };
+  };
   const FAILED = "pickup_failed";
   async function failedPickup(delivery?: { start_at: string; end_at: string }): Promise<string> {
     const { order } = await onTheRoad();
