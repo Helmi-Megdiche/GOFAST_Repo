@@ -58,8 +58,8 @@ beforeEach(async () => {
   root = createRoot(host);
   await act(async () => root.render(<Probe />));
   act(() => {
-    mem().addWrong(A);
-    mem().addWrong(A);
+    mem().addWrong("m1", A);
+    mem().addWrong("m1", A);
     mem().queue(proof());
   });
 });
@@ -90,20 +90,20 @@ describe("pending proofs (T16, R402)", () => {
     async (reason) => {
       port.submitProof.mockResolvedValue(answer({ ok: false, reason }));
       await retry();
-      expect(mem().parcelState(A)).toBe("pendingCheck");
-      expect(mem().wrongCount(A)).toBe(2);
+      expect(mem().parcelState("m1", A)).toBe("pendingCheck");
+      expect(mem().wrongCount("m1", A)).toBe(2);
     },
   );
 
   it("T16 retry settles the parcel when the final check verifies, and takes the counted wrongs off", async () => {
-    act(() => void mem().addWrong(A));
+    act(() => void mem().addWrong("m1", A));
     port.submitProof.mockResolvedValue(verified);
     await retry();
-    expect(mem().parcelState(A)).toBe("handedOver");
+    expect(mem().parcelState("m1", A)).toBe("handedOver");
     expect(mem().pendingFor("m1")).toHaveLength(0);
     expect(mem().finished("m1")).not.toBeNull();
     // 3 unreported, the event carried 2: the one added since stays.
-    expect(mem().wrongCount(A)).toBe(1);
+    expect(mem().wrongCount("m1", A)).toBe(1);
   });
 
   it("T16 retry drops the proof with a reason on a 200 rejected, locks on codeInvalid, takes the wrongs off", async () => {
@@ -111,27 +111,27 @@ describe("pending proofs (T16, R402)", () => {
       answer({ ok: true, status: "rejected", reason: "codeInvalid", missionStatus: "arrived" }),
     );
     await retry();
-    expect(mem().parcelState(A)).toBe("inTransit");
-    expect(mem().problem(A)).toEqual({ kind: "rejected", reason: "codeInvalid" });
-    expect(mem().isLocked(A)).toBe(true);
-    expect(mem().wrongCount(A)).toBe(0);
+    expect(mem().parcelState("m1", A)).toBe("inTransit");
+    expect(mem().problem("m1", A)).toEqual({ kind: "rejected", reason: "codeInvalid" });
+    expect(mem().isLocked("m1", A)).toBe(true);
+    expect(mem().wrongCount("m1", A)).toBe(0);
   });
 
   it("T15 retry drops the proof on agentRequired, locks the parcel and takes the wrongs off", async () => {
     port.submitProof.mockResolvedValue(answer({ ok: false, reason: "agentRequired" }));
     await retry();
-    expect(mem().problem(A)).toEqual({ kind: "refusal", reason: "agentRequired" });
-    expect(mem().isLocked(A)).toBe(true);
-    expect(mem().wrongCount(A)).toBe(0);
+    expect(mem().problem("m1", A)).toEqual({ kind: "refusal", reason: "agentRequired" });
+    expect(mem().isLocked("m1", A)).toBe(true);
+    expect(mem().wrongCount("m1", A)).toBe(0);
   });
 
   it("T16 retry drops the proof on a refusal that is not a count (400) and keeps the wrongs", async () => {
     port.submitProof.mockResolvedValue(answer({ ok: false, reason: "invalidTime" }));
     await retry();
-    expect(mem().problem(A)).toEqual({ kind: "refusal", reason: "invalidTime" });
+    expect(mem().problem("m1", A)).toEqual({ kind: "refusal", reason: "invalidTime" });
     expect(mem().pendingFor("m1")).toHaveLength(0);
-    expect(mem().wrongCount(A)).toBe(2);
-    expect(mem().isLocked(A)).toBe(false);
+    expect(mem().wrongCount("m1", A)).toBe(2);
+    expect(mem().isLocked("m1", A)).toBe(false);
   });
 
   it("T16 proofProcessed: 200, codeInvalid and agentRequired are processed, the rest is not", () => {
@@ -163,18 +163,18 @@ describe("the persisted queue (T16, LIV-10)", () => {
     act(() => mem().queueCash(cashItem()));
     await reopen();
     expect(mem().items.map((i) => i.kind)).toEqual(["proof", "cash"]);
-    expect(mem().parcelState(A)).toBe("pendingCheck");
-    expect(mem().wrongCount(A)).toBe(2);
+    expect(mem().parcelState("m1", A)).toBe("pendingCheck");
+    expect(mem().wrongCount("m1", A)).toBe(2);
     expect(mem().cashPending("m1")).toBe(true);
   });
 
   it("T16 the parcel locks and the finished deliveries survive a reload", async () => {
     act(() => {
-      mem().lock(A);
+      mem().lock("m1", A);
       mem().finish("m1", { trackingCode: "FG-X", at: NOW, cashMillimes: 48_500 });
     });
     await reopen();
-    expect(mem().isLocked(A)).toBe(true);
+    expect(mem().isLocked("m1", A)).toBe(true);
     expect(mem().finished("m1")).toEqual({
       trackingCode: "FG-X",
       at: NOW,
@@ -182,6 +182,65 @@ describe("the persisted queue (T16, LIV-10)", () => {
       kind: "delivery",
       cashEntered: false,
     });
+  });
+
+  it("T14 T18 the second try of a parcel starts clean for the driver of the first one, with and without a restart (R401, R501)", async () => {
+    port.submitProof.mockResolvedValue(
+      answer({ ok: true, status: "rejected", reason: "codeInvalid", missionStatus: "arrived" }),
+    );
+    await retry();
+    act(() => {
+      mem().addWrong("m1", A);
+      mem().settle("m1", A, "failed");
+      mem().lock("m1", A);
+    });
+    const clean = () => {
+      expect(mem().parcelState("m2", A)).toBe("inTransit");
+      expect(mem().isLocked("m2", A)).toBe(false);
+      expect(mem().wrongCount("m2", A)).toBe(0);
+      expect(mem().problem("m2", A)).toBeNull();
+    };
+    expect(mem().parcelState("m1", A)).toBe("failed");
+    clean();
+    await reopen();
+    expect(mem().isLocked("m1", A)).toBe(true);
+    clean();
+  });
+
+  it("T16 a proof of the first try still queued neither hides nor locks the second one, and both are sent (R401, R501)", async () => {
+    expect(mem().parcelState("m1", A)).toBe("pendingCheck");
+    expect(mem().parcelState("m2", A)).toBe("inTransit");
+    const second = proof(0);
+    act(() =>
+      mem().queue({
+        ...second,
+        missionId: "m2",
+        request: { ...second.request, eventId: "e2" },
+      }),
+    );
+    expect(mem().items).toHaveLength(2);
+    port.submitProof
+      .mockResolvedValueOnce(
+        answer({ ok: true, status: "rejected", reason: "codeInvalid", missionStatus: "arrived" }),
+      )
+      .mockResolvedValueOnce(verified);
+    await retry();
+    expect(port.submitProof.mock.calls.map((c) => c[0])).toEqual(["m1", "m2"]);
+    expect(mem().isLocked("m1", A)).toBe(true);
+    expect(mem().isLocked("m2", A)).toBe(false);
+    expect(mem().parcelState("m2", A)).toBe("handedOver");
+  });
+
+  it("T16 rows an older app stored by parcel alone lock no mission", async () => {
+    localStorage.setItem(
+      "fg.driver.queue.d1",
+      JSON.stringify({ items: [], locked: { [A]: true }, wrong: { [A]: 3 } }),
+    );
+    await reopen();
+    expect(mem().isLocked("m1", A)).toBe(false);
+    act(() => void mem().addWrong("m1", A));
+    expect(stored().wrong).toEqual({ [`m1:${A}`]: 1 });
+    expect(stored().locked).toEqual({});
   });
 
   it("T16 the queue of another driver is not read, and is left alone", async () => {
@@ -332,7 +391,7 @@ describe("the persisted queue (T16, LIV-10)", () => {
         reason: "notFinished",
       }),
     ]);
-    expect(mem().problem(A)).not.toBeNull();
+    expect(mem().problem("m1", A)).not.toBeNull();
   });
 
   it("T27 a cash entry the server answers 409 notFinished lands in AL15 and takes the AL12 row back (no AL13)", async () => {

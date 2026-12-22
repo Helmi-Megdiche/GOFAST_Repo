@@ -49,9 +49,9 @@ export function CodeStep({ mission, parcelId }: { mission: Mission; parcelId: st
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   // R401: locked on this screen, on the photo screen or by an earlier answer: the agent message, no more entry.
-  const [blocked, setBlockedState] = useState(() => delivery.isLocked(parcelId));
+  const [blocked, setBlockedState] = useState(() => delivery.isLocked(mission.id, parcelId));
   const [message, setMessage] = useState<Message>(() =>
-    delivery.isLocked(parcelId) ? { kind: "locked" } : null,
+    delivery.isLocked(mission.id, parcelId) ? { kind: "locked" } : null,
   );
   // The same code after an unanswered send is the same event (replay by event id); a new code is a new event. `reported` freezes the
   // offline wrongs the event carries: the server adds them once per processed event, so they come off the memory when it answers.
@@ -63,7 +63,7 @@ export function CodeStep({ mission, parcelId }: { mission: Mission; parcelId: st
     position?: ProofPosition;
   } | null>(null);
   const setBlocked = (value: boolean) => {
-    if (value) delivery.lock(parcelId);
+    if (value) delivery.lock(mission.id, parcelId);
     setBlockedState(value);
   };
   const item = mission.items.find((i) => i.parcelId === parcelId);
@@ -89,12 +89,12 @@ export function CodeStep({ mission, parcelId }: { mission: Mission; parcelId: st
           code,
           eventId: crypto.randomUUID(),
           occurredAt: new Date().toISOString(),
-          reported: delivery.wrongCount(parcelId),
+          reported: delivery.wrongCount(mission.id, parcelId),
           ...(here === null ? {} : { position: here }),
         };
       }
       const { eventId, occurredAt, reported, position } = attempt.current;
-      const wrong = delivery.wrongCount(parcelId);
+      const wrong = delivery.wrongCount(mission.id, parcelId);
       const request = {
         eventId,
         occurredAt,
@@ -111,12 +111,12 @@ export function CodeStep({ mission, parcelId }: { mission: Mission; parcelId: st
       noteServerTime(out.serverNow);
       // The server processed the event (200, 422 codeInvalid or agentRequired): it counted the offline wrongs it carried.
       if (proofProcessed(out)) {
-        delivery.reported(parcelId, reported);
+        delivery.reported(mission.id, parcelId, reported);
         if (!out.ok) void refresh();
       }
       if (out.ok) {
         if (out.status === "verified") {
-          delivery.settle(parcelId, "handedOver");
+          delivery.settle(mission.id, parcelId, "handedOver");
           if (out.missionStatus === "finished") {
             delivery.finish(mission.id, {
               trackingCode: mission.trackingCode,
@@ -182,7 +182,9 @@ export function CodeStep({ mission, parcelId }: { mission: Mission; parcelId: st
             // LIV-08: the last parcel of a mission with cash. The server answers later, but the cash is in the driver's hands now: AL12
             // opens at once, and its entry waits in the queue behind this proof (the contract takes the entry after the finish).
             const last = mission.items.every(
-              (i) => i.parcelId === parcelId || delivery.parcelState(i.parcelId) !== "inTransit",
+              (i) =>
+                i.parcelId === parcelId ||
+                delivery.parcelState(mission.id, i.parcelId) !== "inTransit",
             );
             if (last && mission.cashMillimes !== null) {
               delivery.finish(mission.id, {
@@ -197,7 +199,7 @@ export function CodeStep({ mission, parcelId }: { mission: Mission; parcelId: st
             return;
           }
           if (check.result === "wrong") {
-            const count = delivery.addWrong(parcelId);
+            const count = delivery.addWrong(mission.id, parcelId);
             attempt.current = null;
             setCode("");
             const max = item.offlineCheck?.maxAttempts ?? count;

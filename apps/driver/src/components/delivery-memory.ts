@@ -11,6 +11,7 @@ import {
 import {
   loadQueue,
   saveQueue,
+  tryKey,
   type QueueItem,
   type QueuedCash,
   type QueuedProof,
@@ -45,6 +46,7 @@ export type FinishedDelivery = {
 };
 
 type Memory = {
+  /** `settled`, `wrong`, `locked` and `problems` are keyed by `tryKey(missionId, parcelId)`: a parcel has a second delivery mission (R501). */
   settled: Record<string, "handedOver" | "failed">;
   /** The FIFO queue (stored). */
   items: QueueItem[];
@@ -57,6 +59,9 @@ type Memory = {
   finished: Record<string, StoredFinished>;
   problems: Record<string, ParcelProblem>;
 };
+
+const isProofOf = (i: QueueItem, missionId: string, parcelId: string): boolean =>
+  i.kind === "proof" && i.missionId === missionId && i.parcelId === parcelId;
 
 const without = <T>(record: Record<string, T>, key: string): Record<string, T> =>
   Object.fromEntries(Object.entries(record).filter(([k]) => k !== key));
@@ -84,18 +89,19 @@ export type CashEntryInput = {
   reasonNote?: string;
 };
 
+/** Everything below is kept per try (mission and parcel): the second delivery mission of a parcel (R501) starts clean, also for the driver of the first. */
 export type DeliveryMemory = {
-  parcelState(parcelId: string): ParcelState;
+  parcelState(missionId: string, parcelId: string): ParcelState;
   /** The wrong codes this phone refused offline for the parcel and that no server answer has counted yet. */
-  wrongCount(parcelId: string): number;
+  wrongCount(missionId: string, parcelId: string): number;
   /** One more wrong code refused offline; returns the new count. */
-  addWrong(parcelId: string): number;
+  addWrong(missionId: string, parcelId: string): number;
   /** The server processed an event that carried `count` of the offline wrongs: they are counted there, take them off (not zero: wrongs added meanwhile stay). */
-  reported(parcelId: string, count: number): void;
+  reported(missionId: string, parcelId: string, count: number): void;
   /** R401: the parcel goes to an agent. Kept for the session, whichever screen found out. */
-  lock(parcelId: string): void;
-  isLocked(parcelId: string): boolean;
-  settle(parcelId: string, state: "handedOver" | "failed"): void;
+  lock(missionId: string, parcelId: string): void;
+  isLocked(missionId: string, parcelId: string): boolean;
+  settle(missionId: string, parcelId: string, state: "handedOver" | "failed"): void;
   /** The proof was accepted offline: the parcel counts as handed over for the screens, the server answers later. */
   queue(proof: PendingProof): void;
   pendingFor(missionId: string): PendingProof[];
@@ -108,8 +114,8 @@ export type DeliveryMemory = {
   /** The cash entries the server refused for good (409, 422, 400): shown on AL15 with the reason, until dismissed. */
   refusedCash: StoredRefusedCash[];
   dismissRefusedCash(missionId: string): void;
-  problem(parcelId: string): ParcelProblem | null;
-  clearProblem(parcelId: string): void;
+  problem(missionId: string, parcelId: string): ParcelProblem | null;
+  clearProblem(missionId: string, parcelId: string): void;
   finish(missionId: string, finished: FinishedDelivery): void;
   finished(missionId: string): StoredFinished | null;
   /** True while the pending proofs are being sent. */
@@ -150,6 +156,7 @@ export function useDeliveryMemory(deps: {
   /** Sends one proof. Returns false when the queue must stop (no network, a server that does not answer). */
   const sendProof = useCallback(
     async (item: QueuedProof): Promise<boolean> => {
+      const key = tryKey(item.missionId, item.parcelId);
       let outcome: ProofOutcome;
       try {
         outcome = await missionPort().submitProof(item.missionId, item.parcelId, {
@@ -170,20 +177,20 @@ export function useDeliveryMemory(deps: {
         (outcome.ok && outcome.status === "rejected" && outcome.reason === "codeInvalid");
       update((m) => {
         const items = m.items.filter((i) => i !== item);
-        const problems = without(m.problems, item.parcelId);
+        const problems = without(m.problems, key);
         // The server processed the event (200, 422 codeInvalid or agentRequired): it counted these wrongs.
         const counted = proofProcessed(outcome)
           ? {
               wrong: {
                 ...m.wrong,
-                [item.parcelId]: Math.max(0, (m.wrong[item.parcelId] ?? 0) - sent),
+                [key]: Math.max(0, (m.wrong[key] ?? 0) - sent),
               },
             }
           : {};
         m = {
           ...m,
           ...counted,
-          locked: gate ? { ...m.locked, [item.parcelId]: true } : m.locked,
+          locked: gate ? { ...m.locked, [key]: true } : m.locked,
         };
         if (outcome.ok && outcome.status === "verified") {
           // The driver may have entered the cash behind this proof already (AL12 right after the offline handover): that row stays.
@@ -192,7 +199,7 @@ export function useDeliveryMemory(deps: {
             ...m,
             items,
             problems,
-            settled: { ...m.settled, [item.parcelId]: "handedOver" },
+            settled: { ...m.settled, [key]: "handedOver" },
             finished:
               outcome.missionStatus !== "finished" || known !== undefined
                 ? m.finished
@@ -221,7 +228,7 @@ export function useDeliveryMemory(deps: {
         return {
           ...m,
           items: behind === undefined ? items : items.filter((i) => i !== behind),
-          problems: { ...problems, [item.parcelId]: problem },
+          problems: { ...problems, [key]: problem },
           refused:
             behind?.kind === "cash"
               ? {
@@ -325,36 +332,39 @@ export function useDeliveryMemory(deps: {
 
   return useMemo<DeliveryMemory>(
     () => ({
-      parcelState(parcelId) {
-        if (memory.items.some((p) => p.kind === "proof" && p.parcelId === parcelId))
-          return "pendingCheck";
-        return memory.settled[parcelId] ?? "inTransit";
+      parcelState(missionId, parcelId) {
+        if (memory.items.some((i) => isProofOf(i, missionId, parcelId))) return "pendingCheck";
+        return memory.settled[tryKey(missionId, parcelId)] ?? "inTransit";
       },
-      wrongCount: (parcelId) => memory.wrong[parcelId] ?? 0,
-      addWrong(parcelId) {
-        const next = (ref.current.wrong[parcelId] ?? 0) + 1;
-        update((m) => ({ ...m, wrong: { ...m.wrong, [parcelId]: next } }));
+      wrongCount: (missionId, parcelId) => memory.wrong[tryKey(missionId, parcelId)] ?? 0,
+      addWrong(missionId, parcelId) {
+        const key = tryKey(missionId, parcelId);
+        const next = (ref.current.wrong[key] ?? 0) + 1;
+        update((m) => ({ ...m, wrong: { ...m.wrong, [key]: next } }));
         return next;
       },
-      reported(parcelId, count) {
+      reported(missionId, parcelId, count) {
+        const key = tryKey(missionId, parcelId);
         update((m) => ({
           ...m,
-          wrong: { ...m.wrong, [parcelId]: Math.max(0, (m.wrong[parcelId] ?? 0) - count) },
+          wrong: { ...m.wrong, [key]: Math.max(0, (m.wrong[key] ?? 0) - count) },
         }));
       },
-      lock(parcelId) {
-        update((m) => ({ ...m, locked: { ...m.locked, [parcelId]: true } }));
+      lock(missionId, parcelId) {
+        const key = tryKey(missionId, parcelId);
+        update((m) => ({ ...m, locked: { ...m.locked, [key]: true } }));
       },
-      isLocked: (parcelId) => memory.locked[parcelId] === true,
-      settle(parcelId, state) {
+      isLocked: (missionId, parcelId) => memory.locked[tryKey(missionId, parcelId)] === true,
+      settle(missionId, parcelId, state) {
+        const key = tryKey(missionId, parcelId);
         update((m) => {
-          const problems = without(m.problems, parcelId);
-          return { ...m, problems, settled: { ...m.settled, [parcelId]: state } };
+          const problems = without(m.problems, key);
+          return { ...m, problems, settled: { ...m.settled, [key]: state } };
         });
       },
       queue(proof) {
         update((m) => {
-          const problems = without(m.problems, proof.parcelId);
+          const problems = without(m.problems, tryKey(proof.missionId, proof.parcelId));
           const item: QueuedProof = {
             kind: "proof",
             ...proof,
@@ -363,10 +373,7 @@ export function useDeliveryMemory(deps: {
           return {
             ...m,
             problems,
-            items: [
-              ...m.items.filter((i) => !(i.kind === "proof" && i.parcelId === proof.parcelId)),
-              item,
-            ],
+            items: [...m.items.filter((i) => !isProofOf(i, proof.missionId, proof.parcelId)), item],
           };
         });
       },
@@ -409,10 +416,10 @@ export function useDeliveryMemory(deps: {
       dismissRefusedCash(missionId) {
         update((m) => ({ ...m, refused: without(m.refused, missionId) }));
       },
-      problem: (parcelId) => memory.problems[parcelId] ?? null,
-      clearProblem(parcelId) {
+      problem: (missionId, parcelId) => memory.problems[tryKey(missionId, parcelId)] ?? null,
+      clearProblem(missionId, parcelId) {
         update((m) => {
-          const problems = without(m.problems, parcelId);
+          const problems = without(m.problems, tryKey(missionId, parcelId));
           return { ...m, problems };
         });
       },

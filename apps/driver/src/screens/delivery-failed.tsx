@@ -34,7 +34,9 @@ export function FailStep({ mission }: { mission: Mission }) {
   const locale = useLocale();
   const navigate = useNavigate();
   const { noteServerTime, refresh, delivery } = useMissions();
-  const open = mission.items.filter((i) => delivery.parcelState(i.parcelId) === "inTransit");
+  const open = mission.items.filter(
+    (i) => delivery.parcelState(mission.id, i.parcelId) === "inTransit",
+  );
   const [chosen, setChosen] = useState<string[]>(() => open.map((i) => i.parcelId));
   const [reason, setReason] = useState<FailureReason | null>(null);
   const [text, setText] = useState("");
@@ -124,7 +126,7 @@ export function FailStep({ mission }: { mission: Mission }) {
           reasonCode: reason,
           ...(reason === "other" ? { reasonNote: text.trim() } : {}),
           photoId: photoIds.current[parcelId] ?? "",
-          offlineFailedAttempts: delivery.wrongCount(parcelId),
+          offlineFailedAttempts: delivery.wrongCount(mission.id, parcelId),
         })),
       };
     } catch {
@@ -145,8 +147,8 @@ export function FailStep({ mission }: { mission: Mission }) {
       if (result.ok) {
         for (const p of event.parcels) {
           // The server counted the offline wrongs this event carried.
-          delivery.reported(p.parcelId, p.offlineFailedAttempts);
-          delivery.settle(p.parcelId, "failed");
+          delivery.reported(mission.id, p.parcelId, p.offlineFailedAttempts);
+          delivery.settle(mission.id, p.parcelId, "failed");
         }
         if (result.mission.status === "finished")
           void navigate(`/${locale}/missions`, { state: { notice: "deliveryFailed" } });

@@ -61,7 +61,7 @@ export function PhotoStep({ mission, parcelId }: { mission: Mission; parcelId: s
   const [preparing, setPreparing] = useState(false);
   const [locked, setLocked] = useState(false);
   // R401: the parcel goes to an agent (found out here or on the code screen).
-  const [gated, setGated] = useState(() => delivery.isLocked(parcelId));
+  const [gated, setGated] = useState(() => delivery.isLocked(mission.id, parcelId));
   const capturedAt = useRef<string | null>(null);
   const canvas = useRef<HTMLCanvasElement | null>(null);
   const keys = useRef({ photo: "", signature: "" });
@@ -217,7 +217,7 @@ export function PhotoStep({ mission, parcelId }: { mission: Mission; parcelId: s
       });
       noteServerTime(out.serverNow);
       if (out.ok && out.status === "verified") {
-        delivery.settle(parcelId, "handedOver");
+        delivery.settle(mission.id, parcelId, "handedOver");
         if (out.missionStatus === "finished") {
           delivery.finish(mission.id, {
             trackingCode: mission.trackingCode,
@@ -245,7 +245,7 @@ export function PhotoStep({ mission, parcelId }: { mission: Mission; parcelId: s
       }
       if (out.reason === "agentRequired") {
         pending.current = null;
-        delivery.lock(parcelId);
+        delivery.lock(mission.id, parcelId);
         setGated(true);
         void refresh();
         return;
