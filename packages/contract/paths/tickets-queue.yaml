@@ -1,0 +1,38 @@
+get:
+  operationId: listTicketQueue
+  summary: The claims as staff handle them (queue)
+  description: >-
+    BOR2 (BO-12, DR21, A15). Addition to the cahier: `GET /v1/tickets` stays the customer's own list, because this answer holds the names of
+    staff and customers. Every staff role with a letter in DR21 reads it. A contact request (FE-06, category `contact`) is in the same queue
+    for Agent, Opérations, Service client and Admin only: Direction, Logistique and Comptable never see one, nor count it. `open`, `mine` and
+    `due_soon` are sorted by priority (critical first), then by the nearest answer due (none last); `resolved` and `archived` by the latest
+    closing first. Cursor pagination; the cursor belongs to one `view`. The counts ignore the filters.
+  tags: [claims]
+  x-roles: [management, operations, agent, logistics, customer_service, accountant, admin]
+  x-replay: none
+  x-cahier: addition
+  parameters:
+    - name: view
+      in: query
+      description: Which part of the queue; `open` when absent.
+      schema: { $ref: "../schemas/claim-staff.yaml#/TicketQueueView" }
+    - name: category
+      in: query
+      description: Keeps one category (`contact` for the contact requests). An unknown one answers an empty page.
+      schema: { type: string, minLength: 1, maxLength: 50 }
+    - name: priority
+      in: query
+      description: Keeps one priority.
+      schema: { $ref: "../schemas/claim-staff.yaml#/TicketPriority" }
+    - $ref: "../parameters.yaml#/Cursor"
+    - $ref: "../parameters.yaml#/Limit"
+  responses:
+    "200":
+      description: One page and the counts of the tabs.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/claim-staff.yaml#/TicketQueuePage" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

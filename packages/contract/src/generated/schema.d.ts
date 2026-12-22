@@ -2348,6 +2348,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/ticket-templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The reply templates
+         * @description BOR2 (BO-12, "modèles"). Addition to the cahier. By title, the retired ones included (`active: false`). The list starts empty: GOFAST writes its own texts.
+         */
+        get: operations["listTicketTemplates"];
+        put?: never;
+        /**
+         * Add a reply template
+         * @description BOR2 (BO-12). Addition to the cahier. PROVISIONAL: the roles that manage claims (letter G in DR21) write the templates; an agent only uses them. Texts are stored trimmed; blank answers 400 `minLength`, a NUL character `invalid`. 422 RULE_REFUSED `titleTaken` on `title` when another template has that title (case aside). Written to the audit log.
+         */
+        post: operations["createTicketTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ticket-templates/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change or retire a reply template
+         * @description BOR2 (BO-12). Addition to the cahier. Only the fields sent change. `active: false` retires it; a template is never deleted. Messages already sent keep their text. Same checks as `createTicketTemplate`. A call that changes nothing answers 200 and writes nothing; a change is written to the audit log with the values before and after.
+         */
+        patch: operations["updateTicketTemplate"];
+        trace?: never;
+    };
     "/v1/tickets": {
         parameters: {
             query?: never;
@@ -2389,7 +2433,11 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Sort, assign, resolve or reopen a claim (staff)
+         * @description BOR2 (BO-12, R804, DR21). Addition to the cahier. Only the fields sent change, all or none. Opérations, Service client and Admin act on every claim. PROVISIONAL (DR21 gives Agent the letter A, their own work): an agent acts on a claim that is theirs or nobody's, and `assignee_id` can only be themself or null; else 403. `state: resolved` closes the claim; `state: open` reopens a resolved one until exactly 30 days after its FIRST closing (R804) and leaves one that is not resolved (`open` or `to_complete`) as it is. A claim reopened in time and closed again after those 30 days is archived at once. An archived claim is read-only: 409 STATE_CONFLICT, field `status`, reason `archived`. 422 RULE_REFUSED: `assigneeInvalid` on `assignee_id` (unknown, not active, or not a role that handles claims) and `contactCategory` on `category` (a contact request keeps its category, and a claim cannot become one; the category it already has is no change). 400 `categoryInvalid` for a category outside the list of `createTicket`. A call that changes nothing answers 200 and writes nothing; a change is written to the audit log with the values before and after (R805).
+         */
+        patch: operations["updateTicket"];
         trace?: never;
     };
     "/v1/tickets/{id}/messages": {
@@ -2426,6 +2474,66 @@ export interface paths {
          * @description Addition to the cahier. R804: a resolved claim can be reopened until exactly 30 days after its FIRST closing (a later close does not restart the window); it is then open again. Replay by state: a claim that is not resolved (already reopened, open or to_complete) answers 200 as it is, with nothing changed. An archived claim answers 409 STATE_CONFLICT with the field `status` and the reason `archived`. Another account's claim answers 404.
          */
         post: operations["reopenTicket"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/tickets/{id}/staff-view": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One claim as staff see it, internal notes included
+         * @description BOR2 (BO-12, DR21, A16). Addition to the cahier: `GET /v1/tickets/{id}` stays the customer's view, which never holds an internal note (T30). Same readers as `listTicketQueue`; a contact request answers 404 to Direction, Logistique and Comptable.
+         */
+        get: operations["getStaffTicket"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/tickets/assignees": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The staff a claim can be given to
+         * @description BOR2 (BO-12). Addition to the cahier. The active accounts of the roles that handle claims (Agent, Opérations, Service client, Admin), by name. An agent reads it too, but can only take a claim for themself (`updateTicket`).
+         */
+        get: operations["listTicketAssignees"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/tickets/queue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The claims as staff handle them (queue)
+         * @description BOR2 (BO-12, DR21, A15). Addition to the cahier: `GET /v1/tickets` stays the customer's own list, because this answer holds the names of staff and customers. Every staff role with a letter in DR21 reads it. A contact request (FE-06, category `contact`) is in the same queue for Agent, Opérations, Service client and Admin only: Direction, Logistique and Comptable never see one, nor count it. `open`, `mine` and `due_soon` are sorted by priority (critical first), then by the nearest answer due (none last); `resolved` and `archived` by the latest closing first. Cursor pagination; the cursor belongs to one `view`. The counts ignore the filters.
+         */
+        get: operations["listTicketQueue"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -5610,6 +5718,89 @@ export interface components {
             /** Format: password */
             password: string;
         };
+        StaffTicket: {
+            /**
+             * Format: date-time
+             * @description As in TicketQueueItem.
+             */
+            answer_due_at: string | null;
+            assignee: components["schemas"]["TicketStaffRef"] | null;
+            /** @description Whether the caller may write on this claim now. False for the roles that only read, for an agent when someone else has it, and once it is archived. */
+            can_act: boolean;
+            /** @description As in TicketQueueItem. */
+            category: string;
+            /** @description Who wrote a contact request; null for a claim. */
+            contact: components["schemas"]["StaffTicketContact"] | null;
+            /** Format: date-time */
+            created_at: string;
+            /** @description Null for a contact request. */
+            customer: components["schemas"]["StaffTicketCustomer"] | null;
+            /** @description Oldest first, internal notes included. */
+            messages: components["schemas"]["StaffTicketMessage"][];
+            /** @description Null for a contact request with no known order. */
+            order: components["schemas"]["StaffTicketOrder"] | null;
+            priority: components["schemas"]["TicketPriority"];
+            ref: components["schemas"]["TicketRef"];
+            /**
+             * Format: date-time
+             * @description While the claim is resolved, the end of the 30 days of R804; otherwise null.
+             */
+            reopenable_until: string | null;
+            state: components["schemas"]["ClaimState"];
+            /** Format: date-time */
+            updated_at: string;
+        };
+        StaffTicketContact: {
+            email: string;
+            /** @description A file came with the request. No route serves it yet. */
+            has_file: boolean;
+            name: string;
+            phone: components["schemas"]["PhoneE164"];
+            /** @enum {string} */
+            request_type: "question" | "quote" | "claim";
+            /** @description As the person wrote it. */
+            tracking_code: string | null;
+        };
+        StaffTicketCustomer: {
+            /**
+             * @description The language to answer in.
+             * @enum {string}
+             */
+            locale: "fr" | "ar" | "en";
+            name: string | null;
+            /** @description The phone of the account that owns the order, or of the member who opened the claim. Null for a closed account, and always for Direction, Logistique and Comptable, who only read claims. */
+            phone: string | null;
+        };
+        StaffTicketMessage: {
+            /**
+             * @description `contact` is the text of a contact request, written with no account.
+             * @enum {string}
+             */
+            author: "client" | "staff" | "contact";
+            author_name: string | null;
+            body: string;
+            /** Format: date-time */
+            created_at: string;
+            id: components["schemas"]["ResourceId"];
+            /** @description `true` for a note the customer never sees (T30). */
+            internal: boolean;
+        };
+        /** @description The order as the claim needs it, the same for every reader of the claim. PROVISIONAL: Direction and Comptable have no order file (DR03), but the letter V of DR21 is read as covering these few facts. */
+        StaffTicketOrder: {
+            code: components["schemas"]["TrackingNumber"];
+            /** @description Null when none was declared (the flat cap of R802 then applies). */
+            declared_value_millimes: components["schemas"]["Money"] | null;
+            /**
+             * Format: date-time
+             * @description When a parcel was last delivered, for the 48 hours of R801; null when none was.
+             */
+            delivered_at: string | null;
+            /** @description The driver of the last mission a driver accepted and that was not withdrawn; null when none was. */
+            driver_name: string | null;
+            id: components["schemas"]["ResourceId"];
+            /** @description The state of the order. */
+            status: string;
+        };
         StaffUser: {
             /** Format: date-time */
             created_at: string;
@@ -5694,6 +5885,16 @@ export interface components {
          * @enum {string}
          */
         TeamRole: "admin" | "user";
+        TicketAssignee: {
+            id: components["schemas"]["ResourceId"];
+            /** @description Null when the account has no name. */
+            name: string | null;
+            /**
+             * @description The role that lets this person handle claims.
+             * @enum {string}
+             */
+            role: "agent" | "operations" | "customer_service" | "admin";
+        };
         TicketCreated: {
             ref: components["schemas"]["TicketRef"];
         };
@@ -5738,10 +5939,64 @@ export interface components {
             message: string;
         };
         /**
+         * @description The three priorities of A15. A new claim is `normal`; only staff change it, and the customer never sees it.
+         * @enum {string}
+         */
+        TicketPriority: "critical" | "high" | "normal";
+        TicketQueueCounts: {
+            due_soon: number;
+            mine: number;
+            open: number;
+            resolved: number;
+        };
+        TicketQueueItem: {
+            /**
+             * Format: date-time
+             * @description R804: 48 hours after the customer started to wait (the opening, their first message since GOFAST's last answer, or the reopening). Null once GOFAST has answered, and while the claim is resolved. An internal note is not an answer.
+             */
+            answer_due_at: string | null;
+            /** @description Null while nobody has it. */
+            assignee: components["schemas"]["TicketStaffRef"] | null;
+            /** @description A category of `createTicket`, or `contact` for a contact request. */
+            category: string;
+            /** Format: date-time */
+            created_at: string;
+            /** @description The company of the order, else its owner; the name given in a contact request. Null for a closed account. */
+            customer_name: string | null;
+            /** @description The declared value of the order (the cap of R802); null when none was declared, and with no order. */
+            declared_value_millimes: components["schemas"]["Money"] | null;
+            /** @description Null for a contact request with no known order. */
+            order_code: components["schemas"]["TrackingNumber"] | null;
+            priority: components["schemas"]["TicketPriority"];
+            ref: components["schemas"]["TicketRef"];
+            state: components["schemas"]["ClaimState"];
+            /**
+             * Format: date-time
+             * @description The last change the customer can see.
+             */
+            updated_at: string;
+        };
+        TicketQueuePage: {
+            counts: components["schemas"]["TicketQueueCounts"];
+            items: components["schemas"]["TicketQueueItem"][];
+            /** @description Pass it as `cursor` for the next page. Null on the last page. */
+            next_cursor: string | null;
+        };
+        /**
+         * @description `open`: not resolved (waiting for the customer included). `mine`: the open ones given to the caller. `due_soon`: the open ones whose answer is late or due within 4 hours (PROVISIONAL, the cahier gives no figure). `resolved`: closed and still reopenable. `archived`: resolved, and 30 days or more after the first closing (R804); a claim reopened in time stays `open` whatever its age.
+         * @enum {string}
+         */
+        TicketQueueView: "open" | "mine" | "due_soon" | "resolved" | "archived";
+        /**
          * @description The claim's reference, `T-` and at least 4 digits, set by the database. Not a secret; another account's answers 404.
          * @example T-2041
          */
         TicketRef: string;
+        TicketStaffRef: {
+            id: components["schemas"]["ResourceId"];
+            /** @description Null when the account has no name. */
+            name: string | null;
+        };
         TicketSummary: {
             category: string;
             /** Format: date-time */
@@ -5754,6 +6009,40 @@ export interface components {
              * @description The last change (a message, a reopen, an answer of GOFAST). The list is sorted by it, newest first.
              */
             updated_at: string;
+        };
+        TicketTemplate: {
+            active: boolean;
+            body_ar: components["schemas"]["TicketTemplateBodyOrNull"];
+            body_en: components["schemas"]["TicketTemplateBodyOrNull"];
+            body_fr: components["schemas"]["TicketTemplateBody"];
+            id: components["schemas"]["ResourceId"];
+            title: components["schemas"]["TicketTemplateTitle"];
+        };
+        /** @description The text to insert in an answer, at most the length of a message. */
+        TicketTemplateBody: string;
+        /** @description Null when this language has no text; the screen then offers the French one. */
+        TicketTemplateBodyOrNull: components["schemas"]["TicketTemplateBody"] | null;
+        TicketTemplateCreate: {
+            body_ar?: components["schemas"]["TicketTemplateBodyOrNull"];
+            body_en?: components["schemas"]["TicketTemplateBodyOrNull"];
+            body_fr: components["schemas"]["TicketTemplateBody"];
+            title: components["schemas"]["TicketTemplateTitle"];
+        };
+        TicketTemplateTitle: string;
+        TicketTemplateUpdate: {
+            active?: boolean;
+            body_ar?: components["schemas"]["TicketTemplateBodyOrNull"];
+            body_en?: components["schemas"]["TicketTemplateBodyOrNull"];
+            body_fr?: components["schemas"]["TicketTemplateBody"];
+            title?: components["schemas"]["TicketTemplateTitle"];
+        };
+        TicketUpdate: {
+            /** @description Who handles it; null gives it back to the queue. */
+            assignee_id?: components["schemas"]["ResourceId"] | null;
+            category?: string;
+            priority?: components["schemas"]["TicketPriority"];
+            /** @enum {string} */
+            state?: "open" | "resolved";
         };
         /** @description A pickup window, as two UTC instants (R503 lists the windows GOFAST offers). */
         TimeWindow: {
@@ -6061,6 +6350,8 @@ export interface components {
         StaffUserId: string;
         /** @description The claim's reference `T-NNNN` (the cahier's `{id}`). */
         TicketRef: components["schemas"]["TicketRef"];
+        /** @description A reply template of the claims. */
+        TicketTemplateId: string;
         TrackingNumberPath: components["schemas"]["TrackingNumber"];
         /** @description A delivery zone. */
         ZoneId: string;
@@ -10219,6 +10510,95 @@ export interface operations {
             500: components["responses"]["InternalError"];
         };
     };
+    listTicketTemplates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The templates. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketTemplate"][];
+                };
+            };
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createTicketTemplate: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID chosen by the client for one attempt. Kept 24 h with a fingerprint of the request. Same key and same content returns the first answer and does nothing again (R202). Same key and other content gives 409 KEY_REUSED. A second call that arrives while the first is running waits for it and gets the same answer; if the first is still running after the wait (30 s), 409 STATE_CONFLICT with the field `request` and the reason `busy` (#193): ask again with the same key. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TicketTemplateCreate"];
+            };
+        };
+        responses: {
+            /** @description The template. A replay with the same key and content answers 201 with the same body. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketTemplate"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            409: components["responses"]["StateConflictOrKeyReused"];
+            422: components["responses"]["RuleRefused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    updateTicketTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A reply template of the claims. */
+                id: components["parameters"]["TicketTemplateId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TicketTemplateUpdate"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketTemplate"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["RuleRefused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
     listTickets: {
         parameters: {
             query?: never;
@@ -10303,6 +10683,40 @@ export interface operations {
             500: components["responses"]["InternalError"];
         };
     };
+    updateTicket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The claim's reference `T-NNNN` (the cahier's `{id}`). */
+                id: components["parameters"]["TicketRef"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TicketUpdate"];
+            };
+        };
+        responses: {
+            /** @description The claim as it is now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffTicket"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
+            422: components["responses"]["RuleRefused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
     createTicketMessage: {
         parameters: {
             query?: never;
@@ -10365,6 +10779,92 @@ export interface operations {
             403: components["responses"]["AccessDenied"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["StateConflict"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getStaffTicket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The claim's reference `T-NNNN` (the cahier's `{id}`). */
+                id: components["parameters"]["TicketRef"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The claim. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffTicket"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listTicketAssignees: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The staff, by name. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketAssignee"][];
+                };
+            };
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listTicketQueue: {
+        parameters: {
+            query?: {
+                /** @description Keeps one category (`contact` for the contact requests). An unknown one answers an empty page. */
+                category?: string;
+                /** @description The `next_cursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Page size. Default 20, maximum 100. Both are provisional values of the settings; the schema keeps the provisional maximum. */
+                limit?: components["parameters"]["Limit"];
+                /** @description Keeps one priority. */
+                priority?: components["schemas"]["TicketPriority"];
+                /** @description Which part of the queue; `open` when absent. */
+                view?: components["schemas"]["TicketQueueView"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page and the counts of the tabs. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketQueuePage"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
             500: components["responses"]["InternalError"];
         };
     };

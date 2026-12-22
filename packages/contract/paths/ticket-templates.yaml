@@ -1,0 +1,51 @@
+get:
+  operationId: listTicketTemplates
+  summary: The reply templates
+  description: >-
+    BOR2 (BO-12, "modèles"). Addition to the cahier. By title, the retired ones included (`active: false`). The list starts empty: GOFAST
+    writes its own texts.
+  tags: [claims]
+  x-roles: [operations, agent, customer_service, admin]
+  x-replay: none
+  x-cahier: addition
+  responses:
+    "200":
+      description: The templates.
+      content:
+        application/json:
+          schema:
+            type: array
+            items: { $ref: "../schemas/claim-staff.yaml#/TicketTemplate" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }
+post:
+  operationId: createTicketTemplate
+  summary: Add a reply template
+  description: >-
+    BOR2 (BO-12). Addition to the cahier. PROVISIONAL: the roles that manage claims (letter G in DR21) write the templates; an agent only uses
+    them. Texts are stored trimmed; blank answers 400 `minLength`, a NUL character `invalid`. 422 RULE_REFUSED `titleTaken` on `title` when
+    another template has that title (case aside). Written to the audit log.
+  tags: [claims]
+  x-roles: [operations, customer_service, admin]
+  x-replay: key
+  x-cahier: addition
+  parameters:
+    - $ref: "../parameters.yaml#/IdempotencyKey"
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema: { $ref: "../schemas/claim-staff.yaml#/TicketTemplateCreate" }
+  responses:
+    "201":
+      description: The template. A replay with the same key and content answers 201 with the same body.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/claim-staff.yaml#/TicketTemplate" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "409": { $ref: "../responses/errors.yaml#/StateConflictOrKeyReused" }
+    "422": { $ref: "../responses/errors.yaml#/RuleRefused" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }
