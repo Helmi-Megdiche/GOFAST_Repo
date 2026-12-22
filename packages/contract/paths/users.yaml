@@ -1,0 +1,70 @@
+get:
+  operationId: listStaffUsers
+  summary: List the staff accounts
+  description: >-
+    ADM5 (DR33, screen A31). The accounts of the internal teams, oldest first, cursor pagination. Customers, merchants and drivers are not listed.
+  tags: [admin]
+  x-roles: [admin]
+  x-replay: none
+  x-cahier: cahier
+  parameters:
+    - name: role
+      in: query
+      description: Repeatable. Keeps the accounts with any of these roles.
+      style: form
+      explode: true
+      schema:
+        type: array
+        items: { $ref: "../schemas/user.yaml#/StaffRole" }
+    - name: status
+      in: query
+      description: Repeatable. Keeps the accounts in any of these states.
+      style: form
+      explode: true
+      schema:
+        type: array
+        items: { $ref: "../schemas/user.yaml#/StaffUserStatus" }
+    - $ref: "../parameters.yaml#/Cursor"
+    - $ref: "../parameters.yaml#/Limit"
+  responses:
+    "200":
+      description: One page.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/user.yaml#/StaffUserPage" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }
+post:
+  operationId: createStaffUser
+  summary: Create a staff account and invite the person
+  description: >-
+    ADM5 (DR33). Admin only. The account has no password: an e-mail with a single-use link goes to the person, who chooses a password and links an
+    authenticator app (`openStaffInvitation`, `acceptStaffInvitation`). The link lasts 72 hours (PROVISIONAL, team value).
+    DR34, CC3: a role that carries an accounting right is asked by an admin and approved by management. PROVISIONAL (team choice): these roles are
+    `accountant` and `management`. The account is then `awaiting_approval`, no e-mail leaves, and `pending_role_change` holds the request
+    until `approveRoleChange`. Every step is written in the audit log (R805). Refusals, with nothing written: 422 RULE_REFUSED with the field `email` and the reason `emailTaken` when any account has
+    that e-mail (R101), which also stops a call sent twice; 429 after 20 invitations by one admin in a rolling hour (PROVISIONAL).
+  tags: [admin]
+  x-roles: [admin]
+  x-replay: none
+  x-cahier: cahier
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema: { $ref: "../schemas/user.yaml#/StaffUserCreate" }
+  responses:
+    "201":
+      description: Created, `invited` or `awaiting_approval`.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/user.yaml#/StaffUser" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "409": { $ref: "../responses/errors.yaml#/StateConflict" }
+    "422": { $ref: "../responses/errors.yaml#/RuleRefused" }
+    "429": { $ref: "../responses/errors.yaml#/TooManyAttempts" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

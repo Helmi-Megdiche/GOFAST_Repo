@@ -1,0 +1,203 @@
+StaffRole:
+  type: string
+  enum: [management, operations, agent, logistics, customer_service, accountant, cashier, admin, hr]
+  description: >-
+    ADM5 (DR33, #227). The role of a member of the internal teams, one per person, as the columns of "Rôles et droits" name them: Direction,
+    Responsable des opérations, Agent de commandes, Responsable logistique, Service client, Comptable, Caissier, Administrateur, Gestionnaire RH
+    (`hr`; its own routes, documents DR31 and HR files DR36, are L2). A driver is not here: a driver has a profile and signs in to the driver app.
+StaffUserStatus:
+  type: string
+  enum: [awaiting_approval, invited, active, disabled]
+  description: >-
+    `awaiting_approval`: no access and no e-mail sent until management approves the role (`approveRoleChange`). `invited`: the account is open but
+    the person has not finished the invitation. `active`: can sign in. `disabled`: access taken away by an admin; the name and the history stay.
+TwoFactorState:
+  type: string
+  enum: [to_configure, active, locked]
+  description: >-
+    The second factor (screen A31 "Double auth."). `to_configure`: no authenticator app is linked, so the person cannot sign in. `locked`: too many wrong codes
+    in a row; an operator resets it with `staff:totp reset` (T60).
+StaffInvitation:
+  type: object
+  required: [sent_at, expires_at]
+  additionalProperties: false
+  description: The last invitation, while it has not been accepted. The link itself is never in an answer.
+  properties:
+    sent_at: { type: string, format: date-time }
+    expires_at:
+      type: string
+      format: date-time
+      description: After this instant the link no longer works and the admin sends another (`resendStaffInvitation`).
+StaffUser:
+  type: object
+  required:
+    [
+      id,
+      name,
+      email,
+      role,
+      status,
+      two_factor,
+      last_sign_in_at,
+      invitation,
+      pending_role_change,
+      created_at,
+    ]
+  additionalProperties: false
+  properties:
+    id: { $ref: "common.yaml#/ResourceId" }
+    name: { type: [string, "null"] }
+    email: { type: [string, "null"], format: email }
+    role:
+      $ref: "#/StaffRole"
+      description: The role held. While `awaiting_approval` it gives no right yet.
+    status: { $ref: "#/StaffUserStatus" }
+    two_factor: { $ref: "#/TwoFactorState" }
+    last_sign_in_at:
+      type: [string, "null"]
+      format: date-time
+      description: The last back-office sign-in. Null when there is none since this field exists.
+    invitation:
+      oneOf:
+        - $ref: "#/StaffInvitation"
+        - type: "null"
+    pending_role_change:
+      description: The request that waits for management, else null.
+      oneOf:
+        - $ref: "#/RoleChange"
+        - type: "null"
+    created_at: { type: string, format: date-time }
+StaffUserPage:
+  type: object
+  required: [items, next_cursor]
+  additionalProperties: false
+  properties:
+    items:
+      type: array
+      items: { $ref: "#/StaffUser" }
+    next_cursor:
+      type: [string, "null"]
+      description: Pass it as `cursor` for the next page. Null on the last page.
+StaffUserCreate:
+  type: object
+  required: [name, email, role]
+  additionalProperties: false
+  properties:
+    name: { type: string, minLength: 1, maxLength: 120 }
+    email:
+      type: string
+      format: email
+      maxLength: 254
+      description: The professional address. The invitation goes there and the person signs in with it. It cannot be changed later.
+    role: { $ref: "#/StaffRole" }
+    locale:
+      $ref: "common.yaml#/Locale"
+      description: The language of the invitation and of the account. `fr` when absent (R901).
+StaffUserUpdate:
+  type: object
+  minProperties: 1
+  additionalProperties: false
+  properties:
+    name: { type: string, minLength: 1, maxLength: 120 }
+    role: { $ref: "#/StaffRole" }
+    active:
+      type: boolean
+      description: False takes the access away at once and ends the sessions. True gives it back.
+RoleChangeStatus:
+  type: string
+  enum: [pending, approved, canceled]
+  description: >-
+    `canceled`: overtaken before the approval, by another role asked for the same person or because the account was disabled.
+RoleChange:
+  type: object
+  required:
+    [
+      id,
+      user_id,
+      user_name,
+      user_email,
+      role_before,
+      role_after,
+      status,
+      requested_by,
+      requested_at,
+      approved_by,
+      approved_at,
+    ]
+  additionalProperties: false
+  properties:
+    id: { $ref: "common.yaml#/ResourceId" }
+    user_id: { $ref: "common.yaml#/ResourceId" }
+    user_name: { type: [string, "null"] }
+    user_email: { type: [string, "null"], format: email }
+    role_before:
+      description: The role held when the change was asked for. Null for a new or a disabled account, which holds no right.
+      oneOf:
+        - $ref: "#/StaffRole"
+        - type: "null"
+    role_after: { $ref: "#/StaffRole" }
+    status: { $ref: "#/RoleChangeStatus" }
+    requested_by:
+      $ref: "common.yaml#/ResourceId"
+      description: The admin account that asked (DR34).
+    requested_at: { type: string, format: date-time }
+    approved_by:
+      type: [string, "null"]
+      format: uuid
+      description: The management account that approved, never the one that asked (CC3). Null unless `approved`.
+    approved_at:
+      type: [string, "null"]
+      format: date-time
+      description: The instant the role took effect. Null unless `approved`.
+RoleChangePage:
+  type: object
+  required: [items, next_cursor]
+  additionalProperties: false
+  properties:
+    items:
+      type: array
+      items: { $ref: "#/RoleChange" }
+    next_cursor:
+      type: [string, "null"]
+      description: Pass it as `cursor` for the next page. Null on the last page.
+StaffInvitationToken:
+  type: string
+  minLength: 20
+  maxLength: 200
+  description: The secret of the link in the invitation e-mail. Sent in the body, never in a URL the server sees.
+StaffInvitationOpen:
+  type: object
+  required: [token]
+  additionalProperties: false
+  properties:
+    token: { $ref: "#/StaffInvitationToken" }
+StaffInvitationSetup:
+  type: object
+  required: [name, email, role, expires_at, otpauth_uri, secret]
+  additionalProperties: false
+  properties:
+    name: { type: [string, "null"] }
+    email: { type: string, format: email }
+    role: { $ref: "#/StaffRole" }
+    expires_at: { type: string, format: date-time }
+    otpauth_uri:
+      type: string
+      description: What the page draws as a QR code for the authenticator app.
+    secret:
+      type: string
+      description: The same secret in base32, to type by hand.
+StaffInvitationAccept:
+  type: object
+  required: [token, password, code]
+  additionalProperties: false
+  properties:
+    token: { $ref: "#/StaffInvitationToken" }
+    password:
+      type: string
+      format: password
+      maxLength: 200
+      description: The minimum length is checked from the settings; a short one gives RULE_REFUSED `passwordTooShort`.
+    code:
+      type: string
+      pattern: "^[0-9]{6}$"
+      description: The 6 digits the authenticator app shows for the secret of `openStaffInvitation`.

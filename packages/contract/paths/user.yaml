@@ -1,0 +1,36 @@
+patch:
+  operationId: updateStaffUser
+  summary: Change the name or the role of a staff member, or take the access away
+  description: >-
+    ADM5 (DR33). The PATCH of the cahier row `/v1/users` (technique-api.md:42), with the account in the path. Admin only. Only the fields sent change; `active: false` cannot
+    be sent with `role` (400, field `role`, reason `invalid`). A new role counts from the person's next request. DR34, CC3: giving or taking the role `accountant` or `management` (PROVISIONAL list, as in
+    `createStaffUser`), or giving the access back to an account that has one, changes nothing at once: the answer holds `pending_role_change` until management approves
+    it. A name sent in the same call is saved at once. Another role asked meanwhile cancels the request; so does the role already held, which asks for nothing. `active: false` always counts at once: it ends the sessions,
+    cancels the invitation and the request, and keeps the name and the history. `active: true` on an account that never finished its invitation sends a new one. Every change is written in the
+    audit log with the values before and after (R805); a call that changes nothing answers 200 and writes nothing. Refusals, with nothing written: 409 STATE_CONFLICT
+    with the field `role` or `active` and the reason `ownAccount` (an admin changes neither their own role nor their own access, so one admin always remains); 404 for an
+    unknown account, a customer, a merchant or a driver; 429 as in `createStaffUser` when the call sends an invitation.
+  tags: [admin]
+  x-roles: [admin]
+  x-replay: none
+  x-cahier: addition
+  parameters:
+    - $ref: "../parameters.yaml#/StaffUserId"
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema: { $ref: "../schemas/user.yaml#/StaffUserUpdate" }
+  responses:
+    "200":
+      description: The account after the call.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/user.yaml#/StaffUser" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "409": { $ref: "../responses/errors.yaml#/StateConflict" }
+    "429": { $ref: "../responses/errors.yaml#/TooManyAttempts" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }
