@@ -2123,6 +2123,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/reports/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The orders report for a period (screen A29)
+         * @description BO-17, DR32, T31. Volumes by state, offer, zone and customer of the orders created in the period, read in one consistent read. The days are days in Africa/Tunis, both included. Addition to the cahier (its table has no report route). The CSV of the screen is made from this answer, so the file always has the figures shown. The other reports of A29 (success and failures, drivers, delays, customers, satisfaction) and the PDF are L2. PROVISIONAL (BOR9, the cahier sets none of these): an order belongs to the day it was created; a period of at most 366 days; the first 100 customers by name and the others together. Refusals: 400 VALIDATION_FAILED on a missing or bad `from` or `to`, `to` before `from` (`invalid` on `to`), or more than 366 days (`tooLong` on `to`).
+         */
+        get: operations["getOrdersReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/role-changes": {
         parameters: {
             query?: never;
@@ -4929,6 +4949,68 @@ export interface components {
             phone: components["schemas"]["PhoneE164"];
             slot: components["schemas"]["TimeWindow"];
         };
+        OrdersReport: {
+            /** @description The 100 customers with the most orders, most first, then by name. With `other_customers` it sums to `total`. */
+            by_customer: components["schemas"]["OrdersReportCustomer"][];
+            /** @description Every offer, in the order of `ServiceCode`, zero included. Sums to `total`. */
+            by_service: components["schemas"]["OrdersReportService"][];
+            /** @description Every order state, in the order of `OrderStatus`, zero included. Sums to `total`. */
+            by_status: components["schemas"]["OrdersReportStatus"][];
+            /** @description The zones with at least one order, most pickups first, then most deliveries, then by name. */
+            by_zone: components["schemas"]["OrdersReportZone"][];
+            /**
+             * Format: date
+             * @description First day of the period (Africa/Tunis), included.
+             */
+            from: string;
+            /** @description When the figures were read. A state is the state at this time. */
+            generated_at: components["schemas"]["UtcTimestamp"];
+            /** @description The customers after the first 100, together. Both are 0 when there are none. */
+            other_customers: {
+                customers: components["schemas"]["ReportCount"];
+                orders: components["schemas"]["ReportCount"];
+            };
+            /**
+             * Format: date
+             * @description Last day of the period (Africa/Tunis), included.
+             */
+            to: string;
+            /** @description Orders created in the period, canceled ones included. */
+            total: components["schemas"]["ReportCount"];
+        };
+        OrdersReportCustomer: {
+            /**
+             * Format: uuid
+             * @description The company for a merchant, else the account of the person. It tells two customers of the same name apart.
+             */
+            customer_id: string;
+            /** @enum {string} */
+            kind: "company" | "person";
+            /** @description The legal name of the company or the name of the person. Null when there is none, as after the account is closed (R105). */
+            name: string | null;
+            orders: components["schemas"]["ReportCount"];
+        };
+        OrdersReportService: {
+            orders: components["schemas"]["ReportCount"];
+            service: components["schemas"]["ServiceCode"];
+        };
+        OrdersReportStatus: {
+            orders: components["schemas"]["ReportCount"];
+            status: components["schemas"]["OrderStatus"];
+        };
+        /** @description One zone with the orders picked up in it and the orders delivered to it. An order inside one zone counts in both columns, so each column sums to `total` and the two are never added together. */
+        OrdersReportZone: {
+            /** @description Orders whose delivery address is in the zone. */
+            delivery_orders: components["schemas"]["ReportCount"];
+            /** @description The name in French. */
+            name: string | null;
+            name_ar: string | null;
+            name_en: string | null;
+            /** @description Orders whose pickup address is in the zone. */
+            pickup_orders: components["schemas"]["ReportCount"];
+            /** @description Null for the orders with no zone recorded; the three names are then null too. */
+            zone_id: string | null;
+        };
         /** @description What only staff see on an order (BO-03). */
         OrderStaff: {
             /** @description The active mission. Null when there is none. */
@@ -5552,6 +5634,7 @@ export interface components {
              */
             refunded_on: string;
         };
+        ReportCount: number;
         /** Format: uuid */
         ResourceId: string;
         /** @description R605 (GH-182). The unpaid return fees of the signed-in private customer. */
@@ -10356,6 +10439,35 @@ export interface operations {
             403: components["responses"]["AccessDenied"];
             409: components["responses"]["StateConflictOrKeyReused"];
             422: components["responses"]["RuleRefused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getOrdersReport: {
+        parameters: {
+            query: {
+                /** @description First day of the period (Africa/Tunis), included. */
+                from: string;
+                /** @description Last day of the period (Africa/Tunis), included. */
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The report. A period with no order gives zeros and empty lists. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrdersReport"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
             500: components["responses"]["InternalError"];
         };
     };

@@ -513,6 +513,15 @@ describe("GH-49 driver routes", () => {
     ["createRefund", "POST", "/v1/refunds", ["accountant"], "key", "addition"],
     // INV6 (FIN-09): the accountant export, one CSV per kind and period.
     ["exportAccounting", "GET", "/v1/accounting-export", ["accountant"], "none", "addition"],
+    // BOR9 (BO-17, DR32): the orders report of A29.
+    [
+      "getOrdersReport",
+      "GET",
+      "/v1/reports/orders",
+      ["management", "operations", "agent", "logistics", "customer_service", "accountant", "admin"],
+      "none",
+      "addition",
+    ],
     // INV7 (ESP-05): the invoice, receipt and credit-note PDFs.
     [
       "getInvoicePdf",
@@ -3661,6 +3670,60 @@ describe("MER2 FIN-02 R601-R603 T22: monthly invoice drafts", () => {
     ).toEqual([]);
     expect(check("InvoiceSummary", { ...invoice, due_on: null })).toEqual([]);
     expect(check("InvoiceSummary", { ...invoice, due_on: "31/12/2026" }).length).toBeGreaterThan(0);
+  });
+});
+
+describe("BOR9 BO-17 DR32: the orders report", () => {
+  const check = (name: string, body: unknown) => {
+    const ajv = new Ajv2020({ strict: false, allErrors: true });
+    (addFormatsModule as unknown as (a: Ajv2020) => void)(ajv);
+    ajv.addSchema({ $id: "spec", components: { schemas } });
+    return ajv.getSchema(`spec#/components/schemas/${name}`)!(body);
+  };
+  const states = (schemas.OrderStatus?.enum ?? []) as string[];
+  const report = {
+    from: "2026-12-01",
+    to: "2026-12-31",
+    generated_at: "2026-12-22T10:00:00.000Z",
+    total: 3,
+    by_status: states.map((status, i) => ({ status, orders: i === 0 ? 3 : 0 })),
+    by_service: ["express", "standard", "scheduled"].map((service, i) => ({
+      service,
+      orders: i === 0 ? 3 : 0,
+    })),
+    by_zone: [
+      {
+        zone_id: null,
+        name: null,
+        name_ar: null,
+        name_en: null,
+        pickup_orders: 3,
+        delivery_orders: 0,
+      },
+    ],
+    by_customer: [
+      {
+        customer_id: "0b0e7a52-3f6b-4c1e-9d3e-3f0a6a1f0c11",
+        kind: "person",
+        name: null,
+        orders: 3,
+      },
+    ],
+    other_customers: { customers: 0, orders: 0 },
+  };
+
+  it("RV-14: gives a line to every order state, so a new state breaks this contract until it is placed", () => {
+    expect(states).toHaveLength(11);
+    expect(check("OrdersReport", report)).toBe(true);
+    expect(check("OrdersReport", { ...report, by_status: report.by_status.slice(1) })).toBe(false);
+  });
+
+  it("carries counts and names only: a phone or an amount is refused", () => {
+    const [customer] = report.by_customer;
+    for (const extra of [{ phone: "+21620000000" }, { total_millimes: 1000 }])
+      expect(check("OrdersReport", { ...report, by_customer: [{ ...customer, ...extra }] })).toBe(
+        false,
+      );
   });
 });
 
