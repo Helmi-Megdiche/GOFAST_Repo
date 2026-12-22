@@ -6811,7 +6811,7 @@ export interface components {
                 "application/json": components["schemas"]["StateConflictBody"];
             };
         };
-        /** @description 409 STATE_CONFLICT or KEY_REUSED. On every keyed route, STATE_CONFLICT is a state refusal named in the route's description (a reason in `fields`), or `fields: [{ name: request, reason: busy }]`: the call with the same Idempotency-Key is still running after the wait, or the database was busy (#139, #193); ask again with the same key: nothing is done twice, and the first call may have been written. KEY_REUSED is the Idempotency-Key already used with other content. */
+        /** @description 409 STATE_CONFLICT or KEY_REUSED. On every keyed route, STATE_CONFLICT is a state refusal named in the route's description (a reason in `fields`), or `fields: [{ name: request, reason: busy }]`: the call with the same Idempotency-Key is still running after the wait, or the database was busy (#139, #193); ask again with the same key; the first call may have been written. KEY_REUSED is the Idempotency-Key already used with other content. */
         StateConflictOrKeyReused: {
             headers: {
                 [name: string]: unknown;

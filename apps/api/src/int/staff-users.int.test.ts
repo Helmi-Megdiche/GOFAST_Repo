@@ -1206,6 +1206,32 @@ describe("DR34 CC3 the first setup", () => {
     }));
 });
 
+describe("DR33 the last admin and a request that waits", () => {
+  it("DR33: asking again for the role that already waits changes nothing, also for the last admin who can sign in", () =>
+    firstSetup(async () => {
+      const [actor, target] = [await make("admin"), await make("admin")];
+      const boss = await make("management");
+      expect((await patch(actor, target.id, { role: "management" })).statusCode).toBe(200);
+      await q("update core.accounts set role = 'agent' where id = $1", [boss.id]);
+      const aside = (
+        await q(
+          "update core.accounts set role = 'agent' where role = 'admin' and id <> all($1) returning id",
+          [[actor.id, target.id]],
+        )
+      ).rows.map((x) => x.id);
+      try {
+        await factor(actor.id, true);
+        await factor(target.id);
+        const before = await written(target.id);
+        const again = await patch(actor, target.id, { role: "management" });
+        expect(again.statusCode, again.body).toBe(200);
+        expect(await written(target.id)).toEqual(before);
+      } finally {
+        await q("update core.accounts set role = 'admin' where id = any($1)", [aside]);
+      }
+    }));
+});
+
 describe("DR33 the last management account", () => {
   it("DR33: active false on the only management account with a password is 409 lastManagement", () =>
     firstSetup(async () => {

@@ -265,6 +265,7 @@ begin
   -- DR33: the actor stays, but their own second factor may be locked or gone while their session is open. An admin who can sign in is not taken
   -- away at once (a role that waits is checked at its approval) when no other one could sign in.
   if v_open and a.role = 'admin' and a.finished
+     and not (v_pending and p_role is not null and p_role = c.role_after) -- the same request again changes nothing
      and (p_active is false
           or (p_role <> 'admin' and (not core.role_needs_approval(a.role, p_role) or (v_setup and p_role = 'management'))))
      and exists (select 1 from core.staff_totp t where t.account_id = p_id and t.locked_at is null)
