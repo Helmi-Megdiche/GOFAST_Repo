@@ -29,7 +29,11 @@ patch:
     The price: when a price input changes (`service.code`, `parcel.type`, `parcel.parcels`, `parcel.fragile`, `parcel.packaging`,
     `parcel.declared_value_millimes`, or the zone of an address), it is computed again from the whole order as it would be after
     the change, with the grid in force on the day the order was created (R206) and the settings of today, line by line (R204).
-    When no price input changes, the stored lines and total stay as they are.
+    When no price input changes, the stored lines and total stay as they are, but for the night surcharge below.
+    The surcharges (ADM4, R207, PROVISIONAL: the cahier does not say) are the exception to "the settings of today": the order keeps the `rain` and
+    `demand` it was created with, and gains none. `night` follows the pickup slot: a new `sender.slot` that starts in the night hours
+    adds it while it is on, one that starts outside them removes it, and an order that has it keeps its amount in another night slot. Only the
+    `surcharge` line and the total then move. `surcharges` names them all before the change is accepted.
     Two steps on the same route: with `accepted_total_millimes: null` nothing is written and the answer (`applied: false`) shows
     the new price and the fields that would change; sent again with that total, the change is written (`applied: true`).
     Replay by state: while the order is editable, a body with a total that changes nothing answers 200 `applied: true` with
