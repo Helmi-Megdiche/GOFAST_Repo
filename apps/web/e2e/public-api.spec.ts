@@ -184,6 +184,133 @@ test("GH-164 home: 'Voir le prix' hands the délégations to W11", async ({ page
   expect(draft.recipient.address).toMatchObject({ zoneId: ZONES.outside, text: "", zone: null });
 });
 
+/**
+ * GH-166: the form follows the mockup (Main). One labelled row per address with its placeholder and
+ * its route mark, the délégation beside the street from md and under it on a phone, one hint.
+ */
+for (const { code, width } of [
+  { code: "fr", width: 1440 },
+  { code: "ar", width: 1440 },
+  { code: "en", width: 1440 },
+  { code: "fr", width: 360 },
+  { code: "ar", width: 360 },
+  { code: "en", width: 360 },
+] as const) {
+  test(`GH-166 home form ${code} ${width}: rows, placeholder, one hint, tap targets`, async ({
+    page,
+  }) => {
+    const TEXT = {
+      fr: {
+        departure: "Départ",
+        arrival: "Arrivée",
+        street: "Rue, quartier ou ville",
+        delegation: "Délégation",
+        hint: "Écrivez la rue et le numéro, puis choisissez la délégation.",
+      },
+      ar: {
+        departure: "من",
+        arrival: "إلى",
+        street: "الشارع أو الحي أو المدينة",
+        delegation: "المعتمدية",
+        hint: "اكتب النهج والرقم ثم اختر المعتمدية.",
+      },
+      en: {
+        departure: "From",
+        arrival: "To",
+        street: "Street, area or city",
+        delegation: "Delegation",
+        hint: "Type the street and number, then choose the delegation.",
+      },
+    }[code];
+    await page.setViewportSize({ width, height: 900 });
+    await fakeApi(page);
+    await page.goto(`/${code}`);
+    const form = page.locator("form").filter({ has: page.getByRole("group") });
+    await expect(form.locator(`option[value="${ZONES.marsa}"]`).first()).toBeAttached();
+    await page.evaluate(() => document.fonts.ready);
+
+    // One hint for both rows, read with each street.
+    await expect(form.getByText(TEXT.hint)).toHaveCount(1);
+    for (const name of [TEXT.departure, TEXT.arrival]) {
+      const group = form.getByRole("group", { name, exact: true });
+      const street = group.getByRole("textbox", { name, exact: true });
+      const delegation = group.getByRole("combobox", { name: TEXT.delegation, exact: true });
+      await expect(street).toHaveAttribute("placeholder", TEXT.street);
+      await expect(street).toHaveAccessibleDescription(TEXT.hint);
+      await expect(delegation.locator("option").first()).toHaveText(TEXT.delegation);
+      const s = (await street.boundingBox())!;
+      const d = (await delegation.boundingBox())!;
+      // Tap targets: 48 px high, as in the mockup.
+      expect(s.height).toBeGreaterThanOrEqual(48);
+      expect(d.height).toBeGreaterThanOrEqual(48);
+      if (width >= 768) {
+        // Side by side, the délégation after the street in reading order.
+        expect(d.y).toBe(s.y);
+        if (code === "ar") expect(d.x + d.width).toBeLessThan(s.x);
+        else expect(d.x).toBeGreaterThan(s.x + s.width);
+      } else {
+        // Stacked, same width.
+        expect(d.y).toBeGreaterThan(s.y + s.height);
+        expect(d.width).toBe(s.width);
+      }
+      // The status is there for screen readers and takes no room while it is empty.
+      const status = group.getByRole("status");
+      await expect(status).toBeEmpty();
+      expect(await status.evaluate((el) => el.getBoundingClientRect().height)).toBe(0);
+      expect(await status.evaluate((el) => getComputedStyle(el).marginTop)).toBe("0px");
+    }
+
+    // Keyboard order: street, délégation, street, délégation, button.
+    const order: string[] = [];
+    await form.getByRole("textbox").first().focus();
+    for (let i = 0; i < 5; i += 1) {
+      order.push(await page.evaluate(() => document.activeElement?.tagName ?? ""));
+      await page.keyboard.press("Tab");
+    }
+    expect(order).toEqual(["INPUT", "SELECT", "INPUT", "SELECT", "BUTTON"]);
+  });
+}
+
+for (const width of [1440, 360]) {
+  test(`GH-166 home form ${width}: a failed list and a failed check keep the rows`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const api = await fakeApi(page);
+    // The browser's catalog read fails once: no délégation to pick, a retry button instead.
+    let failed = false;
+    await page.route("**/v1/services", async (route) => {
+      if (failed) return route.fallback();
+      failed = true;
+      await route.fulfill({
+        status: 500,
+        contentType: "application/json",
+        body: JSON.stringify(apiError(500)),
+      });
+    });
+    await page.goto("/fr");
+    const departure = page.getByRole("group", { name: "Départ", exact: true });
+    await expect(
+      departure.getByText("La liste des délégations ne peut pas être chargée."),
+    ).toBeVisible();
+    await expect(departure.getByRole("combobox")).toHaveCount(0);
+    expect(await noOverflow(page), "failed list overflow").toBeLessThanOrEqual(0);
+    await departure.getByRole("button", { name: "Réessayer" }).click();
+    await expect(departure.locator(`option[value="${ZONES.marsa}"]`)).toBeAttached();
+
+    // The zone check fails: the message and its retry sit under the row.
+    api.next.push({ status: 500, body: apiError(500) });
+    await departure.getByRole("combobox").selectOption(ZONES.marsa);
+    await expect(
+      departure.getByText("L'adresse ne peut pas être vérifiée pour le moment."),
+    ).toBeVisible();
+    expect(await noOverflow(page), "failed check overflow").toBeLessThanOrEqual(0);
+    expect(await axe(page), "axe").toEqual([]);
+    await departure.getByRole("button", { name: "Réessayer" }).click();
+    await expect(departure.getByText("Adresse desservie.")).toBeVisible();
+  });
+}
+
 for (const locale of LOCALES) {
   for (const viewport of VIEWPORTS) {
     test(`GH-164 public pages ${locale.code} ${viewport.width}: no overflow, axe`, async ({

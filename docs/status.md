@@ -99,7 +99,6 @@ Snapshot of 16 Dec 2026 (morning), from GitHub: merged PRs up to #310, open issu
 | Item | Waiting for | Who |
 |---|---|---|
 | #163 map pin (OpenStreetMap) | OK on the proposal on the issue (self-hosted Protomaps + MapLibre) | Helmi |
-| #166 home hero | Design choice | Helmi |
 | #14, #15 staging and deploy to staging | Host order, then `infra/servers/setup.sh`. Temporary host abroad, fake data only | Helmi |
 | Real phone tests (G2) | 3 Android phones and an iPhone (GOFAST cannot lend them now: the team finds them) | Helmi |
 | Approval rule on `main` | The ruleset requires the six checks since 16 Dec. Add the approval rule when Ala is back | Helmi |
@@ -140,7 +139,7 @@ The platform is built and tested on fake data. It does not go to production whil
 | 3 | Helmi | Driver app: positions (A3), then cash, receipt and offline queue (#51). **Driver app, known gap:** the fixture drivers and their PINs must not ship in a production bundle (the mock is not tree-shaken, `usesApi()` is a runtime parse); check it before any real build (`apps/driver/CLAUDE.md`) |
 | 4 | Helmi | One cleanup PR for the review follow-ups: #295, #298, #283 and the minor items noted in the merged PRs |
 | 5 | Helmi | Acceptance run and the 15 Jan report (freeze Fri 8 Jan). The report lists every open row and never claims all of L1 |
-| 6 | Helmi | Decide #163 and #166 |
+| 6 | Helmi | Decide #163 |
 | 7 | Ala | On return: #120b, #214 |
 | 8 | Helmi, Ala | Build on the team decisions; nothing waits on GOFAST (#189) |
 | 9 | Helmi | Fix the go-live blockers of the back-review: #435 (guest order, done in PR #441), #436 (loss leaves the mission open), #437 (second delivery attempt). The back-review itself is done (22 Dec, 12 PRs); verdicts and Should fix items are in #438 |
