@@ -920,7 +920,7 @@
    "group": "borest",
    "title": "Orders report on screen with its CSV export (A29)",
    "state": "done",
-   "prs": [432]
+   "prs": [432, 440]
   },
   {
    "id": "BOR10",
