@@ -341,6 +341,8 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.actions.codPayoutTransferred` | تنفيذ تحويل أموال الدفع عند الاستلام | Reversement COD viré | [ ] |
 | `backoffice.audit.actions.contact_created` | استلام رسالة اتصال | Message de contact reçu | [ ] |
 | `backoffice.audit.actions.customerLookup` | بحث عن حريف | Recherche d'un client | [ ] |
+| `backoffice.audit.actions.customer_created` | إنشاء عميل | Client créé | [ ] |
+| `backoffice.audit.actions.customer_updated` | تعديل عميل | Client modifié | [ ] |
 | `backoffice.audit.actions.driver_account_created` | إنشاء حساب سائق | Compte livreur créé | [ ] |
 | `backoffice.audit.actions.driver_device_enrolled` | تسجيل هاتف سائق | Téléphone de livreur enregistré | [ ] |
 | `backoffice.audit.actions.driver_device_removed` | سحب هاتف سائق | Téléphone de livreur retiré | [ ] |
@@ -406,6 +408,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.entities.account` | حساب | Compte | [ ] |
 | `backoffice.audit.entities.cash_session` | صندوق | Caisse | [ ] |
 | `backoffice.audit.entities.codPayout` | تحويل الدفع عند الاستلام | Reversement COD | [ ] |
+| `backoffice.audit.entities.company` | شركة | Société | [ ] |
 | `backoffice.audit.entities.customer` | حريف | Client | [ ] |
 | `backoffice.audit.entities.driver_device` | هاتف سائق | Téléphone de livreur | [ ] |
 | `backoffice.audit.entities.loss_declaration` | تصريح بالضياع | Déclaration de perte | [ ] |
@@ -443,18 +446,23 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.fields.body_fr` | النص الفرنسي | Texte français | [ ] |
 | `backoffice.audit.fields.category` | الصنف | Catégorie | [ ] |
 | `backoffice.audit.fields.closed_at` | تاريخ الإغلاق | Clôturée le | [ ] |
+| `backoffice.audit.fields.contact_name` | اسم جهة الاتصال | Nom du contact | [ ] |
+| `backoffice.audit.fields.email` | البريد الإلكتروني | E-mail | [ ] |
 | `backoffice.audit.fields.fees` | الرسوم الإضافية | Suppléments | [ ] |
+| `backoffice.audit.fields.fields` | الحقول المعدّلة | Champs modifiés | [ ] |
 | `backoffice.audit.fields.governorate` | الولاية | Gouvernorat | [ ] |
 | `backoffice.audit.fields.name` | الاسم | Nom | [ ] |
 | `backoffice.audit.fields.name_ar` | الاسم بالعربية | Nom arabe | [ ] |
 | `backoffice.audit.fields.name_en` | الاسم بالإنجليزية | Nom anglais | [ ] |
 | `backoffice.audit.fields.pending_role` | الدور المطلوب | Rôle demandé | [ ] |
+| `backoffice.audit.fields.phone` | الهاتف | Téléphone | [ ] |
 | `backoffice.audit.fields.points` | الحدود | Contour | [ ] |
 | `backoffice.audit.fields.prices` | الأسعار | Prix | [ ] |
 | `backoffice.audit.fields.priority` | الأولوية | Priorité | [ ] |
 | `backoffice.audit.fields.role` | الدور | Rôle | [ ] |
 | `backoffice.audit.fields.state` | الحالة | État | [ ] |
 | `backoffice.audit.fields.status` | الحالة | État | [ ] |
+| `backoffice.audit.fields.tax_number` | المعرّف الجبائي | Matricule fiscal | [ ] |
 | `backoffice.audit.fields.title` | العنوان | Titre | [ ] |
 | `backoffice.audit.fields.total_millimes` | المجموع | Total | [ ] |
 | `backoffice.audit.fields.version` | النسخة | Version | [ ] |
@@ -488,6 +496,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.integrity.missing` | الإدخالات المفقودة: <n></n> | Entrées manquantes : <n></n> | [ ] |
 | `backoffice.audit.integrity.title` | سلامة السجل | Intégrité du journal | [ ] |
 | `backoffice.audit.integrity.waiting` | {count, plural, one {إدخالات في انتظار الربط: <n>#</n>} two {إدخالات في انتظار الربط: <n>#</n>} few {إدخالات في انتظار الربط: <n>#</n>} many {إدخالات في انتظار الربط: <n>#</n>} other {إدخالات في انتظار الربط: <n>#</n>}} | {count, plural, one {<n>#</n> entrée en attente de chaînage} other {<n>#</n> entrées en attente de chaînage}} | [ ] |
+| `backoffice.audit.listSeparator` | ،  | ,  | [ ] |
 | `backoffice.audit.loading` | جارٍ التحميل… | Chargement… | [ ] |
 | `backoffice.audit.no` | لا | Non | [ ] |
 | `backoffice.audit.noChange` | لا توجد قيمة مسجلة | Pas de valeur enregistrée | [ ] |
@@ -818,30 +827,55 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.claims.views.resolved` | المحلولة | Résolues | [ ] |
 | `backoffice.claims.viewsLabel` | طرق عرض الشكاوى | Vues des réclamations | [ ] |
 | `backoffice.client.active` | نشط | Actif | [ ] |
+| `backoffice.client.addresses` | العناوين | Adresses | [ ] |
 | `backoffice.client.back` | العملاء | Clients | [ ] |
-| `backoffice.client.backContracts` | العقود والأسعار | Contrats et tarifs | [ ] |
+| `backoffice.client.call` | اتصال | Appeler | [ ] |
 | `backoffice.client.closed` | مغلق | Fermé | [ ] |
 | `backoffice.client.closedTile` | الحساب مغلق | Compte fermé | [ ] |
 | `backoffice.client.cod` | مبالغ الدفع عند الاستلام المستحقة | COD à reverser | [ ] |
 | `backoffice.client.codOn` | الثلاثاء <date></date> | Mardi <date></date> | [ ] |
 | `backoffice.client.conditions` | الشروط | Conditions | [ ] |
-| `backoffice.client.error` | تعذّر تحميل الشركة. | Impossible de charger la société. | [ ] |
+| `backoffice.client.error` | تعذر تحميل العميل. | Impossible de charger le client. | [ ] |
+| `backoffice.client.individual` | فرد | Particulier | [ ] |
 | `backoffice.client.limit` | السقف <amount></amount> | Plafond <amount></amount> | [ ] |
 | `backoffice.client.limitReached` | الدفع على الحساب موقوف: تم بلوغ السقف | Paiement en compte suspendu : plafond atteint | [ ] |
-| `backoffice.client.loading` | جارٍ تحميل الشركة… | Chargement de la société… | [ ] |
+| `backoffice.client.loading` | جارٍ تحميل العميل… | Chargement du client… | [ ] |
+| `backoffice.client.noAddresses` | لا توجد عناوين محفوظة. | Aucune adresse enregistrée. | [ ] |
 | `backoffice.client.noContract` | لا يوجد عقد ساري | Aucun contrat en vigueur | [ ] |
 | `backoffice.client.noTaxNumber` | المعرّف الجبائي غير مذكور | Matricule fiscal non renseigné | [ ] |
-| `backoffice.client.notFound` | الشركة غير موجودة | Société introuvable | [ ] |
-| `backoffice.client.notFoundText` | لا توجد شركة مطابقة لهذا العنوان. | Aucune société ne correspond à cette adresse. | [ ] |
+| `backoffice.client.noUsers` | لا يوجد مستخدمون. | Aucun utilisateur. | [ ] |
+| `backoffice.client.notFound` | العميل غير موجود | Client introuvable | [ ] |
+| `backoffice.client.notFoundText` | لا يوجد عميل بهذا العنوان. | Aucun client ne correspond à cette adresse. | [ ] |
+| `backoffice.client.orders.caption` | طلبات العميل | Commandes du client | [ ] |
+| `backoffice.client.orders.date` | التاريخ | Date | [ ] |
+| `backoffice.client.orders.empty` | لا توجد طلبات. | Aucune commande. | [ ] |
+| `backoffice.client.orders.error` | تعذر تحميل الطلبات. | Impossible de charger les commandes. | [ ] |
+| `backoffice.client.orders.loading` | جارٍ تحميل الطلبات… | Chargement des commandes… | [ ] |
+| `backoffice.client.orders.number` | الرقم | Numéro | [ ] |
+| `backoffice.client.orders.price` | السعر | Prix | [ ] |
+| `backoffice.client.orders.recipient` | المرسل إليه | Destinataire | [ ] |
+| `backoffice.client.orders.status` | الحالة | Statut | [ ] |
+| `backoffice.client.orders30` | طلبات 30 يوما | Commandes 30 j | [ ] |
 | `backoffice.client.outstanding` | المستحقات | Encours | [ ] |
 | `backoffice.client.overdue` | الدفع على الحساب موقوف: فاتورة متأخرة | Paiement en compte suspendu : facture en retard | [ ] |
 | `backoffice.client.payouts` | تحويلات الدفع عند الاستلام | Reversements COD | [ ] |
+| `backoffice.client.pickup` | نقطة استلام | Point d'enlèvement | [ ] |
 | `backoffice.client.retry` | إعادة المحاولة | Réessayer | [ ] |
+| `backoffice.client.returnBalance` | رصيد المرتجعات غير المدفوع | Solde impayé des retours | [ ] |
+| `backoffice.client.revenue` | رقم المعاملات لـ30 يوما | Chiffre d'affaires 30 j | [ ] |
+| `backoffice.client.revenueDetail` | شامل الأداءات، دون الطلبات الملغاة | TTC, hors annulées | [ ] |
 | `backoffice.client.since` | عميل منذ <date></date> | client depuis <date></date> | [ ] |
+| `backoffice.client.tabs.adresses` | العناوين | Adresses | [ ] |
+| `backoffice.client.tabs.adressesUsers` | العناوين والمستخدمون | Adresses et utilisateurs | [ ] |
+| `backoffice.client.tabs.commandes` | الطلبات | Commandes | [ ] |
+| `backoffice.client.tabs.conditions` | الشروط | Conditions | [ ] |
+| `backoffice.client.tabs.reversements` | التحويلات | Reversements | [ ] |
+| `backoffice.client.tabsLabel` | أقسام الملف | Rubriques de la fiche | [ ] |
 | `backoffice.client.taxNumber` | المعرّف الجبائي <n></n> | MF <n></n> | [ ] |
 | `backoffice.client.tileError` | غير متوفر | Indisponible | [ ] |
 | `backoffice.client.tileLoading` | جارٍ التحميل… | Chargement… | [ ] |
-| `backoffice.client.tiles` | الوضعية المالية | Situation financière | [ ] |
+| `backoffice.client.tiles` | الأرقام الرئيسية | Chiffres clés | [ ] |
+| `backoffice.client.users` | المستخدمون | Utilisateurs | [ ] |
 | `backoffice.contracts.approve.action` | مصادقة | Valider | [ ] |
 | `backoffice.contracts.approve.actionOf` | المصادقة على عقد {company} | Valider le contrat de {company} | [ ] |
 | `backoffice.contracts.approve.cancel` | إلغاء | Annuler | [ ] |
@@ -899,6 +933,78 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.contracts.views.ended` | منتهية | Terminés | [ ] |
 | `backoffice.contracts.viewsLabel` | التصفية حسب الحالة | Filtrer par statut | [ ] |
 | `backoffice.contracts.weekly` | كل يوم ثلاثاء | Chaque mardi | [ ] |
+| `backoffice.customers.add` | إضافة عميل | Ajouter un client | [ ] |
+| `backoffice.customers.approve` | الموافقة | Valider | [ ] |
+| `backoffice.customers.approveOf` | الموافقة على عقد {name} | Valider le contrat de {name} | [ ] |
+| `backoffice.customers.badges.active` | نشط | Actif | [ ] |
+| `backoffice.customers.badges.balanceDue` | رصيد غير مدفوع | Solde impayé | [ ] |
+| `backoffice.customers.badges.closed` | مغلق | Fermé | [ ] |
+| `backoffice.customers.badges.invoiceOverdue` | فاتورة متأخرة | Facture en retard | [ ] |
+| `backoffice.customers.badges.limitReached` | تم بلوغ السقف | Plafond atteint | [ ] |
+| `backoffice.customers.badges.nearLimit` | قريب من السقف | Proche du plafond | [ ] |
+| `backoffice.customers.badges.toApprove` | بانتظار الموافقة | À valider | [ ] |
+| `backoffice.customers.caption` | قائمة العملاء | Liste des clients | [ ] |
+| `backoffice.customers.columns.action` | الإجراء | Action | [ ] |
+| `backoffice.customers.columns.client` | العميل | Client | [ ] |
+| `backoffice.customers.columns.orders` | طلبات 30 يوما | Commandes 30 j | [ ] |
+| `backoffice.customers.columns.outstanding` | المبلغ المستحق | Encours | [ ] |
+| `backoffice.customers.columns.returns` | المرتجعات | Retours | [ ] |
+| `backoffice.customers.columns.status` | الحالة | Statut | [ ] |
+| `backoffice.customers.columns.type` | النوع | Type | [ ] |
+| `backoffice.customers.empty` | لا يوجد عملاء. | Aucun client. | [ ] |
+| `backoffice.customers.error` | تعذر تحميل العملاء. | Impossible de charger les clients. | [ ] |
+| `backoffice.customers.errors.accountActive` | أصبح العميل يستعمل حسابه: لم يعد بالإمكان تغيير هذا الحقل هنا. | Le client utilise désormais son compte : ce champ ne peut plus être modifié ici. | [ ] |
+| `backoffice.customers.errors.busy` | الطلب قيد المعالجة. أعد المحاولة بعد لحظات. | La demande est encore en cours. Réessayez dans un instant. | [ ] |
+| `backoffice.customers.errors.closed` | هذا الحساب مغلق. | Ce compte est fermé. | [ ] |
+| `backoffice.customers.errors.emailTaken` | يوجد حساب يستعمل هذا البريد الإلكتروني. | Un compte utilise déjà cet e-mail. | [ ] |
+| `backoffice.customers.errors.forbidden` | لا يسمح دورك بهذا الإجراء. | Votre rôle n'a pas le droit d'effectuer cette action. | [ ] |
+| `backoffice.customers.errors.invalid` | المعلومات المرسلة غير صالحة. | Les informations envoyées ne sont pas valides. | [ ] |
+| `backoffice.customers.errors.noContact` | ليس لهذه الشركة أي مسؤول نشط: لا يمكن تغيير هذه الحقول. | Cette société n'a aucun administrateur actif : ces champs ne peuvent pas être modifiés. | [ ] |
+| `backoffice.customers.errors.notFound` | العميل غير موجود. حدّث الصفحة. | Client introuvable. Actualisez la page. | [ ] |
+| `backoffice.customers.errors.phoneTaken` | يوجد حساب يستعمل هذا الرقم. | Un compte utilise déjà ce numéro. | [ ] |
+| `backoffice.customers.errors.unavailable` | الخدمة لا تستجيب. أعد المحاولة. | Le service ne répond pas. Réessayez. | [ ] |
+| `backoffice.customers.form.cancel` | إلغاء | Annuler | [ ] |
+| `backoffice.customers.form.companyName` | الاسم الاجتماعي | Raison sociale | [ ] |
+| `backoffice.customers.form.contactLocked` | العميل يستعمل حسابه: هو وحده من يغيّر هذا الحقل. | Le client utilise son compte : il modifie lui-même ce champ. | [ ] |
+| `backoffice.customers.form.contactMissing` | أدخل اسم جهة الاتصال. | Indiquez le nom du contact. | [ ] |
+| `backoffice.customers.form.contactName` | اسم جهة الاتصال | Nom du contact | [ ] |
+| `backoffice.customers.form.create` | إضافة | Ajouter | [ ] |
+| `backoffice.customers.form.createTitle` | إضافة عميل | Ajouter un client | [ ] |
+| `backoffice.customers.form.edit` | تعديل | Modifier | [ ] |
+| `backoffice.customers.form.editTitle` | تعديل العميل | Modifier le client | [ ] |
+| `backoffice.customers.form.email` | البريد الإلكتروني (اختياري) | E-mail (facultatif) | [ ] |
+| `backoffice.customers.form.emailInvalid` | أدخل عنوان بريد إلكتروني صالحا. | Saisissez une adresse e-mail valide. | [ ] |
+| `backoffice.customers.form.emailLocked` | يُستعمل هذا البريد لتسجيل الدخول: العميل وحده من يغيّره. | Cet e-mail sert à la connexion : le client le modifie lui-même. | [ ] |
+| `backoffice.customers.form.hint` | لا يُرسل أي شيء إلى العميل. يفعّل حسابه بهذا الرقم: التسجيل، أو «نسيت كلمة المرور» بالنسبة إلى التاجر. يتطلب الطلب عبر الهاتف رقما مؤكدا. | Rien n'est envoyé au client. Il active son compte avec ce numéro : inscription, ou « Mot de passe oublié » pour un commerçant. Une commande par téléphone exige un numéro vérifié. | [ ] |
+| `backoffice.customers.form.kind` | نوع العميل | Type de client | [ ] |
+| `backoffice.customers.form.locale` | لغة الرسائل | Langue des messages | [ ] |
+| `backoffice.customers.form.name` | الاسم | Nom | [ ] |
+| `backoffice.customers.form.nameMissing` | أدخل الاسم. | Indiquez le nom. | [ ] |
+| `backoffice.customers.form.phone` | الهاتف | Téléphone | [ ] |
+| `backoffice.customers.form.phoneInvalid` | أدخل رقما تونسيا من 8 أرقام. | Saisissez un numéro tunisien à 8 chiffres. | [ ] |
+| `backoffice.customers.form.save` | حفظ | Enregistrer | [ ] |
+| `backoffice.customers.form.saved` | تم تحديث العميل. | Client mis à jour. | [ ] |
+| `backoffice.customers.form.sending` | جارٍ الإرسال… | Envoi… | [ ] |
+| `backoffice.customers.form.taxNumber` | المعرّف الجبائي (اختياري) | Matricule fiscal (facultatif) | [ ] |
+| `backoffice.customers.loading` | جارٍ تحميل العملاء… | Chargement des clients… | [ ] |
+| `backoffice.customers.noName` | عميل بلا اسم | Client sans nom | [ ] |
+| `backoffice.customers.open` | فتح | Ouvrir | [ ] |
+| `backoffice.customers.openOf` | فتح ملف {name} | Ouvrir la fiche de {name} | [ ] |
+| `backoffice.customers.percent` | <n>{value}%</n> | <n>{value} %</n> | [ ] |
+| `backoffice.customers.retry` | إعادة المحاولة | Réessayer | [ ] |
+| `backoffice.customers.search` | البحث عن عميل | Rechercher un client | [ ] |
+| `backoffice.customers.searchHint` | الاسم أو المعرّف الجبائي أو رقم الهاتف كاملا. | Nom, matricule fiscal ou numéro de téléphone complet. | [ ] |
+| `backoffice.customers.title` | العملاء | Clients | [ ] |
+| `backoffice.customers.types.individual` | فرد | Particulier | [ ] |
+| `backoffice.customers.types.merchant` | تاجر | Commerçant | [ ] |
+| `backoffice.customers.types.merchantContract` | تاجر، بعقد | Commerçant, contrat | [ ] |
+| `backoffice.customers.viewCount` | {label} (<n>{count}</n>) | {label} (<n>{count}</n>) | [ ] |
+| `backoffice.customers.views.all` | الكل | Tous | [ ] |
+| `backoffice.customers.views.individual` | الأفراد | Particuliers | [ ] |
+| `backoffice.customers.views.merchant` | التجار | Commerçants | [ ] |
+| `backoffice.customers.views.overdue` | لديهم مبالغ غير مدفوعة | Avec impayé | [ ] |
+| `backoffice.customers.views.to_approve` | بانتظار الموافقة | À valider | [ ] |
+| `backoffice.customers.viewsLabel` | تصفية العملاء | Filtrer les clients | [ ] |
 | `backoffice.dashboard.atRisk.assign` | تعيين سائق | Affecter un livreur | [ ] |
 | `backoffice.dashboard.atRisk.caption` | الطلبات المتأخرة أو بلا سائق | Commandes en retard ou sans livreur | [ ] |
 | `backoffice.dashboard.atRisk.code` | الرقم | Numéro | [ ] |

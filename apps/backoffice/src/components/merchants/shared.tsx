@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { isBackofficeRole, type BackofficeRole } from "@fastgo/domain";
 import { Badge, Chip, Ltr } from "@fastgo/ui";
@@ -31,7 +32,7 @@ export function ViewChips<V extends string>({
   label: string;
   views: readonly V[];
   current: V;
-  text: (view: V) => string;
+  text: (view: V) => ReactNode;
   onPick: (view: V) => void;
 }) {
   return (
