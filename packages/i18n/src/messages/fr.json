@@ -5132,7 +5132,7 @@
       },
       "unavailable": "Le service ne répond pas. Réessayez : l'action ne sera pas appliquée deux fois.",
       "outcome": {
-        "received": "Colis reçu au dépôt. S'il restait une offre de livraison sans réponse, elle est retirée et la livraison attend dans Dispatch.",
+        "received": "Colis reçu au dépôt. Vérifiez dans Dispatch qu'un livreur est prévu pour la livraison.",
         "retried": "Nouvel essai enregistré. Le colis est au dépôt.",
         "returned": "Retour enregistré. Le colis repart chez l'expéditeur.",
         "handedBack": "Remise à l'expéditeur enregistrée.",

@@ -2156,7 +2156,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.parcels.outcome.offerRemoved` | تم سحب العرض. | Offre retirée. | [ ] |
 | `backoffice.parcels.outcome.other` | لم يعد ذلك ممكنا: أعيد تحميل المعلومات. | Ce n'est plus possible : les informations ont été rechargées. | [ ] |
 | `backoffice.parcels.outcome.pickupOpen` | لم ينه السائق عملية الاستلام بعد. | Le livreur n'a pas encore terminé la collecte. | [ ] |
-| `backoffice.parcels.outcome.received` | تم استلام الطرد في المستودع. إذا بقي عرض تسليم دون رد فقد سُحب، والتسليم ينتظر في شاشة التوزيع. | Colis reçu au dépôt. S'il restait une offre de livraison sans réponse, elle est retirée et la livraison attend dans Dispatch. | [ ] |
+| `backoffice.parcels.outcome.received` | تم استلام الطرد في المستودع. تأكدوا في شاشة التوزيع من تعيين سائق للتسليم. | Colis reçu au dépôt. Vérifiez dans Dispatch qu'un livreur est prévu pour la livraison. | [ ] |
 | `backoffice.parcels.outcome.rejected` | رفض الخادم الطلب. أعيدوا تحميل الصفحة. | La demande a été refusée par le serveur. Rechargez la page. | [ ] |
 | `backoffice.parcels.outcome.retried` | سُجلت المحاولة الجديدة. الطرد في المستودع. | Nouvel essai enregistré. Le colis est au dépôt. | [ ] |
 | `backoffice.parcels.outcome.returned` | سُجل الإرجاع. الطرد في طريقه إلى المرسل. | Retour enregistré. Le colis repart chez l'expéditeur. | [ ] |

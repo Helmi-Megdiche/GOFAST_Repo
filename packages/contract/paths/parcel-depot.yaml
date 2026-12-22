@@ -3,7 +3,7 @@ post:
   summary: A picked up parcel arrives at the depot
   description: >-
     BO-08, DR10 (BOR6). `taken` to `at_depot` (regles.md, parcel states: passage through the depot or a check); an order still `picked_up` goes `in_transit`.
-    With the first parcel of the order to arrive, a delivery offer nobody accepted is withdrawn, so the order waits in the dispatch queue. A failed delivery comes back with `POST /v1/parcels/{id}/retry` or `/return`. Replay by
+    A delivery offer nobody accepted, made before any parcel of the order passed through the depot, is withdrawn, so the order waits in the dispatch queue. A failed delivery comes back with `POST /v1/parcels/{id}/retry` or `/return`. Replay by
     state: a parcel already `at_depot` answers 200 again with no new event. Refusals, with nothing written: 409 STATE_CONFLICT, reason
     `staleFrom` (the parcel is not in `from`), `notReceivable` (not a `taken` parcel) or `pickupOpen` (the driver has not finished the pickup).
   tags: [dispatch]

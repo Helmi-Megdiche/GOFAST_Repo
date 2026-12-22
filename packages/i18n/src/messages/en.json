@@ -5132,7 +5132,7 @@
       },
       "unavailable": "The service is not responding. Try again: the action will not be applied twice.",
       "outcome": {
-        "received": "Parcel received at the depot. If a delivery offer had no answer, it is withdrawn and the delivery waits in Dispatch.",
+        "received": "Parcel received at the depot. Check in Dispatch that a driver is planned for the delivery.",
         "retried": "New attempt recorded. The parcel is at the depot.",
         "returned": "Return recorded. The parcel is going back to the sender.",
         "handedBack": "Hand-back to the sender recorded.",

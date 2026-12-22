@@ -137,6 +137,14 @@ async function offered(n = 1, o: Parameters<Env["delivery"]>[1] = {}) {
   const d = await env.driver();
   return { d, ...(await env.delivery(d.id, { n, ...o })) };
 }
+/** A new offer of the delivery, made now. */
+const offerAgain = async (order: string, driver: string) =>
+  (
+    await env.one(
+      "insert into core.missions (order_id, driver_id, kind, status, offered_at) values ($1, $2, 'delivery', 'proposed', $3) returning id",
+      [order, driver, env.iso()],
+    )
+  ).id as string;
 /** A delivery the driver failed: the parcels are `delivery_failed` (attempt 1), through the real routes. */
 async function failed(n = 1, o: { merchant?: boolean } = {}) {
   const d = await env.driver();
@@ -218,14 +226,51 @@ describe("BO-08 DR10 the arrival at the depot (POST /v1/parcels/{id}/depot)", ()
   it("BO-08 DR10 the second parcel to arrive keeps an offer made after the first one", async () => {
     const { d, order, parcels } = await offered(2);
     ok(await receive(parcels[0]!));
-    const again = (
-      await env.one(
-        "insert into core.missions (order_id, driver_id, kind, status, offered_at) values ($1, $2, 'delivery', 'proposed', $3) returning id",
-        [order, d.id, env.iso()],
-      )
-    ).id as string;
+    const again = await offerAgain(order, d.id);
     ok(await receive(parcels[1]!));
     expect(await mission(again)).toEqual({ status: "proposed", end_reason: null });
+  });
+
+  it("BO-08 DR10 the same when the first one left the depot again (sent back) before the second arrives", async () => {
+    const { d, order, parcels } = await offered(2);
+    ok(await receive(parcels[0]!));
+    ok(
+      await send("POST", await env.staff("agent"), `/v1/parcels/${parcels[0]}/return`, {
+        from: "at_depot",
+        reason: "Demande de l'expéditeur",
+      }),
+    );
+    const again = await offerAgain(order, d.id);
+    ok(await receive(parcels[1]!));
+    expect(await mission(again)).toEqual({ status: "proposed", end_reason: null });
+  });
+
+  it("BO-08 DR10 an offer older than a lost parcel found again is withdrawn when the other arrives", async () => {
+    const { mission: m, parcels } = await offered(2);
+    env.clock.now += 60_000;
+    const lost = ok(
+      await send("POST", await env.staff("agent"), `/v1/parcels/${parcels[0]}/loss-declarations`, {
+        from: "taken",
+        reason: "Introuvable",
+      }),
+      201,
+    ).json() as Item;
+    ok(
+      await send(
+        "POST",
+        await env.staff("operations"),
+        `/v1/loss-declarations/${lost.id}/validate`,
+        { from: "taken" },
+      ),
+    );
+    ok(
+      await send("POST", await env.staff("agent"), `/v1/parcels/${parcels[0]}/found`, {
+        from: "lost",
+      }),
+    );
+    expect((await mission(m)).status).toBe("proposed");
+    ok(await receive(parcels[1]!));
+    expect(await mission(m)).toEqual({ status: "finished", end_reason: "withdrawn" });
   });
 
   it("BO-08 RV-25 a replay answers 200 with no new event; a stale from, another state and an open pickup are refused and write nothing", async () => {

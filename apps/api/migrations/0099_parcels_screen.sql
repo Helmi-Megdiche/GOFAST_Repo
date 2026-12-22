@@ -316,10 +316,14 @@ begin
   end if;
   -- BOR6: the parcel passes through the depot, so a delivery offer nobody accepted is withdrawn and the order waits for a new one. The order
   -- is locked, as accept_mission and refuse_mission lock it first: the driver's answer and this exclude each other.
-  -- Only the first parcel to arrive does it: an offer made after that already counts on the depot.
-  if p_from = 'taken' and not exists (select 1 from core.parcels p where p.order_id = v_order and p.id <> p_parcel and p.status = 'at_depot') then
+  -- An offer made once a parcel of the order had already passed through the depot is that new offer: it stays.
+  if p_from = 'taken' then
     select m.id into v_offer from core.missions m
-     where m.order_id = v_order and m.kind = 'delivery' and m.status = 'proposed' and m.end_reason is null for update;
+     where m.order_id = v_order and m.kind = 'delivery' and m.status = 'proposed' and m.end_reason is null
+       and not exists (select 1 from core.status_events e
+                        where e.order_id = v_order and e.subject_type = 'parcel' and e.subject_id <> p_parcel and e.to_status = 'at_depot'
+                          and e.occurred_at <= m.offered_at)
+       for update;
     if found then
       update core.missions set status = 'finished', end_reason = 'withdrawn', finished_at = v_at where id = v_offer;
       insert into core.status_events (order_id, subject_type, subject_id, from_status, to_status, actor_id, occurred_at)
