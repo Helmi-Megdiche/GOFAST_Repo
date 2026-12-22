@@ -1,0 +1,191 @@
+import { sql } from "drizzle-orm";
+import type { Db, Tx } from "../db/index.ts";
+import { pgCode, pgHint } from "../db/retry.ts";
+import { ApiError } from "../http/errors.ts";
+import type { Actor } from "../http/session.ts";
+import { nameCursorOf } from "../merchants/name-cursor.ts";
+import { definerErrorOf } from "../orders/orders.repo.ts";
+import { PROVISIONAL } from "../provisional.ts";
+import type {
+  CustomerRecordNew,
+  CustomerRecordOut,
+  CustomerRecordPageOut,
+  CustomerRecordUpdateIn,
+  RecordListQuery,
+  RecordsPort,
+} from "./records.service.ts";
+
+type Raw = Record<string, unknown>;
+type Finance = NonNullable<CustomerRecordOut["finance"]>;
+
+/** The `detail` of a database error, on the error or on the driver error under Drizzle's. */
+const pgDetail = (error: unknown): string | undefined => {
+  const e = error as { detail?: string; cause?: { detail?: string; constraint?: string } };
+  return e.cause?.detail ?? e.detail;
+};
+
+/** What the definers of 0094 raise, as the API's own error (the contract's table). */
+export const recordErrorOf = (error: unknown): ApiError | undefined => {
+  const code = pgCode(error);
+  if (code === "55000")
+    return new ApiError("STATE_CONFLICT", [
+      { name: pgDetail(error) ?? "id", reason: pgHint(error) ?? "stale" },
+    ]);
+  const field = pgDetail(error);
+  if (code === "22023" && field)
+    return new ApiError("VALIDATION_FAILED", [{ name: field, reason: "invalid" }]);
+  if (code === "23505") {
+    const constraint = (error as { cause?: { constraint?: string } }).cause?.constraint;
+    if (constraint === "accounts_phone_e164_key")
+      return new ApiError("RULE_REFUSED", [{ name: "phone", reason: "phoneTaken" }]);
+    if (constraint === "accounts_email_key")
+      return new ApiError("RULE_REFUSED", [{ name: "email", reason: "emailTaken" }]);
+  }
+  return definerErrorOf(error);
+};
+
+const money = (v: unknown): number | null => (v == null ? null : Number(v));
+
+const finance = (r: Raw): Finance | null =>
+  r.credit_state == null
+    ? null
+    : {
+        has_contract: r.has_contract as boolean,
+        contract_to_approve: r.contract_to_approve as boolean,
+        outstanding_millimes: money(r.outstanding_millimes),
+        credit_limit_millimes: money(r.credit_limit_millimes),
+        credit_state: r.credit_state as Finance["credit_state"],
+      };
+
+const summary = (r: Raw) => ({
+  id: r.id as string,
+  kind: r.kind as CustomerRecordOut["kind"],
+  name: r.name as string | null,
+  status: r.status as CustomerRecordOut["status"],
+  orders_30d: r.orders_30d as number,
+  returned_30d: r.returned_30d as number,
+  finance: finance(r),
+});
+
+/** `core.customer_records`, every argument in its place. */
+const records = async (
+  tx: Tx,
+  q: Partial<RecordListQuery> & { id?: string; limit: number; at: Date },
+): Promise<Raw[]> =>
+  (
+    await tx.execute(
+      sql`select * from core.customer_records(${q.id ?? null}::uuid, ${q.view ?? null}, ${q.search?.name ?? null},
+            ${q.search?.taxNumber ?? null}, ${q.search?.phone ?? null}, ${q.after?.[0] ?? null}, ${q.after?.[1] ?? null}::uuid,
+            ${q.limit}::integer, ${q.at.toISOString()}::timestamptz, ${PROVISIONAL.customerNearLimitPercent}::integer)`,
+    )
+  ).rows as Raw[];
+
+/** One record with its person, its people and its addresses; the two lists are read under the actor (RLS). */
+async function read(tx: Tx, id: string, at: Date): Promise<CustomerRecordOut | null> {
+  const found = (await records(tx, { id, limit: 1, at }))[0];
+  if (!found) return null;
+  const merchant = found.kind === "merchant";
+  const person = (await tx.execute(sql`select * from core.customer_person(${id}::uuid)`))
+    .rows[0] as Raw | undefined;
+  const contacts = merchant
+    ? ((
+        await tx.execute(
+          sql`select a.id as account_id, a.full_name as name, a.phone_e164 as phone, a.email, m.role
+                from core.company_members m join core.accounts a on a.id = m.account_id
+               where m.company_id = ${id}::uuid and m.removed_at is null and a.status = 'active'
+               order by m.created_at, m.account_id`,
+        )
+      ).rows as CustomerRecordOut["contacts"])
+    : [];
+  const owner = merchant ? sql`a.owner_company_id` : sql`a.owner_account_id`;
+  // The rule of GET /v1/me/addresses (me.repo.ts), but the pickup points, which the contract lists.
+  const addresses = (
+    await tx.execute(
+      sql`select a.id, coalesce(a.label, '') as label, a.line as text, a.landmark, a.is_pickup_point from core.addresses a
+           where ${owner} = ${id}::uuid and a.archived_at is null
+             and not exists (select 1 from core.recipients rr where rr.address_id = a.id)
+             and not exists (select 1 from core.companies c where c.billing_address_id = a.id)
+           order by coalesce(a.label, ''), a.id`,
+    )
+  ).rows as CustomerRecordOut["addresses"];
+  return {
+    ...summary(found),
+    created_at: new Date(found.created_at as string).toISOString(),
+    tax_number: found.tax_number as string | null,
+    revenue_30d_millimes: money(found.revenue_30d_millimes),
+    phone: (person?.phone as string | null) ?? null,
+    phone_verified: (person?.phone_verified as boolean) ?? false,
+    email: (person?.email as string | null) ?? null,
+    contact_locked: (person?.contact_locked as boolean) ?? false,
+    email_locked: (person?.email_locked as boolean) ?? false,
+    contacts,
+    addresses,
+  };
+}
+
+export class RecordsRepo implements RecordsPort {
+  constructor(private readonly db: Db) {}
+
+  private async run<T>(actor: Actor, fn: (tx: Tx) => Promise<T>): Promise<T> {
+    try {
+      return await this.db.withActor(actor, fn);
+    } catch (error) {
+      throw recordErrorOf(error) ?? error;
+    }
+  }
+
+  list(actor: Actor, q: RecordListQuery): Promise<CustomerRecordPageOut> {
+    return this.run(actor, async (tx) => {
+      const found = await records(tx, { ...q, limit: q.limit + 1 });
+      const items = found.slice(0, q.limit).map(summary);
+      const last = items[items.length - 1];
+      // The counts are on the first page only; no row for a role that reads no money.
+      const counts = q.after
+        ? undefined
+        : (
+            await tx.execute(
+              sql`select overdue, to_approve from core.customer_record_counts(${q.at.toISOString()}::timestamptz)`,
+            )
+          ).rows[0];
+      return {
+        items,
+        counts: (counts as CustomerRecordPageOut["counts"] | undefined) ?? null,
+        next_cursor: found.length > q.limit && last ? nameCursorOf(last.name ?? "", last.id) : null,
+      };
+    });
+  }
+
+  get(actor: Actor, id: string, at: Date): Promise<CustomerRecordOut | null> {
+    return this.run(actor, (tx) => read(tx, id, at));
+  }
+
+  create(actor: Actor, body: CustomerRecordNew, at: Date): Promise<CustomerRecordOut> {
+    return this.run(actor, async (tx) => {
+      const r = await tx.execute(
+        sql`select core.create_customer(${body.kind}, ${body.name}, ${body.contact_name}, ${body.phone}, ${body.email},
+              ${body.tax_number}, ${body.locale}, ${at.toISOString()}::timestamptz) as id`,
+      );
+      return (await read(tx, (r.rows[0] as { id: string }).id, at))!;
+    });
+  }
+
+  update(
+    actor: Actor,
+    id: string,
+    body: CustomerRecordUpdateIn,
+    at: Date,
+  ): Promise<CustomerRecordOut> {
+    return this.run(actor, async (tx) => {
+      await tx.execute(
+        sql`select core.update_customer(${id}::uuid,
+              ${body.name !== undefined}::boolean, ${body.name ?? null},
+              ${body.contact_name !== undefined}::boolean, ${body.contact_name ?? null},
+              ${body.tax_number !== undefined}::boolean, ${body.tax_number ?? null},
+              ${body.phone !== undefined}::boolean, ${body.phone ?? null},
+              ${body.email !== undefined}::boolean, ${body.email ?? null},
+              ${at.toISOString()}::timestamptz)`,
+      );
+      return (await read(tx, id, at))!;
+    });
+  }
+}

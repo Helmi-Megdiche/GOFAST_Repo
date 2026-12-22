@@ -113,6 +113,11 @@ export const PROVISIONAL = {
   recipientLinkDays: 30,
   /** ADM7 (DR35), PROVISIONAL (team choice): the longest period the audit filters are computed over, in days, like the accounting export. */
   auditFiltersMaxDays: 366,
+  /**
+   * BOR7 (BO-10, A10 "Proche du plafond"), PROVISIONAL (team choice, the cahier gives no value): a company is near its limit from this
+   * percentage of it. The value is in the contract of `CustomerCreditState`.
+   */
+  customerNearLimitPercent: 80,
   /** Session cookie name. */
   cookieName: "session",
 } as const;

@@ -152,6 +152,10 @@ function staffConditions(f: NonNullable<ListQuery["staff"]>): SQL[] {
     conds.push(
       sql`exists (select 1 from core.missions m where m.order_id = o.id and m.driver_id = ${f.driverId}::uuid and ${ACTIVE_MISSION})`,
     );
+  if (f.customerRecordId)
+    conds.push(
+      sql`(o.owner_account_id = ${f.customerRecordId}::uuid or o.owner_company_id = ${f.customerRecordId}::uuid)`,
+    );
   // "Sans livreur": a confirmed order with no active pickup mission. A mission still `proposed` is active.
   if (f.unassigned === true)
     conds.push(

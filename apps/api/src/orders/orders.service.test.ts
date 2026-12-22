@@ -1551,6 +1551,7 @@ describe("BO-03 DR04 GH-221: listOrders staff filters", () => {
     ["service", { service: ["express"] }],
     ["zone", { zone: "11111111-1111-4111-8111-111111111111" }],
     ["driver_id", { driver_id: "11111111-1111-4111-8111-111111111111" }],
+    ["customer_record_id", { customer_record_id: "11111111-1111-4111-8111-111111111111" }],
     ["unassigned", { unassigned: true }],
     ["unassigned", { unassigned: false }],
     ["late", { late: true }],
@@ -1592,6 +1593,7 @@ describe("BO-03 DR04 GH-221: listOrders staff filters", () => {
       service: ["express"],
       zone: "z1",
       driver_id: "d1",
+      customer_record_id: "c1",
       unassigned: true,
       late: true,
     });
@@ -1601,6 +1603,7 @@ describe("BO-03 DR04 GH-221: listOrders staff filters", () => {
       service: ["express"],
       zone: "z1",
       driverId: "d1",
+      customerRecordId: "c1",
       unassigned: true,
       late: true,
     });

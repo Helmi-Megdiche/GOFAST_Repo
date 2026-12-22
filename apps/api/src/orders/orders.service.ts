@@ -293,6 +293,8 @@ export type StaffFilters = {
   service?: string[];
   zone?: string;
   driverId?: string;
+  /** BOR7 (DR03): the company or the private customer that owns the orders. */
+  customerRecordId?: string;
   unassigned?: boolean;
   late?: boolean;
   at: Date;
@@ -315,6 +317,7 @@ export type ListInput = Omit<ListQuery, "staff"> & {
   service?: string[];
   zone?: string;
   driver_id?: string;
+  customer_record_id?: string;
   unassigned?: boolean;
   late?: boolean;
 };
@@ -931,8 +934,25 @@ export class OrdersService {
   // ---- GET /v1/orders, GET /v1/orders/{id} ------------------------------------------------------------------
 
   async list(actor: Actor, input: ListInput): Promise<OrderListOut> {
-    const { q: text, service, zone, driver_id: driverId, unassigned, late, ...rest } = input;
-    const sent = staffOnlyFields({ q: text, service, zone, driver_id: driverId, unassigned, late });
+    const {
+      q: text,
+      service,
+      zone,
+      driver_id: driverId,
+      customer_record_id: customerRecordId,
+      unassigned,
+      late,
+      ...rest
+    } = input;
+    const sent = staffOnlyFields({
+      q: text,
+      service,
+      zone,
+      driver_id: driverId,
+      customer_record_id: customerRecordId,
+      unassigned,
+      late,
+    });
     // BO-03, DR04: the staff filters are for staff. A customer or a merchant who sends one is refused, `false` included.
     if (!isStaffRole(actor.role) && sent.length > 0)
       throw new ApiError(
@@ -947,7 +967,16 @@ export class OrdersService {
       const search = text === undefined ? undefined : parseSearch(text);
       // Nothing can answer this `q` (1 or 2 characters, no tracking prefix): an empty page, as the contract says, not a 400.
       if (search && isEmptySearch(search)) return { items: [], next_cursor: null };
-      q.staff = { search, service, zone, driverId, unassigned, late, at: this.now() };
+      q.staff = {
+        search,
+        service,
+        zone,
+        driverId,
+        customerRecordId,
+        unassigned,
+        late,
+        at: this.now(),
+      };
     }
     // RV-22: a date the database cannot read (year 0000) is a 400 here, not a 500 from the cast.
     const bad = (["from", "to"] as const).filter(

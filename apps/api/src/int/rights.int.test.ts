@@ -509,6 +509,17 @@ const ACCOUNT_WRITER: Record<string, Rights> = {
   "core.return_charges": {
     c: { SELECT: ["account_id", "amount_millimes", "parcel_id", "settled_at"] },
   },
+  // BOR7 (0094, DR13): the staff writers of a customer, and their audit lines.
+  "core.companies": {
+    c: {
+      SELECT: ["id", "legal_name", "status", "tax_number"],
+      INSERT: ["id", "legal_name", "tax_number"],
+      UPDATE: ["legal_name", "tax_number", "updated_at"],
+    },
+  },
+  "gestion.audit_events": {
+    c: { INSERT: ["action", "actor_id", "actor_role", "details", "entity", "entity_id"] },
+  },
   // INV3 (0067): the readers of the balance also read the invoices (R605: the fee part of an invoice's amount due), as themselves.
   "gestion.invoices": { c: { SELECT: ["company_id", "customer_id", "due_millimes", "id"] } },
   "gestion.invoice_lines": { c: { SELECT: ["invoice_id", "kind", "net_millimes", "parcel_id"] } },
@@ -1280,12 +1291,22 @@ const SETTING_COLUMNS = [
 ].sort();
 const INVOICE_WRITER: Record<string, Rights> = {
   // INV3: the caller's stored role (RV-19), its row locked FOR SHARE (UPDATE on one harmless column, the policy's CHECK is false)
-  "core.accounts": { c: { SELECT: ["full_name", "id", "role", "status"], UPDATE: ["updated_at"] } },
+  // BOR7 (0094): the customer records read the kind, the date and the phone (the search).
+  "core.accounts": {
+    c: {
+      SELECT: ["created_at", "full_name", "id", "kind", "phone_e164", "role", "status"],
+      UPDATE: ["updated_at"],
+    },
+  },
   "core.addresses": { c: { SELECT: ["id", "line"] } },
   "core.companies": {
-    c: { SELECT: ["billing_address_id", "id", "legal_name", "status", "tax_number"] },
+    c: {
+      SELECT: ["billing_address_id", "created_at", "id", "legal_name", "status", "tax_number"],
+    },
   },
-  "core.company_members": { c: { SELECT: ["account_id", "company_id", "created_at"] } },
+  "core.company_members": {
+    c: { SELECT: ["account_id", "company_id", "created_at", "removed_at"] },
+  },
   // ADM2 (0083): the price grid definers insert, approve by column (the guard allows that one step) and read the rows, zones and services.
   "core.price_lists": {
     t: ["INSERT", "SELECT"],
@@ -1336,7 +1357,9 @@ const INVOICE_WRITER: Record<string, Rights> = {
   "core.mission_failures": { c: { SELECT: ["id", "occurred_at", "parcel_id", "reason_code"] } },
   // MER4 (0075): a payout takes the delivered parcels and writes their barcode on its statement.
   "core.parcels": { c: { SELECT: ["barcode", "id", "order_id", "position", "status"] } },
-  "core.return_charges": { c: { SELECT: ["amount_millimes", "order_id", "parcel_id"] } },
+  "core.return_charges": {
+    c: { SELECT: ["account_id", "amount_millimes", "order_id", "parcel_id", "settled_at"] }, // BOR7: the return balance
+  },
   // BOR3 (0091): the claim a credit note compensates.
   "core.tickets": {
     c: { SELECT: ["category", "first_closed_at", "id", "order_id", "ref", "status"] },

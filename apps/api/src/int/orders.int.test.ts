@@ -325,6 +325,7 @@ describe("definer functions", () => {
       "create_claim_staff", // BO-12 (0088)
       "create_contact_request",
       "create_contract", // MER1 (0068)
+      "create_customer", // BOR7 (0094): owned by fastgo_account_writer, called by the app
       "create_google_account",
       "create_mission_photo", // GH-230 (0036): the failure photo definers, owned by fastgo_driver_writer
       "create_price_list", // ADM2 (0083)
@@ -332,6 +333,9 @@ describe("definer functions", () => {
       "create_ticket_template", // BO-12 (0088)
       "create_zone", // ADM6 (0084): the zones admin, owned by fastgo_order_writer
       "credit_balance", // MER3 (0074): the outstanding balance of a company
+      "customer_person", // BOR7 (0094): owned by fastgo_account_writer
+      "customer_record_counts", // BOR7 (0094): the customer records, owned by fastgo_invoice_writer
+      "customer_records",
       "dashboard", // GH-26 (0038): the staff dashboard, owned by fastgo_order_writer
       "declare_loss",
       "delivery_code_targets",
@@ -461,6 +465,7 @@ describe("definer functions", () => {
       "tracking",
       "unassign_mission",
       "update_claim_staff", // BO-12 (0088)
+      "update_customer", // BOR7 (0094)
       "update_staff_user", // ADM5 (0089): owned by fastgo_staff_auth, called by the app
       "update_ticket_template", // BO-12 (0088)
       "update_zone", // ADM6 (0084)
@@ -583,6 +588,8 @@ describe("definer functions", () => {
           "contract_actor",
           "create_contract",
           "credit_balance",
+          "customer_record_counts", // BOR7 (0094)
+          "customer_records",
         ].includes(f.proname)
       ) {
         expect(f, f.proname).toMatchObject({
@@ -608,6 +615,9 @@ describe("definer functions", () => {
           "set_member_role",
           "team_actor",
           "team_members",
+          "create_customer", // BOR7 (0094)
+          "customer_person",
+          "update_customer",
         ].includes(f.proname)
       ) {
         expect(f, f.proname).toMatchObject({
