@@ -4629,7 +4629,12 @@ describe("BOR7 BO-10: the customer records (DR12, DR13)", () => {
   });
 
   it("DR13: Opérations, Agent and Admin create and change, and no route deletes", () => {
-    for (const id of ["createCustomerRecord", "updateCustomerRecord"])
+    for (const id of [
+      "createCustomerRecord",
+      "updateCustomerRecord",
+      "suspendCustomerRecord",
+      "reopenCustomerRecord",
+    ])
       expect([...(op(id)["x-roles"] as string[])].sort(), id).toEqual(
         ["agent", "operations", "admin"].sort(),
       );
@@ -4642,8 +4647,27 @@ describe("BOR7 BO-10: the customer records (DR12, DR13)", () => {
       "createCustomerRecord",
       "getCustomerRecord",
       "listCustomerRecords",
+      "reopenCustomerRecord",
+      "suspendCustomerRecord",
       "updateCustomerRecord",
     ]);
+  });
+
+  it("BO-10 R805: a suspension and a reopening need a reason; the record tells the suspension", () => {
+    expect(valid("CustomerSuspensionReason", {})).toBe(false);
+    expect(valid("CustomerSuspensionReason", { reason: "" })).toBe(false);
+    expect(valid("CustomerSuspensionReason", { reason: "Chèque impayé" })).toBe(true);
+    expect(valid("CustomerSuspensionReason", { reason: "x".repeat(501) })).toBe(false);
+    expect(nullable("CustomerRecord", "suspension")).toBe(true);
+    expect(schemas.CustomerRecord?.required).toContain("suspension");
+    expect(schemas.CustomerRecordSummary?.required).toContain("suspended");
+    for (const [id, reason] of [
+      ["suspendCustomerRecord", "alreadySuspended"],
+      ["reopenCustomerRecord", "notSuspended"],
+      ["createOrder", "accountSuspended"],
+      ["createOrderImport", "accountSuspended"],
+    ] as const)
+      expect(String(op(id).description), id).toContain(reason);
   });
 
   it("DR02 DR14: the money parts can be null, for the roles that may not see them", () => {

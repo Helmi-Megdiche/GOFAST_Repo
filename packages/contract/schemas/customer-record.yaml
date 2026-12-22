@@ -42,7 +42,7 @@ CustomerFinance:
     credit_state: { $ref: "#/CustomerCreditState" }
 CustomerRecordSummary:
   type: object
-  required: [id, kind, name, status, orders_30d, returned_30d, finance]
+  required: [id, kind, name, status, suspended, orders_30d, returned_30d, finance]
   additionalProperties: false
   properties:
     id:
@@ -53,6 +53,9 @@ CustomerRecordSummary:
       type: [string, "null"]
       description: Null when the customer gave none.
     status: { $ref: "#/CustomerRecordStatus" }
+    suspended:
+      type: boolean
+      description: Staff suspended this customer, who cannot place an order (`suspendCustomerRecord`).
     orders_30d:
       type: integer
       minimum: 0
@@ -121,6 +124,7 @@ CustomerRecord:
     - kind
     - name
     - status
+    - suspension
     - created_at
     - phone
     - phone_verified
@@ -140,6 +144,11 @@ CustomerRecord:
     kind: { $ref: "#/CustomerRecordKind" }
     name: { type: [string, "null"] }
     status: { $ref: "#/CustomerRecordStatus" }
+    suspension:
+      description: Null unless the customer is suspended. `status` stays `active` meanwhile.
+      oneOf:
+        - $ref: "#/CustomerSuspension"
+        - type: "null"
     created_at:
       $ref: "common.yaml#/UtcTimestamp"
       description: A11 "client depuis".
@@ -185,6 +194,22 @@ CustomerRecord:
       type: array
       description: By label, then id.
       items: { $ref: "#/CustomerAddress" }
+CustomerSuspension:
+  type: object
+  required: [reason, suspended_at]
+  additionalProperties: false
+  properties:
+    reason:
+      type: string
+      description: The reason the staff member wrote. For staff only, the customer is never told it.
+    suspended_at: { $ref: "common.yaml#/UtcTimestamp" }
+CustomerSuspensionReason:
+  type: object
+  description: Why a customer is suspended or reopened. Trimmed; only spaces is 400 `invalid`.
+  required: [reason]
+  additionalProperties: false
+  properties:
+    reason: { type: string, minLength: 1, maxLength: 500 }
 CustomerRecordCreate:
   type: object
   required: [kind, name, phone]
