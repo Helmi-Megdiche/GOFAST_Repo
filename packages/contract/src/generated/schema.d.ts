@@ -64,6 +64,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/audit-events/filters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List what the audit log can be filtered by
+         * @description ADM7 (DR35, screen A32, filters "Utilisateur" and "Type"). The staff accounts, drivers included (`kind` staff today), that did something in the period, by name then id, a null name last, and the codes of the actions and of the kinds of item found there, each one once, in alphabetical order. Customers and merchants are not listed; `actor_id` of `listAuditEvents` still accepts them. Management reads the log but not the accounts (DR33), so the names come from here. The period is at most 366 days: a longer one is a 400 (`tooLong` on `to`). The cahier names no route for it: the route is an addition and its roles are the row DR35.
+         */
+        get: operations["listAuditFilters"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/audit-events/integrity": {
         parameters: {
             query?: never;
@@ -2655,7 +2675,7 @@ export interface paths {
         put?: never;
         /**
          * Create a staff account and invite the person
-         * @description ADM5 (DR33). Admin only. The account has no password: an e-mail with a single-use link goes to the person, who chooses a password and links an authenticator app (`openStaffInvitation`, `acceptStaffInvitation`). The link lasts 72 hours (PROVISIONAL, team value). DR34, CC3: a role that carries an accounting right is asked by an admin and approved by management. PROVISIONAL (team choice): these roles are `accountant` and `management`. The account is then `awaiting_approval`, no e-mail leaves, and `pending_role_change` holds the request until `approveRoleChange`. First setup only: while no `management` account is `active` or `invited`, nobody can approve, so an admin gives the role `management` (and no other) to one person without approval; the audit log marks it `first_setup`. Every step is written in the audit log (R805). Refusals, with nothing written: 422 RULE_REFUSED with the field `email` and the reason `emailTaken` when any account has that e-mail (R101), which also stops a call sent twice; 429 after 20 calls by one admin in a rolling hour (PROVISIONAL). 409 only when the database is busy.
+         * @description ADM5 (DR33). Admin only. The account has no password: an e-mail with a single-use link goes to the person, who chooses a password and links an authenticator app (`openStaffInvitation`, `acceptStaffInvitation`). The link lasts 72 hours (PROVISIONAL, team value). DR34, CC3: a role that carries an accounting right is asked by an admin and approved by management. These roles are `accountant` and `management` (Helmi, 22 Dec 2026). The account is then `awaiting_approval`, no e-mail leaves, and `pending_role_change` holds the request until `approveRoleChange`. First setup only: while no `management` account is `active` or `invited`, nobody can approve, so an admin gives the role `management` (and no other) to one person without approval; the audit log marks it `first_setup`. Every step is written in the audit log (R805). Refusals, with nothing written: 422 RULE_REFUSED with the field `email` and the reason `emailTaken` when any account has that e-mail (R101), which also stops a call sent twice; 429 after 20 calls by one admin in a rolling hour (PROVISIONAL). 409 only when the database is busy.
          */
         post: operations["createStaffUser"];
         delete?: never;
@@ -2902,6 +2922,11 @@ export interface components {
             status: components["schemas"]["OrderStatus"];
             tracking_number: components["schemas"]["TrackingNumber"];
         };
+        AuditActor: {
+            id: components["schemas"]["ResourceId"];
+            /** @description The name of the account today, kept when the access is taken away. Null only once the identity is erased (R105). */
+            name: string | null;
+        };
         AuditEvent: {
             /** @description Code of the action. New codes may appear. */
             action: string;
@@ -2933,6 +2958,13 @@ export interface components {
             items: components["schemas"]["AuditEvent"][];
             /** @description Pass it as `cursor` for the next page. Null on the last page. */
             next_cursor: string | null;
+        };
+        AuditFilters: {
+            /** @description Codes for `action` of `listAuditEvents`. New codes may appear. */
+            actions: string[];
+            actors: components["schemas"]["AuditActor"][];
+            /** @description Codes for `entity` of `listAuditEvents`. New codes may appear. */
+            entities: string[];
         };
         AuditHead: {
             /** @description SHA-256 of this link, which covers every link before it. */
@@ -5538,6 +5570,8 @@ export interface components {
              * @description The management account that approved, never the one that asked (CC3). Null unless `approved`.
              */
             approved_by: string | null;
+            /** @description The name of that account today. Null unless `approved`, or once the identity is erased (R105). */
+            approved_by_name?: string | null;
             id: components["schemas"]["ResourceId"];
             /** @description True when the approval also gives access to a new or a disabled account, so the approver sees it. Always true with a null `role_before`. */
             opens_account: boolean;
@@ -5545,6 +5579,8 @@ export interface components {
             requested_at: string;
             /** @description The admin account that asked (DR34). */
             requested_by: components["schemas"]["ResourceId"];
+            /** @description The name of that account today, so the approver sees who asks; kept when the access is taken away. Null only once the identity is erased (R105). */
+            requested_by_name?: string | null;
             role_after: components["schemas"]["StaffRole"];
             /** @description The role held when the change was asked for. Null for a new or a disabled account, which holds no right. */
             role_before: components["schemas"]["StaffRole"] | null;
@@ -6627,6 +6663,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AuditEventList"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listAuditFilters: {
+        parameters: {
+            query: {
+                /** @description First day to look at (Africa/Tunis), included. */
+                from: string;
+                /** @description Last day to look at (Africa/Tunis), included. Before `from` is a 400 (`invalid` on `to`). */
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The choices. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditFilters"];
                 };
             };
             400: components["responses"]["ValidationFailed"];
