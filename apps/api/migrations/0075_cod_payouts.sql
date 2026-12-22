@@ -1,4 +1,4 @@
--- MER4 (PRO-04, FIN-08, R707, R708, D10, EX11, DR30; numbered 0074: main's highest is 0073, MER5's order imports): the weekly COD payouts of a merchant.
+-- MER4 (PRO-04, FIN-08, R707, R708, D10, EX11, DR30; numbered 0075: main's highest is 0074, MER3's credit balance): the weekly COD payouts of a merchant.
 --
 -- * FIN-08: on or after the Tuesday `payout_on`, the accountant prepares one payout per company: every delivered parcel of its orders whose COD
 --   the driver collected and whose cash session the cashier counted before `payout_on` 00:00 Africa/Tunis, and that is on no payout yet. A parcel

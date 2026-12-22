@@ -149,7 +149,7 @@ const CONTRACTS = new Set([
 const IMPORTS = new Set(["createOrderImport", "getOrderImport"]);
 
 /**
- * MER4 (FIN-08, EX11, DR30): the weekly COD payouts. The contract roles say who may call; the check is the RLS of 0074 (a merchant sees its own
+ * MER4 (FIN-08, EX11, DR30): the weekly COD payouts. The contract roles say who may call; the check is the RLS of 0075 (a merchant sees its own
  * company's) and, to prepare or transfer, the definers, which read the stored accountant.
  */
 const COD_PAYOUTS = new Set([

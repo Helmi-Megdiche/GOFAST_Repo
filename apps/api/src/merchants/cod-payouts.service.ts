@@ -4,7 +4,7 @@ import { ApiError } from "../http/errors.ts";
 import type { Actor } from "../http/session.ts";
 
 // MER4 (PRO-04, FIN-08, R707, R708, D10, EX11, DR30): the weekly COD payouts. The accountant prepares one per company and Tuesday, then records
-// the transfer. What needs the rows (the parcels, the overdue invoices, the state) is the definers' of migration 0074, under their locks; this class
+// the transfer. What needs the rows (the parcels, the overdue invoices, the state) is the definers' of migration 0075, under their locks; this class
 // refuses what the input alone decides (RV-22). The clock is the API's (RV-08): it gives "today" in Africa/Tunis and the instant of each step.
 
 export type CodPayoutOut = components["schemas"]["CodPayoutDetail"];

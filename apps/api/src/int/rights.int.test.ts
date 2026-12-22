@@ -247,7 +247,7 @@ const EXPECTED: Record<string, Expect> = {
   // MER2 (0072): the monthly drafts, the same: read under RLS (the finance staff), written by the definers of fastgo_invoice_writer.
   "gestion.invoice_drafts": { app: ["SELECT"], ro: "none", rls: true },
   "gestion.invoice_draft_lines": { app: ["SELECT"], ro: "none", rls: true },
-  // MER4 (0074): the COD payouts, the same: read under RLS (a merchant its company's, the four DR30 roles all), written by the definers of
+  // MER4 (0075): the COD payouts, the same: read under RLS (a merchant its company's, the four DR30 roles all), written by the definers of
   // fastgo_invoice_writer.
   "gestion.cod_payouts": { app: ["SELECT"], ro: "none", rls: true },
   "gestion.cod_payout_lines": { app: ["SELECT"], ro: "none", rls: true },
@@ -1110,7 +1110,7 @@ const INVOICE_WRITER: Record<string, Rights> = {
       ],
     },
   },
-  // MER4 (0074): a payout takes the delivered parcels and writes their barcode on its statement.
+  // MER4 (0075): a payout takes the delivered parcels and writes their barcode on its statement.
   "core.parcels": { c: { SELECT: ["barcode", "id", "order_id", "position", "status"] } },
   "core.return_charges": { c: { SELECT: ["amount_millimes", "order_id", "parcel_id"] } },
   // INV2 (0065): the credit notes. The three definers insert, and move a credit note along by column (the guard trigger allows only the two steps).
@@ -1136,7 +1136,7 @@ const INVOICE_WRITER: Record<string, Rights> = {
   "gestion.refunds": { t: ["INSERT", "SELECT"] },
   // INV5 (0071): the proofs are written by attach_payment_proof and read by payment_proof_file and payment_json; append-only.
   "gestion.payment_proofs": { t: ["INSERT", "SELECT"] },
-  // MER4 (0074): the payouts and their statement, inserted; only the transfer columns of a payout ever move.
+  // MER4 (0075): the payouts and their statement, inserted; only the transfer columns of a payout ever move.
   "gestion.cod_payouts": {
     t: ["INSERT", "SELECT"],
     c: {
