@@ -7,6 +7,7 @@ import {
   fetchOpenDrafts,
   isMonthOver,
   issueDrafts,
+  issueSeenDraft,
   type DraftStep,
   type InvoiceDraft,
 } from "./invoice-drafts";
@@ -174,5 +175,60 @@ describe("FIN-02 every open draft", () => {
     const cut = client([{ status: 200, items: [draft("a")], next: "1" }, { status: 500 }]);
     expect(await fetchOpenDrafts(cut.api)).toBeNull();
     expect(await fetchOpenDrafts(client([{ status: 401 }]).api)).toBe("unauthorized");
+  });
+});
+
+describe("FIN-02 R602 a draft is issued only as it was shown", () => {
+  const seen = {
+    id: "d1",
+    status: "open",
+    period: "2026-11",
+    order_count: 1,
+    net_millimes: 9500,
+    vat_millimes: null,
+    stamp_millimes: null,
+    total_millimes: 9500,
+    updated_at: "2026-11-15T10:00:00Z",
+  } as InvoiceDraft;
+  const run = async (now: object | null, status = 200) => {
+    let posts = 0;
+    const client = {
+      GET: () =>
+        Promise.resolve({ data: now ?? undefined, response: new Response(null, { status }) }),
+      POST: () => {
+        posts += 1;
+        return Promise.resolve({
+          data: { id: "i1" },
+          response: new Response(null, { status: 200 }),
+        });
+      },
+    } as unknown as ApiClient;
+    return { answer: await issueSeenDraft(client, seen, "k"), posts };
+  };
+  it("unchanged, or issued meanwhile (a replay by key): the API is asked", async () => {
+    expect(await run(seen)).toMatchObject({ answer: { status: "ok" }, posts: 1 });
+    expect(
+      (await run({ ...seen, status: "issued", updated_at: "2026-12-01T10:00:00Z" })).posts,
+    ).toBe(1);
+  });
+  it.each([
+    { order_count: 2 },
+    { net_millimes: 1 },
+    { vat_millimes: 1 },
+    { stamp_millimes: 1 },
+    { total_millimes: 1 },
+    { updated_at: "2026-11-30T22:59:00Z" },
+  ])("changed %j: refused, nothing sent", async (change) => {
+    expect(await run({ ...seen, ...change })).toEqual({
+      answer: { status: "refused", refusal: "changed" },
+      posts: 0,
+    });
+  });
+  it("a draft that cannot be read is not issued", async () => {
+    expect(await run(null, 503)).toEqual({ answer: { status: "unavailable" }, posts: 0 });
+    expect(await run(null, 404)).toEqual({
+      answer: { status: "refused", refusal: "notFound" },
+      posts: 0,
+    });
   });
 });

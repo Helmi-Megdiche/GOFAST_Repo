@@ -91,6 +91,11 @@ export function IssueMonth({ onDone }: { onDone: () => void }) {
         ...result,
         issued: [...(before?.issued ?? []), ...result.issued],
         skipped: [...(before?.skipped ?? []), ...result.skipped],
+        // The changed ones were not retried: they stay in the report.
+        failed: [
+          ...(before?.failed.filter((f) => f.refusal === "changed") ?? []),
+          ...result.failed,
+        ],
       },
     });
     counted.reload();

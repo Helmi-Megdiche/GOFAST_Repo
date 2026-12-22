@@ -214,13 +214,18 @@ test("FIN-02 R602: a draft that gained a line since it was read is not issued; t
   await page.getByRole("button", { name: "Émettre la facture" }).click();
   await expect(dialog).toContainText("1 446,000 TND");
 
-  // The same from "issue all": the others go through, the changed one waits for a new look and is not offered to retry.
+  // The same from "issue all": the others go through (one on a retry), the changed one stays in the report and is not retried.
   await page.goto("/fr/factures");
   await issueAll(page).click();
   await expect(dialog.getByRole("listitem")).toHaveCount(3);
   api.grow(RIM, 1_000);
+  api.state.fault.set(NOUR, "noContract");
   await dialog.getByRole("button", { name: "Émettre", exact: true }).click();
+  await expect(dialog).toContainText("Émises : 1");
+  await expect(dialog).toContainText("En échec : 2");
+  await dialog.getByRole("button", { name: "Réessayer les échecs" }).click();
   await expect(dialog).toContainText("Émises : 2");
+  await expect(dialog).toContainText("En échec : 1");
   await expect(dialog.getByRole("listitem")).toContainText("Maison Rim");
   await expect(dialog).toContainText("Le brouillon a changé");
   await expect(dialog.getByRole("button", { name: "Réessayer les échecs" })).toHaveCount(0);
