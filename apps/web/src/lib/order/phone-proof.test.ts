@@ -50,6 +50,7 @@ const me = (userId: string) => ({
   role: null,
   contract: null,
   phone_verified: true,
+  email_verified: false,
   name: "Amel Test",
   phone: "+21620123456",
   email: null,

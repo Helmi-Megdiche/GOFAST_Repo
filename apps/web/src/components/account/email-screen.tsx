@@ -5,11 +5,13 @@ import { useTranslations } from "next-intl";
 import { Alert, Button, Card, Field, Input, Ltr } from "@fastgo/ui";
 import { CodeVerification } from "@/components/auth/code-verification";
 import { Link } from "@/i18n/navigation";
-import { attachEmail, getProfile } from "@/lib/data/profile";
+import { profilePort } from "@/lib/data";
+import type { AuthPort } from "@/lib/data/ports";
 import type { Session } from "@/lib/data/session";
 import { useErrorMessage } from "@/lib/forms/use-error-message";
 import { maskEmail } from "@fastgo/domain";
 import { useLoader } from "./use-loader";
+import { useSignInRedirect } from "./use-sign-in-redirect";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -22,7 +24,10 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export function EmailScreen() {
   const t = useTranslations("emailScreen");
   const { state, reload } = useLoader(
-    (session) => getProfile(session).then((profile) => ({ session, profile })),
+    (session) =>
+      profilePort()
+        .get(session)
+        .then((profile) => ({ session, profile })),
     "email",
   );
   if (state.status === "loading") {
@@ -44,25 +49,60 @@ export function EmailScreen() {
       </Alert>
     );
   }
-  return <Steps session={state.data.session} current={state.data.profile.email} />;
+  const { session, profile } = state.data;
+  return (
+    <Steps
+      session={session}
+      current={profile.email}
+      unverified={profile.email && !profile.emailVerified ? profile.email : ""}
+    />
+  );
 }
 
-type Outcome = "done" | "taken" | "notVerified" | "network" | null;
+type Outcome = "done" | "taken" | null;
 
-function Steps({ session, current }: { session: Session; current: string | null }) {
+function Steps({
+  session,
+  current,
+  unverified,
+}: {
+  session: Session;
+  current: string | null;
+  /** The e-mail of the account that was never checked: offered in the field. */
+  unverified: string;
+}) {
   const t = useTranslations("emailScreen");
   const message = useErrorMessage();
-  const [email, setEmail] = useState("");
+  const port = profilePort();
+  const toSignIn = useSignInRedirect();
+  const [email, setEmail] = useState(unverified);
   const [error, setError] = useState<string | undefined>();
   // The address a code was sent to; null while the person is still typing it.
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [outcome, setOutcome] = useState<Outcome>(null);
   const input = useRef<HTMLInputElement>(null);
   const result = useRef<HTMLDivElement>(null);
+  // Set by the check of the right code, read just after it by onVerified.
+  const taken = useRef(false);
 
   useEffect(() => {
     if (outcome) result.current?.focus();
   }, [outcome]);
+
+  // A 401 leaves for sign-in, as everywhere in the client space; anything else can be retried.
+  const unavailable = (e: unknown) => {
+    toSignIn(e);
+    return { status: "unavailable" } as const;
+  };
+  // The port behind the one code form (CodeVerification), which speaks of a target and a purpose.
+  const codes: Pick<AuthPort, "sendCode" | "verifyCode"> = {
+    sendCode: (address) => port.sendEmailCode(session, address).catch(unavailable),
+    verifyCode: async (address, _purpose, code) => {
+      const checked = await port.confirmEmail(session, address, code).catch(unavailable);
+      taken.current = checked.status === "emailTaken";
+      return checked.status === "emailTaken" ? { status: "ok" } : checked;
+    },
+  };
 
   function onSubmit(event: FormEvent) {
     event.preventDefault();
@@ -90,35 +130,21 @@ function Steps({ session, current }: { session: Session; current: string | null 
   if (sentTo) {
     return (
       <Card className="flex max-w-md flex-col gap-4">
-        {outcome ? (
+        {outcome === "taken" ? (
           <div ref={result} tabIndex={-1} className="outline-none">
-            <Alert tone="error">
-              {outcome === "taken"
-                ? t("taken")
-                : outcome === "notVerified"
-                  ? t("notVerified")
-                  : t("network")}
-            </Alert>
+            <Alert tone="error">{t("taken")}</Alert>
           </div>
-        ) : null}
-        {outcome !== "taken" ? (
+        ) : (
           <CodeVerification
             key={sentTo}
             target={{ channel: "email", value: sentTo }}
             maskedTarget={maskEmail(sentTo)}
             purpose="emailConfirm"
-            onVerified={async () => {
-              try {
-                const attached = await attachEmail(session, sentTo);
-                if (attached.status === "attached") setOutcome("done");
-                else if (attached.status === "emailTaken") setOutcome("taken");
-                else setOutcome("notVerified");
-              } catch {
-                setOutcome("network");
-              }
-            }}
+            // The e-mail port has one purpose: the value here is not read.
+            auth={{ port: codes, purpose: "order" }}
+            onVerified={async () => setOutcome(taken.current ? "taken" : "done")}
           />
-        ) : null}
+        )}
         <Button
           variant="ghost"
           className="self-start"

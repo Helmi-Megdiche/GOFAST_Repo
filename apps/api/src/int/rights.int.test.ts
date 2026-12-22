@@ -44,15 +44,8 @@ const EXPECTED: Record<string, Expect> = {
   "core.accounts": {
     app: [],
     appCols: {
-      UPDATE: [
-        "email",
-        "full_name",
-        "locale",
-        "notify_email",
-        "notify_offers",
-        "notify_sms",
-        "updated_at",
-      ],
+      // 0103 (#213): no `email`; only definers write it, after a proof or at sign-up.
+      UPDATE: ["full_name", "locale", "notify_email", "notify_offers", "notify_sms", "updated_at"],
     },
     ro: "no-hash",
     rls: true,
@@ -503,6 +496,7 @@ const ACCOUNT_WRITER: Record<string, Rights> = {
     c: {
       SELECT: [
         "email",
+        "email_verified_at", // 0103 (#213): release_unproved_email and set_verified_email
         "full_name",
         "google_sub",
         "id",
@@ -521,6 +515,7 @@ const ACCOUNT_WRITER: Record<string, Rights> = {
       UPDATE: [
         "closed_at",
         "email",
+        "email_verified_at",
         "full_name",
         "google_sub",
         "locale",

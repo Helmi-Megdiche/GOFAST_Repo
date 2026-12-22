@@ -138,8 +138,12 @@ async function verifiedCheck(phone: string, purpose: "signUp" | "googlePhone"): 
   return ok.json().phone_check_id as string;
 }
 
-/** An account made by the phone sign-up, with an e-mail (the R103 join case). */
-async function phoneAccount(email: string, kind: "customer" | "merchant" = "customer") {
+/** An account made by the phone sign-up, with a proved e-mail (the R103 join case); `proved: false` leaves it only typed (#213). */
+async function phoneAccount(
+  email: string,
+  kind: "customer" | "merchant" = "customer",
+  proved = true,
+) {
   const phone = nextPhone();
   const check = await verifiedCheck(phone, "signUp");
   const r = await call("POST", "/v1/accounts", {
@@ -155,7 +159,11 @@ async function phoneAccount(email: string, kind: "customer" | "merchant" = "cust
     },
   });
   expect(r.statusCode).toBe(201);
-  return { id: r.json().account_id as string, phone };
+  const id = r.json().account_id as string;
+  // account_id of a merchant is its company: the person is user_id
+  if (proved)
+    await q("update core.accounts set email_verified_at = now() where id = $1", [r.json().user_id]);
+  return { id, phone };
 }
 
 const google = (body: Record<string, unknown>, headers: Record<string, string> = {}) =>
@@ -665,5 +673,54 @@ describe("GH-212 R103: refusals", () => {
     expect(again.statusCode).toBe(201);
     expect(cookieOf(again)).not.toBe(first);
     expect(await new SessionStore(redis).get(first)).toBeNull();
+  });
+});
+
+describe("#213 T07 R103: an e-mail nobody proved neither blocks a Google sign-up nor joins", () => {
+  const proofOf = async (id: string) =>
+    (await q("select email, email_verified_at, google_sub from core.accounts where id = $1", [id]))
+      .rows[0];
+
+  it("a new account and a claimed light account both take the typed e-mail, which is then proved; no code, no SMS", async () => {
+    for (const light of [false, true]) {
+      freshIp();
+      const email = `typed-${nextSub()}@example.tn`;
+      const holder = await phoneAccount(email.toUpperCase(), "customer", false);
+      const phone = nextPhone();
+      const lightId = light ? await lightAccount(phone) : null;
+      const check = await verifiedCheck(phone, "googlePhone");
+      const sub = nextSub();
+      const credential = await idToken({ sub, email });
+      const outbox = (await q("select count(*)::int as n from core.outbox")).rows[0].n;
+      const before = await google({ credential });
+      expect(before.json().error.fields).toEqual([
+        { name: "phone_check_id", reason: "phoneRequired" },
+      ]);
+      expect((await q("select count(*)::int as n from core.outbox")).rows[0].n).toBe(outbox);
+      const ok = await google({ credential, phone, phone_check_id: check, terms_accepted: true });
+      expect([ok.statusCode, ok.json().email, ok.json().email_verified]).toEqual([
+        201,
+        email,
+        true,
+      ]);
+      if (lightId) expect(ok.json().account_id).toBe(lightId);
+      expect(ok.json().account_id).not.toBe(holder.id);
+      expect(await proofOf(holder.id)).toEqual({
+        email: null,
+        email_verified_at: null,
+        google_sub: null,
+      });
+      expect((await accounts(email)).length).toBe(1);
+    }
+  });
+
+  it("the database refuses to join a typed e-mail (core.link_google)", async () => {
+    freshIp();
+    const email = `nojoin-${nextSub()}@example.tn`;
+    const acc = await phoneAccount(email, "customer", false);
+    await expect(
+      q("select core.link_google($1, $2, $3, $4, now())", [acc.id, acc.phone, nextSub(), email]),
+    ).rejects.toMatchObject({ code: "23514" });
+    expect((await proofOf(acc.id)).google_sub).toBeNull();
   });
 });

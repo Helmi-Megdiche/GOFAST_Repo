@@ -143,6 +143,7 @@ async function fakeApi(page: Page, opts: { role?: "admin" | "user"; points?: Row
           role: state.role,
           contract: "validated",
           phone_verified: true,
+          email_verified: false,
           name: "Boutique Test",
           phone: "+21620000011",
           email: null,

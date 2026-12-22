@@ -13,20 +13,12 @@ import { unlinkGoogle } from "@/lib/data/profile";
 import type { Session } from "@/lib/data/session";
 import { useErrorMessage } from "@/lib/forms/use-error-message";
 import { formatPhone } from "@fastgo/domain";
-import { AuthRequiredError, NetworkError } from "@/lib/api/errors";
-import { signInUrl } from "@/lib/api/unauthorized";
+import { NetworkError } from "@/lib/api/errors";
 import { CloseAccountDialog } from "./close-account-dialog";
 import { useLoader } from "./use-loader";
+import { useSignInRedirect } from "./use-sign-in-redirect";
 
-/** A 401 on a write: the session is gone, sign in again and come back here (S2). True when it redirected. */
-function useSignInRedirect() {
-  const locale = useLocale();
-  return (error: unknown): boolean => {
-    if (!(error instanceof AuthRequiredError)) return false;
-    window.location.assign(signInUrl(locale, window.location.pathname));
-    return true;
-  };
-}
+const EMAIL_LINK = "w-fit text-sm font-semibold text-orange-dark underline";
 
 /** C09 (ESP-02): details, notifications, Google, language and closing the account. */
 export function ProfileView() {
@@ -189,20 +181,35 @@ function InfoCard({ port, session, profile, onChange, onSaved, onFailed }: CardP
         ) : null}
         <div className="flex flex-col gap-1.5">
           <p className="text-xs font-medium text-ink">{t("email")}</p>
-          <p className="text-sm">
+          <p className="break-all text-sm">
             {profile.email ? (
               <Ltr>{profile.email}</Ltr>
             ) : (
               <span className="text-muted">{t("noEmail")}</span>
             )}
           </p>
+          {profile.email ? (
+            <div>
+              {profile.emailVerified ? (
+                <Badge tone="success" icon="check">
+                  {t("emailVerified")}
+                </Badge>
+              ) : (
+                <Badge tone="warning">{t("emailUnverified")}</Badge>
+              )}
+            </div>
+          ) : null}
           {port.emailAvailable ? (
-            <Link
-              href="/compte/email"
-              className="w-fit text-sm font-semibold text-orange-dark underline"
-            >
-              {profile.email ? t("changeEmail") : t("addEmail")}
-            </Link>
+            <div className="flex flex-wrap gap-x-4 gap-y-2">
+              {profile.email && !profile.emailVerified ? (
+                <Link href="/compte/email" className={EMAIL_LINK}>
+                  {t("verifyEmail")}
+                </Link>
+              ) : null}
+              <Link href="/compte/email" className={EMAIL_LINK}>
+                {profile.email ? t("changeEmail") : t("addEmail")}
+              </Link>
+            </div>
           ) : null}
         </div>
         <Button type="submit" variant="secondary" className="self-start">

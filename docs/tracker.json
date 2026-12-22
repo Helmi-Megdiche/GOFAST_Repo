@@ -103,9 +103,9 @@
    "name": "Proof of delivery visible to the sender"
   },
   "ESP-01": {
-   "state": "partial",
+   "state": "done",
    "name": "Sign-up, sign-in, forgotten password",
-   "note": "Adding an e-mail to an account needs a route (#125)"
+   "note": "The e-mail of an account is added or changed with a code; the e-mail sender is a fake until a provider is chosen"
   },
   "ESP-02": {
    "state": "done",
@@ -1057,8 +1057,8 @@
    "id": "CLX3",
    "group": "clientextras",
    "title": "Add or change an e-mail, checked by a code",
-   "state": "todo",
-   "prs": []
+   "state": "done",
+   "prs": [459]
   },
   {
    "id": "CLX4",

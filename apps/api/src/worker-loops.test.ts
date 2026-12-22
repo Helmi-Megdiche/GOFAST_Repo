@@ -6,7 +6,10 @@ import { startWorkerLoops } from "./worker-loops.ts";
 // #139: a worker pass stopped by a database limit leaves one line (job and code); any other failure leaves none,
 // because its message could hold a phone.
 describe("#139: worker passes and the database limits", () => {
-  const passWith = async (code: string, job: "sms" | "cash" | "offers" | "audit" = "sms") => {
+  const passWith = async (
+    code: string,
+    job: "sms" | "cash" | "offers" | "audit" | "email_code" = "sms",
+  ) => {
     const failing = {
       withWorker: () =>
         Promise.reject(
@@ -21,7 +24,7 @@ describe("#139: worker passes and the database limits", () => {
       { sender: { send: vi.fn() } as never, mailer: { send: vi.fn() } },
       {
         smsMs: job === "sms" ? 5 : 1_000_000,
-        emailMs: 1_000_000,
+        emailMs: job === "email_code" ? 5 : 1_000_000,
         quotesMs: 1_000_000,
         idempotencyMs: 1_000_000,
         cashMs: job === "cash" ? 5 : 1_000_000,
@@ -74,6 +77,16 @@ describe("#139: worker passes and the database limits", () => {
       event: "worker_db_limit",
       job: "offers",
       code: "57014",
+    });
+  });
+
+  it("#213 the e-mail codes are a loop named `email_code`: a database limit leaves one line with that job", async () => {
+    const lines = await passWith("55P03", "email_code");
+    expect(lines.length).toBeGreaterThan(0);
+    expect(JSON.parse(lines[0]!)).toEqual({
+      event: "worker_db_limit",
+      job: "email_code",
+      code: "55P03",
     });
   });
 

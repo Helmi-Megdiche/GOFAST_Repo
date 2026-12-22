@@ -1138,7 +1138,8 @@
       "accountExists": {
         "title": "This number already has an account.",
         "text": "Sign in to finish the order. Your draft is kept.",
-        "signIn": "Sign in"
+        "signIn": "Sign in",
+        "googleText": "Sign in with your password, then verify your e-mail in your profile. You can use Google after that."
       }
     },
     "confirmation": {
@@ -1252,7 +1253,8 @@
         "sent": "New code sent.",
         "noCode": "No code in progress. Ask for a code.",
         "invalidTarget": "Invalid number.",
-        "incomplete": "Enter all {length} digits."
+        "incomplete": "Enter all {length} digits.",
+        "invalidEmail": "Invalid e-mail address."
       },
       "missing": {
         "title": "No verification in progress.",
@@ -1820,7 +1822,10 @@
       "noEmail": "No e-mail",
       "addEmail": "Add an e-mail",
       "changeEmail": "Change the e-mail",
-      "save": "Save"
+      "save": "Save",
+      "emailVerified": "Verified",
+      "emailUnverified": "Not verified",
+      "verifyEmail": "Verify this address"
     },
     "notifications": {
       "title": "Notifications",
@@ -1879,7 +1884,6 @@
     "back": "Back to my profile",
     "done": "Your e-mail is confirmed and added to your account.",
     "taken": "This e-mail address is already used by another account. Use another address.",
-    "notVerified": "The code is no longer valid. Ask for a new one.",
     "network": "The operation failed. Try again.",
     "loading": "Loading…"
   },
@@ -1935,6 +1939,10 @@
     "staffInvitation": {
       "subject": "GOFAST: activate your staff account",
       "text": "A GOFAST staff account has been created for you.\n\nChoose your password and link your authenticator app:\n{link}\n\nThis link is valid for {hours} hours and works only once.\n\nGOFAST"
+    },
+    "emailCode": {
+      "subject": "GOFAST: your confirmation code",
+      "text": "Your code is {code}. It is valid for {minutes} minutes.\n\nEnter it on the GOFAST website to confirm this e-mail address.\n\nIf you did not ask for this, ignore this message.\n\nGOFAST"
     }
   },
   "backoffice": {
@@ -4167,7 +4175,9 @@
         "customer_suspended": "Customer suspended",
         "customer_reopened": "Customer reopened",
         "pickupFeeDecided": "Travel fee decided",
-        "parcelWeighed": "Parcel weighed"
+        "parcelWeighed": "Parcel weighed",
+        "account_email_verified": "Account e-mail verified",
+        "account_email_released": "Unverified e-mail removed from the account"
       },
       "entities": {
         "account": "Account",

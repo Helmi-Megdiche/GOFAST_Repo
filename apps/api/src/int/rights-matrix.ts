@@ -571,6 +571,9 @@ export const NO_ROW: Record<string, string> = {
   acceptStaffInvitation:
     'ADM5 (T60): the invited person, no session, the token is the proof; `staff-users.int.test.ts` "T60 ..."',
   updateMe: "own profile of a customer",
+  createMyEmailCheck:
+    "own e-mail of a customer (#213); account-email.int.test.ts covers the roles (staff, driver, no session)",
+  setMyEmail: "own e-mail of a customer (#213); account-email.int.test.ts covers the roles",
   findCustomer:
     "BO-04 customer lookup by phone (staff read, GH-221); the roles are in the contract, the matrix row follows with the staff screens",
   closeMe: "own account closing of a customer (R105)",

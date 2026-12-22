@@ -291,6 +291,7 @@ describe("definer functions", () => {
       "accept_staff_invitation", // ADM5 (0089): owned by fastgo_staff_auth, called by the app
       "account_credit_check", // MER3 (0074): R211, the credit stop of the order path, owned by fastgo_invoice_writer
       "account_for_login",
+      "account_is_active", // 0103 (#213): the worker asks before it sends an e-mail code, owned by fastgo_account_writer
       "accounts_release_claims", // BOR3 (0091), #420: a trigger
       "address_book_backfill",
       "approve_contract", // MER1 (0068): R104, the contract definers, owned by fastgo_invoice_writer, called by the app
@@ -447,6 +448,7 @@ describe("definer functions", () => {
       "record_positions", // GH-293 (0046): owned by fastgo_driver_writer, called by the app
       "refuse_mission",
       "rehash_password",
+      "release_unproved_email", // 0103 (#213): internal, owned by fastgo_account_writer, called by definers only
       "remove_driver_device",
       "remove_member",
       "reopen_claim",
@@ -461,6 +463,7 @@ describe("definer functions", () => {
       "set_driver_duty",
       "set_member_role",
       "set_password",
+      "set_verified_email", // 0103 (#213): owned by fastgo_account_writer, called by the app
       "sms_slot_payload", // GH-38 SUI-03 (0057): the sender's SMS, read by the worker
       "sms_tracking_payload",
       "sms_weight_payload",
@@ -623,6 +626,20 @@ describe("definer functions", () => {
           app: f.proname !== "contract_actor",
           ro: false,
           worker: false,
+        });
+        expect(f.cfg, f.proname).toContain("search_path=pg_catalog, core");
+        continue;
+      }
+      // 0103 (#213): the e-mail definers belong to fastgo_account_writer. The app sets a proved e-mail; only fastgo_public_reader's definers
+      // release a typed one (no login may); the worker asks whether an account is still active.
+      if (
+        ["account_is_active", "release_unproved_email", "set_verified_email"].includes(f.proname)
+      ) {
+        expect(f, f.proname).toMatchObject({
+          owner: "fastgo_account_writer",
+          app: f.proname === "set_verified_email",
+          ro: false,
+          worker: f.proname === "account_is_active",
         });
         expect(f.cfg, f.proname).toContain("search_path=pg_catalog, core");
         continue;

@@ -1,4 +1,4 @@
-import { CODE_RESEND_DELAY_MS, maskPhone, normalizePhone } from "@fastgo/domain";
+import { maskPhone, normalizePhone } from "@fastgo/domain";
 import type { components } from "@fastgo/contract";
 import type { Locale } from "@fastgo/i18n";
 import type {
@@ -14,7 +14,8 @@ import type {
 } from "../data/ports";
 import { adoptSession, clearSessionCopy, getSession, signOut, type Session } from "../data/session";
 import type { createApiClient } from "./client";
-import { NetworkError, asErrorBody } from "./errors";
+import { NetworkError } from "./errors";
+import { codeRefusal, firstField, waitAfter } from "./code-answers";
 
 type Me = components["schemas"]["Me"];
 type Client = ReturnType<typeof createApiClient>;
@@ -33,11 +34,6 @@ function toSession(me: Me): Session | null {
   };
 }
 
-/** The first field error of an answer: the reason the client maps to its own text. */
-function firstField(value: unknown) {
-  return asErrorBody(value)?.error.fields?.[0] ?? null;
-}
-
 /**
  * The api adapter of the auth domain. The cookie is the authority; the localStorage copy is only
  * for display and is kept in step from Me. Instance state: the proofs of resets that ended
@@ -53,12 +49,7 @@ export function createApiAuth(
   const unavailable = { status: "unavailable" } as const;
   const maybeDone = new Set<string>();
 
-  /** 429: one wait. Retry-After in seconds; missing or unreadable gives the resend delay (RV-07). */
-  const wait = (response: Response) => {
-    const seconds = Number(response.headers.get("retry-after"));
-    const ms = Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : CODE_RESEND_DELAY_MS;
-    return { status: "wait", retryAt: new Date(now() + ms).toISOString() } as const;
-  };
+  const wait = (response: Response) => waitAfter(response, now);
 
   /** A cut or a timeout is "unavailable", never a result. */
   const guard = async <T>(run: () => Promise<T>): Promise<T | typeof unavailable> => {
@@ -157,19 +148,7 @@ export function createApiAuth(
         if (response.status === 200 && data) {
           return { status: "ok", checkId: data.phone_check_id } as const;
         }
-        if (response.status === 429) {
-          const { retryAt } = wait(response);
-          return { status: "locked", retryAt } as const;
-        }
-        if (response.status === 422) {
-          const field = firstField(error);
-          if (field?.reason === "wrong") {
-            return { status: "wrong", attemptsLeft: field.details?.attempts_left ?? 0 } as const;
-          }
-          if (field?.reason === "expired") return { status: "expired" } as const;
-          if (field?.reason === "noCode") return { status: "noCode" } as const;
-        }
-        return unavailable;
+        return codeRefusal(response, error, now) ?? unavailable;
       }),
 
     signUp: async (input, checkId): Promise<SignUpResult> => {

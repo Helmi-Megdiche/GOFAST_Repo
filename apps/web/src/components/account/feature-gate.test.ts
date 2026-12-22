@@ -3,7 +3,7 @@ import { profilePort } from "@/lib/data";
 import { featureAvailable, type AccountFeature } from "./feature-available";
 
 /** Screens with no API route yet. The address book left this list in 20-e, the claims in ESP-06 (GH-33, /v1/tickets). */
-const HIDDEN: AccountFeature[] = ["email", "invoices"];
+const HIDDEN: AccountFeature[] = ["invoices"];
 const FEATURES: AccountFeature[] = [...HIDDEN, "addressBook", "claims"];
 
 /** GH-20 (20-d, RV-28): with `account` on, a screen without an API route is hidden, not filled with mock data. */
@@ -15,7 +15,7 @@ describe("feature gate", () => {
     },
   );
 
-  it.each(["addressBook", "claims"] as const)(
+  it.each(["email", "addressBook", "claims"] as const)(
     "%s is on the api adapter (it has its routes)",
     (f) => {
       expect(featureAvailable(profilePort("auth,orders,pricing,account", "fr"), f)).toBe(true);

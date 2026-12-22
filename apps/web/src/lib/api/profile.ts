@@ -1,8 +1,15 @@
 import type { Locale } from "@fastgo/i18n";
 import type { components } from "@fastgo/contract";
 import { clearSessionCopy, getSession, signOut, type Session } from "../data/session";
-import type { CloseOutcome, PortProfile, ProfilePort, ProfileWrite } from "../data/ports";
+import type {
+  CloseOutcome,
+  EmailConfirmResult,
+  PortProfile,
+  ProfilePort,
+  ProfileWrite,
+} from "../data/ports";
 import type { createApiClient } from "./client";
+import { codeRefusal, firstField, waitAfter } from "./code-answers";
 import { AuthRequiredError, NetworkError, ServerError, asErrorBody, traceIdOf } from "./errors";
 
 type Client = ReturnType<typeof createApiClient>;
@@ -17,6 +24,7 @@ const profileOf = (me: Me): PortProfile => ({
   locale: me.locale as Locale,
   notifications: me.notifications,
   phoneVerified: me.phone_verified,
+  emailVerified: me.email_verified,
 });
 
 /** 401: the session is gone. Every other refusal has no message of its own; only the trace id is kept. */
@@ -68,11 +76,27 @@ async function afterUnknownAnswer(client: Client, original: Error): Promise<Clos
   return { status: "unknown" };
 }
 
-export function createApiProfile(client: Client): ProfilePort {
+/**
+ * The PUT was sent but its answer is lost: the code is used once, so ask GET /v1/me whether the
+ * address is on the account, verified.
+ */
+async function emailAfterLostAnswer(client: Client, email: string): Promise<EmailConfirmResult> {
+  try {
+    const { data } = await client.GET("/v1/me");
+    if (data?.email_verified && data.email?.toLowerCase() === email.toLowerCase()) {
+      return { status: "ok" };
+    }
+  } catch {
+    // The check failed too: nothing is known.
+  }
+  return { status: "unavailable" };
+}
+
+export function createApiProfile(client: Client, now: () => number = Date.now): ProfilePort {
   return {
     kind: "api",
     // No API route yet, or no web adapter yet: hidden, with a notice (the `account` switch plan).
-    emailAvailable: false,
+    emailAvailable: true,
     googleAvailable: false,
     closeAvailable: true,
     addressBookAvailable: true,
@@ -96,6 +120,37 @@ export function createApiProfile(client: Client): ProfilePort {
         if (fields.some((f) => f.name === "name")) return { status: "invalidName" };
       }
       return fail(response.status, error);
+    },
+
+    async sendEmailCode(_session, email) {
+      try {
+        const { data, response } = await client.POST("/v1/me/email-checks", { body: { email } });
+        if (response.status === 202 && data) {
+          return { status: "sent", expiresAt: data.expires_at, resendAt: data.resend_at };
+        }
+        if (response.status === 400) return { status: "invalidTarget" };
+        if (response.status === 429) return waitAfter(response, now);
+        if (response.status === 401) throw new AuthRequiredError();
+        return { status: "unavailable" };
+      } catch (e) {
+        if (e instanceof NetworkError) return { status: "unavailable" };
+        throw e;
+      }
+    },
+
+    async confirmEmail(_session, email, code) {
+      try {
+        const { error, response } = await client.PUT("/v1/me/email", { body: { email, code } });
+        if (response.ok) return { status: "ok" };
+        if (response.status === 401) throw new AuthRequiredError();
+        if (response.status === 422 && firstField(error)?.reason === "emailTaken") {
+          return { status: "emailTaken" };
+        }
+        return codeRefusal(response, error, now) ?? { status: "unavailable" };
+      } catch (e) {
+        if (e instanceof NetworkError) return emailAfterLostAnswer(client, email);
+        throw e;
+      }
     },
 
     setNotifications: (_session, prefs) =>
