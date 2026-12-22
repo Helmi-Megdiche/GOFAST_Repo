@@ -5,6 +5,8 @@ import { ApiError } from "../http/errors.ts";
 import type { Actor } from "../http/session.ts";
 import type { EditPricing, Settings } from "../pricing/pricing.service.ts";
 import {
+  type CreditRefusal,
+  type EditCredit,
   type EditPlan,
   type EditStored,
   type OrderEditIn,
@@ -61,6 +63,7 @@ function build(
     total?: number;
     resolve?: "outOfZone" | "addressUnconfirmed" | { zoneId: string; pinned: boolean };
     settings?: Settings;
+    credit?: CreditRefusal;
   } = {},
 ) {
   let written: EditPlan["write"] | undefined;
@@ -75,14 +78,15 @@ function build(
     priceAt,
     resolveAddress,
   };
+  const credit = vi.fn(async () => opts.credit ?? null);
   const port = {
     edit: vi.fn(
       async (
         _actor: Actor,
         _id: string,
-        decide: (s: EditStored, p: EditPricing) => Promise<EditPlan>,
+        decide: (s: EditStored, p: EditPricing, c: EditCredit) => Promise<EditPlan>,
       ) => {
-        const plan = await decide(opts.stored ?? stored(), pricing);
+        const plan = await decide(opts.stored ?? stored(), pricing, credit);
         written = plan.write;
         return plan.result;
       },
@@ -96,7 +100,7 @@ function build(
     limiter: {} as never,
     now: () => NOW,
   });
-  return { service, port, priceAt, resolveAddress, written: () => written };
+  return { service, port, priceAt, resolveAddress, credit, written: () => written };
 }
 
 const edit = (b: Partial<OrderEditIn>): OrderEditIn => ({ accepted_total_millimes: null, ...b });
@@ -410,6 +414,38 @@ describe("DR06 editOrder: apply and refusals", () => {
     expect(
       await fields(over.service.edit(staff, "o1", edit({ parcel: { fragile: true } }))),
     ).toEqual([{ name: "accepted_total_millimes", reason: "codAboveCeiling" }]);
+  });
+
+  it("R211: an order on account whose total rises asks credit for the increase alone, and gives its refusal, shown or accepted", async () => {
+    const s = stored({ company: true, paymentMode: "account" });
+    const change = { parcel: { fragile: true } };
+    for (const reason of ["contractRequired", "invoiceOverdue", "creditLimitExceeded"] as const)
+      for (const total of [null, 7000]) {
+        const no = build({ stored: s, total: 7000, credit: reason });
+        expect(
+          await fields(
+            no.service.edit(staff, "o1", { ...change, accepted_total_millimes: total } as never),
+          ),
+        ).toEqual([{ name: "accepted_total_millimes", reason }]);
+        expect(no.credit).toHaveBeenCalledWith(1000, NOW);
+        expect(no.written()).toBeUndefined();
+      }
+  });
+
+  it("R211: no credit is asked for a total that does not rise, a change with no price input, or another payment", async () => {
+    const s = stored({ company: true, paymentMode: "account" });
+    for (const [opts, change] of [
+      [{ stored: s, total: 6000 }, { parcel: { fragile: true } }],
+      [{ stored: s, total: 5000 }, { parcel: { fragile: true } }],
+      [{ stored: s }, { sender: { name: "Autre" } }],
+      [{ stored: stored(), total: 7000 }, { parcel: { fragile: true } }],
+    ] as const) {
+      const ok = build({ ...opts, credit: "creditLimitExceeded" });
+      await expect(ok.service.edit(staff, "o1", edit(change as never))).resolves.toMatchObject({
+        applied: false,
+      });
+      expect(ok.credit).not.toHaveBeenCalled();
+    }
   });
 
   it("tooHeavy on parcel.parcels.<i>.weight_g, as the quote", async () => {

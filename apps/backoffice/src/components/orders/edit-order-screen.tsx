@@ -29,6 +29,8 @@ import {
   type EditForm,
   type EditRefusals,
   type OrderEditResult,
+  TOTAL_REFUSALS,
+  type TotalRefusal,
 } from "@/lib/edit-order";
 import { fetchOrder, type OrderDetail } from "@/lib/orders";
 import { fetchCatalog, slotOptions, zoneOptions } from "@/lib/phone-order";
@@ -115,7 +117,7 @@ type Alerted =
   | "notEditable"
   | "missionOpen"
   | "quoteChanged"
-  | "codAboveCeiling"
+  | TotalRefusal
   | "invalid"
   | "rejected"
   | "unavailable";
@@ -239,7 +241,7 @@ function EditFormScreen({ order, catalog }: { order: OrderDetail; catalog: Catal
           const { status, quote, form: other, ...onFields } = answer.problems;
           if (status) return setAlerted(status === "missionOpen" ? "missionOpen" : "notEditable");
           if (quote)
-            return setAlerted(quote === "codAboveCeiling" ? "codAboveCeiling" : "quoteChanged");
+            return setAlerted(TOTAL_REFUSALS.find((reason) => reason === quote) ?? "quoteChanged");
           setRefused({ key, problems: onFields as EditRefusals });
           if (other || Object.keys(onFields).length === 0) setAlerted("invalid");
           return;

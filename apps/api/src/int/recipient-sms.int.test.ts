@@ -300,7 +300,7 @@ describe("SUI-04 recipient SMS: one row per useful moment, written with the chan
     expect(res.statusCode).toBe(200);
     expect(res.json().tracking_number).toBe(s.tracking);
     // The link's random token may spell anything ("...XtnDg" holds TND): the words are looked for in the rest of the text.
-    expect(sent[0]!.text.replace(m![0], "")).not.toMatch(/millimes|TND|code:/i);
+    expect(sent[0]!.text.replace(m![0], "")).not.toMatch(/millimes|TND|\bDT\b|code:/i);
   });
 
   it("SUI-04 R501 failure: when no failed parcel has a try left the SMS does not invite to pick a window, it says the parcel goes back (fr, ar, en)", async () => {

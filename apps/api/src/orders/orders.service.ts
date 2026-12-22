@@ -180,6 +180,8 @@ export type EditWrite = {
   /** The recipient phone is new: the creation SMS goes again (R903). */
   resendSms: boolean;
 };
+/** R104, R211: `core.account_credit_check` for the company of the edited order, on the transaction of the edit. */
+export type EditCredit = (amountMillimes: number, at: Date) => Promise<CreditRefusal | null>;
 export type EditPlan = { result: OrderEditOut; write: EditWrite | null };
 
 /** BO-04 DR06 (PROVISIONAL, the lead's ruling): an order is editable while it waits for its pickup (a pickup_failed one is rescheduled first). */
@@ -382,7 +384,7 @@ export interface OrdersPort {
   edit(
     actor: Actor,
     id: string,
-    decide: (stored: EditStored, pricing: EditPricing) => Promise<EditPlan>,
+    decide: (stored: EditStored, pricing: EditPricing, credit: EditCredit) => Promise<EditPlan>,
   ): Promise<OrderEditOut>;
   /** Same for the confirmation: `replay` answers the order as it is, `confirm` runs the compare-and-set. */
   confirm(
@@ -1012,13 +1014,16 @@ export class OrdersService {
       ["parcel.content", body.parcel?.content],
     ]);
     if (nul.length > 0) throw new ApiError("VALIDATION_FAILED", nul);
-    return this.d.port.edit(actor, id, (stored, pricing) => this.decideEdit(body, stored, pricing));
+    return this.d.port.edit(actor, id, (stored, pricing, credit) =>
+      this.decideEdit(body, stored, pricing, credit),
+    );
   }
 
   private async decideEdit(
     body: OrderEditIn,
     s: EditStored,
     pricing: EditPricing,
+    credit: EditCredit,
   ): Promise<EditPlan> {
     const at = this.now();
     // 1. The state (RV-01: read under the lock, whatever the body is).
@@ -1194,6 +1199,12 @@ export class OrdersService {
         )
       : null;
     if (codRefusal) throw refuse("accepted_total_millimes", codRefusal);
+    // R211: the old total of an order on account is already in the balance, so only what the change adds is new credit.
+    const added = totalMillimes - s.totalMillimes;
+    if (s.paymentMode === "account" && added > 0) {
+      const creditRefusal = await credit(added, at);
+      if (creditRefusal) throw refuse("accepted_total_millimes", creditRefusal);
+    }
     const addressUnconfirmed = !(pickup.pinned && delivery.pinned);
     const result = (applied: boolean): OrderEditOut => ({
       applied,
