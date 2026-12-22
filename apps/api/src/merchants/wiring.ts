@@ -6,6 +6,9 @@ import { SessionStore } from "../auth/sessions.ts";
 import type { Db } from "../db/index.ts";
 import { orderServices } from "../orders/wiring.ts";
 import { PROVISIONAL } from "../provisional.ts";
+import { CodPayoutsController } from "./cod-payouts.controller.ts";
+import { CodPayoutsRepo } from "./cod-payouts.repo.ts";
+import { CodPayoutsService } from "./cod-payouts.service.ts";
 import { ContractsController } from "./contracts.controller.ts";
 import { ContractsRepo } from "./contracts.repo.ts";
 import { ContractsService } from "./contracts.service.ts";
@@ -20,8 +23,8 @@ import { TeamRepo } from "./team.repo.ts";
 import { TeamService } from "./team.service.ts";
 
 /**
- * The merchants of the HTTP app: the contracts (MER1, R104), the outstanding balance (MER3, PRO-05, R211), the order import (MER5, PRO-02),
- * the team and the pickup points (MER6, PRO-01, PRO-03).
+ * The merchants of the HTTP app: the contracts (MER1, R104), the outstanding balance (MER3, PRO-05, R211), the weekly COD payouts
+ * (MER4, FIN-08), the order import (MER5, PRO-02), the team and the pickup points (MER6, PRO-01, PRO-03).
  */
 export function merchantsOptions(deps: {
   db: Db;
@@ -61,9 +64,14 @@ export function merchantsOptions(deps: {
       ContractsController,
       TeamController,
       CreditController,
+      CodPayoutsController,
       ...(imports ? [OrderImportsController] : []),
     ],
     providers: [
+      {
+        provide: CodPayoutsService,
+        useValue: new CodPayoutsService({ port: new CodPayoutsRepo(deps.db), now: deps.now }),
+      },
       {
         provide: ContractsService,
         useValue: new ContractsService({ port: new ContractsRepo(deps.db), now: deps.now }),

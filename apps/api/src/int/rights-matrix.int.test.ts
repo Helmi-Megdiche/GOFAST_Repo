@@ -23,6 +23,7 @@ import { contactOptions } from "../contact/wiring.ts";
 import { Db } from "../db/index.ts";
 import { dispatchOptions } from "../dispatch/wiring.ts";
 import { readyDriver } from "./driver-ready.ts";
+import { codMerchant, codParcel } from "./cod-seed.ts";
 import { enrol } from "../driver/enrol-cli.ts";
 import type { FileStore } from "../files/file-store.ts";
 import { driverOptions } from "../driver/wiring.ts";
@@ -552,6 +553,28 @@ async function newDraft(): Promise<string> {
     [draft, order.id, order.tracking_number],
   );
   return draft;
+}
+/** MER4: a company with one delivered COD parcel whose cash is counted, and, `prepared`, its payout (made by the owner). */
+async function newCodCompany(): Promise<string> {
+  const m = await codMerchant(testDb);
+  // Counted before a Tuesday that is already past, whatever the day the suite runs (RV-08).
+  await codParcel(testDb, m, {
+    cod: 1000,
+    deliveredAt: "2026-12-10T10:00:00.000Z",
+    countedAt: "2026-12-11T16:00:00.000Z",
+  });
+  return m.company;
+}
+async function newPayout(company?: string): Promise<string> {
+  const id = company ?? (await codMerchant(testDb)).company;
+  return (
+    await q(
+      `insert into gestion.cod_payouts (company_id, payout_on, period_from, period_to, status, collected_millimes, fees_millimes,
+                                        deducted_millimes, net_millimes, prepared_by, prepared_at)
+       values ($1, '2025-01-07', '2024-12-31', '2025-01-06', 'prepared', 1000, 0, 0, 1000, $2, now()) returning id`,
+      [id, actors.accountant!.id],
+    )
+  ).rows[0].id as string;
 }
 /** INV2: a credit note of 1 millime proposed by customer service, and (approved) approved by operations: the accountant and operations are other people. */
 async function newCreditNote(status: "proposed" | "approved"): Promise<string> {
@@ -1117,6 +1140,52 @@ const DEFS: Record<string, Def> = {
         key: randomUUID(),
         snapshot: async () =>
           (await q("select status from gestion.credit_notes where id = $1", [id])).rows[0].status,
+      };
+    },
+  },
+  // MER4 (DR30, EX11): the merchant reads the payout of its own company; a fresh company for each write.
+  listCodPayouts: {
+    success: 200,
+    prepare: async () => ({ method: "GET", url: "/v1/cod-payouts" }),
+  },
+  getCodPayout: {
+    success: 200,
+    prepare: async (actor) => ({
+      method: "GET",
+      url: `/v1/cod-payouts/${await newPayout(actor.role === "merchant" ? actor.company : undefined)}`,
+    }),
+  },
+  createCodPayout: {
+    success: 201,
+    prepare: async () => {
+      const company = await newCodCompany();
+      return {
+        method: "POST",
+        url: "/v1/cod-payouts",
+        key: randomUUID(),
+        body: { company_id: company, payout_on: "2026-12-15" },
+        snapshot: async () =>
+          String(
+            (
+              await q("select count(*) as n from gestion.cod_payouts where company_id = $1", [
+                company,
+              ])
+            ).rows[0].n,
+          ),
+      };
+    },
+  },
+  transferCodPayout: {
+    success: 200,
+    prepare: async () => {
+      const id = await newPayout();
+      return {
+        method: "POST",
+        url: `/v1/cod-payouts/${id}/transfer`,
+        key: randomUUID(),
+        body: { reference: "VIR-MATRICE", transferred_on: "2025-01-07" },
+        snapshot: async () =>
+          (await q("select status from gestion.cod_payouts where id = $1", [id])).rows[0].status,
       };
     },
   },

@@ -1,4 +1,4 @@
--- MER6 (PRO-01, PRO-03, EX12; numbered 0075: main's highest is 0074): the team of a merchant company. Pickup points need no schema change (they are
+-- MER6 (PRO-01, PRO-03, EX12; numbered 0076: main's highest is 0075): the team of a merchant company. Pickup points need no schema change (they are
 -- core.addresses rows with is_pickup_point, 0001).
 --
 -- * A team role is `admin` or `user` (PROVISIONAL, team choice). The sign-up of 0005 wrote 'owner': those rows become 'admin'.
@@ -90,7 +90,9 @@ create policy team_writer_insert on core.accounts for insert to fastgo_account_w
   with check (kind = 'merchant' and role = 'merchant' and status = 'active' and password_hash is null and google_sub is null
               and phone_verified_at is null);
 
--- What erasing a never-used invite needs (remove_member below): the identity columns of 0016, only for a member of the caller's company.
+-- What erasing a never-used invite needs (remove_member below): the identity columns of 0016. This policy is ORed with the wider
+-- account_writer_update of 0034, so it does not by itself hold this role to the caller's company: remove_member checks the company, and
+-- only the definers use the role (#387).
 grant select (phone_verified_at), update (phone_e164, phone_verified_at, status, closed_at) on core.accounts to fastgo_account_writer;
 create policy team_writer_erase on core.accounts for update to fastgo_account_writer
   using (kind = 'merchant' and role = 'merchant'
@@ -342,6 +344,7 @@ begin
          for update skip locked);
   end if;
   delete from core.idempotency_keys where account_id = v_actor::text;
+  -- MER6: the answer of the invite that created this person belongs to the company's admin and leaves with its 24 h expiry (RV-18, #387).
 
   -- Q3: the person's own orders keep everything except the delivery instructions.
   update core.orders set delivery_instructions = '' where owner_account_id = v_actor and delivery_instructions <> '';

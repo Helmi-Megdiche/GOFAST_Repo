@@ -39,6 +39,8 @@ export const paymentErrorOf = (
       return new ApiError("VALIDATION_FAILED", [{ name: field, reason: "required" }]);
     return new ApiError("VALIDATION_FAILED", [{ name: "amount_millimes", reason: "invalid" }]);
   }
+  if (code === "55000" && hint === "codPayout")
+    return new ApiError("STATE_CONFLICT", [{ name: "status", reason: "codPayout" }]);
   if (code === "40001" && hint === "alreadyCanceled")
     return new ApiError("STATE_CONFLICT", [{ name: "status", reason: "alreadyCanceled" }]);
   return definerErrorOf(error);

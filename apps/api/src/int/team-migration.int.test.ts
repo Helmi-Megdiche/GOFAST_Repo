@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { MIGRATIONS_DIR, migrate } from "../db/migrate.ts";
 import { startTestDb, type TestDb } from "./harness.ts";
 
-// MER6 (PRO-01): 0075 on a database that already holds merchants: the sign-up of 0005 wrote 'owner', which becomes 'admin'.
+// MER6 (PRO-01): 0076 on a database that already holds merchants: the sign-up of 0005 wrote 'owner', which becomes 'admin'.
 let db: TestDb;
 const q = (text: string, values: unknown[] = []) => db.superClient.query(text, values);
 
@@ -24,7 +24,7 @@ afterAll(async () => {
   await db?.stop();
 });
 
-describe("PRO-01 0075 on a database that already has members", () => {
+describe("PRO-01 0076 on a database that already has members", () => {
   it("PRO-01: the person who signed the company up becomes admin", async () => {
     expect((await q("select role, removed_at from core.company_members")).rows).toEqual([
       { role: "admin", removed_at: null },

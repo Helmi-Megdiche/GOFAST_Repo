@@ -151,9 +151,9 @@
    "note": "API and screen in MER6; choosing a point in the order form is not built"
   },
   "PRO-04": {
-   "state": "todo",
+   "state": "partial",
    "name": "COD: collected, fees, payouts, statement",
-   "note": "MER4"
+   "note": "API merged (MER4); merchant screen is MER7"
   },
   "PRO-05": {
    "state": "partial",
@@ -302,9 +302,9 @@
    "note": "L1 is the list only; automatic reminders are L2"
   },
   "FIN-08": {
-   "state": "todo",
+   "state": "partial",
    "name": "COD payouts with statement",
-   "note": "MER4"
+   "note": "API merged (MER4); back-office screen is MER9"
   },
   "FIN-09": {
    "state": "done",
@@ -728,8 +728,11 @@
    "id": "MER4",
    "group": "merchants",
    "title": "COD payouts",
-   "state": "todo",
-   "prs": []
+   "state": "done",
+   "prs": [
+    375,
+    386
+   ]
   },
   {
    "id": "MER5",
