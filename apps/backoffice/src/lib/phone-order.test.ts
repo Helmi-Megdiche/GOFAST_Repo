@@ -240,7 +240,7 @@ describe("quoteRequest and quoteKey: only the priced fields", () => {
           fragile: true,
           declaredValue: "48,500",
         }),
-        "fr",
+        "fr", SLOTS,
       ),
     ).toEqual({
       service: "standard",
@@ -251,31 +251,40 @@ describe("quoteRequest and quoteKey: only the priced fields", () => {
       declared_value_millimes: 48500,
       departure: { text: "Avenue Habib Bourguiba", landmark: "Près du café", zone_id: ZONE_A },
       arrival: { text: "Lac 2, immeuble Omega", landmark: "", zone_id: ZONE_B },
+      // R207: the chosen pickup slot decides the night surcharge.
+      pickup_start_at: SLOTS[1]!.startUtc,
     });
   });
 
+  it("R207: without a chosen pickup slot no start is sent, and another slot is another price", () => {
+    const none = filled({ sender: { ...filled().sender, slotId: "" } });
+    expect(quoteRequest(none, "fr", SLOTS)).not.toHaveProperty("pickup_start_at");
+    const later = filled({ sender: { ...filled().sender, slotId: SLOTS[2]!.id } });
+    expect(quoteKey(later, "fr", SLOTS)).not.toBe(quoteKey(filled(), "fr", SLOTS));
+  });
+
   it("is null while a priced field is missing or unreadable", () => {
-    expect(quoteRequest(filled({ service: "" }), "fr")).toBeNull();
-    expect(quoteRequest(filled({ weights: ["x"] }), "fr")).toBeNull();
-    expect(quoteRequest(filled({ declaredValue: "x" }), "fr")).toBeNull();
+    expect(quoteRequest(filled({ service: "" }), "fr", SLOTS)).toBeNull();
+    expect(quoteRequest(filled({ weights: ["x"] }), "fr", SLOTS)).toBeNull();
+    expect(quoteRequest(filled({ declaredValue: "x" }), "fr", SLOTS)).toBeNull();
     expect(
-      quoteRequest(filled({ recipient: { ...filled().recipient, zoneId: "" } }), "fr"),
+      quoteRequest(filled({ recipient: { ...filled().recipient, zoneId: "" } }), "fr", SLOTS),
     ).toBeNull();
-    expect(quoteKey(filled({ service: "" }), "fr")).toBeNull();
+    expect(quoteKey(filled({ service: "" }), "fr", SLOTS)).toBeNull();
   });
 
   it("changes with a priced field and not with the others (the quote is dropped only when the price may differ)", () => {
-    const key = quoteKey(filled(), "fr");
+    const key = quoteKey(filled(), "fr", SLOTS);
     expect(key).not.toBeNull();
-    expect(quoteKey(filled({ fragile: true }), "fr")).not.toBe(key);
-    expect(quoteKey(filled({ packaging: true }), "fr")).not.toBe(key);
-    expect(quoteKey(filled({ weights: ["3"] }), "fr")).not.toBe(key);
-    expect(quoteKey(filled({ service: "express" }), "fr")).not.toBe(key);
+    expect(quoteKey(filled({ fragile: true }), "fr", SLOTS)).not.toBe(key);
+    expect(quoteKey(filled({ packaging: true }), "fr", SLOTS)).not.toBe(key);
+    expect(quoteKey(filled({ weights: ["3"] }), "fr", SLOTS)).not.toBe(key);
+    expect(quoteKey(filled({ service: "express" }), "fr", SLOTS)).not.toBe(key);
     expect(
-      quoteKey(filled({ recipient: { ...filled().recipient, address: "Autre" } }), "fr"),
+      quoteKey(filled({ recipient: { ...filled().recipient, address: "Autre" } }), "fr", SLOTS),
     ).not.toBe(key);
-    expect(quoteKey(filled({ content: "Autre contenu", payment: "cashDelivery" }), "fr")).toBe(key);
-    expect(quoteKey(filled({ recipient: { ...filled().recipient, name: "Autre" } }), "fr")).toBe(
+    expect(quoteKey(filled({ content: "Autre contenu", payment: "cashDelivery" }), "fr", SLOTS)).toBe(key);
+    expect(quoteKey(filled({ recipient: { ...filled().recipient, name: "Autre" } }), "fr", SLOTS)).toBe(
       key,
     );
   });
@@ -283,9 +292,9 @@ describe("quoteRequest and quoteKey: only the priced fields", () => {
 
 describe("R206: the quote of a phone order is the customer's", () => {
   it("sends customer_id, and another customer drops the quote", () => {
-    expect(quoteRequest(filled(), "fr", CUSTOMER_ID)).toMatchObject({ customer_id: CUSTOMER_ID });
-    expect(quoteRequest(filled(), "fr")).not.toHaveProperty("customer_id");
-    expect(quoteKey(filled(), "fr", CUSTOMER_ID)).not.toBe(quoteKey(filled(), "fr", "other"));
+    expect(quoteRequest(filled(), "fr", SLOTS, CUSTOMER_ID)).toMatchObject({ customer_id: CUSTOMER_ID });
+    expect(quoteRequest(filled(), "fr", SLOTS)).not.toHaveProperty("customer_id");
+    expect(quoteKey(filled(), "fr", SLOTS, CUSTOMER_ID)).not.toBe(quoteKey(filled(), "fr", SLOTS, "other"));
   });
 });
 
@@ -507,7 +516,7 @@ describe("findCustomer: GET /v1/customers?phone=", () => {
 });
 
 describe("requestQuote: POST /v1/quotes", () => {
-  const request = quoteRequest(filled(), "fr")!;
+  const request = quoteRequest(filled(), "fr", SLOTS)!;
   const QUOTE_BODY = {
     id: QUOTE_ID,
     total_millimes: 8330,

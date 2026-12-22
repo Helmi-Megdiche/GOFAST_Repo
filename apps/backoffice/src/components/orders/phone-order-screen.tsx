@@ -48,6 +48,7 @@ import { useSession } from "../session";
 import { useRole } from "./order-actions";
 import { FieldError, SlotSelect, ZoneSelect, useSlotLabel } from "./order-form-fields";
 import { ForbiddenPage, Loading, ReadError } from "./read-states";
+import { useSurchargeRows } from "./surcharge-rows";
 import { useRead } from "./use-read";
 
 /**
@@ -135,7 +136,7 @@ function PhoneOrderForm({ catalog, locale }: { catalog: Catalog; locale: Locale 
       ),
     [catalog.zones, locale, t],
   );
-  const key = quoteKey(form, locale, customer?.id);
+  const key = quoteKey(form, locale, slots, customer?.id);
   // A quote lives only while the priced fields are the ones it was asked for: any change clears it.
   const current = quoteState !== null && quoteState.key === key ? quoteState.answer : null;
   const quote = current?.status === "ok" ? current.quote : null;
@@ -171,7 +172,7 @@ function PhoneOrderForm({ catalog, locale }: { catalog: Catalog; locale: Locale 
   };
 
   const calculate = () => {
-    const request = quoteRequest(form, locale, customer?.id);
+    const request = quoteRequest(form, locale, slots, customer?.id);
     setShown(true);
     if (request === null || key === null || quoting) return;
     setQuoting(true);
@@ -743,6 +744,7 @@ function QuoteLines({ quote }: { quote: Quote }) {
   const p = useTranslations("placeholders");
   const offers = useTranslations("offers");
   const surcharges = quote.surcharges ?? [];
+  const surchargeRows = useSurchargeRows();
   const label = (line: Quote["lines"][number]) => {
     switch (line.kind) {
       case "base":
@@ -768,14 +770,7 @@ function QuoteLines({ quote }: { quote: Quote }) {
       items={[
         ...quote.lines.flatMap((line): { term: ReactNode; value: ReactNode }[] => {
           // R207: every surcharge of the price on its own row, with its name, amount and ceiling.
-          if (line.kind === "surcharge" && surcharges.length > 0)
-            return surcharges.map((item) => ({
-              term: t.rich("lines.surcharge", {
-                name: t(`surchargeNames.${item.code}`),
-                ceiling: () => <Money millimes={item.ceiling_millimes} />,
-              }),
-              value: <Money millimes={item.millimes} />,
-            }));
+          if (line.kind === "surcharge" && surcharges.length > 0) return surchargeRows(surcharges);
           return [
             {
               term: (
