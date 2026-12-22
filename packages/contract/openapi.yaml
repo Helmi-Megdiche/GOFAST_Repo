@@ -263,6 +263,12 @@ paths:
     $ref: paths/contracts.yaml
   /v1/contracts/{id}/approve:
     $ref: paths/contract-approve.yaml
+  /v1/cod-payouts:
+    $ref: paths/cod-payouts.yaml
+  /v1/cod-payouts/{id}:
+    $ref: paths/cod-payout.yaml
+  /v1/cod-payouts/{id}/transfer:
+    $ref: paths/cod-payout-transfer.yaml
   /v1/credit-balance:
     $ref: paths/credit-balance.yaml
   /v1/order-imports:

@@ -1,0 +1,34 @@
+post:
+  operationId: transferCodPayout
+  summary: Record the transfer of a COD payout
+  description: >-
+    MER4 (FIN-08, D10 "virement bancaire ou postal", DR30). The accountant records that the net of a `prepared` payout was sent, with the
+    transfer number and day; it becomes `transferred` and never changes again. Idempotent by key (R202). Refusals, with nothing written:
+    400 VALIDATION_FAILED `required` on `reference` (blank after trimming); 404 for an unknown payout; 409 STATE_CONFLICT, reason
+    `notPrepared` (already `transferred`, or `offset`); 422 RULE_REFUSED `futureDate`; 409 KEY_REUSED when the key was used with other
+    content.
+  tags: [merchants]
+  x-roles: [accountant]
+  x-replay: key
+  x-cahier: addition
+  parameters:
+    - $ref: "../parameters.yaml#/CodPayoutId"
+    - $ref: "../parameters.yaml#/IdempotencyKey"
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema: { $ref: "../schemas/cod-payout.yaml#/CodPayoutTransfer" }
+  responses:
+    "200":
+      description: The payout is `transferred`. A replay with the same key and content answers 200 with the same body.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/cod-payout.yaml#/CodPayoutDetail" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "409": { $ref: "../responses/errors.yaml#/StateConflictOrKeyReused" }
+    "422": { $ref: "../responses/errors.yaml#/RuleRefused" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }
