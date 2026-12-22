@@ -3471,18 +3471,17 @@
     },
     "client": {
       "back": "Clients",
-      "backContracts": "Contrats et tarifs",
-      "loading": "Chargement de la société…",
-      "error": "Impossible de charger la société.",
+      "loading": "Chargement du client…",
+      "error": "Impossible de charger le client.",
       "retry": "Réessayer",
-      "notFound": "Société introuvable",
-      "notFoundText": "Aucune société ne correspond à cette adresse.",
+      "notFound": "Client introuvable",
+      "notFoundText": "Aucun client ne correspond à cette adresse.",
       "taxNumber": "MF <n></n>",
       "noTaxNumber": "Matricule fiscal non renseigné",
       "since": "client depuis <date></date>",
       "active": "Actif",
       "closed": "Fermé",
-      "tiles": "Situation financière",
+      "tiles": "Chiffres clés",
       "outstanding": "Encours",
       "limit": "Plafond <amount></amount>",
       "noContract": "Aucun contrat en vigueur",
@@ -3494,7 +3493,37 @@
       "tileLoading": "Chargement…",
       "tileError": "Indisponible",
       "conditions": "Conditions",
-      "payouts": "Reversements COD"
+      "payouts": "Reversements COD",
+      "individual": "Particulier",
+      "call": "Appeler",
+      "orders30": "Commandes 30 j",
+      "revenue": "Chiffre d'affaires 30 j",
+      "revenueDetail": "TTC, hors annulées",
+      "returnBalance": "Solde impayé des retours",
+      "tabsLabel": "Rubriques de la fiche",
+      "tabs": {
+        "commandes": "Commandes",
+        "conditions": "Conditions",
+        "reversements": "Reversements",
+        "adresses": "Adresses",
+        "adressesUsers": "Adresses et utilisateurs"
+      },
+      "orders": {
+        "caption": "Commandes du client",
+        "number": "Numéro",
+        "recipient": "Destinataire",
+        "status": "Statut",
+        "date": "Date",
+        "price": "Prix",
+        "empty": "Aucune commande.",
+        "loading": "Chargement des commandes…",
+        "error": "Impossible de charger les commandes."
+      },
+      "addresses": "Adresses",
+      "noAddresses": "Aucune adresse enregistrée.",
+      "pickup": "Point d'enlèvement",
+      "users": "Utilisateurs",
+      "noUsers": "Aucun utilisateur."
     },
     "payouts": {
       "title": "Reversements COD",
@@ -4078,6 +4107,8 @@
         "zone_create": "Zone créée",
         "zone_update": "Zone modifiée",
         "surchargeSwitched": "Majoration activée ou désactivée",
+        "customer_created": "Client créé",
+        "customer_updated": "Client modifié",
         "pickupFeeDecided": "Frais de déplacement décidés"
       },
       "entities": {
@@ -4095,7 +4126,8 @@
         "ticket": "Réclamation",
         "ticketTemplate": "Modèle de réponse",
         "zone": "Zone",
-        "surcharge": "Majoration"
+        "surcharge": "Majoration",
+        "company": "Société"
       },
       "fields": {
         "name": "Nom",
@@ -4119,7 +4151,12 @@
         "version": "Version",
         "prices": "Prix",
         "fees": "Suppléments",
-        "total_millimes": "Total"
+        "total_millimes": "Total",
+        "fields": "Champs modifiés",
+        "phone": "Téléphone",
+        "email": "E-mail",
+        "tax_number": "Matricule fiscal",
+        "contact_name": "Nom du contact"
       },
       "roles": {
         "driver": "Livreur",
@@ -4167,7 +4204,8 @@
         "category_billing": "Facturation",
         "category_other": "Autre",
         "category_contact": "Contact"
-      }
+      },
+      "listSeparator": ", "
     },
     "invitation": {
       "title": "Activer votre compte",
@@ -4424,6 +4462,92 @@
         "required": "Un champ obligatoire manque.",
         "invalid": "La demande est refusée. Vérifiez les champs.",
         "stale": "L'état a changé entre-temps. Actualisez la page."
+      }
+    },
+    "customers": {
+      "title": "Clients",
+      "add": "Ajouter un client",
+      "viewsLabel": "Filtrer les clients",
+      "views": {
+        "all": "Tous",
+        "merchant": "Commerçants",
+        "individual": "Particuliers",
+        "overdue": "Avec impayé",
+        "to_approve": "À valider"
+      },
+      "viewCount": "{label} (<n>{count}</n>)",
+      "search": "Rechercher un client",
+      "searchHint": "Nom, matricule fiscal ou numéro de téléphone complet.",
+      "caption": "Liste des clients",
+      "columns": {
+        "client": "Client",
+        "type": "Type",
+        "orders": "Commandes 30 j",
+        "returns": "Retours",
+        "outstanding": "Encours",
+        "status": "Statut",
+        "action": "Action"
+      },
+      "types": {
+        "individual": "Particulier",
+        "merchant": "Commerçant",
+        "merchantContract": "Commerçant, contrat"
+      },
+      "badges": {
+        "active": "Actif",
+        "nearLimit": "Proche du plafond",
+        "limitReached": "Plafond atteint",
+        "invoiceOverdue": "Facture en retard",
+        "balanceDue": "Solde impayé",
+        "toApprove": "À valider",
+        "closed": "Fermé"
+      },
+      "percent": "<n>{value} %</n>",
+      "open": "Ouvrir",
+      "openOf": "Ouvrir la fiche de {name}",
+      "approve": "Valider",
+      "approveOf": "Valider le contrat de {name}",
+      "noName": "Client sans nom",
+      "empty": "Aucun client.",
+      "loading": "Chargement des clients…",
+      "error": "Impossible de charger les clients.",
+      "retry": "Réessayer",
+      "form": {
+        "createTitle": "Ajouter un client",
+        "editTitle": "Modifier le client",
+        "edit": "Modifier",
+        "kind": "Type de client",
+        "name": "Nom",
+        "companyName": "Raison sociale",
+        "contactName": "Nom du contact",
+        "phone": "Téléphone",
+        "email": "E-mail (facultatif)",
+        "taxNumber": "Matricule fiscal (facultatif)",
+        "locale": "Langue des messages",
+        "hint": "Rien n'est envoyé au client. Il active son compte avec ce numéro : inscription, ou « Mot de passe oublié » pour un commerçant. Une commande par téléphone exige un numéro vérifié.",
+        "nameMissing": "Indiquez le nom.",
+        "contactMissing": "Indiquez le nom du contact.",
+        "phoneInvalid": "Saisissez un numéro tunisien à 8 chiffres.",
+        "emailInvalid": "Saisissez une adresse e-mail valide.",
+        "contactLocked": "Le client utilise son compte : il modifie lui-même ce champ.",
+        "emailLocked": "Cet e-mail sert à la connexion : le client le modifie lui-même.",
+        "create": "Ajouter",
+        "save": "Enregistrer",
+        "cancel": "Annuler",
+        "sending": "Envoi…",
+        "saved": "Client mis à jour."
+      },
+      "errors": {
+        "phoneTaken": "Un compte utilise déjà ce numéro.",
+        "emailTaken": "Un compte utilise déjà cet e-mail.",
+        "accountActive": "Le client utilise désormais son compte : ce champ ne peut plus être modifié ici.",
+        "closed": "Ce compte est fermé.",
+        "noContact": "Cette société n'a aucun administrateur actif : ces champs ne peuvent pas être modifiés.",
+        "forbidden": "Votre rôle n'a pas le droit d'effectuer cette action.",
+        "notFound": "Client introuvable. Actualisez la page.",
+        "busy": "La demande est encore en cours. Réessayez dans un instant.",
+        "invalid": "Les informations envoyées ne sont pas valides.",
+        "unavailable": "Le service ne répond pas. Réessayez."
       }
     },
     "pricing": {

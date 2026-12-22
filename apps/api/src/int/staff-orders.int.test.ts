@@ -209,6 +209,7 @@ describe("BO-03 DR04 GH-221: listOrders, the staff filters (HTTP)", () => {
     ["service", "service=express"],
     ["zone", `zone=${randomUUID()}`],
     ["driver_id", `driver_id=${randomUUID()}`],
+    ["customer_record_id", `customer_record_id=${randomUUID()}`],
     ["unassigned", "unassigned=true"],
     ["unassigned", "unassigned=false"],
     ["late", "late=true"],
@@ -285,6 +286,13 @@ describe("BO-03 DR04 GH-221: listOrders, the staff filters (HTTP)", () => {
     const express = await get("/v1/orders?service=express", ops.cookie);
     expect(trackings(express)).toEqual([samir.tracking]);
     expect(matchesContract("/v1/orders", "get", 200, express.json())).toBe(true);
+    // BOR7 (DR03): the orders of one customer record, private or company (the company case is in customer-records.int.test.ts)
+    expect(trackings(await get(`/v1/orders?customer_record_id=${owner.id}`, ops.cookie))).toEqual(
+      [samir.tracking, karim.tracking, withDriver.tracking].sort(),
+    );
+    expect(
+      trackings(await get(`/v1/orders?customer_record_id=${randomUUID()}`, ops.cookie)),
+    ).toEqual([]);
     expect(trackings(await get(`/v1/orders?driver_id=${driver.id}`, ops.cookie))).toEqual([
       withDriver.tracking,
     ]);

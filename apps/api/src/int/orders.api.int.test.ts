@@ -614,6 +614,25 @@ describe("#181 CMD-03: a guest order makes a light account and signs it in", () 
     expect(next.json().status).toBe("confirmed");
   });
 
+  it("R209 BO-10: the first guest order on an account staff made waits too (its phone was never proved); the next one is confirmed", async () => {
+    ip = "10.20.9.18";
+    const phone = guestPhone();
+    // what core.create_customer (0095) leaves: no password, phone not verified
+    await q(
+      "insert into core.accounts (kind, role, full_name, phone_e164) values ('customer', 'individual', 'Cliente Saisie', $1)",
+      [phone],
+    );
+    const statuses = [];
+    for (let i = 0; i < 2; i++) {
+      const r = await asGuest(
+        orderBody(await newQuote(), { phone }, { phone_check_id: await proof(phone, "order") }),
+      );
+      expect(r.statusCode).toBe(201);
+      statuses.push(r.json().status);
+    }
+    expect(statuses).toEqual(["received", "confirmed"]);
+  });
+
   it("review: a valid proof for phone A cannot order as sender B, and checking it does not spend it", async () => {
     ip = "10.20.9.9";
     const a = guestPhone();

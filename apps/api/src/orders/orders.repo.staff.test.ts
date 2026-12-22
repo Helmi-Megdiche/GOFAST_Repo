@@ -84,6 +84,17 @@ describe("BO-03 GH-221: listOrders SQL for the staff filters", () => {
     expect(q.params).not.toEqual(expect.arrayContaining(["refused"]));
   });
 
+  it("customer_record_id (BOR7, DR03): the orders a private customer or a company owns, one bound value", async () => {
+    const { repo, queries } = fake();
+    const id = "22222222-2222-4222-8222-222222222222";
+    await repo.list(staff, { limit: 5, staff: { at, customerRecordId: id } });
+    const q = queries[0]!;
+    expect(q.text).toMatch(
+      /\(o\.owner_account_id = \$\d+::uuid or o\.owner_company_id = \$\d+::uuid\)/,
+    );
+    expect(q.params.filter((p) => p === id)).toHaveLength(2);
+  });
+
   it("`false` for unassigned and late is no filter", async () => {
     const { repo, queries } = fake();
     await repo.list(staff, { limit: 5, staff: { at, unassigned: false, late: false } });

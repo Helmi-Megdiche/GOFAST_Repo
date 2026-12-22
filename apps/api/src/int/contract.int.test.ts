@@ -13,6 +13,7 @@ import { cashOptions } from "../cash/wiring.ts";
 import { invoicesOptions } from "../invoices/wiring.ts";
 import { paymentsOptions } from "../payments/wiring.ts";
 import { merchantsOptions } from "../merchants/wiring.ts";
+import { customersOptions } from "../customers/wiring.ts";
 import { Keys } from "../auth/crypto.ts";
 import { Passwords } from "../auth/password.ts";
 import { Db } from "../db/index.ts";
@@ -178,6 +179,7 @@ beforeAll(async () => {
     invoicesOptions(deps),
     paymentsOptions(deps),
     merchantsOptions(deps),
+    customersOptions(deps),
     auditOptions(deps),
     zonesOptions(deps),
     usersOptions(deps),
@@ -747,6 +749,16 @@ describe("Schemathesis against the contract", () => {
   it("finds no difference on the staff account routes, signed in as an admin", async () => {
     await schemathesis(
       ["listStaffUsers", "createStaffUser", "updateStaffUser", "resendStaffInvitation"],
+      ["unsupported_method", "positive_data_acceptance", "negative_data_rejection"],
+      [`Cookie: session=${adminCookie}`, `Origin: ${ORIGIN}`],
+    );
+  });
+  // BOR7: the customer records, signed in as an admin. A made-up id is 404, a cursor that is schema-valid but unreadable and a blank name are 400,
+  // a taken phone 422 and a locked contact 409, all documented, so `positive_data_acceptance` is off, and `negative_data_rejection` too (the
+  // Cookie header is fixed). The figures, the rights and the rules are in customer-records.int.test.ts.
+  it("finds no difference on the customer record routes, signed in as an admin", async () => {
+    await schemathesis(
+      ["listCustomerRecords", "createCustomerRecord", "getCustomerRecord", "updateCustomerRecord"],
       ["unsupported_method", "positive_data_acceptance", "negative_data_rejection"],
       [`Cookie: session=${adminCookie}`, `Origin: ${ORIGIN}`],
     );

@@ -52,6 +52,7 @@ type ListParams = {
   service?: string | string[];
   zone?: string;
   driver_id?: string;
+  customer_record_id?: string;
   unassigned?: string;
   late?: string;
 };
@@ -127,6 +128,7 @@ export class OrdersController {
       service: query.service === undefined ? undefined : [query.service].flat(),
       zone: query.zone,
       driver_id: query.driver_id,
+      customer_record_id: query.customer_record_id,
       unassigned: flag(query.unassigned),
       late: flag(query.late),
     });

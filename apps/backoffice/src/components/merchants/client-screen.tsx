@@ -1,11 +1,25 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import { useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
+import type { BackofficeRole } from "@fastgo/domain";
 import { formatDate, type Locale } from "@fastgo/i18n";
-import { Alert, Avatar, Badge, Card, Icon, KpiTile, Ltr, PageHeader } from "@fastgo/ui";
+import {
+  Alert,
+  Avatar,
+  Badge,
+  Button,
+  Card,
+  Icon,
+  KpiTile,
+  Ltr,
+  PageHeader,
+  Tabs,
+  type TabItem,
+} from "@fastgo/ui";
 import { DateOnly, Money, Name } from "@/components/format";
-import { Link } from "@/i18n/navigation";
+import { Link, usePathname, useRouter } from "@/i18n/navigation";
 import { canReadPayouts, fetchCodBalance, fetchPayouts, nextTuesday, payoutQuery } from "@/lib/cod";
 import { todayTunis } from "@/lib/dates";
 import {
@@ -14,12 +28,21 @@ import {
   canReadCompany,
   canReadContracts,
   contractQuery,
-  fetchCompany,
   fetchContracts,
   fetchCreditBalance,
   type Company,
   type Contract,
 } from "@/lib/merchants";
+import {
+  canEditCustomers,
+  customerTabs,
+  fetchCustomerRecord,
+  parseCustomerTab,
+  type CustomerRecord,
+  type CustomerTab,
+} from "@/lib/customers";
+import { EditCustomer } from "../customers/customer-form-dialog";
+import { CustomerOrders, CustomerPlaces } from "../customers/record-tabs";
 import { ForbiddenPage, Loading, ReadError } from "../orders/read-states";
 import { useRead } from "../orders/use-read";
 import { ApproveDialog, ContractTable, NewContract } from "./contracts";
@@ -27,33 +50,31 @@ import { PayoutTable } from "./payout-table";
 import { LINK, useRole } from "./shared";
 
 /**
- * A11 (BO-10, DR12): the head of a company, then, by role, its outstanding and COD (DR14, DR30), its contracts (DR14 to DR16) and its COD
- * payouts (DR30). A role reads only what it may, so none of its calls is refused. What the API does not have (orders, claims, addresses,
- * call, suspend) is not drawn.
+ * A11 (BO-10, DR12): one customer, merchant or private. The head (call, "Modifier" DR13), the key figures, then by role the tabs: orders
+ * (DR03), the contracts (DR14 to DR16) and COD payouts (DR30) of a company, the addresses and people. A role reads only what it may, so
+ * none of its calls is refused. Invoices and claims have their own screens; "Suspendre" is BOR8.
  */
 export function ClientScreen({ id }: { id: string }) {
   const role = useRole();
-  return role && canReadCompany(role) ? <Client id={id} /> : <ForbiddenPage />;
+  return role && canReadCompany(role) ? <Client id={id} role={role} /> : <ForbiddenPage />;
 }
 
 function BackLink() {
   const t = useTranslations("backoffice.client");
-  const role = useRole();
-  const contracts = role !== null && canReadContracts(role);
   return (
-    <Link
-      href={contracts ? "/contrats" : "/clients"}
-      className={`flex items-center gap-1.5 self-start text-sm ${LINK}`}
-    >
+    <Link href="/clients" className={`flex items-center gap-1.5 self-start text-sm ${LINK}`}>
       <Icon name="al" size="sm" className="rtl:-scale-x-100" />
-      {t(contracts ? "backContracts" : "back")}
+      {t("back")}
     </Link>
   );
 }
 
-function Client({ id }: { id: string }) {
+function Client({ id, role }: { id: string; role: BackofficeRole }) {
   const t = useTranslations("backoffice.client");
-  const { answer, reload } = useRead((client) => fetchCompany(client, id), `company ${id}`);
+  const { answer, reload, refresh } = useRead(
+    (client) => fetchCustomerRecord(client, id),
+    `record ${id}`,
+  );
   if (answer?.status === "forbidden") return <ForbiddenPage />;
   if (answer === null) return <Loading>{t("loading")}</Loading>;
   if (answer.status === "notFound")
@@ -68,49 +89,139 @@ function Client({ id }: { id: string }) {
     );
   if (answer.status !== "ok")
     return <ReadError message={t("error")} retry={t("retry")} onRetry={reload} />;
-  return <ClientView company={answer.item} />;
+  return <ClientView record={answer.item} role={role} reread={refresh} />;
 }
 
-function ClientView({ company }: { company: Company }) {
+function ClientView({
+  record,
+  role,
+  reread,
+}: {
+  record: CustomerRecord;
+  role: BackofficeRole;
+  reread: () => void;
+}) {
   const t = useTranslations("backoffice.client");
+  const customers = useTranslations("backoffice.customers");
   const locale = useLocale() as Locale;
-  const role = useRole();
+  const params = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
   // A step on a contract changes the outstanding too: both reads start over.
   const [round, setRound] = useState(0);
-  if (!role) return null;
+  const [saved, setSaved] = useState(false);
+  const company: Company | null =
+    record.kind === "merchant"
+      ? {
+          id: record.id,
+          legal_name: record.name ?? customers("noName"),
+          tax_number: record.tax_number,
+          status: record.status,
+          created_at: record.created_at,
+        }
+      : null;
+  const name = record.name ?? customers("noName");
+  const current = parseCustomerTab(params.get("onglet"), role, record.kind);
+  const content: Record<CustomerTab, () => ReactNode> = {
+    commandes: () => <CustomerOrders id={record.id} />,
+    conditions: () =>
+      company ? (
+        <Conditions company={company} round={round} onStep={() => setRound((n) => n + 1)} />
+      ) : null,
+    reversements: () => <Payouts companyId={record.id} />,
+    adresses: () => <CustomerPlaces record={record} />,
+  };
+  const items: TabItem[] = customerTabs(role, record.kind).map((tab) => ({
+    value: tab,
+    label: t(tab === "adresses" && company ? "tabs.adressesUsers" : `tabs.${tab}`),
+    // Only the open tab reads.
+    content: tab === current ? <div className="flex flex-col gap-4">{content[tab]()}</div> : null,
+  }));
   return (
     <>
       <BackLink />
-      <div className="flex items-center gap-3">
-        <Avatar name={company.legal_name} tone="orange" />
-        <div className="flex min-w-0 flex-col">
-          <h1 className="text-d3 break-words">
-            <Name>{company.legal_name}</Name>
-          </h1>
-          <p className="text-sm text-muted">
-            {company.tax_number
-              ? t.rich("taxNumber", { n: () => <Ltr>{company.tax_number}</Ltr> })
-              : t("noTaxNumber")}
-            <span aria-hidden="true"> · </span>
-            {t.rich("since", {
-              date: () => <span>{formatDate(company.created_at, locale, "month")}</span>,
-            })}
-          </p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <Avatar name={name} tone="orange" />
+          <div className="flex min-w-0 flex-col">
+            <h1 className="text-d3 break-words">
+              <Name>{name}</Name>
+            </h1>
+            <p className="text-sm text-muted">
+              {!company
+                ? t("individual")
+                : record.tax_number
+                  ? t.rich("taxNumber", { n: () => <Ltr>{record.tax_number}</Ltr> })
+                  : t("noTaxNumber")}
+              <span aria-hidden="true"> · </span>
+              {t.rich("since", {
+                date: () => <span>{formatDate(record.created_at, locale, "month")}</span>,
+              })}
+            </p>
+          </div>
+          <Badge tone={record.status === "active" ? "success" : "neutral"}>
+            {t(record.status)}
+          </Badge>
         </div>
-        <Badge tone={company.status === "active" ? "success" : "neutral"}>
-          {t(company.status)}
-        </Badge>
+        <div className="flex flex-wrap items-center gap-2">
+          {record.phone ? (
+            <Button as="a" variant="ghost" href={`tel:${record.phone}`}>
+              <Icon name="phone" size="sm" />
+              {t("call")}
+            </Button>
+          ) : null}
+          {canEditCustomers(role) ? (
+            <EditCustomer
+              record={record}
+              onStale={reread}
+              onSaved={(changed) => {
+                setSaved(changed);
+                if (changed) reread();
+              }}
+            />
+          ) : null}
+          {/* BOR8: "Suspendre" goes here. */}
+        </div>
       </div>
-      {canReadContracts(role) || canReadPayouts(role) ? (
-        <section aria-label={t("tiles")} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          {canReadContracts(role) ? <OutstandingTile company={company} round={round} /> : null}
-          {canReadPayouts(role) ? <CodTile companyId={company.id} /> : null}
-        </section>
-      ) : null}
-      {canReadContracts(role) ? (
-        <Conditions company={company} round={round} onStep={() => setRound((n) => n + 1)} />
-      ) : null}
-      {canReadPayouts(role) ? <Payouts companyId={company.id} /> : null}
+      {saved ? <Alert tone="success">{customers("form.saved")}</Alert> : null}
+      <section
+        aria-label={t("tiles")}
+        className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4"
+      >
+        <KpiTile label={t("orders30")} value={<Ltr>{record.orders_30d}</Ltr>} />
+        {record.revenue_30d_millimes === null ? null : (
+          <KpiTile
+            label={t("revenue")}
+            value={<Money millimes={record.revenue_30d_millimes} />}
+            detail={t("revenueDetail")}
+          />
+        )}
+        {company && canReadContracts(role) ? (
+          <OutstandingTile company={company} round={round} />
+        ) : null}
+        {!company && record.finance ? (
+          <KpiTile
+            label={t("outstanding")}
+            value={
+              record.finance.outstanding_millimes === null ? (
+                "–"
+              ) : (
+                <Money millimes={record.finance.outstanding_millimes} />
+              )
+            }
+            tone={record.finance.credit_state === "overdue" ? "alert" : "default"}
+            detail={t("returnBalance")}
+          />
+        ) : null}
+        {company && canReadPayouts(role) ? <CodTile companyId={record.id} /> : null}
+      </section>
+      <Tabs
+        items={items}
+        label={t("tabsLabel")}
+        value={current}
+        onChange={(tab) => router.push(`${pathname}?onglet=${tab}`, { scroll: false })}
+        className="min-w-0"
+      />
     </>
   );
 }
