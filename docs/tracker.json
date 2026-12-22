@@ -357,8 +357,7 @@
   },
   {
    "id": "clientextras",
-   "title": "Client extras",
-   "unsplit": "CMD-06 slip, SUI-05, FE-13 leftovers"
+   "title": "Client extras"
   }
  ],
  "slices": [
@@ -977,20 +976,6 @@
    "prs": []
   },
   {
-   "id": "MAIL",
-   "group": "leftovers",
-   "title": "Add an e-mail to an account, full amount due",
-   "state": "todo",
-   "prs": []
-  },
-  {
-   "id": "SLIP",
-   "group": "leftovers",
-   "title": "Order slip PDF and confirmation e-mail",
-   "state": "todo",
-   "prs": []
-  },
-  {
    "id": "CINV",
    "group": "leftovers",
    "title": "Client invoice pages",
@@ -999,12 +984,57 @@
    "note": "Hidden until phase 2"
   },
   {
-   "id": "MAP",
+   "id": "HERO",
    "group": "leftovers",
-   "title": "Map pin and home hero",
+   "title": "Home hero",
    "state": "blocked",
    "prs": [],
-   "note": "Waits on a decision (#163, #166)"
+   "note": "Waits on a decision (#166)"
+  },
+  {
+   "id": "CLX1",
+   "group": "clientextras",
+   "title": "Order slip PDF and confirmation e-mail",
+   "state": "todo",
+   "prs": []
+  },
+  {
+   "id": "CLX2",
+   "group": "clientextras",
+   "title": "Proof of delivery visible to the sender",
+   "state": "todo",
+   "prs": []
+  },
+  {
+   "id": "CLX3",
+   "group": "clientextras",
+   "title": "Add or change an e-mail, checked by a code",
+   "state": "todo",
+   "prs": []
+  },
+  {
+   "id": "CLX4",
+   "group": "clientextras",
+   "title": "Real e-mail sender",
+   "state": "blocked",
+   "prs": [],
+   "note": "Waits on the choice of a provider"
+  },
+  {
+   "id": "CLX5",
+   "group": "clientextras",
+   "title": "Map pin for the addresses of an order",
+   "state": "blocked",
+   "prs": [],
+   "note": "Waits on a decision (#163)"
+  },
+  {
+   "id": "CLX6",
+   "group": "clientextras",
+   "title": "Notifications in the installed app",
+   "state": "blocked",
+   "prs": [],
+   "note": "Launch or later: waits on a decision (#177)"
   }
  ],
  "serverProofRows": [
