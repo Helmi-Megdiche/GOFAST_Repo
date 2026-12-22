@@ -284,7 +284,7 @@ const TEAM = new Set([
 ]);
 
 /**
- * ADM5 (DR33, DR34): the staff accounts and the role changes. The check is the database: the definers of 0087 read the STORED role (admin, or
+ * ADM5 (DR33, DR34): the staff accounts and the role changes. The check is the database: the definers of 0089 read the STORED role (admin, or
  * management to approve) and answer "not found" for an account that is no staff member. The two routes of the invited person are public.
  */
 const STAFF_USERS = new Set([

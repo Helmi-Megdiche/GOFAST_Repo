@@ -15,7 +15,7 @@ import { bad, check } from "../me/me.service.ts";
 import { PROVISIONAL } from "../provisional.ts";
 
 // ADM5 (DR33, DR34, CC3, T60): the staff accounts, their roles and the invitation. Who may do what, what waits for management and the audit
-// log are decided by the definers of migration 0087; this class refuses what the input alone decides (RV-22), makes the secrets and ends the
+// log are decided by the definers of migration 0089; this class refuses what the input alone decides (RV-22), makes the secrets and ends the
 // sessions after the commit.
 
 export type StaffUser = components["schemas"]["StaffUser"];

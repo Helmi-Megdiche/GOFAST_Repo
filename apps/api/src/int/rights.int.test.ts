@@ -231,7 +231,7 @@ const EXPECTED: Record<string, Expect> = {
   },
   // GH-25 T60: the encrypted second-factor secrets. No right for the app, the worker or the read-only login: two definers answer.
   "core.staff_totp": { app: [], ro: "none", rls: true },
-  // ADM5 (0087) RV-21: the invitations hold a token hash and an encrypted secret: no right for any login, the definers answer.
+  // ADM5 (0089) RV-21: the invitations hold a token hash and an encrypted secret: no right for any login, the definers answer.
   "core.staff_invitations": { app: [], ro: "none", rls: true },
   // ADM5 DR34: the role changes, read under RLS (management and admin), written by the definers of fastgo_staff_auth.
   "gestion.role_changes": { app: ["SELECT"], ro: "none", rls: true },
@@ -792,7 +792,7 @@ const STAFF_AUTH: Record<string, Rights> = {
     t: ["DELETE", "INSERT", "SELECT"],
     c: { UPDATE: ["failed_codes", "last_step", "locked_at"] },
   },
-  // ADM5 (0087): the staff account definers; RLS holds them to kind `staff`, never a driver.
+  // ADM5 (0089): the staff account definers; RLS holds them to kind `staff`, never a driver.
   "core.accounts": {
     c: {
       SELECT: [

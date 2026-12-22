@@ -26,7 +26,7 @@ type Raw = Record<string, unknown>;
 const conflict = (name: string, reason: string) =>
   new ApiError("STATE_CONFLICT", [{ name, reason }]);
 
-/** What the definers of 0087 raise, as the API's own error (the contract's table). */
+/** What the definers of 0089 raise, as the API's own error (the contract's table). */
 export const userErrorOf = (error: unknown): ApiError | undefined => {
   const code = pgCode(error);
   const hint = pgHint(error);
