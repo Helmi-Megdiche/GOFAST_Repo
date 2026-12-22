@@ -42,12 +42,15 @@ export function ContractTable({
   query,
   showCompany,
   onApprove,
+  onLimit,
 }: {
   answer: Extract<ListAnswer<Contract>, { status: "ok" }>;
   query: ContractQuery;
   showCompany: boolean;
   /** Given to a role that approves (DR16): the draft rows offer "Valider". */
   onApprove?: (contract: Contract) => void;
+  /** Given to admin (R211): the approved rows offer a new credit ceiling. */
+  onLimit?: (contract: Contract) => void;
 }) {
   const t = useTranslations("backoffice.contracts");
   const paged = usePagedList(answer, (client, cursor) => fetchContracts(client, query, cursor));
@@ -106,7 +109,12 @@ export function ContractTable({
                   <DateTime value={contract.created_at} style="date" />
                 </Td>
                 <Td
-                  label={onApprove && contract.status === "draft" ? t("columns.action") : undefined}
+                  label={
+                    (onApprove && contract.status === "draft") ||
+                    (onLimit && contract.status === "approved")
+                      ? t("columns.action")
+                      : undefined
+                  }
                   className={HIDE_EMPTY}
                 >
                   {onApprove && contract.status === "draft" ? (
@@ -117,6 +125,15 @@ export function ContractTable({
                       onClick={() => onApprove(contract)}
                     >
                       {t("approve.action")}
+                    </Button>
+                  ) : onLimit && contract.status === "approved" ? (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      aria-label={t("limit.actionOf", { company: contract.company_name })}
+                      onClick={() => onLimit(contract)}
+                    >
+                      {t("limit.action")}
                     </Button>
                   ) : null}
                 </Td>
@@ -211,7 +228,7 @@ export function ApproveDialog({
 type Search = { for: string; answer: ListAnswer<Company> };
 
 /** The active company of a new contract, picked by typing: the answer of an older text is dropped. The results are plain buttons. */
-function CompanyPicker({
+export function CompanyPicker({
   value,
   onPick,
   error,
