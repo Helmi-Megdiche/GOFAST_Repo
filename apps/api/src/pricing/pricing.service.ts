@@ -2,16 +2,22 @@ import { randomUUID } from "node:crypto";
 import type { components } from "@fastgo/contract";
 import {
   addressPriceKey,
+  appliedSurcharges,
+  editedSurcharges,
+  isStorableTimestamp,
   isQuoteValid,
   MAX_PARCEL_WEIGHT_G,
   MAX_PARCELS,
   PRICE_LINES,
   priceLines,
   sumLines,
+  surchargeTotal,
+  type AppliedSurcharge,
   type ParcelTypeCode,
   type PriceLines,
   type PriceTable,
   type ServiceCode,
+  type SurchargeTable,
 } from "@fastgo/domain";
 import ar from "@fastgo/i18n/messages/ar.json" with { type: "json" };
 import en from "@fastgo/i18n/messages/en.json" with { type: "json" };
@@ -37,6 +43,7 @@ export type QuoteRequest = Omit<
   arrival: AddressIn;
 };
 export type QuoteOut = Schemas["Quote"];
+export type AppliedSurchargeOut = Schemas["AppliedSurcharge"];
 export type CatalogOut = Schemas["ServiceCatalog"];
 export type ZoneCheckRequest = Schemas["ZoneCheckRequest"];
 export type ZoneCheckOut = Schemas["ZoneCheck"];
@@ -121,9 +128,8 @@ export type Settings = {
   stampMillimes: number | null;
   fragileFeeMillimes: number | null;
   declaredValueFeeMillimes: number | null;
-  rainActive: boolean;
-  rainSurchargeMillimes: number | null;
-  rainCeilingMillimes: number | null;
+  /** R207: the night, rain and high-demand surcharges as GOFAST set them. */
+  surcharges: SurchargeTable;
   /** GH-187 (R304, team decision #189): the B2B cash ceiling of an order, an admin setting (0023). Default 1 000 DT. */
   cashCeilingB2bMillimes: number;
 };
@@ -147,7 +153,9 @@ export type StoredQuote = {
   taxBasis: "ttc" | "ht" | null;
   amountHtMillimes: number | null;
   amountTtcMillimes: number | null;
-  surcharge: QuoteOut["surcharge"];
+  surcharges: AppliedSurchargeOut[];
+  /** R207: the pickup slot start the night surcharge was decided for; null: the quote was made without one. */
+  pickupStartAt: Date | null;
   priceListValidFrom: Date;
   quotedAt: Date;
   expiresAt: Date;
@@ -200,6 +208,8 @@ export type PriceSpec = {
   packaging: boolean;
   departureZoneId: string;
   arrivalZoneId: string;
+  /** R205: what the customer was quoted or charged for surcharges. Set, it is used instead of the surcharges in force. */
+  heldSurchargeMillimes?: number;
 };
 export type Priced = {
   lines: LineOut[];
@@ -378,7 +388,14 @@ export class PricingService {
    * The quote of `createQuote` without its per-IP limit, for a caller inside the API that is already signed in (MER5: one quote
    * per line of an import). Never call it for a public request.
    */
-  async quote(body: QuoteRequest, buyer: Buyer = null): Promise<QuoteOut> {
+  async quote(
+    body: QuoteRequest,
+    buyer: Buyer = null,
+    held?: AppliedSurchargeOut[],
+  ): Promise<QuoteOut> {
+    // RV-22: the date-time of the contract also lets through instants that the database cannot store.
+    if (body.pickup_start_at != null && !isStorableTimestamp(body.pickup_start_at))
+      throw new ApiError("VALIDATION_FAILED", [{ name: "pickup_start_at", reason: "invalid" }]);
     const quotedAt = this.now();
     return this.d.store.run(async (tx) => {
       // 1. The zone of each address (R201), before anything else: no price, no row.
@@ -406,7 +423,8 @@ export class PricingService {
       });
       if (heavy.length > 0) throw new ApiError("RULE_REFUSED", heavy);
 
-      // 3. and 4. The price on the grid in force at `quotedAt` (R206).
+      // 3. and 4. The price on the grid in force at `quotedAt` (R206), with the surcharges in force by name: the night by the pickup slot (R207).
+      const surcharges = held ?? appliedOut(settings.surcharges, body.pickup_start_at ?? null);
       const priced = this.compute(
         settings,
         {
@@ -417,6 +435,7 @@ export class PricingService {
           packaging: body.packaging ?? false,
           departureZoneId: departure.zone.id,
           arrivalZoneId: arrival.zone.id,
+          heldSurchargeMillimes: totalOf(surcharges),
         },
         await this.grid(tx, quotedAt, arrival.zone.id, buyer?.company ?? null),
       );
@@ -450,9 +469,8 @@ export class PricingService {
         // No formula for HT and TTC is given yet: both stay null (plan 4b-1).
         amountHtMillimes: null,
         amountTtcMillimes: null,
-        surcharge: settings.rainActive
-          ? { code: "rain", ceiling_millimes: settings.rainCeilingMillimes }
-          : null,
+        surcharges,
+        pickupStartAt: body.pickup_start_at ? new Date(body.pickup_start_at) : null,
         priceListValidFrom: priced.priceListValidFrom,
         quotedAt,
         expiresAt,
@@ -483,8 +501,6 @@ export class PricingService {
     // R802 cap, and it never changes the price.
     if (spec.packaging && packagingRow?.millimes == null)
       missing.push({ name: "packaging", reason: "priceUnavailable" });
-    if (settings.rainActive && settings.rainSurchargeMillimes == null)
-      missing.push({ name: "surcharge", reason: "priceUnavailable" });
     if (missing.length > 0 || base?.millimes == null) throw new ApiError("RULE_REFUSED", missing);
 
     const row = {
@@ -503,11 +519,8 @@ export class PricingService {
         perKg: settings.weightPerKgMillimes,
       },
       optionsFragile: settings.fragileFeeMillimes ?? 0,
-      surcharge: {
-        code: "rain",
-        amount: settings.rainActive ? (settings.rainSurchargeMillimes ?? 0) : 0,
-        ceiling: settings.rainCeilingMillimes,
-      },
+      // A spec carries no pickup slot: with nothing held, no night.
+      surcharge: spec.heldSurchargeMillimes ?? totalOf(appliedOut(settings.surcharges, null)),
       discount: 0,
       stamp: settings.stampMillimes ?? 0,
     };
@@ -548,6 +561,13 @@ export class PricingService {
     );
   }
 
+  /** The surcharges of a pickup slot that starts at `pickupStart` (R207), for a caller that holds them over several quotes (MER5: one import). */
+  async surchargesFor(pickupStart: string): Promise<AppliedSurchargeOut[]> {
+    return this.d.store.run(async (tx) =>
+      appliedOut((await this.d.store.settingsRow(tx)).surcharges, pickupStart),
+    );
+  }
+
   // ---- GET /v1/quotes/{id} -------------------------------------------------------------------
 
   async getQuote(id: string): Promise<QuoteOut> {
@@ -560,6 +580,41 @@ export class PricingService {
     return toQuote(stored, stored.departureZoneName, stored.arrivalZoneName);
   }
 }
+
+const contractShape = (list: AppliedSurcharge[]): AppliedSurchargeOut[] =>
+  list.map((s) => ({
+    code: s.code,
+    millimes: s.amountMillimes,
+    // `appliedSurcharges` drops a surcharge without a ceiling.
+    ceiling_millimes: s.ceilingMillimes!,
+  }));
+/** The surcharges of a price for a pickup slot that starts at `pickupStart`, in the contract's shape (the domain decides which apply). */
+const appliedOut = (table: SurchargeTable, pickupStart: string | null): AppliedSurchargeOut[] =>
+  contractShape(appliedSurcharges(table, pickupStart));
+/** The surcharges of an order after an edit (`editedSurcharges` of the domain), from and to the contract's shape. */
+export const surchargesAfterEdit = (
+  stored: AppliedSurchargeOut[],
+  table: SurchargeTable,
+  movedStart: string | null,
+): AppliedSurchargeOut[] =>
+  contractShape(
+    editedSurcharges(
+      stored.map((s) => ({
+        code: s.code,
+        amountMillimes: s.millimes,
+        ceilingMillimes: s.ceiling_millimes,
+      })),
+      table,
+      movedStart,
+    ),
+  );
+export const totalOf = (list: AppliedSurchargeOut[]): number =>
+  surchargeTotal(list.map((s) => ({ amountMillimes: s.millimes })));
+/** Deprecated `Quote.surcharge`: the rain entry, else null. */
+const rainOf = (list: AppliedSurchargeOut[]): QuoteOut["surcharge"] => {
+  const rain = list.find((s) => s.code === "rain");
+  return rain ? { code: "rain", ceiling_millimes: rain.ceiling_millimes } : null;
+};
 
 /** The contract's lines. VAT and stamp are null until the settings give them. */
 function lineOut(lines: PriceLines, settings: Settings): LineOut[] {
@@ -598,7 +653,8 @@ function toQuote(s: StoredQuote, departureName: string, arrivalName: string): Qu
     amount_ttc_millimes: s.amountTtcMillimes,
     departure_pinned: s.departurePinned,
     arrival_pinned: s.arrivalPinned,
-    surcharge: s.surcharge,
+    surcharges: s.surcharges,
+    surcharge: rainOf(s.surcharges),
     quoted_at: s.quotedAt.toISOString(),
     expires_at: s.expiresAt.toISOString(),
   };

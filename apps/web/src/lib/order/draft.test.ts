@@ -18,7 +18,7 @@ import {
   updateDraft,
   withSenderPhone,
 } from "./draft";
-import { readyDraft } from "./test-draft";
+import { apiReadyDraft, readyDraft } from "./test-draft";
 
 const T0 = Date.parse("2026-11-04T10:00:00Z");
 let store: Map<string, string>;
@@ -57,6 +57,34 @@ describe("a draft saved before the parcel count (PR 1b)", () => {
     store.set(DRAFT_KEY, JSON.stringify(old("3")));
     expect(loadDraft(T0)).toBeNull();
     expect(store.has(DRAFT_KEY)).toBe(false);
+  });
+});
+
+describe("ADM4: a draft saved before the surcharges had a list", () => {
+  const before = (draft: ReturnType<typeof readyDraft>) => {
+    const stored = JSON.parse(JSON.stringify(draft)) as {
+      quote: Record<string, unknown> & { api?: Record<string, unknown> };
+    };
+    delete stored.quote.surcharges;
+    stored.quote.surcharge = { code: "rain", ceilingMillimes: 3_000 };
+    return stored;
+  };
+
+  it("T38: a saved mock quote keeps its surcharge, with the amount of its line", () => {
+    store.set(DRAFT_KEY, JSON.stringify(before(readyDraft(T0))));
+    const quote = loadDraft(T0)?.quote;
+    expect(quote?.surcharges).toEqual([
+      { code: "rain", amountMillimes: 1_000, ceilingMillimes: 3_000 },
+    ]);
+  });
+
+  it("T38: a saved API quote with no surcharge is read with none", () => {
+    const stored = before(apiReadyDraft(T0));
+    stored.quote.api!.surcharge = false;
+    store.set(DRAFT_KEY, JSON.stringify(stored));
+    const quote = loadDraft(T0)?.quote;
+    expect(quote?.surcharges).toEqual([]);
+    expect(quote?.id).toBeDefined();
   });
 });
 

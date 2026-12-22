@@ -111,7 +111,11 @@ export const QUOTE: Quote = {
   amount_ttc_millimes: null,
   departure_pinned: false,
   arrival_pinned: false,
-  surcharge: { code: "rain", ceiling_millimes: null },
+  surcharges: [
+    { code: "night", millimes: 500, ceiling_millimes: 900 },
+    { code: "demand", millimes: 830, ceiling_millimes: 1000 },
+  ],
+  surcharge: null,
   quoted_at: "2026-12-10T08:00:00Z",
   expires_at: "2026-12-10T08:15:00Z",
 };

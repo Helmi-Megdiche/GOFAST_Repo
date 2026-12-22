@@ -10,6 +10,7 @@ import {
   Field,
   Input,
   KeyValue,
+  type KeyValueItem,
   Ltr,
   PageHeader,
   RadioCard,
@@ -39,6 +40,7 @@ import { useSession } from "../session";
 import { useRole } from "./order-actions";
 import { FieldError, SlotSelect, ZoneSelect, useSlotLabel } from "./order-form-fields";
 import { ForbiddenPage, Loading, ReadError } from "./read-states";
+import { useSurchargeRows } from "./surcharge-rows";
 import { useRead } from "./use-read";
 
 /**
@@ -135,6 +137,7 @@ function EditFormScreen({ order, catalog }: { order: OrderDetail; catalog: Catal
   const address = useTranslations("order.address");
   const lines = useTranslations("orders.detail.priceLines");
   const detail = useTranslations("backoffice.orders.detail");
+  const surchargeRows = useSurchargeRows();
   const locale = useLocale() as Locale;
   const { client, reload: reloadSession } = useSession();
   const slotLabelOf = useSlotLabel();
@@ -603,15 +606,22 @@ function EditFormScreen({ order, catalog }: { order: OrderDetail; catalog: Catal
                 <p className="text-sm text-muted">{t("price.noChanges")}</p>
               )}
               <KeyValue
-                items={current.lines.map((line) => ({
-                  term: lines(line.kind),
-                  value:
-                    line.millimes === null ? (
-                      detail("lineNotConfirmed")
-                    ) : (
-                      <Money millimes={line.millimes} />
-                    ),
-                }))}
+                items={current.lines.flatMap<KeyValueItem>((line) =>
+                  // R207: before the change is confirmed, each surcharge on its own row.
+                  line.kind === "surcharge" && current.surcharges?.length
+                    ? surchargeRows(current.surcharges)
+                    : [
+                        {
+                          term: lines(line.kind),
+                          value:
+                            line.millimes === null ? (
+                              detail("lineNotConfirmed")
+                            ) : (
+                              <Money millimes={line.millimes} />
+                            ),
+                        },
+                      ],
+                )}
               />
               {current.address_unconfirmed ? (
                 <Alert tone="warning">{detail("addressUnconfirmed")}</Alert>

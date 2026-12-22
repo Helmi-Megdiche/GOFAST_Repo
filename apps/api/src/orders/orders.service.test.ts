@@ -31,7 +31,12 @@ const bodyHashFor = (b: OrderCreate) => bodyHashOf(keys, b);
 // literal (a quote that expires on 2026-11-25, a slot on 2026-11-21) is expired, or in the past, in the shifted run, and the run fails.
 const NOW = new Date();
 const actor: Actor = { accountId: "acc", userId: "acc", role: "individual" };
-const settings = { maxParcels: 10, cashCeilingB2bMillimes: 1_000_000 } as Settings;
+const OFF = { active: false, amountMillimes: null, ceilingMillimes: null };
+const settings = {
+  maxParcels: 10,
+  cashCeilingB2bMillimes: 1_000_000,
+  surcharges: { night: OFF, rain: OFF, demand: OFF },
+} as Settings;
 const mac = (text: string, pin: { x: number; y: number } | null) =>
   keys.mac("quote-address", addressPriceKey({ text, pin }));
 const FROM = { text: "12 rue A", landmark: "", pin: { x: 10.05, y: 36.05 } };
@@ -57,6 +62,7 @@ const quote = (over: Partial<ReadQuote> = {}): ReadQuote =>
       { kind: "vat", unit_millimes: null, count: 1, millimes: null },
     ],
     totalMillimes: 6000,
+    surcharges: [],
     priceListValidFrom: new Date("2026-11-06T00:00:00.000Z"),
     quotedAt: new Date(NOW.getTime() - 60_000),
     expiresAt: new Date(NOW.getTime() + 600_000),

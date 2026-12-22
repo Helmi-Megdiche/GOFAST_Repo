@@ -41,14 +41,16 @@ const TABLE: PriceTable = {
   distance: 2_500,
   weight: { includedKg: 2, perKg: 500 },
   optionsFragile: 0,
-  surcharge: { code: "rain", amount: 1_000, ceiling: null },
+  surcharge: 1_000,
   discount: 0,
   stamp: 0,
 };
 
+const RAIN = { code: "rain" as const, amountMillimes: 1_000, ceilingMillimes: null };
+
 let counter = 0;
 const makeQuote = (input: PriceInput, at: number) =>
-  makeQuoteWith(input, at, TABLE, `quote-${++counter}`);
+  makeQuoteWith(input, at, { ...TABLE, surcharges: [RAIN] }, `quote-${++counter}`);
 const priceLines = (input: PriceInput) => priceLinesWith(input, TABLE);
 
 const SERVICES: ServiceCode[] = ["express", "standard", "scheduled"];
@@ -130,8 +132,16 @@ describe("example pricing (R204)", () => {
 
   it("names the surcharge and leaves its ceiling unknown (R207: [PLAFOND])", () => {
     const quote = makeQuote(input(), T0);
-    expect(quote.surcharge).toEqual({ code: "rain", ceilingMillimes: null });
-    expect(quote.lines.surcharge.totalMillimes).toBeGreaterThan(0);
+    expect(quote.surcharges).toEqual([RAIN]);
+    expect(quote.lines.surcharge.totalMillimes).toBe(1_000);
+  });
+
+  it("T38: the surcharge line is the sum of the surcharges named", () => {
+    const night = { code: "night" as const, amountMillimes: 700, ceilingMillimes: 900 };
+    const table = { ...TABLE, surcharges: [night, RAIN] };
+    const quote = makeQuoteWith(input({ parcels: same(3, 1) }), T0, table, "q");
+    expect(quote.lines.surcharge).toEqual({ unitMillimes: 1_700, count: 1, totalMillimes: 1_700 });
+    expect(quote.surcharges).toEqual([night, RAIN]);
   });
 
   it("a change to any priced field changes the price key", () => {

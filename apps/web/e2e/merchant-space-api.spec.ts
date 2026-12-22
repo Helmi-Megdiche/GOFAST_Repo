@@ -159,6 +159,10 @@ const REPORT: S["OrderImport"] = {
   valid_count: 2,
   refused_count: 2,
   total_millimes: 18_500,
+  surcharges: [
+    { code: "night", millimes: 700, ceiling_millimes: 900 },
+    { code: "demand", millimes: 800, ceiling_millimes: 1_000 },
+  ],
   lines: [
     line(2),
     line(3, {
@@ -343,6 +347,9 @@ test("T08 PRO-02: each error is explained, the good lines go with a new key and 
   await expect(rows.filter({ hasText: "Client Test 5" })).toContainText("Commande : ligne refusée");
   await expect(main(page)).toContainText("18,500");
   await expect(main(page)).not.toContainText("Hors TVA");
+  // T38 R207: before the merchant confirms, each surcharge with its amount per order and its ceiling.
+  await expect(main(page).getByText(/Majoration nuit de 0,700/)).toContainText("0,900");
+  await expect(main(page).getByText(/Majoration forte demande de 0,800/)).toContainText("1,000");
 
   const [download] = await Promise.all([
     page.waitForEvent("download"),

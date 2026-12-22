@@ -206,9 +206,11 @@ function weightsG(form: PhoneOrderForm): number[] | null {
 export function quoteRequest(
   form: PhoneOrderForm,
   locale: Locale,
+  slots: Slot[],
   customerId?: string,
 ): QuoteRequest | null {
   const grams = weightsG(form);
+  const pickup = slotWindow(slots, form.sender.slotId);
   const declared = parseMillimes(form.declaredValue, locale);
   if (
     grams === null ||
@@ -230,6 +232,8 @@ export function quoteRequest(
     declared_value_millimes: declared.millimes,
     departure: address(form.sender),
     arrival: address(form.recipient),
+    // R207: the night surcharge is decided by the pickup slot, so it is part of what is asked.
+    ...(pickup ? { pickup_start_at: pickup.start_at } : {}),
     // R206: the price is the customer's (the grid of its company's contract), so the customer is part of what is asked.
     ...(customerId ? { customer_id: customerId } : {}),
   };
@@ -239,9 +243,10 @@ export function quoteRequest(
 export const quoteKey = (
   form: PhoneOrderForm,
   locale: Locale,
+  slots: Slot[],
   customerId?: string,
 ): string | null => {
-  const request = quoteRequest(form, locale, customerId);
+  const request = quoteRequest(form, locale, slots, customerId);
   return request === null ? null : JSON.stringify(request);
 };
 
@@ -299,7 +304,7 @@ export function orderBody(
   slots: Slot[],
 ): OrderCreate | null {
   const ctx = { kind: customer.kind, locale, slots, quote };
-  const request = quoteRequest(form, locale);
+  const request = quoteRequest(form, locale, slots);
   const recipientPhone = normalizePhone(form.recipient.phone);
   const pickup = slotWindow(slots, form.sender.slotId);
   const delivery = form.service === "scheduled" ? slotWindow(slots, form.deliverySlotId) : null;

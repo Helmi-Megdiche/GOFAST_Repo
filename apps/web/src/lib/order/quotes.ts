@@ -30,6 +30,7 @@ export function createQuoteDesk(
       ask.departure.zoneId ?? null,
       ask.arrival.zoneId ?? null,
       ask.declaredValueMillimes,
+      ask.pickupStartAt,
     ]);
 
   return {

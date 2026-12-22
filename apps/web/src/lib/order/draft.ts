@@ -7,6 +7,7 @@ import {
   DRAFT_LOCK_MS,
   DRAFT_RETENTION_MS,
   PRICE_LINES,
+  SURCHARGE_CODES,
   MAX_PARCELS,
   type PriceLine,
   type PriceLines,
@@ -55,9 +56,10 @@ export type ApiQuoteInfo = {
   arrivalZoneId: string;
   arrivalZoneName: string;
   declaredValueMillimes: number | null;
+  /** R207: the pickup slot start the night surcharge was decided for. Absent from a draft saved before it: priced again. */
+  pickupStartAt?: string | null;
   /** Lines the API gives no amount for (vat, stamp): absent from `lines`, never 0. */
   unpricedLines: PriceLine[];
-  surcharge: boolean;
   taxBasis: "ttc" | "ht" | null;
 };
 
@@ -218,7 +220,13 @@ const quoteShape = z
       }),
     ),
     totalMillimes: millimes,
-    surcharge: z.object({ code: z.literal("rain"), ceilingMillimes: millimes.nullable() }),
+    surcharges: z.array(
+      z.object({
+        code: z.enum(SURCHARGE_CODES),
+        amountMillimes: millimes,
+        ceilingMillimes: millimes.nullable(),
+      }),
+    ),
     quotedAt: z.string(),
     expiresAt: z.string(),
     api: z
@@ -228,8 +236,8 @@ const quoteShape = z
         arrivalZoneId: z.string(),
         arrivalZoneName: z.string(),
         declaredValueMillimes: millimes.nullable(),
+        pickupStartAt: z.string().nullable().optional(),
         unpricedLines: z.array(z.enum(PRICE_LINES)),
-        surcharge: z.boolean(),
         taxBasis: z.enum(["ttc", "ht"]).nullable(),
       })
       .optional(),
@@ -311,8 +319,37 @@ function migrateVersion(value: unknown): unknown {
   return (value as { version?: unknown }).version === 1 ? { ...value, version: 2 } : value;
 }
 
+/**
+ * ADM4: a quote saved before `surcharges` named its one surcharge in `surcharge`, its amount being the surcharge line. It is read as a list, so
+ * a saved draft keeps its price.
+ */
+function migrateSurcharges(value: unknown): unknown {
+  if (typeof value !== "object" || value === null) return value;
+  const draft = value as { quote?: unknown };
+  const quote = draft.quote;
+  if (typeof quote !== "object" || quote === null || "surcharges" in quote) return value;
+  const old = quote as {
+    surcharge?: { code?: unknown; ceilingMillimes?: unknown };
+    lines?: { surcharge?: { totalMillimes?: unknown } };
+    api?: { surcharge?: unknown };
+  };
+  const amountMillimes = old.lines?.surcharge?.totalMillimes;
+  const applied = old.api ? old.api.surcharge === true : Number(amountMillimes) > 0;
+  const surcharges =
+    applied && old.surcharge
+      ? [
+          {
+            code: old.surcharge.code,
+            amountMillimes,
+            ceilingMillimes: old.surcharge.ceilingMillimes,
+          },
+        ]
+      : [];
+  return { ...draft, quote: { ...quote, surcharges } };
+}
+
 function migrate(value: unknown): unknown {
-  return migrateVersion(migrateWeights(value));
+  return migrateSurcharges(migrateVersion(migrateWeights(value)));
 }
 
 /**

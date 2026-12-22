@@ -168,8 +168,8 @@ export const catalog = (over: Partial<Catalog> = {}): Catalog => ({
 export type QuoteOptions = {
   id?: string;
   total?: number;
-  /** When it is not null the quote has the rain surcharge. */
-  surcharge?: number;
+  /** The surcharges of the quote (R207), by name; their sum is the surcharge line. */
+  surcharges?: NonNullable<Quote["surcharges"]>;
 };
 
 let quotes = 0;
@@ -178,7 +178,9 @@ let quotes = 0;
 export function quoteFor(body: QuoteRequest, options: QuoteOptions = {}): Quote {
   const offer = body.service === "express" ? "express" : "standard";
   const packaging = body.packaging ? PACKAGING * body.parcels.length : 0;
-  const surcharge = options.surcharge ?? 0;
+  const surcharges = options.surcharges ?? [];
+  const surcharge = surcharges.reduce((sum, item) => sum + item.millimes, 0);
+  const rain = surcharges.find((item) => item.code === "rain");
   const total = options.total ?? TOTALS[offer] + packaging + surcharge;
   const line = (
     kind: Exclude<Quote["lines"][number]["kind"], "discount">,
@@ -220,7 +222,8 @@ export function quoteFor(body: QuoteRequest, options: QuoteOptions = {}): Quote 
     amount_ht_millimes: null,
     amount_ttc_millimes: null,
     tax_basis: null,
-    surcharge: options.surcharge == null ? null : { code: "rain", ceiling_millimes: 3_000 },
+    surcharges,
+    surcharge: rain ? { code: "rain", ceiling_millimes: rain.ceiling_millimes } : null,
     quoted_at: MORNING.toISOString(),
     expires_at: new Date(MORNING.getTime() + 15 * 60_000).toISOString(),
   };

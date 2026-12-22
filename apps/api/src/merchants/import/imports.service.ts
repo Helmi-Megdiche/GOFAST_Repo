@@ -8,7 +8,11 @@ import type { Upload } from "../../http/multipart.ts";
 import type { Actor } from "../../http/session.ts";
 import type { OrderCreate, OrdersService } from "../../orders/orders.service.ts";
 import { PROVISIONAL } from "../../provisional.ts";
-import { buyerOf, type PricingService } from "../../pricing/pricing.service.ts";
+import {
+  type AppliedSurchargeOut,
+  buyerOf,
+  type PricingService,
+} from "../../pricing/pricing.service.ts";
 import { balanceOf, type CreditFacts } from "../credit.service.ts";
 import { parseCsv } from "./csv.ts";
 import { columnsOf, type LineValue, readLine, zoneIndex } from "./lines.ts";
@@ -30,9 +34,25 @@ export type ImportsPort = {
   sender(actor: Actor): Promise<Sender | null>;
   /** R211: the facts of `core.credit_balance` for the merchant's own company; null when it has none to read. */
   credit(actor: Actor, at: Date): Promise<CreditFacts | null>;
+  /**
+   * The surcharges kept by an order of an earlier call of this import (`core.orders.surcharges`), one whose pickup slot still starts at
+   * `pickupStart`; null when there is none.
+   */
+  surchargesOfOrders(
+    actor: Actor,
+    orderIds: string[],
+    pickupStart: string,
+  ): Promise<AppliedSurchargeOut[] | null>;
   record(
     actor: Actor,
-    report: { id: string; fileName: string; dryRun: boolean; at: Date; lines: ImportLineOut[] },
+    report: {
+      id: string;
+      fileName: string;
+      dryRun: boolean;
+      at: Date;
+      lines: ImportLineOut[];
+      surcharges: AppliedSurchargeOut[];
+    },
   ): Promise<void>;
   read(actor: Actor, id: string): Promise<ImportOut | null>;
 };
@@ -42,7 +62,7 @@ type Deps = {
   /** Review S2: the per-user cap of imports (absent in unit tests that do not test it). */
   limit?: (actor: Actor) => Promise<{ allowed: boolean; retryAfterMs: number }>;
   orders: Pick<OrdersService, "check" | "create" | "findCreated">;
-  pricing: Pick<PricingService, "quote" | "listServices">;
+  pricing: Pick<PricingService, "quote" | "listServices" | "surchargesFor">;
   now?: () => Date;
 };
 
@@ -223,6 +243,14 @@ export class OrderImportsService {
     const byName = zoneIndex(zones);
     const cell = (row: Row, column: "name" | "city") => kept(row.cells[columns[column]!] ?? "");
 
+    // R205, R207: the surcharges of this run, the same for every line of the file, the night by the one pickup slot of the form. A retry
+    // that finds orders already made keeps what they paid, whatever is in force now.
+    const made = [...earlier.values()].map((order) => order.id);
+    const surcharges =
+      (made.length > 0
+        ? await this.d.port.surchargesOfOrders(actor, made, fields.pickup_start_at)
+        : null) ?? (await this.d.pricing.surchargesFor(fields.pickup_start_at));
+
     // Every line is checked and priced first: nothing is created before the total is compared.
     const lines: Line[] = [];
     // The prices of the valid lines so far (an order already created is in the balance read above, not here).
@@ -254,7 +282,7 @@ export class OrderImportsService {
         continue;
       }
       try {
-        const body = await this.price(actor, value, fields, sender, slot, landmark);
+        const body = await this.price(actor, value, fields, sender, slot, landmark, surcharges);
         await this.d.orders.check(actor, body);
         // R211: a line that would pass what is left is refused; a later, cheaper line may still fit.
         if (available !== null && counted + body.accepted_total_millimes > available) {
@@ -318,6 +346,7 @@ export class OrderImportsService {
       dryRun,
       at,
       lines: lines.map((l) => l.out),
+      surcharges,
     });
     // What was stored is what `getOrderImport` will answer.
     return this.get(actor, id);
@@ -331,6 +360,7 @@ export class OrderImportsService {
     sender: Sender,
     slot: { start_at: string; end_at: string },
     landmark: string,
+    surcharges: AppliedSurchargeOut[],
   ): Promise<OrderCreate> {
     const quote = await this.d.pricing.quote(
       {
@@ -339,8 +369,10 @@ export class OrderImportsService {
         parcels: [{ weight_g: v.weightG }],
         departure: { text: fields.pickup_address, zone_id: fields.pickup_zone_id },
         arrival: { text: v.address, zone_id: v.zoneId },
+        pickup_start_at: fields.pickup_start_at,
       },
       buyerOf(actor),
+      surcharges,
     );
     return {
       quote_id: quote.id,

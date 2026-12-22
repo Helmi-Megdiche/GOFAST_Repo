@@ -180,7 +180,17 @@ describe("T26 DR26: who enters and cancels a payment", () => {
     const seen = async (user: string, role: string) =>
       (await asApp(db, { user, role }, "select id from gestion.payments where id = $1", [p.id]))
         .length;
-    for (const role of ["management", "operations", "admin", "customer_service", "agent", "logistics", "cashier", "driver", "individual"])
+    for (const role of [
+      "management",
+      "operations",
+      "admin",
+      "customer_service",
+      "agent",
+      "logistics",
+      "cashier",
+      "driver",
+      "individual",
+    ])
       expect(await seen(await account(db, role), role), role).toBe(0);
     expect(await seen(priv.owner, "individual")).toBe(1);
   });

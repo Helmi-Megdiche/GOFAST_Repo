@@ -2,6 +2,7 @@ import type { components } from "@fastgo/contract";
 import {
   cashOrderBlocked,
   addressPriceKey,
+  appliedSurcharges,
   canAutoConfirm,
   cancelFeeOf,
   cancelOption,
@@ -35,7 +36,9 @@ import {
   type Search,
   staffOnlyFields,
 } from "./staff-search.ts";
+import { surchargesAfterEdit, totalOf } from "../pricing/pricing.service.ts";
 import type {
+  AppliedSurchargeOut,
   Buyer,
   EditPricing,
   PriceSpec,
@@ -151,6 +154,8 @@ export type EditStored = {
   declaredValueMillimes: number | null;
   fragile: boolean;
   packaging: boolean;
+  /** R207: the surcharges of the order by name (`core.orders.surcharges`). */
+  surcharges: AppliedSurchargeOut[];
 };
 /** What a written edit puts in the database, all decided (the order columns hold the merged values; the parties only what changed). */
 export type EditWrite = {
@@ -163,8 +168,16 @@ export type EditWrite = {
     senderName: string;
     pickupSlot: Window;
     deliverySlot: Window | null;
-    /** The new price lines, or null when no price input changed (the stored lines, total and grid date stay as they are). */
-    price: { lines: OrderOut["lines"]; nullLines: string[]; priceListValidFrom: Date } | null;
+    /**
+     * The new price, or null when it did not change (the stored lines, total and grid date stay as they are). `priceListValidFrom` is null
+     * when only the night surcharge moved: the grid date stays.
+     */
+    price: {
+      lines: OrderOut["lines"];
+      nullLines: string[];
+      priceListValidFrom: Date | null;
+      surcharges: AppliedSurchargeOut[];
+    } | null;
     departureZoneId: string;
     arrivalZoneId: string;
     addressUnconfirmed: boolean;
@@ -784,6 +797,13 @@ export class OrdersService {
       changed.push({ name: "parcel.fragile", reason: "quoteChanged" });
     if ((body.parcel.declared_value_millimes ?? null) !== quote.declaredValueMillimes)
       changed.push({ name: "parcel.declared_value_millimes", reason: "quoteChanged" });
+    // R207 (ADM4): the night was decided for the quote's slot start. A quote made without one holds no night: a slot that carries one now is
+    // refused the same way. Both before the phone proof is spent.
+    const start = body.sender.slot.start_at;
+    const otherSlot = quote.pickupStartAt
+      ? Date.parse(start) !== quote.pickupStartAt.getTime()
+      : appliedSurcharges(settings.surcharges, start).some((s) => s.code === "night");
+    if (otherSlot) changed.push({ name: "sender.slot", reason: "quoteChanged" });
     if (changed.length > 0) throw new ApiError("RULE_REFUSED", changed);
     const keyOf = (a: { text: string; pin?: { x: number; y: number } | null }) =>
       this.d.keys.mac("quote-address", addressPriceKey({ text: a.text, pin: a.pin ?? null }));
@@ -806,6 +826,8 @@ export class OrdersService {
         packaging: quote.packaging,
         departureZoneId: quote.departureZoneId,
         arrivalZoneId: quote.arrivalZoneId,
+        // R205: the surcharges of the quote are held, whatever is in force now.
+        heldSurchargeMillimes: quote.surcharges.reduce((sum, s) => sum + s.millimes, 0),
       },
       at,
       actor && company ? { actor, company } : null,
@@ -1165,6 +1187,7 @@ export class OrdersService {
           previous_total_millimes: s.totalMillimes,
           total_millimes: s.totalMillimes,
           lines: s.lines,
+          surcharges: s.surcharges,
           address_unconfirmed: s.addressUnconfirmed,
         },
         write: null,
@@ -1172,6 +1195,7 @@ export class OrdersService {
 
     // 6. Only a price input re-prices (service, type, parcels, fragile, packaging, declared value, a zone); otherwise the stored lines and
     // total stay. Re-priced: the whole order after the change, on the grid the order was priced on (R206), with today's settings.
+    // The surcharges are the exception (R207, ADM4): the order keeps its own, and only the night follows a pickup slot that starts elsewhere.
     const priceInputs = [
       "service.code",
       "parcel.type",
@@ -1182,17 +1206,39 @@ export class OrdersService {
     ];
     const repriced =
       priceInputs.some((n) => changed.includes(n)) || pickup.zoneMoved || delivery.zoneMoved;
-    const priced = repriced
-      ? await pricing.priceAt({
-          service: code,
-          parcelType,
-          parcels: weights.map((weight_g) => ({ weight_g })),
-          fragile,
-          packaging,
-          departureZoneId: pickup.address.zoneId,
-          arrivalZoneId: delivery.address.zoneId,
-        })
-      : null;
+    const moved = Date.parse(pickupSlot.start_at) !== Date.parse(s.pickupSlot.start_at);
+    const surcharges = moved
+      ? surchargesAfterEdit(s.surcharges, settings.surcharges, pickupSlot.start_at)
+      : s.surcharges;
+    const surcharge = totalOf(surcharges);
+    const nightDelta = surcharge - totalOf(s.surcharges);
+    let priced: {
+      lines: OrderOut["lines"];
+      totalMillimes: number;
+      priceListValidFrom: Date | null;
+    } | null = null;
+    if (repriced)
+      priced = await pricing.priceAt({
+        service: code,
+        parcelType,
+        parcels: weights.map((weight_g) => ({ weight_g })),
+        fragile,
+        packaging,
+        departureZoneId: pickup.address.zoneId,
+        arrivalZoneId: delivery.address.zoneId,
+        heldSurchargeMillimes: surcharge,
+      });
+    // Only the night moved: the surcharge line and the total, every other stored line as it is.
+    else if (nightDelta !== 0)
+      priced = {
+        lines: s.lines.map((l) =>
+          l.kind === "surcharge"
+            ? { kind: l.kind, unit_millimes: surcharge, count: 1, millimes: surcharge }
+            : l,
+        ),
+        totalMillimes: s.totalMillimes + nightDelta,
+        priceListValidFrom: null,
+      };
     const totalMillimes = priced ? priced.totalMillimes : s.totalMillimes;
     // The COD is frozen; the cash of the order (COD + the freight when due in cash) must still fit under the ceiling.
     const codRefusal = priced
@@ -1221,6 +1267,7 @@ export class OrdersService {
       previous_total_millimes: s.totalMillimes,
       total_millimes: totalMillimes,
       lines: priced ? priced.lines : s.lines,
+      surcharges,
       address_unconfirmed: addressUnconfirmed,
     });
     // RV-05: an acceptance carries the total that was shown; it is compared with the one of now.
@@ -1251,6 +1298,7 @@ export class OrdersService {
             lines: priced.lines,
             nullLines: priced.lines.filter((l) => l.millimes === null).map((l) => l.kind),
             priceListValidFrom: priced.priceListValidFrom,
+            surcharges,
           },
           departureZoneId: pickup.address.zoneId,
           arrivalZoneId: delivery.address.zoneId,

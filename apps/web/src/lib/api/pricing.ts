@@ -64,7 +64,12 @@ function toDraftQuote(data: ApiQuote, ask: QuoteAsk, at: number): DraftQuote {
     input: ask.input,
     lines,
     totalMillimes: data.total_millimes,
-    surcharge: { code: "rain", ceilingMillimes: data.surcharge?.ceiling_millimes ?? null },
+    // R207: every surcharge by name. A missing list is read as empty (contract).
+    surcharges: (data.surcharges ?? []).map((item) => ({
+      code: item.code,
+      amountMillimes: item.millimes,
+      ceilingMillimes: item.ceiling_millimes,
+    })),
     quotedAt: new Date(at).toISOString(),
     expiresAt: new Date(at + validity).toISOString(),
     api: {
@@ -73,8 +78,8 @@ function toDraftQuote(data: ApiQuote, ask: QuoteAsk, at: number): DraftQuote {
       arrivalZoneId: data.arrival.zone_id,
       arrivalZoneName: data.arrival.zone_name,
       declaredValueMillimes: ask.declaredValueMillimes,
+      pickupStartAt: ask.pickupStartAt,
       unpricedLines,
-      surcharge: data.surcharge !== null,
       taxBasis: data.tax_basis,
     },
   };
@@ -180,6 +185,7 @@ export function createApiPricing(client: ReturnType<typeof createApiClient>): Pr
             declared_value_millimes: ask.declaredValueMillimes,
             departure: addressInput(ask.departure),
             arrival: addressInput(ask.arrival),
+            ...(ask.pickupStartAt ? { pickup_start_at: ask.pickupStartAt } : {}),
           },
         });
         if (response.ok && data) return { status: "ok", quote: toDraftQuote(data, ask, at) };

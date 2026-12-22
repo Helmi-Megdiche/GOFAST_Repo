@@ -125,6 +125,30 @@ function RefusedTable({ lines, action }: { lines: OrderImportLine[]; action?: Re
   );
 }
 
+/** P03, R207: each surcharge in the price of every line, with its ceiling, before the merchant confirms. */
+function ImportSurcharges({
+  surcharges,
+}: {
+  surcharges: NonNullable<OrderImportReport["surcharges"]>;
+}) {
+  const t = useTranslations("merchantImport");
+  const price = useTranslations("order.price");
+  if (surcharges.length === 0) return null;
+  return (
+    <Alert tone="info">
+      {surcharges.map((item) => (
+        <span key={item.code} className="block">
+          {t.rich("surcharge", {
+            name: price(`surchargeNames.${item.code}`),
+            amount: () => <Money millimes={item.millimes} />,
+            ceiling: () => <Money millimes={item.ceiling_millimes} />,
+          })}
+        </span>
+      ))}
+    </Alert>
+  );
+}
+
 export function ImportReportView({
   report,
   notice,
@@ -197,6 +221,7 @@ export function ImportReportView({
           detail={t("totalDetail")}
         />
       </div>
+      <ImportSurcharges surcharges={report.surcharges ?? []} />
       {refused.length === 0 ? (
         <Alert tone="success">{t("noneRefused")}</Alert>
       ) : (

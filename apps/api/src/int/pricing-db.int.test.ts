@@ -230,6 +230,12 @@ describe("core.pricing_settings: one typed row, the values of the plan", () => {
       "declared_value_fee_millimes",
       "rain_surcharge_millimes",
       "rain_ceiling_millimes",
+      "night_surcharge_millimes",
+      "night_ceiling_millimes",
+      "night_start_hour",
+      "night_end_hour",
+      "demand_surcharge_millimes",
+      "demand_ceiling_millimes",
     ])
       expect(s[key], key).toBeNull();
   });

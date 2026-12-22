@@ -1,3 +1,4 @@
+import type { components } from "@fastgo/contract";
 import { isStorableTimestamp } from "@fastgo/domain";
 import { sql, type SQL } from "drizzle-orm";
 import type { Db, Tx } from "../db/index.ts";
@@ -17,6 +18,18 @@ import type {
 } from "./settings.service.ts";
 
 type Raw = Record<string, unknown>;
+
+/** The values of the surcharges (contract `SurchargeSettingName`): changed like a setting, listed by `listSurcharges` only. */
+export const SURCHARGE_SETTING_NAMES = [
+  "night_surcharge_millimes",
+  "night_ceiling_millimes",
+  "night_start_hour",
+  "night_end_hour",
+  "rain_surcharge_millimes",
+  "rain_ceiling_millimes",
+  "demand_surcharge_millimes",
+  "demand_ceiling_millimes",
+] as const satisfies readonly components["schemas"]["SurchargeSettingName"][];
 
 /** Every platform setting, once, in the order of the contract's `SettingName` (a test compares the two, and `gestion.setting_rule`). */
 export const SETTING_NAMES = [

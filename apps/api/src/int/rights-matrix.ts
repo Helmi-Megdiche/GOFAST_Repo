@@ -182,12 +182,18 @@ export const ROWS: Row[] = [
   {
     id: "DR14",
     letters: { Dir: "V", Ops: "V", Cpt: "V", Adm: "V" },
-    operations: [read("listContracts"), read("getCreditBalance"), read("listPriceLists")],
+    // ADM4 (CMD-04, R207): the surcharges are read by the roles that read the price grids, and switched by those that prepare them.
+    operations: [
+      read("listContracts"),
+      read("getCreditBalance"),
+      read("listPriceLists"),
+      read("listSurcharges"),
+    ],
   },
   {
     id: "DR15",
     letters: { Ops: "G", Adm: "G" },
-    operations: [write("createContract"), write("createPriceList")],
+    operations: [write("createContract"), write("createPriceList"), write("updateSurcharge")],
   },
   {
     id: "DR16",

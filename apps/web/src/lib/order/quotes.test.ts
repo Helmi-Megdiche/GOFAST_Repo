@@ -18,7 +18,13 @@ const address = (zoneId: string) => ({
 
 const askFor = (
   service: "express" | "standard",
-  over: Partial<{ weightG: number; from: string; to: string; declared: number | null }> = {},
+  over: Partial<{
+    weightG: number;
+    from: string;
+    to: string;
+    declared: number | null;
+    pickup: string;
+  }> = {},
 ): QuoteAsk => ({
   input: {
     service,
@@ -33,6 +39,7 @@ const askFor = (
   departure: address(over.from ?? "departure"),
   arrival: address(over.to ?? "arrival"),
   declaredValueMillimes: over.declared ?? null,
+  pickupStartAt: over.pickup ?? "2026-11-05T09:00:00.000Z",
 });
 
 const priced = (id: string): QuoteAnswer => ({
@@ -42,7 +49,7 @@ const priced = (id: string): QuoteAnswer => ({
     input: askFor("standard").input,
     lines: {},
     totalMillimes: 10_000,
-    surcharge: { code: "rain", ceilingMillimes: null },
+    surcharges: [],
     quotedAt: new Date(T0).toISOString(),
     expiresAt: new Date(T0 + 15 * MINUTE).toISOString(),
   },
@@ -118,6 +125,7 @@ describe("quote desk (GH-158, no request storm, no stale answer)", () => {
     ["the departure délégation", { from: "other" }],
     ["the delivery délégation", { to: "other" }],
     ["the declared value", { declared: 1000 }],
+    ["the pickup slot (R207)", { pickup: "2026-11-05T21:00:00.000Z" }],
   ])("a change of %s is a new key", async (_name, over) => {
     const { port, sent } = slowPort();
     const desk = createQuoteDesk(

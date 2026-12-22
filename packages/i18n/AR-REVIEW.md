@@ -125,6 +125,7 @@ native-speaker review before release (CLAUDE.md).
 | `apiErrors.priceUnavailable` | سعر هذا الخيار غير متوفر بعد. | Le prix de cette option n'est pas encore disponible. | [ ] |
 | `apiErrors.quoteChanged` | تغيّر السعر: راجع المجموع الجديد قبل التأكيد. | Le prix a changé : vérifiez le nouveau total avant de valider. | [ ] |
 | `apiErrors.slotInvalid` | الفترة الزمنية المختارة غير صالحة: تحقق من الأوقات أو اختر فترة لم تنقضِ بعد. | Le créneau choisi n'est pas valable : vérifiez les heures, ou choisissez un créneau à venir. | [ ] |
+| `apiErrors.surchargeIncomplete` | لا يمكن تفعيل هذه الرسوم الإضافية: ينقصها مبلغ أو حد أقصى أو ساعة. | Cette majoration ne peut pas être activée : il manque un montant, un plafond ou une heure. | [ ] |
 | `apiErrors.termsRequired` | يرجى قبول الشروط والأحكام لإنشاء حسابك. | Acceptez les conditions générales pour créer votre compte. | [ ] |
 | `apiErrors.tooHeavy` | أحد الطرود يتجاوز الوزن الأقصى. | Un colis dépasse le poids maximal. | [ ] |
 | `apiErrors.tooManyParcels` | عدد الطرود كبير جدًا لطلب واحد. | Il y a trop de colis pour une seule commande. | [ ] |
@@ -2990,6 +2991,7 @@ native-speaker review before release (CLAUDE.md).
 | `merchantImport.slotPlaceholder` | اختر موعدًا | Choisissez un créneau | [ ] |
 | `merchantImport.statusChecked` | تم التحقق من الملف: {ready, plural, one {سطر جاهز} two {سطران جاهزان} few {# أسطر جاهزة} many {# سطرًا جاهزًا} other {# سطر جاهز}}، {refused, plural, one {سطر يحتاج تصحيحًا} two {سطران يحتاجان تصحيحًا} few {# أسطر تحتاج تصحيحًا} many {# سطرًا يحتاج تصحيحًا} other {# سطر يحتاج تصحيحًا}}. | Fichier vérifié : {ready, plural, one {# ligne prête} other {# lignes prêtes}}, {refused, plural, one {# à corriger} other {# à corriger}}. | [ ] |
 | `merchantImport.statusDone` | {count, plural, one {تم إنشاء طلب واحد.} two {تم إنشاء طلبين.} few {تم إنشاء # طلبات.} many {تم إنشاء # طلبًا.} other {تم إنشاء # طلب.}} | {count, plural, one {# commande créée.} other {# commandes créées.}} | [ ] |
+| `merchantImport.surcharge` | رسوم إضافية ({name}) بقيمة <amount></amount> لكل طلبية، بحد أقصى <ceiling></ceiling>. | Majoration {name} de <amount></amount> par commande, plafonnée à <ceiling></ceiling>. | [ ] |
 | `merchantImport.template` | نموذج Excel | Modèle Excel | [ ] |
 | `merchantImport.templateNote` | احذف سطر المثال قبل الإرسال. | Supprimez la ligne d'exemple avant l'envoi. | [ ] |
 | `merchantImport.title` | استيراد الطلبات | Importer des commandes | [ ] |
@@ -3293,6 +3295,8 @@ native-speaker review before release (CLAUDE.md).
 | `order.price.provisional` | سعر مبدئي | Prix provisoire | [ ] |
 | `order.price.provisionalNote` | مبلغ على سبيل المثال، يُحدَّد حسب الطرد والخدمة. | Montant d'exemple, à préciser selon le colis et l'offre. | [ ] |
 | `order.price.provisionalNoteApi` | يظهر السعر الدقيق في خطوة الخدمة. | Le prix exact s'affiche à l'étape Service. | [ ] |
+| `order.price.surchargeNames.demand` | الطلب المرتفع | forte demande | [ ] |
+| `order.price.surchargeNames.night` | الليل | nuit | [ ] |
 | `order.price.surchargeNames.rain` | المطر | pluie | [ ] |
 | `order.price.timeLeft` | السعر مضمون لمدة {time} أخرى. | Prix garanti encore {time}. | [ ] |
 | `order.price.timeLeftShort` | {minutes, plural, zero {لم يبقَ وقت من الضمان.} one {بقيت دقيقة واحدة من الضمان.} two {بقيت دقيقتان من الضمان.} few {بقيت # دقائق من الضمان.} many {بقيت # دقيقة من الضمان.} other {بقيت # دقيقة من الضمان.}} | {minutes, plural, one {Plus que # min de garantie.} other {Plus que # min de garantie.}} | [ ] |
@@ -3393,7 +3397,8 @@ native-speaker review before release (CLAUDE.md).
 | `order.service.retry` | أعد المحاولة | Réessayer | [ ] |
 | `order.service.slot` | موعد التسليم | Créneau de livraison | [ ] |
 | `order.service.submit` | مراجعة طلبي | Vérifier ma commande | [ ] |
-| `order.service.surcharge` | رسوم إضافية ({name}) بقيمة <amount></amount> مشمولة، بحد أقصى <ceiling></ceiling>. نعرضها الآن حتى لا يتغير السعر في النهاية. | Majoration {name} de <amount></amount> incluse, plafonnée à <ceiling></ceiling>. Elle est affichée pour que le prix ne change pas à la fin. | [ ] |
+| `order.service.surcharge` | رسوم إضافية ({name}) بقيمة <amount></amount> مشمولة، بحد أقصى <ceiling></ceiling>. | Majoration {name} de <amount></amount> incluse, plafonnée à <ceiling></ceiling>. | [ ] |
+| `order.service.surchargeWhy` | نعرضها الآن حتى لا يتغير السعر في النهاية. | Nous l’affichons maintenant pour que le prix ne change pas à la fin. | [ ] |
 | `order.service.title` | متى يجب أن يصل؟ | Quand doit-il arriver ? | [ ] |
 | `order.service.unavailable` | غير متاح بعد لهذين العنوانين. | Pas encore disponible pour ces adresses. | [ ] |
 | `order.service.unavailablePackaging` | لا يوجد سعر بعد مع تغليف GOFAST. | Pas encore de prix avec l'emballage GOFAST. | [ ] |
