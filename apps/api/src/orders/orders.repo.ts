@@ -44,6 +44,7 @@ import {
   type RecipientLinkWrite,
   type TrackingOut,
 } from "./orders.service.ts";
+import { ORDER_EMAIL_TOPIC } from "./order-email.ts";
 
 type Raw = Record<string, unknown>;
 const int = (v: unknown): number => Number(v);
@@ -454,6 +455,18 @@ export class OrdersRepo implements OrdersPort {
     await tx.execute(
       sql`insert into core.outbox (topic, payload) values ('sms.tracking', ${JSON.stringify(payload)}::jsonb)`,
     );
+    // CLX1 (CMD-06): the confirmation e-mail, ids only (no address, name or text). PROVISIONAL: at creation, and none for the file
+    // import (a 500-line file would send 500 e-mails). The worker drops it when the account has no e-mail or refused them.
+    if (plan.confirmationEmail) {
+      const email = {
+        template: "orderConfirmation",
+        order_id: orderId,
+        account_id: plan.customer?.id ?? actor.userId,
+      };
+      await tx.execute(
+        sql`insert into core.outbox (topic, payload) values (${ORDER_EMAIL_TOPIC}, ${JSON.stringify(email)}::jsonb)`,
+      );
+    }
     // R209: the API decides under the lock (the domain rule), the definer only compares and sets (the system, no actor).
     if (plan.autoConfirm(await this.lock(tx, orderId, "creator"))) {
       await tx.execute(

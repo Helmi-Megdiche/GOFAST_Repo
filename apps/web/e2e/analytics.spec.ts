@@ -167,6 +167,14 @@ test("FE-09: order steps and the created order are measured, with no amount and 
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await page.waitForTimeout(400);
   expect(events(hits).filter((e) => e === "commande/creee")).toHaveLength(1);
+  // CLX1: the confirmation opened from the e-mail, in a new tab, is not a second order either.
+  const mail = await page.context().newPage();
+  const fromMail = await stubMatomo(mail);
+  await mail.goto(`${new URL(page.url()).pathname}${new URL(page.url()).search}&from=email`);
+  await expect(mail.getByRole("link", { name: "Suivre ma livraison" })).toBeVisible();
+  await expect.poll(() => fromMail.hits.length).toBeGreaterThan(0);
+  expect(events(fromMail.hits)).not.toContain("commande/creee");
+  await mail.close();
   for (const hit of hits) {
     expect(hit.url).not.toMatch(/FG-[A-Z0-9]{4}-[A-Z0-9]{4}|\?n=|20 000 000|20000000|%2B216/);
     const params = new URL(hit.url).searchParams;

@@ -30,6 +30,8 @@ export type DocumentModel = {
   table: { headers: string[]; rows: Value[][][] };
   totals: Field[];
   settlement: Field[];
+  /** Tighter table rows, for a document whose table is long (the nine price lines of an order slip). */
+  compact?: boolean;
   ttn: { text: string; reference: Field | null; qr: string | null; qrLabel?: string } | null;
   footer: string;
 };

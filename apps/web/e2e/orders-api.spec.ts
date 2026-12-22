@@ -227,12 +227,24 @@ test("C03: the detail reads the order by id and the timeline from the public tra
   const api = await fakeApi(page);
   await page.goto(`/fr/compte/commandes/${CODE}`);
   await expect(page.getByText("Sami Test").first()).toBeVisible();
-  // B3: the API has no slip URL, so there is no "Bon de commande" button (not a dead link).
-  await expect(page.getByRole("link", { name: "Bon de commande" })).toHaveCount(0);
+  // CMD-06: the button downloads the order's slip from the API, in the page's language.
+  await expect(page.getByRole("link", { name: "Bon de commande", exact: true })).toHaveAttribute(
+    "href",
+    `/v1/orders/${ID}/slip?lang=fr`,
+  );
   expect(api.calls("GET /v1/orders")[0]?.search.get("tracking")).toBe(CODE);
   expect(api.calls(`GET /v1/orders/${ID}`)).toHaveLength(1);
   expect(api.calls(`GET /v1/tracking/${CODE}`).length).toBeGreaterThan(0);
   expect(api.state.unexpected).toEqual([]);
+});
+
+test("CMD-06: C03 in Arabic links the Arabic slip", async ({ page }) => {
+  await fakeApi(page);
+  await page.goto(`/ar/compte/commandes/${CODE}`);
+  await expect(page.locator("main a[download]")).toHaveAttribute(
+    "href",
+    `/v1/orders/${ID}/slip?lang=ar`,
+  );
 });
 
 test("CMD-08: cancel sends accepted_fee and no Idempotency-Key, then shows the canceled order", async ({

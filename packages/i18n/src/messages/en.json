@@ -1144,7 +1144,8 @@
         "pickup": "A driver comes to your address between <start></start> and <end></end>"
       },
       "track": "Track my delivery",
-      "slip": "Order slip (example)",
+      "slip": "Order slip",
+      "slipExample": "Order slip (example)",
       "newOrder": "New order",
       "notFound": {
         "title": "No order to show.",
@@ -1897,6 +1898,12 @@
     "deliveryFailed": "GOFAST: the delivery of parcel {tracking_number} did not succeed. Pick a new time window here: {link}",
     "deliveryFailedFinal": "GOFAST: the delivery of parcel {tracking_number} did not succeed. The parcel goes back to the sender. Follow it here: {link}",
     "delivered": "GOFAST: your parcel {tracking_number} has been delivered."
+  },
+  "apiEmail": {
+    "orderConfirmation": {
+      "subject": "GOFAST: your order {tracking_number} is recorded",
+      "text": "Your order is recorded.\n\nTracking number: {tracking_number}\n\nSign in to download your order slip:\n{link}\n\nGOFAST"
+    }
   },
   "backoffice": {
     "meta": {
@@ -4141,6 +4148,26 @@
         "offset": "Offset by overdue invoices"
       },
       "reference": "Transfer reference"
+    },
+    "slip": {
+      "title": "Order slip",
+      "number": "Tracking number",
+      "date": "Order date",
+      "sender": "Sender",
+      "offer": "Service",
+      "state": "Status",
+      "pickup": "Pickup",
+      "pickupWindow": "{day}, between {from} and {to}",
+      "payment": "Payment",
+      "parcelCount": "Number of parcels",
+      "parcelType": "Parcel type",
+      "weight": "Total declared weight",
+      "weightKg": "{kg} kg",
+      "fragile": "Fragile",
+      "yes": "Yes",
+      "no": "No",
+      "cod": "Amount to collect on delivery",
+      "notInvoice": "This document is not an invoice."
     }
   },
   "pickupPoints": {

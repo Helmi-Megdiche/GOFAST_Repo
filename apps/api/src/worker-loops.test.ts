@@ -18,9 +18,10 @@ describe("#139: worker passes and the database limits", () => {
     const warn = vi.spyOn(Logger.prototype, "warn").mockImplementation(() => undefined);
     const loops = startWorkerLoops(
       failing,
-      { sender: { send: vi.fn() } as never },
+      { sender: { send: vi.fn() } as never, mailer: { send: vi.fn() } },
       {
         smsMs: job === "sms" ? 5 : 1_000_000,
+        emailMs: 1_000_000,
         quotesMs: 1_000_000,
         idempotencyMs: 1_000_000,
         cashMs: job === "cash" ? 5 : 1_000_000,
@@ -90,9 +91,10 @@ describe("#298 R303: the offers pass logs the orders it skipped", () => {
     const warn = vi.spyOn(Logger.prototype, "warn").mockImplementation(() => undefined);
     const loops = startWorkerLoops(
       db,
-      { sender: { send: vi.fn() } as never },
+      { sender: { send: vi.fn() } as never, mailer: { send: vi.fn() } },
       {
         smsMs: 1_000_000,
+        emailMs: 1_000_000,
         quotesMs: 1_000_000,
         idempotencyMs: 1_000_000,
         cashMs: 1_000_000,
@@ -139,9 +141,10 @@ describe("LIVE1: the live loop of the worker", () => {
     );
     const loops = startWorkerLoops(
       { withWorker } as unknown as Db,
-      { sender: { send: vi.fn() } as never, redis: redis as never },
+      { sender: { send: vi.fn() } as never, mailer: { send: vi.fn() }, redis: redis as never },
       {
         smsMs: 1_000_000,
+        emailMs: 1_000_000,
         quotesMs: 1_000_000,
         idempotencyMs: 1_000_000,
         cashMs: 1_000_000,

@@ -297,6 +297,8 @@ export class OrderImportsService {
         try {
           const order = await this.d.orders.create(actor, line.body, {
             scope: scopeOfLine(line.out.line),
+            // CLX1 PROVISIONAL: no confirmation e-mail per line of a file.
+            confirmationEmail: false,
           });
           line.out = created(line.out, order);
         } catch (error) {
