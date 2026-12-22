@@ -9,6 +9,9 @@ import { PROVISIONAL } from "../provisional.ts";
 import { ContractsController } from "./contracts.controller.ts";
 import { ContractsRepo } from "./contracts.repo.ts";
 import { ContractsService } from "./contracts.service.ts";
+import { CreditController } from "./credit.controller.ts";
+import { CreditRepo } from "./credit.repo.ts";
+import { CreditService } from "./credit.service.ts";
 import { OrderImportsController } from "./import/imports.controller.ts";
 import { OrderImportsRepo } from "./import/imports.repo.ts";
 import { OrderImportsService } from "./import/imports.service.ts";
@@ -17,8 +20,8 @@ import { TeamRepo } from "./team.repo.ts";
 import { TeamService } from "./team.service.ts";
 
 /**
- * The merchants of the HTTP app: the contracts (MER1, R104), the order import (MER5, PRO-02), the team and the pickup points
- * (MER6, PRO-01, PRO-03).
+ * The merchants of the HTTP app: the contracts (MER1, R104), the outstanding balance (MER3, PRO-05, R211), the order import (MER5, PRO-02),
+ * the team and the pickup points (MER6, PRO-01, PRO-03).
  */
 export function merchantsOptions(deps: {
   db: Db;
@@ -57,6 +60,7 @@ export function merchantsOptions(deps: {
     controllers: [
       ContractsController,
       TeamController,
+      CreditController,
       ...(imports ? [OrderImportsController] : []),
     ],
     providers: [
@@ -81,6 +85,10 @@ export function merchantsOptions(deps: {
           },
           now: deps.now,
         }),
+      },
+      {
+        provide: CreditService,
+        useValue: new CreditService({ port: new CreditRepo(deps.db), now: deps.now }),
       },
       ...(imports ? [{ provide: OrderImportsService, useValue: imports }] : []),
     ],

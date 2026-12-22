@@ -8,7 +8,7 @@ import type { PickupPoint, TeamMember, TeamPort, TeamRole } from "./team.service
 
 type Raw = Record<string, unknown>;
 
-/** What 0074 raises, as the API's own error: the last admin (409), a taken phone or e-mail (R101), P0002 and 42501. */
+/** What 0075 raises, as the API's own error: the last admin (409), a taken phone or e-mail (R101), P0002 and 42501. */
 const teamErrorOf = (error: unknown): ApiError | undefined => {
   const code = pgCode(error);
   if (code === "55000" && pgHint(error) === "lastAdmin")

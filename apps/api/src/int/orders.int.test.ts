@@ -288,6 +288,7 @@ describe("definer functions", () => {
     );
     expect(r.rows.map((x) => x.proname)).toEqual([
       "accept_mission",
+      "account_credit_check", // MER3 (0074): R211, the credit stop of the order path, owned by fastgo_invoice_writer
       "account_for_login",
       "address_book_backfill",
       "approve_contract", // MER1 (0068): R104, the contract definers, owned by fastgo_invoice_writer, called by the app
@@ -311,6 +312,7 @@ describe("definer functions", () => {
       "create_contract", // MER1 (0068)
       "create_google_account",
       "create_mission_photo", // GH-230 (0036): the failure photo definers, owned by fastgo_driver_writer
+      "credit_balance", // MER3 (0074): the outstanding balance of a company
       "dashboard", // GH-26 (0038): the staff dashboard, owned by fastgo_order_writer
       "declare_loss",
       "delivery_code_targets",
@@ -339,7 +341,7 @@ describe("definer functions", () => {
       "google_account",
       "guest_order_owner",
       "hand_back_parcel", // INV4 (0069): the hand-back of a returning parcel, owned by fastgo_order_writer
-      "invite_member", // MER6 (0074): the team definers, owned by fastgo_account_writer
+      "invite_member", // MER6 (0075): the team definers, owned by fastgo_account_writer
       "journal_phone_order",
       "light_account_for_order",
       "link_google",
@@ -480,10 +482,12 @@ describe("definer functions", () => {
       // the actor check is internal.
       if (
         [
+          "account_credit_check", // MER3 (0074): the same owner, the app calls both
           "approve_contract",
           "company_has_approved_contract",
           "contract_actor",
           "create_contract",
+          "credit_balance",
         ].includes(f.proname)
       ) {
         expect(f, f.proname).toMatchObject({
@@ -503,7 +507,7 @@ describe("definer functions", () => {
           "guest_order_owner",
           "light_account_for_order",
           "order_phone_account",
-          // MER6 (0074, PRO-01, EX12): the team definers, called by the app.
+          // MER6 (0075, PRO-01, EX12): the team definers, called by the app.
           "invite_member",
           "remove_member",
           "set_member_role",
@@ -520,7 +524,7 @@ describe("definer functions", () => {
         expect(f.cfg, f.proname).toContain("search_path=pg_catalog, core");
         continue;
       }
-      // MER6 (0074): the team lock of close_account, owned by fastgo_account_writer; only close_account's owner may call it.
+      // MER6 (0075): the team lock of close_account, owned by fastgo_account_writer; only close_account's owner may call it.
       if (f.proname === "team_close_lock") {
         expect(f, f.proname).toMatchObject({
           owner: "fastgo_account_writer",

@@ -4,7 +4,7 @@ import type { Actor } from "../http/session.ts";
 import { bad, check, type SessionsPort } from "../me/me.service.ts";
 
 // MER6 (PRO-01, PRO-03, EX12): the team and the pickup points of a merchant company. Any member reads; only an admin writes, and the database
-// decides it at request time (0074), as it does the last admin rule.
+// decides it at request time (0075), as it does the last admin rule.
 
 export type TeamMember = components["schemas"]["TeamMember"];
 export type TeamRole = components["schemas"]["TeamRole"];

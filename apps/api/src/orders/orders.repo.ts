@@ -29,6 +29,7 @@ import {
   type EditWrite,
   type GuestPlan,
   type ListQuery,
+  type CreditRefusal,
   type LockedOrder,
   type OrderListOut,
   type OrderDetailOut,
@@ -159,6 +160,14 @@ function staffConditions(f: NonNullable<ListQuery["staff"]>): SQL[] {
   return conds;
 }
 
+/** `core.account_credit_check` (0074), inside a transaction that already acts: null when the payment on account is allowed. */
+async function creditRefusal(tx: Tx, companyId: string | null, amountMillimes: number, at: Date) {
+  const r = await tx.execute(
+    sql`select core.account_credit_check(${companyId}::uuid, ${amountMillimes}::bigint, ${at.toISOString()}::timestamptz) as refusal`,
+  );
+  return (r.rows[0] as { refusal: CreditRefusal | null }).refusal;
+}
+
 /** The reads and writes of the order module. Every call runs under the actor, so the RLS decides who sees what. */
 export class OrdersRepo implements OrdersPort {
   private readonly pricing: PricingRepo;
@@ -263,14 +272,8 @@ export class OrdersRepo implements OrdersPort {
     }, "createOrder");
   }
 
-  /** R104 (MER1): `core.company_has_approved_contract` (0068) answers the company's own merchant and the staff of a phone order, false to anyone else. */
-  async hasApprovedContract(actor: Actor, companyId: string): Promise<boolean> {
-    return this.run(actor, async (tx) => {
-      const r = await tx.execute(
-        sql`select core.company_has_approved_contract(${companyId}::uuid) as ok`,
-      );
-      return (r.rows[0] as Raw).ok === true;
-    });
+  accountCreditRefusal(actor: Actor, companyId: string, amountMillimes: number, at: Date) {
+    return this.run(actor, (tx) => creditRefusal(tx, companyId, amountMillimes, at));
   }
 
   async returnBalance(actor: Actor): Promise<number> {
@@ -366,14 +369,12 @@ export class OrdersRepo implements OrdersPort {
           throw new ApiError("RULE_REFUSED", [{ name: "payment_mode", reason: "returnFeeDue" }]);
       }
     }
-    // R104 (MER1): the approved contract asked again inside the write transaction, before anything is written. The service's answer came
-    // before the proof was spent; this one sees a company closed or a contract ended since then.
+    // R104, R211: asked again inside the write transaction, before anything is written. The service's answer came before the proof was
+    // spent; this one sees a company closed or a contract ended since then, and takes the company's credit lock until the commit, so two
+    // orders at once cannot both pass the limit.
     if (body.payment_mode === "account") {
-      const r = await tx.execute(
-        sql`select core.company_has_approved_contract(${owner.company}::uuid) as ok`,
-      );
-      if ((r.rows[0] as Raw).ok !== true)
-        throw new ApiError("RULE_REFUSED", [{ name: "payment_mode", reason: "contractRequired" }]);
+      const refusal = await creditRefusal(tx, owner.company, quote.totalMillimes, at);
+      if (refusal) throw new ApiError("RULE_REFUSED", [{ name: "payment_mode", reason: refusal }]);
     }
     const address = async (
       a: { text: string; landmark?: string; pin?: { x: number; y: number } | null },

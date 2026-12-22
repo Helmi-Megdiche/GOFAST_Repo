@@ -186,7 +186,7 @@ export const ROWS: Row[] = [
   {
     id: "DR14",
     letters: { Dir: "V", Ops: "V", Cpt: "V", Adm: "V" },
-    operations: [read("listContracts")],
+    operations: [read("listContracts"), read("getCreditBalance")],
   },
   {
     id: "DR15",
@@ -436,6 +436,13 @@ export const EXTRA_ROLES: Record<string, { role: string; reason: string }[]> = {
       role: "merchant",
       reason:
         "MER1 (PRO-05): a merchant reads its own company's contract (its authorized outstanding); DR14 lists staff only and no EX row names it",
+    },
+  ],
+  getCreditBalance: [
+    {
+      role: "merchant",
+      reason:
+        "MER3 (PRO-05, R211): a merchant reads its own company's outstanding balance; DR14 lists staff only and no EX row names it",
     },
   ],
   listDevices: [

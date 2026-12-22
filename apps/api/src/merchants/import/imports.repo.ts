@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import type { Db } from "../../db/index.ts";
 import type { Actor } from "../../http/session.ts";
 import { definerErrorOf } from "../../orders/orders.repo.ts";
+import { creditFacts } from "../credit.repo.ts";
 import type { ImportLineOut, ImportOut, ImportsPort, Sender } from "./imports.service.ts";
 
 type Raw = Record<string, unknown>;
@@ -14,8 +15,7 @@ export class OrderImportsRepo implements ImportsPort {
   async sender(actor: Actor): Promise<Sender | null> {
     const r = await this.db.withActor(actor, (tx) =>
       tx.execute(
-        sql`select a.status, a.phone_e164, a.phone_verified_at, c.legal_name,
-                   core.company_has_approved_contract(c.id) as contract
+        sql`select a.status, a.phone_e164, a.phone_verified_at, c.legal_name
               from core.accounts a, core.companies c
              where a.id = ${actor.userId}::uuid and c.id = ${actor.accountId}::uuid`,
       ),
@@ -26,8 +26,11 @@ export class OrderImportsRepo implements ImportsPort {
       active: row.status === "active",
       phone: row.phone_verified_at == null ? null : ((row.phone_e164 as string | null) ?? null),
       companyName: row.legal_name as string,
-      approvedContract: row.contract === true,
     };
+  }
+
+  credit(actor: Actor, at: Date) {
+    return this.db.withActor(actor, (tx) => creditFacts(tx, actor.accountId, at));
   }
 
   async record(

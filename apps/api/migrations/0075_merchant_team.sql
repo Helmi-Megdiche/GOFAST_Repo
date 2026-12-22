@@ -1,4 +1,4 @@
--- MER6 (PRO-01, PRO-03, EX12; numbered 0074: main's highest is 0073): the team of a merchant company. Pickup points need no schema change (they are
+-- MER6 (PRO-01, PRO-03, EX12; numbered 0075: main's highest is 0074): the team of a merchant company. Pickup points need no schema change (they are
 -- core.addresses rows with is_pickup_point, 0001).
 --
 -- * A team role is `admin` or `user` (PROVISIONAL, team choice). The sign-up of 0005 wrote 'owner': those rows become 'admin'.

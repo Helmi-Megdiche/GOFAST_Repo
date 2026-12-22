@@ -434,10 +434,10 @@ const PUBLIC_READER: Record<string, Rights> = {
 // GH-181 (0034): the owner of the light-account definers (order_phone_account, light_account_for_order, claim_light_account,
 // guest_order_owner), and GH-212 (0042): claim_light_account_google. It creates a light account, locks and claims one (the Google claim also
 // sets google_sub and terms_accepted_at, on a row with no password and no Google id), reads the guest scopes and the return fees of a light
-// account. It reads no order column but the scope and its owner. MER6 (0074): it writes a status and a phone only to erase a never-used
+// account. It reads no order column but the scope and its owner. MER6 (0075): it writes a status and a phone only to erase a never-used
 // invite of the caller's company (policy team_writer_erase).
 const ACCOUNT_WRITER: Record<string, Rights> = {
-  // MER6 (0074, PRO-01): the team definers: the members of a company (never a DELETE).
+  // MER6 (0075, PRO-01): the team definers: the members of a company (never a DELETE).
   "core.company_members": {
     c: {
       SELECT: ["account_id", "company_id", "created_at", "removed_at", "role"],
@@ -478,7 +478,7 @@ const ACCOUNT_WRITER: Record<string, Rights> = {
     },
   },
   "core.orders": { c: { SELECT: ["idempotency_scope", "owner_account_id"] } },
-  // MER6 (0074): erasing a never-used invite: the pending SMS codes of that phone and the stored invite answers of the company.
+  // MER6 (0075): erasing a never-used invite: the pending SMS codes of that phone and the stored invite answers of the company.
   "core.outbox": {
     t: ["DELETE"],
     c: { SELECT: ["id", "payload", "processed_at", "topic"], UPDATE: ["attempts"] },

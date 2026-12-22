@@ -133,8 +133,14 @@ const PAYMENTS = new Set([
 /**
  * MER1 (PRO-01, R104): the contracts of the merchants. The contract roles say who may call; the check is the RLS of `core.contracts` (a merchant sees
  * its own company's, the commercial staff see all) and the definers of 0068, which read the stored role and answer "not found" otherwise.
+ * MER3 (PRO-05, R211): the outstanding balance, checked by `core.credit_balance` (0074): a merchant reads its own company's only.
  */
-const CONTRACTS = new Set(["listContracts", "createContract", "approveContract"]);
+const CONTRACTS = new Set([
+  "listContracts",
+  "createContract",
+  "approveContract",
+  "getCreditBalance",
+]);
 
 /**
  * MER5 (PRO-02, EX08): the order imports. A merchant only; the RLS of `core.order_imports` (the company's own rows) answers 404 for another
@@ -208,7 +214,7 @@ const PHOTOS = new Set(["createMissionPhoto", "getPhoto"]);
 const STAFF_LOOKUP = new Set(["findCustomer"]);
 
 /**
- * MER6 (PRO-01, PRO-03, EX12): the team and the pickup points. The check is the database: the definers of 0074 and the RLS answer "not found"
+ * MER6 (PRO-01, PRO-03, EX12): the team and the pickup points. The check is the database: the definers of 0075 and the RLS answer "not found"
  * for another company.
  */
 const TEAM = new Set([
