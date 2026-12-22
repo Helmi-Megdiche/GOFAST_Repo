@@ -200,3 +200,18 @@ describe("export", () => {
     );
   });
 });
+
+describe("DR13 the details of a customer change", () => {
+  it("keeps the changed field names as a list, to be shown in words", () => {
+    expect(valueOf("fields", ["phone", "email"])).toEqual({
+      kind: "fields",
+      names: ["phone", "email"],
+    });
+    expect(valueOf("fields", [1])).toEqual({ kind: "json", text: "[1]" });
+  });
+  it("knows the two codes and the company", () => {
+    expect(ACTION_KEYS["customer.created"]).toBe("customer_created");
+    expect(ACTION_KEYS["customer.updated"]).toBe("customer_updated");
+    expect(ENTITY_KEYS.company).toBe("company");
+  });
+});

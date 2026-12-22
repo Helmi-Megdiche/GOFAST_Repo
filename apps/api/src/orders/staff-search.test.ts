@@ -73,22 +73,24 @@ describe("BO-03 DR04 GH-221: staffOnlyFields (what a customer may not send)", ()
         service: ["express"],
         zone: "z",
         driver_id: "d",
+        customer_record_id: "c",
         unassigned: false,
         late: true,
       }),
-    ).toEqual(["q", "service", "zone", "driver_id", "unassigned", "late"]);
+    ).toEqual(["q", "service", "zone", "driver_id", "customer_record_id", "unassigned", "late"]);
   });
   it("names nothing for the filters every account has", () => {
     expect(
       staffOnlyFields({ status: ["received"], from: "2026-01-01", tracking: "FG-AAAA-0001" }),
     ).toEqual([]);
   });
-  it("the list of staff-only parameters is the contract's six", () => {
+  it("the list of staff-only parameters is the contract's seven", () => {
     expect([...STAFF_ONLY_PARAMS]).toEqual([
       "q",
       "service",
       "zone",
       "driver_id",
+      "customer_record_id",
       "unassigned",
       "late",
     ]);

@@ -3482,18 +3482,17 @@
     },
     "client": {
       "back": "Clients",
-      "backContracts": "Contracts and pricing",
-      "loading": "Loading the company…",
-      "error": "Could not load the company.",
+      "loading": "Loading the customer…",
+      "error": "The customer could not be loaded.",
       "retry": "Try again",
-      "notFound": "Company not found",
-      "notFoundText": "No company matches this address.",
+      "notFound": "Customer not found",
+      "notFoundText": "No customer matches this address.",
       "taxNumber": "Tax no. <n></n>",
       "noTaxNumber": "Tax number not given",
       "since": "client since <date></date>",
       "active": "Active",
       "closed": "Closed",
-      "tiles": "Financial position",
+      "tiles": "Key figures",
       "outstanding": "Outstanding",
       "limit": "Limit <amount></amount>",
       "noContract": "No contract in force",
@@ -3505,7 +3504,37 @@
       "tileLoading": "Loading…",
       "tileError": "Unavailable",
       "conditions": "Terms",
-      "payouts": "COD payouts"
+      "payouts": "COD payouts",
+      "individual": "Individual",
+      "call": "Call",
+      "orders30": "Orders, 30 days",
+      "revenue": "Revenue, 30 days",
+      "revenueDetail": "Tax included, canceled excluded",
+      "returnBalance": "Unpaid return balance",
+      "tabsLabel": "Record sections",
+      "tabs": {
+        "commandes": "Orders",
+        "conditions": "Terms",
+        "reversements": "Payouts",
+        "adresses": "Addresses",
+        "adressesUsers": "Addresses and users"
+      },
+      "orders": {
+        "caption": "The customer's orders",
+        "number": "Number",
+        "recipient": "Recipient",
+        "status": "Status",
+        "date": "Date",
+        "price": "Price",
+        "empty": "No order.",
+        "loading": "Loading orders…",
+        "error": "The orders could not be loaded."
+      },
+      "addresses": "Addresses",
+      "noAddresses": "No saved address.",
+      "pickup": "Pickup point",
+      "users": "Users",
+      "noUsers": "No user."
     },
     "payouts": {
       "title": "COD payouts",
@@ -4089,6 +4118,8 @@
         "zone_create": "Zone created",
         "zone_update": "Zone changed",
         "surchargeSwitched": "Surcharge switched on or off",
+        "customer_created": "Customer created",
+        "customer_updated": "Customer updated",
         "pickupFeeDecided": "Travel fee decided"
       },
       "entities": {
@@ -4106,7 +4137,8 @@
         "ticket": "Claim",
         "ticketTemplate": "Reply template",
         "zone": "Zone",
-        "surcharge": "Surcharge"
+        "surcharge": "Surcharge",
+        "company": "Company"
       },
       "fields": {
         "name": "Name",
@@ -4130,7 +4162,12 @@
         "version": "Version",
         "prices": "Prices",
         "fees": "Fees",
-        "total_millimes": "Total"
+        "total_millimes": "Total",
+        "fields": "Changed fields",
+        "phone": "Phone",
+        "email": "E-mail",
+        "tax_number": "Tax number",
+        "contact_name": "Contact name"
       },
       "roles": {
         "driver": "Driver",
@@ -4178,7 +4215,8 @@
         "category_billing": "Billing",
         "category_other": "Other",
         "category_contact": "Contact"
-      }
+      },
+      "listSeparator": ", "
     },
     "invitation": {
       "title": "Activate your account",
@@ -4435,6 +4473,92 @@
         "required": "A required field is missing.",
         "invalid": "The request was refused. Check the fields.",
         "stale": "The state has changed in the meantime. Refresh the page."
+      }
+    },
+    "customers": {
+      "title": "Customers",
+      "add": "Add a customer",
+      "viewsLabel": "Filter customers",
+      "views": {
+        "all": "All",
+        "merchant": "Merchants",
+        "individual": "Individuals",
+        "overdue": "Unpaid",
+        "to_approve": "To approve"
+      },
+      "viewCount": "{label} (<n>{count}</n>)",
+      "search": "Search customers",
+      "searchHint": "Name, tax number or full phone number.",
+      "caption": "Customer list",
+      "columns": {
+        "client": "Customer",
+        "type": "Type",
+        "orders": "Orders, 30 days",
+        "returns": "Returns",
+        "outstanding": "Outstanding",
+        "status": "Status",
+        "action": "Action"
+      },
+      "types": {
+        "individual": "Individual",
+        "merchant": "Merchant",
+        "merchantContract": "Merchant, contract"
+      },
+      "badges": {
+        "active": "Active",
+        "nearLimit": "Near the limit",
+        "limitReached": "Limit reached",
+        "invoiceOverdue": "Overdue invoice",
+        "balanceDue": "Unpaid balance",
+        "toApprove": "To approve",
+        "closed": "Closed"
+      },
+      "percent": "<n>{value}%</n>",
+      "open": "Open",
+      "openOf": "Open the record of {name}",
+      "approve": "Approve",
+      "approveOf": "Approve the contract of {name}",
+      "noName": "Unnamed customer",
+      "empty": "No customer.",
+      "loading": "Loading customers…",
+      "error": "The customers could not be loaded.",
+      "retry": "Try again",
+      "form": {
+        "createTitle": "Add a customer",
+        "editTitle": "Edit the customer",
+        "edit": "Edit",
+        "kind": "Customer type",
+        "name": "Name",
+        "companyName": "Legal name",
+        "contactName": "Contact name",
+        "phone": "Phone",
+        "email": "E-mail (optional)",
+        "taxNumber": "Tax number (optional)",
+        "locale": "Message language",
+        "hint": "Nothing is sent to the customer. They activate the account with this number: sign-up, or \"Forgot password\" for a merchant. A phone order needs a verified phone.",
+        "nameMissing": "Enter the name.",
+        "contactMissing": "Enter the contact name.",
+        "phoneInvalid": "Enter an 8-digit Tunisian number.",
+        "emailInvalid": "Enter a valid e-mail address.",
+        "contactLocked": "The customer uses the account: only they can change this.",
+        "emailLocked": "This e-mail is used to sign in: only the customer can change it.",
+        "create": "Add",
+        "save": "Save",
+        "cancel": "Cancel",
+        "sending": "Sending…",
+        "saved": "Customer updated."
+      },
+      "errors": {
+        "phoneTaken": "An account already uses this number.",
+        "emailTaken": "An account already uses this e-mail.",
+        "accountActive": "The customer now uses the account: this field can no longer be changed here.",
+        "closed": "This account is closed.",
+        "noContact": "This company has no active administrator: these fields cannot be changed.",
+        "forbidden": "Your role is not allowed to do this.",
+        "notFound": "Customer not found. Refresh the page.",
+        "busy": "The request is still running. Try again in a moment.",
+        "invalid": "The information sent is not valid.",
+        "unavailable": "The service is not responding. Try again."
       }
     },
     "pricing": {

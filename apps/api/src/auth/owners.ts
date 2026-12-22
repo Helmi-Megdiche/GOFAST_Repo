@@ -318,6 +318,17 @@ const STAFF_USERS = new Set([
   "acceptStaffInvitation",
 ]);
 
+/**
+ * BOR7 (BO-10, DR12, DR13): the customer records. Staff only; the check is the database: the definers of 0095 read the role (the stored one
+ * for the writes) and answer "not found" for a record that is no customer.
+ */
+const CUSTOMER_RECORDS = new Set([
+  "listCustomerRecords",
+  "createCustomerRecord",
+  "getCustomerRecord",
+  "updateCustomerRecord",
+]);
+
 /** Deny by default: an operation with no rule here is 404 for every signed-in actor. */
 export class AuthOwners extends OwnerCheck {
   override async allows(_actor: Actor, operation: Operation): Promise<boolean> {
@@ -326,6 +337,7 @@ export class AuthOwners extends OwnerCheck {
       OWN_PROFILE.has(id) ||
       TEAM.has(id) ||
       STAFF_USERS.has(id) ||
+      CUSTOMER_RECORDS.has(id) ||
       AUDIT.has(id) ||
       PRICING.has(id) ||
       ORDERS.has(id) ||

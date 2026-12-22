@@ -37,7 +37,7 @@ test("T36 R104 DR15 DR16: admin prepares a draft, operations approves it and the
   const api = merchantApi();
   const admin = await signIn(page, api, "admin");
   // Maison Rim has no contract yet.
-  await page.goto(`/fr/clients/${RIM}`);
+  await page.goto(`/fr/clients/${RIM}?onglet=conditions`);
   await expect(page.locator("main h1")).toHaveText("Maison Rim");
   await expect(page.getByText("Aucun contrat en vigueur")).toBeVisible();
   await page.goto("/fr/contrats?onglet=contrats");
@@ -54,11 +54,11 @@ test("T36 R104 DR15 DR16: admin prepares a draft, operations approves it and the
     cod_offsets_overdue: false,
   });
   expect(sent.headers["idempotency-key"]).toBeTruthy();
-  await page.goto(`/fr/clients/${RIM}`);
+  await page.goto(`/fr/clients/${RIM}?onglet=conditions`);
   await expect(page.getByText("Aucun contrat en vigueur")).toBeVisible();
 
   // A second draft for Yasmine, who has a contract in force.
-  await page.goto(`/fr/clients/${YASMINE}`);
+  await page.goto(`/fr/clients/${YASMINE}?onglet=conditions`);
   await page.getByRole("button", { name: "Nouveau contrat" }).click();
   const dialog = page.getByRole("dialog", { name: "Nouveau contrat" });
   await dialog.getByRole("textbox", { name: "Plafond d'encours (TND)" }).fill("3000");
@@ -83,7 +83,7 @@ test("T36 R104 DR15 DR16: admin prepares a draft, operations approves it and the
   await ops.getByRole("button", { name: "Terminés" }).click();
   await expect(ops).toHaveURL(/onglet=contrats&vue=ended/);
   await expect(rows(ops)).toHaveAttribute("data-contract", OLD_CONTRACT);
-  await ops.goto(`/fr/clients/${RIM}`);
+  await ops.goto(`/fr/clients/${RIM}?onglet=conditions`);
   await expect(ops.getByText("Plafond 2 500,000")).toBeVisible();
   await expect(ops.getByText("Aucun contrat en vigueur")).toHaveCount(0);
   await expect(rows(ops)).toContainText("En vigueur");
@@ -129,18 +129,17 @@ test("DR12 DR14 DR15 DR16: what each role sees on A25 and A11, with no refused c
     await expect(page.getByRole("button", { name: /^Valider le contrat de/ })).toHaveCount(
       c.approve ? 1 : 0,
     );
-    await page.goto(`/fr/clients/${YASMINE}`);
+    await page.goto(`/fr/clients/${YASMINE}?onglet=conditions`);
     await expect(page.locator("main h1")).toHaveText(
       c.client ? "Boutique Yasmine" : "Accès refusé",
     );
     if (c.client) {
       await expect(page.getByRole("heading", { name: "Conditions" })).toHaveCount(c.list ? 1 : 0);
-      await expect(page.getByRole("region", { name: "Situation financière" })).toHaveCount(
+      await expect(page.getByRole("region", { name: "Chiffres clés" })).toBeVisible();
+      await expect(page.locator("main").getByText("Encours", { exact: true })).toHaveCount(
         c.list ? 1 : 0,
       );
-      await expect(
-        page.getByRole("link", { name: c.list ? "Contrats et tarifs" : "Clients" }).last(),
-      ).toBeVisible();
+      await expect(page.locator("main").getByRole("link", { name: "Clients" })).toBeVisible();
       await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
     }
     if (!c.list)
@@ -160,7 +159,7 @@ test("DR12 A11: a company without a tax number, and an unknown one", async ({ pa
   await expect(page.getByText("Matricule fiscal non renseigné")).toBeVisible();
   await expect(page.getByText("client depuis septembre 2026")).toBeVisible();
   await page.goto("/fr/clients/aa1d7c1e-0a52-4c0e-9b6a-1c1a1f5b9999");
-  await expect(page.locator("main h1")).toHaveText("Société introuvable");
+  await expect(page.locator("main h1")).toHaveText("Client introuvable");
 });
 
 test("R104 A25: unavailable offers a retry, a 403 is no access, a refusal is translated", async ({
@@ -199,7 +198,7 @@ test("R104 A25: unavailable offers a retry, a 403 is no access, a refusal is tra
 
 for (const [screen, path] of [
   ["A25", "/contrats?onglet=contrats"],
-  ["A11", `/clients/${YASMINE}`],
+  ["A11", `/clients/${YASMINE}?onglet=conditions`],
 ] as const) {
   for (const locale of LOCALES) {
     for (const viewport of VIEWPORTS) {
