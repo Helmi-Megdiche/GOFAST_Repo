@@ -1,0 +1,113 @@
+# Delivery tracker page (GitHub Pages, branch gh-pages): https://helmi-megdiche.github.io/GOFAST_Repo/
+# Built by infra/tracker/build.mjs from docs/spec/fonctionnalites.md, docs/spec/recette.md, docs/tracker.json
+# and the pull requests of this repository. No figure is typed by hand and nothing runs on anyone's PC.
+#   - every push to main: build, test and publish (no schedule: the page reads the open pull requests itself when opened)
+#   - a pull request that touches an input: build and test only, so a bad record fails before the merge
+# Actions are pinned by commit SHA; the tag is in the comment.
+name: Tracker
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - docs/tracker.json
+      - docs/spec/fonctionnalites.md
+      - docs/spec/recette.md
+      - infra/tracker/**
+      - .github/workflows/tracker.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tracker-${{ github.ref == 'refs/heads/main' && 'publish' || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: Tracker (build and test)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The page shows when docs/tracker.json last changed: that needs the history.
+          fetch-depth: 0
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+
+      - name: Tests of the generator
+        run: node --test infra/tracker/build.test.mjs
+
+      - name: Build the page
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node infra/tracker/build.mjs --out site
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tracker-site
+          path: site
+          include-hidden-files: true
+          retention-days: 3
+
+  publish:
+    name: Tracker (publish to gh-pages)
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      contents: write
+      pages: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: tracker-site
+          path: site
+
+      # One commit on gh-pages that holds only the page, replaced at each run: the branch keeps no history.
+      - name: Publish
+        id: push
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          tip=$(git ls-remote "https://github.com/${GITHUB_REPOSITORY}.git" refs/heads/main | cut -f1)
+          if [ -z "$tip" ]; then echo "::error::cannot read the tip of main"; exit 1; fi
+          if [ "$tip" != "$GITHUB_SHA" ]; then
+            echo "main moved to ${tip}: its own run publishes the page"
+            exit 0
+          fi
+          echo "published=true" >> "$GITHUB_OUTPUT"
+          cd site
+          touch .nojekyll
+          git init -q -b gh-pages
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Tracker page from ${GITHUB_SHA}"
+          git push -f "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" gh-pages
+
+      # A push made with GITHUB_TOKEN may not start a Pages build by itself: ask for one, then read the live page.
+      # Red here means the public page is not the one built above.
+      - name: Check that the live page shows this commit
+        if: steps.push.outputs.published == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api -X POST "repos/${GITHUB_REPOSITORY}/pages/builds" || echo "build request refused, checking the page anyway"
+          url="https://${GITHUB_REPOSITORY_OWNER,,}.github.io/${GITHUB_REPOSITORY#*/}/"
+          for _ in $(seq 1 40); do
+            page=$(curl -fsSL "${url}?t=$(date +%s)" || true)
+            if [[ "$page" == *"$GITHUB_SHA"* ]]; then echo "live"; exit 0; fi
+            sleep 12
+          done
+          echo "::error::${url} does not show ${GITHUB_SHA}"
+          exit 1
