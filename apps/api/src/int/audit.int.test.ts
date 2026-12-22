@@ -408,6 +408,23 @@ describe("T49 what a direct change in the database shows", () => {
     expect([got.first_kind, got.first_link]).toEqual(["brokenLink", link]);
   });
 
+  it("T49 R805: a text too long for JSON shows as altered instead of stopping the check", async () => {
+    const got = await tampered(() =>
+      q("update gestion.audit_events set action = repeat('a', 280000000) where id = $1", [target]),
+    );
+    expect(problems(got)).toEqual({ ...CLEAN, altered: 1 });
+  });
+
+  it("T49 R805 RV-23: a link emptied after its NOT NULL was dropped shows, also the last one", async () => {
+    const got = await tampered(async () => {
+      await q("alter table gestion.audit_seals alter column chain drop not null");
+      await q(
+        "update gestion.audit_seals set chain = null where seq = (select max(seq) from gestion.audit_seals)",
+      );
+    });
+    expect(got.broken_links).toBe(1);
+  });
+
   it("T49 R805: the oldest problem is the one reported, sealed ones before entries not linked yet", async () => {
     // An entry written the normal way inside a tampering transaction: the triggers back on for it.
     const written = async (e: Entry) => {
@@ -647,6 +664,9 @@ describe("R805 reading the log", () => {
     for (const [at, shown, first] of [
       ["infinity", "9999-12-31T23:59:59.999Z", true],
       ["12026-01-01T00:00:00Z", "9999-12-31T23:59:59.999Z", true],
+      // The last day a timestamp holds: its microseconds do not fit a bigint.
+      ["294276-12-31T23:59:59.999999Z", "9999-12-31T23:59:59.999Z", true],
+      ["0044-03-15T00:00:00Z", "0044-03-15T00:00:00.000Z", false],
       ["-infinity", "0001-01-01T00:00:00.000Z", false],
       ["0044-03-15 00:00:00+00 BC", "0001-01-01T00:00:00.000Z", false],
     ] as const) {

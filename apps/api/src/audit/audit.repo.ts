@@ -12,17 +12,17 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const CHECK_TIMEOUT_MS = 60_000;
 
 /** The log must stay readable when an entry was forged with a time no date can carry (infinity, BC): the nearest one is shown. */
-export const shownAt = (at: string | Date): string => {
-  const d = new Date(at);
-  const year = d.getUTCFullYear();
-  if (year >= 1 && year <= 9999) return d.toISOString();
-  const early = year < 1 || /^-|BC$/.test(String(at));
-  return early ? "0001-01-01T00:00:00.000Z" : "9999-12-31T23:59:59.999Z";
+export const shownAt = (at: string | null): string => {
+  // PostgreSQL writes `2026-12-22 04:00:00.123+00`; a year past 9999 has more digits, and one before Christ ends in BC.
+  const m = /^(\d{4})-(\d\d-\d\d) ([\d:.]+)([+-]\d\d)(:\d\d)?$/.exec(at ?? "");
+  const d = new Date(m ? `${m[1]}-${m[2]}T${m[3]}${m[4]}${m[5] ?? ":00"}` : NaN);
+  if (!Number.isNaN(d.getTime())) return d.toISOString();
+  return at === null || /^-|BC$/.test(at) ? "0001-01-01T00:00:00.000Z" : "9999-12-31T23:59:59.999Z";
 };
 
 const item = (r: Raw): AuditListOut["items"][number] => ({
   id: r.id as string,
-  at: shownAt(r.at as string),
+  at: shownAt(r.at as string | null),
   actor_id: (r.actor_id as string | null) ?? null,
   actor_name: (r.actor_name as string | null) ?? null,
   actor_role: (r.actor_role as string | null) ?? null,
@@ -64,7 +64,7 @@ export class AuditRepo implements AuditPort {
           sql`select e.id, e.at::text as at, e.actor_id, a.full_name as actor_name, e.actor_role, e.action, e.entity, e.entity_id, e.details,
                      e.request_id,
                      gestion.audit_fingerprint(e.id, e.at, e.actor_id, e.actor_role, e.action, e.entity, e.entity_id, e.details,
-                       e.request_id) = e.fingerprint and (s.fingerprint is null or s.fingerprint = e.fingerprint) as intact
+                       e.request_id) is not distinct from e.fingerprint and (s.event_id is null or s.fingerprint is not distinct from e.fingerprint) as intact
                 from gestion.audit_events e
                 left join core.accounts a on a.id = e.actor_id
                 left join gestion.audit_seals s on s.event_id = e.id
