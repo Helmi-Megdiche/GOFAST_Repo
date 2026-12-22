@@ -267,6 +267,58 @@ describe("SUI-05 the sender reads the proofs of delivery", () => {
     expect((await imageOf(null, mine!.id)).statusCode).toBe(401);
   });
 
+  it("BOR3 A16 DR21: the staff who handle a claim read the proof of its order, through the claim only", async () => {
+    const o = await ready(1);
+    const other = await ready(1);
+    for (const x of [o, other])
+      await env.proof(x.d, x.parcels[0]!, body(await sigProof(x.d, x.mission)));
+    const claim = async (order: string | null, category = "damage") =>
+      (
+        await env.one(
+          "insert into core.tickets (order_id, opened_by, category) values ($1, $2, $3) returning ref",
+          [order, order ? o.owner : null, category],
+        )
+      ).ref as string;
+    const ref = await claim(o.order);
+    const contact = await claim(null, "contact");
+    const [photo, signature] = await rowsOf(o.parcels[0]!);
+    const [foreign] = await rowsOf(other.parcels[0]!);
+    const list = (s: S | null, r: string) => get(s, `/v1/tickets/${r}/proofs`);
+    const img = (s: S | null, r: string, id: string) =>
+      get(s, `/v1/tickets/${r}/proofs/${id}/image`);
+
+    const sent = (await proofsOf(await env.session(o.owner), o.order)).json();
+    for (const role of ["agent", "operations", "customer_service", "admin"]) {
+      const staff = await env.staff(role);
+      const res = await list(staff, ref);
+      expect([res.statusCode, res.json()], role).toEqual([200, sent]);
+      const got = await img(staff, ref, signature!.id);
+      expect([got.statusCode, got.headers["cache-control"]], role).toEqual([
+        200,
+        "private, no-store",
+      ]);
+      expect(got.rawPayload.equals(SIGNATURE)).toBe(true);
+    }
+    const agent = await env.staff("agent");
+    expect((await list(agent, contact)).json()).toEqual({ items: [] });
+    expect(refusal(await list(agent, "T-999999"))[0]).toBe(404);
+    for (const [r, id] of [
+      [ref, foreign!.id],
+      [contact, photo!.id],
+      ["T-999999", photo!.id],
+      [ref, randomUUID()],
+    ] as const)
+      expect((await img(agent, r, id)).statusCode, `${r} ${id}`).toBe(404);
+    for (const role of ["management", "logistics", "accountant"]) {
+      const staff = await env.staff(role);
+      expect((await list(staff, ref)).statusCode, role).toBe(403);
+      expect((await img(staff, ref, photo!.id)).statusCode, role).toBe(403);
+    }
+    const sender = await env.session(o.owner);
+    expect((await list(sender, ref)).statusCode).toBe(403);
+    expect((await list(null, ref)).statusCode).toBe(401);
+    expect((await img(null, ref, photo!.id)).statusCode).toBe(401);
+  });
   it("SUI-05 a store outage on the image is 500 INTERNAL_ERROR", async () => {
     const o = await ready(1);
     const sender = await env.session(o.owner);
@@ -316,14 +368,14 @@ describe("SUI-05 the sender reads the proofs of delivery", () => {
     }
   });
 
-  it("SUI-05 the two definers belong to fastgo_order_writer, for the app only, and check the owner themselves", async () => {
+  it("SUI-05 BOR3 the definers belong to fastgo_order_writer, for the app only, and check the owner themselves", async () => {
     const rows = (
       await env.q(
         `select p.proname, pg_get_userbyid(p.proowner) as owner, p.prosecdef, p.provolatile,
                 has_function_privilege('fastgo_app', p.oid, 'execute') as app,
                 has_function_privilege('fastgo_worker', p.oid, 'execute') as worker,
                 has_function_privilege('fastgo_readonly', p.oid, 'execute') as ro
-           from pg_proc p where p.proname in ('order_proofs', 'proof_file') and p.pronamespace = 'core'::regnamespace order by 1`,
+           from pg_proc p where p.proname in ('claim_proof_file', 'claim_proofs', 'order_proofs', 'proof_file') and p.pronamespace = 'core'::regnamespace order by 1`,
       )
     ).rows;
     const want = {
@@ -335,6 +387,8 @@ describe("SUI-05 the sender reads the proofs of delivery", () => {
       ro: false,
     };
     expect(rows).toEqual([
+      { proname: "claim_proof_file", ...want },
+      { proname: "claim_proofs", ...want },
       { proname: "order_proofs", ...want },
       { proname: "proof_file", ...want },
     ]);

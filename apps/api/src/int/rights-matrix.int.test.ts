@@ -1538,6 +1538,25 @@ const DEFS: Record<string, Def> = {
       url: `/v1/tickets/${shared.individualTicket}/staff-view`,
     }),
   },
+  getTicketProofs: {
+    success: 200,
+    prepare: async () => ({
+      method: "GET",
+      url: `/v1/tickets/${shared.individualTicket}/proofs`,
+    }),
+  },
+  getTicketProofImage: {
+    success: 200,
+    prepare: async () => {
+      const image = await newImageProof(actors.individual!);
+      const { rows } = await q(
+        `insert into core.tickets (order_id, opened_by, category)
+         select p.order_id, $2, 'damage' from core.proofs x join core.parcels p on p.id = x.parcel_id where x.id = $1 returning ref`,
+        [image, actors.individual!.id],
+      );
+      return { method: "GET", url: `/v1/tickets/${rows[0].ref}/proofs/${image}/image` };
+    },
+  },
   listTicketAssignees: {
     success: 200,
     prepare: async () => ({ method: "GET", url: "/v1/tickets/assignees" }),

@@ -636,6 +636,42 @@ describe("BO-12 R804: the writes and their refusals", () => {
     ]);
   });
 
+  it("BO-12 #420: a staff account that is disabled or changes role gives its unresolved claims back to the queue, audited", async () => {
+    const boss = await account("operations");
+    const cust = await account("individual");
+    const { code } = await order(cust);
+    const holder = async (role: string) => {
+      const who = await account(role);
+      const refs = [await open(cust, code), await open(cust, code)];
+      for (const ref of refs)
+        expect((await patch(boss, ref, { assignee_id: who.id })).statusCode).toBe(200);
+      expect((await patch(boss, refs[1]!, { state: "resolved" })).statusCode).toBe(200);
+      return { who, refs };
+    };
+    const assignee = async (ref: string) => (await staffView(boss, ref)).assignee?.id ?? null;
+    const gone = await holder("agent");
+    const moved = await holder("customer_service");
+    const seen = (await staffView(boss, gone.refs[0]!)).updated_at;
+    await q("update core.accounts set full_name = 'Nom Test' where id = $1", [gone.who.id]);
+    expect(await assignee(gone.refs[0]!)).toBe(gone.who.id);
+    await q(
+      "update core.accounts set status = 'closed', closed_at = now(), full_name = null, phone_e164 = null where id = $1",
+      [gone.who.id],
+    );
+    await q("update core.accounts set role = 'logistics' where id = $1", [moved.who.id]);
+    for (const { who, refs } of [gone, moved]) {
+      expect(await assignee(refs[0]!)).toBeNull();
+      expect(await assignee(refs[1]!)).toBe(who.id); // resolved: who handled it stays known
+      expect((await audits(refs[0]!)).at(-1)).toMatchObject({
+        action: "claim.updated",
+        details: { before: { assignee_id: who.id }, after: { assignee_id: null } },
+      });
+    }
+    expect((await staffView(boss, gone.refs[0]!)).updated_at).toBe(seen); // T30: the customer sees no change
+    // Out of the first page the tests below read.
+    for (const { refs } of [gone, moved]) await patch(boss, refs[0]!, { state: "resolved" });
+  });
+
   it("BO-12: the assignees are the active accounts of the roles that handle claims", async () => {
     const active = await account("admin");
     const closed = await account("admin");
@@ -771,7 +807,10 @@ describe("BO-12: claims opened by staff, contact requests and the order's facts"
 
 describe("BO-12: the queue", () => {
   it("BO-12 R804: views, counts, order and paging with no lost or repeated row", async () => {
-    await q("truncate core.tickets cascade");
+    // As replica: the cascade reaches the credit notes, whose guard refuses any TRUNCATE (R602); there is none here.
+    await q(
+      "begin; set local session_replication_role = replica; truncate core.tickets cascade; commit",
+    );
     const me = await account("individual");
     const agent = await account("agent");
     const { id: orderId } = await order(me);

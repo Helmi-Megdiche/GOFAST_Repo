@@ -305,6 +305,9 @@ describe("definer functions", () => {
       "claim_for_update",
       "claim_light_account",
       "claim_light_account_google", // GH-212 (0042): the Google claim of a light account, owned by fastgo_account_writer
+      "claim_order", // BOR3 (0091)
+      "claim_proof_file", // BOR3 (0091)
+      "claim_proofs", // BOR3 (0091)
       "claim_queue", // BO-12 (0088)
       "claim_reader", // BO-12 (0088)
       "claim_staff_lock", // BO-12 (0088)
@@ -515,6 +518,10 @@ describe("definer functions", () => {
       const CLAIM_STAFF_HELPERS = [
         "claim_customer",
         "claim_customer_name",
+        "claim_order", // BOR3 (0091), as the four below
+        "accounts_release_claims",
+        "order_proof_file",
+        "order_proof_rows",
         "claim_reader",
         "claim_staff_lock",
         "ticket_template_json",
@@ -523,6 +530,8 @@ describe("definer functions", () => {
         [
           ...CLAIM_STAFF_HELPERS,
           "claim_assignees",
+          "claim_proof_file",
+          "claim_proofs",
           "claim_queue",
           "claim_staff_view",
           "create_claim_staff",

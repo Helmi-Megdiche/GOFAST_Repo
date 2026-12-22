@@ -7,6 +7,7 @@ import { createApp } from "../app.ts";
 import { createRedis, type Redis } from "../auth/redis.ts";
 import { SessionStore } from "../auth/sessions.ts";
 import { authOptions } from "../auth/wiring.ts";
+import { claimsOptions } from "../claims/wiring.ts";
 import { Db } from "../db/index.ts";
 import { DbIdempotencyStore } from "../http/idempotency-db.ts";
 import { invoicesOptions } from "../invoices/wiring.ts";
@@ -34,7 +35,7 @@ beforeAll(async () => {
   appDb = new Db(testDb.url("fastgo_app"), 8);
   const deps = { db: appDb, redis, authSecret: "s".repeat(40), totpKey: Buffer.alloc(32, 6) };
   const auth = authOptions({ nodeEnv: "test", allowedOrigins: [ORIGIN] }, deps);
-  const merged = mergeOptions(auth, invoicesOptions({ db: appDb }));
+  const merged = mergeOptions(auth, invoicesOptions({ db: appDb }), claimsOptions({ db: appDb }));
   app = await createApp(
     { trustProxy: false },
     {
@@ -678,5 +679,175 @@ describe("INV5 DR25: listCreditNotes", () => {
         "VALIDATION_FAILED",
       ]);
     }
+  });
+});
+
+describe("BOR3 R802 R803: a credit note proposed from a claim", () => {
+  const T = "2026-11-20T10:00:00Z";
+  /** An invoiced order of `who` (total 10 000 unless `base`), its declared value, and a claim on it. */
+  async function claimed(value: number | null, base = 10_000) {
+    const inv = await invoice(cust, T, { base });
+    const { order_id: order } = (
+      await q("select order_id from gestion.invoice_lines where invoice_id = $1", [inv])
+    ).rows[0] as Json;
+    await q("update core.orders set declared_value_millimes = $2 where id = $1", [order, value]);
+    return { inv, order: order as string, ref: await claimOn(order as string) };
+  }
+  const claimOn = async (order: string | null, category = "damage") =>
+    (
+      await q(
+        "insert into core.tickets (order_id, opened_by, category) values ($1, $2, $3) returning ref",
+        [order, order ? cust.id : null, category],
+      )
+    ).rows[0].ref as string;
+  const from = (ref: string, inv: string, total: number) =>
+    post(
+      "/v1/credit-notes",
+      { invoice_id: inv, total_millimes: total, reason: "colis abime", ticket_ref: ref },
+      sc.cookie,
+    );
+  const creditOf = async (ref: string, who = sc) =>
+    (await getReq(`/v1/tickets/${ref}/staff-view`, who.cookie)).json().credit as Json | null;
+  const refusal = (r: Json) => [
+    r.statusCode,
+    r.json().error?.code,
+    r.json().error?.fields?.[0]?.name,
+    r.json().error?.fields?.[0]?.reason,
+  ];
+  const count = async (inv: string) =>
+    Number(
+      (await q("select count(*) as n from gestion.credit_notes where invoice_id = $1", [inv]))
+        .rows[0].n,
+    );
+
+  it("DR22 T24: the claim shows the cap, the invoice and the note through its three steps", async () => {
+    const { inv, ref } = await claimed(6_000);
+    const number = (await q("select number from gestion.invoices where id = $1", [inv])).rows[0]
+      .number as string;
+    expect(await creditOf(ref)).toEqual({
+      cap_millimes: 6_000,
+      left_millimes: 6_000,
+      invoices: [{ id: inv, number, creditable_millimes: 10_000 }],
+      credit_notes: [],
+    });
+    const sent = await from(ref, inv, 2_500);
+    expect([sent.statusCode, sent.json().ticket_ref]).toEqual([201, ref]);
+    const id = sent.json().id as string;
+    const seen = async () => {
+      const c = (await creditOf(ref))!;
+      return [c.left_millimes, c.invoices[0].creditable_millimes, c.credit_notes[0].status];
+    };
+    expect(await seen()).toEqual([3_500, 7_500, "proposed"]);
+    expect((await approve(id)).json().ticket_ref).toBe(ref);
+    expect(await seen()).toEqual([3_500, 7_500, "approved"]);
+    const issued = await issue(id);
+    expect(await seen()).toEqual([3_500, 7_500, "issued"]);
+    expect((await creditOf(ref))!.credit_notes).toEqual([
+      {
+        id,
+        status: "issued",
+        number: issued.json().number,
+        invoice_id: inv,
+        invoice_number: number,
+        total_millimes: 2_500,
+        proposed_at: sent.json().proposed_at,
+      },
+    ]);
+    const listed = await getReq(`/v1/credit-notes?invoice_id=${inv}`, ops.cookie);
+    expect(listed.json().items[0].ticket_ref).toBe(ref);
+  });
+
+  it("R802: never more than the declared value over every claim of the order; 100 DT when none is declared; 0 is a cap of 0", async () => {
+    const { inv, order, ref } = await claimed(6_000);
+    const second = await claimOn(order);
+    const cap = [422, "RULE_REFUSED", "total_millimes", "exceedsClaimCap"];
+    expect(refusal(await from(ref, inv, 6_001))).toEqual(cap);
+    expect((await from(ref, inv, 4_000)).statusCode).toBe(201);
+    expect(refusal(await from(second, inv, 2_001))).toEqual(cap);
+    expect(await creditOf(second)).toMatchObject({ left_millimes: 2_000, credit_notes: [] });
+    expect((await from(second, inv, 2_000)).statusCode).toBe(201);
+    expect(await count(inv)).toBe(2);
+    // The invoice's own cap goes first, and a note with no claim does not use the claims' cap.
+    const none = await claimed(null, 200_000);
+    expect(await creditOf(none.ref)).toMatchObject({ cap_millimes: 100_000 });
+    expect(refusal(await from(none.ref, none.inv, 200_001))[3]).toBe("exceedsInvoice");
+    expect(refusal(await from(none.ref, none.inv, 100_001))).toEqual(cap);
+    expect((await propose(none.inv, 50_000)).json().ticket_ref).toBeNull();
+    expect(await creditOf(none.ref)).toMatchObject({ left_millimes: 100_000 });
+    const zero = await claimed(0);
+    expect(await creditOf(zero.ref)).toMatchObject({ cap_millimes: 0, left_millimes: 0 });
+    expect(refusal(await from(zero.ref, zero.inv, 1))).toEqual(cap);
+  });
+
+  it("R802: two proposals at once from two claims of one order never go over the cap", async () => {
+    const { inv, order, ref } = await claimed(6_000);
+    const second = await claimOn(order);
+    const got = await Promise.all([from(ref, inv, 4_000), from(second, inv, 4_000)]);
+    expect(got.map((r) => r.statusCode).sort()).toEqual([201, 422]);
+    expect(await count(inv)).toBe(1);
+  });
+
+  it("R804 BO-12: an unknown claim, a contact request, another order's invoice and an archived claim are refused, nothing written", async () => {
+    const { inv, order, ref } = await claimed(6_000);
+    const elsewhere = await claimed(6_000);
+    const invalid = [422, "RULE_REFUSED", "ticket_ref", "ticketInvalid"];
+    expect(refusal(await from("T-999999", inv, 1))).toEqual(invalid);
+    expect(refusal(await from(await claimOn(null, "contact"), inv, 1))).toEqual(invalid);
+    expect(refusal(await from(elsewhere.ref, inv, 1))).toEqual([
+      422,
+      "RULE_REFUSED",
+      "invoice_id",
+      "invoiceNotOfOrder",
+    ]);
+    const close = (days: number) =>
+      q(
+        `update core.tickets set created_at = now() - interval '90 days', status = 'resolved',
+                closed_at = now() - make_interval(days => $2), first_closed_at = now() - make_interval(days => $2) where ref = $1`,
+        [ref, days],
+      );
+    const old = await claimOn(order);
+    await q(
+      `update core.tickets set created_at = now() - interval '90 days', status = 'resolved', closed_at = now() - interval '31 days' where ref = $1`,
+      [old],
+    );
+    expect(refusal(await from(old, inv, 1))).toEqual([
+      409,
+      "STATE_CONFLICT",
+      "ticket_ref",
+      "archived",
+    ]);
+    expect(await count(inv)).toBe(0);
+    await close(2);
+    expect((await from(ref, inv, 1)).statusCode).toBe(201);
+  });
+
+  it("DR25: agent and logistics see no credit, the five readers do; a contact request and an order with no invoice", async () => {
+    const { order, ref } = await claimed(6_000);
+    for (const role of ["agent", "logistics"])
+      expect(await creditOf(ref, await person(role)), role).toBeNull();
+    for (const role of ["management", "operations", "accountant", "admin"])
+      expect(await creditOf(ref, await person(role)), role).toMatchObject({ cap_millimes: 6_000 });
+    expect(await creditOf(await claimOn(null, "contact"))).toBeNull();
+    const bare = (
+      await q(
+        `insert into core.orders (tracking_number, owner_account_id, created_by, service, payment_mode, freight_payer, total_millimes, pickup_address_id, recipient_id)
+         select 'FG-W001-0000', owner_account_id, created_by, service, payment_mode, freight_payer, total_millimes, pickup_address_id, recipient_id
+           from core.orders where id = $1 returning id`,
+        [order],
+      )
+    ).rows[0].id as string;
+    expect(await creditOf(await claimOn(bare))).toMatchObject({ invoices: [], credit_notes: [] });
+  });
+
+  it("R602: the claim of a credit note never changes (DB guard)", async () => {
+    const { inv, order, ref } = await claimed(6_000);
+    const id = (await from(ref, inv, 1)).json().id as string;
+    const other = await claimOn(order);
+    await expect(
+      q(
+        "update gestion.credit_notes set ticket_id = (select id from core.tickets where ref = $2) where id = $1",
+        [id, other],
+      ),
+    ).rejects.toThrow(/never changes/);
   });
 });

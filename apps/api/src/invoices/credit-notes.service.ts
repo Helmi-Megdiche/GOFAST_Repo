@@ -25,6 +25,8 @@ export interface CreditNotesPort {
     invoiceId: string,
     total: number,
     reason: string,
+    /** BOR3 (R802): the claim it compensates; the cap of the claims applies. */
+    ticketRef: string | null,
   ): Promise<CreditNoteOut>;
   approve(actor: Actor, at: Date, id: string): Promise<CreditNoteOut>;
   issue(actor: Actor, at: Date, id: string): Promise<CreditNoteOut>;
@@ -52,7 +54,14 @@ export class CreditNotesService {
     const reason = body.reason.trim();
     if (reason === "")
       throw new ApiError("RULE_REFUSED", [{ name: "reason", reason: "reasonRequired" }]);
-    return this.d.port.propose(actor, this.now(), body.invoice_id, body.total_millimes, reason);
+    return this.d.port.propose(
+      actor,
+      this.now(),
+      body.invoice_id,
+      body.total_millimes,
+      reason,
+      body.ticket_ref ?? null,
+    );
   }
 
   approve(actor: Actor, id: string): Promise<CreditNoteOut> {
