@@ -10,6 +10,7 @@ import { createApp } from "../app.ts";
 import { authOptions } from "../auth/wiring.ts";
 import { createRedis } from "../auth/redis.ts";
 import { FakeSmsSender } from "../auth/sms.ts";
+import { FakeEmailSender } from "../mail/sender.ts";
 import { Db } from "../db/index.ts";
 import { apiShutdownSteps, workerShutdownSteps } from "../lifecycle.ts";
 import { ordersOptions } from "../orders/wiring.ts";
@@ -169,9 +170,10 @@ describe("GH-118: the worker finishes the pass in flight, starts no other, then 
     );
     const loops = startWorkerLoops(
       workerDb,
-      { sender: new FakeSmsSender() },
+      { sender: new FakeSmsSender(), mailer: new FakeEmailSender() },
       {
         smsMs: 600_000,
+        emailMs: 600_000,
         quotesMs: 600_000,
         idempotencyMs: 40,
         cashMs: 600_000,
@@ -224,9 +226,10 @@ describe("GH-118: the worker finishes the pass in flight, starts no other, then 
     await expired("shutdown-C", 5);
     const loops = startWorkerLoops(
       workerDb,
-      { sender: new FakeSmsSender() },
+      { sender: new FakeSmsSender(), mailer: new FakeEmailSender() },
       {
         smsMs: 600_000,
+        emailMs: 600_000,
         quotesMs: 600_000,
         idempotencyMs: 40,
         cashMs: 600_000,

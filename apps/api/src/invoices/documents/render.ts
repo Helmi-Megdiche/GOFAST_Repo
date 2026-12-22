@@ -91,6 +91,7 @@ export function render(model: DocumentModel): Promise<Buffer> {
   // Table: the last column holds to the end side.
   const { headers, rows } = model.table;
   if (rows.length > 0) {
+    const gap = model.compact ? 4 : 10;
     const last = 110;
     const first = headers.length === 2 ? WIDTH - last : 130;
     const middle = (WIDTH - last - first) / Math.max(1, headers.length - 2);
@@ -108,7 +109,7 @@ export function render(model: DocumentModel): Promise<Buffer> {
     };
     y = head(room(y + 10, 60));
     for (const row of rows) {
-      const height = Math.max(...row.map((cell) => cell.length)) * 16 + 12;
+      const height = Math.max(...row.map((cell) => cell.length)) * 16 + gap + 2;
       const at = room(y, height);
       y = at === y ? y : head(at);
       const bottom = Math.max(
@@ -120,8 +121,8 @@ export function render(model: DocumentModel): Promise<Buffer> {
           ),
         ),
       );
-      rule(bottom - 6);
-      y = bottom + 10;
+      rule(bottom - (model.compact ? 9 : 6));
+      y = bottom + gap;
     }
   }
 

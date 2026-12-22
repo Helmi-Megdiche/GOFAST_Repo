@@ -258,6 +258,8 @@ export type OrderPlan = {
   proofLevels: ProofLevel[];
   addressUnconfirmed: boolean;
   nullLines: string[];
+  /** CLX1 (CMD-06): write the confirmation e-mail to the outbox. False for the merchant file import. */
+  confirmationEmail: boolean;
   /** The account phone was proved by this order: mark it verified in the same transaction. */
   markPhoneVerified: boolean;
   /**
@@ -456,7 +458,7 @@ export class OrdersService {
   async create(
     actor: Actor,
     body: OrderCreate,
-    ctx: { scope: string | null; guestScope?: string | null },
+    ctx: { scope: string | null; guestScope?: string | null; confirmationEmail?: boolean },
   ): Promise<OrderOut> {
     const { port } = this.d;
     // BO-04, DR04: `customer_id` is the staff's. Checked first: a customer never reaches a read with it, and staff cannot order for nobody.
@@ -505,6 +507,7 @@ export class OrdersService {
       markPhoneVerified: needsProof && proofId !== null && account.phone === body.sender.phone,
       returnFeeApplies,
       customer,
+      confirmationEmail: ctx.confirmationEmail ?? true,
     });
   }
 
@@ -610,6 +613,7 @@ export class OrdersService {
       markPhoneVerified: boolean;
       returnFeeApplies: boolean;
       customer: PhoneCustomer | null;
+      confirmationEmail: boolean;
     },
   ): Promise<OrderOut> {
     const { port } = this.d;
@@ -620,6 +624,7 @@ export class OrdersService {
       customer: phone.customer,
       markPhoneVerified: phone.markPhoneVerified,
       returnFeeApplies: phone.returnFeeApplies,
+      confirmationEmail: phone.confirmationEmail,
       autoConfirm: this.autoConfirmWith(phone.verifiedBefore),
     };
     try {
@@ -645,6 +650,7 @@ export class OrdersService {
   ): Omit<OrderPlan, "actor" | "autoConfirm" | "markPhoneVerified" | "returnFeeApplies"> {
     return {
       customer: null,
+      confirmationEmail: true,
       scope,
       at,
       quote,

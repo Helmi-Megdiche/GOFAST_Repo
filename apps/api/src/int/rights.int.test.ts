@@ -929,15 +929,17 @@ const ORDER_WRITER: Record<string, Rights> = {
     },
   },
   // GH-23 (0016): UPDATE (updated_at) only so that the definers can lock the account row FOR SHARE; its UPDATE policy has WITH CHECK (false).
-  // GH-221 (0039): find_customer reads the lookup columns (never the hashes, the e-mail or the Google id). GH-26 (0038_dashboard): `full_name` is the driver's name in the dashboard's orders at risk.
+  // GH-221 (0039): find_customer reads the lookup columns (never the hashes or the Google id). GH-26 (0038_dashboard): `full_name` is the driver's name in the dashboard's orders at risk.
   "core.accounts": {
     c: {
       // SUI-03 (0057): sms_slot_payload reads the language of the sender's account
       SELECT: [
+        "email", // CLX1 (0082): email_order_payload, the address of the confirmation e-mail
         "full_name",
         "id",
         "kind",
         "locale",
+        "notify_email", // CLX1 (0082)
         "phone_e164",
         "phone_verified_at",
         "role",

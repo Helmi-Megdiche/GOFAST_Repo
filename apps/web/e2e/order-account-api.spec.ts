@@ -479,10 +479,17 @@ test("GH-137 CMD-06: W16 on api shows the API's number and recipient name", asyn
   await created(page, api);
   await expect(card(page).getByText(NUMBER)).toBeVisible();
   await expect(card(page).getByText(`${API_RECIPIENT} a reçu son lien de suivi`)).toBeVisible();
-  // No route for the slip, no pickup window in the answer (#140): neither is shown (RV-28).
-  await expect(card(page).getByRole("link", { name: /Bon de commande/ })).toHaveCount(0);
+  // CMD-06: the slip comes from the API. No pickup window in the answer (#140): it is not shown (RV-28).
+  const slip = card(page).getByRole("link", { name: "Bon de commande", exact: true });
+  await expect(slip).toHaveAttribute("href", `/v1/orders/${ORDER_ID}/slip?lang=fr`);
   await expect(card(page).getByText(/Un livreur vient/)).toHaveCount(0);
   await expect(card(page).getByRole("button", { name: "Annuler la commande" })).toBeVisible();
+  // The same order read in Arabic links the Arabic slip.
+  await page.goto(`/ar/commander/confirmation?n=${NUMBER}`);
+  await expect(card(page).locator("a[download]")).toHaveAttribute(
+    "href",
+    `/v1/orders/${ORDER_ID}/slip?lang=ar`,
+  );
   expect(api.state.unexpected).toEqual([]);
 });
 

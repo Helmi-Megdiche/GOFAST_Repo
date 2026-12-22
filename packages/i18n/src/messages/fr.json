@@ -1144,7 +1144,8 @@
         "pickup": "Un livreur vient à votre adresse entre <start></start> et <end></end>"
       },
       "track": "Suivre ma livraison",
-      "slip": "Bon de commande (exemple)",
+      "slip": "Bon de commande",
+      "slipExample": "Bon de commande (exemple)",
       "newOrder": "Nouvelle commande",
       "notFound": {
         "title": "Aucune commande à afficher.",
@@ -1897,6 +1898,12 @@
     "deliveryFailed": "GOFAST : la livraison du colis {tracking_number} n'a pas abouti. Choisissez un nouveau créneau ici : {link}",
     "deliveryFailedFinal": "GOFAST : la livraison du colis {tracking_number} n'a pas abouti. Le colis retourne à l'expéditeur. Suivez-le ici : {link}",
     "delivered": "GOFAST : votre colis {tracking_number} a été livré."
+  },
+  "apiEmail": {
+    "orderConfirmation": {
+      "subject": "GOFAST : votre commande {tracking_number} est enregistrée",
+      "text": "Votre commande est enregistrée.\n\nNuméro de suivi : {tracking_number}\n\nTéléchargez votre bon de commande après connexion :\n{link}\n\nGOFAST"
+    }
   },
   "backoffice": {
     "meta": {
@@ -4141,6 +4148,26 @@
         "offset": "Compensé, factures en retard"
       },
       "reference": "Référence du virement"
+    },
+    "slip": {
+      "title": "Bon de commande",
+      "number": "Numéro de suivi",
+      "date": "Date de la commande",
+      "sender": "Expéditeur",
+      "offer": "Offre",
+      "state": "État",
+      "pickup": "Collecte",
+      "pickupWindow": "{day}, entre {from} et {to}",
+      "payment": "Règlement",
+      "parcelCount": "Nombre de colis",
+      "parcelType": "Type d'envoi",
+      "weight": "Poids déclaré total",
+      "weightKg": "{kg} kg",
+      "fragile": "Fragile",
+      "yes": "Oui",
+      "no": "Non",
+      "cod": "Montant à collecter à la livraison",
+      "notInvoice": "Ce document n'est pas une facture."
     }
   },
   "pickupPoints": {

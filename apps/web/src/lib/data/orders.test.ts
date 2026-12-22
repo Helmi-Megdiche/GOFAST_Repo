@@ -404,11 +404,13 @@ describe("after the order", () => {
     if (created.status !== "created") throw new Error();
     const port = createMockOrders();
     const stored = await getOrderConfirmation(created.code);
-    expect(await port.getConfirmation(null, created.code)).toEqual({
+    const confirmation = await port.getConfirmation(null, created.code);
+    expect(confirmation?.slipHref?.("ar")).toBe("/examples/bon-de-commande-exemple.pdf");
+    expect(confirmation).toEqual({
       code: created.code,
       recipientName: "Amel B.",
       pickup: stored?.pickup,
-      slipHref: "/examples/bon-de-commande-exemple.pdf",
+      slipHref: expect.any(Function),
       status: "received",
       // A guest has no account page, so no cancel block.
       cancelOffer: null,

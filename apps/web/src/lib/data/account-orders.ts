@@ -1,4 +1,5 @@
 import { type ProofLevel, exceedsWeightTolerance, normalizeTrackingCode } from "@fastgo/domain";
+import type { Locale } from "@fastgo/i18n";
 import { findById } from "./accounts";
 import { amountDueMillimes } from "./amount-due";
 import {
@@ -164,8 +165,8 @@ export type OrderDetail = {
   cancelOffer: CancelOffer;
   parcels: ParcelView[];
   timeline: TimelineEntry[];
-  /** Null when the source has no slip (the API path): the button is hidden, never an empty link. */
-  slipHref: string | null;
+  /** CMD-06: the slip in the page's language. Null hides the button, never an empty link. */
+  slipHref: ((locale: Locale) => string) | null;
 };
 
 export type OrderDetailResult = { status: "found"; order: OrderDetail } | { status: "notFound" };
@@ -225,7 +226,7 @@ export async function getOrderDetail(session: Session, code: string): Promise<Or
         proof: p.proof ? { level: p.proof.kind, capturedAt: p.proof.capturedAt } : null,
       })),
       timeline,
-      slipHref: ORDER_SLIP_EXAMPLE_PATH,
+      slipHref: () => ORDER_SLIP_EXAMPLE_PATH,
     },
   };
 }

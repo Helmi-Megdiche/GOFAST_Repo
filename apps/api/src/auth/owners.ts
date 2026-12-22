@@ -22,6 +22,7 @@ const ORDERS = new Set([
   "createOrder",
   "listOrders",
   "getOrder",
+  "getOrderSlip", // CLX1: the same read, printed
   "cancelOrder",
   "confirmOrder",
   "editOrder",

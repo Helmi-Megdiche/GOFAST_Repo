@@ -232,6 +232,11 @@ describe("T08 PRO-02: the good lines pass and every bad line is explained", () =
       [orders.map((o) => o.id)],
     );
     expect(sms.rows[0].n).toBe(2);
+    // CLX1: no confirmation e-mail per line of a file (PROVISIONAL).
+    const mail = await q(
+      "select count(*)::int as n from core.outbox where topic = 'email.orderConfirmation'",
+    );
+    expect(mail.rows[0].n).toBe(0);
     expect((await read(m, report.id)).json()).toEqual(report);
   });
 

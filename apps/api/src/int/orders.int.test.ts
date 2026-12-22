@@ -343,6 +343,7 @@ describe("definer functions", () => {
       "driver_proof_alert", // GH-230 (0050): R404, internal, owned by fastgo_driver_writer
       "driver_sign_in_row",
       "edit_order", // BO-04 DR06 (0059): the whole write of an edit, owned by fastgo_order_writer, called by the app; it re-checks role, state and missions
+      "email_order_payload", // CLX1 (0082): the confirmation e-mail, read by the worker
       "find_customer",
       "google_account",
       "guest_order_owner",
@@ -615,6 +616,7 @@ describe("definer functions", () => {
         "record_order_import", // MER5 (0073)
         "record_order_created",
         "sms_tracking_payload",
+        "email_order_payload", // CLX1 (0082)
         "sms_slot_payload", // GH-38 SUI-03 (0057)
         "purge_recipient_positions", // GH-38 SUI-03 (0057)
         "recipient_link_apply", // GH-38 SUI-03 (0057)
@@ -681,6 +683,7 @@ describe("definer functions", () => {
         app: ![
           "account_for_login",
           "sms_tracking_payload",
+          "email_order_payload", // CLX1: the worker only
           "sms_slot_payload", // GH-38 SUI-03: the worker only
           "purge_recipient_positions", // GH-38 SUI-03: the worker only
           "mint_recipient_link", // GH-38: the worker only
@@ -711,6 +714,7 @@ describe("definer functions", () => {
         ro: false,
         worker:
           f.proname === "sms_tracking_payload" ||
+          f.proname === "email_order_payload" ||
           f.proname === "sms_slot_payload" ||
           f.proname === "purge_recipient_positions" ||
           f.proname === "mint_recipient_link" ||

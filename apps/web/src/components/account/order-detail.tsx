@@ -74,6 +74,7 @@ export function OrderDetailView({ code }: { code: string }) {
 }
 
 function Found({ order, onChanged }: { order: OrderDetail; onChanged: () => void }) {
+  const locale = useLocale() as Locale;
   const t = useTranslations("orders.detail");
   const o = useTranslations("offers");
   const p = useTranslations("placeholders");
@@ -114,7 +115,7 @@ function Found({ order, onChanged }: { order: OrderDetail; onChanged: () => void
         </div>
         <div className="flex min-w-0 max-w-full flex-wrap items-start gap-3">
           {order.slipHref ? (
-            <Button as="a" href={order.slipHref} download variant="secondary">
+            <Button as="a" href={order.slipHref(locale)} download variant="secondary">
               <Icon name="dl" />
               {t("slip")}
             </Button>

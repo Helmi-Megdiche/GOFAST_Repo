@@ -40,6 +40,8 @@ const Env = z.object({
   GOOGLE_CLIENT_ID: z.string().optional(),
   /** Only `fake` exists for now (it sends nothing); the provider is not chosen yet. */
   SMS_PROVIDER: z.enum(["fake"]).default("fake"),
+  /** CLX1: only `fake` exists for now (it sends nothing); the e-mail provider is not chosen yet. */
+  EMAIL_PROVIDER: z.enum(["fake"]).default("fake"),
   /** INV8 (FIN-03): `off` sends nothing to TTN; `fake` uses an in-memory TTN (refused in production). The real client arrives with TTN's access. */
   TTN_MODE: z.enum(["off", "fake"]).default("off"),
   /** INV8: the invoices issued before this instant are never sent to TTN (the TTN membership opens then). ISO datetime. Required unless TTN_MODE=off. */
@@ -85,6 +87,7 @@ export type Config = {
   /** GH-212: the accepted `aud` of Google ID tokens; empty when the Google sign-in is off. */
   googleClientIds: string[];
   smsProvider: "fake";
+  emailProvider: "fake";
   /** #139: the API's lock and statement limits, per transaction (ms, 0 = not set by the API). */
   dbTimeouts: { lockTimeoutMs: number; statementTimeoutMs: number };
   /** #139: the worker's (a longer statement limit). */
@@ -213,6 +216,11 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
       "Invalid environment: SMS_PROVIDER=fake sends nothing and is refused in production",
     );
   }
+  if (e.NODE_ENV === "production" && e.EMAIL_PROVIDER === "fake") {
+    throw new Error(
+      "Invalid environment: EMAIL_PROVIDER=fake sends nothing and is refused in production",
+    );
+  }
   if (e.NODE_ENV === "production" && !e.PUBLIC_WEB_URL) {
     throw new Error(
       "Invalid environment: PUBLIC_WEB_URL is required in production (the link of the tracking SMS)",
@@ -233,6 +241,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     publicWebUrl: e.PUBLIC_WEB_URL,
     googleClientIds,
     smsProvider: e.SMS_PROVIDER,
+    emailProvider: e.EMAIL_PROVIDER,
     ttn: {
       mode: e.TTN_MODE,
       sendFrom: e.TTN_SEND_FROM ? new Date(e.TTN_SEND_FROM) : undefined,

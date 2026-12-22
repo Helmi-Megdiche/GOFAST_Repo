@@ -58,7 +58,8 @@ export type OrderConfirmation = {
   code: string;
   recipientName: string;
   pickup: { startUtc: string; endUtc: string } | null;
-  slipHref: string | null;
+  /** CMD-06: the slip in the page's language; null when there is none. */
+  slipHref: ((locale: Locale) => string) | null;
   status: OrderStatus;
   cancelOffer: CancelOffer | null;
   cancel: CancelRecord | null;
