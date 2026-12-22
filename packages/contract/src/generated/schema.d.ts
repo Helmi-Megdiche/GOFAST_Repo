@@ -1562,6 +1562,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orders/{id}/proofs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the proofs of delivery of an order (sender)
+         * @description CLX2 (SUI-05 "Preuve de livraison consultable par l'expéditeur"; LIV-07 code, signature, photo). Addition to the cahier (its route table names no read of a proof). The proof that delivered each parcel of the caller's own order: one item per parcel handed over, in parcel order. Same scope as `getOrder` for the two sender roles: an individual reads the orders of the account, a merchant the orders of the company; an order of another account answers 404 like an unknown one (regles.md:178). An order with no parcel handed over yet answers 200 with an empty list. Only a proof the server accepted is here: a proof it refused (R401, R402) is never in this answer. The answer never holds the code itself, the position, the driver or the validator, and an R403 alert stays with the staff. PROVISIONAL (cahier silent): the sender sees the recipient's signature and the photo as the driver took them. The recipient link (R406) and the public tracking (R405) do not carry the proof.
+         */
+        get: operations["getOrderProofs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orders/{id}/reschedule": {
         parameters: {
             query?: never;
@@ -1973,6 +1993,26 @@ export interface paths {
          * @description ADM2 (DR17, CC4, T54). Management approves a `draft` grid. Never the person who prepared it: 403 SAME_ACTOR, reason `preparedBySelf`, before the state and before anything is written (CC4). The grid then prices the orders created from its `valid_from`: 00:00 in Africa/Tunis on `effective_on`, or now when that moment has passed. An order that already exists keeps its price (R206, T52). A merchant whose contract is approved gets the grid of that contract in force on the day of the order; without one it gets the general grid (provisional, ADM2: a new contract therefore needs its own grid). When two grids of one scope start at the same instant, the last approved wins, which is how an approved grid is corrected before it starts (provisional, ADM2). The step is written in the audit log with the grid before and after (R805). Idempotent by key (R202). Refusals, with nothing written: 409 STATE_CONFLICT, reason `notDraft` (already approved) or `contractEnded`; 409 KEY_REUSED when the key was used with other content.
          */
         post: operations["approvePriceList"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/proofs/{id}/image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a photo or signature of a proof of delivery (sender)
+         * @description CLX2 (SUI-05). Addition to the cahier. The bytes of one image of `getOrderProofs` (`OrderProofImage.id`), a jpeg or a png. Same scope as `getOrderProofs`: 404 for an unknown id, an image of an order of another account, or an image of a proof the server refused. An image exists here only after the virus scan (see `POST /v1/missions/{id}/photos`), so there is no pending state. The proofs of delivery are kept 12 months (GOFAST answers, D9, to be confirmed by the legal advisor): an image erased after that answers 404.
+         */
+        get: operations["getProofImage"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -4363,7 +4403,7 @@ export interface components {
             cod_millimes: components["schemas"]["Money"];
             id: components["schemas"]["ResourceId"];
             index: number;
-            /** @description When the latest proof of this parcel was captured. Null until a proof exists. Never the proof itself (no file, no position, no validator). */
+            /** @description When the latest proof of this parcel was captured, a refused one included (R402). Null until a proof exists. Never the proof itself (no file, no position, no validator). The sender reads the accepted proof with `getOrderProofs`. */
             proof_at: components["schemas"]["UtcTimestamp"] | null;
             /** @description The proof the delivery of this parcel needs. */
             proof_level: components["schemas"]["ProofLevel"];
@@ -4381,6 +4421,27 @@ export interface components {
             name: string | null;
             /** @description Null once the account is closed (R105). */
             phone: components["schemas"]["PhoneE164"] | null;
+        };
+        /** @description The accepted proof of one parcel (R401). Either the recipient's code was checked, or there are images (LIV-07); neither means that the images were erased (D9). */
+        OrderProof: {
+            /** @description When the driver took the proof, which can be before the server received it (R402). */
+            captured_at: components["schemas"]["UtcTimestamp"];
+            /** @description True when the recipient gave the right code. The code itself is never shown. */
+            code_verified: boolean;
+            /** @description The photo, then the signature when there is one. Empty for a proof by code, and once the images are erased (D9). */
+            images: components["schemas"]["OrderProofImage"][];
+            /** @description The `id` of the parcel in the order (`OrderParcel.id`). */
+            parcel_id: components["schemas"]["ResourceId"];
+        };
+        OrderProofImage: {
+            /** @description The id to read the bytes with `getProofImage`. */
+            id: components["schemas"]["ResourceId"];
+            /** @enum {string} */
+            kind: "photo" | "signature";
+        };
+        /** @description SUI-05, `getOrderProofs`. One item per parcel handed over, in parcel order. */
+        OrderProofs: {
+            items: components["schemas"]["OrderProof"][];
         };
         OrderRecipientInput: {
             address: components["schemas"]["AddressInput"];
@@ -8361,6 +8422,33 @@ export interface operations {
             500: components["responses"]["InternalError"];
         };
     };
+    getOrderProofs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["OrderId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The proofs, `items` empty while no parcel is handed over. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderProofs"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
     rescheduleOrder: {
         parameters: {
             query?: never;
@@ -9113,6 +9201,36 @@ export interface operations {
             403: components["responses"]["AccessDeniedOrSameActor"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["StateConflictOrKeyReused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getProofImage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["schemas"]["ResourceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The image. `Cache-Control: private, no-store`: a personal image is never kept by a cache. */
+            200: {
+                headers: {
+                    /** @description Always `private, no-store`. */
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                    "image/png": string;
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
             500: components["responses"]["InternalError"];
         };
     };
