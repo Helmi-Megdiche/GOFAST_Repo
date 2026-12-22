@@ -319,9 +319,11 @@ describe("definer functions", () => {
       "dispatch_actor", // GH-293 (0046): the dispatch reads, owned by fastgo_order_writer; the actor check and the waiting set are internal
       "dispatch_counts",
       "dispatch_drivers",
+      "dispatch_map", // BOR1 (0081): the live map, owned by fastgo_order_writer
       "dispatch_queue",
       "dispatch_ranked", // GH-296 (0048): internal, the ranking of the drivers, owned by fastgo_order_writer
       "dispatch_waiting",
+      "dispatch_zones", // BOR1 (0081): the outlines behind the map
       "driver_account_exists", // GH-290 (0044): staff read, owned by fastgo_order_writer
       "driver_block_reasons", // GH-290 (0044): internal, owned by fastgo_order_writer
       "driver_create_account",
@@ -331,9 +333,11 @@ describe("definer functions", () => {
       "driver_duty_track", // GH-293 (0046): the trigger that keeps the duty periods, owned by fastgo_driver_writer, called by nobody
       "driver_enrol",
       "driver_enrol", // the form with a platform
+      "driver_last_position", // BOR1 (0081): internal, the one place that says where a position comes from
       "driver_me",
       "driver_mission_items",
       "driver_missions",
+      "driver_position_live", // BOR1 (0081): the trigger of core.driver_duty, writes driver.position
       "driver_proof_alert", // GH-230 (0050): R404, internal, owned by fastgo_driver_writer
       "driver_sign_in_row",
       "edit_order", // BO-04 DR06 (0059): the whole write of an edit, owned by fastgo_order_writer, called by the app; it re-checks role, state and missions
@@ -357,6 +361,7 @@ describe("definer functions", () => {
       "login_account",
       "loss_json",
       "make_delivery_codes",
+      "map_stop", // BOR1 (0081): internal, one end of a ride
       "mark_phone_verified",
       "mint_recipient_link", // GH-38 (0053): the tracking SMS worker writes the link, owned by fastgo_order_writer
       "mission_arrived",
@@ -628,6 +633,11 @@ describe("definer functions", () => {
         "dispatch_ranked",
         "parcel_queue", // GH-230 (0049)
         "dispatch_waiting",
+        "dispatch_map", // BOR1 (0081)
+        "dispatch_zones",
+        "driver_last_position",
+        "driver_position_live",
+        "map_stop",
         "lock_assign",
         "lock_loss",
         "lock_mission",
@@ -675,6 +685,9 @@ describe("definer functions", () => {
           "dispatch_actor", // GH-293: internal, called by the dispatch reads only
           "dispatch_waiting",
           "dispatch_ranked", // GH-296: internal, the ranking of the drivers
+          "driver_last_position", // BOR1: internal, called by dispatch_map only
+          "map_stop", // BOR1: internal, called by dispatch_map only
+          "driver_position_live", // BOR1: the trigger function, nobody calls it
           "run_offer_timeouts", // GH-296: the worker only
           "move_parcel_apply", // GH-38 SUI-04: internal, called by move_parcel and recipient_return_parcel only
           "orders_return_fee", // INV4 (0069): the trigger function, nobody calls it

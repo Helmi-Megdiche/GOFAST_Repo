@@ -1036,7 +1036,13 @@ const ORDER_WRITER: Record<string, Rights> = {
   },
   // SUI-03 (0057): the sender's SMS row of a chosen window (template key and order only)
   "core.outbox": { c: { INSERT: ["payload", "topic"] } },
-  "core.driver_duty": { c: { SELECT: ["driver_id", "on_duty", "position_at"], UPDATE: ["since"] } }, // GH-293: position_at, the presence rule. GH-290 B1: the FOR SHARE lock of assign_mission (policy order_writer_lock, WITH CHECK false)
+  "core.driver_duty": {
+    c: { SELECT: ["driver_id", "on_duty", "position_at", "since"], UPDATE: ["since"] },
+  }, // BOR1 (0081): since, the start of the duty the map shows. GH-293: position_at, the presence rule. GH-290 B1: the FOR SHARE lock of assign_mission (policy order_writer_lock, WITH CHECK false)
+  // BOR1 (0081, D9): the latest point of a driver on duty; the policy shows nothing of a driver off duty or before his duty began
+  "core.driver_positions": {
+    c: { SELECT: ["accuracy_m", "driver_id", "location", "occurred_at", "received_at"] },
+  },
   "core.driver_devices": {
     c: { SELECT: ["driver_id", "id", "last_seen_at", "live_seen_at", "platform", "removed_at"] },
   }, // GH-293: the phone most recently seen and its platform; LIVE3 (0061): live_seen_at, the callOnly rule
@@ -1057,7 +1063,7 @@ const ORDER_WRITER: Record<string, Rights> = {
   "core.order_imports": { t: ["INSERT"], c: { SELECT: ["id"] } },
   "core.order_import_lines": { t: ["INSERT"] },
   // GH-293 (0046): the names of the two zones of an order in the queue.
-  "core.zones": { c: { SELECT: ["id", "name"] } },
+  "core.zones": { c: { SELECT: ["active", "area", "id", "name", "name_ar", "name_en"] } }, // BOR1 (0081): the outlines of the map
 };
 
 // GH-24 B1, S5: the owner of create_claim, reply_claim and reopen_claim. Never `is_internal`, `archived_at`, `first_closed_at` (written by the

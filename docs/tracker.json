@@ -170,8 +170,9 @@
    "name": "Dashboard"
   },
   "BO-02": {
-   "state": "todo",
-   "name": "Map of drivers and live rides"
+   "state": "done",
+   "name": "Map of drivers and live rides",
+   "note": "On A06, délégation outlines as background; street tiles wait for #163"
   },
   "BO-03": {
    "state": "done",
@@ -856,8 +857,11 @@
    "id": "BOR1",
    "group": "borest",
    "title": "Live map of drivers and rides (BO-02)",
-   "state": "todo",
-   "prs": []
+   "state": "done",
+   "prs": [
+    399,
+    402
+   ]
   },
   {
    "id": "BOR2",
@@ -997,7 +1001,8 @@
    "title": "Order slip PDF and confirmation e-mail",
    "state": "done",
    "prs": [
-    400
+    400,
+    403
    ]
   },
   {

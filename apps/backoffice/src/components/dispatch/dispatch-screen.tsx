@@ -52,6 +52,9 @@ import { ForbiddenPage, Loading, ReadError } from "../orders/read-states";
 import { useRead } from "../orders/use-read";
 import { useSession } from "../session";
 import { DriversPanel } from "./drivers-panel";
+import { MapCard, type Selection } from "./map/map-card";
+import { OnDutyList } from "./map/on-duty-list";
+import { useMapData } from "./map/use-map-data";
 
 /** Numbers stay left-to-right inside Arabic text: the catalogs wrap them in `<n>`. */
 const ltr = (chunks: React.ReactNode) => <Ltr>{chunks}</Ltr>;
@@ -64,7 +67,8 @@ type Attempt = { key: string; body: AssignmentCreate };
  * A06 (BO-06, BO-07, DR07, DR08): the orders waiting for a driver, oldest slot first, and the drivers of the chosen order. The address is
  * the source of truth (zone, service, cursors, order). Every role of DR07 reads the queue; the drivers (they carry phones) and the two
  * ways to assign (offer in the app, assigned by phone) are for the DR08 roles. A confirm step comes before each assignment, and the same
- * Idempotency-Key and body go again until the API gives a final answer. No map and no live update (phase 2).
+ * Idempotency-Key and body go again until the API gives a final answer. The queue reads again on live events; beside it, the live map of
+ * the drivers on duty and the rides (BOR1, BO-02, DR07: every role of the queue), which fails alone and never blocks the queue (BO-07).
  */
 export function DispatchScreen() {
   const t = useTranslations("backoffice.dispatch");
@@ -111,6 +115,17 @@ export function DispatchScreen() {
   // The drivers panel is read again by changing its key after an action.
   const [round, setRound] = useState(0);
   const [confirm, setConfirm] = useState<Confirm | null>(null);
+  const map = useMapData(round);
+  // The driver chosen on the map or in the list, under the order selected at that moment. Any change of the order (a row, the browser's
+  // Back) drops him, so the map shows that order.
+  const [chosen, setDriver] = useState<{ selection: Selection; order: string | null }>({
+    selection: null,
+    order: filters.order,
+  });
+  if (chosen.order !== filters.order) setDriver({ selection: null, order: filters.order });
+  const driver = chosen.order === filters.order ? chosen.selection : null;
+  const chooseDriver = (id: string | null) =>
+    setDriver({ selection: id === null ? null : { id }, order: filters.order });
   const [reason, setReason] = useState("");
   const [running, setRunning] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -247,7 +262,7 @@ export function DispatchScreen() {
         </Field>
         <ServiceField filters={filters} onChange={go} />
       </Card>
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,4fr)]">
         <section aria-labelledby="dispatch-queue" className="flex min-w-0 flex-col gap-3">
           <h2 id="dispatch-queue" className="text-h4">
             {t("queue.title")}
@@ -286,6 +301,7 @@ export function DispatchScreen() {
                         selected={item.order_id === filters.order}
                         onSelect={() => {
                           setConfirm(null);
+                          chooseDriver(null);
                           go(select(filters, item.order_id));
                         }}
                       />
@@ -325,26 +341,19 @@ export function DispatchScreen() {
             </Card>
           )}
         </section>
-        <section aria-labelledby="dispatch-drivers" className="flex min-w-0 flex-col gap-3">
-          {!canAssign ? (
+        <div className="flex min-w-0 flex-col gap-3">
+          <MapCard map={map} selection={driver} order={selected} onSelect={chooseDriver} />
+          {!canAssign || !filters.order ? (
             <>
-              <h2 id="dispatch-drivers" className="sr-only">
-                {t("queue.title")}
-              </h2>
-              {role ? <p className="text-muted">{t("drivers.agentNote")}</p> : null}
-            </>
-          ) : !filters.order ? (
-            <>
-              <h2 id="dispatch-drivers" className="sr-only">
-                {t("queue.title")}
-              </h2>
-              <p className="text-muted">{t("drivers.prompt")}</p>
+              {canAssign ? (
+                <p className="text-muted">{t("drivers.prompt")}</p>
+              ) : role ? (
+                <p className="text-muted">{t("drivers.agentNote")}</p>
+              ) : null}
+              <OnDutyList map={map} selected={driver?.id ?? null} onSelect={chooseDriver} />
             </>
           ) : !selected ? (
             <>
-              <h2 id="dispatch-drivers" className="sr-only">
-                {t("queue.title")}
-              </h2>
               {answer === null ? (
                 <Loading>{t("drivers.loading")}</Loading>
               ) : answer.status === "ok" ? (
@@ -363,7 +372,7 @@ export function DispatchScreen() {
             </>
           ) : (
             <>
-              <h2 id="dispatch-drivers" className="text-h4">
+              <h2 className="text-h4">
                 {t.rich("drivers.title", {
                   code: () => <Ltr mono>{selected.tracking_number}</Ltr>,
                 })}
@@ -389,7 +398,7 @@ export function DispatchScreen() {
               />
             </>
           )}
-        </section>
+        </div>
       </div>
     </>
   );

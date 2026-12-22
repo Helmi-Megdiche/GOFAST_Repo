@@ -87,7 +87,6 @@ export type Row = {
 };
 
 const BO = "back-office routes (#43 to #47)";
-const DISPATCH = "dispatch routes (#26)";
 
 const read = (id: string): Mapped => ({ id, kind: "read" });
 const write = (id: string, only?: Letter[]): Mapped => ({
@@ -136,8 +135,8 @@ export const ROWS: Row[] = [
   {
     id: "DR07",
     letters: { Ops: "V", Agt: "V", Log: "V", Adm: "V" },
-    operations: [read("listDispatchQueue")],
-    missing: { what: "the map (no route, BO-06)", blockedBy: DISPATCH },
+    // BOR1 (BO-02): the map and the outlines behind it.
+    operations: [read("listDispatchQueue"), read("getDispatchMap"), read("listDispatchZones")],
   },
   {
     id: "DR08",

@@ -2568,6 +2568,57 @@
         "notFound": "هذا الطلب أو السائق لم يعد موجودًا.",
         "invalid": "الطلب غير صالح.",
         "keyReused": "أُرسل هذا الطلب سابقًا بمحتوى مختلف. أعد تحميل القائمة."
+      },
+      "map": {
+        "title": "الخريطة",
+        "counts": "في مهمة: <n>{onRun}</n> · في الخدمة: <n>{onDuty}</n>",
+        "loading": "جارٍ تحميل الخريطة…",
+        "error": "تعذّر تحميل الخريطة. قائمة الانتظار ما زالت تعمل.",
+        "retry": "إعادة تحميل الخريطة",
+        "zonesError": "خلفية الخريطة غير متاحة.",
+        "zonesRetry": "إعادة تحميل الخلفية",
+        "label": "خريطة السائقين والمهام",
+        "help": "استعمل الأسهم لتحريك الخريطة، وزائد وناقص للتكبير والتصغير.",
+        "zoomIn": "تكبير",
+        "zoomOut": "تصغير",
+        "fit": "عرض الكل",
+        "legend": "مفتاح الخريطة",
+        "pickup": "نقطة الاستلام",
+        "delivery": "نقطة التسليم",
+        "markerAria": "{name}، {state}، {position}",
+        "noName": "سائق بدون اسم",
+        "states": {
+          "onRun": "في مهمة",
+          "free": "متاح",
+          "offered": "عرض في الانتظار",
+          "lost": "فُقد الموقع"
+        },
+        "age": {
+          "now": "الموقع الآن",
+          "minutes": "الموقع منذ <n>{minutes}</n> د",
+          "hours": "الموقع منذ <n>{hours}</n> س <n>{minutes}</n> د",
+          "lostMinutes": "فُقد الموقع، آخر ظهور منذ <n>{minutes}</n> د",
+          "lostHours": "فُقد الموقع، آخر ظهور منذ <n>{hours}</n> س <n>{minutes}</n> د",
+          "none": "لا موقع بعد"
+        },
+        "onDutyTitle": "السائقون في الخدمة",
+        "onDutyEmpty": "لا يوجد سائق في الخدمة.",
+        "driver": {
+          "label": "السائق المحدد",
+          "close": "إغلاق",
+          "noRide": "لا توجد مهمة جارية.",
+          "rides": "المهام الجارية",
+          "order": "عرض الطلب",
+          "orderAria": "عرض الطلب {code}",
+          "vehicleState": "{vehicle} · {state}",
+          "pickupLine": "<code></code> · استلام",
+          "deliveryLine": "<code></code> · تسليم"
+        },
+        "noZone": "منطقة غير معروفة",
+        "cluster": "السائقون هنا ({count, plural, zero {#} one {#} two {#} few {#} many {#} other {#}}): {first}، {second}، {third}، و{more, plural, zero {# غيرهم} one {سائق آخر} two {سائقان آخران} few {# آخرين} many {# آخرًا} other {# آخرين}}",
+        "clusterTitle": "السائقون في المكان نفسه: {count, plural, zero {#} one {#} two {#} few {#} many {#} other {#}}",
+        "clusterClose": "إغلاق القائمة",
+        "nameVehicle": "<driver></driver> <muted>· {vehicle}</muted>"
       }
     },
     "drivers": {
