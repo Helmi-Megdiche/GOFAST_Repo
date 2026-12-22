@@ -77,6 +77,24 @@ for (const query of ["", WITH_NEXT]) {
   });
 }
 
+test("sign-in: a submit at the very moment React has the form still goes to ?next=", async ({
+  page,
+}) => {
+  const loadScripts = await openBeforeScripts(page, `/fr/connexion${WITH_NEXT}`);
+  await input(page, "identifier").fill("+216 98 000 001");
+  await input(page, "password").fill("fastgo-demo-2026");
+  // Submit events until React handles one (it calls preventDefault, so dispatchEvent is false).
+  await page.evaluate(() => {
+    const form = document.querySelector("main form")!;
+    const timer = setInterval(() => {
+      if (!form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })))
+        clearInterval(timer);
+    }, 1);
+  });
+  await loadScripts();
+  await expect(page).toHaveURL(new RegExp(`/fr${NEXT}$`));
+});
+
 test("code and Google phone: the server HTML has no field, so nothing can be typed early", async ({
   request,
 }) => {
