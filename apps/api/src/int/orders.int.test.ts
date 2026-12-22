@@ -376,6 +376,7 @@ describe("definer functions", () => {
       "move_parcel_apply", // GH-38 SUI-04 (0058): the shared SQL of the staff return and the R503 return, internal
       "order_event_actors",
       "order_phone_account",
+      "order_proofs", // SUI-05 (0085): the sender reads the accepted proofs, owned by fastgo_order_writer
       "orders_return_fee", // INV4 (0069): the trigger function of core.orders (the fee snapshot), nobody calls it
       "parcel_proof",
       "parcel_proof_images", // GH-230 (0050): the proof without a code
@@ -386,6 +387,7 @@ describe("definer functions", () => {
       "price_grid_at", // ADM2 (0083): the one place that picks the price grid
       "price_grid_of_order",
       "proof_far_alert", // GH-230 (0050): R403, internal, owned by fastgo_driver_writer
+      "proof_file", // SUI-05 (0085)
       "purge_recipient_positions", // GH-38 SUI-03 (0057): the worker erases the shared positions (R406), owned by fastgo_order_writer
       "recipient_link",
       "recipient_link_apply", // GH-38 SUI-03 (0057): the writes of the PATCH, owned by fastgo_order_writer, called by the app
@@ -619,6 +621,8 @@ describe("definer functions", () => {
       }
       const second = f.proname.startsWith("staff_totp_");
       const orderWriter = [
+        "order_proofs", // SUI-05 (0085): the sender reads the accepted proofs
+        "proof_file",
         "record_order_import", // MER5 (0073)
         "record_order_created",
         "sms_tracking_payload",

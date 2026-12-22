@@ -23,6 +23,8 @@ const ORDERS = new Set([
   "listOrders",
   "getOrder",
   "getOrderSlip", // CLX1: the same read, printed
+  "getOrderProofs", // SUI-05: the sender only, checked by the definers of 0085
+  "getProofImage",
   "cancelOrder",
   "confirmOrder",
   "editOrder",

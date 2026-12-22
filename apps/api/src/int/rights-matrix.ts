@@ -356,7 +356,15 @@ export const ROWS: Row[] = [
   {
     id: "EX06",
     letters: { Particulier: "M", Commerçant: "M" },
-    operations: [write("createOrder"), read("listOrders"), read("getOrder"), read("getOrderSlip")],
+    operations: [
+      write("createOrder"),
+      read("listOrders"),
+      read("getOrder"),
+      read("getOrderSlip"),
+      // SUI-05: the proofs of delivery, the sender's own only.
+      read("getOrderProofs"),
+      read("getProofImage"),
+    ],
   },
   {
     id: "EX07",

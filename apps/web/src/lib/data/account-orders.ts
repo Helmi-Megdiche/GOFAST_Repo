@@ -1,4 +1,4 @@
-import { type ProofLevel, exceedsWeightTolerance, normalizeTrackingCode } from "@fastgo/domain";
+import { exceedsWeightTolerance, normalizeTrackingCode } from "@fastgo/domain";
 import type { Locale } from "@fastgo/i18n";
 import { findById } from "./accounts";
 import { amountDueMillimes } from "./amount-due";
@@ -138,7 +138,12 @@ export type ParcelView = {
   weightOverTolerance: boolean;
   failureReason: FailureReason | null;
   /** SUI-05: the proof of delivery, once the parcel is handed over. */
-  proof: { level: ProofLevel; capturedAt: string } | null;
+  proof: {
+    capturedAt: string;
+    codeVerified: boolean;
+    /** The photo, then the signature. Empty for a proof by code, and once the images are erased. */
+    images: { kind: "photo" | "signature"; src: string }[];
+  } | null;
 };
 
 export type PriceLineView = Omit<AccountOrder["priceLines"][number], "millimes"> & {
@@ -152,6 +157,8 @@ export type OrderDetail = {
   status: OrderStatus;
   etaUtc: string | null;
   lossReported: boolean;
+  /** SUI-05: the proofs of the handed over parcels could not be read. */
+  proofsFailed: boolean;
   /** Names and addresses only: a phone is never shown in the client space (privacy rule). */
   sender: { name: string; address: string | null };
   recipient: { name: string; address: string | null };
@@ -205,6 +212,7 @@ export async function getOrderDetail(session: Session, code: string): Promise<Or
       status: order.status,
       etaUtc: order.etaUtc,
       lossReported: order.lossReported,
+      proofsFailed: false,
       sender: { name: order.sender.name, address: order.sender.address },
       recipient: { name: order.recipient.name, address: order.recipient.address },
       totalMillimes: order.totalMillimes,
@@ -223,7 +231,8 @@ export async function getOrderDetail(session: Session, code: string): Promise<Or
         weightMeasuredG: p.weightMeasuredG,
         weightOverTolerance: exceedsWeightTolerance(p.weightDeclaredG, p.weightMeasuredG),
         failureReason: p.failure?.reason ?? null,
-        proof: p.proof ? { level: p.proof.kind, capturedAt: p.proof.capturedAt } : null,
+        // The mock keeps no picture: none is invented.
+        proof: p.proof ? { capturedAt: p.proof.capturedAt, codeVerified: true, images: [] } : null,
       })),
       timeline,
       slipHref: () => ORDER_SLIP_EXAMPLE_PATH,

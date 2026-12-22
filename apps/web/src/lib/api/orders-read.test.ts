@@ -310,6 +310,95 @@ describe("api orders adapter, detail (GET /v1/orders/{id})", () => {
         proof: null,
       },
     ]);
+    expect(result.order.proofsFailed).toBe(false);
+  });
+
+  const DONE: Order["parcels"][number] = { ...PARCEL, id: "p1", status: "handed_over" };
+  const SECOND: Order["parcels"][number] = { ...DONE, id: "p2", index: 2, barcode: "BC-2" };
+  const proofsOf =
+    (items: unknown[], order = apiOrder({ parcels: [DONE, SECOND] })) =>
+    (call: Call) =>
+      call.path === `/v1/orders/${ID}/proofs` ? json(200, { items }) : happy(order)(call);
+  const detailParcels = async (respond: (call: Call) => Response) => {
+    const { calls, orders } = setup(respond);
+    const result = await orders.getOrderDetail(SESSION, CODE);
+    if (result.status !== "found") throw new Error("not found");
+    return { calls, order: result.order };
+  };
+
+  it("SUI-05: a proof by code is matched to its parcel by parcel_id", async () => {
+    const { calls, order } = await detailParcels(
+      proofsOf([
+        { parcel_id: "p2", captured_at: "2026-11-10T11:05:00Z", code_verified: true, images: [] },
+      ]),
+    );
+    expect(calls.map((c) => c.path)).toContain(`/v1/orders/${ID}/proofs`);
+    expect(order.parcels.map((p) => p.proof)).toEqual([
+      null,
+      { capturedAt: "2026-11-10T11:05:00Z", codeVerified: true, images: [] },
+    ]);
+    expect(order.proofsFailed).toBe(false);
+  });
+
+  it("SUI-05: photo and signature link to the image route, in the API's order", async () => {
+    const { order } = await detailParcels(
+      proofsOf([
+        {
+          parcel_id: "p1",
+          captured_at: "2026-11-10T11:02:00Z",
+          code_verified: false,
+          images: [
+            { id: "img-a", kind: "photo" },
+            { id: "img-b", kind: "signature" },
+          ],
+        },
+      ]),
+    );
+    expect(order.parcels[0]!.proof).toEqual({
+      capturedAt: "2026-11-10T11:02:00Z",
+      codeVerified: false,
+      images: [
+        { kind: "photo", src: "/v1/proofs/img-a/image" },
+        { kind: "signature", src: "/v1/proofs/img-b/image" },
+      ],
+    });
+  });
+
+  it.each([
+    ["a 500", () => json(500, err("INTERNAL_ERROR"))],
+    ["a 404", () => json(404, err("NOT_FOUND"))],
+    [
+      "a cut connection",
+      (): Response => {
+        throw new TypeError("offline");
+      },
+    ],
+  ])("SUI-05: %s on the proofs keeps the page and says they failed", async (_name, answer) => {
+    const order = apiOrder({ parcels: [DONE] });
+    const found = await detailParcels((call) =>
+      call.path === `/v1/orders/${ID}/proofs` ? answer() : happy(order)(call),
+    );
+    expect(found.order.proofsFailed).toBe(true);
+    expect(found.order.parcels[0]!.proof).toBeNull();
+    expect(found.order.timeline).toHaveLength(2);
+  });
+
+  it("SUI-05: 401 on the proofs throws the sign-in signal", async () => {
+    const order = apiOrder({ parcels: [DONE] });
+    const { orders } = setup((call) =>
+      call.path === `/v1/orders/${ID}/proofs`
+        ? json(401, err("AUTH_REQUIRED"))
+        : happy(order)(call),
+    );
+    await expect(orders.getOrderDetail(SESSION, CODE)).rejects.toBeInstanceOf(AuthRequiredError);
+  });
+
+  it("SUI-05: no proofs call before a parcel is handed over", async () => {
+    const { calls, order } = await detailParcels(
+      happy(apiOrder({ parcels: [{ ...PARCEL, status: "in_transit" }] })),
+    );
+    expect(calls.map((c) => c.path)).not.toContain(`/v1/orders/${ID}/proofs`);
+    expect(order.proofsFailed).toBe(false);
   });
 
   it.each([

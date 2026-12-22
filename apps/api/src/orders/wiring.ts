@@ -4,6 +4,7 @@ import { PhoneChecks } from "../auth/phone-check.ts";
 import { RateLimiter } from "../auth/rate-limit.ts";
 import type { Redis } from "../auth/redis.ts";
 import type { Db } from "../db/index.ts";
+import type { FileReader } from "../files/file-store.ts";
 import { ON_INVALID_INPUT, type InvalidInputHooks } from "../http/tokens.ts";
 import { PricingRepo } from "../pricing/pricing.repo.ts";
 import { PricingService } from "../pricing/pricing.service.ts";
@@ -11,6 +12,8 @@ import { GUEST_SESSIONS, guestSessions } from "./guest-sessions.ts";
 import { OrdersController } from "./orders.controller.ts";
 import { OrdersRepo } from "./orders.repo.ts";
 import { OrdersService, RECIPIENT_TOKEN } from "./orders.service.ts";
+import { OrderProofsController } from "./proofs.controller.ts";
+import { OrderProofsService } from "./proofs.service.ts";
 
 /** The order and pricing services of one process, for the order routes and the order import (MER5). */
 export function orderServices(deps: {
@@ -52,6 +55,8 @@ export function ordersOptions(deps: {
   newTrackingNumber?: () => string;
   /** #181: the cookie name and the allowed origins (the auth's CSRF options). Absent: no guest order. */
   guest?: { cookieName: string; allowedOrigins: string[] };
+  /** SUI-05: the images of the proofs are read from the object store; without it the two proof routes are not mounted. */
+  proofs?: { files: FileReader };
 }): Pick<AppOptions, "controllers" | "providers"> {
   const { service } = orderServices(deps);
   // T11: the guard refuses a malformed tracking number (400) before the route; this counts it first.
@@ -66,9 +71,11 @@ export function ordersOptions(deps: {
         await service.malformedRecipientLink({ ip: req.ip });
     },
   };
+  const proofs = deps.proofs ? new OrderProofsService({ db: deps.db, ...deps.proofs }) : null;
   return {
-    controllers: [OrdersController],
+    controllers: [OrdersController, ...(proofs ? [OrderProofsController] : [])],
     providers: [
+      ...(proofs ? [{ provide: OrderProofsService, useValue: proofs }] : []),
       { provide: OrdersService, useValue: service },
       { provide: ON_INVALID_INPUT, useValue: hooks },
       ...(deps.guest

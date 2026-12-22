@@ -3251,13 +3251,17 @@ native-speaker review before release (CLAUDE.md).
 | `orders.detail.from` | من {name}، {address} | Expéditeur : {name}, {address} | [ ] |
 | `orders.detail.fromNoAddress` | من {name} | Expéditeur : {name} | [ ] |
 | `orders.detail.history` | سجل الطلب | Historique de la commande | [ ] |
+| `orders.detail.imageFailed` | الصورة غير متوفرة | Image indisponible | [ ] |
 | `orders.detail.loading` | جارٍ تحميل الطلب… | Chargement de la commande… | [ ] |
 | `orders.detail.lossReported` | تم التبليغ عن فقدان طرد من هذا الطلب. | Un colis de cette commande a été déclaré perdu. | [ ] |
 | `orders.detail.notFound.text` | هذا الطلب غير موجود في حسابك. | Cette commande n'existe pas dans votre compte. | [ ] |
 | `orders.detail.notFound.title` | الطلب غير موجود | Commande introuvable | [ ] |
+| `orders.detail.openPhoto` | فتح الصورة بالحجم الكامل (علامة تبويب جديدة) | Ouvrir la photo en grand (nouvel onglet) | [ ] |
+| `orders.detail.openSignature` | فتح التوقيع بالحجم الكامل (علامة تبويب جديدة) | Ouvrir la signature en grand (nouvel onglet) | [ ] |
 | `orders.detail.parcel` | الطرد <n></n> | Colis <n></n> | [ ] |
 | `orders.detail.parcels` | الطرود | Colis | [ ] |
 | `orders.detail.payment` | الدفع | Règlement | [ ] |
+| `orders.detail.photo` | الصورة | Photo | [ ] |
 | `orders.detail.price` | السعر والدفع | Prix et règlement | [ ] |
 | `orders.detail.priceLines.base` | الخدمة والمنطقة | Service et zone | [ ] |
 | `orders.detail.priceLines.discount` | خصم | Remise | [ ] |
@@ -3270,7 +3274,12 @@ native-speaker review before release (CLAUDE.md).
 | `orders.detail.priceLines.weight` | الوزن | Poids | [ ] |
 | `orders.detail.proof` | إثبات التسليم | Preuve de remise | [ ] |
 | `orders.detail.proofAt` | سُجّل في <date></date> | Enregistrée le <date></date> | [ ] |
+| `orders.detail.proofCode` | تم التحقق من رمز المستلم | Code du destinataire vérifié | [ ] |
+| `orders.detail.proofPhoto` | تم التسليم مع صورة | Remise avec photo | [ ] |
+| `orders.detail.proofSignaturePhoto` | تم التسليم مع توقيع وصورة | Remise avec signature et photo | [ ] |
+| `orders.detail.proofsFailed` | تعذّر تحميل إثبات التسليم. | Impossible de charger la preuve de remise. | [ ] |
 | `orders.detail.route` | المسار | Trajet | [ ] |
+| `orders.detail.signature` | التوقيع | Signature | [ ] |
 | `orders.detail.slip` | وصل الطلب | Bon de commande | [ ] |
 | `orders.detail.status` | الحالة | État | [ ] |
 | `orders.detail.summary` | {service}، {count, plural, zero {لا طرود} one {طرد واحد} two {طردان} few {# طرود} many {# طردًا} other {# طرد}}{fragile, select, yes {، هش} other {}} | {service}, {count, plural, one {# colis} other {# colis}}{fragile, select, yes {, fragile} other {}} | [ ] |

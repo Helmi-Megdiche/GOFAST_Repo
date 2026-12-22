@@ -1399,7 +1399,16 @@
       },
       "loading": "جارٍ تحميل الطلب…",
       "fromNoAddress": "من {name}",
-      "toNoAddress": "إلى {name}"
+      "toNoAddress": "إلى {name}",
+      "proofCode": "تم التحقق من رمز المستلم",
+      "proofPhoto": "تم التسليم مع صورة",
+      "proofSignaturePhoto": "تم التسليم مع توقيع وصورة",
+      "photo": "الصورة",
+      "signature": "التوقيع",
+      "openPhoto": "فتح الصورة بالحجم الكامل (علامة تبويب جديدة)",
+      "openSignature": "فتح التوقيع بالحجم الكامل (علامة تبويب جديدة)",
+      "imageFailed": "الصورة غير متوفرة",
+      "proofsFailed": "تعذّر تحميل إثبات التسليم."
     },
     "cancel": {
       "button": "إلغاء الطلب",
