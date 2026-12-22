@@ -2995,7 +2995,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.weeklyControl.gaps.expected` | المنتظر | Attendu | [ ] |
 | `backoffice.weeklyControl.gaps.gap` | الفرق | Écart | [ ] |
 | `backoffice.weeklyControl.gaps.link` | عرض الصناديق | Voir les caisses | [ ] |
-| `backoffice.weeklyControl.gaps.reason` | سبب أمين الصندوق | Motif du caissier | [ ] |
+| `backoffice.weeklyControl.gaps.reason` | الأسباب | Motifs | [ ] |
 | `backoffice.weeklyControl.gaps.status` | الحالة والقرار | Statut et décision | [ ] |
 | `backoffice.weeklyControl.gaps.title` | فروقات الصندوق | Écarts de caisse | [ ] |
 | `backoffice.weeklyControl.loading` | جارٍ تحميل المراقبة… | Chargement du contrôle… | [ ] |
@@ -3006,6 +3006,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.weeklyControl.platform` | المنصة | La plateforme | [ ] |
 | `backoffice.weeklyControl.refusals.forbidden` | دورك لا يسمح بتنفيذ هذا الإجراء. | Votre rôle n'a pas le droit d'effectuer cette action. | [ ] |
 | `backoffice.weeklyControl.refusals.invalid` | لا يمكن مراقبة هذا الأسبوع. حدّث الصفحة. | Cette semaine ne peut pas être contrôlée. Actualisez la page. | [ ] |
+| `backoffice.weeklyControl.refusals.openGaps` | توجد فروقات صندوق في هذا الأسبوع تنتظر قرارًا. أغلق هذه النافذة لعرضها. | Des écarts de caisse de cette semaine attendent une décision. Fermez cette fenêtre pour les voir. | [ ] |
 | `backoffice.weeklyControl.refusals.running` | لم ينته الأسبوع: لا يمكن مراقبته بعد. | La semaine n'est pas finie : elle ne peut pas encore être contrôlée. | [ ] |
 | `backoffice.weeklyControl.refusals.unavailable` | الخدمة لا تستجيب. أعد المحاولة. | Le service ne répond pas. Réessayez. | [ ] |
 | `backoffice.weeklyControl.retry` | إعادة المحاولة | Réessayer | [ ] |
@@ -3014,6 +3015,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.weeklyControl.status.done` | تم تسجيل مراقبة الأسبوع. | Le contrôle de la semaine est enregistré. | [ ] |
 | `backoffice.weeklyControl.status.mark` | تسجيل المراقبة | Marquer comme contrôlée | [ ] |
 | `backoffice.weeklyControl.status.notRequired` | {count, plural, zero {لا يوجد أي محاسب نشط} one {يوجد محاسب نشط واحد} two {يوجد محاسبان نشطان} few {يوجد <n>#</n> محاسبين نشطين} many {يوجد <n>#</n> محاسبًا نشطًا} other {يوجد <n>#</n> محاسب نشط}}، لذلك المراقبة الأسبوعية غير مطلوبة. يمكنك إجراؤها رغم ذلك. | {count, plural, one {Il y a <n>#</n> comptable actif} other {Il y a <n>#</n> comptables actifs}} : le contrôle hebdomadaire n'est pas demandé. Vous pouvez quand même le faire. | [ ] |
+| `backoffice.weeklyControl.status.openGaps` | {count, plural, zero {لا توجد فروقات صندوق تنتظر قرارًا} one {فرق صندوق واحد ما زال ينتظر قرارًا} two {فرقا صندوق ما زالا ينتظران قرارًا} few {<n>#</n> فروقات صندوق ما زالت تنتظر قرارًا} many {<n>#</n> فرقًا في الصندوق ما زالت تنتظر قرارًا} other {<n>#</n> فرق صندوق ما زالت تنتظر قرارًا}}: لا يمكن تسجيل مراقبة الأسبوع قبل ذلك. | {count, plural, one {<n>#</n> écart de caisse attend encore une décision} other {<n>#</n> écarts de caisse attendent encore une décision}} : la semaine ne peut pas être marquée avant. | [ ] |
 | `backoffice.weeklyControl.status.running` | جارٍ | En cours | [ ] |
 | `backoffice.weeklyControl.status.runningText` | لم ينته الأسبوع بعد، وتتم المراقبة ابتداءً من يوم الاثنين {date}. | La semaine n'est pas finie, le contrôle se fera à partir du lundi {date}. | [ ] |
 | `backoffice.weeklyControl.status.title` | حالة المراقبة | État du contrôle | [ ] |
@@ -3023,7 +3025,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.weeklyControl.tiles.canceled` | الدفعات الملغاة | Règlements annulés | [ ] |
 | `backoffice.weeklyControl.tiles.creditNotes` | إشعارات الدائن الصادرة | Avoirs émis | [ ] |
 | `backoffice.weeklyControl.tiles.gaps` | فروقات الصندوق | Écarts de caisse | [ ] |
-| `backoffice.weeklyControl.tiles.gapsDetail` | مجموع الفروقات: <amount></amount> | Somme des écarts : <amount></amount> | [ ] |
+| `backoffice.weeklyControl.tiles.gapsDetail` | النقص: <short></short>، الزيادة: <over></over> | Manquant : <short></short>, excédent : <over></over> | [ ] |
 | `backoffice.weeklyControl.tiles.total` | المجموع: <amount></amount> | Total : <amount></amount> | [ ] |
 | `backoffice.weeklyControl.title` | المراقبة الأسبوعية | Contrôle hebdomadaire | [ ] |
 | `backoffice.weeklyControl.week` | الأسبوع | Semaine | [ ] |

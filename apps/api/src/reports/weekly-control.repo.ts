@@ -1,5 +1,6 @@
 import { sql, type SQL } from "drizzle-orm";
 import type { Db } from "../db/index.ts";
+import { pgHint } from "../db/retry.ts";
 import { ApiError } from "../http/errors.ts";
 import type { Actor } from "../http/session.ts";
 import { pgCode } from "./reports.repo.ts";
@@ -35,6 +36,9 @@ export class WeeklyControlRepo implements WeeklyControlPort {
       });
     } catch (error) {
       if (pgCode(error) === "42501") throw new ApiError("ACCESS_DENIED");
+      // `check_week`: a cash gap of the week is still to decide. (`running` is refused by the service first.)
+      if (pgCode(error) === "22023" && pgHint(error) === "openGaps")
+        throw new ApiError("RULE_REFUSED", [{ name: "week", reason: "openGaps" }]);
       throw error;
     }
   }

@@ -11,17 +11,21 @@ import { totalsOf, type WeeklyControl } from "@/lib/weekly-control";
 import { ltrNumber, Money } from "../format";
 import { useRole } from "../merchants/shared";
 import { StatusCard } from "./status-card";
-import { CanceledPayments, CashGaps, CreditNotes, SignedMoney } from "./week-tables";
+import { CanceledPayments, CashGaps, CreditNotes } from "./week-tables";
 
 /** One week: where it stands, the three totals, then the three lists. */
 export function WeeklyControlView({
   control,
   justMarked,
+  stale,
   onMarked,
+  onStale,
 }: {
   control: WeeklyControl;
   justMarked: boolean;
+  stale: boolean;
   onMarked: () => void;
+  onStale: () => void;
 }) {
   const t = useTranslations("backoffice.weeklyControl");
   const locale = useLocale() as Locale;
@@ -33,14 +37,21 @@ export function WeeklyControlView({
     t.rich("tiles.total", { amount: () => <Money millimes={millimes} />, n: ltrNumber });
   return (
     <div className="@container flex min-w-0 flex-col gap-4">
-      <StatusCard control={control} justMarked={justMarked} onMarked={onMarked} />
+      <StatusCard
+        control={control}
+        justMarked={justMarked}
+        stale={stale}
+        onMarked={onMarked}
+        onStale={onStale}
+      />
       <div className="grid grid-cols-1 gap-3 @2xl:grid-cols-3">
         <KpiTile
           label={t("tiles.gaps")}
           value={count(cash_gaps.length)}
           tone={cash_gaps.length > 0 ? "alert" : "default"}
           detail={t.rich("tiles.gapsDetail", {
-            amount: () => <SignedMoney millimes={totals.gaps} />,
+            short: () => <Money millimes={totals.short} />,
+            over: () => <Money millimes={totals.over} />,
           })}
         />
         <KpiTile

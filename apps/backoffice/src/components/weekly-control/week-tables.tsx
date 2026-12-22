@@ -53,6 +53,12 @@ function Stamp({ value }: { value: string }) {
 
 export function CashGaps({ gaps }: { gaps: Gap[] }) {
   const t = useTranslations("backoffice.weeklyControl.gaps");
+  const panel = useTranslations("backoffice.cash.panel");
+  // Who says why, in the words of the cash desk's panel.
+  const reason = (label: "countReason" | "driverReason", text: string | null) =>
+    text ? (
+      <span>{panel.rich("labelled", { label: panel(label), value: () => <bdi>{text}</bdi> })}</span>
+    ) : null;
   return (
     <Table label={t("title")} caption={t("title")} stacked>
       <THead>
@@ -92,7 +98,10 @@ export function CashGaps({ gaps }: { gaps: Gap[] }) {
               <SignedMoney millimes={gap.gap_millimes} />
             </Td>
             <Td label={t("reason")} className={LONG_TEXT}>
-              <bdi>{gap.count_reason}</bdi>
+              <Lines>
+                {reason("countReason", gap.count_reason)}
+                {reason("driverReason", gap.driver_reason)}
+              </Lines>
             </Td>
             <Td label={t("status")}>
               <GapState gap={gap} />

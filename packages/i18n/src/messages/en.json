@@ -5286,7 +5286,8 @@
         "checkedText": "Checked by <bdi>{name}</bdi> on <time></time>.",
         "notRequired": "{count, plural, one {There is <n>#</n> active accountant} other {There are <n>#</n> active accountants}}, so the weekly control is not required. You can still do it.",
         "mark": "Mark as checked",
-        "done": "The control of the week is recorded."
+        "done": "The control of the week is recorded.",
+        "openGaps": "{count, plural, one {<n>#</n> cash gap still waits for a decision} other {<n>#</n> cash gaps still wait for a decision}}: the week cannot be marked before that."
       },
       "confirm": {
         "title": "Mark the week as checked?",
@@ -5299,11 +5300,12 @@
         "running": "The week is not over: it cannot be checked yet.",
         "forbidden": "Your role is not allowed to do this.",
         "invalid": "This week cannot be checked. Refresh the page.",
-        "unavailable": "The service is not responding. Try again."
+        "unavailable": "The service is not responding. Try again.",
+        "openGaps": "Cash gaps of this week are waiting for a decision. Close this window to see them."
       },
       "tiles": {
         "gaps": "Cash gaps",
-        "gapsDetail": "Sum of the gaps: <amount></amount>",
+        "gapsDetail": "Short: <short></short>, over: <over></over>",
         "canceled": "Canceled payments",
         "creditNotes": "Credit notes issued",
         "total": "Total: <amount></amount>"
@@ -5319,7 +5321,7 @@
         "expected": "Expected",
         "countedAmount": "Counted",
         "gap": "Gap",
-        "reason": "Cashier's reason",
+        "reason": "Reasons",
         "status": "Status and decision"
       },
       "canceled": {

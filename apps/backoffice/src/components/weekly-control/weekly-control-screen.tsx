@@ -53,8 +53,16 @@ function WeeklyControl() {
   // The week that was just marked: its status card takes the focus and says so once the answer of the re-read is on screen.
   const [marked, setMarked] = useState<string | null>(null);
 
+  // The week whose mark was refused because the page was out of date: read again, the status card takes the focus.
+  const [stale, setStale] = useState<string | null>(null);
+
   if (answer?.status === "forbidden") return <ForbiddenPage />;
-  const choices = weekChoices(running, control?.recent_weeks ?? [], week);
+  const choices = weekChoices(
+    running,
+    control?.recent_weeks ?? [],
+    week,
+    control?.required ?? false,
+  );
   return (
     <>
       <div className="flex flex-col gap-2">
@@ -78,6 +86,7 @@ function WeeklyControl() {
                 value={fault ? "" : week}
                 onChange={(e) => {
                   setMarked(null);
+                  setStale(null);
                   router.push(`${pathname}?${new URLSearchParams({ week: e.target.value })}`, {
                     scroll: false,
                   });
@@ -106,6 +115,11 @@ function WeeklyControl() {
         <WeeklyControlView
           control={control}
           justMarked={marked === control.week_start}
+          stale={stale === control.week_start}
+          onStale={() => {
+            setStale(control.week_start);
+            reload();
+          }}
           onMarked={() => {
             setMarked(control.week_start);
             reload();

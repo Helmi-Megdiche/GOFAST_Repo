@@ -9,7 +9,9 @@ WeeklyControlCheck:
     at: { $ref: "common.yaml#/UtcTimestamp" }
 WeeklyCashGap:
   type: object
-  description: A cash session counted in the week with an amount other than the expected one (R703).
+  description: >-
+    A cash session with a gap (R703): counted in the week with an amount other than the expected one, or counted as expected and disputed by the
+    driver, who answered in the week.
   required:
     - session_id
     - driver
@@ -19,6 +21,9 @@ WeeklyCashGap:
     - counted_millimes
     - gap_millimes
     - count_reason
+    - driver_agreed
+    - driver_confirmed_at
+    - driver_reason
     - status
     - escalation
     - resolution
@@ -32,11 +37,20 @@ WeeklyCashGap:
     counted_millimes: { $ref: "common.yaml#/Money" }
     gap_millimes:
       type: integer
-      description: Counted minus expected, never 0. Below 0 when the driver is short. Never a float.
+      description: Counted minus expected, 0 when only the driver disputes the count. Below 0 when the driver is short. Never a float.
       examples: [-5000]
     count_reason:
-      type: string
-      description: The cashier's reason (R703).
+      type: [string, "null"]
+      description: The cashier's reason (R703). Null when the cashier gave none, as for a count equal to the expected amount.
+    driver_agreed:
+      type: [boolean, "null"]
+      description: The driver's answer to the count. Null while they have not answered.
+    driver_confirmed_at:
+      description: When the driver answered the count. Null while they have not.
+      oneOf: [{ $ref: "common.yaml#/UtcTimestamp" }, { type: "null" }]
+    driver_reason:
+      type: [string, "null"]
+      description: What the driver wrote with their answer. Always there when they disagree (R702).
     status: { $ref: "cash.yaml#/CashSessionStatus" }
     escalation:
       description: The accountant's unjustified decision (R704), when there was one.
@@ -149,7 +163,9 @@ WeeklyControl:
       oneOf: [{ $ref: "#/WeeklyControlCheck" }, { type: "null" }]
     cash_gaps:
       type: array
-      description: Oldest count first.
+      description: >-
+        Oldest first by the date that puts each gap in the week (`counted_at`, or `driver_confirmed_at` for a count equal to the expected amount
+        and disputed), then by `session_id`.
       items: { $ref: "#/WeeklyCashGap" }
     canceled_payments:
       type: array

@@ -4,6 +4,7 @@ import { indicators } from "./indicators-fixtures";
 import {
   EMPTY,
   MARK,
+  OPEN_GAPS,
   OTHER_MARK,
   recentWeeks,
   weeklyControl,
@@ -112,7 +113,7 @@ test("T46 R706: the three lists and the totals are exactly those of the answer",
       "1 510,000 TND",
       "1 495,000 TND",
       "-15,000 TND",
-      "Billet de 20 manquant, monnaie rendue en trop",
+      "Motif du comptage : Billet de 20 manquant, monnaie rendue en trop",
       "Clôturée Transmis par Sami K. Motif : Aucune pièce fournie Justifié par Nadia B. Motif : Reçu retrouvé",
     ],
     [
@@ -121,8 +122,17 @@ test("T46 R706: the three lists and the totals are exactly those of the answer",
       "295,000 TND",
       "297,500 TND",
       "+2,500 TND",
-      "Pourboire mélangé à la remise",
-      "Écart à justifier",
+      "Motif du comptage : Pourboire mélangé à la remise",
+      "Clôturée Justifié par Sami K. Motif : Pourboire rendu au livreur",
+    ],
+    [
+      "Mehdi S.",
+      "19 décembre 2026 18 h 00 Par Hana M.",
+      "180,000 TND",
+      "180,000 TND",
+      "0,000 TND",
+      "Motif du livreur : J'ai remis 200 dinars, pas 180",
+      "Clôturée Non justifié, décidé par Nadia B. Motif : Reçu signé de 180 dinars",
     ],
   ]);
   expect(await rows(page, "Règlements annulés")).toEqual([
@@ -149,13 +159,18 @@ test("T46 R706: the three lists and the totals are exactly those of the answer",
       "FAC-2026-0000033",
       "120,500 TND",
       "Colis endommagé, remise accordée",
-      "Sami K.",
-      "Nadia B.",
-      "Leïla T. 19 décembre 2026 12 h 30",
+      "Leïla T.",
+      "Walid H.",
+      "Sami K. 19 décembre 2026 12 h 30",
     ],
   ]);
 
-  await expect(tile(page, "Écarts de caisse")).toContainText(/2\s*Somme des écarts : -12,500\sTND/);
+  await expect(tile(page, "Écarts de caisse")).toContainText(
+    /3\s*Manquant : 15,000\sTND, excédent : 2,500\sTND/,
+  );
+  await expect(
+    card(page, "Écarts de caisse").locator('tr[data-session="cs-3"] td').nth(4),
+  ).not.toHaveClass(/text-danger/);
   await expect(tile(page, "Règlements annulés")).toContainText(/2\s*Total : 1\s686,500\sTND/);
   await expect(tile(page, "Avoirs émis")).toContainText(/1\s*Total : 120,500\sTND/);
 
@@ -229,6 +244,58 @@ test("T46 R706: management marks the week, once, and its name and the date show"
   expect(fake.unexpected).toEqual([]);
 });
 
+test("T46 R706: with gaps still to decide there is no mark, a sentence and a link to the desks", async ({
+  page,
+}) => {
+  const { asked } = await signIn(page, "management", { over: { cash_gaps: OPEN_GAPS } });
+  await page.goto(PAGE);
+  await loaded(page);
+  await expect(status(page)).toContainText("À contrôler");
+  await expect(status(page)).toContainText(
+    "2 écarts de caisse attendent encore une décision : la semaine ne peut pas être marquée avant.",
+  );
+  await expect(status(page).getByRole("link", { name: "Voir les caisses" })).toHaveAttribute(
+    "href",
+    "/fr/caisses",
+  );
+  await expect(status(page).getByRole("button")).toHaveCount(0);
+  expect(asked.map((c) => c.method)).toEqual(["GET"]);
+});
+
+const OPEN_GAPS_REFUSAL: Reply = {
+  status: 422,
+  body: {
+    error: {
+      code: "RULE_REFUSED",
+      message: "SERVER TEXT, never shown",
+      fields: [{ name: "week", reason: "openGaps" }],
+      trace_id: "tr-e2e",
+    },
+  },
+};
+
+test("T46 R706: an openGaps refusal says why, and the page reads again when the dialog closes", async ({
+  page,
+}) => {
+  const { asked } = await signIn(page, "management", {
+    write: () => OPEN_GAPS_REFUSAL,
+    read: (week, n) =>
+      n === 0 ? undefined : { status: 200, body: weeklyControl(week, { cash_gaps: OPEN_GAPS }) },
+  });
+  await page.goto(PAGE);
+  await markButton(page).click();
+  await confirm(page).click();
+  await expect(dialog(page).getByRole("alert")).toHaveText(
+    "Des écarts de caisse de cette semaine attendent une décision. Fermez cette fenêtre pour les voir.",
+  );
+  expect(asked.map((c) => c.method)).toEqual(["GET", "POST"]);
+  await dialog(page).getByRole("button", { name: "Pas encore" }).click();
+  await expect(status(page)).toContainText("2 écarts de caisse attendent encore une décision");
+  await expect(markButton(page)).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "État du contrôle" })).toBeFocused();
+  expect(asked.map((c) => c.method)).toEqual(["GET", "POST", "GET"]);
+});
+
 test("R706: closing the dialog marks nothing", async ({ page }) => {
   const { asked } = await signIn(page, "management");
   await page.goto(PAGE);
@@ -289,6 +356,7 @@ test("R706: with two accountants the control is not required, and can still be d
     "Il y a 2 comptables actifs : le contrôle hebdomadaire n'est pas demandé.",
   );
   await expect(markButton(page)).toBeVisible();
+  await expect(select(page).locator("option:checked")).not.toContainText("à contrôler");
 });
 
 test("R706: an empty week says so in each of the three lists", async ({ page }) => {
@@ -429,6 +497,16 @@ for (const locale of LOCALES) {
       expect(fake.unexpected).toEqual([]);
     });
   }
+
+  test(`T46 R706: the open-gap card in ${locale.code} passes the page checks at 360px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(VIEWPORTS[1]);
+    await signIn(page, "management", { over: { cash_gaps: OPEN_GAPS } });
+    await page.goto(`/${locale.code}/direction/controle-hebdomadaire`);
+    await expect(main(page).locator("[data-state=toCheck] a")).toBeVisible();
+    await checkPage(page, locale);
+  });
 
   test(`T46 R706: the banner of Direction in ${locale.code} passes the page checks`, async ({
     page,

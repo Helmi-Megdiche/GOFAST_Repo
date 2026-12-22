@@ -5,10 +5,17 @@
 --   (management, active; 42501 = 403). EXECUTE: `fastgo_app` only. Staff and driver names only, no customer name, address or phone.
 -- * `gestion.weekly_item_ids` is the one definition of what a week holds: the lists, the counts of `recent_weeks` and the counts kept with a
 --   mark all come from it. A week is Monday 00:00 to the next Monday 00:00 in Africa/Tunis, half-open.
+-- * A cash gap (R703) is one of two disjoint cases: (1) the counted amount is not the expected one, in the week of `counted_at`; (2) the two are
+--   equal and the driver disagrees (`driver_agreed` false, the session is `gapPending`), in the week of `driver_confirmed_at`. (2) uses the date of
+--   the answer: a count of an ended week can be disputed later, and by the date of the count it would enter a week already read or checked. Both
+--   dates are written once and never change, so the set of an ended week never changes. `driver_agreed` NULL (no answer) is no dispute (RV-23).
+-- * A week with a gap still to decide (`status` other than `closed`) is not marked: the mark is final, so a decision taken after it would escape
+--   the control.
 -- * A mark is written once and never changed: the app has no right on the table, and a guard refuses UPDATE, DELETE and TRUNCATE.
--- * PROVISIONAL (RB1, the cahier sets none of these): the week bounds; a gap counts in the week of its count, a payment in the week it was
---   canceled, a credit note in the week it was issued; only an ended week can be checked, and the mark is final, whatever the number of
---   accountants; 26 weeks in `recent_weeks`; `required` when fewer than 2 accountants are active (none counts as one).
+-- * PROVISIONAL (RB1, the cahier sets none of these): the week bounds; a gap counts in the week of its count (of the driver's answer for case 2),
+--   a payment in the week it was canceled, a credit note in the week it was issued; only an ended week with no open gap can be checked, and the
+--   mark is final, whatever the number of accountants; 26 weeks in `recent_weeks`, so an ended week older than those is no longer announced;
+--   `required` when fewer than 2 accountants are active (none counts as one).
 
 do $$
 begin
@@ -49,11 +56,13 @@ create policy invoice_writer_all on gestion.weekly_checks for all to fastgo_invo
 
 -- 0075 gave (id, counted_at): the columns of a gap, read only.
 grant select (driver_id, counted_by, expected_at_count_millimes, counted_millimes, count_reason, status, escalated_by, escalated_at,
-              escalation_reason, resolved_decision, resolved_by, resolved_at, resolution_reason)
+              escalation_reason, resolved_decision, resolved_by, resolved_at, resolution_reason, driver_agreed, driver_confirmed_at,
+              driver_reason)
   on gestion.cash_sessions to fastgo_invoice_writer;
 
 -- The read scans 26 weeks.
 create index cash_sessions_counted_at on gestion.cash_sessions (counted_at) where counted_at is not null;
+create index cash_sessions_disputed_at on gestion.cash_sessions (driver_confirmed_at) where driver_agreed is false;
 create index payments_canceled_at on gestion.payments (canceled_at) where canceled_at is not null;
 create index credit_notes_issued_at on gestion.credit_notes (issued_at) where status = 'issued';
 
@@ -65,6 +74,10 @@ create function gestion.weekly_item_ids(p_week date) returns table (kind text, i
   )
   select 'cashGap', s.id from gestion.cash_sessions s, w
    where s.counted_at >= w.t_from and s.counted_at < w.t_to and s.counted_millimes <> s.expected_at_count_millimes
+  union all
+  select 'cashGap', s.id from gestion.cash_sessions s, w
+   where s.driver_agreed is false and s.counted_millimes = s.expected_at_count_millimes
+     and s.driver_confirmed_at >= w.t_from and s.driver_confirmed_at < w.t_to
   union all
   select 'canceledPayment', p.id from gestion.payments p, w where p.canceled_at >= w.t_from and p.canceled_at < w.t_to
   union all
@@ -112,6 +125,9 @@ begin
              'counted_millimes', s.counted_millimes,
              'gap_millimes', s.counted_millimes - s.expected_at_count_millimes,
              'count_reason', s.count_reason,
+             'driver_agreed', s.driver_agreed,
+             'driver_confirmed_at', gestion.payment_ts(s.driver_confirmed_at),
+             'driver_reason', s.driver_reason,
              'status', s.status,
              'escalation', case when s.escalated_by is null then null else jsonb_build_object(
                  'decision', 'unjustified', 'reason', s.escalation_reason, 'by', gestion.weekly_party(s.escalated_by),
@@ -119,7 +135,9 @@ begin
              'resolution', case when s.resolved_by is null then null else jsonb_build_object(
                  'decision', s.resolved_decision, 'reason', s.resolution_reason, 'by', gestion.weekly_party(s.resolved_by),
                  'at', gestion.payment_ts(s.resolved_at)) end)
-           order by s.counted_at, s.id), '[]'::jsonb) as list
+           -- The date that put the gap in the week (see `weekly_item_ids`).
+           order by case when s.counted_millimes <> s.expected_at_count_millimes then s.counted_at else s.driver_confirmed_at end, s.id),
+           '[]'::jsonb) as list
       from items i join gestion.cash_sessions s on s.id = i.id
      where i.kind = 'cashGap'
   ), canceled as (
@@ -182,6 +200,7 @@ end $$;
 
 -- ---- the mark ----------------------------------------------------------------------------------------------------------------------------------
 -- Management only (the STORED role, the account locked FOR SHARE). 22023: not a Monday, or (hint `running`) the week is not over at `p_at`.
+-- 22023 hint `openGaps`: a cash gap of a week not yet marked is not `closed`. No lock: a closed session never reopens, so reading is enough.
 -- A week already marked answers its first mark and writes nothing; two calls at once make one mark (the primary key) and one audit entry.
 create function gestion.check_week(p_week date, p_at timestamptz) returns jsonb
   language plpgsql security definer set search_path = pg_catalog, core, gestion, pg_temp as $$
@@ -199,6 +218,11 @@ begin
   end if;
   if p_at < ((p_week + 7)::timestamp at time zone 'Africa/Tunis') then
     raise exception 'the week is not over' using errcode = 'invalid_parameter_value', hint = 'running';
+  end if;
+  if not exists (select 1 from gestion.weekly_checks k where k.week_start = p_week)
+     and exists (select 1 from gestion.weekly_item_ids(p_week) i join gestion.cash_sessions s on s.id = i.id
+                  where i.kind = 'cashGap' and s.status <> 'closed') then
+    raise exception 'a cash gap of the week is not decided' using errcode = 'invalid_parameter_value', hint = 'openGaps';
   end if;
   select count(*) filter (where i.kind = 'cashGap'), count(*) filter (where i.kind = 'canceledPayment'),
          count(*) filter (where i.kind = 'creditNote')

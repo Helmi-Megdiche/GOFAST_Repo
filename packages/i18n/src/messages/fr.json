@@ -5286,7 +5286,8 @@
         "checkedText": "Contrôlée par <bdi>{name}</bdi> le <time></time>.",
         "notRequired": "{count, plural, one {Il y a <n>#</n> comptable actif} other {Il y a <n>#</n> comptables actifs}} : le contrôle hebdomadaire n'est pas demandé. Vous pouvez quand même le faire.",
         "mark": "Marquer comme contrôlée",
-        "done": "Le contrôle de la semaine est enregistré."
+        "done": "Le contrôle de la semaine est enregistré.",
+        "openGaps": "{count, plural, one {<n>#</n> écart de caisse attend encore une décision} other {<n>#</n> écarts de caisse attendent encore une décision}} : la semaine ne peut pas être marquée avant."
       },
       "confirm": {
         "title": "Marquer la semaine comme contrôlée ?",
@@ -5299,11 +5300,12 @@
         "running": "La semaine n'est pas finie : elle ne peut pas encore être contrôlée.",
         "forbidden": "Votre rôle n'a pas le droit d'effectuer cette action.",
         "invalid": "Cette semaine ne peut pas être contrôlée. Actualisez la page.",
-        "unavailable": "Le service ne répond pas. Réessayez."
+        "unavailable": "Le service ne répond pas. Réessayez.",
+        "openGaps": "Des écarts de caisse de cette semaine attendent une décision. Fermez cette fenêtre pour les voir."
       },
       "tiles": {
         "gaps": "Écarts de caisse",
-        "gapsDetail": "Somme des écarts : <amount></amount>",
+        "gapsDetail": "Manquant : <short></short>, excédent : <over></over>",
         "canceled": "Règlements annulés",
         "creditNotes": "Avoirs émis",
         "total": "Total : <amount></amount>"
@@ -5319,7 +5321,7 @@
         "expected": "Attendu",
         "countedAmount": "Compté",
         "gap": "Écart",
-        "reason": "Motif du caissier",
+        "reason": "Motifs",
         "status": "Statut et décision"
       },
       "canceled": {

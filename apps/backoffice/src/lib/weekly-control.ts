@@ -14,7 +14,7 @@ export type WeekFault = "invalid" | "notMonday" | "future";
 export type WeeklyControlAnswer =
   { status: "ok"; control: WeeklyControl } | { status: "badWeek"; fault: WeekFault } | Failure;
 /** Why the mark was refused: a key of `backoffice.weeklyControl.refusals`. */
-export type CheckRefusal = "running" | "forbidden" | "invalid";
+export type CheckRefusal = "running" | "openGaps" | "forbidden" | "invalid";
 
 type ErrorBody = { error?: { fields?: { name?: string; reason?: string }[] } };
 
@@ -47,7 +47,7 @@ export async function fetchWeeklyControl(
 export function checkRefusalOf(status: number, body: unknown): CheckRefusal | null {
   const reason = (body as ErrorBody | undefined)?.error?.fields?.[0]?.reason;
   if (status === 403) return "forbidden";
-  if (status === 422 && reason === "running") return "running";
+  if (status === 422 && (reason === "running" || reason === "openGaps")) return reason;
   if (status === 400 || status === 422) return "invalid";
   return null;
 }
@@ -91,12 +91,13 @@ export type WeekChoice = { week: string; state: WeekState };
 
 /**
  * The weeks of the list, newest first: the running one, the last 26 ended ones with their state once an answer is read, and the week of
- * the address when it is older.
+ * the address when it is older. No week is "to check" when the control is not required.
  */
 export function weekChoices(
   running: string,
   recent: readonly WeeklyControlWeek[],
   address: string | null,
+  required: boolean,
 ): WeekChoice[] {
   const weeks = new Set([running]);
   for (let back = 1; back <= RECENT_WEEKS; back++) weeks.add(addDays(running, -7 * back));
@@ -106,7 +107,8 @@ export function weekChoices(
     .map((week) => {
       if (week === running) return { week, state: "running" };
       const known = recent.find((w) => w.week_start === week);
-      const state = known?.check ? "checked" : known && known.items > 0 ? "toCheck" : "plain";
+      const toCheck = required && known !== undefined && known.items > 0;
+      const state = known?.check ? "checked" : toCheck ? "toCheck" : "plain";
       return { week, state };
     });
 }
@@ -120,13 +122,14 @@ export function weeksToCheck(recent: readonly WeeklyControlWeek[]) {
   return { count: weeks.length, oldest: weeks[0] ?? null };
 }
 
-/** The sums of the tiles. The gaps are added with their sign. */
+/** The sums of the tiles. Shortages and surpluses are added apart, both as positive amounts, so that they never cancel out. */
 export function totalsOf(
   control: Pick<WeeklyControl, "cash_gaps" | "canceled_payments" | "credit_notes">,
 ) {
   const sum = (amounts: number[]) => amounts.reduce((total, amount) => total + amount, 0);
   return {
-    gaps: sum(control.cash_gaps.map((g) => g.gap_millimes)),
+    short: sum(control.cash_gaps.map((g) => Math.max(-g.gap_millimes, 0))),
+    over: sum(control.cash_gaps.map((g) => Math.max(g.gap_millimes, 0))),
     canceled: sum(control.canceled_payments.map((p) => p.amount_millimes)),
     creditNotes: sum(control.credit_notes.map((n) => n.total_millimes)),
   };

@@ -13,6 +13,7 @@ const NADIA = { id: "u-nadia", name: "Nadia B." };
 const SAMI = { id: "u-sami", name: "Sami K." };
 const HANA = { id: "u-hana", name: "Hana M." };
 const LEILA = { id: "u-leila", name: "Leïla T." };
+const WALID = { id: "u-walid", name: "Walid H." };
 
 export const MARK: Check = { by: NADIA, at: "2026-12-22T10:00:00Z" };
 export const OTHER_MARK: Check = {
@@ -22,7 +23,7 @@ export const OTHER_MARK: Check = {
 
 /** The 26 ended weeks before 22 December 2026: the last one and that of 30 November wait, that of 7 December is checked. */
 export function recentWeeks(marks: Record<string, Check> = {}): WeeklyControl["recent_weeks"] {
-  const items: Record<string, number> = { "2026-12-14": 5, "2026-12-07": 2, "2026-11-30": 4 };
+  const items: Record<string, number> = { "2026-12-14": 6, "2026-12-07": 2, "2026-11-30": 4 };
   const checked: Record<string, Check> = { "2026-12-07": MARK, ...marks };
   return Array.from({ length: 26 }, (_, back) => {
     const week_start = addDays("2026-12-14", -7 * back);
@@ -40,6 +41,9 @@ export const GAPS: WeeklyControl["cash_gaps"] = [
     counted_millimes: 1_495_000,
     gap_millimes: -15_000,
     count_reason: "Billet de 20 manquant, monnaie rendue en trop",
+    driver_agreed: true,
+    driver_confirmed_at: "2026-12-15T17:20:00Z",
+    driver_reason: null,
     status: "closed",
     escalation: {
       decision: "unjustified",
@@ -63,10 +67,47 @@ export const GAPS: WeeklyControl["cash_gaps"] = [
     counted_millimes: 297_500,
     gap_millimes: 2_500,
     count_reason: "Pourboire mélangé à la remise",
-    status: "gapPending",
+    driver_agreed: true,
+    driver_confirmed_at: "2026-12-18T16:50:00Z",
+    driver_reason: null,
+    status: "closed",
     escalation: null,
-    resolution: null,
+    resolution: {
+      decision: "justified",
+      reason: "Pourboire rendu au livreur",
+      by: SAMI,
+      at: "2026-12-19T09:00:00Z",
+    },
   },
+  // Counted as expected, disputed by the driver (R703).
+  {
+    session_id: "cs-3",
+    driver: { id: "d-mehdi", name: "Mehdi S." },
+    counted_at: "2026-12-19T17:00:00Z",
+    counted_by: HANA,
+    expected_millimes: 180_000,
+    counted_millimes: 180_000,
+    gap_millimes: 0,
+    count_reason: null,
+    driver_agreed: false,
+    driver_confirmed_at: "2026-12-19T17:10:00Z",
+    driver_reason: "J'ai remis 200 dinars, pas 180",
+    status: "closed",
+    escalation: null,
+    resolution: {
+      decision: "unjustified",
+      reason: "Reçu signé de 180 dinars",
+      by: NADIA,
+      at: "2026-12-21T09:00:00Z",
+    },
+  },
+];
+
+/** The same week while two gaps still wait for a decision. */
+export const OPEN_GAPS: WeeklyControl["cash_gaps"] = [
+  GAPS[0]!,
+  { ...GAPS[1]!, status: "gapPending", resolution: null },
+  { ...GAPS[2]!, status: "gapPending", resolution: null },
 ];
 
 export const CANCELED: WeeklyControl["canceled_payments"] = [
@@ -106,9 +147,10 @@ export const CREDIT_NOTES: WeeklyControl["credit_notes"] = [
     invoice_number: "FAC-2026-0000033",
     total_millimes: 120_500,
     reason: "Colis endommagé, remise accordée",
-    proposed_by: SAMI,
-    approved_by: NADIA,
-    issued_by: LEILA,
+    // Customer service proposes, operations approves, the accountant issues (R803).
+    proposed_by: LEILA,
+    approved_by: WALID,
+    issued_by: SAMI,
     issued_at: "2026-12-19T11:30:00Z",
   },
 ];

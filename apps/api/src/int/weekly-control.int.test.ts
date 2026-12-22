@@ -308,6 +308,23 @@ afterAll(async () => {
   await testDb?.stop();
 });
 
+type Counted = Awaited<ReturnType<typeof counted>>;
+/** The driver's answer to the count (0035). */
+const answer = (g: Counted, agree: boolean, reason: string | null, at: string) =>
+  db(
+    g.driver,
+    "driver",
+    "select gestion.confirm_cash_count($1::uuid, 'counted', $2::boolean, $3, $4::timestamptz)",
+    [g.session, agree, reason, at],
+  );
+const decide = (who: Who, role: string, g: Counted, from: string, decision: string) =>
+  db(who, role, "select gestion.resolve_cash_gap($1::uuid, $2, $3, 'motif', $4::timestamptz)", [
+    g.session,
+    from,
+    decision,
+    "2027-01-19T09:00:00Z",
+  ]);
+
 const week = async (day: string, cookie = boss.cookie): Promise<Json> => {
   const res = await getWeek(day, cookie);
   expect(res.statusCode, res.body).toBe(200);
@@ -326,7 +343,7 @@ const audits = async () =>
 const party = (w: Who) => ({ id: w.id, name: w.name });
 
 describe("T46 R706: the lists of a week", () => {
-  it("T46 R706: the three lists of a week with their amounts, people and dates; a gap of 0 and a note not issued are not listed", async () => {
+  it("T46 R706: the three lists of a week with their amounts, people and dates; an unanswered gap of 0 and a note not issued are not listed", async () => {
     const res = await getWeek(W, boss.cookie);
     expect(res.headers["cache-control"]).toBe("no-store");
     const body = await week(W);
@@ -344,6 +361,9 @@ describe("T46 R706: the lists of a week", () => {
       counted_millimes: amount,
       gap_millimes: amount - 5000,
       count_reason: why,
+      driver_agreed: null,
+      driver_confirmed_at: null,
+      driver_reason: null,
       status: "counted",
       escalation: null,
       resolution: null,
@@ -553,6 +573,29 @@ describe("T46 R706: the mark of management", () => {
     expect(await marks()).toEqual([]);
   });
 
+  it("T46 R703 R706: a week with a gap still to decide (counted, gapPending, escalated) is 422 openGaps, nothing written", async () => {
+    const refused = async (state: string) => {
+      expect((await week(W)).cash_gaps.map((g: Json) => g.status)).toContain(state);
+      const res = await checkWeek(W, boss.cookie);
+      expect([state, res.statusCode, res.json().error]).toMatchObject([
+        state,
+        422,
+        { code: "RULE_REFUSED", fields: [{ name: "week", reason: "openGaps" }] },
+      ]);
+      expect(await marks()).toEqual([]);
+      expect(await audits()).toEqual([]);
+    };
+    await refused("counted");
+    await answer(s.gaps.first, true, null, "2027-01-18T09:00:00Z");
+    await answer(s.gaps.last, true, null, "2027-01-18T09:00:00Z");
+    await refused("gapPending");
+    await decide(accountant, "accountant", s.gaps.first, "gapPending", "justified");
+    await decide(accountant, "accountant", s.gaps.last, "gapPending", "unjustified");
+    await refused("escalated");
+    await decide(boss, "management", s.gaps.last, "escalated", "unjustified");
+    expect((await week(W)).cash_gaps.map((g: Json) => g.status)).toEqual(["closed", "closed"]);
+  });
+
   it("T46 R706: the first mark keeps who and when with one audit entry; a second call answers it and writes nothing", async () => {
     const res = await checkWeek(W, boss.cookie);
     expect(res.statusCode, res.body).toBe(200);
@@ -578,6 +621,8 @@ describe("T46 R706: the mark of management", () => {
   });
 
   it("T46 R706: two calls at once give one mark and one audit entry", async () => {
+    // Its gap was escalated above: management closes it first.
+    await decide(boss, "management", s.gaps.before, "escalated", "justified");
     const [a, b] = await Promise.all([checkWeek(W0, boss.cookie), checkWeek(W0, boss2.cookie)]);
     expect([a.statusCode, b.statusCode]).toEqual([200, 200]);
     expect(a.json()).toEqual(b.json());
@@ -631,5 +676,41 @@ describe("T46 R706: one accountant", () => {
       "update core.accounts set status = 'closed', closed_at = now() where role = 'accountant' and status = 'active'",
     );
     expect(await state()).toEqual([0, true, 2]);
+  });
+});
+
+describe("T46 R703 R706: a count the driver disputes", () => {
+  it("T46 R703 R706: counted = expected and disputed is listed in the week of the answer only; agreed or unanswered is not", async () => {
+    // Counted on Sunday 10 in Tunis, answered on Monday 11.
+    const sunday = "2027-01-10T20:00:00.000Z";
+    const monday = "2027-01-11T08:00:00.000Z";
+    const disputed = await counted(5000, 5000, sunday, null);
+    const agreed = await counted(5000, 5000, sunday, null);
+    await answer(disputed, false, "j'ai remis 6 dinars", monday);
+    await answer(agreed, true, null, monday);
+    const ids = async (day: string) => (await week(day)).cash_gaps.map((g: Json) => g.session_id);
+    expect(await ids(W0)).toEqual([s.gaps.before.session]);
+    // By the date that puts each in the week: the answer for the dispute, the count for the others.
+    expect(await ids(W)).toEqual([s.gaps.first.session, disputed.session, s.gaps.last.session]);
+    const row = (await week(W)).cash_gaps[1];
+    expect(row).toMatchObject({
+      counted_at: sunday,
+      expected_millimes: 5000,
+      counted_millimes: 5000,
+      gap_millimes: 0,
+      count_reason: null,
+      driver_agreed: false,
+      driver_confirmed_at: monday,
+      driver_reason: "j'ai remis 6 dinars",
+      status: "gapPending",
+      resolution: null,
+    });
+    expect((await week(W)).recent_weeks[0].items).toBe(8);
+  });
+
+  it("T46 R706: a marked week still answers its mark, whatever its gaps", async () => {
+    const res = await checkWeek(W, boss2.cookie);
+    expect([res.statusCode, res.json()]).toEqual([200, { by: party(boss), at: NOW }]);
+    expect(await marks()).toHaveLength(2);
   });
 });

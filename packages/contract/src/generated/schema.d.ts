@@ -3021,7 +3021,7 @@ export interface paths {
         };
         /**
          * The weekly control of management for one week
-         * @description R706, T46. With one accountant, management checks each week the cash gaps, the canceled payments and the credit notes. The three lists of the week, who did each step, the mark of management when there is one, and the state of the last weeks. Addition to the cahier (its table has no route for R706). Management only: R706 names nobody else, and it holds DR02, DR25 and DR27. PROVISIONAL (RB1, the cahier sets none of these): a week runs from Monday 00:00 to Sunday 24:00 in Africa/Tunis; a cash gap counts in the week of its count, a payment in the week it was canceled, a credit note in the week it was issued (one only proposed or approved is not listed). These dates never change, so the lists of an ended week never do; only the follow-up of a gap (`status`, `resolution`, `escalation`) moves on. Refusals: 400 VALIDATION_FAILED on `week`: not a day, not a Monday (`notMonday`) or a week that has not started (`future`).
+         * @description R706, T46. With one accountant, management checks each week the cash gaps, the canceled payments and the credit notes. The three lists of the week, who did each step, the mark of management when there is one, and the state of the last weeks. Addition to the cahier (its table has no route for R706). Management only: R706 names nobody else, and it holds DR02, DR25 and DR27. A cash gap is a count other than the expected amount, or a count equal to it that the driver disputes (R703). PROVISIONAL (RB1, the cahier sets none of these): a week runs from Monday 00:00 to Sunday 24:00 in Africa/Tunis; a cash gap counts in the week of its count (of the driver's answer when the count is equal to the expected amount and disputed), a payment in the week it was canceled, a credit note in the week it was issued (one only proposed or approved is not listed); a week with a gap still to decide cannot be checked; an ended week older than the 26 of `recent_weeks` is no longer announced. These dates never change, so the lists of an ended week never do; only the follow-up of a gap (the driver's answer, `status`, `resolution`, `escalation`) moves on. Refusals: 400 VALIDATION_FAILED on `week`: not a day, not a Monday (`notMonday`) or a week that has not started (`future`).
          */
         get: operations["getWeeklyControl"];
         put?: never;
@@ -3043,7 +3043,7 @@ export interface paths {
         put?: never;
         /**
          * Mark a week as checked by management
-         * @description R706. Records that management checked the week: the account, its name and the time, with an audit entry. No body. Management only. PROVISIONAL (RB1, the cahier sets none of these): only an ended week can be checked; the mark is final (no route takes it back); it may be set whatever the number of accountants. Replay by state: a week already checked answers 200 with the first mark, nothing is written. Refusals, with nothing written: 400 VALIDATION_FAILED on `week` as in getWeeklyControl; 422 RULE_REFUSED on `week`, reason `running`, while the week is not over.
+         * @description R706. Records that management checked the week: the account, its name and the time, with an audit entry. No body. Management only. PROVISIONAL (RB1, the cahier sets none of these): only an ended week can be checked; a week with a cash gap still to decide (`status` other than `closed`) cannot be checked, since a decision taken after the mark would escape the control; the mark is final (no route takes it back); it may be set whatever the number of accountants; an ended week older than the 26 of `recent_weeks` is no longer announced. Replay by state: a week already checked answers 200 with the first mark, nothing is written. Refusals, with nothing written: 400 VALIDATION_FAILED on `week` as in getWeeklyControl; 422 RULE_REFUSED on `week`, reason `running`, while the week is not over, else reason `openGaps` while a cash gap of the week is not closed.
          */
         post: operations["checkWeeklyControl"];
         delete?: never;
@@ -7068,19 +7068,25 @@ export interface components {
             payment_id: components["schemas"]["ResourceId"];
             reference: string | null;
         };
-        /** @description A cash session counted in the week with an amount other than the expected one (R703). */
+        /** @description A cash session with a gap (R703): counted in the week with an amount other than the expected one, or counted as expected and disputed by the driver, who answered in the week. */
         WeeklyCashGap: {
-            /** @description The cashier's reason (R703). */
-            count_reason: string;
+            /** @description The cashier's reason (R703). Null when the cashier gave none, as for a count equal to the expected amount. */
+            count_reason: string | null;
             counted_at: components["schemas"]["UtcTimestamp"];
             counted_by: components["schemas"]["CashParty"];
             counted_millimes: components["schemas"]["Money"];
             driver: components["schemas"]["CashParty"];
+            /** @description The driver's answer to the count. Null while they have not answered. */
+            driver_agreed: boolean | null;
+            /** @description When the driver answered the count. Null while they have not. */
+            driver_confirmed_at: components["schemas"]["UtcTimestamp"] | null;
+            /** @description What the driver wrote with their answer. Always there when they disagree (R702). */
+            driver_reason: string | null;
             /** @description The accountant's unjustified decision (R704), when there was one. */
             escalation: components["schemas"]["CashEscalation"] | null;
             expected_millimes: components["schemas"]["Money"];
             /**
-             * @description Counted minus expected, never 0. Below 0 when the driver is short. Never a float.
+             * @description Counted minus expected, 0 when only the driver disputes the count. Below 0 when the driver is short. Never a float.
              * @example -5000
              */
             gap_millimes: number;
@@ -7094,7 +7100,7 @@ export interface components {
             active_accountants: number;
             /** @description Oldest cancellation first. */
             canceled_payments: components["schemas"]["WeeklyCanceledPayment"][];
-            /** @description Oldest count first. */
+            /** @description Oldest first by the date that puts each gap in the week (`counted_at`, or `driver_confirmed_at` for a count equal to the expected amount and disputed), then by `session_id`. */
             cash_gaps: components["schemas"]["WeeklyCashGap"][];
             /** @description The mark of management on this week. Null while it is not checked. */
             check: components["schemas"]["WeeklyControlCheck"] | null;

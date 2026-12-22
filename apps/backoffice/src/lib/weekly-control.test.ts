@@ -73,7 +73,7 @@ describe("R706 the weeks of the weekly control", () => {
       { week_start: "2026-12-07", items: 2, check },
       { week_start: "2026-11-30", items: 0, check: null },
     ];
-    const choices = weekChoices("2026-12-21", recent, null);
+    const choices = weekChoices("2026-12-21", recent, null, true);
     expect(choices).toHaveLength(27);
     expect(choices.slice(0, 4)).toEqual([
       { week: "2026-12-21", state: "running" },
@@ -83,10 +83,21 @@ describe("R706 the weeks of the weekly control", () => {
     ]);
     expect(choices.at(-1)!.week).toBe("2026-06-22");
   });
+  it("R706 marks no week to check when the control is not required", () => {
+    const check = { by: { id: "u1", name: "Nadia B." }, at: "2026-12-15T09:00:00Z" };
+    const recent = [
+      { week_start: "2026-12-14", items: 3, check: null },
+      { week_start: "2026-12-07", items: 2, check },
+    ];
+    expect(weekChoices("2026-12-21", recent, null, false).slice(1, 3)).toEqual([
+      { week: "2026-12-14", state: "plain" },
+      { week: "2026-12-07", state: "checked" },
+    ]);
+  });
   it("R706 adds the week of the address only when it is older and good", () => {
-    expect(weekChoices("2026-12-21", [], "2025-03-03").at(-1)!.week).toBe("2025-03-03");
+    expect(weekChoices("2026-12-21", [], "2025-03-03", true).at(-1)!.week).toBe("2025-03-03");
     for (const address of ["2026-12-14", "2026-12-15", "2027-01-04", "abc"])
-      expect(weekChoices("2026-12-21", [], address)).toHaveLength(27);
+      expect(weekChoices("2026-12-21", [], address, true)).toHaveLength(27);
   });
   it("R706 T46 counts the weeks to check and names the oldest", () => {
     const check = { by: { id: "u1", name: "Nadia B." }, at: "2026-12-15T09:00:00Z" };
@@ -100,13 +111,13 @@ describe("R706 the weeks of the weekly control", () => {
     ).toEqual({ count: 2, oldest: "2026-11-23" });
     expect(weeksToCheck([])).toEqual({ count: 0, oldest: null });
   });
-  it("R706 adds the gaps with their sign", () => {
+  it("R706 adds shortages and surpluses apart, so that they never cancel out", () => {
     const control = {
-      cash_gaps: [{ gap_millimes: -5000 }, { gap_millimes: 2000 }],
+      cash_gaps: [{ gap_millimes: -50 }, { gap_millimes: 50 }, { gap_millimes: 0 }],
       canceled_payments: [{ amount_millimes: 1000 }, { amount_millimes: 2500 }],
       credit_notes: [],
     } as unknown as WeeklyControl;
-    expect(totalsOf(control)).toEqual({ gaps: -3000, canceled: 3500, creditNotes: 0 });
+    expect(totalsOf(control)).toEqual({ short: 50, over: 50, canceled: 3500, creditNotes: 0 });
   });
 });
 
@@ -149,6 +160,7 @@ describe("R706 the calls of the weekly control", () => {
   it("R706 names why the mark was refused", async () => {
     expect(checkRefusalOf(403, {})).toBe("forbidden");
     expect(checkRefusalOf(422, refusal("week", "running"))).toBe("running");
+    expect(checkRefusalOf(422, refusal("week", "openGaps"))).toBe("openGaps");
     expect(checkRefusalOf(400, refusal("week", "future"))).toBe("invalid");
     expect(checkRefusalOf(500, {})).toBeNull();
     expect(await checkWeeklyControl(offline(), "2026-12-14")).toEqual({ status: "unavailable" });

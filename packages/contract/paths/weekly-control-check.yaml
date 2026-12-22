@@ -3,10 +3,12 @@ post:
   summary: Mark a week as checked by management
   description: >-
     R706. Records that management checked the week: the account, its name and the time, with an audit entry. No body. Management only.
-    PROVISIONAL (RB1, the cahier sets none of these): only an ended week can be checked; the mark is final (no route takes it back); it may be set
-    whatever the number of accountants. Replay by state: a week already checked answers 200 with the first mark, nothing is written.
+    PROVISIONAL (RB1, the cahier sets none of these): only an ended week can be checked; a week with a cash gap still to decide (`status` other than
+    `closed`) cannot be checked, since a decision taken after the mark would escape the control; the mark is final (no route takes it back); it may
+    be set whatever the number of accountants; an ended week older than the 26 of `recent_weeks` is no longer announced.
+    Replay by state: a week already checked answers 200 with the first mark, nothing is written.
     Refusals, with nothing written: 400 VALIDATION_FAILED on `week` as in getWeeklyControl; 422 RULE_REFUSED on `week`, reason `running`, while the
-    week is not over.
+    week is not over, else reason `openGaps` while a cash gap of the week is not closed.
   tags: [reports]
   x-roles: [management]
   x-replay: state
