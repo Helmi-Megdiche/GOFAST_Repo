@@ -304,6 +304,20 @@ test("BO-04 DR06 422 quoteChanged on confirm clears the preview and asks to see 
   expect(patches(api)).toHaveLength(3);
 });
 
+test("BO-04 R211 422 creditLimitExceeded on the price says the company passes its limit, and nothing can be confirmed", async ({
+  page,
+}) => {
+  const api = await setup(page, {
+    patch: () => reasons(422, "RULE_REFUSED", "accepted_total_millimes", "creditLimitExceeded"),
+  });
+  await page.goto(url);
+  await edit(page);
+  await preview(page).click();
+  await expect(alertOf(page)).toContainText("dépasse le plafond de son contrat");
+  await expect(confirm(page)).toHaveCount(0);
+  expect(patches(api)).toHaveLength(1);
+});
+
 test("BO-04 DR06 422 on a field is shown on that field (out of zone, a weight that is too heavy)", async ({
   page,
 }) => {

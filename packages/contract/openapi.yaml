@@ -78,6 +78,8 @@ tags:
     description: Offline payments of invoices, entered and canceled by the accountant with a trace (FIN-05, R608).
   - name: merchants
     description: Merchant contracts, team and pickup points and, later, imports and COD payouts (PRO-01 to PRO-05, R104, R211, FIN-08).
+  - name: admin
+    description: Back-office administration, the audit log first (R805, DR35).
 security:
   - sessionCookie: []
 paths:
@@ -211,6 +213,8 @@ paths:
     $ref: paths/me-team.yaml
   /v1/me/team/{account_id}:
     $ref: paths/me-team-member.yaml
+  /v1/me/merchant-dashboard:
+    $ref: paths/me-merchant-dashboard.yaml
   /v1/me/pickup-points:
     $ref: paths/me-pickup-points.yaml
   /v1/me/pickup-points/{id}:
@@ -273,6 +277,8 @@ paths:
     $ref: paths/cod-payouts.yaml
   /v1/cod-payouts/{id}:
     $ref: paths/cod-payout.yaml
+  /v1/cod-payouts/{id}/pdf:
+    $ref: paths/cod-payout-pdf.yaml
   /v1/cod-payouts/{id}/transfer:
     $ref: paths/cod-payout-transfer.yaml
   /v1/credit-balance:
@@ -281,6 +287,10 @@ paths:
     $ref: paths/order-imports.yaml
   /v1/order-imports/{id}:
     $ref: paths/order-import.yaml
+  /v1/audit-events:
+    $ref: paths/audit-events.yaml
+  /v1/audit-events/integrity:
+    $ref: paths/audit-integrity.yaml
   /v1/parcel-labels:
     $ref: paths/parcel-labels.yaml
 components:

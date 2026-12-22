@@ -49,7 +49,10 @@ patch:
     `outOfZone` or `addressUnconfirmed` on `sender.address` or `recipient.address` (R201), `slotInvalid` on `sender.slot` or
     `service.slot` (the rule of the slots of the create), `parcelCountChanged` on `parcel.parcels`, `tooHeavy` on
     `parcel.parcels.<i>.weight_g` (as the quote), and the cash ceiling reason of the create on `accepted_total_millimes` when
-    the new price takes the cash of the order over the ceiling (`codAboveCeiling`).
+    the new price takes the cash of the order over the ceiling (`codAboveCeiling`), and, for an order paid on `account` whose
+    new total is higher, the reasons of the payment on account on `accepted_total_millimes` (R104, R211, MER3): the increase alone is
+    checked, `contractRequired`, `invoiceOverdue` or `creditLimitExceeded` (the increase passes what is left of the limit), also
+    with a null total. The answer does not depend on the staff role that edits. A change that does not raise the total is never refused for credit (PROVISIONAL, cahier silent on edits).
   tags: [orders]
   x-roles: [agent, operations, logistics, admin]
   x-replay: state

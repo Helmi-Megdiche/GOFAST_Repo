@@ -1,0 +1,37 @@
+get:
+  operationId: getCodPayoutPdf
+  summary: Download the statement of one COD payout as a PDF
+  description: >-
+    MER7 (PRO-04 "relevé téléchargeable", R707 "un relevé par colis", D10, EX11, DR30; screen P05). Same roles and scope as `getCodPayout`:
+    another company's payout answers 404 like an unknown one (EX11). The file is made on each call from the stored payout, never stored:
+    the company, the week, every parcel with its COD, fee and net, the overdue invoices taken, the totals and the transfer once recorded.
+    The recipient's name is only in the merchant's file, never in the staff's (as `CodPayoutLine.recipient_name`).
+    It is a statement, not an invoice (R708). The seller's legal mentions are visible placeholders until GOFAST gives them. `lang` picks
+    the language of the labels (R901, French by default); Arabic is written right to left, numbers, amounts and codes left to right.
+    PROVISIONAL (MER7, the cahier gives no layout): the layout of the invoice PDF, on as many pages as the parcels need; file name `cod-<payout_on>.pdf`.
+  tags: [merchants]
+  x-roles: [accountant, merchant, management, operations, admin]
+  x-replay: none
+  x-cahier: addition
+  parameters:
+    - $ref: "../parameters.yaml#/CodPayoutId"
+    - $ref: "../parameters.yaml#/DocumentLang"
+  responses:
+    "200":
+      description: >-
+        The PDF. `Content-Disposition: attachment; filename="cod-<payout_on>.pdf"`, `Cache-Control: no-store`.
+      headers:
+        Content-Disposition:
+          description: The file name, `cod-<payout_on>.pdf`.
+          schema: { type: string }
+        Cache-Control:
+          description: Always `no-store`.
+          schema: { type: string, const: no-store }
+      content:
+        application/pdf:
+          schema: { type: string, format: binary }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }
