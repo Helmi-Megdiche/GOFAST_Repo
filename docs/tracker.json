@@ -913,8 +913,8 @@
    "id": "FIX5",
    "group": "borest",
    "title": "Full amount due on the client home, unpaid return fees on the order review",
-   "state": "todo",
-   "prs": []
+   "state": "done",
+   "prs": [452]
   },
   {
    "id": "BOR6",
@@ -1075,8 +1075,8 @@
    "id": "CLX7",
    "group": "clientextras",
    "title": "Full amount due on the client home",
-   "state": "todo",
-   "prs": []
+   "state": "done",
+   "prs": [452]
   },
   {
    "id": "CLX8",
