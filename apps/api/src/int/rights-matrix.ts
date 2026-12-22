@@ -316,9 +316,20 @@ export const ROWS: Row[] = [
   {
     id: "DR34",
     letters: { Dir: "D", Adm: "A" },
-    // ADM5 (CC3): an accounting right. Admin asks (through the account routes of DR33) and reads; Direction approves.
-    operations: [read("listRoleChanges"), write("approveRoleChange", ["D"])],
-    missing: { what: "change a ceiling or a rate", blockedBy: "ADM3 (#410)" },
+    // ADM3 (CC3): admin asks (A), management approves (D), never the person who asked. Both read the settings and the requests.
+    // ADM5 (CC3): the same for an accounting right; admin asks through the account routes of DR33.
+    operations: [
+      write("createSettingChange", ["A"]),
+      write("approveSettingChange", ["D"]),
+      read("listSettings"),
+      read("listSettingChanges"),
+      read("listRoleChanges"),
+      write("approveRoleChange", ["D"]),
+    ],
+    missing: {
+      what: "change the VAT or stamp rate",
+      blockedBy: "the accountant's written answer (reponses-gofast.md)",
+    },
   },
   {
     id: "DR35",
