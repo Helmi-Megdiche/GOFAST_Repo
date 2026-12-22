@@ -1,0 +1,148 @@
+# ADM1 (R805, DR35): the audit log. Names are unique across all schema files.
+AuditEvent:
+  type: object
+  required:
+    [
+      id,
+      at,
+      actor_id,
+      actor_name,
+      actor_role,
+      action,
+      entity,
+      entity_id,
+      details,
+      request_id,
+      intact,
+    ]
+  additionalProperties: false
+  properties:
+    id: { $ref: "common.yaml#/ResourceId" }
+    at: { $ref: "common.yaml#/UtcTimestamp" }
+    actor_id:
+      type: [string, "null"]
+      format: uuid
+      description: The account that did it. Null when the platform did it, or when nobody was signed in.
+    actor_name:
+      type: [string, "null"]
+      description: The name of that account today. Null without an actor, or once the account is closed (R105).
+    actor_role:
+      type: [string, "null"]
+      description: The role of the actor at the time of the action.
+    action:
+      type: string
+      description: Code of the action. New codes may appear.
+    entity:
+      type: string
+      description: Kind of item the action touched. New codes may appear.
+    entity_id:
+      type: [string, "null"]
+      description: The item. Null when the action has none.
+    details:
+      type: object
+      additionalProperties: true
+      description: >-
+        What the action recorded (amounts in millimes, reasons, ids). The keys depend on the action. An action that changes a value
+        records it under `before` and `after`; the actions that existed before this rule keep their own keys.
+    request_id:
+      type: [string, "null"]
+      description: The `trace_id` of the request, when it was recorded.
+    intact:
+      type: boolean
+      description: >-
+        False when the content no longer matches its fingerprint. The fingerprint is taken when the entry is written; the entries
+        written before the fingerprint existed got theirs on the day it was installed, so it says nothing about them before that day.
+        An entry still `waiting` for its link is checked against its own fingerprint only.
+AuditEventList:
+  type: object
+  required: [items, next_cursor]
+  additionalProperties: false
+  properties:
+    items:
+      type: array
+      items: { $ref: "#/AuditEvent" }
+    next_cursor:
+      type: [string, "null"]
+      description: Pass it as `cursor` for the next page. Null on the last page.
+AuditIntegrity:
+  type: object
+  required:
+    [
+      status,
+      events,
+      sealed,
+      waiting,
+      altered,
+      missing,
+      broken_links,
+      first_problem,
+      head,
+      checked_at,
+    ]
+  additionalProperties: false
+  properties:
+    status:
+      type: string
+      enum: [intact, broken]
+      description: "`broken` when `altered`, `missing` or `broken_links` is above zero."
+    events:
+      type: integer
+      minimum: 0
+      description: Entries in the log.
+    sealed:
+      type: integer
+      minimum: 0
+      description: Links of the chain, one per sealed entry.
+    waiting:
+      type: integer
+      minimum: 0
+      description: Entries not linked yet. The platform links new entries every minute, so a number that stays up needs a look.
+    altered:
+      type: integer
+      minimum: 0
+      description: Entries whose content no longer matches their fingerprint.
+    missing:
+      type: integer
+      minimum: 0
+      description: Links whose entry is gone. An entry removed while it was still `waiting` had no link and is not counted.
+    broken_links:
+      type: integer
+      minimum: 0
+      description: Links that do not follow from the one before (a link edited, removed or moved).
+    first_problem:
+      description: The oldest problem found. Null when the log is intact.
+      oneOf:
+        - $ref: "#/AuditProblem"
+        - type: "null"
+    head:
+      description: The last link. Null before the first one.
+      oneOf:
+        - $ref: "#/AuditHead"
+        - type: "null"
+    checked_at: { $ref: "common.yaml#/UtcTimestamp" }
+AuditProblem:
+  type: object
+  required: [kind, event_id, link]
+  additionalProperties: false
+  properties:
+    kind:
+      type: string
+      enum: [altered, missing, brokenLink]
+    event_id: { $ref: "common.yaml#/ResourceId" }
+    link:
+      type: [integer, "null"]
+      minimum: 1
+      description: Position in the chain. Null when the entry is not linked yet.
+AuditHead:
+  type: object
+  required: [link, fingerprint]
+  additionalProperties: false
+  properties:
+    link:
+      type: integer
+      minimum: 1
+      description: Position in the chain.
+    fingerprint:
+      type: string
+      pattern: "^[0-9a-f]{64}$"
+      description: SHA-256 of this link, which covers every link before it.
