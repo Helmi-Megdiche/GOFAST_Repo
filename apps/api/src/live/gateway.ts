@@ -8,6 +8,7 @@ import type { Redis } from "../auth/redis.ts";
 import { STATUS_OF, type ErrorCode } from "../http/errors.ts";
 import { errorMessage } from "../http/messages.ts";
 import type { Actor, Credentials, SessionResolver } from "../http/session.ts";
+import { PROVISIONAL } from "../provisional.ts";
 import { LIVE_PROTOCOL, readCredentials } from "./credentials.ts";
 import { LIVE_CHANNEL, LIVE_ENDED_CHANNEL } from "./outbox-live.ts";
 import type { Audience } from "./publish.ts";
@@ -18,8 +19,6 @@ export const CLOSE_SESSION_ENDED = 4401;
 export const LIVE_PATH = "/v1/live";
 /** How long the sockets get to answer the close of a shutdown before they are cut. */
 export const CLOSE_GRACE_MS = 2_000;
-/** Open sockets one person may hold in this process. Provisional: the cahier gives no value. */
-export const MAX_SOCKETS_PER_USER = 20;
 
 export type LiveGateway = { close(): Promise<void> };
 
@@ -41,7 +40,7 @@ export function startLiveGateway(opts: {
   const { server, sessions, redisSub, allowedOrigins, cookieName } = opts;
   const heartbeatMs = opts.heartbeatMs ?? 25_000;
   const heartbeatSeconds = Math.max(1, Math.round(heartbeatMs / 1000));
-  const maxSockets = opts.maxSocketsPerUser ?? MAX_SOCKETS_PER_USER;
+  const maxSockets = opts.maxSocketsPerUser ?? PROVISIONAL.liveSocketsPerUser;
   const now = opts.now ?? (() => new Date());
   const present = (actor: Actor) => void opts.onPresent?.(actor).catch(() => undefined);
   const wss = new WebSocketServer({

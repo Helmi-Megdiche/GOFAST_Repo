@@ -1,10 +1,11 @@
--- Four faults of the review.
+-- Five faults of the review.
 --
 -- 1. R202: a credit note draft is proposed once. `gestion.entry_keys` (0098) keeps the scope of the call with the draft, in the same
 --    transaction; `propose_credit_note` (0091) takes the scope and its expiry.
 -- 2. DR33: the last management account that can sign in is not taken away (`update_staff_user`, `approve_role_change` of 0098).
 -- 3. T60: the emergency reset of a second factor (0013) also ends the account's open sessions.
--- 4. FIN-08: a COD transfer (0075) is not dated before the payout's own Tuesday (hint beforePayout).
+-- 4. ADM5: the worker asks whether an invitation is still open before it sends the link (`staff_invitation_sendable`).
+-- 5. FIN-08: a COD transfer (0075) is not dated before the payout's own Tuesday (hint beforePayout).
 
 do $$
 begin
@@ -105,7 +106,7 @@ end $$;
 revoke execute on function gestion.propose_credit_note(uuid, bigint, text, timestamptz, text, bigint, text, timestamptz) from public;
 grant execute on function gestion.propose_credit_note(uuid, bigint, text, timestamptz, text, bigint, text, timestamptz) to fastgo_app;
 
--- ---- 4. the day of a transfer --------------------------------------------------------------------------------------------------------
+-- ---- 5. the day of a transfer --------------------------------------------------------------------------------------------------------
 -- 0075's transfer_cod_payout, plus beforePayout (create or replace keeps the owner and the grants).
 create or replace function gestion.transfer_cod_payout(p_id uuid, p_reference text, p_transferred_on date, p_at timestamptz) returns uuid
   language plpgsql security definer set search_path = pg_catalog, core, gestion, pg_temp as $$
@@ -329,6 +330,15 @@ begin
   insert into gestion.audit_events (actor_id, actor_role, action, entity, entity_id, details)
     values (p_by, 'admin', 'staff.totp.emergency_reset', 'account', p_account::text, jsonb_build_object('reason', btrim(p_reason)));
 end $$;
+
+-- The retries of an invitation last 2 h, and `staff_drop_unsent_invitation` (0089) skips a row the worker holds at that moment: a link that was
+-- canceled or replaced since is not sent.
+create function core.staff_invitation_sendable(p_token text, p_at timestamptz) returns boolean
+  language sql stable security definer set search_path = pg_catalog, core, pg_temp as $$
+  select core.staff_live_invitation(p_token, p_at) is not null
+$$;
+revoke execute on function core.staff_invitation_sendable(text, timestamptz) from public;
+grant execute on function core.staff_invitation_sendable(text, timestamptz) to fastgo_worker;
 
 select set_config('role', 'fastgo_migrator', true);
 revoke create on schema core from fastgo_staff_auth;

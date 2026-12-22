@@ -332,6 +332,7 @@ function TransferForm({
           <Input
             type="date"
             dir="ltr"
+            min={payout.payout_on}
             max={today}
             value={date}
             onChange={(e) => setDate(e.target.value)}

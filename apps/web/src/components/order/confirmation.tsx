@@ -141,6 +141,7 @@ export function Confirmation({ heading }: { heading: ReactNode }) {
           {pickup ? (
             <TimelineItem state="todo">
               {t.rich("steps.pickup", {
+                date: () => <DateTime value={pickup.startUtc} style="date" />,
                 start: () => <DateTime value={pickup.startUtc} style="time" />,
                 end: () => <DateTime value={pickup.endUtc} style="time" />,
               })}

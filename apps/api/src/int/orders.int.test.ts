@@ -465,6 +465,7 @@ describe("definer functions", () => {
       "staff_delivery_code_targets", // #437 (0097): the codes of a delivery assigned by phone
       "staff_invitation_open", // ADM5 (0089): owned by fastgo_staff_auth, called by the app
       "staff_invitation_secret", // ADM5 (0089): owned by fastgo_staff_auth, called by the app
+      "staff_invitation_sendable", // #438 (0100): the worker asks before it sends a link, owned by fastgo_staff_auth
       "staff_make_delivery_codes", // #437 (0097)
       "staff_signed_in", // ADM5 (0089): owned by fastgo_staff_auth, called by the app
       "staff_totp_enrol",
@@ -745,6 +746,7 @@ describe("definer functions", () => {
           "create_staff_user",
           "resend_staff_invitation",
           "staff_invitation_open",
+          "staff_invitation_sendable",
           "staff_invitation_secret",
           "staff_signed_in",
           "staff_user_rows",
@@ -892,9 +894,11 @@ describe("definer functions", () => {
           "mission_live_driver", // LIVE3: the trigger function, nobody calls it
           "staff_totp_enrol",
           "staff_totp_reset",
+          "staff_invitation_sendable", // #438: the worker only
         ].includes(f.proname),
         ro: false,
         worker:
+          f.proname === "staff_invitation_sendable" || // #438
           f.proname === "sms_tracking_payload" ||
           f.proname === "sms_weight_payload" || // BOR6
           f.proname === "email_order_payload" ||

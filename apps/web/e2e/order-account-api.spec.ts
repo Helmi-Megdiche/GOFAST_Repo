@@ -752,7 +752,7 @@ test("GH-137 CMD-06: W16 on api shows the API's number and recipient name", asyn
   const slip = card(page).getByRole("link", { name: "Bon de commande", exact: true });
   await expect(slip).toHaveAttribute("href", `/v1/orders/${ORDER_ID}/slip?lang=fr`);
   await expect(card(page).getByText(/Un livreur vient/)).toContainText(
-    /entre 09\sh\s30 et 11\sh\s30/,
+    /le .+, entre 09\sh\s30 et 11\sh\s30/,
   );
   await expect(card(page).getByRole("button", { name: "Annuler la commande" })).toBeVisible();
   // The same order read in Arabic links the Arabic slip.

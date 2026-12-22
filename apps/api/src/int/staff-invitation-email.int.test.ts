@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { Db } from "../db/index.ts";
 import type { Email } from "../mail/sender.ts";
@@ -25,13 +26,20 @@ beforeEach(async () => {
   await testDb.superClient.query("delete from core.outbox");
 });
 
-const queue = async (email: string, createdAt: Date = T0) =>
-  (
-    await testDb.superClient.query(
-      "insert into core.outbox (topic, payload, created_at) values ($1, $2, $3) returning id",
-      [STAFF_INVITATION_TOPIC, { email, locale: "fr", token: "t".repeat(43) }, createdAt],
-    )
-  ).rows[0].id as string;
+/** An invited account with its open invitation, and the e-mail in the outbox. */
+const queue = async (email: string, createdAt: Date = T0) => {
+  const token = randomUUID();
+  const { rows } = await testDb.superClient.query(
+    `with a as (insert into core.accounts (kind, role, full_name, email, locale)
+                  values ('staff', 'agent', 'Agent Test', $1, 'fr') returning id),
+          i as (insert into core.staff_invitations (account_id, token_hash, sent_at, expires_at)
+                  select id, encode(sha256(convert_to($2, 'UTF8')), 'hex'), $3::timestamptz, $3::timestamptz + interval '72 hours' from a)
+     insert into core.outbox (topic, payload, created_at)
+       select $4, jsonb_build_object('account_id', id, 'email', $1::text, 'locale', 'fr', 'token', $2::text), $3 from a returning id`,
+    [email, token, createdAt, STAFF_INVITATION_TOPIC],
+  );
+  return rows[0].id as string;
+};
 const row = async (id: string) =>
   (
     await testDb.superClient.query(
@@ -85,6 +93,27 @@ describe("ADM5 invitation e-mail retries", () => {
     const closed = await row(id);
     expect(closed).toMatchObject({ attempts: 7, payload: {} });
     expect(closed.processed_at).not.toBeNull();
+  });
+
+  it.each([
+    ["canceled", "delete from core.staff_invitations"],
+    ["replaced by a new link", "update core.staff_invitations set token_hash = repeat('0', 64)"],
+    [
+      "for an account disabled since",
+      "update core.accounts set status = 'closed', closed_at = now()",
+    ],
+  ])("ADM5: an invitation %s is closed without an e-mail at the next try", async (name, change) => {
+    const email = `${name.replaceAll(" ", "-")}@fastgo.example`;
+    const id = await queue(email);
+    await pass(0);
+    await testDb.superClient.query(
+      `${change} where ${change.includes("staff_invitations") ? "account_id" : "id"} = (select id from core.accounts where email = $1)`,
+      [email],
+    );
+    down = false;
+    expect(await pass(30)).toBe(1);
+    expect(sent).toEqual([]);
+    expect(await row(id)).toMatchObject({ payload: {} });
   });
 
   it("ADM5: waiting rows do not hold back a new one", async () => {
