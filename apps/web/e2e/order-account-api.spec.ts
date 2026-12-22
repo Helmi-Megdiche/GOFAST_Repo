@@ -508,7 +508,7 @@ test("R202: a guest's lost order, then a sign-in as someone else: the retry is s
   expect(second!.key).toBe(first!.key);
   expect(second!.body).toEqual(first!.body);
   expect(second!.cookie ?? "").not.toContain("fake_session");
-  expect(api.calls("GET /v1/orders")[0]!.cookie).toContain("fake_session");
+  await expect.poll(() => api.calls("GET /v1/orders")[0]?.cookie).toContain("fake_session");
   await expect(card(page).getByText(GUEST_TEXT)).toBeVisible();
 });
 
@@ -559,6 +559,37 @@ test("R202: another tab retried the lost order: this tab's retry shows that orde
   expect(otherApi.calls("POST /v1/orders").map((c) => c.key)).toEqual(
     api.calls("POST /v1/orders").map((c) => c.key),
   );
+});
+
+test("R205: another tab's retry was refused for its price: this tab's retry sends nothing before the new price is accepted", async ({
+  page,
+}) => {
+  const api = await fakeApi(page);
+  api.state.orders.push({ status: 500, body: apiError(500) });
+  await review(page);
+  await validate(page).click();
+  await expect(page.getByRole("button", { name: RETRY })).toBeVisible();
+
+  const other = await page.context().newPage();
+  const otherApi = await fakeApi(other);
+  otherApi.state.orders.push({ status: 410, body: apiError(410) });
+  await other.clock.install({ time: MORNING });
+  await other.goto("/fr/commander/verification");
+  const accept = (tab: Page) => tab.getByRole("button", { name: "Accepter le nouveau prix" });
+  await other.getByRole("button", { name: RETRY }).click();
+  await expect(accept(other)).toBeVisible();
+
+  await page.getByRole("button", { name: RETRY }).click();
+  await expect(accept(page)).toBeVisible();
+  await expect(page.getByRole("button", { name: RETRY })).toHaveCount(0);
+  // aria-disabled until the price is accepted: a click all the same.
+  await validate(page).click({ force: true });
+  await expect(page).toHaveURL(/\/commander\/verification$/);
+  expect(api.calls("POST /v1/orders")).toHaveLength(1);
+  await accept(page).click();
+  await validate(page).click();
+  await created(page, api);
+  expect(api.calls("POST /v1/orders")).toHaveLength(2);
 });
 
 test("R202: the session ends before the retry: sign-in, then the same key and bytes", async ({

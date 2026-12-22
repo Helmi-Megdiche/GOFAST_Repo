@@ -21,7 +21,7 @@ import {
   proofFor,
   isSlotInFuture,
 } from "@fastgo/domain";
-import type { OrderDraft } from "@/lib/order/draft";
+import { loadDraft, type OrderDraft } from "@/lib/order/draft";
 import { handOffUnconfirmed, totalLabel, withZoneRefusal } from "@/lib/order/funnel";
 import { quoteDesk } from "@/lib/order/quotes";
 import { parseCount } from "@/lib/order/schemas";
@@ -321,7 +321,13 @@ function Review({
     // Only a refusal can free the key. The account could not be read: the retry stays offered.
     if (result.status === "unavailable") return;
     if (result.status !== "refused") {
+      // Another tab settled or changed this order. Unless the saved one still waits for its answer, the
+      // retry goes away: the next click passes every check of onValidate (a new price is accepted first).
       reload();
+      const waiting = loadDraft()?.pendingSubmit;
+      setProblem(
+        waiting ? { kind: "lost", cause: waiting.cause } : { kind: "error", code: "draftChanged" },
+      );
       return;
     }
     // The answer came back as a refusal: a new key is allowed only once no order exists for the old one.
