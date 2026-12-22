@@ -1,3 +1,4 @@
+import fr from "@fastgo/i18n/messages/fr.json" with { type: "json" };
 import { describe, expect, it } from "vitest";
 import { render } from "../invoices/documents/render.ts";
 import { slipModel } from "./slip.ts";
@@ -102,9 +103,27 @@ describe("CMD-06: order slip model", () => {
     expect(m.totals).toEqual(slipModel(order, "fr").totals);
   });
 
-  it("CMD-06: fr and ar render to a one-page PDF", async () => {
+  it("CMD-06: with the nine price lines, long addresses and COD, fr and ar fit one A4 page", async () => {
+    const kinds = Object.keys(
+      fr.orders.detail.priceLines,
+    ) as (typeof order.lines)[number]["kind"][];
+    const address =
+      "12 Rue Fictive du Test, résidence Les Jardins Imaginaires, bloc C, 3e étage, appt 14";
+    const full = {
+      ...order,
+      cod_total_millimes: 45000,
+      lines: kinds.map((kind) => ({
+        kind,
+        count: 1,
+        unit_millimes: 1000,
+        millimes: 1000,
+      })) as OrderDetailOut["lines"],
+      sender: { ...order.sender, address },
+      recipient: { ...order.recipient, address },
+    };
+    expect(full.lines.length).toBeGreaterThanOrEqual(9);
     for (const lang of ["fr", "ar"] as const) {
-      const pdf = await render(slipModel({ ...order, cod_total_millimes: 45000 }, lang));
+      const pdf = await render(slipModel(full, lang));
       expect(pdf.subarray(0, 5).toString()).toBe("%PDF-");
       expect(pdf.toString("latin1").match(/\/Type \/Page\b/g)).toHaveLength(1);
     }

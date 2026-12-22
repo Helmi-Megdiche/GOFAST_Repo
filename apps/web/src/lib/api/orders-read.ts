@@ -257,7 +257,7 @@ export function createApiOrdersRead(client: Client): OrdersRead {
       return {
         code: order.tracking_number,
         recipientName: order.recipient.name ?? CLOSED_ACCOUNT_NAME,
-        // The API order carries no pickup window (#140).
+        // The API order has `pickup_slot`, but W16 does not show it yet (#140).
         pickup: null,
         slipHref: slipOf(order.id),
         status: order.status,

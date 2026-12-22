@@ -121,6 +121,25 @@ describe("CMD-06: the order confirmation e-mail", () => {
     expect(await payload()).toBeNull();
   });
 
+  it("CMD-06 BO-04: a phone order writes to its customer, individual or merchant, never to the agent", async () => {
+    const agent = await world.account("agent");
+    await world.q("update core.accounts set email = $2 where id = $1", [agent.id, address()]);
+    for (const role of ["individual", "merchant"]) {
+      const who = await world.account(role);
+      const to = address();
+      await world.q("update core.accounts set email = $2 where id = $1", [who.id, to]);
+      const body = (await world.orderBody(agent)) as { sender: object };
+      await world.place(agent, randomUUID(), {
+        ...body,
+        customer_id: who.id,
+        sender: { ...body.sender, phone: who.phone },
+      });
+      const sender = new CaptureEmail();
+      await run(sender);
+      expect(sender.sent.map((e) => e.to)).toEqual([to]);
+    }
+  });
+
   it("CMD-06: a failing sender is tried 3 times, then the payload is emptied", async () => {
     await world.place(await customer(address()));
     const sender = new CaptureEmail();

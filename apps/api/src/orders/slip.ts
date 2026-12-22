@@ -76,6 +76,7 @@ export function slipModel(order: OrderDetailOut, lang: Locale): DocumentModel {
     // R708: the cash on delivery is the recipient's payment for the goods, never part of the total.
     settlement:
       order.cod_total_millimes > 0 ? [field(s.cod, money(order.cod_total_millimes, lang))] : [],
+    compact: true,
     ttn: null,
     footer: s.notInvoice,
   };
