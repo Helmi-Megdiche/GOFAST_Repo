@@ -6,8 +6,8 @@ import type { components, paths } from "@fastgo/contract";
 export type CreditNoteStatus = components["schemas"]["CreditNoteStatus"];
 export type InvoiceStatus = components["schemas"]["InvoiceStatus"];
 
-/** The chips of A19. `unpaid` is the FIN-07 list (unpaid and partial); `credit` is the credit-note list. */
-export const INVOICE_VIEWS = ["all", "unpaid", "paid", "credit"] as const;
+/** The chips of A19. `draft` is the monthly drafts (FIN-02), `unpaid` is the FIN-07 list (unpaid and partial); `credit` is the credit-note list. */
+export const INVOICE_VIEWS = ["all", "draft", "unpaid", "paid", "credit"] as const;
 export type InvoiceView = (typeof INVOICE_VIEWS)[number];
 
 const CREDIT_RECORD: Record<CreditNoteStatus, true> = {
@@ -55,11 +55,14 @@ export function invoiceQuery(f: InvoiceFilters): InvoiceQuery {
 export const creditNoteQuery = (f: InvoiceFilters): CreditNoteQuery =>
   f.credit ? { status: [f.credit] } : {};
 
+/** Drafts have no number yet and credit notes are not searched by invoice number. */
+const hasNumberField = (view: InvoiceView): boolean => view !== "credit" && view !== "draft";
+
 /** The address, without the "?". Defaults are left out. */
 export function filtersToSearch(f: InvoiceFilters): string {
   const params = new URLSearchParams();
   if (f.view !== "all") params.set("vue", f.view);
-  if (f.view !== "credit" && f.number) params.set("numero", f.number);
+  if (hasNumberField(f.view) && f.number) params.set("numero", f.number);
   if (f.view === "credit" && f.credit) params.set("avoir", f.credit);
   return params.toString();
 }
@@ -67,7 +70,7 @@ export function filtersToSearch(f: InvoiceFilters): string {
 /** A chip: the other view, with its own sub-filters cleared. */
 export const withView = (f: InvoiceFilters, view: InvoiceView): InvoiceFilters => ({
   view,
-  number: view === "credit" ? "" : f.number,
+  number: hasNumberField(view) ? f.number : "",
   credit: null,
 });
 export const withNumber = (f: InvoiceFilters, number: string): InvoiceFilters => ({

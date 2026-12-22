@@ -2870,7 +2870,8 @@
         "all": "Toutes",
         "unpaid": "Non réglées",
         "paid": "Réglées",
-        "credit": "Avoirs"
+        "credit": "Avoirs",
+        "draft": "Brouillons"
       },
       "numberLabel": "Numéro de facture",
       "numberHint": "Numéro exact, au format FAC-AAAA-NNNNNNN.",
@@ -2963,7 +2964,9 @@
           "reference": "Identifiant TTN",
           "acceptedOn": "Acceptée le"
         },
-        "buyerName": "Nom"
+        "buyerName": "Nom",
+        "period": "Mois facturé",
+        "dueOn": "Échéance"
       },
       "creditNotes": {
         "title": "Avoirs",
@@ -3017,6 +3020,71 @@
       "pdf": {
         "label": "PDF",
         "of": "PDF {number}"
+      },
+      "drafts": {
+        "caption": "Brouillons de factures mensuelles",
+        "loading": "Chargement des brouillons…",
+        "error": "Impossible de charger les brouillons.",
+        "empty": "Aucun brouillon à émettre.",
+        "columns": {
+          "merchant": "Commerçant",
+          "month": "Mois",
+          "orders": "Commandes",
+          "total": "Montant TTC",
+          "state": "État"
+        },
+        "status": {
+          "running": "Mois en cours",
+          "toIssue": "À émettre",
+          "issued": "Émise"
+        },
+        "openOf": "Ouvrir le brouillon de {name}, {month}",
+        "back": "Brouillons",
+        "detailLoading": "Chargement du brouillon…",
+        "detailError": "Impossible de charger le brouillon.",
+        "notFoundTitle": "Brouillon introuvable",
+        "notFoundText": "Ce brouillon n'existe pas ou vous n'y avez pas accès.",
+        "summary": "Brouillon",
+        "orderCount": "Nombre de commandes",
+        "updatedAt": "Dernière mise à jour",
+        "notOver": "La facture pourra être émise une fois le mois terminé (heure de Tunis).",
+        "issuedNote": "Ce brouillon a été émis. <link>Voir la facture</link>",
+        "issue": "Émettre la facture",
+        "issueText": "Facture de <name></name>, <month></month> : <amount></amount>.",
+        "action": "Émettre les factures mensuelles",
+        "actionCount": "Émettre les factures mensuelles ({count})",
+        "title": "Émettre les factures mensuelles",
+        "listLoading": "Chargement de la liste…",
+        "listError": "Impossible de charger la liste.",
+        "nothing": "Aucune facture à émettre.",
+        "list": "Factures à émettre",
+        "total": "Total",
+        "warning": "Une facture émise ne peut plus être modifiée : on la corrige avec un avoir.",
+        "missingBoth": "TVA et timbre non renseignés : [TVA], [TIMBRE].",
+        "missingVat": "TVA non renseignée : [TVA].",
+        "missingStamp": "Timbre non renseigné : [TIMBRE].",
+        "cancel": "Annuler",
+        "close": "Fermer",
+        "confirm": "Émettre",
+        "sending": "Envoi…",
+        "progress": "Émission : <n>{done}</n> sur <n>{of}</n>",
+        "issued": "Émises : <n>{count}</n>",
+        "skipped": "Déjà émises : <n>{count}</n>",
+        "failed": "En échec : <n>{count}</n>",
+        "retry": "Réessayer les échecs",
+        "errors": {
+          "alreadyIssued": "Cette facture a déjà été émise.",
+          "periodOpen": "Le mois n'est pas encore terminé.",
+          "noContract": "Ce commerçant n'a jamais eu de contrat validé.",
+          "noBuyer": "Ce commerçant n'a aucun membre à facturer.",
+          "busy": "Le service est occupé. Réessayez dans un instant.",
+          "keyReused": "Cette demande a déjà été envoyée avec un autre contenu. Rechargez la page.",
+          "forbidden": "Votre rôle n'a pas le droit d'effectuer cette action.",
+          "notFound": "Ce brouillon est introuvable. Actualisez la page.",
+          "stale": "L'état a changé entre-temps. Actualisez la page.",
+          "invalid": "Les informations envoyées ne sont pas valides.",
+          "unavailable": "Le service ne répond pas. Réessayez."
+        }
       }
     },
     "payments": {
