@@ -217,7 +217,8 @@ draft, `?next=`, and every code case. Tests use `page.clock` and the fixture cod
 - An offer the API does not list says "Pas encore disponible."; a null value shows its placeholder; no answer shows every placeholder and "prices unavailable".
 - Zones: a délégation and `POST /v1/zone-checks`, no street. Home form: street and délégation per side, both optional; `seedFromHome` hands over the délégation and no zone answer, so W11 and W12 check it again.
 - A 429 on a zone check shows `apiErrors.TOO_MANY_ATTEMPTS`, also on W11 and W12.
-- Gaps: with JavaScript off the streamed prices stay on "loading" on the API; the home form drops the route marks of the mockup and is taller.
+- Home form layout (GH-166): one row per address as in the mockup (label, "Rue, quartier ou ville" placeholder, ring and dot route marks), the délégation beside the street from `md` and under it on a phone, one hint under both rows. The délégation has no visible label: its group and `aria-label` name it and its empty choice reads "Délégation". The logic is `useDelegationAddress` (`components/order/delegation-field.tsx`), shared with W11 and W12.
+- Gaps: with JavaScript off the streamed prices stay on "loading" on the API; the home form has no "use my position" button (the mockup shows one; no route or rule for it).
 
 ### The order flow under `auth` (GH-125)
 
