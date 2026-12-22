@@ -837,7 +837,7 @@
    "group": "admin",
    "title": "Back office: users and audit log screens",
    "state": "done",
-   "prs": [422]
+   "prs": [422, 425]
   },
   {
    "id": "ADM8",
