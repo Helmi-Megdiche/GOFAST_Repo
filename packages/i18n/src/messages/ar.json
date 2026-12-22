@@ -3577,7 +3577,7 @@
         "sending": "جارٍ الإرسال…",
         "suspendedDone": "تم إيقاف العميل.",
         "reopenedDone": "تمت إعادة تفعيل العميل.",
-        "since": "موقوف منذ <date></date>. السبب:"
+        "since": "موقوف منذ <date></date>. السبب: <reason></reason>"
       }
     },
     "payouts": {

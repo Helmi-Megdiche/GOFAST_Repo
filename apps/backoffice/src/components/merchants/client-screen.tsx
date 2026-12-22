@@ -208,13 +208,12 @@ function ClientView({
       </div>
       {record.suspension ? (
         <Alert tone="warning">
-          <span>
+          {/* One element: the sentence stays one line of text beside the icon. */}
+          <span className="break-words whitespace-pre-line">
             {t.rich("suspension.since", {
               date: () => <DateTime value={record.suspension!.suspended_at} style="date" />,
-            })}{" "}
-          </span>
-          <span className="break-words whitespace-pre-line">
-            <Name>{record.suspension.reason}</Name>
+              reason: () => <Name>{record.suspension!.reason}</Name>,
+            })}
           </span>
         </Alert>
       ) : null}

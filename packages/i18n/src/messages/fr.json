@@ -3577,7 +3577,7 @@
         "sending": "Envoi…",
         "suspendedDone": "Client suspendu.",
         "reopenedDone": "Client rouvert.",
-        "since": "Suspendu le <date></date>. Motif :"
+        "since": "Suspendu le <date></date>. Motif : <reason></reason>"
       }
     },
     "payouts": {

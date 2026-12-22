@@ -3577,7 +3577,7 @@
         "sending": "Sending…",
         "suspendedDone": "Customer suspended.",
         "reopenedDone": "Customer reopened.",
-        "since": "Suspended on <date></date>. Reason:"
+        "since": "Suspended on <date></date>. Reason: <reason></reason>"
       }
     },
     "payouts": {

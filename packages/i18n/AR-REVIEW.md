@@ -884,7 +884,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.client.suspension.reopenTitle` | إعادة تفعيل العميل | Rouvrir le client | [ ] |
 | `backoffice.client.suspension.reopenedDone` | تمت إعادة تفعيل العميل. | Client rouvert. | [ ] |
 | `backoffice.client.suspension.sending` | جارٍ الإرسال… | Envoi… | [ ] |
-| `backoffice.client.suspension.since` | موقوف منذ <date></date>. السبب: | Suspendu le <date></date>. Motif : | [ ] |
+| `backoffice.client.suspension.since` | موقوف منذ <date></date>. السبب: <reason></reason> | Suspendu le <date></date>. Motif : <reason></reason> | [ ] |
 | `backoffice.client.suspension.suspend` | إيقاف | Suspendre | [ ] |
 | `backoffice.client.suspension.suspendText` | لن يتمكن العميل من الطلب، لا على الموقع ولا عبر الهاتف ولا بملف. تتواصل الطلبات المسجلة من قبل. لا يتم إعلامه. | Le client ne pourra plus passer de commande, ni sur le site, ni par téléphone, ni par fichier. Les commandes déjà passées continuent. Il n'est pas prévenu. | [ ] |
 | `backoffice.client.suspension.suspendTitle` | إيقاف العميل | Suspendre le client | [ ] |
