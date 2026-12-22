@@ -4514,7 +4514,7 @@ describe("ADM5: the staff accounts, their roles and the invitation (DR33, DR34, 
     );
     for (const status of ["active", "invited", "awaiting_approval", "disabled"])
       expect(text("updateStaffUser"), status).toContain(`\`${status}\``);
-    for (const reason of ["ownAccount", "lastManagement"])
+    for (const reason of ["ownAccount", "lastManagement", "lastAdmin"])
       expect(text("updateStaffUser"), reason).toContain(reason);
     const change = {
       id: "0190a000-0000-7000-8000-000000000001",

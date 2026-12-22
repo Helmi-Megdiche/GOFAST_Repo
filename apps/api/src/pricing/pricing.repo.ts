@@ -97,6 +97,22 @@ export class PricingRepo implements PricingStore<Tx> {
     return priceListOf(r.rows as Raw[]);
   }
 
+  /** FE-02: the grid of each of these zones, in their order, by `core.price_grid_at` in ONE query. */
+  async priceLists(
+    tx: Tx,
+    at: Date,
+    zoneIds: string[],
+    company: string | null,
+  ): Promise<PriceList[]> {
+    const r = await tx.execute(
+      sql`select z.id as requested_zone, g.*
+            from unnest(${`{${zoneIds.join(",")}}`}::uuid[]) as z(id)
+           cross join lateral core.price_grid_at(${company}::uuid, z.id, ${at.toISOString()}::timestamptz) g`,
+    );
+    const rows = r.rows as Raw[];
+    return zoneIds.map((id) => priceListOf(rows.filter((row) => row.requested_zone === id)));
+  }
+
   /** R206: the grid the order was priced on, by `core.price_grid_of_order` (the staff who edit an order). */
   async priceListOfOrder(tx: Tx, orderId: string, zoneId: string | null): Promise<PriceList> {
     const r = await tx.execute(

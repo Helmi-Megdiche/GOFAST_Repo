@@ -19,6 +19,8 @@ export type RefundEntry = {
   reference: string;
   refundedOn: string;
   at: Date;
+  /** R202: the scope of the keyed call (`scopeOf`), kept with the row; null without a key. */
+  scope: string | null;
 };
 
 export interface RefundsPort {
@@ -31,7 +33,11 @@ export class RefundsService {
     this.now = d.now ?? (() => new Date());
   }
 
-  async create(actor: Actor, body: RefundCreateIn): Promise<RefundOut> {
+  async create(
+    actor: Actor,
+    body: RefundCreateIn,
+    scope: string | null = null,
+  ): Promise<RefundOut> {
     const reference = body.reference.trim();
     if (reference === "")
       throw new ApiError("VALIDATION_FAILED", [{ name: "reference", reason: "required" }]);
@@ -46,6 +52,7 @@ export class RefundsService {
       reference,
       refundedOn: body.refunded_on,
       at: this.now(),
+      scope,
     });
   }
 }

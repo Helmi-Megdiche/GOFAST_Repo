@@ -35,6 +35,8 @@ export type PaymentEntry = {
   reference: string;
   paidOn: string;
   at: Date;
+  /** R202: the scope of the keyed call (`scopeOf`), kept with the row; null without a key. */
+  scope: string | null;
 };
 
 export interface PaymentsPort {
@@ -54,7 +56,11 @@ export class PaymentsService {
     this.now = d.now ?? (() => new Date());
   }
 
-  async create(actor: Actor, body: PaymentCreateIn): Promise<PaymentOut> {
+  async create(
+    actor: Actor,
+    body: PaymentCreateIn,
+    scope: string | null = null,
+  ): Promise<PaymentOut> {
     const reference = body.reference.trim();
     if (reference === "")
       throw new ApiError("VALIDATION_FAILED", [{ name: "reference", reason: "required" }]);
@@ -68,6 +74,7 @@ export class PaymentsService {
       reference,
       paidOn: body.paid_on,
       at: this.now(),
+      scope,
     });
   }
 
