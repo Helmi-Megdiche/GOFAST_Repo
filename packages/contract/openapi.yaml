@@ -79,7 +79,7 @@ tags:
   - name: merchants
     description: Merchant contracts, team and pickup points and, later, imports and COD payouts (PRO-01 to PRO-05, R104, R211, FIN-08).
   - name: admin
-    description: Back-office administration, the audit log (R805, DR35) and the price grids (GES-01, BO-13).
+    description: Back-office administration, the audit log (R805, DR35), the price grids (GES-01, BO-13) and the ceilings, rates and thresholds (DR34).
 security:
   - sessionCookie: []
 paths:
@@ -305,6 +305,12 @@ paths:
     $ref: paths/price-lists.yaml
   /v1/price-lists/{id}/approve:
     $ref: paths/price-list-approve.yaml
+  /v1/settings:
+    $ref: paths/settings.yaml
+  /v1/setting-changes:
+    $ref: paths/setting-changes.yaml
+  /v1/setting-changes/{id}/approve:
+    $ref: paths/setting-change-approve.yaml
   /v1/parcel-labels:
     $ref: paths/parcel-labels.yaml
 components:

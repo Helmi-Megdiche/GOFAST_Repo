@@ -183,6 +183,13 @@ ContractId:
   schema:
     type: string
     format: uuid
+SettingChangeId:
+  name: id
+  in: path
+  required: true
+  schema:
+    type: string
+    format: uuid
 PriceListId:
   name: id
   in: path

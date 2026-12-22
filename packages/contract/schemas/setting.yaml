@@ -1,0 +1,161 @@
+# ADM3 (DR34, CC3, T54): the ceilings, rates and thresholds, changed by request and approval. Names are unique across all schema files.
+SettingName:
+  type: string
+  enum:
+    - cash_ceiling_b2b_millimes
+    - cash_ceiling_b2c_millimes
+    - cash_warn_percent
+    - cash_handover_cutoff_hour
+    - auto_confirm_max_millimes
+    - mission_offer_seconds
+    - mission_refusals_alert
+    - driver_presence_seconds
+    - proof_distance_alert_m
+    - driver_alerts_escalate_count
+    - driver_alerts_window_hours
+    - promise_express_hours
+    - promise_standard_days
+  description: >-
+    One setting of the platform. Cash: `cash_ceiling_b2b_millimes` and `cash_ceiling_b2c_millimes` (R304, the cash one driver may hold for
+    merchants and for individuals), `cash_warn_percent` (R701, the share of the ceiling that warns), `cash_handover_cutoff_hour` (R304, the hour in
+    Africa/Tunis, the day after, when a handover is late). Risk: `auto_confirm_max_millimes` (an order above it waits for a manual confirmation),
+    `mission_offer_seconds` and `mission_refusals_alert` (R303), `driver_presence_seconds` (R302), `proof_distance_alert_m` (R403),
+    `driver_alerts_escalate_count` and `driver_alerts_window_hours` (R404). Delivery promise (SUI-01): `promise_express_hours` (hours after the
+    pickup) and `promise_standard_days` (the midnight in Africa/Tunis that many days after the day of the pickup). VAT and stamp are not in the
+    list: they wait for the accountant's written answer (reponses-gofast.md). The
+    accounting rights of DR34 come with the staff accounts (ADM5), and the cancel, second-attempt and return fees are not in the list either.
+SettingChangeName:
+  description: What a change is about. A setting of the platform, or `credit_limit_millimes`, the credit ceiling of one merchant contract (R211).
+  anyOf:
+    - { $ref: "#/SettingName" }
+    - { type: string, enum: [credit_limit_millimes] }
+SettingUnit:
+  type: string
+  enum: [millimes, percent, hour, seconds, count, meters, hours, days]
+  description: What the integer counts. `hour` is an hour of the day (0 to 23) in Africa/Tunis; `hours` and `days` are durations.
+SettingValue:
+  type: [integer, "null"]
+  minimum: 0
+  maximum: 9007199254740991
+  description: >-
+    A whole number in the unit of the setting. Money is in millimes. Null switches the rule off, for a `nullable` setting only.
+Setting:
+  type: object
+  required: [setting, unit, value, nullable, minimum, maximum, changed_at, changed_by]
+  additionalProperties: false
+  properties:
+    setting: { $ref: "#/SettingName" }
+    unit: { $ref: "#/SettingUnit" }
+    value:
+      $ref: "#/SettingValue"
+      description: The value in force now.
+    nullable: { type: boolean, description: True when null (rule off) may be asked for. }
+    minimum:
+      { type: integer, description: The lowest value that may be asked for. A technical bound. }
+    maximum:
+      { type: integer, description: The highest value that may be asked for. A technical bound. }
+    changed_at:
+      type: [string, "null"]
+      format: date-time
+      description: The last approved change. Null while the setting has the value that came with the platform.
+    changed_by:
+      type: [string, "null"]
+      format: uuid
+      description: The management account that approved it. Null with `changed_at`.
+SettingList:
+  type: object
+  required: [items]
+  additionalProperties: false
+  properties:
+    items:
+      type: array
+      items: { $ref: "#/Setting" }
+      description: Every setting, once, in the order of `SettingName`. No pagination.
+SettingChangeStatus:
+  type: string
+  enum: [pending, approved]
+  description: >-
+    `pending` changes nothing. `approved` is in force. There is no refusal and no withdrawal (provisional, ADM3): a request that is not approved
+    has no effect, and `outdated` says when it can no longer be approved.
+SettingChangeCreate:
+  type: object
+  required: [setting, value]
+  additionalProperties: false
+  properties:
+    setting: { $ref: "#/SettingChangeName" }
+    contract_id:
+      type: [string, "null"]
+      format: uuid
+      description: The merchant contract, for `credit_limit_millimes` only. Absent or null for a setting of the platform.
+    value: { $ref: "#/SettingValue" }
+SettingChange:
+  type: object
+  required:
+    [
+      id,
+      setting,
+      unit,
+      contract_id,
+      company_id,
+      company_name,
+      value_before,
+      value_after,
+      status,
+      outdated,
+      requested_by,
+      requested_at,
+      approved_by,
+      approved_at,
+    ]
+  additionalProperties: false
+  properties:
+    id: { $ref: "common.yaml#/ResourceId" }
+    setting: { $ref: "#/SettingChangeName" }
+    unit: { $ref: "#/SettingUnit" }
+    contract_id:
+      type: [string, "null"]
+      format: uuid
+      description: The contract of a `credit_limit_millimes` change, else null.
+    company_id:
+      type: [string, "null"]
+      format: uuid
+      description: The company of that contract, else null.
+    company_name:
+      type: [string, "null"]
+      description: The company's legal name at the time of the read, else null.
+    value_before:
+      $ref: "#/SettingValue"
+      description: The value in force when the change was asked for.
+    value_after:
+      $ref: "#/SettingValue"
+      description: The value asked for.
+    status: { $ref: "#/SettingChangeStatus" }
+    outdated:
+      type: boolean
+      description: >-
+        True for a `pending` change that can never be approved: another change of the same setting (or contract) was approved after this request,
+        the value in force is not `value_before`, or the contract is no longer approved. It stays outdated when the value later comes back.
+        Always false once approved.
+    requested_by:
+      $ref: "common.yaml#/ResourceId"
+      description: The admin account that asked (DR34).
+    requested_at: { type: string, format: date-time }
+    approved_by:
+      type: [string, "null"]
+      format: uuid
+      description: The management account that approved, never the one that asked (CC3). Null while `pending`.
+    approved_at:
+      type: [string, "null"]
+      format: date-time
+      description: The instant the value took effect. Null while `pending`.
+SettingChangePage:
+  type: object
+  required: [items, next_cursor]
+  additionalProperties: false
+  properties:
+    items:
+      type: array
+      items: { $ref: "#/SettingChange" }
+    next_cursor:
+      type: [string, "null"]
+      description: Pass it as `cursor` for the next page. Null on the last page.
