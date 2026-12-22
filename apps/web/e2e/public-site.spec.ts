@@ -2,6 +2,7 @@ import { mkdirSync } from "node:fs";
 import path from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { formHydrated, isHydrated, openForm } from "./helpers";
 
 // Screenshots for visual comparison with docs/ui/screenshots (test-results/ is git-ignored).
 // The references are 1080 px wide, so every page also gets a 1080 px shot.
@@ -756,8 +757,36 @@ test("tracking: an outcome order shows its client wording and the detail per par
   }
 });
 
+test("contact: what is typed and focused before the scripts load is kept", async ({ page }) => {
+  // A slow phone: the scripts wait until the visitor has used the form of the server HTML.
+  let release = () => {};
+  const scripts = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/_next/static/**/*.js*", async (route) => {
+    await scripts;
+    await route.continue();
+  });
+  await page.goto("/fr/contact", { waitUntil: "commit" });
+  const box = page.getByLabel("Je ne suis pas un robot");
+  await fillContact(page);
+  await page.getByLabel("Votre demande").selectOption("claim");
+  await box.focus();
+  expect(await isHydrated(page), "used before React has the form").toBe(false);
+
+  release();
+  await formHydrated(page);
+  await expect(box).toBeFocused();
+  await expect(page.getByLabel("Votre demande")).toHaveValue("claim");
+  await expect(page.getByRole("textbox", { name: "Nom", exact: true })).toHaveValue("Test Client");
+
+  // the form has the values too, not only the page: it sends without typing them again
+  await page.keyboard.press("Space");
+  await expect(box).toBeChecked();
+  await page.getByRole("button", { name: "Envoyer ma demande" }).click();
+  await expect(page.getByText("Votre demande est enregistrée.")).toBeVisible();
+});
+
 test("contact: the captcha keeps the keyboard focus while it checks", async ({ page }) => {
-  await page.goto("/fr/contact");
+  await openForm(page, "/fr/contact"); // a key press before React is attached requests no token (RV-10)
   const box = page.getByLabel("Je ne suis pas un robot");
   await box.focus();
   await page.keyboard.press("Space");

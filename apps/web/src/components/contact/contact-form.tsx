@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { Suspense, useState, type FormEvent } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useTranslations } from "next-intl";
@@ -14,6 +14,7 @@ import { contactFormSchema, type ContactFormValues } from "@/lib/forms/schemas";
 import { useErrorMessage } from "@/lib/forms/use-error-message";
 import { CaptchaAltcha } from "./captcha-altcha";
 import { CaptchaMock } from "./captcha-mock";
+import { TypeFromUrl } from "./type-from-url";
 
 /** The form state's field of a refusal; `type` is a select that cannot be wrong, so it has no place of its own. */
 const FORM_FIELD: Record<ContactField, keyof ContactFormValues | null> = {
@@ -29,9 +30,10 @@ const FORM_FIELD: Record<ContactField, keyof ContactFormValues | null> = {
 
 /**
  * Contact form (FE-06): 5 MB attachment, captcha, then the "ticket opened" confirmation.
- * `requestedType` is the raw ?type= value (read by ContactFormFromUrl); "" means none.
+ * The form of the server HTML is the one React hydrates, so the focus and the text typed
+ * while the scripts load are kept. Only <TypeFromUrl> is under Suspense: a boundary around the form would replace it.
  */
-export function ContactForm({ requestedType }: { requestedType: string }) {
+export function ContactForm() {
   const t = useTranslations("contact");
   const serverErrors = useTranslations("forms.serverErrors");
   const errorText = useTranslations("contact.errors");
@@ -49,12 +51,13 @@ export function ContactForm({ requestedType }: { requestedType: string }) {
     setValue,
     trigger,
     reset,
+    resetField,
     setError,
     formState: { errors, isSubmitting },
   } = useForm<ContactFormValues>({
     resolver: zodResolver(contactFormSchema),
     defaultValues: {
-      type: contactTypeFromQuery(requestedType),
+      type: contactTypeFromQuery(""),
       name: "",
       phone: "",
       email: "",
@@ -156,6 +159,11 @@ export function ContactForm({ requestedType }: { requestedType: string }) {
       }}
       className="flex flex-col gap-4 md:basis-[460px]"
     >
+      <Suspense fallback={null}>
+        <TypeFromUrl
+          onType={(type) => resetField("type", { defaultValue: contactTypeFromQuery(type) })}
+        />
+      </Suspense>
       <Field label={t("form.type")}>
         <Select {...register("type")}>
           <option value="question">{t("form.types.question")}</option>

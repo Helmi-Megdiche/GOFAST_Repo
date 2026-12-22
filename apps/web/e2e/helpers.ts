@@ -63,13 +63,19 @@ export async function openForm(page: Page, url: string) {
   await formHydrated(page);
 }
 
+/** Runs in the browser: React has attached to the first form of `main`. */
+const reactHasForm = () => {
+  const form = document.querySelector("main form");
+  return !!form && Object.keys(form).some((key) => key.startsWith("__reactProps"));
+};
+
 /** Wait for React on the first form of `main`, after a goto or a client-side navigation. */
 export async function formHydrated(page: Page) {
-  await page.waitForFunction(() => {
-    const form = document.querySelector("main form");
-    return !!form && Object.keys(form).some((key) => key.startsWith("__reactProps"));
-  });
+  await page.waitForFunction(reactHasForm);
 }
+
+/** The same check, now: false while the page still shows the bare server HTML. */
+export const isHydrated = (page: Page) => page.evaluate(reactHasForm);
 
 /**
  * Content-Security-Policy-Report-Only violations (GH-162). The browser logs each one to the console
