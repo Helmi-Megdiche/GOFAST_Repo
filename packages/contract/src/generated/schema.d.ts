@@ -423,7 +423,7 @@ export interface paths {
         put?: never;
         /**
          * Approve a draft contract (R104)
-         * @description MER1 (R104, CMD-05). Operations approves a `draft` contract; it becomes `approved` and the company's previous `approved` contract, if any, becomes `ended` in the same transaction. The contract takes effect at approval (provisional, MER1): the versions with an effective date and the contract's price grid (GES-01, R206) come with the price lists, not this route. From then on the company's members may pay on account (`createOrder`, payment `account`). R104 names the head of operations only: Admin cannot approve. DR16 and CC1 to CC4 ask no second person for a contract, so the one who prepared it may approve it (provisional, MER1, to confirm). Idempotent by key (R202). Refusals, with nothing written: 404 when the contract is unknown; 409 STATE_CONFLICT, reason `notDraft` (already approved or ended), or reason `companyClosed` (the company was closed after the draft); 409 KEY_REUSED when the key was used with other content.
+         * @description MER1 (R104, CMD-05). Operations approves a `draft` contract; it becomes `approved` and the company's previous `approved` contract, if any, becomes `ended` in the same transaction. The contract takes effect at approval (provisional, MER1): the versions with an effective date and the contract's price grid (GES-01, R206) come with the price lists, not this route. From then on the company's members may pay on account (`createOrder`, payment `account`). R104 names the head of operations only: Admin cannot approve. DR16 and CC1 to CC4 ask no second person for a contract, so the one who prepared it may approve it, also when the credit ceiling differs from the previous contract (Helmi, 22 Dec 2026). Idempotent by key (R202). Refusals, with nothing written: 404 when the contract is unknown; 409 STATE_CONFLICT, reason `notDraft` (already approved or ended), or reason `companyClosed` (the company was closed after the draft); 409 KEY_REUSED when the key was used with other content.
          */
         post: operations["approveContract"];
         delete?: never;
@@ -3295,7 +3295,7 @@ export interface components {
             cod_cycle: components["schemas"]["CodCycle"];
             cod_offsets_overdue?: components["schemas"]["CodOffsetsOverdue"];
             company_id: components["schemas"]["ResourceId"];
-            /** @description The authorized outstanding amount (PRO-05, R211). Counted tax included (team choice, MER1; the cahier does not say). 0 is allowed. Once the contract is approved it changes by `createSettingChange` and `approveSettingChange` (DR34, CC3), or by a new contract, which operations may still prepare and approve alone (provisional, MER1, to confirm). */
+            /** @description The authorized outstanding amount (PRO-05, R211). Counted tax included (team choice, MER1; the cahier does not say). 0 is allowed. Once the contract is approved it changes by `createSettingChange` and `approveSettingChange` (DR34, CC3), or by a new contract, which one operations person may prepare and approve alone (DR16; Helmi, 22 Dec 2026). */
             credit_limit_millimes: components["schemas"]["Money"];
             /** @description Days after an invoice is issued before it is late (R211). The bound 365 is technical. */
             payment_terms_days: number;
