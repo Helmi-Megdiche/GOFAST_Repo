@@ -106,6 +106,7 @@ const ask: QuoteAsk = {
   departure: address("1 rue A", DEPARTURE),
   arrival: address("2 rue B", ARRIVAL),
   declaredValueMillimes: 48_500,
+  pickupStartAt: "2026-11-05T21:00:00.000Z",
 };
 
 const json = (status: number, data: unknown) =>
@@ -293,6 +294,8 @@ describe("api pricing: quote", () => {
       declared_value_millimes: 48_500,
       departure: { text: "1 rue A", landmark: "", zone_id: DEPARTURE },
       arrival: { text: "2 rue B", landmark: "", zone_id: ARRIVAL },
+      // R207: the pickup slot the customer chose decides the night surcharge.
+      pickup_start_at: "2026-11-05T21:00:00.000Z",
     });
     if (answer.status !== "ok") throw new Error(answer.status);
     expect(answer.quote.id).toBe(quote.id);
@@ -312,6 +315,7 @@ describe("api pricing: quote", () => {
       arrivalZoneId: ARRIVAL,
       arrivalZoneName: "La Marsa",
       declaredValueMillimes: 48_500,
+      pickupStartAt: "2026-11-05T21:00:00.000Z",
       unpricedLines: ["vat", "stamp"],
       taxBasis: null,
     });

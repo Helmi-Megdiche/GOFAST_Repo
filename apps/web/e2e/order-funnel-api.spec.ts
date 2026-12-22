@@ -180,6 +180,12 @@ test("R204_T01: a whole order, every amount from the API, no pin, one catalog re
     sender: { address: { text: "Avenue Habib Bourguiba", zone_id: ZONES.tunis } },
     recipient: { address: { text: "Rue Ibn Khaldoun", zone_id: ZONES.marsa } },
   });
+  // R207: every quote is asked for the pickup slot of the order.
+  const { sender } = orders(api)[0]!.body as { sender: { slot: { start_at: string } } };
+  expect(quotes(api).map((call) => call.body?.pickup_start_at)).toEqual([
+    sender.slot.start_at,
+    sender.slot.start_at,
+  ]);
   expect(api.state.unexpected).toEqual([]);
 });
 
@@ -330,6 +336,10 @@ test("the délégations cannot be read: a message, then a retry", async ({ page 
 for (const [name, answer] of [
   ["404", refused(404, "NOT_FOUND")],
   ["410", refused(410, "QUOTE_EXPIRED")],
+  [
+    "422 quoteChanged on sender.slot",
+    refused(422, "RULE_REFUSED", [{ name: "sender.slot", reason: "quoteChanged" }]),
+  ],
 ] as const) {
   test(`${name} on the order: old and new price, a new click, a new key`, async ({ page }) => {
     const api = await fakeApi(page);

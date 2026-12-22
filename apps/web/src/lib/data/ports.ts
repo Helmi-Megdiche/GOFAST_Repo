@@ -155,6 +155,8 @@ export type QuoteAsk = {
   departure: AddressDraft;
   arrival: AddressDraft;
   declaredValueMillimes: number | null;
+  /** R207: the start of the pickup slot chosen (ISO); it decides the night surcharge. Null: none chosen yet. */
+  pickupStartAt: string | null;
 };
 
 export type ZoneSide = "departure" | "arrival";

@@ -89,6 +89,7 @@ export function apiReadyDraft(at: number): OrderDraft {
       arrivalZoneId: ARRIVAL_ID,
       arrivalZoneName: "La Marsa",
       declaredValueMillimes: draft.parcel.declaredValueMillimes,
+      pickupStartAt: draft.sender.slot!.startUtc,
       unpricedLines: ["vat", "stamp"],
       taxBasis: null,
     },

@@ -78,6 +78,7 @@ function toDraftQuote(data: ApiQuote, ask: QuoteAsk, at: number): DraftQuote {
       arrivalZoneId: data.arrival.zone_id,
       arrivalZoneName: data.arrival.zone_name,
       declaredValueMillimes: ask.declaredValueMillimes,
+      pickupStartAt: ask.pickupStartAt,
       unpricedLines,
       taxBasis: data.tax_basis,
     },
@@ -184,6 +185,7 @@ export function createApiPricing(client: ReturnType<typeof createApiClient>): Pr
             declared_value_millimes: ask.declaredValueMillimes,
             departure: addressInput(ask.departure),
             arrival: addressInput(ask.arrival),
+            ...(ask.pickupStartAt ? { pickup_start_at: ask.pickupStartAt } : {}),
           },
         });
         if (response.ok && data) return { status: "ok", quote: toDraftQuote(data, ask, at) };

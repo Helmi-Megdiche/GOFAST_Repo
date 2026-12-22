@@ -24,6 +24,7 @@ describe("mapOrderFailure: ErrorBody to the existing UI errors", () => {
     ],
     [404, "NOT_FOUND", [], "quoteExpired"],
     [422, "RULE_REFUSED", [{ name: "quote_id", reason: "quoteChanged" }], "quoteExpired"],
+    [422, "RULE_REFUSED", [{ name: "sender.slot", reason: "quoteChanged" }], "quoteExpired"],
     [422, "RULE_REFUSED", [{ name: "sender.address", reason: "addressMismatch" }], "quoteExpired"],
     [422, "RULE_REFUSED", [{ name: "fragile", reason: "priceUnavailable" }], "quoteExpired"],
     [

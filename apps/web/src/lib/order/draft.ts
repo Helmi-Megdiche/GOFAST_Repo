@@ -56,6 +56,8 @@ export type ApiQuoteInfo = {
   arrivalZoneId: string;
   arrivalZoneName: string;
   declaredValueMillimes: number | null;
+  /** R207: the pickup slot start the night surcharge was decided for. Absent from a draft saved before it: priced again. */
+  pickupStartAt?: string | null;
   /** Lines the API gives no amount for (vat, stamp): absent from `lines`, never 0. */
   unpricedLines: PriceLine[];
   taxBasis: "ttc" | "ht" | null;
@@ -234,6 +236,7 @@ const quoteShape = z
         arrivalZoneId: z.string(),
         arrivalZoneName: z.string(),
         declaredValueMillimes: millimes.nullable(),
+        pickupStartAt: z.string().nullable().optional(),
         unpricedLines: z.array(z.enum(PRICE_LINES)),
         taxBasis: z.enum(["ttc", "ht"]).nullable(),
       })

@@ -161,6 +161,7 @@ export function quoteAskOf(draft: OrderDraft, service = draft.service.code): Quo
     departure: draft.sender.address,
     arrival: draft.recipient.address,
     declaredValueMillimes: draft.parcel.declaredValueMillimes ?? null,
+    pickupStartAt: draft.sender.slot?.startUtc ?? null,
   };
 }
 
@@ -175,7 +176,9 @@ export function quoteMatches(draft: OrderDraft): boolean {
     !api ||
     (api.departureZoneId === draft.sender.address.zoneId &&
       api.arrivalZoneId === draft.recipient.address.zoneId &&
-      api.declaredValueMillimes === (draft.parcel.declaredValueMillimes ?? null))
+      api.declaredValueMillimes === (draft.parcel.declaredValueMillimes ?? null) &&
+      // R207: the night was decided for this pickup slot.
+      (api.pickupStartAt ?? null) === (draft.sender.slot?.startUtc ?? null))
   );
 }
 

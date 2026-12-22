@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useMemoryStorage } from "../storage";
 import { loadDraft, saveDraft } from "./draft";
+import { exampleAvailableSlots } from "./example-data";
 import { priceInputOf, quoteAskOf, quoteMatches, redirectFor, withNewQuote } from "./steps";
 import { buildOrderRequest } from "./request";
 import { apiReadyDraft, ARRIVAL_ID, DEPARTURE_ID, readyDraft } from "./test-draft";
@@ -43,6 +44,15 @@ describe("an API quote in the draft (GH-158)", () => {
     expect(quoteMatches(moved)).toBe(false);
     const declared = { ...draft, parcel: { ...draft.parcel, declaredValueMillimes: 1_000 } };
     expect(quoteMatches(declared)).toBe(false);
+  });
+
+  it("R207: another pickup slot is a new price, asked with its start", () => {
+    const draft = apiDraft();
+    expect(quoteAskOf(draft)?.pickupStartAt).toBe(draft.sender.slot!.startUtc);
+    const later = exampleAvailableSlots(T0)[1]!;
+    const moved = { ...draft, sender: { ...draft.sender, slot: later } };
+    expect(quoteAskOf(moved)?.pickupStartAt).toBe(later.startUtc);
+    expect(quoteMatches(moved)).toBe(false);
   });
 
   it("no longer matches after another delivery délégation (RV-38)", () => {
