@@ -135,6 +135,9 @@ export const pricingSettings = core.table("pricing_settings", {
   /** ADM3 (0086, SUI-01): the delivery promise, hours after the pickup (Express) and days to the Tunis midnight (Standard). Admin-editable. */
   promiseExpressHours: integer("promise_express_hours").notNull().default(12),
   promiseStandardDays: integer("promise_standard_days").notNull().default(1),
+  /** BOR4 (0093, R210, PROVISIONAL): an order still `received` this many minutes after it was made alerts the agents. Express is sooner. */
+  confirmAlertExpressMinutes: integer("confirm_alert_express_minutes").notNull().default(15),
+  confirmAlertStandardMinutes: integer("confirm_alert_standard_minutes").notNull().default(60),
 });
 
 /** A public quote: no owner, a keyed hash of each address and no address text. */

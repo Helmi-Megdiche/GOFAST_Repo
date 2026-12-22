@@ -1172,6 +1172,8 @@ const ORDER_WRITER: Record<string, Rights> = {
   "core.pricing_settings": {
     c: {
       SELECT: [
+        "confirm_alert_express_minutes", // BOR4 (0093): the delays of core.run_confirmation_alerts
+        "confirm_alert_standard_minutes",
         "driver_presence_seconds",
         "mission_offer_seconds",
         "mission_refusals_alert",
@@ -1249,6 +1251,8 @@ const CLAIM_WRITER: Record<string, Rights> = {
 // invoice tables (it can neither update nor delete an invoice, the guard trigger refuses it too).
 const SETTING_COLUMNS = [
   "auto_confirm_max_millimes",
+  "confirm_alert_express_minutes", // BOR4 (0093)
+  "confirm_alert_standard_minutes",
   "cash_ceiling_b2b_millimes",
   "cash_ceiling_b2c_millimes",
   "cash_handover_cutoff_hour",

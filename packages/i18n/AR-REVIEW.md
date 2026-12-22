@@ -1753,6 +1753,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.shell.alerts.kind.cashGap` | فارق في الصندوق يجب التحقق منه | Écart de caisse à vérifier | [ ] |
 | `backoffice.shell.alerts.kind.cashNotRemitted` | لم يتم تسليم مبلغ نقدي | Des espèces n'ont pas été reversées | [ ] |
 | `backoffice.shell.alerts.kind.ceilingWarn` | أحد السائقين يقترب من سقف النقد | Un livreur approche de son plafond d'espèces | [ ] |
+| `backoffice.shell.alerts.kind.confirmationWaiting` | الطلب <n></n>: في انتظار التأكيد منذ وقت طويل | Commande <n></n> : en attente de confirmation depuis trop longtemps | [ ] |
 | `backoffice.shell.alerts.kind.driverAlertsRepeated` | أحد السائقين يطلق تنبيهات متكررة | Un livreur déclenche des alertes à répétition | [ ] |
 | `backoffice.shell.alerts.kind.missionRefusals` | الطلب <n></n>: تم رفضه عدة مرات، يجب إعادة تعيينه | Commande <n></n> : refusée plusieurs fois, à réaffecter | [ ] |
 | `backoffice.shell.alerts.kind.proofCodeRepeated` | الطلب <n></n>: تم إدخال رمز التسليم عدة مرات | Commande <n></n> : code de remise saisi plusieurs fois | [ ] |

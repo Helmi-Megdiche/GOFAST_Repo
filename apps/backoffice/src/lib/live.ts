@@ -37,6 +37,7 @@ export const ALERT_KINDS: readonly StaffAlertKind[] = [
   "driverAlertsRepeated",
   "ttnDown",
   "ttnRejected",
+  "confirmationWaiting",
 ];
 
 /** The close code of an ended session: sign in again, never retry with the same session. */
