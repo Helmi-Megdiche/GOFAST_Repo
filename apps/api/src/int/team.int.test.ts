@@ -580,6 +580,8 @@ describe("PRO-01 EX12 the team", () => {
       user.id,
       `${byEmail}@example.test`,
     ]);
+    // #213: only a proved e-mail is found by a Google sign-in (a second statement: the trigger drops the proof of a changed e-mail)
+    await q("update core.accounts set email_verified_at = now() where id = $1", [user.id]);
     for (const who of [user, bySub])
       expect((await call("DELETE", `/v1/me/team/${who.id}`, admin.cookie)).statusCode).toBe(204);
 

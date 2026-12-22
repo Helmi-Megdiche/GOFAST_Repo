@@ -364,7 +364,9 @@ export interface AddressBookPort {
 }
 
 /** GH-20 (20-d): the profile screens (C09). `phoneVerified` is `me.phone_verified` on the api (RV-28). */
-export type PortProfile = Profile & { phoneVerified: boolean };
+export type PortProfile = Profile & { phoneVerified: boolean; emailVerified: boolean };
+/** ESP-01: "emailTaken" (R101) is said only after the right code. */
+export type EmailConfirmResult = AuthVerifyResult | { status: "emailTaken" };
 /**
  * Why the closing is refused (R105). The api says it when the closing is confirmed. `lastAdmin` (MER6): the only admin of a company
  * that still has members.
@@ -402,6 +404,10 @@ export interface ProfilePort {
   /** Throws NetworkError, AuthRequiredError or ServerError. */
   get(session: Session): Promise<PortProfile>;
   updateName(session: Session, name: string): Promise<ProfileWrite | { status: "invalidName" }>;
+  /** ESP-01: a code to the address to add. 401 throws AuthRequiredError. */
+  sendEmailCode(session: Session, email: string): Promise<AuthSendResult>;
+  /** ESP-01: the right code stores the address, verified. 401 throws AuthRequiredError. */
+  confirmEmail(session: Session, email: string, code: string): Promise<EmailConfirmResult>;
   /** All three flags together: the caller builds them from the latest wanted state. */
   setNotifications(session: Session, prefs: NotificationPrefs): Promise<ProfileWrite>;
   /** R902 / RV-17: the language of the person, not of the company. */

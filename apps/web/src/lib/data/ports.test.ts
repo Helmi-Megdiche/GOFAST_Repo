@@ -58,9 +58,11 @@ describe("profilePort and the account flag (20-d)", () => {
 
   it("the api adapter offers nothing it has no route for; the mock offers everything", () => {
     const api = profilePort("auth,orders,pricing,account");
-    for (const flag of [api.emailAvailable, api.googleAvailable, api.invoicesAvailable]) {
+    for (const flag of [api.googleAvailable, api.invoicesAvailable]) {
       expect(flag).toBe(false);
     }
+    // ESP-01 (CLX3): the e-mail has its routes (/v1/me/email-checks, PUT /v1/me/email).
+    expect(api.emailAvailable).toBe(true);
     // ESP-06 (GH-33): the claims are on the API (/v1/tickets); the invoices stay hidden.
     expect(api.claimsAvailable).toBe(true);
     // 20-e: the address book is on the API (8 routes under /v1/me). GH-160: DELETE /v1/me closes the account.

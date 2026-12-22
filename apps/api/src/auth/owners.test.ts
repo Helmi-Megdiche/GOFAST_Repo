@@ -10,7 +10,15 @@ const OPERATION_IDS = [...loadOperations().keys()];
 describe("AuthOwners: deny by default (PR 4a)", () => {
   it("allows only the caller's own profile and session", async () => {
     const owners = new AuthOwners();
-    for (const id of ["getMe", "updateMe", "deleteSession", "closeMe", "getMyBalance"])
+    for (const id of [
+      "getMe",
+      "updateMe",
+      "deleteSession",
+      "closeMe",
+      "getMyBalance",
+      "createMyEmailCheck",
+      "setMyEmail",
+    ])
       expect(await owners.allows(actor, op(id))).toBe(true);
   });
 
@@ -138,7 +146,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
     },
   );
 
-  it("allows exactly these 163 of the operations of the contract, whatever the contract grows to", async () => {
+  it("allows exactly these 165 of the operations of the contract, whatever the contract grows to", async () => {
     const owners = new AuthOwners();
     const allowed: string[] = [];
     for (const id of OPERATION_IDS) if (await owners.allows(actor, op(id))) allowed.push(id);
@@ -165,6 +173,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "createDriverSession",
       "createMissionEvent",
       "createMissionPhoto",
+      "createMyEmailCheck",
       "createOrder",
       "createOrderImport",
       "createParcelProof",
@@ -288,6 +297,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "retryParcel",
       "returnParcel",
       "setDriverDuty",
+      "setMyEmail",
       "suspendCustomerRecord",
       "transferCodPayout",
       "unassignMission",

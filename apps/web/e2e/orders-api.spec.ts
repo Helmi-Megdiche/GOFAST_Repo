@@ -31,6 +31,7 @@ const me = {
   role: null,
   contract: null,
   phone_verified: true,
+  email_verified: false,
   name: "Nour H.",
   phone: "+21655123456",
   email: null,

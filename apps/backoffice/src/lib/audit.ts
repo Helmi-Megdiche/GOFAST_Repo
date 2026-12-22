@@ -21,6 +21,8 @@ const ACTIONS = [
   "account.claimLight",
   "account.closed",
   "account.createLight",
+  "account.email.released",
+  "account.email.verified",
   "account.google.claimed",
   "account.google.created",
   "account.google.joined",

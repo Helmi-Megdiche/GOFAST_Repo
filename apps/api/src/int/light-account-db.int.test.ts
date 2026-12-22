@@ -293,6 +293,8 @@ describe("GH-212 R101 core.claim_light_account_google (Google sign-up with the p
     await full(holder);
     const taken = `held${n}@example.test`;
     await q(`update core.accounts set email = $2 where phone_e164 = $1`, [holder, taken]);
+    // #213: only a proved e-mail is held; a typed one is released to the Google identity
+    await q(`update core.accounts set email_verified_at = now() where phone_e164 = $1`, [holder]);
     const p = phone();
     const id = await lightFor(p);
     await expectDbError(claimG(p, taken, `sub5-${n}`), /unique|duplicate/i);

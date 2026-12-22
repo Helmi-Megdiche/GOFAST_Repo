@@ -176,6 +176,7 @@ const ME: components["schemas"]["Me"] = {
   role: null,
   contract: null,
   phone_verified: true,
+  email_verified: false,
   name: "Nour Hamdi",
   phone: "+21655123456",
   email: null,
