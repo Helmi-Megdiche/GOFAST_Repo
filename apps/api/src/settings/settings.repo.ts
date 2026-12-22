@@ -78,11 +78,13 @@ const columns = sql`c.id, c.setting, r.unit, c.contract_id, k.company_id, co.leg
       or exists (select 1 from gestion.setting_changes o where o.setting = c.setting and o.contract_id is not distinct from c.contract_id
                   and o.status = 'approved' and o.approved_at > c.requested_at)
       or (c.contract_id is not null and k.status is distinct from 'approved')), false) as outdated,
-  c.requested_by, c.requested_at, c.approved_by, c.approved_at,
+  c.requested_by, rq.full_name as requested_by_name, c.requested_at, c.approved_by, ap.full_name as approved_by_name, c.approved_at,
   to_char(c.requested_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as requested_cursor`;
 const FROM = sql`gestion.setting_changes c cross join lateral gestion.setting_rule(c.setting) r cross join core.pricing_settings s
-  left join core.contracts k on k.id = c.contract_id left join core.companies co on co.id = k.company_id`;
+  left join core.contracts k on k.id = c.contract_id left join core.companies co on co.id = k.company_id
+  left join core.accounts rq on rq.id = c.requested_by left join core.accounts ap on ap.id = c.approved_by`;
 
+// The names are those of the accounts today. Who reads a change (management, admin) reads every account (RLS of 0001).
 const change = (r: Raw): SettingChangeOut => ({
   id: r.id as string,
   setting: r.setting as SettingChangeOut["setting"],
@@ -95,8 +97,10 @@ const change = (r: Raw): SettingChangeOut => ({
   status: r.status as SettingChangeOut["status"],
   outdated: r.outdated as boolean,
   requested_by: r.requested_by as string,
+  requested_by_name: (r.requested_by_name as string | null) ?? null,
   requested_at: iso(r.requested_at)!,
   approved_by: (r.approved_by as string | null) ?? null,
+  approved_by_name: (r.approved_by_name as string | null) ?? null,
   approved_at: iso(r.approved_at),
 });
 

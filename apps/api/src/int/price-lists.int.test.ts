@@ -416,6 +416,34 @@ describe("CC4 T54 DR15 DR17: preparing and approving a grid", () => {
     ]);
   });
 
+  it("CC4 DR15: every role that reads the grids reads who prepared and who approved; the first general grid names nobody", async () => {
+    const author = await person("operations");
+    const approver = await person("management");
+    await q("update core.accounts set full_name = 'Auteur Test' where id = $1", [author.id]);
+    await q("update core.accounts set full_name = 'Direction Test' where id = $1", [approver.id]);
+    // a later day: it prices nothing, so the other tests keep their general grid
+    const made = await draft(8000, { effective_on: "2099-01-01" }, author);
+    expect(made).toMatchObject({ created_by_name: "Auteur Test", approved_by_name: null });
+    const done = await approve(made.id as string, approver);
+    expect(done.body).toMatchObject({
+      created_by_name: "Auteur Test",
+      approved_by_name: "Direction Test",
+    });
+    const accountant = await person("accountant");
+    for (const who of [mgmt, ops, accountant, admin]) {
+      const res = await call("GET", "/v1/price-lists?scope=general&limit=100", { who });
+      const items = res.body.items as Json[];
+      expect(
+        items.find((l) => l.id === made.id),
+        who.id,
+      ).toMatchObject({ created_by_name: "Auteur Test", approved_by_name: "Direction Test" });
+      expect(items.find((l) => l.created_by === null)).toMatchObject({
+        created_by_name: null,
+        approved_by_name: null,
+      });
+    }
+  });
+
   it("DR15: admin prepares too; the refusals write nothing", async () => {
     expect((await draft(1, {}, admin)).created_by).toBe(admin.id);
     const count = async () =>
