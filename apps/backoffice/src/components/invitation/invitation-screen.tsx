@@ -26,10 +26,13 @@ export function InvitationScreen() {
   const [view, setView] = useState<View>({ kind: "loading" });
   const [round, setRound] = useState(0);
   const focus = useRef<HTMLDivElement>(null);
+  // The skip link replaces the token in the address: a retry still needs it.
+  const lastToken = useRef<string | null>(null);
 
   useEffect(() => {
     let live = true;
-    const token = tokenFromHash(window.location.hash);
+    const token = tokenFromHash(window.location.hash) ?? lastToken.current;
+    lastToken.current = token;
     const open = token
       ? openInvitation(client, token)
       : Promise.resolve({ answer: { status: 404, headers: new Headers(), body: null } });

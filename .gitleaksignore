@@ -17,3 +17,5 @@ f3e33bcb842c2e68cb4238d79a500e54fbb894df:.github/scripts/changes.test.sh:generic
 # GH-38 SUI-02: fake recipient-link tokens of the mock fixture and its e2e (22 base64url characters, the mock layer only, never on a server). Not secrets.
 b6f7409751de755aca0ff9b8e80f5f096a7adfcf:apps/web/src/lib/data/fixtures/tracking.ts:generic-api-key:8
 b6f7409751de755aca0ff9b8e80f5f096a7adfcf:apps/web/e2e/recipient-link.spec.ts:generic-api-key:5
+# ADM7 #425: fake staff-invitation token of the back-office e2e ("tok_" and the alphabet in order), against a fake /v1, never on a server. Not a secret.
+1bded59cc41338f16ac35182223b80d5cd30976e:apps/backoffice/e2e/invitation.spec.ts:generic-api-key:6

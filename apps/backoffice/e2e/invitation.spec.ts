@@ -116,6 +116,19 @@ test("T60: the skip link keeps the form and what was typed", async ({ page }) =>
   expect(api.calls.filter((c) => c.path.endsWith("/open"))).toHaveLength(1);
 });
 
+test("T60: a retry after the skip link still opens the invitation", async ({ page }) => {
+  const options: { open?: Reply } = { open: { status: 500 } };
+  await open(page, options);
+  const retry = page.getByRole("button", { name: "Réessayer" });
+  await expect(retry).toBeVisible();
+  await page.getByRole("link", { name: "Aller au contenu" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/#main$/);
+  options.open = undefined;
+  await retry.click();
+  await expect(page.getByText("Bonjour Omar L.")).toBeVisible();
+});
+
 test("T60: a short password and a wrong code are said on their field", async ({ page }) => {
   await open(page, {
     accept: [refused("password", "passwordTooShort"), refused("code", "invalid")],

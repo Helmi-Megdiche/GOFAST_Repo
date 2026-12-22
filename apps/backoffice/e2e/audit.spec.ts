@@ -188,6 +188,26 @@ test("DR35: a date can be typed key by key", async ({ page }) => {
   expect(api.calls.every((c) => !/from=(0|&|$)/.test(c.search))).toBe(true);
 });
 
+test("DR35: going back after typing a date is not undone when the field is left", async ({
+  page,
+}) => {
+  await open(page, "admin");
+  await expect(rows(page)).toHaveCount(4);
+  const from = page.getByLabel("Du", { exact: true });
+  const before = await from.inputValue();
+  // Typing replaces the address, so Back needs a step before it.
+  await page.getByRole("combobox", { name: "Type" }).selectOption("paymentCanceled");
+  await expect(page).toHaveURL(/type=paymentCanceled/);
+  await from.fill("2026-11-15");
+  await expect(page).toHaveURL(/du=2026-11-15/);
+  await page.goBack();
+  await expect(page).not.toHaveURL(/du=2026-11-15/);
+  await expect(from).toBeFocused();
+  await from.blur();
+  await expect(from).toHaveValue(before);
+  await expect(page).not.toHaveURL(/du=2026-11-15/);
+});
+
 test("R901: settings, claims and older actions show words and amounts, not codes", async ({
   page,
 }) => {

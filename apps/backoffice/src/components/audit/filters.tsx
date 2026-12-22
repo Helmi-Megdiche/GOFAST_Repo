@@ -110,8 +110,15 @@ function DateInput({
   const [seen, setSeen] = useState(value);
   const [focused, setFocused] = useState(false);
   const [typed, setTyped] = useState(false);
+  const [sent, setSent] = useState<string | null>(null);
+  const commit = (day: string) => {
+    setSent(day);
+    onCommit(day);
+  };
   if (value !== seen) {
     setSeen(value);
+    // Not the day sent from here: Back changed the address, and what was typed before no longer counts.
+    if (value !== sent) setTyped(false);
     if (!focused) setDraft(value);
   }
   return (
@@ -123,14 +130,14 @@ function DateInput({
       onChange={(e) => {
         setDraft(e.target.value);
         setTyped(true);
-        if (e.target.value >= FIRST_DAY) onCommit(e.target.value);
+        if (e.target.value >= FIRST_DAY) commit(e.target.value);
       }}
       onBlur={() => {
         setFocused(false);
         setTyped(false);
         // Not typed: the address changed under the focus (Back), and it wins.
         if (!typed) setDraft(value);
-        else if (draft !== value) onCommit(draft);
+        else if (draft !== value) commit(draft);
       }}
     />
   );
