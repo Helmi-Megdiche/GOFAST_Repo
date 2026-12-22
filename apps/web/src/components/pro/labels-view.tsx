@@ -193,7 +193,6 @@ export function LabelsView() {
               <Ltr>{t("formatValue")}</Ltr>
             </p>
             <div ref={printer} className="self-start">
-              {" "}
               <Button
                 disabled={count === 0}
                 aria-disabled={busy || undefined}

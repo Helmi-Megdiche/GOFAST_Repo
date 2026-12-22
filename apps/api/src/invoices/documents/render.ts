@@ -1,7 +1,7 @@
 import PDFDocument from "pdfkit";
 import QRCode from "qrcode";
 import { PRINT_COLORS } from "@fastgo/ui/print-colors";
-import { canvas, FONTS, open, type Box, type Style } from "../../pdf/canvas.ts";
+import { canvas, open, type Box, type Style } from "../../pdf/canvas.ts";
 import type { DocumentModel, Field } from "./model.ts";
 
 // INV7 (ESP-05): a document model as an A4 PDF, after the C05 and A20 mockups. Arabic mirrors the page (pdf/canvas.ts).
@@ -22,7 +22,8 @@ export function render(model: DocumentModel): Promise<Buffer> {
   const doc = new PDFDocument({
     size: "A4",
     margin: 0,
-    font: FONTS.latin,
+    // No default font: pdfkit would parse it again at every `font("latin")`, so a long address would hold every other request.
+    font: "",
     lang: model.lang,
     displayTitle: true,
     info: {
