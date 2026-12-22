@@ -256,6 +256,12 @@ PickupPointId:
   schema:
     type: string
     format: uuid
+SurchargeCode:
+  name: code
+  in: path
+  required: true
+  description: A surcharge.
+  schema: { $ref: "schemas/surcharge.yaml#/SurchargeCode" }
 ZoneId:
   name: id
   in: path

@@ -24,10 +24,28 @@ SettingName:
     pickup) and `promise_standard_days` (the midnight in Africa/Tunis that many days after the day of the pickup). VAT and stamp are not in the
     list: they wait for the accountant's written answer (reponses-gofast.md). The
     accounting rights of DR34 come with the staff accounts (ADM5), and the cancel, second-attempt and return fees are not in the list either.
+SurchargeSettingName:
+  type: string
+  enum:
+    - night_surcharge_millimes
+    - night_ceiling_millimes
+    - night_start_hour
+    - night_end_hour
+    - rain_surcharge_millimes
+    - rain_ceiling_millimes
+    - demand_surcharge_millimes
+    - demand_ceiling_millimes
+  description: >-
+    ADM4 (CMD-04, R207). The amount and the ceiling of each surcharge, and the night hours in Africa/Tunis. The values in force are in
+    `listSurcharges`, not in `listSettings`. Technical bounds: 1 to 100000000 millimes, hours 0 to 23. Null until GOFAST gives them; once set, a value is never null again (switch the surcharge off
+    instead, `updateSurcharge`).
 SettingChangeName:
-  description: What a change is about. A setting of the platform, or `credit_limit_millimes`, the credit ceiling of one merchant contract (R211).
+  description: >-
+    What a change is about. A setting of the platform, a value of a surcharge, or `credit_limit_millimes`, the credit ceiling of one merchant
+    contract (R211).
   anyOf:
     - { $ref: "#/SettingName" }
+    - { $ref: "#/SurchargeSettingName" }
     - { type: string, enum: [credit_limit_millimes] }
 SettingUnit:
   type: string

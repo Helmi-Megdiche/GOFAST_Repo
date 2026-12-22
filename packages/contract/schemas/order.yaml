@@ -282,6 +282,11 @@ OrderEditResult:
       description: Every line of the new price (R204).
       type: array
       items: { $ref: "quote.yaml#/PriceLine" }
+    surcharges:
+      description: >-
+        R207 (ADM4). Name, amount and ceiling of each surcharge in the `surcharge` line after the change, shown before the change is confirmed. Optional
+        until the API sends it (ADM4 code); a reader takes a missing one as empty.
+      $ref: "surcharge.yaml#/AppliedSurcharges"
     address_unconfirmed:
       description: As on the order, after the change (R201).
       type: boolean

@@ -323,6 +323,10 @@ paths:
     $ref: paths/price-lists.yaml
   /v1/price-lists/{id}/approve:
     $ref: paths/price-list-approve.yaml
+  /v1/surcharges:
+    $ref: paths/surcharges.yaml
+  /v1/surcharges/{code}:
+    $ref: paths/surcharge.yaml
   /v1/settings:
     $ref: paths/settings.yaml
   /v1/setting-changes:
