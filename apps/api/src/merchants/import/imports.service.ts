@@ -9,6 +9,7 @@ import type { Actor } from "../../http/session.ts";
 import type { OrderCreate, OrdersService } from "../../orders/orders.service.ts";
 import { PROVISIONAL } from "../../provisional.ts";
 import type { PricingService } from "../../pricing/pricing.service.ts";
+import { balanceOf, type CreditFacts } from "../credit.service.ts";
 import { parseCsv } from "./csv.ts";
 import { columnsOf, type LineValue, readLine, zoneIndex } from "./lines.ts";
 import { type Row, SheetError } from "./sheet.ts";
@@ -24,10 +25,11 @@ export type Sender = {
   /** The account's phone, null while it is not verified. */
   phone: string | null;
   companyName: string;
-  approvedContract: boolean;
 };
 export type ImportsPort = {
   sender(actor: Actor): Promise<Sender | null>;
+  /** R211: the facts of `core.credit_balance` for the merchant's own company; null when it has none to read. */
+  credit(actor: Actor, at: Date): Promise<CreditFacts | null>;
   record(
     actor: Actor,
     report: { id: string; fileName: string; dryRun: boolean; at: Date; lines: ImportLineOut[] },
@@ -189,8 +191,16 @@ export class OrderImportsService {
       ).length > 0
     )
       refused.push({ name: "pickup_start_at", reason: "slotInvalid" });
-    if (fields.payment_mode === "account" && !sender.approvedContract)
-      refused.push({ name: "payment_mode", reason: "contractRequired" });
+    // R104, R211: the balance is read once; what is left of the limit is counted down line by line below.
+    let available: number | null = null;
+    if (fields.payment_mode === "account") {
+      const facts = await this.d.port.credit(actor, at);
+      const balance = facts && balanceOf(actor.accountId, facts);
+      available = balance?.available_millimes ?? null;
+      if (available === null) refused.push({ name: "payment_mode", reason: "contractRequired" });
+      else if (balance!.overdue_invoices > 0)
+        refused.push({ name: "payment_mode", reason: "invoiceOverdue" });
+    }
     if (!sender.phone) refused.push({ name: "account", reason: "phoneNotVerified" });
     if (refused.length > 0) throw new ApiError("RULE_REFUSED", refused);
 
@@ -202,6 +212,8 @@ export class OrderImportsService {
 
     // Every line is checked and priced first: nothing is created before the total is compared.
     const lines: Line[] = [];
+    // The prices of the valid lines so far (an order already created is in the balance read above, not here).
+    let counted = 0;
     for (const row of rows) {
       if (row.line === 1) continue;
       const out: ImportLineOut = {
@@ -227,6 +239,14 @@ export class OrderImportsService {
       try {
         const body = await this.price(value, fields, sender, slot, landmark);
         await this.d.orders.check(actor, body);
+        // R211: a line that would pass what is left is refused; a later, cheaper line may still fit.
+        if (available !== null && counted + body.accepted_total_millimes > available) {
+          lines.push({
+            out: { ...out, errors: [{ name: "order", reason: "creditLimitExceeded" }] },
+          });
+          continue;
+        }
+        counted += body.accepted_total_millimes;
         lines.push({
           out: { ...out, status: "valid", price_millimes: body.accepted_total_millimes },
           body,

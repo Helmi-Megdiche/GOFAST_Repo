@@ -107,7 +107,7 @@ function build(
     findByScope: vi.fn(async () => null),
     readQuote: vi.fn(async () => (opts.q === undefined ? quote() : opts.q)),
     returnBalance: vi.fn(async () => opts.returnBalance ?? 0),
-    hasApprovedContract: vi.fn(async () => opts.contract ?? false),
+    accountCreditRefusal: vi.fn(async () => (opts.contract ? null : ("contractRequired" as const))),
     readAccount: vi.fn(async () =>
       opts.account === undefined
         ? { status: "active", phone: "+21620000001", phoneVerified: false, role: "individual" }
@@ -1319,7 +1319,12 @@ describe("GH-182 R605: a return balance refuses a cash order before the proof is
     };
     const t = build({ account: merchantRow, contract: true });
     await t.service.create(m, withProof({ payment_mode: "account" }), { scope: null });
-    expect(t.port.hasApprovedContract).toHaveBeenCalledWith(m, "co");
+    expect(t.port.accountCreditRefusal).toHaveBeenCalledWith(
+      m,
+      "co",
+      expect.any(Number),
+      expect.any(Date),
+    );
     expect(t.inserted).toHaveLength(1);
     const none = build({ account: merchantRow, contract: false });
     const e = await reasonOf(
@@ -1330,13 +1335,33 @@ describe("GH-182 R605: a return balance refuses a cash order before the proof is
     expect(none.inserted).toEqual([]);
   });
 
+  it("T41 R211: a late invoice or a passed limit is refused with its reason before the proof is spent", async () => {
+    const m: Actor = { accountId: "co", userId: "acc", role: "merchant" };
+    const merchantRow = {
+      status: "active",
+      phone: "+21620000001",
+      phoneVerified: true,
+      role: "merchant",
+    };
+    for (const reason of ["invoiceOverdue", "creditLimitExceeded"] as const) {
+      const t = build({ account: merchantRow, contract: true });
+      vi.mocked(t.port.accountCreditRefusal).mockResolvedValue(reason);
+      const e = await reasonOf(
+        t.service.create(m, withProof({ payment_mode: "account" }), { scope: null }),
+      );
+      expect(e.fields).toEqual([{ name: "payment_mode", reason }]);
+      expect(t.consume).not.toHaveBeenCalled();
+      expect(t.inserted).toEqual([]);
+    }
+  });
+
   it("R104: a private customer never pays on account, even if the contract question would say yes; the question is not asked", async () => {
     const t = build({ contract: true });
     const e = await reasonOf(
       t.service.create(actor, withProof({ payment_mode: "account" }), { scope: null }),
     );
     expect(e.fields).toEqual([{ name: "payment_mode", reason: "contractRequired" }]);
-    expect(t.port.hasApprovedContract).not.toHaveBeenCalled();
+    expect(t.port.accountCreditRefusal).not.toHaveBeenCalled();
   });
 
   it("a merchant member is never refused for a return balance, and the insert does not read it (R605 names the private customer)", async () => {
