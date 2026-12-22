@@ -10,11 +10,28 @@
 # Per file the FIRST matching rule applies; the result is the OR over all files. An empty list (a push to main, or a
 # diff that could not be read) means everything is true. Plain bash, no dependencies: .github/scripts/changes.test.sh
 # tests every rule, and every pattern of a list, with a broken copy that must fail (the `# MUT-` markers below).
+# A fifth line, `high=<true|false>`, is the risk tier from the file paths: true as soon as one file is high, and for an
+# unknown path, a quoted path or an empty list. It is information for the reviewer, not a required check: no job depends
+# on it. A back-office screen goes on the low list only when it shows no money and no personal data. Editing the list is
+# itself high (this script is under .github).
 # RV-26: the diff must list a rename as both paths (git diff --no-renames, see ci.yml); a path git quotes (spaces,
 # non-ASCII) starts with a double quote and runs everything; and a file a test reads is never a "skip" file.
 set -uo pipefail
 
-code=false; api=false; web=false; smoke=false; seen=0
+code=false; api=false; web=false; smoke=false; high=false; seen=0
+
+# The tier of a test file "$f": editing or deleting one is high. "Exists on the base" needs BASE_SHA (set by ci.yml).
+tier_test() {
+  # No usable base: a test cannot be called new, so fail closed.
+  git cat-file -e "${BASE_SHA:-}^{commit}" 2> /dev/null || { high=true; return; } # MUT-tier-nobase
+  git cat-file -e "$BASE_SHA:$f" 2> /dev/null && { high=true; return; } # MUT-tier-oldtest
+  case "$f" in # new test
+    apps/web/e2e/* | apps/web/*.test.* | apps/web/*.spec.*) ;; # MUT-tier-newweb
+    apps/backoffice/e2e/* | apps/backoffice/*.test.* | apps/backoffice/*.spec.*) ;; # MUT-tier-newbackoffice
+    *) high=true ;; # MUT-tier-newother
+  esac
+}
+
 while IFS= read -r f || [ -n "$f" ]; do
   [ -n "$f" ] || continue
   seen=1
@@ -58,7 +75,34 @@ while IFS= read -r f || [ -n "$f" ]; do
     .github/*) code=true; api=true; web=true; smoke=true ;; # MUT-github
     *) code=true; web=true ;; # MUT-other
   esac
+  case "$f" in # risk tier: first match wins
+    \"*) high=true ;; # MUT-tier-quoted
+    # Tests, before the low list.
+    *.test.* | *.spec.* | */e2e/* | */test/* | */tests/*) tier_test ;; # MUT-tier-tests
+    # Low list: nothing set.
+    docs/spec/recette.md) ;; # MUT-tier-recette
+    # The other specs are binding rules.
+    docs/spec/*) high=true ;; # MUT-tier-spec
+    docs/*) ;; # MUT-tier-docs
+    README.md) ;; # MUT-tier-readme
+    packages/i18n/AR-REVIEW.md) ;; # MUT-tier-arreview
+    packages/i18n/src/messages/fr.json) ;; # MUT-tier-fr
+    packages/i18n/src/messages/ar.json) ;; # MUT-tier-ar
+    packages/i18n/src/messages/en.json) ;; # MUT-tier-en
+    packages/ui/src/icons/*) ;; # MUT-tier-icons
+    packages/ui/src/styles/*) ;; # MUT-tier-styles
+    apps/web/src/app/\[locale\]/\(site\)/aide/*) ;; # MUT-tier-aide
+    apps/web/src/app/\[locale\]/\(site\)/installer/*) ;; # MUT-tier-installer
+    apps/web/src/app/\[locale\]/\(site\)/dev/*) ;; # MUT-tier-dev
+    apps/web/src/components/help/*) ;; # MUT-tier-help
+    apps/web/src/components/install/*) ;; # MUT-tier-install
+    apps/backoffice/src/app/\[locale\]/\(app\)/zones/*) ;; # MUT-tier-bozonespage
+    apps/backoffice/src/components/zones/*) ;; # MUT-tier-bozones
+    apps/backoffice/src/components/map/*) ;; # MUT-tier-bomap
+    *) high=true ;; # MUT-tier-other
+  esac
 done
 if [ "$seen" = 0 ]; then code=true; api=true; web=true; smoke=true; fi # MUT-empty
+if [ "$seen" = 0 ]; then high=true; fi # MUT-tier-empty
 
-printf 'code=%s\napi=%s\nweb=%s\nsmoke=%s\n' "$code" "$api" "$web" "$smoke"
+printf 'code=%s\napi=%s\nweb=%s\nsmoke=%s\nhigh=%s\n' "$code" "$api" "$web" "$smoke" "$high"

@@ -95,7 +95,7 @@ Snapshot of 16 Dec 2026 (morning), from GitHub: merged PRs up to #310, open issu
 | Real phone tests (G2) | 3 Android phones and an iPhone (GOFAST cannot lend them now: the team finds them) | Helmi |
 | Approval rule on `main` | The ruleset requires the six checks since 16 Dec. Add the approval rule when Ala is back | Helmi |
 | SMS provider for staging | The recipient link and the tracking link travel by SMS; the sender is a fake until a provider is chosen | Helmi |
-| #245 risk tiers, approval slots, leave cover | Ala's answer | Ala |
+| #245 risk tiers, approval slots, leave cover | Decided by the lead on 22 Dec: tiers are in `changes.sh` (REVIEW.md B); approval slots and leave cover not needed while no merge waits for a human approval. Ala can amend it on #245 | Ala |
 | Arabic review | Native review of the new keys in `packages/i18n/AR-REVIEW.md` | Helmi |
 
 ## No contact with GOFAST (10 Dec 2026)
@@ -132,15 +132,16 @@ The platform is built and tested on fake data. It does not go to production whil
 | 4 | Helmi | One cleanup PR for the review follow-ups: #295, #298, #283 and the minor items noted in the merged PRs |
 | 5 | Helmi | Acceptance run and the 15 Jan report (freeze Fri 8 Jan). The report lists every open row and never claims all of L1 |
 | 6 | Helmi | Decide #163 and #166 |
-| 7 | Ala | On return: #120b, #214, #245; balance and e-mail routes (#125) |
+| 7 | Ala | On return: #120b, #214; balance and e-mail routes (#125) |
 | 8 | Helmi, Ala | Build on the team decisions; nothing waits on GOFAST (#189) |
-| 9 | Helmi, Ala | Back-review before Fri 8 Jan 2027: up to 12 merged PRs on high-risk paths (money, rights, sign-in, personal data, states, contract, grants, migrations) with no fresh verdict, found with `bash .github/scripts/waiting-list.sh --audit <days>`. Money and rights first, one fresh review each. Only a Blocking finding reaches a human, and it blocks go-live |
+| 9 | Helmi | Fix the three go-live blockers of the back-review: #435 (guest order), #436 (loss leaves the mission open), #437 (second delivery attempt). The back-review itself is done (22 Dec, 12 PRs); verdicts and Should fix items are in #438 |
 | 10 | Helmi, Ala | Before go-live: compare a fresh database with one upgraded from the previous main, as the real separate DB users (schema, grants, RLS). Write the result here |
 
 ## Before launch
 
 | Item | Why | Who |
 |---|---|---|
+| #435, #436, #437 (label `go-live-blocker`) | A guest cannot order on the web; a validated loss leaves the driver stuck on the mission; a failed delivery cannot be given to a driver again | Helmi |
 | Pricing limit `PRICING_LIMIT_PER_MINUTE` (120 per minute, PROVISIONAL, #161) | Signed-in callers are counted by account, but guests behind one mobile carrier IP are still counted together: raise the value (or measure it on staging) before launch | Ala |
 
 ## Rule kept

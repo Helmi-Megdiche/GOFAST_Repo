@@ -20,7 +20,7 @@ concurrency:
 jobs:
   # What a change needs, decided by .github/scripts/changes.sh (rules and tests are there, #114):
   # `code` = any job that builds or tests code, `api` = API integration tests, `web` = the 3 web e2e shards,
-  # `smoke` = the full-stack smoke job (GH-183).
+  # `smoke` = the full-stack smoke job (GH-183), `high` = the risk tier for the reviewer (no job depends on it).
   # A push to main is always everything. Plain git and bash, no third-party action.
   changes:
     name: Changed files
@@ -31,6 +31,7 @@ jobs:
       api: ${{ steps.diff.outputs.api }}
       web: ${{ steps.diff.outputs.web }}
       smoke: ${{ steps.diff.outputs.smoke }}
+      high: ${{ steps.diff.outputs.high }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -52,6 +53,8 @@ jobs:
           bash .github/scripts/changes.sh < changed-files.txt > decision.txt
           cat decision.txt
           cat decision.txt >> "$GITHUB_OUTPUT"
+          tier=low; if grep -qx 'high=true' decision.txt; then tier=high; fi
+          echo "Risk tier from file paths: $tier (REVIEW.md B; anyone may raise it, nobody may lower it)" >> "$GITHUB_STEP_SUMMARY"
 
   checks:
     name: Lint, typecheck, unit tests, build
