@@ -77,9 +77,20 @@ jobs:
             --build-arg "NEXT_PUBLIC_SITE_URL=${SITE_URL:-https://staging.invalid}" --build-arg "NEXT_PUBLIC_API_DOMAINS=$API_DOMAINS" --build-arg "NEXT_PUBLIC_GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID:-}" --build-arg "NEXT_PUBLIC_ANALYTICS=${ANALYTICS:-}" -t "$web" .
           # Caddy with the Coraza WAF: its build context is infra/docker (the Dockerfile copies the entrypoint from there).
           docker build -f infra/docker/caddy.Dockerfile --label "org.opencontainers.image.source=$src" --label "org.opencontainers.image.revision=$SHA" -t "$caddy" infra/docker
-          docker push "$api"
-          docker push "$web"
-          docker push "$caddy"
+          # GHCR sometimes breaks a push ("unknown blob", twice on 22 Dec 2026). The image is already built, so only the push is tried again,
+          # 3 times in all; the layers already sent are not sent again. The third failure fails the job.
+          push() { # image
+            local try
+            for try in 1 2 3; do
+              docker push "$1" && return 0
+              echo "::warning::push of $1 failed (try $try of 3)"
+              if [ "$try" -lt 3 ]; then sleep $((try * 10)); fi
+            done
+            return 1
+          }
+          push "$api"
+          push "$web"
+          push "$caddy"
           # The digest the registry now holds for each push. The deploy asks for these, never for a tag.
           digest() { # image name -> sha256:<64 hex>
             local d; d=$(docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$1" | grep "^ghcr.io/$owner/$2@" | head -n 1)
