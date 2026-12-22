@@ -42,8 +42,8 @@ post:
   description: >-
     ADM5 (DR33). Admin only. The account has no password: an e-mail with a single-use link goes to the person, who chooses a password and links an
     authenticator app (`openStaffInvitation`, `acceptStaffInvitation`). The link lasts 72 hours (PROVISIONAL, team value).
-    DR34, CC3: a role that carries an accounting right is asked by an admin and approved by management. PROVISIONAL (team choice): these roles are
-    `accountant` and `management`. The account is then `awaiting_approval`, no e-mail leaves, and `pending_role_change` holds the request
+    DR34, CC3: a role that carries an accounting right is asked by an admin and approved by management. These roles are
+    `accountant` and `management` (Helmi, 22 Dec 2026). The account is then `awaiting_approval`, no e-mail leaves, and `pending_role_change` holds the request
     until `approveRoleChange`. First setup only: while no `management` account is `active` or `invited`, nobody can approve, so an admin
     gives the role `management` (and no other) to one person without approval; the audit log marks it `first_setup`. Every step is written in the audit log (R805). Refusals, with nothing written: 422
     RULE_REFUSED with the field `email` and the reason `emailTaken` when any account has that e-mail (R101), which also stops a call sent twice; 429 after 20 calls by one admin in a rolling hour (PROVISIONAL). 409 only when the database is

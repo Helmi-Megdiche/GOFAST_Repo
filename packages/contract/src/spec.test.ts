@@ -3933,7 +3933,7 @@ describe("ADM1 R805 DR35 T49: the audit log", () => {
   const op = (id: string) => operations.find((o) => o.id === id)!.op;
 
   it("DR35: management and admin read the log and its check, nobody else", () => {
-    for (const id of ["listAuditEvents", "getAuditIntegrity"]) {
+    for (const id of ["listAuditEvents", "listAuditFilters", "getAuditIntegrity"]) {
       expect([...(op(id)["x-roles"] as string[])].sort(), id).toEqual(["admin", "management"]);
       expect(op(id)["x-replay"], id).toBe("none");
     }
@@ -3942,7 +3942,19 @@ describe("ADM1 R805 DR35 T49: the audit log", () => {
 
   it("R805: no route writes the log", () => {
     const paths = operations.filter((o) => o.path.startsWith("/v1/audit-events"));
-    expect(paths.map((o) => o.method)).toEqual(["GET", "GET"]);
+    expect(paths.map((o) => o.method)).toEqual(["GET", "GET", "GET"]);
+  });
+
+  it("DR35 A32: the choices of the filters come with the log, since management cannot list the accounts (DR33)", () => {
+    expect(op("listStaffUsers")["x-roles"]).not.toContain("management");
+    expect(op("listAuditFilters")["x-cahier"]).toBe("addition");
+    expect(schemas.AuditFilters?.required).toEqual(["actors", "actions", "entities"]);
+    const period = parametersOf(op("listAuditFilters")) as { name: string; required?: boolean }[];
+    expect(period.map((p) => [p.name, p.required])).toEqual([
+      ["from", true],
+      ["to", true],
+    ]);
+    expect(schemas.AuditActor?.required).toEqual(["id", "name"]);
   });
 
   it("T49: every entry says if it is intact, and the check names the problem", () => {
@@ -4310,6 +4322,12 @@ describe("ADM5: the staff accounts, their roles and the invitation (DR33, DR34, 
     expect(op("listRoleChanges")["x-roles"]).toEqual(["management", "admin"]);
     for (const reason of ["requestedBySelf", "ownAccount", "notPending"])
       expect(String(op("approveRoleChange").description)).toContain(reason);
+  });
+
+  it("CC3 A31: a request names who asked and who approved, null once that identity is erased (R105)", () => {
+    const properties = schemas.RoleChange?.properties as Record<string, { type?: unknown }>;
+    for (const field of ["requested_by_name", "approved_by_name"])
+      expect(properties[field]?.type, field).toEqual(["string", "null"]);
   });
 
   it("the staff roles are the columns of the matrix, hr included (#227), and never a driver or a customer", () => {
