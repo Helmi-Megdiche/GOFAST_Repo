@@ -25,7 +25,7 @@ function Order({ code }: { code: string }) {
     <>
       <h1 className="text-d2">{t("title")}</h1>
       <RequireSession kind="customer">
-        <OrderDetailView code={decodeURIComponent(code)} />
+        <OrderDetailView code={decodeURIComponent(code)} space="customer" />
       </RequireSession>
     </>
   );

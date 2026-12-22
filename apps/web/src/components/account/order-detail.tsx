@@ -23,11 +23,14 @@ import type { OrderDetail, ParcelView } from "@/lib/data/account-orders";
 import { ordersPort } from "@/lib/data";
 import { FINAL_ORDER_STATES } from "@/lib/data/states";
 import { formatKg, weightToleranceG } from "@fastgo/domain";
+import { ORDER_SPACES, type OrderSpace } from "@/lib/account/order-space";
 import { OrderStatusBadge } from "./order-status";
 import { useLoader } from "./use-loader";
 
 /** C03 (ESP-04, SUI-05, CMD-08): one order of the account, from the event log. */
-export function OrderDetailView({ code }: { code: string }) {
+export function OrderDetailView({ code, space }: { code: string; space: OrderSpace }) {
+  const { base, merchant } = ORDER_SPACES[space];
+  const m = useTranslations("merchantOrders");
   const t = useTranslations("orders.detail");
   const { state, reload } = useLoader(
     (session) => ordersPort().getOrderDetail(session, code),
@@ -58,16 +61,26 @@ export function OrderDetailView({ code }: { code: string }) {
       <Card className="flex flex-col items-start gap-3">
         <h2 className="text-h4">{t("notFound.title")}</h2>
         <p className="text-muted">{t("notFound.text")}</p>
-        <Button as={Link} href="/compte/commandes" variant="secondary">
-          {t("back")}
+        <Button as={Link} href={base} variant="secondary">
+          {merchant ? m("title") : t("back")}
         </Button>
       </Card>
     );
   }
-  return <Found order={state.data.order} onChanged={reload} />;
+  return <Found order={state.data.order} space={space} onChanged={reload} />;
 }
 
-function Found({ order, onChanged }: { order: OrderDetail; onChanged: () => void }) {
+function Found({
+  order,
+  space,
+  onChanged,
+}: {
+  order: OrderDetail;
+  space: OrderSpace;
+  onChanged: () => void;
+}) {
+  const { base, merchant } = ORDER_SPACES[space];
+  const m = useTranslations("merchantOrders");
   const locale = useLocale() as Locale;
   const t = useTranslations("orders.detail");
   const o = useTranslations("offers");
@@ -90,8 +103,12 @@ function Found({ order, onChanged }: { order: OrderDetail; onChanged: () => void
 
   return (
     <div className="flex flex-col gap-6">
-      <Link href="/compte/commandes" className="text-sm font-semibold text-orange-dark">
-        {t("back")}
+      <Link
+        href={base}
+        className="flex items-center gap-1.5 self-start text-sm font-semibold text-orange-dark"
+      >
+        {merchant ? <Icon name="al" size="sm" /> : null}
+        {merchant ? m("title") : t("back")}
       </Link>
 
       <div className="flex flex-wrap items-start justify-between gap-4">
@@ -182,6 +199,14 @@ function Found({ order, onChanged }: { order: OrderDetail; onChanged: () => void
                   value: line.millimes === null ? p("price") : <Money millimes={line.millimes} />,
                 })),
                 { term: <b>{t("total")}</b>, value: <Money millimes={order.totalMillimes} /> },
+                ...(order.codTotalMillimes > 0
+                  ? [
+                      {
+                        term: m("codAmount"),
+                        value: <Money millimes={order.codTotalMillimes} />,
+                      },
+                    ]
+                  : []),
                 { term: t("payment"), value: review(`payments.${order.paymentMode}.title`) },
               ]}
             />
@@ -215,6 +240,7 @@ function ParcelCard({
   onRetry: () => void;
 }) {
   const t = useTranslations("orders.detail");
+  const m = useTranslations("merchantOrders");
   const statuses = useTranslations("parcels.status");
   const failure = useTranslations("parcels.failure");
   const locale = useLocale() as Locale;
@@ -233,6 +259,9 @@ function ParcelCard({
       <KeyValue
         items={[
           { term: t("barcode"), value: <Ltr mono>{parcel.barcode}</Ltr> },
+          ...(parcel.codMillimes > 0
+            ? [{ term: m("codAmount"), value: <Money millimes={parcel.codMillimes} /> }]
+            : []),
           ...(parcel.attempts > 0
             ? [{ term: t("attempts"), value: <Ltr>{parcel.attempts}</Ltr> }]
             : []),

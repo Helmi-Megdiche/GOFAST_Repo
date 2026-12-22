@@ -97,9 +97,14 @@ function Detail({ payout }: { payout: CodPayoutDetail }) {
                 <Tr key={line.parcel_id}>
                   <Td label={t("columns.parcel")}>
                     <span className="flex flex-col">
-                      <Ltr mono className="whitespace-nowrap">
-                        {line.tracking_number}
-                      </Ltr>
+                      <Link
+                        href={`/pro/commandes/${line.tracking_number}`}
+                        className="font-semibold text-orange-dark underline"
+                      >
+                        <Ltr mono className="whitespace-nowrap">
+                          {line.tracking_number}
+                        </Ltr>
+                      </Link>
                       <span className="text-2xs text-muted">
                         {t.rich("deliveredOn", {
                           date: () => <DateTime value={line.delivered_at} style="date" />,

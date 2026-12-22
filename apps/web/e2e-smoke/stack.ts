@@ -38,6 +38,12 @@ export async function seedAccount(): Promise<SeedAccount> {
   return seed.SMOKE_ACCOUNT;
 }
 
+/** The seed's merchant, read from seed.mjs too. `name` is also its company's name. */
+export async function seedMerchant(): Promise<SeedAccount> {
+  const seed = (await import(pathToFileUrl(SEED_MJS))) as { SMOKE_MERCHANT: SeedAccount };
+  return seed.SMOKE_MERCHANT;
+}
+
 function pathToFileUrl(file: string): string {
   const normalized = file.replace(/\\/g, "/");
   return `file://${normalized.startsWith("/") ? "" : "/"}${normalized}`;

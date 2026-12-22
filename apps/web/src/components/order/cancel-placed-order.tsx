@@ -17,6 +17,7 @@ import { featureAvailable } from "@/components/account/feature-available";
 import { AuthRequiredError, ServerError } from "@/lib/api/errors";
 import { NetworkError } from "@/lib/data/orders";
 import { getSession } from "@/lib/data/session";
+import { useSession } from "@/lib/data/use-session";
 
 type Problem = "claimOnly" | "notCancellable" | "network" | null;
 
@@ -43,6 +44,9 @@ export function CancelPlacedOrder({
 }) {
   const t = useTranslations("orders.cancel");
   const locale = useLocale();
+  const merchantText = useTranslations("merchantOrders");
+  // A merchant has no claims page: the way after the pickup is to contact GOFAST.
+  const merchant = useSession()?.kind === "merchant";
   const [open, setOpen] = useState(false);
   const [shown, setShown] = useState<CancellableOffer>({
     option: "free",
@@ -58,7 +62,11 @@ export function CancelPlacedOrder({
   const busyRef = useRef(false);
 
   // N9: the claims page says "not available" while the feature is off, so no link to it.
-  const claim = !featureAvailable(profilePort(), "claims") ? null : (
+  const claim = merchant ? (
+    <Link href="/contact" className="font-semibold text-orange-dark underline">
+      {merchantText("contact")}
+    </Link>
+  ) : !featureAvailable(profilePort(), "claims") ? null : (
     <Link
       href={{ pathname: "/compte/reclamations/nouvelle", query: { commande: code } }}
       className="font-semibold text-orange-dark underline"
@@ -71,7 +79,7 @@ export function CancelPlacedOrder({
     return (
       <Alert tone="info" className="max-w-full">
         <span className="flex min-w-0 flex-col gap-1">
-          {t("claimOnly")}
+          {merchant ? merchantText("claimOnly") : t("claimOnly")}
           {claim}
         </span>
       </Alert>

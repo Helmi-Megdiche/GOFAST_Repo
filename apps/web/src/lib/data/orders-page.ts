@@ -1,4 +1,4 @@
-import type { ServiceCode } from "@fastgo/domain";
+import { isValidTrackingCode, normalizeTrackingCode, type ServiceCode } from "@fastgo/domain";
 import type { OrderStatus } from "./states";
 
 /**
@@ -31,6 +31,17 @@ export type OrderRow = {
   status: OrderStatus;
   createdAt: string;
   totalMillimes: number;
+  /** Cash on delivery of every parcel; 0 when there is none. */
+  codTotalMillimes: number;
+};
+
+export type ListOptions = {
+  /** Ask the source again; the api adapter otherwise keeps the list it read. */
+  fresh?: boolean;
+  /** Read one period only (`periodOf`), not every order: a merchant can have thousands. */
+  bounded?: boolean;
+  /** Rows a page; ORDERS_PAGE_SIZE by default. */
+  pageSize?: number;
 };
 
 export type OrdersQuery = {
@@ -69,6 +80,59 @@ export function monthOf(isoUtc: string): string {
   return `${part("year")}-${part("month")}`;
 }
 
+const tunisDay = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Africa/Tunis",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
+const utcDate = (year: number, month: number, day: number) =>
+  new Date(Date.UTC(year, month, day)).toISOString().slice(0, 10);
+
+const PERIOD_DAYS = 30;
+
+export type Period = {
+  /** `from` and `to` of GET /v1/orders: UTC days, both included. */
+  from: string;
+  to: string;
+  /** The API's days are wider than the period: this says which rows belong to it. */
+  includes: (createdAtUtc: string) => boolean;
+};
+
+/**
+ * The orders of a month ("YYYY-MM"), or of the last 30 days when null, in Africa/Tunis (UTC+1). A
+ * Tunis day starts at 23:00 UTC the day before, so `from` is one day earlier than the period.
+ */
+export function periodOf(month: string | null, now: Date): Period {
+  if (month) {
+    const [year, number] = month.split("-").map(Number) as [number, number];
+    return {
+      from: utcDate(year, number - 1, 0),
+      to: utcDate(year, number, 0),
+      includes: (createdAt) => monthOf(createdAt) === month,
+    };
+  }
+  const to = tunisDay.format(now);
+  const [year, number, day] = to.split("-").map(Number) as [number, number, number];
+  const first = utcDate(year, number - 1, day - (PERIOD_DAYS - 1));
+  return {
+    from: utcDate(year, number - 1, day - PERIOD_DAYS),
+    to,
+    includes: (createdAt) => tunisDay.format(new Date(createdAt)) >= first,
+  };
+}
+
+/** The months a bounded list offers: the current one and those before, newest first. */
+export function recentMonths(now: Date, count = 24): string[] {
+  const [year, number] = monthOf(now.toISOString()).split("-").map(Number) as [number, number];
+  return Array.from({ length: count }, (_, i) => utcDate(year, number - 1 - i, 1).slice(0, 7));
+}
+
+/** The full tracking number a search text is, or null when it is only part of one or a name. */
+export const trackingSearched = (q: string): string | null =>
+  isValidTrackingCode(q) ? normalizeTrackingCode(q) : null;
+
 /** Lower case, no accents, no spaces or dashes: "fg-5a1c 0002" finds FG-5A1C-0002. */
 const plain = (text: string) =>
   text
@@ -77,19 +141,29 @@ const plain = (text: string) =>
     .toLowerCase()
     .replace(/[\s-]+/g, "");
 
-/** `all` is every order of the account, newest first. */
-export function buildOrdersPage(all: OrderRow[], query: OrdersQuery): OrdersPage {
+/**
+ * `all` is every order of the account (or of the period read), newest first. `found` is the order of
+ * a searched tracking number that `all` does not hold: it passes the month, not the status chip.
+ */
+export function buildOrdersPage(
+  all: OrderRow[],
+  query: OrdersQuery,
+  { pageSize = ORDERS_PAGE_SIZE, found }: { pageSize?: number; found?: OrderRow } = {},
+): OrdersPage {
   const needle = plain(query.q);
+  const inFilter = (row: OrderRow) =>
+    query.filter === "all" || FILTER_STATES[query.filter].includes(row.status);
   const matching = all.filter(
     (row) =>
-      (query.filter === "all" || FILTER_STATES[query.filter].includes(row.status)) &&
+      inFilter(row) &&
       (!query.month || monthOf(row.createdAt) === query.month) &&
       (!needle || plain(row.code).includes(needle) || plain(row.recipientName).includes(needle)),
   );
-  const pages = Math.max(1, Math.ceil(matching.length / ORDERS_PAGE_SIZE));
+  if (found && inFilter(found)) matching.push(found);
+  const pages = Math.max(1, Math.ceil(matching.length / pageSize));
   const page = Math.min(Math.max(1, query.page), pages);
   return {
-    rows: matching.slice((page - 1) * ORDERS_PAGE_SIZE, page * ORDERS_PAGE_SIZE),
+    rows: matching.slice((page - 1) * pageSize, page * pageSize),
     total: matching.length,
     accountTotal: all.length,
     inProgressCount: all.filter((row) => IN_PROGRESS.includes(row.status)).length,

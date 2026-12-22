@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef, type FormEvent } from "react";
+import { Fragment, useId, useRef, type FormEvent, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { formatDate, type Locale } from "@fastgo/i18n";
@@ -10,6 +10,7 @@ import {
   Card,
   Chip,
   ChipNav,
+  cn,
   Icon,
   Input,
   Ltr,
@@ -28,11 +29,24 @@ import { ordersPort } from "@/lib/data";
 import type { OrderFilter, OrdersPage, OrdersQuery } from "@/lib/data/account-orders";
 import { FINAL_ORDER_STATES } from "@/lib/data/states";
 import { ordersQueryToParams, parseOrdersQuery } from "@/lib/account/orders-query";
+import { ORDER_SPACES, type OrderSpace } from "@/lib/account/order-space";
+import { recentMonths } from "@/lib/data/orders-page";
 import { OrderStatusBadge } from "./order-status";
 import { useLoader } from "./use-loader";
 
+/**
+ * The merchant's table has one more column (COD) beside the space nav. Cells are tighter, the date
+ * goes under the number once the rows are no longer stacked cards (600 px of table width), and below
+ * 860 px the offer goes under the recipient, so it never scrolls sideways. Written out in full for
+ * Tailwind.
+ */
+const TIGHT = "@[600px]:px-2 @[860px]:px-3";
+const FOLDED = "@[600px]:@max-[860px]:hidden";
+const UNDER = "hidden text-xs text-muted @[600px]:@max-[860px]:block";
+const DATE_FOLDED = "@[600px]:hidden";
+const DATE_UNDER = "hidden text-xs whitespace-nowrap text-muted @[600px]:block";
+
 const FILTERS: OrderFilter[] = ["all", "inProgress", "delivered", "failed"];
-const PATH = "/compte/commandes";
 
 type Href = (next: Partial<OrdersQuery>) => { pathname: string; query: Record<string, string> };
 
@@ -41,8 +55,10 @@ type Href = (next: Partial<OrdersQuery>) => { pathname: string; query: Record<st
  * (`?statut=&mois=&q=&page=`): it is read on every render and every control only writes it, so a
  * reload or a shared link shows the same list. Changing a filter goes back to page 1.
  */
-export function OrdersList() {
+export function OrdersList({ space }: { space: OrderSpace }) {
+  const { base, merchant, pageSize } = ORDER_SPACES[space];
   const t = useTranslations("orders.list");
+  const m = useTranslations("merchantOrders");
   const params = useSearchParams();
   const router = useRouter();
   const query = parseOrdersQuery(params);
@@ -51,16 +67,17 @@ export function OrdersList() {
   const { state, reload: reloadList } = useLoader((session) => {
     const fresh = freshRef.current;
     freshRef.current = false;
-    return ordersPort().listOrders(session, query, { fresh });
+    return ordersPort().listOrders(session, query, { fresh, bounded: merchant, pageSize });
   }, JSON.stringify(query));
   const reload = () => {
     freshRef.current = true;
     reloadList();
   };
   const searchId = useId();
+  const hintId = useId();
 
   const href: Href = (next) => ({
-    pathname: PATH,
+    pathname: base,
     query: ordersQueryToParams({ ...query, page: 1, ...next }),
   });
   const go = (next: Partial<OrdersQuery>) => router.replace(href(next), { scroll: false });
@@ -75,31 +92,39 @@ export function OrdersList() {
 
   return (
     <div className="flex flex-col gap-4">
-      {/* Keyed by the URL's text: a chip or the back button resets the field to what the URL says. */}
-      <form key={query.q} role="search" onSubmit={onSearch} className="flex gap-2">
-        <label htmlFor={searchId} className="sr-only">
-          {t("searchLabel")}
-        </label>
-        <div className="relative min-w-0 flex-1">
-          <Icon
-            name="search"
-            className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-muted"
-          />
-          <Input
-            id={searchId}
-            name="q"
-            type="search"
-            defaultValue={query.q}
-            placeholder={t("searchLabel")}
-            autoComplete="off"
-            maxLength={60}
-            className="ps-9"
-          />
-        </div>
-        <Button type="submit" variant="secondary">
-          {t("searchSubmit")}
-        </Button>
-      </form>
+      <div className="flex flex-col gap-1.5">
+        {/* Keyed by the URL's text: a chip or the back button resets the field to what the URL says. */}
+        <form key={query.q} role="search" onSubmit={onSearch} className="flex gap-2">
+          <label htmlFor={searchId} className="sr-only">
+            {t("searchLabel")}
+          </label>
+          <div className="relative min-w-0 flex-1">
+            <Icon
+              name="search"
+              className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-muted"
+            />
+            <Input
+              id={searchId}
+              name="q"
+              type="search"
+              defaultValue={query.q}
+              placeholder={t("searchLabel")}
+              autoComplete="off"
+              aria-describedby={merchant ? hintId : undefined}
+              maxLength={60}
+              className="ps-9"
+            />
+          </div>
+          <Button type="submit" variant="secondary">
+            {t("searchSubmit")}
+          </Button>
+        </form>
+        {merchant ? (
+          <p id={hintId} className="text-xs text-muted">
+            {m("searchHint")}
+          </p>
+        ) : null}
+      </div>
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <ChipNav label={t("filtersLabel")} className="flex-row flex-wrap items-center gap-2">
@@ -118,7 +143,9 @@ export function OrdersList() {
           ))}
         </ChipNav>
         <MonthSelect
-          months={ready?.months ?? []}
+          months={merchant ? recentMonths(new Date()) : (ready?.months ?? [])}
+          label={merchant ? m("period") : t("monthLabel")}
+          anyLabel={merchant ? m("lastDays") : t("allMonths")}
           value={query.month}
           onChange={(month) => go({ month })}
         />
@@ -145,7 +172,7 @@ export function OrdersList() {
           </span>
         </Alert>
       ) : (
-        <Results page={state.data} href={href} />
+        <Results page={state.data} href={href} space={space} />
       )}
     </div>
   );
@@ -153,14 +180,18 @@ export function OrdersList() {
 
 function MonthSelect({
   months,
+  label: fieldLabel,
+  anyLabel,
   value,
   onChange,
 }: {
   months: string[];
+  label: string;
+  /** What no month chosen means: every month, or the last 30 days. */
+  anyLabel: string;
   value: string | null;
   onChange: (month: string | null) => void;
 }) {
-  const t = useTranslations("orders.list");
   const locale = useLocale() as Locale;
   const id = useId();
   // The month in the URL stays selectable while the list is loading or if it has no order.
@@ -173,7 +204,7 @@ function MonthSelect({
   return (
     <div className="flex items-center gap-2">
       <label htmlFor={id} className="text-xs font-medium text-muted">
-        {t("monthLabel")}
+        {fieldLabel}
       </label>
       <Select
         id={id}
@@ -181,7 +212,7 @@ function MonthSelect({
         onChange={(event) => onChange(event.target.value || null)}
         className="h-[34px] rounded-full text-xs"
       >
-        <option value="">{t("allMonths")}</option>
+        <option value="">{anyLabel}</option>
         {options.map((month) => (
           <option key={month} value={month}>
             {label(month)}
@@ -192,12 +223,44 @@ function MonthSelect({
   );
 }
 
-function Results({ page, href }: { page: OrdersPage; href: Href }) {
+/** No frame where the rows are stacked: each one is a card of its own there. */
+function TableCard({ children }: { children: ReactNode }) {
+  return (
+    <Card flush className="max-[900px]:border-0 max-[900px]:bg-transparent">
+      {children}
+    </Card>
+  );
+}
+
+function Results({ page, href, space }: { page: OrdersPage; href: Href; space: OrderSpace }) {
+  const { base, merchant } = ORDER_SPACES[space];
   const t = useTranslations("orders.list");
+  const m = useTranslations("merchantOrders");
   const o = useTranslations("offers");
   const account = useTranslations("account");
+  // The customer's seven columns keep their look; the merchant's table sits in a card, like P05.
+  const Frame = merchant ? TableCard : Fragment;
+  const tight = merchant ? TIGHT : undefined;
+  const folded = merchant ? FOLDED : undefined;
+  const dateFolded = merchant ? DATE_FOLDED : undefined;
 
-  if (page.accountTotal === 0) {
+  if (page.accountTotal === 0 && page.total === 0) {
+    if (merchant) {
+      return (
+        <Card className="flex flex-col items-start gap-3">
+          <h2 className="text-h4">{m("emptyTitle")}</h2>
+          <p className="text-muted">{m("emptyText")}</p>
+          <div className="flex flex-wrap gap-3">
+            <Button as={Link} href="/commander">
+              {m("order")}
+            </Button>
+            <Button as={Link} href="/pro/import" variant="secondary">
+              {m("import")}
+            </Button>
+          </div>
+        </Card>
+      );
+    }
     return (
       <Card className="flex flex-col items-start gap-3">
         <h2 className="text-h4">{t("emptyTitle")}</h2>
@@ -212,61 +275,95 @@ function Results({ page, href }: { page: OrdersPage; href: Href }) {
 
   return (
     <>
-      <Table label={t("title")} caption={t("caption")} stacked>
-        <THead>
-          <Tr>
-            <Th>{t("columns.code")}</Th>
-            <Th>{t("columns.recipient")}</Th>
-            <Th>{t("columns.offer")}</Th>
-            <Th>{t("columns.status")}</Th>
-            <Th>{t("columns.date")}</Th>
-            <Th alignEnd>{t("columns.price")}</Th>
-            <Th>
-              <span className="sr-only">{t("columns.action")}</span>
-            </Th>
-          </Tr>
-        </THead>
-        <TBody>
-          {page.rows.map((row) => {
-            const over = FINAL_ORDER_STATES.includes(row.status);
-            return (
-              <Tr key={row.code}>
-                <Td label={t("columns.code")}>
-                  <Ltr mono>{row.code}</Ltr>
-                </Td>
-                <Td label={t("columns.recipient")}>
-                  {row.recipientName === CLOSED_ACCOUNT_NAME
-                    ? account("closedName")
-                    : row.recipientName}
-                </Td>
-                <Td label={t("columns.offer")}>{o(`${row.service}.name`)}</Td>
-                <Td label={t("columns.status")}>
-                  <OrderStatusBadge status={row.status} />
-                </Td>
-                <Td label={t("columns.date")}>
-                  <DateTime value={row.createdAt} style="date" />
-                </Td>
-                <Td alignEnd label={t("columns.price")}>
-                  <Money millimes={row.totalMillimes} />
-                </Td>
-                <Td>
-                  <Button
-                    as={Link}
-                    href={`/compte/commandes/${row.code}`}
-                    size="sm"
-                    variant="secondary"
-                    aria-label={
-                      over ? t("viewOf", { code: row.code }) : t("trackOf", { code: row.code })
-                    }
-                  >
-                    {over ? t("view") : t("track")}
-                  </Button>
-                </Td>
-              </Tr>
-            );
-          })}
-        </TBody>
-      </Table>
+      <Frame>
+        <Table label={t("title")} caption={t("caption")} stacked>
+          <THead>
+            <Tr>
+              <Th className={tight}>{t("columns.code")}</Th>
+              <Th className={tight}>{t("columns.recipient")}</Th>
+              <Th className={cn(tight, folded)}>{t("columns.offer")}</Th>
+              <Th className={tight}>{t("columns.status")}</Th>
+              <Th className={cn(tight, dateFolded)}>{t("columns.date")}</Th>
+              {merchant ? (
+                <Th alignEnd className={tight}>
+                  {m("cod")}
+                </Th>
+              ) : null}
+              <Th alignEnd className={tight}>
+                {t("columns.price")}
+              </Th>
+              <Th className={tight}>
+                <span className="sr-only">{t("columns.action")}</span>
+              </Th>
+            </Tr>
+          </THead>
+          <TBody>
+            {page.rows.map((row) => {
+              const over = FINAL_ORDER_STATES.includes(row.status);
+              return (
+                <Tr key={row.code} className={merchant ? "bg-surface" : undefined}>
+                  <Td label={t("columns.code")} className={tight}>
+                    <span>
+                      <Ltr mono className={merchant ? "whitespace-nowrap" : undefined}>
+                        {row.code}
+                      </Ltr>
+                      {merchant ? (
+                        <span className={DATE_UNDER}>
+                          <DateTime value={row.createdAt} style="date" />
+                        </span>
+                      ) : null}
+                    </span>
+                  </Td>
+                  <Td label={t("columns.recipient")} className={tight}>
+                    <span>
+                      <bdi>
+                        {row.recipientName === CLOSED_ACCOUNT_NAME
+                          ? account("closedName")
+                          : row.recipientName}
+                      </bdi>
+                      {merchant ? <span className={UNDER}>{o(`${row.service}.name`)}</span> : null}
+                    </span>
+                  </Td>
+                  <Td label={t("columns.offer")} className={cn(tight, folded)}>
+                    {o(`${row.service}.name`)}
+                  </Td>
+                  <Td label={t("columns.status")} className={tight}>
+                    <OrderStatusBadge status={row.status} />
+                  </Td>
+                  <Td label={t("columns.date")} className={cn(tight, dateFolded)}>
+                    <DateTime value={row.createdAt} style="date" />
+                  </Td>
+                  {merchant ? (
+                    <Td alignEnd label={m("cod")} className={tight}>
+                      {row.codTotalMillimes > 0 ? (
+                        <Money millimes={row.codTotalMillimes} />
+                      ) : (
+                        <span className="text-muted">{m("codNone")}</span>
+                      )}
+                    </Td>
+                  ) : null}
+                  <Td alignEnd label={t("columns.price")} className={tight}>
+                    <Money millimes={row.totalMillimes} />
+                  </Td>
+                  <Td className={tight}>
+                    <Button
+                      as={Link}
+                      href={`${base}/${row.code}`}
+                      size="sm"
+                      variant="secondary"
+                      aria-label={
+                        over ? t("viewOf", { code: row.code }) : t("trackOf", { code: row.code })
+                      }
+                    >
+                      {over ? t("view") : t("track")}
+                    </Button>
+                  </Td>
+                </Tr>
+              );
+            })}
+          </TBody>
+        </Table>
+      </Frame>
       {page.pages > 1 ? (
         <nav aria-label={t("pagination")} className="flex items-center justify-between gap-3">
           {page.page > 1 ? (
