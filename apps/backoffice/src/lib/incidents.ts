@@ -183,3 +183,82 @@ export async function returnParcel(
     return { status: "unavailable" };
   }
 }
+
+// BOR5 R505 T43: the travel fee of a pickup made impossible by the customer, decided on the same screen.
+
+export type FailedPickup = components["schemas"]["FailedPickup"];
+export type PickupFeeChoice = components["schemas"]["PickupFeeDecision"]["decision"];
+
+export type FailedPickupsAnswer =
+  | { status: "ok"; items: FailedPickup[]; nextCursor: string | null }
+  | { status: "rejected" }
+  | Failure;
+
+/** GET /v1/failed-pickups?fee=pending (DR09): the failed pickups that wait for a decision. */
+export async function fetchFailedPickups(
+  client: ApiClient,
+  cursor?: string,
+): Promise<FailedPickupsAnswer> {
+  try {
+    const { data, response } = await client.GET("/v1/failed-pickups", {
+      params: { query: { fee: "pending", ...(cursor ? { cursor } : {}) } },
+    });
+    if (response.ok && data)
+      return { status: "ok", items: data.items, nextCursor: data.next_cursor };
+    if (response.status === 400) return { status: "rejected" };
+    return {
+      status:
+        response.status === 401
+          ? "unauthorized"
+          : response.status === 403
+            ? "forbidden"
+            : "unavailable",
+    };
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
+/** DR10: the API's x-roles for POST /failed-pickups/{id}/fee (operations, agent, logistics, admin). */
+export const canDecidePickupFee = (role: BackofficeRole): boolean => hasAccess(role, ["DR10"]);
+
+export type PickupFeeRefusal = "alreadyDecided" | "notBillable";
+export type PickupFeeAnswer =
+  | { status: "ok" }
+  | { status: "refused"; reason: PickupFeeRefusal }
+  | { status: "notFound" | "rejected" | Failure["status"] };
+
+/**
+ * POST /v1/failed-pickups/{id}/fee. Replay by state (the same decision again answers 200): a retry after a cut sends the same body and no
+ * Idempotency-Key.
+ */
+export async function decidePickupFee(
+  client: ApiClient,
+  id: string,
+  decision: PickupFeeChoice,
+): Promise<PickupFeeAnswer> {
+  if (!UUID.test(id)) return { status: "notFound" };
+  try {
+    const { response, error } = await client.POST("/v1/failed-pickups/{id}/fee", {
+      params: { path: { id } },
+      body: { decision },
+    });
+    if (response.ok) return { status: "ok" };
+    if (response.status === 409) {
+      const fields = fieldsOf(error);
+      // #139: a busy database wrote nothing: retry like a 5xx.
+      if (fields.some((f) => f.reason === "busy")) return { status: "unavailable" };
+      return {
+        status: "refused",
+        reason: fields.some((f) => f.reason === "notBillable") ? "notBillable" : "alreadyDecided",
+      };
+    }
+    if (response.status === 400) return { status: "rejected" };
+    if (response.status === 401) return { status: "unauthorized" };
+    if (response.status === 403) return { status: "forbidden" };
+    if (response.status === 404) return { status: "notFound" };
+    return { status: "unavailable" };
+  } catch {
+    return { status: "unavailable" };
+  }
+}

@@ -47,6 +47,20 @@ export function cancelChoices(option: CancelOption): CancelChoice[] {
   }
 }
 
+/**
+ * R505, T43: the fee line of a canceled order. "Sans frais" only when no travel fee is left to pay either; a missing amount is unknown, so the
+ * line then speaks of the cancellation fee alone.
+ */
+export function canceledFeeKey(
+  order: Pick<OrderDetail, "cancel" | "cancel_option">,
+): "none" | "applies" | "backOfficeDecides" | "noneApartFromTravel" {
+  const fee = order.cancel?.fee ?? "none";
+  const travel = order.cancel_option.travel_fees_millimes;
+  if (fee === "applies") return "applies";
+  if (travel === 0) return "none";
+  return fee === "none" ? "noneApartFromTravel" : "backOfficeDecides";
+}
+
 export function cancelBody(choice: CancelChoice): CancelRequest {
   return choice.fee === "applies"
     ? { accepted_fee: "applies", accepted_fee_millimes: choice.millimes }

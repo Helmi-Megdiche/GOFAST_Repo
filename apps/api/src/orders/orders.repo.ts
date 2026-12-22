@@ -619,6 +619,18 @@ export class OrdersRepo implements OrdersPort {
       ).rows as Raw[])
         arrivals.set(a.order_id as string, a.arrived_at);
     }
+    // R505 (BOR5): charged and pending travel fees, one call for the page. An order the definer does not answer for has no value (the field is
+    // optional: unknown).
+    const travel = new Map<string, { charged: number; pending: number }>();
+    for (const t of (
+      await tx.execute(
+        sql`select order_id, charged_millimes, pending_millimes from core.order_travel_fees(array[${ids}]::uuid[])`,
+      )
+    ).rows as Raw[])
+      travel.set(t.order_id as string, {
+        charged: int(t.charged_millimes),
+        pending: int(t.pending_millimes),
+      });
     let fee: number | undefined;
     const feeSetting = async (): Promise<number> => {
       fee ??= int(
@@ -645,9 +657,17 @@ export class OrdersRepo implements OrdersPort {
         { status: r.status as OrderOut["status"] },
         arrivals.get(r.id as string) ? { arrivedAt: arrivals.get(r.id as string) } : null,
       );
+      const travelFees = travel.get(r.id as string);
       const cancel_option = {
         option,
         fee_millimes: cancelFeeOf(option) === "applies" ? await feeSetting() : null,
+        // A cancel with the cancellation fee ends the pending travel fees: only the charged ones stay to pay.
+        ...(travelFees
+          ? {
+              travel_fees_millimes:
+                travelFees.charged + (option === "withFee" ? 0 : travelFees.pending),
+            }
+          : {}),
       };
       items.push({
         ...toOrder(r, by.get(r.id as string) ?? [], proofAt, cancel_option),

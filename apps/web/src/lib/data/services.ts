@@ -31,6 +31,7 @@ export async function getServiceOffers(): Promise<ServiceCatalog> {
       { code: "declaredValue", feeMillimes: null },
       { code: "retry", feeMillimes: null },
       { code: "return", feeMillimes: null },
+      { code: "failedPickup", feeMillimes: null },
     ],
   };
 }

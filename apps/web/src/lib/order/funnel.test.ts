@@ -36,6 +36,7 @@ const catalog = (over: Partial<Catalog> = {}): Catalog => ({
   declaredValueFeeMillimes: null,
   retryFeeMillimes: 0,
   returnFeeMillimes: 5_000,
+  failedPickupFeeMillimes: 5_000,
   zones: [
     zone("t2", "La Marsa", "المرسى", "Tunis"),
     zone("a1", "Ariana Ville", "أريانة المدينة", "Ariana"),

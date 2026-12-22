@@ -22,6 +22,8 @@ export type ParcelMoveIn = components["schemas"]["ParcelMove"];
 export type ParcelReturnIn = components["schemas"]["ParcelReturn"];
 export type ParcelHandBackIn = components["schemas"]["ParcelHandBack"];
 export type ParcelMoveOut = components["schemas"]["ParcelMoveResult"];
+export type PickupFeeDecisionIn = components["schemas"]["PickupFeeDecision"];
+export type PickupFeeDecidedOut = components["schemas"]["PickupFeeDecided"];
 export type RescheduleIn = components["schemas"]["OrderReschedule"];
 export type RescheduleOut = components["schemas"]["OrderRescheduled"];
 type Window = { start_at: string; end_at: string };
@@ -143,6 +145,13 @@ export type ParcelMoveDecision =
 
 /** The storage of the loss moves. Each call takes the locks, calls `decide` with what it read, and writes what `decide` says (or nothing). */
 export interface DispatchPort {
+  /** BOR5 (R505): charge or waive one failed pickup; the definer decides, replays and refuses. */
+  decidePickupFee(
+    actor: Actor,
+    missionId: string,
+    decision: PickupFeeDecisionIn["decision"],
+    now: () => Date,
+  ): Promise<PickupFeeDecidedOut>;
   declareLoss(
     actor: Actor,
     parcelId: string,
@@ -393,6 +402,15 @@ export class DispatchService {
   /** R501, DR10: staff send a parcel back, with a reason, at any attempt count (Q8). */
   async returnParcel(actor: Actor, id: string, body: ParcelReturnIn): Promise<ParcelMoveOut> {
     return this.staffMove(actor, id, "return", body, noteOf("reason", body.reason));
+  }
+
+  /** BOR5 (R505, DR10). */
+  decidePickupFee(
+    actor: Actor,
+    id: string,
+    body: PickupFeeDecisionIn,
+  ): Promise<PickupFeeDecidedOut> {
+    return this.d.port.decidePickupFee(actor, id, body.decision, this.now);
   }
 
   /**

@@ -1857,6 +1857,34 @@ const DEFS: Record<string, Def> = {
       };
     },
   },
+  // BOR5 (DR10, R505): a failed pickup waits for its fee; the snapshot proves a refused role wrote nothing.
+  decidePickupFee: {
+    success: 200,
+    prepare: async () => {
+      const { order } = await onTheRoad();
+      await q("update core.orders set status = 'pickup_failed' where id = $1", [order]);
+      const mission = (
+        await q(
+          "insert into core.missions (order_id, kind, status, end_reason) values ($1, 'pickup', 'finished', 'pickupFailed') returning id",
+          [order],
+        )
+      ).rows[0].id as string;
+      return {
+        method: "POST",
+        url: `/v1/failed-pickups/${mission}/fee`,
+        body: { decision: "charge" },
+        snapshot: async () =>
+          JSON.stringify([
+            await roadState(order),
+            (await q("select * from core.pickup_fees where order_id = $1", [order])).rows,
+          ]),
+      };
+    },
+  },
+  listFailedPickups: {
+    success: 200,
+    prepare: async () => ({ method: "GET", url: "/v1/failed-pickups?fee=pending" }),
+  },
   assignMission: {
     success: 201,
     prepare: async () => {

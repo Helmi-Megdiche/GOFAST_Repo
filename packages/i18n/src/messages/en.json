@@ -476,7 +476,8 @@
       "fragile": "Fragile parcel",
       "declaredValue": "Declared value",
       "retry": "New attempt",
-      "return": "Return to sender"
+      "return": "Return to sender",
+      "failedPickup": "Travel fee (pickup impossible because of the customer)"
     },
     "forbiddenLabel": "Prohibited items:",
     "forbiddenNote": "The customer confirms this when ordering."
@@ -1118,10 +1119,11 @@
         "scheduled": "{service}, {slot}"
       },
       "attempts": {
-        "title": "If the delivery fails",
+        "title": "If the pickup or the delivery fails",
         "newAttempt": "New attempt fee",
         "return": "Return fee",
-        "free": "Free"
+        "free": "Free",
+        "failedPickup": "Pickup impossible because of the customer"
       },
       "freight": {
         "accept": "I accept that if the recipient refuses the parcel, the freight (<freight></freight>) and the return (<fee></fee>) are mine to pay."
@@ -1418,7 +1420,7 @@
       "title": "Cancel this order?",
       "free": "Cancelling is free: the driver has not arrived yet.",
       "withFee": "The driver has arrived. A cancellation fee applies under the terms of sale: <fee></fee>.",
-      "mayHaveFee": "The pickup could not take place. A cancellation fee may apply under the terms of sale: <fee></fee>. GOFAST decides.",
+      "mayHaveFee": "The pickup could not take place. A travel fee may apply under the terms of sale. GOFAST decides.",
       "changed": "Your order has changed. Read this again before you confirm.",
       "keep": "Keep the order",
       "confirm": "Yes, cancel",
@@ -1431,8 +1433,13 @@
         "title": "Order cancelled",
         "none": "Cancelled at no cost.",
         "applies": "Cancellation fee: <fee></fee>.",
-        "backOfficeDecides": "A fee may apply: GOFAST will confirm it to you."
-      }
+        "backOfficeDecides": "A fee may apply: GOFAST will confirm it to you.",
+        "noneApartFromTravel": "No cancellation fee.",
+        "travelFees": "Travel fees for an impossible pickup, invoiced or to be confirmed by GOFAST: <fee></fee>."
+      },
+      "freeApartFromTravel": "No cancellation fee: the driver has not arrived yet.",
+      "travelFees": "Apart from any cancellation fee, a travel fee may remain to be paid for a failed pickup: <fee></fee>.",
+      "travelUnknown": "A travel fee may still be due under the terms of sale."
     }
   },
   "parcels": {
@@ -1581,7 +1588,9 @@
         "freight": "{service} delivery",
         "freightParcel": "{service} delivery, parcel {index}",
         "returnFee": "Return fee, parcel {index}",
-        "cancelFee": "Cancellation fee"
+        "cancelFee": "Cancellation fee",
+        "travelFee": "Travel fee",
+        "other": "Other service"
       },
       "totals": {
         "subtotal": "Subtotal",
@@ -2117,7 +2126,9 @@
         "cancelFee": {
           "none": "No fee.",
           "applies": "Cancellation fee: <amount></amount>.",
-          "backOfficeDecides": "Fee to be decided by the back-office."
+          "backOfficeDecides": "Fee to be decided by the back-office.",
+          "noneApartFromTravel": "No cancellation fee.",
+          "travelFees": "Travel fees, invoiced or to be decided in Incidents: <fee></fee>."
         },
         "pickup": "Pickup",
         "delivery": "Delivery",
@@ -2173,10 +2184,12 @@
           "applies": "With the cancellation fee",
           "appliesText": "The fee that applies to this order now.",
           "backOfficeDecides": "Fee decided later",
-          "backOfficeDecidesText": "The back-office decides the fee after the failed pickup.",
+          "backOfficeDecidesText": "The travel fee is decided in Incidents.",
           "submit": "Cancel the order",
           "busy": "Canceling…",
-          "keep": "Keep the order"
+          "keep": "Keep the order",
+          "travelFees": "Travel fees that may remain to be paid for failed pickups: <fee></fee>.",
+          "noneTravelText": "No cancellation fee. Pending travel fees are waived too; those already charged remain due."
         },
         "unavailable": "The service does not answer. Try again: the action will not be applied twice.",
         "outcome": {
@@ -2457,6 +2470,63 @@
         },
         "photoError": "The photo could not be loaded.",
         "recipientSlot": "Window chosen by the recipient: <date></date>, <start></start> to <end></end>"
+      },
+      "fees": {
+        "title": "Travel fees to decide",
+        "intro": "Failed pickups: charge the fee if the customer caused it. One decision for each failed pickup.",
+        "caption": "Travel fees to decide",
+        "loading": "Loading the fees to decide…",
+        "empty": "No travel fee to decide.",
+        "error": "The fees to decide cannot be loaded.",
+        "columns": {
+          "order": "Order",
+          "reason": "Reason",
+          "failed": "Failed",
+          "amount": "Amount",
+          "action": "Action"
+        },
+        "note": "Note: <note></note>",
+        "photo": "Photo",
+        "photoLabel": "View the pickup photo of order {code}",
+        "photoTitle": "Photo of the failed pickup, order <code></code>",
+        "photoAlt": "Photo of the failed pickup of order {code}",
+        "noPhoto": "No photo",
+        "driver": "Driver: <name></name>",
+        "noDriver": "Driver not recorded",
+        "openLabel": "View order {code} of the travel fee",
+        "decide": "Decide",
+        "decideLabel": "Decide the fee of order {code}",
+        "summary": "{count, plural, one {# pickup} other {# pickups}}, page {page}",
+        "pagination": "Pages of the fees to decide",
+        "dialog": {
+          "title": "Travel fee, order <code></code>",
+          "legend": "Decision",
+          "charge": "Charge the fee",
+          "chargeText": "Added to the order's invoice, or to the monthly invoice of a customer on account.",
+          "waive": "Charge nothing",
+          "waiveText": "No travel fee for this failed pickup.",
+          "final": "The decision is final. A charged fee goes on the invoice.",
+          "submit": "Record the decision",
+          "busy": "Sending…",
+          "keep": "Close",
+          "unavailable": "The service is not responding. Try again: the decision will not be applied twice."
+        },
+        "outcome": {
+          "charged": "Travel fee charged.",
+          "waived": "No fee: decision recorded.",
+          "alreadyDecided": "Another decision is already recorded. The list was reloaded.",
+          "notBillable": "The order ended without this fee: it can no longer be billed.",
+          "forbidden": "You are not allowed to do this.",
+          "notFound": "This failed pickup no longer exists.",
+          "rejected": "The server refused the request. Reload the page."
+        },
+        "reasons": {
+          "recipientAbsent": "Customer absent",
+          "phoneUnreachable": "Phone unreachable",
+          "recipientRefused": "The customer refuses to hand over the parcel",
+          "addressIncorrect": "Address not found",
+          "other": "Other"
+        }
       }
     },
     "dispatch": {
@@ -3036,7 +3106,9 @@
           "freight": "{service} delivery",
           "returnFee": "Return fee, parcel {index}",
           "returnFeeNoIndex": "Return fee",
-          "cancelFee": "Cancellation fee"
+          "cancelFee": "Cancellation fee",
+          "travelFee": "Travel fee",
+          "other": "Other service"
         },
         "services": {
           "express": "Express",
@@ -4036,7 +4108,8 @@
         "zone_update": "Zone changed",
         "surchargeSwitched": "Surcharge switched on or off",
         "customer_created": "Customer created",
-        "customer_updated": "Customer updated"
+        "customer_updated": "Customer updated",
+        "pickupFeeDecided": "Travel fee decided"
       },
       "entities": {
         "account": "Account",
@@ -5354,7 +5427,8 @@
     "lines": {
       "freight": "{service} delivery",
       "returnFee": "Return fee, parcel {index}",
-      "cancelFee": "Cancellation fee"
+      "cancelFee": "Cancellation fee",
+      "travelFee": "Travel fee"
     },
     "service": {
       "standard": "Standard",

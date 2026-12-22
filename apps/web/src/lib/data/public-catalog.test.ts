@@ -25,6 +25,7 @@ const body: ApiCatalog = {
   extras: [
     { code: "fragile", fee_millimes: null },
     { code: "return", fee_millimes: 5_300 },
+    { code: "failedPickup", fee_millimes: 5_400 },
   ],
   zones: [],
 };
@@ -75,6 +76,7 @@ describe("GH-164 the catalog of the public pages", () => {
       { code: "declaredValue", feeMillimes: null },
       { code: "retry", feeMillimes: null },
       { code: "return", feeMillimes: 5_300 },
+      { code: "failedPickup", feeMillimes: 5_400 },
     ]);
   });
 

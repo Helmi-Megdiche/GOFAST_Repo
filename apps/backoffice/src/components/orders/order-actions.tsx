@@ -184,6 +184,9 @@ export function CancelDialog({
     onClose();
   };
   const choice = choices.find((c) => c.fee === picked) ?? choices[0];
+  // R505 T43: what a cancel leaves to pay for the failed pickups, apart from the cancellation fee. A missing value is unknown: no amount.
+  const travel = order.cancel_option.travel_fees_millimes ?? 0;
+  const mayHaveFee = order.cancel_option.option === "mayHaveFee";
   const run = useRun(
     () =>
       choice
@@ -218,6 +221,11 @@ export function CancelDialog({
       }
     >
       <p>{t("cancelDialog.text")}</p>
+      {travel > 0 ? (
+        <p className="mt-3">
+          {t.rich("cancelDialog.travelFees", { fee: () => <Money millimes={travel} /> })}
+        </p>
+      ) : null}
       <fieldset className="mt-3 flex flex-col gap-2 border-0 p-0">
         <legend className="sr-only">{t("cancelDialog.legend")}</legend>
         {choices.map((c) => (
@@ -229,7 +237,11 @@ export function CancelDialog({
             disabled={run.busy}
             onChange={() => setPicked(c.fee)}
             title={t(`cancelDialog.${c.fee}`)}
-            description={t(`cancelDialog.${c.fee}Text`)}
+            description={t(
+              mayHaveFee && c.fee === "none"
+                ? "cancelDialog.noneTravelText"
+                : `cancelDialog.${c.fee}Text`,
+            )}
             end={c.fee === "applies" ? <Money millimes={c.millimes} /> : undefined}
           />
         ))}

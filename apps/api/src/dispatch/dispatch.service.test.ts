@@ -44,6 +44,9 @@ const locked = (over: Partial<LockedParcel> = {}): LockedParcel => ({
 function port(facts: LockedParcel | LockedLoss) {
   const writes: unknown[] = [];
   const p: DispatchPort = {
+    async decidePickupFee() {
+      throw new Error("not under test");
+    },
     async declareLoss(_actor, _parcel, decide) {
       const d = decide(facts);
       if (d.kind === "replay") return { declaration: d.declaration, created: false };
@@ -479,6 +482,9 @@ describe("GH-26 R4 B1 DR08: assign and unassign decisions", () => {
   function adPort(a: LockedAssign, m: LockedMission) {
     const writes: unknown[] = [];
     const p: DispatchPort = {
+      async decidePickupFee() {
+        throw new Error("not under test");
+      },
       async rescheduleOrder() {
         throw new Error("not under test");
       },
@@ -754,6 +760,9 @@ describe("GH-26 B2 R7 DR10: reschedule decisions", () => {
   function rPort(f: LockedReschedule) {
     const writes: unknown[] = [];
     const p: DispatchPort = {
+      async decidePickupFee() {
+        throw new Error("not under test");
+      },
       async declareLoss() {
         throw new Error("not under test");
       },

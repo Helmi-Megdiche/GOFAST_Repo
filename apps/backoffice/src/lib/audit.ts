@@ -70,6 +70,7 @@ const ACTIONS = [
   "staffUser.invitationSent",
   "staffUser.updated",
   "surchargeSwitched",
+  "pickupFeeDecided",
   "team.member_invited",
   "team.member_removed",
   "team.role_set",

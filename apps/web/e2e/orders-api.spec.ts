@@ -2,6 +2,7 @@ import { type Page, type Route } from "@playwright/test";
 import { expect, offContract, test } from "./contract";
 import type { components } from "@fastgo/contract";
 import { NOTIFICATIONS, uuid } from "./contract-fixtures";
+import { axe, noOverflow } from "./helpers";
 
 /**
  * Client orders and public tracking on the API adapter (#20, PR 20-c).
@@ -75,7 +76,7 @@ const order = (over: Partial<Order> = {}): Order => ({
   ],
   loss_reported: false,
   cancel: null,
-  cancel_option: { option: "free", fee_millimes: null },
+  cancel_option: { option: "free", fee_millimes: null, travel_fees_millimes: 0 },
   fragile: false,
   ...over,
 });
@@ -465,7 +466,10 @@ test("GH-151: after a failed pickup the dialog names no amount and posts backOff
   });
   await page.goto(`/fr/compte/commandes/${CODE}`);
   await openCancel(page);
-  await expect(dialog(page)).toContainText("Des frais peuvent s'appliquer");
+  await expect(dialog(page)).toContainText(
+    "Des frais de déplacement peuvent s'appliquer selon les CGV",
+  );
+  await expect(dialog(page)).toContainText("C'est GOFAST qui décide.");
   await expect(dialog(page)).not.toContainText("TND");
   await confirmCancel(page);
   await expect(page.getByRole("main")).toContainText("Commande annulée");
@@ -473,6 +477,88 @@ test("GH-151: after a failed pickup the dialog names no amount and posts backOff
     { accepted_fee: "backOfficeDecides" },
   ]);
 });
+
+// T43 R505: the travel fees of the failed pickups, apart from the cancellation fee, for every option that lets the customer cancel.
+for (const [option, fee, travel, expected] of [
+  ["free", null, 5200, "Aucuns frais d'annulation"],
+  ["withFee", 7500, 5200, "Des frais d'annulation s'appliquent"],
+  ["mayHaveFee", null, 5200, "C'est GOFAST qui décide."],
+] as const) {
+  test(`T43 R505 CMD-08: ${option} shows the travel fees apart, and posts what it posted before`, async ({
+    page,
+  }) => {
+    const api = await fakeApi(page, {
+      [`POST /v1/orders/${ID}/cancel`]: () => ({ status: 500, body: err("INTERNAL_ERROR") }),
+    });
+    api.state.order = order({
+      status: option === "mayHaveFee" ? "pickup_failed" : "assigned",
+      cancel_option: { option, fee_millimes: fee, travel_fees_millimes: travel },
+    });
+    await page.goto(`/fr/compte/commandes/${CODE}`);
+    await openCancel(page);
+    await expect(dialog(page)).toContainText(expected);
+    await expect(dialog(page)).toContainText(
+      /frais de déplacement peuvent rester à payer pour une collecte impossible\s:\s5,200\sTND/,
+    );
+    await expect(dialog(page)).not.toContainText("L'annulation est gratuite");
+    await confirmCancel(page);
+    await expect.poll(() => api.calls(`POST /v1/orders/${ID}/cancel`).length).toBe(1);
+    expect(api.calls(`POST /v1/orders/${ID}/cancel`)[0]!.body).toEqual(
+      option === "withFee"
+        ? { accepted_fee: "applies", accepted_fee_millimes: 7500 }
+        : { accepted_fee: option === "free" ? "none" : "backOfficeDecides" },
+    );
+  });
+}
+
+test("T43 R505 CMD-08: with no travel fee the free cancel says free and names nothing", async ({
+  page,
+}) => {
+  const api = await fakeApi(page);
+  api.state.order = order({
+    cancel_option: { option: "free", fee_millimes: null, travel_fees_millimes: 0 },
+  });
+  await page.goto(`/fr/compte/commandes/${CODE}`);
+  await openCancel(page);
+  await expect(dialog(page)).toContainText("L'annulation est gratuite");
+  await expect(dialog(page)).not.toContainText("déplacement");
+});
+
+test("T43 R505 RV-28: a travel fee the API does not send is said as unknown, with no amount", async ({
+  page,
+}) => {
+  const api = await fakeApi(page);
+  api.state.order = order({ cancel_option: { option: "free", fee_millimes: null } });
+  await page.goto(`/fr/compte/commandes/${CODE}`);
+  await openCancel(page);
+  await expect(dialog(page)).toContainText("Des frais de déplacement peuvent rester dus");
+  await expect(dialog(page)).not.toContainText("TND");
+});
+
+for (const [locale, button] of [
+  ["fr", "Annuler la commande"],
+  ["ar", null],
+] as const) {
+  test(`T43 R505 the cancel dialog with travel fees in ${locale} at 360 px: no horizontal scroll, axe`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    const api = await fakeApi(page);
+    api.state.order = order({
+      status: "assigned",
+      cancel_option: { option: "withFee", fee_millimes: 7500, travel_fees_millimes: 5200 },
+    });
+    await page.goto(`/${locale}/compte/commandes/${CODE}`);
+    await (
+      button
+        ? page.getByRole("button", { name: button })
+        : page.getByRole("button", { name: "إلغاء الطلب" })
+    ).click();
+    await expect(dialog(page)).toContainText("5.200".replace(".", locale === "fr" ? "," : "."));
+    expect(await noOverflow(page)).toBeLessThanOrEqual(0);
+    expect(await axe(page)).toEqual([]);
+  });
+}
 
 test("GH-151: the confirmation page shows the API's fee, then the stored amount", async ({
   page,
