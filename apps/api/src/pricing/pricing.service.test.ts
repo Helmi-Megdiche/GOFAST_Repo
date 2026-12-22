@@ -107,6 +107,8 @@ class FakeStore implements PricingStore {
     fragileFeeMillimes: null,
   };
   companies: (string | null)[] = [];
+  /** The company of each read of the grids of all zones (FE-02). */
+  zoneCompanies: (string | null)[] = [];
   /** The customers a staff member may price for. */
   customers = new Map<string, string | null>();
   async customerCompany(_actor: Actor, id: string) {
@@ -130,6 +132,14 @@ class FakeStore implements PricingStore {
       if (better) best.set(key, r);
     }
     return { id: "grid-1", rows: [...best.values()], fees: this.fees };
+  }
+  async priceLists(_tx: never, at: Date, zoneIds: string[], company: string | null) {
+    this.zoneCompanies.push(company);
+    const [calls, companies] = [this.priceListCalls.length, this.companies.length];
+    const lists = await Promise.all(zoneIds.map((z) => this.priceList(_tx, at, z, company)));
+    this.priceListCalls.length = calls;
+    this.companies.length = companies;
+    return lists;
   }
   async priceListOfOrder(_tx: never, _orderId: string, zoneId: string | null) {
     return this.priceList(_tx, new Date(T0), zoneId, null);
@@ -770,6 +780,7 @@ describe("ADM2 R206: whose grid prices", () => {
     await service().listServices(agent, "c2");
     await service().listServices(agent);
     expect(store.companies).toEqual(["company-9", null, null]);
+    expect(store.zoneCompanies).toEqual(["company-9", null, null]);
     expect((await refusal(service().listServices(agent, "c3"))).code).toBe("NOT_FOUND");
   });
 

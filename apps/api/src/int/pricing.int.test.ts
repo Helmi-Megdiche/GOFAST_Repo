@@ -312,3 +312,55 @@ describe("POST /v1/quotes and GET /v1/quotes/{id}", () => {
     await removePriceLists(q, [now, later]);
   });
 });
+
+describe('FE-02 R204 R206: the "from" price of GET /v1/services', () => {
+  const offers = async () =>
+    (await app.inject({ method: "GET", url: "/v1/services" })).json().offers as {
+      code: string;
+      from_price_millimes: number;
+      packaging_price_millimes: number | null;
+    }[];
+  /** One light parcel, no option, to the cheapest zone (Bravo). */
+  const total = async (service: string) =>
+    (await post("/v1/quotes", quoteBody({ service }), "198.51.100.44")).json().total_millimes;
+
+  it("R204 FE-02 the lowest over the zones: a cheaper zone, a dearer one, a service sold in one zone only, plus the grid's distance amount", async () => {
+    clock = Date.parse("2026-11-20T10:00:00.000Z");
+    const grid = await addPriceList(
+      q,
+      [
+        { service: "standard", millimes: 8000, zone: ZONES.bravo },
+        { service: "standard", millimes: 12000, zone: ZONES.alpha },
+        { service: "standard", millimes: 1500, zone: ZONES.bravo, packaging: true },
+        { service: "scheduled", millimes: 9000, zone: ZONES.bravo },
+      ],
+      { validFrom: "2026-11-10T00:00:00Z", distanceMillimes: 700 },
+    );
+    try {
+      const got = await offers();
+      expect(got.map((o) => [o.code, o.from_price_millimes, o.packaging_price_millimes])).toEqual([
+        ["express", 15700, 2000],
+        ["scheduled", 9700, null],
+        ["standard", 8700, 1500],
+      ]);
+      for (const o of got)
+        expect([o.code, await total(o.code)]).toEqual([o.code, o.from_price_millimes]);
+    } finally {
+      await removePriceLists(q, [grid]);
+    }
+  });
+
+  it("R204 FE-02 a grid with no distance amount: the platform's is added, as in the quote", async () => {
+    clock = Date.parse("2026-11-20T10:00:00.000Z");
+    const before = (await q("select distance_millimes from core.pricing_settings")).rows[0]
+      .distance_millimes as string;
+    await q("update core.pricing_settings set distance_millimes = 500");
+    try {
+      const standard = (await offers()).find((o) => o.code === "standard")!;
+      expect(standard.from_price_millimes).toBe(10500);
+      expect(await total("standard")).toBe(10500);
+    } finally {
+      await q("update core.pricing_settings set distance_millimes = $1", [before]);
+    }
+  });
+});

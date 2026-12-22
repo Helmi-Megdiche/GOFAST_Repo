@@ -1,3 +1,6 @@
+import { Capacitor } from "@capacitor/core";
+import { createNativeVibrate } from "./native-vibrate";
+
 /**
  * The sound of the AL05 alert (LIV-03): a repeating tone made with the Web Audio API (no audio file) and a vibration pattern.
  * It never throws when a browser has no `AudioContext` or no `navigator.vibrate`, or blocks audio until the user has tapped:
@@ -158,7 +161,10 @@ export function createAlertSound(env: AlertSoundEnv) {
       sync();
     },
 
-    /** Call it from a tap: allows audio for the session. Plays the tone if an alert is open. */
+    /**
+     * Allows audio for the session, and plays the tone if an alert is open. A browser needs a tap for it; the Android app does not and
+     * calls it when the button's place on the home screen is shown (`EnableSound`).
+     */
     async unlock() {
       const audio = ensureContext();
       if (audio === null) return;
@@ -190,8 +196,11 @@ function browserEnv(): AlertSoundEnv {
   };
   return {
     AudioContextCtor: w.AudioContext ?? w.webkitAudioContext,
-    vibrate:
-      typeof navigator.vibrate === "function" ? navigator.vibrate.bind(navigator) : undefined,
+    vibrate: Capacitor.isNativePlatform()
+      ? createNativeVibrate()
+      : typeof navigator.vibrate === "function"
+        ? navigator.vibrate.bind(navigator)
+        : undefined,
   };
 }
 

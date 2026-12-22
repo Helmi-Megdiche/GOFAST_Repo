@@ -590,7 +590,10 @@ describe("R602: an issued credit note never changes", () => {
     ).toBe("23001");
     expect(await fails("delete from gestion.credit_notes where id = $1")).toBe("23001");
     // 0069: a refund references the credit notes, so a lone TRUNCATE is refused by the foreign key (0A000); with the refunds in the list the guard answers
-    expect(await fails("truncate gestion.credit_notes, gestion.refunds", [])).toBe("23001");
+    // (and with entry_keys, 0098, which references the refunds)
+    expect(
+      await fails("truncate gestion.credit_notes, gestion.refunds, gestion.entry_keys", []),
+    ).toBe("23001");
     // a step cannot be skipped, an approved one cannot change its amount
     const p = (await propose(inv, 100)).json().id as string;
     expect(

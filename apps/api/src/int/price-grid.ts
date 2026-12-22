@@ -26,7 +26,13 @@ export async function addPriceList(
   q: Query,
   rows: GridRow[],
   /** `copyOf`: the grid the other rows come from; default: the general grid at `validFrom`. */
-  opts: { validFrom?: string | Date; contractId?: string | null; copyOf?: string } = {},
+  opts: {
+    validFrom?: string | Date;
+    contractId?: string | null;
+    copyOf?: string;
+    /** The distance amount of the grid; default: none (the platform setting). */
+    distanceMillimes?: number;
+  } = {},
 ): Promise<string> {
   const from = opts.validFrom ?? new Date();
   const contract = opts.contractId ?? null;
@@ -34,10 +40,10 @@ export async function addPriceList(
   const approver = await staff(q, "management");
   const id = (
     await q(
-      `insert into core.price_lists (contract_id, version, effective_on, created_by)
-         select $1::uuid, coalesce(max(version), 0) + 1, ($2::timestamptz at time zone 'Africa/Tunis')::date, $3::uuid
+      `insert into core.price_lists (contract_id, version, effective_on, created_by, distance_millimes)
+         select $1::uuid, coalesce(max(version), 0) + 1, ($2::timestamptz at time zone 'Africa/Tunis')::date, $3::uuid, $4::bigint
            from core.price_lists where contract_id is not distinct from $1::uuid returning id`,
-      [contract, from, author],
+      [contract, from, author, opts.distanceMillimes ?? null],
     )
   ).rows[0]!.id as string;
   for (const r of rows)

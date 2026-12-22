@@ -273,6 +273,8 @@ const EXPECTED: Record<string, Expect> = {
   "gestion.payments": { app: ["SELECT"], ro: "none", rls: true },
   // INV4 (0069) RV-21, DR26: the refunds. The app reads them under RLS (the accountant only) and writes none: gestion.create_refund does.
   "gestion.refunds": { app: ["SELECT"], ro: "none", rls: true },
+  // R202 (0098): the scope of the call that entered a payment or a refund. No right for the app or the read-only login: the definers write.
+  "gestion.entry_keys": { app: [], ro: "none", rls: true },
   // INV5 (0071) RV-21, DR26: the proofs of the payments. The app reads them under RLS (the accountant only) and writes none:
   // attach_payment_proof (definer of fastgo_invoice_writer) does. Nothing for the read-only login.
   "gestion.payment_proofs": { app: ["SELECT"], ro: "none", rls: true },
@@ -320,6 +322,8 @@ const WORKER: Record<string, Rights> = {
   // GH-10: the purge of expired quotes (hourly): it reads the id and the expiry, and deletes; nothing else.
   "core.quotes": { t: ["DELETE"], c: { SELECT: ["expires_at", "id"] } },
   "core.idempotency_keys": { t: ["DELETE", "SELECT"] },
+  // R202 (0098): the same purge for the scopes of the money entries: the expiry, and the delete.
+  "gestion.entry_keys": { t: ["DELETE"], c: { SELECT: ["expires_at"] } },
   // GH-293 (0046, D9): the purge of the positions older than 90 days: it reads the id and the time of those (the policy shows it nothing newer) and deletes them.
   "core.driver_positions": { t: ["DELETE"], c: { SELECT: ["id", "occurred_at"] } },
   // ADM1 (0080): the worker links the entries: the id, the time and the fingerprint of one, never its details.
@@ -1446,6 +1450,8 @@ const INVOICE_WRITER: Record<string, Rights> = {
   },
   // INV4 (0069): the refunds are written by create_refund and read by the settle; never changed (append-only).
   "gestion.refunds": { t: ["INSERT", "SELECT"] },
+  // R202 (0098): written by create_payment and create_refund; an expired scope is deleted before it is used again.
+  "gestion.entry_keys": { t: ["DELETE", "INSERT", "SELECT"] },
   // INV5 (0071): the proofs are written by attach_payment_proof and read by payment_proof_file and payment_json; append-only.
   "gestion.payment_proofs": { t: ["INSERT", "SELECT"] },
   // MER4 (0075): the payouts and their statement, inserted; only the transfer columns of a payout ever move.

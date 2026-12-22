@@ -106,6 +106,8 @@ export class DbIdempotencyStore extends IdempotencyStore {
         update core.orders set idempotency_scope = null
          where idempotency_scope in (select scope from core.idempotency_keys where expires_at <= ${now})`);
       const r = await tx.execute(sql`delete from core.idempotency_keys where expires_at <= ${now}`);
+      // the scopes of the money entries (0098) end at the same time; the count stays the count of keys
+      await tx.execute(sql`delete from gestion.entry_keys where expires_at <= ${now}`);
       return r.rowCount ?? 0;
     });
   }

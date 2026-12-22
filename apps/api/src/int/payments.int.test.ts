@@ -10,11 +10,12 @@ import { createRedis, type Redis } from "../auth/redis.ts";
 import { SessionStore } from "../auth/sessions.ts";
 import { authOptions } from "../auth/wiring.ts";
 import { Db } from "../db/index.ts";
-import { DbIdempotencyStore } from "../http/idempotency-db.ts";
+import { purgeExpiredIdempotency } from "../http/idempotency-purge.ts";
 import { bundledSpecPath } from "../http/spec.ts";
 import { paymentsOptions } from "../payments/wiring.ts";
 import { mergeOptions } from "../pricing/wiring.ts";
-import { account, individual, seedOrder } from "./cash-seed.ts";
+import { account, asApp, codeOf, individual, seedOrder } from "./cash-seed.ts";
+import { FlakyStore } from "./flaky-store.ts";
 import { startRedis, startTestDb, type TestDb } from "./harness.ts";
 
 // INV3 (FIN-05, R608, DR26): the payment routes over HTTP, against a real database and Redis. The rules are tested in payments-db.int.test.ts, the
@@ -41,6 +42,9 @@ let stopRedis: () => Promise<void>;
 let redis: Redis;
 let appDb: Db;
 let app: NestFastifyApplication;
+/** The idempotency store and its own lead on the API clock (the 5 minute lock). */
+let store: FlakyStore;
+const storeClock = { ahead: 0 };
 const q = (text: string, values: unknown[] = []) => testDb.superClient.query(text, values);
 
 beforeAll(async () => {
@@ -50,6 +54,7 @@ beforeAll(async () => {
   redis = createRedis(r.url);
   appDb = new Db(testDb.url("fastgo_app"), 8);
   const deps = { db: appDb, redis, authSecret: "s".repeat(40), totpKey: Buffer.alloc(32, 6) };
+  store = new FlakyStore(appDb, () => clock.now + storeClock.ahead);
   const auth = authOptions({ nodeEnv: "test", allowedOrigins: [ORIGIN] }, deps);
   const merged = mergeOptions(auth, paymentsOptions({ db: appDb, now: () => new Date(clock.now) }));
   app = await createApp(
@@ -58,7 +63,7 @@ beforeAll(async () => {
       ...auth,
       controllers: merged.controllers,
       providers: merged.providers,
-      idempotency: new DbIdempotencyStore(appDb),
+      idempotency: store,
     },
   );
 }, 240_000);
@@ -394,5 +399,144 @@ describe("T26 DR26: the payment routes", () => {
     expect((await byMethod("transfer")).every((p) => p.collected_by === null)).toBe(true);
     expect((await get("/v1/payments?method=bogus", accountant.cookie)).statusCode).toBe(400);
     expect((await get("/v1/payments?cursor=zz", accountant.cookie)).statusCode).toBe(400);
+  });
+});
+
+describe("R202 R608 T26 DR26: a payment is recorded once, whatever happens to its idempotency key", () => {
+  const DAY = 24 * 3_600_000;
+  const payments = async (invoice: string) =>
+    (await q("select id from gestion.payments where invoice_id = $1", [invoice])).rows.length;
+  const state = async (invoice: string) => ({
+    payments: await payments(invoice),
+    due: (await q("select due_millimes from gestion.invoices where id = $1", [invoice])).rows[0]
+      .due_millimes as string,
+    audit: Number(
+      (await q("select count(*) as n from gestion.audit_events where entity = 'payment'")).rows[0]
+        .n,
+    ),
+  });
+  /** As after a lost COMMIT answer: the key row is gone, the payment is there. */
+  const loseKey = async (key: string) =>
+    expect(
+      (await q("delete from core.idempotency_keys where scope like '%|' || $1", [key])).rowCount,
+    ).toBe(1);
+  const send = (body: Json, key: string) => post("/v1/payments", body, accountant.cookie, key);
+
+  it("R202 T26 complete() failing after the commit: 201 with the payment, and the same key never makes a second row, also after the 5 minute lock", async () => {
+    const invoice = await invoiceDue();
+    const key = randomUUID();
+    store.failComplete = true;
+    try {
+      const one = await send(entry(invoice), key);
+      expect(one.statusCode, JSON.stringify(one.json())).toBe(201);
+      // within the lock the call is still "running": busy after the wait, nothing written
+      expect((await send(entry(invoice), key)).statusCode).toBe(409);
+      expect(await payments(invoice)).toBe(1);
+      storeClock.ahead = 300_001;
+      const two = await send(entry(invoice), key);
+      expect([two.statusCode, two.json().id]).toEqual([201, one.json().id]);
+      expect(await payments(invoice)).toBe(1);
+    } finally {
+      store.failComplete = false;
+      storeClock.ahead = 0;
+    }
+  }, 90_000);
+
+  for (const [what, amount] of [
+    ["a partial payment", 5000],
+    ["the whole due", 12000],
+  ] as const)
+    it(`R202 DR26 the key row lost, the same call again (${what}): 201, the same payment, one row, due and audit unchanged`, async () => {
+      const invoice = await invoiceDue(12000);
+      const key = randomUUID();
+      const body = entry(invoice, { amount_millimes: amount });
+      const one = await send(body, key);
+      expect(one.statusCode, JSON.stringify(one.json())).toBe(201);
+      const before = await state(invoice);
+      await loseKey(key);
+      // the reference is compared trimmed
+      const two = await send({ ...body, reference: `  ${body.reference} ` }, key);
+      expect([two.statusCode, two.json()]).toEqual([201, one.json()]);
+      expect(await state(invoice)).toEqual(before);
+    });
+
+  it("R202 DR26 the key row lost, the same key with other content: 409 KEY_REUSED, nothing written", async () => {
+    const invoice = await invoiceDue();
+    const other = await invoiceDue();
+    const key = randomUUID();
+    expect((await send(entry(invoice), key)).statusCode).toBe(201);
+    const before = await state(invoice);
+    for (const over of [
+      { amount_millimes: 1000 },
+      { method: "cash" },
+      { reference: "VIR-FAKE-10" },
+      { paid_on: "2026-12-08" },
+      { invoice_id: other },
+    ]) {
+      await loseKey(key);
+      const res = await send(entry(invoice, over), key);
+      expect([over, res.statusCode, res.json().error?.code]).toEqual([over, 409, "KEY_REUSED"]);
+      // the refused call keeps no key row of its own (abort): put one back for the next turn
+      await q(
+        `insert into core.idempotency_keys (scope, fingerprint, token, locked_until, expires_at, status)
+         values ('x|' || $1, 'x', gen_random_uuid(), now(), now(), 'running')`,
+        [key],
+      );
+    }
+    expect(await state(invoice)).toEqual(before);
+    expect(await payments(other)).toBe(0);
+  });
+
+  it("R202 another key with the same body is a second payment", async () => {
+    const invoice = await invoiceDue();
+    const one = await send(entry(invoice), randomUUID());
+    const two = await send(entry(invoice), randomUUID());
+    expect([one.statusCode, two.statusCode]).toEqual([201, 201]);
+    expect(two.json().id).not.toBe(one.json().id);
+    expect(await payments(invoice)).toBe(2);
+  });
+
+  it("R202 24 h later the key may be used again, before any purge; the worker purges the expired scopes only", async () => {
+    const invoice = await invoiceDue();
+    const old = randomUUID();
+    const key = randomUUID();
+    expect((await send(entry(invoice, { amount_millimes: 1000 }), old)).statusCode).toBe(201);
+    const one = await send(entry(invoice, { amount_millimes: 2000 }), key);
+    const started = clock.now;
+    clock.now += DAY + 1000;
+    const workerDb = new Db(testDb.url("fastgo_worker"), 1);
+    try {
+      const two = await send(entry(invoice, { amount_millimes: 2000 }), key);
+      expect(two.statusCode, JSON.stringify(two.json())).toBe(201);
+      expect(two.json().id).not.toBe(one.json().id);
+      expect(await payments(invoice)).toBe(3);
+      const scopes = async (k: string) =>
+        (await q("select 1 from gestion.entry_keys where scope like '%|' || $1", [k])).rows.length;
+      expect([await scopes(old), await scopes(key)]).toEqual([1, 1]);
+      await purgeExpiredIdempotency(workerDb, () => new Date(clock.now));
+      expect([await scopes(old), await scopes(key)]).toEqual([0, 1]);
+    } finally {
+      clock.now = started;
+      await workerDb.close();
+    }
+  });
+
+  it("R202 RV-21 the definer refuses a scope with no expiry, and another actor's use of a live scope", async () => {
+    const invoice = await invoiceDue();
+    const create = (who: string, expires: string | null) =>
+      asApp(
+        testDb,
+        { user: who, role: "accountant" },
+        "select gestion.create_payment($1, 1000, 'cash', 'REC-FAKE-1', '2026-12-09', '2026-12-10T09:00:00Z', $2, $3::timestamptz)",
+        [invoice, `test|${invoice}`, expires],
+      );
+    expect(await codeOf(create(accountant.id, null))).toBe("22023");
+    expect(await payments(invoice)).toBe(0);
+    await create(accountant.id, "2026-12-11T09:00:00Z");
+    const second = await person("accountant");
+    await expect(create(second.id, "2026-12-11T09:00:00Z")).rejects.toMatchObject({
+      hint: "keyReused",
+    });
+    expect(await payments(invoice)).toBe(1);
   });
 });
