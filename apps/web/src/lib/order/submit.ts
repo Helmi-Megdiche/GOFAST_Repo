@@ -6,7 +6,7 @@ import { orderAccountPort, ordersPort, pricingPort, sharedAuthPort } from "../da
 import type { OrderError } from "../data/orders";
 import { now } from "./clock";
 import { clearDraft, isDraftLocked, loadDraft, saveDraft, type OrderDraft } from "./draft";
-import { forgetPhoneProof, phoneProofFor } from "./phone-proof";
+import { forgetPhoneProof } from "./phone-proof";
 import { rememberPlaced } from "./placed-here";
 import { quoteDesk } from "./quotes";
 import { buildOrderRequest, fingerprint } from "./request";
@@ -69,6 +69,20 @@ async function openGuestSession(code: string): Promise<void> {
  */
 export async function submitOrder(draft: OrderDraft): Promise<SubmitResult> {
   if (isDraftLocked(draft.idempotencyKey)) return { status: "signIn" };
+  // Who the API will take this order from: the cookie says it, not the copy, and a dead session with a
+  // proof is a guest there, never a 401. Asked before the draft is read: another tab may change it.
+  const copy = sessionOwner();
+  let sender = copy;
+  if (ordersPort().kind === "api") {
+    const live = await orderAccountPort().signedInUser();
+    if (live === undefined) {
+      const waiting = (loadDraft() ?? draft).pendingSubmit;
+      return waiting ? { status: "lost", cause: waiting.cause } : { status: "unavailable" };
+    }
+    // The session ended or changed under this tab (GH-143).
+    if (copy !== null && live !== copy) return { status: "signIn" };
+    sender = live;
+  }
   const stored = loadDraft();
   if (!stored || stored.idempotencyKey !== draft.idempotencyKey) {
     return (await existingOrder(draft.idempotencyKey)) ?? { status: "incomplete" };
@@ -99,18 +113,12 @@ export async function submitOrder(draft: OrderDraft): Promise<SubmitResult> {
     return { status: "lost" };
   }
 
-  // R202: a retry goes out as whoever sent the first attempt, or its refusal proves nothing. The API
-  // takes a dead session with a proof as a guest, never a 401, so the session is checked first.
-  const owner = pending?.owner === undefined ? sessionOwner() : pending.owner;
-  if (port.kind === "api" && owner && (pending || phoneProofFor(draft.sender.phone))) {
-    const signedIn = await orderAccountPort().stillSignedIn(owner);
-    if (signedIn === "unavailable") {
-      return pending ? { status: "lost", cause: pending.cause } : { status: "unavailable" };
-    }
-    if (!signedIn) return { status: "signIn" };
-  }
-  // A guest who signed in since: the order, if any, is the light account's.
-  const asGuest = port.kind === "api" && pending != null && owner === null && hasSessionCopy();
+  // R202: a retry goes out as whoever sent the first attempt, or its refusal proves nothing.
+  const owner = pending ? (pending.owner === undefined ? sender : pending.owner) : sender;
+  // Sent as an account that is not the one signed in now: that account signs in first.
+  if (owner !== null && owner !== sender) return { status: "signIn" };
+  // A guest who signed in since: the order, if any, is the light account's, so no cookie is sent.
+  const asGuest = owner === null && sender !== null;
 
   const attempt = {
     ...stored,
@@ -142,7 +150,7 @@ export async function submitOrder(draft: OrderDraft): Promise<SubmitResult> {
     forgetPhoneProof();
     clearDraft();
     if (asGuest) rememberPlaced(result.code);
-    else if (port.kind === "api" && !hasSessionCopy()) await openGuestSession(result.code);
+    if (port.kind === "api" && !hasSessionCopy()) await openGuestSession(result.code);
     return { status: "created", code: result.code };
   }
 

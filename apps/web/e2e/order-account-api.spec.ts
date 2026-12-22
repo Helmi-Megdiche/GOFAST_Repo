@@ -512,6 +512,30 @@ test("R202: a guest's lost order, then a sign-in as someone else: the retry is s
   await expect(card(page).getByText(GUEST_TEXT)).toBeVisible();
 });
 
+test("R202: a session this device forgot, then found again: the retry is still that account's, same key", async ({
+  page,
+  baseURL,
+}) => {
+  const api = await fakeApi(page);
+  await page.context().addCookies([{ name: "fake_session", value: "mine", url: baseURL! }]);
+  api.state.orders.push({ status: 500, body: apiError(500) });
+  await review(page);
+  await page.evaluate(() => localStorage.removeItem("fg.mock.session"));
+  await validate(page).click();
+  await expect(page.getByRole("button", { name: RETRY })).toBeVisible();
+  await page.goto("/fr/compte");
+  await expect
+    .poll(() => page.evaluate(() => localStorage.getItem("fg.mock.session")))
+    .not.toBeNull();
+  await page.goto("/fr/commander/verification");
+  await page.getByRole("button", { name: RETRY }).click();
+  await created(page, api);
+  const sent = api.calls("POST /v1/orders");
+  expect(sent).toHaveLength(2);
+  expect(sent[1]!.key).toBe(sent[0]!.key);
+  for (const { cookie } of sent) expect(cookie).toContain("fake_session");
+});
+
 test("R202: the session ends before the retry: sign-in, then the same key and bytes", async ({
   page,
 }) => {
@@ -519,6 +543,7 @@ test("R202: the session ends before the retry: sign-in, then the same key and by
   api.state.orders.push({ status: 500, body: apiError(500) });
   await review(page);
   await validate(page).click();
+  await expect(page.getByRole("button", { name: RETRY })).toBeVisible();
   api.state.me = null;
   await page.getByRole("button", { name: RETRY }).click();
   await expect(page).toHaveURL(BACK_TO_REVIEW);
@@ -569,7 +594,8 @@ test("a double click while GET /v1/me loads sends one order", async ({ page }) =
   await expect.poll(() => api.calls("GET /v1/me").length).toBe(before + 1);
   release();
   await created(page, api);
-  expect(api.calls("GET /v1/me")).toHaveLength(before + 1);
+  // One for the phone, one before the send (who the API takes the order from).
+  expect(api.calls("GET /v1/me")).toHaveLength(before + 2);
   expect(api.calls("POST /v1/orders")).toHaveLength(1);
 });
 

@@ -68,7 +68,10 @@ beforeEach(() => {
   vi.stubEnv("API_ORIGIN", "http://api.test");
   vi.stubGlobal("fetch", async (request: Request) => {
     // A signed-in person's session is checked before a proof is sent (R202): still there.
-    if (request.method === "GET") return json(200, me(getSession()!.userId));
+    if (request.method === "GET") {
+      const userId = getSession()?.userId;
+      return userId ? json(200, me(userId)) : failure(401, "AUTH_REQUIRED");
+    }
     bodies.push(await request.text());
     return answer();
   });

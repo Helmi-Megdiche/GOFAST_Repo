@@ -288,8 +288,8 @@ export interface OrderAccountPort {
   readonly kind: "mock" | "api";
   /** Whether the draft's sender phone is already the signed-in account's verified phone. */
   phoneState(draftPhone: string): Promise<PhoneState>;
-  /** Whether the server still knows this user's session: the API takes an order without one as a guest's. */
-  stillSignedIn(userId: string): Promise<boolean | "unavailable">;
+  /** The user of the live session, null for none, undefined when it could not be read. */
+  signedInUser(): Promise<string | null | undefined>;
   /** R605, in millimes. null: unknown (no API route), so nothing is shown. */
   returnBalanceMillimes(accountId: string | null): number | null;
   /** CMD-03, after the right order code (R101). */

@@ -1,6 +1,7 @@
 /**
- * CMD-03, R202: the orders this tab placed as a guest and cannot read (a replay sets no cookie, the
- * session could not be read, or another account signed in since). W16 shows their number instead of asking for a sign-in. Numbers only.
+ * CMD-03, R202: the orders this tab placed as a guest and may not be able to read (a replay sets no
+ * cookie, the session could not be read, or another account signed in since). W16 shows their number
+ * instead of asking for a sign-in. Numbers only.
  */
 const KEY = "fg.order.placedHere";
 

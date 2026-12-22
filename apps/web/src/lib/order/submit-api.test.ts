@@ -20,6 +20,9 @@ let answer: () => Response | Promise<Response>;
 const json = (status: number, data: unknown) =>
   new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json" } });
 
+/** GET /v1/me: who the cookie says is signed in. */
+let account: () => Response | Promise<Response>;
+
 beforeEach(() => {
   useMemoryStorage();
   const tab = new Map<string, string>();
@@ -32,7 +35,9 @@ beforeEach(() => {
   calls = [];
   vi.stubEnv("NEXT_PUBLIC_API_DOMAINS", "auth,orders,pricing");
   vi.stubEnv("API_ORIGIN", "http://api.test");
+  account = () => json(401, { error: { code: "AUTH_REQUIRED" } });
   vi.stubGlobal("fetch", async (request: Request) => {
+    if (request.method === "GET") return account();
     calls.push({ key: request.headers.get("Idempotency-Key"), body: await request.text() });
     return answer();
   });
@@ -293,14 +298,15 @@ describe("submitOrder of a guest (CMD-03)", () => {
 
   /** POST /v1/orders answers 201, then GET /v1/me answers `read`. */
   const guest = (read: () => Response | Promise<Response>) => {
-    const answers = [() => json(201, { tracking_number: CODE }), read];
-    answer = () => answers.shift()!();
+    answer = () => {
+      account = read; // what the cookie of the 201 gives
+      return json(201, { tracking_number: CODE });
+    };
     return submitOrder(saved());
   };
 
   it("reads the session the 201 opened: nothing to remember", async () => {
     expect(await guest(() => json(200, PHONE_ME))).toEqual({ status: "created", code: CODE });
-    expect(calls).toHaveLength(2);
     expect(hasSessionCopy()).toBe(true);
     expect(placedHere(CODE)).toBe(false);
   });
@@ -334,15 +340,14 @@ describe("a retry goes out as the sender of the first attempt (R202)", () => {
     phoneVerified: true,
     maskedPhone: "+216 ** *** 000",
   });
+  const me = (userId: string) => () =>
+    json(200, { account_id: userId, user_id: userId, kind: "customer", phone_verified: true });
   const CODE = "FG-5A1C-0001";
   let posts: { credentials: string; key: string | null; body: string }[];
-  /** GET /v1/me. */
-  let account: () => Response | Promise<Response>;
 
   beforeEach(() => {
     posts = [];
     forgetPhoneProof();
-    account = () => json(401, { error: { code: "AUTH_REQUIRED" } });
     vi.stubGlobal("fetch", async (request: Request) => {
       if (request.method === "GET") return account();
       posts.push({
@@ -354,47 +359,65 @@ describe("a retry goes out as the sender of the first attempt (R202)", () => {
     });
   });
 
-  it("a guest who signed in since sends the same key and bytes without the cookie", async () => {
+  /** The first attempt, its answer lost, with nothing or a session copy on this device. */
+  async function lose(copy: string | null, live: string | null) {
+    if (copy) setSession(session(copy));
+    if (live) account = me(live);
     const draft = saved();
     answer = cut;
-    await submitOrder(draft);
-    expect(loadDraft()?.pendingSubmit?.owner).toBeNull();
-    setSession(session("acc-1"));
+    expect(await submitOrder(draft)).toEqual({ status: "lost" });
+    expect(loadDraft()?.pendingSubmit?.owner).toBe(live);
     answer = () => json(201, { tracking_number: CODE });
+    return draft;
+  }
+
+  it.each([
+    ["with a copy", true],
+    ["whose sign-in answer was lost (no copy)", false],
+  ])("a guest who signed in since, %s: same key and bytes, no cookie", async (_label, copy) => {
+    const draft = await lose(null, null);
+    account = me("acc-1");
+    if (copy) setSession(session("acc-1"));
     expect(await submitOrder(draft)).toEqual({ status: "created", code: CODE });
     expect(posts[1]).toEqual({ ...posts[0], credentials: "omit" });
     expect(posts[0]!.credentials).not.toBe("omit");
     expect(placedHere(CODE)).toBe(true);
   });
 
-  it("a guest still signed out keeps the cookie of the answer", async () => {
-    const draft = saved();
-    answer = cut;
-    await submitOrder(draft);
+  it("a guest still signed out: the retry may take the cookie of the answer", async () => {
+    const draft = await lose(null, null);
     await submitOrder(draft);
     expect(posts[1]).toEqual(posts[0]);
   });
 
-  it("an ended session sends no retry as a guest: sign-in, same key kept", async () => {
+  it("a live cookie with no copy is that account: the retry sends the cookie", async () => {
+    const draft = await lose(null, "acc-1");
     setSession(session("acc-1"));
-    const draft = saved();
-    answer = cut;
-    await submitOrder(draft);
+    expect(await submitOrder(draft)).toEqual({ status: "created", code: CODE });
+    expect(posts[1]).toEqual(posts[0]);
+  });
+
+  it.each([
+    ["ended", null, null],
+    ["ended, copy kept", "acc-1", null],
+    ["is another account's", null, "acc-2"],
+  ])("the session %s: sign-in, nothing sent, same key kept", async (_label, copy, live) => {
+    const draft = await lose(copy, "acc-1");
+    account = live ? me(live) : () => json(401, { error: { code: "AUTH_REQUIRED" } });
     expect(await submitOrder(draft)).toEqual({ status: "signIn" });
     expect(posts).toHaveLength(1);
   });
 
   it("the account cannot be read: the retry waits, the first send says so", async () => {
-    setSession(session("acc-1"));
     const draft = saved();
     account = cut;
-    rememberPhoneProof(draft.sender.phone, "pc-1");
     expect(await submitOrder(draft)).toEqual({ status: "unavailable" });
     expect(loadDraft()?.pendingSubmit).toBeNull();
-    forgetPhoneProof();
-    answer = cut;
-    await submitOrder(draft);
-    expect(await submitOrder(draft)).toEqual({ status: "lost" });
+    clearDraft();
+    account = me("acc-1");
+    const again = await lose(null, "acc-1");
+    account = cut;
+    expect(await submitOrder(again)).toEqual({ status: "lost" });
     expect(posts).toHaveLength(1);
   });
 
@@ -403,6 +426,22 @@ describe("a retry goes out as the sender of the first attempt (R202)", () => {
     const draft = saved();
     rememberPhoneProof(draft.sender.phone, "pc-1");
     expect(await submitOrder(draft)).toEqual({ status: "signIn" });
+    expect(posts).toHaveLength(0);
+  });
+
+  it("a draft changed or cleared in another tab during the session read is not sent", async () => {
+    const draft = saved();
+    account = () => {
+      saveDraft({ ...draft, recipient: { ...draft.recipient, name: "Autre Nom" } });
+      return me("acc-1")();
+    };
+    expect(await submitOrder(draft)).toEqual({ status: "changed" });
+    account = () => {
+      clearDraft();
+      return me("acc-1")();
+    };
+    expect(await submitOrder(draft)).toEqual({ status: "incomplete" });
+    expect(loadDraft()).toBeNull();
     expect(posts).toHaveLength(0);
   });
 });

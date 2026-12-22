@@ -34,13 +34,13 @@ export function createApiOrderAccount(client: Client): OrderAccountPort {
       }
     },
 
-    async stillSignedIn(userId) {
+    async signedInUser() {
       try {
         const { data, response } = await client.GET("/v1/me");
-        if (response.status === 401) return false;
-        return response.status === 200 && data ? data.user_id === userId : "unavailable";
+        if (response.status === 401) return null;
+        return response.status === 200 && data ? data.user_id : undefined;
       } catch (error) {
-        if (error instanceof NetworkError) return "unavailable";
+        if (error instanceof NetworkError) return undefined;
         throw error;
       }
     },
