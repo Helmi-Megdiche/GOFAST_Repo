@@ -2296,10 +2296,54 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List the délégations with their names and whether they are active
-         * @description The cahier's `/v1/zones` route (technique-api.md: GET, POST, PATCH for Admin, Opérations, Logistique; read Direction). This slice adds GET only. DR18: Direction, Opérations, Logistique and Admin read; every other role gets 403. Cursor pagination, ordered by French name. Inactive zones are listed (`active: false`). Agent is not in the cahier's roles for this route, so the zone filter of the dispatch queue for an Agent uses the zone names carried by the queue items, not this list.
+         * List the zones with their names and whether they are active
+         * @description The cahier's `/v1/zones` route (technique-api.md: GET, POST, PATCH for Admin, Opérations, Logistique; read Direction). DR18: Direction, Opérations, Logistique and Admin read; every other role gets 403. Cursor pagination, ordered by French name. Inactive zones are listed (`active: false`). Agent is not in the cahier's roles for this route, so the zone filter of the dispatch queue for an Agent uses the zone names carried by the queue items, not this list.
          */
         get: operations["listZones"];
+        put?: never;
+        /**
+         * Create a delivery zone from a drawn outline
+         * @description BO-13, R201, DR18. Opérations, Logistique and Admin; Direction only reads (403). An active zone counts from the next zone check and the next quote; quotes and orders already made keep their zones. A name another zone already has in any of the three languages, letter case and accents aside, answers 422 with the field (`name`, `name_ar` or `name_en`) and the reason `zoneNameTaken`: an import file finds a zone by its name (so a second send creates nothing). Points that do not make a surface, or whose sides cross, or a shape over 2 degrees wide or high, answer 400 with `fields: [{ name: points, reason: badOutline }]`. Written to the audit log.
+         */
+        post: operations["createZone"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/zones/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Rename a zone, redraw it, or switch it on or off
+         * @description BO-13, R201, DR18. The PATCH of the cahier row `/v1/zones` (technique-api.md:41), with the zone in the path. Opérations, Logistique and Admin; Direction only reads (403). Only the fields sent change. `points` replaces the whole outline. A zone is never deleted: `active: false` takes it out of the zone checks, the quotes and the choices of a driver, and quotes and orders already made keep it; a driver who covers it keeps it in his profile. Same refusals as `createZone`. A call that changes nothing answers 200 and writes nothing; a change is written to the audit log with the values before and after.
+         */
+        patch: operations["updateZone"];
+        trace?: never;
+    };
+    "/v1/zones/map": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Every zone with its outline and its activity of the day, for the zones screen
+         * @description BO-13, DR18 (screen A17). Addition to the cahier: `GET /v1/zones` has no outline, and `GET /v1/dispatch/zones` has the active zones only and refuses Direction. Switched-off zones are included. Délégation outlines come from OpenStreetMap (ODbL): a screen that shows them shows "© OpenStreetMap contributors".
+         */
+        get: operations["getZonesMap"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5271,12 +5315,70 @@ export interface components {
         } | {
             zone_id: components["schemas"]["ResourceId"];
         };
+        ZoneCreate: {
+            /**
+             * @description False to prepare a zone before it opens.
+             * @default true
+             */
+            active: boolean;
+            governorate: components["schemas"]["ZoneGovernorate"];
+            /** @description The name in French. */
+            name: components["schemas"]["ZoneName"];
+            name_ar: components["schemas"]["ZoneName"];
+            name_en: components["schemas"]["ZoneName"];
+            points: components["schemas"]["ZonePoints"];
+        };
+        /**
+         * @description D1: the Grand Tunis, the only area served today.
+         * @enum {string}
+         */
+        ZoneGovernorate: "Tunis" | "Ariana" | "Ben Arous" | "Manouba";
         ZoneList: {
             items: components["schemas"]["ZoneStaff"][];
             /** @description Pass it as `cursor` for the next page. Null on the last page. */
             next_cursor: string | null;
         };
-        /** @description DR18. One délégation as staff read it (`GET /v1/zones`). It has the fields of the zones of the service catalog (`ServiceCatalog.zones`, same names) and `active`, because staff also see the zones that are switched off. No polygon. */
+        ZoneMap: {
+            /** @description By French name. Not paged, the map needs all of them. */
+            items: components["schemas"]["ZoneOnMap"][];
+        };
+        /** @description Spaces at both ends are removed. No other zone has it, in any of the three languages. */
+        ZoneName: string;
+        ZoneOnMap: {
+            active: boolean;
+            /** @description A point inside the zone, to place its name. Null while the zone has no outline. */
+            center: components["schemas"]["MapPoint"] | null;
+            /** @description The drivers whose profile covers the zone (R302). */
+            drivers: number;
+            governorate: string;
+            governorate_ar: string;
+            governorate_en: string;
+            id: components["schemas"]["ResourceId"];
+            /** @description The name in French. */
+            name: string;
+            name_ar: string;
+            name_en: string;
+            /** @description PROVISIONAL definition. The orders created today (Tunis time) whose pickup address is in the zone, canceled ones left out. */
+            orders_today: number;
+            /** @description The coordinates of a GeoJSON MultiPolygon, simplified for display. Never use it to decide in which zone a point is. Null while the zone has no outline. */
+            outline: components["schemas"]["MapPolygon"][] | null;
+            /** @description The exact corners, ready to edit and send back, when the zone is one shape with no hole and at most 200 corners. Null for a larger outline such as most délégations: it can only be drawn again. */
+            points: components["schemas"]["ZonePoints"] | null;
+        };
+        /** @description The corners of the zone in order, one shape with no hole. The first point is not repeated at the end: the server closes the shape. At most 200. A shape wider or higher than 2 degrees is refused. */
+        ZonePoints: components["schemas"]["MapPoint"][];
+        /** @description The zone after the change, and the active zones it now overlaps. */
+        ZoneSaved: {
+            /** @description The other active zones that share more than one hectare with it, by French name; empty when the zone is switched off. A point in two active zones belongs to the smaller one (the cahier says nothing of overlaps: provisional). */
+            overlaps: {
+                id: components["schemas"]["ResourceId"];
+                name: string;
+                name_ar: string;
+                name_en: string;
+            }[];
+            zone: components["schemas"]["ZoneOnMap"];
+        };
+        /** @description DR18. One zone as staff read it (`GET /v1/zones`). It has the fields of the zones of the service catalog (`ServiceCatalog.zones`, same names) and `active`, because staff also see the zones that are switched off. No polygon. */
         ZoneStaff: {
             /** @description Only active zones are offered to customers and can be given to a driver. */
             active: boolean;
@@ -5288,6 +5390,15 @@ export interface components {
             name: string;
             name_ar: string;
             name_en: string;
+        };
+        ZoneUpdate: {
+            active?: boolean;
+            governorate?: components["schemas"]["ZoneGovernorate"];
+            /** @description The name in French. */
+            name?: components["schemas"]["ZoneName"];
+            name_ar?: components["schemas"]["ZoneName"];
+            name_en?: components["schemas"]["ZoneName"];
+            points?: components["schemas"]["ZonePoints"];
         };
     };
     responses: {
@@ -5451,6 +5562,8 @@ export interface components {
         /** @description The claim's reference `T-NNNN` (the cahier's `{id}`). */
         TicketRef: components["schemas"]["TicketRef"];
         TrackingNumberPath: components["schemas"]["TrackingNumber"];
+        /** @description A delivery zone. */
+        ZoneId: string;
     };
     requestBodies: never;
     headers: never;
@@ -9535,6 +9648,93 @@ export interface operations {
                 };
             };
             400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createZone: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ZoneCreate"];
+            };
+        };
+        responses: {
+            /** @description Created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ZoneSaved"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            409: components["responses"]["StateConflict"];
+            422: components["responses"]["RuleRefused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    updateZone: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A delivery zone. */
+                id: components["parameters"]["ZoneId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ZoneUpdate"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ZoneSaved"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
+            422: components["responses"]["RuleRefused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getZonesMap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Every zone. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ZoneMap"];
+                };
+            };
             401: components["responses"]["AuthRequired"];
             403: components["responses"]["AccessDenied"];
             500: components["responses"]["InternalError"];

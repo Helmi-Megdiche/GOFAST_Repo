@@ -1,0 +1,127 @@
+# ADM6 (BO-13, R201, DR18): the delivery zones as staff draw and edit them (screen A17). The plain list is `ZoneList` in quote.yaml.
+# PROVISIONAL team values, the cahier gives none: 80 characters, 200 corners, 2 degrees, one hectare, the smaller zone wins an overlap.
+ZoneGovernorate:
+  type: string
+  description: "D1: the Grand Tunis, the only area served today."
+  enum: [Tunis, Ariana, Ben Arous, Manouba]
+ZoneName:
+  type: string
+  minLength: 1
+  maxLength: 80
+  pattern: '\S'
+  description: Spaces at both ends are removed. No other zone has it, in any of the three languages.
+ZonePoints:
+  type: array
+  description: >-
+    The corners of the zone in order, one shape with no hole. The first point is not repeated at the end: the server closes the shape. At most 200.
+    A shape wider or higher than 2 degrees is refused.
+  minItems: 3
+  maxItems: 200
+  items: { $ref: "dispatch-map.yaml#/MapPoint" }
+ZoneCreate:
+  type: object
+  required: [name, name_ar, name_en, governorate, points]
+  additionalProperties: false
+  properties:
+    name:
+      description: The name in French.
+      $ref: "#/ZoneName"
+    name_ar: { $ref: "#/ZoneName" }
+    name_en: { $ref: "#/ZoneName" }
+    governorate: { $ref: "#/ZoneGovernorate" }
+    points: { $ref: "#/ZonePoints" }
+    active:
+      type: boolean
+      default: true
+      description: False to prepare a zone before it opens.
+ZoneUpdate:
+  type: object
+  minProperties: 1
+  additionalProperties: false
+  properties:
+    name:
+      description: The name in French.
+      $ref: "#/ZoneName"
+    name_ar: { $ref: "#/ZoneName" }
+    name_en: { $ref: "#/ZoneName" }
+    governorate: { $ref: "#/ZoneGovernorate" }
+    points: { $ref: "#/ZonePoints" }
+    active: { type: boolean }
+ZoneOnMap:
+  type: object
+  required:
+    - id
+    - name
+    - name_ar
+    - name_en
+    - governorate
+    - governorate_ar
+    - governorate_en
+    - active
+    - center
+    - outline
+    - points
+    - drivers
+    - orders_today
+  additionalProperties: false
+  properties:
+    id: { $ref: "common.yaml#/ResourceId" }
+    name: { type: string, description: The name in French. }
+    name_ar: { type: string }
+    name_en: { type: string }
+    governorate: { type: string }
+    governorate_ar: { type: string }
+    governorate_en: { type: string }
+    active: { type: boolean }
+    center:
+      description: A point inside the zone, to place its name. Null while the zone has no outline.
+      oneOf: [{ $ref: "dispatch-map.yaml#/MapPoint" }, { type: "null" }]
+    outline:
+      description: >-
+        The coordinates of a GeoJSON MultiPolygon, simplified for display. Never use it to decide in which zone a point is. Null while the zone
+        has no outline.
+      oneOf:
+        - type: array
+          items: { $ref: "dispatch-map.yaml#/MapPolygon" }
+        - type: "null"
+    points:
+      description: >-
+        The exact corners, ready to edit and send back, when the zone is one shape with no hole and at most 200 corners. Null for a larger outline such as most délégations: it can
+        only be drawn again.
+      oneOf: [{ $ref: "#/ZonePoints" }, { type: "null" }]
+    drivers:
+      { type: integer, minimum: 0, description: The drivers whose profile covers the zone (R302). }
+    orders_today:
+      type: integer
+      minimum: 0
+      description: PROVISIONAL definition. The orders created today (Tunis time) whose pickup address is in the zone, canceled ones left out.
+ZoneMap:
+  type: object
+  required: [items]
+  additionalProperties: false
+  properties:
+    items:
+      type: array
+      description: By French name. Not paged, the map needs all of them.
+      items: { $ref: "#/ZoneOnMap" }
+ZoneSaved:
+  type: object
+  description: The zone after the change, and the active zones it now overlaps.
+  required: [zone, overlaps]
+  additionalProperties: false
+  properties:
+    zone: { $ref: "#/ZoneOnMap" }
+    overlaps:
+      type: array
+      description: >-
+        The other active zones that share more than one hectare with it, by French name; empty when the zone is switched off. A point in two
+        active zones belongs to the smaller one (the cahier says nothing of overlaps: provisional).
+      items:
+        type: object
+        required: [id, name, name_ar, name_en]
+        additionalProperties: false
+        properties:
+          id: { $ref: "common.yaml#/ResourceId" }
+          name: { type: string }
+          name_ar: { type: string }
+          name_en: { type: string }

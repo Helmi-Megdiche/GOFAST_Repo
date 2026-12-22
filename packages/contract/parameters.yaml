@@ -235,3 +235,11 @@ PickupPointId:
   schema:
     type: string
     format: uuid
+ZoneId:
+  name: id
+  in: path
+  required: true
+  description: A delivery zone.
+  schema:
+    type: string
+    format: uuid
