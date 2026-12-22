@@ -565,14 +565,16 @@ async function newCodCompany(): Promise<string> {
   });
   return m.company;
 }
+let payouts = 0;
+/** One payout per company and Tuesday: each call takes the Tuesday after the last one. */
 async function newPayout(company?: string): Promise<string> {
   const id = company ?? (await codMerchant(testDb)).company;
   return (
     await q(
       `insert into gestion.cod_payouts (company_id, payout_on, period_from, period_to, status, collected_millimes, fees_millimes,
                                         deducted_millimes, net_millimes, prepared_by, prepared_at)
-       values ($1, '2025-01-07', '2024-12-31', '2025-01-06', 'prepared', 1000, 0, 0, 1000, $2, now()) returning id`,
-      [id, actors.accountant!.id],
+       values ($1, date '2025-01-07' + 7 * $3::int, date '2024-12-31' + 7 * $3::int, date '2025-01-06' + 7 * $3::int, 'prepared', 1000, 0, 0, 1000, $2, now()) returning id`,
+      [id, actors.accountant!.id, payouts++],
     )
   ).rows[0].id as string;
 }
@@ -1167,6 +1169,18 @@ const DEFS: Record<string, Def> = {
       method: "GET",
       url: `/v1/cod-payouts/${await newPayout(actor.role === "merchant" ? actor.company : undefined)}`,
     }),
+  },
+  getCodPayoutPdf: {
+    success: 200,
+    prepare: async (actor) => ({
+      method: "GET",
+      url: `/v1/cod-payouts/${await newPayout(actor.role === "merchant" ? actor.company : undefined)}/pdf`,
+    }),
+  },
+  // MER7 (EX11): the merchant's own company, named by the session.
+  getMerchantDashboard: {
+    success: 200,
+    prepare: async () => ({ method: "GET", url: "/v1/me/merchant-dashboard" }),
   },
   createCodPayout: {
     success: 201,

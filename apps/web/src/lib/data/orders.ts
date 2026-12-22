@@ -54,6 +54,8 @@ export type OrderError =
   | "quoteNotAccepted"
   | "serviceUnavailable"
   | "paymentNotAllowed"
+  | "invoiceOverdue"
+  | "creditLimitExceeded"
   | "accountClosed"
   | "returnFeeDue"
   | "freightPayerNotAccepted"

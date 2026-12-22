@@ -1,0 +1,76 @@
+import { expect, test, type Page } from "@playwright/test";
+import { LOCALES, MORNING, VIEWPORTS, checkPage, openForm } from "./helpers";
+
+/** MER7 (PRO-02, PRO-04, PRO-05, P01): the merchant space on the mock data layer. Fake data. */
+
+const PASSWORD = "fastgo-demo-2026";
+const ADMIN = "+216 71 000 011";
+const PAYOUT = "00000000-0000-4000-8000-000000000012";
+
+async function signIn(page: Page) {
+  await openForm(page, "/fr/connexion");
+  await page.locator('main input[name="identifier"]').fill(ADMIN);
+  await page.locator('main input[name="password"]').fill(PASSWORD);
+  await page.locator('main button[type="submit"]').last().click();
+  await expect(page).not.toHaveURL(/\/connexion/);
+}
+
+const main = (page: Page) => page.locator("main");
+
+const FILE = {
+  name: "commandes-exemple.csv",
+  mimeType: "text/csv",
+  buffer: Buffer.from("nom;telephone\nExemple;+21620000000\n"),
+};
+
+async function fillImport(page: Page, locale: string) {
+  await page.goto(`/${locale}/pro/import`);
+  await main(page).locator('input[type="file"]').setInputFiles(FILE);
+  await expect(main(page).getByText(FILE.name)).toBeVisible();
+  await main(page).locator('[data-field="zoneId"]').selectOption({ index: 1 });
+  await main(page).locator('[data-field="slot"]').selectOption({ index: 1 });
+}
+
+const PAGES = [
+  { path: "/pro", name: "p01", ready: "[data-chart]" },
+  { path: "/pro/import", name: "p02", ready: '[data-field="slot"]' },
+  { path: "/pro/cod", name: "p04", ready: "tbody tr" },
+  { path: `/pro/cod/${PAYOUT}`, name: "p05", ready: "[data-net]" },
+  { path: "/pro/releves", name: "pro05", ready: "tbody tr" },
+];
+
+for (const locale of LOCALES) {
+  for (const viewport of VIEWPORTS) {
+    test(`PRO-02 PRO-04 PRO-05: the pages render in ${locale.code} at ${viewport.width}`, async ({
+      page,
+    }) => {
+      await page.clock.setFixedTime(MORNING);
+      await page.setViewportSize(viewport);
+      await signIn(page);
+      for (const item of PAGES) {
+        await page.goto(`/${locale.code}${item.path}`);
+        await expect(main(page).locator(item.ready).first()).toBeVisible();
+        await checkPage(page, locale, `mer7-${item.name}-${locale.code}-${viewport.width}`);
+      }
+      await fillImport(page, locale.code);
+      await main(page)
+        .locator('main form button[type="submit"], form button[type="submit"]')
+        .click();
+      await expect(main(page).locator("tbody tr")).toHaveCount(1);
+      await checkPage(page, locale, `mer7-p03-${locale.code}-${viewport.width}`);
+    });
+  }
+}
+
+test("T08 PRO-02: the check, the focus on the report, then the created orders", async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(MORNING);
+  await signIn(page);
+  await fillImport(page, "fr");
+  await main(page).getByRole("button", { name: "Vérifier le fichier" }).click();
+  await expect(main(page).getByRole("heading", { name: "Vérifiez votre import" })).toBeFocused();
+  await main(page).getByRole("button", { name: "Créer les 2 commandes valides" }).click();
+  await expect(main(page).getByRole("heading", { name: "Import terminé" })).toBeFocused();
+  await expect(main(page)).toContainText("FG-7K4M-2QXP");
+});

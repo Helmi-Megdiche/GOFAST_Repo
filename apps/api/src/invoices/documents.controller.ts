@@ -5,7 +5,7 @@ import { InvoiceDocumentsService, type Lang, type PdfFile } from "./documents.se
 
 type LangParams = { lang?: Lang };
 
-const send = (reply: FastifyReply, { fileName, pdf }: PdfFile): Buffer => {
+export const sendPdf = (reply: FastifyReply, { fileName, pdf }: PdfFile): Buffer => {
   void reply.header("Content-Type", "application/pdf");
   void reply.header("Content-Disposition", `attachment; filename="${fileName}"`);
   void reply.header("Cache-Control", "no-store");
@@ -28,7 +28,7 @@ export class InvoiceDocumentsController {
     @Req() req: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,
   ): Promise<Buffer> {
-    return send(reply, await this.documents.invoice(req.actor!, id, query.lang ?? "fr"));
+    return sendPdf(reply, await this.documents.invoice(req.actor!, id, query.lang ?? "fr"));
   }
 
   @Get("invoices/:id/receipt")
@@ -40,7 +40,7 @@ export class InvoiceDocumentsController {
     @Req() req: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,
   ): Promise<Buffer> {
-    return send(reply, await this.documents.receipt(req.actor!, id, query.lang ?? "fr"));
+    return sendPdf(reply, await this.documents.receipt(req.actor!, id, query.lang ?? "fr"));
   }
 
   @Get("credit-notes/:id/pdf")
@@ -52,6 +52,6 @@ export class InvoiceDocumentsController {
     @Req() req: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,
   ): Promise<Buffer> {
-    return send(reply, await this.documents.creditNote(req.actor!, id, query.lang ?? "fr"));
+    return sendPdf(reply, await this.documents.creditNote(req.actor!, id, query.lang ?? "fr"));
   }
 }

@@ -11,13 +11,16 @@ describe("space nav", () => {
       "/compte/adresses",
       "/compte/profil",
     ]);
-    // PRO-01, PRO-03: a user reads the team and the pickup points too (EX12). PRO-06: and prints labels.
+    // PRO-01 to PRO-06: a user reads the team, the points, the money and the statements, and prints labels (EX12).
     for (const role of ["admin", "user"] as const) {
       expect(visibleNav("merchant", role).map((e) => e.href)).toEqual([
         "/pro",
+        "/pro/import",
+        "/pro/etiquettes",
+        "/pro/cod",
+        "/pro/releves",
         "/pro/points",
         "/pro/equipe",
-        "/pro/etiquettes",
       ]);
     }
   });
@@ -33,27 +36,27 @@ describe("space nav", () => {
     ]);
     expect(SPACE_NAV.merchant.map((e) => e.href)).toEqual([
       "/pro",
-      "/pro/points",
-      "/pro/equipe",
       "/pro/commandes",
-      "/pro/etiquettes",
       "/pro/import",
+      "/pro/etiquettes",
       "/pro/cod",
       "/pro/factures",
       "/pro/releves",
+      "/pro/points",
+      "/pro/equipe",
       "/pro/entreprise",
     ]);
     const adminOnly = SPACE_NAV.merchant.filter((e) => e.roles).map((e) => e.href);
-    expect(adminOnly).toEqual(["/pro/cod", "/pro/factures", "/pro/releves", "/pro/entreprise"]);
+    expect(adminOnly).toEqual(["/pro/factures", "/pro/entreprise"]);
   });
 
   it("a ready admin-only entry is hidden from a user and shown to an admin", () => {
-    const ready = SPACE_NAV.merchant.map((e) => (e.key === "cod" ? { ...e, ready: true } : e));
+    const ready = SPACE_NAV.merchant.map((e) => (e.key === "company" ? { ...e, ready: true } : e));
     const saved = SPACE_NAV.merchant;
     SPACE_NAV.merchant = ready;
     try {
-      expect(visibleNav("merchant", "user").map((e) => e.key)).not.toContain("cod");
-      expect(visibleNav("merchant", "admin").map((e) => e.key)).toContain("cod");
+      expect(visibleNav("merchant", "user").map((e) => e.key)).not.toContain("company");
+      expect(visibleNav("merchant", "admin").map((e) => e.key)).toContain("company");
     } finally {
       SPACE_NAV.merchant = saved;
     }

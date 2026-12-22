@@ -26,7 +26,11 @@
 # Paranoia level 1, anomaly threshold 5 (the CRS defaults). Order matters: the recommended file sets its own values
 # first, ours come after and win.
 #   Body: SecRequestBodyLimit is 5.5 MiB (5 MiB attachment + multipart overhead); above it the answer is 413.
-#   JSON and form fields have no separate limit: SecRequestBodyNoFilesLimit is not implemented in Coraza, so the 5.5 MiB
+#   One route takes more: /v1/order-imports (PRO-02, a 10 MB file), 10.5 MiB. The site imports this snippet twice, with the
+#   same rules: once for that exact path, once for everything else. A ctl:requestBodyLimit rule cannot do it: coraza-caddy
+#   keeps the buffer at SecRequestBodyLimit and answers 500.
+#   Arguments: the matcher, then the body limit in bytes.
+#   JSON and form fields have no separate limit: SecRequestBodyNoFilesLimit is not implemented in Coraza, so the
 #   total is the only one (the API enforces its own body limits).
 #   Audit log: JSON on stdout, only blocked (403, 413) or flagged transactions (a rule matched), never an app 4xx/5xx.
 #   Parts A (header, holds the URI WITH its query string), H (rule matches, holds the matched value), Z (end). No request
@@ -35,7 +39,7 @@
 #   Response bodies are not inspected (SecResponseBodyAccess Off): Next.js streams its HTML and Caddy must not hold it.
 #   Exclusions: none needed so far. Every future one goes below with the request that triggered it and why it is safe.
 (waf) {
-	coraza_waf {
+	coraza_waf {args[0]} {
 		load_owasp_crs
 		directives `
 			Include @coraza.conf-recommended
@@ -44,7 +48,7 @@
 			# and DELETE (packages/contract/paths); found by the smoke job in blocking mode (SMK-07, SMK-08). TRACE, CONNECT etc. stay blocked.
 			SecAction "id:900200,phase:1,pass,t:none,nolog,setvar:'tx.allowed_methods=GET HEAD POST OPTIONS PUT PATCH DELETE'"
 			SecRuleEngine {$WAF_ENGINE}
-			SecRequestBodyLimit 5767168
+			SecRequestBodyLimit {args[1]}
 			SecRequestBodyLimitAction Reject
 			SecAuditEngine RelevantOnly
 			SecAuditLog /dev/stdout
@@ -108,15 +112,27 @@ Disallow: /
 {$SITE_ADDRESS:localhost} {
 	import {$CADDY_TLS:acme}
 	import {$CADDY_MODE:open}
-	import waf
+	@order_import path /v1/order-imports
+	@not_order_import not path /v1/order-imports
+	import waf @order_import 11010048
+	import waf @not_order_import 5767168
 
 	handle /v1/live {
 		reverse_proxy ws:4001 {
 			import upstream
 		}
 	}
+	# PRO-02: the order import takes a file of 10 MB. Only this path; every other route keeps the limit below.
+	handle /v1/order-imports {
+		request_body {
+			max_size 12MB
+		}
+		reverse_proxy api:4000 {
+			import upstream
+		}
+	}
 	handle /v1/* {
-		# GH-27 (review): the largest body the api takes is the contact form (one 5 MB file and its text fields). Anything
+		# GH-27 (review): the largest body the api takes here is the contact form (one 5 MB file and its text fields). Anything
 		# bigger stops here, before it reaches the api's memory.
 		request_body {
 			max_size 6MB

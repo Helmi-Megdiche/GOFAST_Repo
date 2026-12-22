@@ -39,6 +39,8 @@ export type OrderFailure =
         | "outOfZone"
         | "phoneNotVerified"
         | "paymentNotAllowed"
+        | "invoiceOverdue"
+        | "creditLimitExceeded"
         | "freightPayerNotAccepted"
         | "returnFeeDue"
         | "slotPast"
@@ -77,6 +79,8 @@ const RULE_REASONS: Record<string, Refusal> = {
   addressMismatch: "quoteExpired",
   priceUnavailable: "quoteExpired",
   contractRequired: "paymentNotAllowed",
+  invoiceOverdue: "invoiceOverdue",
+  creditLimitExceeded: "creditLimitExceeded",
   freightPayerRequired: "freightPayerNotAccepted",
   returnFeeDue: "returnFeeDue",
   slotInvalid: "slotPast",
