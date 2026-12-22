@@ -50,7 +50,7 @@ StaffUser:
     email: { type: [string, "null"], format: email }
     role:
       $ref: "#/StaffRole"
-      description: The role held. While `awaiting_approval` it gives no right yet.
+      description: The role held. While `awaiting_approval` it is the role asked for, and while `disabled` the last one; neither gives a right.
     status: { $ref: "#/StaffUserStatus" }
     two_factor: { $ref: "#/TwoFactorState" }
     last_sign_in_at:
@@ -118,6 +118,7 @@ RoleChange:
       user_email,
       role_before,
       role_after,
+      opens_account,
       status,
       requested_by,
       requested_at,
@@ -136,6 +137,9 @@ RoleChange:
         - $ref: "#/StaffRole"
         - type: "null"
     role_after: { $ref: "#/StaffRole" }
+    opens_account:
+      type: boolean
+      description: True when the approval also gives access to a new or a disabled account, so the approver sees it. Always true with a null `role_before`.
     status: { $ref: "#/RoleChangeStatus" }
     requested_by:
       $ref: "common.yaml#/ResourceId"

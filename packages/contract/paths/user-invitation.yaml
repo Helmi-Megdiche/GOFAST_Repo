@@ -2,8 +2,8 @@ post:
   operationId: resendStaffInvitation
   summary: Send the invitation again
   description: >-
-    ADM5 (screen A31, "Relancer"). Admin only. A new link goes to the same address and the former link stops working. Refusals, with nothing written: 409 STATE_CONFLICT with the field `status` and
-    the reason `notInvited` when the account is not `invited`; 429 as in `createStaffUser`.
+    ADM5 (screen A31, "Relancer"). Admin only. A new link goes to the same address with a new secret for the authenticator app; the former link and secret stop working. Refusals, with
+    nothing written: 409 STATE_CONFLICT with the field `status` and the reason `notInvited` when the account is not `invited`; 429 as in `createStaffUser`.
   tags: [admin]
   x-roles: [admin]
   x-replay: none

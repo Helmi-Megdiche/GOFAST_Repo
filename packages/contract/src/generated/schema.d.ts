@@ -2134,7 +2134,7 @@ export interface paths {
         put?: never;
         /**
          * Approve a role that carries an accounting right
-         * @description ADM5 (DR34, CC3). Management approves a `pending` change. Never the person who asked (403 SAME_ACTOR, reason `requestedBySelf`) nor the person it is for (403 SAME_ACTOR, reason `ownAccount`), before the state and before anything is written. The role counts at once; a new account then gets its invitation, and a disabled account that had finished it is `active` again. Written in the audit log with the role before and after (R805). Idempotent by key (R202). Refusals, with nothing written: 409 STATE_CONFLICT with the field `status` and the reason `notPending` (approved or canceled); 409 KEY_REUSED when the key was used with other content.
+         * @description ADM5 (DR34, CC3). Management approves a `pending` change. Never the person who asked (403 SAME_ACTOR, reason `requestedBySelf`) nor the person it is for (403 SAME_ACTOR, reason `ownAccount`), before the state and before anything is written. The role counts at once. When `opens_account` is true the account opens too: `active` when the person had finished an invitation, else `invited`, and the invitation leaves now. Written in the audit log with the role before and after (R805). Idempotent by key (R202). Refusals, with nothing written: 409 STATE_CONFLICT with the field `status` and the reason `notPending` (approved or canceled), or `lastAdmin` (the change would leave no admin who can sign in); 409 KEY_REUSED when the key was used with other content.
          */
         post: operations["approveRoleChange"];
         delete?: never;
@@ -2299,7 +2299,7 @@ export interface paths {
         put?: never;
         /**
          * Read an invitation and get the secret for the authenticator app
-         * @description ADM5 (T60). The page behind the link calls it. The secret is made at the first call and stays the same until the invitation is accepted, so the page can be reloaded. An unknown, expired, replaced or used token gives the same 404. Limited per IP (429).
+         * @description ADM5 (T60). The page behind the link calls it. The secret is made at the first call and stays the same for this link, so the page can be reloaded; a new link has a new secret. An unknown, expired, replaced or used token gives the same 404. Limited per IP (429).
          */
         post: operations["openStaffInvitation"];
         delete?: never;
@@ -2467,7 +2467,7 @@ export interface paths {
         put?: never;
         /**
          * Create a staff account and invite the person
-         * @description ADM5 (DR33). Admin only. The account has no password: an e-mail with a single-use link goes to the person, who chooses a password and links an authenticator app (`openStaffInvitation`, `acceptStaffInvitation`). The link lasts 72 hours (PROVISIONAL, team value). DR34, CC3: a role that carries an accounting right is asked by an admin and approved by management. PROVISIONAL (team choice): these roles are `accountant` and `management`. The account is then `awaiting_approval`, no e-mail leaves, and `pending_role_change` holds the request until `approveRoleChange`. Every step is written in the audit log (R805). Refusals, with nothing written: 422 RULE_REFUSED with the field `email` and the reason `emailTaken` when any account has that e-mail (R101), which also stops a call sent twice; 429 after 20 invitations by one admin in a rolling hour (PROVISIONAL).
+         * @description ADM5 (DR33). Admin only. The account has no password: an e-mail with a single-use link goes to the person, who chooses a password and links an authenticator app (`openStaffInvitation`, `acceptStaffInvitation`). The link lasts 72 hours (PROVISIONAL, team value). DR34, CC3: a role that carries an accounting right is asked by an admin and approved by management. PROVISIONAL (team choice): these roles are `accountant` and `management`. The account is then `awaiting_approval`, no e-mail leaves, and `pending_role_change` holds the request until `approveRoleChange`. First setup only: while no `management` account has finished its invitation, nobody can approve, so an admin gives the role `management` (and no other) without approval; the audit log marks it `first_setup`. Every step is written in the audit log (R805). Refusals, with nothing written: 422 RULE_REFUSED with the field `email` and the reason `emailTaken` when any account has that e-mail (R101), which also stops a call sent twice; 429 after 20 calls by one admin in a rolling hour (PROVISIONAL).
          */
         post: operations["createStaffUser"];
         delete?: never;
@@ -2491,7 +2491,7 @@ export interface paths {
         head?: never;
         /**
          * Change the name or the role of a staff member, or take the access away
-         * @description ADM5 (DR33). The PATCH of the cahier row `/v1/users` (technique-api.md:42), with the account in the path. Admin only. Only the fields sent change; `active: false` cannot be sent with `role` (400, field `role`, reason `invalid`). A new role counts from the person's next request. DR34, CC3: giving or taking the role `accountant` or `management` (PROVISIONAL list, as in `createStaffUser`), or giving the access back to an account that has one, changes nothing at once: the answer holds `pending_role_change` until management approves it. A name sent in the same call is saved at once. Another role asked meanwhile cancels the request; so does the role already held, which asks for nothing. `active: false` always counts at once: it ends the sessions, cancels the invitation and the request, and keeps the name and the history. `active: true` on an account that never finished its invitation sends a new one. Every change is written in the audit log with the values before and after (R805); a call that changes nothing answers 200 and writes nothing. Refusals, with nothing written: 409 STATE_CONFLICT with the field `role` or `active` and the reason `ownAccount` (an admin changes neither their own role nor their own access, so one admin always remains); 404 for an unknown account, a customer, a merchant or a driver; 429 as in `createStaffUser` when the call sends an invitation.
+         * @description ADM5 (DR33). The PATCH of the cahier row `/v1/users` (technique-api.md:42), with the account in the path. Admin only. Only the fields sent change; a name is always saved at once. `active` cannot be sent with `role` (400, field `role`, reason `invalid`). A new role counts from the person's next request. DR34, CC3: with the list of `createStaffUser` (`accountant`, `management`), an account never gains or loses such a role, and is never opened with one, before management approves; no invitation leaves before that. The first setup exception of `createStaffUser` applies here too. What a call does, by `status`. `active` or `invited`: a `role` with no accounting right on either side counts at once; otherwise the account keeps its role and `pending_role_change` holds the request. Another role asked replaces a waiting request; the role already held cancels it. `active: true` changes nothing. `awaiting_approval`: a `role` with no accounting right counts at once, cancels the request and sends the invitation (or makes the account `active` when the person had finished one); another role with an accounting right replaces the request; the same role and `active: true` change nothing, the request still waits. `disabled`: a `role` counts at once and the account stays disabled, with no right. `active: true` opens the account, `active` when the person had finished an invitation, else `invited` with a new one; when its role carries an accounting right the account becomes `awaiting_approval` instead. `active: false` counts at once whatever the status: it ends the sessions, cancels the invitation and the request, and keeps the name and the history. Every change is written in the audit log with the values before and after (R805); a call that changes nothing answers 200 and writes nothing. Refusals, with nothing written: 409 STATE_CONFLICT with the field `role` or `active` and the reason `ownAccount` (an admin changes neither their own role nor their own access), or `lastManagement` (`active: false` on the only `management` account that has finished its invitation and is not disabled: nobody could approve any more; give the role to someone else first). At any time at least one admin keeps access, also when two admins act on each other at the same moment (the second is refused with 403). 404 for an unknown account, a customer, a merchant or a driver; 429 as in `createStaffUser` when the call sends an invitation.
          */
         patch: operations["updateStaffUser"];
         trace?: never;
@@ -2507,7 +2507,7 @@ export interface paths {
         put?: never;
         /**
          * Send the invitation again
-         * @description ADM5 (screen A31, "Relancer"). Admin only. A new link goes to the same address and the former link stops working. Refusals, with nothing written: 409 STATE_CONFLICT with the field `status` and the reason `notInvited` when the account is not `invited`; 429 as in `createStaffUser`.
+         * @description ADM5 (screen A31, "Relancer"). Admin only. A new link goes to the same address with a new secret for the authenticator app; the former link and secret stop working. Refusals, with nothing written: 409 STATE_CONFLICT with the field `status` and the reason `notInvited` when the account is not `invited`; 429 as in `createStaffUser`.
          */
         post: operations["resendStaffInvitation"];
         delete?: never;
@@ -5327,6 +5327,8 @@ export interface components {
              */
             approved_by: string | null;
             id: components["schemas"]["ResourceId"];
+            /** @description True when the approval also gives access to a new or a disabled account, so the approver sees it. Always true with a null `role_before`. */
+            opens_account: boolean;
             /** Format: date-time */
             requested_at: string;
             /** @description The admin account that asked (DR34). */
@@ -5623,7 +5625,7 @@ export interface components {
             name: string | null;
             /** @description The request that waits for management, else null. */
             pending_role_change: components["schemas"]["RoleChange"] | null;
-            /** @description The role held. While `awaiting_approval` it gives no right yet. */
+            /** @description The role held. While `awaiting_approval` it is the role asked for, and while `disabled` the last one; neither gives a right. */
             role: components["schemas"]["StaffRole"];
             status: components["schemas"]["StaffUserStatus"];
             two_factor: components["schemas"]["TwoFactorState"];
@@ -5906,7 +5908,7 @@ export interface components {
                 "application/json": components["schemas"]["AccessDeniedBody"];
             };
         };
-        /** @description 403 ACCESS_DENIED or SAME_ACTOR. The role lacks the right (ACCESS_DENIED), or the person validates their own work (SAME_ACTOR, technique-api.md:65). The only 403 with two bodies, both of the cahier's error table; used by the four-eyes steps only: `validateLoss`, `resolveCashGap`, `approveCreditNote`, `issueCreditNote`, `approvePriceList` and `approveSettingChange` (the contract test lists this exception). */
+        /** @description 403 ACCESS_DENIED or SAME_ACTOR. The role lacks the right (ACCESS_DENIED), or the person validates their own work (SAME_ACTOR, technique-api.md:65). The only 403 with two bodies, both of the cahier's error table; used by the four-eyes steps only: `validateLoss`, `resolveCashGap`, `approveCreditNote`, `issueCreditNote`, `approvePriceList`, `approveSettingChange` and `approveRoleChange` (the contract test lists this exception). */
         AccessDeniedOrSameActor: {
             headers: {
                 [name: string]: unknown;
