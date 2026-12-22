@@ -103,6 +103,8 @@ function Flow({
   const running = useRef(false);
   const unsent = useRef<Unanswered | null>(found);
   const mounted = useRef(false);
+  /** A first send answered 401 created nothing: the way to sign-in asks no question. */
+  const refusedSession = useRef(false);
 
   useEffect(() => {
     mounted.current = true;
@@ -120,11 +122,13 @@ function Flow({
 
   // R202: leaving the site while a send has no answer would lose its key.
   useEffect(() => {
-    if (!lost) return;
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    if (!lost && busy !== "creating") return;
+    const warn = (event: BeforeUnloadEvent) => {
+      if (!refusedSession.current) event.preventDefault();
+    };
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
-  }, [lost]);
+  }, [lost, busy]);
 
   /** One call at a time: a double click sends once. */
   async function once(kind: "checking" | "creating", work: () => Promise<void>) {
@@ -145,6 +149,8 @@ function Flow({
       return await orderImportPort().send(session, request, key);
     } catch (error) {
       if (!(error instanceof AuthRequiredError)) return null;
+      if (!mounted.current) return "auth";
+      refusedSession.current = !lost;
       signInAgain(locale);
       return "auth";
     }
@@ -193,7 +199,8 @@ function Flow({
       const retry = lost;
       setNotice(NONE);
       const result = await call(pending.request, pending.key);
-      if (result === "auth") return;
+      // The page was left: the send stays in `leftBehind`, and its retry gives the answer.
+      if (result === "auth" || !mounted.current) return;
       if (result === null) {
         setLost(true);
         return;

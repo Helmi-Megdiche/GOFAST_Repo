@@ -440,6 +440,20 @@ test("R202: a send with no answer is found again after another page, with the sa
   await expect(button(page, "Vérifier")).toBeVisible();
 });
 
+test("R202: leaving the site asks first while the orders are being created", async ({ page }) => {
+  const api = await fakeApi(page);
+  await checked(page);
+  api.state.delayImport = 4000;
+  await button(page, CREATE).click();
+  await expect(button(page, "Création en cours…")).toBeVisible();
+  const asked = page.waitForEvent("dialog");
+  await page.close({ runBeforeUnload: true });
+  const dialog = await asked;
+  expect(dialog.type()).toBe("beforeunload");
+  await dialog.dismiss();
+  await expect(main(page).getByRole("heading", { name: "Import terminé" })).toBeVisible();
+});
+
 test("R202: leaving while the orders are being created finds the send again too", async ({
   page,
 }) => {
@@ -561,6 +575,22 @@ test("PRO-02: a 401 goes to sign-in and keeps the way back", async ({ page }) =>
   api.plan(IMPORT, { status: 401, body: err(401) });
   await verify(page);
   await expect(page).toHaveURL(/\/fr\/connexion\?next=%2F(fr%2F)?pro%2Fimport/);
+});
+
+test("PRO-02 R202: a 401 on the first send goes to sign-in without a question", async ({
+  page,
+}) => {
+  const api = await fakeApi(page);
+  await checked(page);
+  let asked = 0;
+  page.on("dialog", (dialog) => {
+    asked += 1;
+    void dialog.accept();
+  });
+  api.plan(IMPORT, { status: 401, body: err(401) });
+  await button(page, CREATE).click();
+  await expect(page).toHaveURL(/\/fr\/connexion\?next=/);
+  expect(asked).toBe(0);
 });
 
 test("T28 PRO-04: the list, the export of every page and the statement agree to the millime", async ({
