@@ -1,7 +1,9 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- the answers are read as plain JSON */
 import { randomUUID } from "node:crypto";
+import { Logger } from "@nestjs/common";
+import { sql } from "drizzle-orm";
 import pg from "pg";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { Db } from "../db/index.ts";
 import { MemoryFileStore } from "../files/file-store.ts";
 import { SAMPLES } from "../files/samples.ts";
@@ -372,5 +374,52 @@ describe("CLX8 SUI-05 LIV-07 D9: the images of a proof are erased after 12 month
     } finally {
       await app.end();
     }
+  });
+
+  it("CLX8 D9: staff on the app login can add a proof, never one with a file", async () => {
+    const o = await delivered();
+    const staff = new Db(env.url("fastgo_app"), 1);
+    const add = (file: string | null) =>
+      staff.withActor({ accountId: o.owner, userId: randomUUID(), role: "admin" }, (tx) =>
+        tx.execute(
+          sql`insert into core.proofs (parcel_id, kind, file_id) values (${o.parcel}::uuid, 'photo', ${file})`,
+        ),
+      );
+    try {
+      await add(null);
+      for (const file of [o.rows[0]!.file, "abc"])
+        await expect(add(file)).rejects.toMatchObject({ cause: { code: "42501" } });
+    } finally {
+      await staff.close();
+    }
+  });
+
+  it("CLX8 D9: when the files cannot be detached, the queued objects still go and one line says so", async () => {
+    const o = await delivered();
+    await age(o.parcel, OVER);
+    files.failDelete = true;
+    try {
+      await erase();
+    } finally {
+      files.failDelete = false;
+    }
+    expect(await left(o.rows)).toEqual([0, 0, 2]);
+    const bad = await env.one(
+      `insert into core.proofs (parcel_id, kind, file_id, captured_at, created_at)
+         values ($1, 'photo', 'abc', ${OVER}, ${OVER}) returning id`,
+      [o.parcel],
+    );
+    const warn = vi.spyOn(Logger.prototype, "warn").mockImplementation(() => undefined);
+    try {
+      await erase();
+      expect(warn.mock.calls).toEqual([
+        [JSON.stringify({ event: "proof_file_detach_failed", code: "22P02" })],
+      ]);
+    } finally {
+      warn.mockRestore();
+      await env.q("delete from core.proofs where id = $1", [bad.id]);
+    }
+    expect(await left(o.rows)).toEqual([0, 0, 0]);
+    expect(await audits(o.parcel)).toHaveLength(2);
   });
 });

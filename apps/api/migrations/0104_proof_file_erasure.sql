@@ -54,7 +54,10 @@ create policy eraser_file_update on core.outbox for update to fastgo_account_era
   using (topic = 'file.erase' and processed_at is null)
   with check (topic = 'file.erase' and processed_at is not null and payload = '{}'::jsonb);
 
--- Only the definer below queues a file: the app login keeps every other topic (0004 let it add any), so it can never have a file erased.
+-- The app login can have no file erased by itself: it never queues one, and it never adds a proof that holds one (the driver's definer
+-- does, 0050). 0004 let it do both. It also keeps `proofs.file_id`, a text without a foreign key, to real ids of files.
+alter policy proofs_insert on core.proofs with check (core.staff_writes_customers() and file_id is null
+  and exists (select 1 from core.parcels p where p.id = parcel_id));
 alter policy outbox_insert on core.outbox with check (topic <> 'file.erase');
 
 grant insert (actor_id, actor_role, action, entity, entity_id, details) on gestion.audit_events to fastgo_account_eraser;
