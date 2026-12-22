@@ -181,6 +181,9 @@ export type Value =
   | { kind: "role"; role: string }
   | { kind: "status"; status: string }
   | { kind: "bool"; value: boolean }
+  | { kind: "time"; at: string }
+  /** A code with a word in the catalog: `backoffice.audit.words.<key>`. */
+  | { kind: "word"; key: string }
   | { kind: "text"; text: string }
   | { kind: "json"; text: string };
 
@@ -195,6 +198,21 @@ const ROLES = [
   "admin",
   "hr",
 ];
+/** The coded values of a claim (0088), as `<field>_<value>`. */
+const WORDS = [
+  "state_open",
+  "state_resolved",
+  "priority_critical",
+  "priority_high",
+  "priority_normal",
+  "category_damage",
+  "category_loss",
+  "category_delay",
+  "category_billing",
+  "category_other",
+  "category_contact",
+];
+const INSTANT = /^\d{4}-\d\d-\d\dT\d\d:\d\d/;
 const STATUSES = ["awaiting_approval", "invited", "active", "disabled"];
 
 export function valueOf(key: string | null, value: unknown): Value {
@@ -207,17 +225,32 @@ export function valueOf(key: string | null, value: unknown): Value {
   if ((key === "role" || key === "pending_role") && ROLES.includes(text))
     return { kind: "role", role: text };
   if (key === "status" && STATUSES.includes(text)) return { kind: "status", status: text };
+  if (key?.endsWith("_at") && INSTANT.test(text) && !Number.isNaN(Date.parse(text)))
+    return { kind: "time", at: text };
+  if (key && WORDS.includes(`${key}_${text}`)) return { kind: "word", key: `${key}_${text}` };
   return { kind: "text", text };
 }
 
 export type Entry = { key: string | null; value: Value };
 export type Change = { before: Entry[]; after: Entry[] };
 
-/** From `details.before` and `details.after`; objects keep only the keys that differ. */
+/** The older actions (order.edit) record `previous_x` beside `x`: the same pair under other names. */
+function olderPair(d: Record<string, unknown>): Record<string, unknown> | null {
+  const keys = Object.keys(d)
+    .filter((k) => k.startsWith("previous_"))
+    .map((k) => k.slice("previous_".length))
+    .filter((k) => k in d);
+  if (keys.length === 0) return null;
+  const pick = (prefix: string) => Object.fromEntries(keys.map((k) => [k, d[prefix + k]]));
+  return { before: pick("previous_"), after: pick("") };
+}
+
+/** From `details.before` and `details.after`; objects keep only the keys that differ, and nothing that differs is no change. */
 export function changeOf(details: AuditEvent["details"]): Change | null {
   const d = details as Record<string, unknown>;
-  if (!("before" in d) && !("after" in d)) return null;
-  const { before, after } = d;
+  const pair = "before" in d || "after" in d ? d : olderPair(d);
+  if (!pair) return null;
+  const { before, after } = pair;
   // A setting change records the two values alone: the setting's name says what they are.
   const scalarKey = typeof d.setting === "string" ? d.setting : null;
   const keys =
@@ -228,6 +261,7 @@ export function changeOf(details: AuditEvent["details"]): Change | null {
             JSON.stringify(isObject(after) ? after[k] : undefined),
         )
       : null;
+  if (keys?.length === 0) return null;
   const side = (v: unknown): Entry[] => {
     if (keys && isObject(v)) return keys.map((k) => ({ key: k, value: valueOf(k, v[k]) }));
     return [{ key: null, value: valueOf(scalarKey, v) }];
@@ -273,7 +307,7 @@ export async function fetchIntegrity(client: ApiClient): Promise<OneAnswer<Audit
 // ---- Export -----------------------------------------------------------------------------------------------------------------------
 
 export const EXPORT_PAGE_SIZE = 100;
-/** Technical cap: 50 pages of 100, then the file says it is cut. */
+/** Technical cap: 50 pages of 100, then the screen says the file is cut. */
 export const EXPORT_MAX_PAGES = 50;
 export const EXPORT_MAX_ROWS = EXPORT_PAGE_SIZE * EXPORT_MAX_PAGES;
 

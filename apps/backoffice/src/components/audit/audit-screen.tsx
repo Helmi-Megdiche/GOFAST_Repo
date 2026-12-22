@@ -37,9 +37,12 @@ function Audit() {
   const [today] = useState(() => todayTunis());
   const filters = parseAuditFilters(new URLSearchParams(params.toString()), today);
   const problem = periodProblem(filters.from, filters.to);
-  const go = (next: AuditFilterState) => {
+  const go = (next: AuditFilterState, typing = false) => {
     const search = auditSearch(next, today);
-    router.push(search ? `${pathname}?${search}` : pathname, { scroll: false });
+    const href = search ? `${pathname}?${search}` : pathname;
+    // A date being typed passes through other valid dates: they are not pages to go back to.
+    if (typing) router.replace(href, { scroll: false });
+    else router.push(href, { scroll: false });
   };
   return (
     <>

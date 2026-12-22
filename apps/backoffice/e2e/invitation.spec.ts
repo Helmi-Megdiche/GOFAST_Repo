@@ -87,6 +87,24 @@ test("T60: a dead link says the same at open and at accept", async ({ page }) =>
   await expect(alertOf(other)).toContainText("Si vous venez de terminer, connectez-vous.");
 });
 
+test("T60: a new link opened in the same tab is read, after a dead one and over a loaded form", async ({
+  page,
+}) => {
+  const options: { open?: Reply } = { open: { status: 404 } };
+  const api = await open(page, options);
+  await expect(alertOf(page)).toContainText("Ce lien ne fonctionne plus.");
+  const go = (token: string) => page.evaluate((hash) => (window.location.hash = hash), token);
+  options.open = undefined;
+  await go("tok_second_0123456789abcdef");
+  await expect(page.getByText("Bonjour Omar L.")).toBeVisible();
+  await password(page).fill("un long mot de passe");
+  options.open = { status: 200, body: { ...setup, name: "Rim K." } };
+  await go("tok_third_0123456789abcdefg");
+  await expect(page.getByText("Bonjour Rim K.")).toBeVisible();
+  await expect(password(page)).toHaveValue("");
+  expect(api.calls.filter((c) => c.path.endsWith("/open"))).toHaveLength(3);
+});
+
 test("T60: a short password and a wrong code are said on their field", async ({ page }) => {
   await open(page, {
     accept: [refused("password", "passwordTooShort"), refused("code", "invalid")],

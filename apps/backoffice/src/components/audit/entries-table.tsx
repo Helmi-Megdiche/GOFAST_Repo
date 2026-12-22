@@ -75,8 +75,8 @@ export function EntriesTable({
                     <span className="flex min-w-0 flex-col break-words">
                       <Code text={text.entity(event.entity)} code={event.entity} />
                       {ref ? (
-                        <span className="text-2xs whitespace-nowrap text-muted">
-                          <Name>{ref}</Name>
+                        <span className="text-2xs text-muted">
+                          <Name>{text.reference(ref)}</Name>
                         </span>
                       ) : null}
                     </span>

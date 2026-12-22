@@ -151,6 +151,43 @@ test("DR33 DR34: a waiting request shows on the account and the admin cancels it
   expect(api.calls.filter((c) => c.method === "PATCH").at(-1)?.body).toEqual({ role: "agent" });
 });
 
+test("CC3: canceling a request that Direction has just approved asks for nothing new", async ({
+  page,
+}) => {
+  const { api, users } = await open(page, "admin");
+  const sana = users.state.users[1]!;
+  sana.pending_role_change = users.change({ user_id: sana.id, role_before: "agent" });
+  users.state.changes = [users.change({ user_id: sana.id, role_before: "agent" })];
+  await page.reload();
+  await page.getByRole("button", { name: "Gérer Sana G." }).click();
+  const dialog = page.getByRole("dialog", { name: "Gérer un utilisateur" });
+  await expect(dialog).toContainText("Demande en attente : Comptable");
+  Object.assign(users.state.changes[0]!, { status: "approved" });
+  Object.assign(sana, { role: "accountant", pending_role_change: null });
+  await dialog.getByRole("button", { name: "Annuler la demande" }).click();
+  await expect(dialog).toContainText("La demande n'était plus en attente.");
+  expect(api.calls.filter((c) => c.method === "PATCH")).toEqual([]);
+  await dialog.getByRole("button", { name: "Fermer" }).click();
+  await expect(row(page, "Sana G.")).toContainText("Comptable");
+});
+
+test("DR33: an emptied name is said, and a canceled invitation keeps nothing", async ({ page }) => {
+  const { api } = await open(page, "admin");
+  await page.getByRole("button", { name: "Gérer Sana G." }).click();
+  const manage = page.getByRole("dialog", { name: "Gérer un utilisateur" });
+  await manage.getByRole("textbox", { name: "Nom" }).fill(" ");
+  await manage.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(manage).toContainText("Saisissez le nom.");
+  await manage.getByRole("button", { name: "Fermer" }).click();
+  const invite = page.getByRole("dialog", { name: "Inviter un utilisateur" });
+  await page.getByRole("button", { name: "Inviter", exact: true }).click();
+  await invite.getByRole("textbox", { name: "Nom" }).fill("Rim K.");
+  await invite.getByRole("button", { name: "Annuler" }).click();
+  await page.getByRole("button", { name: "Inviter", exact: true }).click();
+  await expect(invite.getByRole("textbox", { name: "Nom" })).toHaveValue("");
+  expect(api.calls.filter((c) => c.method !== "GET")).toEqual([]);
+});
+
 test("DR33: a refusal says why and the list is read again on close; Relancer sends", async ({
   page,
 }) => {

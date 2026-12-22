@@ -3726,7 +3726,9 @@
         "given": "Access given back.",
         "pending": "Request waiting: {role}",
         "cancelRequest": "Cancel the request",
-        "requestCanceled": "Request canceled. The role does not change."
+        "requestCanceled": "Request canceled. The role does not change.",
+        "nameMissing": "Enter the name.",
+        "requestGone": "The request was no longer waiting. The account was read again: check its role."
       },
       "errors": {
         "emailTaken": "An account already has this e-mail.",
@@ -4030,12 +4032,42 @@
         "points": "Outline",
         "version": "Version",
         "prices": "Prices",
-        "fees": "Fees"
+        "fees": "Fees",
+        "total_millimes": "Total"
       },
       "roles": {
         "driver": "Driver",
         "individual": "Individual",
         "merchant": "Merchant"
+      },
+      "settings": {
+        "cash_ceiling_b2b_millimes": "Cash ceiling, merchants",
+        "cash_ceiling_b2c_millimes": "Cash ceiling, individuals",
+        "cash_warn_percent": "Warning before the cash ceiling (%)",
+        "cash_handover_cutoff_hour": "Cash handover cut-off hour",
+        "auto_confirm_max_millimes": "Highest amount confirmed automatically",
+        "mission_offer_seconds": "Time to answer a mission (s)",
+        "mission_refusals_alert": "Refusals before an alert",
+        "driver_presence_seconds": "Driver presence (s)",
+        "proof_distance_alert_m": "Proof distance alert (m)",
+        "driver_alerts_escalate_count": "Driver alerts before escalation",
+        "driver_alerts_window_hours": "Driver alerts counting period (h)",
+        "promise_express_hours": "Express delivery time (h)",
+        "promise_standard_days": "Standard delivery time (days)",
+        "credit_limit_millimes": "Credit limit of a contract"
+      },
+      "words": {
+        "state_open": "Open",
+        "state_resolved": "Resolved",
+        "priority_critical": "Critical",
+        "priority_high": "High",
+        "priority_normal": "Normal",
+        "category_damage": "Damage",
+        "category_loss": "Loss",
+        "category_delay": "Delay",
+        "category_billing": "Billing",
+        "category_other": "Other",
+        "category_contact": "Contact"
       }
     },
     "invitation": {

@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { Alert, Button, Dialog, Field, Input, Select } from "@fastgo/ui";
 import {
   STAFF_ROLES,
+  fetchRoleChanges,
   needsApproval,
   patchOf,
   updateUser,
@@ -34,9 +35,10 @@ export function ManageDialog({
   const roles = useTranslations("backoffice.roles");
   const { state } = useSession();
   const own = state.phase === "ready" && state.me?.account_id === user.id;
-  const { busy, error, run } = useUserStep<StaffUser>();
+  const { busy, error, setError, run, client } = useUserStep<StaffUser>();
   const [name, setName] = useState(user.name ?? "");
   const [role, setRole] = useState<StaffRole>(user.role);
+  const [missing, setMissing] = useState(false);
   const [removing, setRemoving] = useState(false);
   const stale = error !== null;
   // An open account keeps its role while a request waits; asking for that role again cancels the request.
@@ -47,7 +49,21 @@ export function ManageDialog({
     const done = await run(JSON.stringify(body), (client) => updateUser(client, user.id, body));
     if (done) onClose(message(done), false);
   }
+  // Read first: once Direction has decided, "the role already held" would ask for a new change instead of canceling this one.
+  async function cancelRequest(id: string) {
+    const read = await fetchRoleChanges(client, { status: ["pending"] });
+    if (read.status === "ok" && !read.nextCursor && !read.items.some((c) => c.id === id))
+      return setError(t("requestGone"));
+    const body = { role: user.role };
+    const done = await run(JSON.stringify(body), (c) => updateUser(c, user.id, body));
+    if (!done) return;
+    if (done.role === user.role && !done.pending_role_change)
+      return onClose(t("requestCanceled"), false);
+    setError(t("requestGone"));
+  }
   function save() {
+    setMissing(name.trim() === "");
+    if (name.trim() === "") return;
     const patch = patchOf(user, name, role);
     if (!patch) return onClose(null, stale);
     void send(patch, (answer) => {
@@ -102,7 +118,7 @@ export function ManageDialog({
           </p>
         ) : (
           <>
-            <Field label={t("name")}>
+            <Field label={t("name")} error={missing ? t("nameMissing") : undefined}>
               <Input maxLength={120} value={name} onChange={(e) => setName(e.target.value)} />
             </Field>
             <Field label={t("role")} hint={own ? t("own") : undefined}>
@@ -125,7 +141,7 @@ export function ManageDialog({
                   size="sm"
                   variant="secondary"
                   disabled={busy}
-                  onClick={() => void send({ role: user.role }, () => t("requestCanceled"))}
+                  onClick={() => void cancelRequest(pending.id)}
                 >
                   {t("cancelRequest")}
                 </Button>

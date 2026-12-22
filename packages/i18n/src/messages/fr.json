@@ -3726,7 +3726,9 @@
         "given": "Accès rendu.",
         "pending": "Demande en attente : {role}",
         "cancelRequest": "Annuler la demande",
-        "requestCanceled": "Demande annulée. Le rôle ne change pas."
+        "requestCanceled": "Demande annulée. Le rôle ne change pas.",
+        "nameMissing": "Saisissez le nom.",
+        "requestGone": "La demande n'était plus en attente. Le compte a été relu : vérifiez son rôle."
       },
       "errors": {
         "emailTaken": "Un compte existe déjà avec cet e-mail.",
@@ -4030,12 +4032,42 @@
         "points": "Contour",
         "version": "Version",
         "prices": "Prix",
-        "fees": "Suppléments"
+        "fees": "Suppléments",
+        "total_millimes": "Total"
       },
       "roles": {
         "driver": "Livreur",
         "individual": "Particulier",
         "merchant": "Commerçant"
+      },
+      "settings": {
+        "cash_ceiling_b2b_millimes": "Plafond de caisse commerçants",
+        "cash_ceiling_b2c_millimes": "Plafond de caisse particuliers",
+        "cash_warn_percent": "Alerte avant le plafond de caisse (%)",
+        "cash_handover_cutoff_hour": "Heure limite de remise des espèces",
+        "auto_confirm_max_millimes": "Montant maximal confirmé sans vérification",
+        "mission_offer_seconds": "Délai de réponse à une mission (s)",
+        "mission_refusals_alert": "Refus avant alerte",
+        "driver_presence_seconds": "Présence du livreur (s)",
+        "proof_distance_alert_m": "Distance d'alerte de la preuve (m)",
+        "driver_alerts_escalate_count": "Alertes livreur avant transmission",
+        "driver_alerts_window_hours": "Période de comptage des alertes livreur (h)",
+        "promise_express_hours": "Délai de livraison express (h)",
+        "promise_standard_days": "Délai de livraison standard (jours)",
+        "credit_limit_millimes": "Plafond d'encours d'un contrat"
+      },
+      "words": {
+        "state_open": "Ouverte",
+        "state_resolved": "Résolue",
+        "priority_critical": "Critique",
+        "priority_high": "Haute",
+        "priority_normal": "Normale",
+        "category_damage": "Dommage",
+        "category_loss": "Perte",
+        "category_delay": "Retard",
+        "category_billing": "Facturation",
+        "category_other": "Autre",
+        "category_contact": "Contact"
       }
     },
     "invitation": {

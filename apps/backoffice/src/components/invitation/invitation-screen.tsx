@@ -46,6 +46,16 @@ export function InvitationScreen() {
     };
   }, [client, round]);
 
+  // Another link opened in the same tab changes only the hash, so the page is not loaded again.
+  useEffect(() => {
+    const again = () => {
+      setView({ kind: "loading" });
+      setRound((n) => n + 1);
+    };
+    window.addEventListener("hashchange", again);
+    return () => window.removeEventListener("hashchange", again);
+  }, []);
+
   // The message or the done heading takes the focus; the form does not.
   useEffect(() => {
     if (view.kind !== "loading" && view.kind !== "form") focus.current?.focus();

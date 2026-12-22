@@ -136,6 +136,24 @@ describe("before and after", () => {
       { key: null, value: { kind: "money", millimes: 2 } },
     ]);
   });
+  it("the older actions record previous_x beside x", () => {
+    expect(
+      changeOf({ changed: ["service"], previous_total_millimes: 8000, total_millimes: 9500 }),
+    ).toEqual({
+      before: [{ key: "total_millimes", value: { kind: "money", millimes: 8000 } }],
+      after: [{ key: "total_millimes", value: { kind: "money", millimes: 9500 } }],
+    });
+    expect(changeOf({ previous_closed_at: null })).toBeNull();
+  });
+  it("the same values on both sides are no change", () => {
+    expect(changeOf({ before: { role: "agent" }, after: { role: "agent" } })).toBeNull();
+  });
+  it("the coded values of a claim have a word, and an instant is a time", () => {
+    expect(valueOf("state", "open")).toEqual({ kind: "word", key: "state_open" });
+    expect(valueOf("priority", "high")).toEqual({ kind: "word", key: "priority_high" });
+    expect(valueOf("category", "new-one")).toEqual({ kind: "text", text: "new-one" });
+    expect(valueOf("closed_at", "2026-12-20T09:00:00+00:00").kind).toBe("time");
+  });
   it("no before nor after: nothing", () => {
     expect(changeOf({ via: "operator" })).toBeNull();
   });

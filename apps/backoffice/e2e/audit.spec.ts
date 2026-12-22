@@ -176,6 +176,51 @@ test("DR35: the filters are in the address; a bad period calls nothing", async (
   await expect(rows(page)).toHaveCount(4);
 });
 
+test("DR35: a date can be typed key by key", async ({ page }) => {
+  const api = await open(page, "admin");
+  await expect(rows(page)).toHaveCount(4);
+  const from = page.getByLabel("Du", { exact: true });
+  await from.focus();
+  await page.keyboard.type("11152026", { delay: 120 });
+  await expect(from).toHaveValue("2026-11-15");
+  await expect(page).toHaveURL(/du=2026-11-15/);
+  await expect(rows(page)).toHaveCount(4);
+  expect(api.calls.every((c) => !/from=(0|&|$)/.test(c.search))).toBe(true);
+});
+
+test("R901: settings, claims and older actions show words and amounts, not codes", async ({
+  page,
+}) => {
+  await open(page, "admin", "/fr/journal", {
+    entries: [
+      entry(1, {
+        action: "settingChangeApproved",
+        entity: "setting",
+        details: { setting: "cash_ceiling_b2c_millimes", before: 400000, after: 500000 },
+      }),
+      entry(2, {
+        action: "claim.updated",
+        entity: "ticket",
+        entity_id: "T-2041",
+        details: {
+          before: { state: "resolved", closed_at: "2026-12-20T09:00:00+00:00" },
+          after: { state: "open" },
+        },
+      }),
+      entry(3, {
+        action: "order.edit",
+        entity: "order",
+        details: { previous_total_millimes: 8000, total_millimes: 9500 },
+      }),
+    ],
+  });
+  await expect(rows(page).nth(0)).toContainText("Plafond de caisse particuliers");
+  await expect(rows(page).nth(1)).toContainText("État : Résolue");
+  await expect(rows(page).nth(1)).toContainText("20 décembre 2026 à 10 h 00");
+  await expect(rows(page).nth(2)).toContainText(/Total : 8,000\sTND/);
+  await expect(rows(page).nth(2)).toContainText(/Total : 9,500\sTND/);
+});
+
 test("DR35: a chosen user outside the choices stays; a failed choices read keeps the list", async ({
   page,
 }) => {

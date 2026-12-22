@@ -1,7 +1,7 @@
 "use client";
 
 import { useLocale, useTranslations } from "next-intl";
-import { formatMillimes, type Locale } from "@fastgo/i18n";
+import { formatDateParts, formatMillimes, type Locale } from "@fastgo/i18n";
 import { isBackofficeRole } from "@fastgo/domain";
 import { Ltr } from "@fastgo/ui";
 import {
@@ -12,7 +12,7 @@ import {
   type Entry,
   type Value,
 } from "@/lib/audit";
-import { Money, Name } from "../format";
+import { DateTime, Money, Name } from "../format";
 
 /**
  * The words of the log in the current language, as plain strings (selects, CSV). A code the catalog does not know is shown as it is.
@@ -39,6 +39,11 @@ export function useAuditText() {
     e.actor_id === null ? t("system") : (e.actor_name ?? t("deleted"));
   const field = (key: string) =>
     t.has(`fields.${key}` as "fields.name") ? t(`fields.${key}` as "fields.name") : null;
+  /** The reference of an element: a setting has a name in the catalog. */
+  const reference = (ref: string) =>
+    t.has(`settings.${ref}` as "settings.cash_warn_percent")
+      ? t(`settings.${ref}` as "settings.cash_warn_percent")
+      : ref;
   const value = (v: Value): string => {
     switch (v.kind) {
       case "none":
@@ -51,19 +56,26 @@ export function useAuditText() {
         return statuses(v.status);
       case "bool":
         return t(v.value ? "yes" : "no");
+      case "time":
+        return formatDateParts(v.at, locale, "dateTime")
+          .map((p) => p.text)
+          .join("");
+      case "word":
+        return t(`words.${v.key}` as "words.state_open");
       default:
         return v.text;
     }
   };
   const statusText = useTranslations("backoffice.users.status");
   const statuses = (s: string) => statusText(s as "active");
-  return { action, entity, role, user, field, value };
+  return { action, entity, role, user, field, reference, value };
 }
 
 /** One value on screen: amounts, codes and JSON stay left to right and never overflow. */
 export function ValueText({ value }: { value: Value }) {
   const text = useAuditText();
   if (value.kind === "money") return <Money millimes={value.millimes} />;
+  if (value.kind === "time") return <DateTime value={value.at} />;
   if (value.kind === "json")
     return (
       <Ltr mono className="break-all whitespace-pre-wrap">

@@ -35,6 +35,7 @@ export function InviteUser({ onDone }: { onDone: (message: string | null) => voi
     setError(null);
     setTaken(false);
     setProblem({ name: false, email: false, role: false });
+    reset();
     if (stale) onDone(null);
   };
   const reset = () => {
@@ -113,6 +114,7 @@ export function InviteUser({ onDone }: { onDone: (message: string | null) => voi
                 value={email}
                 onChange={(e) => {
                   setEmail(e.target.value);
+                  if (taken) setError(null);
                   setTaken(false);
                 }}
               />

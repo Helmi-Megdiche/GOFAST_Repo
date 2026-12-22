@@ -1,7 +1,8 @@
 "use client";
 
+import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { Alert, Chip, Field, Input, Select } from "@fastgo/ui";
+import { Alert, Chip, Field, Input, Select, type InputProps } from "@fastgo/ui";
 import {
   defaultPeriod,
   fetchAuditChoices,
@@ -21,7 +22,7 @@ export function Filters({
   filters: AuditFilterState;
   today: string;
   problem: PeriodProblem | null;
-  onChange: (filters: AuditFilterState) => void;
+  onChange: (filters: AuditFilterState, typing?: boolean) => void;
 }) {
   const t = useTranslations("backoffice.audit.filters");
   const text = useAuditText();
@@ -68,19 +69,14 @@ export function Filters({
           </Select>
         </Field>
         <Field label={t("from")} error={error("from")}>
-          <Input
-            type="date"
+          <DateInput
             value={from}
             max={today}
-            onChange={(e) => onChange({ ...filters, from: e.target.value })}
+            onCommit={(day) => onChange({ ...filters, from: day }, true)}
           />
         </Field>
         <Field label={t("to")} error={error("to")}>
-          <Input
-            type="date"
-            value={to}
-            onChange={(e) => onChange({ ...filters, to: e.target.value })}
-          />
+          <DateInput value={to} onCommit={(day) => onChange({ ...filters, to: day }, true)} />
         </Field>
       </div>
       <div>
@@ -95,5 +91,42 @@ export function Filters({
         <Alert tone="warning">{t("choicesError")}</Alert>
       ) : null}
     </div>
+  );
+}
+
+/** While typed, the year reads 0002, 0020, 0202: only a day from this one on is used at once, anything else when the field is left. */
+const FIRST_DAY = "2000-01-01";
+
+/** A day that can be typed: the field keeps its own draft while it has the focus, and the address follows it. */
+function DateInput({
+  value,
+  onCommit,
+  ...field
+}: Omit<InputProps, "value" | "type" | "onChange" | "onFocus" | "onBlur"> & {
+  value: string;
+  onCommit: (day: string) => void;
+}) {
+  const [draft, setDraft] = useState(value);
+  const [seen, setSeen] = useState(value);
+  const [focused, setFocused] = useState(false);
+  if (value !== seen) {
+    setSeen(value);
+    if (!focused) setDraft(value);
+  }
+  return (
+    <Input
+      {...field}
+      type="date"
+      value={draft}
+      onFocus={() => setFocused(true)}
+      onChange={(e) => {
+        setDraft(e.target.value);
+        if (e.target.value >= FIRST_DAY) onCommit(e.target.value);
+      }}
+      onBlur={() => {
+        setFocused(false);
+        if (draft !== value) onCommit(draft);
+      }}
+    />
   );
 }

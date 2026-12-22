@@ -3726,7 +3726,9 @@
         "given": "تمت إعادة الوصول.",
         "pending": "طلب قيد الانتظار: {role}",
         "cancelRequest": "إلغاء الطلب",
-        "requestCanceled": "تم إلغاء الطلب. لم يتغير الدور."
+        "requestCanceled": "تم إلغاء الطلب. لم يتغير الدور.",
+        "nameMissing": "أدخل الاسم.",
+        "requestGone": "لم يعد الطلب قيد الانتظار. تمت إعادة قراءة الحساب: تحقق من دوره."
       },
       "errors": {
         "emailTaken": "يوجد حساب بهذا البريد الإلكتروني.",
@@ -4030,12 +4032,42 @@
         "points": "الحدود",
         "version": "النسخة",
         "prices": "الأسعار",
-        "fees": "الرسوم الإضافية"
+        "fees": "الرسوم الإضافية",
+        "total_millimes": "المجموع"
       },
       "roles": {
         "driver": "سائق",
         "individual": "حريف فرد",
         "merchant": "تاجر"
+      },
+      "settings": {
+        "cash_ceiling_b2b_millimes": "سقف النقد للتجار",
+        "cash_ceiling_b2c_millimes": "سقف النقد للأفراد",
+        "cash_warn_percent": "التنبيه قبل سقف النقد (%)",
+        "cash_handover_cutoff_hour": "الساعة القصوى لتسليم النقد",
+        "auto_confirm_max_millimes": "أقصى مبلغ يُؤكَّد تلقائيًا",
+        "mission_offer_seconds": "مهلة الرد على المهمة (ث)",
+        "mission_refusals_alert": "عدد حالات الرفض قبل التنبيه",
+        "driver_presence_seconds": "مدة حضور السائق (ث)",
+        "proof_distance_alert_m": "مسافة التنبيه لإثبات التسليم (م)",
+        "driver_alerts_escalate_count": "عدد تنبيهات السائق قبل التصعيد",
+        "driver_alerts_window_hours": "فترة احتساب تنبيهات السائق (س)",
+        "promise_express_hours": "مدة التوصيل السريع (س)",
+        "promise_standard_days": "مدة التوصيل العادي (أيام)",
+        "credit_limit_millimes": "سقف الائتمان للعقد"
+      },
+      "words": {
+        "state_open": "مفتوحة",
+        "state_resolved": "تم حلها",
+        "priority_critical": "حرجة",
+        "priority_high": "عالية",
+        "priority_normal": "عادية",
+        "category_damage": "ضرر",
+        "category_loss": "ضياع",
+        "category_delay": "تأخير",
+        "category_billing": "فوترة",
+        "category_other": "أخرى",
+        "category_contact": "تواصل"
       }
     },
     "invitation": {

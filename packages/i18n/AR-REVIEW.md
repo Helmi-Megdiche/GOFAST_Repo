@@ -453,6 +453,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.fields.state` | الحالة | État | [ ] |
 | `backoffice.audit.fields.status` | الحالة | État | [ ] |
 | `backoffice.audit.fields.title` | العنوان | Titre | [ ] |
+| `backoffice.audit.fields.total_millimes` | المجموع | Total | [ ] |
 | `backoffice.audit.fields.version` | النسخة | Version | [ ] |
 | `backoffice.audit.filters.allTypes` | كل الأنواع | Tous les types | [ ] |
 | `backoffice.audit.filters.allUsers` | كل المستخدمين | Tous les utilisateurs | [ ] |
@@ -493,9 +494,34 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.roles.driver` | سائق | Livreur | [ ] |
 | `backoffice.audit.roles.individual` | حريف فرد | Particulier | [ ] |
 | `backoffice.audit.roles.merchant` | تاجر | Commerçant | [ ] |
+| `backoffice.audit.settings.auto_confirm_max_millimes` | أقصى مبلغ يُؤكَّد تلقائيًا | Montant maximal confirmé sans vérification | [ ] |
+| `backoffice.audit.settings.cash_ceiling_b2b_millimes` | سقف النقد للتجار | Plafond de caisse commerçants | [ ] |
+| `backoffice.audit.settings.cash_ceiling_b2c_millimes` | سقف النقد للأفراد | Plafond de caisse particuliers | [ ] |
+| `backoffice.audit.settings.cash_handover_cutoff_hour` | الساعة القصوى لتسليم النقد | Heure limite de remise des espèces | [ ] |
+| `backoffice.audit.settings.cash_warn_percent` | التنبيه قبل سقف النقد (%) | Alerte avant le plafond de caisse (%) | [ ] |
+| `backoffice.audit.settings.credit_limit_millimes` | سقف الائتمان للعقد | Plafond d'encours d'un contrat | [ ] |
+| `backoffice.audit.settings.driver_alerts_escalate_count` | عدد تنبيهات السائق قبل التصعيد | Alertes livreur avant transmission | [ ] |
+| `backoffice.audit.settings.driver_alerts_window_hours` | فترة احتساب تنبيهات السائق (س) | Période de comptage des alertes livreur (h) | [ ] |
+| `backoffice.audit.settings.driver_presence_seconds` | مدة حضور السائق (ث) | Présence du livreur (s) | [ ] |
+| `backoffice.audit.settings.mission_offer_seconds` | مهلة الرد على المهمة (ث) | Délai de réponse à une mission (s) | [ ] |
+| `backoffice.audit.settings.mission_refusals_alert` | عدد حالات الرفض قبل التنبيه | Refus avant alerte | [ ] |
+| `backoffice.audit.settings.promise_express_hours` | مدة التوصيل السريع (س) | Délai de livraison express (h) | [ ] |
+| `backoffice.audit.settings.promise_standard_days` | مدة التوصيل العادي (أيام) | Délai de livraison standard (jours) | [ ] |
+| `backoffice.audit.settings.proof_distance_alert_m` | مسافة التنبيه لإثبات التسليم (م) | Distance d'alerte de la preuve (m) | [ ] |
 | `backoffice.audit.subtitle` | غير قابل للتعديل | Non modifiable | [ ] |
 | `backoffice.audit.system` | النظام | Système | [ ] |
 | `backoffice.audit.title` | سجل التدقيق | Journal d'audit | [ ] |
+| `backoffice.audit.words.category_billing` | فوترة | Facturation | [ ] |
+| `backoffice.audit.words.category_contact` | تواصل | Contact | [ ] |
+| `backoffice.audit.words.category_damage` | ضرر | Dommage | [ ] |
+| `backoffice.audit.words.category_delay` | تأخير | Retard | [ ] |
+| `backoffice.audit.words.category_loss` | ضياع | Perte | [ ] |
+| `backoffice.audit.words.category_other` | أخرى | Autre | [ ] |
+| `backoffice.audit.words.priority_critical` | حرجة | Critique | [ ] |
+| `backoffice.audit.words.priority_high` | عالية | Haute | [ ] |
+| `backoffice.audit.words.priority_normal` | عادية | Normale | [ ] |
+| `backoffice.audit.words.state_open` | مفتوحة | Ouverte | [ ] |
+| `backoffice.audit.words.state_resolved` | تم حلها | Résolue | [ ] |
 | `backoffice.audit.yes` | نعم | Oui | [ ] |
 | `backoffice.cash.caption` | قائمة الصناديق | Liste des caisses | [ ] |
 | `backoffice.cash.columns.counted` | المعدود | Compté | [ ] |
@@ -1836,6 +1862,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.users.edit.given` | تمت إعادة الوصول. | Accès rendu. | [ ] |
 | `backoffice.users.edit.keep` | الإبقاء على الوصول | Garder l'accès | [ ] |
 | `backoffice.users.edit.name` | الاسم | Nom | [ ] |
+| `backoffice.users.edit.nameMissing` | أدخل الاسم. | Saisissez le nom. | [ ] |
 | `backoffice.users.edit.own` | هذا حسابك: يغيّر دورك أو وصولك مسؤول آخر. | C'est votre compte : un autre administrateur change votre rôle ou votre accès. | [ ] |
 | `backoffice.users.edit.pending` | طلب قيد الانتظار: {role} | Demande en attente : {role} | [ ] |
 | `backoffice.users.edit.remove` | سحب الوصول | Retirer l'accès | [ ] |
@@ -1843,6 +1870,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.users.edit.removeText` | لن يتمكن {name} من الدخول وستُغلق جلساته. | {name} ne pourra plus se connecter et ses sessions seront fermées. | [ ] |
 | `backoffice.users.edit.removed` | تم سحب الوصول. | Accès retiré. | [ ] |
 | `backoffice.users.edit.requestCanceled` | تم إلغاء الطلب. لم يتغير الدور. | Demande annulée. Le rôle ne change pas. | [ ] |
+| `backoffice.users.edit.requestGone` | لم يعد الطلب قيد الانتظار. تمت إعادة قراءة الحساب: تحقق من دوره. | La demande n'était plus en attente. Le compte a été relu : vérifiez son rôle. | [ ] |
 | `backoffice.users.edit.role` | الدور | Rôle | [ ] |
 | `backoffice.users.edit.roleChanged` | تم تغيير الدور. | Rôle modifié. | [ ] |
 | `backoffice.users.edit.roleWaits` | تم تسجيل الطلب. يجب أن تصادق الإدارة العامة على الدور. | Demande enregistrée. La Direction doit valider le rôle. | [ ] |
