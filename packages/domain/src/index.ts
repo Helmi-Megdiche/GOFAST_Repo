@@ -6,6 +6,7 @@ export * from "./cash/cash";
 export * from "./auth/safe-next";
 export * from "./claims/attachments";
 export * from "./claims/state";
+export * from "./code128";
 export * from "./digits";
 export * from "./driver/constants";
 export * from "./driver/mission";

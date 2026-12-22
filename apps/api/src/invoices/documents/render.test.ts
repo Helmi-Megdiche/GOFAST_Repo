@@ -69,6 +69,14 @@ describe("ESP-05: render", () => {
     expect(pages(await render(invoiceModel(long, "fr")))).toBe(1);
   });
 
+  it("ESP-05: an address of any length does not hold the server", async () => {
+    // Before, 10 000 characters took 9 s.
+    const start = performance.now();
+    for (const text of ["a".repeat(10_000), "a ".repeat(5_000)])
+      await render(invoiceModel({ ...detail, buyer: { ...detail.buyer, address: text } }, "fr"));
+    expect(performance.now() - start).toBeLessThan(5_000);
+  }, 60_000);
+
   it("ESP-05: many lines go on to a second page instead of being cut", async () => {
     const many = { ...detail, lines: Array.from({ length: 20 }, () => detail.lines[0]!) };
     expect(pages(await render(invoiceModel(many, "fr")))).toBeGreaterThan(1);

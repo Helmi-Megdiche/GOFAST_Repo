@@ -37,7 +37,7 @@ import type { RecipientLinkRow } from "../recipient-links";
  * `to_collect`) and a parcel's `proof` are written directly. Fake names, phones and addresses.
  */
 export const SEED_KEY = "fg.mock.seed";
-export const SEED_VERSION = "orders-v2";
+export const SEED_VERSION = "orders-v3";
 
 type ParcelSpec = {
   codMillimes?: number;
@@ -57,6 +57,8 @@ type OrderSpec = {
   service?: ServiceCode;
   paymentMode?: AccountOrder["paymentMode"];
   recipient: { name: string; phone: string; address: string };
+  /** Absent: the fixtures of the client space name no city. */
+  city?: string;
 };
 
 const ACTOR = "fixture";
@@ -120,7 +122,7 @@ function createFixtureOrder(spec: OrderSpec): { ids: string[]; next: Next } {
       address: "12 rue Fixture, Tunis",
       city: null,
     },
-    recipient: { ...spec.recipient, city: null },
+    recipient: { ...spec.recipient, city: spec.city ?? null },
     pickupPointId: null,
     recipientLocale: "fr",
     status: "received",
@@ -435,10 +437,61 @@ const BUILDERS: [string, Builder][] = [
         ownerAccountId: MERCHANT,
         createdAt: DAY(3, 11, 0),
         recipient: RECIPIENTS.b,
+        city: "Sousse",
         parcels: one,
         paymentMode: "account",
       });
       orderStep(code, "confirmed", next);
+    },
+  ],
+  // MER8 (P09): three more orders of the merchant not picked up yet, so there are labels to print (12 with FG-5C3B-0002).
+  [
+    "FG-5C3C-0005",
+    (code) => {
+      createFixtureOrder({
+        code,
+        ownerAccountId: MERCHANT,
+        createdAt: DAY(4, 9, 0),
+        recipient: {
+          name: "Amel B.",
+          phone: "+21650000000",
+          address: "Rue Ibn Khaldoun, près de la pharmacie",
+        },
+        city: "La Marsa",
+        parcels: [{}, {}, {}, {}],
+        paymentMode: "account",
+      });
+    },
+  ],
+  [
+    "FG-5C3D-0003",
+    (code) => {
+      const { next } = createFixtureOrder({
+        code,
+        ownerAccountId: MERCHANT,
+        createdAt: DAY(3, 15, 0),
+        recipient: RECIPIENTS.a,
+        city: "Sfax",
+        parcels: [{}, {}, {}, {}, {}],
+        paymentMode: "account",
+      });
+      assign(code, next, false);
+    },
+  ],
+  [
+    "FG-5C3E-0004",
+    (code) => {
+      const { next } = createFixtureOrder({
+        code,
+        ownerAccountId: MERCHANT,
+        createdAt: DAY(3, 7, 0),
+        recipient: RECIPIENTS.c,
+        city: "Tunis",
+        parcels: [{}, {}],
+        paymentMode: "account",
+      });
+      assign(code, next, true);
+      orderStep(code, "pickup_failed", next);
     },
   ],
 ];
@@ -446,7 +499,7 @@ const BUILDERS: [string, Builder][] = [
 export const FIXTURE_ORDER_CODES: readonly string[] = BUILDERS.map(([code]) => code);
 
 /**
- * Writes the fixture orders once per device: runs only when `fg.mock.seed` is not "orders-v2", then
+ * Writes the fixture orders once per device: runs only when `fg.mock.seed` is not "orders-v3", then
  * sets it. It writes only rows of its own codes, so orders created later are never touched. Every
  * reader in account-orders.ts and tracking.ts calls it first.
  */

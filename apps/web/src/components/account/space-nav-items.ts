@@ -1,6 +1,7 @@
 export type NavKey =
   | "home"
   | "orders"
+  | "labels"
   | "invoices"
   | "claims"
   | "addresses"
@@ -38,6 +39,7 @@ export const SPACE_NAV: Record<"customer" | "merchant", NavEntry[]> = {
     { key: "points", href: "/pro/points", ready: true },
     { key: "team", href: "/pro/equipe", ready: true },
     { key: "orders", href: "/pro/commandes", ready: false },
+    { key: "labels", href: "/pro/etiquettes", ready: true },
     { key: "import", href: "/pro/import", ready: false },
     { key: "cod", href: "/pro/cod", ready: false, roles: ["admin"] },
     { key: "invoices", href: "/pro/factures", ready: false, roles: ["admin"] },

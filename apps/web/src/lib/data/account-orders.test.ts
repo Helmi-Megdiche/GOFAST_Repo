@@ -48,7 +48,7 @@ describe("seedOrderFixtures", () => {
   it("runs once, sets fg.mock.seed and keeps created orders", async () => {
     // The first reader call seeds.
     const before = listAccountOrders(session("acc-customer"));
-    expect(readJson("fg.mock.seed")).toBe("orders-v2");
+    expect(readJson("fg.mock.seed")).toBe("orders-v3");
     const fixtureCount = Object.keys(readTable<AccountOrder>(ACCOUNT_ORDERS)).length;
     expect(fixtureCount).toBe(FIXTURE_ORDER_CODES.length);
 
