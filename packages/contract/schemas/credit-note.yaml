@@ -23,6 +23,11 @@ CreditNoteCreate:
       minLength: 1
       maxLength: 500
       description: Why the invoice is corrected (internal text, shown to staff). Blank after trimming is refused.
+    ticket_ref:
+      $ref: "claim.yaml#/TicketRef"
+      description: >-
+        BOR3 (R802): the claim this credit note compensates. The credit note is then linked to it and the cap of R802 applies. Without
+        it, the credit note corrects the invoice and only the invoice's own cap applies.
 CreditNote:
   type: object
   required:
@@ -58,6 +63,9 @@ CreditNote:
       description: The number of the invoice it corrects (R602).
     total_millimes: { $ref: "common.yaml#/Money" }
     reason: { type: string }
+    ticket_ref:
+      description: The claim it was proposed from (BOR3), null when none. Optional only until the API sends it.
+      oneOf: [{ $ref: "claim.yaml#/TicketRef" }, { type: "null" }]
     proposed_by: { $ref: "common.yaml#/ResourceId" }
     proposed_at: { $ref: "common.yaml#/UtcTimestamp" }
     approved_by:

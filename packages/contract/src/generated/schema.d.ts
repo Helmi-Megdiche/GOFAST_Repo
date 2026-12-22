@@ -467,7 +467,7 @@ export interface paths {
         put?: never;
         /**
          * Propose a credit note on an invoice (first step)
-         * @description INV2 (FIN-04, R602, R803, DR22). Customer service proposes a credit note that corrects an issued invoice; the invoice never changes. The credit note is `proposed`, has no number yet, and must be approved by operations, then issued by the accountant, three different people (CC1). Idempotent by key (R202). Refusals, with nothing written: 404 when the invoice is unknown; 422 RULE_REFUSED, reason `reasonRequired` on `reason` (blank after trimming) or `exceedsInvoice` on `total_millimes` (more than the invoice's total less every other credit note of that invoice, proposed, approved or issued). 409 KEY_REUSED when the key was used with other content; 409 STATE_CONFLICT only while a call with the same key is still running (see Idempotency-Key).
+         * @description INV2 (FIN-04, R602, R803, DR22). Customer service proposes a credit note that corrects an issued invoice; the invoice never changes. The credit note is `proposed`, has no number yet, and must be approved by operations, then issued by the accountant, three different people (CC1). Idempotent by key (R202). Refusals, with nothing written: 404 when the invoice is unknown; 422 RULE_REFUSED, reason `reasonRequired` on `reason` (blank after trimming) or `exceedsInvoice` on `total_millimes` (more than the invoice's total less every other credit note of that invoice, proposed, approved or issued). With `ticket_ref` (BOR3, A16), three more 422: `ticketInvalid` on `ticket_ref` (unknown claim, or a contact request), `invoiceNotOfOrder` on `invoice_id` (the invoice has no line of the claim's order) and `exceedsClaimCap` on `total_millimes` (R802: the credit notes proposed from the claims of one order never exceed its declared value, or 100 DT when none was declared; `exceedsInvoice` still applies and is answered first); and 409 STATE_CONFLICT `archived` on `ticket_ref` (an archived claim is read-only, R804). A resolved claim that is not archived is accepted. 409 KEY_REUSED when the key was used with other content; 409 STATE_CONFLICT `busy` on `request`: ask again with the same key (see Idempotency-Key).
          */
         post: operations["proposeCreditNote"];
         delete?: never;
@@ -2460,6 +2460,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/tickets/{id}/proofs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The proofs of delivery of a claim's order (staff)
+         * @description BOR3 (BO-12, DR21, A16 "Voir la preuve de remise"). Addition to the cahier. The same answer as `getOrderProofs`, for the staff who handle the claim: `items` is empty while no parcel is handed over, and always for a contact request, even one that names a known order. An unknown claim answers 404. PROVISIONAL (cahier silent): only the roles that handle claims see the recipient's signature and the photo. Direction, Logistique and Comptable read the claim without them. An agent sees them on every claim, as they read every claim.
+         */
+        get: operations["getTicketProofs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/tickets/{id}/proofs/{image_id}/image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a photo or signature of a claim's proof of delivery (staff)
+         * @description BOR3 (BO-12, DR21, A16). Addition to the cahier. The bytes of one image of `getTicketProofs` (`OrderProofImage.id`). 404 for an unknown claim or image, for an image of a proof the server refused, and for an image of another order than the claim's: a proof is read through its claim only. An image erased after 12 months (D9) answers 404.
+         */
+        get: operations["getTicketProofImage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/tickets/{id}/reopen": {
         parameters: {
             query?: never;
@@ -3348,12 +3388,16 @@ export interface components {
             proposed_by: components["schemas"]["ResourceId"];
             reason: string;
             status: components["schemas"]["CreditNoteStatus"];
+            /** @description The claim it was proposed from (BOR3), null when none. Optional only until the API sends it. */
+            ticket_ref?: components["schemas"]["TicketRef"] | null;
             total_millimes: components["schemas"]["Money"];
         };
         CreditNoteCreate: {
             invoice_id: components["schemas"]["ResourceId"];
             /** @description Why the invoice is corrected (internal text, shown to staff). Blank after trimming is refused. */
             reason: string;
+            /** @description BOR3 (R802): the claim this credit note compensates. The credit note is then linked to it and the cap of R802 applies. Without it, the credit note corrects the invoice and only the invoice's own cap applies. */
+            ticket_ref?: components["schemas"]["TicketRef"];
             /** @description The amount credited, tax included as the invoice's total. At least 1 (0 answers 400 VALIDATION_FAILED) and never more than what is still creditable on the invoice (its total less every credit note of that invoice, proposed, approved or issued). VAT and stamp are not split here: not coded before the accountant's written answer (reponses-gofast.md:30). */
             total_millimes: components["schemas"]["Money"];
         };
@@ -5733,6 +5777,8 @@ export interface components {
             contact: components["schemas"]["StaffTicketContact"] | null;
             /** Format: date-time */
             created_at: string;
+            /** @description Null for a contact request, and for the roles that do not read credit notes (DR25: Agent and Logistique). Optional only until the API sends it (BOR3). */
+            credit?: components["schemas"]["StaffTicketCredit"] | null;
             /** @description Null for a contact request. */
             customer: components["schemas"]["StaffTicketCustomer"] | null;
             /** @description Oldest first, internal notes included. */
@@ -5760,6 +5806,33 @@ export interface components {
             request_type: "question" | "quote" | "claim";
             /** @description As the person wrote it. */
             tracking_code: string | null;
+        };
+        /** @description BOR3 (R802, R803, A16 "Geste commercial"): what customer service needs to propose a credit note from the claim (`proposeCreditNote` with `ticket_ref`). The most that can be proposed on an invoice is the lower of `left_millimes` and its `creditable_millimes`. A credit note corrects an invoice (R602), so it never exceeds it, whatever the declared value (Helmi, 22 Dec 2026). */
+        StaffTicketCredit: {
+            /** @description R802: the declared value of the order, 0 included; 100 DT when none was declared (null; reponses-gofast.md). */
+            cap_millimes: components["schemas"]["Money"];
+            /** @description The credit notes proposed from this claim only, oldest first. Another claim of the same order has its own. */
+            credit_notes: components["schemas"]["StaffTicketCreditNote"][];
+            /** @description The invoices with a line of this order, oldest first. Empty while the order is not invoiced; there is then nothing to correct. */
+            invoices: components["schemas"]["StaffTicketCreditInvoice"][];
+            /** @description The cap less every credit note proposed from ANY claim on this order, so it can be lower than the cap less `credit_notes` below. 0 when nothing is left. */
+            left_millimes: components["schemas"]["Money"];
+        };
+        StaffTicketCreditInvoice: {
+            /** @description The invoice's total less every credit note of it, proposed, approved or issued. 0 when nothing is left. */
+            creditable_millimes: components["schemas"]["Money"];
+            id: components["schemas"]["ResourceId"];
+            number: string;
+        };
+        StaffTicketCreditNote: {
+            id: components["schemas"]["ResourceId"];
+            invoice_id: components["schemas"]["ResourceId"];
+            invoice_number: string;
+            /** @description Null until the credit note is issued. */
+            number: string | null;
+            proposed_at: components["schemas"]["UtcTimestamp"];
+            status: components["schemas"]["CreditNoteStatus"];
+            total_millimes: components["schemas"]["Money"];
         };
         StaffTicketCustomer: {
             /**
@@ -10755,6 +10828,66 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["StateConflictOrKeyReused"];
             422: components["responses"]["RuleRefused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getTicketProofs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The claim's reference `T-NNNN` (the cahier's `{id}`). */
+                id: components["parameters"]["TicketRef"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The proofs. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderProofs"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getTicketProofImage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The claim's reference `T-NNNN` (the cahier's `{id}`). */
+                id: components["parameters"]["TicketRef"];
+                image_id: components["schemas"]["ResourceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The image. `Cache-Control: private, no-store`: a personal image is never kept by a cache. */
+            200: {
+                headers: {
+                    /** @description Always `private, no-store`. */
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                    "image/png": string;
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
             500: components["responses"]["InternalError"];
         };
     };
