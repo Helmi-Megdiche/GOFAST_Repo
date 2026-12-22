@@ -6,7 +6,7 @@ Rule IDs start with `RV-` so they never clash with the cahier's rules (R101 and 
 
 ## The loop
 
-The author is Claude Code (Sonnet 5.5), the junior engineer. The reviewer is the Claude session Helmi brings the output to (Opus 5.5), the supervisor. Helmi carries the messages and merges.
+The author is Claude Code (Sonnet 5.6, `claude-sonnet-5-6`), the junior engineer. The reviewer is the Claude session Helmi brings the output to (Opus 5.6, `claude-opus-5-6`), the supervisor. Helmi carries the messages and merges.
 
 - Every branch opens a **draft PR at its first push**, and CI runs on it. No branch is pushed without a PR. The **PR description is the Report** (section C), updated in place each round. There is no separate Report comment.
 - The reviewer's verdict comment starts with one fixed line: `Verdict: final @<full head SHA> tier:high`. Use `changes` instead of `final` when findings remain, and `low` instead of `high` for low risk. A final is for that SHA only: it is void after any new push, and it counts only with green CI on that SHA. The PR leaves draft only after a valid final.
