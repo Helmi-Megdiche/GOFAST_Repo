@@ -297,7 +297,7 @@ export interface paths {
         };
         /**
          * Read one merchant company
-         * @description MER9 (BO-10 "fiche", DR12). The head of the client page A11. A closed company is still read; an unknown id answers 404. Its contracts are `listContracts`, its outstanding balance `getCreditBalance`, its COD `getCodBalance`, each with `company_id`.
+         * @description MER9 (BO-10 "fiche", DR12). The head of the client page A11. A closed company is still read here; an unknown id answers 404. The rest of the page has its own reads, each with `company_id` and its own roles: `listContracts` and `getCreditBalance` (DR14; the balance of a closed company answers 404), `getCodBalance` (DR30, with a `payout_on`). Agent and Service client read this head only.
          */
         get: operations["getCompany"];
         put?: never;
@@ -2305,7 +2305,7 @@ export interface components {
          * @enum {string}
          */
         ClaimState: "open" | "to_complete" | "resolved" | "archived";
-        /** @description The COD that FastGo holds for the merchants. It is never revenue (R708). */
+        /** @description COD figures for one Tuesday. COD is never revenue (R708). The parts do not add up to all the COD that FastGo holds: cash counted on or after that Tuesday 00:00 (Africa/Tunis), and later parcels of a company already prepared for it, are in no figure here; they are in the `to_prepare_millimes` of the next Tuesday. */
         CodBalance: {
             /** @description How many companies are to prepare for this Tuesday, on all pages. */
             company_count: number;
@@ -5251,7 +5251,7 @@ export interface operations {
                 cursor?: components["parameters"]["Cursor"];
                 /** @description Page size. Default 20, maximum 100. Both are provisional values of the settings; the schema keeps the provisional maximum. */
                 limit?: components["parameters"]["Limit"];
-                /** @description Keeps the companies whose legal name contains this text, or whose tax number starts with it, letter case ignored. Trimmed; blank is no filter. */
+                /** @description Keeps the companies whose legal name contains this text, or whose tax number starts with it, letter case ignored. Trimmed; only spaces is no filter. */
                 q?: string;
                 /** @description Keeps the companies in this state. */
                 status?: components["schemas"]["CompanyStatus"];

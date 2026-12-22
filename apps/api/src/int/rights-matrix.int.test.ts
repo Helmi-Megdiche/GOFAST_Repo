@@ -1131,6 +1131,19 @@ const DEFS: Record<string, Def> = {
     success: 200,
     prepare: async () => ({ method: "GET", url: "/v1/cod-payouts" }),
   },
+  // MER9 (DR30, DR12): the balance of a Tuesday; the companies, merchant A's for the page.
+  getCodBalance: {
+    success: 200,
+    prepare: async () => ({ method: "GET", url: "/v1/cod-balance?payout_on=2026-12-15" }),
+  },
+  listCompanies: {
+    success: 200,
+    prepare: async () => ({ method: "GET", url: "/v1/companies" }),
+  },
+  getCompany: {
+    success: 200,
+    prepare: async () => ({ method: "GET", url: `/v1/companies/${actors.merchant!.company}` }),
+  },
   getCodPayout: {
     success: 200,
     prepare: async (actor) => ({
