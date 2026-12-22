@@ -27,6 +27,7 @@ import { Db } from "./db/index.ts";
 import { DbIdempotencyStore } from "./http/idempotency-db.ts";
 import { apiShutdownSteps } from "./lifecycle.ts";
 import { onShutdown } from "./shutdown.ts";
+import { usersOptions } from "./users/wiring.ts";
 import { zonesOptions } from "./zones/wiring.ts";
 
 const config = loadConfig();
@@ -89,6 +90,8 @@ const drivers = driverOptions({
 });
 // ADM6: the zones admin (BO-13, DR18).
 const zones = zonesOptions({ db });
+// ADM5: the staff accounts, their roles and the invitation.
+const staff = usersOptions({ db, redis, authSecret, totpKey });
 const merged = mergeOptions(
   auth,
   pricing,
@@ -108,6 +111,7 @@ const merged = mergeOptions(
   contact,
   customers,
   dashboard,
+  staff,
 );
 // R202: the answer of a keyed request is kept in the database, shared by every API process, and purged by the worker after 24 h.
 const idempotency = new DbIdempotencyStore(db);

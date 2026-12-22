@@ -25,6 +25,7 @@ services:
   worker:
     environment:
       PUBLIC_WEB_URL: https://${STAGING_DOMAIN}
+      PUBLIC_BACKOFFICE_URL: https://bo.${STAGING_DOMAIN}
   ws:
     environment:
       # LIVE1: the live channel takes the session cookie only from these origins (cross-site WebSocket hijacking). Same list as the api.

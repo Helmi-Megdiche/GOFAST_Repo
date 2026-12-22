@@ -92,6 +92,9 @@ for s in api worker; do
   r=$("${DC[@]}" exec -T "$s" printenv PUBLIC_WEB_URL | tr -d '\r')
   is_origin "$r" && ok "$s has PUBLIC_WEB_URL as an origin ($r)" || bad "$s PUBLIC_WEB_URL is '$r', expected an origin (scheme, host, port, no slash)"
 done
+# ADM5: the worker builds the staff invitation link from the back-office origin.
+r=$("${DC[@]}" exec -T worker printenv PUBLIC_BACKOFFICE_URL | tr -d '\r')
+is_origin "$r" && ok "worker has PUBLIC_BACKOFFICE_URL as an origin ($r)" || bad "worker PUBLIC_BACKOFFICE_URL is '$r', expected an origin"
 # #215, GH-230: the worker and the api (it scans a driver's photo, INSTREAM) reach clamd at CLAMAV_HOST:CLAMAV_PORT; PING proves the path.
 # clamping <host> <port> [service]: the probe runs inside that service's container (default worker).
 clamping() { "${DC[@]}" exec -T "${3:-worker}" node -e '

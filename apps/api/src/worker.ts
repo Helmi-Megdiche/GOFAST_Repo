@@ -2,7 +2,7 @@ import "reflect-metadata";
 import { Logger } from "@nestjs/common";
 import { createRedis } from "./auth/redis.ts";
 import { FakeSmsSender } from "./auth/sms.ts";
-import { loadConfig } from "./config.ts";
+import { loadConfig, requireBackofficeUrl } from "./config.ts";
 import { Db } from "./db/index.ts";
 import { serveHealth } from "./health-server.ts";
 import { FakeEmailSender } from "./mail/sender.ts";
@@ -26,6 +26,7 @@ const loops = startWorkerLoops(db, {
   sender: new FakeSmsSender(),
   mailer: new FakeEmailSender(),
   publicWebUrl: config.publicWebUrl,
+  backofficeUrl: requireBackofficeUrl(config),
   redis,
   // INV8: only the `fake` TTN exists; mode `off` starts no loop (config.ts guarantees the two values when it is not off).
   ...(config.ttn.mode === "fake" && config.ttn.sendFrom && config.ttn.sellerTaxId

@@ -28,6 +28,8 @@ export const LIMITS = {
   resetPerIp: { limit: 10, windowMs: 60 * MIN },
   codeSendPerIp: { limit: 10, windowMs: 15 * MIN },
   codeVerifyPerIp: { limit: 30, windowMs: 15 * MIN },
+  /** ADM5: the two public routes of a staff invitation, together. */
+  invitationPerIp: { limit: 30, windowMs: 15 * MIN },
 } as const;
 
 type LoginRow = {
@@ -654,6 +656,12 @@ export class AuthService {
     if (ctx.previousSession) await this.d.sessions.destroy(ctx.previousSession);
     // M1: the audit first. If it fails, no session exists yet (a session without its audit row would live 12 h).
     await this.audit(ctx, "staff.signin", row.id, { role: row.role });
+    // ADM5 (screen A31): the last back-office sign-in.
+    await this.d.db.withNoActor((tx) =>
+      tx.execute(
+        sql`select core.staff_signed_in(${row.id}::uuid, ${this.now().toISOString()}::timestamptz)`,
+      ),
+    );
     return this.open(row.id, row.role, row.valid_from);
   }
 

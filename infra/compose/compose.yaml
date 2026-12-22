@@ -273,6 +273,8 @@ services:
       DATABASE_URL: postgres://fastgo_worker:${FASTGO_WORKER_PASSWORD:?set it in the env file}@pgbouncer:5432/fastgo
       # Same origin as the api's: the worker sends the tracking SMS (GH-162).
       PUBLIC_WEB_URL: ${SITE_URL:-http://localhost:13000}
+      # ADM5: the link of a staff invitation (the back-office origin, no trailing slash). The worker requires it when APP_ENV=production.
+      PUBLIC_BACKOFFICE_URL: ${BACKOFFICE_URL:-http://127.0.0.1:3001}
       # clamd for the file scan job (#215, #27). No depends_on on purpose: the SMS jobs must not wait for ClamAV; the
       # scan job retries while clamd is down, and an unscanned file is simply not served.
       CLAMAV_HOST: ${CLAMAV_HOST:-clamav}

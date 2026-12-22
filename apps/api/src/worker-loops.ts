@@ -19,6 +19,7 @@ import { runRecipientSms } from "./orders/recipient-sms.ts";
 import { runPurgeRecipientPositions, runSlotSms } from "./orders/slot-sms.ts";
 import { runTrackingSms } from "./orders/tracking-sms.ts";
 import { purgeExpiredQuotes, QUOTE_PURGE_EVERY_MS } from "./pricing/quote-purge.ts";
+import { runStaffInvitationEmails } from "./users/invitation-email.ts";
 
 const logger = new Logger("worker");
 
@@ -70,6 +71,8 @@ export function startWorkerLoops(
     sender: SmsSender;
     mailer: EmailSender;
     publicWebUrl?: string;
+    /** ADM5: the origin of the back-office; without it the staff invitations wait in the outbox. */
+    backofficeUrl?: string;
     redis?: Redis;
     /** INV8 (FIN-03): given only when TTN_MODE is not `off`; no TTN, no loop. */
     ttn?: { client: TtnClient; signer: TeifSigner; sendFrom: Date; sellerTaxId: string };
@@ -121,6 +124,11 @@ export function startWorkerLoops(
   if (deps.publicWebUrl) {
     const url = deps.publicWebUrl;
     loop("email", every.emailMs, () => runOrderEmails(db, deps.mailer, url));
+  }
+  // ADM5: the staff invitations, only with the back-office address, which the link needs.
+  if (deps.backofficeUrl) {
+    const url = deps.backofficeUrl;
+    loop("staff_invitation", every.emailMs, () => runStaffInvitationEmails(db, deps.mailer, url));
   }
   loop("quotes", every.quotesMs, () => purgeExpiredQuotes(db));
   loop("idempotency", every.idempotencyMs, () => purgeExpiredIdempotency(db));

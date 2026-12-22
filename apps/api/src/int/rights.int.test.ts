@@ -231,6 +231,10 @@ const EXPECTED: Record<string, Expect> = {
   },
   // GH-25 T60: the encrypted second-factor secrets. No right for the app, the worker or the read-only login: two definers answer.
   "core.staff_totp": { app: [], ro: "none", rls: true },
+  // ADM5 (0087) RV-21: the invitations hold a token hash and an encrypted secret: no right for any login, the definers answer.
+  "core.staff_invitations": { app: [], ro: "none", rls: true },
+  // ADM5 DR34: the role changes, read under RLS (management and admin), written by the definers of fastgo_staff_auth.
+  "gestion.role_changes": { app: ["SELECT"], ro: "none", rls: true },
   // GH-26 R1 (0028): the declarations of a loss. No right for the app, the worker or the read-only login: the definers of 26a write and read.
   "core.loss_declarations": { app: [], ro: "none", rls: true },
   "gestion.audit_events": { app: ["INSERT", "SELECT"], ro: "none", rls: true },
@@ -785,7 +789,62 @@ const STAFF_AUTH: Record<string, Rights> = {
     t: ["DELETE", "INSERT", "SELECT"],
     c: { UPDATE: ["failed_codes", "last_step", "locked_at"] },
   },
-  "core.accounts": { c: { SELECT: ["id", "role", "status"] } },
+  // ADM5 (0087): the staff account definers; RLS holds them to kind `staff`, never a driver.
+  "core.accounts": {
+    c: {
+      SELECT: [
+        "created_at",
+        "email",
+        "full_name",
+        "id",
+        "kind",
+        "last_sign_in_at",
+        "locale",
+        "password_hash",
+        "role",
+        "sessions_valid_from",
+        "status",
+      ],
+      INSERT: [
+        "closed_at",
+        "created_at",
+        "email",
+        "full_name",
+        "id",
+        "kind",
+        "locale",
+        "role",
+        "status",
+      ],
+      UPDATE: [
+        "closed_at",
+        "full_name",
+        "last_sign_in_at",
+        "password_hash",
+        "role",
+        "sessions_valid_from",
+        "status",
+        "updated_at",
+      ],
+    },
+  },
+  "core.staff_invitations": {
+    t: ["DELETE", "INSERT", "SELECT"],
+    c: { UPDATE: ["accepted_at", "expires_at", "secret_enc", "sent_at", "token_hash"] },
+  },
+  "gestion.role_changes": {
+    t: ["INSERT", "SELECT"],
+    c: { UPDATE: ["approved_at", "approved_by", "status"] },
+  },
+  // The invitation e-mail only (RLS): written, and an unsent one removed; UPDATE (attempts) is for FOR UPDATE, its check refuses a write.
+  "core.outbox": {
+    t: ["DELETE"],
+    c: {
+      SELECT: ["id", "payload", "processed_at", "topic"],
+      INSERT: ["payload", "topic"],
+      UPDATE: ["attempts"],
+    },
+  },
   "gestion.audit_events": { t: ["INSERT"] },
 };
 
