@@ -550,7 +550,20 @@ describe("GH-49 driver routes", () => {
       "none",
       "addition",
     ],
+    // MER8 (PRO-06): the A6 parcel labels, for the merchant's own orders.
+    ["getParcelLabels", "GET", "/v1/parcel-labels", ["merchant"], "none", "addition"],
   ] as const;
+
+  it("PRO-06: the labels take 1 to 50 different orders, answer a PDF, and name their refusal", () => {
+    const labels = op("getParcelLabels")!.op;
+    const orders = (labels.parameters as Json[]).find((p) => p.name === "order_id")!;
+    expect(orders).toMatchObject({ required: true, explode: true });
+    expect(orders.schema).toMatchObject({ minItems: 1, maxItems: 50, uniqueItems: true });
+    const responses = labels.responses as Record<string, Json>;
+    expect(Object.keys((responses["200"] as Json).content as Json)).toEqual(["application/pdf"]);
+    expect(Object.keys(responses)).toEqual(expect.arrayContaining(["404", "409"]));
+    expect(String(labels.description)).toContain("noParcelToLabel");
+  });
 
   it.each(ROUTES)(
     "%s: %s %s has its roles, replay and cahier mark",

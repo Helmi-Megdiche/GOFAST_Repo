@@ -1242,6 +1242,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/parcel-labels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Print the parcel labels of one or more orders as a PDF
+         * @description MER8 (PRO-06 "Étiquettes A6 ou thermiques avec code-barres", screen P09). Addition to the cahier (its route table names no label route). One A6 page per parcel, for the merchant's own company: the recipient's name, the phone with its middle digits hidden as on P09, the address and city, and the parcel's own barcode (BO-08, one per parcel) with its text under it. No amount is printed. The orders come in the order sent, their parcels by number. The file is made on each call and never stored. Only parcels still to be picked up (`to_collect`) are printed; the others are left out. Refusals: an order that is unknown or of another account answers 404 for the whole request; 409 STATE_CONFLICT (field `order_id`, reason `noParcelToLabel`) when no parcel is left to print. Thermal labels are L2 (decision of 4 Nov 2026), so there is no format to choose. `lang` picks the language of the labels (R901). PROVISIONAL (MER8, the cahier gives no symbology or limit): Code 128, which the driver app already scans; 50 orders per call.
+         */
+        get: operations["getParcelLabels"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/parcels": {
         parameters: {
             query?: never;
@@ -6707,6 +6727,41 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["StateConflict"];
             422: components["responses"]["RuleRefused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getParcelLabels: {
+        parameters: {
+            query: {
+                /** @description The language of the document's labels (R901): `fr` (default), `ar` (right to left) or `en`. The client sends the reader's chosen language (R902); the server does not read a saved preference. The data (names, numbers, amounts) is printed as stored. */
+                lang?: components["parameters"]["DocumentLang"];
+                /** @description Repeatable. The orders to print, each once. */
+                order_id: components["schemas"]["ResourceId"][];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The PDF. `Content-Disposition: attachment; filename="labels.pdf"`, `Cache-Control: no-store`. */
+            200: {
+                headers: {
+                    /** @description Always `no-store`. */
+                    "Cache-Control"?: "no-store";
+                    /** @description The file name, `labels.pdf`. */
+                    "Content-Disposition"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
             500: components["responses"]["InternalError"];
         };
     };

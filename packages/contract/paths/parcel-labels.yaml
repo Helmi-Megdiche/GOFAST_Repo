@@ -1,0 +1,50 @@
+get:
+  operationId: getParcelLabels
+  summary: Print the parcel labels of one or more orders as a PDF
+  description: >-
+    MER8 (PRO-06 "Étiquettes A6 ou thermiques avec code-barres", screen P09). Addition to the cahier (its route table names no label
+    route). One A6 page per parcel, for the merchant's own company: the recipient's name, the phone with its middle digits hidden as on P09, the
+    address and city, and the parcel's own barcode (BO-08, one per parcel) with its text under it. No amount is printed. The orders come in the
+    order sent, their parcels by number. The file is made on each call and never stored.
+    Only parcels still to be picked up (`to_collect`) are printed; the others are left out. Refusals: an order that is unknown or of another
+    account answers 404 for the whole request; 409 STATE_CONFLICT (field `order_id`, reason `noParcelToLabel`) when no parcel is left to print.
+    Thermal labels are L2 (decision of 4 Nov 2026), so there is no format to choose. `lang` picks the language of the labels (R901).
+    PROVISIONAL (MER8, the cahier gives no symbology or limit): Code 128, which the driver app already scans; 50 orders per call.
+  tags: [merchants]
+  x-roles: [merchant]
+  x-replay: none
+  x-cahier: addition
+  parameters:
+    - name: order_id
+      in: query
+      required: true
+      description: Repeatable. The orders to print, each once.
+      style: form
+      explode: true
+      schema:
+        type: array
+        minItems: 1
+        maxItems: 50
+        uniqueItems: true
+        items: { $ref: "../schemas/common.yaml#/ResourceId" }
+    - $ref: "../parameters.yaml#/DocumentLang"
+  responses:
+    "200":
+      description: >-
+        The PDF. `Content-Disposition: attachment; filename="labels.pdf"`, `Cache-Control: no-store`.
+      headers:
+        Content-Disposition:
+          description: The file name, `labels.pdf`.
+          schema: { type: string }
+        Cache-Control:
+          description: Always `no-store`.
+          schema: { type: string, const: no-store }
+      content:
+        application/pdf:
+          schema: { type: string, format: binary }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "409": { $ref: "../responses/errors.yaml#/StateConflict" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }
