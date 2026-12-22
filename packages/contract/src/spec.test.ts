@@ -3926,6 +3926,13 @@ describe("BOR1 BO-02 DR07: the dispatch map", () => {
     expect(keys.filter((k) => /phone|recipient|sender|address/.test(k))).toEqual([]);
   });
 
+  it("R305: the answer gives the delay after which a position is lost, so the screen marks it with no event", () => {
+    const map = { at: position.at, lost_after_seconds: 300, drivers: [driver], rides: [] };
+    expect(check("DispatchMap", map)).toEqual([]);
+    const { lost_after_seconds: _, ...without } = map;
+    expect(check("DispatchMap", without).length).toBeGreaterThan(0);
+  });
+
   it("D9: driver.position says who moved, never where", () => {
     expect(check("LiveDriverPosition", { driver_id: ID, on_duty: true })).toEqual([]);
     expect(

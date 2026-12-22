@@ -11,7 +11,7 @@ get:
   x-cahier: addition
   responses:
     "200":
-      description: Every active délégation.
+      description: Every active délégation that has an outline.
       content:
         application/json:
           schema: { $ref: "../schemas/dispatch-map.yaml#/DispatchZoneList" }

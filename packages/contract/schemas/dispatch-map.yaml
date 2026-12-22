@@ -40,7 +40,7 @@ MapDriver:
   additionalProperties: false
   properties:
     driver_id: { $ref: "common.yaml#/ResourceId" }
-    name: { type: string }
+    name: { type: string, description: Empty when the account has no name. }
     vehicle_kind:
       oneOf: [{ $ref: "driver.yaml#/VehicleKind" }, { type: "null" }]
     state:
@@ -72,7 +72,8 @@ MapStop:
 MapRide:
   type: object
   description: >-
-    BO-02 "courses en cours": a mission `accepted` or `arrived`. No name, phone or address line of the customer or the recipient: the order
+    BO-02 "courses en cours": a mission `accepted` or `arrived`. Its driver can be missing from `drivers`: a driver whose phone staff removed
+    goes off duty and keeps the mission. No name, phone or address line of the customer or the recipient: the order
     page has them.
   required:
     [
@@ -96,18 +97,24 @@ MapRide:
     kind: { $ref: "common.yaml#/MissionKind" }
     status: { type: string, enum: [accepted, arrived] }
     driver_id: { $ref: "common.yaml#/ResourceId" }
-    driver_name: { type: string }
+    driver_name: { type: string, description: Empty when the account has no name. }
     pickup: { $ref: "#/MapStop" }
     delivery: { $ref: "#/MapStop" }
 DispatchMap:
   type: object
   description: The drivers on duty and the rides in progress. Not paged, the fleet is small (as `DispatchDriverList`).
-  required: [at, drivers, rides]
+  required: [at, lost_after_seconds, drivers, rides]
   additionalProperties: false
   properties:
     at:
       description: The server's time of this answer. The age of a position is counted from it, not from the browser's clock.
       $ref: "common.yaml#/UtcTimestamp"
+    lost_after_seconds:
+      type: integer
+      minimum: 1
+      description: >-
+        The setting `driver_presence_seconds` behind `lost`. A position gets old with no event, so the screen marks it lost by itself once
+        this delay has passed since the position's `at`, counting on from the server's `at`.
     drivers:
       type: array
       description: By name, then id.
@@ -131,7 +138,7 @@ MapPolygon:
       items: { type: number }
 DispatchZone:
   type: object
-  description: One active délégation, drawn as the background of the map.
+  description: One active délégation that has an outline, drawn as the background of the map.
   required: [zone_id, name, name_ar, name_en, center, outline]
   additionalProperties: false
   properties:

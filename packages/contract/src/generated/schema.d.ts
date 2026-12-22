@@ -3086,6 +3086,8 @@ export interface components {
             at: components["schemas"]["UtcTimestamp"];
             /** @description By name, then id. */
             drivers: components["schemas"]["MapDriver"][];
+            /** @description The setting `driver_presence_seconds` behind `lost`. A position gets old with no event, so the screen marks it lost by itself once this delay has passed since the position's `at`, counting on from the server's `at`. */
+            lost_after_seconds: number;
             /** @description The oldest accepted first, then by id. */
             rides: components["schemas"]["MapRide"][];
         };
@@ -3127,7 +3129,7 @@ export interface components {
             /** @description When the order became `confirmed` (the time of its `confirmed` event). The web shows "waiting more than N min" against an admin setting; no value of N is in the contract. */
             waiting_since: components["schemas"]["UtcTimestamp"];
         };
-        /** @description One active délégation, drawn as the background of the map. */
+        /** @description One active délégation that has an outline, drawn as the background of the map. */
         DispatchZone: {
             /** @description A point inside the délégation (the same one as `MapStop.point` with the precision `zone`). */
             center: components["schemas"]["MapPoint"];
@@ -3628,6 +3630,7 @@ export interface components {
         /** @description BO-02. A driver on duty. No phone: DR07 lets Agent see the map and DR19 refuses Agent the drivers' files. */
         MapDriver: {
             driver_id: components["schemas"]["ResourceId"];
+            /** @description Empty when the account has no name. */
             name: string;
             /** @description Null when no point was recorded since the driver went on duty. */
             position: components["schemas"]["MapDriverPosition"] | null;
@@ -3662,10 +3665,11 @@ export interface components {
          * @enum {string}
          */
         MapPositionSource: "phone";
-        /** @description BO-02 "courses en cours": a mission `accepted` or `arrived`. No name, phone or address line of the customer or the recipient: the order page has them. */
+        /** @description BO-02 "courses en cours": a mission `accepted` or `arrived`. Its driver can be missing from `drivers`: a driver whose phone staff removed goes off duty and keeps the mission. No name, phone or address line of the customer or the recipient: the order page has them. */
         MapRide: {
             delivery: components["schemas"]["MapStop"];
             driver_id: components["schemas"]["ResourceId"];
+            /** @description Empty when the account has no name. */
             driver_name: string;
             kind: components["schemas"]["MissionKind"];
             mission_id: components["schemas"]["ResourceId"];
@@ -6499,7 +6503,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Every active délégation. */
+            /** @description Every active délégation that has an outline. */
             200: {
                 headers: {
                     [name: string]: unknown;
