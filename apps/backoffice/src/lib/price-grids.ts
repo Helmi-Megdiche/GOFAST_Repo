@@ -118,6 +118,14 @@ export function removedServices(
 
 // ---- The new grid form ----------------------------------------------------------------------------------------------------------
 
+const SERVICE_RECORD: Record<ServiceCode, true> = {
+  express: true,
+  standard: true,
+  scheduled: true,
+};
+/** Every service, not the offers of GET /v1/services: those are what the grid in force already has, so a new one could never be added. */
+export const SERVICE_CODES = Object.keys(SERVICE_RECORD) as ServiceCode[];
+
 /** `zoneId` "" is every zone. The texts are what the person typed. */
 export type LineForm = { service: ServiceCode; zoneId: string; base: string; packaging: string };
 export type FeesForm = { distance: string; weightKg: string; perKg: string; fragile: string };

@@ -40,7 +40,8 @@ export function ValuesTab({
   if (answer.status !== "ok")
     return <ReadError message={t("error")} retry={t("retry")} onRetry={reload} />;
   return (
-    <div className="grid items-start gap-4 xl:grid-cols-2">
+    // Columns, not a grid: the cards have very different heights and a grid leaves holes.
+    <div className="flex flex-col gap-4 xl:block xl:columns-2 xl:*:mb-4 xl:*:break-inside-avoid">
       {groupSettings(answer.items).map(({ group, items }) => (
         <Group key={group} title={t(`groups.${group}`)}>
           {items.map((item) => (

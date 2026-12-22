@@ -4390,7 +4390,8 @@
         "new": "جديد",
         "removed": "العروض المحذوفة: <list></list>",
         "removedLine": "{service} ({zone})",
-        "separator": "؛ "
+        "separator": "؛ ",
+        "compareError": "تعذرت المقارنة مع الجدول الساري. حدّث الصفحة قبل الموافقة."
       },
       "fees": {
         "title": "الرسوم",

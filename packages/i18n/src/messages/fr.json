@@ -4390,7 +4390,8 @@
         "new": "Nouveau",
         "removed": "Offres retirées : <list></list>",
         "removedLine": "{service} ({zone})",
-        "separator": " ; "
+        "separator": " ; ",
+        "compareError": "Comparaison avec la grille en vigueur indisponible. Actualisez la page avant de valider."
       },
       "fees": {
         "title": "Frais",

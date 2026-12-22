@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { Button, Field, Icon, Input, Select } from "@fastgo/ui";
 import {
+  SERVICE_CODES,
   emptyLine,
   type FeeErrors,
   type FeesForm,
@@ -48,9 +49,9 @@ export function LineFields({
                 value={line.service}
                 onChange={(e) => set({ service: e.target.value as LineForm["service"] })}
               >
-                {catalog.offers.map((offer) => (
-                  <option key={offer.code} value={offer.code}>
-                    {offers(`${offer.code}.name`)}
+                {SERVICE_CODES.map((code) => (
+                  <option key={code} value={code}>
+                    {offers(`${code}.name`)}
                   </option>
                 ))}
               </Select>

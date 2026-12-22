@@ -62,7 +62,7 @@
   "CMD-04": {
    "state": "done",
    "name": "Detailed price, 15-minute guarantee, surcharges",
-   "note": "Surcharge amounts, ceilings and night hours not given by GOFAST; no back-office screen for them yet (ADM8)"
+   "note": "Surcharge amounts, ceilings and night hours not given by GOFAST: an admin asks for them in the back office, Direction approves"
   },
   "CMD-05": {
    "state": "done",
@@ -221,7 +221,8 @@
   },
   "BO-13": {
    "state": "partial",
-   "name": "Zones, prices, extra fees"
+   "name": "Zones, prices, extra fees",
+   "note": "Zones, grids and surcharges have their screens; the cancel, second-attempt and return fees cannot be edited yet"
   },
   "BO-17": {
    "state": "todo",
@@ -312,7 +313,7 @@
    "note": "Generic CSV until the accountant's software is known"
   },
   "GES-01": {
-   "state": "partial",
+   "state": "done",
    "name": "Versioned contracts and price grids"
   },
   "GES-04": {
@@ -843,8 +844,8 @@
    "id": "ADM8",
    "group": "admin",
    "title": "Back office: price grids and settings screens",
-   "state": "todo",
-   "prs": []
+   "state": "done",
+   "prs": [427, CODEPR]
   },
   {
    "id": "ADM9",

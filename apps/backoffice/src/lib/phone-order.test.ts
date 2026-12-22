@@ -742,6 +742,9 @@ describe("fetchCatalog: GET /v1/services", () => {
   it("returns the catalog, and reads a failure as the screen does", async () => {
     const catalog = { offers: [], parcel_types: [], extras: [], zones: [] };
     expect(await fetchCatalog(answering(200, catalog).client)).toEqual({ status: "ok", catalog });
+    const asked = answering(200, catalog);
+    await fetchCatalog(asked.client, "c-1");
+    expect(asked.seen.at(-1)?.search).toBe("?customer_id=c-1");
     expect(await fetchCatalog(answering(500, refusal("X")).client)).toEqual({
       status: "unavailable",
     });

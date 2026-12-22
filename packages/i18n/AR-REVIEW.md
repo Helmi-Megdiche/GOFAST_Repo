@@ -2091,6 +2091,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.pricing.prices.base` | السعر الأساسي (TND) | Base (TND) | [ ] |
 | `backoffice.pricing.prices.before` | بدلاً من <v></v> | au lieu de <v></v> | [ ] |
 | `backoffice.pricing.prices.caption` | أسعار الجدول | Prix de la grille | [ ] |
+| `backoffice.pricing.prices.compareError` | تعذرت المقارنة مع الجدول الساري. حدّث الصفحة قبل الموافقة. | Comparaison avec la grille en vigueur indisponible. Actualisez la page avant de valider. | [ ] |
 | `backoffice.pricing.prices.new` | جديد | Nouveau | [ ] |
 | `backoffice.pricing.prices.offer` | العرض | Offre | [ ] |
 | `backoffice.pricing.prices.packaging` | تغليف GOFAST (TND) | Emballage GOFAST (TND) | [ ] |

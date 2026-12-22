@@ -4390,7 +4390,8 @@
         "new": "New",
         "removed": "Offers removed: <list></list>",
         "removedLine": "{service} ({zone})",
-        "separator": "; "
+        "separator": "; ",
+        "compareError": "The comparison with the grid in force is unavailable. Refresh the page before you approve."
       },
       "fees": {
         "title": "Fees",

@@ -108,6 +108,7 @@ export function RequestsTab({
 
 function ApprovalText({ change }: { change: SettingChange }) {
   const r = useTranslations("backoffice.settings.requests");
+  const company = useTranslations("backoffice.settings.request")("company");
   const name = useSettingName();
   return (
     <>
@@ -115,7 +116,7 @@ function ApprovalText({ change }: { change: SettingChange }) {
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-ink">
         {change.company_name ? (
           <>
-            <dt>{r("setting")}</dt>
+            <dt>{company}</dt>
             <dd>
               <Name>{change.company_name}</Name>
             </dd>

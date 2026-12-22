@@ -90,6 +90,9 @@ export function GridDetail({
       </div>
       <Prices grid={grid} catalog={catalog} diff={diff} />
       <div className="flex flex-col gap-4 border-t border-line p-5">
+        {compared && answer && answer.status !== "ok" ? (
+          <p className="text-sm text-danger">{t("prices.compareError")}</p>
+        ) : null}
         {diff && diff.removed.length > 0 ? <Removed diff={diff} catalog={catalog} /> : null}
         <div className="grid gap-5 md:grid-cols-2">
           <Fees grid={grid} diff={diff} />

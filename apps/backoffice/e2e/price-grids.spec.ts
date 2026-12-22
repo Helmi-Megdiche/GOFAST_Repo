@@ -319,3 +319,46 @@ test("DR17 CC4 the approval dialog at 360 px in ar: no horizontal scroll, axe", 
   await expect(page.getByRole("dialog")).toBeVisible();
   await checkPage(page, LOCALES[1]);
 });
+
+test("GES-01: a new grid can bring an offer that the grid in force does not have", async ({
+  page,
+}) => {
+  const f = fakes();
+  f.api.state.actor = "acc-operations";
+  const none = { status: 200, body: { offers: [], parcel_types: [], extras: [], zones: [] } };
+  await fakeApi(page, {
+    me: me("operations"),
+    handlers: [
+      (call) => (call.path === "/v1/services" ? none : undefined),
+      f.api.handler,
+      f.merchants.handler,
+    ],
+  });
+  await page.goto("/fr/contrats/grilles/nouvelle");
+  const offers = page
+    .getByRole("group", { name: "Ligne 1" })
+    .getByRole("combobox", { name: "Offre" })
+    .locator("option");
+  await expect(offers).toHaveText(["Express", "Standard", "Programmée"]);
+});
+
+test("CC4: an approver is told when the comparison with the grid in force is missing", async ({
+  page,
+}) => {
+  const f = fakes({ grids: [grid(), draft()] });
+  f.api.state.actor = "acc-management";
+  let reads = 0;
+  await fakeApi(page, {
+    me: me("management"),
+    handlers: [
+      (call) =>
+        call.path === "/v1/price-lists" && call.search.includes("in_force=true") && ++reads > 1
+          ? { status: 500 }
+          : undefined,
+      f.api.handler,
+      f.merchants.handler,
+    ],
+  });
+  await page.goto(`/fr/contrats?grille=${draft().id}`);
+  await expect(card(page)).toContainText("Comparaison avec la grille en vigueur indisponible.");
+});
