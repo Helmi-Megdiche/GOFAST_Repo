@@ -4138,6 +4138,8 @@ native-speaker review before release (CLAUDE.md).
 | `order.code.accountExists.signIn` | تسجيل الدخول | Se connecter | [ ] |
 | `order.code.accountExists.text` | سجّل الدخول لإتمام الطلب. مسودتك محفوظة. | Connectez-vous pour terminer la commande. Votre brouillon est gardé. | [ ] |
 | `order.code.accountExists.title` | لهذا الرقم حساب بالفعل. | Ce numéro a déjà un compte. | [ ] |
+| `order.confirmation.guest.password` | اختيار كلمة مرور | Choisir un mot de passe | [ ] |
+| `order.confirmation.guest.text` | طلبك مرتبط بهاتف المرسل. للعثور عليه أو إلغائه، اختر كلمة مرور بهذا الرقم. | Votre commande est liée au téléphone de l'expéditeur. Pour la retrouver ou l'annuler, choisissez un mot de passe avec ce numéro. | [ ] |
 | `order.confirmation.newOrder` | طلب جديد | Nouvelle commande | [ ] |
 | `order.confirmation.notFound.text` | لا يطابق هذا الرابط أي طلب على هذا الجهاز. | Ce lien ne correspond à aucune commande passée sur cet appareil. | [ ] |
 | `order.confirmation.notFound.textAccount` | لا يوجد أي طلب في حسابك يطابق هذا الرابط. | Aucune commande de votre compte ne correspond à ce lien. | [ ] |

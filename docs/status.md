@@ -88,6 +88,7 @@ Snapshot of 16 Dec 2026 (morning), from GitHub: merged PRs up to #310, open issu
 | #75 | `packages/domain` | Helmi | PR 3 (from the 20 Nov snapshot) |
 | #62 | Driver application, documents | Helmi | Review of the document storage part (from the 20 Nov snapshot) |
 | #94 | Handover of `apps/api` to Ala | Ala | Open |
+| FIX1 (CMD-03, #435) | A guest orders on the website with a phone code: no sign-in page, light account and session from the 201, sign-in card when the phone has an account, the number shown when a replay opens no session. Real-stack test SMK-10 | Claude session | PR #441 |
 
 ## Waiting for a decision
 
@@ -138,14 +139,14 @@ The platform is built and tested on fake data. It does not go to production whil
 | 6 | Helmi | Decide #163 and #166 |
 | 7 | Ala | On return: #120b, #214; balance and e-mail routes (#125) |
 | 8 | Helmi, Ala | Build on the team decisions; nothing waits on GOFAST (#189) |
-| 9 | Helmi | Fix the three go-live blockers of the back-review: #435 (guest order), #436 (loss leaves the mission open), #437 (second delivery attempt). The back-review itself is done (22 Dec, 12 PRs); verdicts and Should fix items are in #438 |
+| 9 | Helmi | Fix the go-live blockers of the back-review: #435 (guest order, done in PR #441), #436 (loss leaves the mission open), #437 (second delivery attempt). The back-review itself is done (22 Dec, 12 PRs); verdicts and Should fix items are in #438 |
 | 10 | Helmi, Ala | Before go-live: compare a fresh database with one upgraded from the previous main, as the real separate DB users (schema, grants, RLS). Write the result here |
 
 ## Before launch
 
 | Item | Why | Who |
 |---|---|---|
-| #435, #436, #437 (label `go-live-blocker`) | A guest cannot order on the web; a validated loss leaves the driver stuck on the mission; a failed delivery cannot be given to a driver again | Helmi |
+| #436, #437 (label `go-live-blocker`) | A validated loss leaves the driver stuck on the mission; a failed delivery cannot be given to a driver again | Helmi |
 | Pricing limit `PRICING_LIMIT_PER_MINUTE` (120 per minute, PROVISIONAL, #161) | Signed-in callers are counted by account, but guests behind one mobile carrier IP are still counted together: raise the value (or measure it on staging) before launch | Ala |
 
 ## Rule kept

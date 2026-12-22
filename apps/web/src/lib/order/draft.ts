@@ -81,7 +81,13 @@ export type OrderDraft = {
   /** A submit whose answer never came back: only "Réessayer" with the same payload is allowed. */
   /** `body`: the exact bytes sent with the key (api adapter), re-sent unchanged on a retry (R202). */
   /** `cause`: "server" when an answer came back but does not say if the order exists; else a cut. */
-  pendingSubmit: { fingerprint: string; body?: string; cause?: "server" } | null;
+  /** `owner`: the user the attempt was sent as, null for a guest. Only the same sender's retry can tell if the order exists. */
+  pendingSubmit: {
+    fingerprint: string;
+    body?: string;
+    cause?: "server";
+    owner?: string | null;
+  } | null;
   sender: { address: AddressDraft; name: string; phone: string; slot: Slot | null };
   recipient: {
     address: AddressDraft;
@@ -255,6 +261,7 @@ const draftShape = z.object({
       fingerprint: z.string(),
       body: z.string().optional(),
       cause: z.literal("server").optional(),
+      owner: z.string().nullable().optional(),
     })
     .nullable(),
   sender: z.object({

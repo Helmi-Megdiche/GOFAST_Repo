@@ -56,9 +56,9 @@
    "note": "Map pin not built (#163)"
   },
   "CMD-03": {
-   "state": "partial",
+   "state": "done",
    "name": "Order without an account (light account)",
-   "note": "API done; the website still sends a guest to sign-in (#435)"
+   "note": "Web orders as a guest with a phone code on the API (GH-435)"
   },
   "CMD-04": {
    "state": "done",

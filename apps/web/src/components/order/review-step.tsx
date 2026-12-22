@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Alert, Button, Card, Checkbox, KeyValue, RadioCard } from "@fastgo/ui";
+import { AccountExists } from "@/components/auth/code-verification";
 import { Money } from "@/components/money";
 import { Link, useRouter } from "@/i18n/navigation";
 import { signInUrl } from "@/lib/api/unauthorized";
@@ -20,7 +21,7 @@ import {
   proofFor,
   isSlotInFuture,
 } from "@fastgo/domain";
-import type { OrderDraft } from "@/lib/order/draft";
+import { loadDraft, type OrderDraft } from "@/lib/order/draft";
 import { handOffUnconfirmed, totalLabel, withZoneRefusal } from "@/lib/order/funnel";
 import { quoteDesk } from "@/lib/order/quotes";
 import { parseCount } from "@/lib/order/schemas";
@@ -277,6 +278,8 @@ function Review({
       setProblem({ kind: "lost", cause: result.cause });
     } else if (result.status === "signIn") {
       goToSignIn();
+    } else if (result.status === "unavailable") {
+      setProblem({ kind: "unavailable" });
     } else if (result.status === "refused") {
       // The proof ran out or is missing: submitOrder forgot it, ask for a new one.
       if (result.error === "phoneNotVerified") {
@@ -315,8 +318,16 @@ function Review({
       goToSignIn();
       return;
     }
-    if (result.status === "changed") {
+    // Only a refusal can free the key. The account could not be read: the retry stays offered.
+    if (result.status === "unavailable") return;
+    if (result.status !== "refused") {
+      // Another tab settled or changed this order. Unless the saved one still waits for its answer, the
+      // retry goes away: the next click passes every check of onValidate (a new price is accepted first).
       reload();
+      const waiting = loadDraft()?.pendingSubmit;
+      setProblem(
+        waiting ? { kind: "lost", cause: waiting.cause } : { kind: "error", code: "draftChanged" },
+      );
       return;
     }
     // The answer came back as a refusal: a new key is allowed only once no order exists for the old one.
@@ -327,12 +338,14 @@ function Review({
       return;
     }
     // The verified code ran out while the answer was missing: a new code, then the new key is sent.
-    if (result.status === "refused" && result.error === "phoneNotVerified") {
+    if (result.error === "phoneNotVerified") {
       askForCode();
       return;
     }
     reload(); // the draft now has a new key and no pending answer
-    setProblem(result.status === "refused" ? { kind: "error", code: result.error } : null);
+    // A guest's retry after a sign-in: "sign in" is already done, the next click sends as the account.
+    const signedInSince = result.error === "accountExists" && getSession() !== null;
+    setProblem(signedInSince ? null : { kind: "error", code: result.error });
   }
 
   const editLink = (target: StepId, section: string) =>
@@ -632,9 +645,16 @@ function Review({
           })}
         />
 
-        {problem?.kind === "error" ? (
+        {problem?.kind !== "error" ? null : problem.code === "accountExists" ? (
+          // CMD-03: the same card as on the code step.
+          <div role="alert">
+            <AccountExists
+              signInHref={`/${locale}/connexion?next=${encodeURIComponent(STEP_PATHS.review)}`}
+            />
+          </div>
+        ) : (
           <Alert tone="error">{t(`errors.${problem.code}` as "errors.network")}</Alert>
-        ) : null}
+        )}
 
         {problem?.kind === "unavailable" ? (
           <Alert tone="error">{authNotices("unavailable")}</Alert>

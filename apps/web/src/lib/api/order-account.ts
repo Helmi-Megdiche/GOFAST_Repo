@@ -1,5 +1,6 @@
 import { normalizePhone } from "@fastgo/domain";
 import type { OrderAccountPort, PhoneState } from "../data/ports";
+import { hasSessionCopy } from "../data/session";
 import type { createApiClient } from "./client";
 import { NetworkError } from "./errors";
 
@@ -14,9 +15,12 @@ export function createApiOrderAccount(client: Client): OrderAccountPort {
     kind: "api",
 
     async phoneState(draftPhone): Promise<PhoneState> {
+      // Read before the call: its 401 drops the copy.
+      const signedIn = hasSessionCopy();
       try {
         const { data, response } = await client.GET("/v1/me");
-        if (response.status === 401) return "signedOut";
+        // An ended session signs in again (GH-143); a guest verifies the phone by code (CMD-03).
+        if (response.status === 401) return signedIn ? "signedOut" : "needsCode";
         if (response.status !== 200 || !data) return "unavailable";
         // The full number only: a masked or missing one normalizes to null and never matches.
         const wanted = normalizePhone(draftPhone);
@@ -30,11 +34,23 @@ export function createApiOrderAccount(client: Client): OrderAccountPort {
       }
     },
 
+    async signedInUser() {
+      try {
+        const { data, response } = await client.GET("/v1/me");
+        if (response.status === 401) return null;
+        return response.status === 200 && data ? data.user_id : undefined;
+      } catch (error) {
+        if (error instanceof NetworkError) return undefined;
+        throw error;
+      }
+    },
+
     // R605: GET /v1/me/balance gives the unpaid return balance (GH-182); reading it here is the web's follow-up (GH-125).
     // Until then there is no amount to show (the API still refuses a cash order with 422 returnFeeDue).
     returnBalanceMillimes: () => null,
 
-    // CMD-03: the API creates no light account. R101 is the API's to say; the web writes nothing.
+    // CMD-03, R101: createOrder makes the light account and refuses a phone that has a full one
+    // (422 accountExists). The web writes nothing.
     claimPhone: () => "ok",
   };
 }

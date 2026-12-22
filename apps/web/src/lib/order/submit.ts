@@ -1,11 +1,13 @@
 import { usesApi } from "../api/domains";
 import { consumeVerification } from "../data/otp";
+import { hasSessionCopy, sessionOwner } from "../data/session";
 import { AuthRequiredError, NetworkError, ServerError } from "../api/errors";
-import { ordersPort, pricingPort } from "../data/index";
+import { orderAccountPort, ordersPort, pricingPort, sharedAuthPort } from "../data/index";
 import type { OrderError } from "../data/orders";
 import { now } from "./clock";
 import { clearDraft, isDraftLocked, loadDraft, saveDraft, type OrderDraft } from "./draft";
 import { forgetPhoneProof } from "./phone-proof";
+import { rememberKey, rememberPlaced } from "./placed-here";
 import { quoteDesk } from "./quotes";
 import { buildOrderRequest, fingerprint } from "./request";
 
@@ -19,6 +21,8 @@ export type SubmitResult =
    * ended leaves it locked to its owner (GH-143), and nothing is sent while it is.
    */
   | { status: "signIn" }
+  /** The account could not be read before the first send: nothing was sent. */
+  | { status: "unavailable" }
   | { status: "incomplete" }
   /** Another tab changed the order since this tab showed it: nothing was sent, show what is saved. */
   | { status: "changed" };
@@ -27,6 +31,7 @@ export type SubmitResult =
 async function existingOrder(idempotencyKey: string): Promise<SubmitResult | null> {
   const code = await ordersPort().findOrderByKey(idempotencyKey);
   if (!code) return null;
+  if (ordersPort().kind === "api" && !hasSessionCopy()) rememberPlaced(code);
   clearDraft(idempotencyKey);
   return { status: "created", code };
 }
@@ -44,6 +49,19 @@ function unknownOutcome(attempt: OrderDraft): SubmitResult {
 }
 
 /**
+ * CMD-03 (api): the 201 of a guest sets the cookie of the light account; it is read here so W16
+ * shows the order. A replay sets none (R202). The order exists: nothing here may hide it.
+ */
+async function openGuestSession(code: string): Promise<void> {
+  try {
+    await sharedAuthPort().refreshSession();
+  } catch {
+    // Read again by the next page.
+  }
+  if (!hasSessionCopy()) rememberPlaced(code);
+}
+
+/**
  * Sends the order once (R202). The idempotency key comes from the draft; before the call the draft
  * records the attempt and the request fingerprint, so after a lost answer (even after a reload)
  * only a retry of the same payload is offered. The draft is cleared once the order exists.
@@ -52,6 +70,20 @@ function unknownOutcome(attempt: OrderDraft): SubmitResult {
  */
 export async function submitOrder(draft: OrderDraft): Promise<SubmitResult> {
   if (isDraftLocked(draft.idempotencyKey)) return { status: "signIn" };
+  // Who the API will take this order from: the cookie says it, not the copy, and a dead session with a
+  // proof is a guest there, never a 401. Asked before the draft is read: another tab may change it.
+  const copy = sessionOwner();
+  let sender = copy;
+  if (ordersPort().kind === "api") {
+    const live = await orderAccountPort().signedInUser();
+    if (live === undefined) {
+      const waiting = (loadDraft() ?? draft).pendingSubmit;
+      return waiting ? { status: "lost", cause: waiting.cause } : { status: "unavailable" };
+    }
+    // The session ended or changed under this tab (GH-143).
+    if (copy !== null && live !== copy) return { status: "signIn" };
+    sender = live;
+  }
   const stored = loadDraft();
   if (!stored || stored.idempotencyKey !== draft.idempotencyKey) {
     return (await existingOrder(draft.idempotencyKey)) ?? { status: "incomplete" };
@@ -72,6 +104,10 @@ export async function submitOrder(draft: OrderDraft): Promise<SubmitResult> {
   // that another tab has changed since, e.g. a new weight that needs a new price.
   const saved = buildOrderRequest(stored, stored.termsAccepted);
   if (!pending && (!saved || fingerprint(saved) !== print)) return { status: "changed" };
+  // R205: whatever screen sends it, a first send never carries a price the customer has not accepted.
+  if (!pending && stored.acceptedQuoteId !== stored.quote?.id) {
+    return { status: "refused", error: "quoteNotAccepted" };
+  }
 
   const attemptedAt = stored.submitAttemptedAt ?? draft.submitAttemptedAt ?? now();
   // A retry re-sends the stored bytes, never a new serialization (R202). The key is purged by the
@@ -82,6 +118,13 @@ export async function submitOrder(draft: OrderDraft): Promise<SubmitResult> {
     return { status: "lost" };
   }
 
+  // R202: a retry goes out as whoever sent the first attempt, or its refusal proves nothing.
+  const owner = pending ? (pending.owner === undefined ? sender : pending.owner) : sender;
+  // Sent as an account that is not the one signed in now: that account signs in first.
+  if (owner !== null && owner !== sender) return { status: "signIn" };
+  // A guest who signed in since: the order, if any, is the light account's, so no cookie is sent.
+  const asGuest = owner === null && sender !== null;
+
   const attempt = {
     ...stored,
     submitAttemptedAt: attemptedAt,
@@ -90,13 +133,14 @@ export async function submitOrder(draft: OrderDraft): Promise<SubmitResult> {
       // What was sent, not what this tab shows.
       fingerprint: pending?.fingerprint ?? print,
       ...(body === undefined ? {} : { body }),
+      owner,
     },
   };
   saveDraft(attempt);
 
   let result;
   try {
-    result = await port.createOrder(request, draft.idempotencyKey, body);
+    result = await port.createOrder(request, draft.idempotencyKey, body, asGuest);
   } catch (error) {
     if (error instanceof NetworkError) return { status: "lost" };
     if (error instanceof AuthRequiredError) return { status: "signIn" };
@@ -110,6 +154,9 @@ export async function submitOrder(draft: OrderDraft): Promise<SubmitResult> {
     consumeVerification({ channel: "sms", value: request.sender.phone });
     forgetPhoneProof();
     clearDraft();
+    if (port.kind === "api") rememberKey(draft.idempotencyKey, result.code);
+    if (asGuest) rememberPlaced(result.code);
+    if (port.kind === "api" && !hasSessionCopy()) await openGuestSession(result.code);
     return { status: "created", code: result.code };
   }
 
@@ -171,9 +218,10 @@ export async function resolveLostSubmit(
   // verified phone that no longer counts) is not undone by the tab's older copy.
   const stored = loadDraft();
   const base = stored && stored.idempotencyKey === draft.idempotencyKey ? stored : draft;
-  // RV-39 (api): an attempt still waiting for its answer has no proof either way.
-  if (base === stored && stored.pendingSubmit && ordersPort().kind === "api") {
-    return { draft: stored };
+  // RV-39 (api): an attempt still waiting for its answer has no proof either way, and one cleared or
+  // replaced in another tab is over: it never comes back under a new key.
+  if (ordersPort().kind === "api" && (base !== stored || stored.pendingSubmit)) {
+    return { draft: base };
   }
   return {
     draft: saveDraft({ ...base, idempotencyKey: crypto.randomUUID(), pendingSubmit: null }),

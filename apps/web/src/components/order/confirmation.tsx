@@ -16,13 +16,15 @@ import { CLOSED_ACCOUNT_NAME } from "@/lib/data/order-model";
 import type { OrderConfirmation } from "@/lib/data/ports";
 import { useSession } from "@/lib/data/use-session";
 import { checkingStep } from "@/lib/order/confirmation-step";
+import { placedHere } from "@/lib/order/placed-here";
 import { StepBusy } from "./busy";
 
 type Result = { status: "error" } | { status: "ready"; order: OrderConfirmation | null };
 
 /**
  * W16 (CMD-06). Only ?n=FG-XXXX-XXXX is in the URL; the order comes from the orders port. On the
- * api it is the account's order, so a missing or expired session goes to sign-in and back here; the
+ * api it is the account's order, so a missing or expired session goes to sign-in and back here,
+ * except for a number this tab just placed without one (CMD-03): the number alone, no read. The
  * mock reads this device's orders, a guest's too. A failed read is an error, never "not found".
  * One read feeds the card and the cancel block. After a cancel the order is read again, and the card
  * stays meanwhile, so the cancel block keeps what it says.
@@ -41,9 +43,10 @@ export function Confirmation({ heading }: { heading: ReactNode }) {
   const [stored, setStored] = useState<{ id: string; scope: string; result: Result } | null>(null);
   const scope = `${session?.accountId ?? ""}|${code}`;
   const id = `${scope}|${attempt}`;
+  const guestPlaced = session === null && ordersPort().kind === "api" && placedHere(code);
 
   useEffect(() => {
-    if (session === undefined) return;
+    if (session === undefined || guestPlaced) return;
     const port = ordersPort();
     const signIn = () =>
       window.location.assign(signInUrl(locale, window.location.pathname + window.location.search));
@@ -75,13 +78,15 @@ export function Confirmation({ heading }: { heading: ReactNode }) {
 
   // FE-09: "order created" when an order is really shown (never for "not found"); once per order and tab.
   const created = useRef(false);
-  const shown = stored?.result.status === "ready" && stored.result.order !== null;
+  const shown = guestPlaced || (stored?.result.status === "ready" && stored.result.order !== null);
   useEffect(() => {
     if (!shown || fromEmail || created.current) return;
     created.current = true;
     trackOrderCreated(code);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shown]);
+
+  if (guestPlaced) return <GuestPlaced heading={heading} code={code} />;
 
   // A new read of the same account and number keeps the order it shows until the answer arrives.
   const rereading =
@@ -104,6 +109,8 @@ export function Confirmation({ heading }: { heading: ReactNode }) {
 
   const { order } = result;
   if (order === null) {
+    // R202: a guest's order replayed after a sign-in belongs to the light account, not to this one.
+    if (placedHere(code)) return <GuestPlaced heading={heading} code={code} />;
     return (
       <Card className="mx-auto flex w-full max-w-[640px] flex-col items-center gap-4 px-6 py-12 text-center">
         <h1 className="text-d2">{t("notFound.title")}</h1>
@@ -121,21 +128,7 @@ export function Confirmation({ heading }: { heading: ReactNode }) {
   const checking = checkingStep(order.status);
   return (
     <Card className="flex w-full flex-col items-center gap-6 px-6 py-12 text-center">
-      <span className="flex size-16 items-center justify-center rounded-full bg-success-light text-success">
-        <Icon name="check" size="lg" />
-      </span>
-      <div className="flex flex-col gap-2">
-        {heading}
-        <p className="text-lead">
-          {t.rich("number", {
-            code: () => (
-              <Ltr mono className="font-semibold text-ink">
-                {order.code}
-              </Ltr>
-            ),
-          })}
-        </p>
-      </div>
+      <Placed heading={heading} code={order.code} />
       {checking ? (
         <Timeline className="text-start">
           <TimelineItem state={checking}>{t("steps.checking")}</TimelineItem>
@@ -185,6 +178,59 @@ export function Confirmation({ heading }: { heading: ReactNode }) {
           onChanged={() => setAttempt((n) => n + 1)}
         />
       )}
+    </Card>
+  );
+}
+
+/** The check mark, the title and the order number. */
+function Placed({ heading, code }: { heading: ReactNode; code: string }) {
+  const t = useTranslations("order.confirmation");
+  return (
+    <>
+      <span className="flex size-16 items-center justify-center rounded-full bg-success-light text-success">
+        <Icon name="check" size="lg" />
+      </span>
+      <div className="flex flex-col gap-2">
+        {heading}
+        <p className="text-lead">
+          {t.rich("number", {
+            code: () => (
+              <Ltr mono className="font-semibold text-ink">
+                {code}
+              </Ltr>
+            ),
+          })}
+        </p>
+      </div>
+    </>
+  );
+}
+
+/** CMD-03: the order of a guest with no session on this tab. Only its number is known here. */
+function GuestPlaced({ heading, code }: { heading: ReactNode; code: string }) {
+  const t = useTranslations("order.confirmation");
+  return (
+    <Card className="flex w-full flex-col items-center gap-6 px-6 py-12 text-center">
+      <Placed heading={heading} code={code} />
+      <div className="flex flex-wrap justify-center gap-3">
+        <Button as={Link} href={{ pathname: "/suivi", query: { n: code } }} size="lg">
+          {t("track")}
+        </Button>
+        <Button
+          as={Link}
+          href="/commander"
+          variant="ghost"
+          className="border-transparent text-orange-dark"
+        >
+          {t("newOrder")}
+        </Button>
+      </div>
+      <div className="flex flex-col items-center gap-3">
+        <p className="text-sm">{t("guest.text")}</p>
+        <Button as={Link} href="/mot-de-passe" variant="secondary">
+          {t("guest.password")}
+        </Button>
+      </div>
     </Card>
   );
 }

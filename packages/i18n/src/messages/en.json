@@ -1156,6 +1156,10 @@
         "title": "No order to show.",
         "text": "This link does not match an order placed on this device.",
         "textAccount": "No order on your account matches this link."
+      },
+      "guest": {
+        "text": "Your order is linked to the sender's phone. To find or cancel it, choose a password with this number.",
+        "password": "Choose a password"
       }
     },
     "outOfZone": {

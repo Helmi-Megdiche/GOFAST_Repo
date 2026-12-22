@@ -57,6 +57,8 @@ export type OrderError =
   | "invoiceOverdue"
   | "creditLimitExceeded"
   | "accountClosed"
+  // CMD-03, api: a guest whose sender phone has a full account.
+  | "accountExists"
   | "returnFeeDue"
   | "freightPayerNotAccepted"
   | "slotPast"

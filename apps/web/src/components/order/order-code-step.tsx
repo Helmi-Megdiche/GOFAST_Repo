@@ -21,8 +21,9 @@ import { useOrderStep } from "./use-order-step";
 /**
  * W20 inside the order flow (CMD-03): the right code, then the order, exactly once (same
  * idempotency key). Mock: the code creates the light account for a guest, and a phone that already
- * has an account is asked to sign in. Api: a guest signs in first (no SMS is sent) and the code
- * gives the phone_check_id of the order. The order is sent only from the verified callback.
+ * has an account is asked to sign in. Api: the code gives the phone_check_id of the order, which
+ * creates the guest's light account; a phone that has an account is refused there, then asked to
+ * sign in. The order is sent only from the verified callback.
  */
 export function OrderCodeStep({ heading }: { heading: ReactNode }) {
   const { draft, goTo } = useOrderStep("review");
@@ -66,7 +67,16 @@ export function OrderCodeStep({ heading }: { heading: ReactNode }) {
     window.location.assign(signInUrl(locale, `/${locale}${STEP_PATHS.review}`));
   }
 
-  async function placeOrder(verified: NonNullable<typeof draft>): Promise<void> {
+  // R101: this phone belongs to another account. Said only after the right code.
+  const accountExists = (
+    <div role="alert">
+      <AccountExists
+        signInHref={`/${locale}/connexion?next=${encodeURIComponent(STEP_PATHS.review)}`}
+      />
+    </div>
+  );
+
+  async function placeOrder(verified: NonNullable<typeof draft>): Promise<ReactNode | void> {
     const result = await submitOrder(verified);
     if (result.status === "created") {
       markStepChange();
@@ -74,9 +84,11 @@ export function OrderCodeStep({ heading }: { heading: ReactNode }) {
       return;
     }
     if (result.status === "signIn") return toSignIn();
+    if (result.status === "refused" && result.error === "accountExists") return accountExists;
     // Refused (W15 shows why, and recalculates an expired price), lost (W15 offers the retry with
     // the same payload) or incomplete: W15 handles each.
     if (result.status === "refused") handOffRefusal(result.error);
+    if (result.status === "unavailable") handOffRefusal("unavailable");
     goTo("review");
   }
 
@@ -93,15 +105,8 @@ export function OrderCodeStep({ heading }: { heading: ReactNode }) {
             onVerified={async (checkId) => {
               started.current = true;
               if (checkId) rememberPhoneProof(phone, checkId);
-              // R101: this phone belongs to another account. Said only after the right code.
               const claim = orderAccountPort().claimPhone({ name: draft.sender.name, phone });
-              if (claim === "accountExists") {
-                return (
-                  <AccountExists
-                    signInHref={`/${locale}/connexion?next=${encodeURIComponent(STEP_PATHS.review)}`}
-                  />
-                );
-              }
+              if (claim === "accountExists") return accountExists;
               const verified = editDraft(draft.idempotencyKey, (latest) => ({
                 ...latest,
                 verifiedPhone: phone,

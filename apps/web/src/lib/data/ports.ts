@@ -89,8 +89,14 @@ export interface OrdersPort {
   /** The exact request body to store in the draft before the first send; undefined when none is needed. */
   prepare(request: OrderRequest): string | undefined;
   /** `body` is the stored bytes of a retry: re-sent unchanged. Throws NetworkError when the answer is lost. */
-  createOrder(request: OrderRequest, key: string, body?: string): Promise<CreateOrderResult>;
-  /** Mock: the lookup by key. Api: always null (there is no route; a replay settles it). */
+  /** `asGuest`: sent without the session cookie, to replay a guest's order after a sign-in (R202). */
+  createOrder(
+    request: OrderRequest,
+    key: string,
+    body?: string,
+    asGuest?: boolean,
+  ): Promise<CreateOrderResult>;
+  /** Mock: the lookup by key. Api: only what this browser saw placed (there is no route; a replay settles it). */
   findOrderByKey(key: string): Promise<string | null>;
   /** How long the server remembers a key; null when it never forgets (mock). */
   readonly keyLifetimeMs: number | null;
@@ -284,6 +290,8 @@ export interface OrderAccountPort {
   readonly kind: "mock" | "api";
   /** Whether the draft's sender phone is already the signed-in account's verified phone. */
   phoneState(draftPhone: string): Promise<PhoneState>;
+  /** The user of the live session, null for none, undefined when it could not be read. */
+  signedInUser(): Promise<string | null | undefined>;
   /** R605, in millimes. null: unknown (no API route), so nothing is shown. */
   returnBalanceMillimes(accountId: string | null): number | null;
   /** CMD-03, after the right order code (R101). */

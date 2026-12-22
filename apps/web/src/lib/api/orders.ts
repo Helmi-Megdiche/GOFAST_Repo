@@ -1,5 +1,6 @@
 import type { OrdersPort } from "../data/ports";
 import { phoneProofFor } from "../order/phone-proof";
+import { codeOfKey } from "../order/placed-here";
 import type { OrderRequest } from "../order/request";
 import type { createApiClient } from "./client";
 import { AuthRequiredError, ServerError, mapOrderFailure } from "./errors";
@@ -20,13 +21,14 @@ export function createApiOrders(client: ReturnType<typeof createApiClient>): Ord
     keyLifetimeMs: KEY_LIFETIME_MS,
     prepare: serialize,
 
-    async createOrder(request, key, body) {
+    async createOrder(request, key, body, asGuest) {
       const payload = body ?? serialize(request);
       const { data, error, response } = await client.POST("/v1/orders", {
         params: { header: { "Idempotency-Key": key } },
         body: JSON.parse(payload) as OrderCreate,
         // The stored bytes, not a new serialization: a replay must carry the same content (R202).
         bodySerializer: () => payload,
+        ...(asGuest ? { credentials: "omit" as const } : {}),
       });
       if (response.ok && data) {
         return { status: "created", code: data.tracking_number, replay: false };
@@ -43,9 +45,10 @@ export function createApiOrders(client: ReturnType<typeof createApiClient>): Ord
       throw new ServerError(failure.traceId);
     },
 
-    // No lookup route: a lost answer is settled by replaying the POST with the same key and bytes.
-    async findOrderByKey() {
-      return null;
+    // No lookup route: a lost answer is settled by replaying the POST with the same key and bytes. Only an
+    // order this browser saw placed (another tab) is known by its key.
+    async findOrderByKey(key) {
+      return codeOfKey(key);
     },
 
     ...createApiOrdersRead(client),
