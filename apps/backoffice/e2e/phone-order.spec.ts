@@ -33,6 +33,8 @@ type Options = {
   customer?: Reply;
   quote?: Reply;
   create?: Reply | ((n: number) => Reply);
+  /** The body of GET /v1/services from its query; undefined is a 500. */
+  services?: (search: string) => unknown;
 };
 
 async function setup(page: Page, options: Options = {}) {
@@ -43,8 +45,10 @@ async function setup(page: Page, options: Options = {}) {
     order: { status: 200, body: ORDER_RECEIVED },
     handlers: [
       (call: Call) => {
-        if (call.method === "GET" && call.path === "/v1/services")
-          return { status: 200, body: CATALOG };
+        if (call.method === "GET" && call.path === "/v1/services") {
+          const body = options.services ? options.services(call.search) : CATALOG;
+          return body ? { status: 200, body } : { status: 500 };
+        }
         if (call.method === "GET" && call.path === "/v1/customers")
           return options.customer ?? { status: 200, body: CUSTOMER };
         if (call.method === "POST" && call.path === "/v1/quotes")
@@ -348,6 +352,54 @@ test("BO-04 DR04 a merchant has the COD of each parcel and the account payment, 
     0,
   );
   expect(customerApi.unexpected).toEqual([]);
+});
+
+test("R206 BO-04 a merchant is offered the services of its contract's grid, not those of the general one", async ({
+  page,
+}) => {
+  const offer = CATALOG.offers[0]!;
+  const api = await setup(page, {
+    customer: { status: 200, body: MERCHANT },
+    services: (search) => ({
+      ...CATALOG,
+      offers: search.includes("customer_id=")
+        ? [{ ...offer, code: "scheduled" }]
+        : [{ ...offer, code: "express" }],
+    }),
+  });
+  await page.goto("/fr/commandes/nouvelle");
+  const parcel = region(page, "Colis et service");
+  await expect(parcel.getByRole("radio", { name: /Programmée/ })).toHaveCount(0);
+  await findCaller(page);
+  await expect(parcel.getByRole("radio", { name: /Programmée/ })).toBeVisible();
+  await expect(parcel.getByRole("radio", { name: /Express/ })).toHaveCount(0);
+  expect(calls(api, "GET", "/v1/services").map((c) => c.search)).toEqual([
+    "",
+    `?customer_id=${MERCHANT.id}`,
+  ]);
+});
+
+test("R206 BO-04 when the contract's offers cannot be read, the page says that these are the general ones", async ({
+  page,
+}) => {
+  await setup(page, {
+    customer: { status: 200, body: MERCHANT },
+    services: (search) => (search ? undefined : CATALOG),
+  });
+  // The phone cannot change while its answer is on the way.
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => (answer = resolve));
+  await page.route("**/v1/customers?**", async (route) => {
+    await held;
+    await route.fallback();
+  });
+  await page.goto("/fr/commandes/nouvelle");
+  await findCaller(page);
+  const phone = label(page, "Téléphone de l'appelant");
+  await expect(phone).not.toBeEditable();
+  answer();
+  await expect(page.getByText("Impossible de charger les offres du contrat")).toBeVisible();
+  await expect(phone).toBeEditable();
 });
 
 test("BO-04 DR04 a merchant: COD per parcel in millimes and payment on account in the order", async ({

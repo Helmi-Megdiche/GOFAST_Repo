@@ -253,10 +253,16 @@ export const quoteKey = (
 type Catalog = components["schemas"]["ServiceCatalog"];
 export type CatalogAnswer = { status: "ok"; catalog: Catalog } | Failure;
 
-/** GET /v1/services (public): the délégations of the pickers, the parcel types and the offers. Nothing here is a price. */
-export async function fetchCatalog(client: ApiClient): Promise<CatalogAnswer> {
+/**
+ * GET /v1/services (public): the délégations of the pickers, the parcel types and the offers. Nothing here is a price. With `customerId`
+ * (R206), the offers are those of the grid that prices this customer's orders.
+ */
+export async function fetchCatalog(client: ApiClient, customerId?: string): Promise<CatalogAnswer> {
   try {
-    const { data, response } = await client.GET("/v1/services", { cache: "no-store" });
+    const { data, response } = await client.GET("/v1/services", {
+      cache: "no-store",
+      ...(customerId ? { params: { query: { customer_id: customerId } } } : {}),
+    });
     if (response.ok && data) return { status: "ok", catalog: data };
     return { status: failure(response.status) };
   } catch {

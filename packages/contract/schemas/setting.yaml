@@ -127,8 +127,10 @@ SettingChange:
       status,
       outdated,
       requested_by,
+      requested_by_name,
       requested_at,
       approved_by,
+      approved_by_name,
       approved_at,
     ]
   additionalProperties: false
@@ -168,7 +170,7 @@ SettingChange:
       type: [string, "null"]
       description: >-
         The name of that account today, so the approver sees who asks (CC3); kept when the access is taken away. Null only once the identity
-        is erased (R105). Optional until the API sends it (ADM8).
+        is erased (R105).
     requested_at: { type: string, format: date-time }
     approved_by:
       type: [string, "null"]
@@ -176,7 +178,7 @@ SettingChange:
       description: The management account that approved, never the one that asked (CC3). Null while `pending`.
     approved_by_name:
       type: [string, "null"]
-      description: The name of that account today. Null while `pending`, or once the identity is erased (R105). Optional until the API sends it (ADM8).
+      description: The name of that account today. Null while `pending`, or once the identity is erased (R105).
     approved_at:
       type: [string, "null"]
       format: date-time
