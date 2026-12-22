@@ -22,7 +22,7 @@ import { DateOnly, DateTime, Money, Name } from "../format";
 import { useRole } from "../merchants/shared";
 import { useRead } from "../orders/use-read";
 import { useSession } from "../session";
-import { GridStateBadge, useGridName, usePriceStep, useZones, type Catalog } from "./shared";
+import { GridStateBadge, usePriceStep, useZones, type Catalog } from "./shared";
 
 type Diff = ReturnType<typeof compareGrids>;
 
