@@ -181,13 +181,15 @@ test("FIN-08: prepared by someone else is skipped, not an error; a 401 stops the
   const fake = await fakeApi(page, {
     me: me("accountant"),
     handlers: [
-      (call) =>
-        call.method === "POST" && call.path === "/v1/cod-payouts"
-          ? {
-              status,
-              body: { error: { code: "STATE_CONFLICT", fields: [{ reason: "alreadyPrepared" }] } },
-            }
-          : api.handler(call),
+      (call) => {
+        if (call.method !== "POST" || call.path !== "/v1/cod-payouts") return api.handler(call);
+        // The session ends with the POST that answers 401, not before: the list may still be reloading when the dialog opens.
+        if (status === 401) fake.me = null;
+        return {
+          status,
+          body: { error: { code: "STATE_CONFLICT", fields: [{ reason: "alreadyPrepared" }] } },
+        };
+      },
     ],
   });
   await page.goto("/fr/reversements");
@@ -200,7 +202,6 @@ test("FIN-08: prepared by someone else is skipped, not an error; a 401 stops the
   status = 401;
   const before = posts(fake).length;
   await open(page).click();
-  fake.me = null;
   await page.getByRole("dialog").getByRole("button", { name: "Préparer", exact: true }).click();
   await expect(page).toHaveURL(/connexion/);
   expect(posts(fake)).toHaveLength(before + 1);
