@@ -28,7 +28,7 @@ export async function codMerchant(
     ])
   ).id as string;
   await db.superClient.query(
-    "insert into core.company_members (company_id, account_id, role) values ($1, $2, 'owner')",
+    "insert into core.company_members (company_id, account_id, role) values ($1, $2, 'admin')",
     [company, member],
   );
   const address = (

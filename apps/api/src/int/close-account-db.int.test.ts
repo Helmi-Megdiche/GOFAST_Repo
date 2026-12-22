@@ -319,7 +319,7 @@ describe("GH-23 Q2: a merchant member closes only themself", () => {
   it("only the active orders THAT member created block; the company, its rows and the other member stay", async () => {
     const second = await person({ kind: "merchant", role: "merchant" });
     await q(
-      "insert into core.company_members (company_id, account_id, role) values ($1, $2, 'owner'), ($1, $3, 'staff')",
+      "insert into core.company_members (company_id, account_id, role) values ($1, $2, 'admin'), ($1, $3, 'user')",
       [ids.companyA, ids.userA, second],
     );
     const mineActive = await order({ company: ids.companyA, creator: second }, "assigned");

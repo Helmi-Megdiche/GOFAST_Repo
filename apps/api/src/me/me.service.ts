@@ -49,7 +49,7 @@ export interface MePort {
   /** R105 (GH-23): the definer erases the identity and closes the account in one transaction; a refusal of the state is an outcome, not an error. */
   closeAccount(
     actor: Actor,
-  ): Promise<"closed" | "alreadyClosed" | "activeOrder" | "amountDue" | "openClaim">;
+  ): Promise<"closed" | "alreadyClosed" | "activeOrder" | "amountDue" | "openClaim" | "lastAdmin">;
   /** R605 (GH-182): the caller's unpaid return fees, in millimes (core.return_balance, its own rows only). */
   returnBalance(actor: Actor): Promise<number>;
 }
@@ -63,13 +63,13 @@ export interface SessionsPort {
  * RV-22: what the contract's `string` allows and the database cannot hold or must not keep. PostgreSQL text cannot hold a NUL
  * character (22021, a 500: Schemathesis found it), and a text that is blank after trimming is no text (`minLength`).
  */
-const bad = (name: string, value: string | undefined, required: boolean): FieldError[] =>
+export const bad = (name: string, value: string | undefined, required: boolean): FieldError[] =>
   value?.includes("\u0000")
     ? [{ name, reason: "invalid" }]
     : required && (value ?? "").trim() === ""
       ? [{ name, reason: "minLength" }]
       : [];
-const check = (fields: FieldError[]): void => {
+export const check = (fields: FieldError[]): void => {
   if (fields.length > 0) throw new ApiError("VALIDATION_FAILED", fields);
 };
 
@@ -194,6 +194,9 @@ export class MeService {
     // GH-24 B3 (PROVISIONAL, G-26): a claim this person opened that is not resolved blocks the close, nothing written.
     if (outcome === "openClaim")
       throw new ApiError("STATE_CONFLICT", [{ name: "claims", reason: "openClaim" }]);
+    // MER6 (PRO-01, PROVISIONAL): a company with other members keeps an admin, nothing written.
+    if (outcome === "lastAdmin")
+      throw new ApiError("STATE_CONFLICT", [{ name: "role", reason: "lastAdmin" }]);
     if (outcome === "alreadyClosed") throw new ApiError("AUTH_REQUIRED");
     try {
       await this.d.sessions?.destroyAll(actor.userId);

@@ -121,7 +121,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
     },
   );
 
-  it("allows exactly these ninety-four of the operations of the contract, whatever the contract grows to", async () => {
+  it("allows exactly these 105 of the operations of the contract, whatever the contract grows to", async () => {
     const owners = new AuthOwners();
     const allowed: string[] = [];
     for (const id of loadOperations().keys())
@@ -148,6 +148,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "createOrderImport",
       "createParcelProof",
       "createPayment",
+      "createPickupPoint",
       "createPositions",
       "createQuote",
       "createRecipient",
@@ -159,6 +160,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "declareLoss",
       "deleteAddress",
       "deleteDevice",
+      "deletePickupPoint",
       "deleteRecipient",
       "deleteSession",
       "editOrder",
@@ -189,6 +191,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "getQuote",
       "getTicket",
       "handBackParcel",
+      "inviteTeamMember",
       "issueCreditNote",
       "issueInvoiceDraft",
       "listAddresses",
@@ -205,11 +208,14 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "listOrders",
       "listParcels",
       "listPayments",
+      "listPickupPoints",
       "listRecipients",
       "listServices",
+      "listTeamMembers",
       "listTickets",
       "proposeCreditNote",
       "refuseMission",
+      "removeTeamMember",
       "reopenTicket",
       "rescheduleOrder",
       "resolveCashGap",
@@ -221,7 +227,9 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "updateAddress",
       "updateDriverProfile",
       "updateMe",
+      "updatePickupPoint",
       "updateRecipient",
+      "updateTeamMember",
       "uploadPaymentProof",
       "validateLoss",
     ]);

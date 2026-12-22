@@ -1,3 +1,14 @@
+import { AuthRequiredError } from "../api/errors";
+import {
+  archivePickupPoint,
+  changeMemberRole,
+  currentMember,
+  inviteMember,
+  listPickupPoints,
+  listTeam,
+  removeTeamMember,
+  savePickupPoint,
+} from "./team";
 import { normalizePhone, packagingPriced } from "@fastgo/domain";
 import { getQuote } from "./pricing";
 import { checkPoint, checkZone } from "./zones";
@@ -42,6 +53,7 @@ import {
 } from "./claims";
 import type {
   AddressBookPort,
+  MerchantPort,
   AuthPort,
   ClaimsPort,
   OrderAccountPort,
@@ -60,7 +72,7 @@ import {
   updateName,
 } from "./profile";
 import { closeAccount, closeBlocker } from "./close-account";
-import { getSession, setSession, signOut } from "./session";
+import { getSession, setSession, signOut, type Session } from "./session";
 
 export function createMockOrders(): OrdersPort {
   return {
@@ -283,6 +295,57 @@ export function createMockContact(): ContactPort {
             : { trackingCode: "trackingInvalid" },
         other: false,
       };
+    },
+  };
+}
+
+export function createMockMerchant(): MerchantPort {
+  // A person removed in another tab: the mock's version of the api's ended session (401).
+  // It also keeps the session's role in step with the stored one, as GET /v1/me does on the api.
+  const member = (session: Session) => {
+    const row = currentMember(session);
+    if (!row) {
+      signOut();
+      throw new AuthRequiredError();
+    }
+    if (row.role !== session.role) setSession({ ...session, role: row.role });
+  };
+  return {
+    kind: "mock",
+    async listMembers(session) {
+      member(session);
+      return listTeam(session);
+    },
+    async inviteMember(session, input) {
+      member(session);
+      return inviteMember(session, input);
+    },
+    async changeRole(session, id, role) {
+      member(session);
+      const result = changeMemberRole(session, id, role);
+      // One's own new role reaches the session at once.
+      if (result.status === "ok" && id === session.userId) setSession({ ...session, role });
+      return result;
+    },
+    async removeMember(session, id) {
+      member(session);
+      return removeTeamMember(session, id);
+    },
+    async listPoints(session) {
+      member(session);
+      return listPickupPoints(session);
+    },
+    async createPoint(session, input) {
+      member(session);
+      return savePickupPoint(session, null, input);
+    },
+    async updatePoint(session, id, input) {
+      member(session);
+      return savePickupPoint(session, id, input);
+    },
+    async deletePoint(session, id) {
+      member(session);
+      return archivePickupPoint(session, id);
     },
   };
 }

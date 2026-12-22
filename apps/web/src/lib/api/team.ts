@@ -1,0 +1,127 @@
+import type { components } from "@fastgo/contract";
+import type { MerchantPort } from "../data/ports";
+import type { MerchantResult, PickupPoint, TeamMember } from "../data/team";
+import type { createApiClient } from "./client";
+import { AuthRequiredError, ServerError, asErrorBody, fieldNamesOf, traceIdOf } from "./errors";
+
+type Client = ReturnType<typeof createApiClient>;
+type ApiMember = components["schemas"]["TeamMember"];
+
+/**
+ * MER6: the merchant team and pickup points on the real API (/v1/me/team, /v1/me/pickup-points).
+ * Personal data: the reads are `no-store`, nothing is kept here, and no mock row comes from this
+ * file (RV-28).
+ */
+const NO_STORE = { cache: "no-store" } as const;
+
+/** 401 throws; every other status the caller has no case for is a ServerError with the trace id only. */
+function fail(status: number, error: unknown): never {
+  if (status === 401) throw new AuthRequiredError();
+  throw new ServerError(traceIdOf(error));
+}
+
+function refusal(status: number, error: unknown): MerchantResult<never> {
+  const body = asErrorBody(error)?.error;
+  const reasons = body?.fields?.map((field) => field.reason) ?? [];
+  if (status === 400) return { status: "invalid", fields: fieldNamesOf(error) };
+  if (status === 403) return { status: "forbidden" };
+  if (status === 404) return { status: "notFound" };
+  if (status === 409 && body?.code === "KEY_REUSED") return { status: "keyReused" };
+  if (status === 409 && reasons.includes("lastAdmin")) return { status: "lastAdmin" };
+  if (status === 429) return { status: "tooMany" };
+  if (status === 422) {
+    const fields = fieldNamesOf(error).filter(
+      (name): name is "phone" | "email" => name === "phone" || name === "email",
+    );
+    if (reasons.some((reason) => reason === "phoneTaken" || reason === "emailTaken")) {
+      return { status: "taken", fields };
+    }
+  }
+  return fail(status, error);
+}
+
+const toMember = (member: ApiMember): TeamMember => ({
+  accountId: member.account_id,
+  name: member.name,
+  phone: member.phone,
+  email: member.email,
+  role: member.role,
+  passwordSet: member.password_set,
+  joinedAt: member.joined_at,
+});
+
+export function createApiMerchant(client: Client): MerchantPort {
+  const done = (ok: boolean, status: number, error: unknown): MerchantResult<null> =>
+    ok ? { status: "ok", value: null } : refusal(status, error);
+
+  return {
+    kind: "api",
+
+    async listMembers() {
+      const { data, error, response } = await client.GET("/v1/me/team", NO_STORE);
+      if (!response.ok || !data) fail(response.status, error);
+      return data.map(toMember);
+    },
+
+    async inviteMember(_session, input, key) {
+      const { data, error, response } = await client.POST("/v1/me/team", {
+        ...NO_STORE,
+        params: { header: { "Idempotency-Key": key } },
+        body: { name: input.name, phone: input.phone, email: input.email, role: input.role },
+      });
+      if (response.ok && data) return { status: "ok", value: toMember(data) };
+      return refusal(response.status, error);
+    },
+
+    async changeRole(_session, id, role) {
+      const { data, error, response } = await client.PATCH("/v1/me/team/{account_id}", {
+        ...NO_STORE,
+        params: { path: { account_id: id } },
+        body: { role },
+      });
+      if (response.ok && data) return { status: "ok", value: toMember(data) };
+      return refusal(response.status, error);
+    },
+
+    async removeMember(_session, id) {
+      const { error, response } = await client.DELETE("/v1/me/team/{account_id}", {
+        ...NO_STORE,
+        params: { path: { account_id: id } },
+      });
+      return done(response.ok, response.status, error);
+    },
+
+    async listPoints() {
+      const { data, error, response } = await client.GET("/v1/me/pickup-points", NO_STORE);
+      if (!response.ok || !data) fail(response.status, error);
+      return data as PickupPoint[];
+    },
+
+    async createPoint(_session, input) {
+      const { data, error, response } = await client.POST("/v1/me/pickup-points", {
+        ...NO_STORE,
+        body: { label: input.label, text: input.text, landmark: input.landmark },
+      });
+      if (response.ok && data) return { status: "ok", value: data as PickupPoint };
+      return refusal(response.status, error);
+    },
+
+    async updatePoint(_session, id, input) {
+      const { data, error, response } = await client.PATCH("/v1/me/pickup-points/{id}", {
+        ...NO_STORE,
+        params: { path: { id } },
+        body: { label: input.label, text: input.text, landmark: input.landmark },
+      });
+      if (response.ok && data) return { status: "ok", value: data as PickupPoint };
+      return refusal(response.status, error);
+    },
+
+    async deletePoint(_session, id) {
+      const { error, response } = await client.DELETE("/v1/me/pickup-points/{id}", {
+        ...NO_STORE,
+        params: { path: { id } },
+      });
+      return done(response.ok, response.status, error);
+    },
+  };
+}

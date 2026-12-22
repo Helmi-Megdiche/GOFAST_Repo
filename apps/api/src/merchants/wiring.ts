@@ -2,6 +2,7 @@ import type { AppOptions } from "../app.module.ts";
 import { Keys } from "../auth/crypto.ts";
 import { RateLimiter } from "../auth/rate-limit.ts";
 import type { Redis } from "../auth/redis.ts";
+import { SessionStore } from "../auth/sessions.ts";
 import type { Db } from "../db/index.ts";
 import { orderServices } from "../orders/wiring.ts";
 import { PROVISIONAL } from "../provisional.ts";
@@ -17,10 +18,18 @@ import { CreditService } from "./credit.service.ts";
 import { OrderImportsController } from "./import/imports.controller.ts";
 import { OrderImportsRepo } from "./import/imports.repo.ts";
 import { OrderImportsService } from "./import/imports.service.ts";
+import { TeamController } from "./team.controller.ts";
+import { TeamRepo } from "./team.repo.ts";
+import { TeamService } from "./team.service.ts";
 
-/** What MER1, MER3, MER4 and MER5 add to the HTTP app: the contracts of the merchants (PRO-01, R104), their outstanding balance (PRO-05, R211), their weekly COD payouts (FIN-08) and the order import (PRO-02). */
+/**
+ * The merchants of the HTTP app: the contracts (MER1, R104), the outstanding balance (MER3, PRO-05, R211), the weekly COD payouts
+ * (MER4, FIN-08), the order import (MER5, PRO-02), the team and the pickup points (MER6, PRO-01, PRO-03).
+ */
 export function merchantsOptions(deps: {
   db: Db;
+  /** The sessions of a removed member end here, and the invites of a company are counted here. */
+  redis: Redis;
   now?: () => Date;
   /** MER5: the import creates orders like createOrder, so it needs what they need; without it its two routes are not mounted. */
   imports?: { redis: Redis; authSecret: string; newTrackingNumber?: () => string };
@@ -53,6 +62,7 @@ export function merchantsOptions(deps: {
   return {
     controllers: [
       ContractsController,
+      TeamController,
       CreditController,
       CodPayoutsController,
       ...(imports ? [OrderImportsController] : []),
@@ -65,6 +75,24 @@ export function merchantsOptions(deps: {
       {
         provide: ContractsService,
         useValue: new ContractsService({ port: new ContractsRepo(deps.db), now: deps.now }),
+      },
+      {
+        provide: TeamService,
+        useValue: new TeamService({
+          port: new TeamRepo(deps.db),
+          sessions: new SessionStore(deps.redis),
+          // A company id is not personal data, so the key needs no hash (RV-18).
+          inviteLimit: (actor, at) => {
+            const { limit, windowMs } = PROVISIONAL.teamInvitesPerCompany;
+            return new RateLimiter(deps.redis).slide(
+              `rl:team-invite:${actor.accountId}`,
+              limit,
+              windowMs,
+              at.getTime(),
+            );
+          },
+          now: deps.now,
+        }),
       },
       {
         provide: CreditService,
