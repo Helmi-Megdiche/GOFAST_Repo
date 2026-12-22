@@ -97,9 +97,10 @@ describe("GH-205 S1: GET /v1/staging", () => {
       const r = await failing.inject({ method: "GET", url: "/v1/staging" });
       expect(r.statusCode).toBe(500);
       // The trace_id is random hex and may hold "5432" by chance: only the rest of the body is checked.
-      const { trace_id, ...rest } = r.json().error;
+      const body = r.json();
+      const { trace_id, ...error } = body.error;
       expect(trace_id).toEqual(expect.any(String));
-      expect(JSON.stringify(rest)).not.toMatch(
+      expect(JSON.stringify({ ...body, error })).not.toMatch(
         /10\.0\.0\.5|5432|hunter2|connection refused|staging_enrol/,
       );
     } finally {
