@@ -665,6 +665,21 @@ describe("FIN-08 D10: refusals, transfer and replay", () => {
     expect(await payoutRows(m.company)).toHaveLength(1);
   });
 
+  it("FIN-08: a transfer dated before the payout's Tuesday is 422 beforePayout; the Tuesday itself passes", async () => {
+    const m = await codMerchant(testDb);
+    await codParcel(testDb, m, { cod: 100 });
+    const id = (await prepare(m.company)).json().id as string;
+    const before = await payoutRows(m.company);
+    expect(codes(await transfer(id, { transferred_on: "2026-12-21" }))).toEqual([
+      422,
+      "RULE_REFUSED",
+      "transferred_on",
+      "beforePayout",
+    ]);
+    expect(await payoutRows(m.company)).toEqual(before);
+    expect((await transfer(id, { transferred_on: TUESDAY })).statusCode).toBe(200);
+  });
+
   it("FIN-08 D10: prepared -> transferred once, with a reference and a day that is not after today", async () => {
     const m = await codMerchant(testDb);
     await codParcel(testDb, m, { cod: 100 });

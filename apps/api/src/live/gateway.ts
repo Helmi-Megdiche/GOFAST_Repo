@@ -8,6 +8,7 @@ import type { Redis } from "../auth/redis.ts";
 import { STATUS_OF, type ErrorCode } from "../http/errors.ts";
 import { errorMessage } from "../http/messages.ts";
 import type { Actor, Credentials, SessionResolver } from "../http/session.ts";
+import { PROVISIONAL } from "../provisional.ts";
 import { LIVE_PROTOCOL, readCredentials } from "./credentials.ts";
 import { LIVE_CHANNEL, LIVE_ENDED_CHANNEL } from "./outbox-live.ts";
 import type { Audience } from "./publish.ts";
@@ -31,12 +32,15 @@ export function startLiveGateway(opts: {
   allowedOrigins: string[];
   cookieName: string;
   heartbeatMs?: number;
+  maxSocketsPerUser?: number;
   now?: () => Date;
   /** LIVE3: called with the actor when the socket opens and at each heartbeat (a driver's phone is stamped present). A failure is ignored. */
   onPresent?: (actor: Actor) => Promise<void>;
 }): LiveGateway {
   const { server, sessions, redisSub, allowedOrigins, cookieName } = opts;
   const heartbeatMs = opts.heartbeatMs ?? 25_000;
+  const heartbeatSeconds = Math.max(1, Math.round(heartbeatMs / 1000));
+  const maxSockets = opts.maxSocketsPerUser ?? PROVISIONAL.liveSocketsPerUser;
   const now = opts.now ?? (() => new Date());
   const present = (actor: Actor) => void opts.onPresent?.(actor).catch(() => undefined);
   const wss = new WebSocketServer({
@@ -49,7 +53,12 @@ export function startLiveGateway(opts: {
     if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(frame));
   };
 
-  const refuse = (socket: Duplex, code: ErrorCode, acceptLanguage: string | undefined) => {
+  const refuse = (
+    socket: Duplex,
+    code: ErrorCode,
+    acceptLanguage: string | undefined,
+    retryAfterSeconds?: number,
+  ) => {
     const status = STATUS_OF[code];
     const body = JSON.stringify({
       error: {
@@ -59,8 +68,9 @@ export function startLiveGateway(opts: {
         trace_id: randomUUID(),
       },
     });
+    const retry = retryAfterSeconds ? `retry-after: ${retryAfterSeconds}\r\n` : "";
     socket.end(
-      `HTTP/1.1 ${status} ${code}\r\ncontent-type: application/json\r\ncontent-length: ${Buffer.byteLength(body)}\r\nconnection: close\r\n\r\n${body}`,
+      `HTTP/1.1 ${status} ${code}\r\n${retry}content-type: application/json\r\ncontent-length: ${Buffer.byteLength(body)}\r\nconnection: close\r\n\r\n${body}`,
     );
     socket.destroy();
   };
@@ -86,6 +96,10 @@ export function startLiveGateway(opts: {
       const actor = await sessions.resolve(credentials);
       const id = hs.kind === "bearer" ? hs.bearer : hs.cookies[cookieName];
       if (!actor || !id) return refuse(socket, "AUTH_REQUIRED", lang);
+      // no await from this count to conns.set: two upgrades cannot both take the last place
+      let open = 0;
+      for (const c of conns.values()) if (c.actor.userId === actor.userId) open += 1;
+      if (open >= maxSockets) return refuse(socket, "TOO_MANY_ATTEMPTS", lang, heartbeatSeconds);
       wss.handleUpgrade(req, socket, head, (ws) => {
         conns.set(ws, { actor, credentials, key: sessionKeyOf(id), alive: true });
         ws.on("pong", () => {
@@ -99,7 +113,7 @@ export function startLiveGateway(opts: {
         send(ws, {
           type: "ready",
           at: now().toISOString(),
-          heartbeat_seconds: Math.max(1, Math.round(heartbeatMs / 1000)),
+          heartbeat_seconds: heartbeatSeconds,
         });
       });
     } catch {
@@ -173,11 +187,18 @@ export function startLiveGateway(opts: {
   let stopped = false;
   let retry: NodeJS.Timeout | undefined;
   const subscribe = (delayMs: number) => {
-    redisSub.subscribe(LIVE_CHANNEL, LIVE_ENDED_CHANNEL).catch(() => {
-      if (stopped) return;
-      retry = setTimeout(() => subscribe(Math.min(delayMs * 2, 30_000)), delayMs);
-      retry.unref();
-    });
+    redisSub.subscribe(LIVE_CHANNEL, LIVE_ENDED_CHANNEL).then(
+      () => {
+        // sockets opened before this heard nothing: they re-read (none at a normal start)
+        if (stopped) return;
+        for (const ws of conns.keys()) send(ws, { type: "resync", at: now().toISOString() });
+      },
+      () => {
+        if (stopped) return;
+        retry = setTimeout(() => subscribe(Math.min(delayMs * 2, 30_000)), delayMs);
+        retry.unref();
+      },
+    );
   };
   subscribe(500);
 

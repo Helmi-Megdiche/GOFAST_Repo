@@ -27,6 +27,8 @@ export interface CreditNotesPort {
     reason: string,
     /** BOR3 (R802): the claim it compensates; the cap of the claims applies. */
     ticketRef: string | null,
+    /** R202: the scope of the keyed call (`scopeOf`), kept with the draft; null without a key. */
+    scope: string | null,
   ): Promise<CreditNoteOut>;
   approve(actor: Actor, at: Date, id: string): Promise<CreditNoteOut>;
   issue(actor: Actor, at: Date, id: string): Promise<CreditNoteOut>;
@@ -46,7 +48,11 @@ export class CreditNotesService {
    * before the port (no database call). The contract does not order "unknown invoice" and "blank reason", so the cheap check goes first; the
    * definer repeats it (and answers 404 first) as the net.
    */
-  propose(actor: Actor, body: CreditNoteCreateIn): Promise<CreditNoteOut> {
+  propose(
+    actor: Actor,
+    body: CreditNoteCreateIn,
+    scope: string | null = null,
+  ): Promise<CreditNoteOut> {
     if (body.reason.includes("\u0000"))
       throw new ApiError("VALIDATION_FAILED", [{ name: "reason", reason: "invalid" }]);
     if (!Number.isSafeInteger(body.total_millimes) || body.total_millimes < 1)
@@ -61,6 +67,7 @@ export class CreditNotesService {
       body.total_millimes,
       reason,
       body.ticket_ref ?? null,
+      scope,
     );
   }
 

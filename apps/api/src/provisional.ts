@@ -122,6 +122,13 @@ export const PROVISIONAL = {
    * percentage of it. The value is in the contract of `CustomerCreditState`.
    */
   customerNearLimitPercent: 80,
+  /** LIVE1 (#438), PROVISIONAL (team choice): the live sockets one person may hold open on one `ws` process. */
+  liveSocketsPerUser: 20,
+  /**
+   * ADM5 (#438), PROVISIONAL (team choice): when each try of an invitation e-mail is due, in seconds since the row was created. The n-th entry
+   * counts once n tries have failed; after the last one the row is closed.
+   */
+  invitationTryAfterSeconds: [0, 30, 120, 600, 1800, 3600, 7200],
   /** Session cookie name. */
   cookieName: "session",
 } as const;

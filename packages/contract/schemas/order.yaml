@@ -499,8 +499,8 @@ OrderDetail:
               at: { $ref: "common.yaml#/UtcTimestamp" }
               actor:
                 description: >-
-                  Null for a customer; for staff, who made the change. Sent by the API from P2 (#221); until then it is absent, so it
-                  is not in `required` yet.
+                  Null for a customer; for staff, who made the change. The API always sends it; it stays out of `required` so that
+                  older answers remain valid.
                 x-cahier: addition
                 oneOf: [{ $ref: "#/OrderEventActor" }, { type: "null" }]
   unevaluatedProperties: false

@@ -6,7 +6,7 @@ post:
     reason `ownAccount`), before the state and before anything is written. The role of the
     approver is read again when the change is applied, so of two managers who approve each other's removal at once the second gets 403 ACCESS_DENIED. The role counts at once. When `opens_account` is true the account opens too: `active` when the person had finished an
     invitation, else `invited`, and the invitation leaves now. Written in the audit log with the role before and after (R805). Idempotent by key (R202). Refusals, with nothing written: 409
-    STATE_CONFLICT with the field `status` and the reason `notPending` (approved or canceled), or `lastAdmin` (the change would leave no admin who can sign in); 409 KEY_REUSED when the key was used with
+    STATE_CONFLICT with the field `status` and the reason `notPending` (approved or canceled), `lastAdmin` (the change would leave no admin who can sign in), or `lastManagement` (it would leave no `management` account that can sign in); 409 KEY_REUSED when the key was used with
     other content.
   tags: [admin]
   x-roles: [management]

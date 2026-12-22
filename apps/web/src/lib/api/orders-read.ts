@@ -294,8 +294,10 @@ export function createApiOrdersRead(client: Client): OrdersRead {
       return {
         code: order.tracking_number,
         recipientName: order.recipient.name ?? CLOSED_ACCOUNT_NAME,
-        // The API order has `pickup_slot`, but W16 does not show it yet (#140).
-        pickup: null,
+        // Required by the contract; an answer without it hides the line rather than failing.
+        pickup: order.pickup_slot
+          ? { startUtc: order.pickup_slot.start_at, endUtc: order.pickup_slot.end_at }
+          : null,
         slipHref: slipOf(order.id),
         status: order.status,
         cancelOffer: offerOf(order.cancel_option),

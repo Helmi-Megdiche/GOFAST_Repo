@@ -15,7 +15,8 @@ with the rest of the contract). This file is the protocol around them. Values ma
     `fastgo.live.v1` only. As for REST, a bearer session is never accepted as a cookie, nor the reverse. Never in the URL.
 - Every account role may connect; what each session receives is decided per event by its rights.
 - Refused before the upgrade, with the usual `ErrorBody` JSON: 401 `AUTH_REQUIRED` (no session, ended session), 403
-  `ACCESS_DENIED` (cookie without an allowed `Origin`). Any other path answers 404. A browser cannot read that answer (it
+  `ACCESS_DENIED` (cookie without an allowed `Origin`), 429 `TOO_MANY_ATTEMPTS` with `Retry-After` (the person already has 20
+  sockets open on this process; PROVISIONAL). Any other path answers 404. A browser cannot read that answer (it
   only sees a close 1006), so after a failed handshake the client makes one REST read of its own session (`GET /v1/me`, or
   `GET /v1/driver/session` in the driver app): a 401 there means sign in again, anything else means retry with the backoff.
 - A cookie and a `fastgo.bearer.` subprotocol together: the bearer is read and the cookie is not, as on a REST route that

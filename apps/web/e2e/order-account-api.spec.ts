@@ -748,10 +748,12 @@ test("GH-137 CMD-06: W16 on api shows the API's number and recipient name", asyn
   await created(page, api);
   await expect(card(page).getByText(NUMBER)).toBeVisible();
   await expect(card(page).getByText(`${API_RECIPIENT} a reçu son lien de suivi`)).toBeVisible();
-  // CMD-06: the slip comes from the API. No pickup window in the answer (#140): it is not shown (RV-28).
+  // CMD-06: the slip and the pickup window come from the API (08:30Z to 10:30Z, shown in Tunis time).
   const slip = card(page).getByRole("link", { name: "Bon de commande", exact: true });
   await expect(slip).toHaveAttribute("href", `/v1/orders/${ORDER_ID}/slip?lang=fr`);
-  await expect(card(page).getByText(/Un livreur vient/)).toHaveCount(0);
+  await expect(card(page).getByText(/Un livreur vient/)).toContainText(
+    /le .+, entre 09\sh\s30 et 11\sh\s30/,
+  );
   await expect(card(page).getByRole("button", { name: "Annuler la commande" })).toBeVisible();
   // The same order read in Arabic links the Arabic slip.
   await page.goto(`/ar/commander/confirmation?n=${NUMBER}`);

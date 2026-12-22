@@ -1146,7 +1146,7 @@
       "steps": {
         "checking": "Nous vérifions votre commande",
         "recipientSms": "{name} a reçu son lien de suivi par SMS",
-        "pickup": "Un livreur vient à votre adresse entre <start></start> et <end></end>"
+        "pickup": "Un livreur vient à votre adresse le <date></date>, entre <start></start> et <end></end>"
       },
       "track": "Suivre ma livraison",
       "slip": "Bon de commande",
@@ -3881,7 +3881,7 @@
       "errors": {
         "emailTaken": "Un compte existe déjà avec cet e-mail.",
         "ownAccount": "Vous ne pouvez pas faire cela sur votre propre compte.",
-        "lastManagement": "C'est le seul compte Direction actif. Donnez d'abord ce rôle à une autre personne.",
+        "lastManagement": "C'est le seul compte Direction actif qui peut se connecter. Donnez d'abord ce rôle à une autre personne.",
         "notInvited": "Ce compte n'attend plus d'invitation.",
         "requestedBySelf": "Vous avez fait cette demande : une autre personne doit la valider.",
         "notPending": "Cette demande n'est plus en attente.",

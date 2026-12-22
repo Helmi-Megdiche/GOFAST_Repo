@@ -150,7 +150,7 @@ export class UsersRepo implements UsersPort {
     try {
       return await this.db.withActor(actor, fn);
     } catch (error) {
-      throw userErrorOf(error) ?? error;
+      throw error instanceof ApiError ? error : (userErrorOf(error) ?? error);
     }
   }
 
@@ -210,9 +210,15 @@ export class UsersRepo implements UsersPort {
 
   approve(actor: Actor, id: string, link: Link): Promise<RoleChange> {
     return this.run(actor, async (tx) => {
-      await tx.execute(
-        sql`select core.approve_role_change(${id}::uuid, ${link.token}, ${at(link.expiresAt)}, ${at(link.at)})`,
-      );
+      try {
+        await tx.execute(
+          sql`select core.approve_role_change(${id}::uuid, ${link.token}, ${at(link.expiresAt)}, ${at(link.at)})`,
+        );
+      } catch (error) {
+        // Here the refused thing is the request (`status`, as lastAdmin), not an `active` field.
+        if (pgHint(error) === "lastManagement") throw conflict("status", "lastManagement");
+        throw error;
+      }
       const r = await tx.execute(
         sql`select ${CHANGE_COLUMNS} from ${CHANGE_FROM} where c.id = ${id}::uuid`,
       );

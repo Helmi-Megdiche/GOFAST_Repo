@@ -605,6 +605,29 @@ describe("GH-25 M4: the staff route replaces the previous session and sets a saf
   });
 });
 
+describe("GH-25 T60: the emergency reset ends the open sessions", () => {
+  it("T60: the session of the reset account answers 401, another person's still works", async () => {
+    ip = "10.34.0.2";
+    const signedIn = async (who: Who) => {
+      const res = await staffSignIn(who, codeAt(who));
+      expect(res.statusCode).toBe(201);
+      return [res.headers["set-cookie"]]
+        .flat()
+        .join(";")
+        .match(/session=([^;]+)/)?.[1] as string;
+    };
+    const [target, other] = [await make("management"), await make("accountant")];
+    const [lost, kept] = [await signedIn(target), await signedIn(other)];
+    expect((await call("GET", "/v1/me", { cookie: lost })).statusCode).toBe(200);
+    await operator.query("select core.staff_totp_reset($1::uuid, $2::uuid, 'Phone lost')", [
+      target.id,
+      BOOT,
+    ]);
+    expect((await call("GET", "/v1/me", { cookie: lost })).statusCode).toBe(401);
+    expect((await call("GET", "/v1/me", { cookie: kept })).statusCode).toBe(200);
+  });
+});
+
 describe("GH-25 M1: the audit is written before the session exists", () => {
   it("when the audit insert fails, the answer is not a success and no session is left", async () => {
     ip = "10.35.0.1";
