@@ -16,7 +16,7 @@ get:
       description: >-
         ADM8 (R206, BO-04). Staff only (Agent, Opérations, Admin), as `customer_id` of `createQuote`: the customer account a phone order is
         for, so the offers are those of the grid that prices it. Any other caller who sends it gets 400 VALIDATION_FAILED, reason
-        `staffOnly`. An unknown, closed, staff or driver account answers 404.
+        `staffOnly`. An unknown, closed, staff or driver account answers 404. Ignored until the API reads it (ADM8).
       schema: { $ref: "../schemas/common.yaml#/ResourceId" }
   responses:
     "200":

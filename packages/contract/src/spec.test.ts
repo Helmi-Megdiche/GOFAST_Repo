@@ -4344,18 +4344,26 @@ describe("ADM5: the staff accounts, their roles and the invitation (DR33, DR34, 
       >;
       expect(properties[field]?.type).toEqual(["string", "null"]);
       expect(properties[field]?.description).toContain("R105");
+      expect(schemas[schema]?.required, "additive").not.toContain(field);
     },
   );
 
   it("R206 BO-04 ADM8: staff may read the offers of one customer's grid; anyone else gets 400 staffOnly, an unknown one 404", () => {
     const services = op("listServices") as {
-      parameters?: { name: string; in: string; required?: boolean; description?: string }[];
+      parameters?: {
+        name: string;
+        in: string;
+        required?: boolean;
+        description?: string;
+        schema?: { $ref?: string; format?: string };
+      }[];
       responses: Record<string, unknown>;
     };
     const p = services.parameters?.find((x) => x.name === "customer_id");
     expect(p).toMatchObject({ in: "query" });
     expect(p?.required).not.toBe(true);
     expect(p?.description).toContain("staffOnly");
+    expect(p?.schema?.$ref ?? p?.schema?.format).toMatch(/ResourceId|uuid/);
     expect(Object.keys(services.responses).sort()).toEqual(["200", "400", "404", "500"]);
   });
 

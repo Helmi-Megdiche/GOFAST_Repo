@@ -5251,7 +5251,7 @@ export interface components {
              * @description The staff account that prepared it. Null for the first general grid, which came with the platform.
              */
             created_by: string | null;
-            /** @description The name of that account today, so the approver sees who prepared the grid (CC4); kept when the access is taken away. Null when `created_by` is null, or once the identity is erased (R105). Optional until the API sends it (ADM8). */
+            /** @description The name of that account today, so the approver sees who prepared the grid (CC4); every reader of the list sees it. Kept when the access is taken away. Null when `created_by` is null, or once the identity is erased (R105). Optional until the API sends it (ADM8). */
             created_by_name?: string | null;
             /**
              * Format: date
@@ -10424,7 +10424,7 @@ export interface operations {
     listServices: {
         parameters: {
             query?: {
-                /** @description ADM8 (R206, BO-04). Staff only (Agent, Opérations, Admin), as `customer_id` of `createQuote`: the customer account a phone order is for, so the offers are those of the grid that prices it. Any other caller who sends it gets 400 VALIDATION_FAILED, reason `staffOnly`. An unknown, closed, staff or driver account answers 404. */
+                /** @description ADM8 (R206, BO-04). Staff only (Agent, Opérations, Admin), as `customer_id` of `createQuote`: the customer account a phone order is for, so the offers are those of the grid that prices it. Any other caller who sends it gets 400 VALIDATION_FAILED, reason `staffOnly`. An unknown, closed, staff or driver account answers 404. Ignored until the API reads it (ADM8). */
                 customer_id?: components["schemas"]["ResourceId"];
             };
             header?: never;
