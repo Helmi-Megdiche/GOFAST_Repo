@@ -56,6 +56,8 @@ tags:
     description: Staff dispatch and incidents on orders and parcels (26a).
   - name: dashboard
     description: The back-office dashboard (BO-01, 26d).
+  - name: reports
+    description: The back-office reports (BO-17, screen A29).
   - name: tracking
     description: Public tracking by number.
   - name: recipient-links
@@ -111,6 +113,8 @@ paths:
     $ref: paths/quote.yaml
   /v1/dashboard:
     $ref: paths/dashboard.yaml
+  /v1/reports/orders:
+    $ref: paths/reports-orders.yaml
   /v1/orders:
     $ref: paths/orders.yaml
   /v1/orders/{id}:
