@@ -4226,6 +4226,13 @@ describe("BOR2: claims for staff (BO-12, R804)", () => {
     }
   });
 
+  it("R802: an order with no declared value is null, never 0, in the queue and in the claim", () => {
+    for (const name of ["TicketQueueItem", "StaffTicketOrder"]) {
+      const field = ((schemas[name] as Json).properties as Json).declared_value_millimes as Json;
+      expect(field.oneOf, name).toEqual([{ $ref: "#/components/schemas/Money" }, { type: "null" }]);
+    }
+  });
+
   it("an update names at least one field and nothing else than the four", () => {
     expect(schemas.TicketUpdate).toMatchObject({ minProperties: 1, additionalProperties: false });
     expect(Object.keys((schemas.TicketUpdate as Json).properties as Json).sort()).toEqual([

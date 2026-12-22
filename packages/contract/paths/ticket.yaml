@@ -27,10 +27,11 @@ patch:
   description: >-
     BOR2 (BO-12, R804, DR21). Addition to the cahier. Only the fields sent change, all or none. Opérations, Service client and Admin act on
     every claim. PROVISIONAL (DR21 gives Agent the letter A, their own work): an agent acts on a claim that is theirs or nobody's, and
-    `assignee_id` can only be themself or null; else 403. `state: resolved` closes the claim, `state: open` reopens it until exactly 30 days
-    after its FIRST closing (R804). An archived claim is read-only: 409 STATE_CONFLICT, field `status`, reason `archived`. 422 RULE_REFUSED:
+    `assignee_id` can only be themself or null; else 403. `state: resolved` closes the claim; `state: open` reopens a resolved
+    one until exactly 30 days after its FIRST closing (R804) and leaves one that is not resolved (`open` or `to_complete`) as it is. A claim
+    reopened in time and closed again after those 30 days is archived at once. An archived claim is read-only: 409 STATE_CONFLICT, field `status`, reason `archived`. 422 RULE_REFUSED:
     `assigneeInvalid` on `assignee_id` (unknown, not active, or not a role that handles claims) and `contactCategory` on `category` (a contact
-    request keeps its category, and a claim cannot become one). 400 `categoryInvalid` for a category outside the list of `createTicket`. A
+    request keeps its category, and a claim cannot become one; the category it already has is no change). 400 `categoryInvalid` for a category outside the list of `createTicket`. A
     call that changes nothing answers 200 and writes nothing; a change is written to the audit log with the values before and after (R805).
   tags: [claims]
   x-roles: [operations, agent, customer_service, admin]

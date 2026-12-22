@@ -8,8 +8,8 @@ TicketQueueView:
   enum: [open, mine, due_soon, resolved, archived]
   description: >-
     `open`: not resolved (waiting for the customer included). `mine`: the open ones given to the caller. `due_soon`: the open ones whose answer
-    is late or due within 4 hours (PROVISIONAL, the cahier gives no figure). `resolved`: closed and still reopenable. `archived`: 30 days or
-    more after the first closing (R804).
+    is late or due within 4 hours (PROVISIONAL, the cahier gives no figure). `resolved`: closed and still reopenable. `archived`: resolved,
+    and 30 days or more after the first closing (R804); a claim reopened in time stays `open` whatever its age.
 TicketAssignee:
   type: object
   required: [id, name, role]
@@ -59,7 +59,7 @@ TicketQueueItem:
       description: Null for a contact request with no known order.
       oneOf: [{ $ref: "common.yaml#/TrackingNumber" }, { type: "null" }]
     declared_value_millimes:
-      description: The declared value of the order's parcels together; null with no order.
+      description: The declared value of the order (the cap of R802); null when none was declared, and with no order.
       oneOf: [{ $ref: "common.yaml#/Money" }, { type: "null" }]
     assignee:
       description: Null while nobody has it.
@@ -116,17 +116,24 @@ StaffTicketCustomer:
     name: { type: [string, "null"] }
     phone:
       type: [string, "null"]
-      description: The phone of the account that owns the order, or of the member who opened the claim.
+      description: >-
+        The phone of the account that owns the order, or of the member who opened the claim. Null for a closed account, and always for
+        Direction, Logistique and Comptable, who only read claims.
     locale: { type: string, enum: [fr, ar, en], description: The language to answer in. }
 StaffTicketOrder:
   type: object
+  description: >-
+    The order as the claim needs it, the same for every reader of the claim. PROVISIONAL: Direction and Comptable have no order file (DR03),
+    but the letter V of DR21 is read as covering these few facts.
   required: [id, code, status, declared_value_millimes, delivered_at, driver_name]
   additionalProperties: false
   properties:
     id: { $ref: "common.yaml#/ResourceId" }
     code: { $ref: "common.yaml#/TrackingNumber" }
     status: { type: string, description: The state of the order. }
-    declared_value_millimes: { $ref: "common.yaml#/Money" }
+    declared_value_millimes:
+      description: Null when none was declared (the flat cap of R802 then applies).
+      oneOf: [{ $ref: "common.yaml#/Money" }, { type: "null" }]
     delivered_at:
       type: [string, "null"]
       format: date-time
@@ -134,7 +141,7 @@ StaffTicketOrder:
     driver_name:
       {
         type: [string, "null"],
-        description: The driver of the last mission that was not refused or expired.,
+        description: The driver of the last mission a driver accepted and that was not withdrawn; null when none was.,
       }
 StaffTicketContact:
   type: object

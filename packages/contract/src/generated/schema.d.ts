@@ -2355,7 +2355,7 @@ export interface paths {
         head?: never;
         /**
          * Sort, assign, resolve or reopen a claim (staff)
-         * @description BOR2 (BO-12, R804, DR21). Addition to the cahier. Only the fields sent change, all or none. Opérations, Service client and Admin act on every claim. PROVISIONAL (DR21 gives Agent the letter A, their own work): an agent acts on a claim that is theirs or nobody's, and `assignee_id` can only be themself or null; else 403. `state: resolved` closes the claim, `state: open` reopens it until exactly 30 days after its FIRST closing (R804). An archived claim is read-only: 409 STATE_CONFLICT, field `status`, reason `archived`. 422 RULE_REFUSED: `assigneeInvalid` on `assignee_id` (unknown, not active, or not a role that handles claims) and `contactCategory` on `category` (a contact request keeps its category, and a claim cannot become one). 400 `categoryInvalid` for a category outside the list of `createTicket`. A call that changes nothing answers 200 and writes nothing; a change is written to the audit log with the values before and after (R805).
+         * @description BOR2 (BO-12, R804, DR21). Addition to the cahier. Only the fields sent change, all or none. Opérations, Service client and Admin act on every claim. PROVISIONAL (DR21 gives Agent the letter A, their own work): an agent acts on a claim that is theirs or nobody's, and `assignee_id` can only be themself or null; else 403. `state: resolved` closes the claim; `state: open` reopens a resolved one until exactly 30 days after its FIRST closing (R804) and leaves one that is not resolved (`open` or `to_complete`) as it is. A claim reopened in time and closed again after those 30 days is archived at once. An archived claim is read-only: 409 STATE_CONFLICT, field `status`, reason `archived`. 422 RULE_REFUSED: `assigneeInvalid` on `assignee_id` (unknown, not active, or not a role that handles claims) and `contactCategory` on `category` (a contact request keeps its category, and a claim cannot become one; the category it already has is no change). 400 `categoryInvalid` for a category outside the list of `createTicket`. A call that changes nothing answers 200 and writes nothing; a change is written to the audit log with the values before and after (R805).
          */
         patch: operations["updateTicket"];
         trace?: never;
@@ -5545,7 +5545,7 @@ export interface components {
              */
             locale: "fr" | "ar" | "en";
             name: string | null;
-            /** @description The phone of the account that owns the order, or of the member who opened the claim. */
+            /** @description The phone of the account that owns the order, or of the member who opened the claim. Null for a closed account, and always for Direction, Logistique and Comptable, who only read claims. */
             phone: string | null;
         };
         StaffTicketMessage: {
@@ -5562,15 +5562,17 @@ export interface components {
             /** @description `true` for a note the customer never sees (T30). */
             internal: boolean;
         };
+        /** @description The order as the claim needs it, the same for every reader of the claim. PROVISIONAL: Direction and Comptable have no order file (DR03), but the letter V of DR21 is read as covering these few facts. */
         StaffTicketOrder: {
             code: components["schemas"]["TrackingNumber"];
-            declared_value_millimes: components["schemas"]["Money"];
+            /** @description Null when none was declared (the flat cap of R802 then applies). */
+            declared_value_millimes: components["schemas"]["Money"] | null;
             /**
              * Format: date-time
              * @description When a parcel was last delivered, for the 48 hours of R801; null when none was.
              */
             delivered_at: string | null;
-            /** @description The driver of the last mission that was not refused or expired. */
+            /** @description The driver of the last mission a driver accepted and that was not withdrawn; null when none was. */
             driver_name: string | null;
             id: components["schemas"]["ResourceId"];
             /** @description The state of the order. */
@@ -5691,7 +5693,7 @@ export interface components {
             created_at: string;
             /** @description The company of the order, else its owner; the name given in a contact request. Null for a closed account. */
             customer_name: string | null;
-            /** @description The declared value of the order's parcels together; null with no order. */
+            /** @description The declared value of the order (the cap of R802); null when none was declared, and with no order. */
             declared_value_millimes: components["schemas"]["Money"] | null;
             /** @description Null for a contact request with no known order. */
             order_code: components["schemas"]["TrackingNumber"] | null;
@@ -5711,7 +5713,7 @@ export interface components {
             next_cursor: string | null;
         };
         /**
-         * @description `open`: not resolved (waiting for the customer included). `mine`: the open ones given to the caller. `due_soon`: the open ones whose answer is late or due within 4 hours (PROVISIONAL, the cahier gives no figure). `resolved`: closed and still reopenable. `archived`: 30 days or more after the first closing (R804).
+         * @description `open`: not resolved (waiting for the customer included). `mine`: the open ones given to the caller. `due_soon`: the open ones whose answer is late or due within 4 hours (PROVISIONAL, the cahier gives no figure). `resolved`: closed and still reopenable. `archived`: resolved, and 30 days or more after the first closing (R804); a claim reopened in time stays `open` whatever its age.
          * @enum {string}
          */
         TicketQueueView: "open" | "mine" | "due_soon" | "resolved" | "archived";
