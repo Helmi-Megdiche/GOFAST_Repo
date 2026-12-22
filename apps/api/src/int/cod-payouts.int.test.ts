@@ -66,7 +66,7 @@ beforeAll(async () => {
   const now = () => clock;
   const merged = mergeOptions(
     auth,
-    merchantsOptions({ db: appDb, now }),
+    merchantsOptions({ db: appDb, redis, now }),
     invoicesOptions({ db: appDb, now }),
     paymentsOptions({ db: appDb, now }),
     accountingOptions({ db: appDb }),

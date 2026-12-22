@@ -439,35 +439,56 @@ const PUBLIC_READER: Record<string, Rights> = {
 // GH-181 (0034): the owner of the light-account definers (order_phone_account, light_account_for_order, claim_light_account,
 // guest_order_owner), and GH-212 (0042): claim_light_account_google. It creates a light account, locks and claims one (the Google claim also
 // sets google_sub and terms_accepted_at, on a row with no password and no Google id), reads the guest scopes and the return fees of a light
-// account. It never writes a role, a status or a phone, and it reads no order column but the scope and its owner.
+// account. It reads no order column but the scope and its owner. MER6 (0076): it writes a status and a phone only to erase a never-used
+// invite; remove_member checks that it is the caller's company (the policy alone does not, #387).
 const ACCOUNT_WRITER: Record<string, Rights> = {
+  // MER6 (0076, PRO-01): the team definers: the members of a company (never a DELETE).
+  "core.company_members": {
+    c: {
+      SELECT: ["account_id", "company_id", "created_at", "removed_at", "role"],
+      INSERT: ["account_id", "company_id", "created_at", "role"],
+      UPDATE: ["removed_at", "role"],
+    },
+  },
   "core.accounts": {
     c: {
       SELECT: [
         "email",
+        "full_name",
         "google_sub",
         "id",
         "locale",
         "password_hash",
         "phone_e164",
+        "phone_verified_at",
         "role",
         "sessions_valid_from",
         "status",
       ],
-      INSERT: ["full_name", "kind", "locale", "phone_e164", "phone_verified_at", "role"],
+      INSERT: ["email", "full_name", "kind", "locale", "phone_e164", "phone_verified_at", "role"],
       UPDATE: [
+        "closed_at",
         "email",
         "full_name",
         "google_sub",
         "locale",
         "password_hash",
+        "phone_e164",
+        "phone_verified_at",
         "sessions_valid_from",
+        "status",
         "terms_accepted_at",
         "updated_at",
       ],
     },
   },
   "core.orders": { c: { SELECT: ["idempotency_scope", "owner_account_id"] } },
+  // MER6 (0076): erasing a never-used invite: the pending SMS codes of that phone and the stored invite answers of the company.
+  "core.outbox": {
+    t: ["DELETE"],
+    c: { SELECT: ["id", "payload", "processed_at", "topic"], UPDATE: ["attempts"] },
+  },
+  "core.idempotency_keys": { t: ["DELETE"], c: { SELECT: ["account_id", "body"] } },
   "core.return_charges": {
     c: { SELECT: ["account_id", "amount_millimes", "parcel_id", "settled_at"] },
   },

@@ -11,6 +11,7 @@ const AR = {
   print: "طباعة 12 ملصقًا",
   none: "طباعة الملصقات",
   all: "تحديد الكل",
+  clear: "إلغاء تحديد الكل",
   open: "فتح ملف PDF",
   empty: "لا توجد طرود تحتاج إلى ملصق",
 };
@@ -18,6 +19,7 @@ const FR = {
   print: "Imprimer 12 étiquettes",
   none: "Imprimer les étiquettes",
   all: "Tout sélectionner",
+  clear: "Tout désélectionner",
   open: "Ouvrir le PDF",
   empty: "Aucun colis à étiqueter",
 };
@@ -47,7 +49,7 @@ for (const locale of LOCALES) {
       await expect(main(page).getByText("+216 50 ••• 000")).toBeVisible();
       await checkPage(page, locale, `P09-Etiquettes-${locale.code}-${viewport.width}`);
 
-      await main(page).getByRole("button", { name: t.all }).click();
+      await main(page).getByRole("button", { name: t.clear }).click();
       for (const box of await boxes(page).all()) await expect(box).not.toBeChecked();
       await expect(main(page).getByRole("button", { name: t.none })).toBeDisabled();
       await boxes(page).nth(0).check();
@@ -92,6 +94,7 @@ test("PRO-06: a cut gives a retry; parcels picked up meanwhile reload the list",
   await expect(alert).toContainText("Impossible de préparer le PDF");
   await expect(alert.locator("..")).toBeFocused();
   await alert.getByRole("button", { name: "Réessayer" }).click();
+  await expect(page.locator("body")).not.toBeFocused();
   await expect(main(page).getByRole("link", { name: FR.open })).toBeVisible();
 
   // The driver takes every parcel while the page is open.

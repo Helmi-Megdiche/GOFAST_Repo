@@ -30,6 +30,14 @@ import type {
   ReopenResult,
 } from "./claims";
 import type { AttachmentMeta } from "./claim-model";
+import type {
+  MerchantResult,
+  PickupPoint,
+  PickupPointInput,
+  TeamInvite,
+  TeamMember,
+  TeamRole,
+} from "./team";
 import type { ContactRequestType } from "./contact";
 import type { FormErrorCode } from "../forms/schemas";
 
@@ -333,8 +341,11 @@ export interface AddressBookPort {
 
 /** GH-20 (20-d): the profile screens (C09). `phoneVerified` is `me.phone_verified` on the api (RV-28). */
 export type PortProfile = Profile & { phoneVerified: boolean };
-/** Why the closing is refused (R105). The api knows only `activeOrder`: no route answers an amount due. */
-export type CloseBlocker = "activeOrder" | "amountDue";
+/**
+ * Why the closing is refused (R105). The api says it when the closing is confirmed. `lastAdmin` (MER6): the only admin of a company
+ * that still has members.
+ */
+export type CloseBlocker = "activeOrder" | "amountDue" | "lastAdmin";
 /**
  * What closing the account came to. `closed`: the account is erased and the session ended here.
  * `refused`: a rule says not now. `notAllowed` (mock): another tab closed it first. `forbidden` (api 403):
@@ -454,4 +465,30 @@ export interface ContactPort {
    * caller keeps it for a retry and takes a new one after `created`. Never throws.
    */
   submit(input: ContactSubmission, key: string): Promise<ContactResult>;
+}
+
+/**
+ * MER6 (PRO-01, PRO-03, EX12): the merchant team (P07) and pickup points (P06). Under `account`.
+ * The refusals are results; 401, 5xx and a cut throw AuthRequiredError, ServerError and
+ * NetworkError. Nothing is cached here.
+ */
+export interface MerchantPort {
+  readonly kind: "mock" | "api";
+  listMembers(session: Session): Promise<TeamMember[]>;
+  /** POST /v1/me/team with an Idempotency-Key (R202). */
+  inviteMember(
+    session: Session,
+    input: TeamInvite,
+    key: string,
+  ): Promise<MerchantResult<TeamMember>>;
+  changeRole(session: Session, id: string, role: TeamRole): Promise<MerchantResult<TeamMember>>;
+  removeMember(session: Session, id: string): Promise<MerchantResult<null>>;
+  listPoints(session: Session): Promise<PickupPoint[]>;
+  createPoint(session: Session, input: PickupPointInput): Promise<MerchantResult<PickupPoint>>;
+  updatePoint(
+    session: Session,
+    id: string,
+    input: PickupPointInput,
+  ): Promise<MerchantResult<PickupPoint>>;
+  deletePoint(session: Session, id: string): Promise<MerchantResult<null>>;
 }

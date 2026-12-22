@@ -389,8 +389,16 @@ export const ROWS: Row[] = [
   {
     id: "EX12",
     letters: { Commerçant: "M" },
-    operations: [],
-    blockedBy: "team and pickup point routes (no issue yet)",
+    operations: [
+      read("listTeamMembers"),
+      write("inviteTeamMember"),
+      write("updateTeamMember"),
+      write("removeTeamMember"),
+      read("listPickupPoints"),
+      write("createPickupPoint"),
+      write("updatePickupPoint"),
+      write("deletePickupPoint"),
+    ],
   },
   {
     id: "EX13",

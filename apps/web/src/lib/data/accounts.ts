@@ -1,11 +1,6 @@
 import { defaultLocale, type Locale } from "@fastgo/i18n";
 import { maskPhone, normalizePhone } from "@fastgo/domain";
-import {
-  FIXTURE_ACCOUNTS,
-  FIXTURE_TEAM_MEMBERS,
-  type FixtureAccount,
-  type FixtureTeamMember,
-} from "./fixtures/accounts";
+import { FIXTURE_ACCOUNTS, FIXTURE_TEAM_MEMBERS, type FixtureAccount } from "./fixtures/accounts";
 import { readTable, writeRow } from "./mock-db";
 import { getSession, setSession, type Session } from "./session";
 
@@ -209,15 +204,80 @@ export function sessionFor(
   };
 }
 
-export function findTeamMemberByPhone(phone: string): FixtureTeamMember | null {
+/**
+ * `company_members` of the mock (MER6). The rows a merchant starts with are the account holder
+ * (userId = accountId, an admin) and the fixtures; a saved row overrides one by userId. A removed
+ * person keeps their row (no physical delete), so their phone stays taken (R101).
+ */
+export const TEAM_TABLE = "fg.mock.team";
+
+export type TeamRow = {
+  userId: string;
+  accountId: string;
+  name: string | null;
+  phone: string;
+  email: string | null;
+  role: "admin" | "user";
+  passwordSet: boolean;
+  joinedAt: string;
+  removed: boolean;
+};
+
+/** The sign-up of the holder has no date in the mock: one before the fixtures (the list is oldest first). */
+const HOLDER_JOINED_AT = "2026-01-01T09:00:00Z";
+
+/** Every membership, removed ones included, oldest first. */
+export function allTeamRows(): TeamRow[] {
+  const saved = readTable<TeamRow>(TEAM_TABLE);
+  const holders: TeamRow[] = allAccounts()
+    .filter((account) => account.kind === "merchant" && account.phone !== null)
+    .map((account) => ({
+      userId: account.id,
+      accountId: account.id,
+      name: account.name,
+      phone: account.phone as string,
+      email: account.email,
+      role: "admin",
+      passwordSet: true,
+      joinedAt: HOLDER_JOINED_AT,
+      removed: false,
+    }));
+  const seeded: TeamRow[] = [
+    ...holders,
+    ...FIXTURE_TEAM_MEMBERS.map((member) => ({ ...member, passwordSet: true, removed: false })),
+  ];
+  const added = Object.values(saved).filter(
+    (row) => !seeded.some((known) => known.userId === row.userId),
+  );
+  return [...seeded.map((row) => saved[row.userId] ?? row), ...added].sort((a, b) =>
+    a.joinedAt.localeCompare(b.joinedAt),
+  );
+}
+
+export function saveTeamRow(row: TeamRow): void {
+  writeRow(TEAM_TABLE, row.userId, row);
+}
+
+/** A current member of a company; null for a removed person or another company's. */
+export function teamMember(accountId: string, userId: string): TeamRow | null {
+  return (
+    allTeamRows().find(
+      (row) => row.accountId === accountId && row.userId === userId && !row.removed,
+    ) ?? null
+  );
+}
+
+export function findTeamMemberByPhone(phone: string): TeamRow | null {
   const normalized = normalizePhone(phone);
   return normalized
-    ? (FIXTURE_TEAM_MEMBERS.find((member) => member.phone === normalized) ?? null)
+    ? (allTeamRows().find((row) => row.phone === normalized && !row.removed) ?? null)
     : null;
 }
 
 /** The session of a team member: the merchant account, with the member's user and role. */
-export function sessionForMember(member: FixtureTeamMember): Session | null {
+export function sessionForMember(
+  member: Pick<TeamRow, "accountId" | "userId" | "role">,
+): Session | null {
   const account = findById(member.accountId);
   if (!account) return null;
   return { ...sessionFor(account), userId: member.userId, role: member.role };

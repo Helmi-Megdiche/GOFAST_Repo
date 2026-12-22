@@ -7,6 +7,7 @@ import { Link, useRouter } from "@/i18n/navigation";
 import { profilePort } from "@/lib/data";
 import type { CloseBlocker } from "@/lib/data/ports";
 import type { Session } from "@/lib/data/session";
+import { closeBlockerLink } from "./close-blocker-link";
 
 /**
  * R105, T37: closing an individual's account. The dialog reads what blocks the closing when it
@@ -96,10 +97,10 @@ export function CloseAccountDialog({
         <div className="flex flex-col items-start gap-3">
           <p>{t(`refused.${blocker}`)}</p>
           <Link
-            href={blocker === "activeOrder" ? "/compte/commandes" : "/compte/factures"}
+            href={closeBlockerLink(blocker).href}
             className="font-semibold text-orange-dark underline"
           >
-            {blocker === "activeOrder" ? t("refused.seeOrders") : t("refused.seeInvoices")}
+            {t(closeBlockerLink(blocker).label)}
           </Link>
         </div>
       </Dialog>

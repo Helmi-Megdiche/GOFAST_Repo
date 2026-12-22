@@ -11,9 +11,14 @@ describe("space nav", () => {
       "/compte/adresses",
       "/compte/profil",
     ]);
-    // PRO-06: every team role prints labels.
+    // PRO-01, PRO-03: a user reads the team and the pickup points too (EX12). PRO-06: and prints labels.
     for (const role of ["admin", "user"] as const) {
-      expect(visibleNav("merchant", role).map((e) => e.href)).toEqual(["/pro", "/pro/etiquettes"]);
+      expect(visibleNav("merchant", role).map((e) => e.href)).toEqual([
+        "/pro",
+        "/pro/points",
+        "/pro/equipe",
+        "/pro/etiquettes",
+      ]);
     }
   });
 
@@ -28,6 +33,8 @@ describe("space nav", () => {
     ]);
     expect(SPACE_NAV.merchant.map((e) => e.href)).toEqual([
       "/pro",
+      "/pro/points",
+      "/pro/equipe",
       "/pro/commandes",
       "/pro/etiquettes",
       "/pro/import",

@@ -136,9 +136,9 @@
    "name": "Google sign-in"
   },
   "PRO-01": {
-   "state": "partial",
+   "state": "done",
    "name": "Company account with several users",
-   "note": "Contracts merged (MER1); team with roles is MER6"
+   "note": "Contracts (MER1), team with roles and its screen (MER6)"
   },
   "PRO-02": {
    "state": "partial",
@@ -146,9 +146,9 @@
    "note": "API merged (MER5); screens are MER7"
   },
   "PRO-03": {
-   "state": "todo",
+   "state": "partial",
    "name": "Several pickup points",
-   "note": "MER6"
+   "note": "API and screen in MER6; choosing a point in the order form is not built"
   },
   "PRO-04": {
    "state": "partial",
@@ -750,8 +750,11 @@
    "id": "MER6",
    "group": "merchants",
    "title": "Company team and pickup points",
-   "state": "todo",
-   "prs": []
+   "state": "done",
+   "prs": [
+    373,
+    380
+   ]
   },
   {
    "id": "MER7",

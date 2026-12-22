@@ -341,6 +341,7 @@ describe("definer functions", () => {
       "google_account",
       "guest_order_owner",
       "hand_back_parcel", // INV4 (0069): the hand-back of a returning parcel, owned by fastgo_order_writer
+      "invite_member", // MER6 (0076): the team definers, owned by fastgo_account_writer
       "journal_phone_order",
       "light_account_for_order",
       "link_google",
@@ -392,12 +393,14 @@ describe("definer functions", () => {
       "refuse_mission",
       "rehash_password",
       "remove_driver_device",
+      "remove_member",
       "reopen_claim",
       "reply_claim",
       "reschedule_order",
       "run_offer_timeouts", // GH-296 (0048): the worker's offer timeouts
       "session_account",
       "set_driver_duty",
+      "set_member_role",
       "set_password",
       "sms_slot_payload", // GH-38 SUI-03 (0057): the sender's SMS, read by the worker
       "sms_tracking_payload",
@@ -407,6 +410,9 @@ describe("definer functions", () => {
       "staff_totp_secret",
       "staff_totp_use",
       "store_image_proofs", // GH-230 (0050): internal, owned by fastgo_driver_writer
+      "team_actor",
+      "team_close_lock",
+      "team_members",
       "touch_driver_device",
       "touch_driver_live", // LIVE3 (0061): the ws process stamps the phone's live channel, owned by fastgo_driver_writer
       "tracking",
@@ -501,11 +507,28 @@ describe("definer functions", () => {
           "guest_order_owner",
           "light_account_for_order",
           "order_phone_account",
+          // MER6 (0076, PRO-01, EX12): the team definers, called by the app.
+          "invite_member",
+          "remove_member",
+          "set_member_role",
+          "team_actor",
+          "team_members",
         ].includes(f.proname)
       ) {
         expect(f, f.proname).toMatchObject({
           owner: "fastgo_account_writer",
           app: true,
+          ro: false,
+          worker: false,
+        });
+        expect(f.cfg, f.proname).toContain("search_path=pg_catalog, core");
+        continue;
+      }
+      // MER6 (0076): the team lock of close_account, owned by fastgo_account_writer; only close_account's owner may call it.
+      if (f.proname === "team_close_lock") {
+        expect(f, f.proname).toMatchObject({
+          owner: "fastgo_account_writer",
+          app: false,
           ro: false,
           worker: false,
         });

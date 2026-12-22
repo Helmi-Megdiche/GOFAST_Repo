@@ -107,7 +107,7 @@ async function person(
       await q("insert into core.companies (legal_name) values ('Boutique Test Phone') returning id")
     ).rows[0].id as string;
     await q(
-      "insert into core.company_members (company_id, account_id, role) values ($1, $2, 'owner')",
+      "insert into core.company_members (company_id, account_id, role) values ($1, $2, 'admin')",
       [company, id],
     );
   }
@@ -271,7 +271,7 @@ describe("BO-04 DR04 GH-221: staff place an order for an existing customer", () 
       await q("insert into core.companies (legal_name) values ('Boutique Test Deux') returning id")
     ).rows[0].id as string;
     await q(
-      "insert into core.company_members (company_id, account_id, role) values ($1, $2, 'owner')",
+      "insert into core.company_members (company_id, account_id, role) values ($1, $2, 'admin')",
       [second, shop.id],
     );
     const before = await orderCount();

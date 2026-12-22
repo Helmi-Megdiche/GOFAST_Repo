@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { Redis } from "ioredis";
 
 /**
@@ -22,6 +23,36 @@ export class RateLimiter {
     const count = Number(res?.[1]?.[1] ?? 0);
     const ttl = Number(res?.[2]?.[1] ?? windowMs);
     return { allowed: count <= limit, count, retryAfterMs: ttl > 0 ? ttl : windowMs };
+  }
+
+  /**
+   * At most `limit` hits in ANY `windowMs` ending at `now` (a rolling window, unlike `hit`). A refused hit is not counted.
+   * `retryAfterMs` is the time until the oldest counted hit leaves the window.
+   */
+  async slide(
+    key: string,
+    limit: number,
+    windowMs: number,
+    now: number,
+  ): Promise<{ allowed: boolean; retryAfterMs: number }> {
+    const retryAfterMs = Number(
+      await this.redis.eval(
+        `redis.call('ZREMRANGEBYSCORE', KEYS[1], '-inf', ARGV[1] - ARGV[2])
+         if redis.call('ZCARD', KEYS[1]) < tonumber(ARGV[3]) then
+           redis.call('ZADD', KEYS[1], ARGV[1], ARGV[4])
+           redis.call('PEXPIRE', KEYS[1], ARGV[2])
+           return 0
+         end
+         return redis.call('ZRANGE', KEYS[1], 0, 0, 'WITHSCORES')[2] + ARGV[2] - ARGV[1]`,
+        1,
+        key,
+        now,
+        windowMs,
+        limit,
+        randomUUID(),
+      ),
+    );
+    return { allowed: retryAfterMs === 0, retryAfterMs };
   }
 
   /** Reads a counter without counting (GH-22: the misses of the public tracking are counted only when they happen). */

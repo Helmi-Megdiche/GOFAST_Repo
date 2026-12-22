@@ -65,7 +65,7 @@ beforeAll(async () => {
   ).id;
   shopCompany = ids.companyA;
   await q(
-    "insert into core.company_members (company_id, account_id, role) values ($1, $2, 'owner')",
+    "insert into core.company_members (company_id, account_id, role) values ($1, $2, 'admin')",
     [shopCompany, shop],
   );
 }, 240_000);

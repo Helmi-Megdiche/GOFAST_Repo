@@ -1,0 +1,252 @@
+"use client";
+
+import { useState } from "react";
+import { useLocale, useTranslations } from "next-intl";
+import {
+  Alert,
+  Badge,
+  Button,
+  Dialog,
+  Icon,
+  Ltr,
+  Table,
+  TBody,
+  Td,
+  Th,
+  THead,
+  Tr,
+} from "@fastgo/ui";
+import { useLoader } from "@/components/account/use-loader";
+import { useRouter } from "@/i18n/navigation";
+import { merchantPort, sharedAuthPort } from "@/lib/data";
+import type { Session } from "@/lib/data/session";
+import type { TeamMember, TeamRole } from "@/lib/data/team";
+import { useSession } from "@/lib/data/use-session";
+import { attempt } from "./attempt";
+import { LoadError, Loading } from "./load-state";
+import { InviteForm, RoleForm, type FormOutcome, type InviteValues } from "./team-forms";
+
+/**
+ * P07 (MER6, PRO-01, EX12): the people of the company. Every member reads the list; only an admin
+ * sees the write buttons. The list is never copied into component state: every change reloads it.
+ */
+export function TeamView() {
+  const t = useTranslations("team");
+  const { state, reload } = useLoader(
+    (session) =>
+      merchantPort()
+        .listMembers(session)
+        .then((members) => ({ session, members })),
+    "team",
+  );
+
+  if (state.status === "loading") return <Loading>{t("loading")}</Loading>;
+  if (state.status === "error") {
+    return <LoadError title={t("error.title")} retry={t("error.retry")} onRetry={reload} />;
+  }
+  return <Team session={state.data.session} members={state.data.members} reload={reload} />;
+}
+
+type Editing = "invite" | { id: string } | null;
+
+function Team({
+  session,
+  members,
+  reload,
+}: {
+  session: Session;
+  members: TeamMember[];
+  reload: () => void;
+}) {
+  const t = useTranslations("team");
+  const tErrors = useTranslations("apiErrors");
+  const locale = useLocale();
+  const router = useRouter();
+  const isAdmin = useSession()?.role === "admin";
+  const [editing, setEditing] = useState<Editing>(null);
+  const [removing, setRemoving] = useState<TeamMember | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const focusTitle = () => document.getElementById("team-title")?.focus();
+  const nameOf = (member: TeamMember) => member.name ?? t("noName");
+  const managed =
+    editing !== null && editing !== "invite"
+      ? (members.find((member) => member.accountId === editing.id) ?? null)
+      : null;
+
+  function open(next: Editing) {
+    setNotice(null);
+    setProblem(null);
+    setEditing(next);
+  }
+
+  function close(message: string | null) {
+    setEditing(null);
+    setProblem(null);
+    setNotice(message);
+    reload();
+    focusTitle();
+  }
+
+  /** 403: the role changed elsewhere. Ask who we are again, so the write buttons go (RV-33). */
+  function refused() {
+    setEditing(null);
+    setNotice(null);
+    setProblem(tErrors("ACCESS_DENIED"));
+    void sharedAuthPort().refreshSession().then(reload);
+  }
+
+  async function invite(values: InviteValues, key: string): Promise<FormOutcome> {
+    const result = await attempt(locale, () => merchantPort().inviteMember(session, values, key));
+    if (result.status === "ok") close(t("invite.done"));
+    else if (result.status === "forbidden") refused();
+    // The answer may be lost after the save: the list shows what the server has (RV-35).
+    else if (result.status === "failed") reload();
+    return result;
+  }
+
+  async function changeRole(member: TeamMember, role: TeamRole): Promise<FormOutcome> {
+    const result = await attempt(locale, () =>
+      merchantPort().changeRole(session, member.accountId, role),
+    );
+    if (result.status === "ok") {
+      // One's own role: the session copy must say the new one before the screen is drawn again.
+      if (member.accountId === session.userId) await sharedAuthPort().refreshSession();
+      close(t("role.saved"));
+    } else if (result.status === "forbidden") refused();
+    else if (result.status === "notFound") close(t("gone"));
+    else if (result.status === "failed") reload();
+    return result;
+  }
+
+  async function confirmRemove() {
+    if (!removing) return;
+    const { accountId } = removing;
+    const result = await attempt(locale, () => merchantPort().removeMember(session, accountId));
+    if (result.status === "auth") return;
+    if (result.status === "forbidden") return refused();
+    if (result.status === "notFound") return close(t("gone"));
+    if (result.status !== "ok") {
+      setNotice(null);
+      setProblem(result.status === "lastAdmin" ? t("lastAdmin") : t("removeFailed"));
+      return;
+    }
+    // Removing oneself ends the session: nothing of the company stays on screen (RV-33).
+    if (accountId === session.userId) {
+      await sharedAuthPort().signOut();
+      router.replace("/connexion");
+      return;
+    }
+    close(t("removed"));
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      {isAdmin ? (
+        <Button className="self-start" onClick={() => open("invite")}>
+          <Icon name="plus" />
+          {t("invite.open")}
+        </Button>
+      ) : null}
+      <p role="status" className="text-sm font-medium text-success">
+        {notice}
+      </p>
+      {problem ? <Alert tone="error">{problem}</Alert> : null}
+      {isAdmin && editing === "invite" ? (
+        <InviteForm onSave={invite} onCancel={() => open(null)} />
+      ) : null}
+      {isAdmin && managed ? (
+        <RoleForm
+          key={managed.accountId}
+          name={nameOf(managed)}
+          role={managed.role}
+          onSave={(role) => changeRole(managed, role)}
+          onCancel={() => open(null)}
+        />
+      ) : null}
+
+      <Table stacked label={t("tableLabel")} caption={t("tableLabel")}>
+        <THead>
+          <Tr>
+            <Th>{t("columns.name")}</Th>
+            <Th>{t("columns.phone")}</Th>
+            <Th>{t("columns.email")}</Th>
+            <Th>{t("columns.role")}</Th>
+            {isAdmin ? <Th>{t("columns.actions")}</Th> : null}
+          </Tr>
+        </THead>
+        <TBody>
+          {members.map((member) => (
+            <Tr key={member.accountId}>
+              <Td label={t("columns.name")}>
+                <span className="flex min-w-0 flex-wrap items-center gap-2">
+                  <bdi className="break-words">{nameOf(member)}</bdi>
+                  {member.passwordSet ? null : <Badge tone="warning">{t("pending")}</Badge>}
+                </span>
+              </Td>
+              <Td label={t("columns.phone")}>
+                <Ltr className="whitespace-nowrap">{member.phone}</Ltr>
+              </Td>
+              <Td label={t("columns.email")}>
+                {member.email ? (
+                  <Ltr className="min-w-0 break-all">{member.email}</Ltr>
+                ) : (
+                  <span className="text-muted">{t("noEmail")}</span>
+                )}
+              </Td>
+              <Td label={t("columns.role")}>
+                <Badge tone={member.role === "admin" ? "orange" : "neutral"}>
+                  {t(`roles.${member.role}`)}
+                </Badge>
+              </Td>
+              {isAdmin ? (
+                <Td label={t("columns.actions")}>
+                  <span className="flex flex-wrap justify-end gap-2">
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      aria-label={t("manageLabel", { name: nameOf(member) })}
+                      onClick={() => open({ id: member.accountId })}
+                    >
+                      {t("manage")}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      aria-label={t("removeLabel", { name: nameOf(member) })}
+                      onClick={() => setRemoving(member)}
+                    >
+                      {t("remove")}
+                    </Button>
+                  </span>
+                </Td>
+              ) : null}
+            </Tr>
+          ))}
+        </TBody>
+      </Table>
+
+      <Dialog
+        open={removing !== null}
+        onClose={() => setRemoving(null)}
+        title={t("removeDialog.title")}
+        actions={
+          <>
+            <Button type="submit" variant="ghost" autoFocus>
+              {t("removeDialog.keep")}
+            </Button>
+            <Button type="submit" variant="danger" onClick={confirmRemove}>
+              {t("removeDialog.confirm")}
+            </Button>
+          </>
+        }
+      >
+        <p>
+          {t.rich("removeDialog.text", {
+            name: () => <bdi>{removing ? nameOf(removing) : ""}</bdi>,
+          })}
+        </p>
+      </Dialog>
+    </div>
+  );
+}
