@@ -1,6 +1,6 @@
 get:
   operationId: listZones
-  summary: List the délégations with their names and whether they are active
+  summary: List the zones with their names and whether they are active
   description: >-
     The cahier's `/v1/zones` route (technique-api.md: GET, POST, PATCH for Admin, Opérations, Logistique; read Direction). DR18: Direction, Opérations, Logistique and Admin read; every other role gets 403. Cursor pagination, ordered
     by French name. Inactive zones are listed (`active: false`). Agent is not in the cahier's roles for this route, so the zone filter
@@ -27,9 +27,9 @@ post:
   summary: Create a delivery zone from a drawn outline
   description: >-
     BO-13, R201, DR18. Opérations, Logistique and Admin; Direction only reads (403). An active zone counts from the next zone check and the next
-    quote; quotes and orders already made keep their zones. A name another zone already has, letter case aside, answers 409 with
+    quote; quotes and orders already made keep their zones. A name another zone already has, letter case aside, answers 422 with
     `fields: [{ name: name, reason: zoneNameTaken }]` (so a second send creates nothing). Points that do not make a surface, or whose
-    sides cross, answer 400 with `fields: [{ name: points, reason: badOutline }]`. Written to the audit log.
+    sides cross, or a shape over 2 degrees wide or high, answer 400 with `fields: [{ name: points, reason: badOutline }]`. Written to the audit log.
   tags: [pricing]
   x-roles: [admin, operations, logistics]
   x-replay: none
@@ -49,4 +49,5 @@ post:
     "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
     "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
     "409": { $ref: "../responses/errors.yaml#/StateConflict" }
+    "422": { $ref: "../responses/errors.yaml#/RuleRefused" }
     "500": { $ref: "../responses/errors.yaml#/InternalError" }

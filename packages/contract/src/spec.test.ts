@@ -3986,6 +3986,15 @@ describe("ADM6 BO-13 R201 DR18: the zones admin", () => {
     expect(roles("getZonesMap")).toEqual(roles("listZones"));
   });
 
+  it("RV-22: a taken name is 422 and a bad outline 400, named in the text of both writes", () => {
+    for (const id of ["createZone", "updateZone"]) {
+      const { responses, description } = op(id).op as { responses: object; description: string };
+      expect(Object.keys(responses), id).toEqual(expect.arrayContaining(["400", "409", "422"]));
+      expect(description, id).toMatch(id === "createZone" ? /422[^]*zoneNameTaken/ : /createZone/);
+    }
+    expect(op("createZone").op.description).toMatch(/400[^]*badOutline/);
+  });
+
   it("BO-13: a zone has three names and at least three corners", () => {
     expect(check("ZoneCreate", zone)).toBe(true);
     expect(check("ZoneCreate", { ...zone, name_ar: undefined })).toBe(false);

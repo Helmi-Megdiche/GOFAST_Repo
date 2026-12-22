@@ -827,8 +827,8 @@
    "id": "ADM6",
    "group": "admin",
    "title": "Zones: edit and draw",
-   "state": "doing",
-   "prs": []
+   "state": "todo",
+   "prs": [404]
   },
   {
    "id": "ADM7",

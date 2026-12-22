@@ -71,7 +71,7 @@ ServiceCatalog:
 ZoneStaff:
   type: object
   description: >-
-    DR18. One délégation as staff read it (`GET /v1/zones`). It has the fields of the zones of the service catalog (`ServiceCatalog.zones`,
+    DR18. One zone as staff read it (`GET /v1/zones`). It has the fields of the zones of the service catalog (`ServiceCatalog.zones`,
     same names) and `active`, because staff also see the zones that are switched off. No polygon.
   required: [id, name, name_ar, name_en, governorate, governorate_ar, governorate_en, active]
   additionalProperties: false

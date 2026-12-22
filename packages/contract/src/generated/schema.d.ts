@@ -2252,14 +2252,14 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List the délégations with their names and whether they are active
+         * List the zones with their names and whether they are active
          * @description The cahier's `/v1/zones` route (technique-api.md: GET, POST, PATCH for Admin, Opérations, Logistique; read Direction). DR18: Direction, Opérations, Logistique and Admin read; every other role gets 403. Cursor pagination, ordered by French name. Inactive zones are listed (`active: false`). Agent is not in the cahier's roles for this route, so the zone filter of the dispatch queue for an Agent uses the zone names carried by the queue items, not this list.
          */
         get: operations["listZones"];
         put?: never;
         /**
          * Create a delivery zone from a drawn outline
-         * @description BO-13, R201, DR18. Opérations, Logistique and Admin; Direction only reads (403). An active zone counts from the next zone check and the next quote; quotes and orders already made keep their zones. A name another zone already has, letter case aside, answers 409 with `fields: [{ name: name, reason: zoneNameTaken }]` (so a second send creates nothing). Points that do not make a surface, or whose sides cross, answer 400 with `fields: [{ name: points, reason: badOutline }]`. Written to the audit log.
+         * @description BO-13, R201, DR18. Opérations, Logistique and Admin; Direction only reads (403). An active zone counts from the next zone check and the next quote; quotes and orders already made keep their zones. A name another zone already has, letter case aside, answers 422 with `fields: [{ name: name, reason: zoneNameTaken }]` (so a second send creates nothing). Points that do not make a surface, or whose sides cross, or a shape over 2 degrees wide or high, answer 400 with `fields: [{ name: points, reason: badOutline }]`. Written to the audit log.
          */
         post: operations["createZone"];
         delete?: never;
@@ -2283,7 +2283,7 @@ export interface paths {
         head?: never;
         /**
          * Rename a zone, redraw it, or switch it on or off
-         * @description BO-13, R201, DR18. The PATCH of the cahier row `/v1/zones` (technique-api.md:41), with the zone in the path. Opérations, Logistique and Admin; Direction only reads (403). Only the fields sent change. `points` replaces the whole outline. A zone is never deleted: `active: false` takes it out of the zone checks, the quotes and the choices of a driver, and quotes and orders already made keep it. Same refusals as `createZone`. A call that changes nothing answers 200 and writes nothing; a change is written to the audit log with the values before and after.
+         * @description BO-13, R201, DR18. The PATCH of the cahier row `/v1/zones` (technique-api.md:41), with the zone in the path. Opérations, Logistique and Admin; Direction only reads (403). Only the fields sent change. `points` replaces the whole outline. A zone is never deleted: `active: false` takes it out of the zone checks, the quotes and the choices of a driver, and quotes and orders already made keep it; a driver who covers it keeps it in his profile. Same refusals as `createZone`. A call that changes nothing answers 200 and writes nothing; a change is written to the audit log with the values before and after.
          */
         patch: operations["updateZone"];
         trace?: never;
@@ -5213,14 +5213,14 @@ export interface components {
             name: string;
             name_ar: string;
             name_en: string;
-            /** @description The orders picked up in the zone that were created today (Tunis time), canceled ones left out. */
+            /** @description PROVISIONAL definition. The orders created today (Tunis time) whose pickup address is in the zone, canceled ones left out. */
             orders_today: number;
             /** @description The coordinates of a GeoJSON MultiPolygon, simplified for display. Never use it to decide in which zone a point is. Null while the zone has no outline. */
             outline: components["schemas"]["MapPolygon"][] | null;
-            /** @description The exact corners, ready to edit and send back, when the zone is one shape with no hole and at most 200 corners. Null for a larger outline (the délégations): it can only be drawn again. */
+            /** @description The exact corners, ready to edit and send back, when the zone is one shape with no hole and at most 200 corners. Null for a larger outline such as most délégations: it can only be drawn again. */
             points: components["schemas"]["ZonePoints"] | null;
         };
-        /** @description The corners of the zone in order, one shape with no hole. The first point is not repeated at the end: the server closes the shape. At most 200. */
+        /** @description The corners of the zone in order, one shape with no hole. The first point is not repeated at the end: the server closes the shape. At most 200. A shape wider or higher than 2 degrees is refused. */
         ZonePoints: components["schemas"]["MapPoint"][];
         /** @description The zone after the change, and the active zones it now overlaps. */
         ZoneSaved: {
@@ -5233,7 +5233,7 @@ export interface components {
             }[];
             zone: components["schemas"]["ZoneOnMap"];
         };
-        /** @description DR18. One délégation as staff read it (`GET /v1/zones`). It has the fields of the zones of the service catalog (`ServiceCatalog.zones`, same names) and `active`, because staff also see the zones that are switched off. No polygon. */
+        /** @description DR18. One zone as staff read it (`GET /v1/zones`). It has the fields of the zones of the service catalog (`ServiceCatalog.zones`, same names) and `active`, because staff also see the zones that are switched off. No polygon. */
         ZoneStaff: {
             /** @description Only active zones are offered to customers and can be given to a driver. */
             active: boolean;
@@ -9430,6 +9430,7 @@ export interface operations {
             401: components["responses"]["AuthRequired"];
             403: components["responses"]["AccessDenied"];
             409: components["responses"]["StateConflict"];
+            422: components["responses"]["RuleRefused"];
             500: components["responses"]["InternalError"];
         };
     };
@@ -9463,6 +9464,7 @@ export interface operations {
             403: components["responses"]["AccessDenied"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["StateConflict"];
+            422: components["responses"]["RuleRefused"];
             500: components["responses"]["InternalError"];
         };
     };
