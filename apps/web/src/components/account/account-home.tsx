@@ -85,7 +85,7 @@ function Home({ dashboard }: { dashboard: HomeDashboard }) {
                       {order.etaUtc !== undefined ? (
                         <>
                           <p className="text-xs opacity-80">{t("eta")}</p>
-                          <p className="font-display text-3xl leading-tight font-bold">
+                          <p className="font-display text-2xl leading-tight font-bold">
                             {order.etaUtc ? (
                               <DateTime value={order.etaUtc} style="time" />
                             ) : (
@@ -180,7 +180,7 @@ function Home({ dashboard }: { dashboard: HomeDashboard }) {
           <h2 id="settle-title" className="text-h4">
             {t("slots.toSettle")}
           </h2>
-          <p className="font-display text-3xl font-bold">
+          <p className="font-display text-2xl font-bold">
             <Money millimes={dashboard.amountDueMillimes} />
           </p>
           <p className="text-sm text-muted">
