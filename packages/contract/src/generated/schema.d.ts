@@ -184,6 +184,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/cod-balance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The COD still to pay out, per company, for one Tuesday
+         * @description MER9 (FIN-08, R707, D10, DR30). What A23 needs before "Préparer les virements": the companies for which `createCodPayout` with this `payout_on` would find something to pay, by the same rule (parcel delivered, COD collected above 0, cash session counted before that Tuesday 00:00 Africa/Tunis, parcel on no payout), and the figures of the screen. A company that already has a payout for that Tuesday is left out: its later parcels wait for the next one. A Tuesday to come is allowed and gives what is known so far. The amounts are before the deduction of overdue invoices, which only `createCodPayout` computes. A read, nothing is written or kept. The totals are of every company (or of `company_id`), not of the page. The cahier names no route for it: the route is an addition, read by the roles of DR30.
+         */
+        get: operations["getCodBalance"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/cod-payouts": {
         parameters: {
             query?: never;
@@ -242,6 +262,46 @@ export interface paths {
          * @description MER4 (FIN-08, D10 "virement bancaire ou postal", DR30). The accountant records that the net of a `prepared` payout was sent, with the transfer number and day; it becomes `transferred` and never changes again. Idempotent by key (R202). Refusals, with nothing written: 400 VALIDATION_FAILED `required` on `reference` (blank after trimming); 404 for an unknown payout; 409 STATE_CONFLICT, reason `notPrepared` (already `transferred`, or `offset`); 422 RULE_REFUSED `futureDate`; 409 KEY_REUSED when the key was used with other content.
          */
         post: operations["transferCodPayout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/companies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List merchant companies
+         * @description MER9 (BO-10 "fiche", DR12, PRO-01). The back-office picks the company of a new contract (`createContract`) here and opens its page (A11). Every company, active and closed, by legal name then id; cursor pagination. It holds no contact and no person: the full client page (addresses, history, suspension) is BO-10. The cahier names the `companies` table but no route: the route is an addition and its roles are the row DR12.
+         */
+        get: operations["listCompanies"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/companies/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read one merchant company
+         * @description MER9 (BO-10 "fiche", DR12). The head of the client page A11. A closed company is still read here; an unknown id answers 404. The rest of the page has its own reads, each with `company_id` and its own roles: `listContracts` and `getCreditBalance` (DR14; the balance of a closed company answers 404), `getCodBalance` (DR30, with a `payout_on`). Agent and Service client read this head only.
+         */
+        get: operations["getCompany"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2341,6 +2401,32 @@ export interface components {
          * @enum {string}
          */
         ClaimState: "open" | "to_complete" | "resolved" | "archived";
+        /** @description COD figures for one Tuesday. COD is never revenue (R708). The parts do not add up to all the COD that FastGo holds: cash counted on or after that Tuesday 00:00 (Africa/Tunis), and later parcels of a company already prepared for it, are in no figure here; they are in the `to_prepare_millimes` of the next Tuesday. */
+        CodBalance: {
+            /** @description How many companies are to prepare for this Tuesday, on all pages. */
+            company_count: number;
+            items: components["schemas"]["CodBalanceItem"][];
+            /** @description Pass it as `cursor` for the next page. Null on the last page. */
+            next_cursor: string | null;
+            /** Format: date */
+            payout_on: string;
+            /** @description The sum of the `collected_millimes` of these companies, on all pages. */
+            to_prepare_millimes: components["schemas"]["Money"];
+            /** @description The net of every payout still `prepared`, of any Tuesday (A23 "À virer"). */
+            to_transfer_millimes: components["schemas"]["Money"];
+            /** @description The net of the payouts whose `transferred_on` is in the current month in Africa/Tunis (A23 "Reversé en"). */
+            transferred_month_millimes: components["schemas"]["Money"];
+            /** @description COD collected by the drivers whose cash session is not counted yet, at the time of the read (A23 "Encore chez les livreurs"). It is on no payout until the cashier counts it. */
+            with_drivers_millimes: components["schemas"]["Money"];
+        };
+        /** @description One company with COD to pay out on `payout_on` (MER9). */
+        CodBalanceItem: {
+            /** @description The COD collected on these parcels, before fees and deductions. */
+            collected_millimes: components["schemas"]["Money"];
+            company_id: components["schemas"]["ResourceId"];
+            company_name: string;
+            parcel_count: number;
+        };
         /**
          * @description How often the COD is paid back (R707, FIN-08). D10 (reponses-gofast.md): weekly, every Tuesday. The cahier names no other cycle; a new value is added only when GOFAST gives one.
          * @enum {string}
@@ -2449,6 +2535,26 @@ export interface components {
              */
             transferred_on: string;
         };
+        Company: {
+            /** @description When the company account was opened (A11 "client depuis"). */
+            created_at: components["schemas"]["UtcTimestamp"];
+            id: components["schemas"]["ResourceId"];
+            /** @description Raison sociale (PRO-01). */
+            legal_name: string;
+            status: components["schemas"]["CompanyStatus"];
+            /** @description Matricule fiscal (PRO-01). Null when the merchant gave none. */
+            tax_number: string | null;
+        };
+        CompanyList: {
+            items: components["schemas"]["Company"][];
+            /** @description Pass it as `cursor` for the next page. Null on the last page. */
+            next_cursor: string | null;
+        };
+        /**
+         * @description A `closed` company gets no new contract (`createContract` answers 404).
+         * @enum {string}
+         */
+        CompanyStatus: "active" | "closed";
         ContactRequestCreated: {
             /** Format: date-time */
             received_at: string;
@@ -4780,6 +4886,7 @@ export interface components {
         AssignmentReason: components["schemas"]["StaffReason"];
         CashSessionId: string;
         CodPayoutId: string;
+        CompanyId: string;
         ContractId: string;
         CreditNoteId: string;
         /** @description The `next_cursor` of the previous page. */
@@ -5116,6 +5223,39 @@ export interface operations {
             500: components["responses"]["InternalError"];
         };
     };
+    getCodBalance: {
+        parameters: {
+            query: {
+                /** @description Keeps one company, in the items and in the totals. An unknown company gives zeros. */
+                company_id?: components["schemas"]["ResourceId"];
+                /** @description The `next_cursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Page size. Default 20, maximum 100. Both are provisional values of the settings; the schema keeps the provisional maximum. */
+                limit?: components["parameters"]["Limit"];
+                /** @description A Tuesday, a date in Africa/Tunis (D10). Another weekday is 400 VALIDATION_FAILED `notTuesday`. */
+                payout_on: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The totals and one page of companies, by legal name then id. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CodBalance"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
     listCodPayouts: {
         parameters: {
             query?: {
@@ -5244,6 +5384,66 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["StateConflictOrKeyReused"];
             422: components["responses"]["RuleRefused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listCompanies: {
+        parameters: {
+            query?: {
+                /** @description The `next_cursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Page size. Default 20, maximum 100. Both are provisional values of the settings; the schema keeps the provisional maximum. */
+                limit?: components["parameters"]["Limit"];
+                /** @description Keeps the companies whose legal name contains this text, or whose tax number starts with it, letter case ignored. Trimmed; only spaces is no filter. */
+                q?: string;
+                /** @description Keeps the companies in this state. */
+                status?: components["schemas"]["CompanyStatus"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyList"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getCompany: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["CompanyId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The company. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Company"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
             500: components["responses"]["InternalError"];
         };
     };
