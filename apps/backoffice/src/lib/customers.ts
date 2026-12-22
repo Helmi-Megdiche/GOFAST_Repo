@@ -84,19 +84,32 @@ export type CustomerBadge =
   | "invoiceOverdue"
   | "balanceDue"
   | "toApprove"
+  | "suspended"
   | "closed";
 
-/** One badge: closed, then the money that is late or blocking, then a contract to approve. */
+/** One badge: closed, then suspended, then the money that is late or blocking, then a contract to approve. */
 export function customerBadge(
-  r: Pick<CustomerRecordSummary, "kind" | "status" | "finance">,
+  r: Pick<CustomerRecordSummary, "kind" | "status" | "suspended" | "finance">,
 ): CustomerBadge {
   if (r.status === "closed") return "closed";
+  if (r.suspended) return "suspended";
   const state = r.finance?.credit_state;
   if (state === "overdue") return r.kind === "merchant" ? "invoiceOverdue" : "balanceDue";
   if (state === "limit_reached") return "limitReached";
   if (r.finance?.contract_to_approve) return "toApprove";
   return state === "near_limit" ? "nearLimit" : "active";
 }
+
+// ---- A11: suspend and reopen (BOR8) ---------------------------------------------------------------------------------------------
+
+export type SuspensionStep = "suspend" | "reopen";
+
+/** The button of the head: for the roles of "Modifier", and none on a closed record. */
+export const suspensionStepOf = (
+  r: Pick<CustomerRecord, "status" | "suspension">,
+  role: BackofficeRole,
+): SuspensionStep | null =>
+  !canEditCustomers(role) || r.status === "closed" ? null : r.suspension ? "reopen" : "suspend";
 
 // ---- A11: tabs ------------------------------------------------------------------------------------------------------------------
 
@@ -233,7 +246,15 @@ export function patchOfRecord(
 
 // ---- Refusals -------------------------------------------------------------------------------------------------------------------
 
-const REASONS = ["phoneTaken", "emailTaken", "accountActive", "closed", "noContact"] as const;
+const REASONS = [
+  "phoneTaken",
+  "emailTaken",
+  "accountActive",
+  "closed",
+  "noContact",
+  "alreadySuspended",
+  "notSuspended",
+] as const;
 /** A key of `backoffice.customers.errors`. */
 export type CustomerRefusal =
   (typeof REASONS)[number] | "forbidden" | "notFound" | "busy" | "invalid";
@@ -250,6 +271,10 @@ export function customerRefusalOf(status: number, body: unknown): CustomerRefusa
   if (status === 409) return "busy";
   return status === 400 || status === 422 ? "invalid" : null;
 }
+
+/** The record changed under the dialog of BOR8: it is read again. */
+export const suspensionMoved = (refusal: CustomerRefusal): boolean =>
+  refusal === "alreadySuspended" || refusal === "notSuspended" || refusal === "closed";
 
 // ---- Reads and steps --------------------------------------------------------------------------------------------------------------
 
@@ -301,5 +326,33 @@ export const updateCustomerRecord = (
 ): Promise<CustomerStep<CustomerRecord>> =>
   sendStep(
     () => client.PATCH("/v1/customer-records/{id}", { params: { path: { id } }, body }),
+    customerRefusalOf,
+  );
+
+export const suspendCustomer = (
+  client: ApiClient,
+  id: string,
+  reason: string,
+): Promise<CustomerStep<CustomerRecord>> =>
+  sendStep(
+    () =>
+      client.POST("/v1/customer-records/{id}/suspend", {
+        params: { path: { id } },
+        body: { reason },
+      }),
+    customerRefusalOf,
+  );
+
+export const reopenCustomer = (
+  client: ApiClient,
+  id: string,
+  reason: string,
+): Promise<CustomerStep<CustomerRecord>> =>
+  sendStep(
+    () =>
+      client.POST("/v1/customer-records/{id}/reopen", {
+        params: { path: { id } },
+        body: { reason },
+      }),
     customerRefusalOf,
   );

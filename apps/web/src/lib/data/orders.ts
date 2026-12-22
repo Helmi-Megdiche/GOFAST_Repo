@@ -57,6 +57,8 @@ export type OrderError =
   | "invoiceOverdue"
   | "creditLimitExceeded"
   | "accountClosed"
+  // BOR8, api: staff suspended this customer.
+  | "accountSuspended"
   // CMD-03, api: a guest whose sender phone has a full account.
   | "accountExists"
   | "returnFeeDue"

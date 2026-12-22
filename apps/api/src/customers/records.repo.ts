@@ -67,16 +67,26 @@ const summary = (r: Raw) => ({
   finance: finance(r),
 });
 
-/** `core.customer_records`, every argument in its place. */
+const suspension = (r: Raw): CustomerRecordOut["suspension"] =>
+  r.suspended_at == null
+    ? null
+    : {
+        reason: r.suspension_reason as string,
+        suspended_at: new Date(r.suspended_at as string).toISOString(),
+      };
+
+/** `core.customer_records`, every argument in its place, and the suspension of each row; its order (name, then id) is kept. */
 const records = async (
   tx: Tx,
   q: Partial<RecordListQuery> & { id?: string; limit: number; at: Date },
 ): Promise<Raw[]> =>
   (
     await tx.execute(
-      sql`select * from core.customer_records(${q.id ?? null}::uuid, ${q.view ?? null}, ${q.search?.name ?? null},
+      sql`select r.*, s.suspended_at, s.reason as suspension_reason from core.customer_records(${q.id ?? null}::uuid, ${q.view ?? null}, ${q.search?.name ?? null},
             ${q.search?.taxNumber ?? null}, ${q.search?.phone ?? null}, ${q.after?.[0] ?? null}, ${q.after?.[1] ?? null}::uuid,
-            ${q.limit}::integer, ${q.at.toISOString()}::timestamptz, ${PROVISIONAL.customerNearLimitPercent}::integer)`,
+            ${q.limit}::integer, ${q.at.toISOString()}::timestamptz, ${PROVISIONAL.customerNearLimitPercent}::integer) r
+            left join lateral core.customer_suspension(r.id) s on true
+           order by coalesce(r.name, ''), r.id`,
     )
   ).rows as Raw[];
 
@@ -110,6 +120,7 @@ async function read(tx: Tx, id: string, at: Date): Promise<CustomerRecordOut | n
   ).rows as CustomerRecordOut["addresses"];
   return {
     ...summary(found),
+    suspension: suspension(found),
     created_at: new Date(found.created_at as string).toISOString(),
     tax_number: found.tax_number as string | null,
     revenue_30d_millimes: money(found.revenue_30d_millimes),
@@ -138,7 +149,9 @@ export class RecordsRepo implements RecordsPort {
   list(actor: Actor, q: RecordListQuery): Promise<CustomerRecordPageOut> {
     return this.run(actor, async (tx) => {
       const found = await records(tx, { ...q, limit: q.limit + 1 });
-      const items = found.slice(0, q.limit).map(summary);
+      const items = found
+        .slice(0, q.limit)
+        .map((r) => ({ ...summary(r), suspended: r.suspended_at != null }));
       const last = items[items.length - 1];
       // The counts are on the first page only; no row for a role that reads no money.
       const counts = q.after
@@ -167,6 +180,21 @@ export class RecordsRepo implements RecordsPort {
               ${body.tax_number}, ${body.locale}, ${at.toISOString()}::timestamptz) as id`,
       );
       return (await read(tx, (r.rows[0] as { id: string }).id, at))!;
+    });
+  }
+
+  setSuspension(
+    actor: Actor,
+    id: string,
+    suspended: boolean,
+    reason: string,
+    at: Date,
+  ): Promise<CustomerRecordOut> {
+    return this.run(actor, async (tx) => {
+      await tx.execute(
+        sql`select core.set_customer_suspension(${id}::uuid, ${suspended}::boolean, ${reason}, ${at.toISOString()}::timestamptz)`,
+      );
+      return (await read(tx, id, at))!;
     });
   }
 

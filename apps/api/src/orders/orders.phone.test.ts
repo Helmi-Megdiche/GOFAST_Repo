@@ -82,13 +82,20 @@ const target = (over: Partial<PhoneCustomer> = {}): PhoneCustomer => ({
 });
 
 function build(
-  opts: { target?: PhoneCustomer | null; q?: ReadQuote; priced?: number; contract?: boolean } = {},
+  opts: {
+    target?: PhoneCustomer | null;
+    q?: ReadQuote;
+    priced?: number;
+    contract?: boolean;
+    suspended?: boolean;
+  } = {},
 ) {
   const inserted: Array<Record<string, unknown>> = [];
   const port: OrdersPort = {
     findByScope: vi.fn(async () => null),
     readQuote: vi.fn(async () => opts.q ?? quote()),
     returnBalance: vi.fn(async () => 0),
+    suspended: vi.fn(async () => opts.suspended ?? false),
     accountCreditRefusal: vi.fn(async () => (opts.contract ? null : ("contractRequired" as const))),
     readAccount: vi.fn(async () => ({
       status: "active",
@@ -365,4 +372,27 @@ describe("BO-04 R202: idempotency is the customer flow's", () => {
       ).code,
     ).toBe("KEY_REUSED");
   });
+});
+
+describe("R805 BOR8: a phone order for a suspended customer", () => {
+  it.each([
+    ["private customer", {}, (t: PhoneCustomer) => ({ account: t.id, company: null })],
+    [
+      "merchant",
+      { role: "merchant" as const, companyId: "co-1" },
+      () => ({ account: null, company: "co-1" }),
+    ],
+  ])(
+    "R805: of a %s is 422 accountSuspended on customer_id, nothing written",
+    async (_, over, owner) => {
+      const who = target(over);
+      const t = build({ target: who, suspended: true });
+      expect(await outcome(t.service.create(agent, body(), { scope: null }))).toEqual({
+        code: "RULE_REFUSED",
+        fields: [{ name: "customer_id", reason: "accountSuspended" }],
+      });
+      expect(t.port.suspended).toHaveBeenCalledWith(agent, owner(who));
+      expect(t.inserted).toEqual([]);
+    },
+  );
 });

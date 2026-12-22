@@ -14,7 +14,9 @@ post:
     spent, and again when the order is written), `invoiceOverdue` and `creditLimitExceeded` (field `payment_mode`, payment `account`,
     R211, MER3: a monthly invoice of the company is still unpaid after its `due_on`, or the outstanding balance of `getCreditBalance`
     plus this order's total would pass the contract's `credit_limit_millimes` (the balance's own state is `creditLimitReached`); checked before the phone proof is spent, and again
-    when the order is written, under a lock per company so two orders at once cannot both pass the limit) and `slotInvalid` (field
+    when the order is written, under a lock per company so two orders at once cannot both pass the limit), `accountSuspended` (BO-10, BOR8: staff
+    suspended this customer; field `account`, or `customer_id` in a phone order; for a guest only after the right code; checked before the phone proof is spent, and again
+    when the order is written) and `slotInvalid` (field
     `service.slot` or `sender.slot`: `scheduled` with no slot, a slot for another service, a window that ends before it starts, a
     delivery slot or a pickup window already over; checked before the phone proof is spent),
     and `invalid` on `phone_check_id` for a spent or wrong proof (for a guest, `accountExists` is on `sender.phone`, below). Cash on delivery (`parcel.cod_millimes`, PRO-04): an array whose

@@ -758,7 +758,14 @@ describe("Schemathesis against the contract", () => {
   // Cookie header is fixed). The figures, the rights and the rules are in customer-records.int.test.ts.
   it("finds no difference on the customer record routes, signed in as an admin", async () => {
     await schemathesis(
-      ["listCustomerRecords", "createCustomerRecord", "getCustomerRecord", "updateCustomerRecord"],
+      [
+        "listCustomerRecords",
+        "createCustomerRecord",
+        "getCustomerRecord",
+        "updateCustomerRecord",
+        "suspendCustomerRecord",
+        "reopenCustomerRecord",
+      ],
       ["unsupported_method", "positive_data_acceptance", "negative_data_rejection"],
       [`Cookie: session=${adminCookie}`, `Origin: ${ORIGIN}`],
     );

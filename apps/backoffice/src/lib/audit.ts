@@ -39,6 +39,8 @@ const ACTIONS = [
   "codPayoutTransferred",
   "contact.created",
   "customer.created",
+  "customer.reopened",
+  "customer.suspended",
   "customer.updated",
   "customerLookup",
   "driver.account.created",

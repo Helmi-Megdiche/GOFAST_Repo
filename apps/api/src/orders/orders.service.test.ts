@@ -103,6 +103,8 @@ function build(
     phoneKind?: "none" | "light" | "full";
     guestOwner?: string | null;
     returnBalance?: number;
+    /** BOR8: staff suspended this customer. */
+    suspended?: boolean;
     /** R104: the company has an approved contract (default: none). */
     contract?: boolean;
     settings?: Settings;
@@ -113,6 +115,7 @@ function build(
     findByScope: vi.fn(async () => null),
     readQuote: vi.fn(async () => (opts.q === undefined ? quote() : opts.q)),
     returnBalance: vi.fn(async () => opts.returnBalance ?? 0),
+    suspended: vi.fn(async () => opts.suspended ?? false),
     accountCreditRefusal: vi.fn(async () => (opts.contract ? null : ("contractRequired" as const))),
     readAccount: vi.fn(async () =>
       opts.account === undefined
@@ -136,6 +139,7 @@ function build(
     phoneAccount: vi.fn(async () => ({
       kind: opts.phoneKind ?? "none",
       returnBalanceMillimes: opts.returnBalance ?? 0,
+      suspended: opts.suspended ?? false,
     })),
     guestOrderOwner: vi.fn(async () => opts.guestOwner ?? null),
     // #181 B2: one transaction in the repo; here the plan is kept, with the account the repo would have found or made.
@@ -1637,5 +1641,34 @@ describe("BO-03 DR04 GH-221: listOrders staff filters", () => {
       unassigned: false,
       late: false,
     });
+  });
+});
+
+describe("R805 BOR8: a suspended customer cannot order, and the proof is kept", () => {
+  const refused = {
+    code: "RULE_REFUSED",
+    fields: [{ name: "account", reason: "accountSuspended" }],
+  };
+
+  it.each([
+    ["individual", { account: "acc", company: null }],
+    ["merchant", { account: null, company: "acc" }],
+  ] as const)("R805: a signed-in %s: 422 on `account`, nothing written", async (role, owner) => {
+    const t = build({ suspended: true });
+    const who = { ...actor, role };
+    expect(await reasonOf(t.service.create(who, body(), { scope: null }))).toEqual(refused);
+    expect(t.port.suspended).toHaveBeenCalledWith(who, owner);
+    expect(t.consume).not.toHaveBeenCalled();
+    expect(t.port.insert).not.toHaveBeenCalled();
+  });
+
+  it("R805: a guest: refused after the right code, the proof read but NOT spent", async () => {
+    const t = build({ phoneKind: "light", suspended: true });
+    const sent = { ...body(), phone_check_id: "check-1" } as OrderCreate;
+    const ctx = { scope: null, locale: "fr" as const };
+    expect(await reasonOf(t.service.createAsGuest(sent, ctx))).toEqual(refused);
+    expect(t.peek).toHaveBeenCalledTimes(1);
+    expect(t.consume).not.toHaveBeenCalled();
+    expect(t.port.insertGuest).not.toHaveBeenCalled();
   });
 });

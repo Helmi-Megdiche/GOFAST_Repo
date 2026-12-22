@@ -601,6 +601,10 @@ describe("placeOrder: POST /v1/orders with the Idempotency-Key", () => {
       status: "refused",
       problems: { customer: "phoneNotVerified" },
     });
+    expect(await refuse("customer_id", "accountSuspended")).toEqual({
+      status: "refused",
+      problems: { customer: "accountSuspended" },
+    });
     expect(await refuse("sender.phone", "phoneRequired")).toEqual({
       status: "refused",
       problems: { customer: "phoneRequired" },

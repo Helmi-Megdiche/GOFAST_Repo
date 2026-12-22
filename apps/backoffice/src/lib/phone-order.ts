@@ -485,6 +485,7 @@ export type Refusal =
   | "codAboveCeiling"
   | "tooManyParcels"
   | "freightPayerRequired"
+  | "accountSuspended"
   | "invalid";
 export type PlaceAnswer =
   | { status: "created"; id: string }
@@ -495,6 +496,7 @@ export type PlaceAnswer =
 const REFUSALS: Record<string, [RefusalField, Refusal]> = {
   phoneNotVerified: ["customer", "phoneNotVerified"],
   phoneRequired: ["customer", "phoneRequired"],
+  accountSuspended: ["customer", "accountSuspended"],
   contractRequired: ["payment", "contractRequired"],
   codMerchantOnly: ["cod", "codMerchantOnly"],
   quoteChanged: ["quote", "quoteChanged"],

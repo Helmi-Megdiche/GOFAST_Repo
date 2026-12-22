@@ -214,6 +214,8 @@ describe("DR13 the details of a customer change", () => {
     expect(ACTION_KEYS.parcelWeighed).toBe("parcelWeighed"); // BOR6 R208
     expect(ENTITY_KEYS.parcel).toBe("parcel");
     expect(ACTION_KEYS["customer.updated"]).toBe("customer_updated");
+    expect(ACTION_KEYS["customer.suspended"]).toBe("customer_suspended"); // BOR8 R805
+    expect(ACTION_KEYS["customer.reopened"]).toBe("customer_reopened");
     expect(ENTITY_KEYS.company).toBe("company");
   });
 });

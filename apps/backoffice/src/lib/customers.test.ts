@@ -15,7 +15,11 @@ import {
   parseCustomerFilters,
   parseCustomerTab,
   patchOfRecord,
+  reopenCustomer,
   returnShare,
+  suspendCustomer,
+  suspensionMoved,
+  suspensionStepOf,
   type CustomerRecord,
   type CustomerRecordSummary,
 } from "./customers";
@@ -57,6 +61,7 @@ const summary = (
   kind: "merchant",
   name: "Maison Rim",
   status: "active",
+  suspended: false,
   orders_30d: 0,
   returned_30d: 0,
   finance: finance && {
@@ -93,6 +98,11 @@ describe("DR12 rows of A10", () => {
       "invoiceOverdue",
     );
     expect(customerBadge(summary({ status: "closed" }))).toBe("closed");
+    // BOR8: suspended comes right after closed, before any money.
+    expect(customerBadge(summary({ suspended: true }, { credit_state: "overdue" }))).toBe(
+      "suspended",
+    );
+    expect(customerBadge(summary({ suspended: true, status: "closed" }))).toBe("closed");
     // Agent and Service client have no money: the record is only open or closed.
     expect(customerBadge(summary({}, null))).toBe("active");
   });
@@ -181,6 +191,7 @@ describe("DR13 the new customer form", () => {
 });
 
 const record = (over: Partial<CustomerRecord> = {}): CustomerRecord => ({
+  suspension: null,
   id: "c1",
   kind: "merchant",
   name: "Maison Rim",
@@ -284,5 +295,53 @@ describe("DR12 the list read", () => {
       nextCursor: null,
       counts: { overdue: 3, to_approve: 2 },
     });
+  });
+});
+
+describe("BO-10 DR13 suspend and reopen (BOR8)", () => {
+  const record = (over: Partial<CustomerRecord>) =>
+    ({ status: "active", suspension: null, ...over }) as CustomerRecord;
+  const suspended = record({
+    suspension: { reason: "Impayés", suspended_at: "2026-12-20T09:00:00Z" },
+  });
+
+  it("offers the step to Agent, Opérations and Admin, never on a closed record", () => {
+    for (const role of ["agent", "operations", "admin"] as const) {
+      expect(suspensionStepOf(record({}), role)).toBe("suspend");
+      expect(suspensionStepOf(suspended, role)).toBe("reopen");
+      expect(suspensionStepOf(record({ status: "closed" }), role)).toBeNull();
+    }
+    for (const role of ["management", "customer_service", "accountant", "cashier"] as const) {
+      expect(suspensionStepOf(record({}), role)).toBeNull();
+      expect(suspensionStepOf(suspended, role)).toBeNull();
+    }
+  });
+
+  it("sends the reason to each route", async () => {
+    const seen: [string, unknown][] = [];
+    const client = createApiClient({
+      baseUrl: "http://api.test",
+      fetch: async (request: Request) => {
+        seen.push([new URL(request.url).pathname, await request.json()]);
+        return new Response("{}", { status: 200, headers: { "content-type": "application/json" } });
+      },
+    });
+    await suspendCustomer(client, "c1", "Impayés");
+    await reopenCustomer(client, "c1", "Réglé");
+    expect(seen).toEqual([
+      ["/v1/customer-records/c1/suspend", { reason: "Impayés" }],
+      ["/v1/customer-records/c1/reopen", { reason: "Réglé" }],
+    ]);
+  });
+
+  it("knows the refusals that mean the record moved under the dialog", () => {
+    const refusal = (reason: string) =>
+      customerRefusalOf(409, { error: { fields: [{ name: "id", reason }] } });
+    for (const reason of ["alreadySuspended", "notSuspended", "closed"] as const) {
+      expect(refusal(reason)).toBe(reason);
+      expect(suspensionMoved(reason)).toBe(true);
+    }
+    expect(suspensionMoved("busy")).toBe(false);
+    expect(suspensionMoved("forbidden")).toBe(false);
   });
 });
