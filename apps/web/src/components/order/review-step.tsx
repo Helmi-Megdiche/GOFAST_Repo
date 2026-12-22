@@ -277,6 +277,8 @@ function Review({
       setProblem({ kind: "lost", cause: result.cause });
     } else if (result.status === "signIn") {
       goToSignIn();
+    } else if (result.status === "unavailable") {
+      setProblem({ kind: "unavailable" });
     } else if (result.status === "refused") {
       // The proof ran out or is missing: submitOrder forgot it, ask for a new one.
       if (result.error === "phoneNotVerified") {
@@ -332,7 +334,12 @@ function Review({
       return;
     }
     reload(); // the draft now has a new key and no pending answer
-    setProblem(result.status === "refused" ? { kind: "error", code: result.error } : null);
+    // A guest's retry after a sign-in: "sign in" is already done, the next click sends as the account.
+    const signedInSince =
+      result.status === "refused" && result.error === "accountExists" && getSession();
+    setProblem(
+      result.status === "refused" && !signedInSince ? { kind: "error", code: result.error } : null,
+    );
   }
 
   const editLink = (target: StepId, section: string) =>

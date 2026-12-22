@@ -59,6 +59,8 @@ beforeEach(() => {
   vi.stubEnv("NEXT_PUBLIC_API_DOMAINS", "auth,orders,pricing");
   vi.stubEnv("API_ORIGIN", "http://api.test");
   vi.stubGlobal("fetch", async (request: Request) => {
+    // The session check before a retry (R202): still there.
+    if (request.method === "GET") return json(200, me("acc-1"));
     sent.push({ key: request.headers.get("idempotency-key"), body: await request.text() });
     return answer();
   });

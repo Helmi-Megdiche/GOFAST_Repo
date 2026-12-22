@@ -19,7 +19,13 @@ type Order = components["schemas"]["Order"];
 type OrderDetail = components["schemas"]["OrderDetail"];
 type Me = components["schemas"]["Me"];
 type OrderCreate = components["schemas"]["OrderCreate"];
-type Call = { method: string; path: string; body: Row | null };
+type Call = {
+  method: string;
+  path: string;
+  body: Row | null;
+  key: string | undefined;
+  cookie: string | undefined;
+};
 type Reply = { status: number; body?: unknown };
 
 const PHONE = "+216 20 000 000";
@@ -148,10 +154,13 @@ async function fakeApi(page: Page, opts: { account?: string | null; me?: Partial
     const path = url.pathname;
     const raw = request.postData();
     const key = `${request.method()} ${path}`;
+    const headers = await request.allHeaders();
     state.calls.push({
       method: request.method(),
       path,
       body: raw ? (JSON.parse(raw) as Row) : null,
+      key: headers["idempotency-key"],
+      cookie: headers.cookie,
     });
     let reply: Reply;
     const funnel = funnelReply(key, raw ? JSON.parse(raw) : null);
@@ -474,6 +483,67 @@ test("CMD-03 R202: a guest whose 201 is a replay sees the number, without sign-i
   // Any other number is not this tab's: sign-in.
   await page.goto("/fr/commander/confirmation?n=FG-5A1C-0008");
   await expect(page).toHaveURL(/\/fr\/connexion\?next=/);
+});
+
+test("R202: a guest's lost order, then a sign-in as someone else: the retry is still the guest's, same key", async ({
+  page,
+  baseURL,
+}) => {
+  const api = await fakeApi(page, { account: null });
+  api.state.orders.push({ status: 500, body: apiError(500) });
+  api.state.signsIn = me({ phone: "+21655123456" });
+  api.state.found = [];
+  await review(page);
+  await validate(page).click();
+  await enterCode(page);
+  await expect(page.getByRole("button", { name: RETRY })).toBeVisible();
+  await page.context().addCookies([{ name: "fake_session", value: "other", url: baseURL! }]);
+  await page.goto("/fr/connexion?next=%2Fcommander%2Fverification");
+  await signIn(page);
+  await expect(page).toHaveURL(/\/fr\/commander\/verification$/);
+  await page.getByRole("button", { name: RETRY }).click();
+  await created(page, api);
+  const [first, second, ...more] = api.calls("POST /v1/orders");
+  expect(more).toEqual([]);
+  expect(second!.key).toBe(first!.key);
+  expect(second!.body).toEqual(first!.body);
+  expect(second!.cookie ?? "").not.toContain("fake_session");
+  expect(api.calls("GET /v1/orders")[0]!.cookie).toContain("fake_session");
+  await expect(card(page).getByText(GUEST_TEXT)).toBeVisible();
+});
+
+test("R202: the session ends before the retry: sign-in, then the same key and bytes", async ({
+  page,
+}) => {
+  const api = await fakeApi(page);
+  api.state.orders.push({ status: 500, body: apiError(500) });
+  await review(page);
+  await validate(page).click();
+  api.state.me = null;
+  await page.getByRole("button", { name: RETRY }).click();
+  await expect(page).toHaveURL(BACK_TO_REVIEW);
+  await signIn(page);
+  await expect(page).toHaveURL(/\/fr\/commander\/verification$/);
+  await page.getByRole("button", { name: RETRY }).click();
+  await created(page, api);
+  const sent = api.calls("POST /v1/orders");
+  expect(sent).toHaveLength(2);
+  expect(sent[1]!.key).toBe(sent[0]!.key);
+  expect(sent[1]!.body).toEqual(sent[0]!.body);
+});
+
+test("GH-143: the session ends on the code step: sign-in, no order as a guest", async ({
+  page,
+}) => {
+  const api = await fakeApi(page, { me: { phone: "+21655123456" } });
+  await review(page);
+  await validate(page).click();
+  await expect(page).toHaveURL(/\/commander\/code$/);
+  await expect(textbox(page, "Code à 6 chiffres")).toBeVisible();
+  api.state.me = null;
+  await enterCode(page);
+  await expect(page).toHaveURL(BACK_TO_REVIEW);
+  expect(api.calls("POST /v1/orders")).toHaveLength(0);
 });
 
 test("GET /v1/me fails on the code step: the review says why", async ({ page }) => {

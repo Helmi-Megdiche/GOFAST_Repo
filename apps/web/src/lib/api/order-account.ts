@@ -34,6 +34,17 @@ export function createApiOrderAccount(client: Client): OrderAccountPort {
       }
     },
 
+    async stillSignedIn(userId) {
+      try {
+        const { data, response } = await client.GET("/v1/me");
+        if (response.status === 401) return false;
+        return response.status === 200 && data ? data.user_id === userId : "unavailable";
+      } catch (error) {
+        if (error instanceof NetworkError) return "unavailable";
+        throw error;
+      }
+    },
+
     // R605: GET /v1/me/balance gives the unpaid return balance (GH-182); reading it here is the web's follow-up (GH-125).
     // Until then there is no amount to show (the API still refuses a cash order with 422 returnFeeDue).
     returnBalanceMillimes: () => null,

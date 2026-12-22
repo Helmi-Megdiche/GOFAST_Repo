@@ -109,6 +109,8 @@ export function Confirmation({ heading }: { heading: ReactNode }) {
 
   const { order } = result;
   if (order === null) {
+    // R202: a guest's order replayed after a sign-in belongs to the light account, not to this one.
+    if (placedHere(code)) return <GuestPlaced heading={heading} code={code} />;
     return (
       <Card className="mx-auto flex w-full max-w-[640px] flex-col items-center gap-4 px-6 py-12 text-center">
         <h1 className="text-d2">{t("notFound.title")}</h1>
@@ -146,7 +148,7 @@ export function Confirmation({ heading }: { heading: ReactNode }) {
           ) : null}
         </Timeline>
       ) : null}
-      <div className="flex flex-wrap items-center justify-center gap-3">
+      <div className="flex flex-wrap justify-center gap-3">
         <Button as={Link} href={{ pathname: "/suivi", query: { n: order.code } }} size="lg">
           {t("track")}
         </Button>
@@ -210,7 +212,7 @@ function GuestPlaced({ heading, code }: { heading: ReactNode; code: string }) {
   return (
     <Card className="flex w-full flex-col items-center gap-6 px-6 py-12 text-center">
       <Placed heading={heading} code={code} />
-      <div className="flex flex-wrap items-center justify-center gap-3">
+      <div className="flex flex-wrap justify-center gap-3">
         <Button as={Link} href={{ pathname: "/suivi", query: { n: code } }} size="lg">
           {t("track")}
         </Button>

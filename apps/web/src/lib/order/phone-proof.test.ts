@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApiAuth } from "../api/auth";
 import { createApiClient } from "../api/client";
 import {
+  getSession,
   setSession,
   signOut,
   clearSessionCopy,
@@ -66,6 +67,8 @@ beforeEach(() => {
   vi.stubEnv("NEXT_PUBLIC_API_DOMAINS", "auth,orders,pricing");
   vi.stubEnv("API_ORIGIN", "http://api.test");
   vi.stubGlobal("fetch", async (request: Request) => {
+    // A signed-in person's session is checked before a proof is sent (R202): still there.
+    if (request.method === "GET") return json(200, me(getSession()!.userId));
     bodies.push(await request.text());
     return answer();
   });

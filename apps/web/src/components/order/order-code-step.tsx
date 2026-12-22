@@ -88,6 +88,7 @@ export function OrderCodeStep({ heading }: { heading: ReactNode }) {
     // Refused (W15 shows why, and recalculates an expired price), lost (W15 offers the retry with
     // the same payload) or incomplete: W15 handles each.
     if (result.status === "refused") handOffRefusal(result.error);
+    if (result.status === "unavailable") handOffRefusal("unavailable");
     goTo("review");
   }
 

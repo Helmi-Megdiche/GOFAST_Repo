@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { hasSessionCopy } from "../data/session";
+import { hasSessionCopy, setSession, type Session } from "../data/session";
 import { useMemoryStorage } from "../storage";
 import { setClock } from "./clock";
 import { clearDraft, editDraft, loadDraft, saveDraft, type OrderDraft } from "./draft";
+import { forgetPhoneProof, rememberPhoneProof } from "./phone-proof";
 import { placedHere } from "./placed-here";
 import { isQuoteValid, withNewQuote } from "./steps";
 import { resolveLostSubmit, submitOrder } from "./submit";
@@ -320,5 +321,88 @@ describe("submitOrder of a guest (CMD-03)", () => {
     expect(await guest(read)).toEqual({ status: "created", code: CODE });
     expect(loadDraft()).toBeNull();
     expect(placedHere(CODE)).toBe(true);
+  });
+});
+
+describe("a retry goes out as the sender of the first attempt (R202)", () => {
+  const session = (userId: string): Session => ({
+    accountId: userId,
+    userId,
+    role: null,
+    kind: "customer",
+    contract: null,
+    phoneVerified: true,
+    maskedPhone: "+216 ** *** 000",
+  });
+  const CODE = "FG-5A1C-0001";
+  let posts: { credentials: string; key: string | null; body: string }[];
+  /** GET /v1/me. */
+  let account: () => Response | Promise<Response>;
+
+  beforeEach(() => {
+    posts = [];
+    forgetPhoneProof();
+    account = () => json(401, { error: { code: "AUTH_REQUIRED" } });
+    vi.stubGlobal("fetch", async (request: Request) => {
+      if (request.method === "GET") return account();
+      posts.push({
+        credentials: request.credentials,
+        key: request.headers.get("Idempotency-Key"),
+        body: await request.text(),
+      });
+      return answer();
+    });
+  });
+
+  it("a guest who signed in since sends the same key and bytes without the cookie", async () => {
+    const draft = saved();
+    answer = cut;
+    await submitOrder(draft);
+    expect(loadDraft()?.pendingSubmit?.owner).toBeNull();
+    setSession(session("acc-1"));
+    answer = () => json(201, { tracking_number: CODE });
+    expect(await submitOrder(draft)).toEqual({ status: "created", code: CODE });
+    expect(posts[1]).toEqual({ ...posts[0], credentials: "omit" });
+    expect(posts[0]!.credentials).not.toBe("omit");
+    expect(placedHere(CODE)).toBe(true);
+  });
+
+  it("a guest still signed out keeps the cookie of the answer", async () => {
+    const draft = saved();
+    answer = cut;
+    await submitOrder(draft);
+    await submitOrder(draft);
+    expect(posts[1]).toEqual(posts[0]);
+  });
+
+  it("an ended session sends no retry as a guest: sign-in, same key kept", async () => {
+    setSession(session("acc-1"));
+    const draft = saved();
+    answer = cut;
+    await submitOrder(draft);
+    expect(await submitOrder(draft)).toEqual({ status: "signIn" });
+    expect(posts).toHaveLength(1);
+  });
+
+  it("the account cannot be read: the retry waits, the first send says so", async () => {
+    setSession(session("acc-1"));
+    const draft = saved();
+    account = cut;
+    rememberPhoneProof(draft.sender.phone, "pc-1");
+    expect(await submitOrder(draft)).toEqual({ status: "unavailable" });
+    expect(loadDraft()?.pendingSubmit).toBeNull();
+    forgetPhoneProof();
+    answer = cut;
+    await submitOrder(draft);
+    expect(await submitOrder(draft)).toEqual({ status: "lost" });
+    expect(posts).toHaveLength(1);
+  });
+
+  it("an ended session with a proof orders nothing as a guest", async () => {
+    setSession(session("acc-1"));
+    const draft = saved();
+    rememberPhoneProof(draft.sender.phone, "pc-1");
+    expect(await submitOrder(draft)).toEqual({ status: "signIn" });
+    expect(posts).toHaveLength(0);
   });
 });

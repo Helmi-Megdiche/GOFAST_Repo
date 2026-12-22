@@ -1,12 +1,12 @@
 import { usesApi } from "../api/domains";
 import { consumeVerification } from "../data/otp";
-import { hasSessionCopy } from "../data/session";
+import { hasSessionCopy, sessionOwner } from "../data/session";
 import { AuthRequiredError, NetworkError, ServerError } from "../api/errors";
-import { ordersPort, pricingPort, sharedAuthPort } from "../data/index";
+import { orderAccountPort, ordersPort, pricingPort, sharedAuthPort } from "../data/index";
 import type { OrderError } from "../data/orders";
 import { now } from "./clock";
 import { clearDraft, isDraftLocked, loadDraft, saveDraft, type OrderDraft } from "./draft";
-import { forgetPhoneProof } from "./phone-proof";
+import { forgetPhoneProof, phoneProofFor } from "./phone-proof";
 import { rememberPlaced } from "./placed-here";
 import { quoteDesk } from "./quotes";
 import { buildOrderRequest, fingerprint } from "./request";
@@ -21,6 +21,8 @@ export type SubmitResult =
    * ended leaves it locked to its owner (GH-143), and nothing is sent while it is.
    */
   | { status: "signIn" }
+  /** The account could not be read before the first send: nothing was sent. */
+  | { status: "unavailable" }
   | { status: "incomplete" }
   /** Another tab changed the order since this tab showed it: nothing was sent, show what is saved. */
   | { status: "changed" };
@@ -97,6 +99,19 @@ export async function submitOrder(draft: OrderDraft): Promise<SubmitResult> {
     return { status: "lost" };
   }
 
+  // R202: a retry goes out as whoever sent the first attempt, or its refusal proves nothing. The API
+  // takes a dead session with a proof as a guest, never a 401, so the session is checked first.
+  const owner = pending?.owner === undefined ? sessionOwner() : pending.owner;
+  if (port.kind === "api" && owner && (pending || phoneProofFor(draft.sender.phone))) {
+    const signedIn = await orderAccountPort().stillSignedIn(owner);
+    if (signedIn === "unavailable") {
+      return pending ? { status: "lost", cause: pending.cause } : { status: "unavailable" };
+    }
+    if (!signedIn) return { status: "signIn" };
+  }
+  // A guest who signed in since: the order, if any, is the light account's.
+  const asGuest = port.kind === "api" && pending != null && owner === null && hasSessionCopy();
+
   const attempt = {
     ...stored,
     submitAttemptedAt: attemptedAt,
@@ -105,13 +120,14 @@ export async function submitOrder(draft: OrderDraft): Promise<SubmitResult> {
       // What was sent, not what this tab shows.
       fingerprint: pending?.fingerprint ?? print,
       ...(body === undefined ? {} : { body }),
+      owner,
     },
   };
   saveDraft(attempt);
 
   let result;
   try {
-    result = await port.createOrder(request, draft.idempotencyKey, body);
+    result = await port.createOrder(request, draft.idempotencyKey, body, asGuest);
   } catch (error) {
     if (error instanceof NetworkError) return { status: "lost" };
     if (error instanceof AuthRequiredError) return { status: "signIn" };
@@ -125,7 +141,8 @@ export async function submitOrder(draft: OrderDraft): Promise<SubmitResult> {
     consumeVerification({ channel: "sms", value: request.sender.phone });
     forgetPhoneProof();
     clearDraft();
-    if (port.kind === "api" && !hasSessionCopy()) await openGuestSession(result.code);
+    if (asGuest) rememberPlaced(result.code);
+    else if (port.kind === "api" && !hasSessionCopy()) await openGuestSession(result.code);
     return { status: "created", code: result.code };
   }
 
