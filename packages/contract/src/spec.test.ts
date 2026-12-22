@@ -3929,8 +3929,9 @@ describe("BOR1 BO-02 DR07: the dispatch map", () => {
   it("R305: the answer gives the delay after which a position is lost, so the screen marks it with no event", () => {
     const map = { at: position.at, lost_after_seconds: 300, drivers: [driver], rides: [] };
     expect(check("DispatchMap", map)).toEqual([]);
-    const { lost_after_seconds: _, ...without } = map;
-    expect(check("DispatchMap", without).length).toBeGreaterThan(0);
+    expect(check("DispatchMap", { ...map, lost_after_seconds: undefined }).length).toBeGreaterThan(
+      0,
+    );
   });
 
   it("D9: driver.position says who moved, never where", () => {
