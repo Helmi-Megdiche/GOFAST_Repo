@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { INVOICE, INVOICE_2, PHOTO, claimsApi } from "./claims-fixtures";
+import { INVOICE, INVOICE_2, NOW, PHOTO, claimsApi } from "./claims-fixtures";
 import { LOCALES, VIEWPORTS, checkPage, fakeApi, me } from "./helpers";
 
 // BO-12 R801-R804 T30 DR21 DR22 DR25 (A15 Réclamations, A16 Ticket), against a stateful fake /v1 (claims-fixtures.ts).
@@ -10,6 +10,7 @@ const PNG = Buffer.from(
 );
 
 async function signIn(page: Page, role: string, options?: Parameters<typeof claimsApi>[1]) {
+  await page.clock.setFixedTime(NOW);
   const api = claimsApi(role, options);
   const fake = await fakeApi(page, { me: me(role), handlers: [api.handler] });
   await page.route("**/v1/tickets/*/proofs/*/image", (route) =>
@@ -105,7 +106,7 @@ test("BO-12 R804: the queue has the tabs, priorities, answers due, filters and p
   await expect(row(page, "T-2044")).toContainText("Critique");
   await expect(row(page, "T-2044")).toContainText("Colis perdu, valeur 620,000 TND");
   await expect(row(page, "T-2044")).toContainText("Non attribué");
-  await expect(row(page, "T-2044")).toContainText(/Dans 2[45] min/);
+  await expect(row(page, "T-2044")).toContainText("Dans 25 min");
   await expect(row(page, "T-2041")).toContainText("En retard");
   await expect(row(page, "T-2041")).toContainText("Lina");
   await page.getByRole("button", { name: "Afficher plus" }).click();

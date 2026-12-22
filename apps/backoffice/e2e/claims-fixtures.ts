@@ -26,7 +26,12 @@ const staffRef = (id: string) => {
 };
 
 const HOUR = 3_600_000;
-const iso = (offsetMs: number) => new Date(Date.now() + offsetMs).toISOString();
+/**
+ * The time of these tests, for the answers and for the page: noon in Tunis. On the real clock, an answer due in 25 minutes reads "Demain" from
+ * 23:35 on, and the queue test failed every night.
+ */
+export const NOW = new Date("2026-12-22T11:00:00Z");
+const iso = (offsetMs: number) => new Date(NOW.getTime() + offsetMs).toISOString();
 
 const error = (status: number, code: string, reason?: string): Reply => ({
   status,
@@ -228,7 +233,7 @@ export function claimsApi(
     if (name === "mine") return open && t.assignee?.id === me();
     if (name === "due_soon")
       return (
-        open && t.answer_due_at !== null && Date.parse(t.answer_due_at) - Date.now() < 4 * HOUR
+        open && t.answer_due_at !== null && Date.parse(t.answer_due_at) - NOW.getTime() < 4 * HOUR
       );
     return open;
   };
