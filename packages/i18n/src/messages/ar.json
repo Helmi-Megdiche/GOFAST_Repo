@@ -3998,7 +3998,8 @@
         "ticketTemplate_create": "إنشاء نموذج رد",
         "ticketTemplate_update": "تعديل نموذج رد",
         "zone_create": "إنشاء منطقة",
-        "zone_update": "تعديل منطقة"
+        "zone_update": "تعديل منطقة",
+        "surchargeSwitched": "تفعيل زيادة أو إيقافها"
       },
       "entities": {
         "account": "حساب",
@@ -4014,7 +4015,8 @@
         "setting": "إعداد",
         "ticket": "شكوى",
         "ticketTemplate": "نموذج رد",
-        "zone": "منطقة"
+        "zone": "منطقة",
+        "surcharge": "زيادة"
       },
       "fields": {
         "name": "الاسم",
@@ -4059,7 +4061,18 @@
         "driver_alerts_window_hours": "فترة احتساب تنبيهات السائق (س)",
         "promise_express_hours": "مدة التوصيل السريع (س)",
         "promise_standard_days": "مدة التوصيل العادي (أيام)",
-        "credit_limit_millimes": "سقف الائتمان للعقد"
+        "credit_limit_millimes": "سقف الائتمان للعقد",
+        "rain_surcharge_millimes": "زيادة المطر",
+        "rain_ceiling_millimes": "سقف زيادة المطر",
+        "night_start_hour": "بداية الليل (س)",
+        "night_end_hour": "نهاية الليل (س)",
+        "night_surcharge_millimes": "زيادة الليل",
+        "night_ceiling_millimes": "سقف زيادة الليل",
+        "demand_surcharge_millimes": "زيادة الطلب المرتفع",
+        "demand_ceiling_millimes": "سقف زيادة الطلب المرتفع",
+        "rain": "المطر",
+        "night": "الليل",
+        "demand": "الطلب المرتفع"
       },
       "words": {
         "state_open": "مفتوحة",

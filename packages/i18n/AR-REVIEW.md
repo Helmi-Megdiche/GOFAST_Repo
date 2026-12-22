@@ -369,6 +369,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.actions.staff_signin_refused` | رفض الدخول إلى لوحة الإدارة | Connexion au back-office refusée | [ ] |
 | `backoffice.audit.actions.staff_totp_emergency_reset` | إعادة تعيين طارئة للتحقق الثنائي | Double authentification réinitialisée d'urgence | [ ] |
 | `backoffice.audit.actions.staff_totp_enrolled` | ضبط التحقق الثنائي | Double authentification configurée | [ ] |
+| `backoffice.audit.actions.surchargeSwitched` | تفعيل زيادة أو إيقافها | Majoration activée ou désactivée | [ ] |
 | `backoffice.audit.actions.team_member_invited` | دعوة عضو في الفريق | Membre d'équipe invité | [ ] |
 | `backoffice.audit.actions.team_member_removed` | حذف عضو من الفريق | Membre d'équipe retiré | [ ] |
 | `backoffice.audit.actions.team_role_set` | تغيير دور في الفريق | Rôle d'équipe modifié | [ ] |
@@ -413,6 +414,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.entities.priceList` | جدول أسعار | Grille de prix | [ ] |
 | `backoffice.audit.entities.refund` | استرجاع مبلغ | Remboursement | [ ] |
 | `backoffice.audit.entities.setting` | إعداد | Paramètre | [ ] |
+| `backoffice.audit.entities.surcharge` | زيادة | Majoration | [ ] |
 | `backoffice.audit.entities.ticket` | شكوى | Réclamation | [ ] |
 | `backoffice.audit.entities.ticketTemplate` | نموذج رد | Modèle de réponse | [ ] |
 | `backoffice.audit.entities.zone` | منطقة | Zone | [ ] |
@@ -501,14 +503,25 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.settings.cash_handover_cutoff_hour` | الساعة القصوى لتسليم النقد | Heure limite de remise des espèces | [ ] |
 | `backoffice.audit.settings.cash_warn_percent` | التنبيه قبل سقف النقد (%) | Alerte avant le plafond de caisse (%) | [ ] |
 | `backoffice.audit.settings.credit_limit_millimes` | سقف الائتمان للعقد | Plafond d'encours d'un contrat | [ ] |
+| `backoffice.audit.settings.demand` | الطلب المرتفع | Forte demande | [ ] |
+| `backoffice.audit.settings.demand_ceiling_millimes` | سقف زيادة الطلب المرتفع | Plafond de la majoration de forte demande | [ ] |
+| `backoffice.audit.settings.demand_surcharge_millimes` | زيادة الطلب المرتفع | Majoration de forte demande | [ ] |
 | `backoffice.audit.settings.driver_alerts_escalate_count` | عدد تنبيهات السائق قبل التصعيد | Alertes livreur avant transmission | [ ] |
 | `backoffice.audit.settings.driver_alerts_window_hours` | فترة احتساب تنبيهات السائق (س) | Période de comptage des alertes livreur (h) | [ ] |
 | `backoffice.audit.settings.driver_presence_seconds` | مدة حضور السائق (ث) | Présence du livreur (s) | [ ] |
 | `backoffice.audit.settings.mission_offer_seconds` | مهلة الرد على المهمة (ث) | Délai de réponse à une mission (s) | [ ] |
 | `backoffice.audit.settings.mission_refusals_alert` | عدد حالات الرفض قبل التنبيه | Refus avant alerte | [ ] |
+| `backoffice.audit.settings.night` | الليل | Nuit | [ ] |
+| `backoffice.audit.settings.night_ceiling_millimes` | سقف زيادة الليل | Plafond de la majoration de nuit | [ ] |
+| `backoffice.audit.settings.night_end_hour` | نهاية الليل (س) | Fin de la nuit (h) | [ ] |
+| `backoffice.audit.settings.night_start_hour` | بداية الليل (س) | Début de la nuit (h) | [ ] |
+| `backoffice.audit.settings.night_surcharge_millimes` | زيادة الليل | Majoration de nuit | [ ] |
 | `backoffice.audit.settings.promise_express_hours` | مدة التوصيل السريع (س) | Délai de livraison express (h) | [ ] |
 | `backoffice.audit.settings.promise_standard_days` | مدة التوصيل العادي (أيام) | Délai de livraison standard (jours) | [ ] |
 | `backoffice.audit.settings.proof_distance_alert_m` | مسافة التنبيه لإثبات التسليم (م) | Distance d'alerte de la preuve (m) | [ ] |
+| `backoffice.audit.settings.rain` | المطر | Pluie | [ ] |
+| `backoffice.audit.settings.rain_ceiling_millimes` | سقف زيادة المطر | Plafond de la majoration de pluie | [ ] |
+| `backoffice.audit.settings.rain_surcharge_millimes` | زيادة المطر | Majoration de pluie | [ ] |
 | `backoffice.audit.subtitle` | غير قابل للتعديل | Non modifiable | [ ] |
 | `backoffice.audit.system` | النظام | Système | [ ] |
 | `backoffice.audit.title` | سجل التدقيق | Journal d'audit | [ ] |

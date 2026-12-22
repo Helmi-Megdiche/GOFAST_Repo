@@ -232,6 +232,12 @@ test("R901: settings, claims and older actions show words and amounts, not codes
         entity: "order",
         details: { previous_total_millimes: 8000, total_millimes: 9500 },
       }),
+      entry(4, {
+        action: "surchargeSwitched",
+        entity: "surcharge",
+        entity_id: "rain",
+        details: { code: "rain", before: false, after: true },
+      }),
     ],
   });
   await expect(rows(page).nth(0)).toContainText("Plafond de caisse particuliers");
@@ -239,6 +245,8 @@ test("R901: settings, claims and older actions show words and amounts, not codes
   await expect(rows(page).nth(1)).toContainText("20 décembre 2026 à 10 h 00");
   await expect(rows(page).nth(2)).toContainText(/Total : 8,000\sTND/);
   await expect(rows(page).nth(2)).toContainText(/Total : 9,500\sTND/);
+  await expect(rows(page).nth(3)).toContainText("Majoration activée ou désactivée");
+  await expect(rows(page).nth(3)).toContainText("Pluie");
 });
 
 test("DR35: a chosen user outside the choices stays; a failed choices read keeps the list", async ({

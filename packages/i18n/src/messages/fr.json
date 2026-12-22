@@ -3998,7 +3998,8 @@
         "ticketTemplate_create": "Modèle de réponse créé",
         "ticketTemplate_update": "Modèle de réponse modifié",
         "zone_create": "Zone créée",
-        "zone_update": "Zone modifiée"
+        "zone_update": "Zone modifiée",
+        "surchargeSwitched": "Majoration activée ou désactivée"
       },
       "entities": {
         "account": "Compte",
@@ -4014,7 +4015,8 @@
         "setting": "Paramètre",
         "ticket": "Réclamation",
         "ticketTemplate": "Modèle de réponse",
-        "zone": "Zone"
+        "zone": "Zone",
+        "surcharge": "Majoration"
       },
       "fields": {
         "name": "Nom",
@@ -4059,7 +4061,18 @@
         "driver_alerts_window_hours": "Période de comptage des alertes livreur (h)",
         "promise_express_hours": "Délai de livraison express (h)",
         "promise_standard_days": "Délai de livraison standard (jours)",
-        "credit_limit_millimes": "Plafond d'encours d'un contrat"
+        "credit_limit_millimes": "Plafond d'encours d'un contrat",
+        "rain_surcharge_millimes": "Majoration de pluie",
+        "rain_ceiling_millimes": "Plafond de la majoration de pluie",
+        "night_start_hour": "Début de la nuit (h)",
+        "night_end_hour": "Fin de la nuit (h)",
+        "night_surcharge_millimes": "Majoration de nuit",
+        "night_ceiling_millimes": "Plafond de la majoration de nuit",
+        "demand_surcharge_millimes": "Majoration de forte demande",
+        "demand_ceiling_millimes": "Plafond de la majoration de forte demande",
+        "rain": "Pluie",
+        "night": "Nuit",
+        "demand": "Forte demande"
       },
       "words": {
         "state_open": "Ouverte",

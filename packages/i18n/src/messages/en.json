@@ -3998,7 +3998,8 @@
         "ticketTemplate_create": "Reply template created",
         "ticketTemplate_update": "Reply template changed",
         "zone_create": "Zone created",
-        "zone_update": "Zone changed"
+        "zone_update": "Zone changed",
+        "surchargeSwitched": "Surcharge switched on or off"
       },
       "entities": {
         "account": "Account",
@@ -4014,7 +4015,8 @@
         "setting": "Setting",
         "ticket": "Claim",
         "ticketTemplate": "Reply template",
-        "zone": "Zone"
+        "zone": "Zone",
+        "surcharge": "Surcharge"
       },
       "fields": {
         "name": "Name",
@@ -4059,7 +4061,18 @@
         "driver_alerts_window_hours": "Driver alerts counting period (h)",
         "promise_express_hours": "Express delivery time (h)",
         "promise_standard_days": "Standard delivery time (days)",
-        "credit_limit_millimes": "Credit limit of a contract"
+        "credit_limit_millimes": "Credit limit of a contract",
+        "rain_surcharge_millimes": "Rain surcharge",
+        "rain_ceiling_millimes": "Rain surcharge ceiling",
+        "night_start_hour": "Start of the night (h)",
+        "night_end_hour": "End of the night (h)",
+        "night_surcharge_millimes": "Night surcharge",
+        "night_ceiling_millimes": "Night surcharge ceiling",
+        "demand_surcharge_millimes": "High-demand surcharge",
+        "demand_ceiling_millimes": "High-demand surcharge ceiling",
+        "rain": "Rain",
+        "night": "Night",
+        "demand": "High demand"
       },
       "words": {
         "state_open": "Open",
