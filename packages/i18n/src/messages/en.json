@@ -174,6 +174,22 @@
       "proLabels": {
         "title": "Labels | GOFAST",
         "description": "Print the labels of your parcels awaiting pickup."
+      },
+      "proImport": {
+        "title": "Import orders | GOFAST",
+        "description": "Import your orders from a CSV or Excel file."
+      },
+      "proCod": {
+        "title": "Cash on delivery | GOFAST",
+        "description": "Your payouts, parcel by parcel."
+      },
+      "proPayout": {
+        "title": "Payout statement | GOFAST",
+        "description": "The detail of one payout, parcel by parcel."
+      },
+      "proStatements": {
+        "title": "Statements | GOFAST",
+        "description": "Your outstanding balance and monthly statements."
       }
     },
     "cityPage": {
@@ -1089,7 +1105,9 @@
         "freightPayerNotAccepted": "Accept the pay-on-delivery terms to confirm.",
         "accountClosed": "This account is closed. Sign in or create an account to order.",
         "orderInvalid": "Some details are not accepted. Check the order.",
-        "accountNotAllowed": "This account cannot place orders."
+        "accountNotAllowed": "This account cannot place orders.",
+        "invoiceOverdue": "One of your company's invoices is overdue, so payment on account is suspended. Pay it or choose another payment method.",
+        "creditLimitExceeded": "This order would take your company over its authorised balance. Choose another payment method."
       },
       "serviceLines": {
         "express": "{service}, in under 1 hour",
@@ -2873,7 +2891,8 @@
         "all": "All",
         "unpaid": "Unpaid",
         "paid": "Paid",
-        "credit": "Credit notes"
+        "credit": "Credit notes",
+        "draft": "Drafts"
       },
       "numberLabel": "Invoice number",
       "numberHint": "Exact number, in the format FAC-YYYY-NNNNNNN.",
@@ -2966,7 +2985,9 @@
           "reference": "TTN identifier",
           "acceptedOn": "Accepted on"
         },
-        "buyerName": "Name"
+        "buyerName": "Name",
+        "period": "Billed month",
+        "dueOn": "Due date"
       },
       "creditNotes": {
         "title": "Credit notes",
@@ -3020,6 +3041,72 @@
       "pdf": {
         "label": "PDF",
         "of": "PDF {number}"
+      },
+      "drafts": {
+        "caption": "Monthly invoice drafts",
+        "loading": "Loading the drafts…",
+        "error": "The drafts could not be loaded.",
+        "empty": "No draft to issue.",
+        "columns": {
+          "merchant": "Merchant",
+          "month": "Month",
+          "orders": "Orders",
+          "total": "Total incl. tax",
+          "state": "Status"
+        },
+        "status": {
+          "running": "Month in progress",
+          "toIssue": "To be issued",
+          "issued": "Issued"
+        },
+        "openOf": "Open the draft of {name}, {month}",
+        "back": "Drafts",
+        "detailLoading": "Loading the draft…",
+        "detailError": "The draft could not be loaded.",
+        "notFoundTitle": "Draft not found",
+        "notFoundText": "This draft does not exist, or you cannot see it.",
+        "summary": "Draft",
+        "orderCount": "Number of orders",
+        "updatedAt": "Last update",
+        "notOver": "The invoice can be issued once the month is over (Tunis time).",
+        "issuedNote": "This draft has been issued. <link>See the invoice</link>",
+        "issue": "Issue the invoice",
+        "issueText": "Invoice of <name></name>, <month></month>: <amount></amount>.",
+        "action": "Issue the monthly invoices",
+        "actionCount": "Issue the monthly invoices ({count})",
+        "title": "Issue the monthly invoices",
+        "listLoading": "Loading the list…",
+        "listError": "Could not load the list.",
+        "nothing": "No invoice to issue.",
+        "list": "Invoices to issue",
+        "total": "Total",
+        "warning": "An issued invoice can no longer be changed: it is corrected with a credit note.",
+        "missingBoth": "VAT and stamp not given: [TVA], [TIMBRE].",
+        "missingVat": "VAT not given: [TVA].",
+        "missingStamp": "Stamp not given: [TIMBRE].",
+        "cancel": "Cancel",
+        "close": "Close",
+        "confirm": "Issue",
+        "sending": "Sending…",
+        "progress": "Issuing: <n>{done}</n> of <n>{of}</n>",
+        "issued": "Issued: <n>{count}</n>",
+        "skipped": "Already issued: <n>{count}</n>",
+        "failed": "Failed: <n>{count}</n>",
+        "retry": "Retry the failed ones",
+        "errors": {
+          "alreadyIssued": "This invoice has already been issued.",
+          "periodOpen": "The month is not over yet.",
+          "noContract": "This merchant never had an approved contract.",
+          "noBuyer": "This merchant has no member to bill.",
+          "busy": "The service is busy. Try again in a moment.",
+          "keyReused": "This request was already sent with other content. Reload the page.",
+          "forbidden": "Your role is not allowed to do this.",
+          "notFound": "This draft was not found. Reload the page.",
+          "stale": "The state changed in the meantime. Reload the page.",
+          "invalid": "The information sent is not valid.",
+          "unavailable": "The service does not answer. Try again.",
+          "changed": "The draft has changed since it was shown. Check it before you issue it."
+        }
       }
     },
     "payments": {
@@ -3973,6 +4060,36 @@
       "title": "Labels",
       "recipient": "Recipient",
       "parcel": "Parcel {index} / {total}"
+    },
+    "codPayout": {
+      "title": "Payout statement",
+      "payoutOn": "Payout of",
+      "week": "Week",
+      "period": "{from} to {to}",
+      "issuer": "Issued by",
+      "merchant": "Merchant",
+      "columns": {
+        "parcel": "Parcel",
+        "delivered": "Delivered on",
+        "cod": "COD collected",
+        "fee": "Fee",
+        "net": "Net"
+      },
+      "overdue": "Overdue invoice",
+      "dueOn": "Due date",
+      "totals": {
+        "collected": "COD collected",
+        "fees": "Fees",
+        "deducted": "Overdue invoices deducted",
+        "net": "Net paid out"
+      },
+      "statusLabel": "Status",
+      "status": {
+        "prepared": "To be transferred",
+        "transferred": "Transferred on {date}",
+        "offset": "Offset by overdue invoices"
+      },
+      "reference": "Transfer reference"
     }
   },
   "pickupPoints": {
@@ -4099,5 +4216,279 @@
       "barcode": "Barcode {code}",
       "none": "Select an order to see its label."
     }
+  },
+  "merchantHome": {
+    "importAction": "Import",
+    "newOrder": "New order",
+    "loading": "Loading your figures…",
+    "failedAlert": "{count, plural, one {# parcel needs a decision.} other {# parcels need a decision.}}",
+    "failedDetail": "Failed deliveries: a new attempt or a return.",
+    "inProgress": "Parcels in progress",
+    "toCollect": "{count, plural, one {# to collect today} other {# to collect today}}",
+    "rate": "Delivery rate",
+    "rateNone": "No delivery yet",
+    "rateDetail": "Last 30 days",
+    "codToCome": "COD to come",
+    "balance": "Outstanding balance",
+    "balanceLimit": "Limit <amount></amount>",
+    "balanceNoContract": "No account contract",
+    "chartTitle": "Deliveries per day",
+    "chartSpan": "Last 14 days",
+    "chartDay": "Day",
+    "chartCount": "Parcels delivered",
+    "reasonsTitle": "Why returns?",
+    "reasonsNone": "No return reason in the last 30 days.",
+    "error": {
+      "figures": "Your figures could not be loaded.",
+      "balance": "The outstanding balance could not be loaded.",
+      "retry": "Try again"
+    },
+    "percent": "{percent}%"
+  },
+  "merchantImport": {
+    "title": "Import orders",
+    "reviewTitle": "Check your import",
+    "doneTitle": "Import finished",
+    "loading": "Preparing the form…",
+    "loadError": "The form could not be prepared.",
+    "retry": "Try again",
+    "drop": "Drop your file here",
+    "dropHint": "CSV or Excel (.xlsx), 10 MB at most",
+    "choose": "Choose a file",
+    "remove": "Remove the file",
+    "pickupTitle": "Pickup point",
+    "pickupFrom": "All parcels leave from",
+    "otherAddress": "Another address",
+    "address": "Pickup address",
+    "landmark": "Landmark (optional)",
+    "delegation": "Pickup délégation",
+    "shipmentTitle": "Shipment",
+    "service": "Service",
+    "parcelType": "Parcel type",
+    "payment": "Payment",
+    "payAccount": "On account",
+    "payCash": "Cash at pickup",
+    "slot": "Pickup day and window",
+    "slotPlaceholder": "Choose a window",
+    "accountBlocked": {
+      "contractRequired": "Payment on account needs an approved contract.",
+      "invoiceOverdue": "An invoice is overdue: payment on account is suspended.",
+      "creditLimitReached": "The authorised balance is used up."
+    },
+    "verify": "Check the file",
+    "verifying": "Checking…",
+    "columnsTitle": "Your file must contain",
+    "columnsNote": "The first line names the columns. One line per parcel.",
+    "columnsList": {
+      "recipient": "Recipient <c>nom</c> and <c>telephone</c>",
+      "address": "<c>adresse</c> and <c>ville</c> (the délégation)",
+      "content": "<c>contenu</c> and <c>poids_kg</c>",
+      "cod": "<c>cod_tnd</c>, cash to collect in dinars (optional)",
+      "extra": "<c>repere</c> and <c>instructions</c> (optional)"
+    },
+    "template": "Excel template",
+    "templateNote": "Delete the example line before sending.",
+    "errors": {
+      "fileRequired": "Choose a file.",
+      "fileInvalidType": "This file is neither a CSV nor an Excel .xlsx file.",
+      "fileTooLarge": "The file is larger than 10 MB.",
+      "fileTooManyLines": "The file has too many lines (maximum {max}).",
+      "fileTooManyLinesUnknown": "The file has too many lines.",
+      "fileEmpty": "The file has no parcel line.",
+      "fileUnreadable": "The file cannot be read. Save it as .xlsx or UTF-8 CSV.",
+      "columnMissing": "The column <c></c> is missing from the first line.",
+      "outOfZone": "The pickup délégation is not served.",
+      "slotInvalid": "The chosen window is no longer valid. Choose another one.",
+      "contractRequired": "Payment on account needs an approved contract.",
+      "invoiceOverdue": "An invoice is overdue: payment on account is suspended.",
+      "phoneNotVerified": "Your account phone must be verified by SMS before importing.",
+      "quoteChanged": "The price has changed. Here is a new check: nothing was created.",
+      "fields": "Some information was not accepted. Check the form.",
+      "tooMany": "Too many imports in a short time. Try again later.",
+      "keyReused": "This send could not be matched with an earlier one. Check the file again.",
+      "forbidden": "You are not allowed to import orders.",
+      "checkFailed": "The check did not finish. Nothing was created: try again.",
+      "lost": "We did not get the answer. Try again: the same send is taken up and nothing is created twice."
+    },
+    "needFile": "Choose a file.",
+    "needAddress": "Enter the pickup address.",
+    "needDelegation": "Choose the délégation.",
+    "needSlot": "Choose a window.",
+    "ready": "Lines ready",
+    "toFix": "To fix",
+    "toFixDetail": "Fix the file, then import it",
+    "total": "Estimated total price",
+    "totalDetail": "At today's rates",
+    "refusedTitle": "{count, plural, one {# line to fix} other {# lines to fix}}",
+    "noneRefused": "Every line is ready.",
+    "downloadErrors": "Download the errors",
+    "changeFile": "Change file",
+    "create": "{count, plural, =0 {No order to create} one {Create the valid order} other {Create the # valid orders}}",
+    "creating": "Creating…",
+    "resend": "Try again",
+    "statusChecked": "File checked: {ready, plural, one {# line ready} other {# lines ready}}, {refused, plural, one {# to fix} other {# to fix}}.",
+    "statusDone": "{count, plural, one {# order created.} other {# orders created.}}",
+    "createdTitle": "Orders created",
+    "noneCreated": "No order was created.",
+    "another": "Import another file",
+    "goHome": "Back to home",
+    "columns": {
+      "line": "Line",
+      "recipient": "Recipient",
+      "city": "City",
+      "problem": "Problem",
+      "tracking": "Tracking",
+      "price": "Price",
+      "column": "Column",
+      "error": "Error"
+    },
+    "lineError": "{column}: {reason}",
+    "field": {
+      "name": "Name",
+      "phone": "Phone",
+      "address": "Address",
+      "city": "City",
+      "content": "Content",
+      "weight_kg": "Weight",
+      "cod_tnd": "COD amount",
+      "landmark": "Landmark",
+      "instructions": "Instructions",
+      "order": "Order",
+      "unknown": "Line"
+    },
+    "reason": {
+      "required": "missing value",
+      "invalid": "invalid value",
+      "tooLong": "text too long (300 characters at most)",
+      "notNumber": "not a number (3 decimals at most)",
+      "tooHeavy": "above the maximum weight",
+      "outOfZone": "délégation not served or unknown",
+      "codAboveCeiling": "above the allowed ceiling",
+      "priceUnavailable": "no price for this service and délégation",
+      "creditLimitExceeded": "goes over the authorised balance",
+      "invoiceOverdue": "overdue invoice: payment on account suspended",
+      "contractRequired": "approved contract needed",
+      "slotInvalid": "pickup slot no longer valid",
+      "phoneNotVerified": "account phone not verified",
+      "quoteChanged": "price changed, check it again",
+      "unknown": "line refused"
+    },
+    "required": "(required)"
+  },
+  "merchantCod": {
+    "title": "Your money, parcel by parcel",
+    "subtitle": "Paid out every Tuesday, by transfer",
+    "export": "Export",
+    "exporting": "Preparing…",
+    "exportError": "The export failed. Try again.",
+    "toReceive": "To receive",
+    "week": "Collected this week",
+    "transferring": "Transfers being prepared",
+    "withDrivers": "Still with the drivers",
+    "listTitle": "Payouts",
+    "empty": "No payout yet.",
+    "loading": "Loading…",
+    "errorFigures": "Your amounts could not be loaded.",
+    "errorList": "The payouts could not be loaded.",
+    "retry": "Try again",
+    "more": "Load more",
+    "moreError": "The next page could not be loaded.",
+    "columns": {
+      "week": "Week",
+      "parcels": "Parcels",
+      "collected": "Collected",
+      "fees": "Fees",
+      "deducted": "Deducted",
+      "net": "Net paid",
+      "status": "Status",
+      "action": "Action",
+      "payoutOn": "Payout date",
+      "from": "From",
+      "to": "To",
+      "transferredOn": "Transferred on",
+      "reference": "Transfer reference"
+    },
+    "weekRange": "<from></from> to <to></to>",
+    "status": {
+      "prepared": "Being prepared",
+      "transferred": "Transferred",
+      "offset": "Offset (overdue invoice)"
+    },
+    "transferredOn": "Transferred on <date></date>",
+    "statement": "Statement",
+    "statementOf": "Statement of the payout of {date}",
+    "due": {
+      "planned": "Transfer due on Tuesday <date></date>",
+      "moving": "Transfer being prepared",
+      "both": "<amount></amount> of it is being transferred, the rest is due on Tuesday <date></date>"
+    }
+  },
+  "merchantPayout": {
+    "back": "Cash on delivery",
+    "title": "Statement from <from></from> to <to></to>",
+    "titlePlain": "Statement",
+    "pdf": "Download as PDF",
+    "loading": "Loading the statement…",
+    "error": "The statement could not be loaded.",
+    "retry": "Try again",
+    "notFound": {
+      "title": "Statement not found",
+      "text": "This payout does not exist or is not your company's."
+    },
+    "parcelsTitle": "Parcels of the statement",
+    "columns": {
+      "parcel": "Parcel",
+      "recipient": "Recipient",
+      "collected": "COD collected",
+      "fee": "Fee",
+      "net": "Net"
+    },
+    "erased": "Data erased",
+    "asked": "Asked: <amount></amount>",
+    "deductionsTitle": "Overdue invoices deducted",
+    "deduction": "Invoice <num></num>, due on <date></date>",
+    "summary": {
+      "title": "Summary",
+      "parcels": "Parcels delivered",
+      "collected": "COD collected",
+      "fees": "Fees",
+      "deducted": "Overdue invoices",
+      "net": "Net to receive"
+    },
+    "deliveredOn": "Delivered on <date></date>"
+  },
+  "merchantStatements": {
+    "title": "Statements",
+    "balanceTitle": "Outstanding balance",
+    "loading": "Loading…",
+    "errorBalance": "The outstanding balance could not be loaded.",
+    "errorList": "The statements could not be loaded.",
+    "retry": "Try again",
+    "used": "Used",
+    "limit": "Limit",
+    "available": "Available",
+    "openOrders": "Open orders",
+    "unbilled": "Not yet invoiced",
+    "invoicedDue": "Invoices to pay",
+    "progress": "Share of the limit used",
+    "percent": "{percent}% of the limit used",
+    "blocked": {
+      "contractRequired": "No approved contract: payment on account is not available.",
+      "invoiceOverdue": "An invoice is overdue: payment on account is suspended until it is paid.",
+      "creditLimitReached": "The authorised balance is used up: payment on account resumes when the balance goes down."
+    },
+    "listTitle": "Monthly statements",
+    "empty": "No monthly statement yet.",
+    "columns": {
+      "month": "Month",
+      "number": "Number",
+      "total": "Total",
+      "due": "Still due",
+      "dueOn": "Due date",
+      "status": "Status",
+      "pdf": "PDF"
+    },
+    "download": "PDF",
+    "downloadOf": "Download statement {number} as PDF"
   }
 }

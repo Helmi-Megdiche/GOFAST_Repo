@@ -201,7 +201,12 @@ describe("T28 PRO-04 FIN-08 R707: the weekly payout and its statement", () => {
     delete summary.lines;
     delete summary.deductions;
     expect(list.json()).toEqual({ items: [summary], next_cursor: null });
-    expect((await get(`/v1/cod-payouts/${payout.id}`, mine.cookie)).json()).toEqual(payout);
+    // MER7 P05: the merchant reads its recipients' names too; the staff's answer (above) has none.
+    const own = (await get(`/v1/cod-payouts/${payout.id}`, mine.cookie)).json();
+    expect(own).toEqual({
+      ...payout,
+      lines: payout.lines.map((l: any) => ({ ...l, recipient_name: "Destinataire" })),
+    });
 
     const theirs = await merchantOf(other);
     expect(codes(await get(`/v1/cod-payouts/${payout.id}`, theirs.cookie)).slice(0, 2)).toEqual([

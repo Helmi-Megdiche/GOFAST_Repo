@@ -45,12 +45,13 @@ export type PaymentRow = {
 
 export type CreditNoteRow = { number: string; issued_at: string; total_millimes: number };
 
-const code = (text: string): Value => ({ text, ltr: true });
-const money = (millimes: number, lang: Locale): Value => code(formatMillimes(millimes, lang));
+export const code = (text: string): Value => ({ text, ltr: true });
+export const money = (millimes: number, lang: Locale): Value =>
+  code(formatMillimes(millimes, lang));
 /** Noon keeps a calendar day the same day in Africa/Tunis. */
-const noon = (day: string): Date => new Date(`${day}T12:00:00Z`);
+export const noon = (day: string): Date => new Date(`${day}T12:00:00Z`);
 
-const seller = (lang: Locale): Party => {
+export const seller = (lang: Locale): Party => {
   const c = catalogs[lang];
   return {
     label: c.apiPdf.seller,

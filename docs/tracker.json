@@ -141,9 +141,9 @@
    "note": "Contracts (MER1, screens MER9), team with roles and its screen (MER6)"
   },
   "PRO-02": {
-   "state": "partial",
+   "state": "done",
    "name": "CSV or Excel import with error report",
-   "note": "API merged (MER5); screens are MER7"
+   "note": "API (MER5) and screens P02, P03 (MER7). Fixing a line on the page is not built: the merchant corrects the file and sends it again"
   },
   "PRO-03": {
    "state": "partial",
@@ -151,14 +151,14 @@
    "note": "API and screen in MER6; choosing a point in the order form is not built"
   },
   "PRO-04": {
-   "state": "partial",
+   "state": "done",
    "name": "COD: collected, fees, payouts, statement",
-   "note": "API merged (MER4); merchant screen is MER7"
+   "note": "API (MER4) and screens P04 with CSV and PDF statement (MER7). COD fees are 0 until GOFAST names one"
   },
   "PRO-05": {
-   "state": "partial",
+   "state": "done",
    "name": "Monthly statements and credit limit",
-   "note": "Monthly invoice (MER2) and credit stop (MER3) merged on the API; merchant screens are MER7"
+   "note": "Monthly invoice (MER2), credit stop (MER3), balance and monthly statement PDF screens (MER7)"
   },
   "PRO-06": {
    "state": "done",
@@ -275,9 +275,8 @@
    "name": "Automatic invoice at the end of an order"
   },
   "FIN-02": {
-   "state": "partial",
-   "name": "Monthly grouped invoice for merchants",
-   "note": "API merged (MER2); the back-office screen to issue the monthly invoices is not built"
+   "state": "done",
+   "name": "Monthly grouped invoice for merchants"
   },
   "FIN-03": {
    "state": "partial",
@@ -761,8 +760,11 @@
    "id": "MER7",
    "group": "merchants",
    "title": "Merchant space screens",
-   "state": "todo",
-   "prs": []
+   "state": "done",
+   "prs": [
+    389,
+    396
+   ]
   },
   {
    "id": "MER8",
@@ -847,8 +849,10 @@
    "id": "ADM9",
    "group": "admin",
    "title": "Back office: issue the monthly merchant invoices",
-   "state": "todo",
-   "prs": []
+   "state": "done",
+   "prs": [
+    394
+   ]
   },
   {
    "id": "SEO2",

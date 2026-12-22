@@ -1,13 +1,14 @@
 import { useTranslations } from "next-intl";
+import { Button, Icon } from "@fastgo/ui";
 import { RequireSession } from "@/components/account/require-session";
+import { HomeView } from "@/components/pro/home-view";
+import { Link } from "@/i18n/navigation";
 import { localizedMetadata, resolveLocale, type PageParams } from "@/lib/page";
 
 export const generateMetadata = ({ params }: PageParams) =>
   localizedMetadata(params, "/pro", "pro", { noindex: true });
 
-const SLOTS = ["inProgress", "lastDeliveries", "cod", "chart"] as const;
-
-/** P01 skeleton (PRO-01): the h1 and the named slots that the merchant parts fill. */
+/** P01 (PRO-01, MER7): the home of the merchant space. */
 export default async function ProPage({ params }: PageParams) {
   await resolveLocale(params);
   return <ProHome />;
@@ -15,13 +16,24 @@ export default async function ProPage({ params }: PageParams) {
 
 function ProHome() {
   const t = useTranslations("account.pro");
+  const h = useTranslations("merchantHome");
   return (
     <>
-      <h1 className="text-d2">{t("title")}</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-d2">{t("title")}</h1>
+        <div className="flex flex-wrap gap-3">
+          <Button as={Link} href="/pro/import" variant="secondary">
+            <Icon name="ul" />
+            {h("importAction")}
+          </Button>
+          <Button as={Link} href="/commander">
+            <Icon name="plus" />
+            {h("newOrder")}
+          </Button>
+        </div>
+      </div>
       <RequireSession kind="merchant">
-        {SLOTS.map((slot) => (
-          <section key={slot} aria-label={t(`slots.${slot}`)} data-slot={slot} />
-        ))}
+        <HomeView />
       </RequireSession>
     </>
   );

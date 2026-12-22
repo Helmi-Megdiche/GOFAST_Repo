@@ -162,6 +162,8 @@ const COD_PAYOUTS = new Set([
   "listCodPayouts",
   "createCodPayout",
   "getCodPayout",
+  "getCodPayoutPdf", // MER7: the same read, printed
+  "getMerchantDashboard", // MER7: `gestion.merchant_dashboard` (0079) reads the company from the session and refuses any other role
   "transferCodPayout",
   "getCodBalance",
 ]);

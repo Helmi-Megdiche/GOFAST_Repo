@@ -22,7 +22,7 @@ post:
     `accepted_total_millimes` `quoteChanged` (RV-05: sent with the real send, it is not the `total_millimes` of the lines that pass;
     nothing is created, the merchant runs the dry run again).
     After a call that created orders and never answered (R202), the same key never gets one of these 422: the answer is the 201 report,
-    with the orders that exist as `created` and every other line `refused` with the reason on `order` (for example `slotInvalid`,
+    with the orders that exist as `created`; the lines that the refusal stops are `refused` with its reason on `order` (`slotInvalid`,
     `quoteChanged`). So a 422 always means that no order of this file exists under this key.
     429 TOO_MANY_ATTEMPTS when the merchant user sent too many imports (dry runs included) in the window, with `Retry-After`
     (a technical cap, provisional: 30 per hour per user); counted before the lines of the file are read.

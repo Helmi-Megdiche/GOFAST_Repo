@@ -21,7 +21,7 @@ export interface InvoiceDocumentsPort {
   ): Promise<(CreditNoteRow & { invoice_id: string }) | null>;
 }
 
-const file = async (model: DocumentModel): Promise<PdfFile> => ({
+export const pdfFile = async (model: DocumentModel): Promise<PdfFile> => ({
   fileName: model.fileName,
   pdf: await render(model),
 });
@@ -37,7 +37,7 @@ export class InvoiceDocumentsService {
   }
 
   async invoice(actor: Actor, id: string, lang: Lang): Promise<PdfFile> {
-    return file(invoiceModel(await this.detail(actor, id), lang));
+    return pdfFile(invoiceModel(await this.detail(actor, id), lang));
   }
 
   async receipt(actor: Actor, id: string, lang: Lang): Promise<PdfFile> {
@@ -45,12 +45,12 @@ export class InvoiceDocumentsService {
     const payments = await this.d.port.payments(actor, id);
     if (!payments.some((p) => p.canceled_at === null))
       throw new ApiError("STATE_CONFLICT", [{ name: "status", reason: "noPayment" }]);
-    return file(receiptModel(invoice, payments, lang));
+    return pdfFile(receiptModel(invoice, payments, lang));
   }
 
   async creditNote(actor: Actor, id: string, lang: Lang): Promise<PdfFile> {
     const note = await this.d.port.issuedCreditNote(actor, id);
     if (!note) throw new ApiError("NOT_FOUND");
-    return file(creditNoteModel(note, await this.detail(actor, note.invoice_id), lang));
+    return pdfFile(creditNoteModel(note, await this.detail(actor, note.invoice_id), lang));
   }
 }

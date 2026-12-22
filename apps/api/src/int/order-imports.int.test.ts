@@ -268,6 +268,69 @@ describe("T08 PRO-02: the good lines pass and every bad line is explained", () =
     expect(await ordersOf(m)).toHaveLength(2);
   });
 
+  /** A first send that wrote its first order and died on the second: the merchant got a 500. */
+  async function lostSend(m: Awaited<ReturnType<typeof merchant>>, key: string, fields = {}) {
+    await q(
+      `create function public.boom() returns trigger language plpgsql as $$ begin
+         if exists (select 1 from core.orders where owner_company_id = new.owner_company_id) then raise exception 'boom'; end if;
+         return new; end $$`,
+    );
+    await q(
+      "create trigger boom before insert on core.orders for each row execute function public.boom()",
+    );
+    const failed = await send(m, csvOf(GOOD, GOOD_COD), fields, { key });
+    await q("drop trigger boom on core.orders");
+    await q("drop function public.boom()");
+    expect(failed.statusCode).toBe(500);
+    const written = await ordersOf(m);
+    expect(written).toHaveLength(1);
+    return written[0];
+  }
+
+  it("R202 RV-39: a retry that the file rules would refuse now still names the orders the first send created", async () => {
+    const m = await merchant();
+    const key = randomUUID();
+    const kept = await lostSend(m, key);
+    await q("update core.accounts set phone_verified_at = null where id = $1", [m.id]);
+    const retried = await send(m, csvOf(GOOD, GOOD_COD), {}, { key });
+    expect(retried.statusCode, JSON.stringify(retried.json())).toBe(201);
+    const lines = retried.json().lines;
+    expect(lines.find((l: any) => l.order_id === kept.id)).toMatchObject({ status: "created" });
+    expect(lines.filter((l: any) => l.status === "refused").map((l: any) => l.errors)).toEqual([
+      [{ name: "order", reason: "phoneNotVerified" }],
+    ]);
+    expect(await ordersOf(m)).toHaveLength(1);
+    // Nothing written under another key: the same state is a refusal of the whole file.
+    const other = await send(m, csvOf(GOOD, GOOD_COD), {});
+    expect(problem(other)).toEqual([422, ["account:phoneNotVerified"]]);
+  });
+
+  it("R202 RV-05: a retry whose total changed creates nothing more and reports the orders that exist", async () => {
+    // The standard price without packaging moves for everyone, and moves back at the end.
+    const raise = (by: number) =>
+      q(
+        `insert into core.prices (service_code, with_packaging, millimes, zone_id, valid_from)
+         select service_code, with_packaging, millimes + $1, zone_id, clock_timestamp() from core.prices
+         where service_code = 'standard' and zone_id is null and not with_packaging and valid_from <= now()
+         order by valid_from desc limit 1`,
+        [by],
+      );
+    const m = await merchant();
+    const key = randomUUID();
+    const total = (await send(m, csvOf(GOOD, GOOD_COD), { dry_run: "true" })).json().total_millimes;
+    const fields = { accepted_total_millimes: String(total) };
+    await lostSend(m, key, fields);
+    await raise(500);
+    const retried = await send(m, csvOf(GOOD, GOOD_COD), fields, { key });
+    await raise(-500);
+    expect(retried.statusCode, JSON.stringify(retried.json())).toBe(201);
+    expect(retried.json()).toMatchObject({ valid_count: 1, refused_count: 1 });
+    expect(retried.json().lines.flatMap((l: any) => l.errors)).toEqual([
+      { name: "order", reason: "quoteChanged" },
+    ]);
+    expect(await ordersOf(m)).toHaveLength(1);
+  });
+
   it("T08 P03: a dry run checks and prices every line and creates nothing; its total is what the real send must accept", async () => {
     const m = await merchant();
     const dry = await send(m, file, { dry_run: "true", accepted_total_millimes: "1" });

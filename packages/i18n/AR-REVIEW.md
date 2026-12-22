@@ -125,6 +125,28 @@ native-speaker review before release (CLAUDE.md).
 | `apiErrors.tooHeavy` | أحد الطرود يتجاوز الوزن الأقصى. | Un colis dépasse le poids maximal. | [ ] |
 | `apiErrors.tooManyParcels` | عدد الطرود كبير جدًا لطلب واحد. | Il y a trop de colis pour une seule commande. | [ ] |
 | `apiPdf.buyer` | الحريف | Client | [ ] |
+| `apiPdf.codPayout.columns.cod` | المبلغ المحصّل | COD collecté | [ ] |
+| `apiPdf.codPayout.columns.delivered` | تاريخ التسليم | Livré le | [ ] |
+| `apiPdf.codPayout.columns.fee` | الرسوم | Frais | [ ] |
+| `apiPdf.codPayout.columns.net` | الصافي | Net | [ ] |
+| `apiPdf.codPayout.columns.parcel` | الطرد | Colis | [ ] |
+| `apiPdf.codPayout.dueOn` | تاريخ الاستحقاق | Échéance | [ ] |
+| `apiPdf.codPayout.issuer` | صادر عن | Émis par | [ ] |
+| `apiPdf.codPayout.merchant` | التاجر | Commerçant | [ ] |
+| `apiPdf.codPayout.overdue` | فاتورة متأخرة | Facture en retard | [ ] |
+| `apiPdf.codPayout.payoutOn` | تحويل يوم | Reversement du | [ ] |
+| `apiPdf.codPayout.period` | من {from} إلى {to} | du {from} au {to} | [ ] |
+| `apiPdf.codPayout.reference` | مرجع التحويل | Référence du virement | [ ] |
+| `apiPdf.codPayout.status.offset` | تمت المقاصة بفواتير متأخرة | Compensé, factures en retard | [ ] |
+| `apiPdf.codPayout.status.prepared` | في انتظار التحويل | À virer | [ ] |
+| `apiPdf.codPayout.status.transferred` | تم التحويل في {date} | Viré le {date} | [ ] |
+| `apiPdf.codPayout.statusLabel` | الحالة | Statut | [ ] |
+| `apiPdf.codPayout.title` | كشف التحويل | Relevé de reversement | [ ] |
+| `apiPdf.codPayout.totals.collected` | المبلغ المحصّل | COD collecté | [ ] |
+| `apiPdf.codPayout.totals.deducted` | فواتير متأخرة مخصومة | Factures en retard déduites | [ ] |
+| `apiPdf.codPayout.totals.fees` | الرسوم | Frais | [ ] |
+| `apiPdf.codPayout.totals.net` | الصافي المحوّل | Net reversé | [ ] |
+| `apiPdf.codPayout.week` | الأسبوع | Semaine | [ ] |
 | `apiPdf.columns.amount` | المبلغ | Montant | [ ] |
 | `apiPdf.columns.day` | التاريخ | Date | [ ] |
 | `apiPdf.columns.method` | طريقة الدفع | Mode | [ ] |
@@ -846,6 +868,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.invoices.detail.columns.label` | الخدمة | Prestation | [ ] |
 | `backoffice.invoices.detail.columns.net` | المبلغ دون أداءات | Montant HT | [ ] |
 | `backoffice.invoices.detail.columns.tracking` | الطرد | Colis | [ ] |
+| `backoffice.invoices.detail.dueOn` | تاريخ الاستحقاق | Échéance | [ ] |
 | `backoffice.invoices.detail.elFatoora.acceptedOn` | تاريخ القبول | Acceptée le | [ ] |
 | `backoffice.invoices.detail.elFatoora.reference` | معرّف TTN | Identifiant TTN | [ ] |
 | `backoffice.invoices.detail.elFatoora.status.accepted` | مقبولة | Acceptée | [ ] |
@@ -865,6 +888,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.invoices.detail.none` | غير مذكور | Non renseigné | [ ] |
 | `backoffice.invoices.detail.notFoundText` | هذه الفاتورة غير موجودة أو لا يمكنك الاطلاع عليها. | Cette facture n'existe pas ou vous n'y avez pas accès. | [ ] |
 | `backoffice.invoices.detail.notFoundTitle` | الفاتورة غير موجودة | Facture introuvable | [ ] |
+| `backoffice.invoices.detail.period` | الشهر المفوتر | Mois facturé | [ ] |
 | `backoffice.invoices.detail.placeholders.stamp` | [TIMBRE] | [TIMBRE] | [ ] |
 | `backoffice.invoices.detail.placeholders.vat` | [TVA] | [TVA] | [ ] |
 | `backoffice.invoices.detail.services.express` | سريع | Express | [ ] |
@@ -876,6 +900,64 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.invoices.detail.totals.stamp` | الطابع الجبائي | Timbre | [ ] |
 | `backoffice.invoices.detail.totals.total` | المجموع مع الأداءات | Total TTC | [ ] |
 | `backoffice.invoices.detail.totals.vat` | الأداء على القيمة المضافة | TVA | [ ] |
+| `backoffice.invoices.drafts.action` | إصدار الفواتير الشهرية | Émettre les factures mensuelles | [ ] |
+| `backoffice.invoices.drafts.actionCount` | إصدار الفواتير الشهرية ({count}) | Émettre les factures mensuelles ({count}) | [ ] |
+| `backoffice.invoices.drafts.back` | المسودات | Brouillons | [ ] |
+| `backoffice.invoices.drafts.cancel` | إلغاء | Annuler | [ ] |
+| `backoffice.invoices.drafts.caption` | مسودات الفواتير الشهرية | Brouillons de factures mensuelles | [ ] |
+| `backoffice.invoices.drafts.close` | إغلاق | Fermer | [ ] |
+| `backoffice.invoices.drafts.columns.merchant` | التاجر | Commerçant | [ ] |
+| `backoffice.invoices.drafts.columns.month` | الشهر | Mois | [ ] |
+| `backoffice.invoices.drafts.columns.orders` | الطلبيات | Commandes | [ ] |
+| `backoffice.invoices.drafts.columns.state` | الحالة | État | [ ] |
+| `backoffice.invoices.drafts.columns.total` | المبلغ مع الأداءات | Montant TTC | [ ] |
+| `backoffice.invoices.drafts.confirm` | إصدار | Émettre | [ ] |
+| `backoffice.invoices.drafts.detailError` | تعذّر تحميل المسودة. | Impossible de charger le brouillon. | [ ] |
+| `backoffice.invoices.drafts.detailLoading` | جارٍ تحميل المسودة… | Chargement du brouillon… | [ ] |
+| `backoffice.invoices.drafts.empty` | لا توجد مسودة للإصدار. | Aucun brouillon à émettre. | [ ] |
+| `backoffice.invoices.drafts.error` | تعذّر تحميل المسودات. | Impossible de charger les brouillons. | [ ] |
+| `backoffice.invoices.drafts.errors.alreadyIssued` | سبق إصدار هذه الفاتورة. | Cette facture a déjà été émise. | [ ] |
+| `backoffice.invoices.drafts.errors.busy` | الخدمة مشغولة. أعد المحاولة بعد قليل. | Le service est occupé. Réessayez dans un instant. | [ ] |
+| `backoffice.invoices.drafts.errors.changed` | تغيّرت المسودة منذ عرضها. تحقّق منها قبل إصدارها. | Le brouillon a changé depuis son affichage. Vérifiez-le avant de l'émettre. | [ ] |
+| `backoffice.invoices.drafts.errors.forbidden` | دورك لا يخوّل لك تنفيذ هذا الإجراء. | Votre rôle n'a pas le droit d'effectuer cette action. | [ ] |
+| `backoffice.invoices.drafts.errors.invalid` | المعلومات المرسلة غير صالحة. | Les informations envoyées ne sont pas valides. | [ ] |
+| `backoffice.invoices.drafts.errors.keyReused` | سبق إرسال هذا الطلب بمحتوى مختلف. أعد تحميل الصفحة. | Cette demande a déjà été envoyée avec un autre contenu. Rechargez la page. | [ ] |
+| `backoffice.invoices.drafts.errors.noBuyer` | ليس لهذا التاجر أي عضو لفوترته. | Ce commerçant n'a aucun membre à facturer. | [ ] |
+| `backoffice.invoices.drafts.errors.noContract` | لم يكن لهذا التاجر أي عقد معتمد. | Ce commerçant n'a jamais eu de contrat validé. | [ ] |
+| `backoffice.invoices.drafts.errors.notFound` | هذه المسودة غير موجودة. أعد تحميل الصفحة. | Ce brouillon est introuvable. Actualisez la page. | [ ] |
+| `backoffice.invoices.drafts.errors.periodOpen` | لم ينته الشهر بعد. | Le mois n'est pas encore terminé. | [ ] |
+| `backoffice.invoices.drafts.errors.stale` | تغيّرت الحالة في هذه الأثناء. أعد تحميل الصفحة. | L'état a changé entre-temps. Actualisez la page. | [ ] |
+| `backoffice.invoices.drafts.errors.unavailable` | الخدمة لا تستجيب. أعد المحاولة. | Le service ne répond pas. Réessayez. | [ ] |
+| `backoffice.invoices.drafts.failed` | فشلت: <n>{count}</n> | En échec : <n>{count}</n> | [ ] |
+| `backoffice.invoices.drafts.issue` | إصدار الفاتورة | Émettre la facture | [ ] |
+| `backoffice.invoices.drafts.issueText` | فاتورة <name></name>، <month></month>: <amount></amount>. | Facture de <name></name>, <month></month> : <amount></amount>. | [ ] |
+| `backoffice.invoices.drafts.issued` | تم إصدارها: <n>{count}</n> | Émises : <n>{count}</n> | [ ] |
+| `backoffice.invoices.drafts.issuedNote` | صدرت هذه المسودة. <link>عرض الفاتورة</link> | Ce brouillon a été émis. <link>Voir la facture</link> | [ ] |
+| `backoffice.invoices.drafts.list` | الفواتير المطلوب إصدارها | Factures à émettre | [ ] |
+| `backoffice.invoices.drafts.listError` | تعذّر تحميل القائمة. | Impossible de charger la liste. | [ ] |
+| `backoffice.invoices.drafts.listLoading` | جارٍ تحميل القائمة… | Chargement de la liste… | [ ] |
+| `backoffice.invoices.drafts.loading` | جارٍ تحميل المسودات… | Chargement des brouillons… | [ ] |
+| `backoffice.invoices.drafts.missingBoth` | الأداء على القيمة المضافة والطابع الجبائي غير مذكورين: [TVA]، [TIMBRE]. | TVA et timbre non renseignés : [TVA], [TIMBRE]. | [ ] |
+| `backoffice.invoices.drafts.missingStamp` | الطابع الجبائي غير مذكور: [TIMBRE]. | Timbre non renseigné : [TIMBRE]. | [ ] |
+| `backoffice.invoices.drafts.missingVat` | الأداء على القيمة المضافة غير مذكور: [TVA]. | TVA non renseignée : [TVA]. | [ ] |
+| `backoffice.invoices.drafts.notFoundText` | هذه المسودة غير موجودة أو لا يمكنك الاطلاع عليها. | Ce brouillon n'existe pas ou vous n'y avez pas accès. | [ ] |
+| `backoffice.invoices.drafts.notFoundTitle` | المسودة غير موجودة | Brouillon introuvable | [ ] |
+| `backoffice.invoices.drafts.notOver` | يمكن إصدار الفاتورة بعد انتهاء الشهر (بتوقيت تونس). | La facture pourra être émise une fois le mois terminé (heure de Tunis). | [ ] |
+| `backoffice.invoices.drafts.nothing` | لا توجد فاتورة للإصدار. | Aucune facture à émettre. | [ ] |
+| `backoffice.invoices.drafts.openOf` | فتح مسودة {name}، {month} | Ouvrir le brouillon de {name}, {month} | [ ] |
+| `backoffice.invoices.drafts.orderCount` | عدد الطلبيات | Nombre de commandes | [ ] |
+| `backoffice.invoices.drafts.progress` | جارٍ الإصدار: <n>{done}</n> من <n>{of}</n> | Émission : <n>{done}</n> sur <n>{of}</n> | [ ] |
+| `backoffice.invoices.drafts.retry` | إعادة محاولة ما فشل | Réessayer les échecs | [ ] |
+| `backoffice.invoices.drafts.sending` | جارٍ الإرسال… | Envoi… | [ ] |
+| `backoffice.invoices.drafts.skipped` | صادرة من قبل: <n>{count}</n> | Déjà émises : <n>{count}</n> | [ ] |
+| `backoffice.invoices.drafts.status.issued` | صادرة | Émise | [ ] |
+| `backoffice.invoices.drafts.status.running` | الشهر جارٍ | Mois en cours | [ ] |
+| `backoffice.invoices.drafts.status.toIssue` | في انتظار الإصدار | À émettre | [ ] |
+| `backoffice.invoices.drafts.summary` | المسودة | Brouillon | [ ] |
+| `backoffice.invoices.drafts.title` | إصدار الفواتير الشهرية | Émettre les factures mensuelles | [ ] |
+| `backoffice.invoices.drafts.total` | المجموع | Total | [ ] |
+| `backoffice.invoices.drafts.updatedAt` | آخر تحديث | Dernière mise à jour | [ ] |
+| `backoffice.invoices.drafts.warning` | لا يمكن تعديل فاتورة بعد إصدارها: تُصحَّح بإشعار دائن. | Une facture émise ne peut plus être modifiée : on la corrige avec un avoir. | [ ] |
 | `backoffice.invoices.empty` | لا توجد فاتورة تطابق هذه المرشّحات. | Aucune facture ne correspond à ces filtres. | [ ] |
 | `backoffice.invoices.emptyCredit` | لا يوجد إشعار دائن يطابق هذا المرشّح. | Aucun avoir ne correspond à ce filtre. | [ ] |
 | `backoffice.invoices.error` | تعذّر تحميل الفواتير. | Impossible de charger les factures. | [ ] |
@@ -918,6 +1000,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.invoices.title` | الفواتير | Factures | [ ] |
 | `backoffice.invoices.views.all` | الكل | Toutes | [ ] |
 | `backoffice.invoices.views.credit` | إشعارات الدائن | Avoirs | [ ] |
+| `backoffice.invoices.views.draft` | المسودات | Brouillons | [ ] |
 | `backoffice.invoices.views.paid` | المسدَّدة | Réglées | [ ] |
 | `backoffice.invoices.views.unpaid` | غير المسدَّدة | Non réglées | [ ] |
 | `backoffice.invoices.viewsLabel` | العرض | Vue | [ ] |
@@ -979,7 +1062,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.orders.actions.cancelDialog.applies` | مع رسوم الإلغاء | Avec frais d'annulation | [ ] |
 | `backoffice.orders.actions.cancelDialog.appliesText` | الرسوم المطبَّقة على هذا الطلب الآن. | Les frais qui s'appliquent maintenant à cette commande. | [ ] |
 | `backoffice.orders.actions.cancelDialog.backOfficeDecides` | الرسوم تُحدَّد لاحقًا | Frais à décider ensuite | [ ] |
-| `backoffice.orders.actions.cancelDialog.backOfficeDecidesText` | يقرّر المكتب الخلفي الرسوم بعد فشل الاستلام. | Le back-office décidera des frais après l'échec de la collecte. | [ ] |
+| `backoffice.orders.actions.cancelDialog.backOfficeDecidesText` | يقرّر المكتب الخلفي الرسوم بعد فشل الاستلام. | Le back-office décidera des frais après l'échec de la collecte. | [ ]      |
 | `backoffice.orders.actions.cancelDialog.busy` | جارٍ الإلغاء… | Annulation… | [ ] |
 | `backoffice.orders.actions.cancelDialog.keep` | إبقاء الطلب | Garder la commande | [ ] |
 | `backoffice.orders.actions.cancelDialog.legend` | رسوم الإلغاء | Frais d'annulation | [ ] |
@@ -1081,7 +1164,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.orders.edit.errors.tooHeavy` | هذا الطرد يتجاوز الوزن الأقصى. | Ce colis dépasse le poids maximal. | [ ] |
 | `backoffice.orders.edit.errors.unavailable` | لا تستجيب الخدمة. أعد المحاولة: لن يُطبَّق التعديل مرتين. | Le service ne répond pas. Réessayez : la modification n'est pas appliquée deux fois. | [ ] |
 | `backoffice.orders.edit.fields.parcel_content` | المحتوى | Contenu | [ ] |
-| `backoffice.orders.edit.fields.parcel_declared_value_millimes` | القيمة المصرّح بها | Valeur déclarée | [ ] |
+| `backoffice.orders.edit.fields.parcel_declared_value_millimes` | القيمة المصرّح بها | Valeur déclarée | [ ]      |
 | `backoffice.orders.edit.fields.parcel_fragile` | طرد هش | Colis fragile | [ ] |
 | `backoffice.orders.edit.fields.parcel_packaging` | تغليف GOFAST | Emballage GOFAST | [ ] |
 | `backoffice.orders.edit.fields.parcel_parcels` | وزن الطرود | Poids des colis | [ ] |
@@ -1948,7 +2031,7 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.deliveryProof.titlePhoto` | صورة التسليم | Photo de la remise | [ ] |
 | `driverApp.dev.body` | يضع علامة على هذا الجهاز كجهاز معروف مع سائق وهمي. متاح فقط في التطوير وفي نسخة الاختبار. | Marque cet appareil comme reconnu avec un livreur fictif. Disponible seulement en développement et dans le build de test. | [ ] |
 | `driverApp.dev.deviceIdInvalid` | هذا ليس معرّفًا صالحًا (UUID). | Ce n'est pas un identifiant valide (UUID). | [ ] |
-| `driverApp.dev.deviceIdLabel` | معرّف الجهاز (الذي يعرضه driver:enrol) | Identifiant de l'appareil (affiché par driver:enrol) | [ ] bidi: the Latin `driver:enrol` inside RTL parentheses can be reordered by the bidi algorithm; check on a device or wrap it in an isolate (dev screen only) |
+| `driverApp.dev.deviceIdLabel` | معرّف الجهاز (الذي يعرضه driver:enrol) | Identifiant de l'appareil (affiché par driver:enrol) | [ ] |
 | `driverApp.dev.deviceIdSave` | استخدام هذا المعرّف | Utiliser cet identifiant | [ ] |
 | `driverApp.dev.deviceIdSaved` | تم حفظ المعرّف على هذا الجهاز. | Identifiant enregistré sur cet appareil. | [ ] |
 | `driverApp.dev.done` | تم التعرّف على هذا الجهاز الآن. | Cet appareil est maintenant reconnu. | [ ] |
@@ -2396,6 +2479,240 @@ native-speaker review before release (CLAUDE.md).
 | `legal.titles.cookies` | ملفات تعريف الارتباط | Cookies | [ ] |
 | `legal.titles.notice` | البيانات القانونية | Mentions légales | [ ] |
 | `legal.titles.privacy` | سياسة الخصوصية | Politique de confidentialité | [ ] |
+| `merchantCod.columns.action` | إجراء | Action | [ ] |
+| `merchantCod.columns.collected` | المحصّل | Collecté | [ ] |
+| `merchantCod.columns.deducted` | المخصوم | Déduit | [ ] |
+| `merchantCod.columns.fees` | الرسوم | Frais | [ ] |
+| `merchantCod.columns.from` | من | Du | [ ] |
+| `merchantCod.columns.net` | المبلغ الصافي | Reversé | [ ] |
+| `merchantCod.columns.parcels` | الطرود | Colis | [ ] |
+| `merchantCod.columns.payoutOn` | تاريخ التحويل | Date du reversement | [ ] |
+| `merchantCod.columns.reference` | مرجع التحويل | Référence du virement | [ ] |
+| `merchantCod.columns.status` | الحالة | Statut | [ ] |
+| `merchantCod.columns.to` | إلى | Au | [ ] |
+| `merchantCod.columns.transferredOn` | تاريخ التحويل البنكي | Viré le | [ ] |
+| `merchantCod.columns.week` | الأسبوع | Semaine | [ ] |
+| `merchantCod.due.both` | منها <amount></amount> قيد التحويل، والباقي مقرّر يوم الثلاثاء <date></date> | Dont <amount></amount> en cours de virement, le reste prévu le mardi <date></date> | [ ] |
+| `merchantCod.due.moving` | التحويل قيد التجهيز | Virement en préparation | [ ] |
+| `merchantCod.due.planned` | التحويل مقرّر يوم الثلاثاء <date></date> | Virement prévu le mardi <date></date> | [ ] |
+| `merchantCod.empty` | لا توجد تحويلات بعد. | Aucun reversement pour le moment. | [ ] |
+| `merchantCod.errorFigures` | تعذّر تحميل مبالغك. | Impossible de charger vos montants. | [ ] |
+| `merchantCod.errorList` | تعذّر تحميل التحويلات. | Impossible de charger les reversements. | [ ] |
+| `merchantCod.export` | تصدير | Exporter | [ ] |
+| `merchantCod.exportError` | فشل التصدير. أعد المحاولة. | L'export a échoué. Réessayez. | [ ] |
+| `merchantCod.exporting` | جارٍ التجهيز… | Préparation… | [ ] |
+| `merchantCod.listTitle` | التحويلات | Reversements | [ ] |
+| `merchantCod.loading` | جارٍ التحميل… | Chargement… | [ ] |
+| `merchantCod.more` | عرض المزيد | Voir plus | [ ] |
+| `merchantCod.moreError` | تعذّر تحميل البقية. | La suite n'a pas pu être chargée. | [ ] |
+| `merchantCod.retry` | إعادة المحاولة | Réessayer | [ ] |
+| `merchantCod.statement` | الكشف | Relevé | [ ] |
+| `merchantCod.statementOf` | كشف تحويل {date} | Relevé du reversement du {date} | [ ] |
+| `merchantCod.status.offset` | مقاصة (فاتورة متأخرة) | Compensé (facture en retard) | [ ] |
+| `merchantCod.status.prepared` | قيد التجهيز | En préparation | [ ] |
+| `merchantCod.status.transferred` | تم التحويل | Viré | [ ] |
+| `merchantCod.subtitle` | تحويل كل يوم ثلاثاء | Reversement chaque mardi, par virement | [ ] |
+| `merchantCod.title` | أموالك، طردًا بطرد | Votre argent, colis par colis | [ ] |
+| `merchantCod.toReceive` | للاستلام | À recevoir | [ ] |
+| `merchantCod.transferredOn` | حُوّل في <date></date> | Viré le <date></date> | [ ] |
+| `merchantCod.transferring` | تحويلات قيد التجهيز | Virements en préparation | [ ] |
+| `merchantCod.week` | المحصّل هذا الأسبوع | Collecté cette semaine | [ ] |
+| `merchantCod.weekRange` | <from></from> إلى <to></to> | <from></from> au <to></to> | [ ] |
+| `merchantCod.withDrivers` | لا تزال لدى السائقين | Encore chez les livreurs | [ ] |
+| `merchantHome.balance` | الرصيد المستحق | Encours | [ ] |
+| `merchantHome.balanceLimit` | السقف <amount></amount> | Plafond <amount></amount> | [ ] |
+| `merchantHome.balanceNoContract` | لا يوجد عقد للدفع على الحساب | Pas de contrat sur compte | [ ] |
+| `merchantHome.chartCount` | الطرود المسلّمة | Colis livrés | [ ] |
+| `merchantHome.chartDay` | اليوم | Jour | [ ] |
+| `merchantHome.chartSpan` | آخر 14 يومًا | 14 derniers jours | [ ] |
+| `merchantHome.chartTitle` | التسليمات يوميًا | Livraisons par jour | [ ] |
+| `merchantHome.codToCome` | مبالغ الدفع عند الاستلام المنتظرة | COD à recevoir | [ ] |
+| `merchantHome.error.balance` | تعذّر تحميل الرصيد المستحق. | Impossible de charger l'encours. | [ ] |
+| `merchantHome.error.figures` | تعذّر تحميل أرقامك. | Impossible de charger vos chiffres. | [ ] |
+| `merchantHome.error.retry` | إعادة المحاولة | Réessayer | [ ] |
+| `merchantHome.failedAlert` | {count, plural, one {طرد واحد ينتظر قرارًا.} two {طردان ينتظران قرارًا.} few {# طرود تنتظر قرارًا.} many {# طردًا ينتظر قرارًا.} other {# طرد ينتظر قرارًا.}} | {count, plural, one {# colis attend une décision.} other {# colis attendent une décision.}} | [ ] |
+| `merchantHome.failedDetail` | تعذّر التسليم: محاولة جديدة أو إرجاع. | Livraisons en échec : nouvelle tentative ou retour. | [ ] |
+| `merchantHome.importAction` | استيراد | Importer | [ ] |
+| `merchantHome.inProgress` | طرود جارية | Colis en cours | [ ] |
+| `merchantHome.loading` | جارٍ تحميل أرقامك… | Chargement de vos chiffres… | [ ] |
+| `merchantHome.newOrder` | طلب جديد | Nouvelle commande | [ ] |
+| `merchantHome.percent` | {percent}٪ | {percent} % | [ ] |
+| `merchantHome.rate` | نسبة التسليم | Taux de livraison | [ ] |
+| `merchantHome.rateDetail` | آخر 30 يومًا | 30 derniers jours | [ ] |
+| `merchantHome.rateNone` | لا توجد عمليات تسليم بعد | Aucune livraison pour le moment | [ ] |
+| `merchantHome.reasonsNone` | لا توجد أسباب إرجاع خلال 30 يومًا. | Aucun motif de retour sur 30 jours. | [ ] |
+| `merchantHome.reasonsTitle` | لماذا الإرجاع؟ | Pourquoi des retours ? | [ ] |
+| `merchantHome.toCollect` | {count, plural, one {طرد واحد للاستلام اليوم} two {طردان للاستلام اليوم} few {# طرود للاستلام اليوم} many {# طردًا للاستلام اليوم} other {# طرد للاستلام اليوم}} | {count, plural, one {# à collecter aujourd'hui} other {# à collecter aujourd'hui}} | [ ] |
+| `merchantImport.accountBlocked.contractRequired` | يتطلب الدفع على الحساب عقدًا معتمدًا. | Le paiement sur compte demande un contrat validé. | [ ] |
+| `merchantImport.accountBlocked.creditLimitReached` | تم بلوغ الرصيد المسموح به. | L'encours autorisé est atteint. | [ ] |
+| `merchantImport.accountBlocked.invoiceOverdue` | توجد فاتورة متأخرة: الدفع على الحساب معلّق. | Une facture est en retard : le paiement sur compte est suspendu. | [ ] |
+| `merchantImport.address` | عنوان الاستلام | Adresse d'enlèvement | [ ] |
+| `merchantImport.another` | استيراد ملف آخر | Importer un autre fichier | [ ] |
+| `merchantImport.changeFile` | تغيير الملف | Changer de fichier | [ ] |
+| `merchantImport.choose` | اختيار ملف | Choisir un fichier | [ ] |
+| `merchantImport.columns.city` | المدينة | Ville | [ ] |
+| `merchantImport.columns.column` | العمود | Colonne | [ ] |
+| `merchantImport.columns.error` | الخطأ | Erreur | [ ] |
+| `merchantImport.columns.line` | السطر | Ligne | [ ] |
+| `merchantImport.columns.price` | السعر | Prix | [ ] |
+| `merchantImport.columns.problem` | المشكلة | Problème | [ ] |
+| `merchantImport.columns.recipient` | المستلم | Destinataire | [ ] |
+| `merchantImport.columns.tracking` | التتبع | Suivi | [ ] |
+| `merchantImport.columnsList.address` | <c>adresse</c> و <c>ville</c> (المعتمدية) | <c>adresse</c> et <c>ville</c> (la délégation) | [ ] |
+| `merchantImport.columnsList.cod` | <c>cod_tnd</c>، المبلغ المطلوب تحصيله بالدينار (اختياري) | <c>cod_tnd</c>, montant à encaisser en dinars (facultatif) | [ ] |
+| `merchantImport.columnsList.content` | <c>contenu</c> و <c>poids_kg</c> | <c>contenu</c> et <c>poids_kg</c> | [ ] |
+| `merchantImport.columnsList.extra` | <c>repere</c> و <c>instructions</c> (اختياريان) | <c>repere</c> et <c>instructions</c> (facultatifs) | [ ] |
+| `merchantImport.columnsList.recipient` | <c>nom</c> و <c>telephone</c> للمستلم | <c>nom</c> et <c>telephone</c> du destinataire | [ ] |
+| `merchantImport.columnsNote` | السطر الأول يحدد أسماء الأعمدة. سطر واحد لكل طرد. | La première ligne nomme les colonnes. Une ligne par colis. | [ ] |
+| `merchantImport.columnsTitle` | يجب أن يحتوي ملفك على | Votre fichier doit contenir | [ ] |
+| `merchantImport.create` | {count, plural, =0 {لا توجد طلبات للإنشاء} one {إنشاء الطلب الصالح} two {إنشاء الطلبين الصالحين} few {إنشاء # طلبات صالحة} many {إنشاء # طلبًا صالحًا} other {إنشاء # طلب صالح}} | {count, plural, =0 {Aucune commande à créer} one {Créer la commande valide} other {Créer les # commandes valides}} | [ ] |
+| `merchantImport.createdTitle` | الطلبات المنشأة | Commandes créées | [ ] |
+| `merchantImport.creating` | جارٍ الإنشاء… | Création en cours… | [ ] |
+| `merchantImport.delegation` | معتمدية الاستلام | Délégation de l'enlèvement | [ ] |
+| `merchantImport.doneTitle` | اكتمل الاستيراد | Import terminé | [ ] |
+| `merchantImport.downloadErrors` | تنزيل الأخطاء | Télécharger les erreurs | [ ] |
+| `merchantImport.drop` | ضع ملفك هنا | Déposez votre fichier ici | [ ] |
+| `merchantImport.dropHint` | CSV أو Excel (.xlsx)، 10 ميغابايت على الأكثر | CSV ou Excel (.xlsx), 10 Mo au maximum | [ ] |
+| `merchantImport.errors.checkFailed` | لم يكتمل التحقق. لم يتم إنشاء أي شيء: أعد المحاولة. | La vérification n'a pas abouti. Rien n'a été créé : réessayez. | [ ] |
+| `merchantImport.errors.columnMissing` | العمود <c></c> مفقود من السطر الأول. | Il manque la colonne <c></c> dans la première ligne. | [ ] |
+| `merchantImport.errors.contractRequired` | يتطلب الدفع على الحساب عقدًا معتمدًا. | Le paiement sur compte demande un contrat validé. | [ ] |
+| `merchantImport.errors.fields` | بعض المعلومات غير مقبولة. تحقّق من النموذج. | Certaines informations ne sont pas acceptées. Vérifiez le formulaire. | [ ] |
+| `merchantImport.errors.fileEmpty` | لا يحتوي الملف على أي سطر طرود. | Le fichier ne contient aucune ligne de colis. | [ ] |
+| `merchantImport.errors.fileInvalidType` | هذا الملف ليس CSV ولا ملف Excel بصيغة .xlsx. | Ce fichier n'est ni un CSV ni un fichier Excel .xlsx. | [ ] |
+| `merchantImport.errors.fileRequired` | اختر ملفًا. | Choisissez un fichier. | [ ] |
+| `merchantImport.errors.fileTooLarge` | حجم الملف يتجاوز 10 ميغابايت. | Le fichier dépasse 10 Mo. | [ ] |
+| `merchantImport.errors.fileTooManyLines` | عدد أسطر الملف كبير جدًا (الحد الأقصى {max}). | Le fichier compte trop de lignes (maximum {max}). | [ ] |
+| `merchantImport.errors.fileTooManyLinesUnknown` | عدد أسطر الملف كبير جدًا. | Le fichier compte trop de lignes. | [ ] |
+| `merchantImport.errors.fileUnreadable` | تعذّرت قراءة الملف. احفظه بصيغة .xlsx أو CSV بترميز UTF-8. | Le fichier est illisible. Enregistrez-le en .xlsx ou en CSV UTF-8. | [ ] |
+| `merchantImport.errors.forbidden` | لا تملك صلاحية استيراد الطلبات. | Vous n'avez pas le droit d'importer des commandes. | [ ] |
+| `merchantImport.errors.invoiceOverdue` | توجد فاتورة متأخرة: الدفع على الحساب معلّق. | Une facture est en retard : le paiement sur compte est suspendu. | [ ] |
+| `merchantImport.errors.keyReused` | تعذّرت مطابقة هذا الإرسال مع سابقه. تحقّق من الملف مرة أخرى. | Cet envoi n'a pas pu être rapproché du précédent. Vérifiez à nouveau le fichier. | [ ] |
+| `merchantImport.errors.lost` | لم يصلنا الرد. أعد المحاولة: يُستأنف الإرسال نفسه ولا يُنشأ أي شيء مرتين. | Nous n'avons pas reçu la réponse. Réessayez : le même envoi est repris et rien n'est créé deux fois. | [ ] |
+| `merchantImport.errors.outOfZone` | معتمدية الاستلام خارج نطاق الخدمة. | La délégation de l'enlèvement n'est pas desservie. | [ ] |
+| `merchantImport.errors.phoneNotVerified` | يجب التحقق من هاتف حسابك برسالة نصية قبل الاستيراد. | Le téléphone de votre compte doit être vérifié par SMS avant d'importer. | [ ] |
+| `merchantImport.errors.quoteChanged` | تغيّر السعر. إليك تحققًا جديدًا: لم يتم إنشاء أي شيء. | Le prix a changé. Voici la nouvelle vérification : rien n'a été créé. | [ ] |
+| `merchantImport.errors.slotInvalid` | الموعد المختار لم يعد صالحًا. اختر موعدًا آخر. | Le créneau choisi n'est plus valable. Choisissez-en un autre. | [ ] |
+| `merchantImport.errors.tooMany` | عمليات استيراد كثيرة في وقت قصير. أعد المحاولة لاحقًا. | Trop d'imports en peu de temps. Réessayez plus tard. | [ ] |
+| `merchantImport.field.address` | العنوان | Adresse | [ ] |
+| `merchantImport.field.city` | المدينة | Ville | [ ] |
+| `merchantImport.field.cod_tnd` | مبلغ الدفع عند الاستلام | Montant COD | [ ] |
+| `merchantImport.field.content` | المحتوى | Contenu | [ ] |
+| `merchantImport.field.instructions` | التعليمات | Instructions | [ ] |
+| `merchantImport.field.landmark` | العلامة المميزة | Repère | [ ] |
+| `merchantImport.field.name` | الاسم | Nom | [ ] |
+| `merchantImport.field.order` | الطلب | Commande | [ ] |
+| `merchantImport.field.phone` | الهاتف | Téléphone | [ ] |
+| `merchantImport.field.unknown` | السطر | Ligne | [ ] |
+| `merchantImport.field.weight_kg` | الوزن | Poids | [ ] |
+| `merchantImport.goHome` | العودة إلى الرئيسية | Retour à l'accueil | [ ] |
+| `merchantImport.landmark` | علامة مميزة (اختياري) | Repère (facultatif) | [ ] |
+| `merchantImport.lineError` | {column}: {reason} | {column} : {reason} | [ ] |
+| `merchantImport.loadError` | تعذّر تجهيز النموذج. | Impossible de préparer le formulaire. | [ ] |
+| `merchantImport.loading` | جارٍ تجهيز النموذج… | Préparation du formulaire… | [ ] |
+| `merchantImport.needAddress` | أدخل عنوان الاستلام. | Indiquez l'adresse d'enlèvement. | [ ] |
+| `merchantImport.needDelegation` | اختر المعتمدية. | Choisissez la délégation. | [ ] |
+| `merchantImport.needFile` | اختر ملفًا. | Choisissez un fichier. | [ ] |
+| `merchantImport.needSlot` | اختر موعدًا. | Choisissez un créneau. | [ ] |
+| `merchantImport.noneCreated` | لم يتم إنشاء أي طلب. | Aucune commande n'a été créée. | [ ] |
+| `merchantImport.noneRefused` | كل الأسطر جاهزة. | Toutes les lignes sont prêtes. | [ ] |
+| `merchantImport.otherAddress` | عنوان آخر | Autre adresse | [ ] |
+| `merchantImport.parcelType` | نوع الإرسال | Type d'envoi | [ ] |
+| `merchantImport.payAccount` | على الحساب | Sur compte | [ ] |
+| `merchantImport.payCash` | نقدًا عند الاستلام من المرسل | Espèces à l'enlèvement | [ ] |
+| `merchantImport.payment` | الدفع | Paiement | [ ] |
+| `merchantImport.pickupFrom` | تنطلق كل الطرود من | Tous les colis partent de | [ ] |
+| `merchantImport.pickupTitle` | نقطة الاستلام | Point d'enlèvement | [ ] |
+| `merchantImport.ready` | الأسطر الجاهزة | Lignes prêtes | [ ] |
+| `merchantImport.reason.codAboveCeiling` | يتجاوز السقف المسموح | au-dessus du plafond autorisé | [ ] |
+| `merchantImport.reason.contractRequired` | يلزم عقد معتمد | contrat validé nécessaire | [ ] |
+| `merchantImport.reason.creditLimitExceeded` | يتجاوز الرصيد المسموح به | dépasse l'encours autorisé | [ ] |
+| `merchantImport.reason.invalid` | قيمة غير صالحة | valeur non valide | [ ] |
+| `merchantImport.reason.invoiceOverdue` | فاتورة متأخرة: الدفع على الحساب معلّق | facture en retard : paiement sur compte suspendu | [ ] |
+| `merchantImport.reason.notNumber` | ليست عددًا (3 أرقام عشرية على الأكثر) | ce n'est pas un nombre (3 décimales au maximum) | [ ] |
+| `merchantImport.reason.outOfZone` | معتمدية غير مخدومة أو غير معروفة | délégation non desservie ou inconnue | [ ] |
+| `merchantImport.reason.phoneNotVerified` | هاتف الحساب غير مؤكَّد | téléphone du compte non vérifié | [ ] |
+| `merchantImport.reason.priceUnavailable` | لا يوجد سعر لهذه الخدمة وهذه المعتمدية | prix non disponible pour ce service et cette délégation | [ ] |
+| `merchantImport.reason.quoteChanged` | تغيّر السعر، يجب التحقّق من جديد | prix changé, à vérifier à nouveau | [ ] |
+| `merchantImport.reason.required` | قيمة مفقودة | valeur manquante | [ ] |
+| `merchantImport.reason.slotInvalid` | موعد الاستلام لم يعد صالحًا | créneau d'enlèvement plus valable | [ ] |
+| `merchantImport.reason.tooHeavy` | يتجاوز الوزن الأقصى | au-dessus du poids maximal | [ ] |
+| `merchantImport.reason.tooLong` | نص طويل جدًا (300 حرف على الأكثر) | texte trop long (300 caractères au maximum) | [ ] |
+| `merchantImport.reason.unknown` | السطر مرفوض | ligne refusée | [ ] |
+| `merchantImport.refusedTitle` | {count, plural, one {سطر واحد يحتاج تصحيحًا} two {سطران يحتاجان تصحيحًا} few {# أسطر تحتاج تصحيحًا} many {# سطرًا يحتاج تصحيحًا} other {# سطر يحتاج تصحيحًا}} | {count, plural, one {# ligne à corriger} other {# lignes à corriger}} | [ ] |
+| `merchantImport.remove` | إزالة الملف | Retirer le fichier | [ ] |
+| `merchantImport.required` | (إجباري) | (obligatoire) | [ ] |
+| `merchantImport.resend` | إعادة المحاولة | Réessayer | [ ] |
+| `merchantImport.retry` | إعادة المحاولة | Réessayer | [ ] |
+| `merchantImport.reviewTitle` | تحقّق من الاستيراد | Vérifiez votre import | [ ] |
+| `merchantImport.service` | الخدمة | Service | [ ] |
+| `merchantImport.shipmentTitle` | الإرسال | Envoi | [ ] |
+| `merchantImport.slot` | يوم وموعد الاستلام | Jour et créneau d'enlèvement | [ ] |
+| `merchantImport.slotPlaceholder` | اختر موعدًا | Choisissez un créneau | [ ] |
+| `merchantImport.statusChecked` | تم التحقق من الملف: {ready, plural, one {سطر جاهز} two {سطران جاهزان} few {# أسطر جاهزة} many {# سطرًا جاهزًا} other {# سطر جاهز}}، {refused, plural, one {سطر يحتاج تصحيحًا} two {سطران يحتاجان تصحيحًا} few {# أسطر تحتاج تصحيحًا} many {# سطرًا يحتاج تصحيحًا} other {# سطر يحتاج تصحيحًا}}. | Fichier vérifié : {ready, plural, one {# ligne prête} other {# lignes prêtes}}, {refused, plural, one {# à corriger} other {# à corriger}}. | [ ] |
+| `merchantImport.statusDone` | {count, plural, one {تم إنشاء طلب واحد.} two {تم إنشاء طلبين.} few {تم إنشاء # طلبات.} many {تم إنشاء # طلبًا.} other {تم إنشاء # طلب.}} | {count, plural, one {# commande créée.} other {# commandes créées.}} | [ ] |
+| `merchantImport.template` | نموذج Excel | Modèle Excel | [ ] |
+| `merchantImport.templateNote` | احذف سطر المثال قبل الإرسال. | Supprimez la ligne d'exemple avant l'envoi. | [ ] |
+| `merchantImport.title` | استيراد الطلبات | Importer des commandes | [ ] |
+| `merchantImport.toFix` | تحتاج تصحيحًا | À corriger | [ ] |
+| `merchantImport.toFixDetail` | صحّح الملف ثم استورده | Corrigez le fichier puis importez-le | [ ] |
+| `merchantImport.total` | السعر الإجمالي التقديري | Prix total estimé | [ ] |
+| `merchantImport.totalDetail` | وفق التعريفة الحالية | Selon la grille actuelle | [ ] |
+| `merchantImport.verify` | التحقق من الملف | Vérifier le fichier | [ ] |
+| `merchantImport.verifying` | جارٍ التحقق… | Vérification en cours… | [ ] |
+| `merchantPayout.asked` | المطلوب: <amount></amount> | Demandé : <amount></amount> | [ ] |
+| `merchantPayout.back` | الدفع عند الاستلام | Paiements à la livraison | [ ] |
+| `merchantPayout.columns.collected` | المبلغ المحصّل | COD collecté | [ ] |
+| `merchantPayout.columns.fee` | الرسوم | Frais | [ ] |
+| `merchantPayout.columns.net` | الصافي | Net | [ ] |
+| `merchantPayout.columns.parcel` | الطرد | Colis | [ ] |
+| `merchantPayout.columns.recipient` | المستلم | Destinataire | [ ] |
+| `merchantPayout.deduction` | الفاتورة <num></num>، استحقت في <date></date> | Facture <num></num>, échue le <date></date> | [ ] |
+| `merchantPayout.deductionsTitle` | الفواتير المتأخرة المخصومة | Factures en retard déduites | [ ] |
+| `merchantPayout.deliveredOn` | سُلّم في <date></date> | Livré le <date></date> | [ ] |
+| `merchantPayout.erased` | بيانات محذوفة | Données effacées | [ ] |
+| `merchantPayout.error` | تعذّر تحميل الكشف. | Impossible de charger le relevé. | [ ] |
+| `merchantPayout.loading` | جارٍ تحميل الكشف… | Chargement du relevé… | [ ] |
+| `merchantPayout.notFound.text` | هذا التحويل غير موجود أو لا يخص شركتك. | Ce reversement n'existe pas ou ne concerne pas votre entreprise. | [ ] |
+| `merchantPayout.notFound.title` | الكشف غير موجود | Relevé introuvable | [ ] |
+| `merchantPayout.parcelsTitle` | طرود الكشف | Colis du relevé | [ ] |
+| `merchantPayout.pdf` | تنزيل بصيغة PDF | Télécharger en PDF | [ ] |
+| `merchantPayout.retry` | إعادة المحاولة | Réessayer | [ ] |
+| `merchantPayout.summary.collected` | المبلغ المحصّل | COD collecté | [ ] |
+| `merchantPayout.summary.deducted` | فواتير متأخرة | Factures en retard | [ ] |
+| `merchantPayout.summary.fees` | الرسوم | Frais | [ ] |
+| `merchantPayout.summary.net` | الصافي المستحق | Net à recevoir | [ ] |
+| `merchantPayout.summary.parcels` | الطرود المسلّمة | Colis livrés | [ ] |
+| `merchantPayout.summary.title` | الملخص | Résumé | [ ] |
+| `merchantPayout.title` | كشف من <from></from> إلى <to></to> | Relevé du <from></from> au <to></to> | [ ] |
+| `merchantPayout.titlePlain` | الكشف | Relevé | [ ] |
+| `merchantStatements.available` | المتاح | Disponible | [ ] |
+| `merchantStatements.balanceTitle` | الرصيد المستحق | Encours | [ ] |
+| `merchantStatements.blocked.contractRequired` | لا يوجد عقد معتمد: الدفع على الحساب غير متاح. | Pas de contrat validé : le paiement sur compte n'est pas disponible. | [ ] |
+| `merchantStatements.blocked.creditLimitReached` | تم بلوغ الرصيد المسموح به: يُستأنف الدفع على الحساب عند انخفاض الرصيد. | L'encours autorisé est atteint : le paiement sur compte reprend quand l'encours baisse. | [ ] |
+| `merchantStatements.blocked.invoiceOverdue` | توجد فاتورة متأخرة: الدفع على الحساب معلّق إلى حين سدادها. | Une facture est en retard : le paiement sur compte est suspendu jusqu'à son règlement. | [ ] |
+| `merchantStatements.columns.due` | المبلغ المتبقي | Reste dû | [ ] |
+| `merchantStatements.columns.dueOn` | تاريخ الاستحقاق | Échéance | [ ] |
+| `merchantStatements.columns.month` | الشهر | Mois | [ ] |
+| `merchantStatements.columns.number` | الرقم | Numéro | [ ] |
+| `merchantStatements.columns.pdf` | PDF | PDF | [ ] |
+| `merchantStatements.columns.status` | الحالة | Statut | [ ] |
+| `merchantStatements.columns.total` | المجموع | Total | [ ] |
+| `merchantStatements.download` | PDF | PDF | [ ] |
+| `merchantStatements.downloadOf` | تنزيل الكشف {number} بصيغة PDF | Télécharger le relevé {number} en PDF | [ ] |
+| `merchantStatements.empty` | لا توجد كشوفات شهرية بعد. | Aucun relevé mensuel pour le moment. | [ ] |
+| `merchantStatements.errorBalance` | تعذّر تحميل الرصيد المستحق. | Impossible de charger l'encours. | [ ] |
+| `merchantStatements.errorList` | تعذّر تحميل الكشوفات. | Impossible de charger les relevés. | [ ] |
+| `merchantStatements.invoicedDue` | فواتير للسداد | Factures à régler | [ ] |
+| `merchantStatements.limit` | السقف | Plafond | [ ] |
+| `merchantStatements.listTitle` | الكشوفات الشهرية | Relevés mensuels | [ ] |
+| `merchantStatements.loading` | جارٍ التحميل… | Chargement… | [ ] |
+| `merchantStatements.openOrders` | طلبات جارية | Commandes en cours | [ ] |
+| `merchantStatements.percent` | استُعمل {percent}٪ من السقف | {percent} % du plafond utilisé | [ ] |
+| `merchantStatements.progress` | الحصة المستعملة من السقف | Part utilisée du plafond | [ ] |
+| `merchantStatements.retry` | إعادة المحاولة | Réessayer | [ ] |
+| `merchantStatements.title` | الكشوفات | Relevés | [ ] |
+| `merchantStatements.unbilled` | لم تتم فوترته بعد | Pas encore facturé | [ ] |
+| `merchantStatements.used` | المستعمل | Utilisé | [ ] |
 | `merchants.benefits.cod.text` | المبالغ المحصّلة والرسوم والتحويلات، طردًا بطرد. | Montants collectés, frais et reversements, colis par colis. | [ ] |
 | `merchants.benefits.cod.title` | تتبع الدفع عند الاستلام | Suivez le contre-remboursement | [ ] |
 | `merchants.benefits.connect.text` | واجهة API وShopify وWooCommerce. قريبًا. | API, Shopify et WooCommerce. Bientôt disponibles. | [ ] |
@@ -2499,10 +2816,18 @@ native-speaker review before release (CLAUDE.md).
 | `meta.pages.privacy.title` | الخصوصية \| GOFAST | Confidentialité \| GOFAST | [ ] |
 | `meta.pages.pro.description` | مساحة التاجر الخاصة بك في GOFAST. | Votre espace commerçant GOFAST. | [ ] |
 | `meta.pages.pro.title` | مساحة التاجر \| GOFAST | Espace commerçant \| GOFAST | [ ] |
+| `meta.pages.proCod.description` | تحويلاتك، طردًا بطرد. | Vos reversements, colis par colis. | [ ] |
+| `meta.pages.proCod.title` | الدفع عند الاستلام \| GOFAST | Paiements à la livraison \| GOFAST | [ ] |
+| `meta.pages.proImport.description` | استورد طلباتك من ملف CSV أو Excel. | Importez vos commandes depuis un fichier CSV ou Excel. | [ ] |
+| `meta.pages.proImport.title` | استيراد الطلبات \| GOFAST | Importer des commandes \| GOFAST | [ ] |
 | `meta.pages.proLabels.description` | اطبع ملصقات طرودك التي تنتظر الاستلام. | Imprimez les étiquettes de vos colis à enlever. | [ ] |
 | `meta.pages.proLabels.title` | الملصقات \| GOFAST | Étiquettes \| GOFAST | [ ] |
+| `meta.pages.proPayout.description` | تفاصيل تحويل واحد، طردًا بطرد. | Le détail d'un reversement, colis par colis. | [ ] |
+| `meta.pages.proPayout.title` | كشف التحويل \| GOFAST | Relevé de reversement \| GOFAST | [ ] |
 | `meta.pages.proPoints.description` | نقاط الاستلام الخاصة بمؤسستك لدى GOFAST. | Les points d'enlèvement de votre entreprise chez GOFAST. | [ ] |
 | `meta.pages.proPoints.title` | نقاط الاستلام \| GOFAST | Points d'enlèvement \| GOFAST | [ ] |
+| `meta.pages.proStatements.description` | رصيدك المستحق وكشوفاتك الشهرية. | Votre encours et vos relevés mensuels. | [ ] |
+| `meta.pages.proStatements.title` | الكشوفات \| GOFAST | Relevés \| GOFAST | [ ] |
 | `meta.pages.proTeam.description` | أشخاص مؤسستك لدى GOFAST. | Les personnes de votre entreprise chez GOFAST. | [ ] |
 | `meta.pages.proTeam.title` | الفريق \| GOFAST | Équipe \| GOFAST | [ ] |
 | `meta.pages.services.description` | سريع أو عادي أو مجدول: قارن عروض GOFAST وأنواع الشحنات والخيارات. | Express, Standard ou Programmée : comparez les offres GOFAST, les types d'envoi et les options. | [ ] |
@@ -2657,9 +2982,11 @@ native-speaker review before release (CLAUDE.md).
 | `order.review.editSection` | تعديل: {section} | Modifier : {section} | [ ] |
 | `order.review.errors.accountClosed` | هذا الحساب مغلق. سجّل الدخول أو أنشئ حسابًا للطلب. | Ce compte est fermé. Connectez-vous ou créez un compte pour commander. | [ ] |
 | `order.review.errors.accountNotAllowed` | لا يمكن لهذا الحساب تقديم طلب. | Ce compte ne peut pas passer de commande. | [ ] |
+| `order.review.errors.creditLimitExceeded` | سيتجاوز هذا الطلب الرصيد المسموح به لشركتك. اختر طريقة دفع أخرى. | Cette commande dépasserait l'encours autorisé de votre entreprise. Choisissez un autre mode de paiement. | [ ] |
 | `order.review.errors.draftChanged` | تم تعديل طلبك في علامة تبويب أخرى. راجعه ثم أكّده. | Votre commande a été modifiée dans un autre onglet. Vérifiez-la, puis validez. | [ ] |
 | `order.review.errors.freightPayerNotAccepted` | اقبل شروط الدفع عند التسليم للتأكيد. | Acceptez les conditions du paiement à la livraison pour valider. | [ ] |
 | `order.review.errors.idempotencyConflict` | أُرسل هذا الطلب سابقًا بمعلومات مختلفة. أعد تحميل الصفحة. | Cette commande a déjà été envoyée avec d'autres informations. Rechargez la page. | [ ] |
+| `order.review.errors.invoiceOverdue` | إحدى فواتير شركتك متأخرة، لذلك عُلّق الدفع على الحساب. سدّدها أو اختر طريقة دفع أخرى. | Une facture de votre entreprise est en retard : le paiement sur compte est suspendu. Réglez-la ou choisissez un autre mode de paiement. | [ ] |
 | `order.review.errors.network` | انقطع الاتصال. أعد المحاولة. | La connexion a été coupée. Réessayez. | [ ] |
 | `order.review.errors.orderInvalid` | بعض المعلومات غير مقبولة. راجع الطلب. | Certaines informations ne sont pas acceptées. Vérifiez la commande. | [ ] |
 | `order.review.errors.outOfZone` | أحد العنوانين غير مشمول بالخدمة. | Une des adresses n'est pas desservie. | [ ] |
