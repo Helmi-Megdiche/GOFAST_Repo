@@ -547,6 +547,8 @@ describe("BO-12 R804: the writes and their refusals", () => {
     const me = await account("individual");
     const sc = await account("customer_service");
     const ref = await open(me, (await order(me)).code);
+    // Later than the opening, else created_at alone would hold the second close.
+    clock.now += 1000;
     expect((await patch(sc, ref, { state: "resolved" })).statusCode).toBe(200);
     expect((await patch(sc, ref, { state: "open" })).statusCode).toBe(200);
     clock.now -= 200;
