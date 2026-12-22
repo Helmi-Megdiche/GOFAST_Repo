@@ -11,12 +11,13 @@ describe("space nav", () => {
       "/compte/adresses",
       "/compte/profil",
     ]);
-    // PRO-01, PRO-03: a user reads the team and the pickup points too (EX12).
+    // PRO-01, PRO-03: a user reads the team and the pickup points too (EX12). PRO-06: and prints labels.
     for (const role of ["admin", "user"] as const) {
       expect(visibleNav("merchant", role).map((e) => e.href)).toEqual([
         "/pro",
         "/pro/points",
         "/pro/equipe",
+        "/pro/etiquettes",
       ]);
     }
   });
@@ -35,6 +36,7 @@ describe("space nav", () => {
       "/pro/points",
       "/pro/equipe",
       "/pro/commandes",
+      "/pro/etiquettes",
       "/pro/import",
       "/pro/cod",
       "/pro/factures",

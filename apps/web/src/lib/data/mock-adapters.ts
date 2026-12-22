@@ -24,6 +24,7 @@ import { setNewPassword, signIn } from "./auth";
 import { EXAMPLE_PRICE_TABLE } from "./fixtures/pricing";
 import { getDashboard, getOrderDetail, listOrders } from "./account-orders";
 import { cancelOrder } from "./cancel";
+import { listLabelOrders, printLabels } from "./labels";
 import { cancelOption, mockCancelOffer, mockCancelRecord } from "./cancel-option";
 import { readTable } from "./mock-db";
 import { ACCOUNT_ORDERS, type AccountOrder } from "./order-model";
@@ -58,6 +59,7 @@ import type {
   ClaimsPort,
   OrderAccountPort,
   OrdersPort,
+  LabelsPort,
   PricingPort,
   QuoteAnswer,
   ProfilePort,
@@ -103,6 +105,10 @@ export function createMockOrders(): OrdersPort {
     lookupRecipientLink,
     updateRecipientLink,
   };
+}
+
+export function createMockLabels(): LabelsPort {
+  return { kind: "mock", listToLabel: listLabelOrders, print: printLabels };
 }
 
 export function createMockPricing(): PricingPort {
