@@ -240,13 +240,14 @@ test("BO-02 DR07 a driver on a run with an old point shows both states, once eac
   }
 });
 
+// The ids run against the names: the cluster marker goes by the lowest id, the lists by name.
 const crowd = Array.from({ length: 30 }, (_, i) => ({
   ...M_FREE,
-  driver_id: `5f1d7c1e-0a52-4c0e-9b6a-1c1a1f5b4${String(i).padStart(3, "0")}`,
+  driver_id: `5f1d7c1e-0a52-4c0e-9b6a-1c1a1f5b4${String(29 - i).padStart(3, "0")}`,
   name: `Livreur ${String(i + 1).padStart(2, "0")}`,
   state: (["free", "onRun", "offered"] as const)[i % 3]!,
 }));
-const FIRST = crowd[0]!.driver_id;
+const FIRST = crowd[29]!.driver_id;
 
 /** These markers of the map (all by default) lie inside its box, and the page does not scroll sideways. */
 async function insideBox(page: Page, markers = "button") {

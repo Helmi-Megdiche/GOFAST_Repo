@@ -214,7 +214,8 @@ export function MapCard({
     setRefocus({ to: [`button[data-driver="${id}"]`, `[data-driver-row="${id}"]`] });
   };
   const closeCluster = () => {
-    const id = members[0]?.driver_id;
+    // The marker of a cluster carries its first id, whatever the order of the names.
+    const id = opened?.ids[0];
     setOpened(null);
     setRefocus({ to: id ? [`button[data-cluster="${id}"]`, `[data-driver-row="${id}"]`] : [] });
   };
