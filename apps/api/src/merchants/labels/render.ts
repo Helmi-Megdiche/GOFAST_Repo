@@ -1,7 +1,7 @@
 import PDFDocument from "pdfkit";
+import { code128 } from "@fastgo/domain";
 import { PRINT_COLORS } from "@fastgo/ui/print-colors";
 import { canvas, open, type Box, type Style, type TextValue } from "../../pdf/canvas.ts";
-import { code128 } from "./code128.ts";
 import { LOGO } from "./logo.ts";
 import type { Label, LabelsModel } from "./model.ts";
 
