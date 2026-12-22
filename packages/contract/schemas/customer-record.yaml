@@ -13,7 +13,8 @@ CustomerCreditState:
   enum: [ok, near_limit, limit_reached, overdue]
   description: >-
     The first that applies: `overdue` (as the filter), `limit_reached` (the outstanding balance is at or above the contract's limit, R211),
-    `near_limit` (A10 "Proche du plafond": at or above 80 % of the limit. PROVISIONAL, the cahier gives no value), else `ok`.
+    `near_limit` (A10 "Proche du plafond": at or above 80 % of the limit. PROVISIONAL, the cahier gives no value), else `ok`. Without a limit (a
+    private customer, or no approved contract) only `overdue` and `ok` apply. A closed company is always `ok`.
 CustomerFinance:
   type: object
   description: Null for Agent and Service client (rows DR02 and DR14).
@@ -26,7 +27,7 @@ CustomerFinance:
       description: The company has an `approved` contract (R104).
     contract_to_approve:
       type: boolean
-      description: The company has a contract in `draft`.
+      description: The company is active and has a contract in `draft`.
     outstanding_millimes:
       description: >-
         The balance of `getCreditBalance` for a company, the unpaid return balance (R605) for a private customer. Null for a closed company.
@@ -55,7 +56,7 @@ CustomerRecordSummary:
     orders_30d:
       type: integer
       minimum: 0
-      description: Orders created in the last 30 days, canceled ones included.
+      description: Orders created in the last 30 days, canceled ones included (PROVISIONAL).
     returned_30d:
       type: integer
       minimum: 0
@@ -124,6 +125,8 @@ CustomerRecord:
     - phone
     - phone_verified
     - email
+    - contact_locked
+    - email_locked
     - tax_number
     - orders_30d
     - returned_30d
@@ -142,7 +145,7 @@ CustomerRecord:
       description: A11 "client depuis".
     phone:
       description: >-
-        The phone of a private customer; for a company, the phone of its first `admin` (A11 "Appeler"). Null when there is none.
+        The phone of a private customer; for a company, the phone of its first active `admin`, by date (A11 "Appeler"). Null when there is none.
       oneOf:
         - $ref: "common.yaml#/PhoneE164"
         - type: "null"
@@ -151,7 +154,13 @@ CustomerRecord:
       description: Whether `phone` was verified by SMS (R102). False when `phone` is null.
     email:
       type: [string, "null"]
-      description: The e-mail of a private customer. Null for a company; its people are in `contacts`.
+      description: The e-mail of the same person as `phone`.
+    contact_locked:
+      type: boolean
+      description: True once the person of `phone` uses the account; `updateCustomerRecord` then refuses a new `phone` or `contact_name`.
+    email_locked:
+      type: boolean
+      description: The same for `email` (a password or a Google identity is set).
     tax_number:
       type: [string, "null"]
       description: Matricule fiscal (PRO-01). Null for a private customer.
@@ -209,6 +218,7 @@ CustomerRecordUpdate:
   additionalProperties: false
   properties:
     name: { type: string, minLength: 1, maxLength: 120 }
+    contact_name: { type: string, minLength: 1, maxLength: 120 }
     tax_number: { type: [string, "null"], minLength: 1, maxLength: 40 }
     phone: { $ref: "common.yaml#/PhoneE164" }
     email: { type: [string, "null"], format: email, maxLength: 254 }

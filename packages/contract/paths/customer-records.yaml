@@ -17,13 +17,13 @@ get:
       description: >-
         The chips of A10. `merchant` and `individual` keep one kind. `overdue` ("Avec impayé") keeps the companies with a monthly invoice unpaid after its
         `due_on` (R211) and the private customers with an unpaid return balance (R605). `to_approve` ("À valider") keeps the companies with a
-        contract in `draft` (R104). Absent: every record.
+        contract in `draft` (R104; PROVISIONAL reading of the mockup), closed companies left out. Absent: every record.
       schema: { $ref: "../schemas/customer-record.yaml#/CustomerRecordView" }
     - name: q
       in: query
       description: >-
         Keeps the records whose name contains this text, whose tax number starts with it, or whose phone (a member's phone for a company) is exactly this E.164
-        number; letter case ignored. Trimmed; only spaces is no filter.
+        number; letter case ignored. Trimmed; only spaces is no filter. Not limited and not audited: these roles read every customer here (DR12).
       schema: { type: string, minLength: 1, maxLength: 100 }
     - $ref: "../parameters.yaml#/Cursor"
     - $ref: "../parameters.yaml#/Limit"

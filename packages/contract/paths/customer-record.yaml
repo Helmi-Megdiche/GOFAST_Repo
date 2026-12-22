@@ -28,10 +28,12 @@ patch:
   summary: Change a customer
   description: >-
     BOR7 (BO-10, DR13). Agent, Opérations and Admin. Only the fields sent change. `name` is the legal name of a company or the name of a private
-    customer. `tax_number` is for a company only; `email` and `phone` are for a private customer only (a company's people belong to its own team, EX12): a
-    field of the other kind answers 400 `invalid`. `phone` corrects a number that was never verified; once verified it is the customer's own (R102)
-    and the answer is 409 STATE_CONFLICT with the field `phone` and the reason `phoneVerified`. A closed record answers 409 with the field `id` and the
-    reason `closed`. 422 `phoneTaken` and `emailTaken` as in `createCustomerRecord`. A change is written in the audit log (R805); a call that
+    customer. `tax_number` and `contact_name` are for a company only and answer 400 `invalid` for a private customer. `phone`, `email` and
+    `contact_name` correct a typing error on the person: the private customer, or the first `admin` of the company (the one in `phone`). They stop once
+    the person uses the account, which is then theirs (R102, EX12): `phone` and `contact_name` once the phone is verified or a password or a Google
+    identity is set, `email` once a password or a Google identity is set (it signs them in). The answer is then 409 STATE_CONFLICT with that field
+    and the reason `accountActive`; sending the value already held is no change. A company with no active `admin` answers 409 `noContact` on these fields. A closed record answers
+    409 with the field `id` and the reason `closed`. 422 `phoneTaken` and `emailTaken` as in `createCustomerRecord`. A change is written in the audit log (R805); a call that
     changes nothing answers 200 and writes nothing. Suspension is not here (BOR8).
   tags: [merchants]
   x-roles: [agent, operations, admin]

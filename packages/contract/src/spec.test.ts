@@ -4512,6 +4512,14 @@ describe("BOR7 BO-10: the customer records (DR12, DR13)", () => {
     expect(valid("CustomerRecordUpdate", {})).toBe(false);
     expect(valid("CustomerRecordUpdate", { tax_number: null })).toBe(true);
     expect(valid("CustomerRecordUpdate", { status: "closed" })).toBe(false);
+    expect(valid("CustomerRecordUpdate", { contact_name: "Yasmine T." })).toBe(true);
+  });
+
+  it("R101 R102: staff correct a contact only until the person uses the account", () => {
+    const text = String(op("updateCustomerRecord").description);
+    for (const reason of ["accountActive", "noContact", "closed"]) expect(text).toContain(reason);
+    for (const field of ["contact_locked", "email_locked"])
+      expect(schemas.CustomerRecord?.required).toContain(field);
   });
 
   it("BO-03 A11: the order list keeps the orders of one record, for staff only", () => {
