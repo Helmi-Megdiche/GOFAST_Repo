@@ -163,10 +163,11 @@ export function PrepareTransfers({
                   <p>{t.rich("failed", { count: state.result.failed.length, n: number })}</p>
                   <ul className="flex flex-col gap-1 text-danger">
                     {state.result.failed.map(({ item, refusal }) => (
-                      <li key={item.company_id}>
-                        <Name>{item.company_name}</Name>
-                        {" : "}
-                        {errors(refusal)}
+                      <li key={item.company_id} className="flex flex-col">
+                        <span className="font-semibold">
+                          <Name>{item.company_name}</Name>
+                        </span>
+                        <span>{errors(refusal)}</span>
                       </li>
                     ))}
                   </ul>
