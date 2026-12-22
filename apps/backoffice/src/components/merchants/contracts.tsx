@@ -60,7 +60,7 @@ export function ContractTable({
           <THead>
             <Tr>
               {showCompany ? <Th>{t("columns.company")}</Th> : null}
-              <Th alignEnd>{t("columns.limit")}</Th>
+              <Th alignEnd={showCompany}>{t("columns.limit")}</Th>
               <Th>{t("columns.terms")}</Th>
               <Th>{t("columns.cod")}</Th>
               <Th>{t("columns.status")}</Th>
@@ -80,7 +80,7 @@ export function ContractTable({
                     </Link>
                   </Td>
                 ) : null}
-                <Td alignEnd label={t("columns.limit")}>
+                <Td alignEnd={showCompany} label={t("columns.limit")}>
                   <Money millimes={contract.credit_limit_millimes} />
                 </Td>
                 <Td label={t("columns.terms")}>

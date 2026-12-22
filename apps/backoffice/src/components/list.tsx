@@ -55,6 +55,8 @@ export function MoreFooter({
   onMore: () => void;
 }) {
   const t = useTranslations("backoffice.list");
+  // The list already says that it is empty.
+  if (count === 0 && !hasMore) return null;
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-5 py-3">
       <p className="text-sm text-muted">

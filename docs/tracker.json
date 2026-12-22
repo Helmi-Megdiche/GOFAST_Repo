@@ -138,7 +138,7 @@
   "PRO-01": {
    "state": "partial",
    "name": "Company account with several users",
-   "note": "Contracts merged (MER1); team with roles is MER6"
+   "note": "Contracts merged (MER1), with their back-office screens (MER9); team with roles is MER6"
   },
   "PRO-02": {
    "state": "partial",
@@ -205,8 +205,9 @@
    "note": "Failed pickups and failed deliveries done; full returns screen not built"
   },
   "BO-10": {
-   "state": "todo",
-   "name": "Customers: record, history, suspension"
+   "state": "partial",
+   "name": "Customers: record, history, suspension",
+   "note": "Client page A11 has the head, credit, contracts and COD payouts (MER9); list, addresses, history and suspension not built"
   },
   "BO-11": {
    "state": "partial",
@@ -276,7 +277,7 @@
   "FIN-02": {
    "state": "partial",
    "name": "Monthly grouped invoice for merchants",
-   "note": "API merged (MER2); back-office screen is MER9"
+   "note": "API merged (MER2); the back-office screen to issue the monthly invoices is not built"
   },
   "FIN-03": {
    "state": "partial",
@@ -302,9 +303,9 @@
    "note": "L1 is the list only; automatic reminders are L2"
   },
   "FIN-08": {
-   "state": "partial",
+   "state": "done",
    "name": "COD payouts with statement",
-   "note": "API merged (MER4); back-office screen is MER9"
+   "note": "API (MER4) and back-office A23 with the statement (MER9)"
   },
   "FIN-09": {
    "state": "done",
@@ -769,8 +770,10 @@
    "id": "MER9",
    "group": "merchants",
    "title": "Back office: contracts and COD payouts",
-   "state": "todo",
-   "prs": []
+   "state": "done",
+   "prs": [
+    388
+   ]
   },
   {
    "id": "SEO2",
