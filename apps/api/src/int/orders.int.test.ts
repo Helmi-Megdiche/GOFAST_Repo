@@ -386,6 +386,7 @@ describe("definer functions", () => {
       "pickup_arrivals",
       "price_grid_at", // ADM2 (0083): the one place that picks the price grid
       "price_grid_of_order",
+      "promised_at", // ADM3 (0086): reads the promise settings in force at the pickup
       "proof_far_alert", // GH-230 (0050): R403, internal, owned by fastgo_driver_writer
       "proof_file", // SUI-05 (0085)
       "purge_recipient_positions", // GH-38 SUI-03 (0057): the worker erases the shared positions (R406), owned by fastgo_order_writer
@@ -506,6 +507,7 @@ describe("definer functions", () => {
           "create_price_list",
           "price_grid_at",
           "price_grid_of_order",
+          "promised_at", // ADM3 (0086): a definer since it reads the setting changes; still no grant to readonly or worker
           "company_has_approved_contract",
           "contract_actor",
           "create_contract",
