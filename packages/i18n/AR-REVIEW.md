@@ -352,6 +352,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.actions.lossValidated` | المصادقة على ضياع | Validation de perte | [ ] |
 | `backoffice.audit.actions.order_edit` | تعديل طلبية | Commande modifiée | [ ] |
 | `backoffice.audit.actions.order_phone_created` | إنشاء طلبية بالهاتف | Commande créée par téléphone | [ ] |
+| `backoffice.audit.actions.parcelWeighed` | وزن طرد | Pesée d'un colis | [ ] |
 | `backoffice.audit.actions.password_reset` | إعادة تعيين كلمة السر | Mot de passe réinitialisé | [ ] |
 | `backoffice.audit.actions.paymentCanceled` | إلغاء دفعة | Annulation de règlement | [ ] |
 | `backoffice.audit.actions.paymentEntered` | تسجيل دفعة | Saisie d'un règlement | [ ] |
@@ -416,6 +417,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.entities.driver_device` | هاتف سائق | Téléphone de livreur | [ ] |
 | `backoffice.audit.entities.loss_declaration` | تصريح بالضياع | Déclaration de perte | [ ] |
 | `backoffice.audit.entities.order` | طلبية | Commande | [ ] |
+| `backoffice.audit.entities.parcel` | طرد | Colis | [ ] |
 | `backoffice.audit.entities.payment` | دفعة | Règlement | [ ] |
 | `backoffice.audit.entities.priceList` | جدول أسعار | Grille de prix | [ ] |
 | `backoffice.audit.entities.refund` | استرجاع مبلغ | Remboursement | [ ] |
@@ -1167,6 +1169,23 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.dispatch.map.zonesRetry` | إعادة تحميل الخلفية | Recharger le fond | [ ] |
 | `backoffice.dispatch.map.zoomIn` | تكبير | Zoomer | [ ] |
 | `backoffice.dispatch.map.zoomOut` | تصغير | Dézoomer | [ ] |
+| `backoffice.dispatch.offers.columns.action` | إجراء | Action | [ ] |
+| `backoffice.dispatch.offers.columns.code` | رقم التتبع | Numéro de suivi | [ ] |
+| `backoffice.dispatch.offers.columns.driver` | السائق | Livreur | [ ] |
+| `backoffice.dispatch.offers.columns.kind` | الرحلة | Trajet | [ ] |
+| `backoffice.dispatch.offers.columns.since` | معروض منذ | Proposée depuis | [ ] |
+| `backoffice.dispatch.offers.columns.until` | إلى غاية | Jusqu'à | [ ] |
+| `backoffice.dispatch.offers.delivery` | توصيل | Livraison | [ ] |
+| `backoffice.dispatch.offers.error` | تعذر تحميل العروض. | Impossible de charger les offres. | [ ] |
+| `backoffice.dispatch.offers.loading` | جار تحميل العروض… | Chargement des offres… | [ ] |
+| `backoffice.dispatch.offers.next` | التالي | Suivant | [ ] |
+| `backoffice.dispatch.offers.noEnd` | دون أجل | Sans limite | [ ] |
+| `backoffice.dispatch.offers.pagination` | صفحات العروض | Pages des offres | [ ] |
+| `backoffice.dispatch.offers.pickup` | استلام | Collecte | [ ] |
+| `backoffice.dispatch.offers.previous` | السابق | Précédent | [ ] |
+| `backoffice.dispatch.offers.remove` | سحب | Retirer | [ ] |
+| `backoffice.dispatch.offers.removeLabel` | سحب عرض الطلبية {code} | Retirer l'offre de la commande {code} | [ ] |
+| `backoffice.dispatch.offers.title` | عروض دون رد | Offres sans réponse | [ ] |
 | `backoffice.dispatch.queue.alert` | بلغ حدّ الرفض | Seuil de refus atteint | [ ] |
 | `backoffice.dispatch.queue.bulky` | كبير الحجم | Volumineux | [ ] |
 | `backoffice.dispatch.queue.caption` | الطلبات التي تنتظر سائقًا | Commandes en attente d'un livreur | [ ] |
@@ -2002,6 +2021,175 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.orders.toConfirm.open` | عرض | Voir | [ ] |
 | `backoffice.orders.toConfirm.openLabel` | عرض الطلب {code} | Voir la commande {code} | [ ] |
 | `backoffice.orders.toConfirm.order` | الأحدث أولاً. | Les plus récentes d'abord. | [ ] |
+| `backoffice.parcels.action.assigned` | التوصيل جار مع <name></name>. | Livraison en cours avec <name></name>. | [ ] |
+| `backoffice.parcels.action.busy` | جار الإرسال… | Envoi… | [ ] |
+| `backoffice.parcels.action.claim` | عرض الشكوى <code></code> | Voir la réclamation <code></code> | [ ] |
+| `backoffice.parcels.action.close` | إغلاق | Fermer | [ ] |
+| `backoffice.parcels.action.explain.awaitRecipient` | تعذر التسليم. ما زال بإمكان المرسل إليه اختيار موعد. | La remise a raté. Le destinataire peut encore choisir un créneau. | [ ] |
+| `backoffice.parcels.action.explain.decideReturn` | أخفقت المحاولة الأخيرة: قرروا إرجاع الطرد إلى المرسل. | Le dernier essai a raté : décidez du retour à l'expéditeur. | [ ] |
+| `backoffice.parcels.action.explain.handBack` | الطرد في طريقه إلى المرسل. سجلوا تسليمه عند إتمامه. | Le colis repart chez l'expéditeur. Enregistrez sa remise quand c'est fait. | [ ] |
+| `backoffice.parcels.action.explain.newAttempt` | يجب تنظيم محاولة تسليم جديدة. | Un nouvel essai de remise est à organiser. | [ ] |
+| `backoffice.parcels.action.explain.none` | لا يوجد ما يجب فعله لهذا الطرد في هذه الشاشة. | Rien à faire pour ce colis sur cet écran. | [ ] |
+| `backoffice.parcels.action.explain.validateLoss` | تم التصريح بضياع. يجب على مسؤول العمليات المصادقة عليه. | Une perte est déclarée. Le responsable des opérations doit la valider. | [ ] |
+| `backoffice.parcels.action.fee` | رسوم الإرجاع المعلنة: <amount></amount> | Frais de retour annoncés : <amount></amount> | [ ] |
+| `backoffice.parcels.action.found` | تم العثور على الطرد | Colis retrouvé | [ ] |
+| `backoffice.parcels.action.handBack` | سُلِّم إلى المرسل | Rendu à l'expéditeur | [ ] |
+| `backoffice.parcels.action.noFee` | لا توجد رسوم إرجاع معلنة. | Aucun frais de retour annoncé. | [ ] |
+| `backoffice.parcels.action.offer` | أُرسل عرض التوصيل إلى <name></name> دون رد. | Offre de livraison envoyée à <name></name>, sans réponse. | [ ] |
+| `backoffice.parcels.action.offerNoName` | أُرسل عرض التوصيل دون رد. | Offre de livraison envoyée, sans réponse. | [ ] |
+| `backoffice.parcels.action.proposed` | إرجاع مقترح | Retour proposé | [ ] |
+| `backoffice.parcels.action.receive` | تم استلامه في المستودع | Reçu au dépôt | [ ] |
+| `backoffice.parcels.action.removeOffer` | سحب العرض | Retirer l'offre | [ ] |
+| `backoffice.parcels.action.retry` | محاولة جديدة | Nouvel essai | [ ] |
+| `backoffice.parcels.action.return` | إرجاع إلى المرسل | Retour à l'expéditeur | [ ] |
+| `backoffice.parcels.action.title` | الإجراء التالي | Prochaine action | [ ] |
+| `backoffice.parcels.attempts` | <n>{count}</n> من <n>{max}</n> | <n>{count}</n> sur <n>{max}</n> | [ ] |
+| `backoffice.parcels.claimOpen` | شكوى مفتوحة | Réclamation ouverte | [ ] |
+| `backoffice.parcels.deadline.past` | انقضى الأجل | Dépassée | [ ] |
+| `backoffice.parcels.deadline.today` | اليوم | Aujourd'hui | [ ] |
+| `backoffice.parcels.deadline.tomorrow` | غدا | Demain | [ ] |
+| `backoffice.parcels.detail.attempts` | المحاولات | Tentatives | [ ] |
+| `backoffice.parcels.detail.back` | الطرود والمرتجعات | Colis et retours | [ ] |
+| `backoffice.parcels.detail.deadline` | الأجل | Date limite | [ ] |
+| `backoffice.parcels.detail.error` | تعذر تحميل الطرد. | Impossible de charger le colis. | [ ] |
+| `backoffice.parcels.detail.failure` | آخر إخفاق | Dernier échec | [ ] |
+| `backoffice.parcels.detail.info` | الطرد | Le colis | [ ] |
+| `backoffice.parcels.detail.loading` | جار تحميل الطرد… | Chargement du colis… | [ ] |
+| `backoffice.parcels.detail.noFailure` | لا يوجد إخفاق | Aucun échec | [ ] |
+| `backoffice.parcels.detail.notFound` | هذا الطرد غير موجود. | Ce colis n'existe pas. | [ ] |
+| `backoffice.parcels.detail.note` | ملاحظة: {note} | Note : {note} | [ ] |
+| `backoffice.parcels.detail.noteRecipientNoAnswer` | لم يجب المرسل إليه في الوقت المحدد | Le destinataire n'a pas répondu à temps | [ ] |
+| `backoffice.parcels.detail.order` | الطلبية | Commande | [ ] |
+| `backoffice.parcels.detail.photo` | عرض الصورة | Voir la photo | [ ] |
+| `backoffice.parcels.detail.photoAlt` | صورة التسليم المتعذر للطرد {code} | Photo de la remise ratée du colis {code} | [ ] |
+| `backoffice.parcels.detail.photoTitle` | صورة التسليم المتعذر للطرد <code></code> | Photo de la remise ratée du colis <code></code> | [ ] |
+| `backoffice.parcels.detail.position` | الطرد | Colis | [ ] |
+| `backoffice.parcels.detail.positionValue` | <n>{position}</n> من <n>{count}</n> | <n>{position}</n> sur <n>{count}</n> | [ ] |
+| `backoffice.parcels.detail.recipient` | المرسل إليه | Destinataire | [ ] |
+| `backoffice.parcels.detail.sender` | المرسل | Expéditeur | [ ] |
+| `backoffice.parcels.detail.slot` | الموعد المختار | Créneau choisi | [ ] |
+| `backoffice.parcels.detail.slotValue` | <date></date>، من <start></start> إلى <end></end> | <date></date>, <start></start> à <end></end> | [ ] |
+| `backoffice.parcels.handBack.charged` | تُحتسب على المرسل رسوم الإرجاع المعلنة (<amount></amount>). | Les frais de retour annoncés (<amount></amount>) sont facturés à l'expéditeur. | [ ] |
+| `backoffice.parcels.handBack.free` | الإرجاع مجاني: الخطأ من GOFAST. | Retour gratuit : GOFAST est en tort. | [ ] |
+| `backoffice.parcels.handBack.gofast` | خطأ من GOFAST | Faute de GOFAST | [ ] |
+| `backoffice.parcels.handBack.legend` | سبب الإرجاع | Cause du retour | [ ] |
+| `backoffice.parcels.handBack.none` | ليس بخطأ من GOFAST | Pas une faute de GOFAST | [ ] |
+| `backoffice.parcels.handBack.nothing` | لا توجد رسوم إرجاع للاحتساب. | Aucun frais de retour à facturer. | [ ] |
+| `backoffice.parcels.handBack.reason` | ما الخطأ الذي ارتكبته GOFAST | Ce que GOFAST a mal fait | [ ] |
+| `backoffice.parcels.handBack.reasonHint` | إجباري، 500 حرف على الأكثر. | Obligatoire, 500 caractères au maximum. | [ ] |
+| `backoffice.parcels.handBack.required` | اذكروا ما حدث. | Indiquez ce qui s'est passé. | [ ] |
+| `backoffice.parcels.handBack.submit` | تأكيد التسليم | Confirmer la remise | [ ] |
+| `backoffice.parcels.handBack.title` | هل سُلِّم الطرد <code></code> إلى المرسل؟ | Colis <code></code> rendu à l'expéditeur ? | [ ] |
+| `backoffice.parcels.list.columns.actions` | إجراء | Action | [ ] |
+| `backoffice.parcels.list.columns.attempts` | المحاولات | Tentatives | [ ] |
+| `backoffice.parcels.list.columns.client` | الحريف | Client | [ ] |
+| `backoffice.parcels.list.columns.deadline` | الأجل | Date limite | [ ] |
+| `backoffice.parcels.list.columns.next` | الإجراء التالي | Prochaine action | [ ] |
+| `backoffice.parcels.list.columns.parcel` | الطرد | Colis | [ ] |
+| `backoffice.parcels.list.columns.reason` | السبب | Motif | [ ] |
+| `backoffice.parcels.list.decide` | اتخاذ القرار | Décider | [ ] |
+| `backoffice.parcels.list.decideLabel` | اتخاذ القرار: إرجاع الطرد {code} | Décider du retour du colis {code} | [ ] |
+| `backoffice.parcels.list.empty` | لا توجد طرود في هذه القائمة. | Aucun colis dans cette file. | [ ] |
+| `backoffice.parcels.list.error` | تعذر تحميل الطرود. | Impossible de charger les colis. | [ ] |
+| `backoffice.parcels.list.loading` | جار تحميل الطرود… | Chargement des colis… | [ ] |
+| `backoffice.parcels.list.openLabel` | عرض الطرد {code} | Voir le colis {code} | [ ] |
+| `backoffice.parcels.list.summary` | {count, plural, zero {لا طرود في هذه الصفحة} one {طرد واحد في هذه الصفحة} two {طردان في هذه الصفحة} few {# طرود في هذه الصفحة} many {# طردًا في هذه الصفحة} other {# طرد في هذه الصفحة}} · الصفحة {page} | {count, plural, one {# colis sur cette page} other {# colis sur cette page}} · Page {page} | [ ] |
+| `backoffice.parcels.list.ticket` | التذكرة | Ticket | [ ] |
+| `backoffice.parcels.list.ticketLabel` | التذكرة: شكوى الطرد {code} | Ticket de la réclamation du colis {code} | [ ] |
+| `backoffice.parcels.list.view` | عرض | Voir | [ ] |
+| `backoffice.parcels.list.viewLabel` | عرض صفحة الطرد {code} | Voir la page du colis {code} | [ ] |
+| `backoffice.parcels.loss.declare` | التصريح بضياع الطرد | Déclarer le colis perdu | [ ] |
+| `backoffice.parcels.loss.declareHint` | إجباري، 500 حرف على الأكثر. | Obligatoire, 500 caractères au maximum. | [ ] |
+| `backoffice.parcels.loss.declareReason` | سبب الضياع | Motif de la perte | [ ] |
+| `backoffice.parcels.loss.declareRequired` | اذكروا سبب الضياع. | Indiquez le motif de la perte. | [ ] |
+| `backoffice.parcels.loss.declareSubmit` | التصريح بالضياع | Déclarer la perte | [ ] |
+| `backoffice.parcels.loss.declareText` | لا تتغير حالة الطرد إلا بعد مصادقة شخص آخر. | Le colis ne change d'état qu'après validation par une autre personne. | [ ] |
+| `backoffice.parcels.loss.declareTitle` | التصريح بضياع الطرد <code></code>؟ | Déclarer perdu le colis <code></code> ? | [ ] |
+| `backoffice.parcels.loss.open` | تم التصريح بالضياع، في انتظار المصادقة. | Perte déclarée, en attente de validation. | [ ] |
+| `backoffice.parcels.loss.reason` | السبب: {reason} | Motif : {reason} | [ ] |
+| `backoffice.parcels.loss.sameActor` | أنتم من صرح بهذا الضياع: يجب أن يصادق عليه شخص آخر من العمليات. | Vous avez déclaré cette perte : une autre personne des opérations doit la valider. | [ ] |
+| `backoffice.parcels.loss.since` | صُرِّح به في <date></date> | Déclarée le <date></date> | [ ] |
+| `backoffice.parcels.loss.text` | إذا تعذر العثور على الطرد، صرحوا بضياعه. ثم يصادق عليه شخص آخر. | Si le colis est introuvable, déclarez sa perte. Une autre personne la valide ensuite. | [ ] |
+| `backoffice.parcels.loss.title` | الضياع | Perte | [ ] |
+| `backoffice.parcels.loss.validate` | المصادقة على الضياع | Valider la perte | [ ] |
+| `backoffice.parcels.loss.validateText` | تصبح حالة الطرد « مفقود ». لا يمكن إلغاء هذه المصادقة. | Le colis passe « Perdu ». Cette validation ne peut pas être annulée. | [ ] |
+| `backoffice.parcels.loss.validateTitle` | المصادقة على ضياع الطرد <code></code>؟ | Valider la perte du colis <code></code> ? | [ ] |
+| `backoffice.parcels.moves.by` | بواسطة <who></who> | Par <who></who> | [ ] |
+| `backoffice.parcels.moves.client` | الحريف | Client | [ ] |
+| `backoffice.parcels.moves.driver` | السائق | Livreur | [ ] |
+| `backoffice.parcels.moves.empty` | لا توجد أي حركة. | Aucun mouvement. | [ ] |
+| `backoffice.parcels.moves.note` | ملاحظة: {note} | Note : {note} | [ ] |
+| `backoffice.parcels.moves.staff` | الفريق | Équipe | [ ] |
+| `backoffice.parcels.moves.system` | النظام | Système | [ ] |
+| `backoffice.parcels.moves.title` | حركة الطرد | Mouvements | [ ] |
+| `backoffice.parcels.next.awaitRecipient` | في انتظار المرسل إليه | Attend le destinataire | [ ] |
+| `backoffice.parcels.next.decideReturn` | إرجاع في انتظار القرار | Retour à décider | [ ] |
+| `backoffice.parcels.next.handBack` | إرجاع جار | Retour en cours | [ ] |
+| `backoffice.parcels.next.newAttempt` | محاولة جديدة | Nouvel essai | [ ] |
+| `backoffice.parcels.next.none` | لا شيء | Aucune | [ ] |
+| `backoffice.parcels.next.validateLoss` | ضياع في انتظار المصادقة | Perte à valider | [ ] |
+| `backoffice.parcels.offerDialog.submit` | سحب العرض | Retirer l'offre | [ ] |
+| `backoffice.parcels.offerDialog.text` | لن يتمكن السائق من قبوله. تعود الطلبية إلى قائمة الانتظار. | Le livreur ne pourra plus l'accepter. La commande retourne dans la file. | [ ] |
+| `backoffice.parcels.offerDialog.title` | سحب عرض الطلبية <code></code>؟ | Retirer l'offre de la commande <code></code> ? | [ ] |
+| `backoffice.parcels.outcome.alreadyDeclared` | صرح شخص آخر بهذا الضياع. | Une autre personne a déjà déclaré cette perte. | [ ] |
+| `backoffice.parcels.outcome.alreadyValidated` | تمت المصادقة على هذا الضياع من قبل. | Cette perte est déjà validée. | [ ] |
+| `backoffice.parcels.outcome.attemptsExhausted` | استُنفد عدد المحاولات: لم يبق إلا الإرجاع إلى المرسل. | Le nombre d'essais est atteint : seul le retour à l'expéditeur reste possible. | [ ] |
+| `backoffice.parcels.outcome.forbidden` | ليست لديكم صلاحية القيام بهذا الإجراء. | Vous n'avez pas le droit d'effectuer cette action. | [ ] |
+| `backoffice.parcels.outcome.found` | تم العثور على الطرد. هو الآن في المستودع. | Colis retrouvé. Il est au dépôt. | [ ] |
+| `backoffice.parcels.outcome.handedBack` | سُجل تسليم الطرد إلى المرسل. | Remise à l'expéditeur enregistrée. | [ ] |
+| `backoffice.parcels.outcome.keyReused` | تعذرت معالجة الطلب. أعيدوا تحميل الصفحة. | La demande n'a pas pu être traitée. Rechargez la page. | [ ] |
+| `backoffice.parcels.outcome.lossDeclared` | سُجل التصريح بالضياع. يجب أن يصادق عليه شخص آخر. | Perte déclarée. Une autre personne doit la valider. | [ ] |
+| `backoffice.parcels.outcome.lossValidated` | تمت المصادقة على الضياع. | Perte validée. | [ ] |
+| `backoffice.parcels.outcome.notFound` | غير موجود: أعيد تحميل المعلومات. | Introuvable : les informations ont été rechargées. | [ ] |
+| `backoffice.parcels.outcome.notLost` | هذا الطرد غير مسجل كمفقود. | Ce colis n'est pas déclaré perdu. | [ ] |
+| `backoffice.parcels.outcome.notLostable` | لا يمكن تسجيل الضياع في هذه الحالة. | La perte ne peut pas être enregistrée dans cet état. | [ ] |
+| `backoffice.parcels.outcome.notReceivable` | لا يمكن استلام هذا الطرد في المستودع. | Ce colis ne peut pas être reçu au dépôt. | [ ] |
+| `backoffice.parcels.outcome.notRetryable` | لم يعد بالإمكان إعادة محاولة تسليم هذا الطرد. | Ce colis ne peut plus faire l'objet d'un nouvel essai. | [ ] |
+| `backoffice.parcels.outcome.notReturnable` | لم يعد بالإمكان إرجاع هذا الطرد إلى المرسل. | Ce colis ne peut plus être renvoyé à l'expéditeur. | [ ] |
+| `backoffice.parcels.outcome.notReturning` | هذا الطرد ليس بصدد الإرجاع. | Ce colis n'est pas en cours de retour. | [ ] |
+| `backoffice.parcels.outcome.notUnassignable` | قبل السائق العرض: لم يعد بالإمكان سحبه. | Le livreur a déjà accepté : l'offre ne peut plus être retirée. | [ ] |
+| `backoffice.parcels.outcome.notWeighable` | لم يعد بالإمكان وزن هذا الطرد. | Ce colis ne peut plus être pesé. | [ ] |
+| `backoffice.parcels.outcome.offerRemoved` | تم سحب العرض. | Offre retirée. | [ ] |
+| `backoffice.parcels.outcome.other` | لم يعد ذلك ممكنا: أعيد تحميل المعلومات. | Ce n'est plus possible : les informations ont été rechargées. | [ ] |
+| `backoffice.parcels.outcome.pickupOpen` | لم ينه السائق عملية الاستلام بعد. | Le livreur n'a pas encore terminé la collecte. | [ ] |
+| `backoffice.parcels.outcome.received` | تم استلام الطرد في المستودع. | Colis reçu au dépôt. | [ ] |
+| `backoffice.parcels.outcome.rejected` | رفض الخادم الطلب. أعيدوا تحميل الصفحة. | La demande a été refusée par le serveur. Rechargez la page. | [ ] |
+| `backoffice.parcels.outcome.retried` | سُجلت المحاولة الجديدة. الطرد في المستودع. | Nouvel essai enregistré. Le colis est au dépôt. | [ ] |
+| `backoffice.parcels.outcome.returned` | سُجل الإرجاع. الطرد في طريقه إلى المرسل. | Retour enregistré. Le colis repart chez l'expéditeur. | [ ] |
+| `backoffice.parcels.outcome.sameActor` | لا يمكنكم المصادقة على ضياع صرحتم به. | Vous ne pouvez pas valider la perte que vous avez déclarée. | [ ] |
+| `backoffice.parcels.outcome.staleFrom` | تغيرت حالة الطرد أو العرض في الأثناء. أعيد تحميل المعلومات. | Le colis ou l'offre a changé entre-temps. Les informations ont été rechargées. | [ ] |
+| `backoffice.parcels.outcome.unavailable` | الخدمة لا تستجيب. أعيدوا المحاولة: لن يُنفذ الإجراء مرتين. | Le service ne répond pas. Réessayez : l'action ne sera pas appliquée deux fois. | [ ] |
+| `backoffice.parcels.outcome.weighed` | تم حفظ الوزن. | Poids enregistré. | [ ] |
+| `backoffice.parcels.scan.busy` | جار البحث… | Recherche… | [ ] |
+| `backoffice.parcels.scan.close` | إغلاق | Fermer | [ ] |
+| `backoffice.parcels.scan.error` | الخدمة لا تستجيب. اضغطوا على زر الإدخال لإعادة المحاولة. | Le service ne répond pas. Appuyez sur Entrée pour réessayer. | [ ] |
+| `backoffice.parcels.scan.field` | امسحوا رقم الطرد أو اكتبوه | Scannez ou tapez le numéro du colis | [ ] |
+| `backoffice.parcels.scan.forbidden` | ليست لديكم صلاحية القيام بهذا الإجراء. | Vous n'avez pas le droit d'effectuer cette action. | [ ] |
+| `backoffice.parcels.scan.hint` | رمز الطرد أو رقم التتبع، ثم زر الإدخال. | Code du colis ou numéro de suivi, puis Entrée. | [ ] |
+| `backoffice.parcels.scan.none` | لم يُعثر على أي طرد بالرقم <code></code>. امسحوا من جديد. | Aucun colis trouvé pour <code></code>. Scannez à nouveau. | [ ] |
+| `backoffice.parcels.scan.open` | مسح طرد | Scanner un colis | [ ] |
+| `backoffice.parcels.scan.several` | توجد عدة طرود بهذا الرقم. اختاروا واحدا. | Plusieurs colis pour ce numéro. Choisissez-en un. | [ ] |
+| `backoffice.parcels.scan.submit` | بحث | Chercher | [ ] |
+| `backoffice.parcels.scan.title` | مسح طرد | Scanner un colis | [ ] |
+| `backoffice.parcels.scan.tooLong` | هذا النص ليس رقم طرد. امسحوا من جديد. | Ce texte n'est pas un numéro de colis. Scannez à nouveau. | [ ] |
+| `backoffice.parcels.tabs.at_depot` | في المستودع | Au dépôt | [ ] |
+| `backoffice.parcels.tabs.count` | <n>({count})</n> | <n>({count})</n> | [ ] |
+| `backoffice.parcels.tabs.label` | قوائم الطرود | Files de colis | [ ] |
+| `backoffice.parcels.tabs.lost_damaged` | مفقودة أو متضررة | Perdus ou endommagés | [ ] |
+| `backoffice.parcels.tabs.returning` | مرتجعات في الطريق | Retours en cours | [ ] |
+| `backoffice.parcels.tabs.undelivered` | لم تُسلَّم | Non livrés | [ ] |
+| `backoffice.parcels.title` | الطرود والمرتجعات | Colis et retours | [ ] |
+| `backoffice.parcels.unavailable` | الخدمة لا تستجيب. أعيدوا المحاولة: لن يُنفذ الإجراء مرتين. | Le service ne répond pas. Réessayez : l'action ne sera pas appliquée deux fois. | [ ] |
+| `backoffice.parcels.weight.declared` | المصرح به | Déclaré | [ ] |
+| `backoffice.parcels.weight.field` | الوزن المقاس (كغ) | Poids mesuré (kg) | [ ] |
+| `backoffice.parcels.weight.gap` | الفارق يتجاوز المسموح به. يُعلَم الحريف برسالة قصيرة قبل الفاتورة. | Écart au-delà de la tolérance. Le client est prévenu par SMS avant la facture. | [ ] |
+| `backoffice.parcels.weight.hint` | مثلا 2 أو 2,5. | Par exemple 2 ou 2,5. | [ ] |
+| `backoffice.parcels.weight.invalid` | أدخلوا وزنا بالكيلوغرام، بمنزلة عشرية واحدة على الأكثر. | Saisissez un poids en kg, avec une décimale au plus. | [ ] |
+| `backoffice.parcels.weight.kg` | <n>{weight}</n> كغ | <n>{weight}</n> kg | [ ] |
+| `backoffice.parcels.weight.measured` | الموزون | Mesuré | [ ] |
+| `backoffice.parcels.weight.notMeasured` | لم يوزن بعد | Pas encore pesé | [ ] |
+| `backoffice.parcels.weight.submit` | حفظ الوزن | Enregistrer le poids | [ ] |
+| `backoffice.parcels.weight.title` | الوزن | Poids | [ ] |
 | `backoffice.payments.amountReference` | {hasReference, select, yes {<amount></amount> · <ref></ref>} other {<amount></amount>}} | {hasReference, select, yes {<amount></amount> · <ref></ref>} other {<amount></amount>}} | [ ] |
 | `backoffice.payments.cancel.action` | إلغاء | Annuler | [ ] |
 | `backoffice.payments.cancel.actionOf` | إلغاء الدفعة {reference} | Annuler le règlement {reference} | [ ] |

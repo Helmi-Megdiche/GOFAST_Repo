@@ -53,9 +53,11 @@ import { DateTime, Money } from "../format";
 import { ForbiddenPage, Loading, ReadError } from "../orders/read-states";
 import { useRead } from "../orders/use-read";
 import { useSession } from "../session";
+import { isDone } from "../parcels/shared";
 import { DriversPanel } from "./drivers-panel";
 import { MapCard, type Selection } from "./map/map-card";
 import { OnDutyList } from "./map/on-duty-list";
+import { OffersCard } from "./offers-card";
 import { useMapData } from "./map/use-map-data";
 
 /** Numbers stay left-to-right inside Arabic text: the catalogs wrap them in `<n>`. */
@@ -76,6 +78,7 @@ type Attempt = { key: string; body: AssignmentCreate };
 export function DispatchScreen() {
   const t = useTranslations("backoffice.dispatch");
   const nav = useTranslations("backoffice.nav.items");
+  const outcomes = useTranslations("backoffice.parcels.outcome");
   const { state } = useSession();
   const role =
     state.phase === "ready" && state.me && isBackofficeRole(state.me.role) ? state.me.role : null;
@@ -275,6 +278,16 @@ export function DispatchScreen() {
         </Field>
         <ServiceField filters={filters} onChange={go} />
       </Card>
+      <OffersCard
+        round={round}
+        canRemove={canAssign}
+        onOutcome={(outcome) => {
+          setConfirm(null);
+          setNotice({ tone: isDone(outcome) ? "success" : "error", text: outcomes(outcome) });
+          setRound((n) => n + 1);
+          reload();
+        }}
+      />
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,4fr)]">
         <section aria-labelledby="dispatch-queue" className="flex min-w-0 flex-col gap-3">
           <h2 id="dispatch-queue" className="text-h4">

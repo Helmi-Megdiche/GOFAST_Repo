@@ -1,0 +1,326 @@
+import { describe, expect, it } from "vitest";
+import { createApiClient } from "./api";
+import {
+  declareLoss,
+  deadlineOf,
+  fetchOffers,
+  fetchParcel,
+  fetchParcelQueue,
+  foundParcel,
+  handBackParcel,
+  parcelActions,
+  queueTab,
+  receiveParcel,
+  removeOffer,
+  scanQuery,
+  searchParcels,
+  validateLoss,
+  weighParcel,
+  type ParcelDetail,
+} from "./parcels";
+import { returnParcel } from "./incidents";
+
+// BOR6 BO-08 BO-09 DR09 DR10 DR11 R208: the pure parts of A08.
+
+const ID = "6f1d7c1e-0a52-4c0e-9b6a-1c1a1f5b1001";
+
+type Seen = { method: string; url: string; body: unknown; headers: Headers };
+const client = (status: number, body: unknown = {}, seen: Seen[] = []) =>
+  createApiClient({
+    baseUrl: "http://api.test",
+    fetch: async (request: Request) => {
+      const text = await request.clone().text();
+      seen.push({
+        method: request.method,
+        url: request.url.replace("http://api.test", ""),
+        body: text ? JSON.parse(text) : undefined,
+        headers: request.headers,
+      });
+      return new Response(JSON.stringify(body), {
+        status,
+        headers: { "content-type": "application/json" },
+      });
+    },
+  });
+const cut = () =>
+  createApiClient({
+    baseUrl: "http://api.test",
+    fetch: async () => {
+      throw new TypeError("cut");
+    },
+  });
+const conflict = (reason: string, name = "from", code = "STATE_CONFLICT") => ({
+  error: { code, message: "x", fields: [{ name, reason }], trace_id: "t" },
+});
+
+describe("queueTab", () => {
+  it.each([
+    ["", "undelivered"],
+    ["file=returning", "returning"],
+    ["file=at_depot", "at_depot"],
+    ["file=lost_damaged", "lost_damaged"],
+    ["file=x", "undelivered"],
+  ])("?%s opens %s", (search, expected) => {
+    expect(queueTab(new URLSearchParams(search))).toBe(expected);
+  });
+});
+
+describe("deadlineOf", () => {
+  // 10:00 UTC on 22 Dec is 11:00 in Tunis.
+  const now = Date.parse("2026-12-22T10:00:00Z");
+  it.each([
+    ["2026-12-22T09:59:00Z", "past"],
+    ["2026-12-22T10:00:00Z", "past"],
+    ["2026-12-22T20:00:00Z", "today"],
+    // 23:30 UTC is 00:30 the next day in Tunis.
+    ["2026-12-22T23:30:00Z", "tomorrow"],
+    ["2026-12-23T22:00:00Z", "tomorrow"],
+    ["2026-12-24T09:00:00Z", "later"],
+  ])("%s is %s", (at, expected) => {
+    expect(deadlineOf(at, now)).toBe(expected);
+  });
+  it("has nothing to say without a date", () => expect(deadlineOf(null, now)).toBeNull());
+});
+
+describe("scanQuery", () => {
+  it("trims what the scanner typed and turns Arabic digits into Latin ones", () => {
+    expect(scanQuery("  FG-7K4M-2QXP-١ \n")).toBe("FG-7K4M-2QXP-1");
+  });
+  it("asks nothing for an empty or an oversized text", () => {
+    expect(scanQuery("   ")).toBeNull();
+    expect(scanQuery("x".repeat(41))).toBeNull();
+  });
+});
+
+const parcel = (over: Partial<ParcelDetail>): ParcelDetail => ({
+  parcel_id: ID,
+  barcode: "FG-7K4M-2QXP-1",
+  order_id: ID,
+  tracking_number: "FG-7K4M-2QXP",
+  order_status: "in_transit",
+  status: "delivery_failed",
+  position: 1,
+  parcel_count: 1,
+  attempts: 1,
+  last_failure: null,
+  recipient_slot: null,
+  sender_name: null,
+  recipient_name: null,
+  next_action: null,
+  deadline_at: null,
+  claim_ref: null,
+  weight_declared_g: 2000,
+  weight_measured_g: null,
+  weight_over_tolerance: false,
+  return_fee_millimes: 5000,
+  loss_declaration: null,
+  delivery_mission: null,
+  moves: [],
+  ...over,
+});
+const declaration = (declared_by: string, validated_by: string | null = null) => ({
+  id: ID,
+  parcel_id: ID,
+  order_id: ID,
+  declared_by,
+  declared_at: "2026-12-22T09:00:00Z",
+  reason: "Introuvable",
+  validated_by,
+  validated_at: validated_by ? "2026-12-22T10:00:00Z" : null,
+});
+const on = (
+  over: Partial<ParcelDetail>,
+  role: Parameters<typeof parcelActions>[1] = "operations",
+) =>
+  Object.entries(parcelActions(parcel(over), role, "me"))
+    .filter(([, value]) => value !== false && value !== null)
+    .map(([name, value]) => (value === true ? name : `${name}:${value}`))
+    .sort();
+
+describe("parcelActions", () => {
+  it.each([
+    ["taken", ["declareLoss", "receive", "weigh"]],
+    ["at_depot", ["declareLoss", "returnIt", "weigh"]],
+    ["delivery_failed", ["declareLoss", "retry", "returnIt", "weigh"]],
+    ["returning", ["declareLoss", "handBack"]],
+    ["in_transit", ["declareLoss"]],
+    ["lost", ["found"]],
+    ["handed_over", []],
+    ["to_collect", []],
+  ] as const)("DR10 DR11 Operations on a %s parcel: %j", (status, expected) => {
+    expect(on({ status })).toEqual(expected);
+  });
+  it("T18 R501 offers no new try after the last one", () => {
+    expect(on({ attempts: 2 })).not.toContain("retry");
+    expect(on({ attempts: 2 })).toContain("returnIt");
+  });
+  it.each(["customer_service", "management", "accountant", "cashier"] as const)(
+    "DR10 DR11 the %s gets no action",
+    (role) => {
+      expect(on({}, role)).toEqual([]);
+    },
+  );
+  it("DR10 DR11 the admin does the depot work but declares no loss", () => {
+    expect(on({ status: "taken" }, "admin")).toEqual(["receive", "weigh"]);
+  });
+  it("DR11 only Operations validates, and never the person who declared", () => {
+    const open = { loss_declaration: declaration("other") };
+    expect(on(open)).toContain("validate:allowed");
+    expect(on(open)).not.toContain("declareLoss");
+    expect(on({ loss_declaration: declaration("me") })).toContain("validate:sameActor");
+    expect(on(open, "agent")).not.toContain("validate:allowed");
+  });
+  it("DR11 a validated declaration leaves nothing open", () => {
+    const closed = { status: "at_depot" as const, loss_declaration: declaration("a", "b") };
+    expect(on(closed)).toContain("declareLoss");
+  });
+  it("DR08 an unanswered delivery offer can be taken back, not an accepted one", () => {
+    const mission = (status: "proposed" | "accepted") => ({
+      status: "at_depot" as const,
+      delivery_mission: { mission_id: ID, status, driver_name: "Sami T." },
+    });
+    expect(on(mission("proposed"), "logistics")).toContain("removeOffer");
+    expect(on(mission("accepted"), "logistics")).not.toContain("removeOffer");
+    expect(on(mission("proposed"), "agent")).not.toContain("removeOffer");
+  });
+});
+
+describe("the reads", () => {
+  const counts = { undelivered: 1, returning: 0, at_depot: 0, lost_damaged: 0 };
+  it("DR09 asks for one tab and its cursor", async () => {
+    const seen: Seen[] = [];
+    const body = { items: [], next_cursor: "c2", counts };
+    expect(await fetchParcelQueue(client(200, body, seen), "returning", "c1")).toEqual({
+      status: "ok",
+      items: [],
+      counts,
+      nextCursor: "c2",
+    });
+    expect(seen[0]!.url).toBe("/v1/parcels?queue=returning&cursor=c1");
+  });
+  it("maps 400, 401, 403, 500 and a cut", async () => {
+    const statusOf = async (status: number) =>
+      (await fetchParcelQueue(client(status), "at_depot")).status;
+    expect(await statusOf(400)).toBe("rejected");
+    expect(await statusOf(401)).toBe("unauthorized");
+    expect(await statusOf(403)).toBe("forbidden");
+    expect(await statusOf(500)).toBe("unavailable");
+    expect((await fetchParcelQueue(cut(), "at_depot")).status).toBe("unavailable");
+  });
+  it("BO-08 searches by what was scanned", async () => {
+    const seen: Seen[] = [];
+    await searchParcels(client(200, { items: [], next_cursor: null }, seen), "fg-7k4m-2qxp");
+    expect(seen[0]!.url).toBe("/v1/parcels?q=fg-7k4m-2qxp");
+  });
+  it("reads one parcel; an id that is not a uuid is not asked", async () => {
+    const seen: Seen[] = [];
+    expect((await fetchParcel(client(404, {}, seen), ID)).status).toBe("notFound");
+    expect((await fetchParcel(client(200, {}, seen), "x")).status).toBe("notFound");
+    expect(seen.map((s) => s.url)).toEqual([`/v1/parcels/${ID}`]);
+  });
+  it("DR07 reads the offers", async () => {
+    const seen: Seen[] = [];
+    await fetchOffers(client(200, { items: [], next_cursor: null }, seen));
+    expect(seen[0]!.url).toBe("/v1/dispatch/offers");
+  });
+});
+
+describe("the actions send their body", () => {
+  it("receive, found, weigh, hand back, declare, validate", async () => {
+    const seen: Seen[] = [];
+    const api = client(200, {}, seen);
+    await receiveParcel(api, ID);
+    await foundParcel(api, ID);
+    await weighParcel(api, ID, "at_depot", 2500);
+    await handBackParcel(api, ID, "none", "");
+    await handBackParcel(api, ID, "gofast", "  Mauvaise adresse saisie ");
+    await declareLoss(api, ID, "returning", " Introuvable ");
+    await validateLoss(api, ID, "returning");
+    expect(seen.map((s) => [s.method, s.url, s.body])).toEqual([
+      ["POST", `/v1/parcels/${ID}/depot`, { from: "taken" }],
+      ["POST", `/v1/parcels/${ID}/found`, { from: "lost" }],
+      ["POST", `/v1/parcels/${ID}/weight`, { from: "at_depot", weight_g: 2500 }],
+      ["POST", `/v1/parcels/${ID}/hand-back`, { from: "returning", fault: "none" }],
+      [
+        "POST",
+        `/v1/parcels/${ID}/hand-back`,
+        { from: "returning", fault: "gofast", reason: "Mauvaise adresse saisie" },
+      ],
+      ["POST", `/v1/parcels/${ID}/loss-declarations`, { from: "returning", reason: "Introuvable" }],
+      ["POST", `/v1/loss-declarations/${ID}/validate`, { from: "returning" }],
+    ]);
+  });
+  it("sends nothing without the reason that is required", async () => {
+    const seen: Seen[] = [];
+    const api = client(200, {}, seen);
+    expect((await handBackParcel(api, ID, "gofast", "  ")).status).toBe("rejected");
+    expect((await declareLoss(api, ID, "taken", "")).status).toBe("rejected");
+    expect(seen).toEqual([]);
+  });
+});
+
+describe("the answers", () => {
+  const answer = async (status: number, body: unknown = {}) =>
+    receiveParcel(client(status, body), ID);
+  it.each([
+    "staleFrom",
+    "notReceivable",
+    "pickupOpen",
+    "notWeighable",
+    "notReturning",
+    "notLost",
+    "notLostable",
+    "alreadyDeclared",
+    "alreadyValidated",
+  ])("409 %s is a refusal", async (reason) => {
+    expect(await answer(409, conflict(reason))).toEqual({ status: "refused", reason });
+  });
+  it("409 busy, a 500 and a cut wrote nothing that is known: the same click again", async () => {
+    expect((await answer(409, conflict("busy", "request"))).status).toBe("unavailable");
+    expect((await answer(500)).status).toBe("unavailable");
+    expect((await receiveParcel(cut(), ID)).status).toBe("unavailable");
+  });
+  it("409 with a reason the screen does not know is still a refusal", async () => {
+    expect(await answer(409, conflict("new"))).toEqual({ status: "refused", reason: "other" });
+  });
+  it("403 SAME_ACTOR is told apart from a refused role", async () => {
+    expect((await answer(403, conflict("x", "x", "SAME_ACTOR"))).status).toBe("sameActor");
+    expect((await answer(403, conflict("x", "x", "ACCESS_DENIED"))).status).toBe("forbidden");
+  });
+  it.each([
+    [400, "rejected"],
+    [422, "rejected"],
+    [401, "unauthorized"],
+    [404, "notFound"],
+  ])("%d is %s", async (status, expected) => {
+    expect((await answer(status)).status).toBe(expected);
+  });
+});
+
+describe("removeOffer (DR08, #443)", () => {
+  it("DELETE with from=proposed and the key of the attempt", async () => {
+    const seen: Seen[] = [];
+    await removeOffer(client(200, {}, seen), "k1", ID);
+    expect(seen[0]!.method).toBe("DELETE");
+    expect(seen[0]!.url).toBe(`/v1/dispatch/assignments?mission_id=${ID}&from=proposed`);
+    expect(seen[0]!.headers.get("Idempotency-Key")).toBe("k1");
+  });
+  it.each(["staleFrom", "notUnassignable"])("409 %s is a refusal", async (reason) => {
+    expect(await removeOffer(client(409, conflict(reason)), "k", ID)).toEqual({
+      status: "refused",
+      reason,
+    });
+  });
+  it("409 KEY_REUSED keeps its own answer", async () => {
+    const body = conflict("x", "x", "KEY_REUSED");
+    expect((await removeOffer(client(409, body), "k", ID)).status).toBe("keyReused");
+  });
+});
+
+describe("returnParcel from the depot (BOR6)", () => {
+  it("sends the state the screen saw", async () => {
+    const seen: Seen[] = [];
+    await returnParcel(client(200, {}, seen), ID, "Refus", "at_depot");
+    expect(seen[0]!.body).toEqual({ from: "at_depot", reason: "Refus" });
+  });
+});
