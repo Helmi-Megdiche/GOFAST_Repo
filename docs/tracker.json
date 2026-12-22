@@ -69,9 +69,9 @@
    "name": "Cash at pickup, cash at delivery, account"
   },
   "CMD-06": {
-   "state": "partial",
+   "state": "done",
    "name": "Tracking number, order slip PDF, SMS and e-mail",
-   "note": "Slip PDF and confirmation e-mail not built"
+   "note": "Real e-mail and SMS providers not chosen"
   },
   "CMD-07": {
    "state": "done",
@@ -923,8 +923,10 @@
    "id": "CLX1",
    "group": "clientextras",
    "title": "Order slip PDF and confirmation e-mail",
-   "state": "todo",
-   "prs": []
+   "state": "done",
+   "prs": [
+    400
+   ]
   },
   {
    "id": "CLX2",
@@ -963,6 +965,13 @@
    "state": "blocked",
    "prs": [],
    "note": "Launch or later: waits on a decision (#177)"
+  },
+  {
+   "id": "CLX7",
+   "group": "clientextras",
+   "title": "Full amount due on the client home",
+   "state": "todo",
+   "prs": []
   }
  ],
  "serverProofRows": [

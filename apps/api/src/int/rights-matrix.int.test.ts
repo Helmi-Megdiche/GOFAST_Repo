@@ -707,6 +707,13 @@ const DEFS: Record<string, Def> = {
       url: `/v1/orders/${(actor.role === "merchant" ? shared.merchantOrder : shared.individualOrder).id}`,
     }),
   },
+  getOrderSlip: {
+    success: 200,
+    prepare: async (actor) => ({
+      method: "GET",
+      url: `/v1/orders/${(actor.role === "merchant" ? shared.merchantOrder : shared.individualOrder).id}/slip`,
+    }),
+  },
   confirmOrder: {
     success: 200,
     prepare: async () => {

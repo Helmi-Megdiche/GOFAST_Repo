@@ -1144,7 +1144,8 @@
         "pickup": "يأتي سائق إلى عنوانك بين <start></start> و<end></end>"
       },
       "track": "تتبع توصيلي",
-      "slip": "وصل الطلب (مثال)",
+      "slip": "وصل الطلب",
+      "slipExample": "وصل الطلب (مثال)",
       "newOrder": "طلب جديد",
       "notFound": {
         "title": "لا يوجد طلب لعرضه.",
@@ -1897,6 +1898,12 @@
     "deliveryFailed": "GOFAST: لم يتم تسليم الطرد {tracking_number}. اختر موعدًا جديدًا هنا: {link}",
     "deliveryFailedFinal": "GOFAST: لم تنجح عملية تسليم الطرد {tracking_number}. سيعود الطرد إلى المرسل. تابعوه هنا: {link}",
     "delivered": "GOFAST: تم تسليم الطرد {tracking_number}."
+  },
+  "apiEmail": {
+    "orderConfirmation": {
+      "subject": "GOFAST: تم تسجيل طلبك {tracking_number}",
+      "text": "تم تسجيل طلبك.\n\nرقم التتبع: {tracking_number}\n\nسجّل الدخول لتنزيل وصل الطلب:\n{link}\n\nGOFAST"
+    }
   },
   "backoffice": {
     "meta": {
@@ -4090,6 +4097,26 @@
         "offset": "تمت المقاصة بفواتير متأخرة"
       },
       "reference": "مرجع التحويل"
+    },
+    "slip": {
+      "title": "وصل الطلب",
+      "number": "رقم التتبع",
+      "date": "تاريخ الطلب",
+      "sender": "المرسل",
+      "offer": "العرض",
+      "state": "الحالة",
+      "pickup": "الاستلام",
+      "pickupWindow": "{day}، بين {from} و{to}",
+      "payment": "طريقة الدفع",
+      "parcelCount": "عدد الطرود",
+      "parcelType": "نوع الإرسال",
+      "weight": "الوزن المصرّح به الإجمالي",
+      "weightKg": "{kg} كغ",
+      "fragile": "قابل للكسر",
+      "yes": "نعم",
+      "no": "لا",
+      "cod": "المبلغ المطلوب تحصيله عند التسليم",
+      "notInvoice": "هذه الوثيقة ليست فاتورة."
     }
   },
   "pickupPoints": {

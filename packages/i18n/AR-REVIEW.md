@@ -93,6 +93,8 @@ native-speaker review before release (CLAUDE.md).
 | `addressBook.removeDialog.recipientTitle` | حذف هذا المستلم؟ | Supprimer ce destinataire ? | [ ] |
 | `addressBook.removeFailed` | فشل الحذف. حاول مرة أخرى. | La suppression a échoué. Réessayez. | [ ] |
 | `addressBook.title` | العناوين والمستلمون | Adresses et destinataires | [ ] |
+| `apiEmail.orderConfirmation.subject` | GOFAST: تم تسجيل طلبك {tracking_number} | GOFAST : votre commande {tracking_number} est enregistrée | [ ] |
+| `apiEmail.orderConfirmation.text` | تم تسجيل طلبك.  رقم التتبع: {tracking_number}  سجّل الدخول لتنزيل وصل الطلب: {link}  GOFAST | Votre commande est enregistrée.  Numéro de suivi : {tracking_number}  Téléchargez votre bon de commande après connexion : {link}  GOFAST | [ ] |
 | `apiErrors.ACCESS_DENIED` | ليست لديك صلاحية القيام بهذا الإجراء. | Vous n'avez pas le droit d'effectuer cette action. | [ ] |
 | `apiErrors.AUTH_REQUIRED` | تسجيل الدخول مطلوب أو بيانات الدخول غير صحيحة. | Connexion requise ou identifiants incorrects. | [ ] |
 | `apiErrors.INTERNAL_ERROR` | خطأ داخلي. | Erreur interne. | [ ] |
@@ -172,6 +174,24 @@ native-speaker review before release (CLAUDE.md).
 | `apiPdf.service.express` | سريع | Express | [ ] |
 | `apiPdf.service.scheduled` | مجدول | Programmée | [ ] |
 | `apiPdf.service.standard` | عادي | Standard | [ ] |
+| `apiPdf.slip.cod` | المبلغ المطلوب تحصيله عند التسليم | Montant à collecter à la livraison | [ ] |
+| `apiPdf.slip.date` | تاريخ الطلب | Date de la commande | [ ] |
+| `apiPdf.slip.fragile` | قابل للكسر | Fragile | [ ] |
+| `apiPdf.slip.no` | لا | Non | [ ] |
+| `apiPdf.slip.notInvoice` | هذه الوثيقة ليست فاتورة. | Ce document n'est pas une facture. | [ ] |
+| `apiPdf.slip.number` | رقم التتبع | Numéro de suivi | [ ] |
+| `apiPdf.slip.offer` | العرض | Offre | [ ] |
+| `apiPdf.slip.parcelCount` | عدد الطرود | Nombre de colis | [ ] |
+| `apiPdf.slip.parcelType` | نوع الإرسال | Type d'envoi | [ ] |
+| `apiPdf.slip.payment` | طريقة الدفع | Règlement | [ ] |
+| `apiPdf.slip.pickup` | الاستلام | Collecte | [ ] |
+| `apiPdf.slip.pickupWindow` | {day}، بين {from} و{to} | {day}, entre {from} et {to} | [ ] |
+| `apiPdf.slip.sender` | المرسل | Expéditeur | [ ] |
+| `apiPdf.slip.state` | الحالة | État | [ ] |
+| `apiPdf.slip.title` | وصل الطلب | Bon de commande | [ ] |
+| `apiPdf.slip.weight` | الوزن المصرّح به الإجمالي | Poids déclaré total | [ ] |
+| `apiPdf.slip.weightKg` | {kg} كغ | {kg} kg | [ ] |
+| `apiPdf.slip.yes` | نعم | Oui | [ ] |
 | `apiPdf.status.paid` | مسدَّدة | Réglée | [ ] |
 | `apiPdf.status.partial` | مسدَّدة جزئيًا | Partielle | [ ] |
 | `apiPdf.status.unpaid` | مستحقة السداد | À régler | [ ] |
@@ -2896,7 +2916,8 @@ native-speaker review before release (CLAUDE.md).
 | `order.confirmation.notFound.textAccount` | لا يوجد أي طلب في حسابك يطابق هذا الرابط. | Aucune commande de votre compte ne correspond à ce lien. | [ ] |
 | `order.confirmation.notFound.title` | لا يوجد طلب لعرضه. | Aucune commande à afficher. | [ ] |
 | `order.confirmation.number` | رقم التتبع: <code></code> | Numéro de suivi : <code></code> | [ ] |
-| `order.confirmation.slip` | وصل الطلب (مثال) | Bon de commande (exemple) | [ ] |
+| `order.confirmation.slip` | وصل الطلب | Bon de commande | [ ] |
+| `order.confirmation.slipExample` | وصل الطلب (مثال) | Bon de commande (exemple) | [ ] |
 | `order.confirmation.steps.checking` | نراجع طلبك | Nous vérifions votre commande | [ ] |
 | `order.confirmation.steps.pickup` | يأتي سائق إلى عنوانك بين <start></start> و<end></end> | Un livreur vient à votre adresse entre <start></start> et <end></end> | [ ] |
 | `order.confirmation.steps.recipientSms` | تلقى {name} رابط التتبع برسالة نصية | {name} a reçu son lien de suivi par SMS | [ ] |

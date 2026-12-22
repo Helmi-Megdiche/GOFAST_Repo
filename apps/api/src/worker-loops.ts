@@ -12,6 +12,8 @@ import type { TtnClient } from "./invoices/ttn/client.ts";
 import type { TeifSigner } from "./invoices/ttn/signer.ts";
 import { runTtnOutbox, TTN_EVERY_MS } from "./invoices/ttn/run-ttn.ts";
 import { runLiveOutbox } from "./live/outbox-live.ts";
+import type { EmailSender } from "./mail/sender.ts";
+import { runOrderEmails } from "./orders/order-email.ts";
 import { runRecipientSms } from "./orders/recipient-sms.ts";
 import { runPurgeRecipientPositions, runSlotSms } from "./orders/slot-sms.ts";
 import { runTrackingSms } from "./orders/tracking-sms.ts";
@@ -21,6 +23,7 @@ const logger = new Logger("worker");
 
 export type WorkerEvery = {
   smsMs: number;
+  emailMs: number;
   quotesMs: number;
   idempotencyMs: number;
   cashMs: number;
@@ -32,6 +35,7 @@ export type WorkerEvery = {
 };
 export const WORKER_EVERY: WorkerEvery = {
   smsMs: 2_000,
+  emailMs: 5_000,
   quotesMs: QUOTE_PURGE_EVERY_MS,
   idempotencyMs: IDEMPOTENCY_PURGE_EVERY_MS,
   cashMs: CASH_RECONCILE_EVERY_MS,
@@ -49,7 +53,7 @@ export type WorkerLoops = {
 
 /**
  * The jobs of the `worker` process, each on its own interval and never overlapping itself: the SMS
- * outbox and the tracking SMS, the purge of the expired quotes, the purge of the expired
+ * outbox and the tracking SMS, the confirmation e-mails of the orders (their own loop: a mail problem never holds an SMS), the purge of the expired quotes, the purge of the expired
  * idempotency keys (the stored answer of an order holds names, phones and addresses: it goes after
  * 24 h, with the scope of the order, R202), and the late cash handovers (R304: one alert per session), the purge of the positions older than 90 days (D9), and the offers of missions nobody answered (R303: expiry, the next driver, the alert after the refusals). A failed pass is retried by the next one. Nothing of the error
  * is logged (it could hold a phone), except one line with the job and the Postgres code when a database limit
@@ -61,6 +65,7 @@ export function startWorkerLoops(
   db: Db,
   deps: {
     sender: SmsSender;
+    mailer: EmailSender;
     publicWebUrl?: string;
     redis?: Redis;
     /** INV8 (FIN-03): given only when TTN_MODE is not `off`; no TTN, no loop. */
@@ -109,6 +114,11 @@ export function startWorkerLoops(
         deps.publicWebUrl ? runRecipientSms(db, deps.sender, deps.publicWebUrl) : undefined,
       ),
   );
+  // CLX1 (CMD-06): only with the web address, which the link needs.
+  if (deps.publicWebUrl) {
+    const url = deps.publicWebUrl;
+    loop("email", every.emailMs, () => runOrderEmails(db, deps.mailer, url));
+  }
   loop("quotes", every.quotesMs, () => purgeExpiredQuotes(db));
   loop("idempotency", every.idempotencyMs, () => purgeExpiredIdempotency(db));
   // GH-234 (R304): a handover past its time raises one alert for logistics.

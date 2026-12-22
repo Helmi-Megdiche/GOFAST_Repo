@@ -20,6 +20,9 @@ import { ApiError } from "../http/errors.ts";
 import { GUEST_SESSIONS, type GuestSessions } from "./guest-sessions.ts";
 import { Operation } from "../http/operation.ts";
 import { pickLocale } from "../http/messages.ts";
+import { sendPdf } from "../invoices/documents.controller.ts";
+import { pdfFile, type Lang } from "../invoices/documents.service.ts";
+import { slipModel } from "./slip.ts";
 import { guestScopeFor, scopeOf } from "../http/idempotency.ts";
 import { PROVISIONAL } from "../provisional.ts";
 import {
@@ -134,6 +137,20 @@ export class OrdersController {
   @Operation("getOrder")
   getOrder(@Param("id") id: string, @Req() req: FastifyRequest): Promise<OrderDetailOut> {
     return this.orders.get(req.actor!, id);
+  }
+
+  /** CMD-06 (CLX1): the order slip. Same scope as getOrder (the service answers 404); made on each call, never stored. */
+  @Get("orders/:id/slip")
+  @HttpCode(200)
+  @Operation("getOrderSlip")
+  async getOrderSlip(
+    @Param("id") id: string,
+    @Query() query: { lang?: Lang },
+    @Req() req: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ): Promise<Buffer> {
+    const order = await this.orders.get(req.actor!, id);
+    return sendPdf(reply, await pdfFile(slipModel(order, query.lang ?? "fr")));
   }
 
   @Post("orders/:id/cancel")
