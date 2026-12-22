@@ -2,7 +2,19 @@
 AuditEvent:
   type: object
   required:
-    [id, at, actor_id, actor_name, actor_role, action, entity, entity_id, details, request_id, intact]
+    [
+      id,
+      at,
+      actor_id,
+      actor_name,
+      actor_role,
+      action,
+      entity,
+      entity_id,
+      details,
+      request_id,
+      intact,
+    ]
   additionalProperties: false
   properties:
     id: { $ref: "common.yaml#/ResourceId" }
@@ -49,7 +61,19 @@ AuditEventList:
       description: Pass it as `cursor` for the next page. Null on the last page.
 AuditIntegrity:
   type: object
-  required: [status, events, sealed, waiting, altered, missing, broken_links, first_problem, head, checked_at]
+  required:
+    [
+      status,
+      events,
+      sealed,
+      waiting,
+      altered,
+      missing,
+      broken_links,
+      first_problem,
+      head,
+      checked_at,
+    ]
   additionalProperties: false
   properties:
     status:
