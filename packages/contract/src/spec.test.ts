@@ -3949,6 +3949,11 @@ describe("ADM1 R805 DR35 T49: the audit log", () => {
     expect(op("listStaffUsers")["x-roles"]).not.toContain("management");
     expect(op("listAuditFilters")["x-cahier"]).toBe("addition");
     expect(schemas.AuditFilters?.required).toEqual(["actors", "actions", "entities"]);
+    const period = parametersOf(op("listAuditFilters")) as { name: string; required?: boolean }[];
+    expect(period.map((p) => [p.name, p.required])).toEqual([
+      ["from", true],
+      ["to", true],
+    ]);
     expect(schemas.AuditActor?.required).toEqual(["id", "name"]);
   });
 
@@ -4280,7 +4285,7 @@ describe("ADM5: the staff accounts, their roles and the invitation (DR33, DR34, 
       expect(String(op("approveRoleChange").description)).toContain(reason);
   });
 
-  it("CC3 A31: a request names who asked and who approved, null once that account is closed (R105)", () => {
+  it("CC3 A31: a request names who asked and who approved, null once that identity is erased (R105)", () => {
     const properties = schemas.RoleChange?.properties as Record<string, { type?: unknown }>;
     for (const field of ["requested_by_name", "approved_by_name"])
       expect(properties[field]?.type, field).toEqual(["string", "null"]);

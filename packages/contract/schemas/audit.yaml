@@ -88,7 +88,7 @@ AuditActor:
     id: { $ref: "common.yaml#/ResourceId" }
     name:
       type: [string, "null"]
-      description: The name of the account today. Null once it is closed (R105).
+      description: The name of the account today, kept when the access is taken away. Null only once the identity is erased (R105).
 AuditIntegrity:
   type: object
   required:

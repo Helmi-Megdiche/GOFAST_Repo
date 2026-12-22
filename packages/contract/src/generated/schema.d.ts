@@ -73,7 +73,7 @@ export interface paths {
         };
         /**
          * List what the audit log can be filtered by
-         * @description ADM7 (DR35, screen A32, filters "Utilisateur" and "Type"). The people of the internal teams and the drivers who appear in the entries of the period, by name, and the codes of the actions and of the kinds of item found there, each one once, in alphabetical order. Customers and merchants are not listed; `actor_id` of `listAuditEvents` still accepts them. Management reads the log but not the accounts (DR33), so the names come from here. The cahier names no route for it: the route is an addition and its roles are the row DR35.
+         * @description ADM7 (DR35, screen A32, filters "Utilisateur" and "Type"). The staff accounts, drivers included (`kind` staff today), that did something in the period, by name then id, a null name last, and the codes of the actions and of the kinds of item found there, each one once, in alphabetical order. Customers and merchants are not listed; `actor_id` of `listAuditEvents` still accepts them. Management reads the log but not the accounts (DR33), so the names come from here. The period is at most 366 days: a longer one is a 400 (`tooLong` on `to`). The cahier names no route for it: the route is an addition and its roles are the row DR35.
          */
         get: operations["listAuditFilters"];
         put?: never;
@@ -2836,7 +2836,7 @@ export interface components {
         };
         AuditActor: {
             id: components["schemas"]["ResourceId"];
-            /** @description The name of the account today. Null once it is closed (R105). */
+            /** @description The name of the account today, kept when the access is taken away. Null only once the identity is erased (R105). */
             name: string | null;
         };
         AuditEvent: {
@@ -5466,7 +5466,7 @@ export interface components {
              * @description The management account that approved, never the one that asked (CC3). Null unless `approved`.
              */
             approved_by: string | null;
-            /** @description The name of that account today. Null unless `approved`, or once the account is closed (R105). */
+            /** @description The name of that account today. Null unless `approved`, or once the identity is erased (R105). */
             approved_by_name?: string | null;
             id: components["schemas"]["ResourceId"];
             /** @description True when the approval also gives access to a new or a disabled account, so the approver sees it. Always true with a null `role_before`. */
@@ -5475,7 +5475,7 @@ export interface components {
             requested_at: string;
             /** @description The admin account that asked (DR34). */
             requested_by: components["schemas"]["ResourceId"];
-            /** @description The name of that account today, so the approver sees who asks. Null once the account is closed (R105). */
+            /** @description The name of that account today, so the approver sees who asks; kept when the access is taken away. Null only once the identity is erased (R105). */
             requested_by_name?: string | null;
             role_after: components["schemas"]["StaffRole"];
             /** @description The role held when the change was asked for. Null for a new or a disabled account, which holds no right. */
@@ -6507,11 +6507,11 @@ export interface operations {
     };
     listAuditFilters: {
         parameters: {
-            query?: {
+            query: {
                 /** @description First day to look at (Africa/Tunis), included. */
-                from?: string;
+                from: string;
                 /** @description Last day to look at (Africa/Tunis), included. Before `from` is a 400 (`invalid` on `to`). */
-                to?: string;
+                to: string;
             };
             header?: never;
             path?: never;
