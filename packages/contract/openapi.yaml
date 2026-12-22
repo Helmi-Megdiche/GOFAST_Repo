@@ -313,6 +313,8 @@ paths:
     $ref: paths/order-import.yaml
   /v1/audit-events:
     $ref: paths/audit-events.yaml
+  /v1/audit-events/filters:
+    $ref: paths/audit-filters.yaml
   /v1/audit-events/integrity:
     $ref: paths/audit-integrity.yaml
   /v1/price-lists:
