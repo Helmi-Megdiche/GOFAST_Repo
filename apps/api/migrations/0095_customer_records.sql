@@ -1,4 +1,4 @@
--- BOR7 (BO-10, DR12, DR13, PRO-01; numbered 0094: main's highest is 0093): the customers as the back-office reads and writes them.
+-- BOR7 (BO-10, DR12, DR13, PRO-01; numbered 0095: 0094 is the failed pickups (BOR5)): the customers as the back-office reads and writes them.
 --
 -- * A record is a merchant company, or the account of a private customer. A closed private customer is read by id only (its identity is erased).
 -- * The reads are definers owned by fastgo_invoice_writer: management and accountant read no order by RLS, and the figures come from the orders, the

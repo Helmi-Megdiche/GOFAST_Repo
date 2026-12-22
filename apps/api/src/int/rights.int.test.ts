@@ -509,7 +509,7 @@ const ACCOUNT_WRITER: Record<string, Rights> = {
   "core.return_charges": {
     c: { SELECT: ["account_id", "amount_millimes", "parcel_id", "settled_at"] },
   },
-  // BOR7 (0094, DR13): the staff writers of a customer, and their audit lines.
+  // BOR7 (0095, DR13): the staff writers of a customer, and their audit lines.
   "core.companies": {
     c: {
       SELECT: ["id", "legal_name", "status", "tax_number"],
@@ -1291,7 +1291,7 @@ const SETTING_COLUMNS = [
 ].sort();
 const INVOICE_WRITER: Record<string, Rights> = {
   // INV3: the caller's stored role (RV-19), its row locked FOR SHARE (UPDATE on one harmless column, the policy's CHECK is false)
-  // BOR7 (0094): the customer records read the kind, the date and the phone (the search).
+  // BOR7 (0095): the customer records read the kind, the date and the phone (the search).
   "core.accounts": {
     c: {
       SELECT: ["created_at", "full_name", "id", "kind", "phone_e164", "role", "status"],

@@ -480,12 +480,18 @@ describe("GH-212 T07 R103: a known e-mail joins its account after the SMS code",
   it("R102 BO-10: the join proves the phone the code went to; a phone changed in between is refused and not marked", async () => {
     const acc = await phoneAccount(`moved-${nextSub()}@example.tn`);
     const moved = nextPhone();
-    await q("update core.accounts set phone_verified_at = null, phone_e164 = $2 where id = $1", [acc.id, moved]);
-    const email = (await q("select email from core.accounts where id = $1", [acc.id])).rows[0].email;
+    await q("update core.accounts set phone_verified_at = null, phone_e164 = $2 where id = $1", [
+      acc.id,
+      moved,
+    ]);
+    const email = (await q("select email from core.accounts where id = $1", [acc.id])).rows[0]
+      .email;
     await expect(
       q("select core.link_google($1, $2, $3, $4, now())", [acc.id, acc.phone, nextSub(), email]),
     ).rejects.toMatchObject({ code: "23514" });
-    const after = await q("select google_sub, phone_verified_at from core.accounts where id = $1", [acc.id]);
+    const after = await q("select google_sub, phone_verified_at from core.accounts where id = $1", [
+      acc.id,
+    ]);
     expect(after.rows[0]).toEqual({ google_sub: null, phone_verified_at: null });
   });
 

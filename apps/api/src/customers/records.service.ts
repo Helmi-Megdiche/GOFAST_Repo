@@ -6,7 +6,7 @@ import { bad, check } from "../me/me.service.ts";
 import { readNameCursor } from "../merchants/name-cursor.ts";
 
 // BOR7 (BO-10, DR12, DR13): the customers as the back-office reads and writes them. Who may see what, the figures and the rules of a change are the
-// database's (0094); this class refuses what the input alone decides (RV-22).
+// database's (0095); this class refuses what the input alone decides (RV-22).
 
 export type CustomerRecordOut = components["schemas"]["CustomerRecord"];
 export type CustomerRecordPageOut = components["schemas"]["CustomerRecordPage"];

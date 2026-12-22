@@ -315,7 +315,7 @@ const STAFF_USERS = new Set([
 ]);
 
 /**
- * BOR7 (BO-10, DR12, DR13): the customer records. Staff only; the check is the database: the definers of 0094 read the role (the stored one
+ * BOR7 (BO-10, DR12, DR13): the customer records. Staff only; the check is the database: the definers of 0095 read the role (the stored one
  * for the writes) and answer "not found" for a record that is no customer.
  */
 const CUSTOMER_RECORDS = new Set([

@@ -24,7 +24,7 @@ const pgDetail = (error: unknown): string | undefined => {
   return e.cause?.detail ?? e.detail;
 };
 
-/** What the definers of 0094 raise, as the API's own error (the contract's table). */
+/** What the definers of 0095 raise, as the API's own error (the contract's table). */
 export const recordErrorOf = (error: unknown): ApiError | undefined => {
   const code = pgCode(error);
   if (code === "55000")
