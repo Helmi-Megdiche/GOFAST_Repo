@@ -1449,7 +1449,7 @@ export interface paths {
          * Place an order
          * @description Idempotent (R202). The server refuses a quote that expired (410 QUOTE_EXPIRED), a total that is not the quote's (RV-05), a phone that is not verified, a payment on account without a validated contract (R104) and more parcels than the settings allow. An unknown `quote_id` answers 404 NOT_FOUND; an unverified phone answers 422 RULE_REFUSED `phoneRequired` (field `phone_check_id`). The 422 reasons are `quoteChanged` (the grid or `accepted_total_millimes` moved, RV-05), `phoneRequired`, `contractRequired` (payment `account` from an account that is not a member of a company with an `approved` contract, R104, MER1), `addressMismatch` (an address is not the quoted one), `tooManyParcels`, `freightPayerRequired` (`cashDelivery` without the R607 acceptance), `returnFeeDue` (field `payment_mode`: a private customer with an unpaid return balance orders in cash, R605; checked before the phone proof is spent, and again when the order is written), `invoiceOverdue` and `creditLimitExceeded` (field `payment_mode`, payment `account`, R211, MER3: a monthly invoice of the company is still unpaid after its `due_on`, or the outstanding balance of `getCreditBalance` plus this order's total would pass the contract's `credit_limit_millimes` (the balance's own state is `creditLimitReached`); checked before the phone proof is spent, and again when the order is written, under a lock per company so two orders at once cannot both pass the limit) and `slotInvalid` (field `service.slot` or `sender.slot`: `scheduled` with no slot, a slot for another service, a window that ends before it starts, a delivery slot or a pickup window already over; checked before the phone proof is spent), and `invalid` on `phone_check_id` for a spent or wrong proof (for a guest, `accountExists` is on `sender.phone`, below). Cash on delivery (`parcel.cod_millimes`, PRO-04): an array whose length is not the number of parcels is 400 VALIDATION_FAILED `length` on `parcel.cod_millimes`; an amount above 0 from an account that is not a merchant is 422 RULE_REFUSED `codMerchantOnly`; `codAboveCeiling` (team decision #189: the cahier only sets the ceiling per driver, R304; refusing the order is our addition) when the cash the driver collects on the order is above the B2B cash ceiling, an admin setting (`cash_ceiling_b2b_millimes` in the pricing settings; provisional 1 000 DT, GOFAST answer of 6 Nov), counted as the COD total plus the order total when the payment is `cashDelivery` or `cashPickup`; both 422 name the field `parcel.cod_millimes`. All of these are checked before the phone proof is spent and before anything is written. The COD amounts are part of the body, so a replay with other amounts is KEY_REUSED. A guest is never a merchant: any COD amount is `codMerchantOnly`, and a cash order of a light account that owes a return fee is `returnFeeDue`; both are answered before the proof is spent. A proof for `sender.phone` lets the order through; the account is marked verified only when that phone is the account's phone. Writes the order, its parcels and the tracking SMS in the outbox in one transaction. The cahier's role list for the route family also names staff.
          *     **Guest (CMD-03, #181, addition):** with no session, the request needs `phone_check_id` (purpose `order`) and an allowed `Origin`. Every refusal of the body comes first; then a phone that has a full account answers 422 RULE_REFUSED `accountExists` on `sender.phone` (the phone is the problem, not the proof) and the proof stays usable (R101: nothing before the right code tells whether a phone has an account). A proof for another phone is `invalid` and is not used up. Otherwise the proof is spent, a light account (no password) is found or made for `sender.phone`, the order is created as it, and the 201 sets the session cookie. Signing up later with the same phone, or the password reset, gives that account a password and keeps its orders. R202: a request that carries `phone_check_id` is idempotent per proof, signed in or not, so the retry of a guest order after its cookie arrived (the same key and body) answers the first order again, with no session set. A guest request with no `phone_check_id` is not kept under any key (422 `phoneRequired`). A light account that owes a return fee gets 422 `returnFeeDue` (R605) and a guest is never a merchant (`codMerchantOnly`): both before the proof is spent. One race stays: if a sign-up takes the light account between the check and the spend, the order is refused `accountExists` with the proof already spent, and the client asks for a new code.
-         *     Phone order (BO-04, DR04). Agent, Opérations and Admin create an order on behalf of an existing customer account: `customer_id` is required for them (found with `findCustomer`) and a customer or merchant who sends it gets 400 VALIDATION_FAILED `staffOnly` on that field (a guest too). The order belongs to that customer, its `channel` is `phone` and the staff member is the `actor` of its events. An unknown id, a closed account (R105), a staff account and a driver account all answer the same 404 NOT_FOUND. R102 applies to the customer's phone: when the account's phone is not verified the answer is 422 RULE_REFUSED `phoneNotVerified` (field `customer_id`); there is no staff bypass, and staff do not send `phone_check_id` for the customer. The quote flow is unchanged (R204-R206): the same `quote_id` and validity rules as the customer flow (410 QUOTE_EXPIRED, `quoteChanged`). Staff choose among the payment modes the customer's account may use: cash, and the merchant account only for a merchant with a validated contract (R104), else 422 `contractRequired`, and within its credit (R211), else 422 `invoiceOverdue` or `creditLimitExceeded`. In a phone order `sender.phone` must be the customer account's phone (R102), else 422 RULE_REFUSED `phoneRequired` on `sender.phone`, because staff cannot bring an SMS proof for another phone. Every phone order is journaled in the audit log (R805: the staff member, the order and the customer, no phone number, no name). Served from P2c (#221).
+         *     Phone order (BO-04, DR04). Agent, Opérations and Admin create an order on behalf of an existing customer account: `customer_id` is required for them (found with `findCustomer`) and a customer or merchant who sends it gets 400 VALIDATION_FAILED `staffOnly` on that field (a guest too). The order belongs to that customer, its `channel` is `phone` and the staff member is the `actor` of its events. An unknown id, a closed account (R105), a staff account and a driver account all answer the same 404 NOT_FOUND. R102 applies to the customer's phone: when the account's phone is not verified the answer is 422 RULE_REFUSED `phoneNotVerified` (field `customer_id`); there is no staff bypass, and staff do not send `phone_check_id` for the customer. The quote flow keeps the same `quote_id` and validity rules as the customer flow (R204-R206: 410 QUOTE_EXPIRED, `quoteChanged`), and staff send the same `customer_id` to `createQuote`: the order is priced again on the grid of its own account, so a quote made on another grid (no `customer_id`, or before a merchant signed in) is refused with `quoteChanged` when the price or the start of the grid differs. Staff choose among the payment modes the customer's account may use: cash, and the merchant account only for a merchant with a validated contract (R104), else 422 `contractRequired`, and within its credit (R211), else 422 `invoiceOverdue` or `creditLimitExceeded`. In a phone order `sender.phone` must be the customer account's phone (R102), else 422 RULE_REFUSED `phoneRequired` on `sender.phone`, because staff cannot bring an SMS proof for another phone. Every phone order is journaled in the audit log (R805: the staff member, the order and the customer, no phone number, no name). Served from P2c (#221).
          */
         post: operations["createOrder"];
         delete?: never;
@@ -1910,7 +1910,7 @@ export interface paths {
         put?: never;
         /**
          * Approve a draft price grid
-         * @description ADM2 (DR17, CC4, T54). Management approves a `draft` grid. Never the person who prepared it: 403 SAME_ACTOR, reason `preparedBySelf`, before the state and before anything is written (CC4). The grid then prices the orders created from its `valid_from`: 00:00 in Africa/Tunis on `effective_on`, or now when that moment has passed. An order that already exists keeps its price (R206, T52). A merchant whose contract is approved gets the grid of that contract in force on the day of the order; without one it gets the general grid. When two grids of one scope start at the same instant, the last approved wins, which is how an approved grid is corrected before it starts. The step is written in the audit log with the grid before and after (R805). Idempotent by key (R202). Refusals, with nothing written: 409 STATE_CONFLICT, reason `notDraft` (already approved) or `contractEnded`; 409 KEY_REUSED when the key was used with other content.
+         * @description ADM2 (DR17, CC4, T54). Management approves a `draft` grid. Never the person who prepared it: 403 SAME_ACTOR, reason `preparedBySelf`, before the state and before anything is written (CC4). The grid then prices the orders created from its `valid_from`: 00:00 in Africa/Tunis on `effective_on`, or now when that moment has passed. An order that already exists keeps its price (R206, T52). A merchant whose contract is approved gets the grid of that contract in force on the day of the order; without one it gets the general grid (provisional, ADM2: a new contract therefore needs its own grid). When two grids of one scope start at the same instant, the last approved wins, which is how an approved grid is corrected before it starts (provisional, ADM2). The step is written in the audit log with the grid before and after (R805). Idempotent by key (R202). Refusals, with nothing written: 409 STATE_CONFLICT, reason `notDraft` (already approved) or `contractEnded`; 409 KEY_REUSED when the key was used with other content.
          */
         post: operations["approvePriceList"];
         delete?: never;
@@ -2012,7 +2012,7 @@ export interface paths {
         };
         /**
          * The offers, parcel types and extras
-         * @description Addition to the cahier. Read from the settings and price lists; a value GOFAST has not set is null.
+         * @description Addition to the cahier. Read from the settings and price lists; a value GOFAST has not set is null. A signed-in merchant gets the offers and prices of its contract's grid (R206), everyone else those of the general grid. Only a quote is binding.
          */
         get: operations["listServices"];
         put?: never;
@@ -2219,7 +2219,7 @@ export interface paths {
         put?: never;
         /**
          * Is this point or délégation served?
-         * @description Addition to the cahier. R201: answers from a pin or from a picked délégation, never both. The answer never carries a polygon. Out of zone is a normal answer (200 `out_of_zone`, `reason` `outOfZone`), not an error. Attempts are limited per IP (`TOO_MANY_ATTEMPTS`).
+         * @description Addition to the cahier. R201: answers from a pin or from a picked délégation, never both. The answer never carries a polygon. Out of zone is a normal answer (200 `out_of_zone`, `reason` `outOfZone`), not an error. The services are those of the grid a quote of the same caller would use (R206). Attempts are limited per IP (`TOO_MANY_ATTEMPTS`).
          */
         post: operations["createZoneCheck"];
         delete?: never;
@@ -4515,7 +4515,10 @@ export interface components {
         /** @description Only a `discount` line may be negative. */
         PriceLine: components["schemas"]["AmountLine"] | components["schemas"]["DiscountLine"];
         PriceList: {
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description Null while `draft`. The first general grid carries its start.
+             */
             approved_at: string | null;
             /**
              * Format: uuid
@@ -4548,7 +4551,7 @@ export interface components {
             effective_on: string;
             fees: components["schemas"]["PriceListFees"];
             id: components["schemas"]["ResourceId"];
-            /** @description True for the grid that prices an order created now: the approved grid with the latest start already reached, for the general scope or for a contract that is itself approved. */
+            /** @description True for the grid that prices an order created now: the approved grid with the latest start already reached (at an equal start the last approved), for the general scope or for a contract that is itself approved. */
             in_force: boolean;
             prices: components["schemas"]["PriceListLines"];
             status: components["schemas"]["PriceListStatus"];
@@ -4574,7 +4577,7 @@ export interface components {
             fees?: components["schemas"]["PriceListFees"];
             prices: components["schemas"]["PriceListLines"];
         };
-        /** @description The extra fees of the grid (BO-13, R204: distance, weight, options). A null keeps the platform's setting, so a grid that only changes the service prices sends no fee. The fees that are not part of a quote (second attempt, return, cancellation) are not in a grid. */
+        /** @description The extra fees of the grid (BO-13, R204: distance, weight, options). A null follows the platform's setting at the moment an order is priced, so a grid that only changes the service prices sends no fee. Provisional (ADM2): one distance amount per order and one weight rate for every service; the mockup A25 shows a rate per km and per kg for each service, the cahier's rules and GOFAST's answers give none. The fees that are not part of a quote (second attempt, return, cancellation) are not in a grid. */
         PriceListFees: {
             /** @description Once per order (R204, line `distance`). */
             distance_millimes: components["schemas"]["Money"] | null;
@@ -4598,7 +4601,7 @@ export interface components {
              */
             zone_id: string | null;
         };
-        /** @description The whole grid, not a change to the one before. A service with no line is not offered under this grid. One line per service and zone. The bound 500 is technical. */
+        /** @description The whole grid, not a change to the one before. A service with no line is not offered under this grid (provisional, ADM2). One line per service and zone. The bound 500 is technical. */
         PriceListLines: components["schemas"]["PriceListLine"][];
         PriceListPage: {
             items: components["schemas"]["PriceList"][];
@@ -4702,7 +4705,7 @@ export interface components {
         }[];
         QuoteRequest: {
             arrival: components["schemas"]["AddressInput"];
-            /** @description ADM2 (R206, BO-04). Staff only (Agent, Opérations, Admin): the customer account a phone order is priced for, the same as `customer_id` of `createOrder`, so a member of a company gets the grid of its contract. Any other caller who sends it gets 400 VALIDATION_FAILED, reason `staffOnly`. An unknown account answers 404. Without it a staff quote uses the general grid. */
+            /** @description ADM2 (R206, BO-04). Staff only (Agent, Opérations, Admin): the customer account a phone order is priced for, the same as `customer_id` of `createOrder`, so a member of a company gets the grid of its contract. Any other caller who sends it gets 400 VALIDATION_FAILED, reason `staffOnly`. An unknown, closed, staff or driver account answers 404, as in `createOrder`. Without it a staff quote uses the general grid. */
             customer_id?: components["schemas"]["ResourceId"];
             declared_value_millimes?: components["schemas"]["Money"] | null;
             departure: components["schemas"]["AddressInput"];
@@ -4714,7 +4717,7 @@ export interface components {
              */
             packaging: boolean;
             parcel_type: components["schemas"]["ParcelTypeCode"];
-            /** @description One entry for each parcel, with its own weight (2 kg are included in the base price of each parcel). The maximum number (provisional 10) comes from the settings; more gives RULE_REFUSED `tooManyParcels` (so the schema sets no upper bound). */
+            /** @description One entry for each parcel, with its own weight (the grid says how much is included in the base price, 2 kg by default). The maximum number (provisional 10) comes from the settings; more gives RULE_REFUSED `tooManyParcels` (so the schema sets no upper bound). */
             parcels: components["schemas"]["QuoteParcels"];
             service: components["schemas"]["ServiceCode"];
         };
@@ -4850,7 +4853,7 @@ export interface components {
                 code?: "RULE_REFUSED";
             };
         };
-        /** @description The body of a SAME_ACTOR answer (technique-api.md:65): the person validates their own work. Only `validateLoss` and `resolveCashGap` answer it, through the response `AccessDeniedOrSameActor`. */
+        /** @description The body of a SAME_ACTOR answer (technique-api.md:65): the person validates their own work. Only the four-eyes steps answer it, through the response `AccessDeniedOrSameActor`. */
         SameActorBody: {
             error: components["schemas"]["ErrorInfo"] & {
                 /** @constant */
@@ -5141,7 +5144,7 @@ export interface components {
                 "application/json": components["schemas"]["AccessDeniedBody"];
             };
         };
-        /** @description 403 ACCESS_DENIED or SAME_ACTOR. The role lacks the right (ACCESS_DENIED), or the person validates their own work (SAME_ACTOR, technique-api.md:65). The only 403 with two bodies, both of the cahier's error table; used by the four-eyes steps only: `validateLoss`, `resolveCashGap`, `approveCreditNote` and `issueCreditNote` (the contract test lists this exception). */
+        /** @description 403 ACCESS_DENIED or SAME_ACTOR. The role lacks the right (ACCESS_DENIED), or the person validates their own work (SAME_ACTOR, technique-api.md:65). The only 403 with two bodies, both of the cahier's error table; used by the four-eyes steps only: `validateLoss`, `resolveCashGap`, `approveCreditNote`, `issueCreditNote` and `approvePriceList` (the contract test lists this exception). */
         AccessDeniedOrSameActor: {
             headers: {
                 [name: string]: unknown;

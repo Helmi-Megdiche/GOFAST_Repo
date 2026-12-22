@@ -25,8 +25,9 @@ PriceListLine:
 PriceListFees:
   type: object
   description: >-
-    The extra fees of the grid (BO-13, R204: distance, weight, options). A null keeps the platform's setting, so a grid that only changes the
-    service prices sends no fee. The fees that are not part of a quote (second attempt, return, cancellation) are not in a grid.
+    The extra fees of the grid (BO-13, R204: distance, weight, options). A null follows the platform's setting at the moment an order is
+    priced, so a grid that only changes the service prices sends no fee. Provisional (ADM2): one distance amount per order and one weight rate for
+    every service; the mockup A25 shows a rate per km and per kg for each service, the cahier's rules and GOFAST's answers give none. The fees that are not part of a quote (second attempt, return, cancellation) are not in a grid.
   required: [distance_millimes, weight_included_g, weight_per_kg_millimes, fragile_millimes]
   additionalProperties: false
   properties:
@@ -51,7 +52,8 @@ PriceListLines:
   maxItems: 500
   items: { $ref: "#/PriceListLine" }
   description: >-
-    The whole grid, not a change to the one before. A service with no line is not offered under this grid. One line per service and zone. The
+    The whole grid, not a change to the one before. A service with no line is not offered under this grid
+    (provisional, ADM2). One line per service and zone. The
     bound 500 is technical.
 PriceListCreate:
   type: object
@@ -110,7 +112,7 @@ PriceList:
     in_force:
       type: boolean
       description: >-
-        True for the grid that prices an order created now: the approved grid with the latest start already reached, for the general scope or for
+        True for the grid that prices an order created now: the approved grid with the latest start already reached (at an equal start the last approved), for the general scope or for
         a contract that is itself approved.
     effective_on:
       { type: string, format: date, description: The start day that was asked for (Africa/Tunis). }
@@ -131,7 +133,10 @@ PriceList:
       type: [string, "null"]
       format: uuid
       description: The management account that approved it (DR17), never the one that prepared it (CC4). Null while `draft`, and for the first general grid.
-    approved_at: { type: [string, "null"], format: date-time }
+    approved_at:
+      type: [string, "null"]
+      format: date-time
+      description: Null while `draft`. The first general grid carries its start.
 PriceListPage:
   type: object
   required: [items, next_cursor]

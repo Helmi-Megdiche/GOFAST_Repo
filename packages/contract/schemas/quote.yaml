@@ -156,8 +156,8 @@ QuoteRequest:
     parcel_type: { $ref: "common.yaml#/ParcelTypeCode" }
     parcels:
       description: >-
-        One entry for each parcel, with its own weight (2 kg are included in the base price of each
-        parcel). The maximum number (provisional 10) comes from the settings; more gives
+        One entry for each parcel, with its own weight (the grid says how much is included in
+        the base price, 2 kg by default). The maximum number (provisional 10) comes from the settings; more gives
         RULE_REFUSED `tooManyParcels` (so the schema sets no upper bound).
       $ref: "#/QuoteParcels"
     packaging:
@@ -175,7 +175,8 @@ QuoteRequest:
       description: >-
         ADM2 (R206, BO-04). Staff only (Agent, Opérations, Admin): the customer account a phone order is priced for, the same as
         `customer_id` of `createOrder`, so a member of a company gets the grid of its contract. Any other caller who sends it gets 400
-        VALIDATION_FAILED, reason `staffOnly`. An unknown account answers 404. Without it a staff quote uses the general grid.
+        VALIDATION_FAILED, reason `staffOnly`. An unknown, closed, staff or driver account answers 404, as in
+        `createOrder`. Without it a staff quote uses the general grid.
       x-cahier: addition
       $ref: "common.yaml#/ResourceId"
 AmountLine:

@@ -4,7 +4,7 @@ post:
   description: >-
     Addition to the cahier. R201: answers from a pin or from a picked délégation, never both. The
     answer never carries a polygon. Out of zone is a normal answer (200 `out_of_zone`, `reason`
-    `outOfZone`), not an error. Attempts are limited per IP (`TOO_MANY_ATTEMPTS`).
+    `outOfZone`), not an error. The services are those of the grid a quote of the same caller would use (R206). Attempts are limited per IP (`TOO_MANY_ATTEMPTS`).
   tags: [pricing]
   x-roles: [public]
   x-replay: none
