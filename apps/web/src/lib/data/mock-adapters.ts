@@ -93,7 +93,7 @@ export function createMockOrders(): OrdersPort {
       const own = row && session && row.ownerAccountId === session.accountId ? row : null;
       return {
         ...confirmation,
-        slipHref: slip?.href ?? null,
+        slipHref: slip ? () => slip.href : null,
         status: row?.status ?? "received",
         cancelOffer: own ? mockCancelOffer(cancelOption(own, activePickupMission(own.code))) : null,
         cancel: mockCancelRecord(own?.cancel ?? null),

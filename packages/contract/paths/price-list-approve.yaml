@@ -1,0 +1,31 @@
+post:
+  operationId: approvePriceList
+  summary: Approve a draft price grid
+  description: >-
+    ADM2 (DR17, CC4, T54). Management approves a `draft` grid. Never the person who prepared it: 403 SAME_ACTOR, reason `preparedBySelf`, before
+    the state and before anything is written (CC4). The grid then prices the orders created from its `valid_from`: 00:00 in Africa/Tunis on
+    `effective_on`, or now when that moment has passed. An order that already exists keeps its price (R206, T52). A merchant whose contract is
+    approved gets the grid of that contract in force on the day of the order; without one it gets the general grid (provisional, ADM2: a new
+    contract therefore needs its own grid). When two grids of one scope
+    start at the same instant, the last approved wins, which is how an approved grid is corrected before it starts (provisional, ADM2). The step is
+    written in the audit log with the grid before and after (R805). Idempotent by key (R202). Refusals, with nothing written: 409 STATE_CONFLICT,
+    reason `notDraft` (already approved) or `contractEnded`; 409 KEY_REUSED when the key was used with other content.
+  tags: [admin]
+  x-roles: [management]
+  x-replay: key
+  x-cahier: cahier
+  parameters:
+    - $ref: "../parameters.yaml#/PriceListId"
+    - $ref: "../parameters.yaml#/IdempotencyKey"
+  responses:
+    "200":
+      description: The grid is `approved`. A replay with the same key answers 200 with the same body.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/price-list.yaml#/PriceList" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDeniedOrSameActor" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "409": { $ref: "../responses/errors.yaml#/StateConflictOrKeyReused" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

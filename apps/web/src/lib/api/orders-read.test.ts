@@ -279,7 +279,7 @@ describe("api orders adapter, detail (GET /v1/orders/{id})", () => {
       service: "express",
       status: "confirmed",
       lossReported: false,
-      slipHref: null,
+      slipHref: expect.any(Function),
       sender: { name: "Amel Test", address: "1 rue A" },
       recipient: { name: "Sami Test", address: "2 rue B" },
       totalMillimes: 12500,
@@ -449,10 +449,12 @@ describe("api orders adapter, detail (GET /v1/orders/{id})", () => {
     expect(result.order.recipient).toEqual({ name: CLOSED_ACCOUNT_NAME, address: null });
   });
 
-  it("B3: the API order has no slip, so there is no link (never an empty href)", async () => {
+  it("CMD-06 C03: the slip link is the order's PDF route, in the page's language", async () => {
     const { orders } = setup(happy());
     const result = await orders.getOrderDetail(SESSION, CODE);
-    expect(result.status === "found" && result.order.slipHref).toBeNull();
+    if (result.status !== "found") throw new Error("not found");
+    expect(result.order.slipHref?.("fr")).toBe(`/v1/orders/${ID}/slip?lang=fr`);
+    expect(result.order.slipHref?.("ar")).toBe(`/v1/orders/${ID}/slip?lang=ar`);
   });
 
   it("an unknown number (empty list) is notFound, and nothing else is asked", async () => {
@@ -868,13 +870,15 @@ describe("api orders adapter, public tracking (GET /v1/tracking/{number})", () =
 });
 
 describe("api orders adapter, W16 confirmation (GH-137)", () => {
-  it("GH-137 W16: name from the API, no window, no slip", async () => {
+  it("GH-137 CMD-06 W16: name from the API, no window, the slip link of the order", async () => {
     const { calls, orders } = setup(happy());
-    expect(await orders.getConfirmation(SESSION, CODE)).toEqual({
+    const confirmation = await orders.getConfirmation(SESSION, CODE);
+    expect(confirmation?.slipHref?.("ar")).toBe(`/v1/orders/${ID}/slip?lang=ar`);
+    expect(confirmation).toEqual({
       code: CODE,
       recipientName: "Sami Test",
       pickup: null,
-      slipHref: null,
+      slipHref: expect.any(Function),
       status: "confirmed",
       cancelOffer: { option: "free" },
       cancel: null,

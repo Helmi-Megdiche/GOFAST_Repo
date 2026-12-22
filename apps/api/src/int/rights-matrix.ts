@@ -118,7 +118,7 @@ export const ROWS: Row[] = [
   {
     id: "DR03",
     letters: { Ops: "V", Agt: "V", Log: "V", SC: "V", Adm: "V" },
-    operations: [read("listOrders"), read("getOrder")],
+    operations: [read("listOrders"), read("getOrder"), read("getOrderSlip")],
   },
   {
     id: "DR04",
@@ -352,7 +352,7 @@ export const ROWS: Row[] = [
   {
     id: "EX06",
     letters: { Particulier: "M", Commerçant: "M" },
-    operations: [write("createOrder"), read("listOrders"), read("getOrder")],
+    operations: [write("createOrder"), read("listOrders"), read("getOrder"), read("getOrderSlip")],
   },
   {
     id: "EX07",

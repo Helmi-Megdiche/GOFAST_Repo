@@ -8,9 +8,11 @@ get:
     canceled order says so.
     It holds the tracking number, the date, the state, the sender and the recipient (name, phone, address), the offer, the pickup window, the
     parcels, the price line by line (R204), the total, the payment mode, and the cash on delivery when there is one (never part of the
-    total, R708). It is not an invoice and says so. A name, phone or address erased with the account (R105) is left out. `lang` picks the
-    language of the labels (R901, French by default); Arabic is written right to left, and numbers, amounts and codes stay left to right.
-    PROVISIONAL (the cahier gives no layout): one A4 page, laid out like the invoice (INV7); available in every state of the order;
+    total, R708). The delivery window of a scheduled order is not on it: the order read does not carry its start. The parcel count and the
+    weight include every parcel of the order. It is not an invoice and says so. A name, phone or address erased with the account (R105) is
+    left out. `lang` picks the language of the labels (R901, French by default); Arabic is written right to left, and numbers, amounts and
+    codes stay left to right.
+    PROVISIONAL (the cahier gives no layout): one A4 page (more only when a text is unusually long), laid out like the invoice (INV7); available in every state of the order;
     file name `<tracking number>.pdf`.
   tags: [orders]
   x-roles: [individual, merchant, agent, operations, admin, logistics, customer_service]

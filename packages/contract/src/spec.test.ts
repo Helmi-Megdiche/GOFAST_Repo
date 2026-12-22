@@ -126,7 +126,7 @@ function cahierRows(): Map<string, CahierRow> {
         n
           .trim()
           .toLowerCase()
-          .replace(/\s+(read|counts|decides|proposes|approves|issues)$/, ""),
+          .replace(/\s+(read|counts|decides|proposes|approves|issues|prepare)$/, ""),
       )
       .filter((n) => n && n !== "limited attempts")
       .flatMap((n) => CAHIER_ROLES[n] ?? (n.startsWith("public") ? ["public"] : [`?${n}`]));
@@ -234,6 +234,7 @@ describe("operations", () => {
       "resolveCashGap",
       "approveCreditNote",
       "issueCreditNote",
+      "approvePriceList",
     ]);
   });
 
@@ -1110,6 +1111,9 @@ describe("the cahier", () => {
     "POST /v1/credit-notes": "customer service proposes (DR22)",
     "POST /v1/credit-notes/{}/approve": "operations approves (DR23)",
     "POST /v1/credit-notes/{}/issue": "the accountant issues (DR24)",
+    // ADM2 (DR15, DR17, CC4): the row names one role per step.
+    "POST /v1/price-lists": "operations and admin prepare (DR15)",
+    "POST /v1/price-lists/{}/approve": "management approves (DR17)",
   };
 
   // DR27: the row gives no staff read list, so the list is wider than the row; its roles are pinned exactly, nothing else is exempt.
@@ -3955,6 +3959,69 @@ describe("BOR1 BO-02 DR07: the dispatch map", () => {
     expect(
       check("LiveDriverPosition", { driver_id: ID, on_duty: true, lat: 36.8, lng: 10.18 }).length,
     ).toBeGreaterThan(0);
+  });
+});
+
+describe("ADM2: the price grids (GES-01, BO-13, R206)", () => {
+  const op = (id: string) => operations.find((o) => o.id === id)!.op;
+  const check = (name: string, body: unknown) => {
+    const ajv = new Ajv2020({ strict: false, allErrors: true });
+    (addFormatsModule as unknown as (a: Ajv2020) => void)(ajv);
+    ajv.addSchema({ $id: "spec", components: { schemas } });
+    const validate = ajv.getSchema(`spec#/components/schemas/${name}`);
+    if (!validate) throw new Error(`no schema ${name}`);
+    return validate(body)
+      ? []
+      : (validate.errors ?? []).map((e) => `${e.instancePath} ${e.message}`);
+  };
+  const list = {
+    id: "0190a000-0000-7000-8000-000000000001",
+    contract_id: null,
+    company_id: null,
+    company_name: null,
+    version: 2,
+    status: "draft",
+    in_force: false,
+    effective_on: "2027-01-04",
+    valid_from: null,
+    prices: [
+      { service: "standard", zone_id: null, base_millimes: 10000, packaging_millimes: 2000 },
+    ],
+    fees: {
+      distance_millimes: null,
+      weight_included_g: null,
+      weight_per_kg_millimes: null,
+      fragile_millimes: null,
+    },
+    created_by: "0190a000-0000-7000-8000-000000000002",
+    created_at: "2026-12-22T08:00:00Z",
+    approved_by: null,
+    approved_at: null,
+  };
+
+  it("DR14 DR15 DR17 CC4: four roles read, two prepare, only management approves and it never prepares", () => {
+    expect(op("listPriceLists")["x-roles"]).toEqual([
+      "management",
+      "operations",
+      "accountant",
+      "admin",
+    ]);
+    expect(op("createPriceList")["x-roles"]).toEqual(["operations", "admin"]);
+    expect(op("approvePriceList")["x-roles"]).toEqual(["management"]);
+  });
+
+  it("a grid needs a start day and at least one line, and its money is whole millimes", () => {
+    const body = { effective_on: "2027-01-04", prices: list.prices };
+    expect(check("PriceListCreate", body)).toEqual([]);
+    expect(check("PriceListCreate", { prices: list.prices })).not.toEqual([]);
+    expect(check("PriceListCreate", { ...body, prices: [] })).not.toEqual([]);
+    expect(
+      check("PriceListCreate", { ...body, prices: [{ ...list.prices[0], base_millimes: 10.5 }] }),
+    ).not.toEqual([]);
+    expect(
+      check("PriceListCreate", { ...body, fees: { ...list.fees, weight_included_g: 2500 } }),
+    ).not.toEqual([]);
+    expect(check("PriceList", list)).toEqual([]);
   });
 });
 

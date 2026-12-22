@@ -1,4 +1,5 @@
 import { exceedsWeightTolerance, isValidTrackingCode, normalizeTrackingCode } from "@fastgo/domain";
+import type { Locale } from "@fastgo/i18n";
 import type { components } from "@fastgo/contract";
 import {
   type OrderDetail,
@@ -131,6 +132,9 @@ function recordOf(cancel: ApiOrder["cancel"]): CancelRecord | null {
  * The detail screen also shows what the API does not carry: the failure reason, and the proof (the
  * API gives the level required and a capture time with no stage). Both stay empty (RV-28).
  */
+/** CMD-06: the PDF of the order, made by the API on each call (same session cookie, same scope as the order). */
+const slipOf = (id: string) => (locale: Locale) => `/v1/orders/${id}/slip?lang=${locale}`;
+
 function detailOf(order: ApiOrder, history: ApiTracking): OrderDetail {
   const timeline: TimelineEntry[] = history.history.map((e) => ({
     kind: "order",
@@ -173,7 +177,7 @@ function detailOf(order: ApiOrder, history: ApiTracking): OrderDetail {
       proof: null,
     })),
     timeline,
-    slipHref: null,
+    slipHref: slipOf(order.id),
   };
 }
 
@@ -253,9 +257,9 @@ export function createApiOrdersRead(client: Client): OrdersRead {
       return {
         code: order.tracking_number,
         recipientName: order.recipient.name ?? CLOSED_ACCOUNT_NAME,
-        // The API order carries no pickup window (#140) and no slip (RV-28).
+        // The API order has `pickup_slot`, but W16 does not show it yet (#140).
         pickup: null,
-        slipHref: null,
+        slipHref: slipOf(order.id),
         status: order.status,
         cancelOffer: offerOf(order.cancel_option),
         cancel: recordOf(order.cancel),

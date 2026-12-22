@@ -179,6 +179,11 @@ describe("loadConfig", () => {
     expect(() => requireBackends(base)).toThrow(/TOTP_KEY/);
     expect(requireBackends({ ...base, totpKey: Buffer.alloc(32, 1) }).totpKey).toHaveLength(32);
   });
+  it("CLX1: the e-mail provider is `fake` (the only one) by default, and another value is refused", () => {
+    expect(loadConfig({}).emailProvider).toBe("fake");
+    expect(loadConfig({ EMAIL_PROVIDER: "fake" }).emailProvider).toBe("fake");
+    expect(() => loadConfig({ EMAIL_PROVIDER: "smtp" })).toThrow(/EMAIL_PROVIDER/);
+  });
   it("refuses the fake SMS sender in production", () => {
     expect(() =>
       loadConfig({

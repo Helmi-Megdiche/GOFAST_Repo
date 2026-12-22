@@ -47,8 +47,10 @@ post:
     on that field (a guest too). The order belongs to that customer, its `channel` is `phone` and the staff member is the `actor` of its events.
     An unknown id, a closed account (R105), a staff account and a driver account all answer the same 404 NOT_FOUND. R102 applies
     to the customer's phone: when the account's phone is not verified the answer is 422 RULE_REFUSED `phoneNotVerified` (field
-    `customer_id`); there is no staff bypass, and staff do not send `phone_check_id` for the customer. The quote flow is unchanged
-    (R204-R206): the same `quote_id` and validity rules as the customer flow (410 QUOTE_EXPIRED, `quoteChanged`). Staff choose
+    `customer_id`); there is no staff bypass, and staff do not send `phone_check_id` for the customer. The quote flow keeps the
+    same `quote_id` and validity rules as the customer flow (R204-R206: 410 QUOTE_EXPIRED, `quoteChanged`), and staff send the same `customer_id` to `createQuote`: the order is priced
+    again on the grid of its own account, so a quote made on another grid (no `customer_id`, or before a merchant signed in) is refused
+    with `quoteChanged` when the price or the start of the grid differs. Staff choose
     among the payment modes the customer's account may use: cash, and the merchant account only for a merchant with a validated
     contract (R104), else 422 `contractRequired`, and within its credit (R211), else 422 `invoiceOverdue` or `creditLimitExceeded`. In a phone order `sender.phone` must be the customer account's phone (R102), else
     422 RULE_REFUSED `phoneRequired` on `sender.phone`, because staff cannot bring an SMS proof for another phone. Every phone order is

@@ -31,7 +31,10 @@ export function Confirmation({ heading }: { heading: ReactNode }) {
   const t = useTranslations("order.confirmation");
   const tError = useTranslations("orders.detail");
   const locale = useLocale();
-  const code = useSearchParams().get("n") ?? "";
+  const params = useSearchParams();
+  const code = params.get("n") ?? "";
+  // CLX1: the confirmation e-mail links here; opening it later is not a new order for the analytics (FE-09).
+  const fromEmail = params.get("from") === "email";
   const session = useSession();
   const [attempt, setAttempt] = useState(0);
   // The answer is kept with what it answers: an old one is never shown for a new number.
@@ -74,7 +77,7 @@ export function Confirmation({ heading }: { heading: ReactNode }) {
   const created = useRef(false);
   const shown = stored?.result.status === "ready" && stored.result.order !== null;
   useEffect(() => {
-    if (!shown || created.current) return;
+    if (!shown || fromEmail || created.current) return;
     created.current = true;
     trackOrderCreated(code);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -157,9 +160,10 @@ export function Confirmation({ heading }: { heading: ReactNode }) {
           {t("track")}
         </Button>
         {slipHref ? (
-          <Button as="a" href={slipHref} download variant="secondary" size="lg">
+          <Button as="a" href={slipHref(locale)} download variant="secondary" size="lg">
             <Icon name="dl" />
-            {t("slip")}
+            {/* RV-28: only the mock serves a sample file. */}
+            {t(ordersPort().kind === "api" ? "slip" : "slipExample")}
           </Button>
         ) : null}
         <Button
