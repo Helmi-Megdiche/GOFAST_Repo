@@ -1147,7 +1147,19 @@ const SETTING_COLUMNS = [
   "promise_express_hours",
   "promise_standard_days",
   "proof_distance_alert_m",
-];
+  // ADM4 (0089): the values of the surcharges (request and approval) and their switches (`core.switch_surcharge`).
+  "demand_active",
+  "demand_ceiling_millimes",
+  "demand_surcharge_millimes",
+  "night_active",
+  "night_ceiling_millimes",
+  "night_end_hour",
+  "night_start_hour",
+  "night_surcharge_millimes",
+  "rain_active",
+  "rain_ceiling_millimes",
+  "rain_surcharge_millimes",
+].sort();
 const INVOICE_WRITER: Record<string, Rights> = {
   // INV3: the caller's stored role (RV-19), its row locked FOR SHARE (UPDATE on one harmless column, the policy's CHECK is false)
   "core.accounts": { c: { SELECT: ["full_name", "id", "role", "status"], UPDATE: ["updated_at"] } },

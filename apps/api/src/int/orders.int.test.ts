@@ -424,6 +424,7 @@ describe("definer functions", () => {
       "staff_totp_secret",
       "staff_totp_use",
       "store_image_proofs", // GH-230 (0050): internal, owned by fastgo_driver_writer
+      "switch_surcharge", // ADM4 (0089): the switch of a surcharge, owned by fastgo_invoice_writer
       "team_actor",
       "team_close_lock",
       "team_members",
@@ -505,6 +506,7 @@ describe("definer functions", () => {
           "approve_contract",
           "approve_price_list", // ADM2 (0083): the same owner, the app calls the three
           "create_price_list",
+          "switch_surcharge", // ADM4 (0089): the same owner, called by the app
           "price_grid_at",
           "price_grid_of_order",
           "promised_at", // ADM3 (0086): a definer since it reads the setting changes; still no grant to readonly or worker

@@ -1442,16 +1442,22 @@ const DEFS: Record<string, Def> = {
     success: 200,
     prepare: async () => ({ method: "GET", url: "/v1/surcharges" }),
   },
-  // Switching off the high-demand surcharge, which is off: allowed or not, nothing moves.
+  // Switching off the night surcharge, on with equal hours: it is in no price, so the other operations see no change of amount.
   updateSurcharge: {
     success: 200,
-    prepare: async () => ({
-      method: "PATCH",
-      url: "/v1/surcharges/demand",
-      body: { active: false },
-      snapshot: async () =>
-        (await q("select demand_active from core.pricing_settings")).rows[0].demand_active,
-    }),
+    prepare: async () => {
+      await q(
+        `update core.pricing_settings set night_surcharge_millimes = 1, night_ceiling_millimes = 1, night_start_hour = 0,
+           night_end_hour = 0, night_active = true`,
+      );
+      return {
+        method: "PATCH",
+        url: "/v1/surcharges/night",
+        body: { active: false },
+        snapshot: async () =>
+          (await q("select night_active from core.pricing_settings")).rows[0].night_active,
+      };
+    },
   },
   listSettings: { success: 200, prepare: async () => ({ method: "GET", url: "/v1/settings" }) },
   listSettingChanges: {
