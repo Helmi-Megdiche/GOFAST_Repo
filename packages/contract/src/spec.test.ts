@@ -4233,6 +4233,36 @@ describe("ADM5: the staff accounts, their roles and the invitation (DR33, DR34, 
     expect(valid("StaffUserUpdate", { email: "other@fastgo.example" })).toBe(false);
   });
 
+  it("CC3: no account is opened with an accounting right, or gains or loses one, before the approval", () => {
+    const text = (id: string) => String(op(id).description).replace(/\s+/g, " ");
+    expect(text("createStaffUser")).toContain("no e-mail leaves");
+    expect(text("updateStaffUser")).toContain(
+      "is never opened with one, before management approves",
+    );
+    for (const status of ["active", "invited", "awaiting_approval", "disabled"])
+      expect(text("updateStaffUser"), status).toContain(`\`${status}\``);
+    for (const reason of ["ownAccount", "lastManagement"])
+      expect(text("updateStaffUser"), reason).toContain(reason);
+    const change = {
+      id: "0190a000-0000-7000-8000-000000000001",
+      user_id: "0190a000-0000-7000-8000-000000000002",
+      user_name: null,
+      user_email: null,
+      role_before: null,
+      role_after: "accountant",
+      opens_account: true,
+      status: "pending",
+      requested_by: "0190a000-0000-7000-8000-000000000003",
+      requested_at: "2026-12-22T09:00:00Z",
+      approved_by: null,
+      approved_at: null,
+    };
+    expect(valid("RoleChange", change)).toBe(true);
+    expect(valid("RoleChange", { ...change, role_after: null })).toBe(false);
+    const { opens_account: _hidden, ...without } = change;
+    expect(valid("RoleChange", without)).toBe(false);
+  });
+
   it("the invitation link and the second factor secret are in no staff answer but the invited person's own", () => {
     const text = JSON.stringify([schemas.StaffUser, schemas.StaffInvitation, schemas.RoleChange]);
     expect(text).not.toMatch(/"(token|secret|otpauth_uri|password)"/);

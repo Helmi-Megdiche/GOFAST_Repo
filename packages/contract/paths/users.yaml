@@ -44,8 +44,10 @@ post:
     authenticator app (`openStaffInvitation`, `acceptStaffInvitation`). The link lasts 72 hours (PROVISIONAL, team value).
     DR34, CC3: a role that carries an accounting right is asked by an admin and approved by management. PROVISIONAL (team choice): these roles are
     `accountant` and `management`. The account is then `awaiting_approval`, no e-mail leaves, and `pending_role_change` holds the request
-    until `approveRoleChange`. Every step is written in the audit log (R805). Refusals, with nothing written: 422 RULE_REFUSED with the field `email` and the reason `emailTaken` when any account has
-    that e-mail (R101), which also stops a call sent twice; 429 after 20 invitations by one admin in a rolling hour (PROVISIONAL).
+    until `approveRoleChange`. First setup only: while no `management` account has finished its invitation, nobody can approve, so an admin gives the role `management`
+    (and no other) without approval; the audit log marks it `first_setup`. Every step is written in the audit log (R805). Refusals, with nothing written: 422
+    RULE_REFUSED with the field `email` and the reason `emailTaken` when any account has that e-mail (R101), which also stops a call sent twice; 429 after 20 calls by one
+    admin in a rolling hour (PROVISIONAL).
   tags: [admin]
   x-roles: [admin]
   x-replay: none
