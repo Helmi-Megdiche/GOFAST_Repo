@@ -3708,6 +3708,76 @@ describe("MER4 PRO-04 FIN-08 R707 R708 EX11 DR30 T28: COD payouts", () => {
   });
 });
 
+describe("MER6 PRO-01 PRO-03 EX12: merchant team and pickup points", () => {
+  const check = (name: string, body: unknown) => {
+    const ajv = new Ajv2020({ strict: false, allErrors: true });
+    (addFormatsModule as unknown as (a: Ajv2020) => void)(ajv);
+    ajv.addSchema({ $id: "spec", components: { schemas } });
+    const validate = ajv.getSchema(`spec#/components/schemas/${name}`);
+    if (!validate) throw new Error(`no schema ${name}`);
+    return validate(body)
+      ? []
+      : (validate.errors ?? []).map((e) => `${e.instancePath} ${e.message}`);
+  };
+  const ID = "5f0c2d7e-1b2a-4c3d-8e9f-0a1b2c3d4e5f";
+  const op = (id: string) => operations.find((o) => o.op.operationId === id)?.op as Json;
+  const ids = [
+    "listTeamMembers",
+    "inviteTeamMember",
+    "updateTeamMember",
+    "removeTeamMember",
+    "listPickupPoints",
+    "createPickupPoint",
+    "updatePickupPoint",
+    "deletePickupPoint",
+  ];
+
+  it("EX12: every route is the merchant's only and an addition to the cahier", () => {
+    for (const id of ids) {
+      expect(op(id)["x-roles"], id).toEqual(["merchant"]);
+      expect(op(id)["x-cahier"], id).toBe("addition");
+    }
+  });
+
+  it("the roles are admin and user; writes name the user refusal and the lastAdmin reason", () => {
+    expect(schemas.TeamRole?.enum).toEqual(["admin", "user"]);
+    for (const id of ids.filter((i) => !i.startsWith("list")))
+      expect(String(op(id).description), id).toContain("ACCESS_DENIED");
+    for (const id of ["updateTeamMember", "removeTeamMember", "closeMe"])
+      expect(String(op(id).description), id).toContain("lastAdmin");
+    for (const reason of ["phoneTaken", "emailTaken"])
+      expect(String(op("inviteTeamMember").description)).toContain(reason);
+    expect(op("inviteTeamMember")["x-replay"]).toBe("key");
+    expect(String(op("inviteTeamMember").description)).toContain("brings the membership back");
+    expect(Object.keys(op("inviteTeamMember").responses as Json)).toContain("429");
+  });
+
+  it("a member and a pickup point are valid, extra fields and an unknown role are refused", () => {
+    const member = {
+      account_id: ID,
+      name: "Salma B.",
+      phone: "+21620000001",
+      email: null,
+      role: "user",
+      password_set: false,
+      joined_at: "2026-12-21T10:00:00Z",
+    };
+    expect(check("TeamMember", member)).toEqual([]);
+    expect(check("TeamMember", { ...member, role: "owner" }).length).toBeGreaterThan(0);
+    expect(check("TeamMember", { ...member, last_seen: null }).length).toBeGreaterThan(0);
+    expect(check("TeamInvite", { name: "Salma B.", phone: "+21620000001", role: "admin" })).toEqual(
+      [],
+    );
+    expect(
+      check("TeamInvite", { name: "", phone: "+21620000001", role: "admin" }).length,
+    ).toBeGreaterThan(0);
+    const point = { id: ID, label: "Entrepôt", text: "Rue de [VILLE]", landmark: "" };
+    expect(check("PickupPoint", point)).toEqual([]);
+    expect(check("PickupPoint", { ...point, zone_id: ID }).length).toBeGreaterThan(0);
+    expect(check("PickupPointInput", { label: "A", text: "" }).length).toBeGreaterThan(0);
+  });
+});
+
 describe("MER9 FIN-08 BO-10 DR12 DR30: the back-office reads for contracts and COD payouts", () => {
   const op = (id: string) => operations.find((o) => o.id === id)!.op;
   const roles = (id: string) => [...(op(id)["x-roles"] as string[])].sort();

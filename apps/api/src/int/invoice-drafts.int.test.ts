@@ -108,7 +108,7 @@ async function company(name: string, terms: number | null = 30): Promise<Company
     ])
   ).rows[0].id as string;
   await q(
-    "insert into core.company_members (company_id, account_id, role) values ($1, $2, 'owner')",
+    "insert into core.company_members (company_id, account_id, role) values ($1, $2, 'admin')",
     [id, who.id],
   );
   const address = (

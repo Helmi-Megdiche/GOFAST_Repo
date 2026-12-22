@@ -48,7 +48,7 @@ beforeAll(async () => {
   const auth = authOptions({ nodeEnv: "test", allowedOrigins: [ORIGIN] }, deps);
   const merged = mergeOptions(
     auth,
-    merchantsOptions({ db: appDb, imports: { redis, authSecret: SECRET } }),
+    merchantsOptions({ db: appDb, redis, imports: { redis, authSecret: SECRET } }),
   );
   app = await createApp(
     { trustProxy: false },
@@ -75,7 +75,7 @@ async function merchant(name = "Boutique Fictive", verified = true): Promise<Who
     await q("insert into core.companies (legal_name) values ($1) returning id", [name])
   ).rows[0].id as string;
   await q(
-    "insert into core.company_members (company_id, account_id, role) values ($1, $2, 'owner')",
+    "insert into core.company_members (company_id, account_id, role) values ($1, $2, 'admin')",
     [company, id],
   );
   if (verified) await q("update core.accounts set phone_verified_at = now() where id = $1", [id]);

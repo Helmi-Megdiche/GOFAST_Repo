@@ -136,9 +136,9 @@
    "name": "Google sign-in"
   },
   "PRO-01": {
-   "state": "partial",
+   "state": "done",
    "name": "Company account with several users",
-   "note": "Contracts merged (MER1), with their back-office screens (MER9); team with roles is MER6"
+   "note": "Contracts (MER1, screens MER9), team with roles and its screen (MER6)"
   },
   "PRO-02": {
    "state": "partial",
@@ -146,9 +146,9 @@
    "note": "API merged (MER5); screens are MER7"
   },
   "PRO-03": {
-   "state": "todo",
+   "state": "partial",
    "name": "Several pickup points",
-   "note": "MER6"
+   "note": "API and screen in MER6; choosing a point in the order form is not built"
   },
   "PRO-04": {
    "state": "partial",
@@ -158,7 +158,7 @@
   "PRO-05": {
    "state": "partial",
    "name": "Monthly statements and credit limit",
-   "note": "Monthly invoice merged (MER2); credit stop is MER3, screens MER7"
+   "note": "Monthly invoice (MER2) and credit stop (MER3) merged on the API; merchant screens are MER7"
   },
   "PRO-06": {
    "state": "todo",
@@ -720,10 +720,12 @@
    "id": "MER3",
    "group": "merchants",
    "title": "Outstanding balance and credit stop",
-   "state": "todo",
+   "state": "done",
    "prs": [
-    377
-   ]
+    377,
+    378
+   ],
+   "note": "Follow-up #379: a staff edit is not checked against the limit yet"
   },
   {
    "id": "MER4",
@@ -749,8 +751,11 @@
    "id": "MER6",
    "group": "merchants",
    "title": "Company team and pickup points",
-   "state": "todo",
-   "prs": []
+   "state": "done",
+   "prs": [
+    373,
+    380
+   ]
   },
   {
    "id": "MER7",

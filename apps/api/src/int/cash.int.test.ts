@@ -148,7 +148,7 @@ async function person(role: string): Promise<Who> {
   // A merchant acts for a company (the session has no actor without one).
   if (role === "merchant")
     await q(
-      "insert into core.company_members (company_id, account_id, role) values ($1, $2, 'owner')",
+      "insert into core.company_members (company_id, account_id, role) values ($1, $2, 'admin')",
       [merchants.companyA, id],
     );
   return { id, cookie: await signIn(id, role), caller: { user: id, role } };

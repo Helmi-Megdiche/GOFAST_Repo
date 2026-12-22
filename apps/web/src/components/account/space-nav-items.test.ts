@@ -11,7 +11,14 @@ describe("space nav", () => {
       "/compte/adresses",
       "/compte/profil",
     ]);
-    expect(visibleNav("merchant", "admin").map((e) => e.href)).toEqual(["/pro"]);
+    // PRO-01, PRO-03: a user reads the team and the pickup points too (EX12).
+    for (const role of ["admin", "user"] as const) {
+      expect(visibleNav("merchant", role).map((e) => e.href)).toEqual([
+        "/pro",
+        "/pro/points",
+        "/pro/equipe",
+      ]);
+    }
   });
 
   it("lists every route of the umbrella, admin-only ones for the merchant admin", () => {
@@ -25,6 +32,8 @@ describe("space nav", () => {
     ]);
     expect(SPACE_NAV.merchant.map((e) => e.href)).toEqual([
       "/pro",
+      "/pro/points",
+      "/pro/equipe",
       "/pro/commandes",
       "/pro/import",
       "/pro/cod",

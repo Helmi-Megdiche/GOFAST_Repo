@@ -123,7 +123,7 @@ beforeAll(async () => {
     paymentsOptions({ db, proofs: { files: proofFiles, scanner: new FakeScanner() } }),
     refundsOptions({ db }),
     accountingOptions({ db }),
-    merchantsOptions({ db, imports: { redis, authSecret: SECRET } }),
+    merchantsOptions({ db, redis, imports: { redis, authSecret: SECRET } }),
     dispatchOptions({ db }),
     contactOptions({ ...deps, altchaHmacKey: HMAC, files: noFiles, captcha }),
   );
@@ -529,7 +529,7 @@ async function newDraft(): Promise<string> {
   ).rows[0].id as string;
   const by = actors.merchant!.id;
   await q(
-    "insert into core.company_members (company_id, account_id, role) values ($1, $2, 'owner')",
+    "insert into core.company_members (company_id, account_id, role) values ($1, $2, 'admin')",
     [company, by],
   );
   await q(
@@ -678,6 +678,23 @@ async function newPayment(): Promise<string> {
     )
   ).rows[0].id as string;
 }
+
+const memberState = async (id: string) =>
+  JSON.stringify(
+    (await q("select role, removed_at from core.company_members where account_id = $1", [id])).rows,
+  );
+const pickupPoint = async () =>
+  (
+    await q(
+      `insert into core.addresses (owner_company_id, label, line, is_pickup_point)
+       values ($1, 'Entrepot', '3 Rue du Test', true) returning id`,
+      [actors.merchant!.company],
+    )
+  ).rows[0].id as string;
+const pointState = async (id: string) =>
+  JSON.stringify(
+    (await q("select label, archived_at from core.addresses where id = $1", [id])).rows,
+  );
 
 const DEFS: Record<string, Def> = {
   listOrders: { success: 200, prepare: async () => ({ method: "GET", url: "/v1/orders" }) },
@@ -1589,6 +1606,85 @@ const DEFS: Record<string, Def> = {
     },
   },
 
+  // ---- the team and the pickup points of a company (EX12): an admin of the company writes; the matrix's merchant is one ------------------
+  listTeamMembers: { success: 200, prepare: async () => ({ method: "GET", url: "/v1/me/team" }) },
+  inviteTeamMember: {
+    success: 201,
+    prepare: async () => {
+      seq += 1;
+      return {
+        method: "POST",
+        url: "/v1/me/team",
+        body: { name: "Invite Test", phone: `+2162056${String(1000 + seq)}`, role: "user" },
+        key: randomUUID(),
+        snapshot: async () =>
+          String((await q("select count(*) as n from core.company_members")).rows[0].n),
+      };
+    },
+  },
+  updateTeamMember: {
+    success: 200,
+    prepare: async () => {
+      // the target starts as `admin`, so the allowed call changes it
+      const target = await account("merchant", actors.merchant!.company);
+      return {
+        method: "PATCH",
+        url: `/v1/me/team/${target.id}`,
+        body: { role: "user" },
+        snapshot: () => memberState(target.id),
+      };
+    },
+  },
+  removeTeamMember: {
+    success: 204,
+    prepare: async () => {
+      const target = await account("merchant", actors.merchant!.company);
+      return {
+        method: "DELETE",
+        url: `/v1/me/team/${target.id}`,
+        snapshot: () => memberState(target.id),
+      };
+    },
+  },
+  listPickupPoints: {
+    success: 200,
+    prepare: async () => ({ method: "GET", url: "/v1/me/pickup-points" }),
+  },
+  createPickupPoint: {
+    success: 201,
+    prepare: async () => ({
+      method: "POST",
+      url: "/v1/me/pickup-points",
+      body: { label: "Entrepot", text: "3 Rue du Test" },
+      snapshot: async () =>
+        String(
+          (await q("select count(*) as n from core.addresses where is_pickup_point")).rows[0].n,
+        ),
+    }),
+  },
+  updatePickupPoint: {
+    success: 200,
+    prepare: async () => {
+      const id = await pickupPoint();
+      return {
+        method: "PATCH",
+        url: `/v1/me/pickup-points/${id}`,
+        body: { label: "Nouveau nom", text: "3 Rue du Test" },
+        snapshot: () => pointState(id),
+      };
+    },
+  },
+  deletePickupPoint: {
+    success: 204,
+    prepare: async () => {
+      const id = await pickupPoint();
+      return {
+        method: "DELETE",
+        url: `/v1/me/pickup-points/${id}`,
+        snapshot: () => pointState(id),
+      };
+    },
+  },
   // ---- the order import (EX08) ----
   createOrderImport: {
     success: 201,

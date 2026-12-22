@@ -7,6 +7,7 @@ import { createApiPricing } from "../api/pricing";
 import { createApiProfile } from "../api/profile";
 import { createApiAddressBook } from "../api/address-book";
 import { createApiHome } from "../api/home";
+import { createApiMerchant } from "../api/team";
 import { createApiClaims } from "../api/claims";
 import { createApiOrderAccount } from "../api/order-account";
 import { contactClient, createApiContact } from "../api/contact";
@@ -16,6 +17,7 @@ import {
   createMockAuth,
   createMockContact,
   createMockHome,
+  createMockMerchant,
   createMockOrderAccount,
   createMockOrders,
   createMockPricing,
@@ -27,6 +29,7 @@ import type {
   ClaimsPort,
   ContactPort,
   HomePort,
+  MerchantPort,
   OrderAccountPort,
   OrdersPort,
   PricingPort,
@@ -107,6 +110,16 @@ export function claimsPort(
     apiClaims.set(key, port);
   }
   return port;
+}
+
+/** MER6: the team and pickup points (P06, P07). Under `account`; the api adapter holds no rows. */
+export function merchantPort(
+  flag: string | undefined = process.env.NEXT_PUBLIC_API_DOMAINS,
+  locale: Locale | undefined = pageLocale(),
+): MerchantPort {
+  return usesApi("account", flag)
+    ? createApiMerchant(createApiClient({ locale }))
+    : createMockMerchant();
 }
 
 /** C01 (GH-149). Under `account`; the api adapter holds no state. */
