@@ -160,6 +160,7 @@ const BADGE_TONE: Record<CustomerBadge, BadgeTone> = {
   invoiceOverdue: "danger",
   balanceDue: "danger",
   toApprove: "neutral",
+  suspended: "danger",
   closed: "neutral",
 };
 

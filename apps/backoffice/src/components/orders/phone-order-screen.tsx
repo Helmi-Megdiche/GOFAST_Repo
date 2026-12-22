@@ -722,6 +722,8 @@ function CustomerNote({ lookup, refusal }: { lookup: Lookup; refusal?: string })
   if (refusal === "phoneNotVerified")
     return <Alert tone="warning">{t("customer.notVerified")}</Alert>;
   if (refusal === "phoneRequired") return <Alert tone="warning">{t("errors.phoneRequired")}</Alert>;
+  if (refusal === "accountSuspended")
+    return <Alert tone="error">{t("errors.accountSuspended")}</Alert>;
   if (lookup.status === "found")
     return lookup.customer.phoneVerified ? (
       <Alert tone="success">

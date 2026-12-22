@@ -1334,6 +1334,54 @@ const DEFS: Record<string, Def> = {
       };
     },
   },
+  suspendCustomerRecord: {
+    success: 200,
+    prepare: async () => {
+      seq += 1;
+      const id = String(
+        (
+          await q(
+            `insert into core.accounts (kind, role, full_name, suspended_at, suspension_reason)
+               values ('customer', 'individual', 'Client Matrice', null, null) returning id`,
+          )
+        ).rows[0].id,
+      );
+      return {
+        method: "POST",
+        url: `/v1/customer-records/${id}/suspend`,
+        body: { reason: `Motif matrice ${seq}` },
+        snapshot: async () =>
+          String(
+            (await q("select suspended_at from core.accounts where id = $1", [id])).rows[0]
+              .suspended_at,
+          ),
+      };
+    },
+  },
+  reopenCustomerRecord: {
+    success: 200,
+    prepare: async () => {
+      seq += 1;
+      const id = String(
+        (
+          await q(
+            `insert into core.accounts (kind, role, full_name, suspended_at, suspension_reason)
+               values ('customer', 'individual', 'Client Matrice', now(), 'Motif') returning id`,
+          )
+        ).rows[0].id,
+      );
+      return {
+        method: "POST",
+        url: `/v1/customer-records/${id}/reopen`,
+        body: { reason: `Motif matrice ${seq}` },
+        snapshot: async () =>
+          String(
+            (await q("select suspended_at from core.accounts where id = $1", [id])).rows[0]
+              .suspended_at,
+          ),
+      };
+    },
+  },
   listCompanies: {
     success: 200,
     prepare: async () => ({ method: "GET", url: "/v1/companies" }),

@@ -15,7 +15,7 @@ export class OrderImportsRepo implements ImportsPort {
   async sender(actor: Actor): Promise<Sender | null> {
     const r = await this.db.withActor(actor, (tx) =>
       tx.execute(
-        sql`select a.status, a.phone_e164, a.phone_verified_at, c.legal_name
+        sql`select a.status, a.phone_e164, a.phone_verified_at, c.legal_name, c.suspended_at
               from core.accounts a, core.companies c
              where a.id = ${actor.userId}::uuid and c.id = ${actor.accountId}::uuid`,
       ),
@@ -24,6 +24,7 @@ export class OrderImportsRepo implements ImportsPort {
     if (!row) return null;
     return {
       active: row.status === "active",
+      suspended: row.suspended_at != null,
       phone: row.phone_verified_at == null ? null : ((row.phone_e164 as string | null) ?? null),
       companyName: row.legal_name as string,
     };

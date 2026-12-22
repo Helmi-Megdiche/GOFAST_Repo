@@ -27,6 +27,7 @@ const RULE_REASONS: Record<string, ImportProblem["code"]> = {
   invoiceOverdue: "invoiceOverdue",
   phoneNotVerified: "phoneNotVerified",
   quoteChanged: "quoteChanged",
+  accountSuspended: "accountSuspended",
 };
 
 /** The reasons of a 400 or 422 as the screen's problems, never the server text. */

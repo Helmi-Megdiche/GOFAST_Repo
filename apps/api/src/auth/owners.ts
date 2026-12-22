@@ -335,6 +335,8 @@ const CUSTOMER_RECORDS = new Set([
   "createCustomerRecord",
   "getCustomerRecord",
   "updateCustomerRecord",
+  "suspendCustomerRecord",
+  "reopenCustomerRecord",
 ]);
 
 /** Deny by default: an operation with no rule here is 404 for every signed-in actor. */

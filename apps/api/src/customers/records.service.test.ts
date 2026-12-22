@@ -18,6 +18,7 @@ function setup() {
     get: vi.fn<RecordsPort["get"]>(async () => null),
     create: vi.fn<RecordsPort["create"]>(),
     update: vi.fn<RecordsPort["update"]>(),
+    setSuspension: vi.fn<RecordsPort["setSuspension"]>(),
   };
   const svc = new RecordsService({ port, now: () => AT });
   const sent = (): RecordListQuery => port.list.mock.calls[0]![1];
@@ -126,4 +127,31 @@ describe("BOR7 get, create and update", () => {
     });
     expect(port.update).not.toHaveBeenCalled();
   });
+});
+
+describe("BOR8 suspend and reopen", () => {
+  it.each([
+    ["suspend", true],
+    ["reopen", false],
+  ] as const)("BO-10 DR13: %s trims the reason", async (method, suspended) => {
+    const { svc, port } = setup();
+    await svc[method](actor(), "c1", "  Motif  ");
+    expect(port.setSuspension).toHaveBeenCalledWith(actor(), "c1", suspended, "Motif", AT);
+  });
+
+  it.each(["suspend", "reopen"] as const)(
+    "BO-10 DR13: %s refuses a blank or NUL reason before the port",
+    async (method) => {
+      const { svc, port } = setup();
+      for (const [text, reason] of [
+        ["   ", "minLength"],
+        ["a\0b", "invalid"],
+      ] as const)
+        await expect(svc[method](actor(), "c1", text)).rejects.toMatchObject({
+          code: "VALIDATION_FAILED",
+          fields: [{ name: "reason", reason }],
+        });
+      expect(port.setSuspension).not.toHaveBeenCalled();
+    },
+  );
 });

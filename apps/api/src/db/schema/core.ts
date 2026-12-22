@@ -205,6 +205,9 @@ export const accounts = core.table("accounts", {
   notifyEmail: boolean("notify_email").notNull().default(true),
   notifyOffers: boolean("notify_offers").notNull().default(false),
   createdAt: createdAt(),
+  // BOR8 (0101): both set while staff have suspended the customer.
+  suspendedAt: timestamp("suspended_at", { withTimezone: true }),
+  suspensionReason: text("suspension_reason"),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -215,6 +218,9 @@ export const companies = core.table("companies", {
   billingAddressId: uuid("billing_address_id"),
   status: text("status").notNull().default("active"),
   createdAt: createdAt(),
+  // BOR8 (0101): both set while staff have suspended the customer.
+  suspendedAt: timestamp("suspended_at", { withTimezone: true }),
+  suspensionReason: text("suspension_reason"),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -460,7 +466,12 @@ function withoutHashes<T extends Record<string, { name: string }>, K extends key
     K
   >;
 }
-export const accountColumns = withoutHashes(getTableColumns(accounts), "passwordHash");
+// BOR8 (0101): the reason of a suspension is read through core.customer_suspension only, like a hash.
+export const accountColumns = withoutHashes(
+  getTableColumns(accounts),
+  "passwordHash",
+  "suspensionReason",
+);
 // 0047: the offline fingerprint (salt, iterations, fingerprint) is read by the definers only, like the hash.
 export const deliveryCodeColumns = withoutHashes(
   getTableColumns(deliveryCodes),

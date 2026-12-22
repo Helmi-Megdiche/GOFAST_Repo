@@ -26,6 +26,8 @@ export type ImportFields = Omit<components["schemas"]["OrderImportInput"], "file
 
 export type Sender = {
   active: boolean;
+  /** BOR8: staff suspended the company. */
+  suspended: boolean;
   /** The account's phone, null while it is not verified. */
   phone: string | null;
   companyName: string;
@@ -226,6 +228,8 @@ export class OrderImportsService {
         refused.push({ name: "payment_mode", reason: "invoiceOverdue" });
     }
     if (!sender.phone) refused.push({ name: "account", reason: "phoneNotVerified" });
+    // BOR8: the whole file of a suspended company, dry run too.
+    if (sender.suspended) refused.push({ name: "account", reason: "accountSuspended" });
 
     const dryRun = fields.dry_run === "true";
     const id = importIdOf(scope, fields, upload.sha256);

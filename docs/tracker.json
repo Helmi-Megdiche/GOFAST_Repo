@@ -203,9 +203,9 @@
    "name": "Incidents, new tries and returns"
   },
   "BO-10": {
-   "state": "partial",
+   "state": "done",
    "name": "Customers: record, history, suspension",
-   "note": "List A10 and record A11 with orders, addresses, contracts and COD payouts, create and edit done (MER9, BOR7); suspension not built (BOR8)"
+   "note": "List A10 and record A11 with orders, addresses, contracts and COD payouts, create and edit (MER9, BOR7), suspend and reopen with a reason (BOR8)"
   },
   "BO-11": {
    "state": "partial",
@@ -940,8 +940,8 @@
    "id": "BOR8",
    "group": "borest",
    "title": "Customers: suspension with a reason",
-   "state": "todo",
-   "prs": []
+   "state": "done",
+   "prs": [456]
   },
   {
    "id": "BOR9",

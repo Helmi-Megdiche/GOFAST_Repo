@@ -56,7 +56,12 @@ describe("T38 ADM4: a retry after a crash keeps the surcharges its first orders 
     let recorded: unknown;
     const service = new OrderImportsService({
       port: {
-        sender: async () => ({ active: true, phone: "+21620999000", companyName: "Test" }),
+        sender: async () => ({
+          active: true,
+          suspended: false,
+          phone: "+21620999000",
+          companyName: "Test",
+        }),
         credit: async () => null,
         surchargesOfOrders: async (_a: unknown, ids: string[], at: string) =>
           ids.join() === "o1" && at === start ? [NIGHT] : null,
@@ -92,4 +97,47 @@ describe("T38 ADM4: a retry after a crash keeps the surcharges its first orders 
     );
     expect(recorded).toEqual(expected);
   });
+});
+
+describe("R805 BOR8: the import of a suspended company", () => {
+  it.each(["true", "false"])(
+    "R805: dry_run %s is 422 accountSuspended on `account`",
+    async (dry) => {
+      const start = new Date(Date.now() + 86_400_000).toISOString();
+      const file = Buffer.from(
+        "Nom;Téléphone;Adresse;Ville;Contenu;Poids_kg;Cod_tnd;Repère;Instructions\r\nSami Test;20999101;1 Rue Test;alpha;Livres;1;;;",
+        "utf8",
+      );
+      const service = new OrderImportsService({
+        port: {
+          sender: async () => ({
+            active: true,
+            suspended: true,
+            phone: "+21620999000",
+            companyName: "Test",
+          }),
+        } as never,
+        orders: { findCreated: async () => null } as never,
+        pricing: { listServices: async () => ({ zones: [{ id: "z" }] }) } as never,
+      });
+      const error = await service
+        .create(
+          actor,
+          {
+            service: "standard",
+            parcel_type: "small",
+            payment_mode: "cashPickup",
+            pickup_address: "12 Rue Test",
+            pickup_zone_id: "z",
+            pickup_start_at: start,
+            pickup_end_at: new Date(Date.parse(start) + 3_600_000).toISOString(),
+            dry_run: dry,
+          } as never,
+          [{ name: "c.csv", size: file.length, bytes: file, sha256: "a".repeat(64) } as never],
+          "scope",
+        )
+        .catch((e: unknown) => e);
+      expect((error as ApiError).fields).toEqual([{ name: "account", reason: "accountSuspended" }]);
+    },
+  );
 });

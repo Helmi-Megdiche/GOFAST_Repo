@@ -1111,7 +1111,8 @@
         "orderInvalid": "Some details are not accepted. Check the order.",
         "accountNotAllowed": "This account cannot place orders.",
         "invoiceOverdue": "One of your company's invoices is overdue, so payment on account is suspended. Pay it or choose another payment method.",
-        "creditLimitExceeded": "This order would take your company over its authorised balance. Choose another payment method."
+        "creditLimitExceeded": "This order would take your company over its authorised balance. Choose another payment method.",
+        "accountSuspended": "Your account is suspended: you cannot place a new order. Contact GOFAST."
       },
       "serviceLines": {
         "express": "{service}, in under 1 hour",
@@ -2312,7 +2313,8 @@
           "codAboveCeiling": "The cash on delivery is above the cash ceiling allowed for this account.",
           "tooManyParcels": "There are more parcels than an order accepts.",
           "zoneDeparture": "The pickup address is out of zone.",
-          "zoneArrival": "The delivery address is out of zone."
+          "zoneArrival": "The delivery address is out of zone.",
+          "accountSuspended": "This customer is suspended: no new order can be recorded for them."
         },
         "zoneLabel": "{name}, {governorate}",
         "retryCreate": "Try again",
@@ -3559,7 +3561,24 @@
       "noAddresses": "No saved address.",
       "pickup": "Pickup point",
       "users": "Users",
-      "noUsers": "No user."
+      "noUsers": "No user.",
+      "suspended": "Suspended",
+      "suspension": {
+        "suspend": "Suspend",
+        "reopen": "Reopen",
+        "suspendTitle": "Suspend the customer",
+        "reopenTitle": "Reopen the customer",
+        "suspendText": "The customer can no longer order, on the site, by phone or by file. Orders already placed go on. The customer is not notified.",
+        "reopenText": "The customer can order again, under the usual rules.",
+        "reason": "Reason",
+        "reasonHint": "Kept in the audit log for good: write no name and no phone number.",
+        "reasonMissing": "Enter the reason.",
+        "cancel": "Cancel",
+        "sending": "Sending…",
+        "suspendedDone": "Customer suspended.",
+        "reopenedDone": "Customer reopened.",
+        "since": "Suspended on <date></date>. Reason: <reason></reason>"
+      }
     },
     "payouts": {
       "title": "COD payouts",
@@ -4145,6 +4164,8 @@
         "surchargeSwitched": "Surcharge switched on or off",
         "customer_created": "Customer created",
         "customer_updated": "Customer updated",
+        "customer_suspended": "Customer suspended",
+        "customer_reopened": "Customer reopened",
         "pickupFeeDecided": "Travel fee decided",
         "parcelWeighed": "Parcel weighed"
       },
@@ -4538,7 +4559,8 @@
         "invoiceOverdue": "Overdue invoice",
         "balanceDue": "Unpaid balance",
         "toApprove": "To approve",
-        "closed": "Closed"
+        "closed": "Closed",
+        "suspended": "Suspended"
       },
       "percent": "<n>{value}%</n>",
       "open": "Open",
@@ -4585,7 +4607,9 @@
         "notFound": "Customer not found. Refresh the page.",
         "busy": "The request is still running. Try again in a moment.",
         "invalid": "The information sent is not valid.",
-        "unavailable": "The service is not responding. Try again."
+        "unavailable": "The service is not responding. Try again.",
+        "alreadySuspended": "This customer is already suspended. The record has been reloaded.",
+        "notSuspended": "This customer is no longer suspended. The record has been reloaded."
       }
     },
     "pricing": {
@@ -6107,7 +6131,8 @@
       "keyReused": "This send could not be matched with an earlier one. Check the file again.",
       "forbidden": "You are not allowed to import orders.",
       "checkFailed": "The check did not finish. Nothing was created: try again.",
-      "lost": "We did not get the answer. Try again: the same send is taken up and nothing is created twice."
+      "lost": "We did not get the answer. Try again: the same send is taken up and nothing is created twice.",
+      "accountSuspended": "Your account is suspended: no order can be imported. Contact GOFAST."
     },
     "needFile": "Choose a file.",
     "needAddress": "Enter the pickup address.",
@@ -6170,7 +6195,8 @@
       "slotInvalid": "pickup slot no longer valid",
       "phoneNotVerified": "account phone not verified",
       "quoteChanged": "price changed, check it again",
-      "unknown": "line refused"
+      "unknown": "line refused",
+      "accountSuspended": "account suspended: contact GOFAST"
     },
     "required": "(required)",
     "surcharge": "{name} surcharge of <amount></amount> per order, capped at <ceiling></ceiling>."

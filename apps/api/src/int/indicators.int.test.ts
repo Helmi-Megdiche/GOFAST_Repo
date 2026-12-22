@@ -594,14 +594,18 @@ describe("DR02: who reads the indicators", () => {
     }
   });
 
-  it("DR02: the database function refuses a reader whose account is no longer active", async () => {
+  it("DR02: the database function refuses a reader whose account is closed", async () => {
     const id = await account(testDb, "management");
     const read = () =>
       appDb.withActor({ accountId: id, userId: id, role: "management" }, (tx) =>
         tx.execute(sql`select gestion.indicators('2026-12-01'::date, ${NOW}::timestamptz)`),
       );
     expect((await read()).rows).toHaveLength(1);
-    await q("update core.accounts set status = 'suspended' where id = $1", [id]);
+    await q(
+      `update core.accounts set status = 'closed', closed_at = now(), full_name = null, phone_e164 = null, email = null,
+              google_sub = null, password_hash = null, phone_verified_at = null where id = $1`,
+      [id],
+    );
     await expectDbError(read(), /forbidden/);
   });
 

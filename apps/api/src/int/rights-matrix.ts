@@ -192,8 +192,13 @@ export const ROWS: Row[] = [
   {
     id: "DR13",
     letters: { Ops: "G", Agt: "A", Adm: "G" },
-    // BOR7 (BO-10). Suspension is BOR8.
-    operations: [write("createCustomerRecord"), write("updateCustomerRecord")],
+    // BOR7 (BO-10): create and change; BOR8: suspend and reopen.
+    operations: [
+      write("createCustomerRecord"),
+      write("updateCustomerRecord"),
+      write("suspendCustomerRecord"),
+      write("reopenCustomerRecord"),
+    ],
   },
   {
     id: "DR14",
