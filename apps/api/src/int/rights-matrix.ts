@@ -18,8 +18,8 @@
  * changes only their own orders, a logistics user only their own drivers' vehicles) belongs to the PR of the route that has it
  * (supervisor answer 2 of #54).
  *
- * A letter is kept exactly as recette.md gives it, RH included. `hr` has no contract code yet: it is in `PENDING_ROLES` with its issue,
- * and every row that gives RH a letter stays blocked until the role exists.
+ * A letter is kept exactly as recette.md gives it, RH included (`hr`, ADM5). A row that gives RH a letter stays blocked until its route
+ * exists.
  */
 
 export type Letter = "D" | "G" | "A" | "V" | "M";
@@ -38,7 +38,7 @@ export const EX_ROLES = [
 /**
  * The cahier's role to the contract's role code, as `packages/contract/src/spec.test.ts` maps them (Dir to management, Ops to operations,
  * Agt to agent, Log to logistics, SC to customer_service, Cpt to accountant, Cai to cashier, Adm to admin).
- * `hr` is not a contract code yet (see `PENDING_ROLES`). A visitor and a recipient have no account: the contract calls what they
+ * A visitor and a recipient have no account: the contract calls what they
  * reach `public` (the recipient's personal link is public, the token is the proof).
  */
 export const CAHIER_TO_CONTRACT: Record<string, string> = {
@@ -60,12 +60,9 @@ export const CAHIER_TO_CONTRACT: Record<string, string> = {
 
 /**
  * Cahier roles with no contract code yet, each with the issue that adds it. The unit test fails on any other cahier role without a code.
- * RH is an L1 role (DR31 documents is L1, DR36 is L2): adding it needs a value in the contract and in the `accounts.role` CHECK,
- * which is not a tests-only change.
+ * Empty since ADM5 added `hr` (#227).
  */
-export const PENDING_ROLES: Record<string, number> = {
-  RH: 227,
-};
+export const PENDING_ROLES: Record<string, number> = {};
 
 /**
  * One operation of a row. `only` (S1, round 1 of #273) narrows the letters that reach the operation: validating a loss is Ops D alone,
@@ -230,9 +227,19 @@ export const ROWS: Row[] = [
   {
     id: "DR21",
     letters: { Dir: "V", Ops: "G", Agt: "A", Log: "V", SC: "G", Cpt: "V", Adm: "G" },
-    operations: [],
-    blockedBy:
-      "the staff side of /v1/tickets (#275): the cahier's route table lets Agent, Opérations, Service client and Admin in, the contract is customers only (EX10)",
+    // BO-12 (#275): every role with a letter reads the queue and one claim; the writes are the G and A letters. The templates and the
+    // people a claim can be given to are for those who write; only G writes a template.
+    operations: [
+      read("listTicketQueue"),
+      read("getStaffTicket"),
+      { id: "listTicketAssignees", kind: "read", only: ["G", "A"] },
+      { id: "listTicketTemplates", kind: "read", only: ["G", "A"] },
+      write("createTicket"),
+      write("createTicketMessage"),
+      write("updateTicket"),
+      write("createTicketTemplate", ["G"]),
+      write("updateTicketTemplate", ["G"]),
+    ],
   },
   // INV2: customer service proposes, operations approves, the accountant issues (R803).
   { id: "DR22", letters: { SC: "A" }, operations: [write("proposeCreditNote")] },
@@ -303,7 +310,7 @@ export const ROWS: Row[] = [
     id: "DR31",
     letters: { Dir: "V", Ops: "V", Agt: "A", Log: "A", SC: "A", Cpt: "A", Adm: "G", RH: "G" },
     operations: [],
-    blockedBy: "documents route and the hr role (#227)",
+    blockedBy: "documents route (GES-02, L2)",
   },
   {
     id: "DR32",
@@ -314,23 +321,30 @@ export const ROWS: Row[] = [
   {
     id: "DR33",
     letters: { Adm: "G" },
-    operations: [],
-    blockedBy: `create accounts and give roles: ${BO}`,
+    // ADM5: the invited person's two routes (no session) are in NO_ROW.
+    operations: [
+      read("listStaffUsers"),
+      write("createStaffUser"),
+      write("updateStaffUser"),
+      write("resendStaffInvitation"),
+    ],
   },
   {
     id: "DR34",
     letters: { Dir: "D", Adm: "A" },
     // ADM3 (CC3): admin asks (A), management approves (D), never the person who asked. Both read the settings and the requests.
+    // ADM5 (CC3): the same for an accounting right; admin asks through the account routes of DR33.
     operations: [
       write("createSettingChange", ["A"]),
       write("approveSettingChange", ["D"]),
       read("listSettings"),
       read("listSettingChanges"),
+      read("listRoleChanges"),
+      write("approveRoleChange", ["D"]),
     ],
     missing: {
-      what: "change the VAT or stamp rate, or an accounting right",
-      blockedBy:
-        "the accountant's written answer (reponses-gofast.md) and the accounts and roles (ADM5)",
+      what: "change the VAT or stamp rate",
+      blockedBy: "the accountant's written answer (reponses-gofast.md)",
     },
   },
   {
@@ -342,7 +356,7 @@ export const ROWS: Row[] = [
     id: "DR36",
     letters: { Dir: "V", RH: "G" },
     operations: [],
-    blockedBy: "L2, and the hr role (#227)",
+    blockedBy: "L2: HR files, leave, clocking and pay",
   },
 
   {
@@ -530,6 +544,10 @@ export const NO_ROW: Record<string, string> = {
   createAccount: "account creation by the person; public by design",
   createPasswordReset: "password reset by the person; public by design",
   getMe: "own profile of whoever is signed in",
+  openStaffInvitation:
+    'ADM5 (T60): the invited person, no session, the token is the proof; `staff-users.int.test.ts` "T60 ..."',
+  acceptStaffInvitation:
+    'ADM5 (T60): the invited person, no session, the token is the proof; `staff-users.int.test.ts` "T60 ..."',
   updateMe: "own profile of a customer",
   findCustomer:
     "BO-04 customer lookup by phone (staff read, GH-221); the roles are in the contract, the matrix row follows with the staff screens",
@@ -600,6 +618,7 @@ export const SIGNED_IN_ROLES = [
   "admin",
   "driver",
   "cashier",
+  "hr",
 ] as const;
 
 const WRITE_LETTERS = { DR: ["D", "G", "A"], EX: ["M"] } as const;

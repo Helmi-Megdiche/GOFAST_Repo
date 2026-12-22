@@ -1,0 +1,130 @@
+import { sql, type SQL } from "drizzle-orm";
+import type { Db } from "../db/index.ts";
+import { pgCode, pgHint } from "../db/retry.ts";
+import { ApiError } from "../http/errors.ts";
+import type { Actor } from "../http/session.ts";
+import { definerErrorOf } from "../orders/orders.repo.ts";
+import type {
+  QueueRow,
+  StaffClaimsPort,
+  StaffViewRow,
+  TicketAssignee,
+  TicketQueuePage,
+  TicketTemplate,
+  TicketTemplateCreate,
+  TicketTemplateUpdate,
+  TicketUpdate,
+} from "./staff-claims.service.ts";
+
+/** The refusals of 0088 by their hint: the field and the status of the contract. */
+const REFUSALS: Record<string, [ApiError["code"], string]> = {
+  archived: ["STATE_CONFLICT", "status"],
+  assigneeInvalid: ["RULE_REFUSED", "assignee_id"],
+  contactCategory: ["RULE_REFUSED", "category"],
+  titleTaken: ["RULE_REFUSED", "title"],
+};
+
+export const staffClaimErrorOf = (error: unknown): ApiError | undefined => {
+  const hint = pgHint(error);
+  const refusal = pgCode(error) === "55000" && hint ? REFUSALS[hint] : undefined;
+  if (refusal) return new ApiError(refusal[0], [{ name: refusal[1], reason: hint! }]);
+  return definerErrorOf(error);
+};
+
+/** BO-12: every read and write is a definer of 0088, which checks the STORED role of the caller (RV-19). */
+export class StaffClaimsRepo implements StaffClaimsPort {
+  constructor(private readonly db: Db) {}
+
+  private async row(actor: Actor, query: SQL): Promise<Record<string, unknown>> {
+    try {
+      return await this.db.withActor(actor, async (tx) => (await tx.execute(query)).rows[0]!);
+    } catch (error) {
+      throw staffClaimErrorOf(error) ?? error;
+    }
+  }
+
+  private async out<T>(actor: Actor, query: SQL): Promise<T> {
+    return (await this.row(actor, query)).out as T;
+  }
+
+  queue(actor: Actor, q: Parameters<StaffClaimsPort["queue"]>[1], at: Date) {
+    // A NUL cannot be a text parameter; no category holds one, so it is the unknown category (an empty page).
+    const category = q.category?.includes("\0") ? "" : (q.category ?? null);
+    return this.out<{ items: QueueRow[]; counts: TicketQueuePage["counts"] }>(
+      actor,
+      sql`select core.claim_queue(${q.view}, ${category}, ${q.priority ?? null}, ${q.dueBefore.toISOString()}::timestamptz,
+                                  ${q.after && JSON.stringify(q.after)}::jsonb, ${q.limit}, ${at.toISOString()}::timestamptz) as out`,
+    );
+  }
+
+  view(actor: Actor, ref: string, at: Date) {
+    return this.out<StaffViewRow>(
+      actor,
+      sql`select core.claim_staff_view(${ref}, ${at.toISOString()}::timestamptz) as out`,
+    );
+  }
+
+  assignees(actor: Actor) {
+    return this.out<TicketAssignee[]>(actor, sql`select core.claim_assignees() as out`);
+  }
+
+  async create(actor: Actor, v: { orderCode: string; category: string; body: string }, at: Date) {
+    try {
+      const ref = await this.out<string>(
+        actor,
+        sql`select core.create_claim_staff(${v.orderCode}, ${v.category}, ${v.body}, ${at.toISOString()}::timestamptz) as out`,
+      );
+      return { outcome: "created" as const, ref };
+    } catch (error) {
+      if (error instanceof ApiError && error.code === "NOT_FOUND")
+        return { outcome: "orderNotFound" as const };
+      throw error;
+    }
+  }
+
+  async reply(
+    actor: Actor,
+    ref: string,
+    v: { body: string; internal: boolean; awaitsClient: boolean },
+    at: Date,
+  ) {
+    const r = await this.row(
+      actor,
+      sql`select o_outcome, o_message, o_created_at
+            from core.reply_claim_staff(${ref}, ${v.body}, ${v.internal}, ${v.awaitsClient}, ${at.toISOString()}::timestamptz)`,
+    );
+    if (r.o_outcome !== "replied")
+      return { outcome: r.o_outcome as "resolved" | "archived" | "noClientChannel" };
+    return {
+      outcome: "replied" as const,
+      id: r.o_message as string,
+      createdAt: new Date(r.o_created_at as string),
+    };
+  }
+
+  update(actor: Actor, ref: string, changes: TicketUpdate, at: Date) {
+    return this.out<StaffViewRow>(
+      actor,
+      sql`select core.update_claim_staff(${ref}, ${JSON.stringify(changes)}::jsonb, ${at.toISOString()}::timestamptz) as out`,
+    );
+  }
+
+  templates(actor: Actor) {
+    return this.out<TicketTemplate[]>(actor, sql`select core.ticket_templates() as out`);
+  }
+
+  createTemplate(actor: Actor, v: TicketTemplateCreate, at: Date) {
+    return this.out<TicketTemplate>(
+      actor,
+      sql`select core.create_ticket_template(${v.title}, ${v.body_fr}, ${v.body_ar ?? null}, ${v.body_en ?? null},
+                                             ${at.toISOString()}::timestamptz) as out`,
+    );
+  }
+
+  updateTemplate(actor: Actor, id: string, changes: TicketTemplateUpdate, at: Date) {
+    return this.out<TicketTemplate>(
+      actor,
+      sql`select core.update_ticket_template(${id}::uuid, ${JSON.stringify(changes)}::jsonb, ${at.toISOString()}::timestamptz) as out`,
+    );
+  }
+}

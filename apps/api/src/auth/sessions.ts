@@ -180,6 +180,7 @@ export const STAFF_ROLES: ReadonlySet<Role> = new Set([
   "admin",
   "driver",
   "cashier",
+  "hr",
 ]);
 
 /** The actor of a request: the stored session says who, the stored account says what they are now (RV-19). */

@@ -16,6 +16,7 @@ get:
       admin,
       driver,
       cashier,
+      hr,
     ]
   x-replay: none
   x-cahier: addition

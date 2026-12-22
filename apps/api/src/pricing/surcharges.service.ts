@@ -9,7 +9,7 @@ import { definerErrorOf } from "../orders/orders.repo.ts";
 import { surchargeTableOf } from "./pricing.repo.ts";
 
 // ADM4 (CMD-04, R207): the night, rain and high-demand surcharges as staff read and switch them. Their values change by request and
-// approval (the settings of 0086); the switch and its audit entry are `core.switch_surcharge`'s (0089), which checks the stored role.
+// approval (the settings of 0086); the switch and its audit entry are `core.switch_surcharge`'s (0090), which checks the stored role.
 
 export type SurchargeOut = components["schemas"]["Surcharge"];
 export type SurchargeListOut = components["schemas"]["SurchargeList"];

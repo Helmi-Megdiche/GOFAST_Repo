@@ -1,4 +1,8 @@
-import { CLAIM_MESSAGE_MAX_CHARS, CLAIM_REOPEN_WINDOW_MS } from "../order/constants";
+import {
+  CLAIM_MESSAGE_MAX_CHARS,
+  CLAIM_REOPEN_WINDOW_MS,
+  CLAIM_REPLY_DELAY_HOURS,
+} from "../order/constants";
 
 /**
  * The claim categories of the mockups (C07). PROVISIONAL: GOFAST's list is still open (G-14, #17) and becomes admin-editable later, so
@@ -40,13 +44,20 @@ export const canReply = (state: ClaimState): boolean => state === "open" || stat
 /** R804: only a resolved claim inside its window. */
 export const canReopen = (state: ClaimState): boolean => state === "resolved";
 
+/** R804: when GOFAST's answer is due (epoch ms), from since when the customer waits; null when nobody waits. */
+export const claimAnswerDueMs = (waitingSinceMs: number | null): number | null =>
+  waitingSinceMs === null ? null : waitingSinceMs + CLAIM_REPLY_DELAY_HOURS * 3_600_000;
+
 /**
  * RV-22 (GH-24 B4): what is wrong with a claim message, checked on the TRIMMED text, before any write. A NUL cannot be stored in PostgreSQL
  * text (22021, a 500 otherwise); blank after trimming is no message; the cap counts code points (CLAIM_MESSAGE_MAX_CHARS).
  */
-export function claimMessageProblem(text: string): "invalid" | "minLength" | "maxLength" | null {
+export function claimMessageProblem(
+  text: string,
+  max: number = CLAIM_MESSAGE_MAX_CHARS,
+): "invalid" | "minLength" | "maxLength" | null {
   if (text.includes("\u0000")) return "invalid";
   const trimmed = text.trim();
   if (trimmed === "") return "minLength";
-  return [...trimmed].length > CLAIM_MESSAGE_MAX_CHARS ? "maxLength" : null;
+  return [...trimmed].length > max ? "maxLength" : null;
 }

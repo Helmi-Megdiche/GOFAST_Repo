@@ -125,6 +125,12 @@ export const CONTACT_EMAIL_MAX_CHARS = 254;
 /** R804: GOFAST answers a claim within 48 h (text of C07). Provisional: GOFAST answers, 6 Nov 2026. */
 export const CLAIM_REPLY_DELAY_HOURS = 48;
 
+/** BO-12: an answer due within this is "due soon" in the staff queue. PROVISIONAL: the cahier is silent. */
+export const CLAIM_DUE_SOON_HOURS = 4;
+
+/** BO-12: the longest title of a reply template, in code points. A technical cap; the DB CHECK (0088) and the contract repeat it. */
+export const CLAIM_TEMPLATE_TITLE_MAX_CHARS = 80;
+
 /**
  * Claim attachments (H12): the file rule is shared (`packages/domain/src/attachments.ts`, size `MAX_ATTACHMENT_BYTES`),
  * at most 5 files. Provisional: GOFAST answers, 6 Nov 2026.

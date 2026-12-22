@@ -31,6 +31,7 @@ import { meOptions } from "../me/wiring.ts";
 import { ordersOptions } from "../orders/wiring.ts";
 import { auditOptions } from "../audit/wiring.ts";
 import { mergeOptions, pricingOptions } from "../pricing/wiring.ts";
+import { usersOptions } from "../users/wiring.ts";
 import { zonesOptions } from "../zones/wiring.ts";
 import {
   KNOWN_FINDINGS,
@@ -131,6 +132,7 @@ beforeAll(async () => {
     zonesOptions({ db }),
     dispatchOptions({ db }),
     contactOptions({ ...deps, altchaHmacKey: HMAC, files: noFiles, captcha }),
+    usersOptions(deps),
   );
   app = await createApp(
     { trustProxy: false },
@@ -192,6 +194,16 @@ const validFromOf = async (id: string) =>
   ).rows[0].v as string;
 
 /** A signed-in account of any role but driver, seeded as superuser (fake name, Tunisian-format fake phone). */
+/** A staff account with an e-mail and no password: the state of a person who has been invited (ADM5). */
+async function invitedStaff(): Promise<string> {
+  seq += 1;
+  return (
+    await q(
+      "insert into core.accounts (kind, role, full_name, email) values ('staff', 'agent', 'Invite Matrice', $1) returning id",
+      [`invite${seq}@fastgo.example`],
+    )
+  ).rows[0].id as string;
+}
 async function account(role: string, company?: string): Promise<Actor> {
   seq += 1;
   const phone = `+2162054${String(1000 + seq)}`;
@@ -967,7 +979,7 @@ const DEFS: Record<string, Def> = {
     },
   },
 
-  // ---- claims (EX10): a customer's own claims; the staff side is refused by the contract (DR21, #275) ----
+  // ---- claims (EX10: a customer's own; DR21: staff open and answer them too, on any order) ----
   createTicket: {
     success: 201,
     prepare: async (actor) => {
@@ -1459,6 +1471,77 @@ const DEFS: Record<string, Def> = {
       };
     },
   },
+  // ---- the staff accounts (ADM5, DR33, DR34) ----------------------------------------------------------------------------------------
+  listStaffUsers: { success: 200, prepare: async () => ({ method: "GET", url: "/v1/users" }) },
+  createStaffUser: {
+    success: 201,
+    prepare: async () => {
+      seq += 1;
+      return {
+        method: "POST",
+        url: "/v1/users",
+        body: { name: "Recrue Matrice", email: `recrue${seq}@fastgo.example`, role: "agent" },
+        snapshot: async () =>
+          String((await q("select count(*) as n from core.accounts")).rows[0].n),
+      };
+    },
+  },
+  updateStaffUser: {
+    success: 200,
+    prepare: async () => {
+      const id = await invitedStaff();
+      return {
+        method: "PATCH",
+        url: `/v1/users/${id}`,
+        body: { name: "Nom Matrice" },
+        snapshot: async () =>
+          (await q("select full_name from core.accounts where id = $1", [id])).rows[0].full_name,
+      };
+    },
+  },
+  resendStaffInvitation: {
+    success: 200,
+    prepare: async () => {
+      const id = await invitedStaff();
+      return {
+        method: "POST",
+        url: `/v1/users/${id}/invitation`,
+        snapshot: async () =>
+          String(
+            (
+              await q("select count(*) as n from core.staff_invitations where account_id = $1", [
+                id,
+              ])
+            ).rows[0].n,
+          ),
+      };
+    },
+  },
+  listRoleChanges: {
+    success: 200,
+    prepare: async () => ({ method: "GET", url: "/v1/role-changes" }),
+  },
+  approveRoleChange: {
+    success: 200,
+    prepare: async () => {
+      // Never the requester nor the person it is for (CC3).
+      const [asker, target] = [await invitedStaff(), await invitedStaff()];
+      const id = (
+        await q(
+          `insert into gestion.role_changes (account_id, role_before, role_after, opens_account, requested_by, requested_at)
+           values ($1, 'agent', 'accountant', false, $2, now()) returning id`,
+          [target, asker],
+        )
+      ).rows[0].id as string;
+      return {
+        method: "POST",
+        url: `/v1/role-changes/${id}/approve`,
+        key: randomUUID(),
+        snapshot: async () =>
+          (await q("select status from gestion.role_changes where id = $1", [id])).rows[0].status,
+      };
+    },
+  },
   listSettings: { success: 200, prepare: async () => ({ method: "GET", url: "/v1/settings" }) },
   listSettingChanges: {
     success: 200,
@@ -1543,6 +1626,72 @@ const DEFS: Record<string, Def> = {
         method: "POST",
         url: `/v1/tickets/${ref}/reopen`,
         snapshot: () => ticketState(ref),
+      };
+    },
+  },
+
+  // ---- claims as staff handle them (DR21, BO-12) ----
+  listTicketQueue: {
+    success: 200,
+    prepare: async () => ({ method: "GET", url: "/v1/tickets/queue" }),
+  },
+  getStaffTicket: {
+    success: 200,
+    prepare: async () => ({
+      method: "GET",
+      url: `/v1/tickets/${shared.individualTicket}/staff-view`,
+    }),
+  },
+  listTicketAssignees: {
+    success: 200,
+    prepare: async () => ({ method: "GET", url: "/v1/tickets/assignees" }),
+  },
+  updateTicket: {
+    success: 200,
+    prepare: async () => {
+      const ref = await newTicket(actors.individual!);
+      return {
+        method: "PATCH",
+        url: `/v1/tickets/${ref}`,
+        body: { priority: "high" },
+        snapshot: async () =>
+          (await q("select priority from core.tickets where ref = $1", [ref])).rows[0].priority,
+      };
+    },
+  },
+  listTicketTemplates: {
+    success: 200,
+    prepare: async () => ({ method: "GET", url: "/v1/ticket-templates" }),
+  },
+  createTicketTemplate: {
+    success: 201,
+    prepare: async () => ({
+      method: "POST",
+      url: "/v1/ticket-templates",
+      body: { title: randomUUID(), body_fr: "Bonjour" },
+      key: randomUUID(),
+      snapshot: async () =>
+        String((await q("select count(*) as n from gestion.ticket_templates")).rows[0].n),
+    }),
+  },
+  updateTicketTemplate: {
+    success: 200,
+    prepare: async () => {
+      const { id } = (
+        await q(
+          "insert into gestion.ticket_templates (title, body_fr, created_at, updated_at) values ($1, 'Bonjour', now(), now()) returning id",
+          [randomUUID()],
+        )
+      ).rows[0] as { id: string };
+      return {
+        method: "PATCH",
+        url: `/v1/ticket-templates/${id}`,
+        body: { active: false },
+        snapshot: async () =>
+          String(
+            (await q("select active from gestion.ticket_templates where id = $1", [id])).rows[0]
+              .active,
+          ),
       };
     },
   },

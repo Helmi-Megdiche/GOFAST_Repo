@@ -136,7 +136,7 @@ const EXPECTED: Record<string, Expect> = {
         "sender_name",
         "sender_phone",
         "service",
-        "surcharges", // ADM4 (0089): the surcharges by name
+        "surcharges", // ADM4 (0090): the surcharges by name
         "terms_accepted_at",
         "total_millimes",
         "tracking_number",
@@ -208,6 +208,8 @@ const EXPECTED: Record<string, Expect> = {
   "core.files": { app: [], ro: "none", rls: true },
   "core.ticket_files": { app: [], ro: "none", rls: true },
   "core.ticket_contacts": { app: [], ro: "none", rls: true },
+  // BO-12 (0088): the reply templates, read and written by the definers of fastgo_order_writer only.
+  "gestion.ticket_templates": { app: [], ro: "none", rls: true },
   "core.idempotency_keys": {
     app: ["DELETE", "INSERT", "SELECT", "UPDATE"],
     ro: "none",
@@ -232,6 +234,10 @@ const EXPECTED: Record<string, Expect> = {
   },
   // GH-25 T60: the encrypted second-factor secrets. No right for the app, the worker or the read-only login: two definers answer.
   "core.staff_totp": { app: [], ro: "none", rls: true },
+  // ADM5 (0089) RV-21: the invitations hold a token hash and an encrypted secret: no right for any login, the definers answer.
+  "core.staff_invitations": { app: [], ro: "none", rls: true },
+  // ADM5 DR34: the role changes, read under RLS (management and admin), written by the definers of fastgo_staff_auth.
+  "gestion.role_changes": { app: ["SELECT"], ro: "none", rls: true },
   // GH-26 R1 (0028): the declarations of a loss. No right for the app, the worker or the read-only login: the definers of 26a write and read.
   "core.loss_declarations": { app: [], ro: "none", rls: true },
   "gestion.audit_events": { app: ["INSERT", "SELECT"], ro: "none", rls: true },
@@ -380,7 +386,7 @@ const ERASER: Record<string, Rights> = {
   "gestion.invoices": { c: { SELECT: ["company_id", "customer_id", "due_millimes", "id"] } },
   "gestion.invoice_lines": { c: { SELECT: ["invoice_id", "kind", "net_millimes", "parcel_id"] } },
   // GH-24 B3: close_account reads the person's unresolved claims (its own rows only, eraser_select).
-  "core.tickets": { c: { SELECT: ["opened_by", "status"] } },
+  "core.tickets": { c: { SELECT: ["category", "opened_by", "order_id", "status"] } },
 };
 const PUBLIC_READER: Record<string, Rights> = {
   "core.orders": {
@@ -789,7 +795,62 @@ const STAFF_AUTH: Record<string, Rights> = {
     t: ["DELETE", "INSERT", "SELECT"],
     c: { UPDATE: ["failed_codes", "last_step", "locked_at"] },
   },
-  "core.accounts": { c: { SELECT: ["id", "role", "status"] } },
+  // ADM5 (0089): the staff account definers; RLS holds them to kind `staff`, never a driver.
+  "core.accounts": {
+    c: {
+      SELECT: [
+        "created_at",
+        "email",
+        "full_name",
+        "id",
+        "kind",
+        "last_sign_in_at",
+        "locale",
+        "password_hash",
+        "role",
+        "sessions_valid_from",
+        "status",
+      ],
+      INSERT: [
+        "closed_at",
+        "created_at",
+        "email",
+        "full_name",
+        "id",
+        "kind",
+        "locale",
+        "role",
+        "status",
+      ],
+      UPDATE: [
+        "closed_at",
+        "full_name",
+        "last_sign_in_at",
+        "password_hash",
+        "role",
+        "sessions_valid_from",
+        "status",
+        "updated_at",
+      ],
+    },
+  },
+  "core.staff_invitations": {
+    t: ["DELETE", "INSERT", "SELECT"],
+    c: { UPDATE: ["accepted_at", "expires_at", "secret_enc", "sent_at", "token_hash"] },
+  },
+  "gestion.role_changes": {
+    t: ["INSERT", "SELECT"],
+    c: { UPDATE: ["approved_at", "approved_by", "status"] },
+  },
+  // The invitation e-mail only (RLS): written, and an unsent one removed; UPDATE (attempts) is for FOR UPDATE, its check refuses a write.
+  "core.outbox": {
+    t: ["DELETE"],
+    c: {
+      SELECT: ["id", "payload", "processed_at", "topic"],
+      INSERT: ["payload", "topic"],
+      UPDATE: ["attempts"],
+    },
+  },
   "gestion.audit_events": { t: ["INSERT"] },
 };
 
@@ -800,7 +861,8 @@ const ORDER_WRITER: Record<string, Rights> = {
   "core.recipient_positions": { t: ["DELETE", "INSERT", "SELECT", "UPDATE"] },
   "core.recipient_slot_choices": { t: ["DELETE", "INSERT", "SELECT", "UPDATE"] },
   // SUI-03 (0057): the in-place landmark update checks that the address is no company's billing address.
-  "core.companies": { c: { SELECT: ["billing_address_id", "id"] } },
+  // BO-12 (0088): the name of a company on its claim.
+  "core.companies": { c: { SELECT: ["billing_address_id", "id", "legal_name"] } },
   "core.orders": {
     c: {
       SELECT: [
@@ -811,6 +873,7 @@ const ORDER_WRITER: Record<string, Rights> = {
         "canceled_at",
         "created_at",
         "created_by",
+        "declared_value_millimes", // BO-12 (0088): the cap of R802 on a claim
         "delivery_slot_end", // GH-26 B2 (0028): lock_reschedule reads the slots, reschedule_order sets the pickup window
         "delivery_slot_start",
         "departure_zone_id", // GH-290 (0044): the pickup délégation, read by driver_block_reasons
@@ -824,7 +887,7 @@ const ORDER_WRITER: Record<string, Rights> = {
         "pickup_address_id", // GH-290 (0044): the zone of the pickup address when the order has none of its own
         "pickup_slot_end",
         "pickup_slot_start",
-        "price_list_valid_from", // ADM4 (0089): the edit writes it back when only the night moved
+        "price_list_valid_from", // ADM4 (0090): the edit writes it back when only the night moved
         "recipient_id",
         "recipient_locale",
         "return_fee_millimes", // INV4 (0069): hand_back_parcel charges the fee the order announced
@@ -862,9 +925,56 @@ const ORDER_WRITER: Record<string, Rights> = {
         "sender_name",
         "service",
         "status",
-        "surcharges", // ADM4 (0089)
+        "surcharges", // ADM4 (0090)
         "total_millimes",
       ],
+    },
+  },
+  // BO-12 (0088): the staff claim definers (queue, one claim, opening, answer, update).
+  "core.tickets": {
+    c: {
+      SELECT: [
+        "assignee_id",
+        "category",
+        "closed_at",
+        "created_at",
+        "first_closed_at",
+        "id",
+        "opened_by",
+        "order_id",
+        "priority",
+        "ref",
+        "status",
+        "updated_at",
+        "waiting_since",
+      ],
+      INSERT: ["category", "created_at", "opened_by", "order_id", "updated_at"],
+      UPDATE: [
+        "assignee_id",
+        "category",
+        "closed_at",
+        "priority",
+        "status",
+        "updated_at",
+        "waiting_since",
+      ],
+    },
+  },
+  "core.ticket_messages": {
+    c: {
+      SELECT: ["author_id", "author_kind", "body", "created_at", "id", "is_internal", "ticket_id"],
+      INSERT: ["author_id", "author_kind", "body", "created_at", "is_internal", "ticket_id"],
+    },
+  },
+  "core.ticket_contacts": {
+    c: { SELECT: ["email", "name", "phone_e164", "request_type", "ticket_id", "tracking_code"] },
+  },
+  "core.ticket_files": { c: { SELECT: ["ticket_id"] } },
+  "gestion.ticket_templates": {
+    c: {
+      SELECT: ["active", "body_ar", "body_en", "body_fr", "id", "title"],
+      INSERT: ["body_ar", "body_en", "body_fr", "created_at", "title", "updated_at"],
+      UPDATE: ["active", "body_ar", "body_en", "body_fr", "title", "updated_at"],
     },
   },
   // GH-26 (0028): `attempts` is read by lock_parcel (the API decides on it).
@@ -1113,10 +1223,11 @@ const CLAIM_WRITER: Record<string, Rights> = {
         "ref",
         "status",
         "updated_at",
+        "waiting_since", // 0088: a reply or a reopen starts the wait again
       ],
       // GH-27: id and ref too, so create_contact_request makes them and never reads a contact ticket back.
       INSERT: ["category", "created_at", "id", "opened_by", "order_id", "ref", "updated_at"],
-      UPDATE: ["closed_at", "status", "updated_at"],
+      UPDATE: ["closed_at", "status", "updated_at", "waiting_since"],
     },
   },
   "core.ticket_messages": {
@@ -1150,7 +1261,7 @@ const SETTING_COLUMNS = [
   "promise_express_hours",
   "promise_standard_days",
   "proof_distance_alert_m",
-  // ADM4 (0089): the values of the surcharges (request and approval) and their switches (`core.switch_surcharge`).
+  // ADM4 (0090): the values of the surcharges (request and approval) and their switches (`core.switch_surcharge`).
   "demand_active",
   "demand_ceiling_millimes",
   "demand_surcharge_millimes",

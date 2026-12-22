@@ -1,4 +1,4 @@
--- ADM4 (CMD-04, R204, R207, T38): the night, rain and high-demand surcharges (numbered 0089: other lanes hold the numbers between).
+-- ADM4 (CMD-04, R204, R207, T38): the night, rain and high-demand surcharges.
 --
 -- * `core.pricing_settings` holds each surcharge: on or off, its amount, its ceiling, and the night hours in Africa/Tunis. Every value is null until
 --   GOFAST gives it, and a surcharge is never on while one of its values is missing (R207: a name and a ceiling before the validation).

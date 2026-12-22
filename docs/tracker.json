@@ -215,9 +215,9 @@
    "note": "List and profile done; documents with expiry and applications not built"
   },
   "BO-12": {
-   "state": "todo",
+   "state": "partial",
    "name": "Claims queue, notes, templates",
-   "note": "#275"
+   "note": "API done; screens A15, A16 not built (BOR3)"
   },
   "BO-13": {
    "state": "partial",
@@ -822,8 +822,8 @@
    "id": "ADM5",
    "group": "admin",
    "title": "Staff accounts and roles, with the hr role",
-   "state": "todo",
-   "prs": []
+   "state": "done",
+   "prs": [411, 419]
   },
   {
    "id": "ADM6",
@@ -837,7 +837,8 @@
    "group": "admin",
    "title": "Back office: users and audit log screens",
    "state": "todo",
-   "prs": []
+   "prs": [],
+   "note": "Includes screen A31 (staff accounts) and the invitation page of the back office; the ADM5 API is ready"
   },
   {
    "id": "ADM8",
@@ -869,8 +870,8 @@
    "id": "BOR2",
    "group": "borest",
    "title": "Claims for staff, API: queue, priority, thread, internal notes, templates, archiving",
-   "state": "todo",
-   "prs": []
+   "state": "done",
+   "prs": [412, 417]
   },
   {
    "id": "BOR3",

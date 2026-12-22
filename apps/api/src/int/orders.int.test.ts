@@ -288,20 +288,29 @@ describe("definer functions", () => {
     );
     expect(r.rows.map((x) => x.proname)).toEqual([
       "accept_mission",
+      "accept_staff_invitation", // ADM5 (0089): owned by fastgo_staff_auth, called by the app
       "account_credit_check", // MER3 (0074): R211, the credit stop of the order path, owned by fastgo_invoice_writer
       "account_for_login",
       "address_book_backfill",
       "approve_contract", // MER1 (0068): R104, the contract definers, owned by fastgo_invoice_writer, called by the app
       "approve_price_list", // ADM2 (0083): the price grid definers, the same owner
+      "approve_role_change", // ADM5 (0089): owned by fastgo_staff_auth, called by the app
       "assert_order_actor",
       "assign_mission", // GH-26 (0028): the staff definers of dispatch and incidents, owned by fastgo_order_writer
       "auto_confirm_order",
       "can_reset_password",
       "cancel_order",
       "claim_actor",
+      "claim_assignees", // BO-12 (0088)
+      "claim_customer", // BO-12 (0088)
+      "claim_customer_name", // BO-12 (0088)
       "claim_for_update",
       "claim_light_account",
       "claim_light_account_google", // GH-212 (0042): the Google claim of a light account, owned by fastgo_account_writer
+      "claim_queue", // BO-12 (0088)
+      "claim_reader", // BO-12 (0088)
+      "claim_staff_lock", // BO-12 (0088)
+      "claim_staff_view", // BO-12 (0088)
       "close_account",
       "company_has_approved_contract", // MER1 (0068): the R104 question of the order path
       "confirm_order",
@@ -309,11 +318,14 @@ describe("definer functions", () => {
       "contract_actor", // MER1 (0068): internal, the stored role of the caller
       "create_account",
       "create_claim",
+      "create_claim_staff", // BO-12 (0088)
       "create_contact_request",
       "create_contract", // MER1 (0068)
       "create_google_account",
       "create_mission_photo", // GH-230 (0036): the failure photo definers, owned by fastgo_driver_writer
       "create_price_list", // ADM2 (0083)
+      "create_staff_user", // ADM5 (0089): owned by fastgo_staff_auth, called by the app
+      "create_ticket_template", // BO-12 (0088)
       "create_zone", // ADM6 (0084): the zones admin, owned by fastgo_order_writer
       "credit_balance", // MER3 (0074): the outstanding balance of a company
       "dashboard", // GH-26 (0038): the staff dashboard, owned by fastgo_order_writer
@@ -410,7 +422,9 @@ describe("definer functions", () => {
       "remove_member",
       "reopen_claim",
       "reply_claim",
+      "reply_claim_staff", // BO-12 (0088)
       "reschedule_order",
+      "resend_staff_invitation", // ADM5 (0089): owned by fastgo_staff_auth, called by the app
       "run_offer_timeouts", // GH-296 (0048): the worker's offer timeouts
       "session_account",
       "set_driver_duty",
@@ -418,20 +432,29 @@ describe("definer functions", () => {
       "set_password",
       "sms_slot_payload", // GH-38 SUI-03 (0057): the sender's SMS, read by the worker
       "sms_tracking_payload",
+      "staff_invitation_open", // ADM5 (0089): owned by fastgo_staff_auth, called by the app
+      "staff_invitation_secret", // ADM5 (0089): owned by fastgo_staff_auth, called by the app
+      "staff_signed_in", // ADM5 (0089): owned by fastgo_staff_auth, called by the app
       "staff_totp_enrol",
       "staff_totp_failed",
       "staff_totp_reset",
       "staff_totp_secret",
       "staff_totp_use",
+      "staff_user_rows", // ADM5 (0089): owned by fastgo_staff_auth, called by the app
       "store_image_proofs", // GH-230 (0050): internal, owned by fastgo_driver_writer
-      "switch_surcharge", // ADM4 (0089): the switch of a surcharge, owned by fastgo_invoice_writer
+      "switch_surcharge", // ADM4 (0090): the switch of a surcharge, owned by fastgo_invoice_writer
       "team_actor",
       "team_close_lock",
       "team_members",
+      "ticket_template_json", // BO-12 (0088)
+      "ticket_templates", // BO-12 (0088)
       "touch_driver_device",
       "touch_driver_live", // LIVE3 (0061): the ws process stamps the phone's live channel, owned by fastgo_driver_writer
       "tracking",
       "unassign_mission",
+      "update_claim_staff", // BO-12 (0088)
+      "update_staff_user", // ADM5 (0089): owned by fastgo_staff_auth, called by the app
+      "update_ticket_template", // BO-12 (0088)
       "update_zone", // ADM6 (0084)
       "validate_loss",
       "zone_outline", // ADM6 (0084)
@@ -498,6 +521,37 @@ describe("definer functions", () => {
         expect(f.cfg, f.proname).toContain("search_path=pg_catalog, core");
         continue;
       }
+      // BO-12 (0088): the staff claim definers belong to fastgo_order_writer; the app calls the entry points, nobody calls the helpers directly.
+      const CLAIM_STAFF_HELPERS = [
+        "claim_customer",
+        "claim_customer_name",
+        "claim_reader",
+        "claim_staff_lock",
+        "ticket_template_json",
+      ];
+      if (
+        [
+          ...CLAIM_STAFF_HELPERS,
+          "claim_assignees",
+          "claim_queue",
+          "claim_staff_view",
+          "create_claim_staff",
+          "create_ticket_template",
+          "reply_claim_staff",
+          "ticket_templates",
+          "update_claim_staff",
+          "update_ticket_template",
+        ].includes(f.proname)
+      ) {
+        expect(f, f.proname).toMatchObject({
+          owner: "fastgo_order_writer",
+          app: !CLAIM_STAFF_HELPERS.includes(f.proname),
+          ro: false,
+          worker: false,
+        });
+        expect(f.cfg, f.proname).toContain("search_path=pg_catalog, core");
+        continue;
+      }
       // MER1 (0068, R104): the contract definers belong to fastgo_invoice_writer (as the money documents of 0063 and 0065); the app calls three,
       // the actor check is internal.
       if (
@@ -506,7 +560,7 @@ describe("definer functions", () => {
           "approve_contract",
           "approve_price_list", // ADM2 (0083): the same owner, the app calls the three
           "create_price_list",
-          "switch_surcharge", // ADM4 (0089): the same owner, called by the app
+          "switch_surcharge", // ADM4 (0090): the same owner, called by the app
           "price_grid_at",
           "price_grid_of_order",
           "promised_at", // ADM3 (0086): a definer since it reads the setting changes; still no grant to readonly or worker
@@ -623,7 +677,20 @@ describe("definer functions", () => {
         expect(f.cfg, f.proname).toContain("search_path=pg_catalog, core");
         continue;
       }
-      const second = f.proname.startsWith("staff_totp_");
+      // GH-25: staff_totp_*. ADM5 (0089): the staff accounts and the invitation, all called by the app (the helpers are not definers).
+      const second =
+        f.proname.startsWith("staff_totp_") ||
+        [
+          "accept_staff_invitation",
+          "approve_role_change",
+          "create_staff_user",
+          "resend_staff_invitation",
+          "staff_invitation_open",
+          "staff_invitation_secret",
+          "staff_signed_in",
+          "staff_user_rows",
+          "update_staff_user",
+        ].includes(f.proname);
       const orderWriter = [
         "order_proofs", // SUI-05 (0085): the sender reads the accepted proofs
         "proof_file",
@@ -1006,7 +1073,7 @@ describe("RV-21: protected columns", () => {
       ["price_list_valid_from", "now()", false],
       // ADM2 (0083): the grid of the order, written once at creation.
       ["price_list_id", "null::uuid", false],
-      // ADM4 (0089): the surcharges by name, written at creation and by core.edit_order.
+      // ADM4 (0090): the surcharges by name, written at creation and by core.edit_order.
       ["surcharges", "'[]'::jsonb", false],
       ["departure_zone_id", "null::uuid", false],
       ["arrival_zone_id", "null::uuid", false],

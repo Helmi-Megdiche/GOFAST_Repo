@@ -70,6 +70,21 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
     },
   );
 
+  it.each([
+    "listTicketQueue",
+    "listTicketAssignees",
+    "getStaffTicket",
+    "updateTicket",
+    "listTicketTemplates",
+    "createTicketTemplate",
+    "updateTicketTemplate",
+  ])(
+    "BO-12 DR21: %s is on the allow-list (the definers read the stored role and the agent's scope)",
+    async (id) => {
+      expect(await new AuthOwners().allows(actor, op(id))).toBe(true);
+    },
+  );
+
   it.each(["getCaptchaChallenge", "createContactRequest"])(
     "GH-27: %s (the public contact form) is on the allow-list",
     async (id) => {
@@ -121,16 +136,18 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
     },
   );
 
-  it("allows exactly these 131 of the operations of the contract, whatever the contract grows to", async () => {
+  it("allows exactly these 146 of the operations of the contract, whatever the contract grows to", async () => {
     const owners = new AuthOwners();
     const allowed: string[] = [];
     for (const id of loadOperations().keys())
       if (await owners.allows(actor, op(id))) allowed.push(id);
     expect(allowed.sort()).toEqual([
       "acceptMission",
+      "acceptStaffInvitation",
       "approveContract",
       "approveCreditNote",
       "approvePriceList",
+      "approveRoleChange",
       "approveSettingChange",
       "assignMission",
       "cancelOrder",
@@ -157,8 +174,10 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "createRecipient",
       "createRefund",
       "createSettingChange",
+      "createStaffUser",
       "createTicket",
       "createTicketMessage",
+      "createTicketTemplate",
       "createZone",
       "createZoneCheck",
       "declareCashHandover",
@@ -204,6 +223,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "getPhoto",
       "getProofImage",
       "getQuote",
+      "getStaffTicket",
       "getTicket",
       "getZonesMap",
       "handBackParcel",
@@ -230,18 +250,25 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "listPickupPoints",
       "listPriceLists",
       "listRecipients",
+      "listRoleChanges",
       "listServices",
       "listSettingChanges",
       "listSettings",
+      "listStaffUsers",
       "listSurcharges",
       "listTeamMembers",
+      "listTicketAssignees",
+      "listTicketQueue",
+      "listTicketTemplates",
       "listTickets",
       "listZones",
+      "openStaffInvitation",
       "proposeCreditNote",
       "refuseMission",
       "removeTeamMember",
       "reopenTicket",
       "rescheduleOrder",
+      "resendStaffInvitation",
       "resolveCashGap",
       "retryParcel",
       "returnParcel",
@@ -253,8 +280,11 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "updateMe",
       "updatePickupPoint",
       "updateRecipient",
+      "updateStaffUser",
       "updateSurcharge",
       "updateTeamMember",
+      "updateTicket",
+      "updateTicketTemplate",
       "updateZone",
       "uploadPaymentProof",
       "validateLoss",

@@ -55,6 +55,14 @@ const CLAIMS = new Set([
   "getTicket",
   "createTicketMessage",
   "reopenTicket",
+  // BO-12, DR21: the staff's, checked by the definers of 0088 (the stored role, and an agent's own scope).
+  "listTicketQueue",
+  "listTicketAssignees",
+  "getStaffTicket",
+  "updateTicket",
+  "listTicketTemplates",
+  "createTicketTemplate",
+  "updateTicketTemplate",
 ]);
 
 /**
@@ -173,7 +181,7 @@ const SETTINGS = new Set([
 
 /**
  * ADM4 (CMD-04, R207, DR14, DR15): the surcharges, a setting of the platform and of nobody. The contract roles say who may call; the definer of
- * 0089 reads the stored role for the switch.
+ * 0090 reads the stored role for the switch.
  */
 const SURCHARGES = new Set(["listSurcharges", "updateSurcharge"]);
 
@@ -289,6 +297,21 @@ const TEAM = new Set([
   "deletePickupPoint",
 ]);
 
+/**
+ * ADM5 (DR33, DR34): the staff accounts and the role changes. The check is the database: the definers of 0089 read the STORED role (admin, or
+ * management to approve) and answer "not found" for an account that is no staff member. The two routes of the invited person are public.
+ */
+const STAFF_USERS = new Set([
+  "listStaffUsers",
+  "createStaffUser",
+  "updateStaffUser",
+  "resendStaffInvitation",
+  "listRoleChanges",
+  "approveRoleChange",
+  "openStaffInvitation",
+  "acceptStaffInvitation",
+]);
+
 /** Deny by default: an operation with no rule here is 404 for every signed-in actor. */
 export class AuthOwners extends OwnerCheck {
   override async allows(_actor: Actor, operation: Operation): Promise<boolean> {
@@ -296,6 +319,7 @@ export class AuthOwners extends OwnerCheck {
     return (
       OWN_PROFILE.has(id) ||
       TEAM.has(id) ||
+      STAFF_USERS.has(id) ||
       AUDIT.has(id) ||
       PRICING.has(id) ||
       ORDERS.has(id) ||

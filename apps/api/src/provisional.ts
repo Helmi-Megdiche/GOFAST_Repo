@@ -42,6 +42,12 @@ export const PROVISIONAL = {
    * probe many phones or e-mails. The value is in the contract of `inviteTeamMember`.
    */
   teamInvitesPerCompany: { limit: 20, windowMs: 60 * 60_000 },
+  /**
+   * ADM5 (DR33), provisional, a team choice (not in the cahier): how long the link of a staff invitation works, and the invitations one admin
+   * may send in a rolling hour. Both values are in the contract of `createStaffUser`.
+   */
+  staffInvitationHours: 72,
+  staffInvitationsPerAdmin: { limit: 20, windowMs: 60 * 60_000 },
   /** Most parcels in one order. */
   maxParcelsPerOrder: 10,
   /** List pages. */

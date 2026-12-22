@@ -1,9 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { CLAIM_MESSAGE_MAX_CHARS, CLAIM_REOPEN_WINDOW_MS } from "../order/constants";
+import {
+  CLAIM_DUE_SOON_HOURS,
+  CLAIM_MESSAGE_MAX_CHARS,
+  CLAIM_REOPEN_WINDOW_MS,
+} from "../order/constants";
 import {
   CLAIM_CATEGORIES,
   canReopen,
   canReply,
+  claimAnswerDueMs,
   claimMessageProblem,
   claimStateOf,
   type ClaimState,
@@ -77,5 +82,21 @@ describe("GH-24 B4 RV-22: the message, checked trimmed, smallest breaking input 
     // code points, not UTF-16 units: 2 000 emoji pass (JavaScript length 4 000), 2 001 do not
     expect(claimMessageProblem("😀".repeat(CLAIM_MESSAGE_MAX_CHARS))).toBeNull();
     expect(claimMessageProblem("😀".repeat(CLAIM_MESSAGE_MAX_CHARS + 1))).toBe("maxLength");
+  });
+});
+
+describe("BO-12 R804: when an answer is due", () => {
+  it("48 hours after the customer started to wait; nothing once nobody waits", () => {
+    expect(claimAnswerDueMs(CLOSED_AT)).toBe(CLOSED_AT + 48 * 3_600_000);
+    expect(claimAnswerDueMs(null)).toBeNull();
+  });
+
+  it("due soon from 4 hours before (PROVISIONAL, the cahier gives no figure)", () => {
+    expect(CLAIM_DUE_SOON_HOURS).toBe(4);
+  });
+
+  it("a shorter cap than a message's can be asked (the reply templates)", () => {
+    expect(claimMessageProblem("x".repeat(80), 80)).toBeNull();
+    expect(claimMessageProblem("x".repeat(81), 80)).toBe("maxLength");
   });
 });

@@ -298,7 +298,7 @@ describe("GH-24 POST /v1/tickets", () => {
 });
 
 describe("GH-24 S4: reads, roles and other companies", () => {
-  it("EX10 T30: two members of a company both list and read the company's claim; a third company: empty list and 404; staff 403 everywhere; no session 401", async () => {
+  it("EX10 T30: two members of a company both list and read the company's claim; a third company: empty list and 404; staff 403 on the customer's reads and reopen; no session 401", async () => {
     ip = "10.24.2.1";
     const a = await customer("merchant");
     const b = await joins(a);
@@ -341,7 +341,9 @@ describe("GH-24 S4: reads, roles and other companies", () => {
     expect(
       errorOf(await call("POST", `/v1/tickets/${ref}/reopen`, { cookie: third.cookie }))[0],
     ).toBe(404);
+    // DR21: the two POSTs are also the four claim roles' (claims-staff.int.test.ts); a role that only reads writes nothing
     const staff = await staffSession("customer_service");
+    const reader = await staffSession("management");
     for (const [m, url, b] of [
       ["POST", "/v1/tickets", body(await order(a))],
       ["GET", "/v1/tickets", undefined],
@@ -350,9 +352,11 @@ describe("GH-24 S4: reads, roles and other companies", () => {
       ["POST", `/v1/tickets/${ref}/reopen`, undefined],
     ] as const) {
       const key = m === "POST" && !url.endsWith("reopen") ? randomUUID() : undefined;
+      const shared = url === "/v1/tickets" || url.endsWith("/messages");
+      const refused = m === "POST" && shared ? reader : staff;
       expect([
         url,
-        (await call(m, url, { cookie: staff.cookie, body: b, key })).statusCode,
+        (await call(m, url, { cookie: refused.cookie, body: b, key })).statusCode,
       ]).toEqual([url, 403]);
       expect([url, (await call(m, url, { body: b, key })).statusCode]).toEqual([url, 401]);
     }

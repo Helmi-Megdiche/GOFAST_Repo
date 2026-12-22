@@ -100,7 +100,7 @@ export const pricingSettings = core.table("pricing_settings", {
   rainActive: boolean("rain_active").notNull().default(false),
   rainSurchargeMillimes: millimes("rain_surcharge_millimes"),
   rainCeilingMillimes: millimes("rain_ceiling_millimes"),
-  /** ADM4 (0089, R207): the night and high-demand surcharges, null until GOFAST gives them; a surcharge is never on while a value is missing. */
+  /** ADM4 (0090, R207): the night and high-demand surcharges, null until GOFAST gives them; a surcharge is never on while a value is missing. */
   nightActive: boolean("night_active").notNull().default(false),
   nightSurchargeMillimes: millimes("night_surcharge_millimes"),
   nightCeilingMillimes: millimes("night_ceiling_millimes"),
@@ -163,9 +163,9 @@ export const quotes = core.table("quotes", {
   taxBasis: text("tax_basis"),
   amountHtMillimes: millimes("amount_ht_millimes"),
   amountTtcMillimes: millimes("amount_ttc_millimes"),
-  /** R207: the surcharges of the price by name, amount and ceiling (0089). */
+  /** R207: the surcharges of the price by name, amount and ceiling (0090). */
   surcharges: jsonb("surcharges").notNull().default([]),
-  /** R207: the pickup slot start the night surcharge was decided for (0089); null: none was given. */
+  /** R207: the pickup slot start the night surcharge was decided for (0090); null: none was given. */
   pickupStartAt: timestamp("pickup_start_at", { withTimezone: true }),
   priceListValidFrom: timestamp("price_list_valid_from", { withTimezone: true }).notNull(),
   quotedAt: timestamp("quoted_at", { withTimezone: true }).notNull(),
@@ -194,6 +194,8 @@ export const accounts = core.table("accounts", {
   locale: text("locale").notNull().default("fr"),
   status: text("status").notNull().default("active"),
   closedAt: timestamp("closed_at", { withTimezone: true }),
+  // 0089 (ADM5): the last back-office sign-in, written by a definer only.
+  lastSignInAt: timestamp("last_sign_in_at", { withTimezone: true }),
   notifySms: boolean("notify_sms").notNull().default(true),
   notifyEmail: boolean("notify_email").notNull().default(true),
   notifyOffers: boolean("notify_offers").notNull().default(false),
@@ -292,7 +294,7 @@ export const orders = core.table("orders", {
   priceListValidFrom: tstz("price_list_valid_from"),
   /** ADM2 (0083, R206): the grid the order was priced on; set at its creation, never changed. -> price_lists. */
   priceListId: uuid("price_list_id"),
-  /** ADM4 (0089, R207): the surcharges of the order by name, written at creation and by core.edit_order. */
+  /** ADM4 (0090, R207): the surcharges of the order by name, written at creation and by core.edit_order. */
   surcharges: jsonb("surcharges").notNull().default([]),
   departureZoneId: uuid("departure_zone_id").references(() => zones.id),
   arrivalZoneId: uuid("arrival_zone_id").references(() => zones.id),
@@ -487,6 +489,10 @@ export const tickets = core.table("tickets", {
   // GH-24 (0031): `T-` and at least 4 digits, set by the database (default core.ticket_ref(nextval(...))); the app never writes it.
   ref: text("ref").notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  // BO-12 (0088): staff only, written by their definers. `waiting_since`: since when the customer waits for an answer (R804).
+  priority: text("priority").notNull().default("normal"),
+  assigneeId: uuid("assignee_id").references(() => accounts.id),
+  waitingSince: tstz("waiting_since"),
 });
 
 export const ticketMessages = core.table("ticket_messages", {
