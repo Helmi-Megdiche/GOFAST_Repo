@@ -221,7 +221,7 @@ const COD_PAYOUTS = new Set([
 const COMPANIES = new Set(["listCompanies", "getCompany"]);
 
 /** ADM1 (R805, DR35): the audit log. The check is the RLS of `gestion.audit_events` and `gestion.audit_seals` (management and admin). */
-const AUDIT = new Set(["listAuditEvents", "getAuditIntegrity"]);
+const AUDIT = new Set(["listAuditEvents", "getAuditIntegrity", "listAuditFilters"]);
 
 /**
  * GH-234 (C3): the cash sessions (FIN-06). The contract roles say who may call; the check is the database: the RLS of `cash_sessions`

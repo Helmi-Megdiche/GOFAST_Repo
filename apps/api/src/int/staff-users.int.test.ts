@@ -654,6 +654,32 @@ describe("DR33 changing and taking away access", () => {
 describe("DR34 CC3 a right over accounting waits for management", () => {
   const pending = (user: Json) => user.pending_role_change as Json;
 
+  it("DR34: the request names who asked and who approved, on the account, the list and the approval", async () => {
+    const admin = await make("admin");
+    const boss = await make("management");
+    const reader = await make("admin");
+    await q("update core.accounts set full_name = 'Amel Demandeuse' where id = $1", [admin.id]);
+    await q("update core.accounts set full_name = 'Zied Approbateur' where id = $1", [boss.id]);
+    const user = await create(admin, { role: "accountant" });
+    const names = { requested_by_name: "Amel Demandeuse", approved_by_name: null };
+    expect(pending(user)).toMatchObject(names);
+    const listed = (
+      await call("GET", "/v1/users?limit=100&status=awaiting_approval", reader.cookie)
+    )
+      .json()
+      .items.find((u: Json) => u.id === user.id);
+    expect(pending(listed)).toMatchObject(names);
+    const change = async (status: string) =>
+      (await call("GET", `/v1/role-changes?status=${status}&limit=1`, reader.cookie)).json()
+        .items[0];
+    expect(await change("pending")).toMatchObject({ user_id: user.id, ...names });
+    const both = { requested_by_name: "Amel Demandeuse", approved_by_name: "Zied Approbateur" };
+    const r = await approve(boss, pending(user).id);
+    expect(r.statusCode, r.body).toBe(200);
+    expect(r.json()).toMatchObject(both);
+    expect(await change("approved")).toMatchObject({ user_id: user.id, ...both });
+  });
+
   it("CC3 new accountant: awaiting_approval, no e-mail, no access; approval sends the invitation", async () => {
     const admin = await make("admin");
     const boss = await make("management");

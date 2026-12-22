@@ -847,7 +847,7 @@ test("T43 R505 DR09 the card asks for the pending fees and shows each failed pic
   await page.goto("/fr/incidents");
   const row = feeRow(page, "FG-7K4M-2QXP");
   await expect(row).toContainText("Yasmine B.");
-  await expect(row).toContainText("Destinataire absent");
+  await expect(row).toContainText("Client absent");
   await expect(row).toContainText("Boutique fermée à l'heure prévue");
   await expect(row).toContainText("14 déc");
   await expect(row).toContainText("10 h 30");

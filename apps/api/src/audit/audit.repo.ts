@@ -1,7 +1,14 @@
 import { sql, type SQL } from "drizzle-orm";
 import type { Db } from "../db/index.ts";
 import type { Actor } from "../http/session.ts";
-import type { AuditCheck, AuditListIn, AuditListOut, AuditPort } from "./audit.service.ts";
+import type {
+  AuditCheck,
+  AuditFiltersOut,
+  AuditListIn,
+  AuditListOut,
+  AuditPeriod,
+  AuditPort,
+} from "./audit.service.ts";
 
 type Raw = Record<string, unknown>;
 
@@ -18,6 +25,14 @@ export const shownAt = (at: string | null): string => {
   const d = new Date(m ? `${m[1]}-${m[2]}T${m[3]}${m[4]}${m[5] ?? ":00"}` : NaN);
   if (!Number.isNaN(d.getTime())) return d.toISOString();
   return at === null || /^-|BC$/.test(at) ? "0001-01-01T00:00:00.000Z" : "9999-12-31T23:59:59.999Z";
+};
+
+/** The entries `e` of a period: the days are days in Africa/Tunis, both included. */
+const inPeriod = (from: string | undefined, to: string | undefined): SQL[] => {
+  const conds: SQL[] = [sql`true`];
+  if (from) conds.push(sql`e.at >= (${from}::date)::timestamp at time zone 'Africa/Tunis'`);
+  if (to) conds.push(sql`e.at < ((${to}::date + 1)::timestamp at time zone 'Africa/Tunis')`);
+  return conds;
 };
 
 const item = (r: Raw): AuditListOut["items"][number] => ({
@@ -39,10 +54,7 @@ export class AuditRepo implements AuditPort {
   constructor(private readonly db: Db) {}
 
   async list(actor: Actor, q: AuditListIn): Promise<AuditListOut | "badCursor"> {
-    const conds: SQL[] = [sql`true`];
-    // The days are days in Africa/Tunis, both included.
-    if (q.from) conds.push(sql`e.at >= (${q.from}::date)::timestamp at time zone 'Africa/Tunis'`);
-    if (q.to) conds.push(sql`e.at < ((${q.to}::date + 1)::timestamp at time zone 'Africa/Tunis')`);
+    const conds = inPeriod(q.from, q.to);
     if (q.actorId) conds.push(sql`e.actor_id = ${q.actorId}::uuid`);
     if (q.action !== undefined) conds.push(sql`e.action = ${q.action}`);
     if (q.entity !== undefined) conds.push(sql`e.entity = ${q.entity}`);
@@ -81,6 +93,25 @@ export class AuditRepo implements AuditPort {
             ? Buffer.from(last.id as string, "utf8").toString("base64url")
             : null,
       };
+    });
+  }
+
+  // One statement: the period is read once, and the role once (0080). `kind` and the name are those of the account today.
+  filters(actor: Actor, q: AuditPeriod): Promise<AuditFiltersOut> {
+    return this.db.withActor(actor, async (tx) => {
+      const r = (
+        await tx.execute(sql`
+          with p as materialized (
+            select e.actor_id, e.action, e.entity from gestion.audit_events e
+             where ${sql.join(inPeriod(q.from, q.to), sql` and `)})
+          select (select coalesce(json_agg(json_build_object('id', a.id, 'name', a.full_name)
+                                           order by a.full_name nulls last, a.id), '[]')
+                    from core.accounts a
+                   where a.kind = 'staff' and a.id in (select actor_id from p)) as actors,
+                 array(select distinct action collate "C" as code from p order by code) as actions,
+                 array(select distinct entity collate "C" as code from p order by code) as entities`)
+      ).rows[0] as AuditFiltersOut;
+      return { actors: r.actors, actions: r.actions, entities: r.entities };
     });
   }
 

@@ -125,7 +125,13 @@ export const NAV_GROUPS: readonly NavGroup[] = [
   {
     key: "administration",
     items: [
-      { id: "A31", slug: "utilisateurs", label: "utilisateurs", icon: "users", rows: ["DR33"] },
+      {
+        id: "A31",
+        slug: "utilisateurs",
+        label: "utilisateurs",
+        icon: "users",
+        rows: ["DR33", "DR34"],
+      },
       { id: "A32", slug: "journal", label: "journal", icon: "shield", rows: ["DR35"] },
       { id: "A33", slug: "parametres", label: "parametres", icon: "edit", rows: ["DR34"] },
     ],

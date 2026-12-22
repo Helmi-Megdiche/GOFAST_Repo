@@ -190,7 +190,9 @@ test("A00 with a staff session that has no back-office role (null, hr) goes to t
     api.me = me(role);
     await page.goto("/fr/connexion");
     await expect(page).toHaveURL(/\/fr\/sans-role$/);
-    await expect(page.locator("main h1")).toHaveText("Aucun rôle attribué");
+    await expect(page.locator("main h1")).toHaveText(
+      role === "hr" ? "Votre rôle est attribué" : "Aucun rôle attribué",
+    );
   }
 });
 

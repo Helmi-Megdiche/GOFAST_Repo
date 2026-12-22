@@ -354,7 +354,7 @@ export const ROWS: Row[] = [
   {
     id: "DR35",
     letters: { Dir: "V", Adm: "V" },
-    operations: [read("listAuditEvents"), read("getAuditIntegrity")],
+    operations: [read("listAuditEvents"), read("getAuditIntegrity"), read("listAuditFilters")],
   },
   {
     id: "DR36",

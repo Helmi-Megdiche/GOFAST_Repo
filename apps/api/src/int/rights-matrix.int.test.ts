@@ -1286,6 +1286,13 @@ const DEFS: Record<string, Def> = {
     success: 200,
     prepare: async () => ({ method: "GET", url: "/v1/audit-events/integrity" }),
   },
+  listAuditFilters: {
+    success: 200,
+    prepare: async () => ({
+      method: "GET",
+      url: "/v1/audit-events/filters?from=2026-12-01&to=2026-12-31",
+    }),
+  },
   getCompany: {
     success: 200,
     prepare: async () => ({ method: "GET", url: `/v1/companies/${actors.merchant!.company}` }),

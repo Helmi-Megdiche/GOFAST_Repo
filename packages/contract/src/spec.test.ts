@@ -4361,8 +4361,47 @@ describe("ADM5: the staff accounts, their roles and the invitation (DR33, DR34, 
 
   it("CC3 A31: a request names who asked and who approved, null once that identity is erased (R105)", () => {
     const properties = schemas.RoleChange?.properties as Record<string, { type?: unknown }>;
-    for (const field of ["requested_by_name", "approved_by_name"])
+    for (const field of ["requested_by_name", "approved_by_name"]) {
       expect(properties[field]?.type, field).toEqual(["string", "null"]);
+      expect(schemas.RoleChange?.required, field).toContain(field);
+    }
+  });
+
+  it.each([
+    ["CC4", "PriceList", "created_by_name"],
+    ["CC4", "PriceList", "approved_by_name"],
+    ["CC3", "SettingChange", "requested_by_name"],
+    ["CC3", "SettingChange", "approved_by_name"],
+  ])(
+    "%s ADM8: %s.%s names the account, null once that identity is erased (R105)",
+    (_, schema, field) => {
+      const properties = schemas[schema]?.properties as Record<
+        string,
+        { type?: unknown; description?: string }
+      >;
+      expect(properties[field]?.type).toEqual(["string", "null"]);
+      expect(properties[field]?.description).toContain("R105");
+      expect(schemas[schema]?.required, "additive").not.toContain(field);
+    },
+  );
+
+  it("R206 BO-04 ADM8: staff may read the offers of one customer's grid; anyone else gets 400 staffOnly, an unknown one 404", () => {
+    const services = op("listServices") as {
+      parameters?: {
+        name: string;
+        in: string;
+        required?: boolean;
+        description?: string;
+        schema?: { $ref?: string; format?: string };
+      }[];
+      responses: Record<string, unknown>;
+    };
+    const p = services.parameters?.find((x) => x.name === "customer_id");
+    expect(p).toMatchObject({ in: "query" });
+    expect(p?.required).not.toBe(true);
+    expect(p?.description).toContain("staffOnly");
+    expect(p?.schema?.$ref ?? p?.schema?.format).toMatch(/ResourceId|uuid/);
+    expect(Object.keys(services.responses).sort()).toEqual(["200", "400", "404", "500"]);
   });
 
   it("the staff roles are the columns of the matrix, hr included (#227), and never a driver or a customer", () => {
@@ -4416,8 +4455,10 @@ describe("ADM5: the staff accounts, their roles and the invitation (DR33, DR34, 
       opens_account: true,
       status: "pending",
       requested_by: "0190a000-0000-7000-8000-000000000003",
+      requested_by_name: "Nadia B.",
       requested_at: "2026-12-22T09:00:00Z",
       approved_by: null,
+      approved_by_name: null,
       approved_at: null,
     };
     expect(valid("RoleChange", change)).toBe(true);
