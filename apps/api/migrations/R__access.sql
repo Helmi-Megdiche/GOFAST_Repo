@@ -67,6 +67,12 @@ create or replace function core.staff_reads_dashboard() returns boolean
   as $$ select core.actor_has('management', 'operations', 'agent', 'logistics', 'customer_service',
                               'admin') $$;
 
+-- The reports (BO-17, DR32): the dashboard roles and the accountant. The report function runs as definer.
+create or replace function core.staff_reads_reports() returns boolean
+  language sql stable parallel safe set search_path = pg_catalog, core
+  as $$ select core.actor_has('management', 'operations', 'agent', 'logistics', 'customer_service',
+                              'accountant', 'admin') $$;
+
 create or replace function core.staff_handles_tickets() returns boolean
   language sql stable parallel safe set search_path = pg_catalog, core
   as $$ select core.actor_has('agent', 'operations', 'customer_service', 'admin') $$;

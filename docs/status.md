@@ -65,6 +65,7 @@ Snapshot of 16 Dec 2026 (morning), from GitHub: merged PRs up to #310, open issu
 | BOR2 (#275) | Claims for staff on the API (BO-12, R804, T30, DR21): `GET /v1/tickets/queue`, `/{id}/staff-view`, `/assignees`, `PATCH /v1/tickets/{id}`, staff on the two POSTs of `/v1/tickets`, `/v1/ticket-templates` | Claude session (Helmi reviews) | Contract #412. Code #417: migration 0088 (priority, assignee, start of the wait, templates). Provisional: due soon = 4 h, an agent acts on their own or unassigned claims, the roles with G write the templates, the list of templates starts empty. Left: screens A15 and A16 (BOR3), proof and files for staff (#413) |
 | BOR3 (#275, #413, #420) | Claims screens: A15 `/reclamations`, A16 `/reclamations/[id]`, reply templates `/reclamations/modeles`; the delivery proof read through the claim; a credit note proposed from the claim | Claude session (Helmi reviews) | Contract #421, code #423. Migration 0091. R802: the credit notes of the claims of one order never exceed its declared value (100 DT when none), and never the invoice (Helmi, 22 Dec 2026). An account disabled or moved to another role gives its unresolved claims back (#420). Provisional: only the roles that handle claims see the photo and signature. Left: attachments and the contact file (#413) |
 | BOR4 (R210, T40) | Alert to the agents when an order waits too long for its confirmation: settings `confirm_alert_express_minutes` and `confirm_alert_standard_minutes` (request and approval), worker loop `confirmations`, live notice in the back-office | Claude session (Helmi reviews) | Migration 0093. Helmi (card, 22 Dec): 15 minutes for Express, 60 for the others. Provisional: one pass a minute, one alert per order. Left: the settings screens (ADM8); there is no list of past alerts |
+| BOR9 (BO-17, T31, DR32) | Orders report A29 `/rapports`: orders created in a period by state, offer, zone and customer, with a CSV made from the answer on screen; `GET /v1/reports/orders` | Claude session (Helmi reviews) | Contract #432, code #440. Migration 0096 (`core.orders_report`, counts and customer names only). Provisional: an order counts on the day it was created; 366 days at most; the 100 customers with the most orders are named; the CSV button is for the roles with G in DR32. L2: the other reports, Excel, PDF |
 | BOR7 (BO-10, DR12, DR13) | Customers: list A10 `/clients`, record A11 `/clients/[id]` (orders, conditions, COD, addresses and people), create and edit, for private customers and companies: `/v1/customer-records`, `customer_record_id` on `GET /v1/orders` | Claude session (Helmi reviews) | Contract #430, code #434, migration 0095. "Proche du plafond" from 80 % (Helmi, 22 Dec). PROVISIONAL: 30-day revenue = order totals with tax. Left: suspension (BOR8) |
 | FIX2, FIX3 (#436, #437; R501, R503, R303) | A validated loss ends the delivery mission with nothing left to deliver (its cash is recorded, the driver can go off duty). A delivery that waits (parcel back at the depot with a try left, or first delivery offer refused) is in the dispatch queue and can be offered in the app or by phone, with a new delivery code; alert `attemptsExhausted` after the last try | Claude session (Helmi reviews) | PR #442, migration 0097. PROVISIONAL: the driver must cover the recipient's zone; staff decide the return after the last try (T18). Left: staff cannot take a delivery back from a driver (#443) |
 | BOR5 (R505, T43) | Travel fee of a pickup made impossible by the customer: staff charge or waive it once on A09 (`GET /v1/failed-pickups`, `POST /v1/failed-pickups/{id}/fee`), a `travelFee` line on the invoice or the monthly draft; the fee is shown on the services page, the order review and the cancel dialog | Claude session (Helmi reviews) | Migration 0094. 5 DT from GOFAST (reponses-gofast.md, R505). Provisional: a decision is final, one fee for each failed pickup, the amount of the order's creation day, no fee when the order ends undecided or is lost, a staff cancel without a fee waives it; a charged fee blocks closing the account, an undecided one is dropped at the close. Left: no route changes the amount (like the return fee); the customer gets no message about the decision; pickup fees do not block new cash orders |
@@ -98,7 +99,7 @@ Snapshot of 16 Dec 2026 (morning), from GitHub: merged PRs up to #310, open issu
 | Real phone tests (G2) | 3 Android phones and an iPhone (GOFAST cannot lend them now: the team finds them) | Helmi |
 | Approval rule on `main` | The ruleset requires the six checks since 16 Dec. Add the approval rule when Ala is back | Helmi |
 | SMS provider for staging | The recipient link and the tracking link travel by SMS; the sender is a fake until a provider is chosen | Helmi |
-| #245 risk tiers, approval slots, leave cover | Ala's answer | Ala |
+| #245 risk tiers, approval slots, leave cover | Decided by the lead on 22 Dec: tiers are in `changes.sh` (REVIEW.md B); approval slots and leave cover not needed while no merge waits for a human approval. Ala can amend it on #245 | Ala |
 | Arabic review | Native review of the new keys in `packages/i18n/AR-REVIEW.md` | Helmi |
 
 ## No contact with GOFAST (10 Dec 2026)
@@ -135,15 +136,16 @@ The platform is built and tested on fake data. It does not go to production whil
 | 4 | Helmi | One cleanup PR for the review follow-ups: #295, #298, #283 and the minor items noted in the merged PRs |
 | 5 | Helmi | Acceptance run and the 15 Jan report (freeze Fri 8 Jan). The report lists every open row and never claims all of L1 |
 | 6 | Helmi | Decide #163 and #166 |
-| 7 | Ala | On return: #120b, #214, #245; balance and e-mail routes (#125) |
+| 7 | Ala | On return: #120b, #214; balance and e-mail routes (#125) |
 | 8 | Helmi, Ala | Build on the team decisions; nothing waits on GOFAST (#189) |
-| 9 | Helmi, Ala | Back-review before Fri 8 Jan 2027: up to 12 merged PRs on high-risk paths (money, rights, sign-in, personal data, states, contract, grants, migrations) with no fresh verdict, found with `bash .github/scripts/waiting-list.sh --audit <days>`. Money and rights first, one fresh review each. Only a Blocking finding reaches a human, and it blocks go-live |
+| 9 | Helmi | Fix the three go-live blockers of the back-review: #435 (guest order), #436 (loss leaves the mission open), #437 (second delivery attempt). The back-review itself is done (22 Dec, 12 PRs); verdicts and Should fix items are in #438 |
 | 10 | Helmi, Ala | Before go-live: compare a fresh database with one upgraded from the previous main, as the real separate DB users (schema, grants, RLS). Write the result here |
 
 ## Before launch
 
 | Item | Why | Who |
 |---|---|---|
+| #435, #436, #437 (label `go-live-blocker`) | A guest cannot order on the web; a validated loss leaves the driver stuck on the mission; a failed delivery cannot be given to a driver again | Helmi |
 | Pricing limit `PRICING_LIMIT_PER_MINUTE` (120 per minute, PROVISIONAL, #161) | Signed-in callers are counted by account, but guests behind one mobile carrier IP are still counted together: raise the value (or measure it on staging) before launch | Ala |
 
 ## Rule kept

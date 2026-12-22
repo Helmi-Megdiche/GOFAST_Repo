@@ -1,3 +1,4 @@
+import { dayNumber } from "../http/day.ts";
 import { ApiError } from "../http/errors.ts";
 import type { Actor } from "../http/session.ts";
 import {
@@ -19,15 +20,6 @@ export interface AccountingPort {
   /** Every record of the kind in the period (days in Africa/Tunis, both included), oldest first, read under the actor (RLS). */
   records(actor: Actor, q: ExportQuery): Promise<CsvRecord[]>;
 }
-
-const DAY = /^(\d{4})-(\d\d)-(\d\d)$/;
-export const dayNumber = (day: string): number | null => {
-  const m = DAY.exec(day);
-  if (!m) return null;
-  const at = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
-  // A day that does not exist (2026-02-30) rolls over: refuse it.
-  return new Date(at).toISOString().slice(0, 10) === day ? at / 86_400_000 : null;
-};
 
 export class AccountingService {
   constructor(private readonly d: { port: AccountingPort }) {}

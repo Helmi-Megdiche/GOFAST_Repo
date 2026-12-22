@@ -1,6 +1,6 @@
 import type { components } from "@fastgo/contract";
 import type { ApiClient } from "./api";
-import { dayNumber } from "./dates";
+import { PERIOD_MAX_DAYS, currentMonthPeriod, periodFault, type PeriodProblem } from "./period";
 
 // FIN-09 (INV6): the accountant export of A24, one CSV per kind of record for a period.
 
@@ -12,25 +12,13 @@ export const EXPORT_KINDS = [
   "refunds",
 ] as const satisfies readonly ExportKind[];
 
+export { currentMonthPeriod, type PeriodProblem };
+
 /** PROVISIONAL, mirrors the API cap (INV6). Days of the period, both ends counted. */
-export const ACCOUNTING_EXPORT_MAX_DAYS = 366;
+export const ACCOUNTING_EXPORT_MAX_DAYS = PERIOD_MAX_DAYS;
 
-export type PeriodProblem = "badDate" | "order" | "tooLong";
-
-/** Checked before any call; the API checks again. */
-export function periodProblem(from: string, to: string): PeriodProblem | null {
-  const first = dayNumber(from);
-  const last = dayNumber(to);
-  if (first === null || last === null) return "badDate";
-  if (last < first) return "order";
-  return last - first + 1 > ACCOUNTING_EXPORT_MAX_DAYS ? "tooLong" : null;
-}
-
-/** The 1st of the month to today; `today` is a Tunis calendar date. */
-export const currentMonthPeriod = (today: string): { from: string; to: string } => ({
-  from: `${today.slice(0, 8)}01`,
-  to: today,
-});
+export const periodProblem = (from: string, to: string): PeriodProblem | null =>
+  periodFault(from, to)?.problem ?? null;
 
 export function exportFileName(
   disposition: string | null,

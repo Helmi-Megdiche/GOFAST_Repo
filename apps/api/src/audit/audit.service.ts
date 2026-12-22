@@ -1,5 +1,5 @@
 import type { components } from "@fastgo/contract";
-import { dayNumber } from "../accounting/accounting.service.ts";
+import { dayNumber } from "../http/day.ts";
 import { ApiError } from "../http/errors.ts";
 import type { Actor } from "../http/session.ts";
 import { PROVISIONAL } from "../provisional.ts";

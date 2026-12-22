@@ -56,8 +56,9 @@
    "note": "Map pin not built (#163)"
   },
   "CMD-03": {
-   "state": "done",
-   "name": "Order without an account (light account)"
+   "state": "partial",
+   "name": "Order without an account (light account)",
+   "note": "API done; the website still sends a guest to sign-in (#435)"
   },
   "CMD-04": {
    "state": "done",
@@ -225,7 +226,7 @@
    "note": "Zones, grids and surcharges have their screens; the cancel, second-attempt and return fees cannot be edited yet"
   },
   "BO-17": {
-   "state": "todo",
+   "state": "done",
    "name": "One report and CSV export"
   },
   "LIV-01": {
@@ -933,8 +934,8 @@
    "id": "BOR9",
    "group": "borest",
    "title": "Orders report on screen with its CSV export (A29)",
-   "state": "todo",
-   "prs": []
+   "state": "done",
+   "prs": [432, 440]
   },
   {
    "id": "BOR10",

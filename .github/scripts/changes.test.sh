@@ -8,26 +8,106 @@ set -uo pipefail
 
 HERE=$(cd "$(dirname "$0")" && pwd)
 REAL="${CHANGES_SH:-$HERE/changes.sh}"
+case "$REAL" in /*) ;; *) REAL="$PWD/$REAL" ;; esac # the tier cases run from another folder
+# The tier reads BASE_SHA and a git repository: nothing inherited may change a result.
+unset BASE_SHA GIT_DIR GIT_WORK_TREE
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
 nl=$'\n'
 
-fail=0; pass=0
+fail=0; pass=0; FIRST_FAIL=0
 # expect <script> <name> <expected "code api web smoke"> <file list, one per line>. Counts into pass/fail.
+# A fifth line high=true|false must follow, and nothing after it; its value is checked by tier (below).
 expect() {
   local script="$1" name="$2" want="$3" files="$4" got
   got=$(printf '%s' "$files" | bash "$script" 2> /dev/null | tr '\n' ' ')
   got=${got% }
-  # The output is exactly four lines, in this order: code=, api=, web=, smoke=.
+  # The output is exactly five lines, in this order: code=, api=, web=, smoke=, high=.
   local c=${want%% *} rest=${want#* }; local a=${rest%% *}; rest=${rest#* }; local w=${rest%% *} sm=${rest#* }
   local exp="code=$c api=$a web=$w smoke=$sm"
-  if [ "$got" = "$exp" ]; then pass=$((pass + 1)); [ "${VERBOSE:-0}" = 1 ] && echo "  ok   $name"
+  if [ "$got" = "$exp high=true" ] || [ "$got" = "$exp high=false" ]; then pass=$((pass + 1)); [ "${VERBOSE:-0}" = 1 ] && echo "  ok   $name"
   else fail=$((fail + 1)); [ "${VERBOSE:-0}" = 1 ] && echo "  FAIL $name: want [$exp] got [$got]"; fi
   return 0
+}
+
+# A small repository for the tier: the base commit holds the "existing" tests.
+REPO="$TMP/repo"
+OLD_TESTS=(
+  apps/web/src/components/help/a.test.tsx apps/web/src/components/help/a.spec.tsx apps/web/src/components/help/e2e/a.ts
+  apps/web/src/components/help/test/a.ts apps/web/src/components/help/tests/a.ts
+  apps/backoffice/src/components/zones/a.test.tsx 'apps/web/src/app/[locale]/(site)/aide/a.test.tsx'
+)
+g() { git -C "$REPO" -c user.name=t -c user.email=t@example.invalid -c commit.gpgsign=false -c core.hooksPath=/dev/null "$@"; }
+git init -q "$REPO"
+for t in "${OLD_TESTS[@]}"; do mkdir -p "$REPO/$(dirname "$t")"; echo x > "$REPO/$t"; done
+g add -A; g commit -qm base
+BASE=$(g rev-parse HEAD) || { echo "FAIL: no temp git repository"; exit 1; }
+g rm -q apps/web/src/components/help/a.test.tsx; g commit -qm "delete a test" # deleted since the base
+
+# tier <script> <name> <expected high> <file list> [BASE_SHA, default the temp repo's base]
+tier() {
+  local script="$1" name="$2" want="$3" files="$4" base="${5-$BASE}" got
+  [ "$FIRST_FAIL" = 1 ] && [ "$fail" -gt 0 ] && return 0 # a twin only has to fail once
+  got=$(cd "$REPO" && printf '%s' "$files" | BASE_SHA="$base" bash "$script" 2> /dev/null)
+  got=${got#code=*"$nl"api=*"$nl"web=*"$nl"smoke=*"$nl"} # what follows the first four lines
+  if [ "$got" = "high=$want" ]; then pass=$((pass + 1)); [ "${VERBOSE:-0}" = 1 ] && echo "  ok   tier: $name"
+  else fail=$((fail + 1)); [ "${VERBOSE:-0}" = 1 ] && echo "  FAIL tier: $name: want [high=$want] got [$got]"; fi
+  return 0
+}
+
+tier_cases() {
+  local s="$1" T=true F=false p t
+  local low='apps/web/src/components/help/x.tsx'
+  tier "$s" "empty list"                 $T ""
+  tier "$s" "quoted path"                $T "\"docs/caf\\303\\251.png\"$nl"
+  tier "$s" "docs/spec/recette.md"       $F "docs/spec/recette.md$nl"
+  tier "$s" "docs/spec is binding"       $T "docs/spec/regles.md$nl"
+  # One case per low pattern.
+  for p in docs/status.md README.md packages/i18n/AR-REVIEW.md \
+    packages/i18n/src/messages/fr.json packages/i18n/src/messages/ar.json packages/i18n/src/messages/en.json \
+    packages/ui/src/icons/x.tsx packages/ui/src/styles/x.css \
+    'apps/web/src/app/[locale]/(site)/aide/page.tsx' 'apps/web/src/app/[locale]/(site)/installer/page.tsx' \
+    'apps/web/src/app/[locale]/(site)/dev/ui/page.tsx' \
+    apps/web/src/components/help/x.tsx apps/web/src/components/install/x.tsx \
+    apps/backoffice/src/components/map/x.tsx; do
+    tier "$s" "low: $p" $F "$p$nl"
+  done
+  # Near misses and everything else.
+  for p in 'apps/backoffice/src/app/[locale]/(app)/zones/page.tsx' apps/backoffice/src/components/zones/x.tsx \
+    apps/driver/src/x.tsx packages/domain/src/x.ts infra/servers/x.sh apps/backoffice/src/components/invoices/x.tsx 'apps/web/src/app/[locale]/(site)/legal/page.tsx' \
+    'apps/web/src/app/l/(site)/aide/page.tsx' 'apps/web/src/app/[locale]/site/aide/page.tsx' \
+    packages/ui/src/components/x.tsx packages/i18n/src/messages/de.json \
+    apps/web/README.md REVIEW.md CLAUDE.md .github/CODEOWNERS .github/workflows/ci.yml .github/scripts/changes.sh \
+    apps/api/src/x.ts packages/contract/openapi.yaml something.txt; do
+    tier "$s" "high: $p" $T "$p$nl"
+  done
+  # OR over the files; a rename is listed as two paths.
+  tier "$s" "low then high"              $T "$low${nl}apps/api/src/x.ts$nl"
+  tier "$s" "high then low"              $T "apps/api/src/x.ts${nl}$low$nl"
+  tier "$s" "low + low"                  $F "$low${nl}docs/status.md$nl"
+  tier "$s" "rename out of a high path"  $T "apps/api/src/x.ts${nl}docs/x.ts$nl"
+  # Tests that exist on the base: edited or deleted is high.
+  for t in "${OLD_TESTS[@]}"; do tier "$s" "existing or deleted test: $t" $T "$t$nl"; done
+  # New tests: nothing in the web and back-office apps, high anywhere else.
+  for p in apps/web/src/new.test.ts apps/web/src/new.test.tsx apps/web/src/new.spec.ts apps/web/src/new.spec.tsx apps/web/e2e/new.ts \
+    apps/backoffice/src/new.test.ts apps/backoffice/src/new.test.tsx apps/backoffice/src/new.spec.ts apps/backoffice/src/new.spec.tsx apps/backoffice/e2e/new.ts; do
+    tier "$s" "new test: $p" $F "$p$nl"
+  done
+  for p in apps/api/test/new.int.test.ts apps/driver/e2e/new.spec.ts packages/domain/src/new.test.ts \
+    packages/ui/src/icons/new.test.tsx docs/new.test.md \
+    'apps/web/src/app/[locale]/(site)/legal/test/page.tsx' apps/backoffice/src/components/invoices/tests/x.tsx \
+    apps/web/src/lib/session.test.d/auth.ts apps/web/src/middleware.spec.helpers.ts \
+    apps/web/src/components/help/__tests__/x.tsx apps/web/src/components/help/__snapshots__/x.snap; do
+    tier "$s" "new test: $p" $T "$p$nl"
+  done
+  # Without a usable base, a test cannot be called new.
+  tier "$s" "BASE_SHA empty"             $T "apps/web/src/new.test.ts$nl" ""
+  tier "$s" "BASE_SHA bogus"             $T "apps/web/src/new.test.ts$nl" 0000000000000000000000000000000000000000
 }
 
 suite() { # script -> sets pass/fail
   local s="$1"; pass=0; fail=0
   local T=true F=false
+  if [ "$PART" = tier ]; then tier_cases "$s"; return; fi
 
   # --- The cases named in #114.
   expect "$s" "deploy.yml alone: nothing"                     "$F $F $F $F" ".github/workflows/deploy.yml$nl"
@@ -114,6 +194,7 @@ suite() { # script -> sets pass/fail
   expect "$s" "smoke: docs does not start it"                 "$F $F $F $F" "docs/status.md$nl"
   expect "$s" "smoke: infra/compose + docs: infra decides"   "$F $F $F $T" "docs/status.md${nl}infra/compose/compose.yaml$nl"
 
+  [ "$PART" = paths ] || tier_cases "$s"
   tripwire "$s"
 }
 
@@ -172,6 +253,7 @@ tripwire() {
 }
 
 echo "== changes.sh: the table"
+PART=all
 VERBOSE=1 suite "$REAL"
 real_pass=$pass; real_fail=$fail
 echo "   $real_pass ok, $real_fail failed"
@@ -191,6 +273,7 @@ twin() { # name, mode (drop|web), marker
   else echo "  FAIL twin $name still passes"; twins_bad=$((twins_bad + 1)); fi
 }
 twins_bad=0
+PART=paths # these twins break the CI rules: the tier cases add nothing to them
 twin apis-back-in-web web  api       # apps/api/* put back into the web rule (the #114 twin)
 twin no-deploy-line   drop deploy    # the deploy.yml line dropped (the #114 twin)
 twin no-docs          drop docs
@@ -242,6 +325,35 @@ twin no-recette     drop recette
 # S1 (round 2): the tripwire checks the job that runs the reader. infra/data without api would skip api-int.
 twin_sed infra-data-without-api '/# MUT-infradata$/s/; api=true//'
 twin_sed recette-without-api '/# MUT-recette$/s/; api=true//'
+# The tier. A dropped low line falls to `*` (high); a high rule is also weakened to do nothing, since `*` would hide
+# a dropped one.
+PART=tier; FIRST_FAIL=1
+for mark in tier-empty tier-tests tier-recette tier-spec tier-docs tier-readme tier-arreview tier-fr tier-ar tier-en tier-icons tier-styles tier-aide tier-installer tier-dev tier-help tier-install  tier-bomap tier-newweb tier-newbackoffice; do
+  twin "no-$mark" drop "$mark"
+done
+for mark in tier-quoted tier-spec tier-nobase tier-oldtest tier-newother tier-other; do
+  twin_sed "weak-$mark" "/# MUT-$mark\$/s/high=true/:/"
+done
+# Each pattern of the tests rule.
+twin_sed tier-no-dot-test   '/# MUT-tier-tests$/s/\*\.test\.\* | //'
+twin_sed tier-no-dot-spec   '/# MUT-tier-tests$/s/\*\.spec\.\* | //'
+twin_sed tier-no-e2e        '/# MUT-tier-tests$/s/ \*\/e2e\/\* |//'
+twin_sed tier-no-test-dir   '/# MUT-tier-tests$/s/ \*\/test\/\* |//'
+twin_sed tier-no-tests-dir  '/# MUT-tier-tests$/s/ | \*\/tests\/\*//'
+twin_sed tier-no-tests-dunder    '/# MUT-tier-tests$/s/ | \*\/__tests__\/\*//'
+twin_sed tier-no-snapshots       '/# MUT-tier-tests$/s/ | \*\/__snapshots__\/\*//'
+# Each pattern of the two new-test rules.
+for app in web backoffice; do
+  twin_sed "tier-new-$app-e2e"  "/# MUT-tier-new$app\$/s#apps/$app/e2e/\* | ##"
+  for ext in test.ts test.tsx spec.ts spec.tsx; do
+    twin_sed "tier-new-$app-$ext" "/# MUT-tier-new$app\$/s# | apps/$app/\*\.${ext/./\\.}\([ )]\)#\1#"
+  done
+done
+# Order, OR over the files, and the shape of the output.
+twin_sed tier-low-before-tests '/# MUT-tier-quoted$/a\    apps/web/src/components/help/*) ;;'
+twin_sed tier-last-file-wins   '/# MUT-tier-help$/s/) ;;/) high=false ;;/'
+twin_sed tier-no-fifth-line    "s/\\\\nhigh=%s//; s/ \"\$high\"\$//"
+twin_sed tier-sixth-line       '$a\echo extra'
 
 # B1: the diff in ci.yml must list a renamed file under both paths. The checker is run on the real ci.yml and on a copy
 # without the flag, which must fail.
