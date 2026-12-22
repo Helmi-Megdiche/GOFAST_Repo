@@ -41,7 +41,11 @@ export function Dialog({
     <dialog
       ref={ref}
       aria-labelledby={titleId}
-      onClose={onClose}
+      onClose={() => {
+        // Chromium closes a dialog on a second Escape even when `cancel` was prevented: while locked it opens again, so the outcome shows.
+        if (locked && open) ref.current?.showModal();
+        else onClose();
+      }}
       onCancel={(event) => {
         if (locked) event.preventDefault();
       }}

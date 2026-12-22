@@ -58,7 +58,7 @@ function BackLink() {
 function Statement({ id }: { id: string }) {
   const t = useTranslations("backoffice.payouts.statement");
   const { answer, reload } = useRead((client) => fetchPayout(client, id), `payout ${id}`);
-  const [recorded, setRecorded] = useState(false);
+  const [notice, setNotice] = useState<Notice>(null);
   if (answer?.status === "forbidden") return <ForbiddenPage />;
   if (answer === null) return <Loading>{t("loading")}</Loading>;
   if (answer.status === "notFound")
@@ -76,34 +76,41 @@ function Statement({ id }: { id: string }) {
   return (
     <StatementView
       payout={answer.item}
-      recorded={recorded}
-      onChanged={(done) => {
-        setRecorded(done);
+      notice={notice}
+      onChanged={(what) => {
+        setNotice(what);
         reload();
       }}
     />
   );
 }
 
+/** What the last step left to say once the statement is read again: recorded, or already recorded by someone else. */
+type Notice = "recorded" | "notPrepared" | null;
+
 function StatementView({
   payout,
-  recorded,
+  notice,
   onChanged,
 }: {
   payout: CodPayoutDetail;
-  recorded: boolean;
-  onChanged: (recorded: boolean) => void;
+  notice: Notice;
+  onChanged: (notice: Notice) => void;
 }) {
   const t = useTranslations("backoffice.payouts.statement");
   const locale = useLocale() as Locale;
   const role = useRole();
+  const errors = useTranslations("backoffice.merchantErrors");
+  const columns = useTranslations("backoffice.payouts.columns");
   const sums = statementSums(payout);
   if (!role) return null;
   const download = () => {
     const csv = statementCsv(payout, {
       locale,
+      head: { company: columns("merchant"), date: t("payoutDate") },
       parcels: [
         t("columns.tracking"),
+        t("columns.barcode"),
         t("columns.delivered"),
         t("columns.asked"),
         t("columns.collected"),
@@ -137,7 +144,8 @@ function StatementView({
           </>
         }
       />
-      {recorded ? <Alert tone="success">{t("transfer.done")}</Alert> : null}
+      {notice === "recorded" ? <Alert tone="success">{t("transfer.done")}</Alert> : null}
+      {notice === "notPrepared" ? <Alert tone="warning">{errors("notPrepared")}</Alert> : null}
       {payout.transferred_on ? (
         <p>
           {t.rich("transferredOn", {
@@ -164,6 +172,7 @@ function StatementView({
           <THead>
             <Tr>
               <Th>{t("columns.tracking")}</Th>
+              <Th>{t("columns.barcode")}</Th>
               <Th>{t("columns.delivered")}</Th>
               <Th alignEnd>{t("columns.asked")}</Th>
               <Th alignEnd>{t("columns.collected")}</Th>
@@ -175,6 +184,9 @@ function StatementView({
               <Tr key={line.parcel_id}>
                 <Td label={t("columns.tracking")}>
                   <Ltr mono>{line.tracking_number}</Ltr>
+                </Td>
+                <Td label={t("columns.barcode")}>
+                  <Ltr mono>{line.barcode}</Ltr>
                 </Td>
                 <Td label={t("columns.delivered")}>
                   <DateTime value={line.delivered_at} />
@@ -192,6 +204,7 @@ function StatementView({
             ))}
             <Tr data-total="lines" className="font-semibold">
               <Td>{t("total")}</Td>
+              <Td className={HIDE_EMPTY} />
               <Td className={HIDE_EMPTY} />
               <Td alignEnd label={t("columns.asked")}>
                 <Money millimes={sums.cod} />
@@ -267,7 +280,7 @@ function TransferForm({
   onChanged,
 }: {
   payout: CodPayoutDetail;
-  onChanged: (recorded: boolean) => void;
+  onChanged: (notice: Notice) => void;
 }) {
   const t = useTranslations("backoffice.payouts.statement.transfer");
   const today = todayTunis();
@@ -282,10 +295,15 @@ function TransferForm({
     if (!isPayableDate(date, todayTunis())) return setProblem("date");
     setProblem(null);
     const body = { reference: ref, transferred_on: date };
-    const done = await run(`${ref}\n${date}`, (client, key) =>
-      transferPayout(client, payout.id, body, key),
+    const done = await run(
+      `${ref}\n${date}`,
+      (client, key) => transferPayout(client, payout.id, body, key),
+      // Someone else recorded it: the statement is read again.
+      (refusal) => {
+        if (refusal === "notPrepared") onChanged("notPrepared");
+      },
     );
-    if (done) onChanged(true);
+    if (done) onChanged("recorded");
   }
   return (
     <Card as="section" aria-labelledby="transfer-title" className="flex flex-col gap-3">

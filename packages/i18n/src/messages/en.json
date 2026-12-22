@@ -3172,7 +3172,7 @@
         "action": "Approve",
         "actionOf": "Approve the contract of {company}",
         "title": "Approve the contract",
-        "text": "Once approved, <company></company> can order on account. Its contract in force, if any, ends.",
+        "text": "Once approved, <company></company> can pay for its orders on account, within the limit and with no overdue invoice. Its contract in force, if any, ends.",
         "offsetsYes": "Yes",
         "offsetsNo": "No",
         "offsets": "Deduct overdue invoices",
@@ -3315,7 +3315,8 @@
           "fee": "Fee",
           "invoice": "Invoice",
           "due": "Due date",
-          "amount": "Amount deducted"
+          "amount": "Amount deducted",
+          "barcode": "Parcel barcode"
         },
         "total": "Total",
         "mismatch": "The line totals do not match the payout amounts. Do not transfer, and report it.",
@@ -3330,7 +3331,8 @@
           "submit": "Record transfer",
           "sending": "Saving…",
           "done": "Transfer recorded."
-        }
+        },
+        "payoutDate": "Payout Tuesday"
       }
     }
   },

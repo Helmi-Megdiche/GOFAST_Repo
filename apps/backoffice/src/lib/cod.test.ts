@@ -158,18 +158,29 @@ describe("R707 the statement", () => {
   });
   it("builds a CSV of the lines and deductions with guarded cells", () => {
     const csv = statementCsv(
-      { ...detail, lines: [{ ...detail.lines[0]!, tracking_number: "=1+1" }, detail.lines[1]!] },
+      {
+        ...detail,
+        collected_millimes: 1_148_501,
+        company_name: "=Rim",
+        lines: [{ ...detail.lines[0]!, tracking_number: "=1+1" }, detail.lines[1]!],
+      },
       {
         locale: "fr",
-        parcels: ["Colis", "Livré le", "COD demandé", "Encaissé", "Frais"],
+        head: { company: "Commerçant", date: "Mardi" },
+        parcels: ["Colis", "Code-barres", "Livré le", "COD demandé", "Encaissé", "Frais"],
         deductions: ["Facture", "Échéance", "Montant"],
         totals: { collected: "Encaissé", fees: "Frais", deducted: "Déduit", net: "Net" },
       },
     );
     const rows = csv.split("\r\n");
-    expect(rows[0]).toBe("\uFEFFColis,Livré le,COD demandé,Encaissé,Frais");
-    expect(rows[1]).toBe(`'=1+1,2026-12-19 00:30,"100,000","100,001","0,000"`);
+    expect(rows.slice(0, 3)).toEqual(["\uFEFFCommerçant,'=Rim", `Mardi,${detail.payout_on}`, ""]);
+    expect(rows[3]).toBe("Colis,Code-barres,Livré le,COD demandé,Encaissé,Frais");
+    // Two parcels of one order share the tracking number: the barcode tells them apart (R707).
+    expect(rows[4]).toBe(
+      `'=1+1,${detail.lines[0]!.barcode},2026-12-19 00:30,"100,000","100,001","0,000"`,
+    );
     expect(rows).toContain(`FAC-2026-0000007,2026-12-01,"48,500"`);
+    expect(rows).toContain(`Encaissé,"1148,501"`);
     expect(rows.at(-1)).toBe(`Net,"100,001"`);
   });
 });

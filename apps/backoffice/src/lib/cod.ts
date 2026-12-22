@@ -213,7 +213,8 @@ export function statementSums(p: CodPayoutDetail) {
 
 export type StatementLabels = {
   locale: Locale;
-  parcels: [string, string, string, string, string];
+  head: { company: string; date: string };
+  parcels: [string, string, string, string, string, string];
   deductions: [string, string, string];
   totals: { collected: string; fees: string; deducted: string; net: string };
 };
@@ -226,13 +227,18 @@ const stamp = (iso: string): string =>
     timeStyle: "short",
   }).format(new Date(iso));
 
-/** PRO-04 "relevé téléchargeable": the parcels, the invoices deducted and the totals (amounts in TND, without the unit). */
+/** PRO-04 "relevé téléchargeable": the merchant and its Tuesday, the parcels, the invoices deducted and the totals. Amounts are in TND without
+ * the unit and without grouping spaces, so a spreadsheet reads them as numbers. */
 export function statementCsv(p: CodPayoutDetail, labels: StatementLabels): string {
-  const money = (millimes: number) => millimesInputText(millimes, labels.locale);
+  const money = (millimes: number) => millimesInputText(millimes, labels.locale).replace(/\s/g, "");
   const rows: string[][] = [
+    [labels.head.company, p.company_name],
+    [labels.head.date, p.payout_on],
+    [""],
     labels.parcels,
     ...p.lines.map((l) => [
       l.tracking_number,
+      l.barcode,
       stamp(l.delivered_at),
       money(l.cod_millimes),
       money(l.collected_millimes),

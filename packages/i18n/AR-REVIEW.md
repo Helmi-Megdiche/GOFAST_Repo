@@ -399,7 +399,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.contracts.approve.offsetsNo` | لا | Non | [ ] |
 | `backoffice.contracts.approve.offsetsYes` | نعم | Oui | [ ] |
 | `backoffice.contracts.approve.sending` | جارٍ المصادقة… | Validation… | [ ] |
-| `backoffice.contracts.approve.text` | بعد المصادقة، يمكن لـ<company></company> الطلب على الحساب. وينتهي عقدها الساري إن وُجد. | Après validation, <company></company> pourra commander en compte. Son contrat en vigueur, s'il y en a un, prend fin. | [ ] |
+| `backoffice.contracts.approve.text` | بعد المصادقة، يمكن لـ<company></company> دفع طلباتها على الحساب، في حدود السقف ودون فاتورة متأخرة. وينتهي عقدها الساري إن وُجد. | Après validation, <company></company> pourra payer ses commandes en compte, dans la limite du plafond et sans facture en retard. Son contrat en vigueur, s'il y en a un, prend fin. | [ ] |
 | `backoffice.contracts.approve.title` | المصادقة على العقد | Valider le contrat | [ ] |
 | `backoffice.contracts.caption` | العقود | Contrats | [ ] |
 | `backoffice.contracts.columns.action` | إجراء | Action | [ ] |
@@ -1347,6 +1347,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.payouts.statement.collected` | المحصّل | Collecté | [ ] |
 | `backoffice.payouts.statement.columns.amount` | المبلغ المخصوم | Montant déduit | [ ] |
 | `backoffice.payouts.statement.columns.asked` | المبلغ المطلوب | COD demandé | [ ] |
+| `backoffice.payouts.statement.columns.barcode` | الرمز الشريطي للطرد | Code-barres du colis | [ ] |
 | `backoffice.payouts.statement.columns.collected` | المقبوض | Encaissé | [ ] |
 | `backoffice.payouts.statement.columns.delivered` | تاريخ التسليم | Livré le | [ ] |
 | `backoffice.payouts.statement.columns.due` | تاريخ الاستحقاق | Échéance | [ ] |
@@ -1365,6 +1366,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.payouts.statement.net` | الصافي للتحويل | Net à reverser | [ ] |
 | `backoffice.payouts.statement.notFound` | الكشف غير موجود | Relevé introuvable | [ ] |
 | `backoffice.payouts.statement.notFoundText` | لا يوجد تحويل مطابق لهذا العنوان. | Aucun reversement ne correspond à cette adresse. | [ ] |
+| `backoffice.payouts.statement.payoutDate` | ثلاثاء التحويل | Mardi du reversement | [ ] |
 | `backoffice.payouts.statement.retry` | إعادة المحاولة | Réessayer | [ ] |
 | `backoffice.payouts.statement.subtitle` | <company></company>، الثلاثاء <date></date> | <company></company>, mardi <date></date> | [ ] |
 | `backoffice.payouts.statement.title` | كشف التحويل | Relevé de reversement | [ ] |

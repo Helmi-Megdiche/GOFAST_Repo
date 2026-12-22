@@ -137,8 +137,8 @@ export function ContractTable({
 }
 
 /**
- * The second step of a contract (R104, DR16). It stays mounted outside the list, so a cut keeps its key for the retry. `onClose(changed)`:
- * true after an approval, and after a refusal too (the list behind may be out of date).
+ * The second step of a contract (R104, DR16). It stays mounted outside the list, so a cut keeps its key for the retry. `onClose(approved,
+ * stale)`: `stale` after a refusal or a cut, as the list behind may be out of date.
  */
 export function ApproveDialog({
   contract,

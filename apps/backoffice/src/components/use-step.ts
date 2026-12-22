@@ -15,10 +15,11 @@ export function useStepWith<T, R extends string>(text: (refusal: R | "unavailabl
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const keys = useRef(createAttemptKeys());
-  /** Resolves with the item on success, `null` otherwise (the error is then set). */
+  /** Resolves with the item on success, `null` otherwise (the error is then set, and `onRefused` hears a refusal). */
   async function run(
     fingerprint: string,
     send: (client: ApiClient, key: string) => Promise<StepAnswerOf<T, R>>,
+    onRefused?: (refusal: R) => void,
   ): Promise<T | null> {
     setBusy(true);
     setError(null);
@@ -32,6 +33,7 @@ export function useStepWith<T, R extends string>(text: (refusal: R | "unavailabl
     else if (answer.status === "refused") {
       if (answer.refusal !== "busy") keys.current.done();
       setError(text(answer.refusal));
+      onRefused?.(answer.refusal);
     } else setError(text("unavailable"));
     return null;
   }

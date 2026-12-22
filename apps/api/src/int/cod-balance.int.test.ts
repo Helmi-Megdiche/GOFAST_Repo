@@ -150,7 +150,15 @@ describe("FIN-08 getCodBalance", () => {
     // not eligible: nothing collected, not delivered, still with the driver
     await codParcel(testDb, m, { cod: 5_000, collected: 0, reason: "refus" });
     await codParcel(testDb, m, { cod: 6_000, status: "returned" });
-    await codParcel(testDb, m, { cod: 7_000, countedAt: null });
+    const open = await codParcel(testDb, m, { cod: 7_000, countedAt: null });
+    // freight cash in the same open session is not COD (R708)
+    await testDb.superClient.query(
+      `insert into gestion.cash_entries (session_id, driver_id, mission_id, order_id, segment, kind, expected_millimes,
+                                         collected_millimes, collected_at)
+       select session_id, driver_id, mission_id, order_id, segment, 'freight', 9000, 9000, collected_at
+         from gestion.cash_entries where id = $1`,
+      [open.entry],
+    );
     // the deduction of an overdue invoice is not in the balance
     await monthlyInvoice(testDb, m, { total: 10_000, dueOn: "2026-12-01" });
 

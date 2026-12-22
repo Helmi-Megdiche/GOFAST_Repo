@@ -68,7 +68,8 @@ test("T28 R707 FIN-08: the accountant prepares, the statement adds up with a ded
   const csv = await readFile(await download.path(), "utf8");
   expect(csv).toContain("FG-7K4M-2QXP");
   expect(csv).toContain("FAC-2026-0000007,");
-  expect(csv).toMatch(/"1\s152,501"/);
+  expect(csv).toContain('"1152,501"');
+  expect(csv).toContain("Commerçant,Boutique Yasmine");
 
   const date = page.getByLabel("Date du virement");
   await expect(date).toHaveValue(todayTunis());
@@ -112,6 +113,64 @@ test("R202 FIN-08: a lost answer is retried with the same key, a failure does no
   }
   expect(keys(NOUR)).toHaveLength(1);
   expect(api.state.payouts).toHaveLength(4);
+});
+
+test("FIN-08: Escape pressed twice while it runs does not lose the result, and the button still works", async ({
+  page,
+}) => {
+  const api = merchantApi();
+  let release = () => {};
+  const held = new Promise<void>((done) => (release = done));
+  await signIn(page, api, "accountant");
+  api.state.fault.set(RIM, "down");
+  await page.route("**/v1/cod-payouts", async (route) => {
+    if (route.request().method() === "POST") await held;
+    await route.fallback();
+  });
+  await page.goto("/fr/reversements");
+  await open(page).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Préparer", exact: true }).click();
+  await expect(dialog).toContainText("Préparation");
+  for (let i = 0; i < 3; i += 1) await page.keyboard.press("Escape");
+  await expect(dialog).toContainText("Préparation");
+  release();
+  await expect(dialog).toContainText("En échec : 1");
+  await expect(dialog.getByRole("button", { name: "Réessayer les échecs" })).toBeVisible();
+  await dialog.getByRole("button", { name: "Fermer" }).click();
+  await expect(dialog).toBeHidden();
+  await open(page).click();
+  await expect(dialog.getByRole("listitem")).toHaveCount(1);
+});
+
+test("R707 FIN-08: two parcels of one order are told apart; a transfer recorded by someone else is read again", async ({
+  page,
+}) => {
+  const api = merchantApi();
+  const payout = api.state.payouts[0]!;
+  Object.assign(payout, {
+    status: "prepared",
+    transferred_on: null,
+    transfer_reference: null,
+    parcel_count: 2,
+    collected_millimes: 540_000,
+    net_millimes: 540_000,
+    lines: [payout.lines[0]!, { ...payout.lines[0]!, parcel_id: "ee-old-2", barcode: "B1" }],
+  });
+  await signIn(page, api, "accountant");
+  await page.goto(`/fr/reversements/${payout.id}`);
+  await expect(page.getByText("B0", { exact: true })).toBeVisible();
+  await expect(page.getByText("B1", { exact: true })).toBeVisible();
+  await page.getByLabel("Référence du virement").fill("VIR-2");
+  Object.assign(payout, {
+    status: "transferred",
+    transferred_on: todayTunis(),
+    transfer_reference: "VIR-1",
+  });
+  await page.getByRole("button", { name: "Enregistrer le virement" }).click();
+  await expect(page.getByText("Ce reversement n'est plus à virer.")).toBeVisible();
+  await expect(page.getByText("Viré, VIR-1")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Enregistrer le virement" })).toHaveCount(0);
 });
 
 test("FIN-08: prepared by someone else is skipped, not an error; a 401 stops the loop", async ({
@@ -234,7 +293,7 @@ test("S3 DR30 an Arabic calendar date reads in Arabic order, not forced left to 
 }) => {
   await signIn(page, merchantApi(), "accountant");
   await page.goto(`/ar/reversements/${OLD_PAYOUT}`);
-  const due = page.locator("main table").first().locator("tbody td").nth(1);
+  const due = page.locator("main table").first().locator("tbody td").nth(2);
   await expect(due).toContainText("ديسمبر");
   await expect(page.locator('main [dir="ltr"]').filter({ hasText: "ديسمبر" })).toHaveCount(0);
 });

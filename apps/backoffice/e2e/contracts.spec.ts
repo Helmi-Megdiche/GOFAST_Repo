@@ -73,7 +73,7 @@ test("T36 R104 DR15 DR16: admin prepares a draft, operations approves it and the
   for (const company of ["Maison Rim", "Boutique Yasmine"]) {
     await ops.getByRole("button", { name: `Valider le contrat de ${company}` }).click();
     const confirm = ops.getByRole("dialog", { name: "Valider le contrat" });
-    await expect(confirm).toContainText(`${company} pourra commander en compte`);
+    await expect(confirm).toContainText(`${company} pourra payer ses commandes en compte`);
     await expect(confirm).toContainText("Son contrat en vigueur, s'il y en a un, prend fin.");
     await confirm.getByRole("button", { name: "Valider le contrat" }).click();
     await expect(confirm).toBeHidden();

@@ -3172,7 +3172,7 @@
         "action": "Valider",
         "actionOf": "Valider le contrat de {company}",
         "title": "Valider le contrat",
-        "text": "Après validation, <company></company> pourra commander en compte. Son contrat en vigueur, s'il y en a un, prend fin.",
+        "text": "Après validation, <company></company> pourra payer ses commandes en compte, dans la limite du plafond et sans facture en retard. Son contrat en vigueur, s'il y en a un, prend fin.",
         "offsetsYes": "Oui",
         "offsetsNo": "Non",
         "offsets": "Déduire les factures en retard",
@@ -3315,7 +3315,8 @@
           "fee": "Frais",
           "invoice": "Facture",
           "due": "Échéance",
-          "amount": "Montant déduit"
+          "amount": "Montant déduit",
+          "barcode": "Code-barres du colis"
         },
         "total": "Total",
         "mismatch": "Les totaux des lignes ne correspondent pas aux montants du reversement. Ne virez pas et signalez-le.",
@@ -3330,7 +3331,8 @@
           "submit": "Enregistrer le virement",
           "sending": "Enregistrement…",
           "done": "Virement enregistré."
-        }
+        },
+        "payoutDate": "Mardi du reversement"
       }
     }
   },
