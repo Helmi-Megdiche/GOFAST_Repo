@@ -100,7 +100,7 @@ export function render(model: LabelsModel): Promise<Buffer> {
     if (label.address) y = capped({ text: label.address }, y, 3, { size: 14 });
     if (label.landmark)
       y = capped({ text: label.landmark }, y + 2, 2, { size: 12, color: PRINT_COLORS.muted });
-    if (label.city) capped({ text: label.city }, y + 4, 1, { size: 16, bold: true });
+    if (label.city) capped({ text: label.city }, y + 7, 1, { size: 16, bold: true });
 
     barcode(label.barcode);
   };
