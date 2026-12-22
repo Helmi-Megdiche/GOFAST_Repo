@@ -57,7 +57,8 @@
   },
   "CMD-03": {
    "state": "done",
-   "name": "Order without an account (light account)"
+   "name": "Order without an account (light account)",
+   "note": "Web orders as a guest with a phone code on the API (GH-435)"
   },
   "CMD-04": {
    "state": "done",

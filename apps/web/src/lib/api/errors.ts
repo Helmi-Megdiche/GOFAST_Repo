@@ -45,7 +45,8 @@ export type OrderFailure =
         | "returnFeeDue"
         | "slotPast"
         | "orderInvalid"
-        | "accountNotAllowed";
+        | "accountNotAllowed"
+        | "accountExists";
     }
   | { kind: "signIn" }
   | { kind: "tooManyAttempts" }
@@ -108,6 +109,10 @@ export function mapOrderFailure(status: number, value: unknown): OrderFailure {
       // The server no longer takes this proof (used, expired or for another phone): a new code.
       if (field.name === "phone_check_id" && field.reason === "invalid") {
         return refused("phoneNotVerified");
+      }
+      // CMD-03: only of the sender's phone.
+      if (field.name === "sender.phone" && field.reason === "accountExists") {
+        return refused("accountExists");
       }
       const mapped = RULE_REASONS[field.reason];
       if (mapped) return refused(mapped);

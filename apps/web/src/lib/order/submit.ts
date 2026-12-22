@@ -1,11 +1,13 @@
 import { usesApi } from "../api/domains";
 import { consumeVerification } from "../data/otp";
+import { hasSessionCopy } from "../data/session";
 import { AuthRequiredError, NetworkError, ServerError } from "../api/errors";
-import { ordersPort, pricingPort } from "../data/index";
+import { ordersPort, pricingPort, sharedAuthPort } from "../data/index";
 import type { OrderError } from "../data/orders";
 import { now } from "./clock";
 import { clearDraft, isDraftLocked, loadDraft, saveDraft, type OrderDraft } from "./draft";
 import { forgetPhoneProof } from "./phone-proof";
+import { rememberPlaced } from "./placed-here";
 import { quoteDesk } from "./quotes";
 import { buildOrderRequest, fingerprint } from "./request";
 
@@ -41,6 +43,19 @@ function unknownOutcome(attempt: OrderDraft): SubmitResult {
     saveDraft({ ...attempt, pendingSubmit: { ...attempt.pendingSubmit, cause: "server" } });
   }
   return { status: "lost", cause: "server" };
+}
+
+/**
+ * CMD-03 (api): the 201 of a guest sets the cookie of the light account; it is read here so W16
+ * shows the order. A replay sets none (R202). The order exists: nothing here may hide it.
+ */
+async function openGuestSession(code: string): Promise<void> {
+  try {
+    await sharedAuthPort().refreshSession();
+  } catch {
+    // Read again by the next page.
+  }
+  if (!hasSessionCopy()) rememberPlaced(code);
 }
 
 /**
@@ -110,6 +125,7 @@ export async function submitOrder(draft: OrderDraft): Promise<SubmitResult> {
     consumeVerification({ channel: "sms", value: request.sender.phone });
     forgetPhoneProof();
     clearDraft();
+    if (port.kind === "api" && !hasSessionCopy()) await openGuestSession(result.code);
     return { status: "created", code: result.code };
   }
 

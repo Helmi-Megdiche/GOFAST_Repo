@@ -40,7 +40,7 @@ import {
  *
  * Limits of the API (auth.service.ts LIMITS): sign-up 5 per IP per hour, sign-in 5 per phone per 15 minutes, codes
  * 10 per IP per 15 minutes. The whole run uses 1 sign-up, 1 sign-in on the seed phone, 1 failed sign-in on the
- * closed account's phone, 1 code; the seed adds 1 sign-up attempt and 1 code.
+ * closed account's phone, 2 codes (SMK-01, SMK-10); the seed adds 1 sign-up attempt and 1 code.
  */
 
 type Me = { name: string; phone: string; phone_verified: boolean };
@@ -119,6 +119,61 @@ async function reactAttached(control: Locator) {
       control.evaluate((el) => Object.keys(el).some((key) => key.startsWith("__reactProps"))),
     )
     .toBe(true);
+}
+
+/** The home form: street and délégation per side, each zone checked by the API. */
+async function fillZones(page: Page) {
+  await page.goto("/fr");
+  const departure = page.getByRole("group", { name: fr.home.hero.departure });
+  const arrival = page.getByRole("group", { name: fr.home.hero.arrival });
+  // The délégations come from the API's catalog: the option is there once the page has read it.
+  await expect(departure.getByRole("option", { name: FROM_ZONE })).toBeAttached();
+
+  for (const [group, street, zone] of [
+    [departure, "12 rue des Orangers", FROM_ZONE],
+    [arrival, "5 avenue de la Liberté", TO_ZONE],
+  ] as const) {
+    await group.getByRole("textbox").fill(street);
+    const checked = page.waitForResponse(answered("POST", "/v1/zone-checks"));
+    await group.getByRole("combobox").selectOption({ label: zone });
+    const check = await checked;
+    expect(check.status(), `zone check of ${zone}`).toBe(200);
+    expect(((await check.json()) as { status: string }).status).toBe("in_zone");
+    await expect(group.getByText(fr.order.address.inZone)).toBeVisible();
+  }
+  await page.getByRole("button", { name: fr.home.hero.cta }).click();
+}
+
+/** W11, W12 and W13 filled; the Continue of W13 is left to the test. */
+async function fillOrder(page: Page, senderPhone: string) {
+  // W11, W12, W13: the délégations came from the home form; the rest is typed.
+  await expect(page).toHaveURL(/\/fr\/commander\/expediteur$/);
+  await expect(page.getByRole("status").filter({ hasText: fr.order.address.inZone })).toBeVisible();
+  await page.getByRole("textbox", { name: fr.order.sender.name, exact: true }).fill("Yasmine K.");
+  await page
+    .getByRole("textbox", { name: fr.order.sender.phone, exact: true })
+    .fill(typed(senderPhone));
+  // The last window offered: tomorrow's, whatever the hour of the run.
+  const slot = page.getByLabel(fr.order.sender.slot);
+  await expect(slot.locator("option").nth(1)).toBeAttached();
+  const slots = await slot.locator("option").count();
+  await slot.selectOption({ index: slots - 1 });
+  await page.getByRole("button", { name: fr.cmd.continue }).click();
+
+  await expect(page).toHaveURL(/\/commander\/destinataire$/);
+  await expect(page.getByRole("status").filter({ hasText: fr.order.address.inZone })).toBeVisible();
+  await page.getByRole("textbox", { name: fr.order.recipient.name, exact: true }).fill("Amel B.");
+  await page
+    .getByRole("textbox", { name: fr.order.recipient.phone, exact: true })
+    .fill("+216 21 000 091");
+  await page.getByRole("button", { name: fr.cmd.continue }).click();
+
+  await expect(page).toHaveURL(/\/commander\/colis$/);
+  await page.getByRole("radio", { name: new RegExp(fr.order.parcel.types.small.name) }).check();
+  await page.getByRole("textbox", { name: fr.order.parcel.weight, exact: true }).fill("2");
+  await page
+    .getByRole("textbox", { name: fr.order.parcel.content, exact: true })
+    .fill("Documents de test");
 }
 
 // ── SMK-01 ─────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -202,59 +257,9 @@ test.describe("the order of the seed account: quote, order, tracking, cancel", (
   });
 
   test("SMK-03 T01 R201 R205 RV-28: two délégations, and the price on screen is the quote the API sent", async () => {
-    await page.goto("/fr");
-    const departure = page.getByRole("group", { name: fr.home.hero.departure });
-    const arrival = page.getByRole("group", { name: fr.home.hero.arrival });
-    // The délégations come from the API's catalog: the option is there once the page has read it.
-    await expect(departure.getByRole("option", { name: FROM_ZONE })).toBeAttached();
-
-    for (const [group, street, zone] of [
-      [departure, "12 rue des Orangers", FROM_ZONE],
-      [arrival, "5 avenue de la Liberté", TO_ZONE],
-    ] as const) {
-      await group.getByRole("textbox").fill(street);
-      const checked = page.waitForResponse(answered("POST", "/v1/zone-checks"));
-      await group.getByRole("combobox").selectOption({ label: zone });
-      const check = await checked;
-      expect(check.status(), `zone check of ${zone}`).toBe(200);
-      expect(((await check.json()) as { status: string }).status).toBe("in_zone");
-      await expect(group.getByText(fr.order.address.inZone)).toBeVisible();
-    }
-    await page.getByRole("button", { name: fr.home.hero.cta }).click();
-
-    // W11, W12, W13: the délégations came from the home form; the rest is typed. The sender's phone is the account's
-    // own (verified), so the order will not ask for a code.
-    await expect(page).toHaveURL(/\/fr\/commander\/expediteur$/);
-    await expect(
-      page.getByRole("status").filter({ hasText: fr.order.address.inZone }),
-    ).toBeVisible();
-    await page.getByRole("textbox", { name: fr.order.sender.name, exact: true }).fill("Yasmine K.");
-    await page
-      .getByRole("textbox", { name: fr.order.sender.phone, exact: true })
-      .fill(typed(seedPhone));
-    // The last window offered: tomorrow's, whatever the hour of the run.
-    const slot = page.getByLabel(fr.order.sender.slot);
-    await expect(slot.locator("option").nth(1)).toBeAttached();
-    const slots = await slot.locator("option").count();
-    await slot.selectOption({ index: slots - 1 });
-    await page.getByRole("button", { name: fr.cmd.continue }).click();
-
-    await expect(page).toHaveURL(/\/commander\/destinataire$/);
-    await expect(
-      page.getByRole("status").filter({ hasText: fr.order.address.inZone }),
-    ).toBeVisible();
-    await page.getByRole("textbox", { name: fr.order.recipient.name, exact: true }).fill("Amel B.");
-    await page
-      .getByRole("textbox", { name: fr.order.recipient.phone, exact: true })
-      .fill("+216 21 000 091");
-    await page.getByRole("button", { name: fr.cmd.continue }).click();
-
-    await expect(page).toHaveURL(/\/commander\/colis$/);
-    await page.getByRole("radio", { name: new RegExp(fr.order.parcel.types.small.name) }).check();
-    await page.getByRole("textbox", { name: fr.order.parcel.weight, exact: true }).fill("2");
-    await page
-      .getByRole("textbox", { name: fr.order.parcel.content, exact: true })
-      .fill("Documents de test");
+    await fillZones(page);
+    // The sender's phone is the account's own (verified), so the order will not ask for a code.
+    await fillOrder(page, seedPhone);
     // Both offers are priced when the service step opens: listen before the click that opens it.
     const expressAnswer = page.waitForResponse(quoteFor("express"));
     const standardAnswer = page.waitForResponse(quoteFor("standard"));
@@ -556,4 +561,48 @@ test("SMK-08 T37 R105: close the account made in SMK-01, then sign-in with it fa
   await expect(page.getByText(fr.auth.signIn.invalid)).toBeVisible();
   await expect(page).toHaveURL(/\/fr\/connexion$/);
   expect((await page.request.get("/v1/me")).status(), "no session").toBe(401);
+});
+
+// ── SMK-10 ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+/** A phone no other test uses: not the seed's (90), the recipient's (91) nor SMK-01's (10 to 89). */
+const GUEST_PHONE = "+21621000092";
+
+test("SMK-10 CMD-03 R102: a guest orders with a phone code", async ({ page }) => {
+  await fillZones(page);
+  await fillOrder(page, GUEST_PHONE);
+  await page.getByRole("button", { name: fr.cmd.continue }).click();
+  await expect(page).toHaveURL(/\/commander\/service$/);
+  await page.getByRole("radio", { name: /Standard/ }).click();
+  await expect(page.getByRole("radio", { name: /Standard/ })).toBeChecked();
+  await page.getByRole("button", { name: fr.order.service.submit }).click();
+  await expect(page).toHaveURL(/\/commander\/verification$/);
+  const cash = page.getByRole("radio", {
+    name: new RegExp(fr.order.review.payments.cashPickup.title),
+  });
+  await cash.click();
+  await expect(cash).toBeChecked();
+  await page.getByRole("checkbox", { name: /CGV/ }).check();
+
+  expect((await page.request.get("/v1/me")).status(), "no session before the order").toBe(401);
+  const sent = page.waitForResponse(answered("POST", "/v1/phone-checks"));
+  await page.getByRole("button", { name: fr.order.review.submit }).click();
+  expect((await sent).status(), "the API accepts the code request").toBe(202);
+  await expect(page).toHaveURL(/\/commander\/code$/);
+
+  const code = await smsCode(GUEST_PHONE, "order");
+  const box = page.getByLabel(new RegExp(fr.auth.code.label.replace("{length}", "\\d+")));
+  await reactAttached(box);
+  await box.fill(code);
+  const verified = page.waitForResponse(answered("POST", "/v1/phone-checks/verify"));
+  const created = page.waitForResponse(answered("POST", "/v1/orders"));
+  await page.getByRole("button", { name: fr.auth.code.verify, exact: true }).click();
+  expect((await verified).status(), "the API accepts the code").toBe(200);
+  const response = await created;
+  expect(response.status(), "the API creates the order").toBe(201);
+  const order = (await response.json()) as Order;
+
+  await expect(page).toHaveURL(/\/fr\/commander\/confirmation\?n=FG-/);
+  await expect(main(page).getByText(order.tracking_number, { exact: true })).toBeVisible();
+  // The session of the 201 (the light account).
+  expect(await me(page)).toMatchObject({ phone: GUEST_PHONE, phone_verified: true });
 });

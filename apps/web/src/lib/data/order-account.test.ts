@@ -5,7 +5,7 @@ import { useMemoryStorage } from "../storage";
 import { findById, sessionFor } from "./accounts";
 import { orderAccountPort } from "./index";
 import { createMockOrderAccount } from "./mock-adapters";
-import { setSession } from "./session";
+import { hasSessionCopy, setSession } from "./session";
 
 // GH-125: the three account reads of the order flow, behind a port selected by `auth`.
 
@@ -82,9 +82,16 @@ describe("api order account: phoneState", () => {
     await expect(port.phoneState(draftPhone)).resolves.toBe("needsCode");
   });
 
-  it("401 is signed out", async () => {
+  it("CMD-03: 401 with no session copy is a guest, who needs a code", async () => {
+    const { port } = setup(() => json(401, { error: { code: "AUTH_REQUIRED" } }));
+    await expect(port.phoneState(PHONE)).resolves.toBe("needsCode");
+  });
+
+  it("GH-143: 401 ending a session is signed out, though the 401 drops the copy", async () => {
+    seedMockSession("acc-customer");
     const { port } = setup(() => json(401, { error: { code: "AUTH_REQUIRED" } }));
     await expect(port.phoneState(PHONE)).resolves.toBe("signedOut");
+    expect(hasSessionCopy()).toBe(false);
   });
 
   it.each([403, 429, 500, 503])("%i is unavailable, not an answer", async (status) => {

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Alert, Button, Card, Checkbox, KeyValue, RadioCard } from "@fastgo/ui";
+import { AccountExists } from "@/components/auth/code-verification";
 import { Money } from "@/components/money";
 import { Link, useRouter } from "@/i18n/navigation";
 import { signInUrl } from "@/lib/api/unauthorized";
@@ -626,9 +627,16 @@ function Review({
           })}
         />
 
-        {problem?.kind === "error" ? (
+        {problem?.kind !== "error" ? null : problem.code === "accountExists" ? (
+          // CMD-03: the same card as on the code step.
+          <div role="alert">
+            <AccountExists
+              signInHref={`/${locale}/connexion?next=${encodeURIComponent(STEP_PATHS.review)}`}
+            />
+          </div>
+        ) : (
           <Alert tone="error">{t(`errors.${problem.code}` as "errors.network")}</Alert>
-        ) : null}
+        )}
 
         {problem?.kind === "unavailable" ? (
           <Alert tone="error">{authNotices("unavailable")}</Alert>

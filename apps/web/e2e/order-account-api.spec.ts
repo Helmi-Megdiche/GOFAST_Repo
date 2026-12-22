@@ -105,6 +105,8 @@ async function fakeApi(page: Page, opts: { account?: string | null; me?: Partial
     meGate: null as Promise<void> | null,
     /** The account that POST /v1/sessions signs in. */
     signsIn: me() as Me,
+    /** Whether the 201 of a guest order opens a session (false: a replay, R202). */
+    guestSession: true,
     orders: [] as Reply[],
     /** When set, every read of the placed order answers it. A 401 also ends the session. */
     readStatus: null as number | null,
@@ -188,6 +190,8 @@ async function fakeApi(page: Page, opts: { account?: string | null; me?: Partial
         status: 201,
         body: orderFor(JSON.parse(raw!) as OrderCreate, { id: ORDER_ID, tracking_number: NUMBER }),
       };
+      // CMD-03: the 201 of a guest sets the session cookie of the light account. A replay sets none (R202).
+      if (reply.status === 201 && !state.me && state.guestSession) state.me = state.signsIn;
       if (reply.status === 401) state.me = null;
     } else if (
       key === "GET /v1/orders" ||
@@ -314,25 +318,31 @@ test("a phone the mock calls verified still needs a code (RV-28, RV-30)", async 
   expect(api.calls("POST /v1/orders")).toHaveLength(0);
 });
 
-test("a guest goes to sign-in before the code step: no SMS, the draft is kept", async ({
+test("CMD-03 R102: a guest verifies the phone by code, the order is placed and the light account is signed in", async ({
   page,
 }) => {
   const api = await fakeApi(page, { account: null });
   await review(page);
   await validate(page).click();
-  await expect(page).toHaveURL(/\/fr\/connexion\?next=%2Fcommander%2Fverification$/);
-  expect(api.calls("POST /v1/phone-checks")).toHaveLength(0);
-  expect(api.calls("POST /v1/orders")).toHaveLength(0);
-  const draft = await page.evaluate(() => localStorage.getItem("fg.order.draft.v1"));
-  expect(draft).toContain("Yasmine K.");
+  await enterCode(page);
+  await created(page, api);
+  expect(api.calls("POST /v1/phone-checks").map((c) => c.body)).toEqual([
+    { phone: "+21620000000", purpose: "order" },
+  ]);
+  expect(api.calls("POST /v1/orders").map((c) => c.body?.phone_check_id)).toEqual([CHECK_IDS[0]]);
+  // The session of the 201 is used: W16 reads the order, no sign-in.
+  await expect(page.locator("main").getByText(API_RECIPIENT)).toBeVisible();
+  await expect(page).toHaveURL(/\/commander\/confirmation\?n=FG-/);
 });
 
-test("a guest who opens the code step directly goes to sign-in: no SMS", async ({ page }) => {
+test("CMD-03: a guest who opens the code step directly gets the code, not the sign-in page", async ({
+  page,
+}) => {
   const api = await fakeApi(page, { account: null });
   await review(page);
   await page.goto("/fr/commander/code");
-  await expect(page).toHaveURL(/\/fr\/connexion\?next=/);
-  expect(api.calls("POST /v1/phone-checks")).toHaveLength(0);
+  await enterCode(page);
+  await created(page, api);
 });
 
 test("GET /v1/me fails: a notice, and nothing is sent", async ({ page }) => {
@@ -374,14 +384,96 @@ test("the SMS note shows for a phone to verify, not for the account's own", asyn
   await expect(page.locator("main p").filter({ hasText: NOTE })).toHaveCount(0);
 });
 
-test("a guest sees no SMS note: the next click sends no SMS", async ({ page }) => {
+test("CMD-03: a guest sees the SMS note: the next click sends a code", async ({ page }) => {
   await fakeApi(page, { account: null });
-  const answered = page.waitForResponse((r) => new URL(r.url()).pathname === "/v1/me");
   await review(page);
-  await (await answered).finished();
-  // Time for the answer to reach the screen: an absent note has nothing to wait for.
+  await expect(page.locator("main p").filter({ hasText: NOTE })).toBeVisible();
+});
+
+test("GH-143: a session ended since the page opened goes to sign-in, not to a code", async ({
+  page,
+}) => {
+  const api = await fakeApi(page, { me: { phone: "+21655123456" } });
+  await review(page);
+  await expect(page.locator("main p").filter({ hasText: NOTE })).toBeVisible();
+  api.state.me = null;
+  await validate(page).click();
+  await expect(page).toHaveURL(BACK_TO_REVIEW);
+  expect(api.calls("POST /v1/phone-checks")).toHaveLength(0);
+  expect(api.calls("POST /v1/orders")).toHaveLength(0);
+});
+
+const HAS_ACCOUNT: Reply = {
+  status: 422,
+  body: apiError(422, [{ name: "sender.phone", reason: "accountExists" }]),
+};
+const EXISTS = "Ce numéro a déjà un compte.";
+const GUEST_TEXT = "Votre commande est liée au téléphone de l'expéditeur.";
+
+test("CMD-03 R101: a guest whose phone has an account signs in, and the order goes through without a new code", async ({
+  page,
+}) => {
+  const api = await fakeApi(page, { account: null });
+  api.state.orders.push(HAS_ACCOUNT);
+  await review(page);
+  await validate(page).click();
+  await enterCode(page);
+  await expect(card(page).getByRole("heading", { name: EXISTS })).toBeVisible();
+  // Time for a wrong redirect to happen.
   await page.waitForTimeout(300);
-  await expect(page.locator("main p").filter({ hasText: NOTE })).toHaveCount(0);
+  await expect(page).toHaveURL(/\/fr\/commander\/code$/);
+  expect(await storedDraft(page)).toContain("Amel B.");
+  await card(page).getByRole("link", { name: "Se connecter" }).click();
+  await expect(page).toHaveURL(BACK_TO_REVIEW);
+  await signIn(page);
+  await expect(page).toHaveURL(/\/fr\/commander\/verification$/);
+  await validate(page).click();
+  await created(page, api);
+  expect(api.calls("POST /v1/phone-checks")).toHaveLength(1);
+  expect(api.calls("POST /v1/orders")[1]!.body).not.toHaveProperty("phone_check_id");
+});
+
+test("CMD-03: a retry refused for an existing account says so on the review", async ({ page }) => {
+  const api = await fakeApi(page, { account: null });
+  api.state.orders.push({ status: 500, body: apiError(500) }, HAS_ACCOUNT);
+  await review(page);
+  await validate(page).click();
+  await enterCode(page);
+  await page.getByRole("button", { name: RETRY }).click();
+  const alert = card(page).getByRole("alert").filter({ hasText: EXISTS });
+  await expect(alert.getByRole("link", { name: "Se connecter" })).toBeVisible();
+  await expect(page).toHaveURL(/\/fr\/commander\/verification$/);
+});
+
+test("CMD-03 R202: a guest whose 201 is a replay sees the number, without sign-in", async ({
+  page,
+}) => {
+  const api = await fakeApi(page, { account: null });
+  api.state.guestSession = false;
+  api.state.orders.push({ status: 500, body: apiError(500) });
+  await review(page);
+  await validate(page).click();
+  await enterCode(page);
+  await page.getByRole("button", { name: RETRY }).click();
+  await created(page, api);
+  await expect(card(page).getByText(NUMBER)).toBeVisible();
+  await expect(card(page).getByText(GUEST_TEXT)).toBeVisible();
+  await expect(card(page).getByRole("link", { name: "Choisir un mot de passe" })).toHaveAttribute(
+    "href",
+    "/fr/mot-de-passe",
+  );
+  await expect(card(page).getByRole("link", { name: "Nouvelle commande" })).toBeVisible();
+  await page.setViewportSize({ width: 360, height: 900 });
+  expect(await noOverflow(page), "horizontal overflow in px").toBeLessThanOrEqual(0);
+  expect(await axe(page)).toEqual([]);
+  // A reload of this tab keeps it; no order is read without a session.
+  await page.reload();
+  await expect(card(page).getByText(GUEST_TEXT)).toBeVisible();
+  expect(orderReads(api)).toEqual([]);
+  await expect(page).toHaveURL(/\/fr\/commander\/confirmation\?n=FG-/);
+  // Any other number is not this tab's: sign-in.
+  await page.goto("/fr/commander/confirmation?n=FG-5A1C-0008");
+  await expect(page).toHaveURL(/\/fr\/connexion\?next=/);
 });
 
 test("GET /v1/me fails on the code step: the review says why", async ({ page }) => {

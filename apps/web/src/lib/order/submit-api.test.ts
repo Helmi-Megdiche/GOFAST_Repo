@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { hasSessionCopy } from "../data/session";
 import { useMemoryStorage } from "../storage";
 import { setClock } from "./clock";
 import { clearDraft, editDraft, loadDraft, saveDraft, type OrderDraft } from "./draft";
+import { placedHere } from "./placed-here";
 import { isQuoteValid, withNewQuote } from "./steps";
 import { resolveLostSubmit, submitOrder } from "./submit";
 import { apiReadyDraft } from "./test-draft";
@@ -19,6 +21,11 @@ const json = (status: number, data: unknown) =>
 
 beforeEach(() => {
   useMemoryStorage();
+  const tab = new Map<string, string>();
+  vi.stubGlobal("sessionStorage", {
+    getItem: (key: string) => tab.get(key) ?? null,
+    setItem: (key: string, value: string) => void tab.set(key, value),
+  });
   clock = T0;
   setClock(() => clock);
   calls = [];
@@ -267,5 +274,51 @@ describe("a new key only with proof that no order exists (api)", () => {
     expect((await submitOrder(draft)).status).toBe("refused");
     const resolved = await resolveLostSubmit(draft);
     expect("draft" in resolved && resolved.draft.idempotencyKey).not.toBe(draft.idempotencyKey);
+  });
+});
+
+describe("submitOrder of a guest (CMD-03)", () => {
+  const PHONE_ME = {
+    account_id: "0b6f7f0e-1111-4222-8333-444455556666",
+    user_id: "0b6f7f0e-1111-4222-8333-444455556666",
+    kind: "customer",
+    role: null,
+    contract: null,
+    name: "Nour Test",
+    phone: "+21620000000",
+    phone_verified: true,
+  };
+  const CODE = "FG-5A1C-0001";
+
+  /** POST /v1/orders answers 201, then GET /v1/me answers `read`. */
+  const guest = (read: () => Response | Promise<Response>) => {
+    const answers = [() => json(201, { tracking_number: CODE }), read];
+    answer = () => answers.shift()!();
+    return submitOrder(saved());
+  };
+
+  it("reads the session the 201 opened: nothing to remember", async () => {
+    expect(await guest(() => json(200, PHONE_ME))).toEqual({ status: "created", code: CODE });
+    expect(calls).toHaveLength(2);
+    expect(hasSessionCopy()).toBe(true);
+    expect(placedHere(CODE)).toBe(false);
+  });
+
+  it("R202: a replay sets no session, so this tab remembers the number", async () => {
+    const result = await guest(() => json(401, { error: { code: "AUTH_REQUIRED" } }));
+    expect(result).toEqual({ status: "created", code: CODE });
+    expect(hasSessionCopy()).toBe(false);
+    expect(placedHere(CODE)).toBe(true);
+    expect(placedHere("FG-5A1C-0002")).toBe(false);
+  });
+
+  it.each([
+    ["a cut", cut],
+    ["a 500", () => json(500, {})],
+    ["an unreadable answer", () => new Response("<html>", { status: 200 })],
+  ])("%s on the session read still says created", async (_label, read) => {
+    expect(await guest(read)).toEqual({ status: "created", code: CODE });
+    expect(loadDraft()).toBeNull();
+    expect(placedHere(CODE)).toBe(true);
   });
 });

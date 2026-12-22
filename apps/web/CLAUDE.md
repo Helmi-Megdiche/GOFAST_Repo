@@ -221,9 +221,10 @@ draft, `?next=`, and every code case. Tests use `page.clock` and the fixture cod
 
 ### The order flow under `auth` (GH-125)
 
-- `orderAccountPort()` answers from `GET /v1/me`, asked again when the review or code step opens and at the click. No code only when `phone_verified` is true and `me.phone` equals the sender phone in full. A failed call sends nothing, and the review says so, also when the code step could not read the account. The SMS note shows only when the account answers that a code is needed.
+- `orderAccountPort()` answers from `GET /v1/me`, asked again when the review or code step opens and at the click. No code only when `phone_verified` is true and `me.phone` equals the sender phone in full. A failed call sends nothing, and the review says so, also when the code step could not read the account. The SMS note shows only when a code is needed (a guest included).
 - Otherwise the code step uses `/v1/phone-checks` (purpose `order`) and `createOrder` carries `phone_check_id`. The id is held in memory (`lib/order/phone-proof.ts`): a reload before sending asks a new code. A refusal keeps it unless the API refuses the proof itself (RV-31). Its only stored copy is inside the pending request body of the draft, and leaves with it, also on sign-out and account change. A locked draft (GH-143) keeps that body; without a pending request, a new code is asked after signing in again.
-- Gap against CMD-03: the API creates no light account, so a guest signs in before the code step (no SMS, draft kept, `next` back to the order).
+- CMD-03: a guest (401 and no session copy) gets the code; a 401 that ends a session still goes to sign-in (GH-143). `createOrder` with `phone_check_id` makes the light account and its 201 sets the cookie, read at once (`refreshSession`). 422 `accountExists` on `sender.phone` shows the sign-in card on the code step and on the review; the draft is kept.
+- A replayed 201 sets no cookie (R202), and the read can fail: the tab remembers the number (`lib/order/placed-here.ts`) and W16 shows it without reading the order, with a link to choose a password.
 - Gap against R605: no API route gives the unpaid return balance, so the web shows no line and blocks nothing.
 
 ### C01 on the API (GH-149)
@@ -247,7 +248,7 @@ Rule: `ProfilePort` has capability flags. A screen with no API route is hidden o
 | C04, C05 invoices | hidden | finance routes (Ala) |
 | P06 pickup points, P07 team (`merchantPort()`) | on the API (`/v1/me/pickup-points`, `/v1/me/team`; `cache: "no-store"`, no mock rows). Only an `admin` (`Me.role`) sees write buttons; the API checks again. Gaps against the mockups: no collection hours, "Par défaut" or "Dernière activité" (not in the data model) | none |
 | C01 home (`homePort()`) | on the API (see "C01 on the API") | an amount-to-settle route; an ETA from the API |
-| Order flow account reads (`orderAccountPort()`, under `auth`) | on the API (see "The order flow under `auth`") | a light-account route (CMD-03) and a return-balance route (R605) |
+| Order flow account reads (`orderAccountPort()`, under `auth`) | on the API (see "The order flow under `auth`") | a return-balance route (R605) |
 | Sign-up "add an e-mail later" link (`code-page.tsx`, to `/compte/email`) | lives under `auth`; the page it opens is hidden under `account` | an e-mail route (#125) |
 
 Notifications: one `PATCH` at a time, built from the latest wanted state (`lib/data/prefs-queue.ts`).

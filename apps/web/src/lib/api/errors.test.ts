@@ -46,6 +46,9 @@ describe("mapOrderFailure: ErrorBody to the existing UI errors", () => {
     [422, "RULE_REFUSED", [{ name: "x", reason: "newReason" }], "orderInvalid"],
     [400, "VALIDATION_FAILED", [{ name: "sender.name", reason: "required" }], "orderInvalid"],
     [403, "ACCESS_DENIED", [], "accountNotAllowed"],
+    // CMD-03: the phone has a full account.
+    [422, "RULE_REFUSED", [{ name: "sender.phone", reason: "accountExists" }], "accountExists"],
+    [422, "RULE_REFUSED", [{ name: "recipient.phone", reason: "accountExists" }], "orderInvalid"],
   ];
   it.each(table)("%i %s %j gives %s", (status, code, fields, expected) => {
     expect(mapOrderFailure(status, body(code, fields))).toEqual({
