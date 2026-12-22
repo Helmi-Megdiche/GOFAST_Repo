@@ -3,6 +3,7 @@ import {
   cascadesOf,
   checkLossValidation,
   checkUnassign,
+  parcelNextStep,
   checkWithdrawProposal,
   checkStaffParcelMove,
   STAFF_PARCEL_MOVES,
@@ -716,10 +717,12 @@ describe("R4 B1 DR08: staff unassign a pickup mission (RV-04)", () => {
       for (const status of STATES)
         for (const order of ORDERS) {
           const got = checkUnassign({ kind, status, endReason: null }, order);
+          // #443: a delivery offer nobody accepted can be taken back too.
           const ok =
-            kind === "pickup" &&
-            ((status === "proposed" && order === "confirmed") ||
-              ((status === "accepted" || status === "arrived") && order === "assigned"));
+            kind === "pickup"
+              ? (status === "proposed" && order === "confirmed") ||
+                ((status === "accepted" || status === "arrived") && order === "assigned")
+              : status === "proposed" && (order === "picked_up" || order === "in_transit");
           expect([kind, status, order, "ok" in got]).toEqual([kind, status, order, ok]);
           if (!ok) expect(got).toMatchObject({ refused: "illegalTransition" });
         }
@@ -761,5 +764,122 @@ describe("R301 R501 R503 assignableLeg: what staff can give a driver now", () =>
       "canceled",
     ] as const)
       expect(assignableLeg(status, [p("at_depot")])).toBeNull();
+  });
+});
+
+describe("BO-08 (BOR6): receive at the depot", () => {
+  it("DR10: receive starts from taken only and ends at at_depot", () => {
+    expect(STAFF_PARCEL_MOVES.receive).toEqual({ from: ["taken"], to: "at_depot" });
+    expect(checkStaffParcelMove("receive", { status: "taken", attempts: 0 })).toEqual(OK);
+    for (const status of [
+      "to_collect",
+      "at_depot",
+      "in_transit",
+      "delivery_failed",
+      "lost",
+    ] as const)
+      expect(checkStaffParcelMove("receive", { status, attempts: 0 })).toMatchObject({
+        refused: "illegalTransition",
+      });
+  });
+});
+
+describe("parcelNextStep (BO-08, R501, R503, T18)", () => {
+  const S = { answerHours: 24, keepHours: 48 };
+  const failedAt = "2027-03-10T09:00:00.000Z";
+  const slotStart = "2027-03-11T07:00:00.000Z";
+  const base = {
+    status: "delivery_failed" as ParcelStatus,
+    attempts: 1,
+    lossOpen: false,
+    failedAt: failedAt as string | null,
+    slotStart: null as string | null,
+    orderStatus: "in_transit" as OrderStatus,
+  };
+  const step = (over: Partial<typeof base>) => parcelNextStep({ ...base, ...over }, S);
+  const day1 = "2027-03-11T09:00:00.000Z";
+  const day2 = "2027-03-12T09:00:00.000Z";
+
+  it("an open loss declaration comes first, with no deadline", () => {
+    for (const status of ["delivery_failed", "returning", "at_depot", "taken"] as const)
+      expect(step({ status, lossOpen: true })).toEqual({
+        action: "validateLoss",
+        deadlineAt: null,
+      });
+  });
+  it("a failure with a try left and no answer waits for the recipient: failure + 24 h", () => {
+    expect(step({})).toEqual({ action: "awaitRecipient", deadlineAt: day1 });
+    expect(step({ failedAt: null })).toEqual({ action: "awaitRecipient", deadlineAt: null });
+  });
+  it("a chosen window is a new attempt, due at its start", () => {
+    expect(step({ slotStart })).toEqual({ action: "newAttempt", deadlineAt: slotStart });
+    expect(step({ slotStart, status: "at_depot" })).toEqual({
+      action: "newAttempt",
+      deadlineAt: slotStart,
+    });
+  });
+  it("at the depot with a try left: failure + 48 h, none when it never failed", () => {
+    expect(step({ status: "at_depot" })).toEqual({ action: "newAttempt", deadlineAt: day2 });
+    expect(step({ status: "at_depot", failedAt: null, attempts: 0 })).toEqual({
+      action: "newAttempt",
+      deadlineAt: null,
+    });
+  });
+  it("R501: no try left proposes the return, failure + 48 h, whatever window was picked", () => {
+    for (const status of ["delivery_failed", "at_depot"] as const)
+      expect(step({ status, attempts: 2, slotStart })).toEqual({
+        action: "decideReturn",
+        deadlineAt: day2,
+      });
+  });
+  it("H4: a parcel at the depot of a final order has no new attempt", () => {
+    for (const orderStatus of FINAL_ORDER_STATES)
+      expect(step({ status: "at_depot", attempts: 0, slotStart, orderStatus })).toEqual({
+        action: "decideReturn",
+        deadlineAt: day2,
+      });
+  });
+  it("returning is handed back; nothing to do for the other states", () => {
+    expect(step({ status: "returning" })).toEqual({ action: "handBack", deadlineAt: null });
+    for (const status of [
+      "to_collect",
+      "taken",
+      "in_transit",
+      "handed_over",
+      "returned",
+      "lost",
+      "canceled",
+    ] as const)
+      expect(step({ status })).toEqual({ action: null, deadlineAt: null });
+  });
+});
+
+describe("checkUnassign of a delivery offer (#443)", () => {
+  const delivery = (status: MissionStatus, endReason: EndReason = null) => ({
+    kind: "delivery" as const,
+    status,
+    endReason,
+  });
+  it("a proposed delivery is withdrawn and the order keeps its state", () => {
+    for (const s of ["picked_up", "in_transit"] as const)
+      expect(checkUnassign(delivery("proposed"), s)).toEqual({
+        ok: true,
+        endReason: "withdrawn",
+        orderFrom: s,
+        orderTo: s,
+      });
+  });
+  it("an accepted or arrived delivery, an ended one and another order state are refused", () => {
+    for (const status of ["accepted", "arrived", "finished", "refused", "expired"] as const)
+      expect(checkUnassign(delivery(status), "in_transit")).toMatchObject({
+        refused: "illegalTransition",
+      });
+    expect(checkUnassign(delivery("proposed", "withdrawn"), "in_transit")).toMatchObject({
+      refused: "illegalTransition",
+    });
+    for (const s of ["confirmed", "assigned", "delivered", "lost", "canceled"] as const)
+      expect(checkUnassign(delivery("proposed"), s)).toMatchObject({
+        refused: "illegalTransition",
+      });
   });
 });

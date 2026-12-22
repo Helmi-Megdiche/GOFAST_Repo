@@ -133,7 +133,13 @@ export const ROWS: Row[] = [
     id: "DR07",
     letters: { Ops: "V", Agt: "V", Log: "V", Adm: "V" },
     // BOR1 (BO-02): the map and the outlines behind it.
-    operations: [read("listDispatchQueue"), read("getDispatchMap"), read("listDispatchZones")],
+    // BOR6 (BO-06, #443): the offers nobody answered.
+    operations: [
+      read("listDispatchQueue"),
+      read("getDispatchMap"),
+      read("listDispatchZones"),
+      read("listDispatchOffers"),
+    ],
   },
   {
     id: "DR08",
@@ -150,7 +156,8 @@ export const ROWS: Row[] = [
     letters: { Ops: "V", Agt: "V", Log: "V", SC: "V", Adm: "V" },
     // GH-230 slice 4 (BO-09): the queue of the undelivered parcels.
     // BOR5 (R505): the failed pickups and the state of their fee.
-    operations: [read("listParcels"), read("listFailedPickups")],
+    // BOR6 (BO-08): one parcel.
+    operations: [read("listParcels"), read("listFailedPickups"), read("getParcel")],
   },
   {
     id: "DR10",
@@ -161,6 +168,9 @@ export const ROWS: Row[] = [
       write("returnParcel"),
       write("handBackParcel"),
       write("decidePickupFee"),
+      // BOR6 (BO-08, R208): the depot and the scale.
+      write("receiveParcel"),
+      write("weighParcel"),
     ],
   },
   {

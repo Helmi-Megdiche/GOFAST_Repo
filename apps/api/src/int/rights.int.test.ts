@@ -1023,8 +1023,18 @@ const ORDER_WRITER: Record<string, Rights> = {
         "position",
         "size",
         "status",
+        "weight_declared_g", // BOR6 R208 (0099): the parcel screen and the scale
+        "weight_measured_g",
       ], // barcode: GH-230 (0049), the parcel queue; position: BO-04 (0059)
-      UPDATE: ["proof_level", "return_fault", "size", "status", "weight_declared_g"], // BO-04 DR06 (0059): core.edit_order; INV4 (0069): hand_back_parcel sets the fault
+      // BOR6 (0099): weight_measured_g, written by weigh_parcel
+      UPDATE: [
+        "proof_level",
+        "return_fault",
+        "size",
+        "status",
+        "weight_declared_g",
+        "weight_measured_g",
+      ], // BO-04 DR06 (0059): core.edit_order; INV4 (0069): hand_back_parcel sets the fault
     },
   },
   // GH-230 (0049): the parcel queue reads the latest failure of a parcel.
@@ -1160,9 +1170,12 @@ const ORDER_WRITER: Record<string, Rights> = {
       // occurred_at: core.history_time (the time of a change is never before the last event); seq and actor_id: order_event_actors (0039, who made each event); to_status: GH-26 (0038_dashboard) for the dashboard
       SELECT: [
         "actor_id",
+        "from_status", // BOR6 (0099): the moves of one parcel
         "id",
         "occurred_at",
         "order_id",
+        "reason_code", // BOR6 (0099)
+        "reason_note", // BOR6 (0099)
         "seq",
         "subject_id", // 0097: since when a parcel waits for its delivery
         "subject_type",

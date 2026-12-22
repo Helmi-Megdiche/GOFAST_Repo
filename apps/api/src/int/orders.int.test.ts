@@ -346,6 +346,7 @@ describe("definer functions", () => {
       "dispatch_counts",
       "dispatch_drivers",
       "dispatch_map", // BOR1 (0081): the live map, owned by fastgo_order_writer
+      "dispatch_offers", // BOR6 (0099)
       "dispatch_queue",
       "dispatch_ranked", // GH-296 (0048): internal, the ranking of the drivers, owned by fastgo_order_writer
       "dispatch_waiting",
@@ -409,9 +410,16 @@ describe("definer functions", () => {
       "orders_return_fee", // INV4 (0069): the trigger function of core.orders (the fee snapshot), nobody calls it
       "orders_travel_fee", // BOR5 (0094): the trigger function of core.orders, nobody calls it
       "parcel_attempts_alert", // R501 (0097): the trigger function
+      // BOR6 (0099): the parcels screen, owned by fastgo_order_writer
+      "parcel_detail",
+      "parcel_facts",
       "parcel_proof",
       "parcel_proof_images", // GH-230 (0050): the proof without a code
       "parcel_queue", // GH-230 (0049): the staff read of GET /v1/parcels, owned by fastgo_order_writer
+      "parcel_search",
+      "parcel_tab",
+      "parcel_tab_counts",
+      "parcel_tab_members",
       "phone_order_customer",
       "photo_file",
       "pickup_arrivals",
@@ -453,6 +461,7 @@ describe("definer functions", () => {
       "set_password",
       "sms_slot_payload", // GH-38 SUI-03 (0057): the sender's SMS, read by the worker
       "sms_tracking_payload",
+      "sms_weight_payload",
       "staff_delivery_code_targets", // #437 (0097): the codes of a delivery assigned by phone
       "staff_invitation_open", // ADM5 (0089): owned by fastgo_staff_auth, called by the app
       "staff_invitation_secret", // ADM5 (0089): owned by fastgo_staff_auth, called by the app
@@ -483,6 +492,7 @@ describe("definer functions", () => {
       "update_ticket_template", // BO-12 (0088)
       "update_zone", // ADM6 (0084)
       "validate_loss",
+      "weigh_parcel",
       "zone_outline", // ADM6 (0084)
       "zone_points", // ADM6 (0084)
       "zone_saved", // ADM6 (0084)
@@ -770,6 +780,16 @@ describe("definer functions", () => {
         "dispatch_queue",
         "dispatch_ranked",
         "parcel_queue", // GH-230 (0049)
+        // BOR6 (0099): the parcels screen
+        "dispatch_offers",
+        "parcel_detail",
+        "parcel_facts",
+        "parcel_search",
+        "parcel_tab",
+        "parcel_tab_counts",
+        "parcel_tab_members",
+        "sms_weight_payload",
+        "weigh_parcel",
         "dispatch_waiting",
         "dispatch_map", // BOR1 (0081)
         "dispatch_zones",
@@ -852,6 +872,9 @@ describe("definer functions", () => {
           "run_offer_timeouts", // GH-296: the worker only
           "run_confirmation_alerts", // BOR4: the worker only
           "move_parcel_apply", // GH-38 SUI-04: internal, called by move_parcel and recipient_return_parcel only
+          "parcel_facts", // 0099: internal
+          "parcel_tab_members", // 0099: internal
+          "sms_weight_payload", // 0099: the worker only
           "close_empty_delivery", // 0097: internal, called by validate_loss and move_parcel_apply only
           "delivery_ready_parcels", // 0097: internal (and the driver writer's definers)
           "recipient_window", // 0097: the same
@@ -873,6 +896,7 @@ describe("definer functions", () => {
         ro: false,
         worker:
           f.proname === "sms_tracking_payload" ||
+          f.proname === "sms_weight_payload" || // BOR6
           f.proname === "email_order_payload" ||
           f.proname === "sms_slot_payload" ||
           f.proname === "purge_recipient_positions" ||

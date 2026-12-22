@@ -37,6 +37,9 @@ const locked = (over: Partial<LockedParcel> = {}): LockedParcel => ({
     { id: "p2", status: "in_transit" },
   ],
   openDeclaration: null,
+  pickupOpen: false,
+  weightDeclaredG: 800,
+  weightMeasuredG: null,
   ...over,
 });
 
@@ -58,6 +61,18 @@ function port(facts: LockedParcel | LockedLoss) {
       if (d.kind === "replay") return d.declaration;
       writes.push(d);
       return decl({ validated_by: "x", validated_at: "2026-12-30T11:00:00.000Z" });
+    },
+    async weighParcel(_actor, id, decide) {
+      const d = decide(facts);
+      if (d.kind === "replay") return d.parcel;
+      writes.push(d);
+      return {
+        id,
+        order_id: "o1",
+        weight_declared_g: 800,
+        weight_measured_g: d.weightG,
+        over_tolerance: d.over,
+      };
     },
     async moveParcel(_actor, id, decide) {
       const d = decide(facts);
@@ -495,6 +510,9 @@ describe("GH-26 R4 B1 DR08: assign and unassign decisions", () => {
       async validateLoss() {
         throw new Error("not under test");
       },
+      async weighParcel() {
+        throw new Error("not under test");
+      },
       async moveParcel() {
         throw new Error("not under test");
       },
@@ -770,6 +788,9 @@ describe("GH-26 B2 R7 DR10: reschedule decisions", () => {
       async validateLoss() {
         throw new Error("not under test");
       },
+      async weighParcel() {
+        throw new Error("not under test");
+      },
       async moveParcel() {
         throw new Error("not under test");
       },
@@ -911,5 +932,73 @@ describe("GH-26 S2: dispatchErrorOf maps the races the locks cannot see to the A
   it("a 23505 on another constraint is not taken for this one", () => {
     const e = dispatchErrorOf({ cause: { code: "23505", constraint: "something_else" } });
     expect(e?.fields).not.toEqual([{ name: "order", reason: "alreadyAssigned" }]);
+  });
+});
+
+describe("BOR6 BO-08 DR10: the depot and the scale", () => {
+  const actor = { userId: "u1", role: "logistics" } as Actor;
+  const run = async (
+    facts: LockedParcel,
+    call: (s: DispatchService) => Promise<unknown>,
+  ): Promise<[unknown, unknown[]]> => {
+    const { service, writes } = port(facts);
+    const got = await call(service).catch((e: ApiError) => [
+      e.code,
+      e.fields?.[0]?.name,
+      e.fields?.[0]?.reason,
+    ]);
+    return [got, writes];
+  };
+  const taken = (over: Partial<LockedParcel> = {}) =>
+    locked({
+      parcelStatus: "taken",
+      orderStatus: "picked_up",
+      parcels: [
+        { id: "p1", status: "taken" },
+        { id: "p2", status: "taken" },
+      ],
+      ...over,
+    });
+
+  it("receive: taken goes to at_depot and the order in_transit; an open pickup and another state are refused", async () => {
+    const [, writes] = await run(taken(), (s) => s.receive(actor, "p1", { from: "taken" }));
+    expect(writes).toEqual([
+      {
+        kind: "move",
+        from: "taken",
+        to: "at_depot",
+        orderFrom: "picked_up",
+        orderTo: "in_transit",
+        reasonNote: null,
+      },
+    ]);
+    expect(
+      await run(taken({ pickupOpen: true }), (s) => s.receive(actor, "p1", { from: "taken" })),
+    ).toEqual([["STATE_CONFLICT", "from", "pickupOpen"], []]);
+    expect(await run(locked(), (s) => s.receive(actor, "p1", { from: "in_transit" }))).toEqual([
+      ["STATE_CONFLICT", "from", "notReceivable"],
+      [],
+    ]);
+  });
+
+  it("weigh: the stored weight replays whatever `from`; else a stale from, then a state or a final order that cannot be weighed", async () => {
+    const weigh = (from: "taken" | "in_transit", weight_g: number) => (s: DispatchService) =>
+      s.weigh(actor, "p1", { from, weight_g });
+    expect((await run(taken({ weightMeasuredG: 900 }), weigh("in_transit", 900)))[1]).toEqual([]);
+    expect(await run(taken(), weigh("in_transit", 900))).toEqual([
+      ["STATE_CONFLICT", "from", "staleFrom"],
+      [],
+    ]);
+    expect(await run(locked(), weigh("in_transit", 900))).toEqual([
+      ["STATE_CONFLICT", "from", "notWeighable"],
+      [],
+    ]);
+    expect(await run(taken({ orderStatus: "lost" }), weigh("taken", 900))).toEqual([
+      ["STATE_CONFLICT", "from", "notWeighable"],
+      [],
+    ]);
+    expect((await run(taken(), weigh("taken", 1301)))[1]).toEqual([
+      { kind: "weigh", from: "taken", weightG: 1301, over: true },
+    ]);
   });
 });

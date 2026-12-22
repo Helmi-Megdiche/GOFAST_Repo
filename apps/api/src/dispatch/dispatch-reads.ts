@@ -1,28 +1,111 @@
 import type { components } from "@fastgo/contract";
-import { isStorableTimestamp } from "@fastgo/domain";
+import { exceedsWeightTolerance, isStorableTimestamp, normalizeTrackingCode } from "@fastgo/domain";
 import { sql } from "drizzle-orm";
-import type { Db } from "../db/index.ts";
+import type { Db, Tx } from "../db/index.ts";
 import { pgCode, pgHint } from "../db/retry.ts";
 import { ApiError } from "../http/errors.ts";
+import { PROVISIONAL } from "../provisional.ts";
+import { declarationOf } from "./dispatch.repo.ts";
 import type { Actor } from "../http/session.ts";
 import { UUID_PATTERN } from "../http/cursor.ts";
 
 type Schemas = components["schemas"];
 type Row = Record<string, unknown>;
 const iso = (v: unknown): string => new Date(v as string | Date).toISOString();
+const encode = (text: string): string => Buffer.from(text, "utf8").toString("base64url");
+/** The groups of a cursor, or 400. */
+function decode(cursor: string, pattern: RegExp): string[] {
+  const m = pattern.exec(Buffer.from(cursor, "base64url").toString("utf8"));
+  if (!m) throw new ApiError("VALIDATION_FAILED", [{ name: "cursor", reason: "invalid" }]);
+  return m.slice(1) as string[];
+}
+function assertStorable(...times: string[]): void {
+  if (times.some((t) => t !== "infinity" && !isStorableTimestamp(t)))
+    throw new ApiError("VALIDATION_FAILED", [{ name: "cursor", reason: "invalid" }]);
+}
+const timeOrNull = (v: unknown): string | null => (v == null ? null : iso(v));
+
+function parcelItem(r: Row): Schemas["ParcelQueueItem"] {
+  return {
+    parcel_id: r.parcel_id as string,
+    barcode: r.barcode as string,
+    order_id: r.order_id as string,
+    tracking_number: r.tracking_number as string,
+    status: r.status as Schemas["ParcelQueueItem"]["status"],
+    attempts: Number(r.attempts),
+    last_failure:
+      r.failure_at == null
+        ? null
+        : {
+            reason_code: r.failure_reason as Schemas["ParcelFailure"]["reason_code"],
+            reason_note: (r.failure_note as string | null) ?? null,
+            at: iso(r.failure_at),
+            photo_id: (r.failure_photo as string | null) ?? null,
+          },
+    // SUI-03 (T12): the window the recipient picked after the latest failure; null once the parcel moved on
+    recipient_slot:
+      r.recipient_slot_start == null
+        ? null
+        : {
+            start_at: iso(r.recipient_slot_start),
+            end_at: iso(r.recipient_slot_end),
+            chosen_at: iso(r.recipient_slot_chosen_at),
+          },
+    sender_name: (r.sender_name as string | null) ?? null,
+    next_action: (r.next_action as Schemas["ParcelNextAction"]) ?? null,
+    deadline_at: timeOrNull(r.deadline_at),
+    claim_ref: (r.claim_ref as string | null) ?? null,
+  };
+}
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CURSOR = new RegExp(
   `^(\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d\\.\\d{6}Z)\\|(\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d\\.\\d{6}Z)\\|(${UUID_PATTERN})$`,
 );
 
+const HOURS = {
+  answer: PROVISIONAL.recipientAnswerHours,
+  keep: PROVISIONAL.depotKeepingHours,
+};
+const rowsOf = async (tx: Tx, query: ReturnType<typeof sql>): Promise<Row[]> =>
+  (await tx.execute(query)).rows as Row[];
+/** One page of `limit + 1` rows: the extra row says there is a next page. */
+function pageOf<T>(
+  rows: Row[],
+  limit: number,
+  item: (r: Row) => T,
+  cursorOf: (last: Row) => string,
+): { items: T[]; next_cursor: string | null } {
+  const page = rows.slice(0, limit);
+  const last = page[page.length - 1];
+  return {
+    items: page.map(item),
+    next_cursor: rows.length > limit && last ? cursorOf(last) : null,
+  };
+}
+
 /** What blocks an offer in the app and not a call (R305): the two reasons a phone assignment leaves out. */
 export const APP_ONLY_REASONS: readonly string[] = ["positionLost", "callOnly"];
 
-const PARCEL_CURSOR = new RegExp(
-  `^([01])\\|(\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d\\.\\d{6}Z)\\|(${UUID_PATTERN})$`,
+const TIME = "\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d\\.\\d{6}Z";
+/** One cursor per mode of `GET /v1/parcels`: the list by state, one tab (its name is in it) and the search. */
+const STATUS_CURSOR = new RegExp(`^([01])\\|(${TIME})\\|(${UUID_PATTERN})$`);
+const TAB_CURSOR = new RegExp(
+  `^q\\|([a-z_]+)\\|(${TIME}|infinity)\\|(${TIME})\\|(${UUID_PATTERN})$`,
 );
+const SEARCH_CURSOR = new RegExp(`^s\\|(\\d{1,6})\\|(${UUID_PATTERN})$`);
+const OFFER_CURSOR = new RegExp(`^o\\|(${TIME})\\|(${UUID_PATTERN})$`);
+/** A scanned barcode or a typed tracking number, dashes and spaces optional; the parcel is `-<n>`. */
+const PARCEL_CODE = /^FG([A-Z0-9]{4})([A-Z0-9]{4})(\d{0,3})$/;
 
-export type ParcelQueueQuery = { status: string[]; cursor?: string; limit: number };
+export type ParcelTab = Schemas["ParcelQueueName"];
+export type ParcelQueueQuery = {
+  status?: string[];
+  queue?: ParcelTab;
+  q?: string;
+  cursor?: string;
+  limit: number;
+};
 export type FailedPickupQuery = {
   fee: Schemas["PickupFeeStatus"];
   cursor?: string;
@@ -241,64 +324,201 @@ export class DispatchReads {
   }
 
   /**
-   * `GET /v1/parcels` (BO-09, DR09): the parcels in any of the states asked, the newest failure first, then the parcels that never failed
-   * (newest order first). The definer `core.parcel_queue` checks the stored role of the caller (403 for any other).
+   * `GET /v1/parcels` (BO-08, BO-09, DR09): exactly one of `status`, `queue` and `q`. The definers check the stored role of the caller (403 for
+   * any other). The next step and its deadline are computed by the database, with the hours of R503 and D2.
    */
   async parcels(actor: Actor, q: ParcelQueueQuery): Promise<Schemas["ParcelQueueList"]> {
+    if ([q.status, q.queue, q.q].filter((v) => v !== undefined).length !== 1)
+      throw new ApiError("VALIDATION_FAILED", [{ name: "queue", reason: "exactlyOne" }]);
+    if (q.queue !== undefined) return this.parcelTab(actor, q.queue, q.cursor, q.limit);
+    if (q.q !== undefined) return this.parcelSearch(actor, q.q, q.cursor, q.limit);
+    return this.parcelsByState(actor, q.status!, q.cursor, q.limit);
+  }
+
+  /** The list by state: the newest failure first, then the parcels that never failed (newest order first). */
+  private async parcelsByState(
+    actor: Actor,
+    status: string[],
+    cursor: string | undefined,
+    limit: number,
+  ): Promise<Schemas["ParcelQueueList"]> {
     let after: [number, string, string] | null = null;
-    if (q.cursor) {
-      const m = PARCEL_CURSOR.exec(Buffer.from(q.cursor, "base64url").toString("utf8"));
-      if (!m || !isStorableTimestamp(m[2]!) || !UUID.test(m[3]!))
-        throw new ApiError("VALIDATION_FAILED", [{ name: "cursor", reason: "invalid" }]);
-      after = [Number(m[1]), m[2]!, m[3]!];
+    if (cursor) {
+      const [g, t, id] = decode(cursor, STATUS_CURSOR);
+      assertStorable(t!);
+      after = [Number(g), t!, id!];
     }
+    const rows = await this.read(actor, async (tx) =>
+      rowsOf(
+        tx,
+        sql`select * from core.parcel_queue(${`{${status.join(",")}}`}::text[], ${after?.[0] ?? null}::integer, ${after?.[1] ?? null}::timestamptz, ${after?.[2] ?? null}::uuid, ${limit + 1}, ${HOURS.answer}, ${HOURS.keep})`,
+      ),
+    );
+    return pageOf(rows, limit, parcelItem, (last) =>
+      encode(`${Number(last.cursor_g)}|${last.cursor_t as string}|${last.parcel_id as string}`),
+    );
+  }
+
+  /** One tab of A08: soonest deadline first, with the counts of every tab. */
+  private async parcelTab(
+    actor: Actor,
+    tab: ParcelTab,
+    cursor: string | undefined,
+    limit: number,
+  ): Promise<Schemas["ParcelQueueList"]> {
+    let after: [string, string, string] | null = null;
+    if (cursor) {
+      const [of, deadline, created, id] = decode(cursor, TAB_CURSOR);
+      if (of !== tab)
+        throw new ApiError("VALIDATION_FAILED", [{ name: "cursor", reason: "invalid" }]);
+      assertStorable(deadline!, created!);
+      after = [deadline!, created!, id!];
+    }
+    const { rows, tabs } = await this.read(actor, async (tx) => ({
+      rows: await rowsOf(
+        tx,
+        sql`select * from core.parcel_tab(${tab}, ${after?.[0] ?? null}::timestamptz, ${after?.[1] ?? null}::timestamptz, ${after?.[2] ?? null}::uuid, ${limit + 1}, ${HOURS.answer}, ${HOURS.keep})`,
+      ),
+      tabs: await rowsOf(tx, sql`select * from core.parcel_tab_counts()`),
+    }));
+    const counts = { undelivered: 0, returning: 0, at_depot: 0, lost_damaged: 0 };
+    for (const r of tabs) counts[r.tab as ParcelTab] = Number(r.n);
+    return {
+      ...pageOf(rows, limit, parcelItem, (last) =>
+        encode(
+          `q|${tab}|${last.cursor_deadline as string}|${last.cursor_created as string}|${last.parcel_id as string}`,
+        ),
+      ),
+      counts,
+    };
+  }
+
+  /** What a hand scanner reads or a person types; anything that is not a barcode or a tracking number finds nothing. */
+  private async parcelSearch(
+    actor: Actor,
+    q: string,
+    cursor: string | undefined,
+    limit: number,
+  ): Promise<Schemas["ParcelQueueList"]> {
+    let after: [number, string] | null = null;
+    if (cursor) {
+      const [position, id] = decode(cursor, SEARCH_CURSOR);
+      after = [Number(position), id!];
+    }
+    const m = PARCEL_CODE.exec(normalizeTrackingCode(q).replace(/[\s-]/g, ""));
+    const tracking = m ? `FG-${m[1]}-${m[2]}` : null;
+    const barcode = m && m[3] ? `${tracking}-${m[3]}` : null;
+    const rows = await this.read(actor, (tx) =>
+      rowsOf(
+        tx,
+        sql`select * from core.parcel_search(${barcode}::text, ${barcode ? null : tracking}::text, ${after?.[0] ?? null}::integer, ${after?.[1] ?? null}::uuid, ${limit + 1}, ${HOURS.answer}, ${HOURS.keep})`,
+      ),
+    );
+    return pageOf(rows, limit, parcelItem, (last) =>
+      encode(`s|${Number(last.cursor_position)}|${last.parcel_id as string}`),
+    );
+  }
+
+  /** `GET /v1/parcels/{id}` (BO-08, DR09): one parcel with its moves (`core.parcel_detail`); 404 unknown. */
+  async parcel(actor: Actor, id: string): Promise<Schemas["ParcelDetail"]> {
+    const rows = await this.read(actor, (tx) =>
+      rowsOf(tx, sql`select core.parcel_detail(${id}::uuid, ${HOURS.answer}, ${HOURS.keep}) as p`),
+    );
+    const p = rows[0]!.p as Row;
+    const declared = Number(p.weight_declared_g);
+    const measured = p.weight_measured_g == null ? null : Number(p.weight_measured_g);
+    const declaration = p.loss_declaration as Row | null;
+    return {
+      parcel_id: p.parcel_id as string,
+      barcode: p.barcode as string,
+      order_id: p.order_id as string,
+      tracking_number: p.tracking_number as string,
+      order_status: p.order_status as Schemas["ParcelDetail"]["order_status"],
+      status: p.status as Schemas["ParcelDetail"]["status"],
+      position: Number(p.position),
+      parcel_count: Number(p.parcel_count),
+      attempts: Number(p.attempts),
+      last_failure:
+        p.failure_at == null
+          ? null
+          : {
+              reason_code: p.failure_reason as Schemas["ParcelFailure"]["reason_code"],
+              reason_note: (p.failure_note as string | null) ?? null,
+              at: iso(p.failure_at),
+              photo_id: (p.failure_photo as string | null) ?? null,
+            },
+      recipient_slot:
+        p.slot_start == null
+          ? null
+          : {
+              start_at: iso(p.slot_start),
+              end_at: iso(p.slot_end),
+              chosen_at: iso(p.slot_chosen_at),
+            },
+      sender_name: (p.sender_name as string | null) ?? null,
+      recipient_name: (p.recipient_name as string | null) ?? null,
+      next_action: (p.next_action as Schemas["ParcelNextAction"]) ?? null,
+      deadline_at: timeOrNull(p.deadline_at),
+      claim_ref: (p.claim_ref as string | null) ?? null,
+      weight_declared_g: declared,
+      weight_measured_g: measured,
+      weight_over_tolerance: exceedsWeightTolerance(declared, measured),
+      return_fee_millimes: Number(p.return_fee_millimes),
+      loss_declaration: declaration ? declarationOf(declaration) : null,
+      delivery_mission: (p.delivery_mission as Schemas["ParcelDeliveryMission"] | null) ?? null,
+      moves: (p.moves as Row[]).map((m) => ({
+        from: (m.from as Schemas["ParcelMoveEvent"]["from"]) ?? null,
+        to: m.to as Schemas["ParcelMoveEvent"]["to"],
+        at: iso(m.at),
+        actor_role: (m.actor_role as string | null) ?? null,
+        actor_name: (m.actor_name as string | null) ?? null,
+        reason_code: (m.reason_code as string | null) ?? null,
+        reason_note: (m.reason_note as string | null) ?? null,
+      })),
+    };
+  }
+
+  /** `GET /v1/dispatch/offers` (#443, DR07): the offers nobody answered and not over, oldest first. */
+  async offers(
+    actor: Actor,
+    q: { cursor?: string; limit: number },
+  ): Promise<Schemas["DispatchOfferList"]> {
+    let after: [string, string] | null = null;
+    if (q.cursor) {
+      const [at, id] = decode(q.cursor, OFFER_CURSOR);
+      assertStorable(at!);
+      after = [at!, id!];
+    }
+    const at = this.now().toISOString();
+    const rows = await this.read(actor, (tx) =>
+      rowsOf(
+        tx,
+        sql`select * from core.dispatch_offers(${at}::timestamptz, ${after?.[0] ?? null}::timestamptz, ${after?.[1] ?? null}::uuid, ${q.limit + 1})`,
+      ),
+    );
+    return pageOf(
+      rows,
+      q.limit,
+      (r) => ({
+        mission_id: r.mission_id as string,
+        order_id: r.order_id as string,
+        tracking_number: r.tracking_number as string,
+        kind: r.kind as Schemas["DispatchOffer"]["kind"],
+        driver_name: (r.driver_name as string | null) ?? null,
+        offered_at: iso(r.offered_at),
+        expires_at: timeOrNull(r.expires_at),
+      }),
+      (last) => encode(`o|${last.cursor_offered as string}|${last.mission_id as string}`),
+    );
+  }
+
+  /** One read under the actor; a definer's refusal of the role is 403, an unknown parcel 404. */
+  private async read<T>(actor: Actor, fn: (tx: Tx) => Promise<T>): Promise<T> {
     try {
-      const rows = (
-        await this.db.withActor(actor, (tx) =>
-          tx.execute(
-            sql`select * from core.parcel_queue(${`{${q.status.join(",")}}`}::text[], ${after?.[0] ?? null}::integer, ${after?.[1] ?? null}::timestamptz, ${after?.[2] ?? null}::uuid, ${q.limit + 1})`,
-          ),
-        )
-      ).rows as Row[];
-      const page = rows.slice(0, q.limit);
-      const last = page[page.length - 1];
-      return {
-        items: page.map((r) => ({
-          parcel_id: r.parcel_id as string,
-          barcode: r.barcode as string,
-          order_id: r.order_id as string,
-          tracking_number: r.tracking_number as string,
-          status: r.status as Schemas["ParcelQueueItem"]["status"],
-          attempts: Number(r.attempts),
-          last_failure:
-            r.failure_at == null
-              ? null
-              : {
-                  reason_code: r.failure_reason as Schemas["ParcelFailure"]["reason_code"],
-                  reason_note: (r.failure_note as string | null) ?? null,
-                  at: iso(r.failure_at),
-                  photo_id: (r.failure_photo as string | null) ?? null,
-                },
-          // SUI-03 (T12): the window the recipient picked after the latest failure; null once the parcel moved on
-          recipient_slot:
-            r.recipient_slot_start == null
-              ? null
-              : {
-                  start_at: iso(r.recipient_slot_start),
-                  end_at: iso(r.recipient_slot_end),
-                  chosen_at: iso(r.recipient_slot_chosen_at),
-                },
-        })),
-        next_cursor:
-          rows.length > q.limit && last
-            ? Buffer.from(
-                `${Number(last.cursor_g)}|${last.cursor_t as string}|${last.parcel_id as string}`,
-                "utf8",
-              ).toString("base64url")
-            : null,
-      };
+      return await this.db.withActor(actor, fn);
     } catch (error) {
       if (pgCode(error) === "42501") throw new ApiError("ACCESS_DENIED");
+      if (pgCode(error) === "P0002") throw new ApiError("NOT_FOUND");
       throw error;
     }
   }

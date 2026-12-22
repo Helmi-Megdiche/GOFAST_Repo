@@ -6,6 +6,9 @@ import {
   checkOrderSlots,
   checkParcelMove,
   checkUnassign,
+  exceedsWeightTolerance,
+  FINAL_ORDER_STATES,
+  WEIGHABLE_PARCEL_STATES,
   checkStaffParcelMove,
   nextOrderOutcome,
   STAFF_PARCEL_MOVES,
@@ -23,6 +26,12 @@ export type ParcelMoveIn = components["schemas"]["ParcelMove"];
 export type ParcelReturnIn = components["schemas"]["ParcelReturn"];
 export type ParcelHandBackIn = components["schemas"]["ParcelHandBack"];
 export type ParcelMoveOut = components["schemas"]["ParcelMoveResult"];
+export type ParcelWeighingIn = components["schemas"]["ParcelWeighing"];
+export type ParcelWeightOut = components["schemas"]["ParcelWeight"];
+export type WeighDecision =
+  | { kind: "replay"; parcel: ParcelWeightOut }
+  /** R208: `over` queues the sender's SMS. */
+  | { kind: "weigh"; from: ParcelStatus; weightG: number; over: boolean };
 export type PickupFeeDecisionIn = components["schemas"]["PickupFeeDecision"];
 export type PickupFeeDecidedOut = components["schemas"]["PickupFeeDecided"];
 export type RescheduleIn = components["schemas"]["OrderReschedule"];
@@ -106,6 +115,11 @@ export type LockedParcel = {
   attempts: number;
   /** Every parcel of the order, by id, to derive the order outcome (nextOrderOutcome). */
   parcels: { id: string; status: ParcelStatus }[];
+  /** An accepted or arrived pickup mission: the driver still has the parcels. */
+  pickupOpen: boolean;
+  /** R208, grams. */
+  weightDeclaredG: number;
+  weightMeasuredG: number | null;
   /** The open (not validated) declaration of this parcel, if any. */
   openDeclaration: LossDeclarationOut | null;
 };
@@ -189,6 +203,13 @@ export interface DispatchPort {
     decide: (f: LockedReschedule) => RescheduleDecision,
     now: () => Date,
   ): Promise<RescheduleOut>;
+  /** R208: lock, decide, store the measured weight. */
+  weighParcel(
+    actor: Actor,
+    parcelId: string,
+    decide: (f: LockedParcel) => WeighDecision,
+    now: () => Date,
+  ): Promise<ParcelWeightOut>;
   /** A staff move on a parcel (retry, found): lock, decide, write. */
   moveParcel(
     actor: Actor,
@@ -289,6 +310,41 @@ export class DispatchService {
     return this.staffMove(actor, id, "found", body, null);
   }
 
+  /** BO-08, DR10: a picked up parcel arrives at the depot; a delivery offer nobody accepted is withdrawn by the database. */
+  receive(actor: Actor, id: string, body: ParcelMoveIn): Promise<ParcelMoveOut> {
+    return this.staffMove(actor, id, "receive", body, null);
+  }
+
+  /** BO-08, R208, DR10. Replay by state: the weight already stored answers again, with no write and no SMS. */
+  weigh(actor: Actor, id: string, body: ParcelWeighingIn): Promise<ParcelWeightOut> {
+    return this.d.port.weighParcel(
+      actor,
+      id,
+      (f) => {
+        const over = exceedsWeightTolerance(f.weightDeclaredG, body.weight_g);
+        if (f.weightMeasuredG === body.weight_g)
+          return {
+            kind: "replay",
+            parcel: {
+              id,
+              order_id: f.orderId,
+              weight_declared_g: f.weightDeclaredG,
+              weight_measured_g: body.weight_g,
+              over_tolerance: over,
+            },
+          };
+        if (body.from !== f.parcelStatus) throw conflict("from", "staleFrom");
+        if (
+          !WEIGHABLE_PARCEL_STATES.includes(f.parcelStatus) ||
+          FINAL_ORDER_STATES.includes(f.orderStatus)
+        )
+          throw conflict("from", "notWeighable");
+        return { kind: "weigh", from: f.parcelStatus, weightG: body.weight_g, over };
+      },
+      this.now,
+    );
+  }
+
   /**
    * B2, R7, DR10. Replay by state: an order already `confirmed` with this window answers again. The window goes through the one rule of the
    * slots (checkOrderSlots, the same as create) with the delivery slot stored on the order and the API clock, before any write.
@@ -370,9 +426,9 @@ export class DispatchService {
       (f) => {
         const m = f.mission;
         if (
-          m.kind === "pickup" &&
           m.status === "finished" &&
-          (m.endReason === "withdrawn" || m.endReason === "driverRemoved") &&
+          (m.endReason === "withdrawn" ||
+            (m.kind === "pickup" && m.endReason === "driverRemoved")) &&
           (m.endReason === "withdrawn") === (q.from === "proposed")
         )
           return {
@@ -382,7 +438,8 @@ export class DispatchService {
               order_id: f.orderId,
               status: "finished",
               end_reason: m.endReason,
-              order_status: "confirmed",
+              // a pickup answers the state the unassign left; a delivery offer keeps the order's state, so its state now
+              order_status: m.kind === "pickup" ? "confirmed" : f.orderStatus,
             },
           };
         if (q.from !== m.status) throw conflict("from", "staleFrom");
@@ -472,6 +529,7 @@ export class DispatchService {
             parcel: { id, order_id: f.orderId, status: f.parcelStatus, attempts: f.attempts },
           };
         if (body.from !== f.parcelStatus) throw conflict("from", "staleFrom");
+        if (kind === "receive" && f.pickupOpen) throw conflict("from", "pickupOpen");
         const checked = checkStaffParcelMove(kind, {
           status: f.parcelStatus,
           attempts: f.attempts,
@@ -481,7 +539,12 @@ export class DispatchService {
             throw new ApiError("RULE_REFUSED", [{ name: "attempts", reason: "attemptsExhausted" }]);
           throw conflict(
             "from",
-            { retry: "notRetryable", found: "notLost", return: "notReturnable" }[kind],
+            {
+              receive: "notReceivable",
+              retry: "notRetryable",
+              found: "notLost",
+              return: "notReturnable",
+            }[kind],
           );
         }
         const after = f.parcels.map((p) => (p.id === id ? to : p.status));

@@ -231,7 +231,7 @@ const queue = async (statuses = ["delivery_failed"]) => {
   const rows = await asApp(
     testDb,
     { user: ops, role: "operations" },
-    `select * from core.parcel_queue($1::text[], null, null, null, 200)`,
+    `select * from core.parcel_queue($1::text[], null, null, null, 200, 24, 48)`,
     [`{${statuses.join(",")}}`],
   );
   return rows;

@@ -15,7 +15,7 @@ import {
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { Operation } from "../http/operation.ts";
 import { PROVISIONAL } from "../provisional.ts";
-import { DispatchReads, type FailedPickupQuery } from "./dispatch-reads.ts";
+import { DispatchReads, type FailedPickupQuery, type ParcelTab } from "./dispatch-reads.ts";
 import {
   DriverProfileService,
   type DriverProfileChangeIn,
@@ -36,9 +36,14 @@ import {
   type PickupFeeDecidedOut,
   type PickupFeeDecisionIn,
   type ParcelReturnIn,
+  type ParcelWeighingIn,
+  type ParcelWeightOut,
   type RescheduleIn,
   type RescheduleOut,
 } from "./dispatch.service.ts";
+
+const limitOf = (limit: number | string | undefined): number =>
+  Math.min(Math.max(Number(limit ?? PROVISIONAL.pageSize), 1), PROVISIONAL.maxPageSize);
 
 /** The staff moves of 26a. The guard has already checked the role, the parameters and the body against the contract. */
 @Controller("v1")
@@ -71,17 +76,59 @@ export class DispatchController {
   @Operation("listParcels")
   listParcels(
     @Req() req: FastifyRequest,
-    @Query() query: { status?: string | string[]; cursor?: string; limit?: number | string },
+    @Query()
+    query: {
+      status?: string | string[];
+      queue?: ParcelTab;
+      q?: string;
+      cursor?: string;
+      limit?: number | string;
+    },
   ) {
-    const limit = Math.min(
-      Math.max(Number(query.limit ?? PROVISIONAL.pageSize), 1),
-      PROVISIONAL.maxPageSize,
-    );
     return this.reads.parcels(req.actor!, {
-      status: [query.status ?? []].flat(),
+      status: query.status === undefined ? undefined : [query.status].flat(),
+      queue: query.queue,
+      q: query.q,
       cursor: query.cursor,
-      limit,
+      limit: limitOf(query.limit),
     });
+  }
+
+  @Get("parcels/:id")
+  @Operation("getParcel")
+  getParcel(@Param("id") id: string, @Req() req: FastifyRequest) {
+    return this.reads.parcel(req.actor!, id);
+  }
+
+  @Post("parcels/:id/depot")
+  @HttpCode(200)
+  @Operation("receiveParcel")
+  receiveParcel(
+    @Param("id") id: string,
+    @Body() body: ParcelMoveIn,
+    @Req() req: FastifyRequest,
+  ): Promise<ParcelMoveOut> {
+    return this.dispatch.receive(req.actor!, id, body);
+  }
+
+  @Post("parcels/:id/weight")
+  @HttpCode(200)
+  @Operation("weighParcel")
+  weighParcel(
+    @Param("id") id: string,
+    @Body() body: ParcelWeighingIn,
+    @Req() req: FastifyRequest,
+  ): Promise<ParcelWeightOut> {
+    return this.dispatch.weigh(req.actor!, id, body);
+  }
+
+  @Get("dispatch/offers")
+  @Operation("listDispatchOffers")
+  listDispatchOffers(
+    @Req() req: FastifyRequest,
+    @Query() query: { cursor?: string; limit?: number | string },
+  ) {
+    return this.reads.offers(req.actor!, { cursor: query.cursor, limit: limitOf(query.limit) });
   }
 
   @Get("dispatch/map")

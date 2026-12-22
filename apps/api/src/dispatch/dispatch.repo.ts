@@ -25,6 +25,8 @@ import type {
   RescheduleDecision,
   RescheduleOut,
   UnassignMissionDecision,
+  WeighDecision,
+  ParcelWeightOut,
   ValidateDecision,
 } from "./dispatch.service.ts";
 
@@ -62,7 +64,7 @@ export const dispatchErrorOf = (error: unknown): ApiError | undefined => {
 };
 
 const iso = (v: unknown): string | null => (v == null ? null : new Date(v as string).toISOString());
-const declarationOf = (j: Json): LossDeclarationOut => ({
+export const declarationOf = (j: Json): LossDeclarationOut => ({
   id: j.id as string,
   parcel_id: j.parcel_id as string,
   order_id: j.order_id as string,
@@ -77,6 +79,9 @@ const lockedOf = (j: Json): LockedParcel => ({
   orderStatus: j.order_status as OrderStatus,
   parcelStatus: j.parcel_status as ParcelStatus,
   attempts: Number(j.attempts),
+  pickupOpen: j.pickup_open === true,
+  weightDeclaredG: Number(j.weight_declared_g),
+  weightMeasuredG: j.weight_measured_g == null ? null : Number(j.weight_measured_g),
   parcels: j.parcels as LockedParcel["parcels"],
   openDeclaration: j.open_declaration ? declarationOf(j.open_declaration as Json) : null,
 });
@@ -182,6 +187,32 @@ export class DispatchRepo implements DispatchPort {
     });
   }
 
+  weighParcel(
+    actor: Actor,
+    parcelId: string,
+    decide: (f: LockedParcel) => WeighDecision,
+    now: () => Date,
+  ): Promise<ParcelWeightOut> {
+    return this.definer(actor, async (tx) => {
+      const locked = lockedOf(
+        await first(tx, sql`select core.lock_parcel(${parcelId}::uuid, 'incident') as r`),
+      );
+      const decision = decide(locked);
+      if (decision.kind === "replay") return decision.parcel;
+      const done = await first(
+        tx,
+        sql`select core.weigh_parcel(${parcelId}::uuid, ${decision.from}, ${decision.weightG}, ${decision.over}, ${now().toISOString()}::timestamptz) as r`,
+      );
+      return {
+        id: done.id as string,
+        order_id: done.order_id as string,
+        weight_declared_g: Number(done.weight_declared_g),
+        weight_measured_g: Number(done.weight_measured_g),
+        over_tolerance: decision.over,
+      };
+    });
+  }
+
   moveParcel(
     actor: Actor,
     parcelId: string,
@@ -278,7 +309,7 @@ export class DispatchRepo implements DispatchPort {
         order_id: done.order_id as string,
         status: "finished",
         end_reason: done.end_reason as AssignmentEndOut["end_reason"],
-        order_status: "confirmed",
+        order_status: done.order_status as AssignmentEndOut["order_status"],
       };
     });
   }

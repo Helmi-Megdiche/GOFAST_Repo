@@ -3,6 +3,14 @@ import {
   WEIGHT_TOLERANCE_FLAT_UP_TO_G,
   WEIGHT_TOLERANCE_PERCENT,
 } from "./constants";
+import type { ParcelStatus } from "../states";
+
+/** BO-08 (R208): the states of a parcel GOFAST holds and has not delivered, so it can be weighed. */
+export const WEIGHABLE_PARCEL_STATES: readonly ParcelStatus[] = Object.freeze([
+  "taken",
+  "at_depot",
+  "delivery_failed",
+]);
 
 /** Gap tolerated for a declared weight (R208): a flat amount up to the limit, a percentage above. Integer grams. */
 export function weightToleranceG(declaredG: number): number {
