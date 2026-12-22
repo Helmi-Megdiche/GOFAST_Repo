@@ -8,11 +8,14 @@ import { PROVISIONAL } from "../provisional.ts";
 import { ContractsController } from "./contracts.controller.ts";
 import { ContractsRepo } from "./contracts.repo.ts";
 import { ContractsService } from "./contracts.service.ts";
+import { CreditController } from "./credit.controller.ts";
+import { CreditRepo } from "./credit.repo.ts";
+import { CreditService } from "./credit.service.ts";
 import { OrderImportsController } from "./import/imports.controller.ts";
 import { OrderImportsRepo } from "./import/imports.repo.ts";
 import { OrderImportsService } from "./import/imports.service.ts";
 
-/** What MER1 and MER5 add to the HTTP app: the contracts of the merchants (PRO-01, R104) and the order import (PRO-02). */
+/** What MER1, MER3 and MER5 add to the HTTP app: the contracts of the merchants (PRO-01, R104), their outstanding balance (PRO-05, R211) and the order import (PRO-02). */
 export function merchantsOptions(deps: {
   db: Db;
   now?: () => Date;
@@ -33,7 +36,11 @@ export function merchantsOptions(deps: {
           port: new OrderImportsRepo(deps.db),
           // Review S2: per merchant user; the key is a keyed hash of the user id (RV-18).
           limit: (actor) =>
-            limiter.hit(`rl:order-import:${keys.mac("order-import", actor.userId)}`, limit, windowMs),
+            limiter.hit(
+              `rl:order-import:${keys.mac("order-import", actor.userId)}`,
+              limit,
+              windowMs,
+            ),
           orders: service,
           pricing,
           now: deps.now,
@@ -41,11 +48,19 @@ export function merchantsOptions(deps: {
       })()
     : null;
   return {
-    controllers: [ContractsController, ...(imports ? [OrderImportsController] : [])],
+    controllers: [
+      ContractsController,
+      CreditController,
+      ...(imports ? [OrderImportsController] : []),
+    ],
     providers: [
       {
         provide: ContractsService,
         useValue: new ContractsService({ port: new ContractsRepo(deps.db), now: deps.now }),
+      },
+      {
+        provide: CreditService,
+        useValue: new CreditService({ port: new CreditRepo(deps.db), now: deps.now }),
       },
       ...(imports ? [{ provide: OrderImportsService, useValue: imports }] : []),
     ],
