@@ -956,7 +956,7 @@ test("SUI-05: a delivery by code says the code was checked, with no picture", as
   const parcel = parcelBlock(page);
   await expect(parcel.getByText("Code du destinataire vérifié")).toBeVisible();
   await expect(parcel.getByText(/Enregistrée le/)).toBeVisible();
-  await expect(parcel.getByRole("img")).toHaveCount(0);
+  await expect(parcel.locator("img")).toHaveCount(0);
   await expect(parcel.locator("figure")).toHaveCount(0);
   expect(api.state.unexpected).toEqual([]);
 });
@@ -998,7 +998,7 @@ test("SUI-05: an image the API no longer has is replaced by a text", async ({ pa
   await openOrder(page);
   const parcel = parcelBlock(page);
   await expect(parcel.getByText("Image indisponible")).toHaveCount(2);
-  await expect(parcel.getByRole("img")).toHaveCount(0);
+  await expect(parcel.locator("img")).toHaveCount(0);
   await expect(parcel.locator("figure a")).toHaveCount(0);
 });
 

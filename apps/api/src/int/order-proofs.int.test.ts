@@ -284,6 +284,38 @@ describe("SUI-05 the sender reads the proofs of delivery", () => {
     }
   });
 
+  it("SUI-05 neither read scans the files or the proofs of the platform, however many there are", async () => {
+    const o = await ready(1);
+    await env.proof(o.d, o.parcels[0]!, body(await sigProof(o.d, o.mission)));
+    const [photo] = await rowsOf(o.parcels[0]!);
+    const scans = async () =>
+      (
+        await env.q(
+          `select relname, seq_scan::int as n from pg_stat_xact_user_tables
+            where schemaname = 'core' and relname in ('files', 'proofs') order by relname`,
+        )
+      ).rows;
+    await env.q("begin");
+    try {
+      await env.q(
+        `with f as (insert into core.files (storage_key, mime_type, size_bytes, sha256, scanned_at)
+                      select 'photo/' || gen_random_uuid(), 'image/png', 10, repeat('a', 64), now() from generate_series(1, 20000) returning id)
+         insert into core.proofs (parcel_id, kind, file_id) select p.id, 'photo', f.id::text
+           from f cross join lateral (select id from core.parcels where id <> $1 limit 1) p`,
+        [o.parcels[0]!],
+      );
+      await env.q("analyze core.files");
+      await env.q("analyze core.proofs");
+      await env.q("select set_config('app.user_id', $1, true)", [o.owner]);
+      const before = await scans();
+      expect((await env.q("select * from core.order_proofs($1)", [o.order])).rows).toHaveLength(2);
+      expect((await env.q("select * from core.proof_file($1)", [photo!.id])).rows).toHaveLength(1);
+      expect(await scans()).toEqual(before);
+    } finally {
+      await env.q("rollback");
+    }
+  });
+
   it("SUI-05 the two definers belong to fastgo_order_writer, for the app only, and check the owner themselves", async () => {
     const rows = (
       await env.q(
