@@ -128,11 +128,19 @@ PriceList:
       type: [string, "null"]
       format: uuid
       description: The staff account that prepared it. Null for the first general grid, which came with the platform.
+    created_by_name:
+      type: [string, "null"]
+      description: >-
+        The name of that account today, so the approver sees who prepared the grid (CC4); every reader of the list sees it. Kept when the access is taken away. Null when
+        `created_by` is null, or once the identity is erased (R105). Optional until the API sends it (ADM8).
     created_at: { type: string, format: date-time }
     approved_by:
       type: [string, "null"]
       format: uuid
       description: The management account that approved it (DR17), never the one that prepared it (CC4). Null while `draft`, and for the first general grid.
+    approved_by_name:
+      type: [string, "null"]
+      description: The name of that account today. Null when `approved_by` is null, or once the identity is erased (R105). Optional until the API sends it (ADM8).
     approved_at:
       type: [string, "null"]
       format: date-time
