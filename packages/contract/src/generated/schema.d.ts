@@ -184,6 +184,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/cod-payouts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List COD payouts
+         * @description MER4 (PRO-04, FIN-08, EX11, DR30). A merchant sees the payouts of its own company (EX11); the staff of the cahier's row see every company's (DR30: Direction, Opérations, Comptable, Admin). Newest `payout_on` first, then company name; cursor pagination. `company_id` is a staff filter: a merchant who sends it gets 400 VALIDATION_FAILED, reason `staffOnly`. The statement per parcel is `getCodPayout`.
+         */
+        get: operations["listCodPayouts"];
+        put?: never;
+        /**
+         * Prepare the weekly COD payout of a company
+         * @description MER4 (FIN-08, R707, R708, D10, DR30). The accountant prepares, on or after the Tuesday `payout_on`, the payout of one company. It takes every parcel of the company's orders that is delivered, whose COD the driver collected (more than 0) and whose cash session was counted by the cashier before `payout_on` in Africa/Tunis (the cash is really at FastGo), and that is on no other payout: a parcel is on one payout only, also under concurrent calls. Fees are deducted (`fees_millimes`, 0 for now, Helmi 21 Dec 2026). When the company's approved contract has `cod_offsets_overdue`, its invoices whose `due_on` is before `payout_on` and that still have a `due_millimes` are taken from what is left, oldest due date first, never more than what is left; each taken amount is a payment of that invoice (source `codPayout`, method `codOffset`, shown on A21 with the others), so the invoice's due and status follow (INV3). A payout whose net is 0 is born `offset`, otherwise `prepared`. The COD is the merchant's money: it makes no invoice, no invoice line and no revenue (R708). One payout per company and Tuesday: a parcel counted later waits for the next Tuesday. Idempotent by key (R202). Refusals, with nothing written: 400 VALIDATION_FAILED `notTuesday`; 404 when the company is unknown; 409 STATE_CONFLICT, reason `tooEarly` (the Tuesday is after today), `alreadyPrepared` (the company already has a payout for that Tuesday) or `nothingToPay` (no parcel to pay); 409 KEY_REUSED when the key was used with other content. One company per call: the back office loops over the companies to prepare a Tuesday (A23 "Préparer les virements").
+         */
+        post: operations["createCodPayout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/cod-payouts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read one COD payout with its statement per parcel
+         * @description MER4 (PRO-04 "relevé", R707 "un relevé par colis", EX11, DR30). The payout, every parcel it pays and the overdue invoices it took. Same roles as `listCodPayouts`. PRO-04 "relevé téléchargeable": the client builds the file (PDF or CSV) from `lines` and `deductions`; a server-made file is the screens' slice (MER7) if one is needed. A merchant reads only its own company's: another company's, like an unknown id, answers 404 (EX11).
+         */
+        get: operations["getCodPayout"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/cod-payouts/{id}/transfer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record the transfer of a COD payout
+         * @description MER4 (FIN-08, D10 "virement bancaire ou postal", DR30). The accountant records that the net of a `prepared` payout was sent, with the transfer number and day; it becomes `transferred` and never changes again. Idempotent by key (R202). Refusals, with nothing written: 400 VALIDATION_FAILED `required` on `reference` (blank after trimming); 404 for an unknown payout; 409 STATE_CONFLICT, reason `notPrepared` (already `transferred`, or `offset`); 422 RULE_REFUSED `futureDate`; 409 KEY_REUSED when the key was used with other content.
+         */
+        post: operations["transferCodPayout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/contact-requests": {
         parameters: {
             query?: never;
@@ -1442,7 +1506,7 @@ export interface paths {
         put?: never;
         /**
          * Cancel a payment, with a trace
-         * @description INV3 (FIN-05, R608, DR26). The accountant cancels a payment (a bounced cheque, an entry error) with a reason. The payment is never deleted: it stays with `canceled_at`, `canceled_by` and `cancel_reason`, and an audit event is written (R706: management reviews canceled payments). The invoice's `due_millimes` goes back up. A `cashSession` payment may be canceled too (PROVISIONAL, INV3: the cahier does not say; for an entry error): it comes back only if the driver's amount is corrected (FIN-06), and the cash session itself is not changed. Idempotent by key (R202). Refusals, with nothing written: 400 VALIDATION_FAILED `required` on `reason` (blank after trimming); 404 for an unknown payment; 409 STATE_CONFLICT, reason `alreadyCanceled`; 409 KEY_REUSED when the key was used with other content.
+         * @description INV3 (FIN-05, R608, DR26). The accountant cancels a payment (a bounced cheque, an entry error) with a reason. The payment is never deleted: it stays with `canceled_at`, `canceled_by` and `cancel_reason`, and an audit event is written (R706: management reviews canceled payments). The invoice's `due_millimes` goes back up. A `cashSession` payment may be canceled too (PROVISIONAL, INV3: the cahier does not say; for an entry error): it comes back only if the driver's amount is corrected (FIN-06), and the cash session itself is not changed. Idempotent by key (R202). Refusals, with nothing written: 400 VALIDATION_FAILED `required` on `reason` (blank after trimming); 404 for an unknown payment; 409 STATE_CONFLICT, reason `alreadyCanceled`, or reason `codPayout` (a payment taken from a COD payout, MER4, is never canceled); 409 KEY_REUSED when the key was used with other content.
          */
         post: operations["cancelPayment"];
         delete?: never;
@@ -2186,6 +2250,109 @@ export interface components {
          * @enum {string}
          */
         CodCycle: "weekly";
+        /**
+         * @description R707, FIN-08 "si le contrat le prévoit": the company's overdue invoices are taken from its COD payouts. Default false. Optional in a read until the API sends it (MER4).
+         * @default false
+         */
+        CodOffsetsOverdue: boolean;
+        CodPayoutCreate: {
+            company_id: components["schemas"]["ResourceId"];
+            /**
+             * Format: date
+             * @description The Tuesday of the payout, a date in Africa/Tunis (D10: "chaque mardi"). Another weekday is 400 VALIDATION_FAILED `notTuesday`; a day after today in Africa/Tunis is 409 STATE_CONFLICT `tooEarly`.
+             */
+            payout_on: string;
+        };
+        /** @description One overdue invoice taken from the COD (R707). */
+        CodPayoutDeduction: {
+            /** @description Millimes taken from the COD to pay this invoice, 1 or more. */
+            amount_millimes: components["schemas"]["Money"];
+            /** Format: date */
+            due_on: string;
+            invoice_id: components["schemas"]["ResourceId"];
+            /** @example FAC-2026-0000001 */
+            invoice_number: string;
+        };
+        CodPayoutDetail: components["schemas"]["CodPayoutFields"] & {
+            /** @description The overdue invoices taken, oldest due date first. Their amounts add up to `deducted_millimes`. */
+            deductions: components["schemas"]["CodPayoutDeduction"][];
+            /** @description Every parcel of the payout, oldest delivery first. Their `collected_millimes` add up to the payout's. */
+            lines: components["schemas"]["CodPayoutLine"][];
+        };
+        CodPayoutFields: {
+            /** @description The sum of the parcels' COD collected from the recipients. It is the merchant's money, never FastGo revenue (R708). */
+            collected_millimes: components["schemas"]["Money"];
+            company_id: components["schemas"]["ResourceId"];
+            /** @description The company's legal name as it is now. */
+            company_name: string;
+            /** @description R707, FIN-08: the overdue invoices of the company taken from the COD, only when its contract says so (`cod_offsets_overdue`). Never more than `collected_millimes - fees_millimes`. Each taken amount is a `codPayout` payment of that invoice (see `deductions`). */
+            deducted_millimes: components["schemas"]["Money"];
+            /** @description The sum of the parcels' fees (PRO-04 "frais déduits"). Helmi, 21 Dec 2026: 0 on every parcel until GOFAST names a COD fee; the freight of an order on account stays on the monthly invoice (FIN-02), so it is not taken here too. */
+            fees_millimes: components["schemas"]["Money"];
+            id: components["schemas"]["ResourceId"];
+            /** @description collected - fees - deducted, what is sent to the merchant. 0 when the status is `offset`, 1 or more otherwise. */
+            net_millimes: components["schemas"]["Money"];
+            /** @description How many parcels the payout pays. A parcel is on one payout only (cahier data model, `cod_payouts`). */
+            parcel_count: number;
+            /**
+             * Format: date
+             * @description The Tuesday of the payout (Africa/Tunis).
+             */
+            payout_on: string;
+            /**
+             * Format: date
+             * @description The Tuesday one week before `payout_on`. The week is the cash handed over and counted from `period_from` to `period_to` (Africa/Tunis); a parcel counted earlier and on no payout yet is added too, so none is ever left out.
+             */
+            period_from: string;
+            /**
+             * Format: date
+             * @description The Monday before `payout_on`.
+             */
+            period_to: string;
+            prepared_at: components["schemas"]["UtcTimestamp"];
+            status: components["schemas"]["CodPayoutStatus"];
+            /** @description The transfer number; null unless `transferred`. */
+            transfer_reference: string | null;
+            /**
+             * Format: date
+             * @description The day of the transfer; null unless `transferred`.
+             */
+            transferred_on: string | null;
+        };
+        /** @description One parcel of the statement (R707 "un relevé par colis"). */
+        CodPayoutLine: {
+            barcode: string;
+            /** @description The COD asked on the order. */
+            cod_millimes: components["schemas"]["Money"];
+            /** @description What the driver collected from the recipient (FIN-06). It may differ from `cod_millimes`, with the driver's reason. */
+            collected_millimes: components["schemas"]["Money"];
+            /** @description When the driver recorded the COD at the delivery. */
+            delivered_at: components["schemas"]["UtcTimestamp"];
+            /** @description The parcel's fee (0, Helmi 21 Dec 2026; see `fees_millimes`). */
+            fee_millimes: components["schemas"]["Money"];
+            parcel_id: components["schemas"]["ResourceId"];
+            tracking_number: string;
+        };
+        CodPayoutList: {
+            items: components["schemas"]["CodPayoutSummary"][];
+            /** @description Pass it as `cursor` for the next page. Null on the last page. */
+            next_cursor: string | null;
+        };
+        /**
+         * @description `prepared`: the accountant prepared it and the money is to be sent (A23 "À virer"). `transferred`: the accountant recorded the bank or postal transfer (D10) with its reference (A23 "Viré, VIR-..."). `offset`: overdue invoices took the whole amount, so nothing is sent (A23 "Compensé, facture en retard"); it is born so and never changes. A payout is never deleted.
+         * @enum {string}
+         */
+        CodPayoutStatus: "prepared" | "transferred" | "offset";
+        CodPayoutSummary: components["schemas"]["CodPayoutFields"];
+        CodPayoutTransfer: {
+            /** @description The bank or postal transfer number (D10). Blank after trimming is 400 VALIDATION_FAILED `required`. */
+            reference: string;
+            /**
+             * Format: date
+             * @description The day the transfer was sent, a date in Africa/Tunis. Never after today (422 RULE_REFUSED `futureDate`).
+             */
+            transferred_on: string;
+        };
         ContactRequestCreated: {
             /** Format: date-time */
             received_at: string;
@@ -2229,6 +2396,7 @@ export interface components {
              */
             approved_by: string | null;
             cod_cycle: components["schemas"]["CodCycle"];
+            cod_offsets_overdue?: components["schemas"]["CodOffsetsOverdue"];
             company_id: components["schemas"]["ResourceId"];
             /** @description The company's legal name (raison sociale) at the time of the read. */
             company_name: string;
@@ -2248,6 +2416,7 @@ export interface components {
         };
         ContractCreate: {
             cod_cycle: components["schemas"]["CodCycle"];
+            cod_offsets_overdue?: components["schemas"]["CodOffsetsOverdue"];
             company_id: components["schemas"]["ResourceId"];
             /** @description The authorized outstanding amount (PRO-05, R211). Counted tax included (team choice, MER1; the cahier does not say). 0 is allowed. The stop above it is MER3, not this route. */
             credit_limit_millimes: components["schemas"]["Money"];
@@ -3704,11 +3873,13 @@ export interface components {
             /** @description Null while valid, and when the platform canceled it (a driver's corrected cash amount replaces its payment). */
             canceled_by: components["schemas"]["PaymentActor"] | null;
             cash_session_id: components["schemas"]["ResourceId"] | null;
+            /** @description The COD payout of a `codPayout` payment; null otherwise. Optional only until the API sends it (MER4). */
+            cod_payout_id?: components["schemas"]["ResourceId"] | null;
             /** @description The driver who collected the cash of a `cashSession` payment (A21 "Caisse Sami"); null for a `manual` payment. */
             collected_by: components["schemas"]["PaymentActor"] | null;
             customer_id: components["schemas"]["ResourceId"];
             entered_at: components["schemas"]["UtcTimestamp"];
-            /** @description Null when the platform wrote it (`cashSession`). */
+            /** @description Null when the platform wrote it (`cashSession`, `codPayout`). */
             entered_by: components["schemas"]["PaymentActor"] | null;
             id: components["schemas"]["ResourceId"];
             /** @description What is still due on the invoice now, after every valid payment. */
@@ -3716,12 +3887,12 @@ export interface components {
             invoice_id: components["schemas"]["ResourceId"];
             invoice_number: string;
             invoice_status: components["schemas"]["InvoiceStatus"];
-            method: components["schemas"]["PaymentMethod"];
+            method: components["schemas"]["PaymentMethodRead"];
             /** Format: date */
             paid_on: string;
             /** @description Null while no proof is attached. Optional only until the API sends it (INV5). */
             proof?: components["schemas"]["PaymentProof"] | null;
-            /** @description Null for a `cashSession` payment. */
+            /** @description Null for a `cashSession` or `codPayout` payment. */
             reference: string | null;
             source: components["schemas"]["PaymentSource"];
             status: components["schemas"]["PaymentStatus"];
@@ -3755,10 +3926,15 @@ export interface components {
             next_cursor: string | null;
         };
         /**
-         * @description FIN-05 "espèces, virement, chèque" (A21 "Mode").
+         * @description FIN-05 "espèces, virement, chèque" (A21 "Mode"). What the accountant may enter.
          * @enum {string}
          */
         PaymentMethod: "cash" | "transfer" | "check";
+        /**
+         * @description The mode of a payment as read: a `PaymentMethod`, or `codOffset` (MER4, R707): an overdue invoice of a merchant paid from its COD payout (source `codPayout`), written by the platform, never entered by hand.
+         * @enum {string}
+         */
+        PaymentMethodRead: "cash" | "transfer" | "check" | "codOffset";
         /**
          * @description Payment is cash or merchant account (online payment is L3). `account` needs a validated contract (R104).
          * @enum {string}
@@ -3781,10 +3957,10 @@ export interface components {
             file: string;
         };
         /**
-         * @description `manual`: entered by the accountant (R608). `cashSession`: written by the platform from the freight a driver collected in cash (FIN-06), shown "Système" on A21; `entered_by` is null and `cash_session_id` names the driver's session. PROVISIONAL (INV3): the cash settles the invoice when the driver records it, not when the cashier counts it (a gap between driver and till is the session's matter, R703).
+         * @description `codPayout` (MER4, R707): written by the platform when an accountant prepares a COD payout that takes this overdue invoice; method `codOffset`, `entered_by` null, `cod_payout_id` names the payout, `reference` null; it is never canceled (the payout is never undone). `manual`: entered by the accountant (R608). `cashSession`: written by the platform from the freight a driver collected in cash (FIN-06), shown "Système" on A21; `entered_by` is null and `cash_session_id` names the driver's session. PROVISIONAL (INV3): the cash settles the invoice when the driver records it, not when the cashier counts it (a gap between driver and till is the session's matter, R703).
          * @enum {string}
          */
-        PaymentSource: "manual" | "cashSession";
+        PaymentSource: "manual" | "cashSession" | "codPayout";
         /**
          * @description R608. A canceled payment stays, with who canceled it, when and why; it no longer counts in the invoice's settlement.
          * @enum {string}
@@ -4464,6 +4640,7 @@ export interface components {
         /** @description R3, B2. The staff member's optional reason for taking the mission back, stored as the note of the events. */
         AssignmentReason: components["schemas"]["StaffReason"];
         CashSessionId: string;
+        CodPayoutId: string;
         ContractId: string;
         CreditNoteId: string;
         /** @description The `next_cursor` of the previous page. */
@@ -4790,6 +4967,137 @@ export interface operations {
             400: components["responses"]["ValidationFailed"];
             401: components["responses"]["AuthRequired"];
             403: components["responses"]["AccessDeniedOrSameActor"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflictOrKeyReused"];
+            422: components["responses"]["RuleRefused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listCodPayouts: {
+        parameters: {
+            query?: {
+                /** @description Staff only (`staffOnly` for a merchant). Keeps one company's payouts. */
+                company_id?: components["schemas"]["ResourceId"];
+                /** @description The `next_cursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Page size. Default 20, maximum 100. Both are provisional values of the settings; the schema keeps the provisional maximum. */
+                limit?: components["parameters"]["Limit"];
+                /** @description Keeps the payouts of one Tuesday. */
+                payout_on?: string;
+                /** @description Keeps the payouts in this state. */
+                status?: components["schemas"]["CodPayoutStatus"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CodPayoutList"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createCodPayout: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID chosen by the client for one attempt. Kept 24 h with a fingerprint of the request. Same key and same content returns the first answer and does nothing again (R202). Same key and other content gives 409 KEY_REUSED. A second call that arrives while the first is running waits for it and gets the same answer; if the first is still running after the wait (30 s), 409 STATE_CONFLICT with the field `request` and the reason `busy` (#193): ask again with the same key. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CodPayoutCreate"];
+            };
+        };
+        responses: {
+            /** @description The payout with its statement. A replay with the same key and content answers 201 with the same body. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CodPayoutDetail"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflictOrKeyReused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getCodPayout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["CodPayoutId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The payout. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CodPayoutDetail"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    transferCodPayout: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID chosen by the client for one attempt. Kept 24 h with a fingerprint of the request. Same key and same content returns the first answer and does nothing again (R202). Same key and other content gives 409 KEY_REUSED. A second call that arrives while the first is running waits for it and gets the same answer; if the first is still running after the wait (30 s), 409 STATE_CONFLICT with the field `request` and the reason `busy` (#193): ask again with the same key. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: components["parameters"]["CodPayoutId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CodPayoutTransfer"];
+            };
+        };
+        responses: {
+            /** @description The payout is `transferred`. A replay with the same key and content answers 200 with the same body. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CodPayoutDetail"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["StateConflictOrKeyReused"];
             422: components["responses"]["RuleRefused"];

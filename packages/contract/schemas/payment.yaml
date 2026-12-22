@@ -3,11 +3,19 @@
 PaymentMethod:
   type: string
   enum: [cash, transfer, check]
-  description: FIN-05 "espèces, virement, chèque" (A21 "Mode").
+  description: FIN-05 "espèces, virement, chèque" (A21 "Mode"). What the accountant may enter.
+PaymentMethodRead:
+  type: string
+  enum: [cash, transfer, check, codOffset]
+  description: >-
+    The mode of a payment as read: a `PaymentMethod`, or `codOffset` (MER4, R707): an overdue invoice of a merchant paid from its COD payout
+    (source `codPayout`), written by the platform, never entered by hand.
 PaymentSource:
   type: string
-  enum: [manual, cashSession]
+  enum: [manual, cashSession, codPayout]
   description: >-
+    `codPayout` (MER4, R707): written by the platform when an accountant prepares a COD payout that takes this overdue invoice; method
+    `codOffset`, `entered_by` null, `cod_payout_id` names the payout, `reference` null; it is never canceled (the payout is never undone).
     `manual`: entered by the accountant (R608). `cashSession`: written by the platform from the freight a driver collected in cash (FIN-06), shown
     "Système" on A21; `entered_by` is null and `cash_session_id` names the driver's session. PROVISIONAL (INV3): the cash settles the invoice
     when the driver records it, not when the cashier counts it (a gap between driver and till is the session's matter, R703).
@@ -85,20 +93,23 @@ Payment:
       type: string
       description: The buyer as written on the invoice (A21 "Client").
     amount_millimes: { $ref: "common.yaml#/Money" }
-    method: { $ref: "#/PaymentMethod" }
+    method: { $ref: "#/PaymentMethodRead" }
     reference:
       type: [string, "null"]
-      description: Null for a `cashSession` payment.
+      description: Null for a `cashSession` or `codPayout` payment.
     paid_on: { type: string, format: date }
     source: { $ref: "#/PaymentSource" }
     cash_session_id:
       oneOf: [{ $ref: "common.yaml#/ResourceId" }, { type: "null" }]
+    cod_payout_id:
+      oneOf: [{ $ref: "common.yaml#/ResourceId" }, { type: "null" }]
+      description: The COD payout of a `codPayout` payment; null otherwise. Optional only until the API sends it (MER4).
     collected_by:
       oneOf: [{ $ref: "#/PaymentActor" }, { type: "null" }]
       description: The driver who collected the cash of a `cashSession` payment (A21 "Caisse Sami"); null for a `manual` payment.
     entered_by:
       oneOf: [{ $ref: "#/PaymentActor" }, { type: "null" }]
-      description: Null when the platform wrote it (`cashSession`).
+      description: Null when the platform wrote it (`cashSession`, `codPayout`).
     entered_at: { $ref: "common.yaml#/UtcTimestamp" }
     status: { $ref: "#/PaymentStatus" }
     canceled_at:
