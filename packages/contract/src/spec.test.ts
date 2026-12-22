@@ -236,6 +236,7 @@ describe("operations", () => {
       "issueCreditNote",
       "approvePriceList",
       "approveSettingChange",
+      "approveRoleChange",
     ]);
   });
 
@@ -4242,5 +4243,99 @@ describe("BOR2: claims for staff (BO-12, R804)", () => {
       "priority",
       "state",
     ]);
+  });
+});
+
+describe("ADM5: the staff accounts, their roles and the invitation (DR33, DR34, CC3)", () => {
+  const op = (id: string) => operations.find((o) => o.id === id)!.op;
+  const valid = (name: string, body: unknown) => {
+    const ajv = new Ajv2020({ strict: false, allErrors: true });
+    (addFormatsModule as unknown as (a: Ajv2020) => void)(ajv);
+    ajv.addSchema({ $id: "spec", components: { schemas } });
+    return ajv.getSchema(`spec#/components/schemas/${name}`)!(body);
+  };
+
+  it("DR33: only admin lists, creates, changes and invites", () => {
+    for (const id of [
+      "listStaffUsers",
+      "createStaffUser",
+      "updateStaffUser",
+      "resendStaffInvitation",
+    ])
+      expect(op(id)["x-roles"], id).toEqual(["admin"]);
+  });
+
+  it("DR34 CC3: only management approves an accounting right, admin and management read the requests", () => {
+    expect(op("approveRoleChange")["x-roles"]).toEqual(["management"]);
+    expect(op("listRoleChanges")["x-roles"]).toEqual(["management", "admin"]);
+    for (const reason of ["requestedBySelf", "ownAccount", "notPending"])
+      expect(String(op("approveRoleChange").description)).toContain(reason);
+  });
+
+  it("the staff roles are the columns of the matrix, hr included (#227), and never a driver or a customer", () => {
+    expect([...(schemas.StaffRole as { enum: string[] }).enum].sort()).toEqual(
+      [
+        ...ROLES.filter(
+          (r) => !["public", "guest", "individual", "merchant", "driver"].includes(r),
+        ),
+        "hr",
+      ].sort(),
+    );
+  });
+
+  it("a creation names the person, the e-mail and a known role; a change is never empty and never the e-mail", () => {
+    const user = { name: "Sana G.", email: "sana@fastgo.example", role: "accountant" };
+    expect(valid("StaffUserCreate", user)).toBe(true);
+    expect(valid("StaffUserCreate", { ...user, role: "driver" })).toBe(false);
+    expect(valid("StaffUserCreate", { ...user, email: null })).toBe(false);
+    expect(valid("StaffUserCreate", { ...user, password: "x" })).toBe(false);
+    expect(valid("StaffUserUpdate", { active: false })).toBe(true);
+    expect(valid("StaffUserUpdate", {})).toBe(false);
+    expect(valid("StaffUserUpdate", { email: "other@fastgo.example" })).toBe(false);
+  });
+
+  it("CC3: no account is opened with an accounting right, or gains or loses one, before the approval", () => {
+    const text = (id: string) => String(op(id).description).replace(/\s+/g, " ");
+    expect(text("createStaffUser")).toContain("no e-mail leaves");
+    expect(text("updateStaffUser")).toContain(
+      "no account is ever opened with one, before management approves",
+    );
+    // Who can approve is an `active` account: one that waits or is disabled does not count, one enrolled by the operator does.
+    expect(text("createStaffUser")).toContain(
+      "while no `management` account is `active` or `invited`",
+    );
+    expect(text("updateStaffUser")).toContain(
+      "the only `management` account whose status is `active`",
+    );
+    for (const status of ["active", "invited", "awaiting_approval", "disabled"])
+      expect(text("updateStaffUser"), status).toContain(`\`${status}\``);
+    for (const reason of ["ownAccount", "lastManagement"])
+      expect(text("updateStaffUser"), reason).toContain(reason);
+    const change = {
+      id: "0190a000-0000-7000-8000-000000000001",
+      user_id: "0190a000-0000-7000-8000-000000000002",
+      user_name: null,
+      user_email: null,
+      role_before: null,
+      role_after: "accountant",
+      opens_account: true,
+      status: "pending",
+      requested_by: "0190a000-0000-7000-8000-000000000003",
+      requested_at: "2026-12-22T09:00:00Z",
+      approved_by: null,
+      approved_at: null,
+    };
+    expect(valid("RoleChange", change)).toBe(true);
+    expect(valid("RoleChange", { ...change, role_after: null })).toBe(false);
+    expect((schemas.RoleChange as { required: string[] }).required).toContain("opens_account");
+  });
+
+  it("the invitation link and the second factor secret are in no staff answer but the invited person's own", () => {
+    const text = JSON.stringify([schemas.StaffUser, schemas.StaffInvitation, schemas.RoleChange]);
+    expect(text).not.toMatch(/"(token|secret|otpauth_uri|password)"/);
+    for (const id of ["openStaffInvitation", "acceptStaffInvitation"]) {
+      expect(op(id)["x-roles"], id).toEqual(["public"]);
+      expect(Object.keys(op(id).responses as object), id).toContain("429");
+    }
   });
 });

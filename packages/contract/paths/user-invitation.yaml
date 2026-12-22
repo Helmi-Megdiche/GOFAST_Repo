@@ -1,0 +1,25 @@
+post:
+  operationId: resendStaffInvitation
+  summary: Send the invitation again
+  description: >-
+    ADM5 (screen A31, "Relancer"). Admin only. A new link goes to the same address with a new secret for the authenticator app; the former link and secret stop working. Refusals, with
+    nothing written: 409 STATE_CONFLICT with the field `status` and the reason `notInvited` when the account is not `invited`; 429 as in `createStaffUser`.
+  tags: [admin]
+  x-roles: [admin]
+  x-replay: none
+  x-cahier: addition
+  parameters:
+    - $ref: "../parameters.yaml#/StaffUserId"
+  responses:
+    "200":
+      description: Sent.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/user.yaml#/StaffUser" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "409": { $ref: "../responses/errors.yaml#/StateConflict" }
+    "429": { $ref: "../responses/errors.yaml#/TooManyAttempts" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

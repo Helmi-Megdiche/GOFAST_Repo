@@ -190,6 +190,20 @@ SettingChangeId:
   schema:
     type: string
     format: uuid
+StaffUserId:
+  name: id
+  in: path
+  required: true
+  schema:
+    type: string
+    format: uuid
+RoleChangeId:
+  name: id
+  in: path
+  required: true
+  schema:
+    type: string
+    format: uuid
 PriceListId:
   name: id
   in: path
