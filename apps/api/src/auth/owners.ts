@@ -147,6 +147,12 @@ const CONTRACTS = new Set([
 ]);
 
 /**
+ * ADM2 (GES-01, DR14, DR15, DR17): the price grids. Staff only; the check is the RLS of `core.price_lists` (0083) and, for the two steps, the
+ * definers, which read the stored role.
+ */
+const PRICE_LISTS = new Set(["listPriceLists", "createPriceList", "approvePriceList"]);
+
+/**
  * MER5 (PRO-02, EX08): the order imports. A merchant only; the RLS of `core.order_imports` (the company's own rows) answers 404 for another
  * company's report.
  */
@@ -281,6 +287,7 @@ export class AuthOwners extends OwnerCheck {
       INVOICES.has(id) ||
       PAYMENTS.has(id) ||
       CONTRACTS.has(id) ||
+      PRICE_LISTS.has(id) ||
       IMPORTS.has(id) ||
       LABELS.has(id) ||
       COD_PAYOUTS.has(id) ||

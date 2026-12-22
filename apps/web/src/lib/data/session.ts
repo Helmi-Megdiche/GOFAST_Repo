@@ -57,6 +57,15 @@ export function hasSessionCopy(): boolean {
   return getSession() !== null;
 }
 
+/**
+ * Who is signed in, or null for a guest. Some API answers depend on it (the price grid, R206): what a
+ * page load keeps of them is dropped when this value changes. Read at each use, so every way a session
+ * changes counts, another tab's included.
+ */
+export function sessionOwner(): string | null {
+  return getSession()?.userId ?? null;
+}
+
 export function setSession(session: Session): void {
   writeJson(SESSION_KEY, session);
 }

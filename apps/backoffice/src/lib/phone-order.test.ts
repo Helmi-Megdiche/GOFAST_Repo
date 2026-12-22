@@ -281,6 +281,14 @@ describe("quoteRequest and quoteKey: only the priced fields", () => {
   });
 });
 
+describe("R206: the quote of a phone order is the customer's", () => {
+  it("sends customer_id, and another customer drops the quote", () => {
+    expect(quoteRequest(filled(), "fr", CUSTOMER_ID)).toMatchObject({ customer_id: CUSTOMER_ID });
+    expect(quoteRequest(filled(), "fr")).not.toHaveProperty("customer_id");
+    expect(quoteKey(filled(), "fr", CUSTOMER_ID)).not.toBe(quoteKey(filled(), "fr", "other"));
+  });
+});
+
 describe("orderBody: the contract's OrderCreate for a phone order", () => {
   it("sends the customer_id, the looked-up phone as the sender's, the quote and its total, terms accepted", () => {
     expect(orderBody(filled(), QUOTE, CUSTOMER, "fr", SLOTS)).toEqual({

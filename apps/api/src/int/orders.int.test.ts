@@ -292,6 +292,7 @@ describe("definer functions", () => {
       "account_for_login",
       "address_book_backfill",
       "approve_contract", // MER1 (0068): R104, the contract definers, owned by fastgo_invoice_writer, called by the app
+      "approve_price_list", // ADM2 (0083): the price grid definers, the same owner
       "assert_order_actor",
       "assign_mission", // GH-26 (0028): the staff definers of dispatch and incidents, owned by fastgo_order_writer
       "auto_confirm_order",
@@ -312,6 +313,7 @@ describe("definer functions", () => {
       "create_contract", // MER1 (0068)
       "create_google_account",
       "create_mission_photo", // GH-230 (0036): the failure photo definers, owned by fastgo_driver_writer
+      "create_price_list", // ADM2 (0083)
       "credit_balance", // MER3 (0074): the outstanding balance of a company
       "dashboard", // GH-26 (0038): the staff dashboard, owned by fastgo_order_writer
       "declare_loss",
@@ -380,6 +382,8 @@ describe("definer functions", () => {
       "phone_order_customer",
       "photo_file",
       "pickup_arrivals",
+      "price_grid_at", // ADM2 (0083): the one place that picks the price grid
+      "price_grid_of_order",
       "proof_far_alert", // GH-230 (0050): R403, internal, owned by fastgo_driver_writer
       "purge_recipient_positions", // GH-38 SUI-03 (0057): the worker erases the shared positions (R406), owned by fastgo_order_writer
       "recipient_link",
@@ -490,6 +494,10 @@ describe("definer functions", () => {
         [
           "account_credit_check", // MER3 (0074): the same owner, the app calls both
           "approve_contract",
+          "approve_price_list", // ADM2 (0083): the same owner, the app calls the three
+          "create_price_list",
+          "price_grid_at",
+          "price_grid_of_order",
           "company_has_approved_contract",
           "contract_actor",
           "create_contract",
@@ -972,6 +980,8 @@ describe("RV-21: protected columns", () => {
       ["lines", "'[]'::jsonb", false],
       ["null_lines", "'{}'::text[]", false],
       ["price_list_valid_from", "now()", false],
+      // ADM2 (0083): the grid of the order, written once at creation.
+      ["price_list_id", "null::uuid", false],
       ["departure_zone_id", "null::uuid", false],
       ["arrival_zone_id", "null::uuid", false],
       ["address_unconfirmed", "true", false],

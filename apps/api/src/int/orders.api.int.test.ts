@@ -16,6 +16,7 @@ import { ordersOptions } from "../orders/wiring.ts";
 import { runTrackingSms } from "../orders/tracking-sms.ts";
 import { mergeOptions, pricingOptions } from "../pricing/wiring.ts";
 import { startRedis, startTestDb, type TestDb } from "./harness.ts";
+import { addPriceList, removePriceLists } from "./price-grid.ts";
 
 // GH-22 (PR 4b-2a): the order routes over HTTP, against a real database and Redis. The database rules are in
 // orders-api-db.int.test.ts; the order of the checks is also in orders.service.test.ts.
@@ -1006,15 +1007,13 @@ describe("GH-22 RV-05 R206 R607: the refusals, each with nothing written", () =>
     ip = "10.20.2.2";
     const who = await customer();
     const quote = await newQuote();
-    await q(
-      `insert into core.prices (service_code, with_packaging, zone_id, millimes, valid_from) values ('standard', false, null, 12000, now() - interval '1 minute')`,
-    );
+    const grid = await addPriceList(q, [{ service: "standard", millimes: 12000 }], {
+      validFrom: new Date(Date.now() - 60_000),
+    });
     try {
       await refused(who, orderBody(quote, who), [{ name: "quote_id", reason: "quoteChanged" }]);
     } finally {
-      await q(
-        "delete from core.prices where millimes = 12000 and service_code = 'standard' and zone_id is null",
-      );
+      await removePriceLists(q, [grid]);
     }
   });
 

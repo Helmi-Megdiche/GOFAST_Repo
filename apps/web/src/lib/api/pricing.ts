@@ -1,5 +1,6 @@
 import type { components } from "@fastgo/contract";
 import type { Catalog, PricingPort, QuoteAnswer, QuoteAsk } from "../data/ports";
+import { sessionOwner } from "../data/session";
 import type { ApiQuoteInfo, DraftQuote } from "../order/draft";
 import type { createApiClient } from "./client";
 import { asErrorBody } from "./errors";
@@ -105,6 +106,8 @@ function quoteRefusal(value: unknown): QuoteAnswer {
 export function createApiPricing(client: ReturnType<typeof createApiClient>): PricingPort {
   let pending: Promise<Catalog | null> | null = null;
   let catalog: Catalog | null = null;
+  /** Whose prices `pending` and `catalog` are. */
+  let owner: string | null = null;
 
   async function read(): Promise<Catalog | null> {
     try {
@@ -122,6 +125,11 @@ export function createApiPricing(client: ReturnType<typeof createApiClient>): Pr
     },
 
     loadCatalog() {
+      const who = sessionOwner();
+      if (who !== owner) {
+        this.forgetCatalog();
+        owner = who;
+      }
       if (!pending) {
         const request: Promise<Catalog | null> = read().then((found) => {
           // A read that was forgotten meanwhile changes nothing; a failed one is not kept.

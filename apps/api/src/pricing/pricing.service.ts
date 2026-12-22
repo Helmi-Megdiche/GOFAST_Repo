@@ -19,6 +19,7 @@ import type { Keys } from "../auth/crypto.ts";
 import { ipKey } from "../auth/ip.ts";
 import type { RateLimiter } from "../auth/rate-limit.ts";
 import { ApiError, type FieldError } from "../http/errors.ts";
+import type { Actor } from "../http/session.ts";
 
 type Schemas = components["schemas"];
 /**
@@ -73,7 +74,31 @@ export type ZoneRow = {
   nameEn: string;
   governorate: string | null;
 };
-/** One row of `core.prices` in force. `withPackaging` true is the packaging supplement per parcel. */
+/** Who the price is for (R206): a company, read under this actor. Null or absent: a guest or an individual, on the general grid. */
+export type Buyer = { actor: Actor; company: string } | null;
+/** A signed-in merchant buys for their company (`accountId`); everyone else for nobody. */
+export const buyerOf = (actor: Actor | undefined): Buyer =>
+  actor?.role === "merchant" ? { actor, company: actor.accountId } : null;
+/** The staff who price a phone order for a customer (BO-04). */
+const PRICES_FOR_CUSTOMER: readonly string[] = ["agent", "operations", "admin"];
+/** The fees of the grid in force (R204). A null keeps the setting. */
+export type GridFees = {
+  distanceMillimes: number | null;
+  weightIncludedG: number | null;
+  weightPerKgMillimes: number | null;
+  fragileFeeMillimes: number | null;
+};
+/** `id`: the grid picked; null when none is in force. */
+export type PriceList = { id: string | null; rows: PriceRow[]; fees: GridFees };
+/** The settings with the fees of the grid on top of them. */
+const withFees = (s: Settings, f: GridFees): Settings => ({
+  ...s,
+  distanceMillimes: f.distanceMillimes ?? s.distanceMillimes,
+  weightIncludedG: f.weightIncludedG ?? s.weightIncludedG,
+  weightPerKgMillimes: f.weightPerKgMillimes ?? s.weightPerKgMillimes,
+  fragileFeeMillimes: f.fragileFeeMillimes ?? s.fragileFeeMillimes,
+});
+/** One row of the grid in force. `withPackaging` true is the packaging supplement per parcel; `validFrom` is the grid's. */
 export type PriceRow = {
   serviceCode: ServiceCode;
   withPackaging: boolean;
@@ -133,12 +158,17 @@ export type ReadQuote = StoredQuote & { departureZoneName: string; arrivalZoneNa
 
 /** What the service needs from the database. `Tx` stays opaque here: only the repo knows it. */
 export interface PricingStore<Tx = never> {
-  run<T>(fn: (tx: Tx) => Promise<T>): Promise<T>;
+  /** With an actor when a company's grid may be read: `core.price_grid_at` checks it. */
+  run<T>(fn: (tx: Tx) => Promise<T>, actor?: Actor): Promise<T>;
   zones(tx: Tx): Promise<ZoneRow[]>;
   zoneAt(tx: Tx, pin: { x: number; y: number }): Promise<ZoneRow | null>;
   activeZone(tx: Tx, id: string): Promise<ZoneRow | null>;
   settingsRow(tx: Tx): Promise<Settings>;
-  priceList(tx: Tx, at: Date, zoneId: string | null): Promise<PriceRow[]>;
+  priceList(tx: Tx, at: Date, zoneId: string | null, company: string | null): Promise<PriceList>;
+  /** The grid an order was priced on (`core.price_grid_of_order`), for the edit. */
+  priceListOfOrder(tx: Tx, orderId: string, zoneId: string | null): Promise<PriceList>;
+  /** The company of a customer a staff member prices for (BO-04); null when it has none, undefined when there is no such customer. */
+  customerCompany(actor: Actor, customerId: string): Promise<string | null | undefined>;
   saveQuote(tx: Tx, quote: StoredQuote): Promise<void>;
   readQuote(tx: Tx, id: string): Promise<ReadQuote | null>;
 }
@@ -154,7 +184,7 @@ export type Deps = {
   newId?: () => string;
 };
 /** `accountId` is set when the caller is signed in: it is then counted by account, not by address (GH-161 point 5). */
-export type Ctx = { ip: string; requestId: string; accountId?: string };
+export type Ctx = { ip: string; requestId: string; accountId?: string; actor?: Actor };
 
 const SERVICES: ServiceCode[] = ["express", "standard", "scheduled"];
 const PARCEL_TYPES: ParcelTypeCode[] = ["document", "small", "medium", "large"];
@@ -171,16 +201,27 @@ export type PriceSpec = {
   departureZoneId: string;
   arrivalZoneId: string;
 };
-export type Priced = { lines: LineOut[]; totalMillimes: number; priceListValidFrom: Date };
+export type Priced = {
+  lines: LineOut[];
+  totalMillimes: number;
+  priceListValidFrom: Date;
+  /** The grid used: the order keeps it (R206). */
+  listId: string | null;
+};
 /** What `editOrder` asks of the pricing module, bound to its transaction (`PricingService.inTx`). */
 export type EditPricing = {
   settings: () => Promise<Settings>;
-  priceAt: (spec: PriceSpec, at: Date) => Promise<Priced>;
+  /** On the grid the order was priced on (R206). */
+  priceAt: (spec: PriceSpec) => Promise<Priced>;
   resolveAddress: (
     a: AddressIn,
   ) => Promise<{ zoneId: string; pinned: boolean } | "outOfZone" | "addressUnconfirmed">;
 };
 type Grid = Map<string, PriceRow>;
+const keyed = (list: PriceList) => ({
+  ...list,
+  rows: new Map(list.rows.map((r) => [`${r.serviceCode}/${r.withPackaging}`, r])),
+});
 
 export class PricingService {
   private readonly now: () => Date;
@@ -198,10 +239,14 @@ export class PricingService {
     if (!r.allowed) throw new ApiError("TOO_MANY_ATTEMPTS", [], secs(r.retryAfterMs));
   }
 
-  /** The rows in force, by `service/withPackaging`. */
-  private async grid(tx: never, at: Date, zoneId: string | null): Promise<Grid> {
-    const rows = await this.d.store.priceList(tx, at, zoneId);
-    return new Map(rows.map((r) => [`${r.serviceCode}/${r.withPackaging}`, r]));
+  /** The rows of the grid in force, by `service/withPackaging`, and its fees. */
+  private async grid(
+    tx: never,
+    at: Date,
+    zoneId: string | null,
+    company: string | null,
+  ): Promise<{ id: string | null; rows: Grid; fees: GridFees }> {
+    return keyed(await this.d.store.priceList(tx, at, zoneId, company));
   }
 
   /** A service is offered when it is active (it has a row) and has a base price in force. */
@@ -211,14 +256,17 @@ export class PricingService {
 
   // ---- GET /v1/services ----------------------------------------------------------------------
 
-  async listServices(): Promise<CatalogOut> {
+  async listServices(actor?: Actor): Promise<CatalogOut> {
     const at = this.now();
+    const buyer = buyerOf(actor);
     return this.d.store.run(async (tx) => {
-      const [zones, settings, grid] = await Promise.all([
+      const [zones, base, list] = await Promise.all([
         this.d.store.zones(tx),
         this.d.store.settingsRow(tx),
-        this.grid(tx, at, null),
+        this.grid(tx, at, null, buyer?.company ?? null),
       ]);
+      const settings = withFees(base, list.fees);
+      const grid = list.rows;
       return {
         offers: this.offered(grid).map((code) => ({
           code,
@@ -243,7 +291,7 @@ export class PricingService {
           ...governorateNames(z.governorate),
         })),
       };
-    });
+    }, buyer?.actor);
   }
 
   // ---- POST /v1/zone-checks ------------------------------------------------------------------
@@ -251,6 +299,7 @@ export class PricingService {
   async createZoneCheck(body: ZoneCheckRequest, ctx: Ctx): Promise<ZoneCheckOut> {
     await this.limit("zone-check-ip", ctx);
     const at = this.now();
+    const buyer = buyerOf(ctx.actor);
     return this.d.store.run(async (tx) => {
       const zone =
         "pin" in body
@@ -264,9 +313,10 @@ export class PricingService {
           services: [],
           reason: "outOfZone",
         };
-      const services = this.offered(await this.grid(tx, at, zone.id));
+      const list = await this.grid(tx, at, zone.id, buyer?.company ?? null);
+      const services = this.offered(list.rows);
       return { status: "in_zone", zone_id: zone.id, zone_name: zone.name, services, reason: null };
-    });
+    }, buyer?.actor);
   }
 
   // ---- POST /v1/quotes -----------------------------------------------------------------------
@@ -291,10 +341,14 @@ export class PricingService {
    * BO-04 (editOrder): the price, the zone and the settings on a transaction the CALLER already holds. A call that waits for a second
    * connection while it holds the first one can block the whole pool (PgBouncer in transaction mode), so the edit never opens one.
    */
-  inTx(tx: never): EditPricing {
+  inTx(tx: never, orderId: string): EditPricing {
     return {
       settings: () => this.d.store.settingsRow(tx),
-      priceAt: async (spec, at) => this.compute(tx, await this.d.store.settingsRow(tx), spec, at),
+      priceAt: async (spec) => {
+        const settings = await this.d.store.settingsRow(tx);
+        const list = await this.d.store.priceListOfOrder(tx, orderId, spec.arrivalZoneId);
+        return this.compute(settings, spec, keyed(list));
+      },
       resolveAddress: async (a) => {
         const r = await this.resolve(tx, a);
         return typeof r === "string" ? r : { zoneId: r.zone.id, pinned: r.pinned };
@@ -304,14 +358,27 @@ export class PricingService {
 
   async createQuote(body: QuoteRequest, ctx: Ctx): Promise<QuoteOut> {
     await this.limit("quote-ip", ctx);
-    return this.quote(body);
+    return this.quote(body, await this.quoteBuyer(body.customer_id, ctx.actor));
+  }
+
+  /**
+   * R206, BO-04: whose grid prices a quote. `customer_id` is the staff's (the same as `createOrder`): the company of that customer. Else a
+   * signed-in merchant's own company.
+   */
+  private async quoteBuyer(customerId: string | undefined, actor?: Actor): Promise<Buyer> {
+    if (customerId === undefined) return buyerOf(actor);
+    if (!actor || !PRICES_FOR_CUSTOMER.includes(actor.role))
+      throw new ApiError("VALIDATION_FAILED", [{ name: "customer_id", reason: "staffOnly" }]);
+    const company = await this.d.store.customerCompany(actor, customerId);
+    if (company === undefined) throw new ApiError("NOT_FOUND");
+    return company === null ? null : { actor, company };
   }
 
   /**
    * The quote of `createQuote` without its per-IP limit, for a caller inside the API that is already signed in (MER5: one quote
    * per line of an import). Never call it for a public request.
    */
-  async quote(body: QuoteRequest): Promise<QuoteOut> {
+  async quote(body: QuoteRequest, buyer: Buyer = null): Promise<QuoteOut> {
     const quotedAt = this.now();
     return this.d.store.run(async (tx) => {
       // 1. The zone of each address (R201), before anything else: no price, no row.
@@ -340,8 +407,7 @@ export class PricingService {
       if (heavy.length > 0) throw new ApiError("RULE_REFUSED", heavy);
 
       // 3. and 4. The price on the grid in force at `quotedAt` (R206).
-      const priced = await this.compute(
-        tx,
+      const priced = this.compute(
         settings,
         {
           service: body.service,
@@ -352,7 +418,7 @@ export class PricingService {
           departureZoneId: departure.zone.id,
           arrivalZoneId: arrival.zone.id,
         },
-        quotedAt,
+        await this.grid(tx, quotedAt, arrival.zone.id, buyer?.company ?? null),
       );
       const packaging = body.packaging ?? false;
       const fragile = body.fragile ?? false;
@@ -393,15 +459,20 @@ export class PricingService {
       };
       await this.d.store.saveQuote(tx, stored);
       return toQuote(stored, departure.zone.name, arrival.zone.name);
-    });
+    }, buyer?.actor);
   }
 
   /**
-   * The price of `spec` on the grid in force at `at` for the arrival zone (R206), by the domain rules. Every price it
+   * The price of `spec` on the grid `list` (R206), by the domain rules. Every price it
    * needs must exist, else 422 `priceUnavailable` with the field. Shared by the quote and by the order's recheck.
    */
-  private async compute(tx: never, settings: Settings, spec: PriceSpec, at: Date): Promise<Priced> {
-    const grid = await this.grid(tx, at, spec.arrivalZoneId);
+  private compute(
+    platform: Settings,
+    spec: PriceSpec,
+    list: { id: string | null; rows: Grid; fees: GridFees },
+  ): Priced {
+    const settings = withFees(platform, list.fees);
+    const grid = list.rows;
     const base = grid.get(`${spec.service}/false`);
     const packagingRow = grid.get(`${spec.service}/true`);
     const missing: FieldError[] = [];
@@ -454,6 +525,7 @@ export class PricingService {
       table,
     );
     return {
+      listId: list.id,
       lines: lineOut(lines, settings),
       totalMillimes: sumLines(lines),
       // R206: the latest start of every row the price used (the base row, and the packaging row when asked).
@@ -464,9 +536,15 @@ export class PricingService {
   }
 
   /** GH-22 (R206): what the same inputs cost today. The order compares it with the quote it was made from. */
-  async priceAt(spec: PriceSpec, at: Date): Promise<Priced> {
-    return this.d.store.run(async (tx) =>
-      this.compute(tx, await this.d.store.settingsRow(tx), spec, at),
+  async priceAt(spec: PriceSpec, at: Date, buyer: Buyer = null): Promise<Priced> {
+    return this.d.store.run(
+      async (tx) =>
+        this.compute(
+          await this.d.store.settingsRow(tx),
+          spec,
+          await this.grid(tx, at, spec.arrivalZoneId, buyer?.company ?? null),
+        ),
+      buyer?.actor,
     );
   }
 
