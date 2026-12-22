@@ -918,8 +918,8 @@
    "id": "FIX6",
    "group": "borest",
    "title": "Small faults of the back-review: live events, last Direction account, credit note drafts, invitation e-mail",
-   "state": "in_progress",
-   "prs": []
+   "state": "done",
+   "prs": [455]
   },
   {
    "id": "BOR6",
