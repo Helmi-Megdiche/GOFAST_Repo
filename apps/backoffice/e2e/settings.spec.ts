@@ -221,7 +221,10 @@ for (const [name, path, ready] of [
   }
 }
 
-test("CC3: closing the approval dialog gives the focus back to its button", async ({ page }) => {
+test("CC3: closing the approval dialog gives the focus back to its button", async ({
+  page,
+  context,
+}) => {
   const api = pricingApi();
   api.state.actor = "acc-admin";
   await fakeApi(page, { me: me("admin"), handlers: [api.handler] });
@@ -235,11 +238,27 @@ test("CC3: closing the approval dialog gives the focus back to its button", asyn
   await expect(ask).toBeHidden();
 
   api.state.actor = "acc-management";
-  await page.unrouteAll({ behavior: "wait" });
-  await fakeApi(page, { me: me("management"), handlers: [api.handler] });
-  await page.goto("/fr/parametres?onglet=demandes");
-  const button = page.getByRole("button", { name: "Valider : Délai de réponse à une mission" });
+  const other = await context.newPage();
+  await fakeApi(other, { me: me("management"), handlers: [api.handler] });
+  await other.goto("/fr/parametres?onglet=demandes");
+  const button = other.getByRole("button", { name: "Valider : Délai de réponse à une mission" });
   await button.click();
-  await page.getByRole("dialog").getByRole("button", { name: "Annuler" }).click();
+  await other.getByRole("dialog").getByRole("button", { name: "Annuler" }).click();
   await expect(button).toBeFocused();
+});
+
+test("DR34: asking to switch off a rule that is off already puts the focus on the box", async ({
+  page,
+}) => {
+  const api = pricingApi();
+  api.state.actor = "acc-admin";
+  await fakeApi(page, { me: me("admin"), handlers: [api.handler] });
+  await page.goto("/fr/parametres");
+  await page.locator('[data-setting="auto_confirm_max_millimes"]').getByRole("button").click();
+  const ask = page.getByRole("dialog", { name: "Demander un changement" });
+  const off = ask.getByRole("checkbox", { name: "Désactiver cette règle" });
+  await off.check();
+  await ask.getByRole("button", { name: "Envoyer la demande" }).click();
+  await expect(ask).toContainText("C'est déjà la valeur en vigueur.");
+  await expect(off).toBeFocused();
 });

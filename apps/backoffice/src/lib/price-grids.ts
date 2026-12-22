@@ -25,15 +25,17 @@ export const canPrepareGrid = (role: BackofficeRole): boolean => rightOf(role, "
 export const canApproveGrid = (role: BackofficeRole): boolean => rightOf(role, "DR17") === "D";
 
 export type GridState = "pending" | "inForce" | "upcoming" | "waitingContract" | "past";
-/** `draftContracts`: an approved grid prices nothing until its contract is approved too, and the API says only that it is not in force. */
+/** The contracts that are not approved, and why: their grids price nothing, and the API says only that such a grid is not in force. */
+export type IdleContracts = ReadonlyMap<string, "draft" | "ended">;
 export function gridState(
   grid: Pick<PriceList, "status" | "in_force" | "valid_from" | "contract_id">,
   now: Date,
-  draftContracts: ReadonlySet<string>,
+  idleContracts: IdleContracts,
 ): GridState {
   if (grid.status === "draft") return "pending";
   if (grid.in_force) return "inForce";
-  if (grid.contract_id && draftContracts.has(grid.contract_id)) return "waitingContract";
+  const idle = grid.contract_id ? idleContracts.get(grid.contract_id) : undefined;
+  if (idle) return idle === "draft" ? "waitingContract" : "past";
   return grid.valid_from && Date.parse(grid.valid_from) > now.getTime() ? "upcoming" : "past";
 }
 
@@ -314,17 +316,19 @@ export async function refetchGrid(
   }
 }
 
-/** The ids of the contracts that wait for their approval. */
-export async function fetchDraftContracts(
+/** Every contract that is a draft or has ended. */
+export async function fetchIdleContracts(
   client: ApiClient,
-): Promise<{ status: "ok"; ids: Set<string> } | Exclude<ListAnswer<Contract>, { status: "ok" }>> {
-  const ids = new Set<string>();
+): Promise<
+  { status: "ok"; idle: IdleContracts } | Exclude<ListAnswer<Contract>, { status: "ok" }>
+> {
+  const idle = new Map<string, "draft" | "ended">();
   let cursor: string | undefined;
   for (;;) {
-    const page = await fetchContracts(client, { status: ["draft"], limit: 100 }, cursor);
+    const page = await fetchContracts(client, { status: ["draft", "ended"], limit: 100 }, cursor);
     if (page.status !== "ok") return page;
-    for (const contract of page.items) ids.add(contract.id);
-    if (page.nextCursor === null) return { status: "ok", ids };
+    for (const c of page.items) if (c.status !== "approved") idle.set(c.id, c.status);
+    if (page.nextCursor === null) return { status: "ok", idle };
     cursor = page.nextCursor;
   }
 }

@@ -3,7 +3,12 @@
 import { useTranslations } from "next-intl";
 import { Button, Table, TBody, Td, Th, THead, Tr } from "@fastgo/ui";
 import type { ListAnswer } from "@/lib/answers";
-import { fetchPriceLists, type PriceList, type PriceListQuery } from "@/lib/price-grids";
+import {
+  fetchPriceLists,
+  type IdleContracts,
+  type PriceList,
+  type PriceListQuery,
+} from "@/lib/price-grids";
 import { DateOnly, DateTime, Name } from "../format";
 import { MoreFooter, usePagedList } from "../list";
 import { GridStateBadge, useGridName } from "./shared";
@@ -12,13 +17,13 @@ export function GridTable({
   answer,
   query,
   selected,
-  draftContracts,
+  idleContracts,
   onView,
 }: {
   answer: Extract<ListAnswer<PriceList>, { status: "ok" }>;
   query: PriceListQuery;
   selected: string | undefined;
-  draftContracts: ReadonlySet<string>;
+  idleContracts: IdleContracts;
   onView: (grid: PriceList) => void;
 }) {
   const t = useTranslations("backoffice.pricing");
@@ -60,7 +65,7 @@ export function GridTable({
                   )}
                 </Td>
                 <Td label={l("state")}>
-                  <GridStateBadge grid={grid} draftContracts={draftContracts} />
+                  <GridStateBadge grid={grid} idleContracts={idleContracts} />
                 </Td>
                 <Td label={l("preparedBy")}>
                   {grid.created_by === null ? (

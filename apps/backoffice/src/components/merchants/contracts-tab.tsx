@@ -24,7 +24,13 @@ import { ApproveDialog, ContractTable, NewContract } from "./contracts";
 import { ViewChips, useRole } from "./shared";
 
 /** A25 "Contrats clients" (R104, DR14 to DR16): the merchant contracts, newest first, with the status chip in the address. */
-export function ContractsTab({ onForbidden }: { onForbidden: () => void }) {
+export function ContractsTab({
+  onForbidden,
+  onChanged,
+}: {
+  onForbidden: () => void;
+  onChanged: () => void;
+}) {
   const t = useTranslations("backoffice.contracts");
   const request = useTranslations("backoffice.settings.request");
   const role = useRole();
@@ -109,7 +115,10 @@ export function ContractsTab({ onForbidden }: { onForbidden: () => void }) {
         onClose={(approved, stale) => {
           setApproving(null);
           if (approved) setNotice(t("approve.done"));
-          if (approved || stale) reload();
+          if (approved || stale) {
+            reload();
+            onChanged();
+          }
         }}
       />
       <RequestDialog

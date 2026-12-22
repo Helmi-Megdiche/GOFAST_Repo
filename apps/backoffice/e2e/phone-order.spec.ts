@@ -386,9 +386,20 @@ test("R206 BO-04 when the contract's offers cannot be read, the page says that t
     customer: { status: 200, body: MERCHANT },
     services: (search) => (search ? undefined : CATALOG),
   });
+  // The phone cannot change while its answer is on the way.
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => (answer = resolve));
+  await page.route("**/v1/customers?**", async (route) => {
+    await held;
+    await route.fallback();
+  });
   await page.goto("/fr/commandes/nouvelle");
   await findCaller(page);
+  const phone = label(page, "Téléphone de l'appelant");
+  await expect(phone).not.toBeEditable();
+  answer();
   await expect(page.getByText("Impossible de charger les offres du contrat")).toBeVisible();
+  await expect(phone).toBeEditable();
 });
 
 test("BO-04 DR04 a merchant: COD per parcel in millimes and payment on account in the order", async ({

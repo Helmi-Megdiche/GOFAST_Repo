@@ -7,6 +7,7 @@ import { zoneOptions, type fetchCatalog } from "@/lib/phone-order";
 import {
   gridState,
   type GridState,
+  type IdleContracts,
   type PriceList,
   type PriceListRefusal,
 } from "@/lib/price-grids";
@@ -38,13 +39,13 @@ const TONES: Record<GridState, "warning" | "success" | "info" | "neutral"> = {
 };
 export function GridStateBadge({
   grid,
-  draftContracts,
+  idleContracts,
 }: {
   grid: PriceList;
-  draftContracts: ReadonlySet<string>;
+  idleContracts: IdleContracts;
 }) {
   const t = useTranslations("backoffice.pricing.state");
-  const state = gridState(grid, new Date(), draftContracts);
+  const state = gridState(grid, new Date(), idleContracts);
   return <Badge tone={TONES[state]}>{t(state)}</Badge>;
 }
 

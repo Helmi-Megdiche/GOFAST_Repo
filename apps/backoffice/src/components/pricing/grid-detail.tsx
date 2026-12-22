@@ -15,6 +15,7 @@ import {
   gridState,
   startsAtApproval,
   type FeeKey,
+  type IdleContracts,
   type PriceList,
 } from "@/lib/price-grids";
 import { ConfirmDialog } from "../confirm-dialog";
@@ -30,20 +31,20 @@ type Diff = ReturnType<typeof compareGrids>;
 export function GridDetail({
   grid,
   catalog,
-  draftContracts,
+  idleContracts,
   headingRef,
   onApproved,
   onStale,
 }: {
   grid: PriceList;
-  draftContracts: ReadonlySet<string>;
+  idleContracts: IdleContracts;
   catalog: Catalog;
   headingRef: Ref<HTMLHeadingElement>;
   onApproved: (grid: PriceList) => void;
   onStale: () => void;
 }) {
   const t = useTranslations("backoffice.pricing");
-  const state = gridState(grid, new Date(), draftContracts);
+  const state = gridState(grid, new Date(), idleContracts);
   const compared = state === "pending" || state === "upcoming";
   const { answer } = useRead(
     async (client) =>
@@ -88,7 +89,7 @@ export function GridDetail({
                 })}
           </p>
         </div>
-        <GridStateBadge grid={grid} draftContracts={draftContracts} />
+        <GridStateBadge grid={grid} idleContracts={idleContracts} />
       </div>
       <Prices grid={grid} catalog={catalog} diff={diff} />
       <div className="flex flex-col gap-4 border-t border-line p-5">
@@ -102,7 +103,9 @@ export function GridDetail({
         </div>
         <Approval
           grid={grid}
-          contractWaits={grid.contract_id !== null && draftContracts.has(grid.contract_id)}
+          contractWaits={
+            grid.contract_id !== null && idleContracts.get(grid.contract_id) === "draft"
+          }
           onApproved={onApproved}
           onStale={onStale}
         />

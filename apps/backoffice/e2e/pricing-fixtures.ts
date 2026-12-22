@@ -129,7 +129,7 @@ const SETTINGS = [
   setting("cash_warn_percent", "percent", 80, { minimum: 1, maximum: 100 }),
   setting("cash_handover_cutoff_hour", "hour", 20, { maximum: 23 }),
   setting("auto_confirm_max_millimes", "millimes", null, { nullable: true }),
-  setting("mission_offer_seconds", "seconds", 120, { minimum: 10, maximum: 3600 }),
+  setting("mission_offer_seconds", "seconds", 120, { nullable: true, minimum: 1, maximum: 86400 }),
   setting("mission_refusals_alert", "count", 3, { minimum: 1, maximum: 100 }),
   setting("driver_presence_seconds", "seconds", 90, { minimum: 30, maximum: 3600 }),
   setting("proof_distance_alert_m", "meters", 300, { minimum: 10, maximum: 100_000 }),

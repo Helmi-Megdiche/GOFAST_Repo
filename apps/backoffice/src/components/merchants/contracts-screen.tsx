@@ -33,6 +33,7 @@ function Pricing({
   role: NonNullable<ReturnType<typeof useRole>>;
   onForbidden: () => void;
 }) {
+  const [contractsVersion, setContractsVersion] = useState(0);
   const t = useTranslations("backoffice.contracts");
   const p = useTranslations("backoffice.pricing");
   const params = useSearchParams();
@@ -60,12 +61,17 @@ function Pricing({
           {
             value: "grilles",
             label: p("tabs.grids"),
-            content: <GridsTab onForbidden={onForbidden} />,
+            content: <GridsTab contractsVersion={contractsVersion} onForbidden={onForbidden} />,
           },
           {
             value: "contrats",
             label: p("tabs.contracts"),
-            content: <ContractsTab onForbidden={onForbidden} />,
+            content: (
+              <ContractsTab
+                onForbidden={onForbidden}
+                onChanged={() => setContractsVersion((n) => n + 1)}
+              />
+            ),
           },
           {
             value: "majorations",

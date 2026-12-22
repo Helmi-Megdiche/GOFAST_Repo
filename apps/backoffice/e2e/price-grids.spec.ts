@@ -395,6 +395,7 @@ test("CC4 R202: after an approval whose answer is lost, the card shows what the 
 
 test("R206: an approved grid of a contract still to approve waits for the contract", async ({
   page,
+  context,
 }) => {
   const f = fakes();
   const contract = f.merchants.state.contracts[0]!;
@@ -418,6 +419,20 @@ test("R206: an approved grid of a contract still to approve waits for the contra
   await dialog.getByRole("button", { name: "Valider la grille" }).click();
   await expect(card(page)).toContainText("Attend le contrat");
   await expect(card(page)).toContainText("Elle comptera quand le contrat sera validé.");
+
+  // Operations approves the contract in the next tab: the grids tab, which stays mounted, reads again.
+  const ops = await context.newPage();
+  await signIn(ops, f, "operations");
+  await ops.goto("/fr/contrats?onglet=grilles&portee=contrat");
+  await expect(rows(ops)).toContainText("Attend le contrat");
+  await ops.getByRole("tab", { name: "Contrats clients" }).click();
+  await ops.getByRole("button", { name: /^Valider le contrat de/ }).click();
+  await ops
+    .getByRole("dialog", { name: "Valider le contrat" })
+    .getByRole("button", { name: "Valider le contrat" })
+    .click();
+  await ops.getByRole("tab", { name: "Grilles tarifaires" }).click();
+  await expect(rows(ops)).not.toContainText("Attend le contrat");
 });
 
 test("GES-01: removing a line of a refused form does not move its error to another line", async ({

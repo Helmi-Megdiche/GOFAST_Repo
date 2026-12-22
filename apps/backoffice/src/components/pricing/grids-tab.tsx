@@ -10,13 +10,14 @@ import { fetchCatalog } from "@/lib/phone-order";
 import {
   GRID_SCOPES,
   GRID_VIEWS,
-  fetchDraftContracts,
+  fetchIdleContracts,
   fetchPriceLists,
   gridListQuery,
   gridsSearch,
   parseGridsFilters,
   refetchGrid,
   type GridsFilters,
+  type IdleContracts,
   type PriceList,
 } from "@/lib/price-grids";
 import { ViewChips } from "../merchants/shared";
@@ -26,25 +27,25 @@ import { GridDetail } from "./grid-detail";
 import { GridTable } from "./grid-list";
 import { useForbidden } from "./use-forbidden";
 
-const NO_CONTRACT: ReadonlySet<string> = new Set();
+const NO_CONTRACT: IdleContracts = new Map();
 const failed = <S extends string>(status: S) => ({
   status: status === "rejected" ? ("unavailable" as const) : (status as Exclude<S, "rejected">),
 });
 
 async function load(client: ApiClient, filters: GridsFilters, picked: PriceList | null) {
-  const [list, current, catalog, drafts, again] = await Promise.all([
+  const [list, current, catalog, idle, again] = await Promise.all([
     fetchPriceLists(client, gridListQuery(filters)),
     filters.scope === "general"
       ? fetchPriceLists(client, { scope: "general", in_force: true })
       : null,
     fetchCatalog(client),
-    filters.scope === "contract" ? fetchDraftContracts(client) : null,
+    filters.scope === "contract" ? fetchIdleContracts(client) : null,
     // The grid on screen may be on no page of the list any more (a cut approval under "À valider"): never show the old copy.
     picked ? refetchGrid(client, picked) : null,
   ]);
   if (list.status !== "ok") return failed(list.status);
   if (current && current.status !== "ok") return failed(current.status);
-  if (drafts && drafts.status !== "ok") return failed(drafts.status);
+  if (idle && idle.status !== "ok") return failed(idle.status);
   if (again && again.status !== "ok") return failed(again.status);
   if (catalog.status !== "ok") return failed(catalog.status);
   return {
@@ -52,13 +53,20 @@ async function load(client: ApiClient, filters: GridsFilters, picked: PriceList 
     list,
     current: current?.items[0],
     catalog: catalog.catalog,
-    draftContracts: drafts?.ids ?? NO_CONTRACT,
+    idleContracts: idle?.idle ?? NO_CONTRACT,
     again: again?.items[0],
   };
 }
 
 /** A25 "Grilles tarifaires" (GES-01, DR14, DR17): the grid on screen, then every grid of the scope. */
-export function GridsTab({ onForbidden }: { onForbidden: () => void }) {
+export function GridsTab({
+  contractsVersion,
+  onForbidden,
+}: {
+  /** Moves when a contract changes in the next tab: it decides whether a grid prices. */
+  contractsVersion: number;
+  onForbidden: () => void;
+}) {
   const t = useTranslations("backoffice.pricing");
   const params = useSearchParams();
   const router = useRouter();
@@ -68,7 +76,7 @@ export function GridsTab({ onForbidden }: { onForbidden: () => void }) {
   const [picked, setPicked] = useState<PriceList | null>(null);
   const { answer, reload } = useRead(
     (client) => load(client, filters, picked),
-    `grids:${filters.scope}:${filters.view}:${version}`,
+    `grids:${filters.scope}:${filters.view}:${version}:${contractsVersion}`,
   );
   useForbidden(answer, onForbidden);
   const [notice, setNotice] = useState<string | null>(params.get("nouvelle") ? t("created") : null);
@@ -114,7 +122,7 @@ export function GridsTab({ onForbidden }: { onForbidden: () => void }) {
           key={grid.id}
           grid={grid}
           catalog={ok.catalog}
-          draftContracts={ok.draftContracts}
+          idleContracts={ok.idleContracts}
           headingRef={heading}
           onApproved={(approved) => {
             setPicked(approved);
@@ -146,7 +154,7 @@ export function GridsTab({ onForbidden }: { onForbidden: () => void }) {
             answer={ok.list}
             query={gridListQuery(filters)}
             selected={grid?.id}
-            draftContracts={ok.draftContracts}
+            idleContracts={ok.idleContracts}
             onView={(next) => {
               setNotice(null);
               setPicked(next);

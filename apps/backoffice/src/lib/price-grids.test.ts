@@ -16,7 +16,7 @@ import {
   type PriceList,
 } from "./price-grids";
 
-const none: ReadonlySet<string> = new Set();
+const none = new Map<string, "draft" | "ended">();
 const grid = (over: Partial<PriceList> = {}): PriceList => ({
   id: "g1",
   contract_id: null,
@@ -72,9 +72,15 @@ describe("GES-01 the state of a grid", () => {
   });
   it("R206 an approved grid of a contract still to approve waits for it, it is not past", () => {
     const own = grid({ contract_id: "c1", in_force: false });
-    expect(gridState(own, now, new Set(["c1"]))).toBe("waitingContract");
-    expect(gridState(own, now, new Set(["c2"]))).toBe("past");
-    expect(gridState({ ...own, status: "draft" }, now, new Set(["c1"]))).toBe("pending");
+    const waits = new Map([["c1", "draft"]] as const);
+    expect(gridState(own, now, waits)).toBe("waitingContract");
+    expect(gridState(own, now, none)).toBe("past");
+    expect(gridState({ ...own, status: "draft" }, now, waits)).toBe("pending");
+  });
+  it("R206 a future grid of an ended contract will never price: it is past, not upcoming", () => {
+    const own = grid({ contract_id: "c1", in_force: false, valid_from: "2027-01-01T00:00:00Z" });
+    expect(gridState(own, now, none)).toBe("upcoming");
+    expect(gridState(own, now, new Map([["c1", "ended"]] as const))).toBe("past");
   });
   it("CC4 T52 starts at the approval once the start day has begun", () => {
     expect(startsAtApproval("2026-12-21", "2026-12-22")).toBe(true);
