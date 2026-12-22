@@ -870,7 +870,7 @@
    "group": "borest",
    "title": "Claims for staff, API: queue, priority, thread, internal notes, templates, archiving",
    "state": "done",
-   "prs": [412]
+   "prs": [412, 417]
   },
   {
    "id": "BOR3",
