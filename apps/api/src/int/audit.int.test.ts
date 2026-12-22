@@ -276,6 +276,17 @@ describe("T49 the chain", () => {
     expect(problems(await integrity())).toEqual(CLEAN);
   });
 
+  it("T49 R805: an entry dated in the future does not keep the next ones from being sealed", async () => {
+    const future = await insert({ at: "2099-01-01T00:00:00Z", entity: "future" });
+    await runAuditSeal(workerDb);
+    expect((await seals()).at(-1)!.event_id).toBe(future);
+    const next = await insert({ entity: "next" });
+    await runAuditSeal(workerDb);
+    expect((await seals()).at(-1)!.event_id).toBe(next);
+    expect((await integrity()).waiting).toBe(0);
+    expect(problems(await integrity())).toEqual(CLEAN);
+  });
+
   it("T49 R805: an entry dated more than a day before the last sealed one is not linked, and shows as waiting", async () => {
     await q("begin");
     try {

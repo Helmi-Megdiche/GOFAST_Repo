@@ -77,7 +77,8 @@ create policy audit_seals_insert_worker on gestion.audit_seals for insert to fas
 
 -- Links up to `p_limit` entries that have no link, oldest first, and returns the new head (no row when nothing was linked). One sealer at
 -- a time (the lock ends with the transaction). Only entries from one day before the last linked one are looked at: `at` is the start of
--- the writing transaction, so a long one commits behind newer entries. An older one stays unlinked, and the check counts it as waiting.
+-- the writing transaction, so a long one commits behind newer entries. An older one stays unlinked, and the check counts it as waiting. The
+-- writer of an entry can give it any time, so one dated in the future never moves that day past the moment it was linked.
 create function gestion.seal_audit_events(p_limit int) returns table (seq bigint, chain text)
   language plpgsql set search_path = pg_catalog as $$
 #variable_conflict use_column
@@ -92,7 +93,7 @@ begin
   select s.seq, s.chain into v_seq, v_chain from gestion.audit_seals s order by s.seq desc limit 1;
   v_seq := coalesce(v_seq, 0);
   v_chain := coalesce(v_chain, '');
-  select e.at - interval '24 hours' into v_from
+  select least(e.at, s.sealed_at) - interval '24 hours' into v_from
     from gestion.audit_seals s join gestion.audit_events e on e.id = s.event_id order by s.seq desc limit 1;
   for v_event in
     select e.id, e.fingerprint from gestion.audit_events e
@@ -133,8 +134,8 @@ create function gestion.audit_integrity()
   ),
   joined as (
     select l.seq, l.event_id as linked_id, l.chain, e.id, e.at,
-           e.id is not null and (e.now_is <> e.fingerprint or (l.seq is not null and e.now_is <> l.fingerprint)
-             or (l.seq is not null and e.fingerprint <> l.fingerprint)) as is_altered,
+           e.id is not null and (e.now_is is distinct from e.fingerprint
+             or (l.seq is not null and e.fingerprint is distinct from l.fingerprint)) as is_altered,
            l.seq is not null and e.id is null as is_missing,
            l.seq is not null and (l.seq <> coalesce(l.previous_seq, 0) + 1
              or l.chain <> encode(sha256(convert_to(coalesce(l.previous_chain, '') || ':' || l.seq || ':' || l.fingerprint, 'UTF8')), 'hex')
