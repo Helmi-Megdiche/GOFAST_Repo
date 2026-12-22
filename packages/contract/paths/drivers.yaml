@@ -25,3 +25,35 @@ get:
     "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
     "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
     "500": { $ref: "../responses/errors.yaml#/InternalError" }
+post:
+  operationId: createDriver
+  summary: Create a driver account
+  description: >-
+    Addition to the cahier (BO-11 "Livreurs : dossier", LIV-01; the table has no route for drivers). DR19: Logistique and Admin only. The
+    account has no phone enrolled and cannot sign in: `openDriverPhoneRegistration` comes next, then the first launch of the app
+    (team decision, #189). It has no profile either: zones, vehicle and papers are set with `PATCH /v1/drivers/{id}/profile` before any
+    assignment (R302). Written in the audit log. Refusals, with nothing written: 422 RULE_REFUSED with the field `phone` and the reason
+    `phoneTaken` when any account has that phone (R101), which also stops a call sent twice; 429 after 20 calls of `createDriver` and
+    `openDriverPhoneRegistration` together by one person in a rolling hour (PROVISIONAL).
+  tags: [driver]
+  x-roles: [logistics, admin]
+  x-replay: none
+  x-cahier: addition
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema: { $ref: "../schemas/driver.yaml#/DriverCreate" }
+  responses:
+    "201":
+      description: Created, with no phone enrolled.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/driver.yaml#/DriverListItem" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "409": { $ref: "../responses/errors.yaml#/StateConflict" }
+    "422": { $ref: "../responses/errors.yaml#/RuleRefused" }
+    "429": { $ref: "../responses/errors.yaml#/TooManyAttempts" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

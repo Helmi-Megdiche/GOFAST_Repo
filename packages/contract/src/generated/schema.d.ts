@@ -694,7 +694,7 @@ export interface paths {
         };
         /**
          * List the enrolled devices
-         * @description LIV-01. A driver sees their own devices; Logistique and Admin see all of them (the rights layer decides "own", and another driver's device never appears). Cursor pagination, ordered by `enrolled_at`, newest first. Devices that were removed are not listed. Enrolment is not part of this contract (G-30). A device is listed by its server-made `id`; the phone's `device_id` is never returned.
+         * @description LIV-01. A driver sees their own devices; Logistique and Admin see all of them (the rights layer decides "own", and another driver's device never appears). Cursor pagination, ordered by `enrolled_at`, newest first. Devices that were removed are not listed. A phone is enrolled with `registerDriverPhone`. A device is listed by its server-made `id`; the phone's `device_id` is never returned.
          */
         get: operations["listDevices"];
         put?: never;
@@ -858,7 +858,7 @@ export interface paths {
         };
         /**
          * Read the first name behind a device
-         * @description LIV-01, AL01. Public: the phone has no session yet and needs the driver's first name before the PIN, and the "unknown device" screen when the device is not known. Answers only `first_name` and `locked_until` (null when the driver is not locked); the `device_id` is never echoed. An unknown device and a revoked one give the same 404 NOT_FOUND, so the answer does not tell which. Attempts are limited per IP and per device (429 with `Retry-After`; server settings). The lookup is acceptable as a public route only because `device_id` is a random v4 UUID held by the phone alone. How a phone becomes a known device (who enrols it, with what proof, how many devices a driver may have) is not in the cahier and is NOT in this contract: it is open as G-30 and no enrolment route exists yet.
+         * @description LIV-01, AL01. Public: the phone has no session yet and needs the driver's first name before the PIN, and the "unknown device" screen when the device is not known. Answers only `first_name` and `locked_until` (null when the driver is not locked); the `device_id` is never echoed. An unknown device and a revoked one give the same 404 NOT_FOUND, so the answer does not tell which. Attempts are limited per IP and per device (429 with `Retry-After`; server settings). The lookup is acceptable as a public route only because `device_id` is a random v4 UUID held by the phone alone. A phone becomes a known device with `registerDriverPhone` (team decision, #189).
          */
         get: operations["getDriverDevice"];
         put?: never;
@@ -887,6 +887,46 @@ export interface paths {
          */
         put: operations["setDriverDuty"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/driver/registrations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Enrol this phone with the SMS code and choose the PIN
+         * @description LIV-01, team decision #189. Public: the first launch of the driver app. With the code sent to the driver's number, the phone that holds `device_id` becomes the driver's only phone and `pin` its PIN. It opens no session: the app then signs in with `createDriverSession`. The registration is used once. The checks run in this order: the body (400; a PIN of another length than the server setting is 400 on `pin`, reason `invalid`, and the code is not spent), the limits (429), `device_id` (422 RULE_REFUSED, reason `deviceTaken`, when a phone in use already has it; the code is not spent), then the code. A wrong code is 422 RULE_REFUSED with the field `code`, the reason `wrong`, `expired` or `noCode`, and `details.attempts_left`, the same whether or not a registration is open for that number. Too many wrong codes lock the number (429 with `Retry-After`), and 10 wrong codes in all (PROVISIONAL) close the registration: staff must open it again. The PIN, the code and `device_id` are never logged and never returned; the server keeps only a hash of the PIN and of `device_id`.
+         */
+        post: operations["registerDriverPhone"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/driver/registrations/code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send the first-launch code to a driver's phone
+         * @description LIV-01, team decision #189. Public: the phone has no session yet. The driver types their number at the first launch of the app. The same answer whether or not a registration is open for that number; the SMS leaves only when one is. It goes through the outbox, in the language of `Accept-Language`. The code has the length, the life, the resend delay and the limits of `createPhoneCheck` (429 with `Retry-After`), but it is not a phone check: no other route accepts it.
+         */
+        post: operations["sendDriverRegistrationCode"];
         delete?: never;
         options?: never;
         head?: never;
@@ -946,7 +986,11 @@ export interface paths {
          */
         get: operations["listDrivers"];
         put?: never;
-        post?: never;
+        /**
+         * Create a driver account
+         * @description Addition to the cahier (BO-11 "Livreurs : dossier", LIV-01; the table has no route for drivers). DR19: Logistique and Admin only. The account has no phone enrolled and cannot sign in: `openDriverPhoneRegistration` comes next, then the first launch of the app (team decision, #189). It has no profile either: zones, vehicle and papers are set with `PATCH /v1/drivers/{id}/profile` before any assignment (R302). Written in the audit log. Refusals, with nothing written: 422 RULE_REFUSED with the field `phone` and the reason `phoneTaken` when any account has that phone (R101), which also stops a call sent twice; 429 after 20 calls of `createDriver` and `openDriverPhoneRegistration` together by one person in a rolling hour (PROVISIONAL).
+         */
+        post: operations["createDriver"];
         delete?: never;
         options?: never;
         head?: never;
@@ -967,6 +1011,26 @@ export interface paths {
         get: operations["getDriver"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/drivers/{id}/phone-registration": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Let a driver register their phone
+         * @description Addition to the cahier (LIV-01 "appareil reconnu"; team decision, #189: Logistique registers the phone in the back-office, an SMS code at the first launch, then the PIN; one phone per driver). DR19: Logistique and Admin only. For 72 hours (PROVISIONAL), one phone can be enrolled for this driver with the code sent to `phone` (`sendDriverRegistrationCode`, `registerDriverPhone`). No SMS leaves now. `phone` becomes the number of the driver when it differs (a new SIM card, a typing mistake). Calling again starts the 72 hours again and replaces the previous registration. Written in the audit log. Refusals, with nothing written: 404 for an unknown driver; 409 STATE_CONFLICT with the field `phone` and the reason `activePhone` while the driver has an enrolled phone: remove it first (`DELETE /v1/devices/{id}`, DR20); 422 RULE_REFUSED with the field `phone` and the reason `phoneTaken` when another account has that phone (R101); 429, see `createDriver`.
+         */
+        post: operations["openDriverPhoneRegistration"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4169,6 +4233,12 @@ export interface components {
             /** @description By French name. Not paged, the map needs all of them. */
             items: components["schemas"]["DispatchZone"][];
         };
+        /** @description BO-11. A new driver account (`createDriver`). */
+        DriverCreate: {
+            name: string;
+            /** @description The driver's own number. The first-launch code goes there. */
+            phone: components["schemas"]["PhoneE164"];
+        };
         /** @description What the sign-in screen needs before the PIN (AL01): the first name of the driver this phone belongs to, and whether the driver is locked. Nothing else about the driver is public. The `device_id` is not echoed: no route ever returns it. */
         DriverDeviceHint: {
             first_name: string;
@@ -4182,7 +4252,7 @@ export interface components {
         };
         /** @description BO-11. One driver account of the back-office drivers screen: the identity, the duty, the profile fields of `DriverProfile` and the state of the papers. It carries no PIN and never the phone's secret `device_id`. */
         DriverListItem: {
-            /** @description The platform of the driver's device with the most recent `last_seen_at` (`ios` needs the app open to send positions, R305). A device's platform is the one recorded when it was enrolled (`driver:enrol --platform`). Null when no device is enrolled. */
+            /** @description The platform of the driver's device with the most recent `last_seen_at` (`ios` needs the app open to send positions, R305). A device's platform is the one recorded when it was enrolled (`registerDriverPhone`). Null when no device is enrolled. */
             device_platform: ("android" | "ios") | null;
             driver_id: components["schemas"]["ResourceId"];
             /** @description As in `DriverProfile`. Null until set. */
@@ -4196,6 +4266,8 @@ export interface components {
             on_duty: boolean;
             papers: components["schemas"]["DriverPapers"];
             phone: components["schemas"]["PhoneE164"];
+            /** @description Until when the driver can register their phone with the SMS code (`openDriverPhoneRegistration`). Null when no registration is open: never opened, used, closed after too many wrong codes, or past its end. */
+            phone_registration_until: components["schemas"]["UtcTimestamp"] | null;
             /** @description From the driver profile. Null until set. */
             vehicle_kind: components["schemas"]["VehicleKind"] | null;
             /** @description The délégations the driver covers (the `id` of a zone of `GET /v1/zones`). */
@@ -4211,6 +4283,10 @@ export interface components {
         DriverPapers: {
             inspection: components["schemas"]["PaperState"];
             insurance: components["schemas"]["PaperState"];
+        };
+        DriverPhoneRegistrationRequest: {
+            /** @description The number that receives the code. It becomes the driver's number when it differs. */
+            phone: components["schemas"]["PhoneE164"];
         };
         /** @description What R302 needs to know about a driver besides the duty: where, with what, and whether the papers are up to date. Read by Direction, Opérations, Logistique and Admin; written by Logistique and Admin (DR19). */
         DriverProfile: {
@@ -4231,6 +4307,27 @@ export interface components {
             vehicle_kind?: components["schemas"]["VehicleKind"] | null;
             /** @description The whole list: it replaces the previous one. */
             zones?: components["schemas"]["ResourceId"][];
+        };
+        DriverRegistrationCodeRequest: {
+            phone: components["schemas"]["PhoneE164"];
+        };
+        /** @description The first launch of the driver app (LIV-01, */
+        DriverRegistrationRequest: {
+            /** @description The digits of the SMS code. Their number comes from the settings. */
+            code: string;
+            /** @description The random (v4) UUID the phone made at its first launch, as in `DriverSignInRequest`. */
+            device_id: components["schemas"]["ResourceId"];
+            phone: components["schemas"]["PhoneE164"];
+            /**
+             * Format: password
+             * @description The PIN the driver chose, digits only. The number of digits is a server setting (team decision,
+             */
+            pin: string;
+            /**
+             * @description `ios` needs the app open to send positions (R305).
+             * @enum {string}
+             */
+            platform: "android" | "ios";
         };
         /** @description The answer of the driver sign-in: the signed-in driver (the fields of `DriverMe`) and, for `transport: bearer` only, the session id to send as `Authorization: Bearer`. It carries no phone, no e-mail and no earnings. */
         DriverSignedIn: {
@@ -8838,6 +8935,64 @@ export interface operations {
             500: components["responses"]["InternalError"];
         };
     };
+    registerDriverPhone: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DriverRegistrationRequest"];
+            };
+        };
+        responses: {
+            /** @description The phone is enrolled. The same body as `getDriverDevice`. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriverDeviceHint"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            403: components["responses"]["AccessDenied"];
+            409: components["responses"]["StateConflict"];
+            422: components["responses"]["RuleRefused"];
+            429: components["responses"]["TooManyAttempts"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    sendDriverRegistrationCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DriverRegistrationCodeRequest"];
+            };
+        };
+        responses: {
+            /** @description Accepted. It does not say whether an SMS leaves. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhoneCheckSent"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            403: components["responses"]["AccessDenied"];
+            429: components["responses"]["TooManyAttempts"];
+            500: components["responses"]["InternalError"];
+        };
+    };
     getDriverSession: {
         parameters: {
             query?: never;
@@ -8920,6 +9075,37 @@ export interface operations {
             500: components["responses"]["InternalError"];
         };
     };
+    createDriver: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DriverCreate"];
+            };
+        };
+        responses: {
+            /** @description Created, with no phone enrolled. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriverListItem"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            409: components["responses"]["StateConflict"];
+            422: components["responses"]["RuleRefused"];
+            429: components["responses"]["TooManyAttempts"];
+            500: components["responses"]["InternalError"];
+        };
+    };
     getDriver: {
         parameters: {
             query?: never;
@@ -8945,6 +9131,41 @@ export interface operations {
             401: components["responses"]["AuthRequired"];
             403: components["responses"]["AccessDenied"];
             404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    openDriverPhoneRegistration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The id of a driver account. */
+                id: components["parameters"]["DriverId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DriverPhoneRegistrationRequest"];
+            };
+        };
+        responses: {
+            /** @description The driver, with `phone_registration_until` set. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriverListItem"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
+            422: components["responses"]["RuleRefused"];
+            429: components["responses"]["TooManyAttempts"];
             500: components["responses"]["InternalError"];
         };
     };

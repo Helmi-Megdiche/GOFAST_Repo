@@ -177,6 +177,7 @@ DriverListItem:
     - insurance_until
     - inspection_until
     - papers
+    - phone_registration_until
   additionalProperties: false
   properties:
     driver_id: { $ref: "common.yaml#/ResourceId" }
@@ -189,7 +190,7 @@ DriverListItem:
       description: The last request the driver's devices made. Null when none.
       oneOf: [{ $ref: "common.yaml#/UtcTimestamp" }, { type: "null" }]
     device_platform:
-      description: The platform of the driver's device with the most recent `last_seen_at` (`ios` needs the app open to send positions, R305). A device's platform is the one recorded when it was enrolled (`driver:enrol --platform`). Null when no device is enrolled.
+      description: The platform of the driver's device with the most recent `last_seen_at` (`ios` needs the app open to send positions, R305). A device's platform is the one recorded when it was enrolled (`registerDriverPhone`). Null when no device is enrolled.
       oneOf: [{ type: string, enum: [android, ios] }, { type: "null" }]
     vehicle_kind:
       description: From the driver profile. Null until set.
@@ -206,6 +207,11 @@ DriverListItem:
       oneOf: [{ type: string, format: date }, { type: "null" }]
       description: As in `DriverProfile`. Null until set.
     papers: { $ref: "#/DriverPapers" }
+    phone_registration_until:
+      description: >-
+        Until when the driver can register their phone with the SMS code (`openDriverPhoneRegistration`). Null when no registration is open:
+        never opened, used, closed after too many wrong codes, or past its end.
+      oneOf: [{ $ref: "common.yaml#/UtcTimestamp" }, { type: "null" }]
 DriverList:
   type: object
   required: [items, next_cursor]
@@ -283,3 +289,50 @@ PositionBatchResult:
       description: >-
         Positions not recorded: an `event_id` already received with the same content (replay by event, R402), or a point taken while the driver
         was off duty (judged by `occurred_at`; never stored).
+DriverCreate:
+  type: object
+  description: BO-11. A new driver account (`createDriver`).
+  required: [name, phone]
+  additionalProperties: false
+  properties:
+    name: { type: string, minLength: 1, maxLength: 120 }
+    phone:
+      $ref: "common.yaml#/PhoneE164"
+      description: The driver's own number. The first-launch code goes there.
+DriverPhoneRegistrationRequest:
+  type: object
+  required: [phone]
+  additionalProperties: false
+  properties:
+    phone:
+      $ref: "common.yaml#/PhoneE164"
+      description: The number that receives the code. It becomes the driver's number when it differs.
+DriverRegistrationCodeRequest:
+  type: object
+  required: [phone]
+  additionalProperties: false
+  properties:
+    phone: { $ref: "common.yaml#/PhoneE164" }
+DriverRegistrationRequest:
+  type: object
+  description: The first launch of the driver app (LIV-01, #189).
+  required: [phone, code, device_id, pin, platform]
+  additionalProperties: false
+  properties:
+    phone: { $ref: "common.yaml#/PhoneE164" }
+    code:
+      type: string
+      pattern: "^[0-9]+$"
+      description: The digits of the SMS code. Their number comes from the settings.
+    device_id:
+      description: The random (v4) UUID the phone made at its first launch, as in `DriverSignInRequest`.
+      $ref: "common.yaml#/ResourceId"
+    pin:
+      type: string
+      pattern: "^[0-9]+$"
+      format: password
+      description: The PIN the driver chose, digits only. The number of digits is a server setting (team decision, #189).
+    platform:
+      type: string
+      enum: [android, ios]
+      description: "`ios` needs the app open to send positions (R305)."
