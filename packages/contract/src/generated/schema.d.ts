@@ -2103,6 +2103,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/role-changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the role changes that need the approval of management
+         * @description ADM5 (DR34, CC3). Newest request first (`requested_at`), cursor pagination. A role given without approval is not here: it is in the audit log.
+         */
+        get: operations["listRoleChanges"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/role-changes/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve a role that carries an accounting right
+         * @description ADM5 (DR34, CC3). Management approves a `pending` change. Never the person who asked (403 SAME_ACTOR, reason `requestedBySelf`) nor the person it is for (403 SAME_ACTOR, reason `ownAccount`), before the state and before anything is written. The role of the approver is read again when the change is applied, so of two managers who approve each other's removal at once the second gets 403 ACCESS_DENIED. The role counts at once. When `opens_account` is true the account opens too: `active` when the person had finished an invitation, else `invited`, and the invitation leaves now. Written in the audit log with the role before and after (R805). Idempotent by key (R202). Refusals, with nothing written: 409 STATE_CONFLICT with the field `status` and the reason `notPending` (approved or canceled), or `lastAdmin` (the change would leave no admin who can sign in); 409 KEY_REUSED when the key was used with other content.
+         */
+        post: operations["approveRoleChange"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/services": {
         parameters: {
             query?: never;
@@ -2222,6 +2262,46 @@ export interface paths {
         get: operations["listSettings"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/staff/invitations/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Choose a password and link the authenticator app
+         * @description ADM5 (T60). The account becomes `active` and the link stops working. No session is opened: the person then signs in with `createStaffSession`, with a later code, since a code works once. Refusals, with nothing written: 422 RULE_REFUSED with the field `password` and the reason `passwordTooShort`, or the field `code` and the reason `invalid` (a wrong code, or `openStaffInvitation` was never called); 404 for an unknown, expired, replaced or used token. Limited per IP (429).
+         */
+        post: operations["acceptStaffInvitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/staff/invitations/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read an invitation and get the secret for the authenticator app
+         * @description ADM5 (T60). The page behind the link calls it. The secret is made at the first call and stays the same for this link, so the page can be reloaded; a new link has a new secret. An unknown, expired, replaced or used token gives the same 404. Limited per IP (429).
+         */
+        post: operations["openStaffInvitation"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2474,6 +2554,70 @@ export interface paths {
         get: operations["getTracking"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the staff accounts
+         * @description ADM5 (DR33, screen A31). The accounts of the internal teams, oldest first, cursor pagination. Customers, merchants and drivers are not listed.
+         */
+        get: operations["listStaffUsers"];
+        put?: never;
+        /**
+         * Create a staff account and invite the person
+         * @description ADM5 (DR33). Admin only. The account has no password: an e-mail with a single-use link goes to the person, who chooses a password and links an authenticator app (`openStaffInvitation`, `acceptStaffInvitation`). The link lasts 72 hours (PROVISIONAL, team value). DR34, CC3: a role that carries an accounting right is asked by an admin and approved by management. PROVISIONAL (team choice): these roles are `accountant` and `management`. The account is then `awaiting_approval`, no e-mail leaves, and `pending_role_change` holds the request until `approveRoleChange`. First setup only: while no `management` account is `active` or `invited`, nobody can approve, so an admin gives the role `management` (and no other) to one person without approval; the audit log marks it `first_setup`. Every step is written in the audit log (R805). Refusals, with nothing written: 422 RULE_REFUSED with the field `email` and the reason `emailTaken` when any account has that e-mail (R101), which also stops a call sent twice; 429 after 20 calls by one admin in a rolling hour (PROVISIONAL). 409 only when the database is busy.
+         */
+        post: operations["createStaffUser"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/users/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change the name or the role of a staff member, or take the access away
+         * @description ADM5 (DR33). The PATCH of the cahier row `/v1/users` (technique-api.md:42), with the account in the path. Admin only. Only the fields sent change; a name is always saved at once. `active` cannot be sent with `role` (400, field `role`, reason `invalid`). A new role counts from the person's next request. DR34, CC3: with the list of `createStaffUser` (`accountant`, `management`), an open account never gains or loses such a role, and no account is ever opened with one, before management approves (taking the whole access away never waits); no invitation leaves before that. The first setup exception of `createStaffUser` applies here too. What a call does, by `status`. `active` or `invited`: a `role` with no accounting right on either side counts at once; otherwise the account keeps its role and `pending_role_change` holds the request. Another role asked replaces a waiting request; the role already held cancels it. `active: true` changes nothing. `awaiting_approval`: a `role` with no accounting right counts at once, cancels the request and sends the invitation (or makes the account `active` when the person had finished one); another role with an accounting right replaces the request; the same role and `active: true` change nothing, the request still waits. `disabled`: a `role` counts at once and the account stays disabled, with no right. `active: true` opens the account, `active` when the person had finished an invitation, else `invited` with a new one; when its role carries an accounting right the account becomes `awaiting_approval` instead. `active: false` counts at once in every status, but for the two refusals below: it ends the sessions, cancels the invitation and the request, and keeps the name and the history. Every change is written in the audit log with the values before and after (R805); a call that changes nothing answers 200 and writes nothing. Refusals, with nothing written: 409 STATE_CONFLICT with the field `role` or `active` and the reason `ownAccount` (an admin changes neither their own role nor their own access), or `lastManagement` (`active: false` on the only `management` account whose status is `active`: nobody could approve any more; give the role to someone else first). At any time at least one admin keeps access, also when two admins act on each other at the same moment (the second is refused with 403). 404 for an unknown account, a customer, a merchant or a driver; 429 as in `createStaffUser` when the call sends an invitation.
+         */
+        patch: operations["updateStaffUser"];
+        trace?: never;
+    };
+    "/v1/users/{id}/invitation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send the invitation again
+         * @description ADM5 (screen A31, "Relancer"). Admin only. A new link goes to the same address with a new secret for the authenticator app; the former link and secret stop working. Refusals, with nothing written: 409 STATE_CONFLICT with the field `status` and the reason `notInvited` when the account is not `invited`; 429 as in `createStaffUser`.
+         */
+        post: operations["resendStaffInvitation"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5279,6 +5423,43 @@ export interface components {
          * @enum {string}
          */
         ReturnFault: "none" | "gofast";
+        RoleChange: {
+            /**
+             * Format: date-time
+             * @description The instant the role took effect. Null unless `approved`.
+             */
+            approved_at: string | null;
+            /**
+             * Format: uuid
+             * @description The management account that approved, never the one that asked (CC3). Null unless `approved`.
+             */
+            approved_by: string | null;
+            id: components["schemas"]["ResourceId"];
+            /** @description True when the approval also gives access to a new or a disabled account, so the approver sees it. Always true with a null `role_before`. */
+            opens_account: boolean;
+            /** Format: date-time */
+            requested_at: string;
+            /** @description The admin account that asked (DR34). */
+            requested_by: components["schemas"]["ResourceId"];
+            role_after: components["schemas"]["StaffRole"];
+            /** @description The role held when the change was asked for. Null for a new or a disabled account, which holds no right. */
+            role_before: components["schemas"]["StaffRole"] | null;
+            status: components["schemas"]["RoleChangeStatus"];
+            /** Format: email */
+            user_email: string | null;
+            user_id: components["schemas"]["ResourceId"];
+            user_name: string | null;
+        };
+        RoleChangePage: {
+            items: components["schemas"]["RoleChange"][];
+            /** @description Pass it as `cursor` for the next page. Null on the last page. */
+            next_cursor: string | null;
+        };
+        /**
+         * @description `canceled`: overtaken before the approval, by another role asked for the same person or because the account was disabled.
+         * @enum {string}
+         */
+        RoleChangeStatus: "pending" | "approved" | "canceled";
         /** @description The body of a RULE_REFUSED answer. The code is fixed by the status. */
         RuleRefusedBody: {
             error: components["schemas"]["ErrorInfo"] & {
@@ -5484,8 +5665,50 @@ export interface components {
          * @enum {string}
          */
         StaffAlertKind: "missionRefusals" | "ceilingWarn" | "cashCeiling" | "cashNotRemitted" | "cashGap" | "cashCollectionGap" | "cashEscalated" | "proofFar" | "proofCodeRepeated" | "proofRejected" | "proofTampered" | "proofStateChanged" | "driverAlertsRepeated" | "ttnDown" | "ttnRejected";
+        /** @description The last invitation, while it has not been accepted. The link itself is never in an answer. */
+        StaffInvitation: {
+            /**
+             * Format: date-time
+             * @description After this instant the link no longer works and the admin sends another (`resendStaffInvitation`).
+             */
+            expires_at: string;
+            /** Format: date-time */
+            sent_at: string;
+        };
+        StaffInvitationAccept: {
+            /** @description The 6 digits the authenticator app shows for the secret of `openStaffInvitation`. */
+            code: string;
+            /**
+             * Format: password
+             * @description The minimum length is checked from the settings; a short one gives RULE_REFUSED `passwordTooShort`.
+             */
+            password: string;
+            token: components["schemas"]["StaffInvitationToken"];
+        };
+        StaffInvitationOpen: {
+            token: components["schemas"]["StaffInvitationToken"];
+        };
+        StaffInvitationSetup: {
+            /** Format: email */
+            email: string;
+            /** Format: date-time */
+            expires_at: string;
+            name: string | null;
+            /** @description What the page draws as a QR code for the authenticator app. */
+            otpauth_uri: string;
+            role: components["schemas"]["StaffRole"];
+            /** @description The same secret in base32, to type by hand. */
+            secret: string;
+        };
+        /** @description The secret of the link in the invitation e-mail. Sent in the body, never in a URL the server sees. */
+        StaffInvitationToken: string;
         /** @description R3, B2 (26a). A staff member's free-text reason, stored as the note of the event (`reason_note`), never shown to the customer or the recipient (R405). 1 to 500 characters: a technical cap, not a business value (RV-07); a NUL character answers 400 VALIDATION_FAILED (RV-22). */
         StaffReason: string;
+        /**
+         * @description ADM5 (DR33, #227). The role of a member of the internal teams, one per person, as the columns of "Rôles et droits" name them: Direction, Responsable des opérations, Agent de commandes, Responsable logistique, Service client, Comptable, Caissier, Administrateur, Gestionnaire RH (`hr`; its own routes, documents DR31 and HR files DR36, are L2). A driver is not here: a driver has a profile and signs in to the driver app.
+         * @enum {string}
+         */
+        StaffRole: "management" | "operations" | "agent" | "logistics" | "customer_service" | "accountant" | "cashier" | "admin" | "hr";
         /** @description The back-office sign-in (T60): the e-mail or phone, the password and the 6 digits of the authenticator app. */
         StaffSignInRequest: {
             /** @description The 6 digits of the authenticator app (TOTP, 30 s). */
@@ -5577,6 +5800,53 @@ export interface components {
             id: components["schemas"]["ResourceId"];
             /** @description The state of the order. */
             status: string;
+        };
+        StaffUser: {
+            /** Format: date-time */
+            created_at: string;
+            /** Format: email */
+            email: string | null;
+            id: components["schemas"]["ResourceId"];
+            invitation: components["schemas"]["StaffInvitation"] | null;
+            /**
+             * Format: date-time
+             * @description The last back-office sign-in. Null when there is none since this field exists.
+             */
+            last_sign_in_at: string | null;
+            name: string | null;
+            /** @description The request that waits for management, else null. */
+            pending_role_change: components["schemas"]["RoleChange"] | null;
+            /** @description The role held. While `awaiting_approval` it is the role asked for, and while `disabled` the last one; neither gives a right. */
+            role: components["schemas"]["StaffRole"];
+            status: components["schemas"]["StaffUserStatus"];
+            two_factor: components["schemas"]["TwoFactorState"];
+        };
+        StaffUserCreate: {
+            /**
+             * Format: email
+             * @description The professional address. The invitation goes there and the person signs in with it. It cannot be changed later.
+             */
+            email: string;
+            /** @description The language of the invitation and of the account. `fr` when absent (R901). */
+            locale?: components["schemas"]["Locale"];
+            name: string;
+            role: components["schemas"]["StaffRole"];
+        };
+        StaffUserPage: {
+            items: components["schemas"]["StaffUser"][];
+            /** @description Pass it as `cursor` for the next page. Null on the last page. */
+            next_cursor: string | null;
+        };
+        /**
+         * @description `awaiting_approval`: no access and no e-mail sent until management approves the role (`approveRoleChange`). `invited`: the account is open but the person has not finished the invitation. `active`: can sign in. `disabled`: access taken away by an admin; the name and the history stay.
+         * @enum {string}
+         */
+        StaffUserStatus: "awaiting_approval" | "invited" | "active" | "disabled";
+        StaffUserUpdate: {
+            /** @description False takes the access away at once and ends the sessions. True gives it back. */
+            active?: boolean;
+            name?: string;
+            role?: components["schemas"]["StaffRole"];
         };
         /** @description The body of a STATE_CONFLICT answer. The code is fixed by the status. */
         StateConflictBody: {
@@ -5792,6 +6062,11 @@ export interface components {
          */
         TrackingNumber: string;
         /**
+         * @description The second factor (screen A31 "Double auth."). `to_configure`: no authenticator app is linked, so the person cannot sign in. `locked`: too many wrong codes in a row; an operator resets it with `staff:totp reset` (T60).
+         * @enum {string}
+         */
+        TwoFactorState: "to_configure" | "active" | "locked";
+        /**
          * Format: date-time
          * @description An instant in UTC. The client shows it in Africa/Tunis.
          * @example 2026-11-20T09:30:00Z
@@ -5922,7 +6197,7 @@ export interface components {
                 "application/json": components["schemas"]["AccessDeniedBody"];
             };
         };
-        /** @description 403 ACCESS_DENIED or SAME_ACTOR. The role lacks the right (ACCESS_DENIED), or the person validates their own work (SAME_ACTOR, technique-api.md:65). The only 403 with two bodies, both of the cahier's error table; used by the four-eyes steps only: `validateLoss`, `resolveCashGap`, `approveCreditNote`, `issueCreditNote`, `approvePriceList` and `approveSettingChange` (the contract test lists this exception). */
+        /** @description 403 ACCESS_DENIED or SAME_ACTOR. The role lacks the right (ACCESS_DENIED), or the person validates their own work (SAME_ACTOR, technique-api.md:65). The only 403 with two bodies, both of the cahier's error table; used by the four-eyes steps only: `validateLoss`, `resolveCashGap`, `approveCreditNote`, `issueCreditNote`, `approvePriceList`, `approveSettingChange` and `approveRoleChange` (the contract test lists this exception). */
         AccessDeniedOrSameActor: {
             headers: {
                 [name: string]: unknown;
@@ -6070,7 +6345,9 @@ export interface components {
         RecipientId: string;
         /** @description The bearer secret of the link (16 random bytes, 128 bits, as 22 base64url characters without padding). Never log it. */
         RecipientLinkTokenPath: string;
+        RoleChangeId: string;
         SettingChangeId: string;
+        StaffUserId: string;
         /** @description The claim's reference `T-NNNN` (the cahier's `{id}`). */
         TicketRef: components["schemas"]["TicketRef"];
         /** @description A reply template of the claims. */
@@ -9839,6 +10116,68 @@ export interface operations {
             500: components["responses"]["InternalError"];
         };
     };
+    listRoleChanges: {
+        parameters: {
+            query?: {
+                /** @description The `next_cursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Page size. Default 20, maximum 100. Both are provisional values of the settings; the schema keeps the provisional maximum. */
+                limit?: components["parameters"]["Limit"];
+                /** @description Repeatable. Keeps the changes in any of these states. */
+                status?: components["schemas"]["RoleChangeStatus"][];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleChangePage"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    approveRoleChange: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID chosen by the client for one attempt. Kept 24 h with a fingerprint of the request. Same key and same content returns the first answer and does nothing again (R202). Same key and other content gives 409 KEY_REUSED. A second call that arrives while the first is running waits for it and gets the same answer; if the first is still running after the wait (30 s), 409 STATE_CONFLICT with the field `request` and the reason `busy` (#193): ask again with the same key. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: components["parameters"]["RoleChangeId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The change is `approved`. A replay with the same key answers 200 with the same body. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleChange"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDeniedOrSameActor"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflictOrKeyReused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
     listServices: {
         parameters: {
             query?: never;
@@ -10061,6 +10400,61 @@ export interface operations {
             };
             401: components["responses"]["AuthRequired"];
             403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    acceptStaffInvitation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffInvitationAccept"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ValidationFailed"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["RuleRefused"];
+            429: components["responses"]["TooManyAttempts"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    openStaffInvitation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffInvitationOpen"];
+            };
+        };
+        responses: {
+            /** @description The invitation. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffInvitationSetup"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyAttempts"];
             500: components["responses"]["InternalError"];
         };
     };
@@ -10496,6 +10890,132 @@ export interface operations {
             };
             400: components["responses"]["ValidationFailed"];
             404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyAttempts"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listStaffUsers: {
+        parameters: {
+            query?: {
+                /** @description The `next_cursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Page size. Default 20, maximum 100. Both are provisional values of the settings; the schema keeps the provisional maximum. */
+                limit?: components["parameters"]["Limit"];
+                /** @description Repeatable. Keeps the accounts with any of these roles. */
+                role?: components["schemas"]["StaffRole"][];
+                /** @description Repeatable. Keeps the accounts in any of these states. */
+                status?: components["schemas"]["StaffUserStatus"][];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffUserPage"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createStaffUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffUserCreate"];
+            };
+        };
+        responses: {
+            /** @description Created, `invited` or `awaiting_approval`. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffUser"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            409: components["responses"]["StateConflict"];
+            422: components["responses"]["RuleRefused"];
+            429: components["responses"]["TooManyAttempts"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    updateStaffUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["StaffUserId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffUserUpdate"];
+            };
+        };
+        responses: {
+            /** @description The account after the call. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffUser"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
+            429: components["responses"]["TooManyAttempts"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    resendStaffInvitation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["StaffUserId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sent. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffUser"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
             429: components["responses"]["TooManyAttempts"];
             500: components["responses"]["InternalError"];
         };

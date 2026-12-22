@@ -325,6 +325,20 @@ paths:
     $ref: paths/setting-changes.yaml
   /v1/setting-changes/{id}/approve:
     $ref: paths/setting-change-approve.yaml
+  /v1/users:
+    $ref: paths/users.yaml
+  /v1/users/{id}:
+    $ref: paths/user.yaml
+  /v1/users/{id}/invitation:
+    $ref: paths/user-invitation.yaml
+  /v1/role-changes:
+    $ref: paths/role-changes.yaml
+  /v1/role-changes/{id}/approve:
+    $ref: paths/role-change-approve.yaml
+  /v1/staff/invitations/open:
+    $ref: paths/staff-invitation-open.yaml
+  /v1/staff/invitations/accept:
+    $ref: paths/staff-invitation-accept.yaml
   /v1/parcel-labels:
     $ref: paths/parcel-labels.yaml
 components:

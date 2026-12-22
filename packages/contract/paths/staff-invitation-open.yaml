@@ -1,0 +1,26 @@
+post:
+  operationId: openStaffInvitation
+  summary: Read an invitation and get the secret for the authenticator app
+  description: >-
+    ADM5 (T60). The page behind the link calls it. The secret is made at the first call and stays the same for this link, so the page can be reloaded; a new link has a new secret.
+    An unknown, expired, replaced or used token gives the same 404. Limited per IP (429).
+  tags: [auth]
+  x-roles: [public]
+  x-replay: state
+  x-cahier: addition
+  security: []
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema: { $ref: "../schemas/user.yaml#/StaffInvitationOpen" }
+  responses:
+    "200":
+      description: The invitation.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/user.yaml#/StaffInvitationSetup" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "429": { $ref: "../responses/errors.yaml#/TooManyAttempts" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }
