@@ -1,0 +1,31 @@
+get:
+  operationId: getWeeklyControl
+  summary: The weekly control of management for one week
+  description: >-
+    R706, T46. With one accountant, management checks each week the cash gaps, the canceled payments and the credit notes. The three lists of the
+    week, who did each step, the mark of management when there is one, and the state of the last weeks. Addition to the cahier (its table has no
+    route for R706). Management only: R706 names nobody else, and it holds DR02, DR25 and DR27.
+    PROVISIONAL (RB1, the cahier sets none of these): a week runs from Monday 00:00 to Sunday 24:00 in Africa/Tunis; a cash gap counts in the week
+    of its count, a payment in the week it was canceled, a credit note in the week it was issued (one only proposed or approved is not listed).
+    These dates never change, so the lists of an ended week never do; only the follow-up of a gap (`status`, `resolution`, `escalation`) moves on.
+    Refusals: 400 VALIDATION_FAILED on `week`: not a day, not a Monday (`notMonday`) or a week that has not started (`future`).
+  tags: [reports]
+  x-roles: [management]
+  x-replay: none
+  x-cahier: addition
+  parameters:
+    - name: week
+      in: path
+      required: true
+      description: The Monday that starts the week, `YYYY-MM-DD` in Africa/Tunis, from 2000 on. The running week gives its lists so far.
+      schema: { type: string, format: date, pattern: "^20[0-9]{2}-[0-9]{2}-[0-9]{2}$" }
+  responses:
+    "200":
+      description: The control of the week. A week with nothing gives empty lists.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/weekly-control.yaml#/WeeklyControl" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

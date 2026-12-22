@@ -4127,6 +4127,7 @@
         "cashEscalated": "Écart de caisse transmis",
         "cashNotRemittedRaised": "Espèces non remises signalées",
         "cashResolved": "Écart de caisse réglé",
+        "weeklyControlChecked": "Contrôle hebdomadaire effectué",
         "claim_opened": "Réclamation ouverte",
         "claim_reopened": "Réclamation rouverte",
         "claim_updated": "Réclamation modifiée",
@@ -4182,6 +4183,7 @@
       "entities": {
         "account": "Compte",
         "cash_session": "Caisse",
+        "weekly_control": "Contrôle hebdomadaire",
         "codPayout": "Reversement COD",
         "customer": "Client",
         "driver_device": "Téléphone de livreur",
@@ -5252,6 +5254,100 @@
         "drivers": "Chez les livreurs, pas encore compté",
         "driversNote": "Ce montant n'est pas dans le total.",
         "link": "Voir les reversements"
+      }
+    },
+    "weeklyControl": {
+      "title": "Contrôle hebdomadaire",
+      "subtitle": "Semaine du lundi {from} au dimanche {to}",
+      "back": "Retour à Direction",
+      "week": "Semaine",
+      "chooseWeek": "Choisir une semaine",
+      "options": {
+        "plain": "Du {from} au {to}",
+        "running": "Du {from} au {to} (en cours)",
+        "toCheck": "Du {from} au {to} (à contrôler)",
+        "checked": "Du {from} au {to} (contrôlée)"
+      },
+      "errors": {
+        "invalid": "Choisissez une semaine dans la liste.",
+        "notMonday": "Une semaine commence un lundi. Choisissez-la dans la liste.",
+        "future": "Cette semaine n'a pas encore commencé."
+      },
+      "loading": "Chargement du contrôle…",
+      "error": "Impossible de charger le contrôle de la semaine.",
+      "retry": "Réessayer",
+      "status": {
+        "title": "État du contrôle",
+        "running": "En cours",
+        "toCheck": "À contrôler",
+        "checked": "Contrôlée",
+        "runningText": "La semaine n'est pas finie, le contrôle se fera à partir du lundi {date}.",
+        "toCheckText": "Vérifiez les trois listes, puis marquez la semaine comme contrôlée.",
+        "checkedText": "Contrôlée par <bdi>{name}</bdi> le <time></time>.",
+        "notRequired": "{count, plural, one {Il y a <n>#</n> comptable actif} other {Il y a <n>#</n> comptables actifs}} : le contrôle hebdomadaire n'est pas demandé. Vous pouvez quand même le faire.",
+        "mark": "Marquer comme contrôlée",
+        "done": "Le contrôle de la semaine est enregistré."
+      },
+      "confirm": {
+        "title": "Marquer la semaine comme contrôlée ?",
+        "text": "La marque porte votre nom et la date. Elle est définitive.",
+        "confirm": "Marquer comme contrôlée",
+        "cancel": "Pas encore",
+        "sending": "Enregistrement…"
+      },
+      "refusals": {
+        "running": "La semaine n'est pas finie : elle ne peut pas encore être contrôlée.",
+        "forbidden": "Votre rôle n'a pas le droit d'effectuer cette action.",
+        "invalid": "Cette semaine ne peut pas être contrôlée. Actualisez la page.",
+        "unavailable": "Le service ne répond pas. Réessayez."
+      },
+      "tiles": {
+        "gaps": "Écarts de caisse",
+        "gapsDetail": "Somme des écarts : <amount></amount>",
+        "canceled": "Règlements annulés",
+        "creditNotes": "Avoirs émis",
+        "total": "Total : <amount></amount>"
+      },
+      "platform": "La plateforme",
+      "gaps": {
+        "title": "Écarts de caisse",
+        "empty": "Aucun écart de caisse cette semaine.",
+        "link": "Voir les caisses",
+        "driver": "Livreur",
+        "counted": "Comptage",
+        "by": "Par <bdi>{name}</bdi>",
+        "expected": "Attendu",
+        "countedAmount": "Compté",
+        "gap": "Écart",
+        "reason": "Motif du caissier",
+        "status": "Statut et décision"
+      },
+      "canceled": {
+        "title": "Règlements annulés",
+        "empty": "Aucun règlement annulé cette semaine.",
+        "invoice": "Facture",
+        "amount": "Montant",
+        "method": "Mode et référence",
+        "paid": "Payé le, saisi par",
+        "canceledAt": "Annulation",
+        "reason": "Motif",
+        "cashCorrected": "Espèces du livreur corrigées : un nouveau règlement remplace celui-ci."
+      },
+      "creditNotes": {
+        "title": "Avoirs émis",
+        "empty": "Aucun avoir émis cette semaine.",
+        "number": "Avoir",
+        "invoice": "Facture",
+        "total": "Total",
+        "reason": "Motif",
+        "proposedBy": "Proposé par",
+        "approvedBy": "Approuvé par",
+        "issued": "Émis par, le"
+      },
+      "banner": {
+        "link": "Contrôle hebdomadaire",
+        "toCheck": "{count, plural, one {<n>#</n> semaine à contrôler} other {<n>#</n> semaines à contrôler}}",
+        "text": "Contrôle hebdomadaire de la direction"
       }
     }
   },

@@ -1,0 +1,167 @@
+# RB1 (R706, T46): the weekly control of management. Staff and driver names only, no customer name, address or phone.
+WeeklyControlCheck:
+  type: object
+  description: The mark of management on a week.
+  required: [by, at]
+  additionalProperties: false
+  properties:
+    by: { $ref: "cash.yaml#/CashParty" }
+    at: { $ref: "common.yaml#/UtcTimestamp" }
+WeeklyCashGap:
+  type: object
+  description: A cash session counted in the week with an amount other than the expected one (R703).
+  required:
+    - session_id
+    - driver
+    - counted_at
+    - counted_by
+    - expected_millimes
+    - counted_millimes
+    - gap_millimes
+    - count_reason
+    - status
+    - escalation
+    - resolution
+  additionalProperties: false
+  properties:
+    session_id: { $ref: "common.yaml#/ResourceId" }
+    driver: { $ref: "cash.yaml#/CashParty" }
+    counted_at: { $ref: "common.yaml#/UtcTimestamp" }
+    counted_by: { $ref: "cash.yaml#/CashParty" }
+    expected_millimes: { $ref: "common.yaml#/Money" }
+    counted_millimes: { $ref: "common.yaml#/Money" }
+    gap_millimes:
+      type: integer
+      description: Counted minus expected, never 0. Below 0 when the driver is short. Never a float.
+      examples: [-5000]
+    count_reason:
+      type: string
+      description: The cashier's reason (R703).
+    status: { $ref: "cash.yaml#/CashSessionStatus" }
+    escalation:
+      description: The accountant's unjustified decision (R704), when there was one.
+      oneOf: [{ $ref: "cash.yaml#/CashEscalation" }, { type: "null" }]
+    resolution:
+      description: The decision that closed the gap. Null while it is open.
+      oneOf: [{ $ref: "cash.yaml#/CashResolution" }, { type: "null" }]
+WeeklyCanceledPayment:
+  type: object
+  description: A payment canceled in the week (R608).
+  required:
+    - payment_id
+    - invoice_id
+    - invoice_number
+    - amount_millimes
+    - method
+    - reference
+    - paid_on
+    - entered_by
+    - canceled_at
+    - canceled_by
+    - cancel_reason
+  additionalProperties: false
+  properties:
+    payment_id: { $ref: "common.yaml#/ResourceId" }
+    invoice_id: { $ref: "common.yaml#/ResourceId" }
+    invoice_number: { type: string }
+    amount_millimes: { $ref: "common.yaml#/Money" }
+    method: { type: string, enum: [cash, transfer, check] }
+    reference: { type: [string, "null"] }
+    paid_on: { type: string, format: date }
+    entered_by:
+      description: Null for the cash of a driver, which the platform enters itself.
+      oneOf: [{ $ref: "cash.yaml#/CashParty" }, { type: "null" }]
+    canceled_at: { $ref: "common.yaml#/UtcTimestamp" }
+    canceled_by:
+      description: Null when the platform canceled it (a driver's corrected cash amount replaces the payment, reason `cashCorrected`).
+      oneOf: [{ $ref: "cash.yaml#/CashParty" }, { type: "null" }]
+    cancel_reason: { type: string }
+WeeklyCreditNote:
+  type: object
+  description: A credit note issued in the week, with its three people (R803).
+  required:
+    - credit_note_id
+    - number
+    - invoice_id
+    - invoice_number
+    - total_millimes
+    - reason
+    - proposed_by
+    - approved_by
+    - issued_by
+    - issued_at
+  additionalProperties: false
+  properties:
+    credit_note_id: { $ref: "common.yaml#/ResourceId" }
+    number: { type: string }
+    invoice_id: { $ref: "common.yaml#/ResourceId" }
+    invoice_number: { type: string }
+    total_millimes: { $ref: "common.yaml#/Money" }
+    reason: { type: string }
+    proposed_by: { $ref: "cash.yaml#/CashParty" }
+    approved_by: { $ref: "cash.yaml#/CashParty" }
+    issued_by: { $ref: "cash.yaml#/CashParty" }
+    issued_at: { $ref: "common.yaml#/UtcTimestamp" }
+WeeklyControlWeek:
+  type: object
+  required: [week_start, items, check]
+  additionalProperties: false
+  properties:
+    week_start: { type: string, format: date }
+    items:
+      type: integer
+      minimum: 0
+      description: Cash gaps, canceled payments and credit notes of that week, together.
+    check:
+      description: Null while the week is not checked.
+      oneOf: [{ $ref: "#/WeeklyControlCheck" }, { type: "null" }]
+WeeklyControl:
+  type: object
+  required:
+    - week_start
+    - week_end
+    - generated_at
+    - ended
+    - active_accountants
+    - required
+    - check
+    - cash_gaps
+    - canceled_payments
+    - credit_notes
+    - recent_weeks
+  additionalProperties: false
+  properties:
+    week_start: { type: string, format: date, description: The Monday. }
+    week_end: { type: string, format: date, description: The Sunday. }
+    generated_at: { $ref: "common.yaml#/UtcTimestamp" }
+    ended:
+      type: boolean
+      description: The week was over at `generated_at`, so it can be checked.
+    active_accountants:
+      type: integer
+      minimum: 0
+      description: Active staff accounts with the accountant role, now.
+    required:
+      type: boolean
+      description: R706 asks for the control, that is `active_accountants` below 2 (PROVISIONAL, RB1, none counts as one). The lists are given either way.
+    check:
+      description: The mark of management on this week. Null while it is not checked.
+      oneOf: [{ $ref: "#/WeeklyControlCheck" }, { type: "null" }]
+    cash_gaps:
+      type: array
+      description: Oldest count first.
+      items: { $ref: "#/WeeklyCashGap" }
+    canceled_payments:
+      type: array
+      description: Oldest cancellation first.
+      items: { $ref: "#/WeeklyCanceledPayment" }
+    credit_notes:
+      type: array
+      description: By number.
+      items: { $ref: "#/WeeklyCreditNote" }
+    recent_weeks:
+      type: array
+      description: >-
+        The 26 last ended weeks (PROVISIONAL, RB1), newest first, whatever the week asked for. A week with items and no `check` is still to check;
+        a week with none needs no mark.
+      items: { $ref: "#/WeeklyControlWeek" }

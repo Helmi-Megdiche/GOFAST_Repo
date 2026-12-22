@@ -957,6 +957,13 @@
    "prs": [457]
   },
   {
+   "id": "RB1",
+   "group": "borest",
+   "title": "Weekly control for Direction: cash gaps, canceled payments, credit notes (R706)",
+   "state": "done",
+   "prs": []
+  },
+  {
    "id": "SEO2",
    "group": "leftovers",
    "title": "City and offer pages",

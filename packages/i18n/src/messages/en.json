@@ -4127,6 +4127,7 @@
         "cashEscalated": "Cash difference escalated",
         "cashNotRemittedRaised": "Unremitted cash flagged",
         "cashResolved": "Cash difference settled",
+        "weeklyControlChecked": "Weekly control done",
         "claim_opened": "Claim opened",
         "claim_reopened": "Claim reopened",
         "claim_updated": "Claim changed",
@@ -4182,6 +4183,7 @@
       "entities": {
         "account": "Account",
         "cash_session": "Cash desk",
+        "weekly_control": "Weekly control",
         "codPayout": "COD payout",
         "customer": "Customer",
         "driver_device": "Driver phone",
@@ -5252,6 +5254,100 @@
         "drivers": "With drivers, not counted yet",
         "driversNote": "This amount is not in the total.",
         "link": "See the payouts"
+      }
+    },
+    "weeklyControl": {
+      "title": "Weekly control",
+      "subtitle": "Week from Monday {from} to Sunday {to}",
+      "back": "Back to Executive view",
+      "week": "Week",
+      "chooseWeek": "Choose a week",
+      "options": {
+        "plain": "{from} to {to}",
+        "running": "{from} to {to} (running)",
+        "toCheck": "{from} to {to} (to check)",
+        "checked": "{from} to {to} (checked)"
+      },
+      "errors": {
+        "invalid": "Choose a week from the list.",
+        "notMonday": "A week starts on a Monday. Choose it from the list.",
+        "future": "This week has not started yet."
+      },
+      "loading": "Loading the control…",
+      "error": "The control of the week could not be loaded.",
+      "retry": "Retry",
+      "status": {
+        "title": "State of the control",
+        "running": "Running",
+        "toCheck": "To check",
+        "checked": "Checked",
+        "runningText": "The week is not over: the control can be done from Monday {date}.",
+        "toCheckText": "Go through the three lists, then mark the week as checked.",
+        "checkedText": "Checked by <bdi>{name}</bdi> on <time></time>.",
+        "notRequired": "{count, plural, one {There is <n>#</n> active accountant} other {There are <n>#</n> active accountants}}, so the weekly control is not required. You can still do it.",
+        "mark": "Mark as checked",
+        "done": "The control of the week is recorded."
+      },
+      "confirm": {
+        "title": "Mark the week as checked?",
+        "text": "The mark carries your name and the date. It is final.",
+        "confirm": "Mark as checked",
+        "cancel": "Not yet",
+        "sending": "Saving…"
+      },
+      "refusals": {
+        "running": "The week is not over: it cannot be checked yet.",
+        "forbidden": "Your role is not allowed to do this.",
+        "invalid": "This week cannot be checked. Refresh the page.",
+        "unavailable": "The service is not responding. Try again."
+      },
+      "tiles": {
+        "gaps": "Cash gaps",
+        "gapsDetail": "Sum of the gaps: <amount></amount>",
+        "canceled": "Canceled payments",
+        "creditNotes": "Credit notes issued",
+        "total": "Total: <amount></amount>"
+      },
+      "platform": "The platform",
+      "gaps": {
+        "title": "Cash gaps",
+        "empty": "No cash gap this week.",
+        "link": "See the cash desks",
+        "driver": "Driver",
+        "counted": "Count",
+        "by": "By <bdi>{name}</bdi>",
+        "expected": "Expected",
+        "countedAmount": "Counted",
+        "gap": "Gap",
+        "reason": "Cashier's reason",
+        "status": "Status and decision"
+      },
+      "canceled": {
+        "title": "Canceled payments",
+        "empty": "No payment canceled this week.",
+        "invoice": "Invoice",
+        "amount": "Amount",
+        "method": "Method and reference",
+        "paid": "Paid on, entered by",
+        "canceledAt": "Cancellation",
+        "reason": "Reason",
+        "cashCorrected": "Driver's cash amount corrected: a new payment replaces this one."
+      },
+      "creditNotes": {
+        "title": "Credit notes issued",
+        "empty": "No credit note issued this week.",
+        "number": "Credit note",
+        "invoice": "Invoice",
+        "total": "Total",
+        "reason": "Reason",
+        "proposedBy": "Proposed by",
+        "approvedBy": "Approved by",
+        "issued": "Issued by, on"
+      },
+      "banner": {
+        "link": "Weekly control",
+        "toCheck": "{count, plural, one {<n>#</n> week to check} other {<n>#</n> weeks to check}}",
+        "text": "Weekly control of management"
       }
     }
   },

@@ -34,6 +34,7 @@ const ACTIONS = [
   "cashEscalated",
   "cashNotRemittedRaised",
   "cashResolved",
+  "weeklyControlChecked",
   "claim.opened",
   "claim.reopened",
   "claim.updated",
@@ -87,6 +88,7 @@ const ACTIONS = [
 const ENTITIES = [
   "account",
   "cash_session",
+  "weekly_control",
   "codPayout",
   "company",
   "customer",

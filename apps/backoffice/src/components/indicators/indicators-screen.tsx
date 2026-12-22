@@ -8,8 +8,10 @@ import { Field, PageHeader, Select } from "@fastgo/ui";
 import { usePathname, useRouter } from "@/i18n/navigation";
 import { todayTunis } from "@/lib/dates";
 import { fetchIndicators, monthChoices, monthFault, type IndicatorsAnswer } from "@/lib/indicators";
+import { useRole } from "../merchants/shared";
 import { ForbiddenPage, Loading, ReadError } from "../orders/read-states";
 import { useRead } from "../orders/use-read";
+import { WeeklyControlBanner } from "../weekly-control/banner";
 import { IndicatorsView } from "./indicators-view";
 import { monthName, monthTitle } from "./month-name";
 
@@ -21,6 +23,7 @@ export function IndicatorsScreen() {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
+  const role = useRole();
   const [today] = useState(() => todayTunis());
   const current = today.slice(0, 7);
   const month = params.get("month") ?? current;
@@ -80,6 +83,7 @@ export function IndicatorsScreen() {
           </Field>
         }
       />
+      {role === "management" ? <WeeklyControlBanner /> : null}
       {fault ? null : answer === null ? (
         <Loading>{t("loading")}</Loading>
       ) : answer.status !== "ok" ? (
