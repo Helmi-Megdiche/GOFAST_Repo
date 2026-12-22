@@ -48,6 +48,7 @@ import {
   ReceiptLink,
   useStep,
 } from "./shared";
+import { LINK } from "../merchants/shared";
 import { LinesCard } from "./lines-card";
 
 const bold = (chunks: ReactNode) => <b>{chunks}</b>;
@@ -339,6 +340,11 @@ function NoteRow({
         <Money millimes={note.total_millimes} />
       </p>
       <p className="text-sm text-muted">{t.rich("reason", { reason: note.reason, b: bold })}</p>
+      {note.ticket_ref ? (
+        <Link href={`/reclamations/${note.ticket_ref}`} className={LINK}>
+          {t.rich("claim", { ref: () => <Ltr mono>{note.ticket_ref}</Ltr> })}
+        </Link>
+      ) : null}
       <CreditNotePdfLink note={note} />
       {step ? (
         <Button

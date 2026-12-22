@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 import { bearerOf } from "./api-guard.ts";
 import { loadOperations } from "./spec.ts";
 
+// Read outside the tests: compiling the whole contract can outgrow the 5 s of a test on a busy machine.
+const operations = loadOperations();
+
 describe("GH-205: the driver bearer", () => {
   it("reads `Bearer <session id>`; no header is null; anything else is an empty id (no session, the cookie is not tried)", () => {
     expect(bearerOf(undefined)).toBeNull();
@@ -20,8 +23,6 @@ describe("GH-205: the driver bearer", () => {
   });
 
   it("is read only on the operations whose security lists driverBearer: the driver routes and the sign-out", () => {
-    // Read once: each read compiles the whole contract, and three of them outgrew the 5 s of a test.
-    const operations = loadOperations();
     const withBearer = [...operations.values()]
       .filter((o) => o.bearer)
       .map((o) => o.operationId)

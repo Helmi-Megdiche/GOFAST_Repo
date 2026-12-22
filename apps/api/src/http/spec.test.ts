@@ -24,3 +24,9 @@ describe("RV-22: the uuid format of the contract", () => {
     for (const v of refused) expect(body(sent(v)), v).toBe(false);
   });
 });
+
+describe("loadOperations reads the contract once per process", () => {
+  it("gives the same operations on a second call, so an app boot does not compile the contract again", () => {
+    expect(loadOperations()).toBe(loadOperations());
+  });
+});

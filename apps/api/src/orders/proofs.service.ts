@@ -1,10 +1,10 @@
 import type { components } from "@fastgo/contract";
-import { sql } from "drizzle-orm";
-import { pgCode } from "../db/retry.ts";
+import { sql, type SQL } from "drizzle-orm";
 import type { Db } from "../db/index.ts";
 import { type FileReader, FileStoreUnavailable } from "../files/file-store.ts";
 import { ApiError } from "../http/errors.ts";
 import type { Actor } from "../http/session.ts";
+import { definerErrorOf } from "./orders.repo.ts";
 
 type Schemas = components["schemas"];
 
@@ -18,15 +18,31 @@ type ProofRow = {
 
 /**
  * SUI-05 (LIV-07): the sender's read of the proofs of delivery. The two definers of 0085 check the owner and keep to accepted proofs; any
- * other order or image, staff included, is "not found".
+ * other order or image, staff included, is "not found". The staff who handle a claim read the same rows through it (BO-12, 0091).
  */
 export class OrderProofsService {
   constructor(private readonly d: { db: Db; files: FileReader }) {}
 
-  async list(actor: Actor, orderId: string): Promise<Schemas["OrderProofs"]> {
+  list(actor: Actor, orderId: string): Promise<Schemas["OrderProofs"]> {
+    return this.proofs(actor, sql`core.order_proofs(${orderId}::uuid)`);
+  }
+
+  listOfClaim(actor: Actor, ref: string): Promise<Schemas["OrderProofs"]> {
+    return this.proofs(actor, sql`core.claim_proofs(${ref})`);
+  }
+
+  image(actor: Actor, id: string): Promise<{ bytes: Buffer; type: string }> {
+    return this.file(actor, sql`core.proof_file(${id}::uuid)`);
+  }
+
+  imageOfClaim(actor: Actor, ref: string, id: string): Promise<{ bytes: Buffer; type: string }> {
+    return this.file(actor, sql`core.claim_proof_file(${ref}, ${id}::uuid)`);
+  }
+
+  private async proofs(actor: Actor, from: SQL): Promise<Schemas["OrderProofs"]> {
     const rows = await this.rows<ProofRow>(
       actor,
-      sql`select o_parcel, o_captured_at, o_code_verified, o_image, o_kind from core.order_proofs(${orderId}::uuid)`,
+      sql`select o_parcel, o_captured_at, o_code_verified, o_image, o_kind from ${from}`,
     );
     // One row per image, in the answer's order: the rows of a parcel follow each other.
     const items: Schemas["OrderProof"][] = [];
@@ -46,10 +62,10 @@ export class OrderProofsService {
     return { items };
   }
 
-  async image(actor: Actor, id: string): Promise<{ bytes: Buffer; type: string }> {
+  private async file(actor: Actor, from: SQL): Promise<{ bytes: Buffer; type: string }> {
     const [found] = await this.rows<{ o_key: string; o_mime: string }>(
       actor,
-      sql`select o_key, o_mime from core.proof_file(${id}::uuid)`,
+      sql`select o_key, o_mime from ${from}`,
     );
     try {
       return { bytes: await this.d.files.get(found!.o_key), type: found!.o_mime };
@@ -60,12 +76,11 @@ export class OrderProofsService {
     }
   }
 
-  private async rows<T>(actor: Actor, query: ReturnType<typeof sql>): Promise<T[]> {
+  private async rows<T>(actor: Actor, query: SQL): Promise<T[]> {
     try {
       return (await this.d.db.withActor(actor, (tx) => tx.execute(query))).rows as T[];
     } catch (error) {
-      if (pgCode(error) === "P0002") throw new ApiError("NOT_FOUND");
-      throw error;
+      throw definerErrorOf(error) ?? error;
     }
   }
 }

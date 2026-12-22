@@ -215,9 +215,9 @@
    "note": "List and profile done; documents with expiry and applications not built"
   },
   "BO-12": {
-   "state": "partial",
+   "state": "done",
    "name": "Claims queue, notes, templates",
-   "note": "API done; screens A15, A16 not built (BOR3)"
+   "note": "Attachments of a claim are still open (#413)"
   },
   "BO-13": {
    "state": "partial",
@@ -876,8 +876,8 @@
    "id": "BOR3",
    "group": "borest",
    "title": "Claims screens A15 and A16, with the credit note proposal",
-   "state": "todo",
-   "prs": []
+   "state": "done",
+   "prs": [421, 423]
   },
   {
    "id": "BOR4",

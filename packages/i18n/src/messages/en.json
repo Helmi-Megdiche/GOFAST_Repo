@@ -3088,7 +3088,8 @@
           "propose": "The credit note is proposed: operations must approve it.",
           "approve": "The credit note is approved: the accountant can issue it.",
           "issue": "The credit note is issued."
-        }
+        },
+        "claim": "Claim <ref></ref>"
       },
       "errors": {
         "sameActor": "You cannot approve or issue a credit note you proposed or approved yourself.",
@@ -4104,6 +4105,228 @@
       "signIn": "Go to sign-in",
       "doneTitle": "Account activated",
       "doneText": "To sign in, wait for the app's next code: a code works once."
+    },
+    "claims": {
+      "title": "Claims",
+      "loading": "Loading…",
+      "error": "The claims could not be loaded.",
+      "retry": "Try again",
+      "templatesLink": "Reply templates",
+      "viewsLabel": "Claim views",
+      "views": {
+        "open": "Open",
+        "mine": "My tickets",
+        "due_soon": "Due soon",
+        "resolved": "Resolved",
+        "archived": "Archived"
+      },
+      "viewCount": "{view} ({count})",
+      "filters": {
+        "category": "Subject",
+        "priority": "Priority",
+        "all": "All",
+        "allPriorities": "All"
+      },
+      "priority": {
+        "critical": "Critical",
+        "high": "High",
+        "normal": "Normal"
+      },
+      "contactCategory": "Contact request",
+      "subjectValue": "{category}, value <amount></amount>",
+      "state": {
+        "open": "Open",
+        "to_complete": "Waiting for the customer",
+        "resolved": "Resolved",
+        "archived": "Archived"
+      },
+      "caption": "Claims by priority",
+      "empty": "No claim in this view.",
+      "columns": {
+        "priority": "Priority",
+        "ticket": "Ticket",
+        "subject": "Subject",
+        "client": "Customer",
+        "agent": "Agent",
+        "due": "Answer due",
+        "action": "Action"
+      },
+      "closedAccount": "Closed account",
+      "unassigned": "Unassigned",
+      "unnamed": "No name",
+      "openLink": "Open",
+      "openOf": "Open {ref}",
+      "due": {
+        "none": "None",
+        "late": "Late",
+        "minutes": "In {minutes} min",
+        "hours": "In {hours} h {minutes}",
+        "hoursOnly": "In {hours} h",
+        "tomorrow": "Tomorrow, <time></time>"
+      },
+      "new": {
+        "button": "New ticket",
+        "title": "New ticket",
+        "order": "Order number",
+        "category": "Subject",
+        "choose": "Choose a subject",
+        "message": "Message",
+        "hint": "The customer sees this message.",
+        "cancel": "Cancel",
+        "submit": "Open the ticket",
+        "orderRequired": "Enter the order number."
+      },
+      "back": "Claims",
+      "notFoundTitle": "Claim not found",
+      "notFoundText": "This claim does not exist.",
+      "opened": "<ref></ref>, opened <date></date>",
+      "thread": {
+        "label": "Messages",
+        "client": "Customer: <name></name>",
+        "contact": "Contact request: <name></name>",
+        "note": "Internal note, <name></name>",
+        "answer": "<name></name>, reply"
+      },
+      "composer": {
+        "modes": "Message type",
+        "reply": "Reply to the customer",
+        "note": "Internal note",
+        "templates": "Templates",
+        "noTemplates": "No active template.",
+        "templatesError": "The templates could not be loaded.",
+        "replyLabel": "Reply to the customer",
+        "noteLabel": "Internal note (the customer never sees it)",
+        "awaits": "Wait for the customer's answer",
+        "send": "Send to the customer",
+        "addNote": "Add the note",
+        "resolvedOnly": "This claim is resolved: only internal notes can be added. Reopen it to answer the customer.",
+        "contactOnly": "A contact request has no customer account: only internal notes can be added. Answer by phone or e-mail.",
+        "closed": "You can no longer write on this claim. Your text is kept here.",
+        "required": "Write your message.",
+        "tooLong": "{max} characters at most.",
+        "invalidText": "This text holds a character that is not accepted."
+      },
+      "actions": {
+        "title": "Actions",
+        "priority": "Priority",
+        "category": "Subject",
+        "assignee": "Assigned to",
+        "take": "Take",
+        "release": "Give back",
+        "resolve": "Resolve",
+        "reopen": "Reopen",
+        "reopenableUntil": "Can be reopened until <date></date>."
+      },
+      "client": {
+        "title": "Customer",
+        "name": "Name",
+        "phone": "Phone",
+        "language": "Language",
+        "languages": {
+          "fr": "French",
+          "ar": "Arabic",
+          "en": "English"
+        }
+      },
+      "contact": {
+        "title": "Contact request",
+        "name": "Name",
+        "phone": "Phone",
+        "email": "E-mail",
+        "tracking": "Tracking code",
+        "none": "None",
+        "file": "A file came with the request. It cannot be opened yet."
+      },
+      "order": {
+        "title": "Order",
+        "code": "Number",
+        "driver": "Driver",
+        "noDriver": "None",
+        "declared": "Declared value",
+        "notDeclared": "Not declared",
+        "reported": "Reported",
+        "within": "Within {hours} h, admissible",
+        "after": "More than {hours} h after delivery",
+        "afterHint": "The {hours} h may also run from when the problem was found (R801).",
+        "notDelivered": "Parcel not delivered"
+      },
+      "proof": {
+        "button": "View proof of delivery",
+        "title": "Proof of delivery",
+        "close": "Close",
+        "error": "The proof could not be loaded.",
+        "none": "No proof",
+        "parcel": "Parcel {number}",
+        "verified": "Code verified",
+        "photo": "Delivery photo, parcel {number}",
+        "signature": "Signature, parcel {number}",
+        "noImage": "No image available"
+      },
+      "credit": {
+        "title": "Goodwill credit",
+        "cap": "Order cap",
+        "left": "Still available",
+        "invoice": "Invoice",
+        "notInvoiced": "The order has not been invoiced yet.",
+        "nothingLeft": "No further amount can be proposed.",
+        "notes": "Credit notes of this claim",
+        "noNumber": "No number yet",
+        "invoiceLink": "Invoice <number></number>",
+        "amount": "Proposed amount (TND)",
+        "max": "At most <amount></amount>",
+        "reason": "Reason",
+        "submit": "Propose a credit note",
+        "hint": "To be approved by the operations manager.",
+        "done": "Credit note proposed.",
+        "badAmount": "Enter a valid amount.",
+        "overMax": "The amount is above the maximum.",
+        "reasonRequired": "Enter the reason."
+      },
+      "templates": {
+        "title": "Reply templates",
+        "loading": "Loading…",
+        "error": "The templates could not be loaded.",
+        "empty": "No template yet.",
+        "new": "New template",
+        "editTitle": "Edit the template",
+        "name": "Title",
+        "bodyFr": "French text",
+        "bodyAr": "Arabic text (optional)",
+        "bodyEn": "English text (optional)",
+        "save": "Save",
+        "cancel": "Cancel",
+        "edit": "Edit",
+        "editOf": "Edit {title}",
+        "retire": "Retire",
+        "retireOf": "Retire {title}",
+        "restore": "Restore",
+        "restoreOf": "Restore {title}",
+        "retired": "Retired",
+        "nameRequired": "Enter the title.",
+        "bodyRequired": "Enter the French text."
+      },
+      "errors": {
+        "unavailable": "The service is not answering. Try again: nothing is sent twice.",
+        "busy": "The request is still being processed. Try again in a moment.",
+        "archived": "This claim is archived: it is read-only.",
+        "resolved": "This claim has just been resolved. Reopen it to answer the customer.",
+        "forbidden": "You may not do this on this claim.",
+        "notFound": "Item not found. Refresh the page.",
+        "keyReused": "This request was already sent with other content. Reload the page.",
+        "assigneeInvalid": "This person cannot be given a claim.",
+        "contactCategory": "The subject of a contact request cannot change.",
+        "noClientChannel": "A contact request takes internal notes only.",
+        "orderNotFound": "Order not found.",
+        "exceedsInvoice": "The amount is above what can still be credited on the invoice.",
+        "exceedsClaimCap": "The amount is above the claim cap of this order.",
+        "invoiceNotOfOrder": "This invoice does not cover the order.",
+        "ticketInvalid": "No credit note can be proposed from this claim.",
+        "reasonRequired": "Enter the reason.",
+        "titleTaken": "Another template already has this title.",
+        "required": "A required field is missing.",
+        "invalid": "The request was refused. Check the fields.",
+        "stale": "The state has changed in the meantime. Refresh the page."
+      }
     }
   },
   "driverApp": {

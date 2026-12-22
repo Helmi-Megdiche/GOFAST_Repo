@@ -226,6 +226,8 @@ export const ROWS: Row[] = [
     operations: [
       read("listTicketQueue"),
       read("getStaffTicket"),
+      { id: "getTicketProofs", kind: "read", only: ["G", "A"] },
+      { id: "getTicketProofImage", kind: "read", only: ["G", "A"] },
       { id: "listTicketAssignees", kind: "read", only: ["G", "A"] },
       { id: "listTicketTemplates", kind: "read", only: ["G", "A"] },
       write("createTicket"),

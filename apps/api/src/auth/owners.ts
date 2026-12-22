@@ -59,6 +59,8 @@ const CLAIMS = new Set([
   "listTicketQueue",
   "listTicketAssignees",
   "getStaffTicket",
+  "getTicketProofs", // BO-12 A16: the definers of 0091, the claim's order only
+  "getTicketProofImage",
   "updateTicket",
   "listTicketTemplates",
   "createTicketTemplate",

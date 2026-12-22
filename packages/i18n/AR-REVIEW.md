@@ -619,6 +619,190 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.cash.tiles.noGap` | لا فرق في هذه الصفحة | Aucun écart sur cette page | [ ] |
 | `backoffice.cash.tiles.onPage` | في هذه الصفحة | sur cette page | [ ] |
 | `backoffice.cash.title` | صناديق اليوم | Caisses du jour | [ ] |
+| `backoffice.claims.actions.assignee` | مسندة إلى | Attribué à | [ ] |
+| `backoffice.claims.actions.category` | الموضوع | Sujet | [ ] |
+| `backoffice.claims.actions.priority` | الأولوية | Priorité | [ ] |
+| `backoffice.claims.actions.release` | إعادة التذكرة | Rendre | [ ] |
+| `backoffice.claims.actions.reopen` | إعادة الفتح | Rouvrir | [ ] |
+| `backoffice.claims.actions.reopenableUntil` | يمكن إعادة فتحها حتى <date></date>. | Réouverture possible jusqu'au <date></date>. | [ ] |
+| `backoffice.claims.actions.resolve` | حلّ الشكوى | Résoudre | [ ] |
+| `backoffice.claims.actions.take` | تولّي التذكرة | Prendre | [ ] |
+| `backoffice.claims.actions.title` | الإجراءات | Actions | [ ] |
+| `backoffice.claims.back` | الشكاوى | Réclamations | [ ] |
+| `backoffice.claims.caption` | الشكاوى حسب الأولوية | Réclamations, par priorité | [ ] |
+| `backoffice.claims.client.language` | اللغة | Langue | [ ] |
+| `backoffice.claims.client.languages.ar` | العربية | Arabe | [ ] |
+| `backoffice.claims.client.languages.en` | الإنجليزية | Anglais | [ ] |
+| `backoffice.claims.client.languages.fr` | الفرنسية | Français | [ ] |
+| `backoffice.claims.client.name` | الاسم | Nom | [ ] |
+| `backoffice.claims.client.phone` | الهاتف | Téléphone | [ ] |
+| `backoffice.claims.client.title` | العميل | Client | [ ] |
+| `backoffice.claims.closedAccount` | حساب مغلق | Compte fermé | [ ] |
+| `backoffice.claims.columns.action` | الإجراء | Action | [ ] |
+| `backoffice.claims.columns.agent` | العون | Agent | [ ] |
+| `backoffice.claims.columns.client` | العميل | Client | [ ] |
+| `backoffice.claims.columns.due` | موعد الرد | Réponse due | [ ] |
+| `backoffice.claims.columns.priority` | الأولوية | Priorité | [ ] |
+| `backoffice.claims.columns.subject` | الموضوع | Sujet | [ ] |
+| `backoffice.claims.columns.ticket` | التذكرة | Ticket | [ ] |
+| `backoffice.claims.composer.addNote` | إضافة الملاحظة | Ajouter la note | [ ] |
+| `backoffice.claims.composer.awaits` | انتظار رد العميل | Attendre une réponse du client | [ ] |
+| `backoffice.claims.composer.closed` | لم يعد بإمكانك الكتابة على هذه الشكوى. نصك محفوظ هنا. | Vous ne pouvez plus écrire sur cette réclamation. Votre texte est conservé ici. | [ ] |
+| `backoffice.claims.composer.contactOnly` | طلب الاتصال ليس له حساب عميل: يمكن إضافة ملاحظات داخلية فقط. أجب عبر الهاتف أو البريد الإلكتروني. | Une demande de contact n'a pas de compte client : seules les notes internes sont possibles. Répondez par téléphone ou par e-mail. | [ ] |
+| `backoffice.claims.composer.invalidText` | يحتوي هذا النص على رمز غير مقبول. | Ce texte contient un caractère non accepté. | [ ] |
+| `backoffice.claims.composer.modes` | نوع الرسالة | Type de message | [ ] |
+| `backoffice.claims.composer.noTemplates` | لا يوجد نموذج مفعّل. | Aucun modèle actif. | [ ] |
+| `backoffice.claims.composer.note` | ملاحظة داخلية | Note interne | [ ] |
+| `backoffice.claims.composer.noteLabel` | ملاحظة داخلية (لا يراها العميل) | Note interne (le client ne la voit pas) | [ ] |
+| `backoffice.claims.composer.reply` | رد على العميل | Réponse au client | [ ] |
+| `backoffice.claims.composer.replyLabel` | الرد على العميل | Réponse au client | [ ] |
+| `backoffice.claims.composer.required` | اكتب رسالتك. | Écrivez votre message. | [ ] |
+| `backoffice.claims.composer.resolvedOnly` | هذه الشكوى محلولة: يمكن إضافة ملاحظات داخلية فقط. أعد فتحها للرد على العميل. | Cette réclamation est résolue : seules les notes internes sont possibles. Rouvrez-la pour répondre au client. | [ ] |
+| `backoffice.claims.composer.send` | إرسال إلى العميل | Envoyer au client | [ ] |
+| `backoffice.claims.composer.templates` | النماذج | Modèles | [ ] |
+| `backoffice.claims.composer.templatesError` | تعذّر تحميل النماذج. | Impossible de charger les modèles. | [ ] |
+| `backoffice.claims.composer.tooLong` | الحد الأقصى للأحرف: {max}. | {max} caractères au maximum. | [ ] |
+| `backoffice.claims.contact.email` | البريد الإلكتروني | E-mail | [ ] |
+| `backoffice.claims.contact.file` | أُرفق ملف بالطلب. لا يمكن فتحه بعد. | Un fichier est joint à la demande. Il ne peut pas encore être ouvert. | [ ] |
+| `backoffice.claims.contact.name` | الاسم | Nom | [ ] |
+| `backoffice.claims.contact.none` | لا يوجد | Aucun | [ ] |
+| `backoffice.claims.contact.phone` | الهاتف | Téléphone | [ ] |
+| `backoffice.claims.contact.title` | طلب اتصال | Demande de contact | [ ] |
+| `backoffice.claims.contact.tracking` | رمز التتبع | Code de suivi | [ ] |
+| `backoffice.claims.contactCategory` | طلب اتصال | Demande de contact | [ ] |
+| `backoffice.claims.credit.amount` | المبلغ المقترح (دينار) | Montant proposé (TND) | [ ] |
+| `backoffice.claims.credit.badAmount` | أدخل مبلغًا صحيحًا. | Saisissez un montant valide. | [ ] |
+| `backoffice.claims.credit.cap` | سقف الطلبية | Plafond de la commande | [ ] |
+| `backoffice.claims.credit.done` | تم اقتراح إشعار الدائن. | Avoir proposé. | [ ] |
+| `backoffice.claims.credit.hint` | يتطلب موافقة مسؤول العمليات. | À valider par le responsable des opérations. | [ ] |
+| `backoffice.claims.credit.invoice` | الفاتورة | Facture | [ ] |
+| `backoffice.claims.credit.invoiceLink` | الفاتورة <number></number> | Facture <number></number> | [ ] |
+| `backoffice.claims.credit.left` | المتبقي | Reste disponible | [ ] |
+| `backoffice.claims.credit.max` | الحد الأقصى <amount></amount> | Au maximum <amount></amount> | [ ] |
+| `backoffice.claims.credit.noNumber` | بدون رقم | Sans numéro | [ ] |
+| `backoffice.claims.credit.notInvoiced` | لم تصدر فاتورة هذه الطلبية بعد. | La commande n'est pas encore facturée. | [ ] |
+| `backoffice.claims.credit.notes` | إشعارات الدائن لهذه الشكوى | Avoirs de cette réclamation | [ ] |
+| `backoffice.claims.credit.nothingLeft` | لا يمكن اقتراح أي مبلغ إضافي. | Plus aucun montant ne peut être proposé. | [ ] |
+| `backoffice.claims.credit.overMax` | المبلغ يتجاوز الحد الأقصى. | Le montant dépasse le maximum. | [ ] |
+| `backoffice.claims.credit.reason` | السبب | Motif | [ ] |
+| `backoffice.claims.credit.reasonRequired` | أدخل السبب. | Saisissez le motif. | [ ] |
+| `backoffice.claims.credit.submit` | اقتراح إشعار دائن | Proposer un avoir | [ ] |
+| `backoffice.claims.credit.title` | بادرة تجارية | Geste commercial | [ ] |
+| `backoffice.claims.due.hours` | خلال {hours} س {minutes} د | Dans {hours} h {minutes} | [ ] |
+| `backoffice.claims.due.hoursOnly` | خلال {hours} س | Dans {hours} h | [ ] |
+| `backoffice.claims.due.late` | متأخر | En retard | [ ] |
+| `backoffice.claims.due.minutes` | خلال {minutes} د | Dans {minutes} min | [ ] |
+| `backoffice.claims.due.none` | لا يوجد | Aucune | [ ] |
+| `backoffice.claims.due.tomorrow` | غدًا، <time></time> | Demain, <time></time> | [ ] |
+| `backoffice.claims.empty` | لا توجد شكاوى في هذا العرض. | Aucune réclamation dans cette vue. | [ ] |
+| `backoffice.claims.error` | تعذّر تحميل الشكاوى. | Impossible de charger les réclamations. | [ ] |
+| `backoffice.claims.errors.archived` | هذه الشكوى مؤرشفة: للقراءة فقط. | Cette réclamation est archivée : elle est en lecture seule. | [ ] |
+| `backoffice.claims.errors.assigneeInvalid` | لا يمكن إسناد شكوى إلى هذا الشخص. | Cette personne ne peut pas recevoir de réclamation. | [ ] |
+| `backoffice.claims.errors.busy` | لا يزال الطلب قيد المعالجة. أعد المحاولة بعد قليل. | La demande est encore en cours. Réessayez dans un instant. | [ ] |
+| `backoffice.claims.errors.contactCategory` | لا يمكن تغيير موضوع طلب الاتصال. | Le sujet d'une demande de contact ne change pas. | [ ] |
+| `backoffice.claims.errors.exceedsClaimCap` | المبلغ يتجاوز سقف الشكوى لهذه الطلبية. | Le montant dépasse le plafond de la réclamation pour cette commande. | [ ] |
+| `backoffice.claims.errors.exceedsInvoice` | المبلغ يتجاوز ما يمكن إضافته كرصيد دائن على الفاتورة. | Le montant dépasse ce qui reste à créditer sur la facture. | [ ] |
+| `backoffice.claims.errors.forbidden` | لا يحق لك تنفيذ هذا الإجراء على هذه الشكوى. | Vous n'avez plus le droit d'effectuer cette action sur cette réclamation. | [ ] |
+| `backoffice.claims.errors.invalid` | رُفض الطلب. تحقّق من الحقول. | La demande est refusée. Vérifiez les champs. | [ ] |
+| `backoffice.claims.errors.invoiceNotOfOrder` | هذه الفاتورة لا تخص الطلبية. | Cette facture ne porte pas sur la commande. | [ ] |
+| `backoffice.claims.errors.keyReused` | سبق إرسال هذا الطلب بمحتوى مختلف. أعد تحميل الصفحة. | Cette demande a déjà été envoyée avec un autre contenu. Rechargez la page. | [ ] |
+| `backoffice.claims.errors.noClientChannel` | طلب الاتصال يقبل الملاحظات الداخلية فقط. | Une demande de contact n'accepte que des notes internes. | [ ] |
+| `backoffice.claims.errors.notFound` | العنصر غير موجود. حدّث الصفحة. | Élément introuvable. Actualisez la page. | [ ] |
+| `backoffice.claims.errors.orderNotFound` | الطلبية غير موجودة. | Commande introuvable. | [ ] |
+| `backoffice.claims.errors.reasonRequired` | أدخل السبب. | Saisissez le motif. | [ ] |
+| `backoffice.claims.errors.required` | أحد الحقول المطلوبة ناقص. | Un champ obligatoire manque. | [ ] |
+| `backoffice.claims.errors.resolved` | تم حلّ هذه الشكوى للتو. أعد فتحها للرد على العميل. | Cette réclamation vient d'être résolue. Rouvrez-la pour répondre au client. | [ ] |
+| `backoffice.claims.errors.stale` | تغيّرت الحالة في الأثناء. حدّث الصفحة. | L'état a changé entre-temps. Actualisez la page. | [ ] |
+| `backoffice.claims.errors.ticketInvalid` | لا يمكن اقتراح إشعار دائن من هذه الشكوى. | Cette réclamation ne permet pas de proposer un avoir. | [ ] |
+| `backoffice.claims.errors.titleTaken` | يوجد نموذج آخر بهذا العنوان. | Un autre modèle porte déjà ce titre. | [ ] |
+| `backoffice.claims.errors.unavailable` | الخدمة لا تستجيب. أعد المحاولة: لن يُرسل شيء مرتين. | Le service ne répond pas. Réessayez : rien n'est envoyé deux fois. | [ ] |
+| `backoffice.claims.filters.all` | الكل | Tous | [ ] |
+| `backoffice.claims.filters.allPriorities` | الكل | Toutes | [ ] |
+| `backoffice.claims.filters.category` | الموضوع | Sujet | [ ] |
+| `backoffice.claims.filters.priority` | الأولوية | Priorité | [ ] |
+| `backoffice.claims.loading` | جارٍ التحميل… | Chargement… | [ ] |
+| `backoffice.claims.new.button` | تذكرة جديدة | Nouveau ticket | [ ] |
+| `backoffice.claims.new.cancel` | إلغاء | Annuler | [ ] |
+| `backoffice.claims.new.category` | الموضوع | Sujet | [ ] |
+| `backoffice.claims.new.choose` | اختر موضوعًا | Choisissez un sujet | [ ] |
+| `backoffice.claims.new.hint` | يرى العميل هذه الرسالة. | Le client voit ce message. | [ ] |
+| `backoffice.claims.new.message` | الرسالة | Message | [ ] |
+| `backoffice.claims.new.order` | رقم الطلبية | Numéro de commande | [ ] |
+| `backoffice.claims.new.orderRequired` | أدخل رقم الطلبية. | Saisissez le numéro de commande. | [ ] |
+| `backoffice.claims.new.submit` | فتح التذكرة | Ouvrir le ticket | [ ] |
+| `backoffice.claims.new.title` | تذكرة جديدة | Nouveau ticket | [ ] |
+| `backoffice.claims.notFoundText` | هذه الشكوى غير موجودة. | Cette réclamation n'existe pas. | [ ] |
+| `backoffice.claims.notFoundTitle` | الشكوى غير موجودة | Réclamation introuvable | [ ] |
+| `backoffice.claims.openLink` | فتح | Ouvrir | [ ] |
+| `backoffice.claims.openOf` | فتح {ref} | Ouvrir {ref} | [ ] |
+| `backoffice.claims.opened` | <ref></ref>، فُتحت في <date></date> | <ref></ref>, ouvert le <date></date> | [ ] |
+| `backoffice.claims.order.after` | بعد أكثر من {hours} ساعة من التسليم | Plus de {hours} h après la livraison | [ ] |
+| `backoffice.claims.order.afterHint` | يمكن أيضًا احتساب مهلة {hours} ساعة من وقت معاينة المشكلة (R801). | Le délai de {hours} h peut aussi courir à partir de la constatation (R801). | [ ] |
+| `backoffice.claims.order.code` | الرقم | Numéro | [ ] |
+| `backoffice.claims.order.declared` | القيمة المصرّح بها | Valeur déclarée | [ ] |
+| `backoffice.claims.order.driver` | عامل التوصيل | Livreur | [ ] |
+| `backoffice.claims.order.noDriver` | لا يوجد | Aucun | [ ] |
+| `backoffice.claims.order.notDeclared` | غير مصرّح بها | Non déclarée | [ ] |
+| `backoffice.claims.order.notDelivered` | الطرد لم يُسلَّم | Colis non livré | [ ] |
+| `backoffice.claims.order.reported` | الإبلاغ | Signalé | [ ] |
+| `backoffice.claims.order.title` | الطلبية | Commande | [ ] |
+| `backoffice.claims.order.within` | خلال {hours} ساعة، مقبول | Sous {hours} h, recevable | [ ] |
+| `backoffice.claims.priority.critical` | حرجة | Critique | [ ] |
+| `backoffice.claims.priority.high` | عالية | Haute | [ ] |
+| `backoffice.claims.priority.normal` | عادية | Normale | [ ] |
+| `backoffice.claims.proof.button` | عرض إثبات التسليم | Voir la preuve de remise | [ ] |
+| `backoffice.claims.proof.close` | إغلاق | Fermer | [ ] |
+| `backoffice.claims.proof.error` | تعذّر تحميل الإثبات. | Impossible de charger la preuve. | [ ] |
+| `backoffice.claims.proof.noImage` | لا توجد صورة متاحة | Aucune image disponible | [ ] |
+| `backoffice.claims.proof.none` | لا يوجد إثبات | Aucune preuve | [ ] |
+| `backoffice.claims.proof.parcel` | الطرد {number} | Colis {number} | [ ] |
+| `backoffice.claims.proof.photo` | صورة التسليم، الطرد {number} | Photo de remise, colis {number} | [ ] |
+| `backoffice.claims.proof.signature` | التوقيع، الطرد {number} | Signature, colis {number} | [ ] |
+| `backoffice.claims.proof.title` | إثبات التسليم | Preuve de remise | [ ] |
+| `backoffice.claims.proof.verified` | تم التحقق من الرمز | Code vérifié | [ ] |
+| `backoffice.claims.retry` | إعادة المحاولة | Réessayer | [ ] |
+| `backoffice.claims.state.archived` | مؤرشفة | Archivée | [ ] |
+| `backoffice.claims.state.open` | مفتوحة | Ouverte | [ ] |
+| `backoffice.claims.state.resolved` | محلولة | Résolue | [ ] |
+| `backoffice.claims.state.to_complete` | في انتظار العميل | En attente du client | [ ] |
+| `backoffice.claims.subjectValue` | {category}، القيمة <amount></amount> | {category}, valeur <amount></amount> | [ ] |
+| `backoffice.claims.templates.bodyAr` | النص بالعربية (اختياري) | Texte en arabe (facultatif) | [ ] |
+| `backoffice.claims.templates.bodyEn` | النص بالإنجليزية (اختياري) | Texte en anglais (facultatif) | [ ] |
+| `backoffice.claims.templates.bodyFr` | النص بالفرنسية | Texte en français | [ ] |
+| `backoffice.claims.templates.bodyRequired` | أدخل النص بالفرنسية. | Saisissez le texte en français. | [ ] |
+| `backoffice.claims.templates.cancel` | إلغاء | Annuler | [ ] |
+| `backoffice.claims.templates.edit` | تعديل | Modifier | [ ] |
+| `backoffice.claims.templates.editOf` | تعديل {title} | Modifier {title} | [ ] |
+| `backoffice.claims.templates.editTitle` | تعديل النموذج | Modifier le modèle | [ ] |
+| `backoffice.claims.templates.empty` | لا يوجد أي نموذج بعد. | Aucun modèle pour le moment. | [ ] |
+| `backoffice.claims.templates.error` | تعذّر تحميل النماذج. | Impossible de charger les modèles. | [ ] |
+| `backoffice.claims.templates.loading` | جارٍ التحميل… | Chargement… | [ ] |
+| `backoffice.claims.templates.name` | العنوان | Titre | [ ] |
+| `backoffice.claims.templates.nameRequired` | أدخل العنوان. | Saisissez le titre. | [ ] |
+| `backoffice.claims.templates.new` | نموذج جديد | Nouveau modèle | [ ] |
+| `backoffice.claims.templates.restore` | استعادة | Rétablir | [ ] |
+| `backoffice.claims.templates.restoreOf` | استعادة {title} | Rétablir {title} | [ ] |
+| `backoffice.claims.templates.retire` | سحب | Retirer | [ ] |
+| `backoffice.claims.templates.retireOf` | سحب {title} | Retirer {title} | [ ] |
+| `backoffice.claims.templates.retired` | مسحوب | Retiré | [ ] |
+| `backoffice.claims.templates.save` | حفظ | Enregistrer | [ ] |
+| `backoffice.claims.templates.title` | نماذج الردود | Modèles de réponse | [ ] |
+| `backoffice.claims.templatesLink` | نماذج الردود | Modèles de réponse | [ ] |
+| `backoffice.claims.thread.answer` | <name></name>، رد | <name></name>, réponse | [ ] |
+| `backoffice.claims.thread.client` | العميل: <name></name> | Client : <name></name> | [ ] |
+| `backoffice.claims.thread.contact` | طلب اتصال: <name></name> | Demande de contact : <name></name> | [ ] |
+| `backoffice.claims.thread.label` | المراسلات | Échanges | [ ] |
+| `backoffice.claims.thread.note` | ملاحظة داخلية، <name></name> | Note interne, <name></name> | [ ] |
+| `backoffice.claims.title` | الشكاوى | Réclamations | [ ] |
+| `backoffice.claims.unassigned` | غير مسندة | Non attribué | [ ] |
+| `backoffice.claims.unnamed` | بدون اسم | Sans nom | [ ] |
+| `backoffice.claims.viewCount` | {view} ({count}) | {view} ({count}) | [ ] |
+| `backoffice.claims.views.archived` | المؤرشفة | Archivées | [ ] |
+| `backoffice.claims.views.due_soon` | المهلة توشك أن تنتهي | Délai bientôt dépassé | [ ] |
+| `backoffice.claims.views.mine` | تذاكري | Mes tickets | [ ] |
+| `backoffice.claims.views.open` | المفتوحة | Ouvertes | [ ] |
+| `backoffice.claims.views.resolved` | المحلولة | Résolues | [ ] |
+| `backoffice.claims.viewsLabel` | طرق عرض الشكاوى | Vues des réclamations | [ ] |
 | `backoffice.client.active` | نشط | Actif | [ ] |
 | `backoffice.client.back` | العملاء | Clients | [ ] |
 | `backoffice.client.backContracts` | العقود والأسعار | Contrats et tarifs | [ ] |
@@ -1144,6 +1328,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.invoices.creditNotes.approve` | اعتماد | Valider | [ ] |
 | `backoffice.invoices.creditNotes.approveOf` | اعتماد إشعار الدائن بمبلغ {amount} | Valider l'avoir de {amount} | [ ] |
 | `backoffice.invoices.creditNotes.cancel` | إلغاء | Annuler | [ ] |
+| `backoffice.invoices.creditNotes.claim` | الشكوى <ref></ref> | Réclamation <ref></ref> | [ ] |
 | `backoffice.invoices.creditNotes.create` | إنشاء إشعار دائن | Créer un avoir | [ ] |
 | `backoffice.invoices.creditNotes.done.approve` | تم اعتماد إشعار الدائن: يمكن للمحاسب إصداره. | L'avoir est validé : le comptable peut l'émettre. | [ ] |
 | `backoffice.invoices.creditNotes.done.issue` | تم إصدار إشعار الدائن. | L'avoir est émis. | [ ] |
