@@ -967,7 +967,7 @@ const DEFS: Record<string, Def> = {
     },
   },
 
-  // ---- claims (EX10): a customer's own claims; the staff side is refused by the contract (DR21, #275) ----
+  // ---- claims (EX10: a customer's own; DR21: staff open and answer them too, on any order) ----
   createTicket: {
     success: 201,
     prepare: async (actor) => {
@@ -1522,6 +1522,72 @@ const DEFS: Record<string, Def> = {
         method: "POST",
         url: `/v1/tickets/${ref}/reopen`,
         snapshot: () => ticketState(ref),
+      };
+    },
+  },
+
+  // ---- claims as staff handle them (DR21, BO-12) ----
+  listTicketQueue: {
+    success: 200,
+    prepare: async () => ({ method: "GET", url: "/v1/tickets/queue" }),
+  },
+  getStaffTicket: {
+    success: 200,
+    prepare: async () => ({
+      method: "GET",
+      url: `/v1/tickets/${shared.individualTicket}/staff-view`,
+    }),
+  },
+  listTicketAssignees: {
+    success: 200,
+    prepare: async () => ({ method: "GET", url: "/v1/tickets/assignees" }),
+  },
+  updateTicket: {
+    success: 200,
+    prepare: async () => {
+      const ref = await newTicket(actors.individual!);
+      return {
+        method: "PATCH",
+        url: `/v1/tickets/${ref}`,
+        body: { priority: "high" },
+        snapshot: async () =>
+          (await q("select priority from core.tickets where ref = $1", [ref])).rows[0].priority,
+      };
+    },
+  },
+  listTicketTemplates: {
+    success: 200,
+    prepare: async () => ({ method: "GET", url: "/v1/ticket-templates" }),
+  },
+  createTicketTemplate: {
+    success: 201,
+    prepare: async () => ({
+      method: "POST",
+      url: "/v1/ticket-templates",
+      body: { title: randomUUID(), body_fr: "Bonjour" },
+      key: randomUUID(),
+      snapshot: async () =>
+        String((await q("select count(*) as n from gestion.ticket_templates")).rows[0].n),
+    }),
+  },
+  updateTicketTemplate: {
+    success: 200,
+    prepare: async () => {
+      const { id } = (
+        await q(
+          "insert into gestion.ticket_templates (title, body_fr, created_at, updated_at) values ($1, 'Bonjour', now(), now()) returning id",
+          [randomUUID()],
+        )
+      ).rows[0] as { id: string };
+      return {
+        method: "PATCH",
+        url: `/v1/ticket-templates/${id}`,
+        body: { active: false },
+        snapshot: async () =>
+          String(
+            (await q("select active from gestion.ticket_templates where id = $1", [id])).rows[0]
+              .active,
+          ),
       };
     },
   },

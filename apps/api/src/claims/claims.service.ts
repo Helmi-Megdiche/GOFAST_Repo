@@ -169,6 +169,12 @@ export class ClaimsService {
   }
 
   async reply(actor: Actor, ref: string, body: TicketMessageInput): Promise<TicketMessage> {
+    // BO-12: the two staff fields are refused from a customer, whatever their value, before anything else.
+    check(
+      (["internal", "awaits_client"] as const)
+        .filter((name) => body[name] !== undefined)
+        .map((name) => ({ name, reason: "staffOnly" })),
+    );
     check(messageFields(body.message));
     await this.writable(actor);
     const r = await this.d.port.reply(actor, ref, body.message.trim(), this.now());

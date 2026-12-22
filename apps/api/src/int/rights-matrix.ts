@@ -224,9 +224,19 @@ export const ROWS: Row[] = [
   {
     id: "DR21",
     letters: { Dir: "V", Ops: "G", Agt: "A", Log: "V", SC: "G", Cpt: "V", Adm: "G" },
-    operations: [],
-    blockedBy:
-      "the staff side of /v1/tickets (#275): the cahier's route table lets Agent, Opérations, Service client and Admin in, the contract is customers only (EX10)",
+    // BO-12 (#275): every role with a letter reads the queue and one claim; the writes are the G and A letters. The templates and the
+    // people a claim can be given to are for those who write; only G writes a template.
+    operations: [
+      read("listTicketQueue"),
+      read("getStaffTicket"),
+      { id: "listTicketAssignees", kind: "read", only: ["G", "A"] },
+      { id: "listTicketTemplates", kind: "read", only: ["G", "A"] },
+      write("createTicket"),
+      write("createTicketMessage"),
+      write("updateTicket"),
+      write("createTicketTemplate", ["G"]),
+      write("updateTicketTemplate", ["G"]),
+    ],
   },
   // INV2: customer service proposes, operations approves, the accountant issues (R803).
   { id: "DR22", letters: { SC: "A" }, operations: [write("proposeCreditNote")] },

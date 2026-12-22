@@ -1139,13 +1139,12 @@ describe("the cahier", () => {
       "the caller has no session; the handler allows customers and merchants",
     "POST /v1/orders":
       "creating an order for a customer (staff) is not in this version; `guest` is CMD-03 (#181)",
-    // GH-24: the client side only; customer service, agent, operations and admin get their routes with the back-office (#44).
-    "POST /v1/tickets": "the staff side of claims comes with #44",
-    "GET /v1/tickets": "the staff side of claims comes with #44",
+    // BOR2: staff write on the cahier's routes and read their own.
+    "GET /v1/tickets":
+      "staff read GET /v1/tickets/queue, so a customer's answer never holds a note or a staff name (T30)",
     // FIN-06: the row's roles are for the whole family; each action keeps the roles of its step (DR27-DR29), never wider than the row.
     "POST /v1/cash-sessions/{}/count": "only the cashier counts (DR28)",
     "POST /v1/cash-sessions/{}/resolve": "the accountant or management decides (DR29)",
-    "POST /v1/tickets/{}/messages": "the staff side of claims comes with #44",
     // INV2 (R803, DR22-DR24): the row names one role per step; each route keeps the role of its step, never wider than the row.
     "POST /v1/credit-notes": "customer service proposes (DR22)",
     "POST /v1/credit-notes/{}/approve": "operations approves (DR23)",
@@ -1479,10 +1478,10 @@ describe("GH-10 pricing contract (Plan PR 4b-1)", () => {
   });
 });
 
-describe("GH-24 claims (client side only; the staff routes come with #44)", () => {
+describe("GH-24 claims (the customer's routes; the two POSTs are the staff's too, BOR2)", () => {
   const op = (id: string) => operations.find((o) => o.id === id);
   const props = (name: string) => (schemas[name]?.properties ?? {}) as Record<string, Json>;
-  // [operationId, method, path, replay, origin]. Every one: individual and merchant only (EX10: no recipient, no staff yet).
+  // [operationId, method, path, replay, origin]. Customers (EX10: no recipient); DR21 adds the four claim roles to the two POSTs.
   const ROUTES = [
     ["createTicket", "POST", "/v1/tickets", "key", "cahier"],
     ["listTickets", "GET", "/v1/tickets", "none", "cahier"],
@@ -1491,18 +1490,19 @@ describe("GH-24 claims (client side only; the staff routes come with #44)", () =
     ["reopenTicket", "POST", "/v1/tickets/{id}/reopen", "state", "addition"],
   ] as const;
 
-  it.each(ROUTES)(
-    "%s: %s %s, customers only, replay and origin",
-    (id, method, path, replay, origin) => {
-      const found = op(id);
-      expect([found?.method, found?.path]).toEqual([method, path]);
-      expect(found?.op["x-roles"]).toEqual(["individual", "merchant"]);
-      expect(found?.op["x-replay"]).toBe(replay);
-      expect(found?.op["x-cahier"]).toBe(origin);
-    },
-  );
+  it.each(ROUTES)("%s: %s %s, roles, replay and origin", (id, method, path, replay, origin) => {
+    const found = op(id);
+    expect([found?.method, found?.path]).toEqual([method, path]);
+    const staff =
+      method === "POST" && id !== "reopenTicket"
+        ? ["operations", "agent", "customer_service", "admin"]
+        : [];
+    expect(found?.op["x-roles"]).toEqual(["individual", "merchant", ...staff]);
+    expect(found?.op["x-replay"]).toBe(replay);
+    expect(found?.op["x-cahier"]).toBe(origin);
+  });
 
-  it("the cahier rows exist with the key replay on the POSTs, and our roles are a subset of the row's (staff later)", () => {
+  it("the cahier rows exist with the key replay on the POSTs, and the customers are in the row's roles", () => {
     const rows = cahierRows();
     for (const [, method, path, replay, origin] of ROUTES) {
       const key = `${method} ${normalizePath(path)}`;
@@ -1554,7 +1554,8 @@ describe("GH-24 claims (client side only; the staff routes come with #44)", () =
     expect(String(reply?.description)).toMatch(/409 STATE_CONFLICT with the field `status`/);
     expect(String(reply?.description)).toMatch(/the reason `resolved` or `archived`/);
     expect(String(reply?.description)).toMatch(/KEY_REUSED/);
-    expect(Object.keys(reply?.responses as Json)).not.toContain("422");
+    // BOR2: the staff's `noClientChannel`
+    expect(Object.keys(reply?.responses as Json)).toContain("422");
     const nine = ((reply?.responses as Json)["409"] as Json).$ref as string;
     const codes = (
       (((components.responses as Json)[refName(nine)] as Json).content as Json)[

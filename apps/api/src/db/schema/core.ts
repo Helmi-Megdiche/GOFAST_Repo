@@ -472,6 +472,10 @@ export const tickets = core.table("tickets", {
   // GH-24 (0031): `T-` and at least 4 digits, set by the database (default core.ticket_ref(nextval(...))); the app never writes it.
   ref: text("ref").notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  // BO-12 (0088): staff only, written by their definers. `waiting_since`: since when the customer waits for an answer (R804).
+  priority: text("priority").notNull().default("normal"),
+  assigneeId: uuid("assignee_id").references(() => accounts.id),
+  waitingSince: tstz("waiting_since"),
 });
 
 export const ticketMessages = core.table("ticket_messages", {
