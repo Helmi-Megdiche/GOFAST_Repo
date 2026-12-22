@@ -46,14 +46,13 @@ import {
 import { useSession } from "../session";
 import { ForbiddenPage, Loading, ReadError } from "../orders/read-states";
 import { useRead } from "../orders/use-read";
+import { MoreFooter, usePagedList } from "../list";
 import {
   CreditNotePdfLink,
   CreditStatusBadge,
   InvoiceStatusBadge,
-  MoreFooter,
   PaymentStatusBadge,
   ReceiptLink,
-  usePagedList,
   useStep,
 } from "./shared";
 

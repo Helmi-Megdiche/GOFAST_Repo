@@ -1,0 +1,39 @@
+"use client";
+
+import { useRef, useState } from "react";
+import type { StepAnswerOf } from "@/lib/answers";
+import type { ApiClient } from "@/lib/api";
+import { createAttemptKeys } from "@/lib/cash";
+import { useSession } from "./session";
+
+/**
+ * Runs a step and shows what came of it: a refusal says why in the person's language (`text`), never with the server's text. A cut keeps the
+ * key (the retry replays the first answer, R202); an answer that ends the attempt (success or a refusal other than busy) takes a new key next time.
+ */
+export function useStepWith<T, R extends string>(text: (refusal: R | "unavailable") => string) {
+  const { client, reload } = useSession();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const keys = useRef(createAttemptKeys());
+  /** Resolves with the item on success, `null` otherwise (the error is then set). */
+  async function run(
+    fingerprint: string,
+    send: (client: ApiClient, key: string) => Promise<StepAnswerOf<T, R>>,
+  ): Promise<T | null> {
+    setBusy(true);
+    setError(null);
+    const answer = await send(client, keys.current.forAttempt(fingerprint));
+    setBusy(false);
+    if (answer.status === "ok") {
+      keys.current.done();
+      return answer.item;
+    }
+    if (answer.status === "unauthorized") reload();
+    else if (answer.status === "refused") {
+      if (answer.refusal !== "busy") keys.current.done();
+      setError(text(answer.refusal));
+    } else setError(text("unavailable"));
+    return null;
+  }
+  return { busy, error, setError, run, client };
+}

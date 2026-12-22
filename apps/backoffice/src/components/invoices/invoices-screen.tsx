@@ -45,14 +45,8 @@ import {
 } from "@/lib/invoices-filters";
 import { ForbiddenPage, Loading, ReadError } from "../orders/read-states";
 import { useRead } from "../orders/use-read";
-import {
-  CreditNotePdfLink,
-  CreditStatusBadge,
-  InvoicePdfLink,
-  InvoiceStatusBadge,
-  MoreFooter,
-  usePagedList,
-} from "./shared";
+import { MoreFooter, usePagedList } from "../list";
+import { CreditNotePdfLink, CreditStatusBadge, InvoicePdfLink, InvoiceStatusBadge } from "./shared";
 
 /**
  * A19 (FIN-04, FIN-07, DR25): the invoices, newest first. The address is the source of truth: the chip (`vue`), the exact invoice number
