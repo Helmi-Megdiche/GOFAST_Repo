@@ -183,14 +183,4 @@ describe("LIV-01 registerPhone (POST /v1/driver/registrations)", () => {
     expect(fetchImpl).not.toHaveBeenCalled();
     spy.mockRestore();
   });
-
-  it("LIV-01 bearer (A1b): unavailable and nothing sent", async () => {
-    const { auth, fetchImpl } = setup(async () => json(201, {}), "bearer");
-    expect(await auth.registerPhone(INPUT)).toEqual({ ok: false, reason: "unavailable" });
-    expect(await auth.sendRegistrationCode(INPUT.phone)).toEqual({
-      ok: false,
-      reason: "unavailable",
-    });
-    expect(fetchImpl).not.toHaveBeenCalled();
-  });
 });

@@ -14,15 +14,18 @@ import type {
 } from "../ports";
 import { createApiClient, type ApiClient, type ApiClientOptions } from "./client";
 import { NetworkError, asErrorBody } from "./errors";
+import { createKeystoreVault, createSessionToken, type SessionToken } from "./session-token";
 
 type DriverMe = components["schemas"]["DriverMe"];
 
 export type ApiAuthOptions = Omit<ApiClientOptions, "onUnauthorized"> & {
   /** The server's time in epoch ms (lock times are server time, never the phone's). Tests pass one; default the shared server clock. */
   serverNow?: () => number;
-  /** `bearer` is step A1b: it is refused here. Default `signInTransport()`. */
+  /** Default `signInTransport()`. */
   transport?: () => "cookie" | "bearer";
   deviceId?: () => string;
+  /** The token of the `bearer` transport, shared with `fetch`. Default: kept in the Android Keystore. */
+  tokens?: SessionToken;
 };
 
 /** Retry-After in seconds, or null when missing or unreadable. */
@@ -63,9 +66,9 @@ function registerRefusal(status: number, error: unknown): RegisterResult {
 }
 
 /**
- * The API adapter of the driver sign-in (LIV-01), cookie transport only. The session is the httpOnly cookie; this adapter keeps the
- * server's answer in memory (never in storage, RV-19) and never holds a PIN or a token. Any 401 from a driver route clears it; a
- * lost answer or a 5xx never does (RV-31).
+ * The API adapter of the driver sign-in (LIV-01). The session is the httpOnly cookie (`cookie`), or a token in the Android
+ * Keystore (`bearer`, sent by `fetch`). This adapter keeps the server's answer in memory (never in storage, RV-19) and never holds a
+ * PIN. A 401 from a driver route clears it, unless it answers an older token; a lost answer or a 5xx never does (RV-31).
  */
 export function createApiAuth(options: ApiAuthOptions = {}): DriverAuthPort {
   const serverNow = options.serverNow ?? (() => serverClock.nowMs());
@@ -79,9 +82,23 @@ export function createApiAuth(options: ApiAuthOptions = {}): DriverAuthPort {
     if (changed) listeners.forEach((listener) => listener());
   };
 
+  const bearer = transport() === "bearer";
+  const tokens = bearer
+    ? (options.tokens ?? createSessionToken({ vault: createKeystoreVault(), deviceId }))
+    : null;
+  const usedToken = () => tokens?.current() ?? null;
+  /** The token and the session go together. */
+  async function forget() {
+    setSession(null);
+    await tokens?.clear();
+  }
+
   const client: ApiClient = createApiClient({
     ...options,
-    onUnauthorized: () => setSession(null),
+    // With a token, a 401 counts only for the token it answered: each call below compares.
+    onUnauthorized: () => {
+      if (!bearer) setSession(null);
+    },
   });
 
   const toSession = (me: DriverMe): DriverSession => ({
@@ -91,21 +108,34 @@ export function createApiAuth(options: ApiAuthOptions = {}): DriverAuthPort {
   });
 
   async function restore(): Promise<DriverSession | null> {
-    if (transport() !== "cookie") return session;
+    if (tokens) {
+      await tokens.load();
+      if (tokens.current() === null) {
+        setSession(null);
+        return null;
+      }
+    }
+    const used = usedToken();
     try {
       const { data, response } = await client.GET("/v1/driver/session");
+      // Signed in or out while this was in flight: the answer is about an older token.
+      if (usedToken() !== used) return session;
       if (response.status === 200 && isMe(data)) setSession(toSession(data));
-      else if (response.status === 401) setSession(null);
+      else if (response.status === 401) await forget();
     } catch (error) {
       if (!(error instanceof NetworkError)) throw error;
     }
     return session;
   }
 
+  /** A new registration is a new PIN: an older token is of no use. */
+  async function registered(): Promise<RegisterResult> {
+    if (bearer) await forget();
+    return { ok: true };
+  }
+
   return {
     async deviceStatus(): Promise<DeviceStatus> {
-      // Bearer on Android is step A1b: nothing is sent (the relative /v1 does not reach the API from the WebView). It is shown as a failed lookup.
-      if (transport() !== "cookie") throw new Error("bearer transport is not built (A1b)");
       // A lost answer or an unexpected status throws: it must not be shown as "unknown device" (RV-28).
       const { data, response } = await client.GET("/v1/driver/devices/{device_id}", {
         params: { path: { device_id: deviceId() } },
@@ -118,7 +148,10 @@ export function createApiAuth(options: ApiAuthOptions = {}): DriverAuthPort {
           lockedUntil: until === null || Number.isNaN(until) ? null : until,
         };
       }
-      if (response.status === 404) return { known: false };
+      if (response.status === 404) {
+        if (bearer) await forget();
+        return { known: false };
+      }
       if (response.status === 429) {
         const wait = retryAfterMs(response);
         if (wait !== null) {
@@ -130,7 +163,6 @@ export function createApiAuth(options: ApiAuthOptions = {}): DriverAuthPort {
 
     async sendRegistrationCode(phone: string): Promise<SendCodeResult> {
       const unavailable = { ok: false, reason: "unavailable" } as const;
-      if (transport() !== "cookie") return unavailable;
       // Checked here too, so no SMS is sent to a phone that could not finish.
       if (!isDeviceIdStored(deviceId())) return { ok: false, reason: "storage" };
       try {
@@ -159,14 +191,13 @@ export function createApiAuth(options: ApiAuthOptions = {}): DriverAuthPort {
 
     async registerPhone({ phone, code, pin }: RegisterInput): Promise<RegisterResult> {
       const unavailable = { ok: false, reason: "unavailable" } as const;
-      if (transport() !== "cookie") return unavailable;
       const id = deviceId();
       if (!isDeviceIdStored(id)) return { ok: false, reason: "storage" };
       try {
         const { response, error } = await client.POST("/v1/driver/registrations", {
           body: { phone, code, pin, device_id: id, platform: phonePlatform() },
         });
-        if (response.status === 201) return { ok: true };
+        if (response.status === 201) return registered();
         if (response.status === 429) {
           const wait = retryAfterMs(response);
           return wait === null
@@ -181,7 +212,7 @@ export function createApiAuth(options: ApiAuthOptions = {}): DriverAuthPort {
           const { response } = await client.GET("/v1/driver/devices/{device_id}", {
             params: { path: { device_id: id } },
           });
-          return response.status === 200 ? { ok: true } : unavailable;
+          return response.status === 200 ? registered() : unavailable;
         } catch (lookupError) {
           if (!(lookupError instanceof NetworkError)) throw lookupError;
           return unavailable;
@@ -191,14 +222,25 @@ export function createApiAuth(options: ApiAuthOptions = {}): DriverAuthPort {
 
     async signIn(pin: string): Promise<SignInResult> {
       const unavailable = { ok: false, reason: "unavailable" } as const;
-      // Bearer on Android is step A1b (the token needs the Keystore): refused, with nothing sent and nothing logged.
-      if (transport() !== "cookie") return unavailable;
+      await tokens?.load();
       try {
         const { data, response, error } = await client.POST("/v1/driver/sessions", {
-          body: { device_id: deviceId(), pin, transport: "cookie" },
+          body: { device_id: deviceId(), pin, transport: bearer ? "bearer" : "cookie" },
         });
         if (response.status === 201) {
           if (!isMe(data)) return unavailable;
+          if (tokens) {
+            const token: unknown = data.session_token;
+            if (typeof token !== "string" || token === "") return unavailable;
+            const older = tokens.current();
+            await tokens.set(token);
+            // Best effort and not awaited. Its own Authorization: the new session is not touched.
+            if (older !== null && older !== token) {
+              void client
+                .DELETE("/v1/sessions", { headers: { Authorization: `Bearer ${older}` } })
+                .catch(() => {});
+            }
+          }
           setSession(toSession(data));
           return { ok: true, session: toSession(data) };
         }
@@ -214,11 +256,16 @@ export function createApiAuth(options: ApiAuthOptions = {}): DriverAuthPort {
             ? unavailable
             : { ok: false, reason: "locked", lockedUntil: serverNow() + wait };
         }
-        if (response.status === 404) return { ok: false, reason: "unknownDevice" };
+        if (response.status === 404) {
+          if (bearer) await forget();
+          return { ok: false, reason: "unknownDevice" };
+        }
         if (response.status === 400) return { ok: false, reason: "badFormat" };
         return unavailable;
       } catch (error) {
         if (!(error instanceof NetworkError)) throw error;
+        // With a token, it was lost with the answer: a restore would answer with an older session.
+        if (bearer) return unavailable;
         // The answer was lost, but the server may have created the session and the browser may hold the cookie: ask it (RV-35).
         const found = await restore();
         return found === null ? unavailable : { ok: true, session: found };
@@ -230,11 +277,20 @@ export function createApiAuth(options: ApiAuthOptions = {}): DriverAuthPort {
     restore,
 
     async signOut(): Promise<SignOutResult> {
+      if (tokens) {
+        await tokens.load();
+        // No token: this phone holds no session to end.
+        if (tokens.current() === null) {
+          setSession(null);
+          return { ok: true };
+        }
+      }
+      const used = usedToken();
       try {
         const { response } = await client.DELETE("/v1/sessions");
-        // Only the server ends a session: 204, or 401 (already over). Anything else leaves the cookie possibly valid (RV-31).
+        // Only the server ends a session: 204, or 401 (already over). Anything else leaves the session possibly valid (RV-31).
         if (response.status !== 204 && response.status !== 401) return { ok: false };
-        setSession(null);
+        if (usedToken() === used) await forget();
         return { ok: true };
       } catch {
         return { ok: false };
