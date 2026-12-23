@@ -6,10 +6,11 @@ import { positionBody, positionResult } from "./position-answer";
 
 export type NativePositionsOptions = {
   http?: Pick<typeof CapacitorHttp, "request">;
-  /** Empty: the page's own origin (the native request needs an absolute URL). */
-  baseUrl?: string;
+  /** Empty: the page's own origin (the native request needs an absolute URL). Null: no API origin, nothing is sent. */
+  baseUrl?: string | null;
+  disableRedirects?: boolean;
   locale?: () => string;
-  /** Extra headers, read on every send: the session token of the Android app (step A1b). */
+  /** Extra headers, read on every send: the session token of the Android app. */
   headers?: () => Record<string, string>;
   onServerTime?: (dateHeader: string) => void;
   onUnauthorized?: () => void;
@@ -28,12 +29,14 @@ export function createNativePositions(
     baseUrl = "",
     locale = readStoredLocale,
     headers,
+    disableRedirects,
     onServerTime = (value) => serverClock.observe(value),
     onUnauthorized,
   } = options;
   return {
     async send(driverId, items) {
       if (auth.currentSession()?.driverId !== driverId) return { kind: "ended" };
+      if (baseUrl === null) return positionResult(null, null, items);
       try {
         const response = await http.request({
           url: `${baseUrl || location.origin}/v1/positions`,
@@ -46,6 +49,7 @@ export function createNativePositions(
           data: positionBody(items),
           connectTimeout: 10_000,
           readTimeout: 10_000,
+          ...(disableRedirects ? { disableRedirects } : {}),
         });
         const date = Object.entries(response.headers).find(
           ([k]) => k.toLowerCase() === "date",

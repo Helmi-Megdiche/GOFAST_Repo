@@ -12,6 +12,11 @@ import { createMockCashPort } from "./mock/cash";
 import { createMockDutyPort } from "./mock/duty";
 import { createMockMissionPort } from "./mock/missions";
 import { createMockPositionPort } from "./mock/positions";
+import { buildApiOrigin } from "./api/origin";
+import { createNativeWiring } from "./api/native-wiring";
+import { createKeystoreVault, createSessionToken } from "./api/session-token";
+import { setLiveChannel } from "./live-channel";
+import { getDeviceId } from "./device-id";
 
 /**
  * The adapters, and the only place that picks one. `VITE_FG_API_DOMAINS` (see `api-domains.ts`) puts a domain on the API; empty means
@@ -22,11 +27,21 @@ import { createMockPositionPort } from "./mock/positions";
  * `__FG_MOCK_AUTH__` is false in a build that lists `auth`: the mock auth adapter, and with it the fixture PINs, are then left out of the
  * bundle (`pnpm --filter @fastgo/driver check:dist`).
  */
+// The native app sends to the API origin with a bearer token (no CORS on the API); the browser uses its own origin and the cookie.
+const native = Capacitor.isNativePlatform();
+const tokens =
+  native && usesApi("auth")
+    ? createSessionToken({ vault: createKeystoreVault(), deviceId: getDeviceId })
+    : null;
+const wiring = native ? createNativeWiring({ origin: buildApiOrigin(), tokens }) : null;
+if (wiring) setLiveChannel(wiring.live);
 const auth: DriverAuthPort =
-  __FG_MOCK_AUTH__ && !usesApi("auth") ? createMockAuthPort() : createApiAuth();
+  __FG_MOCK_AUTH__ && !usesApi("auth")
+    ? createMockAuthPort()
+    : createApiAuth({ ...wiring?.client, ...(tokens ? { tokens } : {}) });
 const onUnauthorized = () => void auth.restore();
 const duty: DutyPort = usesApi("missions")
-  ? createApiDuty(auth, { onUnauthorized })
+  ? createApiDuty(auth, { ...wiring?.client, onUnauthorized })
   : createMockDutyPort(auth, async (driverId) =>
       // Lazy: `missions` is created after `duty` and reads it.
       (await missions.list(driverId)).missions.some(
@@ -34,19 +49,19 @@ const duty: DutyPort = usesApi("missions")
       ),
     );
 const missions: MissionPort = usesApi("missions")
-  ? createApiMissions(auth, duty, { onUnauthorized })
+  ? createApiMissions(auth, duty, { ...wiring?.client, onUnauthorized })
   : createMockMissionPort(auth, duty);
 
 const cash: CashPort = usesApi("cash")
-  ? createApiCash(auth, { onUnauthorized })
+  ? createApiCash(auth, { ...wiring?.client, onUnauthorized })
   : createMockCashPort(auth);
 
 // The Android app sends natively: the WebView stops requests once it has left the screen.
-const createPositions =
-  Capacitor.getPlatform() === "android" ? createNativePositions : createApiPositions;
-const positions: PositionPort = usesApi("missions")
-  ? createPositions(auth, { onUnauthorized })
-  : createMockPositionPort(auth);
+const apiPositions = () =>
+  Capacitor.getPlatform() === "android"
+    ? createNativePositions(auth, { ...wiring?.positions, onUnauthorized })
+    : createApiPositions(auth, { ...wiring?.client, onUnauthorized });
+const positions: PositionPort = usesApi("missions") ? apiPositions() : createMockPositionPort(auth);
 
 export function driverAuthPort(): DriverAuthPort {
   return auth;

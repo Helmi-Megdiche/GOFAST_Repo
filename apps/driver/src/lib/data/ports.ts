@@ -69,8 +69,8 @@ export interface DriverAuthPort {
   /**
    * The API adapter sends `transport` (`signInTransport()` in `lib/platform.ts`): `bearer` in the Android app, `cookie`
    * in the iPhone PWA and the browser. With `cookie` it keeps nothing but the answer in memory: the httpOnly session cookie is the
-   * session. With `bearer` (step A1b, not built) it will keep the answer's `session_token` only in the Android Keystore (a secure
-   * storage plugin), never in localStorage or Preferences; until then the API adapter answers `unavailable` on Android.
+   * session. With `bearer` it keeps the answer's `session_token` in memory and in the Android Keystore (a secure storage plugin),
+   * never in localStorage or Preferences.
    */
   signIn(pin: string): Promise<SignInResult>;
   /**

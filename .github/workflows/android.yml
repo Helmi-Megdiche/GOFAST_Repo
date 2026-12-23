@@ -1,6 +1,8 @@
 # Debug APK of the driver app on mock data (GH-49). A DEV build for the team to try on an Android phone: it holds the dev
 # enrolment screen and fake drivers, so it is never given to a driver. It is not a required check and does not touch ci.yml.
 # Actions are pinned by commit SHA; the tag is in the comment.
+# The same job then builds a second DEV APK on a real API at http://localhost:4000: the phone reaches the API of the PC by USB with
+# `adb reverse tcp:4000 tcp:<API port>` (apps/driver/CLAUDE.md). No server address or secret is in it.
 name: Android debug APK
 
 # A pull request runs it only for the driver app itself (CI2). The web code the APK wraps, shared packages included, is built and
@@ -107,6 +109,24 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: gofast-driver-DEV-mock-apk
+          path: apps/driver/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7
+
+      # After the mock APK is uploaded: this build replaces dist-devapk/ and app-debug.apk.
+      - name: Build the web app on the real API and sync Capacitor
+        run: pnpm --filter @fastgo/driver android:apiapk
+        env:
+          VITE_FG_API_ORIGIN: http://localhost:4000
+
+      - name: Build the debug APK on the real API
+        working-directory: apps/driver/android
+        run: ./gradlew assembleDebug
+
+      - name: Upload the APK on the real API
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gofast-driver-DEV-api-apk
           path: apps/driver/android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 7

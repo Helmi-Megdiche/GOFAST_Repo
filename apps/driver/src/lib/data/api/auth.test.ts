@@ -188,19 +188,6 @@ describe("signIn (POST /v1/driver/sessions)", () => {
       expect(auth.currentSession()).toBeNull();
     }
   });
-
-  it("bearer transport is refused before any network call, and nothing secret is logged", async () => {
-    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const log = vi.spyOn(console, "log").mockImplementation(() => {});
-    const { auth, fetchImpl } = setup(async () => json(201, signedIn), { transport: "bearer" });
-    expect(await auth.signIn(PIN)).toEqual({ ok: false, reason: "unavailable" });
-    expect(fetchImpl).not.toHaveBeenCalled();
-    for (const s of [spy, warn, log]) expect(JSON.stringify(s.mock.calls)).not.toContain(PIN);
-    spy.mockRestore();
-    warn.mockRestore();
-    log.mockRestore();
-  });
 });
 
 describe("N1: the PIN and the session never reach the console", () => {
@@ -446,15 +433,6 @@ describe("S4: a sign-in whose answer was lost asks the server", () => {
       expect(await auth.signIn(PIN)).toEqual({ ok: false, reason: "unavailable" });
       expect(auth.currentSession()).toBeNull();
     }
-  });
-});
-
-describe("N6: bearer transport on the API (Android until A1b)", () => {
-  it("restore and deviceStatus send nothing; deviceStatus rejects, restore gives null", async () => {
-    const { auth, fetchImpl } = setup(async () => json(200, me), { transport: "bearer" });
-    expect(await auth.restore()).toBeNull();
-    await expect(auth.deviceStatus()).rejects.toThrow();
-    expect(fetchImpl).not.toHaveBeenCalled();
   });
 });
 
