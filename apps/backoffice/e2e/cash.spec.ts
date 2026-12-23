@@ -185,7 +185,9 @@ test("T27 the panel shows freight, COD, expected, who counted and the gap; openi
   const api = await fakeApi(page, { me: me("accountant"), cash: pages });
   await page.goto("/fr/caisses");
   await expect(page.getByRole("button", { name: "Ouvrir la caisse de Walid M." })).toBeVisible();
-  const before = api.calls.length;
+  // The bell of the shell (RA7) reads the alerts on every page: not the panel's doing.
+  const asked = () => api.calls.filter((c) => c.path !== "/v1/alerts").length;
+  const before = asked();
   await open(page, "Walid M.");
   const panel = page.locator("main aside");
   await expect(panel.getByRole("heading", { name: "Caisse de Walid M." })).toBeFocused();
@@ -200,7 +202,7 @@ test("T27 the panel shows freight, COD, expected, who counted and the gap; openi
   await expect(panel).toContainText("-5,000 TND");
   await expect(panel).toContainText("Billet manquant");
   await expect(page).toHaveURL(new RegExp(`caisse=${CASH_GAP}$`));
-  expect(api.calls.length).toBe(before);
+  expect(asked()).toBe(before);
 });
 
 const receipts = [

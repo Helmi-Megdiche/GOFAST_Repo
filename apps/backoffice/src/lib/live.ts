@@ -17,6 +17,7 @@ export const LIVE_EVENTS = [
   "parcel.status",
   "mission.status",
   "alert.created",
+  "alert.updated",
   "driver.position",
 ] as const;
 export type LiveEventName = (typeof LIVE_EVENTS)[number];
@@ -34,6 +35,7 @@ export const ALERT_KINDS: readonly StaffAlertKind[] = [
   "proofRejected",
   "proofTampered",
   "proofStateChanged",
+  "proofMissing",
   "driverAlertsRepeated",
   "ttnDown",
   "ttnRejected",
@@ -130,21 +132,33 @@ export function parseAlert(data: Record<string, unknown>): LiveAlert | null {
   return data as unknown as LiveAlert;
 }
 
+/** The `data` of `alert.updated` (RA7), or null when a field is missing or of the wrong kind. */
+export function parseAlertUpdate(
+  data: Record<string, unknown>,
+): { alert_id: string; state: Schemas["StaffAlertState"] } | null {
+  if (!isText(data.alert_id) || (data.state !== "open" && data.state !== "handled")) return null;
+  return { alert_id: data.alert_id, state: data.state };
+}
+
 /**
- * Where a notice leads: the order first, else the driver, else nowhere (a path of this app, without the locale). Only a page the role may
+ * Where a notice leads: the order first, else the driver, else (cash, TTN) the screen of the subject, else nowhere (a path of this app, without the locale). Only a page the role may
  * open (nav rows): an accountant's cash alert names a driver, but the accountant has no driver page (DR19), so it gets no link.
  * A driver waiting for a validation by phone (R401) is in the queue of the parcels screen.
  */
 export function alertTarget(
   alert: Pick<LiveAlert, "kind" | "order_id" | "driver_id">,
   role: BackofficeRole,
-): { kind: "order" | "driver" | "parcels"; path: string } | null {
+): { kind: "order" | "driver" | "parcels" | "cash" | "invoices"; path: string } | null {
   if (alert.kind === "agentValidationRequested" && canOpen(role, "colis"))
     return { kind: "parcels", path: "/colis?file=agent_validation" };
   if (alert.order_id && canOpen(role, "commandes"))
     return { kind: "order", path: `/commandes/${alert.order_id}` };
   if (alert.driver_id && canOpen(role, "livreurs"))
     return { kind: "driver", path: `/livreurs/${alert.driver_id}` };
+  if (CASH_ALERT_KINDS.includes(alert.kind) && canOpen(role, "caisses"))
+    return { kind: "cash", path: "/caisses" };
+  if ((alert.kind === "ttnDown" || alert.kind === "ttnRejected") && canOpen(role, "factures"))
+    return { kind: "invoices", path: "/factures" };
   return null;
 }
 

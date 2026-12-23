@@ -10,7 +10,13 @@ import { alertNames, alertTarget, type LiveAlert } from "@/lib/live";
 import { useLiveAlerts } from "./live";
 import { useSession } from "./session";
 
-const OPEN = { order: "openOrder", driver: "openDriver", parcels: "openParcels" } as const;
+export const OPEN_ALERT = {
+  order: "openOrder",
+  driver: "openDriver",
+  parcels: "openParcels",
+  cash: "openCash",
+  invoices: "openInvoices",
+} as const;
 
 /**
  * The alerts that arrive while the person works (`alert.created`, R303, R701...): newest first, at most five, each dismissable, in a
@@ -63,10 +69,10 @@ export function AlertTray() {
                   {target ? (
                     <Link
                       href={target.path as never}
-                      aria-label={t(`${OPEN[target.kind]}For`, { text })}
+                      aria-label={t(`${OPEN_ALERT[target.kind]}For`, { text })}
                       className="w-fit rounded-sm font-semibold underline focus-visible:outline-2 focus-visible:outline-offset-2"
                     >
-                      {t(OPEN[target.kind])}
+                      {t(OPEN_ALERT[target.kind])}
                     </Link>
                   ) : null}
                 </div>

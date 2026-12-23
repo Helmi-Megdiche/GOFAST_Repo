@@ -2143,14 +2143,24 @@
           "ttnRejected": "الطلب <n></n>: رفضت منصة TTN الفاتورة، يجب تصحيحها بفاتورة تعديل",
           "confirmationWaiting": "الطلب <n></n>: في انتظار التأكيد منذ وقت طويل",
           "attemptsExhausted": "الطلب <n></n>: فشلت آخر محاولة تسليم، يجب اتخاذ قرار الإرجاع",
-          "agentValidationRequested": "الطلب <n></n>: السائق ينتظر تأكيدك"
+          "agentValidationRequested": "الطلب <n></n>: السائق ينتظر تأكيدك",
+          "proofMissing": "الطلب <n></n>: وصل السائق منذ وقت طويل ولا يوجد إثبات تسليم إلى الآن"
         },
         "dismissFor": "إغلاق التنبيه: {text}",
         "openOrderFor": "عرض الطلب: {text}",
         "openDriverFor": "عرض السائق: {text}",
         "openParcelsFor": "عرض الطرود للتأكيد: {text}",
         "named": "{text}، {time}",
-        "ranked": "{text} ({rank})"
+        "ranked": "{text} ({rank})",
+        "openCash": "عرض الصناديق",
+        "openCashFor": "عرض الصناديق: {text}",
+        "openInvoices": "عرض الفواتير",
+        "openInvoicesFor": "عرض الفواتير: {text}"
+      },
+      "bell": {
+        "label": "{count, plural, zero {التنبيهات، لا شيء للمعالجة} one {التنبيهات، تنبيه واحد للمعالجة} two {التنبيهات، تنبيهان للمعالجة} few {التنبيهات، # تنبيهات للمعالجة} many {التنبيهات، # تنبيهًا للمعالجة} other {التنبيهات، # تنبيه للمعالجة}}",
+        "over": "<n>99+</n>",
+        "none": "التنبيهات"
       }
     },
     "orders": {
@@ -3041,7 +3051,8 @@
         "unconfirmed": "طلبات تنتظر التأكيد طويلًا",
         "claims": "شكاوى حرجة",
         "open": "فتح",
-        "openFor": "فتح: {label}"
+        "openFor": "فتح: {label}",
+        "alerts": "{count, plural, zero {لا تنبيهات} one {تنبيه واحد} two {تنبيهان} few {<n>#</n> تنبيهات} many {<n>#</n> تنبيهًا} other {<n>#</n> تنبيه}}"
       },
       "counts": {
         "title": "النشاط",
@@ -5520,6 +5531,68 @@
         "link": "المراقبة الأسبوعية",
         "toCheck": "{count, plural, zero {لا توجد أسابيع للمراقبة} one {أسبوع واحد للمراقبة} two {أسبوعان للمراقبة} few {<n>#</n> أسابيع للمراقبة} many {<n>#</n> أسبوعًا للمراقبة} other {<n>#</n> أسبوع للمراقبة}}",
         "text": "المراقبة الأسبوعية للإدارة"
+      }
+    },
+    "alerts": {
+      "title": "التنبيهات",
+      "subtitle": "التنبيهات الخاصة بدورك.",
+      "tabs": {
+        "label": "حالة التنبيهات",
+        "open": "للمعالجة",
+        "openCount": "للمعالجة (<n></n>)",
+        "handled": "تمت معالجتها",
+        "all": "الكل"
+      },
+      "kindLabel": "نوع التنبيه",
+      "allKinds": "كل الأنواع",
+      "today": "اليوم",
+      "yesterday": "أمس",
+      "meta": "<time></time> · <rule></rule>",
+      "metaDriver": "<time></time> · <driver></driver> · <rule></rule>",
+      "handledBy": "تمت معالجته من قبل <name></name>، <time></time>",
+      "settledItself": "تمت تسويته تلقائيا، <time></time>",
+      "handle": "تحديد كمعالج",
+      "reopen": "إعادة فتح",
+      "handleFor": "تحديد كمعالج: {text}",
+      "reopenFor": "إعادة فتح: {text}",
+      "done": {
+        "handled": "تم تحديد التنبيه كمعالج.",
+        "reopened": "تمت إعادة فتح التنبيه."
+      },
+      "problem": {
+        "settled": "تمت تسوية هذا التنبيه تلقائيا: لا يمكن إعادة فتحه.",
+        "gone": "لم يعد هذا التنبيه موجودا.",
+        "denied": "دورك لا يسمح بتعديل هذا التنبيه.",
+        "unavailable": "لم يتم حفظ التغيير. أعد المحاولة."
+      },
+      "empty": {
+        "open": "لا يوجد تنبيه للمعالجة.",
+        "handled": "لا يوجد تنبيه تمت معالجته.",
+        "all": "لا توجد تنبيهات."
+      },
+      "loading": "جارٍ تحميل التنبيهات…",
+      "error": "تعذر تحميل التنبيهات.",
+      "retry": "إعادة المحاولة",
+      "kinds": {
+        "missionRefusals": "رفض متكرر",
+        "ceilingWarn": "اقتراب من سقف النقد",
+        "cashCeiling": "بلوغ سقف النقد",
+        "cashNotRemitted": "نقد غير مسلم",
+        "cashGap": "فارق في الصندوق",
+        "cashCollectionGap": "فارق في التحصيل",
+        "cashEscalated": "فارق محال إلى الإدارة",
+        "proofFar": "تسليم بعيد عن العنوان",
+        "proofCodeRepeated": "تكرار رمز التسليم",
+        "proofRejected": "إثبات مرفوض",
+        "proofTampered": "إثبات معدل",
+        "proofStateChanged": "تغير الحالة بعد الإثبات",
+        "proofMissing": "إثبات مفقود",
+        "driverAlertsRepeated": "تنبيهات متكررة لسائق",
+        "ttnDown": "تعذر الاتصال بـ TTN",
+        "ttnRejected": "فاتورة مرفوضة من TTN",
+        "confirmationWaiting": "في انتظار التأكيد",
+        "attemptsExhausted": "فشل آخر محاولة",
+        "agentValidationRequested": "طلب تأكيد"
       }
     }
   },
