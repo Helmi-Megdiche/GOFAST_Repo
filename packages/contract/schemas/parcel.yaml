@@ -205,7 +205,8 @@ ParcelWeight:
 DispatchOffer:
   type: object
   description: A mission offered to a driver who has not answered (DR08, R303).
-  required: [mission_id, order_id, tracking_number, kind, driver_name, offered_at, expires_at]
+  required:
+    [mission_id, order_id, tracking_number, kind, driver_name, offered_at, expires_at, automatic]
   additionalProperties: false
   properties:
     mission_id: { $ref: "common.yaml#/ResourceId" }
@@ -220,7 +221,7 @@ DispatchOffer:
     automatic:
       type: boolean
       description: >-
-        BO-15. True when the server made this offer as an automatic choice (`GET /v1/dispatch/choices` shows why). Optional only until the API sends it (XA6).
+        BO-15. True when the server made this offer as an automatic choice (`GET /v1/dispatch/choices` shows why).
 DispatchOfferList:
   type: object
   required: [items, next_cursor]

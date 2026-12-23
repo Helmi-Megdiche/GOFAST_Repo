@@ -45,6 +45,7 @@ const KINDS = [
   ["attemptsExhausted", "R501", "agent"],
   ["agentValidationRequested", "R401", "agent"],
   ["weightPriceWaiting", "R208", "agent"],
+  ["noDriverFound", "R303", "logistics"],
 ] as const;
 
 let env: Env;

@@ -193,6 +193,11 @@ export const PROVISIONAL = {
   },
   /** #497: from this share of a ceiling the worker warns. */
   publicUploadsWarnRatio: 0.8,
+  /**
+   * BO-15 (XA6), PROVISIONAL (mockups A01 and A06, "sans livreur depuis 10 min"): minutes an order automatic dispatch finds no driver for
+   * waits before logistics is alerted (`noDriverFound`).
+   */
+  noDriverAlertMinutes: 10,
   /** Session cookie name. */
   cookieName: "session",
 } as const;

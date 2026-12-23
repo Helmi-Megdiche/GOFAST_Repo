@@ -2409,6 +2409,13 @@ const DEFS: Record<string, Def> = {
       return { method: "GET", url: `/v1/dispatch/drivers?order_id=${order}` };
     },
   },
+  listDispatchChoices: {
+    success: 200,
+    prepare: async () => {
+      const order = await confirmedOrder();
+      return { method: "GET", url: `/v1/dispatch/choices?order_id=${order}` };
+    },
+  },
   rescheduleOrder: {
     success: 200,
     prepare: async () => {

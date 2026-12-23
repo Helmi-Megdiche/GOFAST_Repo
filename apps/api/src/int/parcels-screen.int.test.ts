@@ -408,6 +408,7 @@ describe("#443 DR07 the offers nobody answered (GET /v1/dispatch/offers)", () =>
     const one = ok(await send("GET", staff, "/v1/dispatch/offers?limit=2")).json();
     expect(one.items.map((i: Item) => i.mission_id)).toEqual([made[0]!.mission, made[1]!.mission]);
     expect(one.items[0]).toEqual({
+      automatic: false, // BO-15: the dispatcher made it
       mission_id: made[0]!.mission,
       order_id: made[0]!.order,
       tracking_number: (await orderRow(made[0]!.order)).tracking_number,

@@ -787,7 +787,8 @@ describe("T42 R303: review round 1 (one bad order, the race, existing data)", ()
     } finally {
       await unpoison();
     }
-    // the poison gone, the next pass offers the bad order again (to a driver who never had it)
+    // the poison gone, the next pass offers the bad order again (to a driver who never had it). BO-15: not while the other offer is unanswered.
+    expect((await accept(y, (await missions(good))[1]!.id)).statusCode).toBe(200);
     expect(await pass(2)).toMatchObject({ reoffered: 1 });
     expect((await missions(bad)).map((m) => m.status)).toEqual(["refused", "proposed"]);
   });

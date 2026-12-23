@@ -4633,10 +4633,10 @@ export interface components {
             cash: components["schemas"]["DispatchDriverCash"] | null;
             /** @description The platform of the driver's device with the most recent `last_seen_at` (`ios` needs the app open to send positions, R305). A device's platform is the one recorded when it was enrolled (`driver:enrol --platform`). Null when no device is enrolled. */
             device_platform: ("android" | "ios") | null;
-            /** @description Straight line from the driver to the pickup, in metres, rounded to 100 m. Pickup only. Null for a delivery (the place of the depot is not in the data), and when the driver is off duty or has no position within `driver_presence_seconds`. Optional only until the API sends it (XA6). */
-            distance_m?: number | null;
-            /** @description What `distance_m` is measured to: `pin`, the point of the pickup address; `zone`, a point inside the pickup délégation when there is no pin, so only a rough figure. Null with `distance_m`. Optional only until the API sends it (XA6). */
-            distance_precision?: ("pin" | "zone") | null;
+            /** @description Straight line from the driver to the pickup, in metres, rounded to 100 m. Pickup only. Null for a delivery (the place of the depot is not in the data), and when the driver is off duty or has no position within `driver_presence_seconds`. */
+            distance_m: number | null;
+            /** @description What `distance_m` is measured to: `pin`, the point of the pickup address; `zone`, a point inside the pickup délégation when there is no pin, so only a rough figure. Null with `distance_m`. */
+            distance_precision: ("pin" | "zone") | null;
             driver_id: components["schemas"]["ResourceId"];
             /** @description True when `POST /v1/dispatch/assignments` with `via: app` would be accepted: no reason of `reasons` that refuses `via: app` (see `DispatchDriverReason`). A driver with only `positionLost` or `callOnly` is not eligible, and can still be assigned `via: phone`. */
             eligible: boolean;
@@ -4688,8 +4688,8 @@ export interface components {
         };
         /** @description A mission offered to a driver who has not answered (DR08, R303). */
         DispatchOffer: {
-            /** @description BO-15. True when the server made this offer as an automatic choice (`GET /v1/dispatch/choices` shows why). Optional only until the API sends it (XA6). */
-            automatic?: boolean;
+            /** @description BO-15. True when the server made this offer as an automatic choice (`GET /v1/dispatch/choices` shows why). */
+            automatic: boolean;
             driver_name: string | null;
             /** @description Null when the offer has no end. */
             expires_at: components["schemas"]["UtcTimestamp"] | null;
@@ -4707,8 +4707,8 @@ export interface components {
         };
         /** @description One page of the queue and the counts of the header. */
         DispatchQueue: {
-            /** @description BO-15. The admin setting of the same name: how many minutes before the start of its window an order is first offered by the server. Null when automatic dispatch is off, which is the value the platform comes with. Optional only until the API sends it (XA6). */
-            auto_dispatch_lead_minutes?: number | null;
+            /** @description BO-15. The admin setting of the same name: how many minutes before the start of its window an order is first offered by the server. Null when automatic dispatch is off, which is the value the platform comes with. */
+            auto_dispatch_lead_minutes: number | null;
             counts: components["schemas"]["DispatchQueueCounts"];
             items: components["schemas"]["DispatchQueueItem"][];
             /** @description Pass it as `cursor` for the next page. Null on the last page. */
@@ -4728,8 +4728,8 @@ export interface components {
         /** @description BO-06. An order waiting for a driver. `leg: pickup`: `confirmed`, with no active pickup mission (R301). `leg: delivery` (R501, R503): the order is picked up or in transit, no delivery mission is active, and at least one parcel can leave: `at_depot` with an attempt left, or still `taken` because the driver of the pickup refused the delivery, or was not offered it (R304: it collects cash and the cash rule blocks him). In both cases he still has the parcels: see `held_by`. For a delivery, `parcel_count`, `cod_total_millimes` and `bulky` cover the parcels that can leave, not the whole order. */
         DispatchQueueItem: {
             arrival: components["schemas"]["QuoteZone"];
-            /** @description BO-15. What automatic dispatch does with this order. Null when it is off (`DispatchQueue.auto_dispatch_lead_minutes` is null). Optional only until the API sends it (XA6). */
-            auto_dispatch?: components["schemas"]["AutoDispatchState"] | null;
+            /** @description BO-15. What automatic dispatch does with this order. Null when it is off (`DispatchQueue.auto_dispatch_lead_minutes` is null). */
+            auto_dispatch: components["schemas"]["AutoDispatchState"] | null;
             /** @description True when any parcel of the order is of type `large` (the dispatcher sees it before choosing a vehicle). */
             bulky: boolean;
             cod_total_millimes: components["schemas"]["Money"];

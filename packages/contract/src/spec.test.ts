@@ -4938,7 +4938,7 @@ describe("XA6 BO-15 R303: automatic dispatch", () => {
     expect(valid("AutoDispatchCandidate", { ...candidate, phone: "+21620123456" })).toBe(false);
   });
 
-  it("the new fields of older answers are optional until the API sends them", () => {
+  it("the new fields of older answers are required", () => {
     for (const [name, field] of [
       ["DispatchDriver", "distance_m"],
       ["DispatchDriver", "distance_precision"],
@@ -4947,7 +4947,7 @@ describe("XA6 BO-15 R303: automatic dispatch", () => {
       ["DispatchOffer", "automatic"],
     ] as const) {
       expect(props(name)[field], `${name}.${field}`).toBeDefined();
-      expect(schemas[name]?.required, `${name}.${field}`).not.toContain(field);
+      expect(schemas[name]?.required, `${name}.${field}`).toContain(field);
     }
     expect(schemas.AutoDispatchState?.enum).toEqual([
       "later",

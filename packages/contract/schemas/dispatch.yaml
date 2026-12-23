@@ -240,6 +240,7 @@ DispatchQueueItem:
     - waiting_since
     - refusals
     - held_by
+    - auto_dispatch
   additionalProperties: false
   properties:
     order_id: { $ref: "common.yaml#/ResourceId" }
@@ -283,7 +284,6 @@ DispatchQueueItem:
     auto_dispatch:
       description: >-
         BO-15. What automatic dispatch does with this order. Null when it is off (`DispatchQueue.auto_dispatch_lead_minutes` is null).
-        Optional only until the API sends it (XA6).
       oneOf: [{ $ref: "#/AutoDispatchState" }, { type: "null" }]
 AutoDispatchState:
   type: string
@@ -323,7 +323,7 @@ DispatchQueueCounts:
 DispatchQueue:
   type: object
   description: One page of the queue and the counts of the header.
-  required: [items, next_cursor, counts, refusals_alert_after]
+  required: [items, next_cursor, counts, refusals_alert_after, auto_dispatch_lead_minutes]
   additionalProperties: false
   properties:
     items:
@@ -341,7 +341,7 @@ DispatchQueue:
     auto_dispatch_lead_minutes:
       description: >-
         BO-15. The admin setting of the same name: how many minutes before the start of its window an order is first offered by the server.
-        Null when automatic dispatch is off, which is the value the platform comes with. Optional only until the API sends it (XA6).
+        Null when automatic dispatch is off, which is the value the platform comes with.
       oneOf: [{ type: integer, minimum: 0, maximum: 1440 }, { type: "null" }]
 DispatchDriverReason:
   type: string
@@ -389,6 +389,8 @@ DispatchDriver:
     - cash
     - eligible
     - reasons
+    - distance_m
+    - distance_precision
   additionalProperties: false
   properties:
     driver_id: { $ref: "common.yaml#/ResourceId" }
@@ -436,12 +438,12 @@ DispatchDriver:
     distance_m:
       description: >-
         Straight line from the driver to the pickup, in metres, rounded to 100 m. Pickup only. Null for a delivery (the place of the depot is
-        not in the data), and when the driver is off duty or has no position within `driver_presence_seconds`. Optional only until the API sends it (XA6).
+        not in the data), and when the driver is off duty or has no position within `driver_presence_seconds`.
       oneOf: [{ type: integer, minimum: 0 }, { type: "null" }]
     distance_precision:
       description: >-
         What `distance_m` is measured to: `pin`, the point of the pickup address; `zone`, a point inside the pickup délégation when there is no
-        pin, so only a rough figure. Null with `distance_m`. Optional only until the API sends it (XA6).
+        pin, so only a rough figure. Null with `distance_m`.
       oneOf: [{ type: string, enum: [pin, zone] }, { type: "null" }]
 DispatchDriverCash:
   type: object
