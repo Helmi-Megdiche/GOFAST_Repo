@@ -2193,6 +2193,10 @@
         "created": "Created <date></date>",
         "eta": "Estimated arrival: <date></date>",
         "addressUnconfirmed": "An address has no pin on the map: an agent must check it before confirmation.",
+        "holdReasons": {
+          "latePayment": "This customer has a late payment: check before confirming.",
+          "repeatedRefusals": "Several of this customer's parcels were refused recently: check before confirming."
+        },
         "canceled": "Canceled on <date></date>",
         "cancelFee": {
           "none": "No fee.",
@@ -4347,6 +4351,8 @@
         "cash_warn_percent": "Warning before the cash ceiling (%)",
         "cash_handover_cutoff_hour": "Cash handover cut-off hour",
         "auto_confirm_max_millimes": "Highest amount confirmed automatically",
+        "auto_confirm_refusals_count": "Refused orders before an agent checks",
+        "auto_confirm_refusals_days": "Refusal counting period (days)",
         "mission_offer_seconds": "Time to answer a mission (s)",
         "mission_refusals_alert": "Refusals before an alert",
         "driver_presence_seconds": "Driver presence (s)",

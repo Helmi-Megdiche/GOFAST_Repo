@@ -102,6 +102,15 @@ describe("DR34 the cards of A33", () => {
       ["promise", ["promise_express_hours"]],
     ]);
   });
+  it("R209 BO-05: the two values of the refusals are on the risk card", () => {
+    const groups = groupSettings([
+      setting("auto_confirm_refusals_days", { unit: "days" }),
+      setting("auto_confirm_refusals_count", { unit: "count" }),
+    ]);
+    expect(groups.map((g) => [g.group, g.items.map((s) => s.setting)])).toEqual([
+      ["risk", ["auto_confirm_refusals_count", "auto_confirm_refusals_days"]],
+    ]);
+  });
   it("shows each unit, whole minutes as minutes, null as off", () => {
     expect(displayValue(null, "millimes")).toEqual({ kind: "off" });
     expect(displayValue(120, "seconds")).toEqual({ kind: "minutes", n: 2 });

@@ -325,6 +325,7 @@ describe("BO-03 R105 GH-221: getOrder, the staff block and the actor of each eve
     const byWeb = await newOrder();
     expect((await orders.get(as("agent"), byPhone.id))?.staff).toEqual({
       channel: "phone",
+      hold_reasons: [],
       driver: null,
       active_mission: null,
     });
@@ -335,6 +336,7 @@ describe("BO-03 R105 GH-221: getOrder, the staff block and the actor of each eve
       const m = await mission(o.id, driver1, status);
       expect((await orders.get(as("operations"), o.id))?.staff).toEqual({
         channel: "web",
+        hold_reasons: [],
         driver: { id: driver1, name: "Livreur Test Un", phone: "+21620555001" },
         active_mission: { id: m, kind: "pickup", status },
       });

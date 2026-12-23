@@ -4,6 +4,7 @@ import {
   addressPriceKey,
   appliedSurcharges,
   canAutoConfirm,
+  type HoldReason,
   cancelFeeOf,
   cancelOption,
   checkOrderSlots,
@@ -284,7 +285,7 @@ export type OrderPlan = {
    */
   returnFeeApplies: boolean;
   /** R209: asked inside the transaction, after the insert, with the facts read under the lock. True confirms the order. */
-  autoConfirm: (facts: LockedOrder) => boolean;
+  autoConfirm: (facts: LockedOrder, holdReasons: readonly HoldReason[]) => boolean;
   newTrackingNumber: () => string;
   /** `bodyHashOf` of the request: stored with the scope. */
   bodyHash: string;
@@ -331,7 +332,7 @@ export type ListInput = Omit<ListQuery, "staff"> & {
  */
 export type GuestPlan = Omit<OrderPlan, "actor" | "autoConfirm" | "markPhoneVerified"> & {
   guest: { phone: string; name: string; locale: Locale };
-  autoConfirmFor: (verifiedBefore: boolean) => (facts: LockedOrder) => boolean;
+  autoConfirmFor: (verifiedBefore: boolean) => OrderPlan["autoConfirm"];
 };
 
 /** A 23505 on the idempotency scope: the same order was created by another call of the same key. */
@@ -706,8 +707,8 @@ export class OrdersService {
   }
 
   /** R209: the proof of this order marks the account verified for the next orders; it does not confirm this one (#22). */
-  private autoConfirmWith(verifiedBefore: boolean): (f: LockedOrder) => boolean {
-    return (f) =>
+  private autoConfirmWith(verifiedBefore: boolean): OrderPlan["autoConfirm"] {
+    return (f, holdReasons) =>
       canAutoConfirm({
         status: f.status,
         phoneVerified: verifiedBefore,
@@ -716,6 +717,7 @@ export class OrdersService {
         totalMillimes: f.totalMillimes,
         capMillimes: f.settings.autoConfirmMaxMillimes,
         lines: f.lines,
+        holdReasons,
       });
   }
 

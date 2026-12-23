@@ -8,7 +8,9 @@ import {
   LAST_ITEM,
   listItem,
   ORDER_A,
+  ORDER_CONFIRMED,
   ORDER_NO_COD,
+  ORDER_RECEIVED,
   order,
 } from "./orders-fixtures";
 
@@ -418,4 +420,41 @@ test("SUI-01 GH-272 late=1 in the address is read on arrival", async ({ page }) 
   await expect
     .poll(() => api.calls.filter((c) => c.path === "/v1/orders").at(-1)?.search)
     .toBe("?late=true");
+});
+
+const HELD_STAFF = {
+  channel: "web",
+  driver: null,
+  active_mission: null,
+  hold_reasons: ["latePayment", "repeatedRefusals"],
+} as const;
+const LATE = "Ce client a un paiement en retard : vérifiez avant de confirmer.";
+const REFUSALS =
+  "Plusieurs colis de ce client ont été refusés récemment : vérifiez avant de confirmer.";
+
+test("R209 BO-05 A03 says why a received order waits for an agent, one sentence per reason", async ({
+  page,
+}) => {
+  const held = { ...ORDER_RECEIVED, staff: { ...HELD_STAFF, hold_reasons: ["repeatedRefusals"] } };
+  const both = { ...ORDER_RECEIVED, staff: HELD_STAFF };
+  let body: unknown = held;
+  await fakeApi(page, { me: me("agent"), order: () => ({ status: 200, body }) });
+  await page.goto(`/fr/commandes/${ID_B}`);
+  await expect(page.getByText(REFUSALS)).toBeVisible();
+  await expect(page.getByText(LATE)).toHaveCount(0);
+  body = both;
+  await page.reload();
+  await expect(page.getByText(LATE)).toBeVisible();
+  await expect(page.getByText(REFUSALS)).toBeVisible();
+});
+
+test("R209 BO-05 A03 says nothing once the order is confirmed", async ({ page }) => {
+  await fakeApi(page, {
+    me: me("agent"),
+    order: { status: 200, body: { ...ORDER_CONFIRMED, staff: HELD_STAFF } },
+  });
+  await page.goto(`/fr/commandes/${ID_B}`);
+  await expect(page.locator("main h1")).toHaveText("FG-7K4M-2QXP");
+  await expect(page.getByText(LATE)).toHaveCount(0);
+  await expect(page.getByText(REFUSALS)).toHaveCount(0);
 });
