@@ -1,0 +1,281 @@
+"use client";
+
+import { useRef, useState } from "react";
+import { useTranslations } from "next-intl";
+import {
+  ATTACHMENT_TYPES,
+  CLAIM_ATTACHMENT_MAX_BYTES,
+  DOCUMENTS,
+  fileError,
+  type DocumentUploadKind,
+} from "@fastgo/domain";
+import { Alert, Button, Dialog, Field, Icon, Input, Select } from "@fastgo/ui";
+import { createAttemptKeys } from "@/lib/cash";
+import { createFileClient } from "@/lib/claim-files";
+import {
+  createDocument,
+  keepsDocumentKey,
+  linkSetOf,
+  uploadFieldOf,
+  type DocumentLinkOption,
+  type DocumentRefusal,
+} from "@/lib/documents";
+import { useSession } from "../session";
+import { LinkSearch } from "./link-search";
+
+const MAX_MB = String(CLAIM_ATTACHMENT_MAX_BYTES / (1024 * 1024));
+
+type Problem = DocumentRefusal | "unavailable";
+type Missing = { link?: boolean; file?: boolean; expiry?: boolean };
+
+/**
+ * "Ajouter" (DR31). It stays mounted, so the Idempotency-Key of an upload whose answer was lost is used again for the same kind, link,
+ * date and file (R202). A file the rule refuses is never sent.
+ */
+export function AddDocumentDialog({
+  open,
+  kinds,
+  onClose,
+  onAdded,
+}: {
+  open: boolean;
+  /** The kinds the role may add, at least one. */
+  kinds: DocumentUploadKind[];
+  onClose: () => void;
+  onAdded: () => void;
+}) {
+  const t = useTranslations("backoffice.documents");
+  const files = useTranslations("backoffice.claims.files.problem");
+  const { reload } = useSession();
+  const [client] = useState(() => createFileClient());
+  const keys = useRef(createAttemptKeys());
+  const first = kinds[0]!;
+  const [kind, setKind] = useState<DocumentUploadKind>(first);
+  const [link, setLink] = useState<DocumentLinkOption | null>(null);
+  const [expiresOn, setExpiresOn] = useState("");
+  const [badExpiry, setBadExpiry] = useState(false);
+  const [file, setFile] = useState<File | null>(null);
+  const [problem, setProblem] = useState<Problem | null>(null);
+  const [missing, setMissing] = useState<Missing>({});
+  const [busy, setBusy] = useState(false);
+  const picker = useRef<HTMLInputElement>(null);
+
+  // A file the rule refuses, said at once.
+  const refused = file
+    ? fileError({ name: file.name, sizeBytes: file.size, type: file.type })
+    : null;
+
+  function reset() {
+    setKind(first);
+    setLink(null);
+    setExpiresOn("");
+    setBadExpiry(false);
+    setFile(null);
+    setProblem(null);
+    setMissing({});
+  }
+
+  async function submit() {
+    const expiry = DOCUMENTS[kind].hasExpiry;
+    const gaps = { link: !link, file: !file, expiry: expiry && badExpiry };
+    setMissing(gaps);
+    if (!link || !file || gaps.expiry || refused) return;
+    const input = { kind, linkId: link.id, expiresOn: expiry ? expiresOn : "", file };
+    const fingerprint = JSON.stringify([
+      input.kind,
+      input.linkId,
+      input.expiresOn,
+      file.name,
+      file.size,
+      file.type,
+      file.lastModified,
+    ]);
+    setBusy(true);
+    setProblem(null);
+    const answer = await createDocument(client, input, keys.current.forAttempt(fingerprint));
+    setBusy(false);
+    if (answer.status === "ok") {
+      keys.current.done();
+      reset();
+      return onAdded();
+    }
+    if (answer.status === "unauthorized") return reload();
+    const said = answer.status === "refused" ? answer.refusal : "unavailable";
+    if (!keepsDocumentKey(said)) keys.current.done();
+    setProblem(said);
+  }
+
+  const text = (p: Problem): string =>
+    p === "linkNotFound" || p === "badDate" || p === "forbidden" || p === "scanDown"
+      ? t(`form.errors.${p}`)
+      : files(p, { size: MAX_MB });
+  const at = problem ? uploadFieldOf(problem) : null;
+  const linkProblem =
+    at === "link" ? text(problem!) : missing.link && !link ? t("form.linkRequired") : null;
+  const fileProblem = refused
+    ? files(refused, { size: MAX_MB })
+    : at === "file"
+      ? text(problem!)
+      : missing.file && !file
+        ? t("form.fileRequired")
+        : null;
+  const dateProblem =
+    at === "expiry" ? text(problem!) : missing.expiry && badExpiry ? t("form.expiryInvalid") : null;
+
+  return (
+    <Dialog
+      open={open}
+      onClose={() => {
+        if (!open) return;
+        reset();
+        onClose();
+      }}
+      locked={busy}
+      title={t("form.title")}
+      actions={
+        <>
+          <Button type="submit" variant="ghost" disabled={busy}>
+            {t("form.cancel")}
+          </Button>
+          <Button onClick={() => void submit()} disabled={busy} aria-busy={busy}>
+            {busy ? t("form.sending") : t("form.submit")}
+          </Button>
+        </>
+      }
+    >
+      {open ? (
+        <fieldset disabled={busy} className="flex min-w-0 flex-col gap-4 text-start">
+          <Field label={t("form.kind")} required>
+            <Select
+              value={kind}
+              onChange={(e) => {
+                const next = e.target.value as DocumentUploadKind;
+                // RV-05: a choice made for another type or another set of records does not follow the new kind.
+                if (linkSetOf(next) !== linkSetOf(kind)) setLink(null);
+                if (!DOCUMENTS[next].hasExpiry) {
+                  setExpiresOn("");
+                  setBadExpiry(false);
+                }
+                setKind(next);
+                setProblem(null);
+                setMissing({});
+              }}
+            >
+              {kinds.map((k) => (
+                <option key={k} value={k}>
+                  {t(`kinds.${k}`)}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <LinkSearch
+            key={linkSetOf(kind)}
+            kind={kind}
+            chosen={link}
+            onChoose={(option) => {
+              setLink(option);
+              setProblem(null);
+            }}
+            error={linkProblem}
+          />
+          {DOCUMENTS[kind].hasExpiry ? (
+            <Field label={t("form.expiry")} error={dateProblem ?? undefined}>
+              <Input
+                type="date"
+                dir="ltr"
+                value={expiresOn}
+                onChange={(e) => {
+                  setExpiresOn(e.target.value);
+                  setBadExpiry(e.target.validity.badInput);
+                  setProblem(null);
+                }}
+              />
+            </Field>
+          ) : null}
+          <FilePicker
+            inputRef={picker}
+            file={file}
+            error={fileProblem}
+            onPick={(picked) => {
+              setFile(picked);
+              setProblem(null);
+            }}
+          />
+          {problem && at === null ? <Alert tone="error">{text(problem)}</Alert> : null}
+        </fieldset>
+      ) : null}
+    </Dialog>
+  );
+}
+
+/** The browser's own file control speaks its own language: ours is a button over a real input kept off screen. */
+function FilePicker({
+  inputRef,
+  file,
+  error,
+  onPick,
+}: {
+  inputRef: React.RefObject<HTMLInputElement | null>;
+  file: File | null;
+  error: string | null;
+  onPick: (file: File) => void;
+}) {
+  const t = useTranslations("backoffice.documents.form");
+  return (
+    <div
+      role="group"
+      aria-labelledby="document-file-label"
+      className="flex min-w-0 flex-col gap-1.5"
+    >
+      <span id="document-file-label" className="text-xs font-medium text-ink">
+        {t("file")}
+        <span aria-hidden="true" className="ms-0.5 text-danger">
+          *
+        </span>
+      </span>
+      <input
+        ref={inputRef}
+        type="file"
+        accept={ATTACHMENT_TYPES.join(",")}
+        tabIndex={-1}
+        aria-hidden="true"
+        className="sr-only"
+        onChange={(e) => {
+          const picked = e.target.files?.[0];
+          // The same file can be picked again.
+          e.target.value = "";
+          if (picked) onPick(picked);
+        }}
+      />
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
+        <Button
+          variant="secondary"
+          size="sm"
+          aria-describedby={error ? "document-file-hint document-file-error" : "document-file-hint"}
+          onClick={() => inputRef.current?.click()}
+        >
+          <Icon name="ul" size="sm" />
+          {t(file ? "change" : "choose")}
+        </Button>
+        {file ? (
+          <bdi dir="ltr" data-picked className="min-w-0 text-sm font-semibold break-all text-ink">
+            {file.name}
+          </bdi>
+        ) : null}
+      </div>
+      <p id="document-file-hint" className="text-2xs text-muted">
+        {t("fileHint", { size: MAX_MB })}
+      </p>
+      {error ? (
+        <p
+          id="document-file-error"
+          role="alert"
+          className="flex items-center gap-1.5 text-2xs font-medium text-danger"
+        >
+          <Icon name="warn" size="sm" />
+          <span>{error}</span>
+        </p>
+      ) : null}
+    </div>
+  );
+}

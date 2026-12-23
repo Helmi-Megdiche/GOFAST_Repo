@@ -37,17 +37,21 @@ export function FileTile<A extends OpenFileAnswer>({
   onAnswer,
   failureText,
   wide = false,
+  button,
 }: {
   /** What the tile and the dialog call the file. */
   label: string;
   fileName: string;
   contentType: string;
-  bytes: number;
+  /** Shown on the tile. */
+  bytes?: number;
   load: () => Promise<A>;
   onAnswer?: (answer: A) => void;
   failureText: (failure: Extract<A, { status: "refused" }>["refusal"] | "unavailable") => string;
   /** A paper: the tile fills its cell and the picture gets a wide dialog. */
   wide?: boolean;
+  /** A button in a list row in place of the tile: its text, and the name a screen reader says. */
+  button?: { text: string; name: string };
 }) {
   const t = useTranslations("backoffice.claims.files");
   const { reload } = useSession();
@@ -84,30 +88,51 @@ export function FileTile<A extends OpenFileAnswer>({
   }
 
   return (
-    <div className={cn("flex w-full min-w-0 flex-col gap-1", wide ? "h-full" : "max-w-xs")}>
-      <button
-        type="button"
-        onClick={() => void open()}
-        aria-busy={busy}
-        className={cn(
-          "flex w-full min-w-0 cursor-pointer items-center gap-2.5 rounded-md border border-line bg-surface px-3 py-2 text-start hover:border-ink aria-busy:cursor-progress",
-          wide ? "min-h-16" : "min-h-11",
-        )}
-      >
-        <FileIcon contentType={contentType} />
-        <span className="flex min-w-0 flex-col">
-          <bdi className={cn("text-sm font-semibold text-ink", !wide && "truncate")} title={label}>
-            {label}
-          </bdi>
-          <span className="text-xs text-muted">
-            {busy ? (
-              t("opening")
-            ) : (
-              <FileMeta name={fileName} contentType={contentType} bytes={bytes} />
-            )}
+    <div
+      className={
+        button
+          ? "flex min-w-0 flex-col items-end gap-1"
+          : cn("flex w-full min-w-0 flex-col gap-1", wide ? "h-full" : "max-w-xs")
+      }
+    >
+      {button ? (
+        <Button
+          size="sm"
+          variant="secondary"
+          aria-label={button.name}
+          aria-busy={busy}
+          onClick={() => void open()}
+        >
+          {busy ? t("opening") : button.text}
+        </Button>
+      ) : (
+        <button
+          type="button"
+          onClick={() => void open()}
+          aria-busy={busy}
+          className={cn(
+            "flex w-full min-w-0 cursor-pointer items-center gap-2.5 rounded-md border border-line bg-surface px-3 py-2 text-start hover:border-ink aria-busy:cursor-progress",
+            wide ? "min-h-16" : "min-h-11",
+          )}
+        >
+          <FileIcon contentType={contentType} />
+          <span className="flex min-w-0 flex-col">
+            <bdi
+              className={cn("text-sm font-semibold text-ink", !wide && "truncate")}
+              title={label}
+            >
+              {label}
+            </bdi>
+            <span className="text-xs text-muted">
+              {busy ? (
+                t("opening")
+              ) : (
+                <FileMeta name={fileName} contentType={contentType} bytes={bytes ?? 0} />
+              )}
+            </span>
           </span>
-        </span>
-      </button>
+        </button>
+      )}
       {failure ? (
         <p role="alert" className="flex items-start gap-1.5 text-xs text-danger">
           <Icon name="warn" size="sm" className="shrink-0" />
