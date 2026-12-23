@@ -212,7 +212,7 @@
   "BO-11": {
    "state": "partial",
    "name": "Drivers: file, documents, zones, cash",
-   "note": "List, creation, phone registration, papers with their end date, performance and cash done (RB4); applications not built (RA5)"
+   "note": "List, creation, phone registration, papers with their end date, performance and cash done (RB4); driver applications on the API: apply with papers, accept, refuse (RA5). Left: the website form (RC8) and the A14 screen (RB5) on it"
   },
   "BO-12": {
    "state": "done",
@@ -1147,6 +1147,13 @@
    "title": "Attachments on claims and the contact file, with the virus scan (API)",
    "state": "done",
    "prs": [475]
+  },
+  {
+   "id": "RA5",
+   "group": "borest",
+   "title": "Driver applications: apply with the papers, staff list, accept or refuse (API)",
+   "state": "done",
+   "prs": [494]
   },
   {
    "id": "RA6",

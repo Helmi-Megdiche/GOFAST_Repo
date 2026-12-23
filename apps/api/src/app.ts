@@ -80,6 +80,11 @@ export async function createApp(
           "createTicketAttachment",
           options.multipart?.claimUploadsMaxInFlight ?? PROVISIONAL.claimUploadsMaxInFlight,
         ],
+        // GH-62: the public documents of a driver application have their own slots too.
+        ["addDriverApplicationDocument", PROVISIONAL.driverApplicationUploadsMaxInFlight],
+      ]),
+      ownSlotsPerIp: new Map([
+        ["addDriverApplicationDocument", PROVISIONAL.driverApplicationUploadsMaxInFlightPerIp],
       ]),
       ipGate: gateOf(options),
       // GH-230 B2: the driver's photo is authenticated; it shares neither the contact form's per-IP count nor its slots. The same

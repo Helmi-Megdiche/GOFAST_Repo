@@ -571,6 +571,41 @@ export const claimUploads = core.table("claim_uploads", {
   createdAt: tstz("created_at").notNull(),
 });
 
+/** GH-62 (0121): a driver application; only definers read or write it. */
+export const driverApplications = core.table("driver_applications", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  reference: text("reference").unique(),
+  status: text("status").notNull().default("draft"),
+  tokenHash: text("token_hash").notNull().unique(),
+  startedAt: tstz("started_at").notNull(),
+  storedUploads: integer("stored_uploads").notNull().default(0),
+  fullName: text("full_name"),
+  phoneE164: text("phone_e164"),
+  vehicleKind: text("vehicle_kind"),
+  submittedAt: tstz("submitted_at"),
+  decidedAt: tstz("decided_at"),
+  decidedBy: uuid("decided_by").references(() => accounts.id),
+  refusalReason: text("refusal_reason"),
+  driverId: uuid("driver_id").references(() => accounts.id),
+});
+
+/** GH-62 (0121): the documents of a driver application, one per kind. */
+export const driverApplicationFiles = core.table(
+  "driver_application_files",
+  {
+    applicationId: uuid("application_id")
+      .notNull()
+      .references(() => driverApplications.id),
+    kind: text("kind").notNull(),
+    fileId: uuid("file_id")
+      .notNull()
+      .unique()
+      .references(() => files.id),
+    createdAt: tstz("created_at").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.applicationId, t.kind] })],
+);
+
 /** GH-27 (0032): the files of a ticket (one for a contact request). */
 export const ticketFiles = core.table(
   "ticket_files",

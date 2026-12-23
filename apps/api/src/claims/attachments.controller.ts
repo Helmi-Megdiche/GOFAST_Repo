@@ -11,11 +11,8 @@ import {
 } from "@nestjs/common";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { Operation } from "../http/operation.ts";
-import {
-  ClaimAttachmentsService,
-  contentDisposition,
-  type TicketAttachment,
-} from "./attachments.service.ts";
+import { contentDisposition } from "../files/content-disposition.ts";
+import { ClaimAttachmentsService, type TicketAttachment } from "./attachments.service.ts";
 
 /** GH-413: the files of a claim. The guard has checked the role, the path and the form against the contract. */
 @Controller("v1")
