@@ -27,7 +27,7 @@ const TABLE: QuoteTable = {
   weight: { includedKg: 2, perKg: 500 },
   optionsFragile: 0,
   surcharges: [{ code: "rain", amountMillimes: 1_000, ceilingMillimes: null }],
-  discount: 0,
+  promo: null,
   stamp: 0,
 };
 const T0 = Date.parse("2026-11-04T10:00:00Z");

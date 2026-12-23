@@ -25,6 +25,7 @@ import { FINAL_ORDER_STATES } from "@/lib/data/states";
 import { formatKg, weightToleranceG } from "@fastgo/domain";
 import { ORDER_SPACES, type OrderSpace } from "@/lib/account/order-space";
 import { OrderStatusBadge } from "./order-status";
+import { PromoCodeText } from "@/components/order/promo-code";
 import { WeightPriceCard } from "./weight-price";
 import { useLoader } from "./use-loader";
 import { featureAvailable } from "./feature-available";
@@ -88,6 +89,7 @@ function Found({
   const o = useTranslations("offers");
   const p = useTranslations("placeholders");
   const review = useTranslations("order.review");
+  const price = useTranslations("order.price");
   const account = useTranslations("account");
   const status = useTranslations("orders.status");
   const failure = useTranslations("parcels.failure");
@@ -210,7 +212,12 @@ function Found({
             <KeyValue
               items={[
                 ...order.priceLines.map((line) => ({
-                  term: t(`priceLines.${line.kind}`),
+                  term:
+                    line.kind === "discount" && order.promoCode
+                      ? price.rich("discountWithCode", {
+                          code: () => <PromoCodeText code={order.promoCode!} />,
+                        })
+                      : t(`priceLines.${line.kind}`),
                   value: line.millimes === null ? p("price") : <Money millimes={line.millimes} />,
                 })),
                 { term: <b>{t("total")}</b>, value: <Money millimes={order.totalMillimes} /> },

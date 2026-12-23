@@ -51,9 +51,6 @@ export const EXAMPLE_SURCHARGES: AppliedSurcharge[] = [
   { code: "rain", amountMillimes: 1_000, ceilingMillimes: null },
 ];
 
-/** No promo code in L1 (CMD-10 is L2): the discount line is always 0. */
-export const EXAMPLE_DISCOUNT = 0;
-
 /** Fiscal stamp: example amount 0 until GOFAST gives the rule. */
 export const EXAMPLE_STAMP = 0;
 
@@ -66,6 +63,7 @@ export const EXAMPLE_PRICE_TABLE: PriceTable & QuoteTable = {
   surcharges: EXAMPLE_SURCHARGES,
   // The line of `priceLines`: the sum of the list, so the two never differ.
   surcharge: surchargeTotal(EXAMPLE_SURCHARGES),
-  discount: EXAMPLE_DISCOUNT,
+  // The mock has no promo code (CMD-10): the discount line is 0.
+  promo: null,
   stamp: EXAMPLE_STAMP,
 };

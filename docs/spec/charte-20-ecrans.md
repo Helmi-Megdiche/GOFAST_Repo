@@ -10,7 +10,7 @@ Compared on 23 December 2026, in French, on production builds with example data:
 | 2 | W04 tracking | No | The date is written in full beside the time |
 | 3 | W05 zones | No | No coverage map (#163); the served cities are listed |
 | 4 | W11 order, sender | No | None |
-| 5 | W14 order, service | No | No promo code (L2) |
+| 5 | W14 order, service | No | Added since by XA2 (CMD-10): the promo code field |
 | 6 | W18 sign-in | No | None |
 | 7 | C01 client home | No | Side menu, not a top menu; the last deliveries are cards, not a table |
 | 8 | C02 orders | No | Side menu; no export |

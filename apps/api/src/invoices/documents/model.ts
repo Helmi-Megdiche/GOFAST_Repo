@@ -132,10 +132,17 @@ export function invoiceModel(invoice: InvoiceDetailOut, lang: Locale): DocumentM
     extra: [],
     table: {
       headers: [p.columns.service, p.columns.amount],
-      rows: invoice.lines.map((l) => [
-        [{ text: label(l) }, code(l.tracking_number)],
-        [money(l.net_millimes, lang)],
-      ]),
+      // CMD-10: a discounted line prints its price before the discount, then the discount; the totals are the stored ones.
+      rows: invoice.lines.flatMap((l) => {
+        const discount = l.discount_millimes ?? 0;
+        const row = (text: string, millimes: number) => [
+          [{ text }, code(l.tracking_number)],
+          [money(millimes, lang)],
+        ];
+        return discount > 0
+          ? [row(label(l), l.net_millimes + discount), row(p.lines.discount, -discount)]
+          : [row(label(l), l.net_millimes)];
+      }),
     },
     totals: [
       { label: p.totals.subtotal, value: money(invoice.net_millimes, lang) },

@@ -302,6 +302,29 @@ test("R208 RA9 the order says that the merchant has not answered the new price y
   );
 });
 
+test("CMD-10 the detail names the promo code on its discount line, in fr and ar", async ({
+  page,
+}) => {
+  const discounted = {
+    ...ORDER_A,
+    promo_code: "BIENVENUE",
+    total_millimes: 13660,
+    lines: [
+      ...ORDER_A.lines,
+      { kind: "discount" as const, unit_millimes: -3000, count: 1, millimes: -3000 },
+    ],
+  };
+  await fakeApi(page, { me: me("agent"), order: { status: 200, body: discounted } });
+  for (const [locale, name] of [
+    ["fr", "Remise (BIENVENUE)"],
+    ["ar", "تخفيض (BIENVENUE)"],
+  ] as const) {
+    await page.goto(`/${locale}/commandes/${ID_A}`);
+    const row = page.locator("main aside dt", { hasText: name }).locator("xpath=..");
+    await expect(row).toContainText(/-3[,.]000/);
+  }
+});
+
 test("DR03 the detail shows parties, parcels, price lines and the history, newest first, and no confirm, assign or note button", async ({
   page,
 }) => {

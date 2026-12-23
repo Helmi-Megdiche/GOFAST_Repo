@@ -61,6 +61,19 @@ describe("ESP-05: the invoice", () => {
     );
   });
 
+  it("CMD-10: a discounted transport line prints the price before the discount, then the discount; the total is unchanged", () => {
+    const m = invoiceModel(
+      detail({ lines: [{ ...detail().lines[0]!, discount_millimes: 950 }] }),
+      "fr",
+    );
+    // net 8 000 = 8 950 - 950
+    expect(m.table.rows.map((r) => r.map((c) => c.map((t) => t.text)))).toEqual([
+      [["Livraison Standard", "FG-TEST-0001"], [nb("8,950 TND")]],
+      [["Remise (code promo)", "FG-TEST-0001"], [nb("-0,950 TND")]],
+    ]);
+    expect(values(m.totals)[0]).toEqual(["Total HT", nb("8,000 TND")]);
+  });
+
   it("ESP-05: number, Tunis day, buyer as written, line labels and settlement status", () => {
     const m = invoiceModel(
       detail({

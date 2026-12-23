@@ -51,6 +51,8 @@ export type OrderError =
   | "outOfZone"
   | "phoneNotVerified"
   | "quoteExpired"
+  // CMD-10, api: the code of the quote was stopped or used up since.
+  | "promoInvalid"
   | "quoteNotAccepted"
   | "serviceUnavailable"
   | "paymentNotAllowed"
