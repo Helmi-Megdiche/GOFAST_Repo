@@ -12,6 +12,16 @@ import { ContactController } from "./contact.controller.ts";
 import { ContactRepo } from "./contact.repo.ts";
 import { ContactService } from "./contact.service.ts";
 
+/** The captcha of the public forms (the contact form and the driver application build it the same way). */
+export function captchaVerifier(deps: { altchaHmacKey: string; redis: Redis }): CaptchaVerifier {
+  return new AltchaCaptcha({
+    hmacKey: deps.altchaHmacKey,
+    ttlMs: PROVISIONAL.captchaTtlMinutes * 60_000,
+    maxNumber: PROVISIONAL.captchaMaxNumber,
+    used: new RedisUsedAnswers(deps.redis),
+  });
+}
+
 /** What GH-27 adds to the HTTP app: the contact form (FE-06) and its captcha. */
 /**
  * Review S1 (b): the per-IP count of multipart POSTs, made before the body is read; the key is a keyed hash of the IP. One count per
@@ -40,14 +50,7 @@ export function contactOptions(deps: {
   now?: () => Date;
 }): Pick<AppOptions, "controllers" | "providers"> {
   const keys = new Keys(deps.authSecret);
-  const captcha =
-    deps.captcha ??
-    new AltchaCaptcha({
-      hmacKey: deps.altchaHmacKey,
-      ttlMs: PROVISIONAL.captchaTtlMinutes * 60_000,
-      maxNumber: PROVISIONAL.captchaMaxNumber,
-      used: new RedisUsedAnswers(deps.redis),
-    });
+  const captcha = deps.captcha ?? captchaVerifier(deps);
   const limiter = new RateLimiter(deps.redis);
   // Review S1 (b): counted before the body is read; the key is a keyed hash of the IP (no IP readable in Redis).
   const ipGate = multipartIpGate(limiter, keys);

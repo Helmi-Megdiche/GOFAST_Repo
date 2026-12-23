@@ -66,6 +66,20 @@ function cursorOf(cursor: string): [string, string] {
 }
 
 /**
+ * The staff writes that may tell whether a phone has an account (createDriver, openDriverPhoneRegistration, and since GH-62 the
+ * acceptance of a driver application): one counter per person, in a rolling window (PROVISIONAL.driverStaffWrites).
+ */
+export async function countDriverStaffWrite(
+  limiter: RateLimiter,
+  actor: Actor,
+  at: Date,
+): Promise<void> {
+  const { limit, windowMs } = PROVISIONAL.driverStaffWrites;
+  const r = await limiter.slide(`rl:driver-staff:${actor.userId}`, limit, windowMs, at.getTime());
+  if (!r.allowed) throw new ApiError("TOO_MANY_ATTEMPTS", [], secs(r.retryAfterMs));
+}
+
+/**
  * BO-11, LIV-01 (#189): the drivers of the back-office, and the registration of a driver's phone (staff open it; at first launch the
  * driver proves the number by SMS, enrols the phone and picks the PIN). The database answers through the definers of 0106, which read the
  * staff member's stored role. No phone, code, PIN or `device_id` is logged.
@@ -137,15 +151,8 @@ export class RegistrationService {
     });
   }
 
-  private async countStaffWrite(actor: Actor): Promise<void> {
-    const { limit, windowMs } = PROVISIONAL.driverStaffWrites;
-    const r = await this.d.limiter.slide(
-      `rl:driver-staff:${actor.userId}`,
-      limit,
-      windowMs,
-      this.now().getTime(),
-    );
-    if (!r.allowed) throw this.tooMany(r.retryAfterMs);
+  private countStaffWrite(actor: Actor): Promise<void> {
+    return countDriverStaffWrite(this.d.limiter, actor, this.now());
   }
 
   private async rows(

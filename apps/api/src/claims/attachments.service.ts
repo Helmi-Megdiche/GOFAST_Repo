@@ -1,13 +1,12 @@
 import type { components } from "@fastgo/contract";
-import { MAX_ATTACHMENT_BYTES } from "@fastgo/domain";
 import { Logger } from "@nestjs/common";
 import { sql, type SQL } from "drizzle-orm";
 import type { Db } from "../db/index.ts";
 import { pgCode, pgHint } from "../db/retry.ts";
 import { cleanFileName } from "../files/file-name.ts";
 import { type FileReader, type FileStore, FileStoreUnavailable } from "../files/file-store.ts";
-import { ScanUnavailable, type VirusScanner } from "../files/scan.ts";
-import { type AttachmentType, sniffType } from "../files/sniff.ts";
+import type { VirusScanner } from "../files/scan.ts";
+import { checkSingleFile, forgetObject, putOrForget, scanOrUnavailable } from "../files/upload.ts";
 import { ApiError } from "../http/errors.ts";
 import type { Upload } from "../http/multipart.ts";
 import type { Actor } from "../http/session.ts";
@@ -44,18 +43,6 @@ export class ClaimAttachmentsService {
     this.now = d.now ?? (() => new Date());
   }
 
-  /** The one file of the form and the type of its bytes, or the 400 of the contract. */
-  static checkFile(uploads: Upload[]): { upload: Upload; type: AttachmentType } {
-    const bad = (reason: string) => new ApiError("VALIDATION_FAILED", [{ name: "file", reason }]);
-    if (uploads.length > 1) throw bad("tooMany");
-    const upload = uploads[0];
-    if (!upload) throw bad("required");
-    if (upload.size > MAX_ATTACHMENT_BYTES) throw bad("tooLarge");
-    const type = sniffType(upload.bytes);
-    if (!type) throw bad("badType");
-    return { upload, type };
-  }
-
   private async row<T>(actor: Actor, query: SQL): Promise<T> {
     try {
       return await this.d.db.withActor(actor, async (tx) => (await tx.execute(query)).rows[0] as T);
@@ -66,17 +53,8 @@ export class ClaimAttachmentsService {
     }
   }
 
-  private async scan(bytes: Buffer): Promise<"clean" | "infected"> {
-    try {
-      return await this.d.scanner.scan(bytes);
-    } catch (error) {
-      if (error instanceof ScanUnavailable) throw new ApiError("PROVIDER_UNAVAILABLE");
-      throw error;
-    }
-  }
-
   async create(actor: Actor, uploads: Upload[]): Promise<TicketAttachment> {
-    const { upload, type } = ClaimAttachmentsService.checkFile(uploads);
+    const { upload, type } = checkSingleFile(uploads);
     const name = cleanFileName(upload.name, type);
     const write = (file: { key: string } | null) =>
       this.row<{ o_file: string }>(
@@ -87,15 +65,9 @@ export class ClaimAttachmentsService {
       );
 
     await write(null);
-    if ((await this.scan(upload.bytes)) === "infected") throw refusedFile();
+    if ((await scanOrUnavailable(this.d.scanner, upload.bytes)) === "infected") throw refusedFile();
     const key = this.d.files.newKey("claim");
-    try {
-      await this.d.files.put(key, upload.bytes, type);
-    } catch (error) {
-      await this.forget(key);
-      if (error instanceof FileStoreUnavailable) throw new ApiError("PROVIDER_UNAVAILABLE");
-      throw error;
-    }
+    await putOrForget(this.d.files, key, upload.bytes, type, this.log, "claim upload");
     try {
       const { o_file } = await write({ key });
       return { id: o_file, name, content_type: type, size_bytes: upload.size };
@@ -104,15 +76,9 @@ export class ClaimAttachmentsService {
       this.log.error(
         `claim upload insert failed, removing the object (a commit may have succeeded): ${key}`,
       );
-      await this.forget(key);
+      await forgetObject(this.d.files, key, this.log, "claim upload");
       throw error;
     }
-  }
-
-  private async forget(key: string): Promise<void> {
-    await this.d.files
-      .delete(key)
-      .catch(() => this.log.error(`orphan object left after a failed claim upload: ${key}`));
   }
 
   private async get(key: string): Promise<Buffer> {
@@ -137,7 +103,7 @@ export class ClaimAttachmentsService {
     if (found.o_state === "infected") throw refusedFile();
     const bytes = await this.get(found.o_key);
     if (found.o_state === "unscanned") {
-      const verdict = await this.scan(bytes);
+      const verdict = await scanOrUnavailable(this.d.scanner, bytes);
       const { kept } = await this.row<{ kept: string }>(
         actor,
         sql`select core.contact_file_verdict(${ref}, ${id}::uuid, ${verdict},
@@ -148,14 +114,4 @@ export class ClaimAttachmentsService {
     }
     return { bytes, type: found.o_mime, name: found.o_name };
   }
-}
-
-/** `attachment` with an ASCII fallback and the name as it is (RFC 6266, 5987). */
-export function contentDisposition(name: string): string {
-  const fallback = name.replace(/[^\x20-\x7e]|["\\%]/g, "_");
-  const encoded = encodeURIComponent(name).replace(
-    /['()*]/g,
-    (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`,
-  );
-  return `attachment; filename="${fallback}"; filename*=UTF-8''${encoded}`;
 }
