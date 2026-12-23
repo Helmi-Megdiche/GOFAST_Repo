@@ -798,6 +798,65 @@ describe("R208 RA9 the invoice", () => {
     });
   });
 
+  /** A first delivery paid in cash (HEAVY when weighed), one parcel handed over, the other failed and back at the depot. */
+  async function paidThenOneFailed(weighed: boolean) {
+    const m = await merchantOrder(2);
+    const { d, order, parcels, merchant } = m;
+    await env.q("update core.orders set payment_mode = 'cashDelivery' where id = $1", [order]);
+    if (weighed) {
+      // the weighing withdraws the offer
+      ok(await weigh(parcels[0]!, 5000));
+      ok(await answer(merchant, order, "accept", HEAVY));
+      expect((await assign(order, d.id, "phone")).statusCode).toBe(201);
+    } else expect((await env.accept(d, m.mission)).statusCode).toBe(200);
+    const [mission] = await activeDelivery(order);
+    env.clock.now += 30 * 60_000;
+    expect((await env.event(d, mission.id, { type: "arrived" })).statusCode).toBe(200);
+    await env.setCode(parcels[1]!, "4821");
+    ok(await env.proof(d, parcels[1]!, env.proofBody("4821")));
+    const entry = {
+      parcel_id: parcels[0]!,
+      reason_code: "recipientAbsent",
+      photo_id: await env.photo(d.id, mission.id),
+      offline_failed_attempts: 0,
+    };
+    ok(await env.event(d, mission.id, { type: "deliveryFailed", parcels: [entry] }));
+    await env.q("update core.parcels set status = 'at_depot' where id = $1", [parcels[0]]);
+    return { ...m, mission: mission.id as string };
+  }
+  const enterCash = (d: D, mission: string, collected_millimes: number): Promise<Res> =>
+    env.app.inject({
+      method: "POST",
+      url: `/v1/missions/${mission}/cash`,
+      remoteAddress: "127.0.0.1",
+      payload: { collected_millimes, reason: "paidLess" },
+      headers: { authorization: `Bearer ${d.bearer}`, "idempotency-key": randomUUID() },
+    }) as unknown as Promise<Res>;
+
+  it("R208 RA9 R803: the driver enters less cash than the freight that covered a higher weight: it is asked at once", async () => {
+    const { d, order, parcels, merchant, mission } = await paidThenOneFailed(true);
+    ok(await weigh(parcels[0]!, 900, "at_depot"));
+    ok(await weigh(parcels[0]!, 4000, "at_depot"));
+    expect((await orderRow(order)).total).toBe(HEAVY);
+    expect((await read(merchant, order)).weight_price?.status).not.toBe("pending");
+    ok(await enterCash(d, mission, OLD));
+    expect((await orderRow(order)).total).toBe(OLD);
+    expect((await read(merchant, order)).weight_price).toMatchObject({
+      status: "pending",
+      previous_total_millimes: OLD,
+      total_millimes: 9000,
+    });
+  });
+
+  it("R208 RA9: the cash entry of an order with no measured price changes nothing", async () => {
+    const { d, order, mission } = await paidThenOneFailed(false);
+    const before = await orderRow(order);
+    ok(await enterCash(d, mission, 1000));
+    expect(await orderRow(order)).toEqual(before);
+    expect(await priceRows(order)).toEqual([]);
+    expect(await audits(order)).toEqual([]);
+  });
+
   it("R208 RA9: the monthly draft of an account order carries the new freight after the acceptance", async () => {
     const { d, order, parcels, merchant } = await merchantOrder();
     ok(await weigh(parcels[0]!, 5000));
