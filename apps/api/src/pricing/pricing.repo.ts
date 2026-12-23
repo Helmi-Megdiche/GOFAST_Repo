@@ -5,6 +5,7 @@ import { pgCode } from "../db/retry.ts";
 import { ApiError } from "../http/errors.ts";
 import type { Actor } from "../http/session.ts";
 import type {
+  AnnouncedFees,
   PriceList,
   PriceRow,
   PricingStore,
@@ -136,8 +137,8 @@ export class PricingRepo implements PricingStore<Tx> {
     }
   }
 
-  async saveQuote(tx: Tx, q: StoredQuote): Promise<void> {
-    await tx.execute(
+  async saveQuote(tx: Tx, q: StoredQuote): Promise<AnnouncedFees> {
+    const saved = await tx.execute(
       sql`insert into core.quotes
             (id, departure_key_hash, arrival_key_hash, service_code, parcel_type, parcels, packaging, fragile,
              declared_value_millimes, departure_zone_id, arrival_zone_id, departure_pinned, arrival_pinned,
@@ -149,8 +150,10 @@ export class PricingRepo implements PricingStore<Tx> {
                   ${JSON.stringify(q.lines)}::jsonb, ${q.totalMillimes}, ${q.taxBasis}, ${q.amountHtMillimes},
                   ${q.amountTtcMillimes}, ${JSON.stringify(q.surcharges)}::jsonb,
                   ${q.priceListValidFrom.toISOString()}::timestamptz, ${q.quotedAt.toISOString()}::timestamptz,
-                  ${q.expiresAt.toISOString()}::timestamptz, ${q.pickupStartAt?.toISOString() ?? null}::timestamptz)`,
+                  ${q.expiresAt.toISOString()}::timestamptz, ${q.pickupStartAt?.toISOString() ?? null}::timestamptz)
+          returning retry_fee_millimes, return_fee_millimes, travel_fee_millimes`,
     );
+    return announcedFeesOf((saved.rows as Raw[])[0]!);
   }
 
   async readQuote(tx: Tx, id: string): Promise<ReadQuote | null> {
@@ -186,11 +189,18 @@ export class PricingRepo implements PricingStore<Tx> {
       pickupStartAt:
         q.pickup_start_at == null ? null : new Date(q.pickup_start_at as string | Date),
       priceListValidFrom: new Date(q.price_list_valid_from as string | Date),
+      announcedFees: announcedFeesOf(q),
       quotedAt: new Date(q.quoted_at as string | Date),
       expiresAt: new Date(q.expires_at as string | Date),
     };
   }
 }
+
+const announcedFeesOf = (q: Raw): AnnouncedFees => ({
+  retry_fee_millimes: int(q.retry_fee_millimes),
+  return_fee_millimes: int(q.return_fee_millimes),
+  travel_fee_millimes: int(q.travel_fee_millimes),
+});
 
 /** The surcharge columns of `core.pricing_settings`, as the domain reads them. */
 export const surchargeTableOf = (s: Raw): SurchargeTable => {

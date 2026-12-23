@@ -164,7 +164,13 @@ export type StoredQuote = {
 };
 
 /** A quote as it is read: the zone names are joined from `core.zones`, they are not stored. */
-export type ReadQuote = StoredQuote & { departureZoneName: string; arrivalZoneName: string };
+export type ReadQuote = StoredQuote & {
+  departureZoneName: string;
+  arrivalZoneName: string;
+  announcedFees: AnnouncedFees;
+};
+/** R504, R505: the fees that may be added later, as the database kept them with the quote. */
+export type AnnouncedFees = components["schemas"]["Quote"]["announced_fees"];
 
 /** What the service needs from the database. `Tx` stays opaque here: only the repo knows it. */
 export interface PricingStore<Tx = never> {
@@ -181,7 +187,8 @@ export interface PricingStore<Tx = never> {
   priceListOfOrder(tx: Tx, orderId: string, zoneId: string | null): Promise<PriceList>;
   /** The company of a customer a staff member prices for (BO-04); null when it has none, undefined when there is no such customer. */
   customerCompany(actor: Actor, customerId: string): Promise<string | null | undefined>;
-  saveQuote(tx: Tx, quote: StoredQuote): Promise<void>;
+  /** Returns the fees the database wrote on the quote. */
+  saveQuote(tx: Tx, quote: StoredQuote): Promise<AnnouncedFees>;
   readQuote(tx: Tx, id: string): Promise<ReadQuote | null>;
 }
 
@@ -518,8 +525,8 @@ export class PricingService {
         quotedAt,
         expiresAt,
       };
-      await this.d.store.saveQuote(tx, stored);
-      return toQuote(stored, departure.zone.name, arrival.zone.name);
+      const announced = await this.d.store.saveQuote(tx, stored);
+      return toQuote(stored, departure.zone.name, arrival.zone.name, announced);
     }, buyer?.actor);
   }
 
@@ -620,7 +627,7 @@ export class PricingService {
     // R205: valid until the last millisecond before expires_at.
     if (!isQuoteValid({ expiresAt: stored.expiresAt.toISOString() }, at.getTime()))
       throw new ApiError("QUOTE_EXPIRED");
-    return toQuote(stored, stored.departureZoneName, stored.arrivalZoneName);
+    return toQuote(stored, stored.departureZoneName, stored.arrivalZoneName, stored.announcedFees);
   }
 }
 
@@ -679,7 +686,12 @@ function lineOut(lines: PriceLines, settings: Settings): LineOut[] {
   });
 }
 
-function toQuote(s: StoredQuote, departureName: string, arrivalName: string): QuoteOut {
+function toQuote(
+  s: StoredQuote,
+  departureName: string,
+  arrivalName: string,
+  announced: AnnouncedFees,
+): QuoteOut {
   return {
     id: s.id,
     service: s.service,
@@ -698,6 +710,7 @@ function toQuote(s: StoredQuote, departureName: string, arrivalName: string): Qu
     arrival_pinned: s.arrivalPinned,
     surcharges: s.surcharges,
     surcharge: rainOf(s.surcharges),
+    announced_fees: announced,
     quoted_at: s.quotedAt.toISOString(),
     expires_at: s.expiresAt.toISOString(),
   };

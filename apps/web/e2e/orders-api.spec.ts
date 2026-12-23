@@ -370,43 +370,53 @@ test("GH-151: after a 422, Garder then reopening shows the new fee and posts app
   ]);
 });
 
-test("GH-152 RV-05: the fee setting changed since the read: the dialog shows the new amount and posts it after a click", async ({
-  page,
-}) => {
-  const api = await fakeApi(page, {
-    [`POST /v1/orders/${ID}/cancel`]: (call) => {
-      const body = call.body as { accepted_fee: string; accepted_fee_millimes?: number };
-      if (body.accepted_fee_millimes !== 9000) {
-        // The setting went from 7500 to 9000 after the page read the order.
-        api.state.order = order({
-          status: "assigned",
-          cancel_option: { option: "withFee", fee_millimes: 9000 },
-        });
-        return {
-          status: 422,
-          body: err("RULE_REFUSED", [{ name: "accepted_fee_millimes", reason: "feeRequired" }]),
-        };
-      }
-      api.state.order = canceledWithFee(9000);
-      return { status: 200, body: { status: "canceled", fee: "applies" } };
-    },
+for (const [id, from, to] of [
+  ["GH-152 RV-05", 7500, 9000],
+  ["T06 R212", 5000, 7000],
+] as const) {
+  const dt = (millimes: number) =>
+    `${Math.floor(millimes / 1000)},${String(millimes % 1000).padStart(3, "0")}`;
+  test(`${id}: the fee setting changed since the read: the dialog shows the new amount and posts it after a click`, async ({
+    page,
+  }) => {
+    const api = await fakeApi(page, {
+      [`POST /v1/orders/${ID}/cancel`]: (call) => {
+        const body = call.body as { accepted_fee: string; accepted_fee_millimes?: number };
+        if (body.accepted_fee_millimes !== to) {
+          // The setting changed after the page read the order.
+          api.state.order = order({
+            status: "assigned",
+            cancel_option: { option: "withFee", fee_millimes: to },
+          });
+          return {
+            status: 422,
+            body: err("RULE_REFUSED", [{ name: "accepted_fee_millimes", reason: "feeRequired" }]),
+          };
+        }
+        api.state.order = canceledWithFee(to);
+        return { status: 200, body: { status: "canceled", fee: "applies" } };
+      },
+    });
+    api.state.order = order({
+      status: "assigned",
+      cancel_option: { option: "withFee", fee_millimes: from },
+    });
+    await page.goto(`/fr/compte/commandes/${CODE}`);
+    await openCancel(page);
+    await expect(dialog(page)).toContainText(dt(from));
+    await confirmCancel(page);
+    await expect(dialog(page)).toContainText("La situation de votre commande a changé");
+    await expect(dialog(page)).toContainText(dt(to));
+    expect(api.calls(`POST /v1/orders/${ID}/cancel`)).toHaveLength(1);
+    await expect(page.getByText("SERVER TEXT")).toHaveCount(0);
+    await confirmCancel(page);
+    await expect(page.getByRole("main")).toContainText("Commande annulée");
+    expect(api.calls(`POST /v1/orders/${ID}/cancel`).map((c) => c.body)).toEqual([
+      { accepted_fee: "applies", accepted_fee_millimes: from },
+      { accepted_fee: "applies", accepted_fee_millimes: to },
+    ]);
   });
-  api.state.order = order({ status: "assigned", cancel_option: WITH_FEE });
-  await page.goto(`/fr/compte/commandes/${CODE}`);
-  await openCancel(page);
-  await expect(dialog(page)).toContainText("7,500");
-  await confirmCancel(page);
-  await expect(dialog(page)).toContainText("La situation de votre commande a changé");
-  await expect(dialog(page)).toContainText("9,000");
-  expect(api.calls(`POST /v1/orders/${ID}/cancel`)).toHaveLength(1);
-  await expect(page.getByText("SERVER TEXT")).toHaveCount(0);
-  await confirmCancel(page);
-  await expect(page.getByRole("main")).toContainText("Commande annulée");
-  expect(api.calls(`POST /v1/orders/${ID}/cancel`).map((c) => c.body)).toEqual([
-    { accepted_fee: "applies", accepted_fee_millimes: 7500 },
-    { accepted_fee: "applies", accepted_fee_millimes: 9000 },
-  ]);
-});
+}
 
 test("GH-152 RV-05 RV-37: after a refused amount, Garder then reopening shows the new amount, not the stale one, and posts it", async ({
   page,

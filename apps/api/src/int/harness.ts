@@ -175,6 +175,17 @@ export async function startPgBouncer(
   };
 }
 
+/** A quote for an order seeded by hand: 0107 refuses an order that names a quote which does not exist. */
+export async function seedQuote(db: TestDb): Promise<string> {
+  const r = await db.superClient.query(
+    `insert into core.quotes (id, departure_key_hash, arrival_key_hash, service_code, parcel_type, parcels, packaging, fragile,
+       departure_zone_id, arrival_zone_id, departure_pinned, arrival_pinned, lines, total_millimes, price_list_valid_from, quoted_at, expires_at)
+     select gen_random_uuid(), 'a', 'b', 'standard', 'small', '[]', false, false, id, id, true, true, '[]', 0, now(), now(),
+       now() + interval '15 minutes' from core.zones limit 1 returning id`,
+  );
+  return r.rows[0].id as string;
+}
+
 /** Two merchants, each with a company and an address, seeded as superuser. */
 export async function seedMerchants(db: TestDb) {
   const ids = {

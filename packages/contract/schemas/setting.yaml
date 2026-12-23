@@ -17,6 +17,10 @@ SettingName:
     - promise_standard_days
     - confirm_alert_express_minutes
     - confirm_alert_standard_minutes
+    - cancel_fee_millimes
+    - retry_fee_millimes
+    - return_fee_millimes
+    - travel_fee_millimes
   description: >-
     One setting of the platform. Cash: `cash_ceiling_b2b_millimes` and `cash_ceiling_b2c_millimes` (R304, the cash one driver may hold for
     merchants and for individuals), `cash_warn_percent` (R701, the share of the ceiling that warns), `cash_handover_cutoff_hour` (R304, the hour in
@@ -29,7 +33,11 @@ SettingName:
     force is refused (`VALIDATION_FAILED`, field `value`, reason `invalid`), and an approval that would break it, because the other value changed
     since the request, is refused (`STATE_CONFLICT`, reason `outdated`). VAT and stamp are not in the
     list: they wait for the accountant's written answer (reponses-gofast.md). The
-    accounting rights of DR34 come with the staff accounts (ADM5), and the cancel, second-attempt and return fees are not in the list either.
+    accounting rights of DR34 come with the staff accounts (ADM5). Fees (RA3, BO-13), 0 to 100000000 millimes, 0 is free:
+    `cancel_fee_millimes` (R212), `retry_fee_millimes` (R504, a new delivery attempt), `return_fee_millimes` (R504, one returned parcel) and
+    `travel_fee_millimes` (R505, a pickup made impossible by the customer). A new attempt, a return and a travel fee keep the amount the
+    customer was shown: the quote holds them (`Quote.announced_fees`) and the order takes them from the quote, or, without one, from the settings
+    at its creation. The cancel fee is the setting at the cancel, and the cancel is refused when it is not the amount the customer saw.
 SurchargeSettingName:
   type: string
   enum:

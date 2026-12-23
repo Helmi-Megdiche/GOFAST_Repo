@@ -972,7 +972,7 @@ describe("INV4 T25 R504 R605 R606: the return fee through the hand-back route", 
     expect((await place(a, orderBody(await newQuote(), a))).statusCode).toBe(201);
   });
 
-  it("T25 R504 the fee is the one of the order's creation day, not today's setting; an old order with no snapshot reads the setting", async () => {
+  it("T25 R504 the fee is the one of the order's creation day, not today's setting; an order created when the fee was 0 is never charged", async () => {
     ip = "10.82.5.2";
     const ops = await staff("operations");
     const early = await onItsWayBack(await customer());
@@ -992,15 +992,10 @@ describe("INV4 T25 R504 R605 R606: the return fee through the hand-back route", 
       expect((await handBack(ops, late.parcels[0]!, {})).statusCode).toBe(200);
       expect((await charges(early.order)).map((c) => c.amount_millimes)).toEqual(["5000"]);
       expect((await charges(late.order)).map((c) => c.amount_millimes)).toEqual(["9000"]);
-      // an order from before the snapshot (NULL) is charged the setting of the day (RV-23: the NULL case on purpose)
-      const old = await onItsWayBack(await customer());
-      await q("update core.orders set return_fee_millimes = null where id = $1", [old.order]);
-      expect((await handBack(ops, old.parcels[0]!, {})).statusCode).toBe(200);
-      expect((await charges(old.order)).map((c) => c.amount_millimes)).toEqual(["9000"]);
-      // a fee of 0 charges nothing
+      // R504 (0107): the fee of an order never follows the setting. One made while the fee was 0 stays free after it is raised.
       await q("update core.pricing_settings set return_fee_millimes = 0");
       const free = await onItsWayBack(await customer());
-      await q("update core.orders set return_fee_millimes = null where id = $1", [free.order]);
+      await q("update core.pricing_settings set return_fee_millimes = 9000");
       expect((await handBack(ops, free.parcels[0]!, {})).statusCode).toBe(200);
       expect(await charges(free.order)).toEqual([]);
     } finally {

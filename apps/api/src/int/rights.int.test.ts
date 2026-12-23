@@ -1395,6 +1395,10 @@ const SETTING_COLUMNS = [
   "auto_confirm_max_millimes",
   "confirm_alert_express_minutes", // BOR4 (0093)
   "confirm_alert_standard_minutes",
+  "cancel_fee_millimes", // RA3 (0107): the four fees, asked and approved
+  "retry_fee_millimes",
+  "return_fee_millimes",
+  "travel_fee_millimes",
   "cash_ceiling_b2b_millimes",
   "cash_ceiling_b2c_millimes",
   "cash_handover_cutoff_hour",
@@ -1474,6 +1478,7 @@ const INVOICE_WRITER: Record<string, Rights> = {
         // MER7 (0079): the parcels to collect today, on the merchant home.
         "pickup_slot_start",
         "price_list_id",
+        "retry_fee_millimes", // RA3 (0107): the fee of a new delivery attempt, billed (R504)
         "service",
         "status",
         "total_millimes",
@@ -1487,7 +1492,10 @@ const INVOICE_WRITER: Record<string, Rights> = {
   },
   "core.mission_failures": { c: { SELECT: ["id", "occurred_at", "parcel_id", "reason_code"] } },
   // MER4 (0075): a payout takes the delivered parcels and writes their barcode on its statement.
-  "core.parcels": { c: { SELECT: ["barcode", "id", "order_id", "position", "status"] } },
+  "core.parcels": {
+    // RA3 (0107): `attempts` and `return_fault` for core.order_new_attempts (R504)
+    c: { SELECT: ["attempts", "barcode", "id", "order_id", "position", "return_fault", "status"] },
+  },
   "core.return_charges": {
     c: { SELECT: ["account_id", "amount_millimes", "order_id", "parcel_id", "settled_at"] }, // BOR7: the return balance
   },

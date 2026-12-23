@@ -92,6 +92,11 @@ export function apiReadyDraft(at: number): OrderDraft {
       pickupStartAt: draft.sender.slot!.startUtc,
       unpricedLines: ["vat", "stamp"],
       taxBasis: null,
+      announcedFees: {
+        retryFeeMillimes: 0,
+        returnFeeMillimes: 5_300,
+        travelFeeMillimes: 5_200,
+      },
     },
   };
   return { ...draft, quote, acceptedQuoteId: quote.id };
