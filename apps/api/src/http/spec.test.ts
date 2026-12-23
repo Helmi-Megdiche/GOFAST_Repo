@@ -62,10 +62,11 @@ paths:
     expect(() => compileValidators(loadOperations(file))).toThrow(/type must be/);
   });
 
+  // Grows with every route. 23 Dec 2026: 1.3 s on a dev machine, 5.2 s on a slow CI runner (over the default limit of 5 s).
   it("every schema of the real contract compiles, once", () => {
     const operations = loadOperations();
     compileValidators(operations);
     const op = operations.get("createPriceList")!;
     expect(op.body).toBe(op.body);
-  });
+  }, 30_000);
 });
