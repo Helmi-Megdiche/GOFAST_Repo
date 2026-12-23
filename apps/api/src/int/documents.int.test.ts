@@ -1204,9 +1204,9 @@ describe("DR31 GES-02: how long an upload is kept", () => {
 // ---- the volume -----------------------------------------------------------------------------------------------------------------------
 
 describe("DR31 GES-02: the cost of the list", () => {
-  const ROWS = 3_000;
-  /** Room for reading a small table once (about 1 000 pages here). A walk through every image, or a scan for each one, is 90 000 and more. */
-  const BOUND = 5_000;
+  const ROWS = 10_000;
+  /** Room for reading a small table once (about 3 500 pages here). A walk through every image is several pages each. */
+  const BOUND = 7_000;
 
   /** The pages of the database one statement reads, everything it calls included: no clock, so no flake. */
   const pagesOf = (
