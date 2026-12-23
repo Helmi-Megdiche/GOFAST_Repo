@@ -330,7 +330,7 @@ export class DeliverySender {
   submit(action: PendingAction, options: SubmitOptions = {}): Promise<Outcome> {
     this.sync();
     const parcelIds = parcelsOf(action);
-    const waiting = this.state.items.flatMap((i) =>
+    const waiting = [...this.state.items, ...this.foreign].flatMap((i) =>
       i.kind !== "cash" && i.missionId === action.missionId ? parcelsOf(i) : [],
     );
     if (waiting.some((id) => parcelIds.includes(id))) {
@@ -383,7 +383,12 @@ export class DeliverySender {
 
   queueCash(entry: CashEntryInput): void {
     this.sync();
-    if (this.state.items.some((i) => i.kind === "cash" && i.missionId === entry.missionId)) return;
+    if (
+      [...this.state.items, ...this.foreign].some(
+        (i) => i.kind === "cash" && i.missionId === entry.missionId,
+      )
+    )
+      return;
     const item: QueuedCash = {
       kind: "cash",
       missionId: entry.missionId,
@@ -442,7 +447,9 @@ export class DeliverySender {
   /** Sends every pending item again: the triggers and the retry button. */
   async retry(): Promise<void> {
     this.sync();
-    if (this.flushing === null && this.chains.size === 0 && this.state.items.length === 0) return;
+    // Nothing to send, but a row that could not be written (a cash entered, a cash still due) is tried again too.
+    const idle = this.flushing === null && this.chains.size === 0 && this.state.items.length === 0;
+    if (idle && !this.dirty) return;
     await this.flush();
     if (this.alive) await this.deps?.refresh();
   }
@@ -530,6 +537,12 @@ export class DeliverySender {
       this.sync();
       const item = chainOf(this.state.items, missionId)[0];
       if (item === undefined) return "empty";
+      // The other tab holds an earlier proof of this mission, and sends it: the cash waits behind it.
+      if (
+        item.kind === "cash" &&
+        this.foreign.some((i) => i.kind !== "cash" && i.missionId === missionId)
+      )
+        return "stop";
       const id = itemId(item);
       const before = this.preparing.get(id);
       if (before !== undefined) {
