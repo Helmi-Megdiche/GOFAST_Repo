@@ -27,6 +27,7 @@ export function CashFigures({ cash, confirm = false }: { cash: DriverCash; confi
     >
       <dl className="flex flex-col gap-1">
         <Row term={t("held")} millimes={cash.held_millimes} />
+        <Row term={t("committed")} millimes={cash.committed_millimes} />
         <Row term={t("mission")} millimes={cash.to_collect_millimes} />
         <Row term={t("total")} millimes={total} strong />
         <Row

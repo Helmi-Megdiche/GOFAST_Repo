@@ -7,6 +7,8 @@ import {
   DRV_CALL,
   DRV_LOST,
   DRV_OK,
+  HELD_DRIVERS,
+  ITEM_HELD,
   ITEM_1,
   ITEM_2,
   ITEM_AGAIN,
@@ -846,4 +848,55 @@ for (const locale of LOCALES.filter((l) => l.code !== "en")) {
     await expect(panel.getByText(t.confirm.approvalRequired)).toBeVisible();
     await checkPage(page, locale);
   });
+}
+
+for (const locale of LOCALES) {
+  for (const viewport of VIEWPORTS) {
+    test(`T14 R304 D8 A06 the parcels stay with the pickup driver, in ${locale.code} at ${viewport.width}px: badges, committed cash, approval total`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      const d = messages[locale.code].backoffice.dispatch;
+      const api = await setup(page, {
+        queue: { status: 200, body: queue([ITEM_HELD]) },
+        drivers: { status: 200, body: HELD_DRIVERS },
+        assign: {
+          status: 201,
+          body: {
+            ...assignment(DRV_OK, "app", "delivery", ITEM_HELD.order_id),
+            cash_approved: true,
+          },
+        },
+      });
+      await page.goto(`/${locale.code}/dispatch?order=${ITEM_HELD.order_id}`);
+      // The name is isolated (FSI, PDI) in the sentence.
+      const badge = page.getByText(d.queue.heldBy.replace("{name}", "\u2068Sami T.\u2069"), {
+        exact: true,
+      });
+      await expect(badge).toBeVisible();
+      await expect(page.getByText(d.queue.deliveryAgain)).toHaveCount(0);
+      const sami = card(page, "Sami T.");
+      await expect(sami.getByText(d.drivers.hasParcels)).toBeVisible();
+      await expect(card(page, "Nizar B.").getByText(d.drivers.hasParcels)).toHaveCount(0);
+      const cash = sami.getByRole("group", { name: d.drivers.cash.label });
+      await expect(cash.getByText(d.drivers.cash.committed)).toBeVisible();
+      // 330 + 50 + 48,5 = 428,5 TND, over 400 by 28,5 only thanks to the missions already given.
+      await expect(cash).toContainText(/428[,.\s]500/);
+      // With nothing already given the row is there too, at 0.
+      await expect(card(page, "Nizar B.").getByText(d.drivers.cash.committed)).toBeVisible();
+      await checkPage(page, locale);
+
+      await page
+        .getByRole("button", { name: d.drivers.approveOfferAria.replace("{name}", "Sami T.") })
+        .click();
+      const panel = page.getByRole("region", { name: d.confirm.titleApproval });
+      await expect(panel.getByText(d.drivers.cash.committed)).toBeVisible();
+      await panel.getByRole("textbox", { name: d.confirm.approvalReason }).fill("Client");
+      await panel.getByRole("button", { name: d.confirm.approve, exact: true }).click();
+      await expect.poll(() => posts(api).length).toBe(1);
+      expect(posts(api)[0]?.body).toMatchObject({
+        cash_approval: { reason: "Client", total_millimes: 428_500 },
+      });
+    });
+  }
 }

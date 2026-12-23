@@ -120,7 +120,7 @@ export function approvalOf(driver: DispatchDriver, role: BackofficeRole | null):
 
 /** The cash the driver would hold with this mission. */
 export const cashTotal = (cash: DriverCash): number =>
-  cash.held_millimes + cash.to_collect_millimes;
+  cash.held_millimes + cash.committed_millimes + cash.to_collect_millimes;
 
 /** The refusals the screen shows as text, from the 409 and the 422 of POST /v1/dispatch/assignments. */
 export type AssignRefusal =

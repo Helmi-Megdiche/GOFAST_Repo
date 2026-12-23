@@ -203,7 +203,12 @@ export function createApiMissions(
         body,
       });
       if (response.status === 200 && isMission(data))
-        return { ok: true, mission: toMission(data), serverNow: serverNow() };
+        return {
+          ok: true,
+          mission: toMission(data),
+          serverNow: serverNow(),
+          ...(data.delivery_offered === false ? { deliveryOffered: false as const } : {}),
+        };
       const field = fieldOf(error);
       switch (response.status) {
         // 401 is a lost session (AUTH_REQUIRED), not a gone mission: `unavailable` keeps the screen as it is.

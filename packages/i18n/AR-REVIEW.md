@@ -1234,6 +1234,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.dispatch.drivers.callAria` | الاتصال بـ {name} | Appeler {name} | [ ] |
 | `backoffice.dispatch.drivers.cash.ceilingB2b` | سقف طلبات التجار | Plafond commerçants | [ ] |
 | `backoffice.dispatch.drivers.cash.ceilingB2c` | سقف طلبات الأفراد | Plafond particuliers | [ ] |
+| `backoffice.dispatch.drivers.cash.committed` | مهام أُسندت إليه من قبل | Missions déjà confiées | [ ] |
 | `backoffice.dispatch.drivers.cash.held` | النقود بحوزته | Espèces en main | [ ] |
 | `backoffice.dispatch.drivers.cash.label` | نقود السائق | Espèces du livreur | [ ] |
 | `backoffice.dispatch.drivers.cash.mission` | هذه المهمة | Cette mission | [ ] |
@@ -1244,6 +1245,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.dispatch.drivers.empty` | لا يوجد حساب سائق نشط. | Aucun compte livreur actif. | [ ] |
 | `backoffice.dispatch.drivers.error` | تعذّر تحميل السائقين. | Impossible de charger les livreurs. | [ ] |
 | `backoffice.dispatch.drivers.forbidden` | دورك لا يسمح برؤية السائقين. | Votre rôle ne peut pas voir les livreurs. | [ ] |
+| `backoffice.dispatch.drivers.hasParcels` | الطرود بحوزته | A les colis | [ ] |
 | `backoffice.dispatch.drivers.lastSeen` | آخر نشاط: <date></date> | Dernière activité : <date></date> | [ ] |
 | `backoffice.dispatch.drivers.lastSeenNone` | لا نشاط | Aucune activité | [ ] |
 | `backoffice.dispatch.drivers.list` | السائقون مرتبون | Livreurs classés | [ ] |
@@ -1353,6 +1355,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.dispatch.queue.deliveryAgain` | تسليم يُعاد | Livraison à refaire | [ ] |
 | `backoffice.dispatch.queue.empty` | لا يوجد طلب ينتظر سائقًا. | Aucune commande n'attend de livreur. | [ ] |
 | `backoffice.dispatch.queue.fragile` | قابل للكسر | Fragile | [ ] |
+| `backoffice.dispatch.queue.heldBy` | الطرود لدى {name} | Colis chez {name} | [ ] |
 | `backoffice.dispatch.queue.next` | التالي | Suivant | [ ] |
 | `backoffice.dispatch.queue.noSlot` | لم تُختر فترة | Aucun créneau choisi | [ ] |
 | `backoffice.dispatch.queue.pagination` | صفحات قائمة الانتظار | Pages de la file | [ ] |
@@ -4051,6 +4054,7 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.pickup.fail` | الاستلام غير ممكن | Collecte impossible | [ ] |
 | `driverApp.pickup.failedNotice` | تم إبلاغ المسؤول. | Le responsable est prévenu. | [ ] |
 | `driverApp.pickup.instruction` | تعليمات | Instruction | [ ] |
+| `driverApp.pickup.keepNotice` | تم تسجيل الاستلام. التسليم ليس لك في الوقت الحالي بسبب سقف النقد أو تسليم الصندوق. احتفظ بالطرود، وسيخبرك المنسق بما تفعله بها. لا تنسَ تسليم صندوقك. | Collecte enregistrée. La livraison n'est pas pour vous pour l'instant : le plafond d'espèces ou la remise de caisse l'empêche. Gardez les colis, le dispatch vous dira quoi en faire. Pensez à remettre votre caisse. | [ ] |
 | `driverApp.pickup.loading` | جارٍ تحميل المهمة… | Chargement de la mission… | [ ] |
 | `driverApp.pickup.navigate` | التنقل | Naviguer | [ ] |
 | `driverApp.pickup.noCash` | لا يوجد | Aucune | [ ] |

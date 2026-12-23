@@ -201,6 +201,20 @@ describe("the persisted queue (T16, LIV-10)", () => {
     });
   });
 
+  it("R304 D8 the delivery not offered after a pickup is kept with the finished pickup, across a reload", async () => {
+    act(() =>
+      mem().finish("m1", {
+        trackingCode: "FG-X",
+        at: NOW,
+        cashMillimes: 48_500,
+        kind: "pickup",
+        deliveryOffered: false,
+      }),
+    );
+    await reopen();
+    expect(mem().finished("m1")).toMatchObject({ deliveryOffered: false });
+  });
+
   it("T14 T18 the second try of a parcel starts clean for the driver of the first one, with and without a restart (R401, R501)", async () => {
     port.submitProof.mockResolvedValue(
       answer({ ok: true, status: "rejected", reason: "codeInvalid", missionStatus: "arrived" }),

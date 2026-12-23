@@ -3,6 +3,7 @@ import { useNavigate } from "react-router";
 import { useLocale, useTranslations } from "use-intl";
 import { Alert, Button, Field, Icon, Input, Ltr } from "@fastgo/ui";
 import { useMissions } from "@/components/missions-provider";
+import { afterCash } from "./cash-entry";
 import {
   BackLink,
   MissionGate,
@@ -149,9 +150,13 @@ export function ScanStep({ mission }: { mission: Mission }) {
             at: sentAt,
             cashMillimes: mission.cashMillimes,
             kind: "pickup",
+            deliveryOffered: result.deliveryOffered,
           });
           void navigate(`/${locale}/missions/${mission.id}/especes`, { replace: true });
-        } else void navigate(`/${locale}/missions`, { state: { notice: "pickedUp" } });
+        } else {
+          const next = afterCash(locale, mission.id, "pickup", result.deliveryOffered);
+          void navigate(next.to, { state: next.state });
+        }
         void refresh();
         return;
       }

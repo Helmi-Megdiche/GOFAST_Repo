@@ -134,7 +134,8 @@ CashApproval:
       $ref: "#/StaffReason"
     total_millimes:
       description: >-
-        The cash the driver would hold with this mission, as the manager read it (`held_millimes` + `to_collect_millimes` of `DispatchDriver.cash`).
+        The cash the driver would hold with this mission, as the manager read it (`held_millimes` + `committed_millimes` +
+        `to_collect_millimes` of `DispatchDriver.cash`).
         It is the limit of the approval: when the real total is higher by then, the answer is 422 RULE_REFUSED on `cash_approval`, reason
         `cashApprovalOutdated`, with nothing written.
       $ref: "common.yaml#/Money"
@@ -219,7 +220,8 @@ DispatchQueueItem:
   description: >-
     BO-06. An order waiting for a driver. `leg: pickup`: `confirmed`, with no active pickup mission (R301). `leg: delivery` (R501, R503): the
     order is picked up or in transit, no delivery mission is active, and at least one parcel can leave: `at_depot` with an attempt left, or
-    still `taken` because the driver of the pickup refused the delivery. For a delivery, `parcel_count`, `cod_total_millimes` and `bulky`
+    still `taken` because the driver of the pickup refused the delivery, or was not offered it (R304: it collects cash and the cash rule blocks
+    him). In both cases he still has the parcels: see `held_by`. For a delivery, `parcel_count`, `cod_total_millimes` and `bulky`
     cover the parcels that can leave, not the whole order.
   required:
     - order_id
@@ -237,6 +239,7 @@ DispatchQueueItem:
     - bulky
     - waiting_since
     - refusals
+    - held_by
   additionalProperties: false
   properties:
     order_id: { $ref: "common.yaml#/ResourceId" }
@@ -266,12 +269,25 @@ DispatchQueueItem:
         the depot, or the end of the refused or expired offer). The web shows "waiting more than N min" against an admin
         setting; no value of N is in the contract.
       $ref: "common.yaml#/UtcTimestamp"
+    held_by:
+      description: >-
+        The driver who picked the parcels up and still has them (`taken`), so that the dispatcher can approve him (D8) or arrange where the
+        parcels change hands. Null for a pickup, and when every parcel that waits is at the depot.
+      oneOf: [{ $ref: "#/ParcelHolder" }, { type: "null" }]
     refusals:
       type: integer
       minimum: 0
       description: >-
         How many missions of this leg ended `refused` or `expired` (R303); for a delivery, since the last delivery that took place. The alert to the logistics manager after repeated refusals is
         sent by the server (G-39, see `DispatchQueue.refusals_alert_after`).
+ParcelHolder:
+  type: object
+  description: The driver who has the parcels of a delivery that waits.
+  required: [driver_id, name]
+  additionalProperties: false
+  properties:
+    driver_id: { $ref: "common.yaml#/ResourceId" }
+    name: { type: string }
 DispatchQueueCounts:
   type: object
   description: The figures of the dispatch header ("14 en course, 5 disponibles", mockup A06).
@@ -402,13 +418,18 @@ DispatchDriver:
 DispatchDriverCash:
   type: object
   description: >-
-    R304, D8. `cashCeiling` applies when `held_millimes` + `to_collect_millimes` is above `ceiling_millimes`.
-  required: [segment, held_millimes, to_collect_millimes, ceiling_millimes]
+    R304, D8. `cashCeiling` applies when `held_millimes` + `committed_millimes` + `to_collect_millimes` is above `ceiling_millimes`.
+  required: [segment, held_millimes, committed_millimes, to_collect_millimes, ceiling_millimes]
   additionalProperties: false
   properties:
     segment: { $ref: "cash.yaml#/CashSegment" }
     held_millimes:
       description: The cash of the driver not yet counted by the cashier (sessions `open` and `declared`), in this segment.
+      $ref: "common.yaml#/Money"
+    committed_millimes:
+      description: >-
+        What the missions the driver already has (offered, accepted or arrived) will still bring in, in this segment. Counted so that several
+        missions given one after the other cannot go over the ceiling together (D8: no excess without the manager's agreement).
       $ref: "common.yaml#/Money"
     to_collect_millimes:
       description: What the mission of this order would collect.

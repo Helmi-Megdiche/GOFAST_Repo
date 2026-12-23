@@ -933,7 +933,9 @@ describe("GH-49 driver routes", () => {
       "proof_level",
     ];
     expect(required("Mission")).toEqual(fields);
-    expect(Object.keys(props("Mission"))).toEqual(fields);
+    // RA14 (R304): `delivery_offered` is only in the answer to a `pickedUp` event, so it is not required
+    expect(Object.keys(props("Mission"))).toEqual([...fields, "delivery_offered"]);
+    expect(props("Mission").delivery_offered).toMatchObject({ type: "boolean" });
     const mission = props("Mission");
     expect(mission.kind).toMatchObject({ $ref: schemaRef("MissionKind") });
     expect(mission.status).toMatchObject({ $ref: schemaRef("MissionStatus") });
@@ -2017,6 +2019,7 @@ describe("GH-223 P1b dispatch queue, driver suggestions, driver profile, phone a
         "bulky",
         "waiting_since",
         "refusals",
+        "held_by",
       ].sort(),
     );
     expect(props("DispatchQueueItem").cod_total_millimes).toEqual({
@@ -2142,9 +2145,14 @@ describe("GH-223 P1b dispatch queue, driver suggestions, driver profile, phone a
     expect(schemas.DispatchDriverCash?.required).toEqual([
       "segment",
       "held_millimes",
+      "committed_millimes",
       "to_collect_millimes",
       "ceiling_millimes",
     ]);
+    expect(text(props("DispatchDriverCash").committed_millimes)).toContain("Money");
+    // RA14 (R304): a queue item always says who still has the parcels (null when nobody)
+    expect(schemas.DispatchQueueItem?.required).toContain("held_by");
+    expect(schemas.ParcelHolder?.required).toEqual(["driver_id", "name"]);
     // DR27: an admin does not read the cash of the drivers
     expect(text(props("DispatchDriver").cash)).toContain("`admin`");
   });

@@ -2693,6 +2693,7 @@
         "next": "Next",
         "summary": "{count, plural, one {<n>#</n> order on this page} other {<n>#</n> orders on this page}} · Page <n>{page}</n>",
         "deliveryAgain": "Delivery to redo",
+        "heldBy": "Parcels with {name}",
         "noSlot": "No window chosen"
       },
       "drivers": {
@@ -2733,6 +2734,7 @@
         "cash": {
           "label": "Driver's cash",
           "held": "Cash in hand",
+          "committed": "Missions already given",
           "mission": "This mission",
           "total": "Total with this mission",
           "ceilingB2b": "Merchant ceiling",
@@ -2743,7 +2745,8 @@
         "approveOffer": "Approve and offer",
         "approveOfferAria": "Approve and offer to {name}",
         "approvePhone": "Approve, assigned by phone",
-        "approvePhoneAria": "Approve, assigned by phone: {name}"
+        "approvePhoneAria": "Approve, assigned by phone: {name}",
+        "hasParcels": "Has the parcels"
       },
       "reasons": {
         "onDuty": "On duty",
@@ -5864,6 +5867,7 @@
       "scan": "Scan the parcels",
       "fail": "Pickup not possible",
       "doneNotice": "Pickup recorded.",
+      "keepNotice": "Pickup recorded. The delivery is not yours for now: the cash ceiling or the cash handover prevents it. Keep the parcels, dispatch will tell you what to do with them. Remember to hand in your cash.",
       "failedNotice": "The manager has been told.",
       "refusal": {
         "notFound": "This mission no longer exists.",

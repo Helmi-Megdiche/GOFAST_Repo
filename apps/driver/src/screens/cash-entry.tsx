@@ -13,10 +13,19 @@ import { MISSION_CASH_REASONS, cashPort, type MissionCashReason } from "@/lib/da
 const NOTE_MAX = 500;
 
 /** Where the driver goes once the cash is entered: AL13 for a delivery, the list for a pickup. */
-export const afterCash = (locale: string, missionId: string, kind: "pickup" | "delivery") =>
+export const afterCash = (
+  locale: string,
+  missionId: string,
+  kind: "pickup" | "delivery",
+  deliveryOffered?: boolean,
+) =>
   kind === "delivery"
     ? { to: `/${locale}/missions/${missionId}/termine`, state: undefined }
-    : { to: `/${locale}/missions`, state: { notice: "pickedUp" } };
+    : {
+        to: `/${locale}/missions`,
+        // R304: the delivery not offered ends on a warning instead of the success line.
+        state: { notice: deliveryOffered === false ? "pickedUpKeep" : "pickedUp" },
+      };
 
 /**
  * AL12 (LIV-08, R703, T27): the cash received once a mission with cash is over. "J'ai reçu ce montant" sends null (as expected); another
@@ -69,7 +78,7 @@ export function CashEntryScreen() {
     // Nothing to enter (a reload keeps the finished delivery, so this is another visit): where the flow goes on.
     if (done === null && duty === null) return null;
     const kind = done?.kind ?? "delivery";
-    const next = afterCash(locale, id, kind);
+    const next = afterCash(locale, id, kind, done?.deliveryOffered);
     return done === null ? (
       <Navigate to={`/${locale}/missions`} replace />
     ) : (
@@ -94,7 +103,7 @@ export function CashEntryScreen() {
       ...(why === undefined ? {} : { reason: why }),
       ...(why_note === undefined ? {} : { reasonNote: why_note }),
     });
-    const next = afterCash(locale, id, done.kind);
+    const next = afterCash(locale, id, done.kind, done.deliveryOffered);
     void navigate(next.to, { replace: true, state: next.state });
   }
 

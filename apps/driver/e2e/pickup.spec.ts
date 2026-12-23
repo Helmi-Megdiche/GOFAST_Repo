@@ -89,6 +89,26 @@ for (const locale of LOCALES) {
       expect((await missionRows(page)).find((m) => m.id === mission?.id)?.status).toBe("finished");
     });
 
+    test("T14 T21 R304 D8 the delivery not offered: after the cash, the list says to keep the parcels", async ({
+      page,
+    }) => {
+      await open(page, locale, { ...pickup("arrived"), deliveryOffered: false });
+      await page.goto(`/${locale.code}/missions/p1/scan`);
+      for (const code of ["FG-TEST-0001-1", "FG-TEST-0001-2"]) {
+        await page.getByLabel(t.scan.manualLabel).fill(code);
+        await page.getByRole("button", { name: t.scan.add }).click();
+      }
+      await page.getByRole("button", { name: t.scan.confirm }).click();
+      // A reload on AL12 keeps the fact with the finished pickup.
+      await expect(page).toHaveURL(/especes$/);
+      await page.reload();
+      await page.getByRole("button", { name: t.cashEntry.asExpected }).click();
+      await expect(page).toHaveURL(new RegExp(`/${locale.code}/missions$`));
+      await expect(page.getByText(t.pickup.keepNotice)).toBeVisible();
+      await expect(page.getByText(t.pickup.doneNotice, { exact: true })).toHaveCount(0);
+      await checkScreen(page, locale, "collecte-garder");
+    });
+
     test("T21 a partial scan asks for a confirmation that names the cancelled parcel, Retour keeps the scan", async ({
       page,
     }) => {

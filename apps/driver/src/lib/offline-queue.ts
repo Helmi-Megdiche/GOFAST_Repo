@@ -103,6 +103,8 @@ export type StoredFinished = {
   kind: "pickup" | "delivery";
   /** The AL12 entry was made (queued or sent): AL12 is not shown again. */
   cashEntered: boolean;
+  /** R304: the delivery of this pickup was not offered; the driver keeps the parcels. Absent in rows of an older app. */
+  deliveryOffered?: false;
 };
 
 /** A cash entry the server refused for good (409, 422, 400): kept until the driver has read why (AL15), never sent again. */

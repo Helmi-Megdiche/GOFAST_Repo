@@ -80,6 +80,8 @@ export type FinishedDelivery = {
   cashMillimes?: number | null;
   /** Default `delivery`. */
   kind?: "pickup" | "delivery";
+  /** R304: see `StoredFinished.deliveryOffered`. */
+  deliveryOffered?: false;
 };
 
 /** What the sender must know of the mission to record its end (AL12) in the same step as the answer. */
@@ -402,6 +404,7 @@ export class DeliverySender {
           cashMillimes: finished.cashMillimes ?? null,
           kind: finished.kind ?? "delivery",
           cashEntered: false,
+          ...(finished.deliveryOffered === false ? { deliveryOffered: false as const } : {}),
         },
       },
     }));

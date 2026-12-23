@@ -92,6 +92,7 @@ function cashOf(v: unknown): Schemas["DispatchDriver"]["cash"] {
   return {
     segment: c.segment as "b2b" | "b2c",
     held_millimes: Number(c.held_millimes),
+    committed_millimes: Number(c.committed_millimes),
     to_collect_millimes: Number(c.to_collect_millimes),
     ceiling_millimes: Number(c.ceiling_millimes),
   };
@@ -191,6 +192,7 @@ export class DispatchReads {
           bulky: r.bulky as boolean,
           waiting_since: iso(r.waiting_since),
           refusals: Number(r.refusals),
+          held_by: (r.held_by as Schemas["DispatchQueueItem"]["held_by"]) ?? null,
         })),
         next_cursor:
           rows.length > q.limit && last

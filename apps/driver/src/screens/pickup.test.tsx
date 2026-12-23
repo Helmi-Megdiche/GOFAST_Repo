@@ -1,6 +1,6 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { MemoryRouter } from "react-router";
+import { MemoryRouter, useLocation } from "react-router";
 import { IntlProvider } from "use-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { messages } from "@fastgo/i18n";
@@ -17,8 +17,13 @@ const port = {
 let cameraCode: (code: string) => void = () => {};
 
 vi.mock("@/lib/data", () => ({ missionPort: () => port }));
+const finish = vi.hoisted(() => vi.fn());
 vi.mock("@/components/missions-provider", () => ({
-  useMissions: () => ({ refresh: () => Promise.resolve(), noteServerTime: () => {} }),
+  useMissions: () => ({
+    refresh: () => Promise.resolve(),
+    noteServerTime: () => {},
+    delivery: { finish },
+  }),
 }));
 vi.mock("@/lib/scanner", () => ({
   createScanner: () => ({
@@ -270,5 +275,39 @@ describe("pickup failed screen (R502)", () => {
     expect(host.textContent).not.toContain(t.pickup.pendingLocked);
     expect(radios().every((r) => !r.disabled)).toBe(true);
     expect(button(t.pickupFail.send)).toBeDefined();
+  });
+});
+
+describe("scan screen: the delivery is not offered (R304)", () => {
+  let seen: { pathname: string; state: unknown };
+  function Probe() {
+    seen = useLocation();
+    return null;
+  }
+  const scanOne = async (cashMillimes: number | null, answer: object) => {
+    port.pickedUp.mockResolvedValue({ ok: true, serverNow: NOW, ...answer });
+    await mount(
+      <>
+        <ScanStep mission={{ ...(mission as object), cashMillimes } as never} />
+        <Probe />
+      </>,
+    );
+    await manual(A);
+    await manual(B);
+    await click(button(t.scan.confirm));
+  };
+
+  it("R304 D8 the list is told that the parcels stay with the driver; else the success notice", async () => {
+    await scanOne(null, { deliveryOffered: false });
+    expect(seen.state).toEqual({ notice: "pickedUpKeep" });
+    act(() => root.unmount());
+    root = createRoot(host);
+    await scanOne(null, {});
+    expect(seen.state).toEqual({ notice: "pickedUp" });
+  });
+
+  it("R304 D8 a pickup with cash keeps the fact with the finished pickup, for after AL12", async () => {
+    await scanOne(48_500, { deliveryOffered: false });
+    expect(finish.mock.calls[0]![1]).toMatchObject({ kind: "pickup", deliveryOffered: false });
   });
 });
