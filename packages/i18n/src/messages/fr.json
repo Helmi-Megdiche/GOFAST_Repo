@@ -5449,7 +5449,8 @@
       "wrong": "Code incorrect.",
       "locked": "Trop d'essais. La connexion est bloquée jusqu'à <at></at>.",
       "footer": "Appareil reconnu. Code oublié ? Appelez votre responsable.",
-      "greetingNoName": "Bonjour, saisissez votre code"
+      "greetingNoName": "Bonjour, saisissez votre code",
+      "alreadyRegistered": "Ce téléphone est déjà enregistré. Saisissez le code PIN choisi à l'enregistrement."
     },
     "unknownDevice": {
       "title": "Cet appareil n'est pas reconnu.",
@@ -5477,7 +5478,7 @@
         "help": "Pas de SMS ? Votre responsable doit d'abord enregistrer ce numéro.",
         "incomplete": "Saisissez les {length} chiffres.",
         "sent": "Nouveau code demandé.",
-        "already": "Un code a déjà été demandé. Si vous l'avez reçu, saisissez-le. Nouveau code possible à <at></at>.",
+        "already": "Un nouveau code sera possible à <at></at>. Si vous en avez déjà reçu un, saisissez-le.",
         "wrong": "Code incorrect. {count, plural, one {Il reste # essai.} other {Il reste # essais.}}",
         "expired": "Ce code a expiré. Demandez-en un nouveau.",
         "noCode": "Aucun code en cours pour ce numéro. Demandez-en un nouveau.",

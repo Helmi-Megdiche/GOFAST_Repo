@@ -3668,7 +3668,7 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.dev.title` | أداة التطوير | Outil de développement | [ ] |
 | `driverApp.dev.toSignIn` | الانتقال إلى تسجيل الدخول | Aller à la connexion | [ ] |
 | `driverApp.firstLaunch.back` | رجوع | Retour | [ ] |
-| `driverApp.firstLaunch.code.already` | سبق طلب رمز. إذا وصلك، أدخله. يمكن طلب رمز جديد عند <at></at>. | Un code a déjà été demandé. Si vous l'avez reçu, saisissez-le. Nouveau code possible à <at></at>. | [ ] |
+| `driverApp.firstLaunch.code.already` | يمكن طلب رمز جديد عند <at></at>. إذا وصلك رمز من قبل، فأدخله. | Un nouveau code sera possible à <at></at>. Si vous en avez déjà reçu un, saisissez-le. | [ ] |
 | `driverApp.firstLaunch.code.busy` | لم يكتمل التسجيل. اطلب رمزًا جديدًا. | L'enregistrement n'a pas abouti. Demandez un nouveau code. | [ ] |
 | `driverApp.firstLaunch.code.changeNumber` | تغيير الرقم | Changer de numéro | [ ] |
 | `driverApp.firstLaunch.code.expired` | انتهت صلاحية هذا الرمز. اطلب رمزًا جديدًا. | Ce code a expiré. Demandez-en un nouveau. | [ ] |
@@ -3888,6 +3888,7 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.scan.title` | المسح | Scanner | [ ] |
 | `driverApp.scan.todo` | بانتظار المسح | À scanner | [ ] |
 | `driverApp.scan.unknown` | هذا الرمز ليس طرداً من هذه المهمة. | Ce code n'est pas un colis de cette mission. | [ ] |
+| `driverApp.signIn.alreadyRegistered` | هذا الهاتف مسجّل من قبل. أدخل رمز PIN الذي تم اختياره عند التسجيل. | Ce téléphone est déjà enregistré. Saisissez le code PIN choisi à l'enregistrement. | [ ] |
 | `driverApp.signIn.erase` | مسح | Effacer | [ ] |
 | `driverApp.signIn.footer` | تم التعرّف على الجهاز. نسيت الرمز؟ اتصل بمسؤولك. | Appareil reconnu. Code oublié ? Appelez votre responsable. | [ ] |
 | `driverApp.signIn.greeting` | مرحبًا {name}، أدخل رمزك | Bonjour {name}, saisissez votre code | [ ] |

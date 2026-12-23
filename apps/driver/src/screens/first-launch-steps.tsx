@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "react-router";
 import { useLocale, useTranslations } from "use-intl";
 import { Alert, Button, CodeInput, Field, Icon, Input, Ltr } from "@fastgo/ui";
@@ -163,6 +163,7 @@ export function CodeStep({
   const t = useTranslations("driverApp");
   const locale = useLocale();
   const input = useRef<HTMLInputElement>(null);
+  const errorId = useId();
   const seconds = useSecondsUntil(resendAt);
   const locked = lockedUntil !== null;
   const length = String(CODE_LENGTH);
@@ -189,6 +190,7 @@ export function CodeStep({
           type="button"
           aria-label={t("firstLaunch.code.changeNumber")}
           className={`${BACK} text-ink`}
+          disabled={busy}
           onClick={onChangeNumber}
         >
           <Icon name="al" />
@@ -219,8 +221,13 @@ export function CodeStep({
         onValueChange={onChange}
         aria-label={t("firstLaunch.code.label", { length })}
         invalid={message !== null}
+        aria-describedby={message === null ? undefined : errorId}
       />
-      {message === null ? null : <Alert tone="error">{message}</Alert>}
+      {message === null ? null : (
+        <div id={errorId}>
+          <Alert tone="error">{message}</Alert>
+        </div>
+      )}
       {locked ? null : seconds > 0 ? (
         <p className="text-center text-sm text-muted">
           {t("firstLaunch.code.resendIn", { seconds: String(seconds) })}

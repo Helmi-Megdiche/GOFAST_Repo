@@ -12,12 +12,18 @@ import { DarkFrame } from "./dark-frame";
 
 type Problem = { kind: "wrong" } | { kind: "error" } | null;
 
+/** Router state of a visit to AL01 (nothing secret in it): the first launch found this phone already enrolled. */
+export type SignInState = { notice: "alreadyRegistered" };
+
 /** AL01 (LIV-01): greeting, PIN boxes, numeric keypad. Known device only; an unknown device gets its own message. */
 export function SignInScreen() {
   const t = useTranslations("driverApp");
   const locale = useLocale();
   const navigate = useNavigate();
-  const { search } = useLocation();
+  const { search, state } = useLocation();
+  const [notice, setNotice] = useState(
+    () => (state as SignInState | null)?.notice === "alreadyRegistered",
+  );
   useSessionChanges();
 
   const [device, setDevice] = useState<DeviceStatus | null>(null);
@@ -95,7 +101,10 @@ export function SignInScreen() {
 
   const entry = usePinEntry({
     blocked: () => busyRef.current || lockedRef.current,
-    onPress: () => setProblem(null),
+    onPress: () => {
+      setProblem(null);
+      setNotice(false);
+    },
     onComplete: (value, reset) => void submit(value, reset),
   });
 
@@ -155,6 +164,8 @@ export function SignInScreen() {
           <Alert tone="error">{t("signIn.wrong")}</Alert>
         ) : problem?.kind === "error" ? (
           <Alert tone="error">{t("genericError")}</Alert>
+        ) : notice ? (
+          <Alert>{t("signIn.alreadyRegistered")}</Alert>
         ) : null}
       </PinPad>
       <p className="text-center text-xs text-on-inverse-muted">{t("signIn.footer")}</p>

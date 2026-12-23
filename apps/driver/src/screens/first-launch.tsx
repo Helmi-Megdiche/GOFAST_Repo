@@ -17,6 +17,7 @@ import {
   type PinFailure,
   type PinMessage,
 } from "./first-launch-steps";
+import type { SignInState } from "./sign-in";
 
 type Step = "phone" | "code" | "choose" | "confirm";
 type Gate = "loading" | "failed" | "open";
@@ -54,8 +55,12 @@ export function FirstLaunchScreen() {
   const chosenRef = useRef<string | null>(null);
   /** The PIN typed twice: a corrected code is sent with it straight away. */
   const confirmedRef = useRef<string | null>(null);
-  /** An `unavailable` answer may hide an enrolment that happened: the next try asks first. */
-  const unsureRef = useRef(false);
+  /**
+   * What the last request with an `unavailable` answer carried: that enrolment may have happened, so the next step asks first. Only a
+   * definitive answer of `registerPhone` clears it (and leaving), never a change of number or PIN. `mixed`: two unsure requests carried
+   * different things, so nobody knows which one enrolled the phone.
+   */
+  const unsureRef = useRef<{ phone: string; pin: string } | "mixed" | null>(null);
   const busyRef = useRef(false);
   const aliveRef = useRef(true);
 
@@ -72,6 +77,7 @@ export function FirstLaunchScreen() {
       aliveRef.current = false;
       chosenRef.current = null;
       confirmedRef.current = null;
+      unsureRef.current = null;
     };
   }, []);
 
@@ -139,6 +145,27 @@ export function FirstLaunchScreen() {
     return false;
   }
 
+  /** Is this phone enrolled? `lost`: no answer, or an empty first name (a rate limited lookup, which says nothing about the phone). */
+  async function lookUp(): Promise<"enrolled" | "unknown" | "lost"> {
+    const status = await driverAuthPort()
+      .deviceStatus()
+      .catch(() => null);
+    if (status === null) return "lost";
+    if (!status.known) return "unknown";
+    return status.driver.firstName === "" ? "lost" : "enrolled";
+  }
+
+  /** Before a send, or the skip of one: false when an unsure registration stops it (enrolled, or no way to know). */
+  async function mayGoOn(onLost: () => void): Promise<boolean> {
+    if (unsureRef.current === null) return true;
+    const found = await lookUp();
+    if (!aliveRef.current) return false;
+    if (found === "unknown") return true;
+    if (found === "enrolled") leaveEnrolled();
+    else onLost();
+    return false;
+  }
+
   function sendFirstCode() {
     const number = normalizePhone(phoneText);
     if (number === null) {
@@ -146,15 +173,22 @@ export function FirstLaunchScreen() {
       return;
     }
     setPhoneError(null);
-    if (number === phone && serverClock.nowMs() < resendAt) {
+    // The same number again before the delay ends: nothing new is sent.
+    const skip = number === phone && serverClock.nowMs() < resendAt;
+    if (skip && unsureRef.current === null) {
       setStep("code");
       return;
     }
     void once(async () => {
+      if (!(await mayGoOn(() => setPhoneError("unavailable")))) return;
+      if (skip) {
+        setStep("code");
+        return;
+      }
       const result = await askCode(number);
       if (!aliveRef.current) return;
-      if (number !== phone) setLockedUntil(null);
       if (codeAsked(result, false)) {
+        if (number !== phone) setLockedUntil(null);
         setPhone(number);
         setCode("");
         setCodeError(null);
@@ -168,6 +202,7 @@ export function FirstLaunchScreen() {
   function resend() {
     if (lockedUntil !== null) return;
     void once(async () => {
+      if (!(await mayGoOn(() => setCodeError({ kind: "unavailable" })))) return;
       const result = await askCode(phone);
       if (!aliveRef.current) return;
       if (codeAsked(result, true)) {
@@ -190,11 +225,15 @@ export function FirstLaunchScreen() {
   }
 
   /** Ends the flow: forgets everything typed and leaves. */
-  function leave(to: "connexion" | "missions") {
+  function leave(to: "connexion" | "missions", state?: SignInState) {
     forgetPin();
+    unsureRef.current = null;
     setCode("");
-    navigate(`/${locale}/${to}`, { replace: true });
+    navigate(`/${locale}/${to}`, { replace: true, state });
   }
+
+  /** To AL01 with its notice: this phone is enrolled, but not surely with what is typed here, so nothing signs in by itself. */
+  const leaveEnrolled = () => leave("connexion", { notice: "alreadyRegistered" });
 
   async function signInAndLeave(pin: string) {
     const result = await driverAuthPort()
@@ -234,18 +273,18 @@ export function FirstLaunchScreen() {
   async function enrol(pin: string) {
     setFailure(null);
     setCodeError(null);
-    if (unsureRef.current) {
-      const status = await driverAuthPort()
-        .deviceStatus()
-        .catch(() => null);
+    const sent = unsureRef.current;
+    if (sent !== null) {
+      const found = await lookUp();
       if (!aliveRef.current) return;
-      // An empty first name is a lookup that was rate limited: it says nothing about this phone.
-      if (status === null || (status.known && status.driver.firstName === "")) {
+      if (found === "lost") {
         fail("unavailable");
         return;
       }
-      if (status.known) {
-        await signInAndLeave(pin);
+      if (found === "enrolled") {
+        // Signed in only when this is what the unsure request carried.
+        if (sent !== "mixed" && sent.phone === phone && sent.pin === pin) await signInAndLeave(pin);
+        else leaveEnrolled();
         return;
       }
     }
@@ -253,7 +292,11 @@ export function FirstLaunchScreen() {
       .registerPhone({ phone, code, pin })
       .catch(() => ({ ok: false, reason: "unavailable" }) as const);
     if (!aliveRef.current) return;
-    unsureRef.current = !result.ok && result.reason === "unavailable";
+    if (result.ok || result.reason !== "unavailable") unsureRef.current = null;
+    else if (sent === null) unsureRef.current = { phone, pin };
+    else if (sent === "mixed" || sent.phone !== phone || sent.pin !== pin) {
+      unsureRef.current = "mixed";
+    }
     if (result.ok) {
       await signInAndLeave(pin);
       return;
@@ -273,7 +316,7 @@ export function FirstLaunchScreen() {
         break;
       case "deviceTaken":
         // Never signed in automatically: the phone may be another driver's.
-        leave("connexion");
+        leaveEnrolled();
         break;
       case "badPin":
         forgetPin();

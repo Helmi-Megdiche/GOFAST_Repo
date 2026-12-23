@@ -195,7 +195,7 @@ describe("LIV-01 first launch screen", () => {
   it("LIV-01 deviceTaken goes to sign-in and never signs in", async () => {
     const signIn = vi.spyOn(driverAuthPort(), "signIn");
     await answer({ ok: false, reason: "deviceTaken" });
-    expect(where).toBe("/fr/connexion");
+    expect(where).toBe(AT_SIGN_IN);
     expect(signIn).not.toHaveBeenCalled();
   });
 
@@ -235,7 +235,7 @@ describe("LIV-01 first launch screen", () => {
     });
     await toCode();
     expect(heading()).toBe(f.code.title);
-    expect(host.textContent).toContain("Un code a déjà été demandé");
+    expect(host.textContent).toContain("Un nouveau code sera possible");
   });
 
   it("LIV-01 the same number before resendAt is not sent again; a resend clears the code", async () => {
@@ -288,5 +288,278 @@ describe("LIV-01 first launch screen", () => {
     lookup.mockResolvedValueOnce({ known: true, driver: { firstName: "X" }, lockedUntil: null });
     await click(t.retry);
     expect(where).toBe("/fr/connexion");
+  });
+
+  const known = (firstName = "Walid") =>
+    ({ known: true, driver: { firstName }, lockedUntil: null }) as const;
+  const lookupSays = (
+    status: Awaited<ReturnType<ReturnType<typeof driverAuthPort>["deviceStatus"]>>,
+  ) => vi.spyOn(driverAuthPort(), "deviceStatus").mockResolvedValue(status);
+  const spies = () => ({
+    register: vi.spyOn(driverAuthPort(), "registerPhone"),
+    signIn: vi.spyOn(driverAuthPort(), "signIn"),
+    send: vi.spyOn(driverAuthPort(), "sendRegistrationCode"),
+  });
+  const notice = () => host.textContent?.includes(t.signIn.alreadyRegistered);
+  const AT_SIGN_IN = '/fr/connexion{"notice":"alreadyRegistered"}';
+
+  /** A registration whose answer was lost: the driver is on the confirm step with the retry. */
+  const unsure = async (resendAt?: number) => {
+    const s = spies();
+    if (resendAt !== undefined) s.send.mockResolvedValueOnce({ ok: true, resendAt });
+    await answer({ ok: false, reason: "unavailable" });
+    s.register.mockClear();
+    s.send.mockClear();
+    return s;
+  };
+
+  it("LIV-01 unsure, then another number: never signs in with it", async () => {
+    const s = await unsure();
+    await click(f.back);
+    await click(f.code.changeNumber);
+    await type("22000111");
+    await submit();
+    expect(heading()).toBe(f.code.title);
+    lookupSays(known());
+    await type(WALID.smsCode);
+    await submit();
+    await pin(PIN);
+    await pin(PIN);
+    expect(where).toBe(AT_SIGN_IN);
+    expect(s.signIn).not.toHaveBeenCalled();
+    expect(s.register).not.toHaveBeenCalled();
+  });
+
+  it("LIV-01 unsure, then another PIN: never signs in with it", async () => {
+    const s = await unsure();
+    await click(f.back);
+    await submit();
+    lookupSays(known());
+    await pin("1111");
+    await pin("1111");
+    expect(where).toBe(AT_SIGN_IN);
+    expect(s.signIn).not.toHaveBeenCalled();
+    expect(s.register).not.toHaveBeenCalled();
+  });
+
+  it("LIV-01 two unsure requests with different PINs: neither is tried on an enrolled phone", async () => {
+    const s = await unsure();
+    await click(f.back);
+    await submit();
+    s.register.mockResolvedValueOnce({ ok: false, reason: "unavailable" });
+    await pin("1111");
+    await pin("1111");
+    expect(s.register).toHaveBeenCalledTimes(1);
+    lookupSays(known());
+    await click(t.retry);
+    expect(where).toBe(AT_SIGN_IN);
+    expect(s.signIn).not.toHaveBeenCalled();
+  });
+
+  it("LIV-01 the notice on sign-in is gone at the first key press", async () => {
+    lookupSays({ known: false });
+    vi.spyOn(driverAuthPort(), "registerPhone").mockImplementationOnce(async () => {
+      lookupSays(known());
+      return { ok: false, reason: "deviceTaken" };
+    });
+    await toPin();
+    await pin(PIN);
+    await pin(PIN);
+    expect(where).toBe(AT_SIGN_IN);
+    expect(notice()).toBe(true);
+    await click("1");
+    expect(notice()).toBe(false);
+  });
+
+  it("LIV-01 unsure, resend: an enrolled phone goes to sign-in, nothing is sent", async () => {
+    const s = await unsure(0);
+    await click(f.back);
+    lookupSays(known());
+    await click(f.code.resend);
+    expect(where).toBe(AT_SIGN_IN);
+    expect(s.send).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["the same number, not sent again", WALID.phone.slice(4)],
+    ["another number", "22000111"],
+  ])("LIV-01 unsure, %s: an enrolled phone goes to sign-in", async (_, number) => {
+    const s = await unsure();
+    await click(f.back);
+    await click(f.code.changeNumber);
+    lookupSays(known());
+    await type(number);
+    await submit();
+    expect(where).toBe(AT_SIGN_IN);
+    expect(s.send).not.toHaveBeenCalled();
+  });
+
+  it.each(["lost", "rate limited"])(
+    "LIV-01 unsure, a %s lookup stops a send where the driver is",
+    async (kind) => {
+      const s = await unsure(0);
+      await click(f.back);
+      const lookup = vi.spyOn(driverAuthPort(), "deviceStatus");
+      if (kind === "lost") lookup.mockRejectedValue(new Error("network"));
+      else lookup.mockResolvedValue(known(""));
+      await click(f.code.resend);
+      expect(heading()).toBe(f.code.title);
+      expect(alertText()).toContain(t.genericError);
+      await click(f.code.changeNumber);
+      await type("22000111");
+      await submit();
+      expect(heading()).toBe(f.phone.title);
+      expect(alertText()).toContain(t.genericError);
+      expect(s.send).not.toHaveBeenCalled();
+    },
+  );
+
+  it("LIV-01 unsure, an unknown phone: the code is sent", async () => {
+    const s = await unsure(0);
+    await click(f.back);
+    await click(f.code.resend);
+    expect(s.send).toHaveBeenCalledTimes(1);
+  });
+
+  it("LIV-01 a definitive answer ends the doubt: no lookup before the next send", async () => {
+    const s = await unsure(0);
+    s.register.mockResolvedValueOnce({ ok: false, reason: "expired" });
+    await click(t.retry);
+    const lookup = vi.spyOn(driverAuthPort(), "deviceStatus");
+    await click(f.code.resend);
+    expect(s.send).toHaveBeenCalledTimes(1);
+    expect(lookup).not.toHaveBeenCalled();
+  });
+
+  it("LIV-01 a lookup with no first name is not an enrolment", async () => {
+    const s = await unsure();
+    lookupSays(known(""));
+    await click(t.retry);
+    expect(heading()).toBe(f.pin.confirm);
+    expect(alertText()).toContain(t.genericError);
+    expect(s.signIn).not.toHaveBeenCalled();
+    expect(s.register).not.toHaveBeenCalled();
+  });
+
+  it("LIV-01 leaving the phone step ignores the late answer of the lookup", async () => {
+    const s = await unsure();
+    await click(f.back);
+    await click(f.code.changeNumber);
+    let late!: (status: ReturnType<typeof known>) => void;
+    vi.spyOn(driverAuthPort(), "deviceStatus").mockReturnValueOnce(
+      new Promise((resolve) => (late = resolve)),
+    );
+    await submit();
+    await act(async () => host.querySelector<HTMLAnchorElement>("a[aria-label]")!.click());
+    await act(async () => late(known()));
+    await settle();
+    expect(where).toBe("/fr/connexion");
+    expect(s.send).not.toHaveBeenCalled();
+  });
+
+  it("LIV-01 the code step cannot be left while a request runs", async () => {
+    const send = vi.spyOn(driverAuthPort(), "sendRegistrationCode");
+    send.mockResolvedValueOnce({ ok: true, resendAt: 0 });
+    await toCode();
+    send.mockReturnValueOnce(new Promise(() => {}));
+    await click(f.code.resend);
+    expect(button(f.code.changeNumber).disabled).toBe(true);
+  });
+
+  it("LIV-01 the code error is linked to the field", async () => {
+    await toCode();
+    expect(input().getAttribute("aria-describedby")).toBeNull();
+    await submit();
+    const id = input().getAttribute("aria-describedby")!;
+    expect(document.getElementById(id)?.textContent).toContain("Saisissez les 6 chiffres");
+  });
+
+  const locked = async () => {
+    const register = vi.spyOn(driverAuthPort(), "registerPhone");
+    await answer({ ok: false, reason: "locked", retryAt: Date.now() + 3_600_000 });
+    register.mockClear();
+    return register;
+  };
+
+  it("LIV-01 the lock ends by itself", async () => {
+    vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"], shouldAdvanceTime: true });
+    vi.setSystemTime(T0);
+    await locked();
+    await act(async () => void (await vi.advanceTimersByTimeAsync(3_600_000)));
+    expect(alertText()).toBe("");
+    expect(button(f.code.submit).disabled).toBe(false);
+  });
+
+  it("LIV-01 Enter in a locked form sends nothing", async () => {
+    const register = await locked();
+    await type(WALID.smsCode);
+    await submit();
+    expect(heading()).toBe(f.code.title);
+    expect(register).not.toHaveBeenCalled();
+  });
+
+  it("LIV-01 the lock of one number does not hold for another", async () => {
+    await locked();
+    await click(f.code.changeNumber);
+    await type("22000111");
+    await submit();
+    expect(button(f.code.submit).disabled).toBe(false);
+    expect(alertText()).toBe("");
+  });
+
+  it("LIV-01 changing the number forgets the PIN", async () => {
+    const register = vi.spyOn(driverAuthPort(), "registerPhone");
+    await toPin(BAD_CODE);
+    await pin(PIN);
+    await pin(PIN);
+    register.mockClear();
+    await click(f.code.changeNumber);
+    await submit();
+    await type(WALID.smsCode);
+    await submit();
+    expect(heading()).toBe(f.pin.choose);
+    expect(register).not.toHaveBeenCalled();
+  });
+
+  it("LIV-01 a refused PIN starts the PIN again", async () => {
+    await answer({ ok: false, reason: "badPin" });
+    expect(heading()).toBe(f.pin.choose);
+    expect(alertText()).toContain(t.genericError);
+  });
+
+  it("LIV-01 a refused number goes back to the phone step", async () => {
+    await answer({ ok: false, reason: "badPhone" });
+    expect(heading()).toBe(f.phone.title);
+    expect(alertText()).toContain(f.phone.invalid);
+  });
+
+  it("LIV-01 a phone that cannot keep its registration says so", async () => {
+    await answer({ ok: false, reason: "storage" });
+    expect(alertText()).toContain(f.storage);
+  });
+
+  it.each([
+    ["storage", f.storage],
+    ["unavailable", t.genericError],
+    ["badPhone", f.phone.invalid],
+  ] as const)("LIV-01 a send that fails with %s says so", async (reason, message) => {
+    vi.spyOn(driverAuthPort(), "sendRegistrationCode").mockResolvedValueOnce({ ok: false, reason });
+    await toCode();
+    expect(heading()).toBe(f.phone.title);
+    expect(alertText()).toContain(message);
+  });
+
+  it.each([
+    ["storage", f.code.title, f.storage],
+    ["unavailable", f.code.title, t.genericError],
+    ["badPhone", f.phone.title, f.phone.invalid],
+  ] as const)("LIV-01 a resend that fails with %s says so", async (reason, title, message) => {
+    const send = vi.spyOn(driverAuthPort(), "sendRegistrationCode");
+    send.mockResolvedValueOnce({ ok: true, resendAt: 0 });
+    await toCode();
+    send.mockResolvedValueOnce({ ok: false, reason });
+    await click(f.code.resend);
+    expect(heading()).toBe(title);
+    expect(alertText()).toContain(message);
   });
 });

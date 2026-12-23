@@ -5449,7 +5449,8 @@
       "wrong": "Wrong code.",
       "locked": "Too many attempts. Sign-in is locked until <at></at>.",
       "footer": "Device recognised. Forgot your code? Call your manager.",
-      "greetingNoName": "Hello, enter your code"
+      "greetingNoName": "Hello, enter your code",
+      "alreadyRegistered": "This phone is already registered. Enter the PIN chosen at registration."
     },
     "unknownDevice": {
       "title": "This device is not recognised.",
@@ -5477,7 +5478,7 @@
         "help": "No text? Your manager must register this number first.",
         "incomplete": "Enter all {length} digits.",
         "sent": "New code requested.",
-        "already": "A code was already requested. If you have it, enter it. A new one is possible at <at></at>.",
+        "already": "A new code is possible at <at></at>. If you already received one, enter it.",
         "wrong": "Wrong code. {count, plural, one {# try left.} other {# tries left.}}",
         "expired": "This code has expired. Ask for a new one.",
         "noCode": "No active code for this number. Ask for a new one.",
