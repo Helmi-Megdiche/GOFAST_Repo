@@ -7,7 +7,10 @@ import { wireName } from "./file-name";
 
 export type ClaimFile = components["schemas"]["TicketAttachment"];
 
-/** The antivirus scan runs inside the request, for an upload and for the first opening of a contact file (as the web contact form). */
+/**
+ * The antivirus scan runs inside the request, for an upload and for the first opening of a contact file (as the web contact form). The other
+ * downloads (a driver's paper, the accountant's CSV) use it too: the limit covers the whole file, and a big one takes long on a slow line.
+ */
 export const FILE_TIMEOUT_MS = 60_000;
 
 export const createFileClient = (options: Parameters<typeof createApiClient>[0] = {}) =>

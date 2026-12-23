@@ -40,7 +40,7 @@ Customers order a delivery on the website (or the installable web app on iPhone 
 - **RTL**: use logical CSS only (`ms-*`, `me-*`, `ps-*`, `pe-*`, `start-*`, `end-*`, `text-start`). Never `ml-*`, `mr-*`, `left-*`, `right-*`, `text-left` for layout. Numbers, amounts, phone numbers and tracking codes stay LTR inside Arabic text (`dir="ltr"` on that element).
 - **Design tokens**: colors, fonts, radii and spacing come from `packages/ui`. No hex values in app code.
 - **Dark mode** exists in the mockups but is L2: build with tokens so it can be switched on later, do not ship the toggle in L1.
-- **Accessibility**: labels on every input, visible focus, contrast AA, keyboard reachable. axe-core must pass on every page.
+- **Accessibility**: labels on every input, visible focus, contrast AA, keyboard reachable. axe-core must pass on every page. Never pass a colour class (`bg-*`, `text-*`) to a component that sets its own background, such as `Card`: its own class can win and hide the text (#504). Use its `tone`. The check is `packages/config/e2e/axe.ts`, one copy for the three apps: never call `AxeBuilder` directly, it skips Arabic text.
 - **Mobile first**: every web page works at 360 px wide with no horizontal scroll.
 - **Secrets**: never in code, never in commits, never pasted into a prompt. Use `.env.local` (git-ignored) and `.env.example` with fake values.
 - **Personal data**: test data uses fake names and Tunisian-format fake phones. Never real customer data in fixtures, screenshots or prompts.

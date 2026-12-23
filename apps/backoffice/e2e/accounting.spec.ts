@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { LOCALES, VIEWPORTS, apiError, checkPage, fakeApi, me } from "./helpers";
+import { LOCALES, VIEWPORTS, apiError, checkPage, fakeApi, me, stallBody } from "./helpers";
 
 // INV9 FIN-09 DR02 DR26 (A24 Comptabilité), against a faked /v1: the accountant export of INV6.
 
@@ -101,6 +101,24 @@ test("FIN-09 DR26: 367 days is refused on the Au field with no call, 366 days is
   await expect(to).not.toHaveAttribute("aria-invalid", "true");
   await Promise.all([page.waitForEvent("download"), button(page, "Factures").click()]);
   expect(asked).toEqual([{ kind: "invoices", from: "2026-01-01", to: "2027-01-01" }]);
+});
+
+test("FIN-09: an export that stalls has a minute, then the screen says it failed and can be asked again", async ({
+  page,
+}) => {
+  await signIn(page, "accountant");
+  await stallBody(page, PATH);
+  await page.clock.install();
+  await page.goto("/fr/comptabilite");
+  const invoices = page.getByRole("button", { name: "Factures", exact: true });
+  await invoices.click();
+  await expect(invoices).toHaveAttribute("aria-busy", "true");
+  // A big file on a slow line: the 10 s of the other calls must not cut it.
+  await page.clock.runFor(59_000);
+  await expect(invoices).toHaveAttribute("aria-busy", "true");
+  await page.clock.runFor(2_000);
+  await expect(page.locator("main").getByRole("alert")).toBeVisible();
+  await expect(invoices).toHaveAttribute("aria-busy", "false");
 });
 
 test("FIN-09 DR26: a 400 tooLong of the API is shown on the Au field", async ({ page }) => {

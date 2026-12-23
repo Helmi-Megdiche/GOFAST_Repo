@@ -1,7 +1,7 @@
 import { mkdirSync } from "node:fs";
 import path from "node:path";
-import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+import { axe } from "./helpers";
 
 // Screenshots for visual comparison with docs/ui/screenshots. test-results/ is git-ignored.
 const SHOTS = path.join(process.cwd(), "test-results", "shots");
@@ -44,15 +44,7 @@ for (const locale of LOCALES) {
         fullPage: true,
       });
 
-      const results = await new AxeBuilder({ page })
-        .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
-        .analyze();
-      const summary = results.violations.map((violation) => ({
-        id: violation.id,
-        impact: violation.impact,
-        nodes: violation.nodes.map((node) => node.target.join(" ")).slice(0, 5),
-      }));
-      expect(summary, "axe violations").toEqual([]);
+      expect(await axe(page), "axe violations").toEqual([]);
     });
   }
 }
@@ -118,10 +110,7 @@ test("Dialog: opens on the safe button, Escape closes it, focus returns to the o
   await expect(dialog).toBeHidden();
   await expect(status).toHaveText("État : fermé");
 
-  const results = await new AxeBuilder({ page })
-    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
-    .analyze();
-  expect(results.violations.map((v) => v.id)).toEqual([]);
+  expect(await axe(page)).toEqual([]);
 });
 
 test("Dialog is clean with axe while open, in Arabic too", async ({ page }) => {
@@ -132,13 +121,7 @@ test("Dialog is clean with axe while open, in Arabic too", async ({ page }) => {
     await page.goto(`/${locale}/dev/ui`);
     await page.getByRole("button", { name: opener }).click();
     await expect(page.getByRole("dialog")).toBeVisible();
-    const results = await new AxeBuilder({ page })
-      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
-      .analyze();
-    expect(
-      results.violations.map((v) => v.id),
-      locale,
-    ).toEqual([]);
+    expect(await axe(page), locale).toEqual([]);
   }
 });
 

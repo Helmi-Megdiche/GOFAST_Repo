@@ -1,11 +1,13 @@
 import { mkdirSync, readFileSync } from "node:fs";
 import path from "node:path";
-import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page } from "@playwright/test";
+import { axe } from "@fastgo/config/e2e/axe";
 import { DRIVER_PIN_LENGTH } from "@fastgo/domain";
 import type { Locale } from "@fastgo/i18n/locales";
 import type frMessages from "../../../packages/i18n/src/messages/fr.json";
 import { SAMI } from "../src/lib/data/fixtures/drivers";
+
+export { axe };
 
 export const SHOTS = path.join(process.cwd(), "test-results", "shots");
 
@@ -56,17 +58,6 @@ export function fill(message: string, params: Record<string, string>): string {
 
 export const noOverflow = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-
-export async function axe(page: Page) {
-  const results = await new AxeBuilder({ page })
-    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
-    .analyze();
-  return results.violations.map((violation) => ({
-    id: violation.id,
-    impact: violation.impact,
-    nodes: violation.nodes.map((node) => node.target.join(" ")).slice(0, 5),
-  }));
-}
 
 export async function shot(page: Page, name: string) {
   mkdirSync(SHOTS, { recursive: true });

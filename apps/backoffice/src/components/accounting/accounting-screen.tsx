@@ -13,6 +13,7 @@ import {
   type ExportKind,
   type PeriodProblem,
 } from "@/lib/accounting";
+import { createFileClient } from "@/lib/claim-files";
 import { saveFile } from "../save-file";
 import { todayTunis } from "@/lib/dates";
 import { useSession } from "../session";
@@ -36,7 +37,8 @@ export function AccountingScreen() {
 
 function ExportCard() {
   const t = useTranslations("backoffice.accounting.export");
-  const { client, reload: reloadSession } = useSession();
+  const { reload: reloadSession } = useSession();
+  const [client] = useState(() => createFileClient());
   const [period, setPeriod] = useState(() => currentMonthPeriod(todayTunis()));
   const [problem, setProblem] = useState<PeriodProblem | null>(null);
   const [busy, setBusy] = useState<ExportKind | null>(null);

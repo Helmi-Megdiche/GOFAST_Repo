@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { messages } from "@fastgo/i18n";
-import { LOCALES, VIEWPORTS, apiError, checkPage, fakeApi, me } from "./helpers";
+import { LOCALES, VIEWPORTS, apiError, checkPage, fakeApi, me, stallBody } from "./helpers";
 import {
   ID_A,
   ID_B,
@@ -193,6 +193,20 @@ test("DR03 a refused cursor (400) shows the error and Réessayer starts again fr
   await expect(page).toHaveURL(/\/fr\/commandes$/);
   await expect(page.getByRole("link", { name: "FG-R9XT-4MLA" })).toBeVisible();
   expect(api.calls.filter((c) => c.path === "/v1/orders").at(-1)!.search).toBe("");
+});
+
+test("DR03 a list whose answer stalls after its headers shows the error after 10 s", async ({
+  page,
+}) => {
+  await fakeApi(page, { me: me("agent"), orders: firstPage });
+  await stallBody(page, "/v1/orders");
+  await page.clock.install();
+  await page.goto("/fr/commandes");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await page.clock.runFor(11_000);
+  await expect(
+    page.getByRole("alert").filter({ hasText: "Impossible de charger les commandes." }),
+  ).toBeVisible();
 });
 
 test("DR03 next and previous walk the cursors kept in the address", async ({ page }) => {
