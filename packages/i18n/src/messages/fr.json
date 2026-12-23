@@ -4713,7 +4713,10 @@
         "proof_fileErased": "Fichier de preuve effacé",
         "account_email_verified": "E-mail du compte vérifié",
         "account_email_released": "E-mail non vérifié retiré du compte",
-        "cashCeilingApproved": "Dépassement du plafond d'espèces approuvé"
+        "cashCeilingApproved": "Dépassement du plafond d'espèces approuvé",
+        "document_erased": "Document effacé après sa durée de conservation",
+        "document_read": "Document consulté",
+        "document_removed": "Document retiré"
       },
       "entities": {
         "account": "Compte",
@@ -4735,7 +4738,8 @@
         "surcharge": "Majoration",
         "company": "Société",
         "parcel": "Colis",
-        "mission": "Mission"
+        "mission": "Mission",
+        "document": "Document"
       },
       "fields": {
         "name": "Nom",
@@ -4805,7 +4809,12 @@
         "retry_fee_millimes": "Frais d'un nouvel essai de livraison",
         "return_fee_millimes": "Frais de retour à l'expéditeur, par colis",
         "travel_fee_millimes": "Frais de déplacement, collecte impossible",
-        "cash_answer_hours": "Délai de réponse du livreur à un écart de caisse"
+        "cash_answer_hours": "Délai de réponse du livreur à un écart de caisse",
+        "document_order_months": "Conservation des documents de commande, en mois",
+        "document_customer_months": "Conservation des documents de client, en mois",
+        "document_contract_months": "Conservation des contrats déposés, en mois",
+        "document_driver_months": "Conservation des documents de livreur, en mois",
+        "document_vehicle_months": "Conservation des documents de véhicule, en mois"
       },
       "words": {
         "state_open": "Ouverte",

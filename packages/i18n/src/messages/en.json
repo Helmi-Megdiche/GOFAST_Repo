@@ -4713,7 +4713,10 @@
         "proof_fileErased": "Proof file erased",
         "account_email_verified": "Account e-mail verified",
         "account_email_released": "Unverified e-mail removed from the account",
-        "cashCeilingApproved": "Cash ceiling excess approved"
+        "cashCeilingApproved": "Cash ceiling excess approved",
+        "document_erased": "Document erased after its retention period",
+        "document_read": "Document opened",
+        "document_removed": "Document removed"
       },
       "entities": {
         "account": "Account",
@@ -4735,7 +4738,8 @@
         "surcharge": "Surcharge",
         "company": "Company",
         "parcel": "Parcel",
-        "mission": "Mission"
+        "mission": "Mission",
+        "document": "Document"
       },
       "fields": {
         "name": "Name",
@@ -4805,7 +4809,12 @@
         "retry_fee_millimes": "Fee for a new delivery attempt",
         "return_fee_millimes": "Return fee to the sender, per parcel",
         "travel_fee_millimes": "Travel fee, pickup impossible",
-        "cash_answer_hours": "Time the driver has to answer a cash gap"
+        "cash_answer_hours": "Time the driver has to answer a cash gap",
+        "document_order_months": "Retention of order documents, in months",
+        "document_customer_months": "Retention of customer documents, in months",
+        "document_contract_months": "Retention of uploaded contracts, in months",
+        "document_driver_months": "Retention of driver documents, in months",
+        "document_vehicle_months": "Retention of vehicle documents, in months"
       },
       "words": {
         "state_open": "Open",
