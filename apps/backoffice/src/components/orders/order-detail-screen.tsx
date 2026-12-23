@@ -48,11 +48,12 @@ const PROOF_TEXT = {
  */
 export function OrderDetailScreen({ id }: { id: string }) {
   const t = useTranslations("backoffice.orders.detail");
-  // Live (LIVE2): a change of this order or of one of its parcels reads it again, quietly.
+  // Live (LIVE2): a change of this order, of one of its parcels or of one of its missions reads it again, quietly. The missions count: a
+  // driver who arrives at the pickup changes what a cancel costs, and no order or parcel event says so.
   const { answer, reload } = useRead(
     (client) => fetchOrder(client, id),
     id,
-    ["order.status", "parcel.status"],
+    ["order.status", "parcel.status", "mission.status"],
     (_name, data) => sameId(data.order_id, id),
   );
   // What the last action answered. It lives here, not in the order: the order is read again after each action and the notice stays.

@@ -54,10 +54,7 @@ export function EditForm({
     setEdit((previous) => {
       const from = previous?.base ?? profile;
       const next = to(previous?.form ?? formFromProfile(profile));
-      const untouched =
-        !typedInPart &&
-        patchBody(from, next) === null &&
-        JSON.stringify(from) === JSON.stringify(profile);
+      const untouched = !typedInPart && patchBody(from, next) === null;
       return untouched ? null : { base: from, form: next };
     });
   const [errors, setErrors] = useState<Partial<Record<FormField, "invalid" | "incomplete">>>({});

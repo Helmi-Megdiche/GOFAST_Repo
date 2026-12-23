@@ -284,6 +284,35 @@ test("BO-03 DR06 A03 an open cancel dialog stays open over a live re-read, and a
   expect(api.unexpected).toEqual([]);
 });
 
+test("BO-03 DR06 A03 the driver arrives at the pickup: the open cancel dialog offers the fee", async ({
+  page,
+}) => {
+  const live = await fakeLive(page);
+  let current = {
+    ...ORDER_WITH_FEE,
+    cancel_option: { ...ORDER_WITH_FEE.cancel_option, option: "free", fee_millimes: null },
+  } as typeof ORDER_WITH_FEE;
+  await fakeApi(page, { me: me("agent"), order: () => ({ status: 200, body: current }) });
+  await connected(page, live, `/fr/commandes/${ID_A}`);
+  await page.getByRole("button", { name: "Annuler la commande" }).click();
+  const fee = page.getByRole("dialog").getByRole("radio", { name: /Avec frais d'annulation/ });
+  await expect(page.getByRole("dialog").getByRole("radio")).toHaveCount(1);
+
+  // Only a mission event says it: neither the order nor a parcel changes state.
+  current = ORDER_WITH_FEE;
+  live.send(
+    event("mission.status", {
+      mission_id: uid(),
+      order_id: ID_A,
+      kind: "pickup",
+      status: "arrived",
+      from_status: "accepted",
+    }),
+  );
+  await expect(fee).toBeVisible();
+  await expect(fee).not.toBeChecked();
+});
+
 async function driverPage(page: Page, id: string, options: Parameters<typeof driversFake>[0] = {}) {
   const live = await fakeLive(page);
   const fake = driversFake(options);
@@ -345,6 +374,22 @@ test("BO-11 DR19 A13 an untouched form takes a colleague's change", async ({ pag
   await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
   await expect(page.getByText("Aucun changement")).toBeVisible();
   expect(fake.state.patches).toEqual([]);
+});
+
+test("BO-11 DR19 A13 an edit put back leaves nothing typed: the form takes the colleague's change", async ({
+  page,
+}) => {
+  const { live, driver } = await driverPage(page, D_SAMI);
+  const insurance = page.getByLabel("Assurance valable jusqu'au");
+  const vehicle = page.getByRole("combobox", { name: "Véhicule" });
+  const start = await insurance.inputValue();
+  await insurance.fill("2028-01-31");
+  driver().vehicle_kind = "voiture";
+  live.send(position(D_SAMI));
+  await expect(page.getByRole("region", { name: /Véhicule/ }).getByText("Voiture")).toBeVisible();
+  await expect(vehicle).toHaveValue("moto");
+  await insurance.fill(start);
+  await expect(vehicle).toHaveValue("voiture");
 });
 
 test("BO-11 DR19 A13 a date typed in part counts as an edit", async ({ page }) => {
