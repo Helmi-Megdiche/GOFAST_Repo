@@ -11,6 +11,8 @@ import { createRedis, type Redis } from "../auth/redis.ts";
 import { SessionStore } from "../auth/sessions.ts";
 import { authOptions } from "../auth/wiring.ts";
 import { claimsOptions } from "../claims/wiring.ts";
+import { MemoryFileStore } from "../files/file-store.ts";
+import { FakeScanner } from "../files/scan.ts";
 import { Db } from "../db/index.ts";
 import { DbIdempotencyStore } from "../http/idempotency-db.ts";
 import { bundledSpecPath } from "../http/spec.ts";
@@ -44,7 +46,14 @@ beforeAll(async () => {
   db = new Db(testDb.url("fastgo_app"), 6);
   const deps = { db, redis, authSecret: "s".repeat(40), totpKey: Buffer.alloc(32, 7) };
   const auth = authOptions({ nodeEnv: "test", allowedOrigins: [ORIGIN] }, deps);
-  const merged = mergeOptions(auth, claimsOptions({ db, now: () => new Date(clock.now) }));
+  const merged = mergeOptions(
+    auth,
+    claimsOptions({
+      db,
+      now: () => new Date(clock.now),
+      attachments: { files: new MemoryFileStore(), scanner: new FakeScanner() },
+    }),
+  );
   app = await createApp(
     { trustProxy: false },
     {

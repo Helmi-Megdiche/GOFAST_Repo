@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import type { Db, Tx } from "../db/index.ts";
 import { ApiError } from "../http/errors.ts";
 import type { Actor } from "../http/session.ts";
+import { attachmentErrorOf, type TicketAttachment } from "./attachments.service.ts";
 import type { ClaimMessageRow, ClaimRow, ClaimsPort } from "./claims.service.ts";
 
 type Raw = Record<string, unknown>;
@@ -22,7 +23,7 @@ async function definer<T, N>(run: () => Promise<T>, notFound: N): Promise<T | N>
     const code = pgCode(error);
     if (code === "P0002") return notFound;
     if (code === "42501") throw new ApiError("ACCESS_DENIED");
-    throw error;
+    throw attachmentErrorOf(error) ?? error;
   }
 }
 
@@ -35,6 +36,28 @@ const ownOrder = (actor: Actor) =>
   actor.role === "merchant"
     ? sql`o.owner_company_id = ${actor.accountId}::uuid`
     : sql`o.owner_account_id = ${actor.userId}::uuid`;
+
+/** A `uuid[]` literal for the definers: the ids have passed the contract's format. */
+export const uuids = (ids: string[]) => sql`${`{${ids.join(",")}}`}::uuid[]`;
+
+/** The files of the messages the caller reads, by message (`core.claim_attachments`, never of an internal note). */
+async function attachmentsOf(tx: Tx, ref: string): Promise<Map<string, TicketAttachment[]>> {
+  const out = new Map<string, TicketAttachment[]>();
+  const { rows } = await tx.execute(
+    sql`select o_message, o_id, o_name, o_mime, o_size from core.claim_attachments(${ref})`,
+  );
+  for (const r of rows as Raw[]) {
+    const of = out.get(r.o_message as string) ?? [];
+    of.push({
+      id: r.o_id as string,
+      name: r.o_name as string,
+      content_type: r.o_mime as TicketAttachment["content_type"],
+      size_bytes: r.o_size as number,
+    });
+    out.set(r.o_message as string, of);
+  }
+  return out;
+}
 
 const CLAIM_COLUMNS = sql`t.ref, o.tracking_number, t.category, t.status, t.closed_at, t.first_closed_at, t.created_at, t.updated_at`;
 const claimOut = (r: Raw): ClaimRow => ({
@@ -75,7 +98,7 @@ export class ClaimsRepo implements ClaimsPort {
 
   create(
     actor: Actor,
-    v: { orderCode: string; category: string; body: string },
+    v: { orderCode: string; category: string; body: string; files: string[] },
     at: Date,
   ): Promise<{ outcome: "created"; ref: string } | { outcome: "orderNotFound" }> {
     return definer(
@@ -83,7 +106,8 @@ export class ClaimsRepo implements ClaimsPort {
         this.run(actor, async (tx) => {
           const r = (
             await tx.execute(
-              sql`select core.create_claim(${v.orderCode}, ${v.category}, ${v.body}, ${at.toISOString()}::timestamptz) as ref`,
+              sql`select core.create_claim(${v.orderCode}, ${v.category}, ${v.body}, ${at.toISOString()}::timestamptz,
+                                            ${uuids(v.files)}) as ref`,
             )
           ).rows[0] as Raw;
           return { outcome: "created" as const, ref: r.ref as string };
@@ -107,6 +131,7 @@ export class ClaimsRepo implements ClaimsPort {
         )
       ).rows[0] as Raw | undefined;
       if (!r) return null;
+      const attachments = await attachmentsOf(tx, ref);
       // T30: `not is_internal` here as well as in the RLS (S4).
       const messages = (
         await tx.execute(
@@ -120,6 +145,7 @@ export class ClaimsRepo implements ClaimsPort {
           author: x.author_kind as "client" | "staff",
           body: x.body as string,
           createdAt: new Date(x.created_at as string),
+          attachments: attachments.get(x.id as string) ?? [],
         };
       });
       return { row: claimOut(r), messages };
@@ -130,6 +156,7 @@ export class ClaimsRepo implements ClaimsPort {
     actor: Actor,
     ref: string,
     body: string,
+    files: string[],
     at: Date,
   ): Promise<
     | { outcome: "replied"; message: ClaimMessageRow }
@@ -140,10 +167,14 @@ export class ClaimsRepo implements ClaimsPort {
         this.run(actor, async (tx) => {
           const r = (
             await tx.execute(
-              sql`select o_outcome, o_message, o_created_at from core.reply_claim(${ref}, ${body}, ${at.toISOString()}::timestamptz)`,
+              sql`select o_outcome, o_message, o_created_at
+                    from core.reply_claim(${ref}, ${body}, ${at.toISOString()}::timestamptz, ${uuids(files)})`,
             )
           ).rows[0] as Raw;
           if (r.o_outcome !== "replied") return { outcome: r.o_outcome as "resolved" | "archived" };
+          const attachments = files.length
+            ? (await attachmentsOf(tx, ref)).get(r.o_message as string)!
+            : [];
           return {
             outcome: "replied" as const,
             message: {
@@ -151,6 +182,7 @@ export class ClaimsRepo implements ClaimsPort {
               author: "client" as const,
               body,
               createdAt: new Date(r.o_created_at as string),
+              attachments,
             },
           };
         }),

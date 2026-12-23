@@ -124,7 +124,7 @@ beforeAll(async () => {
     ordersOptions({ ...deps, webUrl: WEB, guest: auth.csrf, proofs: { files: proofFiles } }),
     meOptions(deps),
     driverOptions({ ...deps, now: () => new Date(clock.now) }),
-    claimsOptions({ db }),
+    claimsOptions({ db, attachments: { files: proofFiles, scanner: new FakeScanner() } }),
     invoicesOptions({ db }),
     paymentsOptions({ db, proofs: { files: proofFiles, scanner: new FakeScanner() } }),
     refundsOptions({ db }),
@@ -1765,6 +1765,44 @@ const DEFS: Record<string, Def> = {
     },
   },
   listTickets: { success: 200, prepare: async () => ({ method: "GET", url: "/v1/tickets" }) },
+  createTicketAttachment: {
+    success: 201,
+    prepare: async () => {
+      const form = multipartForm({}, [
+        { filename: "photo.png", type: "image/png", bytes: SAMPLES["image/png"] },
+      ]);
+      return {
+        method: "POST",
+        url: "/v1/ticket-attachments",
+        body: form.payload,
+        headers: form.headers,
+        key: randomUUID(),
+        snapshot: async () =>
+          String((await q("select count(*) as n from core.claim_uploads")).rows[0].n),
+      };
+    },
+  },
+  getTicketAttachment: {
+    success: 200,
+    prepare: async (actor) => {
+      const ref = actor.role === "merchant" ? shared.merchantTicket : shared.individualTicket;
+      const key = proofFiles.newKey("claim");
+      await proofFiles.put(key, SAMPLES["image/png"], "image/png");
+      // A message with one file, inserted by the owner.
+      const { rows } = await q(
+        `with f as (
+           insert into core.files (storage_key, mime_type, size_bytes, sha256, scanned_at, file_name)
+           values ($2, 'image/png', $3, $4, now(), 'photo.png') returning id),
+         m as (
+           insert into core.ticket_messages (ticket_id, author_id, body, author_kind)
+           select t.id, t.opened_by, 'Photo.', 'client' from core.tickets t where t.ref = $1 returning id, ticket_id)
+         insert into core.ticket_files (ticket_id, file_id, message_id, position)
+         select m.ticket_id, f.id, m.id, 1 from m, f returning file_id`,
+        [ref, key, SAMPLES["image/png"].length, "a".repeat(64)],
+      );
+      return { method: "GET", url: `/v1/tickets/${ref}/attachments/${rows[0].file_id}` };
+    },
+  },
   getTicket: {
     success: 200,
     prepare: async (actor) => ({

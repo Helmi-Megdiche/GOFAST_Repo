@@ -166,7 +166,10 @@ beforeAll(async () => {
     // SUI-05: the proofs of delivery, with a memory store.
     ordersOptions({ ...deps, proofs: { files: new MemoryFileStore() } }),
     meOptions(deps),
-    claimsOptions(deps),
+    claimsOptions({
+      ...deps,
+      attachments: { files: new MemoryFileStore(), scanner: new FakeScanner() },
+    }),
     // GH-27: a generated captcha answer never passes, so no run reaches the store; a memory store stands in for S3 here (the real one
     // is tested in contact.int.test.ts).
     contactOptions({ ...deps, altchaHmacKey: "h".repeat(40), files: new MemoryFileStore() }),
@@ -618,6 +621,19 @@ describe("Schemathesis against the contract", () => {
     await schemathesis(
       ["getCaptchaChallenge", "createContactRequest"],
       ["unsupported_method", "positive_data_acceptance"],
+    );
+  });
+
+  // GH-413: the claim files, signed in as the customer. A generated file is almost never one of the four types (400 `badType`) and a
+  // made-up id is 404.
+  it("finds no difference on the claim attachments, signed in", async () => {
+    // An upload counts in the same per-IP gate as the contact form, whose run above has used it up: start from an empty count.
+    const gate = await redis.keys("rl:multipart-ip:*");
+    if (gate.length) await redis.del(...gate);
+    await schemathesis(
+      ["createTicketAttachment", "getTicketAttachment"],
+      ["unsupported_method", "positive_data_acceptance", "negative_data_rejection"],
+      [`Cookie: session=${sessionCookie}`, `Origin: ${ORIGIN}`],
     );
   });
 

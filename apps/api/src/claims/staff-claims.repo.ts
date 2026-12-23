@@ -5,6 +5,8 @@ import { pgCode, pgHint } from "../db/retry.ts";
 import { ApiError } from "../http/errors.ts";
 import type { Actor } from "../http/session.ts";
 import { definerErrorOf } from "../orders/orders.repo.ts";
+import { attachmentErrorOf, type TicketAttachment } from "./attachments.service.ts";
+import { uuids } from "./claims.repo.ts";
 import type {
   QueueRow,
   StaffClaimsPort,
@@ -29,7 +31,7 @@ export const staffClaimErrorOf = (error: unknown): ApiError | undefined => {
   const hint = pgHint(error);
   const refusal = pgCode(error) === "55000" && hint ? REFUSALS[hint] : undefined;
   if (refusal) return new ApiError(refusal[0], [{ name: refusal[1], reason: hint! }]);
-  return definerErrorOf(error);
+  return attachmentErrorOf(error) ?? definerErrorOf(error);
 };
 
 /** BO-12: every read and write is a definer of 0088, which checks the STORED role of the caller (RV-19). */
@@ -70,11 +72,16 @@ export class StaffClaimsRepo implements StaffClaimsPort {
     return this.out<TicketAssignee[]>(actor, sql`select core.claim_assignees() as out`);
   }
 
-  async create(actor: Actor, v: { orderCode: string; category: string; body: string }, at: Date) {
+  async create(
+    actor: Actor,
+    v: { orderCode: string; category: string; body: string; files: string[] },
+    at: Date,
+  ) {
     try {
       const ref = await this.out<string>(
         actor,
-        sql`select core.create_claim_staff(${v.orderCode}, ${v.category}, ${v.body}, ${at.toISOString()}::timestamptz) as out`,
+        sql`select core.create_claim_staff(${v.orderCode}, ${v.category}, ${v.body}, ${at.toISOString()}::timestamptz,
+                                           ${uuids(v.files)}) as out`,
       );
       return { outcome: "created" as const, ref };
     } catch (error) {
@@ -87,21 +94,40 @@ export class StaffClaimsRepo implements StaffClaimsPort {
   async reply(
     actor: Actor,
     ref: string,
-    v: { body: string; internal: boolean; awaitsClient: boolean },
+    v: { body: string; internal: boolean; awaitsClient: boolean; files: string[] },
     at: Date,
   ) {
-    const r = await this.row(
-      actor,
-      sql`select o_outcome, o_message, o_created_at
-            from core.reply_claim_staff(${ref}, ${v.body}, ${v.internal}, ${v.awaitsClient}, ${at.toISOString()}::timestamptz)`,
-    );
-    if (r.o_outcome !== "replied")
-      return { outcome: r.o_outcome as "resolved" | "archived" | "noClientChannel" };
-    return {
-      outcome: "replied" as const,
-      id: r.o_message as string,
-      createdAt: new Date(r.o_created_at as string),
-    };
+    try {
+      return await this.db.withActor(actor, async (tx) => {
+        const r = (
+          await tx.execute(
+            sql`select o_outcome, o_message, o_created_at
+                  from core.reply_claim_staff(${ref}, ${v.body}, ${v.internal}, ${v.awaitsClient},
+                                              ${at.toISOString()}::timestamptz, ${uuids(v.files)})`,
+          )
+        ).rows[0] as Record<string, unknown>;
+        if (r.o_outcome !== "replied")
+          return { outcome: r.o_outcome as "resolved" | "archived" | "noClientChannel" };
+        // The names and sizes as the claim's view gives them, in the same transaction.
+        let attachments: TicketAttachment[] = [];
+        if (v.files.length) {
+          const view = (
+            await tx.execute(
+              sql`select core.claim_staff_view(${ref}, ${at.toISOString()}::timestamptz) as out`,
+            )
+          ).rows[0] as { out: StaffViewRow };
+          attachments = view.out.messages.find((m) => m.id === r.o_message)!.attachments;
+        }
+        return {
+          outcome: "replied" as const,
+          id: r.o_message as string,
+          createdAt: new Date(r.o_created_at as string),
+          attachments,
+        };
+      });
+    } catch (error) {
+      throw staffClaimErrorOf(error) ?? error;
+    }
   }
 
   update(actor: Actor, ref: string, changes: TicketUpdate, at: Date) {
