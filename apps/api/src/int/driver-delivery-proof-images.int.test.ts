@@ -325,6 +325,27 @@ describe("T17 LIV-07 R401 the photo and signature proofs", () => {
     expect(await parcelStatus(a.parcels[2]!)).toBe("in_transit");
   });
 
+  it("T16 R402 GH-485 two photos sent late are both verified when staff acted on the order after them", async () => {
+    const { d, mission, order, parcels } = await ready(2);
+    const arrived = env.clock.now;
+    const at = (min: number) => new Date(arrived + min * 60_000).toISOString();
+    env.clock.now += 30 * 60_000;
+    // the first proof is written in the history at the time of this row, later than the second proof
+    await env.q(
+      `insert into core.status_events (order_id, subject_type, subject_id, to_status, occurred_at)
+        values ($1, 'order', $1, 'in_transit', $2)`,
+      [order, at(20)],
+    );
+    for (const [i, min] of [10, 15].entries()) {
+      const res = await env.proof(
+        d,
+        parcels[i]!,
+        await photoBody(d, mission, { occurred_at: at(min) }),
+      );
+      expect([res.statusCode, res.json().proof_status]).toEqual([200, "verified"]);
+    }
+  });
+
   it("T17 R407 a photo captured after the parcel failed delivery is rejected missionEnded (no state change)", async () => {
     const { d, mission, parcels } = await ready(2);
     const fail = await env.event(d, mission, {

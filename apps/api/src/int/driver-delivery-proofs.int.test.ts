@@ -642,13 +642,30 @@ describe("review round 1: the previous event, the alerts", () => {
       ],
     });
     expect(fail.statusCode).toBe(200);
-    // only the status_events term of the floor catches it
+    // only the mission_failures term of the floor catches it
     const late = await env.proof(
       d,
       parcels[1]!,
       offline(GOOD, { occurred_at: new Date(arrived + 5 * 60_000).toISOString() }),
     );
     expect([late.statusCode, body(late).reason]).toEqual([200, "timeOutOfWindow"]);
+  });
+
+  it("T16 R402 GH-485 two offline proofs are both verified when staff acted on the order after them", async () => {
+    const { d, order, parcels } = await ready(2);
+    const arrived = env.clock.now;
+    const at = (min: number) => new Date(arrived + min * 60_000).toISOString();
+    env.clock.now += 30 * 60_000;
+    // the first proof is written in the history at the time of this row, later than the second proof
+    await env.q(
+      `insert into core.status_events (order_id, subject_type, subject_id, to_status, occurred_at)
+        values ($1, 'order', $1, 'in_transit', $2)`,
+      [order, at(20)],
+    );
+    for (const [i, min] of [10, 15].entries()) {
+      const res = await env.proof(d, parcels[i]!, offline(GOOD, { occurred_at: at(min) }));
+      expect([res.statusCode, body(res).proof_status]).toEqual([200, "verified"]);
+    }
   });
 
   it("R401 M1 one agent alert per parcel and reason, however many offline proofs are queued after the end", async () => {

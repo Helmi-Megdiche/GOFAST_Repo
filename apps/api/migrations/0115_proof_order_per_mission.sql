@@ -9,7 +9,8 @@
 -- and for a code the end of its validity.
 --
 -- Two functions replaced, each from its latest body, with only the floor changed: `parcel_proof` (0097) and `parcel_proof_images` (0111).
--- An order has one active delivery mission (0037), so the driver's rows of the order after the acceptance are those of the mission.
+-- The floor no longer reads `status_events`: a proof received late is written there at the time of the last event of the order. After a staff
+-- action at 10:20, the proof of 10:10 was stored at 10:20 and the next one, of 10:15, was refused.
 
 do $$
 begin
@@ -18,7 +19,7 @@ begin
   end if;
 end $$;
 
--- The two indexes of the old floor (0047) serve nothing else; the history is read by `status_events_order`.
+-- The two indexes of the old floor (0047) serve nothing else.
 drop index core.proof_attempts_driver;
 drop index core.status_events_actor;
 create index proof_attempts_mission on core.proof_attempts (mission_id, occurred_at);
@@ -113,10 +114,11 @@ begin
   v_time := least(p_occurred_at, p_at);
   -- The history reads in order: a queued proof never writes before the last event of the order.
   v_event_time := greatest(v_time, coalesce((select max(e.occurred_at) from core.status_events e where e.order_id = v_order), v_time));
-  -- The floor: this mission's acceptance and arrival, its proof attempts, and the driver's history rows of its order. Never another mission's.
+  -- The floor: this mission's acceptance and arrival, its proof attempts and its failed deliveries, at the times the phone gave. Not
+  -- `status_events`: their time is raised to the last event of the order, a staff one included, so it is not the time of the driver's action.
   v_prev := greatest(coalesce(v_arrived, v_accepted), v_accepted,
                      coalesce((select max(a.occurred_at) from core.proof_attempts a where a.mission_id = v_mid), v_accepted),
-                     coalesce((select max(e.occurred_at) from core.status_events e where e.order_id = v_order and e.actor_id = v_actor), v_accepted));
+                     coalesce((select max(f.occurred_at) from core.mission_failures f where f.mission_id = v_mid), v_accepted));
   v_loc := case when p_lat is null then null else public.ST_SetSRID(public.ST_MakePoint(p_lng, p_lat), 4326)::public.geography end;
   perform set_config('app.at', p_at::text, true);
 
@@ -179,7 +181,7 @@ begin
 
   if p_offline then
     -- The time checks come first and make no compare (the reason would be an oracle): not before the arrival or the acceptance, not before the
-    -- driver's previous event (any order), not after `valid_until` (the acceptance plus the offline validity, cut at the code's expiry: the value of `offline_check`); then the phone's clock.
+    -- driver's previous action of the mission, not after `valid_until` (the acceptance plus the offline validity, cut at the code's expiry: the value of `offline_check`); then the phone's clock.
     v_valid_until := least(v_accepted + make_interval(secs => p_validity_s), v_dc.expires_at);
     if p_occurred_at < v_prev or p_occurred_at > v_valid_until then v_reason := 'timeOutOfWindow';
     elsif v_untrusted then v_reason := 'clockUntrusted';
@@ -389,10 +391,11 @@ begin
   v_untrusted := abs(extract(epoch from (p_client_sent_at - p_at))) > p_skew_s;
   v_time := least(p_occurred_at, p_at);
   v_event_time := greatest(v_time, coalesce((select max(e.occurred_at) from core.status_events e where e.order_id = v_order), v_time));
-  -- The floor: this mission's acceptance and arrival, its proof attempts, and the driver's history rows of its order. Never another mission's.
+  -- The floor: this mission's acceptance and arrival, its proof attempts and its failed deliveries, at the times the phone gave. Not
+  -- `status_events`: their time is raised to the last event of the order, a staff one included, so it is not the time of the driver's action.
   v_prev := greatest(coalesce(v_arrived, v_accepted), v_accepted,
                      coalesce((select max(a.occurred_at) from core.proof_attempts a where a.mission_id = v_mid), v_accepted),
-                     coalesce((select max(e.occurred_at) from core.status_events e where e.order_id = v_order and e.actor_id = v_actor), v_accepted));
+                     coalesce((select max(f.occurred_at) from core.mission_failures f where f.mission_id = v_mid), v_accepted));
   v_loc := case when p_lat is null then null else public.ST_SetSRID(public.ST_MakePoint(p_lng, p_lat), 4326)::public.geography end;
   perform set_config('app.at', p_at::text, true);
 
