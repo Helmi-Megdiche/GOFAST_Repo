@@ -42,12 +42,26 @@ export const ALERT_KINDS: readonly StaffAlertKind[] = [
   "agentValidationRequested",
 ];
 
+/** The alerts about cash (R701): the only ones that make the cash screen (A22) read again. */
+export const CASH_ALERT_KINDS: readonly StaffAlertKind[] = [
+  "ceilingWarn",
+  "cashCeiling",
+  "cashNotRemitted",
+  "cashGap",
+  "cashCollectionGap",
+  "cashEscalated",
+];
+
 /** The close code of an ended session: sign in again, never retry with the same session. */
 export const SESSION_ENDED = 4401;
 export const BACKOFF_FIRST_MS = 1_000;
 export const BACKOFF_MAX_MS = 30_000;
 export const SEEN_CAP = 500;
 export const ALERTS_SHOWN = 5;
+
+/** Whether an id in an event's data is this one: ids are uuids, so the case does not count. */
+export const sameId = (value: unknown, id: string): boolean =>
+  typeof value === "string" && value.toLowerCase() === id.toLowerCase();
 
 /** `ws://` or `wss://`, the same host as the page, `/v1/live`. The session cookie goes with it; nothing is put in the address. */
 export function liveUrl(location: { protocol: string; host: string }): string {
@@ -112,6 +126,7 @@ export function parseAlert(data: Record<string, unknown>): LiveAlert | null {
   if (!idOrNull(data.order_id) || !idOrNull(data.driver_id)) return null;
   if (data.tracking_number !== null && typeof data.tracking_number !== "string") return null;
   if (typeof data.rule !== "string" || typeof data.recipient_role !== "string") return null;
+  if (!isText(data.created_at) || Number.isNaN(Date.parse(data.created_at))) return null;
   return data as unknown as LiveAlert;
 }
 
@@ -154,4 +169,28 @@ export function createSeen(cap: number = SEEN_CAP) {
 export function addAlert(list: readonly LiveAlert[], alert: LiveAlert): LiveAlert[] {
   if (list.some((a) => a.alert_id === alert.alert_id)) return [...list];
   return [alert, ...list].slice(0, ALERTS_SHOWN);
+}
+
+/**
+ * The name of each notice of the tray, for its button and link, never the same twice (#342). `nameOf` says what an alert is and when;
+ * where two still read alike (a daily job writes several in one minute), the later ones get a rank, counted from the oldest.
+ * `alerts` is as the tray holds them, newest arrival first: it breaks a tie of the very same instant.
+ */
+export function alertNames<T extends Pick<LiveAlert, "alert_id" | "created_at">>(
+  alerts: readonly T[],
+  nameOf: (alert: T) => string,
+  ranked: (name: string, rank: number) => string,
+): Map<string, string> {
+  const oldestFirst = [...alerts]
+    .reverse()
+    .sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
+  const count = new Map<string, number>();
+  return new Map(
+    oldestFirst.map((alert) => {
+      const name = nameOf(alert);
+      const rank = (count.get(name) ?? 0) + 1;
+      count.set(name, rank);
+      return [alert.alert_id, rank === 1 ? name : ranked(name, rank)];
+    }),
+  );
 }

@@ -1200,6 +1200,14 @@
       "addressLabel": "Saved address",
       "recipientLabel": "Saved recipient",
       "placeholder": "Choose from my address book"
+    },
+    "pickupPoints": {
+      "legend": "Pickup point",
+      "other": "Another address",
+      "otherHint": "Type an address below.",
+      "placeholder": "Choose a pickup point",
+      "failed": "We could not load your pickup points.",
+      "retry": "Try again"
     }
   },
   "auth": {
@@ -2106,7 +2114,9 @@
         "dismissFor": "Dismiss the alert: {text}",
         "openOrderFor": "Open the order: {text}",
         "openDriverFor": "Open the driver: {text}",
-        "openParcelsFor": "See the parcels to validate: {text}"
+        "openParcelsFor": "See the parcels to validate: {text}",
+        "named": "{text}, {time}",
+        "ranked": "{text} ({rank})"
       }
     },
     "orders": {
@@ -4638,7 +4648,8 @@
         "merchant": "Merchants",
         "individual": "Individuals",
         "overdue": "Unpaid",
-        "to_approve": "To approve"
+        "to_approve": "To approve",
+        "suspended": "Suspended"
       },
       "viewCount": "{label} (<n>{count}</n>)",
       "search": "Search customers",

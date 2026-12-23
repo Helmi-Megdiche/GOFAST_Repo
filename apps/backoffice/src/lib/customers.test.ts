@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { createApiClient } from "./api";
 import {
+  viewsFor,
   canEditCustomers,
   contactNameOf,
   createBodyOf,
@@ -38,6 +39,16 @@ describe("DR12 filters of A10", () => {
     expect(filters("vue=to_approve", "agent").view).toBe("all");
     expect(filters("vue=individual", "agent").view).toBe("individual");
   });
+  it.each(["operations", "agent", "customer_service", "accountant"] as const)(
+    "has the chip `suspended`, last, for %s",
+    (role) => {
+      expect(viewsFor(role).at(-1)).toBe("suspended");
+      expect(parseCustomerFilters(new URLSearchParams("vue=suspended"), role).view).toBe(
+        "suspended",
+      );
+      expect(customerQuery({ view: "suspended", q: "" })).toEqual({ view: "suspended" });
+    },
+  );
   it("writes the address and the API query", () => {
     expect(customerFiltersToSearch({ view: "all", q: "" })).toBe("");
     expect(customerFiltersToSearch({ view: "merchant", q: "Rim B" })).toBe("vue=merchant&q=Rim+B");

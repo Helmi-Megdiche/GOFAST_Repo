@@ -183,7 +183,8 @@ export function CancelDialog({
     setPicked("none");
     onClose();
   };
-  const choice = choices.find((c) => c.fee === picked) ?? choices[0];
+  // The order can be read again under the open dialog (live): a picked fee that is no longer offered is not replaced by another one.
+  const choice = choices.find((c) => c.fee === picked);
   // R505 T43: what a cancel leaves to pay for the failed pickups, apart from the cancellation fee. A missing value is unknown: no amount.
   const travel = order.cancel_option.travel_fees_millimes ?? 0;
   const mayHaveFee = order.cancel_option.option === "mayHaveFee";

@@ -190,7 +190,8 @@ export function customersApi(
             (r.phone !== null && r.phone === normalizePhone(q))) &&
           (view === "merchant" || view === "individual" ? r.kind === view : true) &&
           (view === "overdue" ? r.finance?.credit_state === "overdue" : true) &&
-          (view === "to_approve" ? r.finance?.contract_to_approve : true),
+          (view === "to_approve" ? r.finance?.contract_to_approve : true) &&
+          (view === "suspended" ? r.suspension !== null && r.status === "active" : true),
       );
       const from = Number(query.get("cursor") ?? 0);
       const to = from + state.pageSize;

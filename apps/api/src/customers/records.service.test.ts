@@ -76,6 +76,17 @@ describe("BOR7 listCustomerRecords", () => {
   );
 });
 
+describe("BOR8 the view of the suspended customers", () => {
+  it.each(["agent", "customer_service", "accountant"] as const)(
+    "BO-10 DR12: %s reads the view `suspended`, which holds no money",
+    async (role) => {
+      const { svc, sent } = setup();
+      await svc.list(actor(role), { view: "suspended", limit: 20 });
+      expect(sent().view).toBe("suspended");
+    },
+  );
+});
+
 describe("BOR7 get, create and update", () => {
   it("BO-10: an unknown record is 404", async () => {
     await expect(setup().svc.get(actor(), "c1")).rejects.toMatchObject({ code: "NOT_FOUND" });

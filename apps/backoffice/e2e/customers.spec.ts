@@ -115,6 +115,33 @@ test("DR12 A10: the chip and the search live in the address", async ({ page }) =
   await expect(page).not.toHaveURL(/q=zzz/);
 });
 
+for (const role of ["agent", "accountant"])
+  test(`DR12 A10: the Suspendus chip (${role})`, async ({ page }) => {
+    const api = customersApi();
+    api.state.records.find((r) => r.id === NOUR_ID)!.suspension = {
+      reason: "Motif fictif",
+      suspended_at: "2026-12-20T10:00:00Z",
+    };
+    await signIn(page, role, api);
+    await page.goto("/fr/clients");
+    await expect(rows(page)).toHaveCount(5);
+    await chip(page, "Suspendus").click();
+    await expect(page).toHaveURL("/fr/clients?vue=suspended");
+    await expect(chip(page, "Suspendus")).toHaveAttribute("aria-pressed", "true");
+    await expect(rows(page)).toHaveCount(1);
+    await expect(row(page, "Boutique Nour")).toContainText("Suspendu");
+    await page.goBack();
+    await expect(page).toHaveURL("/fr/clients");
+    await expect(rows(page)).toHaveCount(5);
+
+    await page.goto("/fr/clients?vue=suspended");
+    await expect(chip(page, "Suspendus")).toHaveAttribute("aria-pressed", "true");
+    await expect(rows(page)).toHaveCount(1);
+    await page.getByRole("searchbox", { name: "Rechercher un client" }).fill("Amel");
+    await expect(page.getByText("Aucun client.")).toBeVisible();
+    await expect(rows(page)).toHaveCount(0);
+  });
+
 test("DR12 A10: an agent with a money chip in the address gets every client; load more", async ({
   page,
 }) => {

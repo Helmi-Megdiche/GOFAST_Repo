@@ -39,9 +39,12 @@ export function RequireStaff({ children }: { children: ReactNode }) {
   useEffect(() => {
     // After a sign-out on purpose the caller decides where to go: no ?next= of ours.
     if (action === "signIn") {
+      // The query (the filters) goes too: read here, so no screen needs useSearchParams and its Suspense.
       if (!leaving)
         router.replace(
-          pathname === "/" ? "/connexion" : { pathname: "/connexion", query: { next: pathname } },
+          pathname === "/"
+            ? "/connexion"
+            : { pathname: "/connexion", query: { next: pathname + window.location.search } },
         );
     } else if (action === "refuse") void leaveRefused();
     else if (action === "noRole") router.replace("/sans-role");

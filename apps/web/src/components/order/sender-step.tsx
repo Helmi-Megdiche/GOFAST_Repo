@@ -1,13 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { useController, useForm } from "react-hook-form";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useController, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useTranslations } from "next-intl";
 import { Button, Card, Field, Icon, Input, Select } from "@fastgo/ui";
 import { useErrorMessage } from "@/lib/forms/use-error-message";
 import { now } from "@/lib/order/clock";
-import { withSenderPhone, type AddressDraft } from "@/lib/order/draft";
+import { emptyDraft, loadDraft, withSenderPhone, type AddressDraft } from "@/lib/order/draft";
 import { clearUnconfirmed, peekUnconfirmed } from "@/lib/order/funnel";
 import { senderFormSchema } from "@/lib/order/schemas";
 import { exampleAvailableSlots } from "@/lib/order/example-data";
@@ -16,6 +16,7 @@ import { CancelOrder } from "./cancel-order";
 import { PricePending } from "./price-aside";
 import { addressDraftFromSaved } from "@/lib/order/saved";
 import { AddressField } from "./address-field";
+import { PickupPointPicker } from "./pickup-point-picker";
 import { SavedAddressPicker } from "./saved-picker";
 import { useSlotLabel } from "./slot-label";
 import { useOrderStep } from "./use-order-step";
@@ -77,6 +78,8 @@ function SenderForm({
   // Registered before the other fields, so on submit the form focuses the address first when it
   // is wrong (react-hook-form focuses the first registered field in error, through field.ref).
   const { field: addressField } = useController({ control, name: "address" });
+  const landmark = useWatch({ control, name: "landmark" });
+  const addressBox = useRef<HTMLDivElement>(null);
 
   // A quote refused this address (GH-158): its field says why.
   const [refused] = useState(() => peekUnconfirmed() === "sender");
@@ -120,6 +123,21 @@ function SenderForm({
   return (
     <form noValidate onSubmit={onSubmit} className="flex flex-col gap-4">
       <Card className="flex flex-col gap-4">
+        <PickupPointPicker
+          address={addressField.value}
+          landmark={landmark}
+          mayPrefill={() => JSON.stringify(loadDraft()?.sender) === JSON.stringify(draft.sender)}
+          onFill={(address, mark) => {
+            addressField.onChange(address);
+            setValue("landmark", mark);
+          }}
+          onOther={(focus) => {
+            addressField.onChange(emptyDraft().sender.address);
+            setValue("landmark", "");
+            // The address text is the first input of both address fields.
+            if (focus) addressBox.current?.querySelector("input")?.focus();
+          }}
+        />
         <SavedAddressPicker
           onPick={(saved) => {
             // The zone is checked now: an address that left the zone goes to W17 (R201).
@@ -129,14 +147,16 @@ function SenderForm({
             });
           }}
         />
-        <AddressField
-          label={t("address")}
-          value={addressField.value}
-          onChange={addressField.onChange}
-          inputRef={addressField.ref}
-          error={errors.address?.message}
-          autoComplete="street-address"
-        />
+        <div ref={addressBox}>
+          <AddressField
+            label={t("address")}
+            value={addressField.value}
+            onChange={addressField.onChange}
+            inputRef={addressField.ref}
+            error={errors.address?.message}
+            autoComplete="street-address"
+          />
+        </div>
         <Field label={t("landmark")}>
           <Input {...register("landmark")} />
         </Field>

@@ -145,9 +145,9 @@
    "note": "API (MER5) and screens P02, P03 (MER7). Fixing a line on the page is not built: the merchant corrects the file and sends it again"
   },
   "PRO-03": {
-   "state": "partial",
+   "state": "done",
    "name": "Several pickup points",
-   "note": "API and screen in MER6; choosing a point in the order form is not built"
+   "note": "API and screen (MER6); a point is picked in the order form (RC3) and in the import (MER7)"
   },
   "PRO-04": {
    "state": "done",
@@ -205,7 +205,7 @@
   "BO-10": {
    "state": "done",
    "name": "Customers: record, history, suspension",
-   "note": "List A10 and record A11 with orders, addresses, contracts and COD payouts, create and edit (MER9, BOR7), suspend and reopen with a reason (BOR8)"
+   "note": "List A10 and record A11 with orders, addresses, contracts and COD payouts, create and edit (MER9, BOR7), suspend and reopen with a reason (BOR8), filter of the suspended customers (RB2)"
   },
   "BO-11": {
    "state": "partial",
@@ -966,6 +966,13 @@
    "prs": [464]
   },
   {
+   "id": "RB2",
+   "group": "borest",
+   "title": "Order and driver pages live, return to the same page after sign-in, Suspendus filter",
+   "state": "done",
+   "prs": [474]
+  },
+  {
    "id": "RC1",
    "group": "merchants",
    "title": "Merchant orders: list, search, detail, cancel, proof and slip",
@@ -978,6 +985,13 @@
    "title": "Merchant claims and company page",
    "state": "done",
    "prs": [470]
+  },
+  {
+   "id": "RC3",
+   "group": "merchants",
+   "title": "Pickup points in the order form, company name on the merchant home",
+   "state": "done",
+   "prs": [473]
   },
   {
    "id": "SEO2",

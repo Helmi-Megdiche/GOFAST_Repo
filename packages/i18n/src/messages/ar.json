@@ -1200,6 +1200,14 @@
       "addressLabel": "عنوان محفوظ",
       "recipientLabel": "مستلم محفوظ",
       "placeholder": "اختيار من دفتر عناويني"
+    },
+    "pickupPoints": {
+      "legend": "نقطة الاستلام",
+      "other": "عنوان آخر",
+      "otherHint": "أدخل عنوانًا أدناه.",
+      "placeholder": "اختر نقطة استلام",
+      "failed": "تعذّر تحميل نقاط الاستلام.",
+      "retry": "أعد المحاولة"
     }
   },
   "auth": {
@@ -2106,7 +2114,9 @@
         "dismissFor": "إغلاق التنبيه: {text}",
         "openOrderFor": "عرض الطلب: {text}",
         "openDriverFor": "عرض السائق: {text}",
-        "openParcelsFor": "عرض الطرود للتأكيد: {text}"
+        "openParcelsFor": "عرض الطرود للتأكيد: {text}",
+        "named": "{text}، {time}",
+        "ranked": "{text} ({rank})"
       }
     },
     "orders": {
@@ -4638,7 +4648,8 @@
         "merchant": "التجار",
         "individual": "الأفراد",
         "overdue": "لديهم مبالغ غير مدفوعة",
-        "to_approve": "بانتظار الموافقة"
+        "to_approve": "بانتظار الموافقة",
+        "suspended": "الموقوفون"
       },
       "viewCount": "{label} (<n>{count}</n>)",
       "search": "البحث عن عميل",

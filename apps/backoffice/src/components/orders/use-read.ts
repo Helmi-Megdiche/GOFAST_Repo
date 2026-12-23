@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ApiClient } from "@/lib/api";
 import { createDebounce } from "@/lib/debounce";
-import { useLive } from "../live";
+import { useLive, type LiveFilter } from "../live";
 import { useSession } from "../session";
 
 /** After a live event the read waits this long, so a burst of events asks the API once. */
@@ -21,12 +21,13 @@ const askedFor = new Set<string>();
  *
  * `live` names the events (LIVE2) that make the answer stale. One of them, a reconnect or a resync reads again quietly: after a short
  * debounce (with a maximum wait), and the answer on screen stays until the new one arrives (no loading flash). A quiet read that does not
- * end in `ok` keeps the good answer on screen instead of the error.
+ * end in `ok` keeps the good answer on screen instead of the error. `when` narrows the events by their data (this order, this driver).
  */
 export function useRead<T extends { status: string }>(
   load: (client: ApiClient) => Promise<T>,
   key: string,
   live?: readonly string[],
+  when?: LiveFilter,
 ): { answer: T | null; reload: () => void; refresh: () => void } {
   const { client, reload: reloadSession } = useSession();
   const [done, setDone] = useState<{ key: string; answer: T } | null>(null);
@@ -50,9 +51,13 @@ export function useRead<T extends { status: string }>(
       debounce.current = null;
     };
   }, []);
-  useLive(live ?? [], () => {
-    if (live?.length) debounce.current?.call();
-  });
+  useLive(
+    live ?? [],
+    () => {
+      if (live?.length) debounce.current?.call();
+    },
+    when,
+  );
 
   // What the answers belong to: a new object for each client, key and round, none once unmounted. A quiet read keeps it, so it does not
   // cancel the read in flight: with answers slower than the events the screen would never update.

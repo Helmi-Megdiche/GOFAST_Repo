@@ -1200,6 +1200,14 @@
       "addressLabel": "Adresse enregistrée",
       "recipientLabel": "Destinataire enregistré",
       "placeholder": "Choisir dans mon carnet"
+    },
+    "pickupPoints": {
+      "legend": "Point d'enlèvement",
+      "other": "Autre adresse",
+      "otherHint": "Saisissez une adresse ci-dessous.",
+      "placeholder": "Choisissez un point d'enlèvement",
+      "failed": "Impossible de charger vos points d'enlèvement.",
+      "retry": "Réessayer"
     }
   },
   "auth": {
@@ -2106,7 +2114,9 @@
         "dismissFor": "Fermer l'alerte : {text}",
         "openOrderFor": "Voir la commande : {text}",
         "openDriverFor": "Voir le livreur : {text}",
-        "openParcelsFor": "Voir les colis à valider : {text}"
+        "openParcelsFor": "Voir les colis à valider : {text}",
+        "named": "{text}, {time}",
+        "ranked": "{text} ({rank})"
       }
     },
     "orders": {
@@ -4638,7 +4648,8 @@
         "merchant": "Commerçants",
         "individual": "Particuliers",
         "overdue": "Avec impayé",
-        "to_approve": "À valider"
+        "to_approve": "À valider",
+        "suspended": "Suspendus"
       },
       "viewCount": "{label} (<n>{count}</n>)",
       "search": "Rechercher un client",
