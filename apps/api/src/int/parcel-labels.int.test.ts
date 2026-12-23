@@ -256,7 +256,7 @@ describe("PRO-06: GET /v1/parcel-labels", () => {
     at_depot: true,
     in_transit: true,
     delivery_failed: true,
-    returning: true,
+    returning: false,
     handed_over: false,
     returned: false,
     lost: false,
@@ -298,7 +298,7 @@ describe("PRO-06: GET /v1/parcel-labels", () => {
       if (status === "to_collect") expectPdf(asOwner, 1);
       else expect(nothing(asOwner), status).toEqual(NOTHING);
     }
-    expectPdf(await labels([id], staff.cookie), 6);
+    expectPdf(await labels([id], staff.cookie), 5);
   });
 
   it("PRO-06: parcel_id must be of an order sent (404), in any case, and only one of it", async () => {

@@ -85,8 +85,9 @@ export const PARCEL_NEXT: Readonly<Record<ParcelStatus, readonly ParcelStatus[]>
 });
 
 /**
- * PRO-06 BO-08: the states in which staff can still print a parcel's label: every parcel not over. A merchant prints `to_collect` only (the
- * API). PROVISIONAL: the cahier says nothing. A new state must be decided here.
+ * PRO-06 BO-08: the states in which staff can still print a parcel's label: every parcel on its way to the recipient. Not `returning`: the
+ * label names the recipient, so it would send the parcel back to them. A merchant prints `to_collect` only (the API). PROVISIONAL: the cahier
+ * says nothing. A new state must be decided here.
  */
 export const LABEL_PRINTABLE: Readonly<Record<ParcelStatus, boolean>> = Object.freeze({
   to_collect: true,
@@ -94,7 +95,7 @@ export const LABEL_PRINTABLE: Readonly<Record<ParcelStatus, boolean>> = Object.f
   at_depot: true,
   in_transit: true,
   delivery_failed: true,
-  returning: true,
+  returning: false,
   handed_over: false,
   returned: false,
   lost: false,

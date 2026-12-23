@@ -454,10 +454,12 @@ describe("PRO-06 BO-08 DR10: printing a label", () => {
     ]);
   });
 
-  it("BO-08: a parcel not over has a label to print", () => {
-    expect(isLabelPrintable("at_depot")).toBe(true);
-    for (const status of ["handed_over", "returned", "lost", "canceled"] as const)
-      expect(isLabelPrintable(status), status).toBe(false);
+  it("BO-08: a parcel on its way to the recipient has a label to print, if it has a barcode", () => {
+    const barcode = "FG-7K4M-2QXP-1";
+    expect(isLabelPrintable({ status: "at_depot", barcode })).toBe(true);
+    expect(isLabelPrintable({ status: "at_depot", barcode: "" })).toBe(false);
+    for (const status of ["returning", "handed_over", "returned", "lost", "canceled"] as const)
+      expect(isLabelPrintable({ status, barcode }), status).toBe(false);
   });
 
   it("R901: the download address, for an order or one parcel of it", () => {

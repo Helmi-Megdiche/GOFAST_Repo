@@ -886,13 +886,13 @@ describe("checkUnassign of a delivery offer (#443)", () => {
 });
 
 describe("PRO-06 BO-08: which parcel states may still get a label", () => {
-  it("PRO-06: every parcel state is decided on purpose: not over means printable", () => {
+  it("PRO-06: every parcel state is decided on purpose: still on its way to the recipient means printable", () => {
     expect(Object.keys(LABEL_PRINTABLE).sort()).toEqual(Object.keys(PARCEL_NEXT).sort());
     expect(
       Object.entries(LABEL_PRINTABLE)
         .filter(([, printable]) => printable)
         .map(([status]) => status)
         .sort(),
-    ).toEqual(["at_depot", "delivery_failed", "in_transit", "returning", "taken", "to_collect"]);
+    ).toEqual(["at_depot", "delivery_failed", "in_transit", "taken", "to_collect"]);
   });
 });

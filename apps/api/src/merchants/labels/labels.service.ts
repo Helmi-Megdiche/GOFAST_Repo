@@ -1,4 +1,4 @@
-import { LABEL_PRINTABLE, type ParcelStatus } from "@fastgo/domain";
+import { LABEL_PRINTABLE, hasAccess, isBackofficeRole, type ParcelStatus } from "@fastgo/domain";
 import type { Locale } from "@fastgo/i18n/locales";
 import { ApiError } from "../../http/errors.ts";
 import type { Actor } from "../../http/session.ts";
@@ -6,7 +6,7 @@ import { labelsModel, type LabelOrder } from "./model.ts";
 import { render } from "./render.ts";
 
 // PRO-06 (P09, MER8): parcel labels, one A6 page each, made on each call and never stored. A merchant prints the parcels still to be picked
-// up of their own company; depot staff (DR10) print any order's parcels that are not over (BO-08).
+// up of their own company; depot staff (DR10) print any order's parcels still on their way to the recipient (BO-08).
 
 export interface LabelsPort {
   /**
@@ -15,9 +15,6 @@ export interface LabelsPort {
    */
   orders(actor: Actor, companyId: string | null, ids: readonly string[]): Promise<LabelOrder[]>;
 }
-
-/** The DR10 roles. Only these drop the company filter: anything else keeps it. */
-const DEPOT_ROLES: ReadonlySet<string> = new Set(["operations", "agent", "logistics", "admin"]);
 
 export class LabelsService {
   constructor(private readonly d: { port: LabelsPort }) {}
@@ -32,7 +29,8 @@ export class LabelsService {
     const ids = orderIds.map((id) => id.toLowerCase());
     if (new Set(ids).size !== ids.length)
       throw new ApiError("VALIDATION_FAILED", [{ name: "order_id", reason: "invalid" }]);
-    const staff = DEPOT_ROLES.has(actor.role);
+    // Only the DR10 roles drop the company filter: anything else keeps it.
+    const staff = isBackofficeRole(actor.role) && hasAccess(actor.role, ["DR10"]);
     const found = new Map(
       (await this.d.port.orders(actor, staff ? null : actor.accountId, ids)).map((o) => [o.id, o]),
     );

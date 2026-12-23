@@ -83,7 +83,7 @@ export function ParcelScreen({ id }: { id: string }) {
             <InfoCard
               parcel={answer.parcel}
               now={answer.at}
-              mayPrint={canPrintLabels(role) && isLabelPrintable(answer.parcel.status)}
+              mayPrint={canPrintLabels(role) && isLabelPrintable(answer.parcel)}
             />
           </div>
           <div className="flex min-w-0 flex-col gap-4">

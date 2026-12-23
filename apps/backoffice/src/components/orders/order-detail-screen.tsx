@@ -101,7 +101,7 @@ function Found({
   const edit = useTranslations("backoffice.orders.edit");
   const role = useRole();
   const locale = useLocale() as Locale;
-  const printable = order.parcels.some((p) => isLabelPrintable(p.status));
+  const printable = order.parcels.some(isLabelPrintable);
   const [dialog, setDialog] = useState<"confirm" | "cancel" | null>(null);
   const offers = useTranslations("offers");
   const payments = useTranslations("order.review.payments");

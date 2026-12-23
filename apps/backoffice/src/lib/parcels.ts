@@ -111,7 +111,9 @@ export function parcelActions(
 /** The DR10 roles: the ones the API lets print any order's labels. */
 export const canPrintLabels = (role: BackofficeRole) => hasAccess(role, ["DR10"]);
 
-export const isLabelPrintable = (status: ParcelStatus) => LABEL_PRINTABLE[status];
+/** A parcel stored without a barcode has no label. */
+export const isLabelPrintable = (parcel: { status: ParcelStatus; barcode: string }) =>
+  parcel.barcode !== "" && LABEL_PRINTABLE[parcel.status];
 
 /** The labels of an order, or of one of its parcels. */
 export const labelsHref = (orderId: string, lang: Locale, parcelId?: string): string =>
