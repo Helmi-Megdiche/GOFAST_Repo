@@ -1,6 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 import { INVOICE, INVOICE_2, NOW, PHOTO, claimsApi, contactFile } from "./claims-fixtures";
 import { LOCALES, VIEWPORTS, checkPage, fakeApi, me } from "./helpers";
+import frCatalog from "@fastgo/i18n/messages/fr.json";
+import arCatalog from "@fastgo/i18n/messages/ar.json";
 
 // BO-12 R801-R804 T30 DR21 DR22 DR25 (A15 Réclamations, A16 Ticket), against a stateful fake /v1 (claims-fixtures.ts).
 
@@ -244,6 +246,9 @@ test("T48 R801: the order card says whether it was reported within 48 h", async 
   await signIn(page, "customer_service");
   await page.goto("/fr/reclamations/T-2041");
   await expect(order(page)).toContainText("Sous 48 h, recevable");
+  await expect(order(page)).toContainText("Livrée le");
+  await expect(order(page)).toContainText("Constaté le");
+  await expect(order(page)).toContainText(/14\D+20/);
   await expect(order(page)).toContainText("Sami");
   await expect(order(page)).toContainText("120,000");
   await expect(order(page).getByRole("link", { name: "FG-Q2PV-6XKB" })).toHaveAttribute(
@@ -251,13 +256,83 @@ test("T48 R801: the order card says whether it was reported within 48 h", async 
     /\/fr\/commandes\/ee1d7c1e/,
   );
   await expect(page.locator('main a[href="tel:+21622123456"]')).toBeVisible();
+  // A billing claim has no delay to report: neither line.
   await page.goto("/fr/reclamations/T-2039");
-  await expect(order(page)).toContainText("Plus de 48 h après la livraison");
-  await expect(order(page)).toContainText("constatation");
   await expect(order(page)).toContainText("Non déclarée");
+  await expect(order(page)).not.toContainText("Signalé");
+  await expect(order(page)).not.toContainText("Constaté le");
   await page.goto("/fr/reclamations/T-2044");
-  await expect(order(page)).toContainText("Colis non livré");
+  await expect(order(page)).toContainText("Aucune date pour compter le délai");
+  await expect(order(page)).toContainText("Non indiquée");
 });
+
+for (const [{ code: locale, dir }, t] of [
+  [LOCALES[0], frCatalog],
+  [LOCALES[1], arCatalog],
+] as const) {
+  const texts = t.backoffice.claims;
+  const fields = t.claims.new;
+
+  test(`T48 R801 (${locale}): a late damage is refused, then opened with a reason the order card shows`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    const { fake } = await signIn(page, "agent");
+    await page.goto(`/${locale}/reclamations`);
+    await expect(rows(page)).toHaveCount(5);
+    await page.locator("main [data-new-ticket]").click();
+    const dialog = page.getByRole("dialog");
+    const submit = dialog.getByRole("button", { name: texts.new.submit, exact: true });
+    const foundOn = dialog.getByLabel(fields.foundOn);
+    const reason = dialog.getByLabel(texts.new.lateReason);
+    const late = dialog.getByText(texts.errors.reportedLate.replace("{hours}", "48"));
+    await dialog.getByLabel(texts.new.order).fill("FG-Q2PV-6XKB");
+    await dialog.getByLabel(texts.new.category).selectOption("delay");
+    await expect(foundOn).toHaveCount(0);
+    await dialog.getByLabel(texts.new.category).selectOption("damage");
+    await expect(foundOn).toHaveAttribute("max", "2026-12-22");
+    await dialog.getByLabel(texts.new.message).fill("Colis ouvert.");
+    await submit.click();
+    await expect(dialog.getByText(texts.errors.foundOnRequired)).toBeVisible();
+    expect(sent(fake, "POST", "/v1/tickets")).toHaveLength(0);
+    await foundOn.fill("2026-12-01");
+    await expect(reason).toHaveCount(0);
+    await submit.click();
+    await expect(late).toBeVisible();
+    await expect(reason).toBeFocused();
+    await expect(reason).toHaveAttribute("maxlength", "500");
+    await checkPage(page, { code: locale, dir } as (typeof LOCALES)[number]);
+
+    // Another date: the reason is asked again only if the server says so.
+    await reason.fill("Appel reçu en retard.");
+    await foundOn.fill("2026-12-02");
+    await expect(reason).toHaveCount(0);
+    await expect(late).toHaveCount(0);
+    await submit.click();
+    await expect(late).toBeVisible();
+    await expect(reason).toHaveValue("");
+    await submit.click();
+    await expect(dialog.getByText(texts.new.lateReasonRequired, { exact: true })).toBeVisible();
+    await reason.fill("Appel reçu en retard.");
+    await submit.click();
+    await expect(page).toHaveURL(new RegExp(`/${locale}/reclamations/T-2050$`));
+    const bodies = sent(fake, "POST", "/v1/tickets").map((c) => c.body as Record<string, string>);
+    expect(bodies.map((b) => b.late_reason)).toEqual([
+      undefined,
+      undefined,
+      "Appel reçu en retard.",
+    ]);
+    expect(bodies[2]).toMatchObject({ category: "damage", found_on: "2026-12-02" });
+    expect(bodies[2]).not.toHaveProperty("found_time");
+
+    const card = page.getByRole("region", { name: texts.order.title });
+    await expect(card).toContainText(texts.order.after.replace("{hours}", "48"));
+    await expect(card).toContainText(texts.order.foundOn);
+    await expect(card).toContainText(texts.order.lateReason);
+    await expect(card).toContainText("Appel reçu en retard.");
+    await checkPage(page, { code: locale, dir } as (typeof LOCALES)[number]);
+  });
+}
 
 test("DR22 R802: customer service proposes a credit note linked to the claim, never above the maximum", async ({
   page,

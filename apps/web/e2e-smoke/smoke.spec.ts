@@ -862,6 +862,9 @@ test.describe("the merchant's orders: list, search, detail, slip, cancel", () =>
     const subject = page.getByRole("combobox", { name: fr.claims.new.category });
     await reactAttached(subject);
     await subject.selectOption("damage");
+    // R801: today in Tunis, after the order was created, so the real API takes it.
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Tunis" }).format(new Date());
+    await page.getByLabel(fr.claims.new.foundOn).fill(today);
     await page.getByRole("textbox", { name: fr.claims.new.message }).fill(text);
     const opened = page.waitForResponse(answered("POST", "/v1/tickets"));
     await page.getByRole("button", { name: fr.claims.new.submit, exact: true }).click();

@@ -210,7 +210,7 @@ describe("GH-24 B1 RV-21: the app login writes neither table; a read-back shows 
       { f: "core.claim_actor()", ...pinned, app: false, ...none },
       { f: "core.claim_for_update(text,text)", ...pinned, app: false, ...none },
       {
-        f: "core.create_claim(text,text,text,timestamp with time zone,uuid[])",
+        f: "core.create_claim(text,text,text,timestamp with time zone,uuid[],date,time without time zone)",
         ...pinned,
         app: true,
         ...none,

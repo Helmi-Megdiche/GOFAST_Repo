@@ -14,6 +14,7 @@ import {
   timestamp,
   uuid,
   smallint,
+  time,
 } from "drizzle-orm/pg-core";
 
 /**
@@ -531,6 +532,11 @@ export const tickets = core.table("tickets", {
   priority: text("priority").notNull().default("normal"),
   assigneeId: uuid("assignee_id").references(() => accounts.id),
   waitingSince: tstz("waiting_since"),
+  // R801 (0128): when the damage or the loss was found, in Tunis, as stated at the opening. NULL for another category or an older claim.
+  foundOn: date("found_on"),
+  foundTime: time("found_time"),
+  // Why staff took it after the delay. The app login has no SELECT on it: the staff read it through core.claim_staff_view.
+  lateReason: text("late_reason"),
 });
 
 export const ticketMessages = core.table("ticket_messages", {

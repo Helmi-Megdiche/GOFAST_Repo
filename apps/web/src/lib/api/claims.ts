@@ -14,6 +14,7 @@ import type {
   ClaimDetail,
   ClaimOrderInfo,
   ClaimRow,
+  ClaimError,
   CreateClaimResult,
   PostMessageResult,
   OpenResult,
@@ -111,6 +112,8 @@ function detailOf(ticket: Detail): ClaimDetail {
     createdAt: ticket.created_at,
     updatedAt: ticket.updated_at,
     invoiceNumber: null,
+    foundOn: ticket.found_on,
+    foundTime: ticket.found_time,
     order: orderInfo(ticket.order_code, null),
     messages: ticket.messages.map((m) => ({
       id: m.id,
@@ -123,6 +126,23 @@ function detailOf(ticket: Detail): ClaimDetail {
     canReply: canReply(state),
     canReopen: canReopen(state),
   };
+}
+
+/** R801: the refusals of the finding (400 and 422 on `found_on`, 400 on `found_time`). */
+const FINDING_REASONS: Record<string, ClaimError> = {
+  required: "foundOnRequired",
+  invalid: "foundOnInvalid",
+  inFuture: "foundInFuture",
+  beforePickup: "foundBeforePickup",
+  reportedLate: "reportedLate",
+};
+
+/** `notAllowed` is not mapped: the form sends a finding for a damage or a loss only. */
+function findingRefusal(error: unknown): ClaimError | null {
+  const field = (asErrorBody(error)?.error.fields ?? []).find(
+    (f) => f.name === "found_on" || f.name === "found_time",
+  );
+  return (field && FINDING_REASONS[field.reason]) || null;
 }
 
 /** The 400 of a message: blank is "required", over the cap is "too long", a NUL or anything else is "invalid". */
@@ -219,6 +239,8 @@ export function createApiClaims(
         body: {
           order_code: input.orderCode,
           category: input.category,
+          ...(input.finding ? { found_on: input.finding.foundOn } : {}),
+          ...(input.finding?.foundTime ? { found_time: input.finding.foundTime } : {}),
           message: input.message,
           ...attachmentIds(input.attachments),
         },
@@ -232,6 +254,10 @@ export function createApiClaims(
       }
       if (response.status === 422 && fieldNamesOf(error).includes("order_code")) {
         return { status: "refused", error: "orderNotFound" };
+      }
+      if (response.status === 400 || response.status === 422) {
+        const finding = findingRefusal(error);
+        if (finding) return { status: "refused", error: finding };
       }
       if (response.status === 400) {
         if (fieldNamesOf(error).includes("category")) {

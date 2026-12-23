@@ -5,6 +5,7 @@ export * from "./attachments";
 export * from "./cash/cash";
 export * from "./auth/safe-next";
 export * from "./claims/attachments";
+export * from "./claims/report-delay";
 export * from "./claims/state";
 export * from "./code128";
 export * from "./digits";

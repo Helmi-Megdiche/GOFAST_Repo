@@ -322,6 +322,7 @@ describe("definer functions", () => {
       "claim_proofs", // BOR3 (0091)
       "claim_queue", // BO-12 (0088)
       "claim_reader", // BO-12 (0088)
+      "claim_report_facts", // R801 (0128): the dates a damage or a loss is reported against, owned by fastgo_order_writer
       "claim_staff_lock", // BO-12 (0088)
       "claim_staff_view", // BO-12 (0088)
       "close_account",
@@ -662,6 +663,7 @@ describe("definer functions", () => {
           "claim_proof_file",
           "claim_proofs",
           "claim_queue",
+          "claim_report_facts", // 0128
           "claim_staff_view",
           "create_claim_staff",
           "create_ticket_template",

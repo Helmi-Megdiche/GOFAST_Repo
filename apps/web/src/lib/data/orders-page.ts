@@ -89,6 +89,9 @@ const tunisDay = new Intl.DateTimeFormat("en-CA", {
   day: "2-digit",
 });
 
+/** Today's date (YYYY-MM-DD) in Africa/Tunis: the ceiling of a date field. */
+export const todayTunis = (at: number): string => tunisDay.format(at);
+
 const utcDate = (year: number, month: number, day: number) =>
   new Date(Date.UTC(year, month, day)).toISOString().slice(0, 10);
 

@@ -6,8 +6,9 @@ import { ApiError } from "../http/errors.ts";
 import type { Actor } from "../http/session.ts";
 import { definerErrorOf } from "../orders/orders.repo.ts";
 import { attachmentErrorOf, type TicketAttachment } from "./attachments.service.ts";
-import { uuids } from "./claims.repo.ts";
+import { judged, uuids } from "./claims.repo.ts";
 import { isDbFault } from "./db-fault.ts";
+import type { Report } from "./finding.ts";
 import type {
   QueueRow,
   StaffClaimsPort,
@@ -77,18 +78,23 @@ export class StaffClaimsRepo implements StaffClaimsPort {
     actor: Actor,
     v: { orderCode: string; category: string; body: string; files: string[] },
     at: Date,
+    report?: Report,
   ) {
     try {
-      const ref = await this.out<string>(
-        actor,
-        sql`select core.create_claim_staff(${v.orderCode}, ${v.category}, ${v.body}, ${at.toISOString()}::timestamptz,
-                                           ${uuids(v.files)}) as out`,
-      );
+      const ref = await this.db.withActor(actor, async (tx) => {
+        const stated = await judged(tx, v.orderCode, report);
+        const { rows } = await tx.execute(
+          sql`select core.create_claim_staff(${v.orderCode}, ${v.category}, ${v.body}, ${at.toISOString()}::timestamptz,
+                                             ${uuids(v.files)}, ${stated.foundOn}::date, ${stated.foundTime}::time,
+                                             ${stated.lateReason}) as ref`,
+        );
+        return (rows[0] as { ref: string }).ref;
+      });
       return { outcome: "created" as const, ref };
     } catch (error) {
-      if (error instanceof ApiError && error.code === "NOT_FOUND")
-        return { outcome: "orderNotFound" as const };
-      throw error;
+      const known = staffClaimErrorOf(error);
+      if (known?.code === "NOT_FOUND") return { outcome: "orderNotFound" as const };
+      throw known ?? error;
     }
   }
 
