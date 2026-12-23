@@ -5946,7 +5946,7 @@
       "fail": "Delivery not possible",
       "allSettled": "Every parcel is dealt with.",
       "pendingTitle": "Final check pending",
-      "pendingBody": "Parcels accepted without a network: <ltr>{count}</ltr>. They will be checked as soon as the network is back.",
+      "pendingBody": "Parcels waiting for the final check: <ltr>{count}</ltr>. They will be checked as soon as sending is possible.",
       "pendingRetry": "Try again now",
       "pendingSending": "Checking…",
       "problem": {
@@ -5957,13 +5957,21 @@
         "timeOutOfWindow": "The final check came too late: the parcel is not handed over. Enter the code while online.",
         "clockUntrusted": "The phone's clock cannot be trusted. Check the date and time, then enter the code while online.",
         "missionEnded": "This parcel can no longer be validated: it is no longer waiting to be handed over.",
-        "stateChanged": "The parcel's state has changed: refresh the mission."
+        "stateChanged": "The parcel's state has changed: refresh the mission.",
+        "photoRefused": "The photo of this parcel was refused. Do the hand-over or the failed delivery again.",
+        "photoLost": "The photo of this parcel is no longer on the phone. Do the hand-over or the failed delivery again.",
+        "failureRefused": "The failed delivery of this parcel was not recorded. Declare it again.",
+        "timeOutOfWindowPhoto": "The delivery was not recorded in time: the parcel is not handed over. Do the delivery again.",
+        "clockUntrustedPhoto": "The phone's time cannot be trusted. Check the date and time, then do the delivery again."
       },
       "instructionLine": "Instruction: {note}",
       "sharedPosition": "Position shared by the recipient at <time></time>.",
       "sharedRoute": "Route to the shared position",
       "sharedRouteGoogle": "Google Maps route to the position shared by the recipient",
-      "sharedRouteWaze": "Waze route to the position shared by the recipient"
+      "sharedRouteWaze": "Waze route to the position shared by the recipient",
+      "pendingFailure": "Failure to send",
+      "pendingFailureTitle": "Failed delivery waiting to be sent",
+      "pendingFailureBody": "Parcels declared not handed over: <ltr>{count}</ltr>. The declaration will be sent as soon as sending is possible."
     },
     "code": {
       "title": "Delivery code",
@@ -6005,7 +6013,6 @@
       "positionNone": "Position not found: a signature is asked with the photo.",
       "send": "Confirm the hand-over",
       "sending": "Sending…",
-      "needsNetwork": "Photos cannot be sent without a network. Try again when it is back.",
       "backToCode": "Back to the code",
       "agent": {
         "locked": "Too many wrong codes: an agent must validate this parcel by phone.",
@@ -6048,7 +6055,8 @@
       "position": "Your position is saved with this report, if the phone gives it.",
       "send": "Report and go on",
       "sending": "Sending…",
-      "doneNotice": "Delivery reported as not possible. The manager has been told."
+      "doneNotice": "Delivery reported as not possible. The manager has been told.",
+      "keptNotice": "Delivery reported as not possible. The report is kept on the phone and will be sent as soon as sending is possible."
     },
     "deliveryDone": {
       "title": "Delivery done",
@@ -6109,7 +6117,17 @@
         "noCash": "This mission has no cash to collect.",
         "reasonRequired": "A reason is needed for this amount. Report it to operations.",
         "other": "This amount could not be recorded. Report it to operations."
-      }
+      },
+      "noRoom": "The phone has no room left to keep the photo. Free some space, or try again when the network is back.",
+      "proofSignatureSub": "{time}, signature and photo, <ltr>{size}</ltr> KB",
+      "photoSub": "{time}, photo, <ltr>{size}</ltr> KB",
+      "failureTitle": "Delivery not possible <ltr>{code}</ltr>",
+      "keepOpen": "On iPhone, sending happens only while GOFAST is open. Stay on this screen until it ends.",
+      "bannerKeepOpen": "Keep GOFAST open so it can send.",
+      "refusedActionsHeading": "Hand-overs and failures not recorded",
+      "refusedActionsBanner": "A hand-over or a failed delivery was not recorded",
+      "proofFirst": "A delivery is still waiting to be sent: it has to go first. Try again in a moment.",
+      "stuck": "The server does not answer for this item. It will be tried again after the others."
     },
     "cash": {
       "title": "My cash",
@@ -6620,6 +6638,7 @@
       "invoiceOverdue": "An invoice is overdue: payment on account is suspended.",
       "phoneNotVerified": "Your account phone must be verified by SMS before importing.",
       "quoteChanged": "The price has changed. Here is a new check: nothing was created.",
+      "feesChanged": "The possible fees have changed. Here is a new check: nothing was created.",
       "fields": "Some information was not accepted. Check the form.",
       "tooMany": "Too many imports in a short time. Try again later.",
       "keyReused": "This send could not be matched with an earlier one. Check the file again.",
@@ -6637,6 +6656,7 @@
     "toFixDetail": "Fix the file, then import it",
     "total": "Estimated total price",
     "totalDetail": "At today's rates",
+    "feesNote": "These fees are not included in the total. They apply to an order only if this happens.",
     "refusedTitle": "{count, plural, one {# line to fix} other {# lines to fix}}",
     "noneRefused": "Every line is ready.",
     "downloadErrors": "Download the errors",
@@ -6688,7 +6708,7 @@
       "contractRequired": "approved contract needed",
       "slotInvalid": "pickup slot no longer valid",
       "phoneNotVerified": "account phone not verified",
-      "quoteChanged": "price changed, check it again",
+      "quoteChanged": "price or fees changed, check it again",
       "unknown": "line refused",
       "accountSuspended": "account suspended: contact GOFAST"
     },

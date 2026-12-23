@@ -29,6 +29,9 @@ const RULE_REASONS: Record<string, ImportProblem["code"]> = {
   quoteChanged: "quoteChanged",
   accountSuspended: "accountSuspended",
 };
+const FEE_FIELD = /^accepted_(retry|return|travel)_fee_millimes$/;
+
+const isFees = (problem: ImportProblem) => problem.code === "feesChanged";
 
 /** The reasons of a 400 or 422 as the screen's problems, never the server text. */
 export function importProblems(value: unknown): ImportProblem[] {
@@ -42,9 +45,16 @@ export function importProblems(value: unknown): ImportProblem[] {
       }
       return { code: FILE_REASONS[field.reason] ?? "fields" } as ImportProblem;
     }
+    if (field.reason === "quoteChanged" && FEE_FIELD.test(field.name)) {
+      return { code: "feesChanged" };
+    }
     return { code: RULE_REASONS[field.reason] ?? "fields" } as ImportProblem;
   });
-  return problems.length > 0 ? problems : [{ code: "fields" }];
+  // Several changed fees are said once.
+  const once = problems.filter(
+    (problem, i) => problem.code !== "feesChanged" || problems.findIndex(isFees) === i,
+  );
+  return once.length > 0 ? once : [{ code: "fields" }];
 }
 
 /** The multipart body, one part per field. Empty landmark and no total: no part. */
@@ -62,6 +72,12 @@ export function importForm(request: ImportRequest): FormData {
   form.set("pickup_end_at", request.pickupEndAt);
   if (!request.dryRun && request.acceptedTotalMillimes !== undefined) {
     form.set("accepted_total_millimes", String(request.acceptedTotalMillimes));
+  }
+  const fees = request.dryRun ? undefined : request.acceptedFees;
+  if (fees) {
+    form.set("accepted_retry_fee_millimes", String(fees.retry_fee_millimes));
+    form.set("accepted_return_fee_millimes", String(fees.return_fee_millimes));
+    form.set("accepted_travel_fee_millimes", String(fees.travel_fee_millimes));
   }
   return form;
 }

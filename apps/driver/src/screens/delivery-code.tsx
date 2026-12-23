@@ -3,16 +3,10 @@ import { Link, useNavigate } from "react-router";
 import { useLocale, useTranslations } from "use-intl";
 import { Alert, Badge, Button, Icon, Ltr } from "@fastgo/ui";
 import { DeliveryGate } from "@/components/delivery-gate";
+import { useLeft } from "@/components/use-left";
 import { useMissions } from "@/components/missions-provider";
 import { BackLink, RefusalAlert, StepHeading } from "@/components/pickup-parts";
-import {
-  missionPort,
-  type Mission,
-  type MissionRefusal,
-  type ProofPosition,
-  type ProofRefusal,
-} from "@/lib/data";
-import { proofProcessed } from "@/components/delivery-memory";
+import type { Mission, MissionRefusal, ProofPosition, ProofRefusal } from "@/lib/data";
 import { checkOfflineProof } from "@/lib/delivery-proof";
 import { currentPosition } from "@/lib/position";
 
@@ -25,49 +19,50 @@ const KEY =
 
 type Message =
   | { kind: "wrong"; left: number | null }
-  | { kind: "locked" | "cannotCheck" }
+  | { kind: "locked" | "cannotCheck" | "held" }
   | { kind: "refusal"; reason: MissionRefusal }
   | null;
 
+/** `codeInvalid` and `agentRequired` reach the screen as `wrong` and `locked`. */
+type ProofRefusalShown = Exclude<ProofRefusal, "codeInvalid" | "agentRequired">;
+
 /** A proof refusal as the shared error line explains it. */
-const asRefusal = (
-  reason: Exclude<ProofRefusal, "codeInvalid" | "agentRequired">,
-): MissionRefusal =>
+const asRefusal = (reason: ProofRefusalShown): MissionRefusal =>
   reason === "positionRequired" || reason === "proofKindNotAllowed" ? "invalidRequest" : reason;
 
 /**
- * AL10 (LIV-06, R401, R402, T15, T16): the recipient's 4-digit code. Online first. When the request got no answer (`offline` only, never
- * `unavailable`: a 401 or a 503 is not "no network") the phone checks the fingerprint (R402); a match is kept pending in memory and sent
- * again when the network is back. The code is never stored or logged.
+ * AL10 (LIV-06, R401, R402, T15, T16): the recipient's 4-digit code. The server judges it first; when the request got no answer
+ * (`offline` only, never `unavailable`: a 401 or a 503 is not "no network"), or could not leave behind an earlier action of the mission,
+ * the phone checks the fingerprint (R402) and a match waits in the queue (`lib/delivery-sender.ts`). The code is never logged; it is
+ * stored only in the queued item (R402 ruling).
  */
 export function CodeStep({ mission, parcelId }: { mission: Mission; parcelId: string }) {
   const t = useTranslations("driverApp.code");
   const td = useTranslations("driverApp.delivery");
+  const to = useTranslations("driverApp.offline");
   const locale = useLocale();
   const navigate = useNavigate();
-  const { noteServerTime, serverNowMs, refresh, delivery } = useMissions();
+  const { serverNowMs, delivery } = useMissions();
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   // R401: locked on this screen, on the photo screen or by an earlier answer: the agent message, no more entry.
-  const [blocked, setBlockedState] = useState(() => delivery.isLocked(mission.id, parcelId));
+  const [blocked, setBlocked] = useState(() => delivery.isLocked(mission.id, parcelId));
   const [message, setMessage] = useState<Message>(() =>
     delivery.isLocked(mission.id, parcelId) ? { kind: "locked" } : null,
   );
   // The same code after an unanswered send is the same event (replay by event id); a new code is a new event. `reported` freezes the
-  // offline wrongs the event carries: the server adds them once per processed event, so they come off the memory when it answers.
+  // offline wrongs the event carries: the server adds them once per processed event.
   const attempt = useRef<{
     code: string;
     eventId: string;
     occurredAt: string;
     reported: number;
-    position?: ProofPosition;
+    position: Promise<ProofPosition | null>;
   } | null>(null);
-  const setBlocked = (value: boolean) => {
-    if (value) delivery.lock(mission.id, parcelId);
-    setBlockedState(value);
-  };
   const item = mission.items.find((i) => i.parcelId === parcelId);
   const detail = `/${locale}/missions/${mission.id}`;
+
+  const left = useLeft();
 
   function press(digit: string) {
     if (busy || blocked) return;
@@ -79,156 +74,109 @@ export function CodeStep({ mission, parcelId }: { mission: Mission; parcelId: st
     if (code.length !== CODE_LENGTH || busy || blocked || item === undefined) return;
     setBusy(true);
     setMessage(null);
-    try {
-      if (attempt.current?.code !== code) {
-        // R403: the position is optional for a code: one short try, never a reason to wait longer or to refuse.
-        const here = await currentPosition(BEST_EFFORT_POSITION_MS);
-        attempt.current = {
-          code,
-          eventId: crypto.randomUUID(),
-          occurredAt: new Date().toISOString(),
-          reported: delivery.wrongCount(mission.id, parcelId),
-          ...(here === null ? {} : { position: here }),
-        };
-      }
-      const { eventId, occurredAt, reported, position } = attempt.current;
-      const wrong = delivery.wrongCount(mission.id, parcelId);
-      const request = {
-        eventId,
-        occurredAt,
-        clientSentAt: new Date().toISOString(),
-        ...(position === undefined ? {} : { position }),
-        proof: {
-          kind: "code" as const,
-          code,
-          checkedOffline: false,
-          offlineFailedAttempts: reported,
-        },
+    const signal = left();
+    if (attempt.current?.code !== code)
+      attempt.current = {
+        code,
+        eventId: crypto.randomUUID(),
+        occurredAt: new Date().toISOString(),
+        reported: delivery.wrongCount(mission.id, parcelId),
+        // R403: the position is optional for a code: one short try, never a reason to refuse.
+        position: currentPosition(BEST_EFFORT_POSITION_MS),
       };
-      const out = await missionPort().submitProof(mission.id, parcelId, request);
-      noteServerTime(out.serverNow);
-      // The server processed the event (200, 422 codeInvalid or agentRequired): it counted the offline wrongs it carried.
-      if (proofProcessed(out)) {
-        delivery.reported(mission.id, parcelId, reported);
-        if (!out.ok) void refresh();
-      }
-      if (out.ok) {
-        if (out.status === "verified") {
-          delivery.settle(mission.id, parcelId, "handedOver");
-          if (out.missionStatus === "finished") {
-            delivery.finish(mission.id, {
-              trackingCode: mission.trackingCode,
-              at: occurredAt,
-              cashMillimes: mission.cashMillimes,
-            });
-            // LIV-08: a mission with cash goes through AL12 before AL13.
-            void navigate(
-              `/${locale}/missions/${mission.id}/${mission.cashMillimes === null ? "termine" : "especes"}`,
-              { replace: true },
-            );
-          } else void navigate(detail, { replace: true });
-          void refresh();
-          return;
-        }
-        // 200 `rejected`: show its reason; the code is not kept.
-        attempt.current = null;
-        setCode("");
-        setMessage({ kind: "refusal", reason: "illegalMove" });
-        return;
-      }
-      attempt.current = null;
-      switch (out.reason) {
-        case "codeInvalid":
-          setCode("");
-          setMessage({ kind: "wrong", left: out.attemptsLeft });
-          break;
-        case "agentRequired":
-          setBlocked(true);
-          setMessage({ kind: "locked" });
-          break;
-        case "offline": {
-          // R402: no answer at all. Keep the same event for the retry.
-          attempt.current = {
+    const { eventId, occurredAt, reported, position } = attempt.current;
+    const out = await delivery.submit(
+      {
+        kind: "proof",
+        missionId: mission.id,
+        parcelId,
+        trackingCode: mission.trackingCode,
+        request: {
+          eventId,
+          occurredAt,
+          clientSentAt: occurredAt,
+          proof: {
+            kind: "code",
             code,
-            eventId,
-            occurredAt,
-            reported,
-            ...(position === undefined ? {} : { position }),
-          };
-          const check = await checkOfflineProof({
-            offlineCheck: item.offlineCheck,
-            parcelId,
-            code,
-            wrongCount: wrong,
-            nowMs: serverNowMs(),
-          });
-          if (check.result === "match") {
-            delivery.queue({
-              missionId: mission.id,
+            checkedOffline: false,
+            offlineFailedAttempts: reported,
+          },
+        },
+      },
+      {
+        position,
+        check: {
+          run: (wrongCount) =>
+            checkOfflineProof({
+              offlineCheck: item.offlineCheck,
               parcelId,
-              trackingCode: mission.trackingCode,
-              request: {
-                ...request,
-                proof: {
-                  kind: "code",
-                  code,
-                  checkedOffline: true,
-                  offlineFailedAttempts: reported,
-                },
-              },
-            });
-            // LIV-08: the last parcel of a mission with cash. The server answers later, but the cash is in the driver's hands now: AL12
-            // opens at once, and its entry waits in the queue behind this proof (the contract takes the entry after the finish).
-            const last = mission.items.every(
-              (i) =>
-                i.parcelId === parcelId ||
-                delivery.parcelState(mission.id, i.parcelId) !== "inTransit",
-            );
-            if (last && mission.cashMillimes !== null) {
-              delivery.finish(mission.id, {
-                trackingCode: mission.trackingCode,
-                at: occurredAt,
-                cashMillimes: mission.cashMillimes,
-              });
-              void navigate(`/${locale}/missions/${mission.id}/especes`, { replace: true });
-              return;
-            }
-            void navigate(detail, { replace: true });
-            return;
-          }
-          if (check.result === "wrong") {
-            const count = delivery.addWrong(mission.id, parcelId);
-            attempt.current = null;
-            setCode("");
-            const max = item.offlineCheck?.maxAttempts ?? count;
-            if (count >= max) {
-              setBlocked(true);
-              setMessage({ kind: "locked" });
-            } else setMessage({ kind: "wrong", left: max - count });
-          } else if (check.result === "locked") {
-            setBlocked(true);
-            setMessage({ kind: "locked" });
-          } else setMessage({ kind: "cannotCheck" });
-          break;
-        }
-        case "unavailable":
-          // The server did not give an answer we can use (401, 5xx): not "no network", no offline check. Same event on the retry.
-          attempt.current = {
-            code,
-            eventId,
-            occurredAt,
-            reported,
-            ...(position === undefined ? {} : { position }),
-          };
-          setMessage({ kind: "refusal", reason: "unavailable" });
-          break;
-        default:
-          setMessage({ kind: "refusal", reason: asRefusal(out.reason) });
-      }
-    } catch {
-      setMessage({ kind: "refusal", reason: "unavailable" });
-    } finally {
-      setBusy(false);
+              code,
+              wrongCount,
+              nowMs: serverNowMs(),
+            }),
+          maxAttempts: item.offlineCheck?.maxAttempts ?? null,
+        },
+        left: signal,
+        mission: {
+          parcelIds: mission.items.map((i) => i.parcelId),
+          cashMillimes: mission.cashMillimes,
+        },
+      },
+    );
+    setBusy(false);
+    // The same event again while the code was not judged: no usable answer, no way to check it, or held behind an earlier action.
+    if (!["unavailable", "cannotCheck", "held"].includes(out.kind)) attempt.current = null;
+    // Not once the driver left the screen, unless the cash is still to be entered (`due`).
+    const go = (to: string, due = false) => {
+      if (!signal.aborted || due) void navigate(to, { replace: true });
+    };
+    const especes = `${detail}/especes`;
+    switch (out.kind) {
+      case "done":
+        if (out.missionStatus === "finished")
+          // LIV-08: a mission with cash goes through AL12 before AL13.
+          go(
+            mission.cashMillimes === null ? `${detail}/termine` : especes,
+            out.due && mission.cashMillimes !== null,
+          );
+        else go(detail);
+        return;
+      case "kept":
+        // LIV-08: the last parcel of a mission with cash: AL12 opens at once, its entry waits in the queue behind this proof.
+        if (out.last && mission.cashMillimes !== null) go(especes, out.due);
+        else go(detail);
+        return;
+      case "wrong":
+        setCode("");
+        setMessage({ kind: "wrong", left: out.left });
+        return;
+      case "locked":
+        setBlocked(true);
+        setMessage({ kind: "locked" });
+        return;
+      case "cannotCheck":
+      case "held":
+        setMessage({ kind: out.kind });
+        return;
+      case "waiting":
+        setMessage({ kind: "held" });
+        return;
+      case "gone":
+        go(detail);
+        return;
+      case "unavailable":
+        setMessage({ kind: "refusal", reason: "unavailable" });
+        return;
+      case "refused":
+        if (out.stage === "rejected") {
+          // 200 `rejected`: the code is not kept.
+          setCode("");
+          setMessage({ kind: "refusal", reason: "illegalMove" });
+        } else if (out.stage === "refusal")
+          setMessage({ kind: "refusal", reason: asRefusal(out.reason as ProofRefusalShown) });
+        return;
+      default:
+        return;
     }
   }
 
@@ -288,7 +236,9 @@ export function CodeStep({ mission, parcelId }: { mission: Mission; parcelId: st
             ? message.left === null
               ? t("wrongNoCount")
               : t.rich("wrong", { count: message.left, ltr: (c) => <Ltr>{c}</Ltr> })
-            : t(message.kind)}
+            : message.kind === "held"
+              ? to("proofFirst")
+              : t(message.kind)}
         </Alert>
       )}
 

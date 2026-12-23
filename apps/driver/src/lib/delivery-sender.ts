@@ -1,0 +1,1123 @@
+import {
+  cashPort,
+  missionPort,
+  type CashRefusal,
+  type DeliveryFailure,
+  type MissionCashReason,
+  type MissionRefusal,
+  type MissionResult,
+  type PhotoRefusal,
+  type PhotoResult,
+  type ProofInput,
+  type ProofOutcome,
+  type ProofPosition,
+  type ProofRefusal,
+  type ProofRejectReason,
+} from "@/lib/data";
+import type { OfflineCheckResult } from "./delivery-proof";
+import {
+  itemId,
+  loadQueue,
+  queueKey,
+  saveQueue,
+  tryKey,
+  type ParcelProblem,
+  type QueueItem,
+  type QueuedCash,
+  type QueuedFailure,
+  type QueuedPhoto,
+  type QueuedProof,
+  type StoredRefusedCash,
+  type StoredState,
+} from "./offline-queue";
+import { photoStore } from "./photo-store";
+import { readItem } from "./storage";
+
+/**
+ * LIV-10, R402: the only code that sends proofs, failed deliveries and mission cash, one sender per driver, outside the screens (it
+ * lives through them and through a sign-out of the same driver).
+ *
+ * The server refuses a proof dated before an earlier-recorded proof, failed delivery, arrival or acceptance of the SAME mission, and a
+ * cash entry before the mission is finished. So each mission is a chain (proofs and failures by time of press, its cash last), sent one
+ * item at a time and stopped at the first item without an answer; missions never wait for each other, and no other action of the
+ * driver waits for any of this. Event ids and Idempotency-Keys make a second send harmless.
+ *
+ * An item is written in the driver's row at the press, before anything is awaited: a phone killed right after keeps it.
+ */
+
+/** The longest a screen waits for its answer before the action counts as kept. Provisional, not in the cahier. */
+export const DRAIN_CAP_MS = 15_000;
+/** While items wait, the queue is tried again this long after the end of the last run (#448). Provisional, not in the cahier. */
+export const RETRY_MS = 30_000;
+/** From this many sends without a usable answer an item counts as set aside (`isStuck`). It is never given up. Provisional. */
+export const STUCK_TRIES = 5;
+/** An item another tab (or a killed app) still marks `saving` is waited for this long, then sent as it is. Provisional. */
+export const SAVING_MS = 60_000;
+
+export type ParcelState = "inTransit" | "handedOver" | "pendingCheck" | "pendingFailure" | "failed";
+
+export type PendingProof = Omit<QueuedProof, "kind" | "queuedAt" | "saving">;
+export type PendingAction =
+  | ({ kind: "proof" } & PendingProof)
+  | ({ kind: "failure" } & Omit<QueuedFailure, "kind" | "queuedAt" | "saving">);
+/** A file of a queued action, by the file id of its `photos` entries. */
+export type PhotoFile = { id: string; blob: Blob };
+
+/** The cash entry the driver typed on AL12 (`collectedMillimes` null: received as expected). */
+export type CashEntryInput = {
+  missionId: string;
+  trackingCode: string;
+  collectedMillimes: number | null;
+  expectedMillimes: number;
+  reason?: MissionCashReason;
+  reasonNote?: string;
+};
+
+/** A delivery or pickup that ended: when, and the cash to enter (AL12) if the mission collects some. */
+export type FinishedDelivery = {
+  trackingCode: string;
+  at: string;
+  cashMillimes?: number | null;
+  /** Default `delivery`. */
+  kind?: "pickup" | "delivery";
+};
+
+/** What the sender must know of the mission to record its end (AL12) in the same step as the answer. */
+export type MissionEnd = { parcelIds: string[]; cashMillimes: number | null };
+
+export type SubmitOptions = {
+  files?: PhotoFile[];
+  /** Read while the item already waits in the row; the request gets it before it is sent. */
+  position?: Promise<ProofPosition | null>;
+  /** A code only: the phone's own check (R402), for when the server cannot be asked. */
+  check?: {
+    run(wrongCount: number): Promise<OfflineCheckResult>;
+    maxAttempts: number | null;
+  };
+  /** Aborted when the screen is left: from then on the item shows as waiting and a refusal is stored for the parcel. */
+  left?: AbortSignal;
+  mission?: MissionEnd;
+};
+
+export type Outcome =
+  /** A proof or failed delivery of one of these parcels already waits: nothing was added. */
+  | { kind: "waiting" }
+  | { kind: "done"; missionStatus: string; due: boolean }
+  /** No answer yet, the sending goes on behind. `due`: the last parcel of a mission with cash, AL12 is to be entered now. */
+  | {
+      kind: "kept";
+      id: string;
+      durable: boolean;
+      last: boolean;
+      due: boolean;
+      /** Not durable only: what became of it, for a screen that stayed: "no room" must not outlive the proof. */
+      later?: Promise<Outcome>;
+    }
+  /** Refused for good. `photos`: what was uploaded, so that the next event does not upload it again. */
+  | ({ kind: "refused"; photos: QueuedPhoto[] } & (
+      | { stage: "upload"; reason: Exclude<PhotoRefusal, "unavailable"> | "lost" }
+      | { stage: "rejected"; reason: ProofRejectReason }
+      | { stage: "refusal"; reason: ProofRefusal | MissionRefusal }
+    ))
+  | { kind: "wrong"; left: number | null }
+  | { kind: "locked" }
+  /** The code was not judged and the phone cannot check it: after a request with no network, or without any request. */
+  | { kind: "cannotCheck" }
+  | { kind: "held" }
+  | { kind: "unavailable" }
+  /** The item left the row without an answer for this screen: another tab took it. */
+  | { kind: "gone" };
+
+export type SenderSnapshot = {
+  state: StoredState & {
+    /** By `tryKey`, memory only: the server's `illegalMove` answers after a reload. */
+    settled: Record<string, "handedOver" | "failed">;
+  };
+  /** The items a screen waits for: they do not show as waiting yet. */
+  watched: ReadonlySet<string>;
+  sending: boolean;
+  /** Counts the finished runs: the retry timer is armed again after each. */
+  runs: number;
+};
+
+export type SenderDeps = { noteServerTime(iso: string): void; refresh(): Promise<void> };
+
+/**
+ * `offline` and `unavailable` end this mission's turn only: an upload that times out reads as `offline`, so it must not end the run.
+ * `stop` is not an answer at all.
+ */
+type RunResult = "empty" | "stop" | "offline" | "unavailable";
+type Sent = "next" | Exclude<RunResult, "empty">;
+
+type Waiter = {
+  resolve(outcome: Outcome): void;
+  options: SubmitOptions;
+  /** Undefined: the screen was told "kept, not stored" and stays; it is answered once there is more to say. */
+  timer?: ReturnType<typeof setTimeout>;
+  checking: boolean;
+};
+
+/** The server counted the offline wrongs of this answer: 200, or 422 `codeInvalid` / `agentRequired`. Anything else keeps them. */
+export function proofProcessed(outcome: ProofOutcome): boolean {
+  return outcome.ok || outcome.reason === "codeInvalid" || outcome.reason === "agentRequired";
+}
+
+/** The problem of an upload refused for good. */
+export function uploadProblem(reason: Exclude<PhotoRefusal, "unavailable">): ParcelProblem {
+  if (reason === "missionEnded") return { kind: "rejected", reason: "missionEnded" };
+  if (reason === "invalidPhoto" || reason === "photoRefused")
+    return { kind: "photo", reason: "refused" };
+  return { kind: "refusal", reason };
+}
+
+const serverId = (photos: QueuedPhoto[] | undefined, key: string): string =>
+  photos?.find((p) => p.key === key)?.photoId ?? key;
+
+/** The request and the event as the server takes them: the upload keys swapped for its photo ids. */
+function withPhotoIds(proof: ProofInput, photos: QueuedPhoto[] | undefined): ProofInput {
+  if (proof.kind === "code") return proof;
+  if (proof.kind === "photo") return { ...proof, photoId: serverId(photos, proof.photoId) };
+  return {
+    ...proof,
+    signaturePhotoId: serverId(photos, proof.signaturePhotoId),
+    photoId: serverId(photos, proof.photoId),
+  };
+}
+const withFailurePhotoIds = (failure: DeliveryFailure, photos: QueuedPhoto[]): DeliveryFailure => ({
+  ...failure,
+  parcels: failure.parcels.map((p) => ({ ...p, photoId: serverId(photos, p.photoId) })),
+});
+
+type Action = QueuedProof | QueuedFailure;
+
+const parcelsOf = (item: PendingAction | Action): string[] =>
+  item.kind === "proof" ? [item.parcelId] : item.failure.parcels.map((p) => p.parcelId);
+const pressedAt = (i: PendingAction | Action): string =>
+  i.kind === "proof" ? i.request.occurredAt : i.failure.occurredAt;
+const isCode = (item: QueueItem): boolean =>
+  item.kind === "proof" && item.request.proof.kind === "code";
+
+const filesOf = (items: QueueItem[]): Set<string> =>
+  new Set(
+    items.flatMap((i) =>
+      i.kind === "cash"
+        ? []
+        : (i.photos ?? []).filter((p) => p.photoId === null).map((p) => p.file),
+    ),
+  );
+
+/** One mission's items in the order they are sent: by time of press, its cash always last (even when queued earlier). */
+function chainOf(items: QueueItem[], missionId: string): QueueItem[] {
+  const mine = items.filter((i) => i.missionId === missionId);
+  return [
+    ...mine
+      .filter((i): i is Action => i.kind !== "cash")
+      .sort((a, b) => Date.parse(pressedAt(a)) - Date.parse(pressedAt(b))),
+    ...mine.filter((i) => i.kind === "cash"),
+  ];
+}
+
+export function parcelStateIn(
+  state: SenderSnapshot["state"],
+  missionId: string,
+  parcelId: string,
+  watched: ReadonlySet<string> = new Set(),
+): ParcelState {
+  const waiting = state.items.filter(
+    (i): i is Action =>
+      i.kind !== "cash" &&
+      i.missionId === missionId &&
+      !watched.has(itemId(i)) &&
+      parcelsOf(i).includes(parcelId),
+  );
+  if (waiting.some((i) => i.kind === "proof")) return "pendingCheck";
+  if (waiting.length > 0) return "pendingFailure";
+  return state.settled[tryKey(missionId, parcelId)] ?? "inTransit";
+}
+
+const without = <T>(record: Record<string, T>, key: string): Record<string, T> =>
+  Object.fromEntries(Object.entries(record).filter(([k]) => k !== key));
+
+const STORED_REASONS: CashRefusal[] = [
+  "notFinished",
+  "notOpen",
+  "alreadyEntered",
+  "noCash",
+  "reasonRequired",
+];
+
+export class DeliverySender {
+  private state: SenderSnapshot["state"];
+  private snapshot: SenderSnapshot;
+  private listeners = new Set<() => void>();
+  private deps: SenderDeps | null = null;
+  private alive = true;
+  /** A write failed: the memory is the base until one works again. */
+  private dirty = false;
+  private watched = new Map<string, AbortSignal | undefined>();
+  private waiters = new Map<string, Waiter>();
+  /** The images of the items, also here so that a phone whose photo store is full still sends. */
+  private blobs = new Map<string, Blob>();
+  private unstored = new Set<string>();
+  /** What an item still waits for before it can be sent: its images and position, or the phone's check of its code. */
+  private preparing = new Map<string, Promise<void>>();
+  private inFlight = new Set<string>();
+  private tries = new Map<string, number>();
+  /** By mission, when it was last tried (a counter: two tries can share a millisecond). */
+  private lastTried = new Map<string, number>();
+  private turn = 0;
+  private chains = new Map<string, Promise<RunResult>>();
+  private flushing: Promise<void> | null = null;
+  private runs = 0;
+
+  constructor(readonly driverId: string) {
+    const loaded = loadQueue(driverId);
+    // Written back: what a load forgets (a finished delivery whose cash is sent) must not come back with the next read.
+    if (readItem(queueKey(driverId)) !== null) saveQueue(driverId, loaded);
+    this.state = { ...loaded, settled: {} };
+    this.snapshot = this.shot();
+  }
+
+  subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  };
+
+  getSnapshot = (): SenderSnapshot => this.snapshot;
+
+  start(deps: SenderDeps): void {
+    this.deps = deps;
+    this.alive = true;
+    window.addEventListener("storage", this.onStorage);
+    this.sync();
+    this.publish();
+    void photoStore.sweep(
+      this.driverId,
+      (file) => this.blobs.has(file) || filesOf(this.state.items).has(file),
+    );
+  }
+
+  /** No new request from now on; the answer of one already sent is still applied to this driver's row. No screen is told anything. */
+  stop(): void {
+    this.alive = false;
+    window.removeEventListener("storage", this.onStorage);
+    for (const waiter of this.waiters.values()) clearTimeout(waiter.timer);
+    this.waiters.clear();
+    this.watched.clear();
+    this.publish();
+  }
+
+  isStuck(item: QueueItem): boolean {
+    return (this.tries.get(itemId(item)) ?? 0) >= STUCK_TRIES;
+  }
+
+  /** Called at the press. Resolves with what became of the action; never, once the driver signed out. */
+  submit(action: PendingAction, options: SubmitOptions = {}): Promise<Outcome> {
+    this.sync();
+    const parcelIds = parcelsOf(action);
+    const waiting = this.state.items.some(
+      (i) =>
+        i.kind !== "cash" &&
+        i.missionId === action.missionId &&
+        parcelsOf(i).some((id) => parcelIds.includes(id)),
+    );
+    if (waiting) return Promise.resolve({ kind: "waiting" });
+    const at = pressedAt(action);
+    const item: Action = { ...action, queuedAt: at, saving: true };
+    const id = itemId(item);
+    const files = options.files ?? [];
+    for (const file of files) this.blobs.set(file.id, file.blob);
+    const outcome = this.watch(id, options);
+    this.update((s) => {
+      let problems = s.problems;
+      for (const parcelId of parcelIds)
+        problems = without(problems, tryKey(action.missionId, parcelId));
+      // AL15 lists the oldest first; a cash entry stays where it is (`chainOf` sends it last anyway).
+      const later = s.items.findIndex(
+        (i) => i.kind !== "cash" && Date.parse(pressedAt(i)) > Date.parse(at),
+      );
+      const place = later === -1 ? s.items.length : later;
+      return {
+        ...s,
+        problems,
+        items: [...s.items.slice(0, place), item, ...s.items.slice(place)],
+      };
+    });
+    this.prepare(id, this.save(id, files, options.position));
+    if (this.alive) void this.runChain(action.missionId);
+    return outcome;
+  }
+
+  /** Waits again for an item that was kept: the button of a screen whose phone could not store it. */
+  wait(id: string, options: SubmitOptions = {}): Promise<Outcome> {
+    this.sync();
+    const item = this.find(id);
+    if (item === undefined) return Promise.resolve({ kind: "gone" });
+    const outcome = this.watch(id, options);
+    this.publish();
+    if (this.alive) void this.runChain(item.missionId);
+    return outcome;
+  }
+
+  queueCash(entry: CashEntryInput): void {
+    this.sync();
+    if (this.state.items.some((i) => i.kind === "cash" && i.missionId === entry.missionId)) return;
+    const item: QueuedCash = {
+      kind: "cash",
+      missionId: entry.missionId,
+      trackingCode: entry.trackingCode,
+      idempotencyKey: crypto.randomUUID(),
+      collectedMillimes: entry.collectedMillimes,
+      expectedMillimes: entry.expectedMillimes,
+      ...(entry.reason === undefined ? {} : { reason: entry.reason }),
+      ...(entry.reasonNote === undefined ? {} : { reasonNote: entry.reasonNote }),
+      queuedAt: new Date().toISOString(),
+    };
+    this.update((s) => {
+      const done = s.finished[entry.missionId];
+      return {
+        ...s,
+        items: [...s.items, item],
+        refused: without(s.refused, entry.missionId),
+        finished:
+          done === undefined
+            ? s.finished
+            : { ...s.finished, [entry.missionId]: { ...done, cashEntered: true } },
+      };
+    });
+    if (this.alive) void this.runChain(entry.missionId);
+  }
+
+  /** The delivery ended. False when its cash is entered already: there is nothing more to ask. */
+  finish(missionId: string, finished: FinishedDelivery): boolean {
+    this.sync();
+    if (this.state.finished[missionId]?.cashEntered) return false;
+    this.update((s) => ({
+      ...s,
+      finished: {
+        ...s.finished,
+        [missionId]: {
+          trackingCode: finished.trackingCode,
+          at: finished.at,
+          cashMillimes: finished.cashMillimes ?? null,
+          kind: finished.kind ?? "delivery",
+          cashEntered: false,
+        },
+      },
+    }));
+    return true;
+  }
+
+  dismissRefusedCash(missionId: string): void {
+    this.update((s) => ({ ...s, refused: without(s.refused, missionId) }));
+  }
+
+  clearProblem(missionId: string, parcelId: string): void {
+    this.update((s) => ({ ...s, problems: without(s.problems, tryKey(missionId, parcelId)) }));
+  }
+
+  /** Sends every pending item again: the triggers and the retry button. */
+  async retry(): Promise<void> {
+    this.sync();
+    if (this.flushing === null && this.chains.size === 0 && this.state.items.length === 0) return;
+    await this.flush();
+    if (this.alive) await this.deps?.refresh();
+  }
+
+  /** All chains one after the other, the one tried longest ago first (never tried before all), then the oldest. */
+  flush(): Promise<void> {
+    this.flushing ??= this.flushAll().finally(() => {
+      this.flushing = null;
+      this.publish();
+    });
+    this.publish();
+    return this.flushing;
+  }
+
+  private async flushAll(): Promise<void> {
+    const done = new Set<string>();
+    // Read again each time: an action made meanwhile goes too.
+    while (this.alive) {
+      this.sync();
+      const heads = [...new Set(this.state.items.map((i) => i.missionId))]
+        .filter((id) => !done.has(id))
+        .map((id) => chainOf(this.state.items, id)[0] as QueueItem)
+        .sort(
+          (a, b) =>
+            (this.lastTried.get(a.missionId) ?? 0) - (this.lastTried.get(b.missionId) ?? 0) ||
+            Date.parse(a.queuedAt) - Date.parse(b.queuedAt),
+        );
+      const next = heads[0];
+      if (next === undefined) return;
+      done.add(next.missionId);
+      await this.runChain(next.missionId);
+    }
+  }
+
+  /** At most one run per mission: a second call joins it. */
+  private runChain(missionId: string): Promise<RunResult> {
+    let run = this.chains.get(missionId);
+    if (run === undefined) {
+      run = this.drive(missionId);
+      this.chains.set(missionId, run);
+      this.publish();
+    }
+    return run;
+  }
+
+  private async drive(missionId: string): Promise<RunResult> {
+    let result: RunResult;
+    try {
+      // An item added after the last look and before the lock was let go gets its own pass.
+      do result = await this.locked(missionId);
+      while (result === "empty" && this.alive && chainOf(this.state.items, missionId).length > 0);
+    } catch {
+      result = "stop";
+    }
+    // No await from here: an action made now must start a new run, not join this finished one.
+    this.chains.delete(missionId);
+    this.runs += 1;
+    this.sync();
+    this.settleGone();
+    this.stopped(missionId, result);
+    this.publish();
+    return result;
+  }
+
+  /** One tab at a time per mission, where the browser can say so. */
+  private async locked(missionId: string): Promise<RunResult> {
+    await Promise.resolve();
+    const locks = typeof navigator === "undefined" ? undefined : navigator.locks;
+    if (!locks) return this.pass(missionId);
+    return locks.request(
+      `fg.driver.send.${this.driverId}.${missionId}`,
+      { ifAvailable: true },
+      async (lock) => (lock === null ? "stop" : this.pass(missionId)),
+    );
+  }
+
+  /** Sends the chain's first item until there is none or one gets no usable answer. */
+  private async pass(missionId: string): Promise<RunResult> {
+    while (this.alive) {
+      this.sync();
+      const item = chainOf(this.state.items, missionId)[0];
+      if (item === undefined) return "empty";
+      const id = itemId(item);
+      const before = this.preparing.get(id);
+      if (before !== undefined) {
+        await before;
+        continue;
+      }
+      // Either side of now: a clock set back must not hold the chain for as long as it was set back.
+      if (
+        item.kind !== "cash" &&
+        item.saving &&
+        Math.abs(Date.now() - Date.parse(item.queuedAt)) < SAVING_MS
+      )
+        return "stop";
+      this.inFlight.add(id);
+      this.lastTried.set(missionId, (this.turn += 1));
+      let sent: Sent;
+      try {
+        sent = item.kind === "cash" ? await this.sendCash(item) : await this.sendAction(id);
+      } finally {
+        this.inFlight.delete(id);
+      }
+      // `offline` on a phone that says it has network: a send too slow to ever pass. Airplane mode does not count.
+      const failed =
+        sent === "unavailable" ||
+        (sent === "offline" && typeof navigator !== "undefined" && navigator.onLine !== false);
+      if (failed) this.tries.set(id, (this.tries.get(id) ?? 0) + 1);
+      if (sent !== "next") return sent;
+    }
+    return "stop";
+  }
+
+  private async sendAction(id: string): Promise<Sent> {
+    const uploaded = await this.upload(id);
+    if (uploaded !== null) return uploaded;
+    const item = this.find(id);
+    if (item === undefined || item.kind === "cash") return "next";
+    if (!this.alive) return "stop";
+    return item.kind === "proof" ? this.sendProof(item) : this.sendFailure(item);
+  }
+
+  /** Uploads what is not uploaded yet. Null: the item holds every photo id. */
+  private async upload(id: string): Promise<Sent | null> {
+    for (;;) {
+      const item = this.find(id);
+      if (item === undefined || item.kind === "cash") return "next";
+      const entry = item.photos?.find((p) => p.photoId === null);
+      if (entry === undefined) return null;
+      const blob = this.blobs.get(entry.file) ?? (await photoStore.get(entry.file));
+      if (!this.alive) return "stop";
+      if (blob === "unreadable") return "unavailable";
+      if (blob === null) {
+        this.refused(item, { stage: "upload", reason: "lost" }, { kind: "photo", reason: "lost" });
+        return "next";
+      }
+      let result: PhotoResult;
+      try {
+        result = await missionPort().uploadPhoto(item.missionId, blob, entry.key);
+      } catch {
+        return "unavailable";
+      }
+      if (!result.ok) {
+        if (result.reason === "unavailable") return result.offline ? "offline" : "unavailable";
+        this.refused(
+          this.find(id) as Action,
+          { stage: "upload", reason: result.reason },
+          uploadProblem(result.reason),
+        );
+        return "next";
+      }
+      const { photoId } = result;
+      const stored = this.update((s) => ({
+        ...s,
+        items: s.items.map((i) =>
+          itemId(i) === id && i.kind !== "cash" && i.photos !== undefined
+            ? { ...i, photos: i.photos.map((p) => (p.key === entry.key ? { ...p, photoId } : p)) }
+            : i,
+        ),
+      }));
+      // Removed only once the row no longer names it.
+      if (stored && !filesOf(this.state.items).has(entry.file)) this.forget(entry.file);
+    }
+  }
+
+  private async sendProof(item: QueuedProof): Promise<Sent> {
+    const id = itemId(item);
+    const key = tryKey(item.missionId, item.parcelId);
+    let outcome: ProofOutcome;
+    try {
+      outcome = await missionPort().submitProof(item.missionId, item.parcelId, {
+        ...item.request,
+        proof: withPhotoIds(item.request.proof, item.photos),
+        clientSentAt: new Date().toISOString(),
+      });
+    } catch {
+      return this.noAnswer(item, "unavailable");
+    }
+    if (this.alive) this.deps?.noteServerTime(outcome.serverNow);
+    if (!outcome.ok && (outcome.reason === "offline" || outcome.reason === "unavailable"))
+      return this.noAnswer(item, outcome.reason);
+    const sent = item.request.proof.kind === "code" ? item.request.proof.offlineFailedAttempts : 0;
+    const gate =
+      (!outcome.ok && outcome.reason === "agentRequired") ||
+      (outcome.ok && outcome.status === "rejected" && outcome.reason === "codeInvalid");
+    const processed = proofProcessed(outcome);
+    // The server processed the event (200, 422 codeInvalid or agentRequired): it counted these wrongs.
+    const counted = (s: SenderSnapshot["state"]): SenderSnapshot["state"] => ({
+      ...s,
+      wrong: processed ? { ...s.wrong, [key]: Math.max(0, (s.wrong[key] ?? 0) - sent) } : s.wrong,
+      locked: gate ? { ...s.locked, [key]: true } : s.locked,
+    });
+    if (outcome.ok && outcome.status === "verified") {
+      this.verified(item, outcome.missionStatus, counted);
+    } else if (outcome.ok) {
+      const reason = outcome.reason ?? "stateChanged";
+      this.refused(item, { stage: "rejected", reason }, { kind: "rejected", reason }, counted);
+    } else {
+      const problem: ParcelProblem = { kind: "refusal", reason: outcome.reason };
+      // The code screen words these two itself.
+      const told: Outcome | undefined = !isCode(item)
+        ? undefined
+        : outcome.reason === "codeInvalid"
+          ? { kind: "wrong", left: outcome.attemptsLeft ?? null }
+          : outcome.reason === "agentRequired"
+            ? { kind: "locked" }
+            : undefined;
+      this.refused(item, { stage: "refusal", reason: outcome.reason }, problem, counted, told);
+    }
+    this.tries.delete(id);
+    return "next";
+  }
+
+  /** A proof with no usable answer stays. A code on `unavailable` with its screen there leaves: the screen sends it again. */
+  private noAnswer(item: QueuedProof, reason: "offline" | "unavailable"): Sent {
+    const id = itemId(item);
+    if (reason === "unavailable" && isCode(item) && this.attached(id)) {
+      this.remove(item);
+      this.settle(id, { kind: "unavailable" });
+    }
+    return reason;
+  }
+
+  private verified(
+    item: QueuedProof,
+    missionStatus: string,
+    also: (s: SenderSnapshot["state"]) => SenderSnapshot["state"],
+  ): void {
+    const id = itemId(item);
+    const key = tryKey(item.missionId, item.parcelId);
+    const waiter = this.waiters.get(id);
+    const done = missionStatus === "finished";
+    let due = false;
+    this.remove(item, (s) => {
+      const next = also({
+        ...s,
+        problems: without(s.problems, key),
+        settled: { ...s.settled, [key]: "handedOver" },
+      });
+      const known = next.finished[item.missionId];
+      // The driver may have entered the cash behind this proof already (AL12 right after an offline handover): that row stays.
+      if (!done || (waiter === undefined && known !== undefined) || known?.cashEntered) return next;
+      // A screen still waits: AL12 asks for the cash. None: the server recorded it as collected as expected (0052).
+      const cashMillimes = waiter?.options.mission?.cashMillimes ?? null;
+      due = waiter !== undefined;
+      return {
+        ...next,
+        finished: {
+          ...next.finished,
+          [item.missionId]: {
+            trackingCode: item.trackingCode,
+            at: item.request.occurredAt,
+            cashMillimes,
+            kind: "delivery",
+            cashEntered: waiter === undefined,
+          },
+        },
+      };
+    });
+    this.settle(id, { kind: "done", missionStatus, due });
+    this.changed();
+  }
+
+  private async sendFailure(item: QueuedFailure): Promise<Sent> {
+    let result: MissionResult;
+    try {
+      result = await missionPort().deliveryFailed(
+        item.missionId,
+        withFailurePhotoIds(item.failure, item.photos),
+      );
+    } catch {
+      return "unavailable";
+    }
+    if (this.alive) this.deps?.noteServerTime(result.serverNow);
+    if (!result.ok && (result.reason === "offline" || result.reason === "unavailable"))
+      return result.reason;
+    const id = itemId(item);
+    this.tries.delete(id);
+    if (!result.ok) {
+      this.refused(
+        item,
+        { stage: "refusal", reason: result.reason },
+        { kind: "refusal", reason: result.reason },
+      );
+      return "next";
+    }
+    this.remove(item, (s) => {
+      const wrong = { ...s.wrong };
+      const settled = { ...s.settled };
+      let problems = s.problems;
+      for (const p of item.failure.parcels) {
+        const key = tryKey(item.missionId, p.parcelId);
+        wrong[key] = Math.max(0, (wrong[key] ?? 0) - p.offlineFailedAttempts);
+        settled[key] = "failed";
+        problems = without(problems, key);
+      }
+      return { ...s, wrong, settled, problems };
+    });
+    this.settle(id, { kind: "done", missionStatus: result.mission.status, due: false });
+    this.changed();
+    return "next";
+  }
+
+  /** Sends one cash entry with its key. Final answers drop it (a replay or a refusal gets the same answer again). */
+  private async sendCash(item: QueuedCash): Promise<Sent> {
+    let result;
+    try {
+      result = await cashPort().enterMissionCash(
+        item.missionId,
+        {
+          collectedMillimes: item.collectedMillimes,
+          ...(item.reason === undefined ? {} : { reason: item.reason }),
+          ...(item.reasonNote === undefined ? {} : { reasonNote: item.reasonNote }),
+        },
+        item.idempotencyKey,
+      );
+    } catch {
+      return "unavailable";
+    }
+    if (!result.ok && (result.reason === "offline" || result.reason === "unavailable"))
+      return result.reason;
+    const refusal = result.ok ? null : result.reason;
+    this.tries.delete(itemId(item));
+    this.update((s) => ({
+      ...s,
+      items: s.items.filter((i) => itemId(i) !== itemId(item)),
+      // notFinished: the mission is not finished, so the AL12 row must not send the driver to AL13.
+      finished: refusal === "notFinished" ? without(s.finished, item.missionId) : s.finished,
+      // Refused for good: kept for AL15 with the reason, never dropped without a word.
+      refused:
+        refusal === null
+          ? without(s.refused, item.missionId)
+          : {
+              ...s.refused,
+              [item.missionId]: {
+                missionId: item.missionId,
+                trackingCode: item.trackingCode,
+                collectedMillimes: item.collectedMillimes,
+                expectedMillimes: item.expectedMillimes,
+                reason: STORED_REASONS.includes(refusal)
+                  ? (refusal as StoredRefusedCash["reason"])
+                  : "other",
+                at: new Date().toISOString(),
+              },
+            },
+    }));
+    this.changed();
+    return "next";
+  }
+
+  /**
+   * Drops an action refused for good. Its screen says why when it is there, otherwise each parcel does (AL09, AL15). What counted on
+   * it (AL12, a cash entry behind it) is taken back.
+   */
+  private refused(
+    item: Action,
+    why: Extract<Outcome, { kind: "refused" }> extends infer R
+      ? R extends { stage: string; reason: unknown }
+        ? Pick<R, "stage" | "reason">
+        : never
+      : never,
+    problem: ParcelProblem,
+    also: (s: SenderSnapshot["state"]) => SenderSnapshot["state"] = (s) => s,
+    told?: Outcome,
+  ): void {
+    const id = itemId(item);
+    const attached = this.attached(id);
+    this.remove(item, (s) => {
+      const next = also(attached ? s : withProblem(s, item, problem));
+      // The mission did not finish: the AL12 row has nothing to enter. A cash entry queued behind this item is withdrawn on
+      // purpose, into `refused` (not silently removed): the server would only answer 409 notFinished.
+      const behind = next.items.find((i) => i.kind === "cash" && i.missionId === item.missionId);
+      return {
+        ...next,
+        items: behind === undefined ? next.items : next.items.filter((i) => i !== behind),
+        refused:
+          behind?.kind === "cash"
+            ? {
+                ...next.refused,
+                [behind.missionId]: {
+                  missionId: behind.missionId,
+                  trackingCode: behind.trackingCode,
+                  collectedMillimes: behind.collectedMillimes,
+                  expectedMillimes: behind.expectedMillimes,
+                  reason: "notFinished" as const,
+                  at: new Date().toISOString(),
+                },
+              }
+            : next.refused,
+        finished: without(next.finished, item.missionId),
+      };
+    });
+    this.tries.delete(id);
+    this.settle(id, told ?? ({ kind: "refused", photos: item.photos ?? [], ...why } as Outcome));
+    this.changed();
+  }
+
+  /** Takes the item out of the row, then its files: a reload must never find an item without its photos. */
+  private remove(
+    item: Action,
+    also: (s: SenderSnapshot["state"]) => SenderSnapshot["state"] = (s) => s,
+  ): void {
+    const stored = this.update((s) =>
+      also({ ...s, items: s.items.filter((i) => itemId(i) !== itemId(item)) }),
+    );
+    for (const photo of item.photos ?? []) {
+      this.blobs.delete(photo.file);
+      this.unstored.delete(photo.file);
+      if (stored) void photoStore.remove(photo.file);
+    }
+  }
+
+  private forget(file: string): void {
+    this.blobs.delete(file);
+    this.unstored.delete(file);
+    void photoStore.remove(file);
+  }
+
+  /** A run ended: the screens still waiting on this mission get their answer, without one from the server. */
+  private stopped(missionId: string, result: RunResult): void {
+    const chain = chainOf(this.state.items, missionId);
+    for (const [index, item] of chain.entries()) {
+      const id = itemId(item);
+      const waiter = this.waiters.get(id);
+      if (waiter === undefined) continue;
+      // R402: the phone judges a code only for lack of a network or of a request, never for a server that answered badly.
+      const answeredBadly = index === 0 && result === "unavailable";
+      if (isCode(item) && waiter.options.check !== undefined && !answeredBadly)
+        this.checkCode(id, index === 0 && result === "offline");
+      else this.keepWhenStored(id);
+    }
+  }
+
+  /** Only once stored (or not) can the screen be told whether the phone keeps it. The photo store has its own time limit. */
+  private keepWhenStored(id: string): void {
+    const storing = this.preparing.get(id);
+    if (storing === undefined) this.keep(id);
+    else void storing.then(() => this.keep(id));
+  }
+
+  private settleGone(): void {
+    for (const id of [...this.waiters.keys()])
+      if (this.find(id) === undefined) this.settle(id, { kind: "gone" });
+  }
+
+  /** R402: the phone judges a code the server could not. `tried`: a request left and found no network. */
+  private checkCode(id: string, tried: boolean): void {
+    const waiter = this.waiters.get(id);
+    if (waiter === undefined || waiter.checking) return;
+    const { check } = waiter.options;
+    if (check === undefined) return;
+    waiter.checking = true;
+    const before = this.preparing.get(id);
+    this.prepare(
+      id,
+      (async () => {
+        await before;
+        this.sync();
+        const item = this.find(id);
+        if (item === undefined) return this.settle(id, { kind: "gone" });
+        if (item.kind !== "proof") return;
+        const key = tryKey(item.missionId, item.parcelId);
+        const { result } = await check
+          .run(this.state.wrong[key] ?? 0)
+          .catch((): OfflineCheckResult => ({ result: "none" }));
+        if (this.waiters.get(id) !== waiter) return;
+        // Another tab sent it during the check: the server judged it, nothing is counted here.
+        this.sync();
+        if (this.find(id) === undefined) return this.settle(id, { kind: "gone" });
+        if (result === "match") {
+          this.update((s) => ({
+            ...s,
+            items: s.items.map((i) =>
+              itemId(i) === id && i.kind === "proof" && i.request.proof.kind === "code"
+                ? {
+                    ...i,
+                    request: { ...i.request, proof: { ...i.request.proof, checkedOffline: true } },
+                  }
+                : i,
+            ),
+          }));
+          return this.keep(id);
+        }
+        const attached = this.attached(id);
+        // Nobody to tell that it cannot be checked: it stays and the server judges it later.
+        if (!attached && (result === "expired" || result === "none")) return this.keep(id);
+        let outcome: Outcome = tried ? { kind: "cannotCheck" } : { kind: "held" };
+        let lock = result === "locked";
+        const count = (this.state.wrong[key] ?? 0) + 1;
+        if (result === "wrong") {
+          const max = check.maxAttempts ?? count;
+          lock = count >= max;
+          outcome = { kind: "wrong", left: max - count };
+        }
+        if (lock) outcome = { kind: "locked" };
+        this.remove(item, (s) => {
+          const next = {
+            ...s,
+            wrong: result === "wrong" ? { ...s.wrong, [key]: count } : s.wrong,
+            locked: lock ? { ...s.locked, [key]: true as const } : s.locked,
+          };
+          return attached || (result !== "wrong" && !lock)
+            ? next
+            : withProblem(next, item, {
+                kind: "refusal",
+                reason: lock ? "agentRequired" : "codeInvalid",
+              });
+        });
+        this.settle(id, outcome);
+      })(),
+    );
+  }
+
+  /** The answer did not come: the action is kept and shows as waiting. */
+  private keep(id: string): void {
+    const waiter = this.waiters.get(id);
+    const item = this.find(id);
+    if (waiter === undefined || item === undefined || item.kind === "cash") return;
+    const own = parcelsOf(item);
+    const { mission } = waiter.options;
+    // As the phone knows it now, not at the press.
+    const last =
+      mission !== undefined &&
+      mission.parcelIds.every(
+        (p) => own.includes(p) || parcelStateIn(this.state, item.missionId, p) !== "inTransit",
+      );
+    const durable =
+      !this.dirty &&
+      (item.photos ?? []).every((p) => p.photoId !== null || !this.unstored.has(p.file));
+    let due = false;
+    // LIV-08: the cash of the last parcel is in the driver's hands now; its entry waits behind the proof. A screen whose phone could
+    // not keep its photos stays instead (a code leaves anyway).
+    if (last && item.kind === "proof" && mission.cashMillimes !== null && (durable || isCode(item)))
+      due = this.finish(item.missionId, {
+        trackingCode: item.trackingCode,
+        at: item.request.occurredAt,
+        cashMillimes: mission.cashMillimes,
+      });
+    const kept = { kind: "kept" as const, id, durable, last, due };
+    // A code's screen leaves either way.
+    if (durable || isCode(item)) return this.settle(id, kept, !durable);
+    // This screen stays and was told already.
+    if (waiter.timer === undefined) return;
+    let resolve: Waiter["resolve"] = () => {};
+    const later = new Promise<Outcome>((done) => (resolve = done));
+    this.settle(id, { ...kept, later }, true);
+    this.waiters.set(id, { resolve, options: waiter.options, checking: false });
+  }
+
+  private watch(id: string, options: SubmitOptions): Promise<Outcome> {
+    // Signed out while the screen prepared the action: it is kept, and nobody is told anything.
+    if (!this.alive) return new Promise<Outcome>(() => {});
+    this.watched.set(id, options.left);
+    options.left?.addEventListener("abort", () => this.publish(), { once: true });
+    return new Promise<Outcome>((resolve) => {
+      const timer = setTimeout(() => this.late(id), DRAIN_CAP_MS);
+      this.waiters.set(id, { resolve, options, timer, checking: false });
+    });
+  }
+
+  /** 15 s passed. A code already sent waits for its answer (the request has its own time limit). */
+  private late(id: string): void {
+    const item = this.find(id);
+    if (item === undefined) return;
+    if (!isCode(item) || this.waiters.get(id)?.options.check === undefined) this.keepWhenStored(id);
+    else if (!this.inFlight.has(id)) this.checkCode(id, false);
+  }
+
+  private settle(id: string, outcome: Outcome, stayWatched = false): void {
+    const waiter = this.waiters.get(id);
+    if (waiter !== undefined) {
+      clearTimeout(waiter.timer);
+      this.waiters.delete(id);
+    }
+    if (!stayWatched) this.watched.delete(id);
+    this.publish();
+    waiter?.resolve(outcome);
+  }
+
+  /** A screen is there to say what happened. */
+  private attached(id: string): boolean {
+    const waiter = this.waiters.get(id);
+    return waiter !== undefined && !waiter.options.left?.aborted;
+  }
+
+  /** A final answer changed something on the server. */
+  private changed(): void {
+    if (this.alive) void this.deps?.refresh();
+  }
+
+  private prepare(id: string, work: Promise<void>): void {
+    const done: Promise<void> = work
+      .catch(() => {})
+      .then(() => {
+        if (this.preparing.get(id) === done) this.preparing.delete(id);
+      });
+    this.preparing.set(id, done);
+  }
+
+  private async save(
+    id: string,
+    files: PhotoFile[],
+    position: Promise<ProofPosition | null> | undefined,
+  ): Promise<void> {
+    const read = position?.catch(() => null);
+    for (const file of files)
+      if (!(await photoStore.put(this.driverId, file.id, file.blob))) this.unstored.add(file.id);
+    const here = (await read) ?? null;
+    this.update((s) => ({
+      ...s,
+      items: s.items.map((i): QueueItem => {
+        if (itemId(i) !== id || i.kind === "cash") return i;
+        const item = { ...i };
+        delete item.saving;
+        if (here === null) return item;
+        return item.kind === "proof"
+          ? { ...item, request: { ...item.request, position: here } }
+          : { ...item, failure: { ...item.failure, position: here } };
+      }),
+    }));
+  }
+
+  private find(id: string): QueueItem | undefined {
+    return this.state.items.find((i) => itemId(i) === id);
+  }
+
+  private onStorage = (event: StorageEvent): void => {
+    if (event.key !== null && event.key !== queueKey(this.driverId)) return;
+    this.sync();
+    this.settleGone();
+    this.publish();
+  };
+
+  /** Reads the row again: another tab may have written it. */
+  private sync(): void {
+    if (this.dirty) return;
+    this.state = {
+      ...loadQueue(this.driverId, { keepDone: true }),
+      settled: this.state.settled,
+    };
+  }
+
+  /** Read, change and write in one synchronous step, so that two tabs do not overwrite each other. False: not written. */
+  private update(change: (s: SenderSnapshot["state"]) => SenderSnapshot["state"]): boolean {
+    this.sync();
+    this.state = change(this.state);
+    const { items, refused, wrong, locked, finished, problems } = this.state;
+    this.dirty = !saveQueue(this.driverId, { items, refused, wrong, locked, finished, problems });
+    this.publish();
+    return !this.dirty;
+  }
+
+  private shot(): SenderSnapshot {
+    return {
+      state: this.state,
+      watched: new Set([...this.watched].filter(([, left]) => !left?.aborted).map(([id]) => id)),
+      sending: this.flushing !== null || this.chains.size > 0,
+      runs: this.runs,
+    };
+  }
+
+  private publish(): void {
+    this.snapshot = this.shot();
+    for (const listener of [...this.listeners]) listener();
+  }
+}
+
+function withProblem(
+  s: SenderSnapshot["state"],
+  item: Action,
+  problem: ParcelProblem,
+): SenderSnapshot["state"] {
+  let problems = s.problems;
+  for (const parcelId of parcelsOf(item))
+    problems = {
+      ...problems,
+      [tryKey(item.missionId, parcelId)]: {
+        missionId: item.missionId,
+        parcelId,
+        trackingCode: item.trackingCode,
+        action: item.kind,
+        ...(item.kind === "proof" ? { proof: item.request.proof.kind } : {}),
+        problem,
+      },
+    };
+  return { ...s, problems };
+}
+
+const senders = new Map<string, DeliverySender>();
+
+export function senderFor(driverId: string): DeliverySender {
+  let sender = senders.get(driverId);
+  if (sender === undefined) senders.set(driverId, (sender = new DeliverySender(driverId)));
+  return sender;
+}
+
+/** Tests only: the app starting again (a reload forgets everything but the stored row and files). */
+export function resetSenders(): void {
+  for (const sender of senders.values()) sender.stop();
+  senders.clear();
+}

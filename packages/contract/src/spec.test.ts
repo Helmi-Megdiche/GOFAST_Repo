@@ -2829,9 +2829,27 @@ describe("GH-230 P1c: mission events, photos and the parcel queue", () => {
     );
   });
 
+  it("RA13 R504 R505: an import report names the three fees of its orders, and the real send can carry those the merchant saw", () => {
+    expect(required("OrderImport")).toContain("announced_fees");
+    expect(props("OrderImport").announced_fees).toMatchObject({
+      oneOf: [{ $ref: "#/components/schemas/AnnouncedFees" }, { type: "null" }],
+    });
+    for (const name of ["retry", "return", "travel"]) {
+      const field = `accepted_${name}_fee_millimes`;
+      expect(props("OrderImportInput")[field], field).toMatchObject({
+        $ref: "#/components/schemas/Money",
+      });
+      expect(required("OrderImportInput"), field).not.toContain(field);
+      expect(description("createOrderImport"), field).toContain(`\`${field}\``);
+    }
+  });
+
   it("R504 R505: a quote always carries the three fees it announces, and an invoice can bill a new attempt", () => {
     expect(required("Quote")).toContain("announced_fees");
-    const fees = props("Quote").announced_fees as Json;
+    const fees = schemas.AnnouncedFees as Json;
+    expect(props("Quote").announced_fees).toMatchObject({
+      $ref: "#/components/schemas/AnnouncedFees",
+    });
     const names = ["retry_fee_millimes", "return_fee_millimes", "travel_fee_millimes"];
     expect(fees.required).toEqual(names);
     expect(fees.additionalProperties).toBe(false);

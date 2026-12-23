@@ -270,7 +270,7 @@
   "LIV-10": {
    "state": "partial",
    "name": "Offline queue",
-   "note": "Proofs and cash entries are kept offline; photos still need the network"
+   "note": "Proofs, photos, failed deliveries and cash entries are kept offline and sent later, in order (RC6). Left: arrival, pickup and failed pickup without network"
   },
   "FIN-01": {
    "state": "done",
@@ -1163,6 +1163,13 @@
    "prs": [483]
   },
   {
+   "id": "RA13",
+   "group": "borest",
+   "title": "The merchant file import shows the later fees and keeps them",
+   "state": "done",
+   "prs": [488]
+  },
+  {
    "id": "RA10",
    "group": "invoicing",
    "title": "Credit notes sent to TTN (fake), unexplained duplicates reach the accountant",
@@ -1175,6 +1182,13 @@
    "title": "Attach and open files on website claims, customers and merchants",
    "state": "done",
    "prs": [479]
+  },
+  {
+   "id": "RC6",
+   "group": "borest",
+   "title": "Driver app: photos taken without network are kept and sent later; the queue retries by itself",
+   "state": "done",
+   "prs": [482, 486]
   },
   {
    "id": "CLX3",

@@ -5946,7 +5946,7 @@
       "fail": "Livraison impossible",
       "allSettled": "Tous les colis sont traités.",
       "pendingTitle": "Contrôle final en attente",
-      "pendingBody": "Colis validés sans réseau : <ltr>{count}</ltr>. Ils seront vérifiés dès le retour du réseau.",
+      "pendingBody": "Colis en attente du contrôle final : <ltr>{count}</ltr>. Ils seront vérifiés dès que l'envoi sera possible.",
       "pendingRetry": "Réessayer maintenant",
       "pendingSending": "Vérification en cours…",
       "problem": {
@@ -5957,13 +5957,21 @@
         "timeOutOfWindow": "Le contrôle final est arrivé trop tard : le colis n'est pas remis. Saisissez le code avec le réseau.",
         "clockUntrusted": "L'heure du téléphone n'est pas fiable. Vérifiez la date et l'heure, puis saisissez le code avec le réseau.",
         "missionEnded": "Ce colis ne peut plus être validé : sa remise n'est plus attendue.",
-        "stateChanged": "L'état du colis a changé : actualisez la mission."
+        "stateChanged": "L'état du colis a changé : actualisez la mission.",
+        "photoRefused": "La photo de ce colis a été refusée. Refaites la remise ou la déclaration d'échec.",
+        "photoLost": "La photo de ce colis n'est plus sur le téléphone. Refaites la remise ou la déclaration d'échec.",
+        "failureRefused": "La déclaration d'échec de ce colis n'a pas été enregistrée. Faites-la de nouveau.",
+        "timeOutOfWindowPhoto": "La remise n'a pas été enregistrée à temps : le colis n'est pas remis. Refaites la remise.",
+        "clockUntrustedPhoto": "L'heure du téléphone n'est pas fiable. Vérifiez la date et l'heure, puis refaites la remise."
       },
       "instructionLine": "Instruction : {note}",
       "sharedPosition": "Position partagée par le destinataire à <time></time>.",
       "sharedRoute": "Itinéraire vers la position partagée",
       "sharedRouteGoogle": "Itinéraire Google Maps vers la position partagée par le destinataire",
-      "sharedRouteWaze": "Itinéraire Waze vers la position partagée par le destinataire"
+      "sharedRouteWaze": "Itinéraire Waze vers la position partagée par le destinataire",
+      "pendingFailure": "Échec à envoyer",
+      "pendingFailureTitle": "Échec en attente d'envoi",
+      "pendingFailureBody": "Colis déclarés non remis : <ltr>{count}</ltr>. La déclaration partira dès que l'envoi sera possible."
     },
     "code": {
       "title": "Code de remise",
@@ -6005,7 +6013,6 @@
       "positionNone": "Position introuvable : la signature est demandée avec la photo.",
       "send": "Valider la remise",
       "sending": "Envoi en cours…",
-      "needsNetwork": "Les photos ne peuvent pas être envoyées sans réseau. Réessayez quand il revient.",
       "backToCode": "Retour au code",
       "agent": {
         "locked": "Trop de codes incorrects : un agent doit valider ce colis par téléphone.",
@@ -6048,7 +6055,8 @@
       "position": "Votre position est enregistrée avec cette déclaration, si le téléphone la donne.",
       "send": "Déclarer et passer à la suite",
       "sending": "Envoi en cours…",
-      "doneNotice": "Livraison déclarée impossible. Le responsable est prévenu."
+      "doneNotice": "Livraison déclarée impossible. Le responsable est prévenu.",
+      "keptNotice": "Livraison déclarée impossible. La déclaration est gardée sur le téléphone et partira dès que l'envoi sera possible."
     },
     "deliveryDone": {
       "title": "Livraison terminée",
@@ -6109,7 +6117,17 @@
         "noCash": "Cette mission n'a pas d'encaissement.",
         "reasonRequired": "Une raison est nécessaire pour ce montant. Signalez-le à l'exploitation.",
         "other": "Ce montant n'a pas pu être enregistré. Signalez-le à l'exploitation."
-      }
+      },
+      "noRoom": "Le téléphone n'a plus de place pour garder la photo. Libérez de l'espace, ou réessayez quand le réseau revient.",
+      "proofSignatureSub": "{time}, signature et photo, <ltr>{size}</ltr> Ko",
+      "photoSub": "{time}, photo, <ltr>{size}</ltr> Ko",
+      "failureTitle": "Livraison impossible <ltr>{code}</ltr>",
+      "keepOpen": "Sur iPhone, l'envoi se fait seulement quand GOFAST est ouvert. Restez sur cet écran jusqu'à la fin de l'envoi.",
+      "bannerKeepOpen": "Gardez GOFAST ouvert pour l'envoi.",
+      "refusedActionsHeading": "Remises et échecs non enregistrés",
+      "refusedActionsBanner": "Une remise ou un échec n'a pas été enregistré",
+      "proofFirst": "Une remise attend encore son envoi : elle doit partir d'abord. Réessayez dans un instant.",
+      "stuck": "Le serveur ne répond pas pour cet envoi. Il sera réessayé après les autres."
     },
     "cash": {
       "title": "Ma caisse",
@@ -6620,6 +6638,7 @@
       "invoiceOverdue": "Une facture est en retard : le paiement sur compte est suspendu.",
       "phoneNotVerified": "Le téléphone de votre compte doit être vérifié par SMS avant d'importer.",
       "quoteChanged": "Le prix a changé. Voici la nouvelle vérification : rien n'a été créé.",
+      "feesChanged": "Les frais possibles ont changé. Voici la nouvelle vérification : rien n'a été créé.",
       "fields": "Certaines informations ne sont pas acceptées. Vérifiez le formulaire.",
       "tooMany": "Trop d'imports en peu de temps. Réessayez plus tard.",
       "keyReused": "Cet envoi n'a pas pu être rapproché du précédent. Vérifiez à nouveau le fichier.",
@@ -6637,6 +6656,7 @@
     "toFixDetail": "Corrigez le fichier puis importez-le",
     "total": "Prix total estimé",
     "totalDetail": "Selon la grille actuelle",
+    "feesNote": "Ces frais ne sont pas compris dans le total. Ils ne s'ajoutent à une commande que si le cas se présente.",
     "refusedTitle": "{count, plural, one {# ligne à corriger} other {# lignes à corriger}}",
     "noneRefused": "Toutes les lignes sont prêtes.",
     "downloadErrors": "Télécharger les erreurs",
@@ -6688,7 +6708,7 @@
       "contractRequired": "contrat validé nécessaire",
       "slotInvalid": "créneau d'enlèvement plus valable",
       "phoneNotVerified": "téléphone du compte non vérifié",
-      "quoteChanged": "prix changé, à vérifier à nouveau",
+      "quoteChanged": "prix ou frais changés, à vérifier à nouveau",
       "unknown": "ligne refusée",
       "accountSuspended": "compte suspendu : contactez GOFAST"
     },

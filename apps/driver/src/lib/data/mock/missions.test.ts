@@ -981,10 +981,7 @@ describe("mission port: delivery proof and failed delivery (LIV-06, LIV-07, R401
     });
     expect(
       await port.uploadPhoto("d1", new Blob([new Uint8Array(5)], { type: "image/jpeg" }), "kk"),
-    ).toEqual({
-      ok: false,
-      reason: "unavailable",
-    });
+    ).toEqual({ ok: false, reason: "unavailable", offline: true });
     expect(
       await port.deliveryFailed("d1", { eventId: "x", occurredAt: at, parcels: [] }),
     ).toMatchObject({ ok: false, reason: "offline" });

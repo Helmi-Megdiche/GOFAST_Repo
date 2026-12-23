@@ -618,6 +618,18 @@ export class PricingService {
     );
   }
 
+  /** R504, R505: the fees in force, for a caller that announces them over several quotes (MER5: one import). */
+  async announcedFees(): Promise<AnnouncedFees> {
+    return this.d.store.run(async (tx) => {
+      const s = await this.d.store.settingsRow(tx);
+      return {
+        retry_fee_millimes: s.retryFeeMillimes,
+        return_fee_millimes: s.returnFeeMillimes,
+        travel_fee_millimes: s.travelFeeMillimes,
+      };
+    });
+  }
+
   // ---- GET /v1/quotes/{id} -------------------------------------------------------------------
 
   async getQuote(id: string): Promise<QuoteOut> {
