@@ -236,6 +236,10 @@ StaffTicket:
       created_at,
       updated_at,
       reopenable_until,
+      found_on,
+      found_time,
+      report_due_at,
+      late_reason,
       can_act,
       customer,
       order,
@@ -258,6 +262,24 @@ StaffTicket:
       type: [string, "null"]
       format: date-time
       description: While the claim is resolved, the end of the 30 days of R804; otherwise null.
+    found_on:
+      type: [string, "null"]
+      format: date
+      description: >-
+        R801. The day the damage or the loss was found, in Tunis, as stated at the opening. Null for another category, for a claim older than
+        this field, and for one that staff moved to `damage` or `loss`.
+    found_time:
+      type: [string, "null"]
+      description: HH:MM, Africa/Tunis; null when it was not given.
+    report_due_at:
+      type: [string, "null"]
+      format: date-time
+      description: >-
+        R801, for `damage` and `loss`: until when it could be reported, 48 hours after the latest of the stated finding, the last delivery and,
+        for a loss, its validation by GOFAST. The claim is late when `created_at` is after it. Null when there is no date to count from.
+    late_reason:
+      type: [string, "null"]
+      description: Why staff took it after the delay. The customer never sees it.
     can_act:
       type: boolean
       description: >-

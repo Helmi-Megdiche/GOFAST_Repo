@@ -99,6 +99,9 @@ export const WEIGHT_TOLERANCE_PERCENT = 10;
 /** R801: a damage or a loss is reported within 48 h of the delivery or of the finding. Provisional: GOFAST answers, 6 Nov 2026 (docs/spec/reponses-gofast.md). */
 export const CLAIM_REPORT_DELAY_HOURS = 48;
 
+/** R801: the longest reason staff write to open a damage or loss claim after the delay, in code points. A technical cap; the DB CHECK (0128) and the contract repeat it. */
+export const CLAIM_LATE_REASON_MAX_CHARS = 500;
+
 /**
  * R802: without a declared value, the compensation cap is 100 DT, in millimes. Provisional: GOFAST
  * answers, 6 Nov 2026. Shown on C07 only: no refund is ever computed in the client space.

@@ -3,6 +3,9 @@ import { expect, test } from "./contract";
 import { uuid } from "./contract-fixtures";
 import type { components, ErrorBody, ErrorCode } from "@fastgo/contract";
 import { axe, noOverflow } from "./helpers";
+import frCatalog from "@fastgo/i18n/messages/fr.json";
+import enCatalog from "@fastgo/i18n/messages/en.json";
+import arCatalog from "@fastgo/i18n/messages/ar.json";
 
 /**
  * C06 and C07 on the API adapter (ESP-06, GH-33): /v1/tickets behind the `account` flag. Built with
@@ -62,6 +65,8 @@ const detail = (over: Partial<Detail> = {}): Detail => ({
     },
   ],
   reopenable_until: null,
+  found_on: "2026-12-01",
+  found_time: null,
   ...over,
 });
 const order = (code: string, service: Order["service"] = "express"): Order => ({
@@ -189,6 +194,12 @@ const ME: components["schemas"]["Me"] = {
 };
 
 const main = (page: Page) => page.locator("main");
+const FOUND = "2026-12-01";
+/** A damage or a loss also asks when it was found (R801). */
+async function subject(page: Page, category: "damage" | "loss") {
+  await page.getByLabel("Sujet").selectOption(category);
+  await page.getByLabel("Date de la constatation").fill(FOUND);
+}
 const ok = (body: unknown): Reply => ({ status: 200, body });
 const orders = (...codes: string[]): Reply =>
   ok({
@@ -262,7 +273,7 @@ test("C07 new: without a file the form sends the contract body alone, with a key
   await expect(main(page).getByText("Sans valeur déclarée")).toHaveCount(0);
   await expect(main(page).getByText("dans les 48 h qui suivent")).toBeVisible();
   await page.waitForLoadState("networkidle");
-  await page.getByLabel("Sujet").selectOption("damage");
+  await subject(page, "damage");
   await page.getByLabel("Votre message").fill("Le colis est arrivé cabossé.");
   await page.getByRole("button", { name: "Envoyer la réclamation" }).click();
   await expect(page).toHaveURL(/reclamations\/T-3005$/);
@@ -272,6 +283,7 @@ test("C07 new: without a file the form sends the contract body alone, with a key
   expect(post?.body).toEqual({
     order_code: ORDER,
     category: "damage",
+    found_on: FOUND,
     message: "Le colis est arrivé cabossé.",
   });
   expect(post?.key).toMatch(/^[0-9a-f-]{36}$/);
@@ -289,7 +301,7 @@ test("C07 new: a lost answer then a retry sends the same key and the same body",
   });
   await page.goto(`/fr/compte/reclamations/nouvelle?commande=${ORDER}`);
   await page.waitForLoadState("networkidle");
-  await page.getByLabel("Sujet").selectOption("loss");
+  await subject(page, "loss");
   await page.getByLabel("Votre message").fill("Colis jamais reçu.");
   await page.getByRole("button", { name: "Envoyer la réclamation" }).click();
   await expect(main(page).getByText("La demande n'a pas pu être envoyée.")).toBeVisible();
@@ -320,7 +332,7 @@ test("EX10 C07 new: 422 orderNotFound (a foreign or unknown order) and 400 show 
   });
   await page.goto(`/fr/compte/reclamations/nouvelle?commande=${ORDER}`);
   await page.waitForLoadState("networkidle");
-  await page.getByLabel("Sujet").selectOption("damage");
+  await subject(page, "damage");
   await page.getByLabel("Votre message").fill("Bonjour.");
   for (let i = 0; i < 2; i += 1) {
     await page.getByRole("button", { name: "Envoyer la réclamation" }).click();
@@ -336,7 +348,7 @@ test("C07 new: a message over 2000 characters is refused in the form, nothing is
   const api = await fakeApi(page, { "GET /v1/orders": () => orders(ORDER) });
   await page.goto(`/fr/compte/reclamations/nouvelle?commande=${ORDER}`);
   await page.waitForLoadState("networkidle");
-  await page.getByLabel("Sujet").selectOption("damage");
+  await subject(page, "damage");
   await page.getByLabel("Votre message").fill("x".repeat(2001));
   await page.getByRole("button", { name: "Envoyer la réclamation" }).click();
   await expect(
@@ -566,7 +578,7 @@ test("S4 RV-39 C07 new: a changed message or category after a lost answer is a n
   await page.goto(`/fr/compte/reclamations/nouvelle?commande=${ORDER}`);
   await page.waitForLoadState("networkidle");
   const send = () => page.getByRole("button", { name: SEND_NEW }).click();
-  await page.getByLabel("Sujet").selectOption("damage");
+  await subject(page, "damage");
   await page.getByLabel("Votre message").fill("Premier texte.");
   await send();
   await expect.poll(() => api.calls("POST /v1/tickets").length).toBe(1);
@@ -574,7 +586,7 @@ test("S4 RV-39 C07 new: a changed message or category after a lost answer is a n
   await page.getByLabel("Votre message").fill("Second texte.");
   await send();
   await expect.poll(() => api.calls("POST /v1/tickets").length).toBe(2);
-  await page.getByLabel("Sujet").selectOption("loss");
+  await subject(page, "loss");
   await send();
   await expect.poll(() => api.calls("POST /v1/tickets").length).toBe(3);
   const keys = api.calls("POST /v1/tickets").map((c) => c.key);
@@ -587,7 +599,7 @@ test("S2 C07 new: 1995 characters and 10 trailing newlines are over the cap as t
   const api = await fakeApi(page, { "GET /v1/orders": () => orders(ORDER) });
   await page.goto(`/fr/compte/reclamations/nouvelle?commande=${ORDER}`);
   await page.waitForLoadState("networkidle");
-  await page.getByLabel("Sujet").selectOption("damage");
+  await subject(page, "damage");
   await page.getByLabel("Votre message").fill("x".repeat(1995) + "\n".repeat(10));
   await page.getByRole("button", { name: SEND_NEW }).click();
   await expect(
@@ -612,7 +624,7 @@ test("S2 C07 new and reply: a server 400 maxLength on the message marks the fiel
   const text = "Votre message est trop long : 2000 caractères au maximum.";
   await page.goto(`/fr/compte/reclamations/nouvelle?commande=${ORDER}`);
   await page.waitForLoadState("networkidle");
-  await page.getByLabel("Sujet").selectOption("damage");
+  await subject(page, "damage");
   await page.getByLabel("Votre message").fill("Bonjour.");
   await page.getByRole("button", { name: SEND_NEW }).click();
   await expect(main(page).getByText(text)).toBeVisible();
@@ -647,7 +659,7 @@ test("M4 C07: a 403 on a write shows the refusal text, never the network text", 
   const network = main(page).getByText("La demande n'a pas pu être envoyée.");
   await page.goto(`/fr/compte/reclamations/nouvelle?commande=${ORDER}`);
   await page.waitForLoadState("networkidle");
-  await page.getByLabel("Sujet").selectOption("damage");
+  await subject(page, "damage");
   await page.getByLabel("Votre message").fill("Bonjour.");
   await page.getByRole("button", { name: SEND_NEW }).click();
   await expect(refused).toBeVisible();
@@ -725,7 +737,7 @@ test("S4 EX10 C07: a 401 on a write sends the person to sign-in, the query of th
   // create: the path and its ?commande come back after sign-in
   await page.goto(`/fr/compte/reclamations/nouvelle?commande=${ORDER}`);
   await page.waitForLoadState("networkidle");
-  await page.getByLabel("Sujet").selectOption("damage");
+  await subject(page, "damage");
   await page.getByLabel("Votre message").fill("Bonjour.");
   await clickToSignIn(
     page,
@@ -749,4 +761,109 @@ test("S4 EX10 C07: a 401 on a write sends the person to sign-in, the query of th
   await page.waitForLoadState("networkidle");
   await main(page).getByRole("button", { name: "Rouvrir la réclamation" }).click();
   await page.waitForURL(/\/fr\/connexion\?next=%2Fcompte%2Freclamations%2FT-3002/);
+});
+
+const T48_NOW = new Date("2026-12-22T11:00:00Z");
+
+for (const [locale, t] of [
+  ["fr", frCatalog],
+  ["ar", arCatalog],
+  ["en", enCatalog],
+] as const) {
+  const texts = t.claims.new;
+  const withHours = (text: string) => text.replace("{hours}", "48");
+
+  test(`T48 R801 C07 new (${locale}): the date of the finding is asked for a damage or a loss only, and a late claim is refused clearly`, async ({
+    page,
+  }) => {
+    let n = 0;
+    await page.setViewportSize({ width: 360, height: 800 });
+    await page.clock.setFixedTime(T48_NOW);
+    const api = await fakeApi(page, {
+      "GET /v1/orders": () => orders(ORDER),
+      "POST /v1/tickets": () =>
+        ++n === 1
+          ? {
+              status: 422,
+              body: err("RULE_REFUSED", [{ name: "found_on", reason: "reportedLate" }]),
+            }
+          : { status: 201, body: { ref: "T-3005" } },
+      "GET /v1/tickets/T-3005": () =>
+        ok(detail({ ref: "T-3005", found_on: "2026-12-21", found_time: "14:20" })),
+    });
+    await page.goto(`/${locale}/compte/reclamations/nouvelle?commande=${ORDER}`);
+    await expect(page.getByLabel(texts.message)).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    const category = page.getByLabel(texts.category);
+    const foundOn = page.getByLabel(texts.foundOn);
+    const foundTime = page.getByLabel(texts.foundTime);
+    const send = main(page).getByRole("button", { name: texts.submit, exact: true });
+    await expect(foundOn).toHaveCount(0);
+    for (const other of ["delay", "other"]) {
+      await category.selectOption(other);
+      await expect(foundOn).toHaveCount(0);
+      await expect(foundTime).toHaveCount(0);
+    }
+    await category.selectOption("loss");
+    await expect(foundOn).toBeVisible();
+    await category.selectOption("damage");
+    await expect(foundOn).toHaveAttribute("max", "2026-12-22");
+    await expect(foundOn).toHaveAttribute("required", "");
+    await expect(foundTime).not.toHaveAttribute("required", "");
+
+    await page.getByLabel(texts.message).fill("Colis abîmé.");
+    await send.click();
+    await expect(main(page).getByText(texts.errors.foundOnRequired)).toBeVisible();
+    await expect(foundOn).toBeFocused();
+    await foundOn.fill("2026-12-25");
+    await send.click();
+    await expect(main(page).getByText(texts.errors.foundInFuture)).toBeVisible();
+    expect(api.calls("POST /v1/tickets")).toHaveLength(0);
+
+    await foundOn.fill("2026-12-01");
+    await foundTime.fill("14:20");
+    await send.click();
+    const refusal = main(page)
+      .getByRole("alert")
+      .filter({ hasText: withHours(texts.reportedLate) });
+    await expect(refusal).toBeVisible();
+    await expect(refusal.getByRole("link", { name: texts.contact })).toHaveAttribute(
+      "href",
+      `/${locale}/contact`,
+    );
+    await expect(main(page).getByText(withHours(texts.errors.reportedLate))).toBeVisible();
+    await expect(foundOn).toHaveAttribute("aria-invalid", "true");
+    await expect(foundOn).toBeFocused();
+    await expect(main(page).getByText("SERVER TEXT")).toHaveCount(0);
+    expect(await noOverflow(page)).toBeLessThanOrEqual(0);
+    expect(await axe(page)).toEqual([]);
+
+    await foundOn.fill("2026-12-21");
+    await expect(refusal).toHaveCount(0);
+    await expect(foundOn).not.toHaveAttribute("aria-invalid", "true");
+    await send.click();
+    await expect(page).toHaveURL(new RegExp(`/${locale}/compte/reclamations/T-3005$`));
+    const [first, second] = api.calls("POST /v1/tickets");
+    expect(second?.body).toEqual({
+      order_code: ORDER,
+      category: "damage",
+      found_on: "2026-12-21",
+      found_time: "14:20",
+      message: "Colis abîmé.",
+    });
+    expect(second?.key).not.toBe(first?.key);
+    await expect(main(page).getByText(t.claims.detail.foundOn)).toBeVisible();
+    await expect(main(page)).toContainText(/14\D+20/);
+    expect(await noOverflow(page)).toBeLessThanOrEqual(0);
+    expect(await axe(page)).toEqual([]);
+  });
+}
+
+test("T48 R801 C07 detail: a claim with no date of finding has no such line", async ({ page }) => {
+  await fakeApi(page, {
+    "GET /v1/tickets/T-3001": () => ok(detail({ category: "delay", found_on: null })),
+  });
+  await page.goto("/fr/compte/reclamations/T-3001");
+  await expect(main(page).getByText("Le colis est arrivé cabossé.")).toBeVisible();
+  await expect(main(page).getByText("Constaté le")).toHaveCount(0);
 });

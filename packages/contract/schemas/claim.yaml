@@ -58,6 +58,23 @@ TicketInput:
       description: >-
         Stored trimmed. Blank after trimming answers 400 `minLength`, a NUL character `invalid`. The text as sent is at most 2 000
         characters (code points): a technical limit with no source in the cahier (CLAIM_MESSAGE_MAX_CHARS).
+    found_on:
+      type: string
+      format: date
+      description: >-
+        R801: the day the damage or the loss was found, in Tunis, as the person who reports it states it. Required for `damage` and `loss`
+        (400, `required`), refused for another category (400, `notAllowed`).
+    found_time:
+      type: string
+      pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+      description: The hour of the finding, HH:MM, Africa/Tunis, when it is known. Without it the delay runs from the end of the day.
+    late_reason:
+      type: string
+      minLength: 1
+      maxLength: 500
+      description: >-
+        Staff only (400 `staffOnly` from a customer, whatever the value). Why a damage or a loss is taken after the delay of R801; kept with
+        the claim, never shown to the customer. Not kept when the claim is in time. PROVISIONAL: the cahier is silent.
     attachment_ids:
       type: array
       description: >-
@@ -104,7 +121,19 @@ TicketMessage:
       items: { $ref: "#/TicketAttachment" }
 TicketDetail:
   type: object
-  required: [ref, order_code, category, state, created_at, updated_at, messages, reopenable_until]
+  required:
+    [
+      ref,
+      order_code,
+      category,
+      state,
+      created_at,
+      updated_at,
+      found_on,
+      found_time,
+      messages,
+      reopenable_until,
+    ]
   additionalProperties: false
   properties:
     ref: { $ref: "#/TicketRef" }
@@ -113,6 +142,13 @@ TicketDetail:
     state: { $ref: "#/ClaimState" }
     created_at: { type: string, format: date-time }
     updated_at: { type: string, format: date-time }
+    found_on:
+      type: [string, "null"]
+      format: date
+      description: R801. The stated day of the finding, in Tunis; null when none was asked (another category, or an older claim).
+    found_time:
+      type: [string, "null"]
+      description: HH:MM, Africa/Tunis; null when it was not given.
     messages:
       type: array
       description: Oldest first. Internal notes are never included (T30).

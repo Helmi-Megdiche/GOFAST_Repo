@@ -3163,7 +3163,7 @@ export interface paths {
         put?: never;
         /**
          * Open a claim on an order
-         * @description ESP-06, R801-R804. Opens a claim with its first message. Refusals, all before anything is written: 400 VALIDATION_FAILED for a message that is blank after trimming (`message`, `minLength`), holds a NUL (`invalid`) or is too long (`maxLength`), and for a category that is not in the list (`category`, `categoryInvalid`); 422 RULE_REFUSED (`order_code`, `orderNotFound`) for an unknown order and for another account's order alike. R801 (report within 48 h of the delivery or the discovery) is not checked: the discovery date is the client's word. Staff (BOR2, technique-api.md line 34: Agent, Opérations, Service client, Admin) open a claim for a customer on the phone, on any order; the first message is then theirs, and the customer sees it. A closed or suspended account has no session (401); 403 only when it is closed during the request. `attachment_ids` (GH-413) sends uploads of createTicketAttachment with the first message: an id that is unknown, someone else's, already sent or older than 24 hours answers 422 RULE_REFUSED on `attachment_ids`, reason `attachmentNotFound` (one answer for all), with nothing written. A customer may open 20 claims in a rolling hour (provisional technical cap, per account, not in the cahier): the one over it answers 429 TOO_MANY_ATTEMPTS with Retry-After, nothing written; staff are not limited.
+         * @description ESP-06, R801-R804. Opens a claim with its first message. Refusals, all before anything is written: 400 VALIDATION_FAILED for a message that is blank after trimming (`message`, `minLength`), holds a NUL (`invalid`) or is too long (`maxLength`), and for a category that is not in the list (`category`, `categoryInvalid`); 422 RULE_REFUSED (`order_code`, `orderNotFound`) for an unknown order and for another account's order alike. R801: a `damage` or a `loss` states when it was found (`found_on`, and `found_time` when known), and is taken until 48 hours after the latest of that finding, the last delivery and, for a loss, its validation by GOFAST. 400 on `found_on`: `required`, `notAllowed` (another category), `invalid`; on `found_time`: `invalid`, `notAllowed`. 422 RULE_REFUSED on `found_on`: `inFuture`, `beforePickup` (before GOFAST had the parcel, or before the order when no pickup is recorded), `reportedLate`. Staff may take a late one with `late_reason` (PROVISIONAL); without it they get the same `reportedLate`. Staff (BOR2, technique-api.md line 34: Agent, Opérations, Service client, Admin) open a claim for a customer on the phone, on any order; the first message is then theirs, and the customer sees it. A closed or suspended account has no session (401); 403 only when it is closed during the request. `attachment_ids` (GH-413) sends uploads of createTicketAttachment with the first message: an id that is unknown, someone else's, already sent or older than 24 hours answers 422 RULE_REFUSED on `attachment_ids`, reason `attachmentNotFound` (one answer for all), with nothing written. A customer may open 20 claims in a rolling hour (provisional technical cap, per account, not in the cahier): the one over it answers 429 TOO_MANY_ATTEMPTS with Retry-After, nothing written; staff are not limited.
          */
         post: operations["createTicket"];
         delete?: never;
@@ -7469,6 +7469,15 @@ export interface components {
             credit?: components["schemas"]["StaffTicketCredit"] | null;
             /** @description Null for a contact request. */
             customer: components["schemas"]["StaffTicketCustomer"] | null;
+            /**
+             * Format: date
+             * @description R801. The day the damage or the loss was found, in Tunis, as stated at the opening. Null for another category, for a claim older than this field, and for one that staff moved to `damage` or `loss`.
+             */
+            found_on: string | null;
+            /** @description HH:MM, Africa/Tunis; null when it was not given. */
+            found_time: string | null;
+            /** @description Why staff took it after the delay. The customer never sees it. */
+            late_reason: string | null;
             /** @description Oldest first, internal notes included. */
             messages: components["schemas"]["StaffTicketMessage"][];
             /** @description Null for a contact request with no known order. */
@@ -7480,6 +7489,11 @@ export interface components {
              * @description While the claim is resolved, the end of the 30 days of R804; otherwise null.
              */
             reopenable_until: string | null;
+            /**
+             * Format: date-time
+             * @description R801, for `damage` and `loss`: until when it could be reported, 48 hours after the latest of the stated finding, the last delivery and, for a loss, its validation by GOFAST. The claim is late when `created_at` is after it. Null when there is no date to count from.
+             */
+            report_due_at: string | null;
             state: components["schemas"]["ClaimState"];
             /** Format: date-time */
             updated_at: string;
@@ -7728,6 +7742,13 @@ export interface components {
             category: string;
             /** Format: date-time */
             created_at: string;
+            /**
+             * Format: date
+             * @description R801. The stated day of the finding, in Tunis; null when none was asked (another category, or an older claim).
+             */
+            found_on: string | null;
+            /** @description HH:MM, Africa/Tunis; null when it was not given. */
+            found_time: string | null;
             /** @description Oldest first. Internal notes are never included (T30). */
             messages: components["schemas"]["TicketMessage"][];
             order_code: components["schemas"]["TrackingNumber"];
@@ -7746,6 +7767,15 @@ export interface components {
             attachment_ids?: components["schemas"]["ResourceId"][];
             /** @description PROVISIONAL (G-14, GOFAST's list is open and becomes admin-editable): one of `damage`, `loss`, `delay`, `billing`, `other`. A plain string so that a new value does not break the generated client; another value answers 400 with the reason `categoryInvalid`. */
             category: string;
+            /**
+             * Format: date
+             * @description R801: the day the damage or the loss was found, in Tunis, as the person who reports it states it. Required for `damage` and `loss` (400, `required`), refused for another category (400, `notAllowed`).
+             */
+            found_on?: string;
+            /** @description The hour of the finding, HH:MM, Africa/Tunis, when it is known. Without it the delay runs from the end of the day. */
+            found_time?: string;
+            /** @description Staff only (400 `staffOnly` from a customer, whatever the value). Why a damage or a loss is taken after the delay of R801; kept with the claim, never shown to the customer. Not kept when the claim is in time. PROVISIONAL: the cahier is silent. */
+            late_reason?: string;
             /** @description Stored trimmed. Blank after trimming answers 400 `minLength`, a NUL character `invalid`. The text as sent is at most 2 000 characters (code points): a technical limit with no source in the cahier (CLAIM_MESSAGE_MAX_CHARS). */
             message: string;
             /** @description The order the claim is about: any order of the caller (or of the caller's company), in any state, canceled included; several claims per order are allowed. An unknown order and another account's answer the same 422 (`orderNotFound`). */

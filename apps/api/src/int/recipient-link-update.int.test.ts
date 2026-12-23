@@ -638,15 +638,15 @@ describe("SUI-03 D2: the landmark and the position", () => {
     expect([first.lat, first.lng, first.accuracy_m]).toEqual([36.8065, 10.1815, 18.5]);
     const again = await patch(s.tok, { position: pos });
     expect(again.json().position_shared_at).toBe(body.position_shared_at);
-    const moved = await patch(s.tok, { position: { ...pos, lat: 36.81 } });
+    const moved = await patch(s.tok, { position: { ...pos, lat: 36.8123 } });
     expect(Date.parse(moved.json().position_shared_at)).toBeGreaterThanOrEqual(
       Date.parse(body.position_shared_at),
     );
     expect(
       (await one(`select lat from core.recipient_positions where order_id = $1`, [s.order])).lat,
-    ).toBe(36.81);
-    // the staff queue and the order detail columns carry no position
-    expect(JSON.stringify(await queue())).not.toContain("36.81");
+    ).toBe(36.8123);
+    // the staff queue and the order detail columns carry no position. Four decimals: "36.81" also matches a time such as 18:38:36.813Z.
+    expect(JSON.stringify(await queue())).not.toContain("36.8123");
   });
 
   it("SUI-03 the driver of the delivery leg gets recipient_position from accepted on, never while proposed, on the pickup leg, finished, or after the order ended", async () => {

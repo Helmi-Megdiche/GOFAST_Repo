@@ -1,11 +1,13 @@
 import type { components } from "@fastgo/contract";
 import {
   CLAIM_DUE_SOON_HOURS,
+  CLAIM_LATE_REASON_MAX_CHARS,
   CLAIM_REPLY_DELAY_HOURS,
   CLAIM_TEMPLATE_TITLE_MAX_CHARS,
   type ClaimStatus,
   claimAnswerDueMs,
   claimMessageProblem,
+  claimReportDeadlineMs,
   claimStateOf,
   isClaimCategory,
   isStorableTimestamp,
@@ -14,6 +16,7 @@ import {
 import { ApiError, type FieldError } from "../http/errors.ts";
 import type { Actor } from "../http/session.ts";
 import type { TicketInput, TicketMessage, TicketMessageInput } from "./claims.service.ts";
+import { findingFields, type Report, reportOf } from "./finding.ts";
 
 // BO-12, R804, DR21: the claims as staff handle them. Rights, the agent's own scope, the audit log and what a note leaves untouched are
 // the definers' of migration 0088.
@@ -39,8 +42,9 @@ type Given = "state" | "answer_due_at" | "created_at" | "updated_at";
 /** A queue line as `core.claim_queue` gives it; `key` is its place in the order of the view. */
 export type QueueRow = Omit<Schemas["TicketQueueItem"], Given> &
   Stored & { key: [number, string, number] };
-/** `core.claim_staff_view`. */
-export type StaffViewRow = Omit<StaffTicket, Given | "reopenable_until"> & Stored;
+/** `core.claim_staff_view`. `loss_validated_at` is read to compute `report_due_at`, and not answered. */
+export type StaffViewRow = Omit<StaffTicket, Given | "reopenable_until" | "report_due_at"> &
+  Stored & { loss_validated_at: string | null };
 
 export type QueueFilters = {
   view: TicketQueueView;
@@ -61,6 +65,7 @@ export interface StaffClaimsPort {
     actor: Actor,
     v: { orderCode: string; category: string; body: string; files: string[] },
     at: Date,
+    report?: Report,
   ): Promise<{ outcome: "created"; ref: string } | { outcome: "orderNotFound" }>;
   reply(
     actor: Actor,
@@ -91,6 +96,7 @@ const STATUS: Record<Stored["status"], ClaimStatus> = {
 const iso = (v: string): string => new Date(v).toISOString();
 const isoOrNull = (ms: number | null): string | null =>
   ms === null ? null : new Date(ms).toISOString();
+const msOrNull = (v: string | null | undefined): number | null => (v ? Date.parse(v) : null);
 
 const invalid = (name: string, reason: string) =>
   new ApiError("VALIDATION_FAILED", [{ name, reason }]);
@@ -165,11 +171,19 @@ export class StaffClaimsService {
   }
 
   private ticket(row: StaffViewRow, at: Date): StaffTicket {
-    const { status, waiting_since, first_closed_at, ...rest } = row;
+    const { status, waiting_since, first_closed_at, loss_validated_at, ...rest } = row;
     const facts = this.shared({ ...row, status, waiting_since, first_closed_at }, at);
     return {
       ...rest,
       ...facts,
+      report_due_at: isoOrNull(
+        claimReportDeadlineMs({
+          category: row.category,
+          finding: row.found_on ? { foundOn: row.found_on, foundTime: row.found_time } : null,
+          deliveredAtMs: msOrNull(row.order?.delivered_at),
+          lossValidatedAtMs: msOrNull(loss_validated_at),
+        }),
+      ),
       reopenable_until:
         facts.state === "resolved"
           ? isoOrNull(reopenableUntilMs({ status: "resolved", closedAt: first_closed_at }))
@@ -221,10 +235,17 @@ export class StaffClaimsService {
 
   async create(actor: Actor, body: TicketInput): Promise<{ ref: string }> {
     const reason = claimMessageProblem(body.message);
+    const late =
+      body.late_reason === undefined
+        ? null
+        : claimMessageProblem(body.late_reason, CLAIM_LATE_REASON_MAX_CHARS);
     check([
       ...(isClaimCategory(body.category) ? [] : [{ name: "category", reason: "categoryInvalid" }]),
       ...(reason ? [{ name: "message", reason }] : []),
+      ...(isClaimCategory(body.category) ? findingFields(body) : []),
+      ...(late ? [{ name: "late_reason", reason: late }] : []),
     ]);
+    const at = this.now();
     const r = await this.d.port.create(
       actor,
       {
@@ -233,7 +254,8 @@ export class StaffClaimsService {
         body: body.message.trim(),
         files: body.attachment_ids ?? [],
       },
-      this.now(),
+      at,
+      reportOf(body, body.late_reason?.trim() ?? null, at),
     );
     if (r.outcome === "orderNotFound")
       throw new ApiError("RULE_REFUSED", [{ name: "order_code", reason: "orderNotFound" }]);
