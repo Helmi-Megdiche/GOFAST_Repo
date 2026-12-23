@@ -812,6 +812,11 @@ describe("CMD-10: the life of an order with a code", () => {
     expect(invoice.lines).toEqual([
       expect.objectContaining({ net_millimes: 0, discount_millimes: 9500 }),
     ]);
+    // settled without a payment: no row, so no receipt and nothing in the payments export; the invoice still goes to TTN (R604)
+    expect(await rows("select id from gestion.payments where invoice_id = $1", [id])).toEqual([]);
+    expect(
+      await rows("select status from gestion.ttn_submissions where invoice_id = $1", [id]),
+    ).toEqual([{ status: "queued" }]);
     // an ordinary invoice beside it: only that one is owed
     const plain = ok(await place(who, await quote(who)), 201);
     const owed = await deliver(plain.id);

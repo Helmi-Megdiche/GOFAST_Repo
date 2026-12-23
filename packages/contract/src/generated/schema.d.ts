@@ -5366,7 +5366,7 @@ export interface components {
             step: 0 | 15 | 30;
         };
         /**
-         * @description ESP-05 "statut de règlement", kept by the accountant (R608). An invoice is created `unpaid`; payments (INV3) move it. An invoice with nothing to pay (a promo code took the whole price, R204) is `paid` from the start. Never a change of the invoice itself (R602).
+         * @description ESP-05 "statut de règlement", kept by the accountant (R608). An invoice is created `unpaid`; payments (INV3) move it. An invoice with nothing to pay (for example, a promo code took the whole price, R204) is `paid` from the start. Never a change of the invoice itself (R602).
          * @enum {string}
          */
         InvoiceStatus: "unpaid" | "partial" | "paid";
