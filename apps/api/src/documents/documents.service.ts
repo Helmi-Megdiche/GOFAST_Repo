@@ -32,6 +32,11 @@ export type ListQuery = {
 
 const invalid = (name: string, reason: string) =>
   new ApiError("VALIDATION_FAILED", [{ name, reason }]);
+/** RV-22: no text of the database holds a NUL. */
+const textOf = (q: string | undefined): string => {
+  if (q?.includes("\u0000")) throw invalid("q", "invalid");
+  return q?.trim() ?? "";
+};
 const notFound = () => new ApiError("NOT_FOUND");
 
 /** The definers' refusals as the contract's errors; a fault of the database itself stays a 500. */
@@ -89,7 +94,7 @@ export class DocumentsService {
   async list(actor: Actor, query: ListQuery): Promise<Schemas["DocumentPage"]> {
     if (!query.linkType !== !query.linkId)
       throw invalid(query.linkType ? "link_id" : "link_type", "required");
-    const text = query.q?.trim() || null;
+    const text = textOf(query.q) || null;
     const rows = await guarded(
       this.d.repo.list(actor, {
         kinds: query.kinds ?? null,
@@ -200,6 +205,6 @@ export class DocumentsService {
   }
 
   async links(actor: Actor, kind: string, q: string): Promise<Schemas["DocumentLinkOptionList"]> {
-    return { items: await guarded(this.d.repo.links(actor, kind, q.trim())) };
+    return { items: await guarded(this.d.repo.links(actor, kind, textOf(q))) };
   }
 }

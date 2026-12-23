@@ -782,6 +782,18 @@ describe("DR31 GES-02: the list", () => {
     expect(await search("back\\slash")).toEqual([id]);
     expect(await search(bill.number.toLowerCase())).toEqual([bill.id]);
     expect(await search("zed facturation")).toEqual([bill.id]);
+    // a part of the name of a proof image, across the number and its end
+    const order = await orderOf();
+    const image = await proofImage(order);
+    for (const text of [order.tracking.toLowerCase(), `${order.tracking.slice(4)}-pho`])
+      expect(await search(text), text).toEqual([image]);
+    // RV-22: a NUL is no text of the database
+    for (const url of ["/v1/documents?q=a%00b", "/v1/document-links?kind=contract&q=a%00b"])
+      expect(errorOf(await call("GET", url, admin)), url).toEqual([
+        400,
+        "VALIDATION_FAILED",
+        field("q", "invalid"),
+      ]);
     // no wildcard: these would match something as LIKE patterns
     expect(await search("Zed%Store")).toEqual([]);
     expect(await search("Attestation_Fiscale")).toEqual([]);
@@ -1187,4 +1199,100 @@ describe("DR31 GES-02: how long an upload is kept", () => {
     expect(all.rows.length).toBeGreaterThan(10);
     for (const row of all.rows) expect(row.d).not.toMatch(/piece|\.pdf|Livreur|Test|Societe/);
   });
+});
+
+// ---- the volume -----------------------------------------------------------------------------------------------------------------------
+
+describe("DR31 GES-02: the cost of the list", () => {
+  const ROWS = 3_000;
+
+  /** The pages of the database one statement reads, everything it calls included: no clock, so no flake. */
+  const pagesOf = (
+    link: string | null,
+    linkId: string | null,
+    text: string | null,
+    only?: string,
+  ) =>
+    db.withActor({ userId: admin.id, accountId: admin.id, role: "admin" }, async (tx) => {
+      const r = await tx.execute(
+        sql`explain (analyze, buffers, format json) select * from core.document_proofs(null, ${text}::text, null, ${link}::text,
+              ${linkId}::uuid, null, null, 51, ${only ?? null}::uuid)`,
+      );
+      const plan = (r.rows[0] as { "QUERY PLAN": { Plan: Record<string, number> }[] })[
+        "QUERY PLAN"
+      ][0]!.Plan;
+      return {
+        pages: plan["Shared Hit Blocks"]! + plan["Shared Read Blocks"]!,
+        rows: plan["Actual Rows"]!,
+      };
+    });
+
+  it("DR31: a filter starts from what it names and never walks every proof", async () => {
+    const order = await orderOf();
+    const image = await proofImage(order);
+    const mission = await one(
+      "select mission_id, driver_id from core.mission_photos where id = $1",
+      [image],
+    );
+    await replica(async () => {
+      await q(
+        "create temp table seeded as select n, gen_random_uuid() as o, gen_random_uuid() as p, gen_random_uuid() as f, gen_random_uuid() as pr from generate_series(1, $1::int) n",
+        [ROWS],
+      );
+      await q(
+        `insert into core.orders select (jsonb_populate_record(src, jsonb_build_object('id', s.o, 'tracking_number',
+            'FG-V' || lpad((s.n / 10000)::text, 3, '0') || '-' || lpad((s.n % 10000)::text, 4, '0')))).* from core.orders src, seeded s where src.id = $1`,
+        [order.id],
+      );
+      await q(
+        `insert into core.parcels select (jsonb_populate_record(src, jsonb_build_object('id', s.p, 'order_id', s.o))).* from core.parcels src, seeded s where src.id = $1`,
+        [order.parcels[0]],
+      );
+      await q(
+        `insert into core.files (id, storage_key, mime_type, size_bytes, sha256, scanned_at, created_at)
+         select f, 'photo/' || f, 'image/jpeg', 1000, repeat('a', 64), now(), now() from seeded`,
+      );
+      await q(
+        `insert into core.mission_photos (mission_id, file_id, driver_id, created_at) select $1, f, $2, now() - n * interval '1 minute' from seeded`,
+        [mission.mission_id, mission.driver_id],
+      );
+      await q(
+        "insert into core.proofs (id, parcel_id, kind, file_id) select pr, p, 'photo', f from seeded",
+      );
+      await q(
+        `insert into core.proof_attempts (parcel_id, mission_id, driver_id, client_event_id, occurred_at, received_at, checked_offline,
+            offline_failed_attempts, verdict, proof_id)
+         select p, $1, $2, gen_random_uuid(), now(), now(), false, 0, 'verified', pr from seeded`,
+        [mission.mission_id, mission.driver_id],
+      );
+      await q("drop table seeded");
+    });
+    await q(
+      "analyze core.orders, core.parcels, core.files, core.mission_photos, core.proofs, core.proof_attempts",
+    );
+    const orderPages = (
+      await one("select relpages from pg_class where oid = 'core.orders'::regclass")
+    ).relpages as number;
+
+    const byOrder = await pagesOf("order", order.id, null);
+    expect(byOrder.rows).toBe(1);
+    expect(byOrder.pages).toBeLessThan(400);
+    const one_ = await pagesOf(null, null, null, image);
+    expect(one_.rows).toBe(1);
+    expect(one_.pages).toBeLessThan(400);
+    // a text reads the tracking numbers once, then only the orders it names
+    for (const [text, rows] of [
+      [order.tracking, 1],
+      ["zzzz", 0],
+    ] as const) {
+      const found = await pagesOf(null, null, text);
+      expect(found.rows, text).toBe(rows);
+      expect(found.pages, text).toBeLessThan(orderPages + 600);
+    }
+    expect((await pagesOf("customer", merchants.userA, null)).pages).toBeLessThan(400);
+    // a page of the whole list: 51 images, not all of them
+    const page = await pagesOf(null, null, null);
+    expect(page.rows).toBe(51);
+    expect(page.pages).toBeLessThan(5_000);
+  }, 60_000);
 });
