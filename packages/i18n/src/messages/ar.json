@@ -190,6 +190,14 @@
       "proStatements": {
         "title": "الكشوفات | GOFAST",
         "description": "رصيدك المستحق وكشوفاتك الشهرية."
+      },
+      "proOrders": {
+        "title": "الطلبات | GOFAST",
+        "description": "طلبات مؤسستك لدى GOFAST: البحث والتصفية والتفاصيل."
+      },
+      "proOrder": {
+        "title": "الطلب | GOFAST",
+        "description": "تفاصيل طلب GOFAST: التتبع والطرود ومبلغ الدفع عند الاستلام وإثبات التسليم."
       }
     },
     "cityPage": {
@@ -4177,6 +4185,7 @@
         "customer_reopened": "إعادة تفعيل عميل",
         "pickupFeeDecided": "البت في رسوم التنقل",
         "parcelWeighed": "وزن طرد",
+        "proof_fileErased": "حُذف ملف إثبات التسليم",
         "account_email_verified": "تم التحقق من البريد الإلكتروني للحساب",
         "account_email_released": "أزيل من الحساب بريد إلكتروني لم يتم التحقق منه"
       },
@@ -6424,5 +6433,23 @@
     },
     "download": "PDF",
     "downloadOf": "تنزيل الكشف {number} بصيغة PDF"
+  },
+  "merchantOrders": {
+    "title": "الطلبات",
+    "detailTitle": "الطلب",
+    "import": "استيراد",
+    "newOrder": "طلب جديد",
+    "period": "الفترة",
+    "lastDays": "آخر 30 يومًا",
+    "searchHint": "يمكن العثور على رقم التتبع الكامل مهما كان تاريخه. أما باقي عمليات البحث فتقتصر على الفترة المختارة.",
+    "cod": "الدفع عند الاستلام",
+    "codNone": "لا يوجد",
+    "codAmount": "الدفع عند الاستلام",
+    "emptyTitle": "لا توجد طلبات في هذه الفترة.",
+    "emptyText": "اختر شهرًا آخر أو ابحث برقم تتبع كامل.",
+    "order": "اطلب توصيلًا",
+    "claimOnly": "تم استلام طردك: لم يعد الإلغاء ممكنًا. اتصل بـ GOFAST.",
+    "contact": "الاتصال بـ GOFAST",
+    "viewOrders": "عرض الطلبات"
   }
 }

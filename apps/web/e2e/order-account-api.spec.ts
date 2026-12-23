@@ -1163,6 +1163,8 @@ const SIGNATURE = png(200, 80, (x, y) =>
 const PHOTO_ID = uuid(401);
 const SIGNATURE_ID = uuid(402);
 const BY_CODE = { code_verified: true, images: [] };
+/** CLX8 (D9): the images were erased after 12 months and there was no code. */
+const ERASED = { code_verified: false, images: [] };
 const BY_PICTURES = {
   code_verified: false,
   images: [
@@ -1173,7 +1175,7 @@ const BY_PICTURES = {
 
 async function delivered(
   page: Page,
-  proof: typeof BY_CODE | typeof BY_PICTURES,
+  proof: typeof BY_CODE | typeof BY_PICTURES | typeof ERASED,
   opts: { proofsStatus?: number; imageStatus?: number } = {},
 ) {
   const api = await fakeApi(page);
@@ -1225,6 +1227,20 @@ test("SUI-05: a delivery by code says the code was checked, with no picture", as
   const parcel = parcelBlock(page);
   await expect(parcel.getByText("Code du destinataire vérifié")).toBeVisible();
   await expect(parcel.getByText(/Enregistrée le/)).toBeVisible();
+  await expect(parcel.locator("img")).toHaveCount(0);
+  await expect(parcel.locator("figure")).toHaveCount(0);
+  expect(api.state.unexpected).toEqual([]);
+});
+
+test("SUI-05 CLX8 D9: a proof with no code and erased images shows only when it was recorded", async ({
+  page,
+}) => {
+  const api = await delivered(page, ERASED);
+  await openOrder(page);
+  const parcel = parcelBlock(page);
+  await expect(parcel.getByText(/Enregistrée le/)).toBeVisible();
+  await expect(parcel.getByText(/Remise avec/)).toHaveCount(0);
+  await expect(parcel.getByText("Code du destinataire vérifié")).toHaveCount(0);
   await expect(parcel.locator("img")).toHaveCount(0);
   await expect(parcel.locator("figure")).toHaveCount(0);
   expect(api.state.unexpected).toEqual([]);

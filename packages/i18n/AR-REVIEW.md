@@ -367,6 +367,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.actions.pickupFeeDecided` | البت في رسوم التنقل | Frais de déplacement décidés | [ ] |
 | `backoffice.audit.actions.priceListApproved` | المصادقة على جدول أسعار | Validation d'une grille de prix | [ ] |
 | `backoffice.audit.actions.priceListPrepared` | إعداد جدول أسعار | Préparation d'une grille de prix | [ ] |
+| `backoffice.audit.actions.proof_fileErased` | حُذف ملف إثبات التسليم | Fichier de preuve effacé | [ ] |
 | `backoffice.audit.actions.refundEntered` | تسجيل استرجاع مبلغ | Saisie d'un remboursement | [ ] |
 | `backoffice.audit.actions.roleChange_approved` | المصادقة على تغيير الدور | Changement de rôle validé | [ ] |
 | `backoffice.audit.actions.settingChangeApproved` | المصادقة على تغيير إعداد | Changement de paramètre validé | [ ] |
@@ -4244,6 +4245,22 @@ native-speaker review before release (CLAUDE.md).
 | `merchantImport.totalDetail` | وفق التعريفة الحالية | Selon la grille actuelle | [ ] |
 | `merchantImport.verify` | التحقق من الملف | Vérifier le fichier | [ ] |
 | `merchantImport.verifying` | جارٍ التحقق… | Vérification en cours… | [ ] |
+| `merchantOrders.claimOnly` | تم استلام طردك: لم يعد الإلغاء ممكنًا. اتصل بـ GOFAST. | Votre colis est pris en charge : l'annulation n'est plus possible. Contactez GOFAST. | [ ] |
+| `merchantOrders.cod` | الدفع عند الاستلام | COD | [ ] |
+| `merchantOrders.codAmount` | الدفع عند الاستلام | Montant COD | [ ] |
+| `merchantOrders.codNone` | لا يوجد | Aucun | [ ] |
+| `merchantOrders.contact` | الاتصال بـ GOFAST | Contacter GOFAST | [ ] |
+| `merchantOrders.detailTitle` | الطلب | Commande | [ ] |
+| `merchantOrders.emptyText` | اختر شهرًا آخر أو ابحث برقم تتبع كامل. | Choisissez un autre mois ou cherchez un numéro de suivi complet. | [ ] |
+| `merchantOrders.emptyTitle` | لا توجد طلبات في هذه الفترة. | Aucune commande sur cette période. | [ ] |
+| `merchantOrders.import` | استيراد | Importer | [ ] |
+| `merchantOrders.lastDays` | آخر 30 يومًا | 30 derniers jours | [ ] |
+| `merchantOrders.newOrder` | طلب جديد | Nouvelle commande | [ ] |
+| `merchantOrders.order` | اطلب توصيلًا | Commander | [ ] |
+| `merchantOrders.period` | الفترة | Période | [ ] |
+| `merchantOrders.searchHint` | يمكن العثور على رقم التتبع الكامل مهما كان تاريخه. أما باقي عمليات البحث فتقتصر على الفترة المختارة. | Un numéro de suivi complet est trouvé quelle que soit sa date. Le reste de la recherche porte sur la période choisie. | [ ] |
+| `merchantOrders.title` | الطلبات | Commandes | [ ] |
+| `merchantOrders.viewOrders` | عرض الطلبات | Voir les commandes | [ ] |
 | `merchantPayout.asked` | المطلوب: <amount></amount> | Demandé : <amount></amount> | [ ] |
 | `merchantPayout.back` | الدفع عند الاستلام | Paiements à la livraison | [ ] |
 | `merchantPayout.columns.collected` | المبلغ المحصّل | COD collecté | [ ] |
@@ -4407,6 +4424,10 @@ native-speaker review before release (CLAUDE.md).
 | `meta.pages.proImport.title` | استيراد الطلبات \| GOFAST | Importer des commandes \| GOFAST | [ ] |
 | `meta.pages.proLabels.description` | اطبع ملصقات طرودك التي تنتظر الاستلام. | Imprimez les étiquettes de vos colis à enlever. | [ ] |
 | `meta.pages.proLabels.title` | الملصقات \| GOFAST | Étiquettes \| GOFAST | [ ] |
+| `meta.pages.proOrder.description` | تفاصيل طلب GOFAST: التتبع والطرود ومبلغ الدفع عند الاستلام وإثبات التسليم. | Le détail d'une commande GOFAST : suivi, colis, COD et preuve de remise. | [ ] |
+| `meta.pages.proOrder.title` | الطلب \| GOFAST | Commande \| GOFAST | [ ] |
+| `meta.pages.proOrders.description` | طلبات مؤسستك لدى GOFAST: البحث والتصفية والتفاصيل. | Les commandes de votre entreprise chez GOFAST : recherche, filtres et détail. | [ ] |
+| `meta.pages.proOrders.title` | الطلبات \| GOFAST | Commandes \| GOFAST | [ ] |
 | `meta.pages.proPayout.description` | تفاصيل تحويل واحد، طردًا بطرد. | Le détail d'un reversement, colis par colis. | [ ] |
 | `meta.pages.proPayout.title` | كشف التحويل \| GOFAST | Relevé de reversement \| GOFAST | [ ] |
 | `meta.pages.proPoints.description` | نقاط الاستلام الخاصة بمؤسستك لدى GOFAST. | Les points d'enlèvement de votre entreprise chez GOFAST. | [ ] |

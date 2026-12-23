@@ -24,6 +24,9 @@ import {
 import { NetworkError, ORDER_SLIP_EXAMPLE_PATH } from "./orders";
 import {
   buildOrdersPage,
+  periodOf,
+  trackingSearched,
+  type ListOptions,
   type OrderFilter,
   type OrderRow,
   type OrdersPage,
@@ -90,13 +93,28 @@ const rowOf = (order: AccountOrder): OrderRow => ({
   status: order.status,
   createdAt: order.createdAt,
   totalMillimes: order.totalMillimes,
+  codTotalMillimes: codTotal(parcelsOf(order.code)),
 });
 
+const codTotal = (parcels: Parcel[]) => parcels.reduce((sum, p) => sum + (p.codMillimes ?? 0), 0);
+
 /** Mock of GET /v1/orders: the account's orders, filtered and paged. `consumeFailNext("listOrders")` cuts it. */
-export async function listOrders(session: Session, query: OrdersQuery): Promise<OrdersPage> {
+export async function listOrders(
+  session: Session,
+  query: OrdersQuery,
+  options: ListOptions = {},
+): Promise<OrdersPage> {
   await mockDelay();
   if (consumeFailNext("listOrders")) throw new NetworkError();
-  return buildOrdersPage(listAccountOrders(session).map(rowOf), query);
+  const all = listAccountOrders(session).map(rowOf);
+  if (!options.bounded) return buildOrdersPage(all, query, options);
+  const period = periodOf(query.month, new Date());
+  const rows = all.filter((row) => period.includes(row.createdAt));
+  const code = trackingSearched(query.q);
+  const found = rows.some((row) => row.code === code)
+    ? undefined
+    : all.find((row) => row.code === code);
+  return buildOrdersPage(rows, query, { pageSize: options.pageSize, found });
 }
 
 /** Mock of the data behind C01 (ESP-03). */
@@ -134,6 +152,8 @@ export type ParcelView = {
   attempts: number;
   weightDeclaredG: number;
   weightMeasuredG: number | null;
+  /** Cash to collect at the door for this parcel; 0 when none. */
+  codMillimes: number;
   /** R208: the measured weight is above the declared weight plus the tolerance. */
   weightOverTolerance: boolean;
   failureReason: FailureReason | null;
@@ -166,6 +186,8 @@ export type OrderDetail = {
   totalMillimes: number;
   /** `millimes` is null for a VAT or stamp line the server has not confirmed yet (shown as [PRIX]). */
   priceLines: PriceLineView[];
+  /** Cash on delivery of the whole order; 0 when there is none. */
+  codTotalMillimes: number;
   paymentMode: AccountOrder["paymentMode"];
   cancel: CancelRecord | null;
   /** What a cancel would do now, with the amount to name. */
@@ -217,6 +239,7 @@ export async function getOrderDetail(session: Session, code: string): Promise<Or
       recipient: { name: order.recipient.name, address: order.recipient.address },
       totalMillimes: order.totalMillimes,
       priceLines: order.priceLines,
+      codTotalMillimes: codTotal(parcels),
       paymentMode: order.paymentMode,
       cancel: mockCancelRecord(order.cancel),
       cancelOffer: mockCancelOffer(cancelOption(order, activePickupMission(order.code))),
@@ -225,6 +248,7 @@ export async function getOrderDetail(session: Session, code: string): Promise<Or
         barcode: p.barcode,
         size: p.size,
         fragile: p.fragile,
+        codMillimes: p.codMillimes ?? 0,
         status: p.status,
         attempts: p.attempts,
         weightDeclaredG: p.weightDeclaredG,

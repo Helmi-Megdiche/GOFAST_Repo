@@ -35,7 +35,7 @@ apps/web/
    │     │     │  └─ dev/ui/page.tsx  component showcase (see below)
    │     ├─ manifest.webmanifest/route.ts   web app manifest of the language (FE-13), static per locale
    │     ├─ (account)/      client space chrome (header, SpaceNav, sign-out, footer): compte (C01), compte/commandes (C02), compte/commandes/[code] (C03), compte/factures(/[number]) (C04, C05), compte/reclamations (C06), reclamations/nouvelle and reclamations/[ref] (C07), compte/adresses (C08), compte/profil (C09), compte/email (ESP-01), noindex
-   │     ├─ (pro)/          merchant space chrome, same parts: pro (P01), pro/import (P02, P03), pro/cod and pro/cod/[id] (P04, P05), pro/releves (PRO-05), pro/points (P06), pro/equipe (P07), pro/etiquettes (P09), noindex
+   │     ├─ (pro)/          merchant space chrome, same parts: pro (P01), pro/commandes(/[code]) (C02 and C03 for a company), pro/import (P02, P03), pro/cod and pro/cod/[id] (P04, P05), pro/releves (PRO-05), pro/points (P06), pro/equipe (P07), pro/etiquettes (P09), noindex
    │     └─ (cmd)/          order chrome: logo, language, "Enregistrer et quitter", no nav or footer
    │        └─ commander/   entry (first incomplete step), expediteur, destinataire, colis, service,
    │                        verification, code, confirmation, hors-zone (W11 to W17), all noindex
@@ -259,7 +259,12 @@ Notifications: one `PATCH` at a time, built from the latest wanted state (`lib/d
 
 - `merchantMoneyPort()` and `orderImportPort()` follow `account`. Types are the contract's; no mock row on the api (RV-28). The mock import reads no file and has no PDF link.
 - The import keeps the file's bytes in memory for both sends. After an unknown answer the same key and request are sent again (R202); a changed price (`quoteChanged`) runs a new check and waits for a click.
-- Gaps against the mockups: no in-place line edit (the report has no phone or address), no "Traiter" (no merchant order list), no company name on P01 (no route gives it), no tax wording on the estimate (the report has no tax basis), pickup slots are the example fixtures.
+- Gaps against the mockups: no in-place line edit (the report has no phone or address), no "Traiter" (no filter for the parcels to decide on), no company name on P01 (no route gives it), no tax wording on the estimate (the report has no tax basis), pickup slots are the example fixtures.
+
+### The merchant's orders (RC1)
+
+- `/pro/commandes` and its detail are C02 and C03 with `space="merchant"` (`lib/account/order-space.ts`): change both spaces in one place. A company can have thousands of orders, so the merchant's list is `bounded`: it reads one period (`periodOf`: the last 30 days, or one Tunis month) with `from` and `to`; a full tracking number is also asked by itself, whatever its date. The COD shows when there is some.
+- After the pickup a merchant is sent to `/contact`, not to a claim: the space has no claims page yet (RC2).
 
 ### The contact form under `orders` (FE-06, GH-33)
 

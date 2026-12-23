@@ -36,7 +36,7 @@ export const SPACE_NAV: Record<"customer" | "merchant", NavEntry[]> = {
   ],
   merchant: [
     { key: "home", href: "/pro", ready: true },
-    { key: "orders", href: "/pro/commandes", ready: false },
+    { key: "orders", href: "/pro/commandes", ready: true },
     { key: "import", href: "/pro/import", ready: true },
     { key: "labels", href: "/pro/etiquettes", ready: true },
     { key: "cod", href: "/pro/cod", ready: true },
@@ -64,4 +64,10 @@ export function visibleNav(
       (!entry.roles || (role !== null && entry.roles.includes(role))) &&
       (!entry.feature || available(entry.feature)),
   );
+}
+
+/** The entry the page belongs to. A merchant's order detail stays under "Commandes". */
+export function isCurrent(kind: "customer" | "merchant", href: string, pathname: string): boolean {
+  if (pathname === href) return true;
+  return kind === "merchant" && href === "/pro/commandes" && pathname.startsWith(`${href}/`);
 }

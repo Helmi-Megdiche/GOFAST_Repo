@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setClock } from "../order/clock";
 import { buildOrderRequest } from "../order/request";
 import { readyDraft } from "../order/test-draft";
@@ -176,6 +176,36 @@ describe("listOrders (C02)", () => {
     writeJson("fg.mock.failNext:listOrders", true);
     await expect(listOrders(mine, all)).rejects.toBeInstanceOf(NetworkError);
     expect((await listOrders(mine, all)).rows.length).toBeGreaterThan(0);
+  });
+});
+
+describe("the merchant's bounded list and COD (RC1, mock)", () => {
+  const all = { filter: "all", month: null, q: "", page: 1 } as const;
+  const mine = session("acc-customer");
+
+  afterEach(() => vi.useRealTimers());
+
+  it("lists the period only, and finds a full number outside it", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2027-06-01T10:00:00Z"));
+    const options = { bounded: true, pageSize: 25 };
+    expect((await listOrders(mine, all, options)).total).toBe(0);
+    const found = await listOrders(mine, { ...all, q: "FG-5A1C-0002" }, options);
+    expect(found.rows.map((r) => r.code)).toEqual(["FG-5A1C-0002"]);
+    const october = await listOrders(mine, { ...all, month: "2026-10" }, options);
+    expect(october.rows.length).toBeGreaterThan(0);
+    expect(october.rows.every((r) => r.createdAt < "2026-10-31T23")).toBe(true);
+  });
+
+  it("sums the COD of the parcels, per order and per parcel", async () => {
+    const merchant = session("acc-merchant-validated");
+    const rows = await listOrders(merchant, all, { pageSize: 100 });
+    const withCod = rows.rows.find((r) => r.codTotalMillimes > 0)!;
+    expect(withCod.codTotalMillimes).toBe(75_000);
+    const result = await getOrderDetail(merchant, withCod.code);
+    if (result.status !== "found") throw new Error("not found");
+    expect(result.order.codTotalMillimes).toBe(75_000);
+    expect(result.order.parcels.map((p) => p.codMillimes)).toEqual([30_000, 45_000]);
   });
 });
 

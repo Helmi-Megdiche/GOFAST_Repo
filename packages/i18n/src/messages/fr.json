@@ -190,6 +190,14 @@
       "proStatements": {
         "title": "Relevés | GOFAST",
         "description": "Votre encours et vos relevés mensuels."
+      },
+      "proOrders": {
+        "title": "Commandes | GOFAST",
+        "description": "Les commandes de votre entreprise chez GOFAST : recherche, filtres et détail."
+      },
+      "proOrder": {
+        "title": "Commande | GOFAST",
+        "description": "Le détail d'une commande GOFAST : suivi, colis, COD et preuve de remise."
       }
     },
     "cityPage": {
@@ -4177,6 +4185,7 @@
         "customer_reopened": "Client rouvert",
         "pickupFeeDecided": "Frais de déplacement décidés",
         "parcelWeighed": "Pesée d'un colis",
+        "proof_fileErased": "Fichier de preuve effacé",
         "account_email_verified": "E-mail du compte vérifié",
         "account_email_released": "E-mail non vérifié retiré du compte"
       },
@@ -6424,5 +6433,23 @@
     },
     "download": "PDF",
     "downloadOf": "Télécharger le relevé {number} en PDF"
+  },
+  "merchantOrders": {
+    "title": "Commandes",
+    "detailTitle": "Commande",
+    "import": "Importer",
+    "newOrder": "Nouvelle commande",
+    "period": "Période",
+    "lastDays": "30 derniers jours",
+    "searchHint": "Un numéro de suivi complet est trouvé quelle que soit sa date. Le reste de la recherche porte sur la période choisie.",
+    "cod": "COD",
+    "codNone": "Aucun",
+    "codAmount": "Montant COD",
+    "emptyTitle": "Aucune commande sur cette période.",
+    "emptyText": "Choisissez un autre mois ou cherchez un numéro de suivi complet.",
+    "order": "Commander",
+    "claimOnly": "Votre colis est pris en charge : l'annulation n'est plus possible. Contactez GOFAST.",
+    "contact": "Contacter GOFAST",
+    "viewOrders": "Voir les commandes"
   }
 }

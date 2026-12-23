@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SPACE_NAV, visibleNav } from "./space-nav-items";
+import { SPACE_NAV, isCurrent, visibleNav } from "./space-nav-items";
 
 describe("space nav", () => {
   it("shows only the entries whose page exists (home, orders, invoices, claims, addresses, profile for a customer): no dead link", () => {
@@ -15,6 +15,7 @@ describe("space nav", () => {
     for (const role of ["admin", "user"] as const) {
       expect(visibleNav("merchant", role).map((e) => e.href)).toEqual([
         "/pro",
+        "/pro/commandes",
         "/pro/import",
         "/pro/etiquettes",
         "/pro/cod",
@@ -86,5 +87,15 @@ describe("space nav under the account flag (20-d, RV-28)", () => {
       return true;
     });
     expect(asked).toEqual(["invoices", "claims", "addressBook"]);
+  });
+});
+
+describe("current entry (RC1)", () => {
+  it("marks a merchant's Commandes on the list and on a detail; other entries on their own page only", () => {
+    expect(isCurrent("merchant", "/pro/commandes", "/pro/commandes")).toBe(true);
+    expect(isCurrent("merchant", "/pro/commandes", "/pro/commandes/FG-5A1C-0002")).toBe(true);
+    expect(isCurrent("merchant", "/pro", "/pro/commandes")).toBe(false);
+    expect(isCurrent("merchant", "/pro/cod", "/pro/cod/1")).toBe(false);
+    expect(isCurrent("customer", "/compte/commandes", "/compte/commandes/X")).toBe(false);
   });
 });
