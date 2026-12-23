@@ -236,6 +236,7 @@ describe("operations", () => {
       "approveCreditNote",
       "issueCreditNote",
       "approvePriceList",
+      "approvePromoCode",
       "approveSettingChange",
       "approveRoleChange",
     ]);
@@ -4751,6 +4752,81 @@ describe("ADM2: the price grids (GES-01, BO-13, R206)", () => {
       check("PriceListCreate", { ...body, fees: { ...list.fees, weight_included_g: 2500 } }),
     ).not.toEqual([]);
     expect(check("PriceList", list)).toEqual([]);
+  });
+});
+
+describe("XA2 CMD-10 R204: promo codes", () => {
+  const op = (id: string) => operations.find((o) => o.id === id)!.op;
+  const valid = (name: string, body: unknown) => {
+    const ajv = new Ajv2020({ strict: false, allErrors: true });
+    (addFormatsModule as unknown as (a: Ajv2020) => void)(ajv);
+    ajv.addSchema({ $id: "spec", components: { schemas } });
+    return ajv.getSchema(`spec#/components/schemas/${name}`)!(body) as boolean;
+  };
+  const common = {
+    code: "BIENVENUE",
+    starts_on: "2027-01-04",
+    ends_on: "2027-01-31",
+    max_uses: 100,
+    max_uses_per_customer: 1,
+  };
+  const percent = { ...common, kind: "percent", percent: 10, max_discount_millimes: 3000 };
+  const amount = { ...common, kind: "amount", amount_millimes: 2000 };
+
+  it("four roles read, two prepare, only management approves, three stop; all additions", () => {
+    const expected = {
+      listPromoCodes: [["management", "operations", "accountant", "admin"], "none"],
+      createPromoCode: [["operations", "admin"], "key"],
+      approvePromoCode: [["management"], "key"],
+      stopPromoCode: [["operations", "admin", "management"], "key"],
+    } as const;
+    for (const [id, [roles, replay]] of Object.entries(expected)) {
+      expect(op(id)["x-roles"], id).toEqual(roles);
+      expect(op(id)["x-replay"], id).toBe(replay);
+      expect(op(id)["x-cahier"], id).toBe("addition");
+    }
+  });
+
+  it("accepts both create forms and refuses a mixed or incomplete one", () => {
+    expect(valid("PromoCodeCreate", percent)).toBe(true);
+    expect(valid("PromoCodeCreate", amount)).toBe(true);
+    const { max_discount_millimes, ...noCeiling } = percent;
+    for (const bad of [
+      noCeiling,
+      { ...percent, amount_millimes: 2000 },
+      { ...amount, max_discount_millimes },
+      { ...percent, percent: 101 },
+      { ...amount, amount_millimes: 0 },
+      { ...amount, amount_millimes: 1.5 },
+      { ...amount, max_uses: 0 },
+      { ...amount, ends_on: undefined },
+    ])
+      expect(valid("PromoCodeCreate", bad), JSON.stringify(bad)).toBe(false);
+  });
+
+  it("adds only optional fields to the existing schemas", () => {
+    const line = {
+      order_id: "0190a000-0000-7000-8000-000000000001",
+      tracking_number: "FG-7K4M-2QXP",
+      kind: "freight",
+      parcel_index: null,
+      service: "standard",
+      net_millimes: 10000,
+      vat_rate: null,
+    };
+    for (const [name, field] of [
+      ["QuoteRequest", "promo_code"],
+      ["Quote", "promo_code"],
+      ["OrderFields", "promo_code"],
+      ["InvoiceLine", "discount_millimes"],
+    ] as const) {
+      const schema = schemas[name] as Json;
+      expect(Object.keys(schema.properties as Json), name).toContain(field);
+      expect(schema.required, name).not.toContain(field);
+    }
+    expect(valid("InvoiceLine", line)).toBe(true);
+    expect(valid("InvoiceLine", { ...line, discount_millimes: 500 })).toBe(true);
+    expect(valid("InvoiceLine", { ...line, discount_millimes: -500 })).toBe(false);
   });
 });
 

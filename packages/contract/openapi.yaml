@@ -399,6 +399,12 @@ paths:
     $ref: paths/price-lists.yaml
   /v1/price-lists/{id}/approve:
     $ref: paths/price-list-approve.yaml
+  /v1/promo-codes:
+    $ref: paths/promo-codes.yaml
+  /v1/promo-codes/{id}/approve:
+    $ref: paths/promo-code-approve.yaml
+  /v1/promo-codes/{id}/stop:
+    $ref: paths/promo-code-stop.yaml
   /v1/surcharges:
     $ref: paths/surcharges.yaml
   /v1/surcharges/{code}:

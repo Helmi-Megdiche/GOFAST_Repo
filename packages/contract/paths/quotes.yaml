@@ -8,6 +8,11 @@ post:
     `reason` `outOfZone` or `addressUnconfirmed`. `POST /v1/zone-checks` answers the same question
     without a price (`/v1/zones` is staff only). R204: every price line is kept. R205: the quote is valid for the time in the settings (15 min).
     R206: the price comes from the grid in force now, the grid of its contract for a signed-in merchant.
+    CMD-10 (provisional, XA2): a `promo_code` that cannot be used answers 422 RULE_REFUSED, field `promo_code`, reason `promoInvalid`,
+    the same for every cause (unknown, draft, not started, ended, stopped, used up, the customer's own limit, a company with a contract).
+    The customer is the caller, or `customer_id` in a phone order; a guest, or staff without `customer_id`, has no own limit until the
+    order. Wrong codes are counted per caller (account, else IP): after 10 in 15 minutes, a quote with a code answers 429. Quotes without a
+    code are not affected.
   tags: [pricing]
   x-roles: [public]
   x-replay: none
