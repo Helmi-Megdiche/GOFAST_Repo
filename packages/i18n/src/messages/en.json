@@ -5287,7 +5287,7 @@
         "notRequired": "{count, plural, one {There is <n>#</n> active accountant} other {There are <n>#</n> active accountants}}, so the weekly control is not required. You can still do it.",
         "mark": "Mark as checked",
         "done": "The control of the week is recorded.",
-        "openGaps": "{count, plural, one {<n>#</n> cash gap still waits for a decision} other {<n>#</n> cash gaps still wait for a decision}}: the week cannot be marked before that."
+        "openGaps": "{count, plural, one {<n>#</n> cash gap still waits for the driver's answer or a decision} other {<n>#</n> cash gaps still wait for the driver's answer or a decision}}: the week cannot be marked before that."
       },
       "confirm": {
         "title": "Mark the week as checked?",
@@ -5301,7 +5301,7 @@
         "forbidden": "Your role is not allowed to do this.",
         "invalid": "This week cannot be checked. Refresh the page.",
         "unavailable": "The service is not responding. Try again.",
-        "openGaps": "Cash gaps of this week are waiting for a decision. Close this window to see them."
+        "openGaps": "Cash gaps of this week are waiting for the driver's answer or a decision. Close this window to see them."
       },
       "tiles": {
         "gaps": "Cash gaps",

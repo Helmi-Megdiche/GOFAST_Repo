@@ -252,7 +252,7 @@ test("T46 R706: with gaps still to decide there is no mark, a sentence and a lin
   await loaded(page);
   await expect(status(page)).toContainText("À contrôler");
   await expect(status(page)).toContainText(
-    "2 écarts de caisse attendent encore une décision : la semaine ne peut pas être marquée avant.",
+    "2 écarts de caisse attendent encore la réponse du livreur ou une décision : la semaine ne peut pas être marquée avant.",
   );
   await expect(status(page).getByRole("link", { name: "Voir les caisses" })).toHaveAttribute(
     "href",
@@ -286,11 +286,13 @@ test("T46 R706: an openGaps refusal says why, and the page reads again when the 
   await markButton(page).click();
   await confirm(page).click();
   await expect(dialog(page).getByRole("alert")).toHaveText(
-    "Des écarts de caisse de cette semaine attendent une décision. Fermez cette fenêtre pour les voir.",
+    "Des écarts de caisse de cette semaine attendent la réponse du livreur ou une décision. Fermez cette fenêtre pour les voir.",
   );
   expect(asked.map((c) => c.method)).toEqual(["GET", "POST"]);
   await dialog(page).getByRole("button", { name: "Pas encore" }).click();
-  await expect(status(page)).toContainText("2 écarts de caisse attendent encore une décision");
+  await expect(status(page)).toContainText(
+    "2 écarts de caisse attendent encore la réponse du livreur ou une décision",
+  );
   await expect(markButton(page)).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "État du contrôle" })).toBeFocused();
   expect(asked.map((c) => c.method)).toEqual(["GET", "POST", "GET"]);

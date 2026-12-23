@@ -8,7 +8,8 @@
 -- * A cash gap (R703) is one of two disjoint cases: (1) the counted amount is not the expected one, in the week of `counted_at`; (2) the two are
 --   equal and the driver disagrees (`driver_agreed` false, the session is `gapPending`), in the week of `driver_confirmed_at`. (2) uses the date of
 --   the answer: a count of an ended week can be disputed later, and by the date of the count it would enter a week already read or checked. Both
---   dates are written once and never change, so the set of an ended week never changes. `driver_agreed` NULL (no answer) is no dispute (RV-23).
+--   dates are written once and never change, so the set of an ended week stays the same, but for a step dated
+--   before Monday 00:00 whose transaction commits after it (milliseconds, accepted). `driver_agreed` NULL (no answer) is no dispute (RV-23).
 -- * A week with a gap still to decide (`status` other than `closed`) is not marked: the mark is final, so a decision taken after it would escape
 --   the control.
 -- * A mark is written once and never changed: the app has no right on the table, and a guard refuses UPDATE, DELETE and TRUNCATE.

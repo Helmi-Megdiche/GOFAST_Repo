@@ -692,6 +692,8 @@ describe("T46 R703 R706: a count the driver disputes", () => {
     expect(await ids(W0)).toEqual([s.gaps.before.session]);
     // By the date that puts each in the week: the answer for the dispute, the count for the others.
     expect(await ids(W)).toEqual([s.gaps.first.session, disputed.session, s.gaps.last.session]);
+    // The lower bound: an old dispute does not come back in the later weeks.
+    expect(await ids(W2)).not.toContain(disputed.session);
     const row = (await week(W)).cash_gaps[1];
     expect(row).toMatchObject({
       counted_at: sunday,
