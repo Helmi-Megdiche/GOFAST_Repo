@@ -2729,7 +2729,21 @@
         "phoneAria": "تعيين عبر الهاتف: {name}",
         "orderNotInPage": "هذا الطلب ليس في هذه الصفحة من قائمة الانتظار.",
         "clearSelection": "إلغاء الاختيار",
-        "forbidden": "دورك لا يسمح برؤية السائقين."
+        "forbidden": "دورك لا يسمح برؤية السائقين.",
+        "cash": {
+          "label": "نقود السائق",
+          "held": "النقود بحوزته",
+          "mission": "هذه المهمة",
+          "total": "المجموع مع هذه المهمة",
+          "ceilingB2b": "سقف طلبات التجار",
+          "ceilingB2c": "سقف طلبات الأفراد",
+          "over": "يتجاوز السقف بمقدار <amount></amount>"
+        },
+        "managerOnly": "وحده مسؤول اللوجستيك يمكنه الموافقة على مهمة تتجاوز السقف.",
+        "approveOffer": "الموافقة واقتراح المهمة",
+        "approveOfferAria": "الموافقة واقتراح المهمة على {name}",
+        "approvePhone": "الموافقة، إسناد بالهاتف",
+        "approvePhoneAria": "الموافقة، إسناد بالهاتف: {name}"
       },
       "reasons": {
         "onDuty": "في الخدمة",
@@ -2742,7 +2756,7 @@
         "zoneNotCovered": "المنطقة غير مغطاة",
         "insuranceExpired": "التأمين منتهٍ",
         "inspectionExpired": "الفحص الفني منتهٍ",
-        "cashCeiling": "بلغ سقف النقد",
+        "cashCeiling": "فوق سقف النقد",
         "cashNotRemitted": "لم يسلّم الصندوق"
       },
       "confirm": {
@@ -2757,12 +2771,22 @@
         "sending": "جارٍ الإرسال…",
         "retry": "إعادة إرسال الطلب نفسه",
         "textOfferDelivery": "اقتراح تسليم الطلب <code></code> على {name} في التطبيق. على السائق أن يقبله.",
-        "textPhoneDelivery": "تسجيل أن {name} قبل عبر الهاتف تسليم الطلب <code></code>. تخرج الطرود للتسليم فورًا."
+        "textPhoneDelivery": "تسجيل أن {name} قبل عبر الهاتف تسليم الطلب <code></code>. تخرج الطرود للتسليم فورًا.",
+        "titleApproval": "الموافقة على تجاوز السقف",
+        "excess": "مقدار التجاوز",
+        "approvalReason": "سبب الموافقة",
+        "approvalHint": "يُحفظ في سجل التدقيق. {max} حرفًا على الأكثر.",
+        "approvalRequired": "اكتب سبب الموافقة.",
+        "approvalScope": "تسري الموافقة على هذه المهمة وهذا السائق فقط، وتنتهي إذا رُفض العرض أو انتهت مهلته.",
+        "approve": "الموافقة"
       },
       "result": {
         "offered": "أُرسل العرض إلى {name}. ينتظر ردّه.",
         "assigned": "عُيّن الطلب لـ {name} عبر الهاتف.",
-        "assignedDelivery": "أُسند التسليم إلى {name} عبر الهاتف."
+        "assignedDelivery": "أُسند التسليم إلى {name} عبر الهاتف.",
+        "approvedOffered": "تمت الموافقة على المهمة فوق السقف واقتراحها على {name}.",
+        "approvedAssigned": "تمت الموافقة على المهمة فوق السقف وإسنادها إلى {name} بالهاتف.",
+        "approvedAssignedDelivery": "تمت الموافقة على المهمة فوق السقف وتكليف {name} بالتوصيل بالهاتف."
       },
       "refusals": {
         "notAssignable": "لم يعد هذا الطلب قابلًا للتعيين (غير مؤكد).",
@@ -2775,7 +2799,7 @@
         "zoneNotCovered": "هذا السائق لا يغطي منطقة الاستلام.",
         "insuranceExpired": "تأمين هذا السائق غير محدّث.",
         "inspectionExpired": "الفحص الفني لهذا السائق غير محدّث.",
-        "cashCeiling": "بلغ هذا السائق سقف النقد.",
+        "cashCeiling": "بهذه المهمة يتجاوز هذا السائق سقف النقد.",
         "cashNotRemitted": "لم يسلّم هذا السائق الصندوق في الوقت.",
         "unknown": "رُفض الطلب.",
         "busy": "الخدمة مشغولة: لم يُكتب شيء. أعد إرسال الطلب نفسه.",
@@ -2786,7 +2810,8 @@
         "keyReused": "أُرسل هذا الطلب سابقًا بمحتوى مختلف. أعد تحميل القائمة.",
         "notAssignableDelivery": "لم يعد في هذا الطلب تسليم لتعيينه.",
         "alreadyAssignedDelivery": "لدى سائق هذا التسليم بالفعل.",
-        "zoneNotCoveredDelivery": "هذا السائق لا يغطي منطقة التسليم."
+        "zoneNotCoveredDelivery": "هذا السائق لا يغطي منطقة التسليم.",
+        "cashApprovalOutdated": "تغيّر المبلغ منذ اطلاعك عليه: تحقّق من الأرقام ثم وافق من جديد."
       },
       "map": {
         "title": "الخريطة",
@@ -4340,7 +4365,8 @@
         "parcelWeighed": "وزن طرد",
         "proof_fileErased": "حُذف ملف إثبات التسليم",
         "account_email_verified": "تم التحقق من البريد الإلكتروني للحساب",
-        "account_email_released": "أزيل من الحساب بريد إلكتروني لم يتم التحقق منه"
+        "account_email_released": "أزيل من الحساب بريد إلكتروني لم يتم التحقق منه",
+        "cashCeilingApproved": "الموافقة على تجاوز سقف النقود"
       },
       "entities": {
         "account": "حساب",
@@ -4360,7 +4386,8 @@
         "zone": "منطقة",
         "surcharge": "زيادة",
         "company": "شركة",
-        "parcel": "طرد"
+        "parcel": "طرد",
+        "mission": "مهمة"
       },
       "fields": {
         "name": "الاسم",

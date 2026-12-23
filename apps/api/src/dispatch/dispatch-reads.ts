@@ -85,6 +85,18 @@ function pageOf<T>(
   };
 }
 
+/** R304: the cash of a driver for the order (`gestion.cash_offer`); null when nothing is collected, or for a role that does not read it. */
+function cashOf(v: unknown): Schemas["DispatchDriver"]["cash"] {
+  if (v == null) return null;
+  const c = v as Row;
+  return {
+    segment: c.segment as "b2b" | "b2c",
+    held_millimes: Number(c.held_millimes),
+    to_collect_millimes: Number(c.to_collect_millimes),
+    ceiling_millimes: Number(c.ceiling_millimes),
+  };
+}
+
 /** What blocks an offer in the app and not a call (R305): the two reasons a phone assignment leaves out. */
 export const APP_ONLY_REASONS: readonly string[] = ["positionLost", "callOnly"];
 
@@ -259,7 +271,7 @@ export class DispatchReads {
           active_missions: Number(r.active_missions),
           vehicle_kind: (r.vehicle_kind as Schemas["DispatchDriver"]["vehicle_kind"]) ?? null,
           position_at: r.position_at == null ? null : iso(r.position_at),
-          cash: null,
+          cash: cashOf(r.cash),
           eligible: r.eligible as boolean,
           reasons: r.reasons as Schemas["DispatchDriver"]["reasons"],
         })),
