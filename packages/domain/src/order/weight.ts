@@ -67,9 +67,7 @@ export function weightsToPrice(
   );
   return {
     weightsG: priced,
-    askedIds: parcels
-      .filter((p, i) => priced[i]! > (p.coveredG ?? p.declaredG))
-      .map((p) => p.id),
+    askedIds: parcels.filter((p, i) => priced[i]! > (p.coveredG ?? p.declaredG)).map((p) => p.id),
   };
 }
 

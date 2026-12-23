@@ -1,9 +1,5 @@
 import { sql } from "drizzle-orm";
-import {
-  MAX_PARCEL_WEIGHT_G,
-  priceWithWeightLine,
-  weightsToPrice,
-} from "@fastgo/domain";
+import { MAX_PARCEL_WEIGHT_G, priceWithWeightLine, weightsToPrice } from "@fastgo/domain";
 import type { ParcelStatus } from "@fastgo/domain";
 import type { Tx } from "../db/index.ts";
 import { ApiError } from "../http/errors.ts";

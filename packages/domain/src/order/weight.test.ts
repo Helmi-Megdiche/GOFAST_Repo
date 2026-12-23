@@ -86,10 +86,19 @@ describe("R208 RA9 reweighed price", () => {
   });
 
   it("R208 RA9: a parcel that no longer leaves keeps the weight the price covers; a covered weight is not asked again", () => {
-    const p = { id: "a", status: "at_depot", declaredG: 1000, measuredG: 5000, coveredG: null } as const;
+    const p = {
+      id: "a",
+      status: "at_depot",
+      declaredG: 1000,
+      measuredG: 5000,
+      coveredG: null,
+    } as const;
     expect(weightsToPrice([p])).toEqual({ weightsG: [5000], askedIds: ["a"] });
     expect(weightsToPrice([{ ...p, coveredG: 5000 }])).toEqual({ weightsG: [5000], askedIds: [] });
-    expect(weightsToPrice([{ ...p, coveredG: 4000 }])).toEqual({ weightsG: [5000], askedIds: ["a"] });
+    expect(weightsToPrice([{ ...p, coveredG: 4000 }])).toEqual({
+      weightsG: [5000],
+      askedIds: ["a"],
+    });
     expect(weightsToPrice([{ ...p, measuredG: 1400, coveredG: 4000 }])).toEqual({
       weightsG: [1000],
       askedIds: [],
