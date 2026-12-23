@@ -2144,6 +2144,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.parcels.action.claim` | عرض الشكوى <code></code> | Voir la réclamation <code></code> | [ ] |
 | `backoffice.parcels.action.close` | إغلاق | Fermer | [ ] |
 | `backoffice.parcels.action.explain.awaitRecipient` | تعذر التسليم. ما زال بإمكان المرسل إليه اختيار موعد. | La remise a raté. Le destinataire peut encore choisir un créneau. | [ ] |
+| `backoffice.parcels.action.explain.awaitValidation` | التسليم في انتظار التأكيد بالهاتف. | La remise attend la validation par téléphone. | [ ] |
 | `backoffice.parcels.action.explain.decideReturn` | أخفقت المحاولة الأخيرة: قرروا إرجاع الطرد إلى المرسل. | Le dernier essai a raté : décidez du retour à l'expéditeur. | [ ] |
 | `backoffice.parcels.action.explain.firstDelivery` | ينتظر الطرد سائقا لتسليمه الأول. | Le colis attend un livreur pour sa première livraison. | [ ] |
 | `backoffice.parcels.action.explain.found` | الطرد مصرح بضياعه. إذا ظهر من جديد، سجلوه. | Le colis est déclaré perdu. S'il réapparaît, enregistrez-le. | [ ] |
@@ -2165,6 +2166,21 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.parcels.action.retry` | محاولة جديدة | Nouvel essai | [ ] |
 | `backoffice.parcels.action.return` | إرجاع إلى المرسل | Retour à l'expéditeur | [ ] |
 | `backoffice.parcels.action.title` | الإجراء التالي | Prochaine action | [ ] |
+| `backoffice.parcels.agentValidation.asked` | طلب <name></name> التأكيد على الساعة <time></time>. | <name></name> demande la validation depuis <time></time>. | [ ] |
+| `backoffice.parcels.agentValidation.askedNoName` | طلب السائق التأكيد على الساعة <time></time>. | Le livreur demande la validation depuis <time></time>. | [ ] |
+| `backoffice.parcels.agentValidation.awaitingProof` | في انتظار التوقيع والصورة من السائق. | En attente de la signature et de la photo du livreur. | [ ] |
+| `backoffice.parcels.agentValidation.called` | تحدثتُ مع المرسل إليه هاتفيًا وهو يقبل هذا الطرد | J'ai eu le destinataire au téléphone et il accepte ce colis | [ ] |
+| `backoffice.parcels.agentValidation.calledRequired` | ضع علامة في الخانة بعد الاتصال بالمرسل إليه. | Cochez la case après avoir appelé le destinataire. | [ ] |
+| `backoffice.parcels.agentValidation.dialogTitle` | تأكيد تسليم الطرد <code></code> | Valider la remise du colis <code></code> | [ ] |
+| `backoffice.parcels.agentValidation.instruction` | اتصل بالمرسل إليه وتأكد من قبوله الطرد، ثم أكّد التسليم. بعد ذلك يأخذ السائق التوقيع والصورة. | Appelez le destinataire, vérifiez qu'il accepte le colis, puis validez. Le livreur prend ensuite la signature et la photo. | [ ] |
+| `backoffice.parcels.agentValidation.orderLink` | عرض أرقام الهاتف في الطلب | Voir les numéros sur la commande | [ ] |
+| `backoffice.parcels.agentValidation.over` | لم يعد هذا الطلب جاريًا. | Cette demande n'est plus en cours. | [ ] |
+| `backoffice.parcels.agentValidation.submit` | تثبيت التأكيد | Confirmer la validation | [ ] |
+| `backoffice.parcels.agentValidation.title` | التأكيد بالهاتف | Validation par téléphone | [ ] |
+| `backoffice.parcels.agentValidation.used` | سُلّم الطرد مع التوقيع والصورة. | Colis remis avec signature et photo. | [ ] |
+| `backoffice.parcels.agentValidation.validate` | تأكيد التسليم | Valider la remise | [ ] |
+| `backoffice.parcels.agentValidation.validated` | تم التأكيد على الساعة <time></time>. | Validée à <time></time>. | [ ] |
+| `backoffice.parcels.agentValidation.validatedBy` | أكّد <name></name> التسليم على الساعة <time></time>. | Validée par <name></name> à <time></time>. | [ ] |
 | `backoffice.parcels.attempts` | <n>{count}</n> من <n>{max}</n> | <n>{count}</n> sur <n>{max}</n> | [ ] |
 | `backoffice.parcels.claimOpen` | شكوى مفتوحة | Réclamation ouverte | [ ] |
 | `backoffice.parcels.deadline.past` | انقضى الأجل | Dépassée | [ ] |
@@ -2250,10 +2266,12 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.parcels.next.handBack` | إرجاع جار | Retour en cours | [ ] |
 | `backoffice.parcels.next.newAttempt` | محاولة جديدة | Nouvel essai | [ ] |
 | `backoffice.parcels.next.none` | لا شيء | Aucune | [ ] |
+| `backoffice.parcels.next.validateByPhone` | التأكيد بالهاتف | Valider par téléphone | [ ] |
 | `backoffice.parcels.next.validateLoss` | ضياع في انتظار المصادقة | Perte à valider | [ ] |
 | `backoffice.parcels.offerDialog.submit` | سحب العرض | Retirer l'offre | [ ] |
 | `backoffice.parcels.offerDialog.text` | لن يتمكن السائق من قبوله. تعود الطلبية إلى قائمة الانتظار. | Le livreur ne pourra plus l'accepter. La commande retourne dans la file. | [ ] |
 | `backoffice.parcels.offerDialog.title` | سحب عرض الطلبية <code></code>؟ | Retirer l'offre de la commande <code></code> ? | [ ] |
+| `backoffice.parcels.outcome.agentValidated` | تم تأكيد التسليم. يمكن للسائق أخذ التوقيع والصورة. | Remise validée. Le livreur peut prendre la signature et la photo. | [ ] |
 | `backoffice.parcels.outcome.alreadyDeclared` | صرح شخص آخر بهذا الضياع. | Une autre personne a déjà déclaré cette perte. | [ ] |
 | `backoffice.parcels.outcome.alreadyValidated` | تمت المصادقة على هذا الضياع من قبل. | Cette perte est déjà validée. | [ ] |
 | `backoffice.parcels.outcome.attemptsExhausted` | استُنفد عدد المحاولات: لم يبق إلا الإرجاع إلى المرسل. | Le nombre d'essais est atteint : seul le retour à l'expéditeur reste possible. | [ ] |
@@ -2277,6 +2295,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.parcels.outcome.pickupOpen` | لم ينه السائق عملية الاستلام بعد. | Le livreur n'a pas encore terminé la collecte. | [ ] |
 | `backoffice.parcels.outcome.received` | تم استلام الطرد في المستودع. تأكدوا في شاشة التوزيع من تعيين سائق للتسليم. | Colis reçu au dépôt. Vérifiez dans Dispatch qu'un livreur est prévu pour la livraison. | [ ] |
 | `backoffice.parcels.outcome.rejected` | رفض الخادم الطلب. أعيدوا تحميل الصفحة. | La demande a été refusée par le serveur. Rechargez la page. | [ ] |
+| `backoffice.parcels.outcome.requestOver` | لم يعد هذا الطلب جاريًا: لم يتم تأكيد التسليم. | Cette demande n'est plus en cours : la remise n'a pas été validée. | [ ] |
 | `backoffice.parcels.outcome.retried` | سُجلت المحاولة الجديدة. الطرد في المستودع. | Nouvel essai enregistré. Le colis est au dépôt. | [ ] |
 | `backoffice.parcels.outcome.returned` | سُجل الإرجاع. الطرد في طريقه إلى المرسل. | Retour enregistré. Le colis repart chez l'expéditeur. | [ ] |
 | `backoffice.parcels.outcome.sameActor` | لا يمكنكم المصادقة على ضياع صرحتم به. | Vous ne pouvez pas valider la perte que vous avez déclarée. | [ ] |
@@ -2294,6 +2313,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.parcels.scan.several` | توجد عدة طرود بهذا الرقم. اختاروا واحدا. | Plusieurs colis pour ce numéro. Choisissez-en un. | [ ] |
 | `backoffice.parcels.scan.title` | مسح طرد | Scanner un colis | [ ] |
 | `backoffice.parcels.scan.tooLong` | هذا النص ليس رقم طرد. امسحوا من جديد. | Ce texte n'est pas un numéro de colis. Scannez à nouveau. | [ ] |
+| `backoffice.parcels.tabs.agent_validation` | للتأكيد | À valider | [ ] |
 | `backoffice.parcels.tabs.at_depot` | في المستودع | Au dépôt | [ ] |
 | `backoffice.parcels.tabs.count` | <n>({count})</n> | <n>({count})</n> | [ ] |
 | `backoffice.parcels.tabs.label` | قوائم الطرود | Files de colis | [ ] |
@@ -2789,6 +2809,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.settings.units.seconds` | <n></n> ث | <n></n> s | [ ] |
 | `backoffice.settings.waiting` | طلب قيد الانتظار: <value></value> | Demande en attente : <value></value> | [ ] |
 | `backoffice.shell.alerts.dismissFor` | إغلاق التنبيه: {text} | Fermer l'alerte : {text} | [ ] |
+| `backoffice.shell.alerts.kind.agentValidationRequested` | الطلب <n></n>: السائق ينتظر تأكيدك | Commande <n></n> : le livreur attend votre validation | [ ] |
 | `backoffice.shell.alerts.kind.attemptsExhausted` | الطلب <n></n>: فشلت آخر محاولة تسليم، يجب اتخاذ قرار الإرجاع | Commande <n></n> : dernier essai de livraison échoué, retour à décider | [ ] |
 | `backoffice.shell.alerts.kind.cashCeiling` | وصل أحد السائقين إلى سقف النقد | Un livreur a atteint son plafond d'espèces | [ ] |
 | `backoffice.shell.alerts.kind.cashCollectionGap` | فارق في التحصيل يجب التحقق منه | Écart d'encaissement à vérifier | [ ] |
@@ -2811,6 +2832,8 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.shell.alerts.openDriverFor` | عرض السائق: {text} | Voir le livreur : {text} | [ ] |
 | `backoffice.shell.alerts.openOrder` | عرض الطلب | Voir la commande | [ ] |
 | `backoffice.shell.alerts.openOrderFor` | عرض الطلب: {text} | Voir la commande : {text} | [ ] |
+| `backoffice.shell.alerts.openParcels` | عرض الطرود للتأكيد | Voir les colis à valider | [ ] |
+| `backoffice.shell.alerts.openParcelsFor` | عرض الطرود للتأكيد: {text} | Voir les colis à valider : {text} | [ ] |
 | `backoffice.shell.closeMenu` | إغلاق القائمة | Fermer le menu | [ ] |
 | `backoffice.shell.language` | اللغة | Langue | [ ] |
 | `backoffice.shell.menu` | القائمة | Menu | [ ] |

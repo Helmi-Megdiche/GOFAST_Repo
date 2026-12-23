@@ -43,7 +43,7 @@ import { ScanDialog } from "./scan-dialog";
 import { Notice, type ParcelOutcome } from "./shared";
 
 /**
- * A08 (BO-08, BO-09, DR09, DR10): four queues of parcels, in the address (`?file=`), and the scan of one parcel. The list is read again on
+ * A08 (BO-08, BO-09, DR09, DR10): five queues of parcels, in the address (`?file=`), and the scan of one parcel. The list is read again on
  * live events. Pages seen are a stack of cursors.
  */
 export function ParcelsScreen() {
@@ -80,7 +80,7 @@ function Queue({
       return { ...read, at: Date.now() };
     },
     `${tab}:${cursors.join(">")}`,
-    ["parcel.status", "mission.status"],
+    ["parcel.status", "mission.status", "alert.created"],
   );
 
   // "Décider": the parcel is read for its return fee, then the return step opens here. If it cannot be, its page says why.
@@ -114,7 +114,7 @@ function Queue({
           </Button>
         }
       />
-      <nav aria-label={t("tabs.label")} className="flex gap-1 overflow-x-auto border-b border-line">
+      <nav aria-label={t("tabs.label")} className="flex flex-wrap gap-x-1 border-b border-line">
         {QUEUES.map((name) => (
           <Link
             key={name}
@@ -158,6 +158,7 @@ function Queue({
                   <Row
                     key={row.parcel_id}
                     row={row}
+                    toValidate={tab === "agent_validation"}
                     now={answer.at}
                     opening={opening === row.parcel_id}
                     onDecide={() => void decide(row)}
@@ -232,11 +233,14 @@ const LINK =
 
 function Row({
   row,
+  toValidate,
   now,
   opening,
   onDecide,
 }: {
   row: ParcelRow;
+  /** LIV-07: in this queue the next step is the call, whatever else the parcel waits for. */
+  toValidate: boolean;
   now: number;
   opening: boolean;
   onDecide: () => void;
@@ -272,9 +276,13 @@ function Row({
       </Td>
       <Td label={t("list.columns.next")}>
         <span className="flex flex-wrap items-center gap-1.5 group-data-stacked/table:@max-[600px]:justify-end">
-          {next ? <Badge tone={NEXT_TONES[next]}>{t(`next.${nextLabel(row)!}`)}</Badge> : null}
+          {toValidate ? (
+            <Badge tone="warning">{t("next.validateByPhone")}</Badge>
+          ) : next ? (
+            <Badge tone={NEXT_TONES[next]}>{t(`next.${nextLabel(row)!}`)}</Badge>
+          ) : null}
           {row.claim_ref ? <Badge tone="danger">{t("claimOpen")}</Badge> : null}
-          {!next && !row.claim_ref ? "–" : null}
+          {!toValidate && !next && !row.claim_ref ? "–" : null}
         </span>
       </Td>
       <Td label={t("list.columns.deadline")}>

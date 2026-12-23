@@ -38,6 +38,22 @@ describe("alert kinds", () => {
     expect(parseAlert({ ...failed })).toEqual(failed);
     expect(alertTarget(failed, "agent")).toEqual({ kind: "order", path: `/commandes/${ID}` });
   });
+
+  it("LIV-07 R401 an agentValidationRequested alert leads to the parcels to validate", () => {
+    expect(ALERT_KINDS).toContain("agentValidationRequested");
+    const asked = alert({
+      kind: "agentValidationRequested",
+      rule: "R401",
+      recipient_role: "agent",
+    });
+    expect(parseAlert({ ...asked })).toEqual(asked);
+    expect(alertTarget(asked, "agent")).toEqual({
+      kind: "parcels",
+      path: "/colis?file=agent_validation",
+    });
+    // A role without the parcels screen keeps the usual rule.
+    expect(alertTarget(asked, "accountant")).toBeNull();
+  });
 });
 
 describe("liveUrl", () => {

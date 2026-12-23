@@ -2082,6 +2082,7 @@
         "label": "Alerts",
         "openOrder": "Open the order",
         "openDriver": "Open the driver",
+        "openParcels": "See the parcels to validate",
         "kind": {
           "missionRefusals": "Order <n></n>: refused several times, reassign it",
           "ceilingWarn": "A driver is close to their cash ceiling",
@@ -2099,11 +2100,13 @@
           "ttnDown": "TTN is not answering: invoices are waiting and will be sent later",
           "ttnRejected": "Order <n></n>: invoice refused by TTN, correct it with a credit note",
           "confirmationWaiting": "Order <n></n>: waiting too long for confirmation",
-          "attemptsExhausted": "Order <n></n>: last delivery attempt failed, return to be decided"
+          "attemptsExhausted": "Order <n></n>: last delivery attempt failed, return to be decided",
+          "agentValidationRequested": "Order <n></n>: the driver is waiting for your validation"
         },
         "dismissFor": "Dismiss the alert: {text}",
         "openOrderFor": "Open the order: {text}",
-        "openDriverFor": "Open the driver: {text}"
+        "openDriverFor": "Open the driver: {text}",
+        "openParcelsFor": "See the parcels to validate: {text}"
       }
     },
     "orders": {
@@ -5108,6 +5111,7 @@
         "returning": "Returns in progress",
         "at_depot": "At the depot",
         "lost_damaged": "Lost or damaged",
+        "agent_validation": "To validate",
         "count": "<n>({count})</n>"
       },
       "list": {
@@ -5141,6 +5145,7 @@
         "firstDelivery": "To deliver",
         "decideReturn": "Return to decide",
         "handBack": "Return in progress",
+        "validateByPhone": "Validate by phone",
         "none": "None"
       },
       "deadline": {
@@ -5183,7 +5188,8 @@
           "found": "The parcel is declared lost. If it turns up, record it.",
           "decideReturn": "The last attempt failed: decide the return to the sender.",
           "handBack": "The parcel is going back to the sender. Record the hand-back when done.",
-          "none": "Nothing to do for this parcel on this screen."
+          "none": "Nothing to do for this parcel on this screen.",
+          "awaitValidation": "The delivery is waiting for the validation by phone."
         },
         "proposed": "Return proposed",
         "fee": "Announced return fee: <amount></amount>",
@@ -5270,6 +5276,8 @@
         "lossDeclared": "Loss declared. Someone else must validate it.",
         "lossValidated": "Loss validated.",
         "offerRemoved": "Offer withdrawn.",
+        "agentValidated": "Delivery validated. The driver can take the signature and the photo.",
+        "requestOver": "This request is no longer running: the delivery was not validated.",
         "staleFrom": "The parcel or the offer changed meanwhile. The information was reloaded.",
         "notReceivable": "This parcel cannot be received at the depot.",
         "pickupOpen": "The driver has not finished the pickup yet.",
@@ -5290,6 +5298,23 @@
         "rejected": "The server refused the request. Reload the page.",
         "keyReused": "The request could not be processed. Reload the page.",
         "unavailable": "The service is not responding. Try again: the action will not be applied twice."
+      },
+      "agentValidation": {
+        "title": "Validation by phone",
+        "asked": "<name></name> has been asking for validation since <time></time>.",
+        "askedNoName": "The driver has been asking for validation since <time></time>.",
+        "instruction": "Call the recipient, check that they accept the parcel, then validate. The driver then takes the signature and the photo.",
+        "orderLink": "See the phone numbers on the order",
+        "validate": "Validate the delivery",
+        "validatedBy": "Validated by <name></name> at <time></time>.",
+        "validated": "Validated at <time></time>.",
+        "awaitingProof": "Waiting for the driver's signature and photo.",
+        "used": "Parcel handed over with signature and photo.",
+        "over": "This request is no longer running.",
+        "dialogTitle": "Validate the delivery of parcel <code></code>",
+        "called": "I spoke with the recipient on the phone and they accept this parcel",
+        "calledRequired": "Tick the box after calling the recipient.",
+        "submit": "Confirm validation"
       }
     },
     "indicators": {

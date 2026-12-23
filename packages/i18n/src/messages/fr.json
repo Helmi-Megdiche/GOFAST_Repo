@@ -2082,6 +2082,7 @@
         "label": "Alertes",
         "openOrder": "Voir la commande",
         "openDriver": "Voir le livreur",
+        "openParcels": "Voir les colis à valider",
         "kind": {
           "missionRefusals": "Commande <n></n> : refusée plusieurs fois, à réaffecter",
           "ceilingWarn": "Un livreur approche de son plafond d'espèces",
@@ -2099,11 +2100,13 @@
           "ttnDown": "TTN ne répond pas : les factures attendent et partiront plus tard",
           "ttnRejected": "Commande <n></n> : facture refusée par TTN, à corriger par un avoir",
           "confirmationWaiting": "Commande <n></n> : en attente de confirmation depuis trop longtemps",
-          "attemptsExhausted": "Commande <n></n> : dernier essai de livraison échoué, retour à décider"
+          "attemptsExhausted": "Commande <n></n> : dernier essai de livraison échoué, retour à décider",
+          "agentValidationRequested": "Commande <n></n> : le livreur attend votre validation"
         },
         "dismissFor": "Fermer l'alerte : {text}",
         "openOrderFor": "Voir la commande : {text}",
-        "openDriverFor": "Voir le livreur : {text}"
+        "openDriverFor": "Voir le livreur : {text}",
+        "openParcelsFor": "Voir les colis à valider : {text}"
       }
     },
     "orders": {
@@ -5108,6 +5111,7 @@
         "returning": "Retours en cours",
         "at_depot": "Au dépôt",
         "lost_damaged": "Perdus ou endommagés",
+        "agent_validation": "À valider",
         "count": "<n>({count})</n>"
       },
       "list": {
@@ -5141,6 +5145,7 @@
         "firstDelivery": "À livrer",
         "decideReturn": "Retour à décider",
         "handBack": "Retour en cours",
+        "validateByPhone": "Valider par téléphone",
         "none": "Aucune"
       },
       "deadline": {
@@ -5183,7 +5188,8 @@
           "found": "Le colis est déclaré perdu. S'il réapparaît, enregistrez-le.",
           "decideReturn": "Le dernier essai a raté : décidez du retour à l'expéditeur.",
           "handBack": "Le colis repart chez l'expéditeur. Enregistrez sa remise quand c'est fait.",
-          "none": "Rien à faire pour ce colis sur cet écran."
+          "none": "Rien à faire pour ce colis sur cet écran.",
+          "awaitValidation": "La remise attend la validation par téléphone."
         },
         "proposed": "Retour proposé",
         "fee": "Frais de retour annoncés : <amount></amount>",
@@ -5270,6 +5276,8 @@
         "lossDeclared": "Perte déclarée. Une autre personne doit la valider.",
         "lossValidated": "Perte validée.",
         "offerRemoved": "Offre retirée.",
+        "agentValidated": "Remise validée. Le livreur peut prendre la signature et la photo.",
+        "requestOver": "Cette demande n'est plus en cours : la remise n'a pas été validée.",
         "staleFrom": "Le colis ou l'offre a changé entre-temps. Les informations ont été rechargées.",
         "notReceivable": "Ce colis ne peut pas être reçu au dépôt.",
         "pickupOpen": "Le livreur n'a pas encore terminé la collecte.",
@@ -5290,6 +5298,23 @@
         "rejected": "La demande a été refusée par le serveur. Rechargez la page.",
         "keyReused": "La demande n'a pas pu être traitée. Rechargez la page.",
         "unavailable": "Le service ne répond pas. Réessayez : l'action ne sera pas appliquée deux fois."
+      },
+      "agentValidation": {
+        "title": "Validation par téléphone",
+        "asked": "<name></name> demande la validation depuis <time></time>.",
+        "askedNoName": "Le livreur demande la validation depuis <time></time>.",
+        "instruction": "Appelez le destinataire, vérifiez qu'il accepte le colis, puis validez. Le livreur prend ensuite la signature et la photo.",
+        "orderLink": "Voir les numéros sur la commande",
+        "validate": "Valider la remise",
+        "validatedBy": "Validée par <name></name> à <time></time>.",
+        "validated": "Validée à <time></time>.",
+        "awaitingProof": "En attente de la signature et de la photo du livreur.",
+        "used": "Colis remis avec signature et photo.",
+        "over": "Cette demande n'est plus en cours.",
+        "dialogTitle": "Valider la remise du colis <code></code>",
+        "called": "J'ai eu le destinataire au téléphone et il accepte ce colis",
+        "calledRequired": "Cochez la case après avoir appelé le destinataire.",
+        "submit": "Confirmer la validation"
       }
     },
     "indicators": {

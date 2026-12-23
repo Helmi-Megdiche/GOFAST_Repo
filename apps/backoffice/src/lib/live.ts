@@ -39,6 +39,7 @@ export const ALERT_KINDS: readonly StaffAlertKind[] = [
   "ttnRejected",
   "confirmationWaiting",
   "attemptsExhausted",
+  "agentValidationRequested",
 ];
 
 /** The close code of an ended session: sign in again, never retry with the same session. */
@@ -117,11 +118,14 @@ export function parseAlert(data: Record<string, unknown>): LiveAlert | null {
 /**
  * Where a notice leads: the order first, else the driver, else nowhere (a path of this app, without the locale). Only a page the role may
  * open (nav rows): an accountant's cash alert names a driver, but the accountant has no driver page (DR19), so it gets no link.
+ * A driver waiting for a validation by phone (R401) is in the queue of the parcels screen.
  */
 export function alertTarget(
-  alert: Pick<LiveAlert, "order_id" | "driver_id">,
+  alert: Pick<LiveAlert, "kind" | "order_id" | "driver_id">,
   role: BackofficeRole,
-): { kind: "order" | "driver"; path: string } | null {
+): { kind: "order" | "driver" | "parcels"; path: string } | null {
+  if (alert.kind === "agentValidationRequested" && canOpen(role, "colis"))
+    return { kind: "parcels", path: "/colis?file=agent_validation" };
   if (alert.order_id && canOpen(role, "commandes"))
     return { kind: "order", path: `/commandes/${alert.order_id}` };
   if (alert.driver_id && canOpen(role, "livreurs"))
