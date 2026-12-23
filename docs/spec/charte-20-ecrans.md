@@ -21,7 +21,7 @@ Compared on 23 December 2026, in French, on production builds with example data:
 | 13 | A02 orders | No | No driver column, no chips by zone and offer, no selection boxes, no "Imprimer les étiquettes" |
 | 14 | A06 dispatch | No | The queue table scrolls sideways inside its card at 1440 px; longer driver cards; no "Mode de secours" and no "attendent depuis plus de 10 min" warning. The map was blank in the test, which loads no tiles or drivers |
 | 15 | A09 incidents | No | Two tabs, not one list with a side panel and its photo; the "Remises ratées" tab was not compared |
-| 16 | A19 invoices | No | **No customer name, no due date, no overdue mark or filter, no El Fatoora state, no totals, no export, no "Relancer".** The API does not return the customer name in the list (`invoices-screen.tsx`); the detail A20 has it |
+| 16 | A19 invoices | No | **No customer name, no due date, no overdue mark or filter, no El Fatoora state, no summary tiles, no export, no "Relancer".** The API does not return the customer name in the list (`invoices-screen.tsx`); the detail A20 has it |
 | 17 | A22 cash | No | No export |
 | 18 | AL04 missions | No | The logo bar is kept above "En service"; no "Gains" tab (L2) |
 | 19 | AL09 delivery | No | No map; no call button. The example had no cash to collect, so the amount card was not compared |

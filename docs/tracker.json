@@ -197,8 +197,9 @@
    "name": "Fallback: assignment by phone"
   },
   "BO-08": {
-   "state": "done",
-   "name": "Parcels: barcode, weight, moves, undelivered queue"
+   "state": "partial",
+   "name": "Parcels: barcode, weight, moves, undelivered queue",
+   "note": "Barcode, weighing with the sender's SMS, moves and undelivered queue done. Left: the merchant accepts the new price before delivery when the weight is above the tolerance (R208, RA9)"
   },
   "BO-09": {
    "state": "done",
