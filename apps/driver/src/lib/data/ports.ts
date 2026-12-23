@@ -200,6 +200,8 @@ export type Mission = {
   items: {
     parcelId: string;
     barcode: string;
+    /** #480: what this delivery mission already did with the parcel, as the server knows it. Null while to hand over, and on a pickup. */
+    outcome: "delivered" | "failed" | null;
     offlineCheck: OfflineCheck | null;
     /** The request for an agent on this delivery mission, or null. */
     agentValidation: AgentValidation | null;

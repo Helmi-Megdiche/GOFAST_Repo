@@ -66,6 +66,10 @@ export type DeliveryMemory = {
   /** The delivery ended. False when its cash is entered already: there is nothing more to ask. */
   finish(missionId: string, finished: FinishedDelivery): boolean;
   finished(missionId: string): StoredFinished | null;
+  /** LIV-08: the finished missions whose cash the driver has not entered yet (AL12). */
+  cashDue: { missionId: string; trackingCode: string }[];
+  /** #490: something waits to be sent and the phone could not store it (`UnsavedWarning`). */
+  unsaved: boolean;
   /** True while items are being sent. */
   sending: boolean;
   /** Sends every pending item again (the retry button). */
@@ -75,7 +79,7 @@ export type DeliveryMemory = {
 export function useDeliveryMemory(deps: SenderDeps & { driverId: string }): DeliveryMemory {
   const { driverId, noteServerTime, refresh } = deps;
   const sender = senderFor(driverId);
-  const { state, watched, sending, runs } = useSyncExternalStore(
+  const { state, watched, sending, unsaved, runs } = useSyncExternalStore(
     sender.subscribe,
     sender.getSnapshot,
   );
@@ -151,8 +155,12 @@ export function useDeliveryMemory(deps: SenderDeps & { driverId: string }): Deli
       clearProblem: (missionId, parcelId) => sender.clearProblem(missionId, parcelId),
       finish: (missionId, finished) => sender.finish(missionId, finished),
       finished: (missionId) => state.finished[missionId] ?? null,
+      cashDue: Object.entries(state.finished)
+        .filter(([, done]) => done.cashMillimes !== null && !done.cashEntered)
+        .map(([missionId, done]) => ({ missionId, trackingCode: done.trackingCode })),
+      unsaved,
       sending,
       retry: () => sender.retry(),
     };
-  }, [sender, state, watched, sending]);
+  }, [sender, state, watched, sending, unsaved]);
 }

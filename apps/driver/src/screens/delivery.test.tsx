@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { messages } from "@fastgo/i18n";
 import { offlineFingerprint } from "@fastgo/domain";
 import { loadQueue, queueKey } from "@/lib/offline-queue";
-import { resetSenders } from "@/lib/delivery-sender";
+import { resetSenders, senderFor } from "@/lib/delivery-sender";
 import { RealDelivery, seen } from "./real-delivery.test-utils";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -184,7 +184,12 @@ describe("delivery code screen (R402, T15, T16)", () => {
         events.push(request as (typeof events)[0]);
         return refused("offline");
       });
+      // The first press's event, even when it never left the phone.
+      const submit = vi.spyOn(senderFor("d1"), "submit");
       await type("4821");
+      const first = submit.mock.calls[0]![0] as never as {
+        request: { eventId: string; occurredAt: string };
+      };
       if (how === "held") {
         expect(host.textContent).toContain(t.offline.proofFirst);
         localStorage.setItem(queueKey("d1"), JSON.stringify({ items: [] }));
@@ -192,7 +197,11 @@ describe("delivery code screen (R402, T15, T16)", () => {
       await type("4821");
       await type("4821");
       expect(events.length).toBeGreaterThanOrEqual(2);
-      expect(new Set(events.map((e) => `${e.eventId} ${e.occurredAt}`)).size).toBe(1);
+      // `held` and `cannotCheck` keep the same event: nobody judged the code, and a replay by event id is harmless. So the time stays
+      // that of the first press, the hand-over (R402), not of the press that got through.
+      expect(new Set(events.map((e) => `${e.eventId} ${e.occurredAt}`))).toEqual(
+        new Set([`${first.request.eventId} ${first.request.occurredAt}`]),
+      );
       await type("1111");
       expect(events.at(-1)!.eventId).not.toBe(events[0]!.eventId);
     },
@@ -217,6 +226,44 @@ describe("delivery code screen (R402, T15, T16)", () => {
     await type("4821");
     expect(path).toBe("/fr/missions/m1");
   });
+
+  it.each(["verified", "offline"])(
+    "LIV-08 #490 the code screen left before the answer (%s): no jump to AL12, the cash stays to enter",
+    async (how) => {
+      let path = "";
+      const Where = () => {
+        path = useLocation().pathname;
+        return null;
+      };
+      const cash = { ...(mission() as object), cashMillimes: 48_500 } as never;
+      let reply: () => void = () => {};
+      port.submitProof.mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            reply = () =>
+              resolve(
+                how === "offline"
+                  ? refused("offline")
+                  : { ok: true, status: "verified", missionStatus: "finished", serverNow: NOW },
+              );
+          }),
+      );
+      const screen = (shown: boolean) => (
+        <>
+          {shown ? <CodeStepProbe mission={cash} parcelId={PARCEL} /> : null}
+          <Where />
+        </>
+      );
+      await show(screen(true));
+      await type("4821");
+      await show(screen(false));
+      await act(async () => reply());
+      // The offline check is PBKDF2: it takes real time.
+      await vi.waitFor(() => expect(seen.delivery!.cashDue).toHaveLength(1));
+      await act(async () => {});
+      expect(path).toBe("/");
+    },
+  );
 
   it("T16 offline: a wrong code is refused and counted, and nothing is queued", async () => {
     port.submitProof.mockResolvedValue(refused("offline"));

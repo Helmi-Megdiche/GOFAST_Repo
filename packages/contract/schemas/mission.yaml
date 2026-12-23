@@ -76,13 +76,21 @@ MissionParcels:
 MissionParcel:
   type: object
   description: One parcel of the mission, for the scan (LIV-05) and for the offline code check (R402).
-  required: [parcel_id, barcode, offline_check, agent_validation]
+  required: [parcel_id, barcode, outcome, offline_check, agent_validation]
   additionalProperties: false
   properties:
     parcel_id: { $ref: "common.yaml#/ResourceId" }
     barcode:
       type: string
       description: The parcel's code-barre (BO-08, one per parcel); what `pickedUp` carries.
+    outcome:
+      description: >-
+        LIV-06, LIV-07. What this delivery mission already did with the parcel, as the server knows it: `delivered` (its proof was
+        accepted) or `failed` (a failed delivery was recorded). Null while the parcel is still to hand over, and always on a pickup
+        mission. A phone that lost its memory reads it here instead of offering the parcel again.
+      oneOf:
+        - { type: string, enum: [delivered, failed] }
+        - { type: "null" }
     offline_check:
       description: >-
         R402, the design of 15 Dec (the cahier gives no fingerprint design). Null when the parcel has no attempt left (R401), and null unless this is a `delivery` mission, owned by
