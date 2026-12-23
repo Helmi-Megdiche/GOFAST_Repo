@@ -1,7 +1,7 @@
 import { type Page, type Route } from "@playwright/test";
 import { expect, offContract, test } from "./contract";
 import { NOTIFICATIONS, uuid } from "./contract-fixtures";
-import { axe, noOverflow } from "./helpers";
+import { axe, noOverflow, shot } from "./helpers";
 import type { components, ErrorBody, ErrorCode } from "@fastgo/contract";
 
 /**
@@ -534,6 +534,80 @@ test("GH-160: 409 activeOrder shows the active-order text and keeps the session 
   await expect(confirmButton(page)).toBeVisible();
   expect(api.calls("DELETE /v1/me")).toHaveLength(1);
 });
+
+// R105, R605: the other two reasons the server gives at confirm time, in the three languages.
+const REFUSALS = {
+  fr: {
+    close: CLOSE,
+    confirm: CONFIRM,
+    title: "Vous ne pouvez pas fermer votre compte pour le moment",
+    openClaim: [
+      "Une réclamation est encore en cours. Vous pourrez fermer votre compte quand elle sera résolue.",
+      "Voir mes réclamations",
+    ],
+    amountDue: [
+      "Un montant reste à régler sur votre compte. Réglez-le avant de fermer votre compte.",
+      "Voir ce que je dois",
+    ],
+  },
+  ar: {
+    close: "إغلاق حسابي",
+    confirm: "نعم، أغلق حسابي",
+    title: "لا يمكنك إغلاق حسابك حاليًا",
+    openClaim: ["لا تزال هناك شكوى قيد المعالجة. يمكنك إغلاق حسابك بعد حلها.", "عرض شكاواي"],
+    amountDue: ["هناك مبلغ مستحق على حسابك. سدّده قبل إغلاق حسابك.", "عرض المبلغ المستحق"],
+  },
+  en: {
+    close: "Close my account",
+    confirm: "Yes, close my account",
+    title: "You cannot close your account right now",
+    openClaim: [
+      "A claim is still open. You will be able to close your account once it is resolved.",
+      "See my claims",
+    ],
+    amountDue: [
+      "An amount is still due on your account. Pay it before closing your account.",
+      "See what I owe",
+    ],
+  },
+} as const;
+
+const REFUSED_BY = [
+  ["openClaim", { name: "claims", reason: "openClaim" }, "compte/reclamations", "claim"],
+  // The invoices page is not open on the API, so the amount is read on the account home.
+  ["amountDue", { name: "amount_due", reason: "amountDue" }, "compte", "owed"],
+] as const;
+
+for (const locale of ["fr", "ar", "en"] as const) {
+  for (const [reason, field, path, shotName] of REFUSED_BY) {
+    test(`R105 ${locale}: 409 ${reason} says why and links to where it is lifted`, async ({
+      page,
+    }) => {
+      const api = await fakeApi(page, {
+        "DELETE /v1/me": () => ({ status: 409, body: err("STATE_CONFLICT", [field]) }),
+      });
+      api.state.me = meBody({ locale });
+      const words = REFUSALS[locale];
+      await page.goto(`/${locale}/compte/profil`);
+      await main(page).getByRole("button", { name: words.close }).click();
+      await page.getByRole("button", { name: words.confirm }).click();
+      const dialog = page.getByRole("dialog");
+      const [text, label] = words[reason];
+      await expect(dialog).toContainText(words.title);
+      await expect(dialog).toContainText(text);
+      await expect(dialog.getByRole("link", { name: label })).toHaveAttribute(
+        "href",
+        `/${locale}/${path}`,
+      );
+      await expect(dialog.getByRole("button", { name: words.confirm })).toHaveCount(0);
+      expect(await stored(page, SESSION_KEY)).not.toBeNull();
+      expect(api.calls("DELETE /v1/me")).toHaveLength(1);
+      expect(await noOverflow(page)).toBeLessThanOrEqual(0);
+      expect(await axe(page), "axe violations").toEqual([]);
+      await shot(page, `api-close-${shotName}-${locale}`);
+    });
+  }
+}
 
 for (const [name, reply] of [
   ["500", (): Reply => ({ status: 500, body: err("INTERNAL_ERROR") })],

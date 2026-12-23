@@ -1911,7 +1911,10 @@
         "seeInvoices": "See my invoices",
         "dismiss": "Close",
         "lastAdmin": "You are the only administrator of your company. Make someone else an administrator or remove the other members before you close your account.",
-        "seeTeam": "See my team"
+        "seeTeam": "See my team",
+        "openClaim": "A claim is still open. You will be able to close your account once it is resolved.",
+        "seeClaims": "See my claims",
+        "seeOwed": "See what I owe"
       },
       "unknown": "We do not know whether your account was closed. Sign in to check."
     },

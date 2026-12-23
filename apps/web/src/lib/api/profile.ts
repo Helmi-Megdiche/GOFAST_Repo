@@ -161,7 +161,7 @@ export function createApiProfile(client: Client, now: () => number = Date.now): 
     // R902 / RV-17: the body is {locale} alone, so the name and the toggles are never rewritten.
     setLocale: (_session, locale) => write(client, { locale }),
 
-    // No route says whether an order is open or an amount is due: DELETE /v1/me decides (409 activeOrder, amountDue or lastAdmin).
+    // No route says what blocks the closing: DELETE /v1/me decides (409 activeOrder, amountDue, openClaim or lastAdmin).
     closeBlocker: (session) => (isIndividual(session) ? null : "notAllowed"),
 
     /**
@@ -197,6 +197,10 @@ export function createApiProfile(client: Client, now: () => number = Date.now): 
         // R605 (GH-182): a return fee is still owed; the API names the field `amount_due`.
         if (fields.some((f) => f.name === "amount_due" && f.reason === "amountDue")) {
           return { status: "refused", reason: "amountDue" };
+        }
+        // A claim this person opened is still open or to complete.
+        if (fields.some((f) => f.name === "claims" && f.reason === "openClaim")) {
+          return { status: "refused", reason: "openClaim" };
         }
         // MER6: the last admin of a company with other members.
         if (fields.some((f) => f.name === "role" && f.reason === "lastAdmin")) {

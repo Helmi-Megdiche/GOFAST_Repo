@@ -341,6 +341,15 @@ describe("api profile adapter, close the account (DELETE /v1/me)", () => {
     keptEverything();
   });
 
+  it("R105: 409 openClaim is the openClaim refusal (not a server error), the session and the draft stay", async () => {
+    const { profile, seen } = closing(() =>
+      json(409, err("STATE_CONFLICT", [{ name: "claims", reason: "openClaim" }])),
+    );
+    expect(await profile.closeAccount(OWNER)).toEqual({ status: "refused", reason: "openClaim" });
+    expect(seen).toHaveLength(1);
+    keptEverything();
+  });
+
   it("EX12 (MER6): 409 lastAdmin is the lastAdmin refusal (not a server error), the session and the draft stay", async () => {
     const { profile, seen } = closing(() =>
       json(409, err("STATE_CONFLICT", [{ name: "role", reason: "lastAdmin" }])),
