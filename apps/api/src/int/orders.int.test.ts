@@ -414,6 +414,7 @@ describe("definer functions", () => {
       "make_delivery_codes",
       "map_stop", // BOR1 (0081): internal, one end of a ride
       "mark_phone_verified",
+      "mark_signed_up", // R105 GH-214 (0123)
       "mint_recipient_link", // GH-38 (0053): the tracking SMS worker writes the link, owned by fastgo_order_writer
       "mission_arrived",
       "mission_cash_recorded_elsewhere", // R607 (0097): owned by fastgo_cash_writer, for the driver reads
