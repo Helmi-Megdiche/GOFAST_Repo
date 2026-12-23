@@ -64,6 +64,26 @@ describe("GH-27: the multipart parser enforces its own limits while reading", ()
     },
   );
 
+  it.each([
+    ["one text part", ["", ""]],
+    ["two text parts", ["", "", "", ""]],
+    ["a file part", ['; filename="f.bin"\r\nContent-Type: image/png', ""]],
+  ])("refuses %s with an empty name, and the answer names a field", async (_, parts) => {
+    seen = [];
+    const payload = [];
+    for (let i = 0; i < parts.length; i += 2)
+      payload.push(`--b\r\nContent-Disposition: form-data; name=""${parts[i]}\r\n\r\nx\r\n`);
+    const res = await post("/up", {
+      payload: Buffer.from(`${payload.join("")}--b--\r\n`),
+      headers: { "content-type": "multipart/form-data; boundary=b" },
+    });
+    expect([res.statusCode, res.json()]).toEqual([
+      400,
+      { fields: [{ name: "body", reason: "invalidBody" }] },
+    ]);
+    expect(seen).toEqual([]);
+  });
+
   it("refuses a second file, a text field over its limit and a field sent twice before the route", async () => {
     seen = [];
     const cases = [
