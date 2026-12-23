@@ -171,3 +171,75 @@ describe("pickup points", () => {
     ).toEqual({ status: "forbidden" });
   });
 });
+
+const company = {
+  id: ID,
+  legal_name: "Boutique Test SARL",
+  tax_number: null,
+  status: "active",
+  created_at: "2025-03-01T10:00:00Z",
+};
+const contract = (status: "draft" | "approved") => ({
+  id: ID,
+  company_id: ID,
+  company_name: "Boutique Test SARL",
+  status,
+  credit_limit_millimes: 1_000_000,
+  payment_terms_days: 30,
+  cod_cycle: "weekly",
+  created_by: ID,
+  created_at: "2025-04-01T10:00:00Z",
+  approved_by: status === "approved" ? ID : null,
+  approved_at: status === "approved" ? "2025-04-02T10:00:00Z" : null,
+  ended_at: null,
+});
+const contracts = (rows: unknown[]) => json(200, { items: rows, next_cursor: null });
+
+describe("company", () => {
+  it("PRO-01: reads the company of the session, never from the HTTP cache", async () => {
+    const { calls, port } = setup(() => json(200, company));
+    expect(await port.getCompany(SESSION)).toEqual({
+      legalName: "Boutique Test SARL",
+      taxNumber: null,
+      createdAt: "2025-03-01T10:00:00Z",
+    });
+    expect(calls).toMatchObject([{ method: "GET", path: "/v1/me/company", cache: "no-store" }]);
+  });
+
+  it("PRO-01 R104: the approved contract gives its terms, and no draft is asked for", async () => {
+    const { calls, port } = setup(() => contracts([contract("approved")]));
+    expect(await port.getContract(SESSION)).toEqual({
+      state: "approved",
+      creditLimitMillimes: 1_000_000,
+      paymentTermsDays: 30,
+      approvedAt: "2025-04-02T10:00:00Z",
+    });
+    expect(calls).toMatchObject([{ method: "GET", path: "/v1/contracts", cache: "no-store" }]);
+    expect(calls).toHaveLength(1);
+  });
+
+  it('PRO-01 R104: a draft is only "pending", none of its terms are kept; no contract is "none"', async () => {
+    const asked: (string | null)[] = [];
+    const drafted = createApiMerchant(
+      createApiClient({
+        baseUrl: "http://web.test",
+        fetch: vi.fn(async (request: Request) => {
+          const status = new URL(request.url).searchParams.get("status");
+          asked.push(status);
+          return contracts(status === "draft" ? [contract("draft")] : []);
+        }),
+      }),
+    );
+    expect(await drafted.getContract(SESSION)).toEqual({ state: "pending" });
+    expect(asked).toEqual(["approved", "draft"]);
+    const empty = setup(() => contracts([]));
+    expect(await empty.port.getContract(SESSION)).toEqual({ state: "none" });
+  });
+
+  it("PRO-01: 401 asks to sign in; a 500 is a ServerError with the trace id", async () => {
+    const out = setup(() => json(401, err("AUTH_REQUIRED")));
+    await expect(out.port.getCompany(SESSION)).rejects.toBeInstanceOf(AuthRequiredError);
+    const broken = setup(() => json(500, err("INTERNAL")));
+    await expect(broken.port.getContract(SESSION)).rejects.toBeInstanceOf(ServerError);
+  });
+});

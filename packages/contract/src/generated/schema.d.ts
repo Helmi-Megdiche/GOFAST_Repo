@@ -1397,6 +1397,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/me/company": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The merchant's own company
+         * @description PRO-01 (screen "Mon entreprise"). The company of the signed-in merchant: legal name, tax number, state and when the account was opened. Every member reads it, `admin` and `user`. Read only. PROVISIONAL (cahier silent): the legal name and the tax number are changed by staff only (DR13 gives "modify a client" to staff, no EX row gives it to a merchant). The cahier names no route: the route is an addition.
+         */
+        get: operations["getMyCompany"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me/email": {
         parameters: {
             query?: never;
@@ -9939,6 +9959,29 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReturnBalance"];
+                };
+            };
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getMyCompany: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The company. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Company"];
                 };
             };
             401: components["responses"]["AuthRequired"];

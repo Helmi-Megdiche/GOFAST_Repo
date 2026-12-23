@@ -1,4 +1,5 @@
 import type { components } from "@fastgo/contract";
+import type { CompanyContract } from "../data/company";
 import type { MerchantPort } from "../data/ports";
 import type { MerchantResult, PickupPoint, TeamMember } from "../data/team";
 import type { createApiClient } from "./client";
@@ -8,7 +9,8 @@ type Client = ReturnType<typeof createApiClient>;
 type ApiMember = components["schemas"]["TeamMember"];
 
 /**
- * MER6: the merchant team and pickup points on the real API (/v1/me/team, /v1/me/pickup-points).
+ * MER6: the merchant team and pickup points on the real API (/v1/me/team, /v1/me/pickup-points),
+ * and the company page (PRO-01: /v1/me/company, /v1/contracts).
  * Personal data: the reads are `no-store`, nothing is kept here, and no mock row comes from this
  * file (RV-28).
  */
@@ -54,8 +56,37 @@ export function createApiMerchant(client: Client): MerchantPort {
   const done = (ok: boolean, status: number, error: unknown): MerchantResult<null> =>
     ok ? { status: "ok", value: null } : refusal(status, error);
 
+  /** The newest contract of the company in one state: the API lists newest first. */
+  async function newest(status: "approved" | "draft") {
+    const { data, error, response } = await client.GET("/v1/contracts", {
+      ...NO_STORE,
+      params: { query: { status: [status], limit: 1 } },
+    });
+    if (!response.ok || !data) fail(response.status, error);
+    return data.items[0];
+  }
+
   return {
     kind: "api",
+
+    async getCompany() {
+      const { data, error, response } = await client.GET("/v1/me/company", NO_STORE);
+      if (!response.ok || !data) fail(response.status, error);
+      return { legalName: data.legal_name, taxNumber: data.tax_number, createdAt: data.created_at };
+    },
+
+    async getContract(): Promise<CompanyContract> {
+      const approved = await newest("approved");
+      if (approved) {
+        return {
+          state: "approved",
+          creditLimitMillimes: approved.credit_limit_millimes,
+          paymentTermsDays: approved.payment_terms_days,
+          approvedAt: approved.approved_at,
+        };
+      }
+      return { state: (await newest("draft")) ? "pending" : "none" };
+    },
 
     async listMembers() {
       const { data, error, response } = await client.GET("/v1/me/team", NO_STORE);

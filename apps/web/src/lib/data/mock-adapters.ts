@@ -1,3 +1,4 @@
+import { mockCompany, mockContract } from "./company";
 import { AuthRequiredError } from "../api/errors";
 import {
   archivePickupPoint,
@@ -337,6 +338,14 @@ export function createMockMerchant(): MerchantPort {
   };
   return {
     kind: "mock",
+    async getCompany(session) {
+      member(session);
+      return mockCompany(session);
+    },
+    async getContract(session) {
+      member(session);
+      return mockContract(session);
+    },
     async listMembers(session) {
       member(session);
       return listTeam(session);

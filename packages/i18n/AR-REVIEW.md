@@ -40,7 +40,7 @@ native-speaker review before release (CLAUDE.md).
 | `account.nav.addresses` | العناوين | Adresses | [ ] |
 | `account.nav.claims` | الشكاوى | Réclamations | [ ] |
 | `account.nav.cod` | الدفع عند الاستلام | Paiements à la livraison | [ ] |
-| `account.nav.company` | الشركة | Entreprise | [ ] |
+| `account.nav.company` | مؤسستي | Mon entreprise | [ ] |
 | `account.nav.home` | الرئيسية | Accueil | [ ] |
 | `account.nav.import` | الاستيراد | Import | [ ] |
 | `account.nav.invoices` | الفواتير | Factures | [ ] |
@@ -3170,6 +3170,7 @@ native-speaker review before release (CLAUDE.md).
 | `claims.detail.attachments` | المرفقات | Pièces jointes | [ ] |
 | `claims.detail.back` | الشكاوى | Réclamations | [ ] |
 | `claims.detail.closedNow` | تم إغلاق هذه الشكوى للتو. تم تحديث الصفحة. | Cette réclamation vient d'être close. La page a été mise à jour. | [ ] |
+| `claims.detail.company` | مؤسستكم | Votre entreprise | [ ] |
 | `claims.detail.deliveredOn` | تاريخ التسليم | Livrée le | [ ] |
 | `claims.detail.error.retry` | إعادة المحاولة | Réessayer | [ ] |
 | `claims.detail.error.title` | تعذّر تحميل الشكوى. | La réclamation n'a pas pu être chargée. | [ ] |
@@ -3178,6 +3179,7 @@ native-speaker review before release (CLAUDE.md).
 | `claims.detail.loading` | جارٍ تحميل الشكوى… | Chargement de la réclamation… | [ ] |
 | `claims.detail.noDeclaredValue` | بلا قيمة مصرّح بها | Sans valeur déclarée | [ ] |
 | `claims.detail.notFound.text` | هذه الشكوى غير موجودة في حسابك. | Cette réclamation n'existe pas dans votre compte. | [ ] |
+| `claims.detail.notFound.textCompany` | هذه الشكوى غير موجودة ضمن شكاوى مؤسستكم. | Cette réclamation n'existe pas dans votre entreprise. | [ ] |
 | `claims.detail.notFound.title` | الشكوى غير موجودة | Réclamation introuvable | [ ] |
 | `claims.detail.ref` | المرجع | Référence | [ ] |
 | `claims.detail.reopen.button` | إعادة فتح الشكوى | Rouvrir la réclamation | [ ] |
@@ -3200,6 +3202,7 @@ native-speaker review before release (CLAUDE.md).
 | `claims.list.columns.subject` | الموضوع | Sujet | [ ] |
 | `claims.list.columns.updated` | آخر تحديث | Mise à jour | [ ] |
 | `claims.list.emptyText` | هل واجهت مشكلة في توصيلة أو فاتورة؟ افتح طلبًا وسترد عليك خدمة العملاء. | Un problème avec une livraison ou une facture ? Ouvrez une demande, le service client vous répond. | [ ] |
+| `claims.list.emptyTextCompany` | هل واجهت مشكلة في توصيلة؟ افتح طلبًا وسترد عليك خدمة العملاء. | Un problème avec une livraison ? Ouvrez une demande, le service client vous répond. | [ ] |
 | `claims.list.emptyTitle` | لا توجد شكاوى | Aucune réclamation | [ ] |
 | `claims.list.error.retry` | إعادة المحاولة | Réessayer | [ ] |
 | `claims.list.error.title` | تعذّر تحميل الشكاوى. | Les réclamations n'ont pas pu être chargées. | [ ] |
@@ -3223,12 +3226,19 @@ native-speaker review before release (CLAUDE.md).
 | `claims.new.errors.messageRequired` | اكتب رسالتك. | Écrivez votre message. | [ ] |
 | `claims.new.errors.messageTooLong` | الرسالة طويلة جدًا: {max} حرفًا على الأكثر. | Votre message est trop long : {max} caractères au maximum. | [ ] |
 | `claims.new.errors.network` | تعذّر إرسال الطلب. يمكنك إعادة المحاولة دون خوف: سيُسجَّل مرة واحدة فقط. | La demande n'a pas pu être envoyée. Vous pouvez réessayer sans risque : elle ne sera enregistrée qu'une fois. | [ ] |
+| `claims.new.errors.notInCompany` | هذا الطلب غير موجود ضمن طلبات مؤسستكم. | Cette commande n'existe pas dans votre entreprise. | [ ] |
+| `claims.new.errors.numberInvalid` | هذا الرقم ليس بالصيغة FG-XXXX-XXXX. | Ce numéro n'est pas au format FG-XXXX-XXXX. | [ ] |
+| `claims.new.errors.numberRequired` | أدخل رقم التتبع. | Saisissez le numéro de suivi. | [ ] |
 | `claims.new.errors.orderRequired` | اختر الطلب المعني. | Choisissez la commande concernée. | [ ] |
 | `claims.new.errors.refused` | تم رفض الطلب. تحقق من الحقول وأعد المحاولة. | La demande a été refusée. Vérifiez les champs et réessayez. | [ ] |
 | `claims.new.loading` | جارٍ التحميل… | Chargement… | [ ] |
 | `claims.new.message` | رسالتك | Votre message | [ ] |
 | `claims.new.notFound.text` | هذا الطلب أو هذه الفاتورة غير موجودة في حسابك. | Cette commande ou cette facture n'existe pas dans votre compte. | [ ] |
+| `claims.new.notFound.textCompany` | هذا الطلب غير موجود ضمن طلبات مؤسستكم. | Cette commande n'existe pas dans votre entreprise. | [ ] |
 | `claims.new.notFound.title` | الطلب أو الفاتورة غير موجودة | Commande ou facture introuvable | [ ] |
+| `claims.new.notFound.titleCompany` | الطلب غير موجود | Commande introuvable | [ ] |
+| `claims.new.number` | رقم تتبع الطلب | Numéro de suivi de la commande | [ ] |
+| `claims.new.numberHint` | تجد الرقم في صفحة الطلب. | Le numéro figure sur la page de la commande. | [ ] |
 | `claims.new.order` | الطلب المعني | Commande concernée | [ ] |
 | `claims.new.orderOption` | {code}، {service} | {code}, {service} | [ ] |
 | `claims.new.orderPlaceholder` | اختر طلبًا | Choisissez une commande | [ ] |
@@ -4143,6 +4153,37 @@ native-speaker review before release (CLAUDE.md).
 | `merchantCod.week` | المحصّل هذا الأسبوع | Collecté cette semaine | [ ] |
 | `merchantCod.weekRange` | <from></from> إلى <to></to> | <from></from> au <to></to> | [ ] |
 | `merchantCod.withDrivers` | لا تزال لدى السائقين | Encore chez les livreurs | [ ] |
+| `merchantCompany.contract.approved` | معتمد | Validé | [ ] |
+| `merchantCompany.contract.approvedOn` | اعتُمد في | Validé le | [ ] |
+| `merchantCompany.contract.closed` | يُفتح الدفع على الحساب بعد أن تعتمد GOFAST العقد. | Le paiement sur compte s'ouvre une fois le contrat validé par GOFAST. | [ ] |
+| `merchantCompany.contract.cod` | تحويل مبالغ الدفع عند الاستلام | Reversement du COD | [ ] |
+| `merchantCompany.contract.codWeekly` | كل أسبوع، يوم الثلاثاء | Chaque semaine, le mardi | [ ] |
+| `merchantCompany.contract.days` | {count, plural, =0 {# يوم} one {يوم واحد} two {يومان} few {# أيام} many {# يومًا} other {# يوم}} | {count, plural, one {# jour} other {# jours}} | [ ] |
+| `merchantCompany.contract.error` | تعذّر تحميل العقد. | Impossible de charger le contrat. | [ ] |
+| `merchantCompany.contract.limit` | سقف الائتمان | Plafond de crédit | [ ] |
+| `merchantCompany.contract.link` | عرض الكشوفات | Voir les relevés | [ ] |
+| `merchantCompany.contract.none` | لا يوجد عقد | Aucun contrat | [ ] |
+| `merchantCompany.contract.pending` | في انتظار الاعتماد | En attente de validation | [ ] |
+| `merchantCompany.contract.terms` | أجل الدفع | Délai de paiement | [ ] |
+| `merchantCompany.contract.title` | العقد | Contrat | [ ] |
+| `merchantCompany.legal.correct` | لتصحيح هذه المعلومات، <link>اتصل بـ GOFAST</link>. | Pour corriger ces informations, <link>contactez GOFAST</link>. | [ ] |
+| `merchantCompany.legal.error` | تعذّر تحميل المعلومات القانونية. | Impossible de charger les informations légales. | [ ] |
+| `merchantCompany.legal.name` | الاسم الاجتماعي | Raison sociale | [ ] |
+| `merchantCompany.legal.noTaxNumber` | غير مذكور | Non renseigné | [ ] |
+| `merchantCompany.legal.since` | عميل منذ | Client depuis | [ ] |
+| `merchantCompany.legal.taxNumber` | المعرّف الجبائي | Matricule fiscal | [ ] |
+| `merchantCompany.legal.title` | المعلومات القانونية | Informations légales | [ ] |
+| `merchantCompany.loading` | جارٍ التحميل… | Chargement… | [ ] |
+| `merchantCompany.points.count` | {count, plural, =0 {لا توجد نقاط} one {نقطة واحدة} two {نقطتان} few {# نقاط} many {# نقطة} other {# نقطة}} | {count, plural, =0 {Aucun point} one {# point} other {# points}} | [ ] |
+| `merchantCompany.points.error` | تعذّر تحميل نقاط الاستلام. | Impossible de charger les points d'enlèvement. | [ ] |
+| `merchantCompany.points.link` | عرض النقاط | Voir les points | [ ] |
+| `merchantCompany.points.title` | نقاط الاستلام | Points d'enlèvement | [ ] |
+| `merchantCompany.retry` | إعادة المحاولة | Réessayer | [ ] |
+| `merchantCompany.team.count` | {count, plural, =0 {لا أحد} one {شخص واحد} two {شخصان} few {# أشخاص} many {# شخصًا} other {# شخص}} | {count, plural, one {# personne} other {# personnes}} | [ ] |
+| `merchantCompany.team.error` | تعذّر تحميل الفريق. | Impossible de charger l'équipe. | [ ] |
+| `merchantCompany.team.link` | عرض الفريق | Voir l'équipe | [ ] |
+| `merchantCompany.team.title` | الفريق | Équipe | [ ] |
+| `merchantCompany.title` | مؤسستي | Mon entreprise | [ ] |
 | `merchantHome.balance` | الرصيد المستحق | Encours | [ ] |
 | `merchantHome.balanceLimit` | السقف <amount></amount> | Plafond <amount></amount> | [ ] |
 | `merchantHome.balanceNoContract` | لا يوجد عقد للدفع على الحساب | Pas de contrat sur compte | [ ] |
@@ -4286,11 +4327,9 @@ native-speaker review before release (CLAUDE.md).
 | `merchantImport.totalDetail` | وفق التعريفة الحالية | Selon la grille actuelle | [ ] |
 | `merchantImport.verify` | التحقق من الملف | Vérifier le fichier | [ ] |
 | `merchantImport.verifying` | جارٍ التحقق… | Vérification en cours… | [ ] |
-| `merchantOrders.claimOnly` | تم استلام طردك: لم يعد الإلغاء ممكنًا. اتصل بـ GOFAST. | Votre colis est pris en charge : l'annulation n'est plus possible. Contactez GOFAST. | [ ] |
 | `merchantOrders.cod` | الدفع عند الاستلام | COD | [ ] |
 | `merchantOrders.codAmount` | الدفع عند الاستلام | Montant COD | [ ] |
 | `merchantOrders.codNone` | لا يوجد | Aucun | [ ] |
-| `merchantOrders.contact` | الاتصال بـ GOFAST | Contacter GOFAST | [ ] |
 | `merchantOrders.detailTitle` | الطلب | Commande | [ ] |
 | `merchantOrders.emptyText` | اختر شهرًا آخر أو ابحث برقم تتبع كامل. | Choisissez un autre mois ou cherchez un numéro de suivi complet. | [ ] |
 | `merchantOrders.emptyTitle` | لا توجد طلبات في هذه الفترة. | Aucune commande sur cette période. | [ ] |
@@ -4459,8 +4498,16 @@ native-speaker review before release (CLAUDE.md).
 | `meta.pages.privacy.title` | الخصوصية \| GOFAST | Confidentialité \| GOFAST | [ ] |
 | `meta.pages.pro.description` | مساحة التاجر الخاصة بك في GOFAST. | Votre espace commerçant GOFAST. | [ ] |
 | `meta.pages.pro.title` | مساحة التاجر \| GOFAST | Espace commerçant \| GOFAST | [ ] |
+| `meta.pages.proClaim.description` | متابعة شكوى لمؤسستكم والمراسلات مع خدمة العملاء. | Le suivi d'une réclamation de votre entreprise et les échanges avec le service client. | [ ] |
+| `meta.pages.proClaim.title` | الشكوى \| GOFAST | Réclamation \| GOFAST | [ ] |
+| `meta.pages.proClaimNew.description` | فتح شكوى بخصوص طلب من طلبات مؤسستكم. | Ouvrir une réclamation liée à une commande de votre entreprise. | [ ] |
+| `meta.pages.proClaimNew.title` | شكوى جديدة \| GOFAST | Nouvelle réclamation \| GOFAST | [ ] |
+| `meta.pages.proClaims.description` | شكاوى مؤسستكم لدى GOFAST ومتابعتها. | Les réclamations de votre entreprise chez GOFAST et leur suivi. | [ ] |
+| `meta.pages.proClaims.title` | الشكاوى \| GOFAST | Réclamations \| GOFAST | [ ] |
 | `meta.pages.proCod.description` | تحويلاتك، طردًا بطرد. | Vos reversements, colis par colis. | [ ] |
 | `meta.pages.proCod.title` | الدفع عند الاستلام \| GOFAST | Paiements à la livraison \| GOFAST | [ ] |
+| `meta.pages.proCompany.description` | معلومات مؤسستكم وعقدكم مع GOFAST. | Les informations de votre entreprise et votre contrat GOFAST. | [ ] |
+| `meta.pages.proCompany.title` | مؤسستي \| GOFAST | Mon entreprise \| GOFAST | [ ] |
 | `meta.pages.proImport.description` | استورد طلباتك من ملف CSV أو Excel. | Importez vos commandes depuis un fichier CSV ou Excel. | [ ] |
 | `meta.pages.proImport.title` | استيراد الطلبات \| GOFAST | Importer des commandes \| GOFAST | [ ] |
 | `meta.pages.proLabels.description` | اطبع ملصقات طرودك التي تنتظر الاستلام. | Imprimez les étiquettes de vos colis à enlever. | [ ] |
@@ -4785,6 +4832,7 @@ native-speaker review before release (CLAUDE.md).
 | `orders.detail.proofPhoto` | تم التسليم مع صورة | Remise avec photo | [ ] |
 | `orders.detail.proofSignaturePhoto` | تم التسليم مع توقيع وصورة | Remise avec signature et photo | [ ] |
 | `orders.detail.proofsFailed` | تعذّر تحميل إثبات التسليم. | Impossible de charger la preuve de remise. | [ ] |
+| `orders.detail.report` | الإبلاغ عن مشكلة | Signaler un problème | [ ] |
 | `orders.detail.route` | المسار | Trajet | [ ] |
 | `orders.detail.signature` | التوقيع | Signature | [ ] |
 | `orders.detail.slip` | وصل الطلب | Bon de commande | [ ] |

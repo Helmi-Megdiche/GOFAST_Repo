@@ -547,3 +547,14 @@ describe("api claims adapter, reopen (POST /v1/tickets/{ref}/reopen)", () => {
     ).rejects.toBeInstanceOf(AuthRequiredError);
   });
 });
+
+describe("PRO-01 ESP-06: a company claims on one of its orders", () => {
+  const MERCHANT = { ...SESSION, kind: "merchant" } as Session;
+
+  it("without ?commande, never reads the order list (a company may have thousands of orders)", async () => {
+    const { calls, claims } = setup(() => json(500, {}));
+    const context = await claims.context(MERCHANT, { commande: null, facture: null });
+    expect(context).toEqual({ status: "ready", invoiceNumber: null, orders: [], selected: null });
+    expect(calls).toEqual([]);
+  });
+});
