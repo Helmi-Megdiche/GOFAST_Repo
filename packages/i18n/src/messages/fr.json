@@ -2030,6 +2030,7 @@
     "tracking": "GOFAST : un colis vous est destiné. Numéro de suivi {tracking_number}. Suivez-le ici : {link}",
     "slotChosen": "GOFAST : le destinataire du colis {tracking_number} a choisi une nouvelle livraison le {date}, entre {from} et {to}.",
     "weightOver": "GOFAST : le colis {parcel_number} pèse {measured} kg, au lieu de {declared} kg déclarés. Nous vous prévenons avant la facture.",
+    "weightPrice": "GOFAST : le colis {parcel_number} pèse {measured} kg au lieu de {declared} kg. Nouveau prix : {total}. Acceptez-le dans votre espace commerçant : la livraison attend votre réponse.",
     "departure": "GOFAST : le livreur est en route avec votre colis {tracking_number}.",
     "deliveryFailed": "GOFAST : la livraison du colis {tracking_number} n'a pas abouti. Choisissez un nouveau créneau ici : {link}",
     "deliveryFailedFinal": "GOFAST : la livraison du colis {tracking_number} n'a pas abouti. Le colis retourne à l'expéditeur. Suivez-le ici : {link}",

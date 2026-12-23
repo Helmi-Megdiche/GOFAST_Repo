@@ -2030,6 +2030,7 @@
     "tracking": "GOFAST: a parcel is on its way to you. Tracking number {tracking_number}. Follow it here: {link}",
     "slotChosen": "GOFAST: the recipient of parcel {tracking_number} picked a new delivery on {date}, between {from} and {to}.",
     "weightOver": "GOFAST: parcel {parcel_number} weighs {measured} kg instead of the declared {declared} kg. We are telling you before the invoice.",
+    "weightPrice": "GOFAST: parcel {parcel_number} weighs {measured} kg instead of {declared} kg. New price: {total}. Accept it in your merchant space: the delivery waits for your answer.",
     "departure": "GOFAST: the driver is on the way with your parcel {tracking_number}.",
     "deliveryFailed": "GOFAST: the delivery of parcel {tracking_number} did not succeed. Pick a new time window here: {link}",
     "deliveryFailedFinal": "GOFAST: the delivery of parcel {tracking_number} did not succeed. The parcel goes back to the sender. Follow it here: {link}",

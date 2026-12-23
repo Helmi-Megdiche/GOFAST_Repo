@@ -2030,6 +2030,7 @@
     "tracking": "GOFAST: لديك طرد قادم. رقم التتبع {tracking_number}. تابعه هنا: {link}",
     "slotChosen": "GOFAST: اختار مستلم الطرد {tracking_number} موعد توصيل جديد بتاريخ {date}، بين {from} و{to}.",
     "weightOver": "GOFAST: وزن الطرد {parcel_number} هو {measured} كغ بدل {declared} كغ المصرح بها. نعلمكم قبل الفاتورة.",
+    "weightPrice": "GOFAST: الطرد {parcel_number} يزن {measured} كغ بدل {declared} كغ. السعر الجديد: {total}. اقبلوه من فضاء التاجر: التسليم في انتظار جوابكم.",
     "departure": "GOFAST: السائق في الطريق إليك مع الطرد {tracking_number}.",
     "deliveryFailed": "GOFAST: لم يتم تسليم الطرد {tracking_number}. اختر موعدًا جديدًا هنا: {link}",
     "deliveryFailedFinal": "GOFAST: لم تنجح عملية تسليم الطرد {tracking_number}. سيعود الطرد إلى المرسل. تابعوه هنا: {link}",
