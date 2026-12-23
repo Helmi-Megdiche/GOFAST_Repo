@@ -26,6 +26,7 @@ import { canEdit } from "@/lib/edit-order";
 import { sameId } from "@/lib/live";
 import { canCancel, canConfirm, canceledFeeKey } from "@/lib/order-actions";
 import { fetchOrder, type OrderDetail } from "@/lib/orders";
+import { canPrintLabels, isLabelPrintable, labelsHref } from "@/lib/parcels";
 import { DateTime, Money } from "../format";
 import { CancelDialog, ConfirmDialog, OutcomeNotice, useRole, type Outcome } from "./order-actions";
 import { OrderStatusBadge } from "./order-status";
@@ -99,6 +100,8 @@ function Found({
   const actions = useTranslations("backoffice.orders.actions");
   const edit = useTranslations("backoffice.orders.edit");
   const role = useRole();
+  const locale = useLocale() as Locale;
+  const printable = order.parcels.some(isLabelPrintable);
   const [dialog, setDialog] = useState<"confirm" | "cancel" | null>(null);
   const offers = useTranslations("offers");
   const payments = useTranslations("order.review.payments");
@@ -130,6 +133,18 @@ function Found({
                 variant="secondary"
               >
                 {edit("open")}
+              </Button>
+            ) : null}
+            {role && canPrintLabels(role) && printable ? (
+              <Button
+                as="a"
+                size="sm"
+                variant="secondary"
+                href={labelsHref(order.id, locale)}
+                download
+                aria-label={t("printLabelsOf", { number: order.tracking_number })}
+              >
+                {t("printLabels")}
               </Button>
             ) : null}
             {role && canCancel(role, order.cancel_option.option) ? (

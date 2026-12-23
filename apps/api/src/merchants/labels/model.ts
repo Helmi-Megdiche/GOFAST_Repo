@@ -4,7 +4,7 @@ import en from "@fastgo/i18n/messages/en.json" with { type: "json" };
 import fr from "@fastgo/i18n/messages/fr.json" with { type: "json" };
 import { maskPhone } from "@fastgo/domain";
 
-// PRO-06 (P09): what the parcel labels say, as plain data: one label per parcel still to be picked up. No amount (the contract).
+// PRO-06 (P09): what the parcel labels say, as plain data: one label per printable parcel. No amount (the contract).
 // `render.ts` draws the result.
 
 const catalogs = { fr, en, ar } as const;
@@ -18,7 +18,7 @@ export type LabelOrder = {
   address: string | null;
   landmark: string | null;
   city: Record<Locale, string> | null;
-  parcels: { barcode: string | null; status: string }[];
+  parcels: { id: string; barcode: string | null; status: string }[];
 };
 
 export type Label = {
@@ -42,12 +42,35 @@ export type LabelsModel = {
   labels: Label[];
 };
 
-export function labelsModel(orders: readonly LabelOrder[], lang: Locale): LabelsModel {
+/**
+ * The parcels not canceled, each with its "n / total" among them (null when there is only one). The labels and the order slip count alike.
+ */
+export function liveParcels<P extends { status: string }>(
+  parcels: readonly P[],
+  template: string,
+): { parcel: P; count: string | null }[] {
+  const live = parcels.filter((p) => p.status !== "canceled");
+  return live.map((parcel, i) => ({
+    parcel,
+    count:
+      live.length > 1
+        ? template.replace("{index}", String(i + 1)).replace("{total}", String(live.length))
+        : null,
+  }));
+}
+
+/** Which parcels get a label: by default the ones still to be picked up; `parcelId` keeps that one only. */
+export type LabelChoice = { printable?: (status: string) => boolean; parcelId?: string };
+
+export function labelsModel(
+  orders: readonly LabelOrder[],
+  lang: Locale,
+  { printable = (status) => status === "to_collect", parcelId }: LabelChoice = {},
+): LabelsModel {
   const c = catalogs[lang].apiPdf.label;
-  const labels = orders.flatMap((order) => {
-    const live = order.parcels.filter((p) => p.status !== "canceled");
-    return live.flatMap((parcel, i): Label[] =>
-      parcel.status !== "to_collect" || !parcel.barcode
+  const labels = orders.flatMap((order) =>
+    liveParcels(order.parcels, c.parcel).flatMap(({ parcel, count }): Label[] =>
+      !printable(parcel.status) || !parcel.barcode || (parcelId && parcel.id !== parcelId)
         ? []
         : [
             {
@@ -57,16 +80,11 @@ export function labelsModel(orders: readonly LabelOrder[], lang: Locale): Labels
               landmark: order.landmark || null,
               city: order.city?.[lang] || null,
               barcode: parcel.barcode,
-              count:
-                live.length > 1
-                  ? c.parcel
-                      .replace("{index}", String(i + 1))
-                      .replace("{total}", String(live.length))
-                  : null,
+              count,
             },
           ],
-    );
-  });
+    ),
+  );
   return {
     lang,
     title: c.title,

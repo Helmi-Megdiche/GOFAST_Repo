@@ -2236,6 +2236,8 @@
         "delivery": "Delivery",
         "slot": "Window: <start></start> to <end></end>",
         "phone": "Phone",
+        "printLabels": "Print the labels",
+        "printLabelsOf": "Print the labels of order {number}",
         "parcels": "Parcels ({count})",
         "parcelsCaption": "Parcels of the order and the state of each",
         "parcelColumns": {
@@ -5264,6 +5266,8 @@
         "deadline": "Deadline",
         "note": "Note: {note}",
         "noteRecipientNoAnswer": "The recipient did not answer in time",
+        "printLabel": "Print the label",
+        "printLabelOf": "Print the label of parcel {code}",
         "photo": "View the photo",
         "photoTitle": "Photo of the failed delivery of parcel <code></code>",
         "photoAlt": "Photo of the failed delivery of parcel {code}"
@@ -6303,6 +6307,7 @@
       "yes": "Yes",
       "no": "No",
       "cod": "Amount to collect on delivery",
+      "barcodes": "Parcel barcodes",
       "notInvoice": "This document is not an invoice."
     }
   },

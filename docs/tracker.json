@@ -1148,6 +1148,13 @@
    "prs": [478]
   },
   {
+   "id": "RA8",
+   "group": "borest",
+   "title": "Barcode of each parcel on the order slip, labels printed by depot staff",
+   "state": "done",
+   "prs": [483]
+  },
+  {
    "id": "RC5",
    "group": "borest",
    "title": "Attach and open files on website claims, customers and merchants",

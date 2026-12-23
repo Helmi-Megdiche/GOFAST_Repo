@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { scanPdf } from "../pdf/scan.test-util.ts";
 import { startOrderWorld, type OrderWorld, type Who } from "./order-mail-setup.ts";
 
 // CMD-06 (CLX1): GET /v1/orders/{id}/slip over HTTP. What the slip says is in orders/slip.test.ts.
@@ -47,5 +48,32 @@ describe("CMD-06: the order slip", () => {
     for (const role of ["agent", "operations", "admin", "logistics", "customer_service"])
       expect((await slip(await world.account(role), order.id)).statusCode, role).toBe(200);
     expect((await slip(await world.account("accountant"), order.id)).statusCode).toBe(403);
+  });
+
+  it("LIV-05 BO-08: what is scanned on the slip and on the depot's label finds that one parcel", async () => {
+    const staff = await world.account("operations");
+    const get = async (who: Who, url: string) => {
+      const res = await world.app.inject({
+        method: "GET",
+        url,
+        headers: { cookie: `session=${who.cookie}` },
+      });
+      expect(res.statusCode, res.body.slice(0, 300)).toBe(200);
+      return res;
+    };
+    const parcels = (await get(owner, `/v1/orders/${order.id}`)).json().parcels as {
+      id: string;
+      barcode: string;
+    }[];
+    const printed = (await scanPdf((await slip(owner, order.id)).rawPayload)).flat();
+    expect(printed.sort()).toEqual(parcels.map((p) => p.barcode).sort());
+    const second = parcels[1]!;
+    const label = await get(staff, `/v1/parcel-labels?order_id=${order.id}&parcel_id=${second.id}`);
+    const [[read]] = (await scanPdf(label.rawPayload)) as [[string]];
+    for (const code of [...printed, read]) {
+      const found = (await get(staff, `/v1/parcels?q=${encodeURIComponent(code)}`)).json().items;
+      expect(found.map((p: { barcode: string }) => p.barcode)).toEqual([code]);
+    }
+    expect(read).toBe(second.barcode);
   });
 });

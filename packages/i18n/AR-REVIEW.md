@@ -181,6 +181,7 @@ native-speaker review before release (CLAUDE.md).
 | `apiPdf.service.express` | سريع | Express | [ ] |
 | `apiPdf.service.scheduled` | مجدول | Programmée | [ ] |
 | `apiPdf.service.standard` | عادي | Standard | [ ] |
+| `apiPdf.slip.barcodes` | الرموز الشريطية للطرود | Codes-barres des colis | [ ] |
 | `apiPdf.slip.cod` | المبلغ المطلوب تحصيله عند التسليم | Montant à collecter à la livraison | [ ] |
 | `apiPdf.slip.date` | تاريخ الطلب | Date de la commande | [ ] |
 | `apiPdf.slip.fragile` | قابل للكسر | Fragile | [ ] |
@@ -1991,6 +1992,8 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.orders.detail.phone` | الهاتف | Téléphone | [ ] |
 | `backoffice.orders.detail.pickup` | الاستلام | Collecte | [ ] |
 | `backoffice.orders.detail.price` | السعر والدفع | Prix et règlement | [ ] |
+| `backoffice.orders.detail.printLabels` | طباعة الملصقات | Imprimer les étiquettes | [ ] |
+| `backoffice.orders.detail.printLabelsOf` | طباعة ملصقات الطلب {number} | Imprimer les étiquettes de la commande {number} | [ ] |
 | `backoffice.orders.detail.proofCaptured` | التُقطت في <date></date> | Reçue le <date></date> | [ ] |
 | `backoffice.orders.detail.proofNone` | لم يتم بعد | Pas encore | [ ] |
 | `backoffice.orders.detail.retry` | إعادة المحاولة | Réessayer | [ ] |
@@ -2243,6 +2246,8 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.parcels.detail.photoTitle` | صورة التسليم المتعذر للطرد <code></code> | Photo de la remise ratée du colis <code></code> | [ ] |
 | `backoffice.parcels.detail.position` | الطرد | Colis | [ ] |
 | `backoffice.parcels.detail.positionValue` | <n>{position}</n> من <n>{count}</n> | <n>{position}</n> sur <n>{count}</n> | [ ] |
+| `backoffice.parcels.detail.printLabel` | طباعة الملصق | Imprimer l'étiquette | [ ] |
+| `backoffice.parcels.detail.printLabelOf` | طباعة ملصق الطرد {code} | Imprimer l'étiquette du colis {code} | [ ] |
 | `backoffice.parcels.detail.recipient` | المرسل إليه | Destinataire | [ ] |
 | `backoffice.parcels.detail.sender` | المرسل | Expéditeur | [ ] |
 | `backoffice.parcels.detail.slot` | الموعد المختار | Créneau choisi | [ ] |

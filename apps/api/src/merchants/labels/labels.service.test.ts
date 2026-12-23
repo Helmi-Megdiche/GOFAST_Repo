@@ -15,7 +15,13 @@ const order = (id: string, status = "to_collect"): LabelOrder => ({
   address: "Rue Test",
   landmark: null,
   city: null,
-  parcels: [{ barcode: `FG-${id.slice(0, 4)}-1`, status }],
+  parcels: [
+    {
+      id: `${id.slice(0, 8)}-0000-4000-8000-0000000000ff`,
+      barcode: `FG-${id.slice(0, 4)}-1`,
+      status,
+    },
+  ],
 });
 
 function service(stored: LabelOrder[]) {
@@ -57,6 +63,40 @@ describe("PRO-06: the labels service", () => {
   it("PRO-06: nothing left to print is a conflict", async () => {
     const s = service([order(A, "taken"), order(B, "canceled")]);
     await expect(s.labels.labels(actor, [A, B], "fr")).rejects.toMatchObject({
+      code: "STATE_CONFLICT",
+      fields: [{ name: "order_id", reason: "noParcelToLabel" }],
+    });
+  });
+
+  it.each(["operations", "agent", "logistics", "admin"] as const)(
+    "PRO-06 DR10: the %s reads any order and prints a parcel already at the depot",
+    async (role) => {
+      const s = service([order(A, "at_depot")]);
+      expect(pages(await s.labels.labels({ ...actor, role }, [A], "fr"))).toBe(1);
+      expect(s.calls[0]![1]).toBeNull();
+    },
+  );
+
+  it.each(["merchant", "customer_service", "management", "driver", "individual"] as const)(
+    "PRO-06: the %s keeps the company scope and only the parcels to collect (fails closed)",
+    async (role) => {
+      const s = service([order(A, "at_depot")]);
+      await expect(s.labels.labels({ ...actor, role }, [A], "fr")).rejects.toMatchObject({
+        code: "STATE_CONFLICT",
+      });
+      expect(s.calls[0]![1]).toBe("company-1");
+    },
+  );
+
+  it("PRO-06: parcel_id prints that parcel alone, in any case; one of no order sent is not found", async () => {
+    const own = `${A.slice(0, 8)}-0000-4000-8000-0000000000ff`;
+    const s = service([order(A), order(B)]);
+    expect(pages(await s.labels.labels(actor, [A, B], "fr", own.toUpperCase()))).toBe(1);
+    await expect(
+      s.labels.labels(actor, [A, B], "fr", "cccccccc-0000-4000-8000-000000000003"),
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
+    const taken = service([order(A, "taken")]);
+    await expect(taken.labels.labels(actor, [A], "fr", own)).rejects.toMatchObject({
       code: "STATE_CONFLICT",
       fields: [{ name: "order_id", reason: "noParcelToLabel" }],
     });

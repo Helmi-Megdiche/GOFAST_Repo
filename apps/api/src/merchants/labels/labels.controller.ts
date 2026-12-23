@@ -13,11 +13,16 @@ export class LabelsController {
   @HttpCode(200)
   @Operation("getParcelLabels")
   async getParcelLabels(
-    @Query() query: { order_id: string | string[]; lang?: Locale },
+    @Query() query: { order_id: string | string[]; parcel_id?: string; lang?: Locale },
     @Req() req: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,
   ): Promise<Buffer> {
-    const pdf = await this.service.labels(req.actor!, [query.order_id].flat(), query.lang ?? "fr");
+    const pdf = await this.service.labels(
+      req.actor!,
+      [query.order_id].flat(),
+      query.lang ?? "fr",
+      query.parcel_id,
+    );
     void reply.header("Content-Type", "application/pdf");
     void reply.header("Content-Disposition", 'attachment; filename="labels.pdf"');
     void reply.header("Cache-Control", "no-store");

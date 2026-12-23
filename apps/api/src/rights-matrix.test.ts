@@ -180,7 +180,7 @@ describe("T29 the contract's x-roles equal what the letters allow", () => {
     }
   });
 
-  it("S3 MER1: EXTRA_ROLES holds exactly the driver's own phones (cahier p.60) and the merchant's own contract and balance (PRO-05), nothing else", () => {
+  it("S3 MER1: EXTRA_ROLES holds exactly the driver's own phones (cahier p.60) and the merchant's own contract, balance (PRO-05) and labels (PRO-06), nothing else", () => {
     const roles = Object.fromEntries(
       Object.entries(EXTRA_ROLES).map(([id, extras]) => [id, extras.map((e) => e.role)]),
     );
@@ -189,6 +189,7 @@ describe("T29 the contract's x-roles equal what the letters allow", () => {
       deleteDevice: ["driver"],
       listContracts: ["merchant"],
       getCreditBalance: ["merchant"],
+      getParcelLabels: ["merchant"],
     });
   });
 
