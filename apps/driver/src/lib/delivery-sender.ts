@@ -325,7 +325,13 @@ export class DeliverySender {
     );
     if (waiting) return Promise.resolve({ kind: "waiting" });
     const at = pressedAt(action);
-    const item: Action = { ...action, queuedAt: at, saving: true };
+    const cash = options.mission?.cashMillimes;
+    const item: Action = {
+      ...action,
+      ...(action.kind === "proof" && cash !== undefined ? { cashMillimes: cash } : {}),
+      queuedAt: at,
+      saving: true,
+    };
     const id = itemId(item);
     const files = options.files ?? [];
     for (const file of files) this.blobs.set(file.id, file.blob);
@@ -665,8 +671,9 @@ export class DeliverySender {
       const known = next.finished[item.missionId];
       // The driver may have entered the cash behind this proof already (AL12 right after an offline handover): that row stays.
       if (!done || (waiter === undefined && known !== undefined) || known?.cashEntered) return next;
-      // A screen still waits: AL12 asks for the cash. None: the server recorded it as collected as expected (0052).
-      const cashMillimes = waiter?.options.mission?.cashMillimes ?? null;
+      // AL12 asks for the cash when a screen waits, or when the row holds the mission's cash (#490: this may be another tab). With
+      // neither, the server's "collected as expected" (0052) stands.
+      const cashMillimes = waiter?.options.mission?.cashMillimes ?? item.cashMillimes ?? null;
       due = waiter !== undefined;
       return {
         ...next,
@@ -677,7 +684,7 @@ export class DeliverySender {
             at: item.request.occurredAt,
             cashMillimes,
             kind: "delivery",
-            cashEntered: waiter === undefined,
+            cashEntered: waiter === undefined && cashMillimes === null,
           },
         },
       };

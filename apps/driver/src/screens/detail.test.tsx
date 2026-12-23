@@ -1,6 +1,6 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { MemoryRouter } from "react-router";
+import { MemoryRouter, useLocation } from "react-router";
 import { IntlProvider } from "use-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { messages } from "@fastgo/i18n";
@@ -110,5 +110,21 @@ describe("mission details (LIV-10)", () => {
     expect(host.textContent).toContain(t.delivery.handedOver);
     expect(host.textContent).toContain(t.delivery.allSettled);
     expect(host.querySelector(`a[href*="/remise/"]`)).toBeNull();
+  });
+
+  it("LIV-08 #490 a mission another tab finished with cash to enter goes to AL12", async () => {
+    delivery.finished.mockReturnValueOnce({ cashMillimes: 48_500, cashEntered: false } as never);
+    let path = "";
+    const Where = () => {
+      path = useLocation().pathname;
+      return null;
+    };
+    await mount(
+      <>
+        <DeliveryDetail mission={mission("arrived")} />
+        <Where />
+      </>,
+    );
+    expect(path).toBe("/fr/missions/m1/especes");
   });
 });

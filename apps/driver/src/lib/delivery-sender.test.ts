@@ -911,3 +911,72 @@ describe("LIV-10 R402 a code", () => {
     expect(items()).toEqual([]);
   });
 });
+
+describe("LIV-08 #490 cash is asked when another tab sends the last proof", () => {
+  const mission = { parcelIds: ["p1"], cashMillimes: 48_500 };
+  /** The tab of the press ends before any answer; another one finds the row and sends. */
+  async function sentElsewhere(end: typeof mission | { parcelIds: string[]; cashMillimes: null }) {
+    server.finishedAfter.set("m1", 1);
+    const pressed = new DeliverySender("d1");
+    pressed.start(deps);
+    send(pressed, photo("m1", "p1", 1), { mission: end });
+    pressed.stop();
+    await flush();
+    expect(server.requests).toEqual([]);
+    const other = new DeliverySender("d1");
+    other.start(deps);
+    return { pressed, other };
+  }
+
+  it("LIV-08 the queued proof keeps the mission's cash and the row then says AL12 is still to do", async () => {
+    const { pressed, other } = await sentElsewhere(mission);
+    expect(items()[0]).toMatchObject({ cashMillimes: 48_500 });
+    await other.retry();
+    expect(items()).toEqual([]);
+    for (const tab of [other, pressed]) {
+      tab.start(deps);
+      expect(tab.getSnapshot().state.finished.m1).toMatchObject({
+        cashMillimes: 48_500,
+        cashEntered: false,
+      });
+    }
+  });
+
+  it("LIV-08 a mission without cash asks nothing", async () => {
+    const { other } = await sentElsewhere({ parcelIds: ["p1"], cashMillimes: null });
+    await other.retry();
+    expect(other.getSnapshot().state.finished.m1).toMatchObject({
+      cashMillimes: null,
+      cashEntered: true,
+    });
+  });
+
+  it("LIV-08 a row of an older app, without the cash, behaves as before", async () => {
+    const { other } = await sentElsewhere(mission);
+    const stored = JSON.parse(localStorage.getItem(queueKey("d1"))!) as { items: object[] };
+    delete (stored.items[0] as { cashMillimes?: number }).cashMillimes;
+    localStorage.setItem(queueKey("d1"), JSON.stringify(stored));
+    await other.retry();
+    expect(other.getSnapshot().state.finished.m1).toMatchObject({
+      cashMillimes: null,
+      cashEntered: true,
+    });
+  });
+
+  it("LIV-08 cash entered already is never asked again", async () => {
+    const { other } = await sentElsewhere(mission);
+    other.finish("m1", { trackingCode: "FG-X", at: NOW, cashMillimes: 48_500 });
+    other.queueCash(money("m1"));
+    await other.retry();
+    await vi.waitFor(() => expect(items()).toEqual([]));
+    expect(server.effects).toEqual(["m1 photo p1", "m1 cash"]);
+    expect(other.getSnapshot().state.finished.m1).toMatchObject({ cashEntered: true });
+  });
+
+  it("LIV-10 a damaged cash field reads as a missing item", () => {
+    const made = photo("m1", "p1", 1).action;
+    const row = { ...made, queuedAt: NOW, cashMillimes: "48500" };
+    localStorage.setItem(queueKey("d1"), JSON.stringify({ items: [row] }));
+    expect(items()).toEqual([]);
+  });
+});
