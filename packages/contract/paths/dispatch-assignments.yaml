@@ -15,9 +15,11 @@ post:
     position within `driver_presence_seconds` (300 s, G-40): never `on_duty` alone), `zoneNotCovered` (the pickup délégation is not in the driver's
     profile), `insuranceExpired`, `inspectionExpired` (the dates of the profile are before today, or missing), then, only with `via: app`,
     `positionLost` (R305, iPhone) and `callOnly` (no device session able to receive an offer): a phone assignment is allowed for these two. Then
-    `cashCeiling` and `cashNotRemitted` (R304, per leg: a mission with cash collects it on the leg that collects. This route creates pickup
-    missions, so they apply when the payment of the order is `cashPickup`, the pickup leg; COD and `cashDelivery` are the delivery leg, and
-    delivery missions follow with P1c (#230). The pickup driver delivers by default; a new dispatch offer goes out instead when the delivery leg collects cash (COD or `cashDelivery`) and the pickup driver is at his cash ceiling or late with his cash handover (R304), or when the parcel passes through the depot. Checked once cash sessions exist, lane A, January; declared now). The codes are those of
+    `cashNotRemitted` and `cashCeiling` (R304, per leg: only for a mission that collects cash: on the pickup leg an order paid `cashPickup`, and for
+    delivery missions COD or `cashDelivery`). The pickup driver delivers by default; a new dispatch offer goes out instead when the delivery leg collects
+    cash and the pickup driver is at his cash ceiling or late with his cash handover (not built yet, #489), or when the parcel passes through the depot. D8: the logistics manager, and nobody else, may send `cash_approval` to make this one mission over the ceiling (403 for any
+    other role); it is recorded in the audit log and never lifts another reason; 422 on `cash_approval` with the reason `cashApprovalOutdated`
+    when the total is now above the one approved. The codes are those of
     `DispatchDriverReason`, the same as `GET /v1/dispatch/drivers`. The vehicle is not checked against the parcels (G-41).
   tags: [dispatch]
   x-roles: [logistics, operations, admin]

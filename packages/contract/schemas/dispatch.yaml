@@ -113,6 +113,31 @@ AssignmentCreate:
         Optional. Why the dispatcher chose this driver, or why by phone. Stored as `reason_note` on the events of the mission, with the
         staff actor and `via`. Never shown to the customer or the recipient (R405).
       $ref: "#/StaffReason"
+    cash_approval:
+      description: >-
+        R304, D8 ("Aucun dépassement sans accord du responsable"). The logistics manager approves this one mission for this one driver although it
+        takes the driver over the cash ceiling. Only the role `logistics` may send it (PROVISIONAL reading of "le responsable"): any other role gets
+        403 ACCESS_DENIED with nothing written. It is part of the assignment, so it is used at once, for the mission it creates, and never again: an
+        offer refused, expired or withdrawn needs a new approval, and the worker's next offer to another driver has none. It lifts `cashCeiling` only,
+        never `cashNotRemitted`. When the driver is not over the ceiling it is not needed: the mission is made and no approval is recorded.
+      $ref: "#/CashApproval"
+CashApproval:
+  type: object
+  description: >-
+    R304, D8. The approval of one mission over the cash ceiling. Kept in the audit log (`cashCeilingApproved`, entity `mission`) with the reason and
+    the amounts at that moment.
+  required: [reason, total_millimes]
+  additionalProperties: false
+  properties:
+    reason:
+      description: Why the manager accepts the excess. Required, kept in the audit log, never shown to the customer or the recipient (R405).
+      $ref: "#/StaffReason"
+    total_millimes:
+      description: >-
+        The cash the driver would hold with this mission, as the manager read it (`held_millimes` + `to_collect_millimes` of `DispatchDriver.cash`).
+        It is the limit of the approval: when the real total is higher by then, the answer is 422 RULE_REFUSED on `cash_approval`, reason
+        `cashApprovalOutdated`, with nothing written.
+      $ref: "common.yaml#/Money"
 Assignment:
   type: object
   description: >-
@@ -138,6 +163,11 @@ Assignment:
         The end of the acceptance delay (R303, G-32, same as `Mission.expires_at`). Null when `via` is `phone` and when the setting is empty.
         Sent once the API implements R303 (not required by the schema until then; absent means no limit).
       oneOf: [{ $ref: "common.yaml#/UtcTimestamp" }, { type: "null" }]
+    cash_approved:
+      description: >-
+        R304, D8. True when the mission was made over the cash ceiling with the `cash_approval` of the request. Sent only then: absent means that no
+        approval was used.
+      type: boolean
 AssignmentEnd:
   type: object
   description: >-
@@ -290,8 +320,8 @@ DispatchDriverReason:
     is more recent than that. Blocking: `offDuty` (not on duty); `notAvailable` (on duty, but neither a request nor a position within
     `driver_presence_seconds`); `positionLost` (R305, only when `device_platform` is `ios`: on duty and no recent position, the app is not open, whether or not requests continue, and given alongside `notAvailable` when the request is stale too, `reasons` being an array); `callOnly` (no device session able to receive an offer: no enrolled phone, or the driver's phone most recently seen did not have
     the live channel `/v1/live` open within `driver_presence_seconds`, LIVE3, provisional; see live.md); `zoneNotCovered`, `insuranceExpired`, `inspectionExpired`
-    (R302; the zone is the pickup délégation for a pickup, the délégation of the recipient for a delivery); `cashCeiling`, `cashNotRemitted` (R304, only for a mission that collects cash: a pickup paid `cashPickup`, a delivery with COD or `cashDelivery`; reported once cash sessions
-    exist). `positionLost` and `callOnly` refuse `via: app` only: `via: phone` is allowed (BO-07, the dispatcher calls the driver). Every other
+    (R302; the zone is the pickup délégation for a pickup, the délégation of the recipient for a delivery); `cashCeiling`, `cashNotRemitted` (R304, only for a mission that collects cash: a pickup paid `cashPickup`, a delivery with COD or `cashDelivery`; `cashCeiling` alone can
+    be lifted for one mission by the logistics manager, `AssignmentCreate.cash_approval`). `positionLost` and `callOnly` refuse `via: app` only: `via: phone` is allowed (BO-07, the dispatcher calls the driver). Every other
     blocking reason refuses both ways. An Android driver with a recent request but no recent position is available, not `positionLost`
     (background positions of Android are tested in T13). A blocking reason on assignment is the same code in the 422 `fields` (callOnly 422
     `callOnly`, and so on).
@@ -354,10 +384,11 @@ DispatchDriver:
         answer.
       oneOf: [{ $ref: "common.yaml#/UtcTimestamp" }, { type: "null" }]
     cash:
-      type: "null"
       description: >-
-        Reserved for the cash position of the driver (ceiling and open session, R304). Always null until cash sessions exist (lane A,
-        January); the shape is then added in a later version.
+        R304. The cash of the driver for the mission of this order, in the segment of the order. Null when the mission collects no cash, and for the
+        role `admin`, which does not read the cash of drivers (DR27); the reasons `cashCeiling` and `cashNotRemitted` are given to every role of the
+        route.
+      oneOf: [{ $ref: "#/DispatchDriverCash" }, { type: "null" }]
     eligible:
       type: boolean
       description: >-
@@ -368,6 +399,23 @@ DispatchDriver:
       description: >-
         Every reason that applies, not only the first (it is an array): a stale iPhone driver carries `positionLost` alongside `notAvailable`.
       items: { $ref: "#/DispatchDriverReason" }
+DispatchDriverCash:
+  type: object
+  description: >-
+    R304, D8. `cashCeiling` applies when `held_millimes` + `to_collect_millimes` is above `ceiling_millimes`.
+  required: [segment, held_millimes, to_collect_millimes, ceiling_millimes]
+  additionalProperties: false
+  properties:
+    segment: { $ref: "cash.yaml#/CashSegment" }
+    held_millimes:
+      description: The cash of the driver not yet counted by the cashier (sessions `open` and `declared`), in this segment.
+      $ref: "common.yaml#/Money"
+    to_collect_millimes:
+      description: What the mission of this order would collect.
+      $ref: "common.yaml#/Money"
+    ceiling_millimes:
+      description: The ceiling of the segment, an admin setting.
+      $ref: "common.yaml#/Money"
 DispatchDriverList:
   type: object
   description: >-

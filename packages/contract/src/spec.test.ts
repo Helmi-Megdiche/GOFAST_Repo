@@ -2073,8 +2073,8 @@ describe("GH-223 P1b dispatch queue, driver suggestions, driver profile, phone a
       ].sort(),
     );
     expect(text(props("DispatchDriver").device_platform)).toContain('"android","ios"');
-    // no distance, no float: the cash is null until cash sessions exist
-    expect(props("DispatchDriver").cash?.type).toBe("null");
+    // no distance, no float
+    expect(text(props("DispatchDriver").cash)).toContain("DispatchDriverCash");
     expect(text(schemas.DispatchDriverList)).toContain("fewest");
     expect(text(schemas.DispatchDriverList)).toContain("`free` before `busy`");
     expect(text(schemas.DispatchDriver)).not.toMatch(/distance_|_km/);
@@ -2127,12 +2127,34 @@ describe("GH-223 P1b dispatch queue, driver suggestions, driver profile, phone a
     expect(rolesOf("unassignMission")).toEqual(["admin", "logistics", "operations"]);
   });
 
+  it("R304 D8: a cash approval needs a reason and the total the manager saw; only logistics sends it, and it lifts the ceiling alone", () => {
+    const approval = schemas.CashApproval!;
+    expect(approval.required).toEqual(["reason", "total_millimes"]);
+    expect(approval.additionalProperties).toBe(false);
+    expect(text(props("CashApproval").reason)).toContain("StaffReason");
+    expect(text(props("CashApproval").total_millimes)).toContain("Money");
+    const field = text(props("AssignmentCreate").cash_approval);
+    expect(field).toContain("CashApproval");
+    expect(field).toContain("Only the role `logistics`");
+    expect(field).toContain("never `cashNotRemitted`");
+    expect(String(find("assignMission").op.description)).toContain("`cashApprovalOutdated`");
+    expect(schemas.Assignment?.required).not.toContain("cash_approved");
+    expect(schemas.DispatchDriverCash?.required).toEqual([
+      "segment",
+      "held_millimes",
+      "to_collect_millimes",
+      "ceiling_millimes",
+    ]);
+    // DR27: an admin does not read the cash of the drivers
+    expect(text(props("DispatchDriver").cash)).toContain("`admin`");
+  });
+
   it("R301 R302 R304 R305: assignMission names every 422 reason on driver_id with the codes of the drivers list", () => {
     const d = String(find("assignMission").op.description);
     for (const reason of ["notADriver", ...BLOCKS_APP, "notAssignable", "alreadyAssigned"])
       expect(d, reason).toContain(`\`${reason}\``);
     expect(d).toContain("never `on_duty` alone");
-    expect(d).toMatch(/cash sessions/);
+    expect(d).toContain("`cash_approval`");
     expect(d).toContain("G-40");
     expect(d).toContain("G-41");
     expect(d).toContain("300 s");
