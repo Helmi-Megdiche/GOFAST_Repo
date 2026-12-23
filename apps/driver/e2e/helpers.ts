@@ -1,11 +1,13 @@
 import { mkdirSync, readFileSync } from "node:fs";
 import path from "node:path";
-import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page } from "@playwright/test";
+import { axe } from "@fastgo/config/e2e/axe";
 import { DRIVER_PIN_LENGTH } from "@fastgo/domain";
 import type { Locale } from "@fastgo/i18n/locales";
 import type frMessages from "../../../packages/i18n/src/messages/fr.json";
 import { SAMI } from "../src/lib/data/fixtures/drivers";
+
+export { axe };
 
 export const SHOTS = path.join(process.cwd(), "test-results", "shots");
 
@@ -56,33 +58,6 @@ export function fill(message: string, params: Record<string, string>): string {
 
 export const noOverflow = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-
-/** WCAG 2.0 to 2.2, A and AA, plus the text that has the very colour of its background. */
-export async function axe(page: Page) {
-  const results = await new AxeBuilder({ page })
-    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
-    .analyze();
-  // #504: axe files a text with the very colour of its background (1:1) under `incomplete`, so nobody would see it.
-  const invisible = results.incomplete
-    .flatMap((rule) => (rule.id === "color-contrast" ? rule.nodes : []))
-    .filter((node) => node.any.some((check) => check.data?.messageKey === "equalRatio"));
-  return [
-    ...results.violations.map((violation) => ({
-      id: violation.id,
-      impact: violation.impact,
-      nodes: violation.nodes.map((node) => node.target.join(" ")).slice(0, 5),
-    })),
-    ...(invisible.length > 0
-      ? [
-          {
-            id: "color-contrast-1-to-1",
-            impact: "serious",
-            nodes: invisible.map((node) => node.target.join(" ")).slice(0, 5),
-          },
-        ]
-      : []),
-  ];
-}
 
 export async function shot(page: Page, name: string) {
   mkdirSync(SHOTS, { recursive: true });
