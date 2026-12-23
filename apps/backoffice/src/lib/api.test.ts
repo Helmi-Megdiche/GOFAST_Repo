@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { createApiClient, signOutStaff } from "./api";
+import { describe, expect, it, vi } from "vitest";
+import { createApiClient, fetchMe, signOutStaff } from "./api";
 
 // GH-25 25b S1: DELETE /v1/sessions. A sign-out that did not happen on the server must not look like one (the session cookie would still work,
 // and the next GET /v1/me would sign the person back in). 401 means there was no session: already signed out.
@@ -52,5 +52,61 @@ describe("signOutStaff: true only when the server session is gone", () => {
         ),
     });
     expect(await signOutStaff(client)).toBe(false);
+  });
+});
+
+// #509 did the same for the website: the time limit covers the whole answer, not only its headers.
+describe("createApiClient: the body is inside the time limit", () => {
+  const headers = { "content-type": "application/json" };
+
+  it("a body that never ends is cut at timeoutMs", async () => {
+    vi.useFakeTimers();
+    try {
+      // As the real fetch: the abort of the request errors the body stream.
+      const client = createApiClient({
+        baseUrl: "http://localhost",
+        timeoutMs: 5_000,
+        fetch: async (request) =>
+          new Response(
+            new ReadableStream({
+              start(controller) {
+                request.signal.addEventListener("abort", () =>
+                  controller.error(new DOMException("aborted", "AbortError")),
+                );
+              },
+            }),
+            { status: 200, headers },
+          ),
+      });
+      let answer: unknown = "waiting";
+      void fetchMe(client).then((value) => (answer = value));
+      await vi.advanceTimersByTimeAsync(4_999);
+      expect(answer).toBe("waiting");
+      await vi.advanceTimersByTimeAsync(1);
+      expect(answer).toEqual({ status: "error" });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("status, status text, headers and a blob body survive", async () => {
+    const bytes = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0, 255]);
+    const client = createApiClient({
+      baseUrl: "http://localhost",
+      fetch: async () =>
+        new Response(bytes, {
+          status: 200,
+          statusText: "Fine",
+          headers: { "content-type": "application/pdf", "x-trace": "tr-1" },
+        }),
+    });
+    const { data, response } = await client.GET("/v1/parcel-labels", {
+      params: { query: { order_id: ["o1"] } },
+      parseAs: "blob",
+    });
+    expect(response.status).toBe(200);
+    expect(response.statusText).toBe("Fine");
+    expect(response.headers.get("x-trace")).toBe("tr-1");
+    expect([...new Uint8Array(await (data as unknown as Blob).arrayBuffer())]).toEqual([...bytes]);
   });
 });
