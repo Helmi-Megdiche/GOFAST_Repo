@@ -150,6 +150,7 @@ async function fakeApi(
         google: false,
         locale: "fr",
         notifications: NOTIFICATIONS,
+        suspended: false,
       });
     if (method === "GET" && path === "/v1/orders") {
       const q = url.searchParams;

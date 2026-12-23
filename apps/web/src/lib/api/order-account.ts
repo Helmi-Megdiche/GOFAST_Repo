@@ -10,7 +10,11 @@ type Client = ReturnType<typeof createApiClient>;
  * GH-125: what the order flow asks about the signed-in account. Nothing is read from the mock tables
  * (RV-28) and nothing is cached: each call asks again, so an account change is seen (RV-18).
  */
-export function createApiOrderAccount(client: Client): OrderAccountPort {
+export function createApiOrderAccount(
+  client: Client,
+  /** For the early notice only: its 401 must not end the session. */
+  quiet: Client = client,
+): OrderAccountPort {
   return {
     kind: "api",
 
@@ -55,6 +59,21 @@ export function createApiOrderAccount(client: Client): OrderAccountPort {
         return response.status === 200 && data ? data.return_balance_millimes : null;
       } catch (error) {
         if (error instanceof NetworkError) return null;
+        throw error;
+      }
+    },
+
+    // BO-10: only an early notice, so a failed read says nothing: the API still refuses the order
+    // with 422 accountSuspended.
+    async suspended() {
+      // A guest has no account that could be suspended: no request.
+      if (!hasSessionCopy()) return false;
+      try {
+        // `quiet`: the page's own reads must still find the copy when the session has ended (GH-143).
+        const { data, response } = await quiet.GET("/v1/me");
+        return response.status === 200 && data?.suspended === true;
+      } catch (error) {
+        if (error instanceof NetworkError) return false;
         throw error;
       }
     },

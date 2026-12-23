@@ -274,6 +274,7 @@ async function fakeApi(page: Page) {
         google: false,
         locale: "fr",
         notifications: NOTIFICATIONS,
+        suspended: false,
       });
     }
     if (path === "/v1/me/company") {

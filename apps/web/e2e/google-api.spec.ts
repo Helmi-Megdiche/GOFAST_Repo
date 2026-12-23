@@ -32,6 +32,7 @@ const me = (over: Partial<Me> = {}): Me => ({
   google: true,
   locale: "fr",
   notifications: { email: true, offers: false, sms: true },
+  suspended: false,
   ...over,
 });
 const refused = (name: string, reason: string, details?: Record<string, number>) => ({

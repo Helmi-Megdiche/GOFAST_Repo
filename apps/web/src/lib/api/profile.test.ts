@@ -40,6 +40,7 @@ function me(over: Record<string, unknown> = {}) {
     google: false,
     locale: "ar",
     notifications: { sms: true, email: false, offers: true },
+    suspended: false,
     ...over,
   };
 }
@@ -336,6 +337,15 @@ describe("api profile adapter, close the account (DELETE /v1/me)", () => {
       json(409, err("STATE_CONFLICT", [{ name: "amount_due", reason: "amountDue" }])),
     );
     expect(await profile.closeAccount(OWNER)).toEqual({ status: "refused", reason: "amountDue" });
+    expect(seen).toHaveLength(1);
+    keptEverything();
+  });
+
+  it("R105: 409 openClaim is the openClaim refusal (not a server error), the session and the draft stay", async () => {
+    const { profile, seen } = closing(() =>
+      json(409, err("STATE_CONFLICT", [{ name: "claims", reason: "openClaim" }])),
+    );
+    expect(await profile.closeAccount(OWNER)).toEqual({ status: "refused", reason: "openClaim" });
     expect(seen).toHaveLength(1);
     keptEverything();
   });

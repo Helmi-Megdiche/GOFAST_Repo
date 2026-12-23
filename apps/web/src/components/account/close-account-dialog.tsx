@@ -11,7 +11,7 @@ import { closeBlockerLink } from "./close-blocker-link";
 
 /**
  * R105, T37: closing an individual's account. The dialog reads what blocks the closing when it
- * opens; with a reason it shows the reason, a link to the orders or the invoices, and no close
+ * opens; with a reason it shows the reason, a link to the screen that lifts it, and no close
  * button. Otherwise it says the identity is erased and the invoices are kept (no retention period:
  * D9). The server decides again at confirm time, so a page that went stale shows the new reason.
  * On the api (GH-160) there is no reason to read at open: DELETE /v1/me answers at confirm time. The
@@ -83,6 +83,7 @@ export function CloseAccountDialog({
   }
 
   if (blocker) {
+    const link = closeBlockerLink(blocker, profilePort().invoicesAvailable);
     return (
       <Dialog
         open={open}
@@ -96,11 +97,8 @@ export function CloseAccountDialog({
       >
         <div className="flex flex-col items-start gap-3">
           <p>{t(`refused.${blocker}`)}</p>
-          <Link
-            href={closeBlockerLink(blocker).href}
-            className="font-semibold text-orange-dark underline"
-          >
-            {t(closeBlockerLink(blocker).label)}
+          <Link href={link.href} className="font-semibold text-orange-dark underline">
+            {t(link.label)}
           </Link>
         </div>
       </Dialog>

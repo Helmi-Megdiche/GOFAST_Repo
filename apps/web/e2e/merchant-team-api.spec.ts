@@ -150,6 +150,7 @@ async function fakeApi(page: Page, opts: { role?: "admin" | "user"; points?: Row
           google: false,
           locale: "fr",
           notifications: NOTIFICATIONS,
+          suspended: false,
         },
       };
     }

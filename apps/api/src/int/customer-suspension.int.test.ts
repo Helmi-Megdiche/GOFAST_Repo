@@ -518,6 +518,54 @@ describe("DR12 the view `suspended` of the customer list", () => {
   });
 });
 
+// BO-10, BOR8: the web app tells the person before they fill in the order form.
+describe("BO-10 BOR8 GET /v1/me says whether the customer is suspended", () => {
+  const me = async (cookie: string) => {
+    const res = await call("GET", "/v1/me", { cookie });
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.body).not.toMatch(/XQZ|suspension_reason|suspended_at/);
+    return res.json().suspended as unknown;
+  };
+
+  it("BO-10 BOR8: a private customer is false, true once suspended, false once reopened; another customer and staff are not affected", async () => {
+    const who = await signedUp();
+    const other = await signedUp();
+    expect(await me(who.cookie)).toBe(false);
+    await ok(suspend(who.id));
+    expect(await me(who.cookie)).toBe(true);
+    expect(await me(other.cookie)).toBe(false);
+    expect(await me(cookies.operations!)).toBe(false);
+    await ok(reopen(who.id));
+    expect(await me(who.cookie)).toBe(false);
+  });
+
+  it("BO-10 BOR8: the admin and the plain user of a suspended company are both true, and false once reopened", async () => {
+    const c = await company();
+    const other = await company();
+    for (const m of [c.admin, c.member]) expect(await me(m.cookie)).toBe(false);
+    await ok(suspend(c.id));
+    for (const m of [c.admin, c.member]) expect(await me(m.cookie)).toBe(true);
+    expect(await me(other.admin.cookie)).toBe(false);
+    await ok(reopen(c.id));
+    for (const m of [c.admin, c.member]) expect(await me(m.cookie)).toBe(false);
+  });
+
+  it("BO-10 BOR8: the sign-in answer carries it too, without the reason", async () => {
+    const who = await signedUp();
+    const signInAgain = async () => {
+      const res = await call("POST", "/v1/sessions", {
+        body: { identifier: who.phone, password: PASSWORD },
+      });
+      expect(res.statusCode, res.body).toBeLessThan(300);
+      expect(res.body).not.toMatch(/XQZ|suspension_reason|suspended_at/);
+      return res.json().suspended as unknown;
+    };
+    expect(await signInAgain()).toBe(false);
+    await ok(suspend(who.id));
+    expect(await signInAgain()).toBe(true);
+  });
+});
+
 describe("R805 a suspended customer cannot order", () => {
   it("R805 BO-10: a signed-in individual is refused on `account`, orders again once reopened; a replay, sign-in and reading still work and never show the reason", async () => {
     const who = await signedUp();

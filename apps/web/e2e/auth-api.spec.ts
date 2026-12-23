@@ -33,6 +33,7 @@ const me = (over: Record<string, unknown> = {}) => ({
   google: false,
   locale: "fr",
   notifications: NOTIFICATIONS,
+  suspended: false,
   ...over,
 });
 const refused = (reason: string, details?: Record<string, number>) => {

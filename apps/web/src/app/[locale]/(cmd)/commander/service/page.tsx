@@ -12,7 +12,7 @@ export default async function Page({ params }: PageParams) {
   await resolveLocale(params);
   const t = await getTranslations("order.service");
   return (
-    <StepFrame step="service">
+    <StepFrame step="service" gated>
       <ServiceStep heading={<StepHeading>{t("title")}</StepHeading>} />
     </StepFrame>
   );

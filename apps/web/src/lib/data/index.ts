@@ -209,7 +209,10 @@ export function orderAccountPort(
   locale: Locale | undefined = pageLocale(),
 ): OrderAccountPort {
   return usesApi("auth", flag)
-    ? createApiOrderAccount(createApiClient({ locale }))
+    ? createApiOrderAccount(
+        createApiClient({ locale }),
+        createApiClient({ locale, clearSessionOn401: false }),
+      )
     : createMockOrderAccount();
 }
 

@@ -25,6 +25,7 @@ const me = (over: Record<string, unknown> = {}) => ({
   google: false,
   locale: "fr",
   notifications: {},
+  suspended: false,
   ...over,
 });
 
@@ -141,6 +142,59 @@ describe("R605 api order account: the return balance", () => {
     seedMockSession("acc-merchant-validated");
     await expect(port.returnBalanceMillimes("acc-merchant-validated")).resolves.toBeNull();
     expect(fetchImpl).not.toHaveBeenCalled();
+  });
+});
+
+describe("BO-10 BOR8 order account: suspended, an early notice only", () => {
+  it("BO-10 reads GET /v1/me every time", async () => {
+    seedMockSession("acc-customer");
+    let suspended = true;
+    const { fetchImpl, port } = setup(() => json(200, me({ suspended })));
+    await expect(port.suspended()).resolves.toBe(true);
+    suspended = false;
+    await expect(port.suspended()).resolves.toBe(false);
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+    const request = fetchImpl.mock.calls[0]![0];
+    expect([request.method, new URL(request.url).pathname]).toEqual(["GET", "/v1/me"]);
+  });
+
+  it("BO-10 a guest (no session copy) sends no request", async () => {
+    const { fetchImpl, port } = setup(() => json(200, me({ suspended: true })));
+    await expect(port.suspended()).resolves.toBe(false);
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it.each([401, 403, 500])("BO-10 %i is not a suspension", async (status) => {
+    seedMockSession("acc-customer");
+    const { port } = setup(() => json(status, { error: { code: "X" } }));
+    await expect(port.suspended()).resolves.toBe(false);
+  });
+
+  it("BO-10 a network cut is not a suspension", async () => {
+    seedMockSession("acc-customer");
+    const { port } = setup(() => {
+      throw new TypeError("fetch failed");
+    });
+    await expect(port.suspended()).resolves.toBe(false);
+  });
+
+  // The page's own read is what ends the session (GH-143): if this one did, it would say "guest".
+  it("BO-10 GH-143: a 401 on the notice keeps the session copy for the page's own read", async () => {
+    vi.stubEnv("API_ORIGIN", "http://web.test");
+    vi.stubEnv("NEXT_PUBLIC_API_DOMAINS", "auth,orders,pricing");
+    vi.stubGlobal("fetch", async () => json(401, { error: { code: "AUTH_REQUIRED" } }));
+    seedMockSession("acc-customer");
+    const port = orderAccountPort("auth,orders,pricing");
+    await expect(port.suspended()).resolves.toBe(false);
+    expect(hasSessionCopy()).toBe(true);
+    await expect(port.phoneState(PHONE)).resolves.toBe("signedOut");
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
+
+  it("BO-10 the mock never says suspended", async () => {
+    seedMockSession("acc-customer");
+    await expect(createMockOrderAccount().suspended()).resolves.toBe(false);
   });
 });
 

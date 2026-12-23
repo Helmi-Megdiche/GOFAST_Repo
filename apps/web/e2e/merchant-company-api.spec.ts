@@ -96,6 +96,7 @@ async function fakeApi(
         google: false,
         locale: "fr",
         notifications: NOTIFICATIONS,
+        suspended: false,
       });
     if (path === "/v1/me/company") return ok(company);
     if (path === "/v1/contracts") {
