@@ -1605,7 +1605,8 @@
         "returnFee": "Return fee, parcel {index}",
         "cancelFee": "Cancellation fee",
         "travelFee": "Travel fee",
-        "other": "Other service"
+        "other": "Other service",
+        "retryFee": "New delivery attempt"
       },
       "totals": {
         "subtotal": "Subtotal",
@@ -3162,7 +3163,8 @@
           "returnFeeNoIndex": "Return fee",
           "cancelFee": "Cancellation fee",
           "travelFee": "Travel fee",
-          "other": "Other service"
+          "other": "Other service",
+          "retryFee": "New delivery attempt"
         },
         "services": {
           "express": "Express",
@@ -4270,7 +4272,11 @@
         "night": "Night",
         "demand": "High demand",
         "confirm_alert_express_minutes": "Alert for an Express order to confirm after",
-        "confirm_alert_standard_minutes": "Alert for a Standard order to confirm after"
+        "confirm_alert_standard_minutes": "Alert for a Standard order to confirm after",
+        "cancel_fee_millimes": "Cancellation fee after the driver has arrived",
+        "retry_fee_millimes": "Fee for a new delivery attempt",
+        "return_fee_millimes": "Return fee to the sender, per parcel",
+        "travel_fee_millimes": "Travel fee, pickup impossible"
       },
       "words": {
         "state_open": "Open",
@@ -4834,7 +4840,8 @@
         "risk": "Risk thresholds",
         "alerts": "Operations alerts",
         "promise": "Delivery promise",
-        "other": "Others"
+        "other": "Others",
+        "fees": "Fees"
       },
       "lastChange": "Changed on <date></date>",
       "initial": "Starting value",
@@ -4934,7 +4941,8 @@
         "keyReused": "This request was already sent with other content. Reload the page.",
         "busy": "The request is still running. Try again in a moment.",
         "unavailable": "The service is not responding. Try again."
-      }
+      },
+      "feesNote": "Orders and quotes already made keep the amounts they announced. The cancellation fee applies to the next cancellations."
     },
     "reports": {
       "orders": {
@@ -5936,7 +5944,8 @@
       "freight": "{service} delivery",
       "returnFee": "Return fee, parcel {index}",
       "cancelFee": "Cancellation fee",
-      "travelFee": "Travel fee"
+      "travelFee": "Travel fee",
+      "retryFee": "New delivery attempt"
     },
     "service": {
       "standard": "Standard",

@@ -116,6 +116,11 @@ export const QUOTE: Quote = {
     { code: "demand", millimes: 830, ceiling_millimes: 1000 },
   ],
   surcharge: null,
+  announced_fees: {
+    retry_fee_millimes: 0,
+    return_fee_millimes: 5_000,
+    travel_fee_millimes: 5_000,
+  },
   quoted_at: "2026-12-10T08:00:00Z",
   expires_at: "2026-12-10T08:15:00Z",
 };

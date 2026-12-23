@@ -271,10 +271,10 @@ test("R204_T01: a whole order, every amount from the API, no pin, one catalog re
   await expect(detail(page).getByText("Majoration", { exact: true })).toBeVisible();
   await expect(detail(page).getByText("zone La Marsa")).toBeVisible();
   await expect(main(page).getByText("Montants d'exemple")).toHaveCount(0);
-  // Retry and return fees are the catalog's.
+  // The retry and return fees of the quote.
   await expect(main(page).getByText("5,300")).toBeVisible();
   await expect(main(page).getByText("Gratuit")).toBeVisible();
-  // T43 R505: the travel fee of a pickup the customer makes impossible, from the catalog.
+  // T43 R505: the travel fee of a pickup the customer makes impossible, from the quote.
   const attempts = main(page).getByRole("region", {
     name: "Si la collecte ou la livraison échoue",
   });
@@ -304,18 +304,76 @@ test("R204_T01: a whole order, every amount from the API, no pin, one catalog re
   expect(api.state.unexpected).toEqual([]);
 });
 
-test("T43 R505 W15: a travel fee the catalog does not name shows the placeholder, never a guess", async ({
+const OTHER_FEES = {
+  retry_fee_millimes: 1_500,
+  return_fee_millimes: 6_400,
+  travel_fee_millimes: 7_200,
+};
+const attemptsOf = (page: Page) =>
+  main(page).getByRole("region", { name: "Si la collecte ou la livraison échoue" });
+const freightBox = (page: Page) => main(page).locator("#order-freight");
+
+test("R504 R505 T43 W15: the fees shown are the quote's, even when the catalog says others", async ({
   page,
 }) => {
   const api = await fakeApi(page);
-  api.state.catalog.extras = api.state.catalog.extras.filter((e) => e.code !== "failedPickup");
+  // The catalog keeps 0, 5,300 and 5,200; the quote announces others.
+  api.state.quote = { fees: OTHER_FEES };
   await start(page);
   await toReview(page);
-  const attempts = main(page).getByRole("region", {
-    name: "Si la collecte ou la livraison échoue",
+  const attempts = attemptsOf(page);
+  await expect(attempts).toContainText("1,500");
+  await expect(attempts).toContainText("6,400");
+  await expect(attempts).toContainText("7,200");
+  await expect(attempts).not.toContainText("5,300");
+  await expect(attempts).not.toContainText("5,200");
+  await expect(attempts).not.toContainText("Gratuit");
+  // R607: the freight box names the quote's return fee.
+  await radio(page, /à la livraison/).click();
+  await expect(freightBox(page)).toHaveAccessibleName(/6,400/);
+});
+
+test("R504 R505 W15: a new quote with the same total and other fees needs a new acceptance", async ({
+  page,
+}) => {
+  const api = await fakeApi(page);
+  api.plan("POST /v1/orders", refused(410, "QUOTE_EXPIRED"));
+  await review(page);
+  await radio(page, /à la livraison/).click();
+  await freightBox(page).check();
+  api.state.quote = { id: "99999999-9999-4999-8999-999999999999", fees: OTHER_FEES };
+  await validate(page).click();
+  await expect(attemptsOf(page)).toContainText("6,400");
+  await expect(freightBox(page)).not.toBeChecked();
+  await expect(validate(page)).toHaveAttribute("aria-disabled", "true");
+  await freightBox(page).check();
+  await validate(page).click({ force: true });
+  expect(orders(api)).toHaveLength(1);
+  await page.getByRole("button", { name: "Accepter le nouveau prix" }).click();
+  await validate(page).click();
+  await expect(page).toHaveURL(/\/commander\/confirmation/);
+  expect(orders(api)[1]!.body).toMatchObject({
+    quote_id: "99999999-9999-4999-8999-999999999999",
+    accepted_total_millimes: 12_750,
   });
-  await expect(attempts.getByText("[TARIF]")).toBeVisible();
-  await expect(attempts).toContainText("5,300");
+});
+
+test("R504 R505: a saved draft whose quote has no announced fees asks a new quote", async ({
+  page,
+}) => {
+  const api = await fakeApi(page);
+  await review(page);
+  const asked = quotes(api).length;
+  await page.evaluate(() => {
+    const draft = JSON.parse(localStorage.getItem("fg.order.draft.v1")!);
+    delete draft.quote.api.announcedFees;
+    localStorage.setItem("fg.order.draft.v1", JSON.stringify(draft));
+  });
+  api.state.quote = { fees: OTHER_FEES };
+  await page.reload();
+  // The stored quote is no price any more: W14 asks again.
+  await expect(page).toHaveURL(/\/commander\/service/);
+  await expect.poll(() => quotes(api).length).toBeGreaterThan(asked);
 });
 
 test("W14: going back and forth asks no new quote", async ({ page }) => {

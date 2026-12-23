@@ -11,7 +11,7 @@ import {
   STEPS,
   withNewQuote,
 } from "./steps";
-import { readyDraft } from "./test-draft";
+import { apiReadyDraft, readyDraft } from "./test-draft";
 
 const T0 = Date.parse("2026-11-04T08:30:00Z"); // 09:30 in Tunis
 
@@ -107,6 +107,19 @@ describe("W15 guard and the quote (R205)", () => {
     const changed = { ...first, quote: { ...first.quote!, totalMillimes: 99_000 } };
     const second = withNewQuote(changed, exampleMakeQuote(priceInputOf(draft)!, T0 + 30 * 60_000));
     expect(second.previousTotalMillimes).toBe(11_305);
+  });
+});
+
+describe("R504 R505 a new quote with the same total and other fees", () => {
+  it("needs a new acceptance, and the freight box again", () => {
+    const draft = { ...apiReadyDraft(T0), freightPayerAccepted: true };
+    const api = draft.quote!.api!;
+    const fees = { ...api.announcedFees!, returnFeeMillimes: 9_000 };
+    const quote = { ...draft.quote!, id: "other", api: { ...api, announcedFees: fees } };
+    const next = withNewQuote(draft, quote);
+    expect(next.quote!.totalMillimes).toBe(draft.quote!.totalMillimes);
+    expect(next.acceptedQuoteId).not.toBe(next.quote!.id);
+    expect(next.freightPayerAccepted).toBe(false);
   });
 });
 

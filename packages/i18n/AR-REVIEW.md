@@ -167,6 +167,7 @@ native-speaker review before release (CLAUDE.md).
 | `apiPdf.label.title` | الملصقات | Étiquettes | [ ] |
 | `apiPdf.lines.cancelFee` | رسوم الإلغاء | Frais d'annulation | [ ] |
 | `apiPdf.lines.freight` | توصيل {service} | Livraison {service} | [ ] |
+| `apiPdf.lines.retryFee` | محاولة توصيل جديدة | Nouvelle tentative de livraison | [ ] |
 | `apiPdf.lines.returnFee` | رسوم الإرجاع، الطرد {index} | Frais de retour, colis {index} | [ ] |
 | `apiPdf.lines.travelFee` | رسوم التنقل | Frais de déplacement | [ ] |
 | `apiPdf.method.cash` | نقدًا | Espèces | [ ] |
@@ -522,6 +523,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.roles.individual` | حريف فرد | Particulier | [ ] |
 | `backoffice.audit.roles.merchant` | تاجر | Commerçant | [ ] |
 | `backoffice.audit.settings.auto_confirm_max_millimes` | أقصى مبلغ يُؤكَّد تلقائيًا | Montant maximal confirmé sans vérification | [ ] |
+| `backoffice.audit.settings.cancel_fee_millimes` | رسوم الإلغاء بعد وصول السائق | Frais d'annulation après l'arrivée du livreur | [ ] |
 | `backoffice.audit.settings.cash_ceiling_b2b_millimes` | سقف النقد للتجار | Plafond de caisse commerçants | [ ] |
 | `backoffice.audit.settings.cash_ceiling_b2c_millimes` | سقف النقد للأفراد | Plafond de caisse particuliers | [ ] |
 | `backoffice.audit.settings.cash_handover_cutoff_hour` | الساعة القصوى لتسليم النقد | Heure limite de remise des espèces | [ ] |
@@ -548,6 +550,9 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.settings.rain` | المطر | Pluie | [ ] |
 | `backoffice.audit.settings.rain_ceiling_millimes` | سقف زيادة المطر | Plafond de la majoration de pluie | [ ] |
 | `backoffice.audit.settings.rain_surcharge_millimes` | زيادة المطر | Majoration de pluie | [ ] |
+| `backoffice.audit.settings.retry_fee_millimes` | رسوم محاولة توصيل جديدة | Frais d'un nouvel essai de livraison | [ ] |
+| `backoffice.audit.settings.return_fee_millimes` | رسوم الإرجاع إلى المرسل، لكل طرد | Frais de retour à l'expéditeur, par colis | [ ] |
+| `backoffice.audit.settings.travel_fee_millimes` | رسوم التنقل، تعذّر الاستلام | Frais de déplacement, collecte impossible | [ ] |
 | `backoffice.audit.subtitle` | غير قابل للتعديل | Non modifiable | [ ] |
 | `backoffice.audit.system` | النظام | Système | [ ] |
 | `backoffice.audit.title` | سجل التدقيق | Journal d'audit | [ ] |
@@ -1639,6 +1644,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.invoices.detail.lines.cancelFee` | رسوم الإلغاء | Frais d'annulation | [ ] |
 | `backoffice.invoices.detail.lines.freight` | توصيل {service} | Livraison {service} | [ ] |
 | `backoffice.invoices.detail.lines.other` | خدمة أخرى | Autre prestation | [ ] |
+| `backoffice.invoices.detail.lines.retryFee` | محاولة توصيل جديدة | Nouvelle tentative de livraison | [ ] |
 | `backoffice.invoices.detail.lines.returnFee` | رسوم الإرجاع، الطرد {index} | Frais de retour, colis {index} | [ ] |
 | `backoffice.invoices.detail.lines.returnFeeNoIndex` | رسوم الإرجاع | Frais de retour | [ ] |
 | `backoffice.invoices.detail.lines.travelFee` | رسوم التنقل | Frais de déplacement | [ ] |
@@ -2661,8 +2667,10 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.settings.errors.sameActor` | أنت من قدّم هذا الطلب: يجب أن يوافق عليه شخص آخر. | Vous avez fait cette demande : une autre personne doit la valider. | [ ] |
 | `backoffice.settings.errors.unavailable` | الخدمة لا تستجيب. أعد المحاولة. | Le service ne répond pas. Réessayez. | [ ] |
 | `backoffice.settings.errors.unchanged` | هذه هي القيمة السارية بالفعل. | C'est déjà la valeur en vigueur. | [ ] |
+| `backoffice.settings.feesNote` | تحتفظ الطلبات وعروض الأسعار السابقة بالمبالغ المعلنة. تُطبَّق رسوم الإلغاء على عمليات الإلغاء القادمة. | Les commandes et les devis déjà faits gardent les montants annoncés. Les frais d'annulation s'appliquent aux prochaines annulations. | [ ] |
 | `backoffice.settings.groups.alerts` | تنبيهات الاستغلال | Alertes d'exploitation | [ ] |
 | `backoffice.settings.groups.cash` | الصندوق | Caisse | [ ] |
+| `backoffice.settings.groups.fees` | الرسوم | Frais | [ ] |
 | `backoffice.settings.groups.other` | أخرى | Autres | [ ] |
 | `backoffice.settings.groups.promise` | وعد التسليم | Promesse de livraison | [ ] |
 | `backoffice.settings.groups.risk` | عتبات المخاطر | Seuils de risque | [ ] |
@@ -4005,6 +4013,7 @@ native-speaker review before release (CLAUDE.md).
 | `invoices.detail.lines.freight` | توصيل {service} | Livraison {service} | [ ] |
 | `invoices.detail.lines.freightParcel` | توصيل {service}، الطرد {index} | Livraison {service}, colis {index} | [ ] |
 | `invoices.detail.lines.other` | خدمة أخرى | Autre prestation | [ ] |
+| `invoices.detail.lines.retryFee` | محاولة توصيل جديدة | Nouvelle tentative de livraison | [ ] |
 | `invoices.detail.lines.returnFee` | رسوم الإرجاع، الطرد {index} | Frais de retour, colis {index} | [ ] |
 | `invoices.detail.lines.service` | الخدمة | Prestation | [ ] |
 | `invoices.detail.lines.travelFee` | رسوم التنقل | Frais de déplacement | [ ] |

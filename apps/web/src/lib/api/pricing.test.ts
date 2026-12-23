@@ -80,6 +80,11 @@ const quote: Quote = {
   arrival_pinned: false,
   surcharges: [],
   surcharge: null,
+  announced_fees: {
+    retry_fee_millimes: 0,
+    return_fee_millimes: 6_000,
+    travel_fee_millimes: 7_000,
+  },
   quoted_at: "2026-11-05T09:00:00.000Z",
   expires_at: "2026-11-05T09:15:00.000Z",
 };
@@ -320,6 +325,12 @@ describe("api pricing: quote", () => {
       pickupStartAt: "2026-11-05T21:00:00.000Z",
       unpricedLines: ["vat", "stamp"],
       taxBasis: null,
+      // R504, R505: the fees this quote announces, not the catalog's.
+      announcedFees: {
+        retryFeeMillimes: 0,
+        returnFeeMillimes: 6_000,
+        travelFeeMillimes: 7_000,
+      },
     });
     expect(answer.quote.surcharges).toEqual([]);
   });
