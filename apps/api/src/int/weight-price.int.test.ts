@@ -6,6 +6,7 @@ import { parse } from "yaml";
 import { sql } from "drizzle-orm";
 import { formatMillimes } from "@fastgo/i18n/format";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { runStaffAlerts } from "../alerts/staff-alerts.ts";
 import { Db } from "../db/index.ts";
 import { runWeightSms } from "../dispatch/weight-sms.ts";
 import { MemoryFileStore } from "../files/file-store.ts";
@@ -899,5 +900,89 @@ describe("R208 RA9 the SMS", () => {
     expect(sent).toHaveLength(2);
     expect(sent.filter((t) => t.includes(formatMillimes(HEAVY, "fr")))).toHaveLength(1);
     expect(sent.filter((t) => t.includes("avant la facture"))).toHaveLength(1);
+  });
+});
+
+describe("R208 BO-01 the alert of a price that holds a delivery", () => {
+  const HOUR = 3_600_000;
+  const pass = (at: number = env.clock.now) => runStaffAlerts(workerDb, () => new Date(at));
+  /** The `weightPriceWaiting` alerts of an order, oldest first: the question, why, and when the server closed it. */
+  const alerts = async (order: string) =>
+    (
+      await rows(
+        `select rule, recipient_role as role, dedupe_key as key, handled_at, handled_by from gestion.staff_alerts
+          where kind = 'weightPriceWaiting' and entity = 'order' and entity_id = $1 order by created_at, id`,
+        [order],
+      )
+    ).map((a: any) => ({ ...a, handled_at: a.handled_at === null ? null : +a.handled_at }));
+  const questions = async (order: string) =>
+    (
+      await rows("select id from core.order_weight_prices where order_id = $1 order by seq", [order])
+    ).map((r: any) => r.id as string);
+  const alert = (question: string, why: "refused" | "silent", closed: number | null = null) => ({
+    rule: "R208",
+    role: "agent",
+    key: `R208:${question}:${why}`,
+    handled_at: closed,
+    handled_by: null,
+  });
+
+  it("R208 BO-01: a refused price alerts the agents once; a corrected lower weight closes it; a new refusal alerts again", async () => {
+    const { order, parcels, merchant } = await merchantOrder();
+    ok(await weigh(parcels[0]!, 5000));
+    await pass();
+    expect(await alerts(order)).toEqual([]);
+    ok(await answer(merchant, order, "refuse", HEAVY));
+    await pass();
+    await pass(env.clock.now + 48 * HOUR);
+    const [first] = await questions(order);
+    expect(await alerts(order)).toEqual([alert(first!, "refused")]);
+    ok(await weigh(parcels[0]!, 900));
+    env.clock.now += HOUR;
+    await pass();
+    const closed = env.clock.now;
+    expect(await alerts(order)).toEqual([alert(first!, "refused", closed)]);
+    ok(await weigh(parcels[0]!, 5000));
+    ok(await answer(merchant, order, "refuse", HEAVY));
+    env.clock.now += HOUR;
+    await pass();
+    const second = (await questions(order)).at(-1)!;
+    expect(await alerts(order)).toEqual([
+      alert(first!, "refused", closed),
+      alert(second, "refused"),
+    ]);
+  });
+
+  it("R208 BO-01: an unanswered price alerts only after 24 hours, once; an acceptance closes it", async () => {
+    const { order, parcels, merchant } = await merchantOrder();
+    ok(await weigh(parcels[0]!, 5000));
+    const asked = env.clock.now;
+    await pass(asked + 24 * HOUR - 60_000);
+    expect(await alerts(order)).toEqual([]);
+    await pass(asked + 24 * HOUR);
+    await pass(asked + 25 * HOUR);
+    const [question] = await questions(order);
+    expect(await alerts(order)).toEqual([alert(question!, "silent")]);
+    ok(await answer(merchant, order, "accept", HEAVY));
+    await pass(asked + 26 * HOUR);
+    expect(await alerts(order)).toEqual([alert(question!, "silent", asked + 26 * HOUR)]);
+  });
+
+  it("R208 BO-01: a late refusal closes the silence and alerts as a refusal; the order over closes it", async () => {
+    const { order, parcels, merchant } = await merchantOrder();
+    ok(await weigh(parcels[0]!, 5000));
+    const asked = env.clock.now;
+    await pass(asked + 24 * HOUR);
+    ok(await answer(merchant, order, "refuse", HEAVY));
+    await pass(asked + 25 * HOUR);
+    const [question] = await questions(order);
+    const silent = alert(question!, "silent", asked + 25 * HOUR);
+    expect(await alerts(order)).toEqual([silent, alert(question!, "refused")]);
+    await setStatus(order, parcels, "returned", "returned");
+    await pass(asked + 26 * HOUR);
+    expect(await alerts(order)).toEqual([
+      silent,
+      alert(question!, "refused", asked + 26 * HOUR),
+    ]);
   });
 });

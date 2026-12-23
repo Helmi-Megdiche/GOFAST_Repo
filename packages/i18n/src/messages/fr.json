@@ -2202,7 +2202,8 @@
           "confirmationWaiting": "Commande <n></n> : en attente de confirmation depuis trop longtemps",
           "attemptsExhausted": "Commande <n></n> : dernier essai de livraison échoué, retour à décider",
           "agentValidationRequested": "Commande <n></n> : le livreur attend votre validation",
-          "proofMissing": "Commande <n></n> : livreur arrivé depuis longtemps, toujours sans preuve de remise"
+          "proofMissing": "Commande <n></n> : livreur arrivé depuis longtemps, toujours sans preuve de remise",
+          "weightPriceWaiting": "Commande <n></n> : le commerçant n'a pas accepté le prix après pesée, la livraison attend"
         },
         "dismissFor": "Fermer l'alerte : {text}",
         "openOrderFor": "Voir la commande : {text}",
@@ -6007,7 +6008,8 @@
         "ttnDuplicate": "Doublon TTN introuvable",
         "confirmationWaiting": "Confirmation en attente",
         "attemptsExhausted": "Dernier essai échoué",
-        "agentValidationRequested": "Validation demandée"
+        "agentValidationRequested": "Validation demandée",
+        "weightPriceWaiting": "Prix après pesée"
       }
     }
   },

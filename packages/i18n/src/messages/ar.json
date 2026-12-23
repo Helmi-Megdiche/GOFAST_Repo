@@ -2202,7 +2202,8 @@
           "confirmationWaiting": "الطلب <n></n>: في انتظار التأكيد منذ وقت طويل",
           "attemptsExhausted": "الطلب <n></n>: فشلت آخر محاولة تسليم، يجب اتخاذ قرار الإرجاع",
           "agentValidationRequested": "الطلب <n></n>: السائق ينتظر تأكيدك",
-          "proofMissing": "الطلب <n></n>: وصل السائق منذ وقت طويل ولا يوجد إثبات تسليم إلى الآن"
+          "proofMissing": "الطلب <n></n>: وصل السائق منذ وقت طويل ولا يوجد إثبات تسليم إلى الآن",
+          "weightPriceWaiting": "الطلب <n></n>: لم يقبل التاجر السعر بعد الوزن، والتسليم في الانتظار"
         },
         "dismissFor": "إغلاق التنبيه: {text}",
         "openOrderFor": "عرض الطلب: {text}",
@@ -6007,7 +6008,8 @@
         "ttnDuplicate": "وثيقة مكررة لا تجدها TTN",
         "confirmationWaiting": "في انتظار التأكيد",
         "attemptsExhausted": "فشل آخر محاولة",
-        "agentValidationRequested": "طلب تأكيد"
+        "agentValidationRequested": "طلب تأكيد",
+        "weightPriceWaiting": "السعر بعد الوزن"
       }
     }
   },

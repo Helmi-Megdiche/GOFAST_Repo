@@ -2833,6 +2833,7 @@ describe("GH-230 P1c: mission events, photos and the parcel queue", () => {
     expect(required("MissionParcel")).toEqual([
       "parcel_id",
       "barcode",
+      "outcome",
       "offline_check",
       "agent_validation",
     ]);
@@ -3902,7 +3903,7 @@ describe("LIVE2: the events of the back office on /v1/live (BO-05, BO-06, R303, 
   });
 
   it("T42 T45 every alert kind with the rule and the role the migrations write is accepted, and no other role (admin reads no alerts)", () => {
-    // From apps/api/migrations (cash_alert, driver_proof_alert, order_alert, 0050 driverAlertsRepeated, 0093 confirmationWaiting, 0109 agentValidationRequested). The API checks the same list.
+    // From apps/api/migrations (cash_alert, driver_proof_alert, order_alert, 0050 driverAlertsRepeated, 0093 confirmationWaiting, 0109 agentValidationRequested, 0129 weightPriceWaiting). The API checks the same list.
     const pairs: [string, string, string][] = [
       ["missionRefusals", "R303", "logistics"],
       ["ceilingWarn", "R701", "logistics"],
@@ -3925,6 +3926,7 @@ describe("LIVE2: the events of the back office on /v1/live (BO-05, BO-06, R303, 
       ["confirmationWaiting", "R210", "agent"],
       ["attemptsExhausted", "R501", "agent"],
       ["agentValidationRequested", "R401", "agent"],
+      ["weightPriceWaiting", "R208", "agent"],
     ];
     expect(pairs.map((p) => p[0]).sort()).toEqual(
       [...(schemas.StaffAlertKind?.enum as string[])].sort(),

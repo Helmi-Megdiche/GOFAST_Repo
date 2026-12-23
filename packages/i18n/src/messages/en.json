@@ -2202,7 +2202,8 @@
           "confirmationWaiting": "Order <n></n>: waiting too long for confirmation",
           "attemptsExhausted": "Order <n></n>: last delivery attempt failed, return to be decided",
           "agentValidationRequested": "Order <n></n>: the driver is waiting for your validation",
-          "proofMissing": "Order <n></n>: the driver arrived long ago and there is still no proof of delivery"
+          "proofMissing": "Order <n></n>: the driver arrived long ago and there is still no proof of delivery",
+          "weightPriceWaiting": "Order <n></n>: the merchant has not accepted the price after weighing, the delivery is waiting"
         },
         "dismissFor": "Dismiss the alert: {text}",
         "openOrderFor": "Open the order: {text}",
@@ -6007,7 +6008,8 @@
         "ttnDuplicate": "TTN duplicate not found",
         "confirmationWaiting": "Waiting for confirmation",
         "attemptsExhausted": "Last attempt failed",
-        "agentValidationRequested": "Validation requested"
+        "agentValidationRequested": "Validation requested",
+        "weightPriceWaiting": "Price after weighing"
       }
     }
   },
