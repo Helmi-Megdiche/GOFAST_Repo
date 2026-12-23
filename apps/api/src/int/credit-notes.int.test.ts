@@ -606,7 +606,10 @@ describe("R602: an issued credit note never changes", () => {
     // 0069: a refund references the credit notes, so a lone TRUNCATE is refused by the foreign key (0A000); with the refunds in the list the guard answers
     // (and with entry_keys, 0098, which references the refunds)
     expect(
-      await fails("truncate gestion.credit_notes, gestion.refunds, gestion.entry_keys", []),
+      await fails(
+        "truncate gestion.credit_notes, gestion.refunds, gestion.entry_keys, gestion.ttn_submissions",
+        [],
+      ),
     ).toBe("23001");
     // a step cannot be skipped, an approved one cannot change its amount
     const p = (await propose(inv, 100)).json().id as string;
