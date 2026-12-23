@@ -2526,6 +2526,7 @@
           "applied": "Code <code></code> applied.",
           "remove": "Remove code",
           "pending": "This code is not counted in the price: press “Apply”.",
+          "unapplied": "Apply the code or erase it before creating the order.",
           "invalid": "This promo code is not valid for this order.",
           "limited": "The code cannot be checked right now: too many attempts. Try again in a few minutes.",
           "failed": "The code could not be checked. Try again.",
@@ -5517,7 +5518,7 @@
             "amount": "Enter an amount above zero.",
             "past": "This date is in the past.",
             "beforeStart": "The last day cannot be before the first.",
-            "count": "Enter a whole number from 1 to 1000000.",
+            "count": "Enter a whole number from 1 to {max}.",
             "aboveTotal": "No more than the total uses."
           }
         },

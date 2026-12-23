@@ -943,10 +943,32 @@ test("CMD-10 a refused or limited code is said on the field and the price withou
   await apply(page).click();
   await expect(codeField(page)).toHaveAccessibleDescription(/n'est pas valable/);
   expect(codes(api)).toHaveLength(3);
+  await codeField(page).fill("");
   await terms(page).check();
   await create(page).click();
   await expect(page).toHaveURL(new RegExp(`/commandes/${ID_B}$`));
   expect(calls(api, "POST", "/v1/orders")[0]!.body).toMatchObject({ quote_id: QUOTE_ID });
+});
+
+test("CMD-10 a code typed but not applied blocks the creation: nothing is sent", async ({
+  page,
+}) => {
+  const { api } = await promoSetup(page);
+  await page.goto("/fr/commandes/nouvelle");
+  await readyToCreate(page);
+  await codeField(page).fill("BIENVENUE");
+  await create(page).click();
+  await expect(codeField(page)).toHaveAccessibleDescription(
+    "Appliquez le code ou effacez-le avant de créer la commande.",
+  );
+  await expect(codeField(page)).toHaveAttribute("aria-invalid", "true");
+  await expect(codeField(page)).toBeFocused();
+  expect(calls(api, "POST", "/v1/orders")).toHaveLength(0);
+  await apply(page).click();
+  await expect(aside(page).getByText("6,930 TND")).toBeVisible();
+  await create(page).click();
+  await expect(page).toHaveURL(new RegExp(`/commandes/${ID_B}$`));
+  expect(calls(api, "POST", "/v1/orders")[0]!.body).toMatchObject({ quote_id: WITH_CODE.id });
 });
 
 test("CMD-10 a code that stops being valid leaves the next price; removing it asks again", async ({

@@ -152,7 +152,7 @@ function PromoTable({
                     </span>
                   </Td>
                   <Td label={c("discount")}>
-                    <span className="flex flex-col">
+                    <span className="flex flex-col items-start group-data-stacked/table:@max-[600px]:items-end">
                       <Discount code={code} />
                       <span className="text-2xs text-muted">
                         <Period code={code} />
@@ -160,7 +160,7 @@ function PromoTable({
                     </span>
                   </Td>
                   <Td label={c("uses")}>
-                    <span className="flex flex-col">
+                    <span className="flex flex-col items-start group-data-stacked/table:@max-[600px]:items-end">
                       <Uses code={code} />
                       <span className="text-2xs text-muted">
                         {t.rich("perCustomer", {

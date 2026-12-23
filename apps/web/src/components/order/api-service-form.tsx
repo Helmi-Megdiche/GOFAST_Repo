@@ -64,6 +64,14 @@ export function ApiServiceForm({
   } | null>(null);
   const [applying, setApplying] = useState(false);
   const applyingRef = useRef(false);
+  // Counts the times the step was left: what waits for an answer then goes no further.
+  const leftRef = useRef(0);
+  useEffect(
+    () => () => {
+      leftRef.current += 1;
+    },
+    [],
+  );
   const [announcement, setAnnouncement] = useState("");
   // Pickup and delivery slots have no API source yet: the API checks them (422 slotInvalid).
   const slots = useMemo(() => exampleAvailableSlots(now()), []);
@@ -203,20 +211,23 @@ export function ApiServiceForm({
     }
     applyingRef.current = true;
     setApplying(true);
-    const answer = await quoteDesk.ask({ ...ask, promoCode: wanted });
+    const visit = leftRef.current;
+    const request = { ...ask, promoCode: wanted };
+    let answer = await quoteDesk.ask(request);
+    // The desk dropped it (the price expired, another account): asked once more, else it is said.
+    if (!answer && leftRef.current === visit) answer = await quoteDesk.ask(request);
     applyingRef.current = false;
     setApplying(false);
     if (answer?.status !== "ok") {
-      if (answer)
-        setPromoError({
-          kind:
-            answer.status === "promoRefused"
-              ? "invalid"
-              : answer.status === "promoLimited"
-                ? "limited"
-                : "failed",
-          blocked,
-        });
+      setPromoError({
+        kind:
+          answer?.status === "promoRefused"
+            ? "invalid"
+            : answer?.status === "promoLimited"
+              ? "limited"
+              : "failed",
+        blocked,
+      });
       // An offer still being priced without the code was dropped by this newer ask: ask it again.
       setRound((n) => n + 1);
       return false;
@@ -248,9 +259,15 @@ export function ApiServiceForm({
   async function onContinue() {
     if (applyingRef.current) return;
     // CMD-10: a typed code is never dropped silently: it is applied first.
-    if (!draft.promoCode && typed.trim() !== "" && !(await apply(true))) {
-      setFocusTarget({ selector: 'input[name="promo-code"]' });
-      return;
+    if (!draft.promoCode && typed.trim() !== "") {
+      const visit = leftRef.current;
+      const applied = await apply(true);
+      // The customer went back while the code was on its way: the step they are on stays.
+      if (leftRef.current !== visit) return;
+      if (!applied) {
+        setFocusTarget({ selector: 'input[name="promo-code"]' });
+        return;
+      }
     }
     const code = draft.service.code;
     if (!code || !quoteOf(code) || !quoteMatches(draft)) {
@@ -265,6 +282,12 @@ export function ApiServiceForm({
       return;
     }
     goTo("review");
+  }
+
+  /** A way out the customer takes: the route has not changed yet, the step is left already. */
+  function leave(target: Parameters<typeof goTo>[0]) {
+    leftRef.current += 1;
+    goTo(target);
   }
 
   function description(service: ServiceCode) {
@@ -369,7 +392,7 @@ export function ApiServiceForm({
         <Alert tone="warning">
           <div className="flex flex-col items-start gap-2">
             <span>{t("parcelsRefused")}</span>
-            <Button variant="secondary" size="sm" onClick={() => goTo("parcel")}>
+            <Button variant="secondary" size="sm" onClick={() => leave("parcel")}>
               {t("changeParcels")}
             </Button>
           </div>
@@ -398,7 +421,7 @@ export function ApiServiceForm({
         <Button
           variant="ghost"
           className="border-transparent text-orange-dark"
-          onClick={() => goTo("parcel")}
+          onClick={() => leave("parcel")}
         >
           {c("back")}
         </Button>

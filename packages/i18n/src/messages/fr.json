@@ -2526,6 +2526,7 @@
           "applied": "Code <code></code> appliqué.",
           "remove": "Retirer le code",
           "pending": "Ce code n'est pas compté dans le prix : appuyez sur « Appliquer ».",
+          "unapplied": "Appliquez le code ou effacez-le avant de créer la commande.",
           "invalid": "Ce code promo n'est pas valable pour cette commande.",
           "limited": "Le code ne peut pas être vérifié pour le moment : trop d'essais. Réessayez dans quelques minutes.",
           "failed": "Le code n'a pas pu être vérifié. Réessayez.",
@@ -5517,7 +5518,7 @@
             "amount": "Saisissez un montant supérieur à zéro.",
             "past": "Cette date est passée.",
             "beforeStart": "Le dernier jour ne peut pas précéder le premier.",
-            "count": "Saisissez un nombre entier de 1 à 1000000.",
+            "count": "Saisissez un nombre entier de 1 à {max}.",
             "aboveTotal": "Pas plus que le total des utilisations."
           }
         },

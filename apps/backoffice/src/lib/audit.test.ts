@@ -238,3 +238,9 @@ describe("DR13 the details of a customer change", () => {
     expect(ENTITY_KEYS.company).toBe("company");
   });
 });
+
+it("CMD-10 the days of a promo code are calendar dates", () => {
+  expect(valueOf("starts_on", "2026-12-24")).toEqual({ kind: "date", on: "2026-12-24" });
+  expect(valueOf("ends_on", "2027-01-31")).toEqual({ kind: "date", on: "2027-01-31" });
+  expect(valueOf("code", "2026-12-24")).toEqual({ kind: "text", text: "2026-12-24" });
+});

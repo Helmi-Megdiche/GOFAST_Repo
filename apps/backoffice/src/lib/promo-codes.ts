@@ -54,7 +54,7 @@ export type PromoProblem =
 export type PromoErrors = Partial<Record<PromoField, PromoProblem>>;
 
 /** The technical bound of the contract on the uses. */
-const MAX_USES = 1_000_000;
+export const MAX_USES = 1_000_000;
 
 const wholeNumber = (input: string, max: number): number | null => {
   const text = toLatinDigits(input).trim();

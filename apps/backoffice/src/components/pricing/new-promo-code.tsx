@@ -8,6 +8,7 @@ import { todayTunis } from "@/lib/dates";
 import {
   createPromoCode,
   emptyPromoForm,
+  MAX_USES,
   maxCost,
   parsePromoForm,
   promoFieldOf,
@@ -67,7 +68,11 @@ export function NewPromoCode({
   };
   const error = (field: PromoField) => {
     const problem = errors[field];
-    if (problem) return problems(problem);
+    // Only "count" has a parameter. Latin digits in Arabic, as in the list.
+    if (problem)
+      return problems(problem, {
+        max: new Intl.NumberFormat(locale === "ar" ? "en" : locale).format(MAX_USES),
+      });
     return refused && promoFieldOf(refused) === field ? refusals(refused) : undefined;
   };
 

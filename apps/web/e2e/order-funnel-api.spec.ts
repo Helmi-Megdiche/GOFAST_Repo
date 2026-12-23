@@ -1015,6 +1015,81 @@ test("CMD-10 W14 to W15: Continue applies a typed code first, and every re-quote
   expect(quotes(api).slice(sofar).map(codeSent)).toEqual([CODE, CODE]);
 });
 
+/** Holds the next quote request with a code until `release`, then lets the fake answer it. */
+async function holdCodeQuote(page: Page) {
+  let release = () => {};
+  let arrived = () => {};
+  const released = new Promise<void>((resolve) => (release = resolve));
+  const held = new Promise<void>((resolve) => (arrived = resolve));
+  let first = true;
+  await page.route("**/v1/quotes", async (route) => {
+    if (first && (route.request().postDataJSON() as Row).promo_code) {
+      first = false;
+      arrived();
+      await released;
+    }
+    await route.fallback();
+  });
+  return { held, release };
+}
+
+test("CMD-10 W14: Retour while Continue applies a code: the late price moves nothing", async ({
+  page,
+}) => {
+  await fakeApi(page);
+  await chosen(page);
+  const slow = await holdCodeQuote(page);
+  await promoInput(page).fill(CODE);
+  await toReviewButton(page).click();
+  await slow.held;
+  await main(page).getByRole("button", { name: "Retour" }).click();
+  await expect(page).toHaveURL(/\/commander\/colis$/);
+  await page.evaluate(() => {
+    const pushed: string[] = [];
+    Object.assign(window, { pushed });
+    const push = history.pushState.bind(history);
+    history.pushState = (data, unused, url) => {
+      pushed.push(String(url));
+      push(data, unused, url);
+    };
+  });
+  slow.release();
+  // The answer is in once the code is saved; a navigation of the user's own then runs after any late one.
+  await expect.poll(() => savedCode(page)).toBe(CODE);
+  await page.getByRole("button", { name: "Continuer" }).click();
+  await expect(page).toHaveURL(/\/commander\/service$/);
+  const pushed = await page.evaluate(() => (window as unknown as { pushed: string[] }).pushed);
+  expect(pushed.filter((url) => url.includes("verification"))).toEqual([]);
+});
+
+test("CMD-10 W14: an answer dropped for another account does not make Appliquer dead", async ({
+  page,
+}) => {
+  const api = await fakeApi(page);
+  await chosen(page);
+  const slow = await holdCodeQuote(page);
+  const before = quotes(api).length;
+  await promoInput(page).fill(CODE);
+  await applyButton(page).click();
+  await slow.held;
+  // Another account signs in meanwhile: the quote desk drops the answer on its way.
+  await page.evaluate((id) => {
+    const session = JSON.parse(localStorage.getItem("fg.mock.session")!) as object;
+    localStorage.setItem(
+      "fg.mock.session",
+      JSON.stringify({ ...session, accountId: id, userId: id }),
+    );
+  }, ACCOUNTS.other);
+  slow.release();
+  await expect(removeButton(page)).toBeVisible();
+  await expect(aside(page)).toContainText("11,500");
+  expect(
+    quotes(api)
+      .slice(before, before + 2)
+      .map(codeSent),
+  ).toEqual([CODE, CODE]);
+});
+
 test("CMD-10 R205: a code refused at a re-quote comes off, is said, and the price waits", async ({
   page,
 }) => {

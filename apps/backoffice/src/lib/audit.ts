@@ -216,6 +216,8 @@ export type Value =
   | { kind: "status"; status: string }
   | { kind: "bool"; value: boolean }
   | { kind: "time"; at: string }
+  /** A calendar date (YYYY-MM-DD): the days of a promo code. */
+  | { kind: "date"; on: string }
   /** A code with a word in the catalog: `backoffice.audit.words.<key>`. */
   | { kind: "word"; key: string }
   | { kind: "text"; text: string }
@@ -254,6 +256,7 @@ const WORDS = [
   "status_stopped",
 ];
 const INSTANT = /^\d{4}-\d\d-\d\dT\d\d:\d\d/;
+const DAY = /^\d{4}-\d\d-\d\d$/;
 const STATUSES = ["awaiting_approval", "invited", "active", "disabled"];
 
 export function valueOf(key: string | null, value: unknown): Value {
@@ -270,6 +273,12 @@ export function valueOf(key: string | null, value: unknown): Value {
   if (key === "status" && STATUSES.includes(text)) return { kind: "status", status: text };
   if (key?.endsWith("_at") && INSTANT.test(text) && !Number.isNaN(Date.parse(text)))
     return { kind: "time", at: text };
+  if (
+    (key === "starts_on" || key === "ends_on") &&
+    DAY.test(text) &&
+    !Number.isNaN(Date.parse(text))
+  )
+    return { kind: "date", on: text };
   if (key && WORDS.includes(`${key}_${text}`)) return { kind: "word", key: `${key}_${text}` };
   return { kind: "text", text };
 }

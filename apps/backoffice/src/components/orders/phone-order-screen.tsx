@@ -129,6 +129,7 @@ function PhoneOrderForm({ catalog, locale }: { catalog: Catalog; locale: Locale 
   const [promoText, setPromoText] = useState("");
   const [promoProblem, setPromoProblem] = useState<PromoProblem | null>(null);
   const [applying, setApplying] = useState(false);
+  const promoRef = useRef<HTMLInputElement>(null);
   const [sending, setSending] = useState(false);
   const [attempted, setAttempted] = useState<Attempted | null>(null);
   // R202: the attempt whose answer is not known. While it is set the form is frozen and only a retry of the same bytes can go.
@@ -265,6 +266,12 @@ function PhoneOrderForm({ catalog, locale }: { catalog: Catalog; locale: Locale 
       current = pending;
     } else {
       setShown(true);
+      // CMD-10: a typed code is never dropped silently: the agent applies it or erases it.
+      if (promoText.trim() !== "" && normalizePromoCode(promoText) !== form.promoCode) {
+        setPromoProblem("unapplied");
+        promoRef.current?.focus();
+        return;
+      }
       if (!customer || !quote || Object.keys(found).length > 0) return;
       const body = orderBody(form, quote, customer, locale, slots);
       if (body === null) return;
@@ -719,6 +726,7 @@ function PhoneOrderForm({ catalog, locale }: { catalog: Catalog; locale: Locale 
             }
           >
             <Input
+              ref={promoRef}
               dir="ltr"
               autoComplete="off"
               autoCapitalize="characters"
@@ -800,8 +808,8 @@ function PhoneOrderForm({ catalog, locale }: { catalog: Catalog; locale: Locale 
 }
 
 type T = ReturnType<typeof useTranslations<"backoffice.orders.phoneOrder">>;
-/** A key of `backoffice.orders.phoneOrder.promo`: why the code is not in the price. */
-type PromoProblem = "invalid" | "limited" | "failed";
+/** A key of `backoffice.orders.phoneOrder.promo`: why the code is not in the price, or why the order waits for it. */
+type PromoProblem = "invalid" | "limited" | "failed" | "unapplied";
 
 /** What a quote that did not come back says, and what to do about it. */
 function quoteMessage(

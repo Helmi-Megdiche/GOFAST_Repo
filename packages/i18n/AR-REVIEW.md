@@ -438,9 +438,9 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.actions.pickupFeeDecided` | البت في رسوم التنقل | Frais de déplacement décidés | [ ] |
 | `backoffice.audit.actions.priceListApproved` | المصادقة على جدول أسعار | Validation d'une grille de prix | [ ] |
 | `backoffice.audit.actions.priceListPrepared` | إعداد جدول أسعار | Préparation d'une grille de prix | [ ] |
-| `backoffice.audit.actions.promoCodeApproved` | المصادقة على رمز تخفيض | Code promo validé | [ ] |
-| `backoffice.audit.actions.promoCodePrepared` | إعداد رمز تخفيض | Code promo préparé | [ ] |
-| `backoffice.audit.actions.promoCodeStopped` | إيقاف رمز تخفيض | Code promo arrêté | [ ] |
+| `backoffice.audit.actions.promoCodeApproved` | المصادقة على رمز ترويجي | Code promo validé | [ ] |
+| `backoffice.audit.actions.promoCodePrepared` | إعداد رمز ترويجي | Code promo préparé | [ ] |
+| `backoffice.audit.actions.promoCodeStopped` | إيقاف رمز ترويجي | Code promo arrêté | [ ] |
 | `backoffice.audit.actions.proof_fileErased` | حُذف ملف إثبات التسليم | Fichier de preuve effacé | [ ] |
 | `backoffice.audit.actions.refundEntered` | تسجيل استرجاع مبلغ | Saisie d'un remboursement | [ ] |
 | `backoffice.audit.actions.roleChange_approved` | المصادقة على تغيير الدور | Changement de rôle validé | [ ] |
@@ -505,7 +505,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.entities.parcel` | طرد | Colis | [ ] |
 | `backoffice.audit.entities.payment` | دفعة | Règlement | [ ] |
 | `backoffice.audit.entities.priceList` | جدول أسعار | Grille de prix | [ ] |
-| `backoffice.audit.entities.promoCode` | رمز تخفيض | Code promo | [ ] |
+| `backoffice.audit.entities.promoCode` | رمز ترويجي | Code promo | [ ] |
 | `backoffice.audit.entities.refund` | استرجاع مبلغ | Remboursement | [ ] |
 | `backoffice.audit.entities.setting` | إعداد | Paramètre | [ ] |
 | `backoffice.audit.entities.surcharge` | زيادة | Majoration | [ ] |
@@ -2012,7 +2012,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.invoices.detail.error` | تعذّر تحميل الفاتورة. | Impossible de charger la facture. | [ ] |
 | `backoffice.invoices.detail.issuedOn` | تاريخ الإصدار | Émise le | [ ] |
 | `backoffice.invoices.detail.lines.cancelFee` | رسوم الإلغاء | Frais d'annulation | [ ] |
-| `backoffice.invoices.detail.lines.discount` | تخفيض (رمز التخفيض) | Remise (code promo) | [ ] |
+| `backoffice.invoices.detail.lines.discount` | تخفيض (الرمز الترويجي) | Remise (code promo) | [ ] |
 | `backoffice.invoices.detail.lines.freight` | توصيل {service} | Livraison {service} | [ ] |
 | `backoffice.invoices.detail.lines.other` | خدمة أخرى | Autre prestation | [ ] |
 | `backoffice.invoices.detail.lines.retryFee` | محاولة توصيل جديدة | Nouvelle tentative de livraison | [ ] |
@@ -2488,12 +2488,13 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.orders.phoneOrder.promo.apply` | تطبيق | Appliquer | [ ] |
 | `backoffice.orders.phoneOrder.promo.applying` | جارٍ التحقق… | Vérification… | [ ] |
 | `backoffice.orders.phoneOrder.promo.failed` | تعذّر التحقق من الرمز. أعد المحاولة. | Le code n'a pas pu être vérifié. Réessayez. | [ ] |
-| `backoffice.orders.phoneOrder.promo.invalid` | رمز التخفيض غير صالح لهذا الطلب. | Ce code promo n'est pas valable pour cette commande. | [ ] |
-| `backoffice.orders.phoneOrder.promo.label` | رمز التخفيض (اختياري) | Code promo (facultatif) | [ ] |
+| `backoffice.orders.phoneOrder.promo.invalid` | الرمز الترويجي غير صالح لهذا الطلب. | Ce code promo n'est pas valable pour cette commande. | [ ] |
+| `backoffice.orders.phoneOrder.promo.label` | الرمز الترويجي (اختياري) | Code promo (facultatif) | [ ] |
 | `backoffice.orders.phoneOrder.promo.limited` | تعذّر التحقق من الرمز الآن: محاولات كثيرة. أعد المحاولة بعد دقائق. | Le code ne peut pas être vérifié pour le moment : trop d'essais. Réessayez dans quelques minutes. | [ ] |
 | `backoffice.orders.phoneOrder.promo.pending` | هذا الرمز غير محتسب في السعر: اضغط على «تطبيق». | Ce code n'est pas compté dans le prix : appuyez sur « Appliquer ». | [ ] |
 | `backoffice.orders.phoneOrder.promo.remove` | إزالة الرمز | Retirer le code | [ ] |
-| `backoffice.orders.phoneOrder.promo.removed` | لم يعد رمز التخفيض صالحًا وتمت إزالته. اقرأ السعر الجديد على العميل قبل إنشاء الطلب. | Le code promo n'est plus valable : il a été retiré. Relisez le nouveau prix au client avant de créer la commande. | [ ] |
+| `backoffice.orders.phoneOrder.promo.removed` | لم يعد الرمز الترويجي صالحًا وتمت إزالته. اقرأ السعر الجديد على العميل قبل إنشاء الطلب. | Le code promo n'est plus valable : il a été retiré. Relisez le nouveau prix au client avant de créer la commande. | [ ] |
+| `backoffice.orders.phoneOrder.promo.unapplied` | طبّق الرمز الترويجي أو امسحه قبل إنشاء الطلب. | Appliquez le code ou effacez-le avant de créer la commande. | [ ] |
 | `backoffice.orders.phoneOrder.retry` | إعادة المحاولة | Réessayer | [ ] |
 | `backoffice.orders.phoneOrder.retryCreate` | إعادة المحاولة | Réessayer | [ ] |
 | `backoffice.orders.phoneOrder.sections.customer` | العميل | Client | [ ] |
@@ -3015,14 +3016,14 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.pricing.promos.columns.uses` | الاستعمالات | Utilisations | [ ] |
 | `backoffice.pricing.promos.created` | تم إعداد الرمز. تبقى المصادقة عليه. | Code préparé. Il reste à le valider. | [ ] |
 | `backoffice.pricing.promos.dates` | من <from></from> إلى <to></to> | Du <from></from> au <to></to> | [ ] |
-| `backoffice.pricing.promos.empty` | لا يوجد رمز تخفيض. | Aucun code promo. | [ ] |
-| `backoffice.pricing.promos.error` | تعذّر تحميل رموز التخفيض. | Impossible de charger les codes promo. | [ ] |
-| `backoffice.pricing.promos.errors.alreadyStopped` | رمز التخفيض هذا موقوف بالفعل. | Ce code promo est déjà arrêté. | [ ] |
+| `backoffice.pricing.promos.empty` | لا يوجد رمز ترويجي. | Aucun code promo. | [ ] |
+| `backoffice.pricing.promos.error` | تعذّر تحميل الرموز الترويجية. | Impossible de charger les codes promo. | [ ] |
+| `backoffice.pricing.promos.errors.alreadyStopped` | هذا الرمز الترويجي موقوف بالفعل. | Ce code promo est déjà arrêté. | [ ] |
 | `backoffice.pricing.promos.errors.amountInvalid` | هذا المبلغ غير مقبول. | Ce montant n'est pas accepté. | [ ] |
 | `backoffice.pricing.promos.errors.busy` | الطلب لا يزال قيد المعالجة. أعد المحاولة بعد لحظات. | La demande est encore en cours. Réessayez dans un instant. | [ ] |
 | `backoffice.pricing.promos.errors.ceilingInvalid` | هذا المبلغ غير مقبول. | Ce montant n'est pas accepté. | [ ] |
 | `backoffice.pricing.promos.errors.codeInvalid` | هذا الرمز غير مقبول. | Ce code n'est pas accepté. | [ ] |
-| `backoffice.pricing.promos.errors.codeTaken` | هذا الرمز مستعمل في رمز تخفيض آخر. | Ce code est déjà utilisé par un autre code promo. | [ ] |
+| `backoffice.pricing.promos.errors.codeTaken` | هذا الرمز مستعمل في رمز ترويجي آخر. | Ce code est déjà utilisé par un autre code promo. | [ ] |
 | `backoffice.pricing.promos.errors.endsInvalid` | اليوم الأخير غير مقبول. | Le dernier jour n'est pas accepté. | [ ] |
 | `backoffice.pricing.promos.errors.endsPast` | هذا التاريخ قد مضى. | Cette date est passée. | [ ] |
 | `backoffice.pricing.promos.errors.forbidden` | دورك لا يسمح بهذا الإجراء. | Votre rôle n'a pas le droit d'effectuer cette action. | [ ] |
@@ -3052,7 +3053,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.pricing.promos.form.problems.aboveTotal` | لا يتجاوز مجموع الاستعمالات. | Pas plus que le total des utilisations. | [ ] |
 | `backoffice.pricing.promos.form.problems.amount` | أدخل مبلغًا أكبر من صفر. | Saisissez un montant supérieur à zéro. | [ ] |
 | `backoffice.pricing.promos.form.problems.beforeStart` | لا يمكن أن يسبق اليوم الأخير اليوم الأول. | Le dernier jour ne peut pas précéder le premier. | [ ] |
-| `backoffice.pricing.promos.form.problems.count` | أدخل عددًا صحيحًا من 1 إلى 1000000. | Saisissez un nombre entier de 1 à 1000000. | [ ] |
+| `backoffice.pricing.promos.form.problems.count` | أدخل عددًا صحيحًا من 1 إلى {max}. | Saisissez un nombre entier de 1 à {max}. | [ ] |
 | `backoffice.pricing.promos.form.problems.format` | من 4 إلى 20 حرفًا: حروف لاتينية وأرقام وشرطات (ليست في البداية ولا في النهاية). | 4 à 20 caractères : lettres sans accent, chiffres et tirets (pas au début ni à la fin). | [ ] |
 | `backoffice.pricing.promos.form.problems.past` | هذا التاريخ قد مضى. | Cette date est passée. | [ ] |
 | `backoffice.pricing.promos.form.problems.percent` | أدخل عددًا صحيحًا من 1 إلى 100. | Saisissez un nombre entier de 1 à 100. | [ ] |
@@ -3061,7 +3062,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.pricing.promos.form.submit` | إعداد الرمز | Préparer le code | [ ] |
 | `backoffice.pricing.promos.form.title` | رمز جديد | Nouveau code | [ ] |
 | `backoffice.pricing.promos.given` | التخفيض الممنوح: <amount></amount> | Remise accordée : <amount></amount> | [ ] |
-| `backoffice.pricing.promos.loading` | جارٍ تحميل رموز التخفيض… | Chargement des codes promo… | [ ] |
+| `backoffice.pricing.promos.loading` | جارٍ تحميل الرموز الترويجية… | Chargement des codes promo… | [ ] |
 | `backoffice.pricing.promos.nameMissing` | الاسم غير متوفر | Nom non disponible | [ ] |
 | `backoffice.pricing.promos.new` | رمز جديد | Nouveau code | [ ] |
 | `backoffice.pricing.promos.noContract` | لا يمكن للشركات التي لديها عقد استعمال رمز. | Les sociétés avec un contrat ne peuvent pas utiliser de code. | [ ] |
@@ -3092,7 +3093,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.pricing.promos.terms.maxCost` | الكلفة القصوى | Coût maximal | [ ] |
 | `backoffice.pricing.promos.terms.maxUses` | مجموع الاستعمالات | Utilisations au total | [ ] |
 | `backoffice.pricing.promos.terms.perCustomer` | الاستعمالات لكل عميل | Utilisations par client | [ ] |
-| `backoffice.pricing.promos.title` | رموز التخفيض | Codes promo | [ ] |
+| `backoffice.pricing.promos.title` | الرموز الترويجية | Codes promo | [ ] |
 | `backoffice.pricing.retry` | إعادة المحاولة | Réessayer | [ ] |
 | `backoffice.pricing.scopeLabel` | نطاق الجداول | Portée des grilles | [ ] |
 | `backoffice.pricing.scopes.contract` | جداول العقود | Grilles des contrats | [ ] |
@@ -3142,7 +3143,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.pricing.surcharges.switchOnOf` | تفعيل: {name} | Activer : {name} | [ ] |
 | `backoffice.pricing.tabs.contracts` | عقود العملاء | Contrats clients | [ ] |
 | `backoffice.pricing.tabs.grids` | جداول الأسعار | Grilles tarifaires | [ ] |
-| `backoffice.pricing.tabs.promos` | رموز التخفيض | Codes promo | [ ] |
+| `backoffice.pricing.tabs.promos` | الرموز الترويجية | Codes promo | [ ] |
 | `backoffice.pricing.tabs.surcharges` | الرسوم والزيادات | Frais et majorations | [ ] |
 | `backoffice.pricing.tabsLabel` | أقسام التعريفات | Sections des tarifs | [ ] |
 | `backoffice.pricing.withPlatform` | جاء مع المنصة | Fournie avec la plateforme | [ ] |
