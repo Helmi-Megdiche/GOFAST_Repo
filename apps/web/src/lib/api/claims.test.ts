@@ -389,6 +389,12 @@ describe("api claims adapter, create (POST /v1/tickets)", () => {
     ).toEqual({ status: "refused", error: "accessDenied" });
   });
 
+  it("ESP-06 GH-239: a 429 (the account's limit of claims) says to wait, not that the network failed", async () => {
+    expect(
+      await setup(() => json(429, err("TOO_MANY_ATTEMPTS"))).claims.create(SESSION, input, "k"),
+    ).toEqual({ status: "refused", error: "wait" });
+  });
+
   it("409 KEY_REUSED is idempotencyConflict; 401 throws; 5xx and a cut do not read as refused", async () => {
     expect(
       await setup(() => json(409, err("KEY_REUSED"))).claims.create(SESSION, input, "k"),

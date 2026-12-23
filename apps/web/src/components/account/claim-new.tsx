@@ -278,7 +278,7 @@ function ClaimForm({ context, space }: { context: Ready; space: OrderSpace }) {
       } else if (typed && result.error === "orderNotFound") {
         setErrors({ order: e("notInCompany") });
         setFocusNonce((n) => n + 1);
-      } else setProblem(e("refused"));
+      } else setProblem(e(result.error === "wait" ? "fileWait" : "refused"));
     } catch (error) {
       // 401: the session is gone, so the person signs in again and comes back here.
       if (error instanceof AuthRequiredError) {
