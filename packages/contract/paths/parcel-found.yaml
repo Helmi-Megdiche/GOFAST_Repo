@@ -2,7 +2,7 @@ post:
   operationId: foundParcel
   summary: A lost parcel is found (back to the depot)
   description: >-
-    DR10 (depot work, Admin included). A parcel declared lost that turns up goes back to `at_depot`; a final order stays final (H4). Replay by state: a parcel already in `at_depot` answers 200 again with no new event. Refusals, with nothing written: 409 STATE_CONFLICT,
+    DR10 (depot work, Admin included). A parcel declared lost that turns up goes back to `at_depot`; a final order stays final (H4). A delivery offer nobody accepted is withdrawn when this parcel adds cash that takes its driver past R304, also when the logistics manager had approved the smaller total; the order then waits in the dispatch queue. Replay by state: a parcel already in `at_depot` answers 200 again with no new event. Refusals, with nothing written: 409 STATE_CONFLICT,
     reason `staleFrom` (the parcel is not in `from`) or `notLost`.
   tags: [dispatch]
   x-roles: [operations, agent, logistics, admin]

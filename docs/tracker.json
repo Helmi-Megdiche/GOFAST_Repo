@@ -1198,6 +1198,13 @@
    "prs": [492]
   },
   {
+   "id": "RA15",
+   "group": "borest",
+   "title": "A delivery offer is withdrawn when a parcel brought back to the depot takes its driver past the cash ceiling",
+   "state": "done",
+   "prs": [495]
+  },
+  {
    "id": "RC5",
    "group": "borest",
    "title": "Attach and open files on website claims, customers and merchants",
