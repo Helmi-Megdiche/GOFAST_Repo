@@ -6,6 +6,7 @@ import { formatMillimes } from "@fastgo/i18n/format";
 import { Db } from "../db/index.ts";
 import { reminderEmail, reminderSms, runInvoiceReminders } from "../invoices/invoice-reminders.ts";
 import { InvoicesRepo } from "../invoices/invoices.repo.ts";
+import { NotSentError } from "../mail/not-sent.ts";
 import type { Email } from "../mail/sender.ts";
 import { account, asApp, codeOf, individual, seedOrder } from "./cash-seed.ts";
 import { seedMerchants, startTestDb, type TestDb } from "./harness.ts";
@@ -119,13 +120,16 @@ async function invoice(
 }
 
 type Sent = { sms: [string, string][]; mail: Email[] };
-function fakes(fail: () => boolean = () => false) {
+function fakes(
+  fail: () => boolean = () => false,
+  error = (text: string): Error => new NotSentError(text),
+) {
   const sent: Sent = { sms: [], mail: [] };
   const attempts = { n: 0 };
   const warnings: string[] = [];
   const attempt = () => {
     attempts.n += 1;
-    if (fail()) throw new Error("provider down +21620000000 someone@example.test");
+    if (fail()) throw error("provider down +21620000000 someone@example.test");
   };
   return {
     sent,
@@ -277,6 +281,16 @@ describe("FIN-07: the reminder steps", () => {
     expect(await pass(f, tunis(plus(15), "17:59"))).toBe(2);
   });
 
+  it("FIN-07: a pass that reaches 18:00 stops; the rest leaves the next morning", async () => {
+    const inv = await invoice(await company());
+    const f = fakes();
+    // the clock turns 18:00 as soon as one message has left
+    const now = () => (f.attempts.n > 0 ? tunis(DUE, "18:00") : tunis(DUE, "17:59"));
+    expect(await runInvoiceReminders(worker, f.deps, now)).toBe(1);
+    expect((await messages(inv.id)).map((m) => m.status).sort()).toEqual(["queued", "sent"]);
+    expect(await pass(f, tunis(plus(1), "09:00"))).toBe(1);
+  });
+
   it("FIN-07: a stopping worker claims nothing", async () => {
     const inv = await invoice(await company());
     const f = fakes();
@@ -305,6 +319,24 @@ describe("FIN-07: what holds or ends a reminder", () => {
     expect(await pass(f, tunis(DUE))).toBe(0);
     expect(await messages(before.id)).toEqual([]);
     expect((await messages(between.id)).map((m) => m.status)).toEqual(["queued", "queued"]);
+  });
+
+  it("FIN-07: an invoice being paid at the moment of the claim is skipped, then never reminded", async () => {
+    const inv = await invoice(await company());
+    await queue(tunis(DUE));
+    const f = fakes();
+    await q("begin");
+    try {
+      await q("update gestion.invoices set due_millimes = 0, status = 'paid' where id = $1", [
+        inv.id,
+      ]);
+      expect(await pass(f, tunis(DUE))).toBe(0);
+    } finally {
+      await q("commit");
+    }
+    expect(await pass(f, tunis(DUE, "10:15"))).toBe(0);
+    expect(f.attempts.n).toBe(0);
+    expect((await messages(inv.id)).map((m) => m.status)).toEqual(["queued", "queued"]);
   });
 
   it("FIN-07: a partial payment gives the amount left", async () => {
@@ -474,6 +506,31 @@ describe("FIN-07: failures", () => {
     expect(f.warnings.join("")).not.toMatch(/\+216|@/);
   });
 
+  it("FIN-07: a send whose outcome is unknown (a timeout) is given up at once: it may have left", async () => {
+    const inv = await invoice(await company());
+    const f = fakes(
+      () => true,
+      (text) => new Error(text),
+    );
+    expect(await pass(f, tunis(DUE))).toBe(0);
+    expect(await pass(f, tunis(DUE, "10:15"))).toBe(0);
+    expect(f.attempts.n).toBe(2);
+    expect((await messages(inv.id)).map((m) => m.status)).toEqual(["failed", "failed"]);
+  });
+
+  it("FIN-07: a slow send given up by another pass is still recorded as sent", async () => {
+    const inv = await invoice(await company({ notifyEmail: false }));
+    const slow = fakes();
+    let clock = tunis(DUE);
+    slow.deps.sms.send = async () => {
+      clock = tunis(DUE, "10:20");
+      expect(await pass(fakes(), clock)).toBe(0);
+      expect((await messages(inv.id)).map((m) => m.status)).toEqual(["failed"]);
+    };
+    expect(await runInvoiceReminders(worker, slow.deps, () => clock)).toBe(1);
+    expect((await messages(inv.id)).map((m) => m.status)).toEqual(["sent"]);
+  });
+
   it("FIN-07: a message left in sending (a crash) is never sent again and ends failed", async () => {
     const inv = await invoice(await company());
     await asApp(
@@ -515,7 +572,7 @@ describe("FIN-07: who sees and who writes", () => {
     const half = fakes();
     half.deps.sms.send = async () => {
       n += 1;
-      throw new Error("down");
+      throw new NotSentError("down");
     };
     for (const time of ["10:00", "10:15", "10:30"]) await pass(half, tunis(plus(15), time));
     expect(n).toBe(6);
@@ -550,7 +607,7 @@ describe("FIN-07: who sees and who writes", () => {
     const calls = [
       "select gestion.invoice_reminders_queue(now())",
       "select * from gestion.invoice_reminder_claim(now(), now())",
-      "select gestion.invoice_reminder_done(gen_random_uuid(), true, now())",
+      "select gestion.invoice_reminder_done(gen_random_uuid(), 'sent', now())",
     ];
     const inner = "select gestion.invoice_remindable(gen_random_uuid())";
     const writes = [
@@ -582,7 +639,9 @@ describe("FIN-07: who sees and who writes", () => {
       "select gestion.invoice_reminders_queue(null)",
       "select * from gestion.invoice_reminder_claim(null, now())",
       "select * from gestion.invoice_reminder_claim(now(), null)",
-      "select gestion.invoice_reminder_done(gen_random_uuid(), true, null)",
+      "select gestion.invoice_reminder_done(gen_random_uuid(), 'sent', null)",
+      "select gestion.invoice_reminder_done(gen_random_uuid(), null, now())",
+      "select gestion.invoice_reminder_done(gen_random_uuid(), 'other', now())",
     ])
       expect(await codeOf(asApp(db, null, text, [], "fastgo_worker")), text).toBe("22023");
   });

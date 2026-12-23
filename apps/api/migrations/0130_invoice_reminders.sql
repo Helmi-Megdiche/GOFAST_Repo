@@ -1,7 +1,8 @@
 -- XA1 (FIN-07, automatic part): the reminders of an unpaid invoice at D+0, D+15 and D+30 after its DUE date, by e-mail and SMS.
 --
 -- * A step is sent once. A pass queues only the LATEST step reached: after an outage one reminder leaves, the missed ones never.
--- * At most once: the worker claims one message (`sending`), commits, then sends. A message left `sending` ends `failed`, never sent again.
+-- * At most once: the worker claims one message (`sending`), commits, then sends. Only a message the provider refused is tried again; one
+--   whose outcome is unknown (a crash, a timeout) ends `failed`, never sent again.
 -- * No address, phone or name is stored: they are read at the claim, and the rules (invoice and recipient) are checked again there.
 --
 -- RV-21: the app reads under RLS and writes nothing; the writers are the definers below, owned by fastgo_invoice_writer, EXECUTE to
@@ -112,47 +113,46 @@ create function gestion.invoice_reminder_claim(p_pass timestamptz, p_at timestam
   language plpgsql security definer set search_path = pg_catalog, gestion, pg_temp as $$
 #variable_conflict use_column
 declare
-  v_id uuid;
+  v record;
 begin
   if p_pass is null or p_at is null then
     raise exception 'the time is missing' using errcode = 'invalid_parameter_value';
   end if;
-  select m.id into v_id
+  -- One statement tests the rules and reads what is sent, so the two never differ. The invoice is locked too: what is due is the value
+  -- behind the lock, and an invoice being paid at this moment is skipped until the next pass.
+  select m.id, m.channel, r.address, r.locale, i.number, i.due_millimes, i.due_on into v
     from gestion.invoice_reminder_messages m
     join gestion.invoices i on i.id = m.invoice_id
+   cross join lateral gestion.invoice_reminder_recipients(i.company_id) r
    where m.status = 'queued' and (m.last_try_at is null or m.last_try_at < p_pass)
-     and gestion.invoice_remindable(m.invoice_id)
-     and exists (select 1 from gestion.invoice_reminder_recipients(i.company_id) r
-                  where r.account_id = m.account_id and r.channel = m.channel)
+     and r.account_id = m.account_id and r.channel = m.channel
+     and i.due_millimes > 0 and gestion.invoice_remindable(m.invoice_id)
      and not exists (select 1 from gestion.invoice_reminder_messages l where l.invoice_id = m.invoice_id and l.step > m.step)
    order by m.created_at, m.id
    limit 1
-     for update of m skip locked;
-  if v_id is null then
+     for update of m, i skip locked;
+  if not found then
     return;
   end if;
-  update gestion.invoice_reminder_messages m set status = 'sending', attempts = m.attempts + 1, last_try_at = p_at where m.id = v_id;
-  return query
-    select m.id, m.channel, r.address, r.locale, i.number, i.due_millimes, to_char(i.due_on, 'YYYY-MM-DD'),
-           (p_at at time zone 'Africa/Tunis')::date > i.due_on
-      from gestion.invoice_reminder_messages m
-      join gestion.invoices i on i.id = m.invoice_id
-     cross join lateral gestion.invoice_reminder_recipients(i.company_id) r
-     where m.id = v_id and r.account_id = m.account_id and r.channel = m.channel;
+  update gestion.invoice_reminder_messages m set status = 'sending', attempts = m.attempts + 1, last_try_at = p_at where m.id = v.id;
+  return query select v.id, v.channel, v.address, v.locale, v.number, v.due_millimes, to_char(v.due_on, 'YYYY-MM-DD'),
+                      (p_at at time zone 'Africa/Tunis')::date > v.due_on;
 end $$;
 
--- What the send gave. A success is also recorded on a row already given up (the send was only slow).
-create function gestion.invoice_reminder_done(p_id uuid, p_sent boolean, p_at timestamptz) returns void
+-- What the send gave: `sent`; `refused`, the provider did not take the message, so it may be tried again (three tries); `unknown`, it may have
+-- left, so it is given up. `sent` is also recorded on a row already given up (the send was only slow).
+create function gestion.invoice_reminder_done(p_id uuid, p_outcome text, p_at timestamptz) returns void
   language plpgsql security definer set search_path = pg_catalog, gestion, pg_temp as $$
 begin
-  if p_at is null then
-    raise exception 'the time is missing' using errcode = 'invalid_parameter_value';
+  if p_at is null or p_outcome is null or p_outcome not in ('sent', 'refused', 'unknown') then
+    raise exception 'the outcome or the time is missing' using errcode = 'invalid_parameter_value';
   end if;
-  if p_sent then
+  if p_outcome = 'sent' then
     update gestion.invoice_reminder_messages m set status = 'sent', sent_at = p_at
      where m.id = p_id and m.status in ('sending', 'failed');
   else
-    update gestion.invoice_reminder_messages m set status = case when m.attempts < 3 then 'queued' else 'failed' end
+    update gestion.invoice_reminder_messages m
+       set status = case when p_outcome = 'refused' and m.attempts < 3 then 'queued' else 'failed' end
      where m.id = p_id and m.status = 'sending';
   end if;
 end $$;
@@ -161,15 +161,15 @@ revoke execute on function gestion.invoice_remindable(uuid) from public;
 revoke execute on function gestion.invoice_reminder_recipients(uuid) from public;
 revoke execute on function gestion.invoice_reminders_queue(timestamptz) from public;
 revoke execute on function gestion.invoice_reminder_claim(timestamptz, timestamptz) from public;
-revoke execute on function gestion.invoice_reminder_done(uuid, boolean, timestamptz) from public;
+revoke execute on function gestion.invoice_reminder_done(uuid, text, timestamptz) from public;
 grant execute on function gestion.invoice_reminders_queue(timestamptz) to fastgo_worker;
 grant execute on function gestion.invoice_reminder_claim(timestamptz, timestamptz) to fastgo_worker;
-grant execute on function gestion.invoice_reminder_done(uuid, boolean, timestamptz) to fastgo_worker;
+grant execute on function gestion.invoice_reminder_done(uuid, text, timestamptz) to fastgo_worker;
 
 grant create on schema gestion to fastgo_invoice_writer;
 alter function gestion.invoice_remindable(uuid) owner to fastgo_invoice_writer;
 alter function gestion.invoice_reminder_recipients(uuid) owner to fastgo_invoice_writer;
 alter function gestion.invoice_reminders_queue(timestamptz) owner to fastgo_invoice_writer;
 alter function gestion.invoice_reminder_claim(timestamptz, timestamptz) owner to fastgo_invoice_writer;
-alter function gestion.invoice_reminder_done(uuid, boolean, timestamptz) owner to fastgo_invoice_writer;
+alter function gestion.invoice_reminder_done(uuid, text, timestamptz) owner to fastgo_invoice_writer;
 revoke create on schema gestion from fastgo_invoice_writer;

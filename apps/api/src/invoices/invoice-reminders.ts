@@ -6,6 +6,7 @@ import en from "@fastgo/i18n/messages/en.json" with { type: "json" };
 import fr from "@fastgo/i18n/messages/fr.json" with { type: "json" };
 import type { SmsSender } from "../auth/sms.ts";
 import type { Db } from "../db/index.ts";
+import { NotSentError } from "../mail/not-sent.ts";
 import type { Email, EmailSender } from "../mail/sender.ts";
 import type { WorkerWarn } from "../orders/tracking-sms.ts";
 import { PROVISIONAL } from "../provisional.ts";
@@ -84,7 +85,8 @@ const logger = new Logger("worker");
 
 /**
  * One pass of the invoice reminders (FIN-07, migration 0130, login `fastgo_worker`): queues the steps reached, then claims, sends and
- * records one message at a time. The claim is committed before the send: a crash after it never sends twice (at most once). Nothing of a
+ * records one message at a time. The claim is committed before the send: a crash after it never sends twice (at most once), and only a
+ * `NotSentError` is tried again. Nothing of a
  * failure is logged but the row id (it could hold an address). Returns how many messages left.
  */
 export async function runInvoiceReminders(
@@ -123,7 +125,7 @@ export async function runInvoiceReminders(
       dueOn: row.due_on,
       overdue: row.overdue,
     };
-    let ok = true;
+    let outcome: "sent" | "refused" | "unknown" = "sent";
     try {
       if (row.channel === "sms") await deps.sms.send(row.address, reminderSms(about));
       else
@@ -131,16 +133,16 @@ export async function runInvoiceReminders(
           to: row.address,
           ...reminderEmail({ ...about, webUrl: deps.webUrl }),
         });
-    } catch {
-      ok = false;
+    } catch (error) {
+      outcome = error instanceof NotSentError ? "refused" : "unknown";
       warn(JSON.stringify({ event: "worker_send_failed", job: "invoice_reminders", row: row.id }));
     }
     await db.withWorker((tx) =>
       tx.execute(
-        sql`select gestion.invoice_reminder_done(${row.id}::uuid, ${ok}, ${now().toISOString()}::timestamptz)`,
+        sql`select gestion.invoice_reminder_done(${row.id}::uuid, ${outcome}, ${now().toISOString()}::timestamptz)`,
       ),
     );
-    if (ok) sent += 1;
+    if (outcome === "sent") sent += 1;
   }
   return sent;
 }
