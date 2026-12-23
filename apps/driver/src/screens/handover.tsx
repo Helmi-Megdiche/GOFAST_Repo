@@ -291,9 +291,7 @@ function Counted({
       {session.countReason === null ? null : (
         <p className="text-sm">{t("cashierReason", { reason: session.countReason })}</p>
       )}
-      {unanswered(session) ? (
-        <p className="text-sm font-semibold">{t("settledWithout")}</p>
-      ) : null}
+      {unanswered(session) ? <p className="text-sm font-semibold">{t("settledWithout")}</p> : null}
       {due === null ? null : (
         <p className="text-sm font-semibold">
           {t.rich(at >= Date.parse(due) ? "answerOverdue" : "answerBefore", {

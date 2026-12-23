@@ -455,6 +455,23 @@ describe("T27 R702 AL17 handover", () => {
     },
   );
 
+  it.each(["closed", "escalated"])(
+    "R702 R704 T27 a gap settled without them can still be answered once (%s)",
+    async (status) => {
+      const settled = session({ ...counted, status, settledWithoutDriver: true });
+      await show(settled);
+      expect(host.textContent).toContain(t.handover.settledWithout);
+      expect(host.textContent).not.toContain(t.handover.closedTitle);
+      cash.confirm.mockResolvedValue({
+        ok: true,
+        value: { ...settled, driverConfirmedAt: "2026-12-19T10:00:00.000Z", driverAgreed: true },
+      });
+      await click(button(t.handover.agree));
+      expect(host.textContent).toContain(t.handover.lateTitle);
+      expect(host.textContent).not.toContain(t.handover.settledWithout);
+    },
+  );
+
   it("T27 an unknown session goes back to the caisse", async () => {
     await show(null);
     expect(host.textContent).toBe("elsewhere");
