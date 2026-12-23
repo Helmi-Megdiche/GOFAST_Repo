@@ -3,6 +3,7 @@
 --
 -- * `cancel_fee_millimes`, `retry_fee_millimes`, `return_fee_millimes`, `travel_fee_millimes` change by request and approval (0086).
 -- * A quote keeps the retry, return and travel fees it announced; the order made from it takes them, an order without a quote takes the settings.
+--   An order that names a quote which is not there is refused.
 --   The application never chooses them. The cancel fee is the setting at the cancel, compared with what the customer saw (R212, 0012).
 -- * Orders from before 0069 had no return fee and followed the setting: they are frozen at what was announced until now.
 -- * The new delivery attempts of an ended order are billed, one `retryFee` line per order (R504).
@@ -112,18 +113,23 @@ drop function core.orders_return_fee();
 drop trigger orders_travel_fee on core.orders;
 drop function core.orders_travel_fee();
 
--- From the order's quote, else from the settings (an order without a quote, or one that is gone: an expired quote is refused before the insert
--- and purged only 24 h later). Invoker's rights, as quotes_fees: a definer owned by the migrator would see no quote (row-level security is forced).
+-- From the order's quote; from the settings only for an order without a quote. A quote that is named and not found refuses the order: it never
+-- takes today's fees (an expired quote is refused before the insert and purged only 24 h later). Invoker's rights, as quotes_fees: a definer
+-- owned by the migrator would see no quote (row-level security is forced).
 create function core.orders_fees() returns trigger
   language plpgsql set search_path = pg_catalog, core, pg_temp as $$
 begin
-  select q.retry_fee_millimes, q.return_fee_millimes, q.travel_fee_millimes
-    into new.retry_fee_millimes, new.return_fee_millimes, new.travel_fee_millimes
-    from core.quotes q where q.id = new.quote_id;
-  if not found then
+  if new.quote_id is null then
     select s.retry_fee_millimes, s.return_fee_millimes, s.travel_fee_millimes
       into new.retry_fee_millimes, new.return_fee_millimes, new.travel_fee_millimes
       from core.pricing_settings s;
+  else
+    select q.retry_fee_millimes, q.return_fee_millimes, q.travel_fee_millimes
+      into new.retry_fee_millimes, new.return_fee_millimes, new.travel_fee_millimes
+      from core.quotes q where q.id = new.quote_id;
+    if not found then
+      raise exception 'the order''s quote does not exist' using errcode = 'foreign_key_violation';
+    end if;
   end if;
   return new;
 end $$;

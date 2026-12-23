@@ -3,7 +3,7 @@ import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Db } from "../db/index.ts";
 import type { Actor } from "../http/session.ts";
-import { expectDbError, seedMerchants, startTestDb, type TestDb } from "./harness.ts";
+import { expectDbError, seedMerchants, seedQuote, startTestDb, type TestDb } from "./harness.ts";
 
 // GH-22 (PR 4b-2a): migration 0011 at the database level: the order columns of the API, the CHECKs, the
 // definer functions (record_order_created, sms_tracking_payload, tracking), the history sequence and the
@@ -53,7 +53,7 @@ async function insertOrder(extra: Record<string, unknown> = {}): Promise<string>
     total_millimes: 5000,
     pickup_address_id: ids.addressA,
     recipient_id: recipient,
-    quote_id: randomUUID(),
+    quote_id: await seedQuote(db),
     lines: JSON.stringify(LINES),
     null_lines: ["vat"],
     price_list_valid_from: "2026-11-06T00:00:00Z",
@@ -161,13 +161,17 @@ describe("GH-22 R204 R206: the order columns and their CHECKs", () => {
 });
 
 describe("GH-22 RV-21 R406: what a customer or merchant login may write", () => {
+  let quoteId: string;
+  beforeAll(async () => {
+    quoteId = await seedQuote(db);
+  });
   const draft = (tracking: string, extra = "") =>
     sql.raw(`insert into core.orders (tracking_number, owner_company_id, created_by, service, payment_mode, freight_payer,
         total_millimes, pickup_address_id, recipient_id, quote_id, lines, null_lines, price_list_valid_from,
         departure_zone_id, arrival_zone_id, sender_name, sender_phone, pickup_slot_start, pickup_slot_end,
         content, terms_accepted_at ${extra})
       select '${tracking}', '${ids.companyA}', '${ids.userA}', 'standard', 'cashPickup', 'sender', 5000,
-        '${ids.addressA}', r.id, gen_random_uuid(), '${JSON.stringify(LINES)}'::jsonb, array['vat'], now(),
+        '${ids.addressA}', r.id, '${quoteId}', '${JSON.stringify(LINES)}'::jsonb, array['vat'], now(),
         '${zoneA}', '${zoneB}', 'Expéditeur', '+21620000098', now(), now() + interval '2 hours', 'Documents', now() ${extra ? ", now()" : ""}
         from core.recipients r where r.owner_company_id = '${ids.companyA}' limit 1`);
 

@@ -374,7 +374,8 @@ for (const [id, from, to] of [
   ["GH-152 RV-05", 7500, 9000],
   ["T06 R212", 5000, 7000],
 ] as const) {
-  const dt = (millimes: number) => `${Math.floor(millimes / 1000)},${String(millimes % 1000).padStart(3, "0")}`;
+  const dt = (millimes: number) =>
+    `${Math.floor(millimes / 1000)},${String(millimes % 1000).padStart(3, "0")}`;
   test(`${id}: the fee setting changed since the read: the dialog shows the new amount and posts it after a click`, async ({
     page,
   }) => {

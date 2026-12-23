@@ -474,6 +474,21 @@ describe("R504 R505: the fees a quote announces are the fees of its order", () =
     }
   });
 
+  it("R504 R505: an order whose quote does not exist is refused, and never takes today's settings", async () => {
+    const { id } = await seedOrder(testDb, merchant, priv, { segment: "b2c" });
+    expect(
+      await codeOf(
+        q(
+          `insert into core.orders (tracking_number, owner_account_id, created_by, service, payment_mode, freight_payer, total_millimes,
+             pickup_address_id, recipient_id, quote_id)
+           select 'FG-NOQT-0107', owner_account_id, created_by, service, payment_mode, freight_payer, total_millimes, pickup_address_id,
+             recipient_id, gen_random_uuid() from core.orders where id = $1`,
+          [id],
+        ),
+      ),
+    ).toBe("23503");
+  });
+
   it("R504 R505 RV-21: the app role cannot choose the fees of a quote or of an order", async () => {
     const who = await customer();
     const quote = await newQuote(who);

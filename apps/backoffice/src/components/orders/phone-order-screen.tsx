@@ -108,6 +108,7 @@ function PhoneOrderForm({ catalog, locale }: { catalog: Catalog; locale: Locale 
   const offers = useTranslations("offers");
   const payments = useTranslations("order.review.payments");
   const address = useTranslations("order.address");
+  const placeholders = useTranslations("placeholders");
   const router = useRouter();
   const { client, reload: reloadSession } = useSession();
   const slotLabelOf = useSlotLabel();
@@ -590,7 +591,13 @@ function PhoneOrderForm({ catalog, locale }: { catalog: Catalog; locale: Locale 
                   label={t.rich("payment.freightAccept", {
                     freight: () =>
                       quote ? <Money millimes={quote.total_millimes} /> : <Ltr>[PRIX]</Ltr>,
-                    fee: () => <FeeAmount catalog={catalog} />,
+                    // The fee the accepted quote announced (R504): the order keeps it, not today's catalog.
+                    fee: () =>
+                      quote ? (
+                        <Money millimes={quote.announced_fees.return_fee_millimes} />
+                      ) : (
+                        <Ltr>{placeholders("fee")}</Ltr>
+                      ),
                   })}
                   checked={quote !== null && form.freightQuoteId === quote.id}
                   disabled={quote === null}
@@ -627,6 +634,7 @@ function PhoneOrderForm({ catalog, locale }: { catalog: Catalog; locale: Locale 
             })}
           </p>
         ) : null}
+        {quote ? <AttemptFees fees={quote.announced_fees} /> : null}
         {current && current.status !== "ok" ? (
           <Alert tone="warning">{quoteMessage(current, t, service)}</Alert>
         ) : null}
@@ -751,11 +759,23 @@ function CustomerNote({ lookup, refusal }: { lookup: Lookup; refusal?: string })
   }
 }
 
-/** The return fee of the catalog, or its placeholder while GOFAST has not set it. */
-function FeeAmount({ catalog }: { catalog: Catalog }) {
-  const p = useTranslations("placeholders");
-  const fee = catalog.extras.find((extra) => extra.code === "return")?.fee_millimes ?? null;
-  return fee === null ? <Ltr>{p("fee")}</Ltr> : <Money millimes={fee} />;
+/** R504 R505 T43: the fees the quote announces for a failed pickup or delivery, read to the customer. 0 reads "free". */
+function AttemptFees({ fees }: { fees: Quote["announced_fees"] }) {
+  const t = useTranslations("order.review.attempts");
+  const feeText = (millimes: number) =>
+    millimes === 0 ? t("free") : <Money millimes={millimes} />;
+  return (
+    <div className="flex flex-col gap-2">
+      <h3 className="text-sm font-semibold">{t("title")}</h3>
+      <KeyValue
+        items={[
+          { term: t("newAttempt"), value: feeText(fees.retry_fee_millimes) },
+          { term: t("return"), value: feeText(fees.return_fee_millimes) },
+          { term: t("failedPickup"), value: feeText(fees.travel_fee_millimes) },
+        ]}
+      />
+    </div>
+  );
 }
 
 /** R204: every line of the quote in the order the API gives, then the total. A line with no amount yet shows its placeholder, never 0. */

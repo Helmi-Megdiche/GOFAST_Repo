@@ -40,6 +40,13 @@ beforeAll(async () => {
      values ('FG-M001-0107', $1, $1, 'standard', 'cashPickup', 'sender', 10000, $2, $3, '2026-12-01T10:00:00Z', '2026-12-01T10:00:00Z')`,
     [account, address, recipient],
   );
+  // A quote alive at the migration: it announced the fees of that time, not the settings below.
+  await q(
+    `insert into core.quotes (id, departure_key_hash, arrival_key_hash, service_code, parcel_type, parcels, packaging, fragile,
+       departure_zone_id, arrival_zone_id, departure_pinned, arrival_pinned, lines, total_millimes, price_list_valid_from, quoted_at, expires_at)
+     select gen_random_uuid(), 'a', 'b', 'standard', 'small', '[]', false, false, id, id, true, true, '[]', 10000, now(), now(),
+       now() + interval '15 minutes' from core.zones limit 1`,
+  );
   await q("update core.orders set return_fee_millimes = null, travel_fee_millimes = null");
   await q(
     "update core.pricing_settings set return_fee_millimes = 9000, travel_fee_millimes = 9000",
@@ -61,5 +68,12 @@ describe("R504 R505 0107 on a database with orders from before the snapshot", ()
          from core.orders`,
     );
     expect(r.rows).toEqual([{ ret: "5000", travel: "5000", retry: "0", updated_at: touched }]);
+  });
+
+  it("R504 R505: a quote made before 0107 reads retry 0, return 5000, travel 5000, whatever the settings are now", async () => {
+    const r = await q(
+      `select retry_fee_millimes as retry, return_fee_millimes as ret, travel_fee_millimes as travel from core.quotes`,
+    );
+    expect(r.rows).toEqual([{ retry: "0", ret: "5000", travel: "5000" }]);
   });
 });

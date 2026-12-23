@@ -691,6 +691,80 @@ test("BO-04 DR04 R607 the freight box is unticked, and the order refused locally
   expect(calls(api, "POST", "/v1/orders")).toHaveLength(0);
 });
 
+test("R504 R607 T43 the return fee read to the customer is the quote's, not the catalog's, and a new quote unticks the box", async ({
+  page,
+}) => {
+  // No 5,000 in the price lines, so any 5,000 on the page would be the catalog's return fee.
+  const quoted = (id: string, retry: number, back: number, travel: number) => ({
+    ...QUOTE,
+    id,
+    lines: QUOTE.lines.map((line) =>
+      line.kind === "base"
+        ? { ...line, unit_millimes: 4000, millimes: 4000 }
+        : line.kind === "distance"
+          ? { ...line, unit_millimes: 3000, millimes: 3000 }
+          : line,
+    ),
+    announced_fees: {
+      retry_fee_millimes: retry,
+      return_fee_millimes: back,
+      travel_fee_millimes: travel,
+    },
+  });
+  const quotes = [
+    quoted(QUOTE_ID, 2000, 7000, 9000),
+    quoted("9c1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0d02", 0, 7500, 9500),
+  ];
+  let asked = 0;
+  const catalog = {
+    ...CATALOG,
+    extras: CATALOG.extras.map((extra) =>
+      extra.code === "return" ? { ...extra, fee_millimes: 5000 } : extra,
+    ),
+  };
+  await fakeApi(page, {
+    me: me("agent"),
+    orders: { status: 200, body: { items: ITEMS, next_cursor: null } },
+    order: { status: 200, body: ORDER_RECEIVED },
+    handlers: [
+      (call: Call) => {
+        if (call.path === "/v1/services") return { status: 200, body: catalog };
+        if (call.path === "/v1/customers") return { status: 200, body: CUSTOMER };
+        if (call.path === "/v1/quotes") return { status: 201, body: quotes[Math.min(asked++, 1)] };
+        return undefined;
+      },
+    ],
+  });
+  await page.goto("/fr/commandes/nouvelle");
+  await fillOrder(page, { payment: "Espèces à la livraison" });
+  const settlement = region(page, "Règlement");
+  const box = settlement.getByRole("checkbox");
+  const boxText = settlement.getByText(/Le client accepte que/);
+  const fee = (term: string) =>
+    aside(page).locator("dt", { hasText: term }).locator("xpath=following-sibling::dd[1]");
+
+  await expect(boxText).toContainText("le retour ([TARIF])");
+  await expect(aside(page).getByText("Si la collecte ou la livraison échoue")).toBeHidden();
+
+  await calculate(page).click();
+  await expect(boxText).toContainText("le retour (7,000 TND)");
+  await expect(aside(page).getByText("Si la collecte ou la livraison échoue")).toBeVisible();
+  await expect(fee("Frais d'un nouvel essai")).toHaveText("2,000 TND");
+  await expect(fee("Frais de retour")).toHaveText("7,000 TND");
+  await expect(fee("Collecte impossible à cause du client")).toHaveText("9,000 TND");
+  await expect(page.locator("main")).not.toContainText(/(?<![\d,])5,000/);
+  await box.check();
+
+  // The same fields, asked again: a second quote replaces the accepted one.
+  await calculate(page).click();
+  await expect(boxText).toContainText("le retour (7,500 TND)");
+  await expect(box).not.toBeChecked();
+  await expect(fee("Frais d'un nouvel essai")).toHaveText("Gratuit");
+  await expect(fee("Frais de retour")).toHaveText("7,500 TND");
+  await expect(fee("Collecte impossible à cause du client")).toHaveText("9,500 TND");
+  await expect(page.locator("main")).not.toContainText(/(?<![\d,])5,000/);
+});
+
 test("BO-04 DR04 a count typed in Arabic-Indic digits shows that many weight fields", async ({
   page,
 }) => {
