@@ -175,7 +175,7 @@ Scripts in `infra/proof/backup/`, run **on the staging host as root**, fake data
 
 ## CI deploy to staging (#14 PR 4)
 
-`.github/workflows/deploy.yml` builds the api, web and caddy (WAF) images once per commit on `main` (after CI is green), pushes them to GHCR tagged with the full commit SHA, reads the three digests the registry now holds, then asks the staging host to deploy that commit over SSH. No host, address, key or token is in the repo: they are secrets of the GitHub environment `staging`.
+`.github/workflows/deploy.yml` builds the api, web and caddy (WAF) images once per commit on `main` (after CI is green), pushes them to GHCR tagged with the full commit SHA, takes the three digests from the push itself, then asks the staging host to deploy that commit over SSH. No host, address, key or token is in the repo: they are secrets of the GitHub environment `staging`.
 
 **The `deploy` user.** `setup.sh` creates it with a locked password and one `authorized_keys` line that starts `restrict,command="/opt/gofast/deploy.sh"`. `restrict` turns off at once every forwarding, pty, `~/.ssh/rc` and any option added to sshd later. Whatever the client asks for, sshd runs only `deploy.sh`, which reads `SSH_ORIGINAL_COMMAND` and accepts exactly `deploy <40-hex sha> <api sha256:64hex> <web sha256:64hex> <caddy sha256:64hex>` or `rollback` (four words after `deploy`; a tag, an uppercase digest or a missing word is refused); anything else is refused before any action.
 
