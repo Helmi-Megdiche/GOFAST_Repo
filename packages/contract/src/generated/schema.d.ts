@@ -1434,7 +1434,7 @@ export interface paths {
         };
         /**
          * The totals above the invoice list
-         * @description RA17 (FIN-02, FIN-03, FIN-07, DR25, screen A19). Four figures over every invoice, whatever filter the list has, for the staff who read invoices (DR25); a customer gets 403. Totals only: no name and no number. `receivables` is the same figure as `getIndicators` gives. PROVISIONAL (RA17, the cahier names no figure): the month is the current one in Africa/Tunis and counts what was invoiced, tax included, without taking the credit notes off; the TTN counts are of invoices, not of credit notes.
+         * @description RA17 (FIN-02, FIN-03, FIN-07, DR02, screen A19). Four figures over every invoice, whatever filter the list has. They are figures of the company, so DR02 decides who reads them, not DR25: customer service reads the invoices (`listInvoices`) but gets 403 here, like a customer. Totals only: no name and no number. `receivables` is the same figure as `getIndicators` gives. PROVISIONAL (RA17, the cahier names no figure): the month is the current one in Africa/Tunis and counts what was invoiced, tax included, without taking the credit notes off; the TTN counts are of invoices, not of credit notes.
          */
         get: operations["getInvoiceTotals"];
         put?: never;
@@ -5244,7 +5244,7 @@ export interface components {
              * @example FAC-2026-0000001
              */
             number: string;
-            /** @description RA17 (FIN-07, R211): something is still due and today (Africa/Tunis) is after `due_on`. Never true without a `due_on`: a per-order invoice has no date to pass. Optional only until the API sends it (RA17). */
+            /** @description RA17 (FIN-07, R211): something is still due and today (Africa/Tunis) is after `due_on`. Never true without a `due_on`: a per-order invoice has no date to pass. It is about this invoice: a customer record's "avec impayé" also counts an unpaid return fee (R605) and leaves out a company that is no longer active. Optional only until the API sends it (RA17). */
             overdue?: boolean;
             /** @description MER2 (FIN-02): given only on a merchant's monthly invoice, the month it bills. A per-order invoice (R601) has none. */
             period?: components["schemas"]["InvoicePeriod"];
@@ -10750,7 +10750,7 @@ export interface operations {
                 cursor?: components["parameters"]["Cursor"];
                 /** @description Staff only (`staffOnly` for a customer). Keeps one customer account's invoices. */
                 customer_id?: components["schemas"]["ResourceId"];
-                /** @description Repeatable. Keeps the invoices in any of these states with TTN (FIN-03). */
+                /** @description Repeatable. Keeps the invoices in any of these states with TTN (FIN-03). Ignored until the API applies it (RA17). */
                 el_fatoora_status?: components["schemas"]["ElFatooraStatus"][];
                 /** @description First issue date to keep, a date in Africa/Tunis. */
                 from?: string;
@@ -10758,7 +10758,7 @@ export interface operations {
                 limit?: components["parameters"]["Limit"];
                 /** @description Exact invoice number. */
                 number?: string;
-                /** @description `true` keeps only the late invoices (`overdue` of the row); `false` or no value keeps all. */
+                /** @description `true` keeps the late invoices (`overdue` of the row), `false` the others. Ignored until the API applies it (RA17). */
                 overdue?: boolean;
                 /** @description Repeatable. Keeps the invoices in any of these settlement states. */
                 status?: components["schemas"]["InvoiceStatus"][];

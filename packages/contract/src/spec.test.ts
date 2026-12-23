@@ -678,12 +678,12 @@ describe("GH-49 driver routes", () => {
       "none",
       "addition",
     ],
-    // RA17 (DR25): the tiles of A19.
+    // RA17 (DR02, not DR25: company figures): the tiles of A19.
     [
       "getInvoiceTotals",
       "GET",
       "/v1/invoice-totals",
-      ["management", "operations", "customer_service", "accountant", "admin"],
+      ["management", "operations", "accountant", "admin"],
       "none",
       "addition",
     ],
@@ -4228,7 +4228,17 @@ describe("MER2 FIN-02 R601-R603 T22: monthly invoice drafts", () => {
     expect(check("InvoiceSummary", { ...invoice, customer_phone: "x" }).length).toBeGreaterThan(0);
   });
 
-  it("RA17 DR25: the totals of A19 carry amounts and counts only", () => {
+  it("RA17 FIN-03 FIN-07: the list filters on the late mark and on the TTN states of the contract", () => {
+    const params = op("listInvoices").parameters as { name?: string; schema?: Json }[];
+    const schemaOf = (name: string) => params.find((p) => p.name === name)?.schema;
+    expect(schemaOf("overdue")).toEqual({ type: "boolean" });
+    expect(schemaOf("el_fatoora_status")).toEqual({
+      type: "array",
+      items: { $ref: "#/components/schemas/ElFatooraStatus" },
+    });
+  });
+
+  it("RA17 DR02: the totals of A19 carry amounts and counts only", () => {
     const due = { due_millimes: 1500, invoices: 1 };
     const totals = {
       generated_at: "2026-12-01T08:00:00Z",

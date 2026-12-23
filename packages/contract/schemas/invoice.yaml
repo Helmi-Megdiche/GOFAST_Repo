@@ -76,7 +76,8 @@ InvoiceFields:
       type: boolean
       description: >-
         RA17 (FIN-07, R211): something is still due and today (Africa/Tunis) is after `due_on`. Never true without a `due_on`: a per-order
-        invoice has no date to pass. Optional only until the API sends it (RA17).
+        invoice has no date to pass. It is about this invoice: a customer record's "avec impayé" also counts an unpaid return fee (R605) and
+        leaves out a company that is no longer active. Optional only until the API sends it (RA17).
 InvoiceLine:
   type: object
   required: [order_id, tracking_number, kind, parcel_index, service, net_millimes, vat_rate]
