@@ -20,6 +20,10 @@ const PAYOUT = uuid(70);
 const OLD_PAYOUT = uuid(71);
 const INVOICE = uuid(90);
 
+/** The heading is checked in the three languages. */
+const ALL_LOCALES = [...LOCALES, { code: "en", dir: "ltr" }] as const;
+const COMPANY_NAME = "Comptoir-Fictif-des-Essais-et-des-Exemples";
+
 const err = (status: number, fields: { name: string; reason: string }[] = []) => {
   const body = apiError(status, fields);
   body.error.message = "SERVER TEXT, never shown";
@@ -270,6 +274,15 @@ async function fakeApi(page: Page) {
         google: false,
         locale: "fr",
         notifications: NOTIFICATIONS,
+      });
+    }
+    if (path === "/v1/me/company") {
+      return ok({
+        id: COMPANY,
+        status: "active",
+        legal_name: COMPANY_NAME,
+        tax_number: "0000000/A/M/000",
+        created_at: "2026-01-05T08:00:00Z",
       });
     }
     if (path === "/v1/services") return ok(catalog());
@@ -731,3 +744,24 @@ for (const locale of LOCALES) {
     });
   }
 }
+
+for (const locale of ALL_LOCALES) {
+  test(`PRO-01 P01: the heading is the company name (${locale.code})`, async ({ page }) => {
+    await fakeApi(page);
+    await page.setViewportSize({ width: 360, height: 800 });
+    await page.goto(`/${locale.code}/pro`);
+    await expect(page.locator("h1")).toHaveText(COMPANY_NAME);
+    await expect(main(page).locator("[data-chart]").first()).toBeVisible();
+    await checkPage(page, locale, `rc3-api-p01-${locale.code}`);
+  });
+}
+
+test("PRO-01 P01: a failing company read keeps the generic title, silently", async ({ page }) => {
+  const api = await fakeApi(page);
+  api.plan("GET /v1/me/company", { status: 500, body: err(500) });
+  await page.goto("/fr/pro");
+  await expect.poll(() => api.calls("GET", "/v1/me/company").length).toBe(1);
+  await expect(main(page).locator("[data-chart]").first()).toBeVisible();
+  await expect(page.locator("h1")).toHaveText("Espace commerçant");
+  await expect(main(page).getByRole("alert")).toHaveCount(0);
+});

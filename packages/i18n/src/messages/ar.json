@@ -1200,6 +1200,14 @@
       "addressLabel": "عنوان محفوظ",
       "recipientLabel": "مستلم محفوظ",
       "placeholder": "اختيار من دفتر عناويني"
+    },
+    "pickupPoints": {
+      "legend": "نقطة الاستلام",
+      "other": "عنوان آخر",
+      "otherHint": "أدخل عنوانًا أدناه.",
+      "placeholder": "اختر نقطة استلام",
+      "failed": "تعذّر تحميل نقاط الاستلام.",
+      "retry": "أعد المحاولة"
     }
   },
   "auth": {

@@ -39,8 +39,9 @@ import {
  * bottom. SMK-01 saves the account it makes; SMK-02 signs the seed account in and saves that session; SMK-03 to
  * SMK-06 are one serial group on ONE page (the draft, then the order, then its number go from one test to the next,
  * and a failure skips the rest of the group); SMK-07 and SMK-08 start from the saved sessions. A test whose
- * session was not saved skips itself and says which test did not save it. SMK-11 and SMK-12 are a last serial group on one page:
- * the seed merchant signs in and places its order, and it reads SMK-02's session for the customer's order.
+ * session was not saved skips itself and says which test did not save it. SMK-11 to SMK-13 are a last serial group on one page:
+ * the seed merchant signs in and places its order, and it reads SMK-02's session for the customer's order; SMK-13 adds two
+ * pickup points, picks one on the order's first step and deletes them again.
  *
  * Limits of the API (auth.service.ts LIMITS): sign-up 5 per IP per hour, sign-in 5 per phone per 15 minutes, codes
  * 10 per IP per 15 minutes. The whole run uses 1 sign-up, 1 sign-in on the seed phone, 1 on the merchant's phone,
@@ -851,5 +852,38 @@ test.describe("the merchant's orders: list, search, detail, slip, cancel", () =>
     await expect(main(page).getByText(fr.claims.detail.notFound.title)).toBeVisible();
     const direct = await page.request.get(`/v1/tickets/${theirs}`);
     expect(direct.status(), "GET /v1/tickets/{id} as the merchant").toBe(404);
+  });
+
+  test("SMK-13 PRO-03 EX12: the merchant picks one of its pickup points on the order's first step", async ({
+    baseURL,
+  }) => {
+    test.skip(!order, "the merchant did not sign in");
+    const headers = { origin: new URL(baseURL as string).origin };
+    const points = [
+      { label: "Point de test A", text: "3 rue des Jasmins", landmark: "Porte bleue" },
+      { label: "Point de test B", text: "7 rue des Oliviers", landmark: "" },
+    ];
+    const made: string[] = [];
+    try {
+      for (const data of points) {
+        const created = await page.request.post("/v1/me/pickup-points", { headers, data });
+        expect(created.status(), "POST /v1/me/pickup-points").toBe(201);
+        made.push(((await created.json()) as { id: string }).id);
+      }
+      await page.goto("/fr/commander/expediteur");
+      const first = page.getByRole("radio", { name: points[0]!.label });
+      const second = page.getByRole("radio", { name: points[1]!.label });
+      await expect(first).toBeVisible();
+      await reactAttached(second);
+      await second.check();
+      await expect(
+        page.getByRole("textbox", { name: fr.order.sender.address, exact: true }),
+      ).toHaveValue(points[1]!.text);
+    } finally {
+      for (const id of made) {
+        const removed = await page.request.delete(`/v1/me/pickup-points/${id}`, { headers });
+        expect(removed.status(), "DELETE /v1/me/pickup-points/{id}").toBe(204);
+      }
+    }
   });
 });

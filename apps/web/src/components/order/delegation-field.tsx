@@ -56,13 +56,15 @@ export function useDelegationAddress(value: AddressDraft, onChange: (next: Addre
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const status = checking
-    ? t("checking")
-    : value.zone?.status === "in-zone"
-      ? t("inZone")
-      : value.zone?.status === "out-of-zone"
-        ? t("outOfZone")
-        : null;
+  // A pickup point or a saved address picked during a check takes the délégation away: nothing is checked.
+  const status =
+    checking && value.zoneId
+      ? t("checking")
+      : value.zone?.status === "in-zone"
+        ? t("inZone")
+        : value.zone?.status === "out-of-zone"
+          ? t("outOfZone")
+          : null;
 
   return {
     catalog,

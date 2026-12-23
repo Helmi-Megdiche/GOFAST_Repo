@@ -4665,6 +4665,12 @@ native-speaker review before release (CLAUDE.md).
 | `order.parcel.types.small.name` | طرد صغير | Petit colis | [ ] |
 | `order.parcel.weight` | الوزن التقديري (كغ) | Poids estimé (kg) | [ ] |
 | `order.parcel.weightN` | وزن الطرد {n} (كغ) | Poids du colis {n} (kg) | [ ] |
+| `order.pickupPoints.failed` | تعذّر تحميل نقاط الاستلام. | Impossible de charger vos points d'enlèvement. | [ ] |
+| `order.pickupPoints.legend` | نقطة الاستلام | Point d'enlèvement | [ ] |
+| `order.pickupPoints.other` | عنوان آخر | Autre adresse | [ ] |
+| `order.pickupPoints.otherHint` | أدخل عنوانًا أدناه. | Saisissez une adresse ci-dessous. | [ ] |
+| `order.pickupPoints.placeholder` | اختر نقطة استلام | Choisissez un point d'enlèvement | [ ] |
+| `order.pickupPoints.retry` | أعد المحاولة | Réessayer | [ ] |
 | `order.price.changed` | تغيّر السعر من <previous></previous> إلى <next></next>. | Le prix a changé : <previous></previous> → <next></next>. | [ ] |
 | `order.price.detail` | تفاصيل السعر | Détail du prix | [ ] |
 | `order.price.example` | مبالغ على سبيل المثال. | Montants d'exemple. | [ ] |
