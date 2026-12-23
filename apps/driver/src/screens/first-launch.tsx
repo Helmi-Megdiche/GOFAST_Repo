@@ -56,8 +56,8 @@ export function FirstLaunchScreen() {
   /** The PIN typed twice: a corrected code is sent with it straight away. */
   const confirmedRef = useRef<string | null>(null);
   /**
-   * What the last request with an `unavailable` answer carried: that enrolment may have happened, so the next step asks first. Only a
-   * definitive answer of `registerPhone` clears it (and leaving), never a change of number or PIN. `mixed`: two unsure requests carried
+   * What the last request with an `unavailable` answer carried: that enrolment may have happened, so the next step asks first. Only an
+   * answer that settles it clears it (and leaving), never a change of number or PIN. `mixed`: two unsure requests carried
    * different things, so nobody knows which one enrolled the phone.
    */
   const unsureRef = useRef<{ phone: string; pin: string } | "mixed" | null>(null);
@@ -292,15 +292,16 @@ export function FirstLaunchScreen() {
       .registerPhone({ phone, code, pin })
       .catch(() => ({ ok: false, reason: "unavailable" }) as const);
     if (!aliveRef.current) return;
-    if (result.ok || result.reason !== "unavailable") unsureRef.current = null;
-    else if (sent === null) unsureRef.current = { phone, pin };
-    else if (sent === "mixed" || sent.phone !== phone || sent.pin !== pin) {
-      unsureRef.current = "mixed";
-    }
+    const mixed = sent === "mixed" || (sent !== null && (sent.phone !== phone || sent.pin !== pin));
     if (result.ok) {
-      await signInAndLeave(pin);
+      // A lost answer is read as ok when the phone turns out enrolled: it may be by the earlier request, with its own PIN.
+      if (mixed) leaveEnrolled();
+      else await signInAndLeave(pin);
       return;
     }
+    if (result.reason === "unavailable") unsureRef.current = mixed ? "mixed" : { phone, pin };
+    // These three do not say how an earlier unsure request ended: it may have spent the code and still be enrolling the phone.
+    else if (!["noCode", "busy", "locked"].includes(result.reason)) unsureRef.current = null;
     switch (result.reason) {
       case "wrongCode":
         codeRefused({ kind: "wrong", attemptsLeft: result.attemptsLeft });
@@ -422,6 +423,8 @@ export function FirstLaunchScreen() {
         phone={phone}
         value={code}
         onChange={(value) => {
+          // What is being sent stays what a retry sends.
+          if (busyRef.current) return;
           setCode(value);
           if (codeError?.kind !== "locked") setCodeError(null);
         }}

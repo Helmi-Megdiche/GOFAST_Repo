@@ -356,6 +356,61 @@ describe("LIV-01 first launch screen", () => {
     expect(s.signIn).not.toHaveBeenCalled();
   });
 
+  it("LIV-01 unsure with one PIN, then another, then the first again: still not signed in", async () => {
+    const s = await unsure();
+    for (const digits of ["1111", PIN]) {
+      await click(f.back);
+      await submit();
+      if (digits === PIN) lookupSays(known());
+      else s.register.mockResolvedValueOnce({ ok: false, reason: "unavailable" });
+      await pin(digits);
+      await pin(digits);
+    }
+    expect(where).toBe(AT_SIGN_IN);
+    expect(s.signIn).not.toHaveBeenCalled();
+  });
+
+  it("LIV-01 unsure, then another PIN answered ok: the earlier request may be the one that enrolled, no sign-in", async () => {
+    const s = await unsure();
+    await click(f.back);
+    await submit();
+    s.register.mockImplementationOnce(async () => {
+      lookupSays(known());
+      return { ok: true };
+    });
+    await pin("1111");
+    await pin("1111");
+    expect(where).toBe(AT_SIGN_IN);
+    expect(s.signIn).not.toHaveBeenCalled();
+  });
+
+  it.each([{ reason: "noCode" } as const, { reason: "busy" } as const])(
+    "LIV-01 unsure, then $reason: a resend still looks the phone up first",
+    async ({ reason }) => {
+      const s = await unsure(0);
+      s.register.mockResolvedValueOnce({ ok: false, reason });
+      await click(t.retry);
+      expect(heading()).toBe(f.code.title);
+      lookupSays(known());
+      await click(f.code.resend);
+      expect(where).toBe(AT_SIGN_IN);
+      expect(s.send).not.toHaveBeenCalled();
+    },
+  );
+
+  it("LIV-01 the code cannot be edited while it is being sent", async () => {
+    const s = spies();
+    await answer({ ok: false, reason: "wrongCode", attemptsLeft: 4 });
+    let finish!: (result: { ok: false; reason: "unavailable" }) => void;
+    s.register.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+    await type(WALID.smsCode);
+    await submit();
+    await type("12");
+    expect(input().value).toBe(WALID.smsCode);
+    await act(async () => finish({ ok: false, reason: "unavailable" }));
+    await settle();
+  });
+
   it("LIV-01 the notice on sign-in is gone at the first key press", async () => {
     lookupSays({ known: false });
     vi.spyOn(driverAuthPort(), "registerPhone").mockImplementationOnce(async () => {
