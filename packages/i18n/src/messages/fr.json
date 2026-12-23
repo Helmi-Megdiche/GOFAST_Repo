@@ -1704,7 +1704,9 @@
       },
       "notFound": {
         "title": "Commande ou facture introuvable",
-        "text": "Cette commande ou cette facture n'existe pas dans votre compte."
+        "text": "Cette commande ou cette facture n'existe pas dans votre compte.",
+        "titleCompany": "Commande introuvable",
+        "textCompany": "Cette commande n'existe pas dans votre entreprise."
       },
       "contesting": "Vous contestez la facture <num></num>.",
       "pick": {
@@ -1759,7 +1761,8 @@
       },
       "notFound": {
         "title": "Réclamation introuvable",
-        "text": "Cette réclamation n'existe pas dans votre compte."
+        "text": "Cette réclamation n'existe pas dans votre compte.",
+        "textCompany": "Cette réclamation n'existe pas dans votre entreprise."
       },
       "ref": "Référence",
       "thread": "Échanges",
@@ -2909,6 +2912,30 @@
             "unavailable": "Le service ne répond pas : rien n'a changé.",
             "retry": "Réessayer",
             "unsure": "La connexion a été coupée : le téléphone n'est peut-être pas révoqué. Réessayez, c'est sans risque."
+          },
+          "register": {
+            "action": "Enregistrer le téléphone",
+            "restart": "Recommencer l'enregistrement",
+            "waiting": "En attente du premier lancement de l'application par le livreur, jusqu'au <date></date>.",
+            "explain": "Le livreur ouvre l'application, saisit ce numéro, reçoit un code par SMS et choisit son code PIN.",
+            "phone": "Numéro du téléphone",
+            "phoneInvalid": "Numéro invalide. Exemple : +216 20 000 000.",
+            "phoneRefused": "Ce numéro n'est pas accepté.",
+            "cancel": "Annuler",
+            "submit": "Ouvrir l'enregistrement",
+            "sending": "Ouverture…",
+            "opened": "Enregistrement ouvert. Le livreur peut maintenant lancer l'application sur son téléphone.",
+            "errors": {
+              "activePhone": "Un téléphone est déjà enregistré pour ce livreur. Révoquez-le d'abord.",
+              "phoneTaken": "Un autre compte utilise déjà ce numéro.",
+              "form": "Certaines valeurs sont refusées. Vérifiez la saisie.",
+              "notFound": "Ce livreur n'existe plus.",
+              "forbidden": "Votre rôle ne permet pas d'enregistrer un téléphone.",
+              "tooMany": "Trop de demandes. Réessayez dans {minutes} min.",
+              "busy": "Le serveur est occupé : rien n'a changé. Réessayez.",
+              "unavailable": "Le service ne répond pas : rien n'a changé.",
+              "unsure": "La connexion a été coupée : l'enregistrement est peut-être ouvert. Réessayez, c'est sans risque."
+            }
           }
         }
       },
@@ -2916,6 +2943,29 @@
         "label": "{name}, {governorate}",
         "labelInactive": "{name}, {governorate} (désactivée)",
         "unknown": "…"
+      },
+      "create": {
+        "action": "Ajouter",
+        "title": "Ajouter un livreur",
+        "name": "Nom",
+        "nameMissing": "Saisissez le nom du livreur.",
+        "nameRefused": "Ce nom n'est pas accepté.",
+        "phone": "Téléphone",
+        "phoneHint": "Le livreur recevra son code par SMS à ce numéro.",
+        "phoneInvalid": "Numéro invalide. Exemple : +216 20 000 000.",
+        "phoneRefused": "Ce numéro n'est pas accepté.",
+        "cancel": "Annuler",
+        "submit": "Créer le compte",
+        "sending": "Création…",
+        "errors": {
+          "phoneTaken": "Un compte existe déjà avec ce numéro (livreur, client ou équipe).",
+          "form": "Certaines valeurs sont refusées. Vérifiez la saisie.",
+          "forbidden": "Votre rôle ne permet pas d'ajouter un livreur.",
+          "tooMany": "Trop de demandes. Réessayez dans {minutes} min.",
+          "busy": "Le serveur est occupé : rien n'a été créé. Réessayez.",
+          "unavailable": "Le service ne répond pas : rien n'a été créé.",
+          "unsure": "La connexion a été coupée : le livreur est peut-être créé. Vérifiez la liste avant de réessayer."
+        }
       }
     },
     "dashboard": {
@@ -4170,6 +4220,8 @@
         "driver_account_created": "Compte livreur créé",
         "driver_device_enrolled": "Téléphone de livreur enregistré",
         "driver_device_removed": "Téléphone de livreur retiré",
+        "driver_phone_registrationOpened": "Enregistrement d'un téléphone de livreur ouvert",
+        "driver_phone_registrationClosed": "Enregistrement d'un téléphone de livreur fermé",
         "lossDeclared": "Déclaration de perte",
         "lossValidated": "Validation de perte",
         "order_edit": "Commande modifiée",

@@ -235,9 +235,17 @@ export const ROWS: Row[] = [
   {
     id: "DR19",
     letters: { Dir: "V", Ops: "V", Log: "G", Adm: "G" },
-    // GH-290: the profile of a driver (zones, vehicle, papers), the part of DR19 that R302 needs. The list of drivers is BO-11 (#62).
-    operations: [read("getDriverProfile"), write("updateDriverProfile")],
-    missing: { what: "the list of drivers and their documents (BO-11)", blockedBy: BO },
+    // GH-290: the profile of a driver (zones, vehicle, papers), the part of DR19 that R302 needs.
+    // BO-11 (#189): the drivers list, one driver, a new driver and the registration of their phone.
+    operations: [
+      read("listDrivers"),
+      read("getDriver"),
+      read("getDriverProfile"),
+      write("createDriver"),
+      write("openDriverPhoneRegistration"),
+      write("updateDriverProfile"),
+    ],
+    missing: { what: "the documents of the driver (BO-11)", blockedBy: BO },
   },
   {
     id: "DR20",
@@ -593,6 +601,10 @@ export const NO_ROW: Record<string, string> = {
   deleteRecipient: "own saved recipients of a customer",
   getDriverDevice: "sign-in hint of a phone, public by design (LIV-01); driver-signin.int.test.ts",
   createDriverSession: "driver sign-in by phone and PIN (LIV-01); driver-signin.int.test.ts",
+  sendDriverRegistrationCode:
+    "first launch of the driver app, no session yet, public by design (LIV-01, #189); driver-registration.int.test.ts",
+  registerDriverPhone:
+    "first launch of the driver app, the SMS code is the proof (LIV-01, #189); driver-registration.int.test.ts",
   getMyBalance:
     'own balance of an individual; `return-balance.int.test.ts` "GH-182 R605: GET /v1/me/balance" (a merchant gets 403)',
   getStaging:

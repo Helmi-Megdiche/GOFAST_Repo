@@ -328,6 +328,7 @@ describe("definer functions", () => {
       "create_contact_request",
       "create_contract", // MER1 (0068)
       "create_customer", // BOR7 (0095): owned by fastgo_account_writer, called by the app
+      "create_driver", // RA1 (0106): the driver definers below are owned by fastgo_driver_writer
       "create_google_account",
       "create_mission_photo", // GH-230 (0036): the failure photo definers, owned by fastgo_driver_writer
       "create_price_list", // ADM2 (0083)
@@ -363,11 +364,15 @@ describe("definer functions", () => {
       "driver_enrol",
       "driver_enrol", // the form with a platform
       "driver_last_position", // BOR1 (0081): internal, the one place that says where a position comes from
+      "driver_list_rows",
       "driver_me",
       "driver_mission_items",
       "driver_missions",
       "driver_position_live", // BOR1 (0081): the trigger of core.driver_duty, writes driver.position
       "driver_proof_alert", // GH-230 (0050): R404, internal, owned by fastgo_driver_writer
+      "driver_register_device",
+      "driver_registration_open",
+      "driver_registration_wrong_code",
       "driver_sign_in_row",
       "edit_order", // BO-04 DR06 (0059): the whole write of an edit, owned by fastgo_order_writer, called by the app; it re-checks role, state and missions
       "email_order_payload", // CLX1 (0082): the confirmation e-mail, read by the worker
@@ -404,6 +409,7 @@ describe("definer functions", () => {
       "mission_pickup_failed",
       "move_parcel",
       "move_parcel_apply", // GH-38 SUI-04 (0058): the shared SQL of the staff return and the R503 return, internal
+      "open_driver_registration",
       "order_event_actors",
       "order_phone_account",
       "order_proof_file", // BOR3 (0091)
@@ -729,6 +735,13 @@ describe("definer functions", () => {
         "store_image_proofs",
         "driver_duty_track",
         "record_positions",
+        // RA1 (0106): the app calls the six
+        "create_driver",
+        "open_driver_registration",
+        "driver_list_rows",
+        "driver_register_device",
+        "driver_registration_open",
+        "driver_registration_wrong_code",
       ];
       // 0097: the one definer of the cash writer in `core`, for the driver reads (driver_missions).
       if (f.proname === "mission_cash_recorded_elsewhere") {
@@ -748,6 +761,12 @@ describe("definer functions", () => {
             "remove_driver_device",
             "touch_driver_device",
             "touch_driver_live", // LIVE3: the ws process (app login)
+            "create_driver",
+            "open_driver_registration",
+            "driver_list_rows",
+            "driver_register_device",
+            "driver_registration_open",
+            "driver_registration_wrong_code",
             "set_driver_duty",
             "driver_missions",
             "accept_mission",

@@ -274,6 +274,11 @@ const DRIVER = new Set([
   "createDriverSession",
   "listDevices",
   "deleteDevice",
+  // BO-11 (#189): the definers of 0106 read the stored role themselves.
+  "listDrivers",
+  "getDriver",
+  "createDriver",
+  "openDriverPhoneRegistration",
 ]);
 
 /**

@@ -6,12 +6,15 @@ import {
   PAPER_STATES,
   PLATFORMS,
   VEHICLE_KINDS,
+  createDriver,
   fetchDevices,
   fetchDriver,
   fetchDrivers,
   fetchZones,
   formFromProfile,
   isBlocked,
+  newDriverOf,
+  openPhoneRegistration,
   patchBody,
   revokeDevice,
   updateProfile,
@@ -43,6 +46,7 @@ const item = (over: Partial<DriverItem> = {}): DriverItem => ({
   insurance_until: "2027-05-14",
   inspection_until: null,
   papers: { insurance: "ok", inspection: "missing" },
+  phone_registration_until: null,
   ...over,
 });
 
@@ -386,5 +390,72 @@ describe("revokeDevice", () => {
     [504, undefined, "unsure"],
   ])("%i is %s", async (code, body, expected) => {
     expect(await revokeDevice(answering(code, body).client, "d1")).toEqual({ status: expected });
+  });
+});
+
+const errorOf = (...fields: [string, string][]) => ({
+  error: { code: "X", fields: fields.map(([name, reason]) => ({ name, reason })) },
+});
+
+describe("BO-11 DR19 the new driver and the phone registration", () => {
+  const body = { name: "Sami T.", phone: "+21620123000" };
+
+  it("the form: name trimmed, a Tunisian number in any usual writing; nothing else is sent", () => {
+    expect(newDriverOf("  Sami T. ", "20 123 000")).toEqual({ body });
+    expect(newDriverOf("Sami T.", "0021620123000")).toEqual({ body });
+    expect(newDriverOf(" ", "2012300")).toEqual({ problems: { name: true, phone: true } });
+    expect(newDriverOf("Sami T.", "+33612345678")).toEqual({
+      problems: { name: false, phone: true },
+    });
+  });
+
+  it("create: POSTs the body with no key and reads the driver of a 201", async () => {
+    const { client, seen } = answering(201, item());
+    expect(await createDriver(client, body)).toEqual({ status: "ok", driver: item() });
+    expect(seen.map((c) => [c.line, c.body])).toEqual([["POST /v1/drivers", body]]);
+    expect(seen[0]!.headers["idempotency-key"]).toBeUndefined();
+  });
+
+  it("registration: POSTs the number to the driver's route", async () => {
+    const { client, seen } = answering(200, item());
+    expect(await openPhoneRegistration(client, ID, body.phone)).toEqual({
+      status: "ok",
+      driver: item(),
+    });
+    expect(seen.map((c) => [c.line, c.body])).toEqual([
+      [`POST /v1/drivers/${ID}/phone-registration`, { phone: body.phone }],
+    ]);
+  });
+
+  const shared: [number, unknown, object][] = [
+    [422, errorOf(["phone", "phoneTaken"]), { status: "phoneTaken" }],
+    [400, errorOf(["phone", "invalid"]), { status: "invalid", fields: ["phone"] }],
+    [400, errorOf(["zzz", "invalid"]), { status: "invalid", fields: ["form"] }],
+    [401, errorOf(), { status: "unauthorized" }],
+    [403, errorOf(), { status: "forbidden" }],
+    [409, busy, { status: "busy" }],
+    [429, errorOf(), { status: "tooMany", seconds: 60 }],
+    [500, errorOf(), { status: "unavailable" }],
+    [502, errorOf(), { status: "unsure" }],
+    [504, errorOf(), { status: "unsure" }],
+  ];
+  it.each(shared)("both calls map %i %j", async (status, reply, expected) => {
+    expect(await createDriver(answering(status, reply).client, body)).toEqual(expected);
+    expect(await openPhoneRegistration(answering(status, reply).client, ID, body.phone)).toEqual(
+      expected,
+    );
+  });
+
+  it("registration: 404 is notFound, and a 409 is told apart by field and reason", async () => {
+    const open = (status: number, reply: unknown) =>
+      openPhoneRegistration(answering(status, reply).client, ID, body.phone);
+    expect(await open(404, errorOf())).toEqual({ status: "notFound" });
+    expect(await open(409, errorOf(["phone", "activePhone"]))).toEqual({ status: "activePhone" });
+    expect(await open(409, busy)).toEqual({ status: "busy" });
+  });
+
+  it("a cut is unsure", async () => {
+    expect(await createDriver(throwing(), body)).toEqual({ status: "unsure" });
+    expect(await openPhoneRegistration(throwing(), ID, body.phone)).toEqual({ status: "unsure" });
   });
 });

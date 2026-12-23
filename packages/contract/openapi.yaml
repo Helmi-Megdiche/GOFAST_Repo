@@ -173,6 +173,8 @@ paths:
     $ref: paths/zone.yaml
   /v1/drivers/{id}/profile:
     $ref: paths/driver-profile.yaml
+  /v1/drivers/{id}/phone-registration:
+    $ref: paths/driver-phone-registration.yaml
   /v1/positions:
     $ref: paths/positions.yaml
   /v1/parcels/{id}/proofs:
@@ -215,6 +217,10 @@ paths:
     $ref: paths/recipient-links.yaml
   /v1/driver/devices/{device_id}:
     $ref: paths/driver-device.yaml
+  /v1/driver/registrations/code:
+    $ref: paths/driver-registration-code.yaml
+  /v1/driver/registrations:
+    $ref: paths/driver-registrations.yaml
   /v1/driver/sessions:
     $ref: paths/driver-sessions.yaml
   /v1/driver/session:

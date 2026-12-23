@@ -196,7 +196,11 @@ else redis.call('SET', KEYS[1], ARGV[2], 'PX', ARGV[3]) end
 return 1`;
 
 /** The Redis key of a driver's PIN state (count and lock): an HMAC of the account id, nothing readable (RV-18). */
-const pinKeyOf = (keys: Keys, driverId: string) => `pin:${keys.mac("driver-pin", driverId)}`;
+export const pinKeyOf = (keys: Keys, driverId: string) => `pin:${keys.mac("driver-pin", driverId)}`;
+
+/** The rate-limit key of one phone's sign-in tries. `limit()` builds the same one; a new registration of the phone clears it. */
+export const deviceSignInKeyOf = (keys: Keys, deviceHash: string) =>
+  `rl:driver-login-device:${keys.mac("driver-login-device", deviceHash)}`;
 
 function parsePin(raw: string | null): PinState {
   if (!raw) return INITIAL_PIN_STATE;
@@ -377,7 +381,12 @@ export class DriverService {
   }
 
   /** `GET /v1/devices`: row-level security decides (a driver their own, Logistique and Admin all); newest first. */
-  async list(actor: Actor, q: { cursor?: string; limit: number }): Promise<Schemas["DeviceList"]> {
+  async list(
+    actor: Actor,
+    q: { driverId?: string; cursor?: string; limit: number },
+  ): Promise<Schemas["DeviceList"]> {
+    // The filter narrows what row-level security already shows: another driver's id is an empty page for a driver.
+    const of = q.driverId === undefined ? sql`true` : sql`driver_id = ${q.driverId}::uuid`;
     let after = sql`true`;
     if (q.cursor) {
       const m = TIMED_CURSOR.exec(Buffer.from(q.cursor, "base64url").toString("utf8"));
@@ -390,7 +399,7 @@ export class DriverService {
         tx.execute(
           sql`select id, driver_id, label, enrolled_at, last_seen_at,
                      to_char(enrolled_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as cursor_at
-                from core.driver_devices where removed_at is null and ${after}
+                from core.driver_devices where removed_at is null and ${of} and ${after}
                order by enrolled_at desc, id desc limit ${q.limit + 1}`,
         ),
       )

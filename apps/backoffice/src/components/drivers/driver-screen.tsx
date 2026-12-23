@@ -23,6 +23,9 @@ import { DevicesCard } from "./devices-card";
 import { EditForm } from "./edit-form";
 import { PaperBadge } from "./paper-badge";
 
+/** What a write left to say after the screen has read the driver again. */
+type Notice = "saved" | "revoked" | "registrationOpened" | "activePhone" | null;
+
 /** The cahier's matrix says who writes (DR19 "G": the form) and who sees the phones (DR20 "G": list and revoke). The API checks again on every call. */
 const canManage = (role: string | null, row: "DR19" | "DR20") =>
   role !== null && isBackofficeRole(role) && rightOf(role as BackofficeRole, row) === "G";
@@ -39,7 +42,7 @@ export function DriverScreen({ id }: { id: string }) {
   const canPhones = canManage(role, "DR20");
   const { answer, reload } = useRead((client) => fetchDriver(client, id), id);
   // The notice outlives the re-read that follows a write: the screen is unmounted while it reads again.
-  const [notice, setNotice] = useState<"saved" | "revoked" | null>(null);
+  const [notice, setNotice] = useState<Notice>(null);
 
   return (
     <>
@@ -88,8 +91,8 @@ function Found({
   profile: DriverProfile;
   canEdit: boolean;
   canPhones: boolean;
-  notice: "saved" | "revoked" | null;
-  onChanged: (what: "saved" | "revoked" | null) => void;
+  notice: Notice;
+  onChanged: (what: Notice) => void;
 }) {
   const t = useTranslations("backoffice.drivers.detail");
   const zoneText = useTranslations("backoffice.drivers.zone");
@@ -118,7 +121,15 @@ function Found({
       />
       {notice ? (
         <div ref={noticeRef} tabIndex={-1}>
-          <Alert tone="success">{notice === "saved" ? t("saved") : t("devices.revoked")}</Alert>
+          <Alert tone={notice === "activePhone" ? "warning" : "success"}>
+            {notice === "saved"
+              ? t("saved")
+              : notice === "revoked"
+                ? t("devices.revoked")
+                : notice === "activePhone"
+                  ? t("devices.register.errors.activePhone")
+                  : t("devices.register.opened")}
+          </Alert>
         </div>
       ) : null}
       {isBlocked(item) ? <Alert tone="warning">{t("blocked")}</Alert> : null}
@@ -198,6 +209,9 @@ function Found({
         {canPhones ? (
           <DevicesCard
             driverId={item.driver_id}
+            phone={item.phone}
+            registrationUntil={item.phone_registration_until}
+            onRegistration={onChanged}
             onRevoked={() => onChanged("revoked")}
             onActivity={() => onChanged(null)}
           />

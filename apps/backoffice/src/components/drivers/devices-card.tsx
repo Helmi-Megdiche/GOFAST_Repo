@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Alert, Button, Card } from "@fastgo/ui";
+import { PhoneRegistration } from "./phone-registration";
 import { fetchDevices, revokeDevice, type Device } from "@/lib/drivers";
 import { DateTime } from "../format";
 import { Loading, ReadError } from "../orders/read-states";
@@ -15,16 +16,23 @@ type Outcome = {
 } | null;
 
 /**
- * DR20: the phones of a driver, for Logistique and Admin (GET /v1/devices?driver_id=).
+ * DR20: the phones of a driver, for Logistique and Admin (GET /v1/devices?driver_id=). With no phone, the registration of one (DR19).
  * "Revoke" asks for a confirmation that says what happens: the phone can no longer sign in and the driver goes off duty (Helmi, 14 Dec 2026).
  * The confirmation is in the page, not a dialog, so Escape cancels it and nothing can close it while the call runs.
  */
 export function DevicesCard({
   driverId,
+  phone,
+  registrationUntil,
+  onRegistration,
   onRevoked,
   onActivity,
 }: {
   driverId: string;
+  phone: string;
+  registrationUntil: string | null;
+  /** A registration was opened, or refused because a phone is already registered: the screen reads the driver again. */
+  onRegistration: (what: "registrationOpened" | "activePhone") => void;
   onRevoked: () => void;
   /** Any new action clears the notice of the previous one. */
   onActivity: () => void;
@@ -85,7 +93,16 @@ export function DevicesCard({
       ) : answer.status !== "ok" ? (
         <ReadError message={t("loadError")} retry={t("errors.retry")} onRetry={reload} />
       ) : answer.devices.length === 0 ? (
-        <p className="text-muted">{t("none")}</p>
+        <>
+          <p className="text-muted">{t("none")}</p>
+          <PhoneRegistration
+            driverId={driverId}
+            phone={phone}
+            until={registrationUntil}
+            onDone={onRegistration}
+            onActivity={onActivity}
+          />
+        </>
       ) : (
         <ul className="flex flex-col gap-3">
           {answer.devices.map((device) => (

@@ -1,0 +1,27 @@
+post:
+  operationId: sendDriverRegistrationCode
+  summary: Send the first-launch code to a driver's phone
+  description: >-
+    LIV-01, team decision #189. Public: the phone has no session yet. The driver types their number at the first launch of the app. The
+    same answer whether or not a registration is open for that number; the SMS leaves only when one is. It goes through the outbox, in the language of `Accept-Language`. The code has the length, the
+    life, the resend delay and the limits of `createPhoneCheck` (429 with `Retry-After`), but it is not a phone check: no other route accepts it.
+  tags: [driver]
+  x-roles: [public]
+  x-replay: none
+  x-cahier: addition
+  security: []
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema: { $ref: "../schemas/driver.yaml#/DriverRegistrationCodeRequest" }
+  responses:
+    "202":
+      description: Accepted. It does not say whether an SMS leaves.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/account.yaml#/PhoneCheckSent" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "429": { $ref: "../responses/errors.yaml#/TooManyAttempts" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

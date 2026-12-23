@@ -25,7 +25,7 @@ import { useLoader } from "./use-loader";
 
 /** C07, one claim (ESP-06): the thread without internal notes (T30), the reply, the reopening (R804). */
 export function ClaimDetailView({ reference, space }: { reference: string; space: OrderSpace }) {
-  const { claims } = ORDER_SPACES[space];
+  const { claims, merchant } = ORDER_SPACES[space];
   const t = useTranslations("claims.detail");
   const { state, reload } = useLoader((session) => claimsPort().get(session, reference), reference);
   // Kept here, not in Found: the page shows "loading" while it reloads, which would drop the notice.
@@ -54,7 +54,7 @@ export function ClaimDetailView({ reference, space }: { reference: string; space
     return (
       <Card className="flex flex-col items-start gap-3">
         <h2 className="text-h4">{t("notFound.title")}</h2>
-        <p className="text-muted">{t("notFound.text")}</p>
+        <p className="text-muted">{t(merchant ? "notFound.textCompany" : "notFound.text")}</p>
         <Button as={Link} href={claims} variant="secondary">
           {t("back")}
         </Button>

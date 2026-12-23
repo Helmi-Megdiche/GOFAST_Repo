@@ -67,8 +67,8 @@ export function ClaimNew({ space }: { space: OrderSpace }) {
   if (state.data.status === "notFound") {
     return (
       <Card className="flex flex-col items-start gap-3">
-        <h2 className="text-h4">{t("notFound.title")}</h2>
-        <p className="text-muted">{t("notFound.text")}</p>
+        <h2 className="text-h4">{t(merchant ? "notFound.titleCompany" : "notFound.title")}</h2>
+        <p className="text-muted">{t(merchant ? "notFound.textCompany" : "notFound.text")}</p>
         <Button as={Link} href={claims} variant="secondary">
           {t("back")}
         </Button>

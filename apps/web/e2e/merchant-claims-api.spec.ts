@@ -291,6 +291,15 @@ test("EX10: a number that is not the company's is said on the field", async ({ p
   await expect(main(page).getByText("SERVER TEXT")).toHaveCount(0);
 });
 
+test("EX10: a link with a number that is not the company's says so, with no word of an invoice", async ({
+  page,
+}) => {
+  await fakeApi(page, { "GET /v1/orders": () => ok({ items: [], next_cursor: null }) });
+  await page.goto("/fr/pro/reclamations/nouvelle?commande=FG-9Z9Z-9Z9Z");
+  await expect(main(page).getByText("Commande introuvable")).toBeVisible();
+  await expect(main(page).getByText(/facture/i)).toHaveCount(0);
+});
+
 test("T30 C07: only the company's and GOFAST's messages, and a reply", async ({ page }) => {
   let replies = 0;
   const api = await fakeApi(page, {
@@ -367,6 +376,7 @@ for (const [name, ref] of [
     });
     await page.goto(`/fr/pro/reclamations/${ref}`);
     await expect(main(page).getByText("Réclamation introuvable")).toBeVisible();
+    await expect(main(page).getByText("n'existe pas dans votre entreprise")).toBeVisible();
     await expect(main(page).getByText(CODE)).toHaveCount(0);
     await expect(main(page).getByRole("link", { name: "Réclamations" }).last()).toHaveAttribute(
       "href",
