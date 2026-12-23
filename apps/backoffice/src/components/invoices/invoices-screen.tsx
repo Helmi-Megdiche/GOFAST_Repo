@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useSearchParams } from "next/navigation";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
+import type { Locale } from "@fastgo/i18n";
 import { isBackofficeRole } from "@fastgo/domain";
 import {
   Button,
@@ -20,14 +21,21 @@ import {
   THead,
   Tr,
 } from "@fastgo/ui";
-import { DateTime, Money } from "@/components/format";
+import { DateOnly, DateTime, Money, ltrNumber } from "@/components/format";
 import { Link, usePathname, useRouter } from "@/i18n/navigation";
+import { todayTunis } from "@/lib/dates";
+import { formatNumber } from "@/lib/indicators";
+import { invoiceRow, type InvoiceRow } from "@/lib/invoice-rows";
 import {
+  canExportInvoices,
   creditNoteDate,
   fetchCreditNotes,
+  canSeeInvoiceTotals,
+  fetchInvoiceTotals,
   fetchInvoices,
   type CreditNote,
   type InvoiceSummary,
+  type InvoiceTotals,
 } from "@/lib/invoices";
 import {
   CREDIT_STATUSES,
@@ -43,6 +51,7 @@ import {
   withView,
   type CreditNoteStatus,
   type InvoiceFilters,
+  type InvoiceView,
 } from "@/lib/invoices-filters";
 import { canIssueDrafts } from "@/lib/invoice-drafts";
 import { useSession } from "../session";
@@ -51,14 +60,22 @@ import { IssueMonth } from "./issue-month";
 import { ForbiddenPage, Loading, ReadError } from "../orders/read-states";
 import { useRead } from "../orders/use-read";
 import { MoreFooter, usePagedList } from "../list";
-import { CreditNotePdfLink, CreditStatusBadge, InvoicePdfLink, InvoiceStatusBadge } from "./shared";
+import { InvoiceExportButton } from "./export-button";
+import {
+  CreditNotePdfLink,
+  CreditStatusBadge,
+  ElFatooraBadge,
+  InvoicePdfLink,
+  SettlementBadges,
+} from "./shared";
+import { TotalTiles, TotalsError } from "./totals";
 
 /**
- * A19 (FIN-04, FIN-07, DR25): the invoices, newest first. The address is the source of truth: the chip (`vue`), the exact invoice number
- * (`numero`) and, on the credit-note chip, the step (`avoir`). "Non réglées" is the FIN-07 list (unpaid and partial), a list only: no reminder.
- * FIN-02: the "Brouillons" chip lists the monthly drafts of merchants, and the accountant issues the months that are over from the header.
- * Not drawn, because the API does not return it or the ticket leaves it out: the customer name (the list carries `customer_id` only), the tiles,
- * the due date column, the El Fatoora column and the export.
+ * A19 (FIN-02, FIN-03, FIN-04, FIN-07, DR25): the invoices, newest first, under four totals over all of them (RA17). The address is the
+ * source of truth: the chip (`vue`), the exact invoice number (`numero`) and, on the credit-note chip, the step (`avoir`). "En attente TTN"
+ * and "Refusées TTN" filter on El Fatoora, "Non réglées" is the FIN-07 list, "En retard" the overdue one, all lists only: no reminder.
+ * The "Brouillons" chip lists the monthly drafts of merchants; the accountant issues the months that are over and exports the invoice views
+ * as CSV. A field the API does not send shows "–". Not built: "Relancer", Excel and PDF exports.
  */
 export function InvoicesScreen() {
   const t = useTranslations("backoffice.invoices");
@@ -75,22 +92,48 @@ export function InvoicesScreen() {
   const role = me && isBackofficeRole(me.role) ? me.role : null;
   // Bumped when an issue run ends: the list on screen is read again.
   const [round, setRound] = useState(0);
+  // DR02: customer service reads the invoices but not the company's figures, so the route is not called for it.
+  const seesFigures = role !== null && canSeeInvoiceTotals(role);
+  const totals = useRead(
+    seesFigures ? fetchInvoiceTotals : async () => ({ status: "forbidden" as const }),
+    `invoice-totals-${seesFigures}-${round}`,
+  );
+  const figures = totals.answer?.status === "ok" ? totals.answer.item : null;
+  // The filter whose list has rows on screen: the export has nothing to write otherwise.
+  const [listed, setListed] = useState<string | null>(null);
+  const isInvoiceView = filters.view !== "credit" && filters.view !== "draft";
   return (
     <>
       <PageHeader
         title={t("title")}
         subtitle={t("subtitle")}
         actions={
-          role && canIssueDrafts(role) ? <IssueMonth onDone={() => setRound((n) => n + 1)} /> : null
+          <>
+            {role && canExportInvoices(role) ? (
+              <InvoiceExportButton
+                key={readKey(filters)}
+                query={invoiceQuery(filters)}
+                disabled={!isInvoiceView || listed !== readKey(filters)}
+              />
+            ) : null}
+            {role && canIssueDrafts(role) ? (
+              <IssueMonth onDone={() => setRound((n) => n + 1)} />
+            ) : null}
+          </>
         }
       />
-      <FilterBar filters={filters} onChange={go} />
+      {!seesFigures ? null : totals.answer === null || figures ? (
+        <TotalTiles totals={figures} />
+      ) : totals.answer.status === "forbidden" ? null : (
+        <TotalsError onRetry={totals.reload} />
+      )}
+      <FilterBar filters={filters} totals={figures} onChange={go} />
       {filters.view === "credit" ? (
         <CreditList key={`credit-${round}`} filters={filters} />
       ) : filters.view === "draft" ? (
         <DraftList key={`draft-${round}`} />
       ) : (
-        <InvoiceList key={`invoices-${round}`} filters={filters} />
+        <InvoiceList key={`invoices-${round}`} filters={filters} onListed={setListed} />
       )}
     </>
   );
@@ -98,9 +141,11 @@ export function InvoicesScreen() {
 
 function FilterBar({
   filters,
+  totals,
   onChange,
 }: {
   filters: InvoiceFilters;
+  totals: InvoiceTotals | null;
   onChange: (next: InvoiceFilters) => void;
 }) {
   const t = useTranslations("backoffice.invoices");
@@ -119,13 +164,19 @@ function FilterBar({
   return (
     <Card as="section" aria-label={t("filtersLabel")} className="flex flex-col gap-3">
       <div role="group" aria-label={t("viewsLabel")} className="flex flex-wrap gap-2">
-        {INVOICE_VIEWS.map((view) => (
+        {INVOICE_VIEWS.filter(
+          // "Refused by TTN" only when there is something in it (or it is the view on screen).
+          (view) =>
+            view !== "ttnRefused" ||
+            filters.view === view ||
+            (totals !== null && totals.el_fatoora.rejected > 0),
+        ).map((view) => (
           <Chip
             key={view}
             aria-pressed={filters.view === view}
             onClick={() => onChange(withView(filters, view))}
           >
-            {t(`views.${view}`)}
+            <ViewLabel view={view} totals={totals} />
           </Chip>
         ))}
       </div>
@@ -176,10 +227,38 @@ function FilterBar({
   );
 }
 
-function InvoiceList({ filters }: { filters: InvoiceFilters }) {
+/** The text of a chip, with its count once the totals are read. */
+function ViewLabel({ view, totals }: { view: InvoiceView; totals: InvoiceTotals | null }) {
+  const t = useTranslations("backoffice.invoices");
+  const locale = useLocale() as Locale;
+  if (totals && (view === "ttn" || view === "ttnRefused" || view === "late")) {
+    const count = {
+      ttn: totals.el_fatoora.queued,
+      ttnRefused: totals.el_fatoora.rejected,
+      late: totals.overdue.invoices,
+    }[view];
+    return (
+      <span>
+        {t.rich(`viewsCounted.${view}`, { count: formatNumber(count, locale), n: ltrNumber })}
+      </span>
+    );
+  }
+  return t(`views.${view}`);
+}
+
+function InvoiceList({
+  filters,
+  onListed,
+}: {
+  filters: InvoiceFilters;
+  onListed: (key: string | null) => void;
+}) {
   const t = useTranslations("backoffice.invoices");
   const query = invoiceQuery(filters);
-  const { answer, reload } = useRead((client) => fetchInvoices(client, query), readKey(filters));
+  const key = readKey(filters);
+  const { answer, reload } = useRead((client) => fetchInvoices(client, query), key);
+  const listed = answer?.status === "ok" && answer.items.length > 0 ? key : null;
+  useEffect(() => onListed(listed), [listed, onListed]);
   if (answer?.status === "forbidden") return <ForbiddenPage />;
   if (answer === null) return <Loading>{t("loading")}</Loading>;
   if (answer.status !== "ok")
@@ -196,6 +275,7 @@ function InvoiceTable({
 }) {
   const t = useTranslations("backoffice.invoices");
   const paged = usePagedList(answer, (client, cursor) => fetchInvoices(client, query, cursor));
+  const today = todayTunis();
   return (
     <Card flush className="flex min-w-0 flex-col">
       {paged.items.length === 0 ? (
@@ -204,47 +284,26 @@ function InvoiceTable({
         <Table label={t("caption")} caption={t("caption")} stacked>
           <THead>
             <Tr>
-              <Th>{t("columns.number")}</Th>
-              <Th>{t("columns.date")}</Th>
-              <Th alignEnd>{t("columns.total")}</Th>
-              <Th alignEnd>{t("columns.due")}</Th>
-              <Th>{t("columns.payment")}</Th>
-              <Th>
+              <Th className={CELL}>{t("columns.number")}</Th>
+              <Th className={CELL}>{t("columns.customer")}</Th>
+              <Th className={CELL}>{t("columns.date")}</Th>
+              <Th className={CELL}>{t("columns.dueOn")}</Th>
+              <Th className={CELL} alignEnd>
+                {t("columns.total")}
+              </Th>
+              <Th className={CELL} alignEnd>
+                {t("columns.due")}
+              </Th>
+              <Th className={CELL}>{t("columns.payment")}</Th>
+              <Th className={CELL}>{t("columns.elFatoora")}</Th>
+              <Th className={CELL}>
                 <span className="sr-only">{t("columns.action")}</span>
               </Th>
             </Tr>
           </THead>
           <TBody>
             {paged.items.map((invoice) => (
-              <Tr key={invoice.id}>
-                <Td label={t("columns.number")}>
-                  <Ltr mono>{invoice.number}</Ltr>
-                </Td>
-                <Td label={t("columns.date")}>
-                  <DateTime value={invoice.issued_at} style="date" />
-                </Td>
-                <Td alignEnd label={t("columns.total")}>
-                  <Money millimes={invoice.total_millimes} />
-                </Td>
-                <Td alignEnd label={t("columns.due")}>
-                  <Money millimes={invoice.due_millimes} />
-                </Td>
-                <Td label={t("columns.payment")}>
-                  <InvoiceStatusBadge status={invoice.status} />
-                </Td>
-                <Td label={t("columns.action")}>
-                  <div className="flex flex-wrap gap-3">
-                    <Link
-                      href={`/factures/${invoice.id}`}
-                      aria-label={t("openOf", { number: invoice.number })}
-                      className="font-semibold text-orange-dark underline"
-                    >
-                      {t("open")}
-                    </Link>
-                    <InvoicePdfLink id={invoice.id} number={invoice.number} />
-                  </div>
-                </Td>
-              </Tr>
+              <InvoiceLineRow key={invoice.id} row={invoiceRow(invoice, today)} />
             ))}
           </TBody>
         </Table>
@@ -257,6 +316,82 @@ function InvoiceTable({
         onMore={() => void paged.more()}
       />
     </Card>
+  );
+}
+
+/** Nine columns: tighter than the shared cell padding, so the table fits beside the sidebar at 1440 px. */
+const CELL = "px-2.5";
+
+const NONE = <span className="text-muted">–</span>;
+
+function InvoiceLineRow({ row }: { row: InvoiceRow }) {
+  const t = useTranslations("backoffice.invoices");
+  return (
+    <Tr tone={row.late ? "error" : "default"}>
+      <Td className={CELL} label={t("columns.number")}>
+        <Ltr mono className="whitespace-nowrap">
+          {row.number}
+        </Ltr>
+      </Td>
+      <Td className={CELL} label={t("columns.customer")}>
+        {row.customer === null ? (
+          NONE
+        ) : (
+          // Each name in its own direction, so the ellipsis falls at its end; its box is only as wide as the name, so names line up with
+          // their header in Arabic too, and with the other values on a phone (the stacked table, below 600 px).
+          <div className="@min-[600px]:min-w-28">
+            <bdi
+              dir="auto"
+              className="line-clamp-2 w-fit max-w-52 break-words"
+              title={row.customer}
+            >
+              {row.customer}
+            </bdi>
+          </div>
+        )}
+      </Td>
+      <Td className={`${CELL} whitespace-nowrap`} label={t("columns.date")}>
+        <DateTime value={row.issuedAt} style="mediumDate" />
+      </Td>
+      <Td className={`${CELL} whitespace-nowrap`} label={t("columns.dueOn")}>
+        {row.dueOn === null ? (
+          NONE
+        ) : (
+          <span className="flex flex-col">
+            <DateOnly value={row.dueOn} style="mediumDate" />
+            {row.daysLate === null ? null : (
+              <span className="text-2xs font-semibold text-danger">
+                {t.rich("daysLate", { count: row.daysLate, n: ltrNumber })}
+              </span>
+            )}
+          </span>
+        )}
+      </Td>
+      <Td className={`${CELL} whitespace-nowrap`} alignEnd label={t("columns.total")}>
+        <Money millimes={row.totalMillimes} />
+      </Td>
+      <Td className={`${CELL} whitespace-nowrap`} alignEnd label={t("columns.due")}>
+        <Money millimes={row.dueMillimes} />
+      </Td>
+      <Td className={CELL} label={t("columns.payment")}>
+        <SettlementBadges settlement={row.settlement} />
+      </Td>
+      <Td className={CELL} label={t("columns.elFatoora")}>
+        {row.elFatoora === null ? NONE : <ElFatooraBadge status={row.elFatoora} short />}
+      </Td>
+      <Td className={CELL} label={t("columns.action")}>
+        <div className="flex flex-col items-start gap-1 group-data-stacked/table:@max-[600px]:flex-row group-data-stacked/table:@max-[600px]:gap-3">
+          <Link
+            href={`/factures/${row.id}`}
+            aria-label={t("openOf", { number: row.number })}
+            className="font-semibold text-orange-dark underline"
+          >
+            {t("open")}
+          </Link>
+          <InvoicePdfLink id={row.id} number={row.number} />
+        </div>
+      </Td>
+    </Tr>
   );
 }
 

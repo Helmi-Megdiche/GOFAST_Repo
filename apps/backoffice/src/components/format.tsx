@@ -52,8 +52,8 @@ export function DateTime({
 }
 
 /** A calendar date (YYYY-MM-DD, no time) in the current language. Arabic reads it in Arabic order (S3), as `DateTime` does. */
-export function DateOnly({ value }: { value: string }) {
-  return <DateTime value={dateOnlyToInstant(value)} style="date" />;
+export function DateOnly({ value, style = "date" }: { value: string; style?: DateStyle }) {
+  return <DateTime value={dateOnlyToInstant(value)} style={style} />;
 }
 
 /** A billed month (YYYY-MM) as "month year". */

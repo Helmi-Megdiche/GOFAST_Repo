@@ -38,6 +38,20 @@ get:
       description: Staff only (`staffOnly` for a customer). Keeps one customer account's invoices.
       x-cahier: addition
       schema: { $ref: "../schemas/common.yaml#/ResourceId" }
+    - name: overdue
+      in: query
+      description: "`true` keeps the late invoices (`overdue` of the row), `false` the others. Ignored until the API applies it (RA17)."
+      x-cahier: addition
+      schema: { type: boolean }
+    - name: el_fatoora_status
+      in: query
+      description: Repeatable. Keeps the invoices in any of these states with TTN (FIN-03). Ignored until the API applies it (RA17).
+      x-cahier: addition
+      style: form
+      explode: true
+      schema:
+        type: array
+        items: { $ref: "../schemas/invoice.yaml#/ElFatooraStatus" }
     - $ref: "../parameters.yaml#/Cursor"
     - $ref: "../parameters.yaml#/Limit"
   responses:

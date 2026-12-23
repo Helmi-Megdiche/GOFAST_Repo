@@ -15,7 +15,6 @@ import {
   Ltr,
   PageHeader,
   Textarea,
-  type BadgeTone,
 } from "@fastgo/ui";
 import { DateOnly, DateTime, Money, Month, Name } from "@/components/format";
 import { Link } from "@/i18n/navigation";
@@ -43,6 +42,8 @@ import { MoreFooter, usePagedList } from "../list";
 import {
   CreditNotePdfLink,
   CreditStatusBadge,
+  ElFatooraBadge,
+  FATOORA_TONE,
   InvoiceStatusBadge,
   PaymentStatusBadge,
   ReceiptLink,
@@ -105,7 +106,7 @@ export function InvoiceDetailScreen({ id }: { id: string }) {
         <h1 className="text-d3">
           <Ltr mono>{invoice.number}</Ltr>
         </h1>
-        <InvoiceStatusBadge status={invoice.status} />
+        <InvoiceStatusBadge status={invoice.status} overdue={invoice.overdue} />
         <Button
           as="a"
           variant="secondary"
@@ -173,13 +174,6 @@ function BuyerCard({ invoice }: { invoice: InvoiceDetail }) {
   );
 }
 
-const FATOORA_TONE: Record<NonNullable<InvoiceDetail["el_fatoora"]>["status"], BadgeTone> = {
-  notSent: "neutral",
-  queued: "warning",
-  accepted: "success",
-  rejected: "danger",
-};
-
 function ElFatooraCard({ invoice }: { invoice: InvoiceDetail }) {
   const t = useTranslations("backoffice.invoices.detail.elFatoora");
   const fatoora = invoice.el_fatoora;
@@ -188,7 +182,7 @@ function ElFatooraCard({ invoice }: { invoice: InvoiceDetail }) {
     <Card className="flex flex-col gap-3">
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-h4">{t("title")}</h2>
-        <Badge tone={FATOORA_TONE[fatoora.status]}>{t(`status.${fatoora.status}`)}</Badge>
+        <ElFatooraBadge status={fatoora.status} />
       </div>
       {fatoora.status === "accepted" && fatoora.ttn_reference ? (
         <KeyValue

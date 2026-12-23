@@ -7,6 +7,7 @@ import type { Call } from "./helpers";
 
 export type InvoiceSummary = components["schemas"]["InvoiceSummary"];
 export type InvoiceDetail = components["schemas"]["InvoiceDetail"];
+export type InvoiceTotals = components["schemas"]["InvoiceTotals"];
 export type CreditNote = components["schemas"]["CreditNote"];
 export type Payment = components["schemas"]["Payment"];
 
@@ -60,13 +61,79 @@ export const INVOICES: InvoiceSummary[] = [
   }),
 ];
 
+/** RA17: rows with the new list fields, read with the clock fixed on `RA17_NOW`. */
+export const RA17_NOW = new Date("2026-12-04T09:00:00Z");
+export const LONG_NAME =
+  "Société Tunisienne de Distribution et de Commerce Électronique Yasmine et Fils SA";
+export const RA17_INVOICES: InvoiceSummary[] = [
+  invoice({
+    id: INV_PAID,
+    number: "FAC-2026-0001284",
+    status: "paid",
+    total_millimes: 9520,
+    due_millimes: 0,
+    issued_at: "2026-10-28T08:00:00Z",
+    customer_name: "Amel B.",
+    el_fatoora_status: "accepted",
+    due_on: null,
+    overdue: false,
+  }),
+  invoice({
+    id: INV_QUEUED,
+    number: "FAC-2026-0001290",
+    status: "unpaid",
+    issued_at: "2026-12-01T08:00:00Z",
+    customer_name: LONG_NAME,
+    el_fatoora_status: "queued",
+    due_on: "2026-12-31",
+    overdue: false,
+  }),
+  invoice({
+    id: INV_UNPAID,
+    number: "FAC-2026-0000912",
+    status: "unpaid",
+    total_millimes: 1180000,
+    due_millimes: 1180000,
+    issued_at: "2026-10-01T08:00:00Z",
+    customer_name: "Boutique Nour",
+    el_fatoora_status: "accepted",
+    due_on: "2026-10-31",
+    overdue: true,
+  }),
+  invoice({
+    id: INV_PARTIAL,
+    number: "FAC-2026-0001127",
+    status: "partial",
+    total_millimes: 742100,
+    due_millimes: 342100,
+    issued_at: "2026-10-01T08:00:00Z",
+    customer_name: "Maison Rim",
+    el_fatoora_status: "rejected",
+    due_on: "2026-12-03",
+    overdue: true,
+  }),
+];
+
+export const TOTALS: InvoiceTotals = {
+  generated_at: "2026-12-04T09:00:00Z",
+  month: "2026-12",
+  invoiced: { total_millimes: 48620000, invoices: 31 },
+  receivables: { due_millimes: 11208500, invoices: 19 },
+  overdue: { due_millimes: 3420000, invoices: 7 },
+  el_fatoora: { queued: 2, rejected: 1 },
+};
+
 const buyer = {
   name: "Boutique Yasmine",
   address: "12 rue des Oliviers, Tunis",
   tax_number: "1234567/A",
 } as const;
 
-export const detailOf = (summary: InvoiceSummary): InvoiceDetail => ({
+export const detailOf = ({
+  customer_name: _name,
+  el_fatoora_status: _fatoora,
+  ...summary
+}: InvoiceSummary): InvoiceDetail => ({
   ...summary,
   buyer,
   ...(summary.id === INV_QUEUED
@@ -265,6 +332,9 @@ export function invoiceApi(
     invoices: structuredClone(init.invoices ?? INVOICES),
     notes: structuredClone(init.notes ?? NOTES),
     payments: structuredClone(init.payments ?? PAYMENTS),
+    /** GET /v1/invoice-totals; a test sets `totalsFail` to make the read fail. */
+    totals: structuredClone(TOTALS),
+    totalsFail: false,
     pageSize: init.pageSize ?? 50,
     /** The next answer of a step (approve, issue, propose, create, cancel, proof): a refusal to send once. */
     refuse: null as Reply | null,
@@ -285,12 +355,21 @@ export function invoiceApi(
     const { method, path } = call;
     // FIN-02: the accountant's header counts the open monthly drafts; none here (invoice-drafts.spec.ts has its own fake).
     if (method === "GET" && path === "/v1/invoice-drafts") return page([], query);
+    if (method === "GET" && path === "/v1/invoice-totals")
+      return state.totalsFail ? error(500, "INTERNAL") : { status: 200, body: state.totals };
     if (method === "GET" && path === "/v1/invoices") {
       const statuses = query.getAll("status");
       const number = query.get("number");
       const items = state.invoices
         .filter((i) => statuses.length === 0 || statuses.includes(i.status))
-        .filter((i) => !number || i.number === number);
+        .filter((i) => !number || i.number === number)
+        .filter((i) => query.get("overdue") !== "true" || i.overdue === true)
+        .filter((i) => {
+          const wanted = query.getAll("el_fatoora_status");
+          return (
+            wanted.length === 0 || (!!i.el_fatoora_status && wanted.includes(i.el_fatoora_status))
+          );
+        });
       return page(items, query);
     }
     const one = /^\/v1\/invoices\/([^/]+)$/.exec(path);

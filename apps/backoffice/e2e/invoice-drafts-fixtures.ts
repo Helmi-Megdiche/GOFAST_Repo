@@ -136,6 +136,19 @@ export function draftApi(init: { drafts?: Draft[]; pageSize?: number } = {}) {
   const handler = (call: Call): Reply | undefined => {
     const query = new URLSearchParams(call.search);
     const { method, path } = call;
+    // RA17: the totals above the list (invoices.spec.ts covers them).
+    if (method === "GET" && path === "/v1/invoice-totals")
+      return {
+        status: 200,
+        body: {
+          generated_at: "2026-12-04T09:00:00Z",
+          month: todayTunis().slice(0, 7),
+          invoiced: { total_millimes: 0, invoices: 0 },
+          receivables: { due_millimes: 0, invoices: 0 },
+          overdue: { due_millimes: 0, invoices: 0 },
+          el_fatoora: { queued: 0, rejected: 0 },
+        },
+      };
     if (method === "GET" && path === "/v1/invoice-drafts") {
       const status = query.get("status");
       return page(state.drafts.filter((d) => !status || d.status === status).map(summary), query);

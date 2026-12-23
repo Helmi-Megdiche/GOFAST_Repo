@@ -10,6 +10,9 @@ export type InvoiceSummaryOut = components["schemas"]["InvoiceSummary"];
 export type InvoiceDetailOut = components["schemas"]["InvoiceDetail"];
 export type InvoiceListOut = components["schemas"]["InvoiceList"];
 export type InvoiceStatusOut = components["schemas"]["InvoiceStatus"];
+export type ElFatooraStatusOut = components["schemas"]["ElFatooraStatus"];
+export type InvoiceTotalsOut = components["schemas"]["InvoiceTotals"];
+export type InvoiceTotalsFigures = Omit<InvoiceTotalsOut, "month" | "generated_at">;
 
 export type InvoiceListQuery = {
   status?: InvoiceStatusOut[];
@@ -18,23 +21,42 @@ export type InvoiceListQuery = {
   to?: string;
   number?: string;
   customerId?: string;
+  /** RA17 (FIN-07): true keeps the late ones, false the others. */
+  overdue?: boolean;
+  elFatooraStatus?: ElFatooraStatusOut[];
   cursor?: string;
   limit: number;
 };
 
 export interface InvoicesPort {
-  /** `"badCursor"` when the cursor is not one this port gave. */
-  list(actor: Actor, q: InvoiceListQuery): Promise<InvoiceListOut | "badCursor">;
+  /** `"badCursor"` when the cursor is not one this port gave. `at` is the instant `overdue` is judged at. */
+  list(actor: Actor, q: InvoiceListQuery, at: string): Promise<InvoiceListOut | "badCursor">;
   /** null when unknown or not the caller's (the RLS shows an invoice only to who may read it). */
-  get(actor: Actor, id: string): Promise<InvoiceDetailOut | null>;
+  get(actor: Actor, id: string, at: string): Promise<InvoiceDetailOut | null>;
+  /** `month` is its first day (`YYYY-MM-DD`); `at` the instant of what is late. */
+  totals(actor: Actor, q: { month: string; at: string }): Promise<InvoiceTotalsFigures>;
 }
+
+const tunisMonth = (at: Date): string =>
+  at.toLocaleDateString("en-CA", { timeZone: "Africa/Tunis" }).slice(0, 7);
 
 /** A customer (individual or merchant); every other role the route lets in is finance or back-office staff (x-roles of listInvoices). */
 const isCustomer = (actor: Actor): boolean =>
   actor.role === "individual" || actor.role === "merchant";
 
+/** DR02: who reads the company's figures. Narrower than DR25: customer service reads invoices, not totals. */
+const FIGURE_READERS: ReadonlySet<Actor["role"]> = new Set<Actor["role"]>([
+  "management",
+  "operations",
+  "accountant",
+  "admin",
+]);
+
 export class InvoicesService {
-  constructor(private readonly d: { port: InvoicesPort }) {}
+  private readonly now: () => Date;
+  constructor(private readonly d: { port: InvoicesPort; now?: () => Date }) {
+    this.now = d.now ?? (() => new Date());
+  }
 
   async list(actor: Actor, q: InvoiceListQuery): Promise<InvoiceListOut> {
     // `customer_id` is a staff filter: a customer who sends it (even their own id) is refused.
@@ -49,7 +71,7 @@ export class InvoicesService {
         "VALIDATION_FAILED",
         bad.map((name) => ({ name, reason: "invalid" })),
       );
-    const page = await this.d.port.list(actor, q);
+    const page = await this.d.port.list(actor, q, this.now().toISOString());
     if (page === "badCursor")
       throw new ApiError("VALIDATION_FAILED", [{ name: "cursor", reason: "invalid" }]);
     return page;
@@ -57,8 +79,18 @@ export class InvoicesService {
 
   /** Another account's invoice answers like an unknown one (EX09). */
   async get(actor: Actor, id: string): Promise<InvoiceDetailOut> {
-    const invoice = await this.d.port.get(actor, id);
+    const invoice = await this.d.port.get(actor, id, this.now().toISOString());
     if (!invoice) throw new ApiError("NOT_FOUND");
     return invoice;
+  }
+
+  /** RA17 (DR02): company figures. Refused here too, not only by the guard: the RLS would answer customer service, and a customer with their own. */
+  async totals(actor: Actor): Promise<InvoiceTotalsOut> {
+    if (!FIGURE_READERS.has(actor.role)) throw new ApiError("ACCESS_DENIED");
+    const now = this.now();
+    const month = tunisMonth(now);
+    const at = now.toISOString();
+    const figures = await this.d.port.totals(actor, { month: `${month}-01`, at });
+    return { generated_at: at, month, ...figures };
   }
 }

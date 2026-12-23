@@ -678,6 +678,15 @@ describe("GH-49 driver routes", () => {
       "none",
       "addition",
     ],
+    // RA17 (DR02, not DR25: company figures): the tiles of A19.
+    [
+      "getInvoiceTotals",
+      "GET",
+      "/v1/invoice-totals",
+      ["management", "operations", "accountant", "admin"],
+      "none",
+      "addition",
+    ],
     // RB1 (R706, T46): the weekly control of management.
     ["getWeeklyControl", "GET", "/v1/weekly-controls/{week}", ["management"], "none", "addition"],
     [
@@ -4210,6 +4219,40 @@ describe("MER2 FIN-02 R601-R603 T22: monthly invoice drafts", () => {
     ).toEqual([]);
     expect(check("InvoiceSummary", { ...invoice, due_on: null })).toEqual([]);
     expect(check("InvoiceSummary", { ...invoice, due_on: "31/12/2026" }).length).toBeGreaterThan(0);
+    // RA17 (DR25, FIN-03, FIN-07): the columns of A19, on the list row; the detail has them in `buyer` and `el_fatoora`.
+    const row = { customer_name: "Boutique Test", overdue: true, el_fatoora_status: "queued" };
+    expect(check("InvoiceSummary", { ...invoice, ...row })).toEqual([]);
+    expect(
+      check("InvoiceSummary", { ...invoice, el_fatoora_status: "sending" }).length,
+    ).toBeGreaterThan(0);
+    expect(check("InvoiceSummary", { ...invoice, customer_phone: "x" }).length).toBeGreaterThan(0);
+  });
+
+  it("RA17 FIN-03 FIN-07: the list filters on the late mark and on the TTN states of the contract", () => {
+    const params = op("listInvoices").parameters as { name?: string; schema?: Json }[];
+    const schemaOf = (name: string) => params.find((p) => p.name === name)?.schema;
+    expect(schemaOf("overdue")).toEqual({ type: "boolean" });
+    expect(schemaOf("el_fatoora_status")).toEqual({
+      type: "array",
+      items: { $ref: "#/components/schemas/ElFatooraStatus" },
+    });
+  });
+
+  it("RA17 DR02: the totals of A19 carry amounts and counts only", () => {
+    const due = { due_millimes: 1500, invoices: 1 };
+    const totals = {
+      generated_at: "2026-12-01T08:00:00Z",
+      month: "2026-12",
+      invoiced: { total_millimes: 16000, invoices: 2 },
+      receivables: due,
+      overdue: due,
+      el_fatoora: { queued: 2, rejected: 0 },
+    };
+    expect(check("InvoiceTotals", totals)).toEqual([]);
+    expect(check("InvoiceTotals", { ...totals, customer_name: "x" }).length).toBeGreaterThan(0);
+    expect(
+      check("InvoiceTotals", { ...totals, overdue: { ...due, due_millimes: 1.5 } }).length,
+    ).toBeGreaterThan(0);
   });
 });
 
