@@ -281,6 +281,18 @@ function Found({
               ...(order.fragile ? [{ term: t("fragile"), value: t("yes") }] : []),
             ]}
           />
+          {order.weight_price ? (
+            <p className="border-t border-line pt-3 text-sm">
+              {t.rich(`weightPrice.${order.weight_price.status}`, {
+                amount: () => <Money millimes={order.weight_price!.total_millimes} />,
+                date: () => (
+                  <DateTime
+                    value={order.weight_price!.answered_at ?? order.weight_price!.asked_at}
+                  />
+                ),
+              })}
+            </p>
+          ) : null}
         </Card>
       </div>
     </>

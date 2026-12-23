@@ -41,6 +41,7 @@ export type ParcelOutcome =
   | "notReceivable"
   | "pickupOpen"
   | "notWeighable"
+  | "deliveryRunning"
   | "notRetryable"
   | "notReturnable"
   | "attemptsExhausted"

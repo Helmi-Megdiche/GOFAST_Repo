@@ -450,7 +450,8 @@ export const ROWS: Row[] = [
   {
     id: "EX08",
     letters: { Commerçant: "M" },
-    operations: [write("createOrderImport"), read("getOrderImport")],
+    // RA9 (R208): the merchant's answer to the price of the measured weight.
+    operations: [write("createOrderImport"), read("getOrderImport"), write("answerWeightPrice")],
   },
   {
     id: "EX09",

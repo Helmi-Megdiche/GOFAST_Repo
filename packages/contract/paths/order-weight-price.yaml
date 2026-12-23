@@ -1,0 +1,37 @@
+post:
+  operationId: answerWeightPrice
+  summary: Accept or refuse the price of a parcel heavier than declared
+  description: >-
+    R208 (reponses-gofast.md: above the tolerance, the merchant accepts the new price before the delivery), RA9. A member of the company that
+    owns the order answers the open `weight_price` of the order. `accept`: the order takes the new total and lines, the invoice follows, and
+    the delivery can be offered. `refuse`: the price stays, the delivery stays on hold and staff decide; a refused price can still be accepted
+    while it is open. The fees the order announced (new attempt, return, travel) never move. Silence charges nothing: the parcels wait.
+    Replay by state: the answer already given to the same total answers 200 again, with nothing written. Refusals, with nothing written: 422
+    RULE_REFUSED `quoteChanged` on `total_millimes` when it is not the total that waits now (staff weighed again, RV-05: read the order
+    again); 409 STATE_CONFLICT on `decision`, reason `notWaiting` (no price waits: none was asked, it was accepted, the weight was
+    corrected, the heavy parcels went back, or the order is over) or, for `accept`,
+    `deliveryRunning` (a driver is on the delivery of the order's other parcels and was told what to collect: accept once it is over). An order of another company is 404.
+  tags: [orders]
+  x-roles: [merchant]
+  x-replay: state
+  x-cahier: addition
+  parameters:
+    - $ref: "../parameters.yaml#/OrderId"
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema: { $ref: "../schemas/order.yaml#/WeightPriceAnswer" }
+  responses:
+    "200":
+      description: The answer is stored.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/order.yaml#/WeightPrice" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "409": { $ref: "../responses/errors.yaml#/StateConflict" }
+    "422": { $ref: "../responses/errors.yaml#/RuleRefused" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

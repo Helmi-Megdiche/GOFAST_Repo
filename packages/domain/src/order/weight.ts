@@ -32,3 +32,8 @@ export function formatKg(grams: number, locale: string): string {
     },
   ).format(grams / 1000);
 }
+
+/** R208 (RA9): the weight a parcel is priced at, the measured one only when it is above the tolerance. */
+export function effectiveWeightG(declaredG: number, measuredG: number | null): number {
+  return exceedsWeightTolerance(declaredG, measuredG) ? measuredG! : declaredG;
+}

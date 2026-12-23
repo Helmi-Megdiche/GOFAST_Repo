@@ -35,6 +35,7 @@ const ORDERS = new Set([
   "getOrderProofs", // SUI-05: the sender only, checked by the definers of 0085
   "getProofImage",
   "cancelOrder",
+  "answerWeightPrice", // RA9 (R208): the members of the company that owns the order (the definer)
   "confirmOrder",
   "editOrder",
 ]);

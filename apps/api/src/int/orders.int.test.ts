@@ -297,6 +297,7 @@ describe("definer functions", () => {
       "add_driver_application_file", // GH-62 (0121)
       "address_book_backfill",
       "agent_validation_json", // RA2 (0111): internal
+      "answer_weight_price", // RA9 (0126): the merchant's answer
       "approve_contract", // MER1 (0068): R104, the contract definers, owned by fastgo_invoice_writer, called by the app
       "approve_price_list", // ADM2 (0083): the price grid definers, the same owner
       "approve_role_change", // ADM5 (0089): owned by fastgo_staff_auth, called by the app
@@ -450,11 +451,13 @@ describe("definer functions", () => {
       "parcel_tab",
       "parcel_tab_counts",
       "parcel_tab_members",
+      "parcel_weight_price_moved", // RA9 (0126): a trigger
       "phone_order_customer",
       "photo_file",
       "pickup_arrivals",
       "price_grid_at", // ADM2 (0083): the one place that picks the price grid
       "price_grid_of_order",
+      "price_parcel_weight", // RA9 (0126): the price of a reweigh, staff only
       "promised_at", // ADM3 (0086): reads the promise settings in force at the pickup
       "proof_far_alert", // GH-230 (0050): R403, internal, owned by fastgo_driver_writer
       "proof_file", // SUI-05 (0085)
@@ -476,6 +479,7 @@ describe("definer functions", () => {
       "record_order_created",
       "record_order_import", // MER5 (0073): the write of an import report, owned by fastgo_order_writer, called by the app
       "record_positions", // GH-293 (0046): owned by fastgo_driver_writer, called by the app
+      "refresh_weight_price", // RA9 (0126): internal
       "refuse_driver_application", // GH-62 (0121)
       "refuse_mission",
       "rehash_password",
@@ -974,6 +978,10 @@ describe("definer functions", () => {
         "close_empty_delivery", // 0097
         "delivery_ready_parcels",
         "recipient_window",
+        "answer_weight_price", // RA9 (0126)
+        "price_parcel_weight",
+        "refresh_weight_price",
+        "parcel_weight_price_moved",
         "parcel_attempts_alert",
         "staff_delivery_code_targets",
         "staff_make_delivery_codes",
@@ -1026,6 +1034,8 @@ describe("definer functions", () => {
           "delivery_ready_parcels", // 0097: internal (and the driver writer's definers)
           "recipient_window", // 0097: the same
           "parcel_attempts_alert", // 0097: the trigger function, nobody calls it
+          "parcel_weight_price_moved", // RA9: the same
+          "refresh_weight_price", // RA9: internal, called by price_parcel_weight and that trigger only
           "recipient_return_candidates", // GH-38 SUI-04: the worker only
           "recipient_return_due", // GH-38 SUI-04: internal
           "recipient_return_parcel", // GH-38 SUI-04: the worker only

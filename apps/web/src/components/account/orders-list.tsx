@@ -6,6 +6,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { formatDate, type Locale } from "@fastgo/i18n";
 import {
   Alert,
+  Badge,
   Button,
   Card,
   Chip,
@@ -339,7 +340,16 @@ function Results({
                     {o(`${row.service}.name`)}
                   </Td>
                   <Td label={t("columns.status")} className={tight}>
-                    <OrderStatusBadge status={row.status} />
+                    {merchant && row.priceToAnswer ? (
+                      <span className="flex flex-col items-start gap-1 max-[600px]:items-end">
+                        <OrderStatusBadge status={row.status} />
+                        <Badge tone="warning" icon="warn">
+                          {m("priceToAnswer")}
+                        </Badge>
+                      </span>
+                    ) : (
+                      <OrderStatusBadge status={row.status} />
+                    )}
                   </Td>
                   <Td label={t("columns.date")} className={cn(tight, dateFolded)}>
                     <DateTime value={row.createdAt} style="date" />

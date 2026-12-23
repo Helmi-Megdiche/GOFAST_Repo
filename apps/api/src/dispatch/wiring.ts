@@ -1,6 +1,8 @@
 import type { AppOptions } from "../app.module.ts";
 import { Keys } from "../auth/crypto.ts";
 import type { Db } from "../db/index.ts";
+import { PricingRepo } from "../pricing/pricing.repo.ts";
+import { PricingService } from "../pricing/pricing.service.ts";
 import { DispatchReads } from "./dispatch-reads.ts";
 import { DispatchController } from "./dispatch.controller.ts";
 import { DispatchRepo } from "./dispatch.repo.ts";
@@ -14,8 +16,16 @@ export function dispatchOptions(deps: {
   authSecret: string;
   now?: () => Date;
 }): Pick<AppOptions, "controllers" | "providers"> {
+  const keys = new Keys(deps.authSecret);
+  // only `inTx` is used (R208, the weight line of a reweigh): the public routes and their limiter are pricingOptions'
+  const pricing = new PricingService({
+    store: new PricingRepo(deps.db) as never,
+    keys,
+    limiter: { hit: () => Promise.reject(new Error("no pricing route here")) } as never,
+    now: deps.now,
+  });
   const service = new DispatchService({
-    port: new DispatchRepo(deps.db, new Keys(deps.authSecret)),
+    port: new DispatchRepo(deps.db, keys, pricing),
     now: deps.now,
   });
   return {

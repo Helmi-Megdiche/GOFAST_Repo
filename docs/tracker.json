@@ -197,9 +197,8 @@
    "name": "Fallback: assignment by phone"
   },
   "BO-08": {
-   "state": "partial",
-   "name": "Parcels: barcode, weight, moves, undelivered queue",
-   "note": "Barcode, weighing with the sender's SMS, moves and undelivered queue done. Left: the merchant accepts the new price before delivery when the weight is above the tolerance (R208, RA9)"
+   "state": "done",
+   "name": "Parcels: barcode, weight, moves, undelivered queue"
   },
   "BO-09": {
    "state": "done",
@@ -1183,6 +1182,13 @@
    "title": "Barcode of each parcel on the order slip, labels printed by depot staff",
    "state": "done",
    "prs": [483]
+  },
+  {
+   "id": "RA9",
+   "group": "borest",
+   "title": "The merchant accepts the new price of a parcel heavier than declared before the delivery",
+   "state": "done",
+   "prs": [511]
   },
   {
    "id": "RA13",

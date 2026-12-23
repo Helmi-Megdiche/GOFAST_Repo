@@ -52,6 +52,7 @@ export const rowOf = (order: ApiOrder): OrderRow => ({
   createdAt: order.created_at,
   totalMillimes: order.total_millimes,
   codTotalMillimes: order.cod_total_millimes,
+  ...(order.weight_price?.status === "pending" ? { priceToAnswer: true } : {}),
 });
 
 /** Every page of the list, or of the orders in `status` only, or of those created `from` to `to`. */
@@ -59,12 +60,15 @@ export async function listAll(
   client: Client,
   status?: ApiOrder["status"][],
   range?: { from: string; to: string },
+  filter?: { weight_price: "pending" },
 ): Promise<ApiOrder[]> {
   const all: ApiOrder[] = [];
   let cursor: string | undefined;
   for (let i = 0; i < MAX_PAGES; i += 1) {
     const { data, error, response } = await client.GET("/v1/orders", {
-      params: { query: { status, limit: PAGE, ...range, ...(cursor ? { cursor } : {}) } },
+      params: {
+        query: { status, limit: PAGE, ...range, ...filter, ...(cursor ? { cursor } : {}) },
+      },
     });
     if (!response.ok || !data) fail(response.status, error);
     all.push(...data.items);
@@ -178,6 +182,19 @@ function proofOf(proof: ApiProof): NonNullable<OrderDetail["parcels"][number]["p
 /** CMD-06: the PDF of the order, made by the API on each call (same session cookie, same scope as the order). */
 const slipOf = (id: string) => (locale: Locale) => `/v1/orders/${id}/slip?lang=${locale}`;
 
+/** R208: the new price, as the screens read it. */
+function weightPriceOf(order: ApiOrder): OrderDetail["weightPrice"] {
+  const price = order.weight_price;
+  if (!price) return null;
+  return {
+    status: price.status,
+    previousTotalMillimes: price.previous_total_millimes,
+    totalMillimes: price.total_millimes,
+    askedAt: price.asked_at,
+    answeredAt: price.answered_at,
+  };
+}
+
 /** The API order carries no failure reason: it stays empty (RV-28). `proofs` null: the read failed. */
 function detailOf(order: ApiOrder, history: ApiTracking, proofs: ApiProof[] | null): OrderDetail {
   const proofByParcel = new Map((proofs ?? []).map((p) => [p.parcel_id, proofOf(p)]));
@@ -210,6 +227,7 @@ function detailOf(order: ApiOrder, history: ApiTracking, proofs: ApiProof[] | nu
     paymentMode: order.payment_mode,
     cancel: recordOf(order),
     cancelOffer: offerOf(order.cancel_option),
+    weightPrice: weightPriceOf(order),
     parcels: order.parcels.map((p) => ({
       index: p.index,
       barcode: p.barcode,
@@ -235,6 +253,8 @@ type OrdersRead = Pick<
   | "getConfirmation"
   | "getOrderDetail"
   | "cancelOrder"
+  | "answerWeightPrice"
+  | "listPricesToAnswer"
   | "lookupTracking"
   | "lookupRecipientLink"
   | "updateRecipientLink"
@@ -387,6 +407,35 @@ export function createApiOrdersRead(client: Client): OrdersRead {
         return { status: "feeRequired", offer };
       }
       return fail(response.status, error);
+    },
+
+    async answerWeightPrice(_session, code, decision, totalMillimes) {
+      const id = await idOf(client, code);
+      if (!id) return { status: "notFound" };
+      cached = null; // the list shows the total and the badge
+      const { data, error, response } = await client.POST("/v1/orders/{id}/weight-price", {
+        params: { path: { id } },
+        body: { decision, total_millimes: totalMillimes },
+      });
+      if (response.ok && data) return { status: "answered" };
+      if (response.status === 404) return { status: "notFound" };
+      const reasons = asErrorBody(error)?.error.fields.map((f) => f.reason) ?? [];
+      if (
+        (response.status === 422 && reasons.includes("quoteChanged")) ||
+        (response.status === 409 && reasons.includes("notWaiting"))
+      )
+        return { status: "changed" };
+      if (response.status === 409 && reasons.includes("deliveryRunning"))
+        return { status: "running" };
+      return fail(response.status, error);
+    },
+
+    async listPricesToAnswer() {
+      const orders = await listAll(client, undefined, undefined, { weight_price: "pending" });
+      // The row must carry what was asked for (RV-32): a lost filter would name other orders.
+      return orders
+        .filter((order) => order.weight_price?.status === "pending")
+        .map((order) => order.tracking_number);
     },
 
     async lookupTracking(code): Promise<TrackingResult> {

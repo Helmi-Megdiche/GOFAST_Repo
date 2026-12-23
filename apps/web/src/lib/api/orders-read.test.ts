@@ -1172,3 +1172,91 @@ describe("the merchant's bounded list (RC1)", () => {
     expect(result.order.parcels[0]?.codMillimes).toBe(48_500);
   });
 });
+
+describe("R208 RA9: the merchant's answer to a new price", () => {
+  const price = {
+    status: "pending" as const,
+    previous_total_millimes: 12500,
+    total_millimes: 14500,
+    asked_at: "2026-11-11T09:00:00Z",
+    answered_at: null,
+  };
+  const row = apiOrder({ weight_price: price });
+  const listed = (items: Order[]) => json(200, { items, next_cursor: null });
+
+  it("R208 RA9: maps weight_price on the detail, and null when the order has none", async () => {
+    for (const [order, expected] of [
+      [
+        row,
+        {
+          status: "pending",
+          previousTotalMillimes: 12500,
+          totalMillimes: 14500,
+          askedAt: price.asked_at,
+          answeredAt: null,
+        },
+      ],
+      [apiOrder(), null],
+    ] as const) {
+      const { orders: port } = setup((call) => {
+        if (call.path === "/v1/orders") return listed([order]);
+        if (call.path === `/v1/orders/${ID}`) return json(200, { ...order, events: [] });
+        return json(200, apiTracking());
+      });
+      const result = await port.getOrderDetail(SESSION, CODE);
+      expect(result.status === "found" && result.order.weightPrice).toEqual(expected);
+    }
+  });
+
+  it("R208 RA9: sends the decision with the total that was shown", async () => {
+    for (const decision of ["accept", "refuse"] as const) {
+      const { orders: port, calls } = setup((call) =>
+        call.path === "/v1/orders" ? listed([row]) : json(200, price),
+      );
+      expect(await port.answerWeightPrice(SESSION, CODE, decision, 14500)).toEqual({
+        status: "answered",
+      });
+      expect(calls.at(-1)).toMatchObject({
+        path: `/v1/orders/${ID}/weight-price`,
+        body: JSON.stringify({ decision, total_millimes: 14500 }),
+      });
+    }
+  });
+
+  it.each([
+    [422, "RULE_REFUSED", "total_millimes", "quoteChanged", "changed"],
+    [409, "STATE_CONFLICT", "decision", "notWaiting", "changed"],
+    [409, "STATE_CONFLICT", "decision", "deliveryRunning", "running"],
+    [404, "NOT_FOUND", "id", "unknown", "notFound"],
+  ])("R208 RA9: a %i %s is told as %s", async (status, code, name, reason, expected) => {
+    const { orders: port } = setup((call) =>
+      call.path === "/v1/orders" ? listed([row]) : json(status, err(code, [{ name, reason }])),
+    );
+    expect(await port.answerWeightPrice(SESSION, CODE, "accept", 14500)).toEqual({
+      status: expected,
+    });
+  });
+
+  it("R208 RA9: a 401 asks to sign in, another refusal is a server fault", async () => {
+    for (const [status, error] of [
+      [401, AuthRequiredError],
+      [409, ServerError],
+      [422, ServerError],
+      [500, ServerError],
+    ] as const) {
+      const { orders: port } = setup((call) =>
+        call.path === "/v1/orders" ? listed([row]) : json(status, err("X")),
+      );
+      await expect(port.answerWeightPrice(SESSION, CODE, "accept", 14500)).rejects.toBeInstanceOf(
+        error,
+      );
+    }
+  });
+
+  it("R208 RA9: lists the pending codes only, asking for them", async () => {
+    const other = apiOrder({ id: "other", tracking_number: "FG-5A1C-0003", weight_price: null });
+    const { orders: port, calls } = setup(() => listed([row, other]));
+    expect(await port.listPricesToAnswer(SESSION)).toEqual([CODE]);
+    expect(calls[0]!.search.get("weight_price")).toBe("pending");
+  });
+});

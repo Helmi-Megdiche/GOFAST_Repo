@@ -125,6 +125,7 @@ function build(
     cancel: vi.fn(),
     confirm: vi.fn(),
     edit: vi.fn(),
+    answerWeightPrice: vi.fn(),
   };
   const consume = vi.fn(async () => true);
   const priceAt = vi.fn(async () => ({

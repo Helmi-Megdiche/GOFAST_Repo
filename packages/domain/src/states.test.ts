@@ -796,11 +796,39 @@ describe("parcelNextStep (BO-08, R501, R503, T18)", () => {
     failedAt: failedAt as string | null,
     slotStart: null as string | null,
     orderStatus: "in_transit" as OrderStatus,
+    price: null as "pending" | "refused" | null,
   };
   const step = (over: Partial<typeof base>) => parcelNextStep({ ...base, ...over }, S);
   const day1 = "2027-03-11T09:00:00.000Z";
   const day2 = "2027-03-12T09:00:00.000Z";
 
+  it("R208 RA9: an open price holds a new attempt and a picked up parcel, due at failure + 48 h", () => {
+    for (const over of [
+      { slotStart },
+      { status: "at_depot" as const },
+      { status: "taken" as const },
+    ]) {
+      expect(step({ ...over, price: "pending" })).toEqual({
+        action: "awaitMerchant",
+        deadlineAt: day2,
+      });
+      expect(step({ ...over, price: "refused" })).toEqual({
+        action: "decideReturn",
+        deadlineAt: day2,
+      });
+    }
+    expect(step({ status: "taken", failedAt: null, price: "pending" })).toEqual({
+      action: "awaitMerchant",
+      deadlineAt: null,
+    });
+  });
+  it("R208 RA9: every other step keeps its precedence over an open price", () => {
+    expect(step({ price: "pending" })).toEqual({ action: "awaitRecipient", deadlineAt: day1 });
+    expect(step({ status: "returning", price: "refused" }).action).toBe("handBack");
+    expect(step({ lossOpen: true, price: "pending" }).action).toBe("validateLoss");
+    expect(step({ attempts: 2, price: "pending" }).action).toBe("decideReturn");
+    expect(step({ status: "in_transit", price: "pending" }).action).toBeNull();
+  });
   it("an open loss declaration comes first, with no deadline", () => {
     for (const status of ["delivery_failed", "returning", "at_depot", "taken"] as const)
       expect(step({ status, lossOpen: true })).toEqual({

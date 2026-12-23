@@ -469,3 +469,29 @@ describe("PRO-06 BO-08 DR10: printing a label", () => {
     );
   });
 });
+
+describe("R208 RA9: the price a merchant has to accept", () => {
+  it("R208 RA9: the queue is a tab of the address", () => {
+    expect(queueTab(new URLSearchParams("file=price_answer"))).toBe("price_answer");
+  });
+
+  it("R208 RA9: a refused price is explained as such, not as an order that is over", () => {
+    const step = { next_action: "decideReturn" as const, attempts: 0, status: "at_depot" as const };
+    const price = {
+      status: "refused" as const,
+      previous_total_millimes: 9500,
+      total_millimes: 14_500,
+      asked_at: "2026-12-21T14:00:00Z",
+      answered_at: "2026-12-22T08:00:00Z",
+    };
+    expect(explainKey({ ...step, weight_price: price })).toBe("priceRefused");
+    expect(explainKey({ ...step, weight_price: null })).toBe("orderOver");
+    expect(explainKey({ ...step, next_action: "awaitMerchant" })).toBe("awaitMerchant");
+    // another parcel was refused: this one waits; one not received yet goes to the depot first; no try left: the return is proposed
+    expect(explainKey({ ...step, next_action: "awaitMerchant", weight_price: price })).toBe(
+      "priceRefusedOther",
+    );
+    expect(explainKey({ ...step, status: "taken", weight_price: price })).toBe("priceRefusedTaken");
+    expect(explainKey({ ...step, attempts: 2, weight_price: price })).toBe("decideReturn");
+  });
+});

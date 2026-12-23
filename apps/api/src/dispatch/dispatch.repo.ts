@@ -8,6 +8,8 @@ import type { Actor } from "../http/session.ts";
 import { definerErrorOf } from "../orders/orders.repo.ts";
 import { pgCode, pgHint } from "../db/retry.ts";
 import { agentValidationOf } from "./agent-validation.ts";
+import type { PricingService } from "../pricing/pricing.service.ts";
+import { deliveryRunning, repriceForWeight } from "./weight-price.ts";
 import type {
   AssignDecision,
   AssignmentEndOut,
@@ -122,6 +124,8 @@ export class DispatchRepo implements DispatchPort {
   constructor(
     private readonly db: Db,
     private readonly keys: Keys,
+    /** R208 (RA9): the weight line of a merchant's order, priced on the transaction of the weighing. */
+    private readonly priceService: Pick<PricingService, "inTx">,
   ) {}
 
   private async definer<T>(actor: Actor, fn: (tx: Tx) => Promise<T>): Promise<T> {
@@ -205,10 +209,15 @@ export class DispatchRepo implements DispatchPort {
       );
       const decision = decide(locked);
       if (decision.kind === "replay") return decision.parcel;
+      if (await deliveryRunning(tx, locked.orderId))
+        throw new ApiError("STATE_CONFLICT", [{ name: "from", reason: "deliveryRunning" }]);
+      const at = now();
       const done = await first(
         tx,
-        sql`select core.weigh_parcel(${parcelId}::uuid, ${decision.from}, ${decision.weightG}, ${decision.over}, ${now().toISOString()}::timestamptz) as r`,
+        sql`select core.weigh_parcel(${parcelId}::uuid, ${decision.from}, ${decision.weightG}, ${decision.over}, ${at.toISOString()}::timestamptz) as r`,
       );
+      const orderId = done.order_id as string;
+      await repriceForWeight(tx, this.priceService.inTx(tx as never, orderId), parcelId, at);
       return {
         id: done.id as string,
         order_id: done.order_id as string,

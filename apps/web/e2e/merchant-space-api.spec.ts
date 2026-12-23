@@ -293,6 +293,8 @@ async function fakeApi(page: Page) {
     if (path === "/v1/services") return ok(catalog());
     if (path === "/v1/me/merchant-dashboard") return ok(DASHBOARD);
     if (path === "/v1/credit-balance") return ok(state.balance);
+    // P01 (R208): no price waits for an answer.
+    if (method === "GET" && path === "/v1/orders") return ok({ items: [], next_cursor: null });
     if (path === "/v1/me/pickup-points") {
       return ok([
         { id: uuid(501), label: "Dépôt Test", text: "5 Rue des Essais", landmark: "Portail" },

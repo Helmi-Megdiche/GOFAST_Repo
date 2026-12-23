@@ -1487,7 +1487,35 @@
       "openSignature": "Ouvrir la signature en grand (nouvel onglet)",
       "imageFailed": "Image indisponible",
       "proofsFailed": "Impossible de charger la preuve de remise.",
-      "report": "Signaler un problème"
+      "report": "Signaler un problème",
+      "weightOverShort": "Le poids mesuré dépasse le poids déclaré de plus de {tolerance} kg.",
+      "weightPrice": {
+        "title": "Nouveau prix à accepter",
+        "waiting": "{count, plural, one {Un colis pèse plus que déclaré. La livraison attend votre réponse.} other {Des colis pèsent plus que déclaré. La livraison attend votre réponse.}}",
+        "refusedTitle": "Nouveau prix refusé",
+        "refused": "Vous avez refusé ce prix. La livraison est en attente et GOFAST va vous contacter.",
+        "refusedOn": "Vous avez refusé ce prix le <date></date>. La livraison est en attente et GOFAST va vous contacter.",
+        "parcel": "Colis <n></n> : <declared></declared> déclarés, <measured></measured> mesurés.",
+        "oldPrice": "Ancien prix",
+        "newPrice": "Nouveau prix",
+        "difference": "Différence",
+        "accept": "Accepter <amount></amount>",
+        "refuse": "Refuser",
+        "confirm": {
+          "title": "Refuser le nouveau prix ?",
+          "text": "Le colis ne part pas en livraison et le prix reste de <amount></amount>. GOFAST décide avec vous de la suite.",
+          "back": "Revenir",
+          "refuse": "Refuser le prix"
+        },
+        "outcome": {
+          "accept": "Nouveau prix accepté. La livraison peut reprendre.",
+          "refuse": "Votre refus est enregistré.",
+          "changed": "Le prix a changé ou n'attend plus de réponse. La commande a été relue.",
+          "running": "Un livreur est en route avec cette commande. Vous pourrez accepter le nouveau prix à la fin de son passage."
+        },
+        "failed": "Votre réponse n'a pas pu être envoyée. Réessayez.",
+        "acceptedOn": "Nouveau prix accepté le <date></date>"
+      }
     },
     "cancel": {
       "button": "Annuler la commande",
@@ -2031,6 +2059,7 @@
     "tracking": "GOFAST : un colis vous est destiné. Numéro de suivi {tracking_number}. Suivez-le ici : {link}",
     "slotChosen": "GOFAST : le destinataire du colis {tracking_number} a choisi une nouvelle livraison le {date}, entre {from} et {to}.",
     "weightOver": "GOFAST : le colis {parcel_number} pèse {measured} kg, au lieu de {declared} kg déclarés. Nous vous prévenons avant la facture.",
+    "weightPrice": "GOFAST : le colis {parcel_number} pèse {measured} kg au lieu de {declared} kg. Nouveau prix : {total}. Acceptez-le dans votre espace commerçant : la livraison attend votre réponse.",
     "departure": "GOFAST : le livreur est en route avec votre colis {tracking_number}.",
     "deliveryFailed": "GOFAST : la livraison du colis {tracking_number} n'a pas abouti. Choisissez un nouveau créneau ici : {link}",
     "deliveryFailedFinal": "GOFAST : la livraison du colis {tracking_number} n'a pas abouti. Le colis retourne à l'expéditeur. Suivez-le ici : {link}",
@@ -2306,7 +2335,12 @@
         "lineNotConfirmed": "À confirmer",
         "parties": "Collecte et livraison",
         "codNone": "Aucun",
-        "codTotal": "Contre-remboursement à encaisser"
+        "codTotal": "Contre-remboursement à encaisser",
+        "weightPrice": {
+          "pending": "Nouveau prix de <amount></amount> en attente du marchand depuis le <date></date>.",
+          "refused": "Nouveau prix de <amount></amount> refusé par le marchand le <date></date>. La livraison est en attente.",
+          "accepted": "Nouveau prix de <amount></amount> accepté par le marchand le <date></date>."
+        }
       },
       "actions": {
         "confirm": "Confirmer",
@@ -5492,7 +5526,8 @@
         "at_depot": "Au dépôt",
         "lost_damaged": "Perdus ou endommagés",
         "agent_validation": "À valider",
-        "count": "<n>({count})</n>"
+        "count": "<n>({count})</n>",
+        "price_answer": "Prix à accepter"
       },
       "list": {
         "loading": "Chargement des colis…",
@@ -5526,7 +5561,8 @@
         "decideReturn": "Retour à décider",
         "handBack": "Retour en cours",
         "validateByPhone": "Valider par téléphone",
-        "none": "Aucune"
+        "none": "Aucune",
+        "awaitMerchant": "Attend le marchand"
       },
       "deadline": {
         "past": "Dépassée",
@@ -5571,7 +5607,11 @@
           "decideReturn": "Le dernier essai a raté : décidez du retour à l'expéditeur.",
           "handBack": "Le colis repart chez l'expéditeur. Enregistrez sa remise quand c'est fait.",
           "none": "Rien à faire pour ce colis sur cet écran.",
-          "awaitValidation": "La remise attend la validation par téléphone."
+          "awaitValidation": "La remise attend la validation par téléphone.",
+          "awaitMerchant": "Le poids mesuré change le prix. La livraison attend la réponse du marchand.",
+          "priceRefused": "Le marchand a refusé le nouveau prix : corrigez le poids ou retournez le colis à l'expéditeur.",
+          "priceRefusedTaken": "Le marchand a refusé le nouveau prix. Recevez d'abord le colis au dépôt, puis corrigez le poids ou retournez le colis à l'expéditeur.",
+          "priceRefusedOther": "Le marchand a refusé le nouveau prix d'un autre colis de la commande. Celui-ci attend la suite."
         },
         "proposed": "Retour proposé",
         "fee": "Frais de retour annoncés : <amount></amount>",
@@ -5612,7 +5652,9 @@
         "field": "Poids mesuré (kg)",
         "hint": "Par exemple 2 ou 2,5.",
         "invalid": "Saisissez un poids en kg, avec une décimale au plus.",
-        "submit": "Enregistrer le poids"
+        "submit": "Enregistrer le poids",
+        "merchantNote": "Pour un marchand, un poids au-delà de la tolérance lui demande d'accepter le nouveau prix avant la livraison.",
+        "gapAccepted": "Écart au-delà de la tolérance."
       },
       "loss": {
         "title": "Perte",
@@ -5664,6 +5706,7 @@
         "notReceivable": "Ce colis ne peut pas être reçu au dépôt.",
         "pickupOpen": "Le livreur n'a pas encore terminé la collecte.",
         "notWeighable": "Ce colis ne peut plus être pesé.",
+        "deliveryRunning": "Le livreur est sur cette livraison : pesez le colis après son retour au dépôt.",
         "notRetryable": "Ce colis ne peut plus faire l'objet d'un nouvel essai.",
         "notReturnable": "Ce colis ne peut plus être renvoyé à l'expéditeur.",
         "attemptsExhausted": "Le nombre d'essais est atteint : seul le retour à l'expéditeur reste possible.",
@@ -5697,6 +5740,15 @@
         "called": "J'ai eu le destinataire au téléphone et il accepte ce colis",
         "calledRequired": "Cochez la case après avoir appelé le destinataire.",
         "submit": "Confirmer la validation"
+      },
+      "price": {
+        "pending": "En attente du marchand depuis le <date></date>",
+        "refused": "Nouveau prix refusé par le marchand le <date></date>",
+        "accepted": "Nouveau prix de <amount></amount> accepté le <date></date>.",
+        "oldPrice": "Ancien prix",
+        "newPrice": "Nouveau prix",
+        "pendingHint": "La livraison reste en attente jusqu'à sa réponse.",
+        "refusedHint": "La livraison reste en attente. Corrigez le poids ou retournez le colis à l'expéditeur."
       }
     },
     "indicators": {
@@ -6864,7 +6916,11 @@
       "balance": "Impossible de charger l'encours.",
       "retry": "Réessayer"
     },
-    "percent": "{percent} %"
+    "percent": "{percent} %",
+    "prices": {
+      "title": "{count, plural, one {# commande attend que vous acceptiez un nouveau prix.} other {# commandes attendent que vous acceptiez un nouveau prix.}}",
+      "more": "{count, plural, one {et # autre} other {et # autres}}"
+    }
   },
   "merchantImport": {
     "title": "Importer des commandes",
@@ -7131,7 +7187,8 @@
     "emptyTitle": "Aucune commande sur cette période.",
     "emptyText": "Choisissez un autre mois ou cherchez un numéro de suivi complet.",
     "order": "Commander",
-    "viewOrders": "Voir les commandes"
+    "viewOrders": "Voir les commandes",
+    "priceToAnswer": "Prix à accepter"
   },
   "merchantCompany": {
     "title": "Mon entreprise",

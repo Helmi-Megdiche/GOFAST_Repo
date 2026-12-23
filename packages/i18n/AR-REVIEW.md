@@ -231,6 +231,7 @@ native-speaker review before release (CLAUDE.md).
 | `apiSms.slotChosen` | GOFAST: اختار مستلم الطرد {tracking_number} موعد توصيل جديد بتاريخ {date}، بين {from} و{to}. | GOFAST : le destinataire du colis {tracking_number} a choisi une nouvelle livraison le {date}, entre {from} et {to}. | [ ] |
 | `apiSms.tracking` | GOFAST: لديك طرد قادم. رقم التتبع {tracking_number}. تابعه هنا: {link} | GOFAST : un colis vous est destiné. Numéro de suivi {tracking_number}. Suivez-le ici : {link} | [ ] |
 | `apiSms.weightOver` | GOFAST: وزن الطرد {parcel_number} هو {measured} كغ بدل {declared} كغ المصرح بها. نعلمكم قبل الفاتورة. | GOFAST : le colis {parcel_number} pèse {measured} kg, au lieu de {declared} kg déclarés. Nous vous prévenons avant la facture. | [ ] |
+| `apiSms.weightPrice` | GOFAST: الطرد {parcel_number} يزن {measured} كغ بدل {declared} كغ. السعر الجديد: {total}. اقبلوه من فضاء التاجر: التسليم في انتظار جوابكم. | GOFAST : le colis {parcel_number} pèse {measured} kg au lieu de {declared} kg. Nouveau prix : {total}. Acceptez-le dans votre espace commerçant : la livraison attend votre réponse. | [ ] |
 | `auth.code.label` | رمز من {length} أرقام | Code à {length} chiffres | [ ] |
 | `auth.code.missing.back` | العودة إلى النموذج | Retour au formulaire | [ ] |
 | `auth.code.missing.text` | ابدأ من جديد من النموذج. | Recommencez depuis le formulaire. | [ ] |
@@ -2250,6 +2251,9 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.orders.detail.service` | العرض | Offre | [ ] |
 | `backoffice.orders.detail.slot` | الفترة: من <start></start> إلى <end></end> | Créneau : <start></start> à <end></end> | [ ] |
 | `backoffice.orders.detail.total` | المجموع بعد الضريبة | Total TTC | [ ] |
+| `backoffice.orders.detail.weightPrice.accepted` | وافق التاجر على السعر الجديد <amount></amount> في <date></date>. | Nouveau prix de <amount></amount> accepté par le marchand le <date></date>. | [ ] |
+| `backoffice.orders.detail.weightPrice.pending` | السعر الجديد <amount></amount> في انتظار التاجر منذ <date></date>. | Nouveau prix de <amount></amount> en attente du marchand depuis le <date></date>. | [ ] |
+| `backoffice.orders.detail.weightPrice.refused` | رفض التاجر السعر الجديد <amount></amount> في <date></date>. التسليم معلّق. | Nouveau prix de <amount></amount> refusé par le marchand le <date></date>. La livraison est en attente. | [ ] |
 | `backoffice.orders.detail.yes` | نعم | Oui | [ ] |
 | `backoffice.orders.edit.addressHint` | العنوان المعدَّل يفقد موضعه على الخريطة وقد يحتاج إلى تحقق. | Une adresse modifiée perd son repère sur la carte et peut demander une vérification. | [ ] |
 | `backoffice.orders.edit.back` | العودة إلى الطلب | Retour à la commande | [ ] |
@@ -2436,6 +2440,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.parcels.action.busy` | جار الإرسال… | Envoi… | [ ] |
 | `backoffice.parcels.action.claim` | عرض الشكوى <code></code> | Voir la réclamation <code></code> | [ ] |
 | `backoffice.parcels.action.close` | إغلاق | Fermer | [ ] |
+| `backoffice.parcels.action.explain.awaitMerchant` | الوزن المقاس يغيّر السعر. التسليم في انتظار رد التاجر. | Le poids mesuré change le prix. La livraison attend la réponse du marchand. | [ ] |
 | `backoffice.parcels.action.explain.awaitRecipient` | تعذر التسليم. ما زال بإمكان المرسل إليه اختيار موعد. | La remise a raté. Le destinataire peut encore choisir un créneau. | [ ] |
 | `backoffice.parcels.action.explain.awaitValidation` | التسليم في انتظار التأكيد بالهاتف. | La remise attend la validation par téléphone. | [ ] |
 | `backoffice.parcels.action.explain.decideReturn` | أخفقت المحاولة الأخيرة: قرروا إرجاع الطرد إلى المرسل. | Le dernier essai a raté : décidez du retour à l'expéditeur. | [ ] |
@@ -2445,6 +2450,9 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.parcels.action.explain.newAttempt` | يجب تنظيم محاولة تسليم جديدة. | Un nouvel essai de remise est à organiser. | [ ] |
 | `backoffice.parcels.action.explain.none` | لا يوجد ما يجب فعله لهذا الطرد في هذه الشاشة. | Rien à faire pour ce colis sur cet écran. | [ ] |
 | `backoffice.parcels.action.explain.orderOver` | انتهت الطلبية بالفعل: قرروا إرجاع الطرد إلى المرسل. | La commande est déjà terminée : décidez du retour à l'expéditeur. | [ ] |
+| `backoffice.parcels.action.explain.priceRefused` | رفض التاجر السعر الجديد: صححوا الوزن أو أرجعوا الطرد إلى المرسل. | Le marchand a refusé le nouveau prix : corrigez le poids ou retournez le colis à l'expéditeur. | [ ] |
+| `backoffice.parcels.action.explain.priceRefusedOther` | رفض التاجر السعر الجديد لطرد آخر من الطلب. هذا الطرد في انتظار الخطوة التالية. | Le marchand a refusé le nouveau prix d'un autre colis de la commande. Celui-ci attend la suite. | [ ] |
+| `backoffice.parcels.action.explain.priceRefusedTaken` | رفض التاجر السعر الجديد. استلموا الطرد في المستودع أولا، ثم صححوا الوزن أو أرجعوا الطرد إلى المرسل. | Le marchand a refusé le nouveau prix. Recevez d'abord le colis au dépôt, puis corrigez le poids ou retournez le colis à l'expéditeur. | [ ] |
 | `backoffice.parcels.action.explain.receive` | عند وصول الطرد إلى المستودع، سجلوا استلامه. | Quand le colis arrive au dépôt, enregistrez sa réception. | [ ] |
 | `backoffice.parcels.action.explain.validateLoss` | تم التصريح بضياع. يجب على مسؤول العمليات المصادقة عليه. | Une perte est déclarée. Le responsable des opérations doit la valider. | [ ] |
 | `backoffice.parcels.action.fee` | رسوم الإرجاع المعلنة: <amount></amount> | Frais de retour annoncés : <amount></amount> | [ ] |
@@ -2555,6 +2563,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.parcels.moves.staff` | الفريق | Équipe | [ ] |
 | `backoffice.parcels.moves.system` | النظام | Système | [ ] |
 | `backoffice.parcels.moves.title` | حركة الطرد | Mouvements | [ ] |
+| `backoffice.parcels.next.awaitMerchant` | في انتظار التاجر | Attend le marchand | [ ] |
 | `backoffice.parcels.next.awaitRecipient` | في انتظار المرسل إليه | Attend le destinataire | [ ] |
 | `backoffice.parcels.next.decideReturn` | إرجاع في انتظار القرار | Retour à décider | [ ] |
 | `backoffice.parcels.next.firstDelivery` | للتسليم | À livrer | [ ] |
@@ -2570,6 +2579,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.parcels.outcome.alreadyDeclared` | صرح شخص آخر بهذا الضياع. | Une autre personne a déjà déclaré cette perte. | [ ] |
 | `backoffice.parcels.outcome.alreadyValidated` | تمت المصادقة على هذا الضياع من قبل. | Cette perte est déjà validée. | [ ] |
 | `backoffice.parcels.outcome.attemptsExhausted` | استُنفد عدد المحاولات: لم يبق إلا الإرجاع إلى المرسل. | Le nombre d'essais est atteint : seul le retour à l'expéditeur reste possible. | [ ] |
+| `backoffice.parcels.outcome.deliveryRunning` | السائق في طريقه لهذا التسليم: زنوا الطرد بعد عودته إلى المستودع. | Le livreur est sur cette livraison : pesez le colis après son retour au dépôt. | [ ] |
 | `backoffice.parcels.outcome.forbidden` | ليست لديكم صلاحية القيام بهذا الإجراء. | Vous n'avez pas le droit d'effectuer cette action. | [ ] |
 | `backoffice.parcels.outcome.found` | تم العثور على الطرد. هو الآن في المستودع. | Colis retrouvé. Il est au dépôt. | [ ] |
 | `backoffice.parcels.outcome.handedBack` | سُجل تسليم الطرد إلى المرسل. | Remise à l'expéditeur enregistrée. | [ ] |
@@ -2597,6 +2607,13 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.parcels.outcome.staleFrom` | تغيرت حالة الطرد أو العرض في الأثناء. أعيد تحميل المعلومات. | Le colis ou l'offre a changé entre-temps. Les informations ont été rechargées. | [ ] |
 | `backoffice.parcels.outcome.unavailable` | الخدمة لا تستجيب. أعيدوا المحاولة: لن يُنفذ الإجراء مرتين. | Le service ne répond pas. Réessayez : l'action ne sera pas appliquée deux fois. | [ ] |
 | `backoffice.parcels.outcome.weighed` | تم حفظ الوزن. | Poids enregistré. | [ ] |
+| `backoffice.parcels.price.accepted` | تم قبول السعر الجديد <amount></amount> في <date></date>. | Nouveau prix de <amount></amount> accepté le <date></date>. | [ ] |
+| `backoffice.parcels.price.newPrice` | السعر الجديد | Nouveau prix | [ ] |
+| `backoffice.parcels.price.oldPrice` | السعر السابق | Ancien prix | [ ] |
+| `backoffice.parcels.price.pending` | في انتظار التاجر منذ <date></date> | En attente du marchand depuis le <date></date> | [ ] |
+| `backoffice.parcels.price.pendingHint` | يبقى التسليم معلّقا إلى حين رد التاجر. | La livraison reste en attente jusqu'à sa réponse. | [ ] |
+| `backoffice.parcels.price.refused` | رفض التاجر السعر الجديد في <date></date> | Nouveau prix refusé par le marchand le <date></date> | [ ] |
+| `backoffice.parcels.price.refusedHint` | يبقى التسليم معلّقا. صححوا الوزن أو أرجعوا الطرد إلى المرسل. | La livraison reste en attente. Corrigez le poids ou retournez le colis à l'expéditeur. | [ ] |
 | `backoffice.parcels.scan.busy` | جار البحث… | Recherche… | [ ] |
 | `backoffice.parcels.scan.close` | إغلاق | Fermer | [ ] |
 | `backoffice.parcels.scan.error` | الخدمة لا تستجيب. اضغطوا على زر الإدخال لإعادة المحاولة. | Le service ne répond pas. Appuyez sur Entrée pour réessayer. | [ ] |
@@ -2613,6 +2630,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.parcels.tabs.count` | <n>({count})</n> | <n>({count})</n> | [ ] |
 | `backoffice.parcels.tabs.label` | قوائم الطرود | Files de colis | [ ] |
 | `backoffice.parcels.tabs.lost_damaged` | مفقودة أو متضررة | Perdus ou endommagés | [ ] |
+| `backoffice.parcels.tabs.price_answer` | سعر للموافقة | Prix à accepter | [ ] |
 | `backoffice.parcels.tabs.returning` | مرتجعات في الطريق | Retours en cours | [ ] |
 | `backoffice.parcels.tabs.undelivered` | لم تُسلَّم | Non livrés | [ ] |
 | `backoffice.parcels.title` | الطرود والمرتجعات | Colis et retours | [ ] |
@@ -2620,10 +2638,12 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.parcels.weight.declared` | المصرح به | Déclaré | [ ] |
 | `backoffice.parcels.weight.field` | الوزن المقاس (كغ) | Poids mesuré (kg) | [ ] |
 | `backoffice.parcels.weight.gap` | الفارق يتجاوز المسموح به. يُعلَم الحريف برسالة قصيرة قبل الفاتورة. | Écart au-delà de la tolérance. Le client est prévenu par SMS avant la facture. | [ ] |
+| `backoffice.parcels.weight.gapAccepted` | الفارق يتجاوز المسموح به. | Écart au-delà de la tolérance. | [ ] |
 | `backoffice.parcels.weight.hint` | مثلا 2 أو 2,5. | Par exemple 2 ou 2,5. | [ ] |
 | `backoffice.parcels.weight.invalid` | أدخلوا وزنا بالكيلوغرام، بمنزلة عشرية واحدة على الأكثر. | Saisissez un poids en kg, avec une décimale au plus. | [ ] |
 | `backoffice.parcels.weight.kg` | <n>{weight}</n> كغ | <n>{weight}</n> kg | [ ] |
 | `backoffice.parcels.weight.measured` | الموزون | Mesuré | [ ] |
+| `backoffice.parcels.weight.merchantNote` | بالنسبة للتاجر، يتطلب الوزن الذي يتجاوز المسموح به موافقته على السعر الجديد قبل التسليم. | Pour un marchand, un poids au-delà de la tolérance lui demande d'accepter le nouveau prix avant la livraison. | [ ] |
 | `backoffice.parcels.weight.notMeasured` | لم يوزن بعد | Pas encore pesé | [ ] |
 | `backoffice.parcels.weight.submit` | حفظ الوزن | Enregistrer le poids | [ ] |
 | `backoffice.parcels.weight.title` | الوزن | Poids | [ ] |
@@ -4693,6 +4713,8 @@ native-speaker review before release (CLAUDE.md).
 | `merchantHome.loading` | جارٍ تحميل أرقامك… | Chargement de vos chiffres… | [ ] |
 | `merchantHome.newOrder` | طلب جديد | Nouvelle commande | [ ] |
 | `merchantHome.percent` | {percent}٪ | {percent} % | [ ] |
+| `merchantHome.prices.more` | {count, plural, one {وطلب آخر} two {وطلبان آخران} few {و# طلبات أخرى} many {و# طلبًا آخر} other {و# طلب آخر}} | {count, plural, one {et # autre} other {et # autres}} | [ ] |
+| `merchantHome.prices.title` | {count, plural, one {طلب واحد ينتظر موافقتك على سعر جديد.} two {طلبان ينتظران موافقتك على سعر جديد.} few {# طلبات تنتظر موافقتك على سعر جديد.} many {# طلبًا ينتظر موافقتك على سعر جديد.} other {# طلب ينتظر موافقتك على سعر جديد.}} | {count, plural, one {# commande attend que vous acceptiez un nouveau prix.} other {# commandes attendent que vous acceptiez un nouveau prix.}} | [ ] |
 | `merchantHome.rate` | نسبة التسليم | Taux de livraison | [ ] |
 | `merchantHome.rateDetail` | آخر 30 يومًا | 30 derniers jours | [ ] |
 | `merchantHome.rateNone` | لا توجد عمليات تسليم بعد | Aucune livraison pour le moment | [ ] |
@@ -4831,6 +4853,7 @@ native-speaker review before release (CLAUDE.md).
 | `merchantOrders.newOrder` | طلب جديد | Nouvelle commande | [ ] |
 | `merchantOrders.order` | اطلب توصيلًا | Commander | [ ] |
 | `merchantOrders.period` | الفترة | Période | [ ] |
+| `merchantOrders.priceToAnswer` | سعر للموافقة | Prix à accepter | [ ] |
 | `merchantOrders.searchHint` | يمكن العثور على رقم التتبع الكامل مهما كان تاريخه. أما باقي عمليات البحث فتقتصر على الفترة المختارة. | Un numéro de suivi complet est trouvé quelle que soit sa date. Le reste de la recherche porte sur la période choisie. | [ ] |
 | `merchantOrders.title` | الطلبات | Commandes | [ ] |
 | `merchantOrders.viewOrders` | عرض الطلبات | Voir les commandes | [ ] |
@@ -5352,6 +5375,28 @@ native-speaker review before release (CLAUDE.md).
 | `orders.detail.weightKg` | {kg} كغ | {kg} kg | [ ] |
 | `orders.detail.weightMeasured` | الوزن المقاس | Poids mesuré | [ ] |
 | `orders.detail.weightOver` | الوزن المقاس يتجاوز الوزن المصرَّح به بأكثر من {tolerance} كغ. سيتم إعلامك قبل الفاتورة. | Le poids mesuré dépasse le poids déclaré de plus de {tolerance} kg. Vous serez prévenu avant la facture. | [ ] |
+| `orders.detail.weightOverShort` | الوزن المقاس يتجاوز الوزن المصرَّح به بأكثر من {tolerance} كغ. | Le poids mesuré dépasse le poids déclaré de plus de {tolerance} kg. | [ ] |
+| `orders.detail.weightPrice.accept` | قبول <amount></amount> | Accepter <amount></amount> | [ ] |
+| `orders.detail.weightPrice.acceptedOn` | تم قبول السعر الجديد في <date></date> | Nouveau prix accepté le <date></date> | [ ] |
+| `orders.detail.weightPrice.confirm.back` | رجوع | Revenir | [ ] |
+| `orders.detail.weightPrice.confirm.refuse` | رفض السعر | Refuser le prix | [ ] |
+| `orders.detail.weightPrice.confirm.text` | لا يخرج الطرد للتسليم ويبقى السعر <amount></amount>. تقرر GOFAST معك الخطوة التالية. | Le colis ne part pas en livraison et le prix reste de <amount></amount>. GOFAST décide avec vous de la suite. | [ ] |
+| `orders.detail.weightPrice.confirm.title` | هل تريد رفض السعر الجديد؟ | Refuser le nouveau prix ? | [ ] |
+| `orders.detail.weightPrice.difference` | الفرق | Différence | [ ] |
+| `orders.detail.weightPrice.failed` | تعذّر إرسال ردك. أعد المحاولة. | Votre réponse n'a pas pu être envoyée. Réessayez. | [ ] |
+| `orders.detail.weightPrice.newPrice` | السعر الجديد | Nouveau prix | [ ] |
+| `orders.detail.weightPrice.oldPrice` | السعر السابق | Ancien prix | [ ] |
+| `orders.detail.weightPrice.outcome.accept` | تم قبول السعر الجديد. يمكن استئناف التسليم. | Nouveau prix accepté. La livraison peut reprendre. | [ ] |
+| `orders.detail.weightPrice.outcome.changed` | تغيّر السعر أو لم يعد في انتظار رد. تمت إعادة تحميل الطلب. | Le prix a changé ou n'attend plus de réponse. La commande a été relue. | [ ] |
+| `orders.detail.weightPrice.outcome.refuse` | تم تسجيل رفضك. | Votre refus est enregistré. | [ ] |
+| `orders.detail.weightPrice.outcome.running` | السائق في الطريق بهذا الطلب. يمكنك قبول السعر الجديد بعد انتهاء هذا التسليم. | Un livreur est en route avec cette commande. Vous pourrez accepter le nouveau prix à la fin de son passage. | [ ] |
+| `orders.detail.weightPrice.parcel` | الطرد <n></n>: الوزن المصرَّح به <declared></declared>، الوزن المقاس <measured></measured>. | Colis <n></n> : <declared></declared> déclarés, <measured></measured> mesurés. | [ ] |
+| `orders.detail.weightPrice.refuse` | رفض | Refuser | [ ] |
+| `orders.detail.weightPrice.refused` | لقد رفضت هذا السعر. التسليم معلّق وستتصل بك GOFAST. | Vous avez refusé ce prix. La livraison est en attente et GOFAST va vous contacter. | [ ] |
+| `orders.detail.weightPrice.refusedOn` | لقد رفضت هذا السعر في <date></date>. التسليم معلّق وستتصل بك GOFAST. | Vous avez refusé ce prix le <date></date>. La livraison est en attente et GOFAST va vous contacter. | [ ] |
+| `orders.detail.weightPrice.refusedTitle` | تم رفض السعر الجديد | Nouveau prix refusé | [ ] |
+| `orders.detail.weightPrice.title` | سعر جديد في انتظار موافقتك | Nouveau prix à accepter | [ ] |
+| `orders.detail.weightPrice.waiting` | {count, plural, one {يوجد طرد وزنه أكبر من المصرَّح به. التسليم في انتظار ردك.} two {يوجد طردان وزنهما أكبر من المصرَّح به. التسليم في انتظار ردك.} few {توجد طرود وزنها أكبر من المصرَّح به. التسليم في انتظار ردك.} many {توجد طرود وزنها أكبر من المصرَّح به. التسليم في انتظار ردك.} other {توجد طرود وزنها أكبر من المصرَّح به. التسليم في انتظار ردك.}} | {count, plural, one {Un colis pèse plus que déclaré. La livraison attend votre réponse.} other {Des colis pèsent plus que déclaré. La livraison attend votre réponse.}} | [ ] |
 | `orders.list.allMonths` | كل الأشهر | Tous les mois | [ ] |
 | `orders.list.caption` | قائمة طلباتك | Liste de vos commandes | [ ] |
 | `orders.list.columns.action` | إجراء | Action | [ ] |

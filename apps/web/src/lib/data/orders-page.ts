@@ -33,6 +33,8 @@ export type OrderRow = {
   totalMillimes: number;
   /** Cash on delivery of every parcel; 0 when there is none. */
   codTotalMillimes: number;
+  /** R208: a new price waits for the merchant's answer; absent otherwise. */
+  priceToAnswer?: boolean;
 };
 
 export type ListOptions = {

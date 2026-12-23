@@ -4,7 +4,8 @@ import { useTranslations } from "next-intl";
 import { Alert, Card, KpiTile, Ltr } from "@fastgo/ui";
 import { useLoader } from "@/components/account/use-loader";
 import { Money } from "@/components/money";
-import { merchantMoneyPort } from "@/lib/data";
+import { Link } from "@/i18n/navigation";
+import { merchantMoneyPort, ordersPort } from "@/lib/data";
 import { deliveryRate, reasonShares } from "@/lib/data/merchant-math";
 import type { CreditBalance, MerchantDashboard } from "@/lib/data/merchant-money";
 import { DeliveriesChart } from "./home-chart";
@@ -25,10 +26,18 @@ export function HomeView() {
     (session) => merchantMoneyPort().creditBalance(session),
     "merchant-balance",
   );
+  // R208: the notice is an extra read; when it fails, the page stands without it.
+  const prices = useLoader(
+    (session) => ordersPort().listPricesToAnswer(session),
+    "merchant-prices",
+  );
   const data = figures.state.status === "ready" ? figures.state.data : null;
 
   return (
     <div className="flex flex-col gap-4">
+      {prices.state.status === "ready" && prices.state.data.length > 0 ? (
+        <PricesNotice codes={prices.state.data} />
+      ) : null}
       {data && data.parcels.delivery_failed > 0 ? (
         <Alert tone="warning">
           <strong>{t("failedAlert", { count: data.parcels.delivery_failed })}</strong>{" "}
@@ -65,6 +74,32 @@ export function HomeView() {
         </div>
       ) : null}
     </div>
+  );
+}
+
+const PRICE_LINKS = 5;
+
+/** R208: the orders whose delivery waits for the merchant to accept a new price. */
+function PricesNotice({ codes }: { codes: string[] }) {
+  const t = useTranslations("merchantHome.prices");
+  const rest = codes.length - PRICE_LINKS;
+  return (
+    <Alert tone="warning">
+      <strong>{t("title", { count: codes.length })}</strong>
+      <ul className="mt-2 flex flex-wrap items-center gap-2">
+        {codes.slice(0, PRICE_LINKS).map((code) => (
+          <li key={code}>
+            <Link
+              href={`/pro/commandes/${code}`}
+              className="flex min-h-9 items-center rounded-sm border border-line bg-surface px-3 font-semibold text-ink underline"
+            >
+              <Ltr mono>{code}</Ltr>
+            </Link>
+          </li>
+        ))}
+        {rest > 0 ? <li className="font-semibold">{t("more", { count: rest })}</li> : null}
+      </ul>
+    </Alert>
   );
 }
 

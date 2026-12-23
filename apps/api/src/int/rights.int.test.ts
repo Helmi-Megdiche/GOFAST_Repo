@@ -33,6 +33,9 @@ const OWNED: Expect = { app: ["INSERT", "SELECT", "UPDATE"], ro: "no-hash", rls:
 const EXPECTED: Record<string, Expect> = {
   // LIV-07 (0111) RV-04: the requests for an agent's validation: written and read by definers only, nothing for the app or the read-only login.
   "core.agent_validations": { app: [], ro: "none", rls: true },
+  // RA9 (0126): the reweighed prices, read under RLS (the customer and staff, never a driver); the definers of fastgo_order_writer write them.
+  "core.order_weight_prices": { app: ["SELECT"], ro: "none", rls: true },
+  "core.parcel_weight_prices": { app: [], ro: "none", rls: true },
   "core.zones": REFERENCE,
   "core.services": REFERENCE,
   // ADM2 (0083): the price grids and their rows. A contract grid is a commercial secret: read under RLS (the commercial staff), written by
@@ -1036,6 +1039,16 @@ const ORDER_WRITER: Record<string, Rights> = {
       UPDATE: ["handled_at", "handled_by"],
     },
   },
+  // RA9 (0126): the reweighed price.
+  "gestion.cash_entries": { t: [], c: { SELECT: ["collected_millimes", "kind", "order_id"] } },
+  "core.parcel_weight_prices": {
+    t: ["INSERT", "SELECT"],
+    c: { UPDATE: ["accepted_millimes", "extra_millimes"] },
+  },
+  "core.order_weight_prices": {
+    t: ["INSERT", "SELECT"],
+    c: { UPDATE: ["answered_at", "answered_by", "status"] },
+  },
   // LIV-07 (0111): the agent's validation, the staff detail and the queue.
   "core.agent_validations": {
     t: ["SELECT"],
@@ -1083,6 +1096,7 @@ const ORDER_WRITER: Record<string, Rights> = {
         "fragile", // GH-293 (0046): the dispatch queue
         "id",
         "lines",
+        "null_lines", // RA9 (0126): the base of a reweigh price
         "owner_account_id",
         "owner_company_id",
         "payment_mode", // GH-293 (0046): the dispatch queue

@@ -444,6 +444,14 @@ OrderFields:
     service: { $ref: "common.yaml#/ServiceCode" }
     payment_mode: { $ref: "common.yaml#/PaymentMode" }
     freight_payer: { $ref: "common.yaml#/FreightPayer" }
+    weight_price:
+      description: >-
+        R208 (RA9). The new price of a merchant's order after a parcel was weighed above the tolerance: waiting, refused or accepted. Null for a
+        private customer (who is only told, R208), when no price was asked, when the weight was corrected since, and when a price nobody
+        accepted no longer matters (the heavy parcels went back, or the order is over). Only the customer and staff read it. The API always
+        sends it; it stays out of `required` so that older answers remain valid.
+      x-cahier: addition
+      oneOf: [{ $ref: "#/WeightPrice" }, { type: "null" }]
     total_millimes: { $ref: "common.yaml#/Money" }
     cod_total_millimes:
       description: >-
@@ -526,6 +534,34 @@ OrderList:
     next_cursor:
       type: [string, "null"]
       description: Pass it as `cursor` for the next page. Null on the last page.
+WeightPrice:
+  type: object
+  description: >-
+    R208 (RA9). The price a merchant accepts before the delivery. `pending` and `refused` are open: no delivery is offered and the order keeps
+    `previous_total_millimes`. `accepted`: the order is at `total_millimes`.
+  required: [status, previous_total_millimes, total_millimes, asked_at, answered_at]
+  additionalProperties: false
+  properties:
+    status: { type: string, enum: [pending, refused, accepted] }
+    previous_total_millimes:
+      description: The total of the order before this price.
+      $ref: "common.yaml#/Money"
+    total_millimes:
+      description: The total at the measured weights. Only the weight line moves.
+      $ref: "common.yaml#/Money"
+    asked_at: { $ref: "common.yaml#/UtcTimestamp" }
+    answered_at:
+      description: Null while `pending`.
+      oneOf: [{ $ref: "common.yaml#/UtcTimestamp" }, { type: "null" }]
+WeightPriceAnswer:
+  type: object
+  required: [decision, total_millimes]
+  additionalProperties: false
+  properties:
+    decision: { type: string, enum: [accept, refuse] }
+    total_millimes:
+      description: The new total the merchant saw (`weight_price.total_millimes`). Another one gives RULE_REFUSED `quoteChanged` (RV-05).
+      $ref: "common.yaml#/Money"
 CancelRequest:
   type: object
   required: [accepted_fee]

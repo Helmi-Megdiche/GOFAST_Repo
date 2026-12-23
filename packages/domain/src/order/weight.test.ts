@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  effectiveWeightG,
   exceedsWeightTolerance,
   formatKg,
   weightToleranceG,
@@ -41,5 +42,14 @@ describe("WEIGHABLE_PARCEL_STATES (BO-08, R208)", () => {
   it("only a parcel GOFAST holds and has not delivered", () => {
     expect([...WEIGHABLE_PARCEL_STATES]).toEqual(["taken", "at_depot", "delivery_failed"]);
     expect(Object.isFrozen(WEIGHABLE_PARCEL_STATES)).toBe(true);
+  });
+});
+
+describe("R208 RA9 reweighed price", () => {
+  it("R208 RA9: takes the measured weight only above the tolerance", () => {
+    expect(effectiveWeightG(3000, null)).toBe(3000);
+    expect(effectiveWeightG(3000, 3500)).toBe(3000);
+    expect(effectiveWeightG(3000, 3501)).toBe(3501);
+    expect(effectiveWeightG(3000, 1000)).toBe(3000);
   });
 });
