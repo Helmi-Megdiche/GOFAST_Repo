@@ -1815,7 +1815,12 @@
         "fileExpired": "This file has to be sent again. Try again.",
         "fileDenied": "Your account cannot send this file. Remove it.",
         "filesBlocked": "Remove or resend the files flagged above, then send your message.",
-        "maybeSent": "Your previous message may already have been saved. Check before you send it again."
+        "maybeSent": "Your previous message may already have been saved. Check before you send it again.",
+        "foundOnRequired": "Enter the date you noticed the problem.",
+        "foundOnInvalid": "This date or time is not valid.",
+        "foundInFuture": "The date or time entered is in the future.",
+        "foundBeforePickup": "This date is before GOFAST collected the parcel.",
+        "reportedLate": "The {hours} h limit has passed."
       },
       "categoryPlaceholder": "Choose a subject",
       "number": "Order tracking number",
@@ -1826,7 +1831,12 @@
       "retry": "Try again",
       "retryName": "Try again: {name}",
       "sendingFiles": "Sending the files…",
-      "viewClaims": "View my claims"
+      "viewClaims": "View my claims",
+      "foundOn": "Date you noticed the problem",
+      "foundOnHint": "The day you saw the damage or noticed that the parcel was missing.",
+      "foundTime": "Time (if you know it)",
+      "contact": "Contact GOFAST",
+      "reportedLate": "The {hours} h limit to report a loss or damage has passed. It runs from the delivery or from the day you noticed the problem. Your claim was not sent."
     },
     "rules": {
       "title": "Good to know",
@@ -1882,7 +1892,8 @@
       "save": "Save",
       "close": "Close",
       "sizeKb": "{value} KB",
-      "sizeMb": "{value} MB"
+      "sizeMb": "{value} MB",
+      "foundOn": "Noticed on"
     }
   },
   "addressBook": {
@@ -4848,7 +4859,12 @@
         "hint": "The customer sees this message.",
         "cancel": "Cancel",
         "submit": "Open the ticket",
-        "orderRequired": "Enter the order number."
+        "orderRequired": "Enter the order number.",
+        "foundOnHint": "The day the customer saw the damage or noticed that the parcel was missing.",
+        "lateReason": "Reason for accepting it after the limit",
+        "lateReasonHint": "Only staff can see it.",
+        "lateReasonRequired": "Enter the reason.",
+        "foundTime": "Time (if known)"
       },
       "back": "Claims",
       "notFoundTitle": "Claim not found",
@@ -4923,9 +4939,12 @@
         "notDeclared": "Not declared",
         "reported": "Reported",
         "within": "Within {hours} h, admissible",
-        "after": "More than {hours} h after delivery",
-        "afterHint": "The {hours} h may also run from when the problem was found (R801).",
-        "notDelivered": "Parcel not delivered"
+        "after": "After the {hours} h limit",
+        "noDate": "No date to count the limit from",
+        "foundOn": "Noticed on",
+        "deliveredOn": "Delivered on",
+        "foundNotGiven": "Not given",
+        "lateReason": "Reason for late acceptance"
       },
       "proof": {
         "button": "View proof of delivery",
@@ -5003,7 +5022,12 @@
         "required": "A required field is missing.",
         "invalid": "The request was refused. Check the fields.",
         "stale": "The state has changed in the meantime. Refresh the page.",
-        "attachmentNotFound": "An attached file is no longer available. First check above whether your message is already there. If not, retry each file, then send."
+        "attachmentNotFound": "An attached file is no longer available. First check above whether your message is already there. If not, retry each file, then send.",
+        "foundOnRequired": "Enter the date the problem was noticed.",
+        "foundOnInvalid": "This date or time is not valid.",
+        "foundInFuture": "The date or time entered is in the future.",
+        "foundBeforePickup": "This date is before GOFAST collected the parcel.",
+        "reportedLate": "The {hours} h limit has passed. To open this ticket anyway, enter the reason."
       },
       "files": {
         "attach": "Attach",

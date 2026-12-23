@@ -5,6 +5,7 @@ import type { Actor } from "../http/session.ts";
 import { attachmentErrorOf, type TicketAttachment } from "./attachments.service.ts";
 import type { ClaimMessageRow, ClaimRow, ClaimsPort } from "./claims.service.ts";
 import { isDbFault } from "./db-fault.ts";
+import type { Report, ReportDates } from "./finding.ts";
 
 type Raw = Record<string, unknown>;
 
@@ -43,6 +44,29 @@ const ownOrder = (actor: Actor) =>
 /** A `uuid[]` literal for the definers: the ids have passed the contract's format. */
 export const uuids = (ids: string[]) => sql`${`{${ids.join(",")}}`}::uuid[]`;
 
+/**
+ * R801, in the transaction of the insert: the order's dates on the stored account (`core.claim_report_facts`), then the service's judgment,
+ * which throws the refusal. Gives what to write; all NULL for a claim that states no finding.
+ */
+export async function judged(tx: Tx, orderCode: string, report: Report | undefined) {
+  if (!report) return { foundOn: null, foundTime: null, lateReason: null };
+  const r = (
+    await tx.execute(
+      sql`select o_ordered_at, o_picked_up_at, o_delivered_at, o_loss_validated_at from core.claim_report_facts(${orderCode})`,
+    )
+  ).rows[0] as Raw | undefined;
+  const dateOrNull = (v: unknown) => (v ? new Date(v as string) : null);
+  const dates: ReportDates | null = r
+    ? {
+        orderedAt: new Date(r.o_ordered_at as string),
+        pickedUpAt: dateOrNull(r.o_picked_up_at),
+        deliveredAt: dateOrNull(r.o_delivered_at),
+        lossValidatedAt: dateOrNull(r.o_loss_validated_at),
+      }
+    : null;
+  return { ...report.finding, ...report.judge(dates) };
+}
+
 /** The files of the messages the caller reads, by message (`core.claim_attachments`, never of an internal note). */
 async function attachmentsOf(tx: Tx, ref: string): Promise<Map<string, TicketAttachment[]>> {
   const out = new Map<string, TicketAttachment[]>();
@@ -62,7 +86,8 @@ async function attachmentsOf(tx: Tx, ref: string): Promise<Map<string, TicketAtt
   return out;
 }
 
-const CLAIM_COLUMNS = sql`t.ref, o.tracking_number, t.category, t.status, t.closed_at, t.first_closed_at, t.created_at, t.updated_at`;
+const CLAIM_COLUMNS = sql`t.ref, o.tracking_number, t.category, t.status, t.closed_at, t.first_closed_at, t.created_at, t.updated_at,
+  t.found_on::text as found_on, to_char(t.found_time, 'HH24:MI') as found_time`;
 const claimOut = (r: Raw): ClaimRow => ({
   ref: r.ref as string,
   orderCode: r.tracking_number as string,
@@ -72,6 +97,8 @@ const claimOut = (r: Raw): ClaimRow => ({
   firstClosedAt: r.first_closed_at ? new Date(r.first_closed_at as string) : null,
   createdAt: new Date(r.created_at as string),
   updatedAt: new Date(r.updated_at as string),
+  foundOn: r.found_on as string | null,
+  foundTime: r.found_time as string | null,
 });
 
 /** The list statement: the caller's claims, newest change first. */
@@ -103,14 +130,16 @@ export class ClaimsRepo implements ClaimsPort {
     actor: Actor,
     v: { orderCode: string; category: string; body: string; files: string[] },
     at: Date,
+    report?: Report,
   ): Promise<{ outcome: "created"; ref: string } | { outcome: "orderNotFound" }> {
     return definer(
       () =>
         this.run(actor, async (tx) => {
+          const stated = await judged(tx, v.orderCode, report);
           const r = (
             await tx.execute(
               sql`select core.create_claim(${v.orderCode}, ${v.category}, ${v.body}, ${at.toISOString()}::timestamptz,
-                                            ${uuids(v.files)}) as ref`,
+                                            ${uuids(v.files)}, ${stated.foundOn}::date, ${stated.foundTime}::time) as ref`,
             )
           ).rows[0] as Raw;
           return { outcome: "created" as const, ref: r.ref as string };

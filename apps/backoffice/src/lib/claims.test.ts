@@ -16,7 +16,7 @@ import {
   maxCredit,
   parseClaimFilters,
   queueQuery,
-  reportedWithin48h,
+  reportLine,
   sendMessage,
   templateBody,
 } from "./claims";
@@ -50,17 +50,37 @@ describe("BO-12 DR21 DR22: the rights of the claims screens come from the matrix
   });
 });
 
-describe("T48 R801: reported within 48 h of the delivery", () => {
-  const delivered = "2026-12-20T10:00:00Z";
-  it("is null while nothing is delivered", () => {
-    expect(reportedWithin48h("2026-12-20T10:00:00Z", null)).toBeNull();
+describe("T48 R801: the report line of the order card, from the server's report_due_at", () => {
+  const ticket = (over: Partial<Parameters<typeof reportLine>[0]> = {}) => ({
+    category: "damage",
+    created_at: "2026-12-22T10:00:00Z",
+    report_due_at: "2026-12-22T10:00:00Z",
+    ...over,
   });
-  it("counts the 48th hour as inside", () => {
-    expect(reportedWithin48h("2026-12-22T10:00:00Z", delivered)).toBe(true);
-    expect(reportedWithin48h("2026-12-22T10:00:00.001Z", delivered)).toBe(false);
+  it("counts the due instant as inside", () => {
+    expect(reportLine(ticket())).toBe("within");
+    expect(reportLine(ticket({ created_at: "2026-12-22T10:00:00.001Z" }))).toBe("after");
   });
-  it("never calls a claim opened before the delivery late", () => {
-    expect(reportedWithin48h("2026-12-01T10:00:00Z", delivered)).toBe(true);
+  it("says there is nothing to count from without a date", () => {
+    expect(reportLine(ticket({ report_due_at: null }))).toBe("noDate");
+  });
+  it("shows no line for another subject", () => {
+    expect(reportLine(ticket({ category: "delay" }))).toBeNull();
+    expect(reportLine(ticket({ category: "loss" }))).toBe("within");
+  });
+});
+
+describe("T48 R801: the refusals of the finding", () => {
+  const body = (name: string, reason: string) => ({ error: { fields: [{ name, reason }] } });
+  it.each([
+    [400, "found_on", "required", "foundOnRequired"],
+    [400, "found_on", "invalid", "foundOnInvalid"],
+    [400, "found_time", "invalid", "foundOnInvalid"],
+    [422, "found_on", "inFuture", "foundInFuture"],
+    [422, "found_on", "beforePickup", "foundBeforePickup"],
+    [422, "found_on", "reportedLate", "reportedLate"],
+  ])("%i on %s (%s) is %s", (status, name, reason, refusal) => {
+    expect(claimRefusalOf(status, body(name, reason))).toBe(refusal);
   });
 });
 

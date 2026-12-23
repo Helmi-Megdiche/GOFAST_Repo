@@ -60,6 +60,8 @@ const detail = (over: Partial<Detail> = {}): Detail => ({
     },
   ],
   reopenable_until: null,
+  found_on: "2026-12-01",
+  found_time: null,
   ...over,
 });
 
@@ -192,6 +194,7 @@ const numberField = (page: Page) => main(page).getByRole("textbox", { name: "Num
 
 async function fill(page: Page) {
   await main(page).getByRole("combobox", { name: "Sujet" }).selectOption("damage");
+  await main(page).getByLabel("Date de la constatation").fill("2026-12-01");
   await main(page).getByRole("textbox", { name: "Votre message" }).fill("Colis abîmé.");
 }
 
@@ -240,7 +243,12 @@ test("ESP-06: a claim is opened from the order page", async ({ page }) => {
   await submit(page).click();
   await expect(page).toHaveURL("/fr/pro/reclamations/T-3001");
   const [post] = api.calls("POST /v1/tickets");
-  expect(post?.body).toEqual({ order_code: CODE, category: "damage", message: "Colis abîmé." });
+  expect(post?.body).toEqual({
+    order_code: CODE,
+    category: "damage",
+    found_on: "2026-12-01",
+    message: "Colis abîmé.",
+  });
   expect(post?.key).toBeTruthy();
 });
 
@@ -426,3 +434,41 @@ for (const locale of ALL_LOCALES) {
     }
   }
 }
+
+test("T48 R801: a company states when the loss was found, is told it is too late, and reads the date", async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(new Date("2026-12-22T11:00:00Z"));
+  let n = 0;
+  const api = await fakeApi(page, {
+    ...orderRoutes,
+    "POST /v1/tickets": () =>
+      ++n === 1
+        ? { status: 422, body: err("RULE_REFUSED", [{ name: "found_on", reason: "reportedLate" }]) }
+        : { status: 201, body: { ref: "T-3001" } satisfies S["TicketCreated"] },
+    "GET /v1/tickets/T-3001": () => ok(detail({ category: "loss", found_on: "2026-12-21" })),
+  });
+  await page.goto(`/fr/pro/reclamations/nouvelle?commande=${CODE}`);
+  await expect(main(page).getByRole("textbox", { name: "Votre message" })).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  await main(page).getByRole("combobox", { name: "Sujet" }).selectOption("loss");
+  await main(page).getByRole("textbox", { name: "Votre message" }).fill("Colis jamais reçu.");
+  const foundOn = main(page).getByLabel("Date de la constatation");
+  await submit(page).click();
+  await expect(main(page).getByText("Indiquez la date de la constatation.")).toBeVisible();
+  await expect(foundOn).toBeFocused();
+  await foundOn.fill("2026-12-01");
+  await submit(page).click();
+  await expect(main(page).getByRole("alert")).toContainText(
+    "Votre réclamation n'a pas été envoyée.",
+  );
+  await expect(main(page).getByRole("link", { name: "Contacter GOFAST" })).toHaveAttribute(
+    "href",
+    "/fr/contact",
+  );
+  await foundOn.fill("2026-12-21");
+  await submit(page).click();
+  await expect(page).toHaveURL("/fr/pro/reclamations/T-3001");
+  expect(api.calls("POST /v1/tickets")[1]?.body?.found_on).toBe("2026-12-21");
+  await expect(main(page).getByText("Constaté le")).toBeVisible();
+});

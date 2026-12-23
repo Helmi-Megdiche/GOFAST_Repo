@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { ApiError } from "../http/errors.ts";
 import type { Actor } from "../http/session.ts";
 import { type ClaimRow, type ClaimsPort, ClaimsService } from "./claims.service.ts";
+import type { Report } from "./finding.ts";
 
 // The clock is given (RV-08): every instant comes from NOW.
 const NOW = new Date(Date.UTC(2026, 11, 10, 9, 0));
@@ -18,6 +19,8 @@ const row = (over: Partial<ClaimRow> = {}): ClaimRow => {
     firstClosedAt: null,
     createdAt: new Date(NOW.getTime() - 3_600_000),
     updatedAt: new Date(NOW.getTime() - 3_600_000),
+    foundOn: null,
+    foundTime: null,
     ...over,
   };
   return {
@@ -60,6 +63,8 @@ const input = (over: Record<string, string> = {}) => ({
   order_code: "FG-AAAA-BBBB",
   category: "damage",
   message: "Le colis est arrivé abîmé.",
+  // R801: a damage states its day; here the day of NOW. Another category states none.
+  ...((over.category ?? "damage") === "damage" ? { found_on: "2026-12-10" } : {}),
   ...over,
 });
 
@@ -278,5 +283,59 @@ describe("ESP-06 GH-239: the hourly cap of claims per account", () => {
     const { s, asked } = limited(true);
     await refusal(s.create(actor, input({ category: "refund" })));
     expect(asked).toEqual([]);
+  });
+});
+
+describe("T48 R801: createTicket and the finding", () => {
+  const HOUR = 3_600_000;
+  const dates = (deliveredHoursAgo: number | null = null) => ({
+    orderedAt: new Date(NOW.getTime() - 30 * 24 * HOUR),
+    pickedUpAt: null,
+    deliveredAt:
+      deliveredHoursAgo === null ? null : new Date(NOW.getTime() - deliveredHoursAgo * HOUR),
+    lossValidatedAt: null,
+  });
+
+  it.each([
+    ["no day", { found_on: undefined }, "found_on", "required"],
+    ["a day that does not exist", { found_on: "2026-02-30" }, "found_on", "invalid"],
+    ["an hour that is none", { found_time: "25:00" }, "found_time", "invalid"],
+    ["a day on a delay", { category: "delay", found_on: "2026-12-10" }, "found_on", "notAllowed"],
+    ["an hour on a delay", { category: "delay", found_time: "10:00" }, "found_time", "notAllowed"],
+    ["a late reason", { late_reason: "Appel" }, "late_reason", "staffOnly"],
+  ])("T48 R801: %s is 400, and the port is never called", async (_name, over, name, reason) => {
+    const { port, calls } = fakePort();
+    const body = JSON.parse(JSON.stringify(input(over as Record<string, string>)));
+    expect(await refusal(service(port).create(actor, body))).toEqual({
+      status: 400,
+      code: "VALIDATION_FAILED",
+      fields: [{ name, reason }],
+    });
+    expect(calls).toEqual([]);
+  });
+
+  it("T48 R801: the port gets the finding and a judgment at the API clock", async () => {
+    let got: Report | undefined;
+    const { port } = fakePort({
+      create: async (_a, _v, _at, report) => ((got = report), { outcome: "created", ref: "T-1" }),
+    });
+    await service(port).create(actor, input({ found_on: "2026-12-01", found_time: "09:30" }));
+    expect(got!.finding).toEqual({ foundOn: "2026-12-01", foundTime: "09:30" });
+    expect(got!.judge(dates(48))).toEqual({ lateReason: null });
+    expect(() => got!.judge(dates(49))).toThrowError(
+      expect.objectContaining({ fields: [{ name: "found_on", reason: "reportedLate" }] }),
+    );
+    expect(() => got!.judge(null)).toThrowError(
+      expect.objectContaining({ fields: [{ name: "order_code", reason: "orderNotFound" }] }),
+    );
+  });
+
+  it("T48 R801: another category gives no judgment", async () => {
+    let got: unknown = "unset";
+    const { port } = fakePort({
+      create: async (_a, _v, _at, report) => ((got = report), { outcome: "created", ref: "T-1" }),
+    });
+    await service(port).create(actor, input({ category: "delay" }));
+    expect(got).toBeUndefined();
   });
 });

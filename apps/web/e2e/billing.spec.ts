@@ -169,9 +169,12 @@ test.describe("C07 new claim", () => {
   test("a claim is saved once on a double click, and the damage claim leaves the order alone", async ({
     page,
   }) => {
+    // The mock order was delivered on 2 November: the finding stated on the 5th is in time on the 6th (R801).
+    await page.clock.setFixedTime(new Date("2026-11-06T09:00:00Z"));
     await signInAs(page, CUSTOMER);
     await page.goto("/fr/compte/reclamations/nouvelle?commande=FG-5A1D-0008");
     await page.getByLabel("Sujet").selectOption("damage");
+    await page.getByLabel("Date de la constatation").fill("2026-11-05");
     await page.getByLabel("Votre message").fill("Le colis est arrivé cabossé.");
     const before = await page.evaluate(() => localStorage.getItem("fg.mock.parcels"));
     const send = page.getByRole("button", { name: "Envoyer la réclamation" });

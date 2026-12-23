@@ -240,6 +240,7 @@ const open = (who: Who, code: string, ids?: string[]) =>
   call("POST", "/v1/tickets", who, {
     order_code: code,
     category: "damage",
+    found_on: new Date(clock.now + 3_600_000).toISOString().slice(0, 10),
     message: "Le colis est arrivé abîmé.",
     ...(ids ? { attachment_ids: ids } : {}),
   });

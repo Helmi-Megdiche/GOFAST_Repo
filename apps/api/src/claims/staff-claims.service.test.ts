@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ApiError } from "../http/errors.ts";
 import type { Actor } from "../http/session.ts";
+import type { Report } from "./finding.ts";
 import { type StaffClaimsPort, StaffClaimsService } from "./staff-claims.service.ts";
 
 const NOW = new Date(Date.UTC(2026, 11, 10, 9, 0));
@@ -45,5 +46,57 @@ describe("BO-12 RV-22: the queue cursor is checked strictly", () => {
     const e = await queue(c).catch((x: unknown) => x);
     expect(e).toBeInstanceOf(ApiError);
     expect((e as ApiError).fields).toEqual([{ name: "cursor", reason: "invalid" }]);
+  });
+});
+
+describe("T48 R801: staff opening a claim late", () => {
+  const HOUR = 3_600_000;
+  const body = {
+    order_code: "FG-AAAA-BBBB",
+    category: "loss",
+    message: "Le colis est introuvable.",
+    found_on: "2026-12-01",
+  };
+  const late = {
+    orderedAt: new Date(NOW.getTime() - 30 * 24 * HOUR),
+    pickedUpAt: null,
+    deliveredAt: null,
+    lossValidatedAt: null,
+  };
+  const opening = (extra: object) => {
+    let report: Report | undefined;
+    const port = {
+      create: async (_a: Actor, _v: unknown, _at: Date, r?: Report) => (
+        (report = r),
+        { outcome: "created" as const, ref: "T-1" }
+      ),
+    } as unknown as StaffClaimsPort;
+    const done = new StaffClaimsService({ port, now: () => NOW }).create(actor, {
+      ...body,
+      ...extra,
+    });
+    return done.then(() => report!);
+  };
+
+  it("T48 R801: the reason, trimmed, takes a late claim; without it reportedLate", async () => {
+    expect((await opening({ late_reason: "  Appel " })).judge(late)).toEqual({
+      lateReason: "Appel",
+    });
+    expect((await opening({})).judge.bind(null, late)).toThrowError(
+      expect.objectContaining({ fields: [{ name: "found_on", reason: "reportedLate" }] }),
+    );
+    // In time: the reason is not kept.
+    const inTime = { ...late, lossValidatedAt: new Date(NOW.getTime() - HOUR) };
+    expect((await opening({ late_reason: "Appel" })).judge(inTime)).toEqual({ lateReason: null });
+  });
+
+  it.each([
+    [" \n ", "minLength"],
+    ["a\u0000", "invalid"],
+    ["x".repeat(501), "maxLength"],
+  ])("T48 R801: the reason %j is 400 %s", async (late_reason, reason) => {
+    await expect(opening({ late_reason })).rejects.toMatchObject({
+      fields: [{ name: "late_reason", reason }],
+    });
   });
 });

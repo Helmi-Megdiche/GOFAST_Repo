@@ -147,6 +147,8 @@ const TICKET_FIXTURES: Ticket[] = [
     category: "damage",
     status: "toComplete",
     invoiceNumber: null,
+    foundOn: "2026-11-05",
+    foundTime: "14:30",
     createdAt: at(11, 5, 15, 10),
     updatedAt: at(11, 6, 13),
     closedAt: null,
