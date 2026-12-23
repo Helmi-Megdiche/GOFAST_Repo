@@ -757,3 +757,29 @@ describe("fetchCatalog: GET /v1/services", () => {
     });
   });
 });
+
+describe("CMD-10 the promo code of a phone order", () => {
+  it("is sent with every quote once applied, and only then", () => {
+    expect(quoteRequest(filled(), "fr", SLOTS)).not.toHaveProperty("promo_code");
+    const withCode = filled({ promoCode: "BIENVENUE" });
+    expect(quoteRequest(withCode, "fr", SLOTS)).toMatchObject({ promo_code: "BIENVENUE" });
+    expect(quoteKey(withCode, "fr", SLOTS)).not.toBe(quoteKey(filled(), "fr", SLOTS));
+  });
+  it("reads the refusal of the quote and of the order", async () => {
+    const fields = [{ name: "promo_code", reason: "promoInvalid" }];
+    const request = quoteRequest(filled({ promoCode: "NOPE" }), "fr", SLOTS)!;
+    expect(
+      await requestQuote(answering(422, refusal("RULE_REFUSED", fields)).client, request),
+    ).toEqual({ status: "promoInvalid" });
+    const body = orderBody(
+      filled(),
+      { id: QUOTE_ID, total_millimes: 8330 },
+      { id: CUSTOMER_ID, kind: "customer", name: "Amel B.", phone: "+21620123456" },
+      "fr",
+      SLOTS,
+    )!;
+    expect(
+      await placeOrder(answering(422, refusal("RULE_REFUSED", fields)).client, body, "k"),
+    ).toEqual({ status: "refused", problems: { quote: "promoInvalid" } });
+  });
+});
