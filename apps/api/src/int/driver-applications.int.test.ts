@@ -1,0 +1,889 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { createHash, randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { DRIVER_APPLICATION_KINDS, MAX_ATTACHMENT_BYTES } from "@fastgo/domain";
+import { Logger } from "@nestjs/common";
+import type { NestFastifyApplication } from "@nestjs/platform-fastify";
+import pg from "pg";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { parse } from "yaml";
+import { createApp } from "../app.ts";
+import { createRedis, type Redis } from "../auth/redis.ts";
+import { SessionStore } from "../auth/sessions.ts";
+import { authOptions } from "../auth/wiring.ts";
+import { FakeCaptcha } from "../contact/captcha.ts";
+import { fileOf, multipartForm } from "../contact/multipart-form.ts";
+import { contactOptions } from "../contact/wiring.ts";
+import { Db } from "../db/index.ts";
+import { UPLOAD_TOKEN_MS } from "../driver-applications/driver-applications.service.ts";
+import { driverApplicationsOptions } from "../driver-applications/wiring.ts";
+import { driverOptions } from "../driver/wiring.ts";
+import { MemoryFileStore } from "../files/file-store.ts";
+import { SAMPLES } from "../files/samples.ts";
+import { EICAR, FakeScanner } from "../files/scan.ts";
+import { bundledSpecPath } from "../http/spec.ts";
+import { runProofFileErasure } from "../orders/proof-erasure.ts";
+import { mergeOptions } from "../pricing/wiring.ts";
+import { PROVISIONAL } from "../provisional.ts";
+import { startRedis, startTestDb, type TestDb } from "./harness.ts";
+
+// GH-62 (BO-11, FE-05, DR19): the driver applications over HTTP on a real database, with an in-memory object store, a fake scanner and a
+// fake captcha. Fake names, Tunisian-format fake phones.
+
+const ORIGIN = "https://gofast.example";
+const SECRET = "s".repeat(40);
+const HOUR = 3_600_000;
+const ROLES = [
+  "individual",
+  "merchant",
+  "agent",
+  "operations",
+  "logistics",
+  "customer_service",
+  "accountant",
+  "management",
+  "admin",
+  "driver",
+  "cashier",
+  "hr",
+] as const;
+const READERS: string[] = ["management", "operations", "logistics", "admin"];
+const DECIDERS: string[] = ["logistics", "admin"];
+
+let testDb: TestDb;
+let stopRedis: () => Promise<void>;
+let redis: Redis;
+let db: Db;
+let workerDb: Db;
+let app: NestFastifyApplication;
+const files = new MemoryFileStore();
+const scanner = new FakeScanner();
+const captcha = new FakeCaptcha();
+const clock = { now: Date.now() };
+const logged: string[] = [];
+
+type Json = Record<string, any>;
+const q = (text: string, values: unknown[] = []) => testDb.superClient.query(text, values);
+const one = async (text: string, values: unknown[] = []) => (await q(text, values)).rows[0] as Json;
+const count = async (from: string, values: unknown[] = []) =>
+  (await one(`select count(*)::int as n from ${from}`, values)).n as number;
+
+beforeAll(async () => {
+  testDb = await startTestDb();
+  const r = await startRedis();
+  stopRedis = r.stop;
+  redis = createRedis(r.url);
+  db = new Db(testDb.url("fastgo_app"), 6);
+  workerDb = new Db(testDb.url("fastgo_worker"), 2);
+  const now = () => new Date(clock.now);
+  const deps = { db, redis, authSecret: SECRET, totpKey: Buffer.alloc(32, 7), now };
+  const auth = authOptions({ nodeEnv: "test", allowedOrigins: [ORIGIN] }, deps);
+  const merged = mergeOptions(
+    auth,
+    driverOptions(deps),
+    contactOptions({
+      db,
+      redis,
+      authSecret: SECRET,
+      altchaHmacKey: "h".repeat(40),
+      files,
+      captcha,
+    }),
+    driverApplicationsOptions({
+      db,
+      redis,
+      authSecret: SECRET,
+      altchaHmacKey: "h".repeat(40),
+      files,
+      scanner,
+      captcha,
+      now,
+    }),
+  );
+  app = await createApp(
+    { trustProxy: false },
+    { ...auth, controllers: merged.controllers, providers: merged.providers },
+  );
+}, 240_000);
+afterAll(async () => {
+  await app?.close();
+  redis?.disconnect();
+  await db?.close().catch(() => undefined);
+  await workerDb?.close().catch(() => undefined);
+  await stopRedis?.();
+  await testDb?.stop();
+});
+beforeEach(() => {
+  clock.now = Date.now() + 60_000;
+  files.down = false;
+  scanner.down = false;
+});
+
+type Res = {
+  statusCode: number;
+  json: () => any;
+  body: string;
+  rawPayload: Buffer;
+  headers: Record<string, any>;
+};
+type Who = { id: string; cookie: string };
+let ipSeq = 0;
+const freshIp = () => `10.2.${Math.floor(++ipSeq / 250)}.${ipSeq % 250}`;
+const call = (
+  method: "GET" | "POST",
+  url: string,
+  opts: { who?: Who; body?: object; ip?: string } = {},
+) =>
+  app.inject({
+    method,
+    url,
+    remoteAddress: opts.ip ?? freshIp(),
+    payload: opts.body,
+    headers: { origin: ORIGIN, ...(opts.who ? { cookie: `session=${opts.who.cookie}` } : {}) },
+  }) as unknown as Promise<Res>;
+const errorOf = (r: Res) => [r.statusCode, r.json().error?.code, r.json().error?.fields];
+const field = (name: string, reason: string) => [{ name, reason }];
+
+let seq = 0;
+const phone = () => `+2165${String(4000000 + ++seq)}`;
+const answer = () => `ok-${randomUUID()}`;
+
+const start = (ip?: string, altcha: string = answer()) =>
+  call("POST", "/v1/driver-application-uploads", { body: { altcha }, ip });
+const startToken = async () => {
+  const r = await start();
+  expect(r.statusCode, r.body).toBe(201);
+  return r.json().upload_token as string;
+};
+type Part = { bytes: Buffer; filename?: string };
+const png = (size = 2_000): Part => ({ bytes: fileOf(SAMPLES["image/png"], size) });
+const pdf = (size = 3_000): Part => ({ bytes: fileOf(SAMPLES["application/pdf"], size) });
+const upload = (token: string, kind: string, parts: Part[] = [png()], ip?: string) => {
+  const form = multipartForm(
+    { upload_token: token, kind },
+    parts.map((p) => ({
+      filename: p.filename ?? "Nom Secret.png",
+      type: "application/octet-stream",
+      bytes: p.bytes,
+    })),
+  );
+  return app.inject({
+    method: "POST",
+    url: "/v1/driver-application-uploads/documents",
+    remoteAddress: ip ?? freshIp(),
+    payload: form.payload,
+    headers: { origin: ORIGIN, ...form.headers },
+  }) as unknown as Promise<Res>;
+};
+const send = (token: string, over: Json = {}, ip?: string) =>
+  call("POST", "/v1/driver-applications", {
+    body: {
+      upload_token: token,
+      full_name: "Walid Candidat",
+      phone: "+21655000001",
+      vehicle: "moto",
+      ...over,
+    },
+    ip,
+  });
+async function filled(kinds: readonly string[] = DRIVER_APPLICATION_KINDS) {
+  const token = await startToken();
+  for (const kind of kinds) {
+    const r = await upload(token, kind);
+    expect(r.statusCode, r.body).toBe(201);
+  }
+  return token;
+}
+const idOf = async (reference: string) =>
+  (await one("select id from core.driver_applications where reference = $1", [reference]))
+    .id as string;
+async function sent(over: Json = {}) {
+  const token = await filled();
+  const r = await send(token, { phone: phone(), ...over });
+  expect(r.statusCode, r.body).toBe(201);
+  const reference = r.json().reference as string;
+  return { token, reference, id: await idOf(reference) };
+}
+
+const accounts = new Map<string, Who>();
+async function account(role: string): Promise<Who> {
+  const known = accounts.get(role);
+  if (known) return known;
+  const kind = role === "individual" ? "customer" : role === "merchant" ? "merchant" : "staff";
+  const { id } = await one(
+    "insert into core.accounts (kind, role, full_name, phone_e164) values ($1, $2, $3, $4) returning id",
+    [kind, role, `Compte ${role}`, `+2162072${String(1000 + ++seq)}`],
+  );
+  if (role === "merchant") {
+    const company = await one(
+      "insert into core.companies (legal_name) values ('Boutique Test') returning id",
+    );
+    await q(
+      "insert into core.company_members (company_id, account_id, role) values ($1, $2, 'admin')",
+      [company.id, id],
+    );
+  }
+  const { v } = await one(
+    "select extract(epoch from sessions_valid_from)::text as v from core.accounts where id = $1",
+    [id],
+  );
+  const driver =
+    role === "driver"
+      ? {
+          deviceId: (
+            await one(
+              "insert into core.driver_devices (driver_id, device_hash, pin_hash) values ($1, $2, 'x') returning id",
+              [id, randomUUID().replace(/-/g, "").padEnd(43, "A")],
+            )
+          ).id as string,
+          bearer: false,
+        }
+      : undefined;
+  const customer = role === "individual" || role === "merchant";
+  const who = {
+    id: id as string,
+    cookie: await new SessionStore(redis).create(id as string, !customer, v as string, driver),
+  };
+  accounts.set(role, who);
+  return who;
+}
+
+const list = (who: Who, query = "") => call("GET", `/v1/driver-applications${query}`, { who });
+const get = (who: Who, id: string) => call("GET", `/v1/driver-applications/${id}`, { who });
+const doc = (who: Who | undefined, id: string, kind: string) =>
+  call("GET", `/v1/driver-applications/${id}/documents/${kind}`, { who });
+const accept = (who: Who | undefined, id: string, body: object = {}) =>
+  call("POST", `/v1/driver-applications/${id}/accept`, { who, body });
+const refuse = (who: Who | undefined, id: string, reason = "Dossier incomplet") =>
+  call("POST", `/v1/driver-applications/${id}/refuse`, { who, body: { reason } });
+const status = async (id: string) =>
+  (await one("select status from core.driver_applications where id = $1", [id])).status as string;
+const queued = async () => count("core.outbox where topic = 'file.erase' and processed_at is null");
+
+describe("the lists agree", () => {
+  it("FE-05: the contract enum, the domain list and the SQL check name the same documents", async () => {
+    const spec = parse(readFileSync(bundledSpecPath(), "utf8")) as Json;
+    const kinds = [...DRIVER_APPLICATION_KINDS];
+    expect(spec.components.schemas.DriverApplicationKind.enum).toEqual(kinds);
+    const { def } = await one(
+      "select pg_get_constraintdef(oid) as def from pg_constraint where conname = 'driver_application_files_kind'",
+    );
+    expect([...String(def).matchAll(/'([a-z_]+)'::text/g)].map((m) => m[1])).toEqual(kinds);
+    const { keep } = await one(
+      "select extract(epoch from core.driver_application_draft_keep())::int * 1000 as keep",
+    );
+    expect(keep).toBe(UPLOAD_TOKEN_MS);
+    const { src } = await one(
+      "select string_agg(prosrc, '') as src from pg_proc where proname = 'add_driver_application_file'",
+    );
+    expect(src).toContain(
+      `v_app.stored_uploads >= ${PROVISIONAL.driverApplicationMaxStoredUploads}`,
+    );
+  });
+});
+
+describe("the whole path", () => {
+  it("BO-11 DR19: start, six documents, send, list, open each, accept, then the phone registration", async () => {
+    const staff = await account("logistics");
+    const number = phone();
+    const token = await startToken();
+    const bytes: Record<string, Buffer> = {};
+    for (const [i, kind] of DRIVER_APPLICATION_KINDS.entries()) {
+      const part = i % 2 ? pdf(3_000 + i) : png(2_000 + i);
+      bytes[kind] = part.bytes;
+      const r = await upload(token, kind, [part]);
+      expect(r.statusCode, r.body).toBe(201);
+      expect(r.json()).toEqual({
+        kind,
+        content_type: i % 2 ? "application/pdf" : "image/png",
+        size_bytes: part.bytes.length,
+      });
+    }
+    const made = await send(token, { phone: number, full_name: "  Sami Livreur  " });
+    expect(made.statusCode, made.body).toBe(201);
+    const { reference, received_at } = made.json();
+    expect(reference).toMatch(/^CL-\d{4}$/);
+    const id = await idOf(reference);
+
+    const page = await list(staff, "?status=received&limit=100");
+    expect(page.statusCode, page.body).toBe(200);
+    const item = page.json().items.find((x: Json) => x.id === id);
+    expect(item).toMatchObject({
+      reference,
+      status: "received",
+      full_name: "Sami Livreur",
+      phone: number,
+      vehicle: "moto",
+      submitted_at: received_at,
+      decided_at: null,
+      same_phone_count: 0,
+    });
+    expect(Date.parse(item.erase_at) - Date.parse(received_at)).toBe(90 * 24 * HOUR);
+
+    const detail = (await get(staff, id)).json();
+    expect(detail.documents.map((d: Json) => d.kind)).toEqual([...DRIVER_APPLICATION_KINDS]);
+    expect(detail).toMatchObject({ refusal_reason: null, decided_by: null, driver_id: null });
+    for (const [i, kind] of DRIVER_APPLICATION_KINDS.entries()) {
+      const r = await doc(staff, id, kind);
+      expect(r.statusCode, r.body).toBe(200);
+      expect(r.rawPayload.equals(bytes[kind]!)).toBe(true);
+      expect(r.headers["cache-control"]).toBe("private, no-store");
+      expect(r.headers["x-content-type-options"]).toBe("nosniff");
+      expect(r.headers["content-disposition"]).toContain(
+        `attachment; filename="${reference}-${kind}.${i % 2 ? "pdf" : "png"}"`,
+      );
+    }
+    expect(
+      await count(
+        "gestion.audit_events where action = 'driverApplication.documentRead' and entity_id = $1 and actor_id = $2",
+        [id, staff.id],
+      ),
+    ).toBe(6);
+
+    const done = await accept(staff, id);
+    expect(done.statusCode, done.body).toBe(200);
+    expect(done.json()).toMatchObject({
+      status: "accepted",
+      erase_at: null,
+      decided_by: { id: staff.id, name: "Compte logistics" },
+    });
+    const driverId = done.json().driver_id as string;
+    const drivers = await call("GET", "/v1/drivers?limit=100", { who: staff });
+    expect(drivers.json().items.find((d: Json) => d.driver_id === driverId)).toMatchObject({
+      name: "Sami Livreur",
+      phone: number,
+      device_platform: null,
+      phone_registration_until: null,
+    });
+    const opened = await call("POST", `/v1/drivers/${driverId}/phone-registration`, {
+      who: staff,
+      body: { phone: number },
+    });
+    expect(opened.statusCode, opened.body).toBe(200);
+    const audit = (
+      await q(
+        "select action, actor_id, details from gestion.audit_events where entity_id = $1 order by at, action",
+        [id],
+      )
+    ).rows;
+    expect(audit.find((a) => a.action === "driverApplication.received")).toMatchObject({
+      actor_id: null,
+      details: {},
+    });
+    expect(audit.find((a) => a.action === "driverApplication.accepted")?.details).toEqual({
+      driver_id: driverId,
+    });
+  });
+
+  it("BO-11 DR19: newest first, one page after the other, filtered by status", async () => {
+    const staff = await account("admin");
+    const first = await sent();
+    clock.now += 1_000;
+    const second = await sent();
+    const page1 = (await list(staff, "?limit=1")).json();
+    expect(page1.items[0].id).toBe(second.id);
+    const page2 = (await list(staff, `?limit=1&cursor=${page1.next_cursor}`)).json();
+    expect(page2.items[0].id).toBe(first.id);
+    expect((await refuse(staff, first.id)).statusCode).toBe(200);
+    const refused = (await list(staff, "?status=refused&limit=100")).json().items;
+    expect(refused.map((x: Json) => x.id)).toContain(first.id);
+    expect(refused.every((x: Json) => x.status === "refused")).toBe(true);
+    for (const cursor of [
+      "nope",
+      Buffer.from("2026-13-45T00:00:00.000000Z|x").toString("base64url"),
+    ])
+      expect(errorOf(await list(staff, `?cursor=${cursor}`))).toEqual([
+        400,
+        "VALIDATION_FAILED",
+        field("cursor", "invalid"),
+      ]);
+    for (const at of ["2026-13-45T00:00:00.000000Z", "0000-01-01T00:00:00.000000Z"]) {
+      const bad = Buffer.from(`${at}|${first.id}`).toString("base64url");
+      expect((await list(staff, `?cursor=${bad}`)).statusCode, at).toBe(400);
+    }
+  });
+});
+
+describe("the public can only create", () => {
+  it("BO-11 DR19: every read and decision route is 401 with no session and 403 for every other role; a draft is 404", async () => {
+    const { id } = await sent();
+    const routes = [
+      ["GET", "/v1/driver-applications", READERS],
+      ["GET", `/v1/driver-applications/${id}`, READERS],
+      ["GET", `/v1/driver-applications/${id}/documents/cin`, READERS],
+      ["POST", `/v1/driver-applications/${id}/accept`, DECIDERS],
+      ["POST", `/v1/driver-applications/${id}/refuse`, DECIDERS],
+    ] as const;
+    for (const [method, url, allowed] of routes) {
+      const body =
+        method === "POST" ? (url.endsWith("refuse") ? { reason: "Non" } : {}) : undefined;
+      expect((await call(method, url, { body })).statusCode, url).toBe(401);
+      for (const role of ROLES) {
+        const who = await account(role);
+        if (!allowed.includes(role))
+          expect((await call(method, url, { who, body })).statusCode, `${role} ${url}`).toBe(403);
+        else if (method === "GET")
+          expect((await call(method, url, { who })).statusCode, `${role} ${url}`).toBe(200);
+      }
+    }
+    expect(await status(id)).toBe("received");
+
+    const token = await filled();
+    const draft = (
+      await one("select id from core.driver_applications where token_hash = $1", [
+        createHash("sha256").update(token).digest("hex"),
+      ])
+    ).id as string;
+    const admin = await account("admin");
+    expect((await get(admin, draft)).statusCode).toBe(404);
+    expect((await doc(admin, draft, "cin")).statusCode).toBe(404);
+    expect((await accept(admin, draft)).statusCode).toBe(404);
+    expect((await refuse(admin, draft)).statusCode).toBe(404);
+    const items = (await list(admin, "?limit=100")).json().items;
+    expect(items.map((x: Json) => x.id)).not.toContain(draft);
+  });
+
+  it("FE-05: the public answers hold the documented keys only; a sent token gives the same reference and nothing else; A cannot touch B", async () => {
+    const begun = await start();
+    expect(Object.keys(begun.json()).sort()).toEqual(["expires_at", "upload_token"]);
+    expect(Date.parse(begun.json().expires_at) - clock.now).toBe(UPLOAD_TOKEN_MS);
+    const a = begun.json().upload_token as string;
+    const b = await filled(["cin"]);
+    const stored = await upload(a, "cin");
+    expect(Object.keys(stored.json()).sort()).toEqual(["content_type", "kind", "size_bytes"]);
+    // B's document does not count for A.
+    const missing = await send(a);
+    expect(errorOf(missing)).toEqual([
+      422,
+      "RULE_REFUSED",
+      DRIVER_APPLICATION_KINDS.slice(1).map((k) => ({ name: `documents.${k}`, reason: "missing" })),
+    ]);
+    for (const kind of DRIVER_APPLICATION_KINDS.slice(1)) await upload(a, kind);
+    const filesOfB = await count(
+      "core.driver_application_files f join core.driver_applications x on x.id = f.application_id where x.token_hash = $1",
+      [createHash("sha256").update(b).digest("hex")],
+    );
+    expect(filesOfB).toBe(1);
+    const first = await send(a, { phone: phone() });
+    expect(Object.keys(first.json()).sort()).toEqual(["received_at", "reference"]);
+    const before = await count("core.driver_applications");
+    clock.now += HOUR;
+    const again = await send(a, { phone: phone(), full_name: "Autre Nom", vehicle: "voiture" });
+    expect([again.statusCode, again.json()]).toEqual([201, first.json()]);
+    expect(await count("core.driver_applications")).toBe(before);
+    expect(await count("core.driver_applications where full_name = 'Autre Nom'")).toBe(0);
+    expect(errorOf(await upload(a, "cin"))).toEqual([
+      422,
+      "RULE_REFUSED",
+      field("upload_token", "expired"),
+    ]);
+  });
+
+  it("FE-05: at the database, the app has no table right and every staff definer refuses the stored role, whatever the session says", async () => {
+    const { id } = await sent();
+    const c = new pg.Client({ connectionString: testDb.url("fastgo_app") });
+    await c.connect();
+    const tables = [
+      "select * from core.driver_applications",
+      "insert into core.driver_applications (token_hash, started_at) values (repeat('a', 64), now())",
+      "update core.driver_applications set status = 'refused'",
+      "delete from core.driver_applications",
+      "select * from core.driver_application_files",
+      "insert into core.driver_application_files select * from core.driver_application_files",
+      "update core.driver_application_files set kind = 'cin'",
+      "delete from core.driver_application_files",
+      "select core.expire_driver_applications(1)",
+      "select core.driver_application_ref(1)",
+    ];
+    const reads = [
+      "select * from core.driver_application_rows(null, null, null, null, 10)",
+      `select * from core.driver_application_documents('${id}')`,
+      `select * from core.driver_application_file('${id}', 'cin')`,
+    ];
+    const writes = [
+      `select core.accept_driver_application('${id}', null, now())`,
+      `select core.refuse_driver_application('${id}', 'x', now())`,
+    ];
+    const as = async (userId: string | null, claimed: string) => {
+      await c.query("rollback");
+      await c.query("begin");
+      await c.query(
+        "select set_config('app.user_id', $1, true), set_config('app.role', $2, true)",
+        [userId ?? "", claimed],
+      );
+    };
+    const check = async (userId: string | null, claimed: string, stored: string | null) => {
+      const attempt = async (text: string, allowed: boolean) => {
+        await as(userId, claimed);
+        if (!allowed)
+          await expect(c.query(text), `${stored} ${text}`).rejects.toMatchObject({ code: "42501" });
+      };
+      for (const text of tables) await attempt(text, false);
+      for (const text of reads) {
+        const allowed = stored !== null && READERS.includes(stored);
+        await attempt(text, allowed);
+        // The check can fail: an allowed role gets an answer from the same statement.
+        if (allowed) await c.query(text);
+      }
+      for (const text of writes) await attempt(text, stored !== null && DECIDERS.includes(stored));
+    };
+    await check(null, "", null);
+    await check(null, "admin", null);
+    for (const role of ROLES) {
+      const who = await account(role);
+      await check(who.id, role, role);
+      if (!DECIDERS.includes(role)) await check(who.id, "admin", role);
+    }
+    await c.query("rollback");
+    await c.end();
+    expect(await status(id)).toBe("received");
+  });
+});
+
+describe("the files", () => {
+  it.each(DRIVER_APPLICATION_KINDS)(
+    "FE-05: %s: every refusal of a file leaves nothing stored; a replacement queues the old object",
+    async (kind) => {
+      const token = await startToken();
+      const before = files.objects.size;
+      const rows = () => count("core.driver_application_files");
+      const rowsBefore = await rows();
+      const bad = (reason: string) => [400, "VALIDATION_FAILED", field("file", reason)];
+      const html = { bytes: Buffer.from("<html><script></script></html>"), filename: "x.png" };
+      expect(errorOf(await upload(token, kind, []))).toEqual(bad("required"));
+      expect(errorOf(await upload(token, kind, [html]))).toEqual(bad("badType"));
+      expect(errorOf(await upload(token, kind, [png(MAX_ATTACHMENT_BYTES + 1)]))).toEqual(
+        bad("tooLarge"),
+      );
+      expect(errorOf(await upload(token, kind, [png(), png()]))).toEqual(bad("tooMany"));
+      const virus = { bytes: Buffer.concat([SAMPLES["application/pdf"], Buffer.from(EICAR)]) };
+      expect(errorOf(await upload(token, kind, [virus]))).toEqual([
+        422,
+        "RULE_REFUSED",
+        field("file", "infected"),
+      ]);
+      scanner.down = true;
+      expect((await upload(token, kind)).statusCode).toBe(503);
+      scanner.down = false;
+      files.down = true;
+      expect((await upload(token, kind)).statusCode).toBe(503);
+      files.down = false;
+      await q(
+        "create function public.boom() returns trigger language plpgsql as $$ begin raise exception 'boom'; end $$",
+      );
+      await q(
+        "create trigger boom before insert on core.driver_application_files for each row execute function public.boom()",
+      );
+      expect((await upload(token, kind)).statusCode).toBe(500);
+      await q("drop trigger boom on core.driver_application_files");
+      await q("drop function public.boom()");
+      expect([files.objects.size, await rows()]).toEqual([before, rowsBefore]);
+
+      expect((await upload(token, kind, [png(MAX_ATTACHMENT_BYTES)])).statusCode).toBe(201);
+      const old = [...files.objects.keys()].at(-1)!;
+      const erasures = await queued();
+      expect((await upload(token, kind, [pdf()])).statusCode).toBe(201);
+      expect(await queued()).toBe(erasures + 1);
+      expect(await rows()).toBe(rowsBefore + 1);
+      expect(await count("core.files where storage_key = $1", [old])).toBe(0);
+      await runProofFileErasure(workerDb, files);
+      expect(files.objects.has(old)).toBe(false);
+      expect(files.objects.size).toBe(before + 1);
+    },
+  );
+
+  it("FE-05: 30 stored files for one application, replaced ones included", async () => {
+    const token = await startToken();
+    for (let i = 0; i < PROVISIONAL.driverApplicationMaxStoredUploads; i += 1)
+      expect((await upload(token, "cin")).statusCode, `upload ${i}`).toBe(201);
+    const before = files.objects.size;
+    expect(errorOf(await upload(token, "licence"))).toEqual([
+      422,
+      "RULE_REFUSED",
+      field("file", "tooManyUploads"),
+    ]);
+    expect(files.objects.size).toBe(before);
+  });
+});
+
+describe("captcha, limits and expiry", () => {
+  it("FE-05: a wrong or reused captcha answer is refused", async () => {
+    const refused = [422, "RULE_REFUSED", field("captcha", "failed")];
+    expect(errorOf(await start(undefined, "wrong"))).toEqual(refused);
+    const once = answer();
+    expect((await start(undefined, once)).statusCode).toBe(201);
+    expect(errorOf(await start(undefined, once))).toEqual(refused);
+  });
+
+  it("FE-05: 10 starts and 30 sends an hour per IP, and a limited start does not spend the captcha", async () => {
+    const ip = "10.3.0.1";
+    for (let i = 0; i < PROVISIONAL.driverApplicationStartsPerIp.limit; i += 1)
+      expect((await start(ip)).statusCode).toBe(201);
+    const kept = answer();
+    const over = await start(ip, kept);
+    expect(over.statusCode).toBe(429);
+    expect(Number(over.headers["retry-after"])).toBeGreaterThan(0);
+    expect((await start("10.3.0.2", kept)).statusCode).toBe(201);
+    const sendIp = "10.3.0.3";
+    for (let i = 0; i < PROVISIONAL.driverApplicationSendsPerIp.limit; i += 1)
+      expect((await send("unknown-token", {}, sendIp)).statusCode).toBe(422);
+    expect((await send("unknown-token", {}, sendIp)).statusCode).toBe(429);
+  });
+
+  it("FE-05: the token ends 24 hours after the start, for a document and for the sending", async () => {
+    const token = await filled();
+    const started = clock.now;
+    clock.now = started + UPLOAD_TOKEN_MS - 60_000;
+    expect((await upload(token, "cin")).statusCode).toBe(201);
+    clock.now = started + UPLOAD_TOKEN_MS;
+    const gone = [422, "RULE_REFUSED", field("upload_token", "expired")];
+    expect(errorOf(await upload(token, "cin"))).toEqual(gone);
+    expect(errorOf(await send(token))).toEqual(gone);
+    expect(errorOf(await upload("no-such-token", "cin"))).toEqual(gone);
+    expect(errorOf(await send("no-such-token"))).toEqual(gone);
+  });
+
+  it("FE-05: a blank or NUL name is refused before anything", async () => {
+    const token = await filled();
+    for (const [full_name, reason] of [
+      ["   ", "required"],
+      ["A\u0000B", "invalid"],
+    ] as const)
+      expect(errorOf(await send(token, { full_name }))).toEqual([
+        400,
+        "VALIDATION_FAILED",
+        field("full_name", reason),
+      ]);
+    expect((await send(token, { vehicle: "camion" })).statusCode).toBe(400);
+    expect((await send(token, { phone: "+33612345678" })).statusCode).toBe(400);
+  });
+});
+
+describe("decisions", () => {
+  it("BO-11 DR19: a second decision is 409; two acceptances at once make one driver", async () => {
+    const staff = await account("admin");
+    const a = await sent();
+    expect((await refuse(staff, a.id, "  Permis périmé  ")).json()).toMatchObject({
+      status: "refused",
+      refusal_reason: "Permis périmé",
+      driver_id: null,
+    });
+    const decided = [409, "STATE_CONFLICT", field("status", "alreadyDecided")];
+    expect(errorOf(await refuse(staff, a.id))).toEqual(decided);
+    expect(errorOf(await accept(staff, a.id))).toEqual(decided);
+    const item = (await get(staff, a.id)).json();
+    expect(Date.parse(item.erase_at) - Date.parse(item.decided_at)).toBe(30 * 24 * HOUR);
+
+    const b = await sent();
+    const drivers = () => count("core.accounts where role = 'driver'");
+    const before = await drivers();
+    const both = await Promise.all([accept(staff, b.id), accept(await account("logistics"), b.id)]);
+    expect(both.map((r) => r.statusCode).sort()).toEqual([200, 409]);
+    expect(await drivers()).toBe(before + 1);
+    expect(errorOf(await refuse(staff, b.id))).toEqual(decided);
+    expect((await accept(staff, randomUUID())).statusCode).toBe(404);
+    expect((await refuse(staff, randomUUID())).statusCode).toBe(404);
+  });
+
+  it("BO-11 DR19: a taken phone leaves it received and writes nothing; another phone is accepted", async () => {
+    const staff = await account("logistics");
+    const taken = phone();
+    await q(
+      "insert into core.accounts (kind, role, full_name, phone_e164) values ('customer', 'individual', 'Cliente Test', $1)",
+      [taken],
+    );
+    const a = await sent({ phone: taken });
+    const snapshot = async () =>
+      JSON.stringify([
+        await count("core.accounts"),
+        await count("gestion.audit_events"),
+        await one(
+          "select status, decided_at, driver_id from core.driver_applications where id = $1",
+          [a.id],
+        ),
+      ]);
+    const before = await snapshot();
+    expect(errorOf(await accept(staff, a.id))).toEqual([
+      422,
+      "RULE_REFUSED",
+      field("phone", "phoneTaken"),
+    ]);
+    expect(await snapshot()).toBe(before);
+    const other = phone();
+    const done = await accept(staff, a.id, { phone: other });
+    expect(done.statusCode, done.body).toBe(200);
+    expect(done.json().phone).toBe(taken);
+    expect(
+      (await one("select phone_e164 from core.accounts where id = $1", [done.json().driver_id]))
+        .phone_e164,
+    ).toBe(other);
+  });
+
+  it("BO-11: an acceptance counts in the same hourly counter as createDriver", async () => {
+    const staff = await account("admin");
+    const a = await sent();
+    const { limit } = PROVISIONAL.driverStaffWrites;
+    await redis.del(`rl:driver-staff:${staff.id}`);
+    for (let i = 0; i < limit; i += 1)
+      await call("POST", "/v1/drivers", { who: staff, body: { name: "Livreur", phone: phone() } });
+    expect((await accept(staff, a.id)).statusCode).toBe(429);
+    expect(await status(a.id)).toBe("received");
+    await redis.del(`rl:driver-staff:${staff.id}`);
+  });
+
+  it("BO-11 DR19: a refusal needs a reason of 1 to 500 characters without NUL", async () => {
+    const staff = await account("admin");
+    const a = await sent();
+    for (const reason of ["", "   ", "a\u0000b", "x".repeat(501)])
+      expect((await refuse(staff, a.id, reason)).statusCode, JSON.stringify(reason)).toBe(400);
+    expect(await status(a.id)).toBe("received");
+    expect((await refuse(staff, a.id, "x".repeat(500))).statusCode).toBe(200);
+  });
+
+  it("FE-05: the same phone twice keeps both, counted for staff only, with identical public answers", async () => {
+    const staff = await account("management");
+    const number = phone();
+    const a = await sent({ phone: number });
+    const token = await filled();
+    const second = await send(token, { phone: number });
+    expect(Object.keys(second.json()).sort()).toEqual(["received_at", "reference"]);
+    expect(second.statusCode).toBe(201);
+    for (const id of [a.id, await idOf(second.json().reference)])
+      expect((await get(staff, id)).json().same_phone_count).toBe(1);
+  });
+});
+
+describe("erasure and privacy", () => {
+  const age = (id: string, column: string, interval: string) =>
+    q(`update core.driver_applications set ${column} = now() - $2::interval where id = $1`, [
+      id,
+      interval,
+    ]);
+  const exists = async (id: string) =>
+    (await count("core.driver_applications where id = $1", [id])) === 1;
+  const keysOf = async (id: string) =>
+    (
+      await q(
+        "select x.storage_key from core.driver_application_files f join core.files x on x.id = f.file_id where f.application_id = $1",
+        [id],
+      )
+    ).rows.map((r) => r.storage_key as string);
+  const draftOf = async (token: string) =>
+    (
+      await one("select id from core.driver_applications where token_hash = $1", [
+        createHash("sha256").update(token).digest("hex"),
+      ])
+    ).id as string;
+
+  it("BO-11: each status is erased just after its limit and not before; accepted is kept; no personal value is left", async () => {
+    await q("delete from core.driver_application_files");
+    await q("delete from core.driver_applications");
+    const staff = await account("admin");
+    const name = "Zyxwv Effacable";
+    const numbers = [phone(), phone(), phone(), phone()];
+    const draft = await draftOf(await filled(["cin"]));
+    const refused = await sent({ full_name: name, phone: numbers[0] });
+    expect((await refuse(staff, refused.id, `Refus de ${name}`)).statusCode).toBe(200);
+    const received = await sent({ full_name: name, phone: numbers[1] });
+    const neighbour = await sent({ full_name: "Voisin Test", phone: numbers[2] });
+    const accepted = await sent({ full_name: "Accepte Test", phone: numbers[3] });
+    expect((await accept(staff, accepted.id)).statusCode).toBe(200);
+
+    const cases = [
+      [draft, "started_at", "23 hours 59 minutes", "24 hours 1 minute"],
+      [refused.id, "decided_at", "29 days 23 hours", "30 days 1 hour"],
+      [received.id, "submitted_at", "89 days 23 hours", "90 days 1 hour"],
+    ] as const;
+    await age(accepted.id, "submitted_at", "900 days");
+    await age(accepted.id, "started_at", "900 days");
+    await age(accepted.id, "decided_at", "900 days");
+    for (const [id, column, early] of cases) await age(id, column, early);
+    await runProofFileErasure(workerDb, files);
+    for (const [id] of cases) expect(await exists(id), id).toBe(true);
+
+    const erased: string[] = [];
+    for (const [id, column, , late] of cases) {
+      const keys = await keysOf(id);
+      expect(keys.length).toBeGreaterThan(0);
+      await age(id, column, late);
+      await runProofFileErasure(workerDb, files);
+      expect(await exists(id), column).toBe(false);
+      for (const key of keys) expect(files.objects.has(key)).toBe(false);
+      erased.push(...keys);
+    }
+    expect(await count("core.files where storage_key = any($1::text[])", [erased])).toBe(0);
+    expect(await exists(neighbour.id)).toBe(true);
+    expect((await keysOf(neighbour.id)).every((k) => files.objects.has(k))).toBe(true);
+    expect((await keysOf(neighbour.id)).length).toBe(6);
+    expect(await exists(accepted.id)).toBe(true);
+
+    const lines = (
+      await q(
+        "select entity_id, actor_id, details from gestion.audit_events where action = 'driverApplication.erased' order by at",
+      )
+    ).rows;
+    expect(lines.map((l) => [l.entity_id, l.actor_id, l.details])).toEqual([
+      [refused.id, null, { reference: refused.reference, status: "refused" }],
+      [received.id, null, { reference: received.reference, status: "received" }],
+    ]);
+
+    // RV-18: every text and jsonb column of core and gestion.
+    const columns = (
+      await q(
+        `select table_schema as s, table_name as t, column_name as c from information_schema.columns
+          where table_schema in ('core', 'gestion') and data_type in ('text', 'jsonb', 'character varying', 'ARRAY')`,
+      )
+    ).rows;
+    expect(columns.length).toBeGreaterThan(50);
+    const found = async (value: string) => {
+      const out: string[] = [];
+      for (const { s, t, c } of columns)
+        if (await count(`${s}."${t}" where "${c}"::text like $1`, [`%${value}%`]))
+          out.push(`${s}.${t}.${c}`);
+      return out;
+    };
+    for (const value of [name, numbers[0]!, numbers[1]!]) expect(await found(value)).toEqual([]);
+    // The scan sees what is there (RV-12).
+    expect(await found("Voisin Test")).toContain("core.driver_applications.full_name");
+  }, 120_000);
+
+  it("BO-11: no name, phone, token, reason or IP reaches a log", async () => {
+    const spies = (["log", "warn", "error", "debug", "verbose"] as const).map((level) =>
+      vi.spyOn(Logger.prototype, level).mockImplementation((...args: unknown[]) => {
+        logged.push(args.map(String).join(" "));
+      }),
+    );
+    for (const stream of [process.stdout, process.stderr]) {
+      const write = stream.write.bind(stream);
+      spies.push(
+        vi.spyOn(stream, "write").mockImplementation(((chunk: any, ...rest: any[]) => {
+          logged.push(String(chunk));
+          return (write as any)(chunk, ...rest);
+        }) as any) as any,
+      );
+    }
+    const staff = await account("admin");
+    const number = phone();
+    const token = await filled(["cin"]);
+    files.down = true;
+    await upload(token, "licence", [png()], "10.9.8.7");
+    files.down = false;
+    for (const kind of DRIVER_APPLICATION_KINDS.slice(1)) await upload(token, kind);
+    const r = await send(token, { full_name: "Qwerty Journal", phone: number }, "10.9.8.7");
+    const id = await idOf(r.json().reference);
+    await doc(staff, id, "cin");
+    await refuse(staff, id, "Motif très confidentiel");
+    for (const spy of spies) spy.mockRestore();
+    const all = logged.join("\n");
+    expect(all).toContain("orphan object left after a failed application upload");
+    for (const secret of [
+      "Qwerty Journal",
+      number,
+      token,
+      "confidentiel",
+      "10.9.8.7",
+      "Nom Secret",
+    ])
+      expect(all).not.toContain(secret);
+  });
+});

@@ -20,6 +20,7 @@ import { merchantsOptions } from "./merchants/wiring.ts";
 import { ClamdScanner } from "./files/scan.ts";
 import { dispatchOptions } from "./dispatch/wiring.ts";
 import { customersOptions } from "./customers/wiring.ts";
+import { driverApplicationsOptions } from "./driver-applications/wiring.ts";
 import { driverOptions } from "./driver/wiring.ts";
 import { meOptions } from "./me/wiring.ts";
 import { ordersOptions } from "./orders/wiring.ts";
@@ -97,6 +98,15 @@ const drivers = driverOptions({
   authSecret,
   photos: { files, scanner },
 });
+// GH-62 (BO-11, FE-05): the public driver applications and their review.
+const driverApplications = driverApplicationsOptions({
+  db,
+  redis,
+  authSecret,
+  altchaHmacKey,
+  files,
+  scanner,
+});
 // ADM6: the zones admin (BO-13, DR18).
 const zones = zonesOptions({ db });
 // ADM5: the staff accounts, their roles and the invitation.
@@ -119,6 +129,7 @@ const merged = mergeOptions(
   audit,
   zones,
   drivers,
+  driverApplications,
   contact,
   customers,
   dashboard,

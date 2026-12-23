@@ -145,6 +145,17 @@ export const PROVISIONAL = {
    * counts once n tries have failed; after the last one the row is closed.
    */
   invitationTryAfterSeconds: [0, 30, 120, 600, 1800, 3600, 7200],
+  /**
+   * GH-62 (BO-11, FE-05): the public driver application. Provisional, admin-editable: no figure in the cahier or in GOFAST's answers.
+   * - `driverApplicationStartsPerIp`: captcha answers turned into an upload token, per IP;
+   * - `driverApplicationSendsPerIp`: applications sent, per IP;
+   * - `driverApplicationUploadsMaxInFlight`: document uploads read or scanned at once by one api process, outside the shared slots;
+   * - `driverApplicationMaxStoredUploads`: files stored for one application, replaced ones included (the SQL repeats it, 0120).
+   */
+  driverApplicationStartsPerIp: { limit: 10, windowMs: 60 * 60_000 },
+  driverApplicationSendsPerIp: { limit: 30, windowMs: 60 * 60_000 },
+  driverApplicationUploadsMaxInFlight: 4,
+  driverApplicationMaxStoredUploads: 30,
   /** Session cookie name. */
   cookieName: "session",
 } as const;

@@ -18,6 +18,7 @@ import { Keys } from "../auth/crypto.ts";
 import { Passwords } from "../auth/password.ts";
 import { Db } from "../db/index.ts";
 import { enrol } from "../driver/enrol-cli.ts";
+import { driverApplicationsOptions } from "../driver-applications/wiring.ts";
 import { driverOptions } from "../driver/wiring.ts";
 import { bundledSpecPath } from "../http/spec.ts";
 import { claimsOptions } from "../claims/wiring.ts";
@@ -174,6 +175,13 @@ beforeAll(async () => {
     // GH-27: a generated captcha answer never passes, so no run reaches the store; a memory store stands in for S3 here (the real one
     // is tested in contact.int.test.ts).
     contactOptions({ ...deps, altchaHmacKey: "h".repeat(40), files: new MemoryFileStore() }),
+    // GH-62: no generated captcha answer passes, so the public routes store nothing.
+    driverApplicationsOptions({
+      ...deps,
+      altchaHmacKey: "h".repeat(40),
+      files: new MemoryFileStore(),
+      scanner: new FakeScanner(),
+    }),
     // GH-230: the failure photo, with a memory store and a fake scan (the real ones are tested in driver-photos.int.test.ts).
     driverOptions({
       ...deps,
@@ -719,6 +727,28 @@ describe("Schemathesis against the contract", () => {
   it("finds no difference on the drivers routes, signed in as Logistique", async () => {
     await schemathesis(
       ["listDrivers", "getDriver", "createDriver", "openDriverPhoneRegistration"],
+      ["unsupported_method", "positive_data_acceptance", "negative_data_rejection"],
+      [`Cookie: session=${logisticsCookie}`, `Origin: ${ORIGIN}`],
+    );
+  });
+
+  // GH-62 (BO-11, FE-05): the public side answers 422 (no solved captcha, no live token) and 429 after the limits, both documented; a
+  // made-up upload_token or file passes the schema, so `positive_data_acceptance` is off. Flows in driver-applications.int.test.ts.
+  it("finds no difference on the driver application (public)", async () => {
+    await schemathesis(
+      ["startDriverApplication", "addDriverApplicationDocument", "createDriverApplication"],
+      ["unsupported_method", "positive_data_acceptance", "negative_data_rejection"],
+    );
+  });
+  it("finds no difference on the driver applications of staff, signed in as Logistique", async () => {
+    await schemathesis(
+      [
+        "listDriverApplications",
+        "getDriverApplication",
+        "getDriverApplicationDocument",
+        "acceptDriverApplication",
+        "refuseDriverApplication",
+      ],
       ["unsupported_method", "positive_data_acceptance", "negative_data_rejection"],
       [`Cookie: session=${logisticsCookie}`, `Origin: ${ORIGIN}`],
     );

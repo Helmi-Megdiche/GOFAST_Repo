@@ -251,8 +251,14 @@ export const ROWS: Row[] = [
       write("createDriver"),
       write("openDriverPhoneRegistration"),
       write("updateDriverProfile"),
+      // GH-62: the applications and their documents.
+      read("listDriverApplications"),
+      read("getDriverApplication"),
+      read("getDriverApplicationDocument"),
+      write("acceptDriverApplication"),
+      write("refuseDriverApplication"),
     ],
-    missing: { what: "the documents of the driver (BO-11)", blockedBy: BO },
+    missing: { what: "the documents kept on the file of a driver (BO-11)", blockedBy: BO },
   },
   {
     id: "DR20",
@@ -624,6 +630,12 @@ export const NO_ROW: Record<string, string> = {
   createRecipient: "own saved recipients of a customer",
   updateRecipient: "own saved recipients of a customer",
   deleteRecipient: "own saved recipients of a customer",
+  startDriverApplication:
+    'public: a candidate, no account (BO-11, FE-05); `driver-applications.int.test.ts` "FE-05 ..."',
+  addDriverApplicationDocument:
+    'public: the upload token is the proof; `driver-applications.int.test.ts` "FE-05 ..."',
+  createDriverApplication:
+    'public: the upload token is the proof; `driver-applications.int.test.ts` "FE-05 ..."',
   getDriverDevice: "sign-in hint of a phone, public by design (LIV-01); driver-signin.int.test.ts",
   createDriverSession: "driver sign-in by phone and PIN (LIV-01); driver-signin.int.test.ts",
   sendDriverRegistrationCode:

@@ -17,7 +17,8 @@ const logger = new Logger("worker");
  * object key waits in the outbox; then each object is deleted, with no database transaction open, and its erasure is written in the audit
  * log. When the rows cannot go, one line says so and the queued objects are still deleted. When the store fails the pass stops and the next
  * one retries: nothing is lost. A key is never logged. GH-413 (0110): the claim uploads never sent within 24 hours go the same way, and
- * neither step's failure stops the other or the deletions. Returns how many files were erased.
+ * neither step's failure stops the other or the deletions. GH-62 (0120): driver applications past their retention go the same way.
+ * Returns how many files were erased.
  */
 export async function runProofFileErasure(
   db: Db,
@@ -32,6 +33,10 @@ export async function runProofFileErasure(
     [
       "claim_upload_expiry_failed",
       sql`select core.expire_claim_uploads(${PROOF_ERASURE_BATCH}::integer) as n`,
+    ],
+    [
+      "driver_application_expiry_failed",
+      sql`select core.expire_driver_applications(${PROOF_ERASURE_BATCH}::integer) as n`,
     ],
   ] as const;
   for (const [event, step] of steps) {
