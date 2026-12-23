@@ -262,6 +262,8 @@ const EXPECTED: Record<string, Expect> = {
   // GH-62 (0121): the driver applications, names and phones: definers only.
   "core.driver_applications": { app: [], ro: "none", rls: true },
   "core.driver_application_files": { app: [], ro: "none", rls: true },
+  // GES-02 (0133): the uploads of the documents library, definers only.
+  "core.documents": { app: [], ro: "none", rls: true },
   // BO-12 (0088): the reply templates, read and written by the definers of fastgo_order_writer only.
   "gestion.ticket_templates": { app: [], ro: "none", rls: true },
   "core.idempotency_keys": {
@@ -492,6 +494,25 @@ const ERASER: Record<string, Rights> = {
   "core.driver_application_files": {
     t: ["DELETE"],
     c: { SELECT: ["application_id", "file_id"] },
+  },
+  // GES-02 (0133): expire_documents and the R105 erasure at the close of a private account. The UPDATE right is for FOR UPDATE.
+  "core.documents": {
+    t: ["DELETE"],
+    c: {
+      SELECT: ["account_id", "created_at", "expires_on", "file_id", "id", "kind"],
+      UPDATE: ["removed_at"],
+    },
+  },
+  "core.pricing_settings": {
+    c: {
+      SELECT: [
+        "document_contract_months",
+        "document_customer_months",
+        "document_driver_months",
+        "document_order_months",
+        "document_vehicle_months",
+      ],
+    },
   },
 };
 const PUBLIC_READER: Record<string, Rights> = {
@@ -1110,7 +1131,44 @@ const ORDER_WRITER: Record<string, Rights> = {
   "core.recipient_slot_choices": { t: ["DELETE", "INSERT", "SELECT", "UPDATE"] },
   // SUI-03 (0057): the in-place landmark update checks that the address is no company's billing address.
   // BO-12 (0088): the name of a company on its claim.
-  "core.companies": { c: { SELECT: ["billing_address_id", "id", "legal_name"] } },
+  // GES-02 (0133): a contract is added to an active company only.
+  "core.companies": { c: { SELECT: ["billing_address_id", "id", "legal_name", "status"] } },
+  // GES-02 (0133): the documents library: its uploads, the proof images and the papers of the accepted applications.
+  "core.documents": {
+    c: {
+      SELECT: [
+        "account_id",
+        "company_id",
+        "created_at",
+        "created_by",
+        "driver_id",
+        "expires_on",
+        "file_id",
+        "id",
+        "kind",
+        "order_id",
+        "removed_at",
+      ],
+      INSERT: [
+        "account_id",
+        "company_id",
+        "created_at",
+        "created_by",
+        "driver_id",
+        "expires_on",
+        "file_id",
+        "id",
+        "kind",
+        "order_id",
+      ],
+      UPDATE: ["removed_at", "removed_by"],
+    },
+  },
+  "core.mission_photos": { c: { SELECT: ["created_at", "file_id", "id"] } },
+  "core.driver_applications": { c: { SELECT: ["driver_id", "id", "reference", "status"] } },
+  "core.driver_application_files": {
+    c: { SELECT: ["application_id", "created_at", "file_id", "kind"] },
+  },
   "core.orders": {
     c: {
       SELECT: [
@@ -1488,6 +1546,11 @@ const ORDER_WRITER: Record<string, Rights> = {
       SELECT: [
         "confirm_alert_express_minutes", // BOR4 (0093): the delays of core.run_confirmation_alerts
         "confirm_alert_standard_minutes",
+        "document_contract_months", // GES-02 (0133): keep_months of the library
+        "document_customer_months",
+        "document_driver_months",
+        "document_order_months",
+        "document_vehicle_months",
         "driver_presence_seconds",
         "mission_offer_seconds",
         "mission_refusals_alert",
@@ -1518,6 +1581,7 @@ const ORDER_WRITER: Record<string, Rights> = {
   "core.files": {
     c: {
       SELECT: [
+        "created_at",
         "file_name",
         "id",
         "mime_type",
@@ -1612,6 +1676,12 @@ const SETTING_COLUMNS = [
   "cash_ceiling_b2c_millimes",
   "cash_handover_cutoff_hour",
   "cash_warn_percent",
+  // GES-02 (0133): how long an uploaded document is kept, asked and approved
+  "document_contract_months",
+  "document_customer_months",
+  "document_driver_months",
+  "document_order_months",
+  "document_vehicle_months",
   "driver_alerts_escalate_count",
   "driver_alerts_window_hours",
   "driver_presence_seconds",

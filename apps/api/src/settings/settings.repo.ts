@@ -55,6 +55,11 @@ export const SETTING_NAMES = [
   "retry_fee_millimes",
   "return_fee_millimes",
   "travel_fee_millimes",
+  "document_order_months",
+  "document_customer_months",
+  "document_contract_months",
+  "document_driver_months",
+  "document_vehicle_months",
 ] as const satisfies readonly SettingNameOut[];
 
 const pgDetail = (error: unknown): string | undefined => {

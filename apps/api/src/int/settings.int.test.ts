@@ -415,7 +415,7 @@ describe("DR34: the refusals", () => {
         ],
       )
     ).rows as Json[];
-    expect(rules).toHaveLength(23);
+    expect(rules).toHaveLength(28);
     for (const rule of rules) {
       const name = rule.setting as string;
       const over = name === "credit_limit_millimes" ? { contract_id: c.id } : {};
@@ -438,7 +438,15 @@ describe("DR34: the refusals", () => {
       for (const good of goods)
         if (good !== current)
           expect((await ask(name, good, over)).status, `${name} ${good}`).toBe(201);
-      if (rule.nullable) expect((await ask(name, null, over)).status, `${name} null`).toBe(201);
+      // GES-02: the five periods of the documents are null at first, and a value in force cannot be asked for again.
+      if (rule.nullable && current === null)
+        expect(refusal(await ask(name, null, over)), `${name} null`).toEqual([
+          422,
+          "RULE_REFUSED",
+          ["value:unchanged"],
+        ]);
+      else if (rule.nullable)
+        expect((await ask(name, null, over)).status, `${name} null`).toBe(201);
       else
         expect(refusal(await ask(name, null, over)), `${name} null`).toEqual([
           400,

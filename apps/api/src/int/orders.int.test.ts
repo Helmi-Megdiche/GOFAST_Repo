@@ -339,6 +339,7 @@ describe("definer functions", () => {
       "create_contact_request",
       "create_contract", // MER1 (0068)
       "create_customer", // BOR7 (0095): owned by fastgo_account_writer, called by the app
+      "create_document", // GES-02 (0133)
       "create_driver", // RA1 (0106): the driver definers below are owned by fastgo_driver_writer
       "create_google_account",
       "create_mission_photo", // GH-230 (0036): the failure photo definers, owned by fastgo_driver_writer
@@ -366,6 +367,13 @@ describe("definer functions", () => {
       "dispatch_ranked", // GH-296 (0048): internal, the ranking of the drivers, owned by fastgo_order_writer
       "dispatch_waiting",
       "dispatch_zones", // BOR1 (0081): the outlines behind the map
+      "document_links", // GES-02 (0133)
+      "document_opened", // GES-02 (0133)
+      "document_paper_of", // GES-02 (0133)
+      "document_papers", // GES-02 (0133)
+      "document_proofs", // GES-02 (0133)
+      "document_upload_key", // GES-02 (0133)
+      "document_uploads", // GES-02 (0133)
       "driver_account_exists", // GH-290 (0044): staff read, owned by fastgo_order_writer
       "driver_application_documents", // GH-62 (0121)
       "driver_application_file", // GH-62 (0121)
@@ -394,7 +402,9 @@ describe("definer functions", () => {
       "driver_sign_in_row",
       "edit_order", // BO-04 DR06 (0059): the whole write of an edit, owned by fastgo_order_writer, called by the app; it re-checks role, state and missions
       "email_order_payload", // CLX1 (0082): the confirmation e-mail, read by the worker
+      "erase_customer_documents", // GES-02 (0133)
       "expire_claim_uploads", // GH-413 (0110): the unsent uploads, as expire_proof_files
+      "expire_documents", // GES-02 (0133)
       "expire_driver_applications", // GH-62 (0121)
       "expire_proof_files", // CLX8 (0104): the erasure of old proof images, owned by fastgo_account_eraser, called by the worker
       "failed_pickups", // BOR5 (0094)
@@ -486,6 +496,7 @@ describe("definer functions", () => {
       "refuse_mission",
       "rehash_password",
       "release_unproved_email", // 0103 (#213): internal, owned by fastgo_account_writer, called by definers only
+      "remove_document", // GES-02 (0133)
       "remove_driver_device",
       "remove_member",
       "reopen_claim",
@@ -566,10 +577,22 @@ describe("definer functions", () => {
         expect(f.cfg, f.proname).toContain("search_path=pg_catalog, core");
         continue;
       }
+      // GES-02 (0133, R105): a trigger of the account's close; nobody calls it.
+      if (f.proname === "erase_customer_documents") {
+        expect(f, f.proname).toMatchObject({
+          owner: "fastgo_account_eraser",
+          app: false,
+          ro: false,
+          worker: false,
+        });
+        expect(f.cfg, f.proname).toMatch(/search_path=pg_catalog, core/);
+        continue;
+      }
       // CLX8 (0104): the erasure of old proof images belongs to the same role; only the worker calls it, never the app.
       if (
         [
           "expire_claim_uploads",
+          "expire_documents", // GES-02 (0133)
           "expire_driver_applications", // GH-62 (0121)
           "expire_proof_files",
           "finish_file_erasure",
@@ -1001,6 +1024,16 @@ describe("definer functions", () => {
         "live_alert_update_enqueue",
         "run_staff_alerts",
         "run_weight_price_alerts",
+        // GES-02 (0133): the documents library, all called by the app
+        "create_document",
+        "document_links",
+        "document_opened",
+        "document_paper_of",
+        "document_papers",
+        "document_proofs",
+        "document_upload_key",
+        "document_uploads",
+        "remove_document",
       ].includes(f.proname);
       expect(f, f.proname).toMatchObject({
         owner: second
