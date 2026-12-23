@@ -24,7 +24,7 @@ get:
     - name: q
       in: query
       required: true
-      description: The text to look for.
+      description: The text to look for. Trimmed; only spaces finds nothing.
       schema: { type: string, minLength: 2, maxLength: 100 }
   responses:
     "200":
