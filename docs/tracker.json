@@ -301,8 +301,8 @@
   },
   "FIN-07": {
    "state": "done",
-   "name": "Unpaid invoices list",
-   "note": "L1 is the list only; automatic reminders are L2"
+   "name": "Unpaid invoices list, automatic reminders",
+   "note": "Reminders on the due day, +15 and +30 days (level 2), on the fake e-mail and SMS senders"
   },
   "FIN-08": {
    "state": "done",
@@ -1280,6 +1280,13 @@
    "title": "Invoice list with customer, due date, late mark, El Fatoora state, totals and CSV export",
    "state": "done",
    "prs": [513, 517]
+  },
+  {
+   "id": "XA1",
+   "group": "borest",
+   "title": "Automatic reminders of an unpaid invoice by e-mail and SMS: due day, +15 and +30 days",
+   "state": "done",
+   "prs": [518, 521]
   },
   {
    "id": "RC10",

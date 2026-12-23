@@ -193,6 +193,11 @@ export const PROVISIONAL = {
   },
   /** #497: from this share of a ceiling the worker warns. */
   publicUploadsWarnRatio: 0.8,
+  /**
+   * FIN-07 (XA1), PROVISIONAL (team choice, cahier silent): the reminders of an unpaid invoice leave only between these hours in Tunis,
+   * from the first one (included) to the second (excluded).
+   */
+  invoiceReminderHours: { from: 9, to: 18 },
   /** Session cookie name. */
   cookieName: "session",
 } as const;

@@ -159,6 +159,31 @@ export const elFatooraOf = (t: Raw | undefined): NonNullable<InvoiceDetailOut["e
   accepted_at: t?.accepted_at ? new Date(t.accepted_at as string).toISOString() : null,
 });
 
+/** FIN-07: the reminders of an invoice by step; a step with nothing sent and nothing failed (still queued) is left out. */
+async function remindersOf(
+  tx: Tx,
+  id: string,
+): Promise<NonNullable<InvoiceDetailOut["reminders"]>> {
+  const found = (
+    await tx.execute(
+      sql`select step, min(sent_at) as sent_at,
+                 count(*) filter (where status = 'sent' and channel = 'email') as emails,
+                 count(*) filter (where status = 'sent' and channel = 'sms') as sms,
+                 count(*) filter (where status = 'failed') as failed
+            from gestion.invoice_reminder_messages where invoice_id = ${id}::uuid
+           group by step having count(*) filter (where status in ('sent', 'failed')) > 0
+           order by step`,
+    )
+  ).rows as Raw[];
+  return found.map((r) => ({
+    step: Number(r.step) as 0 | 15 | 30,
+    sent_at: r.sent_at ? new Date(r.sent_at as string).toISOString() : null,
+    emails: Number(r.emails),
+    sms: Number(r.sms),
+    failed: Number(r.failed),
+  }));
+}
+
 /** One invoice as `actor` sees it, in the caller's transaction (MER2 answers the invoice it has just made). null when unknown or not theirs. */
 export async function readInvoice(
   tx: Tx,
@@ -185,8 +210,14 @@ export async function readInvoice(
       sql`select status, ttn_reference, qr_payload, accepted_at from gestion.ttn_submissions where invoice_id = ${id}::uuid`,
     )
   ).rows[0] as Raw | undefined;
+  // FIN-07: for staff only; a customer's answer has no `reminders` (the RLS hides the rows from them too).
+  const reminders =
+    actor.role === "merchant" || actor.role === "individual"
+      ? {}
+      : { reminders: await remindersOf(tx, id) };
   return {
     ...summary(r),
+    ...reminders,
     // PROVISIONAL (INV8): a row missing (cannot happen: a trigger queues every invoice) reads as `queued`.
     el_fatoora: elFatooraOf(t),
     buyer: {

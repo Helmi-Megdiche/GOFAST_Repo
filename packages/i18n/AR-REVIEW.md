@@ -95,6 +95,10 @@ native-speaker review before release (CLAUDE.md).
 | `addressBook.title` | العناوين والمستلمون | Adresses et destinataires | [ ] |
 | `apiEmail.emailCode.subject` | GOFAST: رمز التأكيد الخاص بك | GOFAST : votre code de confirmation | [ ] |
 | `apiEmail.emailCode.text` | رمزك هو {code}. وهو صالح لمدة {minutes} دقيقة.  أدخله في موقع GOFAST لتأكيد عنوان البريد الإلكتروني هذا.  إذا لم تطلب ذلك، فتجاهل هذه الرسالة.  GOFAST | Votre code est {code}. Il est valable {minutes} minutes.  Saisissez-le sur le site GOFAST pour confirmer cette adresse e-mail.  Si vous n'avez rien demandé, ignorez ce message.  GOFAST | [ ] |
+| `apiEmail.invoiceReminder.dueToday.subject` | GOFAST: يحلّ أجل الفاتورة {number} اليوم | GOFAST : la facture {number} arrive à échéance aujourd'hui | [ ] |
+| `apiEmail.invoiceReminder.dueToday.text` | يحلّ أجل الفاتورة {number} اليوم. المبلغ المتبقي للدفع: {amount}.  كشوف حسابكم: {link}  إذا سبق لكم الدفع، فتجاهلوا هذه الرسالة.  GOFAST | La facture {number} arrive à échéance aujourd'hui. Reste à payer : {amount}.  Vos relevés : {link}  Si vous avez déjà payé, ignorez ce message.  GOFAST | [ ] |
+| `apiEmail.invoiceReminder.overdue.subject` | GOFAST: تأخر سداد الفاتورة {number} | GOFAST : la facture {number} est échue | [ ] |
+| `apiEmail.invoiceReminder.overdue.text` | حلّ أجل الفاتورة {number} منذ {date}. المبلغ المتبقي للدفع: {amount}.  كشوف حسابكم: {link}  إذا سبق لكم الدفع، فتجاهلوا هذه الرسالة.  GOFAST | La facture {number} est échue depuis le {date}. Reste à payer : {amount}.  Vos relevés : {link}  Si vous avez déjà payé, ignorez ce message.  GOFAST | [ ] |
 | `apiEmail.orderConfirmation.subject` | GOFAST: تم تسجيل طلبك {tracking_number} | GOFAST : votre commande {tracking_number} est enregistrée | [ ] |
 | `apiEmail.orderConfirmation.text` | تم تسجيل طلبك.  رقم التتبع: {tracking_number}  سجّل الدخول لتنزيل وصل الطلب: {link}  GOFAST | Votre commande est enregistrée.  Numéro de suivi : {tracking_number}  Téléchargez votre bon de commande après connexion : {link}  GOFAST | [ ] |
 | `apiEmail.staffInvitation.subject` | GOFAST: فعّل حساب الفريق الخاص بك | GOFAST : activez votre compte équipe | [ ] |
@@ -228,6 +232,8 @@ native-speaker review before release (CLAUDE.md).
 | `apiSms.deliveryFailed` | GOFAST: لم يتم تسليم الطرد {tracking_number}. اختر موعدًا جديدًا هنا: {link} | GOFAST : la livraison du colis {tracking_number} n'a pas abouti. Choisissez un nouveau créneau ici : {link} | [ ] |
 | `apiSms.deliveryFailedFinal` | GOFAST: لم تنجح عملية تسليم الطرد {tracking_number}. سيعود الطرد إلى المرسل. تابعوه هنا: {link} | GOFAST : la livraison du colis {tracking_number} n'a pas abouti. Le colis retourne à l'expéditeur. Suivez-le ici : {link} | [ ] |
 | `apiSms.departure` | GOFAST: السائق في الطريق إليك مع الطرد {tracking_number}. | GOFAST : le livreur est en route avec votre colis {tracking_number}. | [ ] |
+| `apiSms.invoiceReminderDueToday` | GOFAST: يحلّ أجل الفاتورة {number} اليوم. المبلغ المتبقي للدفع: {amount}. | GOFAST : la facture {number} arrive à échéance aujourd'hui. Reste à payer : {amount}. | [ ] |
+| `apiSms.invoiceReminderOverdue` | GOFAST: حلّ أجل الفاتورة {number} منذ {date}. المبلغ المتبقي للدفع: {amount}. | GOFAST : la facture {number} est échue depuis le {date}. Reste à payer : {amount}. | [ ] |
 | `apiSms.slotChosen` | GOFAST: اختار مستلم الطرد {tracking_number} موعد توصيل جديد بتاريخ {date}، بين {from} و{to}. | GOFAST : le destinataire du colis {tracking_number} a choisi une nouvelle livraison le {date}, entre {from} et {to}. | [ ] |
 | `apiSms.tracking` | GOFAST: لديك طرد قادم. رقم التتبع {tracking_number}. تابعه هنا: {link} | GOFAST : un colis vous est destiné. Numéro de suivi {tracking_number}. Suivez-le ici : {link} | [ ] |
 | `apiSms.weightOver` | GOFAST: وزن الطرد {parcel_number} هو {measured} كغ بدل {declared} كغ المصرح بها. نعلمكم قبل الفاتورة. | GOFAST : le colis {parcel_number} pèse {measured} kg, au lieu de {declared} kg déclarés. Nous vous prévenons avant la facture. | [ ] |
@@ -2006,6 +2012,13 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.invoices.detail.period` | الشهر المفوتر | Mois facturé | [ ] |
 | `backoffice.invoices.detail.placeholders.stamp` | [TIMBRE] | [TIMBRE] | [ ] |
 | `backoffice.invoices.detail.placeholders.vat` | [TVA] | [TVA] | [ ] |
+| `backoffice.invoices.detail.reminders.empty` | لم يُرسل أي تذكير بعد. | Aucune relance envoyée pour le moment. | [ ] |
+| `backoffice.invoices.detail.reminders.failed` | {count, plural, zero {لم تتعذّر أي رسالة.} one {تعذّر إرسال رسالة واحدة.} two {تعذّر إرسال رسالتين.} few {تعذّر إرسال <n>#</n> رسائل.} many {تعذّر إرسال <n>#</n> رسالة.} other {تعذّر إرسال <n>#</n> رسالة.}} | {count, plural, one {<n>#</n> message n'a pas pu partir.} other {<n>#</n> messages n'ont pas pu partir.}} | [ ] |
+| `backoffice.invoices.detail.reminders.sent` | المُرسَل: {emails, plural, zero {} one {رسالة إلكترونية واحدة} two {رسالتان إلكترونيتان} few {<n>#</n> رسائل إلكترونية} many {<n>#</n> رسالة إلكترونية} other {<n>#</n> رسالة إلكترونية}}{both, select, yes { و} other {}}{sms, plural, zero {} one {رسالة قصيرة واحدة} two {رسالتان قصيرتان} few {<n>#</n> رسائل قصيرة} many {<n>#</n> رسالة قصيرة} other {<n>#</n> رسالة قصيرة}} | Envoi : {emails, plural, =0 {} one {<n>#</n> e-mail} other {<n>#</n> e-mails}}{both, select, yes { et } other {}}{sms, plural, =0 {} other {<n>#</n> SMS}} | [ ] |
+| `backoffice.invoices.detail.reminders.steps.d0` | يوم الاستحقاق | Jour de l'échéance | [ ] |
+| `backoffice.invoices.detail.reminders.steps.d15` | بعد 15 يومًا من الاستحقاق | 15 jours après l'échéance | [ ] |
+| `backoffice.invoices.detail.reminders.steps.d30` | بعد 30 يومًا من الاستحقاق | 30 jours après l'échéance | [ ] |
+| `backoffice.invoices.detail.reminders.title` | التذكيرات | Relances | [ ] |
 | `backoffice.invoices.detail.services.express` | سريع | Express | [ ] |
 | `backoffice.invoices.detail.services.scheduled` | مبرمج | Programmée | [ ] |
 | `backoffice.invoices.detail.services.standard` | عادي | Standard | [ ] |

@@ -18,6 +18,7 @@ import {
   PAY_VALID,
   RA17_INVOICES,
   RA17_NOW,
+  REMINDERS,
   error,
   detailOf,
   invoiceApi,
@@ -1182,3 +1183,84 @@ test(`${RA17} A19 screenshots`, async ({ browser }) => {
     await context.close();
   }
 });
+
+// ---- FIN-07: the automatic reminders on A20 ----------------------------------------------------------------------------------------
+
+const DUE_INVOICES = INVOICES.map((i) =>
+  i.id === INV_UNPAID ? { ...i, due_on: "2026-12-01", overdue: true } : i,
+);
+const reminderRows = (page: Page) => page.locator("main [data-reminder]");
+
+const REMINDER_TEXTS = [
+  {
+    locale: LOCALES[0],
+    title: "Relances",
+    rows: [
+      ["Jour de l'échéance", "Envoi : 2 e-mails et 1 SMS"],
+      ["15 jours après l'échéance", "Envoi : 1 e-mail", "2 messages n'ont pas pu partir."],
+      ["30 jours après l'échéance", "3 messages n'ont pas pu partir."],
+    ],
+  },
+  {
+    locale: LOCALES[1],
+    title: "التذكيرات",
+    rows: [
+      ["يوم الاستحقاق", "المُرسَل: رسالتان إلكترونيتان ورسالة قصيرة واحدة"],
+      ["بعد 15 يومًا من الاستحقاق", "المُرسَل: رسالة إلكترونية واحدة", "تعذّر إرسال رسالتين."],
+      ["بعد 30 يومًا من الاستحقاق", "تعذّر إرسال 3 رسائل."],
+    ],
+  },
+] as const;
+
+for (const { locale, title, rows } of REMINDER_TEXTS) {
+  for (const viewport of VIEWPORTS) {
+    test(`FIN-07 A20 reminders in ${locale.code} at ${viewport.width}px: one row per step, failures, no horizontal scroll, axe`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      const api = invoiceApi({ invoices: DUE_INVOICES, reminders: { [INV_UNPAID]: REMINDERS } });
+      const fake = await signIn(page, api, "accountant");
+      await page.goto(`/${locale.code}/factures/${INV_UNPAID}`);
+      await expect(page.getByRole("heading", { name: title })).toBeVisible();
+      await expect(reminderRows(page)).toHaveCount(3);
+      for (const [index, texts] of rows.entries())
+        for (const text of texts) await expect(reminderRows(page).nth(index)).toContainText(text);
+      // A step that sent nothing shows no SMS or e-mail count, one that sent only e-mails no SMS.
+      await expect(reminderRows(page).nth(1)).not.toContainText(/SMS|قصيرة/);
+      await expect(reminderRows(page).nth(2)).not.toContainText(/Envoi :|المُرسَل/);
+      await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
+      await checkPage(page, locale);
+      if (viewport.width === 1440 || locale.code === "fr")
+        await page.screenshot({
+          path: `${process.env.SHOTS_DIR ?? "test-results/shots"}/A20-relances-${viewport.width}-${locale.code}.png`,
+          fullPage: true,
+        });
+      expect(fake.unexpected).toEqual([]);
+    });
+  }
+}
+
+for (const [name, id, invoices, reminders, expected] of [
+  ["no `reminders` field", INV_UNPAID, DUE_INVOICES, undefined, "none"],
+  ["none sent yet, due and unpaid", INV_UNPAID, DUE_INVOICES, [], "empty"],
+  ["none sent, no due date", INV_UNPAID, INVOICES, [], "none"],
+  ["none sent, paid", INV_PAID, INVOICES.map((i) => ({ ...i, due_on: "2026-12-01" })), [], "none"],
+  ["paid with past reminders", INV_PAID, INVOICES, REMINDERS, "rows"],
+] as const) {
+  test(`FIN-07 A20 reminders card: ${name}`, async ({ page }) => {
+    const api = invoiceApi({
+      invoices: [...invoices],
+      reminders: reminders ? { [id]: [...reminders] } : {},
+    });
+    await signIn(page, api, "accountant");
+    await page.goto(`/fr/factures/${id}`);
+    await expect(page.getByRole("heading", { name: "Avoirs" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Relances" })).toHaveCount(
+      expected === "none" ? 0 : 1,
+    );
+    await expect(page.getByText("Aucune relance envoyée pour le moment.")).toHaveCount(
+      expected === "empty" ? 1 : 0,
+    );
+    await expect(reminderRows(page)).toHaveCount(expected === "rows" ? 3 : 0);
+  });
+}

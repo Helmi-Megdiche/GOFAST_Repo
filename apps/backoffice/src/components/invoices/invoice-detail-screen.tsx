@@ -11,12 +11,13 @@ import {
   Card,
   Field,
   Input,
+  Icon,
   KeyValue,
   Ltr,
   PageHeader,
   Textarea,
 } from "@fastgo/ui";
-import { DateOnly, DateTime, Money, Month, Name } from "@/components/format";
+import { DateOnly, DateTime, ltrNumber, Money, Month, Name } from "@/components/format";
 import { Link } from "@/i18n/navigation";
 import {
   canPropose,
@@ -133,6 +134,7 @@ export function InvoiceDetailScreen({ id }: { id: string }) {
         </div>
         <div className="flex min-w-0 flex-col gap-5">
           <ElFatooraCard invoice={invoice} />
+          <RemindersCard invoice={invoice} />
           {role ? (
             <CreditNotesCard invoice={invoice} role={role} personId={me?.user_id ?? ""} />
           ) : null}
@@ -194,6 +196,55 @@ function ElFatooraCard({ invoice }: { invoice: InvoiceDetail }) {
           ]}
         />
       ) : null}
+    </Card>
+  );
+}
+
+/** FIN-07: the automatic reminders, one row per step. `reminders` is absent for an API (or a reader) that does not give it. */
+function RemindersCard({ invoice }: { invoice: InvoiceDetail }) {
+  const t = useTranslations("backoffice.invoices.detail.reminders");
+  const reminders = invoice.reminders;
+  if (!reminders) return null;
+  if (reminders.length === 0 && (!invoice.due_on || invoice.status === "paid")) return null;
+  return (
+    <Card className="flex flex-col gap-3">
+      <h2 className="text-h4">{t("title")}</h2>
+      {reminders.length === 0 ? (
+        <p className="text-sm text-muted">{t("empty")}</p>
+      ) : (
+        <ul className="flex flex-col gap-3">
+          {reminders.map((reminder) => (
+            <li
+              key={reminder.step}
+              data-reminder={reminder.step}
+              className="flex flex-col gap-1 border-t border-line pt-3 text-sm first:border-t-0 first:pt-0"
+            >
+              <span className="font-medium">{t(`steps.d${reminder.step}`)}</span>
+              {reminder.sent_at ? (
+                <>
+                  <DateTime value={reminder.sent_at} />
+                  {reminder.emails + reminder.sms > 0 ? (
+                    <span className="text-muted">
+                      {t.rich("sent", {
+                        emails: reminder.emails,
+                        sms: reminder.sms,
+                        both: reminder.emails > 0 && reminder.sms > 0 ? "yes" : "no",
+                        n: ltrNumber,
+                      })}
+                    </span>
+                  ) : null}
+                </>
+              ) : null}
+              {reminder.failed > 0 ? (
+                <p className="flex items-start gap-2 font-medium">
+                  <Icon name="warn" size="sm" className="mt-px shrink-0" />
+                  <span>{t.rich("failed", { count: reminder.failed, n: ltrNumber })}</span>
+                </p>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      )}
     </Card>
   );
 }
