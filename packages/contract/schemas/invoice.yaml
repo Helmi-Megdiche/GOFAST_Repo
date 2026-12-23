@@ -7,10 +7,11 @@ InvoiceStatus:
     change of the invoice itself (R602).
 InvoiceLineKind:
   type: string
-  enum: [freight, returnFee, cancelFee, travelFee]
+  enum: [freight, returnFee, cancelFee, travelFee, retryFee]
   description: >-
     What the line bills (R601): the freight of the order, the return fee of one returned parcel (R504, R605), the cancellation
-    fee (R212), or the travel fee of one pickup made impossible by the customer (R505). COD is never a line (R708). The screen writes the label from the kind, in the reader's language.
+    fee (R212), the travel fee of one pickup made impossible by the customer (R505), or the fee of the new delivery attempts of
+    the order (R504, one line per order). COD is never a line (R708). The screen writes the label from the kind, in the reader's language.
 VatRate:
   type: [integer, "null"]
   minimum: 0
