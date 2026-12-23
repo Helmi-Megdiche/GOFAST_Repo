@@ -16,7 +16,16 @@ export const MISSIONS_KEY = "fg.driver.mock.missions";
 /** The mock cash sessions of every driver (FIN-06): rows by session id, with the driver, the entries and the keys of the steps. */
 export const CASH_KEY = "fg.driver.mock.cash";
 export const PHOTOS_KEY = "fg.driver.mock.photos";
-/** Dev switch (e2e): "1" makes the mock "server" unreachable for proofs, failed deliveries and photo uploads (they answer `unavailable`). */
+/** LIV-01 first launch: the registration state of each number that asked for a code, keyed by a salted hash of the number. No code. */
+export const REGISTRATIONS_KEY = "fg.driver.mock.registrations";
+/** The random salt of those keys. */
+export const PHONE_SALT_KEY = "fg.driver.mock.phoneSalt";
+/** The PIN each driver chose at first launch, as a salted hash (never the PIN). */
+export const PINS_KEY = "fg.driver.mock.pins";
+/**
+ * Dev switch (e2e): "1" makes the mock "server" unreachable for proofs, failed deliveries, photo uploads and the first launch (they
+ * answer `unavailable`).
+ */
 export const OFFLINE_KEY = "fg.driver.mock.offline";
 
 export function readTable<T>(key: string, isRow: (value: unknown) => value is T): Map<string, T> {

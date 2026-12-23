@@ -4,3 +4,4 @@
  */
 export const SAMI_ID = "drv-sami";
 export const AMINE_ID = "drv-amine";
+export const WALID_ID = "drv-walid";

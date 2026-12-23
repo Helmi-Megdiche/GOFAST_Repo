@@ -16,6 +16,7 @@ import type {
   SignInResult,
   SignOutResult,
 } from "../ports";
+import { isDriverPin, registerMockPhone, sendMockCode } from "./registration";
 import { DEVICES_KEY, PIN_STATE_KEY, readTable, writeTable } from "./tables";
 
 export { DEVICE_ID_KEY, getDeviceId };
@@ -39,8 +40,8 @@ function enrolledDriver(deviceId: string) {
 }
 
 /**
- * Mock enrolment of a device for a driver. The real enrolment flow is not in the cahier (open question), so this is only
- * called by the dev-only screen and by tests. Returns false when storage refused the write.
+ * Enrolment of a device with no SMS code and no PIN choice, for the dev-only screen and the tests; a driver's own way is the first
+ * launch (`registration.ts`). Returns false when storage refused the write.
  */
 export function enrollDevice(deviceId: string, driverId: string): boolean {
   const devices = readTable(DEVICES_KEY, isString);
@@ -84,11 +85,16 @@ export function createMockAuthPort(): DriverAuthPort {
       };
     },
 
+    sendRegistrationCode: sendMockCode,
+    registerPhone: registerMockPhone,
+
     async signIn(pin: string): Promise<SignInResult> {
       const deviceId = getDeviceId();
       const driver = enrolledDriver(deviceId);
       if (driver === null) return { ok: false, reason: "unknownDevice" };
 
+      // Compared before the count is read, so nothing is awaited between reading and writing it.
+      const correct = await isDriverPin(driver, pin);
       const at = now();
       const states = readTable(PIN_STATE_KEY, isPinState);
       const before = states.get(driver.id) ?? INITIAL_PIN_STATE;
@@ -97,7 +103,6 @@ export function createMockAuthPort(): DriverAuthPort {
       // A PIN of the wrong shape is not a try: the keypad cannot make one, so it is not counted.
       if (!isPinFormat(pin)) return { ok: false, reason: "badFormat" };
 
-      const correct = pin === driver.pin;
       const after = afterPinAttempt(before, correct, at);
       states.set(driver.id, after);
       // Fail closed: if the count cannot be kept, nobody gets in and nothing is counted as a free try.

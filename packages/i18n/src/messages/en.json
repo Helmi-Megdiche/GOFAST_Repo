@@ -5487,11 +5487,50 @@
       "wrong": "Wrong code.",
       "locked": "Too many attempts. Sign-in is locked until <at></at>.",
       "footer": "Device recognised. Forgot your code? Call your manager.",
-      "greetingNoName": "Hello, enter your code"
+      "greetingNoName": "Hello, enter your code",
+      "alreadyRegistered": "This phone is already registered. Enter the PIN chosen at registration."
     },
     "unknownDevice": {
       "title": "This device is not recognised.",
-      "body": "Call your manager: <phone></phone>."
+      "body": "Call your manager: <phone></phone>.",
+      "start": "First sign-in"
+    },
+    "firstLaunch": {
+      "back": "Back",
+      "phone": {
+        "title": "What is your number?",
+        "text": "The number your manager registered. We will text a code to it.",
+        "label": "Phone",
+        "invalid": "Invalid number: 8 digits.",
+        "submit": "Get the code",
+        "sending": "Sending…"
+      },
+      "code": {
+        "title": "Enter the code",
+        "sentTo": "If this number is registered, a text is on its way to <phone></phone>.",
+        "label": "{length}-digit code",
+        "submit": "Continue",
+        "resendIn": "Resend in {seconds} s",
+        "resend": "Resend the code",
+        "changeNumber": "Change number",
+        "help": "No text? Your manager must register this number first.",
+        "incomplete": "Enter all {length} digits.",
+        "sent": "New code requested.",
+        "already": "A new code is possible at <at></at>. If you already received one, enter it.",
+        "wrong": "Wrong code. {count, plural, one {# try left.} other {# tries left.}}",
+        "expired": "This code has expired. Ask for a new one.",
+        "noCode": "No active code for this number. Ask for a new one.",
+        "busy": "Registration did not go through. Ask for a new code.",
+        "locked": "Too many tries. Try again at <at></at>."
+      },
+      "pin": {
+        "choose": "Choose your PIN",
+        "confirm": "Enter it again",
+        "mismatch": "The two PINs do not match. Start again.",
+        "footer": "You will need it at every sign-in. Do not share it.",
+        "saving": "Registering the phone…"
+      },
+      "storage": "This phone cannot keep its registration. Leave private browsing, then try again."
     },
     "home": {
       "greeting": "Hello {name}",

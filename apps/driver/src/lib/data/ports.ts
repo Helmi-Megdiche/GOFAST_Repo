@@ -28,9 +28,44 @@ export type SignInResult =
 /** `ok: false`: the server did not confirm the end of the session (lost answer, 403, 5xx), so the driver is still signed in. */
 export type SignOutResult = { ok: true } | { ok: false };
 
-/** LIV-01: known device and PIN. */
+/** LIV-01 first launch: the SMS code asked for a number. The answer never tells whether a registration is open for it. */
+export type SendCodeResult =
+  | { ok: true; resendAt: number }
+  /** A code was asked for too recently, or the number is locked: nothing new was sent. */
+  | { ok: false; reason: "rateLimited"; retryAt: number }
+  | { ok: false; reason: "badPhone" | "storage" | "unavailable" };
+
+export type RegisterInput = { phone: string; code: string; pin: string };
+
+export type RegisterResult =
+  /** This phone is enrolled. No session is open: sign in with the PIN. */
+  | { ok: true }
+  | { ok: false; reason: "wrongCode"; attemptsLeft: number }
+  | { ok: false; reason: "locked"; retryAt: number }
+  /**
+   * `busy`: the right code was spent but nothing was enrolled. `storage`: this phone cannot keep its device id, nothing was sent.
+   * `unavailable`: no usable answer; the enrolment may or may not have happened.
+   */
+  | {
+      ok: false;
+      reason:
+        | "expired"
+        | "noCode"
+        | "deviceTaken"
+        | "busy"
+        | "badPin"
+        | "badPhone"
+        | "storage"
+        | "unavailable";
+    };
+
+/** LIV-01: known device and PIN, and the first launch that makes a device known (#189). Times are epoch ms of the server. */
 export interface DriverAuthPort {
   deviceStatus(): Promise<DeviceStatus>;
+  /** First launch: asks for the SMS code of this number (E.164). */
+  sendRegistrationCode(phone: string): Promise<SendCodeResult>;
+  /** First launch: enrols this phone with the SMS code and sets the PIN. */
+  registerPhone(input: RegisterInput): Promise<RegisterResult>;
   /**
    * The API adapter sends `transport` (`signInTransport()` in `lib/platform.ts`): `bearer` in the Android app, `cookie`
    * in the iPhone PWA and the browser. With `cookie` it keeps nothing but the answer in memory: the httpOnly session cookie is the

@@ -3688,6 +3688,35 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.dev.sendOfferNoDelay` | إرسال عرض بدون مهلة | Envoyer une offre sans délai | [ ] |
 | `driverApp.dev.title` | أداة التطوير | Outil de développement | [ ] |
 | `driverApp.dev.toSignIn` | الانتقال إلى تسجيل الدخول | Aller à la connexion | [ ] |
+| `driverApp.firstLaunch.back` | رجوع | Retour | [ ] |
+| `driverApp.firstLaunch.code.already` | يمكن طلب رمز جديد عند <at></at>. إذا وصلك رمز من قبل، فأدخله. | Un nouveau code sera possible à <at></at>. Si vous en avez déjà reçu un, saisissez-le. | [ ] |
+| `driverApp.firstLaunch.code.busy` | لم يكتمل التسجيل. اطلب رمزًا جديدًا. | L'enregistrement n'a pas abouti. Demandez un nouveau code. | [ ] |
+| `driverApp.firstLaunch.code.changeNumber` | تغيير الرقم | Changer de numéro | [ ] |
+| `driverApp.firstLaunch.code.expired` | انتهت صلاحية هذا الرمز. اطلب رمزًا جديدًا. | Ce code a expiré. Demandez-en un nouveau. | [ ] |
+| `driverApp.firstLaunch.code.help` | لم تصلك رسالة؟ يجب أن يسجّل مسؤولك هذا الرقم أولًا. | Pas de SMS ? Votre responsable doit d'abord enregistrer ce numéro. | [ ] |
+| `driverApp.firstLaunch.code.incomplete` | أدخل الأرقام الـ{length}. | Saisissez les {length} chiffres. | [ ] |
+| `driverApp.firstLaunch.code.label` | رمز من {length} أرقام | Code à {length} chiffres | [ ] |
+| `driverApp.firstLaunch.code.locked` | محاولات كثيرة. أعد المحاولة عند <at></at>. | Trop d'essais. Réessayez à <at></at>. | [ ] |
+| `driverApp.firstLaunch.code.noCode` | لا يوجد رمز حالي لهذا الرقم. اطلب رمزًا جديدًا. | Aucun code en cours pour ce numéro. Demandez-en un nouveau. | [ ] |
+| `driverApp.firstLaunch.code.resend` | إعادة إرسال الرمز | Renvoyer le code | [ ] |
+| `driverApp.firstLaunch.code.resendIn` | إعادة الإرسال بعد {seconds} ث | Renvoyer dans {seconds} s | [ ] |
+| `driverApp.firstLaunch.code.sent` | تم طلب رمز جديد. | Nouveau code demandé. | [ ] |
+| `driverApp.firstLaunch.code.sentTo` | إذا كان هذا الرقم مسجّلًا، ستصل رسالة نصية إلى <phone></phone>. | Si ce numéro est enregistré, un SMS arrive au <phone></phone>. | [ ] |
+| `driverApp.firstLaunch.code.submit` | متابعة | Continuer | [ ] |
+| `driverApp.firstLaunch.code.title` | أدخل الرمز | Saisissez le code | [ ] |
+| `driverApp.firstLaunch.code.wrong` | رمز غير صحيح. {count, plural, one {بقيت محاولة واحدة.} two {بقيت محاولتان.} few {بقيت # محاولات.} many {بقيت # محاولة.} other {بقيت # محاولة.}} | Code incorrect. {count, plural, one {Il reste # essai.} other {Il reste # essais.}} | [ ] |
+| `driverApp.firstLaunch.phone.invalid` | رقم غير صالح: 8 أرقام. | Numéro invalide : 8 chiffres. | [ ] |
+| `driverApp.firstLaunch.phone.label` | الهاتف | Téléphone | [ ] |
+| `driverApp.firstLaunch.phone.sending` | جارٍ الإرسال… | Envoi… | [ ] |
+| `driverApp.firstLaunch.phone.submit` | الحصول على الرمز | Recevoir le code | [ ] |
+| `driverApp.firstLaunch.phone.text` | الرقم الذي سجّله مسؤولك. سنرسل إليه رمزًا برسالة نصية. | Le numéro que votre responsable a enregistré. Nous y enverrons un code par SMS. | [ ] |
+| `driverApp.firstLaunch.phone.title` | ما هو رقمك؟ | Quel est votre numéro ? | [ ] |
+| `driverApp.firstLaunch.pin.choose` | اختر رمز PIN الخاص بك | Choisissez votre code PIN | [ ] |
+| `driverApp.firstLaunch.pin.confirm` | أدخله مرة ثانية | Saisissez-le une deuxième fois | [ ] |
+| `driverApp.firstLaunch.pin.footer` | سيُطلب منك عند كل تسجيل دخول. لا تعطه لأحد. | Il vous sera demandé à chaque connexion. Ne le donnez à personne. | [ ] |
+| `driverApp.firstLaunch.pin.mismatch` | رمزا PIN غير متطابقين. ابدأ من جديد. | Les deux codes PIN sont différents. Recommencez. | [ ] |
+| `driverApp.firstLaunch.pin.saving` | جارٍ تسجيل الهاتف… | Enregistrement du téléphone… | [ ] |
+| `driverApp.firstLaunch.storage` | لا يمكن لهذا الهاتف حفظ تسجيله. اخرج من التصفح الخاص ثم أعد المحاولة. | Ce téléphone ne peut pas garder son enregistrement. Quittez la navigation privée, puis réessayez. | [ ] |
 | `driverApp.genericError` | حدث خطأ. حاول مرة أخرى. | Une erreur est survenue. Réessayez. | [ ] |
 | `driverApp.handover.agree` | أؤكد هذا المبلغ | Je confirme ce montant | [ ] |
 | `driverApp.handover.amountInvalid` | أدخل مبلغًا صحيحًا بالدينار، بثلاث خانات عشرية على الأكثر. | Saisissez un montant valide en dinars, avec 3 décimales au plus. | [ ] |
@@ -3880,6 +3909,7 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.scan.title` | المسح | Scanner | [ ] |
 | `driverApp.scan.todo` | بانتظار المسح | À scanner | [ ] |
 | `driverApp.scan.unknown` | هذا الرمز ليس طرداً من هذه المهمة. | Ce code n'est pas un colis de cette mission. | [ ] |
+| `driverApp.signIn.alreadyRegistered` | هذا الهاتف مسجّل من قبل. أدخل رمز PIN الذي تم اختياره عند التسجيل. | Ce téléphone est déjà enregistré. Saisissez le code PIN choisi à l'enregistrement. | [ ] |
 | `driverApp.signIn.erase` | مسح | Effacer | [ ] |
 | `driverApp.signIn.footer` | تم التعرّف على الجهاز. نسيت الرمز؟ اتصل بمسؤولك. | Appareil reconnu. Code oublié ? Appelez votre responsable. | [ ] |
 | `driverApp.signIn.greeting` | مرحبًا {name}، أدخل رمزك | Bonjour {name}, saisissez votre code | [ ] |
@@ -3897,6 +3927,7 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.tabs.missions` | المهام | Missions | [ ] |
 | `driverApp.tabs.profile` | الملف الشخصي | Profil | [ ] |
 | `driverApp.unknownDevice.body` | اتصل بمسؤولك: <phone></phone>. | Appelez votre responsable : <phone></phone>. | [ ] |
+| `driverApp.unknownDevice.start` | أول تسجيل دخول | Première connexion | [ ] |
 | `driverApp.unknownDevice.title` | لم يتم التعرّف على هذا الجهاز. | Cet appareil n'est pas reconnu. | [ ] |
 | `emailScreen.back` | العودة إلى ملفي | Retour au profil | [ ] |
 | `emailScreen.change` | استخدام عنوان آخر | Changer d'adresse | [ ] |
