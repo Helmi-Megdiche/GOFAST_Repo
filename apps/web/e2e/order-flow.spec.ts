@@ -403,6 +403,53 @@ test("an out-of-zone address shows W17 and no price anywhere (R201)", async ({ p
   await expect(page).toHaveURL(/\/commander\/hors-zone$/);
 });
 
+// T04: the person learns it before the price, in their language. The texts are the reviewed fr catalog and its en and ar twins.
+for (const [locale, title, text, change] of [
+  [
+    "fr",
+    "Nous n'y livrons pas encore.",
+    "Choisissez une autre adresse ou voyez les zones disponibles.",
+    "Changer l'adresse",
+  ],
+  [
+    "ar",
+    "لا نوصل إلى هناك بعد.",
+    "اختر عنوانًا آخر أو اطّلع على المناطق المتاحة.",
+    "تغيير العنوان",
+  ],
+  [
+    "en",
+    "We don't deliver there yet.",
+    "Choose another address or see the areas we serve.",
+    "Change the address",
+  ],
+] as const) {
+  for (const viewport of VIEWPORTS) {
+    test(`T04 R201: W17 says it in ${locale}, before any price, at ${viewport.width}px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      await start(page);
+      await fillSender(page, SENDER_PHONE, "Route de Sousse, km 40");
+      await expect(page).toHaveURL(/\/commander\/hors-zone$/);
+      await page.goto(`/${locale}/commander/hors-zone`);
+      const main = page.locator("main");
+      await expect(main.getByText(title)).toBeVisible();
+      await expect(main.getByText(text)).toBeVisible();
+      await expect(main.getByRole("link", { name: change })).toBeVisible();
+      await expect(main).not.toContainText(/TND|د\.ت|\d,\d{3}/);
+      await checkPage(
+        page,
+        { code: locale, dir: locale === "ar" ? "rtl" : "ltr" },
+        `T04-W17-${locale}-${viewport.width}`,
+      );
+      // The price step asked for directly comes back here.
+      await page.goto(`/${locale}/commander/service`);
+      await expect(page).toHaveURL(new RegExp(`/${locale}/commander/hors-zone$`));
+    });
+  }
+}
+
 // ── Step guard, draft (CMD-07) ───────────────────────────────────────────────────────────────
 test("opening a later step directly goes to the first incomplete one", async ({ page }) => {
   await page.goto("/fr/commander/verification");

@@ -778,7 +778,7 @@ describe("BOR3 R802 R803: a credit note proposed from a claim", () => {
     expect(listed.json().items[0].ticket_ref).toBe(ref);
   });
 
-  it("R802: never more than the declared value over every claim of the order; 100 DT when none is declared; 0 is a cap of 0", async () => {
+  it("T48 R802: never more than the declared value over every claim of the order; 100 DT when none is declared; 0 is a cap of 0", async () => {
     const { inv, order, ref } = await claimed(6_000);
     const second = await claimOn(order);
     const cap = [422, "RULE_REFUSED", "total_millimes", "exceedsClaimCap"];
@@ -800,7 +800,7 @@ describe("BOR3 R802 R803: a credit note proposed from a claim", () => {
     expect(refusal(await from(zero.ref, zero.inv, 1))).toEqual(cap);
   });
 
-  it("R802: two proposals at once from two claims of one order never go over the cap", async () => {
+  it("T48 R802: two proposals at once from two claims of one order never go over the cap", async () => {
     const { inv, order, ref } = await claimed(6_000);
     const second = await claimOn(order);
     const got = await Promise.all([from(ref, inv, 4_000), from(second, inv, 4_000)]);
@@ -808,7 +808,7 @@ describe("BOR3 R802 R803: a credit note proposed from a claim", () => {
     expect(await count(inv)).toBe(1);
   });
 
-  it("R802: the cap also holds when the two proposals are on two invoices of the order", async () => {
+  it("T48 R802: the cap also holds when the two proposals are on two invoices of the order", async () => {
     const { inv, order, ref } = await claimed(6_000);
     const second = await claimOn(order);
     const { inv: inv2 } = await claimed(6_000);

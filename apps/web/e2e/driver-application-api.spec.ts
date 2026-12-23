@@ -47,6 +47,7 @@ async function fakeApi(page: Page) {
     references: 0,
     /** Holds the answer of the send until it resolves. */
     hold: null as Promise<void> | null,
+    holdUploads: null as Promise<void> | null,
   };
   const json = (route: Route, status: number, body: unknown, headers = {}) =>
     route.fulfill({
@@ -99,6 +100,7 @@ async function fakeApi(page: Page) {
       state.inFlight += 1;
       if (state.inFlight > 1) state.overlaps += 1;
       await new Promise((resolve) => setTimeout(resolve, 40));
+      await state.holdUploads;
       state.inFlight -= 1;
       const reply = state.next.upload.shift();
       if (reply) return scripted(route, reply);
@@ -377,9 +379,13 @@ test("FE-05 a send while papers are going up waits for them", async ({ page }) =
   await fill(page);
   await solve(page);
   await expect(page.getByText("Vérification réussie.")).toBeVisible();
+  let release = () => {};
+  api.holdUploads = new Promise((resolve) => (release = resolve));
   await pickAll(page);
   await submit(page).click();
   await expect(submit(page)).toHaveText("Envoi des documents…");
+  expect(api.submits).toHaveLength(0);
+  release();
   await expect(page.getByText(COPY.fr.sent)).toBeVisible();
   expect(api.submits).toHaveLength(1);
 });

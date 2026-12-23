@@ -83,8 +83,6 @@ export type Row = {
   missing?: { what: string; blockedBy: string };
 };
 
-const BO = "back-office routes (#43 to #47)";
-
 const read = (id: string): Mapped => ({ id, kind: "read" });
 const write = (id: string, only?: Letter[]): Mapped => ({
   id,
@@ -103,8 +101,8 @@ export const ROWS: Row[] = [
   {
     id: "DR01",
     letters: { Dir: "V", Ops: "V", Agt: "V", Log: "V", SC: "V", Adm: "V" },
-    operations: [],
-    blockedBy: `activity tracking: ${BO}`,
+    // BO-01: the dashboard, the activity tracking. Its `money` block is DR02's, checked in `dashboard.int.test.ts`.
+    operations: [read("getDashboard")],
   },
   {
     id: "DR02",
@@ -333,15 +331,14 @@ export const ROWS: Row[] = [
   {
     id: "DR27",
     letters: { Dir: "V", Ops: "V", Log: "V", Cpt: "V", Cai: "V" },
-    // RB4 (BO-11): the cash one driver holds. The sessions list and one session are in `NO_ROW` below.
-    operations: [read("getDriverCash")],
+    // RB4 (BO-11): the cash one driver holds. GH-234: the sessions and one session.
+    operations: [read("getDriverCash"), read("listCashSessions"), read("getCashSession")],
   },
-  { id: "DR28", letters: { Cai: "A" }, operations: [], blockedBy: `count a cash handover: ${BO}` },
+  { id: "DR28", letters: { Cai: "A" }, operations: [write("countCashSession")] },
   {
     id: "DR29",
     letters: { Dir: "D", Cpt: "D" },
-    operations: [],
-    blockedBy: `validate a cash difference: ${BO}`,
+    operations: [write("resolveCashGap")],
   },
   {
     id: "DR30",
@@ -530,14 +527,23 @@ export const ROWS: Row[] = [
       write("createMissionEvent"),
       write("createParcelProof"),
       write("requestAgentValidation"),
+      // LIV-10: the photo of a failure or of a delivery proof; the proof and the event routes above take its id.
+      write("createMissionPhoto"),
     ],
-    missing: {
-      what: "the photo proofs and the other state changes (no route)",
-      blockedBy: "proof routes (#50)",
-    },
   },
   { id: "EX16", letters: { Livreur: "M" }, operations: [write("createPositions")] },
-  { id: "EX17", letters: { Livreur: "M" }, operations: [], blockedBy: "driver cash routes (#205)" },
+  {
+    id: "EX17",
+    letters: { Livreur: "M" },
+    // GH-234, GH-51: the driver's own cash sessions, handover, confirmation and the entry of the cash received.
+    operations: [
+      read("listCashSessions"),
+      read("getCashSession"),
+      write("declareCashHandover"),
+      write("confirmCashCount"),
+      write("enterMissionCash"),
+    ],
+  },
 ];
 
 /**
@@ -652,26 +658,8 @@ export const NO_ROW: Record<string, string> = {
     "staging-only switch read by `driver:sim` before it sends a PIN, public, reveals nothing else; not a cahier route (x-cahier: addition, #205)",
   getDriverSession:
     "the driver's own session; DR19 and DR20 tests call it as every role in driver-signin.int.test.ts",
-  getDashboard:
-    'BO-01 (GH-26): the six roles of DR01 read it, the `money` block (DR02) only management, operations and admin; `dashboard.int.test.ts` "DR01" and "DR02" call it as every role. DR01 stays blocked in the matrix, and the DR02 row maps getIndicators (BOR10), not this route',
-  createMissionPhoto:
-    'driver only (x-roles [driver]; an addition to the cahier, no DR row; EX15 stays for the proofs); `driver-photos.int.test.ts` "LIV-10: no session is 401, a customer and staff (who do not take photos) are 403"',
   getPhoto:
     'the staff roles of GET /v1/parcels (operations, agent, logistics, customer_service, admin; DR09 has no route yet); `driver-photos.int.test.ts` "LIV-10: each staff role of GET /v1/parcels reads the bytes"',
-  listCashSessions:
-    'DR27: called as every role in `cash.int.test.ts` "DR27 the list and one session ..."; not in the matrix run yet (GH-234)',
-  getCashSession:
-    'DR27 and EX17: called as every role in `cash.int.test.ts` "DR27 ..." and "EX17 driver A on B\'s session ..."; not in the matrix run yet (GH-234)',
-  declareCashHandover:
-    "the driver's own handover (EX17); `cash.int.test.ts` \"EX17 driver A on B's session: get, handover and confirm are 404\"; not in the matrix run yet (GH-234)",
-  enterMissionCash:
-    "the driver's own mission cash (EX17 style: another driver's mission is 404); `mission-cash.int.test.ts` \"T27 EX17 another driver's mission and an unknown one answer the same 404\" and the role refusals; not in the matrix run yet (GH-51)",
-  countCashSession:
-    'DR28: called as every role in `cash.int.test.ts` "DR28 the nine other roles get 403 ..."; not in the matrix run yet (GH-234)',
-  confirmCashCount:
-    'the driver\'s own confirmation (EX17); `cash.int.test.ts` "T27 ..." and "EX17 ..."; not in the matrix run yet (GH-234)',
-  resolveCashGap:
-    'DR29: called as every role in `cash.int.test.ts` "DR29 accountant and management resolve (200); every other role gets 403 ..."; not in the matrix run yet (GH-234)',
 };
 
 /**
