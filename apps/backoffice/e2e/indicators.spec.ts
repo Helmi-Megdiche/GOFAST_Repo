@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { LOCALES, VIEWPORTS, apiError, checkPage, fakeApi, me, type Call } from "./helpers";
 import { indicators, type Indicators } from "./indicators-fixtures";
+import { EMPTY, weeklyControl } from "./weekly-control-fixtures";
 
 // BOR10 GES-04 DR02 R708 (A30 Direction, the indicators of a month), against a faked /v1.
 
@@ -24,6 +25,12 @@ async function signIn(
   const fake = await fakeApi(page, {
     me: me(role),
     handlers: [
+      // R706: management's page also reads the weekly control, here with nothing waiting (weekly-control.spec.ts covers it).
+      (call: Call) => {
+        const week = /^\/v1\/weekly-controls\/([^/]+)$/.exec(call.path)?.[1];
+        if (call.method !== "GET" || !week) return undefined;
+        return { status: 200, body: weeklyControl(week, { ...EMPTY, recent_weeks: [] }) };
+      },
       (call: Call) => {
         if (call.method !== "GET" || call.path !== PATH) return undefined;
         const month = new URLSearchParams(call.search).get("month")!;

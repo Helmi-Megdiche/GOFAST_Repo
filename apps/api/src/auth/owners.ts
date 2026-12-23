@@ -130,8 +130,16 @@ const ZONES = new Set(["listZones", "getZonesMap", "createZone", "updateZone"]);
  */
 const DASHBOARD = new Set(["getDashboard"]);
 
-/** BOR9 (BO-17, DR32) and BOR10 (GES-04, DR02): figures over every order. `core.orders_report` and `gestion.indicators` check the role again. */
-const REPORTS = new Set(["getOrdersReport", "getIndicators"]);
+/**
+ * BOR9 (BO-17, DR32), BOR10 (GES-04, DR02) and RB1 (R706): figures over the whole platform. `core.orders_report`, `gestion.indicators`,
+ * `gestion.weekly_control` and `gestion.check_week` check the role again.
+ */
+const REPORTS = new Set([
+  "getOrdersReport",
+  "getIndicators",
+  "getWeeklyControl",
+  "checkWeeklyControl",
+]);
 
 /**
  * INV1 (FIN-01, DR25, EX09): the invoices. The contract roles say who may call; the check is the RLS of `gestion.invoices` (a customer sees
