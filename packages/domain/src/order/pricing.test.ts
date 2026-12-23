@@ -42,7 +42,7 @@ const TABLE: PriceTable = {
   weight: { includedKg: 2, perKg: 500 },
   optionsFragile: 0,
   surcharge: 1_000,
-  discount: 0,
+  promo: null,
   stamp: 0,
 };
 
@@ -160,7 +160,41 @@ describe("example pricing (R204)", () => {
 });
 
 // A table with a stamp and a discount, so a line multiplied by the count cannot go unseen.
-const LOADED: PriceTable = { ...TABLE, stamp: 300, discount: 400 };
+const LOADED: PriceTable = {
+  ...TABLE,
+  stamp: 300,
+  promo: { kind: "amount", amountMillimes: 400 },
+};
+
+describe("CMD-10 R204: the promo code line", () => {
+  // 2 parcels of 3 kg, fragile (700), packed: base 2 x 6 000 = 12 000, distance 2 500, weight 2 x 500 = 1 000 -> basis 15 500.
+  // Options 2 x 700, packaging 2 x 2 000, surcharge 1 000, VAT 1 805 and stamp 300 are never discounted.
+  const table: PriceTable = {
+    ...TABLE,
+    optionsFragile: 700,
+    stamp: 300,
+    promo: { kind: "percent", percent: 10, maxDiscountMillimes: 9_000 },
+  };
+
+  it("takes the discount on base, distance and weight only", () => {
+    const lines = priceLinesWith(
+      input({ parcels: same(2, 3), fragile: true, packaging: true }),
+      table,
+    );
+    // 10 % of 15 500 = 1 550
+    expect(lines.discount).toEqual({ unitMillimes: -1_550, count: 1, totalMillimes: -1_550 });
+    expect(sumLines(lines)).toBe(15_500 + 1_400 + 4_000 + 1_000 - 1_550 + 1_805 + 300);
+  });
+
+  it("a fixed amount above the transport takes the transport and no more", () => {
+    const lines = priceLinesWith(input({ parcels: same(2, 3), fragile: true }), {
+      ...table,
+      promo: { kind: "amount", amountMillimes: 1_000_000 },
+    });
+    expect(lines.discount.totalMillimes).toBe(-15_500);
+    expect(sumLines(lines)).toBe(1_400 + 1_000 + 1_805 + 300);
+  });
+});
 
 describe("parcel count (PR 1b)", () => {
   it.each([1, 3, 10])("%i parcels: stamp and discount are charged once, not per parcel", (n) => {
