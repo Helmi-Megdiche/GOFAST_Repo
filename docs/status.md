@@ -94,7 +94,6 @@ Snapshot of 16 Dec 2026 (morning), from GitHub: merged PRs up to #310, open issu
 | #22, #120 | Orders, states, public tracking, cancel; read gaps | Ala | 120a merged (#147). 120b open |
 | #214 | `terms_accepted_at` for the phone sign-up | Ala | New branch needed, migration number above the highest on main |
 | #75 | `packages/domain` | Helmi | PR 3 (from the 20 Nov snapshot) |
-| #62 | Driver application, documents | Helmi | Review of the document storage part (from the 20 Nov snapshot) |
 | #94 | Handover of `apps/api` to Ala | Ala | Open |
 | FIX1 (CMD-03, #435) | A guest orders on the website with a phone code: no sign-in page, light account and session from the 201, sign-in card when the phone has an account, the number shown when a replay opens no session. Real-stack test SMK-10 | Claude session | PR #441 |
 | FIX5 (ESP-03, R605) | A private customer sees all they owe on the client home, and their unpaid return fees in the order review: `GET /v1/me/balance` also gives `amount_due_millimes`, no migration | Claude session | PR #452 |
