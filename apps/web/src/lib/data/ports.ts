@@ -1,3 +1,4 @@
+import type { DriverDocumentCode, VehicleCode } from "./driver";
 import type { CompanyContract, CompanyProfile } from "./company";
 import type { ParcelTypeCode, PriceInput, ServiceCode, ZoneResult } from "@fastgo/domain";
 import type { AddressDraft, DraftQuote } from "../order/draft";
@@ -570,4 +571,56 @@ export interface OrderImportPort {
    * the same key and the same request are sent again (R202).
    */
   send(session: Session, request: ImportRequest, key: string): Promise<ImportResult>;
+}
+
+/** W08 (FE-05, BO-11): a paper refused for what it is. Picking another file is the way out. */
+export type PaperRefusal = "tooLarge" | "badType" | "infected";
+
+export type ApplicationStartResult =
+  | { status: "started"; token: string; expiresAt: string }
+  | { status: "captchaFailed" }
+  | { status: "wait"; retryAfterSeconds: number | null }
+  | { status: "unavailable" };
+
+export type DocumentUploadResult =
+  | { status: "stored" }
+  | { status: "refused"; reason: PaperRefusal }
+  /** The application's token is gone: a new captcha is needed. */
+  | { status: "expired" }
+  | { status: "tooManyUploads" }
+  | { status: "wait"; retryAfterSeconds: number | null }
+  | { status: "unavailable" };
+
+export type DriverApplicationSubmission = {
+  token: string;
+  fullName: string;
+  /** As typed. */
+  phone: string;
+  vehicle: VehicleCode;
+};
+
+export type DriverApplicationField = "fullName" | "phone" | "vehicle";
+
+export type ApplicationSubmitResult =
+  | { status: "created"; reference: string }
+  | {
+      status: "invalid";
+      fields: Partial<Record<DriverApplicationField, FormErrorCode | "invalid">>;
+    }
+  | { status: "missing"; documents: DriverDocumentCode[] }
+  | { status: "expired" }
+  | { status: "wait"; retryAfterSeconds: number | null }
+  /** A definite refusal the form has no words for: nothing was recorded by this request. */
+  | { status: "rejected" }
+  /** A cut, a timeout or a 5xx: the application may or may not be recorded. */
+  | { status: "unavailable" };
+
+export interface DriverApplicationPort {
+  readonly kind: "mock" | "api";
+  /** POST /v1/driver-application-uploads: a solved captcha gives the upload token. Never throws. */
+  start(captcha: string): Promise<ApplicationStartResult>;
+  /** One file per call; the same kind again replaces it. Never throws. */
+  upload(token: string, kind: DriverDocumentCode, file: File): Promise<DocumentUploadResult>;
+  /** The same token again, after success, answers the same reference and ignores the rest. Never throws. */
+  submit(input: DriverApplicationSubmission): Promise<ApplicationSubmitResult>;
 }

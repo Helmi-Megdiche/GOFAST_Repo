@@ -4,15 +4,9 @@ import { setClock } from "../order/clock";
 import { useMemoryStorage } from "../storage";
 import { requestCaptchaToken } from "./captcha";
 import { submitContact, type ContactInput } from "./contact";
-import { createMockContact } from "./mock-adapters";
+import { createMockContact, createMockDriverApplication } from "./mock-adapters";
 import type { ContactSubmission } from "./ports";
-import {
-  DRIVER_DOCUMENTS,
-  receivedDriverApplications,
-  resetDriverApplications,
-  submitDriverApplication,
-  type DriverApplicationInput,
-} from "./driver";
+import { DRIVER_DOCUMENTS, receivedDriverApplications, resetDriverApplications } from "./driver";
 import { getFaq } from "./faq";
 import { FOUND_TRACKING_CODE } from "./fixtures/tracking";
 import { readTable } from "./mock-db";
@@ -188,80 +182,73 @@ describe("submitContact", () => {
   });
 });
 
-describe("submitDriverApplication", () => {
-  const pdf = { name: "doc.pdf", type: "application/pdf", sizeBytes: 1000 };
-  const documents = () =>
-    Object.fromEntries(
-      DRIVER_DOCUMENTS.map((key) => [key, pdf]),
-    ) as DriverApplicationInput["documents"];
-  const input = (): DriverApplicationInput => ({
+describe("the mock driver application port (FE-05)", () => {
+  const pdf = (bytes = 1000, type = "application/pdf") =>
+    new File([new Uint8Array(bytes)], "doc.pdf", { type });
+  const port = createMockDriverApplication();
+  const start = async () => {
+    const result = await port.start(await requestCaptchaToken());
+    if (result.status !== "started") throw new Error(result.status);
+    return result.token;
+  };
+  const application = (token: string) => ({
+    token,
     fullName: "Test Livreur",
     phone: "20000000",
-    vehicle: "motorbike",
-    zone: "city",
-    documents: documents(),
+    vehicle: "motorbike" as const,
   });
+  const sendAll = async (token: string) => {
+    for (const kind of DRIVER_DOCUMENTS) await port.upload(token, kind, pdf());
+  };
 
-  it("creates the application when everything is valid", async () => {
-    expect((await submitDriverApplication(input())).status).toBe("created");
+  it("needs a solved captcha, then creates the application once per token", async () => {
+    expect(await port.start("nope")).toEqual({ status: "captchaFailed" });
+    const token = await start();
+    await sendAll(token);
+    const first = await port.submit(application(token));
+    expect(first).toMatchObject({ status: "created", reference: "CL-0731" });
+    expect(await port.submit(application(token))).toEqual(first);
   });
-  it("applies the contact 5 MB rule to each document", async () => {
-    for (const key of DRIVER_DOCUMENTS) {
-      const exact = {
-        ...input(),
-        documents: { ...documents(), [key]: { ...pdf, sizeBytes: MAX_ATTACHMENT_BYTES } },
-      };
-      expect((await submitDriverApplication(exact)).status, key).toBe("created");
-      const over = {
-        ...input(),
-        documents: { ...documents(), [key]: { ...pdf, sizeBytes: MAX_ATTACHMENT_BYTES + 1 } },
-      };
-      expect(await submitDriverApplication(over), key).toEqual({
-        status: "error",
-        code: "attachment-too-large",
-        document: key,
+  it("applies the 5 MB and type rule to each document", async () => {
+    const token = await start();
+    for (const kind of DRIVER_DOCUMENTS) {
+      expect(await port.upload(token, kind, pdf(MAX_ATTACHMENT_BYTES))).toEqual({
+        status: "stored",
+      });
+      expect(await port.upload(token, kind, pdf(MAX_ATTACHMENT_BYTES + 1))).toEqual({
+        status: "refused",
+        reason: "tooLarge",
+      });
+      expect(await port.upload(token, kind, pdf(10, "application/zip"))).toEqual({
+        status: "refused",
+        reason: "badType",
       });
     }
   });
-  it("refuses a wrong type on each document, naming it", async () => {
-    for (const key of DRIVER_DOCUMENTS) {
-      const zip = { name: "a.zip", type: "application/zip", sizeBytes: 10 };
-      const bad = { ...input(), documents: { ...documents(), [key]: zip } };
-      expect(await submitDriverApplication(bad), key).toEqual({
-        status: "error",
-        code: "attachment-bad-type",
-        document: key,
-      });
-    }
-  });
-  it("refuses each missing document, naming it", async () => {
-    for (const key of DRIVER_DOCUMENTS) {
-      const missing = { ...input(), documents: { ...documents(), [key]: null } };
-      expect(await submitDriverApplication(missing), key).toEqual({
-        status: "error",
-        code: "document-missing",
-        document: key,
-      });
-    }
-  });
-  it("refuses an unknown vehicle", async () => {
-    const result = await submitDriverApplication({ ...input(), vehicle: "moto" as never });
-    expect(result).toEqual({ status: "error", code: "vehicle-invalid" });
+  it("names the missing documents, and refuses an unknown token", async () => {
+    const token = await start();
+    await port.upload(token, "cin", pdf());
+    expect(await port.submit(application(token))).toEqual({
+      status: "missing",
+      documents: DRIVER_DOCUMENTS.filter((kind) => kind !== "cin"),
+    });
+    expect(await port.upload("other", "cin", pdf())).toEqual({ status: "expired" });
+    expect(await port.submit(application("other"))).toEqual({ status: "expired" });
   });
   it("keeps only name, type and size of each document, in memory: nothing in localStorage", async () => {
     const storage = useMemoryStorage();
     resetDriverApplications();
-    const withContent = {
-      ...input(),
-      documents: { ...documents(), cin: { ...pdf, content: "SECRET" } },
-    };
-    await submitDriverApplication(withContent as DriverApplicationInput);
+    const token = await start();
+    await sendAll(token);
+    await port.submit(application(token));
     expect(storage.size).toBe(0);
     const [row] = receivedDriverApplications();
-    expect(row?.documents.cin).toEqual(pdf);
-    expect(JSON.stringify(receivedDriverApplications())).not.toMatch(
-      /SECRET|Test Livreur|20000000/,
-    );
+    expect(row?.documents.cin).toEqual({
+      name: "doc.pdf",
+      type: "application/pdf",
+      sizeBytes: 1000,
+    });
+    expect(JSON.stringify(receivedDriverApplications())).not.toMatch(/Test Livreur|20000000/);
   });
 });
 

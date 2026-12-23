@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { axe, LOCALES, noOverflow, shot } from "./helpers";
 
 // SUI-02 (R406, T11): the recipient's personal link, on the mock. The fixture token is of the mock order FG-7K4M-2QXP (in transit, code 4827).
@@ -7,6 +7,27 @@ const TOKEN = "Fx7kM2qPzR9tLw3NvB8cYa";
 const FAILED = "Fx7kM2qPzR9tLw3NvB8cF1";
 const CHOSEN = "Fx7kM2qPzR9tLw3NvB8cC2";
 const ENDED = "Fx7kM2qPzR9tLw3NvB8cE3";
+
+/** WCAG contrast of an element's text against the first opaque background behind it. */
+const contrastWithCard = (element: Locator) =>
+  element.evaluate((node) => {
+    const rgba = (color: string) => (color.match(/[\d.]+/g) ?? []).map(Number);
+    const luminance = (color: string) => {
+      const [r = 0, g = 0, b = 0] = rgba(color).map((channel) => {
+        const c = channel / 255;
+        return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    let behind: Element | null = node;
+    while (behind && (rgba(getComputedStyle(behind).backgroundColor)[3] ?? 1) === 0)
+      behind = behind.parentElement;
+    const text = luminance(getComputedStyle(node).color);
+    const back = luminance(
+      behind ? getComputedStyle(behind).backgroundColor : "rgb(255, 255, 255)",
+    );
+    return (Math.max(text, back) + 0.05) / (Math.min(text, back) + 0.05);
+  });
 
 for (const locale of LOCALES) {
   for (const viewport of [
@@ -29,6 +50,8 @@ for (const locale of LOCALES) {
       await expect(page.locator("html")).toHaveAttribute("dir", locale.dir);
       await expect(page.locator("h1")).toHaveCount(1);
       expect(await noOverflow(page)).toBeLessThanOrEqual(0);
+      // #504: the arrival time was white on white. The card is dark, its text light, and the ratio is at least the AA one.
+      expect(await contrastWithCard(page.locator("h1"))).toBeGreaterThan(4.5);
       expect(await axe(page), "axe violations").toEqual([]);
       await shot(page, `D1-link-${locale.code}-${viewport.width}`);
       // the token is a bearer secret: no index, no referrer, no store

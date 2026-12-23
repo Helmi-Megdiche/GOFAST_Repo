@@ -46,7 +46,8 @@ import {
  * Limits of the API (auth.service.ts LIMITS): sign-up 5 per IP per hour, sign-in 5 per phone per 15 minutes, codes
  * 10 per IP per 15 minutes. The whole run uses 1 sign-up, 1 sign-in on the seed phone, 1 on the merchant's phone,
  * 1 failed sign-in on the closed account's phone, 2 codes (SMK-01, SMK-10); the seed adds, on a fresh database, 2
- * sign-up attempts and 2 codes (customer and merchant), and 1 sign-in on each of their phones.
+ * sign-up attempts and 2 codes (customer and merchant), and 1 sign-in on each of their phones. SMK-14 is a guest with no
+ * account: 1 driver application (1 upload token of the 10 per IP per hour, 6 files, 1 sending of the 30 per IP per hour).
  */
 
 type Me = { name: string; phone: string; phone_verified: boolean };
@@ -625,6 +626,59 @@ test("SMK-10 CMD-03 R102: a guest orders with a phone code", async ({ page }) =>
   await expect(main(page).getByText(order.tracking_number, { exact: true })).toBeVisible();
   // The session of the 201 (the light account).
   expect(await me(page)).toMatchObject({ phone: GUEST_PHONE, phone_verified: true });
+});
+
+// ── SMK-14 ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+/** A made-up applicant: a phone no other test uses. Small real files: the API reads their first bytes and scans them. */
+const APPLICANT_PHONE = "21 000 093";
+const SMALL_PDF = Buffer.from(
+  "%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Count 0/Kids[]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n",
+);
+
+test("SMK-14 FE-05 BO-11: a guest sends a driver application, the six papers through the firewall, the scanner and the store", async ({
+  page,
+}) => {
+  const copy = fr.driver.form;
+  await openForm(page, "/fr/livreur");
+  await page.getByLabel(copy.fullName).fill("Candidat Fumée");
+  await page.getByLabel(copy.phone).fill(APPLICANT_PHONE);
+
+  const started = page.waitForResponse(answered("POST", "/v1/driver-application-uploads"));
+  // The real widget: ticking it computes the proof of work of the API's challenge.
+  await page.getByRole("checkbox", { name: fr.contact.form.captcha }).click();
+  expect((await started).status(), "the API accepts the solved captcha").toBe(201);
+
+  const papers = [
+    // An apostrophe in the name: the firewall refuses it, so it must not be sent as it is.
+    { kind: "cin", name: "carte d'identité.png", mimeType: "image/png", buffer: SMALL_PNG },
+    { kind: "licence", name: "permis.pdf", mimeType: "application/pdf", buffer: SMALL_PDF },
+    {
+      kind: "registration",
+      name: "carte-grise.pdf",
+      mimeType: "application/pdf",
+      buffer: SMALL_PDF,
+    },
+    { kind: "insurance", name: "assurance.pdf", mimeType: "application/pdf", buffer: SMALL_PDF },
+    { kind: "vehiclePhoto", name: "vehicule.png", mimeType: "image/png", buffer: SMALL_PNG },
+    { kind: "bankDetails", name: "rib.pdf", mimeType: "application/pdf", buffer: SMALL_PDF },
+  ];
+  for (const { kind, ...file } of papers) {
+    const card = main(page).locator(`[data-document="${kind}"]`);
+    const uploaded = page.waitForResponse(
+      answered("POST", "/v1/driver-application-uploads/documents"),
+    );
+    await card.locator("input:not([capture])").setInputFiles(file);
+    expect((await uploaded).status(), `the API stores ${kind}`).toBe(201);
+    await expect(card).toHaveAttribute("data-state", "stored");
+  }
+
+  const sent = page.waitForResponse(answered("POST", "/v1/driver-applications"));
+  await page.getByRole("button", { name: copy.submit }).click();
+  const response = await sent;
+  expect(response.status(), "the API records the application").toBe(201);
+  const { reference } = (await response.json()) as { reference: string };
+  expect(reference).toMatch(/^CL-\d{4,}$/);
+  await expect(main(page).getByText(reference, { exact: true })).toBeVisible();
 });
 
 // ── SMK-11 ─────────────────────────────────────────────────────────────────────────────────────────────────────────
