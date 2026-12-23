@@ -1275,6 +1275,13 @@
    "prs": [508]
   },
   {
+   "id": "RC12",
+   "group": "borest",
+   "title": "Tests of the back office and the driver app catch text nobody can see; a stalled answer of the back office ends with a message",
+   "state": "done",
+   "prs": [515]
+  },
+  {
    "id": "RC7",
    "group": "borest",
    "title": "Driver app: the position goes on with the screen locked on Android; permission screens",
