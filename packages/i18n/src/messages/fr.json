@@ -1503,7 +1503,7 @@
         "refuse": "Refuser",
         "confirm": {
           "title": "Refuser le nouveau prix ?",
-          "text": "Le colis reste au dépôt à l'ancien prix de <amount></amount>, et GOFAST décide avec vous de la suite.",
+          "text": "Le colis ne part pas en livraison et le prix reste de <amount></amount>. GOFAST décide avec vous de la suite.",
           "back": "Revenir",
           "refuse": "Refuser le prix"
         },
@@ -5608,7 +5608,9 @@
           "none": "Rien à faire pour ce colis sur cet écran.",
           "awaitValidation": "La remise attend la validation par téléphone.",
           "awaitMerchant": "Le poids mesuré change le prix. La livraison attend la réponse du marchand.",
-          "priceRefused": "Le marchand a refusé le nouveau prix : corrigez le poids ou retournez le colis à l'expéditeur."
+          "priceRefused": "Le marchand a refusé le nouveau prix : corrigez le poids ou retournez le colis à l'expéditeur.",
+          "priceRefusedTaken": "Le marchand a refusé le nouveau prix. Recevez d'abord le colis au dépôt, puis corrigez le poids ou retournez le colis à l'expéditeur.",
+          "priceRefusedOther": "Le marchand a refusé le nouveau prix d'un autre colis de la commande. Celui-ci attend la suite."
         },
         "proposed": "Retour proposé",
         "fee": "Frais de retour annoncés : <amount></amount>",
@@ -5703,6 +5705,7 @@
         "notReceivable": "Ce colis ne peut pas être reçu au dépôt.",
         "pickupOpen": "Le livreur n'a pas encore terminé la collecte.",
         "notWeighable": "Ce colis ne peut plus être pesé.",
+        "deliveryRunning": "Le livreur est sur cette livraison : pesez le colis après son retour au dépôt.",
         "notRetryable": "Ce colis ne peut plus faire l'objet d'un nouvel essai.",
         "notReturnable": "Ce colis ne peut plus être renvoyé à l'expéditeur.",
         "attemptsExhausted": "Le nombre d'essais est atteint : seul le retour à l'expéditeur reste possible.",

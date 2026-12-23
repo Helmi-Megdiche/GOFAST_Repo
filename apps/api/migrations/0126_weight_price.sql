@@ -30,10 +30,8 @@ create table core.order_weight_prices (
   total_millimes bigint not null check (total_millimes >= 0),
   lines jsonb not null check (jsonb_typeof(lines) = 'array'),
   null_lines text[] not null,
-  -- the parcels the merchant is asked about: measured heavier than the price in force covers (none when the price was only lowered)
+  -- the parcels the merchant is asked about (none when the price was only lowered)
   parcel_ids uuid[] not null,
-  -- parcel id -> grams: the weights above the declared ones that this price covers
-  weights jsonb not null check (jsonb_typeof(weights) = 'object'),
   asked_at timestamptz not null,
   answered_at timestamptz,
   answered_by uuid references core.accounts (id),
@@ -45,6 +43,21 @@ create table core.order_weight_prices (
 );
 create unique index order_weight_prices_open on core.order_weight_prices (order_id) where status in ('pending', 'refused');
 create index order_weight_prices_order on core.order_weight_prices (order_id, seq);
+
+-- What the measured weight of a parcel adds to its price, and how much of it the merchant accepted. Internal: no login reads it.
+create table core.parcel_weight_prices (
+  parcel_id uuid primary key references core.parcels (id),
+  extra_millimes bigint not null check (extra_millimes >= 0),
+  accepted_millimes bigint not null default 0 check (accepted_millimes >= 0)
+);
+alter table core.parcel_weight_prices enable row level security;
+alter table core.parcel_weight_prices force row level security;
+revoke all on core.parcel_weight_prices from public;
+grant select, insert, update (extra_millimes, accepted_millimes) on core.parcel_weight_prices to fastgo_order_writer;
+create policy order_writer_all on core.parcel_weight_prices to fastgo_order_writer using (true) with check (true);
+-- the freight already collected stops a total from moving down
+grant select (order_id, kind) on gestion.cash_entries to fastgo_order_writer;
+create policy order_writer_select on gestion.cash_entries for select to fastgo_order_writer using (true);
 
 alter table core.order_weight_prices enable row level security;
 alter table core.order_weight_prices force row level security;
@@ -97,85 +110,146 @@ create or replace function core.delivery_ready_parcels(p_order uuid) returns set
      and (p.status = 'taken' or (p.status = 'at_depot' and p.attempts < core.delivery_attempts_max()))
 $$;
 
--- ---- a new price, after a weighing ---------------------------------------------------------------------------------------------------------
--- Called in the transaction of weigh_parcel. Not a way to set any price: staff only, a company order that is not over, the lines of the base
--- with only the weight line changed, and a change only for parcels measured heavier than declared.
-create function core.apply_weight_price(p_order uuid, p_total bigint, p_lines jsonb, p_parcel_ids uuid[], p_weights jsonb, p_at timestamptz) returns void
+-- ---- the prices of the weights -------------------------------------------------------------------------------------------------------------
+-- What the order costs at a set of extras: the base with the weight line raised by their sum, every other line as it was.
+create function core.weight_lines(p_base jsonb, p_extra bigint) returns jsonb
+  language sql immutable set search_path = pg_catalog, pg_temp as $$
+  select case when p_extra = 0 then p_base else
+    (select jsonb_agg(case when l ->> 'kind' = 'weight'
+                           then l || jsonb_build_object('millimes', (l ->> 'millimes')::bigint + p_extra,
+                                                        'unit_millimes', case when (l ->> 'count')::integer = 1 then (l ->> 'millimes')::bigint + p_extra end)
+                           else l end order by i)
+       from jsonb_array_elements(p_base) with ordinality t (l, i)) end
+$$;
+revoke execute on function core.weight_lines(jsonb, bigint) from public;
+
+-- The one place where the price of an order follows its weights. Run after a weighing, and when a parcel stops or starts to be one that can
+-- still leave (the trigger below). Two prices:
+-- * what the merchant accepted, never above the weight of now: lower than the order's total, it applies at once and nobody is asked. Once
+--   the freight is collected the total stays: money taken is given back by a credit note (R803), never by a total that moves under it;
+-- * that, plus the weights nobody accepted yet of the parcels that can still leave: it is asked, and holds the delivery.
+-- A parcel that no longer leaves counts for what was accepted, so a refused weight never comes back through another parcel.
+create function core.refresh_weight_price(p_order uuid, p_at timestamptz) returns void
   language plpgsql security definer set search_path = pg_catalog, core, gestion, pg_temp as $$
 declare
   v_actor uuid := core.app_user_id();
-  v_role text;
   o record;
-  v_last record;
+  w record;
+  v_total bigint;
   v_base_total bigint;
   v_base_lines jsonb;
   v_base_nulls text[];
-  v_at timestamptz;
-  v_action text;
+  v_accepted bigint;
+  v_wanted bigint;
+  v_ids uuid[];
+  v_lines jsonb;
 begin
-  if p_order is null or p_total is null or p_lines is null or p_parcel_ids is null or p_weights is null or p_at is null then
-    raise exception 'every argument is required' using errcode = 'null_value_not_allowed';
-  end if;
-  perform core.assert_order_actor(p_order, 'incident');
-  select x.status, x.owner_company_id, x.total_millimes, x.lines, x.null_lines into o from core.orders x where x.id = p_order for no key update;
-  if o.owner_company_id is null or o.lines is null
-     or o.status in ('delivered', 'partially_delivered', 'returned', 'lost', 'canceled') then
-    raise exception 'no price to change on this order' using errcode = 'insufficient_privilege';
-  end if;
-  select w.base_total_millimes, w.base_lines, w.base_null_lines into v_last
-    from core.order_weight_prices w where w.order_id = p_order order by w.seq desc limit 1;
+  select x.total_millimes, x.lines, x.null_lines into o from core.orders x where x.id = p_order for no key update;
+  v_total := o.total_millimes;
+  select x.base_total_millimes, x.base_lines, x.base_null_lines into w from core.order_weight_prices x where x.order_id = p_order order by x.seq desc limit 1;
   if found then
-    v_base_total := v_last.base_total_millimes; v_base_lines := v_last.base_lines; v_base_nulls := v_last.base_null_lines;
+    v_base_total := w.base_total_millimes; v_base_lines := w.base_lines; v_base_nulls := w.base_null_lines;
   else
-    v_base_total := o.total_millimes; v_base_lines := o.lines; v_base_nulls := o.null_lines;
-  end if;
-  if jsonb_typeof(p_lines) is distinct from 'array' then
-    raise exception 'price refused' using errcode = 'invalid_parameter_value';
-  end if;
-  if p_total is distinct from core.lines_total(p_lines)
-     or core.null_line_kinds(p_lines) is distinct from v_base_nulls
-     or jsonb_array_length(p_lines) <> jsonb_array_length(v_base_lines)
-     or exists (select 1 from jsonb_array_elements(p_lines) with ordinality n (line, i)
-                  join jsonb_array_elements(v_base_lines) with ordinality b (line, i) using (i)
-                 where n.line is distinct from b.line
-                   and not (b.line ->> 'kind' = 'weight' and n.line ->> 'kind' is not distinct from 'weight'
-                            and coalesce((n.line ->> 'millimes')::bigint >= 0, false)))
-     or exists (select 1 from unnest(p_parcel_ids) i where not exists (
-                  select 1 from core.parcels p where p.id = i and p.order_id = p_order and p.weight_measured_g > p.weight_declared_g)) then
-    raise exception 'price refused' using errcode = 'invalid_parameter_value';
+    v_base_total := v_total; v_base_lines := o.lines; v_base_nulls := o.null_lines;
   end if;
 
-  update core.order_weight_prices set status = 'superseded' where order_id = p_order and status in ('pending', 'refused');
-  -- a rise with no heavier parcel (a per kilogram setting changed since) is not a price to ask
-  if p_total = o.total_millimes or (p_total > o.total_millimes and cardinality(p_parcel_ids) = 0) then return; end if;
-  select a.role into v_role from core.accounts a where a.id = v_actor;
-  v_at := core.history_time(p_order, p_at);
-  if p_total > o.total_millimes then
-    insert into core.order_weight_prices (order_id, status, base_total_millimes, base_lines, base_null_lines, previous_total_millimes,
-                                          total_millimes, lines, null_lines, parcel_ids, weights, asked_at)
-      values (p_order, 'pending', v_base_total, v_base_lines, v_base_nulls, o.total_millimes, p_total, p_lines,
-              core.null_line_kinds(p_lines), p_parcel_ids, p_weights, p_at);
-    v_action := 'weightPriceAsked';
-    -- an offer nobody answered is withdrawn; a mission a driver accepted stays as it is
-    if exists (select 1 from core.missions m where m.order_id = p_order and m.kind = 'delivery' and m.status = 'proposed'
-                                                and m.end_reason is null) then
-      perform core.close_empty_delivery(p_order, v_at, v_actor);
-    end if;
-  else
-    -- a weight corrected after an acceptance: lower at once, nobody is asked
-    update core.orders set total_millimes = p_total, lines = p_lines, null_lines = core.null_line_kinds(p_lines) where id = p_order;
-    insert into core.order_weight_prices (order_id, status, base_total_millimes, base_lines, base_null_lines, previous_total_millimes,
-                                          total_millimes, lines, null_lines, parcel_ids, weights, asked_at)
-      values (p_order, 'lowered', v_base_total, v_base_lines, v_base_nulls, o.total_millimes, p_total, p_lines,
-              core.null_line_kinds(p_lines), p_parcel_ids, p_weights, p_at);
-    v_action := 'weightPriceLowered';
+  if not exists (select 1 from gestion.cash_entries e where e.order_id = p_order and e.kind = 'freight') then
+    update core.parcel_weight_prices x set accepted_millimes = x.extra_millimes
+      from core.parcels p where p.id = x.parcel_id and p.order_id = p_order and x.accepted_millimes > x.extra_millimes
+                            and p.status in ('taken', 'at_depot', 'delivery_failed', 'in_transit');
   end if;
+  select coalesce(sum(x.accepted_millimes), 0),
+         coalesce(sum(case when h.held then greatest(x.extra_millimes, x.accepted_millimes) else x.accepted_millimes end), 0),
+         coalesce(array_agg(x.parcel_id order by x.parcel_id) filter (where h.held and x.extra_millimes > x.accepted_millimes), '{}')
+    into v_accepted, v_wanted, v_ids
+    from core.parcel_weight_prices x join core.parcels p on p.id = x.parcel_id
+   cross join lateral (select p.status in ('taken', 'at_depot', 'delivery_failed', 'in_transit') as held) h
+   where p.order_id = p_order;
+
+  if v_base_total + v_accepted < v_total then
+    v_lines := core.weight_lines(v_base_lines, v_accepted);
+    update core.orders set total_millimes = v_base_total + v_accepted, lines = v_lines, null_lines = core.null_line_kinds(v_lines) where id = p_order;
+    insert into core.order_weight_prices (order_id, status, base_total_millimes, base_lines, base_null_lines, previous_total_millimes,
+                                          total_millimes, lines, null_lines, parcel_ids, asked_at)
+      values (p_order, 'lowered', v_base_total, v_base_lines, v_base_nulls, v_total, v_base_total + v_accepted, v_lines,
+              core.null_line_kinds(v_lines), '{}', p_at);
+    insert into gestion.audit_events (actor_id, actor_role, action, entity, entity_id, details)
+      values (v_actor, (select a.role from core.accounts a where a.id = v_actor), 'weightPriceLowered', 'order', p_order::text,
+              jsonb_build_object('before_millimes', v_total, 'after_millimes', v_base_total + v_accepted));
+    v_total := v_base_total + v_accepted;
+  end if;
+
+  if cardinality(v_ids) = 0 then
+    update core.order_weight_prices set status = 'superseded' where order_id = p_order and status in ('pending', 'refused');
+    return;
+  end if;
+  -- the same question stays as it is, an answer to it included
+  perform 1 from core.order_weight_prices x
+   where x.order_id = p_order and x.status in ('pending', 'refused') and x.total_millimes = v_base_total + v_wanted
+     and x.previous_total_millimes = v_total and x.parcel_ids = v_ids;
+  if found then return; end if;
+  update core.order_weight_prices set status = 'superseded' where order_id = p_order and status in ('pending', 'refused');
+  v_lines := core.weight_lines(v_base_lines, v_wanted);
+  insert into core.order_weight_prices (order_id, status, base_total_millimes, base_lines, base_null_lines, previous_total_millimes,
+                                        total_millimes, lines, null_lines, parcel_ids, asked_at)
+    values (p_order, 'pending', v_base_total, v_base_lines, v_base_nulls, v_total, v_base_total + v_wanted, v_lines,
+            core.null_line_kinds(v_lines), v_ids, p_at);
   insert into gestion.audit_events (actor_id, actor_role, action, entity, entity_id, details)
-    values (v_actor, v_role, v_action, 'order', p_order::text,
-            jsonb_build_object('before_millimes', o.total_millimes, 'after_millimes', p_total));
+    values (v_actor, (select a.role from core.accounts a where a.id = v_actor), 'weightPriceAsked', 'order', p_order::text,
+            jsonb_build_object('before_millimes', v_total, 'after_millimes', v_base_total + v_wanted));
+  -- an offer nobody answered is withdrawn; a mission a driver accepted stays as it is
+  if exists (select 1 from core.missions m where m.order_id = p_order and m.kind = 'delivery' and m.status = 'proposed'
+                                              and m.end_reason is null) then
+    perform core.close_empty_delivery(p_order, core.history_time(p_order, p_at), v_actor);
+  end if;
 end $$;
-revoke execute on function core.apply_weight_price(uuid, bigint, jsonb, uuid[], jsonb, timestamptz) from public;
-grant execute on function core.apply_weight_price(uuid, bigint, jsonb, uuid[], jsonb, timestamptz) to fastgo_app;
+revoke execute on function core.refresh_weight_price(uuid, timestamptz) from public;
+
+-- Called in the transaction of weigh_parcel, with what the measured weight adds to the declared one (the API prices it on the order's grid).
+-- Not a way to set any price: staff only, a company order that is not over, an extra only for a parcel measured heavier than declared, and
+-- nothing is charged before the merchant's answer.
+create function core.price_parcel_weight(p_parcel uuid, p_extra bigint, p_at timestamptz) returns void
+  language plpgsql security definer set search_path = pg_catalog, core, pg_temp as $$
+declare
+  v_order uuid;
+  o record;
+  p record;
+begin
+  if p_parcel is null or p_extra is null or p_at is null then
+    raise exception 'every argument is required' using errcode = 'null_value_not_allowed';
+  end if;
+  select x.order_id into v_order from core.parcels x where x.id = p_parcel;
+  if not found then raise exception 'parcel not found' using errcode = 'no_data_found'; end if;
+  perform core.assert_order_actor(v_order, 'incident');
+  select x.status, x.owner_company_id, x.lines into o from core.orders x where x.id = v_order for no key update;
+  if o.owner_company_id is null or o.status in ('delivered', 'partially_delivered', 'returned', 'lost', 'canceled')
+     -- RV-23: null lines, no weight line or one with no amount: there is no price to raise
+     or not exists (select 1 from jsonb_array_elements(coalesce(o.lines, '[]')) l where l ->> 'kind' = 'weight' and l ->> 'millimes' is not null) then
+    raise exception 'no price to change on this order' using errcode = 'insufficient_privilege';
+  end if;
+  select x.weight_declared_g, x.weight_measured_g into p from core.parcels x where x.id = p_parcel;
+  if p_extra < 0 or (p_extra > 0 and (p.weight_measured_g > p.weight_declared_g) is not true) then
+    raise exception 'price refused' using errcode = 'invalid_parameter_value';
+  end if;
+  insert into core.parcel_weight_prices (parcel_id, extra_millimes) values (p_parcel, p_extra)
+    on conflict (parcel_id) do update set extra_millimes = excluded.extra_millimes;
+  perform core.refresh_weight_price(v_order, p_at);
+end $$;
+revoke execute on function core.price_parcel_weight(uuid, bigint, timestamptz) from public;
+grant execute on function core.price_parcel_weight(uuid, bigint, timestamptz) to fastgo_app;
+
+-- A parcel that goes back or is lost leaves the question; one found again comes back into it. Whoever moves it: staff, the driver, the worker.
+create function core.parcel_weight_price_moved() returns trigger
+  language plpgsql security definer set search_path = pg_catalog, core, pg_temp as $$
+begin
+  if exists (select 1 from core.parcel_weight_prices x where x.parcel_id = new.id and x.extra_millimes > x.accepted_millimes) then
+    perform core.refresh_weight_price(new.order_id, coalesce(nullif(current_setting('app.at', true), '')::timestamptz, now()));
+  end if;
+  return null;
+end $$;
+revoke execute on function core.parcel_weight_price_moved() from public;
+-- for the trigger below only
+grant execute on function core.parcel_weight_price_moved() to fastgo_migrator;
 
 -- ---- the merchant's answer -----------------------------------------------------------------------------------------------------------------
 -- R208: a member of the company of the order, judged from the stored account (RV-19). The same locks as lock_parcel (account, order, then the
@@ -206,7 +280,7 @@ begin
     end if;
     raise exception 'no price waits' using errcode = '55000', hint = 'notWaiting';
   end if;
-  select x.id, x.status, x.total_millimes, x.lines, x.null_lines, x.asked_at into w
+  select x.id, x.status, x.total_millimes, x.lines, x.null_lines, x.asked_at, x.parcel_ids into w
     from core.order_weight_prices x where x.id = v_open for no key update;
   if w.total_millimes <> p_total then raise exception 'the price moved' using errcode = '55000', hint = 'quoteChanged'; end if;
   if p_decision = 'refuse' and w.status = 'refused' then return core.weight_price_of(p_order); end if;
@@ -215,6 +289,8 @@ begin
          answered_at = greatest(p_at, w.asked_at), answered_by = v_actor
    where id = w.id;
   if p_decision = 'accept' then
+    update core.parcel_weight_prices x set accepted_millimes = x.extra_millimes
+     where x.parcel_id = any (w.parcel_ids);
     update core.orders set total_millimes = w.total_millimes, lines = w.lines, null_lines = w.null_lines where id = p_order;
   end if;
   insert into gestion.audit_events (actor_id, actor_role, action, entity, entity_id, details)
@@ -280,8 +356,9 @@ create or replace function core.parcel_facts(p_ids uuid[], p_answer_hours intege
       exists (select 1 from core.loss_declarations d where d.parcel_id = p.id and d.validated_by is null),
       f.occurred_at, case when p.status in ('delivery_failed', 'at_depot') then c.start_at end,
       o.status, p_answer_hours, p_keep_hours,
-      -- R208 (RA9): the open price of the order
-      (select w.status from core.order_weight_prices w where w.id = core.weight_price_open(p.order_id))) n
+      -- R208 (RA9): the open price of the order; refused, staff decide about the parcels it was asked for, the others wait
+      (select case when w.status = 'refused' and p.id = any (w.parcel_ids) then 'refused' else 'pending' end
+         from core.order_weight_prices w where w.id = core.weight_price_open(p.order_id))) n
    where p.id = any (p_ids)
 $$;
 
@@ -374,3 +451,9 @@ $$;
 
 select set_config('role', 'none', true);
 revoke create on schema core from fastgo_order_writer;
+
+create trigger parcel_weight_price_moved after update of status on core.parcels
+  for each row when (old.status is distinct from new.status) execute function core.parcel_weight_price_moved();
+set local role fastgo_order_writer;
+revoke execute on function core.parcel_weight_price_moved() from fastgo_migrator;
+reset role;

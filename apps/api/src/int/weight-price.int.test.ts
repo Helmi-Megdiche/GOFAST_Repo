@@ -302,14 +302,19 @@ describe("R208 RA9 the hold", () => {
     expect(await activeDelivery(held.order)).toEqual([]);
   });
 
-  it("R208 RA9: a mission a driver accepted with a parcel on the road is not touched", async () => {
+  it("R208 RA9: no weighing while a driver is on the delivery: the parcel is with them and their cash follows the total", async () => {
     const { d, order, parcels, mission } = await merchantOrder(2);
     expect((await env.accept(d, mission)).statusCode).toBe(200);
     await env.q("update core.parcels set status = 'delivery_failed', attempts = 1 where id = $1", [
       parcels[0],
     ]);
-    ok(await weigh(parcels[0]!, 5000, "delivery_failed"));
+    expect(reasons(await weigh(parcels[0]!, 5000, "delivery_failed"))).toEqual([
+      409,
+      "from",
+      "deliveryRunning",
+    ]);
     expect(await activeDelivery(order)).toEqual([{ id: mission, status: "accepted" }]);
+    expect(await priceRows(order)).toEqual([]);
   });
 
   it("R208 RA9: inside the tolerance, or above it at the same price, holds nothing", async () => {
@@ -479,6 +484,82 @@ describe("R208 RA9 the answer", () => {
     });
   });
 
+  for (const refusal of [true, false])
+    it(`R208 RA9: a correction down never brings in the weight of another parcel (${refusal ? "refused" : "unanswered"})`, async () => {
+      for (const second of [4000, 5000]) {
+        const { order, parcels, merchant } = await merchantOrder(2);
+        ok(await weigh(parcels[0]!, 5000));
+        ok(await answer(merchant, order, "accept", HEAVY));
+        ok(await weigh(parcels[1]!, second));
+        const extra = second === 4000 ? 2000 : 3000;
+        if (refusal) ok(await answer(merchant, order, "refuse", HEAVY + extra));
+        ok(await weigh(parcels[0]!, 900));
+        expect(await orderRow(order)).toMatchObject({ total: OLD, lines: lines(0) });
+        expect((await read(merchant, order)).weight_price).toMatchObject({
+          status: "pending",
+          previous_total_millimes: OLD,
+          total_millimes: OLD + extra,
+        });
+        expect(await queued(order)).toBe(false);
+      }
+    });
+
+  it("R208 RA9: a correction down holds when the other parcel is refused and goes back: the draft bills the light weight", async () => {
+    const { order, parcels, merchant } = await merchantOrder(2);
+    ok(await weigh(parcels[0]!, 5000));
+    ok(await answer(merchant, order, "accept", HEAVY));
+    ok(await weigh(parcels[1]!, 7000));
+    ok(await weigh(parcels[0]!, 900));
+    ok(await answer(merchant, order, "refuse", 12000));
+    await env.q("update core.parcels set status = 'returning' where id = $1", [parcels[1]]);
+    expect(await queued(order)).toBe(true);
+    expect((await orderRow(order)).total).toBe(OLD);
+  });
+
+  for (const [refusal, to] of [
+    [true, "returning"],
+    [false, "lost"],
+  ] as const)
+    it(`R208 RA9: two heavy parcels, one ${to}: the other is asked at its own price`, async () => {
+      const { order, parcels, merchant } = await merchantOrder(2);
+      ok(await weigh(parcels[0]!, 5000));
+      ok(await weigh(parcels[1]!, 4000));
+      if (refusal) ok(await answer(merchant, order, "refuse", 12000));
+      await env.q("update core.parcels set status = $2 where id = $1", [parcels[0], to]);
+      expect((await read(merchant, order)).weight_price).toMatchObject({
+        status: "pending",
+        total_millimes: 9000,
+      });
+      expect(await queued(order)).toBe(false);
+      ok(await answer(merchant, order, "accept", 9000));
+      expect((await orderRow(order)).total).toBe(9000);
+      expect(await queued(order)).toBe(true);
+      if (to === "lost") {
+        // found again: its weight was never accepted
+        await env.q("update core.parcels set status = 'at_depot' where id = $1", [parcels[0]]);
+        expect((await read(merchant, order)).weight_price).toMatchObject({
+          status: "pending",
+          previous_total_millimes: 9000,
+          total_millimes: 12000,
+        });
+      }
+    });
+
+  it("R208 RA9: a light parcel leaving does not ask a refused price again", async () => {
+    const { order, parcels, merchant } = await merchantOrder(2);
+    ok(await weigh(parcels[0]!, 5000));
+    ok(await answer(merchant, order, "refuse", HEAVY));
+    const step = async (p: string) =>
+      ok(await send("GET", await env.staff("agent"), `/v1/parcels/${p}`)).json().next_action;
+    await env.q("update core.parcels set status = 'at_depot' where order_id = $1", [order]);
+    // staff decide about the heavy one; the other only waits
+    expect(await step(parcels[0]!)).toBe("decideReturn");
+    expect(await step(parcels[1]!)).toBe("awaitMerchant");
+    await env.q("update core.parcels set status = 'returning' where id = $1", [parcels[1]]);
+    expect((await read(merchant, order)).weight_price.status).toBe("refused");
+    expect(await priceRows(order)).toHaveLength(1);
+  });
+
   it("R208 RA9: corrected down after an acceptance, then up again: asked again", async () => {
     const { order, parcels, merchant } = await merchantOrder();
     ok(await weigh(parcels[0]!, 6000));
@@ -526,27 +607,16 @@ describe("R208 RA9 the answer", () => {
       sql`insert into core.order_weight_prices (order_id) values (${order}::uuid)`,
     ])
       await fails(as(merchant.id, "merchant", text), "42501");
-    const apply = (l: unknown, total: number, ids: string) =>
-      sql`select core.apply_weight_price(${order}::uuid, ${total}::bigint, ${JSON.stringify(l)}::jsonb, ${ids}::uuid[], '{}'::jsonb, now())`;
-    await fails(
-      as(merchant.id, "merchant", apply(lines(0), OLD, "{}")),
-      "P0002", // no order for this mode
-    );
+    const price = (parcel: string, extra: number) =>
+      sql`select core.price_parcel_weight(${parcel}::uuid, ${extra}::bigint, now())`;
+    await fails(as(merchant.id, "merchant", price(parcels[0]!, 0)), "P0002"); // no order for this mode
     const agent = await env.staff("agent");
-    const cheap = lines(3000);
-    cheap[0] = line("base", 1);
-    await fails(as(agent.id, "agent", apply(cheap, 3001, `{${parcels[0]}}`)), "22023");
-    await fails(as(agent.id, "agent", apply(lines(3000), 1, `{${parcels[0]}}`)), "22023");
-    // a rise that names no heavier parcel asks nothing and changes nothing
-    const other = await merchantOrder();
-    await as(
-      agent.id,
-      "agent",
-      sql`select core.apply_weight_price(${other.order}::uuid, ${HEAVY}::bigint, ${JSON.stringify(lines(3000))}::jsonb, '{}'::uuid[], '{}'::jsonb, now())`,
-    );
-    expect(await priceRows(other.order)).toEqual([]);
-    expect((await orderRow(other.order)).total).toBe(OLD);
+    // an extra for a parcel nobody found heavier, and one below zero
+    await fails(as(agent.id, "agent", price(stranger.parcels[0]!, 3000)), "22023");
+    await fails(as(agent.id, "agent", price(parcels[0]!, -1)), "22023");
+    await fails(as(merchant.id, "merchant", sql`select * from core.parcel_weight_prices`), "42501");
     expect((await orderRow(order)).total).toBe(OLD);
+    expect((await orderRow(stranger.order)).total).toBe(OLD);
     await fails(
       as(
         gone.id,
@@ -628,6 +698,11 @@ describe("R208 RA9 the invoice", () => {
     ok(await env.event(d, m.mission, { type: "pickedUp", parcels: [barcode] }));
     ok(await weigh(m.parcels[0]!, 5000));
     ok(await answer(merchant, m.order, "accept", HEAVY));
+    // the freight is collected: a total never moves down under the money taken (a credit note gives it back)
+    ok(await weigh(m.parcels[0]!, 900));
+    expect((await orderRow(m.order)).total).toBe(HEAVY);
+    ok(await weigh(m.parcels[0]!, 5000));
+    expect((await orderRow(m.order)).total).toBe(HEAVY);
     expect((await assign(m.order, d.id, "phone")).statusCode).toBe(201);
     const [del] = await activeDelivery(m.order);
     env.clock.now += 30 * 60_000;

@@ -1,110 +1,87 @@
 import { sql } from "drizzle-orm";
-import { MAX_PARCEL_WEIGHT_G, priceWithWeightLine, weightsToPrice } from "@fastgo/domain";
-import type { ParcelStatus } from "@fastgo/domain";
+import { MAX_PARCEL_WEIGHT_G, effectiveWeightG } from "@fastgo/domain";
 import type { Tx } from "../db/index.ts";
 import { ApiError } from "../http/errors.ts";
-import type { EditPricing, Priced } from "../pricing/pricing.service.ts";
+import type { EditPricing, PriceSpec, Priced } from "../pricing/pricing.service.ts";
+
+/** R208 (RA9): the delivery is under way: the parcel is with the driver, not on a scale, and the cash of the round follows the total. */
+export async function deliveryRunning(tx: Tx, orderId: string): Promise<boolean> {
+  return (
+    (
+      await tx.execute(
+        sql`select 1 from core.missions m join core.orders o on o.id = m.order_id
+             where m.order_id = ${orderId}::uuid and o.owner_company_id is not null and m.kind = 'delivery'
+               and m.status in ('accepted', 'arrived') and m.end_reason is null`,
+      )
+    ).rows.length > 0
+  );
+}
 
 /**
- * R208 (RA9): prices a merchant's order again after a weighing, in the transaction of `core.weigh_parcel` (the order is locked).
- * `core.apply_weight_price` stores what it means: a higher total waits for the merchant, a lower one applies. Only the weight line moves,
- * priced on the order's own grid (R206). A private customer, an order with no stored price and a weight line with no amount change nothing.
+ * R208 (RA9): what the measured weight of a merchant's parcel adds to its price, in the transaction of `core.weigh_parcel` (the order is
+ * locked). Priced on the order's own grid (R206) as the difference between the measured and the declared weight, so nothing else of the price
+ * moves. `core.price_parcel_weight` keeps it and asks the merchant, or lowers the order. A private customer, an order with no stored price
+ * and a weight line with no amount change nothing.
  */
 export async function repriceForWeight(
   tx: Tx,
   pricing: EditPricing,
-  orderId: string,
+  parcelId: string,
   at: Date,
 ): Promise<void> {
-  const o = (
+  const p = (
     await tx.execute(
-      sql`select o.owner_company_id, o.total_millimes, o.lines, o.service,
-                 coalesce(o.departure_zone_id, pa.zone_id) as departure_zone_id, coalesce(o.arrival_zone_id, ra.zone_id) as arrival_zone_id,
-                 w.base_total_millimes, w.base_lines, c.weights as covered
-            from core.orders o
+      sql`select o.owner_company_id, o.lines, o.service, p.size, p.weight_declared_g, p.weight_measured_g,
+                 coalesce(o.departure_zone_id, pa.zone_id) as departure_zone_id, coalesce(o.arrival_zone_id, ra.zone_id) as arrival_zone_id
+            from core.parcels p
+            join core.orders o on o.id = p.order_id
             left join core.addresses pa on pa.id = o.pickup_address_id
             left join core.recipients r on r.id = o.recipient_id
             left join core.addresses ra on ra.id = r.address_id
-            left join lateral (select x.base_total_millimes, x.base_lines from core.order_weight_prices x
-                                where x.order_id = o.id order by x.seq desc limit 1) w on true
-            left join lateral (select x.weights from core.order_weight_prices x
-                                where x.order_id = o.id and x.status in ('accepted', 'lowered') order by x.seq desc limit 1) c on true
-           where o.id = ${orderId}::uuid`,
+           where p.id = ${parcelId}::uuid`,
     )
   ).rows[0] as {
     owner_company_id: string | null;
-    total_millimes: string;
     lines: Priced["lines"] | null;
-    service: Parameters<EditPricing["priceAt"]>[0]["service"];
-    departure_zone_id: string | null;
-    arrival_zone_id: string | null;
-    base_total_millimes: string | null;
-    base_lines: Priced["lines"] | null;
-    covered: Record<string, number> | null;
-  };
-  if (!o.owner_company_id || !o.lines || !o.arrival_zone_id) return;
-  const parcels = (
-    await tx.execute(
-      sql`select id, status, size, weight_declared_g, weight_measured_g from core.parcels where order_id = ${orderId}::uuid
-           order by position nulls last, id`,
-    )
-  ).rows as {
-    id: string;
-    status: ParcelStatus;
-    size: Parameters<EditPricing["priceAt"]>[0]["parcelType"];
+    service: PriceSpec["service"];
+    size: PriceSpec["parcelType"];
     weight_declared_g: number | null;
     weight_measured_g: number | null;
-  }[];
-  if (parcels.some((p) => p.weight_declared_g == null)) return;
-  const { weightsG, askedIds } = weightsToPrice(
-    parcels.map((p) => ({
-      id: p.id,
-      status: p.status,
-      declaredG: p.weight_declared_g!,
-      measuredG: p.weight_measured_g,
-      coveredG: o.covered?.[p.id] ?? null,
-    })),
-  );
-  const heavy = parcels.flatMap((p, i) =>
-    weightsG[i]! > p.weight_declared_g! ? [[p.id, weightsG[i]!] as const] : [],
-  );
-  // never reweighed above the tolerance: the order has the price it was made with
-  if (!o.base_lines && heavy.length === 0) return;
-  const base = o.base_lines
-    ? { totalMillimes: Number(o.base_total_millimes), lines: o.base_lines }
-    : { totalMillimes: Number(o.total_millimes), lines: o.lines };
-  let price: typeof base | null = base;
-  if (heavy.length > 0) {
-    let priced: Priced;
+    departure_zone_id: string | null;
+    arrival_zone_id: string | null;
+  };
+  if (!p.owner_company_id || p.weight_declared_g == null || !p.arrival_zone_id) return;
+  if (p.lines?.find((l) => l.kind === "weight")?.millimes == null) return;
+  const { arrival_zone_id: arrivalZoneId, weight_declared_g: declared } = p;
+  const effective = effectiveWeightG(declared, p.weight_measured_g);
+  let extra = 0;
+  if (effective > declared) {
+    // The weight line depends on the weight alone: the options and the surcharge are not read here.
+    const lineAt = async (weight: number) =>
+      (
+        await pricing.priceAt({
+          service: p.service,
+          parcelType: p.size,
+          parcels: [{ weight_g: Math.min(weight, MAX_PARCEL_WEIGHT_G) }],
+          fragile: false,
+          packaging: false,
+          departureZoneId: p.departure_zone_id ?? arrivalZoneId,
+          arrivalZoneId,
+          heldSurchargeMillimes: 0,
+        })
+      ).lines.find((l) => l.kind === "weight")?.millimes;
     try {
-      // the weight line depends on the weights alone: the options and the surcharge of the order stay in the base lines
-      priced = await pricing.priceAt({
-        service: o.service,
-        parcelType: parcels[0]!.size,
-        parcels: weightsG.map((g) => ({ weight_g: Math.min(g, MAX_PARCEL_WEIGHT_G) })),
-        fragile: false,
-        packaging: false,
-        departureZoneId: o.departure_zone_id ?? o.arrival_zone_id,
-        arrivalZoneId: o.arrival_zone_id,
-        heldSurchargeMillimes: 0,
-      });
+      const heavy = await lineAt(effective);
+      const light = await lineAt(declared);
+      if (heavy == null || light == null) return;
+      extra = heavy - light;
     } catch (error) {
       // the grid no longer prices this service: there is no price, the weight is stored all the same
       if (error instanceof ApiError && error.code === "RULE_REFUSED") return;
       throw error;
     }
-    price = priceWithWeightLine(
-      base,
-      priced.lines.find((l) => l.kind === "weight"),
-    );
   }
-  if (!price) return;
-  const ids = sql.join(
-    askedIds.map((id) => sql`${id}::uuid`),
-    sql`, `,
-  );
   await tx.execute(
-    sql`select core.apply_weight_price(${orderId}::uuid, ${price.totalMillimes}::bigint, ${JSON.stringify(price.lines)}::jsonb,
-          array[${ids}]::uuid[], ${JSON.stringify(Object.fromEntries(heavy))}::jsonb, ${at.toISOString()}::timestamptz)`,
+    sql`select core.price_parcel_weight(${parcelId}::uuid, ${extra}::bigint, ${at.toISOString()}::timestamptz)`,
   );
 }

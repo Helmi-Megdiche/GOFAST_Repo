@@ -15,6 +15,7 @@ import { getSession } from "@/lib/data/session";
 
 type Outcome = { kind: "accept" | "refuse" | "changed" };
 
+const HELD: readonly string[] = ["taken", "at_depot", "delivery_failed", "in_transit"];
 const TONES = { accept: "success", refuse: "info", changed: "warning" } as const;
 
 /**
@@ -145,7 +146,10 @@ function PriceCard({
   const d = useTranslations("orders.detail");
   const locale = useLocale() as Locale;
   const kg = (grams: number) => <Ltr>{d("weightKg", { kg: formatKg(grams, locale) })}</Ltr>;
-  const heavy = order.parcels.filter((parcel) => parcel.weightOverTolerance);
+  // the parcels that can still leave: one that went back or was lost is not in this price
+  const heavy = order.parcels.filter(
+    (parcel) => parcel.weightOverTolerance && HELD.includes(parcel.status),
+  );
   const refused = price.status === "refused";
   const { answeredAt } = price;
 

@@ -1,11 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   effectiveWeightG,
-  priceWithWeightLine,
   exceedsWeightTolerance,
   formatKg,
   weightToleranceG,
-  weightsToPrice,
   WEIGHABLE_PARCEL_STATES,
 } from "./weight";
 
@@ -48,64 +46,10 @@ describe("WEIGHABLE_PARCEL_STATES (BO-08, R208)", () => {
 });
 
 describe("R208 RA9 reweighed price", () => {
-  const lines = [
-    { kind: "base", millimes: 7000 },
-    { kind: "weight", millimes: 1000 },
-    { kind: "vat", millimes: null },
-  ];
-  const base = { totalMillimes: 8000, lines };
-
   it("R208 RA9: takes the measured weight only above the tolerance", () => {
     expect(effectiveWeightG(3000, null)).toBe(3000);
     expect(effectiveWeightG(3000, 3500)).toBe(3000);
     expect(effectiveWeightG(3000, 3501)).toBe(3501);
     expect(effectiveWeightG(3000, 1000)).toBe(3000);
-  });
-
-  it("R208 RA9: replaces the weight line only and moves the total by its difference", () => {
-    expect(priceWithWeightLine(base, { kind: "weight", millimes: 4000 })).toEqual({
-      totalMillimes: 11000,
-      lines: [lines[0], { kind: "weight", millimes: 4000 }, lines[2]],
-    });
-  });
-
-  it("R208 RA9: a heavier parcel never costs less than the base", () => {
-    const heavier = { totalMillimes: 9000, lines: [lines[0]!, { kind: "weight", millimes: 2000 }] };
-    expect(priceWithWeightLine(heavier, { kind: "weight", millimes: 1000 })).toEqual(heavier);
-  });
-
-  it("R208 RA9: a weight line with no amount, or none at all, gives no price", () => {
-    expect(priceWithWeightLine(base, { kind: "weight", millimes: null })).toBeNull();
-    expect(priceWithWeightLine(base, undefined)).toBeNull();
-    const unpriced = {
-      totalMillimes: 7000,
-      lines: [lines[0]!, { kind: "weight", millimes: null }],
-    };
-    expect(priceWithWeightLine(unpriced, { kind: "weight", millimes: 1000 })).toBeNull();
-    expect(priceWithWeightLine({ totalMillimes: 7000, lines: [lines[0]!] }, lines[1])).toBeNull();
-  });
-
-  it("R208 RA9: a parcel that no longer leaves keeps the weight the price covers; a covered weight is not asked again", () => {
-    const p = {
-      id: "a",
-      status: "at_depot",
-      declaredG: 1000,
-      measuredG: 5000,
-      coveredG: null,
-    } as const;
-    expect(weightsToPrice([p])).toEqual({ weightsG: [5000], askedIds: ["a"] });
-    expect(weightsToPrice([{ ...p, coveredG: 5000 }])).toEqual({ weightsG: [5000], askedIds: [] });
-    expect(weightsToPrice([{ ...p, coveredG: 4000 }])).toEqual({
-      weightsG: [5000],
-      askedIds: ["a"],
-    });
-    expect(weightsToPrice([{ ...p, measuredG: 1400, coveredG: 4000 }])).toEqual({
-      weightsG: [1000],
-      askedIds: [],
-    });
-    for (const status of ["returning", "returned", "lost", "handed_over", "canceled"] as const) {
-      expect(weightsToPrice([{ ...p, status }])).toEqual({ weightsG: [1000], askedIds: [] });
-      expect(weightsToPrice([{ ...p, status, coveredG: 4000 }]).weightsG).toEqual([4000]);
-    }
   });
 });

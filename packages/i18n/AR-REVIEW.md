@@ -2451,6 +2451,8 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.parcels.action.explain.none` | لا يوجد ما يجب فعله لهذا الطرد في هذه الشاشة. | Rien à faire pour ce colis sur cet écran. | [ ] |
 | `backoffice.parcels.action.explain.orderOver` | انتهت الطلبية بالفعل: قرروا إرجاع الطرد إلى المرسل. | La commande est déjà terminée : décidez du retour à l'expéditeur. | [ ] |
 | `backoffice.parcels.action.explain.priceRefused` | رفض التاجر السعر الجديد: صححوا الوزن أو أرجعوا الطرد إلى المرسل. | Le marchand a refusé le nouveau prix : corrigez le poids ou retournez le colis à l'expéditeur. | [ ] |
+| `backoffice.parcels.action.explain.priceRefusedOther` | رفض التاجر السعر الجديد لطرد آخر من الطلب. هذا الطرد في انتظار الخطوة التالية. | Le marchand a refusé le nouveau prix d'un autre colis de la commande. Celui-ci attend la suite. | [ ] |
+| `backoffice.parcels.action.explain.priceRefusedTaken` | رفض التاجر السعر الجديد. استلموا الطرد في المستودع أولا، ثم صححوا الوزن أو أرجعوا الطرد إلى المرسل. | Le marchand a refusé le nouveau prix. Recevez d'abord le colis au dépôt, puis corrigez le poids ou retournez le colis à l'expéditeur. | [ ] |
 | `backoffice.parcels.action.explain.receive` | عند وصول الطرد إلى المستودع، سجلوا استلامه. | Quand le colis arrive au dépôt, enregistrez sa réception. | [ ] |
 | `backoffice.parcels.action.explain.validateLoss` | تم التصريح بضياع. يجب على مسؤول العمليات المصادقة عليه. | Une perte est déclarée. Le responsable des opérations doit la valider. | [ ] |
 | `backoffice.parcels.action.fee` | رسوم الإرجاع المعلنة: <amount></amount> | Frais de retour annoncés : <amount></amount> | [ ] |
@@ -2577,6 +2579,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.parcels.outcome.alreadyDeclared` | صرح شخص آخر بهذا الضياع. | Une autre personne a déjà déclaré cette perte. | [ ] |
 | `backoffice.parcels.outcome.alreadyValidated` | تمت المصادقة على هذا الضياع من قبل. | Cette perte est déjà validée. | [ ] |
 | `backoffice.parcels.outcome.attemptsExhausted` | استُنفد عدد المحاولات: لم يبق إلا الإرجاع إلى المرسل. | Le nombre d'essais est atteint : seul le retour à l'expéditeur reste possible. | [ ] |
+| `backoffice.parcels.outcome.deliveryRunning` | السائق في طريقه لهذا التسليم: زنوا الطرد بعد عودته إلى المستودع. | Le livreur est sur cette livraison : pesez le colis après son retour au dépôt. | [ ] |
 | `backoffice.parcels.outcome.forbidden` | ليست لديكم صلاحية القيام بهذا الإجراء. | Vous n'avez pas le droit d'effectuer cette action. | [ ] |
 | `backoffice.parcels.outcome.found` | تم العثور على الطرد. هو الآن في المستودع. | Colis retrouvé. Il est au dépôt. | [ ] |
 | `backoffice.parcels.outcome.handedBack` | سُجل تسليم الطرد إلى المرسل. | Remise à l'expéditeur enregistrée. | [ ] |
@@ -5377,7 +5380,7 @@ native-speaker review before release (CLAUDE.md).
 | `orders.detail.weightPrice.acceptedOn` | تم قبول السعر الجديد في <date></date> | Nouveau prix accepté le <date></date> | [ ] |
 | `orders.detail.weightPrice.confirm.back` | رجوع | Revenir | [ ] |
 | `orders.detail.weightPrice.confirm.refuse` | رفض السعر | Refuser le prix | [ ] |
-| `orders.detail.weightPrice.confirm.text` | يبقى الطرد في المستودع بالسعر السابق <amount></amount>، وتقرر GOFAST معك ما سيحدث. | Le colis reste au dépôt à l'ancien prix de <amount></amount>, et GOFAST décide avec vous de la suite. | [ ] |
+| `orders.detail.weightPrice.confirm.text` | لا يخرج الطرد للتسليم ويبقى السعر <amount></amount>. تقرر GOFAST معك الخطوة التالية. | Le colis ne part pas en livraison et le prix reste de <amount></amount>. GOFAST décide avec vous de la suite. | [ ] |
 | `orders.detail.weightPrice.confirm.title` | هل تريد رفض السعر الجديد؟ | Refuser le nouveau prix ? | [ ] |
 | `orders.detail.weightPrice.difference` | الفرق | Différence | [ ] |
 | `orders.detail.weightPrice.failed` | تعذّر إرسال ردك. أعد المحاولة. | Votre réponse n'a pas pu être envoyée. Réessayez. | [ ] |

@@ -1503,7 +1503,7 @@
         "refuse": "Refuse",
         "confirm": {
           "title": "Refuse the new price?",
-          "text": "The parcel stays at the depot at the old price of <amount></amount>, and GOFAST decides with you what happens next.",
+          "text": "The parcel does not leave for delivery and the price stays at <amount></amount>. GOFAST decides the next step with you.",
           "back": "Go back",
           "refuse": "Refuse the price"
         },
@@ -5608,7 +5608,9 @@
           "none": "Nothing to do for this parcel on this screen.",
           "awaitValidation": "The delivery is waiting for the validation by phone.",
           "awaitMerchant": "The measured weight changes the price. The delivery waits for the merchant's answer.",
-          "priceRefused": "The merchant refused the new price: correct the weight or return the parcel to the sender."
+          "priceRefused": "The merchant refused the new price: correct the weight or return the parcel to the sender.",
+          "priceRefusedTaken": "The merchant refused the new price. Receive the parcel at the depot first, then correct the weight or send the parcel back.",
+          "priceRefusedOther": "The merchant refused the new price of another parcel of the order. This one is waiting for what comes next."
         },
         "proposed": "Return proposed",
         "fee": "Announced return fee: <amount></amount>",
@@ -5703,6 +5705,7 @@
         "notReceivable": "This parcel cannot be received at the depot.",
         "pickupOpen": "The driver has not finished the pickup yet.",
         "notWeighable": "This parcel can no longer be weighed.",
+        "deliveryRunning": "The driver is on this delivery: weigh the parcel once it is back at the depot.",
         "notRetryable": "This parcel can no longer be tried again.",
         "notReturnable": "This parcel can no longer be returned to the sender.",
         "attemptsExhausted": "No attempt is left: only the return to the sender remains.",

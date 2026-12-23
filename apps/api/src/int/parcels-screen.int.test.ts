@@ -741,8 +741,8 @@ describe("BO-08 BO-09 DR09 the tabs and the search (GET /v1/parcels)", () => {
     // R208 (RA9): with an open price, the parcels GOFAST holds are also in `price_answer`
     await env.q(
       `insert into core.order_weight_prices (order_id, status, base_total_millimes, base_lines, base_null_lines, previous_total_millimes,
-         total_millimes, lines, null_lines, parcel_ids, weights, asked_at)
-       select p.order_id, 'pending', 0, '[]', '{}', 0, 0, '[]', '{}', array[p.id], '{}', now() from core.parcels p where p.id = $1`,
+         total_millimes, lines, null_lines, parcel_ids, asked_at)
+       select p.order_id, 'pending', 0, '[]', '{}', 0, 0, '[]', '{}', array[p.id], now() from core.parcels p where p.id = $1`,
       [parcels[0]],
     );
     for (const [status, tabs] of Object.entries(TABS)) {

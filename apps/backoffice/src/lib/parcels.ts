@@ -153,15 +153,28 @@ export const nextLabel = (row: Step): ParcelStep | null =>
     : (row.next_action ?? null);
 export type ParcelStep = NonNullable<ParcelRow["next_action"]> | "firstDelivery";
 
+export type PriceRefusal = "priceRefused" | "priceRefusedTaken" | "priceRefusedOther";
+/**
+ * R208: what a refused price means for this parcel. The API names it `decideReturn` only for the parcels the price was asked for; the others of
+ * the order wait. Null once no try is left: the return is proposed whatever the price.
+ */
+export function priceRefusal(
+  parcel: Step & { status: ParcelStatus } & Partial<Pick<ParcelDetail, "weight_price">>,
+): PriceRefusal | null {
+  if (parcel.weight_price?.status !== "refused" || returnProposed(parcel.attempts)) return null;
+  if (parcel.next_action === "awaitMerchant") return "priceRefusedOther";
+  if (parcel.next_action !== "decideReturn") return null;
+  return parcel.status === "taken" ? "priceRefusedTaken" : "priceRefused";
+}
+
 /** The sentence of the next step (`backoffice.parcels.action.explain`). H4: a parcel found after its order ended had no last failed try. */
 export function explainKey(
   parcel: Step & { status: ParcelStatus } & Partial<
       Pick<ParcelDetail, "agent_validation" | "delivery_mission" | "weight_price">
     >,
-): ParcelStep | "receive" | "found" | "orderOver" | "priceRefused" | "awaitValidation" | "none" {
-  // R208: the merchant refused the price of the measured weight, so staff decide, whatever the tries.
-  if (parcel.next_action === "decideReturn" && parcel.weight_price?.status === "refused")
-    return "priceRefused";
+): ParcelStep | "receive" | "found" | "orderOver" | PriceRefusal | "awaitValidation" | "none" {
+  const refusal = priceRefusal(parcel);
+  if (refusal) return refusal;
   if (parcel.next_action === "decideReturn" && !returnProposed(parcel.attempts)) return "orderOver";
   const step = nextLabel(parcel);
   if (step) return step;
@@ -258,6 +271,7 @@ const REFUSALS = [
   "notReceivable",
   "pickupOpen",
   "notWeighable",
+  "deliveryRunning",
   "notReturning",
   "notLost",
   "notLostable",

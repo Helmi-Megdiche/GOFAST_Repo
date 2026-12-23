@@ -31,6 +31,7 @@ import {
   weighParcel,
   type ActionAnswer,
   type ParcelActions,
+  priceRefusal,
   type ParcelDetail,
   type ReturnFault,
 } from "@/lib/parcels";
@@ -80,7 +81,7 @@ export function NextActionCard({
         <h2 id="parcel-next" className="text-h4">
           {t("action.title")}
         </h2>
-        {next === "decideReturn" && parcel.weight_price?.status !== "refused" ? (
+        {next === "decideReturn" && priceRefusal(parcel) === null ? (
           <Badge tone="danger">{t("action.proposed")}</Badge>
         ) : next ? (
           <Badge tone={NEXT_TONES[next]}>{t(`next.${nextLabel(parcel)!}`)}</Badge>
@@ -346,7 +347,9 @@ export function WeightCard({
       (!parcel.weight_price || parcel.weight_price.status === "accepted") ? (
         <Alert tone="warning">{t(parcel.weight_price ? "gapAccepted" : "gap")}</Alert>
       ) : null}
-      {parcel.weight_price ? <WeightPriceState price={parcel.weight_price} /> : null}
+      {parcel.weight_price ? (
+        <WeightPriceState price={parcel.weight_price} refusal={priceRefusal(parcel)} />
+      ) : null}
       {editable ? (
         <form onSubmit={submit} noValidate className="flex flex-col gap-2">
           <Field

@@ -487,5 +487,11 @@ describe("R208 RA9: the price a merchant has to accept", () => {
     expect(explainKey({ ...step, weight_price: price })).toBe("priceRefused");
     expect(explainKey({ ...step, weight_price: null })).toBe("orderOver");
     expect(explainKey({ ...step, next_action: "awaitMerchant" })).toBe("awaitMerchant");
+    // another parcel was refused: this one waits; one not received yet goes to the depot first; no try left: the return is proposed
+    expect(explainKey({ ...step, next_action: "awaitMerchant", weight_price: price })).toBe(
+      "priceRefusedOther",
+    );
+    expect(explainKey({ ...step, status: "taken", weight_price: price })).toBe("priceRefusedTaken");
+    expect(explainKey({ ...step, attempts: 2, weight_price: price })).toBe("decideReturn");
   });
 });

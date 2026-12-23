@@ -702,7 +702,7 @@ test("R208 RA9: refusing asks first, then the delivery is on hold and accepting 
   await page.goto(`/fr/pro/commandes/${codeOf(1)}`);
   await price(page).getByRole("button", { name: "Refuser" }).click();
   const dialog = page.getByRole("dialog");
-  await expect(dialog).toContainText(/ancien prix de 9,500\sTND/);
+  await expect(dialog).toContainText(/prix reste de 9,500\sTND/);
   await dialog.getByRole("button", { name: "Revenir" }).click();
   await expect(dialog).toBeHidden();
   expect(api.calls("POST", ANSWER)).toHaveLength(0);

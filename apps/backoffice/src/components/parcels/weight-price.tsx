@@ -2,14 +2,21 @@
 
 import { useTranslations } from "next-intl";
 import { Icon } from "@fastgo/ui";
-import type { ParcelDetail } from "@/lib/parcels";
+import type { ParcelDetail, PriceRefusal } from "@/lib/parcels";
 import { DateTime, Money } from "../format";
 
 type Price = NonNullable<ParcelDetail["weight_price"]>;
 
 /** R208 (RA9): where the merchant's answer to the price of the measured weight stands. */
-export function WeightPriceState({ price }: { price: Price }) {
+export function WeightPriceState({
+  price,
+  refusal,
+}: {
+  price: Price;
+  refusal: PriceRefusal | null;
+}) {
   const t = useTranslations("backoffice.parcels.price");
+  const explain = useTranslations("backoffice.parcels.action.explain");
   const { status, answered_at } = price;
   const newPrice = () => <Money millimes={price.total_millimes} />;
 
@@ -50,7 +57,11 @@ export function WeightPriceState({ price }: { price: Price }) {
           </dd>
         </div>
       </dl>
-      <p>{t(refused ? "refusedHint" : "pendingHint")}</p>
+      <p>
+        {refusal === "priceRefusedTaken" || refusal === "priceRefusedOther"
+          ? explain(refusal)
+          : t(refused ? "refusedHint" : "pendingHint")}
+      </p>
     </div>
   );
 }
