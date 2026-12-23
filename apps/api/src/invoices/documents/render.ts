@@ -1,6 +1,7 @@
 import PDFDocument from "pdfkit";
 import QRCode from "qrcode";
 import { PRINT_COLORS } from "@fastgo/ui/print-colors";
+import { barModules, drawBars } from "../../pdf/barcode.ts";
 import { canvas, open, type Box, type Style } from "../../pdf/canvas.ts";
 import type { DocumentModel, Field } from "./model.ts";
 
@@ -16,6 +17,8 @@ const PAGE = { width: 595.28, height: 841.89, margin: 48 };
 const WIDTH = PAGE.width - 2 * PAGE.margin;
 const FOOTER_TOP = PAGE.height - PAGE.margin - 24;
 const QR_SIDE = 84;
+/** 43 pt is 15 mm; a module is at most 0.39 mm and, for a parcel barcode, at least 0.33 mm (the cell is 88 mm wide). */
+const BARCODE = { heading: 16, caption: 14, height: 43, below: 18, module: 1.1 };
 
 export function render(model: DocumentModel): Promise<Buffer> {
   const rtl = model.lang === "ar";
@@ -33,7 +36,11 @@ export function render(model: DocumentModel): Promise<Buffer> {
     },
   });
   const done = open(doc);
-  const { left, text } = canvas(doc, { width: PAGE.width, margin: PAGE.margin, rtl });
+  const { left, text, line, direction, widthOf } = canvas(doc, {
+    width: PAGE.width,
+    margin: PAGE.margin,
+    rtl,
+  });
 
   const label = (value: string, box: Box, y: number, s: Style = {}): number =>
     text({ text: value }, box, y, { size: 9, color: SOFT, ...s });
@@ -127,7 +134,10 @@ export function render(model: DocumentModel): Promise<Buffer> {
   }
 
   // Totals at the end side; the last line is the one that counts.
-  y = room(y + 6, model.totals.length * 20);
+  // With barcodes to fit below (the order slip), the cash on delivery stands on the total's line, at the start side, to spare the height.
+  const inline = model.barcodes !== undefined && model.totals.length === 1;
+  y = room(y + 6, inline && model.settlement.length > 0 ? 34 : model.totals.length * 20);
+  const totalsTop = y;
   const totalLabel: Box = { at: WIDTH - 300, width: 180 };
   const totalValue: Box = { at: WIDTH - 110, width: 110, align: "end" };
   for (const [i, field] of model.totals.entries()) {
@@ -140,10 +150,50 @@ export function render(model: DocumentModel): Promise<Buffer> {
 
   const stacked = (field: Field, box: Box, at: number): number =>
     text(field.value, box, label(field.label, box, at), { bold: true });
-  if (model.settlement.length > 0) {
+  if (inline && model.settlement[0]) {
+    y = Math.max(y, stacked(model.settlement[0], { at: 0, width: WIDTH - 310 }, totalsTop - 4));
+  } else if (model.settlement.length > 0) {
     y = room(y + 16, 44);
     const boxes = [half, other];
     y = Math.max(...model.settlement.map((f, i) => stacked(f, boxes[i % 2]!, y))) + 4;
+  }
+
+  // LIV-05 BO-08: the parcel barcodes of the order slip, two to a line; a cell is never split over two pages.
+  if (model.barcodes) {
+    const { title, items } = model.barcodes;
+    const cell = WIDTH / 2;
+    const above = items.some((item) => item.caption) ? BARCODE.caption : 2;
+    const height = above + BARCODE.height + BARCODE.below;
+    const centered = (value: string, at: number, baseline: number, style: Style, ltr?: boolean) => {
+      const dir = direction({ text: value, ...(ltr ? { ltr } : {}) });
+      const width = widthOf(value, dir, style);
+      line(value, dir, { at: at + (cell - width) / 2, width }, baseline, style);
+    };
+    for (let i = 0; i < items.length; i += 2) {
+      // The heading stays with the first line.
+      y = room(y + (i === 0 ? 8 : 0), height + (i === 0 ? BARCODE.heading : 0));
+      if (i === 0) {
+        label(title, full, y, { bold: true });
+        rule(y + 8);
+        y += BARCODE.heading;
+      }
+      items.slice(i, i + 2).forEach(({ caption, code }, column) => {
+        const at = column * cell;
+        if (caption) centered(caption, at, y + 9, { size: 9, color: SOFT });
+        const modules = barModules(code);
+        // At least 10 modules of quiet zone on each side, inside the cell.
+        const unit = Math.min(cell / (modules + 20), BARCODE.module);
+        drawBars(doc, code, {
+          x: left({ at, width: cell }) + (cell - modules * unit) / 2,
+          y: y + above,
+          unit,
+          height: BARCODE.height,
+        });
+        centered(code, at, y + above + BARCODE.height + 12, { size: 10, bold: true }, true);
+      });
+      // Air between two lines of cells, so a caption reads with its own bars.
+      y += height + (i + 2 < items.length ? 8 : 0);
+    }
   }
 
   // El Fatoora: the sentence and identifier at the start side, the QR at the end side.

@@ -799,6 +799,13 @@ const DEFS: Record<string, Def> = {
       url: `/v1/orders/${(actor.role === "merchant" ? shared.merchantOrder : shared.individualOrder).id}/slip`,
     }),
   },
+  getParcelLabels: {
+    success: 200,
+    prepare: async () => ({
+      method: "GET",
+      url: `/v1/parcel-labels?order_id=${shared.merchantOrder.id}`,
+    }),
+  },
   getOrderProofs: {
     success: 200,
     prepare: async (actor) => ({

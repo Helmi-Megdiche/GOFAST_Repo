@@ -5,6 +5,7 @@ import ar from "@fastgo/i18n/messages/ar.json" with { type: "json" };
 import en from "@fastgo/i18n/messages/en.json" with { type: "json" };
 import fr from "@fastgo/i18n/messages/fr.json" with { type: "json" };
 import { code, money, type DocumentModel, type Value } from "../invoices/documents/model.ts";
+import { liveParcels } from "../merchants/labels/model.ts";
 import type { OrderDetailOut } from "./orders.service.ts";
 
 // CMD-06 (CLX1): the order slip as plain data, drawn by invoices/documents/render.ts. Everything is read from the order as it is now.
@@ -31,6 +32,9 @@ export function slipModel(order: OrderDetailOut, lang: Locale): DocumentModel {
   const field = (label: string, value: Value) => ({ label, value });
   const text = (value: string): Value => ({ text: value });
   const types = [...new Set(order.parcels.map((p) => c.services.parcelTypes[p.type]))];
+  const barcodes = liveParcels(order.parcels, c.apiPdf.label.parcel).flatMap(({ parcel, count }) =>
+    parcel.barcode ? [{ caption: count, code: parcel.barcode }] : [],
+  );
   const grams = order.parcels.reduce((sum, p) => sum + p.weight_declared_g, 0);
   return {
     lang,
@@ -77,6 +81,8 @@ export function slipModel(order: OrderDetailOut, lang: Locale): DocumentModel {
     settlement:
       order.cod_total_millimes > 0 ? [field(s.cod, money(order.cod_total_millimes, lang))] : [],
     compact: true,
+    // LIV-05 BO-08: what the driver and the depot scan.
+    ...(barcodes.length > 0 ? { barcodes: { title: s.barcodes, items: barcodes } } : {}),
     ttn: null,
     footer: s.notInvoice,
   };

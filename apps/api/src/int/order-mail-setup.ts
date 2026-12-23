@@ -4,8 +4,10 @@ import { createApp } from "../app.ts";
 import { createRedis, type Redis } from "../auth/redis.ts";
 import { SessionStore } from "../auth/sessions.ts";
 import { authOptions } from "../auth/wiring.ts";
+import { dispatchOptions } from "../dispatch/wiring.ts";
 import { Db } from "../db/index.ts";
 import { DbIdempotencyStore } from "../http/idempotency-db.ts";
+import { merchantsOptions } from "../merchants/wiring.ts";
 import { ordersOptions } from "../orders/wiring.ts";
 import { mergeOptions, pricingOptions } from "../pricing/wiring.ts";
 import { startRedis, startTestDb, type TestDb } from "./harness.ts";
@@ -50,6 +52,9 @@ export async function startOrderWorld(): Promise<OrderWorld> {
     auth,
     pricingOptions(deps),
     ordersOptions({ ...deps, webUrl: "https://app.gofast.example", guest: auth.csrf }),
+    // BO-08: the labels and the parcel search, for the scan of what is printed.
+    merchantsOptions(deps),
+    dispatchOptions(deps),
   );
   const app = await createApp(
     { trustProxy: false },

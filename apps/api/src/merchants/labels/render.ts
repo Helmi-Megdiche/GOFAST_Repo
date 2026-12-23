@@ -1,7 +1,7 @@
 import { setImmediate } from "node:timers/promises";
 import PDFDocument from "pdfkit";
-import { code128 } from "@fastgo/domain";
 import { PRINT_COLORS } from "@fastgo/ui/print-colors";
+import { barModules, drawBars } from "../../pdf/barcode.ts";
 import { canvas, open, type Box, type Style, type TextValue } from "../../pdf/canvas.ts";
 import { LOGO } from "./logo.ts";
 import type { Label, LabelsModel } from "./model.ts";
@@ -59,16 +59,15 @@ export async function render(model: LabelsModel): Promise<Buffer> {
   };
 
   const barcode = (text: string) => {
-    const widths = code128(text);
-    const modules = widths.reduce((sum, w) => sum + w, 0);
+    const modules = barModules(text);
     // Centered on the page, with at least 12 modules of quiet zone on each side.
     const unit = Math.min(WIDTH / modules, PAGE.width / (modules + 24), MAX_MODULE);
-    let x = (PAGE.width - modules * unit) / 2;
-    widths.forEach((w, i) => {
-      if (i % 2 === 0) doc.rect(x, BARS.top, w * unit, BARS.height);
-      x += w * unit;
+    drawBars(doc, text, {
+      x: (PAGE.width - modules * unit) / 2,
+      y: BARS.top,
+      unit,
+      height: BARS.height,
     });
-    doc.fill(PRINT_COLORS.ink);
     const style: Style = { size: 13, bold: true };
     const width = widthOf(text, "ltr", style);
     line(text, "ltr", { at: (WIDTH - width) / 2, width }, BARS.top + BARS.height + 20, style);

@@ -662,8 +662,15 @@ describe("GH-49 driver routes", () => {
       "none",
       "addition",
     ],
-    // MER8 (PRO-06): the A6 parcel labels, for the merchant's own orders.
-    ["getParcelLabels", "GET", "/v1/parcel-labels", ["merchant"], "none", "addition"],
+    // MER8 (PRO-06): the A6 parcel labels, for the merchant's own orders; BO-08: depot staff (the DR10 roles) for any order.
+    [
+      "getParcelLabels",
+      "GET",
+      "/v1/parcel-labels",
+      ["merchant", "operations", "agent", "logistics", "admin"],
+      "none",
+      "addition",
+    ],
     // CLX1 (CMD-06): the order slip, for whoever may read the order.
     [
       "getOrderSlip",
@@ -729,6 +736,9 @@ describe("GH-49 driver routes", () => {
     expect(Object.keys((responses["200"] as Json).content as Json)).toEqual(["application/pdf"]);
     expect(Object.keys(responses)).toEqual(expect.arrayContaining(["404", "409"]));
     expect(String(labels.description)).toContain("noParcelToLabel");
+    const one = (labels.parameters as Json[]).find((p) => p.name === "parcel_id")!;
+    expect(one.required).toBeFalsy();
+    expect(one.in).toBe("query");
   });
 
   it.each(ROUTES)(

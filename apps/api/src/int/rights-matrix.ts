@@ -175,6 +175,8 @@ export const ROWS: Row[] = [
       // BOR6 (BO-08, R208): the depot and the scale.
       write("receiveParcel"),
       write("weighParcel"),
+      // BO-08: the label the depot sticks on a parcel.
+      read("getParcelLabels"),
     ],
   },
   {
@@ -540,6 +542,13 @@ export const EXTRA_ROLES: Record<string, { role: string; reason: string }[]> = {
         "MER1 (PRO-05): a merchant reads its own company's contract (its authorized outstanding); DR14 lists staff only and no EX row names it",
     },
   ],
+  getParcelLabels: [
+    {
+      role: "merchant",
+      reason:
+        "PRO-06 MER8: a merchant prints the labels of its own company's parcels; no EX row names it",
+    },
+  ],
   getCreditBalance: [
     {
       role: "merchant",
@@ -581,8 +590,6 @@ export const NO_ROW: Record<string, string> = {
     'R706: management only, narrower than any DR row (DR02, DR25 and DR27 let others in); `weekly-control.int.test.ts` "DR02 R706" calls it as every role',
   checkWeeklyControl:
     'R706: management only, narrower than any DR row; `weekly-control.int.test.ts` "DR02 R706" calls it as every role and checks nothing is written',
-  getParcelLabels:
-    "MER8 (PRO-06): a merchant prints the labels of its own company's parcels; no DR or EX row names it; the roles are called in parcel-labels.int.test.ts",
   getHealth: "health probe, public, no data",
   createSession: "sign-in of a customer (R101); the rights of sessions are in auth.int.test.ts",
   createGoogleSession:

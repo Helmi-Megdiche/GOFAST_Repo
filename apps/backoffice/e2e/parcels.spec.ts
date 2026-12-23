@@ -378,7 +378,7 @@ test("BO-08 the parcel page: order, people, attempts, failure, moves newest firs
 }) => {
   await openParcel(page);
   const main = page.locator("main");
-  await expect(main.getByRole("link", { name: "FG-7K4M-2QXP" })).toHaveAttribute(
+  await expect(main.getByRole("link", { name: "FG-7K4M-2QXP", exact: true })).toHaveAttribute(
     "href",
     `/fr/commandes/${ORDER}`,
   );
@@ -388,6 +388,40 @@ test("BO-08 the parcel page: order, people, attempts, failure, moves newest firs
   await expect(moves.first()).toContainText("Sami T.");
   await expect(moves.first()).toContainText("Destinataire absent");
   await expect(moves.last()).toContainText("Système");
+});
+
+for (const locale of LOCALES) {
+  test(`BO-08 DR10 ${locale.code}: the parcel page downloads this parcel's label`, async ({
+    page,
+  }) => {
+    await setup(page);
+    await page.goto(`/${locale.code}/colis/${P1}`);
+    const name = messages[locale.code].backoffice.parcels.detail.printLabelOf.replace(
+      "{code}",
+      "FG-7K4M-2QXP-1",
+    );
+    const link = page.getByRole("link", { name });
+    await expect(link).toHaveText(messages[locale.code].backoffice.parcels.detail.printLabel);
+    await expect(link).toHaveAttribute(
+      "href",
+      `/v1/parcel-labels?order_id=${ORDER}&parcel_id=${P1}&lang=${locale.code}`,
+    );
+    await expect(link).toHaveAttribute("download", "");
+  });
+}
+
+const printLink = (page: Page) => page.locator('main a[href^="/v1/parcel-labels"]');
+
+test("DR10 customer service gets no label to print", async ({ page }) => {
+  await openParcel(page, { role: "customer_service" });
+  await expect(page.locator("#parcel-info")).toBeVisible();
+  await expect(printLink(page)).toHaveCount(0);
+});
+
+test("BO-08 a parcel already handed over has no label to print", async ({ page }) => {
+  await openParcel(page, { parcel: detail({ status: "handed_over", next_action: null }) });
+  await expect(page.locator("#parcel-info")).toBeVisible();
+  await expect(printLink(page)).toHaveCount(0);
 });
 
 test("BO-08 an unknown parcel says so", async ({ page }) => {
