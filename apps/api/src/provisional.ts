@@ -151,6 +151,20 @@ export const PROVISIONAL = {
    */
   invitationTryAfterSeconds: [0, 30, 120, 600, 1800, 3600, 7200],
   /**
+   * GH-62 (BO-11, FE-05): the public driver application. Provisional, admin-editable: no figure in the cahier or in GOFAST's answers.
+   * - `driverApplicationStartsPerIp`: captcha answers turned into an upload token, per IP;
+   * - `driverApplicationSendsPerIp`: applications sent, per IP;
+   * - `driverApplicationUploadsMaxInFlight`: document uploads read or scanned at once by one api process, outside the shared slots;
+   * - `driverApplicationUploadsMaxInFlightPerIp`: how many of them one address may hold, so that it cannot hold them all; Tunisian
+   *   carriers share addresses between subscribers, so not 1;
+   * - `driverApplicationMaxStoredUploads`: files stored for one application, replaced ones included (the SQL repeats it, 0121).
+   */
+  driverApplicationStartsPerIp: { limit: 10, windowMs: 60 * 60_000 },
+  driverApplicationSendsPerIp: { limit: 30, windowMs: 60 * 60_000 },
+  driverApplicationUploadsMaxInFlight: 8,
+  driverApplicationUploadsMaxInFlightPerIp: 3,
+  driverApplicationMaxStoredUploads: 30,
+  /**
    * RB4 (BO-11), PROVISIONAL (cahier silent): a driver's paper is "to renew" this many days before its last valid day (A12 "Sous 30 jours").
    * The contract states it (`DriverPaperRenewal`).
    */

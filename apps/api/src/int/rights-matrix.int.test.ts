@@ -28,6 +28,7 @@ import { readyDriver } from "./driver-ready.ts";
 import { codMerchant, codParcel } from "./cod-seed.ts";
 import { enrol } from "../driver/enrol-cli.ts";
 import type { FileStore } from "../files/file-store.ts";
+import { driverApplicationsOptions } from "../driver-applications/wiring.ts";
 import { driverOptions } from "../driver/wiring.ts";
 import { meOptions } from "../me/wiring.ts";
 import { ordersOptions } from "../orders/wiring.ts";
@@ -138,6 +139,13 @@ beforeAll(async () => {
     zonesOptions({ db }),
     dispatchOptions({ authSecret: "s".repeat(40), db }),
     contactOptions({ ...deps, altchaHmacKey: HMAC, files: noFiles, captcha }),
+    driverApplicationsOptions({
+      ...deps,
+      altchaHmacKey: HMAC,
+      files: proofFiles,
+      scanner: new FakeScanner(),
+      captcha,
+    }),
     usersOptions(deps),
   );
   app = await createApp(
@@ -734,6 +742,40 @@ async function newPayment(): Promise<string> {
   ).rows[0].id as string;
 }
 
+/** GH-62: a received application with one document, inserted by the owner. */
+async function newApplication(): Promise<{ id: string; state: () => Promise<string> }> {
+  const key = proofFiles.newKey("driverapp");
+  await proofFiles.put(key, SAMPLES["image/png"], "image/png");
+  const { id } = (
+    await q(
+      `with a as (
+         insert into core.driver_applications (status, token_hash, started_at, reference, full_name, phone_e164, vehicle_kind,
+           submitted_at)
+         values ('received', $1, now(), core.driver_application_ref(nextval('core.driver_application_ref_seq')), 'Candidat Test', $2,
+           'moto', now()) returning id),
+       f as (
+         insert into core.files (storage_key, mime_type, size_bytes, sha256, scanned_at)
+         values ($3, 'image/png', $4, $5, now()) returning id)
+       insert into core.driver_application_files (application_id, kind, file_id, created_at)
+       select a.id, 'cin', f.id, now() from a, f returning application_id as id`,
+      [
+        randomUUID().replaceAll("-", "").repeat(2),
+        `+2169${String(randomInt(1_000_000, 9_999_999))}`,
+        key,
+        SAMPLES["image/png"].length,
+        "a".repeat(64),
+      ],
+    )
+  ).rows[0] as { id: string };
+  return {
+    id,
+    state: async () =>
+      JSON.stringify(
+        (await q("select status from core.driver_applications where id = $1", [id])).rows,
+      ),
+  };
+}
+
 /** SUI-05: an accepted photo proof on a fresh order of the owner, inserted by the superuser; returns the image id. */
 async function newImageProof(owner: Actor): Promise<string> {
   const order = (await newOrder(owner)).id;
@@ -960,6 +1002,49 @@ const DEFS: Record<string, Def> = {
           JSON.stringify(
             (await q("select role from core.accounts where phone_e164 = $1", [phone])).rows,
           ),
+      };
+    },
+  },
+  // GH-62 (BO-11, DR19): the driver applications, each on an application made fresh by the owner.
+  listDriverApplications: {
+    success: 200,
+    prepare: async () => ({ method: "GET", url: "/v1/driver-applications" }),
+  },
+  getDriverApplication: {
+    success: 200,
+    prepare: async () => ({
+      method: "GET",
+      url: `/v1/driver-applications/${(await newApplication()).id}`,
+    }),
+  },
+  getDriverApplicationDocument: {
+    success: 200,
+    prepare: async () => ({
+      method: "GET",
+      url: `/v1/driver-applications/${(await newApplication()).id}/documents/cin`,
+    }),
+  },
+  acceptDriverApplication: {
+    success: 200,
+    prepare: async () => {
+      const { id, state } = await newApplication();
+      return {
+        method: "POST",
+        url: `/v1/driver-applications/${id}/accept`,
+        body: {},
+        snapshot: state,
+      };
+    },
+  },
+  refuseDriverApplication: {
+    success: 200,
+    prepare: async () => {
+      const { id, state } = await newApplication();
+      return {
+        method: "POST",
+        url: `/v1/driver-applications/${id}/refuse`,
+        body: { reason: "Dossier incomplet" },
+        snapshot: state,
       };
     },
   },

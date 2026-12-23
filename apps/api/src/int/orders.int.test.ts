@@ -287,12 +287,14 @@ describe("definer functions", () => {
          from pg_proc p where p.pronamespace = 'core'::regnamespace and p.prosecdef order by 1`,
     );
     expect(r.rows.map((x) => x.proname)).toEqual([
+      "accept_driver_application", // GH-62 (0121)
       "accept_mission",
       "accept_staff_invitation", // ADM5 (0089): owned by fastgo_staff_auth, called by the app
       "account_credit_check", // MER3 (0074): R211, the credit stop of the order path, owned by fastgo_invoice_writer
       "account_for_login",
       "account_is_active", // 0103 (#213): the worker asks before it sends an e-mail code, owned by fastgo_account_writer
       "accounts_release_claims", // BOR3 (0091), #420: a trigger
+      "add_driver_application_file", // GH-62 (0121)
       "address_book_backfill",
       "agent_validation_json", // RA2 (0111): internal
       "approve_contract", // MER1 (0068): R104, the contract definers, owned by fastgo_invoice_writer, called by the app
@@ -362,6 +364,9 @@ describe("definer functions", () => {
       "dispatch_waiting",
       "dispatch_zones", // BOR1 (0081): the outlines behind the map
       "driver_account_exists", // GH-290 (0044): staff read, owned by fastgo_order_writer
+      "driver_application_documents", // GH-62 (0121)
+      "driver_application_file", // GH-62 (0121)
+      "driver_application_rows", // GH-62 (0121)
       "driver_block_reasons", // GH-290 (0044): internal, owned by fastgo_order_writer
       "driver_create_account",
       "driver_device_active",
@@ -387,6 +392,7 @@ describe("definer functions", () => {
       "edit_order", // BO-04 DR06 (0059): the whole write of an edit, owned by fastgo_order_writer, called by the app; it re-checks role, state and missions
       "email_order_payload", // CLX1 (0082): the confirmation e-mail, read by the worker
       "expire_claim_uploads", // GH-413 (0110): the unsent uploads, as expire_proof_files
+      "expire_driver_applications", // GH-62 (0121)
       "expire_proof_files", // CLX8 (0104): the erasure of old proof images, owned by fastgo_account_eraser, called by the worker
       "failed_pickups", // BOR5 (0094)
       "find_customer",
@@ -469,6 +475,7 @@ describe("definer functions", () => {
       "record_order_created",
       "record_order_import", // MER5 (0073): the write of an import report, owned by fastgo_order_writer, called by the app
       "record_positions", // GH-293 (0046): owned by fastgo_driver_writer, called by the app
+      "refuse_driver_application", // GH-62 (0121)
       "refuse_mission",
       "rehash_password",
       "release_unproved_email", // 0103 (#213): internal, owned by fastgo_account_writer, called by definers only
@@ -507,7 +514,9 @@ describe("definer functions", () => {
       "staff_totp_secret",
       "staff_totp_use",
       "staff_user_rows", // ADM5 (0089): owned by fastgo_staff_auth, called by the app
+      "start_driver_application", // GH-62 (0121)
       "store_image_proofs", // GH-230 (0050): internal, owned by fastgo_driver_writer
+      "submit_driver_application", // GH-62 (0121)
       "switch_surcharge", // ADM4 (0092): the switch of a surcharge, owned by fastgo_invoice_writer
       "team_actor",
       "team_close_lock",
@@ -551,7 +560,12 @@ describe("definer functions", () => {
       }
       // CLX8 (0104): the erasure of old proof images belongs to the same role; only the worker calls it, never the app.
       if (
-        ["expire_claim_uploads", "expire_proof_files", "finish_file_erasure"].includes(f.proname)
+        [
+          "expire_claim_uploads",
+          "expire_driver_applications", // GH-62 (0121)
+          "expire_proof_files",
+          "finish_file_erasure",
+        ].includes(f.proname)
       ) {
         expect(f, f.proname).toMatchObject({
           owner: "fastgo_account_eraser",
@@ -773,6 +787,15 @@ describe("definer functions", () => {
         "driver_register_device",
         "driver_registration_open",
         "driver_registration_wrong_code",
+        // GH-62 (0121): the app calls all eight
+        "accept_driver_application",
+        "add_driver_application_file",
+        "driver_application_documents",
+        "driver_application_file",
+        "driver_application_rows",
+        "refuse_driver_application",
+        "start_driver_application",
+        "submit_driver_application",
         // RB4 (0119): the app calls the total; the two driver-page definers of the other writers call driver_listed
         "driver_listed",
         "driver_renewals_total",
@@ -802,6 +825,14 @@ describe("definer functions", () => {
             "driver_register_device",
             "driver_registration_open",
             "driver_registration_wrong_code",
+            "accept_driver_application", // GH-62
+            "add_driver_application_file", // GH-62
+            "driver_application_documents", // GH-62
+            "driver_application_file", // GH-62
+            "driver_application_rows", // GH-62
+            "refuse_driver_application", // GH-62
+            "start_driver_application", // GH-62
+            "submit_driver_application", // GH-62
             "set_driver_duty",
             "driver_missions",
             "request_agent_validation", // RA2

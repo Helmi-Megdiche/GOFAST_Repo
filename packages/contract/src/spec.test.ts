@@ -564,6 +564,64 @@ describe("GH-49 driver routes", () => {
       "none",
       "addition",
     ],
+    // GH-62: the driver applications (BO-11, FE-05, DR19).
+    [
+      "startDriverApplication",
+      "POST",
+      "/v1/driver-application-uploads",
+      ["public"],
+      "none",
+      "addition",
+    ],
+    [
+      "addDriverApplicationDocument",
+      "POST",
+      "/v1/driver-application-uploads/documents",
+      ["public"],
+      "none",
+      "addition",
+    ],
+    ["createDriverApplication", "POST", "/v1/driver-applications", ["public"], "state", "addition"],
+    [
+      "listDriverApplications",
+      "GET",
+      "/v1/driver-applications",
+      ["management", "operations", "logistics", "admin"],
+      "none",
+      "addition",
+    ],
+    [
+      "getDriverApplication",
+      "GET",
+      "/v1/driver-applications/{id}",
+      ["management", "operations", "logistics", "admin"],
+      "none",
+      "addition",
+    ],
+    [
+      "getDriverApplicationDocument",
+      "GET",
+      "/v1/driver-applications/{id}/documents/{kind}",
+      ["management", "operations", "logistics", "admin"],
+      "none",
+      "addition",
+    ],
+    [
+      "acceptDriverApplication",
+      "POST",
+      "/v1/driver-applications/{id}/accept",
+      ["logistics", "admin"],
+      "state",
+      "addition",
+    ],
+    [
+      "refuseDriverApplication",
+      "POST",
+      "/v1/driver-applications/{id}/refuse",
+      ["logistics", "admin"],
+      "state",
+      "addition",
+    ],
     // INV4 (R606, R607): the hand-back that ends a return, and the traced refund.
     [
       "handBackParcel",
@@ -1759,6 +1817,43 @@ describe("GH-24 claims (the customer's routes; the two POSTs are the staff's too
       "KeyReusedBody",
     ]);
     expect(String(op("reopenTicket")?.op.description)).toMatch(/409 STATE_CONFLICT/);
+  });
+});
+
+describe("GH-62 BO-11 FE-05: driver applications", () => {
+  const op = (id: string) => operations.find((o) => o.id === id)!.op;
+
+  it("asks for the six documents of GOFAST's answer, one file a request, and never a key replay", () => {
+    expect(schemas.DriverApplicationKind?.enum).toEqual([
+      "cin",
+      "licence",
+      "registration",
+      "insurance",
+      "vehicle_photo",
+      "bank_details",
+    ]);
+    for (const id of [
+      "startDriverApplication",
+      "addDriverApplicationDocument",
+      "createDriverApplication",
+      "listDriverApplications",
+      "acceptDriverApplication",
+      "refuseDriverApplication",
+    ])
+      expect(op(id)["x-replay"], id).not.toBe("key");
+  });
+
+  it("names the refusals in the order of the answers", () => {
+    expect(String(op("startDriverApplication").description)).toMatch(/400;\s+429.*captcha/s);
+    expect(String(op("addDriverApplicationDocument").description)).toMatch(
+      /400 on `file`.*expired.*tooManyUploads.*infected.*503/s,
+    );
+    expect(String(op("createDriverApplication").description)).toMatch(
+      /429.*expired.*documents\.<kind>.*same reference and time/s,
+    );
+    expect(String(op("acceptDriverApplication").description)).toMatch(
+      /alreadyDecided.*phoneTaken/s,
+    );
   });
 });
 
