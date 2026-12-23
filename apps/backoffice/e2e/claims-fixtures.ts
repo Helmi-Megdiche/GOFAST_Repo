@@ -1,4 +1,5 @@
 import type { components } from "@fastgo/contract";
+import type { Page, Request } from "@playwright/test";
 import type { Call } from "./helpers";
 
 // BO-12 R801-R804 T30: a small stateful /v1 for the claims (A15, A16), typed on the contract, plugged in `fakeApi({ handlers })`. It answers
@@ -24,6 +25,21 @@ const staffRef = (id: string) => {
   const person = STAFF.find((s) => s.id === id)!;
   return { id: person.id, name: person.name };
 };
+
+type Attachment = components["schemas"]["TicketAttachment"];
+export type ContactFile = NonNullable<NonNullable<Ticket["contact"]>["file"]>;
+/** An upload as the API holds it: unsent until a message takes it, then internal when that message is a note. */
+export type Upload = Attachment & { sent: boolean; internal: boolean; bytes: Buffer };
+
+/** The file of the contact request T-2030, not yet scanned. */
+export const contactFile = (over: Partial<ContactFile> = {}): ContactFile => ({
+  id: "file-contact",
+  name: "recu-envoi.pdf",
+  content_type: "application/pdf",
+  size_bytes: 48_000,
+  state: "unscanned",
+  ...over,
+});
 
 const HOUR = 3_600_000;
 /**
@@ -58,7 +74,7 @@ const message = (
   internal,
   body,
   created_at: iso(-HOUR),
-  attachments: [],
+  attachments: [] as Attachment[],
 });
 
 type Stored = Ticket & { notes: Note[] };
@@ -137,7 +153,7 @@ function seed(): Stored[] {
         email: "hedi@fastgo.example",
         tracking_code: "FG-7K4M-2QXP",
         has_file: true,
-        file: null,
+        file: contactFile(),
       },
       messages: [message("contact", "Hedi K.", "Mon colis n'est pas arrivé.")],
     }),
@@ -176,6 +192,19 @@ export function claimsApi(
     /** The next POST /v1/credit-notes is refused with this reason. */
     refuseCredit: null as string | null,
     replays: new Map<string, Reply>(),
+    uploads: new Map<string, Upload>(),
+    /** Every upload request, with its key and the name it carried. */
+    uploadRequests: [] as { key: string; name: string; type: string }[],
+    /** Every request for the bytes of a file. */
+    opened: [] as string[],
+    /** The next upload is refused: [status, reason]. */
+    refuseUpload: null as [number, string] | null,
+    /** One-off faults: the file is stored but the answer is lost. */
+    loseUpload: 0,
+    /** Uploads wait for this before they answer. */
+    holdUpload: null as Promise<void> | null,
+    /** What the antivirus says of an unscanned contact file at its first opening. */
+    scan: "clean" as "clean" | "infected" | "down",
   };
   const find = (ref: string) => state.tickets.find((t) => t.ref === ref);
   const acts = () =>
@@ -226,7 +255,7 @@ export function claimsApi(
   const customerView = (ref: string) =>
     find(ref)!
       .messages.filter((m) => !m.internal)
-      .map((m) => ({ author: m.author, body: m.body }));
+      .map((m) => ({ author: m.author, body: m.body, files: m.attachments.map((a) => a.name) }));
 
   const inView = (t: Stored, name: string) => {
     if (name === "archived") return t.state === "archived";
@@ -289,18 +318,46 @@ export function claimsApi(
   }
 
   function addMessage(t: Stored, call: Call): Reply {
-    const body = call.body as { message: string; internal?: boolean; awaits_client?: boolean };
+    const body = call.body as {
+      message: string;
+      internal?: boolean;
+      awaits_client?: boolean;
+      attachment_ids?: string[];
+    };
     const reply = keyed(call, () => {
       if (t.state === "archived") return error(409, "STATE_CONFLICT", "archived");
       if (!canAct(t)) return error(403, "ACCESS_DENIED");
       if (!body.internal && t.contact) return error(422, "RULE_REFUSED", "noClientChannel");
       if (!body.internal && t.state === "resolved") return error(409, "STATE_CONFLICT", "resolved");
+      const files = (body.attachment_ids ?? []).map((id) => state.uploads.get(id));
+      if (files.some((f) => !f || f.sent))
+        return {
+          status: 422,
+          body: {
+            error: {
+              code: "RULE_REFUSED",
+              message: "SERVER TEXT, never shown",
+              fields: [{ name: "attachment_ids", reason: "attachmentNotFound" }],
+              trace_id: "tr-e2e",
+            },
+          },
+        };
       const stored = message(
         "staff",
         STAFF.find((s) => s.id === me())?.name ?? "Staff",
         body.message.trim(),
         body.internal === true,
       );
+      for (const file of files as Upload[]) {
+        file.sent = true;
+        file.internal = body.internal === true;
+        stored.attachments.push({
+          id: file.id,
+          name: file.name,
+          content_type: file.content_type,
+          size_bytes: file.size_bytes,
+        });
+      }
       t.messages.push(stored);
       if (!body.internal) {
         t.state = body.awaits_client ? "to_complete" : "open";
@@ -437,5 +494,82 @@ export function claimsApi(
     return change(t, call);
   }
 
-  return { state, handler, find, customerView };
+  /** A stored file put on a message without going through the upload. */
+  function stored(id: string, name: string, type: Attachment["content_type"], bytes: Buffer) {
+    const file = { id, name, content_type: type, size_bytes: bytes.length };
+    state.uploads.set(id, { ...file, sent: true, internal: false, bytes });
+    return file;
+  }
+
+  /** The name, type and bytes of the one part, as far as the browser lets the request be read. */
+  function part(request: Request) {
+    const body = request.postDataBuffer() ?? Buffer.alloc(0);
+    const head = body.indexOf("\r\n\r\n");
+    const headers = body.subarray(0, head).toString();
+    const boundary = body.subarray(0, body.indexOf("\r\n"));
+    const end = body.indexOf(boundary, head) - 2;
+    return {
+      name: Buffer.from(/filename="([^"]*)"/.exec(headers)?.[1] ?? "").toString(),
+      type: /Content-Type: (\S+)/i.exec(headers)?.[1] ?? "",
+      bytes: body.subarray(head + 4, end),
+    };
+  }
+
+  /** The two file routes: binary bodies, which `fakeApi` (JSON only) cannot answer. Call after `fakeApi`. */
+  async function files(page: Page) {
+    const json = (reply: Exclude<Reply, "abort">) => ({
+      status: reply.status,
+      contentType: "application/json",
+      body: JSON.stringify(reply.body),
+    });
+    await page.route("**/v1/ticket-attachments", async (route) => {
+      const key = route.request().headers()["idempotency-key"]!;
+      const { name, type, bytes } = part(route.request());
+      state.uploadRequests.push({ key, name, type });
+      await state.holdUpload;
+      if (state.refuseUpload) {
+        const [status, reason] = state.refuseUpload;
+        state.refuseUpload = null;
+        return route.fulfill(json(error(status, "X", reason) as Exclude<Reply, "abort">));
+      }
+      let reply = state.replays.get(key) as Exclude<Reply, "abort"> | undefined;
+      if (!reply) {
+        const file = {
+          id: `up-${state.uploads.size + 1}`,
+          name,
+          content_type: type as Attachment["content_type"],
+          size_bytes: bytes.length,
+        };
+        state.uploads.set(file.id, { ...file, sent: false, internal: false, bytes });
+        reply = { status: 201, body: file };
+        state.replays.set(key, reply);
+      }
+      if (state.loseUpload > 0) {
+        state.loseUpload -= 1;
+        return route.abort("connectionfailed");
+      }
+      return route.fulfill(json(reply));
+    });
+    await page.route("**/v1/tickets/*/attachments/*", async (route) => {
+      const [, ref, id] = /tickets\/([^/]+)\/attachments\/([^/?]+)/.exec(route.request().url())!;
+      state.opened.push(`${ref}/${id}`);
+      const contact = find(ref!)?.contact?.file;
+      if (contact && contact.id === id) {
+        if (contact.state === "unscanned" && state.scan === "down")
+          return route.fulfill(json({ status: 503, body: {} }));
+        if (contact.state === "unscanned")
+          contact.state = state.scan === "infected" ? "infected" : "clean";
+        if (contact.state === "infected")
+          return route.fulfill(
+            json(error(422, "RULE_REFUSED", "infected") as Exclude<Reply, "abort">),
+          );
+        return route.fulfill({ contentType: contact.content_type, body: "%PDF-1.4 contact" });
+      }
+      const file = state.uploads.get(id!);
+      if (!file?.sent) return route.fulfill(json({ status: 404, body: {} }));
+      return route.fulfill({ contentType: file.content_type, body: file.bytes });
+    });
+  }
+
+  return { state, handler, find, customerView, stored, files };
 }

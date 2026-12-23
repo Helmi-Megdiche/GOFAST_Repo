@@ -142,6 +142,7 @@ const RULES = [
   "reasonRequired",
   "titleTaken",
   "required",
+  "attachmentNotFound",
 ] as const;
 
 /** Why a step was refused: a key of `backoffice.claims.errors`. */

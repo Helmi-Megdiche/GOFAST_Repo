@@ -4556,7 +4556,8 @@
         "closed": "Vous ne pouvez plus écrire sur cette réclamation. Votre texte est conservé ici.",
         "required": "Écrivez votre message.",
         "tooLong": "{max} caractères au maximum.",
-        "invalidText": "Ce texte contient un caractère non accepté."
+        "invalidText": "Ce texte contient un caractère non accepté.",
+        "filesFirst": "Retirez ou réessayez les fichiers refusés avant d'envoyer."
       },
       "actions": {
         "title": "Actions",
@@ -4587,7 +4588,9 @@
         "email": "E-mail",
         "tracking": "Code de suivi",
         "none": "Aucun",
-        "file": "Un fichier est joint à la demande. Il ne peut pas encore être ouvert."
+        "attached": "Fichier joint",
+        "unscanned": "L'antivirus vérifie ce fichier à la première ouverture.",
+        "infected": "L'antivirus a refusé ce fichier : il a été effacé."
       },
       "order": {
         "title": "Commande",
@@ -4677,7 +4680,44 @@
         "titleTaken": "Un autre modèle porte déjà ce titre.",
         "required": "Un champ obligatoire manque.",
         "invalid": "La demande est refusée. Vérifiez les champs.",
-        "stale": "L'état a changé entre-temps. Actualisez la page."
+        "stale": "L'état a changé entre-temps. Actualisez la page.",
+        "attachmentNotFound": "Un fichier joint n'est plus disponible. Vérifiez d'abord dans les échanges si votre message y est déjà. Sinon, réessayez chaque fichier, puis envoyez."
+      },
+      "files": {
+        "attach": "Joindre",
+        "hint": "Images ou PDF, {size} Mo par fichier, {count} fichiers au maximum",
+        "pickedLabel": "Fichiers à envoyer",
+        "clientReceives": "Le client recevra ces fichiers.",
+        "meta": "<n>{type}</n> · {unit, select, mb {<n>{size}</n> Mo} other {<n>{size}</n> Ko}}",
+        "uploading": "Envoi et analyse antivirus…",
+        "ready": "Prêt",
+        "retry": "Réessayer",
+        "retryName": "Réessayer {name}",
+        "remove": "Retirer {name}",
+        "tooMany": "{count} fichiers au maximum. Les autres n'ont pas été ajoutés.",
+        "opening": "Ouverture…",
+        "download": "Télécharger",
+        "close": "Fermer",
+        "problem": {
+          "tooLarge": "Le fichier dépasse {size} Mo.",
+          "badType": "Type non accepté : images (JPEG, PNG, WebP) ou PDF.",
+          "invalid": "Fichier refusé : il est vide ou illisible.",
+          "infected": "L'antivirus a refusé ce fichier.",
+          "tooManyUnsent": "Trop de fichiers attendent d'être envoyés avec un message. Réessayez plus tard.",
+          "rateLimited": "Trop d'envois en peu de temps. Réessayez dans un instant.",
+          "scanDown": "L'analyse antivirus ne répond pas. Réessayez.",
+          "busy": "L'envoi est encore en cours. Réessayez dans un instant.",
+          "keyReused": "L'envoi a échoué. Réessayez.",
+          "forbidden": "Vous n'avez pas le droit de joindre un fichier.",
+          "unavailable": "L'envoi n'a pas abouti. Réessayez.",
+          "expired": "Ce fichier a expiré. Réessayez."
+        },
+        "openFailure": {
+          "infected": "L'antivirus a refusé ce fichier : il a été effacé.",
+          "gone": "Ce fichier n'est plus disponible.",
+          "unavailable": "Impossible d'ouvrir le fichier pour le moment. Réessayez."
+        },
+        "listLabel": "Fichiers joints"
       }
     },
     "customers": {
