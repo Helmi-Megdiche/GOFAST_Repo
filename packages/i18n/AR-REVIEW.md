@@ -3766,19 +3766,27 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.delivery.listLabel` | طرود التسليم | Colis de la livraison | [ ] |
 | `driverApp.delivery.listTitle` | الطرود المطلوب تسليمها | Colis à remettre | [ ] |
 | `driverApp.delivery.navigate` | التنقل | Naviguer | [ ] |
-| `driverApp.delivery.pendingBody` | طرود تم قبولها دون شبكة: <ltr>{count}</ltr>. سيتم التحقق منها فور عودة الشبكة. | Colis validés sans réseau : <ltr>{count}</ltr>. Ils seront vérifiés dès le retour du réseau. | [ ] |
+| `driverApp.delivery.pendingBody` | طرود في انتظار التحقق النهائي: <ltr>{count}</ltr>. سيتم التحقق منها فور إمكانية الإرسال. | Colis en attente du contrôle final : <ltr>{count}</ltr>. Ils seront vérifiés dès que l'envoi sera possible. | [ ] |
 | `driverApp.delivery.pendingCheck` | في انتظار التحقق النهائي | Contrôle final en attente | [ ] |
+| `driverApp.delivery.pendingFailure` | تعذّر التسليم: في انتظار الإرسال | Échec à envoyer | [ ] |
+| `driverApp.delivery.pendingFailureBody` | طرود صُرّح بعدم تسليمها: <ltr>{count}</ltr>. سيُرسل التصريح فور إمكانية الإرسال. | Colis déclarés non remis : <ltr>{count}</ltr>. La déclaration partira dès que l'envoi sera possible. | [ ] |
+| `driverApp.delivery.pendingFailureTitle` | تعذّر التسليم في انتظار الإرسال | Échec en attente d'envoi | [ ] |
 | `driverApp.delivery.pendingRetry` | حاول الآن | Réessayer maintenant | [ ] |
 | `driverApp.delivery.pendingSending` | جارٍ التحقق… | Vérification en cours… | [ ] |
 | `driverApp.delivery.pendingTitle` | في انتظار التحقق النهائي | Contrôle final en attente | [ ] |
 | `driverApp.delivery.problem.agentRequired` | محاولات كثيرة: يجب أن يؤكد وكيل هذا الطرد. | Trop d'essais : un agent doit valider ce colis. | [ ] |
 | `driverApp.delivery.problem.clockUntrusted` | لا يمكن الوثوق بساعة الهاتف. تحقق من التاريخ والوقت، ثم أدخل الرمز عند توفر الشبكة. | L'heure du téléphone n'est pas fiable. Vérifiez la date et l'heure, puis saisissez le code avec le réseau. | [ ] |
+| `driverApp.delivery.problem.clockUntrustedPhoto` | وقت الهاتف غير موثوق. تحقّق من التاريخ والوقت، ثم أعد التسليم. | L'heure du téléphone n'est pas fiable. Vérifiez la date et l'heure, puis refaites la remise. | [ ] |
 | `driverApp.delivery.problem.codeInvalid` | تم رفض الرمز في التحقق النهائي. | Le code a été refusé au contrôle final. | [ ] |
+| `driverApp.delivery.problem.failureRefused` | لم يُسجَّل التصريح بتعذّر تسليم هذا الطرد. أعد التصريح. | La déclaration d'échec de ce colis n'a pas été enregistrée. Faites-la de nouveau. | [ ] |
 | `driverApp.delivery.problem.missionEnded` | لم يعد من الممكن تأكيد هذا الطرد: لم يعد في انتظار التسليم. | Ce colis ne peut plus être validé : sa remise n'est plus attendue. | [ ] |
 | `driverApp.delivery.problem.other` | تعذر تأكيد هذا الطرد. أعد المحاولة. | Ce colis n'a pas pu être validé. Faites-le de nouveau. | [ ] |
+| `driverApp.delivery.problem.photoLost` | لم تعد صورة هذا الطرد على الهاتف. أعد التسليم أو التصريح بتعذّره. | La photo de ce colis n'est plus sur le téléphone. Refaites la remise ou la déclaration d'échec. | [ ] |
+| `driverApp.delivery.problem.photoRefused` | رُفضت صورة هذا الطرد. أعد التسليم أو التصريح بتعذّره. | La photo de ce colis a été refusée. Refaites la remise ou la déclaration d'échec. | [ ] |
 | `driverApp.delivery.problem.rejected` | رفض التحقق النهائي هذا الطرد: لم يتم تسليمه. تم إبلاغ وكيل. | Le contrôle final a refusé ce colis : il n'est pas remis. Un agent est prévenu. | [ ] |
 | `driverApp.delivery.problem.stateChanged` | تغيرت حالة الطرد: حدّث المهمة. | L'état du colis a changé : actualisez la mission. | [ ] |
 | `driverApp.delivery.problem.timeOutOfWindow` | وصل التحقق النهائي متأخرًا: لم يتم تسليم الطرد. أدخل الرمز عند توفر الشبكة. | Le contrôle final est arrivé trop tard : le colis n'est pas remis. Saisissez le code avec le réseau. | [ ] |
+| `driverApp.delivery.problem.timeOutOfWindowPhoto` | لم يُسجَّل التسليم في الوقت المناسب: الطرد لم يُسلَّم. أعد التسليم. | La remise n'a pas été enregistrée à temps : le colis n'est pas remis. Refaites la remise. | [ ] |
 | `driverApp.delivery.sharedPosition` | الموقع الذي شاركه المستلم على الساعة <time></time>. | Position partagée par le destinataire à <time></time>. | [ ] |
 | `driverApp.delivery.sharedRoute` | المسار نحو الموقع المشارك | Itinéraire vers la position partagée | [ ] |
 | `driverApp.delivery.sharedRouteGoogle` | مسار Google Maps نحو الموقع الذي شاركه المستلم | Itinéraire Google Maps vers la position partagée par le destinataire | [ ] |
@@ -3790,6 +3798,7 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.deliveryDone.next` | العودة إلى المهام | Retour aux missions | [ ] |
 | `driverApp.deliveryDone.title` | اكتمل التسليم | Livraison terminée | [ ] |
 | `driverApp.deliveryFail.doneNotice` | تم التصريح بأن التسليم غير ممكن. تم إبلاغ المسؤول. | Livraison déclarée impossible. Le responsable est prévenu. | [ ] |
+| `driverApp.deliveryFail.keptNotice` | تم التصريح بأن التسليم غير ممكن. التصريح محفوظ على الهاتف وسيُرسل فور إمكانية الإرسال. | Livraison déclarée impossible. La déclaration est gardée sur le téléphone et partira dès que l'envoi sera possible. | [ ] |
 | `driverApp.deliveryFail.note` | تعليق | Commentaire | [ ] |
 | `driverApp.deliveryFail.parcels` | الطرود المعنية | Colis concernés | [ ] |
 | `driverApp.deliveryFail.parcelsMissing` | اختر طرداً واحداً على الأقل. | Choisissez au moins un colis. | [ ] |
@@ -3826,7 +3835,6 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.deliveryProof.agent.validated` | أكّد وكيل التسليم | Un agent a validé la remise | [ ] |
 | `driverApp.deliveryProof.agent.waiting` | في انتظار تأكيد الوكيل | Validation de l'agent en attente | [ ] |
 | `driverApp.deliveryProof.backToCode` | العودة إلى الرمز | Retour au code | [ ] |
-| `driverApp.deliveryProof.needsNetwork` | لا يمكن إرسال الصور دون شبكة. حاول مرة أخرى عند عودتها. | Les photos ne peuvent pas être envoyées sans réseau. Réessayez quand il revient. | [ ] |
 | `driverApp.deliveryProof.noCode` | بدون رمز | Sans code | [ ] |
 | `driverApp.deliveryProof.photo` | التقاط صورة | Prendre une photo | [ ] |
 | `driverApp.deliveryProof.photoChange` | إعادة التقاط الصورة | Reprendre la photo | [ ] |
@@ -3975,6 +3983,7 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.notFound.home` | العودة إلى الشاشة الرئيسية | Retour à l'accueil | [ ] |
 | `driverApp.notFound.title` | الصفحة غير موجودة | Page introuvable | [ ] |
 | `driverApp.offline.back` | العودة إلى المهام | Retour aux missions | [ ] |
+| `driverApp.offline.bannerKeepOpen` | أبقِ GOFAST مفتوحًا حتى يتم الإرسال. | Gardez GOFAST ouvert pour l'envoi. | [ ] |
 | `driverApp.offline.bannerOpen` | عرض | Voir | [ ] |
 | `driverApp.offline.bannerTitle` | {count, plural, one {إجراء واحد في انتظار الإرسال} two {إجراءان في انتظار الإرسال} few {# إجراءات في انتظار الإرسال} many {# إجراءً في انتظار الإرسال} other {# إجراء في انتظار الإرسال}} | {count, plural, one {# action en attente d'envoi} other {# actions en attente d'envoi}} | [ ] |
 | `driverApp.offline.body` | سيتم إرسالها بمجرد عودة الشبكة. لا تحذف التطبيق. | Elles partiront dès le retour du réseau. Ne désinstallez pas l'application. | [ ] |
@@ -3982,10 +3991,16 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.offline.cashSub` | <ltr>{code}</ltr>، {time} | <ltr>{code}</ltr>, {time} | [ ] |
 | `driverApp.offline.cashTitle` | تسجيل مبلغ <amount></amount> | Encaissement <amount></amount> | [ ] |
 | `driverApp.offline.empty` | لا شيء في انتظار الإرسال. | Rien n'est en attente d'envoi. | [ ] |
+| `driverApp.offline.failureTitle` | تعذّر التسليم <ltr>{code}</ltr> | Livraison impossible <ltr>{code}</ltr> | [ ] |
+| `driverApp.offline.keepOpen` | على iPhone، لا يتم الإرسال إلا عندما يكون GOFAST مفتوحًا. ابقَ في هذه الشاشة حتى نهاية الإرسال. | Sur iPhone, l'envoi se fait seulement quand GOFAST est ouvert. Restez sur cet écran jusqu'à la fin de l'envoi. | [ ] |
 | `driverApp.offline.listLabel` | الإجراءات المعلّقة | Actions en attente | [ ] |
+| `driverApp.offline.noRoom` | لم يبقَ في الهاتف مكان لحفظ الصورة. أفرغ بعض المساحة، أو أعد المحاولة عند عودة الشبكة. | Le téléphone n'a plus de place pour garder la photo. Libérez de l'espace, ou réessayez quand le réseau revient. | [ ] |
 | `driverApp.offline.offlineTitle` | غير متصل | Hors ligne | [ ] |
 | `driverApp.offline.pending` | معلّق | En attente | [ ] |
+| `driverApp.offline.photoSub` | {time}، صورة، <ltr>{size}</ltr> ك.ب | {time}, photo, <ltr>{size}</ltr> Ko | [ ] |
 | `driverApp.offline.proofCodeChecked` | {time}، تم التحقق من الرمز في الموقع | {time}, code vérifié sur place | [ ] |
+| `driverApp.offline.proofFirst` | هناك تسليم لم يُرسل بعد، ويجب إرساله أولًا. أعد المحاولة بعد لحظات. | Une remise attend encore son envoi : elle doit partir d'abord. Réessayez dans un instant. | [ ] |
+| `driverApp.offline.proofSignatureSub` | {time}، التوقيع والصورة، <ltr>{size}</ltr> ك.ب | {time}, signature et photo, <ltr>{size}</ltr> Ko | [ ] |
 | `driverApp.offline.proofTime` | {time} | {time} | [ ] |
 | `driverApp.offline.proofTitle` | تسليم <ltr>{code}</ltr> | Remise <ltr>{code}</ltr> | [ ] |
 | `driverApp.offline.refusal.alreadyEntered` | يوجد مبلغ مسجَّل بالفعل لهذه المهمة. | Un montant est déjà enregistré pour cette mission. | [ ] |
@@ -3994,12 +4009,15 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.offline.refusal.notOpen` | كان صندوقك قد سُلّم بالفعل: لم تتم إضافة هذا المبلغ. أبلغ فريق التشغيل. | Votre caisse était déjà remise : ce montant n'a pas été ajouté. Signalez-le à l'exploitation. | [ ] |
 | `driverApp.offline.refusal.other` | تعذّر تسجيل هذا المبلغ. أبلغ فريق التشغيل. | Ce montant n'a pas pu être enregistré. Signalez-le à l'exploitation. | [ ] |
 | `driverApp.offline.refusal.reasonRequired` | السبب مطلوب لهذا المبلغ. أبلغ فريق التشغيل. | Une raison est nécessaire pour ce montant. Signalez-le à l'exploitation. | [ ] |
+| `driverApp.offline.refusedActionsBanner` | لم يُسجَّل تسليم أو تصريح بتعذّر التسليم | Une remise ou un échec n'a pas été enregistré | [ ] |
+| `driverApp.offline.refusedActionsHeading` | تسليمات وتصريحات لم تُسجَّل | Remises et échecs non enregistrés | [ ] |
 | `driverApp.offline.refusedBanner` | لم يتم تسجيل مبلغ مقبوض | Un encaissement n'a pas été enregistré | [ ] |
 | `driverApp.offline.refusedDismiss` | فهمت | Compris | [ ] |
 | `driverApp.offline.refusedHeading` | تسجيلات نقدية لم تُسجَّل | Encaissements non enregistrés | [ ] |
 | `driverApp.offline.refusedLine` | <ltr>{code}</ltr>، <amount></amount> | <ltr>{code}</ltr>, <amount></amount> | [ ] |
 | `driverApp.offline.retry` | أعد المحاولة الآن | Réessayer maintenant | [ ] |
 | `driverApp.offline.sending` | جارٍ الإرسال… | Envoi en cours… | [ ] |
+| `driverApp.offline.stuck` | الخادم لا يرد على هذا الإرسال. ستُعاد المحاولة بعد الإرسالات الأخرى. | Le serveur ne répond pas pour cet envoi. Il sera réessayé après les autres. | [ ] |
 | `driverApp.offline.waitingTitle` | الإرسال معلّق | Envoi en attente | [ ] |
 | `driverApp.pickup.arrive` | لقد وصلت | Je suis arrivé | [ ] |
 | `driverApp.pickup.back` | العودة إلى المهام | Retour aux missions | [ ] |

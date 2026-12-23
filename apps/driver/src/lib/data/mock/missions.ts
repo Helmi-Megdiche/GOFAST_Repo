@@ -434,7 +434,7 @@ export function createMockMissionPort(
     },
 
     async uploadPhoto(missionId, file, key): Promise<PhotoResult> {
-      if (mockOffline()) return { ok: false, reason: "unavailable" };
+      if (mockOffline()) return { ok: false, reason: "unavailable", offline: true };
       // The contract checks the file (400) before the mission (404).
       if ((file.type !== "image/jpeg" && file.type !== "image/png") || file.size > PHOTO_MAX_BYTES)
         return { ok: false, reason: "invalidPhoto" };

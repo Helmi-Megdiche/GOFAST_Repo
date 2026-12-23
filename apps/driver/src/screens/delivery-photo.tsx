@@ -3,38 +3,31 @@ import { useNavigate } from "react-router";
 import { useLocale, useTranslations } from "use-intl";
 import { Alert, Button, Icon } from "@fastgo/ui";
 import { AgentPanel } from "@/components/agent-panel";
+import { useLeft } from "@/components/use-left";
 import { DeliveryGate } from "@/components/delivery-gate";
 import { useMissions } from "@/components/missions-provider";
 import { BackLink, RefusalAlert, StepHeading } from "@/components/pickup-parts";
 import { SignaturePad } from "@/components/signature-pad";
-import {
-  missionPort,
-  type AgentValidation,
-  type Mission,
-  type MissionRefusal,
-  type PhotoResult,
-  type ProofInput,
-  type ProofPosition,
+import type {
+  AgentValidation,
+  Mission,
+  MissionRefusal,
+  PhotoRefusal,
+  ProofPosition,
 } from "@/lib/data";
-import { needsAgent, proofKinds, rejectedKey } from "@/lib/delivery-proof";
+import type { Outcome } from "@/lib/delivery-sender";
+import { needsAgent, proofKinds, problemKey } from "@/lib/delivery-proof";
 import { PHOTO_ACCEPT, preparePhoto } from "@/lib/photo";
 import { currentPosition } from "@/lib/position";
 
 type Problem =
   | { kind: "refusal"; reason: MissionRefusal }
-  | { kind: "photo"; key: "photoInvalid" | "photoRefused" | "photoMissionEnded" | "needsNetwork" }
-  | { kind: "sig" | "photoMissing" }
-  | { kind: "rejected"; key: ReturnType<typeof rejectedKey> }
+  | { kind: "photo"; key: "photoInvalid" | "photoRefused" | "photoMissionEnded" }
+  | { kind: "sig" | "photoMissing" | "noRoom" }
+  | { kind: "rejected"; key: ReturnType<typeof problemKey> }
   // The agent's path: a time refusal cannot be answered with "enter the code", there is none.
   | { kind: "agentTime"; key: "timeOutOfWindow" | "clockUntrusted" }
   | null;
-type Pending = {
-  eventId: string;
-  occurredAt: string;
-  proof: ProofInput;
-  position?: ProofPosition;
-};
-
 /** R403: one short try for a position on a proof that does not need it; it never blocks the send. */
 const BEST_EFFORT_POSITION_MS = 3000;
 
@@ -43,14 +36,18 @@ const BEST_EFFORT_POSITION_MS = 3000;
  * `codeOrSignatureAndPhoto`), or a photo with the position when the level allows it and the phone gives one. At the cash-on-delivery
  * level, and for a parcel locked after wrong codes (R401), an agent validates by phone first (`AgentPanel`), then signature and photo,
  * never the photo alone.
+ *
+ * LIV-10: the sender (`lib/delivery-sender.ts`) keeps the images and the proof at the press and sends them; without an answer the screen
+ * is left as the code screen leaves it. It stays only when the phone has no room to keep them.
  */
 export function PhotoStep({ mission, parcelId }: { mission: Mission; parcelId: string }) {
   const t = useTranslations("driverApp.deliveryProof");
   const tp = useTranslations("driverApp.pickup");
+  const to = useTranslations("driverApp.offline");
   const td = useTranslations("driverApp.delivery");
   const locale = useLocale();
   const navigate = useNavigate();
-  const { noteServerTime, refresh, delivery } = useMissions();
+  const { refresh, delivery } = useMissions();
   // R401: the parcel goes to an agent (found out here or on the code screen).
   const [gated, setGated] = useState(() => delivery.isLocked(mission.id, parcelId));
   // LIV-07: what the server holds (the mission item), or the answer of the ask before the next read brings it.
@@ -73,15 +70,17 @@ export function PhotoStep({ mission, parcelId }: { mission: Mission; parcelId: s
   const [problem, setProblem] = useState<Problem>(null);
   const [busy, setBusy] = useState(false);
   const [preparing, setPreparing] = useState(false);
-  const [locked, setLocked] = useState(false);
-  const capturedAt = useRef<string | null>(null);
+  // The phone could not keep the images: the item waits in the queue, and the button waits for it again.
+  const [kept, setKept] = useState<string | null>(null);
+  const locked = kept !== null;
   const canvas = useRef<HTMLCanvasElement | null>(null);
+  // One upload key per image, and the server's photo id once uploaded: the next event does not upload it again.
   const keys = useRef({ photo: "", signature: "" });
   const ids = useRef<{ photo: string | null; signature: string | null }>({
     photo: null,
     signature: null,
   });
-  const pending = useRef<Pending | null>(null);
+  const left = useLeft();
   const problemRef = useRef<HTMLDivElement>(null);
   const agentRef = useRef<HTMLDivElement>(null);
   const detail = `/${locale}/missions/${mission.id}`;
@@ -129,7 +128,6 @@ export function PhotoStep({ mission, parcelId }: { mission: Mission; parcelId: s
     if (ready === null) return setProblem({ kind: "photo", key: "photoInvalid" });
     keys.current.photo = crypto.randomUUID();
     ids.current.photo = null;
-    capturedAt.current = new Date().toISOString();
     setProblem(null);
     setPhoto(ready);
   }
@@ -140,169 +138,187 @@ export function PhotoStep({ mission, parcelId }: { mission: Mission; parcelId: s
       canvas.current.toBlob(resolve, "image/png");
     });
 
-  function photoProblem(result: Extract<PhotoResult, { ok: false }>): Problem {
-    switch (result.reason) {
+  function photoProblem(reason: Exclude<PhotoRefusal, "unavailable"> | "lost"): Problem {
+    switch (reason) {
       case "invalidPhoto":
         return { kind: "photo", key: "photoInvalid" };
       case "photoRefused":
+      case "lost":
         return { kind: "photo", key: "photoRefused" };
       case "missionEnded":
         return { kind: "photo", key: "photoMissionEnded" };
-      case "unavailable":
-        // Photos need the network (offline photos are LIV-10).
-        return { kind: "photo", key: "needsNetwork" };
       default:
-        return { kind: "refusal", reason: result.reason };
+        return { kind: "refusal", reason };
     }
   }
+
+  const missionEnd = () => ({
+    parcelIds: mission.items.map((i) => i.parcelId),
+    cashMillimes: mission.cashMillimes,
+  });
 
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (busy || preparing || over) return;
-    if (pending.current !== null) return void send(pending.current);
+    const signal = left();
+    if (kept !== null) {
+      setBusy(true);
+      setProblem(null);
+      return void answer(
+        await delivery.wait(kept, { left: signal, mission: missionEnd() }),
+        photoOnly,
+      );
+    }
     if (waitingAgent) return;
-    // R402: the time of this press, not of a retry (the pending event above keeps its own).
+    // R402: the time of this press, not of the photo (an offer accepted in between must not outdate the proof). On the agent's path the
+    // hand-over comes after the validation too.
     const pressedAt = new Date().toISOString();
     if (!photoOnly && !signed) return setProblem({ kind: "sig" });
     if (photo === null) return setProblem({ kind: "photoMissing" });
     setBusy(true);
     setProblem(null);
-    try {
-      if (ids.current.photo === null) {
-        const up = await missionPort().uploadPhoto(mission.id, photo, keys.current.photo);
-        if (!up.ok) {
-          setProblem(photoProblem(up));
-          setBusy(false);
-          return;
-        }
-        ids.current.photo = up.photoId;
+    let signature: Blob | null = null;
+    if (!photoOnly) {
+      signature = await exportSignature();
+      if (signature === null) {
+        setProblem({ kind: "sig" });
+        setBusy(false);
+        return;
       }
-      let proof: ProofInput;
-      if (photoOnly) proof = { kind: "photo", photoId: ids.current.photo };
-      else {
-        if (ids.current.signature === null) {
-          const blob = await exportSignature();
-          if (blob === null) {
-            setProblem({ kind: "sig" });
-            setBusy(false);
-            return;
-          }
-          keys.current.signature ||= crypto.randomUUID();
-          const up = await missionPort().uploadPhoto(mission.id, blob, keys.current.signature);
-          if (!up.ok) {
-            setProblem(photoProblem(up));
-            setBusy(false);
-            return;
-          }
-          ids.current.signature = up.photoId;
-        }
-        proof = {
-          kind: "signatureAndPhoto",
-          signaturePhotoId: ids.current.signature,
-          photoId: ids.current.photo,
-        };
-      }
-      // The position is optional off the photo kind: the one reading of the screen, else one short try.
-      const here =
-        typeof position === "object" && position !== null
-          ? position
-          : canPhotoOnly
-            ? null
-            : await currentPosition(BEST_EFFORT_POSITION_MS);
-      pending.current = {
-        eventId: crypto.randomUUID(),
-        // On the agent's path the hand-over comes after the validation, so it is dated by the send, on the phone's clock like every event.
-        occurredAt: agentPath ? pressedAt : (capturedAt.current ?? pressedAt),
-        proof,
-        ...(here === null ? {} : { position: here }),
-      };
-    } catch {
-      setProblem({ kind: "refusal", reason: "unavailable" });
-      setBusy(false);
-      return;
+      keys.current.signature ||= crypto.randomUUID();
     }
-    await send(pending.current);
+    // The position is optional off the photo kind: the one reading of the screen, else one short try, read while the proof already waits.
+    const here =
+      typeof position === "object" && position !== null
+        ? Promise.resolve(position)
+        : canPhotoOnly
+          ? undefined
+          : currentPosition(BEST_EFFORT_POSITION_MS);
+    const files: { id: string; blob: Blob }[] = [];
+    const entry = (blob: Blob, key: string, photoId: string | null) => {
+      const file = crypto.randomUUID();
+      // Already on the server: nothing to keep.
+      if (photoId === null) files.push({ id: file, blob });
+      return { key, file, bytes: blob.size, photoId };
+    };
+    const photos = [
+      ...(signature === null
+        ? []
+        : [entry(signature, keys.current.signature, ids.current.signature)]),
+      entry(photo, keys.current.photo, ids.current.photo),
+    ];
+    const outcome = await delivery.submit(
+      {
+        kind: "proof",
+        missionId: mission.id,
+        parcelId,
+        trackingCode: mission.trackingCode,
+        request: {
+          eventId: crypto.randomUUID(),
+          occurredAt: pressedAt,
+          clientSentAt: pressedAt,
+          proof:
+            signature === null
+              ? { kind: "photo", photoId: keys.current.photo }
+              : {
+                  kind: "signatureAndPhoto",
+                  signaturePhotoId: keys.current.signature,
+                  photoId: keys.current.photo,
+                },
+        },
+        photos,
+      },
+      {
+        files,
+        ...(here === undefined ? {} : { position: here }),
+        left: signal,
+        mission: missionEnd(),
+      },
+    );
+    answer(outcome, signature === null);
   }
 
-  async function send(event: Pending) {
-    setLocked(true);
-    setBusy(true);
-    setProblem(null);
-    try {
-      const out = await missionPort().submitProof(mission.id, parcelId, {
-        eventId: event.eventId,
-        occurredAt: event.occurredAt,
-        clientSentAt: new Date().toISOString(),
-        proof: event.proof,
-        ...(event.position === undefined ? {} : { position: event.position }),
-      });
-      noteServerTime(out.serverNow);
-      if (out.ok && out.status === "verified") {
-        delivery.settle(mission.id, parcelId, "handedOver");
+  /** What the screen does with the sender's answer. Left meanwhile: only the cash still to enter calls the driver back. */
+  function answer(out: Outcome, alone: boolean) {
+    const signal = left();
+    setBusy(false);
+    switch (out.kind) {
+      case "done":
         if (out.missionStatus === "finished") {
-          delivery.finish(mission.id, {
-            trackingCode: mission.trackingCode,
-            at: event.occurredAt,
-            cashMillimes: mission.cashMillimes,
-          });
           // LIV-08: a mission with cash goes through AL12 before AL13.
-          void navigate(`${detail}/${mission.cashMillimes === null ? "termine" : "especes"}`, {
-            replace: true,
-          });
-        } else void navigate(detail, { replace: true });
-        void refresh();
+          if (!signal.aborted || (out.due && mission.cashMillimes !== null))
+            void navigate(`${detail}/${mission.cashMillimes === null ? "termine" : "especes"}`, {
+              replace: true,
+            });
+        } else if (!signal.aborted) void navigate(detail, { replace: true });
         return;
-      }
-      if (out.ok) {
-        // 200 `rejected`: the server stored the proof and used both images, so the next send needs fresh uploads.
-        pending.current = null;
-        setLocked(false);
-        ids.current = { photo: null, signature: null };
-        keys.current = { photo: crypto.randomUUID(), signature: crypto.randomUUID() };
-        capturedAt.current = null;
-        setProblem(
-          agentPath && (out.reason === "timeOutOfWindow" || out.reason === "clockUntrusted")
-            ? { kind: "agentTime", key: out.reason }
-            : { kind: "rejected", key: rejectedKey(out.reason) },
-        );
-        if (out.reason === "missionEnded" || out.reason === "stateChanged") setOver(true);
-        void refresh();
+      case "kept":
+        if (!out.durable) {
+          setKept(out.id);
+          setProblem({ kind: "noRoom" });
+          void out.later?.then((next) => answer(next, alone));
+        } else if (out.last && mission.cashMillimes !== null) {
+          if (out.due || !signal.aborted) void navigate(`${detail}/especes`, { replace: true });
+        } else if (!signal.aborted) void navigate(detail, { replace: true });
         return;
-      }
-      // The server wants an agent: the panel shows, the signature and the photo stay (a refusal used neither).
-      if (out.reason === "agentRequired" || (out.reason === "proofKindNotAllowed" && agentPath)) {
-        pending.current = null;
-        setLocked(false);
-        if (out.reason === "agentRequired") {
-          delivery.lock(mission.id, parcelId);
-          setGated(true);
-        }
-        setAnswered(null);
-        // Nothing to say "again" when the driver had never asked: the panel's own sentence is enough.
-        setRefused(validation !== null);
-        void refresh();
+      case "waiting":
+      case "gone":
+        if (!signal.aborted) void navigate(detail, { replace: true });
         return;
-      }
-      if (out.reason !== "unavailable" && out.reason !== "offline") {
-        pending.current = null;
-        setLocked(false);
-      }
-      if (out.reason === "photoUsed") {
-        ids.current = { photo: null, signature: null };
-        keys.current = { photo: crypto.randomUUID(), signature: crypto.randomUUID() };
-      }
-      const reason: MissionRefusal =
-        out.reason === "codeInvalid"
-          ? "invalidRequest"
-          : out.reason === "positionRequired" || out.reason === "proofKindNotAllowed"
-            ? "invalidRequest"
-            : out.reason;
-      setProblem({ kind: "refusal", reason });
-    } catch {
-      setProblem({ kind: "refusal", reason: "unavailable" });
-    } finally {
-      setBusy(false);
+      case "refused":
+        break;
+      default:
+        return;
     }
+    setKept(null);
+    const serverId = (key: string) => out.photos.find((p) => p.key === key)?.photoId ?? null;
+    ids.current = {
+      photo: serverId(keys.current.photo),
+      signature: serverId(keys.current.signature),
+    };
+    const fresh = () => {
+      ids.current = { photo: null, signature: null };
+      keys.current = { photo: crypto.randomUUID(), signature: crypto.randomUUID() };
+    };
+    if (out.stage === "upload") {
+      setProblem(photoProblem(out.reason));
+      return;
+    }
+    if (out.stage === "rejected") {
+      // 200 `rejected`: the server stored the proof and used both images, so the next send needs fresh uploads.
+      fresh();
+      setProblem(
+        agentPath && (out.reason === "timeOutOfWindow" || out.reason === "clockUntrusted")
+          ? { kind: "agentTime", key: out.reason }
+          : {
+              kind: "rejected",
+              key: problemKey(
+                { kind: "rejected", reason: out.reason },
+                "proof",
+                alone ? "photo" : "signatureAndPhoto",
+              ),
+            },
+      );
+      if (out.reason === "missionEnded" || out.reason === "stateChanged") setOver(true);
+      return;
+    }
+    // The server wants an agent: the panel shows, the signature and the photo stay (a refusal used neither).
+    if (out.reason === "agentRequired" || (out.reason === "proofKindNotAllowed" && agentPath)) {
+      if (out.reason === "agentRequired") setGated(true);
+      setAnswered(null);
+      // Nothing to say "again" when the driver had never asked: the panel's own sentence is enough.
+      setRefused(validation !== null);
+      void refresh();
+      return;
+    }
+    if (out.reason === "photoUsed") fresh();
+    const reason: MissionRefusal =
+      out.reason === "codeInvalid" ||
+      out.reason === "positionRequired" ||
+      out.reason === "proofKindNotAllowed"
+        ? "invalidRequest"
+        : out.reason;
+    setProblem({ kind: "refusal", reason });
   }
 
   return (
@@ -352,7 +368,12 @@ export function PhotoStep({ mission, parcelId }: { mission: Mission; parcelId: s
           <SignaturePad
             canvasRef={canvas}
             signed={signed}
-            onSignedChange={setSigned}
+            // A changed drawing is another image: its own upload, never the earlier one's id.
+            onSignedChange={(drawn) => {
+              keys.current.signature = "";
+              ids.current.signature = null;
+              setSigned(drawn);
+            }}
             disabled={locked || busy || over}
           />
         </section>
@@ -391,12 +412,6 @@ export function PhotoStep({ mission, parcelId }: { mission: Mission; parcelId: s
         )}
       </div>
 
-      {locked ? (
-        <Alert tone="warning" className="text-start">
-          {tp("pendingLocked")}
-        </Alert>
-      ) : null}
-
       {problem === null ? null : (
         <div ref={problemRef} tabIndex={-1} className="outline-none">
           {problem.kind === "refusal" ? (
@@ -411,11 +426,13 @@ export function PhotoStep({ mission, parcelId }: { mission: Mission; parcelId: s
             </Alert>
           ) : (
             <Alert tone="error" className="text-start">
-              {problem.kind === "photo"
-                ? t(problem.key)
-                : problem.kind === "sig"
-                  ? t("sigMissing")
-                  : t("photoMissing")}
+              {problem.kind === "noRoom"
+                ? to("noRoom")
+                : problem.kind === "photo"
+                  ? t(problem.key)
+                  : problem.kind === "sig"
+                    ? t("sigMissing")
+                    : t("photoMissing")}
             </Alert>
           )}
         </div>

@@ -3,7 +3,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter } from "react-router";
 import { IntlProvider } from "use-intl";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { messages } from "@fastgo/i18n";
+import { formatDate, messages } from "@fastgo/i18n";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -15,7 +15,12 @@ const delivery = {
   items: [] as unknown[],
   refusedCash: [] as unknown[],
   dismissRefusedCash: vi.fn(),
+  problems: [] as unknown[],
+  clearProblem: vi.fn(),
+  isStuck: vi.fn((_item: unknown) => false),
 };
+const platform = vi.hoisted(() => vi.fn(() => "android"));
+vi.mock("@/lib/platform", () => ({ phonePlatform: platform }));
 vi.mock("@/components/missions-provider", () => ({ useMissions: () => ({ delivery }) }));
 const { PendingScreen } = await import("./pending");
 const { PendingBanner } = await import("@/components/pending-banner");
@@ -63,6 +68,16 @@ const cash = {
 };
 
 describe("LIV-10 AL15 pending list", () => {
+  it("LIV-10 an item the server does not answer says so on its line only", async () => {
+    delivery.items = [proof, cash];
+    delivery.isStuck.mockImplementation((item) => item === proof);
+    await render(<PendingScreen />);
+    const [first, second] = host.querySelectorAll("li");
+    expect(first!.textContent).toContain(t.stuck);
+    expect(second!.textContent).not.toContain(t.stuck);
+    delivery.isStuck.mockImplementation(() => false);
+  });
+
   it("LIV-10 lists the proof and the cash entry with the time in Tunis, and retries now", async () => {
     delivery.items = [proof, cash];
     await render(<PendingScreen />);
@@ -126,5 +141,116 @@ describe("LIV-10 AL15 pending list", () => {
     await render(<PendingBanner />);
     expect(host.textContent).toContain(t.refusedBanner);
     delivery.refusedCash = [];
+  });
+});
+
+describe("LIV-10 AL15 photos and refused actions", () => {
+  const photo = (file: string, bytes: number) => ({ key: file, file, bytes, photoId: null });
+  const signed = {
+    ...proof,
+    request: {
+      ...proof.request,
+      proof: { kind: "signatureAndPhoto", signaturePhotoId: "s", photoId: "p" },
+    },
+    photos: [photo("s", 20_000), photo("p", 220_000)],
+  };
+  const failure = {
+    kind: "failure",
+    missionId: "m2",
+    trackingCode: "FG-AAAA-BBBB",
+    queuedAt: "2026-12-16T13:18:00.000Z",
+    failure: { eventId: "f1", occurredAt: "2026-12-16T13:18:00.000Z", parcels: [] },
+    // two parcels, one file: counted once
+    photos: [photo("f", 240_000), { ...photo("f", 240_000), key: "k2" }],
+  };
+
+  it("LIV-10 a proof with photos and a failed delivery show what they are, when and how heavy", async () => {
+    delivery.items = [signed, failure];
+    await render(<PendingScreen />);
+    const rows = [...host.querySelectorAll("li")].map((li) => li.textContent);
+    expect(rows[0]).toContain("Remise FG-7K4M-2QXP");
+    const time = formatDate(signed.queuedAt, "fr", "time");
+    expect(rows[0]).toContain(`${time}, signature et photo, 240 Ko`);
+    expect(rows[1]).toContain("Livraison impossible FG-AAAA-BBBB");
+    expect(rows[1]).toContain(`${time}, photo, 240 Ko`);
+    expect(host.textContent).not.toContain(t.keepOpen);
+    delivery.items = [];
+  });
+
+  it("LIV-10 R407 on iPhone AL15 and the banner say to keep the app open", async () => {
+    platform.mockReturnValue("ios");
+    delivery.items = [signed];
+    await render(<PendingScreen />);
+    expect(host.textContent).toContain(t.keepOpen);
+    act(() => root.unmount());
+    host.remove();
+    await render(<PendingBanner />);
+    expect(host.textContent).toContain(t.bannerKeepOpen);
+    platform.mockReturnValue("android");
+    delivery.items = [];
+  });
+
+  it.each(["timeOutOfWindow", "clockUntrusted"] as const)(
+    "T16 LIV-10 a refused photo proof (%s) does not say to enter the code",
+    async (reason) => {
+      delivery.problems = [
+        {
+          missionId: "m1",
+          parcelId: "p1",
+          trackingCode: "FG-X",
+          action: "proof",
+          proof: "photo",
+          problem: { kind: "rejected", reason },
+        },
+      ];
+      await render(<PendingScreen />);
+      const problem = messages.fr.driverApp.delivery.problem;
+      expect(host.textContent).toContain(problem[`${reason}Photo`]);
+      expect(host.textContent).not.toContain(problem[reason]);
+      delivery.problems = [];
+    },
+  );
+
+  it("T16 T18 LIV-10 refused proofs and failures are listed with their reason until 'Compris'", async () => {
+    delivery.items = [];
+    const failed = (parcelId: string) => ({
+      missionId: "m2",
+      parcelId,
+      trackingCode: "FG-AAAA-BBBB",
+      action: "failure",
+      problem: { kind: "refusal", reason: "parcelState" },
+    });
+    delivery.problems = [
+      {
+        missionId: "m1",
+        parcelId: "p1",
+        trackingCode: "FG-7K4M-2QXP",
+        action: "proof",
+        problem: { kind: "photo", reason: "lost" },
+      },
+      failed("p2"),
+      failed("p3"),
+    ];
+    await render(<PendingBanner />);
+    expect(host.textContent).toContain(t.refusedActionsBanner);
+    act(() => root.unmount());
+    host.remove();
+    await render(<PendingScreen />);
+    const text = host.textContent ?? "";
+    expect(text).toContain(t.refusedActionsHeading);
+    expect(text).not.toContain(t.refusedHeading);
+    expect(text).toContain(messages.fr.driverApp.delivery.problem.photoLost);
+    expect(text).toContain(messages.fr.driverApp.delivery.problem.failureRefused);
+    const buttons = [...host.querySelectorAll("button")].filter(
+      (b) => b.textContent === t.refusedDismiss,
+    );
+    // The two parcels of one failed delivery are one line.
+    expect(buttons).toHaveLength(2);
+    await act(async () => buttons[1]!.click());
+    expect(delivery.clearProblem.mock.calls).toEqual([
+      ["m2", "p2"],
+      ["m2", "p3"],
+    ]);
+    delivery.problems = [];
   });
 });

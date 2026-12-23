@@ -5,6 +5,7 @@ import {
   checkOfflineProof,
   needsAgent,
   proofKinds,
+  problemKey,
   rejectedKey,
   type OfflineCheckInput,
 } from "./delivery-proof";
@@ -100,4 +101,17 @@ describe("needsAgent (LIV-07, R401, T15)", () => {
     expect(needsAgent("codeOrPhotoWithPosition", true, false)).toBe(true);
     expect(needsAgent("codeOrSignatureAndPhoto", false, true)).toBe(true);
   });
+});
+
+describe("problemKey (LIV-10, AL09 and AL15)", () => {
+  it.each(["timeOutOfWindow", "clockUntrusted"] as const)(
+    "T16 %s: a photo proof gets words that do not ask for the code; a code proof and an old row keep theirs",
+    (reason) => {
+      const problem = { kind: "rejected" as const, reason };
+      expect(problemKey(problem, "proof", "photo")).toBe(`${reason}Photo`);
+      expect(problemKey(problem, "proof", "signatureAndPhoto")).toBe(`${reason}Photo`);
+      expect(problemKey(problem, "proof", "code")).toBe(reason);
+      expect(problemKey(problem, "proof")).toBe(reason);
+    },
+  );
 });
