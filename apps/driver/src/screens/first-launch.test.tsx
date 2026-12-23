@@ -411,6 +411,19 @@ describe("LIV-01 first launch screen", () => {
     expect(s.send).not.toHaveBeenCalled();
   });
 
+  it("LIV-01 the code cannot be edited while it is being sent", async () => {
+    const s = spies();
+    await answer({ ok: false, reason: "wrongCode", attemptsLeft: 4 });
+    let finish!: (result: { ok: false; reason: "unavailable" }) => void;
+    s.register.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+    await type(WALID.smsCode);
+    await submit();
+    await type("12");
+    expect(input().value).toBe(WALID.smsCode);
+    await act(async () => finish({ ok: false, reason: "unavailable" }));
+    await settle();
+  });
+
   it("LIV-01 the notice on sign-in is gone at the first key press", async () => {
     lookupSays({ known: false });
     vi.spyOn(driverAuthPort(), "registerPhone").mockImplementationOnce(async () => {
