@@ -26,7 +26,11 @@ export function useCash(): { load: CashLoad; reload(): Promise<void> } {
       ]);
       const openRow = list.find((s) => s.status === "open");
       const open = openRow === undefined ? null : await cashPort().session(openRow.id);
-      const pending = [...list.filter((s) => s.status !== "open"), ...settled];
+      // A gap settled between the two reads is in both: its newer state is the one shown.
+      const pending = [
+        ...list.filter((s) => s.status !== "open" && !settled.some((x) => x.id === s.id)),
+        ...settled,
+      ];
       if (mine === latest.current) setLoad({ status: "ok", open, pending });
     } catch {
       // A read that failed after a good one keeps the last good screen: only the first read shows the error.

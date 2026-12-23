@@ -26,7 +26,7 @@ import {
 } from "./cash-seed.ts";
 import { seedMerchants, startRedis, startTestDb, type TestDb } from "./harness.ts";
 
-// GH-466 (migration 0122; Helmi, 23 Dec 2026): a cash count with a gap that the driver never answers is settled without them once
+// GH-466 (migration 0124; Helmi, 23 Dec 2026): a cash count with a gap that the driver never answers is settled without them once
 // `cash_answer_hours` (48) have passed, with a reason the audit log keeps. Their late answer is kept and changes no decision. Over HTTP with
 // the API clock, plus direct calls of the definers, and the weekly control of management. Scenario IDs: R702 R703 R704 R705 R706, DR29, CC2,
 // T27, T46.

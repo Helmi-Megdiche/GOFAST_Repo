@@ -313,6 +313,14 @@ describe("T45 R701 LIV-09 AL16 caisse", () => {
     },
   );
 
+  it("R702 GH-466 a gap settled between the two reads is shown once, as settled", async () => {
+    const settled = session({ id: "s9", status: "closed", settledWithoutDriver: true });
+    cash.settledUnanswered.mockResolvedValue([settled]);
+    await show(null, [session({ id: "s9", status: "counted" })]);
+    const links = host.querySelectorAll('a[href="/fr/caisse/remise/s9"]');
+    expect([...links].map((a) => a.textContent)).toEqual([t.cash.settledOpen]);
+  });
+
   it("T45 a warn state shows the warning, a reached state the block, ok neither", async () => {
     await show(session());
     expect(host.querySelector('[data-testid^="ceiling-"]')).toBeNull();

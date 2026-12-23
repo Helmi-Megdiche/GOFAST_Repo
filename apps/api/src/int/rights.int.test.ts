@@ -1534,7 +1534,7 @@ const SETTING_COLUMNS = [
   "retry_fee_millimes",
   "return_fee_millimes",
   "travel_fee_millimes",
-  "cash_answer_hours", // GH-466 (0122)
+  "cash_answer_hours", // GH-466 (0124)
   "cash_ceiling_b2b_millimes",
   "cash_ceiling_b2c_millimes",
   "cash_handover_cutoff_hour",
@@ -1745,7 +1745,7 @@ const INVOICE_WRITER: Record<string, Rights> = {
         "resolved_at",
         "resolved_by",
         "resolved_decision",
-        "settled_without_driver", // GH-466 (0122)
+        "settled_without_driver", // GH-466 (0124)
         "status",
       ],
     },
@@ -1803,7 +1803,7 @@ const CASH_WRITER: Record<string, Rights> = {
   "core.pricing_settings": {
     c: {
       SELECT: [
-        "cash_answer_hours", // GH-466 (0122)
+        "cash_answer_hours", // GH-466 (0124)
         "cash_ceiling_b2b_millimes",
         "cash_ceiling_b2c_millimes",
         "cash_handover_cutoff_hour",
@@ -1837,7 +1837,7 @@ const CASH_WRITER: Record<string, Rights> = {
         "resolved_at",
         "resolved_by",
         "resolved_decision",
-        "settled_without_driver", // GH-466 (0122)
+        "settled_without_driver", // GH-466 (0124)
         "status",
       ],
     },
@@ -1870,7 +1870,7 @@ const CASH_WRITER: Record<string, Rights> = {
   // Insert, and RA7 (0113): gestion.close_cash_alerts marks those of a settled cash session handled.
   "gestion.staff_alerts": {
     c: {
-      // GH-466 (0122): `dedupe_key`, a late disagreement is not closed with its settled session
+      // GH-466 (0124): `dedupe_key`, a late disagreement is not closed with its settled session
       SELECT: ["dedupe_key", "entity", "entity_id", "handled_at", "id", "kind"],
       UPDATE: ["handled_at"],
       INSERT: [
