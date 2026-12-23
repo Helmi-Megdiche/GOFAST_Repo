@@ -534,7 +534,8 @@ export function createApiMissions(
             return { ok: false, reason: "unavailable" };
         }
       } catch (caught) {
-        if (caught instanceof NetworkError) return { ok: false, reason: "unavailable" };
+        if (caught instanceof NetworkError)
+          return { ok: false, reason: "unavailable", offline: true };
         throw caught;
       }
     },

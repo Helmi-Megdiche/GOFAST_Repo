@@ -14,7 +14,8 @@ const NOW = "2026-12-09T10:00:00.000Z";
 const A = "5d3a8c10-6b2e-4f41-9a77-1c0e2b8d4a01";
 const B = "5d3a8c10-6b2e-4f41-9a77-1c0e2b8d4a02";
 const port = { submitProof: vi.fn(), uploadPhoto: vi.fn(), deliveryFailed: vi.fn() };
-vi.mock("@/lib/data", () => ({ missionPort: () => port, cashPort: () => ({}) }));
+const cashBox = {};
+vi.mock("@/lib/data", () => ({ missionPort: () => port, cashPort: () => cashBox }));
 vi.mock("@/lib/position", () => ({
   currentPosition: () => Promise.resolve({ lat: 36.8, lng: 10.18, accuracyM: 12 }),
 }));
@@ -316,5 +317,79 @@ describe("LIV-10 the photo screen on the real memory", () => {
       vi.useRealTimers();
       clock.mockRestore();
     }
+  });
+
+  const slowPhoto = async () => {
+    let answer: (v: unknown) => void = () => {};
+    port.uploadPhoto.mockImplementationOnce(() => new Promise((r) => (answer = r)));
+    await photoAndSend();
+    await act(async () => root.render(<App gone />));
+    return async (v: unknown) => {
+      await act(async () => answer(v));
+      await settle();
+    };
+  };
+  const state = (parcelId: string) => provider.delivery!.parcelState("m1", parcelId);
+
+  it("LIV-10 a parcel whose photo is still being sent waits: it cannot be started again, and the next one is the last", async () => {
+    await act(async () => root.render(<App />));
+    const answer = await slowPhoto();
+    expect(state(B)).toBe("pendingCheck");
+    expect(provider.delivery!.isLast(mission, A)).toBe(true);
+    port.submitProof.mockResolvedValue({ ok: false, reason: "photoUsed", serverNow: NOW });
+    await answer({ ok: true, photoId: "ph" });
+    expect(state(B)).toBe("inTransit");
+    expect(provider.delivery!.problem("m1", B)).toEqual({ kind: "refusal", reason: "photoUsed" });
+  });
+
+  it("LIV-08 LIV-10 the cash entered while an earlier parcel is still being sent goes after both proofs and is not asked twice", async () => {
+    const cash = vi.fn(() => Promise.resolve({ ok: true }));
+    Object.assign(cashBox, { enterMissionCash: cash });
+    const sent = serverRule();
+    await act(async () => root.render(<App />));
+    const answer = await slowPhoto();
+    const delivery = () => provider.delivery!;
+    await act(async () => void delivery().queue(codeOfA()));
+    act(() => void delivery().finish("m1", { trackingCode: "FG-X", at: NOW, cashMillimes: 48500 }));
+    await act(async () =>
+      delivery().queueCash({
+        missionId: "m1",
+        trackingCode: "FG-X",
+        collectedMillimes: 40000,
+        expectedMillimes: 48500,
+        reason: "paidLess",
+      }),
+    );
+    await settle();
+    expect(cash).not.toHaveBeenCalled();
+    await answer({ ok: false, reason: "unavailable" });
+    await act(async () => void (await delivery().retry()));
+    expect(sent).toEqual(["B verified", "A verified"]);
+    expect(cash).toHaveBeenCalledTimes(1);
+    expect(delivery().refusedCash).toEqual([]);
+    let due = true;
+    act(
+      () =>
+        void (due = delivery().finish("m1", {
+          trackingCode: "FG-X",
+          at: NOW,
+          cashMillimes: 48500,
+        })),
+    );
+    expect(due).toBe(false);
+  });
+
+  it("LIV-10 R402 the time without a network does not count toward the end of the hold", async () => {
+    const { HOLD_MAX_MS } = await import("@/components/delivery-memory");
+    await act(async () => root.render(<App gone />));
+    await act(async () => void provider.delivery!.queue(codeOfA()));
+    port.submitProof.mockResolvedValue(offline);
+    await act(async () => void (await provider.delivery!.retry()));
+    const start = Date.now();
+    vi.spyOn(Date, "now").mockReturnValue(start + HOLD_MAX_MS + 1000);
+    port.submitProof.mockResolvedValue({ ok: false, reason: "unavailable", serverNow: NOW });
+    let free: boolean | null = null;
+    await act(async () => void (free = await provider.delivery!.mayAct()));
+    expect(free).toBe(false);
   });
 });

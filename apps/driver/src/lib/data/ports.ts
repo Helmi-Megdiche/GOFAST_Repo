@@ -273,7 +273,10 @@ export type PhotoRefusal =
   /** 503, a lost answer, or any other answer: send again with the same key. */
   | "unavailable";
 
-export type PhotoResult = { ok: true; photoId: string } | { ok: false; reason: PhotoRefusal };
+export type PhotoResult =
+  | { ok: true; photoId: string }
+  /** `offline`: with `unavailable`, the request got no answer at all (cut, timeout). */
+  | { ok: false; reason: PhotoRefusal; offline?: true };
 
 /** The reason codes of `pickupFailed` are the contract's `FailureReasonCode` (`FAILURE_REASONS` of the domain). */
 export type PickupFailure = {

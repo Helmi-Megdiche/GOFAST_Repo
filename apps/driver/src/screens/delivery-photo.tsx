@@ -4,6 +4,7 @@ import { useLocale, useTranslations } from "use-intl";
 import { Alert, Button, Icon } from "@fastgo/ui";
 import { AgentPanel } from "@/components/agent-panel";
 import { uploadProblem, type ParcelProblem } from "@/components/delivery-memory";
+import { useFlight } from "@/components/use-flight";
 import { DeliveryGate } from "@/components/delivery-gate";
 import { useMissions } from "@/components/missions-provider";
 import { BackLink, RefusalAlert, StepHeading } from "@/components/pickup-parts";
@@ -90,13 +91,7 @@ export function PhotoStep({ mission, parcelId }: { mission: Mission; parcelId: s
   });
   const draft = useRef<Draft | null>(null);
   // The driver may leave the screen while it sends: a final refusal is then said on the parcel (`noteProblem`).
-  const mounted = useRef(true);
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
+  const { mounted, fly } = useFlight(delivery, mission.id);
   const problemRef = useRef<HTMLDivElement>(null);
   const agentRef = useRef<HTMLDivElement>(null);
   const detail = `/${locale}/missions/${mission.id}`;
@@ -175,7 +170,9 @@ export function PhotoStep({ mission, parcelId }: { mission: Mission; parcelId: s
     if (draft.current !== null) {
       const retried = draft.current;
       const ahead = delivery.drain();
-      return void delivery.liveProof(retried.occurredAt, () => deliver(retried, ahead));
+      return void fly([parcelId], "pendingCheck", () =>
+        delivery.liveProof(retried.occurredAt, () => deliver(retried, ahead)),
+      );
     }
     if (waitingAgent) return;
     // R402: the time of this press, not of the photo (an offer accepted in between must not outdate the proof) nor of a retry (the
@@ -188,7 +185,9 @@ export function PhotoStep({ mission, parcelId }: { mission: Mission; parcelId: s
     // LIV-10: nothing live may overtake a proof that waits; asked first, so that it does not wait for this one. From this press until it
     // is answered or queued, the proof holds back the actions asked from now on (the offer alert).
     const ahead = delivery.drain();
-    await delivery.liveProof(pressedAt, () => capture(photo, pressedAt, ahead));
+    await fly([parcelId], "pendingCheck", () =>
+      delivery.liveProof(pressedAt, () => capture(photo, pressedAt, ahead)),
+    );
   }
 
   /** Builds the event of this press and sends it. */
@@ -299,19 +298,21 @@ export function PhotoStep({ mission, parcelId }: { mission: Mission; parcelId: s
     if (!stored) {
       setLocked(true);
       setProblem({ kind: "noRoom" });
+      leftWith({ kind: "photo", reason: "lost" }, current);
       return;
     }
     draft.current = null;
     const last = delivery.isLast(mission, parcelId);
     // LIV-08: the cash of the last parcel is in the driver's hands now; its entry waits behind the proof.
     if (last && mission.cashMillimes !== null) {
-      delivery.finish(mission.id, {
+      const due = delivery.finish(mission.id, {
         trackingCode: mission.trackingCode,
         at: current.occurredAt,
         cashMillimes: mission.cashMillimes,
       });
-      if (delivery.active()) void navigate(`${detail}/especes`, { replace: true });
-    } else if (delivery.active()) void navigate(detail, { replace: true });
+      if (delivery.active() && (due || mounted.current))
+        void navigate(`${detail}/especes`, { replace: true });
+    } else if (mounted.current) void navigate(detail, { replace: true });
   }
 
   async function deliver(current: Draft, ahead: Promise<boolean>) {
@@ -347,16 +348,18 @@ export function PhotoStep({ mission, parcelId }: { mission: Mission; parcelId: s
       if (out.ok && out.status === "verified") {
         delivery.settle(mission.id, parcelId, "handedOver");
         if (out.missionStatus === "finished") {
-          delivery.finish(mission.id, {
+          const due = delivery.finish(mission.id, {
             trackingCode: mission.trackingCode,
             at: current.occurredAt,
             cashMillimes: mission.cashMillimes,
           });
           // LIV-08: a mission with cash goes through AL12 before AL13.
-          void navigate(`${detail}/${mission.cashMillimes === null ? "termine" : "especes"}`, {
-            replace: true,
-          });
-        } else void navigate(detail, { replace: true });
+          // Left meanwhile: only the cash still to enter calls the driver back.
+          if (mounted.current || (due && mission.cashMillimes !== null))
+            void navigate(`${detail}/${mission.cashMillimes === null ? "termine" : "especes"}`, {
+              replace: true,
+            });
+        } else if (mounted.current) void navigate(detail, { replace: true });
         void refresh();
         return;
       }

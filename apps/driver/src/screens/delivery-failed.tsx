@@ -4,6 +4,7 @@ import { useLocale, useTranslations } from "use-intl";
 import { FAILURE_REASONS, type FailureReason } from "@fastgo/domain";
 import { Alert, Button, Checkbox, Field, Icon, Ltr, RadioCard, Textarea } from "@fastgo/ui";
 import { uploadProblem, type ParcelProblem } from "@/components/delivery-memory";
+import { useFlight } from "@/components/use-flight";
 import { DeliveryGate } from "@/components/delivery-gate";
 import { useMissions } from "@/components/missions-provider";
 import { BackLink, RefusalAlert, StepHeading } from "@/components/pickup-parts";
@@ -56,13 +57,7 @@ export function FailStep({ mission }: { mission: Mission }) {
   // The event as captured, its `photoId`s still the upload keys.
   const draft = useRef<{ failure: DeliveryFailure; photo: Blob } | null>(null);
   // The driver may leave the screen while it sends: a final refusal is then said on the parcel (`noteProblem`).
-  const mounted = useRef(true);
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
+  const { mounted, fly } = useFlight(delivery, mission.id);
   const problemRef = useRef<HTMLDivElement>(null);
   const detail = `/${locale}/missions/${mission.id}`;
 
@@ -99,38 +94,43 @@ export function FailStep({ mission }: { mission: Mission }) {
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (busy || preparing) return;
-    if (draft.current !== null) return void deliver(draft.current);
+    if (draft.current !== null) {
+      const retried = draft.current;
+      return void fly(chosen, "pendingFailure", () => deliver(retried));
+    }
     if (chosen.length === 0) return setProblem({ kind: "parcels" });
     if (reason === null) return setProblem({ kind: "reason" });
     if (reason === "other" && text.trim() === "") return setProblem({ kind: "note" });
     if (photo === null) return setProblem({ kind: "photoMissing" });
     // The time of the press, before anything is awaited.
     const occurredAt = new Date().toISOString();
-    setBusy(true);
-    setProblem(null);
-    try {
-      const position: ProofPosition | null = await currentPosition(5000);
-      draft.current = {
-        photo,
-        failure: {
-          eventId: crypto.randomUUID(),
-          occurredAt,
-          ...(position === null ? {} : { position }),
-          parcels: chosen.map((parcelId) => ({
-            parcelId,
-            reasonCode: reason,
-            ...(reason === "other" ? { reasonNote: text.trim() } : {}),
-            photoId: (keys.current[parcelId] ??= crypto.randomUUID()),
-            offlineFailedAttempts: delivery.wrongCount(mission.id, parcelId),
-          })),
-        },
-      };
-    } catch {
-      setProblem({ kind: "refusal", reason: "unavailable" });
-      setBusy(false);
-      return;
-    }
-    await deliver(draft.current);
+    await fly(chosen, "pendingFailure", async () => {
+      setBusy(true);
+      setProblem(null);
+      try {
+        const position: ProofPosition | null = await currentPosition(5000);
+        draft.current = {
+          photo,
+          failure: {
+            eventId: crypto.randomUUID(),
+            occurredAt,
+            ...(position === null ? {} : { position }),
+            parcels: chosen.map((parcelId) => ({
+              parcelId,
+              reasonCode: reason,
+              ...(reason === "other" ? { reasonNote: text.trim() } : {}),
+              photoId: (keys.current[parcelId] ??= crypto.randomUUID()),
+              offlineFailedAttempts: delivery.wrongCount(mission.id, parcelId),
+            })),
+          },
+        };
+      } catch {
+        setProblem({ kind: "refusal", reason: "unavailable" });
+        setBusy(false);
+        return;
+      }
+      await deliver(draft.current);
+    });
   }
 
   function leftWith(problem: ParcelProblem, current: { failure: DeliveryFailure }) {
@@ -197,10 +197,11 @@ export function FailStep({ mission }: { mission: Mission }) {
     if (!stored) {
       setLocked(true);
       setProblem({ kind: "noRoom" });
+      leftWith({ kind: "photo", reason: "lost" }, current);
       return;
     }
     draft.current = null;
-    if (!delivery.active()) return;
+    if (!mounted.current) return;
     // Nothing left to hand over: like the online answer that ends the mission, back to the list (the mission leaves it once this is sent).
     if (delivery.isLast(mission, ...current.failure.parcels.map((p) => p.parcelId)))
       void navigate(`/${locale}/missions`, { state: { notice: "deliveryFailedKept" } });
@@ -236,10 +237,11 @@ export function FailStep({ mission }: { mission: Mission }) {
           delivery.reported(mission.id, p.parcelId, p.offlineFailedAttempts);
           delivery.settle(mission.id, p.parcelId, "failed");
         }
+        void refresh();
+        if (!mounted.current) return;
         if (result.mission.status === "finished")
           void navigate(`/${locale}/missions`, { state: { notice: "deliveryFailed" } });
         else void navigate(detail);
-        void refresh();
         return;
       }
       if (result.reason === "unavailable" || result.reason === "offline")

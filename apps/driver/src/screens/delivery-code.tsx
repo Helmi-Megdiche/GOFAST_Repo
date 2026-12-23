@@ -3,6 +3,7 @@ import { Link, useNavigate, type NavigateOptions } from "react-router";
 import { useLocale, useTranslations } from "use-intl";
 import { Alert, Badge, Button, Icon, Ltr } from "@fastgo/ui";
 import { DeliveryGate } from "@/components/delivery-gate";
+import { useFlight } from "@/components/use-flight";
 import { useMissions } from "@/components/missions-provider";
 import { BackLink, RefusalAlert, StepHeading } from "@/components/pickup-parts";
 import {
@@ -72,9 +73,11 @@ export function CodeStep({ mission, parcelId }: { mission: Mission; parcelId: st
   const item = mission.items.find((i) => i.parcelId === parcelId);
   const detail = `/${locale}/missions/${mission.id}`;
 
-  /** Not after a sign-out: the screen may be another driver's by then. */
-  const go = (to: string, options?: NavigateOptions) => {
-    if (delivery.active()) void navigate(to, options);
+  const { mounted, fly } = useFlight(delivery, mission.id);
+
+  /** Not once the driver left the screen, unless the cash is still to be entered (`due`), and never after a sign-out. */
+  const go = (to: string, options: NavigateOptions, due = false) => {
+    if (delivery.active() && (mounted.current || due)) void navigate(to, options);
   };
 
   function press(digit: string) {
@@ -92,7 +95,7 @@ export function CodeStep({ mission, parcelId }: { mission: Mission; parcelId: st
     // Until answered or queued, this proof holds back the actions asked from now on (the offer alert).
     const at =
       attempt.current?.code === code ? attempt.current.occurredAt : new Date().toISOString();
-    await delivery.liveProof(at, async () => {
+    const send = async () => {
       try {
         if (attempt.current?.code !== code) {
           // R403: the position is optional for a code: one short try, never a reason to wait longer or to refuse.
@@ -134,7 +137,7 @@ export function CodeStep({ mission, parcelId }: { mission: Mission; parcelId: st
           if (out.status === "verified") {
             delivery.settle(mission.id, parcelId, "handedOver");
             if (out.missionStatus === "finished") {
-              delivery.finish(mission.id, {
+              const due = delivery.finish(mission.id, {
                 trackingCode: mission.trackingCode,
                 at: occurredAt,
                 cashMillimes: mission.cashMillimes,
@@ -143,6 +146,7 @@ export function CodeStep({ mission, parcelId }: { mission: Mission; parcelId: st
               go(
                 `/${locale}/missions/${mission.id}/${mission.cashMillimes === null ? "termine" : "especes"}`,
                 { replace: true },
+                due && mission.cashMillimes !== null,
               );
             } else go(detail, { replace: true });
             void refresh();
@@ -199,12 +203,12 @@ export function CodeStep({ mission, parcelId }: { mission: Mission; parcelId: st
               // opens at once, and its entry waits in the queue behind this proof (the contract takes the entry after the finish).
               const last = delivery.isLast(mission, parcelId);
               if (last && mission.cashMillimes !== null) {
-                delivery.finish(mission.id, {
+                const due = delivery.finish(mission.id, {
                   trackingCode: mission.trackingCode,
                   at: occurredAt,
                   cashMillimes: mission.cashMillimes,
                 });
-                go(`/${locale}/missions/${mission.id}/especes`, { replace: true });
+                go(`/${locale}/missions/${mission.id}/especes`, { replace: true }, due);
                 return;
               }
               go(detail, { replace: true });
@@ -244,7 +248,8 @@ export function CodeStep({ mission, parcelId }: { mission: Mission; parcelId: st
       } finally {
         setBusy(false);
       }
-    });
+    };
+    await fly([parcelId], "pendingCheck", () => delivery.liveProof(at, send));
   }
 
   const name = mission.delivery.name;

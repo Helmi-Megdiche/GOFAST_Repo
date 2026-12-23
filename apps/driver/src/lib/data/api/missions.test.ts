@@ -560,6 +560,7 @@ describe("R502 POST /v1/missions/{id}/photos", () => {
     expect(await make(20).uploadPhoto(MISSION, file, KEY)).toEqual({
       ok: false,
       reason: "unavailable",
+      offline: true,
     });
   });
 
@@ -603,6 +604,7 @@ describe("R502 POST /v1/missions/{id}/photos", () => {
     expect(await port.uploadPhoto(MISSION, file, KEY)).toEqual({
       ok: false,
       reason: "unavailable",
+      offline: true,
     });
   });
 });

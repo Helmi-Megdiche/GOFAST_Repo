@@ -28,6 +28,7 @@ const delivery = {
   active: () => true,
   liveProof: vi.fn((_at: string, work: () => Promise<unknown>) => work()),
   noteProblem: vi.fn(),
+  leave: vi.fn(),
   isLast: vi.fn(() => false),
 };
 

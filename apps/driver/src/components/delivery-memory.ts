@@ -70,6 +70,8 @@ export type FinishedDelivery = {
 type Memory = StoredState & {
   /** Keyed, like `wrong`, `locked` and `problems`, by `tryKey(missionId, parcelId)`: a parcel has a second delivery mission (R501). */
   settled: Record<string, "handedOver" | "failed">;
+  /** Parcels whose screen was left while it still sends (memory only), with the state shown meanwhile. */
+  left: Record<string, ParcelState>;
 };
 
 const isProofOf = (i: QueueItem, missionId: string, parcelId: string): boolean =>
@@ -91,14 +93,15 @@ const hasProof = (items: QueueItem[]): boolean => items.some((i) => i.kind === "
 const stateIn = (m: Memory, missionId: string, parcelId: string): ParcelState => {
   if (m.items.some((i) => isProofOf(i, missionId, parcelId))) return "pendingCheck";
   if (m.items.some((i) => isFailureOf(i, missionId, parcelId))) return "pendingFailure";
-  return m.settled[tryKey(missionId, parcelId)] ?? "inTransit";
+  const key = tryKey(missionId, parcelId);
+  return m.settled[key] ?? m.left[key] ?? "inTransit";
 };
 /** Removes the files of the items that left the queue without an answer (replaced by a newer proof of the same parcel). */
 const removeReplaced = (before: QueueItem[], after: QueueItem[]) => {
   const kept = filesOf(after);
   for (const file of filesOf(before)) if (!kept.has(file)) void photoStore.remove(file);
 };
-const toStored = ({ settled: _settled, ...stored }: Memory): StoredState => stored;
+const toStored = ({ settled: _settled, left: _left, ...stored }: Memory): StoredState => stored;
 
 const without = <T>(record: Record<string, T>, key: string): Record<string, T> =>
   Object.fromEntries(Object.entries(record).filter(([k]) => k !== key));
@@ -111,7 +114,11 @@ const STORED_REASONS: CashRefusal[] = [
   "reasonRequired",
 ];
 
-const fromStored = (driverId: string): Memory => ({ ...loadQueue(driverId), settled: {} });
+const fromStored = (driverId: string): Memory => ({
+  ...loadQueue(driverId),
+  settled: {},
+  left: {},
+});
 
 /** The cash entry the driver typed on AL12 (`collectedMillimes` null: received as expected). */
 export type CashEntryInput = {
@@ -166,7 +173,8 @@ export type DeliveryMemory = {
   clearProblem(missionId: string, parcelId: string): void;
   /** Every refusal of an action sent later, until dismissed (AL15). */
   problems: StoredProblem[];
-  finish(missionId: string, finished: FinishedDelivery): void;
+  /** The delivery ended. False when its cash is entered already: there is nothing more to ask. */
+  finish(missionId: string, finished: FinishedDelivery): boolean;
   finished(missionId: string): StoredFinished | null;
   /**
    * Before a live action: the server refuses a proof dated before the driver's latest recorded action, so nothing may overtake a
@@ -185,6 +193,8 @@ export type DeliveryMemory = {
    * photo scan is down, a file cannot be read) no longer blocks the driver's day.
    */
   mayAct(): Promise<boolean>;
+  /** The driver left the screen that sends these parcels: they show `state` and cannot be started again until `done`. */
+  leave(missionId: string, parcelIds: string[], state: ParcelState, done: Promise<unknown>): void;
   /** A final refusal that came after the driver left the screen: said on the parcel and on AL15. */
   noteProblem(problem: StoredProblem): void;
   /**
@@ -282,6 +292,8 @@ export function useDeliveryMemory(deps: {
   const watchers = useRef(new Set<() => void>());
   // Since when every run stops with a proof still waiting; null after any progress.
   const stuckSince = useRef<number | null>(null);
+  // The last stop was for lack of a network, not for an answer: that time does not count as stuck.
+  const noNetwork = useRef(false);
 
   /** Applies the change in memory and writes the row; false when the row could not be written. */
   const update = useCallback(
@@ -290,7 +302,10 @@ export function useDeliveryMemory(deps: {
       // now, never on this old copy.
       const owner = alive.current ? undefined : owners.get(driverId);
       if (owner !== undefined) return owner.update(change);
-      if (!alive.current) ref.current = { ...loadQueue(driverId), settled: ref.current.settled };
+      if (!alive.current) {
+        const { settled, left } = ref.current;
+        ref.current = { ...loadQueue(driverId), settled, left };
+      }
       ref.current = change(ref.current);
       setMemory(ref.current);
       for (const watch of [...watchers.current]) watch();
@@ -391,7 +406,10 @@ export function useDeliveryMemory(deps: {
         }
         if (!alive.current) return "stop";
         if (!result.ok) {
-          if (result.reason === "unavailable") return "stop";
+          if (result.reason === "unavailable") {
+            noNetwork.current = result.offline === true;
+            return "stop";
+          }
           drop(item, uploadProblem(result.reason));
           return "dropped";
         }
@@ -431,6 +449,7 @@ export function useDeliveryMemory(deps: {
       }
       if (!alive.current) return false;
       noteServerTime(outcome.serverNow);
+      noNetwork.current = !outcome.ok && outcome.reason === "offline";
       // No network or a server that does not answer: keep it, and do not try the others.
       if (!outcome.ok && (outcome.reason === "offline" || outcome.reason === "unavailable"))
         return false;
@@ -498,6 +517,7 @@ export function useDeliveryMemory(deps: {
       }
       if (!alive.current) return false;
       noteServerTime(result.serverNow);
+      noNetwork.current = !result.ok && result.reason === "offline";
       if (!result.ok && (result.reason === "offline" || result.reason === "unavailable"))
         return false;
       drop(item, result.ok ? null : { kind: "refusal", reason: result.reason }, (m) => {
@@ -588,6 +608,7 @@ export function useDeliveryMemory(deps: {
             }
           }
           tried.add(itemId(item));
+          noNetwork.current = false;
           let go: boolean;
           if (item.kind === "cash") go = await sendCash(item);
           else {
@@ -607,7 +628,7 @@ export function useDeliveryMemory(deps: {
         }
       } finally {
         running.current = null;
-        if (!hasProof(ref.current.items)) stuckSince.current = null;
+        if (!hasProof(ref.current.items) || noNetwork.current) stuckSince.current = null;
         else stuckSince.current ??= Date.now();
         setSending(false);
         setRuns((n) => n + 1);
@@ -861,6 +882,8 @@ export function useDeliveryMemory(deps: {
         });
       },
       finish(missionId, finished) {
+        // The amount may be entered already (the last parcel was done while an earlier one was still being sent): not asked twice.
+        if (ref.current.finished[missionId]?.cashEntered) return false;
         update((m) => ({
           ...m,
           finished: {
@@ -874,11 +897,22 @@ export function useDeliveryMemory(deps: {
             },
           },
         }));
+        return true;
       },
       finished: (missionId) => memory.finished[missionId] ?? null,
       drain,
       mayAct,
       liveProof,
+      leave(missionId, parcelIds, state, done) {
+        const keys = parcelIds.map((id) => tryKey(missionId, id));
+        const set = (change: (left: Memory["left"]) => Memory["left"]) => {
+          ref.current = { ...ref.current, left: change(ref.current.left) };
+          setMemory(ref.current);
+        };
+        set((left) => ({ ...left, ...Object.fromEntries(keys.map((k) => [k, state])) }));
+        const back = () => set((left) => keys.reduce(without, left));
+        void done.then(back, back);
+      },
       noteProblem(problem) {
         update((m) => ({
           ...m,
