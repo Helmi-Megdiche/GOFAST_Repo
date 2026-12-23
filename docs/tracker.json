@@ -145,9 +145,9 @@
    "note": "API (MER5) and screens P02, P03 (MER7). Fixing a line on the page is not built: the merchant corrects the file and sends it again"
   },
   "PRO-03": {
-   "state": "partial",
+   "state": "done",
    "name": "Several pickup points",
-   "note": "API and screen in MER6; choosing a point in the order form is not built"
+   "note": "API and screen (MER6); a point is picked in the order form (RC3) and in the import (MER7)"
   },
   "PRO-04": {
    "state": "done",
@@ -978,6 +978,13 @@
    "title": "Merchant claims and company page",
    "state": "done",
    "prs": [470]
+  },
+  {
+   "id": "RC3",
+   "group": "merchants",
+   "title": "Pickup points in the order form, company name on the merchant home",
+   "state": "done",
+   "prs": [473]
   },
   {
    "id": "SEO2",
