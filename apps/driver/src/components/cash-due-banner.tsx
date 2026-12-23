@@ -19,7 +19,14 @@ export function CashDueBanner() {
     >
       <Icon name="cash" />
       <span className="flex-1">
-        {t.rich("cashDueLine", { code: trackingCode, ltr: (c) => <Ltr>{c}</Ltr> })}
+        {t.rich("cashDueLine", {
+          code: trackingCode,
+          ltr: (c) => (
+            <span className="whitespace-nowrap">
+              <Ltr>{c}</Ltr>
+            </span>
+          ),
+        })}
       </span>
       <span className="underline">{t("cashDueOpen")}</span>
     </Link>

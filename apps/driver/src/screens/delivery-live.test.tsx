@@ -66,7 +66,8 @@ const mission = {
     parcelId,
     barcode: `FG-X-${i}`,
     offlineCheck: null,
-    agentValidation: null, outcome: null,
+    agentValidation: null,
+    outcome: null,
   })),
 } as never;
 

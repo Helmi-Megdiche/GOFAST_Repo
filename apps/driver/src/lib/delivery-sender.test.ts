@@ -1039,7 +1039,11 @@ describe("LIV-10 #490 the row cannot be written: the driver is told, and the wri
       finished: { m3: { ...stored.finished.m3!, cashEntered: true } },
     });
     await sender.retry();
-    expect(items().map((i) => i.missionId).sort()).toEqual(["m1", "m2"]);
+    expect(
+      items()
+        .map((i) => i.missionId)
+        .sort(),
+    ).toEqual(["m1", "m2"]);
     expect(loadQueue("d1", { keepDone: true }).finished.m3).toMatchObject({ cashEntered: true });
   });
 });

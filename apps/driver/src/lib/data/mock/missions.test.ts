@@ -511,8 +511,20 @@ describe("mission port: arrived event (LIV-06)", () => {
 
 describe("mission port: pickup scan and failure (LIV-05, R502, T21)", () => {
   const items = [
-    { parcelId: "p1", barcode: "FG-TEST-0001-1", offlineCheck: null, agentValidation: null, outcome: null },
-    { parcelId: "p2", barcode: "FG-TEST-0001-2", offlineCheck: null, agentValidation: null, outcome: null },
+    {
+      parcelId: "p1",
+      barcode: "FG-TEST-0001-1",
+      offlineCheck: null,
+      agentValidation: null,
+      outcome: null,
+    },
+    {
+      parcelId: "p2",
+      barcode: "FG-TEST-0001-2",
+      offlineCheck: null,
+      agentValidation: null,
+      outcome: null,
+    },
   ];
   const ev = { eventId: "e1", occurredAt: new Date(T0).toISOString() };
   const photo = (type = "image/jpeg", size = 10) => new Blob([new Uint8Array(size)], { type });
@@ -741,8 +753,20 @@ describe("mission port: delivery proof and failed delivery (LIV-06, LIV-07, R401
   const A = DELIVERY_PARCEL_A;
   const B = DELIVERY_PARCEL_B;
   const items = [
-    { parcelId: A, barcode: "FG-TEST-0002-1", offlineCheck: null, agentValidation: null, outcome: null },
-    { parcelId: B, barcode: "FG-TEST-0002-2", offlineCheck: null, agentValidation: null, outcome: null },
+    {
+      parcelId: A,
+      barcode: "FG-TEST-0002-1",
+      offlineCheck: null,
+      agentValidation: null,
+      outcome: null,
+    },
+    {
+      parcelId: B,
+      barcode: "FG-TEST-0002-2",
+      offlineCheck: null,
+      agentValidation: null,
+      outcome: null,
+    },
   ];
   const at = new Date(T0 - 1000).toISOString();
   let n = 0;
@@ -817,7 +841,8 @@ describe("mission port: delivery proof and failed delivery (LIV-06, LIV-07, R401
 
   it("LIV-06 #480 each parcel of a delivery says what was done with it; null while to hand over", async () => {
     arrived();
-    const outcomes = async () => (await port.list(SAMI.id)).missions[0]!.items.map((i) => i.outcome);
+    const outcomes = async () =>
+      (await port.list(SAMI.id)).missions[0]!.items.map((i) => i.outcome);
     expect(await outcomes()).toEqual([null, null]);
     await port.submitProof("d1", A, req(code("4821")));
     expect(await outcomes()).toEqual(["delivered", null]);
@@ -1094,7 +1119,9 @@ describe("mission port: an agent validates by phone (LIV-07, R401, T15)", () => 
       kind: "delivery",
       status: "arrived",
       proofLevel,
-      items: [{ parcelId: A, barcode: "B", offlineCheck: null, agentValidation: null, outcome: null }],
+      items: [
+        { parcelId: A, barcode: "B", offlineCheck: null, agentValidation: null, outcome: null },
+      ],
     });
   const photo = async () => {
     const up = await port.uploadPhoto(
@@ -1172,7 +1199,8 @@ describe("mission port: an agent validates by phone (LIV-07, R401, T15)", () => 
           parcelId,
           barcode: "B",
           offlineCheck: null,
-          agentValidation: null, outcome: null,
+          agentValidation: null,
+          outcome: null,
         })),
       });
       await port.requestAgentValidation("d1", A);
@@ -1200,7 +1228,9 @@ describe("mission port: an agent validates by phone (LIV-07, R401, T15)", () => 
       kind: "delivery",
       status: "accepted",
       proofLevel: "codeOrAgentPhoneWithSignatureAndPhoto",
-      items: [{ parcelId: A, barcode: "B", offlineCheck: null, agentValidation: null, outcome: null }],
+      items: [
+        { parcelId: A, barcode: "B", offlineCheck: null, agentValidation: null, outcome: null },
+      ],
     });
     expect(await port.requestAgentValidation("d1", A)).toMatchObject({ reason: "illegalMove" });
     localStorage.setItem("fg.driver.mock.offline", "1");

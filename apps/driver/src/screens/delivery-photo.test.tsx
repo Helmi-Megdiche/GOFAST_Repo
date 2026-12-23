@@ -892,19 +892,16 @@ describe("LIV-10 photos taken without network (T16, T18)", () => {
       return {
         ...one,
         cashMillimes: 48_500,
-        items: [
-          one.items[0],
-          { parcelId: "p2", barcode: "FG-X-2", offlineCheck: null, outcome },
-        ],
+        items: [one.items[0], { parcelId: "p2", barcode: "FG-X-2", offlineCheck: null, outcome }],
       } as never;
     };
-  
+
     it("LIV-06 the failed delivery does not offer it again", async () => {
       await show(<FailStep mission={settled("delivered")} />);
       expect(host.querySelectorAll('input[type="checkbox"]')).toHaveLength(1);
       expect(host.textContent).not.toContain("FG-X-2");
     });
-  
+
     it("LIV-08 the other parcel is the last one: AL12 opens while its proof waits", async () => {
       port.uploadPhoto.mockResolvedValue({ ok: false, reason: "unavailable", offline: true });
       await show(<PhotoStep mission={settled("delivered")} parcelId={PARCEL} />);

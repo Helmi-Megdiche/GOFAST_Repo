@@ -162,14 +162,14 @@ describe("LIV-03 LIV-04 mission mapping (contract Mission to the screens' Missio
           barcode: "FG-7K4M-2QXP-1",
           offlineCheck: null,
           agentValidation: null,
-        outcome: null,
+          outcome: null,
         },
         {
           parcelId: "77777777-7777-4777-8777-777777777772",
           barcode: "FG-7K4M-2QXP-2",
           offlineCheck: null,
           agentValidation: null,
-        outcome: null,
+          outcome: null,
         },
       ],
       cashMillimes: 48_500,
@@ -1060,6 +1060,10 @@ describe("LIV-06 #480 MissionParcel.outcome to the screens", () => {
       { ...parcel, parcel_id: "b", outcome: "failed" },
       { ...parcel, parcel_id: "c" },
     ];
-    expect(toMission(m as never).items.map((i) => i.outcome)).toEqual(["delivered", "failed", null]);
+    expect(toMission(m as never).items.map((i) => i.outcome)).toEqual([
+      "delivered",
+      "failed",
+      null,
+    ]);
   });
 });

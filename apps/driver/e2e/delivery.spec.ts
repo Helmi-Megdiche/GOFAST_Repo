@@ -331,7 +331,8 @@ for (const locale of LOCALES) {
       await page.evaluate(() => {
         const write = Storage.prototype.setItem;
         Storage.prototype.setItem = function (key: string, value: string) {
-          if (key.startsWith("fg.driver.queue.")) throw new DOMException("full", "QuotaExceededError");
+          if (key.startsWith("fg.driver.queue."))
+            throw new DOMException("full", "QuotaExceededError");
           write.call(this, key, value);
         };
         (window as unknown as { freeRoom(): void }).freeRoom = () => {
