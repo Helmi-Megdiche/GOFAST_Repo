@@ -6,6 +6,10 @@ post:
     Justified closes the session. Unjustified by the accountant makes it `escalated` (R704); unjustified by management closes it. The person who
     counted the cash cannot resolve it: 403 SAME_ACTOR, reason `countedBySelf` (R705, CC2). Idempotent by key (R202). Refusals, with nothing
     written: 409 STATE_CONFLICT, reason `notPending` (the session has no gap to resolve; an accountant on an `escalated` session also gets 409 `notPending`, only management decides it, R704); 422 RULE_REFUSED, reason `reasonRequired` on `reason` (blank after trimming). 409 KEY_REUSED when the key was used with other content. An unjustified decision by the accountant is also kept in `escalation`.
+    A driver who never answers (Helmi, 23 Dec 2026; the cahier is silent): a `counted` session with a gap is settled the same way, by the same
+    roles, with `without_driver_answer` true, once `driver_answer_due_at` is reached. It is then `settled_without_driver`, and the audit log
+    keeps the reason. 409 STATE_CONFLICT with that flag: reason `awaitingDriver` (the driver may still answer), `driverAnswered` (the driver
+    answered meanwhile, read the answer first), `notPending` (no gap, or already settled). Without the flag a `counted` session is `notPending`.
   tags: [cash]
   x-roles: [accountant, management]
   x-replay: key
