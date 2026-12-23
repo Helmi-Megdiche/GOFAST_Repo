@@ -11,12 +11,20 @@ export function serveHealth(
   name: string,
   port: number,
   host: string,
+  /** #497: the worker's figure of the public uploads; `status` stays "ok" whatever it says. */
+  publicUploads?: () => unknown,
 ): { close(): Promise<void>; server: Server } {
   const log = new Logger(name);
   const server = createServer((req, res) => {
     const ok = req.method === "GET" && req.url === "/health";
     res.writeHead(ok ? 200 : 404, { "content-type": "application/json" });
-    res.end(JSON.stringify(ok ? { status: "ok", process: name } : { error: "not_found" }));
+    res.end(
+      JSON.stringify(
+        ok
+          ? { status: "ok", process: name, public_uploads: publicUploads?.() }
+          : { error: "not_found" },
+      ),
+    );
   });
   server.listen(port, host, () => log.log(`up on ${host}:${port}, no job yet`));
   return {

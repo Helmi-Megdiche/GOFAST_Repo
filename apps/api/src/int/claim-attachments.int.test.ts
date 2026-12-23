@@ -22,6 +22,7 @@ import { DbIdempotencyStore } from "../http/idempotency-db.ts";
 import { bundledSpecPath } from "../http/spec.ts";
 import { runProofFileErasure } from "../orders/proof-erasure.ts";
 import { mergeOptions } from "../pricing/wiring.ts";
+import { PROVISIONAL } from "../provisional.ts";
 import { startRedis, startTestDb, type TestDb } from "./harness.ts";
 
 // GH-413 (ESP-06, BO-12): the attachments of a claim, over HTTP on a real database, with an in-memory object store and a fake scanner.
@@ -51,6 +52,7 @@ let app: NestFastifyApplication;
 const files = new MemoryFileStore();
 const scanner = new FakeScanner();
 const clock = { now: Date.now() };
+const ceilings = { ...PROVISIONAL.publicUploadCeilings } as Record<string, number>;
 
 type Json = Record<string, any>;
 const q = (text: string, values: unknown[] = []) => testDb.superClient.query(text, values);
@@ -69,7 +71,13 @@ beforeAll(async () => {
   const auth = authOptions({ nodeEnv: "test", allowedOrigins: [ORIGIN] }, deps);
   const merged = mergeOptions(
     auth,
-    claimsOptions({ db, redis, now: () => new Date(clock.now), attachments: { files, scanner } }),
+    claimsOptions({
+      db,
+      redis,
+      now: () => new Date(clock.now),
+      attachments: { files, scanner },
+      uploadCeilings: ceilings as typeof PROVISIONAL.publicUploadCeilings,
+    }),
   );
   app = await createApp(
     { trustProxy: false },
@@ -93,6 +101,7 @@ beforeEach(() => {
   clock.now = Date.now() + HOUR;
   files.down = false;
   scanner.down = false;
+  Object.assign(ceilings, PROVISIONAL.publicUploadCeilings);
 });
 
 type Res = {
@@ -1092,5 +1101,47 @@ describe("GH-413: the guards of the definers", () => {
     ]).toEqual([1, 0]);
     await call1(me.id, send, [code, [young]]);
     await runProofFileErasure(workerDb, files);
+  });
+});
+
+const usageOf = async (area: string) =>
+  Number(
+    (await one("select o_bytes from core.public_upload_usage($1) where o_area = $2", [
+      new Date(clock.now).toISOString(),
+      area,
+    ]))!.o_bytes,
+  );
+
+describe("#497: the ceiling of the claim files waiting to be sent", () => {
+  it("ESP-06 #497: one byte over is 503 `storageFull` before the scan, nothing stored, and the 503 is not replayed; exactly at it passes", async () => {
+    const who = await account("individual");
+    const part = png();
+    const used = await usageOf("claimUploads");
+    ceilings.claimUploads = used + part.bytes.length - 1;
+    const before = [scanner.scanned.length, files.objects.size, await count("core.files")];
+    const key = randomUUID();
+    const full = await upload(who, [part], key);
+    expect(errorOf(full)).toEqual([503, "PROVIDER_UNAVAILABLE", field("file", "storageFull")]);
+    // The contract's 503 body allows `fields` (the response is a $ref, which `matches` does not follow).
+    const body = ajv.compile({
+      $ref: "#/components/schemas/ProviderUnavailableBody",
+      components: spec.components,
+    });
+    expect(body(full.json()) ? true : JSON.stringify(body.errors)).toBe(true);
+    expect([scanner.scanned.length, files.objects.size, await count("core.files")]).toEqual(before);
+    ceilings.claimUploads = used + part.bytes.length;
+    ceilings.driverApplications = 0;
+    ceilings.contact = 0;
+    expect((await upload(who, [part], key)).statusCode).toBe(201);
+  });
+
+  it("ESP-06 #497: a file that was sent no longer counts", async () => {
+    const who = await account("individual");
+    const used = await usageOf("claimUploads");
+    const part = png();
+    const id = await up(who, part);
+    expect(await usageOf("claimUploads")).toBe(used + part.bytes.length);
+    await opened(who, [id]);
+    expect(await usageOf("claimUploads")).toBe(used);
   });
 });

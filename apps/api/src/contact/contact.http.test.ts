@@ -56,6 +56,7 @@ beforeAll(async () => {
     },
     files,
     captcha,
+    ceiling: { check: async () => undefined },
     limiter: { hit: async () => ({ allowed: true, retryAfterMs: 0 }) },
     mac: (s, v) => `${s}:${v}`,
   });
