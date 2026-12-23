@@ -14,6 +14,9 @@ export const D_LATE = "6f1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0d03";
 export const Z_LAC = "7a1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0e01";
 export const Z_BARDO = "7a1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0e02";
 export const Z_OLD = "7a1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0e03";
+export const D_CREATED = "6f1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0d04";
+/** 25 Dec 2026, 11:00 in Tunis. */
+export const REGISTRATION_UNTIL = "2026-12-25T10:00:00Z";
 export const DEV_1 = "9c1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0f01";
 
 export const ZONES: Zone[] = [
@@ -61,6 +64,7 @@ export const SAMI: DriverListItem = {
   insurance_until: "2027-05-14",
   inspection_until: "2026-11-30",
   papers: { insurance: "ok", inspection: "expired" },
+  phone_registration_until: null,
 };
 /** A driver never set up: no zone, no vehicle, no date. */
 export const NEWBIE: DriverListItem = {
@@ -75,6 +79,7 @@ export const NEWBIE: DriverListItem = {
   insurance_until: null,
   inspection_until: null,
   papers: { insurance: "missing", inspection: "missing" },
+  phone_registration_until: null,
 };
 export const READY: DriverListItem = {
   driver_id: D_LATE,
@@ -88,6 +93,7 @@ export const READY: DriverListItem = {
   insurance_until: "2027-01-10",
   inspection_until: "2027-02-10",
   papers: { insurance: "ok", inspection: "ok" },
+  phone_registration_until: null,
 };
 export const DRIVERS = [SAMI, NEWBIE, READY];
 
@@ -131,16 +137,47 @@ export function driversFake(
     devices?: Device[] | Reply;
     patch?: Reply[];
     revoke?: Reply[];
+    /** POST /v1/drivers and /v1/drivers/{id}/phone-registration: replies given in turn (the last one repeats); default is success. */
+    create?: Reply[];
+    register?: Reply[];
     /** GET /v1/drivers as a function of the query (a page per cursor). Default: every driver on one page. */
     list?: (query: URLSearchParams) => Reply;
   } = {},
 ) {
   const drivers = (options.drivers ?? DRIVERS).map((d) => ({ ...d }));
   const devices = Array.isArray(options.devices) ? [...options.devices] : [DEVICE, OTHER_DEVICE];
-  const state = { patches: [] as unknown[], revokes: [] as string[], drivers, devices };
+  const state = {
+    patches: [] as unknown[],
+    revokes: [] as string[],
+    creates: [] as unknown[],
+    registrations: [] as unknown[],
+    drivers,
+    devices,
+  };
+  let createN = 0;
+  let registerN = 0;
   let patchN = 0;
   let revokeN = 0;
   const handler = (call: Call): Reply | undefined => {
+    if (call.method === "POST" && call.path === "/v1/drivers") {
+      state.creates.push(call.body);
+      const reply = options.create?.[Math.min(createN++, options.create.length - 1)];
+      if (reply) return reply;
+      const sent = call.body as { name: string; phone: string };
+      const created: DriverListItem = { ...NEWBIE, driver_id: D_CREATED, ...sent };
+      state.drivers.push(created);
+      return { status: 201, body: created };
+    }
+    const registration = /^\/v1\/drivers\/([^/]+)\/phone-registration$/.exec(call.path);
+    if (registration && call.method === "POST") {
+      state.registrations.push(call.body);
+      const reply = options.register?.[Math.min(registerN++, options.register.length - 1)];
+      if (reply) return reply;
+      const d = state.drivers.find((x) => x.driver_id === registration[1])!;
+      d.phone = (call.body as { phone: string }).phone;
+      d.phone_registration_until = REGISTRATION_UNTIL;
+      return { status: 200, body: d };
+    }
     if (call.method === "GET" && call.path === "/v1/drivers")
       return options.list ? options.list(new URLSearchParams(call.search)) : page(state.drivers);
     const one = /^\/v1\/drivers\/([^/]+)$/.exec(call.path);

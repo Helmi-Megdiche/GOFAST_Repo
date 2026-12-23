@@ -16,12 +16,14 @@ import {
   THead,
   Tr,
 } from "@fastgo/ui";
-import { maskPhone } from "@fastgo/domain";
+import { isBackofficeRole, maskPhone, rightOf, type BackofficeRole } from "@fastgo/domain";
 import { Link } from "@/i18n/navigation";
 import { fetchDrivers, type DriverItem } from "@/lib/drivers";
 import { DateTime } from "../format";
 import { ForbiddenPage, Loading, ReadError } from "../orders/read-states";
 import { useRead } from "../orders/use-read";
+import { useSession } from "../session";
+import { CreateDriver } from "./create-dialog";
 import { PaperBadge } from "./paper-badge";
 
 /**
@@ -34,6 +36,11 @@ export function DriversScreen() {
   const nav = useTranslations("backoffice.nav.items");
   const [cursors, setCursors] = useState<string[]>([]);
   const cursor = cursors.at(-1) ?? null;
+  const { state } = useSession();
+  const role = state.phase === "ready" && state.me ? state.me.role : null;
+  // DR19 "G": only Logistique and Admin create a driver. The API checks again.
+  const canCreate =
+    role !== null && isBackofficeRole(role) && rightOf(role as BackofficeRole, "DR19") === "G";
   const { answer, reload } = useRead((client) => fetchDrivers(client, cursor), cursors.join(","));
   // A refused page (stale cursor) retries from the first page; any other failure retries as it is.
   const retry = () => (answer?.status === "rejected" && cursor ? setCursors([]) : reload());
@@ -41,7 +48,10 @@ export function DriversScreen() {
   if (answer?.status === "forbidden") return <ForbiddenPage />;
   return (
     <>
-      <PageHeader title={nav("livreurs")} />
+      <PageHeader
+        title={nav("livreurs")}
+        actions={canCreate ? <CreateDriver onStale={reload} /> : undefined}
+      />
       {answer === null ? (
         <Loading>{t("loading")}</Loading>
       ) : answer.status !== "ok" ? (

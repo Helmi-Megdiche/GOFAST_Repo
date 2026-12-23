@@ -2877,6 +2877,30 @@
             "unavailable": "The service does not answer: nothing changed.",
             "retry": "Try again",
             "unsure": "The connection dropped: the phone may not have been revoked. Try again, it is safe."
+          },
+          "register": {
+            "action": "Register the phone",
+            "restart": "Start the registration again",
+            "waiting": "Waiting for the driver's first launch of the app, until <date></date>.",
+            "explain": "For 72 hours, the driver opens the app, types this number, receives a code by SMS and chooses their PIN.",
+            "phone": "Phone number",
+            "phoneInvalid": "Invalid number. Example: +216 20 000 000.",
+            "phoneRefused": "This number is not accepted.",
+            "cancel": "Cancel",
+            "submit": "Open the registration",
+            "sending": "Opening…",
+            "opened": "Registration open. The driver can now start the app on their phone.",
+            "errors": {
+              "activePhone": "A phone is already registered for this driver. Revoke it first.",
+              "phoneTaken": "Another account already uses this number.",
+              "form": "Some values were refused. Check what you typed.",
+              "notFound": "This driver no longer exists.",
+              "forbidden": "Your role does not allow registering a phone.",
+              "tooMany": "Too many requests. Try again in {minutes} min.",
+              "busy": "The server is busy: nothing changed. Try again.",
+              "unavailable": "The service does not answer: nothing changed.",
+              "unsure": "The connection dropped: the registration may be open. Try again, it is safe."
+            }
           }
         }
       },
@@ -2884,6 +2908,29 @@
         "label": "{name}, {governorate}",
         "labelInactive": "{name}, {governorate} (switched off)",
         "unknown": "…"
+      },
+      "create": {
+        "action": "Add",
+        "title": "Add a driver",
+        "name": "Name",
+        "nameMissing": "Enter the driver's name.",
+        "nameRefused": "This name is not accepted.",
+        "phone": "Phone",
+        "phoneHint": "The driver gets their code by SMS at this number.",
+        "phoneInvalid": "Invalid number. Example: +216 20 000 000.",
+        "phoneRefused": "This number is not accepted.",
+        "cancel": "Cancel",
+        "submit": "Create the account",
+        "sending": "Creating…",
+        "errors": {
+          "phoneTaken": "An account already has this number (driver, customer or staff).",
+          "form": "Some values were refused. Check what you typed.",
+          "forbidden": "Your role does not allow adding a driver.",
+          "tooMany": "Too many requests. Try again in {minutes} min.",
+          "busy": "The server is busy: nothing was created. Try again.",
+          "unavailable": "The service does not answer: nothing was created.",
+          "unsure": "The connection dropped: the driver may have been created. Check the list before trying again."
+        }
       }
     },
     "dashboard": {
@@ -4137,6 +4184,8 @@
         "driver_account_created": "Driver account created",
         "driver_device_enrolled": "Driver phone enrolled",
         "driver_device_removed": "Driver phone removed",
+        "driver_phone_registrationOpened": "Driver phone registration opened",
+        "driver_phone_registrationClosed": "Driver phone registration closed",
         "lossDeclared": "Loss declared",
         "lossValidated": "Loss approved",
         "order_edit": "Order changed",

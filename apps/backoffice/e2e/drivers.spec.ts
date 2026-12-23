@@ -1,11 +1,15 @@
 import { expect, test, type Page } from "@playwright/test";
 import { LOCALES, VIEWPORTS, alertOf, checkPage, fakeApi, me } from "./helpers";
 import {
+  D_CREATED,
   D_NEW,
   D_SAMI,
+  DEVICE,
   DEV_1,
   DRIVERS,
+  NEWBIE,
   READY,
+  REGISTRATION_UNTIL,
   SAMI,
   Z_BARDO,
   Z_LAC,
@@ -263,7 +267,7 @@ for (const role of WRITE_ROLES) {
     await page.getByLabel("Zone fermée, Ariana (désactivée)").uncheck();
     await page.getByLabel("Véhicule", { exact: true }).selectOption("utilitaire_leger");
     await page.getByLabel("Visite technique valable jusqu'au").fill("2028-01-31");
-    await page.getByRole("button", { name: "Enregistrer" }).click();
+    await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
     await expect(page.getByText("Fiche enregistrée.")).toBeVisible();
     const sent = patches(api);
     expect(sent).toHaveLength(1);
@@ -290,14 +294,14 @@ test("BO-11 DR19 emptying the vehicle and a date sends null; an emptied zones li
   await page.getByLabel("Assurance valable jusqu'au").fill("");
   await page.getByLabel("Les Berges du Lac, Tunis").uncheck();
   await page.getByLabel("Zone fermée, Ariana (désactivée)").uncheck();
-  await page.getByRole("button", { name: "Enregistrer" }).click();
+  await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
   await expect(page.getByText("Fiche enregistrée.")).toBeVisible();
   expect(patches(api)[0]?.body).toEqual({ zones: [], vehicle_kind: null, insurance_until: null });
 });
 
 test("DR19 nothing changed: the screen says so and sends nothing", async ({ page }) => {
   const { api } = await open(page, "admin", D_SAMI);
-  await page.getByRole("button", { name: "Enregistrer" }).click();
+  await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
   await expect(page.getByText("Aucun changement à enregistrer.")).toBeVisible();
   expect(patches(api)).toEqual([]);
 });
@@ -309,7 +313,7 @@ test("BO-11 DR19 R302 a 400 on zones is shown on the zones field, in our words, 
     patch: [errorReply(400, "VALIDATION_FAILED", [{ name: "zones", reason: "notActive" }])],
   });
   await page.getByLabel("Le Bardo, Tunis").check();
-  await page.getByRole("button", { name: "Enregistrer" }).click();
+  await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
   const zonesError = page.locator("#zones-error");
   await expect(zonesError).toContainText("Une ou plusieurs zones ne peuvent pas être données");
   await expect(page.locator("main")).not.toContainText("SERVER TEXT");
@@ -323,7 +327,7 @@ test("BO-11 DR19 a 400 on a date is shown on that date field", async ({ page }) 
     patch: [errorReply(400, "VALIDATION_FAILED", [{ name: "insurance_until", reason: "invalid" }])],
   });
   await page.getByLabel("Assurance valable jusqu'au").fill("2028-02-01");
-  await page.getByRole("button", { name: "Enregistrer" }).click();
+  await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
   await expect(page.getByText("Date d'assurance invalide.")).toBeVisible();
   await expect(page.getByLabel("Assurance valable jusqu'au")).toHaveAttribute(
     "aria-invalid",
@@ -355,7 +359,7 @@ for (const refusal of REFUSALS) {
   }) => {
     const { api } = await open(page, "logistics", D_SAMI, { patch: [refusal.reply] });
     await page.getByLabel("Véhicule", { exact: true }).selectOption("voiture");
-    await page.getByRole("button", { name: "Enregistrer" }).click();
+    await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
     await expect(alertOf(page)).toContainText(refusal.text);
     await expect(page.locator("main")).not.toContainText("SERVER TEXT");
     await expect(page.getByText("Fiche enregistrée.")).toHaveCount(0);
@@ -370,7 +374,7 @@ test("BO-11 DR19 a 502 on save may have been applied: it says so and retry sends
     patch: [errorReply(502, "INTERNAL_ERROR"), { status: 200 }],
   });
   await page.getByLabel("Véhicule", { exact: true }).selectOption("voiture");
-  await page.getByRole("button", { name: "Enregistrer" }).click();
+  await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
   await expect(alertOf(page)).toContainText("la fiche n'est peut-être pas enregistrée");
   await expect(alertOf(page)).not.toContainText("rien n'a été enregistré");
   await page.getByRole("button", { name: "Réessayer l'enregistrement" }).click();
@@ -390,7 +394,7 @@ test("BO-11 DR19 a busy server (409) wrote nothing: retry sends the same body, w
     ],
   });
   await page.getByLabel("Véhicule", { exact: true }).selectOption("voiture");
-  await page.getByRole("button", { name: "Enregistrer" }).click();
+  await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
   await expect(alertOf(page)).toContainText("Le serveur est occupé : rien n'a été enregistré.");
   await page.getByRole("button", { name: "Réessayer l'enregistrement" }).click();
   await expect(page.getByText("Fiche enregistrée.")).toBeVisible();
@@ -412,11 +416,11 @@ test("BO-11 DR19 a busy server: after an edit the retry is gone and the new body
     ],
   });
   await page.getByLabel("Véhicule", { exact: true }).selectOption("voiture");
-  await page.getByRole("button", { name: "Enregistrer" }).click();
+  await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
   await expect(page.getByRole("button", { name: "Réessayer l'enregistrement" })).toBeVisible();
   await page.getByLabel("Véhicule", { exact: true }).selectOption("scooter");
   await expect(page.getByRole("button", { name: "Réessayer l'enregistrement" })).toHaveCount(0);
-  await page.getByRole("button", { name: "Enregistrer" }).click();
+  await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
   await expect(page.getByText("Fiche enregistrée.")).toBeVisible();
   expect(patches(api).map((c) => c.body)).toEqual([
     { vehicle_kind: "voiture" },
@@ -433,14 +437,14 @@ test("BO-11 DR19 a date typed in part is refused on its field and nothing is sen
   await insurance.focus();
   await page.keyboard.press("Backspace");
   expect(await insurance.evaluate((el: HTMLInputElement) => el.validity.badInput)).toBe(true);
-  await page.getByRole("button", { name: "Enregistrer" }).click();
+  await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
   await expect(page.getByText("Date incomplète")).toBeVisible();
   await expect(insurance).toHaveAttribute("aria-invalid", "true");
   expect(patches(api)).toEqual([]);
   // Typing it again clears the error and the form sends what was typed.
   await insurance.fill("2028-02-01");
   await expect(page.getByText("Date incomplète")).toHaveCount(0);
-  await page.getByRole("button", { name: "Enregistrer" }).click();
+  await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
   await expect(page.getByText("Fiche enregistrée.")).toBeVisible();
   expect(patches(api).map((c) => c.body)).toEqual([{ insurance_until: "2028-02-01" }]);
 });
@@ -450,7 +454,7 @@ test("BO-11 DR19 DR20 after a save the notice takes the focus, and the next edit
 }) => {
   await open(page, "logistics", D_SAMI);
   await page.getByLabel("Véhicule", { exact: true }).selectOption("voiture");
-  await page.getByRole("button", { name: "Enregistrer" }).click();
+  await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
   const notice = page.getByText("Fiche enregistrée.");
   await expect(notice).toBeVisible();
   await expect(
@@ -580,3 +584,254 @@ test("BO-11 the drivers screen replaces the placeholder in the sidebar route", a
   expect(DRIVERS.length).toBe(3);
   expect(SAMI.zones).toContain(Z_OLD);
 });
+
+// RA1 BO-11 LIV-01 DR19 DR20: a new driver from A12, the registration of the driver's phone from A13.
+
+const posts = (api: Awaited<ReturnType<typeof fakeApi>>) =>
+  api.calls.filter((c) => c.method === "POST" && c.path.startsWith("/v1/drivers"));
+const addButton = (page: Page) => page.getByRole("button", { name: "Ajouter", exact: true });
+const dialogOf = (page: Page) => page.getByRole("dialog");
+async function fillDriver(page: Page, name = "Karim B.", phone = "22 333 444") {
+  await addButton(page).click();
+  await dialogOf(page).getByLabel("Nom").fill(name);
+  await dialogOf(page).getByLabel("Téléphone").fill(phone);
+}
+const createButton = (page: Page) =>
+  dialogOf(page).getByRole("button", { name: "Créer le compte" });
+const registerButton = (page: Page) =>
+  page.getByRole("button", { name: "Enregistrer le téléphone" });
+const openButton = (page: Page) => page.getByRole("button", { name: "Ouvrir l'enregistrement" });
+const numberField = (page: Page) => page.getByLabel("Numéro du téléphone");
+const waiting = (page: Page) => page.getByText(/En attente du premier lancement/);
+/** The default fake gives the driver D_NEW a phone: these tests start without one. */
+const NO_PHONE = { devices: [DEVICE] };
+const NEW_WAITING = { ...NEWBIE, phone_registration_until: REGISTRATION_UNTIL };
+
+for (const role of WRITE_ROLES) {
+  test(`BO-11 DR19 A12 the ${role} creates a driver and lands on the driver's page`, async ({
+    page,
+  }) => {
+    const { api, fake } = await open(page, role, null);
+    await fillDriver(page, "  Karim B. ", "0021622333444");
+    await createButton(page).click();
+    await expect(page).toHaveURL(new RegExp(`/fr/livreurs/${D_CREATED}$`));
+    await expect(page.locator("main h1")).toHaveText("Karim B.");
+    await expect(registerButton(page)).toBeVisible();
+    expect(fake.state.creates).toEqual([{ name: "Karim B.", phone: "+21622333444" }]);
+    expect(api.unexpected).toEqual([]);
+  });
+}
+
+for (const role of READ_ROLES) {
+  test(`BO-11 DR19 A12 the ${role} reads the list and has no add button`, async ({ page }) => {
+    await open(page, role, null);
+    await expect(page.getByRole("table")).toBeVisible();
+    await expect(addButton(page)).toHaveCount(0);
+  });
+}
+
+test("BO-11 DR19 A12 an empty name and a wrong number are said on their fields and nothing is sent", async ({
+  page,
+}) => {
+  const { api } = await open(page, "logistics", null);
+  await fillDriver(page, " ", "1234");
+  await createButton(page).click();
+  await expect(dialogOf(page)).toContainText("Saisissez le nom du livreur.");
+  await expect(dialogOf(page)).toContainText("Numéro invalide.");
+  expect(posts(api)).toEqual([]);
+});
+
+const CREATE_REFUSALS = [
+  [
+    errorReply(422, "RULE_REFUSED", [{ name: "phone", reason: "phoneTaken" }]),
+    "Un compte existe déjà avec ce numéro",
+  ],
+  [
+    errorReply(400, "VALIDATION_FAILED", [{ name: "name", reason: "invalid" }]),
+    "Ce nom n'est pas accepté.",
+  ],
+  [
+    errorReply(400, "VALIDATION_FAILED", [{ name: "phone", reason: "invalid" }]),
+    "Ce numéro n'est pas accepté.",
+  ],
+  [errorReply(403, "ACCESS_DENIED"), "Votre rôle ne permet pas d'ajouter un livreur."],
+  [
+    { ...errorReply(429, "TOO_MANY_ATTEMPTS"), headers: { "Retry-After": "600" } },
+    "Réessayez dans 10 min.",
+  ],
+  [
+    errorReply(409, "STATE_CONFLICT", [{ name: "request", reason: "busy" }]),
+    "rien n'a été créé. Réessayez.",
+  ],
+  [errorReply(503, "INTERNAL_ERROR"), "Le service ne répond pas : rien n'a été créé."],
+  [errorReply(504, "INTERNAL_ERROR"), "le livreur est peut-être créé. Vérifiez la liste"],
+] as const;
+
+for (const [reply, text] of CREATE_REFUSALS) {
+  test(`BO-11 DR19 A12 a ${reply.status} on create says: ${text}`, async ({ page }) => {
+    const { fake } = await open(page, "logistics", null, { create: [reply] });
+    await fillDriver(page);
+    await createButton(page).click();
+    await expect(dialogOf(page)).toContainText(text);
+    await expect(dialogOf(page)).not.toContainText("SERVER TEXT");
+    await expect(dialogOf(page).getByLabel("Nom")).toHaveValue("Karim B.");
+    expect(fake.state.creates).toHaveLength(1);
+  });
+}
+
+test("BO-11 DR19 A12 an unsure create reads the list again when the dialog closes; a cut is unsure", async ({
+  page,
+}) => {
+  const { api } = await open(page, "admin", null);
+  await page.route("**/v1/drivers", (route) =>
+    route.request().method() === "POST" ? route.abort() : route.fallback(),
+  );
+  await fillDriver(page);
+  await createButton(page).click();
+  await expect(dialogOf(page)).toContainText("le livreur est peut-être créé");
+  const reads = () =>
+    api.calls.filter((c) => c.method === "GET" && c.path === "/v1/drivers").length;
+  const before = reads();
+  await dialogOf(page).getByRole("button", { name: "Annuler" }).click();
+  await expect.poll(reads).toBeGreaterThan(before);
+});
+
+test("BO-11 DR19 A13 a driver with a phone has no register button", async ({ page }) => {
+  await open(page, "logistics", D_SAMI);
+  await expect(page.getByText("Samsung A15")).toBeVisible();
+  await expect(registerButton(page)).toHaveCount(0);
+});
+
+test("BO-11 LIV-01 DR19 A13 registers a phone: number prefilled and editable, then the waiting state with the date from the API", async ({
+  page,
+}) => {
+  const { api, fake } = await open(page, "logistics", D_NEW, NO_PHONE);
+  await expect(page.getByText("Aucun téléphone actif.")).toBeVisible();
+  await registerButton(page).click();
+  await expect(numberField(page)).toHaveValue("+216 50 123 456");
+  await expect(page.getByText(/Pendant 72 heures/)).toBeVisible();
+  await numberField(page).fill("22 333 444");
+  await openButton(page).click();
+  const notice = page.locator("[tabindex='-1']").filter({ hasText: "Enregistrement ouvert." });
+  await expect(notice).toBeFocused();
+  // 2026-12-25T10:00Z is 11:00 in Tunis.
+  await expect(waiting(page)).toContainText("25");
+  await expect(waiting(page)).toContainText("11");
+  await expect(page.getByRole("button", { name: "Recommencer l'enregistrement" })).toBeVisible();
+  await expect(page.locator("main")).toContainText("+216 22 333 444");
+  expect(fake.state.registrations).toEqual([{ phone: "+21622333444" }]);
+  expect(api.unexpected).toEqual([]);
+});
+
+test("BO-11 DR19 A13 a registration already open can be started again", async ({ page }) => {
+  const { fake } = await open(page, "admin", D_NEW, { drivers: [NEW_WAITING], ...NO_PHONE });
+  await expect(waiting(page)).toBeVisible();
+  await page.getByRole("button", { name: "Recommencer l'enregistrement" }).click();
+  await openButton(page).click();
+  await expect(page.getByText("Enregistrement ouvert.")).toBeVisible();
+  expect(fake.state.registrations).toEqual([{ phone: "+21650123456" }]);
+});
+
+test("BO-11 DR19 A13 Escape closes the form, gives the focus back and sends nothing", async ({
+  page,
+}) => {
+  const { api } = await open(page, "logistics", D_NEW, NO_PHONE);
+  await registerButton(page).click();
+  await expect(numberField(page)).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(numberField(page)).toHaveCount(0);
+  await expect(registerButton(page)).toBeFocused();
+  expect(posts(api)).toEqual([]);
+});
+
+test("BO-11 DR19 DR20 A13 a 409 activePhone says to revoke first and reads the phones again", async ({
+  page,
+}) => {
+  const { fake } = await open(page, "logistics", D_NEW, {
+    ...NO_PHONE,
+    register: [errorReply(409, "STATE_CONFLICT", [{ name: "phone", reason: "activePhone" }])],
+  });
+  await registerButton(page).click();
+  // Another session enrolled a phone meanwhile.
+  fake.state.devices.push({
+    ...DEVICE,
+    id: "9c1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0f03",
+    driver_id: D_NEW,
+    label: "Itel A70",
+  });
+  await openButton(page).click();
+  await expect(page.getByText("Révoquez-le d'abord.")).toBeVisible();
+  await expect(page.getByText("Itel A70")).toBeVisible();
+  await expect(registerButton(page)).toHaveCount(0);
+});
+
+const REGISTER_REFUSALS = [
+  [
+    errorReply(422, "RULE_REFUSED", [{ name: "phone", reason: "phoneTaken" }]),
+    "Un autre compte utilise déjà ce numéro.",
+  ],
+  [
+    errorReply(400, "VALIDATION_FAILED", [{ name: "phone", reason: "invalid" }]),
+    "Ce numéro n'est pas accepté.",
+  ],
+  [errorReply(403, "ACCESS_DENIED"), "Votre rôle ne permet pas d'enregistrer un téléphone."],
+  [errorReply(404, "NOT_FOUND"), "Ce livreur n'existe plus."],
+  [
+    { ...errorReply(429, "TOO_MANY_ATTEMPTS"), headers: { "Retry-After": "90" } },
+    "Réessayez dans 2 min.",
+  ],
+  [
+    errorReply(409, "STATE_CONFLICT", [{ name: "request", reason: "busy" }]),
+    "Le serveur est occupé : rien n'a changé.",
+  ],
+  [errorReply(503, "INTERNAL_ERROR"), "Le service ne répond pas : rien n'a changé."],
+  [errorReply(502, "INTERNAL_ERROR"), "l'enregistrement est peut-être ouvert. Réessayez"],
+] as const;
+
+for (const [reply, text] of REGISTER_REFUSALS) {
+  test(`BO-11 DR19 A13 a ${reply.status} on the registration says: ${text}`, async ({ page }) => {
+    await open(page, "logistics", D_NEW, { ...NO_PHONE, register: [reply] });
+    await registerButton(page).click();
+    await openButton(page).click();
+    await expect(page.locator("main")).toContainText(text);
+    await expect(page.locator("main")).not.toContainText("SERVER TEXT");
+    await expect(numberField(page)).toHaveValue("+216 50 123 456");
+  });
+}
+
+test("BO-11 DR19 DR20 A13 after a revoke the phone can be registered again", async ({ page }) => {
+  const { fake } = await open(page, "logistics", D_SAMI);
+  await page.getByRole("button", { name: "Révoquer ce téléphone" }).click();
+  await page.getByRole("button", { name: "Oui, révoquer" }).click();
+  await expect(page.getByText("Téléphone révoqué.")).toBeVisible();
+  await registerButton(page).click();
+  await openButton(page).click();
+  await expect(waiting(page)).toBeVisible();
+  expect(fake.state.registrations).toEqual([{ phone: "+21620123000" }]);
+});
+
+for (const locale of LOCALES) {
+  for (const viewport of VIEWPORTS) {
+    test(`BO-11 DR19 A12 dialog and A13 form and waiting state in ${locale.code} at ${viewport.width}px: no horizontal scroll, axe`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      const fake = driversFake({ drivers: [NEW_WAITING], ...NO_PHONE });
+      const api = await fakeApi(page, { me: me("admin"), handlers: [fake.handler] });
+      await page.goto(`/${locale.code}/livreurs`);
+      await expect(page.getByRole("table")).toBeVisible();
+      await page.locator("main button").first().click();
+      await expect(page.getByRole("dialog")).toBeVisible();
+      await checkPage(page, locale);
+      await page.goto(`/${locale.code}/livreurs/${D_NEW}`);
+      await expect(
+        page.locator("main section[aria-labelledby='devices-title'] button"),
+      ).toBeVisible();
+      await checkPage(page, locale);
+      await page.locator("main section[aria-labelledby='devices-title'] button").click();
+      await expect(page.locator("main input[type='tel']")).toBeVisible();
+      await checkPage(page, locale);
+      expect(api.unexpected).toEqual([]);
+    });
+  }
+}

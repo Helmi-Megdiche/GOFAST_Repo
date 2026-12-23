@@ -27,6 +27,14 @@ export const PROVISIONAL = {
   /** GH-205: driver session (hours), fixed: one shift, the PIN each day. Team decision #189 (like staff), not in the cahier. */
   driverSessionHours: 12,
   /**
+   * BO-11, LIV-01 (team decision #189), PROVISIONAL, admin-editable later: how long a driver's phone registration stays open, the wrong
+   * SMS codes (over all the codes sent) that close it, and the calls of `createDriver` and `openDriverPhoneRegistration` together that one
+   * person may make in a rolling hour. The values are in the contract of those routes.
+   */
+  driverRegistrationHours: 72,
+  driverRegistrationMaxWrongCodes: 10,
+  driverStaffWrites: { limit: 20, windowMs: 60 * 60_000 },
+  /**
    * MER5 (PRO-02), GOFAST answers of 6 Nov, "Import": the largest file of an order import (10 MB) and its most data lines,
    * the header and the empty lines not counted.
    */

@@ -691,6 +691,24 @@ describe("Schemathesis against the contract", () => {
     );
   });
 
+  // BO-11, LIV-01 (#189): the first launch (public). A schema-valid code or registration answers 422 (no code was sent) and 429 after the
+  // limits, both documented, so `positive_data_acceptance` is off. The flows are in driver-registration.int.test.ts.
+  it("finds no difference on the driver's first launch (public)", async () => {
+    await schemathesis(
+      ["sendDriverRegistrationCode", "registerDriverPhone"],
+      ["unsupported_method", "positive_data_acceptance"],
+    );
+  });
+  // BO-11 DR19: the drivers as Logistique. A made-up id is 404, a taken phone 422 and the hourly cap 429, all documented;
+  // `negative_data_rejection` is off (the Cookie header is fixed).
+  it("finds no difference on the drivers routes, signed in as Logistique", async () => {
+    await schemathesis(
+      ["listDrivers", "getDriver", "createDriver", "openDriverPhoneRegistration"],
+      ["unsupported_method", "positive_data_acceptance", "negative_data_rejection"],
+      [`Cookie: session=${logisticsCookie}`, `Origin: ${ORIGIN}`],
+    );
+  });
+
   // confirmOrder is for staff: signed in as an agent, it answers 200 or 409 for the seeded order and 404 for the others.
   it("finds no difference on confirmOrder, signed in as an agent", async () => {
     await schemathesis(

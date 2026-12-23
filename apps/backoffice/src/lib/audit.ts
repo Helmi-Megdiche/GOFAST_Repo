@@ -48,6 +48,8 @@ const ACTIONS = [
   "driver.account.created",
   "driver.device.enrolled",
   "driver.device.removed",
+  "driver.phone.registrationClosed",
+  "driver.phone.registrationOpened",
   "lossDeclared",
   "lossValidated",
   "order.edit",
