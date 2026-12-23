@@ -37,6 +37,11 @@ export type QueuedProof = {
   /** The request as built at the capture; `clientSentAt` is made again at every send. */
   request: ProofRequest;
   photos?: QueuedPhoto[];
+  /**
+   * LIV-08, #490: the cash the mission collects (null: none), kept so that whichever tab sends the last proof still asks for it (AL12).
+   * Absent in rows of an older app.
+   */
+  cashMillimes?: number | null;
   queuedAt: string;
   /** Written at the press, while its images are stored and its position read (`lib/delivery-sender.ts`). */
   saving?: boolean;
@@ -195,7 +200,10 @@ function isItem(v: unknown): v is QueueItem {
     return (
       isStr(v.parcelId) &&
       isProofRequest(v.request) &&
-      (v.photos === undefined || isPhotos(v.photos))
+      (v.photos === undefined || isPhotos(v.photos)) &&
+      (v.cashMillimes === undefined ||
+        v.cashMillimes === null ||
+        (typeof v.cashMillimes === "number" && Number.isSafeInteger(v.cashMillimes)))
     );
   if (v.kind === "failure") return isFailure(v.failure) && isPhotos(v.photos);
   if (v.kind === "cash")

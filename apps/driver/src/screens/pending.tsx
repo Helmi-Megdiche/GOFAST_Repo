@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { useLocale, useTranslations } from "use-intl";
 import { formatDate } from "@fastgo/i18n";
 import { Alert, Badge, Button, Icon, Ltr } from "@fastgo/ui";
+import { CashDueBanner } from "@/components/cash-due-banner";
 import { Money } from "@/components/format";
 import { useMissions } from "@/components/missions-provider";
 import { StepHeading } from "@/components/pickup-parts";
@@ -55,6 +56,7 @@ export function PendingScreen() {
           <span className="ms-auto text-xs">{t("canContinue")}</span>
         </div>
       )}
+      <CashDueBanner />
       <div className="flex flex-col gap-4 px-4 py-4">
         {actions.size === 0 ? null : (
           <section aria-labelledby="refused-actions" className="flex flex-col gap-2">
@@ -123,7 +125,7 @@ export function PendingScreen() {
         ) : (
           <>
             <StepHeading>{t("bannerTitle", { count: items.length })}</StepHeading>
-            <p className="text-sm text-muted">{t("body")}</p>
+            <p className="text-sm text-muted">{t("body", { count: items.length })}</p>
             {phonePlatform() === "ios" ? (
               <p className="text-sm font-semibold">{t("keepOpen")}</p>
             ) : null}

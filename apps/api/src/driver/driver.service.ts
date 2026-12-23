@@ -113,6 +113,7 @@ type ItemRow = {
   mission_id: string;
   parcel_id: string;
   barcode: string;
+  outcome: "delivered" | "failed" | null;
   offline_salt: Buffer | null;
   offline_iterations: number | null;
   offline_fingerprint: string | null;
@@ -578,6 +579,7 @@ export class DriverService {
       out.get(r.mission_id)?.push({
         parcel_id: r.parcel_id,
         barcode: r.barcode,
+        outcome: r.outcome,
         offline_check:
           r.offline_salt === null || r.offline_fingerprint === null
             ? null

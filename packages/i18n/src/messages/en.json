@@ -2213,7 +2213,8 @@
           "confirmationWaiting": "Order <n></n>: waiting too long for confirmation",
           "attemptsExhausted": "Order <n></n>: last delivery attempt failed, return to be decided",
           "agentValidationRequested": "Order <n></n>: the driver is waiting for your validation",
-          "proofMissing": "Order <n></n>: the driver arrived long ago and there is still no proof of delivery"
+          "proofMissing": "Order <n></n>: the driver arrived long ago and there is still no proof of delivery",
+          "weightPriceWaiting": "Order <n></n>: the merchant has not accepted the price after weighing, the delivery is waiting"
         },
         "dismissFor": "Dismiss the alert: {text}",
         "openOrderFor": "Open the order: {text}",
@@ -6031,7 +6032,8 @@
         "ttnDuplicate": "TTN duplicate not found",
         "confirmationWaiting": "Waiting for confirmation",
         "attemptsExhausted": "Last attempt failed",
-        "agentValidationRequested": "Validation requested"
+        "agentValidationRequested": "Validation requested",
+        "weightPriceWaiting": "Price after weighing"
       }
     }
   },
@@ -6420,7 +6422,8 @@
       "send": "Report and go on",
       "sending": "Sending…",
       "doneNotice": "Delivery reported as not possible. The manager has been told.",
-      "keptNotice": "Delivery reported as not possible. The report is kept on the phone and will be sent as soon as sending is possible."
+      "keptNotice": "Delivery reported as not possible. The report is kept on the phone and will be sent as soon as sending is possible.",
+      "alreadyWaiting": "One of the parcels is already waiting to be sent. Check the list, then send again."
     },
     "deliveryDone": {
       "title": "Delivery done",
@@ -6458,7 +6461,7 @@
       "offlineTitle": "Offline",
       "waitingTitle": "Sending pending",
       "canContinue": "You can carry on",
-      "body": "They will be sent as soon as the network is back. Do not uninstall the app.",
+      "body": "{count, plural, one {It will be sent} other {They will be sent}} as soon as the network is back. Do not uninstall the app.",
       "listLabel": "Pending actions",
       "proofTitle": "Hand-over <ltr>{code}</ltr>",
       "proofCodeChecked": "{time}, code checked on site",
@@ -6491,7 +6494,10 @@
       "refusedActionsHeading": "Hand-overs and failures not recorded",
       "refusedActionsBanner": "A hand-over or a failed delivery was not recorded",
       "proofFirst": "A delivery is still waiting to be sent: it has to go first. Try again in a moment.",
-      "stuck": "The server does not answer for this item. It will be tried again after the others."
+      "stuck": "The server does not answer for this item. It will be tried again after the others.",
+      "cashDueLine": "Cash to enter: <ltr>{code}</ltr>",
+      "cashDueOpen": "Enter",
+      "unsaved": "The phone is out of space: this send is not saved. Keep GOFAST open until it has gone."
     },
     "cash": {
       "title": "My cash",

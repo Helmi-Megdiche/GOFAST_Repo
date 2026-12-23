@@ -1,6 +1,7 @@
 import { Link, Navigate, useLocation } from "react-router";
 import { useLocale, useTranslations } from "use-intl";
 import { Alert, Button, Icon } from "@fastgo/ui";
+import { CashDueBanner } from "@/components/cash-due-banner";
 import { EnableSound } from "@/components/enable-sound";
 import { PendingBanner } from "@/components/pending-banner";
 import { MissionsList } from "@/components/missions-list";
@@ -46,6 +47,7 @@ export function HomeScreen() {
           </div>
         ) : onDuty ? (
           <>
+            <CashDueBanner />
             <PendingBanner />
             {notice === "deliveryFailedKept" ? (
               <Alert tone="warning" className="mx-4 mt-4 text-start">
@@ -108,6 +110,10 @@ export function HomeScreen() {
           </>
         ) : (
           <div className="flex flex-1 flex-col items-center justify-center gap-4 px-4 py-8 text-center">
+            {/* Also off duty: the cash of a finished mission is still to be entered. */}
+            <div className="flex w-full flex-col text-start">
+              <CashDueBanner />
+            </div>
             <span className="flex size-24 items-center justify-center rounded-full bg-fill">
               <Icon name="bike" size="xl" />
             </span>

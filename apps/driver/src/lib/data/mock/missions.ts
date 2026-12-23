@@ -145,6 +145,7 @@ export function toMission(row: Row): Mission {
       const agent = row.deliveryParcels?.[i.parcelId]?.agent;
       return {
         ...i,
+        outcome: outcomeOf(row, i.parcelId),
         offlineCheck: offlineCheckOf(row, i.parcelId),
         agentValidation: agent
           ? { requestedAt: agent.requestedAt, validatedAt: agent.validatedAt }
@@ -152,6 +153,13 @@ export function toMission(row: Row): Mission {
       };
     }),
   };
+}
+
+function outcomeOf(row: Row, parcelId: string): Mission["items"][number]["outcome"] {
+  if (row.kind !== "delivery") return null;
+  const status = row.deliveryParcels?.[parcelId]?.status;
+  if (status === "handed_over") return "delivered";
+  return status === "delivery_failed" ? "failed" : null;
 }
 
 /**
