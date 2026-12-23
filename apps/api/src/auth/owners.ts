@@ -242,8 +242,8 @@ const COD_PAYOUTS = new Set([
   "getCodBalance",
 ]);
 
-/** MER9 (BO-10, DR12): the company reads. The check is the RLS of `core.companies` (0001): the staff who read customers see all. */
-const COMPANIES = new Set(["listCompanies", "getCompany"]);
+/** MER9 (BO-10, DR12, PRO-01): the company reads. The check is the RLS of `core.companies` (0001): the staff who read customers see all, a merchant its own. */
+const COMPANIES = new Set(["listCompanies", "getCompany", "getMyCompany"]);
 
 /** ADM1 (R805, DR35): the audit log. The check is the RLS of `gestion.audit_events` and `gestion.audit_seals` (management and admin). */
 const AUDIT = new Set(["listAuditEvents", "getAuditIntegrity", "listAuditFilters"]);

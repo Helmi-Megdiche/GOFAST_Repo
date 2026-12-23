@@ -22,6 +22,8 @@ describe("space nav", () => {
         "/pro/releves",
         "/pro/points",
         "/pro/equipe",
+        "/pro/reclamations",
+        "/pro/entreprise",
       ]);
     }
   });
@@ -45,19 +47,20 @@ describe("space nav", () => {
       "/pro/releves",
       "/pro/points",
       "/pro/equipe",
+      "/pro/reclamations",
       "/pro/entreprise",
     ]);
     const adminOnly = SPACE_NAV.merchant.filter((e) => e.roles).map((e) => e.href);
-    expect(adminOnly).toEqual(["/pro/factures", "/pro/entreprise"]);
+    expect(adminOnly).toEqual(["/pro/factures"]);
   });
 
   it("a ready admin-only entry is hidden from a user and shown to an admin", () => {
-    const ready = SPACE_NAV.merchant.map((e) => (e.key === "company" ? { ...e, ready: true } : e));
+    const ready = SPACE_NAV.merchant.map((e) => (e.key === "invoices" ? { ...e, ready: true } : e));
     const saved = SPACE_NAV.merchant;
     SPACE_NAV.merchant = ready;
     try {
-      expect(visibleNav("merchant", "user").map((e) => e.key)).not.toContain("company");
-      expect(visibleNav("merchant", "admin").map((e) => e.key)).toContain("company");
+      expect(visibleNav("merchant", "user").map((e) => e.key)).not.toContain("invoices");
+      expect(visibleNav("merchant", "admin").map((e) => e.key)).toContain("invoices");
     } finally {
       SPACE_NAV.merchant = saved;
     }
@@ -97,5 +100,13 @@ describe("current entry (RC1)", () => {
     expect(isCurrent("merchant", "/pro", "/pro/commandes")).toBe(false);
     expect(isCurrent("merchant", "/pro/cod", "/pro/cod/1")).toBe(false);
     expect(isCurrent("customer", "/compte/commandes", "/compte/commandes/X")).toBe(false);
+  });
+});
+
+describe("ESP-06 merchant claims in the nav", () => {
+  it("follows the claims feature and stays current on every claim page", () => {
+    expect(visibleNav("merchant", "user", () => false).map((e) => e.key)).not.toContain("claims");
+    expect(isCurrent("merchant", "/pro/reclamations", "/pro/reclamations/nouvelle")).toBe(true);
+    expect(isCurrent("merchant", "/pro/reclamations", "/pro/reclamations/T-2041")).toBe(true);
   });
 });

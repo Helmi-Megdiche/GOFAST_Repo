@@ -20,12 +20,13 @@ import { CancelPlacedOrder, CanceledNotice } from "@/components/order/cancel-pla
 import { DateTime, Money } from "@/components/money";
 import { Link } from "@/i18n/navigation";
 import type { OrderDetail, ParcelView } from "@/lib/data/account-orders";
-import { ordersPort } from "@/lib/data";
+import { ordersPort, profilePort } from "@/lib/data";
 import { FINAL_ORDER_STATES } from "@/lib/data/states";
 import { formatKg, weightToleranceG } from "@fastgo/domain";
 import { ORDER_SPACES, type OrderSpace } from "@/lib/account/order-space";
 import { OrderStatusBadge } from "./order-status";
 import { useLoader } from "./use-loader";
+import { featureAvailable } from "./feature-available";
 
 /** C03 (ESP-04, SUI-05, CMD-08): one order of the account, from the event log. */
 export function OrderDetailView({ code, space }: { code: string; space: OrderSpace }) {
@@ -79,7 +80,7 @@ function Found({
   space: OrderSpace;
   onChanged: () => void;
 }) {
-  const { base, merchant } = ORDER_SPACES[space];
+  const { base, claims, merchant } = ORDER_SPACES[space];
   const m = useTranslations("merchantOrders");
   const locale = useLocale() as Locale;
   const t = useTranslations("orders.detail");
@@ -129,6 +130,16 @@ function Found({
             <Button as="a" href={order.slipHref(locale)} download variant="secondary">
               <Icon name="dl" />
               {t("slip")}
+            </Button>
+          ) : null}
+          {featureAvailable(profilePort(), "claims") ? (
+            <Button
+              as={Link}
+              href={{ pathname: `${claims}/nouvelle`, query: { commande: order.code } }}
+              variant="secondary"
+            >
+              <Icon name="warn" />
+              {t("report")}
             </Button>
           ) : null}
           <CancelPlacedOrder code={order.code} offer={order.cancelOffer} onChanged={onChanged} />

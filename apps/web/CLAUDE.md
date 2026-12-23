@@ -35,7 +35,7 @@ apps/web/
    │     │     │  └─ dev/ui/page.tsx  component showcase (see below)
    │     ├─ manifest.webmanifest/route.ts   web app manifest of the language (FE-13), static per locale
    │     ├─ (account)/      client space chrome (header, SpaceNav, sign-out, footer): compte (C01), compte/commandes (C02), compte/commandes/[code] (C03), compte/factures(/[number]) (C04, C05), compte/reclamations (C06), reclamations/nouvelle and reclamations/[ref] (C07), compte/adresses (C08), compte/profil (C09), compte/email (ESP-01), noindex
-   │     ├─ (pro)/          merchant space chrome, same parts: pro (P01), pro/commandes(/[code]) (C02 and C03 for a company), pro/import (P02, P03), pro/cod and pro/cod/[id] (P04, P05), pro/releves (PRO-05), pro/points (P06), pro/equipe (P07), pro/etiquettes (P09), noindex
+   │     ├─ (pro)/          merchant space chrome, same parts: pro (P01), pro/commandes(/[code]) (C02 and C03 for a company), pro/reclamations, reclamations/nouvelle and reclamations/[ref] (C06, C07 for a company), pro/import (P02, P03), pro/cod and pro/cod/[id] (P04, P05), pro/releves (PRO-05), pro/points (P06), pro/equipe (P07), pro/entreprise (PRO-01, read only), pro/etiquettes (P09), noindex
    │     └─ (cmd)/          order chrome: logo, language, "Enregistrer et quitter", no nav or footer
    │        └─ commander/   entry (first incomplete step), expediteur, destinataire, colis, service,
    │                        verification, code, confirmation, hors-zone (W11 to W17), all noindex
@@ -250,6 +250,7 @@ Rule: `ProfilePort` has capability flags. A screen with no API route is hidden o
 | C04, C05 invoices | hidden | finance routes (Ala) |
 | P06 pickup points, P07 team (`merchantPort()`) | on the API (`/v1/me/pickup-points`, `/v1/me/team`; `cache: "no-store"`, no mock rows). Only an `admin` (`Me.role`) sees write buttons; the API checks again. Gaps against the mockups: no collection hours, "Par défaut" or "Dernière activité" (not in the data model) | none |
 | C01 home (`homePort()`) | on the API (see "C01 on the API") | an amount-to-settle route; an ETA from the API |
+| Company page `/pro/entreprise` (`merchantPort()`) | on the API (`GET /v1/me/company`, `GET /v1/contracts`: the approved one, else "pending" when a draft exists, never a draft's terms; team and pickup points give the counts). Read only: staff change the company (DR13) | none |
 | Order flow account reads (`orderAccountPort()`, under `auth`) | on the API (see "The order flow under `auth`") | a return-balance route (R605) |
 | Sign-up "add an e-mail later" link (`code-page.tsx`, to `/compte/email`) | lives under `auth`; the page it opens is on the API under `account` | none |
 
@@ -264,7 +265,12 @@ Notifications: one `PATCH` at a time, built from the latest wanted state (`lib/d
 ### The merchant's orders (RC1)
 
 - `/pro/commandes` and its detail are C02 and C03 with `space="merchant"` (`lib/account/order-space.ts`): change both spaces in one place. A company can have thousands of orders, so the merchant's list is `bounded`: it reads one period (`periodOf`: the last 30 days, or one Tunis month) with `from` and `to`; a full tracking number is also asked by itself, whatever its date. The COD shows when there is some.
-- After the pickup a merchant is sent to `/contact`, not to a claim: the space has no claims page yet (RC2).
+- After the pickup a merchant goes to a claim, as a customer does, in its own pages (RC2).
+
+### The merchant's claims (RC2)
+
+- `/pro/reclamations`, `nouvelle` and `[ref]` are C06 and C07 with `space="merchant"` (`ORDER_SPACES[space].claims`). Every member reads and writes the company's claims; the account's messages are signed "Votre entreprise".
+- A company may have thousands of orders: without `?commande=` a new claim takes a typed tracking number and `ClaimsPort.context` reads no order list. `?facture=` is ignored: the space has no invoice page.
 
 ### The contact form under `orders` (FE-06, GH-33)
 

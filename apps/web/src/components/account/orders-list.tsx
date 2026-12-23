@@ -224,7 +224,7 @@ function MonthSelect({
 }
 
 /** No frame where the rows are stacked: each one is a card of its own there. */
-function TableCard({ children }: { children: ReactNode }) {
+export function TableCard({ children }: { children: ReactNode }) {
   return (
     <Card flush className="max-[900px]:border-0 max-[900px]:bg-transparent">
       {children}

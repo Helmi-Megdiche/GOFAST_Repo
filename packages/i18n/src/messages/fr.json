@@ -198,6 +198,22 @@
       "proOrder": {
         "title": "Commande | GOFAST",
         "description": "Le détail d'une commande GOFAST : suivi, colis, COD et preuve de remise."
+      },
+      "proClaims": {
+        "title": "Réclamations | GOFAST",
+        "description": "Les réclamations de votre entreprise chez GOFAST et leur suivi."
+      },
+      "proClaimNew": {
+        "title": "Nouvelle réclamation | GOFAST",
+        "description": "Ouvrir une réclamation liée à une commande de votre entreprise."
+      },
+      "proClaim": {
+        "title": "Réclamation | GOFAST",
+        "description": "Le suivi d'une réclamation de votre entreprise et les échanges avec le service client."
+      },
+      "proCompany": {
+        "title": "Mon entreprise | GOFAST",
+        "description": "Les informations de votre entreprise et votre contrat GOFAST."
       }
     },
     "cityPage": {
@@ -1428,7 +1444,8 @@
       "openPhoto": "Ouvrir la photo en grand (nouvel onglet)",
       "openSignature": "Ouvrir la signature en grand (nouvel onglet)",
       "imageFailed": "Image indisponible",
-      "proofsFailed": "Impossible de charger la preuve de remise."
+      "proofsFailed": "Impossible de charger la preuve de remise.",
+      "report": "Signaler un problème"
     },
     "cancel": {
       "button": "Annuler la commande",
@@ -1490,7 +1507,7 @@
       "import": "Import",
       "cod": "Paiements à la livraison",
       "statements": "Relevés",
-      "company": "Entreprise",
+      "company": "Mon entreprise",
       "points": "Points d'enlèvement",
       "team": "Équipe",
       "labels": "Étiquettes"
@@ -1665,6 +1682,7 @@
       },
       "emptyTitle": "Aucune réclamation",
       "emptyText": "Un problème avec une livraison ou une facture ? Ouvrez une demande, le service client vous répond.",
+      "emptyTextCompany": "Un problème avec une livraison ? Ouvrez une demande, le service client vous répond.",
       "columns": {
         "ref": "Référence",
         "subject": "Sujet",
@@ -1686,7 +1704,9 @@
       },
       "notFound": {
         "title": "Commande ou facture introuvable",
-        "text": "Cette commande ou cette facture n'existe pas dans votre compte."
+        "text": "Cette commande ou cette facture n'existe pas dans votre compte.",
+        "titleCompany": "Commande introuvable",
+        "textCompany": "Cette commande n'existe pas dans votre entreprise."
       },
       "contesting": "Vous contestez la facture <num></num>.",
       "pick": {
@@ -1713,9 +1733,14 @@
         "network": "La demande n'a pas pu être envoyée. Vous pouvez réessayer sans risque : elle ne sera enregistrée qu'une fois.",
         "refused": "La demande a été refusée. Vérifiez les champs et réessayez.",
         "categoryRequired": "Choisissez un sujet.",
-        "messageTooLong": "Votre message est trop long : {max} caractères au maximum."
+        "messageTooLong": "Votre message est trop long : {max} caractères au maximum.",
+        "numberRequired": "Saisissez le numéro de suivi.",
+        "numberInvalid": "Ce numéro n'est pas au format FG-XXXX-XXXX.",
+        "notInCompany": "Cette commande n'existe pas dans votre entreprise."
       },
-      "categoryPlaceholder": "Choisissez un sujet"
+      "categoryPlaceholder": "Choisissez un sujet",
+      "number": "Numéro de suivi de la commande",
+      "numberHint": "Le numéro figure sur la page de la commande."
     },
     "rules": {
       "title": "À savoir",
@@ -1736,7 +1761,8 @@
       },
       "notFound": {
         "title": "Réclamation introuvable",
-        "text": "Cette réclamation n'existe pas dans votre compte."
+        "text": "Cette réclamation n'existe pas dans votre compte.",
+        "textCompany": "Cette réclamation n'existe pas dans votre entreprise."
       },
       "ref": "Référence",
       "thread": "Échanges",
@@ -1760,7 +1786,8 @@
       },
       "archived": "Cette réclamation est archivée : elle reste consultable, mais elle ne peut plus être rouverte. Ouvrez une nouvelle demande si besoin.",
       "toComplete": "Le service client attend votre réponse.",
-      "closedNow": "Cette réclamation vient d'être close. La page a été mise à jour."
+      "closedNow": "Cette réclamation vient d'être close. La page a été mise à jour.",
+      "company": "Votre entreprise"
     }
   },
   "addressBook": {
@@ -6536,8 +6563,47 @@
     "emptyTitle": "Aucune commande sur cette période.",
     "emptyText": "Choisissez un autre mois ou cherchez un numéro de suivi complet.",
     "order": "Commander",
-    "claimOnly": "Votre colis est pris en charge : l'annulation n'est plus possible. Contactez GOFAST.",
-    "contact": "Contacter GOFAST",
     "viewOrders": "Voir les commandes"
+  },
+  "merchantCompany": {
+    "title": "Mon entreprise",
+    "loading": "Chargement…",
+    "retry": "Réessayer",
+    "legal": {
+      "title": "Informations légales",
+      "name": "Raison sociale",
+      "taxNumber": "Matricule fiscal",
+      "noTaxNumber": "Non renseigné",
+      "since": "Client depuis",
+      "correct": "Pour corriger ces informations, <link>contactez GOFAST</link>.",
+      "error": "Impossible de charger les informations légales."
+    },
+    "contract": {
+      "title": "Contrat",
+      "approved": "Validé",
+      "pending": "En attente de validation",
+      "none": "Aucun contrat",
+      "terms": "Délai de paiement",
+      "days": "{count, plural, one {# jour} other {# jours}}",
+      "limit": "Plafond de crédit",
+      "cod": "Reversement du COD",
+      "codWeekly": "Chaque semaine, le mardi",
+      "approvedOn": "Validé le",
+      "closed": "Le paiement sur compte s'ouvre une fois le contrat validé par GOFAST.",
+      "link": "Voir les relevés",
+      "error": "Impossible de charger le contrat."
+    },
+    "team": {
+      "title": "Équipe",
+      "count": "{count, plural, one {# personne} other {# personnes}}",
+      "link": "Voir l'équipe",
+      "error": "Impossible de charger l'équipe."
+    },
+    "points": {
+      "title": "Points d'enlèvement",
+      "count": "{count, plural, =0 {Aucun point} one {# point} other {# points}}",
+      "link": "Voir les points",
+      "error": "Impossible de charger les points d'enlèvement."
+    }
   }
 }

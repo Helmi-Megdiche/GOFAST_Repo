@@ -37,6 +37,7 @@ const PAGES = [
   { path: "/pro/cod", name: "p04", ready: "tbody tr" },
   { path: `/pro/cod/${PAYOUT}`, name: "p05", ready: "[data-net]" },
   { path: "/pro/releves", name: "pro05", ready: "tbody tr" },
+  { path: "/pro/entreprise", name: "pro01", ready: "[data-company] a[href$='/pro/releves']" },
 ];
 
 for (const locale of LOCALES) {

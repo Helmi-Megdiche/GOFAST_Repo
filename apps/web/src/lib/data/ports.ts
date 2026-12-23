@@ -1,3 +1,4 @@
+import type { CompanyContract, CompanyProfile } from "./company";
 import type { ParcelTypeCode, PriceInput, ServiceCode, ZoneResult } from "@fastgo/domain";
 import type { AddressDraft, DraftQuote } from "../order/draft";
 import type { OrderRequest } from "../order/request";
@@ -504,6 +505,10 @@ export interface ContactPort {
  */
 export interface MerchantPort {
   readonly kind: "mock" | "api";
+  /** PRO-01: the company of the signed-in member. */
+  getCompany(session: Session): Promise<CompanyProfile>;
+  /** R104: the approved contract, else whether a draft waits for GOFAST. */
+  getContract(session: Session): Promise<CompanyContract>;
   listMembers(session: Session): Promise<TeamMember[]>;
   /** POST /v1/me/team with an Idempotency-Key (R202). */
   inviteMember(
