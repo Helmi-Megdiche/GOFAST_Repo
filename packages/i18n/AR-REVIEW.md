@@ -95,6 +95,10 @@ native-speaker review before release (CLAUDE.md).
 | `addressBook.title` | العناوين والمستلمون | Adresses et destinataires | [ ] |
 | `apiEmail.emailCode.subject` | GOFAST: رمز التأكيد الخاص بك | GOFAST : votre code de confirmation | [ ] |
 | `apiEmail.emailCode.text` | رمزك هو {code}. وهو صالح لمدة {minutes} دقيقة.  أدخله في موقع GOFAST لتأكيد عنوان البريد الإلكتروني هذا.  إذا لم تطلب ذلك، فتجاهل هذه الرسالة.  GOFAST | Votre code est {code}. Il est valable {minutes} minutes.  Saisissez-le sur le site GOFAST pour confirmer cette adresse e-mail.  Si vous n'avez rien demandé, ignorez ce message.  GOFAST | [ ] |
+| `apiEmail.invoiceReminder.dueToday.subject` | GOFAST: يحلّ أجل الفاتورة {number} اليوم | GOFAST : la facture {number} arrive à échéance aujourd'hui | [ ] |
+| `apiEmail.invoiceReminder.dueToday.text` | يحلّ أجل الفاتورة {number} اليوم. المبلغ المتبقي للدفع: {amount}.  كشوف حسابكم: {link}  إذا سبق لكم الدفع، فتجاهلوا هذه الرسالة.  GOFAST | La facture {number} arrive à échéance aujourd'hui. Reste à payer : {amount}.  Vos relevés : {link}  Si vous avez déjà payé, ignorez ce message.  GOFAST | [ ] |
+| `apiEmail.invoiceReminder.overdue.subject` | GOFAST: تأخر سداد الفاتورة {number} | GOFAST : la facture {number} est échue | [ ] |
+| `apiEmail.invoiceReminder.overdue.text` | حلّ أجل الفاتورة {number} منذ {date}. المبلغ المتبقي للدفع: {amount}.  كشوف حسابكم: {link}  إذا سبق لكم الدفع، فتجاهلوا هذه الرسالة.  GOFAST | La facture {number} est échue depuis le {date}. Reste à payer : {amount}.  Vos relevés : {link}  Si vous avez déjà payé, ignorez ce message.  GOFAST | [ ] |
 | `apiEmail.orderConfirmation.subject` | GOFAST: تم تسجيل طلبك {tracking_number} | GOFAST : votre commande {tracking_number} est enregistrée | [ ] |
 | `apiEmail.orderConfirmation.text` | تم تسجيل طلبك.  رقم التتبع: {tracking_number}  سجّل الدخول لتنزيل وصل الطلب: {link}  GOFAST | Votre commande est enregistrée.  Numéro de suivi : {tracking_number}  Téléchargez votre bon de commande après connexion : {link}  GOFAST | [ ] |
 | `apiEmail.staffInvitation.subject` | GOFAST: فعّل حساب الفريق الخاص بك | GOFAST : activez votre compte équipe | [ ] |
@@ -232,6 +236,8 @@ native-speaker review before release (CLAUDE.md).
 | `apiSms.deliveryFailed` | GOFAST: لم يتم تسليم الطرد {tracking_number}. اختر موعدًا جديدًا هنا: {link} | GOFAST : la livraison du colis {tracking_number} n'a pas abouti. Choisissez un nouveau créneau ici : {link} | [ ] |
 | `apiSms.deliveryFailedFinal` | GOFAST: لم تنجح عملية تسليم الطرد {tracking_number}. سيعود الطرد إلى المرسل. تابعوه هنا: {link} | GOFAST : la livraison du colis {tracking_number} n'a pas abouti. Le colis retourne à l'expéditeur. Suivez-le ici : {link} | [ ] |
 | `apiSms.departure` | GOFAST: السائق في الطريق إليك مع الطرد {tracking_number}. | GOFAST : le livreur est en route avec votre colis {tracking_number}. | [ ] |
+| `apiSms.invoiceReminderDueToday` | GOFAST: يحلّ أجل الفاتورة {number} اليوم. المبلغ المتبقي للدفع: {amount}. | GOFAST : la facture {number} arrive à échéance aujourd'hui. Reste à payer : {amount}. | [ ] |
+| `apiSms.invoiceReminderOverdue` | GOFAST: حلّ أجل الفاتورة {number} منذ {date}. المبلغ المتبقي للدفع: {amount}. | GOFAST : la facture {number} est échue depuis le {date}. Reste à payer : {amount}. | [ ] |
 | `apiSms.slotChosen` | GOFAST: اختار مستلم الطرد {tracking_number} موعد توصيل جديد بتاريخ {date}، بين {from} و{to}. | GOFAST : le destinataire du colis {tracking_number} a choisi une nouvelle livraison le {date}, entre {from} et {to}. | [ ] |
 | `apiSms.tracking` | GOFAST: لديك طرد قادم. رقم التتبع {tracking_number}. تابعه هنا: {link} | GOFAST : un colis vous est destiné. Numéro de suivi {tracking_number}. Suivez-le ici : {link} | [ ] |
 | `apiSms.weightOver` | GOFAST: وزن الطرد {parcel_number} هو {measured} كغ بدل {declared} كغ المصرح بها. نعلمكم قبل الفاتورة. | GOFAST : le colis {parcel_number} pèse {measured} kg, au lieu de {declared} kg déclarés. Nous vous prévenons avant la facture. | [ ] |
@@ -367,6 +373,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.alerts.kinds.ttnDown` | تعذر الاتصال بـ TTN | TTN injoignable | [ ] |
 | `backoffice.alerts.kinds.ttnDuplicate` | وثيقة مكررة لا تجدها TTN | Doublon TTN introuvable | [ ] |
 | `backoffice.alerts.kinds.ttnRejected` | فاتورة مرفوضة من TTN | Facture refusée par TTN | [ ] |
+| `backoffice.alerts.kinds.weightPriceWaiting` | السعر بعد الوزن | Prix après pesée | [ ] |
 | `backoffice.alerts.loading` | جارٍ تحميل التنبيهات… | Chargement des alertes… | [ ] |
 | `backoffice.alerts.meta` | <time></time> · <rule></rule> | <time></time> · <rule></rule> | [ ] |
 | `backoffice.alerts.metaDriver` | <time></time> · <driver></driver> · <rule></rule> | <time></time> · <driver></driver> · <rule></rule> | [ ] |
@@ -2009,6 +2016,13 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.invoices.detail.period` | الشهر المفوتر | Mois facturé | [ ] |
 | `backoffice.invoices.detail.placeholders.stamp` | [TIMBRE] | [TIMBRE] | [ ] |
 | `backoffice.invoices.detail.placeholders.vat` | [TVA] | [TVA] | [ ] |
+| `backoffice.invoices.detail.reminders.empty` | لم يُرسل أي تذكير بعد. | Aucune relance envoyée pour le moment. | [ ] |
+| `backoffice.invoices.detail.reminders.failed` | {count, plural, zero {لم تتعذّر أي رسالة.} one {تعذّر إرسال رسالة واحدة.} two {تعذّر إرسال رسالتين.} few {تعذّر إرسال <n>#</n> رسائل.} many {تعذّر إرسال <n>#</n> رسالة.} other {تعذّر إرسال <n>#</n> رسالة.}} | {count, plural, one {<n>#</n> message n'a pas pu partir.} other {<n>#</n> messages n'ont pas pu partir.}} | [ ] |
+| `backoffice.invoices.detail.reminders.sent` | المُرسَل: {emails, plural, zero {} one {رسالة إلكترونية واحدة} two {رسالتان إلكترونيتان} few {<n>#</n> رسائل إلكترونية} many {<n>#</n> رسالة إلكترونية} other {<n>#</n> رسالة إلكترونية}}{both, select, yes { و} other {}}{sms, plural, zero {} one {رسالة قصيرة واحدة} two {رسالتان قصيرتان} few {<n>#</n> رسائل قصيرة} many {<n>#</n> رسالة قصيرة} other {<n>#</n> رسالة قصيرة}} | Envoi : {emails, plural, =0 {} one {<n>#</n> e-mail} other {<n>#</n> e-mails}}{both, select, yes { et } other {}}{sms, plural, =0 {} other {<n>#</n> SMS}} | [ ] |
+| `backoffice.invoices.detail.reminders.steps.d0` | يوم الاستحقاق | Jour de l'échéance | [ ] |
+| `backoffice.invoices.detail.reminders.steps.d15` | بعد 15 يومًا من الاستحقاق | 15 jours après l'échéance | [ ] |
+| `backoffice.invoices.detail.reminders.steps.d30` | بعد 30 يومًا من الاستحقاق | 30 jours après l'échéance | [ ] |
+| `backoffice.invoices.detail.reminders.title` | التذكيرات | Relances | [ ] |
 | `backoffice.invoices.detail.services.express` | سريع | Express | [ ] |
 | `backoffice.invoices.detail.services.scheduled` | مبرمج | Programmée | [ ] |
 | `backoffice.invoices.detail.services.standard` | عادي | Standard | [ ] |
@@ -3194,6 +3208,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.shell.alerts.kind.ttnDown` | منصة TTN لا تستجيب: الفواتير في الانتظار وسترسل لاحقا | TTN ne répond pas : les factures attendent et partiront plus tard | [ ] |
 | `backoffice.shell.alerts.kind.ttnDuplicate` | <n></n>: تقول منصة TTN إنها استلمت هذه الوثيقة من قبل لكنها لا تجدها، يجب التحقق لدى TTN | <n></n> : TTN dit avoir déjà reçu ce document mais ne le retrouve pas, à vérifier auprès de TTN | [ ] |
 | `backoffice.shell.alerts.kind.ttnRejected` | الفاتورة <n></n> مرفوضة من منصة TTN، يجب تصحيحها بفاتورة تعديل | Facture <n></n> refusée par TTN, à corriger par un avoir | [ ] |
+| `backoffice.shell.alerts.kind.weightPriceWaiting` | الطلب <n></n>: لم يقبل التاجر السعر بعد الوزن، والتسليم في الانتظار | Commande <n></n> : le commerçant n'a pas accepté le prix après pesée, la livraison attend | [ ] |
 | `backoffice.shell.alerts.label` | التنبيهات | Alertes | [ ] |
 | `backoffice.shell.alerts.named` | {text}، {time} | {text}, {time} | [ ] |
 | `backoffice.shell.alerts.openCash` | عرض الصناديق | Voir les caisses | [ ] |
@@ -4093,6 +4108,7 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.deliveryDone.body` | <ltr>{code}</ltr>، تم التسليم في <ltr>{time}</ltr> | <ltr>{code}</ltr>, remis à <ltr>{time}</ltr> | [ ] |
 | `driverApp.deliveryDone.next` | العودة إلى المهام | Retour aux missions | [ ] |
 | `driverApp.deliveryDone.title` | اكتمل التسليم | Livraison terminée | [ ] |
+| `driverApp.deliveryFail.alreadyWaiting` | أحد الطرود ينتظر الإرسال بالفعل. تحقق من القائمة، ثم أرسل من جديد. | Un des colis attend déjà son envoi. Vérifiez la liste, puis envoyez de nouveau. | [ ] |
 | `driverApp.deliveryFail.doneNotice` | تم التصريح بأن التسليم غير ممكن. تم إبلاغ المسؤول. | Livraison déclarée impossible. Le responsable est prévenu. | [ ] |
 | `driverApp.deliveryFail.keptNotice` | تم التصريح بأن التسليم غير ممكن. التصريح محفوظ على الهاتف وسيُرسل فور إمكانية الإرسال. | Livraison déclarée impossible. La déclaration est gardée sur le téléphone et partira dès que l'envoi sera possible. | [ ] |
 | `driverApp.deliveryFail.note` | تعليق | Commentaire | [ ] |
@@ -4294,8 +4310,10 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.offline.bannerKeepOpen` | أبقِ GOFAST مفتوحًا حتى يتم الإرسال. | Gardez GOFAST ouvert pour l'envoi. | [ ] |
 | `driverApp.offline.bannerOpen` | عرض | Voir | [ ] |
 | `driverApp.offline.bannerTitle` | {count, plural, one {إجراء واحد في انتظار الإرسال} two {إجراءان في انتظار الإرسال} few {# إجراءات في انتظار الإرسال} many {# إجراءً في انتظار الإرسال} other {# إجراء في انتظار الإرسال}} | {count, plural, one {# action en attente d'envoi} other {# actions en attente d'envoi}} | [ ] |
-| `driverApp.offline.body` | سيتم إرسالها بمجرد عودة الشبكة. لا تحذف التطبيق. | Elles partiront dès le retour du réseau. Ne désinstallez pas l'application. | [ ] |
+| `driverApp.offline.body` | {count, plural, one {سيتم إرساله} two {سيتم إرسالهما} few {سيتم إرسالها} many {سيتم إرسالها} other {سيتم إرسالها}} بمجرد عودة الشبكة. لا تحذف التطبيق. | {count, plural, one {Elle partira} other {Elles partiront}} dès le retour du réseau. Ne désinstallez pas l'application. | [ ] |
 | `driverApp.offline.canContinue` | يمكنك المتابعة | Vous pouvez continuer | [ ] |
+| `driverApp.offline.cashDueLine` | مبلغ مقبوض ينتظر التسجيل: <ltr>{code}</ltr> | Encaissement à saisir : <ltr>{code}</ltr> | [ ] |
+| `driverApp.offline.cashDueOpen` | تسجيل | Saisir | [ ] |
 | `driverApp.offline.cashSub` | <ltr>{code}</ltr>، {time} | <ltr>{code}</ltr>, {time} | [ ] |
 | `driverApp.offline.cashTitle` | تسجيل مبلغ <amount></amount> | Encaissement <amount></amount> | [ ] |
 | `driverApp.offline.empty` | لا شيء في انتظار الإرسال. | Rien n'est en attente d'envoi. | [ ] |
@@ -4326,6 +4344,7 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.offline.retry` | أعد المحاولة الآن | Réessayer maintenant | [ ] |
 | `driverApp.offline.sending` | جارٍ الإرسال… | Envoi en cours… | [ ] |
 | `driverApp.offline.stuck` | الخادم لا يرد على هذا الإرسال. ستُعاد المحاولة بعد الإرسالات الأخرى. | Le serveur ne répond pas pour cet envoi. Il sera réessayé après les autres. | [ ] |
+| `driverApp.offline.unsaved` | لم يعد في الهاتف مكان: هذا الإرسال غير محفوظ. أبقِ GOFAST مفتوحًا حتى يتم إرساله. | Le téléphone n'a plus de place : cet envoi n'est pas enregistré. Gardez GOFAST ouvert jusqu'à ce qu'il parte. | [ ] |
 | `driverApp.offline.waitingTitle` | الإرسال معلّق | Envoi en attente | [ ] |
 | `driverApp.permissions.allow` | السماح | Autoriser | [ ] |
 | `driverApp.permissions.allowName` | السماح: {permission} | Autoriser : {permission} | [ ] |

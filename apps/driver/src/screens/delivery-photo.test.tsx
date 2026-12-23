@@ -436,10 +436,18 @@ describe("delivery photo screen (R401, R403, T15)", () => {
       expect(button(t.deliveryProof.agent.ask)).toBeUndefined();
       expect(sendButton().disabled).toBe(false);
       port.submitProof.mockResolvedValue(refused("unavailable"));
+      // Past the first send, so that a reused time would show.
+      await new Promise((done) => setTimeout(done, 5));
       await sign();
       await takePhotoAndSend();
       expect(port.submitProof).toHaveBeenCalledTimes(2);
       expect(port.requestAgentValidation).not.toHaveBeenCalled();
+      // A final refusal ends that event: the next send is a new one, at the time of its own press.
+      const [first, second] = port.submitProof.mock.calls.map(
+        (c) => c[2] as { eventId: string; occurredAt: string },
+      );
+      expect(second!.eventId).not.toBe(first!.eventId);
+      expect(Date.parse(second!.occurredAt)).toBeGreaterThan(Date.parse(first!.occurredAt));
     },
   );
 
@@ -674,6 +682,89 @@ describe("LIV-10 photos taken without network (T16, T18)", () => {
     },
   );
 
+  const withCash = () => ({ ...(mission() as object), cashMillimes: 48_500 }) as never;
+  const verified = { ok: true, status: "verified", missionStatus: "finished", serverNow: NOW };
+
+  it("LIV-08 #490 no room, the screen left: the proof goes out later and nothing jumps to AL12", async () => {
+    port.uploadPhoto.mockResolvedValue({ ok: false, reason: "unavailable", offline: true });
+    broken.put = true;
+    await show(<PhotoStep mission={withCash()} parcelId={PARCEL} />);
+    await signAndSend();
+    await show(null);
+    port.uploadPhoto.mockResolvedValue({ ok: true, photoId: "ph-1" });
+    port.submitProof.mockResolvedValue(verified);
+    await act(() => senderFor("d1").retry());
+    await settle();
+    expect(path).toBe("/");
+    expect(row().finished.m1).toMatchObject({ cashMillimes: 48_500, cashEntered: false });
+    expect(seen.delivery!.cashDue).toEqual([{ missionId: "m1", trackingCode: "FG-X" }]);
+  });
+
+  it.each([verified, { ok: false, reason: "offline", serverNow: NOW }])(
+    "LIV-08 #490 the screen left before the answer (%o): no jump to AL12",
+    async (answer) => {
+      let reply: () => void = () => {};
+      port.submitProof.mockImplementation(
+        () => new Promise((resolve) => (reply = () => resolve(answer))),
+      );
+      await show(<PhotoStep mission={withCash()} parcelId={PARCEL} />);
+      await signAndSend();
+      await show(null);
+      await act(async () => reply());
+      await settle();
+      expect(path).toBe("/");
+      expect(seen.delivery!.cashDue).toHaveLength(1);
+    },
+  );
+
+  /** Another tab queued a failed delivery of these parcels after this screen was drawn. */
+  const elsewhere = (parcelIds: string[]) =>
+    seed({
+      items: [
+        {
+          ...ahead.items[0],
+          failure: {
+            eventId: "f-other",
+            occurredAt: NOW,
+            parcels: parcelIds.map((parcelId) => ({
+              parcelId,
+              reasonCode: "recipientAbsent",
+              photoId: "k",
+              offlineFailedAttempts: 0,
+            })),
+          },
+        },
+      ],
+    });
+
+  it("LIV-10 #490 a parcel already waiting in another tab: the driver stays, it leaves the choice, the others go on the next send", async () => {
+    port.deliveryFailed.mockResolvedValue(refused("offline"));
+    await show(<FailStep mission={two()} />);
+    elsewhere([PARCEL]);
+    await failAndSend();
+    expect(path).toBe("/");
+    expect(host.querySelector('[role="alert"]')!.textContent).toBe(
+      "Un des colis attend déjà son envoi. Vérifiez la liste, puis envoyez de nouveau.",
+    );
+    const boxes = [...host.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')];
+    expect(boxes.map((b) => b.checked)).toEqual([true]);
+    expect(host.textContent).not.toContain("FG-X-1");
+    await act(async () => host.querySelector("form")!.requestSubmit());
+    await settle();
+    const mine = row().items.find((i) => i.kind === "failure" && i.failure.eventId !== "f-other");
+    expect(mine).toMatchObject({ failure: { parcels: [{ parcelId: "p2" }] } });
+    // Nothing left to hand over: back to the list, as for any last declaration that waits.
+    expect(path).toBe("/fr/missions");
+  });
+
+  it("LIV-10 #490 every parcel already waiting in another tab: back to the mission", async () => {
+    await show(<FailStep mission={two()} />);
+    elsewhere([PARCEL, "p2"]);
+    await failAndSend();
+    expect(path).toBe("/fr/missions/m1");
+    expect(row().items).toHaveLength(1);
+  });
+
   it("T15 LIV-10 a signature drawn again after a refusal is uploaded again", async () => {
     port.uploadPhoto.mockImplementation(async (_m, _b, key) => ({
       ok: true,
@@ -736,6 +827,24 @@ describe("LIV-10 photos taken without network (T16, T18)", () => {
     } as never;
   };
 
+  it("T18 LIV-10 no room, then the declaration goes without a press: the failed screen follows it", async () => {
+    port.uploadPhoto.mockResolvedValue({ ok: false, reason: "unavailable", offline: true });
+    broken.put = true;
+    await show(<FailStep mission={mission()} />);
+    await failAndSend();
+    expect(host.textContent).toContain(t.offline.noRoom);
+    expect(path).toBe("/");
+    port.uploadPhoto.mockResolvedValue({ ok: true, photoId: "ph-1" });
+    port.deliveryFailed.mockResolvedValue({
+      ok: true,
+      mission: { status: "finished" },
+      serverNow: NOW,
+    });
+    await act(() => senderFor("d1").retry());
+    await settle();
+    expect(path).toBe("/fr/missions");
+  });
+
   it("T18 LIV-10 a lost upload queues the failed delivery: one file, a key per parcel", async () => {
     port.uploadPhoto.mockResolvedValue({ ok: false, reason: "unavailable" });
     await show(<FailStep mission={two()} />);
@@ -775,5 +884,29 @@ describe("LIV-10 photos taken without network (T16, T18)", () => {
     );
     expect(host.textContent).toContain(t.offline.noRoom);
     expect(path).toBe("/");
+  });
+
+  describe("LIV-06 #480 a parcel the server already settled, on a phone that lost its memory", () => {
+    const settled = (outcome: "delivered" | "failed") => {
+      const one = mission() as unknown as { items: object[] };
+      return {
+        ...one,
+        cashMillimes: 48_500,
+        items: [one.items[0], { parcelId: "p2", barcode: "FG-X-2", offlineCheck: null, outcome }],
+      } as never;
+    };
+
+    it("LIV-06 the failed delivery does not offer it again", async () => {
+      await show(<FailStep mission={settled("delivered")} />);
+      expect(host.querySelectorAll('input[type="checkbox"]')).toHaveLength(1);
+      expect(host.textContent).not.toContain("FG-X-2");
+    });
+
+    it("LIV-08 the other parcel is the last one: AL12 opens while its proof waits", async () => {
+      port.uploadPhoto.mockResolvedValue({ ok: false, reason: "unavailable", offline: true });
+      await show(<PhotoStep mission={settled("delivered")} parcelId={PARCEL} />);
+      await signAndSend();
+      expect(path).toBe("/fr/missions/m1/especes");
+    });
   });
 });

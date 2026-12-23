@@ -127,6 +127,10 @@ export const PROVISIONAL = {
   deliveryCodeDays: 7,
   offlineCheckHours: 12,
   /**
+   * BO-01, R208: after how long an unanswered price after weighing alerts the agents. Provisional: the cahier gives no delay.
+   */
+  weightPriceSilenceHours: 24,
+  /**
    * RA7 (R407 `proofMissing`), PROVISIONAL: the cahier gives no delay. "Après la fin de la mission" cannot be seen by the server while the phone
    * has no network, and a driver cannot go off duty with a live mission, so the time since his arrival stands for it.
    */
@@ -194,6 +198,11 @@ export const PROVISIONAL = {
   },
   /** #497: from this share of a ceiling the worker warns. */
   publicUploadsWarnRatio: 0.8,
+  /**
+   * FIN-07 (XA1), PROVISIONAL (team choice, cahier silent): the reminders of an unpaid invoice leave only between these hours in Tunis,
+   * from the first one (included) to the second (excluded).
+   */
+  invoiceReminderHours: { from: 9, to: 18 },
   /** Session cookie name. */
   cookieName: "session",
 } as const;

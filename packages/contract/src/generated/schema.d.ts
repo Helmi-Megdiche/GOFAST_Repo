@@ -2454,7 +2454,7 @@ export interface paths {
         put?: never;
         /**
          * Record the weight measured on a parcel
-         * @description BO-08, R208, DR10 (BOR6). For a parcel GOFAST holds and has not delivered: `taken`, `at_depot` or `delivery_failed`. A new weight replaces the last one; each change is in the audit log with the weight before and after. Above the tolerance the sender is told by SMS, before the invoice. For a private customer the price does not change. For a merchant (RA9) the order is priced again at the measured weights that are above the tolerance: a higher total waits in `weight_price` for the merchant (`answerWeightPrice`) and the delivery is on hold, an offer nobody accepted being withdrawn; a total of the accepted weights that is lower (a corrected weight) applies at once, unless the freight is already collected (then a credit note, R803). A parcel nobody accepted a price for is never charged through another one. Replay by state: the weight already stored answers 200 again, with no new audit event and no new SMS. Refusals, with nothing written: 409 STATE_CONFLICT, reason `staleFrom` (the parcel is not in `from`) or `notWeighable`, or `deliveryRunning` (a merchant's order whose delivery a driver accepted and has not finished).
+         * @description BO-08, R208, DR10 (BOR6). For a parcel GOFAST holds and has not delivered: `taken`, `at_depot` or `delivery_failed`. A new weight replaces the last one; each change is in the audit log with the weight before and after. Above the tolerance the sender is told by SMS, before the invoice. For a private customer the price does not change. For a merchant (RA9) the order is priced again at the measured weights that are above the tolerance: a higher total waits in `weight_price` for the merchant (`answerWeightPrice`) and the delivery is on hold, an offer nobody accepted being withdrawn; a total of the accepted weights that is lower (a corrected weight) applies at once, never under the freight already collected (the rest is a credit note, R803). A parcel nobody accepted a price for is never charged through another one. Replay by state: the weight already stored answers 200 again, with no new audit event and no new SMS. Refusals, with nothing written: 409 STATE_CONFLICT, reason `staleFrom` (the parcel is not in `from`) or `notWeighable`, or `deliveryRunning` (a merchant's order whose delivery a driver accepted and has not finished).
          */
         post: operations["weighParcel"];
         delete?: never;
@@ -5252,6 +5252,8 @@ export interface components {
             /** @description Given to every reader of the invoice (the QR is printed on the client's invoice). Optional only until the API sends it (INV8). */
             el_fatoora?: components["schemas"]["ElFatoora"];
             lines: components["schemas"]["InvoiceLine"][];
+            /** @description FIN-07: the steps already handled (sent, or given up), by `step`, for staff only: a customer's answer never has this field. Empty before the first one. Optional only until the API sends it (XA1). */
+            reminders?: components["schemas"]["InvoiceReminder"][];
         };
         /** @description A draft with its lines (`GET /v1/invoice-drafts/{id}`), the lines the invoice will carry, in the order they were added. */
         InvoiceDraftDetail: components["schemas"]["InvoiceDraftFields"] & {
@@ -5347,6 +5349,22 @@ export interface components {
          * @example 2026-12
          */
         InvoicePeriod: string;
+        /** @description FIN-07: one automatic reminder of an unpaid invoice, whatever the number of people it was sent to. A step is sent once. After an outage only the latest step reached is sent, so an earlier one can be missing. */
+        InvoiceReminder: {
+            /** @description E-mails sent. */
+            emails: components["schemas"]["InvoiceCount"];
+            /** @description Messages given up after the last try. */
+            failed: components["schemas"]["InvoiceCount"];
+            /** @description When the first message of the step left. Null when none could be sent. */
+            sent_at: components["schemas"]["UtcTimestamp"] | null;
+            /** @description SMS sent. */
+            sms: components["schemas"]["InvoiceCount"];
+            /**
+             * @description Days after the due date (`due_on`) at which the step opens. The message can leave later (`sent_at`).
+             * @enum {integer}
+             */
+            step: 0 | 15 | 30;
+        };
         /**
          * @description ESP-05 "statut de règlement", kept by the accountant (R608). An invoice is created `unpaid`; payments (INV3) move it. Never a change of the invoice itself (R602).
          * @enum {string}
@@ -5851,6 +5869,8 @@ export interface components {
             barcode: string;
             /** @description R402, the design of 15 Dec (the cahier gives no fingerprint design). Null when the parcel has no attempt left (R401), and null unless this is a `delivery` mission, owned by the signed-in driver, in `accepted` or `arrived`: never in an offer, never in a WebSocket payload, never in a log. Null for a pickup mission. */
             offline_check: components["schemas"]["OfflineCheck"] | null;
+            /** @description LIV-06, LIV-07. What this delivery mission already did with the parcel, as the server knows it: `delivered` (its proof was accepted) or `failed` (a failed delivery was recorded). Null while the parcel is still to hand over, and always on a pickup mission. A phone that lost its memory reads it here instead of offering the parcel again. */
+            outcome: ("delivered" | "failed") | null;
             parcel_id: components["schemas"]["ResourceId"];
         };
         /** @description What the driver carries on this mission, in total. */
@@ -7519,10 +7539,10 @@ export interface components {
             tracking_number: string | null;
         };
         /**
-         * @description What the alert is about, and the rule that raises it. Logistics: `missionRefusals` (R303, repeated refusals or expiries of one order), `ceilingWarn` (R701, a driver's cash near the ceiling), `cashCeiling` and `cashNotRemitted` (R304). Agent: `proofFar` (R403, a hand-over far from the address), `proofCodeRepeated` (R401), `proofRejected` (R402), `proofStateChanged` (R407), `proofMissing` (R407: the driver reached the recipient long ago and the server still has no proof and no failed delivery for a parcel), `confirmationWaiting` (R210: an order waits too long for its confirmation, sooner for Express), `attemptsExhausted` (R501: a delivery failed for the last time allowed, the parcel must go back to the sender), `agentValidationRequested` (R401: a driver asks an agent to validate a delivery by phone; it is not a fault of the driver and does not count for R404). Operations: `driverAlertsRepeated` and `proofTampered` (R404). Accountant: `cashGap`, `cashCollectionGap` (R703), `ttnDown` (R604, TTN cannot be reached: the invoices wait and are sent later) and `ttnRejected` (PROVISIONAL (INV8), from FIN-03 and R602: TTN refused one invoice; the alert names its order, its invoice is in the details), `ttnCreditNoteRejected` (the same for a credit note) and `ttnDuplicate` (R604, PROVISIONAL (RA10): TTN says it already has an invoice or credit note and cannot give it back; it is not sent again, the accountant checks with TTN). Management: `cashEscalated` (R704).
+         * @description What the alert is about, and the rule that raises it. Logistics: `missionRefusals` (R303, repeated refusals or expiries of one order), `ceilingWarn` (R701, a driver's cash near the ceiling), `cashCeiling` and `cashNotRemitted` (R304). Agent: `proofFar` (R403, a hand-over far from the address), `proofCodeRepeated` (R401), `proofRejected` (R402), `proofStateChanged` (R407), `proofMissing` (R407: the driver reached the recipient long ago and the server still has no proof and no failed delivery for a parcel), `confirmationWaiting` (R210: an order waits too long for its confirmation, sooner for Express), `attemptsExhausted` (R501: a delivery failed for the last time allowed, the parcel must go back to the sender), `agentValidationRequested` (R401: a driver asks an agent to validate a delivery by phone; it is not a fault of the driver and does not count for R404), `weightPriceWaiting` (R208, BO-08, PROVISIONAL: the merchant refused the price asked after weighing, or left it without an answer for too long, so the delivery stays blocked). Operations: `driverAlertsRepeated` and `proofTampered` (R404). Accountant: `cashGap`, `cashCollectionGap` (R703), `ttnDown` (R604, TTN cannot be reached: the invoices wait and are sent later) and `ttnRejected` (PROVISIONAL (INV8), from FIN-03 and R602: TTN refused one invoice; the alert names its order, its invoice is in the details), `ttnCreditNoteRejected` (the same for a credit note) and `ttnDuplicate` (R604, PROVISIONAL (RA10): TTN says it already has an invoice or credit note and cannot give it back; it is not sent again, the accountant checks with TTN). Management: `cashEscalated` (R704).
          * @enum {string}
          */
-        StaffAlertKind: "missionRefusals" | "ceilingWarn" | "cashCeiling" | "cashNotRemitted" | "cashGap" | "cashCollectionGap" | "cashEscalated" | "proofFar" | "proofCodeRepeated" | "proofRejected" | "proofTampered" | "proofStateChanged" | "proofMissing" | "driverAlertsRepeated" | "ttnDown" | "ttnRejected" | "ttnCreditNoteRejected" | "ttnDuplicate" | "confirmationWaiting" | "attemptsExhausted" | "agentValidationRequested";
+        StaffAlertKind: "missionRefusals" | "ceilingWarn" | "cashCeiling" | "cashNotRemitted" | "cashGap" | "cashCollectionGap" | "cashEscalated" | "proofFar" | "proofCodeRepeated" | "proofRejected" | "proofTampered" | "proofStateChanged" | "proofMissing" | "driverAlertsRepeated" | "ttnDown" | "ttnRejected" | "ttnCreditNoteRejected" | "ttnDuplicate" | "confirmationWaiting" | "attemptsExhausted" | "agentValidationRequested" | "weightPriceWaiting";
         StaffAlertList: {
             items: components["schemas"]["StaffAlert"][];
             /** @description Pass it as `cursor` for the next page. Null on the last page. */
@@ -10945,7 +10965,7 @@ export interface operations {
                 cursor?: components["parameters"]["Cursor"];
                 /** @description Staff only (`staffOnly` for a customer). Keeps one customer account's invoices. */
                 customer_id?: components["schemas"]["ResourceId"];
-                /** @description Repeatable. Keeps the invoices in any of these states with TTN (FIN-03). Ignored until the API applies it (RA17). */
+                /** @description Repeatable. Keeps the invoices in any of these states with TTN (FIN-03). */
                 el_fatoora_status?: components["schemas"]["ElFatooraStatus"][];
                 /** @description First issue date to keep, a date in Africa/Tunis. */
                 from?: string;
@@ -10953,7 +10973,7 @@ export interface operations {
                 limit?: components["parameters"]["Limit"];
                 /** @description Exact invoice number. */
                 number?: string;
-                /** @description `true` keeps the late invoices (`overdue` of the row), `false` the others. Ignored until the API applies it (RA17). */
+                /** @description `true` keeps the late invoices (`overdue` of the row), `false` the others. */
                 overdue?: boolean;
                 /** @description Repeatable. Keeps the invoices in any of these settlement states. */
                 status?: components["schemas"]["InvoiceStatus"][];

@@ -7,7 +7,7 @@ post:
     does not change. For a merchant (RA9) the order is priced again at the measured weights that are above the tolerance: a higher total waits
     in `weight_price` for the merchant (`answerWeightPrice`) and the delivery is on hold, an offer nobody accepted being withdrawn; a total
     of
-    the accepted weights that is lower (a corrected weight) applies at once, unless the freight is already collected (then a credit note, R803).
+    the accepted weights that is lower (a corrected weight) applies at once, never under the freight already collected (the rest is a credit note, R803).
     A parcel nobody accepted a price for is never charged through another one.
     Replay by state: the weight already stored answers 200 again, with no new audit event and no new SMS. Refusals, with nothing written: 409
     STATE_CONFLICT, reason `staleFrom` (the parcel is not in `from`) or `notWeighable`, or `deliveryRunning` (a merchant's

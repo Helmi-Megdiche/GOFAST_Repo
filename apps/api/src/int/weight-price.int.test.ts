@@ -6,6 +6,7 @@ import { parse } from "yaml";
 import { sql } from "drizzle-orm";
 import { formatMillimes } from "@fastgo/i18n/format";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { runStaffAlerts } from "../alerts/staff-alerts.ts";
 import { Db } from "../db/index.ts";
 import { runWeightSms } from "../dispatch/weight-sms.ts";
 import { MemoryFileStore } from "../files/file-store.ts";
@@ -798,6 +799,65 @@ describe("R208 RA9 the invoice", () => {
     });
   });
 
+  /** A first delivery paid in cash (HEAVY when weighed), one parcel handed over, the other failed and back at the depot. */
+  async function paidThenOneFailed(weighed: boolean) {
+    const m = await merchantOrder(2);
+    const { d, order, parcels, merchant } = m;
+    await env.q("update core.orders set payment_mode = 'cashDelivery' where id = $1", [order]);
+    if (weighed) {
+      // the weighing withdraws the offer
+      ok(await weigh(parcels[0]!, 5000));
+      ok(await answer(merchant, order, "accept", HEAVY));
+      expect((await assign(order, d.id, "phone")).statusCode).toBe(201);
+    } else expect((await env.accept(d, m.mission)).statusCode).toBe(200);
+    const [mission] = await activeDelivery(order);
+    env.clock.now += 30 * 60_000;
+    expect((await env.event(d, mission.id, { type: "arrived" })).statusCode).toBe(200);
+    await env.setCode(parcels[1]!, "4821");
+    ok(await env.proof(d, parcels[1]!, env.proofBody("4821")));
+    const entry = {
+      parcel_id: parcels[0]!,
+      reason_code: "recipientAbsent",
+      photo_id: await env.photo(d.id, mission.id),
+      offline_failed_attempts: 0,
+    };
+    ok(await env.event(d, mission.id, { type: "deliveryFailed", parcels: [entry] }));
+    await env.q("update core.parcels set status = 'at_depot' where id = $1", [parcels[0]]);
+    return { ...m, mission: mission.id as string };
+  }
+  const enterCash = (d: D, mission: string, collected_millimes: number): Promise<Res> =>
+    env.app.inject({
+      method: "POST",
+      url: `/v1/missions/${mission}/cash`,
+      remoteAddress: "127.0.0.1",
+      payload: { collected_millimes, reason: "paidLess" },
+      headers: { authorization: `Bearer ${d.bearer}`, "idempotency-key": randomUUID() },
+    }) as unknown as Promise<Res>;
+
+  it("R208 RA9 R803: the driver enters less cash than the freight that covered a higher weight: it is asked at once", async () => {
+    const { d, order, parcels, merchant, mission } = await paidThenOneFailed(true);
+    ok(await weigh(parcels[0]!, 900, "at_depot"));
+    ok(await weigh(parcels[0]!, 4000, "at_depot"));
+    expect((await orderRow(order)).total).toBe(HEAVY);
+    expect((await read(merchant, order)).weight_price?.status).not.toBe("pending");
+    ok(await enterCash(d, mission, OLD));
+    expect((await orderRow(order)).total).toBe(OLD);
+    expect((await read(merchant, order)).weight_price).toMatchObject({
+      status: "pending",
+      previous_total_millimes: OLD,
+      total_millimes: 9000,
+    });
+  });
+
+  it("R208 RA9: the cash entry of an order with no measured price changes nothing", async () => {
+    const { d, order, mission } = await paidThenOneFailed(false);
+    const before = await orderRow(order);
+    ok(await enterCash(d, mission, 1000));
+    expect(await orderRow(order)).toEqual(before);
+    expect(await priceRows(order)).toEqual([]);
+    expect(await audits(order)).toEqual([]);
+  });
+
   it("R208 RA9: the monthly draft of an account order carries the new freight after the acceptance", async () => {
     const { d, order, parcels, merchant } = await merchantOrder();
     ok(await weigh(parcels[0]!, 5000));
@@ -840,5 +900,88 @@ describe("R208 RA9 the SMS", () => {
     expect(sent).toHaveLength(2);
     expect(sent.filter((t) => t.includes(formatMillimes(HEAVY, "fr")))).toHaveLength(1);
     expect(sent.filter((t) => t.includes("avant la facture"))).toHaveLength(1);
+  });
+});
+
+describe("R208 BO-01 the alert of a price that holds a delivery", () => {
+  const HOUR = 3_600_000;
+  const pass = (at: number = env.clock.now) => runStaffAlerts(workerDb, () => new Date(at));
+  /** The `weightPriceWaiting` alerts of an order, oldest first: the question, why, and when the server closed it. */
+  const alerts = async (order: string) =>
+    (
+      await rows(
+        `select rule, recipient_role as role, dedupe_key as key, handled_at, handled_by from gestion.staff_alerts
+          where kind = 'weightPriceWaiting' and entity = 'order' and entity_id = $1 order by created_at, id`,
+        [order],
+      )
+    ).map((a: any) => ({ ...a, handled_at: a.handled_at === null ? null : +a.handled_at }));
+  const questions = async (order: string) =>
+    (
+      await rows("select id from core.order_weight_prices where order_id = $1 order by seq", [
+        order,
+      ])
+    ).map((r: any) => r.id as string);
+  const alert = (question: string, why: "refused" | "silent", closed: number | null = null) => ({
+    rule: "R208",
+    role: "agent",
+    key: `R208:${question}:${why}`,
+    handled_at: closed,
+    handled_by: null,
+  });
+
+  it("R208 BO-01: a refused price alerts the agents once; a corrected lower weight closes it; a new refusal alerts again", async () => {
+    const { order, parcels, merchant } = await merchantOrder();
+    ok(await weigh(parcels[0]!, 5000));
+    await pass();
+    expect(await alerts(order)).toEqual([]);
+    ok(await answer(merchant, order, "refuse", HEAVY));
+    await pass();
+    await pass(env.clock.now + 48 * HOUR);
+    const [first] = await questions(order);
+    expect(await alerts(order)).toEqual([alert(first!, "refused")]);
+    ok(await weigh(parcels[0]!, 900));
+    env.clock.now += HOUR;
+    await pass();
+    const closed = env.clock.now;
+    expect(await alerts(order)).toEqual([alert(first!, "refused", closed)]);
+    ok(await weigh(parcels[0]!, 5000));
+    ok(await answer(merchant, order, "refuse", HEAVY));
+    env.clock.now += HOUR;
+    await pass();
+    const second = (await questions(order)).at(-1)!;
+    expect(await alerts(order)).toEqual([
+      alert(first!, "refused", closed),
+      alert(second, "refused"),
+    ]);
+  });
+
+  it("R208 BO-01: an unanswered price alerts only after 24 hours, once; an acceptance closes it", async () => {
+    const { order, parcels, merchant } = await merchantOrder();
+    ok(await weigh(parcels[0]!, 5000));
+    const asked = env.clock.now;
+    await pass(asked + 24 * HOUR - 60_000);
+    expect(await alerts(order)).toEqual([]);
+    await pass(asked + 24 * HOUR);
+    await pass(asked + 25 * HOUR);
+    const [question] = await questions(order);
+    expect(await alerts(order)).toEqual([alert(question!, "silent")]);
+    ok(await answer(merchant, order, "accept", HEAVY));
+    await pass(asked + 26 * HOUR);
+    expect(await alerts(order)).toEqual([alert(question!, "silent", asked + 26 * HOUR)]);
+  });
+
+  it("R208 BO-01: a late refusal closes the silence and alerts as a refusal; the order over closes it", async () => {
+    const { order, parcels, merchant } = await merchantOrder();
+    ok(await weigh(parcels[0]!, 5000));
+    const asked = env.clock.now;
+    await pass(asked + 24 * HOUR);
+    ok(await answer(merchant, order, "refuse", HEAVY));
+    await pass(asked + 25 * HOUR);
+    const [question] = await questions(order);
+    const silent = alert(question!, "silent", asked + 25 * HOUR);
+    expect(await alerts(order)).toEqual([silent, alert(question!, "refused")]);
+    await setStatus(order, parcels, "returned", "returned");
+    await pass(asked + 26 * HOUR);
+    expect(await alerts(order)).toEqual([silent, alert(question!, "refused", asked + 26 * HOUR)]);
   });
 });

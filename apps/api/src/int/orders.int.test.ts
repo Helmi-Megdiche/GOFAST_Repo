@@ -308,6 +308,7 @@ describe("definer functions", () => {
       "auto_confirm_order",
       "can_reset_password",
       "cancel_order",
+      "cash_weight_price_moved", // R208 (0129): a trigger function
       "claim_actor",
       "claim_assignees", // BO-12 (0088)
       "claim_attachment_file", // GH-413 (0110), as claim_attachments and the two helpers
@@ -503,6 +504,7 @@ describe("definer functions", () => {
       "run_confirmation_alerts", // BOR4 (0093): the worker's R210 alerts
       "run_offer_timeouts", // GH-296 (0048): the worker's offer timeouts
       "run_staff_alerts", // RA7 (0113): the worker's raise and close of the alerts of staff
+      "run_weight_price_alerts", // BO-01 R208 (0129): the worker only
       "session_account",
       "set_customer_suspension", // BOR8 (0101): owned by fastgo_account_writer, called by the app
       "set_driver_duty",
@@ -1001,6 +1003,7 @@ describe("definer functions", () => {
         "price_parcel_weight",
         "refresh_weight_price",
         "parcel_weight_price_moved",
+        "cash_weight_price_moved", // R208 (0129): a trigger
         "parcel_attempts_alert",
         "staff_delivery_code_targets",
         "staff_make_delivery_codes",
@@ -1014,6 +1017,7 @@ describe("definer functions", () => {
         "set_staff_alert_handled",
         "live_alert_update_enqueue",
         "run_staff_alerts",
+        "run_weight_price_alerts",
       ].includes(f.proname);
       expect(f, f.proname).toMatchObject({
         owner: second
@@ -1053,7 +1057,8 @@ describe("definer functions", () => {
           "delivery_ready_parcels", // 0097: internal (and the driver writer's definers)
           "recipient_window", // 0097: the same
           "parcel_attempts_alert", // 0097: the trigger function, nobody calls it
-          "parcel_weight_price_moved", // RA9: the same
+          "parcel_weight_price_moved",
+          "cash_weight_price_moved", // R208 (0129): a trigger // RA9: the same
           "refresh_weight_price", // RA9: internal, called by price_parcel_weight and that trigger only
           "recipient_return_candidates", // GH-38 SUI-04: the worker only
           "recipient_return_due", // GH-38 SUI-04: internal
@@ -1070,6 +1075,7 @@ describe("definer functions", () => {
           "staff_alert_items", // RA7: internal
           "live_alert_update_enqueue", // RA7: the trigger function, nobody calls it
           "run_staff_alerts", // RA7: the worker only
+          "run_weight_price_alerts", // BO-01 R208 (0129): the worker only
         ].includes(f.proname),
         ro: false,
         worker:
@@ -1083,6 +1089,7 @@ describe("definer functions", () => {
           f.proname === "run_offer_timeouts" ||
           f.proname === "run_confirmation_alerts" || // BOR4
           f.proname === "run_staff_alerts" || // RA7
+          f.proname === "run_weight_price_alerts" || // BO-01 R208 (0129)
           f.proname === "recipient_return_candidates" || // GH-38 SUI-04
           f.proname === "recipient_return_parcel" ||
           f.proname === "recipient_retry_left" ||
