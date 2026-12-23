@@ -45,6 +45,8 @@ async function fakeApi(page: Page) {
     inFlight: 0,
     overlaps: 0,
     references: 0,
+    /** Holds the answer of the send until it resolves. */
+    hold: null as Promise<void> | null,
   };
   const json = (route: Route, status: number, body: unknown, headers = {}) =>
     route.fulfill({
@@ -114,6 +116,7 @@ async function fakeApi(page: Page) {
     if (path === "/v1/driver-applications") {
       const body = request.postDataJSON() as Sent;
       state.submits.push(body);
+      await state.hold;
       const reply = state.next.submit.shift();
       if (reply && reply !== "lost") return scripted(route, reply);
       const application = state.tokens.get(body.upload_token);
@@ -414,7 +417,9 @@ test("FE-05 a lost connection keeps everything; retry, or the network coming bac
   await expect(state(page, "licence")).toContainText("Envoi interrompu.");
   await expect(nameField(page)).toHaveValue("Amel Test");
   await stored(page, ["cin"]);
-  await card(page, "licence").getByRole("button", { name: /^Réessayer/ }).click();
+  await card(page, "licence")
+    .getByRole("button", { name: /^Réessayer/ })
+    .click();
   await stored(page, ["licence"]);
   await expect(card(page, "licence").locator("[data-choose]")).toBeFocused();
   api.next.upload.push("abort");
@@ -486,7 +491,10 @@ test("FE-05 a lost answer to the send locks the form; sending again gives the on
   await expect(page.getByText("La réponse n'est pas arrivée.")).toBeVisible();
   await expect(nameField(page)).toHaveAttribute("readonly", "");
   await expect(phoneField(page)).toHaveAttribute("readonly", "");
-  await expect(page.getByLabel(COPY.fr.vehicle, { exact: true })).toHaveAttribute("aria-disabled", "true");
+  await expect(page.getByLabel(COPY.fr.vehicle, { exact: true })).toHaveAttribute(
+    "aria-disabled",
+    "true",
+  );
   await expect(card(page, "cin").locator("[data-choose]")).toHaveAttribute("aria-disabled", "true");
   await expect(page.getByRole("button", { name: "Recommencer à zéro" })).toBeVisible();
   expect(await axe(page)).toEqual([]);
@@ -589,7 +597,9 @@ test("FE-05 neither storage nor the URL ever holds a file name; a name goes out 
   expect(api.uploads[0]?.name).toBe("carte d’identité_secret_1.pdf");
   await expect(card(page, "cin")).toContainText("carte d'identité;secret=1.pdf");
   const kept = () =>
-    page.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }, location.href]));
+    page.evaluate(() =>
+      JSON.stringify([{ ...localStorage }, { ...sessionStorage }, location.href]),
+    );
   await expect.poll(kept).toContain("Amel Test");
   expect(await kept()).not.toContain("secret");
   expect(await page.evaluate(() => JSON.stringify({ ...localStorage }))).not.toContain("Amel");
@@ -660,4 +670,31 @@ test("FE-05 a big phone photo is made smaller before it is sent", async ({ page 
   await stored(page, ["vehiclePhoto"]);
   expect(api.uploads[0]?.name).toBe("IMG_0001.jpg");
   expect(api.uploads[0]!.size).toBeLessThan(5 * 1024 * 1024);
+});
+
+test("FE-05 start over waits while a send is running", async ({ page }) => {
+  const api = await open(page);
+  await complete(page);
+  await page.reload();
+  let release = () => {};
+  api.hold = new Promise((resolve) => (release = resolve));
+  await submit(page).click();
+  const startOver = page.getByRole("button", { name: "Recommencer à zéro" });
+  await expect(startOver).toHaveAttribute("aria-disabled", "true");
+  await startOver.click({ force: true });
+  await expect(nameField(page)).toHaveValue("Amel Test");
+  release();
+  await expect(page.getByText(COPY.fr.sent)).toBeVisible();
+});
+
+test("FE-05 a HEIC the browser cannot read is refused like any other type", async ({ page }) => {
+  const api = await open(page);
+  await solve(page);
+  await picker(page, "cin").setInputFiles({
+    name: "IMG_0002.HEIC",
+    mimeType: "image/heic",
+    buffer: Buffer.from("not a picture"),
+  });
+  await expect(state(page, "cin")).toHaveText(COPY.fr.badType);
+  expect(api.uploads).toHaveLength(0);
 });

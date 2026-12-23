@@ -179,6 +179,8 @@ export function DriverForm() {
   };
 
   const startOver = () => {
+    // What is being sent stays on the screen.
+    if (isSubmitting) return;
     removeDraft(sessionStore());
     queue.clear();
     reset(EMPTY);
@@ -326,7 +328,12 @@ export function DriverForm() {
       {restored ? (
         <Alert tone="info">
           <span className="block">{t("form.restored")}</span>
-          <Button variant="ghost" className="mt-2" onClick={startOver}>
+          <Button
+            variant="ghost"
+            className="mt-2"
+            aria-disabled={isSubmitting || undefined}
+            onClick={startOver}
+          >
             {t("form.startOver")}
           </Button>
         </Alert>
@@ -427,8 +434,8 @@ export function DriverForm() {
 
       {maybeSent ? <Alert tone="error">{t("form.maybeSent")}</Alert> : null}
       {serverError ? <Alert tone="error">{serverError}</Alert> : null}
-      {(maybeSent && !restored) || tooMany ? (
-        <Button variant="ghost" onClick={startOver}>
+      {(maybeSent || tooMany) && !restored ? (
+        <Button variant="ghost" aria-disabled={isSubmitting || undefined} onClick={startOver}>
           {t("form.startOver")}
         </Button>
       ) : null}
