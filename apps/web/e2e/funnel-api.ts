@@ -172,6 +172,8 @@ export type QuoteOptions = {
   total?: number;
   /** The surcharges of the quote (R207), by name; their sum is the surcharge line. */
   surcharges?: NonNullable<Quote["surcharges"]>;
+  /** The fees the quote announces (R504, R505); by default those of the catalog below. */
+  fees?: Quote["announced_fees"];
 };
 
 let quotes = 0;
@@ -226,6 +228,11 @@ export function quoteFor(body: QuoteRequest, options: QuoteOptions = {}): Quote 
     tax_basis: null,
     surcharges,
     surcharge: rain ? { code: "rain", ceiling_millimes: rain.ceiling_millimes } : null,
+    announced_fees: options.fees ?? {
+      retry_fee_millimes: 0,
+      return_fee_millimes: 5_300,
+      travel_fee_millimes: 5_200,
+    },
     quoted_at: MORNING.toISOString(),
     expires_at: new Date(MORNING.getTime() + 15 * 60_000).toISOString(),
   };

@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { CASH_CEILING_B2B_MILLIMES } from "@fastgo/domain";
 import { Db } from "../db/index.ts";
 import type { Actor } from "../http/session.ts";
-import { expectDbError, seedMerchants, startTestDb, type TestDb } from "./harness.ts";
+import { expectDbError, seedMerchants, seedQuote, startTestDb, type TestDb } from "./harness.ts";
 
 // GH-187 (PRO-04): migration 0023 at the database level. The trigger that refuses COD on an order with no company or on an order
 // that is no longer `received` (the last line behind the service, RV-22), the CHECK that ties COD to the strongest proof level,
@@ -46,7 +46,7 @@ async function insertOrder(owner: "company" | "individual"): Promise<string> {
     `insert into core.orders (id, tracking_number, ${col}, created_by, service, payment_mode, freight_payer, total_millimes,
        pickup_address_id, recipient_id, quote_id, lines, null_lines, price_list_valid_from, departure_zone_id, arrival_zone_id,
        sender_name, sender_phone, pickup_slot_start, pickup_slot_end, content, terms_accepted_at)
-     values ($1, $2, $3, $4, 'standard', 'cashPickup', 'sender', 5000, $5, $6, gen_random_uuid(), $7::jsonb, array[]::text[],
+     values ($1, $2, $3, $4, 'standard', 'cashPickup', 'sender', 5000, $5, $6, $10, $7::jsonb, array[]::text[],
        now(), $8, $9, 'Expéditeur Test', '+21620000098', now(), now() + interval '2 hours', 'Documents', now())`,
     [
       id,
@@ -58,6 +58,7 @@ async function insertOrder(owner: "company" | "individual"): Promise<string> {
       JSON.stringify(LINES),
       zoneA,
       zoneB,
+      await seedQuote(db),
     ],
   );
   return id;

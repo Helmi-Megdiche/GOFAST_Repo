@@ -2720,6 +2720,26 @@ describe("GH-230 P1c: mission events, photos and the parcel queue", () => {
     );
   });
 
+  it("R504 R505: a quote always carries the three fees it announces, and an invoice can bill a new attempt", () => {
+    expect(required("Quote")).toContain("announced_fees");
+    const fees = props("Quote").announced_fees as Json;
+    const names = ["retry_fee_millimes", "return_fee_millimes", "travel_fee_millimes"];
+    expect(fees.required).toEqual(names);
+    expect(fees.additionalProperties).toBe(false);
+    expect(Object.keys(fees.properties as Json)).toEqual(names);
+    for (const name of names)
+      expect((fees.properties as Record<string, Json>)[name], name).toMatchObject({
+        $ref: "#/components/schemas/Money",
+      });
+    expect((schemas.InvoiceLineKind as { enum: string[] }).enum).toEqual([
+      "freight",
+      "returnFee",
+      "cancelFee",
+      "travelFee",
+      "retryFee",
+    ]);
+  });
+
   it("T43 R505: a failed pickup is charged or waived once, at the amount of the order, as a travelFee line", () => {
     expect(required("PickupFeeDecision")).toEqual(["decision"]);
     expect(required("FailedPickup")).toEqual(
@@ -4385,6 +4405,10 @@ describe("ADM3: the ceilings, rates and thresholds by request and approval (DR34
       "promise_standard_days",
       "confirm_alert_express_minutes",
       "confirm_alert_standard_minutes",
+      "cancel_fee_millimes",
+      "retry_fee_millimes",
+      "return_fee_millimes",
+      "travel_fee_millimes",
     ]);
     const change = {
       id: "0190a000-0000-7000-8000-000000000001",

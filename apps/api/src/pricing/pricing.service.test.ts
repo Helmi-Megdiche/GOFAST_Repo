@@ -144,8 +144,11 @@ class FakeStore implements PricingStore {
   async priceListOfOrder(_tx: never, _orderId: string, zoneId: string | null) {
     return this.priceList(_tx, new Date(T0), zoneId, null);
   }
+  /** What the database writes on a quote (0107): distinct from the settings, so a price built from them is caught. */
+  announced = { retry_fee_millimes: 1, return_fee_millimes: 2, travel_fee_millimes: 3 };
   async saveQuote(_tx: never, q: Record<string, unknown>) {
-    this.saved.push(q);
+    this.saved.push({ ...q, announcedFees: this.announced });
+    return this.announced;
   }
   async readQuote(_tx: never, id: string) {
     const q = this.saved.find((x) => x.id === id) as { arrivalZoneId: string } | undefined;
@@ -208,6 +211,16 @@ beforeEach(() => {
   limiter = new FakeLimiter();
   now = T0;
   ids = 0;
+});
+
+describe("R504 R505 the announced fees of a quote", () => {
+  it("R504 R505: create and get answer the fees of the stored row, never the settings", async () => {
+    const svc = service();
+    const q = await svc.createQuote(request(), ctx);
+    const announced = { retry_fee_millimes: 1, return_fee_millimes: 2, travel_fee_millimes: 3 };
+    expect(q.announced_fees).toEqual(announced);
+    expect((await svc.getQuote(q.id)).announced_fees).toEqual(announced);
+  });
 });
 
 describe("R204_T01 the quote lines", () => {

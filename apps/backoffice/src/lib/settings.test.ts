@@ -82,6 +82,26 @@ describe("DR34 the cards of A33", () => {
       ["other", ["brand_new_setting"]],
     ]);
   });
+  it("R212 R504 R505 BO-13: the four fees have their own card, after the thresholds", () => {
+    const groups = groupSettings(
+      [
+        "travel_fee_millimes",
+        "return_fee_millimes",
+        "promise_express_hours",
+        "retry_fee_millimes",
+        "proof_distance_alert_m",
+        "cancel_fee_millimes",
+      ].map((name) => setting(name, { unit: "millimes" })),
+    );
+    expect(groups.map((g) => [g.group, g.items.map((s) => s.setting)])).toEqual([
+      ["risk", ["proof_distance_alert_m"]],
+      [
+        "fees",
+        ["cancel_fee_millimes", "retry_fee_millimes", "return_fee_millimes", "travel_fee_millimes"],
+      ],
+      ["promise", ["promise_express_hours"]],
+    ]);
+  });
   it("shows each unit, whole minutes as minutes, null as off", () => {
     expect(displayValue(null, "millimes")).toEqual({ kind: "off" });
     expect(displayValue(120, "seconds")).toEqual({ kind: "minutes", n: 2 });

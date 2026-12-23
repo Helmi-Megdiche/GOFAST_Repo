@@ -417,8 +417,6 @@ describe("definer functions", () => {
       "order_proofs", // SUI-05 (0085): the sender reads the accepted proofs, owned by fastgo_order_writer
       "order_travel_fees", // BOR5 (0094)
       "orders_report", // BOR9 (0096): the orders report, owned by fastgo_order_writer, called by the app; it checks the role
-      "orders_return_fee", // INV4 (0069): the trigger function of core.orders (the fee snapshot), nobody calls it
-      "orders_travel_fee", // BOR5 (0094): the trigger function of core.orders, nobody calls it
       "parcel_attempts_alert", // R501 (0097): the trigger function
       // BOR6 (0099): the parcels screen, owned by fastgo_order_writer
       "parcel_detail",
@@ -868,12 +866,10 @@ describe("definer functions", () => {
         "move_parcel_apply", // GH-38 SUI-04 (0058)
         "hand_back_parcel", // INV4 (0069): the hand-back, owned by fastgo_order_writer, called by the app
         "orders_report", // BOR9 (0096)
-        "orders_return_fee", // INV4 (0069): the trigger function
         "decide_pickup_fee", // BOR5 (0094): the decision, the list and the fees of a cancel, owned by fastgo_order_writer, called by the app
         "failed_pickups",
         "order_travel_fees",
         "unbilled_travel_fees",
-        "orders_travel_fee", // BOR5 (0094): the trigger function
         "recipient_return_candidates", // GH-38 SUI-04 (0058): the worker's R503 list
         "recipient_return_due", // GH-38 SUI-04 (0058)
         "recipient_return_parcel", // GH-38 SUI-04 (0058): the worker's R503 move
@@ -934,8 +930,6 @@ describe("definer functions", () => {
           "delivery_ready_parcels", // 0097: internal (and the driver writer's definers)
           "recipient_window", // 0097: the same
           "parcel_attempts_alert", // 0097: the trigger function, nobody calls it
-          "orders_return_fee", // INV4 (0069): the trigger function, nobody calls it
-          "orders_travel_fee", // BOR5 (0094): the trigger function, nobody calls it
           "recipient_return_candidates", // GH-38 SUI-04: the worker only
           "recipient_return_due", // GH-38 SUI-04: internal
           "recipient_return_parcel", // GH-38 SUI-04: the worker only
@@ -1210,6 +1204,7 @@ describe("RV-21: protected columns", () => {
       ["recipient_locale", "'ar'", false],
       ["return_fee_millimes", "1", false], // INV4 (0069): the fee the order announced, filled by the database
       ["travel_fee_millimes", "1", false], // BOR5 (0094): the same for the travel fee
+      ["retry_fee_millimes", "1", false], // RA3 (0107): and for the fee of a new delivery attempt
       ["total_millimes", "1", false],
       ["created_at", "now()", false],
       ["updated_at", "now() + interval '1 day'", false],

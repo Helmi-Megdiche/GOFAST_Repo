@@ -82,6 +82,11 @@ function toDraftQuote(data: ApiQuote, ask: QuoteAsk, at: number): DraftQuote {
       pickupStartAt: ask.pickupStartAt,
       unpricedLines,
       taxBasis: data.tax_basis,
+      announcedFees: {
+        retryFeeMillimes: data.announced_fees.retry_fee_millimes,
+        returnFeeMillimes: data.announced_fees.return_fee_millimes,
+        travelFeeMillimes: data.announced_fees.travel_fee_millimes,
+      },
     },
   };
 }

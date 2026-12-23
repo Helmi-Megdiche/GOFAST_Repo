@@ -61,6 +61,15 @@ export type ApiQuoteInfo = {
   /** Lines the API gives no amount for (vat, stamp): absent from `lines`, never 0. */
   unpricedLines: PriceLine[];
   taxBasis: "ttc" | "ht" | null;
+  /**
+   * R504, R505: the fees this quote announces and the order made from it keeps. Absent only from a draft saved before them; such a quote
+   * is dropped on read, except while a submit waits for its answer.
+   */
+  announcedFees?: {
+    retryFeeMillimes: number;
+    returnFeeMillimes: number;
+    travelFeeMillimes: number;
+  };
 };
 
 /**
@@ -245,6 +254,13 @@ const quoteShape = z
         pickupStartAt: z.string().nullable().optional(),
         unpricedLines: z.array(z.enum(PRICE_LINES)),
         taxBasis: z.enum(["ttc", "ht"]).nullable(),
+        announcedFees: z
+          .object({
+            retryFeeMillimes: millimes.nonnegative(),
+            returnFeeMillimes: millimes.nonnegative(),
+            travelFeeMillimes: millimes.nonnegative(),
+          })
+          .optional(),
       })
       .optional(),
   })
@@ -360,8 +376,8 @@ function migrate(value: unknown): unknown {
 }
 
 /**
- * A quote that lacks a price line (saved before the line existed) is dropped so W14 prices the order
- * again; no value is invented for the missing line. Never while a submit waits for its answer: the
+ * A quote that lacks a price line, or an API quote that lacks its announced fees (saved before they
+ * existed), is dropped so W14 prices the order again; no value is invented for what is missing. Never while a submit waits for its answer: the
  * retry (R202, RV-35) must send the same quote, and the order may already exist on the server. The
  * screens skip a line the quote does not have (presentPriceLines).
  */
@@ -369,9 +385,9 @@ function dropIncompleteQuote(draft: OrderDraft): OrderDraft {
   if (draft.pendingSubmit) return draft;
   const lines = draft.quote?.lines as Record<string, unknown> | undefined;
   const unpriced = draft.quote?.api?.unpricedLines ?? [];
-  const complete = PRICE_LINES.every(
-    (line) => lines?.[line] !== undefined || unpriced.includes(line),
-  );
+  const complete =
+    PRICE_LINES.every((line) => lines?.[line] !== undefined || unpriced.includes(line)) &&
+    !(draft.quote?.api && !draft.quote.api.announcedFees);
   if (!draft.quote || complete) return draft;
   return { ...draft, quote: null, acceptedQuoteId: null, previousTotalMillimes: null };
 }

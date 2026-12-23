@@ -187,6 +187,37 @@ describe("draft v2: a v1 draft is migrated, never dropped (GH-10, RV-08)", () =>
   });
 });
 
+describe("R504 R505 a draft whose API quote lacks the announced fees (saved before RA3)", () => {
+  const before = () => {
+    const stored = JSON.parse(JSON.stringify(apiReadyDraft(T0))) as OrderDraft;
+    delete stored.quote!.api!.announcedFees;
+    return stored;
+  };
+
+  it("keeps what was typed and drops the quote, so a new one is asked", () => {
+    const stored = before();
+    store.set(DRAFT_KEY, JSON.stringify(stored));
+    const loaded = loadDraft(T0);
+    expect(loaded?.sender).toEqual(stored.sender);
+    expect(loaded?.parcel).toEqual(stored.parcel);
+    expect(loaded?.quote).toBeNull();
+    expect(loaded?.acceptedQuoteId).toBeNull();
+    expect(loaded?.previousTotalMillimes).toBeNull();
+  });
+
+  it("R202: keeps the quote while a submit waits for its answer", () => {
+    const stored = { ...before(), pendingSubmit: { fingerprint: "fp" }, submitAttemptedAt: T0 };
+    store.set(DRAFT_KEY, JSON.stringify(stored));
+    expect(loadDraft(T0)?.quote).toEqual(stored.quote);
+  });
+
+  it("reads the fees of a quote that has them", () => {
+    const ready = apiReadyDraft(T0);
+    store.set(DRAFT_KEY, JSON.stringify(ready));
+    expect(loadDraft(T0)?.quote?.api?.announcedFees).toEqual(ready.quote!.api!.announcedFees);
+  });
+});
+
 describe("order draft (CMD-07)", () => {
   it("keeps everything under one key", () => {
     saveDraft(emptyDraft(T0), T0);
