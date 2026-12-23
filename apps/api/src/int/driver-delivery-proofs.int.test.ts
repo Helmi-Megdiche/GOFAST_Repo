@@ -568,72 +568,104 @@ describe("T53 R401 parallel tries are counted under a row lock", () => {
 });
 
 describe("review round 1: the previous event, the alerts", () => {
-  it("R402 B1 an offline proof dated before the driver's proof on ANOTHER order is timeOutOfWindow (no compare, no count)", async () => {
-    const d: D = await env.driver();
-    const a = await env.arrivedWithCodes(d, 1);
-    await env.setCode(a.parcels[0]!, GOOD);
-    const tA = env.clock.now; // A is arrived at tA
-    const b = await env.arrivedWithCodes(d, 1);
-    await env.setCode(b.parcels[0]!, GOOD);
-    env.clock.now += 20 * 60_000;
-    expect(body(await env.proof(d, b.parcels[0]!, env.proofBody(GOOD))).proof_status).toBe(
-      "verified",
-    );
-    // dated 5 minutes after A's arrival: well before the proof on B
-    const late = await env.proof(
-      d,
-      a.parcels[0]!,
-      offline(GOOD, { occurred_at: new Date(tA + 5 * 60_000).toISOString() }),
-    );
-    expect([late.statusCode, body(late).proof_status, body(late).reason]).toEqual([
-      200,
-      "rejected",
-      "timeOutOfWindow",
-    ]);
-    expect((await parcelRow(a.parcels[0]!)).status).toBe("in_transit");
-    expect(await count(a.parcels[0]!)).toBe(0);
-  });
-
-  it("R402 B1 an offline proof dated before the driver's arrival on ANOTHER order (a mission event) is timeOutOfWindow", async () => {
+  // GH-485: the time of a proof is compared inside its own mission only.
+  it("T16 R402 R407 GH-485 an offline proof dated before the driver's arrival, proof and wrong code on ANOTHER mission is verified", async () => {
     const d: D = await env.driver();
     const a = await env.arrivedWithCodes(d, 1);
     await env.setCode(a.parcels[0]!, GOOD);
     const tA = env.clock.now;
-    await env.arrivedWithCodes(d, 1); // B arrived 30+ minutes later
-    const res = await env.proof(
+    const b = await env.arrivedWithCodes(d, 2); // B is arrived 30+ minutes later
+    await env.setCode(b.parcels[0]!, GOOD);
+    await env.setCode(b.parcels[1]!, GOOD);
+    env.clock.now += 20 * 60_000;
+    expect((await env.proof(d, b.parcels[1]!, env.proofBody(BAD))).statusCode).toBe(422);
+    expect(body(await env.proof(d, b.parcels[0]!, env.proofBody(GOOD))).proof_status).toBe(
+      "verified",
+    );
+    const late = await env.proof(
       d,
       a.parcels[0]!,
       offline(GOOD, { occurred_at: new Date(tA + 5 * 60_000).toISOString() }),
     );
-    expect([res.statusCode, body(res).proof_status, body(res).reason]).toEqual([
-      200,
-      "rejected",
-      "timeOutOfWindow",
-    ]);
+    expect([late.statusCode, body(late).proof_status]).toEqual([200, "verified"]);
+    expect((await parcelRow(a.parcels[0]!)).status).toBe("handed_over");
   });
 
-  it("R402 S1 an offline proof dated before the driver's rejected ONLINE try on another order (no status_event) is timeOutOfWindow", async () => {
-    const d: D = await env.driver();
-    const a = await env.arrivedWithCodes(d, 1);
-    await env.setCode(a.parcels[0]!, GOOD);
-    const b = await env.arrivedWithCodes(d, 1);
-    await env.setCode(b.parcels[0]!, GOOD);
-    const tB = env.clock.now; // B's arrival is the last event row of the driver
+  it("R402 GH-485 an offline proof dated before the driver's proof on the SAME mission is timeOutOfWindow (no compare, no count)", async () => {
+    const { d, parcels } = await ready(2);
+    const arrived = env.clock.now;
     env.clock.now += 20 * 60_000;
-    const wrong = await env.proof(d, b.parcels[0]!, env.proofBody(BAD));
-    expect(wrong.statusCode).toBe(422);
-    // dated after every history row, before the rejected try: only the proof_attempts term of the floor catches it
+    expect(body(await env.proof(d, parcels[0]!, env.proofBody(GOOD))).proof_status).toBe(
+      "verified",
+    );
     const late = await env.proof(
       d,
-      a.parcels[0]!,
-      offline(GOOD, { occurred_at: new Date(tB + 5 * 60_000).toISOString() }),
+      parcels[1]!,
+      offline(GOOD, { occurred_at: new Date(arrived + 5 * 60_000).toISOString() }),
     );
     expect([late.statusCode, body(late).proof_status, body(late).reason]).toEqual([
       200,
       "rejected",
       "timeOutOfWindow",
     ]);
-    expect((await parcelRow(a.parcels[0]!)).status).toBe("in_transit");
+    expect((await parcelRow(parcels[1]!)).status).toBe("in_transit");
+    expect(await count(parcels[1]!)).toBe(0);
+  });
+
+  it("R402 S1 GH-485 an offline proof dated before a rejected ONLINE try on the SAME mission (no status_event) is timeOutOfWindow", async () => {
+    const { d, parcels } = await ready(2);
+    const arrived = env.clock.now;
+    env.clock.now += 20 * 60_000;
+    expect((await env.proof(d, parcels[0]!, env.proofBody(BAD))).statusCode).toBe(422);
+    // only the proof_attempts term of the floor catches it
+    const late = await env.proof(
+      d,
+      parcels[1]!,
+      offline(GOOD, { occurred_at: new Date(arrived + 5 * 60_000).toISOString() }),
+    );
+    expect([late.statusCode, body(late).reason]).toEqual([200, "timeOutOfWindow"]);
+  });
+
+  it("R402 GH-485 an offline proof dated before a failed delivery on the SAME mission (no proof attempt) is timeOutOfWindow", async () => {
+    const { d, mission, parcels } = await ready(2);
+    const arrived = env.clock.now;
+    env.clock.now += 20 * 60_000;
+    const fail = await env.event(d, mission, {
+      type: "deliveryFailed",
+      parcels: [
+        {
+          parcel_id: parcels[0],
+          reason_code: "recipientAbsent",
+          photo_id: await env.photo(d.id, mission),
+          offline_failed_attempts: 0,
+        },
+      ],
+    });
+    expect(fail.statusCode).toBe(200);
+    // only the mission_failures term of the floor catches it
+    const late = await env.proof(
+      d,
+      parcels[1]!,
+      offline(GOOD, { occurred_at: new Date(arrived + 5 * 60_000).toISOString() }),
+    );
+    expect([late.statusCode, body(late).reason]).toEqual([200, "timeOutOfWindow"]);
+  });
+
+  it("T16 R402 GH-485 two offline proofs are both verified when staff acted on the order after them", async () => {
+    const { d, order, parcels } = await ready(2);
+    const arrived = env.clock.now;
+    const at = (min: number) => new Date(arrived + min * 60_000).toISOString();
+    env.clock.now += 30 * 60_000;
+    // the first proof is written in the history at the time of this row, later than the second proof
+    await env.q(
+      `insert into core.status_events (order_id, subject_type, subject_id, to_status, occurred_at)
+        values ($1, 'order', $1, 'in_transit', $2)`,
+      [order, at(20)],
+    );
+    for (const [i, min] of [10, 15].entries()) {
+      const res = await env.proof(d, parcels[i]!, offline(GOOD, { occurred_at: at(min) }));
+      expect([res.statusCode, body(res).proof_status]).toEqual([200, "verified"]);
+    }
   });
 
   it("R401 M1 one agent alert per parcel and reason, however many offline proofs are queued after the end", async () => {
