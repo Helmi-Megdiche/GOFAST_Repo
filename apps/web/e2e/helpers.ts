@@ -23,11 +23,26 @@ export const axe = async (page: Page) => {
   const results = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
     .analyze();
-  return results.violations.map((violation) => ({
-    id: violation.id,
-    impact: violation.impact,
-    nodes: violation.nodes.map((node) => node.target.join(" ")).slice(0, 5),
-  }));
+  // #504: axe files a text with the very colour of its background (1:1) under `incomplete`, so nobody would see it.
+  const invisible = results.incomplete
+    .flatMap((rule) => (rule.id === "color-contrast" ? rule.nodes : []))
+    .filter((node) => node.any.some((check) => check.data?.messageKey === "equalRatio"));
+  return [
+    ...results.violations.map((violation) => ({
+      id: violation.id,
+      impact: violation.impact,
+      nodes: violation.nodes.map((node) => node.target.join(" ")).slice(0, 5),
+    })),
+    ...(invisible.length > 0
+      ? [
+          {
+            id: "color-contrast-1-to-1",
+            impact: "serious",
+            nodes: invisible.map((node) => node.target.join(" ")).slice(0, 5),
+          },
+        ]
+      : []),
+  ];
 };
 
 export const shot = async (page: Page, name: string) => {

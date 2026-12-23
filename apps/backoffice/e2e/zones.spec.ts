@@ -135,6 +135,12 @@ test("BO-13 DR18 the address says which zone is selected, from a card or from th
   await page.mouse.click(lac.x + lac.width / 2, lac.y + lac.height / 2);
   await expect(page).toHaveURL(new RegExp(`zone=${Z_LAC}`));
   await expect(card(page, Z_LAC)).toHaveAttribute("aria-pressed", "true");
+  // #504: the selected card shows its own background, not the plain one of every card.
+  const background = (id: string) =>
+    card(page, id)
+      .locator("> *")
+      .evaluate((node) => getComputedStyle(node).backgroundColor);
+  expect(await background(Z_LAC)).not.toBe(await background(Z_MARSA));
   await page.reload();
   await expect(panel).toContainText("Lac");
 });
