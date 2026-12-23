@@ -374,8 +374,8 @@ export type PortProfile = Profile & { phoneVerified: boolean; emailVerified: boo
 /** ESP-01: "emailTaken" (R101) is said only after the right code. */
 export type EmailConfirmResult = AuthVerifyResult | { status: "emailTaken" };
 /**
- * Why the closing is refused (R105). The api says it when the closing is confirmed. `openClaim`: a claim the person opened is not
- * resolved yet. `lastAdmin` (MER6): the only admin of a company that still has members. The mock never returns `openClaim` or `lastAdmin`.
+ * Why the closing is refused (R105). The api says it when the closing is confirmed. `openClaim`: a claim the person
+ * opened, or one on an order of theirs, is not resolved yet. `lastAdmin` (MER6): the only admin of a company that still has members. The mock never returns `openClaim` or `lastAdmin`.
  */
 export type CloseBlocker = "activeOrder" | "amountDue" | "openClaim" | "lastAdmin";
 /**

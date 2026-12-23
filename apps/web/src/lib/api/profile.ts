@@ -198,7 +198,7 @@ export function createApiProfile(client: Client, now: () => number = Date.now): 
         if (fields.some((f) => f.name === "amount_due" && f.reason === "amountDue")) {
           return { status: "refused", reason: "amountDue" };
         }
-        // A claim this person opened is still open or to complete.
+        // A claim this person opened, or one on an order of theirs, is still open or to complete.
         if (fields.some((f) => f.name === "claims" && f.reason === "openClaim")) {
           return { status: "refused", reason: "openClaim" };
         }
