@@ -14,6 +14,8 @@ async function fakeApi(page: Page) {
     outlines: { status: 200, body: mapOutlines() } as Reply,
     /** Holds the outlines back until it resolves. */
     hold: Promise.resolve(),
+    /** The next answers of the catalog, in order; then the default. */
+    catalog: [] as Reply[],
   };
   await page.route("**/v1/**", async (route: Route) => {
     const request = route.request();
@@ -21,7 +23,8 @@ async function fakeApi(page: Page) {
     const raw = request.postData();
     const body: unknown = raw ? JSON.parse(raw) : null;
     let reply: Reply | undefined;
-    if (key === "GET /v1/services") reply = { status: 200, body: mapCatalog() };
+    if (key === "GET /v1/services")
+      reply = state.catalog.shift() ?? { status: 200, body: mapCatalog() };
     else if (key === "GET /v1/zone-outlines") {
       await state.hold;
       reply = state.outlines;
@@ -186,4 +189,17 @@ test("FE-10 the zones page links to the price simulator", async ({ page }) => {
   await main(page).getByRole("link", { name: "Estimer un prix" }).click();
   await expect(page).toHaveURL(/\/fr\/services#simulateur$/);
   await expect(page.locator("#simulateur")).toBeInViewport();
+});
+
+test("FE-10 a catalog that cannot be read: no map to pick from, and the retry brings both back", async ({
+  page,
+}) => {
+  const api = await fakeApi(page);
+  api.catalog.push({ status: 500, body: apiError(500) });
+  await page.goto("/fr/zones");
+  await expect(main(page).getByText("La carte ne peut pas être affichée.")).toBeVisible();
+  await expect(map(page)).toHaveCount(0);
+  await main(page).getByRole("button", { name: "Réessayer" }).click();
+  await expect(map(page)).toBeVisible();
+  await expect(zoneButton(page, "La Marsa")).toBeVisible();
 });

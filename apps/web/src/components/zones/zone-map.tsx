@@ -54,12 +54,15 @@ function draw(zones: ZoneOutline[]) {
  */
 export function ZoneMap({
   count,
+  failed,
   picked,
   marked,
   onPick,
 }: {
-  /** The served délégations, as the list counts them. */
-  count: number;
+  /** The served délégations, as the list counts them; null until the catalog is read. */
+  count: number | null;
+  /** The catalog cannot be read: no list and nothing to pick into, so no map either. */
+  failed: boolean;
   picked: string;
   marked: string;
   onPick: (zoneId: string, name: string) => void;
@@ -80,9 +83,9 @@ export function ZoneMap({
       active = false;
     };
   }, []);
-  const drawing = useMemo(() => (zones ? draw(zones) : null), [zones]);
+  const drawing = useMemo(() => (zones && count !== null ? draw(zones) : null), [zones, count]);
 
-  if (zones !== undefined && !drawing) {
+  if (failed || zones === null || (zones && count !== null && !drawing)) {
     return (
       <Card>
         <p role="status" className="text-sm text-muted">
@@ -103,7 +106,7 @@ export function ZoneMap({
             <>
               <svg
                 role="img"
-                aria-label={t("label", { count })}
+                aria-label={t("label", { count: count ?? 0 })}
                 viewBox={drawing.viewBox}
                 className="absolute inset-0 size-full"
               >

@@ -150,7 +150,10 @@ test("GH-164 zones: a late answer for another délégation is not shown", async 
       zone_name: "Bab Bhar",
     },
   });
-  await late;
+  await (await late).finished();
+  // Nothing of the old answer before the new one is asked.
+  await page.waitForTimeout(300);
+  await expect(main(page).getByText("Cette adresse est desservie.")).toHaveCount(0);
   await submit.click();
   await expect(main(page).getByText("Nous n'y livrons pas encore.")).toBeVisible();
   await expect(main(page).getByText("Cette adresse est desservie.")).toHaveCount(0);

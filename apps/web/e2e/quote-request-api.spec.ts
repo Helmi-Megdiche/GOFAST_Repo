@@ -36,6 +36,8 @@ async function fakeApi(page: Page) {
     posts: [] as Seen[],
     /** The next answers of POST /v1/contact-requests, in order; then 201. */
     next: [] as Reply[],
+    /** While set, a POST waits for it before its answer. */
+    held: null as Promise<void> | null,
     used: new Set<string>(),
     issued: new Map<string, Challenge>(),
   };
@@ -81,6 +83,7 @@ async function fakeApi(page: Page) {
           body: JSON.stringify(err("VALIDATION_FAILED", [{ name: "phone", reason: "pattern" }])),
         });
       }
+      await state.held;
       const reply = state.next.shift() ?? { status: 201, body: REFERENCE };
       if (reply === "abort") return route.abort("connectionreset");
       return route.fulfill({
@@ -243,4 +246,48 @@ test("FE-11 429 and a cut are said; the retry keeps the key, a second click send
   await expect(form(page).getByText(REFERENCE.reference)).toBeVisible();
   expect(api.posts).toHaveLength(3);
   expect(new Set(api.posts.map((post) => post.key)).size).toBe(1);
+});
+
+test("FE-11 a refused captcha asks for a new challenge and the retry keeps the key", async ({
+  page,
+}) => {
+  const api = await fakeApi(page);
+  api.next.push({
+    status: 422,
+    body: err("RULE_REFUSED", [{ name: "captcha", reason: "failed" }]),
+  });
+  await openForm(page, "/fr/commercants");
+  await fill(page);
+  await solve(page);
+  await send(page).click();
+  await expect(form(page).getByRole("alert")).toBeVisible();
+  // The spent answer is gone: sending again without a new one sends nothing.
+  await expect(form(page).getByText("Vérifié")).toHaveCount(0);
+  await send(page).click();
+  expect(api.posts).toHaveLength(1);
+  await solve(page);
+  await send(page).click();
+  await expect(form(page).getByText(REFERENCE.reference)).toBeVisible();
+  expect(api.posts).toHaveLength(2);
+  expect(api.posts[1]?.altcha?.challenge).not.toBe(api.posts[0]?.altcha?.challenge);
+  expect(api.posts[1]?.key).toBe(api.posts[0]?.key);
+});
+
+test("FE-11 a click while the request is on its way sends nothing", async ({ page }) => {
+  const api = await fakeApi(page);
+  let release: () => void = () => {};
+  api.held = new Promise<void>((resolve) => (release = resolve));
+  await openForm(page, "/fr/commercants");
+  await fill(page);
+  await solve(page);
+  await send(page).click();
+  const busy = form(page).locator('button[type="submit"]');
+  await expect(busy).toHaveAttribute("aria-disabled", "true");
+  await busy.click({ force: true });
+  await busy.press("Enter");
+  await page.waitForTimeout(300);
+  expect(api.posts).toHaveLength(1);
+  release();
+  await expect(form(page).getByText(REFERENCE.reference)).toBeVisible();
+  expect(api.posts).toHaveLength(1);
 });

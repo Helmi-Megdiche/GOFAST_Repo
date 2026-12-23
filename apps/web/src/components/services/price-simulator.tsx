@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import type { ParcelTypeCode, ServiceCode } from "@fastgo/domain";
 import { Alert, Button, Card, Field, Input, Select } from "@fastgo/ui";
@@ -20,6 +20,9 @@ import { totalLabel, zoneName } from "@/lib/order/funnel";
 import { parcelWeightsG } from "@/lib/order/schemas";
 
 const TYPES: ParcelTypeCode[] = ["document", "small", "medium", "large"];
+
+/** What is shown under the form. `expired`: the price passed its validity (R205) and was taken off. */
+type Shown = QuoteAnswer | { status: "expired" };
 
 type Fields = {
   departure: string;
@@ -55,7 +58,7 @@ export function PriceSimulator() {
   });
   const [errors, setErrors] = useState<Partial<Record<keyof Fields, string>>>({});
   const [asking, setAsking] = useState(false);
-  const [answer, setAnswer] = useState<QuoteAnswer | null>(null);
+  const [answer, setAnswer] = useState<Shown | null>(null);
   // A change of a field or a new ask makes an answer still on its way worthless.
   const round = useRef(0);
   const form = useRef<HTMLFormElement>(null);
@@ -138,6 +141,15 @@ export function PriceSimulator() {
   }
 
   const quote = answer?.status === "ok" ? answer.quote : null;
+  const expiresAt = quote?.expiresAt;
+  // R205: a price is not shown past its validity. Read every second, so a phone that slept catches up.
+  useEffect(() => {
+    if (!expiresAt) return;
+    const timer = setInterval(() => {
+      if (now() >= Date.parse(expiresAt)) setAnswer({ status: "expired" });
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [expiresAt]);
 
   return (
     <Card
@@ -288,7 +300,7 @@ function Price({ quote }: { quote: DraftQuote }) {
   );
 }
 
-function Refusal({ answer }: { answer: Exclude<QuoteAnswer, { status: "ok" }> }) {
+function Refusal({ answer }: { answer: Exclude<Shown, { status: "ok" }> }) {
   const hero = useTranslations("home.hero");
   const apiErrors = useTranslations("apiErrors");
   const service = useTranslations("order.service");
@@ -310,6 +322,8 @@ function Refusal({ answer }: { answer: Exclude<QuoteAnswer, { status: "ok" }> })
       return warning(apiErrors("priceUnavailable"));
     case "parcelsRefused":
       return warning(apiErrors(answer.reason));
+    case "expired":
+      return warning(apiErrors("QUOTE_EXPIRED"));
     case "limited":
       return warning(apiErrors("TOO_MANY_ATTEMPTS"));
     default:

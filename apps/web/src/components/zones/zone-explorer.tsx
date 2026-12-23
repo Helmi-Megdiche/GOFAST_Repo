@@ -57,7 +57,13 @@ export function ZoneExplorer() {
         </Button>
       </div>
       <div className="flex min-w-0 flex-col gap-6">
-        <ZoneMap count={zones.length} picked={zoneId} marked={marked} onPick={pick} />
+        <ZoneMap
+          count={catalog.catalog ? zones.length : null}
+          failed={catalog.failed}
+          picked={zoneId}
+          marked={marked}
+          onPick={pick}
+        />
         {zones.length > 0 ? (
           <Card as="section" aria-labelledby="zones-list" className="flex flex-col gap-4">
             <h2 id="zones-list" className="text-h4">
