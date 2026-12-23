@@ -10,20 +10,16 @@ import {
 } from "@fastgo/domain";
 import { Alert, Button, Card, Field, Icon, Input, Ltr, Select, Textarea } from "@fastgo/ui";
 import { Link, useRouter } from "@/i18n/navigation";
-import { CLAIM_CATEGORIES, type ClaimCategory } from "@/lib/data/claim-model";
+import { CLAIM_CATEGORIES, type AttachmentMeta, type ClaimCategory } from "@/lib/data/claim-model";
 import { AuthRequiredError } from "@/lib/api/errors";
 import { leaveForSignInOnce } from "@/lib/api/unauthorized";
 import { ORDER_SPACES, type OrderSpace } from "@/lib/account/order-space";
 import { claimsPort } from "@/lib/data";
 import type { ClaimContext } from "@/lib/data/claims";
 import { useSession } from "@/lib/data/use-session";
-import {
-  AttachmentsField,
-  ClaimRules,
-  problemOf,
-  useAttachmentMessage,
-  useRequestKey,
-} from "./claim-parts";
+import { AttachmentsField, isBadRow, isPendingRow } from "./attachments-field";
+import { ClaimRules, useLostSend, useRequestKey } from "./claim-parts";
+import { useAttachments } from "./use-attachments";
 import { useLoader } from "./use-loader";
 
 type Ready = Extract<ClaimContext, { status: "ready" }>;
@@ -91,7 +87,7 @@ export function ClaimNew({ space }: { space: OrderSpace }) {
       {context.invoiceNumber && !context.selected ? (
         <PickOrder context={context} />
       ) : (
-        <div className="grid items-start gap-6 md:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="grid grid-cols-1 items-start gap-6 md:grid-cols-[minmax(0,1fr)_340px]">
           <ClaimForm key={context.selected?.code ?? ""} context={context} space={space} />
           <ClaimRules order={context.selected} />
         </div>
@@ -162,7 +158,7 @@ function PickOrder({ context }: { context: Ready }) {
   );
 }
 
-type Errors = Partial<Record<"order" | "category" | "message" | "attachments", string>>;
+type Errors = Partial<Record<"order" | "category" | "message", string>>;
 
 function ClaimForm({ context, space }: { context: Ready; space: OrderSpace }) {
   const { base, claims, merchant } = ORDER_SPACES[space];
@@ -171,27 +167,32 @@ function ClaimForm({ context, space }: { context: Ready; space: OrderSpace }) {
   const c = useTranslations("claims.category");
   const o = useTranslations("offers");
   const e = useTranslations("claims.new.errors");
-  const attachmentMessage = useAttachmentMessage();
   const router = useRouter();
   const session = useSession();
   const locale = useLocale();
   const port = claimsPort();
   const formRef = useRef<HTMLFormElement>(null);
-  const attachId = useId();
+  const attachments = useAttachments(session);
   const fromInvoice = context.invoiceNumber !== null;
   // A company may have thousands of orders: it types the number instead of picking it in a list.
   const typed = merchant && !context.selected;
   const [orderCode, setOrderCode] = useState(context.selected?.code ?? "");
   const [category, setCategory] = useState<ClaimCategory | "">(fromInvoice ? "billing" : "");
   const [message, setMessage] = useState("");
-  const [files, setFiles] = useState<File[]>([]);
   const [errors, setErrors] = useState<Errors>({});
+  /** A send was refused because of a file. */
+  const [filesBlocked, setFilesBlocked] = useState(false);
   const [busy, setBusy] = useState(false);
+  // Also between two clicks of the same frame, and across the wait for the uploads.
+  const inFlight = useRef(false);
+
   const [problem, setProblem] = useState<string | null>(null);
   const [focusNonce, setFocusNonce] = useState(0);
+  /** A claim whose answer was lost may be there already. */
+  const [maybeSent, setMaybeSent] = useState(false);
+  const lostSend = useLostSend();
 
   const categories = CLAIM_CATEGORIES.filter((value) => (value === "billing") === fromInvoice);
-  const attachmentsProblem = attachmentMessage(problemOf(files));
   const keys = useRequestKey();
 
   // After a failed submit the focus goes to the first field in error.
@@ -204,7 +205,7 @@ function ClaimForm({ context, space }: { context: Ready; space: OrderSpace }) {
 
   const onSubmit = async (event: FormEvent) => {
     event.preventDefault();
-    if (busy || !session) return;
+    if (inFlight.current || !session) return;
     const next: Errors = {};
     if (typed) {
       if (!orderCode.trim()) next.order = e("numberRequired");
@@ -215,23 +216,39 @@ function ClaimForm({ context, space }: { context: Ready; space: OrderSpace }) {
     else if (port.messageProblem(message)) {
       next.message = e("messageTooLong", { max: CLAIM_MESSAGE_MAX_CHARS });
     }
-    if (attachmentsProblem) next.attachments = attachmentsProblem;
+    const badFile = attachments.rows.some(isBadRow);
     setErrors(next);
+    setFilesBlocked(badFile);
     setProblem(null);
-    if (Object.keys(next).length > 0) {
+    setMaybeSent(false);
+    if (badFile || Object.keys(next).length > 0) {
       setFocusNonce((n) => n + 1);
       return;
     }
+    inFlight.current = true;
     setBusy(true);
+    const release = () => {
+      inFlight.current = false;
+      setBusy(false);
+    };
     const code = typed ? normalizeTrackingCode(orderCode) : orderCode;
-    const fingerprint = JSON.stringify([
-      code,
-      category,
-      context.invoiceNumber,
-      message,
-      files.map((f) => [f.name, f.size]),
-    ]);
+    let posted: AttachmentMeta[] = [];
     try {
+      const files = await attachments.settle();
+      if (files === null) {
+        release();
+        setFilesBlocked(true);
+        setFocusNonce((n) => n + 1);
+        return;
+      }
+      const fingerprint = JSON.stringify([
+        code,
+        category,
+        context.invoiceNumber,
+        message,
+        files.map((f) => f.id),
+      ]);
+      posted = files;
       const result = await port.create(
         session,
         {
@@ -239,7 +256,7 @@ function ClaimForm({ context, space }: { context: Ready; space: OrderSpace }) {
           category: category as ClaimCategory,
           invoiceNumber: context.invoiceNumber,
           message,
-          attachments: files.map((f) => ({ name: f.name, sizeBytes: f.size, type: f.type })),
+          attachments: files,
         },
         keys.keyFor(fingerprint),
       );
@@ -248,7 +265,13 @@ function ClaimForm({ context, space }: { context: Ready; space: OrderSpace }) {
         router.push(`${claims}/${result.ref}`);
         return;
       }
-      if (result.error === "messageTooLong") {
+      if (result.error === "attachmentsExpired" && lostSend.wasSent(files)) {
+        setMaybeSent(true);
+      } else if (result.error === "attachmentsExpired") {
+        attachments.expire();
+        setFilesBlocked(true);
+        setFocusNonce((n) => n + 1);
+      } else if (result.error === "messageTooLong") {
         // The server counts the text as sent: the field says so, as the form would have.
         setErrors({ message: e("messageTooLong", { max: CLAIM_MESSAGE_MAX_CHARS }) });
         setFocusNonce((n) => n + 1);
@@ -263,9 +286,10 @@ function ClaimForm({ context, space }: { context: Ready; space: OrderSpace }) {
         return;
       }
       // The answer may have been lost after the claim was saved: the same key makes a retry safe.
+      lostSend.lost(posted);
       setProblem(e("network"));
     }
-    setBusy(false);
+    release();
   };
 
   return (
@@ -281,6 +305,7 @@ function ClaimForm({ context, space }: { context: Ready; space: OrderSpace }) {
             <Field label={t("number")} error={errors.order} hint={t("numberHint")} required>
               <Input
                 value={orderCode}
+                readOnly={busy}
                 onChange={(event) => setOrderCode(event.target.value)}
                 dir="ltr"
                 autoComplete="off"
@@ -298,7 +323,13 @@ function ClaimForm({ context, space }: { context: Ready; space: OrderSpace }) {
           </div>
         ) : (
           <Field label={t("order")} error={errors.order} required>
-            <Select value={orderCode} onChange={(event) => setOrderCode(event.target.value)}>
+            <Select
+              value={orderCode}
+              aria-disabled={busy || undefined}
+              onChange={(event) => {
+                if (!busy) setOrderCode(event.target.value);
+              }}
+            >
               <option value="">{t("orderPlaceholder")}</option>
               {context.orders.map((order) => (
                 <option key={order.code} value={order.code}>
@@ -311,7 +342,10 @@ function ClaimForm({ context, space }: { context: Ready; space: OrderSpace }) {
         <Field label={t("category")} error={errors.category} required>
           <Select
             value={category}
-            onChange={(event) => setCategory(event.target.value as ClaimCategory | "")}
+            aria-disabled={busy || undefined}
+            onChange={(event) => {
+              if (!busy) setCategory(event.target.value as ClaimCategory | "");
+            }}
           >
             <option value="">{t("categoryPlaceholder")}</option>
             {categories.map((value) => (
@@ -322,19 +356,30 @@ function ClaimForm({ context, space }: { context: Ready; space: OrderSpace }) {
           </Select>
         </Field>
         <Field label={t("message")} error={errors.message} required>
-          <Textarea value={message} onChange={(event) => setMessage(event.target.value)} />
-        </Field>
-        {port.attachmentsAvailable ? (
-          <AttachmentsField
-            files={files}
-            onChange={setFiles}
-            error={errors.attachments ?? attachmentsProblem}
-            errorId={attachId}
+          <Textarea
+            value={message}
+            readOnly={busy}
+            onChange={(event) => setMessage(event.target.value)}
           />
-        ) : null}
+        </Field>
+        <AttachmentsField attachments={attachments} blocked={filesBlocked} locked={busy} />
         {problem ? <Alert tone="error">{problem}</Alert> : null}
+        {maybeSent ? (
+          <Alert tone="error">
+            <span className="flex flex-col items-start gap-2">
+              {e("maybeSent")}
+              <Button as={Link} href={claims} size="sm" variant="secondary" className="h-11">
+                {t("viewClaims")}
+              </Button>
+            </span>
+          </Alert>
+        ) : null}
         <Button type="submit" aria-disabled={busy || undefined}>
-          {busy ? t("sending") : t("submit")}
+          {!busy
+            ? t("submit")
+            : attachments.rows.some(isPendingRow)
+              ? t("sendingFiles")
+              : t("sending")}
         </Button>
       </form>
     </Card>

@@ -1735,7 +1735,7 @@
       "orderOption": "{code}, {service}",
       "category": "Subject",
       "message": "Your message",
-      "attach": "Add attachments",
+      "attach": "Add photos or a PDF",
       "attachHelp": "Images and PDF, up to {size} MB per file, up to {count} files.",
       "removeAttachment": "Remove {name}",
       "submit": "Send the claim",
@@ -1743,20 +1743,35 @@
       "errors": {
         "orderRequired": "Choose the order concerned.",
         "messageRequired": "Write your message.",
-        "attachmentTooLarge": "A file is larger than {size} MB.",
-        "attachmentBadType": "Only images and PDF files are accepted.",
-        "attachmentTooMany": "{count} files at most.",
+        "attachmentTooMany": "{count} files at most. The extra files were not added.",
         "network": "The request could not be sent. You can safely try again: it will be saved only once.",
         "refused": "The request was refused. Check the fields and try again.",
         "categoryRequired": "Choose a subject.",
         "messageTooLong": "Your message is too long: {max} characters at most.",
         "numberRequired": "Enter the tracking number.",
         "numberInvalid": "This number is not in the FG-XXXX-XXXX format.",
-        "notInCompany": "This order does not exist in your company."
+        "notInCompany": "This order does not exist in your company.",
+        "fileTooLarge": "This file is larger than {size} MB. Remove it.",
+        "fileBadType": "Format not accepted: JPEG, PNG, WebP or PDF only. Remove this file.",
+        "fileInfected": "The antivirus refused this file. Remove it.",
+        "fileTooManyUnsent": "Too many files added without being sent. Remove this one or try again tomorrow.",
+        "fileWait": "Too many uploads right now. Try again a little later.",
+        "fileUnavailable": "This file could not be sent. Try again.",
+        "fileExpired": "This file has to be sent again. Try again.",
+        "fileDenied": "Your account cannot send this file. Remove it.",
+        "filesBlocked": "Remove or resend the files flagged above, then send your message.",
+        "maybeSent": "Your previous message may already have been saved. Check before you send it again."
       },
       "categoryPlaceholder": "Choose a subject",
       "number": "Order tracking number",
-      "numberHint": "The number is on the order page."
+      "numberHint": "The number is on the order page.",
+      "waiting": "Waiting",
+      "uploading": "Sending and checking…",
+      "ready": "Ready to send",
+      "retry": "Try again",
+      "retryName": "Try again: {name}",
+      "sendingFiles": "Sending the files…",
+      "viewClaims": "View my claims"
     },
     "rules": {
       "title": "Good to know",
@@ -1792,7 +1807,8 @@
       "invoice": "Disputed invoice",
       "reply": {
         "label": "Your reply",
-        "submit": "Send"
+        "submit": "Send",
+        "refresh": "Refresh the messages"
       },
       "reopen": {
         "text": "This claim is closed. You can reopen it if the problem continues.",
@@ -1803,7 +1819,15 @@
       "archived": "This claim is archived: you can still read it, but it can no longer be reopened. Open a new request if needed.",
       "toComplete": "Customer service is waiting for your reply.",
       "closedNow": "This claim has just been closed. The page was updated.",
-      "company": "Your company"
+      "company": "Your company",
+      "openFile": "Open {name}, {size}",
+      "opening": "Opening…",
+      "fileGone": "This file is no longer available.",
+      "openFailed": "The file could not be opened. Try again.",
+      "save": "Save",
+      "close": "Close",
+      "sizeKb": "{value} KB",
+      "sizeMb": "{value} MB"
     }
   },
   "addressBook": {

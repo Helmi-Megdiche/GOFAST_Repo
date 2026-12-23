@@ -51,7 +51,14 @@ const detail = (over: Partial<Detail> = {}): Detail => ({
   ...over,
 });
 
-type Call = { method: string; path: string; search: string; body: string; key: string | null };
+type Call = {
+  method: string;
+  path: string;
+  search: string;
+  body: string;
+  key: string | null;
+  type: string | null;
+};
 
 function setup(respond: (call: Call) => Promise<Response> | Response) {
   const calls: Call[] = [];
@@ -63,6 +70,7 @@ function setup(respond: (call: Call) => Promise<Response> | Response) {
       search: url.search,
       body: await request.text(),
       key: request.headers.get("Idempotency-Key"),
+      type: request.headers.get("Content-Type"),
     };
     calls.push(call);
     return respond(call);
@@ -74,10 +82,9 @@ function setup(respond: (call: Call) => Promise<Response> | Response) {
 beforeEach(() => useMemoryStorage());
 
 describe("api claims adapter: capabilities (RV-28)", () => {
-  it("has no attachments in L1, and a message over the cap is a client problem", () => {
+  it("a message over the cap is a client problem", () => {
     const { claims } = setup(() => json(500, {}));
     expect(claims.kind).toBe("api");
-    expect(claims.attachmentsAvailable).toBe(false);
     expect(claims.messageProblem("ok")).toBeNull();
     expect(claims.messageProblem("x".repeat(2000))).toBeNull();
     expect(claims.messageProblem("x".repeat(2001))).toBe("tooLong");
@@ -141,7 +148,7 @@ describe("api claims adapter, list (C06, GET /v1/tickets)", () => {
 });
 
 describe("api claims adapter, detail (C07, GET /v1/tickets/{ref})", () => {
-  it("EX10 T30: maps the thread, the authors and the reopen window; no invoice, no attachment, no order facts", async () => {
+  it("EX10 T30: maps the thread, the authors and the reopen window; no invoice, no order facts", async () => {
     const { claims, calls } = setup(() =>
       json(200, detail({ state: "resolved", reopenable_until: "2027-01-01T09:00:00.000Z" })),
     );
@@ -557,5 +564,194 @@ describe("PRO-01 ESP-06: a company claims on one of its orders", () => {
     const context = await claims.context(MERCHANT, { commande: null, facture: null });
     expect(context).toEqual({ status: "ready", invoiceNumber: null, orders: [], selected: null });
     expect(calls).toEqual([]);
+  });
+});
+
+const FILE_ID = "0b6f7f0e-1111-4222-8333-0000000000f1";
+const meta = { id: FILE_ID, name: "colis.png", sizeBytes: 3, type: "image/png" };
+const wire = { id: FILE_ID, name: "colis.png", content_type: "image/png", size_bytes: 3 } as const;
+
+describe("ESP-06 EX10: api claims adapter, files", () => {
+  const picked = new File(["abc"], "colis.png", { type: "image/png" });
+
+  it("uploads one multipart part named file, with its name and the key", async () => {
+    const { claims, calls } = setup(() => json(201, wire));
+    expect(await claims.uploadAttachment(SESSION, picked, "key-f")).toEqual({
+      status: "uploaded",
+      attachment: meta,
+    });
+    expect(calls[0]).toMatchObject({
+      method: "POST",
+      path: "/v1/ticket-attachments",
+      key: "key-f",
+    });
+    expect(calls[0]!.type).toMatch(/^multipart\/form-data; boundary=/);
+    expect(calls[0]!.body.match(/Content-Disposition: form-data/g)).toHaveLength(1);
+    expect(calls[0]!.body).toContain('name="file"; filename="colis.png"');
+  });
+
+  it("sends a name the proxy's firewall takes (CRS 920120)", async () => {
+    const { claims, calls } = setup(() => json(201, wire));
+    const own = new File(["abc"], "l'emballage;v=2.png", { type: "image/png" });
+    await claims.uploadAttachment(SESSION, own, "k");
+    expect(calls[0]!.body).toContain('filename="l’emballage_v_2.png"');
+  });
+
+  it("a 403 that is not the contract's ACCESS_DENIED (a firewall) is unavailable", async () => {
+    for (const answer of [
+      new Response("", { status: 403 }),
+      new Response("Forbidden", { status: 403 }),
+      json(403, err("INTERNAL_ERROR")),
+    ]) {
+      expect(await setup(() => answer).claims.uploadAttachment(SESSION, picked, "k")).toEqual({
+        status: "unavailable",
+      });
+    }
+  });
+
+  it("maps every refusal", async () => {
+    const upload = (status: number, body: unknown) =>
+      setup(() => json(status, body)).claims.uploadAttachment(SESSION, picked, "k");
+    const onFile = (code: ErrorCode, reason: string) => err(code, [{ name: "file", reason }]);
+    const refused = (reason: string) => ({ status: "refused", reason });
+    expect(await upload(400, onFile("VALIDATION_FAILED", "tooLarge"))).toEqual(refused("tooLarge"));
+    expect(await upload(400, onFile("VALIDATION_FAILED", "badType"))).toEqual(refused("badType"));
+    for (const reason of ["required", "tooMany"]) {
+      expect(await upload(400, onFile("VALIDATION_FAILED", reason))).toEqual({
+        status: "unavailable",
+      });
+    }
+    expect(await upload(422, onFile("RULE_REFUSED", "infected"))).toEqual(refused("infected"));
+    expect(await upload(422, onFile("RULE_REFUSED", "tooManyUnsent"))).toEqual(
+      refused("tooManyUnsent"),
+    );
+    expect(await upload(403, err("ACCESS_DENIED"))).toEqual(refused("accessDenied"));
+    expect(await upload(429, err("TOO_MANY_ATTEMPTS"))).toEqual({ status: "wait" });
+    for (const status of [409, 500, 503]) {
+      expect(await upload(status, err("INTERNAL_ERROR"))).toEqual({ status: "unavailable" });
+    }
+  });
+
+  it("a proxy's 413 with no JSON body is too large; a cut is unavailable; a 401 throws", async () => {
+    expect(
+      await setup(
+        () => new Response("Request Entity Too Large", { status: 413 }),
+      ).claims.uploadAttachment(SESSION, picked, "k"),
+    ).toEqual({ status: "refused", reason: "tooLarge" });
+    expect(
+      await setup(() => Promise.reject(new Error("cut"))).claims.uploadAttachment(
+        SESSION,
+        picked,
+        "k",
+      ),
+    ).toEqual({ status: "unavailable" });
+    await expect(
+      setup(() => json(401, err("AUTH_REQUIRED"))).claims.uploadAttachment(SESSION, picked, "k"),
+    ).rejects.toBeInstanceOf(AuthRequiredError);
+  });
+
+  it("T30: maps the files of each message, staff's included", async () => {
+    const { claims } = setup(() =>
+      json(
+        200,
+        detail({ messages: [message(), message({ author: "staff", attachments: [wire] })] }),
+      ),
+    );
+    const result = await claims.get(SESSION, "T-2041");
+    if (result.status !== "found") throw new Error("expected found");
+    expect(result.claim.messages.map((m) => m.attachments)).toEqual([[], [meta]]);
+  });
+
+  it("create and reply send attachment_ids only when there is a file", async () => {
+    const created = setup(() => json(201, { ref: "T-2050" }));
+    const input = {
+      orderCode: CODE,
+      category: "damage" as const,
+      invoiceNumber: null,
+      message: "Voir les photos.",
+      attachments: [meta],
+    };
+    await created.claims.create(SESSION, input, "k");
+    expect(JSON.parse(created.calls[0]!.body)).toEqual({
+      order_code: CODE,
+      category: "damage",
+      message: "Voir les photos.",
+      attachment_ids: [FILE_ID],
+    });
+    const replied = setup(() => json(201, message()));
+    await replied.claims.postMessage(
+      SESSION,
+      "T-2041",
+      { message: "Voici.", attachments: [meta] },
+      "k",
+    );
+    expect(JSON.parse(replied.calls[0]!.body)).toEqual({
+      message: "Voici.",
+      attachment_ids: [FILE_ID],
+    });
+  });
+
+  it("422 attachmentNotFound is attachmentsExpired on both writes", async () => {
+    const gone = () =>
+      setup(() =>
+        json(422, err("RULE_REFUSED", [{ name: "attachment_ids", reason: "attachmentNotFound" }])),
+      );
+    const refused = { status: "refused", error: "attachmentsExpired" };
+    expect(
+      await gone().claims.create(
+        SESSION,
+        {
+          orderCode: CODE,
+          category: "damage",
+          invoiceNumber: null,
+          message: "x",
+          attachments: [meta],
+        },
+        "k",
+      ),
+    ).toEqual(refused);
+    expect(
+      await gone().claims.postMessage(
+        SESSION,
+        "T-2041",
+        { message: "x", attachments: [meta] },
+        "k",
+      ),
+    ).toEqual(refused);
+  });
+
+  it("opens the bytes of a file", async () => {
+    const { claims, calls } = setup(
+      () => new Response("abc", { status: 200, headers: { "content-type": "image/png" } }),
+    );
+    const result = await claims.openAttachment(SESSION, "T-2041", FILE_ID);
+    if (result.status !== "ok") throw new Error("expected ok");
+    expect(result.file.type).toBe("image/png");
+    expect(await result.file.text()).toBe("abc");
+    expect(calls[0]).toMatchObject({
+      method: "GET",
+      path: `/v1/tickets/T-2041/attachments/${FILE_ID}`,
+    });
+  });
+
+  it("404 is notFound, a 503 or a cut (also half-way) is unavailable, a 401 throws", async () => {
+    const open = (respond: () => Response | Promise<Response>) =>
+      setup(respond).claims.openAttachment(SESSION, "T-2041", FILE_ID);
+    expect(await open(() => json(404, err("NOT_FOUND")))).toEqual({ status: "notFound" });
+    expect(await open(() => json(503, err("PROVIDER_UNAVAILABLE")))).toEqual({
+      status: "unavailable",
+    });
+    expect(await open(() => Promise.reject(new Error("cut")))).toEqual({ status: "unavailable" });
+    const half = new ReadableStream({
+      start(controller) {
+        controller.error(new Error("cut"));
+      },
+    });
+    expect(await open(() => new Response(half, { status: 200 }))).toEqual({
+      status: "unavailable",
+    });
+    await expect(open(() => json(401, err("AUTH_REQUIRED")))).rejects.toBeInstanceOf(
+      AuthRequiredError,
+    );
   });
 });

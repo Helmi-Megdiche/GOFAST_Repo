@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { CLAIM_MESSAGE_MAX_CHARS } from "@fastgo/domain";
 import { Alert, Button, Card, Field, Icon, KeyValue, Ltr, Textarea } from "@fastgo/ui";
@@ -8,19 +8,21 @@ import { DateTime } from "@/components/money";
 import { Link } from "@/i18n/navigation";
 import { ORDER_SPACES, type OrderSpace } from "@/lib/account/order-space";
 import { claimsPort } from "@/lib/data";
+import type { AttachmentMeta } from "@/lib/data/claim-model";
 import type { ClaimDetail, ClaimMessageView } from "@/lib/data/claims";
 import { AuthRequiredError } from "@/lib/api/errors";
 import { leaveForSignInOnce } from "@/lib/api/unauthorized";
 import { useSession } from "@/lib/data/use-session";
+import { AttachmentsField, isBadRow, isPendingRow } from "./attachments-field";
 import {
-  AttachmentsField,
   ClaimRules,
   ClaimStateBadge,
   LinkedOrder,
-  problemOf,
-  useAttachmentMessage,
+  useLostSend,
   useRequestKey,
 } from "./claim-parts";
+import { MessageFiles } from "./message-files";
+import { useAttachments } from "./use-attachments";
 import { useLoader } from "./use-loader";
 
 /** C07, one claim (ESP-06): the thread without internal notes (T30), the reply, the reopening (R804). */
@@ -115,13 +117,18 @@ function Found({
       {claim.state === "toComplete" ? <Alert tone="warning">{t("toComplete")}</Alert> : null}
       {claim.state === "archived" ? <Alert tone="info">{t("archived")}</Alert> : null}
 
-      <div className="grid items-start gap-6 md:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="grid grid-cols-1 items-start gap-6 md:grid-cols-[minmax(0,1fr)_340px]">
         <div className="flex min-w-0 flex-col gap-4">
           <Card className="flex flex-col gap-4">
             <h3 className="text-h5">{t("thread")}</h3>
             <ul className="flex flex-col gap-3">
               {claim.messages.map((message) => (
-                <MessageItem key={message.id} message={message} merchant={merchant} />
+                <MessageItem
+                  key={message.id}
+                  reference={claim.ref}
+                  message={message}
+                  merchant={merchant}
+                />
               ))}
             </ul>
           </Card>
@@ -182,7 +189,15 @@ function Found({
 }
 
 /** C07: the account's messages on a neutral fill, GOFAST's on the soft orange with a border. */
-function MessageItem({ message, merchant }: { message: ClaimMessageView; merchant: boolean }) {
+function MessageItem({
+  reference,
+  message,
+  merchant,
+}: {
+  reference: string;
+  message: ClaimMessageView;
+  merchant: boolean;
+}) {
   const t = useTranslations("claims.detail");
   const own = message.from === "you";
   return (
@@ -203,13 +218,7 @@ function MessageItem({ message, merchant }: { message: ClaimMessageView; merchan
         {message.body}
       </p>
       {message.attachments.length > 0 ? (
-        <ul aria-label={t("attachments")} className="flex flex-wrap gap-2 text-sm">
-          {message.attachments.map((file, index) => (
-            <li key={`${file.name}-${index}`} className="rounded-sm border border-line px-2 py-1">
-              <bdi dir="ltr">{file.name}</bdi>
-            </li>
-          ))}
-        </ul>
+        <MessageFiles reference={reference} files={message.attachments} />
       ) : null}
     </li>
   );
@@ -225,24 +234,42 @@ function ReplyForm({
   onStale: (kind: "closedNow") => void;
 }) {
   const t = useTranslations("claims.detail.reply");
+  const n = useTranslations("claims.new");
   const e = useTranslations("claims.new.errors");
-  const attachmentMessage = useAttachmentMessage();
   const session = useSession();
   const locale = useLocale();
   const port = claimsPort();
-  const attachId = useId();
+  const attachments = useAttachments(session);
+  const formRef = useRef<HTMLFormElement>(null);
   const [message, setMessage] = useState("");
-  const [files, setFiles] = useState<File[]>([]);
+  const [filesBlocked, setFilesBlocked] = useState(false);
+  const [focusNonce, setFocusNonce] = useState(0);
+  // Also between two clicks of the same frame, and across the wait for the uploads.
+  const inFlight = useRef(false);
   const [error, setError] = useState<string | undefined>();
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const attachmentsProblem = attachmentMessage(problemOf(files));
   const keys = useRequestKey();
+  /** A reply whose answer was lost may be there already. */
+  const [maybeSent, setMaybeSent] = useState(false);
+  const lostSend = useLostSend();
+
+  // After a send stopped by a file, the focus goes to that file.
+  useEffect(() => {
+    if (focusNonce === 0) return;
+    formRef.current?.querySelector<HTMLElement>('[data-invalid="true"]')?.focus();
+  }, [focusNonce]);
+
+  const blockOnFiles = () => {
+    setFilesBlocked(true);
+    setFocusNonce((count) => count + 1);
+  };
 
   const onSubmit = async (event: FormEvent) => {
     event.preventDefault();
-    if (busy || !session) return;
+    if (inFlight.current || !session) return;
     setProblem(null);
+    setMaybeSent(false);
     if (!message.trim()) {
       setError(e("messageRequired"));
       return;
@@ -252,27 +279,47 @@ function ReplyForm({
       return;
     }
     setError(undefined);
-    if (attachmentsProblem) return;
+    if (attachments.rows.some(isBadRow)) {
+      blockOnFiles();
+      return;
+    }
+    setFilesBlocked(false);
+    inFlight.current = true;
     setBusy(true);
-    const fingerprint = JSON.stringify([reference, message, files.map((f) => [f.name, f.size])]);
+    const release = () => {
+      inFlight.current = false;
+      setBusy(false);
+    };
+    let posted: AttachmentMeta[] = [];
     try {
+      const files = await attachments.settle();
+      if (files === null) {
+        release();
+        blockOnFiles();
+        return;
+      }
+      const fingerprint = JSON.stringify([reference, message, files.map((f) => f.id)]);
+      posted = files;
       const result = await port.postMessage(
         session,
         reference,
-        {
-          message,
-          attachments: files.map((f) => ({ name: f.name, sizeBytes: f.size, type: f.type })),
-        },
+        { message, attachments: files },
         keys.keyFor(fingerprint),
       );
       if (result.status === "sent") {
         // S1: a success ends this request; the same text sent again later is a new one.
         keys.forget(fingerprint);
         setMessage("");
-        setFiles([]);
+        attachments.clear();
         onChanged();
       } else if (result.status === "closed" || result.status === "archived") {
         onStale("closedNow");
+      } else if (result.status === "refused" && result.error === "attachmentsExpired") {
+        if (lostSend.wasSent(files)) setMaybeSent(true);
+        else {
+          attachments.expire();
+          blockOnFiles();
+        }
       } else if (result.status === "refused" && result.error === "messageTooLong") {
         setError(e("messageTooLong", { max: CLAIM_MESSAGE_MAX_CHARS }));
       } else {
@@ -284,29 +331,49 @@ function ReplyForm({
         leaveForSignInOnce(locale, window.location.pathname);
         return;
       }
+      lostSend.lost(posted);
       setProblem(e("network"));
     }
-    setBusy(false);
+    release();
   };
 
   return (
     <Card>
-      <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
+      <form ref={formRef} onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
         <Field label={t("label")} error={error} required>
-          <Textarea value={message} onChange={(event) => setMessage(event.target.value)} />
-        </Field>
-        {port.attachmentsAvailable ? (
-          <AttachmentsField
-            files={files}
-            onChange={setFiles}
-            error={attachmentsProblem}
-            errorId={attachId}
+          <Textarea
+            value={message}
+            readOnly={busy}
+            onChange={(event) => setMessage(event.target.value)}
           />
-        ) : null}
+        </Field>
         {problem ? <Alert tone="error">{problem}</Alert> : null}
-        <Button type="submit" aria-disabled={busy || undefined} className="self-start">
-          {t("submit")}
-        </Button>
+        {maybeSent ? (
+          <Alert tone="error">
+            <span className="flex flex-col items-start gap-2">
+              {e("maybeSent")}
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                className="h-11"
+                onClick={onChanged}
+              >
+                {t("refresh")}
+              </Button>
+            </span>
+          </Alert>
+        ) : null}
+        <AttachmentsField
+          attachments={attachments}
+          blocked={filesBlocked}
+          locked={busy}
+          actions={
+            <Button type="submit" aria-disabled={busy || undefined}>
+              {busy && attachments.rows.some(isPendingRow) ? n("sendingFiles") : t("submit")}
+            </Button>
+          }
+        />
       </form>
     </Card>
   );
