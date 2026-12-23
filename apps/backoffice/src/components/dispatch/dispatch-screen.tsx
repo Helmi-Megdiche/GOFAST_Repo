@@ -38,6 +38,8 @@ import {
   assignBody,
   REASON_MAX,
   atRefusalAlert,
+  autoLine,
+  AUTO_STATE_TONE,
   dropsKey,
   fetchQueue,
   isFinal,
@@ -55,6 +57,7 @@ import { ForbiddenPage, Loading, ReadError } from "../orders/read-states";
 import { useRead } from "../orders/use-read";
 import { useSession } from "../session";
 import { isDone } from "../parcels/shared";
+import { AutoChoicesSection } from "./auto-choices";
 import { DriversPanel } from "./drivers-panel";
 import { MapCard, type Selection } from "./map/map-card";
 import { OnDutyList } from "./map/on-duty-list";
@@ -279,6 +282,9 @@ export function DispatchScreen() {
           })}
         </p>
       ) : null}
+      {answer?.status === "ok" ? (
+        <AutoDispatchLine minutes={answer.queue.auto_dispatch_lead_minutes} />
+      ) : null}
       <Card as="section" aria-label={t("filters.label")} className="grid gap-3 sm:grid-cols-2">
         <Field label={t("filters.zone")}>
           <Select
@@ -458,11 +464,26 @@ export function DispatchScreen() {
                 busy={running || confirm !== null}
                 onChoose={choose}
               />
+              <AutoChoicesSection
+                key={`choices:${filters.order}#${round}`}
+                orderId={selected.order_id}
+              />
             </>
           )}
         </div>
       </div>
     </>
+  );
+}
+
+/** BO-15: whether the server makes the first offers, and from when. */
+function AutoDispatchLine({ minutes }: { minutes: number | null | undefined }) {
+  const t = useTranslations("backoffice.dispatch.auto");
+  const line = autoLine(minutes);
+  return (
+    <p className="text-sm text-muted">
+      {line.key === "before" ? t.rich("before", { n: ltr, minutes: line.minutes }) : t(line.key)}
+    </p>
   );
 }
 
@@ -541,22 +562,33 @@ function QueueRow({
   onSelect: () => void;
 }) {
   const t = useTranslations("backoffice.dispatch.queue");
+  const states = useTranslations("backoffice.dispatch.auto.state");
   const offers = useTranslations("offers");
   const alerted = atRefusalAlert(item.refusals, alertAfter);
   const delivery = item.leg === "delivery";
   return (
     <Tr tone={selected ? "highlight" : alerted ? "error" : "default"}>
       <Td label={t("columns.code")}>
-        {delivery ? (
+        {delivery || item.auto_dispatch ? (
           <span className="flex flex-col items-start gap-1 group-data-stacked/table:@max-[600px]:items-end">
             <Ltr mono>{item.tracking_number}</Ltr>
             {/* R304: with a holder the delivery never left, so it is not one to make again. */}
-            <Badge tone="info">
-              {item.held_by
-                ? // isolated (FSI, PDI): the dot of "Sami T." stays with the name in Arabic
-                  t("heldBy", { name: `\u2068${item.held_by.name}\u2069` })
-                : t("deliveryAgain")}
-            </Badge>
+            {delivery ? (
+              <Badge tone="info">
+                {item.held_by
+                  ? // isolated (FSI, PDI): the dot of "Sami T." stays with the name in Arabic
+                    t("heldBy", { name: `\u2068${item.held_by.name}\u2069` })
+                  : t("deliveryAgain")}
+              </Badge>
+            ) : null}
+            {/* BO-15: under the code. It takes the width of the column and no more (two lines if need be), so the table gets no wider. */}
+            {item.auto_dispatch ? (
+              <span className="w-0 min-w-full group-data-stacked/table:@max-[600px]:w-auto group-data-stacked/table:@max-[600px]:min-w-0">
+                <Badge tone={AUTO_STATE_TONE[item.auto_dispatch]} className="whitespace-normal">
+                  {states(item.auto_dispatch)}
+                </Badge>
+              </span>
+            ) : null}
           </span>
         ) : (
           <Ltr mono>{item.tracking_number}</Ltr>

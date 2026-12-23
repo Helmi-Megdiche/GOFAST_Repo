@@ -771,8 +771,8 @@ describe("T42 R303: review round 1 (one bad order, the race, existing data)", ()
   it("T42 R303: one order that fails (step b) is skipped; the other refused order is still offered again", async () => {
     const x = await ready({ name: "A10" });
     const y = await ready({ name: "B10" });
-    const bad = await order();
-    const good = await order();
+    // the pass goes by id: the bad one first, so that it is the one that meets the free driver and fails
+    const [bad, good] = [await order(), await order()].sort() as [string, string];
     await missionOf(bad, x.id, "refused");
     await missionOf(good, x.id, "refused");
     try {
@@ -787,7 +787,8 @@ describe("T42 R303: review round 1 (one bad order, the race, existing data)", ()
     } finally {
       await unpoison();
     }
-    // the poison gone, the next pass offers the bad order again (to a driver who never had it)
+    // the poison gone, the next pass offers the bad order again (to a driver who never had it). BO-15: not while the other offer is unanswered.
+    expect((await accept(y, (await missions(good))[1]!.id)).statusCode).toBe(200);
     expect(await pass(2)).toMatchObject({ reoffered: 1 });
     expect((await missions(bad)).map((m) => m.status)).toEqual(["refused", "proposed"]);
   });

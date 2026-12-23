@@ -162,6 +162,8 @@ export const pricingSettings = core.table("pricing_settings", {
   missionRefusalsAlert: integer("mission_refusals_alert").default(3),
   /** GH-296 (0048, R303, G-32, PROVISIONAL): an offer made through the app ends this many seconds after it was made. NULL: no limit. */
   missionOfferSeconds: integer("mission_offer_seconds").default(120),
+  /** BO-15 (0132): automatic dispatch offers from this many minutes before the window. NULL (as the platform comes): off. */
+  autoDispatchLeadMinutes: integer("auto_dispatch_lead_minutes"),
   /** GH-230 (0050, R403, PROVISIONAL): a proof farther than this many metres from the recipient's address raises an alert. NULL: off. */
   proofDistanceAlertM: integer("proof_distance_alert_m").default(500),
   /** GH-230 (0050, R404, PROVISIONAL): this many delivery-proof alerts of one driver in the window escalate to operations. NULL: off. */
@@ -419,6 +421,8 @@ export const missions = core.table("missions", {
   kind: text("kind").notNull(),
   status: text("status").notNull().default("proposed"),
   endReason: text("end_reason"),
+  /** BO-15 (0132): set by `core.unassign_mission`: staff took it back, the server leaves the order to them. */
+  takenBack: boolean("taken_back").notNull().default(false),
   offeredAt: tstz("offered_at").notNull().defaultNow(),
   expiresAt: tstz("expires_at"),
   /** GH-205 DA3 (0033): set by `core.accept_mission`. */

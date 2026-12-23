@@ -36,6 +36,7 @@ export const ITEM_1: Item = {
   waiting_since: "2026-12-14T07:00:00Z",
   refusals: 3,
   held_by: null,
+  auto_dispatch: null,
 };
 export const ITEM_2: Item = {
   ...ITEM_1,
@@ -56,6 +57,7 @@ export const queue = (items: Item[] = [ITEM_1, ITEM_2], over: Partial<Queue> = {
   next_cursor: null,
   counts: { waiting: items.length, drivers_on_run: 14, drivers_available: 5 },
   refusals_alert_after: 3,
+  auto_dispatch_lead_minutes: null,
   ...over,
 });
 
@@ -87,6 +89,8 @@ const driver = (
   vehicle_kind: "moto",
   position_at: "2026-12-14T07:54:00Z",
   cash: null,
+  distance_m: null,
+  distance_precision: null,
   eligible: true,
   reasons: ["onDuty", "free"],
   ...over,
@@ -214,3 +218,63 @@ export const refused = (reason: string) => ({
     },
   },
 });
+
+// BO-15 XA6: the choices of automatic dispatch for one order, newest first.
+type Choice = components["schemas"]["AutoDispatchChoice"];
+type Candidate = components["schemas"]["AutoDispatchCandidate"];
+
+const candidate = (
+  over: Partial<Candidate> & { driver_id: string; name: string | null },
+): Candidate => ({
+  result: "excluded",
+  reasons: ["onDuty", "free"],
+  active_missions: 0,
+  distance_m: null,
+  distance_precision: null,
+  ...over,
+});
+
+export const CHOICES: Choice[] = [
+  {
+    id: "3f1d7c1e-0a52-4c0e-9b6a-1c1a1f5b4002",
+    leg: "pickup",
+    outcome: "offered",
+    decided_at: "2026-12-14T07:40:00Z",
+    mission_id: "8a1d7c1e-0a52-4c0e-9b6a-1c1a1f5b6001",
+    driver_id: DRV_OK,
+    candidates: [
+      candidate({
+        driver_id: DRV_OK,
+        name: "Sami T.",
+        result: "chosen",
+        distance_m: 1200,
+        distance_precision: "pin",
+      }),
+      candidate({
+        driver_id: DRV_LOST,
+        name: "Nizar B.",
+        result: "eligible",
+        reasons: ["onDuty", "busy"],
+        active_missions: 1,
+        distance_m: 2800,
+        distance_precision: "zone",
+      }),
+      candidate({
+        driver_id: DRV_CALL,
+        name: null,
+        reasons: ["onDuty", "free", "alreadyAsked", "offerPending"],
+      }),
+    ],
+  },
+  {
+    id: "3f1d7c1e-0a52-4c0e-9b6a-1c1a1f5b4001",
+    leg: "pickup",
+    outcome: "nobody",
+    decided_at: "2026-12-14T07:10:00Z",
+    mission_id: null,
+    driver_id: null,
+    candidates: [
+      candidate({ driver_id: DRV_OFF, name: "Ali R.", reasons: ["offDuty", "insuranceExpired"] }),
+    ],
+  },
+];

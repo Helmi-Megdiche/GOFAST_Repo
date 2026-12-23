@@ -68,7 +68,7 @@ alter table core.pricing_settings
   add constraint pricing_settings_document_driver_months check (document_driver_months is null or document_driver_months between 1 and 1200),
   add constraint pricing_settings_document_vehicle_months check (document_vehicle_months is null or document_vehicle_months between 1 and 1200);
 
--- 0124, line for line, with the five new settings.
+-- 0132, line for line, with the five new settings.
 create or replace function gestion.setting_rule(p_setting text) returns table (unit text, nullable boolean, minimum bigint, maximum bigint)
   language sql immutable set search_path = pg_catalog as $$
   select r.unit, r.nullable, r.minimum, r.maximum
@@ -95,6 +95,7 @@ create or replace function gestion.setting_rule(p_setting text) returns table (u
       ('retry_fee_millimes',          'millimes', false, 0,  100000000),
       ('return_fee_millimes',         'millimes', false, 0,  100000000),
       ('travel_fee_millimes',         'millimes', false, 0,  100000000),
+      ('auto_dispatch_lead_minutes',  'minutes',  true,  0,  1440),
       ('document_order_months',       'months',   true,  1,  1200),
       ('document_customer_months',    'months',   true,  1,  1200),
       ('document_contract_months',    'months',   true,  1,  1200),
@@ -119,7 +120,8 @@ alter table gestion.setting_changes add constraint setting_changes_setting check
   'auto_confirm_refusals_count', 'auto_confirm_refusals_days',
   'mission_offer_seconds', 'mission_refusals_alert', 'driver_presence_seconds', 'proof_distance_alert_m', 'driver_alerts_escalate_count',
   'driver_alerts_window_hours', 'promise_express_hours', 'promise_standard_days', 'confirm_alert_express_minutes',
-  'confirm_alert_standard_minutes', 'cancel_fee_millimes', 'retry_fee_millimes', 'return_fee_millimes', 'travel_fee_millimes', 'document_order_months', 'document_customer_months', 'document_contract_months', 'document_driver_months', 'document_vehicle_months',
+  'confirm_alert_standard_minutes', 'cancel_fee_millimes', 'retry_fee_millimes', 'return_fee_millimes', 'travel_fee_millimes', 'auto_dispatch_lead_minutes',
+  'document_order_months', 'document_customer_months', 'document_contract_months', 'document_driver_months', 'document_vehicle_months',
   'night_surcharge_millimes', 'night_ceiling_millimes',
   'night_start_hour', 'night_end_hour', 'rain_surcharge_millimes', 'rain_ceiling_millimes', 'demand_surcharge_millimes',
   'demand_ceiling_millimes', 'credit_limit_millimes'));

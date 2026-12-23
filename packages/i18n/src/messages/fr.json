@@ -2243,7 +2243,8 @@
           "attemptsExhausted": "Commande <n></n> : dernier essai de livraison échoué, retour à décider",
           "agentValidationRequested": "Commande <n></n> : le livreur attend votre validation",
           "proofMissing": "Commande <n></n> : livreur arrivé depuis longtemps, toujours sans preuve de remise",
-          "weightPriceWaiting": "Commande <n></n> : le commerçant n'a pas accepté le prix après pesée, la livraison attend"
+          "weightPriceWaiting": "Commande <n></n> : le commerçant n'a pas accepté le prix après pesée, la livraison attend",
+          "noDriverFound": "Commande <n></n> : aucun livreur trouvé"
         },
         "dismissFor": "Fermer l'alerte : {text}",
         "openOrderFor": "Voir la commande : {text}",
@@ -2862,7 +2863,9 @@
         "approveOfferAria": "Approuver et proposer à {name}",
         "approvePhone": "Approuver, affecté par téléphone",
         "approvePhoneAria": "Approuver, affecté par téléphone : {name}",
-        "hasParcels": "A les colis"
+        "hasParcels": "A les colis",
+        "distancePin": "À <n>{km}</n> km de la collecte",
+        "distanceZone": "À environ <n>{km}</n> km de la collecte"
       },
       "reasons": {
         "onDuty": "En service",
@@ -2876,7 +2879,9 @@
         "insuranceExpired": "Assurance à renouveler",
         "inspectionExpired": "Visite technique à renouveler",
         "cashCeiling": "Au-dessus du plafond d'espèces",
-        "cashNotRemitted": "Caisse non remise"
+        "cashNotRemitted": "Caisse non remise",
+        "alreadyAsked": "Déjà sollicité pour cette commande",
+        "offerPending": "A déjà une offre sans réponse"
       },
       "confirm": {
         "titleOffer": "Confirmer l'offre",
@@ -3001,7 +3006,38 @@
         "removeLabel": "Retirer l'offre de la commande {code}",
         "previous": "Précédent",
         "next": "Suivant",
-        "pagination": "Pages des offres"
+        "pagination": "Pages des offres",
+        "automatic": "Automatique",
+        "seeChoice": "Voir le choix",
+        "seeChoiceAria": "Voir le choix, commande {code}"
+      },
+      "auto": {
+        "off": "Dispatch automatique : désactivé.",
+        "atSlot": "Dispatch automatique : activé, au début du créneau.",
+        "before": "Dispatch automatique : activé, à partir de <n>{minutes}</n> min avant le créneau.",
+        "state": {
+          "searching": "Recherche en cours",
+          "nobody": "Aucun livreur possible",
+          "later": "Recherche avant le créneau",
+          "manual": "À proposer à la main",
+          "slotOver": "Créneau dépassé"
+        }
+      },
+      "choices": {
+        "title": "Choix automatiques",
+        "dialogTitle": "Choix automatiques, commande <code></code>",
+        "offeredTo": "Proposée à {name}",
+        "nobody": "Aucun livreur possible",
+        "drivers": "Livreurs examinés, dans l'ordre",
+        "results": {
+          "chosen": "Choisi",
+          "eligible": "Possible mais moins bien classé",
+          "excluded": "Écarté"
+        },
+        "loading": "Chargement des choix…",
+        "error": "Impossible de charger les choix.",
+        "empty": "Aucun choix enregistré pour cette commande.",
+        "close": "Fermer"
       }
     },
     "drivers": {
@@ -4746,6 +4782,7 @@
         "account_email_verified": "E-mail du compte vérifié",
         "account_email_released": "E-mail non vérifié retiré du compte",
         "cashCeilingApproved": "Dépassement du plafond d'espèces approuvé",
+        "autoDispatchOffered": "Mission proposée automatiquement",
         "promoCodePrepared": "Code promo préparé",
         "promoCodeApproved": "Code promo validé",
         "promoCodeStopped": "Code promo arrêté",
@@ -4856,6 +4893,7 @@
         "return_fee_millimes": "Frais de retour à l'expéditeur, par colis",
         "travel_fee_millimes": "Frais de déplacement, collecte impossible",
         "cash_answer_hours": "Délai de réponse du livreur à un écart de caisse",
+        "auto_dispatch_lead_minutes": "Dispatch automatique : début de la recherche avant le créneau",
         "document_order_months": "Conservation des documents de commande, en mois",
         "document_customer_months": "Conservation des documents de client, en mois",
         "document_contract_months": "Conservation des contrats déposés, en mois",
@@ -5593,7 +5631,8 @@
         "alerts": "Alertes d'exploitation",
         "promise": "Promesse de livraison",
         "other": "Autres",
-        "fees": "Frais"
+        "fees": "Frais",
+        "dispatch": "Dispatch"
       },
       "lastChange": "Modifié le <date></date>",
       "initial": "Valeur de départ",
@@ -5694,7 +5733,8 @@
         "busy": "La demande est encore en cours. Réessayez dans un instant.",
         "unavailable": "Le service ne répond pas. Réessayez."
       },
-      "feesNote": "Les commandes et les devis déjà faits gardent les montants annoncés. Les frais d'annulation s'appliquent aux prochaines annulations."
+      "feesNote": "Les commandes et les devis déjà faits gardent les montants annoncés. Les frais d'annulation s'appliquent aux prochaines annulations.",
+      "autoDispatchNote": "Une valeur vide désactive le dispatch automatique : vous proposez chaque commande."
     },
     "reports": {
       "orders": {
@@ -6225,7 +6265,8 @@
         "confirmationWaiting": "Confirmation en attente",
         "attemptsExhausted": "Dernier essai échoué",
         "agentValidationRequested": "Validation demandée",
-        "weightPriceWaiting": "Prix après pesée"
+        "weightPriceWaiting": "Prix après pesée",
+        "noDriverFound": "Aucun livreur trouvé"
       }
     }
   },

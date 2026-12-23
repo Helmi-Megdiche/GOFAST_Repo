@@ -789,6 +789,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/dispatch/choices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What automatic dispatch decided for one order, and why
+         * @description BO-15, R303. Addition to the cahier. DR08 roles (Logistique, Opérations, Admin), as `GET /v1/dispatch/drivers`. The choices of the order in `order_id`, both legs, newest first, at most 50, empty when the server made none. Any order state. Unknown order: 404. Each choice lists every driver who was active then, with the reason for each one passed over. Choices are deleted after 90 days (provisional), because a distance says where a driver was (D9).
+         */
+        get: operations["listDispatchChoices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/dispatch/drivers": {
         parameters: {
             query?: never;
@@ -3940,6 +3960,55 @@ export interface components {
                 code?: "AUTH_REQUIRED";
             };
         };
+        /** @description One active driver as judged at the time of the choice. */
+        AutoDispatchCandidate: {
+            active_missions: number;
+            /** @description As `DispatchDriver.distance_m`, at the time of the choice. */
+            distance_m: number | null;
+            distance_precision: ("pin" | "zone") | null;
+            driver_id: components["schemas"]["ResourceId"];
+            /** @description The name of the driver today, read with the answer and not kept with the choice. Null once the identity is erased (R105). */
+            name: string | null;
+            reasons: (components["schemas"]["DispatchDriverReason"] | components["schemas"]["AutoDispatchReason"])[];
+            /**
+             * @description `chosen`: got the offer. `eligible`: could have, but ranked lower. `excluded`: could not, see `reasons`.
+             * @enum {string}
+             */
+            result: "chosen" | "eligible" | "excluded";
+        };
+        /** @description BO-15. One decision of automatic dispatch for one leg of an order. A run of searches that find nobody is one row: it changes only when the drivers or their reasons change, and `decided_at` stays the time of the first. */
+        AutoDispatchChoice: {
+            /** @description Every driver who was active then, in rank order. */
+            candidates: components["schemas"]["AutoDispatchCandidate"][];
+            decided_at: components["schemas"]["UtcTimestamp"];
+            /**
+             * Format: uuid
+             * @description The driver offered. Null when `outcome` is `nobody`.
+             */
+            driver_id: string | null;
+            id: components["schemas"]["ResourceId"];
+            leg: components["schemas"]["MissionKind"];
+            /**
+             * Format: uuid
+             * @description The mission offered. Null when `outcome` is `nobody`.
+             */
+            mission_id: string | null;
+            /** @enum {string} */
+            outcome: "offered" | "nobody";
+        };
+        AutoDispatchChoiceList: {
+            items: components["schemas"]["AutoDispatchChoice"][];
+        };
+        /**
+         * @description BO-15. Why automatic dispatch passed over a driver, beside the codes of `DispatchDriverReason`. `alreadyAsked`: this driver was already asked for this leg. `offerPending`: the driver has an offer with a time limit, not yet answered, on another order.
+         * @enum {string}
+         */
+        AutoDispatchReason: "alreadyAsked" | "offerPending";
+        /**
+         * @description BO-15, R303. `later`: the window starts in more than the lead, the server waits. `searching`: the server offers it at its next pass, or an offer after a refusal or a timeout follows. `nobody`: the last search found no driver it could offer to; the server keeps trying. `manual`: the dispatcher handles it (staff took the mission back, an offer with no end was refused or expired, the driver of the pickup still has the parcels, or a `large` parcel would leave and no offer has been refused or has expired yet: the server makes no first offer for it). `slotOver`: the window ended, the server does not start a search.
+         * @enum {string}
+         */
+        AutoDispatchState: "later" | "searching" | "nobody" | "manual" | "slotOver";
         /**
          * @description R212. `none` before the driver arrived; `applies` after (fee from the settings); `backOfficeDecides` after a failed pickup (R505).
          * @enum {string}
@@ -4723,6 +4792,10 @@ export interface components {
             cash: components["schemas"]["DispatchDriverCash"] | null;
             /** @description The platform of the driver's device with the most recent `last_seen_at` (`ios` needs the app open to send positions, R305). A device's platform is the one recorded when it was enrolled (`driver:enrol --platform`). Null when no device is enrolled. */
             device_platform: ("android" | "ios") | null;
+            /** @description Straight line from the driver to the pickup, in metres, rounded to 100 m. Pickup only. Null for a delivery (the place of the depot is not in the data), and when the driver is off duty or has no position within `driver_presence_seconds`. */
+            distance_m: number | null;
+            /** @description What `distance_m` is measured to: `pin`, the point of the pickup address; `zone`, a point inside the pickup délégation when there is no pin, so only a rough figure. Null with `distance_m`. */
+            distance_precision: ("pin" | "zone") | null;
             driver_id: components["schemas"]["ResourceId"];
             /** @description True when `POST /v1/dispatch/assignments` with `via: app` would be accepted: no reason of `reasons` that refuses `via: app` (see `DispatchDriverReason`). A driver with only `positionLost` or `callOnly` is not eligible, and can still be assigned `via: phone`. */
             eligible: boolean;
@@ -4752,7 +4825,7 @@ export interface components {
             /** @description What the mission of this order would collect. */
             to_collect_millimes: components["schemas"]["Money"];
         };
-        /** @description All active driver accounts, ranked. Order: `eligible` first, then `free` before `busy`, then the fewest `active_missions`, then `name`. No distance (positions are not used for ranking) and no new threshold. Not paged: the fleet is small and the screen ranks it whole. */
+        /** @description All active driver accounts, ranked. Order: `eligible` first, then `free` before `busy`, then the fewest `active_missions`, then the nearest (`distance_m`, null last), then `name`. Automatic dispatch (BO-15) uses the same order. Not paged: the fleet is small and the screen ranks it whole. */
         DispatchDriverList: {
             items: components["schemas"]["DispatchDriver"][];
         };
@@ -4774,6 +4847,8 @@ export interface components {
         };
         /** @description A mission offered to a driver who has not answered (DR08, R303). */
         DispatchOffer: {
+            /** @description BO-15. True when the server made this offer as an automatic choice (`GET /v1/dispatch/choices` shows why). */
+            automatic: boolean;
             driver_name: string | null;
             /** @description Null when the offer has no end. */
             expires_at: components["schemas"]["UtcTimestamp"] | null;
@@ -4791,6 +4866,8 @@ export interface components {
         };
         /** @description One page of the queue and the counts of the header. */
         DispatchQueue: {
+            /** @description BO-15. The admin setting of the same name: how many minutes before the start of its window an order is first offered by the server. Null when automatic dispatch is off, which is the value the platform comes with. */
+            auto_dispatch_lead_minutes: number | null;
             counts: components["schemas"]["DispatchQueueCounts"];
             items: components["schemas"]["DispatchQueueItem"][];
             /** @description Pass it as `cursor` for the next page. Null on the last page. */
@@ -4810,6 +4887,8 @@ export interface components {
         /** @description BO-06. An order waiting for a driver. `leg: pickup`: `confirmed`, with no active pickup mission (R301). `leg: delivery` (R501, R503): the order is picked up or in transit, no delivery mission is active, and at least one parcel can leave: `at_depot` with an attempt left, or still `taken` because the driver of the pickup refused the delivery, or was not offered it (R304: it collects cash and the cash rule blocks him). In both cases he still has the parcels: see `held_by`. For a delivery, `parcel_count`, `cod_total_millimes` and `bulky` cover the parcels that can leave, not the whole order. */
         DispatchQueueItem: {
             arrival: components["schemas"]["QuoteZone"];
+            /** @description BO-15. What automatic dispatch does with this order. Null when it is off (`DispatchQueue.auto_dispatch_lead_minutes` is null). */
+            auto_dispatch: components["schemas"]["AutoDispatchState"] | null;
             /** @description True when any parcel of the order is of type `large` (the dispatcher sees it before choosing a vehicle). */
             bulky: boolean;
             cod_total_millimes: components["schemas"]["Money"];
@@ -7627,10 +7706,10 @@ export interface components {
             items: components["schemas"]["Setting"][];
         };
         /**
-         * @description One setting of the platform. Cash: `cash_ceiling_b2b_millimes` and `cash_ceiling_b2c_millimes` (R304, the cash one driver may hold for merchants and for individuals), `cash_warn_percent` (R701, the share of the ceiling that warns), `cash_handover_cutoff_hour` (R304, the hour in Africa/Tunis, the day after, when a handover is late), `cash_answer_hours` (48 at first, the hours a driver has to answer a cash count with a gap before it is settled without them). Risk: `auto_confirm_max_millimes` (an order above it waits for a manual confirmation), `auto_confirm_refusals_count` and `auto_confirm_refusals_days` (R209, BO-05, PROVISIONAL: a customer with that many orders refused by the recipient in that many days waits for a manual confirmation; a null count turns the check off), `mission_offer_seconds` and `mission_refusals_alert` (R303), `driver_presence_seconds` (R302), `proof_distance_alert_m` (R403), `driver_alerts_escalate_count` and `driver_alerts_window_hours` (R404). Delivery promise (SUI-01): `promise_express_hours` (hours after the pickup) and `promise_standard_days` (the midnight in Africa/Tunis that many days after the day of the pickup). Confirmation (R210, 15 and 60 minutes at first): `confirm_alert_express_minutes` and `confirm_alert_standard_minutes` (every service other than Express), the minutes an order may stay `received` before the agents are alerted. Express is always strictly sooner: a request that would break this with the other value in force is refused (`VALIDATION_FAILED`, field `value`, reason `invalid`), and an approval that would break it, because the other value changed since the request, is refused (`STATE_CONFLICT`, reason `outdated`). VAT and stamp are not in the list: they wait for the accountant's written answer (reponses-gofast.md). The accounting rights of DR34 come with the staff accounts (ADM5). Fees (RA3, BO-13), 0 to 100000000 millimes, 0 is free: `cancel_fee_millimes` (R212), `retry_fee_millimes` (R504, a new delivery attempt), `return_fee_millimes` (R504, one returned parcel) and `travel_fee_millimes` (R505, a pickup made impossible by the customer). A new attempt, a return and a travel fee keep the amount the customer was shown: the quote holds them (`Quote.announced_fees`) and the order takes them from the quote, or, without one, from the settings at its creation. The cancel fee is the setting at the cancel, and the cancel is refused when it is not the amount the customer saw. Documents (GES-02), in months, 1 to 1200: `document_order_months`, `document_customer_months`, `document_contract_months`, `document_driver_months` and `document_vehicle_months`, how long an uploaded document of that kind is kept after its upload, or after the end of its expiry date when that is later; then it is erased. All null at first: the periods are not decided, and while a value is null nothing of that kind is erased.
+         * @description One setting of the platform. Cash: `cash_ceiling_b2b_millimes` and `cash_ceiling_b2c_millimes` (R304, the cash one driver may hold for merchants and for individuals), `cash_warn_percent` (R701, the share of the ceiling that warns), `cash_handover_cutoff_hour` (R304, the hour in Africa/Tunis, the day after, when a handover is late), `cash_answer_hours` (48 at first, the hours a driver has to answer a cash count with a gap before it is settled without them). Risk: `auto_confirm_max_millimes` (an order above it waits for a manual confirmation), `auto_confirm_refusals_count` and `auto_confirm_refusals_days` (R209, BO-05, PROVISIONAL: a customer with that many orders refused by the recipient in that many days waits for a manual confirmation; a null count turns the check off), `mission_offer_seconds` and `mission_refusals_alert` (R303), `driver_presence_seconds` (R302), `proof_distance_alert_m` (R403), `driver_alerts_escalate_count` and `driver_alerts_window_hours` (R404). Delivery promise (SUI-01): `promise_express_hours` (hours after the pickup) and `promise_standard_days` (the midnight in Africa/Tunis that many days after the day of the pickup). Confirmation (R210, 15 and 60 minutes at first): `confirm_alert_express_minutes` and `confirm_alert_standard_minutes` (every service other than Express), the minutes an order may stay `received` before the agents are alerted. Express is always strictly sooner: a request that would break this with the other value in force is refused (`VALIDATION_FAILED`, field `value`, reason `invalid`), and an approval that would break it, because the other value changed since the request, is refused (`STATE_CONFLICT`, reason `outdated`). VAT and stamp are not in the list: they wait for the accountant's written answer (reponses-gofast.md). The accounting rights of DR34 come with the staff accounts (ADM5). Fees (RA3, BO-13), 0 to 100000000 millimes, 0 is free: `cancel_fee_millimes` (R212), `retry_fee_millimes` (R504, a new delivery attempt), `return_fee_millimes` (R504, one returned parcel) and `travel_fee_millimes` (R505, a pickup made impossible by the customer). A new attempt, a return and a travel fee keep the amount the customer was shown: the quote holds them (`Quote.announced_fees`) and the order takes them from the quote, or, without one, from the settings at its creation. The cancel fee is the setting at the cancel, and the cancel is refused when it is not the amount the customer saw. Dispatch (BO-15): `auto_dispatch_lead_minutes`, 0 to 1440. Null, the value the platform comes with, switches automatic dispatch off. A number switches it on: an order is first offered that many minutes before its window starts. Documents (GES-02), in months, 1 to 1200: `document_order_months`, `document_customer_months`, `document_contract_months`, `document_driver_months` and `document_vehicle_months`, how long an uploaded document of that kind is kept after its upload, or after the end of its expiry date when that is later; then it is erased. All null at first: the periods are not decided, and while a value is null nothing of that kind is erased.
          * @enum {string}
          */
-        SettingName: "cash_ceiling_b2b_millimes" | "cash_ceiling_b2c_millimes" | "cash_warn_percent" | "cash_handover_cutoff_hour" | "cash_answer_hours" | "auto_confirm_max_millimes" | "auto_confirm_refusals_count" | "auto_confirm_refusals_days" | "mission_offer_seconds" | "mission_refusals_alert" | "driver_presence_seconds" | "proof_distance_alert_m" | "driver_alerts_escalate_count" | "driver_alerts_window_hours" | "promise_express_hours" | "promise_standard_days" | "confirm_alert_express_minutes" | "confirm_alert_standard_minutes" | "cancel_fee_millimes" | "retry_fee_millimes" | "return_fee_millimes" | "travel_fee_millimes" | "document_order_months" | "document_customer_months" | "document_contract_months" | "document_driver_months" | "document_vehicle_months";
+        SettingName: "cash_ceiling_b2b_millimes" | "cash_ceiling_b2c_millimes" | "cash_warn_percent" | "cash_handover_cutoff_hour" | "cash_answer_hours" | "auto_confirm_max_millimes" | "auto_confirm_refusals_count" | "auto_confirm_refusals_days" | "mission_offer_seconds" | "mission_refusals_alert" | "driver_presence_seconds" | "proof_distance_alert_m" | "driver_alerts_escalate_count" | "driver_alerts_window_hours" | "promise_express_hours" | "promise_standard_days" | "confirm_alert_express_minutes" | "confirm_alert_standard_minutes" | "cancel_fee_millimes" | "retry_fee_millimes" | "return_fee_millimes" | "travel_fee_millimes" | "auto_dispatch_lead_minutes" | "document_order_months" | "document_customer_months" | "document_contract_months" | "document_driver_months" | "document_vehicle_months";
         /**
          * @description What the integer counts. `hour` is an hour of the day (0 to 23) in Africa/Tunis; `hours`, `days`, `minutes` and `months` are durations.
          * @enum {string}
@@ -7708,10 +7787,10 @@ export interface components {
             tracking_number: string | null;
         };
         /**
-         * @description What the alert is about, and the rule that raises it. Logistics: `missionRefusals` (R303, repeated refusals or expiries of one order), `ceilingWarn` (R701, a driver's cash near the ceiling), `cashCeiling` and `cashNotRemitted` (R304). Agent: `proofFar` (R403, a hand-over far from the address), `proofCodeRepeated` (R401), `proofRejected` (R402), `proofStateChanged` (R407), `proofMissing` (R407: the driver reached the recipient long ago and the server still has no proof and no failed delivery for a parcel), `confirmationWaiting` (R210: an order waits too long for its confirmation, sooner for Express), `attemptsExhausted` (R501: a delivery failed for the last time allowed, the parcel must go back to the sender), `agentValidationRequested` (R401: a driver asks an agent to validate a delivery by phone; it is not a fault of the driver and does not count for R404), `weightPriceWaiting` (R208, BO-08, PROVISIONAL: the merchant refused the price asked after weighing, or left it without an answer for too long, so the delivery stays blocked). Operations: `driverAlertsRepeated` and `proofTampered` (R404). Accountant: `cashGap`, `cashCollectionGap` (R703), `ttnDown` (R604, TTN cannot be reached: the invoices wait and are sent later) and `ttnRejected` (PROVISIONAL (INV8), from FIN-03 and R602: TTN refused one invoice; the alert names its order, its invoice is in the details), `ttnCreditNoteRejected` (the same for a credit note) and `ttnDuplicate` (R604, PROVISIONAL (RA10): TTN says it already has an invoice or credit note and cannot give it back; it is not sent again, the accountant checks with TTN). Management: `cashEscalated` (R704).
+         * @description What the alert is about, and the rule that raises it. Logistics: `missionRefusals` (R303, repeated refusals or expiries of one order), `noDriverFound` (R303, BO-15, PROVISIONAL: automatic dispatch has found no driver for an order for 10 minutes), `ceilingWarn` (R701, a driver's cash near the ceiling), `cashCeiling` and `cashNotRemitted` (R304). Agent: `proofFar` (R403, a hand-over far from the address), `proofCodeRepeated` (R401), `proofRejected` (R402), `proofStateChanged` (R407), `proofMissing` (R407: the driver reached the recipient long ago and the server still has no proof and no failed delivery for a parcel), `confirmationWaiting` (R210: an order waits too long for its confirmation, sooner for Express), `attemptsExhausted` (R501: a delivery failed for the last time allowed, the parcel must go back to the sender), `agentValidationRequested` (R401: a driver asks an agent to validate a delivery by phone; it is not a fault of the driver and does not count for R404), `weightPriceWaiting` (R208, BO-08, PROVISIONAL: the merchant refused the price asked after weighing, or left it without an answer for too long, so the delivery stays blocked). Operations: `driverAlertsRepeated` and `proofTampered` (R404). Accountant: `cashGap`, `cashCollectionGap` (R703), `ttnDown` (R604, TTN cannot be reached: the invoices wait and are sent later) and `ttnRejected` (PROVISIONAL (INV8), from FIN-03 and R602: TTN refused one invoice; the alert names its order, its invoice is in the details), `ttnCreditNoteRejected` (the same for a credit note) and `ttnDuplicate` (R604, PROVISIONAL (RA10): TTN says it already has an invoice or credit note and cannot give it back; it is not sent again, the accountant checks with TTN). Management: `cashEscalated` (R704).
          * @enum {string}
          */
-        StaffAlertKind: "missionRefusals" | "ceilingWarn" | "cashCeiling" | "cashNotRemitted" | "cashGap" | "cashCollectionGap" | "cashEscalated" | "proofFar" | "proofCodeRepeated" | "proofRejected" | "proofTampered" | "proofStateChanged" | "proofMissing" | "driverAlertsRepeated" | "ttnDown" | "ttnRejected" | "ttnCreditNoteRejected" | "ttnDuplicate" | "confirmationWaiting" | "attemptsExhausted" | "agentValidationRequested" | "weightPriceWaiting";
+        StaffAlertKind: "missionRefusals" | "ceilingWarn" | "cashCeiling" | "cashNotRemitted" | "cashGap" | "cashCollectionGap" | "cashEscalated" | "proofFar" | "proofCodeRepeated" | "proofRejected" | "proofTampered" | "proofStateChanged" | "proofMissing" | "driverAlertsRepeated" | "ttnDown" | "ttnRejected" | "ttnCreditNoteRejected" | "ttnDuplicate" | "confirmationWaiting" | "attemptsExhausted" | "agentValidationRequested" | "weightPriceWaiting" | "noDriverFound";
         StaffAlertList: {
             items: components["schemas"]["StaffAlert"][];
             /** @description Pass it as `cursor` for the next page. Null on the last page. */
@@ -8637,7 +8716,7 @@ export interface components {
         Cursor: string;
         CustomerRecordId: string;
         DeviceId: string;
-        /** @description The order to find a driver for. It must be `confirmed`, else 409 STATE_CONFLICT, reason `notAssignable` (the only case of that code); an order that already has an active pickup mission answers 409 STATE_CONFLICT, reason `alreadyAssigned`. */
+        /** @description The order. For `GET /v1/dispatch/drivers` it must be `confirmed`, else 409 STATE_CONFLICT, reason `notAssignable` (the only case of that code); an order that already has an active pickup mission answers 409 STATE_CONFLICT, reason `alreadyAssigned`. `GET /v1/dispatch/choices` takes an order in any state. */
         DispatchOrderId: string;
         /** @description Keeps the orders of this service. */
         DispatchService: components["schemas"]["ServiceCode"];
@@ -10087,10 +10166,38 @@ export interface operations {
             500: components["responses"]["InternalError"];
         };
     };
+    listDispatchChoices: {
+        parameters: {
+            query: {
+                /** @description The order. For `GET /v1/dispatch/drivers` it must be `confirmed`, else 409 STATE_CONFLICT, reason `notAssignable` (the only case of that code); an order that already has an active pickup mission answers 409 STATE_CONFLICT, reason `alreadyAssigned`. `GET /v1/dispatch/choices` takes an order in any state. */
+                order_id: components["parameters"]["DispatchOrderId"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The choices. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutoDispatchChoiceList"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
     listDispatchDrivers: {
         parameters: {
             query: {
-                /** @description The order to find a driver for. It must be `confirmed`, else 409 STATE_CONFLICT, reason `notAssignable` (the only case of that code); an order that already has an active pickup mission answers 409 STATE_CONFLICT, reason `alreadyAssigned`. */
+                /** @description The order. For `GET /v1/dispatch/drivers` it must be `confirmed`, else 409 STATE_CONFLICT, reason `notAssignable` (the only case of that code); an order that already has an active pickup mission answers 409 STATE_CONFLICT, reason `alreadyAssigned`. `GET /v1/dispatch/choices` takes an order in any state. */
                 order_id: components["parameters"]["DispatchOrderId"];
             };
             header?: never;

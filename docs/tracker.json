@@ -1205,6 +1205,13 @@
    "prs": [488]
   },
   {
+   "id": "XA6",
+   "group": "borest",
+   "title": "Automatic dispatch: the server offers each order to the best driver, keeps the reasons, and is off until it is switched on",
+   "state": "done",
+   "prs": [523]
+  },
+  {
    "id": "RA10",
    "group": "invoicing",
    "title": "Credit notes sent to TTN (fake), unexplained duplicates reach the accountant",

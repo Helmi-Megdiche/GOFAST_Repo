@@ -325,3 +325,21 @@ test("DR34: asking to switch off a rule that is off already puts the focus on th
   await expect(ask).toContainText("C'est déjà la valeur en vigueur.");
   await expect(off).toBeFocused();
 });
+
+test("BO-15 A33: automatic dispatch has its card, reads off, and says what an empty value does", async ({
+  page,
+}) => {
+  const f = fakes();
+  await signIn(page, f, "admin");
+  await page.goto("/fr/parametres");
+  const group = page.getByRole("region", { name: "Dispatch" });
+  await expect(group).toContainText("Une valeur vide désactive le dispatch automatique");
+  const lead = row(page, "auto_dispatch_lead_minutes");
+  await expect(lead).toContainText("Dispatch automatique : début de la recherche avant le créneau");
+  await expect(lead).toContainText("Désactivé");
+  await expect(group.locator("li[data-setting]")).toHaveCount(4);
+  await lead.getByRole("button").click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("Une valeur vide désactive le dispatch automatique");
+  await expect(dialog.getByRole("checkbox", { name: "Désactiver cette règle" })).toBeVisible();
+});

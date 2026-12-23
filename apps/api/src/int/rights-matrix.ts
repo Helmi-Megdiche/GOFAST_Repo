@@ -156,6 +156,8 @@ export const ROWS: Row[] = [
       write("unassignMission"),
       // GH-293: the drivers list carries phones; the contract gives it the roles of DR08 (not DR07: DR19 refuses Agent).
       read("listDispatchDrivers"),
+      // BO-15: why automatic dispatch chose; the same three roles.
+      read("listDispatchChoices"),
     ],
   },
   {

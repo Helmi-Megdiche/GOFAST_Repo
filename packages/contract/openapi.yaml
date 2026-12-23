@@ -159,6 +159,8 @@ paths:
     $ref: paths/dispatch-queue.yaml
   /v1/dispatch/drivers:
     $ref: paths/dispatch-drivers.yaml
+  /v1/dispatch/choices:
+    $ref: paths/dispatch-choices.yaml
   /v1/dispatch/map:
     $ref: paths/dispatch-map.yaml
   /v1/dispatch/zones:

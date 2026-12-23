@@ -55,6 +55,7 @@ export const SETTING_NAMES = [
   "retry_fee_millimes",
   "return_fee_millimes",
   "travel_fee_millimes",
+  "auto_dispatch_lead_minutes",
   "document_order_months",
   "document_customer_months",
   "document_contract_months",
