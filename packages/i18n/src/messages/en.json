@@ -2903,7 +2903,8 @@
           "vehicle": "Vehicle",
           "zones": "Zones",
           "insurance": "Insurance",
-          "inspection": "Inspection"
+          "inspection": "Inspection",
+          "licence": "Licence"
         },
         "onDuty": "On duty",
         "offDuty": "Off duty",
@@ -2922,9 +2923,24 @@
         "ios": "iPhone (the app must stay open)"
       },
       "papers": {
-        "ok": "Up to date",
-        "expired": "Expired",
-        "missing": "Missing"
+        "licence": {
+          "ok": "Valid",
+          "expired": "Expired",
+          "missing": "Not set",
+          "ends": "{days, plural, =0 {Expires today} one {Expires in # day} other {Expires in # days}}"
+        },
+        "insurance": {
+          "ok": "Valid",
+          "expired": "Expired",
+          "missing": "Not set",
+          "ends": "{days, plural, =0 {Expires today} one {Expires in # day} other {Expires in # days}}"
+        },
+        "inspection": {
+          "ok": "Valid",
+          "expired": "Expired",
+          "missing": "Not set",
+          "ends": "{days, plural, =0 {Expires today} one {Expires in # day} other {Expires in # days}}"
+        }
       },
       "vehicles": {
         "scooter": "Scooter",
@@ -2947,7 +2963,6 @@
         "notSet": "Not set",
         "zonesTitle": "Zones covered",
         "zonesNone": "No zone: this driver cannot be given any mission.",
-        "vehicleTitle": "Vehicle and papers",
         "vehicle": "Vehicle",
         "insurance": "Insurance",
         "inspection": "Technical inspection",
@@ -2980,8 +2995,10 @@
             "busy": "The server is busy: nothing was saved. Try again.",
             "unavailable": "The service does not answer: nothing was saved.",
             "dateIncomplete": "Incomplete date: finish typing it or clear the field.",
-            "unsure": "The connection dropped: the profile may not have been saved. Try again, it is safe."
-          }
+            "unsure": "The connection dropped: the profile may not have been saved. Try again, it is safe.",
+            "licence_until": "Invalid licence date."
+          },
+          "licence": "Licence valid until"
         },
         "devices": {
           "title": "Phones",
@@ -3031,6 +3048,41 @@
               "unsure": "The connection dropped: the registration may be open. Try again, it is safe."
             }
           }
+        },
+        "documentsTitle": "Documents",
+        "identityTitle": "Vehicle and contact",
+        "licence": "Licence",
+        "noDate": "No date entered",
+        "activity": {
+          "loading": "Loading activity…",
+          "error": "This driver's activity cannot be loaded.",
+          "retry": "Retry",
+          "missions": "Missions, 30 days",
+          "missionsDetail": "Pickups and deliveries",
+          "success": "Success rate",
+          "successDetail": "{count, plural, one {<succeeded></succeeded> succeeded out of <total></total>} other {<succeeded></succeeded> succeeded out of <total></total>}}",
+          "noMission": "No finished job in the period.",
+          "onTime": "On time",
+          "onTimeDetail": "{count, plural, one {<onTime></onTime> delivery out of <total></total> on time} other {<onTime></onTime> deliveries out of <total></total> on time}}",
+          "noTimed": "No delivery with a promised time.",
+          "period": "From <from></from> to <to></to>."
+        },
+        "cash": {
+          "title": "Cash",
+          "link": "View cash desks",
+          "loading": "Loading cash…",
+          "error": "This driver's cash cannot be loaded.",
+          "retry": "Retry",
+          "of": "<held></held> of <ceiling></ceiling>",
+          "meterText": "{held} of {ceiling}: {state}",
+          "committed": "Missions already given: <amount></amount>",
+          "handover": "Cash handover",
+          "due": "Due by <date></date>",
+          "nothingDue": "Nothing to hand over",
+          "gaps": "Gaps, 30 days",
+          "noGap": "No gap",
+          "missing": "Missing: <amount></amount>",
+          "extra": "Extra: <amount></amount>"
         }
       },
       "zone": {
@@ -3060,6 +3112,10 @@
           "unavailable": "The service does not answer: nothing was created.",
           "unsure": "The connection dropped: the driver may have been created. Check the list before trying again."
         }
+      },
+      "renewals": {
+        "label": "Documents to renew",
+        "detail": "Expired or within 30 days"
       }
     },
     "dashboard": {

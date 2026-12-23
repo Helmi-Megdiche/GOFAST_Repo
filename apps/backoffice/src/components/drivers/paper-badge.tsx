@@ -1,16 +1,23 @@
 import { useTranslations } from "next-intl";
 import { Badge, type BadgeTone } from "@fastgo/ui";
-import type { PaperState } from "@/lib/drivers";
+import type { PaperKind, PaperStatus } from "@/lib/drivers";
 
-// `ok` is green; `expired` and `missing` both block assignment (R302), so both are alarming, `missing` a notch lower.
-const TONE: Record<PaperState, BadgeTone> = {
+// Green while valid, amber when it ends soon or has no date, red once ended. The words say it too, never the colour alone.
+const TONE: Record<PaperStatus["kind"], BadgeTone> = {
   ok: "success",
+  ends: "warning",
   expired: "danger",
   missing: "warning",
 };
 
-/** The state of one paper as the API gives it (no date is compared in the browser). */
-export function PaperBadge({ state }: { state: PaperState }) {
+/** The badge of one paper (`paperStatus`). Each paper has its own words (their gender differs). */
+export function PaperBadge({ paper, status }: { paper: PaperKind; status: PaperStatus }) {
   const t = useTranslations("backoffice.drivers.papers");
-  return <Badge tone={TONE[state]}>{t(state)}</Badge>;
+  return (
+    <Badge tone={TONE[status.kind]}>
+      {status.kind === "ends"
+        ? t(`${paper}.ends`, { days: status.days })
+        : t(`${paper}.${status.kind}`)}
+    </Badge>
+  );
 }

@@ -33,12 +33,12 @@ const alertFrame = (kind: string, over: Record<string, unknown> = {}) =>
     created_at: at,
     ...over,
   });
-const missionStatus = () =>
+const missionStatus = (status = "refused") =>
   event("mission.status", {
     mission_id: uid(),
     order_id: ORD_1,
     kind: "pickup",
-    status: "refused",
+    status,
     from_status: "proposed",
   });
 
@@ -348,6 +348,35 @@ test("BO-11 DR19 A13 shows its driver going on duty live, and does not read for 
   live.send(position(D_NEW.toUpperCase()));
   await expect(page.locator("main").getByText("En service")).toBeVisible();
   await expect.poll(() => reads(api, "/v1/devices")).toBe(phones + 1);
+  expect(api.unexpected).toEqual([]);
+});
+
+test("BO-11 DR27 A13 reads the cash again on a mission or a cash alert of its driver, the figures on a finished mission, both on a resync", async ({
+  page,
+}) => {
+  const { live, api, path } = await driverPage(page, D_SAMI);
+  await expect(page.getByRole("meter")).toHaveCount(2);
+  await expect(page.getByTestId("driver-activity")).toContainText("Réussite");
+  // `ready` itself may read again: count once that is over.
+  await page.waitForTimeout(PAST_DEBOUNCE_MS);
+  const now = () => [reads(api, `${path}/cash`), reads(api, `${path}/performance`)] as const;
+  let [cash, figures] = now();
+
+  live.send(alertFrame("ceilingWarn", { driver_id: D_NEW }));
+  await page.waitForTimeout(PAST_DEBOUNCE_MS);
+  expect(now()).toEqual([cash, figures]);
+
+  live.send(alertFrame("ceilingWarn", { driver_id: D_SAMI }));
+  await expect.poll(now).toEqual([++cash, figures]);
+
+  live.send(missionStatus());
+  await expect.poll(now).toEqual([++cash, figures]);
+
+  live.send(missionStatus("finished"));
+  await expect.poll(now).toEqual([++cash, ++figures]);
+
+  live.send({ type: "resync", at });
+  await expect.poll(now).toEqual([cash + 1, figures + 1]);
   expect(api.unexpected).toEqual([]);
 });
 

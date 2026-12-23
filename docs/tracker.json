@@ -212,7 +212,7 @@
   "BO-11": {
    "state": "partial",
    "name": "Drivers: file, documents, zones, cash",
-   "note": "List, profile, creation and phone registration done; documents with expiry and applications not built"
+   "note": "List, creation, phone registration, papers with their end date, performance and cash done (RB4); applications not built (RA5)"
   },
   "BO-12": {
    "state": "done",
@@ -987,6 +987,13 @@
    "title": "Files on the claim screen: attach, open, and the contact request's file",
    "state": "done",
    "prs": [481]
+  },
+  {
+   "id": "RB4",
+   "group": "borest",
+   "title": "Driver page: papers with their end date, last 30 days, cash (A13)",
+   "state": "done",
+   "prs": [496]
   },
   {
    "id": "RC1",

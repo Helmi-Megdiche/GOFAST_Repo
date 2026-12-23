@@ -1,12 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
+import type { Locale } from "@fastgo/i18n";
 import {
   Alert,
   Badge,
   Button,
   Card,
+  KpiTile,
   Ltr,
   PageHeader,
   Table,
@@ -18,8 +20,9 @@ import {
 } from "@fastgo/ui";
 import { isBackofficeRole, maskPhone, rightOf, type BackofficeRole } from "@fastgo/domain";
 import { Link } from "@/i18n/navigation";
-import { fetchDrivers, type DriverItem } from "@/lib/drivers";
-import { DateTime } from "../format";
+import { PAPER_KINDS, fetchDrivers, paperStatus, type DriverItem } from "@/lib/drivers";
+import { formatNumber } from "@/lib/indicators";
+import { DateTime, Name } from "../format";
 import { ForbiddenPage, Loading, ReadError } from "../orders/read-states";
 import { useRead } from "../orders/use-read";
 import { useSession } from "../session";
@@ -27,9 +30,9 @@ import { CreateDriver } from "./create-dialog";
 import { PaperBadge } from "./paper-badge";
 
 /**
- * A12 (BO-11, DR19): the drivers, by name, read by Direction, Opérations, Logistique and Admin. The papers come as the API states them
- * (ok, expired, missing: R302), the zones as a count (the names are on the profile). What the API does not return (courses, success rate,
- * rating, cash) is not drawn.
+ * A12 (BO-11, DR19): the drivers, by name, read by Direction, Opérations, Logistique and Admin. The papers (licence, insurance, inspection) come
+ * as the API states them (`papers`, `renewals`), with the number of papers to renew over all drivers (`renewals_total`), and the zones as a
+ * count (the names are on the profile). The rest of the mockup (missions of the day, success, rating, cash, applications) is not drawn.
  */
 export function DriversScreen() {
   const t = useTranslations("backoffice.drivers.list");
@@ -58,6 +61,7 @@ export function DriversScreen() {
         <ReadError message={t("error")} retry={t("retry")} onRetry={retry} />
       ) : (
         <>
+          <RenewalsTile total={answer.renewalsTotal} />
           <Alert tone="info">{t("notice")}</Alert>
           <Card flush className="flex flex-col">
             {answer.items.length === 0 ? (
@@ -71,8 +75,9 @@ export function DriversScreen() {
                     <Th>{t("columns.state")}</Th>
                     <Th>{t("columns.vehicle")}</Th>
                     <Th>{t("columns.zones")}</Th>
-                    <Th>{t("columns.insurance")}</Th>
-                    <Th>{t("columns.inspection")}</Th>
+                    {PAPER_KINDS.map((paper) => (
+                      <Th key={paper}>{t(`columns.${paper}`)}</Th>
+                    ))}
                   </Tr>
                 </THead>
                 <TBody>
@@ -112,6 +117,24 @@ export function DriversScreen() {
   );
 }
 
+/** Papers ended or ending within 30 days, over all the drivers (BO-11, "documents à échéance"). */
+function RenewalsTile({ total }: { total: number }) {
+  const t = useTranslations("backoffice.drivers.renewals");
+  const locale = useLocale() as Locale;
+  return (
+    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div data-testid="renewals-tile" className="grid">
+        <KpiTile
+          label={t("label")}
+          value={<Ltr>{formatNumber(total, locale)}</Ltr>}
+          detail={t("detail")}
+          tone={total > 0 ? "alert" : "default"}
+        />
+      </div>
+    </div>
+  );
+}
+
 function DriverRow({ driver }: { driver: DriverItem }) {
   const t = useTranslations("backoffice.drivers.list");
   const vehicles = useTranslations("backoffice.drivers.vehicles");
@@ -121,13 +144,13 @@ function DriverRow({ driver }: { driver: DriverItem }) {
       <Td label={t("columns.name")}>
         <Link
           href={`/livreurs/${driver.driver_id}`}
-          className="font-medium text-orange-dark underline"
+          className="font-medium whitespace-nowrap text-orange-dark underline"
         >
-          {driver.name}
+          <Name>{driver.name}</Name>
         </Link>
       </Td>
       <Td label={t("columns.phone")}>
-        <Ltr>{maskPhone(driver.phone) || driver.phone}</Ltr>
+        <Ltr className="whitespace-nowrap">{maskPhone(driver.phone) || driver.phone}</Ltr>
       </Td>
       <Td label={t("columns.state")}>
         <span className="flex flex-col items-start gap-1">
@@ -150,12 +173,11 @@ function DriverRow({ driver }: { driver: DriverItem }) {
         </span>
       </Td>
       <Td label={t("columns.zones")}>{t("zonesCount", { count: driver.zones.length })}</Td>
-      <Td label={t("columns.insurance")}>
-        <PaperBadge state={driver.papers.insurance} />
-      </Td>
-      <Td label={t("columns.inspection")}>
-        <PaperBadge state={driver.papers.inspection} />
-      </Td>
+      {PAPER_KINDS.map((paper) => (
+        <Td key={paper} label={t(`columns.${paper}`)}>
+          <PaperBadge paper={paper} status={paperStatus(driver, paper)} />
+        </Td>
+      ))}
     </Tr>
   );
 }

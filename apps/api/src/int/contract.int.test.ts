@@ -718,7 +718,14 @@ describe("Schemathesis against the contract", () => {
   // `negative_data_rejection` is off (the Cookie header is fixed).
   it("finds no difference on the drivers routes, signed in as Logistique", async () => {
     await schemathesis(
-      ["listDrivers", "getDriver", "createDriver", "openDriverPhoneRegistration"],
+      [
+        "listDrivers",
+        "getDriver",
+        "getDriverPerformance",
+        "getDriverCash",
+        "createDriver",
+        "openDriverPhoneRegistration",
+      ],
       ["unsupported_method", "positive_data_acceptance", "negative_data_rejection"],
       [`Cookie: session=${logisticsCookie}`, `Origin: ${ORIGIN}`],
     );
