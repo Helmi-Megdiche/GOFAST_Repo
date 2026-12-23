@@ -6088,6 +6088,7 @@
         "autres": "Autres"
       },
       "caption": "Documents",
+      "listHeading": "Liste des documents",
       "columns": {
         "document": "Document",
         "type": "Type",
@@ -6138,7 +6139,8 @@
         "done": "Document retiré.",
         "forbidden": "Vous n'avez pas le droit de retirer ce document.",
         "gone": "Ce document n'existe plus. Fermez cette fenêtre pour actualiser la liste.",
-        "unavailable": "Le retrait n'a pas abouti. Réessayez."
+        "unavailable": "Le retrait n'a pas abouti. Réessayez.",
+        "lost": "Aucune réponse reçue : le document a peut-être été retiré. Fermez cette fenêtre pour relire la liste."
       },
       "form": {
         "title": "Ajouter un document",
@@ -6168,7 +6170,6 @@
         "added": "Document ajouté.",
         "errors": {
           "linkNotFound": "Cet élément est introuvable. Choisissez-en un autre.",
-          "badDate": "Ce type de document n'a pas de date d'expiration.",
           "forbidden": "Vous n'avez pas le droit d'ajouter ce type de document.",
           "scanDown": "L'antivirus ou le stockage des fichiers ne répond pas. Réessayez."
         }

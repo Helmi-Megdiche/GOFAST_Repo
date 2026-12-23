@@ -93,7 +93,9 @@ export async function library(
     /** The next answers of POST /v1/documents: a refusal, a cut, or (none left) a 201. */
     uploadAnswers: [] as (Refusal | "abort")[],
     openAnswer: null as number | null,
-    removeAnswer: null as number | null,
+    removeAnswer: null as number | "abort" | null,
+    /** Replaces what GET /v1/document-links finds. */
+    linkOptions: null as { id: string; label: string }[] | null,
     pageSize: 50,
   };
   const json = (route: Route, status: number, body: unknown) =>
@@ -118,7 +120,8 @@ export async function library(
       const kind = url.searchParams.get("kind");
       const q = url.searchParams.get("q")!.toLowerCase();
       const options =
-        kind === "order_document"
+        state.linkOptions ??
+        (kind === "order_document"
           ? [{ id: ORDER_ID, label: "FG-3WNA-9TZD" }]
           : kind === "contract"
             ? [{ id: CUSTOMER_ID, label: "Maison Rim" }]
@@ -130,7 +133,7 @@ export async function library(
               : [
                   { id: DRIVER_ID, label: "Youssef K." },
                   { id: id(95), label: "Youssra M." },
-                ];
+                ]);
       return json(route, 200, { items: options.filter((o) => o.label.toLowerCase().includes(q)) });
     }
     if (path === "/v1/documents" && method === "GET") {
@@ -176,6 +179,7 @@ export async function library(
     const one = /^\/v1\/documents\/([^/]+)$/.exec(path);
     if (one && method === "DELETE") {
       state.removed.push(one[1]!);
+      if (state.removeAnswer === "abort") return route.abort("connectionfailed");
       if (state.removeAnswer)
         return refuse(route, { status: state.removeAnswer, code: "ACCESS_DENIED" });
       state.items = state.items.filter((d) => d.id !== one[1]);

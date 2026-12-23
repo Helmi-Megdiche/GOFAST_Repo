@@ -78,6 +78,25 @@ function Documents({ role }: { role: ShellRole }) {
   const [adding, setAdding] = useState(false);
   const [done, setDone] = useState<"added" | "removed" | null>(null);
 
+  // The add dialog gives the focus back to its button, also where the click that opened it did not focus it (Safari).
+  // `Button` takes no ref: it is reached through a box that draws nothing.
+  const addBox = useRef<HTMLSpanElement>(null);
+  const wasAdding = useRef(false);
+  useEffect(() => {
+    if (wasAdding.current && !adding) addBox.current?.querySelector("button")?.focus();
+    wasAdding.current = adding;
+  }, [adding]);
+  // A list read again after "Retirer" takes the button that had the focus with it: the focus goes to the heading of the list.
+  const listHeading = useRef<HTMLHeadingElement>(null);
+  const [reread, setReread] = useState(0);
+  useEffect(() => {
+    if (reread) listHeading.current?.focus();
+  }, [reread]);
+  const rereadAfterRemoval = () => {
+    setReread((n) => n + 1);
+    reload();
+  };
+
   // The field follows the address when it changes from elsewhere (back, a link), not when the field itself wrote it.
   const [text, setText] = useState(filters.q);
   const [seen, setSeen] = useState(filters.q);
@@ -118,15 +137,17 @@ function Documents({ role }: { role: ShellRole }) {
         title={t("title")}
         actions={
           kinds.length ? (
-            <Button
-              onClick={() => {
-                setDone(null);
-                setAdding(true);
-              }}
-            >
-              <Icon name="ul" size="sm" />
-              {t("add")}
-            </Button>
+            <span ref={addBox} className="contents">
+              <Button
+                onClick={() => {
+                  setDone(null);
+                  setAdding(true);
+                }}
+              >
+                <Icon name="ul" size="sm" />
+                {t("add")}
+              </Button>
+            </span>
           ) : null
         }
       />
@@ -165,6 +186,13 @@ function Documents({ role }: { role: ShellRole }) {
           }}
         />
       </div>
+      <h2
+        ref={listHeading}
+        tabIndex={-1}
+        className="sr-only focus:not-sr-only focus:text-sm focus:font-semibold"
+      >
+        {t("listHeading")}
+      </h2>
       {answer === null ? (
         <Loading>{t("loading")}</Loading>
       ) : answer.status !== "ok" ? (
@@ -177,9 +205,9 @@ function Documents({ role }: { role: ShellRole }) {
             role={role}
             onRemoved={() => {
               setDone("removed");
-              reload();
+              rereadAfterRemoval();
             }}
-            onStale={reload}
+            onStale={rereadAfterRemoval}
           />
         </Card>
       )}
@@ -187,7 +215,10 @@ function Documents({ role }: { role: ShellRole }) {
         <AddDocumentDialog
           open={adding}
           kinds={kinds}
-          onClose={() => setAdding(false)}
+          onClose={(stale) => {
+            setAdding(false);
+            if (stale) reload();
+          }}
           onAdded={() => {
             setAdding(false);
             setDone("added");
@@ -400,7 +431,7 @@ function RemoveDialog({
   const t = useTranslations("backoffice.documents.removal");
   const { client, reload } = useSession();
   const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<RemoveRefusal | "unavailable" | null>(null);
+  const [problem, setProblem] = useState<RemoveRefusal | "lost" | null>(null);
   async function confirm(id: string) {
     setBusy(true);
     setProblem(null);
@@ -408,7 +439,7 @@ function RemoveDialog({
     setBusy(false);
     if (answer.status === "ok") return onRemoved();
     if (answer.status === "unauthorized") return reload();
-    setProblem(answer.status === "refused" ? answer.refusal : "unavailable");
+    setProblem(answer.status === "refused" ? answer.refusal : "lost");
   }
   return (
     <ConfirmDialog

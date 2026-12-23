@@ -417,6 +417,165 @@ test("add: a lost answer keeps the key, also after the dialog is opened again; a
   expect(keys[3]).not.toBe(keys[0]);
 });
 
+// ---- Review round 1 -------------------------------------------------------------------------------------------------------------
+
+const expiryBox = (page: Page) => dialog(page).getByLabel(/Date d'expiration/);
+const listHeading = (page: Page) =>
+  page.locator("main").getByRole("heading", { level: 2, name: "Liste des documents" });
+
+async function ready(page: Page) {
+  await chooseDriver(page);
+  await pick(page, png);
+}
+
+test("add: a date typed in part is refused on its field, focused, and nothing is sent", async ({
+  page,
+}) => {
+  const api = await openAdd(page);
+  await ready(page);
+  await expiryBox(page).focus();
+  await page.keyboard.type("0501");
+  expect(await expiryBox(page).evaluate((el: HTMLInputElement) => el.validity.badInput)).toBe(true);
+  await submit(page).click();
+  await expect(dialog(page)).toContainText("Saisissez une date valide.");
+  await expect(expiryBox(page)).toBeFocused();
+  await expect(expiryBox(page)).toHaveAttribute("aria-invalid", "true");
+  expect(api.uploads).toEqual([]);
+});
+
+test("add: a year of five digits is refused before sending", async ({ page }) => {
+  const api = await openAdd(page);
+  await ready(page);
+  await expect(expiryBox(page)).toHaveAttribute("max", "9999-12-31");
+  await expiryBox(page).fill("12027-05-01");
+  await submit(page).click();
+  await expect(dialog(page)).toContainText("Saisissez une date valide.");
+  await expect(expiryBox(page)).toBeFocused();
+  expect(api.uploads).toEqual([]);
+});
+
+test("add: the server's refusal of the date is said as a bad date", async ({ page }) => {
+  const api = await openAdd(page);
+  api.uploadAnswers = [{ status: 400, name: "expires_on", reason: "invalid" }];
+  await ready(page);
+  await expiryBox(page).fill("2027-05-01");
+  await submit(page).click();
+  await expect(dialog(page)).toContainText("Saisissez une date valide.");
+});
+
+test("add: the active option is scrolled into view", async ({ page }) => {
+  const api = await openAdd(page);
+  api.linkOptions = Array.from({ length: 20 }, (_, i) => ({ id: `o${i}`, label: `Youssef ${i}` }));
+  await linkBox(page).fill("you");
+  const options = dialog(page).getByRole("listbox").getByRole("option");
+  await expect(options).toHaveCount(20);
+  await linkBox(page).press("ArrowUp");
+  await expect(options.last()).toHaveAttribute("aria-selected", "true");
+  await expect(options.last()).toBeInViewport({ ratio: 0.9 });
+});
+
+test("add: closing after a lost answer reads the list again, also after a field was changed", async ({
+  page,
+}) => {
+  const api = await openAdd(page);
+  api.uploadAnswers = ["abort"];
+  await ready(page);
+  await submit(page).click();
+  await expect(dialog(page)).toContainText("L'envoi n'a pas abouti. Réessayez.");
+  await expiryBox(page).fill("2027-05-01");
+  const before = api.lists.length;
+  await dialog(page).getByRole("button", { name: "Annuler" }).click();
+  await expect.poll(() => api.lists.length).toBe(before + 1);
+});
+
+test("add: A lost, then B, then A again sends A's first key", async ({ page }, testInfo) => {
+  const onDisk = testInfo.outputPath("scan.png");
+  writeFileSync(onDisk, BLANK_PNG);
+  const api = await openAdd(page);
+  api.uploadAnswers = ["abort", "abort", "abort"];
+  await chooseDriver(page);
+  await pick(page, onDisk);
+  for (const [i, date] of ["", "2027-05-01", ""].entries()) {
+    await expiryBox(page).fill(date);
+    await submit(page).click();
+    await expect.poll(() => api.uploads.length).toBe(i + 1);
+    await expect(submit(page)).toBeEnabled();
+  }
+  const keys = api.uploads.map((u) => u.key);
+  expect(keys[1]).not.toBe(keys[0]);
+  expect(keys[2]).toBe(keys[0]);
+});
+
+for (const how of ["success", "refused", "cancelled", "Escape"] as const) {
+  test(`add: the focus is on Ajouter after the dialog closes (${how})`, async ({ page }) => {
+    const api = await openAdd(page);
+    if (how === "refused") api.uploadAnswers = [{ status: 403 }];
+    if (how === "success" || how === "refused") {
+      await ready(page);
+      await submit(page).click();
+    }
+    if (how === "refused") await expect(dialog(page)).toContainText("Vous n'avez pas le droit");
+    if (how === "refused" || how === "cancelled")
+      await dialog(page).getByRole("button", { name: "Annuler" }).click();
+    if (how === "Escape") await page.keyboard.press("Escape");
+    await expect(dialog(page)).toHaveCount(0);
+    if (how === "success") await expect(rows(page)).toHaveCount(5);
+    await expect(addButton(page)).toBeFocused();
+  });
+}
+
+// Safari does not focus a button on click, so the browser then has no opener to give the focus back to.
+test("add: the focus is on Ajouter even when the opening click did not focus it", async ({
+  page,
+}) => {
+  await library(page, "hr");
+  await page.goto("/fr/documents");
+  await addButton(page).dispatchEvent("click");
+  await dialog(page).getByRole("button", { name: "Annuler" }).click();
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(addButton(page)).toBeFocused();
+});
+
+const askRemoval = async (page: Page) => {
+  await page.getByRole("button", { name: "Retirer Contrat Maison Rim v2.pdf" }).click();
+  await dialog(page).getByRole("button", { name: "Retirer", exact: true }).click();
+};
+
+test("Retirer: the focus goes to the list heading after a removal", async ({ page }) => {
+  await library(page, "admin");
+  await page.goto("/fr/documents");
+  await askRemoval(page);
+  await expect(rows(page)).toHaveCount(3);
+  await expect(listHeading(page)).toBeFocused();
+});
+
+test("Retirer: the focus goes to the list heading when a refusal is closed", async ({ page }) => {
+  const api = await library(page, "admin");
+  api.removeAnswer = 403;
+  await page.goto("/fr/documents");
+  await askRemoval(page);
+  await expect(dialog(page).getByRole("alert")).toBeVisible();
+  await dialog(page).getByRole("button", { name: "Annuler" }).click();
+  await expect(rows(page)).toHaveCount(4);
+  await expect(listHeading(page)).toBeFocused();
+});
+
+for (const [answer, message] of [
+  ["abort", "Aucune réponse reçue : le document a peut-être été retiré."],
+  [503, "Le retrait n'a pas abouti. Réessayez."],
+] as const) {
+  test(`Retirer: ${answer} is said, and the list is read again on closing`, async ({ page }) => {
+    const api = await library(page, "admin");
+    api.removeAnswer = answer;
+    await page.goto("/fr/documents");
+    await askRemoval(page);
+    await expect(dialog(page).getByRole("alert")).toContainText(message);
+    const before = api.lists.length;
+    await dialog(page).getByRole("button", { name: "Annuler" }).click();
+    await expect.poll(() => api.lists.length).toBe(before + 1);
+  });
+}
+
 // ---- Retirer ----------------------------------------------------------------------------------------------------------------------
 
 test("Retirer: only where can_remove, says the file is kept, then the row goes", async ({

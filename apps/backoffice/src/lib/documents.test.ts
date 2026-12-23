@@ -13,6 +13,8 @@ import {
   uploadDocumentRefusalOf,
   uploadFieldOf,
   keepsDocumentKey,
+  badExpiry,
+  createDocumentKeys,
 } from "./documents";
 
 // GES-02 A28 XA5 (DR31): the pure rules of the documents screen. Today is always passed in.
@@ -169,5 +171,33 @@ describe("the dialog", () => {
     expect(iconOfDocument("vehicle_document")).toBe("shield");
     expect(iconOfDocument("contract")).toBe("doc");
     expect(iconOfDocument("invoice")).toBe("file");
+  });
+});
+
+describe("A28 review round 1", () => {
+  it("a key is kept for every content until that attempt ends", () => {
+    let n = 0;
+    const keys = createDocumentKeys(() => `k${++n}`);
+    expect([keys.forAttempt("a"), keys.forAttempt("b"), keys.forAttempt("a")]).toEqual([
+      "k1",
+      "k2",
+      "k1",
+    ]);
+    keys.done("b");
+    expect([keys.forAttempt("a"), keys.forAttempt("b")]).toEqual(["k1", "k3"]);
+  });
+
+  it("an expiry date typed in part or with a year of five digits is not sent", () => {
+    expect(badExpiry("", false)).toBe(false);
+    expect(badExpiry("2027-05-01", false)).toBe(false);
+    expect(badExpiry("", true)).toBe(true);
+    expect(badExpiry("12027-05-01", false)).toBe(true);
+  });
+
+  it("only a removal that surely did not happen is a refusal; the rest is a lost answer", () => {
+    expect(removeRefusalOf(503)).toBe("unavailable");
+    expect(removeRefusalOf(429)).toBe("unavailable");
+    expect(removeRefusalOf(500)).toBeNull();
+    expect(removeRefusalOf(504)).toBeNull();
   });
 });

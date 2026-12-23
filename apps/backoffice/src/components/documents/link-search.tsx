@@ -63,6 +63,11 @@ export function LinkSearch({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [client, reload, searching, q, set]);
 
+  // The list scrolls: the option the keys are on stays in sight.
+  useEffect(() => {
+    if (shown) document.getElementById(`${listId}-${active}`)?.scrollIntoView({ block: "nearest" });
+  }, [shown, active, listId]);
+
   function choose(option: DocumentLinkOption) {
     setText(option.label);
     setOpen(false);

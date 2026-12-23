@@ -10,10 +10,11 @@ import {
   type DocumentUploadKind,
 } from "@fastgo/domain";
 import { Alert, Button, Dialog, Field, Icon, Input, Select } from "@fastgo/ui";
-import { createAttemptKeys } from "@/lib/cash";
 import { createFileClient } from "@/lib/claim-files";
 import {
+  badExpiry,
   createDocument,
+  createDocumentKeys,
   keepsDocumentKey,
   linkSetOf,
   uploadFieldOf,
@@ -26,10 +27,10 @@ import { LinkSearch } from "./link-search";
 const MAX_MB = String(CLAIM_ATTACHMENT_MAX_BYTES / (1024 * 1024));
 
 type Problem = DocumentRefusal | "unavailable";
-type Missing = { link?: boolean; file?: boolean; expiry?: boolean };
+type Missing = { link?: boolean; file?: boolean };
 
 /**
- * "Ajouter" (DR31). It stays mounted, so the Idempotency-Key of an upload whose answer was lost is used again for the same kind, link,
+ * "Ajouter" (DR31). It stays mounted, so the Idempotency-Key of each upload whose answer was lost is used again for the same kind, link,
  * date and file (R202). A file the rule refuses is never sent.
  */
 export function AddDocumentDialog({
@@ -41,19 +42,22 @@ export function AddDocumentDialog({
   open: boolean;
   /** The kinds the role may add, at least one. */
   kinds: DocumentUploadKind[];
-  onClose: () => void;
+  /** `stale`: an answer was lost, so the list may not say what the server holds. */
+  onClose: (stale: boolean) => void;
   onAdded: () => void;
 }) {
   const t = useTranslations("backoffice.documents");
   const files = useTranslations("backoffice.claims.files.problem");
   const { reload } = useSession();
   const [client] = useState(() => createFileClient());
-  const keys = useRef(createAttemptKeys());
+  const keys = useRef(createDocumentKeys());
+  const lost = useRef(false);
+  const expiryInput = useRef<HTMLInputElement>(null);
   const first = kinds[0]!;
   const [kind, setKind] = useState<DocumentUploadKind>(first);
   const [link, setLink] = useState<DocumentLinkOption | null>(null);
   const [expiresOn, setExpiresOn] = useState("");
-  const [badExpiry, setBadExpiry] = useState(false);
+  const [dateRefused, setDateRefused] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
   const [missing, setMissing] = useState<Missing>({});
@@ -69,7 +73,7 @@ export function AddDocumentDialog({
     setKind(first);
     setLink(null);
     setExpiresOn("");
-    setBadExpiry(false);
+    setDateRefused(false);
     setFile(null);
     setProblem(null);
     setMissing({});
@@ -77,9 +81,13 @@ export function AddDocumentDialog({
 
   async function submit() {
     const expiry = DOCUMENTS[kind].hasExpiry;
-    const gaps = { link: !link, file: !file, expiry: expiry && badExpiry };
-    setMissing(gaps);
-    if (!link || !file || gaps.expiry || refused) return;
+    // A date typed in part fires no change event: the field is asked at the time of sending.
+    const field = expiryInput.current;
+    const badDate = expiry && field !== null && badExpiry(field.value, field.validity.badInput);
+    setMissing({ link: !link, file: !file });
+    setDateRefused(badDate);
+    if (badDate) field.focus();
+    if (!link || !file || badDate || refused) return;
     const input = { kind, linkId: link.id, expiresOn: expiry ? expiresOn : "", file };
     const fingerprint = JSON.stringify([
       input.kind,
@@ -95,20 +103,24 @@ export function AddDocumentDialog({
     const answer = await createDocument(client, input, keys.current.forAttempt(fingerprint));
     setBusy(false);
     if (answer.status === "ok") {
-      keys.current.done();
+      keys.current.done(fingerprint);
+      lost.current = false;
       reset();
       return onAdded();
     }
     if (answer.status === "unauthorized") return reload();
     const said = answer.status === "refused" ? answer.refusal : "unavailable";
-    if (!keepsDocumentKey(said)) keys.current.done();
+    if (said === "unavailable") lost.current = true;
+    if (!keepsDocumentKey(said)) keys.current.done(fingerprint);
     setProblem(said);
   }
 
-  const text = (p: Problem): string =>
-    p === "linkNotFound" || p === "badDate" || p === "forbidden" || p === "scanDown"
+  const text = (p: Problem): string => {
+    if (p === "badDate") return t("form.expiryInvalid");
+    return p === "linkNotFound" || p === "forbidden" || p === "scanDown"
       ? t(`form.errors.${p}`)
       : files(p, { size: MAX_MB });
+  };
   const at = problem ? uploadFieldOf(problem) : null;
   const linkProblem =
     at === "link" ? text(problem!) : missing.link && !link ? t("form.linkRequired") : null;
@@ -119,8 +131,7 @@ export function AddDocumentDialog({
       : missing.file && !file
         ? t("form.fileRequired")
         : null;
-  const dateProblem =
-    at === "expiry" ? text(problem!) : missing.expiry && badExpiry ? t("form.expiryInvalid") : null;
+  const dateProblem = dateRefused || at === "expiry" ? t("form.expiryInvalid") : null;
 
   return (
     <Dialog
@@ -128,7 +139,8 @@ export function AddDocumentDialog({
       onClose={() => {
         if (!open) return;
         reset();
-        onClose();
+        onClose(lost.current);
+        lost.current = false;
       }}
       locked={busy}
       title={t("form.title")}
@@ -154,7 +166,7 @@ export function AddDocumentDialog({
                 if (linkSetOf(next) !== linkSetOf(kind)) setLink(null);
                 if (!DOCUMENTS[next].hasExpiry) {
                   setExpiresOn("");
-                  setBadExpiry(false);
+                  setDateRefused(false);
                 }
                 setKind(next);
                 setProblem(null);
@@ -181,12 +193,14 @@ export function AddDocumentDialog({
           {DOCUMENTS[kind].hasExpiry ? (
             <Field label={t("form.expiry")} error={dateProblem ?? undefined}>
               <Input
+                ref={expiryInput}
                 type="date"
+                max="9999-12-31"
                 dir="ltr"
                 value={expiresOn}
                 onChange={(e) => {
                   setExpiresOn(e.target.value);
-                  setBadExpiry(e.target.validity.badInput);
+                  setDateRefused(false);
                   setProblem(null);
                 }}
               />

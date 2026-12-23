@@ -1482,7 +1482,6 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.documents.form.cancel` | إلغاء | Annuler | [ ] |
 | `backoffice.documents.form.change` | تغيير الملف | Changer de fichier | [ ] |
 | `backoffice.documents.form.choose` | اختيار ملف | Choisir un fichier | [ ] |
-| `backoffice.documents.form.errors.badDate` | هذا النوع من الوثائق ليس له تاريخ انتهاء صلاحية. | Ce type de document n'a pas de date d'expiration. | [ ] |
 | `backoffice.documents.form.errors.forbidden` | ليست لديك صلاحية إضافة هذا النوع من الوثائق. | Vous n'avez pas le droit d'ajouter ce type de document. | [ ] |
 | `backoffice.documents.form.errors.linkNotFound` | تعذّر العثور على هذا العنصر. اختر عنصرًا آخر. | Cet élément est introuvable. Choisissez-en un autre. | [ ] |
 | `backoffice.documents.form.errors.scanDown` | الفحص ضد الفيروسات أو مخزن الملفات لا يستجيب. أعد المحاولة. | L'antivirus ou le stockage des fichiers ne répond pas. Réessayez. | [ ] |
@@ -1513,6 +1512,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.documents.kinds.invoice` | فاتورة | Facture | [ ] |
 | `backoffice.documents.kinds.order_document` | وثيقة طلبية | Document de commande | [ ] |
 | `backoffice.documents.kinds.vehicle_document` | وثيقة مركبة | Document véhicule | [ ] |
+| `backoffice.documents.listHeading` | قائمة الوثائق | Liste des documents | [ ] |
 | `backoffice.documents.loading` | جارٍ التحميل… | Chargement… | [ ] |
 | `backoffice.documents.noName` | اسم ممحو | Nom effacé | [ ] |
 | `backoffice.documents.open` | فتح | Ouvrir | [ ] |
@@ -1522,6 +1522,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.documents.removal.done` | سُحبت الوثيقة. | Document retiré. | [ ] |
 | `backoffice.documents.removal.forbidden` | ليست لديك صلاحية سحب هذه الوثيقة. | Vous n'avez pas le droit de retirer ce document. | [ ] |
 | `backoffice.documents.removal.gone` | هذه الوثيقة لم تعد موجودة. أغلق هذه النافذة لتحديث القائمة. | Ce document n'existe plus. Fermez cette fenêtre pour actualiser la liste. | [ ] |
+| `backoffice.documents.removal.lost` | لم يصل أي رد: ربما تم سحب الوثيقة. أغلق هذه النافذة لإعادة قراءة القائمة. | Aucune réponse reçue : le document a peut-être été retiré. Fermez cette fenêtre pour relire la liste. | [ ] |
 | `backoffice.documents.removal.sending` | جارٍ السحب… | Retrait… | [ ] |
 | `backoffice.documents.removal.text` | تُزال الوثيقة من القائمة ولا يمكن فتحها بعد ذلك. لا يُمحى الملف الآن: يُحفظ إلى نهاية مدة حفظه، وما دامت هذه المدة غير محددة. | Le document quitte la liste et ne peut plus être ouvert. Le fichier n'est pas effacé maintenant : il est gardé jusqu'à la fin de sa durée de conservation, et tant que cette durée n'est pas fixée. | [ ] |
 | `backoffice.documents.removal.title` | سحب هذه الوثيقة؟ | Retirer ce document ? | [ ] |

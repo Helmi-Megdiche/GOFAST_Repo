@@ -101,7 +101,10 @@ export const iconOfDocument = (kind: DocumentKind): IconName =>
         ? "shield"
         : "file";
 
-/** The warning starts this many days before the expiry date. */
+/**
+ * The warning starts this many days before the expiry date. Provisional, unsourced (RV-07): the cahier gives no value for a library
+ * document. GES-03 (L2) names 30 and 7 days for vehicle insurance and technical visit only; 30 is borrowed from it.
+ */
 export const EXPIRY_WARNING_DAYS = 30;
 
 export type Retention =
@@ -200,9 +203,35 @@ export function uploadFieldOf(refusal: DocumentRefusal | "unavailable") {
 export const keepsDocumentKey = (refusal: DocumentRefusal | "unavailable"): boolean =>
   ["unavailable", "busy", "rateLimited", "scanDown"].includes(refusal);
 
-export type RemoveRefusal = "forbidden" | "gone";
-export const removeRefusalOf = (status: number): RemoveRefusal | null =>
-  status === 403 ? "forbidden" : status === 404 ? "gone" : null;
+/** An expiry date the form does not send: typed in part (the value then reads ""), or with a year of more than four digits. */
+export const badExpiry = (value: string, badInput: boolean): boolean =>
+  badInput || (value !== "" && !/^\d{4}-\d{2}-\d{2}$/.test(value));
+
+/**
+ * The Idempotency-Key of every content tried and not yet decided (R202): a lost answer on A, then B, then A again sends A's first key.
+ */
+export function createDocumentKeys(make: () => string = () => crypto.randomUUID()) {
+  const keys = new Map<string, string>();
+  return {
+    forAttempt(fingerprint: string): string {
+      const key = keys.get(fingerprint) ?? make();
+      keys.set(fingerprint, key);
+      return key;
+    },
+    /** After an answer that ends this content's attempt (success or a refusal). */
+    done(fingerprint: string): void {
+      keys.delete(fingerprint);
+    },
+  };
+}
+
+export type RemoveRefusal = "forbidden" | "gone" | "unavailable";
+/** Null: nothing says whether the document was removed (a 5xx other than 503). "unavailable" is a removal that did not happen. */
+export const removeRefusalOf = (status: number): RemoveRefusal | null => {
+  if (status === 403) return "forbidden";
+  if (status === 404) return "gone";
+  return status === 503 || (status >= 400 && status < 500) ? "unavailable" : null;
+};
 
 // ---- Reads and steps ------------------------------------------------------------------------------------------------------------
 

@@ -6088,6 +6088,7 @@
         "autres": "Others"
       },
       "caption": "Documents",
+      "listHeading": "Document list",
       "columns": {
         "document": "Document",
         "type": "Type",
@@ -6138,7 +6139,8 @@
         "done": "Document removed.",
         "forbidden": "You are not allowed to remove this document.",
         "gone": "This document no longer exists. Close this window to refresh the list.",
-        "unavailable": "The document was not removed. Try again."
+        "unavailable": "The document was not removed. Try again.",
+        "lost": "No answer received: the document may have been removed. Close this window to read the list again."
       },
       "form": {
         "title": "Add a document",
@@ -6168,7 +6170,6 @@
         "added": "Document added.",
         "errors": {
           "linkNotFound": "This item cannot be found. Pick another one.",
-          "badDate": "This type of document has no expiry date.",
           "forbidden": "You are not allowed to add this type of document.",
           "scanDown": "The virus scan or the file store is not answering. Try again."
         }
