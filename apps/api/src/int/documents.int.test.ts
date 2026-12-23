@@ -646,6 +646,17 @@ describe("DR31 GES-02: who reads, opens, adds and removes each kind", () => {
     ]);
   });
 
+  it("DR31: removals sent at the same time all answer 204 and write one audit entry", async () => {
+    const doc = await added(people.hr, "driver_document");
+    const sent = await Promise.all(
+      [people.hr, admin, people.hr, admin].map((who) =>
+        call("DELETE", `/v1/documents/${doc.id}`, who),
+      ),
+    );
+    expect(sent.map((r) => r.statusCode)).toEqual([204, 204, 204, 204]);
+    expect(await auditOf("document.removed", doc.id as string)).toHaveLength(1);
+  });
+
   it("DR31: only uploads are removed: the id of another source is 404", async () => {
     for (const doc of world.filter((d) => d.source !== "upload"))
       expect((await call("DELETE", `/v1/documents/${doc.id}`, admin)).statusCode, doc.kind).toBe(
@@ -743,6 +754,28 @@ describe("DR31 GES-02: the list", () => {
     expect(items.map((i) => i.id).sort()).toEqual([shared, signature].sort());
     expect(items.find((i) => i.id === shared)!.name).toBe(`${order.tracking}-photo.jpg`);
     expect(items.find((i) => i.id === signature)!.name).toBe(`${order.tracking}-signature.png`);
+  });
+
+  it("DR31: the signature sent with an accepted photo is listed with it, though only the photo has the verdict (0050)", async () => {
+    const order = await orderOf();
+    const photo = await proofImage(order);
+    const signature = await proofImage(order, { kinds: ["signature"], type: "image/png" });
+    const other = await proofImage(order, { kinds: ["signature"] });
+    const proofOf =
+      "select id from core.proofs where file_id = (select file_id::text from core.mission_photos where id = $1)";
+    for (const image of [signature, other])
+      await q(`delete from core.proof_attempts where proof_id in (${proofOf})`, [image]);
+    await q(
+      `update core.proofs set created_at = (select created_at from core.proofs where id in (${proofOf})) where id in (${proofOf.replace("$1", "$2")})`,
+      [photo, signature],
+    );
+    // `other` was sent at another time: no accepted proof is its own
+    await q(
+      `update core.proofs set created_at = created_at - interval '1 hour' where id in (${proofOf})`,
+      [other],
+    );
+    const ids = (await list(admin, `&link_type=order&link_id=${order.id}`)).map((i) => i.id);
+    expect(ids.sort()).toEqual([photo, signature].sort());
   });
 
   it("DR31: an image of a proof the server refused is not listed and cannot be opened", async () => {
@@ -923,6 +956,18 @@ describe("DR31 GES-02: what a new document can be linked to", () => {
     expect(await found("customer_document", phone_e164.slice(0, -1))).toEqual([]);
     expect(await found("contract", "quartz")).toEqual([[co, "Quartz Commerce"]]);
     expect(await found("contract", phone_e164)).toEqual([]);
+    const member = await person("merchant", "Quartz Membre");
+    await q(
+      "insert into core.company_members (company_id, account_id, role) values ($1, $2, 'admin')",
+      [co, member.id],
+    );
+    const theirs = await one("select phone_e164 from core.accounts where id = $1", [member.id]);
+    for (const kind of ["customer_document", "contract"])
+      // the member is also in the company every merchant of this file has
+      expect(await found(kind, theirs.phone_e164.slice(4)), kind).toContainEqual([
+        co,
+        "Quartz Commerce",
+      ]);
     expect(await found("customer_document", "Qu%tz")).toEqual([]);
     expect(await found("customer_document", "Quart_")).toEqual([]);
 
