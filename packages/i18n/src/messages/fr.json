@@ -1815,7 +1815,12 @@
         "fileExpired": "Ce fichier doit être envoyé de nouveau. Réessayez.",
         "fileDenied": "Votre compte ne peut pas envoyer ce fichier. Retirez-le.",
         "filesBlocked": "Retirez ou renvoyez les fichiers signalés, puis envoyez votre message.",
-        "maybeSent": "Votre message précédent a peut-être déjà été enregistré. Vérifiez avant de l'envoyer de nouveau."
+        "maybeSent": "Votre message précédent a peut-être déjà été enregistré. Vérifiez avant de l'envoyer de nouveau.",
+        "foundOnRequired": "Indiquez la date de la constatation.",
+        "foundOnInvalid": "Cette date ou cette heure n'est pas valide.",
+        "foundInFuture": "La date ou l'heure indiquée est dans le futur.",
+        "foundBeforePickup": "Cette date est antérieure à la prise en charge du colis par GOFAST.",
+        "reportedLate": "Le délai de {hours} h est dépassé."
       },
       "categoryPlaceholder": "Choisissez un sujet",
       "number": "Numéro de suivi de la commande",
@@ -1826,7 +1831,12 @@
       "retry": "Réessayer",
       "retryName": "Réessayer {name}",
       "sendingFiles": "Envoi des fichiers…",
-      "viewClaims": "Voir mes réclamations"
+      "viewClaims": "Voir mes réclamations",
+      "foundOn": "Date de la constatation",
+      "foundOnHint": "Le jour où vous avez vu le dommage ou constaté que le colis manquait.",
+      "foundTime": "Heure (si vous la connaissez)",
+      "contact": "Contacter GOFAST",
+      "reportedLate": "Le délai de {hours} h pour signaler une perte ou un dommage est dépassé. Il court à partir de la livraison ou de la constatation. Votre réclamation n'a pas été envoyée."
     },
     "rules": {
       "title": "À savoir",
@@ -1882,7 +1892,8 @@
       "save": "Enregistrer",
       "close": "Fermer",
       "sizeKb": "{value} Ko",
-      "sizeMb": "{value} Mo"
+      "sizeMb": "{value} Mo",
+      "foundOn": "Constaté le"
     }
   },
   "addressBook": {
@@ -4913,7 +4924,12 @@
         "hint": "Le client voit ce message.",
         "cancel": "Annuler",
         "submit": "Ouvrir le ticket",
-        "orderRequired": "Saisissez le numéro de commande."
+        "orderRequired": "Saisissez le numéro de commande.",
+        "foundOnHint": "Le jour où le client a vu le dommage ou constaté que le colis manquait.",
+        "lateReason": "Motif de la prise en charge hors délai",
+        "lateReasonHint": "Visible par l'équipe seulement.",
+        "lateReasonRequired": "Saisissez le motif.",
+        "foundTime": "Heure (si connue)"
       },
       "back": "Réclamations",
       "notFoundTitle": "Réclamation introuvable",
@@ -4988,9 +5004,12 @@
         "notDeclared": "Non déclarée",
         "reported": "Signalé",
         "within": "Sous {hours} h, recevable",
-        "after": "Plus de {hours} h après la livraison",
-        "afterHint": "Le délai de {hours} h peut aussi courir à partir de la constatation (R801).",
-        "notDelivered": "Colis non livré"
+        "after": "Après le délai de {hours} h",
+        "noDate": "Aucune date pour compter le délai",
+        "foundOn": "Constaté le",
+        "deliveredOn": "Livrée le",
+        "foundNotGiven": "Non indiquée",
+        "lateReason": "Motif hors délai"
       },
       "proof": {
         "button": "Voir la preuve de remise",
@@ -5068,7 +5087,12 @@
         "required": "Un champ obligatoire manque.",
         "invalid": "La demande est refusée. Vérifiez les champs.",
         "stale": "L'état a changé entre-temps. Actualisez la page.",
-        "attachmentNotFound": "Un fichier joint n'est plus disponible. Vérifiez d'abord dans les échanges si votre message y est déjà. Sinon, réessayez chaque fichier, puis envoyez."
+        "attachmentNotFound": "Un fichier joint n'est plus disponible. Vérifiez d'abord dans les échanges si votre message y est déjà. Sinon, réessayez chaque fichier, puis envoyez.",
+        "foundOnRequired": "Indiquez la date de la constatation.",
+        "foundOnInvalid": "Cette date ou cette heure n'est pas valide.",
+        "foundInFuture": "La date ou l'heure indiquée est dans le futur.",
+        "foundBeforePickup": "Cette date est antérieure à la prise en charge du colis par GOFAST.",
+        "reportedLate": "Le délai de {hours} h est dépassé. Pour ouvrir quand même ce ticket, saisissez le motif."
       },
       "files": {
         "attach": "Joindre",

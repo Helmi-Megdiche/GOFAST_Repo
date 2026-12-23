@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { CLAIM_MESSAGE_MAX_CHARS } from "@fastgo/domain";
+import { CLAIM_MESSAGE_MAX_CHARS, tunisTimeToUtc } from "@fastgo/domain";
 import { Alert, Button, Card, Field, Icon, KeyValue, Ltr, Textarea } from "@fastgo/ui";
 import { DateTime } from "@/components/money";
 import { Link } from "@/i18n/navigation";
@@ -157,6 +157,16 @@ function Found({
         <div className="flex min-w-0 flex-col gap-4">
           <Card className="flex flex-col gap-3">
             <LinkedOrder order={claim.order} />
+            {claim.foundOn ? (
+              <KeyValue
+                items={[
+                  {
+                    term: t("foundOn"),
+                    value: <FoundAt date={claim.foundOn} time={claim.foundTime} />,
+                  },
+                ]}
+              />
+            ) : null}
             {claim.invoiceNumber && !merchant ? (
               <KeyValue
                 items={[
@@ -185,6 +195,16 @@ function Found({
         </div>
       </div>
     </div>
+  );
+}
+
+/** R801: the stated finding, a Tunis day with its hour when it was given. */
+function FoundAt({ date, time }: { date: string; time: string | null }) {
+  const noon = Date.parse(`${date}T12:00:00Z`);
+  return time ? (
+    <DateTime value={tunisTimeToUtc(noon, 0, time)} />
+  ) : (
+    <DateTime value={noon} style="date" />
   );
 }
 

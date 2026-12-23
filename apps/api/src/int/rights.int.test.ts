@@ -225,7 +225,32 @@ const EXPECTED: Record<string, Expect> = {
   "core.outbox": { app: ["INSERT"], ro: "none", rls: true },
   // GH-24 B1 (RV-21, 0031): the app reads claims and their messages and writes neither; create, reply and reopen are definers owned by
   // fastgo_claim_writer.
-  "core.tickets": { app: ["SELECT"], ro: "none", rls: true },
+  // R801 (0128): no table-level SELECT, so `late_reason` (why staff took a late claim) stays hidden from the app.
+  "core.tickets": {
+    app: [],
+    appCols: {
+      SELECT: [
+        "archived_at",
+        "assignee_id",
+        "category",
+        "closed_at",
+        "created_at",
+        "first_closed_at",
+        "found_on",
+        "found_time",
+        "id",
+        "opened_by",
+        "order_id",
+        "priority",
+        "ref",
+        "status",
+        "updated_at",
+        "waiting_since",
+      ],
+    },
+    ro: "none",
+    rls: true,
+  },
   "core.ticket_messages": { app: ["SELECT"], ro: "none", rls: true },
   // GH-27 (RV-21, 0032): the contact form's tables. The app neither writes nor reads them (core.create_contact_request writes them; the
   // staff list comes with #44, and no file is read before the virus scan, #215). Nothing for the readonly login (names, phones, e-mails).
@@ -1166,7 +1191,10 @@ const ORDER_WRITER: Record<string, Rights> = {
         "closed_at",
         "created_at",
         "first_closed_at",
+        "found_on", // 0128 (R801), as found_time and late_reason
+        "found_time",
         "id",
+        "late_reason",
         "opened_by",
         "order_id",
         "priority",
@@ -1175,7 +1203,16 @@ const ORDER_WRITER: Record<string, Rights> = {
         "updated_at",
         "waiting_since",
       ],
-      INSERT: ["category", "created_at", "opened_by", "order_id", "updated_at"],
+      INSERT: [
+        "category",
+        "created_at",
+        "found_on",
+        "found_time",
+        "late_reason",
+        "opened_by",
+        "order_id",
+        "updated_at",
+      ],
       UPDATE: [
         "assignee_id",
         "category",
@@ -1529,7 +1566,17 @@ const CLAIM_WRITER: Record<string, Rights> = {
         "waiting_since", // 0088: a reply or a reopen starts the wait again
       ],
       // GH-27: id and ref too, so create_contact_request makes them and never reads a contact ticket back.
-      INSERT: ["category", "created_at", "id", "opened_by", "order_id", "ref", "updated_at"],
+      INSERT: [
+        "category",
+        "created_at",
+        "found_on", // 0128 (R801)
+        "found_time",
+        "id",
+        "opened_by",
+        "order_id",
+        "ref",
+        "updated_at",
+      ],
       UPDATE: ["closed_at", "status", "updated_at", "waiting_since"],
     },
   },

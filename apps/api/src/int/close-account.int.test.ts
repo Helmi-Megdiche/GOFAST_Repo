@@ -400,7 +400,13 @@ describe("GH-23 S6 RV-18: after a close built through the real flows, no text or
         await rows("select tracking_number from core.orders where id = $1", [who.order])
       )[0]!.tracking_number as string;
       const claim = await call("POST", "/v1/tickets", {
-        body: { order_code: code, category: "damage", message: `Colis abîmé. ${NAME}` },
+        body: {
+          order_code: code,
+          category: "damage",
+          // R801: found today (Tunis), by the real clock this flow runs on.
+          found_on: new Date(Date.now() + 3_600_000).toISOString().slice(0, 10),
+          message: `Colis abîmé. ${NAME}`,
+        },
         cookie: who.cookie,
         key: randomUUID(),
       });

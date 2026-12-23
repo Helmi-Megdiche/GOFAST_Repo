@@ -49,13 +49,13 @@ const HOUR = 3_600_000;
 export const NOW = new Date("2026-12-22T11:00:00Z");
 const iso = (offsetMs: number) => new Date(NOW.getTime() + offsetMs).toISOString();
 
-const error = (status: number, code: string, reason?: string): Reply => ({
+const error = (status: number, code: string, reason?: string, name = "x"): Reply => ({
   status,
   body: {
     error: {
       code,
       message: "SERVER TEXT, never shown",
-      fields: reason ? [{ name: "x", reason }] : [],
+      fields: reason ? [{ name, reason }] : [],
       trace_id: "tr-e2e",
     },
   },
@@ -80,6 +80,8 @@ const message = (
 type Stored = Ticket & { notes: Note[] };
 
 function ticket(ref: string, over: Partial<Stored> = {}): Stored {
+  // R801: a damage or a loss states when it was found and has a date to report by.
+  const dated = (over.category ?? "damage") === "damage" || over.category === "loss";
   return {
     ref,
     category: "damage",
@@ -90,6 +92,10 @@ function ticket(ref: string, over: Partial<Stored> = {}): Stored {
     created_at: iso(-20 * HOUR),
     updated_at: iso(-HOUR),
     reopenable_until: null,
+    found_on: dated ? "2026-12-21" : null,
+    found_time: dated ? "14:20" : null,
+    report_due_at: dated ? iso(26 * HOUR) : null,
+    late_reason: null,
     can_act: true,
     customer: { name: "Amel B.", phone: "+21622123456", locale: "fr" },
     order: {
@@ -111,6 +117,10 @@ function seed(): Stored[] {
   return [
     ticket("T-2044", {
       category: "loss",
+      // Older than the question: no date stated, nothing delivered.
+      found_on: null,
+      found_time: null,
+      report_due_at: null,
       priority: "critical",
       answer_due_at: iso(25 * 60_000),
       customer: { name: "Boutique Nour", phone: "+21623123456", locale: "ar" },
@@ -447,10 +457,18 @@ export function claimsApi(
     if (path === "/v1/tickets/assignees") return { status: 200, body: STAFF };
     if (path === "/v1/tickets" && method === "POST")
       return keyed(call, () => {
-        const body = call.body as { order_code: string; category: string; message: string };
+        const body = call.body as components["schemas"]["TicketInput"];
         if (body.order_code !== "FG-Q2PV-6XKB") return error(422, "RULE_REFUSED", "orderNotFound");
+        // Found before the 20th: after R801's delay, taken only with a reason.
+        const late = body.found_on !== undefined && body.found_on < "2026-12-20";
+        if (late && !body.late_reason)
+          return error(422, "RULE_REFUSED", "reportedLate", "found_on");
         const created = ticket("T-2050", {
           category: body.category,
+          ...(body.found_on
+            ? { found_on: body.found_on, found_time: body.found_time ?? null }
+            : {}),
+          ...(late ? { report_due_at: iso(-48 * HOUR), late_reason: body.late_reason! } : {}),
           messages: [message("staff", "Nadia B.", body.message)],
         });
         state.tickets.push(created);

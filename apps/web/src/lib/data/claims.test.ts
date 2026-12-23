@@ -47,6 +47,7 @@ beforeEach(() => {
 const input = (extra: Partial<NewClaim> = {}): NewClaim => ({
   orderCode: "FG-5A1D-0008",
   category: "damage",
+  finding: { foundOn: "2026-11-07", foundTime: null },
   invoiceNumber: null,
   message: "Le colis est abîmé.",
   attachments: [],
@@ -339,5 +340,67 @@ describe("C07 context", () => {
     expect(
       await getClaimContext(customer, { commande: null, facture: "FAC-2026-0000005" }),
     ).toEqual({ status: "notFound" });
+  });
+});
+
+// FG-5A1D-0008: created 2026-11-02, handed over the same day (fixtures/orders.ts).
+describe("T48 R801: the delay to report a damage or a loss, in the mock", () => {
+  const HOUR = 3_600_000;
+  const delivered = async () => {
+    const context = await getClaimContext(customer, { commande: "FG-5A1D-0008", facture: null });
+    if (context.status !== "ready" || !context.selected?.deliveredAt) throw new Error("no date");
+    return Date.parse(context.selected.deliveredAt);
+  };
+  /** The finding stated at the delivery's own minute, so the delivery is the later of the two. */
+  const atDelivery = (at: number) => {
+    const local = new Date(at + HOUR).toISOString();
+    return { foundOn: local.slice(0, 10), foundTime: local.slice(11, 16) };
+  };
+
+  it("takes a claim 47 h after the delivery and refuses it 49 h after, writing nothing", async () => {
+    const at = await delivered();
+    setClock(() => at + 47 * HOUR);
+    expect((await createClaim(customer, input({ finding: atDelivery(at) }), "k47")).status).toBe(
+      "created",
+    );
+    const before = Object.keys(readTable(TICKETS)).length;
+    setClock(() => at + 49 * HOUR);
+    expect(await createClaim(customer, input({ finding: atDelivery(at) }), "k49")).toEqual({
+      status: "refused",
+      error: "reportedLate",
+    });
+    expect(Object.keys(readTable(TICKETS)).length).toBe(before);
+  });
+
+  it("counts from a later finding, stores it and gives it back", async () => {
+    const result = await createClaim(
+      customer,
+      input({ finding: { foundOn: "2026-11-06", foundTime: "14:20" } }),
+      "k",
+    );
+    if (result.status !== "created") throw new Error("refused");
+    const read = await getClaim(customer, result.ref);
+    if (read.status !== "found") throw new Error("not found");
+    expect(read.claim).toMatchObject({ foundOn: "2026-11-06", foundTime: "14:20" });
+  });
+
+  it.each([
+    [undefined, "foundOnRequired"],
+    [{ foundOn: "2026-02-30", foundTime: null }, "foundOnInvalid"],
+    [{ foundOn: "2026-11-08", foundTime: null }, "foundInFuture"],
+    [{ foundOn: "2026-10-01", foundTime: null }, "foundBeforePickup"],
+  ])("refuses the finding %o", async (finding, error) => {
+    expect(await createClaim(customer, input({ finding }), "k")).toEqual({
+      status: "refused",
+      error,
+    });
+  });
+
+  it("asks nothing for another subject and keeps no date", async () => {
+    const result = await createClaim(customer, input({ category: "delay" }), "k");
+    if (result.status !== "created") throw new Error("refused");
+    const read = await getClaim(customer, result.ref);
+    if (read.status !== "found") throw new Error("not found");
+    expect(read.claim).toMatchObject({ foundOn: null, foundTime: null });
   });
 });

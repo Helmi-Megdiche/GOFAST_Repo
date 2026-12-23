@@ -9,6 +9,7 @@ import {
 } from "@fastgo/domain";
 import { ApiError, type FieldError } from "../http/errors.ts";
 import type { Actor } from "../http/session.ts";
+import { findingFields, type Report, reportOf } from "./finding.ts";
 
 export type TicketInput = components["schemas"]["TicketInput"];
 export type TicketMessageInput = components["schemas"]["TicketMessageInput"];
@@ -27,6 +28,9 @@ export type ClaimRow = {
   firstClosedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
+  /** R801: the stated finding, YYYY-MM-DD and HH:MM in Tunis. */
+  foundOn: string | null;
+  foundTime: string | null;
 };
 export type ClaimMessageRow = {
   id: string;
@@ -47,6 +51,8 @@ export interface ClaimsPort {
     actor: Actor,
     v: { orderCode: string; category: string; body: string; files: string[] },
     at: Date,
+    /** A damage or a loss: what it states, judged on the order's dates in the transaction of the insert (R801). */
+    report?: Report,
   ): Promise<{ outcome: "created"; ref: string } | { outcome: "orderNotFound" }>;
   /** Newest change first. */
   list(actor: Actor): Promise<ClaimRow[]>;
@@ -93,7 +99,7 @@ const check = (fields: FieldError[]): void => {
 /**
  * GH-24 (ESP-06, R801-R804): the client's claims. The guard has checked the role (individual, merchant), the path and the body shape; this
  * class refuses what the contract cannot say (B4: blank, NUL, the category list), answers early for a closed account (RV-19, RV-20), and
- * derives the state with the domain rule (S1). R801 is not checked: the discovery date is the client's word.
+ * derives the state with the domain rule (S1), and applies R801 to a damage or a loss (finding.ts).
  */
 export class ClaimsService {
   private readonly now: () => Date;
@@ -147,6 +153,9 @@ export class ClaimsService {
     check([
       ...(isClaimCategory(body.category) ? [] : [{ name: "category", reason: "categoryInvalid" }]),
       ...messageFields(body.message),
+      ...(isClaimCategory(body.category) ? findingFields(body) : []),
+      // Only staff take a late claim.
+      ...(body.late_reason === undefined ? [] : [{ name: "late_reason", reason: "staffOnly" }]),
     ]);
     await this.writable(actor);
     const at = this.now();
@@ -163,6 +172,7 @@ export class ClaimsService {
         files: body.attachment_ids ?? [],
       },
       at,
+      reportOf(body, null, at),
     );
     if (r.outcome === "orderNotFound")
       throw new ApiError("RULE_REFUSED", [{ name: "order_code", reason: "orderNotFound" }]);
@@ -188,6 +198,8 @@ export class ClaimsService {
         : null;
     return {
       ...this.summary(found.row, at),
+      found_on: found.row.foundOn,
+      found_time: found.row.foundTime,
       messages: found.messages.map((m) => this.messageOut(m)),
       reopenable_until: until === null ? null : new Date(until).toISOString(),
     };
