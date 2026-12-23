@@ -1051,6 +1051,42 @@ test(`${RA17} a failed page downloads nothing and says so`, async ({ page }) => 
   expect(downloads).toBe(0);
 });
 
+test(`${RA17} an export stopped at the cap downloads what it read and says it is cut`, async ({
+  page,
+}) => {
+  await openRa17(page);
+  await expect(invoiceRows(page)).toHaveCount(4);
+  // Every page names a next one: the export stops at its cap of 50 pages.
+  await page.route("**/v1/invoices?*limit=100*", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ items: [RA17_INVOICES[0]], next_cursor: "again" }),
+    }),
+  );
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Exporter" }).click();
+  const csv = await readFile(await (await download).path(), "utf8");
+  expect(csv.split("\r\n")).toHaveLength(1 + 50);
+  await expect(page.getByText("Export limité aux 5000 premières factures.")).toBeVisible();
+});
+
+test(`${RA17} a 401 during the export sends the person to sign-in, with no file`, async ({
+  page,
+}) => {
+  const { fake } = await openRa17(page);
+  await expect(invoiceRows(page)).toHaveCount(4);
+  let downloads = 0;
+  page.on("download", () => downloads++);
+  await page.route("**/v1/invoices?*limit=100*", (route) => {
+    fake.me = null; // the session ended: GET /v1/me says 401 from now on
+    return route.fulfill({ status: 401, contentType: "application/json", body: "{}" });
+  });
+  await page.getByRole("button", { name: "Exporter" }).click();
+  await expect(page).toHaveURL(/\/fr\/connexion/);
+  expect(downloads).toBe(0);
+});
+
 test(`${RA17} the export follows the views: off on Brouillons, Avoirs and an empty list`, async ({
   page,
 }) => {

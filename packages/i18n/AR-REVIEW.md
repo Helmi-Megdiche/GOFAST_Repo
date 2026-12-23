@@ -2090,7 +2090,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.invoices.export.error` | فشل التصدير. لم يُنشأ أي ملف. | L'export a échoué. Aucun fichier n'a été créé. | [ ] |
 | `backoffice.invoices.export.truncated` | اقتصر التصدير على أول <n>{max}</n> فاتورة. | Export limité aux <n>{max}</n> premières factures. | [ ] |
 | `backoffice.invoices.fatoora.accepted` | مقبولة | Acceptée | [ ] |
-| `backoffice.invoices.fatoora.notSent` | غير معنية | Non concernée | [ ] |
+| `backoffice.invoices.fatoora.notSent` | غير مرسلة | Non concernée | [ ] |
 | `backoffice.invoices.fatoora.queued` | بالانتظار | En attente | [ ] |
 | `backoffice.invoices.fatoora.rejected` | مرفوضة | Refusée | [ ] |
 | `backoffice.invoices.filtersLabel` | تصفية الفواتير | Filtrer les factures | [ ] |

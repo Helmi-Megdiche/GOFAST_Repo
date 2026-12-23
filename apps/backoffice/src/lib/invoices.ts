@@ -288,9 +288,9 @@ export const receiptHref = (invoiceId: string, lang: Locale): string =>
 
 // ---- Who sees what ----------------------------------------------------------------------------------------------------------------
 
-/** DR25: Dir V, Ops V, SC V, Cpt G, Adm V. */
 /** RA17: the totals above the list are company figures (DR02), narrower than the list itself (DR25). */
 export const canSeeInvoiceTotals = (role: BackofficeRole): boolean => rightOf(role, "DR02") !== "–";
+/** DR25: Dir V, Ops V, SC V, Cpt G, Adm V. */
 export const canSeeInvoices = (role: BackofficeRole): boolean => rightOf(role, "DR25") !== "–";
 /** DR25 G: the accountant exports the list (the V roles read it only). */
 export const canExportInvoices = (role: BackofficeRole): boolean => rightOf(role, "DR25") === "G";

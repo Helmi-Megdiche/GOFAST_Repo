@@ -1312,7 +1312,7 @@ const DEFS: Record<string, Def> = {
       url: `/v1/invoices/${actor.role === "merchant" ? shared.merchantInvoice : shared.individualInvoice}`,
     }),
   },
-  // RA17 (DR25): the totals above the list.
+  // RA17 (DR02): the totals above the list.
   getInvoiceTotals: {
     success: 200,
     prepare: async () => ({ method: "GET", url: "/v1/invoice-totals" }),

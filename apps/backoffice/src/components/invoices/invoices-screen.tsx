@@ -338,8 +338,8 @@ function InvoiceLineRow({ row }: { row: InvoiceRow }) {
           NONE
         ) : (
           // Each name in its own direction, so the ellipsis falls at its end; its box is only as wide as the name, so names line up with
-          // their header in Arabic too.
-          <div className="min-w-28">
+          // their header in Arabic too, and with the other values on a phone (the stacked table, below 600 px).
+          <div className="@min-[600px]:min-w-28">
             <bdi
               dir="auto"
               className="line-clamp-2 w-fit max-w-52 break-words"

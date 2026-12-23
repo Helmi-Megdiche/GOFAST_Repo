@@ -482,12 +482,16 @@ describe("RA17: the totals", () => {
     const paid = await invoice(c, "2027-05-12T09:00:00Z", { base: 30000 });
     // 23:30 on 30 April in Tunis: in April.
     const d = await invoice(onTime, "2027-04-30T22:30:00Z", { base: 40000 });
+    // 00:30 on 1 June in Tunis: in June, not in the figures of May.
+    const june = await invoice(c, "2027-05-31T23:30:00Z", { base: 50000 });
     const e = await invoice(late, "2027-03-05T09:00:00Z", { base: 7000 });
     await monthly(b, "2027-05-12");
     await monthly(d, "2027-05-20");
     await monthly(e, "2027-04-04");
     await balance(b, "partial", 5000);
     await balance(paid, "paid", 0);
+    await balance(june, "paid", 0);
+    await ttn(june, "accepted");
     await ttn(a, "rejected");
     await ttn(b, "queued");
     await ttn(paid, "accepted");

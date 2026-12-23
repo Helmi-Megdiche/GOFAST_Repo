@@ -3792,7 +3792,7 @@
         }
       },
       "fatoora": {
-        "notSent": "غير معنية",
+        "notSent": "غير مرسلة",
         "queued": "بالانتظار",
         "accepted": "مقبولة",
         "rejected": "مرفوضة"

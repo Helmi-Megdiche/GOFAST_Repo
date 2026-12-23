@@ -1,7 +1,8 @@
--- RA17 (FIN-02, FIN-03, FIN-07, DR25, screen A19): "late invoice" and the receivables, each written once.
+-- RA17 (FIN-02, FIN-03, FIN-07, DR25, screen A19): one function for "late invoice" and one for the receivables.
 --
 -- * `gestion.invoice_late` (R211): something is still due and today (Africa/Tunis) is after `due_on`. The list filter, the row, the totals, the
---   indicators and `core.customer_overdue` all ask it.
+--   indicators and `core.customer_overdue` all ask it. `core.credit_balance` (0078) and `gestion.create_cod_payout` (0075) still hold their own
+--   copy of the same test: they decide on orders and payouts, and are left as they are here.
 -- * `gestion.invoice_receivables`: the figures of the totals and of `gestion.indicators`. SECURITY INVOKER: each caller counts what its RLS shows.
 -- * `gestion.indicators` (0102) and `core.customer_overdue` (0095) are replaced to use them; the rest of their bodies is unchanged, and so are
 --   their owners and grants.
