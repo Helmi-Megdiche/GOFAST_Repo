@@ -46,6 +46,7 @@ const ACTIONS = [
   "customer.suspended",
   "customer.updated",
   "customerLookup",
+  "deliveryValidated",
   "driver.account.created",
   "driver.device.enrolled",
   "driver.device.removed",

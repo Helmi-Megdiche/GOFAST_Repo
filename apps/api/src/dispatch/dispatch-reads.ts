@@ -1,4 +1,5 @@
 import type { components } from "@fastgo/contract";
+import { agentValidationOf } from "./agent-validation.ts";
 import { exceedsWeightTolerance, isStorableTimestamp, normalizeTrackingCode } from "@fastgo/domain";
 import { sql } from "drizzle-orm";
 import type { Db, Tx } from "../db/index.ts";
@@ -381,7 +382,13 @@ export class DispatchReads {
       ),
       tabs: await rowsOf(tx, sql`select * from core.parcel_tab_counts()`),
     }));
-    const counts = { undelivered: 0, returning: 0, at_depot: 0, lost_damaged: 0 };
+    const counts = {
+      undelivered: 0,
+      returning: 0,
+      at_depot: 0,
+      lost_damaged: 0,
+      agent_validation: 0,
+    };
     for (const r of tabs) counts[r.tab as ParcelTab] = Number(r.n);
     return {
       ...pageOf(rows, limit, parcelItem, (last) =>
@@ -466,6 +473,8 @@ export class DispatchReads {
       return_fee_millimes: Number(p.return_fee_millimes),
       loss_declaration: declaration ? declarationOf(declaration) : null,
       delivery_mission: (p.delivery_mission as Schemas["ParcelDeliveryMission"] | null) ?? null,
+      agent_validation:
+        p.agent_validation == null ? null : agentValidationOf(p.agent_validation as Row),
       moves: (p.moves as Row[]).map((m) => ({
         from: (m.from as Schemas["ParcelMoveEvent"]["from"]) ?? null,
         to: m.to as Schemas["ParcelMoveEvent"]["to"],

@@ -2,6 +2,8 @@ import type { components, paths } from "@fastgo/contract";
 import { now } from "../../clock";
 import { serverClock } from "../../server-clock";
 import type {
+  AgentAskResult,
+  AgentRefusal,
   DriverAuthPort,
   DutyPort,
   Mission,
@@ -51,6 +53,11 @@ const toStop = (stop: ContractStop): MissionStop => ({
         },
 });
 
+const toAgentValidation = (v: components["schemas"]["AgentValidation"]) => ({
+  requestedAt: v.requested_at,
+  validatedAt: v.validated_at,
+});
+
 /** Contract `Mission` to the screens' `Mission`. The order id, `arrived_at` and `finished_at` are not shown by any screen yet. */
 export function toMission(m: ContractMission): Mission {
   return {
@@ -77,6 +84,7 @@ export function toMission(m: ContractMission): Mission {
               maxAttempts: i.offline_check.max_attempts,
               validUntil: i.offline_check.valid_until,
             },
+      agentValidation: i.agent_validation ? toAgentValidation(i.agent_validation) : null,
     })),
     cashMillimes: m.cash_to_collect_millimes,
     proofLevel: m.proof_level,
@@ -439,6 +447,33 @@ export function createApiMissions(
       } catch (caught) {
         // Only a request that got no answer is "no network" (R402): a 401 or a 5xx above stays `unavailable`.
         if (caught instanceof NetworkError) return lost("offline");
+        throw caught;
+      }
+    },
+
+    async requestAgentValidation(_missionId, parcelId): Promise<AgentAskResult> {
+      const no = (reason: AgentRefusal) => ({ ok: false, reason, serverNow: serverNow() }) as const;
+      try {
+        const { data, response, error } = await client.POST(
+          "/v1/parcels/{id}/validation-requests",
+          { params: { path: { id: parcelId } } },
+        );
+        switch (response.status) {
+          case 200:
+            return data && typeof data.requested_at === "string"
+              ? { ok: true, validation: toAgentValidation(data), serverNow: serverNow() }
+              : no("unavailable");
+          case 401:
+            return no("sessionEnded");
+          case 404:
+            return no("notFound");
+          case 409:
+            return no(fieldOf(error)?.reason === "illegalMove" ? "illegalMove" : "unavailable");
+          default:
+            return no("unavailable");
+        }
+      } catch (caught) {
+        if (caught instanceof NetworkError) return no("offline");
         throw caught;
       }
     },

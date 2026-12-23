@@ -49,6 +49,7 @@ export function createDevOfferTool(
             parcelId: `par-${crypto.randomUUID()}`,
             barcode: `${trackingCode}-1`,
             offlineCheck: null,
+            agentValidation: null,
           },
         ],
         cashMillimes: 48_500,

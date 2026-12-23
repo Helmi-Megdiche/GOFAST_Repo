@@ -662,6 +662,7 @@ describe("BO-08 BO-09 DR09 the tabs and the search (GET /v1/parcels)", () => {
       returning: 1,
       at_depot: 2,
       lost_damaged: 2,
+      agent_validation: 0,
     });
     const mine = new Set([first, second, third].map((x) => x.parcels[0]));
     for (const limit of [1, 2, 100]) {

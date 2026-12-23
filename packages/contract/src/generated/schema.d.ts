@@ -1963,7 +1963,7 @@ export interface paths {
         };
         /**
          * List parcels by state (queue of undelivered parcels)
-         * @description Addition to the cahier (plan of #230, 26c-5, BO-08, BO-09; the table has no collection route for parcels). Staff roles of DR09 (Ops, Agt, Log, SC, Adm; every other role gets 403). Exactly one of `status`, `queue` and `q` is sent (400 otherwise, field `queue`, reason `exactlyOne`). `queue` is one tab of the parcels screen (A08), soonest `deadline_at` first (parcels with no deadline after those, newest order first), with the `counts` of every tab. `q` is what a hand scanner reads or a person types: a parcel barcode gives this parcel, a tracking number every parcel of the order, by position; upper or lower case, with or without dashes; anything else gives an empty page. `status` is repeatable, so a screen asks for the states it shows (for example `delivery_failed`). With `status`: Newest failure first (the `at` of `last_failure`; parcels with no failure after those, newest order first), cursor pagination. Failed pickups stay on `GET /v1/orders?status=pickup_failed` and the 26a reschedule. The photo of the last failure is read with `GET /v1/photos/{id}`.
+         * @description Addition to the cahier (plan of #230, 26c-5, BO-08, BO-09; the table has no collection route for parcels). Staff roles of DR09 (Ops, Agt, Log, SC, Adm; every other role gets 403). Exactly one of `status`, `queue` and `q` is sent (400 otherwise, field `queue`, reason `exactlyOne`). `queue` is one tab of the parcels screen (A08), soonest `deadline_at` first (parcels with no deadline after those, newest order first), with the `counts` of every tab. The tab `agent_validation` is sorted by the request instead, oldest first. `q` is what a hand scanner reads or a person types: a parcel barcode gives this parcel, a tracking number every parcel of the order, by position; upper or lower case, with or without dashes; anything else gives an empty page. `status` is repeatable, so a screen asks for the states it shows (for example `delivery_failed`). With `status`: Newest failure first (the `at` of `last_failure`; parcels with no failure after those, newest order first), cursor pagination. Failed pickups stay on `GET /v1/orders?status=pickup_failed` and the 26a reschedule. The photo of the last failure is read with `GET /v1/photos/{id}`.
          */
         get: operations["listParcels"];
         put?: never;
@@ -1988,6 +1988,26 @@ export interface paths {
         get: operations["getParcel"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/parcels/{id}/delivery-validation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Validate the delivery of a parcel after calling the recipient
+         * @description LIV-07, R401, T15. Addition to the cahier. A staff member who called the recipient validates the driver's request, on the parcel page. Roles as DR05 (R209, "un agent"). `request_id` is the request the person saw (`ParcelDetail.agent_validation`). The validation moves no parcel: the driver stays the one who hands over, with `signatureAndPhoto` on `POST /v1/parcels/{id}/proofs`. It is written to the audit log, and the driver's app is told to read again (`driver.mission` on `/v1/live`). Replay by state: a request already validated answers 200 with the first person and time, also after it was used, and nothing is written. Refusals, with nothing written: 404 (unknown parcel, or no request with this id on this parcel), 409 STATE_CONFLICT `requestOver` (the mission is not `arrived` any more, the parcel is not `in_transit`, or the request is not of the live delivery mission).
+         */
+        post: operations["validateDelivery"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2086,11 +2106,11 @@ export interface paths {
         /**
          * Send the delivery proof of a parcel
          * @description Cahier, `POST /v1/parcels/{id}/proofs` (Driver own, Event); LIV-06, LIV-07, R401, R402, R403, R404. The driver of the delivery mission that holds the parcel, the mission `arrived`, sends the recipient's code, checked online or offline, or a photo proof (below). The parcel is `in_transit`: it went there when the driver accepted the delivery mission (see `Mission`, "The delivery leg"). Every parcel has a code, but the code reaches the recipient only through the recipient link (SUI-02, not built yet), so the photo kinds are how a delivery can end meanwhile.
-         *     The proof kinds, by the parcel's `proof_level` (regles.md section 4, the strongest proof wins; a stronger kind is accepted for a lower level). `code`: every level. `photo` (one photo, the `position` required: 400 `required` on `position` without it): `codeOrPhotoWithPosition` only. `signatureAndPhoto` (a signature image and a photo, the `position` optional): `codeOrPhotoWithPosition` and `codeOrSignatureAndPhoto`. At `codeOrAgentPhoneWithSignatureAndPhoto` (cash on delivery) a proof without the code needs an agent on the phone, which is not in this version (follow-up): a photo or signatureAndPhoto there answers 422 RULE_REFUSED `proofKindNotAllowed` on the field `proof.kind` (step 4b), and so does a kind the level does not take. A gated parcel (step 6) is the exception: it answers 422 `agentRequired` for every kind the level allows (a kind the level does not allow answers `proofKindNotAllowed` first, step 4b). The images are photos of `POST /v1/missions/{id}/photos` of the parcel's delivery mission, unused: each is marked used. A photo proof is stored as one proof per image (`photo` or `signature`, `code_verified` false, with `position` and `occurred_at`); when it is verified the parcel is `handed_over` exactly as with a right code. It follows the offline time and state rules below (the phone may queue it, R407): no code is compared and nothing counts for R401, but the R401 gate applies to every kind the level allows (a gated parcel answers 422 `agentRequired` for a photo too). A photo proof on a mission that never arrived answers 409 `illegalMove`. The 400s for the photos (`proof.photo_id` or `proof.signature_photo_id`, reason `unknownPhoto` for an unknown one, one of another mission or another driver, `photoUsed` for a used one or the same id twice in the body) are answered by the database, as on `POST /v1/missions/{id}/events`: step 4a below. A photo is marked used when a proof row is stored (`verified` or `rejected`), not on a 400 or a 422. A photo proof carries no `checked_offline`: it always follows the offline time and state rules (steps 5 and 6), it has no upper time cap from the offline validity setting (provisional, team choice): `occurred_at` is not before the acceptance or the arrival, not after the reception plus the skew, and never before the driver's previous event, and `client_sent_at` is within the skew (`clockUntrusted`); a late queued proof is still caught by `missionEnded` or `stateChanged`. The R401 count is not touched.
-         *     The order of the answers, the first that applies. 1. 400 VALIDATION_FAILED on the body (shape; `occurred_at` ahead of the reception plus the skew setting, or before the acceptance). 2. 404: the parcel is found in any state, with the proof, and is the driver's when one of his delivery missions holds it (L1 has no removal or reassignment of a delivery-leg driver, so the mission keeps its driver); any other parcel, or an unknown one, 404. 3. Replay, before any state check: the same `event_id` with the same parcel and `occurred_at` answers again the first verdict and changes nothing, 200 `verified` or `rejected`, or the same 422 an online wrong code got first (it is recorded under its `event_id`, so a resend after a lost answer does not count the failure twice). 4. The same `event_id` with another parcel or `occurred_at`: 409 STATE_CONFLICT, field `event_id`, reason `eventReused`. Event ids are scoped per driver. 4a. For a photo kind only, 400 VALIDATION_FAILED on `proof.photo_id` or `proof.signature_photo_id` (`unknownPhoto`, `photoUsed`), after the replay and `eventReused` and before the state step. 4b. 422 RULE_REFUSED `proofKindNotAllowed` on `proof.kind`: the kind that the parcel's `proof_level` does not take (also before the state step, after 4a). 5. A state that no longer allows the proof (the order cancelled, the mission `finished` or not `arrived`, the parcel not `in_transit`; a cancel is refused once a parcel is taken, regles.md lines 45, 47 and R212 line 86, so this is a safeguard): an online proof answers 409 `illegalMove`. An offline proof is compared by time: its `occurred_at` is compared with the moment the state ended (the cancel time, the finish time of the mission, the moment the parcel left `in_transit`). A proof captured after it answers 200 `rejected` with the reason `missionEnded`, so the phone's queue drains, stored with `code_verified` false. A `missionEnded` rejection makes no compare, does not count for R401 and does not trigger the `agentRequired` gate of step 6. A proof captured before that moment, but received after the parcel left `in_transit` (it went `delivery_failed`, `lost` or `handed_over` by an agent) or the mission finished, is compared (the time checks, then the code) and stored with `code_verified` set to the result, but it changes no state, whatever the code: the parcel does not move to `handed_over`. The answer is 200 `rejected` with the reason `stateChanged`, an agent alert goes out (R407), and it does not count for R401 and does not trigger the gate of step 6. 6. The R401 gate: a parcel that has a proof rejected with the reason `codeInvalid`, or whose failure count reached the R401 limit, answers 422 RULE_REFUSED `agentRequired` for any further proof, online or offline, before the code is compared (or, for a photo kind, before the time checks); nothing is stored. The field is `proof.code` for a code proof and `proof.kind` for the others. The phone drops the queued item on this answer. The gate and its count are those of the current delivery mission: a new try (R501) has a new code and starts open. The gate closes ONLY on a wrong code (R401, "codes faux répétés"; R402 asks only for a time check). A time rejection (`timeOutOfWindow`, `clockUntrusted`), `missionEnded` and `stateChanged` do not close the gate and do not count for R401: a wrong phone clock must not block the online retry (PROVISIONAL, Helmi's choice). 7. The code is compared (below).
+         *     The proof kinds, by the parcel's `proof_level` (regles.md section 4, the strongest proof wins; a stronger kind is accepted for a lower level). `code`: every level. `photo` (one photo, the `position` required: 400 `required` on `position` without it): `codeOrPhotoWithPosition` only. `signatureAndPhoto` (a signature image and a photo, the `position` optional): `codeOrPhotoWithPosition` and `codeOrSignatureAndPhoto`. At `codeOrAgentPhoneWithSignatureAndPhoto` (cash on delivery) a proof without the code needs an agent on the phone (LIV-07, regles.md section 4): a `photo` there always answers 422 RULE_REFUSED `proofKindNotAllowed` on the field `proof.kind` (step 4b), and so does `signatureAndPhoto`, unless there is a validation of this parcel and this delivery mission that is not used yet (`POST /v1/parcels/{id}/validation-requests`, then `POST /v1/parcels/{id}/delivery-validation`). A kind the level does not take answers `proofKindNotAllowed` too. A gated parcel (step 6) is the exception: it answers 422 `agentRequired` for every kind the level allows (a kind the level does not allow answers `proofKindNotAllowed` first, step 4b). At any level, a gated parcel with such a validation takes `signatureAndPhoto`; every other proof is still refused. Codes are never reopened by a validation. A verified `signatureAndPhoto` of a parcel with such a validation uses it, at every level, in the same transaction, and stores one more proof of kind `agentPhone` (no image) with the agent as `validated_by` and the time of the validation as `captured_at`, next to the `signature` and `photo` proofs. A rejected proof (a time check, for example) and a lone `photo` leave the validation usable. With an agent's validation, `occurred_at` is the time of the hand-over, after the validation. The images are photos of `POST /v1/missions/{id}/photos` of the parcel's delivery mission, unused: each is marked used. A photo proof is stored as one proof per image (`photo` or `signature`, `code_verified` false, with `position` and `occurred_at`); when it is verified the parcel is `handed_over` exactly as with a right code. It follows the offline time and state rules below (the phone may queue it, R407): no code is compared and nothing counts for R401, but the R401 gate applies to every kind the level allows (a gated parcel answers 422 `agentRequired` for a photo too). A photo proof on a mission that never arrived answers 409 `illegalMove`. The 400s for the photos (`proof.photo_id` or `proof.signature_photo_id`, reason `unknownPhoto` for an unknown one, one of another mission or another driver, `photoUsed` for a used one or the same id twice in the body) are answered by the database, as on `POST /v1/missions/{id}/events`: step 4a below. A photo is marked used when a proof row is stored (`verified` or `rejected`), not on a 400 or a 422. A photo proof carries no `checked_offline`: it always follows the offline time and state rules (steps 5 and 6), it has no upper time cap from the offline validity setting (provisional, team choice): `occurred_at` is not before the acceptance or the arrival, not after the reception plus the skew, and never before the driver's previous event, and `client_sent_at` is within the skew (`clockUntrusted`); a late queued proof is still caught by `missionEnded` or `stateChanged`. The R401 count is not touched.
+         *     The order of the answers, the first that applies. 1. 400 VALIDATION_FAILED on the body (shape; `occurred_at` ahead of the reception plus the skew setting, or before the acceptance). 2. 404: the parcel is found in any state, with the proof, and is the driver's when one of his delivery missions holds it (L1 has no removal or reassignment of a delivery-leg driver, so the mission keeps its driver); any other parcel, or an unknown one, 404. 3. Replay, before any state check: the same `event_id` with the same parcel and `occurred_at` answers again the first verdict and changes nothing, 200 `verified` or `rejected`, or the same 422 an online wrong code got first (it is recorded under its `event_id`, so a resend after a lost answer does not count the failure twice). 4. The same `event_id` with another parcel or `occurred_at`: 409 STATE_CONFLICT, field `event_id`, reason `eventReused`. Event ids are scoped per driver. 4a. For a photo kind only, 400 VALIDATION_FAILED on `proof.photo_id` or `proof.signature_photo_id` (`unknownPhoto`, `photoUsed`), after the replay and `eventReused` and before the state step. 4b. 422 RULE_REFUSED `proofKindNotAllowed` on `proof.kind`: the kind that the parcel's `proof_level` does not take (also before the state step, after 4a; an agent's validation, above, makes `signatureAndPhoto` allowed at the agent level; on a parcel no longer `in_transit` a used one does too, so that the state step answers, as at any level). 5. A state that no longer allows the proof (the order cancelled, the mission `finished` or not `arrived`, the parcel not `in_transit`; a cancel is refused once a parcel is taken, regles.md lines 45, 47 and R212 line 86, so this is a safeguard): an online proof answers 409 `illegalMove`. An offline proof is compared by time: its `occurred_at` is compared with the moment the state ended (the cancel time, the finish time of the mission, the moment the parcel left `in_transit`). A proof captured after it answers 200 `rejected` with the reason `missionEnded`, so the phone's queue drains, stored with `code_verified` false. A `missionEnded` rejection makes no compare, does not count for R401 and does not trigger the `agentRequired` gate of step 6. A proof captured before that moment, but received after the parcel left `in_transit` (it went `delivery_failed`, `lost` or `handed_over` by an agent) or the mission finished, is compared (the time checks, then the code) and stored with `code_verified` set to the result, but it changes no state, whatever the code: the parcel does not move to `handed_over`. The answer is 200 `rejected` with the reason `stateChanged`, an agent alert goes out (R407), and it does not count for R401 and does not trigger the gate of step 6. 6. The R401 gate: a parcel that has a proof rejected with the reason `codeInvalid`, or whose failure count reached the R401 limit, answers 422 RULE_REFUSED `agentRequired` for any further proof, online or offline, before the code is compared (or, for a photo kind, before the time checks); nothing is stored (`signatureAndPhoto` with an agent's validation that is not used yet passes the gate). The field is `proof.code` for a code proof and `proof.kind` for the others. The phone drops the queued item on this answer. The gate and its count are those of the current delivery mission: a new try (R501) has a new code and starts open. The gate closes ONLY on a wrong code (R401, "codes faux répétés"; R402 asks only for a time check). A time rejection (`timeOutOfWindow`, `clockUntrusted`), `missionEnded` and `stateChanged` do not close the gate and do not count for R401: a wrong phone clock must not block the online retry (PROVISIONAL, Helmi's choice). 7. The code is compared (below).
          *     The R401 count belongs to the parcel on this delivery mission (a new try, R501, has a new code and starts again at zero) and is kept by the server, changed atomically under a row lock on the parcel (parallel tries, T53). Each proof sent adds its `offline_failed_attempts`, then its own guess, to the count before the compare. A right code that arrives while the count is within the limit is still `verified` (T53), whatever the wrong tries before it. A wrong code online answers 422 RULE_REFUSED on `proof.code` with the reason `codeInvalid` and `details.attempts_left`, stores no proof; when the count reaches the R401 limit the answer is 422 `agentRequired` and the parcel goes to an agent. The R401 limit is a server setting with no value ([À FIXER], GOFAST decides). A right code answers 200, `proof_status` `verified`: the parcel is `handed_over` and the proof is stored with `code_verified` true.
          *     Offline (`checked_offline: true`) the server re-checks everything on reception, including the time: `occurred_at` not before the acceptance or the arrival, not after the reception plus the skew, not after `valid_until` of the `offline_check` nor the code's expiry, and never before the driver's previous event; and `client_sent_at` compared with the reception time (a gap over the skew means the phone's clock is untrusted; `client_sent_at` is required here). The time checks come first: when one fails, the code is NOT compared (the reason would tell whether the code was right, an oracle), and that rejection makes no compare and adds no guess of its own to the count; the phone's reported `offline_failed_attempts` are added to the count for every proof sent, this one included (stated here once). When all checks pass the answer is `verified`. When the offline check passed on the phone but the server check fails, the answer is 200 and not 422: `proof_status` `rejected` with a `reason` (`codeInvalid`, `timeOutOfWindow`, `clockUntrusted` or `missionEnded`), the parcel stays `in_transit`, the proof is stored with `code_verified` false, an agent alert goes out, the phone does not resend the item. A rejected offline proof with the reason `codeInvalid` is a rejected proof for the gate (a time rejection is not): the next proof of the parcel answers 422 `agentRequired` (step 6), so the driver cannot guess the code by sending proofs again. `offline_failed_attempts` at or over the attempts the server has left for the parcel (the R401 limit minus the failures the server counted, read at reception; not the `max_attempts` the phone was given, which moves between reads) is the same rejected path plus a driver alert (R404). After a rejected proof the parcel's `offline_check` is null on the next read.
-         *     A parcel left `rejected` or `agentRequired` is settled by an agent (back-office), who hands it over with his own validation; the parcel is `in_transit`, so it ends by the driver's `deliveryFailed` on the events route and then R501 (regles.md line 48: retry or return from `delivery_failed`; `in_transit` does not go to `returning`, line 47), or by a loss declaration (`POST /v1/parcels/{id}/loss-declarations`, `declareLoss`; Perdu is allowed from `in_transit`, regles.md line 47). The mission finishes when every parcel is settled (a verified proof, a `deliveryFailed` or an agent's decision; `mission_status` in the answer). R407: the back-office alerts if a proof is missing after the end of the mission. R403, for every proof kind that has a `position`, the code included: when the distance from the delivery address to the `position` is over the server setting `proof_distance_alert_m` (PROVISIONAL team default 500 m, proposed by the team, the cahier gives no value, [À FIXER] GOFAST decides; empty = no alert), the proof still passes and a staff alert goes out (rule R403, the agent); the answer does not say so. No alert without an address position or a `position`. R404: when the delivery-proof alerts of one driver (R401, R402, R403, a tampered app, R407) reach the server setting `driver_alerts_escalate_count` (PROVISIONAL team default 3, [À FIXER] GOFAST decides) within `driver_alerts_window_hours` (PROVISIONAL team default 168, [À FIXER] GOFAST decides), one alert goes up to the operations manager, once per driver and day. The phone wipes the `offline_check` of the answered parcel. R403 is checked on verified proofs only. R404 is deduped to one escalation per driver per Tunis day. A queued photo proof whose upload is refused because the mission ended (`POST /v1/missions/{id}/photos` answers `MissionPhotoNotStored`) is dropped by the phone: the parcel was settled another way, and the R407 missing-proof alert covers it. Offline settings (validity, bits, iterations, alert count of R404) are server settings, PROVISIONAL, listed on `OfflineCheck`.
+         *     A gated parcel, like a parcel at the agent level, is settled by an agent: the driver asks, the agent calls the recipient and validates, and the driver sends `signatureAndPhoto`. The agent's act alone moves no parcel. With no validation the parcel stays `in_transit`, so it ends by the driver's `deliveryFailed` on the events route and then R501 (regles.md line 48: retry or return from `delivery_failed`; `in_transit` does not go to `returning`, line 47), or by a loss declaration (`POST /v1/parcels/{id}/loss-declarations`, `declareLoss`; Perdu is allowed from `in_transit`, regles.md line 47). The mission finishes when every parcel is settled (a verified proof, a `deliveryFailed` or an agent's decision; `mission_status` in the answer). R407: the back-office alerts if a proof is missing after the end of the mission. R403, for every proof kind that has a `position`, the code included: when the distance from the delivery address to the `position` is over the server setting `proof_distance_alert_m` (PROVISIONAL team default 500 m, proposed by the team, the cahier gives no value, [À FIXER] GOFAST decides; empty = no alert), the proof still passes and a staff alert goes out (rule R403, the agent); the answer does not say so. No alert without an address position or a `position`. R404: when the delivery-proof alerts of one driver (R401, R402, R403, a tampered app, R407) reach the server setting `driver_alerts_escalate_count` (PROVISIONAL team default 3, [À FIXER] GOFAST decides) within `driver_alerts_window_hours` (PROVISIONAL team default 168, [À FIXER] GOFAST decides), one alert goes up to the operations manager, once per driver and day. The phone wipes the `offline_check` of the answered parcel. R403 is checked on verified proofs only. R404 is deduped to one escalation per driver per Tunis day. A queued photo proof whose upload is refused because the mission ended (`POST /v1/missions/{id}/photos` answers `MissionPhotoNotStored`) is dropped by the phone: the parcel was settled another way, and the R407 missing-proof alert covers it. Offline settings (validity, bits, iterations, alert count of R404) are server settings, PROVISIONAL, listed on `OfflineCheck`.
          */
         post: operations["createParcelProof"];
         delete?: never;
@@ -2133,6 +2153,26 @@ export interface paths {
          * @description DR10, R501, R503. Staff decide a return after a failed delivery, or for a parcel at the depot, with a required reason, whatever the number of attempts. The parcel goes to `returning`. The 24 h without an answer (R503) that starts a return by itself is the worker's, not this route's. Replay by state: a parcel already `returning` answers 200 again with no new event. Refusals, with nothing written: 409 STATE_CONFLICT, reason `staleFrom` (the parcel is not in `from`) or `notReturnable`.
          */
         post: operations["returnParcel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/parcels/{id}/validation-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask an agent to validate the delivery by phone
+         * @description LIV-07, R401, T15 (regles.md section 4: "à défaut, un agent valide au téléphone, avec signature et photo"). Addition to the cahier. The driver of the delivery mission that holds the parcel, the mission `arrived` and the parcel `in_transit`, asks for an agent. An agent is needed at the level `codeOrAgentPhoneWithSignatureAndPhoto`, and at any level once the R401 gate is closed (see `POST /v1/parcels/{id}/proofs`). Every level may ask all the same: a phone can lock a parcel after wrong codes typed offline, which the server has not heard of, and a signature with a photo on an agent's word loosens no level. The agents get an `agentValidationRequested` alert. A request belongs to the parcel on this delivery mission: a new try (R501) needs a new request and a new validation. Replay by state: asking again answers the first request, with no second alert. No body. Refusals, with nothing written: 404 (not a parcel of one of his delivery missions, or unknown), 409 STATE_CONFLICT `illegalMove` (the mission is not `arrived`, or the parcel is not `in_transit`).
+         */
+        post: operations["requestAgentValidation"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3290,6 +3330,12 @@ export interface components {
             /** @description The délégation picked from the list (`zones` of the catalog). Optional. */
             zone_id?: components["schemas"]["ResourceId"];
         };
+        /** @description LIV-07, R401. A driver's request for an agent to validate the delivery of a parcel by phone, as the driver sees it (`POST /v1/parcels/{id}/validation-requests`). No staff name. */
+        AgentValidation: {
+            requested_at: components["schemas"]["UtcTimestamp"];
+            /** @description Null while the agent has not validated. */
+            validated_at: components["schemas"]["UtcTimestamp"] | null;
+        };
         /** @description One line of the price. `millimes` is `unit_millimes` times `count`, except for `weight` when the parcels differ: `unit_millimes` is then null and `millimes` is the sum of each parcel's own price. `millimes` is null while GOFAST has not confirmed the line (vat and stamp, see reponses-gofast.md). `base`, `weight` and `options` are per parcel (`count` is the number of parcels; `unit_millimes` is null for `weight` when the parcels differ). `distance`, `surcharge` and `stamp` are once per order (`count` is 1). `vat` is unchanged: null until the accountant confirms. */
         AmountLine: {
             /** @description The number of parcels for a per-parcel line; 1 for a once-per-order line. */
@@ -4175,7 +4221,7 @@ export interface components {
             kind: "photo";
             photo_id: components["schemas"]["PhotoId"];
         };
-        /** @description LIV-07, R401, R403. The recipient's signature as an image and one photo. The `position` of `ParcelProofRequest` is optional. Accepted at the levels `codeOrPhotoWithPosition` and `codeOrSignatureAndPhoto` (the stronger kind is taken for a lower level). The two ids must differ (400 on `proof.photo_id` with the reason `photoUsed` when the same id is sent twice). No code is compared and nothing counts for R401. */
+        /** @description LIV-07, R401, R403. The recipient's signature as an image and one photo. The `position` of `ParcelProofRequest` is optional. Accepted at the levels `codeOrPhotoWithPosition` and `codeOrSignatureAndPhoto` (the stronger kind is taken for a lower level), and at `codeOrAgentPhoneWithSignatureAndPhoto` once an agent validated by phone (see `POST /v1/parcels/{id}/proofs`). The two ids must differ (400 on `proof.photo_id` with the reason `photoUsed` when the same id is sent twice). No code is compared and nothing counts for R401. */
         DeliveryProofSignatureAndPhoto: {
             /**
              * @description discriminator enum property added by openapi-typescript
@@ -4184,6 +4230,10 @@ export interface components {
             kind: "signatureAndPhoto";
             photo_id: components["schemas"]["PhotoId"];
             signature_photo_id: components["schemas"]["PhotoId"];
+        };
+        DeliveryValidation: {
+            /** @description The request the staff member saw (`StaffAgentValidation.request_id`). */
+            request_id: components["schemas"]["ResourceId"];
         };
         /** @description A phone enrolled for a driver (LIV-01). The PIN, its attempt count and the phone's `device_id` are never part of it. */
         Device: {
@@ -4794,7 +4844,7 @@ export interface components {
             /** @description The number of that order, to show without a read. */
             tracking_number: string | null;
         };
-        /** @description `driver.mission`: one of the signed-in driver's missions was created or changed state (an offer came in, was accepted, refused or expired, the driver arrived, the mission finished or staff removed him). Sent to that driver only. The app reads `GET /v1/missions` again at once: the offer, its stops and its countdown come from that read (`expires_at`, on the server's time), never from this frame. `expires_at` is here so a client can tell an offer with a delay from one without (null, R303 setting off). */
+        /** @description `driver.mission`: one of the signed-in driver's missions was created or changed state (an offer came in, was accepted, refused or expired, the driver arrived, the mission finished or staff removed him), or an agent validated a delivery of the mission by phone. Sent to that driver only. The app reads `GET /v1/missions` again at once: the offer, its stops and its countdown come from that read (`expires_at`, on the server's time), never from this frame. `expires_at` is here so a client can tell an offer with a delay from one without (null, R303 setting off). */
         LiveDriverMission: {
             /**
              * Format: date-time
@@ -4874,7 +4924,7 @@ export interface components {
             status: components["schemas"]["OrderStatus"];
             tracking_number: string;
         };
-        /** @description `parcel.status`: one parcel changed state. */
+        /** @description `parcel.status`: one parcel changed state. Also sent with `from_status` equal to `status` when a driver asks for a phone validation of its delivery, or an agent gives it (LIV-07): the parcel did not move, the screen reads it again. */
         LiveParcelStatus: {
             from_status: components["schemas"]["ParcelStatus"] | null;
             /** Format: uuid */
@@ -5094,7 +5144,7 @@ export interface components {
             count: number;
             reason_code: components["schemas"]["FailureReasonCode"];
         };
-        /** @description A mission of the signed-in driver (LIV-03, LIV-04; the `missions` table of regles.md). No customer phone and no earnings. `kind: delivery` (P1c, Helmi 14 Dec): after `pickedUp` the delivery leg is a mission of its own. It goes to the pickup driver by default, created `proposed` (he accepts it like any offer); it goes out as a new dispatch offer (a `proposed` mission of `kind: delivery`, in `GET /v1/missions`) instead when R304 applies (the leg collects cash, COD or `cashDelivery`, and the pickup driver is at his cash ceiling or late with his cash handover) or when the parcel goes through the depot. The delivery leg (P1c, regles.md lines 33-34, 47). A delivery mission covers the parcels of its order that are `taken` or `at_depot` when it is made (not `canceled`, `lost`, `handed_over`). When the driver accepts it (`POST /v1/missions/{id}/accept`), those parcels go `in_transit` and the order goes from `picked_up` (Prise en charge) to `in_transit` (En route) if it is still `picked_up` (it is already En route when a parcel is `at_depot`), in the same transaction. Taking the acceptance as the departure ("Départ vers le destinataire") is a PROVISIONAL team choice for Helmi to confirm: regles.md lines 45-46 allow it, lines 34 and 47 do not name the trigger; a parcel that goes through the depot waits `at_depot` until a delivery mission of a driver covers it. Then `arrived`, then the proofs and `deliveryFailed`; a parcel left `rejected` or `agentRequired` ends by the driver's `deliveryFailed` (then R501, regles.md line 48) or by a loss declaration (see `POST /v1/parcels/{id}/proofs`). `deliveryFailed` needs the parcel `in_transit` and makes it `delivery_failed`. L1 has NO removal or reassignment of a delivery-leg driver: the mission keeps its driver (the return to Confirmée on removal, regles.md line 31, is for the pickup only). If the delivery driver cannot finish, he records `deliveryFailed` with a reason, and the parcel follows `delivery_failed` then a retry or a return (R501, regles.md line 48). A staff-side `deliveryFailed` does not exist in this slice (follow-up ticket): if the driver is gone, the only staff move for an `in_transit` parcel is the loss declaration (`POST /v1/parcels/{id}/loss-declarations`, Perdu from `in_transit`, regles.md line 47). The order cannot be cancelled while a parcel is `in_transit`: line 47 lets such a parcel go only to Remis, Remise ratée or Perdu, and R212 (line 86) sends the customer to a claim after pickup, so the cancel is refused. The times are UTC; `GET /v1/missions` answers the server's time so the phone can count down against `expires_at` when it is set. */
+        /** @description A mission of the signed-in driver (LIV-03, LIV-04; the `missions` table of regles.md). No customer phone and no earnings. `kind: delivery` (P1c, Helmi 14 Dec): after `pickedUp` the delivery leg is a mission of its own. It goes to the pickup driver by default, created `proposed` (he accepts it like any offer); it goes out as a new dispatch offer (a `proposed` mission of `kind: delivery`, in `GET /v1/missions`) instead when R304 applies (the leg collects cash, COD or `cashDelivery`, and the pickup driver is at his cash ceiling or late with his cash handover) or when the parcel goes through the depot. The delivery leg (P1c, regles.md lines 33-34, 47). A delivery mission covers the parcels of its order that are `taken` or `at_depot` when it is made (not `canceled`, `lost`, `handed_over`). When the driver accepts it (`POST /v1/missions/{id}/accept`), those parcels go `in_transit` and the order goes from `picked_up` (Prise en charge) to `in_transit` (En route) if it is still `picked_up` (it is already En route when a parcel is `at_depot`), in the same transaction. Taking the acceptance as the departure ("Départ vers le destinataire") is a PROVISIONAL team choice for Helmi to confirm: regles.md lines 45-46 allow it, lines 34 and 47 do not name the trigger; a parcel that goes through the depot waits `at_depot` until a delivery mission of a driver covers it. Then `arrived`, then the proofs and `deliveryFailed`; a parcel left `rejected` or `agentRequired` ends by `signatureAndPhoto` once an agent validated it (`POST /v1/parcels/{id}/validation-requests`, at the agent level or behind the R401 gate), by the driver's `deliveryFailed` (then R501, regles.md line 48) or by a loss declaration (see `POST /v1/parcels/{id}/proofs`). `deliveryFailed` needs the parcel `in_transit` and makes it `delivery_failed`. L1 has NO removal or reassignment of a delivery-leg driver: the mission keeps its driver (the return to Confirmée on removal, regles.md line 31, is for the pickup only). If the delivery driver cannot finish, he records `deliveryFailed` with a reason, and the parcel follows `delivery_failed` then a retry or a return (R501, regles.md line 48). A staff-side `deliveryFailed` does not exist in this slice (follow-up ticket): if the driver is gone, the only staff move for an `in_transit` parcel is the loss declaration (`POST /v1/parcels/{id}/loss-declarations`, Perdu from `in_transit`, regles.md line 47). The order cannot be cancelled while a parcel is `in_transit`: line 47 lets such a parcel go only to Remis, Remise ratée or Perdu, and R212 (line 86) sends the customer to a claim after pickup, so the cancel is refused. The times are UTC; `GET /v1/missions` answers the server's time so the phone can count down against `expires_at` when it is set. */
         Mission: {
             /** @description The `occurred_at` of the `arrived` event, accepted only when it is not before the acceptance and not later than the server's reception time plus a skew setting (else 400). Null until then. The reference for the cancel fee and the wait (regles.md line 57). */
             arrived_at: components["schemas"]["UtcTimestamp"] | null;
@@ -5216,6 +5266,8 @@ export interface components {
         };
         /** @description One parcel of the mission, for the scan (LIV-05) and for the offline code check (R402). */
         MissionParcel: {
+            /** @description LIV-07, R401. The request for an agent's validation of this parcel on this mission; null when the driver asked for none. */
+            agent_validation: components["schemas"]["AgentValidation"] | null;
             /** @description The parcel's code-barre (BO-08, one per parcel); what `pickedUp` carries. */
             barcode: string;
             /** @description R402, the design of 15 Dec (the cahier gives no fingerprint design). Null when the parcel has no attempt left (R401), and null unless this is a `delivery` mission, owned by the signed-in driver, in `accepted` or `arrived`: never in an offer, never in a WebSocket payload, never in a log. Null for a pickup mission. */
@@ -5773,6 +5825,8 @@ export interface components {
         };
         /** @description One parcel for staff (A08, BO-08), with everything that happened to it. */
         ParcelDetail: {
+            /** @description LIV-07, R401. The request for an agent's validation on the latest delivery mission of the parcel; null when that mission has none. */
+            agent_validation: components["schemas"]["StaffAgentValidation"] | null;
             /** @description The delivery attempts that failed so far (R501). */
             attempts: number;
             barcode: string;
@@ -5858,13 +5912,14 @@ export interface components {
         ParcelProofRequest: {
             client_sent_at: components["schemas"]["UtcTimestamp"];
             event_id: components["schemas"]["ResourceId"];
-            /** @description The time of the capture (`proofs.captured_at`), made by the phone when the code was entered, or when the photo or the signature was taken. */
+            /** @description The time of the capture (`proofs.captured_at`), made by the phone when the code was entered, or when the photo or the signature was taken; with an agent's validation it is the time of the hand-over, after the validation. */
             occurred_at: components["schemas"]["UtcTimestamp"];
             position?: components["schemas"]["MissionPosition"];
             proof: components["schemas"]["DeliveryProof"];
         };
         /** @description The parcels in every tab, sent with `queue` only. */
         ParcelQueueCounts: {
+            agent_validation: number;
             at_depot: number;
             lost_damaged: number;
             returning: number;
@@ -5898,10 +5953,10 @@ export interface components {
             next_cursor: string | null;
         };
         /**
-         * @description One tab of A08. `undelivered`: `delivery_failed`, or `at_depot` after a failed delivery. `returning`: on the way back to the sender. `at_depot`: every parcel at the depot (one that failed is in `undelivered` too). `lost_damaged`: `lost`, or a loss declared and not validated yet, or an open claim of the order about a damage.
+         * @description One tab of A08. `undelivered`: `delivery_failed`, or `at_depot` after a failed delivery. `returning`: on the way back to the sender. `at_depot`: every parcel at the depot (one that failed is in `undelivered` too). `lost_damaged`: `lost`, or a loss declared and not validated yet, or an open claim of the order about a damage. `agent_validation`: a driver waits for an agent to validate the delivery by phone (`open` and not validated yet, see `StaffAgentValidation`).
          * @enum {string}
          */
-        ParcelQueueName: "undelivered" | "returning" | "at_depot" | "lost_damaged";
+        ParcelQueueName: "undelivered" | "returning" | "at_depot" | "lost_damaged" | "agent_validation";
         /** @description DR10, R501. `from` is the state the agent saw (RV-25). `reason` is free text and required: the return is decided by staff, with a reason, at any attempt count (the cahier gives no list for it; it is stored as a note with no reason code). */
         ParcelReturn: {
             from: components["schemas"]["ParcelStatus"];
@@ -6730,11 +6785,25 @@ export interface components {
             /** @constant */
             terms_accepted: true;
         };
+        /** @description LIV-07, R401. A driver's request for an agent to validate a delivery by phone, as staff see it. */
+        StaffAgentValidation: {
+            driver_name: string | null;
+            /** @description True when the request can be validated now. */
+            open: boolean;
+            request_id: components["schemas"]["ResourceId"];
+            requested_at: components["schemas"]["UtcTimestamp"];
+            /** @description When the driver's verified proof used the validation; null until then. */
+            used_at: components["schemas"]["UtcTimestamp"] | null;
+            /** @description Null until an agent validates. */
+            validated_at: components["schemas"]["UtcTimestamp"] | null;
+            /** @description Who validated. Null until then. Never sent to a customer. */
+            validated_by_name: string | null;
+        };
         /**
-         * @description What the alert is about, and the rule that raises it. Logistics: `missionRefusals` (R303, repeated refusals or expiries of one order), `ceilingWarn` (R701, a driver's cash near the ceiling), `cashCeiling` and `cashNotRemitted` (R304). Agent: `proofFar` (R403, a hand-over far from the address), `proofCodeRepeated` (R401), `proofRejected` (R402), `proofStateChanged` (R407), `confirmationWaiting` (R210: an order waits too long for its confirmation, sooner for Express), `attemptsExhausted` (R501: a delivery failed for the last time allowed, the parcel must go back to the sender). Operations: `driverAlertsRepeated` and `proofTampered` (R404). Accountant: `cashGap`, `cashCollectionGap` (R703), `ttnDown` (R604, TTN cannot be reached: the invoices wait and are sent later) and `ttnRejected` (PROVISIONAL (INV8), from FIN-03 and R602: TTN refused one invoice; the alert names its order, its invoice is in the details). Management: `cashEscalated` (R704).
+         * @description What the alert is about, and the rule that raises it. Logistics: `missionRefusals` (R303, repeated refusals or expiries of one order), `ceilingWarn` (R701, a driver's cash near the ceiling), `cashCeiling` and `cashNotRemitted` (R304). Agent: `proofFar` (R403, a hand-over far from the address), `proofCodeRepeated` (R401), `proofRejected` (R402), `proofStateChanged` (R407), `confirmationWaiting` (R210: an order waits too long for its confirmation, sooner for Express), `attemptsExhausted` (R501: a delivery failed for the last time allowed, the parcel must go back to the sender), `agentValidationRequested` (R401: a driver asks an agent to validate a delivery by phone; it is not a fault of the driver and does not count for R404). Operations: `driverAlertsRepeated` and `proofTampered` (R404). Accountant: `cashGap`, `cashCollectionGap` (R703), `ttnDown` (R604, TTN cannot be reached: the invoices wait and are sent later) and `ttnRejected` (PROVISIONAL (INV8), from FIN-03 and R602: TTN refused one invoice; the alert names its order, its invoice is in the details). Management: `cashEscalated` (R704).
          * @enum {string}
          */
-        StaffAlertKind: "missionRefusals" | "ceilingWarn" | "cashCeiling" | "cashNotRemitted" | "cashGap" | "cashCollectionGap" | "cashEscalated" | "proofFar" | "proofCodeRepeated" | "proofRejected" | "proofTampered" | "proofStateChanged" | "driverAlertsRepeated" | "ttnDown" | "ttnRejected" | "confirmationWaiting" | "attemptsExhausted";
+        StaffAlertKind: "missionRefusals" | "ceilingWarn" | "cashCeiling" | "cashNotRemitted" | "cashGap" | "cashCollectionGap" | "cashEscalated" | "proofFar" | "proofCodeRepeated" | "proofRejected" | "proofTampered" | "proofStateChanged" | "driverAlertsRepeated" | "ttnDown" | "ttnRejected" | "confirmationWaiting" | "attemptsExhausted" | "agentValidationRequested";
         /** @description The last invitation, while it has not been accepted. The link itself is never in an answer. */
         StaffInvitation: {
             /**
@@ -11164,6 +11233,38 @@ export interface operations {
             500: components["responses"]["InternalError"];
         };
     };
+    validateDelivery: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ParcelId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeliveryValidation"];
+            };
+        };
+        responses: {
+            /** @description The request, validated. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffAgentValidation"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
+            500: components["responses"]["InternalError"];
+        };
+    };
     receiveParcel: {
         parameters: {
             query?: never;
@@ -11389,6 +11490,34 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ParcelMoveResult"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    requestAgentValidation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ParcelId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request of this parcel on this delivery mission, made now or before. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentValidation"];
                 };
             };
             400: components["responses"]["ValidationFailed"];

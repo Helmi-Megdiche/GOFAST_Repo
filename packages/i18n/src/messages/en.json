@@ -2100,6 +2100,7 @@
         "label": "Alerts",
         "openOrder": "Open the order",
         "openDriver": "Open the driver",
+        "openParcels": "See the parcels to validate",
         "kind": {
           "missionRefusals": "Order <n></n>: refused several times, reassign it",
           "ceilingWarn": "A driver is close to their cash ceiling",
@@ -2117,11 +2118,13 @@
           "ttnDown": "TTN is not answering: invoices are waiting and will be sent later",
           "ttnRejected": "Order <n></n>: invoice refused by TTN, correct it with a credit note",
           "confirmationWaiting": "Order <n></n>: waiting too long for confirmation",
-          "attemptsExhausted": "Order <n></n>: last delivery attempt failed, return to be decided"
+          "attemptsExhausted": "Order <n></n>: last delivery attempt failed, return to be decided",
+          "agentValidationRequested": "Order <n></n>: the driver is waiting for your validation"
         },
         "dismissFor": "Dismiss the alert: {text}",
         "openOrderFor": "Open the order: {text}",
         "openDriverFor": "Open the driver: {text}",
+        "openParcelsFor": "See the parcels to validate: {text}",
         "named": "{text}, {time}",
         "ranked": "{text} ({rank})"
       }
@@ -4243,6 +4246,7 @@
         "codPayoutTransferred": "COD payout transferred",
         "contact_created": "Contact message received",
         "customerLookup": "Customer lookup",
+        "deliveryValidated": "Delivery validated by phone",
         "driver_account_created": "Driver account created",
         "driver_device_enrolled": "Driver phone enrolled",
         "driver_device_removed": "Driver phone removed",
@@ -5135,6 +5139,7 @@
         "returning": "Returns in progress",
         "at_depot": "At the depot",
         "lost_damaged": "Lost or damaged",
+        "agent_validation": "To validate",
         "count": "<n>({count})</n>"
       },
       "list": {
@@ -5168,6 +5173,7 @@
         "firstDelivery": "To deliver",
         "decideReturn": "Return to decide",
         "handBack": "Return in progress",
+        "validateByPhone": "Validate by phone",
         "none": "None"
       },
       "deadline": {
@@ -5210,7 +5216,8 @@
           "found": "The parcel is declared lost. If it turns up, record it.",
           "decideReturn": "The last attempt failed: decide the return to the sender.",
           "handBack": "The parcel is going back to the sender. Record the hand-back when done.",
-          "none": "Nothing to do for this parcel on this screen."
+          "none": "Nothing to do for this parcel on this screen.",
+          "awaitValidation": "The delivery is waiting for the validation by phone."
         },
         "proposed": "Return proposed",
         "fee": "Announced return fee: <amount></amount>",
@@ -5297,6 +5304,8 @@
         "lossDeclared": "Loss declared. Someone else must validate it.",
         "lossValidated": "Loss validated.",
         "offerRemoved": "Offer withdrawn.",
+        "agentValidated": "Delivery validated. The driver can take the signature and the photo.",
+        "requestOver": "This request is no longer running: the delivery was not validated.",
         "staleFrom": "The parcel or the offer changed meanwhile. The information was reloaded.",
         "notReceivable": "This parcel cannot be received at the depot.",
         "pickupOpen": "The driver has not finished the pickup yet.",
@@ -5317,6 +5326,23 @@
         "rejected": "The server refused the request. Reload the page.",
         "keyReused": "The request could not be processed. Reload the page.",
         "unavailable": "The service is not responding. Try again: the action will not be applied twice."
+      },
+      "agentValidation": {
+        "title": "Validation by phone",
+        "asked": "<name></name> has been asking for validation since <time></time>.",
+        "askedNoName": "The driver has been asking for validation since <time></time>.",
+        "instruction": "Call the recipient, check that they accept the parcel, then validate. The driver then takes the signature and the photo.",
+        "orderLink": "See the phone numbers on the order",
+        "validate": "Validate the delivery",
+        "validatedBy": "Validated by <name></name> at <time></time>.",
+        "validated": "Validated at <time></time>.",
+        "awaitingProof": "Waiting for the driver's signature and photo.",
+        "used": "Parcel handed over with signature and photo.",
+        "over": "This request is no longer running.",
+        "dialogTitle": "Validate the delivery of parcel <code></code>",
+        "called": "I spoke with the recipient on the phone and they accept this parcel",
+        "calledRequired": "Tick the box after calling the recipient.",
+        "submit": "Confirm validation"
       }
     },
     "indicators": {
@@ -5750,7 +5776,7 @@
         "other": "This parcel could not be validated. Do it again.",
         "timeOutOfWindow": "The final check came too late: the parcel is not handed over. Enter the code while online.",
         "clockUntrusted": "The phone's clock cannot be trusted. Check the date and time, then enter the code while online.",
-        "missionEnded": "The mission is over: this parcel can no longer be validated.",
+        "missionEnded": "This parcel can no longer be validated: it is no longer waiting to be handed over.",
         "stateChanged": "The parcel's state has changed: refresh the mission."
       },
       "instructionLine": "Instruction: {note}",
@@ -5773,7 +5799,7 @@
       "noCode": "No code",
       "wrong": "Wrong code. Tries left: <ltr>{count}</ltr>.",
       "wrongNoCount": "Wrong code. Check the code and try again.",
-      "locked": "Too many wrong codes. An agent must validate this parcel: contact them.",
+      "locked": "Too many wrong codes. An agent must validate this parcel: tap “No code” to ask.",
       "cannotCheck": "This code cannot be checked without a network. Wait for the network, then try again.",
       "agentOnly": "This parcel has a COD: an agent must validate by phone."
     },
@@ -5800,7 +5826,23 @@
       "send": "Confirm the hand-over",
       "sending": "Sending…",
       "needsNetwork": "Photos cannot be sent without a network. Try again when it is back.",
-      "backToCode": "Back to the code"
+      "backToCode": "Back to the code",
+      "agent": {
+        "locked": "Too many wrong codes: an agent must validate this parcel by phone.",
+        "ask": "Ask for validation",
+        "asking": "Sending the request…",
+        "retry": "Try again",
+        "waiting": "Waiting for the agent's validation",
+        "askedAt": "Asked at <time></time>. You can already take the signature and the photo.",
+        "validated": "An agent validated the hand-over",
+        "refused": "An agent's validation is missing for this parcel. Ask for it again.",
+        "offline": "No network: the request was not sent. Try again when it is back.",
+        "unavailable": "The request did not go through. Try again.",
+        "sessionEnded": "Your session has ended. Sign in again, then try again.",
+        "notArrived": "This parcel can no longer be handed over on this mission. Go back to the mission, then try again.",
+        "timeOutOfWindow": "The hand-over was not recorded in time: the parcel is not handed over. Take the signature and the photo again, then send again.",
+        "clockUntrusted": "The phone's clock cannot be trusted. Check the date and time, take the signature and the photo again, then send again."
+      }
     },
     "deliveryFail": {
       "title": "Delivery not possible",

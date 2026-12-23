@@ -27,6 +27,8 @@ export const PINS_KEY = "fg.driver.mock.pins";
  * answer `unavailable`).
  */
 export const OFFLINE_KEY = "fg.driver.mock.offline";
+/** Dev switch (e2e): while "1", the mock agent does not validate. */
+export const AGENT_HOLD_KEY = "fg.driver.mock.agentHold";
 
 export function readTable<T>(key: string, isRow: (value: unknown) => value is T): Map<string, T> {
   const rows = new Map<string, T>();

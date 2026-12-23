@@ -294,6 +294,7 @@ describe("definer functions", () => {
       "account_is_active", // 0103 (#213): the worker asks before it sends an e-mail code, owned by fastgo_account_writer
       "accounts_release_claims", // BOR3 (0091), #420: a trigger
       "address_book_backfill",
+      "agent_validation_json", // RA2 (0111): internal
       "approve_contract", // MER1 (0068): R104, the contract definers, owned by fastgo_invoice_writer, called by the app
       "approve_price_list", // ADM2 (0083): the price grid definers, the same owner
       "approve_role_change", // ADM5 (0089): owned by fastgo_staff_auth, called by the app
@@ -350,6 +351,7 @@ describe("definer functions", () => {
       "declare_loss",
       "delivery_code_targets",
       "delivery_ready_parcels", // R501 R503 (0097)
+      "delivery_validatable", // RA2 (0111): internal
       "dispatch_actor", // GH-293 (0046): the dispatch reads, owned by fastgo_order_writer; the actor check and the waiting set are internal
       "dispatch_counts",
       "dispatch_drivers",
@@ -395,6 +397,7 @@ describe("definer functions", () => {
       "light_account_for_order",
       "link_google",
       "live_alert_enqueue", // LIVE2 (0064): the trigger of gestion.staff_alerts, writes alert.created
+      "live_parcel_unchanged", // RA2 (0111): internal, called by the two definers of RA2
       "live_status_enqueue", // LIVE2 (0064): the trigger of core.status_events, writes the live state events
       "lock_assign",
       "lock_loss",
@@ -444,6 +447,7 @@ describe("definer functions", () => {
       "promised_at", // ADM3 (0086): reads the promise settings in force at the pickup
       "proof_far_alert", // GH-230 (0050): R403, internal, owned by fastgo_driver_writer
       "proof_file", // SUI-05 (0085)
+      "proof_gate_closed", // RA2 (0111): internal, the gate of R401
       "purge_recipient_positions", // GH-38 SUI-03 (0057): the worker erases the shared positions (R406), owned by fastgo_order_writer
       "recipient_link",
       "recipient_link_apply", // GH-38 SUI-03 (0057): the writes of the PATCH, owned by fastgo_order_writer, called by the app
@@ -468,6 +472,7 @@ describe("definer functions", () => {
       "reopen_claim",
       "reply_claim",
       "reply_claim_staff", // BO-12 (0088)
+      "request_agent_validation", // RA2 (0111): the driver asks
       "reschedule_order",
       "resend_staff_invitation", // ADM5 (0089): owned by fastgo_staff_auth, called by the app
       "run_confirmation_alerts", // BOR4 (0093): the worker's R210 alerts
@@ -511,6 +516,7 @@ describe("definer functions", () => {
       "update_staff_user", // ADM5 (0089): owned by fastgo_staff_auth, called by the app
       "update_ticket_template", // BO-12 (0088)
       "update_zone", // ADM6 (0084)
+      "validate_delivery", // RA2 (0111): an agent validates by phone
       "validate_loss",
       "weigh_parcel",
       "zone_outline", // ADM6 (0084)
@@ -744,6 +750,8 @@ describe("definer functions", () => {
         "driver_mission_items",
         "parcel_proof",
         "parcel_proof_images",
+        "proof_gate_closed", // RA2 (0111)
+        "request_agent_validation",
         "driver_proof_alert",
         "proof_far_alert",
         "store_image_proofs",
@@ -783,6 +791,7 @@ describe("definer functions", () => {
             "driver_registration_wrong_code",
             "set_driver_duty",
             "driver_missions",
+            "request_agent_validation", // RA2
             "accept_mission",
             "refuse_mission",
             "mission_arrived",
@@ -911,6 +920,10 @@ describe("definer functions", () => {
         "parcel_attempts_alert",
         "staff_delivery_code_targets",
         "staff_make_delivery_codes",
+        "delivery_validatable", // RA2 (0111)
+        "live_parcel_unchanged",
+        "agent_validation_json",
+        "validate_delivery",
       ].includes(f.proname);
       expect(f, f.proname).toMatchObject({
         owner: second
@@ -940,6 +953,9 @@ describe("definer functions", () => {
           "run_offer_timeouts", // GH-296: the worker only
           "run_confirmation_alerts", // BOR4: the worker only
           "move_parcel_apply", // GH-38 SUI-04: internal, called by move_parcel and recipient_return_parcel only
+          "delivery_validatable", // RA2: internal
+          "live_parcel_unchanged", // RA2: internal, called by request_agent_validation and validate_delivery only
+          "agent_validation_json", // RA2: internal
           "parcel_facts", // 0099: internal
           "parcel_tab_members", // 0099: internal
           "sms_weight_payload", // 0099: the worker only

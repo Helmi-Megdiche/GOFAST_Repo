@@ -118,7 +118,18 @@ type ItemRow = {
   offline_fingerprint: string | null;
   max_attempts: number | null;
   valid_until: string | Date | null;
+  validation_requested_at: string | Date | null;
+  validation_validated_at: string | Date | null;
 };
+
+/** The contract's AgentValidation: the request and, once an agent answered, its validation. */
+const agentValidationOf = (
+  requestedAt: string | Date,
+  validatedAt: string | Date | null,
+): Schemas["AgentValidation"] => ({
+  requested_at: iso(requestedAt),
+  validated_at: validatedAt === null ? null : iso(validatedAt),
+});
 
 /** The contract's Mission, from a row of `core.driver_missions` (it carries exactly these fields: no phone, no earnings). */
 function toMission(r: MissionRow, items?: Schemas["MissionParcel"][]): Schemas["Mission"] {
@@ -578,6 +589,10 @@ export class DriverService {
                 max_attempts: Number(r.max_attempts),
                 valid_until: iso(r.valid_until),
               },
+        agent_validation:
+          r.validation_requested_at === null
+            ? null
+            : agentValidationOf(r.validation_requested_at, r.validation_validated_at),
       });
     }
     return out;
@@ -623,6 +638,28 @@ export class DriverService {
           : null,
       server_time: at.toISOString(),
     };
+  }
+
+  /**
+   * `POST /v1/parcels/{id}/validation-requests` (LIV-07, R401, T15): the definer `core.request_agent_validation` answers the request of this
+   * parcel on this delivery mission, made now or before (one alert to the agents).
+   */
+  async requestAgentValidation(
+    actor: Actor,
+    parcelId: string,
+  ): Promise<Schemas["AgentValidation"]> {
+    const at = this.now().toISOString();
+    try {
+      const res = await this.d.db.withActor(actor, (tx) =>
+        tx.execute(
+          sql`select core.request_agent_validation(${parcelId}::uuid, ${at}::timestamptz) as r`,
+        ),
+      );
+      const r = (res.rows[0] as { r: { requested_at: string; validated_at: string | null } }).r;
+      return agentValidationOf(r.requested_at, r.validated_at);
+    } catch (error) {
+      return this.missionError(error);
+    }
   }
 
   /** The database's refusals, in the contract's words. The reason of a 55000 or a 22023 is in the hint. */
