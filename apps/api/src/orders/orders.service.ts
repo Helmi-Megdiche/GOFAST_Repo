@@ -481,6 +481,8 @@ const withNul = (texts: Array<[string, string | undefined]>): FieldError[] =>
 
 const secs = (ms: number) => Math.max(1, Math.ceil(ms / 1000));
 const refuse = (name: string, reason: string) => new ApiError("RULE_REFUSED", [{ name, reason }]);
+const isPromoRefusal = (error: unknown): boolean =>
+  error instanceof ApiError && error.fields.some((f) => f.reason === "promoInvalid");
 /** The actor of a light account (#181): an individual, the account is its own user. */
 const lightActor = (id: string): Actor => ({ userId: id, accountId: id, role: "individual" });
 /** Two pins are the same place (the database keeps doubles: a difference below 1e-9 degree is noise, not a move). */
@@ -506,7 +508,6 @@ export class OrdersService {
     body: OrderCreate,
     ctx: { scope: string | null; guestScope?: string | null; confirmationEmail?: boolean },
   ): Promise<OrderOut> {
-    const { port } = this.d;
     // BO-04, DR04: `customer_id` is the staff's. Checked first: a customer never reaches a read with it, and staff cannot order for nobody.
     const phone = PHONE_ORDER_ROLES.includes(actor.role);
     // A role of neither list (the guard answers 403 first: this is the net) reads nothing.
@@ -517,27 +518,18 @@ export class OrdersService {
     if (phone && body.customer_id === undefined)
       throw new ApiError("VALIDATION_FAILED", [{ name: "customer_id", reason: "required" }]);
     const bodyHash = bodyHashOf(this.d.keys, body);
-    // A call that finds the order of its own key (a second call whose first one finished, or lost its lease) answers it again: no
-    // check, no proof spent. Only for the same body: the scope of an order outlives its key by up to the purge interval, and
-    // another body with that key is KEY_REUSED, never the old order.
-    if (ctx.scope) {
-      const done = await port.findByScope(actor, ctx.scope);
-      if (done) {
-        if (done.bodyHash !== bodyHash) throw new ApiError("KEY_REUSED");
-        return done.order;
-      }
+    const made = await this.madeBefore(actor, ctx, bodyHash);
+    if (made) return made;
+    let admitted: Awaited<ReturnType<OrdersService["admit"]>>;
+    try {
+      admitted = await this.admit(actor, body, phone);
+    } catch (error) {
+      // R202: the first call of this key may have made its order since the look above: that order is the use of the code, so it is the answer.
+      const since = isPromoRefusal(error) ? await this.madeBefore(actor, ctx, bodyHash) : null;
+      if (since) return since;
+      throw error;
     }
-    // #181 B1 (R202): the same call made as a guest, before its cookie arrived. Only an order this actor owns is found (RLS:
-    // the light account it became); then the same body answers it again, before any check and with no proof spent.
-    if (ctx.guestScope) {
-      const done = await port.findByScope(actor, ctx.guestScope);
-      if (done) {
-        if (done.bodyHash !== bodyHash) throw new ApiError("KEY_REUSED");
-        return done.order;
-      }
-    }
-    const { at, quote, codMillimes, account, customer, needsProof, returnFeeApplies } =
-      await this.admit(actor, body, phone);
+    const { at, quote, codMillimes, account, customer, needsProof, returnFeeApplies } = admitted;
     const proofId = body.phone_check_id ?? null;
 
     // 6. The proof, last of all the refusals. A proof for another sender phone lets this order through; the
@@ -555,6 +547,27 @@ export class OrdersService {
       customer,
       confirmationEmail: ctx.confirmationEmail ?? true,
     });
+  }
+
+  /**
+   * The order an earlier call made with the key of this one (a second call whose first one finished, or lost its lease): it is answered
+   * again, no check, no proof spent. Only for the same body: the scope of an order outlives its key by up to the purge interval, and another
+   * body with that key is KEY_REUSED, never the old order.
+   */
+  private async madeBefore(
+    actor: Actor,
+    ctx: { scope: string | null; guestScope?: string | null },
+    bodyHash: string,
+  ): Promise<OrderOut | null> {
+    // #181 B1 (R202): `guestScope` is the same call made as a guest, before its cookie arrived. Only an order this actor owns is found (RLS:
+    // the light account it became).
+    for (const scope of [ctx.scope, ctx.guestScope]) {
+      const done = scope ? await this.d.port.findByScope(actor, scope) : null;
+      if (!done) continue;
+      if (done.bodyHash !== bodyHash) throw new ApiError("KEY_REUSED");
+      return done.order;
+    }
+    return null;
   }
 
   /**
@@ -918,19 +931,8 @@ export class OrdersService {
     if (body.customer_id !== undefined)
       throw new ApiError("VALIDATION_FAILED", [{ name: "customer_id", reason: "staffOnly" }]);
     const bodyHash = bodyHashOf(this.d.keys, body);
-    // R202 first (B1): an order already made with this scope (a retry whose first answer was lost, after the interceptor's
-    // lease) is answered again, before the proof is read: it was spent by the first call. Its owner comes from a definer
-    // (a guest has no actor); the order is then read as that owner. No new session for a replay.
-    if (ctx.scope) {
-      const owner = await port.guestOrderOwner(ctx.scope);
-      if (owner) {
-        const done = await port.findByScope(lightActor(owner), ctx.scope);
-        if (done) {
-          if (done.bodyHash !== bodyHash) throw new ApiError("KEY_REUSED");
-          return { order: done.order, accountId: owner, replay: true };
-        }
-      }
-    }
+    const made = await this.guestMadeBefore(ctx.scope, bodyHash);
+    if (made) return made;
     const at = this.now();
     const { quote, settings } = await this.checkBody(null, body, at);
     // GH-187: the COD rule with `merchant: false`, before the proof is read (a COD body would reach the trigger of 0023 after the spend).
@@ -958,8 +960,12 @@ export class OrdersService {
         { account: null, company: null },
         body.sender.phone,
       ))
-    )
+    ) {
+      // R202: as in `create`: the order this same call made meanwhile is the use of the code.
+      const since = await this.guestMadeBefore(ctx.scope, bodyHash);
+      if (since) return since;
       throw refuse("promo_code", "promoInvalid");
+    }
     // RV-22: spent before the first write; a failure after this costs one more SMS, never a second use of the proof.
     if (!(await this.d.checks.consume(proofId, body.sender.phone, "order")))
       throw refuse("phone_check_id", "invalid");
@@ -985,6 +991,22 @@ export class OrdersService {
       if (found.bodyHash !== plan.bodyHash) throw new ApiError("KEY_REUSED");
       return { order: found.order, accountId: owner, replay: true };
     }
+  }
+
+  /**
+   * R202 first (B1): an order already made with this scope (a retry whose first answer was lost, after the interceptor's lease) is answered
+   * again, before the proof is read: it was spent by the first call. Its owner comes from a definer (a guest has no actor); the order is then
+   * read as that owner. No new session for a replay.
+   */
+  private async guestMadeBefore(
+    scope: string | null,
+    bodyHash: string,
+  ): Promise<{ order: OrderOut; accountId: string; replay: boolean } | null> {
+    const owner = scope ? await this.d.port.guestOrderOwner(scope) : null;
+    const done = scope && owner ? await this.d.port.findByScope(lightActor(owner), scope) : null;
+    if (!owner || !done) return null;
+    if (done.bodyHash !== bodyHash) throw new ApiError("KEY_REUSED");
+    return { order: done.order, accountId: owner, replay: true };
   }
 
   // ---- GET /v1/orders, GET /v1/orders/{id} ------------------------------------------------------------------

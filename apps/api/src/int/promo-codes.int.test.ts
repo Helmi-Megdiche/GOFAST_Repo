@@ -672,6 +672,15 @@ describe("CMD-10: who may not use a code", () => {
     ok(await guest(await quote(undefined), id), 201);
   });
 
+  it("many wrong codes at once: 10 are answered, the others get 429", async () => {
+    const who = await person("individual");
+    const all = await Promise.all(
+      Array.from({ length: 30 }, (_, i) => askQuote(who, `RAFALE-${1000 + i}`)),
+    );
+    expect(all.filter((a) => a.status === 422)).toHaveLength(10);
+    expect(all.filter((a) => a.status === 429)).toHaveLength(20);
+  });
+
   it("10 wrong codes in 15 minutes close quotes with a code, not the others", async () => {
     const who = await person("individual");
     const code = await live();
