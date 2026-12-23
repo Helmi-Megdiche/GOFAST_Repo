@@ -2220,6 +2220,10 @@
         "created": "Créée le <date></date>",
         "eta": "Arrivée estimée : <date></date>",
         "addressUnconfirmed": "Une adresse n'a pas de repère sur la carte : un agent doit la vérifier avant la confirmation.",
+        "holdReasons": {
+          "latePayment": "Ce client a un paiement en retard : vérifiez avant de confirmer.",
+          "repeatedRefusals": "Des commandes de ce client ont été refusées à la livraison récemment : vérifiez avant de confirmer."
+        },
         "canceled": "Annulée le <date></date>",
         "cancelFee": {
           "none": "Sans frais.",
@@ -4375,6 +4379,8 @@
         "cash_warn_percent": "Alerte avant le plafond de caisse (%)",
         "cash_handover_cutoff_hour": "Heure limite de remise des espèces",
         "auto_confirm_max_millimes": "Montant maximal confirmé sans vérification",
+        "auto_confirm_refusals_count": "Commandes refusées avant vérification par un agent",
+        "auto_confirm_refusals_days": "Période de comptage des refus (jours)",
         "mission_offer_seconds": "Délai de réponse à une mission (s)",
         "mission_refusals_alert": "Refus avant alerte",
         "driver_presence_seconds": "Présence du livreur (s)",

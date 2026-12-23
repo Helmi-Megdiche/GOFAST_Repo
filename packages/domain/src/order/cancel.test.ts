@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { ORDER_NEXT, type OrderStatus } from "../states";
-import { CANCEL_OPTIONS, canAutoConfirm, cancelFeeOf, cancelOption } from "./cancel";
+import {
+  CANCEL_OPTIONS,
+  canAutoConfirm,
+  cancelFeeOf,
+  cancelOption,
+  holdReasonsOf,
+  type HoldReason,
+} from "./cancel";
 
 // GH-22 (PR 4b-2b): R212 and R209 as pure rules, moved from the web mock (R212) or written here (R209).
 
@@ -40,7 +47,7 @@ describe("R212 cancelFeeOf: the CancelFee of the contract", () => {
   });
 });
 
-describe("R209 canAutoConfirm: the four checks, and which null lines are allowed", () => {
+describe("R209 canAutoConfirm: the checks, and which null lines are allowed", () => {
   const ok = {
     status: "received" as OrderStatus,
     phoneVerified: true,
@@ -48,6 +55,7 @@ describe("R209 canAutoConfirm: the four checks, and which null lines are allowed
     addressesPinned: true,
     totalMillimes: 100_000,
     capMillimes: 100_000 as number | null,
+    holdReasons: [] as HoldReason[],
     lines: [
       { kind: "base", millimes: 6000 },
       { kind: "vat", millimes: null },
@@ -63,6 +71,11 @@ describe("R209 canAutoConfirm: the four checks, and which null lines are allowed
     ["an address is not pinned", { addressesPinned: false }],
     ["the total is above the cap", { totalMillimes: 100_001 }],
     ["no cap is set (nothing is invented)", { capMillimes: null }],
+    ["R209 BO-05: the customer has a late payment", { holdReasons: ["latePayment" as const] }],
+    [
+      "R209 BO-05: the customer has repeated refusals",
+      { holdReasons: ["repeatedRefusals" as const] },
+    ],
     ["the order is not received", { status: "confirmed" as OrderStatus }],
     [
       "a line other than vat and stamp has no amount (Q11)",
@@ -101,5 +114,20 @@ describe("GH-120a CANCEL_OPTIONS: the list the contract copies", () => {
       ]),
     );
     expect([...answered].sort()).toEqual([...CANCEL_OPTIONS].sort());
+  });
+});
+
+describe("R209 BO-05 holdReasonsOf: why the system leaves an order to an agent", () => {
+  it.each([
+    ["nothing to report", false, 0, 3, []],
+    ["a late payment alone", true, 0, 3, ["latePayment"]],
+    ["one refusal below the limit", false, 2, 3, []],
+    ["refusals exactly at the limit", false, 3, 3, ["repeatedRefusals"]],
+    ["refusals above the limit", false, 4, 3, ["repeatedRefusals"]],
+    ["both, the late payment first", true, 3, 3, ["latePayment", "repeatedRefusals"]],
+    ["no limit: the refusal check is off", false, 1000, null, []],
+    ["no limit, a late payment still holds", true, 1000, null, ["latePayment"]],
+  ] as const)("R209 BO-05: %s", (_name, latePayment, refusals, refusalsLimit, expected) => {
+    expect(holdReasonsOf({ latePayment, refusals, refusalsLimit })).toEqual(expected);
   });
 });

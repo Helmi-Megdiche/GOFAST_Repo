@@ -391,6 +391,7 @@ describe("definer functions", () => {
       "google_account",
       "guest_order_owner",
       "hand_back_parcel", // INV4 (0069): the hand-back of a returning parcel, owned by fastgo_order_writer
+      "hold_order", // RA6 (0112): R209, owned by fastgo_order_writer
       "invite_member", // MER6 (0076): the team definers, owned by fastgo_account_writer
       "journal_phone_order",
       "light_account_for_order",
@@ -424,6 +425,7 @@ describe("definer functions", () => {
       "order_proof_file", // BOR3 (0091)
       "order_proof_rows", // BOR3 (0091)
       "order_proofs", // SUI-05 (0085): the sender reads the accepted proofs, owned by fastgo_order_writer
+      "order_risk", // RA6 (0112): R209, owned by fastgo_invoice_writer
       "order_travel_fees", // BOR5 (0094)
       "orders_report", // BOR9 (0096): the orders report, owned by fastgo_order_writer, called by the app; it checks the role
       "parcel_attempts_alert", // R501 (0097): the trigger function
@@ -642,6 +644,7 @@ describe("definer functions", () => {
       if (
         [
           "account_credit_check", // MER3 (0074): the same owner, the app calls both
+          "order_risk", // RA6 (0112)
           "approve_contract",
           "approve_price_list", // ADM2 (0083): the same owner, the app calls the three
           "create_price_list",
@@ -839,6 +842,7 @@ describe("definer functions", () => {
         "mint_recipient_link", // GH-38 (0053)
         "assert_order_actor",
         "auto_confirm_order",
+        "hold_order", // RA6 (0112)
         "cancel_order",
         "confirm_order",
         "lock_order",
@@ -1272,6 +1276,8 @@ describe("RV-21: protected columns", () => {
       ["cancel_fee", "'none'", false],
       ["cancel_fee_millimes", "1", false],
       ["canceled_by", "null::uuid", false],
+      // RA6 (0112, R209): written by core.hold_order only.
+      ["hold_reasons", "'{}'", false],
     ];
     it("lists every column of the table, so a new column cannot be forgotten", async () => {
       const r = await q(

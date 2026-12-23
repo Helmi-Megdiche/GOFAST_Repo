@@ -2220,6 +2220,10 @@
         "created": "أُنشئ في <date></date>",
         "eta": "الوصول المتوقع: <date></date>",
         "addressUnconfirmed": "أحد العناوين بلا موقع على الخريطة: يجب أن يتحقق منه وكيل قبل التأكيد.",
+        "holdReasons": {
+          "latePayment": "على هذا العميل دفعة متأخرة: تحقّق قبل التأكيد.",
+          "repeatedRefusals": "رُفضت مؤخرًا طلبات لهذا العميل عند التسليم: تحقّق قبل التأكيد."
+        },
         "canceled": "أُلغي في <date></date>",
         "cancelFee": {
           "none": "بلا رسوم.",
@@ -4375,6 +4379,8 @@
         "cash_warn_percent": "التنبيه قبل سقف النقد (%)",
         "cash_handover_cutoff_hour": "الساعة القصوى لتسليم النقد",
         "auto_confirm_max_millimes": "أقصى مبلغ يُؤكَّد تلقائيًا",
+        "auto_confirm_refusals_count": "عدد الطلبات المرفوضة التي تستوجب تحقّق موظف",
+        "auto_confirm_refusals_days": "فترة احتساب حالات الرفض (بالأيام)",
         "mission_offer_seconds": "مهلة الرد على المهمة (ث)",
         "mission_refusals_alert": "عدد حالات الرفض قبل التنبيه",
         "driver_presence_seconds": "مدة حضور السائق (ث)",

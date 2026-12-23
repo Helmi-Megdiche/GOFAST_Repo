@@ -351,7 +351,7 @@ OrderStaffMission:
 OrderStaff:
   type: object
   description: What only staff see on an order (BO-03).
-  required: [channel, driver, active_mission]
+  required: [channel, driver, active_mission, hold_reasons]
   additionalProperties: false
   properties:
     channel:
@@ -367,6 +367,17 @@ OrderStaff:
     active_mission:
       description: The active mission. Null when there is none.
       oneOf: [{ $ref: "#/OrderStaffMission" }, { type: "null" }]
+    hold_reasons:
+      description: >-
+        Why the system left the order to an agent instead of confirming it (R209, BO-05), as found at the creation of the order:
+        `latePayment` (an overdue invoice or an unpaid return fee) and `repeatedRefusals` (recipients refused several of the customer's
+        orders recently). Empty when there is none. No amount. Only for the roles that confirm an order (DR05: Agent, Opérations, Admin);
+        always empty for the other staff roles.
+      x-cahier: addition
+      type: array
+      items:
+        type: string
+        enum: [latePayment, repeatedRefusals]
 OrderEventActor:
   type: object
   description: Who made a change, for staff (A03 history, "13 h 40, Mehdi").

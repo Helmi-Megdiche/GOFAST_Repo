@@ -45,11 +45,32 @@ export function cancelFeeOf(option: CancelOption): CancelFee | null {
 /** The lines VAT and stamp may have no amount until GOFAST and the accountant confirm them (reponses-gofast.md). */
 const MAY_BE_UNPRICED = new Set(["vat", "stamp"]);
 
+/** R209, BO-05 ("refus, impayés"): why the system leaves an order to an agent, in the order staff read them. */
+export const HOLD_REASONS = ["latePayment", "repeatedRefusals"] as const;
+export type HoldReason = (typeof HOLD_REASONS)[number];
+
+/**
+ * R209, BO-05: the risk of the customer. The caller reads what is late and counts the refused orders of its window; the limit is a
+ * setting, and null turns the refusal check off. Refusals at the limit hold the order.
+ */
+export function holdReasonsOf(risk: {
+  latePayment: boolean;
+  refusals: number;
+  refusalsLimit: number | null;
+}): HoldReason[] {
+  const reasons: HoldReason[] = [];
+  if (risk.latePayment) reasons.push("latePayment");
+  if (risk.refusalsLimit !== null && risk.refusals >= risk.refusalsLimit) {
+    reasons.push("repeatedRefusals");
+  }
+  return reasons;
+}
+
 /**
  * R209, D8: the system confirms an order by itself when the order is still `received`, the customer's phone is verified and
- * the account active, both addresses are pinned, and the total is at most the cap of the settings. "Sans retard de paiement"
- * and "à faible risque" have no data yet (follow-up issue): they are not checked. A null line other than VAT and stamp is a
- * missing price (Q11): an agent looks at the order. No cap (null) means no automatic confirmation: nothing is invented.
+ * the account active, both addresses are pinned, the total is at most the cap of the settings, and nothing holds it
+ * (`holdReasonsOf`: a late payment or repeated refusals). A null line other than VAT and stamp is a missing price (Q11): an
+ * agent looks at the order. No cap (null) means no automatic confirmation: nothing is invented.
  */
 export function canAutoConfirm(order: {
   status: OrderStatus;
@@ -59,11 +80,13 @@ export function canAutoConfirm(order: {
   totalMillimes: number;
   capMillimes: number | null;
   lines: readonly { kind: string; millimes: number | null }[];
+  holdReasons: readonly HoldReason[];
 }): boolean {
   return (
     order.status === "received" &&
     order.phoneVerified &&
     order.accountActive &&
+    order.holdReasons.length === 0 &&
     order.addressesPinned &&
     order.capMillimes !== null &&
     order.totalMillimes <= order.capMillimes &&

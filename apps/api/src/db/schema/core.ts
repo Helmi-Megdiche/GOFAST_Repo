@@ -117,6 +117,9 @@ export const pricingSettings = core.table("pricing_settings", {
   cancelFeeMillimes: millimes("cancel_fee_millimes").notNull().default(5000),
   /** D8: automatic confirmation up to this total (100 DT), PROVISIONAL (0012). */
   autoConfirmMaxMillimes: millimes("auto_confirm_max_millimes").notNull().default(100000),
+  /** R209, BO-05 (0112), PROVISIONAL (issue #106): this many refused orders in that many days and an agent confirms. Null: check off. */
+  autoConfirmRefusalsCount: integer("auto_confirm_refusals_count").default(3),
+  autoConfirmRefusalsDays: integer("auto_confirm_refusals_days").notNull().default(30),
   /** GH-187 R304: the B2B cash ceiling of an order (1 000 DT), PROVISIONAL, admin-editable (0023). */
   cashCeilingB2bMillimes: millimes("cash_ceiling_b2b_millimes").notNull().default(1000000),
   /** GH-234 R304: the B2C cash ceiling (500 DT, sourced), the warning level (80 %) and the handover cutoff hour (18, Africa/Tunis): PROVISIONAL (plan #234, approved by Helmi 15 Dec 2026), admin-editable (0033). */
@@ -317,6 +320,11 @@ export const orders = core.table("orders", {
   departureZoneId: uuid("departure_zone_id").references(() => zones.id),
   arrivalZoneId: uuid("arrival_zone_id").references(() => zones.id),
   addressUnconfirmed: boolean("address_unconfirmed").notNull().default(false),
+  /** R209, BO-05 (0112): why the system left the order to an agent, as found at its creation. */
+  holdReasons: text("hold_reasons")
+    .array()
+    .notNull()
+    .default(sql`'{}'`),
   senderName: text("sender_name"),
   senderPhone: text("sender_phone"),
   pickupSlotStart: tstz("pickup_slot_start"),

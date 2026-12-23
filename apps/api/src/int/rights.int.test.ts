@@ -1049,6 +1049,7 @@ const ORDER_WRITER: Record<string, Rights> = {
         "delivery_slot_start",
         "departure_zone_id",
         "fragile",
+        "hold_reasons", // RA6 (0112): core.hold_order, R209
         "lines",
         "null_lines",
         "packaging",
@@ -1460,6 +1461,8 @@ const CLAIM_WRITER: Record<string, Rights> = {
 // invoice tables (it can neither update nor delete an invoice, the guard trigger refuses it too).
 const SETTING_COLUMNS = [
   "auto_confirm_max_millimes",
+  "auto_confirm_refusals_count", // RA6 (0112)
+  "auto_confirm_refusals_days",
   "confirm_alert_express_minutes", // BOR4 (0093)
   "confirm_alert_standard_minutes",
   "cancel_fee_millimes", // RA3 (0107): the four fees, asked and approved
@@ -1572,7 +1575,16 @@ const INVOICE_WRITER: Record<string, Rights> = {
   },
   // MER7 (0079): the merchant home counts the deliveries by day and the reasons of the returns. Read only.
   "core.status_events": {
-    c: { SELECT: ["occurred_at", "order_id", "subject_id", "subject_type", "to_status"] },
+    c: {
+      SELECT: [
+        "occurred_at",
+        "order_id",
+        "reason_code", // RA6 (0112): core.order_risk counts the refusals of the recipients
+        "subject_id",
+        "subject_type",
+        "to_status",
+      ],
+    },
   },
   "core.mission_failures": { c: { SELECT: ["id", "occurred_at", "parcel_id", "reason_code"] } },
   // MER4 (0075): a payout takes the delivered parcels and writes their barcode on its statement.

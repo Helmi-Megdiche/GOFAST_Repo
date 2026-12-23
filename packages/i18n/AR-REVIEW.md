@@ -526,6 +526,8 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.roles.individual` | حريف فرد | Particulier | [ ] |
 | `backoffice.audit.roles.merchant` | تاجر | Commerçant | [ ] |
 | `backoffice.audit.settings.auto_confirm_max_millimes` | أقصى مبلغ يُؤكَّد تلقائيًا | Montant maximal confirmé sans vérification | [ ] |
+| `backoffice.audit.settings.auto_confirm_refusals_count` | عدد الطلبات المرفوضة التي تستوجب تحقّق موظف | Commandes refusées avant vérification par un agent | [ ] |
+| `backoffice.audit.settings.auto_confirm_refusals_days` | فترة احتساب حالات الرفض (بالأيام) | Période de comptage des refus (jours) | [ ] |
 | `backoffice.audit.settings.cancel_fee_millimes` | رسوم الإلغاء بعد وصول السائق | Frais d'annulation après l'arrivée du livreur | [ ] |
 | `backoffice.audit.settings.cash_ceiling_b2b_millimes` | سقف النقد للتجار | Plafond de caisse commerçants | [ ] |
 | `backoffice.audit.settings.cash_ceiling_b2c_millimes` | سقف النقد للأفراد | Plafond de caisse particuliers | [ ] |
@@ -1934,6 +1936,8 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.orders.detail.freightPayers.recipient` | المستلم | Le destinataire | [ ] |
 | `backoffice.orders.detail.freightPayers.sender` | المرسل | L'expéditeur | [ ] |
 | `backoffice.orders.detail.history` | السجل | Historique | [ ] |
+| `backoffice.orders.detail.holdReasons.latePayment` | على هذا العميل دفعة متأخرة: تحقّق قبل التأكيد. | Ce client a un paiement en retard : vérifiez avant de confirmer. | [ ] |
+| `backoffice.orders.detail.holdReasons.repeatedRefusals` | رُفضت مؤخرًا طلبات لهذا العميل عند التسليم: تحقّق قبل التأكيد. | Des commandes de ce client ont été refusées à la livraison récemment : vérifiez avant de confirmer. | [ ] |
 | `backoffice.orders.detail.lineNotConfirmed` | قيد التأكيد | À confirmer | [ ] |
 | `backoffice.orders.detail.loading` | جارٍ تحميل الطلب… | Chargement de la commande… | [ ] |
 | `backoffice.orders.detail.notFound.text` | هذا الطلب غير موجود أو تمت إزالته. | Cette commande n'existe pas ou a été supprimée. | [ ] |

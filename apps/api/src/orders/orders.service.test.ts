@@ -951,7 +951,10 @@ describe("GH-22 R209 Q1: createOrder gives the insert a way to auto-confirm, dec
       },
       { scope: null },
     );
-    return (t.inserted[0] as { autoConfirm: (x: LockedOrder) => boolean }).autoConfirm(f);
+    return (t.inserted[0] as { autoConfirm: (x: LockedOrder, h: string[]) => boolean }).autoConfirm(
+      f,
+      [],
+    );
   }
   it("confirms a verified customer under the cap with pinned addresses", async () => {
     expect(await autoDecision(facts(), true)).toBe(true);
@@ -989,7 +992,10 @@ describe("GH-22 R209 Q1: createOrder gives the insert a way to auto-confirm, dec
       { scope: null },
     );
     expect(
-      (t.inserted[0] as { autoConfirm: (x: LockedOrder) => boolean }).autoConfirm(facts()),
+      (t.inserted[0] as { autoConfirm: (x: LockedOrder, h: string[]) => boolean }).autoConfirm(
+        facts(),
+        [],
+      ),
     ).toBe(false);
   });
 });
@@ -1180,10 +1186,10 @@ describe("#181 review: the guest's write after the spend", () => {
       const { service, inserted } = build({ phoneKind });
       await service.createAsGuest(guest(body()), ctx);
       const plan = inserted[0] as {
-        autoConfirm: (f: unknown) => boolean;
+        autoConfirm: (f: unknown, h: string[]) => boolean;
         markPhoneVerified: boolean;
       };
-      expect(plan.autoConfirm(confirmable)).toBe(verified);
+      expect(plan.autoConfirm(confirmable, [])).toBe(verified);
       expect(plan.markPhoneVerified).toBe(false);
     },
   );

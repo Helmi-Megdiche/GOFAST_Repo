@@ -38,6 +38,8 @@ export const SETTING_NAMES = [
   "cash_warn_percent",
   "cash_handover_cutoff_hour",
   "auto_confirm_max_millimes",
+  "auto_confirm_refusals_count",
+  "auto_confirm_refusals_days",
   "mission_offer_seconds",
   "mission_refusals_alert",
   "driver_presence_seconds",

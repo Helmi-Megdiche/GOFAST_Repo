@@ -7,6 +7,8 @@ SettingName:
     - cash_warn_percent
     - cash_handover_cutoff_hour
     - auto_confirm_max_millimes
+    - auto_confirm_refusals_count
+    - auto_confirm_refusals_days
     - mission_offer_seconds
     - mission_refusals_alert
     - driver_presence_seconds
@@ -25,6 +27,8 @@ SettingName:
     One setting of the platform. Cash: `cash_ceiling_b2b_millimes` and `cash_ceiling_b2c_millimes` (R304, the cash one driver may hold for
     merchants and for individuals), `cash_warn_percent` (R701, the share of the ceiling that warns), `cash_handover_cutoff_hour` (R304, the hour in
     Africa/Tunis, the day after, when a handover is late). Risk: `auto_confirm_max_millimes` (an order above it waits for a manual confirmation),
+    `auto_confirm_refusals_count` and `auto_confirm_refusals_days` (R209, BO-05, PROVISIONAL: a customer with that many orders refused by the
+    recipient in that many days waits for a manual confirmation; a null count turns the check off),
     `mission_offer_seconds` and `mission_refusals_alert` (R303), `driver_presence_seconds` (R302), `proof_distance_alert_m` (R403),
     `driver_alerts_escalate_count` and `driver_alerts_window_hours` (R404). Delivery promise (SUI-01): `promise_express_hours` (hours after the
     pickup) and `promise_standard_days` (the midnight in Africa/Tunis that many days after the day of the pickup). Confirmation (R210,

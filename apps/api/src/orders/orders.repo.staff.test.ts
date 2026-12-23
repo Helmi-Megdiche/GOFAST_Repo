@@ -173,7 +173,8 @@ describe("BO-03 R105 GH-221: getOrder, staff block and actor", () => {
           { seq: "2", to_status: "confirmed", occurred_at: at },
           { seq: "3", to_status: "canceled", occurred_at: at },
         ];
-      if (t.includes("creator_kind")) return [{ creator_kind: "staff" }];
+      if (t.includes("creator_kind"))
+        return [{ creator_kind: "staff", hold_reasons: ["latePayment"] }];
       if (t.includes("from core.missions m"))
         return [
           {
@@ -196,6 +197,7 @@ describe("BO-03 R105 GH-221: getOrder, staff block and actor", () => {
     ]);
     expect(detail?.staff).toEqual({
       channel: "phone",
+      hold_reasons: ["latePayment"], // R209 BO-05
       driver: { id: "d1", name: "Driver Test", phone: "+21620000009" },
       active_mission: { id: "m1", kind: "pickup", status: "accepted" },
     });
@@ -215,11 +217,16 @@ describe("BO-03 R105 GH-221: getOrder, staff block and actor", () => {
 
   it("no active mission: driver and active_mission are null, and an order made by its customer is `web`", async () => {
     const { repo } = fake((t) => {
-      if (t.includes("creator_kind")) return [{ creator_kind: "customer" }];
+      if (t.includes("creator_kind")) return [{ creator_kind: "customer", hold_reasons: [] }];
       return rows(t);
     });
     const detail = await repo.get(staff, "11111111-1111-4111-8111-111111111111");
-    expect(detail?.staff).toEqual({ channel: "web", driver: null, active_mission: null });
+    expect(detail?.staff).toEqual({
+      channel: "web",
+      hold_reasons: [],
+      driver: null,
+      active_mission: null,
+    });
   });
 
   it("the mission read keeps only the active states of the domain", async () => {

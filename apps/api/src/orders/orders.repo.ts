@@ -7,6 +7,8 @@ import {
   isStorableTimestamp,
   DELIVERY_ATTEMPTS_MAX,
   MISSION_ACTIVE,
+  holdReasonsOf,
+  type HoldReason,
 } from "@fastgo/domain";
 import { sql, type SQL } from "drizzle-orm";
 import type { Db, DeadlockRetryOp, Tx } from "../db/index.ts";
@@ -186,6 +188,9 @@ async function creditRefusal(tx: Tx, companyId: string | null, amountMillimes: n
   );
   return (r.rows[0] as { refusal: CreditRefusal | null }).refusal;
 }
+
+/** DR05: the staff roles that confirm an order, as `core.assert_order_actor` holds them. */
+const CONFIRM_ROLES: ReadonlySet<string> = new Set(["agent", "operations", "admin"]);
 
 /** The reads and writes of the order module. Every call runs under the actor, so the RLS decides who sees what. */
 export class OrdersRepo implements OrdersPort {
@@ -507,12 +512,39 @@ export class OrdersRepo implements OrdersPort {
       );
     }
     // R209: the API decides under the lock (the domain rule), the definer only compares and sets (the system, no actor).
-    if (plan.autoConfirm(await this.lock(tx, orderId, "creator"))) {
+    const locked = await this.lock(tx, orderId, "creator");
+    // R209, BO-05: the reasons are kept whatever else keeps the order waiting (an unpinned address).
+    const holdReasons = await this.holdReasons(tx, orderId, at);
+    if (plan.autoConfirm(locked, holdReasons)) {
       await tx.execute(
         sql`select core.auto_confirm_order(${orderId}::uuid, ${at.toISOString()}::timestamptz)`,
       );
     }
     return (await this.read(tx, sql`o.id = ${orderId}::uuid`))[0]!;
+  }
+
+  /** R209, BO-05: the facts of the customer from the database, the rule of the domain, and the reasons written on the order. */
+  private async holdReasons(tx: Tx, orderId: string, at: Date): Promise<HoldReason[]> {
+    const risk = (
+      (
+        await tx.execute(
+          sql`select r.late_payment, r.refusals, s.auto_confirm_refusals_count as refusals_limit
+                from core.order_risk(${orderId}::uuid, ${at.toISOString()}::timestamptz) r, core.pricing_settings s`,
+        )
+      ).rows as Raw[]
+    )[0]!;
+    const reasons = holdReasonsOf({
+      latePayment: Boolean(risk.late_payment),
+      refusals: int(risk.refusals),
+      refusalsLimit: risk.refusals_limit === null ? null : int(risk.refusals_limit),
+    });
+    if (reasons.length > 0) {
+      // The names are the domain's own list, never an input: safe in an array literal.
+      await tx.execute(
+        sql`select core.hold_order(${orderId}::uuid, ${`{${reasons.join(",")}}`}::text[])`,
+      );
+    }
+    return reasons;
   }
 
   /** The order row. A collision on the tracking number rolls back to the savepoint and draws another (R203). */
@@ -729,7 +761,7 @@ export class OrdersRepo implements OrdersPort {
       const actors = staff ? await this.eventActors(tx, id, events) : null;
       return {
         ...stripCursor(order),
-        staff: staff ? await this.staffBlock(tx, id) : null,
+        staff: staff ? await this.staffBlock(tx, id, actor.role) : null,
         events: events.map((e) => ({
           status: e.to_status as OrderDetailOut["events"][number]["status"],
           at: iso(e.occurred_at),
@@ -776,10 +808,14 @@ export class OrdersRepo implements OrdersPort {
    * `phone`, any other is `web`; `api` waits for API clients. The active mission is the latest of `MISSION_ACTIVE` and its driver.
    * Runs under the staff login: the policies of `accounts` and `missions` are the ones that let staff read them (staff_reads_customers).
    */
-  private async staffBlock(tx: Tx, id: string): Promise<NonNullable<OrderDetailOut["staff"]>> {
+  private async staffBlock(
+    tx: Tx,
+    id: string,
+    role: string,
+  ): Promise<NonNullable<OrderDetailOut["staff"]>> {
     const creator = (
       await tx.execute(
-        sql`select c.kind as creator_kind from core.orders o left join core.accounts c on c.id = o.created_by where o.id = ${id}::uuid`,
+        sql`select c.kind as creator_kind, o.hold_reasons from core.orders o left join core.accounts c on c.id = o.created_by where o.id = ${id}::uuid`,
       )
     ).rows as Raw[];
     const mission = (
@@ -793,6 +829,10 @@ export class OrdersRepo implements OrdersPort {
     const m = mission[0];
     return {
       channel: creator[0]?.creator_kind === "staff" ? "phone" : "web",
+      // DR05: the reasons are for who confirms the order. The credit of a customer is not shown to the other roles (DR02, DR14).
+      hold_reasons: CONFIRM_ROLES.has(role)
+        ? ((creator[0]?.hold_reasons ?? []) as HoldReason[])
+        : [],
       driver:
         m && m.driver_id && m.driver_phone
           ? {
