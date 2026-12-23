@@ -1043,3 +1043,78 @@ describe("LIV-10 #490 the row cannot be written: the driver is told, and the wri
     expect(loadQueue("d1", { keepDone: true }).finished.m3).toMatchObject({ cashEntered: true });
   });
 });
+
+describe("LIV-10 #490 two tabs and a full photo store: the tab holding the image is not overtaken", () => {
+  /** Web Locks as far as the sender uses them; `close` is what the browser does when the tab that holds locks goes away. */
+  function webLocks() {
+    const taken = new Set<string>();
+    vi.stubGlobal("navigator", {
+      onLine: true,
+      locks: {
+        request: async (name: string, ...rest: unknown[]) => {
+          const work = rest.at(-1) as (lock: unknown) => Promise<unknown>;
+          if (taken.has(name)) return work(null);
+          taken.add(name);
+          try {
+            return await work({});
+          } finally {
+            taken.delete(name);
+          }
+        },
+        query: async () => ({ held: [...taken].map((name) => ({ name })) }),
+      },
+    });
+    return {
+      photos: () => [...taken].filter((name) => name.startsWith("fg.driver.photo.")),
+      close: () => taken.clear(),
+    };
+  }
+  async function keptInMemory() {
+    const locks = webLocks();
+    broken.put = true;
+    server.offline = true;
+    const holder = new DeliverySender("d1");
+    holder.start(deps);
+    const got = send(holder, photo("m1", "p1", 1));
+    await vi.waitFor(() => expect(got.out).toMatchObject({ kind: "kept" }));
+    server.offline = false;
+    server.requests.length = 0;
+    const other = new DeliverySender("d1");
+    other.start(deps);
+    return { locks, holder, other };
+  }
+
+  it("LIV-10 the second tab drops nothing and counts no try; the holder then sends and lets the lock go", async () => {
+    const { locks, holder, other } = await keptInMemory();
+    expect(locks.photos()).toHaveLength(1);
+    for (let i = 0; i < STUCK_TRIES; i += 1) await other.retry();
+    expect(server.requests).toEqual([]);
+    expect(items()).toHaveLength(1);
+    expect(loadQueue("d1").problems).toEqual({});
+    expect(other.isStuck(items()[0]!)).toBe(false);
+    await holder.retry();
+    expect(server.effects).toEqual(["m1 photo p1"]);
+    await flush();
+    expect(locks.photos()).toEqual([]);
+  });
+
+  it("LIV-10 once the holding tab is gone the image is lost, and said so", async () => {
+    const { locks, holder, other } = await keptInMemory();
+    holder.stop();
+    locks.close();
+    await other.retry();
+    expect(items()).toEqual([]);
+    expect(Object.values(loadQueue("d1").problems)[0]!.problem).toEqual({
+      kind: "photo",
+      reason: "lost",
+    });
+  });
+
+  it("LIV-10 the same tab after a stop and a start does not wait on itself", async () => {
+    const { holder } = await keptInMemory();
+    holder.stop();
+    holder.start(deps);
+    await holder.retry();
+    expect(server.effects).toEqual(["m1 photo p1"]);
+  });
+});

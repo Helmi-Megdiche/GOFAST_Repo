@@ -265,6 +265,8 @@ export class DeliverySender {
   /** The images of the items, also here so that a phone whose photo store is full still sends. */
   private blobs = new Map<string, Blob>();
   private unstored = new Set<string>();
+  /** By file, the release of the Web Lock that says "this tab holds that image in memory" (the store refused it). */
+  private claims = new Map<string, () => void>();
   /** What an item still waits for before it can be sent: its images and position, or the phone's check of its code. */
   private preparing = new Map<string, Promise<void>>();
   private inFlight = new Set<string>();
@@ -569,6 +571,9 @@ export class DeliverySender {
       if (!this.alive) return "stop";
       if (blob === "unreadable") return "unavailable";
       if (blob === null) {
+        // #490: another tab may hold the image in memory because its store refused it: that tab sends it, nothing is dropped here.
+        if (await this.heldElsewhere(entry.file)) return "stop";
+        if (!this.alive) return "stop";
         this.refused(item, { stage: "upload", reason: "lost" }, { kind: "photo", reason: "lost" });
         return "next";
       }
@@ -845,6 +850,7 @@ export class DeliverySender {
     for (const photo of item.photos ?? []) {
       this.blobs.delete(photo.file);
       this.unstored.delete(photo.file);
+      this.release(photo.file);
       if (stored) void photoStore.remove(photo.file);
     }
   }
@@ -852,7 +858,52 @@ export class DeliverySender {
   private forget(file: string): void {
     this.blobs.delete(file);
     this.unstored.delete(file);
+    this.release(file);
     void photoStore.remove(file);
+  }
+
+  private photoLock(file: string): string {
+    return `fg.driver.photo.${this.driverId}.${file}`;
+  }
+
+  /** Resolves once the lock is held (at once without Web Locks). Held until `release`; a stop keeps the image, so it keeps the lock. */
+  private claim(file: string): Promise<void> {
+    const locks = typeof navigator === "undefined" ? undefined : navigator.locks;
+    if (!locks || this.claims.has(file)) return Promise.resolve();
+    return new Promise((held) => {
+      void locks
+        .request(
+          this.photoLock(file),
+          () =>
+            new Promise<void>((release) => {
+              this.claims.set(file, release);
+              held();
+            }),
+        )
+        .catch(() => held());
+    });
+  }
+
+  private release(file: string): void {
+    this.claims.get(file)?.();
+    this.claims.delete(file);
+  }
+
+  /** Only another tab counts: this one has the image of its own claims in memory. */
+  private async heldElsewhere(file: string): Promise<boolean> {
+    if (this.claims.has(file)) return false;
+    try {
+      const { held } = await navigator.locks.query();
+      return held?.some((lock) => lock.name === this.photoLock(file)) ?? false;
+    } catch {
+      // No Web Locks: the file is taken as gone.
+      return false;
+    }
+  }
+
+  /** Tests only, through `resetSenders`: a closed tab loses its locks. */
+  releaseAll(): void {
+    for (const file of [...this.claims.keys()]) this.release(file);
   }
 
   /** A run ended: the screens still waiting on this mission get their answer, without one from the server. */
@@ -1042,8 +1093,13 @@ export class DeliverySender {
     position: Promise<ProofPosition | null> | undefined,
   ): Promise<void> {
     const read = position?.catch(() => null);
-    for (const file of files)
-      if (!(await photoStore.put(this.driverId, file.id, file.blob))) this.unstored.add(file.id);
+    for (const file of files) {
+      if (await photoStore.put(this.driverId, file.id, file.blob)) continue;
+      this.unstored.add(file.id);
+      // Held before the item stops being `saving`, which is what keeps another tab off it until then.
+      await this.claim(file.id);
+      if (!this.blobs.has(file.id)) this.release(file.id);
+    }
     const here = (await read) ?? null;
     this.update((s) => ({
       ...s,
@@ -1158,6 +1214,9 @@ export function senderFor(driverId: string): DeliverySender {
 
 /** Tests only: the app starting again (a reload forgets everything but the stored row and files). */
 export function resetSenders(): void {
-  for (const sender of senders.values()) sender.stop();
+  for (const sender of senders.values()) {
+    sender.stop();
+    sender.releaseAll();
+  }
   senders.clear();
 }
