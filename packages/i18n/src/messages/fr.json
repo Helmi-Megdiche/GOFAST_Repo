@@ -5453,7 +5453,45 @@
     },
     "unknownDevice": {
       "title": "Cet appareil n'est pas reconnu.",
-      "body": "Appelez votre responsable : <phone></phone>."
+      "body": "Appelez votre responsable : <phone></phone>.",
+      "start": "Première connexion"
+    },
+    "firstLaunch": {
+      "back": "Retour",
+      "phone": {
+        "title": "Quel est votre numéro ?",
+        "text": "Le numéro que votre responsable a enregistré. Nous y enverrons un code par SMS.",
+        "label": "Téléphone",
+        "invalid": "Numéro invalide : 8 chiffres.",
+        "submit": "Recevoir le code",
+        "sending": "Envoi…"
+      },
+      "code": {
+        "title": "Saisissez le code",
+        "sentTo": "Si ce numéro est enregistré, un SMS arrive au <phone></phone>.",
+        "label": "Code à {length} chiffres",
+        "submit": "Continuer",
+        "resendIn": "Renvoyer dans {seconds} s",
+        "resend": "Renvoyer le code",
+        "changeNumber": "Changer de numéro",
+        "help": "Pas de SMS ? Votre responsable doit d'abord enregistrer ce numéro.",
+        "incomplete": "Saisissez les {length} chiffres.",
+        "sent": "Nouveau code demandé.",
+        "already": "Un code a déjà été demandé. Si vous l'avez reçu, saisissez-le. Nouveau code possible à <at></at>.",
+        "wrong": "Code incorrect. {count, plural, one {Il reste # essai.} other {Il reste # essais.}}",
+        "expired": "Ce code a expiré. Demandez-en un nouveau.",
+        "noCode": "Aucun code en cours pour ce numéro. Demandez-en un nouveau.",
+        "busy": "L'enregistrement n'a pas abouti. Demandez un nouveau code.",
+        "locked": "Trop d'essais. Réessayez à <at></at>."
+      },
+      "pin": {
+        "choose": "Choisissez votre code PIN",
+        "confirm": "Saisissez-le une deuxième fois",
+        "mismatch": "Les deux codes PIN sont différents. Recommencez.",
+        "footer": "Il vous sera demandé à chaque connexion. Ne le donnez à personne.",
+        "saving": "Enregistrement du téléphone…"
+      },
+      "storage": "Ce téléphone ne peut pas garder son enregistrement. Quittez la navigation privée, puis réessayez."
     },
     "home": {
       "greeting": "Bonjour {name}",

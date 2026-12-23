@@ -23,3 +23,11 @@ export function setDeviceId(value: string): boolean {
   const id = value.trim().toLowerCase();
   return isDeviceId(id) && writeItem(DEVICE_ID_KEY, id);
 }
+
+/**
+ * True when `id` is really kept (re-read from storage). The first launch checks it before anything is sent: with storage that refuses
+ * writes, `getDeviceId()` gives a new id on every call and a registration would be spent on an id that is lost (LIV-01).
+ */
+export function isDeviceIdStored(id: string): boolean {
+  return readItem(DEVICE_ID_KEY) === id;
+}
