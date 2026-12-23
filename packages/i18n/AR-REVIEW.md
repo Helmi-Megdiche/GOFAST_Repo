@@ -4065,6 +4065,7 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.deliveryDone.body` | <ltr>{code}</ltr>، تم التسليم في <ltr>{time}</ltr> | <ltr>{code}</ltr>, remis à <ltr>{time}</ltr> | [ ] |
 | `driverApp.deliveryDone.next` | العودة إلى المهام | Retour aux missions | [ ] |
 | `driverApp.deliveryDone.title` | اكتمل التسليم | Livraison terminée | [ ] |
+| `driverApp.deliveryFail.alreadyWaiting` | أحد الطرود ينتظر الإرسال بالفعل. تحقق من القائمة، ثم أرسل من جديد. | Un des colis attend déjà son envoi. Vérifiez la liste, puis envoyez de nouveau. | [ ] |
 | `driverApp.deliveryFail.doneNotice` | تم التصريح بأن التسليم غير ممكن. تم إبلاغ المسؤول. | Livraison déclarée impossible. Le responsable est prévenu. | [ ] |
 | `driverApp.deliveryFail.keptNotice` | تم التصريح بأن التسليم غير ممكن. التصريح محفوظ على الهاتف وسيُرسل فور إمكانية الإرسال. | Livraison déclarée impossible. La déclaration est gardée sur le téléphone et partira dès que l'envoi sera possible. | [ ] |
 | `driverApp.deliveryFail.note` | تعليق | Commentaire | [ ] |

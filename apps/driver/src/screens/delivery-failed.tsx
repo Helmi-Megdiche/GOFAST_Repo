@@ -16,7 +16,7 @@ import { currentPosition } from "@/lib/position";
 type Problem =
   | { kind: "refusal"; reason: MissionRefusal }
   | { kind: "photo"; key: "photoInvalid" | "photoRefused" | "photoMissionEnded" }
-  | { kind: "reason" | "note" | "photoMissing" | "parcels" | "noRoom" }
+  | { kind: "reason" | "note" | "photoMissing" | "parcels" | "noRoom" | "alreadyWaiting" }
   | null;
 
 /**
@@ -154,7 +154,18 @@ export function FailStep({ mission }: { mission: Mission }) {
           void navigate(`/${locale}/missions`, { state: { notice: "deliveryFailedKept" } });
         else void navigate(detail);
         return;
-      case "waiting":
+      case "waiting": {
+        if (signal.aborted) return;
+        // #490: another tab declared or handed over some of them. They leave the choice; the others are still to declare.
+        const waits = (id: string) => out.parcelIds.includes(id);
+        if (open.every((i) => waits(i.parcelId))) {
+          void navigate(detail);
+          return;
+        }
+        setChosen((c) => c.filter((id) => !waits(id)));
+        setProblem({ kind: "alreadyWaiting" });
+        return;
+      }
       case "gone":
         if (!signal.aborted) void navigate(detail);
         return;
@@ -285,15 +296,17 @@ export function FailStep({ mission }: { mission: Mission }) {
             <Alert tone="error" className="text-start">
               {problem.kind === "noRoom"
                 ? to("noRoom")
-                : problem.kind === "photo"
-                  ? t(problem.key)
-                  : problem.kind === "reason"
-                    ? t("reasonMissing")
-                    : problem.kind === "photoMissing"
-                      ? t("photoMissing")
-                      : problem.kind === "parcels"
-                        ? t("parcelsMissing")
-                        : tp("refusal.reasonNoteRequired")}
+                : problem.kind === "alreadyWaiting"
+                  ? t("alreadyWaiting")
+                  : problem.kind === "photo"
+                    ? t(problem.key)
+                    : problem.kind === "reason"
+                      ? t("reasonMissing")
+                      : problem.kind === "photoMissing"
+                        ? t("photoMissing")
+                        : problem.kind === "parcels"
+                          ? t("parcelsMissing")
+                          : tp("refusal.reasonNoteRequired")}
             </Alert>
           )}
         </div>

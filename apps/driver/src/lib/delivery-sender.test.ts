@@ -706,7 +706,7 @@ describe("LIV-10 one sender per driver", () => {
     const sender = app();
     send(sender, photo("m1", "p1", 1));
     const again = await sender.submit(failure("m1", ["p1", "p2"], 2).action);
-    expect(again).toEqual({ kind: "waiting" });
+    expect(again).toEqual({ kind: "waiting", parcelIds: ["p1"] });
     expect(items()).toHaveLength(1);
   });
 

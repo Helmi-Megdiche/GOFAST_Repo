@@ -6396,7 +6396,8 @@
       "send": "Déclarer et passer à la suite",
       "sending": "Envoi en cours…",
       "doneNotice": "Livraison déclarée impossible. Le responsable est prévenu.",
-      "keptNotice": "Livraison déclarée impossible. La déclaration est gardée sur le téléphone et partira dès que l'envoi sera possible."
+      "keptNotice": "Livraison déclarée impossible. La déclaration est gardée sur le téléphone et partira dès que l'envoi sera possible.",
+      "alreadyWaiting": "Un des colis attend déjà son envoi. Vérifiez la liste, puis envoyez de nouveau."
     },
     "deliveryDone": {
       "title": "Livraison terminée",

@@ -102,8 +102,11 @@ export type SubmitOptions = {
 };
 
 export type Outcome =
-  /** A proof or failed delivery of one of these parcels already waits: nothing was added. */
-  | { kind: "waiting" }
+  /**
+   * A proof or failed delivery of one of these parcels already waits: nothing was added. `parcelIds`: the parcels of the mission that
+   * wait.
+   */
+  | { kind: "waiting"; parcelIds: string[] }
   | { kind: "done"; missionStatus: string; due: boolean }
   /** No answer yet, the sending goes on behind. `due`: the last parcel of a mission with cash, AL12 is to be entered now. */
   | {
@@ -324,13 +327,14 @@ export class DeliverySender {
   submit(action: PendingAction, options: SubmitOptions = {}): Promise<Outcome> {
     this.sync();
     const parcelIds = parcelsOf(action);
-    const waiting = this.state.items.some(
-      (i) =>
-        i.kind !== "cash" &&
-        i.missionId === action.missionId &&
-        parcelsOf(i).some((id) => parcelIds.includes(id)),
+    const waiting = this.state.items.flatMap((i) =>
+      i.kind !== "cash" && i.missionId === action.missionId ? parcelsOf(i) : [],
     );
-    if (waiting) return Promise.resolve({ kind: "waiting" });
+    if (waiting.some((id) => parcelIds.includes(id))) {
+      // Another tab may have added them since the last look: the screen reads them from here.
+      this.publish();
+      return Promise.resolve({ kind: "waiting", parcelIds: waiting });
+    }
     const at = pressedAt(action);
     const cash = options.mission?.cashMillimes;
     const item: Action = {

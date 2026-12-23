@@ -709,6 +709,54 @@ describe("LIV-10 photos taken without network (T16, T18)", () => {
     },
   );
 
+  /** Another tab queued a failed delivery of these parcels after this screen was drawn. */
+  const elsewhere = (parcelIds: string[]) =>
+    seed({
+      items: [
+        {
+          ...ahead.items[0],
+          failure: {
+            eventId: "f-other",
+            occurredAt: NOW,
+            parcels: parcelIds.map((parcelId) => ({
+              parcelId,
+              reasonCode: "recipientAbsent",
+              photoId: "k",
+              offlineFailedAttempts: 0,
+            })),
+          },
+        },
+      ],
+    });
+
+  it("LIV-10 #490 a parcel already waiting in another tab: the driver stays, it leaves the choice, the others go on the next send", async () => {
+    port.deliveryFailed.mockResolvedValue(refused("offline"));
+    await show(<FailStep mission={two()} />);
+    elsewhere([PARCEL]);
+    await failAndSend();
+    expect(path).toBe("/");
+    expect(host.querySelector('[role="alert"]')!.textContent).toBe(
+      "Un des colis attend déjà son envoi. Vérifiez la liste, puis envoyez de nouveau.",
+    );
+    const boxes = [...host.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')];
+    expect(boxes.map((b) => b.checked)).toEqual([true]);
+    expect(host.textContent).not.toContain("FG-X-1");
+    await act(async () => host.querySelector("form")!.requestSubmit());
+    await settle();
+    const mine = row().items.find((i) => i.kind === "failure" && i.failure.eventId !== "f-other");
+    expect(mine).toMatchObject({ failure: { parcels: [{ parcelId: "p2" }] } });
+    // Nothing left to hand over: back to the list, as for any last declaration that waits.
+    expect(path).toBe("/fr/missions");
+  });
+
+  it("LIV-10 #490 every parcel already waiting in another tab: back to the mission", async () => {
+    await show(<FailStep mission={two()} />);
+    elsewhere([PARCEL, "p2"]);
+    await failAndSend();
+    expect(path).toBe("/fr/missions/m1");
+    expect(row().items).toHaveLength(1);
+  });
+
   it("T15 LIV-10 a signature drawn again after a refusal is uploaded again", async () => {
     port.uploadPhoto.mockImplementation(async (_m, _b, key) => ({
       ok: true,
