@@ -327,6 +327,56 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.accounting.export.to` | إلى | Au | [ ] |
 | `backoffice.accounting.journalLater` | ستتوفر دفاتر المحاسبة لاحقًا. | Le journal comptable viendra plus tard. | [ ] |
 | `backoffice.accounting.title` | المحاسبة | Comptabilité | [ ] |
+| `backoffice.alerts.allKinds` | كل الأنواع | Tous les types | [ ] |
+| `backoffice.alerts.done.handled` | تم تحديد التنبيه كمعالج. | Alerte marquée comme traitée. | [ ] |
+| `backoffice.alerts.done.reopened` | تمت إعادة فتح التنبيه. | Alerte rouverte. | [ ] |
+| `backoffice.alerts.empty.all` | لا توجد تنبيهات. | Aucune alerte. | [ ] |
+| `backoffice.alerts.empty.handled` | لا يوجد تنبيه تمت معالجته. | Aucune alerte traitée. | [ ] |
+| `backoffice.alerts.empty.open` | لا يوجد تنبيه للمعالجة. | Aucune alerte à traiter. | [ ] |
+| `backoffice.alerts.error` | تعذر تحميل التنبيهات. | Les alertes n'ont pas pu être chargées. | [ ] |
+| `backoffice.alerts.handle` | تحديد كمعالج | Marquer comme traitée | [ ] |
+| `backoffice.alerts.handleFor` | تحديد كمعالج: {text} | Marquer comme traitée : {text} | [ ] |
+| `backoffice.alerts.handledBy` | تمت معالجته من قبل <name></name>، <time></time> | Traitée par <name></name>, <time></time> | [ ] |
+| `backoffice.alerts.kindLabel` | نوع التنبيه | Type d'alerte | [ ] |
+| `backoffice.alerts.kinds.agentValidationRequested` | طلب تأكيد | Validation demandée | [ ] |
+| `backoffice.alerts.kinds.attemptsExhausted` | فشل آخر محاولة | Dernier essai échoué | [ ] |
+| `backoffice.alerts.kinds.cashCeiling` | بلوغ سقف النقد | Plafond d'espèces atteint | [ ] |
+| `backoffice.alerts.kinds.cashCollectionGap` | فارق في التحصيل | Écart d'encaissement | [ ] |
+| `backoffice.alerts.kinds.cashEscalated` | فارق محال إلى الإدارة | Écart remonté à la direction | [ ] |
+| `backoffice.alerts.kinds.cashGap` | فارق في الصندوق | Écart de caisse | [ ] |
+| `backoffice.alerts.kinds.cashNotRemitted` | نقد غير مسلم | Espèces non reversées | [ ] |
+| `backoffice.alerts.kinds.ceilingWarn` | اقتراب من سقف النقد | Plafond d'espèces proche | [ ] |
+| `backoffice.alerts.kinds.confirmationWaiting` | في انتظار التأكيد | Confirmation en attente | [ ] |
+| `backoffice.alerts.kinds.driverAlertsRepeated` | تنبيهات متكررة لسائق | Alertes répétées d'un livreur | [ ] |
+| `backoffice.alerts.kinds.missionRefusals` | رفض متكرر | Refus répétés | [ ] |
+| `backoffice.alerts.kinds.proofCodeRepeated` | تكرار رمز التسليم | Code de remise répété | [ ] |
+| `backoffice.alerts.kinds.proofFar` | تسليم بعيد عن العنوان | Remise loin de l'adresse | [ ] |
+| `backoffice.alerts.kinds.proofMissing` | إثبات مفقود | Preuve manquante | [ ] |
+| `backoffice.alerts.kinds.proofRejected` | إثبات مرفوض | Preuve refusée | [ ] |
+| `backoffice.alerts.kinds.proofStateChanged` | تغير الحالة بعد الإثبات | État changé après la preuve | [ ] |
+| `backoffice.alerts.kinds.proofTampered` | إثبات معدل | Preuve modifiée | [ ] |
+| `backoffice.alerts.kinds.ttnDown` | تعذر الاتصال بـ TTN | TTN injoignable | [ ] |
+| `backoffice.alerts.kinds.ttnRejected` | فاتورة مرفوضة من TTN | Facture refusée par TTN | [ ] |
+| `backoffice.alerts.loading` | جارٍ تحميل التنبيهات… | Chargement des alertes… | [ ] |
+| `backoffice.alerts.meta` | <time></time> · <rule></rule> | <time></time> · <rule></rule> | [ ] |
+| `backoffice.alerts.metaDriver` | <time></time> · <driver></driver> · <rule></rule> | <time></time> · <driver></driver> · <rule></rule> | [ ] |
+| `backoffice.alerts.problem.denied` | دورك لا يسمح بتعديل هذا التنبيه. | Votre rôle ne permet pas de modifier cette alerte. | [ ] |
+| `backoffice.alerts.problem.gone` | لم يعد هذا التنبيه موجودا. | Cette alerte n'existe plus. | [ ] |
+| `backoffice.alerts.problem.settled` | تمت تسوية هذا التنبيه تلقائيا: لا يمكن إعادة فتحه. | Cette alerte s'est réglée d'elle-même : elle ne peut pas être rouverte. | [ ] |
+| `backoffice.alerts.problem.unavailable` | لم يتم حفظ التغيير. أعد المحاولة. | La modification n'a pas été enregistrée. Réessayez. | [ ] |
+| `backoffice.alerts.reopen` | إعادة فتح | Rouvrir | [ ] |
+| `backoffice.alerts.reopenFor` | إعادة فتح: {text} | Rouvrir : {text} | [ ] |
+| `backoffice.alerts.retry` | إعادة المحاولة | Réessayer | [ ] |
+| `backoffice.alerts.settledItself` | تمت تسويته تلقائيا، <time></time> | Réglée d'elle-même, <time></time> | [ ] |
+| `backoffice.alerts.subtitle` | التنبيهات الخاصة بدورك. | Les alertes pour votre rôle. | [ ] |
+| `backoffice.alerts.tabs.all` | الكل | Toutes | [ ] |
+| `backoffice.alerts.tabs.handled` | تمت معالجتها | Traitées | [ ] |
+| `backoffice.alerts.tabs.label` | حالة التنبيهات | État des alertes | [ ] |
+| `backoffice.alerts.tabs.open` | للمعالجة | À traiter | [ ] |
+| `backoffice.alerts.tabs.openCount` | للمعالجة (<n></n>) | À traiter (<n></n>) | [ ] |
+| `backoffice.alerts.title` | التنبيهات | Alertes | [ ] |
+| `backoffice.alerts.today` | اليوم | Aujourd'hui | [ ] |
+| `backoffice.alerts.yesterday` | أمس | Hier | [ ] |
 | `backoffice.audit.actions.account_claimLight` | استرجاع حساب مبسّط | Reprise d'un compte léger | [ ] |
 | `backoffice.audit.actions.account_closed` | إغلاق حساب | Fermeture de compte | [ ] |
 | `backoffice.audit.actions.account_createLight` | إنشاء حساب مبسّط | Création d'un compte léger | [ ] |
@@ -1119,6 +1169,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.dashboard.drivers.onRun` | في مهمة | En course | [ ] |
 | `backoffice.dashboard.drivers.title` | السائقون | Livreurs | [ ] |
 | `backoffice.dashboard.error` | لوحة المتابعة لا تستجيب. أعد المحاولة بعد قليل. | Le tableau de bord ne répond pas. Réessayez dans un instant. | [ ] |
+| `backoffice.dashboard.handle.alerts` | {count, plural, zero {لا تنبيهات} one {تنبيه واحد} two {تنبيهان} few {<n>#</n> تنبيهات} many {<n>#</n> تنبيهًا} other {<n>#</n> تنبيه}} | {count, plural, one {<n>#</n> alerte} other {<n>#</n> alertes}} | [ ] |
 | `backoffice.dashboard.handle.claims` | شكاوى حرجة | Réclamations critiques | [ ] |
 | `backoffice.dashboard.handle.incidents` | حوادث مفتوحة | Incidents ouverts | [ ] |
 | `backoffice.dashboard.handle.open` | فتح | Ouvrir | [ ] |
@@ -2867,6 +2918,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.shell.alerts.kind.missionRefusals` | الطلب <n></n>: تم رفضه عدة مرات، يجب إعادة تعيينه | Commande <n></n> : refusée plusieurs fois, à réaffecter | [ ] |
 | `backoffice.shell.alerts.kind.proofCodeRepeated` | الطلب <n></n>: تم إدخال رمز التسليم عدة مرات | Commande <n></n> : code de remise saisi plusieurs fois | [ ] |
 | `backoffice.shell.alerts.kind.proofFar` | الطلب <n></n>: تم التسليم بعيداً عن العنوان | Commande <n></n> : remise loin de l'adresse | [ ] |
+| `backoffice.shell.alerts.kind.proofMissing` | الطلب <n></n>: وصل السائق منذ وقت طويل ولا يوجد إثبات تسليم إلى الآن | Commande <n></n> : livreur arrivé depuis longtemps, toujours sans preuve de remise | [ ] |
 | `backoffice.shell.alerts.kind.proofRejected` | الطلب <n></n>: تم رفض إثبات التسليم | Commande <n></n> : preuve de remise refusée | [ ] |
 | `backoffice.shell.alerts.kind.proofStateChanged` | الطلب <n></n>: تغيّرت الحالة بعد إثبات التسليم | Commande <n></n> : l'état a changé après la preuve de remise | [ ] |
 | `backoffice.shell.alerts.kind.proofTampered` | يبدو أن إثبات تسليم قد تم تعديله | Une preuve de remise semble modifiée | [ ] |
@@ -2874,13 +2926,20 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.shell.alerts.kind.ttnRejected` | الطلب <n></n>: رفضت منصة TTN الفاتورة، يجب تصحيحها بفاتورة تعديل | Commande <n></n> : facture refusée par TTN, à corriger par un avoir | [ ] |
 | `backoffice.shell.alerts.label` | التنبيهات | Alertes | [ ] |
 | `backoffice.shell.alerts.named` | {text}، {time} | {text}, {time} | [ ] |
+| `backoffice.shell.alerts.openCash` | عرض الصناديق | Voir les caisses | [ ] |
+| `backoffice.shell.alerts.openCashFor` | عرض الصناديق: {text} | Voir les caisses : {text} | [ ] |
 | `backoffice.shell.alerts.openDriver` | عرض السائق | Voir le livreur | [ ] |
 | `backoffice.shell.alerts.openDriverFor` | عرض السائق: {text} | Voir le livreur : {text} | [ ] |
+| `backoffice.shell.alerts.openInvoices` | عرض الفواتير | Voir les factures | [ ] |
+| `backoffice.shell.alerts.openInvoicesFor` | عرض الفواتير: {text} | Voir les factures : {text} | [ ] |
 | `backoffice.shell.alerts.openOrder` | عرض الطلب | Voir la commande | [ ] |
 | `backoffice.shell.alerts.openOrderFor` | عرض الطلب: {text} | Voir la commande : {text} | [ ] |
 | `backoffice.shell.alerts.openParcels` | عرض الطرود للتأكيد | Voir les colis à valider | [ ] |
 | `backoffice.shell.alerts.openParcelsFor` | عرض الطرود للتأكيد: {text} | Voir les colis à valider : {text} | [ ] |
 | `backoffice.shell.alerts.ranked` | {text} ({rank}) | {text} ({rank}) | [ ] |
+| `backoffice.shell.bell.label` | {count, plural, zero {التنبيهات، لا شيء للمعالجة} one {التنبيهات، تنبيه واحد للمعالجة} two {التنبيهات، تنبيهان للمعالجة} few {التنبيهات، # تنبيهات للمعالجة} many {التنبيهات، # تنبيهًا للمعالجة} other {التنبيهات، # تنبيه للمعالجة}} | {count, plural, one {Alertes, # à traiter} other {Alertes, # à traiter}} | [ ] |
+| `backoffice.shell.bell.none` | التنبيهات | Alertes | [ ] |
+| `backoffice.shell.bell.over` | <n>99+</n> | <n>99+</n> | [ ] |
 | `backoffice.shell.closeMenu` | إغلاق القائمة | Fermer le menu | [ ] |
 | `backoffice.shell.language` | اللغة | Langue | [ ] |
 | `backoffice.shell.menu` | القائمة | Menu | [ ] |

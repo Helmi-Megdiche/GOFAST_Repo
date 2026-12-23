@@ -31,6 +31,7 @@ import type { FileStore } from "../files/file-store.ts";
 import { driverOptions } from "../driver/wiring.ts";
 import { meOptions } from "../me/wiring.ts";
 import { ordersOptions } from "../orders/wiring.ts";
+import { alertsOptions } from "../alerts/wiring.ts";
 import { auditOptions } from "../audit/wiring.ts";
 import { mergeOptions, pricingOptions } from "../pricing/wiring.ts";
 import { usersOptions } from "../users/wiring.ts";
@@ -133,6 +134,7 @@ beforeAll(async () => {
     merchantsOptions({ db, redis, imports: { redis, authSecret: SECRET } }),
     customersOptions({ db, redis, authSecret: SECRET }),
     auditOptions({ db }),
+    alertsOptions({ db }),
     zonesOptions({ db }),
     dispatchOptions({ authSecret: "s".repeat(40), db }),
     contactOptions({ ...deps, altchaHmacKey: HMAC, files: noFiles, captcha }),

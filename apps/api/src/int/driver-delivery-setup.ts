@@ -1,3 +1,4 @@
+import { alertsOptions } from "../alerts/wiring.ts";
 import { randomUUID } from "node:crypto";
 import type { NestFastifyApplication } from "@nestjs/platform-fastify";
 import pg from "pg";
@@ -52,6 +53,7 @@ export async function startDelivery(extra: { files?: MemoryFileStore } = {}) {
     driverOptions(deps),
     dispatchOptions({ db, authSecret: SECRET, now: () => new Date(clock.now) }),
     cashOptions({ db, now: () => new Date(clock.now) }),
+    alertsOptions({ db, now: () => new Date(clock.now) }),
     // SUI-05: the sender's reads of the proofs, only for the file that asks for them (it brings the object store).
     ...(extra.files ? [ordersOptions({ ...deps, proofs: { files: extra.files } })] : []),
   );
@@ -94,7 +96,7 @@ export async function startDelivery(extra: { files?: MemoryFileStore } = {}) {
     await q(`insert into core.driver_duty (driver_id, on_duty, since) values ($1, true, now())`, [
       done.driverId,
     ]);
-    return { id: done.driverId, bearer };
+    return { id: done.driverId, bearer, device };
   }
 
   /**
@@ -233,15 +235,19 @@ export async function startDelivery(extra: { files?: MemoryFileStore } = {}) {
       headers: { cookie: `session=${s.cookie}`, origin: ORIGIN },
     }) as unknown as Promise<Res>;
 
-  /** A cookie session of an existing account (a customer: the sender of an order). */
-  async function session(id: string) {
+  /** A cookie session of an existing account (a customer: the sender of an order; `false` for a merchant's, a phone binding for a driver's web session). */
+  async function session(
+    id: string,
+    persistent = true,
+    device?: { deviceId: string; bearer: boolean },
+  ) {
     const from = (
       await q(
         "select extract(epoch from sessions_valid_from)::text as v from core.accounts where id = $1",
         [id],
       )
     ).rows[0].v as string;
-    return { id, cookie: await new SessionStore(redis).create(id, true, from) };
+    return { id, cookie: await new SessionStore(redis).create(id, persistent, from, device) };
   }
 
   /** A scanned, stored photo of the mission (what the photo route writes), unused. */
