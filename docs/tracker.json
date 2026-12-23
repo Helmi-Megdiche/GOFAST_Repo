@@ -1277,7 +1277,7 @@
   {
    "id": "RC12",
    "group": "borest",
-   "title": "Tests of the back office and the driver app catch text nobody can see; a stalled answer of the back office ends with a message",
+   "title": "Tests of the three apps catch text nobody can see, in Arabic too; a stalled answer of the back office ends with a message",
    "state": "done",
    "prs": [515]
   },
