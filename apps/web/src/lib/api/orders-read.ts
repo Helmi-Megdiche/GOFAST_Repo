@@ -217,6 +217,7 @@ function detailOf(order: ApiOrder, history: ApiTracking, proofs: ApiProof[] | nu
       address: order.recipient.address,
     },
     totalMillimes: order.total_millimes,
+    ...(order.promo_code ? { promoCode: order.promo_code } : {}),
     priceLines: order.lines.map((line) => ({
       kind: line.kind,
       unitMillimes: line.unit_millimes,

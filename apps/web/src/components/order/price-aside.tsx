@@ -10,6 +10,7 @@ import { exampleMakeQuote } from "@/lib/order/example-data";
 import type { DraftQuote } from "@/lib/order/draft";
 import { priceRows, zoneName } from "@/lib/order/funnel";
 import { lowestFromPrice } from "@/lib/order/quotes";
+import { PromoCodeText } from "./promo-code";
 import { useCatalog } from "./use-catalog";
 
 /** Lowest example total, shown as "Dès …" once the delivery address is known (W12, W13). */
@@ -79,6 +80,16 @@ export function PriceTotal({ quote }: { quote: DraftQuote }) {
       <p className="font-display text-[30px] leading-tight font-bold">
         <Money millimes={quote.totalMillimes} />
       </p>
+      {quote.api?.promoCode && quote.lines.discount ? (
+        <p className="flex flex-wrap justify-between gap-x-3 text-sm">
+          <span className="text-muted">
+            {t.rich("discountWithCode", {
+              code: () => <PromoCodeText code={quote.api!.promoCode!} />,
+            })}
+          </span>
+          <Money millimes={quote.lines.discount.totalMillimes} />
+        </p>
+      ) : null}
       <p className="text-2xs text-muted">{t(quote.api ? "guaranteePlain" : "guarantee")}</p>
     </Card>
   );
@@ -125,7 +136,9 @@ export function PriceLines({ quote, serviceName }: { quote: DraftQuote; serviceN
     packaging: t("lines.packaging"),
     // Shown when no surcharge is in the price; else one row per surcharge below.
     surcharge: t("lines.noSurcharge"),
-    discount: t("lines.discount"),
+    discount: api?.promoCode
+      ? t.rich("discountWithCode", { code: () => <PromoCodeText code={api.promoCode!} /> })
+      : t("lines.discount"),
     vat: t("lines.vat"),
     stamp: t("lines.stamp"),
   };

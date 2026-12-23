@@ -67,6 +67,8 @@ export type PhoneOrderForm = {
   /** R607: the id of the quote whose total the freight box was ticked for. It counts for that quote only (RV-05). */
   freightQuoteId: string | null;
   termsAccepted: boolean;
+  /** CMD-10: the code the price is asked with, normalised; "" for none. Set once a quote accepted it. */
+  promoCode: string;
 };
 
 export const emptyForm = (senderName: string): PhoneOrderForm => ({
@@ -93,6 +95,7 @@ export const emptyForm = (senderName: string): PhoneOrderForm => ({
   payment: "",
   freightQuoteId: null,
   termsAccepted: false,
+  promoCode: "",
 });
 
 /** 1 to MAX_PARCELS parcels (the API's setting decides: `tooManyParcels`). Latin or Arabic-Indic digits. */
@@ -236,6 +239,8 @@ export function quoteRequest(
     ...(pickup ? { pickup_start_at: pickup.start_at } : {}),
     // R206: the price is the customer's (the grid of its company's contract), so the customer is part of what is asked.
     ...(customerId ? { customer_id: customerId } : {}),
+    // CMD-10: every quote of this order sends the code, so a new price keeps the discount.
+    ...(form.promoCode ? { promo_code: form.promoCode } : {}),
   };
 }
 
@@ -433,10 +438,13 @@ export async function findCustomer(client: ApiClient, input: string): Promise<Cu
 export type QuoteAnswer =
   | { status: "ok"; quote: Quote }
   | { status: "zoneRefused"; sides: { departure?: string; arrival?: string } }
-  | { status: "priceUnavailable" | "parcelsRefused" | "limited" }
+  | { status: "priceUnavailable" | "parcelsRefused" | "limited" | "promoInvalid" }
   | Failure;
 
-/** POST /v1/quotes (public). The 422 says which side is out of zone, that an offer has no price yet, or that the parcels are over a limit. */
+/**
+ * POST /v1/quotes (public). The 422 says which side is out of zone, that an offer has no price yet, that the parcels are over a limit or
+ * that the promo code cannot be used (CMD-10: one answer for every cause). 429 is also the limit on wrong codes.
+ */
 export async function requestQuote(client: ApiClient, body: QuoteRequest): Promise<QuoteAnswer> {
   try {
     const { data, error, response } = await client.POST("/v1/quotes", { body });
@@ -453,6 +461,7 @@ export async function requestQuote(client: ApiClient, body: QuoteRequest): Promi
         sides[name] = reason;
     }
     if (Object.keys(sides).length > 0) return { status: "zoneRefused", sides };
+    if (fields.some((field) => field.reason === "promoInvalid")) return { status: "promoInvalid" };
     if (fields.some((field) => field.reason === "priceUnavailable"))
       return { status: "priceUnavailable" };
     if (fields.some((field) => field.reason === "tooManyParcels" || field.reason === "tooHeavy"))
@@ -486,6 +495,7 @@ export type Refusal =
   | "tooManyParcels"
   | "freightPayerRequired"
   | "accountSuspended"
+  | "promoInvalid"
   | "invalid";
 export type PlaceAnswer =
   | { status: "created"; id: string }
@@ -508,6 +518,8 @@ const REFUSALS: Record<string, [RefusalField, Refusal]> = {
   freightPayerRequired: ["freight", "freightPayerRequired"],
   // The address is not the quoted one: the price is asked again.
   addressMismatch: ["quote", "quoteChanged"],
+  // CMD-10: the code of the quote cannot be used any more: it leaves the order and the price is asked again.
+  promoInvalid: ["quote", "promoInvalid"],
 };
 
 /** The field of a reason: a slot problem is on the pickup or on the delivery slot by the field name the API gives. */

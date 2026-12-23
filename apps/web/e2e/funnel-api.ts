@@ -111,6 +111,8 @@ export const ZONES = {
 } as const;
 
 export const TOTALS = { express: 17_250, standard: 12_750 } as const;
+/** CMD-10: what the fake takes off a quote with any promo code (the plan of a refusal says otherwise). */
+export const PROMO_DISCOUNT = 1_250;
 const PACKAGING = 2_300;
 
 export const catalog = (over: Partial<Catalog> = {}): Catalog => ({
@@ -186,7 +188,8 @@ export function quoteFor(body: QuoteRequest, options: QuoteOptions = {}): Quote 
   const surcharges = options.surcharges ?? [];
   const surcharge = surcharges.reduce((sum, item) => sum + item.millimes, 0);
   const rain = surcharges.find((item) => item.code === "rain");
-  const total = options.total ?? TOTALS[offer] + packaging + surcharge;
+  const discount = body.promo_code ? PROMO_DISCOUNT : 0;
+  const total = (options.total ?? TOTALS[offer] + packaging + surcharge) - discount;
   const line = (
     kind: Exclude<Quote["lines"][number]["kind"], "discount">,
     millimes: number | null,
@@ -213,17 +216,18 @@ export function quoteFor(body: QuoteRequest, options: QuoteOptions = {}): Quote 
     packaging: body.packaging,
     fragile: body.fragile,
     lines: [
-      line("base", total - packaging - surcharge),
+      line("base", total + discount - packaging - surcharge),
       line("distance", 0),
       line("weight", 0),
       line("options", 0),
       line("packaging", packaging),
       line("surcharge", surcharge),
-      { kind: "discount", unit_millimes: 0, count: 1, millimes: 0 },
+      { kind: "discount", unit_millimes: -discount || 0, count: 1, millimes: -discount || 0 },
       line("vat", null),
       line("stamp", null),
     ],
     total_millimes: total,
+    promo_code: body.promo_code?.replace(/\s+/g, "").toUpperCase() ?? null,
     amount_ht_millimes: null,
     amount_ttc_millimes: null,
     tax_basis: null,

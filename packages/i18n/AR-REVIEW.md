@@ -118,7 +118,9 @@ native-speaker review before release (CLAUDE.md).
 | `apiErrors.activeOrder` | لا تزال هناك طلبية قيد التنفيذ. يمكنك إغلاق حسابك بعد انتهائها. | Une commande est encore en cours. Vous pourrez fermer votre compte quand elle sera terminée. | [ ] |
 | `apiErrors.addressMismatch` | العنوانان ليسا عنواني السعر المحسوب: احسب السعر من جديد. | Les adresses ne sont pas celles du prix calculé : calculez le prix à nouveau. | [ ] |
 | `apiErrors.addressUnconfirmed` | تعذّر تحديد هذا العنوان على الخريطة: اختر المعتمدية من القائمة. | Cette adresse n'a pas pu être placée sur la carte : choisissez la délégation dans la liste. | [ ] |
+| `apiErrors.alreadyStopped` | تم إيقاف هذا الرمز الترويجي من قبل. | Ce code promo est déjà arrêté. | [ ] |
 | `apiErrors.claimOnly` | تم استلام الطرد بالفعل: قدّم شكوى. | Le colis est déjà pris en charge : faites une réclamation. | [ ] |
+| `apiErrors.codeTaken` | هذا الرمز مستعمل في رمز ترويجي آخر. | Ce code est déjà utilisé par un autre code promo. | [ ] |
 | `apiErrors.contractRequired` | الدفع على الحساب يتطلب عقدًا مصادقًا عليه. | Le paiement sur compte demande un contrat validé. | [ ] |
 | `apiErrors.feeRequired` | تغيّرت رسوم الإلغاء: راجعها قبل التأكيد. | Les frais d'annulation ont changé : vérifiez-les avant de confirmer. | [ ] |
 | `apiErrors.freightPayerRequired` | اقبل شروط دفع الشحن عند الاستلام لتتمكن من الدفع عند التسليم. | Acceptez les conditions du port dû pour payer à la livraison. | [ ] |
@@ -129,6 +131,7 @@ native-speaker review before release (CLAUDE.md).
 | `apiErrors.outOfZone` | هذا العنوان غير مشمول بالخدمة بعد. | Cette adresse n'est pas encore desservie. | [ ] |
 | `apiErrors.phoneRequired` | تحقّق من رقم هاتفك عبر رسالة نصية لإتمام الطلب. | Vérifiez votre numéro de téléphone par SMS pour passer commande. | [ ] |
 | `apiErrors.priceUnavailable` | سعر هذا الخيار غير متوفر بعد. | Le prix de cette option n'est pas encore disponible. | [ ] |
+| `apiErrors.promoInvalid` | هذا الرمز الترويجي غير صالح لهذا الطلب. | Ce code promo n'est pas valable pour cette commande. | [ ] |
 | `apiErrors.quoteChanged` | تغيّر السعر: راجع المجموع الجديد قبل التأكيد. | Le prix a changé : vérifiez le nouveau total avant de valider. | [ ] |
 | `apiErrors.slotInvalid` | الفترة الزمنية المختارة غير صالحة: تحقق من الأوقات أو اختر فترة لم تنقضِ بعد. | Le créneau choisi n'est pas valable : vérifiez les heures, ou choisissez un créneau à venir. | [ ] |
 | `apiErrors.surchargeIncomplete` | لا يمكن تفعيل هذه الرسوم الإضافية: ينقصها مبلغ أو حد أقصى أو ساعة. | Cette majoration ne peut pas être activée : il manque un montant, un plafond ou une heure. | [ ] |
@@ -173,6 +176,7 @@ native-speaker review before release (CLAUDE.md).
 | `apiPdf.label.recipient` | المستلم | Destinataire | [ ] |
 | `apiPdf.label.title` | الملصقات | Étiquettes | [ ] |
 | `apiPdf.lines.cancelFee` | رسوم الإلغاء | Frais d'annulation | [ ] |
+| `apiPdf.lines.discount` | تخفيض (رمز ترويجي) | Remise (code promo) | [ ] |
 | `apiPdf.lines.freight` | توصيل {service} | Livraison {service} | [ ] |
 | `apiPdf.lines.retryFee` | محاولة توصيل جديدة | Nouvelle tentative de livraison | [ ] |
 | `apiPdf.lines.returnFee` | رسوم الإرجاع، الطرد {index} | Frais de retour, colis {index} | [ ] |
@@ -445,6 +449,9 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.actions.pickupFeeDecided` | البت في رسوم التنقل | Frais de déplacement décidés | [ ] |
 | `backoffice.audit.actions.priceListApproved` | المصادقة على جدول أسعار | Validation d'une grille de prix | [ ] |
 | `backoffice.audit.actions.priceListPrepared` | إعداد جدول أسعار | Préparation d'une grille de prix | [ ] |
+| `backoffice.audit.actions.promoCodeApproved` | المصادقة على رمز ترويجي | Code promo validé | [ ] |
+| `backoffice.audit.actions.promoCodePrepared` | إعداد رمز ترويجي | Code promo préparé | [ ] |
+| `backoffice.audit.actions.promoCodeStopped` | إيقاف رمز ترويجي | Code promo arrêté | [ ] |
 | `backoffice.audit.actions.proof_fileErased` | حُذف ملف إثبات التسليم | Fichier de preuve effacé | [ ] |
 | `backoffice.audit.actions.refundEntered` | تسجيل استرجاع مبلغ | Saisie d'un remboursement | [ ] |
 | `backoffice.audit.actions.roleChange_approved` | المصادقة على تغيير الدور | Changement de rôle validé | [ ] |
@@ -510,6 +517,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.entities.parcel` | طرد | Colis | [ ] |
 | `backoffice.audit.entities.payment` | دفعة | Règlement | [ ] |
 | `backoffice.audit.entities.priceList` | جدول أسعار | Grille de prix | [ ] |
+| `backoffice.audit.entities.promoCode` | رمز ترويجي | Code promo | [ ] |
 | `backoffice.audit.entities.refund` | استرجاع مبلغ | Remboursement | [ ] |
 | `backoffice.audit.entities.setting` | إعداد | Paramètre | [ ] |
 | `backoffice.audit.entities.surcharge` | زيادة | Majoration | [ ] |
@@ -536,26 +544,35 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.export.error` | فشل التصدير. لم يُنشأ أي ملف. | L'export a échoué. Aucun fichier n'a été créé. | [ ] |
 | `backoffice.audit.export.truncated` | اقتُطع الملف عند <n>{max}</n> سطرًا. اختر فترة أقصر. | Le fichier est coupé à <n>{max}</n> lignes. Réduisez la période. | [ ] |
 | `backoffice.audit.fields.active` | مفعّل | Actif | [ ] |
+| `backoffice.audit.fields.amount_millimes` | المبلغ | Montant | [ ] |
 | `backoffice.audit.fields.assignee_id` | المكلّف | Responsable | [ ] |
 | `backoffice.audit.fields.body_ar` | النص العربي | Texte arabe | [ ] |
 | `backoffice.audit.fields.body_en` | النص الإنجليزي | Texte anglais | [ ] |
 | `backoffice.audit.fields.body_fr` | النص الفرنسي | Texte français | [ ] |
 | `backoffice.audit.fields.category` | الصنف | Catégorie | [ ] |
 | `backoffice.audit.fields.closed_at` | تاريخ الإغلاق | Clôturée le | [ ] |
+| `backoffice.audit.fields.code` | الرمز | Code | [ ] |
 | `backoffice.audit.fields.contact_name` | اسم جهة الاتصال | Nom du contact | [ ] |
 | `backoffice.audit.fields.email` | البريد الإلكتروني | E-mail | [ ] |
+| `backoffice.audit.fields.ends_on` | اليوم الأخير | Dernier jour | [ ] |
 | `backoffice.audit.fields.fees` | الرسوم الإضافية | Suppléments | [ ] |
 | `backoffice.audit.fields.fields` | الحقول المعدّلة | Champs modifiés | [ ] |
 | `backoffice.audit.fields.governorate` | الولاية | Gouvernorat | [ ] |
+| `backoffice.audit.fields.kind` | نوع التخفيض | Type de remise | [ ] |
+| `backoffice.audit.fields.max_discount_millimes` | أقصى تخفيض | Remise maximale | [ ] |
+| `backoffice.audit.fields.max_uses` | مجموع الاستعمالات | Utilisations au total | [ ] |
+| `backoffice.audit.fields.max_uses_per_customer` | الاستعمالات لكل عميل | Utilisations par client | [ ] |
 | `backoffice.audit.fields.name` | الاسم | Nom | [ ] |
 | `backoffice.audit.fields.name_ar` | الاسم بالعربية | Nom arabe | [ ] |
 | `backoffice.audit.fields.name_en` | الاسم بالإنجليزية | Nom anglais | [ ] |
 | `backoffice.audit.fields.pending_role` | الدور المطلوب | Rôle demandé | [ ] |
+| `backoffice.audit.fields.percent` | النسبة | Pourcentage | [ ] |
 | `backoffice.audit.fields.phone` | الهاتف | Téléphone | [ ] |
 | `backoffice.audit.fields.points` | الحدود | Contour | [ ] |
 | `backoffice.audit.fields.prices` | الأسعار | Prix | [ ] |
 | `backoffice.audit.fields.priority` | الأولوية | Priorité | [ ] |
 | `backoffice.audit.fields.role` | الدور | Rôle | [ ] |
+| `backoffice.audit.fields.starts_on` | اليوم الأول | Premier jour | [ ] |
 | `backoffice.audit.fields.state` | الحالة | État | [ ] |
 | `backoffice.audit.fields.status` | الحالة | État | [ ] |
 | `backoffice.audit.fields.tax_number` | المعرّف الجبائي | Matricule fiscal | [ ] |
@@ -650,11 +667,16 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.words.category_delay` | تأخير | Retard | [ ] |
 | `backoffice.audit.words.category_loss` | ضياع | Perte | [ ] |
 | `backoffice.audit.words.category_other` | أخرى | Autre | [ ] |
+| `backoffice.audit.words.kind_amount` | مبلغ قار | Montant fixe | [ ] |
+| `backoffice.audit.words.kind_percent` | نسبة مئوية | Pourcentage | [ ] |
 | `backoffice.audit.words.priority_critical` | حرجة | Critique | [ ] |
 | `backoffice.audit.words.priority_high` | عالية | Haute | [ ] |
 | `backoffice.audit.words.priority_normal` | عادية | Normale | [ ] |
 | `backoffice.audit.words.state_open` | مفتوحة | Ouverte | [ ] |
 | `backoffice.audit.words.state_resolved` | تم حلها | Résolue | [ ] |
+| `backoffice.audit.words.status_approved` | مصادق عليه | Validé | [ ] |
+| `backoffice.audit.words.status_draft` | مسودة | Brouillon | [ ] |
+| `backoffice.audit.words.status_stopped` | موقوف | Arrêté | [ ] |
 | `backoffice.audit.yes` | نعم | Oui | [ ] |
 | `backoffice.cash.caption` | قائمة الصناديق | Liste des caisses | [ ] |
 | `backoffice.cash.columns.counted` | المعدود | Compté | [ ] |
@@ -2088,6 +2110,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.invoices.detail.error` | تعذّر تحميل الفاتورة. | Impossible de charger la facture. | [ ] |
 | `backoffice.invoices.detail.issuedOn` | تاريخ الإصدار | Émise le | [ ] |
 | `backoffice.invoices.detail.lines.cancelFee` | رسوم الإلغاء | Frais d'annulation | [ ] |
+| `backoffice.invoices.detail.lines.discount` | تخفيض (الرمز الترويجي) | Remise (code promo) | [ ] |
 | `backoffice.invoices.detail.lines.freight` | توصيل {service} | Livraison {service} | [ ] |
 | `backoffice.invoices.detail.lines.other` | خدمة أخرى | Autre prestation | [ ] |
 | `backoffice.invoices.detail.lines.retryFee` | محاولة توصيل جديدة | Nouvelle tentative de livraison | [ ] |
@@ -2403,6 +2426,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.orders.detail.weightPrice.pending` | السعر الجديد <amount></amount> في انتظار التاجر منذ <date></date>. | Nouveau prix de <amount></amount> en attente du marchand depuis le <date></date>. | [ ] |
 | `backoffice.orders.detail.weightPrice.refused` | رفض التاجر السعر الجديد <amount></amount> في <date></date>. التسليم معلّق. | Nouveau prix de <amount></amount> refusé par le marchand le <date></date>. La livraison est en attente. | [ ] |
 | `backoffice.orders.detail.yes` | نعم | Oui | [ ] |
+| `backoffice.orders.discountCode` | تخفيض (<code></code>) | Remise (<code></code>) | [ ] |
 | `backoffice.orders.edit.addressHint` | العنوان المعدَّل يفقد موضعه على الخريطة وقد يحتاج إلى تحقق. | Une adresse modifiée perd son repère sur la carte et peut demander une vérification. | [ ] |
 | `backoffice.orders.edit.back` | العودة إلى الطلب | Retour à la commande | [ ] |
 | `backoffice.orders.edit.countFixed` | لا يمكن تغيير عدد الطرود. | Le nombre de colis ne peut pas changer. | [ ] |
@@ -2563,6 +2587,17 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.orders.phoneOrder.price.needQuote` | احسب السعر أولًا. | Calculez d'abord le prix. | [ ] |
 | `backoffice.orders.phoneOrder.price.title` | ملخص يُقرأ على العميل | Récapitulatif à lire au client | [ ] |
 | `backoffice.orders.phoneOrder.price.valid` | السعر مضمون حتى <time></time>. | Prix garanti jusqu'à <time></time>. | [ ] |
+| `backoffice.orders.phoneOrder.promo.applied` | تم تطبيق الرمز <code></code>. | Code <code></code> appliqué. | [ ] |
+| `backoffice.orders.phoneOrder.promo.apply` | تطبيق | Appliquer | [ ] |
+| `backoffice.orders.phoneOrder.promo.applying` | جارٍ التحقق… | Vérification… | [ ] |
+| `backoffice.orders.phoneOrder.promo.failed` | تعذّر التحقق من الرمز. أعد المحاولة. | Le code n'a pas pu être vérifié. Réessayez. | [ ] |
+| `backoffice.orders.phoneOrder.promo.invalid` | الرمز الترويجي غير صالح لهذا الطلب. | Ce code promo n'est pas valable pour cette commande. | [ ] |
+| `backoffice.orders.phoneOrder.promo.label` | الرمز الترويجي (اختياري) | Code promo (facultatif) | [ ] |
+| `backoffice.orders.phoneOrder.promo.limited` | تعذّر التحقق من الرمز الآن: محاولات كثيرة. أعد المحاولة بعد دقائق. | Le code ne peut pas être vérifié pour le moment : trop d'essais. Réessayez dans quelques minutes. | [ ] |
+| `backoffice.orders.phoneOrder.promo.pending` | هذا الرمز غير محتسب في السعر: اضغط على «تطبيق». | Ce code n'est pas compté dans le prix : appuyez sur « Appliquer ». | [ ] |
+| `backoffice.orders.phoneOrder.promo.remove` | إزالة الرمز | Retirer le code | [ ] |
+| `backoffice.orders.phoneOrder.promo.removed` | لم يعد الرمز الترويجي صالحًا وتمت إزالته. اقرأ السعر الجديد على العميل قبل إنشاء الطلب. | Le code promo n'est plus valable : il a été retiré. Relisez le nouveau prix au client avant de créer la commande. | [ ] |
+| `backoffice.orders.phoneOrder.promo.unapplied` | طبّق الرمز الترويجي أو امسحه قبل إنشاء الطلب. | Appliquez le code ou effacez-le avant de créer la commande. | [ ] |
 | `backoffice.orders.phoneOrder.retry` | إعادة المحاولة | Réessayer | [ ] |
 | `backoffice.orders.phoneOrder.retryCreate` | إعادة المحاولة | Réessayer | [ ] |
 | `backoffice.orders.phoneOrder.sections.customer` | العميل | Client | [ ] |
@@ -3068,6 +3103,100 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.pricing.prices.separator` | ؛  |  ;  | [ ] |
 | `backoffice.pricing.prices.zone` | منطقة الوصول | Zone d'arrivée | [ ] |
 | `backoffice.pricing.prices.zoneInactive` | منطقة غير نشطة | Zone inactive | [ ] |
+| `backoffice.pricing.promos.applies` | يُطبَّق التخفيض على النقل فقط (السعر الأساسي والمسافة والوزن)، ولا يشمل الخيارات أو التغليف أو الزيادات أو الأداء على القيمة المضافة أو الطابع. | La remise porte sur le transport seulement (base, distance, poids), jamais sur les options, l'emballage, les majorations, la TVA ou le timbre. | [ ] |
+| `backoffice.pricing.promos.approve` | مصادقة | Valider | [ ] |
+| `backoffice.pricing.promos.approveConfirm` | المصادقة على الرمز | Valider le code | [ ] |
+| `backoffice.pricing.promos.approveOf` | المصادقة على الرمز {code} | Valider le code {code} | [ ] |
+| `backoffice.pricing.promos.approveText` | سيتمكن العملاء من استعمال هذا الرمز بهذه الشروط التي لا تتغير. | Les clients pourront utiliser ce code avec ces conditions, qui ne changent plus. | [ ] |
+| `backoffice.pricing.promos.approveTitle` | المصادقة على الرمز {code} | Valider le code {code} | [ ] |
+| `backoffice.pricing.promos.approved` | تمت المصادقة على الرمز. | Code validé. | [ ] |
+| `backoffice.pricing.promos.approvedBy` | صادق عليه <name></name> | Validé par <name></name> | [ ] |
+| `backoffice.pricing.promos.cancel` | إلغاء | Annuler | [ ] |
+| `backoffice.pricing.promos.columns.action` | الإجراء | Action | [ ] |
+| `backoffice.pricing.promos.columns.code` | الرمز | Code | [ ] |
+| `backoffice.pricing.promos.columns.discount` | التخفيض | Remise | [ ] |
+| `backoffice.pricing.promos.columns.people` | الإعداد والمصادقة | Préparé et validé | [ ] |
+| `backoffice.pricing.promos.columns.uses` | الاستعمالات | Utilisations | [ ] |
+| `backoffice.pricing.promos.created` | تم إعداد الرمز. تبقى المصادقة عليه. | Code préparé. Il reste à le valider. | [ ] |
+| `backoffice.pricing.promos.dates` | من <from></from> إلى <to></to> | Du <from></from> au <to></to> | [ ] |
+| `backoffice.pricing.promos.empty` | لا يوجد رمز ترويجي. | Aucun code promo. | [ ] |
+| `backoffice.pricing.promos.error` | تعذّر تحميل الرموز الترويجية. | Impossible de charger les codes promo. | [ ] |
+| `backoffice.pricing.promos.errors.alreadyStopped` | هذا الرمز الترويجي موقوف بالفعل. | Ce code promo est déjà arrêté. | [ ] |
+| `backoffice.pricing.promos.errors.amountInvalid` | هذا المبلغ غير مقبول. | Ce montant n'est pas accepté. | [ ] |
+| `backoffice.pricing.promos.errors.busy` | الطلب لا يزال قيد المعالجة. أعد المحاولة بعد لحظات. | La demande est encore en cours. Réessayez dans un instant. | [ ] |
+| `backoffice.pricing.promos.errors.ceilingInvalid` | هذا المبلغ غير مقبول. | Ce montant n'est pas accepté. | [ ] |
+| `backoffice.pricing.promos.errors.codeInvalid` | هذا الرمز غير مقبول. | Ce code n'est pas accepté. | [ ] |
+| `backoffice.pricing.promos.errors.codeTaken` | هذا الرمز مستعمل في رمز ترويجي آخر. | Ce code est déjà utilisé par un autre code promo. | [ ] |
+| `backoffice.pricing.promos.errors.endsInvalid` | اليوم الأخير غير مقبول. | Le dernier jour n'est pas accepté. | [ ] |
+| `backoffice.pricing.promos.errors.endsPast` | هذا التاريخ قد مضى. | Cette date est passée. | [ ] |
+| `backoffice.pricing.promos.errors.forbidden` | دورك لا يسمح بهذا الإجراء. | Votre rôle n'a pas le droit d'effectuer cette action. | [ ] |
+| `backoffice.pricing.promos.errors.invalid` | المعلومات المرسلة غير صالحة. | Les informations envoyées ne sont pas valides. | [ ] |
+| `backoffice.pricing.promos.errors.keyReused` | أُرسل هذا الطلب من قبل بمحتوى آخر. حدّث الصفحة. | Cette demande a déjà été envoyée avec un autre contenu. Rechargez la page. | [ ] |
+| `backoffice.pricing.promos.errors.maxUsesInvalid` | هذا العدد غير مقبول. | Ce nombre n'est pas accepté. | [ ] |
+| `backoffice.pricing.promos.errors.notDraft` | لم يعد هذا الرمز مسودة. | Ce code n'est plus un brouillon. | [ ] |
+| `backoffice.pricing.promos.errors.notFound` | العنصر غير موجود. حدّث الصفحة. | Élément introuvable. Actualisez la page. | [ ] |
+| `backoffice.pricing.promos.errors.perCustomerInvalid` | هذا العدد غير مقبول. | Ce nombre n'est pas accepté. | [ ] |
+| `backoffice.pricing.promos.errors.percentInvalid` | هذه النسبة غير مقبولة. | Ce pourcentage n'est pas accepté. | [ ] |
+| `backoffice.pricing.promos.errors.sameActor` | أنت من أعدّ هذا الرمز: يجب أن يصادق عليه شخص آخر. | Vous avez préparé ce code : une autre personne doit le valider. | [ ] |
+| `backoffice.pricing.promos.errors.startsInvalid` | هذا التاريخ غير مقبول. | Cette date n'est pas acceptée. | [ ] |
+| `backoffice.pricing.promos.errors.startsPast` | هذا التاريخ قد مضى. | Cette date est passée. | [ ] |
+| `backoffice.pricing.promos.errors.unavailable` | الخدمة لا تستجيب. أعد المحاولة. | Le service ne répond pas. Réessayez. | [ ] |
+| `backoffice.pricing.promos.form.amount` | مبلغ التخفيض (TND) | Montant de la remise (TND) | [ ] |
+| `backoffice.pricing.promos.form.ceiling` | أقصى تخفيض للطلب الواحد (TND) | Remise maximale par commande (TND) | [ ] |
+| `backoffice.pricing.promos.form.code` | الرمز | Code | [ ] |
+| `backoffice.pricing.promos.form.codeHint` | من 4 إلى 20 حرفًا: حروف لاتينية وأرقام وشرطات. | 4 à 20 caractères : lettres sans accent, chiffres et tirets. | [ ] |
+| `backoffice.pricing.promos.form.endsOn` | اليوم الأخير (مشمول) | Dernier jour (inclus) | [ ] |
+| `backoffice.pricing.promos.form.kind` | نوع التخفيض | Type de remise | [ ] |
+| `backoffice.pricing.promos.form.kindAmount` | مبلغ قار | Montant fixe | [ ] |
+| `backoffice.pricing.promos.form.kindPercent` | نسبة مئوية | Pourcentage | [ ] |
+| `backoffice.pricing.promos.form.maxCost` | الكلفة القصوى للرمز: <amount></amount> | Coût maximal du code : <amount></amount> | [ ] |
+| `backoffice.pricing.promos.form.maxUses` | مجموع الاستعمالات | Utilisations au total | [ ] |
+| `backoffice.pricing.promos.form.perCustomer` | الاستعمالات لكل عميل | Utilisations par client | [ ] |
+| `backoffice.pricing.promos.form.percent` | النسبة (%) | Pourcentage (%) | [ ] |
+| `backoffice.pricing.promos.form.problems.aboveTotal` | لا يتجاوز مجموع الاستعمالات. | Pas plus que le total des utilisations. | [ ] |
+| `backoffice.pricing.promos.form.problems.amount` | أدخل مبلغًا أكبر من صفر. | Saisissez un montant supérieur à zéro. | [ ] |
+| `backoffice.pricing.promos.form.problems.beforeStart` | لا يمكن أن يسبق اليوم الأخير اليوم الأول. | Le dernier jour ne peut pas précéder le premier. | [ ] |
+| `backoffice.pricing.promos.form.problems.count` | أدخل عددًا صحيحًا من 1 إلى {max}. | Saisissez un nombre entier de 1 à {max}. | [ ] |
+| `backoffice.pricing.promos.form.problems.format` | من 4 إلى 20 حرفًا: حروف لاتينية وأرقام وشرطات (ليست في البداية ولا في النهاية). | 4 à 20 caractères : lettres sans accent, chiffres et tirets (pas au début ni à la fin). | [ ] |
+| `backoffice.pricing.promos.form.problems.past` | هذا التاريخ قد مضى. | Cette date est passée. | [ ] |
+| `backoffice.pricing.promos.form.problems.percent` | أدخل عددًا صحيحًا من 1 إلى 100. | Saisissez un nombre entier de 1 à 100. | [ ] |
+| `backoffice.pricing.promos.form.problems.required` | هذا الحقل إجباري. | Ce champ est obligatoire. | [ ] |
+| `backoffice.pricing.promos.form.startsOn` | اليوم الأول | Premier jour | [ ] |
+| `backoffice.pricing.promos.form.submit` | إعداد الرمز | Préparer le code | [ ] |
+| `backoffice.pricing.promos.form.title` | رمز جديد | Nouveau code | [ ] |
+| `backoffice.pricing.promos.given` | التخفيض الممنوح: <amount></amount> | Remise accordée : <amount></amount> | [ ] |
+| `backoffice.pricing.promos.loading` | جارٍ تحميل الرموز الترويجية… | Chargement des codes promo… | [ ] |
+| `backoffice.pricing.promos.nameMissing` | الاسم غير متوفر | Nom non disponible | [ ] |
+| `backoffice.pricing.promos.new` | رمز جديد | Nouveau code | [ ] |
+| `backoffice.pricing.promos.noContract` | لا يمكن للشركات التي لديها عقد استعمال رمز. | Les sociétés avec un contrat ne peuvent pas utiliser de code. | [ ] |
+| `backoffice.pricing.promos.notApproved` | لم تتم المصادقة بعد | Pas encore validé | [ ] |
+| `backoffice.pricing.promos.own` | هذا رمزك: يصادق عليه شخص آخر. | Votre code : une autre personne le valide. | [ ] |
+| `backoffice.pricing.promos.perCustomer` | <n></n> لكل عميل | <n></n> par client | [ ] |
+| `backoffice.pricing.promos.percentDiscount` | <percent></percent>، بحد أقصى <ceiling></ceiling> | <percent></percent>, <ceiling></ceiling> maximum | [ ] |
+| `backoffice.pricing.promos.percentValue` | {n}% | {n} % | [ ] |
+| `backoffice.pricing.promos.preparedBy` | أعدّه <name></name> | Préparé par <name></name> | [ ] |
+| `backoffice.pricing.promos.sending` | جارٍ الإرسال… | Envoi… | [ ] |
+| `backoffice.pricing.promos.state.active` | نشط | Actif | [ ] |
+| `backoffice.pricing.promos.state.draft` | مسودة | Brouillon | [ ] |
+| `backoffice.pricing.promos.state.ended` | منتهٍ | Terminé | [ ] |
+| `backoffice.pricing.promos.state.scheduled` | مبرمج | Programmé | [ ] |
+| `backoffice.pricing.promos.state.stopped` | موقوف | Arrêté | [ ] |
+| `backoffice.pricing.promos.state.usedUp` | مستنفد | Épuisé | [ ] |
+| `backoffice.pricing.promos.stop` | إيقاف | Arrêter | [ ] |
+| `backoffice.pricing.promos.stopConfirm` | إيقاف الرمز | Arrêter le code | [ ] |
+| `backoffice.pricing.promos.stopKeeps` | الطلبات التي استعملته تحتفظ بالتخفيض. | Les commandes qui l'ont déjà gardent leur remise. | [ ] |
+| `backoffice.pricing.promos.stopOf` | إيقاف الرمز {code} | Arrêter le code {code} | [ ] |
+| `backoffice.pricing.promos.stopText` | هذا الإجراء نهائي: لن يتمكن أي طلب جديد من استعمال هذا الرمز. | C'est définitif : plus aucune commande ne pourra utiliser ce code. | [ ] |
+| `backoffice.pricing.promos.stopTitle` | إيقاف الرمز {code} | Arrêter le code {code} | [ ] |
+| `backoffice.pricing.promos.stopped` | تم إيقاف الرمز. | Code arrêté. | [ ] |
+| `backoffice.pricing.promos.stoppedBy` | أوقفه <name></name> | Arrêté par <name></name> | [ ] |
+| `backoffice.pricing.promos.terms.code` | الرمز | Code | [ ] |
+| `backoffice.pricing.promos.terms.dates` | المدة | Dates | [ ] |
+| `backoffice.pricing.promos.terms.discount` | التخفيض | Remise | [ ] |
+| `backoffice.pricing.promos.terms.maxCost` | الكلفة القصوى | Coût maximal | [ ] |
+| `backoffice.pricing.promos.terms.maxUses` | مجموع الاستعمالات | Utilisations au total | [ ] |
+| `backoffice.pricing.promos.terms.perCustomer` | الاستعمالات لكل عميل | Utilisations par client | [ ] |
+| `backoffice.pricing.promos.title` | الرموز الترويجية | Codes promo | [ ] |
 | `backoffice.pricing.retry` | إعادة المحاولة | Réessayer | [ ] |
 | `backoffice.pricing.scopeLabel` | نطاق الجداول | Portée des grilles | [ ] |
 | `backoffice.pricing.scopes.contract` | جداول العقود | Grilles des contrats | [ ] |
@@ -3117,6 +3246,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.pricing.surcharges.switchOnOf` | تفعيل: {name} | Activer : {name} | [ ] |
 | `backoffice.pricing.tabs.contracts` | عقود العملاء | Contrats clients | [ ] |
 | `backoffice.pricing.tabs.grids` | جداول الأسعار | Grilles tarifaires | [ ] |
+| `backoffice.pricing.tabs.promos` | الرموز الترويجية | Codes promo | [ ] |
 | `backoffice.pricing.tabs.surcharges` | الرسوم والزيادات | Frais et majorations | [ ] |
 | `backoffice.pricing.tabsLabel` | أقسام التعريفات | Sections des tarifs | [ ] |
 | `backoffice.pricing.withPlatform` | جاء مع المنصة | Fournie avec la plateforme | [ ] |
@@ -5320,6 +5450,7 @@ native-speaker review before release (CLAUDE.md).
 | `order.pickupPoints.retry` | أعد المحاولة | Réessayer | [ ] |
 | `order.price.changed` | تغيّر السعر من <previous></previous> إلى <next></next>. | Le prix a changé : <previous></previous> → <next></next>. | [ ] |
 | `order.price.detail` | تفاصيل السعر | Détail du prix | [ ] |
+| `order.price.discountWithCode` | تخفيض (<code></code>) | Remise (<code></code>) | [ ] |
 | `order.price.example` | مبالغ على سبيل المثال. | Montants d'exemple. | [ ] |
 | `order.price.expired.accept` | قبول السعر الجديد | Accepter le nouveau prix | [ ] |
 | `order.price.expired.accepted` | تم قبول السعر الجديد. | Nouveau prix accepté. | [ ] |
@@ -5353,6 +5484,15 @@ native-speaker review before release (CLAUDE.md).
 | `order.price.totalHt` | المجموع دون الأداءات | Total HT | [ ] |
 | `order.price.totalPlain` | المجموع | Total | [ ] |
 | `order.price.unitTimes` | <unit></unit> × {count} | <unit></unit> × {count} | [ ] |
+| `order.promo.applied` | تم تطبيق الرمز <code></code>. | Code <code></code> appliqué. | [ ] |
+| `order.promo.apply` | تطبيق | Appliquer | [ ] |
+| `order.promo.clearToContinue` | امسح الخانة للمتابعة دون رمز. | Effacez le champ pour continuer sans code. | [ ] |
+| `order.promo.dropped.invalid` | لم يعد بالإمكان استعمال هذا الرمز الترويجي. تمت إزالته وأُعيد حساب السعر دونه. | Ce code promo ne peut plus être utilisé. Il a été retiré et le prix recalculé sans lui. | [ ] |
+| `order.promo.dropped.limited` | محاولات كثيرة جدًا: تمت إزالة الرمز الترويجي وأُعيد حساب السعر دونه. حاول استعمال الرمز لاحقًا. | Trop de tentatives : le code promo a été retiré et le prix recalculé sans lui. Réessayez le code plus tard. | [ ] |
+| `order.promo.label` | الرمز الترويجي (اختياري) | Code promo (facultatif) | [ ] |
+| `order.promo.remove` | إزالة | Retirer | [ ] |
+| `order.promo.removeLabel` | إزالة الرمز {code} | Retirer le code {code} | [ ] |
+| `order.promo.removed` | تمت إزالة الرمز. | Code retiré. | [ ] |
 | `order.recipient.address` | عنوان التسليم | Adresse de livraison | [ ] |
 | `order.recipient.instructions` | تعليمات (اختياري) | Instructions (facultatif) | [ ] |
 | `order.recipient.landmark` | معلم قريب (اختياري) | Point de repère (facultatif) | [ ] |

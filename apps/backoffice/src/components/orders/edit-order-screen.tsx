@@ -40,6 +40,7 @@ import { useSession } from "../session";
 import { useRole } from "./order-actions";
 import { FieldError, SlotSelect, ZoneSelect, useSlotLabel } from "./order-form-fields";
 import { ForbiddenPage, Loading, ReadError } from "./read-states";
+import { DiscountTerm } from "./discount-term";
 import { useSurchargeRows } from "./surcharge-rows";
 import { useRead } from "./use-read";
 
@@ -612,7 +613,12 @@ function EditFormScreen({ order, catalog }: { order: OrderDetail; catalog: Catal
                     ? surchargeRows(current.surcharges)
                     : [
                         {
-                          term: lines(line.kind),
+                          term:
+                            line.kind === "discount" && order.promo_code ? (
+                              <DiscountTerm code={order.promo_code} />
+                            ) : (
+                              lines(line.kind)
+                            ),
                           value:
                             line.millimes === null ? (
                               detail("lineNotConfirmed")

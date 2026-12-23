@@ -31,6 +31,7 @@ import {
   quoteAskOf,
   STEP_PATHS,
   withNewQuote,
+  withoutRefusedPromo,
   type StepId,
 } from "@/lib/order/steps";
 import {
@@ -42,6 +43,7 @@ import {
 } from "@/lib/order/submit";
 import { StepBusy } from "./busy";
 import { PriceLines } from "./price-aside";
+import { PromoNotice } from "./promo-code";
 import { useSlotLabel } from "./slot-label";
 import { markStepChange } from "./step-heading";
 import { useCatalog } from "./use-catalog";
@@ -100,7 +102,8 @@ function Review({
     if (draft.pendingSubmit) return { kind: "lost", cause: draft.pendingSubmit.cause };
     const refusal = peekRefusal();
     if (refusal === "unavailable") return { kind: "unavailable" };
-    return refusal ? { kind: "error", code: refusal } : null;
+    // CMD-10: a refused code is told by its own notice, kept in the draft.
+    return refusal && refusal !== "promoInvalid" ? { kind: "error", code: refusal } : null;
   });
   useEffect(() => clearRefusal(), []);
   const [fieldErrors, setFieldErrors] = useState<{
@@ -145,11 +148,18 @@ function Review({
 
   // Api: a new quote of the same order, never posted before the customer accepts it.
   async function requote(): Promise<boolean> {
-    const ask = quoteAskOf(draft);
+    // The saved draft: a refused order has just changed it (CMD-10: its code is off).
+    const ask = quoteAskOf(loadDraft() ?? draft);
     if (!ask || recalculating.current) return false;
     recalculating.current = true;
     setProblem((shown) => (shown?.kind === "quoteFailed" ? null : shown));
-    const answer = await quoteDesk.ask(ask);
+    let answer = await quoteDesk.ask(ask);
+    // CMD-10: the code is refused now: told, and priced without it, to be accepted (R205).
+    if (answer?.status === "promoRefused" || answer?.status === "promoLimited") {
+      const { status } = answer;
+      save((latest) => withoutRefusedPromo(latest, status));
+      answer = await quoteDesk.ask({ ...ask, promoCode: null });
+    }
     recalculating.current = false;
     // The catalog may have been dropped with the refused quote: it is read again.
     reloadCatalog();
@@ -289,9 +299,15 @@ function Review({
         return;
       }
       // "It was recalculated" is said only once it was.
-      if (result.error === "quoteExpired" && !(await recalculate())) return;
+      // CMD-10: the saved draft has no code any more; the screen reads it before the new price.
+      if (result.error === "promoInvalid") reload();
+      if (
+        (result.error === "quoteExpired" || result.error === "promoInvalid") &&
+        !(await recalculate())
+      )
+        return;
       if (result.error === "returnFeeDue") setBalanceAsked((n) => n + 1);
-      setProblem({ kind: "error", code: result.error });
+      setProblem(result.error === "promoInvalid" ? null : { kind: "error", code: result.error });
     } else if (result.status === "changed") {
       // Another tab changed the order: show what is saved (the step guard may send it to W14).
       setProblem({ kind: "error", code: "draftChanged" });
@@ -349,7 +365,8 @@ function Review({
     if (result.error === "returnFeeDue") setBalanceAsked((n) => n + 1);
     // A guest's retry after a sign-in: "sign in" is already done, the next click sends as the account.
     const signedInSince = result.error === "accountExists" && getSession() !== null;
-    setProblem(signedInSince ? null : { kind: "error", code: result.error });
+    const told = signedInSince || result.error === "promoInvalid";
+    setProblem(told ? null : { kind: "error", code: result.error });
   }
 
   const editLink = (target: StepId, section: string) =>
@@ -558,6 +575,7 @@ function Review({
             </div>
           </Alert>
         ) : null}
+        <PromoNotice notice={draft.promoNotice} />
         {shownQuote ? (
           <>
             <PriceLines quote={shownQuote} serviceName={o(`${shownQuote.input.service}.name`)} />
@@ -613,7 +631,11 @@ function Review({
                     className="self-start"
                     onClick={() => {
                       setProblem(null);
-                      save((latest) => ({ ...latest, acceptedQuoteId: latest.quote?.id ?? null }));
+                      save((latest) => ({
+                        ...latest,
+                        acceptedQuoteId: latest.quote?.id ?? null,
+                        promoNotice: null,
+                      }));
                       // The alert and its button go away: the focus goes to the next action.
                       setAnnouncement(price("expired.accepted"));
                       setFocusTarget({ selector: "#order-submit" });

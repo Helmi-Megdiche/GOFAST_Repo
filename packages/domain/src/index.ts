@@ -24,6 +24,7 @@ export * from "./order/money-input";
 export * from "./order/order-model";
 export * from "./order/payment";
 export * from "./order/pricing";
+export * from "./order/promo";
 export * from "./order/proof";
 export * from "./order/recipient-slot";
 export * from "./order/slots";
