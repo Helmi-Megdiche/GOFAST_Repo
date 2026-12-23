@@ -364,6 +364,7 @@ describe("T46 R706: the lists of a week", () => {
       driver_agreed: null,
       driver_confirmed_at: null,
       driver_reason: null,
+      settled_without_driver: false,
       status: "counted",
       escalation: null,
       resolution: null,

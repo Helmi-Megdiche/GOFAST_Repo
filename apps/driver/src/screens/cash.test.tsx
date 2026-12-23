@@ -95,6 +95,9 @@ const session = (over: Record<string, unknown> = {}) => ({
   countedBy: null,
   countReason: null,
   gapMillimes: null,
+  driverConfirmedAt: null,
+  driverAnswerDueAt: null,
+  settledWithoutDriver: false,
   receipts: [],
   entries: [
     {
@@ -405,6 +408,52 @@ describe("T27 R702 AL17 handover", () => {
     expect(host.textContent).toContain(t.handover.escalatedBody);
     expect(host.textContent).not.toContain(t.handover.gapPendingTitle);
   });
+
+  const counted = {
+    status: "counted",
+    declaredMillimes: 48_500,
+    countedMillimes: 47_000,
+    gapMillimes: -1_500,
+  };
+
+  it("R702 T27 a counted gap says until when to answer; past it, that GOFAST may decide", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-17T10:00:00Z"));
+    await show(session({ ...counted, driverAnswerDueAt: "2026-12-18T16:00:00.000Z" }));
+    expect(host.textContent).toContain("Répondez avant le 18 décembre 2026");
+    expect(host.textContent).toContain("sinon GOFAST décide sans vous");
+    act(() => root.unmount());
+    host.remove();
+    vi.setSystemTime(new Date("2026-12-19T10:00:00Z"));
+    await show(session({ ...counted, driverAnswerDueAt: "2026-12-18T16:00:00.000Z" }));
+    expect(host.textContent).toContain("Le délai de réponse est passé");
+    vi.useRealTimers();
+  });
+
+  it("R702 T27 a count without a gap has no answer deadline", async () => {
+    await show(session({ ...counted, countedMillimes: 48_500, gapMillimes: 0 }));
+    expect(host.textContent).not.toContain("Répondez avant");
+  });
+
+  it.each(["closed", "escalated"])(
+    "R702 R704 T27 an answer after the gap was settled without them says so (%s)",
+    async (status) => {
+      await show(session({ ...counted, driverAnswerDueAt: "2026-12-18T16:00:00.000Z" }));
+      cash.confirm.mockResolvedValue({
+        ok: true,
+        value: session({
+          status,
+          settledWithoutDriver: true,
+          driverConfirmedAt: "2026-12-19T10:00:00.000Z",
+        }),
+      });
+      await click(button(t.handover.agree));
+      expect(host.textContent).toContain(t.handover.lateTitle);
+      expect(host.textContent).toContain(t.handover.lateBody);
+      expect(host.textContent).not.toContain(t.handover.closedTitle);
+      expect(host.textContent).not.toContain(t.handover.escalatedTitle);
+    },
+  );
 
   it("T27 an unknown session goes back to the caisse", async () => {
     await show(null);

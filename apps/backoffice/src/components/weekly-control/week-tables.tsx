@@ -6,7 +6,7 @@ import { formatMillimes, type Locale } from "@fastgo/i18n";
 import { Ltr, Table, TBody, Td, Th, THead, Tr } from "@fastgo/ui";
 import { Link } from "@/i18n/navigation";
 import type { WeeklyControl } from "@/lib/weekly-control";
-import { CashStatusBadge } from "../cash/cash-status";
+import { CashStatusBadge, WithoutDriverMark } from "../cash/cash-status";
 import { DateOnly, DateTime, Money, Name } from "../format";
 import { LINK } from "../merchants/shared";
 
@@ -133,6 +133,7 @@ function GapState({ gap }: { gap: Gap }) {
   return (
     <div className="flex min-w-0 flex-col items-start gap-1 group-data-stacked/table:@max-[600px]:items-end">
       <CashStatusBadge session={{ status: gap.status, late: false }} />
+      {gap.settled_without_driver ? <WithoutDriverMark /> : null}
       {escalation ? decision("escalatedBy", escalation) : null}
       {resolution
         ? decision(

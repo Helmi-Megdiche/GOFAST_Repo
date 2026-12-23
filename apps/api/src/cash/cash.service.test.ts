@@ -16,14 +16,22 @@ const locked = (over: Partial<LockedCash> = {}): LockedCash => ({
   expectedMillimes: 10_000,
   gapMillimes: null,
   totalMillimes: 10_000,
+  driverAnswerDueAt: null,
+  driverConfirmedAt: null,
+  settledWithoutDriver: false,
   ...over,
 });
 
 function setup(facts: LockedCash) {
   const writes: CashWrite[] = [];
   const port = {
-    async move(_a: Actor, _id: string, _now: () => Date, decide: (f: LockedCash) => CashWrite) {
-      writes.push(decide(facts));
+    async move(
+      _a: Actor,
+      _id: string,
+      now: () => Date,
+      decide: (f: LockedCash, at: Date) => CashWrite,
+    ) {
+      writes.push(decide(facts, now()));
       return { id: "s1" };
     },
   } as unknown as CashPort;
@@ -142,8 +150,20 @@ describe("FIN-06 R704 R705 CC2 resolve", () => {
     await svc.resolve(actor("accountant"), "s1", { decision: "unjustified", reason: " non " });
     await svc.resolve(actor("management"), "s1", { decision: "justified", reason: "ok" });
     expect(writes).toEqual([
-      { action: "resolve", from: "gapPending", decision: "unjustified", reason: "non" },
-      { action: "resolve", from: "gapPending", decision: "justified", reason: "ok" },
+      {
+        action: "resolve",
+        from: "gapPending",
+        decision: "unjustified",
+        reason: "non",
+        withoutDriver: false,
+      },
+      {
+        action: "resolve",
+        from: "gapPending",
+        decision: "justified",
+        reason: "ok",
+        withoutDriver: false,
+      },
     ]);
   });
   it("R704 an accountant on an escalated session is 409 notPending, a blank reason 422", async () => {
@@ -164,6 +184,66 @@ describe("FIN-06 R704 R705 CC2 resolve", () => {
       "RULE_REFUSED",
       [{ name: "reason", reason: "reasonRequired" }],
     ]);
+  });
+});
+
+// Helmi, 23 Dec 2026. The clock of `setup` is 2026-12-01T10:00:00Z.
+describe("R704 R702 a driver who never answers", () => {
+  const NOW = Date.parse("2026-12-01T10:00:00Z");
+  const counted = (over: Partial<LockedCash> = {}) =>
+    locked({
+      status: "counted",
+      countedBy: "u-cashier",
+      gapMillimes: -500,
+      driverAnswerDueAt: NOW,
+      ...over,
+    });
+  const body = {
+    decision: "justified",
+    reason: "injoignable",
+    without_driver_answer: true,
+  } as const;
+
+  it("R704 DR29 from the due instant the write says without the driver; one ms before it is 409 awaitingDriver", async () => {
+    const ok = setup(counted());
+    await ok.svc.resolve(actor("management"), "s1", body);
+    expect(ok.writes).toEqual([
+      {
+        action: "resolve",
+        from: "counted",
+        decision: "justified",
+        reason: "injoignable",
+        withoutDriver: true,
+      },
+    ]);
+    const early = setup(counted({ driverAnswerDueAt: NOW + 1 }));
+    const e = await refused(early.svc.resolve(actor("management"), "s1", body));
+    expect([e.code, e.fields]).toEqual([
+      "STATE_CONFLICT",
+      [{ name: "status", reason: "awaitingDriver" }],
+    ]);
+    expect(early.writes).toEqual([]);
+  });
+  it("R702 once the driver has answered it is 409 driverAnswered, nothing written", async () => {
+    const { svc, writes } = setup(counted({ status: "gapPending", driverAnswerDueAt: null }));
+    const e = await refused(svc.resolve(actor("accountant"), "s1", body));
+    expect([e.code, e.fields]).toEqual([
+      "STATE_CONFLICT",
+      [{ name: "status", reason: "driverAnswered" }],
+    ]);
+    expect(writes).toEqual([]);
+  });
+  it("R702 a late answer is written from the unchanged status; once answered it is 409 notCounted", async () => {
+    const settled = { status: "closed", gapMillimes: -500, settledWithoutDriver: true } as const;
+    const open = setup(locked(settled));
+    await open.svc.confirm(actor("driver"), "s1", { agree: false, reason: "non" });
+    expect(open.writes).toEqual([
+      { action: "confirm", from: "closed", agree: false, reason: "non" },
+    ]);
+    const done = setup(locked({ ...settled, driverConfirmedAt: "2026-12-01T09:00:00.000Z" }));
+    const e = await refused(done.svc.confirm(actor("driver"), "s1", { agree: true }));
+    expect(e.fields).toEqual([{ name: "status", reason: "notCounted" }]);
+    expect(done.writes).toEqual([]);
   });
 });
 

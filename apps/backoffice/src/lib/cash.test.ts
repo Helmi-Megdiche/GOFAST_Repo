@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { createApiClient } from "./api";
 import {
+  answerOverdue,
+  hasGapToHandle,
   canCount,
   ceilingMark,
   canResolve,
@@ -152,18 +154,21 @@ describe("the steps", () => {
 
 describe("summarize", () => {
   it("adds expected, counted, the gaps still to handle and the closed ones", () => {
-    const sum = summarize([
-      session({ id: "1" }),
-      session({ id: "2", status: "gapPending", counted_millimes: 900, gap_millimes: -100 }),
-      session({
-        id: "3",
-        status: "escalated",
-        counted_millimes: 1100,
-        gap_millimes: 100,
-        driver: { id: "e", name: "Hela K." },
-      }),
-      session({ id: "4", status: "closed", counted_millimes: 1000, gap_millimes: 0 }),
-    ]);
+    const sum = summarize(
+      [
+        session({ id: "1" }),
+        session({ id: "2", status: "gapPending", counted_millimes: 900, gap_millimes: -100 }),
+        session({
+          id: "3",
+          status: "escalated",
+          counted_millimes: 1100,
+          gap_millimes: 100,
+          driver: { id: "e", name: "Hela K." },
+        }),
+        session({ id: "4", status: "closed", counted_millimes: 1000, gap_millimes: 0 }),
+      ],
+      0,
+    );
     expect(sum).toMatchObject({
       count: 4,
       expected: 4000,
@@ -177,20 +182,27 @@ describe("summarize", () => {
   });
 
   it("FIN-06 R703 the gap tile sums absolute gaps: -5000 and +5000 give 10000, never 0", () => {
-    const sum = summarize([
-      session({ id: "1", status: "gapPending", counted_millimes: 0, gap_millimes: -5000 }),
-      session({ id: "2", status: "escalated", counted_millimes: 0, gap_millimes: 5000 }),
-    ]);
+    const sum = summarize(
+      [
+        session({ id: "1", status: "gapPending", counted_millimes: 0, gap_millimes: -5000 }),
+        session({ id: "2", status: "escalated", counted_millimes: 0, gap_millimes: 5000 }),
+      ],
+      0,
+    );
     expect(sum.gap).toBe(10000);
     expect(sum.gapCount).toBe(2);
   });
 });
 
 describe("who is offered what", () => {
-  const gap = { status: "gapPending", counted_by: { id: "c", name: "C" } } as const;
+  const gap = {
+    status: "gapPending",
+    counted_by: { id: "c", name: "C" },
+    driver_answer_due_at: null,
+  } as const;
   it("DR29 the accountant and management resolve a gap; others do not", () => {
-    expect(canResolve("accountant", gap, "p")).toBe(true);
-    expect(canResolve("management", gap, "p")).toBe(true);
+    expect(canResolve("accountant", gap, "p", 0)).toBe(true);
+    expect(canResolve("management", gap, "p", 0)).toBe(true);
     for (const r of [
       "operations",
       "logistics",
@@ -199,17 +211,17 @@ describe("who is offered what", () => {
       "customer_service",
       "admin",
     ] as const)
-      expect(canResolve(r, gap, "p")).toBe(false);
+      expect(canResolve(r, gap, "p", 0)).toBe(false);
   });
   it("R704 only management decides an escalated session", () => {
     const esc = { ...gap, status: "escalated" } as const;
-    expect(canResolve("management", esc, "p")).toBe(true);
-    expect(canResolve("accountant", esc, "p")).toBe(false);
+    expect(canResolve("management", esc, "p", 0)).toBe(true);
+    expect(canResolve("accountant", esc, "p", 0)).toBe(false);
   });
   it("CC2 R705 whoever counted is not offered the step; nothing to resolve once closed or not counted", () => {
-    expect(canResolve("accountant", gap, "c")).toBe(false);
-    expect(canResolve("management", { status: "closed", counted_by: null }, "p")).toBe(false);
-    expect(canResolve("accountant", { status: "declared", counted_by: null }, "p")).toBe(false);
+    expect(canResolve("accountant", gap, "c", 0)).toBe(false);
+    expect(canResolve("management", { ...gap, status: "closed" }, "p", 0)).toBe(false);
+    expect(canResolve("accountant", { ...gap, status: "declared" }, "p", 0)).toBe(false);
   });
   it("DR28 only the cashier counts, and only a declared session", () => {
     expect(canCount("cashier", { status: "declared" })).toBe(true);
@@ -246,5 +258,58 @@ describe("ceilingMark", () => {
     expect(ceilingMark({ ceilings: { b2b: seg("ok"), b2c: seg("warn") } })).toBe("warn");
     expect(ceilingMark({ ceilings: { b2b: seg("ok"), b2c: seg("ok") } })).toBeNull();
     expect(ceilingMark({ ceilings: null })).toBeNull();
+  });
+});
+
+// GH-466 RA16 (R702, R704, DR29): a gap the driver never answers is settled after the delay.
+const DUE = "2026-12-12T16:00:00Z";
+const AT = Date.parse(DUE);
+const silent = session({
+  status: "counted",
+  counted_millimes: 900,
+  gap_millimes: -100,
+  counted_by: { id: "c", name: "Omar S." },
+  driver_answer_due_at: DUE,
+});
+
+describe("R702 R704 DR29 a gap without the driver's answer", () => {
+  it("is overdue from the due instant on, only for a counted session with a due date", () => {
+    expect(answerOverdue(silent, AT - 1)).toBe(false);
+    expect(answerOverdue(silent, AT)).toBe(true);
+    expect(answerOverdue({ ...silent, driver_answer_due_at: null }, AT)).toBe(false);
+    expect(answerOverdue({ ...silent, status: "gapPending" }, AT)).toBe(false);
+  });
+  it("can then be settled by the accountant or management, never the counter", () => {
+    expect(canResolve("accountant", silent, "p", AT - 1)).toBe(false);
+    expect(canResolve("accountant", silent, "p", AT)).toBe(true);
+    expect(canResolve("management", silent, "p", AT)).toBe(true);
+    expect(canResolve("accountant", silent, "c", AT)).toBe(false);
+    for (const role of ["operations", "logistics", "cashier"] as const)
+      expect(canResolve(role, silent, "p", AT)).toBe(false);
+  });
+  it("counts as a gap to handle once overdue", () => {
+    expect(hasGapToHandle(silent, AT - 1)).toBe(false);
+    expect(hasGapToHandle(silent, AT)).toBe(true);
+    expect(summarize([silent], AT - 1)).toMatchObject({ gap: 0, gapCount: 0 });
+    expect(summarize([silent], AT)).toMatchObject({ gap: 100, gapCount: 1 });
+  });
+  it("sends without_driver_answer only when asked to", async () => {
+    const { client, seen } = answering(200, silent);
+    await resolveCashGap(
+      client,
+      ID,
+      { decision: "justified", reason: "n", without_driver_answer: true },
+      "k",
+    );
+    expect(JSON.parse(seen[0]!.body)).toEqual({
+      decision: "justified",
+      reason: "n",
+      without_driver_answer: true,
+    });
+  });
+  it.each(["awaitingDriver", "driverAnswered"])("409 %s is its own refusal", (reason) => {
+    expect(
+      refusalOf(409, { error: { code: "STATE_CONFLICT", fields: [{ name: "id", reason }] } }),
+    ).toBe(reason);
   });
 });

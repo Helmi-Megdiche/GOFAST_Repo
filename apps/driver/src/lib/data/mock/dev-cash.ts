@@ -10,6 +10,9 @@ import { devCashStore, recordMissionCash } from "./cash";
  */
 export const DEV_CASH_TOOL_MARKER = "fg-driver-dev-cash-tool";
 
+/** The setting `cash_answer_hours` at its first value (48 h, GH-466). */
+const CASH_ANSWER_MS = 48 * 3_600_000;
+
 export type DevCashTool = {
   readonly marker: typeof DEV_CASH_TOOL_MARKER;
   /** The cashier (Hana, a fake name) counts the driver's `declared` session. A gap needs a reason (R705). True when it was counted. */
@@ -31,12 +34,14 @@ export function createDevCashTool(auth: Pick<DriverAuthPort, "currentSession">):
       const expected = row.entries.reduce((sum, e) => sum + e.collectedMillimes, 0);
       const gap = cashGap(expected, countedMillimes);
       if (gap !== 0 && (reason ?? "").trim() === "") return false;
+      const at = now();
       return devCashStore.writeSessions(
         new Map(sessions).set(row.id, {
           ...row,
           status: "counted",
           countedMillimes,
-          countedAt: new Date(now()).toISOString(),
+          countedAt: new Date(at).toISOString(),
+          driverAnswerDueAt: gap === 0 ? null : new Date(at + CASH_ANSWER_MS).toISOString(),
           countedBy: { id: "cashier-fake", name: "Hana" },
           countReason: gap === 0 ? null : (reason ?? "").trim(),
           gapMillimes: gap,

@@ -37,6 +37,7 @@ export const SETTING_NAMES = [
   "cash_ceiling_b2c_millimes",
   "cash_warn_percent",
   "cash_handover_cutoff_hour",
+  "cash_answer_hours",
   "auto_confirm_max_millimes",
   "auto_confirm_refusals_count",
   "auto_confirm_refusals_days",

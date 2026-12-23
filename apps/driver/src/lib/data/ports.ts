@@ -490,6 +490,10 @@ export type CashSession = {
   driverConfirmedAt: string | null;
   driverAgreed: boolean | null;
   driverReason: string | null;
+  /** Until when the driver may answer a counted gap before it can be settled without them; null otherwise (GH-466). */
+  driverAnswerDueAt: string | null;
+  /** The gap was decided because the driver had not answered in time; stays true when they answer later (GH-466). */
+  settledWithoutDriver: boolean;
   receipts: CashReceipt[];
   entries: CashEntry[];
 };

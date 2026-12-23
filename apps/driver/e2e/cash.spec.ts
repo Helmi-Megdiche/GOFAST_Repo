@@ -189,6 +189,10 @@ for (const locale of LOCALES) {
       await expect(page.getByTestId("counted")).toContainText(money(170_000), { timeout: 15_000 });
       await expect(page.getByTestId("gap")).toContainText(money(10_000));
       await expect(page.getByText("Hana")).toBeVisible();
+      // R702 GH-466: a gap has a time to answer, after which GOFAST decides without the driver.
+      await expect(
+        page.getByText(t.handover.answerBefore.split("<when>")[0]!.trim()),
+      ).toBeVisible();
       await checkScreen(page, locale, "al17-counted");
       await page.getByRole("button", { name: t.handover.disagree }).click();
       await page.getByRole("button", { name: t.handover.disagreeSend }).click();

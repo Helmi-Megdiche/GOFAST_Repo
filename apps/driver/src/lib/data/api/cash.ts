@@ -67,6 +67,8 @@ export function toSession(s: WireSession | WireDetail): CashSession {
     driverConfirmedAt: s.driver_confirmed_at,
     driverAgreed: s.driver_agreed,
     driverReason: s.driver_reason,
+    driverAnswerDueAt: s.driver_answer_due_at,
+    settledWithoutDriver: s.settled_without_driver,
     receipts: s.receipts.map((r) => ({ number: r.number, party: r.party, issuedAt: r.issued_at })),
     entries: "entries" in s ? s.entries.map(toEntry) : [],
   };

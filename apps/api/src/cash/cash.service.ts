@@ -43,6 +43,10 @@ export type LockedCash = {
   /** Counted minus the expected amount frozen at the count; null before the count. */
   gapMillimes: number | null;
   totalMillimes: number;
+  /** Until when the driver may answer (epoch ms); null unless the session is `counted` with a gap. */
+  driverAnswerDueAt: number | null;
+  driverConfirmedAt: string | null;
+  settledWithoutDriver: boolean;
 };
 
 export type CashWrite =
@@ -54,6 +58,7 @@ export type CashWrite =
       from: CashSessionStatus;
       decision: "justified" | "unjustified";
       reason: string;
+      withoutDriver: boolean;
     };
 
 /** The storage of the cash routes. `move` takes the lock, calls `decide` with what it read, and writes what `decide` says (or nothing). */
@@ -67,11 +72,12 @@ export interface CashPort {
     now: () => Date,
     entry: MissionCashEntry,
   ): Promise<MissionCashOut>;
+  /** `at` is the one instant of the step, read after the lock (R406): the rule and the write see the same. */
   move(
     actor: Actor,
     id: string,
     now: () => Date,
-    decide: (f: LockedCash) => CashWrite,
+    decide: (f: LockedCash, at: Date) => CashWrite,
   ): Promise<CashSessionOut>;
 }
 
@@ -80,6 +86,8 @@ const FIELD_OF: Partial<Record<CashMoveRefusal, string>> = {
   notDeclared: "status",
   notCounted: "status",
   notPending: "status",
+  awaitingDriver: "status",
+  driverAnswered: "status",
   reasonRequired: "reason",
   noCash: "declared_millimes",
 };
@@ -160,7 +168,7 @@ export class CashService {
     });
   }
 
-  /** R702: the driver answers the count; both receipts are issued by the definer whatever the answer (T27). */
+  /** R702: the driver answers the count (also late, once settled without them); both receipts are issued by the definer (T27). */
   async confirm(actor: Actor, id: string, body: CashConfirmIn): Promise<CashSessionOut> {
     const reason = reasonOf(body.reason);
     return this.d.port.move(actor, id, this.now, (f) => {
@@ -169,6 +177,7 @@ export class CashService {
         agree: body.agree,
         gapMillimes: f.gapMillimes as number,
         reason: reason ?? undefined,
+        lateAnswerAllowed: f.settledWithoutDriver && f.driverConfirmedAt === null,
       });
       if (!move.ok) throw refusalOf(move.reason);
       return { action: "confirm", from: f.status, agree: body.agree, reason };
@@ -178,7 +187,8 @@ export class CashService {
   /** R704, R705, CC2: never the person who counted. 403 SAME_ACTOR comes first (as validateLoss), before the state, and before any write. */
   async resolve(actor: Actor, id: string, body: CashResolveIn): Promise<CashSessionOut> {
     const reason = reasonOf(body.reason);
-    return this.d.port.move(actor, id, this.now, (f) => {
+    const withoutDriver = body.without_driver_answer === true;
+    return this.d.port.move(actor, id, this.now, (f, at) => {
       if (f.countedBy !== null && f.countedBy === actor.userId) throw refusalOf("countedBySelf");
       const move = checkCashMove(f.status, {
         action: "resolve",
@@ -187,6 +197,10 @@ export class CashService {
         resolverId: actor.userId,
         counterId: f.countedBy ?? "",
         reason: reason ?? undefined,
+        withoutDriver,
+        gapMillimes: f.gapMillimes as number,
+        answerDueAt: f.driverAnswerDueAt,
+        at: at.getTime(),
       });
       if (!move.ok) throw refusalOf(move.reason);
       return {
@@ -194,6 +208,7 @@ export class CashService {
         from: f.status,
         decision: body.decision,
         reason: reason as string,
+        withoutDriver,
       };
     });
   }

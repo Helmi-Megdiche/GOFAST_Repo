@@ -89,6 +89,10 @@ const lockedOf = (j: Json): LockedCash => {
     expectedMillimes: Number(j.expected_millimes),
     gapMillimes: j.gap_millimes == null ? null : Number(j.gap_millimes),
     totalMillimes: Number(totals.total_millimes),
+    driverAnswerDueAt:
+      j.driver_answer_due_at == null ? null : Date.parse(j.driver_answer_due_at as string),
+    driverConfirmedAt: (j.driver_confirmed_at as string | null) ?? null,
+    settledWithoutDriver: j.settled_without_driver === true,
   };
 };
 
@@ -197,7 +201,7 @@ export class CashRepo implements CashPort {
     actor: Actor,
     id: string,
     now: () => Date,
-    decide: (f: LockedCash) => CashWrite,
+    decide: (f: LockedCash, at: Date) => CashWrite,
   ): Promise<CashSessionOut> {
     let action: CashWrite["action"] | undefined;
     return this.run(
@@ -205,11 +209,14 @@ export class CashRepo implements CashPort {
       () => action,
       async (tx) => {
         // The lock first, the clock after it (R406); `decide` throws before the first write.
-        const w = decide(
-          lockedOf(await first(tx, sql`select gestion.lock_cash_session(${id}::uuid) as r`)),
+        const facts = lockedOf(
+          await first(tx, sql`select gestion.lock_cash_session(${id}::uuid) as r`),
         );
+        // ONE instant for the rule and the write: at the delay's boundary they cannot disagree.
+        const instant = now();
+        const w = decide(facts, instant);
         action = w.action;
-        const at = sql`${now().toISOString()}::timestamptz`;
+        const at = sql`${instant.toISOString()}::timestamptz`;
         const from = w.from;
         const call =
           w.action === "declare"
@@ -218,7 +225,7 @@ export class CashRepo implements CashPort {
               ? sql`gestion.count_cash_session(${id}::uuid, ${from}, ${w.counted}::bigint, ${w.reason}, ${at})`
               : w.action === "confirm"
                 ? sql`gestion.confirm_cash_count(${id}::uuid, ${from}, ${w.agree}::boolean, ${w.reason}, ${at})`
-                : sql`gestion.resolve_cash_gap(${id}::uuid, ${from}, ${w.decision}, ${w.reason}, ${at})`;
+                : sql`gestion.resolve_cash_gap(${id}::uuid, ${from}, ${w.decision}, ${w.reason}, ${at}, ${w.withoutDriver}::boolean)`;
         return (await first(tx, sql`select ${call} as r`)) as CashSessionOut;
       },
     );

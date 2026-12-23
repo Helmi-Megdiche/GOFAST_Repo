@@ -587,6 +587,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.settings.auto_confirm_refusals_count` | عدد الطلبات المرفوضة التي تستوجب تحقّق موظف | Commandes refusées avant vérification par un agent | [ ] |
 | `backoffice.audit.settings.auto_confirm_refusals_days` | فترة احتساب حالات الرفض (بالأيام) | Période de comptage des refus (jours) | [ ] |
 | `backoffice.audit.settings.cancel_fee_millimes` | رسوم الإلغاء بعد وصول السائق | Frais d'annulation après l'arrivée du livreur | [ ] |
+| `backoffice.audit.settings.cash_answer_hours` | مهلة ردّ السائق على فرق الصندوق | Délai de réponse du livreur à un écart de caisse | [ ] |
 | `backoffice.audit.settings.cash_ceiling_b2b_millimes` | سقف النقد للتجار | Plafond de caisse commerçants | [ ] |
 | `backoffice.audit.settings.cash_ceiling_b2c_millimes` | سقف النقد للأفراد | Plafond de caisse particuliers | [ ] |
 | `backoffice.audit.settings.cash_handover_cutoff_hour` | الساعة القصوى لتسليم النقد | Heure limite de remise des espèces | [ ] |
@@ -649,7 +650,9 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.cash.count.title` | عدّ المبلغ المُسلَّم | Compter la remise | [ ] |
 | `backoffice.cash.empty` | لا يوجد صندوق يطابق هذه المرشّحات. | Aucune caisse ne correspond à ces filtres. | [ ] |
 | `backoffice.cash.error` | تعذّر تحميل الصناديق. | Impossible de charger les caisses. | [ ] |
+| `backoffice.cash.errors.awaitingDriver` | ما زال بإمكان السائق الردّ. انتظر انتهاء المهلة. | Le livreur peut encore répondre. Attendez la fin du délai. | [ ] |
 | `backoffice.cash.errors.busy` | الخدمة مشغولة. أعد المحاولة بعد لحظة. | Le service est occupé. Réessayez dans un instant. | [ ] |
+| `backoffice.cash.errors.driverAnswered` | ردّ السائق في الأثناء. اقرأ ردّه قبل اتخاذ القرار. | Le livreur a répondu entre-temps. Lisez sa réponse avant de décider. | [ ] |
 | `backoffice.cash.errors.forbidden` | دورك لا يسمح بهذا الإجراء. | Votre rôle n'a pas le droit d'effectuer cette action. | [ ] |
 | `backoffice.cash.errors.invalid` | المعلومات المرسلة غير صحيحة. | Les informations envoyées ne sont pas valides. | [ ] |
 | `backoffice.cash.errors.keyReused` | سبق إرسال هذا الطلب بمحتوى مختلف. أعد تحميل الصفحة. | Cette demande a déjà été envoyée avec un autre contenu. Rechargez la page. | [ ] |
@@ -665,6 +668,9 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.cash.next` | التالي | Suivant | [ ] |
 | `backoffice.cash.open` | فتح صندوق {name} | Ouvrir la caisse de {name} | [ ] |
 | `backoffice.cash.pagination` | صفحات الصناديق | Pages des caisses | [ ] |
+| `backoffice.cash.panel.agreed` | موافق على العدّ | D'accord avec le comptage | [ ] |
+| `backoffice.cash.panel.answerDue` | يمكن للسائق الردّ إلى غاية <when></when>. | Le livreur peut répondre jusqu'au <when></when>. | [ ] |
+| `backoffice.cash.panel.answerTitle` | ردّ السائق | Réponse du livreur | [ ] |
 | `backoffice.cash.panel.ceilingReached` | بلغ السقف: لا يتلقى السائق مهمة نقدية جديدة حتى تُسلَّم الأموال. | Plafond atteint : le livreur ne reçoit plus de mission avec espèces tant que la caisse n'est pas remise. | [ ] |
 | `backoffice.cash.panel.ceilingsTitle` | النقد المحتفظ به مقابل السقف | Espèces détenues face au plafond | [ ] |
 | `backoffice.cash.panel.close` | إغلاق التفاصيل | Fermer le détail | [ ] |
@@ -673,12 +679,14 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.cash.panel.counted` | المعدود | Compté | [ ] |
 | `backoffice.cash.panel.countedBy` | عدّه <bdi>{name}</bdi> | Compté par <bdi>{name}</bdi> | [ ] |
 | `backoffice.cash.panel.declared` | المبلغ الذي أعلنه السائق | Déclaré par le livreur | [ ] |
+| `backoffice.cash.panel.disagreed` | غير موافق على العدّ | Pas d'accord avec le comptage | [ ] |
 | `backoffice.cash.panel.driverReason` | سبب السائق | Motif du livreur | [ ] |
 | `backoffice.cash.panel.escalatedBy` | حوَّله <bdi>{name}</bdi> | Transmis par <bdi>{name}</bdi> | [ ] |
 | `backoffice.cash.panel.expected` | المتوقّع | Attendu | [ ] |
 | `backoffice.cash.panel.freight` | رسوم الشحن | Frais de port | [ ] |
 | `backoffice.cash.panel.gap` | الفرق | Écart | [ ] |
 | `backoffice.cash.panel.labelled` | {label}: <value></value> | {label} : <value></value> | [ ] |
+| `backoffice.cash.panel.lateAnswerTitle` | ردّ متأخر من السائق | Réponse tardive du livreur | [ ] |
 | `backoffice.cash.panel.reason` | السبب: <bdi>{reason}</bdi> | Motif : <bdi>{reason}</bdi> | [ ] |
 | `backoffice.cash.panel.receiptCashier` | إيصال أمين الصندوق | Reçu du caissier | [ ] |
 | `backoffice.cash.panel.receiptDriver` | إيصال السائق | Reçu du livreur | [ ] |
@@ -687,16 +695,21 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.cash.panel.resolvedUnjustified` | غير مبرَّر، قرّره <bdi>{name}</bdi> | Non justifié, décidé par <bdi>{name}</bdi> | [ ] |
 | `backoffice.cash.panel.segmentB2b` | B2B | B2B | [ ] |
 | `backoffice.cash.panel.segmentB2c` | B2C | B2C | [ ] |
+| `backoffice.cash.panel.settledWithoutDriver` | سُوّي دون ردّ السائق | Réglé sans la réponse du livreur | [ ] |
 | `backoffice.cash.panel.stateOk` | دون السقف | Sous le plafond | [ ] |
 | `backoffice.cash.panel.stateReached` | بلغ السقف | Plafond atteint | [ ] |
 | `backoffice.cash.panel.stateWarn` | قريب من السقف | Proche du plafond | [ ] |
 | `backoffice.cash.panel.title` | صندوق <bdi>{name}</bdi> | Caisse de <bdi>{name}</bdi> | [ ] |
+| `backoffice.cash.panel.unanswered` | لم يردّ السائق منذ العدّ بتاريخ <when></when>. | Sans réponse du livreur depuis le comptage du <when></when>. | [ ] |
 | `backoffice.cash.previous` | السابق | Précédent | [ ] |
 | `backoffice.cash.reset` | إعادة التعيين | Réinitialiser | [ ] |
 | `backoffice.cash.resolve.done` | تم تسجيل القرار. | La décision est enregistrée. | [ ] |
 | `backoffice.cash.resolve.justified` | فرق مبرَّر | Écart justifié | [ ] |
 | `backoffice.cash.resolve.legend` | القرار | Décision | [ ] |
 | `backoffice.cash.resolve.note` | للمحاسب والإدارة فقط. من يعدّ المبلغ لا يستطيع اعتماد الفرق. | Réservé au comptable et à la direction. La personne qui compte ne peut pas valider l'écart. | [ ] |
+| `backoffice.cash.resolve.noteLabel` | ملاحظة (إلزامية، تُحفظ في سجل التدقيق) | Note (obligatoire, gardée dans le journal d'audit) | [ ] |
+| `backoffice.cash.resolve.noteMissing` | اكتب الملاحظة قبل الاعتماد. | Écrivez la note avant de valider. | [ ] |
+| `backoffice.cash.resolve.notePlaceholder` | اشرح لماذا تسوّي الفرق دون السائق | Expliquez pourquoi vous réglez sans le livreur | [ ] |
 | `backoffice.cash.resolve.placeholder` | اشرح سبب الفرق | Expliquez l'écart | [ ] |
 | `backoffice.cash.resolve.reason` | السبب (إلزامي) | Motif (obligatoire) | [ ] |
 | `backoffice.cash.resolve.reasonMissing` | اذكر سبب قرارك. | Indiquez le motif de votre décision. | [ ] |
@@ -705,6 +718,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.cash.resolve.submitEscalate` | تحويل إلى الإدارة | Transmettre à la direction | [ ] |
 | `backoffice.cash.resolve.submitUnjustified` | إغلاق كغير مبرَّر | Clôturer comme non justifié | [ ] |
 | `backoffice.cash.resolve.unjustified` | فرق غير مبرَّر | Écart non justifié | [ ] |
+| `backoffice.cash.resolve.withoutTitle` | التسوية دون السائق | Régler sans le livreur | [ ] |
 | `backoffice.cash.retry` | إعادة المحاولة | Réessayer | [ ] |
 | `backoffice.cash.status.closed` | مغلق | Clôturée | [ ] |
 | `backoffice.cash.status.counted` | تمّ العدّ، بانتظار السائق | Comptée, en attente du livreur | [ ] |
@@ -713,6 +727,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.cash.status.gapPending` | فرق يجب تبريره | Écart à justifier | [ ] |
 | `backoffice.cash.status.late` | تسليم متأخر، التحصيل عند الاستلام موقوف | Remise en retard, COD bloqué | [ ] |
 | `backoffice.cash.status.open` | قيد التحصيل | En collecte | [ ] |
+| `backoffice.cash.status.unanswered` | دون ردّ | Sans réponse | [ ] |
 | `backoffice.cash.statusLabel` | الحالة | Statut | [ ] |
 | `backoffice.cash.subtitle` | تأخّر تسليم الصندوق يوقف المهام التي تتضمّن تحصيلًا نقديًا. | Une caisse remise en retard bloque les missions avec encaissement. | [ ] |
 | `backoffice.cash.summary` | {count, plural, zero {لا صناديق في هذه الصفحة} one {صندوق واحد في هذه الصفحة} two {صندوقان في هذه الصفحة} few {<n>#</n> صناديق في هذه الصفحة} many {<n>#</n> صندوقًا في هذه الصفحة} other {<n>#</n> صندوق في هذه الصفحة}} · الصفحة <n>{page}</n> | {count, plural, one {<n>#</n> caisse sur cette page} other {<n>#</n> caisses sur cette page}} · Page <n>{page}</n> | [ ] |
@@ -3977,6 +3992,8 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.handover.amountInvalid` | أدخل مبلغًا صحيحًا بالدينار، بثلاث خانات عشرية على الأكثر. | Saisissez un montant valide en dinars, avec 3 décimales au plus. | [ ] |
 | `driverApp.handover.amountLabel` | المبلغ المسلَّم (دينار) | Montant remis (TND) | [ ] |
 | `driverApp.handover.amountMissing` | أدخل المبلغ المسلَّم. | Saisissez le montant remis. | [ ] |
+| `driverApp.handover.answerBefore` | ردّ قبل <when></when>، وإلا تقرّر GOFAST دون ردّك. | Répondez avant le <when></when>, sinon GOFAST décide sans vous. | [ ] |
+| `driverApp.handover.answerOverdue` | انتهت مهلة الردّ (<when></when>). يمكن لـ GOFAST أن تقرّر دونك: ردّ الآن. | Le délai de réponse est passé (<when></when>). GOFAST peut décider sans vous : répondez maintenant. | [ ] |
 | `driverApp.handover.back` | العودة إلى الصندوق | Retour à la caisse | [ ] |
 | `driverApp.handover.cashierReason` | سبب الفرق: {reason} | Motif de l'écart : {reason} | [ ] |
 | `driverApp.handover.closedTitle` | اكتمل التسليم | Remise terminée | [ ] |
@@ -3999,6 +4016,8 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.handover.gapPendingTitle` | تم تسجيل الاعتراض | Désaccord enregistré | [ ] |
 | `driverApp.handover.gapShort` | ينقص <amount></amount> | Il manque <amount></amount> | [ ] |
 | `driverApp.handover.intro` | عُدّ صندوقك ثم صرّح بالمبلغ الذي تسلّمه. | Comptez votre caisse, puis déclarez le montant que vous remettez. | [ ] |
+| `driverApp.handover.lateBody` | سبق أن قرّرت GOFAST في هذا الفرق دون ردّك. ردّك محفوظ مع القرار. | GOFAST avait déjà tranché cet écart sans votre réponse. Votre réponse est conservée avec la décision. | [ ] |
+| `driverApp.handover.lateTitle` | تم تسجيل ردّك | Réponse enregistrée | [ ] |
 | `driverApp.handover.reasonMissing` | اشرح سبب اعتراضك. | Expliquez votre désaccord. | [ ] |
 | `driverApp.handover.receipt.cashier` | وصل أمين الصندوق | Reçu de la caissière | [ ] |
 | `driverApp.handover.receipt.driver` | وصلك | Votre reçu | [ ] |
@@ -4009,6 +4028,7 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.handover.refusal.notOpen` | تم التصريح بهذا التسليم من قبل. تم تحديث الصندوق. | Cette remise est déjà déclarée. La caisse est actualisée. | [ ] |
 | `driverApp.handover.refusal.offline` | لا توجد شبكة. أعد المحاولة عند عودتها. | Pas de réseau. Réessayez quand il est de retour. | [ ] |
 | `driverApp.handover.sending` | جارٍ الإرسال… | Envoi en cours… | [ ] |
+| `driverApp.handover.settledWithout` | سوّت GOFAST هذا الفرق دون ردّك. ما زال بإمكانك الردّ، وسيُحفظ ردّك مع القرار. | GOFAST a réglé cet écart sans votre réponse. Vous pouvez encore répondre : votre réponse sera gardée avec la décision. | [ ] |
 | `driverApp.handover.title` | تسليم الصندوق | Remise de caisse | [ ] |
 | `driverApp.handover.waitingAmount` | المبلغ المصرَّح به | Montant déclaré | [ ] |
 | `driverApp.handover.waitingBody` | انتظر عدّ أمين الصندوق وتأكيده. | Attendez le comptage et la confirmation de la caissière. | [ ] |

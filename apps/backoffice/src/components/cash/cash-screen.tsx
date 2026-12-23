@@ -34,6 +34,7 @@ import {
   type CashFilters,
 } from "@/lib/cash-filters";
 import {
+  answerOverdue,
   fetchCashSessions,
   hasGapToHandle,
   summarize,
@@ -45,6 +46,7 @@ import { Money } from "../format";
 import { useSession } from "../session";
 import { ForbiddenPage, Loading, ReadError } from "../orders/read-states";
 import { useRead } from "../orders/use-read";
+import { useNow } from "../claims/shared";
 import { CashPanel } from "./cash-panel";
 import { CashStatusBadge, CeilingMark } from "./cash-status";
 
@@ -64,6 +66,9 @@ export function CashScreen() {
   const me = state.phase === "ready" ? state.me : null;
   const role = me && isBackofficeRole(me.role) ? me.role : null;
   const [notice, setNotice] = useState<"resolve" | "count" | null>(null);
+  // A refusal that must outlive the panel's own state: the session is read again and its filter may no longer match it (GH-466).
+  const [stale, setStale] = useState<{ id: string; message: string } | null>(null);
+  const now = useNow();
   const go = (next: CashFilters) => {
     setNotice(null);
     const q = filtersToSearch(next);
@@ -73,7 +78,7 @@ export function CashScreen() {
   // The panel is not part of the read: opening a session does not ask the API again.
   const listKey = filtersToSearch({ ...filters, selected: null });
   const query = filtersToApiQuery(filters);
-  const { answer, reload } = useRead(
+  const { answer, reload, refresh } = useRead(
     (client) => fetchCashSessions(client, query),
     listKey,
     ["alert.created", "parcel.status"],
@@ -100,17 +105,27 @@ export function CashScreen() {
         <ReadError message={t("error")} retry={t("retry")} onRetry={retry} />
       ) : (
         <>
-          <Tiles items={answer.items} />
+          <Tiles items={answer.items} now={now} />
           <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
-            <List answer={answer} filters={filters} onChange={go} />
+            <List answer={answer} filters={filters} onChange={go} now={now} />
             {chosen && role && me ? (
               <CashPanel
                 key={chosen.id}
                 session={chosen}
                 role={role}
                 personId={me.user_id}
+                now={now}
+                staleMessage={stale?.id === chosen.id ? stale.message : null}
+                onDriverAnswered={(message) => {
+                  setStale({ id: chosen.id, message });
+                  // The session left `counted`: a status filter without `gapPending` would hide the answer just asked to be read.
+                  if (filters.status.length > 0 && !filters.status.includes("gapPending"))
+                    go(select(clearFilters(filters), chosen.id));
+                  else refresh();
+                }}
                 onClose={() => go(select(filters, null))}
                 onDone={(kind) => {
+                  setStale(null);
                   setNotice(kind);
                   reload();
                 }}
@@ -123,9 +138,9 @@ export function CashScreen() {
   );
 }
 
-function Tiles({ items }: { items: CashSession[] }) {
+function Tiles({ items, now }: { items: CashSession[]; now: number }) {
   const t = useTranslations("backoffice.cash.tiles");
-  const sum = summarize(items);
+  const sum = summarize(items, now);
   return (
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
       <KpiTile
@@ -166,7 +181,9 @@ function List({
   answer,
   filters,
   onChange,
+  now,
 }: {
+  now: number;
   answer: Extract<CashListAnswer, { status: "ok" }>;
   filters: CashFilters;
   onChange: (next: CashFilters) => void;
@@ -192,6 +209,7 @@ function List({
               <Row
                 key={session.id}
                 session={session}
+                now={now}
                 selected={session.id === filters.selected}
                 onOpen={() =>
                   onChange(select(filters, session.id === filters.selected ? null : session.id))
@@ -236,7 +254,9 @@ function Row({
   session,
   selected,
   onOpen,
+  now,
 }: {
+  now: number;
   session: CashSession;
   selected: boolean;
   onOpen: () => void;
@@ -245,7 +265,9 @@ function Row({
   const gap = session.gap_millimes;
   return (
     <Tr
-      tone={hasGapToHandle(session) || session.late ? "error" : selected ? "highlight" : "default"}
+      tone={
+        hasGapToHandle(session, now) || session.late ? "error" : selected ? "highlight" : "default"
+      }
     >
       <Td label={t("columns.driver")}>
         <button
@@ -275,7 +297,7 @@ function Row({
       </Td>
       <Td label={t("columns.status")}>
         <div className="flex flex-wrap gap-1">
-          <CashStatusBadge session={session} />
+          <CashStatusBadge session={session} unanswered={answerOverdue(session, now)} />
           <CeilingMark session={session} />
         </div>
       </Td>
