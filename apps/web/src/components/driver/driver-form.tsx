@@ -65,16 +65,16 @@ export function DriverForm() {
     getValues,
     setValue,
     setError,
-    setFocus,
     reset,
     formState: { errors, isSubmitting },
   } = useForm<DriverFormValues>({
     resolver: zodResolver(driverFormSchema),
     defaultValues: EMPTY,
   });
-  const fullName = useWatch({ control, name: "fullName" });
-  const phone = useWatch({ control, name: "phone" });
-  const vehicle = useWatch({ control, name: "vehicle" });
+  // Says when something was typed. What is kept is read from getValues, which also knows what was
+  // typed before hydration.
+  const watched = useWatch({ control });
+  const vehicle = watched.vehicle;
 
   const open = (next: Upload | null) => {
     uploadRef.current = next;
@@ -100,10 +100,13 @@ export function DriverForm() {
     const restore = () => {
       if (gone) return;
       const draft = readDraft(sessionStore(), new Date());
+      const keep = (field: keyof DriverFormValues) => {
+        if (draft && getValues(field) === EMPTY[field]) setValue(field, draft[field]);
+      };
+      keep("fullName");
+      keep("phone");
+      keep("vehicle");
       if (draft) {
-        if (getValues("fullName") === "") setValue("fullName", draft.fullName);
-        if (getValues("phone") === "") setValue("phone", draft.phone);
-        if (getValues("vehicle") === EMPTY.vehicle) setValue("vehicle", draft.vehicle);
         if (draft.token && draft.expiresAt) {
           open({ token: draft.token, expiresAt: draft.expiresAt });
           queue.setToken(draft.token);
@@ -122,6 +125,7 @@ export function DriverForm() {
 
   useEffect(() => {
     if (!ready || done) return;
+    const { fullName, phone, vehicle } = getValues();
     const untouched = !upload && !fullName && !phone && vehicle === EMPTY.vehicle;
     if (untouched) return removeDraft(sessionStore());
     writeDraft(sessionStore(), {
@@ -134,7 +138,7 @@ export function DriverForm() {
       // Before the answer too: a page reloaded while sending may have sent.
       maybeSent: maybeSent || posting,
     });
-  }, [ready, done, upload, storedKey, fullName, phone, vehicle, maybeSent, posting]);
+  }, [ready, done, upload, storedKey, watched, getValues, maybeSent, posting]);
 
   const start = (payload: string) => {
     if (starting.current) return;
@@ -186,7 +190,8 @@ export function DriverForm() {
     setRestored(false);
     setTried(false);
     setServerError(null);
-    setFocus("fullName");
+    // The button goes away with the draft: the focus starts the form again.
+    focusIn('input[name="fullName"]');
   };
 
   const waitText = (seconds: number | null) =>
