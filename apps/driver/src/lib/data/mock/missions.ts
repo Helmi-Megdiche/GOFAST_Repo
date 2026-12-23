@@ -15,6 +15,9 @@ import {
   type FixtureMission,
 } from "../fixtures/missions";
 import type {
+  AgentAskResult,
+  AgentRefusal,
+  AgentValidation,
   DriverAuthPort,
   DutyPort,
   Mission,
@@ -27,7 +30,14 @@ import type {
   RefuseResult,
 } from "../ports";
 import { recordMissionCash } from "./cash";
-import { MISSIONS_KEY, OFFLINE_KEY, PHOTOS_KEY, readTable, writeTable } from "./tables";
+import {
+  AGENT_HOLD_KEY,
+  MISSIONS_KEY,
+  OFFLINE_KEY,
+  PHOTOS_KEY,
+  readTable,
+  writeTable,
+} from "./tables";
 import { readItem } from "../../storage";
 
 /**
@@ -47,9 +57,13 @@ type ParcelRow = {
   status: "in_transit" | "handed_over" | "delivery_failed";
   /** The wrong codes counted for R401 (offline reports and online tries). */
   wrong: number;
-  /** R401 gate: the parcel answers `agentRequired` to any further proof. */
+  /** R401 gate: the parcel answers `agentRequired` to any further proof but a validated signature and photo. */
   gated: boolean;
+  /** LIV-07: the request for an agent on this mission. `reads` counts the mission reads since the ask. */
+  agent?: AgentValidation & { reads: number };
 };
+/** The mock agent validates on this read after the ask: the first one still shows the wait. */
+const AGENT_VALIDATES_AT_READ = 2;
 /** What a replayed proof answers again (the first verdict). */
 type StoredVerdict =
   | { kind: "answer"; status: "verified" | "rejected"; reason: ProofRejectReason | null }
@@ -121,7 +135,16 @@ export function toMission(row: Row): Mission {
     };
   return {
     ...(mission as Mission),
-    items: row.items.map((i) => ({ ...i, offlineCheck: offlineCheckOf(row, i.parcelId) })),
+    items: row.items.map((i) => {
+      const agent = row.deliveryParcels?.[i.parcelId]?.agent;
+      return {
+        ...i,
+        offlineCheck: offlineCheckOf(row, i.parcelId),
+        agentValidation: agent
+          ? { requestedAt: agent.requestedAt, validatedAt: agent.validatedAt }
+          : null,
+      };
+    }),
   };
 }
 
@@ -308,9 +331,28 @@ export function createMockMissionPort(
       .filter((m) => m.driverId === driverId && isLive(m, at))
       .sort(byOldestOffer);
 
+  /** The mock agent: counts the reads of each waiting request and validates it, unless the dev switch holds it back. */
+  function agentAnswers(driverId: string) {
+    const missions = loadMissions();
+    let changed = false;
+    for (const row of missions.values()) {
+      if (row.driverId !== driverId || row.status !== "arrived") continue;
+      for (const parcel of Object.values(row.deliveryParcels ?? {})) {
+        const agent = parcel.agent;
+        if (agent === undefined || agent.validatedAt !== null) continue;
+        agent.reads += 1;
+        if (agent.reads >= AGENT_VALIDATES_AT_READ && readItem(AGENT_HOLD_KEY) !== "1")
+          agent.validatedAt = serverNow();
+        changed = true;
+      }
+    }
+    if (changed) writeTable(MISSIONS_KEY, missions);
+  }
+
   return {
     async list(driverId) {
       if (signedIn() !== driverId) throw new Error("not signed in as this driver");
+      agentAnswers(driverId);
       return { missions: liveFor(driverId, now()).map(toMission), serverNow: serverNow() };
     },
 
@@ -442,6 +484,37 @@ export function createMockMissionPort(
       return { ok: true, mission: toMission(next), serverNow: serverNow() };
     },
 
+    async requestAgentValidation(missionId, parcelId): Promise<AgentAskResult> {
+      const no = (reason: AgentRefusal) => ({ ok: false, reason, serverNow: serverNow() }) as const;
+      if (mockOffline()) return no("offline");
+      if (signedIn() === null) return no("sessionEnded");
+      const own = ownRow(missionId);
+      if (
+        own === null ||
+        own.row.kind !== "delivery" ||
+        !own.row.items.some((i) => i.parcelId === parcelId)
+      )
+        return no("notFound");
+      const { missions, row } = own;
+      const parcel: ParcelRow = row.deliveryParcels?.[parcelId] ?? {
+        status: "in_transit",
+        wrong: 0,
+        gated: false,
+      };
+      if (row.status !== "arrived" || parcel.status !== "in_transit") return no("illegalMove");
+      const gated = parcel.gated || parcel.wrong >= R401_MAX_WRONG_CODES;
+      if (row.proofLevel !== "codeOrAgentPhoneWithSignatureAndPhoto" && !gated)
+        return no("agentNotNeeded");
+      const agent = parcel.agent ?? { requestedAt: serverNow(), validatedAt: null, reads: 0 };
+      const next: Row = {
+        ...row,
+        deliveryParcels: { ...row.deliveryParcels, [parcelId]: { ...parcel, agent } },
+      };
+      if (!save(missions, next)) return no("unavailable");
+      const { requestedAt, validatedAt } = agent;
+      return { ok: true, validation: { requestedAt, validatedAt }, serverNow: serverNow() };
+    },
+
     async submitProof(missionId, parcelId, request): Promise<ProofOutcome> {
       const out = (reason: Exclude<ProofRefusal, "codeInvalid">): ProofOutcome => ({
         ok: false,
@@ -507,8 +580,13 @@ export function createMockMissionPort(
         })
       )
         return out("photoUsed");
-      // 4b. The kind the level does not take.
-      if (!proofKinds(row.proofLevel).includes(proof.kind)) return out("proofKindNotAllowed");
+      // 4b. The kind the level does not take. An agent's validation of this parcel on this mission allows `signatureAndPhoto`, also
+      // behind the R401 gate (which answers `agentRequired`, step 6, for everything else).
+      const held = row.deliveryParcels?.[parcelId];
+      const byAgent = proof.kind === "signatureAndPhoto" && Boolean(held?.agent?.validatedAt);
+      const behindGate = held !== undefined && (held.gated || held.wrong >= R401_MAX_WRONG_CODES);
+      if (!behindGate && !byAgent && !proofKinds(row.proofLevel).includes(proof.kind))
+        return out("proofKindNotAllowed");
       // 5. The state: online, the mission must be `arrived` and the parcel `in_transit`.
       const parcels = { ...(row.deliveryParcels ?? {}) };
       const parcel: ParcelRow = parcels[parcelId] ?? {
@@ -565,7 +643,7 @@ export function createMockMissionPort(
             "in_transit",
         );
       // 6. The R401 gate: any further proof, before the compare.
-      if (parcel.gated || parcel.wrong >= R401_MAX_WRONG_CODES) return out("agentRequired");
+      if (behindGate && !byAgent) return out("agentRequired");
       if (proof.kind !== "code") {
         // A photo kind compares no code and counts nothing for R401.
         if (

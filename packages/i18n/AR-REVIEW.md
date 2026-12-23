@@ -3604,7 +3604,7 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.code.erase` | حذف رقم | Effacer un chiffre | [ ] |
 | `driverApp.code.inputLabel` | رمز التسليم المكوّن من 4 أرقام | Code de remise à 4 chiffres | [ ] |
 | `driverApp.code.keypad` | لوحة الأرقام | Clavier numérique | [ ] |
-| `driverApp.code.locked` | رموز خاطئة كثيرة. يجب أن يؤكد وكيل هذا الطرد: تواصل معه. | Trop de codes incorrects. Un agent doit valider ce colis : contactez-le. | [ ] |
+| `driverApp.code.locked` | رموز خاطئة كثيرة. يجب أن يؤكد وكيل هذا الطرد: اضغط «لا يوجد رمز» لطلب ذلك. | Trop de codes incorrects. Un agent doit valider ce colis : touchez « Pas de code » pour le demander. | [ ] |
 | `driverApp.code.noCode` | لا يوجد رمز | Pas de code | [ ] |
 | `driverApp.code.offline` | دون اتصال | Hors ligne | [ ] |
 | `driverApp.code.parcel` | الطرد: <ltr>{barcode}</ltr> | Colis : <ltr>{barcode}</ltr> | [ ] |
@@ -3670,6 +3670,19 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.deliveryFail.sending` | جارٍ الإرسال… | Envoi en cours… | [ ] |
 | `driverApp.deliveryFail.title` | التسليم غير ممكن | Livraison impossible | [ ] |
 | `driverApp.deliveryFail.why` | لماذا؟ | Pourquoi ? | [ ] |
+| `driverApp.deliveryProof.agent.ask` | طلب التأكيد | Demander la validation | [ ] |
+| `driverApp.deliveryProof.agent.askedAt` | أُرسل الطلب على الساعة <time></time>. يمكنك أخذ التوقيع والصورة من الآن. | Demandée à <time></time>. Vous pouvez déjà prendre la signature et la photo. | [ ] |
+| `driverApp.deliveryProof.agent.asking` | جارٍ إرسال الطلب… | Envoi de la demande… | [ ] |
+| `driverApp.deliveryProof.agent.locked` | رموز خاطئة كثيرة: يجب أن يؤكد وكيل هذا الطرد عبر الهاتف. | Trop de codes incorrects : un agent doit valider ce colis par téléphone. | [ ] |
+| `driverApp.deliveryProof.agent.notArrived` | لم يعد ممكنًا تسليم هذا الطرد في هذه المهمة. ارجع إلى المهمة ثم حاول مرة أخرى. | Ce colis ne peut plus être remis sur cette mission. Revenez à la mission, puis réessayez. | [ ] |
+| `driverApp.deliveryProof.agent.notNeeded` | الخادم لا يطلب وكيلاً لهذا الطرد حاليًا: رُفض الطلب. حاول مرة أخرى. | Le serveur ne demande pas d'agent pour ce colis pour le moment : la demande est refusée. Réessayez. | [ ] |
+| `driverApp.deliveryProof.agent.offline` | لا توجد شبكة: لم يُرسل الطلب. حاول مرة أخرى عند عودتها. | Pas de réseau : la demande n'est pas partie. Réessayez quand il revient. | [ ] |
+| `driverApp.deliveryProof.agent.refused` | ينقص هذا الطرد تأكيد وكيل. اطلبه من جديد. | La validation d'un agent manque pour ce colis. Demandez-la à nouveau. | [ ] |
+| `driverApp.deliveryProof.agent.retry` | إعادة المحاولة | Réessayer | [ ] |
+| `driverApp.deliveryProof.agent.sessionEnded` | انتهت جلستك. سجّل الدخول من جديد ثم حاول مرة أخرى. | Votre session est terminée. Reconnectez-vous, puis réessayez. | [ ] |
+| `driverApp.deliveryProof.agent.unavailable` | لم يصل الطلب إلى نتيجة. حاول مرة أخرى. | La demande n'a pas abouti. Réessayez. | [ ] |
+| `driverApp.deliveryProof.agent.validated` | أكّد وكيل التسليم | Un agent a validé la remise | [ ] |
+| `driverApp.deliveryProof.agent.waiting` | في انتظار تأكيد الوكيل | Validation de l'agent en attente | [ ] |
 | `driverApp.deliveryProof.backToCode` | العودة إلى الرمز | Retour au code | [ ] |
 | `driverApp.deliveryProof.needsNetwork` | لا يمكن إرسال الصور دون شبكة. حاول مرة أخرى عند عودتها. | Les photos ne peuvent pas être envoyées sans réseau. Réessayez quand il revient. | [ ] |
 | `driverApp.deliveryProof.noCode` | بدون رمز | Sans code | [ ] |

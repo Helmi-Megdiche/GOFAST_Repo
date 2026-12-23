@@ -51,11 +51,13 @@ const wire = (overrides: Record<string, unknown> = {}) => ({
         parcel_id: "77777777-7777-4777-8777-777777777771",
         barcode: "FG-7K4M-2QXP-1",
         offline_check: null,
+        agent_validation: null,
       },
       {
         parcel_id: "77777777-7777-4777-8777-777777777772",
         barcode: "FG-7K4M-2QXP-2",
         offline_check: null,
+        agent_validation: null,
       },
     ],
   },
@@ -159,11 +161,13 @@ describe("LIV-03 LIV-04 mission mapping (contract Mission to the screens' Missio
           parcelId: "77777777-7777-4777-8777-777777777771",
           barcode: "FG-7K4M-2QXP-1",
           offlineCheck: null,
+          agentValidation: null,
         },
         {
           parcelId: "77777777-7777-4777-8777-777777777772",
           barcode: "FG-7K4M-2QXP-2",
           offlineCheck: null,
+          agentValidation: null,
         },
       ],
       cashMillimes: 48_500,
@@ -406,11 +410,13 @@ describe("LIV-05 R502 T21 POST /v1/missions/{id}/events (pickedUp, pickupFailed)
         parcelId: "77777777-7777-4777-8777-777777777771",
         barcode: "FG-7K4M-2QXP-1",
         offlineCheck: null,
+        agentValidation: null,
       },
       {
         parcelId: "77777777-7777-4777-8777-777777777772",
         barcode: "FG-7K4M-2QXP-2",
         offlineCheck: null,
+        agentValidation: null,
       },
     ]);
     const bare = wire({ parcels: { count: 2, size: "small", weight_grams: 1 } });
@@ -662,8 +668,13 @@ describe("R402 MissionParcel.offline_check to the screens", () => {
         size: "small",
         weight_grams: 1,
         items: [
-          { parcel_id: PARCEL, barcode: "B1", offline_check: check },
-          { parcel_id: "77777777-7777-4777-8777-777777777772", barcode: "B2", offline_check: null },
+          { parcel_id: PARCEL, barcode: "B1", offline_check: check, agent_validation: null },
+          {
+            parcel_id: "77777777-7777-4777-8777-777777777772",
+            barcode: "B2",
+            offline_check: null,
+            agent_validation: null,
+          },
         ],
       },
     });
@@ -679,8 +690,14 @@ describe("R402 MissionParcel.offline_check to the screens", () => {
           maxAttempts: 2,
           validUntil: "2026-12-15T21:00:00Z",
         },
+        agentValidation: null,
       },
-      { parcelId: "77777777-7777-4777-8777-777777777772", barcode: "B2", offlineCheck: null },
+      {
+        parcelId: "77777777-7777-4777-8777-777777777772",
+        barcode: "B2",
+        offlineCheck: null,
+        agentValidation: null,
+      },
     ]);
   });
 });
@@ -949,5 +966,63 @@ describe("T18 R501 R502 POST /v1/missions/{id}/events (deliveryFailed)", () => {
     ).toMatchObject({
       reason: "illegalMove",
     });
+  });
+});
+
+describe("LIV-07 R401 T15 POST /v1/parcels/{id}/validation-requests", () => {
+  const asked = { requested_at: "2026-12-15T09:59:00Z", validated_at: null };
+
+  it("T15 sends the ask with no body and maps the answer; the mission item carries it too", async () => {
+    const { port, fetchImpl } = setup(async () => json(200, asked));
+    expect(await port.requestAgentValidation(MISSION, PARCEL)).toEqual({
+      ok: true,
+      validation: { requestedAt: asked.requested_at, validatedAt: null },
+      serverNow: NOW,
+    });
+    const r = fetchImpl.mock.calls[0]![0];
+    expect(r.method).toBe("POST");
+    expect(new URL(r.url).pathname).toBe(`/v1/parcels/${PARCEL}/validation-requests`);
+    expect(await r.clone().text()).toBe("");
+    const m = wire({
+      parcels: {
+        count: 1,
+        size: "small",
+        weight_grams: 1,
+        items: [
+          {
+            parcel_id: PARCEL,
+            barcode: "B1",
+            offline_check: null,
+            agent_validation: { ...asked, validated_at: NOW },
+          },
+        ],
+      },
+    });
+    expect(toMission(m as never).items[0]!.agentValidation).toEqual({
+      requestedAt: asked.requested_at,
+      validatedAt: NOW,
+    });
+  });
+
+  it.each([
+    [401, errorBody("AUTH_REQUIRED", []), "sessionEnded"],
+    [404, errorBody("NOT_FOUND", []), "notFound"],
+    [409, conflict("status", "illegalMove"), "illegalMove"],
+    [422, errorBody("RULE_REFUSED", [{ name: "id", reason: "agentNotNeeded" }]), "agentNotNeeded"],
+    [500, errorBody("INTERNAL", []), "unavailable"],
+  ])("T15 a %s answer to the ask is refused as %#", async (status, body, reason) => {
+    const { port } = setup(async () => json(status, body));
+    expect(await port.requestAgentValidation(MISSION, PARCEL)).toEqual({
+      ok: false,
+      reason,
+      serverNow: NOW,
+    });
+  });
+
+  it("T15 no answer to the ask is offline", async () => {
+    const { port } = setup(async () => {
+      throw new TypeError("cut");
+    });
+    expect(await port.requestAgentValidation(MISSION, PARCEL)).toMatchObject({ reason: "offline" });
   });
 });

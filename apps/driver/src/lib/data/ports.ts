@@ -166,6 +166,28 @@ export type OfflineCheck = {
   validUntil: string;
 };
 
+/**
+ * LIV-07, R401, contract `AgentValidation`: the driver's request for an agent to validate the delivery of a parcel by phone, on this
+ * delivery mission. `validatedAt` is null while the agent has not validated. ISO UTC.
+ */
+export type AgentValidation = { requestedAt: string; validatedAt: string | null };
+
+export type AgentRefusal =
+  /** No network: the request got no answer. */
+  | "offline"
+  /** 401: the session is over. */
+  | "sessionEnded"
+  /** 409: the mission is not `arrived`, or the parcel is not `in_transit`. */
+  | "illegalMove"
+  | "notFound"
+  /** 422: another level, and the R401 gate is still open on the server. */
+  | "agentNotNeeded"
+  | "unavailable";
+
+export type AgentAskResult =
+  | { ok: true; validation: AgentValidation; serverNow: string }
+  | { ok: false; reason: AgentRefusal; serverNow: string };
+
 /** A mission for the screens: codes, ids, numbers and ISO dates. `kind` says which stop is the mission's step. */
 export type Mission = {
   id: string;
@@ -177,7 +199,13 @@ export type Mission = {
   delivery: MissionStop;
   parcels: { count: number; size: ParcelTypeCode; weightGrams: number };
   /** The parcels one by one, for the scan (LIV-05). Empty while the contract omits them (a `proposed` offer). */
-  items: { parcelId: string; barcode: string; offlineCheck: OfflineCheck | null }[];
+  items: {
+    parcelId: string;
+    barcode: string;
+    offlineCheck: OfflineCheck | null;
+    /** The request for an agent on this delivery mission, or null. */
+    agentValidation: AgentValidation | null;
+  }[];
   /** Cash to collect in millimes, or null. */
   cashMillimes: number | null;
   proofLevel: ProofLevel;
@@ -373,6 +401,11 @@ export interface MissionPort {
    * `eventId` and `occurredAt` once and reuses them on a retry: the server replays by event. `unavailable` means send the same request again.
    */
   submitProof(missionId: string, parcelId: string, request: ProofRequest): Promise<ProofOutcome>;
+  /**
+   * LIV-07, R401: asks an agent to validate the delivery by phone (`POST /v1/parcels/{id}/validation-requests`; the mission must be
+   * `arrived`). Asking twice answers the first request.
+   */
+  requestAgentValidation(missionId: string, parcelId: string): Promise<AgentAskResult>;
   /** R501, R502: the delivery failed for these parcels (`deliveryFailed` event, delivery mission `arrived`). Photos come from `uploadPhoto`, one per parcel. */
   deliveryFailed(missionId: string, failure: DeliveryFailure): Promise<MissionResult>;
   refuse(missionId: string, reason: string): Promise<RefuseResult>;

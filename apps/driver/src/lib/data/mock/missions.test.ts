@@ -511,8 +511,8 @@ describe("mission port: arrived event (LIV-06)", () => {
 
 describe("mission port: pickup scan and failure (LIV-05, R502, T21)", () => {
   const items = [
-    { parcelId: "p1", barcode: "FG-TEST-0001-1", offlineCheck: null },
-    { parcelId: "p2", barcode: "FG-TEST-0001-2", offlineCheck: null },
+    { parcelId: "p1", barcode: "FG-TEST-0001-1", offlineCheck: null, agentValidation: null },
+    { parcelId: "p2", barcode: "FG-TEST-0001-2", offlineCheck: null, agentValidation: null },
   ];
   const ev = { eventId: "e1", occurredAt: new Date(T0).toISOString() };
   const photo = (type = "image/jpeg", size = 10) => new Blob([new Uint8Array(size)], { type });
@@ -741,8 +741,8 @@ describe("mission port: delivery proof and failed delivery (LIV-06, LIV-07, R401
   const A = DELIVERY_PARCEL_A;
   const B = DELIVERY_PARCEL_B;
   const items = [
-    { parcelId: A, barcode: "FG-TEST-0002-1", offlineCheck: null },
-    { parcelId: B, barcode: "FG-TEST-0002-2", offlineCheck: null },
+    { parcelId: A, barcode: "FG-TEST-0002-1", offlineCheck: null, agentValidation: null },
+    { parcelId: B, barcode: "FG-TEST-0002-2", offlineCheck: null, agentValidation: null },
   ];
   const at = new Date(T0 - 1000).toISOString();
   let n = 0;
@@ -1076,5 +1076,97 @@ describe("mission port: delivery proof and failed delivery (LIV-06, LIV-07, R401
     const mis2 = FIXTURE_MISSIONS.find((m) => m.id === "mis-2")!;
     expect(mis2.items.map((i) => i.parcelId)).toEqual([A, B]);
     expect(proofKinds(mis2.proofLevel)).toContain("photo");
+  });
+});
+
+describe("mission port: an agent validates by phone (LIV-07, R401, T15)", () => {
+  const A = DELIVERY_PARCEL_A;
+  const at = new Date(T0 - 1000).toISOString();
+  let n = 0;
+  const arrived = (proofLevel: FixtureMission["proofLevel"]) =>
+    putMissions({
+      id: "d1",
+      kind: "delivery",
+      status: "arrived",
+      proofLevel,
+      items: [{ parcelId: A, barcode: "B", offlineCheck: null, agentValidation: null }],
+    });
+  const photo = async () => {
+    const up = await port.uploadPhoto(
+      "d1",
+      new Blob([new Uint8Array(5)], { type: "image/jpeg" }),
+      `agent-${++n}`,
+    );
+    return up.ok ? up.photoId : "";
+  };
+  const send = (proof: ProofInput, extra: Partial<ProofRequest> = {}) =>
+    port.submitProof("d1", A, {
+      eventId: `agent-ev-${++n}`,
+      occurredAt: at,
+      clientSentAt: at,
+      proof,
+      ...extra,
+    });
+  const signed = async () =>
+    send({ kind: "signatureAndPhoto", signaturePhotoId: await photo(), photoId: await photo() });
+  const code = (c: string): ProofInput => ({
+    kind: "code",
+    code: c,
+    checkedOffline: false,
+    offlineFailedAttempts: 0,
+  });
+  const item = async () => (await port.list(SAMI.id)).missions[0]!.items[0]!;
+
+  it("T15 at the COD level signature and photo pass only once the agent validated (second read after the ask)", async () => {
+    arrived("codeOrAgentPhoneWithSignatureAndPhoto");
+    expect(await signed()).toMatchObject({ reason: "proofKindNotAllowed" });
+    const asked = await port.requestAgentValidation("d1", A);
+    expect(asked).toMatchObject({ ok: true, validation: { validatedAt: null } });
+    expect((await item()).agentValidation?.validatedAt).toBeNull();
+    expect(await signed()).toMatchObject({ reason: "proofKindNotAllowed" });
+    expect((await item()).agentValidation?.validatedAt).toEqual(expect.any(String));
+    // asking again answers the first request
+    expect(await port.requestAgentValidation("d1", A)).toMatchObject({
+      validation: { requestedAt: asked.ok ? asked.validation.requestedAt : "" },
+    });
+    expect(
+      await send(
+        { kind: "photo", photoId: await photo() },
+        { position: { lat: 1, lng: 1, accuracyM: 1 } },
+      ),
+    ).toMatchObject({ reason: "proofKindNotAllowed" });
+    expect(await signed()).toMatchObject({ ok: true, status: "verified" });
+  });
+
+  it("T15 behind the R401 gate only a validated signature and photo pass: never a photo, never a code", async () => {
+    arrived("codeOrPhotoWithPosition");
+    for (let i = 0; i < R401_MAX_WRONG_CODES; i += 1) await send(code("0000"));
+    expect(await signed()).toMatchObject({ reason: "agentRequired" });
+    expect(await port.requestAgentValidation("d1", A)).toMatchObject({ ok: true });
+    await item();
+    await item();
+    expect(await send(code("4821"))).toMatchObject({ reason: "agentRequired" });
+    expect(
+      await send(
+        { kind: "photo", photoId: await photo() },
+        { position: { lat: 1, lng: 1, accuracyM: 1 } },
+      ),
+    ).toMatchObject({ reason: "agentRequired" });
+    expect(await signed()).toMatchObject({ ok: true, status: "verified" });
+  });
+
+  it("T15 no agent is needed at another level with the gate open; no ask before the arrival or without network", async () => {
+    arrived("codeOrPhotoWithPosition");
+    expect(await port.requestAgentValidation("d1", A)).toMatchObject({ reason: "agentNotNeeded" });
+    putMissions({
+      id: "d1",
+      kind: "delivery",
+      status: "accepted",
+      proofLevel: "codeOrAgentPhoneWithSignatureAndPhoto",
+      items: [{ parcelId: A, barcode: "B", offlineCheck: null, agentValidation: null }],
+    });
+    expect(await port.requestAgentValidation("d1", A)).toMatchObject({ reason: "illegalMove" });
+    localStorage.setItem("fg.driver.mock.offline", "1");
+    expect(await port.requestAgentValidation("d1", A)).toMatchObject({ reason: "offline" });
   });
 });

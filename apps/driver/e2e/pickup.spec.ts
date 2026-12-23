@@ -25,8 +25,8 @@ const pickup = (status: "accepted" | "arrived", id = "p1") => ({
   status,
   parcels: { ...BASE.parcels, count: 2 },
   items: [
-    { parcelId: "pa", barcode: "FG-TEST-0001-1", offlineCheck: null },
-    { parcelId: "pb", barcode: "FG-TEST-0001-2", offlineCheck: null },
+    { parcelId: "pa", barcode: "FG-TEST-0001-1", offlineCheck: null, agentValidation: null },
+    { parcelId: "pb", barcode: "FG-TEST-0001-2", offlineCheck: null, agentValidation: null },
   ],
 });
 const rowStatus = async (page: Page, id: string) =>

@@ -5,7 +5,8 @@ import type { OfflineCheck, ProofRejectReason } from "./data/ports";
  * LIV-06, LIV-07, R401, R402: the pure rules of the delivery proof on the phone.
  * The kinds follow the contract (`POST /v1/parcels/{id}/proofs`): `code` at every level, `photo` at `codeOrPhotoWithPosition` only,
  * `signatureAndPhoto` at `codeOrPhotoWithPosition` and `codeOrSignatureAndPhoto`; at the cash-on-delivery level a proof without
- * the code needs an agent on the phone (not built: follow-up of the contract). The server stays the judge (422 `proofKindNotAllowed`).
+ * the code needs an agent's validation by phone (`needsAgent`), then goes as `signatureAndPhoto`. The server stays the judge
+ * (422 `proofKindNotAllowed`, `agentRequired`).
  */
 export type ProofKind = "code" | "photo" | "signatureAndPhoto";
 
@@ -18,6 +19,14 @@ export function proofKinds(level: ProofLevel): ProofKind[] {
     default:
       return ["code"];
   }
+}
+
+/**
+ * LIV-07, R401: a proof without the code needs an agent's validation: at the cash-on-delivery level, for a parcel locked after wrong
+ * codes, and for one that already has a request (the server takes a request only in those two cases).
+ */
+export function needsAgent(level: ProofLevel, locked: boolean, asked: boolean): boolean {
+  return locked || asked || !proofKinds(level).includes("signatureAndPhoto");
 }
 
 /** The contract's salt: 16 random bytes, base64url without padding (`OfflineCheck.salt`). Padding is tolerated. Null if it is not 16 bytes. */

@@ -11,7 +11,12 @@ const t = messages.fr.driverApp;
 const NOW = "2026-12-09T10:00:00.000Z";
 const PARCEL = "5d3a8c10-6b2e-4f41-9a77-1c0e2b8d4a01";
 const POSITION = { lat: 36.8, lng: 10.18, accuracyM: 12 };
-const port = { submitProof: vi.fn(), uploadPhoto: vi.fn(), deliveryFailed: vi.fn() };
+const port = {
+  submitProof: vi.fn(),
+  uploadPhoto: vi.fn(),
+  deliveryFailed: vi.fn(),
+  requestAgentValidation: vi.fn(),
+};
 const lockedIds = new Set<string>();
 const delivery = {
   parcelState: vi.fn(() => "inTransit"),
@@ -67,7 +72,10 @@ const { FailStep } = await import("./delivery-failed");
 
 let root: Root;
 let host: HTMLElement;
-const mission = (proofLevel = "codeOrPhotoWithPosition") =>
+const mission = (
+  proofLevel = "codeOrPhotoWithPosition",
+  agentValidation: { requestedAt: string; validatedAt: string | null } | null = null,
+) =>
   ({
     id: "m1",
     kind: "delivery",
@@ -75,7 +83,7 @@ const mission = (proofLevel = "codeOrPhotoWithPosition") =>
     trackingCode: "FG-X",
     proofLevel,
     delivery: { name: null },
-    items: [{ parcelId: PARCEL, barcode: "FG-X-1", offlineCheck: null }],
+    items: [{ parcelId: PARCEL, barcode: "FG-X-1", offlineCheck: null, agentValidation }],
   }) as never;
 
 async function render(node: React.ReactNode) {
@@ -178,29 +186,141 @@ describe("delivery photo screen (R401, R403, T15)", () => {
     }
   });
 
-  it("T15 agentRequired on a photo proof shows the agent message and blocks any further send", async () => {
+  const cod = "codeOrAgentPhoneWithSignatureAndPhoto";
+  const sendButton = () => host.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+  const button = (name: string) =>
+    [...host.querySelectorAll("button")].find((b) => b.textContent === name);
+  const sign = () =>
+    act(async () => {
+      host.querySelector<HTMLButtonElement>("[data-sign]")!.click();
+    });
+  const asked = { requestedAt: NOW, validatedAt: null };
+  const granted = { requestedAt: NOW, validatedAt: NOW };
+
+  it("T15 agentRequired on a photo proof asks for an agent and keeps the photo, no send until validated", async () => {
     await render(<PhotoStep mission={mission()} parcelId={PARCEL} />);
     port.submitProof.mockResolvedValue(refused("agentRequired"));
     await takePhotoAndSend();
-    expect(host.textContent).toContain(t.code.locked);
+    expect(host.textContent).toContain(t.deliveryProof.agent.locked);
     expect(host.textContent).not.toContain("Le serveur a refusé ces données");
-    expect(host.querySelector("form")).toBeNull();
     expect(delivery.lock).toHaveBeenCalledWith("m1", PARCEL);
+    expect(button(t.deliveryProof.agent.ask)).toBeDefined();
+    expect(sendButton().disabled).toBe(true);
+    expect(sendButton().textContent).toBe(t.deliveryProof.agent.waiting);
+    expect(host.querySelector("img")).not.toBeNull();
+    expect(host.querySelector("[data-sign]")).not.toBeNull();
     expect(port.submitProof).toHaveBeenCalledTimes(1);
   });
 
-  it("T15 a parcel locked on the code screen shows the agent message on the photo screen and on 'Pas de code'", async () => {
+  it("T15 a parcel locked on the code screen: the code screen says so and 'Pas de code' opens the agent path", async () => {
     lockedIds.add(PARCEL);
     await render(<PhotoStep mission={mission()} parcelId={PARCEL} />);
-    expect(host.textContent).toContain(t.code.locked);
-    expect(host.querySelector("form")).toBeNull();
+    expect(host.textContent).toContain(t.deliveryProof.agent.locked);
+    expect(button(t.deliveryProof.agent.ask)).toBeDefined();
+    expect(host.textContent).not.toContain(t.deliveryProof.positionOk);
     await act(async () => root.unmount());
     root = createRoot(host);
     await render(<CodeStep mission={mission()} parcelId={PARCEL} />);
     expect(host.textContent).toContain(t.code.locked);
     expect(host.querySelector<HTMLInputElement>("input")!.disabled).toBe(true);
-    expect(host.querySelector('a[href$="/photo"]')).toBeNull();
+    expect(host.querySelector('a[href$="/photo"]')).not.toBeNull();
   });
+
+  it("T15 COD: ask, wait, validated: the send is impossible before and sends signature and photo after", async () => {
+    let answer: (v: unknown) => void = () => {};
+    port.requestAgentValidation.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    await render(<PhotoStep mission={mission(cod)} parcelId={PARCEL} />);
+    expect(host.textContent).toContain(t.code.agentOnly);
+    expect(sendButton().disabled).toBe(true);
+    expect(sendButton().textContent).toBe(t.deliveryProof.agent.waiting);
+    // A double tap asks once.
+    await act(async () => {
+      button(t.deliveryProof.agent.ask)!.click();
+      button(t.deliveryProof.agent.ask)?.click();
+    });
+    expect(port.requestAgentValidation).toHaveBeenCalledTimes(1);
+    expect(port.requestAgentValidation).toHaveBeenCalledWith("m1", PARCEL);
+    await act(async () => answer({ ok: true, validation: asked, serverNow: NOW }));
+    expect(host.querySelector('[role="status"]')!.textContent).toContain(
+      t.deliveryProof.agent.waiting,
+    );
+    expect(button(t.deliveryProof.agent.ask)).toBeUndefined();
+    await sign();
+    await takePhotoAndSend();
+    expect(port.uploadPhoto).not.toHaveBeenCalled();
+    expect(port.submitProof).not.toHaveBeenCalled();
+    // The next read says validated: the photo and the signature are still there.
+    await render(<PhotoStep mission={mission(cod, granted)} parcelId={PARCEL} />);
+    expect(host.textContent).toContain(t.deliveryProof.agent.validated);
+    expect(host.querySelector("img")).not.toBeNull();
+    expect(sendButton().disabled).toBe(false);
+    expect(sendButton().textContent).toBe(t.deliveryProof.send);
+    port.submitProof.mockResolvedValue({
+      ok: true,
+      status: "verified",
+      reason: null,
+      missionStatus: "arrived",
+      serverNow: NOW,
+    });
+    await act(async () => {
+      host.querySelector("form")!.requestSubmit();
+    });
+    expect(port.submitProof.mock.calls[0]![2]).toMatchObject({
+      proof: { kind: "signatureAndPhoto" },
+    });
+    expect(delivery.settle).toHaveBeenCalledWith("m1", PARCEL, "handedOver");
+  });
+
+  it("T15 the waiting state comes from the mission item (leaving and coming back shows it again)", async () => {
+    await render(<PhotoStep mission={mission(cod, asked)} parcelId={PARCEL} />);
+    expect(host.textContent).toContain(t.deliveryProof.agent.waiting);
+    expect(button(t.deliveryProof.agent.ask)).toBeUndefined();
+    expect(sendButton().disabled).toBe(true);
+  });
+
+  it.each(["offline", "illegalMove", "agentNotNeeded", "sessionEnded", "unavailable"] as const)(
+    "T15 the ask answered %s: a clear message and a retry",
+    async (reason) => {
+      port.requestAgentValidation.mockResolvedValue(refused(reason));
+      await render(<PhotoStep mission={mission(cod)} parcelId={PARCEL} />);
+      await act(async () => button(t.deliveryProof.agent.ask)!.click());
+      const key =
+        reason === "illegalMove"
+          ? "notArrived"
+          : reason === "agentNotNeeded"
+            ? "notNeeded"
+            : reason;
+      expect(host.querySelector('[role="alert"] p')!.textContent).toBe(t.deliveryProof.agent[key]);
+      expect(sendButton().disabled).toBe(true);
+      await act(async () => button(t.deliveryProof.agent.retry)!.click());
+      expect(port.requestAgentValidation).toHaveBeenCalledTimes(2);
+    },
+  );
+
+  it.each(["agentRequired", "proofKindNotAllowed"])(
+    "T15 %s after a validated send shows the ask again, keeps signature and photo and uploads nothing twice",
+    async (reason) => {
+      await render(<PhotoStep mission={mission(cod, granted)} parcelId={PARCEL} />);
+      port.submitProof.mockResolvedValue(refused(reason));
+      await sign();
+      await takePhotoAndSend();
+      expect(host.textContent).toContain(t.deliveryProof.agent.refused);
+      expect(sendButton().disabled).toBe(true);
+      expect(host.querySelector("img")).not.toBeNull();
+      port.requestAgentValidation.mockResolvedValue({
+        ok: true,
+        validation: granted,
+        serverNow: NOW,
+      });
+      await act(async () => button(t.deliveryProof.agent.ask)!.click());
+      expect(sendButton().disabled).toBe(false);
+      await act(async () => {
+        host.querySelector("form")!.requestSubmit();
+      });
+      expect(port.submitProof).toHaveBeenCalledTimes(2);
+      expect(port.uploadPhoto).toHaveBeenCalledTimes(2);
+    },
+  );
 
   it("T15 a rejected photo proof shows its reason and uploads fresh photos on the next send", async () => {
     await render(<PhotoStep mission={mission()} parcelId={PARCEL} />);

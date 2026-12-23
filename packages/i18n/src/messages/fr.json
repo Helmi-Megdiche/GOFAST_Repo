@@ -5771,7 +5771,7 @@
       "noCode": "Pas de code",
       "wrong": "Code incorrect. Essais restants : <ltr>{count}</ltr>.",
       "wrongNoCount": "Code incorrect. Vérifiez le code et réessayez.",
-      "locked": "Trop de codes incorrects. Un agent doit valider ce colis : contactez-le.",
+      "locked": "Trop de codes incorrects. Un agent doit valider ce colis : touchez « Pas de code » pour le demander.",
       "cannotCheck": "Ce code ne peut pas être vérifié sans réseau. Attendez le retour du réseau, puis réessayez.",
       "agentOnly": "Ce colis a un COD : un agent doit valider par téléphone."
     },
@@ -5798,7 +5798,22 @@
       "send": "Valider la remise",
       "sending": "Envoi en cours…",
       "needsNetwork": "Les photos ne peuvent pas être envoyées sans réseau. Réessayez quand il revient.",
-      "backToCode": "Retour au code"
+      "backToCode": "Retour au code",
+      "agent": {
+        "locked": "Trop de codes incorrects : un agent doit valider ce colis par téléphone.",
+        "ask": "Demander la validation",
+        "asking": "Envoi de la demande…",
+        "retry": "Réessayer",
+        "waiting": "Validation de l'agent en attente",
+        "askedAt": "Demandée à <time></time>. Vous pouvez déjà prendre la signature et la photo.",
+        "validated": "Un agent a validé la remise",
+        "refused": "La validation d'un agent manque pour ce colis. Demandez-la à nouveau.",
+        "offline": "Pas de réseau : la demande n'est pas partie. Réessayez quand il revient.",
+        "unavailable": "La demande n'a pas abouti. Réessayez.",
+        "sessionEnded": "Votre session est terminée. Reconnectez-vous, puis réessayez.",
+        "notArrived": "Ce colis ne peut plus être remis sur cette mission. Revenez à la mission, puis réessayez.",
+        "notNeeded": "Le serveur ne demande pas d'agent pour ce colis pour le moment : la demande est refusée. Réessayez."
+      }
     },
     "deliveryFail": {
       "title": "Livraison impossible",

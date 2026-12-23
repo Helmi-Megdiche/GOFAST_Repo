@@ -5771,7 +5771,7 @@
       "noCode": "No code",
       "wrong": "Wrong code. Tries left: <ltr>{count}</ltr>.",
       "wrongNoCount": "Wrong code. Check the code and try again.",
-      "locked": "Too many wrong codes. An agent must validate this parcel: contact them.",
+      "locked": "Too many wrong codes. An agent must validate this parcel: tap “No code” to ask.",
       "cannotCheck": "This code cannot be checked without a network. Wait for the network, then try again.",
       "agentOnly": "This parcel has a COD: an agent must validate by phone."
     },
@@ -5798,7 +5798,22 @@
       "send": "Confirm the hand-over",
       "sending": "Sending…",
       "needsNetwork": "Photos cannot be sent without a network. Try again when it is back.",
-      "backToCode": "Back to the code"
+      "backToCode": "Back to the code",
+      "agent": {
+        "locked": "Too many wrong codes: an agent must validate this parcel by phone.",
+        "ask": "Ask for validation",
+        "asking": "Sending the request…",
+        "retry": "Try again",
+        "waiting": "Waiting for the agent's validation",
+        "askedAt": "Asked at <time></time>. You can already take the signature and the photo.",
+        "validated": "An agent validated the hand-over",
+        "refused": "An agent's validation is missing for this parcel. Ask for it again.",
+        "offline": "No network: the request was not sent. Try again when it is back.",
+        "unavailable": "The request did not go through. Try again.",
+        "sessionEnded": "Your session has ended. Sign in again, then try again.",
+        "notArrived": "This parcel can no longer be handed over on this mission. Go back to the mission, then try again.",
+        "notNeeded": "The server asks for no agent for this parcel for now: the request is refused. Try again."
+      }
     },
     "deliveryFail": {
       "title": "Delivery not possible",

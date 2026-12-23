@@ -350,26 +350,109 @@ for (const locale of LOCALES) {
       await expect(page.getByText(t.delivery.handedOver, { exact: true })).toBeVisible();
     });
 
-    test("LIV-06 at the cash-on-delivery level 'Pas de code' only shows the agent message: no call link, no photo path", async ({
+    const COD_PARCEL = FIXTURE_DELIVERY_COD.items[0]?.parcelId ?? "";
+    const hold = (page: Page, on: boolean) =>
+      page.evaluate((value) => {
+        if (value) localStorage.setItem("fg.driver.mock.agentHold", "1");
+        else localStorage.removeItem("fg.driver.mock.agentHold");
+      }, on);
+    const drawing = (page: Page) =>
+      page.locator("canvas").evaluate((c) => (c as HTMLCanvasElement).toDataURL());
+    async function signAndPhoto(page: Page) {
+      const pad = page.getByLabel(t.deliveryProof.sigLabel);
+      await pad.scrollIntoViewIfNeeded();
+      const box = (await pad.boundingBox())!;
+      await page.mouse.move(box.x + 30, box.y + 100);
+      await page.mouse.down();
+      await page.mouse.move(box.x + 90, box.y + 40, { steps: 5 });
+      await page.mouse.move(box.x + 150, box.y + 110, { steps: 5 });
+      await page.mouse.move(box.x + 250, box.y + 60, { steps: 5 });
+      await page.mouse.up();
+      await page.locator("#delivery-photo").setInputFiles(PHOTO);
+      await expect(page.getByRole("img", { name: t.deliveryProof.photoPreview })).toBeVisible();
+    }
+    const panel = (page: Page) => page.getByRole("status").first();
+    const ask = (page: Page) => page.getByRole("button", { name: t.deliveryProof.agent.ask });
+    const waitingSend = (page: Page) =>
+      page.getByRole("button", { name: t.deliveryProof.agent.waiting });
+
+    test("T15 LIV-07 COD without a code: ask, wait, the agent validates, signature and photo, then the cash screen", async ({
       page,
     }) => {
-      const cod = FIXTURE_DELIVERY_COD.items[0]?.parcelId ?? "";
       await open(
         page,
         locale,
         { "mis-cod": arrivedRow(FIXTURE_DELIVERY_COD) },
-        `/missions/mis-cod`,
+        codeUrl(COD_PARCEL, "mis-cod"),
       );
-      // AL09 shows the cash read-only, no entry field.
-      await expect(page.getByText(t.delivery.cashTitle)).toBeVisible();
-      await page.goto(`/${locale.code}${codeUrl(cod, "mis-cod")}`);
-      await page.getByRole("button", { name: t.code.noCode }).click();
-      await expect(page.getByText(t.code.agentOnly)).toBeVisible();
+      await page.getByRole("link", { name: t.code.noCode }).click();
+      await expect(panel(page)).toContainText(t.code.agentOnly);
       await expect(page.locator('a[href^="tel:"]')).toHaveCount(0);
-      await expect(page.getByRole("link", { name: t.code.noCode })).toHaveCount(0);
-      await page.goto(`/${locale.code}${codeUrl(cod, "mis-cod")}/photo`);
-      await expect(page.getByText(t.code.agentOnly)).toBeVisible();
-      await expect(page.locator("canvas")).toHaveCount(0);
+      await expect(waitingSend(page)).toBeDisabled();
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await checkScreen(page, locale, "ra2-demander");
+      await hold(page, true);
+      await ask(page).click();
+      await expect(panel(page)).toContainText(t.deliveryProof.agent.waiting);
+      await expect(ask(page)).toHaveCount(0);
+      await signAndPhoto(page);
+      const signed = await drawing(page);
+      await expect(waitingSend(page)).toBeDisabled();
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await checkScreen(page, locale, "ra2-attente");
+      expect(await status(page, "mis-cod")).toBe("arrived");
+      await hold(page, false);
+      // The poll reads the missions again: nothing typed or taken is lost.
+      await expect(panel(page)).toContainText(t.deliveryProof.agent.validated, { timeout: 20_000 });
+      expect(await drawing(page)).toBe(signed);
+      await expect(page.getByRole("img", { name: t.deliveryProof.photoPreview })).toBeVisible();
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await checkScreen(page, locale, "ra2-validee");
+      await page.getByRole("button", { name: t.deliveryProof.send }).click();
+      await expect(page).toHaveURL(new RegExp(`/${locale.code}/missions/mis-cod/especes$`));
+      expect(await status(page, "mis-cod")).toBe("finished");
+    });
+
+    test("T15 LIV-07 the wait is still shown after a reload and after leaving the screen", async ({
+      page,
+    }) => {
+      await open(
+        page,
+        locale,
+        { "mis-cod": arrivedRow(FIXTURE_DELIVERY_COD) },
+        `${codeUrl(COD_PARCEL, "mis-cod")}/photo`,
+      );
+      await hold(page, true);
+      await ask(page).click();
+      await expect(panel(page)).toContainText(t.deliveryProof.agent.waiting);
+      await page.reload();
+      await expect(panel(page)).toContainText(t.deliveryProof.agent.waiting);
+      await page.getByRole("link", { name: t.deliveryProof.backToCode }).click();
+      await page.getByRole("link", { name: t.code.noCode }).click();
+      await expect(panel(page)).toContainText(t.deliveryProof.agent.waiting);
+      await expect(ask(page)).toHaveCount(0);
+      await expect(waitingSend(page)).toBeDisabled();
+    });
+
+    test("T15 LIV-07 R401 after the wrong-code lock the driver asks an agent and hands over with signature and photo", async ({
+      page,
+    }) => {
+      await open(page, locale, { "mis-2": arrivedRow() }, codeUrl(DELIVERY_PARCEL_A));
+      for (let i = 0; i < 5; i += 1) {
+        await typeCode(page, "9999");
+        await page.getByRole("button", { name: t.code.submit }).click();
+        // A wrong code empties the field; the last one locks it.
+        if (i < 4) await expect(page.getByLabel(t.code.inputLabel)).toHaveValue("");
+      }
+      await expect(page.getByRole("alert")).toHaveText(t.code.locked);
+      await page.getByRole("link", { name: t.code.noCode }).click();
+      await expect(panel(page)).toContainText(t.deliveryProof.agent.locked);
+      await ask(page).click();
+      await signAndPhoto(page);
+      await expect(panel(page)).toContainText(t.deliveryProof.agent.validated, { timeout: 20_000 });
+      await page.getByRole("button", { name: t.deliveryProof.send }).click();
+      await expect(page).toHaveURL(new RegExp(`/${locale.code}/missions/mis-2$`));
+      await expect(page.getByText(t.delivery.handedOver, { exact: true })).toBeVisible();
     });
 
     test("T18 failed delivery requires a reason, a comment for other and a photo; every parcel gets its own photo", async ({

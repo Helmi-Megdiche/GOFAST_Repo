@@ -2,19 +2,21 @@ import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "r
 import { useNavigate } from "react-router";
 import { useLocale, useTranslations } from "use-intl";
 import { Alert, Button, Icon } from "@fastgo/ui";
+import { AgentPanel } from "@/components/agent-panel";
 import { DeliveryGate } from "@/components/delivery-gate";
 import { useMissions } from "@/components/missions-provider";
 import { BackLink, RefusalAlert, StepHeading } from "@/components/pickup-parts";
 import { SignaturePad } from "@/components/signature-pad";
 import {
   missionPort,
+  type AgentValidation,
   type Mission,
   type MissionRefusal,
   type PhotoResult,
   type ProofInput,
   type ProofPosition,
 } from "@/lib/data";
-import { proofKinds, rejectedKey } from "@/lib/delivery-proof";
+import { needsAgent, proofKinds, rejectedKey } from "@/lib/delivery-proof";
 import { PHOTO_ACCEPT, preparePhoto } from "@/lib/photo";
 import { currentPosition } from "@/lib/position";
 
@@ -37,19 +39,27 @@ const BEST_EFFORT_POSITION_MS = 3000;
 /**
  * AL11 (LIV-06, LIV-07, T16): the recipient has no code. Signature and photo (levels `codeOrPhotoWithPosition` and
  * `codeOrSignatureAndPhoto`), or a photo with the position when the level allows it and the phone gives one. At the cash-on-delivery
- * level there is no such path: an agent validates by phone (no number, no call button: the contract gives none).
+ * level, and for a parcel locked after wrong codes (R401), an agent validates by phone first (`AgentPanel`), then signature and photo,
+ * never the photo alone.
  */
 export function PhotoStep({ mission, parcelId }: { mission: Mission; parcelId: string }) {
   const t = useTranslations("driverApp.deliveryProof");
-  const tc = useTranslations("driverApp.code");
   const tp = useTranslations("driverApp.pickup");
   const td = useTranslations("driverApp.delivery");
   const locale = useLocale();
   const navigate = useNavigate();
   const { noteServerTime, refresh, delivery } = useMissions();
-  const kinds = proofKinds(mission.proofLevel);
-  const allowed = kinds.length > 1;
-  const canPhotoOnly = kinds.includes("photo");
+  // R401: the parcel goes to an agent (found out here or on the code screen).
+  const [gated, setGated] = useState(() => delivery.isLocked(mission.id, parcelId));
+  // LIV-07: what the server holds (the mission item), or the answer of the ask before the next read brings it.
+  const [answered, setAnswered] = useState<AgentValidation | null>(null);
+  // The server refused a proof for lack of a validation: what was read before does not count.
+  const [refused, setRefused] = useState(false);
+  const onItem = mission.items.find((i) => i.parcelId === parcelId)?.agentValidation ?? null;
+  const validation = refused ? null : onItem?.validatedAt ? onItem : (answered ?? onItem);
+  const agentPath = needsAgent(mission.proofLevel, gated, onItem !== null || answered !== null);
+  const waitingAgent = agentPath && !validation?.validatedAt;
+  const canPhotoOnly = !agentPath && proofKinds(mission.proofLevel).includes("photo");
   const [position, setPosition] = useState<ProofPosition | null | "waiting">(
     canPhotoOnly ? "waiting" : null,
   );
@@ -60,8 +70,6 @@ export function PhotoStep({ mission, parcelId }: { mission: Mission; parcelId: s
   const [busy, setBusy] = useState(false);
   const [preparing, setPreparing] = useState(false);
   const [locked, setLocked] = useState(false);
-  // R401: the parcel goes to an agent (found out here or on the code screen).
-  const [gated, setGated] = useState(() => delivery.isLocked(mission.id, parcelId));
   const capturedAt = useRef<string | null>(null);
   const canvas = useRef<HTMLCanvasElement | null>(null);
   const keys = useRef({ photo: "", signature: "" });
@@ -71,6 +79,7 @@ export function PhotoStep({ mission, parcelId }: { mission: Mission; parcelId: s
   });
   const pending = useRef<Pending | null>(null);
   const problemRef = useRef<HTMLDivElement>(null);
+  const agentRef = useRef<HTMLDivElement>(null);
   const detail = `/${locale}/missions/${mission.id}`;
   // Photo only when the level allows it and the phone gave a position; otherwise the signature comes with the photo.
   const photoOnly = canPhotoOnly && position !== "waiting" && position !== null;
@@ -96,6 +105,10 @@ export function PhotoStep({ mission, parcelId }: { mission: Mission; parcelId: s
   useEffect(() => {
     if (problem !== null) problemRef.current?.focus();
   }, [problem]);
+
+  useEffect(() => {
+    if (refused) agentRef.current?.focus();
+  }, [refused]);
 
   async function choosePhoto(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
@@ -143,6 +156,7 @@ export function PhotoStep({ mission, parcelId }: { mission: Mission; parcelId: s
     event.preventDefault();
     if (busy || preparing) return;
     if (pending.current !== null) return void send(pending.current);
+    if (waitingAgent) return;
     if (!photoOnly && !signed) return setProblem({ kind: "sig" });
     if (photo === null) return setProblem({ kind: "photoMissing" });
     setBusy(true);
@@ -243,10 +257,17 @@ export function PhotoStep({ mission, parcelId }: { mission: Mission; parcelId: s
         void refresh();
         return;
       }
-      if (out.reason === "agentRequired") {
+      // The server wants an agent: the panel shows, the signature and the photo stay (a refusal used neither).
+      if (out.reason === "agentRequired" || (out.reason === "proofKindNotAllowed" && agentPath)) {
         pending.current = null;
-        delivery.lock(mission.id, parcelId);
-        setGated(true);
+        setLocked(false);
+        if (out.reason === "agentRequired") {
+          delivery.lock(mission.id, parcelId);
+          setGated(true);
+        }
+        setAnswered(null);
+        // Nothing to say "again" when the driver had never asked: the panel's own sentence is enough.
+        setRefused(validation !== null);
         void refresh();
         return;
       }
@@ -272,17 +293,6 @@ export function PhotoStep({ mission, parcelId }: { mission: Mission; parcelId: s
     }
   }
 
-  if (!allowed || gated)
-    return (
-      <div className="flex flex-col gap-5 px-4 py-4">
-        <BackLink to={`${detail}/remise/${parcelId}`}>{t("backToCode")}</BackLink>
-        <StepHeading>{t("noCode")}</StepHeading>
-        <Alert tone={gated ? "error" : "info"} className="text-start">
-          {gated ? tc("locked") : tc("agentOnly")}
-        </Alert>
-      </div>
-    );
-
   return (
     <form
       onSubmit={(event) => void submit(event)}
@@ -290,7 +300,25 @@ export function PhotoStep({ mission, parcelId }: { mission: Mission; parcelId: s
       className="flex flex-col gap-5 px-4 py-4"
     >
       <BackLink to={`${detail}/remise/${parcelId}`}>{t("backToCode")}</BackLink>
-      <StepHeading>{photoOnly ? t("titlePhoto") : t("title")}</StepHeading>
+      <StepHeading>
+        {agentPath ? t("noCode") : photoOnly ? t("titlePhoto") : t("title")}
+      </StepHeading>
+
+      {agentPath ? (
+        <div ref={agentRef} tabIndex={-1} className="outline-none">
+          <AgentPanel
+            missionId={mission.id}
+            parcelId={parcelId}
+            locked={gated || mission.proofLevel !== "codeOrAgentPhoneWithSignatureAndPhoto"}
+            validation={validation}
+            refused={refused}
+            onAsked={(next) => {
+              setRefused(false);
+              setAnswered(next);
+            }}
+          />
+        </div>
+      ) : null}
 
       {canPhotoOnly ? (
         <p role="status" className="text-sm text-muted">
@@ -379,9 +407,11 @@ export function PhotoStep({ mission, parcelId }: { mission: Mission; parcelId: s
         type="submit"
         size="lg"
         fullWidth
-        disabled={busy || preparing || position === "waiting"}
+        disabled={
+          busy || preparing || (canPhotoOnly && position === "waiting") || (waitingAgent && !locked)
+        }
       >
-        {busy ? t("sending") : locked ? tp("retry") : t("send")}
+        {busy ? t("sending") : locked ? tp("retry") : waitingAgent ? t("agent.waiting") : t("send")}
       </Button>
     </form>
   );
