@@ -2195,7 +2195,7 @@
         "addressUnconfirmed": "Une adresse n'a pas de repère sur la carte : un agent doit la vérifier avant la confirmation.",
         "holdReasons": {
           "latePayment": "Ce client a un paiement en retard : vérifiez avant de confirmer.",
-          "repeatedRefusals": "Plusieurs colis de ce client ont été refusés récemment : vérifiez avant de confirmer."
+          "repeatedRefusals": "Des commandes de ce client ont été refusées à la livraison récemment : vérifiez avant de confirmer."
         },
         "canceled": "Annulée le <date></date>",
         "cancelFee": {

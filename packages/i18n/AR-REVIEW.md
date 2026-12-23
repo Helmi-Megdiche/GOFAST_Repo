@@ -1936,7 +1936,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.orders.detail.freightPayers.sender` | المرسل | L'expéditeur | [ ] |
 | `backoffice.orders.detail.history` | السجل | Historique | [ ] |
 | `backoffice.orders.detail.holdReasons.latePayment` | على هذا العميل دفعة متأخرة: تحقّق قبل التأكيد. | Ce client a un paiement en retard : vérifiez avant de confirmer. | [ ] |
-| `backoffice.orders.detail.holdReasons.repeatedRefusals` | رُفضت مؤخرًا عدة طرود لهذا العميل: تحقّق قبل التأكيد. | Plusieurs colis de ce client ont été refusés récemment : vérifiez avant de confirmer. | [ ] |
+| `backoffice.orders.detail.holdReasons.repeatedRefusals` | رُفضت مؤخرًا طلبات لهذا العميل عند التسليم: تحقّق قبل التأكيد. | Des commandes de ce client ont été refusées à la livraison récemment : vérifiez avant de confirmer. | [ ] |
 | `backoffice.orders.detail.lineNotConfirmed` | قيد التأكيد | À confirmer | [ ] |
 | `backoffice.orders.detail.loading` | جارٍ تحميل الطلب… | Chargement de la commande… | [ ] |
 | `backoffice.orders.detail.notFound.text` | هذا الطلب غير موجود أو تمت إزالته. | Cette commande n'existe pas ou a été supprimée. | [ ] |

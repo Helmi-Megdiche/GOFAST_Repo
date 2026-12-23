@@ -2195,7 +2195,7 @@
         "addressUnconfirmed": "An address has no pin on the map: an agent must check it before confirmation.",
         "holdReasons": {
           "latePayment": "This customer has a late payment: check before confirming.",
-          "repeatedRefusals": "Several of this customer's parcels were refused recently: check before confirming."
+          "repeatedRefusals": "Some of this customer's orders were refused at delivery recently: check before confirming."
         },
         "canceled": "Canceled on <date></date>",
         "cancelFee": {

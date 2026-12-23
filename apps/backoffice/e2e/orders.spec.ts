@@ -430,7 +430,7 @@ const HELD_STAFF = {
 } as const;
 const LATE = "Ce client a un paiement en retard : vérifiez avant de confirmer.";
 const REFUSALS =
-  "Plusieurs colis de ce client ont été refusés récemment : vérifiez avant de confirmer.";
+  "Des commandes de ce client ont été refusées à la livraison récemment : vérifiez avant de confirmer.";
 
 test("R209 BO-05 A03 says why a received order waits for an agent, one sentence per reason", async ({
   page,
