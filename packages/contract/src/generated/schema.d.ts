@@ -2158,6 +2158,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orders/{id}/weight-price": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept or refuse the price of a parcel heavier than declared
+         * @description R208 (reponses-gofast.md: above the tolerance, the merchant accepts the new price before the delivery), RA9. A member of the company that owns the order answers the open `weight_price` of the order. `accept`: the order takes the new total and lines, the invoice follows, and the delivery can be offered. `refuse`: the price stays, the delivery stays on hold and staff decide; a refused price can still be accepted while it is open. The fees the order announced (new attempt, return, travel) never move. Silence charges nothing: the parcels wait. Replay by state: the answer already given to the same total answers 200 again, with nothing written. Refusals, with nothing written: 422 RULE_REFUSED `quoteChanged` on `total_millimes` when it is not the total that waits now (staff weighed again, RV-05: read the order again); 409 STATE_CONFLICT on `decision`, reason `notWaiting` (no price waits: none was asked, it was accepted, the weight was corrected, the heavy parcels went back, or the order is over). An order of another company is 404.
+         */
+        post: operations["answerWeightPrice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/parcel-labels": {
         parameters: {
             query?: never;
@@ -2414,7 +2434,7 @@ export interface paths {
         put?: never;
         /**
          * Record the weight measured on a parcel
-         * @description BO-08, R208, DR10 (BOR6). For a parcel GOFAST holds and has not delivered: `taken`, `at_depot` or `delivery_failed`. A new weight replaces the last one; each change is in the audit log with the weight before and after. Above the tolerance the sender is told by SMS, before the invoice. The price does not change here. Replay by state: the weight already stored answers 200 again, with no new audit event and no new SMS. Refusals, with nothing written: 409 STATE_CONFLICT, reason `staleFrom` (the parcel is not in `from`) or `notWeighable`.
+         * @description BO-08, R208, DR10 (BOR6). For a parcel GOFAST holds and has not delivered: `taken`, `at_depot` or `delivery_failed`. A new weight replaces the last one; each change is in the audit log with the weight before and after. Above the tolerance the sender is told by SMS, before the invoice. For a private customer the price does not change. For a merchant (RA9) the order is priced again at the measured weights that are above the tolerance: a higher total waits in `weight_price` for the merchant (`answerWeightPrice`) and the delivery is on hold, an offer nobody accepted being withdrawn; a total that is lower than one already accepted (a corrected weight) applies at once. Replay by state: the weight already stored answers 200 again, with no new audit event and no new SMS. Refusals, with nothing written: 409 STATE_CONFLICT, reason `staleFrom` (the parcel is not in `from`) or `notWeighable`.
          */
         post: operations["weighParcel"];
         delete?: never;
@@ -5989,6 +6009,8 @@ export interface components {
             status: components["schemas"]["OrderStatus"];
             total_millimes: components["schemas"]["Money"];
             tracking_number: components["schemas"]["TrackingNumber"];
+            /** @description R208 (RA9). The new price of a merchant's order after a parcel was weighed above the tolerance: waiting, refused or accepted. Null for a private customer (who is only told, R208), when no price was asked, when the weight was corrected since, and when a price nobody accepted no longer matters (the heavy parcels went back, or the order is over). Only the customer and staff read it. The API always sends it; it stays out of `required` so that older answers remain valid. */
+            weight_price?: components["schemas"]["WeightPrice"] | null;
         };
         OrderImport: {
             /** @description RA13 (R504, R505). The fees that may be added later to EACH order of the file, never part of `total_millimes`. P03 shows them before the merchant confirms; every order created by this import keeps these amounts, whatever the settings become. Null only on a report written before the import announced them. */
@@ -6312,6 +6334,8 @@ export interface components {
             weight_measured_g: number | null;
             /** @description R208. True when the measured weight is above the declared weight plus the tolerance (500 g up to 5 kg, 10 % above). */
             weight_over_tolerance: boolean;
+            /** @description R208 (RA9). The new price of the order, as `Order.weight_price`; null for a private customer. The API always sends it; it stays out of `required` so that older answers remain valid. */
+            weight_price?: components["schemas"]["WeightPrice"] | null;
         };
         /** @description The latest failure of a parcel (R502). */
         ParcelFailure: {
@@ -6359,10 +6383,10 @@ export interface components {
             status: components["schemas"]["ParcelStatus"];
         };
         /**
-         * @description What staff do next with the parcel. `validateLoss`: a loss is declared and Operations has not validated it (DR11); this one comes first. `awaitRecipient`: the delivery failed, a try is left and the recipient has not answered (R503). `newAttempt`: a try is left and the recipient picked a window, or the parcel is at the depot. `decideReturn`: no try is left, the return is proposed (R501, T18). `handBack`: the parcel goes back to the sender. Null when staff have nothing to do on this screen.
+         * @description What staff do next with the parcel. `validateLoss`: a loss is declared and Operations has not validated it (DR11); this one comes first. `awaitRecipient`: the delivery failed, a try is left and the recipient has not answered (R503). `newAttempt`: a try is left and the recipient picked a window, or the parcel is at the depot. `decideReturn`: no try is left, the return is proposed (R501, T18). `awaitMerchant` (R208, RA9): the parcel could leave, but the merchant has not accepted the price of the measured weight; once refused it is `decideReturn`. `handBack`: the parcel goes back to the sender. Null when staff have nothing to do on this screen.
          * @enum {string|null}
          */
-        ParcelNextAction: "validateLoss" | "awaitRecipient" | "newAttempt" | "decideReturn" | "handBack" | null;
+        ParcelNextAction: "validateLoss" | "awaitRecipient" | "awaitMerchant" | "newAttempt" | "decideReturn" | "handBack" | null;
         /** @description LIV-06, LIV-07, R401, R402. The delivery proof of one parcel (`POST /v1/parcels/{id}/proofs`): the recipient's code (checked online or offline), one photo with a position, or a signature image with a photo (`DeliveryProof`). The parcel is the path's. Which kind a parcel takes depends on its `proof_level` (see the route); the code is accepted at every level. Fields follow the `proofs` table of regles.md: the verdict is `code_verified`, the time `captured_at` (here `occurred_at`) and the place `location` (here `position`). */
         ParcelProofRequest: {
             client_sent_at: components["schemas"]["UtcTimestamp"];
@@ -6377,6 +6401,7 @@ export interface components {
             agent_validation: number;
             at_depot: number;
             lost_damaged: number;
+            price_answer: number;
             returning: number;
             undelivered: number;
         };
@@ -6387,7 +6412,7 @@ export interface components {
             barcode: string;
             /** @description The oldest claim of the order still open about a damage or a loss, by its reference (`T-0001`); null when none. */
             claim_ref?: string | null;
-            /** @description When the parcel leaves this step (BOR6, BO-08). `awaitRecipient`: the latest failure + 24 h (R503). `newAttempt`: the start of the window the recipient picked, else the latest failure + 48 h (D2, how long the depot keeps a parcel), null when it never failed. `decideReturn`: the latest failure + 48 h. Null for the other actions. */
+            /** @description When the parcel leaves this step (BOR6, BO-08). `awaitRecipient`: the latest failure + 24 h (R503). `newAttempt`: the start of the window the recipient picked, else the latest failure + 48 h (D2, how long the depot keeps a parcel), null when it never failed. `decideReturn` and `awaitMerchant`: the latest failure + 48 h, null when it never failed. Null for the other actions. */
             deadline_at?: components["schemas"]["UtcTimestamp"] | null;
             /** @description Null when the parcel never failed. */
             last_failure: components["schemas"]["ParcelFailure"] | null;
@@ -6408,10 +6433,10 @@ export interface components {
             next_cursor: string | null;
         };
         /**
-         * @description One tab of A08. `undelivered`: `delivery_failed`, or `at_depot` after a failed delivery. `returning`: on the way back to the sender. `at_depot`: every parcel at the depot (one that failed is in `undelivered` too). `lost_damaged`: `lost`, or a loss declared and not validated yet, or an open claim of the order about a damage. `agent_validation`: a driver waits for an agent to validate the delivery by phone (`open` and not validated yet, see `StaffAgentValidation`).
+         * @description One tab of A08. `undelivered`: `delivery_failed`, or `at_depot` after a failed delivery. `returning`: on the way back to the sender. `at_depot`: every parcel at the depot (one that failed is in `undelivered` too). `lost_damaged`: `lost`, or a loss declared and not validated yet, or an open claim of the order about a damage. `agent_validation`: a driver waits for an agent to validate the delivery by phone (`open` and not validated yet, see `StaffAgentValidation`). `price_answer` (R208, RA9): the parcels GOFAST holds of an order whose new price waits for the merchant or was refused.
          * @enum {string}
          */
-        ParcelQueueName: "undelivered" | "returning" | "at_depot" | "lost_damaged" | "agent_validation";
+        ParcelQueueName: "undelivered" | "returning" | "at_depot" | "lost_damaged" | "agent_validation" | "price_answer";
         /** @description DR10, R501. `from` is the state the agent saw (RV-25). `reason` is free text and required: the return is decided by staff, with a reason, at any attempt count (the cahier gives no list for it; it is stored as a note with no reason code). */
         ParcelReturn: {
             from: components["schemas"]["ParcelStatus"];
@@ -7928,6 +7953,24 @@ export interface components {
             number: string;
             proposed_by: components["schemas"]["CashParty"];
             reason: string;
+            total_millimes: components["schemas"]["Money"];
+        };
+        /** @description R208 (RA9). The price a merchant accepts before the delivery. `pending` and `refused` are open: no delivery is offered and the order keeps `previous_total_millimes`. `accepted`: the order is at `total_millimes`. */
+        WeightPrice: {
+            /** @description Null while `pending`. */
+            answered_at: components["schemas"]["UtcTimestamp"] | null;
+            asked_at: components["schemas"]["UtcTimestamp"];
+            /** @description The total of the order before this price. */
+            previous_total_millimes: components["schemas"]["Money"];
+            /** @enum {string} */
+            status: "pending" | "refused" | "accepted";
+            /** @description The total at the measured weights. Only the weight line moves. */
+            total_millimes: components["schemas"]["Money"];
+        };
+        WeightPriceAnswer: {
+            /** @enum {string} */
+            decision: "accept" | "refuse";
+            /** @description The new total the merchant saw (`weight_price.total_millimes`). Another one gives RULE_REFUSED `quoteChanged` (RV-05). */
             total_millimes: components["schemas"]["Money"];
         };
         /** @description R201. `zone_id` and `zone_name` are null when out of zone, and then `services` is empty and `reason` is `outOfZone` (an `apiErrors` key in fr, ar and en). */
@@ -11727,6 +11770,8 @@ export interface operations {
                 tracking?: components["schemas"]["TrackingNumber"];
                 /** @description Staff only. From P2 (#221), a customer who sends it gets 400 VALIDATION_FAILED `staffOnly`. With `true`, keeps the `confirmed` orders that have no active pickup mission ("Sans livreur"). A mission still `proposed` is active, so that order is not "Sans livreur". `false` or absent: no filter. */
                 unassigned?: boolean;
+                /** @description R208 (RA9). `pending`: only the orders whose new price waits for the merchant's answer (`weight_price.status`). */
+                weight_price?: "pending";
                 /** @description Staff only. From P2 (#221), a customer who sends it gets 400 VALIDATION_FAILED `staffOnly`. A délégation id: keeps the orders that leave from it or arrive in it (`departure` or `arrival`). */
                 zone?: components["schemas"]["ResourceId"];
             };
@@ -12000,6 +12045,39 @@ export interface operations {
             401: components["responses"]["AuthRequired"];
             403: components["responses"]["AccessDenied"];
             404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    answerWeightPrice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["OrderId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WeightPriceAnswer"];
+            };
+        };
+        responses: {
+            /** @description The answer is stored. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WeightPrice"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
+            422: components["responses"]["RuleRefused"];
             500: components["responses"]["InternalError"];
         };
     };

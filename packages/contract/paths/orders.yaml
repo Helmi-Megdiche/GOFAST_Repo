@@ -125,6 +125,11 @@ get:
       in: query
       description: Exact tracking number.
       schema: { $ref: "../schemas/common.yaml#/TrackingNumber" }
+    - name: weight_price
+      in: query
+      description: "R208 (RA9). `pending`: only the orders whose new price waits for the merchant's answer (`weight_price.status`)."
+      x-cahier: addition
+      schema: { type: string, enum: [pending] }
     - name: q
       in: query
       description: >-

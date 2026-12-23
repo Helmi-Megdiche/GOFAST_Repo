@@ -617,7 +617,7 @@ ParcelQueueItem:
     deadline_at:
       description: >-
         When the parcel leaves this step (BOR6, BO-08). `awaitRecipient`: the latest failure + 24 h (R503). `newAttempt`: the start of the window the
-        recipient picked, else the latest failure + 48 h (D2, how long the depot keeps a parcel), null when it never failed. `decideReturn`: the latest failure + 48 h. Null for the other actions.
+        recipient picked, else the latest failure + 48 h (D2, how long the depot keeps a parcel), null when it never failed. `decideReturn` and `awaitMerchant`: the latest failure + 48 h, null when it never failed. Null for the other actions.
       oneOf: [{ $ref: "common.yaml#/UtcTimestamp" }, { type: "null" }]
     claim_ref:
       description: The oldest claim of the order still open about a damage or a loss, by its reference (`T-0001`); null when none.

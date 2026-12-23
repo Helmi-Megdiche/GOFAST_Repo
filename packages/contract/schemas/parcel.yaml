@@ -4,13 +4,14 @@ ParcelQueueName:
     One tab of A08. `undelivered`: `delivery_failed`, or `at_depot` after a failed delivery. `returning`: on the way back to the sender.
     `at_depot`: every parcel at the depot (one that failed is in `undelivered` too). `lost_damaged`: `lost`, or a loss declared and not
     validated yet, or an open claim of the order about a damage. `agent_validation`: a driver waits for an agent to validate the delivery by
-    phone (`open` and not validated yet, see `StaffAgentValidation`).
+    phone (`open` and not validated yet, see `StaffAgentValidation`). `price_answer` (R208, RA9): the parcels GOFAST holds of an order whose new
+    price waits for the merchant or was refused.
   type: string
-  enum: [undelivered, returning, at_depot, lost_damaged, agent_validation]
+  enum: [undelivered, returning, at_depot, lost_damaged, agent_validation, price_answer]
 ParcelQueueCounts:
   type: object
   description: The parcels in every tab, sent with `queue` only.
-  required: [undelivered, returning, at_depot, lost_damaged, agent_validation]
+  required: [undelivered, returning, at_depot, lost_damaged, agent_validation, price_answer]
   additionalProperties: false
   properties:
     undelivered: { type: integer, minimum: 0 }
@@ -18,14 +19,16 @@ ParcelQueueCounts:
     at_depot: { type: integer, minimum: 0 }
     lost_damaged: { type: integer, minimum: 0 }
     agent_validation: { type: integer, minimum: 0 }
+    price_answer: { type: integer, minimum: 0 }
 ParcelNextAction:
   description: >-
     What staff do next with the parcel. `validateLoss`: a loss is declared and Operations has not validated it (DR11); this one comes first.
     `awaitRecipient`: the delivery failed, a try is left and the recipient has not answered (R503). `newAttempt`: a try is left and the
     recipient picked a window, or the parcel is at the depot. `decideReturn`: no try is left, the return is proposed (R501, T18).
-    `handBack`: the parcel goes back to the sender. Null when staff have nothing to do on this screen.
+    `awaitMerchant` (R208, RA9): the parcel could leave, but the merchant has not accepted the price of the measured weight; once refused it is
+    `decideReturn`. `handBack`: the parcel goes back to the sender. Null when staff have nothing to do on this screen.
   type: [string, "null"]
-  enum: [validateLoss, awaitRecipient, newAttempt, decideReturn, handBack, null]
+  enum: [validateLoss, awaitRecipient, awaitMerchant, newAttempt, decideReturn, handBack, null]
 ParcelDetail:
   type: object
   description: One parcel for staff (A08, BO-08), with everything that happened to it.
@@ -91,6 +94,11 @@ ParcelDetail:
     weight_over_tolerance:
       description: R208. True when the measured weight is above the declared weight plus the tolerance (500 g up to 5 kg, 10 % above).
       type: boolean
+    weight_price:
+      description: >-
+        R208 (RA9). The new price of the order, as `Order.weight_price`; null for a private customer. The API always sends it; it stays out of
+        `required` so that older answers remain valid.
+      oneOf: [{ $ref: "order.yaml#/WeightPrice" }, { type: "null" }]
     return_fee_millimes:
       description: R504. The return fee the order announced, charged at the hand-back unless GOFAST is at fault (R606).
       $ref: "common.yaml#/Money"
