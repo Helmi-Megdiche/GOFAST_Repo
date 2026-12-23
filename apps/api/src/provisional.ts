@@ -116,6 +116,11 @@ export const PROVISIONAL = {
   proofCodeLimit: 5,
   deliveryCodeDays: 7,
   offlineCheckHours: 12,
+  /**
+   * RA7 (R407 `proofMissing`), PROVISIONAL: the cahier gives no delay. "Après la fin de la mission" cannot be seen by the server while the phone
+   * has no network, and a driver cannot go off duty with a live mission, so the time since his arrival stands for it.
+   */
+  proofMissingMinutes: 60,
   offlineIterations: 100_000,
   /**
    * GH-38 (SUI-02, R406), provisional, a team choice (not GOFAST): the hard cap of a recipient link, in days from the tracking SMS. The cahier rule

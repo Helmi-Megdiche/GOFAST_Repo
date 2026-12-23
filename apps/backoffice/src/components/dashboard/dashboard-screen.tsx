@@ -30,6 +30,7 @@ import {
   type Period,
 } from "@/lib/dashboard";
 import { canOpen, pathOf } from "@/lib/nav";
+import { useAlertCount } from "../alerts/alert-count";
 import { DateTime, Money } from "../format";
 import { OrderStatusBadge } from "../orders/order-status";
 import { ForbiddenPage, Loading, ReadError } from "../orders/read-states";
@@ -128,12 +129,26 @@ function Num({ value }: { value: number }) {
 /** A count, or "not available yet" when the API says null. */
 const count = (value: number | null) => (value === null ? <Na /> : <Num value={value} />);
 
-function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
+function Section({
+  id,
+  title,
+  aside,
+  children,
+}: {
+  id: string;
+  title: string;
+  /** Beside the title, at the end. */
+  aside?: ReactNode;
+  children: ReactNode;
+}) {
   return (
     <Card as="section" aria-labelledby={id} className="flex flex-col gap-3">
-      <h2 id={id} className="text-h4">
-        {title}
-      </h2>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 id={id} className="text-h4">
+          {title}
+        </h2>
+        {aside}
+      </div>
       {children}
     </Card>
   );
@@ -147,6 +162,8 @@ function ToHandle({ data }: { data: Dashboard }) {
   const open = (slug: string) =>
     isBackofficeRole(role) && canOpen(role, slug) ? pathOf(slug) : null;
   const h = data.to_handle;
+  // The number on the bell, from the same read (RA7).
+  const { count: openAlerts } = useAlertCount();
   const rows: {
     key: string;
     label: string;
@@ -180,7 +197,17 @@ function ToHandle({ data }: { data: Dashboard }) {
     { key: "claims", label: t("claims"), value: count(h.critical_claims), href: null },
   ];
   return (
-    <Section id="handle-title" title={t("title")}>
+    <Section
+      id="handle-title"
+      title={t("title")}
+      aside={
+        openAlerts ? (
+          <Chip as={Link} href="/alertes">
+            <span>{t.rich("alerts", { count: openAlerts, n })}</span>
+          </Chip>
+        ) : null
+      }
+    >
       <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {rows.map((r) => (
           <li key={r.key} className="flex flex-col gap-1 rounded-lg border border-line p-3">

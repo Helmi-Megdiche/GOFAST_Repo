@@ -1,0 +1,95 @@
+# RA7: the kept list of the alerts of staff (BO-01, R210, R303, R403, R404, R407). An alert is stored once, where it is raised
+# (gestion.staff_alerts); `alert.created` on /v1/live only says that it exists.
+StaffAlertState:
+  type: string
+  enum: [open, handled]
+  description: >-
+    `open` until somebody of the role marks it handled, or the server sees that the thing it is about is settled (for example the order of a
+    `confirmationWaiting` was confirmed).
+StaffAlert:
+  type: object
+  required:
+    [
+      id,
+      kind,
+      rule,
+      recipient_role,
+      driver,
+      order_id,
+      tracking_number,
+      created_at,
+      state,
+      handled_at,
+      handled_by,
+    ]
+  additionalProperties: false
+  properties:
+    id: { $ref: "common.yaml#/ResourceId" }
+    kind: { $ref: "live.yaml#/StaffAlertKind" }
+    rule:
+      type: string
+      pattern: "^R[0-9]{3}$"
+      description: The rule of regles.md that raised it, for example `R303`.
+    recipient_role:
+      type: string
+      enum: [agent, operations, logistics, accountant, management]
+      description: The role the alert is for.
+    driver:
+      oneOf:
+        - $ref: "#/StaffAlertPerson"
+        - type: "null"
+      description: The driver concerned, if any.
+    order_id:
+      type: [string, "null"]
+      format: uuid
+      description: The order concerned, if any (the order itself, or the order of the parcel the alert is about).
+    tracking_number:
+      type: [string, "null"]
+      pattern: "^FG-[A-Z0-9]{4}-[A-Z0-9]{4}$"
+      description: The number of that order.
+    document_number:
+      type: [string, "null"]
+      pattern: "^(FAC|AV)-[0-9]{4}-[0-9]{7}$"
+      description: >-
+        The invoice or credit note of a `ttnRejected`, `ttnCreditNoteRejected` or `ttnDuplicate` alert; null for the other kinds.
+    created_at: { type: string, format: date-time }
+    state: { $ref: "#/StaffAlertState" }
+    handled_at:
+      type: [string, "null"]
+      format: date-time
+      description: When it was handled; null while it is open.
+    handled_by:
+      oneOf:
+        - $ref: "#/StaffAlertPerson"
+        - type: "null"
+      description: The person who marked it handled. Null while it is open, and null on a handled alert that the server closed itself.
+StaffAlertPerson:
+  type: object
+  required: [id, name]
+  additionalProperties: false
+  properties:
+    id: { $ref: "common.yaml#/ResourceId" }
+    name: { type: string }
+StaffAlertList:
+  type: object
+  required: [items, next_cursor, open_count]
+  additionalProperties: false
+  properties:
+    items:
+      type: array
+      items: { $ref: "#/StaffAlert" }
+    next_cursor:
+      type: [string, "null"]
+      description: Pass it as `cursor` for the next page. Null on the last page.
+    open_count:
+      type: integer
+      minimum: 0
+      description: All the open alerts of the caller's role, whatever the filters of this page (the number on the bell).
+StaffAlertUpdate:
+  type: object
+  required: [handled]
+  additionalProperties: false
+  properties:
+    handled:
+      type: boolean
+      description: True marks the alert handled, false opens it again.

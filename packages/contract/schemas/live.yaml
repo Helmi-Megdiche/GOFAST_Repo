@@ -77,13 +77,21 @@ LiveEvent:
 #   order.status, parcel.status : agent, operations, logistics, customer_service, admin (GET /v1/orders/{id}, DR09)
 #   mission.status              : agent, operations, logistics, admin (the dispatch queue, DR07)
 #   driver.position             : agent, operations, logistics, admin (the dispatch map, DR07; BOR1)
-#   alert.created               : the role the alert is for (`recipient_role`) only, as the RLS read of gestion.staff_alerts (0035)
+#   alert.created, alert.updated: the role the alert is for (`recipient_role`) only, as the RLS read of gestion.staff_alerts (0035)
 # The data never carries a name, a phone, an address or an amount: the screen reads the rest by REST.
 LiveEventName:
   type: string
   description: The names of `LiveEvent.name` sent today. A client ignores a name it does not know. `driver.mission` is the driver app's (LIVE3).
   enum:
-    [order.status, parcel.status, mission.status, alert.created, driver.mission, driver.position]
+    [
+      order.status,
+      parcel.status,
+      mission.status,
+      alert.created,
+      alert.updated,
+      driver.mission,
+      driver.position,
+    ]
 LiveOrderStatus:
   type: object
   description: "`order.status`: an order changed state (a row of its history). `from_status` is null for a first state."
@@ -133,13 +141,16 @@ StaffAlertKind:
   description: >-
     What the alert is about, and the rule that raises it. Logistics: `missionRefusals` (R303, repeated refusals or expiries of one order),
     `ceilingWarn` (R701, a driver's cash near the ceiling), `cashCeiling` and `cashNotRemitted` (R304). Agent: `proofFar` (R403, a hand-over
-    far from the address), `proofCodeRepeated` (R401), `proofRejected` (R402), `proofStateChanged` (R407), `confirmationWaiting` (R210: an
+    far from the address), `proofCodeRepeated` (R401), `proofRejected` (R402), `proofStateChanged` (R407), `proofMissing` (R407: the
+    driver reached the recipient long ago and the server still has no proof and no failed delivery for a parcel), `confirmationWaiting` (R210: an
     order waits too long for its confirmation, sooner for Express), `attemptsExhausted` (R501: a delivery failed for the last time allowed, the
     parcel must go back to the sender), `agentValidationRequested` (R401: a driver asks an agent to validate a delivery by phone; it is
     not a fault of the driver and does not count for R404). Operations: `driverAlertsRepeated`
     and `proofTampered` (R404). Accountant: `cashGap`, `cashCollectionGap` (R703), `ttnDown` (R604, TTN cannot be reached: the
     invoices wait and are sent later) and `ttnRejected` (PROVISIONAL (INV8), from FIN-03 and R602: TTN refused one invoice; the alert names its order, its invoice is in the
-    details). Management: `cashEscalated` (R704).
+    details), `ttnCreditNoteRejected` (the same for a credit note) and `ttnDuplicate` (R604, PROVISIONAL (RA10): TTN says it already has an
+    invoice or credit note and cannot give it back; it is not sent again, the accountant checks with TTN). Management: `cashEscalated`
+    (R704).
   enum:
     - missionRefusals
     - ceilingWarn
@@ -153,17 +164,20 @@ StaffAlertKind:
     - proofRejected
     - proofTampered
     - proofStateChanged
+    - proofMissing
     - driverAlertsRepeated
     - ttnDown
     - ttnRejected
+    - ttnCreditNoteRejected
+    - ttnDuplicate
     - confirmationWaiting
     - attemptsExhausted
     - agentValidationRequested
 LiveAlertCreated:
   type: object
   description: >-
-    `alert.created`: the server raised an alert for staff. Sent once per alert (an alert is stored once, by its own key). There is no REST list
-    of alerts yet: the screen that the alert is about shows its effect (A06 the refusals, A22 the ceiling mark, A09 the proofs).
+    `alert.created`: the server raised an alert for staff. Sent once per alert (an alert is stored once, by its own key). The kept list
+    is `GET /v1/alerts` (RA7).
   required: [alert_id, kind, rule, recipient_role, driver_id, order_id, tracking_number, created_at]
   additionalProperties: false
   properties:
@@ -191,7 +205,25 @@ LiveAlertCreated:
       type: [string, "null"]
       pattern: "^FG-[A-Z0-9]{4}-[A-Z0-9]{4}$"
       description: The number of that order, to show without a read.
+    document_number:
+      type: [string, "null"]
+      pattern: "^(FAC|AV)-[0-9]{4}-[0-9]{7}$"
+      description: >-
+        The invoice or credit note of a `ttnRejected`, `ttnCreditNoteRejected` or `ttnDuplicate` alert; null for the other kinds.
     created_at: { type: string, format: date-time }
+LiveAlertUpdated:
+  type: object
+  description: >-
+    `alert.updated` (RA7): an alert was marked handled, closed by the server, or opened again. The list and the count read `GET /v1/alerts`
+    again; a notice still on the screen for a handled alert goes away.
+  required: [alert_id, state, recipient_role]
+  additionalProperties: false
+  properties:
+    alert_id: { type: string, format: uuid }
+    state: { $ref: "alert.yaml#/StaffAlertState" }
+    recipient_role:
+      type: string
+      enum: [agent, operations, logistics, accountant, management]
 
 LiveDriverPosition:
   type: object

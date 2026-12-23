@@ -6,11 +6,17 @@ import { Icon, Ltr } from "@fastgo/ui";
 import { formatDate, type Locale } from "@fastgo/i18n";
 import { Link } from "@/i18n/navigation";
 import { isBackofficeRole } from "@fastgo/domain";
-import { alertNames, alertTarget, type LiveAlert } from "@/lib/live";
+import { alertNames, alertNumber, alertTarget, type LiveAlert } from "@/lib/live";
 import { useLiveAlerts } from "./live";
 import { useSession } from "./session";
 
-const OPEN = { order: "openOrder", driver: "openDriver", parcels: "openParcels" } as const;
+export const OPEN_ALERT = {
+  order: "openOrder",
+  driver: "openDriver",
+  parcels: "openParcels",
+  cash: "openCash",
+  invoices: "openInvoices",
+} as const;
 
 /**
  * The alerts that arrive while the person works (`alert.created`, R303, R701...): newest first, at most five, each dismissable, in a
@@ -30,7 +36,7 @@ export function AlertTray() {
     alerts,
     (alert) => {
       const sentence = ([] as ReactNode[])
-        .concat(t.rich(`kind.${alert.kind}`, { n: () => alert.tracking_number ?? "–" }))
+        .concat(t.rich(`kind.${alert.kind}`, { n: () => alertNumber(alert) }))
         .join("");
       return t("named", { text: sentence, time: time(alert) });
     },
@@ -54,7 +60,7 @@ export function AlertTray() {
                 <div className="flex min-w-0 flex-1 flex-col gap-1">
                   <p>
                     {t.rich(`kind.${alert.kind}`, {
-                      n: () => <Ltr mono>{alert.tracking_number ?? "–"}</Ltr>,
+                      n: () => <Ltr mono>{alertNumber(alert)}</Ltr>,
                     })}
                   </p>
                   <time dateTime={alert.created_at} dir="ltr" className="w-fit text-2xs">
@@ -63,10 +69,10 @@ export function AlertTray() {
                   {target ? (
                     <Link
                       href={target.path as never}
-                      aria-label={t(`${OPEN[target.kind]}For`, { text })}
+                      aria-label={t(`${OPEN_ALERT[target.kind]}For`, { text })}
                       className="w-fit rounded-sm font-semibold underline focus-visible:outline-2 focus-visible:outline-offset-2"
                     >
-                      {t(OPEN[target.kind])}
+                      {t(OPEN_ALERT[target.kind])}
                     </Link>
                   ) : null}
                 </div>

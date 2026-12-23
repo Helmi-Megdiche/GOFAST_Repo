@@ -3637,17 +3637,26 @@ describe("LIVE2: the events of the back office on /v1/live (BO-05, BO-06, R303, 
     created_at: "2026-12-18T19:00:00Z",
   };
 
-  it("the names sent today are the four of LIVE2, the driver's of LIVE3 and the map's of BOR1, and each matches the name pattern of LiveEvent", () => {
+  it("the names sent today are the four of LIVE2, RA7's, the driver's of LIVE3 and the map's of BOR1, and each matches the name pattern of LiveEvent", () => {
     expect(schemas.LiveEventName?.enum).toEqual([
       "order.status",
       "parcel.status",
       "mission.status",
       "alert.created",
+      "alert.updated",
       "driver.mission",
       "driver.position",
     ]);
     for (const n of schemas.LiveEventName?.enum as string[])
       expect(n).toMatch(/^[a-z][a-z_]*(\.[a-z][a-z_]*)+$/);
+  });
+
+  it("R604 alert.created names the invoice or credit note of a TTN alert: optional, nullable, a FAC- or AV- number only", () => {
+    for (const document_number of ["FAC-2026-0000001", "AV-2026-0000001", null])
+      expect(check("LiveAlertCreated", { ...alert, document_number })).toEqual([]);
+    expect(
+      check("LiveAlertCreated", { ...alert, document_number: "FG-7K4M-2QXP" }).length,
+    ).toBeGreaterThan(0);
   });
 
   it("T42 T45 alert.created carries the kind, the rule and links, never a name, a phone, an address or an amount (closed object)", () => {
@@ -3685,10 +3694,13 @@ describe("LIVE2: the events of the back office on /v1/live (BO-05, BO-06, R303, 
       ["proofCodeRepeated", "R401", "agent"],
       ["proofRejected", "R402", "agent"],
       ["proofStateChanged", "R407", "agent"],
+      ["proofMissing", "R407", "agent"],
       ["proofTampered", "R404", "operations"],
       ["driverAlertsRepeated", "R404", "operations"],
       ["ttnDown", "R604", "accountant"],
       ["ttnRejected", "R604", "accountant"],
+      ["ttnCreditNoteRejected", "R604", "accountant"],
+      ["ttnDuplicate", "R604", "accountant"],
       ["confirmationWaiting", "R210", "agent"],
       ["attemptsExhausted", "R501", "agent"],
       ["agentValidationRequested", "R401", "agent"],
@@ -4987,5 +4999,19 @@ describe("BOR7 BO-10: the customer records (DR12, DR13)", () => {
       (x) => x.name === "customer_record_id",
     );
     expect(p?.description).toContain("staffOnly");
+  });
+});
+
+describe("RA7 BO-01: the alerts of staff", () => {
+  const schemas = (spec.components as Json).schemas as Record<string, Json>;
+  it("RA7 BO-01: the list, its alerts and its people are closed objects, and every key of an alert is required", () => {
+    for (const name of ["StaffAlertList", "StaffAlert", "StaffAlertPerson", "StaffAlertUpdate"])
+      expect(schemas[name]?.additionalProperties, name).toBe(false);
+    expect(schemas.StaffAlertList?.required).toEqual(["items", "next_cursor", "open_count"]);
+    const item = schemas.StaffAlert!;
+    // document_number (R604) is optional only until the API sends it
+    expect([...(item.required as string[]), "document_number"].sort()).toEqual(
+      Object.keys(item.properties as Json).sort(),
+    );
   });
 });

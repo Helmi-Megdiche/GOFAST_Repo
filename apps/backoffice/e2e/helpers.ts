@@ -297,6 +297,9 @@ export async function fakeApi(
       if (reply === "abort") return route.abort("connectionfailed");
       if (reply) return json(reply);
     }
+    // RA7: the bell of the shell reads the alerts on every page: none unless a handler of the spec says otherwise.
+    if (request.method() === "GET" && path === "/v1/alerts")
+      return json({ status: 200, body: { items: [], next_cursor: null, open_count: 0 } });
     // BOR6 (#443, A06): no unanswered offer unless a handler of the spec says otherwise.
     if (request.method() === "GET" && path === "/v1/dispatch/offers")
       return json({ status: 200, body: { items: [], next_cursor: null } });

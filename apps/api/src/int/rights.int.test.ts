@@ -968,6 +968,26 @@ const STAFF_AUTH: Record<string, Rights> = {
 // GH-22: the owner of record_order_created and sms_tracking_payload. It writes the history of a new order and reads
 // what the SMS needs; nothing else (no price, no address, no name).
 const ORDER_WRITER: Record<string, Rights> = {
+  // RA7 (0113): the list, the PATCH and the worker's close of the alerts of staff; no insert (the alerts are raised by the cash writer's).
+  "gestion.staff_alerts": {
+    c: {
+      SELECT: [
+        "created_at",
+        "dedupe_key",
+        "details", // RA10 (0114): the number of the invoice or credit note of a TTN alert
+        "driver_id",
+        "entity",
+        "entity_id",
+        "handled_at",
+        "handled_by",
+        "id",
+        "kind",
+        "recipient_role",
+        "rule",
+      ],
+      UPDATE: ["handled_at", "handled_by"],
+    },
+  },
   // LIV-07 (0111): the agent's validation, the staff detail and the queue.
   "core.agent_validations": {
     t: ["SELECT"],
@@ -1692,6 +1712,9 @@ const INVOICE_WRITER: Record<string, Rights> = {
   "gestion.ttn_submissions": { t: ["INSERT", "SELECT", "UPDATE"] },
   "gestion.staff_alerts": {
     c: {
+      // RA10 (0114): TTN's acceptance closes the open ttnDuplicate alert of the document.
+      SELECT: ["dedupe_key", "handled_at"],
+      UPDATE: ["handled_at"],
       INSERT: [
         "created_at",
         "dedupe_key",
@@ -1794,9 +1817,11 @@ const CASH_WRITER: Record<string, Rights> = {
     t: ["SELECT"],
     c: { INSERT: ["issued_at", "party", "session_id"] },
   },
-  // Insert only: the alerts are read by the staff through the app's policy, the writer never reads one back.
+  // Insert, and RA7 (0113): gestion.close_cash_alerts marks those of a settled cash session handled.
   "gestion.staff_alerts": {
     c: {
+      SELECT: ["entity", "entity_id", "handled_at", "id", "kind"],
+      UPDATE: ["handled_at"],
       INSERT: [
         "created_at",
         "dedupe_key",

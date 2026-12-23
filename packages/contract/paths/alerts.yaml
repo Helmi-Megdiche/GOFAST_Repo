@@ -1,0 +1,33 @@
+get:
+  operationId: listStaffAlerts
+  summary: List the alerts addressed to the caller's role
+  description: >-
+    RA7 (BO-01, R210, R303, R403, R404, R407). Addition to the cahier. Every alert the server raised for the role of the caller, newest first,
+    kept after the moment it was sent on `/v1/live`, so a person who was signed out finds it here. A role reads its own alerts only
+    (provisional): an alert that a rule sends to nobody of the role is not in the list, and a role no rule alerts gets an empty list.
+    Cursor pagination, by time then id.
+  tags: [dashboard]
+  x-roles: [agent, operations, logistics, customer_service, accountant, cashier, management, admin]
+  x-replay: none
+  x-cahier: addition
+  parameters:
+    - name: state
+      in: query
+      description: Keeps the open or the handled alerts. Without it, both.
+      schema: { $ref: "../schemas/alert.yaml#/StaffAlertState" }
+    - name: kind
+      in: query
+      description: Keeps one kind of alert.
+      schema: { $ref: "../schemas/live.yaml#/StaffAlertKind" }
+    - $ref: "../parameters.yaml#/Cursor"
+    - $ref: "../parameters.yaml#/Limit"
+  responses:
+    "200":
+      description: One page.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/alert.yaml#/StaffAlertList" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

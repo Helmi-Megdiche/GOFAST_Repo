@@ -167,7 +167,8 @@
   },
   "BO-01": {
    "state": "done",
-   "name": "Dashboard"
+   "name": "Dashboard",
+   "note": "Alerts are kept in a list (/alertes) with the open count on every page"
   },
   "BO-02": {
    "state": "done",
@@ -282,7 +283,7 @@
   "FIN-03": {
    "state": "partial",
    "name": "El Fatoora (TTN)",
-   "note": "Works against a fake TTN; signature and real connection need GOFAST's certificate (#355)"
+   "note": "Invoices and credit notes go to a fake TTN; signature and real connection need GOFAST's certificate (#355)"
   },
   "FIN-04": {
    "state": "partial",
@@ -1148,11 +1149,25 @@
    "prs": [478]
   },
   {
+   "id": "RA7",
+   "group": "borest",
+   "title": "Kept list of alerts for staff, with the R407 alert",
+   "state": "done",
+   "prs": [484]
+  },
+  {
    "id": "RA8",
    "group": "borest",
    "title": "Barcode of each parcel on the order slip, labels printed by depot staff",
    "state": "done",
    "prs": [483]
+  },
+  {
+   "id": "RA10",
+   "group": "invoicing",
+   "title": "Credit notes sent to TTN (fake), unexplained duplicates reach the accountant",
+   "state": "done",
+   "prs": [487]
   },
   {
    "id": "RC5",

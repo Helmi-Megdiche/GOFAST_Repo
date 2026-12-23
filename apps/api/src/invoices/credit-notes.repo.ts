@@ -13,6 +13,7 @@ import type {
   CreditNotesPort,
 } from "./credit-notes.service.ts";
 import { TIMED_CURSOR } from "../http/cursor.ts";
+import { elFatooraOf } from "./invoices.repo.ts";
 
 type Raw = Record<string, unknown>;
 
@@ -58,14 +59,15 @@ const iso = (v: unknown): string | null => (v == null ? null : new Date(v as str
 
 const COLUMNS = sql`c.id, c.number, c.status, c.invoice_id, i.number as invoice_number, c.total_millimes, c.reason,
                  c.proposed_by, c.proposed_at, c.approved_by, c.approved_at, c.issued_by, c.issued_at,
-                 (select t.ref from core.tickets t where t.id = c.ticket_id) as ticket_ref`;
+                 (select t.ref from core.tickets t where t.id = c.ticket_id) as ticket_ref,
+                 f.status as ttn_status, f.ttn_reference, f.qr_payload, f.accepted_at`;
+
+const FROM = sql`gestion.credit_notes c join gestion.invoices i on i.id = c.invoice_id
+                 left join gestion.ttn_submissions f on f.credit_note_id = c.id`;
 
 const read = async (tx: Tx, id: string): Promise<CreditNoteOut> => {
-  const r = (
-    await tx.execute(
-      sql`select ${COLUMNS} from gestion.credit_notes c join gestion.invoices i on i.id = c.invoice_id where c.id = ${id}::uuid`,
-    )
-  ).rows[0] as Raw;
+  const r = (await tx.execute(sql`select ${COLUMNS} from ${FROM} where c.id = ${id}::uuid`))
+    .rows[0] as Raw;
   return view(r);
 };
 
@@ -85,6 +87,8 @@ const view = (r: Raw): CreditNoteOut => {
     issued_by: (r.issued_by as string | null) ?? null,
     issued_at: iso(r.issued_at),
     ticket_ref: (r.ticket_ref as string | null) ?? null,
+    // FIN-03: a credit note goes to TTN from its issue only.
+    el_fatoora: r.status === "issued" ? elFatooraOf({ ...r, status: r.ttn_status }) : null,
   };
 };
 
@@ -147,7 +151,7 @@ export class CreditNotesRepo implements CreditNotesPort {
       const found = (
         await tx.execute(
           sql`select ${COLUMNS}, to_char(c.proposed_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as proposed_cursor
-                from gestion.credit_notes c join gestion.invoices i on i.id = c.invoice_id
+                from ${FROM}
                where ${sql.join(conds, sql` and `)}
                order by c.proposed_at desc, c.id desc limit ${q.limit + 1}`,
         )

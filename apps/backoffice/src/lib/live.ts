@@ -17,30 +17,36 @@ export const LIVE_EVENTS = [
   "parcel.status",
   "mission.status",
   "alert.created",
+  "alert.updated",
   "driver.position",
 ] as const;
 export type LiveEventName = (typeof LIVE_EVENTS)[number];
 
-export const ALERT_KINDS: readonly StaffAlertKind[] = [
-  "missionRefusals",
-  "ceilingWarn",
-  "cashCeiling",
-  "cashNotRemitted",
-  "cashGap",
-  "cashCollectionGap",
-  "cashEscalated",
-  "proofFar",
-  "proofCodeRepeated",
-  "proofRejected",
-  "proofTampered",
-  "proofStateChanged",
-  "driverAlertsRepeated",
-  "ttnDown",
-  "ttnRejected",
-  "confirmationWaiting",
-  "attemptsExhausted",
-  "agentValidationRequested",
-];
+/** Every kind of the contract: a record, so a kind added there does not compile here until it is listed. */
+const KINDS: Record<StaffAlertKind, true> = {
+  missionRefusals: true,
+  ceilingWarn: true,
+  cashCeiling: true,
+  cashNotRemitted: true,
+  cashGap: true,
+  cashCollectionGap: true,
+  cashEscalated: true,
+  proofFar: true,
+  proofCodeRepeated: true,
+  proofRejected: true,
+  proofTampered: true,
+  proofStateChanged: true,
+  proofMissing: true,
+  driverAlertsRepeated: true,
+  ttnDown: true,
+  ttnRejected: true,
+  ttnCreditNoteRejected: true,
+  ttnDuplicate: true,
+  confirmationWaiting: true,
+  attemptsExhausted: true,
+  agentValidationRequested: true,
+};
+export const ALERT_KINDS = Object.keys(KINDS) as readonly StaffAlertKind[];
 
 /** The alerts about cash (R701): the only ones that make the cash screen (A22) read again. */
 export const CASH_ALERT_KINDS: readonly StaffAlertKind[] = [
@@ -51,6 +57,24 @@ export const CASH_ALERT_KINDS: readonly StaffAlertKind[] = [
   "cashCollectionGap",
   "cashEscalated",
 ];
+
+/** The cash alerts that are settled on the cash screen (a count, a gap, a late hand-over); the ceiling ones are about the driver. */
+const CASH_COUNT_KINDS: readonly StaffAlertKind[] = [
+  "cashNotRemitted",
+  "cashGap",
+  "cashCollectionGap",
+  "cashEscalated",
+];
+
+/** The alerts about one invoice or credit note. */
+const DOCUMENT_KINDS: readonly StaffAlertKind[] = [
+  "ttnRejected",
+  "ttnCreditNoteRejected",
+  "ttnDuplicate",
+];
+
+/** The alerts about one document or about TTN itself (R604): without an order they lead to the invoices. */
+const TTN_KINDS: readonly StaffAlertKind[] = ["ttnDown", ...DOCUMENT_KINDS];
 
 /** The close code of an ended session: sign in again, never retry with the same session. */
 export const SESSION_ENDED = 4401;
@@ -125,26 +149,51 @@ export function parseAlert(data: Record<string, unknown>): LiveAlert | null {
   if (!isText(data.alert_id) || !ALERT_KINDS.includes(data.kind as StaffAlertKind)) return null;
   if (!idOrNull(data.order_id) || !idOrNull(data.driver_id)) return null;
   if (data.tracking_number !== null && typeof data.tracking_number !== "string") return null;
+  if (data.document_number != null && typeof data.document_number !== "string") return null;
   if (typeof data.rule !== "string" || typeof data.recipient_role !== "string") return null;
   if (!isText(data.created_at) || Number.isNaN(Date.parse(data.created_at))) return null;
   return data as unknown as LiveAlert;
 }
 
+/** What the sentence of an alert names: the document of a TTN alert (a monthly invoice has no order), else the order. */
+export function alertNumber(alert: {
+  kind: StaffAlertKind;
+  tracking_number: string | null;
+  document_number?: string | null;
+}): string {
+  const document = DOCUMENT_KINDS.includes(alert.kind) ? alert.document_number : null;
+  return document ?? alert.tracking_number ?? "–";
+}
+
+/** The `data` of `alert.updated` (RA7), or null when a field is missing or of the wrong kind. */
+export function parseAlertUpdate(
+  data: Record<string, unknown>,
+): { alert_id: string; state: Schemas["StaffAlertState"] } | null {
+  if (!isText(data.alert_id) || (data.state !== "open" && data.state !== "handled")) return null;
+  return { alert_id: data.alert_id, state: data.state };
+}
+
 /**
- * Where a notice leads: the order first, else the driver, else nowhere (a path of this app, without the locale). Only a page the role may
- * open (nav rows): an accountant's cash alert names a driver, but the accountant has no driver page (DR19), so it gets no link.
+ * Where a notice leads: the order first, else the cash screen for a count or a gap, else the driver, else the invoices for TTN, else
+ * nowhere (a path of this app, without the locale). Only a page the role may open (nav rows).
  * A driver waiting for a validation by phone (R401) is in the queue of the parcels screen.
  */
 export function alertTarget(
   alert: Pick<LiveAlert, "kind" | "order_id" | "driver_id">,
   role: BackofficeRole,
-): { kind: "order" | "driver" | "parcels"; path: string } | null {
+): { kind: "order" | "driver" | "parcels" | "cash" | "invoices"; path: string } | null {
   if (alert.kind === "agentValidationRequested" && canOpen(role, "colis"))
     return { kind: "parcels", path: "/colis?file=agent_validation" };
   if (alert.order_id && canOpen(role, "commandes"))
     return { kind: "order", path: `/commandes/${alert.order_id}` };
+  if (CASH_COUNT_KINDS.includes(alert.kind) && canOpen(role, "caisses"))
+    return { kind: "cash", path: "/caisses" };
   if (alert.driver_id && canOpen(role, "livreurs"))
     return { kind: "driver", path: `/livreurs/${alert.driver_id}` };
+  if (CASH_ALERT_KINDS.includes(alert.kind) && canOpen(role, "caisses"))
+    return { kind: "cash", path: "/caisses" };
+  if (TTN_KINDS.includes(alert.kind) && canOpen(role, "factures"))
+    return { kind: "invoices", path: "/factures" };
   return null;
 }
 

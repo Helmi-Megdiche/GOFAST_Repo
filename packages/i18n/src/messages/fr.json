@@ -2140,17 +2140,29 @@
           "proofStateChanged": "Commande <n></n> : l'état a changé après la preuve de remise",
           "driverAlertsRepeated": "Un livreur déclenche des alertes à répétition",
           "ttnDown": "TTN ne répond pas : les factures attendent et partiront plus tard",
-          "ttnRejected": "Commande <n></n> : facture refusée par TTN, à corriger par un avoir",
+          "ttnRejected": "Facture <n></n> refusée par TTN, à corriger par un avoir",
+          "ttnCreditNoteRejected": "Avoir <n></n> refusé par TTN, à vérifier",
+          "ttnDuplicate": "<n></n> : TTN dit avoir déjà reçu ce document mais ne le retrouve pas, à vérifier auprès de TTN",
           "confirmationWaiting": "Commande <n></n> : en attente de confirmation depuis trop longtemps",
           "attemptsExhausted": "Commande <n></n> : dernier essai de livraison échoué, retour à décider",
-          "agentValidationRequested": "Commande <n></n> : le livreur attend votre validation"
+          "agentValidationRequested": "Commande <n></n> : le livreur attend votre validation",
+          "proofMissing": "Commande <n></n> : livreur arrivé depuis longtemps, toujours sans preuve de remise"
         },
         "dismissFor": "Fermer l'alerte : {text}",
         "openOrderFor": "Voir la commande : {text}",
         "openDriverFor": "Voir le livreur : {text}",
         "openParcelsFor": "Voir les colis à valider : {text}",
         "named": "{text}, {time}",
-        "ranked": "{text} ({rank})"
+        "ranked": "{text} ({rank})",
+        "openCash": "Voir les caisses",
+        "openCashFor": "Voir les caisses : {text}",
+        "openInvoices": "Voir les factures",
+        "openInvoicesFor": "Voir les factures : {text}"
+      },
+      "bell": {
+        "label": "{count, plural, one {Alertes, # à traiter} other {Alertes, # à traiter}}",
+        "over": "<n>99+</n>",
+        "none": "Alertes"
       }
     },
     "orders": {
@@ -3043,7 +3055,8 @@
         "unconfirmed": "Commandes à confirmer depuis trop longtemps",
         "claims": "Réclamations critiques",
         "open": "Ouvrir",
-        "openFor": "Ouvrir : {label}"
+        "openFor": "Ouvrir : {label}",
+        "alerts": "{count, plural, one {<n>#</n> alerte} other {<n>#</n> alertes}}"
       },
       "counts": {
         "title": "Activité",
@@ -3330,6 +3343,14 @@
         "error": "Impossible de charger les avoirs.",
         "empty": "Aucun avoir sur cette facture.",
         "noNumber": "Pas encore de numéro",
+        "elFatoora": {
+          "status": {
+            "notSent": "Non concerné",
+            "queued": "En attente d'envoi",
+            "accepted": "Accepté",
+            "rejected": "Refusé"
+          }
+        },
         "reason": "Motif : <b>{reason}</b>",
         "create": "Créer un avoir",
         "approve": "Valider",
@@ -5565,6 +5586,70 @@
         "toCheck": "{count, plural, one {<n>#</n> semaine à contrôler} other {<n>#</n> semaines à contrôler}}",
         "text": "Contrôle hebdomadaire de la direction"
       }
+    },
+    "alerts": {
+      "title": "Alertes",
+      "subtitle": "Les alertes pour votre rôle.",
+      "tabs": {
+        "label": "État des alertes",
+        "open": "À traiter",
+        "openCount": "À traiter (<n></n>)",
+        "handled": "Traitées",
+        "all": "Toutes"
+      },
+      "kindLabel": "Type d'alerte",
+      "allKinds": "Tous les types",
+      "today": "Aujourd'hui",
+      "yesterday": "Hier",
+      "meta": "<time></time> · <rule></rule>",
+      "metaDriver": "<time></time> · <driver></driver> · <rule></rule>",
+      "handledBy": "Traitée par <name></name>, <time></time>",
+      "settledItself": "Réglée d'elle-même, <time></time>",
+      "handle": "Marquer comme traitée",
+      "reopen": "Rouvrir",
+      "handleFor": "Marquer comme traitée : {text}",
+      "reopenFor": "Rouvrir : {text}",
+      "done": {
+        "handled": "Alerte marquée comme traitée.",
+        "reopened": "Alerte rouverte."
+      },
+      "problem": {
+        "settled": "Cette alerte s'est réglée d'elle-même : elle ne peut pas être rouverte.",
+        "gone": "Cette alerte n'existe plus.",
+        "denied": "Votre rôle ne permet pas de modifier cette alerte.",
+        "unavailable": "La modification n'a pas été enregistrée. Réessayez."
+      },
+      "empty": {
+        "open": "Aucune alerte à traiter.",
+        "handled": "Aucune alerte traitée.",
+        "all": "Aucune alerte."
+      },
+      "loading": "Chargement des alertes…",
+      "error": "Les alertes n'ont pas pu être chargées.",
+      "retry": "Réessayer",
+      "kinds": {
+        "missionRefusals": "Refus répétés",
+        "ceilingWarn": "Plafond d'espèces proche",
+        "cashCeiling": "Plafond d'espèces atteint",
+        "cashNotRemitted": "Espèces non reversées",
+        "cashGap": "Écart de caisse",
+        "cashCollectionGap": "Écart d'encaissement",
+        "cashEscalated": "Écart remonté à la direction",
+        "proofFar": "Remise loin de l'adresse",
+        "proofCodeRepeated": "Code de remise répété",
+        "proofRejected": "Preuve refusée",
+        "proofTampered": "Preuve modifiée",
+        "proofStateChanged": "État changé après la preuve",
+        "proofMissing": "Preuve manquante",
+        "driverAlertsRepeated": "Alertes répétées d'un livreur",
+        "ttnDown": "TTN injoignable",
+        "ttnRejected": "Facture refusée par TTN",
+        "ttnCreditNoteRejected": "Avoir refusé par TTN",
+        "ttnDuplicate": "Doublon TTN introuvable",
+        "confirmationWaiting": "Confirmation en attente",
+        "attemptsExhausted": "Dernier essai échoué",
+        "agentValidationRequested": "Validation demandée"
+      }
     }
   },
   "driverApp": {
@@ -6252,7 +6337,10 @@
     },
     "creditNote": {
       "invoice": "Facture corrigée",
-      "invoiceDate": "Date de la facture"
+      "invoiceDate": "Date de la facture",
+      "registered": "Avoir enregistré sur El Fatoora.",
+      "queued": "Avoir en attente d'enregistrement sur El Fatoora.",
+      "rejected": "Enregistrement de l'avoir sur El Fatoora refusé."
     },
     "noReference": "Sans référence",
     "label": {

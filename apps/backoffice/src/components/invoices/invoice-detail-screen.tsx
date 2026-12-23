@@ -204,6 +204,25 @@ function ElFatooraCard({ invoice }: { invoice: InvoiceDetail }) {
   );
 }
 
+/** FIN-04: where an issued credit note is with TTN. It is sent after its invoice. */
+function NoteElFatoora({ fatoora }: { fatoora: NonNullable<CreditNote["el_fatoora"]> }) {
+  const t = useTranslations("backoffice.invoices.detail.elFatoora");
+  const status = useTranslations("backoffice.invoices.creditNotes.elFatoora.status");
+  return (
+    <div className="flex flex-col gap-1 text-sm">
+      <p className="flex flex-wrap items-center gap-2">
+        <span>{t("title")}</span>
+        <Badge tone={FATOORA_TONE[fatoora.status]}>{status(fatoora.status)}</Badge>
+      </p>
+      {fatoora.status === "accepted" && fatoora.ttn_reference ? (
+        <p className="break-all text-muted">
+          {t("reference")} <Ltr mono>{fatoora.ttn_reference}</Ltr>
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
 // ---- Credit notes (R803, CC1) ------------------------------------------------------------------------------------------------------
 
 function CreditNotesCard({
@@ -340,6 +359,7 @@ function NoteRow({
         <Money millimes={note.total_millimes} />
       </p>
       <p className="text-sm text-muted">{t.rich("reason", { reason: note.reason, b: bold })}</p>
+      {note.el_fatoora ? <NoteElFatoora fatoora={note.el_fatoora} /> : null}
       {note.ticket_ref ? (
         <Link href={`/reclamations/${note.ticket_ref}`} className={LINK}>
           {t.rich("claim", { ref: () => <Ltr mono>{note.ticket_ref}</Ltr> })}

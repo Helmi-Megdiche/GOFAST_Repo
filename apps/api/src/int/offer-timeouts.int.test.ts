@@ -591,6 +591,7 @@ describe("T42 R303 G-32: the end of an offer", () => {
           driver_id: null,
           order_id: o,
           tracking_number: expect.stringMatching(/^FG-[A-Z0-9]{4}-[A-Z0-9]{4}$/),
+          document_number: null,
           created_at: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/),
         },
       },
