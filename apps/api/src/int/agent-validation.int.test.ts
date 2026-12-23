@@ -561,12 +561,25 @@ describe("T15 LIV-07 R401 the agent validates by phone", () => {
       await validated(d, a);
       if (second !== "a code checked offline") await validated(d, b);
       env.clock.now += 10_000;
+      // the images keep the phone's time, the agent's proof the time of the validation
+      const atPhoneTime = async (p: string, occurred: string) => {
+        const at = (await proofRows(p)).map((r) => [r.kind, (r.captured_at as Date).toISOString()]);
+        const validatedAt = (await validations(p))[0]!.validated_at.toISOString();
+        expect(validatedAt).not.toBe(occurred);
+        expect(at).toEqual([
+          ["agentPhone", validatedAt],
+          ["photo", occurred],
+          ["signature", occurred],
+        ]);
+      };
+      const firstAt = slow();
       const first = await env.proof(
         d,
         a,
-        await sigBody(d, mission, { occurred_at: slow(), client_sent_at: slow() }),
+        await sigBody(d, mission, { occurred_at: firstAt, client_sent_at: firstAt }),
       );
       expect(first.json()).toMatchObject({ proof_status: "verified", reason: null });
+      await atPhoneTime(a, firstAt);
       env.clock.now += 40_000;
       const times = { occurred_at: slow(), client_sent_at: slow() };
       const next = await env.proof(
@@ -577,6 +590,7 @@ describe("T15 LIV-07 R401 the agent validates by phone", () => {
           : await sigBody(d, mission, times),
       );
       expect(next.json()).toMatchObject({ proof_status: "verified", reason: null });
+      if (second !== "a code checked offline") await atPhoneTime(b, times.occurred_at);
       expect([await parcelStatus(a), await parcelStatus(b)]).toEqual([
         "handed_over",
         "handed_over",
