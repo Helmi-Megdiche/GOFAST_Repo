@@ -2111,7 +2111,9 @@
         },
         "dismissFor": "Fermer l'alerte : {text}",
         "openOrderFor": "Voir la commande : {text}",
-        "openDriverFor": "Voir le livreur : {text}"
+        "openDriverFor": "Voir le livreur : {text}",
+        "named": "{text}, {time}",
+        "ranked": "{text} ({rank})"
       }
     },
     "orders": {
@@ -4643,7 +4645,8 @@
         "merchant": "Commerçants",
         "individual": "Particuliers",
         "overdue": "Avec impayé",
-        "to_approve": "À valider"
+        "to_approve": "À valider",
+        "suspended": "Suspendus"
       },
       "viewCount": "{label} (<n>{count}</n>)",
       "search": "Rechercher un client",

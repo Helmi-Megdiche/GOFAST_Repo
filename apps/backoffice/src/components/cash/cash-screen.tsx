@@ -40,6 +40,7 @@ import {
   type CashListAnswer,
   type CashSession,
 } from "@/lib/cash";
+import { CASH_ALERT_KINDS, type StaffAlertKind } from "@/lib/live";
 import { Money } from "../format";
 import { useSession } from "../session";
 import { ForbiddenPage, Loading, ReadError } from "../orders/read-states";
@@ -72,10 +73,14 @@ export function CashScreen() {
   // The panel is not part of the read: opening a session does not ask the API again.
   const listKey = filtersToSearch({ ...filters, selected: null });
   const query = filtersToApiQuery(filters);
-  const { answer, reload } = useRead((client) => fetchCashSessions(client, query), listKey, [
-    "alert.created",
-    "parcel.status",
-  ]);
+  const { answer, reload } = useRead(
+    (client) => fetchCashSessions(client, query),
+    listKey,
+    ["alert.created", "parcel.status"],
+    // Of the alerts, only the cash ones change what is on screen.
+    (name, data) =>
+      name !== "alert.created" || CASH_ALERT_KINDS.includes(data.kind as StaffAlertKind),
+  );
   const retry = () =>
     answer?.status === "rejected" && filters.cursors.length > 0
       ? go({ ...filters, cursors: [] })

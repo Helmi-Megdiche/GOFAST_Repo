@@ -27,7 +27,10 @@ import { useSession } from "./session";
 /** The contract's provisional heartbeat (packages/contract/live.md), used until `ready` says the real one. */
 const DEFAULT_HEARTBEAT_SECONDS = 25;
 
-type Listener = { names: readonly string[]; onChange: () => void };
+/** Narrows an event by its data (an order id, a driver id, an alert kind): false means this screen is not concerned. */
+export type LiveFilter = (name: string, data: Record<string, unknown>) => boolean;
+
+type Listener = { names: readonly string[]; onChange: () => void; when: LiveFilter };
 
 type Value = {
   subscribe: (listener: Listener) => () => void;
@@ -62,9 +65,11 @@ export function LiveProvider({ children }: { children: ReactNode }) {
     let silence: ReturnType<typeof setTimeout> | undefined;
     const seen = createSeen();
 
-    const notify = (name: string | null) => {
+    // No event means "anything may have changed" (reconnect, resync): everyone reads again, whatever their filter.
+    const notify = (event?: { name: string; data: Record<string, unknown> }) => {
       for (const l of [...listeners.current])
-        if (name === null || l.names.includes(name)) l.onChange();
+        if (!event || (l.names.includes(event.name) && l.when(event.name, event.data)))
+          l.onChange();
     };
     // Before `ready` the heartbeat is not known: the default of the contract (25 s) applies until the first frame says otherwise.
     const armSilence = (seconds: number, ws: WebSocket) => {
@@ -103,9 +108,9 @@ export function LiveProvider({ children }: { children: ReactNode }) {
           beat = frame.heartbeatSeconds;
           armSilence(beat, ws);
           attempt = 0;
-          if (wasReady) notify(null);
+          if (wasReady) notify();
           wasReady = true;
-        } else if (frame.type === "resync") notify(null);
+        } else if (frame.type === "resync") notify();
         else if (frame.type === "event") {
           if (!(LIVE_EVENTS as readonly string[]).includes(frame.name)) return;
           if (!seen.add(frame.id)) return;
@@ -113,7 +118,7 @@ export function LiveProvider({ children }: { children: ReactNode }) {
             const alert = parseAlert(frame.data);
             if (alert) setAlerts((list) => addAlert(list, alert));
           }
-          notify(frame.name);
+          notify(frame);
         }
       };
       ws.onclose = (e) => {
@@ -172,19 +177,26 @@ export function LiveProvider({ children }: { children: ReactNode }) {
 
 /**
  * Calls `onChange` when an event named in `names` arrives, and after a reconnect or a `resync` (nothing is replayed, so the screen reads
- * again). Outside a LiveProvider (sign-in pages, tests) it does nothing.
+ * again). `when` narrows the events by their data; a reconnect and a `resync` call back whatever it says. Outside a LiveProvider (sign-in
+ * pages, tests) it does nothing.
  */
-export function useLive(names: readonly string[], onChange: () => void): void {
+export function useLive(names: readonly string[], onChange: () => void, when?: LiveFilter): void {
   const live = useContext(LiveContext);
   const change = useRef(onChange);
+  const filter = useRef(when);
   useEffect(() => {
     change.current = onChange;
+    filter.current = when;
   });
   const key = names.join(",");
   const subscribe = live?.subscribe;
   useEffect(() => {
     if (!subscribe) return;
-    return subscribe({ names: key.split(","), onChange: () => change.current() });
+    return subscribe({
+      names: key.split(","),
+      onChange: () => change.current(),
+      when: (name, data) => filter.current?.(name, data) ?? true,
+    });
   }, [subscribe, key]);
 }
 

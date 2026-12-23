@@ -15,6 +15,7 @@ import {
   type DriverProfile,
   type ZonesAnswer,
 } from "@/lib/drivers";
+import { sameId } from "@/lib/live";
 import { DateOnly, DateTime } from "../format";
 import { ForbiddenPage, Loading, ReadError } from "../orders/read-states";
 import { useRead } from "../orders/use-read";
@@ -40,7 +41,13 @@ export function DriverScreen({ id }: { id: string }) {
   const role = state.phase === "ready" && state.me ? state.me.role : null;
   const canEdit = canManage(role, "DR19");
   const canPhones = canManage(role, "DR20");
-  const { answer, reload } = useRead((client) => fetchDriver(client, id), id);
+  // Live (LIVE2): a new position, or going on or off duty, reads this driver again, quietly.
+  const { answer, reload } = useRead(
+    (client) => fetchDriver(client, id),
+    id,
+    ["driver.position"],
+    (_name, data) => sameId(data.driver_id, id),
+  );
   // The notice outlives the re-read that follows a write: the screen is unmounted while it reads again.
   const [notice, setNotice] = useState<Notice>(null);
 
@@ -225,8 +232,6 @@ function Found({
           <ReadError message={t("edit.zonesError")} retry={t("retry")} onRetry={zones.reload} />
         ) : (
           <EditForm
-            // Starts again from the profile after each save.
-            key={JSON.stringify(profile)}
             profile={profile}
             zones={zoneList}
             onSaved={() => onChanged("saved")}

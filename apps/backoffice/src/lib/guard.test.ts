@@ -119,7 +119,71 @@ describe("afterSignInPath: ?next= is honoured only for a same-site path the role
   it("drops a language prefix (the router adds it back)", () => {
     expect(afterSignInPath("agent", "/ar/commandes")).toBe("/commandes");
   });
-  it("ignores a query or a fragment on a screen of the role", () => {
-    expect(afterSignInPath("accountant", "/reglements?x=1#top")).toBe("/reglements");
+  it("keeps the query and drops the fragment on a screen of the role (#231)", () => {
+    expect(afterSignInPath("accountant", "/reglements?x=1#top")).toBe("/reglements?x=1");
+    expect(afterSignInPath("accountant", "/reglements#top")).toBe("/reglements");
+    expect(afterSignInPath("agent", "/commandes/?status=received")).toBe(
+      "/commandes?status=received",
+    );
+  });
+});
+
+describe("afterSignInPath: back to the same page with the same filters (#231)", () => {
+  const LANDING = "/tableau-de-bord";
+  const ID = "6f1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0a01";
+
+  it("honours a detail id and a nested path below a screen the role may open", () => {
+    expect(afterSignInPath("agent", `/commandes/${ID}`)).toBe(`/commandes/${ID}`);
+    expect(afterSignInPath("agent", `/commandes/${ID}/modifier/`)).toBe(
+      `/commandes/${ID}/modifier`,
+    );
+    expect(afterSignInPath("agent", `/ar/commandes/${ID}?a=1`)).toBe(`/commandes/${ID}?a=1`);
+  });
+
+  it("keeps every filter of the query, repeated ones included", () => {
+    expect(afterSignInPath("agent", "/commandes?status=received&status=delivered&late=1")).toBe(
+      "/commandes?status=received&status=delivered&late=1",
+    );
+  });
+
+  it("keeps accents and encoded characters of the query, encoded once", () => {
+    expect(afterSignInPath("agent", "/commandes?q=Béja")).toBe("/commandes?q=B%C3%A9ja");
+    expect(afterSignInPath("agent", "/commandes?q=B%C3%A9ja&r=a%26b%3Dc%23d%2Fe")).toBe(
+      "/commandes?q=B%C3%A9ja&r=a%26b%3Dc%23d%2Fe",
+    );
+  });
+
+  it("refuses hosts, encoded slashes and backslashes, even below a screen of the role", () => {
+    for (const bad of [
+      "//commandes/x",
+      "https://evil.example/commandes/x",
+      "/\\evil.example/commandes",
+      "/commandes%2f..%2futilisateurs",
+      "/commandes/%5c%5cevil.example",
+      "/commandes/%E0%A4%A",
+      "/..//evil.example/commandes",
+      "/fr//evil.example",
+    ])
+      expect(afterSignInPath("agent", bad), bad).toBe(LANDING);
+  });
+
+  it("judges the path after its dot segments: climbing to a screen the role may not open goes to the landing page", () => {
+    for (const bad of [
+      "/commandes/../utilisateurs",
+      "/commandes/%2e%2e/utilisateurs",
+      `/commandes/${ID}/../../utilisateurs?x=1`,
+    ])
+      expect(afterSignInPath("agent", bad), bad).toBe(LANDING);
+    expect(afterSignInPath("admin", "/commandes/../utilisateurs")).toBe("/utilisateurs");
+  });
+
+  it("sends another role to its own landing page", () => {
+    expect(afterSignInPath("cashier", `/commandes/${ID}?a=1`)).toBe("/caisses");
+    expect(afterSignInPath("accountant", "/commandes?status=received")).toBe("/factures");
+  });
+
+  it("never returns a protocol-relative address", () => {
+    for (const next of ["/commandes//evil.example", "/commandes/.//x", "/commandes/..//commandes"])
+      expect(afterSignInPath("agent", next).startsWith("//"), next).toBe(false);
   });
 });

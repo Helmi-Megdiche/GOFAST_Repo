@@ -2111,7 +2111,9 @@
         },
         "dismissFor": "إغلاق التنبيه: {text}",
         "openOrderFor": "عرض الطلب: {text}",
-        "openDriverFor": "عرض السائق: {text}"
+        "openDriverFor": "عرض السائق: {text}",
+        "named": "{text}، {time}",
+        "ranked": "{text} ({rank})"
       }
     },
     "orders": {
@@ -4643,7 +4645,8 @@
         "merchant": "التجار",
         "individual": "الأفراد",
         "overdue": "لديهم مبالغ غير مدفوعة",
-        "to_approve": "بانتظار الموافقة"
+        "to_approve": "بانتظار الموافقة",
+        "suspended": "الموقوفون"
       },
       "viewCount": "{label} (<n>{count}</n>)",
       "search": "البحث عن عميل",
