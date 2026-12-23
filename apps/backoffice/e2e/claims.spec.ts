@@ -246,6 +246,7 @@ test("T48 R801: the order card says whether it was reported within 48 h", async 
   await signIn(page, "customer_service");
   await page.goto("/fr/reclamations/T-2041");
   await expect(order(page)).toContainText("Sous 48 h, recevable");
+  await expect(order(page)).toContainText("Livrée le");
   await expect(order(page)).toContainText("Constaté le");
   await expect(order(page)).toContainText(/14\D+20/);
   await expect(order(page)).toContainText("Sami");

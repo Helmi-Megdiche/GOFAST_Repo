@@ -472,3 +472,28 @@ test("T48 R801: a company states when the loss was found, is told it is too late
   expect(api.calls("POST /v1/tickets")[1]?.body?.found_on).toBe("2026-12-21");
   await expect(main(page).getByText("Constaté le")).toBeVisible();
 });
+
+test("T48 R801: another order number clears the late refusal", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-12-22T11:00:00Z"));
+  await fakeApi(page, {
+    ...orderRoutes,
+    "POST /v1/tickets": () => ({
+      status: 422,
+      body: err("RULE_REFUSED", [{ name: "found_on", reason: "reportedLate" }]),
+    }),
+  });
+  await page.goto("/fr/pro/reclamations/nouvelle");
+  await expect(main(page).getByRole("textbox", { name: "Votre message" })).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  const number = main(page).getByRole("textbox", { name: "Numéro de suivi" });
+  await number.fill(CODE);
+  await main(page).getByRole("combobox", { name: "Sujet" }).selectOption("damage");
+  await main(page).getByRole("textbox", { name: "Votre message" }).fill("Colis abîmé.");
+  await main(page).getByLabel("Date de la constatation").fill("2026-12-01");
+  await submit(page).click();
+  const refusal = main(page).getByText("Votre réclamation n'a pas été envoyée.");
+  await expect(refusal).toBeVisible();
+  await number.fill("FG-");
+  await expect(refusal).toHaveCount(0);
+  await expect(main(page).getByText("Le délai de 48 h est dépassé.")).toHaveCount(0);
+});
