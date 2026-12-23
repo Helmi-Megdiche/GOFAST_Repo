@@ -5833,7 +5833,9 @@
         "offline": "No network: the request was not sent. Try again when it is back.",
         "unavailable": "The request did not go through. Try again.",
         "sessionEnded": "Your session has ended. Sign in again, then try again.",
-        "notArrived": "This parcel can no longer be handed over on this mission. Go back to the mission, then try again."
+        "notArrived": "This parcel can no longer be handed over on this mission. Go back to the mission, then try again.",
+        "timeOutOfWindow": "The hand-over was not recorded in time: the parcel is not handed over. Take the signature and the photo again, then send again.",
+        "clockUntrusted": "The phone's clock cannot be trusted. Check the date and time, take the signature and the photo again, then send again."
       }
     },
     "deliveryFail": {

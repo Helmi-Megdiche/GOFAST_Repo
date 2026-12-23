@@ -287,10 +287,6 @@ begin
     return jsonb_build_object('outcome', 'rejected', 'reason', v_reason, 'attempts_left', null, 'mission_status', v_mstatus);
   end if;
 
-  -- LIV-07: a hand-over through a validation happened after it: the history and the mission never carry the earlier time of the photo (the
-  -- images keep theirs).
-  if p_kind = 'signatureAndPhoto' and v_av.id is not null then v_event_time := greatest(v_event_time, v_av.validated_at); end if;
-
   -- verified: the same moves as a right code
   insert into core.proof_attempts (id, parcel_id, mission_id, driver_id, client_event_id, occurred_at, received_at, checked_offline,
                                    offline_failed_attempts, clock_untrusted, verdict, proof_id)

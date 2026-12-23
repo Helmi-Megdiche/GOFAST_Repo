@@ -348,44 +348,6 @@ describe("T15 LIV-07 R401 the agent validates by phone", () => {
     expect(refusal(await env.proof(d, p, await photoBody(d, mission)))).toEqual(KIND_REFUSED);
   });
 
-  it("T15 LIV-07 the history never says the parcel was handed over before the agent validated; the images keep the time they were taken", async () => {
-    const d: D = await env.driver();
-    const m = await env.arrivedWithCodes(d, 1, { merchant: true, cods: [25_000] });
-    const p = m.parcels[0]!;
-    env.clock.now += 60_000;
-    const takenAt = env.iso();
-    expect((await ask(d, p)).statusCode).toBe(200);
-    env.clock.now += 60_000;
-    const validatedAt = env.iso();
-    expect((await validate(p, await requestId(p))).statusCode).toBe(200);
-    env.clock.now += 60_000;
-    const res = await env.proof(d, p, await sigBody(d, m.mission, { occurred_at: takenAt }));
-    expect(res.json()).toMatchObject({ proof_status: "verified", mission_status: "finished" });
-    const events = (
-      await env.q(
-        "select subject_type, to_status, occurred_at from core.status_events where order_id = $1 and to_status in ('handed_over', 'finished', 'delivered') order by subject_type",
-        [m.order],
-      )
-    ).rows;
-    expect(events.map((e) => [e.subject_type, e.occurred_at.toISOString()])).toEqual([
-      ["mission", validatedAt],
-      ["order", validatedAt],
-      ["parcel", validatedAt],
-    ]);
-    const row = await env.one("select finished_at from core.missions where id = $1", [m.mission]);
-    expect((row.finished_at as Date).toISOString()).toBe(validatedAt);
-    expect(
-      (await proofRows(p)).map((r) => [r.kind, (r.captured_at as Date).toISOString()]),
-    ).toEqual([
-      ["agentPhone", validatedAt],
-      ["photo", takenAt],
-      ["signature", takenAt],
-    ]);
-    expect(
-      await count("gestion.cash_entries where mission_id = $1 and kind = 'cod'", [m.mission]),
-    ).toBe(1);
-  });
-
   it("T15 LIV-07 BO-05 a request and a validation each tell the staff screens to read the parcel again, with an unchanged status", async () => {
     const { d, parcels, order } = await ready(1);
     const p = parcels[0]!;
@@ -587,6 +549,43 @@ describe("T15 LIV-07 R401 the agent validates by phone", () => {
     expect((await env.proof(d, p, await sigBody(d, mission))).json().proof_status).toBe("verified");
     expect((await validations(p))[0]!.used_at).not.toBeNull();
   });
+
+  it.each(["a signature and photo with its own validation", "a code checked offline"])(
+    "T15 R402 a phone 2 minutes slow hands A over through a validation, then B (%s) 40 s later: both verified, no alert",
+    async (second) => {
+      const { d, mission, parcels } = await ready(2);
+      const [a, b] = [parcels[0]!, parcels[1]!];
+      const slow = () => env.iso(-120_000);
+      // the phone's time 2 minutes back is still after the arrival
+      env.clock.now += 600_000;
+      await validated(d, a);
+      if (second !== "a code checked offline") await validated(d, b);
+      env.clock.now += 10_000;
+      const first = await env.proof(
+        d,
+        a,
+        await sigBody(d, mission, { occurred_at: slow(), client_sent_at: slow() }),
+      );
+      expect(first.json()).toMatchObject({ proof_status: "verified", reason: null });
+      env.clock.now += 40_000;
+      const times = { occurred_at: slow(), client_sent_at: slow() };
+      const next = await env.proof(
+        d,
+        b,
+        second === "a code checked offline"
+          ? env.proofBody(GOOD, { ...times, proof: { checked_offline: true } })
+          : await sigBody(d, mission, times),
+      );
+      expect(next.json()).toMatchObject({ proof_status: "verified", reason: null });
+      expect([await parcelStatus(a), await parcelStatus(b)]).toEqual([
+        "handed_over",
+        "handed_over",
+      ]);
+      expect(
+        await count("gestion.staff_alerts where driver_id = $1 and kind = 'proofRejected'", [d.id]),
+      ).toBe(0);
+    },
+  );
 
   it("T15 R404 the request is not a fault of the driver", async () => {
     await env.q("update core.pricing_settings set driver_alerts_escalate_count = 2");

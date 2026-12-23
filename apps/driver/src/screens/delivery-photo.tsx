@@ -25,6 +25,8 @@ type Problem =
   | { kind: "photo"; key: "photoInvalid" | "photoRefused" | "photoMissionEnded" | "needsNetwork" }
   | { kind: "sig" | "photoMissing" }
   | { kind: "rejected"; key: ReturnType<typeof rejectedKey> }
+  // The agent's path: a time refusal cannot be answered with "enter the code", there is none.
+  | { kind: "agentTime"; key: "timeOutOfWindow" | "clockUntrusted" }
   | null;
 type Pending = {
   eventId: string;
@@ -159,6 +161,8 @@ export function PhotoStep({ mission, parcelId }: { mission: Mission; parcelId: s
     if (busy || preparing || over) return;
     if (pending.current !== null) return void send(pending.current);
     if (waitingAgent) return;
+    // R402: the time of this press, not of a retry (the pending event above keeps its own).
+    const pressedAt = new Date().toISOString();
     if (!photoOnly && !signed) return setProblem({ kind: "sig" });
     if (photo === null) return setProblem({ kind: "photoMissing" });
     setBusy(true);
@@ -207,7 +211,8 @@ export function PhotoStep({ mission, parcelId }: { mission: Mission; parcelId: s
             : await currentPosition(BEST_EFFORT_POSITION_MS);
       pending.current = {
         eventId: crypto.randomUUID(),
-        occurredAt: capturedAt.current ?? new Date().toISOString(),
+        // On the agent's path the hand-over comes after the validation, so it is dated by the send, on the phone's clock like every event.
+        occurredAt: agentPath ? pressedAt : (capturedAt.current ?? pressedAt),
         proof,
         ...(here === null ? {} : { position: here }),
       };
@@ -255,7 +260,11 @@ export function PhotoStep({ mission, parcelId }: { mission: Mission; parcelId: s
         ids.current = { photo: null, signature: null };
         keys.current = { photo: crypto.randomUUID(), signature: crypto.randomUUID() };
         capturedAt.current = null;
-        setProblem({ kind: "rejected", key: rejectedKey(out.reason) });
+        setProblem(
+          agentPath && (out.reason === "timeOutOfWindow" || out.reason === "clockUntrusted")
+            ? { kind: "agentTime", key: out.reason }
+            : { kind: "rejected", key: rejectedKey(out.reason) },
+        );
         if (out.reason === "missionEnded" || out.reason === "stateChanged") setOver(true);
         void refresh();
         return;
@@ -395,6 +404,10 @@ export function PhotoStep({ mission, parcelId }: { mission: Mission; parcelId: s
           ) : problem.kind === "rejected" ? (
             <Alert tone="error" className="text-start">
               {td(`problem.${problem.key}`)}
+            </Alert>
+          ) : problem.kind === "agentTime" ? (
+            <Alert tone="error" className="text-start">
+              {t(`agent.${problem.key}`)}
             </Alert>
           ) : (
             <Alert tone="error" className="text-start">

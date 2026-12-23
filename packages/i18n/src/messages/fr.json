@@ -5833,7 +5833,9 @@
         "offline": "Pas de réseau : la demande n'est pas partie. Réessayez quand il revient.",
         "unavailable": "La demande n'a pas abouti. Réessayez.",
         "sessionEnded": "Votre session est terminée. Reconnectez-vous, puis réessayez.",
-        "notArrived": "Ce colis ne peut plus être remis sur cette mission. Revenez à la mission, puis réessayez."
+        "notArrived": "Ce colis ne peut plus être remis sur cette mission. Revenez à la mission, puis réessayez.",
+        "timeOutOfWindow": "La remise n'a pas été enregistrée à temps : le colis n'est pas remis. Refaites la signature et la photo, puis envoyez à nouveau.",
+        "clockUntrusted": "L'heure du téléphone n'est pas fiable. Vérifiez la date et l'heure, refaites la signature et la photo, puis envoyez à nouveau."
       }
     },
     "deliveryFail": {

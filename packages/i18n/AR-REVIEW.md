@@ -3677,12 +3677,14 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.deliveryProof.agent.ask` | طلب التأكيد | Demander la validation | [ ] |
 | `driverApp.deliveryProof.agent.askedAt` | أُرسل الطلب على الساعة <time></time>. يمكنك أخذ التوقيع والصورة من الآن. | Demandée à <time></time>. Vous pouvez déjà prendre la signature et la photo. | [ ] |
 | `driverApp.deliveryProof.agent.asking` | جارٍ إرسال الطلب… | Envoi de la demande… | [ ] |
+| `driverApp.deliveryProof.agent.clockUntrusted` | لا يمكن الوثوق بساعة الهاتف. تحقق من التاريخ والوقت، وخذ التوقيع والصورة من جديد ثم أرسل مرة أخرى. | L'heure du téléphone n'est pas fiable. Vérifiez la date et l'heure, refaites la signature et la photo, puis envoyez à nouveau. | [ ] |
 | `driverApp.deliveryProof.agent.locked` | رموز خاطئة كثيرة: يجب أن يؤكد وكيل هذا الطرد عبر الهاتف. | Trop de codes incorrects : un agent doit valider ce colis par téléphone. | [ ] |
 | `driverApp.deliveryProof.agent.notArrived` | لم يعد ممكنًا تسليم هذا الطرد في هذه المهمة. ارجع إلى المهمة ثم حاول مرة أخرى. | Ce colis ne peut plus être remis sur cette mission. Revenez à la mission, puis réessayez. | [ ] |
 | `driverApp.deliveryProof.agent.offline` | لا توجد شبكة: لم يُرسل الطلب. حاول مرة أخرى عند عودتها. | Pas de réseau : la demande n'est pas partie. Réessayez quand il revient. | [ ] |
 | `driverApp.deliveryProof.agent.refused` | ينقص هذا الطرد تأكيد وكيل. اطلبه من جديد. | La validation d'un agent manque pour ce colis. Demandez-la à nouveau. | [ ] |
 | `driverApp.deliveryProof.agent.retry` | إعادة المحاولة | Réessayer | [ ] |
 | `driverApp.deliveryProof.agent.sessionEnded` | انتهت جلستك. سجّل الدخول من جديد ثم حاول مرة أخرى. | Votre session est terminée. Reconnectez-vous, puis réessayez. | [ ] |
+| `driverApp.deliveryProof.agent.timeOutOfWindow` | لم يُسجَّل التسليم في الوقت المطلوب: لم يتم تسليم الطرد. خذ التوقيع والصورة من جديد ثم أرسل مرة أخرى. | La remise n'a pas été enregistrée à temps : le colis n'est pas remis. Refaites la signature et la photo, puis envoyez à nouveau. | [ ] |
 | `driverApp.deliveryProof.agent.unavailable` | لم يصل الطلب إلى نتيجة. حاول مرة أخرى. | La demande n'a pas abouti. Réessayez. | [ ] |
 | `driverApp.deliveryProof.agent.validated` | أكّد وكيل التسليم | Un agent a validé la remise | [ ] |
 | `driverApp.deliveryProof.agent.waiting` | في انتظار تأكيد الوكيل | Validation de l'agent en attente | [ ] |

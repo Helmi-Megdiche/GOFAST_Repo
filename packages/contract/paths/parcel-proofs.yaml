@@ -19,8 +19,8 @@ post:
     with such a validation takes `signatureAndPhoto`; every other proof is still refused. Codes are never reopened by a validation. A
     verified `signatureAndPhoto` of a parcel with such a validation uses it, at every level, in the same transaction, and stores one more proof of kind `agentPhone` (no
     image) with the agent as `validated_by` and the time of the validation as `captured_at`, next to the `signature` and `photo` proofs.
-    A rejected proof (a time check, for example) and a lone `photo` leave the validation usable. A hand-over that uses a validation is never dated
-    before it: the history events and the end of the mission take the later of `occurred_at` and `validated_at`; the images keep the time they were taken. The images are photos of `POST /v1/missions/{id}/photos` of the
+    A rejected proof (a time check, for example) and a lone `photo` leave the validation usable. With an agent's validation,
+    `occurred_at` is the time of the hand-over, after the validation. The images are photos of `POST /v1/missions/{id}/photos` of the
     parcel's delivery mission, unused: each is marked used. A photo proof is stored as one proof per image (`photo` or `signature`,
     `code_verified` false, with `position` and `occurred_at`); when it is verified the parcel is `handed_over` exactly as with a right code. It follows the
     offline time and state rules below (the phone may queue it, R407): no code is compared and nothing counts for R401, but the R401

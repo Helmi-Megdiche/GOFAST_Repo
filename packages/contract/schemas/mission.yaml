@@ -405,7 +405,7 @@ ParcelProofRequest:
   properties:
     event_id: { $ref: "common.yaml#/ResourceId" }
     occurred_at:
-      description: The time of the capture (`proofs.captured_at`), made by the phone when the code was entered, or when the photo or the signature was taken.
+      description: The time of the capture (`proofs.captured_at`), made by the phone when the code was entered, or when the photo or the signature was taken; with an agent's validation it is the time of the hand-over, after the validation.
       $ref: "common.yaml#/UtcTimestamp"
     client_sent_at: { $ref: "common.yaml#/UtcTimestamp" }
     position: { $ref: "#/MissionPosition" }

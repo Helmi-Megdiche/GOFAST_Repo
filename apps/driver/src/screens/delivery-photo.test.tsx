@@ -317,6 +317,82 @@ describe("delivery photo screen (R401, R403, T15)", () => {
     },
   );
 
+  it("T15 R402 on the agent path occurredAt is the time of the send, after the validation, and a retry keeps it with the event id", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime("2026-12-09T10:00:00.000Z");
+      await render(<PhotoStep mission={mission(cod, asked)} parcelId={PARCEL} />);
+      await sign();
+      // the photo is taken while the agent has not validated yet
+      await takePhotoAndSend();
+      expect(port.submitProof).not.toHaveBeenCalled();
+      vi.setSystemTime("2026-12-09T10:03:00.000Z");
+      const validatedAt = "2026-12-09T10:03:00.000Z";
+      await render(
+        <PhotoStep
+          mission={mission(cod, { requestedAt: asked.requestedAt, validatedAt })}
+          parcelId={PARCEL}
+        />,
+      );
+      port.submitProof.mockResolvedValue(refused("unavailable"));
+      vi.setSystemTime("2026-12-09T10:04:00.000Z");
+      await act(async () => host.querySelector("form")!.requestSubmit());
+      vi.setSystemTime("2026-12-09T10:05:00.000Z");
+      await act(async () => host.querySelector("form")!.requestSubmit());
+      const [first, retry] = port.submitProof.mock.calls.map((c) => c[2]);
+      expect(first.occurredAt).toBe("2026-12-09T10:04:00.000Z");
+      expect([retry.eventId, retry.occurredAt]).toEqual([first.eventId, first.occurredAt]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("T15 R402 off the agent path occurredAt stays the time of the photo", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime("2026-12-09T10:00:00.000Z");
+      await render(<PhotoStep mission={mission()} parcelId={PARCEL} />);
+      port.submitProof.mockResolvedValue(refused("unavailable"));
+      const file = host.querySelector<HTMLInputElement>('input[type="file"]')!;
+      await act(async () => {
+        Object.defineProperty(file, "files", {
+          value: [new File(["x"], "p.jpg", { type: "image/jpeg" })],
+          configurable: true,
+        });
+        file.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+      vi.setSystemTime("2026-12-09T10:04:00.000Z");
+      await act(async () => host.querySelector("form")!.requestSubmit());
+      expect(port.submitProof.mock.calls[0]![2].occurredAt).toBe("2026-12-09T10:00:00.000Z");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it.each(["timeOutOfWindow", "clockUntrusted"] as const)(
+    "T15 R402 a validated send answered rejected %s says to sign and take the photo again, and sends again without a new ask",
+    async (reason) => {
+      await render(<PhotoStep mission={mission(cod, granted)} parcelId={PARCEL} />);
+      port.submitProof.mockResolvedValueOnce({
+        ok: true,
+        status: "rejected",
+        reason,
+        missionStatus: "arrived",
+        serverNow: NOW,
+      });
+      await sign();
+      await takePhotoAndSend();
+      expect(host.querySelector('[role="alert"]')!.textContent).toBe(t.deliveryProof.agent[reason]);
+      expect(button(t.deliveryProof.agent.ask)).toBeUndefined();
+      expect(sendButton().disabled).toBe(false);
+      port.submitProof.mockResolvedValue(refused("unavailable"));
+      await sign();
+      await takePhotoAndSend();
+      expect(port.submitProof).toHaveBeenCalledTimes(2);
+      expect(port.requestAgentValidation).not.toHaveBeenCalled();
+    },
+  );
+
   it("T15 a rejected photo proof shows its reason and uploads fresh photos on the next send", async () => {
     await render(<PhotoStep mission={mission()} parcelId={PARCEL} />);
     port.submitProof.mockResolvedValue({
