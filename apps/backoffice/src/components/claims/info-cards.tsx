@@ -1,11 +1,18 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { CLAIM_REPORT_DELAY_HOURS, formatPhone, type BackofficeRole } from "@fastgo/domain";
+import {
+  CLAIM_REPORT_DELAY_HOURS,
+  formatPhone,
+  hasReportDelay,
+  tunisTimeToUtc,
+  type BackofficeRole,
+} from "@fastgo/domain";
 import { Icon, KeyValue, Ltr } from "@fastgo/ui";
-import { Money, Name } from "@/components/format";
+import { DateOnly, DateTime, Money, Name } from "@/components/format";
 import { Link } from "@/i18n/navigation";
-import { canActOnClaims, canReadOrderFile, reportedWithin48h, type Ticket } from "@/lib/claims";
+import { dateOnlyToInstant } from "@/lib/dates";
+import { canActOnClaims, canReadOrderFile, reportLine, type Ticket } from "@/lib/claims";
 import { LINK } from "../merchants/shared";
 import { FileTile } from "./file-tile";
 import { ProofButton } from "./proof-dialog";
@@ -89,6 +96,15 @@ export function ContactCard({
   );
 }
 
+/** R801: the stated finding, a Tunis day with its hour when it was given. */
+function FoundAt({ date, time }: { date: string; time: string | null }) {
+  return time ? (
+    <DateTime value={tunisTimeToUtc(Date.parse(dateOnlyToInstant(date)), 0, time)} />
+  ) : (
+    <DateOnly value={date} />
+  );
+}
+
 export function OrderCard({
   ticket,
   order,
@@ -99,7 +115,7 @@ export function OrderCard({
   role: BackofficeRole;
 }) {
   const t = useTranslations("backoffice.claims.order");
-  const inTime = reportedWithin48h(ticket.created_at, order.delivered_at);
+  const report = reportLine(ticket);
   const hours = String(CLAIM_REPORT_DELAY_HOURS);
   const code = <Ltr mono>{order.code}</Ltr>;
   return (
@@ -129,13 +145,35 @@ export function OrderCard({
                 <Money millimes={order.declared_value_millimes} />
               ),
           },
-          {
-            term: t("reported"),
-            value: inTime === null ? t("notDelivered") : t(inTime ? "within" : "after", { hours }),
-          },
+          // Beside the finding, which is the customer's word: staff see how long after the delivery it is.
+          ...(order.delivered_at
+            ? [{ term: t("deliveredOn"), value: <DateTime value={order.delivered_at} /> }]
+            : []),
+          ...(ticket.found_on || hasReportDelay(ticket.category)
+            ? [
+                {
+                  term: t("foundOn"),
+                  value: ticket.found_on ? (
+                    <FoundAt date={ticket.found_on} time={ticket.found_time} />
+                  ) : (
+                    t("foundNotGiven")
+                  ),
+                },
+              ]
+            : []),
+          ...(report
+            ? [
+                {
+                  term: t("reported"),
+                  value: report === "noDate" ? t("noDate") : t(report, { hours }),
+                },
+              ]
+            : []),
+          ...(ticket.late_reason
+            ? [{ term: t("lateReason"), value: <span dir="auto">{ticket.late_reason}</span> }]
+            : []),
         ]}
       />
-      {inTime === false ? <p className="text-xs text-muted">{t("afterHint", { hours })}</p> : null}
       {canActOnClaims(role) ? <ProofButton ticketRef={ticket.ref} /> : null}
     </SideCard>
   );

@@ -5,6 +5,9 @@ import { useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import {
   CLAIM_MESSAGE_MAX_CHARS,
+  CLAIM_REPORT_DELAY_HOURS,
+  findingProblem,
+  hasReportDelay,
   isValidTrackingCode,
   normalizeTrackingCode,
 } from "@fastgo/domain";
@@ -15,8 +18,10 @@ import { AuthRequiredError } from "@/lib/api/errors";
 import { leaveForSignInOnce } from "@/lib/api/unauthorized";
 import { ORDER_SPACES, type OrderSpace } from "@/lib/account/order-space";
 import { claimsPort } from "@/lib/data";
-import type { ClaimContext } from "@/lib/data/claims";
+import { FINDING_ERRORS, type ClaimContext, type ClaimError } from "@/lib/data/claims";
 import { useSession } from "@/lib/data/use-session";
+import { todayTunis } from "@/lib/data/orders-page";
+import { now } from "@/lib/order/clock";
 import { AttachmentsField, isBadRow, isPendingRow } from "./attachments-field";
 import { ClaimRules, useLostSend, useRequestKey } from "./claim-parts";
 import { useAttachments } from "./use-attachments";
@@ -158,7 +163,11 @@ function PickOrder({ context }: { context: Ready }) {
   );
 }
 
-type Errors = Partial<Record<"order" | "category" | "message", string>>;
+type Errors = Partial<Record<"order" | "category" | "foundOn" | "message", string>>;
+
+type FindingError = Extract<ClaimError, `found${string}`> | "reportedLate";
+const isFindingError = (error: ClaimError): error is FindingError =>
+  error === "reportedLate" || error.startsWith("found");
 
 function ClaimForm({ context, space }: { context: Ready; space: OrderSpace }) {
   const { base, claims, merchant } = ORDER_SPACES[space];
@@ -178,8 +187,14 @@ function ClaimForm({ context, space }: { context: Ready; space: OrderSpace }) {
   const typed = merchant && !context.selected;
   const [orderCode, setOrderCode] = useState(context.selected?.code ?? "");
   const [category, setCategory] = useState<ClaimCategory | "">(fromInvoice ? "billing" : "");
+  const [foundOn, setFoundOn] = useState("");
+  const [foundTime, setFoundTime] = useState("");
+  /** R801: the server refused the claim as too late. */
+  const [late, setLate] = useState(false);
   const [message, setMessage] = useState("");
   const [errors, setErrors] = useState<Errors>({});
+  const dated = hasReportDelay(category);
+  const hours = CLAIM_REPORT_DELAY_HOURS;
   /** A send was refused because of a file. */
   const [filesBlocked, setFilesBlocked] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -212,12 +227,22 @@ function ClaimForm({ context, space }: { context: Ready; space: OrderSpace }) {
       else if (!isValidTrackingCode(orderCode)) next.order = e("numberInvalid");
     } else if (!orderCode) next.order = e("orderRequired");
     if (!category) next.category = e("categoryRequired");
+    const finding = dated ? { foundOn, foundTime: foundTime || null } : undefined;
+    if (finding) {
+      if (!foundOn) next.foundOn = e("foundOnRequired");
+      else {
+        // The pickup is not known here: only the server can say the date is before it.
+        const found = findingProblem(finding, { atMs: now(), earliestMs: 0 });
+        if (found) next.foundOn = e(FINDING_ERRORS[found]);
+      }
+    }
     if (!message.trim()) next.message = e("messageRequired");
     else if (port.messageProblem(message)) {
       next.message = e("messageTooLong", { max: CLAIM_MESSAGE_MAX_CHARS });
     }
     const badFile = attachments.rows.some(isBadRow);
     setErrors(next);
+    setLate(false);
     setFilesBlocked(badFile);
     setProblem(null);
     setMaybeSent(false);
@@ -245,6 +270,8 @@ function ClaimForm({ context, space }: { context: Ready; space: OrderSpace }) {
         code,
         category,
         context.invoiceNumber,
+        finding?.foundOn ?? null,
+        finding?.foundTime ?? null,
         message,
         files.map((f) => f.id),
       ]);
@@ -254,6 +281,7 @@ function ClaimForm({ context, space }: { context: Ready; space: OrderSpace }) {
         {
           orderCode: code,
           category: category as ClaimCategory,
+          ...(finding ? { finding } : {}),
           invoiceNumber: context.invoiceNumber,
           message,
           attachments: files,
@@ -270,6 +298,10 @@ function ClaimForm({ context, space }: { context: Ready; space: OrderSpace }) {
       } else if (result.error === "attachmentsExpired") {
         attachments.expire();
         setFilesBlocked(true);
+        setFocusNonce((n) => n + 1);
+      } else if (isFindingError(result.error)) {
+        setErrors({ foundOn: e(result.error, { hours }) });
+        setLate(result.error === "reportedLate");
         setFocusNonce((n) => n + 1);
       } else if (result.error === "messageTooLong") {
         // The server counts the text as sent: the field says so, as the form would have.
@@ -292,6 +324,12 @@ function ClaimForm({ context, space }: { context: Ready; space: OrderSpace }) {
     release();
   };
 
+  /** Another order, date or subject is another question: the refusal of the last one no longer holds. */
+  const clearFinding = () => {
+    setLate(false);
+    setErrors(({ foundOn: _old, ...rest }) => rest);
+  };
+
   return (
     <Card>
       <form ref={formRef} onSubmit={onSubmit} noValidate className="flex flex-col gap-5">
@@ -306,7 +344,10 @@ function ClaimForm({ context, space }: { context: Ready; space: OrderSpace }) {
               <Input
                 value={orderCode}
                 readOnly={busy}
-                onChange={(event) => setOrderCode(event.target.value)}
+                onChange={(event) => {
+                  setOrderCode(event.target.value);
+                  clearFinding();
+                }}
                 dir="ltr"
                 autoComplete="off"
                 autoCapitalize="characters"
@@ -327,7 +368,9 @@ function ClaimForm({ context, space }: { context: Ready; space: OrderSpace }) {
               value={orderCode}
               aria-disabled={busy || undefined}
               onChange={(event) => {
-                if (!busy) setOrderCode(event.target.value);
+                if (busy) return;
+                setOrderCode(event.target.value);
+                clearFinding();
               }}
             >
               <option value="">{t("orderPlaceholder")}</option>
@@ -344,7 +387,9 @@ function ClaimForm({ context, space }: { context: Ready; space: OrderSpace }) {
             value={category}
             aria-disabled={busy || undefined}
             onChange={(event) => {
-              if (!busy) setCategory(event.target.value as ClaimCategory | "");
+              if (busy) return;
+              setCategory(event.target.value as ClaimCategory | "");
+              clearFinding();
             }}
           >
             <option value="">{t("categoryPlaceholder")}</option>
@@ -355,6 +400,45 @@ function ClaimForm({ context, space }: { context: Ready; space: OrderSpace }) {
             ))}
           </Select>
         </Field>
+        {dated ? (
+          <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2">
+            <Field label={t("foundOn")} hint={t("foundOnHint")} error={errors.foundOn} required>
+              <Input
+                type="date"
+                dir="ltr"
+                value={foundOn}
+                max={todayTunis(now())}
+                readOnly={busy}
+                onChange={(event) => {
+                  setFoundOn(event.target.value);
+                  clearFinding();
+                }}
+              />
+            </Field>
+            <Field label={t("foundTime")}>
+              <Input
+                type="time"
+                dir="ltr"
+                value={foundTime}
+                readOnly={busy}
+                onChange={(event) => {
+                  setFoundTime(event.target.value);
+                  clearFinding();
+                }}
+              />
+            </Field>
+          </div>
+        ) : null}
+        {dated && late ? (
+          <Alert tone="error">
+            <span className="flex flex-col items-start gap-2">
+              {t("reportedLate", { hours })}
+              <Button as={Link} href="/contact" size="sm" variant="secondary" className="h-11">
+                {t("contact")}
+              </Button>
+            </span>
+          </Alert>
+        ) : null}
         <Field label={t("message")} error={errors.message} required>
           <Textarea
             value={message}

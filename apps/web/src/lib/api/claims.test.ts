@@ -48,6 +48,8 @@ const detail = (over: Partial<Detail> = {}): Detail => ({
   ...summary(),
   messages: [message(), message({ id: "0b6f7f0e-1111-4222-8333-000000000002", author: "staff" })],
   reopenable_until: null,
+  found_on: "2026-12-01",
+  found_time: null,
   ...over,
 });
 
@@ -323,6 +325,7 @@ describe("api claims adapter, create (POST /v1/tickets)", () => {
   const input = {
     orderCode: CODE,
     category: "damage" as const,
+    finding: { foundOn: "2026-12-01", foundTime: null },
     invoiceNumber: null,
     message: "  Le colis est abîmé.  ",
     attachments: [],
@@ -339,8 +342,45 @@ describe("api claims adapter, create (POST /v1/tickets)", () => {
     expect(JSON.parse(calls[0]!.body)).toEqual({
       order_code: CODE,
       category: "damage",
+      found_on: "2026-12-01",
       message: "  Le colis est abîmé.  ",
     });
+  });
+
+  it("T48 R801: the hour of the finding is sent when it is known; nothing is sent without a finding", async () => {
+    const timed = setup(() => json(201, { ref: "T-2050" }));
+    await timed.claims.create(
+      SESSION,
+      { ...input, finding: { foundOn: "2026-12-01", foundTime: "14:20" } },
+      "k",
+    );
+    expect(JSON.parse(timed.calls[0]!.body)).toMatchObject({
+      found_on: "2026-12-01",
+      found_time: "14:20",
+    });
+    const other = setup(() => json(201, { ref: "T-2051" }));
+    const delay = { ...input, category: "delay" as never, finding: undefined };
+    await other.claims.create(SESSION, delay, "k");
+    expect(other.calls[0]!.body).not.toContain("found_");
+  });
+
+  it.each([
+    [400, "VALIDATION_FAILED", "found_on", "required", "foundOnRequired"],
+    [400, "VALIDATION_FAILED", "found_on", "invalid", "foundOnInvalid"],
+    [400, "VALIDATION_FAILED", "found_time", "invalid", "foundOnInvalid"],
+    [422, "RULE_REFUSED", "found_on", "inFuture", "foundInFuture"],
+    [422, "RULE_REFUSED", "found_on", "beforePickup", "foundBeforePickup"],
+    [422, "RULE_REFUSED", "found_on", "reportedLate", "reportedLate"],
+  ] as const)("T48 R801: %i %s on %s (%s) is %s", async (status, code, name, reason, error) => {
+    const { claims } = setup(() => json(status, err(code, [{ name, reason }])));
+    expect(await claims.create(SESSION, input, "k")).toEqual({ status: "refused", error });
+  });
+
+  it("T48 R801: a finding refusal on a field the form never sends for this subject is thrown, not worded", async () => {
+    const { claims } = setup(() =>
+      json(400, err("VALIDATION_FAILED", [{ name: "found_on", reason: "notAllowed" }])),
+    );
+    await expect(claims.create(SESSION, input, "k")).rejects.toBeInstanceOf(ServerError);
   });
 
   it("EX10: 422 orderNotFound: a foreign and an unknown order alike", async () => {
@@ -673,6 +713,7 @@ describe("ESP-06 EX10: api claims adapter, files", () => {
     const input = {
       orderCode: CODE,
       category: "damage" as const,
+      finding: { foundOn: "2026-12-01", foundTime: null },
       invoiceNumber: null,
       message: "Voir les photos.",
       attachments: [meta],
@@ -681,6 +722,7 @@ describe("ESP-06 EX10: api claims adapter, files", () => {
     expect(JSON.parse(created.calls[0]!.body)).toEqual({
       order_code: CODE,
       category: "damage",
+      found_on: "2026-12-01",
       message: "Voir les photos.",
       attachment_ids: [FILE_ID],
     });

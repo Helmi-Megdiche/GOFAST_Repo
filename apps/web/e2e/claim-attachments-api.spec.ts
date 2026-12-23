@@ -109,6 +109,8 @@ const detail = (messages: S["TicketMessage"][] = [message(1, "client", "Colis ab
     updated_at: "2026-12-02T09:00:00.000Z",
     messages,
     reopenable_until: null,
+    found_on: "2026-12-01",
+    found_time: null,
   }) satisfies S["TicketDetail"];
 
 const ORDER: S["Order"] = {
@@ -265,6 +267,7 @@ async function openNew(page: Page, locale: string, t: Catalog, space = "compte")
   await expect(page.getByLabel(t.claims.new.message)).toBeVisible();
   await page.waitForLoadState("networkidle");
   await page.getByLabel(t.claims.new.category).selectOption("damage");
+  await page.getByLabel(t.claims.new.foundOn).fill("2026-12-01");
   await page.getByLabel(t.claims.new.message).fill("Voir les photos.");
 }
 
@@ -331,6 +334,7 @@ for (const [locale, t] of LOCALES) {
         expect(api.calls(CREATE)[0]?.body).toEqual({
           order_code: CODE,
           category: "damage",
+          found_on: "2026-12-01",
           message: "Voir les photos.",
           attachment_ids: [uuid(901), uuid(902)],
         });

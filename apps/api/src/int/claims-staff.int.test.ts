@@ -33,6 +33,8 @@ let app: NestFastifyApplication;
 // RV-08: the claim services read this clock.
 const clock = { now: Date.now() + HOUR };
 const at = (ms = clock.now) => new Date(ms).toISOString();
+/** R801: the Tunis day (UTC+1, no summer time) of this file's clock, for a damage or a loss found just now. */
+const today = () => at(clock.now + HOUR).slice(0, 10);
 
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const q = (text: string, values: unknown[] = []) => testDb.superClient.query(text, values);
@@ -164,7 +166,7 @@ const open = async (who: Who, code: string, message = "Le colis est arrivé abî
     "POST",
     "/v1/tickets",
     who,
-    { order_code: code, category: "damage", message },
+    { order_code: code, category: "damage", found_on: today(), message },
     randomUUID(),
   );
   expect(r.statusCode, JSON.stringify(r.json())).toBe(201);
@@ -522,7 +524,7 @@ describe("BO-12 R804: the writes and their refusals", () => {
     const sc = await account("customer_service");
     const { code } = await order(await account("individual"));
     const key = randomUUID();
-    const body = { order_code: code, category: "loss", message: "Colis perdu" };
+    const body = { order_code: code, category: "loss", found_on: today(), message: "Colis perdu" };
     const first = await call("POST", "/v1/tickets", sc, body, key);
     const again = await call("POST", "/v1/tickets", sc, body, key);
     expect([first.statusCode, again.statusCode]).toEqual([201, 201]);

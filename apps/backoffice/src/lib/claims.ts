@@ -1,10 +1,5 @@
 import type { components, paths } from "@fastgo/contract";
-import {
-  CLAIM_CATEGORIES,
-  CLAIM_REPORT_DELAY_HOURS,
-  rightOf,
-  type BackofficeRole,
-} from "@fastgo/domain";
+import { CLAIM_CATEGORIES, hasReportDelay, rightOf, type BackofficeRole } from "@fastgo/domain";
 import type { Locale } from "@fastgo/i18n";
 import {
   failureOf,
@@ -53,11 +48,17 @@ export const canReadOrderFile = (role: BackofficeRole): boolean => rightOf(role,
 
 const HOUR = 3_600_000;
 
-/** R801: null while nothing is delivered. A claim opened before the delivery is not late. */
-export const reportedWithin48h = (createdAt: string, deliveredAt: string | null): boolean | null =>
-  deliveredAt === null
-    ? null
-    : Date.parse(createdAt) - Date.parse(deliveredAt) <= CLAIM_REPORT_DELAY_HOURS * HOUR;
+/**
+ * R801, for a damage or a loss: whether it was opened by the server's `report_due_at`. "noDate": nothing to count from. Null: another
+ * subject, no line.
+ */
+export const reportLine = (
+  ticket: Pick<Ticket, "category" | "created_at" | "report_due_at">,
+): "within" | "after" | "noDate" | null => {
+  if (!hasReportDelay(ticket.category)) return null;
+  if (ticket.report_due_at === null) return "noDate";
+  return Date.parse(ticket.created_at) > Date.parse(ticket.report_due_at) ? "after" : "within";
+};
 
 export type Due =
   | { kind: "late" }
@@ -145,10 +146,20 @@ const RULES = [
   "attachmentNotFound",
 ] as const;
 
+/** R801: the refusals of the finding, on `found_on` (or `found_time`). */
+const FINDING = {
+  required: "foundOnRequired",
+  invalid: "foundOnInvalid",
+  inFuture: "foundInFuture",
+  beforePickup: "foundBeforePickup",
+  reportedLate: "reportedLate",
+} as const;
+
 /** Why a step was refused: a key of `backoffice.claims.errors`. */
 export type ClaimRefusal =
   | (typeof CONFLICTS)[number]
   | (typeof RULES)[number]
+  | (typeof FINDING)[keyof typeof FINDING]
   | "forbidden"
   | "notFound"
   | "keyReused"
@@ -157,8 +168,9 @@ export type ClaimRefusal =
 export type ClaimStep<T> = StepAnswerOf<T, ClaimRefusal>;
 
 export function claimRefusalOf(status: number, body: unknown): ClaimRefusal | null {
-  const error = (body as { error?: { code?: string; fields?: { reason?: string }[] } } | undefined)
-    ?.error;
+  const error = (
+    body as { error?: { code?: string; fields?: { name?: string; reason?: string }[] } } | undefined
+  )?.error;
   const reasons = (error?.fields ?? []).map((f) => f.reason);
   if (status === 403) return "forbidden";
   if (status === 404) return "notFound";
@@ -166,6 +178,8 @@ export function claimRefusalOf(status: number, body: unknown): ClaimRefusal | nu
     if (error?.code === "KEY_REUSED") return "keyReused";
     return CONFLICTS.find((r) => reasons.includes(r)) ?? "stale";
   }
+  const found = error?.fields?.find((f) => f.name === "found_on" || f.name === "found_time");
+  if (found && found.reason! in FINDING) return FINDING[found.reason as keyof typeof FINDING];
   if (status === 400 || status === 422) return RULES.find((r) => reasons.includes(r)) ?? "invalid";
   return null;
 }

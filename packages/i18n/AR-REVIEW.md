@@ -837,6 +837,10 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.claims.errors.exceedsClaimCap` | المبلغ يتجاوز سقف الشكوى لهذه الطلبية. | Le montant dépasse le plafond de la réclamation pour cette commande. | [ ] |
 | `backoffice.claims.errors.exceedsInvoice` | المبلغ يتجاوز ما يمكن إضافته كرصيد دائن على الفاتورة. | Le montant dépasse ce qui reste à créditer sur la facture. | [ ] |
 | `backoffice.claims.errors.forbidden` | لا يحق لك تنفيذ هذا الإجراء على هذه الشكوى. | Vous n'avez plus le droit d'effectuer cette action sur cette réclamation. | [ ] |
+| `backoffice.claims.errors.foundBeforePickup` | هذا التاريخ يسبق استلام GOFAST للطرد. | Cette date est antérieure à la prise en charge du colis par GOFAST. | [ ] |
+| `backoffice.claims.errors.foundInFuture` | التاريخ أو الساعة المدخلة في المستقبل. | La date ou l'heure indiquée est dans le futur. | [ ] |
+| `backoffice.claims.errors.foundOnInvalid` | هذا التاريخ أو هذه الساعة غير صالحين. | Cette date ou cette heure n'est pas valide. | [ ] |
+| `backoffice.claims.errors.foundOnRequired` | أدخل تاريخ ملاحظة المشكلة. | Indiquez la date de la constatation. | [ ] |
 | `backoffice.claims.errors.invalid` | رُفض الطلب. تحقّق من الحقول. | La demande est refusée. Vérifiez les champs. | [ ] |
 | `backoffice.claims.errors.invoiceNotOfOrder` | هذه الفاتورة لا تخص الطلبية. | Cette facture ne porte pas sur la commande. | [ ] |
 | `backoffice.claims.errors.keyReused` | سبق إرسال هذا الطلب بمحتوى مختلف. أعد تحميل الصفحة. | Cette demande a déjà été envoyée avec un autre contenu. Rechargez la page. | [ ] |
@@ -844,6 +848,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.claims.errors.notFound` | العنصر غير موجود. حدّث الصفحة. | Élément introuvable. Actualisez la page. | [ ] |
 | `backoffice.claims.errors.orderNotFound` | الطلبية غير موجودة. | Commande introuvable. | [ ] |
 | `backoffice.claims.errors.reasonRequired` | أدخل السبب. | Saisissez le motif. | [ ] |
+| `backoffice.claims.errors.reportedLate` | انتهت مهلة {hours} ساعة. لفتح هذه التذكرة رغم ذلك، أدخل السبب. | Le délai de {hours} h est dépassé. Pour ouvrir quand même ce ticket, saisissez le motif. | [ ] |
 | `backoffice.claims.errors.required` | أحد الحقول المطلوبة ناقص. | Un champ obligatoire manque. | [ ] |
 | `backoffice.claims.errors.resolved` | تم حلّ هذه الشكوى للتو. أعد فتحها للرد على العميل. | Cette réclamation vient d'être résolue. Rouvrez-la pour répondre au client. | [ ] |
 | `backoffice.claims.errors.stale` | تغيّرت الحالة في الأثناء. حدّث الصفحة. | L'état a changé entre-temps. Actualisez la page. | [ ] |
@@ -889,7 +894,12 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.claims.new.cancel` | إلغاء | Annuler | [ ] |
 | `backoffice.claims.new.category` | الموضوع | Sujet | [ ] |
 | `backoffice.claims.new.choose` | اختر موضوعًا | Choisissez un sujet | [ ] |
+| `backoffice.claims.new.foundOnHint` | اليوم الذي رأى فيه العميل الضرر أو لاحظ فيه أن الطرد مفقود. | Le jour où le client a vu le dommage ou constaté que le colis manquait. | [ ] |
+| `backoffice.claims.new.foundTime` | الساعة (إن عُرفت) | Heure (si connue) | [ ] |
 | `backoffice.claims.new.hint` | يرى العميل هذه الرسالة. | Le client voit ce message. | [ ] |
+| `backoffice.claims.new.lateReason` | سبب قبولها بعد انتهاء المهلة | Motif de la prise en charge hors délai | [ ] |
+| `backoffice.claims.new.lateReasonHint` | لا يراه إلا فريق العمل. | Visible par l'équipe seulement. | [ ] |
+| `backoffice.claims.new.lateReasonRequired` | أدخل السبب. | Saisissez le motif. | [ ] |
 | `backoffice.claims.new.message` | الرسالة | Message | [ ] |
 | `backoffice.claims.new.order` | رقم الطلبية | Numéro de commande | [ ] |
 | `backoffice.claims.new.orderRequired` | أدخل رقم الطلبية. | Saisissez le numéro de commande. | [ ] |
@@ -900,14 +910,17 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.claims.openLink` | فتح | Ouvrir | [ ] |
 | `backoffice.claims.openOf` | فتح {ref} | Ouvrir {ref} | [ ] |
 | `backoffice.claims.opened` | <ref></ref>، فُتحت في <date></date> | <ref></ref>, ouvert le <date></date> | [ ] |
-| `backoffice.claims.order.after` | بعد أكثر من {hours} ساعة من التسليم | Plus de {hours} h après la livraison | [ ] |
-| `backoffice.claims.order.afterHint` | يمكن أيضًا احتساب مهلة {hours} ساعة من وقت معاينة المشكلة (R801). | Le délai de {hours} h peut aussi courir à partir de la constatation (R801). | [ ] |
+| `backoffice.claims.order.after` | بعد انتهاء مهلة {hours} ساعة | Après le délai de {hours} h | [ ] |
 | `backoffice.claims.order.code` | الرقم | Numéro | [ ] |
 | `backoffice.claims.order.declared` | القيمة المصرّح بها | Valeur déclarée | [ ] |
+| `backoffice.claims.order.deliveredOn` | سُلّمت في | Livrée le | [ ] |
 | `backoffice.claims.order.driver` | عامل التوصيل | Livreur | [ ] |
+| `backoffice.claims.order.foundNotGiven` | غير مذكور | Non indiquée | [ ] |
+| `backoffice.claims.order.foundOn` | لوحظت المشكلة في | Constaté le | [ ] |
+| `backoffice.claims.order.lateReason` | سبب القبول بعد المهلة | Motif hors délai | [ ] |
+| `backoffice.claims.order.noDate` | لا يوجد تاريخ لاحتساب المهلة | Aucune date pour compter le délai | [ ] |
 | `backoffice.claims.order.noDriver` | لا يوجد | Aucun | [ ] |
 | `backoffice.claims.order.notDeclared` | غير مصرّح بها | Non déclarée | [ ] |
-| `backoffice.claims.order.notDelivered` | الطرد لم يُسلَّم | Colis non livré | [ ] |
 | `backoffice.claims.order.reported` | الإبلاغ | Signalé | [ ] |
 | `backoffice.claims.order.title` | الطلبية | Commande | [ ] |
 | `backoffice.claims.order.within` | خلال {hours} ساعة، مقبول | Sous {hours} h, recevable | [ ] |
@@ -3566,6 +3579,7 @@ native-speaker review before release (CLAUDE.md).
 | `claims.detail.error.retry` | إعادة المحاولة | Réessayer | [ ] |
 | `claims.detail.error.title` | تعذّر تحميل الشكوى. | La réclamation n'a pas pu être chargée. | [ ] |
 | `claims.detail.fileGone` | لم يعد هذا الملف متاحًا. | Ce fichier n'est plus disponible. | [ ] |
+| `claims.detail.foundOn` | لوحظت المشكلة في | Constaté le | [ ] |
 | `claims.detail.invoice` | الفاتورة المعترَض عليها | Facture contestée | [ ] |
 | `claims.detail.linkedOrder` | الطلب المرتبط | Commande liée | [ ] |
 | `claims.detail.loading` | جارٍ تحميل الشكوى… | Chargement de la réclamation… | [ ] |
@@ -3615,6 +3629,7 @@ native-speaker review before release (CLAUDE.md).
 | `claims.new.back` | الشكاوى | Réclamations | [ ] |
 | `claims.new.category` | الموضوع | Sujet | [ ] |
 | `claims.new.categoryPlaceholder` | اختر موضوعًا | Choisissez un sujet | [ ] |
+| `claims.new.contact` | التواصل مع GOFAST | Contacter GOFAST | [ ] |
 | `claims.new.contesting` | أنت تعترض على الفاتورة <num></num>. | Vous contestez la facture <num></num>. | [ ] |
 | `claims.new.error.retry` | إعادة المحاولة | Réessayer | [ ] |
 | `claims.new.error.title` | تعذّر تحميل الصفحة. | La page n'a pas pu être chargée. | [ ] |
@@ -3629,6 +3644,10 @@ native-speaker review before release (CLAUDE.md).
 | `claims.new.errors.fileUnavailable` | تعذّر إرسال هذا الملف. أعد المحاولة. | Ce fichier n'a pas pu être envoyé. Réessayez. | [ ] |
 | `claims.new.errors.fileWait` | عمليات إرسال كثيرة في الوقت الحالي. أعد المحاولة بعد قليل. | Trop d'envois en ce moment. Réessayez un peu plus tard. | [ ] |
 | `claims.new.errors.filesBlocked` | أزل الملفات المشار إليها أو أعد إرسالها، ثم أرسل رسالتك. | Retirez ou renvoyez les fichiers signalés, puis envoyez votre message. | [ ] |
+| `claims.new.errors.foundBeforePickup` | هذا التاريخ يسبق استلام GOFAST للطرد. | Cette date est antérieure à la prise en charge du colis par GOFAST. | [ ] |
+| `claims.new.errors.foundInFuture` | التاريخ أو الساعة المدخلة في المستقبل. | La date ou l'heure indiquée est dans le futur. | [ ] |
+| `claims.new.errors.foundOnInvalid` | هذا التاريخ أو هذه الساعة غير صالحين. | Cette date ou cette heure n'est pas valide. | [ ] |
+| `claims.new.errors.foundOnRequired` | أدخل تاريخ ملاحظة المشكلة. | Indiquez la date de la constatation. | [ ] |
 | `claims.new.errors.maybeSent` | ربما سُجّلت رسالتك السابقة بالفعل. تحقّق قبل إرسالها مرة أخرى. | Votre message précédent a peut-être déjà été enregistré. Vérifiez avant de l'envoyer de nouveau. | [ ] |
 | `claims.new.errors.messageRequired` | اكتب رسالتك. | Écrivez votre message. | [ ] |
 | `claims.new.errors.messageTooLong` | الرسالة طويلة جدًا: {max} حرفًا على الأكثر. | Votre message est trop long : {max} caractères au maximum. | [ ] |
@@ -3638,6 +3657,10 @@ native-speaker review before release (CLAUDE.md).
 | `claims.new.errors.numberRequired` | أدخل رقم التتبع. | Saisissez le numéro de suivi. | [ ] |
 | `claims.new.errors.orderRequired` | اختر الطلب المعني. | Choisissez la commande concernée. | [ ] |
 | `claims.new.errors.refused` | تم رفض الطلب. تحقق من الحقول وأعد المحاولة. | La demande a été refusée. Vérifiez les champs et réessayez. | [ ] |
+| `claims.new.errors.reportedLate` | انتهت مهلة {hours} ساعة. | Le délai de {hours} h est dépassé. | [ ] |
+| `claims.new.foundOn` | تاريخ ملاحظة المشكلة | Date de la constatation | [ ] |
+| `claims.new.foundOnHint` | اليوم الذي رأيت فيه الضرر أو لاحظت فيه أن الطرد مفقود. | Le jour où vous avez vu le dommage ou constaté que le colis manquait. | [ ] |
+| `claims.new.foundTime` | الساعة (إن كنت تعرفها) | Heure (si vous la connaissez) | [ ] |
 | `claims.new.loading` | جارٍ التحميل… | Chargement… | [ ] |
 | `claims.new.message` | رسالتك | Votre message | [ ] |
 | `claims.new.notFound.text` | هذا الطلب أو هذه الفاتورة غير موجودة في حسابك. | Cette commande ou cette facture n'existe pas dans votre compte. | [ ] |
@@ -3654,6 +3677,7 @@ native-speaker review before release (CLAUDE.md).
 | `claims.new.pick.title` | اختر الطلب المعني | Choisissez la commande concernée | [ ] |
 | `claims.new.ready` | جاهز للإرسال | Prêt à envoyer | [ ] |
 | `claims.new.removeAttachment` | إزالة {name} | Retirer {name} | [ ] |
+| `claims.new.reportedLate` | انتهت مهلة {hours} ساعة للإبلاغ عن فقدان أو ضرر. تُحتسب المهلة من التسليم أو من وقت ملاحظة المشكلة. لم تُرسل شكواك. | Le délai de {hours} h pour signaler une perte ou un dommage est dépassé. Il court à partir de la livraison ou de la constatation. Votre réclamation n'a pas été envoyée. | [ ] |
 | `claims.new.retry` | إعادة المحاولة | Réessayer | [ ] |
 | `claims.new.retryName` | إعادة المحاولة: {name} | Réessayer {name} | [ ] |
 | `claims.new.sending` | جارٍ الإرسال… | Envoi en cours… | [ ] |

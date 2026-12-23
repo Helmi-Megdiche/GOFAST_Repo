@@ -3,10 +3,15 @@ import {
   type AttachmentError,
   canReopen,
   canReply,
+  claimReportDeadlineMs,
   claimStateOf,
   fileError,
+  findingProblem,
+  hasReportDelay,
   type ClaimState,
   reopenableUntilMs,
+  type Finding,
+  type FindingProblem,
   type ServiceCode,
 } from "@fastgo/domain";
 import { now } from "../order/clock";
@@ -98,25 +103,31 @@ export type ClaimOrderInfo = {
   deliveredAt: string | null;
 };
 
-function orderInfo(orderCode: string, service: ServiceCode): ClaimOrderInfo {
+/** When a parcel of the order last reached a status; null when none did. */
+function parcelDate(orderCode: string, status: "handed_over" | "lost"): string | null {
   const parcels = parcelsOf(orderCode);
-  const declared = parcels.filter((p) => p.declaredValueMillimes !== null);
-  const handedOver = Object.values(readTable<StatusEvent>(STATUS_EVENTS))
+  const dates = Object.values(readTable<StatusEvent>(STATUS_EVENTS))
     .filter(
       (event) =>
         event.subjectType === "parcel" &&
-        event.toStatus === "handed_over" &&
+        event.toStatus === status &&
         parcels.some((p) => p.id === event.subjectId),
     )
     .map((event) => event.occurredAt)
     .sort();
+  return dates.at(-1) ?? null;
+}
+
+function orderInfo(orderCode: string, service: ServiceCode): ClaimOrderInfo {
+  const parcels = parcelsOf(orderCode);
+  const declared = parcels.filter((p) => p.declaredValueMillimes !== null);
   return {
     code: orderCode,
     service,
     declaredValueMillimes: declared.length
       ? declared.reduce((sum, p) => sum + (p.declaredValueMillimes ?? 0), 0)
       : null,
-    deliveredAt: handedOver.at(-1) ?? null,
+    deliveredAt: parcelDate(orderCode, "handed_over"),
   };
 }
 
@@ -135,6 +146,9 @@ export type ClaimDetail = {
   createdAt: string;
   updatedAt: string;
   invoiceNumber: string | null;
+  /** R801: the stated day (YYYY-MM-DD, Tunis) and hour (HH:MM) of the finding; null when none was asked or known. */
+  foundOn: string | null;
+  foundTime: string | null;
   order: ClaimOrderInfo;
   /** Only the messages the client may read (T30): the shape has no `isInternal` at all. */
   messages: ClaimMessageView[];
@@ -164,6 +178,8 @@ export async function getClaim(session: Session, ref: string): Promise<ClaimResu
       createdAt: ticket.createdAt,
       updatedAt: ticket.updatedAt,
       invoiceNumber: ticket.invoiceNumber,
+      foundOn: ticket.foundOn ?? null,
+      foundTime: ticket.foundTime ?? null,
       order: orderInfo(order.code, order.service),
       messages: messagesOf(ticket.ref)
         .filter((m) => !m.isInternal)
@@ -254,7 +270,22 @@ export type ClaimError =
   | "idempotencyConflict"
   /** Api: an upload of the request is older than 24 h or already sent (422 attachmentNotFound). */
   | "attachmentsExpired"
+  /** R801, on the finding of a damage or a loss. */
+  | "foundOnRequired"
+  | "foundOnInvalid"
+  | "foundInFuture"
+  | "foundBeforePickup"
+  /** The delay to report is over: nothing was written. */
+  | "reportedLate"
   | `attachment.${AttachmentError}`;
+
+type FindingError = Extract<ClaimError, `found${string}`>;
+
+export const FINDING_ERRORS: Record<FindingProblem, FindingError> = {
+  invalid: "foundOnInvalid",
+  inFuture: "foundInFuture",
+  beforePickup: "foundBeforePickup",
+};
 
 export type UploadResult =
   | { status: "uploaded"; attachment: AttachmentMeta }
@@ -271,6 +302,8 @@ export type OpenResult =
 export type NewClaim = {
   orderCode: string;
   category: ClaimCategory;
+  /** R801: for a damage or a loss only. */
+  finding?: Finding;
   invoiceNumber: string | null;
   message: string;
   attachments: AttachmentMeta[];
@@ -295,6 +328,30 @@ function replayOf(
 function nextRef(): string {
   const numbers = Object.keys(readTable<Ticket>(TICKETS)).map((ref) => Number(ref.slice(2)));
   return `T-${Math.max(2040, ...numbers.filter(Number.isFinite)) + 1}`;
+}
+
+/**
+ * R801 as the server applies it (packages/domain/src/claims/report-delay.ts), on the mock's own facts: the creation of the order (no
+ * pickup date is invented), the delivery and the loss of a parcel.
+ */
+function findingRefusal(
+  order: { code: string; service: ServiceCode; createdAt: string },
+  { category, finding }: NewClaim,
+): ClaimError | null {
+  if (!hasReportDelay(category)) return null;
+  if (!finding) return "foundOnRequired";
+  const atMs = now();
+  const problem = findingProblem(finding, { atMs, earliestMs: Date.parse(order.createdAt) });
+  if (problem) return FINDING_ERRORS[problem];
+  const { deliveredAt } = orderInfo(order.code, order.service);
+  const lostAt = parcelDate(order.code, "lost");
+  const deadline = claimReportDeadlineMs({
+    category,
+    finding,
+    deliveredAtMs: deliveredAt === null ? null : Date.parse(deliveredAt),
+    lossValidatedAtMs: lostAt === null ? null : Date.parse(lostAt),
+  });
+  return deadline !== null && atMs > deadline ? "reportedLate" : null;
 }
 
 /**
@@ -332,6 +389,8 @@ export async function createClaim(
     }
   }
   if (!input.message.trim()) return { status: "refused", error: "messageRequired" };
+  const late = findingRefusal(order, input);
+  if (late) return { status: "refused", error: late };
   const problem = attachmentError(input.attachments);
   if (problem) return { status: "refused", error: `attachment.${problem}` };
 
@@ -345,6 +404,9 @@ export async function createClaim(
     category: input.category,
     status: "open",
     invoiceNumber: input.invoiceNumber,
+    ...(hasReportDelay(input.category) && input.finding
+      ? { foundOn: input.finding.foundOn, foundTime: input.finding.foundTime }
+      : {}),
     createdAt: at,
     updatedAt: at,
     closedAt: null,
@@ -371,7 +433,10 @@ export type PostMessageResult =
   | { status: "archived" }
   | {
       status: "refused";
-      error: Exclude<ClaimError, "orderNotFound" | "invoiceNotFound" | "categoryInvalid">;
+      error: Exclude<
+        ClaimError,
+        "orderNotFound" | "invoiceNotFound" | "categoryInvalid" | "reportedLate" | `found${string}`
+      >;
     };
 
 /**

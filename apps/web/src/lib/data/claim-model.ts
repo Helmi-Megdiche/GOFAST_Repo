@@ -22,6 +22,9 @@ export type Ticket = {
   status: TicketStatus;
   /** The invoice contested from C05, when the claim comes from there. */
   invoiceNumber: string | null;
+  /** R801: the finding stated at the opening of a damage or a loss; absent for the other subjects. */
+  foundOn?: string;
+  foundTime?: string | null;
   createdAt: string;
   updatedAt: string;
   /** ISO UTC; set while resolved. */

@@ -209,9 +209,12 @@ async function order(who: Who, status = "delivered"): Promise<string> {
   );
   return tracking;
 }
+/** R801: found today, in Tunis (UTC+1, no summer time), by the real clock this file runs on. */
+const today = () => new Date(Date.now() + 3_600_000).toISOString().slice(0, 10);
 const body = (code: string, over: Record<string, unknown> = {}) => ({
   order_code: code,
   category: "damage",
+  found_on: today(),
   message: "Le colis est arrivé abîmé.",
   ...over,
 });

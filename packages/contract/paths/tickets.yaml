@@ -5,8 +5,12 @@ post:
     ESP-06, R801-R804. Opens a claim with its first message. Refusals, all before anything is written: 400 VALIDATION_FAILED for a message
     that is blank after trimming (`message`, `minLength`), holds a NUL (`invalid`) or is too long (`maxLength`), and for a category that is
     not in the list (`category`, `categoryInvalid`); 422 RULE_REFUSED (`order_code`, `orderNotFound`) for an unknown order and for another
-    account's order alike. R801 (report within 48 h of the delivery or the discovery) is not checked: the discovery date is the client's
-    word. Staff (BOR2, technique-api.md line 34: Agent, Opérations, Service client, Admin) open a claim for a customer on the phone, on any
+    account's order alike. R801: a `damage` or a `loss` states
+    when it was found (`found_on`, and `found_time` when known), and is taken until 48 hours after the latest of that finding, the last
+    delivery and, for a loss, its validation by GOFAST. 400 on `found_on`: `required`, `notAllowed` (another category), `invalid`; on
+    `found_time`: `invalid`, `notAllowed`. 422 RULE_REFUSED on `found_on`: `inFuture`, `beforePickup` (before GOFAST had the parcel, or
+    before the order when no pickup is recorded), `reportedLate`. Staff may take a late one with `late_reason` (PROVISIONAL); without it they
+    get the same `reportedLate`. Staff (BOR2, technique-api.md line 34: Agent, Opérations, Service client, Admin) open a claim for a customer on the phone, on any
     order; the first message is then theirs, and the customer sees it. A closed or suspended account has no session (401); 403 only when it is closed during the request. `attachment_ids`
     (GH-413) sends uploads of createTicketAttachment with the first message: an id that is unknown, someone else's, already sent or older than
     24 hours answers 422 RULE_REFUSED on `attachment_ids`, reason `attachmentNotFound` (one answer for all), with nothing written. A
