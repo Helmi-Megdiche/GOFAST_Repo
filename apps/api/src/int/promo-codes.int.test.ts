@@ -773,7 +773,8 @@ describe("CMD-10: the life of an order with a code", () => {
     const order = await orderWith(who, code.code);
     expect(order.total_millimes).toBe(0);
     const invoice = ok(await call("GET", `/v1/invoices/${await deliver(order.id)}`, { who }));
-    expect(invoice).toMatchObject({ total_millimes: 0, due_millimes: 0 });
+    // nothing to pay, so never late; the stored status stays `unpaid` (issue_invoice is not changed here)
+    expect(invoice).toMatchObject({ total_millimes: 0, due_millimes: 0, status: "unpaid" });
     expect(invoice.lines).toEqual([
       expect.objectContaining({ net_millimes: 0, discount_millimes: 9500 }),
     ]);

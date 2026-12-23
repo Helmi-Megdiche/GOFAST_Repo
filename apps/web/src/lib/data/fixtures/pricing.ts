@@ -51,7 +51,6 @@ export const EXAMPLE_SURCHARGES: AppliedSurcharge[] = [
   { code: "rain", amountMillimes: 1_000, ceilingMillimes: null },
 ];
 
-
 /** Fiscal stamp: example amount 0 until GOFAST gives the rule. */
 export const EXAMPLE_STAMP = 0;
 
