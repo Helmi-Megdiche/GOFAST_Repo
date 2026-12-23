@@ -4651,12 +4651,13 @@
         "required": "Un champ obligatoire manque.",
         "invalid": "La demande est refusée. Vérifiez les champs.",
         "stale": "L'état a changé entre-temps. Actualisez la page.",
-        "attachmentNotFound": "Un fichier joint a expiré : rien n'a été envoyé. Réessayez chaque fichier, puis envoyez."
+        "attachmentNotFound": "Un fichier joint n'est plus disponible. Vérifiez d'abord dans les échanges si votre message y est déjà. Sinon, réessayez chaque fichier, puis envoyez."
       },
       "files": {
         "attach": "Joindre",
         "hint": "Images ou PDF, {size} Mo par fichier, {count} fichiers au maximum",
         "pickedLabel": "Fichiers à envoyer",
+        "clientReceives": "Le client recevra ces fichiers.",
         "meta": "<n>{type}</n> · {unit, select, mb {<n>{size}</n> Mo} other {<n>{size}</n> Ko}}",
         "uploading": "Envoi et analyse antivirus…",
         "ready": "Prêt",

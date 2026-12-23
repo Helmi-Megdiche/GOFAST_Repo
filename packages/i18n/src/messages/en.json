@@ -4651,12 +4651,13 @@
         "required": "A required field is missing.",
         "invalid": "The request was refused. Check the fields.",
         "stale": "The state has changed in the meantime. Refresh the page.",
-        "attachmentNotFound": "An attached file has expired: nothing was sent. Retry each file, then send."
+        "attachmentNotFound": "An attached file is no longer available. First check above whether your message is already there. If not, retry each file, then send."
       },
       "files": {
         "attach": "Attach",
         "hint": "Images or PDF, {size} MB per file, {count} files at most",
         "pickedLabel": "Files to send",
+        "clientReceives": "The customer will receive these files.",
         "meta": "<n>{type}</n> · {unit, select, mb {<n>{size}</n> MB} other {<n>{size}</n> KB}}",
         "uploading": "Uploading and scanning for viruses…",
         "ready": "Ready",

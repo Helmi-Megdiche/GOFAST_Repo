@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef, useState, type RefObject } from "react";
 import { useTranslations } from "next-intl";
 import {
   ATTACHMENT_TYPES,
@@ -106,10 +106,12 @@ export type ComposerFiles = ReturnType<typeof useComposerFiles>;
 
 /** The "Joindre" button and its hint. The picker is a real file input kept off screen: the button is the control. */
 export function AttachButton({
+  boxRef,
   onPick,
   disabled,
   hintId,
 }: {
+  boxRef: RefObject<HTMLDivElement | null>;
   onPick: (files: File[]) => void;
   disabled: boolean;
   hintId: string;
@@ -117,7 +119,7 @@ export function AttachButton({
   const t = useTranslations("backoffice.claims.files");
   const input = useRef<HTMLInputElement>(null);
   return (
-    <>
+    <div ref={boxRef}>
       <input
         ref={input}
         type="file"
@@ -142,7 +144,7 @@ export function AttachButton({
         <Icon name="ul" size="sm" />
         {t("attach")}
       </Button>
-    </>
+    </div>
   );
 }
 
@@ -155,19 +157,30 @@ export function AttachHint({ id }: { id: string }) {
   );
 }
 
-/** One row per picked file. `readOnly` (the claim closed meanwhile) shows them without controls. */
+/**
+ * One row per picked file. `readOnly` (the claim closed meanwhile) shows them without controls. `onControlGone`: the control
+ * clicked goes away, the focus has to go somewhere.
+ */
 export function ComposerFileList({
   state,
+  toClient,
   readOnly,
   disabled,
+  onControlGone,
 }: {
   state: ComposerFiles;
+  /** They go with an answer, not a note: said above the list (T30). */
+  toClient: boolean;
   readOnly: boolean;
   disabled: boolean;
+  onControlGone: () => void;
 }) {
   const t = useTranslations("backoffice.claims.files");
   return (
     <>
+      {state.files.length && toClient ? (
+        <p className="text-sm text-muted">{t("clientReceives")}</p>
+      ) : null}
       {state.files.length ? (
         <ul aria-label={t("pickedLabel")} className="flex flex-col gap-2">
           {state.files.map((row) => {
@@ -210,7 +223,10 @@ export function ComposerFileList({
                     size="sm"
                     disabled={disabled}
                     aria-label={t("retryName", { name })}
-                    onClick={() => state.retry(row)}
+                    onClick={() => {
+                      state.retry(row);
+                      onControlGone();
+                    }}
                   >
                     {t("retry")}
                   </Button>
@@ -220,7 +236,10 @@ export function ComposerFileList({
                     type="button"
                     disabled={disabled}
                     aria-label={t("remove", { name })}
-                    onClick={() => state.remove(key)}
+                    onClick={() => {
+                      state.remove(key);
+                      onControlGone();
+                    }}
                     className="inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-sm text-muted hover:text-ink disabled:cursor-not-allowed"
                   >
                     <Icon name="x" size="sm" />

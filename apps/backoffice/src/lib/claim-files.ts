@@ -46,7 +46,15 @@ export function uploadRefusalOf(status: number, body: unknown): UploadRefusal | 
 
 /** Problems a second try can get past. */
 export const canRetryUpload = (problem: FileProblem): boolean =>
-  ["unavailable", "busy", "rateLimited", "scanDown", "keyReused", "expired"].includes(problem);
+  [
+    "unavailable",
+    "busy",
+    "rateLimited",
+    "scanDown",
+    "keyReused",
+    "tooManyUnsent",
+    "expired",
+  ].includes(problem);
 
 /** R202: while nothing is decided the retry keeps its key (the server replays a stored answer); otherwise it takes a new one. */
 export const keepsUploadKey = (problem: FileProblem): boolean =>

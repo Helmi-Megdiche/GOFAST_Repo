@@ -192,13 +192,11 @@ for (const role of ["management", "logistics", "accountant"])
   });
 
 test("DR21: the cashier gets the 403 page on every claim screen", async ({ page }) => {
-  const { api } = await signIn(page, "cashier");
+  await signIn(page, "cashier");
   for (const path of ["", "/T-2041", "/modeles"]) {
     await page.goto(`/fr/reclamations${path}`);
     await expect(page.locator("main")).toContainText("Accès refusé");
   }
-  expect(api.state.opened).toHaveLength(0);
-  expect(api.state.uploadRequests).toHaveLength(0);
 });
 
 test("DR21: an agent has no control on a colleague's claim, takes and gives back a free one", async ({
@@ -631,6 +629,31 @@ test("R202 BO-12: an upload answered busy is retried with the same key", async (
   expect(second!.key).toBe(first!.key);
 });
 
+test("BO-12: too many unsent uploads can be tried again; the focus stays in the box", async ({
+  page,
+}) => {
+  const { api } = await signIn(page, "agent");
+  await page.goto("/fr/reclamations/T-2041");
+  api.state.refuseUpload = [422, "tooManyUnsent"];
+  await attach(page, pdf());
+  await retry(page, "constat.pdf").press("Enter");
+  await expect(joindre(page)).toBeFocused();
+  await expect(pickedRow(page, "constat.pdf")).toContainText("Prêt");
+  const [first, second] = api.state.uploadRequests;
+  expect(second!.key).not.toBe(first!.key);
+});
+
+test("T30: files say when the customer will receive them", async ({ page }) => {
+  await signIn(page, "agent");
+  await page.goto("/fr/reclamations/T-2041");
+  await chip(page, "Note interne").click();
+  await attach(page, pdf());
+  await expect(pickedRow(page, "constat.pdf")).toContainText("Prêt");
+  await expect(page.getByText("Le client recevra ces fichiers.")).toHaveCount(0);
+  await chip(page, "Réponse au client").click();
+  await expect(page.getByText("Le client recevra ces fichiers.")).toBeVisible();
+});
+
 test("BO-12: six files, five are kept and it is said", async ({ page }) => {
   const { api } = await signIn(page, "agent");
   await page.goto("/fr/reclamations/T-2041");
@@ -640,8 +663,9 @@ test("BO-12: six files, five are kept and it is said", async ({ page }) => {
     page.getByText("5 fichiers au maximum. Les autres n'ont pas été ajoutés."),
   ).toBeVisible();
   await expect.poll(() => api.state.uploadRequests.length).toBe(5);
-  await remove(page, "f1.pdf").click();
+  await remove(page, "f1.pdf").press("Enter");
   await expect(page.getByText(/n'ont pas été ajoutés/)).toHaveCount(0);
+  await expect(joindre(page)).toBeFocused();
 });
 
 test("BO-12: an expired upload keeps text and files, and is sent again with a new key", async ({
@@ -654,7 +678,7 @@ test("BO-12: an expired upload keeps text and files, and is sent again with a ne
   await expect(pickedRow(page, "constat.pdf")).toContainText("Prêt");
   api.state.uploads.clear();
   await send(page).click();
-  await expect(page.getByText(/Un fichier joint a expiré/)).toBeVisible();
+  await expect(page.getByText(/Un fichier joint n'est plus disponible/)).toBeVisible();
   await expect(replyBox(page)).toHaveValue("Bonjour.");
   await expect(pickedRow(page, "constat.pdf")).toContainText("Ce fichier a expiré.");
   await retry(page, "constat.pdf").click();

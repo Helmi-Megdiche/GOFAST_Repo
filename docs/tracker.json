@@ -216,7 +216,7 @@
   "BO-12": {
    "state": "done",
    "name": "Claims queue, notes, templates",
-   "note": "Attachments and the contact file work on the API (RA4); their buttons on A16 are next (RB3)"
+   "note": "Staff attach files to an answer or a note and open every file of a claim, the contact request's file included (RB3)"
   },
   "BO-13": {
    "state": "done",
@@ -979,6 +979,13 @@
    "title": "Order and driver pages live, return to the same page after sign-in, Suspendus filter",
    "state": "done",
    "prs": [474]
+  },
+  {
+   "id": "RB3",
+   "group": "borest",
+   "title": "Files on the claim screen: attach, open, and the contact request's file",
+   "state": "done",
+   "prs": [481]
   },
   {
    "id": "RC1",

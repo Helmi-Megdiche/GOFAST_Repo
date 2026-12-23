@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { CLAIM_MESSAGE_MAX_CHARS, claimMessageProblem } from "@fastgo/domain";
 import { Alert, Button, Checkbox, Chip, Field, Textarea } from "@fastgo/ui";
@@ -25,6 +25,7 @@ export function Composer({ ticket, onChanged }: { ticket: Ticket; onChanged: () 
   const [stopped, setStopped] = useState(false);
   const files = useComposerFiles();
   const hintId = useId();
+  const attachBox = useRef<HTMLDivElement>(null);
   const { busy, error, run } = useClaimStep<{ id: string }>();
   const noteOnly = ticket.contact !== null || ticket.state === "resolved";
   const shown: Mode = noteOnly ? "note" : mode;
@@ -118,12 +119,19 @@ export function Composer({ ticket, onChanged }: { ticket: Ticket; onChanged: () 
           className={shown === "note" ? "border-warning bg-warning-light" : ""}
         />
       </Field>
-      <ComposerFileList state={files} readOnly={closed} disabled={busy} />
+      <ComposerFileList
+        state={files}
+        toClient={shown === "reply" && !closed}
+        readOnly={closed}
+        disabled={busy}
+        onControlGone={() => attachBox.current?.querySelector("button")?.focus()}
+      />
       {stopped && files.failed ? <Alert tone="error">{t("filesFirst")}</Alert> : null}
       {error ? <Alert tone="error">{error}</Alert> : null}
       <div className="flex flex-wrap items-center gap-3">
         {closed ? null : (
           <AttachButton
+            boxRef={attachBox}
             hintId={hintId}
             disabled={busy}
             onPick={(picked) => {

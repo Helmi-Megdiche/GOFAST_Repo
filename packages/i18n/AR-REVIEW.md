@@ -749,7 +749,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.claims.error` | تعذّر تحميل الشكاوى. | Impossible de charger les réclamations. | [ ] |
 | `backoffice.claims.errors.archived` | هذه الشكوى مؤرشفة: للقراءة فقط. | Cette réclamation est archivée : elle est en lecture seule. | [ ] |
 | `backoffice.claims.errors.assigneeInvalid` | لا يمكن إسناد شكوى إلى هذا الشخص. | Cette personne ne peut pas recevoir de réclamation. | [ ] |
-| `backoffice.claims.errors.attachmentNotFound` | انتهت صلاحية أحد الملفات المرفقة: لم يُرسل شيء. أعد محاولة كل ملف ثم أرسل. | Un fichier joint a expiré : rien n'a été envoyé. Réessayez chaque fichier, puis envoyez. | [ ] |
+| `backoffice.claims.errors.attachmentNotFound` | أحد الملفات المرفقة لم يعد متاحًا. تحقّق أولًا من الرسائل أعلاه: ربما وصلت رسالتك. وإلا فأعد محاولة كل ملف ثم أرسل. | Un fichier joint n'est plus disponible. Vérifiez d'abord dans les échanges si votre message y est déjà. Sinon, réessayez chaque fichier, puis envoyez. | [ ] |
 | `backoffice.claims.errors.busy` | لا يزال الطلب قيد المعالجة. أعد المحاولة بعد قليل. | La demande est encore en cours. Réessayez dans un instant. | [ ] |
 | `backoffice.claims.errors.contactCategory` | لا يمكن تغيير موضوع طلب الاتصال. | Le sujet d'une demande de contact ne change pas. | [ ] |
 | `backoffice.claims.errors.exceedsClaimCap` | المبلغ يتجاوز سقف الشكوى لهذه الطلبية. | Le montant dépasse le plafond de la réclamation pour cette commande. | [ ] |
@@ -769,6 +769,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.claims.errors.titleTaken` | يوجد نموذج آخر بهذا العنوان. | Un autre modèle porte déjà ce titre. | [ ] |
 | `backoffice.claims.errors.unavailable` | الخدمة لا تستجيب. أعد المحاولة: لن يُرسل شيء مرتين. | Le service ne répond pas. Réessayez : rien n'est envoyé deux fois. | [ ] |
 | `backoffice.claims.files.attach` | إرفاق | Joindre | [ ] |
+| `backoffice.claims.files.clientReceives` | سيستلم العميل هذه الملفات. | Le client recevra ces fichiers. | [ ] |
 | `backoffice.claims.files.close` | إغلاق | Fermer | [ ] |
 | `backoffice.claims.files.download` | تنزيل | Télécharger | [ ] |
 | `backoffice.claims.files.hint` | صور أو ملفات PDF، حتى {size} ميغابايت للملف الواحد، وحتى {count} ملفات | Images ou PDF, {size} Mo par fichier, {count} fichiers au maximum | [ ] |
