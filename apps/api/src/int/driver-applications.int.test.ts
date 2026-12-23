@@ -799,6 +799,50 @@ describe("two connections on one application", () => {
     }
   });
 
+  it("BO-11 DR19: a refusal that waits for an uncommitted acceptance is refused, and the acceptance stays", async () => {
+    const a = await sent();
+    const first = await appConnection({ id: (await account("admin")).id, role: "admin" });
+    const second = await appConnection({ id: (await account("logistics")).id, role: "logistics" });
+    try {
+      await first.c.query("select core.accept_driver_application($1, null, now())", [a.id]);
+      const late = second.c
+        .query("select core.refuse_driver_application($1, 'Motif test', now())", [a.id])
+        .then(
+          () => "refused",
+          (e: { code?: string; hint?: string }) => `${e.code} ${e.hint}`,
+        );
+      await waitsOnLock(second.pid);
+      await first.c.query("commit");
+      expect(await late).toBe("55000 alreadyDecided");
+      expect(await status(a.id)).toBe("accepted");
+    } finally {
+      await first.c.end();
+      await second.c.end();
+    }
+  });
+
+  it("FE-05: the same token sent twice at once makes one application, with one reference", async () => {
+    const token = await filled();
+    const hash = createHash("sha256").update(token).digest("hex");
+    const at = new Date(clock.now).toISOString();
+    const sendSql =
+      "select o_outcome, o_reference from core.submit_driver_application($1, 'Walid Candidat', $2, 'moto', $3)";
+    const number = phone();
+    const first = await appConnection();
+    const second = await appConnection();
+    try {
+      const won = (await first.c.query(sendSql, [hash, number, at])).rows[0];
+      const late = second.c.query(sendSql, [hash, number, at]);
+      await waitsOnLock(second.pid);
+      await first.c.query("commit");
+      expect((await late).rows[0]).toEqual({ o_outcome: "sent", o_reference: won.o_reference });
+      await second.c.query("commit");
+    } finally {
+      await first.c.end();
+      await second.c.end();
+    }
+  });
+
   it("FE-05: a document that waits for an uncommitted sending answers expired and stores nothing", async () => {
     const token = await filled();
     const hash = createHash("sha256").update(token).digest("hex");
