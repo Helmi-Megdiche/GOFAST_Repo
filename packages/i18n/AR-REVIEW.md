@@ -5209,6 +5209,7 @@ native-speaker review before release (CLAUDE.md).
 | `order.pickupPoints.retry` | أعد المحاولة | Réessayer | [ ] |
 | `order.price.changed` | تغيّر السعر من <previous></previous> إلى <next></next>. | Le prix a changé : <previous></previous> → <next></next>. | [ ] |
 | `order.price.detail` | تفاصيل السعر | Détail du prix | [ ] |
+| `order.price.discountWithCode` | تخفيض (<code></code>) | Remise (<code></code>) | [ ] |
 | `order.price.example` | مبالغ على سبيل المثال. | Montants d'exemple. | [ ] |
 | `order.price.expired.accept` | قبول السعر الجديد | Accepter le nouveau prix | [ ] |
 | `order.price.expired.accepted` | تم قبول السعر الجديد. | Nouveau prix accepté. | [ ] |
@@ -5242,6 +5243,15 @@ native-speaker review before release (CLAUDE.md).
 | `order.price.totalHt` | المجموع دون الأداءات | Total HT | [ ] |
 | `order.price.totalPlain` | المجموع | Total | [ ] |
 | `order.price.unitTimes` | <unit></unit> × {count} | <unit></unit> × {count} | [ ] |
+| `order.promo.applied` | تم تطبيق الرمز <code></code>. | Code <code></code> appliqué. | [ ] |
+| `order.promo.apply` | تطبيق | Appliquer | [ ] |
+| `order.promo.clearToContinue` | امسح الخانة للمتابعة دون رمز. | Effacez le champ pour continuer sans code. | [ ] |
+| `order.promo.dropped.invalid` | لم يعد بالإمكان استعمال هذا الرمز الترويجي. تمت إزالته وأُعيد حساب السعر دونه. | Ce code promo ne peut plus être utilisé. Il a été retiré et le prix recalculé sans lui. | [ ] |
+| `order.promo.dropped.limited` | محاولات كثيرة جدًا: تمت إزالة الرمز الترويجي وأُعيد حساب السعر دونه. حاول استعمال الرمز لاحقًا. | Trop de tentatives : le code promo a été retiré et le prix recalculé sans lui. Réessayez le code plus tard. | [ ] |
+| `order.promo.label` | الرمز الترويجي (اختياري) | Code promo (facultatif) | [ ] |
+| `order.promo.remove` | إزالة | Retirer | [ ] |
+| `order.promo.removeLabel` | إزالة الرمز {code} | Retirer le code {code} | [ ] |
+| `order.promo.removed` | تمت إزالة الرمز. | Code retiré. | [ ] |
 | `order.recipient.address` | عنوان التسليم | Adresse de livraison | [ ] |
 | `order.recipient.instructions` | تعليمات (اختياري) | Instructions (facultatif) | [ ] |
 | `order.recipient.landmark` | معلم قريب (اختياري) | Point de repère (facultatif) | [ ] |

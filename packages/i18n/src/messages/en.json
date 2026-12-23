@@ -1100,7 +1100,8 @@
       "totalHt": "Total excl. VAT",
       "guaranteePlain": "Price guaranteed for 15 minutes.",
       "provisionalNoteApi": "The exact price shows at the Service step.",
-      "changed": "The price changed from <previous></previous> to <next></next>."
+      "changed": "The price changed from <previous></previous> to <next></next>.",
+      "discountWithCode": "Discount (<code></code>)"
     },
     "review": {
       "title": "Check and confirm",
@@ -1242,6 +1243,19 @@
       "text": "You cannot place a new order for now. The orders you have already placed continue and you can still follow them. To have your account restored, contact GOFAST.",
       "contact": "Contact GOFAST",
       "orders": "See my orders"
+    },
+    "promo": {
+      "label": "Promo code (optional)",
+      "apply": "Apply",
+      "remove": "Remove",
+      "removeLabel": "Remove the code {code}",
+      "applied": "Code <code></code> applied.",
+      "removed": "Code removed.",
+      "clearToContinue": "Clear the field to continue without a code.",
+      "dropped": {
+        "invalid": "This promo code can no longer be used. It was removed and the price recalculated without it.",
+        "limited": "Too many attempts: the promo code was removed and the price recalculated without it. Try the code again later."
+      }
     }
   },
   "auth": {

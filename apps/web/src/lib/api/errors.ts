@@ -36,6 +36,7 @@ export type OrderFailure =
       error:
         | "idempotencyConflict"
         | "quoteExpired"
+        | "promoInvalid"
         | "outOfZone"
         | "phoneNotVerified"
         | "paymentNotAllowed"
@@ -87,6 +88,7 @@ const RULE_REASONS: Record<string, Refusal> = {
   returnFeeDue: "returnFeeDue",
   slotInvalid: "slotPast",
   accountSuspended: "accountSuspended",
+  promoInvalid: "promoInvalid",
 };
 
 const refused = (error: Refusal): OrderFailure => ({ kind: "refused", error });

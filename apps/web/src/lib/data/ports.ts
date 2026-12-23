@@ -181,6 +181,8 @@ export type QuoteAsk = {
   declaredValueMillimes: number | null;
   /** R207: the start of the pickup slot chosen (ISO); it decides the night surcharge. Null: none chosen yet. */
   pickupStartAt: string | null;
+  /** CMD-10: the promo code to price with. The API computes the discount. */
+  promoCode?: string | null;
 };
 
 export type ZoneSide = "departure" | "arrival";
@@ -194,6 +196,10 @@ export type QuoteAnswer =
   /** `fields`: service, fragile, packaging or surcharge. */
   | { status: "priceUnavailable"; fields: string[] }
   | { status: "parcelsRefused"; reason: "tooManyParcels" | "tooHeavy" }
+  /** CMD-10: 422 promoInvalid, one answer for every cause. Only for an ask with a code. */
+  | { status: "promoRefused" }
+  /** CMD-10: 429 for an ask with a code (too many wrong codes). A price without one may still be had. */
+  | { status: "promoLimited" }
   /** 429, 5xx, a cut or an answer with no meaning here: no amount is shown. */
   | { status: "unavailable" };
 

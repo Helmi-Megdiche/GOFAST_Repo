@@ -239,6 +239,8 @@ export type OrderDetail = {
   totalMillimes: number;
   /** `millimes` is null for a VAT or stamp line the server has not confirmed yet (shown as [PRIX]). */
   priceLines: PriceLineView[];
+  /** CMD-10: the promo code of the discount line. Absent on the mock and without a code. */
+  promoCode?: string;
   /** Cash on delivery of the whole order; 0 when there is none. */
   codTotalMillimes: number;
   paymentMode: AccountOrder["paymentMode"];
