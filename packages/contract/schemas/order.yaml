@@ -371,7 +371,8 @@ OrderStaff:
       description: >-
         Why the system left the order to an agent instead of confirming it (R209, BO-05), as found at the creation of the order:
         `latePayment` (an overdue invoice or an unpaid return fee) and `repeatedRefusals` (recipients refused several of the customer's
-        orders recently). Empty when there is none. No amount.
+        orders recently). Empty when there is none. No amount. Only for the roles that confirm an order (DR05: Agent, Opérations, Admin);
+        always empty for the other staff roles.
       x-cahier: addition
       type: array
       items:

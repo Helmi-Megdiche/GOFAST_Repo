@@ -190,6 +190,9 @@ async function creditRefusal(tx: Tx, companyId: string | null, amountMillimes: n
 }
 
 /** The reads and writes of the order module. Every call runs under the actor, so the RLS decides who sees what. */
+/** DR05: the staff roles that confirm an order, as `core.assert_order_actor` holds them. */
+const CONFIRM_ROLES: ReadonlySet<string> = new Set(["agent", "operations", "admin"]);
+
 export class OrdersRepo implements OrdersPort {
   private readonly pricing: PricingRepo;
   /** `priceService` is only for `editOrder`: its price and zone rules, run on the transaction of the edit. */
@@ -758,7 +761,7 @@ export class OrdersRepo implements OrdersPort {
       const actors = staff ? await this.eventActors(tx, id, events) : null;
       return {
         ...stripCursor(order),
-        staff: staff ? await this.staffBlock(tx, id) : null,
+        staff: staff ? await this.staffBlock(tx, id, actor.role) : null,
         events: events.map((e) => ({
           status: e.to_status as OrderDetailOut["events"][number]["status"],
           at: iso(e.occurred_at),
@@ -805,7 +808,11 @@ export class OrdersRepo implements OrdersPort {
    * `phone`, any other is `web`; `api` waits for API clients. The active mission is the latest of `MISSION_ACTIVE` and its driver.
    * Runs under the staff login: the policies of `accounts` and `missions` are the ones that let staff read them (staff_reads_customers).
    */
-  private async staffBlock(tx: Tx, id: string): Promise<NonNullable<OrderDetailOut["staff"]>> {
+  private async staffBlock(
+    tx: Tx,
+    id: string,
+    role: string,
+  ): Promise<NonNullable<OrderDetailOut["staff"]>> {
     const creator = (
       await tx.execute(
         sql`select c.kind as creator_kind, o.hold_reasons from core.orders o left join core.accounts c on c.id = o.created_by where o.id = ${id}::uuid`,
@@ -822,7 +829,10 @@ export class OrdersRepo implements OrdersPort {
     const m = mission[0];
     return {
       channel: creator[0]?.creator_kind === "staff" ? "phone" : "web",
-      hold_reasons: (creator[0]?.hold_reasons ?? []) as HoldReason[],
+      // DR05: the reasons are for who confirms the order. The credit of a customer is not shown to the other roles (DR02, DR14).
+      hold_reasons: CONFIRM_ROLES.has(role)
+        ? ((creator[0]?.hold_reasons ?? []) as HoldReason[])
+        : [],
       driver:
         m && m.driver_id && m.driver_phone
           ? {

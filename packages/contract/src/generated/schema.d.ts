@@ -5736,7 +5736,7 @@ export interface components {
             channel: "web" | "phone" | "api";
             /** @description The driver of the active mission. Not null as soon as a mission is `proposed`. Null when there is no active mission. */
             driver: components["schemas"]["OrderStaffDriver"] | null;
-            /** @description Why the system left the order to an agent instead of confirming it (R209, BO-05), as found at the creation of the order: `latePayment` (an overdue invoice or an unpaid return fee) and `repeatedRefusals` (recipients refused several of the customer's orders recently). Empty when there is none. No amount. */
+            /** @description Why the system left the order to an agent instead of confirming it (R209, BO-05), as found at the creation of the order: `latePayment` (an overdue invoice or an unpaid return fee) and `repeatedRefusals` (recipients refused several of the customer's orders recently). Empty when there is none. No amount. Only for the roles that confirm an order (DR05: Agent, Opérations, Admin); always empty for the other staff roles. */
             hold_reasons: ("latePayment" | "repeatedRefusals")[];
         };
         /** @description The driver of the active mission, as staff see it. */

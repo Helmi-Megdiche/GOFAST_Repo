@@ -345,6 +345,25 @@ describe("R209 BO-05: what each side sees of a held order", () => {
     expect((await stored(id)).status).toBe("confirmed");
   });
 
+  it("R209 BO-05 DR05: only the roles that confirm an order read the reasons; the others read none", async () => {
+    const c = await refusedCustomer(3);
+    const id = (await place(c)).id as string;
+    for (const [role, reasons] of [
+      ["agent", ["repeatedRefusals"]],
+      ["operations", ["repeatedRefusals"]],
+      ["admin", ["repeatedRefusals"]],
+      ["logistics", []],
+      ["customer_service", []],
+    ] as const) {
+      const seen = await call("GET", `/v1/orders/${id}`, (await staff(role)).cookie);
+      expect([role, seen.statusCode, seen.json().staff?.hold_reasons]).toEqual([
+        role,
+        200,
+        reasons,
+      ]);
+    }
+  });
+
   it("R209 BO-05 BO-04: a phone order is held as well (the same insert as the web, guest and file import orders)", async () => {
     const agent = await staff("agent");
     const c = await refusedCustomer(3);
@@ -384,6 +403,13 @@ describe("R209 BO-05: the two definers", () => {
       () => "no error",
       (e: any) => String(e.cause?.message ?? e.message),
     );
+
+  it("R209 BO-05: a refusal dated after the order does not count", async () => {
+    const c = await refusedCustomer(1);
+    const order = await place(c, {}, false);
+    expect((await risk(c, order.id, new Date())).refusals).toBe(1);
+    expect((await risk(c, order.id, new Date(Date.now() - 2 * DAY))).refusals).toBe(0);
+  });
 
   it("R209 BO-05: a refusal at exactly the start of the window counts; a second later it has left it", async () => {
     const c = await customer();

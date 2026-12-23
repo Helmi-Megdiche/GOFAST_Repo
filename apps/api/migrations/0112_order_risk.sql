@@ -108,7 +108,7 @@ begin
     from core.orders o join core.status_events e on e.order_id = o.id
    where case when v_company is not null then o.owner_company_id = v_company else o.owner_account_id = v_account end
      and e.to_status = 'delivery_failed' and e.reason_code = 'recipientRefused'
-     and e.occurred_at >= p_at - make_interval(days => v_days);
+     and e.occurred_at >= p_at - make_interval(days => v_days) and e.occurred_at <= p_at;
   return next;
 end $$;
 

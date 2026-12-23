@@ -442,6 +442,8 @@ test("R701 A22 does not read again for an alert that is not about cash", async (
     cash: { status: 200, body: { items: ITEMS, next_cursor: null } },
   });
   await connected(page, live, "/fr/caisses");
+  // The socket can open before the first read of the list: count from that read on.
+  await expect.poll(() => reads(api, "/v1/cash-sessions")).toBeGreaterThan(0);
   const before = reads(api, "/v1/cash-sessions");
   live.send(alertFrame("missionRefusals"));
   await expect(page.getByRole("list", { name: "Alertes" })).toBeVisible();
