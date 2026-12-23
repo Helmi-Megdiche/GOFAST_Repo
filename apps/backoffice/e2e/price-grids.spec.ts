@@ -309,7 +309,7 @@ test("DR14 DR15 DR17: what each role sees on the three tabs and the new grid pag
     if (c.prepare) await expect(page.getByRole("group", { name: "Ligne 1" })).toBeVisible();
     if (!c.read)
       expect(
-        fake.calls.filter((x) => !["/v1/me"].includes(x.path)),
+        fake.calls.filter((x) => !["/v1/me", "/v1/alerts"].includes(x.path)),
         c.role,
       ).toEqual([]);
     expect(fake.unexpected, c.role).toEqual([]);

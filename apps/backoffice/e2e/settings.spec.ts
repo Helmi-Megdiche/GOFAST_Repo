@@ -236,7 +236,7 @@ test("DR34: only management and admin open A33, on both tabs", async ({ browser 
     }
     if (!allowed)
       expect(
-        fake.calls.filter((c) => c.path !== "/v1/me"),
+        fake.calls.filter((c) => !["/v1/me", "/v1/alerts"].includes(c.path)),
         role,
       ).toEqual([]);
     expect(fake.unexpected, role).toEqual([]);

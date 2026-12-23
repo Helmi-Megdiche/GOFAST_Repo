@@ -1,5 +1,5 @@
 import { isBackofficeRole, safeNext } from "@fastgo/domain";
-import { canOpen, itemOfSlug, landingSlug, pathOf } from "./nav";
+import { PAGES_FOR_ALL, canOpen, itemOfSlug, landingSlug, pathOf } from "./nav";
 
 /** The part of `Me` the guard reads. */
 export type MeLike = { kind: string; role: string | null; name?: string | null };
@@ -28,7 +28,8 @@ export function guardDecision(me: MeLike | null, target: Target): Decision {
   if (me.kind !== "staff" || me.role === "driver") return { action: "refuse" };
   if (!isBackofficeRole(me.role)) return { action: "noRole" };
   if (target.kind === "landing") return { action: "landing", slug: landingSlug(me.role) };
-  if (itemOfSlug(target.slug) === undefined) return { action: "notFound" };
+  if (itemOfSlug(target.slug) === undefined && !PAGES_FOR_ALL.includes(target.slug))
+    return { action: "notFound" };
   return canOpen(me.role, target.slug) ? { action: "allow" } : { action: "noAccess" };
 }
 

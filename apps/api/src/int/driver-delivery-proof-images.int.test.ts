@@ -346,6 +346,30 @@ describe("T17 LIV-07 R401 the photo and signature proofs", () => {
     }
   });
 
+  it("R402 GH-485 a photo dated before a failed delivery on the SAME mission (no proof attempt) is timeOutOfWindow", async () => {
+    const { d, mission, parcels } = await ready(2);
+    const arrived = env.clock.now;
+    env.clock.now += 20 * 60_000;
+    const fail = await env.event(d, mission, {
+      type: "deliveryFailed",
+      parcels: [
+        {
+          parcel_id: parcels[0],
+          reason_code: "recipientAbsent",
+          photo_id: await env.photo(d.id, mission),
+          offline_failed_attempts: 0,
+        },
+      ],
+    });
+    expect(fail.statusCode).toBe(200);
+    const late = await env.proof(
+      d,
+      parcels[1]!,
+      await photoBody(d, mission, { occurred_at: new Date(arrived + 5 * 60_000).toISOString() }),
+    );
+    expect([late.statusCode, late.json().reason]).toEqual([200, "timeOutOfWindow"]);
+  });
+
   it("T17 R407 a photo captured after the parcel failed delivery is rejected missionEnded (no state change)", async () => {
     const { d, mission, parcels } = await ready(2);
     const fail = await env.event(d, mission, {

@@ -397,6 +397,7 @@ describe("definer functions", () => {
       "light_account_for_order",
       "link_google",
       "live_alert_enqueue", // LIVE2 (0064): the trigger of gestion.staff_alerts, writes alert.created
+      "live_alert_update_enqueue", // RA7 (0113): the same table, writes alert.updated
       "live_parcel_unchanged", // RA2 (0111): internal, called by the two definers of RA2
       "live_status_enqueue", // LIVE2 (0064): the trigger of core.status_events, writes the live state events
       "lock_assign",
@@ -477,15 +478,19 @@ describe("definer functions", () => {
       "resend_staff_invitation", // ADM5 (0089): owned by fastgo_staff_auth, called by the app
       "run_confirmation_alerts", // BOR4 (0093): the worker's R210 alerts
       "run_offer_timeouts", // GH-296 (0048): the worker's offer timeouts
+      "run_staff_alerts", // RA7 (0113): the worker's raise and close of the alerts of staff
       "session_account",
       "set_customer_suspension", // BOR8 (0101): owned by fastgo_account_writer, called by the app
       "set_driver_duty",
       "set_member_role",
       "set_password",
+      "set_staff_alert_handled", // RA7 (0113): PATCH /v1/alerts/{id}, owned by fastgo_order_writer
       "set_verified_email", // 0103 (#213): owned by fastgo_account_writer, called by the app
       "sms_slot_payload", // GH-38 SUI-03 (0057): the sender's SMS, read by the worker
       "sms_tracking_payload",
       "sms_weight_payload",
+      "staff_alert_items", // RA7 (0113): internal, the contract's StaffAlert
+      "staff_alert_page", // RA7 (0113): GET /v1/alerts
       "staff_delivery_code_targets", // #437 (0097): the codes of a delivery assigned by phone
       "staff_invitation_open", // ADM5 (0089): owned by fastgo_staff_auth, called by the app
       "staff_invitation_secret", // ADM5 (0089): owned by fastgo_staff_auth, called by the app
@@ -924,6 +929,12 @@ describe("definer functions", () => {
         "live_parcel_unchanged",
         "agent_validation_json",
         "validate_delivery",
+        // RA7 (0113): the alerts of staff; the app calls the page and the PATCH, the worker the pass
+        "staff_alert_items",
+        "staff_alert_page",
+        "set_staff_alert_handled",
+        "live_alert_update_enqueue",
+        "run_staff_alerts",
       ].includes(f.proname);
       expect(f, f.proname).toMatchObject({
         owner: second
@@ -975,6 +986,9 @@ describe("definer functions", () => {
           "staff_totp_enrol",
           "staff_totp_reset",
           "staff_invitation_sendable", // #438: the worker only
+          "staff_alert_items", // RA7: internal
+          "live_alert_update_enqueue", // RA7: the trigger function, nobody calls it
+          "run_staff_alerts", // RA7: the worker only
         ].includes(f.proname),
         ro: false,
         worker:
@@ -987,6 +1001,7 @@ describe("definer functions", () => {
           f.proname === "mint_recipient_link" ||
           f.proname === "run_offer_timeouts" ||
           f.proname === "run_confirmation_alerts" || // BOR4
+          f.proname === "run_staff_alerts" || // RA7
           f.proname === "recipient_return_candidates" || // GH-38 SUI-04
           f.proname === "recipient_return_parcel" ||
           f.proname === "recipient_retry_left" ||
