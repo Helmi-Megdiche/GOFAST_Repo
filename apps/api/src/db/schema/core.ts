@@ -13,6 +13,7 @@ import {
   text,
   timestamp,
   uuid,
+  smallint,
 } from "drizzle-orm/pg-core";
 
 /**
@@ -545,6 +546,21 @@ export const files = core.table("files", {
   sha256: text("sha256").notNull(),
   scannedAt: tstz("scanned_at"),
   createdAt: createdAt(),
+  /** GH-413 (0110): the name of a claim attachment; null for the other files. */
+  fileName: text("file_name"),
+  /** GH-413: a contact form's file the scan refused; never with `scannedAt`. */
+  refusedAt: tstz("refused_at"),
+});
+
+/** GH-413 (0110): an upload not sent yet; sending deletes the row, the worker erases it after 24 h. */
+export const claimUploads = core.table("claim_uploads", {
+  fileId: uuid("file_id")
+    .primaryKey()
+    .references(() => files.id),
+  accountId: uuid("account_id")
+    .notNull()
+    .references(() => accounts.id),
+  createdAt: tstz("created_at").notNull(),
 });
 
 /** GH-27 (0032): the files of a ticket (one for a contact request). */
@@ -558,6 +574,9 @@ export const ticketFiles = core.table(
       .notNull()
       .unique()
       .references(() => files.id),
+    /** GH-413 (0110): both null for a contact form's file. */
+    messageId: uuid("message_id"),
+    position: smallint("position"),
   },
   (t) => [primaryKey({ columns: [t.ticketId, t.fileId] })],
 );

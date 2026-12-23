@@ -300,11 +300,14 @@ describe("definer functions", () => {
       "approve_role_change", // ADM5 (0089): owned by fastgo_staff_auth, called by the app
       "assert_order_actor",
       "assign_mission", // GH-26 (0028): the staff definers of dispatch and incidents, owned by fastgo_order_writer
+      "attach_claim_files", // GH-413 (0110): internal, the writers of a message call it
       "auto_confirm_order",
       "can_reset_password",
       "cancel_order",
       "claim_actor",
       "claim_assignees", // BO-12 (0088)
+      "claim_attachment_file", // GH-413 (0110), as claim_attachments and the two helpers
+      "claim_attachments",
       "claim_customer", // BO-12 (0088)
       "claim_customer_name", // BO-12 (0088)
       "claim_for_update",
@@ -321,11 +324,13 @@ describe("definer functions", () => {
       "close_empty_delivery", // #436 (0097): internal, ends a delivery mission with nothing left
       "company_has_approved_contract", // MER1 (0068): the R104 question of the order path
       "confirm_order",
+      "contact_file_verdict", // GH-413 (0110)
       "contact_order_id",
       "contract_actor", // MER1 (0068): internal, the stored role of the caller
       "create_account",
       "create_claim",
       "create_claim_staff", // BO-12 (0088)
+      "create_claim_upload", // GH-413 (0110)
       "create_contact_request",
       "create_contract", // MER1 (0068)
       "create_customer", // BOR7 (0095): owned by fastgo_account_writer, called by the app
@@ -378,6 +383,7 @@ describe("definer functions", () => {
       "driver_sign_in_row",
       "edit_order", // BO-04 DR06 (0059): the whole write of an edit, owned by fastgo_order_writer, called by the app; it re-checks role, state and missions
       "email_order_payload", // CLX1 (0082): the confirmation e-mail, read by the worker
+      "expire_claim_uploads", // GH-413 (0110): the unsent uploads, as expire_proof_files
       "expire_proof_files", // CLX8 (0104): the erasure of old proof images, owned by fastgo_account_eraser, called by the worker
       "failed_pickups", // BOR5 (0094)
       "find_customer",
@@ -533,7 +539,9 @@ describe("definer functions", () => {
         continue;
       }
       // CLX8 (0104): the erasure of old proof images belongs to the same role; only the worker calls it, never the app.
-      if (f.proname === "expire_proof_files" || f.proname === "finish_file_erasure") {
+      if (
+        ["expire_claim_uploads", "expire_proof_files", "finish_file_erasure"].includes(f.proname)
+      ) {
         expect(f, f.proname).toMatchObject({
           owner: "fastgo_account_eraser",
           app: false,
@@ -597,12 +605,17 @@ describe("definer functions", () => {
         "order_proof_rows",
         "claim_reader",
         "claim_staff_lock",
+        "attach_claim_files", // GH-413 (0110), as the two below
         "ticket_template_json",
       ];
       if (
         [
           ...CLAIM_STAFF_HELPERS,
           "claim_assignees",
+          "claim_attachment_file",
+          "claim_attachments",
+          "contact_file_verdict",
+          "create_claim_upload",
           "claim_proof_file",
           "claim_proofs",
           "claim_queue",

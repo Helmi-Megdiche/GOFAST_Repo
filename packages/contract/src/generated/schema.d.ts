@@ -2820,6 +2820,26 @@ export interface paths {
         patch: operations["updateSurcharge"];
         trace?: never;
     };
+    "/v1/ticket-attachments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload a file for a claim message
+         * @description Addition to the cahier (GH-413, ESP-06, BO-12). Upload first, then send the id in `attachment_ids` of createTicket or createTicketMessage. One jpeg, png, webp or pdf (read from the first bytes), 5 MB at most; 5 files a message. The answer comes after the scan (ClamAV). An upload not sent within 24 hours can no longer be sent and is erased; a sent file is kept as long as the claim (PROVISIONAL). The order of the answers, the first that applies: 1. replay of the `Idempotency-Key`; 2. 400 VALIDATION_FAILED on `file` (`required`, `tooMany`, `tooLarge`, `badType`); 3. 403 (account not active or without the role); 422 RULE_REFUSED on `file`, `tooManyUnsent` (20 unsent uploads of this account, PROVISIONAL); 4. the scan (422 `infected`, 503); 5. the store (503). Limited per IP and in the number of uploads read at once (429).
+         */
+        post: operations["createTicketAttachment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/ticket-templates": {
         parameters: {
             query?: never;
@@ -2879,7 +2899,7 @@ export interface paths {
         put?: never;
         /**
          * Open a claim on an order
-         * @description ESP-06, R801-R804. Opens a claim with its first message. Refusals, all before anything is written: 400 VALIDATION_FAILED for a message that is blank after trimming (`message`, `minLength`), holds a NUL (`invalid`) or is too long (`maxLength`), and for a category that is not in the list (`category`, `categoryInvalid`); 422 RULE_REFUSED (`order_code`, `orderNotFound`) for an unknown order and for another account's order alike. R801 (report within 48 h of the delivery or the discovery) is not checked: the discovery date is the client's word. Staff (BOR2, technique-api.md line 34: Agent, Opérations, Service client, Admin) open a claim for a customer on the phone, on any order; the first message is then theirs, and the customer sees it. A closed or suspended account has no session (401); 403 only when it is closed during the request. No attachments yet (Part of #24).
+         * @description ESP-06, R801-R804. Opens a claim with its first message. Refusals, all before anything is written: 400 VALIDATION_FAILED for a message that is blank after trimming (`message`, `minLength`), holds a NUL (`invalid`) or is too long (`maxLength`), and for a category that is not in the list (`category`, `categoryInvalid`); 422 RULE_REFUSED (`order_code`, `orderNotFound`) for an unknown order and for another account's order alike. R801 (report within 48 h of the delivery or the discovery) is not checked: the discovery date is the client's word. Staff (BOR2, technique-api.md line 34: Agent, Opérations, Service client, Admin) open a claim for a customer on the phone, on any order; the first message is then theirs, and the customer sees it. A closed or suspended account has no session (401); 403 only when it is closed during the request. `attachment_ids` (GH-413) sends uploads of createTicketAttachment with the first message: an id that is unknown, someone else's, already sent or older than 24 hours answers 422 RULE_REFUSED on `attachment_ids`, reason `attachmentNotFound` (one answer for all), with nothing written.
          */
         post: operations["createTicket"];
         delete?: never;
@@ -2912,6 +2932,26 @@ export interface paths {
         patch: operations["updateTicket"];
         trace?: never;
     };
+    "/v1/tickets/{id}/attachments/{attachment_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a file of a claim
+         * @description Addition to the cahier (GH-413, DR21, EX10, T30). The bytes, to be saved (`Content-Disposition: attachment`), never cached. The stored role decides: the staff who read claims read every file of a claim, internal notes included; the file of a contact request is for the four roles that handle claims; a customer reads the files of their own order's claim (a merchant: of the company, while a member) and never one of an internal note. Everything else answers 404, an upload not sent and a file of another claim included. A contact request's file is scanned when a handler first opens it: 422 RULE_REFUSED on `file`, reason `infected`, when the scan refuses it (it is then erased); 503 when the scan or the store is down.
+         */
+        get: operations["getTicketAttachment"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/tickets/{id}/messages": {
         parameters: {
             query?: never;
@@ -2923,7 +2963,7 @@ export interface paths {
         put?: never;
         /**
          * Answer on a claim
-         * @description While the claim is `open` or `to_complete` (an answer to a claim that waited for the client opens it again). A resolved claim must be reopened first and an archived one is read-only: 409 STATE_CONFLICT with the field `status` and the reason `resolved` or `archived`, with nothing written, as the reopen route answers a state refusal. On this keyed route the other 409 is KEY_REUSED. The message is checked as in createTicket (400). Another account's claim answers 404. A closed or suspended account has no session (401); 403 only when it is closed during the request. Staff (BOR2: Agent, Opérations, Service client, Admin) answer here too, an agent only on a claim that is theirs or nobody's (else 403). `internal: true` writes a note the customer never sees (T30): it answers nothing, changes no state, and is accepted on a resolved claim that is not archived. `awaits_client: true` asks the customer something: the claim becomes `to_complete`. A contact request takes notes only: 422 RULE_REFUSED `noClientChannel` on `internal`. Either field from a customer answers 400 `staffOnly`; both `true` together 400 `invalid` on `awaits_client`. The archive date is 30 days after the FIRST closing of the claim (R804).
+         * @description While the claim is `open` or `to_complete` (an answer to a claim that waited for the client opens it again). A resolved claim must be reopened first and an archived one is read-only: 409 STATE_CONFLICT with the field `status` and the reason `resolved` or `archived`, with nothing written, as the reopen route answers a state refusal. On this keyed route the other 409 is KEY_REUSED. The message is checked as in createTicket (400). Another account's claim answers 404. A closed or suspended account has no session (401); 403 only when it is closed during the request. Staff (BOR2: Agent, Opérations, Service client, Admin) answer here too, an agent only on a claim that is theirs or nobody's (else 403). `internal: true` writes a note the customer never sees (T30): it answers nothing, changes no state, and is accepted on a resolved claim that is not archived. `awaits_client: true` asks the customer something: the claim becomes `to_complete`. A contact request takes notes only: 422 RULE_REFUSED `noClientChannel` on `internal`. Either field from a customer answers 400 `staffOnly`; both `true` together 400 `invalid` on `awaits_client`. The archive date is 30 days after the FIRST closing of the claim (R804). `attachment_ids` (GH-413), for customers and staff alike, internal notes included: an id that is unknown, someone else's, already sent or older than 24 hours answers 422 RULE_REFUSED on `attachment_ids`, reason `attachmentNotFound`, with nothing written. A state refusal leaves the uploads unsent and usable.
          */
         post: operations["createTicketMessage"];
         delete?: never;
@@ -6851,7 +6891,9 @@ export interface components {
         };
         StaffTicketContact: {
             email: string;
-            /** @description A file came with the request. No route serves it yet. */
+            /** @description That file, read with getTicketAttachment; null when the request had none. */
+            file: components["schemas"]["StaffTicketContactFile"] | null;
+            /** @description A file came with the request. */
             has_file: boolean;
             name: string;
             phone: components["schemas"]["PhoneE164"];
@@ -6859,6 +6901,19 @@ export interface components {
             request_type: "question" | "quote" | "claim";
             /** @description As the person wrote it. */
             tracking_code: string | null;
+        };
+        StaffTicketContactFile: {
+            /** @enum {string} */
+            content_type: "image/jpeg" | "image/png" | "image/webp" | "application/pdf";
+            id: components["schemas"]["ResourceId"];
+            /** @description `<ref>.<ext>`: the form does not keep the sender's name. */
+            name: string;
+            size_bytes: number;
+            /**
+             * @description `unscanned` until a handler opens it (it is scanned then); `infected` files are refused and erased.
+             * @enum {string}
+             */
+            state: "unscanned" | "clean" | "infected";
         };
         /** @description BOR3 (R802, R803, A16 "Geste commercial"): what customer service needs to propose a credit note from the claim (`proposeCreditNote` with `ticket_ref`). The most that can be proposed on an invoice is the lower of `left_millimes` and its `creditable_millimes`. A credit note corrects an invoice (R602), so it never exceeds it, whatever the declared value (Helmi, 22 Dec 2026). */
         StaffTicketCredit: {
@@ -6898,6 +6953,8 @@ export interface components {
             phone: string | null;
         };
         StaffTicketMessage: {
+            /** @description In the order they were sent. Empty when none. */
+            attachments: components["schemas"]["TicketAttachment"][];
             /**
              * @description `contact` is the text of a contact request, written with no account.
              * @enum {string}
@@ -7052,6 +7109,23 @@ export interface components {
              */
             role: "agent" | "operations" | "customer_service" | "admin";
         };
+        /** @description A file of a claim message, scanned (ClamAV) before it was stored. */
+        TicketAttachment: {
+            /**
+             * @description Read from the first bytes of the file.
+             * @enum {string}
+             */
+            content_type: "image/jpeg" | "image/png" | "image/webp" | "application/pdf";
+            id: components["schemas"]["ResourceId"];
+            /** @description The name to show and to save under, cleaned; at most 100 characters. */
+            name: string;
+            size_bytes: number;
+        };
+        /** @description A `multipart/form-data` body with one file part named `file`. */
+        TicketAttachmentInput: {
+            /** Format: binary */
+            file: string;
+        };
         TicketCreated: {
             ref: components["schemas"]["TicketRef"];
         };
@@ -7073,6 +7147,8 @@ export interface components {
             updated_at: string;
         };
         TicketInput: {
+            /** @description Uploads of the caller (createTicketAttachment) not sent yet and at most 24 hours old; they are sent with this message, in this order. CLAIM_ATTACHMENT_MAX_FILES. */
+            attachment_ids?: components["schemas"]["ResourceId"][];
             /** @description PROVISIONAL (G-14, GOFAST's list is open and becomes admin-editable): one of `damage`, `loss`, `delay`, `billing`, `other`. A plain string so that a new value does not break the generated client; another value answers 400 with the reason `categoryInvalid`. */
             category: string;
             /** @description Stored trimmed. Blank after trimming answers 400 `minLength`, a NUL character `invalid`. The text as sent is at most 2 000 characters (code points): a technical limit with no source in the cahier (CLAIM_MESSAGE_MAX_CHARS). */
@@ -7081,6 +7157,8 @@ export interface components {
             order_code: components["schemas"]["TrackingNumber"];
         };
         TicketMessage: {
+            /** @description In the order they were sent. Empty when none. */
+            attachments: components["schemas"]["TicketAttachment"][];
             /**
              * @description Who wrote it. Never a name or an id of a GOFAST staff member.
              * @enum {string}
@@ -7092,6 +7170,8 @@ export interface components {
             id: components["schemas"]["ResourceId"];
         };
         TicketMessageInput: {
+            /** @description As in TicketInput. */
+            attachment_ids?: components["schemas"]["ResourceId"][];
             /** @description Staff only (BOR2). The answer asks the customer something; `false` when absent. */
             awaits_client?: boolean;
             /** @description Staff only (BOR2). A note the customer never sees; `false` when absent. */
@@ -12562,6 +12642,41 @@ export interface operations {
             500: components["responses"]["InternalError"];
         };
     };
+    createTicketAttachment: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID chosen by the client for one attempt. Kept 24 h with a fingerprint of the request. Same key and same content returns the first answer and does nothing again (R202). Same key and other content gives 409 KEY_REUSED. A second call that arrives while the first is running waits for it and gets the same answer; if the first is still running after the wait (30 s), 409 STATE_CONFLICT with the field `request` and the reason `busy` (#193): ask again with the same key. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["TicketAttachmentInput"];
+            };
+        };
+        responses: {
+            /** @description The file is scanned and stored, waiting to be sent. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketAttachment"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            409: components["responses"]["StateConflictOrKeyReused"];
+            422: components["responses"]["RuleRefused"];
+            429: components["responses"]["TooManyAttempts"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ProviderUnavailable"];
+        };
+    };
     listTicketTemplates: {
         parameters: {
             query?: never;
@@ -12767,6 +12882,43 @@ export interface operations {
             409: components["responses"]["StateConflict"];
             422: components["responses"]["RuleRefused"];
             500: components["responses"]["InternalError"];
+        };
+    };
+    getTicketAttachment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attachment_id: components["schemas"]["ResourceId"];
+                /** @description The claim's reference `T-NNNN` (the cahier's `{id}`). */
+                id: components["parameters"]["TicketRef"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    "Content-Disposition"?: string;
+                    "X-Content-Type-Options"?: "nosniff";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                    "image/jpeg": string;
+                    "image/png": string;
+                    "image/webp": string;
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["RuleRefused"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ProviderUnavailable"];
         };
     };
     createTicketMessage: {

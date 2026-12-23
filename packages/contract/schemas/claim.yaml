@@ -1,5 +1,5 @@
-# GH-24 (ESP-06, R801-R804): the client's claims. No attachments and no invoice number yet (Part of #24: file storage and invoices come
-# later). Internal notes (T30) and staff names or ids are never in an answer.
+# GH-24 (ESP-06, R801-R804): the client's claims. No invoice number yet (Part of #24: invoices come later). Attachments: GH-413.
+# Internal notes (T30) and staff names or ids are never in an answer.
 TicketRef:
   type: string
   pattern: "^T-[0-9]{4,}$"
@@ -11,6 +11,30 @@ ClaimState:
     H13 and R804. `archived` is derived: a resolved claim is archived from exactly 30 days after its closing (packages/domain
     claimStateOf), and is then read-only.
   enum: [open, to_complete, resolved, archived]
+TicketAttachment:
+  type: object
+  description: A file of a claim message, scanned (ClamAV) before it was stored.
+  required: [id, name, content_type, size_bytes]
+  additionalProperties: false
+  properties:
+    id: { $ref: "common.yaml#/ResourceId" }
+    name:
+      type: string
+      description: The name to show and to save under, cleaned; at most 100 characters.
+    content_type:
+      type: string
+      enum: [image/jpeg, image/png, image/webp, application/pdf]
+      description: Read from the first bytes of the file.
+    size_bytes: { type: integer, minimum: 1, maximum: 5242880 }
+TicketAttachmentInput:
+  type: object
+  description: A `multipart/form-data` body with one file part named `file`.
+  required: [file]
+  additionalProperties: false
+  properties:
+    file:
+      type: string
+      format: binary
 TicketInput:
   type: object
   required: [order_code, category, message]
@@ -34,6 +58,14 @@ TicketInput:
       description: >-
         Stored trimmed. Blank after trimming answers 400 `minLength`, a NUL character `invalid`. The text as sent is at most 2 000
         characters (code points): a technical limit with no source in the cahier (CLAIM_MESSAGE_MAX_CHARS).
+    attachment_ids:
+      type: array
+      description: >-
+        Uploads of the caller (createTicketAttachment) not sent yet and at most 24 hours old; they are sent with this message, in this order.
+        CLAIM_ATTACHMENT_MAX_FILES.
+      maxItems: 5
+      uniqueItems: true
+      items: { $ref: "common.yaml#/ResourceId" }
 TicketCreated:
   type: object
   required: [ref]
@@ -56,7 +88,7 @@ TicketSummary:
       description: The last change (a message, a reopen, an answer of GOFAST). The list is sorted by it, newest first.
 TicketMessage:
   type: object
-  required: [id, author, body, created_at]
+  required: [id, author, body, created_at, attachments]
   additionalProperties: false
   properties:
     id: { $ref: "common.yaml#/ResourceId" }
@@ -66,6 +98,10 @@ TicketMessage:
       description: Who wrote it. Never a name or an id of a GOFAST staff member.
     body: { type: string }
     created_at: { type: string, format: date-time }
+    attachments:
+      type: array
+      description: In the order they were sent. Empty when none.
+      items: { $ref: "#/TicketAttachment" }
 TicketDetail:
   type: object
   required: [ref, order_code, category, state, created_at, updated_at, messages, reopenable_until]
@@ -95,6 +131,12 @@ TicketMessageInput:
       minLength: 1
       maxLength: 2000
       description: As in TicketInput.
+    attachment_ids:
+      type: array
+      description: As in TicketInput.
+      maxItems: 5
+      uniqueItems: true
+      items: { $ref: "common.yaml#/ResourceId" }
     internal:
       type: boolean
       description: Staff only (BOR2). A note the customer never sees; `false` when absent.

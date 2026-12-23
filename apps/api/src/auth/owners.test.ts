@@ -88,6 +88,8 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
     "listTicketTemplates",
     "createTicketTemplate",
     "updateTicketTemplate",
+    "createTicketAttachment",
+    "getTicketAttachment",
   ])(
     "BO-12 DR21: %s is on the allow-list (the definers read the stored role and the agent's scope)",
     async (id) => {
@@ -190,6 +192,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "createSettingChange",
       "createStaffUser",
       "createTicket",
+      "createTicketAttachment",
       "createTicketMessage",
       "createTicketTemplate",
       "createZone",
@@ -246,6 +249,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "getQuote",
       "getStaffTicket",
       "getTicket",
+      "getTicketAttachment",
       "getTicketProofImage",
       "getTicketProofs",
       "getWeeklyControl",

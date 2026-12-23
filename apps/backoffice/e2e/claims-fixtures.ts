@@ -58,6 +58,7 @@ const message = (
   internal,
   body,
   created_at: iso(-HOUR),
+  attachments: [],
 });
 
 type Stored = Ticket & { notes: Note[] };
@@ -136,6 +137,7 @@ function seed(): Stored[] {
         email: "hedi@fastgo.example",
         tracking_code: "FG-7K4M-2QXP",
         has_file: true,
+        file: null,
       },
       messages: [message("contact", "Hedi K.", "Mon colis n'est pas arrivé.")],
     }),

@@ -96,7 +96,7 @@ TicketQueuePage:
       description: Pass it as `cursor` for the next page. Null on the last page.
 StaffTicketMessage:
   type: object
-  required: [id, author, author_name, internal, body, created_at]
+  required: [id, author, author_name, internal, body, created_at, attachments]
   additionalProperties: false
   properties:
     id: { $ref: "common.yaml#/ResourceId" }
@@ -108,6 +108,10 @@ StaffTicketMessage:
     internal: { type: boolean, description: "`true` for a note the customer never sees (T30)." }
     body: { type: string }
     created_at: { type: string, format: date-time }
+    attachments:
+      type: array
+      description: In the order they were sent. Empty when none.
+      items: { $ref: "claim.yaml#/TicketAttachment" }
 StaffTicketCustomer:
   type: object
   required: [name, phone, locale]
@@ -145,7 +149,7 @@ StaffTicketOrder:
       }
 StaffTicketContact:
   type: object
-  required: [request_type, name, phone, email, tracking_code, has_file]
+  required: [request_type, name, phone, email, tracking_code, has_file, file]
   additionalProperties: false
   properties:
     request_type: { type: string, enum: [question, quote, claim] }
@@ -153,7 +157,24 @@ StaffTicketContact:
     phone: { $ref: "common.yaml#/PhoneE164" }
     email: { type: string }
     tracking_code: { type: [string, "null"], description: As the person wrote it. }
-    has_file: { type: boolean, description: A file came with the request. No route serves it yet. }
+    has_file: { type: boolean, description: A file came with the request. }
+    file:
+      description: That file, read with getTicketAttachment; null when the request had none.
+      oneOf: [{ $ref: "#/StaffTicketContactFile" }, { type: "null" }]
+StaffTicketContactFile:
+  type: object
+  required: [id, name, content_type, size_bytes, state]
+  additionalProperties: false
+  properties:
+    id: { $ref: "common.yaml#/ResourceId" }
+    name: { type: string, description: "`<ref>.<ext>`: the form does not keep the sender's name." }
+    content_type: { type: string, enum: [image/jpeg, image/png, image/webp, application/pdf] }
+    size_bytes: { type: integer, minimum: 1, maximum: 5242880 }
+    state:
+      type: string
+      enum: [unscanned, clean, infected]
+      description: >-
+        `unscanned` until a handler opens it (it is scanned then); `infected` files are refused and erased.
 StaffTicketCreditInvoice:
   type: object
   required: [id, number, creditable_millimes]

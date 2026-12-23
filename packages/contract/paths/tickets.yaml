@@ -7,8 +7,9 @@ post:
     not in the list (`category`, `categoryInvalid`); 422 RULE_REFUSED (`order_code`, `orderNotFound`) for an unknown order and for another
     account's order alike. R801 (report within 48 h of the delivery or the discovery) is not checked: the discovery date is the client's
     word. Staff (BOR2, technique-api.md line 34: Agent, Opérations, Service client, Admin) open a claim for a customer on the phone, on any
-    order; the first message is then theirs, and the customer sees it. A closed or suspended account has no session (401); 403 only when it is closed during the request. No attachments yet
-    (Part of #24).
+    order; the first message is then theirs, and the customer sees it. A closed or suspended account has no session (401); 403 only when it is closed during the request. `attachment_ids`
+    (GH-413) sends uploads of createTicketAttachment with the first message: an id that is unknown, someone else's, already sent or older than
+    24 hours answers 422 RULE_REFUSED on `attachment_ids`, reason `attachmentNotFound` (one answer for all), with nothing written.
   tags: [claims]
   x-roles: [individual, merchant, operations, agent, customer_service, admin]
   x-replay: key

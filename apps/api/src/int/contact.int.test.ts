@@ -8,6 +8,8 @@ import { createRedis, type Redis } from "../auth/redis.ts";
 import { SessionStore } from "../auth/sessions.ts";
 import { authOptions } from "../auth/wiring.ts";
 import { claimsOptions } from "../claims/wiring.ts";
+import { MemoryFileStore } from "../files/file-store.ts";
+import { FakeScanner } from "../files/scan.ts";
 import { AltchaCaptcha, type CaptchaChallenge, RedisUsedAnswers } from "../contact/captcha.ts";
 import { fileOf, type FormFile, multipartForm } from "../contact/multipart-form.ts";
 import { contactOptions } from "../contact/wiring.ts";
@@ -89,7 +91,11 @@ beforeAll(async () => {
   });
   const merged = mergeOptions(
     auth,
-    claimsOptions({ db: appDb, now }),
+    claimsOptions({
+      db: appDb,
+      now,
+      attachments: { files: new MemoryFileStore(), scanner: new FakeScanner() },
+    }),
     contactOptions({ ...deps, altchaHmacKey: HMAC, files: store, captcha, now }),
   );
   app = await createApp(

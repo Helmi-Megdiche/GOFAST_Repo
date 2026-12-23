@@ -38,7 +38,7 @@ function fakePort(over: Partial<ClaimsPort> = {}) {
       calls.push("reply"),
       {
         outcome: "replied",
-        message: { id: "m1", author: "client", body: "x", createdAt: NOW },
+        message: { id: "m1", author: "client", body: "x", createdAt: NOW, attachments: [] },
       }
     ),
     reopen: async () => (calls.push("reopen"), "reopened"),
@@ -114,7 +114,7 @@ describe("GH-24 B4 RV-22: createTicket refuses what the contract cannot say, bef
       ref: "T-0042",
     });
     expect(got).toEqual({
-      v: { orderCode: "FG-AAAA-BBBB", category: "damage", body },
+      v: { orderCode: "FG-AAAA-BBBB", category: "damage", body, files: [] },
       at: NOW,
     });
   });

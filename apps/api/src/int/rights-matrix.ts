@@ -270,6 +270,9 @@ export const ROWS: Row[] = [
       { id: "getTicketProofImage", kind: "read", only: ["G", "A"] },
       { id: "listTicketAssignees", kind: "read", only: ["G", "A"] },
       { id: "listTicketTemplates", kind: "read", only: ["G", "A"] },
+      // GH-413: the files follow the claim: every letter reads them, the writers upload.
+      read("getTicketAttachment"),
+      write("createTicketAttachment"),
       write("createTicket"),
       write("createTicketMessage"),
       write("updateTicket"),
@@ -461,6 +464,8 @@ export const ROWS: Row[] = [
       read("getTicket"),
       write("createTicketMessage"),
       write("reopenTicket"),
+      write("createTicketAttachment"),
+      read("getTicketAttachment"),
     ],
   },
   {

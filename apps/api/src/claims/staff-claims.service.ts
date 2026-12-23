@@ -59,16 +59,16 @@ export interface StaffClaimsPort {
   assignees(actor: Actor): Promise<TicketAssignee[]>;
   create(
     actor: Actor,
-    v: { orderCode: string; category: string; body: string },
+    v: { orderCode: string; category: string; body: string; files: string[] },
     at: Date,
   ): Promise<{ outcome: "created"; ref: string } | { outcome: "orderNotFound" }>;
   reply(
     actor: Actor,
     ref: string,
-    v: { body: string; internal: boolean; awaitsClient: boolean },
+    v: { body: string; internal: boolean; awaitsClient: boolean; files: string[] },
     at: Date,
   ): Promise<
-    | { outcome: "replied"; id: string; createdAt: Date }
+    | { outcome: "replied"; id: string; createdAt: Date; attachments: TicketMessage["attachments"] }
     | { outcome: "resolved" | "archived" | "noClientChannel" }
   >;
   update(actor: Actor, ref: string, changes: TicketUpdate, at: Date): Promise<StaffViewRow>;
@@ -227,7 +227,12 @@ export class StaffClaimsService {
     ]);
     const r = await this.d.port.create(
       actor,
-      { orderCode: body.order_code, category: body.category, body: body.message.trim() },
+      {
+        orderCode: body.order_code,
+        category: body.category,
+        body: body.message.trim(),
+        files: body.attachment_ids ?? [],
+      },
       this.now(),
     );
     if (r.outcome === "orderNotFound")
@@ -251,6 +256,7 @@ export class StaffClaimsService {
         body: text,
         internal: body.internal ?? false,
         awaitsClient: body.awaits_client ?? false,
+        files: body.attachment_ids ?? [],
       },
       this.now(),
     );
@@ -258,7 +264,13 @@ export class StaffClaimsService {
       throw new ApiError("RULE_REFUSED", [{ name: "internal", reason: "noClientChannel" }]);
     if (r.outcome !== "replied")
       throw new ApiError("STATE_CONFLICT", [{ name: "status", reason: r.outcome }]);
-    return { id: r.id, author: "staff", body: text, created_at: r.createdAt.toISOString() };
+    return {
+      id: r.id,
+      author: "staff",
+      body: text,
+      created_at: r.createdAt.toISOString(),
+      attachments: r.attachments,
+    };
   }
 
   async update(actor: Actor, ref: string, body: TicketUpdate): Promise<StaffTicket> {

@@ -129,7 +129,7 @@
   "ESP-06": {
    "state": "partial",
    "name": "Claims with attachments",
-   "note": "Claims work on the real API, also for merchants (/pro/reclamations); attachments still not"
+   "note": "Claims work on the real API, also for merchants (/pro/reclamations); attachments work on the API (RA4), the form on the site is next (RC5)"
   },
   "ESP-09": {
    "state": "done",
@@ -216,7 +216,7 @@
   "BO-12": {
    "state": "done",
    "name": "Claims queue, notes, templates",
-   "note": "Attachments of a claim are still open (#413)"
+   "note": "Attachments and the contact file work on the API (RA4); their buttons on A16 are next (RB3)"
   },
   "BO-13": {
    "state": "done",
@@ -1125,6 +1125,13 @@
    "title": "Cancel, new-attempt, return and travel fees as approved settings",
    "state": "done",
    "prs": [469]
+  },
+  {
+   "id": "RA4",
+   "group": "borest",
+   "title": "Attachments on claims and the contact file, with the virus scan (API)",
+   "state": "done",
+   "prs": [475]
   },
   {
    "id": "CLX3",

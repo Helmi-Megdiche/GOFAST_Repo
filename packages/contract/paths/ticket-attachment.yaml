@@ -1,0 +1,57 @@
+get:
+  operationId: getTicketAttachment
+  summary: Read a file of a claim
+  description: >-
+    Addition to the cahier (GH-413, DR21, EX10, T30). The bytes, to be saved (`Content-Disposition: attachment`), never cached. The stored role
+    decides: the staff who read claims read every file of a claim, internal notes included; the file of a contact request is for the four
+    roles that handle claims; a customer reads the files of their own order's claim (a merchant: of the company, while a member) and never one
+    of an internal note. Everything else answers 404, an upload not sent and a file of another claim included. A contact request's file is
+    scanned when a handler first opens it: 422 RULE_REFUSED on `file`, reason `infected`, when the scan refuses it (it is then erased); 503
+    when the scan or the store is down.
+  tags: [claims]
+  x-roles:
+    [
+      individual,
+      merchant,
+      management,
+      operations,
+      agent,
+      logistics,
+      customer_service,
+      accountant,
+      admin,
+    ]
+  x-replay: none
+  x-cahier: addition
+  parameters:
+    - $ref: "../parameters.yaml#/TicketRef"
+    - name: attachment_id
+      in: path
+      required: true
+      schema: { $ref: "../schemas/common.yaml#/ResourceId" }
+  responses:
+    "200":
+      description: The file.
+      headers:
+        Cache-Control:
+          schema: { type: string, const: "private, no-store" }
+        Content-Disposition:
+          schema: { type: string }
+        X-Content-Type-Options:
+          schema: { type: string, const: nosniff }
+      content:
+        image/jpeg:
+          schema: { type: string, format: binary }
+        image/png:
+          schema: { type: string, format: binary }
+        image/webp:
+          schema: { type: string, format: binary }
+        application/pdf:
+          schema: { type: string, format: binary }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "422": { $ref: "../responses/errors.yaml#/RuleRefused" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }
+    "503": { $ref: "../responses/errors.yaml#/ProviderUnavailable" }

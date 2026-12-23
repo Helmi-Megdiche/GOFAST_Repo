@@ -13,12 +13,15 @@ import { ContactRepo } from "./contact.repo.ts";
 import { ContactService } from "./contact.service.ts";
 
 /** What GH-27 adds to the HTTP app: the contact form (FE-06) and its captcha. */
-/** Review S1 (b): the per-IP count of multipart POSTs, made before the body is read; the key is a keyed hash of the IP. */
+/**
+ * Review S1 (b): the per-IP count of multipart POSTs, made before the body is read; the key is a keyed hash of the IP. One count per
+ * operation: behind a shared address, claim files (GH-413) never use up the public contact form's.
+ */
 export function multipartIpGate(limiter: RateLimiter, keys: Keys): MultipartIpGate {
-  return async (ip) => {
+  return async (ip, operationId) => {
     const rule = PROVISIONAL.multipartReadsPerIp;
     const r = await limiter.hit(
-      `rl:multipart-ip:${keys.mac("multipart-ip", ipKey(ip))}`,
+      `rl:multipart-ip:${operationId}:${keys.mac("multipart-ip", ipKey(ip))}`,
       rule.limit,
       rule.windowMs,
     );

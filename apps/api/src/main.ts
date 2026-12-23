@@ -48,7 +48,6 @@ const pricing = pricingOptions({
   limitPerMinute: config.pricingLimitPerMinute,
 });
 const me = meOptions({ db, redis });
-const claims = claimsOptions({ db });
 // GH-27: the contact form; its files go to the S3-compatible store (SeaweedFS in infra/compose). The bucket is made at boot if
 // missing (review B1); a store that is down does not stop the api: uploads answer 503 until it is back.
 const files = new S3FileStore(s3);
@@ -60,6 +59,9 @@ await files
       `s3: bucket ${s3.bucket} not reachable at boot (contact uploads answer 503 until it is)`,
     ),
   );
+// ESP-06 GH-413: the claims; their attachments are scanned by clamd and kept in the same store.
+const scanner = new ClamdScanner(clamd);
+const claims = claimsOptions({ db, attachments: { files, scanner } });
 const contact = contactOptions({ db, redis, authSecret, altchaHmacKey, files });
 // GH-22: the orders; SUI-05 reads the images of the proofs from the same store.
 const orders = ordersOptions({ db, redis, authSecret, guest: auth.csrf, proofs: { files } });
@@ -81,7 +83,7 @@ const accounting = accountingOptions({ db });
 // BOR9 (BO-17, DR32): the orders report.
 const reports = reportsOptions({ db });
 // INV5: the proof of a payment is scanned by clamd and stored like the failure photo.
-const payments = paymentsOptions({ db, proofs: { files, scanner: new ClamdScanner(clamd) } });
+const payments = paymentsOptions({ db, proofs: { files, scanner } });
 // MER1: the contracts of the merchants (R104). MER5: the order import (PRO-02). MER6: the team and the pickup points.
 const merchants = merchantsOptions({ db, redis, imports: { redis, authSecret } });
 // GH-205 DA1: the driver sign-in (phone and PIN) and the phones.
@@ -90,7 +92,7 @@ const drivers = driverOptions({
   db,
   redis,
   authSecret,
-  photos: { files, scanner: new ClamdScanner(clamd) },
+  photos: { files, scanner },
 });
 // ADM6: the zones admin (BO-13, DR18).
 const zones = zonesOptions({ db });

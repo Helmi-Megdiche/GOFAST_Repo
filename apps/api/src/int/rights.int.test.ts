@@ -229,6 +229,8 @@ const EXPECTED: Record<string, Expect> = {
   "core.files": { app: [], ro: "none", rls: true },
   "core.ticket_files": { app: [], ro: "none", rls: true },
   "core.ticket_contacts": { app: [], ro: "none", rls: true },
+  // GH-413 (RV-21, 0110): the uploads not sent yet, reached through definers only.
+  "core.claim_uploads": { app: [], ro: "none", rls: true },
   // BO-12 (0088): the reply templates, read and written by the definers of fastgo_order_writer only.
   "gestion.ticket_templates": { app: [], ro: "none", rls: true },
   "core.idempotency_keys": {
@@ -437,6 +439,8 @@ const ERASER: Record<string, Rights> = {
   "gestion.invoice_lines": { c: { SELECT: ["invoice_id", "kind", "net_millimes", "parcel_id"] } },
   // GH-24 B3: close_account reads the person's unresolved claims (its own rows only, eraser_select).
   "core.tickets": { c: { SELECT: ["category", "opened_by", "order_id", "status"] } },
+  // GH-413 (0110): expire_claim_uploads.
+  "core.claim_uploads": { t: ["DELETE"], c: { SELECT: ["created_at", "file_id"] } },
 };
 const PUBLIC_READER: Record<string, Rights> = {
   "core.orders": {
@@ -1101,7 +1105,20 @@ const ORDER_WRITER: Record<string, Rights> = {
   "core.ticket_contacts": {
     c: { SELECT: ["email", "name", "phone_e164", "request_type", "ticket_id", "tracking_code"] },
   },
-  "core.ticket_files": { c: { SELECT: ["ticket_id"] } },
+  // GH-413 (0110): a message takes its files; the verdict of a contact form's file.
+  "core.ticket_files": {
+    c: {
+      SELECT: ["file_id", "message_id", "position", "ticket_id"],
+      INSERT: ["file_id", "message_id", "position", "ticket_id"],
+    },
+  },
+  "core.claim_uploads": {
+    t: ["DELETE"],
+    c: {
+      SELECT: ["account_id", "created_at", "file_id"],
+      INSERT: ["account_id", "created_at", "file_id"],
+    },
+  },
   "gestion.ticket_templates": {
     c: {
       SELECT: ["active", "body_ar", "body_en", "body_fr", "id", "title"],
@@ -1245,7 +1262,7 @@ const ORDER_WRITER: Record<string, Rights> = {
   },
   // GH-221 P2c (0041): phone_order_customer finds the company of a merchant (its orders belong to it) and the unpaid return fees of an
   // individual (R605). No policy of the app is widened; the staff member's rights are checked inside.
-  "core.company_members": { c: { SELECT: ["account_id", "company_id"] } },
+  "core.company_members": { c: { SELECT: ["account_id", "company_id", "removed_at"] } },
   "core.return_charges": {
     c: {
       SELECT: ["account_id", "amount_millimes", "parcel_id", "settled_at"],
@@ -1369,7 +1386,30 @@ const ORDER_WRITER: Record<string, Rights> = {
     },
   },
   "core.proof_attempts": { c: { SELECT: ["parcel_id", "proof_id", "verdict"] } },
-  "core.files": { c: { SELECT: ["id", "mime_type", "scanned_at", "storage_key"] } },
+  "core.files": {
+    c: {
+      SELECT: [
+        "file_name",
+        "id",
+        "mime_type",
+        "refused_at",
+        "scanned_at",
+        "size_bytes",
+        "storage_key",
+      ],
+      INSERT: [
+        "created_at",
+        "file_name",
+        "id",
+        "mime_type",
+        "scanned_at",
+        "sha256",
+        "size_bytes",
+        "storage_key",
+      ],
+      UPDATE: ["refused_at", "scanned_at"],
+    },
+  },
 };
 
 // GH-24 B1, S5: the owner of create_claim, reply_claim and reopen_claim. Never `is_internal`, `archived_at`, `first_closed_at` (written by the

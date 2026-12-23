@@ -295,6 +295,10 @@ paths:
     $ref: paths/ticket-proof-image.yaml
   /v1/tickets/{id}/messages:
     $ref: paths/ticket-messages.yaml
+  /v1/tickets/{id}/attachments/{attachment_id}:
+    $ref: paths/ticket-attachment.yaml
+  /v1/ticket-attachments:
+    $ref: paths/ticket-attachments.yaml
   /v1/tickets/{id}/reopen:
     $ref: paths/ticket-reopen.yaml
   /v1/ticket-templates:

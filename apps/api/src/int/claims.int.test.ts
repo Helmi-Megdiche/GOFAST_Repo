@@ -9,6 +9,8 @@ import { SessionStore } from "../auth/sessions.ts";
 import { SmsSender } from "../auth/sms.ts";
 import { authOptions } from "../auth/wiring.ts";
 import { claimsOptions } from "../claims/wiring.ts";
+import { MemoryFileStore } from "../files/file-store.ts";
+import { FakeScanner } from "../files/scan.ts";
 import { Db } from "../db/index.ts";
 import { DbIdempotencyStore } from "../http/idempotency-db.ts";
 import { meOptions } from "../me/wiring.ts";
@@ -65,7 +67,10 @@ beforeAll(async () => {
     pricingOptions(deps),
     ordersOptions(deps),
     meOptions(deps),
-    claimsOptions(deps),
+    claimsOptions({
+      ...deps,
+      attachments: { files: new MemoryFileStore(), scanner: new FakeScanner() },
+    }),
   );
   app = await createApp(
     { trustProxy: false },

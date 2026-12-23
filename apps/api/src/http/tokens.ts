@@ -15,4 +15,7 @@ export type InvalidInputHooks = Record<string, (req: FastifyRequest) => Promise<
  * (the contact form); the app reads it with `strict: false` and runs without when no module gives one.
  */
 export const MULTIPART_IP_GATE = Symbol("fastgo:multipart-ip-gate");
-export type MultipartIpGate = (ip: string) => Promise<{ allowed: boolean; retryAfterMs: number }>;
+export type MultipartIpGate = (
+  ip: string,
+  operationId: string,
+) => Promise<{ allowed: boolean; retryAfterMs: number }>;
