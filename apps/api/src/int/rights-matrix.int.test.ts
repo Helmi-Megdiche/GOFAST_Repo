@@ -81,6 +81,8 @@ let ids: Awaited<ReturnType<typeof seedMerchants>>;
 const passwords = new Passwords();
 // The driver routes read this clock, ahead of the database's now(), so removed_at is never before enrolled_at (as driver-signin.int.test.ts).
 const clock = { now: Date.now() + 3_600_000 };
+/** R801: today in Tunis (UTC+1, no summer time) by the REAL clock, which the claim routes of this file run on; `clock` can be a day ahead (RV-08). */
+const tunisToday = () => new Date(Date.now() + 3_600_000).toISOString().slice(0, 10);
 const q = (text: string, values: unknown[] = []) => testDb.superClient.query(text, values);
 const square = (lon: number, lat: number) =>
   `ST_Multi(ST_GeomFromText('POLYGON((${lon} ${lat}, ${lon + 0.1} ${lat}, ${lon + 0.1} ${lat + 0.1}, ${lon} ${lat + 0.1}, ${lon} ${lat}))', 4326))::geography`;
@@ -372,7 +374,7 @@ async function newTicket(owner: Actor): Promise<string> {
     body: {
       order_code: order.tracking_number,
       category: "damage",
-      found_on: new Date(clock.now + 3_600_000).toISOString().slice(0, 10),
+      found_on: tunisToday(),
       message: "Le colis est arrivé abîmé.",
     },
     cookie: owner.cookie,
@@ -1298,7 +1300,7 @@ const DEFS: Record<string, Def> = {
         body: {
           order_code: order.tracking_number,
           category: "damage",
-          found_on: new Date(clock.now + 3_600_000).toISOString().slice(0, 10),
+          found_on: tunisToday(),
           message: "Le colis est arrivé abîmé.",
         },
         key: randomUUID(),
