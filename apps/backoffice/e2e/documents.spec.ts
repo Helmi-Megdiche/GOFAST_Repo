@@ -506,6 +506,31 @@ test("add: A lost, then B, then A again sends A's first key", async ({ page }, t
   expect(keys[2]).toBe(keys[0]);
 });
 
+test("add: stored but the answer lost, then removed, then added again: it is stored again", async ({
+  page,
+}, testInfo) => {
+  const onDisk = testInfo.outputPath("scan.png");
+  writeFileSync(onDisk, BLANK_PNG);
+  const api = await openAdd(page);
+  api.uploadAnswers = ["lost"];
+  await chooseDriver(page);
+  await pick(page, onDisk);
+  await submit(page).click();
+  await expect(dialog(page)).toContainText("L'envoi n'a pas abouti. Réessayez.");
+  await dialog(page).getByRole("button", { name: "Annuler" }).click();
+  await expect(rows(page)).toHaveCount(5);
+  await page.getByRole("button", { name: "Retirer scan.png" }).click();
+  await dialog(page).getByRole("button", { name: "Retirer", exact: true }).click();
+  await expect(rows(page)).toHaveCount(4);
+  await addButton(page).click();
+  await chooseDriver(page);
+  await pick(page, onDisk);
+  await submit(page).click();
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(rows(page)).toHaveCount(5);
+  expect(api.uploads[1]!.key).not.toBe(api.uploads[0]!.key);
+});
+
 for (const how of ["success", "refused", "cancelled", "Escape"] as const) {
   test(`add: the focus is on Ajouter after the dialog closes (${how})`, async ({ page }) => {
     const api = await openAdd(page);

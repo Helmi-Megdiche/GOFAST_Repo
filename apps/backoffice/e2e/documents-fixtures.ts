@@ -89,9 +89,11 @@ export async function library(
     opened: [] as string[],
     links: [] as URLSearchParams[],
     uploads: [] as Upload[],
+    /** What each key was answered. */
+    served: new Map<string, Document>(),
     removed: [] as string[],
-    /** The next answers of POST /v1/documents: a refusal, a cut, or (none left) a 201. */
-    uploadAnswers: [] as (Refusal | "abort")[],
+    /** The next answers of POST /v1/documents: a refusal, a cut before ("abort") or after ("lost") the store, or (none left) a 201. */
+    uploadAnswers: [] as (Refusal | "abort" | "lost")[],
     openAnswer: null as number | null,
     removeAnswer: null as number | "abort" | null,
     /** Replaces what GET /v1/document-links finds. */
@@ -152,9 +154,13 @@ export async function library(
       state.uploads.push({ key: request.headers()["idempotency-key"]!, body });
       const answer = state.uploadAnswers.shift();
       if (answer === "abort") return route.abort("connectionfailed");
-      if (answer) return refuse(route, answer);
+      if (answer && answer !== "lost") return refuse(route, answer);
+      // As the server does: a key it has already served gets the first answer again, and nothing is stored.
+      const key = state.uploads.at(-1)!.key;
+      const served = state.served.get(key);
+      if (served) return json(route, 201, served);
       const added = doc({
-        id: id(50),
+        id: id(50 + state.served.size),
         kind: "driver_document",
         name: "scan.png",
         content_type: "image/png",
@@ -162,8 +168,9 @@ export async function library(
         added_at: NOW,
         can_remove: true,
       });
+      state.served.set(key, added);
       state.items = [added, ...state.items];
-      return json(route, 201, added);
+      return answer === "lost" ? route.abort("connectionfailed") : json(route, 201, added);
     }
     const file = /^\/v1\/documents\/[^/]+\/([^/]+)\/file$/.exec(path);
     if (file && method === "GET") {

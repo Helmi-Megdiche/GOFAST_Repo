@@ -212,7 +212,9 @@ function Documents({ role }: { role: ShellRole }) {
         </Card>
       )}
       {kinds.length ? (
+        // A new dialog after a removal: the keys it kept would have the server repeat the answer of a document that is gone.
         <AddDocumentDialog
+          key={reread}
           open={adding}
           kinds={kinds}
           onClose={(stale) => {
