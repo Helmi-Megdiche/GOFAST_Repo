@@ -2103,7 +2103,9 @@
         },
         "dismissFor": "Dismiss the alert: {text}",
         "openOrderFor": "Open the order: {text}",
-        "openDriverFor": "Open the driver: {text}"
+        "openDriverFor": "Open the driver: {text}",
+        "named": "{text}, {time}",
+        "ranked": "{text} ({rank})"
       }
     },
     "orders": {

@@ -2103,7 +2103,9 @@
         },
         "dismissFor": "Fermer l'alerte : {text}",
         "openOrderFor": "Voir la commande : {text}",
-        "openDriverFor": "Voir le livreur : {text}"
+        "openDriverFor": "Voir le livreur : {text}",
+        "named": "{text}, {time}",
+        "ranked": "{text} ({rank})"
       }
     },
     "orders": {

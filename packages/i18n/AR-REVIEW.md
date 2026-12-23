@@ -2807,10 +2807,12 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.shell.alerts.kind.ttnDown` | منصة TTN لا تستجيب: الفواتير في الانتظار وسترسل لاحقا | TTN ne répond pas : les factures attendent et partiront plus tard | [ ] |
 | `backoffice.shell.alerts.kind.ttnRejected` | الطلب <n></n>: رفضت منصة TTN الفاتورة، يجب تصحيحها بفاتورة تعديل | Commande <n></n> : facture refusée par TTN, à corriger par un avoir | [ ] |
 | `backoffice.shell.alerts.label` | التنبيهات | Alertes | [ ] |
+| `backoffice.shell.alerts.named` | {text}، {time} | {text}, {time} | [ ] |
 | `backoffice.shell.alerts.openDriver` | عرض السائق | Voir le livreur | [ ] |
 | `backoffice.shell.alerts.openDriverFor` | عرض السائق: {text} | Voir le livreur : {text} | [ ] |
 | `backoffice.shell.alerts.openOrder` | عرض الطلب | Voir la commande | [ ] |
 | `backoffice.shell.alerts.openOrderFor` | عرض الطلب: {text} | Voir la commande : {text} | [ ] |
+| `backoffice.shell.alerts.ranked` | {text} ({rank}) | {text} ({rank}) | [ ] |
 | `backoffice.shell.closeMenu` | إغلاق القائمة | Fermer le menu | [ ] |
 | `backoffice.shell.language` | اللغة | Langue | [ ] |
 | `backoffice.shell.menu` | القائمة | Menu | [ ] |

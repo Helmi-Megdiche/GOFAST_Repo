@@ -406,6 +406,64 @@ test("R701 A22 does not read again for an alert that is not about cash", async (
   await expect.poll(() => reads(api, "/v1/cash-sessions")).toBe(before + 1);
 });
 
+/** Every accessible name of the buttons and links of the tray. */
+const trayNames = (tray: ReturnType<Page["getByRole"]>) =>
+  tray.locator("button, a").evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")));
+
+for (const locale of LOCALES) {
+  test(`#342 in ${locale.code}: two cash alerts of the same kind are told apart by their time, then by a rank, and axe passes`, async ({
+    page,
+  }) => {
+    const live = await fakeLive(page);
+    await dispatch(page);
+    await page.goto(`/${locale.code}/dispatch`);
+    await expect.poll(() => live.sockets.length).toBe(1);
+    live.send(ready);
+    const ceiling = (created_at: string) =>
+      alertFrame("ceilingWarn", {
+        rule: "R701",
+        order_id: null,
+        tracking_number: null,
+        driver_id: uid(),
+        created_at,
+      });
+    live.send(ceiling("2026-12-18T10:00:00Z"));
+    live.send(ceiling("2026-12-18T10:05:00Z"));
+    live.send(ceiling("2026-12-18T10:05:30Z"));
+    const tray = page.getByRole("status").filter({ has: page.getByRole("button") });
+    await expect(tray.getByRole("listitem")).toHaveCount(3);
+
+    // The time on screen is Tunis time (UTC+1), left-to-right in every language; the rank is in the names only.
+    const times = tray.locator("time[dir=ltr]");
+    await expect(times).toHaveText([/11\D+05/, /11\D+05/, /11\D+00/]);
+    await expect(tray).not.toContainText("(2)");
+
+    const names = await trayNames(tray);
+    expect(names).toHaveLength(6);
+    expect(new Set(names).size).toBe(6);
+    for (const name of names) expect(name).toMatch(/11\D+0[05]/);
+    // Newest first: the later one of the two at 11:05 carries the rank, the older one does not.
+    expect(names.map((n) => /\(2\)$/.test(n!))).toEqual([true, true, false, false, false, false]);
+    await checkPage(page, locale);
+  });
+}
+
+test("#342 dismissing one of two alerts of the same minute leaves the other", async ({ page }) => {
+  const live = await fakeLive(page);
+  await dispatch(page);
+  await connected(page, live, "/fr/dispatch");
+  const other = "5f1d7c1e-0a52-4c0e-9b6a-1c1a1f5b2002";
+  for (const driver_id of [DRIVER, other])
+    live.send(alertFrame("ceilingWarn", { order_id: null, tracking_number: null, driver_id }));
+  const tray = page.getByRole("list", { name: "Alertes" });
+  await expect(tray.getByRole("listitem")).toHaveCount(2);
+  // The second to arrive is on top and carries the rank.
+  await tray.getByRole("button", { name: /\(2\)$/ }).click();
+  await expect(tray.getByRole("listitem")).toHaveCount(1);
+  await expect(tray.getByRole("link")).toHaveAttribute("href", `/fr/livreurs/${DRIVER}`);
+  await expect(tray.getByRole("button", { name: /\(2\)$/ })).toHaveCount(0);
+});
+
 for (const locale of LOCALES.filter((l) => l.code !== "en")) {
   for (const viewport of VIEWPORTS) {
     test(`T42 R303 the alert tray in ${locale.code} at ${viewport.width}px: lang, dir, no horizontal scroll, axe`, async ({

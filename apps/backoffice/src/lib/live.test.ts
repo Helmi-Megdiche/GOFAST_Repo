@@ -3,6 +3,7 @@ import {
   ALERT_KINDS,
   CASH_ALERT_KINDS,
   addAlert,
+  alertNames,
   alertTarget,
   backoffDelay,
   createSeen,
@@ -160,5 +161,61 @@ describe("CASH_ALERT_KINDS (R701: what makes A22 read again)", () => {
       ].sort(),
     );
     for (const kind of CASH_ALERT_KINDS) expect(ALERT_KINDS).toContain(kind);
+  });
+});
+
+describe("parseAlert: created_at (shown on the notice)", () => {
+  it("refuses a notice whose created_at is missing or is not a date", () => {
+    for (const created_at of [undefined, null, 12, "", "yesterday", "2026-13-45T99:00:00Z"])
+      expect(parseAlert({ ...alert(), created_at } as never), String(created_at)).toBeNull();
+    expect(parseAlert({ ...alert(), created_at: "2026-12-18T10:00:00.123+01:00" })).not.toBeNull();
+  });
+});
+
+describe("alertNames (#342): no two notices are named the same", () => {
+  type Item = { alert_id: string; created_at: string; text: string };
+  const item = (alert_id: string, created_at: string, text = "Caisse"): Item => ({
+    alert_id,
+    created_at,
+    text,
+  });
+  const names = (items: Item[]) =>
+    Object.fromEntries(
+      alertNames(
+        items,
+        (a) => `${a.text}, ${a.created_at.slice(11, 16)}`,
+        (name, rank) => `${name} (${rank})`,
+      ),
+    );
+
+  it("leaves names that already differ, by their text or their time", () => {
+    expect(
+      names([
+        item("c", "2026-12-18T10:05:00Z"),
+        item("b", "2026-12-18T10:00:00Z", "Écart"),
+        item("a", "2026-12-18T10:00:00Z"),
+      ]),
+    ).toEqual({ a: "Caisse, 10:00", b: "Écart, 10:00", c: "Caisse, 10:05" });
+  });
+
+  it("ranks the later ones of the same minute, counted from the oldest, whatever the order they arrived in", () => {
+    // newest arrival first, as the tray holds them
+    expect(
+      names([
+        item("first", "2026-12-18T10:00:01Z"),
+        item("last", "2026-12-18T10:00:50Z"),
+        item("middle", "2026-12-18T10:00:30Z"),
+      ]),
+    ).toEqual({
+      first: "Caisse, 10:00",
+      middle: "Caisse, 10:00 (2)",
+      last: "Caisse, 10:00 (3)",
+    });
+  });
+
+  it("at the very same instant, the one that arrived first is the oldest", () => {
+    expect(
+      names([item("second", "2026-12-18T10:00:00Z"), item("first", "2026-12-18T10:00:00Z")]),
+    ).toEqual({ first: "Caisse, 10:00", second: "Caisse, 10:00 (2)" });
   });
 });

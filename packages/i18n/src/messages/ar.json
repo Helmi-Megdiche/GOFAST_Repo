@@ -2103,7 +2103,9 @@
         },
         "dismissFor": "إغلاق التنبيه: {text}",
         "openOrderFor": "عرض الطلب: {text}",
-        "openDriverFor": "عرض السائق: {text}"
+        "openDriverFor": "عرض السائق: {text}",
+        "named": "{text}، {time}",
+        "ranked": "{text} ({rank})"
       }
     },
     "orders": {
