@@ -16,13 +16,15 @@ import {
   type ZonesAnswer,
 } from "@/lib/drivers";
 import { sameId } from "@/lib/live";
-import { DateOnly, DateTime } from "../format";
+import { DateTime } from "../format";
 import { ForbiddenPage, Loading, ReadError } from "../orders/read-states";
 import { useRead } from "../orders/use-read";
 import { useSession } from "../session";
+import { ActivityTiles } from "./activity-tiles";
+import { CashCard } from "./cash-card";
 import { DevicesCard } from "./devices-card";
+import { DocumentsCard } from "./documents-card";
 import { EditForm } from "./edit-form";
-import { PaperBadge } from "./paper-badge";
 
 /** What a write left to say after the screen has read the driver again. */
 type Notice = "saved" | "revoked" | "registrationOpened" | "activePhone" | null;
@@ -31,9 +33,14 @@ type Notice = "saved" | "revoked" | "registrationOpened" | "activePhone" | null;
 const canManage = (role: string | null, row: "DR19" | "DR20") =>
   role !== null && isBackofficeRole(role) && rightOf(role as BackofficeRole, row) === "G";
 
+/** DR27 (the cash sessions) is not the drivers row: Admin has none, so the card is not drawn and the route not asked. */
+const seesCash = (role: string | null) =>
+  role !== null && isBackofficeRole(role) && rightOf(role as BackofficeRole, "DR27") !== "–";
+
 /**
- * A13, the profile part (BO-11, DR19, DR20): zones, vehicle, papers and phones of one driver. Not drawn, because the API does not return
- * them: courses, success rate, rating, cash and the documents themselves (BO-11 rest, #62).
+ * A13 (BO-11, DR19, DR20, DR27): the figures of the last 30 days, the papers, the cash held, then the zones, vehicle and phones of one driver.
+ * The figures and the cash are read on their own, so the page shows even when one of them fails. Not drawn: the rating (ESP-07) and the
+ * earnings (LIV-11, GES-06), which are L2, and copies of the papers (GES-02, L2).
  */
 export function DriverScreen({ id }: { id: string }) {
   const t = useTranslations("backoffice.drivers.detail");
@@ -41,6 +48,7 @@ export function DriverScreen({ id }: { id: string }) {
   const role = state.phase === "ready" && state.me ? state.me.role : null;
   const canEdit = canManage(role, "DR19");
   const canPhones = canManage(role, "DR20");
+  const canCash = seesCash(role);
   // Live (LIVE2): a new position, or going on or off duty, reads this driver again, quietly.
   const { answer, reload } = useRead(
     (client) => fetchDriver(client, id),
@@ -75,6 +83,7 @@ export function DriverScreen({ id }: { id: string }) {
           profile={answer.profile}
           canEdit={canEdit}
           canPhones={canPhones}
+          canCash={canCash}
           notice={notice}
           onChanged={(what) => {
             setNotice(what);
@@ -91,6 +100,7 @@ function Found({
   profile,
   canEdit,
   canPhones,
+  canCash,
   notice,
   onChanged,
 }: {
@@ -98,6 +108,7 @@ function Found({
   profile: DriverProfile;
   canEdit: boolean;
   canPhones: boolean;
+  canCash: boolean;
   notice: Notice;
   onChanged: (what: Notice) => void;
 }) {
@@ -120,6 +131,8 @@ function Found({
     <>
       <PageHeader
         title={item.name}
+        // A Latin name keeps its own order (its final dot) on the Arabic page.
+        className="[&_h1]:[unicode-bidi:plaintext]"
         actions={
           <Badge tone={item.on_duty ? "success" : "neutral"}>
             {item.on_duty ? list("onDuty") : list("offDuty")}
@@ -141,14 +154,25 @@ function Found({
       ) : null}
       {isBlocked(item) ? <Alert tone="warning">{t("blocked")}</Alert> : null}
 
-      <div className="grid items-start gap-6 lg:grid-cols-2">
+      <ActivityTiles driverId={item.driver_id} />
+
+      <div className={canCash ? "grid gap-6 lg:grid-cols-2" : "grid gap-6"}>
+        <DocumentsCard item={item} profile={profile} wide={!canCash} />
+        {canCash ? <CashCard driverId={item.driver_id} /> : null}
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-2">
         <Card as="section" aria-labelledby="identity-title" className="flex flex-col gap-3">
-          <h2 id="identity-title" className="sr-only">
-            {item.name}
+          <h2 id="identity-title" className="text-h4">
+            {t("identityTitle")}
           </h2>
           <KeyValue
             items={[
               { term: t("phone"), value: <Ltr>{formatPhone(item.phone) || item.phone}</Ltr> },
+              {
+                term: t("vehicle"),
+                value: profile.vehicle_kind ? vehicles(profile.vehicle_kind) : t("notSet"),
+              },
               {
                 term: t("lastSeen"),
                 value: item.last_seen_at ? (
@@ -160,28 +184,6 @@ function Found({
               {
                 term: t("platform"),
                 value: item.device_platform ? platforms(item.device_platform) : t("notSet"),
-              },
-            ]}
-          />
-        </Card>
-
-        <Card as="section" aria-labelledby="papers-title" className="flex flex-col gap-3">
-          <h2 id="papers-title" className="text-h4">
-            {t("vehicleTitle")}
-          </h2>
-          <KeyValue
-            items={[
-              {
-                term: t("vehicle"),
-                value: profile.vehicle_kind ? vehicles(profile.vehicle_kind) : t("notSet"),
-              },
-              {
-                term: t("insurance"),
-                value: <Paper state={item.papers.insurance} until={profile.insurance_until} />,
-              },
-              {
-                term: t("inspection"),
-                value: <Paper state={item.papers.inspection} until={profile.inspection_until} />,
               },
             ]}
           />
@@ -214,14 +216,16 @@ function Found({
         </Card>
 
         {canPhones ? (
-          <DevicesCard
-            driverId={item.driver_id}
-            phone={item.phone}
-            registrationUntil={item.phone_registration_until}
-            onRegistration={onChanged}
-            onRevoked={() => onChanged("revoked")}
-            onActivity={() => onChanged(null)}
-          />
+          <div className="grid lg:col-span-2">
+            <DevicesCard
+              driverId={item.driver_id}
+              phone={item.phone}
+              registrationUntil={item.phone_registration_until}
+              onRegistration={onChanged}
+              onRevoked={() => onChanged("revoked")}
+              onActivity={() => onChanged(null)}
+            />
+          </div>
         ) : null}
       </div>
 
@@ -240,26 +244,5 @@ function Found({
         )
       ) : null}
     </>
-  );
-}
-
-/** One paper: the state as the API gives it, and the date the staff typed (a date, no time). */
-function Paper({
-  state,
-  until,
-}: {
-  state: DriverItem["papers"]["insurance"];
-  until: string | null;
-}) {
-  const t = useTranslations("backoffice.drivers.detail");
-  return (
-    <span className="flex flex-col items-end gap-1">
-      <PaperBadge state={state} />
-      {until ? (
-        <span className="text-2xs text-muted">
-          {t.rich("until", { date: () => <DateOnly value={until} /> })}
-        </span>
-      ) : null}
-    </span>
   );
 }

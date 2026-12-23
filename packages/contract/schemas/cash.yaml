@@ -341,3 +341,37 @@ MissionCash:
     entered_at:
       description: When the driver's entry was recorded (the API clock).
       $ref: "common.yaml#/UtcTimestamp"
+DriverCash:
+  type: object
+  description: >-
+    BO-11, DR27, screen A13: the cash a driver holds now against the ceilings (R304, R701), and the gaps of their sessions counted over the last
+    30 days in Africa/Tunis, today included (R703; the 30 days are PROVISIONAL, from the A13 mockup). Missing and extra money are never netted.
+  required: [driver_id, ceilings, committed, handover_due_at, late, gaps]
+  additionalProperties: false
+  properties:
+    driver_id: { $ref: "common.yaml#/ResourceId" }
+    ceilings: { $ref: "#/CashCeilings" }
+    committed:
+      type: object
+      description: >-
+        The cash the driver's active missions will collect, per segment: with the money held it counts against the ceiling when a mission is
+        given (R304, D8), as `committed_millimes` of `GET /v1/dispatch/drivers`.
+      required: [b2b_millimes, b2c_millimes]
+      additionalProperties: false
+      properties:
+        b2b_millimes: { $ref: "common.yaml#/Money" }
+        b2c_millimes: { $ref: "common.yaml#/Money" }
+    handover_due_at:
+      description: When the money held is due (as in `CashSessionFields`), from the oldest collection not yet counted. Null when nothing is held.
+      oneOf: [{ $ref: "common.yaml#/UtcTimestamp" }, { type: "null" }]
+    late:
+      type: boolean
+      description: True when `handover_due_at` is past. A late driver gets no new cash mission (R304).
+    gaps:
+      type: object
+      required: [sessions, missing_millimes, extra_millimes]
+      additionalProperties: false
+      properties:
+        sessions: { type: integer, minimum: 0, description: The sessions whose counted amount is not the expected one. A right count the driver disputes is not here. }
+        missing_millimes: { $ref: "common.yaml#/Money" }
+        extra_millimes: { $ref: "common.yaml#/Money" }

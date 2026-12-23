@@ -976,6 +976,14 @@ const DEFS: Record<string, Def> = {
   },
   // BO-11 DR19 (#189): the drivers list, one driver, a new driver and the registration of their phone.
   listDrivers: { success: 200, prepare: async () => ({ method: "GET", url: "/v1/drivers" }) },
+  getDriverPerformance: {
+    success: 200,
+    prepare: async () => ({ method: "GET", url: `/v1/drivers/${actors.driver!.id}/performance` }),
+  },
+  getDriverCash: {
+    success: 200,
+    prepare: async () => ({ method: "GET", url: `/v1/drivers/${actors.driver!.id}/cash` }),
+  },
   getDriver: {
     success: 200,
     prepare: async () => ({ method: "GET", url: `/v1/drivers/${actors.driver!.id}` }),

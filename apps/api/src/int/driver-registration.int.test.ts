@@ -239,9 +239,11 @@ describe("LIV-01 BO-11: the driver's first launch", () => {
       device_platform: null,
       vehicle_kind: null,
       zones: [],
+      licence_until: null,
       insurance_until: null,
       inspection_until: null,
-      papers: { insurance: "missing", inspection: "missing" },
+      papers: { licence: "missing", insurance: "missing", inspection: "missing" },
+      renewals: [],
       phone_registration_until: null,
     });
     const r = await open(staff, id, number);
@@ -699,7 +701,7 @@ describe("BO-11 DR19: the two staff writes", () => {
       for (const work of [
         sql`select core.create_driver('Ali Test', ${phone()})`,
         sql`select core.open_driver_registration(${d.id}::uuid, ${d.number}, ${at}::timestamptz, ${at}::timestamptz + interval '1 hour')`,
-        sql`select * from core.driver_list_rows(null, null, null, 10, ${at}::timestamptz)`,
+        sql`select * from core.driver_list_rows(null, null, null, 10, ${at}::timestamptz, 30)`,
       ]) {
         // The session says logistics; the stored account says otherwise.
         const error = await db
@@ -793,7 +795,7 @@ describe("BO-11 DR19: the drivers list", () => {
       zones: [zone],
       insurance_until: "2030-03-10",
       inspection_until: "2030-03-11",
-      papers: { insurance: "expired", inspection: "ok" },
+      papers: { licence: "missing", insurance: "expired", inspection: "ok" },
       device_platform: "android",
       last_seen_at: "2026-01-02T10:00:00.000Z",
     });

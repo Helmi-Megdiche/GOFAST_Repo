@@ -710,6 +710,7 @@ export const driverProfiles = core.table("driver_profiles", {
     .primaryKey()
     .references(() => accounts.id),
   vehicleKind: text("vehicle_kind"),
+  licenceUntil: date("licence_until"),
   insuranceUntil: date("insurance_until"),
   inspectionUntil: date("inspection_until"),
 });

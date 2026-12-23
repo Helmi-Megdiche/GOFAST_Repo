@@ -1907,6 +1907,7 @@ describe("T14 GH-290 R302 DR19: the profile of a driver (HTTP)", () => {
         driver_id: driver.id,
         zones: [],
         vehicle_kind: null,
+        licence_until: null,
         insurance_until: null,
         inspection_until: null,
       },
@@ -1926,6 +1927,7 @@ describe("T14 GH-290 R302 DR19: the profile of a driver (HTTP)", () => {
     const body = {
       zones: [zones[0], zones[1]],
       vehicle_kind: "utilitaire_leger",
+      licence_until: "2027-02-01",
       insurance_until: "2027-03-01",
       inspection_until: "2027-04-02",
     };

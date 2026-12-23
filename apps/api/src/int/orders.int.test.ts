@@ -377,14 +377,17 @@ describe("definer functions", () => {
       "driver_enrol", // the form with a platform
       "driver_last_position", // BOR1 (0081): internal, the one place that says where a position comes from
       "driver_list_rows",
+      "driver_listed", // RB4 (0119): internal, owned by fastgo_driver_writer, called by the two driver-page reads
       "driver_me",
       "driver_mission_items",
       "driver_missions",
+      "driver_performance", // RB4 (0119): DR19, owned by fastgo_order_writer, called by the app; it checks the role
       "driver_position_live", // BOR1 (0081): the trigger of core.driver_duty, writes driver.position
       "driver_proof_alert", // GH-230 (0050): R404, internal, owned by fastgo_driver_writer
       "driver_register_device",
       "driver_registration_open",
       "driver_registration_wrong_code",
+      "driver_renewals_total", // RB4 (0119): owned by fastgo_driver_writer, called by the app
       "driver_sign_in_row",
       "edit_order", // BO-04 DR06 (0059): the whole write of an edit, owned by fastgo_order_writer, called by the app; it re-checks role, state and missions
       "email_order_payload", // CLX1 (0082): the confirmation e-mail, read by the worker
@@ -792,6 +795,9 @@ describe("definer functions", () => {
         "refuse_driver_application",
         "start_driver_application",
         "submit_driver_application",
+        // RB4 (0119): the app calls the total; the two driver-page definers of the other writers call driver_listed
+        "driver_listed",
+        "driver_renewals_total",
       ];
       // 0097: the one definer of the cash writer in `core`, for the driver reads (driver_missions).
       if (f.proname === "mission_cash_recorded_elsewhere") {
@@ -814,6 +820,7 @@ describe("definer functions", () => {
             "create_driver",
             "open_driver_registration",
             "driver_list_rows",
+            "driver_renewals_total",
             "driver_register_device",
             "driver_registration_open",
             "driver_registration_wrong_code",
@@ -888,6 +895,7 @@ describe("definer functions", () => {
         "declare_loss",
         "driver_account_exists",
         "driver_block_reasons",
+        "driver_performance", // RB4 (0119)
         "edit_order", // BO-04 DR06 (0059)
         "dispatch_actor",
         "dispatch_counts",

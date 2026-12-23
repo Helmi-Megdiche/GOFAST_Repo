@@ -3,6 +3,7 @@ import type { components } from "@fastgo/contract";
 import type { FastifyRequest } from "fastify";
 import { Operation } from "../http/operation.ts";
 import { PROVISIONAL } from "../provisional.ts";
+import { DriverPageService } from "./driver-page.service.ts";
 import { RegistrationService } from "./registration.service.ts";
 
 type Schemas = components["schemas"];
@@ -18,10 +19,13 @@ const localeOf = (req: FastifyRequest): string => {
   return first === "ar" || first === "en" ? first : "fr";
 };
 
-/** BO-11, LIV-01 (#189): the drivers list, a new driver, the registration of their phone and the first launch of the app. */
+/** BO-11, LIV-01 (#189): the drivers list, the driver page, a new driver, the registration of their phone and the first launch of the app. */
 @Controller("v1")
 export class RegistrationController {
-  constructor(@Inject(RegistrationService) private readonly registration: RegistrationService) {}
+  constructor(
+    @Inject(RegistrationService) private readonly registration: RegistrationService,
+    @Inject(DriverPageService) private readonly page: DriverPageService,
+  ) {}
 
   @Get("drivers")
   @HttpCode(200)
@@ -45,6 +49,26 @@ export class RegistrationController {
     @Req() req: FastifyRequest,
   ): Promise<Schemas["DriverListItem"]> {
     return this.registration.get(req.actor as Signed, id);
+  }
+
+  @Get("drivers/:id/performance")
+  @HttpCode(200)
+  @Operation("getDriverPerformance")
+  getDriverPerformance(
+    @Param("id") id: string,
+    @Req() req: FastifyRequest,
+  ): Promise<Schemas["DriverPerformance"]> {
+    return this.page.performance(req.actor as Signed, id);
+  }
+
+  @Get("drivers/:id/cash")
+  @HttpCode(200)
+  @Operation("getDriverCash")
+  getDriverCash(
+    @Param("id") id: string,
+    @Req() req: FastifyRequest,
+  ): Promise<Schemas["DriverCash"]> {
+    return this.page.cash(req.actor as Signed, id);
   }
 
   @Post("drivers")

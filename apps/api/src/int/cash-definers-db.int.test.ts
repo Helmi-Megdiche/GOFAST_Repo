@@ -1307,6 +1307,7 @@ describe("the steps: handover, count, confirm, resolve (T27, DR28, DR29, EX17, C
       "resolve_cash_gap",
       "read_cash_session",
       "enter_mission_cash",
+      "driver_cash", // 0119: the cash card of A13, checks the role itself (DR27)
     ]);
     expect(r.map((x) => x.proname)).toEqual(
       expect.arrayContaining([

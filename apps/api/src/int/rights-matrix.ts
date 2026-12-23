@@ -257,8 +257,11 @@ export const ROWS: Row[] = [
       read("getDriverApplicationDocument"),
       write("acceptDriverApplication"),
       write("refuseDriverApplication"),
+      // RB4 (BO-11): what a driver did over 30 days (screen A13).
+      read("getDriverPerformance"),
     ],
-    missing: { what: "the documents kept on the file of a driver (BO-11)", blockedBy: BO },
+    // Only the end dates of the papers are kept (RB4).
+    missing: { what: "the scans of the driver's documents", blockedBy: "GES-02 is L2" },
   },
   {
     id: "DR20",
@@ -330,8 +333,8 @@ export const ROWS: Row[] = [
   {
     id: "DR27",
     letters: { Dir: "V", Ops: "V", Log: "V", Cpt: "V", Cai: "V" },
-    operations: [],
-    blockedBy: `cash desks: ${BO}`,
+    // RB4 (BO-11): the cash one driver holds. The sessions list and one session are in `NO_ROW` below.
+    operations: [read("getDriverCash")],
   },
   { id: "DR28", letters: { Cai: "A" }, operations: [], blockedBy: `count a cash handover: ${BO}` },
   {

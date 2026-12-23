@@ -2903,7 +2903,8 @@
           "vehicle": "Véhicule",
           "zones": "Zones",
           "insurance": "Assurance",
-          "inspection": "Visite technique"
+          "inspection": "Visite",
+          "licence": "Permis"
         },
         "onDuty": "En service",
         "offDuty": "Hors service",
@@ -2922,9 +2923,24 @@
         "ios": "iPhone (l'application doit rester ouverte)"
       },
       "papers": {
-        "ok": "À jour",
-        "expired": "Expirée",
-        "missing": "Non renseignée"
+        "licence": {
+          "ok": "À jour",
+          "expired": "Expiré",
+          "missing": "Non renseigné",
+          "ends": "{days, plural, =0 {Expire aujourd'hui} one {Expire dans # j} other {Expire dans # j}}"
+        },
+        "insurance": {
+          "ok": "À jour",
+          "expired": "Expirée",
+          "missing": "Non renseignée",
+          "ends": "{days, plural, =0 {Expire aujourd'hui} one {Expire dans # j} other {Expire dans # j}}"
+        },
+        "inspection": {
+          "ok": "À jour",
+          "expired": "Expirée",
+          "missing": "Non renseignée",
+          "ends": "{days, plural, =0 {Expire aujourd'hui} one {Expire dans # j} other {Expire dans # j}}"
+        }
       },
       "vehicles": {
         "scooter": "Scooter",
@@ -2947,7 +2963,6 @@
         "notSet": "Non renseigné",
         "zonesTitle": "Zones couvertes",
         "zonesNone": "Aucune zone : ce livreur ne peut recevoir aucune mission.",
-        "vehicleTitle": "Véhicule et papiers",
         "vehicle": "Véhicule",
         "insurance": "Assurance",
         "inspection": "Visite technique",
@@ -2980,8 +2995,10 @@
             "busy": "Le serveur est occupé : rien n'a été enregistré. Réessayez.",
             "unavailable": "Le service ne répond pas : rien n'a été enregistré.",
             "dateIncomplete": "Date incomplète : terminez de la saisir ou videz le champ.",
-            "unsure": "La connexion a été coupée : la fiche n'est peut-être pas enregistrée. Réessayez, c'est sans risque."
-          }
+            "unsure": "La connexion a été coupée : la fiche n'est peut-être pas enregistrée. Réessayez, c'est sans risque.",
+            "licence_until": "Date de permis invalide."
+          },
+          "licence": "Permis valable jusqu'au"
         },
         "devices": {
           "title": "Téléphones",
@@ -3031,6 +3048,41 @@
               "unsure": "La connexion a été coupée : l'enregistrement est peut-être ouvert. Réessayez, c'est sans risque."
             }
           }
+        },
+        "documentsTitle": "Documents",
+        "identityTitle": "Véhicule et coordonnées",
+        "licence": "Permis",
+        "noDate": "Aucune date saisie",
+        "activity": {
+          "loading": "Chargement de l'activité…",
+          "error": "Impossible de charger l'activité de ce livreur.",
+          "retry": "Réessayer",
+          "missions": "Courses 30 j",
+          "missionsDetail": "Collectes et livraisons",
+          "success": "Réussite",
+          "successDetail": "{count, plural, one {<succeeded></succeeded> réussie sur <total></total>} other {<succeeded></succeeded> réussies sur <total></total>}}",
+          "noMission": "Aucune course terminée sur la période.",
+          "onTime": "Dans le délai",
+          "onTimeDetail": "{count, plural, one {<onTime></onTime> livraison sur <total></total> à l'heure} other {<onTime></onTime> livraisons sur <total></total> à l'heure}}",
+          "noTimed": "Aucune livraison avec un délai promis.",
+          "period": "Du <from></from> au <to></to>."
+        },
+        "cash": {
+          "title": "Caisse",
+          "link": "Voir les caisses",
+          "loading": "Chargement de la caisse…",
+          "error": "Impossible de charger la caisse de ce livreur.",
+          "retry": "Réessayer",
+          "of": "<held></held> sur <ceiling></ceiling>",
+          "meterText": "{held} sur {ceiling} : {state}",
+          "committed": "Missions déjà confiées : <amount></amount>",
+          "handover": "Remise des espèces",
+          "due": "À remettre avant le <date></date>",
+          "nothingDue": "Rien à remettre",
+          "gaps": "Écarts sur 30 j",
+          "noGap": "Aucun écart",
+          "missing": "Manquant : <amount></amount>",
+          "extra": "En trop : <amount></amount>"
         }
       },
       "zone": {
@@ -3060,6 +3112,10 @@
           "unavailable": "Le service ne répond pas : rien n'a été créé.",
           "unsure": "La connexion a été coupée : le livreur est peut-être créé. Vérifiez la liste avant de réessayer."
         }
+      },
+      "renewals": {
+        "label": "Documents à renouveler",
+        "detail": "Expirés ou sous 30 jours"
       }
     },
     "dashboard": {

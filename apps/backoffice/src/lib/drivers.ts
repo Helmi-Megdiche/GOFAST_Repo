@@ -2,8 +2,9 @@ import type { components } from "@fastgo/contract";
 import { normalizePhone } from "@fastgo/domain";
 import type { Locale } from "@fastgo/i18n";
 import type { ApiClient } from "./api";
+import { NUMBER_LOCALE } from "./orders-report";
 
-// 26c-6 BO-11 DR19 DR20 R302: the reads and writes of the drivers screens (A12 list, A13 profile), mapped to what a screen does with them.
+// 26c-6 BO-11 DR19 DR20 DR27 R302: the reads and writes of the drivers screens (A12 list, A13 profile), mapped to what a screen does with them.
 // A cut or a timeout on a read is `unavailable` (on a write it is `unsure`); a 401 asks the session to read again; a 403 is the no-access page (reads) or a message (writes).
 
 export type DriverItem = components["schemas"]["DriverListItem"];
@@ -13,6 +14,9 @@ export type Zone = components["schemas"]["ZoneStaff"];
 export type Device = components["schemas"]["Device"];
 export type PaperState = components["schemas"]["PaperState"];
 export type VehicleKind = components["schemas"]["VehicleKind"];
+export type PaperKind = components["schemas"]["DriverPaperKind"];
+export type DriverPerformance = components["schemas"]["DriverPerformance"];
+export type DriverCash = components["schemas"]["DriverCash"];
 
 const VEHICLE_RECORD: Record<VehicleKind, true> = {
   scooter: true,
@@ -32,7 +36,41 @@ export type Failure = { status: "unauthorized" | "forbidden" | "unavailable" };
 const failure = (code: number): Failure["status"] =>
   code === 401 ? "unauthorized" : code === 403 ? "forbidden" : "unavailable";
 
-/** A driver whose insurance or inspection is not `ok` cannot be assigned (R302). */
+const PAPER_KIND_RECORD: Record<PaperKind, true> = {
+  licence: true,
+  insurance: true,
+  inspection: true,
+};
+/** The papers with an end date, in the order the screens show them. */
+export const PAPER_KINDS = Object.keys(PAPER_KIND_RECORD) as PaperKind[];
+
+export type PaperStatus = { kind: PaperState } | { kind: "ends"; days: number };
+
+/**
+ * What one badge says (BO-11). The state comes from `papers`; a paper still `ok` that is in `renewals` ends in `days_left` days (0 is today).
+ * No date is compared in the browser.
+ */
+export function paperStatus(
+  item: Pick<DriverItem, "papers" | "renewals">,
+  paper: PaperKind,
+): PaperStatus {
+  const state = item.papers[paper];
+  const renewal = state === "ok" ? item.renewals.find((r) => r.paper === paper) : undefined;
+  return renewal ? { kind: "ends", days: renewal.days_left } : { kind: state };
+}
+
+/** A part of a total as a whole percentage, rounded DOWN so that 99,6 % never reads as 100 %. Null when there is no total. */
+export const floorPercent = (part: number, total: number): number | null =>
+  total > 0 ? Math.floor((part * 100) / total) : null;
+
+export const formatPercent = (percent: number, locale: Locale): string =>
+  new Intl.NumberFormat(NUMBER_LOCALE[locale], { style: "percent" }).format(percent / 100);
+
+/** How full the meter of a ceiling is, 0 to 100 (R701). */
+export const meterPercent = (held: number, ceiling: number): number =>
+  held <= 0 ? 0 : Math.min(100, floorPercent(held, ceiling) ?? 100);
+
+/** A driver whose insurance or inspection is not `ok` cannot be assigned (R302). The licence never blocks. */
 export const isBlocked = (item: Pick<DriverItem, "papers">): boolean =>
   item.papers.insurance !== "ok" || item.papers.inspection !== "ok";
 
@@ -73,7 +111,7 @@ async function readAll<T>(
 }
 
 export type DriversAnswer =
-  | { status: "ok"; items: DriverItem[]; nextCursor: string | null }
+  | { status: "ok"; items: DriverItem[]; nextCursor: string | null; renewalsTotal: number }
   | { status: "rejected" }
   | Failure;
 
@@ -87,7 +125,12 @@ export async function fetchDrivers(
       params: { query: { limit: 20, ...(cursor ? { cursor } : {}) } },
     });
     if (response.ok && data)
-      return { status: "ok", items: data.items, nextCursor: data.next_cursor };
+      return {
+        status: "ok",
+        items: data.items,
+        nextCursor: data.next_cursor,
+        renewalsTotal: data.renewals_total,
+      };
     if (response.status === 400) return { status: "rejected" };
     return { status: failure(response.status) };
   } catch {
@@ -120,6 +163,30 @@ export async function fetchDriver(client: ApiClient, id: string): Promise<Driver
     return { status: "unavailable" };
   }
 }
+
+export type OwnAnswer<T> = { status: "ok"; data: T } | Failure;
+
+/** A part of A13 read on its own: its failure is said on its card and the rest of the page stays. */
+async function readOwn<T>(
+  get: () => Promise<{ data?: T; response: Response }>,
+): Promise<OwnAnswer<T>> {
+  try {
+    const { data, response } = await get();
+    return response.ok && data ? { status: "ok", data } : { status: failure(response.status) };
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
+/** GET /v1/drivers/{id}/performance (DR19): the counts of the last 30 days. */
+export const fetchDriverPerformance = (client: ApiClient, id: string) =>
+  readOwn<DriverPerformance>(() =>
+    client.GET("/v1/drivers/{id}/performance", { params: { path: { id } } }),
+  );
+
+/** GET /v1/drivers/{id}/cash (DR27: not Admin, the screen does not ask): cash held, handover time and gaps. */
+export const fetchDriverCash = (client: ApiClient, id: string) =>
+  readOwn<DriverCash>(() => client.GET("/v1/drivers/{id}/cash", { params: { path: { id } } }));
 
 export type ZonesAnswer = { status: "ok"; zones: Zone[] } | Failure;
 
@@ -159,6 +226,7 @@ export async function fetchDevices(client: ApiClient, driverId: string): Promise
 export const FORM_FIELDS = [
   "zones",
   "vehicle_kind",
+  "licence_until",
   "insurance_until",
   "inspection_until",
 ] as const;
@@ -168,6 +236,7 @@ export type FormField = (typeof FORM_FIELDS)[number];
 export type DriverForm = {
   zones: string[];
   vehicle: VehicleKind | "";
+  licence: string;
   insurance: string;
   inspection: string;
 };
@@ -175,6 +244,7 @@ export type DriverForm = {
 export const formFromProfile = (p: DriverProfile): DriverForm => ({
   zones: [...p.zones],
   vehicle: p.vehicle_kind ?? "",
+  licence: p.licence_until ?? "",
   insurance: p.insurance_until ?? "",
   inspection: p.inspection_until ?? "",
 });
@@ -191,6 +261,8 @@ export function patchBody(profile: DriverProfile, form: DriverForm): DriverProfi
   if (!sameSet(profile.zones, form.zones)) body.zones = [...form.zones];
   const vehicle = form.vehicle === "" ? null : form.vehicle;
   if (vehicle !== profile.vehicle_kind) body.vehicle_kind = vehicle;
+  const licence = form.licence === "" ? null : form.licence;
+  if (licence !== profile.licence_until) body.licence_until = licence;
   const insurance = form.insurance === "" ? null : form.insurance;
   if (insurance !== profile.insurance_until) body.insurance_until = insurance;
   const inspection = form.inspection === "" ? null : form.inspection;

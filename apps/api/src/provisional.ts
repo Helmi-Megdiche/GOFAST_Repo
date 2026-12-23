@@ -159,6 +159,16 @@ export const PROVISIONAL = {
   driverApplicationUploadsMaxInFlight: 8,
   driverApplicationUploadsMaxInFlightPerIp: 3,
   driverApplicationMaxStoredUploads: 30,
+  /**
+   * RB4 (BO-11), PROVISIONAL (cahier silent): a driver's paper is "to renew" this many days before its last valid day (A12 "Sous 30 jours").
+   * The contract states it (`DriverPaperRenewal`).
+   */
+  paperRenewalDays: 30,
+  /**
+   * RB4 (BO-11), PROVISIONAL (cahier silent): the days, today included, of a driver's performance and cash gaps (A13 "30 j"). The contract
+   * states it (`DriverPerformance`, `DriverCash`).
+   */
+  driverPageDays: 30,
   /** Session cookie name. */
   cookieName: "session",
 } as const;
