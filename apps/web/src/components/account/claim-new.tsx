@@ -289,7 +289,10 @@ function ClaimForm({ context, space }: { context: Ready; space: OrderSpace }) {
                 className="font-mono"
               />
             </Field>
-            <Link href={base} className="self-start text-sm font-semibold text-orange-dark underline">
+            <Link
+              href={base}
+              className="self-start text-sm font-semibold text-orange-dark underline"
+            >
               {m("viewOrders")}
             </Link>
           </div>

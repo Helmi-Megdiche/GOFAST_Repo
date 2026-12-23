@@ -13,7 +13,8 @@ vi.mock("@/i18n/navigation", () => ({
     createElement(
       "a",
       {
-        href: typeof href === "string" ? href : `${href.pathname}?${new URLSearchParams(href.query)}`,
+        href:
+          typeof href === "string" ? href : `${href.pathname}?${new URLSearchParams(href.query)}`,
       },
       children,
     ),

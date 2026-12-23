@@ -184,8 +184,7 @@ const orderRoutes: Record<string, Handler> = {
 };
 
 const main = (page: Page) => page.getByRole("main");
-const submit = (page: Page) =>
-  main(page).getByRole("button", { name: "Envoyer la réclamation" });
+const submit = (page: Page) => main(page).getByRole("button", { name: "Envoyer la réclamation" });
 const numberField = (page: Page) => main(page).getByRole("textbox", { name: "Numéro de suivi" });
 
 async function fill(page: Page) {
@@ -224,7 +223,10 @@ test("ESP-06: an empty list keeps one new request button", async ({ page }) => {
 test("ESP-06: a claim is opened from the order page", async ({ page }) => {
   const api = await fakeApi(page, {
     ...orderRoutes,
-    "POST /v1/tickets": () => ({ status: 201, body: { ref: "T-3001" } satisfies S["TicketCreated"] }),
+    "POST /v1/tickets": () => ({
+      status: 201,
+      body: { ref: "T-3001" } satisfies S["TicketCreated"],
+    }),
     "GET /v1/tickets/T-3001": () => ok(detail()),
   });
   await page.goto(`/fr/pro/commandes/${CODE}`);
@@ -243,7 +245,10 @@ test("ESP-06: a typed number is checked and normalised, and no order list is rea
   page,
 }) => {
   const api = await fakeApi(page, {
-    "POST /v1/tickets": () => ({ status: 201, body: { ref: "T-3001" } satisfies S["TicketCreated"] }),
+    "POST /v1/tickets": () => ({
+      status: 201,
+      body: { ref: "T-3001" } satisfies S["TicketCreated"],
+    }),
     "GET /v1/tickets/T-3001": () => ok(detail()),
   });
   // ?facture is for a customer's invoice: a company has no invoice page, so it is ignored.
@@ -304,7 +309,9 @@ test("T30 C07: only the company's and GOFAST's messages, and a reply", async ({ 
     },
   });
   await page.goto("/fr/pro/reclamations/T-3001");
-  const messages = main(page).getByRole("listitem").filter({ hasText: /cabossé|regardons/ });
+  const messages = main(page)
+    .getByRole("listitem")
+    .filter({ hasText: /cabossé|regardons/ });
   await expect(messages).toHaveCount(2);
   await expect(messages.first()).toContainText("Votre entreprise");
   await expect(messages.last()).toContainText("Service client GOFAST");

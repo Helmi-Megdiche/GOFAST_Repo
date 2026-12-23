@@ -465,7 +465,12 @@ test.describe("the order of the seed account: quote, order, tracking, cancel", (
     // The customer still sees their own order, and another customer (SMK-01's account) does not see it.
     expect((await orderByNumber(page, number)).tracking_number).toBe(number);
     if (!existsSync(SIGNUP_STATE)) {
-      test.info().annotations.push({ type: "skipped part", description: "SMK-01 saved no account, no second customer to compare" });
+      test
+        .info()
+        .annotations.push({
+          type: "skipped part",
+          description: "SMK-01 saved no account, no second customer to compare",
+        });
       return;
     }
     const other = await savedSession(browser, baseURL, SIGNUP_STATE);
