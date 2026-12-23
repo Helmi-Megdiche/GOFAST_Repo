@@ -24,6 +24,7 @@ SettingName:
     - retry_fee_millimes
     - return_fee_millimes
     - travel_fee_millimes
+    - auto_dispatch_lead_minutes
   description: >-
     One setting of the platform. Cash: `cash_ceiling_b2b_millimes` and `cash_ceiling_b2c_millimes` (R304, the cash one driver may hold for
     merchants and for individuals), `cash_warn_percent` (R701, the share of the ceiling that warns), `cash_handover_cutoff_hour` (R304, the hour in
@@ -44,6 +45,8 @@ SettingName:
     `travel_fee_millimes` (R505, a pickup made impossible by the customer). A new attempt, a return and a travel fee keep the amount the
     customer was shown: the quote holds them (`Quote.announced_fees`) and the order takes them from the quote, or, without one, from the settings
     at its creation. The cancel fee is the setting at the cancel, and the cancel is refused when it is not the amount the customer saw.
+    Dispatch (BO-15): `auto_dispatch_lead_minutes`, 0 to 1440. Null, the value the platform comes with, switches automatic dispatch off. A
+    number switches it on: an order is first offered that many minutes before its window starts.
 SurchargeSettingName:
   type: string
   enum:

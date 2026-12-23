@@ -3,6 +3,7 @@ import { messages } from "@fastgo/i18n";
 import { LOCALES, VIEWPORTS, checkPage, fakeApi, me } from "./helpers";
 import {
   CASH_DRIVERS,
+  CHOICES,
   DRIVERS,
   DRV_CALL,
   DRV_LOST,
@@ -897,6 +898,232 @@ for (const locale of LOCALES) {
       expect(posts(api)[0]?.body).toMatchObject({
         cash_approval: { reason: "Client", total_millimes: 428_500 },
       });
+    });
+  }
+}
+
+// BO-15 XA6: automatic dispatch on A06. The line under the counts, the badges of the queue, the offers it made and why.
+const autoQueue = (minutes: number | null) => ({
+  status: 200,
+  body: queue(
+    [
+      { ...ITEM_1, auto_dispatch: "nobody" },
+      { ...ITEM_2, auto_dispatch: "searching" },
+      { ...ITEM_AGAIN, auto_dispatch: "manual" },
+      { ...ITEM_AGAIN_FREE, auto_dispatch: "later" },
+      { ...ITEM_HELD, auto_dispatch: "slotOver" },
+    ],
+    { auto_dispatch_lead_minutes: minutes },
+  ),
+});
+const choicesReply =
+  (items: unknown[] = CHOICES) =>
+  (call: { method: string; path: string }) =>
+    call.path === "/v1/dispatch/choices" ? { status: 200, body: { items } } : undefined;
+const section = (page: Page, locale: "fr" | "ar" = "fr") =>
+  page.getByRole("region", { name: messages[locale].backoffice.dispatch.choices.title });
+
+test("BO-15 the line under the counts says on with the lead, at 0 the start of the slot, else off", async ({
+  page,
+}) => {
+  let minutes: number | null = 30;
+  await setup(page, { queue: () => autoQueue(minutes) });
+  await open(page, "/fr/dispatch");
+  const main = page.locator("main");
+  await expect(main).toContainText(
+    "Dispatch automatique : activé, à partir de 30 min avant le créneau.",
+  );
+  minutes = 0;
+  await page.getByRole("button", { name: fr.refresh }).click();
+  await expect(main).toContainText("Dispatch automatique : activé, au début du créneau.");
+  minutes = null;
+  await page.getByRole("button", { name: fr.refresh }).click();
+  await expect(main).toContainText("Dispatch automatique : désactivé.");
+  // the agent reads this page too and offers nothing: the line does not tell them to
+  await expect(main).not.toContainText("Vous proposez chaque commande");
+});
+
+test("BO-15 an answer without the setting reads as off and shows no badge", async ({ page }) => {
+  await setup(page);
+  await open(page, "/fr/dispatch");
+  await expect(page.locator("main")).toContainText(fr.auto.off);
+  for (const label of Object.values(fr.auto.state))
+    await expect(page.getByRole("table").getByText(label)).toHaveCount(0);
+});
+
+test("BO-15 each row of the queue shows what automatic dispatch does, without widening the table", async ({
+  page,
+}) => {
+  await page.setViewportSize(VIEWPORTS[0]);
+  let on = false;
+  const plain = {
+    status: 200,
+    body: queue([ITEM_1, ITEM_2, ITEM_AGAIN, ITEM_AGAIN_FREE, ITEM_HELD]),
+  };
+  await setup(page, { queue: () => (on ? autoQueue(30) : plain) });
+  await open(page, "/fr/dispatch");
+  const width = () =>
+    page
+      .locator("main table")
+      .first()
+      .evaluate((t) => t.scrollWidth);
+  await expect(page.getByText("FG-2KDM-7PQX")).toBeVisible();
+  const before = await width();
+  on = true;
+  await page.getByRole("button", { name: fr.refresh }).click();
+  const expected = {
+    "FG-7K4M-2QXP": fr.auto.state.nobody,
+    "FG-3WNA-9TZD": fr.auto.state.searching,
+    "FG-5HRC-4MVD": "À proposer à la main",
+    "FG-8QTB-6NKE": fr.auto.state.later,
+    "FG-2KDM-7PQX": fr.auto.state.slotOver,
+  };
+  for (const [code, label] of Object.entries(expected))
+    await expect(page.getByRole("row", { name: new RegExp(code) })).toContainText(label);
+  expect(await width()).toBeLessThanOrEqual(before);
+});
+
+test("BO-15 the choices of the selected order: newest open, older closed, with every driver and why", async ({
+  page,
+}) => {
+  const api = await setup(page, { queue: autoQueue(30), handlers: [choicesReply()] });
+  await open(page);
+  const list = section(page);
+  await expect(list).toContainText(/Proposée à \u2068Sami T\.\u2069/);
+  const [newest, older] = [list.locator("details").nth(0), list.locator("details").nth(1)];
+  await expect(newest).toHaveAttribute("open", "");
+  await expect(older).not.toHaveAttribute("open");
+  await expect(newest.locator("summary")).toContainText("Collecte");
+  const drivers = newest.locator("ol > li");
+  await expect(drivers).toHaveCount(3);
+  await expect(drivers.nth(0)).toContainText("Choisi");
+  await expect(drivers.nth(0)).toContainText("À 1,2 km de la collecte");
+  await expect(drivers.nth(1)).toContainText("Possible mais moins bien classé");
+  await expect(drivers.nth(1)).toContainText("À environ 2,8 km de la collecte");
+  await expect(drivers.nth(1)).toContainText("1 mission en cours");
+  await expect(drivers.nth(2)).toContainText("Écarté");
+  await expect(drivers.nth(2)).toContainText("–");
+  await expect(drivers.nth(2)).toContainText("Déjà sollicité pour cette commande");
+  await expect(drivers.nth(2)).toContainText("A déjà une offre sans réponse");
+  await expect(drivers.nth(2)).not.toContainText("km");
+  await expect(older.locator("summary")).toContainText("Aucun livreur possible");
+  await older.locator("summary").click();
+  await expect(older).toContainText("Assurance à renouveler");
+  expect(gets(api, "/v1/dispatch/choices").at(-1)?.search).toBe(`?order_id=${ORD_1}`);
+});
+
+test("BO-15 no choice, no section; a failed read says so and retries", async ({ page }) => {
+  let status = 200;
+  await setup(page, {
+    handlers: [
+      (call) =>
+        call.path === "/v1/dispatch/choices"
+          ? { status, body: status === 200 ? { items: [] } : {} }
+          : undefined,
+    ],
+  });
+  await open(page);
+  await expect(page.getByText("Sami T.")).toBeVisible();
+  await expect(section(page)).toHaveCount(0);
+  status = 500;
+  await page.getByRole("button", { name: fr.refresh }).click();
+  await expect(page.getByText(fr.choices.error)).toBeVisible();
+});
+
+test("BO-15 the driver card shows the distance to the pickup, pin or zone, nothing without it", async ({
+  page,
+}) => {
+  const [first, second, third] = DRIVERS.items;
+  await setup(page, {
+    drivers: {
+      status: 200,
+      body: {
+        items: [
+          { ...first, distance_m: 1200, distance_precision: "pin" },
+          { ...second, distance_m: 3000, distance_precision: "zone" },
+          { ...third, distance_m: null, distance_precision: null },
+        ],
+      },
+    },
+  });
+  await open(page);
+  await expect(card(page, "Sami T.")).toContainText("À 1,2 km de la collecte");
+  await expect(card(page, "Mehdi K.")).toContainText("À environ 3 km de la collecte");
+  await expect(card(page, "Nizar B.")).not.toContainText("km de la collecte");
+});
+
+test("BO-15 DR08 an automatic offer says so and opens its choices in a dialog", async ({
+  page,
+}) => {
+  const api = await setup(page, {
+    queue: autoQueue(30),
+    handlers: [
+      offersReply(() => [
+        offer({ automatic: true }),
+        offer({
+          mission_id: "8a1d7c1e-0a52-4c0e-9b6a-1c1a1f5b6002",
+          tracking_number: "FG-9PLM-3RTY",
+          automatic: false,
+        }),
+      ]),
+      choicesReply(),
+    ],
+  });
+  await open(page, "/fr/dispatch");
+  const offers = page.getByRole("region", { name: fr.offers.title }).first();
+  await expect(offers.getByRole("row", { name: /FG-5QHD-8VNB/ })).toContainText("Automatique");
+  await expect(offers.getByRole("row", { name: /FG-9PLM-3RTY/ })).not.toContainText("Automatique");
+  await expect(offers.getByRole("button", { name: /Voir le choix/ })).toHaveCount(1);
+  expect(gets(api, "/v1/dispatch/choices")).toEqual([]);
+  await offers.getByRole("button", { name: "Voir le choix, commande FG-5QHD-8VNB" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("FG-5QHD-8VNB");
+  await expect(dialog).toContainText(/Proposée à \u2068Sami T\.\u2069/);
+  expect(gets(api, "/v1/dispatch/choices").map((c) => c.search)).toEqual([`?order_id=${ORD_1}`]);
+  await dialog.getByRole("button", { name: fr.choices.close }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
+test("BO-15 DR07 the Agt sees the line and the badges, no choices and no request for them", async ({
+  page,
+}) => {
+  const api = await setup(page, {
+    me: me("agent"),
+    queue: autoQueue(30),
+    handlers: [offersReply(() => [offer({ automatic: true })]), choicesReply()],
+  });
+  await open(page, `/fr/dispatch?order=${ORD_1}`);
+  await expect(page.locator("main")).toContainText("à partir de 30 min");
+  await expect(page.getByRole("row", { name: /FG-7K4M-2QXP/ })).toContainText(fr.auto.state.nobody);
+  await expect(page.getByRole("region", { name: fr.offers.title }).first()).toContainText(
+    "Automatique",
+  );
+  await expect(page.getByRole("button", { name: /Voir le choix/ })).toHaveCount(0);
+  await expect(section(page)).toHaveCount(0);
+  expect(gets(api, "/v1/dispatch/choices")).toEqual([]);
+});
+
+for (const code of ["fr", "ar"] as const) {
+  for (const viewport of VIEWPORTS) {
+    test(`BO-15 A06 automatic dispatch in ${code} at ${viewport.width}px: choices, dialog, no horizontal scroll, axe`, async ({
+      page,
+    }) => {
+      const locale = LOCALES.find((l) => l.code === code)!;
+      const t = messages[code].backoffice.dispatch;
+      await page.setViewportSize(viewport);
+      const api = await setup(page, {
+        queue: autoQueue(30),
+        handlers: [offersReply(() => [offer({ automatic: true })]), choicesReply()],
+      });
+      await page.goto(`/${code}/dispatch?order=${ORD_1}`);
+      const list = section(page, code);
+      await expect(list.locator("details")).toHaveCount(2);
+      await list.locator("summary").nth(1).click();
+      await checkPage(page, locale);
+      await page.getByRole("button", { name: new RegExp(t.offers.seeChoice) }).click();
+      await expect(page.getByRole("dialog").locator("details")).toHaveCount(2);
+      await checkPage(page, locale);
+      expect(api.unexpected).toEqual([]);
     });
   }
 }

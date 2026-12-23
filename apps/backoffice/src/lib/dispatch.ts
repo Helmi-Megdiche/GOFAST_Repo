@@ -1,5 +1,6 @@
 import type { components } from "@fastgo/contract";
 import { hasAccess, type BackofficeRole } from "@fastgo/domain";
+import type { Locale } from "@fastgo/i18n";
 import type { ApiClient } from "./api";
 import type { QueueQuery } from "./dispatch-filters";
 
@@ -79,6 +80,14 @@ const INFO_RECORD: Record<DriverReason, boolean> = {
 /** Every code of the contract, in the order of the record above. A new code in the contract fails the typecheck. */
 export const DRIVER_REASONS = Object.keys(INFO_RECORD) as DriverReason[];
 export const isInformation = (reason: DriverReason): boolean => INFO_RECORD[reason];
+/** BO-15: the two reasons only automatic dispatch gives. A new code in the contract fails the typecheck. */
+const AUTO_REASON_RECORD: Record<AutoReason, true> = { alreadyAsked: true, offerPending: true };
+export const AUTO_REASONS = Object.keys(AUTO_REASON_RECORD) as AutoReason[];
+/** The badge of a reason: green for the good news, plain for information, red for what refused the driver. */
+export function reasonTone(reason: DriverReason | AutoReason): "success" | "neutral" | "danger" {
+  if (reason === "onDuty" || reason === "free") return "success";
+  return reason in INFO_RECORD && isInformation(reason as DriverReason) ? "neutral" : "danger";
+}
 
 /** The reasons that refuse every assignment, whatever the way. Both the app and the phone. */
 export function blocksPhone(driver: DispatchDriver): boolean {
@@ -290,3 +299,62 @@ export const refusalMessageKey = (
   leg: QueueItem["leg"],
 ): RefusalKey | `${PickupWorded}Delivery` =>
   leg === "delivery" && isPickupWorded(key) ? `${key}Delivery` : key;
+
+// ---- BO-15 XA6: automatic dispatch --------------------------------------------------------------------------------------------
+
+export type AutoState = components["schemas"]["AutoDispatchState"];
+export type AutoReason = components["schemas"]["AutoDispatchReason"];
+export type AutoChoice = components["schemas"]["AutoDispatchChoice"];
+export type AutoCandidate = components["schemas"]["AutoDispatchCandidate"];
+
+/** The badge of each state of a waiting order. */
+export const AUTO_STATE_TONE: Record<AutoState, "info" | "warning" | "neutral"> = {
+  searching: "info",
+  nobody: "warning",
+  later: "neutral",
+  manual: "neutral",
+  slotOver: "warning",
+};
+
+/** The line under the counts. Null or absent is off; 0 starts with the window. */
+export type AutoLine = { key: "off" } | { key: "atSlot" } | { key: "before"; minutes: number };
+export function autoLine(minutes: number | null | undefined): AutoLine {
+  if (minutes === null || minutes === undefined) return { key: "off" };
+  return minutes === 0 ? { key: "atSlot" } : { key: "before", minutes };
+}
+
+export function distanceOf(driver: {
+  distance_m?: number | null;
+  distance_precision?: "pin" | "zone" | null;
+}): { precision: "pin" | "zone"; meters: number } | null {
+  const { distance_m: meters, distance_precision: precision } = driver;
+  return typeof meters === "number" && precision ? { precision, meters } : null;
+}
+
+/** Kilometres with at most one decimal (the API rounds to 100 m). Arabic keeps Latin digits, as the counts do. */
+export const formatKm = (meters: number, locale: Locale): string =>
+  new Intl.NumberFormat(locale === "ar" ? "en" : locale, { maximumFractionDigits: 1 }).format(
+    meters / 1000,
+  );
+
+/** The name of the driver offered, read from the candidates. Null for `nobody` and for an erased identity (R105). */
+export const chosenName = (choice: Pick<AutoChoice, "driver_id" | "candidates">): string | null =>
+  choice.candidates.find((c) => c.driver_id === choice.driver_id)?.name ?? null;
+
+export type ChoicesAnswer =
+  { status: "ok"; choices: AutoChoice[] } | { status: "notFound" } | Failure;
+
+/** GET /v1/dispatch/choices?order_id=, newest first. */
+export async function fetchChoices(client: ApiClient, orderId: string): Promise<ChoicesAnswer> {
+  if (!UUID.test(orderId)) return { status: "notFound" };
+  try {
+    const { data, response } = await client.GET("/v1/dispatch/choices", {
+      params: { query: { order_id: orderId } },
+    });
+    if (response.ok && data) return { status: "ok", choices: data.items };
+    if (response.status === 404) return { status: "notFound" };
+    return { status: failure(response.status) };
+  } catch {
+    return { status: "unavailable" };
+  }
+}

@@ -2193,6 +2193,7 @@ describe("GH-223 P1b dispatch queue, driver suggestions, driver profile, phone a
         "waiting_since",
         "refusals",
         "held_by",
+        "auto_dispatch",
       ].sort(),
     );
     expect(props("DispatchQueueItem").cod_total_millimes).toEqual({
@@ -2246,14 +2247,17 @@ describe("GH-223 P1b dispatch queue, driver suggestions, driver profile, phone a
         "cash",
         "eligible",
         "reasons",
+        "distance_m",
+        "distance_precision",
       ].sort(),
     );
     expect(text(props("DispatchDriver").device_platform)).toContain('"android","ios"');
-    // no distance, no float
+    // no float
     expect(text(props("DispatchDriver").cash)).toContain("DispatchDriverCash");
     expect(text(schemas.DispatchDriverList)).toContain("fewest");
     expect(text(schemas.DispatchDriverList)).toContain("`free` before `busy`");
-    expect(text(schemas.DispatchDriver)).not.toMatch(/distance_|_km/);
+    expect(text(schemas.DispatchDriverList)).toContain("nearest");
+    expect(text(schemas.DispatchDriver)).not.toMatch(/_km/);
   });
 
   it("DR19 R302: the driver profile is read by Dir, Ops, Log, Adm and written by Log and Adm, replay by state", () => {
@@ -2536,6 +2540,7 @@ describe("GH-223 P1b dispatch queue, driver suggestions, driver profile, phone a
       "getDriverCash",
       "getDriverPerformance",
       "getDriverProfile",
+      "listDispatchChoices",
       "listDispatchDrivers",
       "listDispatchOffers",
       "listDispatchZones",
@@ -3963,7 +3968,7 @@ describe("LIVE2: the events of the back office on /v1/live (BO-05, BO-06, R303, 
   });
 
   it("T42 T45 every alert kind with the rule and the role the migrations write is accepted, and no other role (admin reads no alerts)", () => {
-    // From apps/api/migrations (cash_alert, driver_proof_alert, order_alert, 0050 driverAlertsRepeated, 0093 confirmationWaiting, 0109 agentValidationRequested, 0129 weightPriceWaiting). The API checks the same list.
+    // From apps/api/migrations (cash_alert, driver_proof_alert, order_alert, 0050 driverAlertsRepeated, 0093 confirmationWaiting, 0109 agentValidationRequested, 0129 weightPriceWaiting, 0132 noDriverFound). The API checks the same list.
     const pairs: [string, string, string][] = [
       ["missionRefusals", "R303", "logistics"],
       ["ceilingWarn", "R701", "logistics"],
@@ -3987,6 +3992,7 @@ describe("LIVE2: the events of the back office on /v1/live (BO-05, BO-06, R303, 
       ["attemptsExhausted", "R501", "agent"],
       ["agentValidationRequested", "R401", "agent"],
       ["weightPriceWaiting", "R208", "agent"],
+      ["noDriverFound", "R303", "logistics"],
     ];
     expect(pairs.map((p) => p[0]).sort()).toEqual(
       [...(schemas.StaffAlertKind?.enum as string[])].sort(),
@@ -4993,6 +4999,7 @@ describe("ADM3: the ceilings, rates and thresholds by request and approval (DR34
       "retry_fee_millimes",
       "return_fee_millimes",
       "travel_fee_millimes",
+      "auto_dispatch_lead_minutes",
     ]);
     const change = {
       id: "0190a000-0000-7000-8000-000000000001",
@@ -5015,6 +5022,75 @@ describe("ADM3: the ceilings, rates and thresholds by request and approval (DR34
     expect(valid("SettingChange", change)).toBe(true);
     for (const name of Object.keys(change))
       expect(valid("SettingChange", { ...change, [name]: undefined }), name).toBe(false);
+  });
+});
+
+describe("XA6 BO-15 R303: automatic dispatch", () => {
+  const find = (id: string) => operations.find((o) => o.id === id)!;
+  const props = (name: string) => (schemas[name]?.properties ?? {}) as Record<string, Json>;
+  const ID = "0190a000-0000-7000-8000-000000000001";
+  const candidate = {
+    driver_id: ID,
+    name: "Sami Test",
+    result: "excluded",
+    reasons: ["offDuty", "alreadyAsked", "offerPending"],
+    active_missions: 0,
+    distance_m: null,
+    distance_precision: null,
+  };
+  const choice = {
+    id: ID,
+    leg: "pickup",
+    outcome: "nobody",
+    decided_at: "2026-12-22T09:00:00Z",
+    mission_id: null,
+    driver_id: null,
+    candidates: [candidate],
+  };
+  const valid = (name: string, value: unknown) => {
+    const ajv = new Ajv2020({ strict: false, allErrors: true });
+    (addFormatsModule as unknown as (a: Ajv2020) => void)(ajv);
+    ajv.addSchema({ $id: "spec", components: { schemas } });
+    return ajv.getSchema(`spec#/components/schemas/${name}`)!(value) as boolean;
+  };
+
+  it("GET /v1/dispatch/choices is an addition with the roles of the drivers list", () => {
+    const { op, method, path } = find("listDispatchChoices");
+    expect(`${method} ${path}`).toBe("GET /v1/dispatch/choices");
+    expect(op["x-cahier"]).toBe("addition");
+    expect(op["x-replay"]).toBe("none");
+    expect(op["x-roles"]).toEqual(find("listDispatchDrivers").op["x-roles"]);
+    expect(parametersOf(op).find((p) => p.name === "order_id")).toMatchObject({ required: true });
+    expect(Object.keys(op.responses as Json)).toContain("404");
+    expect(Object.keys(op.responses as Json)).not.toContain("409");
+  });
+
+  it("a choice keeps the reasons, and no phone or position", () => {
+    expect(valid("AutoDispatchChoiceList", { items: [choice] })).toBe(true);
+    expect(valid("AutoDispatchChoiceList", { items: Array(51).fill(choice) })).toBe(false);
+    expect(valid("AutoDispatchCandidate", { ...candidate, reasons: ["tooFar"] })).toBe(false);
+    expect(valid("AutoDispatchCandidate", { ...candidate, distance_m: 100.5 })).toBe(false);
+    expect(valid("AutoDispatchCandidate", { ...candidate, phone: "+21620123456" })).toBe(false);
+  });
+
+  it("the new fields of older answers are required", () => {
+    for (const [name, field] of [
+      ["DispatchDriver", "distance_m"],
+      ["DispatchDriver", "distance_precision"],
+      ["DispatchQueue", "auto_dispatch_lead_minutes"],
+      ["DispatchQueueItem", "auto_dispatch"],
+      ["DispatchOffer", "automatic"],
+    ] as const) {
+      expect(props(name)[field], `${name}.${field}`).toBeDefined();
+      expect(schemas[name]?.required, `${name}.${field}`).toContain(field);
+    }
+    expect(schemas.AutoDispatchState?.enum).toEqual([
+      "later",
+      "searching",
+      "nobody",
+      "manual",
+      "slotOver",
+    ]);
   });
 });
 

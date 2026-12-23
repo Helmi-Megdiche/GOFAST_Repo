@@ -1,13 +1,17 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
+import type { Locale } from "@fastgo/i18n";
 import { Badge, Button, Card, Ltr } from "@fastgo/ui";
 import { formatPhone, type BackofficeRole } from "@fastgo/domain";
 import {
   actionsOf,
   approvalOf,
+  distanceOf,
   fetchDrivers,
-  isInformation,
+  formatKm,
+  reasonTone,
+  type AutoReason,
   type DispatchDriver,
   type DriverCash,
   type DriverReason,
@@ -76,14 +80,11 @@ function DriverCard({
   onChoose: (driver: DispatchDriver, via: Via, cash?: DriverCash) => void;
 }) {
   const t = useTranslations("backoffice.dispatch.drivers");
-  const reasons = useTranslations("backoffice.dispatch.reasons");
   const vehicles = useTranslations("backoffice.dispatch.drivers.vehicles");
   const actions = actionsOf(driver);
   const approval = approvalOf(driver, role);
   const approve = approval?.kind === "approve" ? approval : null;
   const phone = formatPhone(driver.phone) || driver.phone;
-  const reasonTone = (r: DriverReason) =>
-    r === "onDuty" || r === "free" ? "success" : isInformation(r) ? "neutral" : "danger";
   return (
     <li>
       <Card className="flex flex-col gap-3">
@@ -95,18 +96,13 @@ function DriverCard({
             {driver.eligible ? t("eligible") : t("notEligible")}
           </Badge>
         </div>
-        <ul className="flex flex-wrap gap-2">
+        <ReasonBadges reasons={driver.reasons}>
           {holds ? (
             <li>
               <Badge tone="neutral">{t("hasParcels")}</Badge>
             </li>
           ) : null}
-          {driver.reasons.map((r) => (
-            <li key={r}>
-              <Badge tone={reasonTone(r)}>{reasons(r)}</Badge>
-            </li>
-          ))}
-        </ul>
+        </ReasonBadges>
         <div className="flex flex-col gap-1 text-sm text-muted">
           <p>
             {driver.vehicle_kind
@@ -125,6 +121,7 @@ function DriverCard({
               : t("positionNone")}
           </p>
           <p>{t("missions", { count: driver.active_missions })}</p>
+          <DistanceLine driver={driver} />
           <p>
             <Ltr>{phone}</Ltr>
           </p>
@@ -189,5 +186,45 @@ function DriverCard({
         </div>
       </Card>
     </li>
+  );
+}
+
+/** The reasons of a driver, as badges. Also used by the choices of automatic dispatch (BO-15), which add two reasons of their own. */
+export function ReasonBadges({
+  reasons,
+  children,
+}: {
+  reasons: (DriverReason | AutoReason)[];
+  /** Badges shown first. */
+  children?: React.ReactNode;
+}) {
+  const t = useTranslations("backoffice.dispatch.reasons");
+  return (
+    <ul className="flex flex-wrap gap-2">
+      {children}
+      {reasons.map((r) => (
+        <li key={r}>
+          <Badge tone={reasonTone(r)} className="whitespace-normal">
+            {t(r)}
+          </Badge>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** BO-15: how far the driver is from the pickup: from its pin, or roughly from the délégation. Nothing without a distance. */
+export function DistanceLine({ driver }: { driver: Parameters<typeof distanceOf>[0] }) {
+  const t = useTranslations("backoffice.dispatch.drivers");
+  const locale = useLocale() as Locale;
+  const distance = distanceOf(driver);
+  if (!distance) return null;
+  return (
+    <p>
+      {t.rich(distance.precision === "pin" ? "distancePin" : "distanceZone", {
+        n: (chunks) => <Ltr>{chunks}</Ltr>,
+        km: formatKm(distance.meters, locale),
+      })}
+    </p>
   );
 }

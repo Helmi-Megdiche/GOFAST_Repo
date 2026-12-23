@@ -8,6 +8,7 @@ import { DateTime } from "../format";
 import { RemoveOfferDialog, type OfferKeys, type ParcelOutcome } from "../parcels/shared";
 import { ReadError } from "../orders/read-states";
 import { useRead } from "../orders/use-read";
+import { AutoChoicesDialog } from "./auto-choices";
 
 /**
  * A06, DR07 DR08 (#443): the offers no driver has answered, oldest first, each one that can be taken back. Nothing to show, no card. It
@@ -27,6 +28,8 @@ export function OffersCard({
   const dispatch = useTranslations("backoffice.dispatch");
   const [cursors, setCursors] = useState<string[]>([]);
   const [remove, setRemove] = useState<DispatchOffer | null>(null);
+  // BO-15: the offer whose automatic choice is open.
+  const [choice, setChoice] = useState<DispatchOffer | null>(null);
   const [keys] = useState<OfferKeys>(() => new Map());
   const cursor = cursors.at(-1);
   const { answer, reload } = useRead(
@@ -77,9 +80,12 @@ export function OffersCard({
                   <Ltr mono>{offer.tracking_number}</Ltr>
                 </Td>
                 <Td label={t("columns.kind")}>
-                  <Badge tone={offer.kind === "delivery" ? "info" : "neutral"}>
-                    {t(offer.kind)}
-                  </Badge>
+                  <span className="flex flex-wrap items-center gap-1.5 group-data-stacked/table:@max-[600px]:justify-end">
+                    <Badge tone={offer.kind === "delivery" ? "info" : "neutral"}>
+                      {t(offer.kind)}
+                    </Badge>
+                    {offer.automatic ? <Badge tone="orange">{t("automatic")}</Badge> : null}
+                  </span>
                 </Td>
                 <Td label={t("columns.driver")}>
                   <bdi>{offer.driver_name ?? "–"}</bdi>
@@ -92,14 +98,26 @@ export function OffersCard({
                 </Td>
                 {canRemove ? (
                   <Td label={t("columns.action")}>
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      onClick={() => setRemove(offer)}
-                      aria-label={t("removeLabel", { code: offer.tracking_number })}
-                    >
-                      {t("remove")}
-                    </Button>
+                    <span className="flex flex-wrap items-center gap-1.5 group-data-stacked/table:@max-[600px]:justify-end">
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => setRemove(offer)}
+                        aria-label={t("removeLabel", { code: offer.tracking_number })}
+                      >
+                        {t("remove")}
+                      </Button>
+                      {offer.automatic ? (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          aria-label={t("seeChoiceAria", { code: offer.tracking_number })}
+                          onClick={() => setChoice(offer)}
+                        >
+                          {t("seeChoice")}
+                        </Button>
+                      ) : null}
+                    </span>
                   </Td>
                 ) : null}
               </Tr>
@@ -137,6 +155,13 @@ export function OffersCard({
     <>
       {content()}
       {dialog}
+      {choice ? (
+        <AutoChoicesDialog
+          orderId={choice.order_id}
+          code={choice.tracking_number}
+          onClose={() => setChoice(null)}
+        />
+      ) : null}
     </>
   );
 }

@@ -12,6 +12,7 @@ import { SessionStore } from "../auth/sessions.ts";
 import { authOptions } from "../auth/wiring.ts";
 import { Db } from "../db/index.ts";
 import { dispatchOptions } from "../dispatch/wiring.ts";
+import { runOfferTimeouts } from "../dispatch/offer-timeouts.ts";
 import { DbIdempotencyStore } from "../http/idempotency-db.ts";
 import { bundledSpecPath } from "../http/spec.ts";
 import { mergeOptions } from "../pricing/wiring.ts";
@@ -1697,9 +1698,12 @@ describe("T14 R304 D8: one mission approved over the cash ceiling (HTTP)", () =>
     const third = await assign(boss.cookie, body);
     expect(third.statusCode).toBe(201);
     const later = new Date(Date.now() + 130_000).toISOString();
-    const run = await one("select core.run_offer_timeouts($1::timestamptz) as r", [later]);
+    const workerDb = new Db(testDb.url("fastgo_worker"), 2);
+    const run = await runOfferTimeouts(workerDb, () => new Date(later)).finally(() =>
+      workerDb.close(),
+    );
     // no order failed in the pass (it re-offers the orders of other tests): the missions below show this one got no offer
-    expect(run.r).toMatchObject({ skipped: 0 });
+    expect(run.skipped).toBeUndefined();
     expect(
       (
         await q("select status from core.missions where order_id = $1 order by created_at", [order])

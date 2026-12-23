@@ -126,6 +126,8 @@ const DISPATCH = new Set([
   "weighParcel",
   "validateDelivery", // LIV-07 (0111): the definer reads the stored role (agent, operations, admin)
   "listDispatchOffers",
+  // BO-15 (XA6): why automatic dispatch chose; `core.dispatch_choices` checks the stored role and answers 404 for an unknown order.
+  "listDispatchChoices",
   // BOR5 (R505, DR09): the failed pickups; `core.failed_pickups` checks the stored role.
   "listFailedPickups",
 ]);
