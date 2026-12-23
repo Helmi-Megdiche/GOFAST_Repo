@@ -16,29 +16,37 @@ const logger = new Logger("worker");
  * CLX8 (D9, 0104, login `fastgo_worker`): erases the images of the proofs older than `core.proof_file_keep()`. First the rows go and each
  * object key waits in the outbox; then each object is deleted, with no database transaction open, and its erasure is written in the audit
  * log. When the rows cannot go, one line says so and the queued objects are still deleted. When the store fails the pass stops and the next
- * one retries: nothing is lost. A key is never logged. Returns how many files were
- * erased.
+ * one retries: nothing is lost. A key is never logged. GH-413 (0110): the claim uploads never sent within 24 hours go the same way, and
+ * neither step's failure stops the other or the deletions. Returns how many files were erased.
  */
 export async function runProofFileErasure(
   db: Db,
   files: Pick<FileStore, "delete">,
   isStopping: () => boolean = () => false,
 ): Promise<number> {
-  try {
-    while (!isStopping()) {
-      const handled = await db.withWorker(async (tx) => {
-        const r = await tx.execute(
-          sql`select core.expire_proof_files(${PROOF_ERASURE_BATCH}::integer) as n`,
-        );
-        return Number((r.rows[0] as { n: number }).n);
-      });
-      if (handled === 0) break;
+  const steps = [
+    [
+      "proof_file_detach_failed",
+      sql`select core.expire_proof_files(${PROOF_ERASURE_BATCH}::integer) as n`,
+    ],
+    [
+      "claim_upload_expiry_failed",
+      sql`select core.expire_claim_uploads(${PROOF_ERASURE_BATCH}::integer) as n`,
+    ],
+  ] as const;
+  for (const [event, step] of steps) {
+    try {
+      while (!isStopping()) {
+        const handled = await db.withWorker(async (tx) => {
+          const r = await tx.execute(step);
+          return Number((r.rows[0] as { n: number }).n);
+        });
+        if (handled === 0) break;
+      }
+    } catch (error) {
+      // The batch is rolled back and tried again by the next pass; what is already queued below must still go.
+      logger.warn(JSON.stringify({ event, code: pgCode(error) ?? "unknown" }));
     }
-  } catch (error) {
-    // The batch is rolled back and tried again by the next pass; what is already queued below must still go.
-    logger.warn(
-      JSON.stringify({ event: "proof_file_detach_failed", code: pgCode(error) ?? "unknown" }),
-    );
   }
 
   let count = 0;

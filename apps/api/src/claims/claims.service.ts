@@ -33,6 +33,7 @@ export type ClaimMessageRow = {
   author: "client" | "staff";
   body: string;
   createdAt: Date;
+  attachments: TicketMessage["attachments"];
 };
 
 /**
@@ -44,7 +45,7 @@ export interface ClaimsPort {
   readAccount(actor: Actor): Promise<{ status: string } | null>;
   create(
     actor: Actor,
-    v: { orderCode: string; category: string; body: string },
+    v: { orderCode: string; category: string; body: string; files: string[] },
     at: Date,
   ): Promise<{ outcome: "created"; ref: string } | { outcome: "orderNotFound" }>;
   /** Newest change first. */
@@ -55,6 +56,7 @@ export interface ClaimsPort {
     actor: Actor,
     ref: string,
     body: string,
+    files: string[],
     at: Date,
   ): Promise<
     | { outcome: "replied"; message: ClaimMessageRow }
@@ -119,7 +121,13 @@ export class ClaimsService {
   }
 
   private messageOut(m: ClaimMessageRow): TicketMessage {
-    return { id: m.id, author: m.author, body: m.body, created_at: m.createdAt.toISOString() };
+    return {
+      id: m.id,
+      author: m.author,
+      body: m.body,
+      created_at: m.createdAt.toISOString(),
+      attachments: m.attachments,
+    };
   }
 
   /** The stored status decides, not the session (RV-19). The definer checks again under the account lock (B2). */
@@ -136,7 +144,12 @@ export class ClaimsService {
     await this.writable(actor);
     const r = await this.d.port.create(
       actor,
-      { orderCode: body.order_code, category: body.category, body: body.message.trim() },
+      {
+        orderCode: body.order_code,
+        category: body.category,
+        body: body.message.trim(),
+        files: body.attachment_ids ?? [],
+      },
       this.now(),
     );
     if (r.outcome === "orderNotFound")
@@ -177,7 +190,13 @@ export class ClaimsService {
     );
     check(messageFields(body.message));
     await this.writable(actor);
-    const r = await this.d.port.reply(actor, ref, body.message.trim(), this.now());
+    const r = await this.d.port.reply(
+      actor,
+      ref,
+      body.message.trim(),
+      body.attachment_ids ?? [],
+      this.now(),
+    );
     if (r.outcome === "notFound") throw new ApiError("NOT_FOUND");
     // R804: reopen first, or read only. 409 STATE_CONFLICT as the reopen route (supervisor's ruling, round 1); the keyed route's own
     // KEY_REUSED is the other 409 (the contract says both).

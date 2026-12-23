@@ -537,6 +537,33 @@ describe("GH-49 driver routes", () => {
     ],
     ["uploadPaymentProof", "POST", "/v1/payments/{id}/proof", ["accountant"], "key", "addition"],
     ["getPaymentProof", "GET", "/v1/payments/{id}/proof", ["accountant"], "none", "addition"],
+    // GH-413: the attachments of a claim (DR21, EX10).
+    [
+      "createTicketAttachment",
+      "POST",
+      "/v1/ticket-attachments",
+      ["individual", "merchant", "operations", "agent", "customer_service", "admin"],
+      "key",
+      "addition",
+    ],
+    [
+      "getTicketAttachment",
+      "GET",
+      "/v1/tickets/{id}/attachments/{attachment_id}",
+      [
+        "individual",
+        "merchant",
+        "management",
+        "operations",
+        "agent",
+        "logistics",
+        "customer_service",
+        "accountant",
+        "admin",
+      ],
+      "none",
+      "addition",
+    ],
     // INV4 (R606, R607): the hand-back that ends a return, and the traced refund.
     [
       "handBackParcel",
@@ -1627,7 +1654,7 @@ describe("GH-24 claims (the customer's routes; the two POSTs are the staff's too
     expect(schemas.TicketRef?.pattern).toBe("^T-[0-9]{4,}$");
   });
 
-  it("no attachments and no invoice number; every claim schema is closed; no internal note, author id or staff name", () => {
+  it("no invoice number; every claim schema is closed; no internal note, author id or staff name", () => {
     for (const name of [
       "TicketInput",
       "TicketCreated",
@@ -1635,13 +1662,41 @@ describe("GH-24 claims (the customer's routes; the two POSTs are the staff's too
       "TicketDetail",
       "TicketMessage",
       "TicketMessageInput",
+      "TicketAttachment",
     ]) {
       expect(schemas[name]?.additionalProperties, name).toBe(false);
       const keys = Object.keys(props(name));
-      for (const banned of ["attachments", "invoice_number", "is_internal", "author_id", "staff"])
+      for (const banned of ["invoice_number", "is_internal", "author_id", "staff"])
         expect(keys, name).not.toContain(banned);
     }
     expect(props("TicketMessage").author).toMatchObject({ enum: ["client", "staff"] });
+  });
+
+  it("GH-413: up to 5 attachment ids on a message, optional; every message answers its attachments", () => {
+    for (const name of ["TicketInput", "TicketMessageInput"]) {
+      expect(props(name).attachment_ids, name).toMatchObject({
+        type: "array",
+        maxItems: 5,
+        uniqueItems: true,
+      });
+      expect(schemas[name]?.required, name).not.toContain("attachment_ids");
+    }
+    for (const name of ["TicketMessage", "StaffTicketMessage"])
+      expect(schemas[name]?.required, name).toContain("attachments");
+    expect(props("TicketAttachment").content_type).toMatchObject({
+      enum: ["image/jpeg", "image/png", "image/webp", "application/pdf"],
+    });
+    expect(schemas.StaffTicketContact?.required).toContain("file");
+    const upload = op("createTicketAttachment")!.op;
+    expect(Object.keys(upload.responses as Json)).toEqual(
+      expect.arrayContaining(["201", "400", "403", "422", "429", "503"]),
+    );
+    const read = op("getTicketAttachment")!.op;
+    expect(Object.keys(read.responses as Json)).toEqual(
+      expect.arrayContaining(["200", "404", "422", "503"]),
+    );
+    for (const id of ["createTicket", "createTicketMessage"])
+      expect(String(op(id)?.op.description)).toContain("attachmentNotFound");
   });
 
   // This package does not depend on packages/domain: apps/api/src/claims/claims.contract.test.ts compares these two values with the domain.
