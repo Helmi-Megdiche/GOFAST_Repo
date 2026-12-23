@@ -6014,7 +6014,8 @@
       "bannerKeepOpen": "Gardez GOFAST ouvert pour l'envoi.",
       "refusedActionsHeading": "Remises et échecs non enregistrés",
       "refusedActionsBanner": "Une remise ou un échec n'a pas été enregistré",
-      "proofFirst": "Une remise attend encore son envoi : elle doit partir d'abord. Réessayez dans un instant."
+      "proofFirst": "Une remise attend encore son envoi : elle doit partir d'abord. Réessayez dans un instant.",
+      "stuck": "Le serveur ne répond pas pour cet envoi. Il sera réessayé après les autres."
     },
     "cash": {
       "title": "Ma caisse",

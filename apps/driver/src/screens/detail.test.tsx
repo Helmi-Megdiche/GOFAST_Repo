@@ -8,10 +8,8 @@ import { messages } from "@fastgo/i18n";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const t = messages.fr.driverApp;
-const NOW = "2026-12-09T10:00:00.000Z";
 const port = { arrived: vi.fn() };
 const delivery = {
-  mayAct: vi.fn(),
   problemProof: vi.fn(() => "code"),
   finished: vi.fn(() => null),
   pendingFor: vi.fn(() => [] as unknown[]),
@@ -27,7 +25,6 @@ vi.mock("@/components/missions-provider", () => ({
   useMissions: () => ({ refresh: () => Promise.resolve(), noteServerTime: () => {}, delivery }),
 }));
 
-const { PickupDetail } = await import("./mission-detail");
 const { DeliveryDetail } = await import("./delivery-detail");
 
 const stop = {
@@ -67,51 +64,22 @@ const button = (label: string) =>
 
 beforeEach(() => {
   vi.clearAllMocks();
-  delivery.mayAct.mockResolvedValue(true);
   delivery.pendingFailureCount.mockReturnValue(0);
   delivery.parcelState.mockReturnValue("inTransit");
   delivery.problem.mockReturnValue(null);
-  port.arrived.mockResolvedValue({ ok: true, serverNow: NOW });
   host = document.createElement("div");
   root = createRoot(host);
 });
 afterEach(() => act(() => root.unmount()));
 
 describe("mission details (LIV-10)", () => {
-  it.each([
-    ["pickup", PickupDetail, t.pickup.arrive],
-    ["delivery", DeliveryDetail, t.pickup.arrive],
-  ] as const)("LIV-10 %s: 'arrived' waits for the queue ahead of it", async (_n, Screen, label) => {
-    let release: (v: boolean) => void = () => {};
-    delivery.mayAct.mockImplementationOnce(() => new Promise((r) => (release = r)));
-    await mount(<Screen mission={mission("accepted")} />);
-    await act(async () => button(label).click());
-    expect(port.arrived).not.toHaveBeenCalled();
-    await act(async () => release(true));
+  it("R402 LIV-10 'arrived' is not held by an action that waits to be sent", async () => {
+    delivery.pendingFailureCount.mockReturnValue(1);
+    port.arrived.mockResolvedValue({ ok: true, serverNow: "2026-12-09T10:00:00.000Z" });
+    await mount(<DeliveryDetail mission={mission("accepted")} />);
+    await act(async () => button(t.pickup.arrive).click());
     expect(port.arrived).toHaveBeenCalledTimes(1);
   });
-
-  it.each([
-    ["pickup", PickupDetail],
-    ["delivery", DeliveryDetail],
-  ] as const)(
-    "LIV-10 %s: 'arrived' does not go out while a proof waits; the next press keeps the event",
-    async (_n, Screen) => {
-      delivery.mayAct.mockResolvedValueOnce(false);
-      port.arrived.mockResolvedValue({ ok: true, serverNow: NOW });
-      await mount(<Screen mission={mission("accepted")} />);
-      const before = new Date().toISOString();
-      await act(async () => button(t.pickup.arrive).click());
-      const after = new Date().toISOString();
-      expect(port.arrived).not.toHaveBeenCalled();
-      expect(host.textContent).toContain(t.offline.proofFirst);
-      await new Promise((r) => setTimeout(r, 5));
-      await act(async () => button(t.pickup.arrive).click());
-      const sent = port.arrived.mock.calls[0]![1];
-      expect(sent.occurredAt >= before && sent.occurredAt <= after).toBe(true);
-      expect(host.textContent).not.toContain(t.offline.proofFirst);
-    },
-  );
 
   it("T18 LIV-10 a failed delivery that waits is badged, counted in the waiting box, and not handed over", async () => {
     delivery.parcelState.mockReturnValue("pendingFailure");

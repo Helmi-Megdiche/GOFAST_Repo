@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { messages } from "@fastgo/i18n";
 import type * as PhotoStoreModule from "@/lib/photo-store";
 import { useDeliveryMemory, type DeliveryMemory } from "@/components/delivery-memory";
+import { resetSenders, RETRY_MS, type PendingProof } from "@/lib/delivery-sender";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -100,10 +101,17 @@ async function photoAndSend() {
 }
 
 const offline = { ok: false, reason: "offline", serverNow: NOW };
+/** A proof that did not come from the screen under test. */
+const queue = (proof: PendingProof) => void provider.delivery!.submit({ kind: "proof", ...proof });
+const retry = async () => {
+  await act(async () => void (await provider.delivery!.retry()));
+  await settle();
+};
 
 beforeEach(async () => {
   vi.clearAllMocks();
   localStorage.clear();
+  resetSenders();
   vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
   URL.createObjectURL = () => "blob:x";
   URL.revokeObjectURL = () => {};
@@ -119,10 +127,11 @@ afterEach(() => {
 });
 
 describe("LIV-10 the photo screen on the real memory", () => {
-  it("LIV-10 LIV-08 a parcel refused by the run before this one is queued is still to hand over: no AL12", async () => {
+  it("LIV-10 LIV-08 a parcel refused before this one is queued is still to hand over: no AL12", async () => {
     await act(async () => root.render(<App />));
-    await act(async () => {
-      provider.delivery!.queue({
+    port.submitProof.mockResolvedValue(offline);
+    await act(async () =>
+      queue({
         missionId: "m1",
         parcelId: A,
         trackingCode: "FG-X",
@@ -132,8 +141,9 @@ describe("LIV-10 the photo screen on the real memory", () => {
           clientSentAt: NOW,
           proof: { kind: "code", code: "1111", checkedOffline: true, offlineFailedAttempts: 0 },
         },
-      });
-    });
+      }),
+    );
+    await settle();
     port.submitProof
       .mockResolvedValueOnce({ ok: false, reason: "parcelState", serverNow: NOW })
       .mockResolvedValue(offline);
@@ -144,37 +154,14 @@ describe("LIV-10 the photo screen on the real memory", () => {
     expect(path).not.toContain("especes");
   });
 
-  it("LIV-10 a proof being sent live holds an accept until it is answered", async () => {
-    await act(async () => root.render(<App />));
-    let answer: (v: unknown) => void = () => {};
-    port.submitProof.mockImplementationOnce(() => new Promise((r) => (answer = r)));
-    await photoAndSend();
-    expect(port.submitProof).toHaveBeenCalledTimes(1);
-    const other: { value: boolean | null } = { value: null };
-    act(() => void provider.delivery!.drain().then((v) => (other.value = v)));
-    await settle();
-    expect(other.value).toBeNull();
-    await act(async () =>
-      answer({
-        ok: true,
-        status: "verified",
-        reason: null,
-        missionStatus: "arrived",
-        serverNow: NOW,
-      }),
-    );
-    await settle();
-    expect(other.value).toBe(true);
-  });
-
-  it("LIV-10 signed out while the photo is uploading: no proof under the next session, the action joins this driver's row as it is now", async () => {
+  it("LIV-10 signed out while the photo is uploading: no proof under the next session, the answer joins this driver's row as it is now", async () => {
     await act(async () => root.render(<App />));
     let answer: (v: unknown) => void = () => {};
     port.uploadPhoto.mockImplementationOnce(() => new Promise((r) => (answer = r)));
     await photoAndSend();
     act(() => root.unmount());
-    // The driver came back meanwhile and queued something else: that must stay.
-    const { EMPTY_STORED, loadQueue, saveQueue } = await import("@/lib/offline-queue");
+    // Another tab of the driver queued something else meanwhile: that must stay.
+    const { loadQueue, queueKey } = await import("@/lib/offline-queue");
     const other = {
       kind: "proof" as const,
       missionId: "m9",
@@ -188,13 +175,16 @@ describe("LIV-10 the photo screen on the real memory", () => {
         proof: { kind: "code" as const, code: "1", checkedOffline: true, offlineFailedAttempts: 0 },
       },
     };
-    saveQueue("d1", { ...EMPTY_STORED, items: [other] });
-    answer({ ok: false, reason: "notFound" });
+    const row = loadQueue("d1");
+    localStorage.setItem(queueKey("d1"), JSON.stringify({ ...row, items: [...row.items, other] }));
+    await act(async () => answer({ ok: false, reason: "notFound" }));
     await settle();
     expect(port.submitProof).not.toHaveBeenCalled();
-    const items = loadQueue("d1").items;
-    expect(items.map((x) => x.missionId)).toEqual(["m9", "m1"]);
-    expect(items[1]).toMatchObject({ photos: [{ photoId: null }] });
+    expect(loadQueue("d1").items.map((x) => x.missionId)).toEqual(["m9"]);
+    expect(loadQueue("d1").problems[`m1:${B}`]?.problem).toEqual({
+      kind: "refusal",
+      reason: "notFound",
+    });
     root = createRoot(host);
   });
 
@@ -248,13 +238,13 @@ describe("LIV-10 the photo screen on the real memory", () => {
       port.uploadPhoto.mockImplementationOnce(() => new Promise((r) => (answer = r)));
       await photoAndSend();
       await act(async () => root.render(<App gone />));
-      await act(async () => void provider.delivery!.queue(codeOfA()));
+      await act(async () => queue(codeOfA()));
       act(() => void provider.delivery!.retry());
       await settle();
       expect(sent).toEqual([]);
       await act(async () => answer(answered));
       await settle();
-      await act(async () => void (await provider.delivery!.retry()));
+      await retry();
       expect(sent).toEqual(["B verified", "A verified"]);
       expect(provider.delivery!.items).toEqual([]);
     },
@@ -282,41 +272,8 @@ describe("LIV-10 the photo screen on the real memory", () => {
     await act(async () => answer({ ok: false, reason: "unavailable" }));
     await settle();
     expect(provider.delivery!.items).toHaveLength(1);
-    act(() => void provider.delivery!.addWrong("m1", A));
     const { loadQueue } = await import("@/lib/offline-queue");
     expect(loadQueue("d1").items).toHaveLength(1);
-  });
-
-  it("LIV-10 a queue stopped for 10 minutes with no progress no longer holds the live actions; a slow upload still does", async () => {
-    const { HOLD_MAX_MS } = await import("@/components/delivery-memory");
-    await act(async () => root.render(<App gone />));
-    await act(async () => void provider.delivery!.queue(codeOfA()));
-    port.submitProof.mockResolvedValue({ ok: false, reason: "unavailable", serverNow: NOW });
-    const ask = async () => {
-      let answer: boolean | null = null;
-      await act(async () => void (answer = await provider.delivery!.mayAct()));
-      return answer;
-    };
-    expect(await ask()).toBe(false);
-    const start = Date.now();
-    const clock = vi.spyOn(Date, "now").mockReturnValue(start + HOLD_MAX_MS + 1000);
-    expect(await ask()).toBe(true);
-    // The proof screens still queue behind it.
-    let drained: boolean | null = null;
-    await act(async () => void (drained = await provider.delivery!.drain()));
-    expect(drained).toBe(false);
-    // The server is back but slow: the run goes on, and holds again.
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-    try {
-      port.submitProof.mockImplementation(() => new Promise(() => {}));
-      let slow: boolean | null = null;
-      act(() => void provider.delivery!.mayAct().then((v) => (slow = v)));
-      await act(async () => void (await vi.advanceTimersByTimeAsync(16_000)));
-      expect(slow).toBe(false);
-    } finally {
-      vi.useRealTimers();
-      clock.mockRestore();
-    }
   });
 
   const slowPhoto = async () => {
@@ -335,12 +292,58 @@ describe("LIV-10 the photo screen on the real memory", () => {
     await act(async () => root.render(<App />));
     const answer = await slowPhoto();
     expect(state(B)).toBe("pendingCheck");
-    expect(provider.delivery!.isLast(mission, A)).toBe(true);
+    let again: unknown;
+    await act(async () => {
+      again = await provider.delivery!.submit({ kind: "proof", ...codeOfA(), parcelId: B });
+    });
+    expect(again).toEqual({ kind: "waiting" });
+    const next: { out: unknown } = { out: null };
+    act(
+      () =>
+        void provider
+          .delivery!.submit(
+            { kind: "proof", ...codeOfA() },
+            {
+              mission: { parcelIds: [A, B], cashMillimes: null },
+              check: { run: async () => ({ result: "match" }), maxAttempts: 3 },
+            },
+          )
+          .then((out) => (next.out = out)),
+    );
     port.submitProof.mockResolvedValue({ ok: false, reason: "photoUsed", serverNow: NOW });
     await answer({ ok: true, photoId: "ph" });
     expect(state(B)).toBe("inTransit");
     expect(provider.delivery!.problem("m1", B)).toEqual({ kind: "refusal", reason: "photoUsed" });
   });
+
+  it.each(["timer", "online event"])(
+    "LIV-10 a slow photo left behind that gets lost is sent by the %s",
+    async (trigger) => {
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      try {
+        await act(async () => root.render(<App />));
+        const answer = await slowPhoto();
+        await answer({ ok: false, reason: "unavailable" });
+        expect(state(B)).toBe("pendingCheck");
+        port.submitProof.mockResolvedValue({
+          ok: true,
+          status: "verified",
+          reason: null,
+          missionStatus: "arrived",
+          serverNow: NOW,
+        });
+        vi.spyOn(navigator, "onLine", "get").mockReturnValue(true);
+        await act(async () => {
+          if (trigger === "timer") await vi.advanceTimersByTimeAsync(RETRY_MS);
+          else window.dispatchEvent(new Event("online"));
+        });
+        await settle();
+        expect(state(B)).toBe("handedOver");
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
 
   it("LIV-08 LIV-10 the cash entered while an earlier parcel is still being sent goes after both proofs and is not asked twice", async () => {
     const cash = vi.fn(() => Promise.resolve({ ok: true }));
@@ -349,7 +352,7 @@ describe("LIV-10 the photo screen on the real memory", () => {
     await act(async () => root.render(<App />));
     const answer = await slowPhoto();
     const delivery = () => provider.delivery!;
-    await act(async () => void delivery().queue(codeOfA()));
+    await act(async () => queue(codeOfA()));
     act(() => void delivery().finish("m1", { trackingCode: "FG-X", at: NOW, cashMillimes: 48500 }));
     await act(async () =>
       delivery().queueCash({
@@ -363,7 +366,7 @@ describe("LIV-10 the photo screen on the real memory", () => {
     await settle();
     expect(cash).not.toHaveBeenCalled();
     await answer({ ok: false, reason: "unavailable" });
-    await act(async () => void (await delivery().retry()));
+    await retry();
     expect(sent).toEqual(["B verified", "A verified"]);
     expect(cash).toHaveBeenCalledTimes(1);
     expect(delivery().refusedCash).toEqual([]);
@@ -377,19 +380,5 @@ describe("LIV-10 the photo screen on the real memory", () => {
         })),
     );
     expect(due).toBe(false);
-  });
-
-  it("LIV-10 R402 the time without a network does not count toward the end of the hold", async () => {
-    const { HOLD_MAX_MS } = await import("@/components/delivery-memory");
-    await act(async () => root.render(<App gone />));
-    await act(async () => void provider.delivery!.queue(codeOfA()));
-    port.submitProof.mockResolvedValue(offline);
-    await act(async () => void (await provider.delivery!.retry()));
-    const start = Date.now();
-    vi.spyOn(Date, "now").mockReturnValue(start + HOLD_MAX_MS + 1000);
-    port.submitProof.mockResolvedValue({ ok: false, reason: "unavailable", serverNow: NOW });
-    let free: boolean | null = null;
-    await act(async () => void (free = await provider.delivery!.mayAct()));
-    expect(free).toBe(false);
   });
 });

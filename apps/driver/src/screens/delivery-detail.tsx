@@ -5,13 +5,7 @@ import { Alert, Badge, Button, Icon, Ltr } from "@fastgo/ui";
 import { Money, Time } from "@/components/format";
 import { Directions, PointDirections } from "@/components/missions-list";
 import { useMissions } from "@/components/missions-provider";
-import {
-  BackLink,
-  ProofFirstAlert,
-  RefusalAlert,
-  StepHeading,
-  useBase,
-} from "@/components/pickup-parts";
+import { BackLink, RefusalAlert, StepHeading, useBase } from "@/components/pickup-parts";
 import { problemKey } from "@/lib/delivery-proof";
 import { missionPort, type Mission, type MissionRefusal } from "@/lib/data";
 
@@ -27,7 +21,6 @@ export function DeliveryDetail({ mission }: { mission: Mission }) {
   const { refresh, noteServerTime, delivery } = useMissions();
   const [busy, setBusy] = useState(false);
   const [refusal, setRefusal] = useState<MissionRefusal | null>(null);
-  const [held, setHeld] = useState(false);
   const pending = useRef<Pending | null>(null);
   const stop = mission.delivery;
   const shared = stop.recipientPosition;
@@ -51,10 +44,7 @@ export function DeliveryDetail({ mission }: { mission: Mission }) {
     pending.current ??= { eventId: crypto.randomUUID(), occurredAt: new Date().toISOString() };
     setBusy(true);
     setRefusal(null);
-    setHeld(false);
     try {
-      // LIV-10: nothing live overtakes a waiting proof. The event is kept for the next press.
-      if (!(await delivery.mayAct())) return setHeld(true);
       const result = await missionPort().arrived(mission.id, pending.current);
       noteServerTime(result.serverNow);
       if (result.ok) {
@@ -131,7 +121,6 @@ export function DeliveryDetail({ mission }: { mission: Mission }) {
       )}
 
       {refusal === null ? null : <RefusalAlert reason={refusal} />}
-      {held ? <ProofFirstAlert /> : null}
 
       {waiting.length === 0 && failures === 0 ? null : (
         <Alert tone="warning" className="text-start">

@@ -16,14 +16,9 @@ const port = {
 };
 let cameraCode: (code: string) => void = () => {};
 
-const delivery = vi.hoisted(() => ({ mayAct: vi.fn() }));
 vi.mock("@/lib/data", () => ({ missionPort: () => port }));
 vi.mock("@/components/missions-provider", () => ({
-  useMissions: () => ({
-    refresh: () => Promise.resolve(),
-    noteServerTime: () => {},
-    delivery,
-  }),
+  useMissions: () => ({ refresh: () => Promise.resolve(), noteServerTime: () => {} }),
 }));
 vi.mock("@/lib/scanner", () => ({
   createScanner: () => ({
@@ -87,7 +82,6 @@ async function manual(code: string) {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  delivery.mayAct.mockResolvedValue(true);
   preparePhoto.mockImplementation(() => Promise.resolve(new Blob(["x"], { type: "image/jpeg" })));
   host = document.createElement("div");
   document.body.append(host);
@@ -164,102 +158,7 @@ describe("scan screen (LIV-05)", () => {
   });
 });
 
-describe("LIV-10 nothing live overtakes the queue", () => {
-  const held = () => {
-    let release: (v: boolean) => void = () => {};
-    delivery.mayAct.mockImplementationOnce(() => new Promise((r) => (release = r)));
-    return (v: boolean) => act(async () => release(v));
-  };
-
-  it("LIV-10 pickedUp waits for the queue, keeps the time of the tap, then goes on", async () => {
-    const release = held();
-    port.pickedUp.mockResolvedValue({ ok: true, serverNow: NOW });
-    await mount(<ScanStep mission={mission} />);
-    await manual(A);
-    await manual(B);
-    const before = new Date().toISOString();
-    await click(button(t.scan.confirm));
-    const after = new Date().toISOString();
-    expect(port.pickedUp).not.toHaveBeenCalled();
-    await release(true);
-    const sent = port.pickedUp.mock.calls[0]![1];
-    expect(sent.occurredAt >= before && sent.occurredAt <= after).toBe(true);
-  });
-
-  it("LIV-10 pickedUp does not go out while a proof waits; the next press sends the same event", async () => {
-    delivery.mayAct.mockResolvedValueOnce(false);
-    port.pickedUp.mockResolvedValue({ ok: true, serverNow: NOW });
-    await mount(<ScanStep mission={mission} />);
-    await manual(A);
-    await manual(B);
-    const before = new Date().toISOString();
-    await click(button(t.scan.confirm));
-    const after = new Date().toISOString();
-    expect(port.pickedUp).not.toHaveBeenCalled();
-    expect(host.textContent).toContain(t.offline.proofFirst);
-    await new Promise((r) => setTimeout(r, 5));
-    await click(button(t.pickup.retry));
-    const sent = port.pickedUp.mock.calls[0]![1];
-    expect(sent.occurredAt >= before && sent.occurredAt <= after).toBe(true);
-    expect(sent.barcodes).toEqual([A, B]);
-  });
-});
-
 describe("pickup failed screen (R502)", () => {
-  it("LIV-10 pickupFailed waits for the queue and keeps the time of the tap", async () => {
-    let release: (v: boolean) => void = () => {};
-    delivery.mayAct.mockImplementationOnce(() => new Promise((r) => (release = r)));
-    port.uploadPhoto.mockResolvedValue({ ok: true, photoId: "ph-1" });
-    port.pickupFailed.mockResolvedValue({ ok: true, serverNow: NOW });
-    await mount(<FailForm mission={mission} />);
-    await click(host.querySelector('input[type="radio"]')!);
-    const file = host.querySelector<HTMLInputElement>('input[type="file"]')!;
-    await act(async () => {
-      Object.defineProperty(file, "files", {
-        value: [new File(["x"], "p.jpg", { type: "image/jpeg" })],
-        configurable: true,
-      });
-      file.dispatchEvent(new Event("change", { bubbles: true }));
-    });
-    const before = new Date().toISOString();
-    await act(async () => host.querySelector("form")!.requestSubmit());
-    const after = new Date().toISOString();
-    expect(port.pickupFailed).not.toHaveBeenCalled();
-    await act(async () => release(true));
-    const sent = port.pickupFailed.mock.calls[0]![1];
-    expect(sent.occurredAt >= before && sent.occurredAt <= after).toBe(true);
-  });
-
-  it("LIV-10 pickupFailed does not go out while a proof waits; the next press sends the same event", async () => {
-    let release: (v: boolean) => void = () => {};
-    delivery.mayAct.mockImplementationOnce(() => new Promise((r) => (release = r)));
-    port.uploadPhoto.mockResolvedValue({ ok: true, photoId: "ph-1" });
-    port.pickupFailed.mockResolvedValue({ ok: true, serverNow: NOW });
-    await mount(<FailForm mission={mission} />);
-    await click(host.querySelector('input[type="radio"]')!);
-    const file = host.querySelector<HTMLInputElement>('input[type="file"]')!;
-    await act(async () => {
-      Object.defineProperty(file, "files", {
-        value: [new File(["x"], "p.jpg", { type: "image/jpeg" })],
-        configurable: true,
-      });
-      file.dispatchEvent(new Event("change", { bubbles: true }));
-    });
-    const before = new Date().toISOString();
-    await act(async () => host.querySelector("form")!.requestSubmit());
-    const after = new Date().toISOString();
-    expect(port.pickupFailed).not.toHaveBeenCalled();
-    await act(async () => release(false));
-    expect(port.pickupFailed).not.toHaveBeenCalled();
-    expect(host.textContent).toContain(t.offline.proofFirst);
-    delivery.mayAct.mockResolvedValue(true);
-    await new Promise((r) => setTimeout(r, 5));
-    await act(async () => host.querySelector("form")!.requestSubmit());
-    const sent = port.pickupFailed.mock.calls[0]![1];
-    expect(sent.occurredAt >= before && sent.occurredAt <= after).toBe(true);
-    expect(port.uploadPhoto).toHaveBeenCalledTimes(1);
-  });
-
   it("R502 #322 while the photo is prepared the screen says so and send waits", async () => {
     let ready: (v: Blob) => void = () => {};
     preparePhoto.mockReturnValue(new Promise<Blob>((resolve) => (ready = resolve)));

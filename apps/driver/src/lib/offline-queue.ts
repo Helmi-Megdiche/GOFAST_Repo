@@ -38,6 +38,8 @@ export type QueuedProof = {
   request: ProofRequest;
   photos?: QueuedPhoto[];
   queuedAt: string;
+  /** Written at the press, while its images are stored and its position read (`lib/delivery-sender.ts`). */
+  saving?: boolean;
 };
 
 export type QueuedFailure = {
@@ -48,6 +50,7 @@ export type QueuedFailure = {
   failure: DeliveryFailure;
   photos: QueuedPhoto[];
   queuedAt: string;
+  saving?: boolean;
 };
 
 export type QueuedCash = {
@@ -236,7 +239,8 @@ function pick<T>(v: unknown, ok: (x: unknown) => x is T): Record<string, T> {
   return out;
 }
 
-export function loadQueue(driverId: string): StoredState {
+/** `keepDone`: for a read in the middle of a session, which must not forget that the cash of a delivery was entered (not asked twice). */
+export function loadQueue(driverId: string, { keepDone = false } = {}): StoredState {
   const raw = readItem(queueKey(driverId));
   if (raw === null) return EMPTY_STORED;
   let parsed: unknown;
@@ -251,7 +255,7 @@ export function loadQueue(driverId: string): StoredState {
   // load, so the row does not grow for ever. One whose entry still waits in the queue stays.
   const finished = Object.fromEntries(
     Object.entries(pick(parsed.finished, isFinished)).filter(
-      ([id, f]) => !f.cashEntered || items.some((i) => i.missionId === id),
+      ([id, f]) => keepDone || !f.cashEntered || items.some((i) => i.missionId === id),
     ),
   );
   return {

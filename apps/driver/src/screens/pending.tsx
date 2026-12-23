@@ -132,7 +132,7 @@ export function PendingScreen() {
               className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface"
             >
               {items.map((item) => (
-                <Row key={itemId(item)} item={item} />
+                <Row key={itemId(item)} item={item} stuck={delivery.isStuck(item)} />
               ))}
             </ul>
             <Button
@@ -167,7 +167,7 @@ function photoSize(photos: QueuedPhoto[], locale: string): string {
   return format.format(Math.max(1, Math.round(bytes / 1000)));
 }
 
-function Row({ item }: { item: QueueItem }) {
+function Row({ item, stuck }: { item: QueueItem; stuck: boolean }) {
   const t = useTranslations("driverApp.offline");
   const locale = useLocale();
   const time = formatDate(item.queuedAt, locale, "time");
@@ -205,6 +205,7 @@ function Row({ item }: { item: QueueItem }) {
                   sizeValues,
                 )}
         </span>
+        {stuck ? <span className="text-xs text-warning">{t("stuck")}</span> : null}
       </span>
       <Badge tone="warning">{t("pending")}</Badge>
     </li>

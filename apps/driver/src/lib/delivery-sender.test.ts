@@ -1,0 +1,801 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type * as PhotoStoreModule from "./photo-store";
+import type * as StorageModule from "./storage";
+import { loadQueue, queueKey } from "./offline-queue";
+import {
+  DeliverySender,
+  DRAIN_CAP_MS,
+  resetSenders,
+  senderFor,
+  STUCK_TRIES,
+  type Outcome,
+  type PendingAction,
+  type SubmitOptions,
+} from "./delivery-sender";
+
+const port = { submitProof: vi.fn(), uploadPhoto: vi.fn(), deliveryFailed: vi.fn() };
+const cash = { enterMissionCash: vi.fn() };
+vi.mock("@/lib/data", () => ({ missionPort: () => port, cashPort: () => cash }));
+const broken = vi.hoisted(() => ({ put: false, hang: false, row: false }));
+const files = vi.hoisted(() => new Map<string, unknown>());
+vi.mock("./storage", async (original) => {
+  const real = await original<typeof StorageModule>();
+  return {
+    ...real,
+    writeItem: (key: string, value: string) => !broken.row && real.writeItem(key, value),
+  };
+});
+vi.mock("./photo-store", async (original) => {
+  const real = await original<typeof PhotoStoreModule>();
+  const { memoryPhotoBackend } = await import("./photo-store.fake");
+  const { backend } = memoryPhotoBackend(files as never);
+  const put = backend.put;
+  backend.put = async (id, photo) => {
+    if (broken.hang) await new Promise(() => {});
+    if (broken.put) throw new Error("full");
+    await put(id, photo);
+  };
+  return { ...real, photoStore: real.createPhotoStore(backend) };
+});
+
+const NOW = "2026-12-09T10:00:00.000Z";
+const at = (seconds: number) => new Date(Date.parse(NOW) + seconds * 1000).toISOString();
+
+/**
+ * The server facts, per mission: a proof dated before an earlier-recorded proof or failed delivery of the same mission is refused
+ * for good, the cash of a mission that is not finished is refused, and an event id or key sent again changes nothing.
+ */
+function fakeServer() {
+  const latest = new Map<string, number>();
+  const events = new Map<string, unknown>();
+  const server = {
+    offline: false,
+    /** Missions whose requests are held until `release`. */
+    held: new Set<string>(),
+    waiting: [] as { mission: string; go: () => void }[],
+    down: new Set<string>(),
+    /** What had an effect, in order: `m1 photo p1`. */
+    effects: [] as string[],
+    requests: [] as string[],
+    codes: { wrong: false },
+    release(mission: string) {
+      server.held.delete(mission);
+      for (const w of server.waiting.filter((w) => w.mission === mission)) w.go();
+      server.waiting = server.waiting.filter((w) => w.mission !== mission);
+    },
+    finishedAfter: new Map<string, number>(),
+    handled: new Map<string, number>(),
+  };
+  const gate = async (mission: string, what: string) => {
+    server.requests.push(`${mission} ${what}`);
+    if (server.held.has(mission))
+      await new Promise<void>((go) => server.waiting.push({ mission, go }));
+    if (server.offline) return "offline" as const;
+    if (server.down.has(mission)) return "unavailable" as const;
+    return null;
+  };
+  const status = (mission: string) =>
+    (server.handled.get(mission) ?? 0) >= (server.finishedAfter.get(mission) ?? 99)
+      ? "finished"
+      : "arrived";
+  port.uploadPhoto.mockImplementation(async (mission: string, _b: Blob, key: string) => {
+    const no = await gate(mission, `upload ${key}`);
+    if (no !== null) return { ok: false, reason: "unavailable", offline: no === "offline" };
+    if (!events.has(key)) events.set(key, { ok: true, photoId: `id-${key}` });
+    return events.get(key);
+  });
+  port.submitProof.mockImplementation(
+    async (
+      mission: string,
+      parcel: string,
+      request: { eventId: string; occurredAt: string; proof: { kind: string; code?: string } },
+    ) => {
+      const no = await gate(mission, `${request.proof.kind} ${parcel}`);
+      if (no !== null) return { ok: false, reason: no, serverNow: NOW };
+      if (events.has(request.eventId)) return events.get(request.eventId);
+      let answer: unknown;
+      if (request.proof.kind === "code" && server.codes.wrong)
+        answer = { ok: false, reason: "codeInvalid", attemptsLeft: 4, serverNow: NOW };
+      else {
+        const time = Date.parse(request.occurredAt);
+        const late = time < (latest.get(mission) ?? 0);
+        latest.set(mission, Math.max(time, latest.get(mission) ?? 0));
+        if (!late) {
+          server.effects.push(`${mission} ${request.proof.kind} ${parcel}`);
+          server.handled.set(mission, (server.handled.get(mission) ?? 0) + 1);
+        }
+        answer = {
+          ok: true,
+          status: late ? "rejected" : "verified",
+          reason: late ? "timeOutOfWindow" : null,
+          missionStatus: status(mission),
+          serverNow: NOW,
+        };
+      }
+      events.set(request.eventId, answer);
+      return answer;
+    },
+  );
+  port.deliveryFailed.mockImplementation(
+    async (
+      mission: string,
+      failure: { eventId: string; occurredAt: string; parcels: { parcelId: string }[] },
+    ) => {
+      const no = await gate(mission, "failure");
+      if (no !== null) return { ok: false, reason: no, serverNow: NOW };
+      if (events.has(failure.eventId)) return events.get(failure.eventId);
+      latest.set(mission, Math.max(Date.parse(failure.occurredAt), latest.get(mission) ?? 0));
+      server.effects.push(`${mission} failure ${failure.parcels.map((p) => p.parcelId).join("+")}`);
+      server.handled.set(mission, (server.handled.get(mission) ?? 0) + failure.parcels.length);
+      const answer = { ok: true, mission: { status: status(mission) }, serverNow: NOW };
+      events.set(failure.eventId, answer);
+      return answer;
+    },
+  );
+  cash.enterMissionCash.mockImplementation(async (mission: string, _e: unknown, key: string) => {
+    const no = await gate(mission, "cash");
+    if (no !== null) return { ok: false, reason: no };
+    if (events.has(key)) return events.get(key);
+    if (status(mission) !== "finished") return { ok: false, reason: "notFinished" };
+    server.effects.push(`${mission} cash`);
+    events.set(key, { ok: true });
+    return { ok: true };
+  });
+  return server;
+}
+
+let server: ReturnType<typeof fakeServer>;
+const deps = { noteServerTime: vi.fn(), refresh: vi.fn(() => Promise.resolve()) };
+const app = (driverId = "d1") => {
+  const sender = senderFor(driverId);
+  sender.start(deps);
+  return sender;
+};
+let n = 0;
+type Made = { action: PendingAction; options: SubmitOptions };
+function photo(missionId: string, parcelId: string, seconds: number): Made {
+  const id = `${missionId}-${parcelId}-${(n += 1)}`;
+  return {
+    action: {
+      kind: "proof",
+      missionId,
+      parcelId,
+      trackingCode: "FG-X",
+      request: {
+        eventId: `e-${id}`,
+        occurredAt: at(seconds),
+        clientSentAt: at(seconds),
+        proof: { kind: "photo", photoId: `k-${id}` },
+      },
+      photos: [{ key: `k-${id}`, file: `f-${id}`, bytes: 1, photoId: null }],
+    },
+    options: { files: [{ id: `f-${id}`, blob: new Blob(["x"]) }] },
+  };
+}
+function code(
+  missionId: string,
+  parcelId: string,
+  seconds: number,
+  result: "match" | "wrong" | "locked" | "expired" | "none" = "match",
+): Made & { run: ReturnType<typeof vi.fn> } {
+  const run = vi.fn(async () => ({ result }));
+  return {
+    run,
+    action: {
+      kind: "proof",
+      missionId,
+      parcelId,
+      trackingCode: "FG-X",
+      request: {
+        eventId: `c-${(n += 1)}`,
+        occurredAt: at(seconds),
+        clientSentAt: at(seconds),
+        proof: { kind: "code", code: "4821", checkedOffline: false, offlineFailedAttempts: 0 },
+      },
+    },
+    options: { check: { run, maxAttempts: 3 } },
+  };
+}
+function failure(missionId: string, parcelIds: string[], seconds: number): Made {
+  const id = `${missionId}-${(n += 1)}`;
+  return {
+    action: {
+      kind: "failure",
+      missionId,
+      trackingCode: "FG-X",
+      failure: {
+        eventId: `x-${id}`,
+        occurredAt: at(seconds),
+        parcels: parcelIds.map((parcelId) => ({
+          parcelId,
+          reasonCode: "recipientAbsent" as const,
+          photoId: `k-${id}-${parcelId}`,
+          offlineFailedAttempts: 0,
+        })),
+      },
+      photos: parcelIds.map((p) => ({
+        key: `k-${id}-${p}`,
+        file: `f-${id}`,
+        bytes: 1,
+        photoId: null,
+      })),
+    },
+    options: { files: [{ id: `f-${id}`, blob: new Blob(["x"]) }] },
+  };
+}
+/** Submits, and records the outcome when it comes. */
+function send(sender: DeliverySender, made: Made, extra: SubmitOptions = {}) {
+  const got: { out: Outcome | null } = { out: null };
+  void sender
+    .submit(made.action, { ...made.options, ...extra })
+    .then((out) => void (got.out = out));
+  return got;
+}
+const money = (missionId: string) => ({
+  missionId,
+  trackingCode: "FG-X",
+  collectedMillimes: null,
+  expectedMillimes: 48_500,
+});
+const items = (driverId = "d1") => loadQueue(driverId).items;
+const tick = () => new Promise((r) => setTimeout(r, 0));
+const flush = async () => {
+  for (let i = 0; i < 5; i += 1) await tick();
+};
+
+beforeEach(() => {
+  vi.restoreAllMocks();
+  vi.clearAllMocks();
+  resetSenders();
+  localStorage.clear();
+  files.clear();
+  broken.put = false;
+  broken.hang = false;
+  broken.row = false;
+  server = fakeServer();
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+describe("LIV-10 one sender per driver", () => {
+  it("R402 order is kept inside a mission, by press, even when the first one's position takes long", async () => {
+    const sender = app();
+    let here: (v: null) => void = () => {};
+    server.offline = false;
+    send(sender, photo("m1", "p1", 1), { position: new Promise((r) => (here = r)) });
+    send(sender, code("m1", "p2", 2));
+    send(sender, failure("m1", ["p3"], 3));
+    send(sender, photo("m1", "p4", 4));
+    await flush();
+    expect(server.requests).toEqual([]);
+    here(null);
+    await vi.waitFor(() => expect(items()).toEqual([]));
+    expect(server.effects).toEqual(["m1 photo p1", "m1 code p2", "m1 failure p3", "m1 photo p4"]);
+  });
+
+  it.each(["slow", "failing"])(
+    "LIV-10 another mission is not held by a %s upload: its code is answered at once",
+    async (how) => {
+      const sender = app();
+      if (how === "slow") server.held.add("m1");
+      else server.down.add("m1");
+      const first = send(sender, photo("m1", "p1", 1));
+      const second = send(sender, code("m2", "p2", 2));
+      await vi.waitFor(() => expect(second.out).toMatchObject({ kind: "done" }));
+      expect(server.effects).toEqual(["m2 code p2"]);
+      if (how === "slow") expect(first.out).toBeNull();
+      else expect(first.out).toMatchObject({ kind: "kept" });
+    },
+  );
+
+  it("R402 the cash of a mission goes after its last proof, with both screens left", async () => {
+    const sender = app();
+    server.finishedAfter.set("m1", 2);
+    server.held.add("m1");
+    const left = new AbortController();
+    send(sender, photo("m1", "p1", 1), { left: left.signal });
+    send(sender, photo("m1", "p2", 2), { left: left.signal });
+    left.abort();
+    sender.queueCash(money("m1"));
+    await flush();
+    server.release("m1");
+    await vi.waitFor(() => expect(items()).toEqual([]));
+    expect(server.effects).toEqual(["m1 photo p1", "m1 photo p2", "m1 cash"]);
+  });
+
+  it("R402 cash queued before a proof of its mission still goes last", async () => {
+    server.offline = true;
+    const sender = app();
+    server.finishedAfter.set("m1", 1);
+    sender.queueCash(money("m1"));
+    send(sender, photo("m1", "p1", 1));
+    await flush();
+    server.offline = false;
+    await sender.retry();
+    expect(server.effects).toEqual(["m1 photo p1", "m1 cash"]);
+  });
+
+  it("T27 cash behind a proof refused for good goes to the refused list and is not sent", async () => {
+    server.offline = true;
+    const sender = app();
+    send(sender, photo("m1", "p1", 1));
+    sender.queueCash(money("m1"));
+    await flush();
+    server.offline = false;
+    port.submitProof.mockResolvedValue({ ok: false, reason: "parcelState", serverNow: NOW });
+    await sender.retry();
+    expect(cash.enterMissionCash).not.toHaveBeenCalled();
+    expect(sender.getSnapshot().state.refused.m1).toMatchObject({ reason: "notFinished" });
+    expect(items()).toEqual([]);
+  });
+
+  it("LIV-10 a photo refused for good does not block the rest", async () => {
+    server.offline = true;
+    const sender = app();
+    send(sender, photo("m1", "p1", 1));
+    send(sender, photo("m1", "p2", 2));
+    await flush();
+    server.offline = false;
+    port.uploadPhoto.mockResolvedValueOnce({ ok: false, reason: "photoRefused" });
+    await sender.retry();
+    expect(server.effects).toEqual(["m1 photo p2"]);
+    expect(sender.getSnapshot().state.problems["m1:p1"]?.problem).toEqual({
+      kind: "photo",
+      reason: "refused",
+    });
+    expect(items()).toEqual([]);
+  });
+
+  it("LIV-10 a photo that always times out: other missions are sent, its mission waits, and it is stuck after 5 tries", async () => {
+    server.down.add("m1");
+    const sender = app();
+    send(sender, photo("m1", "p1", 1));
+    send(sender, photo("m1", "p2", 2));
+    send(sender, photo("m2", "p3", 3));
+    await vi.waitFor(() => expect(server.effects).toEqual(["m2 photo p3"]));
+    await flush();
+    for (let i = 0; i < STUCK_TRIES; i += 1) await sender.retry();
+    expect(items().map((i) => i.missionId)).toEqual(["m1", "m1"]);
+    const [first, second] = sender.getSnapshot().state.items;
+    expect(sender.isStuck(first!)).toBe(true);
+    expect(sender.isStuck(second!)).toBe(false);
+    server.down.clear();
+    await sender.retry();
+    expect(server.effects).toEqual(["m2 photo p3", "m1 photo p1", "m1 photo p2"]);
+  });
+
+  it("LIV-10 the mission that failed least often goes first", async () => {
+    server.down.add("m1");
+    const sender = app();
+    send(sender, photo("m1", "p1", 1));
+    await flush();
+    server.offline = true;
+    send(sender, photo("m2", "p2", 2));
+    await flush();
+    server.offline = false;
+    server.down.clear();
+    server.requests.length = 0;
+    await sender.retry();
+    expect(server.requests[0]).toContain("m2 upload");
+  });
+
+  it("LIV-10 no network ends the whole run", async () => {
+    server.offline = true;
+    const sender = app();
+    send(sender, photo("m1", "p1", 1));
+    send(sender, photo("m2", "p2", 2));
+    await flush();
+    server.requests.length = 0;
+    await sender.retry();
+    expect(server.requests).toHaveLength(1);
+  });
+
+  it.each(["upload", "event", "removal"])(
+    "LIV-10 killed between the %s and its answer: sent again with the same keys, with one effect",
+    async (step) => {
+      const first = app();
+      const upload = port.uploadPhoto.getMockImplementation()!;
+      const event = port.submitProof.getMockImplementation()!;
+      // The server does its part, the phone never hears of it.
+      if (step === "upload")
+        port.uploadPhoto.mockImplementationOnce(async (...a: unknown[]) => {
+          await upload(...a);
+          return new Promise(() => {});
+        });
+      if (step === "event")
+        port.submitProof.mockImplementationOnce(async (...a: unknown[]) => {
+          await event(...a);
+          return new Promise(() => {});
+        });
+      // The answer arrives but the row cannot be written to take the item out.
+      if (step === "removal")
+        port.submitProof.mockImplementationOnce(async (...a: unknown[]) => {
+          broken.row = true;
+          return event(...a);
+        });
+      send(first, photo("m1", "p1", 1));
+      await flush();
+      expect(items()).toHaveLength(1);
+      broken.row = false;
+      // A new app on the same storage: the old one is gone, not stopped.
+      const second = new DeliverySender("d1");
+      second.start(deps);
+      await second.retry();
+      expect(items()).toEqual([]);
+      expect(server.effects).toEqual(["m1 photo p1"]);
+    },
+  );
+
+  it("LIV-10 an answer lost on the way is asked again, with one effect", async () => {
+    const event = port.submitProof.getMockImplementation()!;
+    port.submitProof.mockImplementationOnce(async (...a: unknown[]) => {
+      await event(...a);
+      throw new Error("cut");
+    });
+    const sender = app();
+    const got = send(sender, photo("m1", "p1", 1));
+    await vi.waitFor(() => expect(got.out).toMatchObject({ kind: "kept", durable: true }));
+    await sender.retry();
+    expect(server.effects).toEqual(["m1 photo p1"]);
+    expect(items()).toEqual([]);
+  });
+
+  it("LIV-10 the action is in the row at the press, and one killed before any answer is sent at the next start", async () => {
+    const first = app();
+    const made = photo("m1", "p1", 0);
+    (made.action as { request: { occurredAt: string } }).request.occurredAt =
+      new Date().toISOString();
+    void first.submit(made.action, { ...made.options, position: new Promise(() => {}) });
+    // Nothing awaited yet.
+    expect(items()).toHaveLength(1);
+    expect(items()[0]).toMatchObject({ saving: true });
+    await flush();
+    expect(server.requests).toEqual([]);
+    const second = new DeliverySender("d1");
+    second.start(deps);
+    await second.retry();
+    // Still young: it may be another tab writing it.
+    expect(server.requests).toEqual([]);
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(Date.now() + 61_000);
+    await second.retry();
+    expect(server.effects).toEqual(["m1 photo p1"]);
+  });
+
+  it("LIV-10 signed out while sending: no new request, no answer to any screen, and the answer lands in that driver's row", async () => {
+    server.held.add("m1");
+    const sender = app();
+    const got = send(sender, photo("m1", "p1", 1));
+    const other = send(sender, photo("m1", "p2", 2));
+    await vi.waitFor(() => expect(server.requests).toHaveLength(1));
+    sender.stop();
+    app("d2");
+    deps.refresh.mockClear();
+    server.release("m1");
+    await flush();
+    expect(server.requests).toHaveLength(1);
+    expect(deps.refresh).not.toHaveBeenCalled();
+    expect([got.out, other.out]).toEqual([null, null]);
+    expect(items()[0]).toMatchObject({ photos: [{ photoId: expect.stringContaining("id-") }] });
+    expect(items("d2")).toEqual([]);
+  });
+
+  it("LIV-10 the same driver back while the old request is in the air: one request, no overtaking", async () => {
+    server.held.add("m1");
+    const sender = app();
+    send(sender, photo("m1", "p1", 1));
+    await vi.waitFor(() => expect(server.requests).toHaveLength(1));
+    sender.stop();
+    const back = app();
+    send(back, code("m1", "p2", 2));
+    void back.retry();
+    await flush();
+    expect(server.requests).toHaveLength(1);
+    server.release("m1");
+    await vi.waitFor(() => expect(items()).toEqual([]));
+    expect(server.effects).toEqual(["m1 photo p1", "m1 code p2"]);
+  });
+
+  it("LIV-10 two tabs: nothing is lost and nothing is sent twice at once", async () => {
+    const taken = new Set<string>();
+    vi.stubGlobal("navigator", {
+      onLine: true,
+      locks: {
+        request: async (name: string, _o: unknown, work: (lock: unknown) => Promise<unknown>) => {
+          if (taken.has(name)) return work(null);
+          taken.add(name);
+          try {
+            return await work({});
+          } finally {
+            taken.delete(name);
+          }
+        },
+      },
+    });
+    server.held.add("m1");
+    const one = new DeliverySender("d1");
+    const two = new DeliverySender("d1");
+    one.start(deps);
+    two.start(deps);
+    send(one, photo("m1", "p1", 1));
+    await vi.waitFor(() => expect(server.requests).toHaveLength(1));
+    send(two, photo("m2", "p2", 2));
+    one.queueCash(money("m3"));
+    void two.retry();
+    await flush();
+    expect(server.requests.filter((r) => r.startsWith("m1"))).toHaveLength(1);
+    server.release("m1");
+    await vi.waitFor(() => expect(items()).toEqual([]));
+    expect(server.effects.filter((e) => e.includes("photo")).sort()).toEqual([
+      "m1 photo p1",
+      "m2 photo p2",
+    ]);
+    expect(loadQueue("d1").refused.m3).toBeDefined();
+  });
+
+  it.each(["failing", "never answering"])(
+    "LIV-10 with a %s photo store the proof is still sent when there is network",
+    async (how) => {
+      vi.useFakeTimers();
+      if (how === "failing") broken.put = true;
+      else broken.hang = true;
+      const sender = app();
+      const got = send(sender, photo("m1", "p1", 1));
+      await vi.advanceTimersByTimeAsync(10_000);
+      await vi.waitFor(() => expect(got.out).toMatchObject({ kind: "done" }));
+      expect(server.effects).toEqual(["m1 photo p1"]);
+    },
+  );
+
+  it("LIV-10 a failing photo store and no network: kept, but not durably", async () => {
+    broken.put = true;
+    server.offline = true;
+    const sender = app();
+    const got = send(sender, photo("m1", "p1", 1));
+    await vi.waitFor(() => expect(got.out).toMatchObject({ kind: "kept", durable: false }));
+    expect(items()).toHaveLength(1);
+    // The button: it waits again, and the image kept in memory goes.
+    server.offline = false;
+    const out = await sender.wait((got.out as { id: string }).id);
+    expect(out).toMatchObject({ kind: "done" });
+    expect(server.effects).toEqual(["m1 photo p1"]);
+  });
+
+  it("LIV-10 behind an action without an answer, a phone that cannot store the next one still says so", async () => {
+    server.down.add("m1");
+    const sender = app();
+    send(sender, photo("m1", "p1", 1));
+    await flush();
+    vi.useFakeTimers();
+    // The store does not answer: known only after its own time limit, long after the run of the mission has stopped.
+    broken.hang = true;
+    const got = send(sender, photo("m1", "p2", 2));
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(got.out).toBeNull();
+    await vi.advanceTimersByTimeAsync(9000);
+    await vi.waitFor(() => expect(got.out).toMatchObject({ kind: "kept", durable: false }));
+  });
+
+  it("LIV-10 a row that cannot be written: not durable, and still sent", async () => {
+    broken.row = true;
+    server.offline = true;
+    const sender = app();
+    const got = send(sender, photo("m1", "p1", 1));
+    await vi.waitFor(() => expect(got.out).toMatchObject({ kind: "kept", durable: false }));
+    server.offline = false;
+    await sender.retry();
+    expect(server.effects).toEqual(["m1 photo p1"]);
+  });
+
+  it("R402 a second action on a parcel that already waits is not added", async () => {
+    server.offline = true;
+    const sender = app();
+    send(sender, photo("m1", "p1", 1));
+    const again = await sender.submit(failure("m1", ["p1", "p2"], 2).action);
+    expect(again).toEqual({ kind: "waiting" });
+    expect(items()).toHaveLength(1);
+  });
+
+  it("LIV-10 a watched item does not show as waiting until the screen is left", async () => {
+    server.held.add("m1");
+    const sender = app();
+    const left = new AbortController();
+    send(sender, photo("m1", "p1", 1), { left: left.signal });
+    expect(sender.getSnapshot().watched.size).toBe(1);
+    left.abort();
+    expect(sender.getSnapshot().watched.size).toBe(0);
+  });
+
+  it("LIV-10 after 15 s without an answer the action is kept, and the sending goes on", async () => {
+    vi.useFakeTimers();
+    server.held.add("m1");
+    const sender = app();
+    const got = send(sender, photo("m1", "p1", 1));
+    await vi.advanceTimersByTimeAsync(DRAIN_CAP_MS - 1);
+    expect(got.out).toBeNull();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(got.out).toMatchObject({ kind: "kept", durable: true });
+    server.release("m1");
+    await vi.waitFor(() => expect(server.effects).toEqual(["m1 photo p1"]));
+  });
+});
+
+describe("LIV-10 R402 a code", () => {
+  const stored = () => localStorage.getItem(queueKey("d1")) ?? "";
+
+  it("is answered: verified, the item and the code leave", async () => {
+    const sender = app();
+    const made = code("m1", "p1", 1);
+    const got = send(sender, made);
+    await vi.waitFor(() => expect(got.out).toMatchObject({ kind: "done" }));
+    expect(made.run).not.toHaveBeenCalled();
+    expect(stored()).not.toContain("4821");
+  });
+
+  it("is answered wrong: the attempts left, and nothing is stored for the parcel", async () => {
+    server.codes.wrong = true;
+    const sender = app();
+    const got = send(sender, code("m1", "p1", 1));
+    await vi.waitFor(() => expect(got.out).toEqual({ kind: "wrong", left: 4 }));
+    expect(sender.getSnapshot().state.problems).toEqual({});
+    expect(items()).toEqual([]);
+  });
+
+  it("is answered agentRequired: locked", async () => {
+    port.submitProof.mockResolvedValue({ ok: false, reason: "agentRequired", serverNow: NOW });
+    const sender = app();
+    const got = send(sender, code("m1", "p1", 1));
+    await vi.waitFor(() => expect(got.out).toEqual({ kind: "locked" }));
+    expect(sender.getSnapshot().state.locked["m1:p1"]).toBe(true);
+  });
+
+  it("is rejected (200) or refused: the screen is told, no problem is stored", async () => {
+    port.submitProof.mockResolvedValueOnce({
+      ok: true,
+      status: "rejected",
+      reason: "stateChanged",
+      missionStatus: "arrived",
+      serverNow: NOW,
+    });
+    const sender = app();
+    const got = send(sender, code("m1", "p1", 1));
+    await vi.waitFor(() => expect(got.out).toMatchObject({ stage: "rejected" }));
+    port.submitProof.mockResolvedValueOnce({ ok: false, reason: "invalidTime", serverNow: NOW });
+    const next = send(sender, code("m1", "p1", 2));
+    await vi.waitFor(() => expect(next.out).toMatchObject({ stage: "refusal" }));
+    expect(sender.getSnapshot().state.problems).toEqual({});
+  });
+
+  it("T16 no network and a match: it stays, checked on the phone, with the same event", async () => {
+    server.offline = true;
+    const sender = app();
+    const made = code("m1", "p1", 1);
+    const got = send(sender, made);
+    await vi.waitFor(() => expect(got.out).toMatchObject({ kind: "kept" }));
+    expect(items()[0]).toMatchObject({
+      request: {
+        eventId: (made.action as { request: { eventId: string } }).request.eventId,
+        proof: { checkedOffline: true },
+      },
+    });
+  });
+
+  it.each([
+    ["wrong", { kind: "wrong", left: 2 }],
+    ["locked", { kind: "locked" }],
+    ["none", { kind: "cannotCheck" }],
+    ["expired", { kind: "cannotCheck" }],
+  ] as const)("T16 no network and the phone says %s: the item leaves", async (result, out) => {
+    server.offline = true;
+    const sender = app();
+    const got = send(sender, code("m1", "p1", 1, result));
+    await vi.waitFor(() => expect(got.out).toEqual(out));
+    expect(items()).toEqual([]);
+    expect(sender.getSnapshot().state.wrong["m1:p1"] ?? 0).toBe(result === "wrong" ? 1 : 0);
+  });
+
+  it("T16 the wrong code that reaches the limit locks", async () => {
+    server.offline = true;
+    const sender = app();
+    for (const [i, expected] of [2, 1].entries()) {
+      const got = send(sender, code("m1", "p1", i, "wrong"));
+      await vi.waitFor(() => expect(got.out).toEqual({ kind: "wrong", left: expected }));
+    }
+    const got = send(sender, code("m1", "p1", 3, "wrong"));
+    await vi.waitFor(() => expect(got.out).toEqual({ kind: "locked" }));
+  });
+
+  it("behind an action that got no answer: checked on the phone without a request, and `held` when it cannot be", async () => {
+    server.down.add("m1");
+    const sender = app();
+    send(sender, photo("m1", "p1", 1));
+    const match = send(sender, code("m1", "p2", 2));
+    await vi.waitFor(() => expect(match.out).toMatchObject({ kind: "kept" }));
+    const none = send(sender, code("m1", "p3", 3, "none"));
+    await vi.waitFor(() => expect(none.out).toEqual({ kind: "held" }));
+    expect(server.requests.some((r) => r.includes("code"))).toBe(false);
+  });
+
+  it("15 s behind a slow upload: checked on the phone, then sent in its place", async () => {
+    vi.useFakeTimers();
+    server.held.add("m1");
+    const sender = app();
+    send(sender, photo("m1", "p1", 1));
+    const got = send(sender, code("m1", "p2", 2));
+    await vi.advanceTimersByTimeAsync(DRAIN_CAP_MS);
+    await vi.waitFor(() => expect(got.out).toMatchObject({ kind: "kept" }));
+    server.release("m1");
+    await vi.waitFor(() => expect(server.effects).toEqual(["m1 photo p1", "m1 code p2"]));
+  });
+
+  it("unavailable with the screen there: it leaves, for a retry with the same code", async () => {
+    server.down.add("m1");
+    const sender = app();
+    const got = send(sender, code("m1", "p1", 1));
+    await vi.waitFor(() => expect(got.out).toEqual({ kind: "unavailable" }));
+    expect(items()).toEqual([]);
+  });
+
+  it("unavailable with the screen gone: it stays and is tried again", async () => {
+    server.down.add("m1");
+    const sender = app();
+    const left = new AbortController();
+    send(sender, code("m1", "p1", 1), { left: left.signal });
+    left.abort();
+    await flush();
+    expect(items()).toHaveLength(1);
+    server.down.clear();
+    await sender.retry();
+    expect(server.effects).toEqual(["m1 code p1"]);
+  });
+
+  it("unavailable with the screen gone: the phone does not judge it (only no network does, R402)", async () => {
+    server.down.add("m1");
+    const sender = app();
+    const left = new AbortController();
+    const made = code("m1", "p1", 1, "wrong");
+    send(sender, made, { left: left.signal });
+    left.abort();
+    await flush();
+    expect(made.run).not.toHaveBeenCalled();
+    expect(items()[0]).toMatchObject({ request: { proof: { checkedOffline: false } } });
+  });
+
+  it.each(["wrong online", "wrong offline"])(
+    "screen left and %s: the parcel says why",
+    async (how) => {
+      server.codes.wrong = true;
+      server.offline = how === "wrong offline";
+      const sender = app();
+      const left = new AbortController();
+      send(sender, code("m1", "p1", 1, "wrong"), { left: left.signal });
+      left.abort();
+      await vi.waitFor(() => expect(items()).toEqual([]));
+      expect(sender.getSnapshot().state.problems["m1:p1"]?.problem).toEqual({
+        kind: "refusal",
+        reason: "codeInvalid",
+      });
+    },
+  );
+
+  it("after a reload an unjudged code stays as it is and is sent when there is network", async () => {
+    server.offline = true;
+    const sender = app();
+    // Killed before any answer: no screen, no check.
+    server.held.add("m1");
+    send(sender, code("m1", "p1", 1));
+    await flush();
+    resetSenders();
+    server.waiting = [];
+    server.held.clear();
+    server.offline = false;
+    const next = app();
+    await next.retry();
+    expect(port.submitProof.mock.calls.at(-1)?.[2]).toMatchObject({
+      proof: { code: "4821", checkedOffline: false },
+    });
+    expect(items()).toEqual([]);
+  });
+});

@@ -5,6 +5,9 @@ import { IntlProvider } from "use-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { messages } from "@fastgo/i18n";
 import { offlineFingerprint } from "@fastgo/domain";
+import { loadQueue, queueKey } from "@/lib/offline-queue";
+import { resetSenders } from "@/lib/delivery-sender";
+import { RealDelivery, seen } from "./real-delivery.test-utils";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -12,35 +15,13 @@ const t = messages.fr.driverApp;
 const NOW = "2026-12-09T10:00:00.000Z";
 const PARCEL = "5d3a8c10-6b2e-4f41-9a77-1c0e2b8d4a01";
 const SALT = "AAECAwQFBgcICQoLDA0ODw";
-const port = { submitProof: vi.fn() };
-let wrongs = 0;
-const delivery = {
-  parcelState: vi.fn(() => "inTransit"),
-  wrongCount: vi.fn(() => wrongs),
-  addWrong: vi.fn(() => ++wrongs),
-  reported: vi.fn(),
-  isLocked: vi.fn(() => false),
-  lock: vi.fn(),
-  settle: vi.fn(),
-  queue: vi.fn(),
-  finish: vi.fn(),
-  drain: vi.fn(() => Promise.resolve(true)),
-  active: () => true,
-  liveProof: vi.fn((_at: string, work: () => Promise<unknown>) => work()),
-  noteProblem: vi.fn(),
-  leave: vi.fn(),
-  isLast: vi.fn(() => false),
-};
-
-vi.mock("@/lib/data", () => ({ missionPort: () => port }));
-vi.mock("@/components/missions-provider", () => ({
-  useMissions: () => ({
-    refresh: () => Promise.resolve(),
-    noteServerTime: () => {},
-    serverNowMs: () => Date.parse(NOW),
-    delivery,
-  }),
-}));
+const port = { submitProof: vi.fn(), deliveryFailed: vi.fn() };
+const row = () => loadQueue("d1");
+vi.mock("@/lib/data", () => ({ missionPort: () => port, cashPort: () => ({}) }));
+vi.mock(
+  "@/components/missions-provider",
+  async () => (await import("./real-delivery.test-utils")).providerMock,
+);
 
 const { CodeStep: CodeStepProbe } = await import("./delivery-code");
 
@@ -86,27 +67,63 @@ async function type(code: string) {
   });
 }
 
+async function show(node: React.ReactNode) {
+  await act(async () => {
+    root.render(
+      <IntlProvider locale="fr" messages={messages.fr}>
+        <MemoryRouter>
+          <RealDelivery>{node}</RealDelivery>
+        </MemoryRouter>
+      </IntlProvider>,
+    );
+  });
+}
+/** Starts the app on a stored row, then shows the code screen. */
+async function open(stored: object | null = null, shown = mission()) {
+  if (root !== undefined) act(() => root.unmount());
+  resetSenders();
+  if (stored !== null) localStorage.setItem(queueKey("d1"), JSON.stringify(stored));
+  root = createRoot(host);
+  await show(<CodeStepProbe mission={shown} parcelId={PARCEL} />);
+}
+/** A failed delivery of another parcel of the mission that gets no answer: what waits ahead of the code. */
+const ahead = {
+  items: [
+    {
+      kind: "failure",
+      missionId: "m1",
+      trackingCode: "FG-X",
+      queuedAt: NOW,
+      failure: {
+        eventId: "f1",
+        occurredAt: NOW,
+        parcels: [
+          {
+            parcelId: "other",
+            reasonCode: "recipientAbsent",
+            photoId: "k",
+            offlineFailedAttempts: 0,
+          },
+        ],
+      },
+      photos: [{ key: "k", file: "f", bytes: 1, photoId: "ph" }],
+    },
+  ],
+};
+
 beforeEach(async () => {
   vi.clearAllMocks();
-  wrongs = 0;
+  localStorage.clear();
   fingerprint = await offlineFingerprint(
     "4821",
     Uint8Array.from({ length: 16 }, (_, i) => i),
     PARCEL,
     1000,
   );
+  port.deliveryFailed.mockResolvedValue({ ok: false, reason: "unavailable", serverNow: NOW });
   host = document.createElement("div");
   document.body.append(host);
-  root = createRoot(host);
-  await act(async () => {
-    root.render(
-      <IntlProvider locale="fr" messages={messages.fr}>
-        <MemoryRouter>
-          <CodeStepProbe mission={mission()} parcelId={PARCEL} />
-        </MemoryRouter>
-      </IntlProvider>,
-    );
-  });
+  await open();
 });
 afterEach(() => {
   act(() => root.unmount());
@@ -119,56 +136,47 @@ describe("delivery code screen (R402, T15, T16)", () => {
   it("T16 a 401 or a 503 (unavailable) is not 'no network': no offline check, nothing queued", async () => {
     port.submitProof.mockResolvedValue(refused("unavailable"));
     await type("4821");
-    expect(delivery.queue).not.toHaveBeenCalled();
-    expect(delivery.addWrong).not.toHaveBeenCalled();
+    expect(row().items).toEqual([]);
+    expect(row().wrong).toEqual({});
     expect(host.textContent).toContain(t.genericError);
   });
 
   it("T16 offline: the right code is queued with checked_offline true and the event id and occurred_at of the online send", async () => {
     port.submitProof.mockResolvedValue(refused("offline"));
     await type("4821");
-    expect(delivery.queue).toHaveBeenCalledTimes(1);
+    expect(row().items).toHaveLength(1);
     const sent = port.submitProof.mock.calls[0]![2] as { eventId: string; occurredAt: string };
-    const queued = delivery.queue.mock.calls[0]![0] as {
-      request: { eventId: string; occurredAt: string; proof: unknown };
-    };
-    expect(queued.request.proof).toMatchObject({ kind: "code", checkedOffline: true });
-    expect(queued.request.eventId).toBe(sent.eventId);
-    expect(queued.request.occurredAt).toBe(sent.occurredAt);
+    expect(row().items[0]).toMatchObject({
+      request: {
+        eventId: sent.eventId,
+        occurredAt: sent.occurredAt,
+        proof: { kind: "code", checkedOffline: true },
+      },
+    });
   });
 
-  it("T16 LIV-10 while something waits no code proof is sent: the phone checks and queues behind", async () => {
-    delivery.drain.mockResolvedValueOnce(false);
+  it("T16 LIV-10 while an earlier action of the mission gets no answer no code proof is sent: the phone checks and queues behind", async () => {
+    await open(ahead);
     await type("4821");
     expect(port.submitProof).not.toHaveBeenCalled();
-    expect(delivery.queue).toHaveBeenCalledTimes(1);
+    expect(row().items.map((i) => i.kind)).toEqual(["failure", "proof"]);
   });
 
-  it("T16 LIV-10 a code that cannot be checked while a proof waits says so, not 'no network'", async () => {
-    delivery.drain.mockResolvedValueOnce(false);
+  it("T16 LIV-10 a code that cannot be checked behind a waiting action says so, not 'no network'", async () => {
     const bare = mission() as unknown as { items: { offlineCheck: unknown }[] };
     bare.items[0]!.offlineCheck = null;
-    await act(async () => root.unmount());
-    root = createRoot(host);
-    await act(async () =>
-      root.render(
-        <IntlProvider locale="fr" messages={messages.fr}>
-          <MemoryRouter>
-            <CodeStepProbe mission={bare as never} parcelId={PARCEL} />
-          </MemoryRouter>
-        </IntlProvider>,
-      ),
-    );
+    await open(ahead, bare as never);
     await type("4821");
     expect(host.textContent).toContain(t.offline.proofFirst);
     expect(host.textContent).not.toContain(t.code.cannotCheck);
+    expect(row().items).toHaveLength(1);
   });
 
   it("T16 offline: a wrong code is refused and counted, and nothing is queued", async () => {
     port.submitProof.mockResolvedValue(refused("offline"));
     await type("1111");
-    expect(delivery.queue).not.toHaveBeenCalled();
-    expect(delivery.addWrong).toHaveBeenCalledTimes(1);
+    expect(row().items).toEqual([]);
+    expect(row().wrong).toEqual({ [`m1:${PARCEL}`]: 1 });
     expect(host.textContent).toContain("Code incorrect");
   });
 
@@ -177,27 +185,27 @@ describe("delivery code screen (R402, T15, T16)", () => {
     await type("1111");
     expect(host.querySelector<HTMLInputElement>("input")!.disabled).toBe(false);
     await type("2222");
-    expect(delivery.addWrong).toHaveBeenCalledTimes(2);
+    expect(row().wrong).toEqual({ [`m1:${PARCEL}`]: 2 });
     expect(host.textContent).toContain(t.code.locked);
     expect(host.querySelector<HTMLInputElement>("input")!.disabled).toBe(true);
-    expect(delivery.lock).toHaveBeenCalledWith("m1", PARCEL);
+    expect(seen.delivery!.isLocked("m1", PARCEL)).toBe(true);
   });
 
   it("T16 offline: the event carries the unreported wrongs frozen at its creation, and the server's answer takes them off", async () => {
-    wrongs = 1;
+    await open({ items: [], wrong: { [`m1:${PARCEL}`]: 1 } });
     port.submitProof.mockResolvedValueOnce({ ...refused("codeInvalid"), attemptsLeft: 2 });
     await type("1111");
     expect(port.submitProof.mock.calls[0]![2]).toMatchObject({
       proof: { offlineFailedAttempts: 1 },
     });
-    expect(delivery.reported).toHaveBeenCalledWith("m1", PARCEL, 1);
+    expect(row().wrong[`m1:${PARCEL}`] ?? 0).toBe(0);
   });
 
   it("T16 offline: a send that got no answer keeps the wrongs (nothing is taken off)", async () => {
-    wrongs = 1;
+    await open({ items: [], wrong: { [`m1:${PARCEL}`]: 1 } });
     port.submitProof.mockResolvedValue(refused("unavailable"));
     await type("4821");
-    expect(delivery.reported).not.toHaveBeenCalled();
+    expect(row().wrong[`m1:${PARCEL}`]).toBe(1);
   });
 
   it("T15 online: a wrong code shows the attempts left, agentRequired blocks the entry", async () => {

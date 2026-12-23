@@ -93,7 +93,7 @@ function OfferDialog({
   const t = useTranslations("driverApp");
   const offers = useTranslations("offers");
   const locale = useLocale();
-  const { duty, refresh, serverNowMs, noteServerTime, delivery } = useMissions();
+  const { duty, refresh, serverNowMs, noteServerTime } = useMissions();
   const sound = alertSound();
   const { status: soundStatus } = useSyncExternalStore(sound.subscribe, sound.getSnapshot);
   const ref = useRef<HTMLDialogElement>(null);
@@ -106,7 +106,6 @@ function OfferDialog({
   const [reasonInvalid, setReasonInvalid] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
-  const [held, setHeld] = useState(false);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const [nowMs, setNowMs] = useState(serverNowMs);
   // `inFlight` is read before the state has re-rendered: a double click sends one request.
@@ -179,13 +178,7 @@ function OfferDialog({
       inFlight.current = true;
       setBusy(true);
       setFailed(false);
-      setHeld(false);
       try {
-        // LIV-10: nothing live overtakes a waiting proof (the server dates a refusal too). The next press tries again.
-        if (!(await delivery.mayAct())) {
-          setHeld(true);
-          return;
-        }
         const result =
           action === "accept"
             ? await missionPort().accept(offer.id)
@@ -211,7 +204,7 @@ function OfferDialog({
         setBusy(false);
       }
     },
-    [offer.id, onClose, reason, refresh, noteServerTime, delivery],
+    [offer.id, onClose, reason, refresh, noteServerTime],
   );
 
   const title =
@@ -327,9 +320,9 @@ function OfferDialog({
                 {t("alert.soundOff")}
               </p>
             ) : null}
-            {failed || held ? (
+            {failed ? (
               <p role="alert" className="rounded-lg bg-surface p-3 text-sm font-medium text-danger">
-                {held ? t("offline.proofFirst") : t("genericError")}
+                {t("genericError")}
               </p>
             ) : null}
             <div className="mt-auto flex flex-col gap-2">
@@ -392,9 +385,9 @@ function OfferDialog({
                 />
               </Field>
             </div>
-            {failed || held ? (
+            {failed ? (
               <p role="alert" className="rounded-lg bg-surface p-3 text-sm font-medium text-danger">
-                {held ? t("offline.proofFirst") : t("genericError")}
+                {t("genericError")}
               </p>
             ) : null}
             <div className="mt-auto flex flex-col gap-2">

@@ -10,7 +10,6 @@ import {
   RefusalAlert,
   StepHeading,
   useRouteMission,
-  ProofFirstAlert,
 } from "@/components/pickup-parts";
 import { missionPort, type Mission, type MissionRefusal } from "@/lib/data";
 import { PHOTO_ACCEPT, preparePhoto } from "@/lib/photo";
@@ -34,13 +33,12 @@ export function FailForm({ mission }: { mission: Mission }) {
   const tp = useTranslations("driverApp.pickup");
   const locale = useLocale();
   const navigate = useNavigate();
-  const { refresh, noteServerTime, delivery } = useMissions();
+  const { refresh, noteServerTime } = useMissions();
   const [reason, setReason] = useState<FailureReason | null>(null);
   const [text, setText] = useState("");
   const [photo, setPhoto] = useState<Blob | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [problem, setProblem] = useState<Problem>(null);
-  const [held, setHeld] = useState(false);
   const [busy, setBusy] = useState(false);
   const [preparing, setPreparing] = useState(false);
   // One key per chosen photo; the photo id is kept once stored, so a retry of the event does not upload again.
@@ -92,8 +90,6 @@ export function FailForm({ mission }: { mission: Mission }) {
     if (reason === null) return setProblem({ kind: "reason" });
     if (reason === "other" && text.trim() === "") return setProblem({ kind: "note" });
     if (photo === null) return setProblem({ kind: "photoMissing" });
-    // The time of the press, before anything is awaited.
-    const tappedAt = new Date().toISOString();
     setBusy(true);
     setProblem(null);
     try {
@@ -124,7 +120,7 @@ export function FailForm({ mission }: { mission: Mission }) {
       }
       pending.current = {
         eventId: crypto.randomUUID(),
-        occurredAt: tappedAt,
+        occurredAt: new Date().toISOString(),
         reasonCode: reason,
         ...(reason === "other" ? { reasonNote: text.trim() } : {}),
         photoId: photoId.current,
@@ -141,10 +137,7 @@ export function FailForm({ mission }: { mission: Mission }) {
     setLocked(true);
     setBusy(true);
     setProblem(null);
-    setHeld(false);
     try {
-      // LIV-10: nothing live overtakes a waiting proof. The event is kept for the next press.
-      if (!(await delivery.mayAct())) return setHeld(true);
       const result = await missionPort().pickupFailed(mission.id, event);
       noteServerTime(result.serverNow);
       if (result.ok) {
@@ -248,8 +241,6 @@ export function FailForm({ mission }: { mission: Mission }) {
           {tp("pendingLocked")}
         </Alert>
       ) : null}
-
-      {held ? <ProofFirstAlert /> : null}
 
       {problem === null ? null : (
         <div ref={problemRef} tabIndex={-1} className="outline-none">

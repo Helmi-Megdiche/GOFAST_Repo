@@ -12,7 +12,6 @@ import {
   StepHeading,
   useBase,
   useRouteMission,
-  ProofFirstAlert,
 } from "@/components/pickup-parts";
 import { missionPort, type Mission, type MissionRefusal } from "@/lib/data";
 import { DeliveryDetail } from "@/screens/delivery-detail";
@@ -20,14 +19,13 @@ import { DeliveryDetail } from "@/screens/delivery-detail";
 type Pending = { eventId: string; occurredAt: string };
 
 /** AL06 (LIV-05, pickup mission): where to go, what to collect, then "Je suis arrivé" and, once arrived, the scan or "Collecte impossible". */
-export function PickupDetail({ mission }: { mission: Mission }) {
+function PickupDetail({ mission }: { mission: Mission }) {
   const t = useTranslations("driverApp.pickup");
   const locale = useLocale();
   const base = useBase();
-  const { refresh, noteServerTime, delivery } = useMissions();
+  const { refresh, noteServerTime } = useMissions();
   const [busy, setBusy] = useState(false);
   const [refusal, setRefusal] = useState<MissionRefusal | null>(null);
-  const [held, setHeld] = useState(false);
   // The phone makes the event id and the time at the tap and keeps them for a retry: the server replays by event.
   const pending = useRef<Pending | null>(null);
   const stop = mission.pickup;
@@ -37,10 +35,7 @@ export function PickupDetail({ mission }: { mission: Mission }) {
     pending.current ??= { eventId: crypto.randomUUID(), occurredAt: new Date().toISOString() };
     setBusy(true);
     setRefusal(null);
-    setHeld(false);
     try {
-      // LIV-10: nothing live overtakes a waiting proof. The event is kept for the next press.
-      if (!(await delivery.mayAct())) return setHeld(true);
       const result = await missionPort().arrived(mission.id, pending.current);
       noteServerTime(result.serverNow);
       if (result.ok) {
@@ -108,7 +103,6 @@ export function PickupDetail({ mission }: { mission: Mission }) {
       </dl>
 
       {refusal === null ? null : <RefusalAlert reason={refusal} />}
-      {held ? <ProofFirstAlert /> : null}
 
       <div className="flex flex-col gap-3">
         {arrived ? (

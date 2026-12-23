@@ -4,7 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type * as PhotoStoreModule from "@/lib/photo-store";
 import type * as StorageModule from "@/lib/storage";
 import { loadQueue, queueKey } from "@/lib/offline-queue";
-import { DRAIN_CAP_MS, RETRY_MS, useDeliveryMemory, type DeliveryMemory } from "./delivery-memory";
+import { resetSenders, RETRY_MS, type PendingAction, type PhotoFile } from "@/lib/delivery-sender";
+import { useDeliveryMemory, type DeliveryMemory } from "./delivery-memory";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -81,6 +82,12 @@ function unmount() {
   act(() => root?.unmount());
   root = null;
 }
+/** The app closed and opened again: only the row and the files stay. */
+async function restart(driverId = "d1") {
+  unmount();
+  resetSenders();
+  await mount(driverId);
+}
 async function retry() {
   await act(async () => {
     await mem().retry();
@@ -137,12 +144,28 @@ const failureItem = {
   ],
 };
 
-async function keep(item: Parameters<DeliveryMemory["queueWithPhotos"]>[0], list = proofFiles()) {
-  let stored = false;
+/** Submits an action while there is no network: it waits in the queue. True when the phone could keep it. */
+async function keep(item: PendingAction, list: PhotoFile[] = proofFiles()) {
+  const calls = [port.uploadPhoto, port.submitProof, port.deliveryFailed];
+  const before = calls.map((c) => c.getMockImplementation());
+  for (const call of calls)
+    call.mockImplementation(async () => ({
+      ok: false,
+      reason: call === port.uploadPhoto ? "unavailable" : "offline",
+      offline: true,
+      serverNow: NOW,
+    }));
+  let durable = false;
   await act(async () => {
-    stored = await mem().queueWithPhotos(item, list);
+    const out = await mem().submit(item, { files: list });
+    durable = out.kind === "kept" && out.durable;
   });
-  return stored;
+  await settle();
+  calls.forEach((call, i) => {
+    call.mockClear();
+    call.mockImplementation(before[i]!);
+  });
+  return durable;
 }
 const uploadOk = () =>
   port.uploadPhoto.mockImplementation(async (_m: string, _b: Blob, key: string) => ({
@@ -154,6 +177,7 @@ beforeEach(async () => {
   vi.clearAllMocks();
   vi.restoreAllMocks();
   localStorage.clear();
+  resetSenders();
   files.clear();
   broken.put = false;
   broken.row = false;
@@ -191,15 +215,14 @@ describe("LIV-10 photos kept on the phone and sent later", () => {
 
   it("T16 LIV-10 a queued item and its files survive a reload", async () => {
     await keep(proofItem());
-    unmount();
-    await mount();
+    await restart();
     expect(mem().items).toHaveLength(1);
     expect(files.size).toBe(2);
     await retry();
     expect(mem().items).toEqual([]);
   });
 
-  it("T16 LIV-10 order: proof, failure and cash go first in, first out", async () => {
+  it("T16 LIV-10 order: proof, failure and cash of a mission go in that order", async () => {
     const order: string[] = [];
     port.submitProof.mockImplementation(async () => (order.push("proof"), verified));
     port.deliveryFailed.mockImplementation(async () => {
@@ -209,7 +232,6 @@ describe("LIV-10 photos kept on the phone and sent later", () => {
     cash.enterMissionCash.mockImplementation(async () => (order.push("cash"), { ok: true }));
     await keep(proofItem("p0"));
     await keep(failureItem, [{ id: "ff", blob: blob() }]);
-    cash.enterMissionCash.mockClear();
     await act(async () =>
       mem().queueCash({
         missionId: "m1",
@@ -223,8 +245,8 @@ describe("LIV-10 photos kept on the phone and sent later", () => {
   });
 
   it("T16 LIV-10 an upload that worked is not repeated after the event is lost; same event id", async () => {
-    port.submitProof.mockResolvedValueOnce(answer({ ok: false, reason: "offline" }));
     await keep(proofItem());
+    port.submitProof.mockResolvedValueOnce(answer({ ok: false, reason: "offline" }));
     await retry();
     expect(mem().items).toHaveLength(1);
     expect(files.size).toBe(0);
@@ -235,13 +257,12 @@ describe("LIV-10 photos kept on the phone and sent later", () => {
   });
 
   it("T16 LIV-10 a crash between upload and event resumes with the stored photo ids", async () => {
-    port.submitProof.mockImplementationOnce(() => new Promise(() => {}));
     await keep(proofItem());
+    port.submitProof.mockImplementationOnce(() => new Promise(() => {}));
     act(() => void mem().retry());
     await settle();
-    unmount();
     expect(loadQueue("d1").items).toHaveLength(1);
-    await mount();
+    await restart();
     await retry();
     expect(port.uploadPhoto).toHaveBeenCalledTimes(2);
     expect(port.submitProof.mock.calls[1]?.[2].proof.photoId).toBe("id-e1-kp");
@@ -249,8 +270,8 @@ describe("LIV-10 photos kept on the phone and sent later", () => {
   });
 
   it("T16 LIV-10 a lost upload answer is retried with the same key and keeps the file", async () => {
-    port.uploadPhoto.mockResolvedValueOnce({ ok: false, reason: "unavailable" });
     await keep(proofItem());
+    port.uploadPhoto.mockResolvedValueOnce({ ok: false, reason: "unavailable" });
     await retry();
     expect(port.submitProof).not.toHaveBeenCalled();
     expect(files.size).toBe(2);
@@ -259,10 +280,10 @@ describe("LIV-10 photos kept on the phone and sent later", () => {
   });
 
   it("T18 LIV-10 the failed delivery's one file is kept while another parcel needs it, then reported", async () => {
+    await keep(failureItem, [{ id: "ff", blob: blob() }]);
     port.uploadPhoto
       .mockResolvedValueOnce({ ok: true, photoId: "id-k0" })
       .mockResolvedValueOnce({ ok: false, reason: "unavailable" });
-    await keep(failureItem, [{ id: "ff", blob: blob() }]);
     expect(mem().parcelState("m1", B)).toBe("pendingFailure");
     expect(mem().pendingFailureCount("m1")).toBe(2);
     await retry();
@@ -278,9 +299,9 @@ describe("LIV-10 photos kept on the phone and sent later", () => {
   it.each(["invalidPhoto", "photoRefused", "missionEnded", "notFound", "illegalMove"])(
     "T16 LIV-10 an upload refused for good (%s) drops the item, shows a problem and does not block the next",
     async (reason) => {
-      port.uploadPhoto.mockResolvedValueOnce({ ok: false, reason });
       await keep(proofItem(A, "e1"));
       await keep(proofItem(B, "e2"), proofFiles("e2"));
+      port.uploadPhoto.mockResolvedValueOnce({ ok: false, reason });
       await retry();
       expect(mem().items).toEqual([]);
       expect(files.size).toBe(0);
@@ -295,10 +316,11 @@ describe("LIV-10 photos kept on the phone and sent later", () => {
   it("T16 LIV-10 a file lost from the phone drops the item with its own words; problems survive a reload until dismissed", async () => {
     await keep(proofItem());
     files.clear();
+    // Only after a restart are the images gone for good: the running app still holds them.
+    await restart();
     await retry();
     expect(mem().problem("m1", A)).toEqual({ kind: "photo", reason: "lost" });
-    unmount();
-    await mount();
+    await restart();
     expect(mem().problem("m1", A)).toEqual({ kind: "photo", reason: "lost" });
     await act(async () => mem().clearProblem("m1", A));
     expect(loadQueue("d1").problems).toEqual({});
@@ -315,26 +337,28 @@ describe("LIV-10 photos kept on the phone and sent later", () => {
     ]);
   });
 
-  it("T16 LIV-10 storage full: nothing is queued and it says so", async () => {
+  it("T16 LIV-10 storage full: it says the phone cannot keep it, and still sends it", async () => {
     broken.put = true;
     expect(await keep(proofItem())).toBe(false);
-    expect(mem().items).toEqual([]);
     expect(files.size).toBe(0);
+    await retry();
+    expect(mem().items).toEqual([]);
+    expect(port.submitProof).toHaveBeenCalledTimes(1);
   });
 
-  it("T16 LIV-10 a queue row that cannot be written rolls the files back", async () => {
+  it("T16 LIV-10 a queue row that cannot be written: kept in memory only, and sent", async () => {
     broken.row = true;
     expect(await keep(proofItem())).toBe(false);
-    expect(mem().items).toEqual([]);
-    expect(files.size).toBe(0);
+    expect(loadQueue("d1").items).toEqual([]);
+    await retry();
+    expect(port.submitProof).toHaveBeenCalledTimes(1);
   });
 
   it("T16 LIV-10 at start the driver's unused files are swept, another driver's stay", async () => {
     await keep(proofItem());
     files.set("orphan", { driverId: "d1" });
     files.set("theirs", { driverId: "d2" });
-    unmount();
-    await mount();
+    await restart();
     expect([...files.keys()].sort()).toEqual(["e1-fp", "e1-fs", "theirs"]);
   });
 
@@ -375,8 +399,8 @@ describe("LIV-10 #448 the queue retries without a tap", () => {
   it("#448 by timer, 30 s after the end of the last run", async () => {
     vi.useFakeTimers();
     onLine(true);
-    lostThenVerified();
     await keep(proofItem());
+    lostThenVerified();
     await act(async () => vi.advanceTimersByTimeAsync(RETRY_MS));
     await settle();
     expect(port.submitProof).toHaveBeenCalledTimes(1);
@@ -390,8 +414,8 @@ describe("LIV-10 #448 the queue retries without a tap", () => {
   });
 
   it.each(["visibilitychange", "focus"])("#448 on %s", async (name) => {
-    lostThenVerified();
     await keep(proofItem());
+    lostThenVerified();
     await retry();
     onLine(true);
     await act(async () => {
@@ -417,130 +441,12 @@ const deferred = <T = void,>() => {
   const promise = new Promise<T>((r) => (resolve = r));
   return { promise, resolve };
 };
-const drain = () => {
-  const out: { value: boolean | null } = { value: null };
-  act(
-    () =>
-      void mem()
-        .drain()
-        .then((v) => (out.value = v)),
-  );
-  return out;
-};
 const cashEntry = {
   missionId: "m9",
   trackingCode: "FG-Y",
   collectedMillimes: null,
   expectedMillimes: 1000,
 };
-
-describe("LIV-10 drain: nothing live overtakes a waiting proof", () => {
-  it("LIV-10 true at once when nothing waits", async () => {
-    expect(await mem().drain()).toBe(true);
-    expect(port.submitProof).not.toHaveBeenCalled();
-  });
-
-  it("LIV-10 a waiting failed delivery or cash entry holds nothing back, but is sent", async () => {
-    port.deliveryFailed.mockImplementation(() => new Promise(() => {}));
-    await keep(failureItem, [{ id: "ff", blob: blob() }]);
-    const out = drain();
-    await settle();
-    expect(out.value).toBe(true);
-    expect(port.deliveryFailed).toHaveBeenCalledTimes(1);
-  });
-
-  it("LIV-10 joins the run in progress: one send, true once the proof is answered", async () => {
-    const answerIt = deferred<unknown>();
-    port.submitProof.mockImplementationOnce(() => answerIt.promise);
-    await keep(proofItem());
-    act(() => void mem().retry());
-    await settle();
-    const out = drain();
-    await settle();
-    expect(out.value).toBeNull();
-    await act(async () => answerIt.resolve(verified));
-    await settle();
-    expect(out.value).toBe(true);
-    expect(port.submitProof).toHaveBeenCalledTimes(1);
-  });
-
-  it("LIV-10 true as soon as no proof waits, whatever is still being sent behind", async () => {
-    cash.enterMissionCash.mockImplementation(() => new Promise(() => {}));
-    await keep(proofItem());
-    await act(async () => mem().queueCash(cashEntry));
-    const out = drain();
-    await settle();
-    expect(out.value).toBe(true);
-    expect(mem().items.map((i) => i.kind)).toEqual(["cash"]);
-  });
-
-  it("LIV-10 false when the run stopped with a proof waiting", async () => {
-    port.submitProof.mockResolvedValue(answer({ ok: false, reason: "unavailable" }));
-    await keep(proofItem());
-    const out = drain();
-    await settle();
-    expect(out.value).toBe(false);
-  });
-
-  it("LIV-10 false after the cap", async () => {
-    vi.useFakeTimers();
-    port.submitProof.mockImplementation(() => new Promise(() => {}));
-    await keep(proofItem());
-    const out = drain();
-    await act(async () => vi.advanceTimersByTimeAsync(DRAIN_CAP_MS - 1));
-    expect(out.value).toBeNull();
-    await act(async () => vi.advanceTimersByTimeAsync(1));
-    expect(out.value).toBe(false);
-  });
-
-  const inFlight = (work: () => Promise<unknown>) =>
-    act(() => void mem().liveProof(new Date().toISOString(), work));
-
-  it("LIV-10 a live proof in flight counts as waiting; a drain asked before it does not wait for it", async () => {
-    const sendIt = deferred();
-    const own = drain();
-    inFlight(() => sendIt.promise);
-    const other = drain();
-    await settle();
-    expect(own.value).toBe(true);
-    expect(other.value).toBeNull();
-    await act(async () => sendIt.resolve());
-    await settle();
-    expect(other.value).toBe(true);
-  });
-
-  it("LIV-10 a live proof that ends up queued is sent before the drain says yes", async () => {
-    const lost = deferred();
-    inFlight(async () => {
-      await lost.promise;
-      await mem().queueWithPhotos(proofItem(), proofFiles());
-    });
-    const out = drain();
-    await act(async () => lost.resolve());
-    await settle();
-    expect(port.submitProof).toHaveBeenCalledTimes(1);
-    expect(out.value).toBe(true);
-  });
-
-  it("LIV-10 false after the cap while a live proof is still in flight", async () => {
-    vi.useFakeTimers();
-    inFlight(() => new Promise(() => {}));
-    const out = drain();
-    await act(async () => vi.advanceTimersByTimeAsync(DRAIN_CAP_MS));
-    expect(out.value).toBe(false);
-  });
-
-  it("LIV-10 isLast reads what the phone knows now, not at the press", async () => {
-    const mission = { id: "m1", items: [{ parcelId: A }, { parcelId: B }] };
-    await keep(proofItem());
-    const atPress = mem();
-    expect(atPress.isLast(mission, B)).toBe(true);
-    port.submitProof.mockResolvedValue(answer({ ok: false, reason: "parcelState" }));
-    await retry();
-    expect(atPress.isLast(mission, B)).toBe(false);
-    expect(atPress.isLast(mission, A, B)).toBe(true);
-  });
-});
 
 describe("LIV-10 a run stops with its provider (sign-out)", () => {
   /** Driver d1's run is held in `call`; d1 signs out, d2 signs in, then the answer arrives. */
@@ -553,8 +459,6 @@ describe("LIV-10 a run stops with its provider (sign-out)", () => {
     call.mockImplementationOnce(() => held.promise);
     act(start);
     await settle();
-    const before = localStorage.getItem(queueKey("d1"));
-    const kept = [...files.keys()].sort();
     unmount();
     await mount("d2");
     port.uploadPhoto.mockClear();
@@ -567,62 +471,64 @@ describe("LIV-10 a run stops with its provider (sign-out)", () => {
     expect(port.submitProof).not.toHaveBeenCalled();
     expect(port.deliveryFailed).not.toHaveBeenCalled();
     expect(refresh).not.toHaveBeenCalled();
-    expect(localStorage.getItem(queueKey("d1"))).toBe(before);
-    expect([...files.keys()].sort()).toEqual(kept);
+    expect(mem().items).toEqual([]);
     unmount();
     await mount("d1");
   }
 
-  it("T16 LIV-10 during an upload: nothing else goes out, and it is all sent when d1 is back", async () => {
+  it("T16 LIV-10 during an upload: its photo id is kept, nothing else goes out, and the rest is sent when d1 is back", async () => {
     await keep(proofItem());
     await signOutDuring(port.uploadPhoto, { ok: true, photoId: "id-e1-ks" });
     await retry();
-    expect(port.uploadPhoto.mock.calls.map((c) => c[2])).toEqual(["e1-ks", "e1-kp"]);
+    expect(port.uploadPhoto.mock.calls.map((c) => c[2])).toEqual(["e1-kp"]);
     expect(port.submitProof.mock.calls[0]?.[2].eventId).toBe("e1");
     expect(mem().items).toEqual([]);
   });
 
-  it("T16 LIV-10 during the proof", async () => {
+  it("T16 LIV-10 during the proof: its answer is applied to d1, the next one waits for d1", async () => {
     await keep(proofItem());
     await keep(proofItem(B, "e2"), proofFiles("e2"));
     await signOutDuring(port.submitProof, verified);
-    expect(mem().items).toHaveLength(2);
+    expect(loadQueue("d1").items.map((i) => i.kind === "proof" && i.parcelId)).toEqual([B]);
   });
 
-  it("T18 LIV-10 during the failed delivery", async () => {
+  it("T18 LIV-10 during the failed delivery: its answer is applied to d1", async () => {
     await keep(failureItem, [{ id: "ff", blob: blob() }]);
     await signOutDuring(port.deliveryFailed, answer({ ok: true, mission: { status: "arrived" } }));
-    expect(mem().items).toHaveLength(1);
+    expect(mem().parcelState("m1", A)).toBe("failed");
+    expect(mem().items).toEqual([]);
   });
 
-  it("T27 LIV-10 during the cash entry", async () => {
+  it("T27 LIV-10 during the cash entry: its answer is applied to d1", async () => {
     // The entry is sent as soon as it is queued.
     await signOutDuring(cash.enterMissionCash, { ok: true }, () => mem().queueCash(cashEntry));
-    expect(mem().items).toHaveLength(1);
+    expect(mem().items).toEqual([]);
   });
 });
 
 describe("LIV-10 nothing is lost by the phone", () => {
   it("T16 LIV-10 the sweep leaves the files of an item still being written", async () => {
     unmount();
+    resetSenders();
     const listed = deferred();
     const second = deferred();
     broken.owners = listed.promise;
     broken.holdPut = { id: "e1-fp", until: second.promise };
     await mount();
-    let stored: Promise<boolean> = Promise.resolve(false);
-    act(() => void (stored = mem().queueWithPhotos(proofItem(), proofFiles())));
+    act(() => void mem().submit(proofItem(), { files: proofFiles() }));
     await settle();
     expect([...files.keys()]).toEqual(["e1-fs"]);
     await act(async () => listed.resolve());
     await settle();
     expect([...files.keys()]).toEqual(["e1-fs"]);
     await act(async () => second.resolve());
-    expect(await stored).toBe(true);
+    await settle();
+    expect(port.uploadPhoto).toHaveBeenCalledTimes(2);
   });
 
   it("T16 LIV-10 a store that cannot be read stops the run and keeps everything", async () => {
     await keep(proofItem());
+    await restart();
     broken.get = true;
     await retry();
     expect(mem().items).toHaveLength(1);
@@ -631,8 +537,8 @@ describe("LIV-10 nothing is lost by the phone", () => {
   });
 
   it("T16 LIV-10 an uploaded file stays while the row cannot say it is uploaded", async () => {
-    port.submitProof.mockResolvedValue(answer({ ok: false, reason: "offline" }));
     await keep(proofItem());
+    port.submitProof.mockResolvedValue(answer({ ok: false, reason: "offline" }));
     broken.row = true;
     await retry();
     expect(port.submitProof).toHaveBeenCalledTimes(1);
@@ -640,8 +546,8 @@ describe("LIV-10 nothing is lost by the phone", () => {
   });
 
   it("T16 LIV-10 files stay while the row cannot say the item is dropped", async () => {
-    port.uploadPhoto.mockResolvedValue({ ok: false, reason: "photoRefused" });
     await keep(proofItem());
+    port.uploadPhoto.mockResolvedValue({ ok: false, reason: "photoRefused" });
     broken.row = true;
     await retry();
     expect(mem().items).toEqual([]);
@@ -666,10 +572,8 @@ describe("LIV-10 nothing is lost by the phone", () => {
   });
 
   it("T18 LIV-10 a queued failed delivery takes its wrong codes off when the server counts them", async () => {
-    await act(async () => {
-      mem().addWrong("m1", A);
-      mem().addWrong("m1", A);
-    });
+    localStorage.setItem(queueKey("d1"), JSON.stringify({ items: [], wrong: { [`m1:${A}`]: 2 } }));
+    await restart();
     const counted = {
       ...failureItem,
       failure: {
@@ -683,19 +587,13 @@ describe("LIV-10 nothing is lost by the phone", () => {
     expect(mem().wrongCount("m1", B)).toBe(0);
   });
 
-  it("T16 LIV-10 a newer proof of a parcel removes the older one's files once the row is stored", async () => {
+  it("T16 LIV-10 a second proof of a parcel that waits is not taken, and no file is left of it", async () => {
     await keep(proofItem());
-    broken.row = true;
-    expect(await keep(proofItem(A, "e2"), proofFiles("e2"))).toBe(false);
+    let out: unknown;
+    await act(async () => void (out = await mem().submit(proofItem(A, "e2"), {})));
+    expect(out).toEqual({ kind: "waiting" });
+    expect(mem().items).toHaveLength(1);
     expect([...files.keys()].sort()).toEqual(["e1-fp", "e1-fs"]);
-    broken.row = false;
-    await keep(proofItem(A, "e3"), proofFiles("e3"));
-    await settle();
-    expect([...files.keys()].sort()).toEqual(["e3-fp", "e3-fs"]);
-    const code = { ...proofItem(A, "e4"), photos: [] };
-    await act(async () => void mem().queue(code));
-    await settle();
-    expect(files.size).toBe(0);
   });
 
   it("T16 LIV-10 a problem keeps the kind of the proof", async () => {
@@ -705,8 +603,7 @@ describe("LIV-10 nothing is lost by the phone", () => {
     await keep(proofItem());
     await retry();
     expect(mem().problemProof("m1", A)).toBe("signatureAndPhoto");
-    unmount();
-    await mount();
+    await restart();
     expect(mem().problems[0]?.proof).toBe("signatureAndPhoto");
   });
 });

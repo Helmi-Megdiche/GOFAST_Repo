@@ -17,6 +17,7 @@ const delivery = {
   dismissRefusedCash: vi.fn(),
   problems: [] as unknown[],
   clearProblem: vi.fn(),
+  isStuck: vi.fn((_item: unknown) => false),
 };
 const platform = vi.hoisted(() => vi.fn(() => "android"));
 vi.mock("@/lib/platform", () => ({ phonePlatform: platform }));
@@ -67,6 +68,16 @@ const cash = {
 };
 
 describe("LIV-10 AL15 pending list", () => {
+  it("LIV-10 an item the server does not answer says so on its line only", async () => {
+    delivery.items = [proof, cash];
+    delivery.isStuck.mockImplementation((item) => item === proof);
+    await render(<PendingScreen />);
+    const [first, second] = host.querySelectorAll("li");
+    expect(first!.textContent).toContain(t.stuck);
+    expect(second!.textContent).not.toContain(t.stuck);
+    delivery.isStuck.mockImplementation(() => false);
+  });
+
   it("LIV-10 lists the proof and the cash entry with the time in Tunis, and retries now", async () => {
     delivery.items = [proof, cash];
     await render(<PendingScreen />);

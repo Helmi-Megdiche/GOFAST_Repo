@@ -31,7 +31,6 @@ const provider = {
   offsetMs: 0,
   serverNowMs: () => Date.now() + provider.offsetMs,
   noteServerTime: vi.fn(),
-  delivery: { mayAct: vi.fn(() => Promise.resolve(true)) },
 };
 
 vi.mock("@/lib/data", () => ({ missionPort: () => port }));
@@ -146,54 +145,6 @@ describe("AL05 alert component (LIV-03)", () => {
     expect(title?.textContent).toBe(t.alert.title);
     // offered 1 s ago with 120 s: 119 s left
     expect(d?.querySelector('[role="timer"]')?.textContent).toBe("1:59");
-  });
-
-  it("LIV-10 accept waits for the queue ahead of it", async () => {
-    let release: (v: boolean) => void = () => undefined;
-    provider.delivery.mayAct.mockImplementationOnce(() => new Promise((r) => (release = r)));
-    port.accept.mockResolvedValue(ok(base));
-    await render();
-    await click(button(t.alert.accept));
-    expect(port.accept).not.toHaveBeenCalled();
-    await act(async () => release(true));
-    expect(port.accept).toHaveBeenCalledTimes(1);
-  });
-
-  it("LIV-10 accept does not go out while a proof waits; the next press tries again", async () => {
-    provider.delivery.mayAct.mockResolvedValueOnce(false);
-    port.accept.mockResolvedValue(ok(base));
-    await render();
-    await click(button(t.alert.accept));
-    expect(port.accept).not.toHaveBeenCalled();
-    expect(host.querySelector('[role="alert"]')?.textContent).toBe(t.offline.proofFirst);
-    await click(button(t.alert.accept));
-    expect(port.accept).toHaveBeenCalledTimes(1);
-  });
-
-  it("LIV-10 a refusal does not go out while a proof waits, and keeps the typed reason", async () => {
-    port.refuse.mockResolvedValue(refusedOk());
-    await render();
-    await click(button(t.alert.refuse));
-    await typeReason("Trop loin");
-    provider.delivery.mayAct.mockResolvedValueOnce(false);
-    await click(button(t.alert.send));
-    expect(port.refuse).not.toHaveBeenCalled();
-    expect(host.textContent).toContain(t.offline.proofFirst);
-    await click(button(t.alert.send));
-    expect(port.refuse).toHaveBeenCalledWith("a1", "Trop loin");
-  });
-
-  it("LIV-10 a refusal waits for the queue too: the server dates it like any driver action", async () => {
-    let release: (v: boolean) => void = () => undefined;
-    port.refuse.mockResolvedValue(refusedOk());
-    await render();
-    await click(button(t.alert.refuse));
-    await typeReason("Trop loin");
-    provider.delivery.mayAct.mockImplementationOnce(() => new Promise((r) => (release = r)));
-    await click(button(t.alert.send));
-    expect(port.refuse).not.toHaveBeenCalled();
-    await act(async () => release(true));
-    expect(port.refuse).toHaveBeenCalledTimes(1);
   });
 
   it("a double click sends one accept (the answer is not back yet)", async () => {

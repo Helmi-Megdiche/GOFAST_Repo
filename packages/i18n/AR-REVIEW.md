@@ -3947,6 +3947,7 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.offline.refusedLine` | <ltr>{code}</ltr>، <amount></amount> | <ltr>{code}</ltr>, <amount></amount> | [ ] |
 | `driverApp.offline.retry` | أعد المحاولة الآن | Réessayer maintenant | [ ] |
 | `driverApp.offline.sending` | جارٍ الإرسال… | Envoi en cours… | [ ] |
+| `driverApp.offline.stuck` | الخادم لا يرد على هذا الإرسال. ستُعاد المحاولة بعد الإرسالات الأخرى. | Le serveur ne répond pas pour cet envoi. Il sera réessayé après les autres. | [ ] |
 | `driverApp.offline.waitingTitle` | الإرسال معلّق | Envoi en attente | [ ] |
 | `driverApp.pickup.arrive` | لقد وصلت | Je suis arrivé | [ ] |
 | `driverApp.pickup.back` | العودة إلى المهام | Retour aux missions | [ ] |

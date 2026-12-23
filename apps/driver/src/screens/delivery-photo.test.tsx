@@ -4,6 +4,10 @@ import { MemoryRouter, useLocation } from "react-router";
 import { IntlProvider } from "use-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { messages } from "@fastgo/i18n";
+import type * as PhotoStoreModule from "@/lib/photo-store";
+import { resetSenders } from "@/lib/delivery-sender";
+import { loadQueue, queueKey } from "@/lib/offline-queue";
+import { RealDelivery, seen } from "./real-delivery.test-utils";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -17,47 +21,33 @@ const port = {
   deliveryFailed: vi.fn(),
   requestAgentValidation: vi.fn(),
 };
-const lockedIds = new Set<string>();
-const delivery = {
-  parcelState: vi.fn(() => "inTransit"),
-  wrongCount: vi.fn(() => 0),
-  reported: vi.fn(),
-  isLocked: vi.fn((_mission: string, id: string) => lockedIds.has(id)),
-  lock: vi.fn((id: string) => void lockedIds.add(id)),
-  settle: vi.fn(),
-  finish: vi.fn(),
-  drain: vi.fn(),
-  active: () => true,
-  liveProof: vi.fn((_at: string, work: () => Promise<unknown>) => work()),
-  noteProblem: vi.fn(),
-  leave: vi.fn(),
-  isLast: vi.fn((m: { id: string; items: { parcelId: string }[] }, ...ids: string[]) =>
-    m.items.every(
-      (i) =>
-        ids.includes(i.parcelId) ||
-        (delivery.parcelState as (m: string, p: string) => string)(m.id, i.parcelId) !==
-          "inTransit",
-    ),
-  ),
-  queueWithPhotos: vi.fn(),
-};
+const row = () => loadQueue("d1");
+const broken = vi.hoisted(() => ({ put: false }));
+const files = vi.hoisted(() => new Map<string, unknown>());
 const position = vi.fn();
 
-vi.mock("@/lib/data", () => ({ missionPort: () => port }));
+vi.mock("@/lib/data", () => ({ missionPort: () => port, cashPort: () => ({}) }));
+vi.mock("@/lib/photo-store", async (original) => {
+  const real = await original<typeof PhotoStoreModule>();
+  const { memoryPhotoBackend } = await import("@/lib/photo-store.fake");
+  const { backend } = memoryPhotoBackend(files as never);
+  const put = backend.put;
+  backend.put = async (id, photo) => {
+    if (broken.put) throw new Error("full");
+    await put(id, photo);
+  };
+  return { ...real, photoStore: real.createPhotoStore(backend) };
+});
 vi.mock("@/lib/position", () => ({ currentPosition: (ms: number) => position(ms) }));
 const preparePhoto = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/photo", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   preparePhoto,
 }));
-vi.mock("@/components/missions-provider", () => ({
-  useMissions: () => ({
-    refresh: () => Promise.resolve(),
-    noteServerTime: () => {},
-    serverNowMs: () => Date.parse(NOW),
-    delivery,
-  }),
-}));
+vi.mock(
+  "@/components/missions-provider",
+  async () => (await import("./real-delivery.test-utils")).providerMock,
+);
 
 vi.mock("@/components/signature-pad", () => ({
   SignaturePad: ({
@@ -105,7 +95,9 @@ async function render(node: React.ReactNode) {
   await act(async () => {
     root.render(
       <IntlProvider locale="fr" messages={messages.fr}>
-        <MemoryRouter>{node}</MemoryRouter>
+        <MemoryRouter>
+          <RealDelivery>{node}</RealDelivery>
+        </MemoryRouter>
       </IntlProvider>,
     );
   });
@@ -123,19 +115,49 @@ async function takePhotoAndSend() {
   await act(async () => {
     host.querySelector("form")!.requestSubmit();
   });
+  await settle();
 }
+async function settle() {
+  for (let i = 0; i < 20; i += 1) await act(async () => void (await Promise.resolve()));
+}
+/** Stores a row before the app starts. */
+const seed = (stored: object) => localStorage.setItem(queueKey("d1"), JSON.stringify(stored));
+/** A failed delivery of another parcel of the mission that gets no answer: what waits ahead. */
+const ahead = {
+  items: [
+    {
+      kind: "failure",
+      missionId: "m1",
+      trackingCode: "FG-X",
+      queuedAt: NOW,
+      failure: {
+        eventId: "f1",
+        occurredAt: NOW,
+        parcels: [
+          {
+            parcelId: "other",
+            reasonCode: "recipientAbsent",
+            photoId: "k",
+            offlineFailedAttempts: 0,
+          },
+        ],
+      },
+      photos: [{ key: "k", file: "f", bytes: 1, photoId: "ph" }],
+    },
+  ],
+};
 
 beforeEach(() => {
   vi.clearAllMocks();
   preparePhoto.mockImplementation(() => Promise.resolve(new Blob(["x"])));
-  lockedIds.clear();
+  localStorage.clear();
+  resetSenders();
+  files.clear();
+  broken.put = false;
   URL.createObjectURL = () => "blob:x";
   URL.revokeObjectURL = () => {};
   position.mockResolvedValue(POSITION);
   port.uploadPhoto.mockResolvedValue({ ok: true, photoId: "ph-1" });
-  delivery.drain.mockResolvedValue(true);
-  delivery.queueWithPhotos.mockResolvedValue(true);
-  delivery.parcelState.mockReturnValue("inTransit");
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
@@ -221,7 +243,7 @@ describe("delivery photo screen (R401, R403, T15)", () => {
     await takePhotoAndSend();
     expect(host.textContent).toContain(t.deliveryProof.agent.locked);
     expect(host.textContent).not.toContain("Le serveur a refusé ces données");
-    expect(delivery.lock).toHaveBeenCalledWith("m1", PARCEL);
+    expect(row().locked).toEqual({ [`m1:${PARCEL}`]: true });
     expect(button(t.deliveryProof.agent.ask)).toBeDefined();
     expect(sendButton().disabled).toBe(true);
     expect(sendButton().textContent).toBe(t.deliveryProof.agent.waiting);
@@ -231,7 +253,7 @@ describe("delivery photo screen (R401, R403, T15)", () => {
   });
 
   it("T15 a parcel locked on the code screen: the code screen says so and 'Pas de code' opens the agent path", async () => {
-    lockedIds.add(PARCEL);
+    seed({ items: [], locked: { [`m1:${PARCEL}`]: true } });
     await render(<PhotoStep mission={mission()} parcelId={PARCEL} />);
     expect(host.textContent).toContain(t.deliveryProof.agent.locked);
     expect(button(t.deliveryProof.agent.ask)).toBeDefined();
@@ -286,7 +308,7 @@ describe("delivery photo screen (R401, R403, T15)", () => {
     expect(port.submitProof.mock.calls[0]![2]).toMatchObject({
       proof: { kind: "signatureAndPhoto" },
     });
-    expect(delivery.settle).toHaveBeenCalledWith("m1", PARCEL, "handedOver");
+    expect(seen.delivery!.parcelState("m1", PARCEL)).toBe("handedOver");
   });
 
   it("T15 the waiting state comes from the mission item (leaving and coming back shows it again)", async () => {
@@ -352,16 +374,24 @@ describe("delivery photo screen (R401, R403, T15)", () => {
           parcelId={PARCEL}
         />,
       );
-      port.submitProof.mockResolvedValue(refused("unavailable"));
-      // The phone cannot keep the photos, so the driver stays on the screen and sends again.
-      delivery.queueWithPhotos.mockResolvedValue(false);
+      // The phone cannot keep the photos and nothing gets through, so the driver stays on the screen and sends again.
+      broken.put = true;
+      port.uploadPhoto.mockResolvedValue({ ok: false, reason: "unavailable" });
       vi.setSystemTime("2026-12-09T10:04:00.000Z");
       await act(async () => host.querySelector("form")!.requestSubmit());
+      await settle();
+      const first = row().items[0] as never as { request: { eventId: string; occurredAt: string } };
       vi.setSystemTime("2026-12-09T10:05:00.000Z");
+      port.uploadPhoto.mockResolvedValue({ ok: true, photoId: "ph-1" });
+      port.submitProof.mockResolvedValue(refused("unavailable"));
       await act(async () => host.querySelector("form")!.requestSubmit());
-      const [first, retry] = port.submitProof.mock.calls.map((c) => c[2]);
-      expect(first.occurredAt).toBe("2026-12-09T10:04:00.000Z");
-      expect([retry.eventId, retry.occurredAt]).toEqual([first.eventId, first.occurredAt]);
+      await settle();
+      const sent = port.submitProof.mock.calls[0]![2];
+      expect(sent.occurredAt).toBe("2026-12-09T10:04:00.000Z");
+      expect([sent.eventId, sent.occurredAt]).toEqual([
+        first.request.eventId,
+        first.request.occurredAt,
+      ]);
     } finally {
       vi.useRealTimers();
     }
@@ -531,7 +561,14 @@ describe("LIV-10 photos taken without network (T16, T18)", () => {
   }
   const cod = "codeOrAgentPhoneWithSignatureAndPhoto";
   const granted = { requestedAt: NOW, validatedAt: NOW };
-  const queued = () => delivery.queueWithPhotos.mock.calls[0]!;
+  /** The queued item, as stored. */
+  type Stored = {
+    kind: string;
+    request: { eventId: string; occurredAt: string; proof: { kind: string } };
+    failure: { eventId: string; occurredAt: string; parcels: { photoId: string }[] };
+    photos: { key: string; file: string; photoId: string | null }[];
+  };
+  const queued = () => row().items[0] as never as Stored;
   // No position by default here: the signature comes with the photo.
   beforeEach(() => position.mockResolvedValue(null));
   const show = (node: React.ReactNode) =>
@@ -551,18 +588,18 @@ describe("LIV-10 photos taken without network (T16, T18)", () => {
     await show(<PhotoStep mission={mission()} parcelId={PARCEL} />);
     await signAndSend();
     expect(port.submitProof).not.toHaveBeenCalled();
-    const [action, files] = queued();
+    const action = queued();
     expect(action.kind).toBe("proof");
     expect(action.photos).toHaveLength(2);
-    const [signature, photo] = action.photos;
+    const [signature, photo] = action.photos as [Stored["photos"][0], Stored["photos"][0]];
     expect(action.request.proof).toEqual({
       kind: "signatureAndPhoto",
       signaturePhotoId: signature.key,
       photoId: photo.key,
     });
     expect([signature.photoId, photo.photoId]).toEqual([null, null]);
-    expect(photo.key).toBe(port.uploadPhoto.mock.calls[0]![2]);
-    expect(files.map((f: { id: string }) => f.id)).toEqual([signature.file, photo.file]);
+    expect(signature.key).toBe(port.uploadPhoto.mock.calls[0]![2]);
+    expect([...files.keys()]).toEqual([signature.file, photo.file]);
     expect(path).toBe("/fr/missions/m1");
   });
 
@@ -571,48 +608,54 @@ describe("LIV-10 photos taken without network (T16, T18)", () => {
     await show(<PhotoStep mission={mission()} parcelId={PARCEL} />);
     await signAndSend();
     const sent = port.submitProof.mock.calls[0]![2];
-    const [action, files] = queued();
+    const action = queued();
     expect([action.request.eventId, action.request.occurredAt]).toEqual([
       sent.eventId,
       sent.occurredAt,
     ]);
-    expect(action.photos.map((p: { photoId: string }) => p.photoId)).toEqual(["ph-1", "ph-1"]);
-    expect(files).toEqual([]);
+    expect(action.photos.map((p) => p.photoId)).toEqual(["ph-1", "ph-1"]);
+    expect(files.size).toBe(0);
   });
 
-  it("T16 LIV-10 while something waits, the proof is queued behind it with no live call", async () => {
-    delivery.drain.mockResolvedValue(false);
+  it("T16 LIV-10 behind a waiting action the proof is queued with no live call", async () => {
+    seed(ahead);
+    port.deliveryFailed.mockResolvedValue(refused("unavailable"));
     await show(<PhotoStep mission={mission()} parcelId={PARCEL} />);
     await signAndSend();
     expect(port.uploadPhoto).not.toHaveBeenCalled();
     expect(port.submitProof).not.toHaveBeenCalled();
-    expect(queued()[1]).toHaveLength(2);
+    expect(row().items).toHaveLength(2);
+    expect(files.size).toBe(2);
   });
 
   it("T16 LIV-10 no room: the screen stays with a message, and the retry sends the same event", async () => {
-    port.submitProof.mockResolvedValue(refused("offline"));
-    delivery.queueWithPhotos.mockResolvedValue(false);
+    port.uploadPhoto.mockResolvedValue({ ok: false, reason: "unavailable", offline: true });
+    broken.put = true;
     await show(<PhotoStep mission={mission()} parcelId={PARCEL} />);
     await signAndSend();
     expect(host.textContent).toContain(t.offline.noRoom);
     expect(host.querySelector("img")).not.toBeNull();
     expect(path).toBe("/");
+    const kept = queued().request;
+    port.uploadPhoto.mockResolvedValue({ ok: true, photoId: "ph-1" });
+    port.submitProof.mockResolvedValue(refused("offline"));
     await act(async () => host.querySelector("form")!.requestSubmit());
-    const [first, again] = port.submitProof.mock.calls.map((c) => c[2]);
-    expect([again.eventId, again.occurredAt]).toEqual([first.eventId, first.occurredAt]);
-    expect(port.uploadPhoto).toHaveBeenCalledTimes(2);
+    await settle();
+    const sent = port.submitProof.mock.calls[0]![2];
+    expect([sent.eventId, sent.occurredAt]).toEqual([kept.eventId, kept.occurredAt]);
+    expect(path).toBe("/fr/missions/m1");
   });
 
   it("T15 LIV-10 the agent rule holds offline: no validation, nothing is sent or queued", async () => {
-    delivery.drain.mockResolvedValue(false);
+    port.uploadPhoto.mockResolvedValue({ ok: false, reason: "unavailable", offline: true });
     await show(<PhotoStep mission={mission(cod)} parcelId={PARCEL} />);
     await signAndSend();
-    expect(delivery.queueWithPhotos).not.toHaveBeenCalled();
+    expect(row().items).toEqual([]);
     expect(port.uploadPhoto).not.toHaveBeenCalled();
   });
 
   it("T15 LIV-10 a validated cash parcel queues signature and photo at the time of the press; the last one opens AL12", async () => {
-    delivery.drain.mockResolvedValue(false);
+    port.uploadPhoto.mockResolvedValue({ ok: false, reason: "unavailable", offline: true });
     vi.useFakeTimers({ toFake: ["Date"] });
     try {
       vi.setSystemTime("2026-12-09T10:04:00.000Z");
@@ -622,13 +665,14 @@ describe("LIV-10 photos taken without network (T16, T18)", () => {
     } finally {
       vi.useRealTimers();
     }
-    const [action] = queued();
+    const action = queued();
     expect(action.request.occurredAt).toBe("2026-12-09T10:04:00.000Z");
     expect(action.request.proof.kind).toBe("signatureAndPhoto");
-    expect(delivery.finish).toHaveBeenCalledWith("m1", {
+    expect(row().finished.m1).toMatchObject({
       trackingCode: "FG-X",
       at: "2026-12-09T10:04:00.000Z",
       cashMillimes: 48_500,
+      cashEntered: false,
     });
     expect(path).toBe("/fr/missions/m1/especes");
   });
@@ -650,16 +694,12 @@ describe("LIV-10 photos taken without network (T16, T18)", () => {
     await show(<FailStep mission={two()} />);
     await failAndSend();
     expect(port.deliveryFailed).not.toHaveBeenCalled();
-    const [action, files] = queued();
+    const action = queued();
     expect(action.kind).toBe("failure");
-    expect(files).toHaveLength(1);
-    expect(new Set(action.photos.map((p: { key: string }) => p.key)).size).toBe(2);
-    expect(new Set(action.photos.map((p: { file: string }) => p.file))).toEqual(
-      new Set([files[0].id]),
-    );
-    expect(action.failure.parcels.map((p: { photoId: string }) => p.photoId)).toEqual(
-      action.photos.map((p: { key: string }) => p.key),
-    );
+    expect(files.size).toBe(1);
+    expect(new Set(action.photos.map((p) => p.key)).size).toBe(2);
+    expect(new Set(action.photos.map((p) => p.file))).toEqual(new Set(files.keys()));
+    expect(action.failure.parcels.map((p) => p.photoId)).toEqual(action.photos.map((p) => p.key));
     expect(path).toBe("/fr/missions");
   });
 
@@ -668,20 +708,24 @@ describe("LIV-10 photos taken without network (T16, T18)", () => {
     await show(<FailStep mission={mission()} />);
     await failAndSend();
     const sent = port.deliveryFailed.mock.calls[0]![1];
-    const [action, files] = queued();
+    const action = queued();
     expect(action.failure.eventId).toBe(sent.eventId);
     expect(action.failure.occurredAt).toBe(sent.occurredAt);
-    expect(action.photos[0].photoId).toBe("ph-1");
-    expect(files).toEqual([]);
+    expect(action.photos[0]!.photoId).toBe("ph-1");
+    expect(files.size).toBe(0);
   });
 
-  it("T18 LIV-10 while something waits, the failed delivery is queued with no live call; no room keeps the screen", async () => {
-    delivery.drain.mockResolvedValue(false);
-    delivery.queueWithPhotos.mockResolvedValue(false);
+  it("T18 LIV-10 behind a waiting action the failed delivery is queued with no live call; no room keeps the screen", async () => {
+    seed(ahead);
+    port.deliveryFailed.mockResolvedValue(refused("unavailable"));
+    broken.put = true;
     await show(<FailStep mission={mission()} />);
     await failAndSend();
     expect(port.uploadPhoto).not.toHaveBeenCalled();
-    expect(port.deliveryFailed).not.toHaveBeenCalled();
+    // Only the one that was waiting already is sent.
+    expect(new Set(port.deliveryFailed.mock.calls.map((c) => c[1].eventId))).toEqual(
+      new Set(["f1"]),
+    );
     expect(host.textContent).toContain(t.offline.noRoom);
     expect(path).toBe("/");
   });
