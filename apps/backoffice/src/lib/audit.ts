@@ -69,6 +69,9 @@ const ACTIONS = [
   "paymentProofAttached",
   "priceListApproved",
   "priceListPrepared",
+  "promoCodeApproved",
+  "promoCodePrepared",
+  "promoCodeStopped",
   "proof.fileErased",
   "refundEntered",
   "roleChange.approved",
@@ -110,6 +113,7 @@ const ENTITIES = [
   "parcel",
   "payment",
   "priceList",
+  "promoCode",
   "refund",
   "setting",
   "surcharge",
@@ -188,11 +192,15 @@ const isObject = (v: unknown): v is Record<string, unknown> =>
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(v);
 
 /** The best reference of the details, else the first 8 characters of the id. */
-export function elementRef(event: Pick<AuditEvent, "details" | "entity_id">): string | null {
+export function elementRef(
+  event: Pick<AuditEvent, "details" | "entity_id"> & { entity?: string },
+): string | null {
   const details = event.details as Record<string, unknown>;
+  // A promo code is known by its code (CMD-10); in other entries `code` is something else.
+  const references = event.entity === "promoCode" ? ["code"] : REFERENCES;
   for (const source of [details, details.after, details.before]) {
     if (!isObject(source)) continue;
-    for (const key of REFERENCES) {
+    for (const key of references) {
       const value = source[key];
       if (typeof value === "string" && value !== "") return value;
     }
@@ -226,7 +234,7 @@ const ROLES = [
   "admin",
   "hr",
 ];
-/** The coded values of a claim (0088), as `<field>_<value>`. */
+/** The coded values of a claim (0088) and of a promo code (CMD-10), as `<field>_<value>`. */
 const WORDS = [
   "state_open",
   "state_resolved",
@@ -239,6 +247,11 @@ const WORDS = [
   "category_billing",
   "category_other",
   "category_contact",
+  "kind_percent",
+  "kind_amount",
+  "status_draft",
+  "status_approved",
+  "status_stopped",
 ];
 const INSTANT = /^\d{4}-\d\d-\d\dT\d\d:\d\d/;
 const STATUSES = ["awaiting_approval", "invited", "active", "disabled"];

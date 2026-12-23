@@ -1,5 +1,6 @@
 "use client";
 
+import { Fragment, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { Card, KeyValue, Ltr, Table, TBody, Td, Th, THead, Tr } from "@fastgo/ui";
 import { Money } from "@/components/format";
@@ -69,19 +70,27 @@ export function LinesCard({
           </Tr>
         </THead>
         <TBody>
-          {lines.map((line, index) => (
-            <Tr key={index}>
-              <Td label={t("columns.label")}>
-                <LineLabel line={line} />
-              </Td>
-              <Td label={t("columns.tracking")}>
-                <Ltr mono>{line.tracking_number}</Ltr>
-              </Td>
-              <Td alignEnd label={t("columns.net")}>
-                <Money millimes={line.net_millimes} />
-              </Td>
-            </Tr>
-          ))}
+          {lines.map((line, index) => {
+            // CMD-10: `net_millimes` is after the promo code. A discounted line shows the transport before it, then the discount.
+            const discount = line.discount_millimes ?? 0;
+            const row = (label: ReactNode, amount: number, key: string) => (
+              <Tr key={key}>
+                <Td label={t("columns.label")}>{label}</Td>
+                <Td label={t("columns.tracking")}>
+                  <Ltr mono>{line.tracking_number}</Ltr>
+                </Td>
+                <Td alignEnd label={t("columns.net")}>
+                  <Money millimes={amount} />
+                </Td>
+              </Tr>
+            );
+            return (
+              <Fragment key={index}>
+                {row(<LineLabel line={line} />, line.net_millimes + discount, "line")}
+                {discount > 0 ? row(t("lines.discount"), -discount, "discount") : null}
+              </Fragment>
+            );
+          })}
         </TBody>
       </Table>
       <div className="border-t border-line p-5">

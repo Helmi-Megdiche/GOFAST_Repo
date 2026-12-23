@@ -17,6 +17,7 @@ import {
   Textarea,
 } from "@fastgo/ui";
 import type { components } from "@fastgo/contract";
+import { normalizePromoCode } from "@fastgo/domain";
 import type { Locale } from "@fastgo/i18n";
 import { Link, useRouter } from "@/i18n/navigation";
 import {
@@ -124,6 +125,10 @@ function PhoneOrderForm({ catalog, locale }: { catalog: Catalog; locale: Locale 
   const [shown, setShown] = useState(false);
   const [quoteState, setQuoteState] = useState<QuoteState | null>(null);
   const [quoting, setQuoting] = useState(false);
+  // CMD-10: the code as typed, and why it is not in the price. The code in the price is `form.promoCode`.
+  const [promoText, setPromoText] = useState("");
+  const [promoProblem, setPromoProblem] = useState<PromoProblem | null>(null);
+  const [applying, setApplying] = useState(false);
   const [sending, setSending] = useState(false);
   const [attempted, setAttempted] = useState<Attempted | null>(null);
   // R202: the attempt whose answer is not known. While it is set the form is frozen and only a retry of the same bytes can go.
@@ -187,24 +192,71 @@ function PhoneOrderForm({ catalog, locale }: { catalog: Catalog; locale: Locale 
     });
   };
 
-  const calculate = () => {
-    const request = quoteRequest(form, locale, slots, customer?.id);
-    setShown(true);
-    if (request === null || key === null || quoting) return;
+  /**
+   * Asks the price of `asked`, with its promo code if it has one. A code that is refused (422 `promoInvalid`), limited (429) or not named
+   * by the answer is said on its field, and never takes the price away: the quote on screen stays (`keep`), else it is asked without it.
+   */
+  const ask = async (asked: PhoneOrderForm, keep = false): Promise<void> => {
+    const request = quoteRequest(asked, locale, slots, customer?.id);
+    const askedKey = quoteKey(asked, locale, slots, customer?.id);
+    if (request === null || askedKey === null) return;
     setQuoting(true);
-    void requestQuote(client, request).then((answer) => {
-      setQuoting(false);
-      if (frozenRef.current) return;
-      if (answer.status === "unauthorized") return reloadSession();
-      // R607: a new quote is a new price: the freight box starts unticked.
-      setForm((f) => ({ ...f, freightQuoteId: null }));
-      setQuoteState({ key, answer });
-    });
+    const answer = await requestQuote(client, request);
+    setQuoting(false);
+    if (frozenRef.current) return;
+    if (answer.status === "unauthorized") return reloadSession();
+    const code = asked.promoCode;
+    if (code && !(answer.status === "ok" && answer.quote.promo_code === code)) {
+      const refusal =
+        answer.status === "ok" || answer.status === "promoInvalid"
+          ? "invalid"
+          : answer.status === "limited"
+            ? "limited"
+            : null;
+      // Another failure (zone, price, cut) says nothing of the code: with no quote to keep, the panel says it and the code stays.
+      if (refusal !== null || keep) {
+        setPromoProblem(refusal ?? "failed");
+        if (keep) return;
+        setForm((f) => ({ ...f, promoCode: "" }));
+        return ask({ ...asked, promoCode: "" });
+      }
+    }
+    // R607: a new quote is a new price: the freight box starts unticked.
+    setForm((f) => ({ ...f, freightQuoteId: null, promoCode: code }));
+    setQuoteState({ key: askedKey, answer });
+  };
+
+  const calculate = () => {
+    setShown(true);
+    if (quoting) return;
+    setPromoProblem(null);
+    void ask(form);
+  };
+
+  const applyCode = (event: FormEvent) => {
+    event.preventDefault();
+    if (locked || frozen || quoting || promoText.trim() === "") return;
+    const code = normalizePromoCode(promoText);
+    if (code === null) return setPromoProblem("invalid");
+    setPromoProblem(null);
+    setPromoText(code);
+    const next = { ...form, promoCode: code };
+    // The price needs the whole form first: the missing fields are shown.
+    if (quoteRequest(next, locale, slots, customer?.id) === null) return setShown(true);
+    setApplying(true);
+    void ask(next, quote !== null).then(() => setApplying(false));
+  };
+
+  const removeCode = () => {
+    setPromoText("");
+    setPromoProblem(null);
+    setForm((f) => ({ ...f, promoCode: "" }));
+    if (quote) void ask({ ...form, promoCode: "" });
   };
 
   const create = (event: FormEvent) => {
     event.preventDefault();
-    if (sending) return;
+    if (sending || applying) return;
     setAttempted(null);
     let current: Attempt;
     const retrying = pending !== null;
@@ -232,6 +284,13 @@ function PhoneOrderForm({ catalog, locale }: { catalog: Catalog; locale: Locale 
       ) {
         setQuoteState(null);
         setForm((f) => ({ ...f, freightQuoteId: null }));
+      }
+      // CMD-10: the code cannot be used any more. It leaves the order, and the new price is asked for the customer to accept.
+      if (answer.status === "refused" && answer.problems.quote === "promoInvalid") {
+        setPromoText("");
+        setPromoProblem("invalid");
+        setForm((f) => ({ ...f, promoCode: "" }));
+        void ask({ ...form, promoCode: "" });
       }
       setAttempted(answer);
     });
@@ -263,6 +322,7 @@ function PhoneOrderForm({ catalog, locale }: { catalog: Catalog; locale: Locale 
                   onChange={(e) => {
                     setPhone(e.target.value);
                     setLookup({ status: "idle" });
+                    setPromoProblem(null);
                   }}
                 />
               </Field>
@@ -648,6 +708,57 @@ function PhoneOrderForm({ catalog, locale }: { catalog: Catalog; locale: Locale 
           {quoting ? t("price.calculating") : t("price.calculate")}
         </Button>
         <p className="text-xs text-muted">{t("price.hint")}</p>
+        <form onSubmit={applyCode} noValidate className="flex flex-col gap-2">
+          <Field
+            label={t("promo.label")}
+            error={promoProblem ? t(`promo.${promoProblem}`) : undefined}
+            hint={
+              !promoProblem && promoText.trim() !== "" && promoText !== form.promoCode
+                ? t("promo.pending")
+                : undefined
+            }
+          >
+            <Input
+              dir="ltr"
+              autoComplete="off"
+              autoCapitalize="characters"
+              maxLength={40}
+              disabled={locked || frozen}
+              value={promoText}
+              onChange={(e) => {
+                setPromoText(e.target.value);
+                setPromoProblem(null);
+              }}
+            />
+          </Field>
+          {quote?.promo_code ? (
+            <p role="status" className="text-sm font-medium text-success">
+              {t.rich("promo.applied", { code: () => <Ltr mono>{quote.promo_code}</Ltr> })}
+            </p>
+          ) : null}
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="submit"
+              variant="secondary"
+              size="sm"
+              disabled={locked || frozen || quoting || promoText.trim() === ""}
+              aria-busy={applying || undefined}
+            >
+              {applying ? t("promo.applying") : t("promo.apply")}
+            </Button>
+            {form.promoCode ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                disabled={frozen || quoting}
+                onClick={removeCode}
+              >
+                {t("promo.remove")}
+              </Button>
+            ) : null}
+          </div>
+        </form>
         <Checkbox
           form="po-order"
           label={t("terms")}
@@ -656,8 +767,14 @@ function PhoneOrderForm({ catalog, locale }: { catalog: Catalog; locale: Locale 
           onChange={(e) => patch({ termsAccepted: e.target.checked })}
           error={err("terms")}
         />
-        {refused.quote ? <Alert tone="warning">{t("errors.quoteChanged")}</Alert> : null}
-        {attempted ? <Alert tone="error">{attemptMessage(attempted, t)}</Alert> : null}
+        {refused.quote === "promoInvalid" ? (
+          <Alert tone="warning">{t("promo.removed")}</Alert>
+        ) : refused.quote ? (
+          <Alert tone="warning">{t("errors.quoteChanged")}</Alert>
+        ) : null}
+        {attempted && refused.quote !== "promoInvalid" ? (
+          <Alert tone="error">{attemptMessage(attempted, t)}</Alert>
+        ) : null}
         {frozen && !sending ? <Alert tone="warning">{t("frozen")}</Alert> : null}
         {shown && !locked && !frozen && Object.keys(found).length > 0 ? (
           <Alert tone="warning">{t("fixFields")}</Alert>
@@ -665,7 +782,13 @@ function PhoneOrderForm({ catalog, locale }: { catalog: Catalog; locale: Locale 
         {shown && !quote && !locked && !frozen ? (
           <p className="text-sm text-muted">{t("price.needQuote")}</p>
         ) : null}
-        <Button type="submit" form="po-order" size="lg" fullWidth disabled={locked || sending}>
+        <Button
+          type="submit"
+          form="po-order"
+          size="lg"
+          fullWidth
+          disabled={locked || sending || applying}
+        >
           {sending ? t("creating") : frozen ? t("retryCreate") : t("create")}
         </Button>
         <Button as={Link} href="/commandes" variant="ghost" fullWidth>
@@ -677,6 +800,8 @@ function PhoneOrderForm({ catalog, locale }: { catalog: Catalog; locale: Locale 
 }
 
 type T = ReturnType<typeof useTranslations<"backoffice.orders.phoneOrder">>;
+/** A key of `backoffice.orders.phoneOrder.promo`: why the code is not in the price. */
+type PromoProblem = "invalid" | "limited" | "failed";
 
 /** What a quote that did not come back says, and what to do about it. */
 function quoteMessage(
@@ -783,6 +908,7 @@ function QuoteLines({ quote }: { quote: Quote }) {
   const t = useTranslations("order.price");
   const p = useTranslations("placeholders");
   const offers = useTranslations("offers");
+  const discount = useTranslations("backoffice.orders");
   const surcharges = quote.surcharges ?? [];
   const surchargeRows = useSurchargeRows();
   const label = (line: Quote["lines"][number]) => {
@@ -795,6 +921,10 @@ function QuoteLines({ quote }: { quote: Quote }) {
       case "surcharge":
         // Shown when no surcharge is in the price; else one row per surcharge below.
         return t("lines.noSurcharge");
+      case "discount":
+        return quote.promo_code
+          ? discount.rich("discountCode", { code: () => <Ltr mono>{quote.promo_code}</Ltr> })
+          : t("lines.discount");
       default:
         return t(`lines.${line.kind}`);
     }

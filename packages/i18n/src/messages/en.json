@@ -2504,7 +2504,19 @@
         "retryCreate": "Try again",
         "checkOrders": "Open the orders list",
         "frozen": "The form is locked: the server's answer is not known and the order may exist. Try again with the same details, or check the orders list.",
-        "offersMissing": "The contract's offers could not be loaded: these are the general offers. Search for the customer again."
+        "offersMissing": "The contract's offers could not be loaded: these are the general offers. Search for the customer again.",
+        "promo": {
+          "label": "Promo code (optional)",
+          "apply": "Apply",
+          "applying": "Checking…",
+          "applied": "Code <code></code> applied.",
+          "remove": "Remove code",
+          "pending": "This code is not counted in the price: press “Apply”.",
+          "invalid": "This promo code is not valid for this order.",
+          "limited": "The code cannot be checked right now: too many attempts. Try again in a few minutes.",
+          "failed": "The code could not be checked. Try again.",
+          "removed": "The promo code is no longer valid: it was removed. Read the new price to the customer before creating the order."
+        }
       },
       "edit": {
         "title": "Edit order",
@@ -2578,7 +2590,8 @@
           "unavailable": "The service did not answer. Try again: the change is not applied twice."
         },
         "landmarkHint": "Empty keeps the current landmark. If the address or the delegation changes, the whole address is replaced: type the landmark again."
-      }
+      },
+      "discountCode": "Discount (<code></code>)"
     },
     "incidents": {
       "pickups": {
@@ -3615,7 +3628,8 @@
           "cancelFee": "Cancellation fee",
           "travelFee": "Travel fee",
           "other": "Other service",
-          "retryFee": "New delivery attempt"
+          "retryFee": "New delivery attempt",
+          "discount": "Discount (promo code)"
         },
         "services": {
           "express": "Express",
@@ -4692,7 +4706,10 @@
         "proof_fileErased": "Proof file erased",
         "account_email_verified": "Account e-mail verified",
         "account_email_released": "Unverified e-mail removed from the account",
-        "cashCeilingApproved": "Cash ceiling excess approved"
+        "cashCeilingApproved": "Cash ceiling excess approved",
+        "promoCodePrepared": "Promo code prepared",
+        "promoCodeApproved": "Promo code approved",
+        "promoCodeStopped": "Promo code stopped"
       },
       "entities": {
         "account": "Account",
@@ -4714,7 +4731,8 @@
         "surcharge": "Surcharge",
         "company": "Company",
         "parcel": "Parcel",
-        "mission": "Mission"
+        "mission": "Mission",
+        "promoCode": "Promo code"
       },
       "fields": {
         "name": "Name",
@@ -4743,7 +4761,16 @@
         "phone": "Phone",
         "email": "E-mail",
         "tax_number": "Tax number",
-        "contact_name": "Contact name"
+        "contact_name": "Contact name",
+        "code": "Code",
+        "kind": "Discount type",
+        "percent": "Percentage",
+        "amount_millimes": "Amount",
+        "max_discount_millimes": "Maximum discount",
+        "starts_on": "First day",
+        "ends_on": "Last day",
+        "max_uses": "Total uses",
+        "max_uses_per_customer": "Uses per customer"
       },
       "roles": {
         "driver": "Driver",
@@ -4797,7 +4824,12 @@
         "category_delay": "Delay",
         "category_billing": "Billing",
         "category_other": "Other",
-        "category_contact": "Contact"
+        "category_contact": "Contact",
+        "kind_percent": "Percentage",
+        "kind_amount": "Fixed amount",
+        "status_draft": "Draft",
+        "status_approved": "Approved",
+        "status_stopped": "Stopped"
       },
       "listSeparator": ", "
     },
@@ -5206,7 +5238,8 @@
       "tabs": {
         "grids": "Price grids",
         "contracts": "Client contracts",
-        "surcharges": "Fees and surcharges"
+        "surcharges": "Fees and surcharges",
+        "promos": "Promo codes"
       },
       "newGrid": "New price grid",
       "scopeLabel": "Scope of the grids",
@@ -5389,6 +5422,114 @@
           "invalid": "The information sent is not valid.",
           "unavailable": "The service is not responding. Try again."
         }
+      },
+      "promos": {
+        "title": "Promo codes",
+        "new": "New code",
+        "applies": "The discount applies to transport only (base, distance, weight), never to options, packaging, surcharges, VAT or stamp.",
+        "noContract": "Companies with a contract cannot use a code.",
+        "columns": {
+          "code": "Code",
+          "discount": "Discount",
+          "uses": "Uses",
+          "people": "Prepared and approved",
+          "action": "Action"
+        },
+        "percentValue": "{n}%",
+        "percentDiscount": "<percent></percent>, <ceiling></ceiling> maximum",
+        "dates": "From <from></from> to <to></to>",
+        "perCustomer": "<n></n> per customer",
+        "preparedBy": "Prepared by <name></name>",
+        "approvedBy": "Approved by <name></name>",
+        "stoppedBy": "Stopped by <name></name>",
+        "notApproved": "Not approved yet",
+        "nameMissing": "Name not available",
+        "state": {
+          "draft": "Draft",
+          "scheduled": "Scheduled",
+          "active": "Active",
+          "usedUp": "Used up",
+          "ended": "Ended",
+          "stopped": "Stopped"
+        },
+        "own": "Your code: someone else approves it.",
+        "approve": "Approve",
+        "approveOf": "Approve code {code}",
+        "stop": "Stop",
+        "stopOf": "Stop code {code}",
+        "approveTitle": "Approve code {code}",
+        "approveText": "Customers will be able to use this code on these terms, which never change.",
+        "approveConfirm": "Approve code",
+        "stopTitle": "Stop code {code}",
+        "stopText": "This is final: no new order will be able to use this code.",
+        "stopKeeps": "Orders that already have it keep their discount.",
+        "stopConfirm": "Stop code",
+        "cancel": "Cancel",
+        "sending": "Sending…",
+        "approved": "Code approved.",
+        "stopped": "Code stopped.",
+        "created": "Code prepared. It still has to be approved.",
+        "empty": "No promo code.",
+        "loading": "Loading promo codes…",
+        "error": "Unable to load the promo codes.",
+        "terms": {
+          "code": "Code",
+          "discount": "Discount",
+          "dates": "Dates",
+          "maxUses": "Total uses",
+          "perCustomer": "Uses per customer",
+          "maxCost": "Maximum cost"
+        },
+        "form": {
+          "title": "New code",
+          "code": "Code",
+          "codeHint": "4 to 20 characters: unaccented letters, digits and hyphens.",
+          "kind": "Discount type",
+          "kindPercent": "Percentage",
+          "kindAmount": "Fixed amount",
+          "percent": "Percentage (%)",
+          "ceiling": "Maximum discount per order (TND)",
+          "amount": "Discount amount (TND)",
+          "startsOn": "First day",
+          "endsOn": "Last day (included)",
+          "maxUses": "Total uses",
+          "perCustomer": "Uses per customer",
+          "maxCost": "Maximum cost of the code: <amount></amount>",
+          "submit": "Prepare code",
+          "problems": {
+            "required": "This field is required.",
+            "format": "4 to 20 characters: unaccented letters, digits and hyphens (not first or last).",
+            "percent": "Enter a whole number from 1 to 100.",
+            "amount": "Enter an amount above zero.",
+            "past": "This date is in the past.",
+            "beforeStart": "The last day cannot be before the first.",
+            "count": "Enter a whole number from 1 to 1000000.",
+            "aboveTotal": "No more than the total uses."
+          }
+        },
+        "errors": {
+          "codeTaken": "Another promo code already uses this code.",
+          "codeInvalid": "This code is not accepted.",
+          "startsPast": "This date is in the past.",
+          "startsInvalid": "This date is not accepted.",
+          "endsPast": "This date is in the past.",
+          "endsInvalid": "The last day is not accepted.",
+          "percentInvalid": "This percentage is not accepted.",
+          "ceilingInvalid": "This amount is not accepted.",
+          "amountInvalid": "This amount is not accepted.",
+          "maxUsesInvalid": "This number is not accepted.",
+          "perCustomerInvalid": "This number is not accepted.",
+          "notDraft": "This code is no longer a draft.",
+          "alreadyStopped": "This promo code is already stopped.",
+          "sameActor": "You prepared this code: someone else must approve it.",
+          "forbidden": "Your role may not do this.",
+          "notFound": "Not found. Reload the page.",
+          "keyReused": "This request was already sent with other content. Reload the page.",
+          "busy": "The request is still running. Try again in a moment.",
+          "invalid": "The information sent is not valid.",
+          "unavailable": "The service is not responding. Try again."
+        },
+        "given": "Discount given: <amount></amount>"
       }
     },
     "settings": {
