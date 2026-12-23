@@ -1,10 +1,10 @@
 # Twenty screens against the charter (T34)
 
-Compared on 23 December 2026, in French, on production builds with example data: each screen beside its mockup of `docs/ui/screenshots`. Web and back-office at 1440 px, recipient page and driver app at 360 px. Checked: colours, fonts, logo, radii, components, order of the blocks, and whether everything can be read. A gap is major when it breaks the charter or hides something the person needs. Read by Claude on screenshots; GOFAST has not signed it.
+Compared on 23 December 2026, in French, on production builds with example data: each screen beside its mockup of `docs/ui/screenshots`. Web and back-office at 1440 px, recipient page and driver app at 360 px. T34 asks about the graphic charter: colours, fonts, logo, radii, components, and text that can be read. A gap is major when it breaks the charter. Content of the mockup that is not on the screen is listed too, because it is not a charter gap and would be lost otherwise. Read by Claude on screenshots; GOFAST has not signed it.
 
-**Result: one major gap, fixed (#504, #506). No other major gap.**
+**Result: one major gap, fixed (#504, #506). The content gap that weighs most is A19: the invoice list has no customer name and no due date.**
 
-| # | Screen | Major gap | Minor gaps |
+| # | Screen | Major gap | Smaller gaps and missing content |
 |---|---|---|---|
 | 1 | Main, home | No | No locate button in the "Départ" field |
 | 2 | W04 tracking | No | The date is written in full beside the time |
@@ -17,14 +17,14 @@ Compared on 23 December 2026, in French, on production builds with example data:
 | 9 | C05 invoice | No | Side menu; the download button is white, orange in the mockup; no El Fatoora QR |
 | 10 | P01 merchant home | No | Side menu |
 | 11 | D1 recipient link | **Yes, fixed:** the arrival time, the number and the status were white on white | No logo at the top; no "Je ne serai pas là" (the spec wins) |
-| 12 | A01 dashboard | No | Bars, not lines, for the orders per hour; no search or "Nouvelle commande" in the top bar |
-| 13 | A02 orders | No | Same top bar; no labels button |
-| 14 | A06 dispatch | No | Longer driver cards; the queue table scrolls sideways inside its card |
-| 15 | A09 incidents | No | Two tabs, not one list with a side panel |
-| 16 | A19 invoices | No | No totals above the list |
-| 17 | A22 cash | No | None |
+| 12 | A01 dashboard | No | Longer page; bars, not lines, for the orders per hour; "À traiter maintenant" is a card with tiles, not an orange band; no "Voir la carte" |
+| 13 | A02 orders | No | No driver column, no chips by zone and offer, no selection boxes, no "Imprimer les étiquettes" |
+| 14 | A06 dispatch | No | The queue table scrolls sideways inside its card at 1440 px; longer driver cards; no "Mode de secours" and no "attendent depuis plus de 10 min" warning. The map was blank in the test, which loads no tiles or drivers |
+| 15 | A09 incidents | No | Two tabs, not one list with a side panel and its photo; the "Remises ratées" tab was not compared |
+| 16 | A19 invoices | No | **No customer name, no due date, no overdue mark or filter, no El Fatoora state, no totals, no export, no "Relancer".** The API does not return the customer name in the list (`invoices-screen.tsx`); the detail A20 has it |
+| 17 | A22 cash | No | No export |
 | 18 | AL04 missions | No | The logo bar is kept above "En service"; no "Gains" tab (L2) |
-| 19 | AL09 delivery | No | No map; no call button |
+| 19 | AL09 delivery | No | No map; no call button. The example had no cash to collect, so the amount card was not compared |
 | 20 | AL16 cash | No | The held amount is smaller than in the mockup |
 
-Everywhere: no dark-mode button (L2), and the logo still reads FASTGO (GOFAST has not sent the new one).
+Every back-office screen: no search and no "Nouvelle commande" in the top bar, no counters in the menu, the active entry is orange (white in the mockup), and the language is in the user menu. Everywhere: no dark-mode button (L2), and the logo still reads FASTGO (GOFAST has not sent the new one).

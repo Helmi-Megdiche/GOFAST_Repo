@@ -3093,7 +3093,8 @@ describe("EX03: the recipient opens only their own link", () => {
 
 describe("EX04: the recipient acts only on their own link", () => {
   it("EX04: a live token takes a change with no session, an unknown or expired one is 404 and changes nothing", async () => {
-    const own = await call("PATCH", `/v1/recipient-links/${await recipientToken()}`, {
+    const token = await recipientToken();
+    const own = await call("PATCH", `/v1/recipient-links/${token}`, {
       body: { locale: "ar" },
     });
     expect(own.statusCode).toBe(200);
@@ -3116,6 +3117,7 @@ describe("EX04: the recipient acts only on their own link", () => {
       (await call("PATCH", `/v1/recipient-links/${expired}`, { body: { locale: "en" } }))
         .statusCode,
     ).toBe(404);
+    expect((await call("GET", `/v1/recipient-links/${token}`)).json().locale).toBe("ar");
   });
 });
 

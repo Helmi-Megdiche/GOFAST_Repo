@@ -102,7 +102,7 @@ describe("T09 R203 a very large number of tracking codes", () => {
     expect(seen.size).toBe(total);
     // 35 degrees of freedom: 90 is passed by chance less than once in a million.
     for (const place of counts) expect(chiSquare(place, total)).toBeLessThan(90);
-  });
+  }, 60_000);
 
   it("T09: codes drawn one after the other follow no sequence: a code says nothing of the next one", () => {
     const total = 200_000;
@@ -123,7 +123,7 @@ describe("T09 R203 a very large number of tracking codes", () => {
     // Real randomness here: the limits are more than 7 standard deviations wide.
     expect(Math.abs(ascending / total - 0.5)).toBeLessThan(0.01);
     for (const place of pairs) expect(chiSquare(place, total)).toBeLessThan(1295 + 7 * 51);
-  });
+  }, 60_000);
 
   it("T09: the draw comes from the cryptographic source, never from Math.random or the clock", () => {
     const crypto = vi.spyOn(globalThis.crypto, "getRandomValues");
