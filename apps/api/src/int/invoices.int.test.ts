@@ -304,13 +304,16 @@ describe("T22 R602: the answer", () => {
     expect(list.json().items[0].number).toMatch(/^FAC-2026-\d{7}$/);
     expect(Object.keys(list.json().items[0]).sort()).toEqual([
       "customer_id",
+      "customer_name", // RA17
       "due_millimes",
       // MER2: null on a per-order invoice; `period` is given on a monthly one only.
       "due_on",
+      "el_fatoora_status", // RA17
       "id",
       "issued_at",
       "net_millimes",
       "number",
+      "overdue", // RA17
       "stamp_millimes",
       "status",
       "total_millimes",

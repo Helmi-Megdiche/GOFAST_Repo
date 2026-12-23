@@ -8,6 +8,7 @@ import type {
   InvoiceListQuery,
   InvoicesPort,
   InvoiceSummaryOut,
+  InvoiceTotalsFigures,
 } from "./invoices.service.ts";
 import { TIMED_CURSOR } from "../http/cursor.ts";
 
@@ -28,6 +29,13 @@ const COLUMNS = sql`i.id, i.number, i.customer_id, i.net_millimes, i.vat_millime
   i.buyer_name, i.buyer_address, i.buyer_tax_number, i.issued_at, i.period, to_char(i.due_on, 'YYYY-MM-DD') as due_on,
   to_char(i.issued_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as issued_cursor`;
 
+/** The rule of `elFatooraOf` in SQL, over a `gestion.ttn_submissions` row `t` (left joined: no row is `queued`). Filter and totals. */
+const TTN_STATE = sql`case when t.status is null or t.status = 'sending' then 'queued' else t.status end`;
+
+/** `overdue` of an invoice `i` at `at` (R211, `gestion.invoice_late`). */
+const late = (at: string): SQL =>
+  sql`gestion.invoice_late(i.due_millimes, i.due_on, ${at}::timestamptz)`;
+
 const money = (v: unknown): number | null => (v === null || v === undefined ? null : Number(v));
 
 const summary = (r: Raw): InvoiceSummaryOut => ({
@@ -44,13 +52,14 @@ const summary = (r: Raw): InvoiceSummaryOut => ({
   // MER2 (FIN-02): the month is given on a monthly invoice only; a per-order invoice has no due date (null).
   ...(r.period ? { period: r.period as string } : {}),
   due_on: (r.due_on as string | null) ?? null,
+  overdue: r.overdue as boolean,
 });
 
 /** INV1: reads under the actor (RLS). The app login has no write on the invoice tables; the database makes the invoices. */
 export class InvoicesRepo implements InvoicesPort {
   constructor(private readonly db: Db) {}
 
-  async list(actor: Actor, q: InvoiceListQuery): Promise<InvoiceListOut | "badCursor"> {
+  async list(actor: Actor, q: InvoiceListQuery, at: string): Promise<InvoiceListOut | "badCursor"> {
     const conds: SQL[] = [scope(actor)];
     if (q.status?.length)
       conds.push(
@@ -66,6 +75,14 @@ export class InvoicesRepo implements InvoicesPort {
       conds.push(sql`i.issued_at < ((${q.to}::date + 1)::timestamp at time zone 'Africa/Tunis')`);
     if (q.number) conds.push(sql`i.number = ${q.number}`);
     if (q.customerId) conds.push(sql`i.customer_id = ${q.customerId}::uuid`);
+    if (q.overdue !== undefined) conds.push(q.overdue ? late(at) : sql`not ${late(at)}`);
+    if (q.elFatooraStatus?.length)
+      conds.push(
+        sql`${TTN_STATE} in (${sql.join(
+          q.elFatooraStatus.map((s) => sql`${s}`),
+          sql`, `,
+        )})`,
+      );
     if (q.cursor) {
       const m = TIMED_CURSOR.exec(Buffer.from(q.cursor, "base64url").toString("utf8"));
       if (!m || !isStorableTimestamp(m[1]!)) return "badCursor";
@@ -74,14 +91,20 @@ export class InvoicesRepo implements InvoicesPort {
     return this.db.withActor(actor, async (tx) => {
       const found = (
         await tx.execute(
-          sql`select ${COLUMNS} from gestion.invoices i where ${sql.join(conds, sql` and `)}
+          sql`select ${COLUMNS}, ${late(at)} as overdue, t.status as ttn_status
+                from gestion.invoices i left join gestion.ttn_submissions t on t.invoice_id = i.id
+               where ${sql.join(conds, sql` and `)}
               order by i.issued_at desc, i.id desc limit ${q.limit + 1}`,
         )
       ).rows as Raw[];
       const page = found.slice(0, q.limit);
       const last = page[page.length - 1];
       return {
-        items: page.map(summary),
+        items: page.map((r) => ({
+          ...summary(r),
+          customer_name: r.buyer_name as string,
+          el_fatoora_status: elFatooraOf({ status: r.ttn_status }).status,
+        })),
         next_cursor:
           found.length > q.limit && last
             ? Buffer.from(`${last.issued_cursor as string}|${last.id as string}`, "utf8").toString(
@@ -92,8 +115,36 @@ export class InvoicesRepo implements InvoicesPort {
     });
   }
 
-  async get(actor: Actor, id: string): Promise<InvoiceDetailOut | null> {
-    return this.db.withActor(actor, (tx) => readInvoice(tx, actor, id));
+  async get(actor: Actor, id: string, at: string): Promise<InvoiceDetailOut | null> {
+    return this.db.withActor(actor, (tx) => readInvoice(tx, actor, id, at));
+  }
+
+  /** RA17: one statement, so one snapshot, under the actor's RLS. Credit notes are not taken off and their TTN rows are not joined. */
+  async totals(actor: Actor, q: { month: string; at: string }): Promise<InvoiceTotalsFigures> {
+    return this.db.withActor(actor, async (tx) => {
+      const r = (
+        await tx.execute(
+          sql`with m as (
+                select (${q.month}::date)::timestamp at time zone 'Africa/Tunis' as t_from,
+                       (${q.month}::date + interval '1 month') at time zone 'Africa/Tunis' as t_to
+              )
+              select n.total as invoiced, n.n as invoiced_n, r.total as due, r.invoices as due_n, r.overdue, r.overdue_invoices,
+                     s.queued, s.rejected
+                from (select coalesce(sum(i.total_millimes), 0)::bigint as total, count(*) as n
+                        from gestion.invoices i, m where i.issued_at >= m.t_from and i.issued_at < m.t_to) n
+               cross join gestion.invoice_receivables(${q.at}::timestamptz) r
+               cross join (select count(*) filter (where ${TTN_STATE} = 'queued') as queued,
+                                  count(*) filter (where ${TTN_STATE} = 'rejected') as rejected
+                             from gestion.invoices i left join gestion.ttn_submissions t on t.invoice_id = i.id) s`,
+        )
+      ).rows[0] as Raw;
+      return {
+        invoiced: { total_millimes: Number(r.invoiced), invoices: Number(r.invoiced_n) },
+        receivables: { due_millimes: Number(r.due), invoices: Number(r.due_n) },
+        overdue: { due_millimes: Number(r.overdue), invoices: Number(r.overdue_invoices) },
+        el_fatoora: { queued: Number(r.queued), rejected: Number(r.rejected) },
+      };
+    });
   }
 }
 
@@ -113,10 +164,11 @@ export async function readInvoice(
   tx: Tx,
   actor: Actor,
   id: string,
+  at: string,
 ): Promise<InvoiceDetailOut | null> {
   const r = (
     await tx.execute(
-      sql`select ${COLUMNS} from gestion.invoices i where i.id = ${id}::uuid and ${scope(actor)}`,
+      sql`select ${COLUMNS}, ${late(at)} as overdue from gestion.invoices i where i.id = ${id}::uuid and ${scope(actor)}`,
     )
   ).rows[0] as Raw | undefined;
   if (!r) return null;

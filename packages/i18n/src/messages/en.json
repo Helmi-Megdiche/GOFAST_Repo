@@ -3527,7 +3527,10 @@
         "unpaid": "Unpaid",
         "paid": "Paid",
         "credit": "Credit notes",
-        "draft": "Drafts"
+        "draft": "Drafts",
+        "ttn": "Waiting for TTN",
+        "ttnRefused": "Refused by TTN",
+        "late": "Late"
       },
       "numberLabel": "Invoice number",
       "numberHint": "Exact number, in the format FAC-YYYY-NNNNNNN.",
@@ -3541,12 +3544,16 @@
         "total": "Total incl. tax",
         "due": "Amount due",
         "payment": "Payment",
-        "action": "Action"
+        "action": "Action",
+        "customer": "Customer",
+        "dueOn": "Due date",
+        "elFatoora": "El Fatoora"
       },
       "status": {
         "unpaid": "To pay",
         "partial": "Partly paid",
-        "paid": "Paid"
+        "paid": "Paid",
+        "late": "Late"
       },
       "open": "Open",
       "openOf": "Open invoice {number}",
@@ -3754,6 +3761,41 @@
           "unavailable": "The service does not answer. Try again.",
           "changed": "The draft has changed since it was shown. Check it before you issue it."
         }
+      },
+      "viewsCounted": {
+        "ttn": "Waiting for TTN (<n>{count}</n>)",
+        "ttnRefused": "Refused by TTN (<n>{count}</n>)",
+        "late": "Late (<n>{count}</n>)"
+      },
+      "daysLate": "{count, plural, one {<n>#</n> day overdue} other {<n>#</n> days overdue}}",
+      "tiles": {
+        "label": "Invoice totals",
+        "loading": "Loading totals…",
+        "error": "The totals could not be loaded.",
+        "invoiced": "Invoiced this month",
+        "late": "Late",
+        "receivables": "To collect",
+        "elFatoora": "El Fatoora",
+        "invoices": "{count, plural, one {<n>#</n> invoice} other {<n>#</n> invoices}}",
+        "waiting": "{count, plural, one {invoice waiting for TTN} other {invoices waiting for TTN}}",
+        "refused": "{count, plural, one {<n>#</n> refused} other {<n>#</n> refused}}"
+      },
+      "export": {
+        "button": "Export",
+        "busy": "Exporting…",
+        "error": "The export failed. No file was created.",
+        "truncated": "Export limited to the first <n>{max}</n> invoices.",
+        "columns": {
+          "daysLate": "Days late",
+          "totalMillimes": "Total incl. tax (millimes)",
+          "dueMillimes": "Amount due (millimes)"
+        }
+      },
+      "fatoora": {
+        "notSent": "Not sent",
+        "queued": "Waiting",
+        "accepted": "Accepted",
+        "rejected": "Rejected"
       }
     },
     "payments": {

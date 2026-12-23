@@ -1268,6 +1268,13 @@
    "prs": [482, 486]
   },
   {
+   "id": "RA17",
+   "group": "borest",
+   "title": "Invoice list with customer, due date, late mark, El Fatoora state, totals and CSV export",
+   "state": "done",
+   "prs": [513, 517]
+  },
+  {
    "id": "RC10",
    "group": "borest",
    "title": "Acceptance rows read again against the code; tests for T04, T09 and the rights matrix; twenty screens against the charter",
