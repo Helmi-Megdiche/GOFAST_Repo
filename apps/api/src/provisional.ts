@@ -61,6 +61,11 @@ export const PROVISIONAL = {
    */
   staffInvitationHours: 72,
   staffInvitationsPerAdmin: { limit: 20, windowMs: 60 * 60_000 },
+  /**
+   * CMD-10 (XA2), a team choice (not in the cahier): wrong promo codes one caller (account, else IP) may try before a quote with a code
+   * is closed to them until the window ends. The values are in the contract of `createQuote`.
+   */
+  promoMissesPerCaller: { limit: 10, windowMs: 15 * 60_000 },
   /** Most parcels in one order. */
   maxParcelsPerOrder: 10,
   /** List pages. */

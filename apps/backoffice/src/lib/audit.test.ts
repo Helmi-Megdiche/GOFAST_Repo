@@ -60,6 +60,24 @@ describe("labels", () => {
   });
 });
 
+describe("CMD-10 the promo codes in the log", () => {
+  it("has words for the actions, the entity, the kind and the state, and names the entry by its code", () => {
+    for (const action of ["promoCodePrepared", "promoCodeApproved", "promoCodeStopped"])
+      expect(ACTION_KEYS[action]).toBe(action);
+    expect(ENTITY_KEYS.promoCode).toBe("promoCode");
+    expect(valueOf("kind", "percent")).toEqual({ kind: "word", key: "kind_percent" });
+    expect(valueOf("status", "stopped")).toEqual({ kind: "word", key: "status_stopped" });
+    expect(valueOf("status", "active")).toEqual({ kind: "status", status: "active" });
+    expect(
+      elementRef({
+        entity: "promoCode",
+        entity_id: "99999999-2222-3333-4444-555555555555",
+        details: { before: null, after: { code: "BIENVENUE" } },
+      }),
+    ).toBe("BIENVENUE");
+  });
+});
+
 describe("period and address", () => {
   const today = "2026-12-22";
   it("the last 7 days, today included", () => {
@@ -224,4 +242,10 @@ describe("DR13 the details of a customer change", () => {
     expect(ACTION_KEYS["customer.reopened"]).toBe("customer_reopened");
     expect(ENTITY_KEYS.company).toBe("company");
   });
+});
+
+it("CMD-10 the days of a promo code are calendar dates", () => {
+  expect(valueOf("starts_on", "2026-12-24")).toEqual({ kind: "date", on: "2026-12-24" });
+  expect(valueOf("ends_on", "2027-01-31")).toEqual({ kind: "date", on: "2027-01-31" });
+  expect(valueOf("code", "2026-12-24")).toEqual({ kind: "text", text: "2026-12-24" });
 });

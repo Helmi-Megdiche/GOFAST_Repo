@@ -11,6 +11,7 @@ export type Surcharge = components["schemas"]["Surcharge"];
 export type Setting = components["schemas"]["Setting"];
 export type SettingChange = components["schemas"]["SettingChange"];
 type Contract = components["schemas"]["Contract"];
+export type PromoCode = components["schemas"]["PromoCode"];
 type Reply = { status: number; body?: unknown } | "abort";
 
 export const GENERAL = "bd1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0001";
@@ -93,6 +94,56 @@ export const draft = (over: Partial<PriceList> = {}): PriceList =>
     ...over,
   });
 
+/** A code prepared by operations; `active` and approved unless the test says otherwise. */
+export function promoCode(over: Partial<PromoCode> = {}): PromoCode {
+  const code = over.code ?? "BIENVENUE";
+  const state = over.state ?? "active";
+  const approved = state !== "draft" && state !== "stopped";
+  return {
+    id: `ab1d7c1e-0a52-4c0e-9b6a-${code
+      .replace(/[^A-Z0-9]/g, "")
+      .padEnd(12, "0")
+      .slice(0, 12)}`,
+    code,
+    kind: "percent",
+    percent: 20,
+    amount_millimes: null,
+    max_discount_millimes: 5000,
+    starts_on: "2026-12-01",
+    ends_on: "2027-01-31",
+    max_uses: 100,
+    max_uses_per_customer: 1,
+    state,
+    uses: 0,
+    discounted_millimes: 0,
+    created_by: "acc-operations",
+    created_by_name: NAMES["acc-operations"]!,
+    created_at: "2026-11-28T09:00:00Z",
+    approved_by: approved ? "acc-management" : null,
+    approved_by_name: approved ? NAMES["acc-management"]! : null,
+    approved_at: approved ? "2026-11-29T09:00:00Z" : null,
+    stopped_by: state === "stopped" ? "acc-admin" : null,
+    stopped_by_name: state === "stopped" ? NAMES["acc-admin"]! : null,
+    stopped_at: state === "stopped" ? "2026-12-15T09:00:00Z" : null,
+    ...over,
+  };
+}
+export const promoCodes = (): PromoCode[] => [
+  promoCode({ uses: 12, discounted_millimes: 42_500 }),
+  promoCode({
+    code: "PRINTEMPS",
+    state: "draft",
+    kind: "amount",
+    percent: null,
+    max_discount_millimes: null,
+    amount_millimes: 3000,
+    starts_on: "2099-03-01",
+    ends_on: "2099-05-31",
+    max_uses: 50,
+  }),
+  promoCode({ code: "ETE-2026", state: "stopped", uses: 3, discounted_millimes: 9000 }),
+];
+
 const surcharge = (code: Surcharge["code"], over: Partial<Surcharge> = {}): Surcharge => ({
   code,
   active: false,
@@ -150,11 +201,21 @@ const SETTINGS = [
 ];
 
 export function pricingApi(
-  init: { grids?: PriceList[]; contracts?: () => Contract[]; pageSize?: number } = {},
+  init: {
+    grids?: PriceList[];
+    contracts?: () => Contract[];
+    pageSize?: number;
+    promos?: PromoCode[];
+  } = {},
 ) {
   const state = {
     actor: "acc-operations",
     grids: init.grids ?? [grid()],
+    promos: init.promos ?? [],
+    /** The status of GET /v1/promo-codes. */
+    promoStatus: 200,
+    /** The next creation of a code is refused: its first day has just passed. */
+    pastDate: false,
     surcharges: [
       surcharge("night", { amount_millimes: 1000, ceiling_millimes: 2000, start_hour: 21 }),
       surcharge("rain", { amount_millimes: 800, ceiling_millimes: 1500 }),
@@ -324,6 +385,65 @@ export function pricingApi(
         approved_by_name: NAMES[state.actor] ?? null,
         approved_at: "2026-12-22T10:00:00Z",
       });
+      return keep({ status: 200, body: found });
+    }
+    if (method === "GET" && path === "/v1/promo-codes") {
+      if (state.promoStatus !== 200) return error(state.promoStatus, "X");
+      return ok(page(state.promos, query));
+    }
+    const fieldError = (name: string, reason: string): Reply => ({
+      status: 422,
+      body: {
+        error: {
+          code: "RULE_REFUSED",
+          message: "SERVER TEXT, never shown",
+          fields: [{ name, reason }],
+          trace_id: "tr-e2e",
+        },
+      },
+    });
+    if (method === "POST" && path === "/v1/promo-codes") {
+      if (replay) return replay;
+      const body = call.body as components["schemas"]["PromoCodeCreate"];
+      if (state.pastDate) return fieldError("starts_on", "pastDate");
+      if (state.promos.some((c) => c.code === body.code && c.state !== "stopped"))
+        return fieldError("code", "codeTaken");
+      const created = promoCode({
+        percent: null,
+        amount_millimes: null,
+        max_discount_millimes: null,
+        ...body,
+        state: "draft",
+        created_by: state.actor,
+        created_by_name: NAMES[state.actor] ?? "",
+      });
+      state.promos.unshift(created);
+      return keep({ status: 201, body: created });
+    }
+    const promoStep = /^\/v1\/promo-codes\/([^/]+)\/(approve|stop)$/.exec(path);
+    if (method === "POST" && promoStep) {
+      if (replay) return replay;
+      const found = state.promos.find((c) => c.id === promoStep[1]);
+      if (!found) return error(404, "NOT_FOUND");
+      if (promoStep[2] === "approve") {
+        if (state.forceSameActor || found.created_by === state.actor)
+          return error(403, "SAME_ACTOR", "preparedBySelf");
+        if (found.state !== "draft") return error(409, "STATE_CONFLICT", "notDraft");
+        Object.assign(found, {
+          state: found.starts_on > todayTunis() ? "scheduled" : "active",
+          approved_by: state.actor,
+          approved_by_name: NAMES[state.actor] ?? null,
+          approved_at: "2026-12-22T10:00:00Z",
+        });
+      } else {
+        if (found.state === "stopped") return error(409, "STATE_CONFLICT", "alreadyStopped");
+        Object.assign(found, {
+          state: "stopped",
+          stopped_by: state.actor,
+          stopped_by_name: NAMES[state.actor] ?? null,
+          stopped_at: "2026-12-22T11:00:00Z",
+        });
+      }
       return keep({ status: 200, body: found });
     }
     if (method === "GET" && path === "/v1/surcharges") return ok({ items: state.surcharges });

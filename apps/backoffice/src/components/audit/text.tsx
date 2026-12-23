@@ -12,7 +12,8 @@ import {
   type Entry,
   type Value,
 } from "@/lib/audit";
-import { DateTime, Money, Name } from "../format";
+import { dateOnlyToInstant } from "@/lib/dates";
+import { DateOnly, DateTime, Money, Name } from "../format";
 
 /**
  * The words of the log in the current language, as plain strings (selects, CSV). A code the catalog does not know is shown as it is.
@@ -60,6 +61,10 @@ export function useAuditText() {
         return formatDateParts(v.at, locale, "dateTime")
           .map((p) => p.text)
           .join("");
+      case "date":
+        return formatDateParts(dateOnlyToInstant(v.on), locale, "date")
+          .map((p) => p.text)
+          .join("");
       case "fields":
         return v.names.map((name) => field(name) ?? name).join(t("listSeparator"));
       case "word":
@@ -78,6 +83,7 @@ export function ValueText({ value }: { value: Value }) {
   const text = useAuditText();
   if (value.kind === "money") return <Money millimes={value.millimes} />;
   if (value.kind === "time") return <DateTime value={value.at} />;
+  if (value.kind === "date") return <DateOnly value={value.on} />;
   if (value.kind === "json")
     return (
       <Ltr mono className="break-all whitespace-pre-wrap">

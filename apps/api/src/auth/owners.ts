@@ -215,6 +215,17 @@ const CONTRACTS = new Set([
 const PRICE_LISTS = new Set(["listPriceLists", "createPriceList", "approvePriceList"]);
 
 /**
+ * CMD-10 (XA2): the promo codes. Staff only; the check is the RLS of `core.promo_codes` (0131) and, for the three steps, the definers,
+ * which read the stored role.
+ */
+const PROMO_CODES = new Set([
+  "listPromoCodes",
+  "createPromoCode",
+  "approvePromoCode",
+  "stopPromoCode",
+]);
+
+/**
  * ADM3 (DR34, CC3): the ceilings, rates and thresholds. Staff only; the check is the RLS of `gestion.setting_changes` (0086) and, for the two
  * steps, the definers, which read the stored role.
  */
@@ -420,6 +431,7 @@ export class AuthOwners extends OwnerCheck {
       PAYMENTS.has(id) ||
       CONTRACTS.has(id) ||
       PRICE_LISTS.has(id) ||
+      PROMO_CODES.has(id) ||
       SETTINGS.has(id) ||
       SURCHARGES.has(id) ||
       IMPORTS.has(id) ||

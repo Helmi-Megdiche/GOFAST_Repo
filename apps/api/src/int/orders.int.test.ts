@@ -300,6 +300,7 @@ describe("definer functions", () => {
       "answer_weight_price", // RA9 (0126): the merchant's answer
       "approve_contract", // MER1 (0068): R104, the contract definers, owned by fastgo_invoice_writer, called by the app
       "approve_price_list", // ADM2 (0083): the price grid definers, the same owner
+      "approve_promo_code", // CMD-10 (0131)
       "approve_role_change", // ADM5 (0089): owned by fastgo_staff_auth, called by the app
       "assert_order_actor",
       "assign_mission", // GH-26 (0028): the staff definers of dispatch and incidents, owned by fastgo_order_writer
@@ -344,6 +345,7 @@ describe("definer functions", () => {
       "create_google_account",
       "create_mission_photo", // GH-230 (0036): the failure photo definers, owned by fastgo_driver_writer
       "create_price_list", // ADM2 (0083)
+      "create_promo_code", // CMD-10 (0131)
       "create_staff_user", // ADM5 (0089): owned by fastgo_staff_auth, called by the app
       "create_ticket_template", // BO-12 (0088)
       "create_zone", // ADM6 (0084): the zones admin, owned by fastgo_order_writer
@@ -449,6 +451,7 @@ describe("definer functions", () => {
       "order_proofs", // SUI-05 (0085): the sender reads the accepted proofs, owned by fastgo_order_writer
       "order_risk", // RA6 (0112): R209, owned by fastgo_invoice_writer
       "order_travel_fees", // BOR5 (0094)
+      "orders_promo", // CMD-10 (0131)
       "orders_report", // BOR9 (0096): the orders report, owned by fastgo_order_writer, called by the app; it checks the role
       "parcel_attempts_alert", // R501 (0097): the trigger function
       // BOR6 (0099): the parcels screen, owned by fastgo_order_writer
@@ -469,6 +472,10 @@ describe("definer functions", () => {
       "price_grid_of_order",
       "price_parcel_weight", // RA9 (0126): the price of a reweigh, staff only
       "promised_at", // ADM3 (0086): reads the promise settings in force at the pickup
+      "promo_code_for", // CMD-10 (0131)
+      "promo_code_still_open", // CMD-10 (0131)
+      "promo_code_usage", // CMD-10 (0131)
+      "promo_terms", // CMD-10 (0131)
       "proof_far_alert", // GH-230 (0050): R403, internal, owned by fastgo_driver_writer
       "proof_file", // SUI-05 (0085)
       "proof_gate_closed", // RA2 (0111): internal, the gate of R401
@@ -532,6 +539,7 @@ describe("definer functions", () => {
       "staff_totp_use",
       "staff_user_rows", // ADM5 (0089): owned by fastgo_staff_auth, called by the app
       "start_driver_application", // GH-62 (0121)
+      "stop_promo_code", // CMD-10 (0131)
       "store_image_proofs", // GH-230 (0050): internal, owned by fastgo_driver_writer
       "submit_driver_application", // GH-62 (0121)
       "switch_surcharge", // ADM4 (0092): the switch of a surcharge, owned by fastgo_invoice_writer
@@ -703,6 +711,15 @@ describe("definer functions", () => {
           "switch_surcharge", // ADM4 (0092): the same owner, called by the app
           "price_grid_at",
           "price_grid_of_order",
+          // CMD-10 (0131): the promo code definers, the same owner; the trigger function is internal.
+          "approve_promo_code",
+          "create_promo_code",
+          "orders_promo",
+          "promo_code_for",
+          "promo_code_still_open",
+          "promo_code_usage",
+          "promo_terms",
+          "stop_promo_code",
           "promised_at", // ADM3 (0086): a definer since it reads the setting changes; still no grant to readonly or worker
           "company_has_approved_contract",
           "contract_actor",
@@ -714,7 +731,7 @@ describe("definer functions", () => {
       ) {
         expect(f, f.proname).toMatchObject({
           owner: "fastgo_invoice_writer",
-          app: f.proname !== "contract_actor",
+          app: !["contract_actor", "orders_promo"].includes(f.proname),
           ro: false,
           worker: false,
         });
@@ -1393,6 +1410,8 @@ describe("RV-21: protected columns", () => {
       ["canceled_by", "null::uuid", false],
       // RA6 (0112, R209): written by core.hold_order only.
       ["hold_reasons", "'{}'", false],
+      // CMD-10 (0131): set at creation, frozen.
+      ["promo_code_id", "null::uuid", false],
     ];
     it("lists every column of the table, so a new column cannot be forgotten", async () => {
       const r = await q(

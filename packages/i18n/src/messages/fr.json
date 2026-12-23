@@ -1100,7 +1100,8 @@
       "totalHt": "Total HT",
       "guaranteePlain": "Prix garanti 15 minutes.",
       "provisionalNoteApi": "Le prix exact s'affiche à l'étape Service.",
-      "changed": "Le prix a changé : <previous></previous> → <next></next>."
+      "changed": "Le prix a changé : <previous></previous> → <next></next>.",
+      "discountWithCode": "Remise (<code></code>)"
     },
     "review": {
       "title": "Vérifiez et validez",
@@ -1242,6 +1243,19 @@
       "text": "Vous ne pouvez pas passer de nouvelle commande pour le moment. Vos commandes déjà passées continuent et vous pouvez toujours les suivre. Pour rétablir votre compte, contactez GOFAST.",
       "contact": "Contacter GOFAST",
       "orders": "Voir mes commandes"
+    },
+    "promo": {
+      "label": "Code promo (facultatif)",
+      "apply": "Appliquer",
+      "remove": "Retirer",
+      "removeLabel": "Retirer le code {code}",
+      "applied": "Code <code></code> appliqué.",
+      "removed": "Code retiré.",
+      "clearToContinue": "Effacez le champ pour continuer sans code.",
+      "dropped": {
+        "invalid": "Ce code promo ne peut plus être utilisé. Il a été retiré et le prix recalculé sans lui.",
+        "limited": "Trop de tentatives : le code promo a été retiré et le prix recalculé sans lui. Réessayez le code plus tard."
+      }
     }
   },
   "auth": {
@@ -2063,7 +2077,10 @@
     "termsRequired": "Acceptez les conditions générales pour créer votre compte.",
     "otherGoogleAccount": "Ce compte GOFAST est déjà lié à un autre compte Google.",
     "linkCodeRequired": "Un code vient d'être envoyé par SMS au téléphone de ce compte. Saisissez-le pour lier votre compte Google.",
-    "surchargeIncomplete": "Cette majoration ne peut pas être activée : il manque un montant, un plafond ou une heure."
+    "surchargeIncomplete": "Cette majoration ne peut pas être activée : il manque un montant, un plafond ou une heure.",
+    "promoInvalid": "Ce code promo n'est pas valable pour cette commande.",
+    "codeTaken": "Ce code est déjà utilisé par un autre code promo.",
+    "alreadyStopped": "Ce code promo est déjà arrêté."
   },
   "apiSms": {
     "code": "GOFAST : votre code est {code}. Il est valable {minutes} minutes. Ne le communiquez à personne.",
@@ -2515,7 +2532,20 @@
         "retryCreate": "Réessayer",
         "checkOrders": "Voir la liste des commandes",
         "frozen": "Le formulaire est verrouillé : la réponse du serveur n'est pas connue et la commande existe peut-être. Réessayez avec les mêmes informations, ou vérifiez dans la liste des commandes.",
-        "offersMissing": "Impossible de charger les offres du contrat : ce sont les offres générales. Relancez la recherche du client."
+        "offersMissing": "Impossible de charger les offres du contrat : ce sont les offres générales. Relancez la recherche du client.",
+        "promo": {
+          "label": "Code promo (facultatif)",
+          "apply": "Appliquer",
+          "applying": "Vérification…",
+          "applied": "Code <code></code> appliqué.",
+          "remove": "Retirer le code",
+          "pending": "Ce code n'est pas compté dans le prix : appuyez sur « Appliquer ».",
+          "unapplied": "Appliquez le code ou effacez-le avant de créer la commande.",
+          "invalid": "Ce code promo n'est pas valable pour cette commande.",
+          "limited": "Le code ne peut pas être vérifié pour le moment : trop d'essais. Réessayez dans quelques minutes.",
+          "failed": "Le code n'a pas pu être vérifié. Réessayez.",
+          "removed": "Le code promo n'est plus valable : il a été retiré. Relisez le nouveau prix au client avant de créer la commande."
+        }
       },
       "edit": {
         "title": "Modifier la commande",
@@ -2589,7 +2619,8 @@
           "unavailable": "Le service ne répond pas. Réessayez : la modification n'est pas appliquée deux fois."
         },
         "landmarkHint": "Vide : le repère actuel est gardé. Si l'adresse ou la délégation change, l'adresse est remplacée en entier : retapez le repère."
-      }
+      },
+      "discountCode": "Remise (<code></code>)"
     },
     "incidents": {
       "pickups": {
@@ -3661,7 +3692,8 @@
           "cancelFee": "Frais d'annulation",
           "travelFee": "Frais de déplacement",
           "other": "Autre prestation",
-          "retryFee": "Nouvelle tentative de livraison"
+          "retryFee": "Nouvelle tentative de livraison",
+          "discount": "Remise (code promo)"
         },
         "services": {
           "express": "Express",
@@ -4750,7 +4782,10 @@
         "account_email_verified": "E-mail du compte vérifié",
         "account_email_released": "E-mail non vérifié retiré du compte",
         "cashCeilingApproved": "Dépassement du plafond d'espèces approuvé",
-        "autoDispatchOffered": "Mission proposée automatiquement"
+        "autoDispatchOffered": "Mission proposée automatiquement",
+        "promoCodePrepared": "Code promo préparé",
+        "promoCodeApproved": "Code promo validé",
+        "promoCodeStopped": "Code promo arrêté"
       },
       "entities": {
         "account": "Compte",
@@ -4772,7 +4807,8 @@
         "surcharge": "Majoration",
         "company": "Société",
         "parcel": "Colis",
-        "mission": "Mission"
+        "mission": "Mission",
+        "promoCode": "Code promo"
       },
       "fields": {
         "name": "Nom",
@@ -4801,7 +4837,16 @@
         "phone": "Téléphone",
         "email": "E-mail",
         "tax_number": "Matricule fiscal",
-        "contact_name": "Nom du contact"
+        "contact_name": "Nom du contact",
+        "code": "Code",
+        "kind": "Type de remise",
+        "percent": "Pourcentage",
+        "amount_millimes": "Montant",
+        "max_discount_millimes": "Remise maximale",
+        "starts_on": "Premier jour",
+        "ends_on": "Dernier jour",
+        "max_uses": "Utilisations au total",
+        "max_uses_per_customer": "Utilisations par client"
       },
       "roles": {
         "driver": "Livreur",
@@ -4856,7 +4901,12 @@
         "category_delay": "Retard",
         "category_billing": "Facturation",
         "category_other": "Autre",
-        "category_contact": "Contact"
+        "category_contact": "Contact",
+        "kind_percent": "Pourcentage",
+        "kind_amount": "Montant fixe",
+        "status_draft": "Brouillon",
+        "status_approved": "Validé",
+        "status_stopped": "Arrêté"
       },
       "listSeparator": ", "
     },
@@ -5265,7 +5315,8 @@
       "tabs": {
         "grids": "Grilles tarifaires",
         "contracts": "Contrats clients",
-        "surcharges": "Frais et majorations"
+        "surcharges": "Frais et majorations",
+        "promos": "Codes promo"
       },
       "newGrid": "Nouvelle grille",
       "scopeLabel": "Portée des grilles",
@@ -5448,6 +5499,114 @@
           "invalid": "Les informations envoyées ne sont pas valides.",
           "unavailable": "Le service ne répond pas. Réessayez."
         }
+      },
+      "promos": {
+        "title": "Codes promo",
+        "new": "Nouveau code",
+        "applies": "La remise porte sur le transport seulement (base, distance, poids), jamais sur les options, l'emballage, les majorations, la TVA ou le timbre.",
+        "noContract": "Les sociétés avec un contrat ne peuvent pas utiliser de code.",
+        "columns": {
+          "code": "Code",
+          "discount": "Remise",
+          "uses": "Utilisations",
+          "people": "Préparé et validé",
+          "action": "Action"
+        },
+        "percentValue": "{n} %",
+        "percentDiscount": "<percent></percent>, <ceiling></ceiling> maximum",
+        "dates": "Du <from></from> au <to></to>",
+        "perCustomer": "<n></n> par client",
+        "preparedBy": "Préparé par <name></name>",
+        "approvedBy": "Validé par <name></name>",
+        "stoppedBy": "Arrêté par <name></name>",
+        "notApproved": "Pas encore validé",
+        "nameMissing": "Nom non disponible",
+        "state": {
+          "draft": "Brouillon",
+          "scheduled": "Programmé",
+          "active": "Actif",
+          "usedUp": "Épuisé",
+          "ended": "Terminé",
+          "stopped": "Arrêté"
+        },
+        "own": "Votre code : une autre personne le valide.",
+        "approve": "Valider",
+        "approveOf": "Valider le code {code}",
+        "stop": "Arrêter",
+        "stopOf": "Arrêter le code {code}",
+        "approveTitle": "Valider le code {code}",
+        "approveText": "Les clients pourront utiliser ce code avec ces conditions, qui ne changent plus.",
+        "approveConfirm": "Valider le code",
+        "stopTitle": "Arrêter le code {code}",
+        "stopText": "C'est définitif : plus aucune commande ne pourra utiliser ce code.",
+        "stopKeeps": "Les commandes qui l'ont déjà gardent leur remise.",
+        "stopConfirm": "Arrêter le code",
+        "cancel": "Annuler",
+        "sending": "Envoi…",
+        "approved": "Code validé.",
+        "stopped": "Code arrêté.",
+        "created": "Code préparé. Il reste à le valider.",
+        "empty": "Aucun code promo.",
+        "loading": "Chargement des codes promo…",
+        "error": "Impossible de charger les codes promo.",
+        "terms": {
+          "code": "Code",
+          "discount": "Remise",
+          "dates": "Dates",
+          "maxUses": "Utilisations au total",
+          "perCustomer": "Utilisations par client",
+          "maxCost": "Coût maximal"
+        },
+        "form": {
+          "title": "Nouveau code",
+          "code": "Code",
+          "codeHint": "4 à 20 caractères : lettres sans accent, chiffres et tirets.",
+          "kind": "Type de remise",
+          "kindPercent": "Pourcentage",
+          "kindAmount": "Montant fixe",
+          "percent": "Pourcentage (%)",
+          "ceiling": "Remise maximale par commande (TND)",
+          "amount": "Montant de la remise (TND)",
+          "startsOn": "Premier jour",
+          "endsOn": "Dernier jour (inclus)",
+          "maxUses": "Utilisations au total",
+          "perCustomer": "Utilisations par client",
+          "maxCost": "Coût maximal du code : <amount></amount>",
+          "submit": "Préparer le code",
+          "problems": {
+            "required": "Ce champ est obligatoire.",
+            "format": "4 à 20 caractères : lettres sans accent, chiffres et tirets (pas au début ni à la fin).",
+            "percent": "Saisissez un nombre entier de 1 à 100.",
+            "amount": "Saisissez un montant supérieur à zéro.",
+            "past": "Cette date est passée.",
+            "beforeStart": "Le dernier jour ne peut pas précéder le premier.",
+            "count": "Saisissez un nombre entier de 1 à {max}.",
+            "aboveTotal": "Pas plus que le total des utilisations."
+          }
+        },
+        "errors": {
+          "codeTaken": "Ce code est déjà utilisé par un autre code promo.",
+          "codeInvalid": "Ce code n'est pas accepté.",
+          "startsPast": "Cette date est passée.",
+          "startsInvalid": "Cette date n'est pas acceptée.",
+          "endsPast": "Cette date est passée.",
+          "endsInvalid": "Le dernier jour n'est pas accepté.",
+          "percentInvalid": "Ce pourcentage n'est pas accepté.",
+          "ceilingInvalid": "Ce montant n'est pas accepté.",
+          "amountInvalid": "Ce montant n'est pas accepté.",
+          "maxUsesInvalid": "Ce nombre n'est pas accepté.",
+          "perCustomerInvalid": "Ce nombre n'est pas accepté.",
+          "notDraft": "Ce code n'est plus un brouillon.",
+          "alreadyStopped": "Ce code promo est déjà arrêté.",
+          "sameActor": "Vous avez préparé ce code : une autre personne doit le valider.",
+          "forbidden": "Votre rôle n'a pas le droit d'effectuer cette action.",
+          "notFound": "Élément introuvable. Actualisez la page.",
+          "keyReused": "Cette demande a déjà été envoyée avec un autre contenu. Rechargez la page.",
+          "busy": "La demande est encore en cours. Réessayez dans un instant.",
+          "invalid": "Les informations envoyées ne sont pas valides.",
+          "unavailable": "Le service ne répond pas. Réessayez."
+        },
+        "given": "Remise accordée : <amount></amount>"
       }
     },
     "settings": {
@@ -6801,7 +6960,8 @@
       "returnFee": "Frais de retour, colis {index}",
       "cancelFee": "Frais d'annulation",
       "travelFee": "Frais de déplacement",
-      "retryFee": "Nouvelle tentative de livraison"
+      "retryFee": "Nouvelle tentative de livraison",
+      "discount": "Remise (code promo)"
     },
     "service": {
       "standard": "Standard",

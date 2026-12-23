@@ -33,6 +33,9 @@ import { LabelsService } from "./labels/labels.service.ts";
 import { PriceListsController } from "../price-lists/price-lists.controller.ts";
 import { PriceListsRepo } from "../price-lists/price-lists.repo.ts";
 import { PriceListsService } from "../price-lists/price-lists.service.ts";
+import { PromoCodesController } from "../promo-codes/promo-codes.controller.ts";
+import { PromoCodesRepo } from "../promo-codes/promo-codes.repo.ts";
+import { PromoCodesService } from "../promo-codes/promo-codes.service.ts";
 import { SettingsController } from "../settings/settings.controller.ts";
 import { SettingsRepo } from "../settings/settings.repo.ts";
 import { SettingsService } from "../settings/settings.service.ts";
@@ -44,7 +47,7 @@ import { TeamService } from "./team.service.ts";
  * The merchants of the HTTP app: the contracts (MER1, R104), the outstanding balance (MER3, PRO-05, R211), the weekly COD payouts
  * (MER4, FIN-08), the order import (MER5, PRO-02), the team and the pickup points (MER6, PRO-01, PRO-03), the
  * companies and the COD balance as staff read them (MER9, BO-10, FIN-08), the parcel labels (MER8, PRO-06),
- * the price grids (ADM2, GES-01),
+ * the price grids (ADM2, GES-01), the promo codes (CMD-10),
  * the merchant home (MER7, P01).
  */
 export function merchantsOptions(deps: {
@@ -84,6 +87,7 @@ export function merchantsOptions(deps: {
     controllers: [
       ContractsController,
       PriceListsController,
+      PromoCodesController,
       SettingsController,
       TeamController,
       CreditController,
@@ -114,6 +118,10 @@ export function merchantsOptions(deps: {
       {
         provide: PriceListsService,
         useValue: new PriceListsService({ port: new PriceListsRepo(deps.db), now: deps.now }),
+      },
+      {
+        provide: PromoCodesService,
+        useValue: new PromoCodesService({ port: new PromoCodesRepo(deps.db), now: deps.now }),
       },
       {
         provide: SettingsService,

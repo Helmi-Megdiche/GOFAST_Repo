@@ -80,6 +80,7 @@ function toDraftQuote(data: ApiQuote, ask: QuoteAsk, at: number): DraftQuote {
       arrivalZoneName: data.arrival.zone_name,
       declaredValueMillimes: ask.declaredValueMillimes,
       pickupStartAt: ask.pickupStartAt,
+      ...(ask.promoCode ? { promoCode: data.promo_code ?? ask.promoCode } : {}),
       unpricedLines,
       taxBasis: data.tax_basis,
       announcedFees: {
@@ -94,6 +95,8 @@ function toDraftQuote(data: ApiQuote, ask: QuoteAsk, at: number): DraftQuote {
 /** The 422 of POST /v1/quotes (contract: one entry per address, or per missing price). */
 function quoteRefusal(value: unknown): QuoteAnswer {
   const fields = asErrorBody(value)?.error.fields ?? [];
+  if (fields.some((field) => field.name === "promo_code" && field.reason === "promoInvalid"))
+    return { status: "promoRefused" };
   const sides: Extract<QuoteAnswer, { status: "zoneRefused" }>["sides"] = {};
   for (const { name, reason } of fields) {
     if (
@@ -192,9 +195,11 @@ export function createApiPricing(client: ReturnType<typeof createApiClient>): Pr
             departure: addressInput(ask.departure),
             arrival: addressInput(ask.arrival),
             ...(ask.pickupStartAt ? { pickup_start_at: ask.pickupStartAt } : {}),
+            ...(ask.promoCode ? { promo_code: ask.promoCode } : {}),
           },
         });
         if (response.ok && data) return { status: "ok", quote: toDraftQuote(data, ask, at) };
+        if (response.status === 429 && ask.promoCode) return { status: "promoLimited" };
         return response.status === 422 ? quoteRefusal(error) : { status: "unavailable" };
       } catch {
         return { status: "unavailable" };

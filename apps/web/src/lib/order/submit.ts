@@ -183,18 +183,24 @@ export async function submitOrder(draft: OrderDraft): Promise<SubmitResult> {
   const latest = loadDraft() ?? draft;
   // GH-158: the server no longer takes this quote. It is marked expired, so it is never sent again
   // (a new price comes first, also after a retry or the code step) and no cache gives it back.
-  const dead = result.error === "quoteExpired" && usesApi("pricing");
+  // CMD-10: a code the order was refused for comes off, and its quote is dead too.
+  const promoRefused = result.error === "promoInvalid";
+  const dead = (result.error === "quoteExpired" || promoRefused) && usesApi("pricing");
   if (dead) {
     quoteDesk.forget();
     pricingPort().forgetCatalog();
   }
+  let quote = latest.quote;
+  if (dead && quote) {
+    quote = { ...quote, expiresAt: new Date(now()).toISOString() };
+    // The dead quote stays the one of this draft, so W15 opens and asks the new price.
+    if (promoRefused && quote.api) quote = { ...quote, api: { ...quote.api, promoCode: null } };
+  }
   saveDraft({
     ...latest,
+    ...(promoRefused ? { promoCode: null, promoNotice: "invalid" as const } : {}),
     pendingSubmit: null,
-    quote:
-      dead && latest.quote
-        ? { ...latest.quote, expiresAt: new Date(now()).toISOString() }
-        : latest.quote,
+    quote,
     verifiedPhone: result.error === "phoneNotVerified" ? null : latest.verifiedPhone,
   });
   return { status: "refused", error: result.error };

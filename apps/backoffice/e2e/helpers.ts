@@ -302,6 +302,9 @@ export async function fakeApi(
     // RA7: the bell of the shell reads the alerts on every page: none unless a handler of the spec says otherwise.
     if (request.method() === "GET" && path === "/v1/alerts")
       return json({ status: 200, body: { items: [], next_cursor: null, open_count: 0 } });
+    // XA2: the promo codes tab of A25 is mounted with the others: no code unless a handler of the spec says otherwise.
+    if (request.method() === "GET" && path === "/v1/promo-codes")
+      return json({ status: 200, body: { items: [], next_cursor: null } });
     // BOR6 (#443, A06): no unanswered offer unless a handler of the spec says otherwise.
     if (request.method() === "GET" && path === "/v1/dispatch/offers")
       return json({ status: 200, body: { items: [], next_cursor: null } });

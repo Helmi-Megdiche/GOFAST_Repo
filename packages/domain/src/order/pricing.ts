@@ -1,6 +1,7 @@
 import type { ParcelTypeCode, ServiceCode } from "../services";
 import type { ZoneResult } from "../zones";
 import { QUOTE_VALIDITY_MS } from "./constants";
+import { promoDiscount, type PromoTerms } from "./promo";
 import { surchargeTotal, type AppliedSurcharge } from "./surcharges";
 
 /**
@@ -22,7 +23,8 @@ export type PriceTable = {
   optionsFragile: number;
   /** R207: what the surcharges in force add once to the order (`surchargeTotal`). */
   surcharge: number;
-  discount: number;
+  /** CMD-10: the promo code priced, else null. */
+  promo: PromoTerms | null;
   stamp: number;
 };
 
@@ -135,18 +137,24 @@ export function priceLines(input: PriceInput, table: PriceTable): PriceLines {
   const sameWeight = weights.every((amount) => amount === weights[0]);
   const optionsUnit = input.fragile ? table.optionsFragile : 0;
   const packagingUnit = input.packaging ? (row.packaging ?? 0) : 0;
+  const base = perParcel(row.base, count);
+  const distance = oncePerOrder(table.distance);
+  const weight: LineAmount = {
+    unitMillimes: sameWeight ? weights[0]! : null,
+    count,
+    totalMillimes: weights.reduce((sum, amount) => sum + amount, 0),
+  };
+  // CMD-10: the discount is on the transport only (base, distance, weight).
+  const transport = base.totalMillimes + distance.totalMillimes + weight.totalMillimes;
+  const discount = table.promo ? promoDiscount(table.promo, transport) : 0;
   return {
-    base: perParcel(row.base, count),
-    distance: oncePerOrder(table.distance),
-    weight: {
-      unitMillimes: sameWeight ? weights[0]! : null,
-      count,
-      totalMillimes: weights.reduce((sum, amount) => sum + amount, 0),
-    },
+    base,
+    distance,
+    weight,
     options: perParcel(optionsUnit, count),
     packaging: perParcel(packagingUnit, count),
     surcharge: oncePerOrder(table.surcharge),
-    discount: oncePerOrder(table.discount === 0 ? 0 : -table.discount),
+    discount: oncePerOrder(discount === 0 ? 0 : -discount),
     vat: oncePerOrder(row.vat),
     stamp: oncePerOrder(table.stamp),
   };

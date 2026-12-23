@@ -29,6 +29,7 @@ import { fetchOrder, type OrderDetail } from "@/lib/orders";
 import { canPrintLabels, isLabelPrintable, labelsHref } from "@/lib/parcels";
 import { DateTime, Money } from "../format";
 import { CancelDialog, ConfirmDialog, OutcomeNotice, useRole, type Outcome } from "./order-actions";
+import { DiscountTerm } from "./discount-term";
 import { OrderStatusBadge } from "./order-status";
 import { ForbiddenPage, Loading, ReadError } from "./read-states";
 import { useRead } from "./use-read";
@@ -257,7 +258,12 @@ function Found({
           <KeyValue
             items={[
               ...order.lines.map((line) => ({
-                term: lines(line.kind),
+                term:
+                  line.kind === "discount" && order.promo_code ? (
+                    <DiscountTerm code={order.promo_code} />
+                  ) : (
+                    lines(line.kind)
+                  ),
                 value:
                   line.millimes === null ? (
                     t("lineNotConfirmed")
