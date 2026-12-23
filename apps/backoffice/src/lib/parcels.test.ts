@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { BACKOFFICE_ROLES } from "@fastgo/domain";
 import { createApiClient } from "./api";
 import {
   declareLoss,
+  agentValidationState,
+  canValidateDelivery,
   deadlineOf,
   explainKey,
   fetchOffers,
@@ -16,6 +19,7 @@ import {
   removeOffer,
   scanQuery,
   searchParcels,
+  validateDelivery,
   validateLoss,
   weighParcel,
   type ParcelDetail,
@@ -61,6 +65,7 @@ describe("queueTab", () => {
     ["file=returning", "returning"],
     ["file=at_depot", "at_depot"],
     ["file=lost_damaged", "lost_damaged"],
+    ["file=agent_validation", "agent_validation"],
     ["file=x", "undelivered"],
   ])("?%s opens %s", (search, expected) => {
     expect(queueTab(new URLSearchParams(search))).toBe(expected);
@@ -116,6 +121,7 @@ const parcel = (over: Partial<ParcelDetail>): ParcelDetail => ({
   weight_over_tolerance: false,
   return_fee_millimes: 5000,
   loss_declaration: null,
+  agent_validation: null,
   delivery_mission: null,
   moves: [],
   ...over,
@@ -358,5 +364,79 @@ describe("returnParcel from the depot (BOR6)", () => {
     const seen: Seen[] = [];
     await returnParcel(client(200, {}, seen), ID, "Refus", "at_depot");
     expect(seen[0]!.body).toEqual({ from: "at_depot", reason: "Refus" });
+  });
+});
+
+describe("LIV-07 R401 agent validation by phone", () => {
+  const request = (over: Partial<NonNullable<ParcelDetail["agent_validation"]>> = {}) => ({
+    request_id: ID,
+    requested_at: "2026-12-23T08:00:00Z",
+    driver_name: "Sami T.",
+    validated_at: null,
+    validated_by_name: null,
+    used_at: null,
+    open: true,
+    ...over,
+  });
+  const validated = { validated_at: "2026-12-23T08:05:00Z", open: false };
+  const mission = { mission_id: ID, status: "arrived" as const, driver_name: "Sami T." };
+  const live = { status: "in_transit" as const, delivery_mission: mission };
+
+  it.each([
+    ["no request", { ...live, agent_validation: null }, null],
+    ["open", { ...live, agent_validation: request() }, "waiting"],
+    ["validated, mission live", { ...live, agent_validation: request(validated) }, "validated"],
+    [
+      "used",
+      {
+        status: "handed_over" as const,
+        agent_validation: request({ ...validated, used_at: "2026-12-23T08:09:00Z" }),
+      },
+      "used",
+    ],
+    ["closed, never validated", { ...live, agent_validation: request({ open: false }) }, "over"],
+    [
+      "validated, then the delivery failed",
+      { status: "delivery_failed" as const, agent_validation: request(validated) },
+      "lapsed",
+    ],
+    [
+      "validated, mission no longer arrived",
+      { status: "in_transit" as const, agent_validation: request(validated) },
+      "lapsed",
+    ],
+  ])("%s", (_, over, expected) => {
+    expect(agentValidationState(parcel(over))).toBe(expected);
+  });
+
+  it("the next action card does not say there is nothing to do while the driver waits", () => {
+    expect(explainKey(parcel({ ...live, next_action: null, agent_validation: request() }))).toBe(
+      "awaitValidation",
+    );
+    expect(
+      explainKey(parcel({ ...live, next_action: null, agent_validation: request(validated) })),
+    ).toBe("none");
+  });
+
+  it("R209 only the agent, operations and the admin may validate", () => {
+    const may = BACKOFFICE_ROLES.filter(canValidateDelivery);
+    expect([...may].sort()).toEqual(["admin", "agent", "operations"]);
+  });
+
+  it("POSTs the request the person saw, with no key", async () => {
+    const seen: Seen[] = [];
+    expect(await validateDelivery(client(200, {}, seen), ID, "r-1")).toEqual({ status: "ok" });
+    expect(seen.map((s) => [s.method, s.url, s.body])).toEqual([
+      ["POST", `/v1/parcels/${ID}/delivery-validation`, { request_id: "r-1" }],
+    ]);
+    expect(seen[0]!.headers.get("Idempotency-Key")).toBeNull();
+  });
+
+  it("409 requestOver is a refusal, a cut is unavailable", async () => {
+    expect(await validateDelivery(client(409, conflict("requestOver")), ID, "r")).toEqual({
+      status: "refused",
+      reason: "requestOver",
+    });
+    expect((await validateDelivery(cut(), ID, "r")).status).toBe("unavailable");
   });
 });

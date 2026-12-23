@@ -26,6 +26,8 @@ import {
   type AssignmentEndOut,
   type AssignmentIn,
   type AssignmentOut,
+  type DeliveryValidationIn,
+  type StaffAgentValidationOut,
   type UnassignQuery,
   type LossDeclarationIn,
   type LossDeclarationOut,
@@ -120,6 +122,17 @@ export class DispatchController {
     @Req() req: FastifyRequest,
   ): Promise<ParcelWeightOut> {
     return this.dispatch.weigh(req.actor!, id, body);
+  }
+
+  @Post("parcels/:id/delivery-validation")
+  @HttpCode(200)
+  @Operation("validateDelivery")
+  validateDelivery(
+    @Param("id") id: string,
+    @Body() body: DeliveryValidationIn,
+    @Req() req: FastifyRequest,
+  ): Promise<StaffAgentValidationOut> {
+    return this.dispatch.validateDelivery(req.actor!, id, body);
   }
 
   @Get("dispatch/offers")

@@ -99,7 +99,9 @@ LiveOrderStatus:
         - type: "null"
 LiveParcelStatus:
   type: object
-  description: "`parcel.status`: one parcel changed state."
+  description: >-
+    `parcel.status`: one parcel changed state. Also sent with `from_status` equal to `status` when a driver asks for a phone validation of its
+    delivery, or an agent gives it (LIV-07): the parcel did not move, the screen reads it again.
   required: [parcel_id, order_id, status, from_status]
   additionalProperties: false
   properties:
@@ -133,7 +135,8 @@ StaffAlertKind:
     `ceilingWarn` (R701, a driver's cash near the ceiling), `cashCeiling` and `cashNotRemitted` (R304). Agent: `proofFar` (R403, a hand-over
     far from the address), `proofCodeRepeated` (R401), `proofRejected` (R402), `proofStateChanged` (R407), `confirmationWaiting` (R210: an
     order waits too long for its confirmation, sooner for Express), `attemptsExhausted` (R501: a delivery failed for the last time allowed, the
-    parcel must go back to the sender). Operations: `driverAlertsRepeated`
+    parcel must go back to the sender), `agentValidationRequested` (R401: a driver asks an agent to validate a delivery by phone; it is
+    not a fault of the driver and does not count for R404). Operations: `driverAlertsRepeated`
     and `proofTampered` (R404). Accountant: `cashGap`, `cashCollectionGap` (R703), `ttnDown` (R604, TTN cannot be reached: the
     invoices wait and are sent later) and `ttnRejected` (PROVISIONAL (INV8), from FIN-03 and R602: TTN refused one invoice; the alert names its order, its invoice is in the
     details). Management: `cashEscalated` (R704).
@@ -155,6 +158,7 @@ StaffAlertKind:
     - ttnRejected
     - confirmationWaiting
     - attemptsExhausted
+    - agentValidationRequested
 LiveAlertCreated:
   type: object
   description: >-
@@ -207,7 +211,7 @@ LiveDriverMission:
   type: object
   description: >-
     `driver.mission`: one of the signed-in driver's missions was created or changed state (an offer came in, was accepted, refused or expired,
-    the driver arrived, the mission finished or staff removed him). Sent to that driver only. The app reads `GET /v1/missions` again at once:
+    the driver arrived, the mission finished or staff removed him), or an agent validated a delivery of the mission by phone. Sent to that driver only. The app reads `GET /v1/missions` again at once:
     the offer, its stops and its countdown come from that read (`expires_at`, on the server's time), never from this frame. `expires_at` is
     here so a client can tell an offer with a delay from one without (null, R303 setting off).
   required: [mission_id, kind, status, expires_at]

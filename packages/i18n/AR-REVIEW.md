@@ -353,6 +353,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.actions.customer_reopened` | إعادة تفعيل عميل | Client rouvert | [ ] |
 | `backoffice.audit.actions.customer_suspended` | إيقاف عميل | Client suspendu | [ ] |
 | `backoffice.audit.actions.customer_updated` | تعديل عميل | Client modifié | [ ] |
+| `backoffice.audit.actions.deliveryValidated` | تأكيد التسليم عبر الهاتف | Remise validée par téléphone | [ ] |
 | `backoffice.audit.actions.driver_account_created` | إنشاء حساب سائق | Compte livreur créé | [ ] |
 | `backoffice.audit.actions.driver_device_enrolled` | تسجيل هاتف سائق | Téléphone de livreur enregistré | [ ] |
 | `backoffice.audit.actions.driver_device_removed` | سحب هاتف سائق | Téléphone de livreur retiré | [ ] |
@@ -2145,6 +2146,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.parcels.action.claim` | عرض الشكوى <code></code> | Voir la réclamation <code></code> | [ ] |
 | `backoffice.parcels.action.close` | إغلاق | Fermer | [ ] |
 | `backoffice.parcels.action.explain.awaitRecipient` | تعذر التسليم. ما زال بإمكان المرسل إليه اختيار موعد. | La remise a raté. Le destinataire peut encore choisir un créneau. | [ ] |
+| `backoffice.parcels.action.explain.awaitValidation` | التسليم في انتظار التأكيد بالهاتف. | La remise attend la validation par téléphone. | [ ] |
 | `backoffice.parcels.action.explain.decideReturn` | أخفقت المحاولة الأخيرة: قرروا إرجاع الطرد إلى المرسل. | Le dernier essai a raté : décidez du retour à l'expéditeur. | [ ] |
 | `backoffice.parcels.action.explain.firstDelivery` | ينتظر الطرد سائقا لتسليمه الأول. | Le colis attend un livreur pour sa première livraison. | [ ] |
 | `backoffice.parcels.action.explain.found` | الطرد مصرح بضياعه. إذا ظهر من جديد، سجلوه. | Le colis est déclaré perdu. S'il réapparaît, enregistrez-le. | [ ] |
@@ -2166,6 +2168,21 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.parcels.action.retry` | محاولة جديدة | Nouvel essai | [ ] |
 | `backoffice.parcels.action.return` | إرجاع إلى المرسل | Retour à l'expéditeur | [ ] |
 | `backoffice.parcels.action.title` | الإجراء التالي | Prochaine action | [ ] |
+| `backoffice.parcels.agentValidation.asked` | طلب <name></name> التأكيد على الساعة <time></time>. | <name></name> demande la validation depuis <time></time>. | [ ] |
+| `backoffice.parcels.agentValidation.askedNoName` | طلب السائق التأكيد على الساعة <time></time>. | Le livreur demande la validation depuis <time></time>. | [ ] |
+| `backoffice.parcels.agentValidation.awaitingProof` | في انتظار التوقيع والصورة من السائق. | En attente de la signature et de la photo du livreur. | [ ] |
+| `backoffice.parcels.agentValidation.called` | تحدثتُ مع المرسل إليه هاتفيًا وهو يقبل هذا الطرد | J'ai eu le destinataire au téléphone et il accepte ce colis | [ ] |
+| `backoffice.parcels.agentValidation.calledRequired` | ضع علامة في الخانة بعد الاتصال بالمرسل إليه. | Cochez la case après avoir appelé le destinataire. | [ ] |
+| `backoffice.parcels.agentValidation.dialogTitle` | تأكيد تسليم الطرد <code></code> | Valider la remise du colis <code></code> | [ ] |
+| `backoffice.parcels.agentValidation.instruction` | اتصل بالمرسل إليه وتأكد من قبوله الطرد، ثم أكّد التسليم. بعد ذلك يأخذ السائق التوقيع والصورة. | Appelez le destinataire, vérifiez qu'il accepte le colis, puis validez. Le livreur prend ensuite la signature et la photo. | [ ] |
+| `backoffice.parcels.agentValidation.orderLink` | عرض أرقام الهاتف في الطلب | Voir les numéros sur la commande | [ ] |
+| `backoffice.parcels.agentValidation.over` | لم يعد هذا الطلب جاريًا. | Cette demande n'est plus en cours. | [ ] |
+| `backoffice.parcels.agentValidation.submit` | تثبيت التأكيد | Confirmer la validation | [ ] |
+| `backoffice.parcels.agentValidation.title` | التأكيد بالهاتف | Validation par téléphone | [ ] |
+| `backoffice.parcels.agentValidation.used` | سُلّم الطرد مع التوقيع والصورة. | Colis remis avec signature et photo. | [ ] |
+| `backoffice.parcels.agentValidation.validate` | تأكيد التسليم | Valider la remise | [ ] |
+| `backoffice.parcels.agentValidation.validated` | تم التأكيد على الساعة <time></time>. | Validée à <time></time>. | [ ] |
+| `backoffice.parcels.agentValidation.validatedBy` | أكّد <name></name> التسليم على الساعة <time></time>. | Validée par <name></name> à <time></time>. | [ ] |
 | `backoffice.parcels.attempts` | <n>{count}</n> من <n>{max}</n> | <n>{count}</n> sur <n>{max}</n> | [ ] |
 | `backoffice.parcels.claimOpen` | شكوى مفتوحة | Réclamation ouverte | [ ] |
 | `backoffice.parcels.deadline.past` | انقضى الأجل | Dépassée | [ ] |
@@ -2251,10 +2268,12 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.parcels.next.handBack` | إرجاع جار | Retour en cours | [ ] |
 | `backoffice.parcels.next.newAttempt` | محاولة جديدة | Nouvel essai | [ ] |
 | `backoffice.parcels.next.none` | لا شيء | Aucune | [ ] |
+| `backoffice.parcels.next.validateByPhone` | التأكيد بالهاتف | Valider par téléphone | [ ] |
 | `backoffice.parcels.next.validateLoss` | ضياع في انتظار المصادقة | Perte à valider | [ ] |
 | `backoffice.parcels.offerDialog.submit` | سحب العرض | Retirer l'offre | [ ] |
 | `backoffice.parcels.offerDialog.text` | لن يتمكن السائق من قبوله. تعود الطلبية إلى قائمة الانتظار. | Le livreur ne pourra plus l'accepter. La commande retourne dans la file. | [ ] |
 | `backoffice.parcels.offerDialog.title` | سحب عرض الطلبية <code></code>؟ | Retirer l'offre de la commande <code></code> ? | [ ] |
+| `backoffice.parcels.outcome.agentValidated` | تم تأكيد التسليم. يمكن للسائق أخذ التوقيع والصورة. | Remise validée. Le livreur peut prendre la signature et la photo. | [ ] |
 | `backoffice.parcels.outcome.alreadyDeclared` | صرح شخص آخر بهذا الضياع. | Une autre personne a déjà déclaré cette perte. | [ ] |
 | `backoffice.parcels.outcome.alreadyValidated` | تمت المصادقة على هذا الضياع من قبل. | Cette perte est déjà validée. | [ ] |
 | `backoffice.parcels.outcome.attemptsExhausted` | استُنفد عدد المحاولات: لم يبق إلا الإرجاع إلى المرسل. | Le nombre d'essais est atteint : seul le retour à l'expéditeur reste possible. | [ ] |
@@ -2278,6 +2297,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.parcels.outcome.pickupOpen` | لم ينه السائق عملية الاستلام بعد. | Le livreur n'a pas encore terminé la collecte. | [ ] |
 | `backoffice.parcels.outcome.received` | تم استلام الطرد في المستودع. تأكدوا في شاشة التوزيع من تعيين سائق للتسليم. | Colis reçu au dépôt. Vérifiez dans Dispatch qu'un livreur est prévu pour la livraison. | [ ] |
 | `backoffice.parcels.outcome.rejected` | رفض الخادم الطلب. أعيدوا تحميل الصفحة. | La demande a été refusée par le serveur. Rechargez la page. | [ ] |
+| `backoffice.parcels.outcome.requestOver` | لم يعد هذا الطلب جاريًا: لم يتم تأكيد التسليم. | Cette demande n'est plus en cours : la remise n'a pas été validée. | [ ] |
 | `backoffice.parcels.outcome.retried` | سُجلت المحاولة الجديدة. الطرد في المستودع. | Nouvel essai enregistré. Le colis est au dépôt. | [ ] |
 | `backoffice.parcels.outcome.returned` | سُجل الإرجاع. الطرد في طريقه إلى المرسل. | Retour enregistré. Le colis repart chez l'expéditeur. | [ ] |
 | `backoffice.parcels.outcome.sameActor` | لا يمكنكم المصادقة على ضياع صرحتم به. | Vous ne pouvez pas valider la perte que vous avez déclarée. | [ ] |
@@ -2295,6 +2315,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.parcels.scan.several` | توجد عدة طرود بهذا الرقم. اختاروا واحدا. | Plusieurs colis pour ce numéro. Choisissez-en un. | [ ] |
 | `backoffice.parcels.scan.title` | مسح طرد | Scanner un colis | [ ] |
 | `backoffice.parcels.scan.tooLong` | هذا النص ليس رقم طرد. امسحوا من جديد. | Ce texte n'est pas un numéro de colis. Scannez à nouveau. | [ ] |
+| `backoffice.parcels.tabs.agent_validation` | للتأكيد | À valider | [ ] |
 | `backoffice.parcels.tabs.at_depot` | في المستودع | Au dépôt | [ ] |
 | `backoffice.parcels.tabs.count` | <n>({count})</n> | <n>({count})</n> | [ ] |
 | `backoffice.parcels.tabs.label` | قوائم الطرود | Files de colis | [ ] |
@@ -2790,6 +2811,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.settings.units.seconds` | <n></n> ث | <n></n> s | [ ] |
 | `backoffice.settings.waiting` | طلب قيد الانتظار: <value></value> | Demande en attente : <value></value> | [ ] |
 | `backoffice.shell.alerts.dismissFor` | إغلاق التنبيه: {text} | Fermer l'alerte : {text} | [ ] |
+| `backoffice.shell.alerts.kind.agentValidationRequested` | الطلب <n></n>: السائق ينتظر تأكيدك | Commande <n></n> : le livreur attend votre validation | [ ] |
 | `backoffice.shell.alerts.kind.attemptsExhausted` | الطلب <n></n>: فشلت آخر محاولة تسليم، يجب اتخاذ قرار الإرجاع | Commande <n></n> : dernier essai de livraison échoué, retour à décider | [ ] |
 | `backoffice.shell.alerts.kind.cashCeiling` | وصل أحد السائقين إلى سقف النقد | Un livreur a atteint son plafond d'espèces | [ ] |
 | `backoffice.shell.alerts.kind.cashCollectionGap` | فارق في التحصيل يجب التحقق منه | Écart d'encaissement à vérifier | [ ] |
@@ -2813,6 +2835,8 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.shell.alerts.openDriverFor` | عرض السائق: {text} | Voir le livreur : {text} | [ ] |
 | `backoffice.shell.alerts.openOrder` | عرض الطلب | Voir la commande | [ ] |
 | `backoffice.shell.alerts.openOrderFor` | عرض الطلب: {text} | Voir la commande : {text} | [ ] |
+| `backoffice.shell.alerts.openParcels` | عرض الطرود للتأكيد | Voir les colis à valider | [ ] |
+| `backoffice.shell.alerts.openParcelsFor` | عرض الطرود للتأكيد: {text} | Voir les colis à valider : {text} | [ ] |
 | `backoffice.shell.alerts.ranked` | {text} ({rank}) | {text} ({rank}) | [ ] |
 | `backoffice.shell.closeMenu` | إغلاق القائمة | Fermer le menu | [ ] |
 | `backoffice.shell.language` | اللغة | Langue | [ ] |
@@ -3608,7 +3632,7 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.code.erase` | حذف رقم | Effacer un chiffre | [ ] |
 | `driverApp.code.inputLabel` | رمز التسليم المكوّن من 4 أرقام | Code de remise à 4 chiffres | [ ] |
 | `driverApp.code.keypad` | لوحة الأرقام | Clavier numérique | [ ] |
-| `driverApp.code.locked` | رموز خاطئة كثيرة. يجب أن يؤكد وكيل هذا الطرد: تواصل معه. | Trop de codes incorrects. Un agent doit valider ce colis : contactez-le. | [ ] |
+| `driverApp.code.locked` | رموز خاطئة كثيرة. يجب أن يؤكد وكيل هذا الطرد: اضغط «لا يوجد رمز» لطلب ذلك. | Trop de codes incorrects. Un agent doit valider ce colis : touchez « Pas de code » pour le demander. | [ ] |
 | `driverApp.code.noCode` | لا يوجد رمز | Pas de code | [ ] |
 | `driverApp.code.offline` | دون اتصال | Hors ligne | [ ] |
 | `driverApp.code.parcel` | الطرد: <ltr>{barcode}</ltr> | Colis : <ltr>{barcode}</ltr> | [ ] |
@@ -3637,7 +3661,7 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.delivery.problem.agentRequired` | محاولات كثيرة: يجب أن يؤكد وكيل هذا الطرد. | Trop d'essais : un agent doit valider ce colis. | [ ] |
 | `driverApp.delivery.problem.clockUntrusted` | لا يمكن الوثوق بساعة الهاتف. تحقق من التاريخ والوقت، ثم أدخل الرمز عند توفر الشبكة. | L'heure du téléphone n'est pas fiable. Vérifiez la date et l'heure, puis saisissez le code avec le réseau. | [ ] |
 | `driverApp.delivery.problem.codeInvalid` | تم رفض الرمز في التحقق النهائي. | Le code a été refusé au contrôle final. | [ ] |
-| `driverApp.delivery.problem.missionEnded` | انتهت المهمة: لم يعد بالإمكان تأكيد هذا الطرد. | La mission est terminée : ce colis ne peut plus être validé. | [ ] |
+| `driverApp.delivery.problem.missionEnded` | لم يعد من الممكن تأكيد هذا الطرد: لم يعد في انتظار التسليم. | Ce colis ne peut plus être validé : sa remise n'est plus attendue. | [ ] |
 | `driverApp.delivery.problem.other` | تعذر تأكيد هذا الطرد. أعد المحاولة. | Ce colis n'a pas pu être validé. Faites-le de nouveau. | [ ] |
 | `driverApp.delivery.problem.rejected` | رفض التحقق النهائي هذا الطرد: لم يتم تسليمه. تم إبلاغ وكيل. | Le contrôle final a refusé ce colis : il n'est pas remis. Un agent est prévenu. | [ ] |
 | `driverApp.delivery.problem.stateChanged` | تغيرت حالة الطرد: حدّث المهمة. | L'état du colis a changé : actualisez la mission. | [ ] |
@@ -3674,6 +3698,20 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.deliveryFail.sending` | جارٍ الإرسال… | Envoi en cours… | [ ] |
 | `driverApp.deliveryFail.title` | التسليم غير ممكن | Livraison impossible | [ ] |
 | `driverApp.deliveryFail.why` | لماذا؟ | Pourquoi ? | [ ] |
+| `driverApp.deliveryProof.agent.ask` | طلب التأكيد | Demander la validation | [ ] |
+| `driverApp.deliveryProof.agent.askedAt` | أُرسل الطلب على الساعة <time></time>. يمكنك أخذ التوقيع والصورة من الآن. | Demandée à <time></time>. Vous pouvez déjà prendre la signature et la photo. | [ ] |
+| `driverApp.deliveryProof.agent.asking` | جارٍ إرسال الطلب… | Envoi de la demande… | [ ] |
+| `driverApp.deliveryProof.agent.clockUntrusted` | لا يمكن الوثوق بساعة الهاتف. تحقق من التاريخ والوقت، وخذ التوقيع والصورة من جديد ثم أرسل مرة أخرى. | L'heure du téléphone n'est pas fiable. Vérifiez la date et l'heure, refaites la signature et la photo, puis envoyez à nouveau. | [ ] |
+| `driverApp.deliveryProof.agent.locked` | رموز خاطئة كثيرة: يجب أن يؤكد وكيل هذا الطرد عبر الهاتف. | Trop de codes incorrects : un agent doit valider ce colis par téléphone. | [ ] |
+| `driverApp.deliveryProof.agent.notArrived` | لم يعد ممكنًا تسليم هذا الطرد في هذه المهمة. ارجع إلى المهمة ثم حاول مرة أخرى. | Ce colis ne peut plus être remis sur cette mission. Revenez à la mission, puis réessayez. | [ ] |
+| `driverApp.deliveryProof.agent.offline` | لا توجد شبكة: لم يُرسل الطلب. حاول مرة أخرى عند عودتها. | Pas de réseau : la demande n'est pas partie. Réessayez quand il revient. | [ ] |
+| `driverApp.deliveryProof.agent.refused` | ينقص هذا الطرد تأكيد وكيل. اطلبه من جديد. | La validation d'un agent manque pour ce colis. Demandez-la à nouveau. | [ ] |
+| `driverApp.deliveryProof.agent.retry` | إعادة المحاولة | Réessayer | [ ] |
+| `driverApp.deliveryProof.agent.sessionEnded` | انتهت جلستك. سجّل الدخول من جديد ثم حاول مرة أخرى. | Votre session est terminée. Reconnectez-vous, puis réessayez. | [ ] |
+| `driverApp.deliveryProof.agent.timeOutOfWindow` | لم يُسجَّل التسليم في الوقت المطلوب: لم يتم تسليم الطرد. خذ التوقيع والصورة من جديد ثم أرسل مرة أخرى. | La remise n'a pas été enregistrée à temps : le colis n'est pas remis. Refaites la signature et la photo, puis envoyez à nouveau. | [ ] |
+| `driverApp.deliveryProof.agent.unavailable` | لم يصل الطلب إلى نتيجة. حاول مرة أخرى. | La demande n'a pas abouti. Réessayez. | [ ] |
+| `driverApp.deliveryProof.agent.validated` | أكّد وكيل التسليم | Un agent a validé la remise | [ ] |
+| `driverApp.deliveryProof.agent.waiting` | في انتظار تأكيد الوكيل | Validation de l'agent en attente | [ ] |
 | `driverApp.deliveryProof.backToCode` | العودة إلى الرمز | Retour au code | [ ] |
 | `driverApp.deliveryProof.needsNetwork` | لا يمكن إرسال الصور دون شبكة. حاول مرة أخرى عند عودتها. | Les photos ne peuvent pas être envoyées sans réseau. Réessayez quand il revient. | [ ] |
 | `driverApp.deliveryProof.noCode` | بدون رمز | Sans code | [ ] |

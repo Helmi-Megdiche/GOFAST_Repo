@@ -62,6 +62,9 @@ function port(facts: LockedParcel | LockedLoss) {
       writes.push(d);
       return decl({ validated_by: "x", validated_at: "2026-12-30T11:00:00.000Z" });
     },
+    async validateDelivery() {
+      throw new Error("not under test");
+    },
     async weighParcel(_actor, id, decide) {
       const d = decide(facts);
       if (d.kind === "replay") return d.parcel;
@@ -513,6 +516,9 @@ describe("GH-26 R4 B1 DR08: assign and unassign decisions", () => {
       async weighParcel() {
         throw new Error("not under test");
       },
+      async validateDelivery() {
+        throw new Error("not under test");
+      },
       async moveParcel() {
         throw new Error("not under test");
       },
@@ -789,6 +795,9 @@ describe("GH-26 B2 R7 DR10: reschedule decisions", () => {
         throw new Error("not under test");
       },
       async weighParcel() {
+        throw new Error("not under test");
+      },
+      async validateDelivery() {
         throw new Error("not under test");
       },
       async moveParcel() {

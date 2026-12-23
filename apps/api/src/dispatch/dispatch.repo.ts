@@ -6,6 +6,8 @@ import { makeDeliveryCodeEntries } from "../driver/delivery-code-maker.ts";
 import { ApiError } from "../http/errors.ts";
 import type { Actor } from "../http/session.ts";
 import { definerErrorOf } from "../orders/orders.repo.ts";
+import { pgCode, pgHint } from "../db/retry.ts";
+import { agentValidationOf } from "./agent-validation.ts";
 import type {
   AssignDecision,
   AssignmentEndOut,
@@ -21,6 +23,7 @@ import type {
   ParcelMoveDecision,
   ParcelMoveOut,
   PickupFeeDecidedOut,
+  StaffAgentValidationOut,
   PickupFeeDecisionIn,
   RescheduleDecision,
   RescheduleOut,
@@ -210,6 +213,29 @@ export class DispatchRepo implements DispatchPort {
         weight_measured_g: Number(done.weight_measured_g),
         over_tolerance: decision.over,
       };
+    });
+  }
+
+  /** `core.validate_delivery` answers the contract's StaffAgentValidation; its times are the database's JSON, sent as UTC instants. */
+  validateDelivery(
+    actor: Actor,
+    parcelId: string,
+    requestId: string,
+    now: () => Date,
+  ): Promise<StaffAgentValidationOut> {
+    return this.definer(actor, async (tx) => {
+      try {
+        return agentValidationOf(
+          await first(
+            tx,
+            sql`select core.validate_delivery(${parcelId}::uuid, ${requestId}::uuid, ${now().toISOString()}::timestamptz) as r`,
+          ),
+        );
+      } catch (error) {
+        if (pgCode(error) === "55000" && pgHint(error) === "requestOver")
+          throw new ApiError("STATE_CONFLICT", [{ name: "status", reason: "requestOver" }]);
+        throw error;
+      }
     });
   }
 

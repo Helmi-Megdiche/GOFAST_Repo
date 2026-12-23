@@ -179,6 +179,10 @@ paths:
     $ref: paths/positions.yaml
   /v1/parcels/{id}/proofs:
     $ref: paths/parcel-proofs.yaml
+  /v1/parcels/{id}/validation-requests:
+    $ref: paths/parcel-validation-requests.yaml
+  /v1/parcels/{id}/delivery-validation:
+    $ref: paths/parcel-delivery-validation.yaml
   /v1/cash-sessions:
     $ref: paths/cash-sessions.yaml
   /v1/cash-sessions/{id}:

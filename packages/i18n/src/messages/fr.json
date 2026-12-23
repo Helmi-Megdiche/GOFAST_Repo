@@ -2124,6 +2124,7 @@
         "label": "Alertes",
         "openOrder": "Voir la commande",
         "openDriver": "Voir le livreur",
+        "openParcels": "Voir les colis à valider",
         "kind": {
           "missionRefusals": "Commande <n></n> : refusée plusieurs fois, à réaffecter",
           "ceilingWarn": "Un livreur approche de son plafond d'espèces",
@@ -2141,11 +2142,13 @@
           "ttnDown": "TTN ne répond pas : les factures attendent et partiront plus tard",
           "ttnRejected": "Commande <n></n> : facture refusée par TTN, à corriger par un avoir",
           "confirmationWaiting": "Commande <n></n> : en attente de confirmation depuis trop longtemps",
-          "attemptsExhausted": "Commande <n></n> : dernier essai de livraison échoué, retour à décider"
+          "attemptsExhausted": "Commande <n></n> : dernier essai de livraison échoué, retour à décider",
+          "agentValidationRequested": "Commande <n></n> : le livreur attend votre validation"
         },
         "dismissFor": "Fermer l'alerte : {text}",
         "openOrderFor": "Voir la commande : {text}",
         "openDriverFor": "Voir le livreur : {text}",
+        "openParcelsFor": "Voir les colis à valider : {text}",
         "named": "{text}, {time}",
         "ranked": "{text} ({rank})"
       }
@@ -4263,6 +4266,7 @@
         "codPayoutTransferred": "Reversement COD viré",
         "contact_created": "Message de contact reçu",
         "customerLookup": "Recherche d'un client",
+        "deliveryValidated": "Remise validée par téléphone",
         "driver_account_created": "Compte livreur créé",
         "driver_device_enrolled": "Téléphone de livreur enregistré",
         "driver_device_removed": "Téléphone de livreur retiré",
@@ -5153,6 +5157,7 @@
         "returning": "Retours en cours",
         "at_depot": "Au dépôt",
         "lost_damaged": "Perdus ou endommagés",
+        "agent_validation": "À valider",
         "count": "<n>({count})</n>"
       },
       "list": {
@@ -5186,6 +5191,7 @@
         "firstDelivery": "À livrer",
         "decideReturn": "Retour à décider",
         "handBack": "Retour en cours",
+        "validateByPhone": "Valider par téléphone",
         "none": "Aucune"
       },
       "deadline": {
@@ -5228,7 +5234,8 @@
           "found": "Le colis est déclaré perdu. S'il réapparaît, enregistrez-le.",
           "decideReturn": "Le dernier essai a raté : décidez du retour à l'expéditeur.",
           "handBack": "Le colis repart chez l'expéditeur. Enregistrez sa remise quand c'est fait.",
-          "none": "Rien à faire pour ce colis sur cet écran."
+          "none": "Rien à faire pour ce colis sur cet écran.",
+          "awaitValidation": "La remise attend la validation par téléphone."
         },
         "proposed": "Retour proposé",
         "fee": "Frais de retour annoncés : <amount></amount>",
@@ -5315,6 +5322,8 @@
         "lossDeclared": "Perte déclarée. Une autre personne doit la valider.",
         "lossValidated": "Perte validée.",
         "offerRemoved": "Offre retirée.",
+        "agentValidated": "Remise validée. Le livreur peut prendre la signature et la photo.",
+        "requestOver": "Cette demande n'est plus en cours : la remise n'a pas été validée.",
         "staleFrom": "Le colis ou l'offre a changé entre-temps. Les informations ont été rechargées.",
         "notReceivable": "Ce colis ne peut pas être reçu au dépôt.",
         "pickupOpen": "Le livreur n'a pas encore terminé la collecte.",
@@ -5335,6 +5344,23 @@
         "rejected": "La demande a été refusée par le serveur. Rechargez la page.",
         "keyReused": "La demande n'a pas pu être traitée. Rechargez la page.",
         "unavailable": "Le service ne répond pas. Réessayez : l'action ne sera pas appliquée deux fois."
+      },
+      "agentValidation": {
+        "title": "Validation par téléphone",
+        "asked": "<name></name> demande la validation depuis <time></time>.",
+        "askedNoName": "Le livreur demande la validation depuis <time></time>.",
+        "instruction": "Appelez le destinataire, vérifiez qu'il accepte le colis, puis validez. Le livreur prend ensuite la signature et la photo.",
+        "orderLink": "Voir les numéros sur la commande",
+        "validate": "Valider la remise",
+        "validatedBy": "Validée par <name></name> à <time></time>.",
+        "validated": "Validée à <time></time>.",
+        "awaitingProof": "En attente de la signature et de la photo du livreur.",
+        "used": "Colis remis avec signature et photo.",
+        "over": "Cette demande n'est plus en cours.",
+        "dialogTitle": "Valider la remise du colis <code></code>",
+        "called": "J'ai eu le destinataire au téléphone et il accepte ce colis",
+        "calledRequired": "Cochez la case après avoir appelé le destinataire.",
+        "submit": "Confirmer la validation"
       }
     },
     "indicators": {
@@ -5768,7 +5794,7 @@
         "other": "Ce colis n'a pas pu être validé. Faites-le de nouveau.",
         "timeOutOfWindow": "Le contrôle final est arrivé trop tard : le colis n'est pas remis. Saisissez le code avec le réseau.",
         "clockUntrusted": "L'heure du téléphone n'est pas fiable. Vérifiez la date et l'heure, puis saisissez le code avec le réseau.",
-        "missionEnded": "La mission est terminée : ce colis ne peut plus être validé.",
+        "missionEnded": "Ce colis ne peut plus être validé : sa remise n'est plus attendue.",
         "stateChanged": "L'état du colis a changé : actualisez la mission."
       },
       "instructionLine": "Instruction : {note}",
@@ -5791,7 +5817,7 @@
       "noCode": "Pas de code",
       "wrong": "Code incorrect. Essais restants : <ltr>{count}</ltr>.",
       "wrongNoCount": "Code incorrect. Vérifiez le code et réessayez.",
-      "locked": "Trop de codes incorrects. Un agent doit valider ce colis : contactez-le.",
+      "locked": "Trop de codes incorrects. Un agent doit valider ce colis : touchez « Pas de code » pour le demander.",
       "cannotCheck": "Ce code ne peut pas être vérifié sans réseau. Attendez le retour du réseau, puis réessayez.",
       "agentOnly": "Ce colis a un COD : un agent doit valider par téléphone."
     },
@@ -5818,7 +5844,23 @@
       "send": "Valider la remise",
       "sending": "Envoi en cours…",
       "needsNetwork": "Les photos ne peuvent pas être envoyées sans réseau. Réessayez quand il revient.",
-      "backToCode": "Retour au code"
+      "backToCode": "Retour au code",
+      "agent": {
+        "locked": "Trop de codes incorrects : un agent doit valider ce colis par téléphone.",
+        "ask": "Demander la validation",
+        "asking": "Envoi de la demande…",
+        "retry": "Réessayer",
+        "waiting": "Validation de l'agent en attente",
+        "askedAt": "Demandée à <time></time>. Vous pouvez déjà prendre la signature et la photo.",
+        "validated": "Un agent a validé la remise",
+        "refused": "La validation d'un agent manque pour ce colis. Demandez-la à nouveau.",
+        "offline": "Pas de réseau : la demande n'est pas partie. Réessayez quand il revient.",
+        "unavailable": "La demande n'a pas abouti. Réessayez.",
+        "sessionEnded": "Votre session est terminée. Reconnectez-vous, puis réessayez.",
+        "notArrived": "Ce colis ne peut plus être remis sur cette mission. Revenez à la mission, puis réessayez.",
+        "timeOutOfWindow": "La remise n'a pas été enregistrée à temps : le colis n'est pas remis. Refaites la signature et la photo, puis envoyez à nouveau.",
+        "clockUntrusted": "L'heure du téléphone n'est pas fiable. Vérifiez la date et l'heure, refaites la signature et la photo, puis envoyez à nouveau."
+      }
     },
     "deliveryFail": {
       "title": "Livraison impossible",

@@ -20,7 +20,13 @@ export type QueueCounts = components["schemas"]["ParcelQueueCounts"];
 export type ReturnFault = components["schemas"]["ReturnFault"];
 export type DispatchOffer = components["schemas"]["DispatchOffer"];
 
-export const QUEUES = ["undelivered", "returning", "at_depot", "lost_damaged"] as const;
+export const QUEUES = [
+  "undelivered",
+  "returning",
+  "at_depot",
+  "lost_damaged",
+  "agent_validation",
+] as const;
 
 /** An unknown or missing `?file=` opens the first tab. */
 export function queueTab(params: URLSearchParams): ParcelQueue {
@@ -98,6 +104,30 @@ export function parcelActions(
   };
 }
 
+// LIV-07 R401: the validation of a delivery by phone.
+
+/** R209 "un agent", the roles of DR05: who may validate after calling the recipient. */
+export const canValidateDelivery = (role: BackofficeRole) => hasAccess(role, ["DR05"]);
+
+/**
+ * Where the driver's request stands. `over`: closed without a validation. `lapsed`: validated, but the delivery ended before the
+ * driver used it, so no signature will come.
+ */
+export type ValidationState = "waiting" | "validated" | "used" | "lapsed" | "over";
+
+export function agentValidationState(
+  parcel: Pick<ParcelDetail, "status" | "agent_validation" | "delivery_mission">,
+): ValidationState | null {
+  const request = parcel.agent_validation;
+  if (!request) return null;
+  if (request.used_at) return "used";
+  if (request.validated_at)
+    return parcel.status === "in_transit" && parcel.delivery_mission?.status === "arrived"
+      ? "validated"
+      : "lapsed";
+  return request.open ? "waiting" : "over";
+}
+
 type Step = Pick<ParcelRow, "next_action" | "attempts">;
 
 /** The name of the next step: a parcel at the depot that never failed waits for its first delivery, not for a new try. */
@@ -109,11 +139,17 @@ export type ParcelStep = NonNullable<ParcelRow["next_action"]> | "firstDelivery"
 
 /** The sentence of the next step (`backoffice.parcels.action.explain`). H4: a parcel found after its order ended had no last failed try. */
 export function explainKey(
-  parcel: Step & { status: ParcelStatus },
-): ParcelStep | "receive" | "found" | "orderOver" | "none" {
+  parcel: Step & { status: ParcelStatus } & Partial<
+      Pick<ParcelDetail, "agent_validation" | "delivery_mission">
+    >,
+): ParcelStep | "receive" | "found" | "orderOver" | "awaitValidation" | "none" {
   if (parcel.next_action === "decideReturn" && !returnProposed(parcel.attempts)) return "orderOver";
   const step = nextLabel(parcel);
   if (step) return step;
+  // LIV-07: the card above asks for the call, so this one does not say there is nothing to do.
+  const { agent_validation = null, delivery_mission = null, status } = parcel;
+  if (agentValidationState({ status, agent_validation, delivery_mission }) === "waiting")
+    return "awaitValidation";
   if (parcel.status === "taken") return "receive";
   return parcel.status === "lost" ? "found" : "none";
 }
@@ -209,6 +245,7 @@ const REFUSALS = [
   "alreadyDeclared",
   "alreadyValidated",
   "notUnassignable",
+  "requestOver",
 ] as const;
 export type Refusal = (typeof REFUSALS)[number] | "other";
 
@@ -260,7 +297,7 @@ async function send(
   }
 }
 
-// Depot, found, weight, hand-back and loss are replayed by state: a retry after a cut sends the same body and no Idempotency-Key.
+// Depot, found, weight, hand-back, loss and the validation by phone are replayed by state: a retry after a cut sends the same body and no Idempotency-Key.
 
 export const receiveParcel = (client: ApiClient, id: string) =>
   send(id, () =>
@@ -270,6 +307,15 @@ export const receiveParcel = (client: ApiClient, id: string) =>
 export const foundParcel = (client: ApiClient, id: string) =>
   send(id, () =>
     client.POST("/v1/parcels/{id}/found", { params: { path: { id } }, body: { from: "lost" } }),
+  );
+
+/** LIV-07 R401: the request the person saw. */
+export const validateDelivery = (client: ApiClient, id: string, requestId: string) =>
+  send(id, () =>
+    client.POST("/v1/parcels/{id}/delivery-validation", {
+      params: { path: { id } },
+      body: { request_id: requestId },
+    }),
   );
 
 /** R208: the weight on the scale, in grams. */

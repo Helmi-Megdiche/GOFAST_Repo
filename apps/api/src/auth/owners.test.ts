@@ -130,6 +130,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
     "refuseMission",
     "createMissionEvent",
     "createParcelProof",
+    "requestAgentValidation",
   ])(
     "GH-205 DA3: %s is on the allow-list (the definers read the actor and answer 404 for another driver's mission)",
     async (id) => {
@@ -302,6 +303,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "removeTeamMember",
       "reopenCustomerRecord",
       "reopenTicket",
+      "requestAgentValidation",
       "rescheduleOrder",
       "resendStaffInvitation",
       "resolveCashGap",
@@ -325,6 +327,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "updateTicketTemplate",
       "updateZone",
       "uploadPaymentProof",
+      "validateDelivery",
       "validateLoss",
       "weighParcel",
     ]);

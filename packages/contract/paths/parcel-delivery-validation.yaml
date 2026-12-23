@@ -1,0 +1,34 @@
+post:
+  operationId: validateDelivery
+  summary: Validate the delivery of a parcel after calling the recipient
+  description: >-
+    LIV-07, R401, T15. Addition to the cahier. A staff member who called the recipient validates the driver's request, on the parcel page.
+    Roles as DR05 (R209, "un agent"). `request_id` is the request the person saw (`ParcelDetail.agent_validation`). The validation moves no
+    parcel: the driver stays the one who hands over, with `signatureAndPhoto` on `POST /v1/parcels/{id}/proofs`. It is written to the audit
+    log, and the driver's app is told to read again (`driver.mission` on `/v1/live`). Replay by state: a request already validated answers
+    200 with the first person and time, also after it was used, and nothing is written. Refusals, with nothing written: 404 (unknown parcel,
+    or no request with this id on this parcel), 409 STATE_CONFLICT `requestOver` (the mission is not `arrived` any more, the parcel is not
+    `in_transit`, or the request is not of the live delivery mission).
+  tags: [dispatch]
+  x-roles: [agent, operations, admin]
+  x-replay: state
+  x-cahier: addition
+  parameters:
+    - $ref: "../parameters.yaml#/ParcelId"
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema: { $ref: "../schemas/parcel.yaml#/DeliveryValidation" }
+  responses:
+    "200":
+      description: The request, validated.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/parcel.yaml#/StaffAgentValidation" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "409": { $ref: "../responses/errors.yaml#/StateConflict" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

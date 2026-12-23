@@ -6,13 +6,14 @@ import { Badge, Button, Card, KeyValue, Ltr } from "@fastgo/ui";
 import { DELIVERY_ATTEMPTS_MAX } from "@fastgo/domain";
 import { Link } from "@/i18n/navigation";
 import { canReadClaims } from "@/lib/claims";
-import { fetchParcel, parcelActions, type ParcelDetail } from "@/lib/parcels";
+import { canValidateDelivery, fetchParcel, parcelActions, type ParcelDetail } from "@/lib/parcels";
 import { DateTime, ltrNumber } from "../format";
 import { PhotoDialog } from "../incidents/deliveries-tab";
 import { useRole } from "../orders/order-actions";
 import { ForbiddenPage, Loading, ReadError } from "../orders/read-states";
 import { useRead } from "../orders/use-read";
 import { useSession } from "../session";
+import { AgentValidationCard } from "./agent-validation-card";
 import { Deadline } from "./parcels-screen";
 import { LossCard, MovesCard, NextActionCard, WeightCard } from "./parcel-cards";
 import { Notice, STATUS_TONES, type OfferKeys, type ParcelOutcome } from "./shared";
@@ -26,10 +27,10 @@ export function ParcelScreen({ id }: { id: string }) {
   const userId = state.phase === "ready" && state.me ? state.me.user_id : "";
   const [notice, setNotice] = useState<{ outcome: ParcelOutcome } | null>(null);
   const [keys] = useState<OfferKeys>(() => new Map());
-  const { answer, reload } = useRead(
+  const { answer, reload, refresh } = useRead(
     async (client) => ({ ...(await fetchParcel(client, id)), at: Date.now() }),
     `parcel:${id}`,
-    ["parcel.status", "mission.status"],
+    ["parcel.status", "mission.status", "alert.created"],
   );
   // After any answer the parcel is read again: it may have moved.
   const done = (outcome: ParcelOutcome) => {
@@ -57,6 +58,12 @@ export function ParcelScreen({ id }: { id: string }) {
       ) : role ? (
         <div className="grid items-start gap-4 lg:grid-cols-2">
           <div className="flex min-w-0 flex-col gap-4">
+            <AgentValidationCard
+              parcel={answer.parcel}
+              mayValidate={canValidateDelivery(role)}
+              onDone={done}
+              onUnavailable={refresh}
+            />
             <NextActionCard
               parcel={answer.parcel}
               actions={parcelActions(answer.parcel, role, userId)}
