@@ -54,6 +54,14 @@ export const CASH_ALERT_KINDS: readonly StaffAlertKind[] = [
   "cashEscalated",
 ];
 
+/** The cash alerts that are settled on the cash screen (a count, a gap, a late hand-over); the ceiling ones are about the driver. */
+const CASH_COUNT_KINDS: readonly StaffAlertKind[] = [
+  "cashNotRemitted",
+  "cashGap",
+  "cashCollectionGap",
+  "cashEscalated",
+];
+
 /** The close code of an ended session: sign in again, never retry with the same session. */
 export const SESSION_ENDED = 4401;
 export const BACKOFF_FIRST_MS = 1_000;
@@ -141,8 +149,8 @@ export function parseAlertUpdate(
 }
 
 /**
- * Where a notice leads: the order first, else the driver, else (cash, TTN) the screen of the subject, else nowhere (a path of this app, without the locale). Only a page the role may
- * open (nav rows): an accountant's cash alert names a driver, but the accountant has no driver page (DR19), so it gets no link.
+ * Where a notice leads: the order first, else the cash screen for a count or a gap, else the driver, else the invoices for TTN, else
+ * nowhere (a path of this app, without the locale). Only a page the role may open (nav rows).
  * A driver waiting for a validation by phone (R401) is in the queue of the parcels screen.
  */
 export function alertTarget(
@@ -153,6 +161,8 @@ export function alertTarget(
     return { kind: "parcels", path: "/colis?file=agent_validation" };
   if (alert.order_id && canOpen(role, "commandes"))
     return { kind: "order", path: `/commandes/${alert.order_id}` };
+  if (CASH_COUNT_KINDS.includes(alert.kind) && canOpen(role, "caisses"))
+    return { kind: "cash", path: "/caisses" };
   if (alert.driver_id && canOpen(role, "livreurs"))
     return { kind: "driver", path: `/livreurs/${alert.driver_id}` };
   if (CASH_ALERT_KINDS.includes(alert.kind) && canOpen(role, "caisses"))

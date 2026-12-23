@@ -74,10 +74,13 @@ describe("RA7 the kept list", () => {
     expect(parseAlert({ ...missing })).toEqual(missing);
     expect(alertTarget(missing, "agent")).toEqual({ kind: "order", path: `/commandes/${ID}` });
   });
-  it("leads a cash alert to the cash desks when nothing better may be opened", () => {
+  it("leads a count or a gap to the cash screen, a ceiling to the driver, and to the cash screen without that right", () => {
     const gap = alert({ kind: "cashGap", order_id: null, tracking_number: null, driver_id: ID });
     expect(alertTarget(gap, "accountant")).toEqual({ kind: "cash", path: "/caisses" });
-    expect(alertTarget(gap, "logistics")).toEqual({ kind: "driver", path: `/livreurs/${ID}` });
+    expect(alertTarget(gap, "management")).toEqual({ kind: "cash", path: "/caisses" });
+    const ceiling = { ...gap, kind: "ceilingWarn" as const };
+    expect(alertTarget(ceiling, "logistics")).toEqual({ kind: "driver", path: `/livreurs/${ID}` });
+    expect(alertTarget(ceiling, "accountant")).toEqual({ kind: "cash", path: "/caisses" });
     expect(alertTarget(gap, "customer_service")).not.toEqual({ kind: "cash", path: "/caisses" });
   });
   it("leads a TTN alert to the invoices when nothing better may be opened", () => {
