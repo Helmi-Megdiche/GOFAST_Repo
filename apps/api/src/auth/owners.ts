@@ -113,7 +113,7 @@ const DISPATCH = new Set([
   "getParcel",
   "receiveParcel",
   "weighParcel",
-  "validateDelivery", // LIV-07 (0109): the definer reads the stored role (agent, operations, admin)
+  "validateDelivery", // LIV-07 (0111): the definer reads the stored role (agent, operations, admin)
   "listDispatchOffers",
   // BOR5 (R505, DR09): the failed pickups; `core.failed_pickups` checks the stored role.
   "listFailedPickups",
@@ -298,7 +298,7 @@ const MISSIONS = new Set([
   "refuseMission",
   "createMissionEvent",
   "createParcelProof", // GH-230 (LIV-06): the definer finds the parcel only through the caller's own delivery mission, else 404
-  "requestAgentValidation", // LIV-07 (0109): the same
+  "requestAgentValidation", // LIV-07 (0111): the same
 ]);
 
 /**

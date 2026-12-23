@@ -1,7 +1,7 @@
 -- LIV-07 R401 T15: an agent validates a delivery by phone (regles.md section 4: "à défaut, un agent valide au téléphone, avec signature et
 -- photo"). The driver asks (`core.request_agent_validation`), an agent calls the recipient and validates (`core.validate_delivery`), the driver
 -- hands over with `signatureAndPhoto`. A request belongs to one parcel on one delivery mission: a new try needs a new one.
--- Numbered 0109: 0108 belongs to another branch.
+-- Numbered 0111: above 0108 on main and 0110 of another branch.
 --
 -- Replaced functions, each from its latest body, changed only for this:
 -- * `parcel_proof_images` (0097): the agent level takes `signatureAndPhoto` with an unused validation; a closed R401 gate lets it through too;

@@ -7,7 +7,7 @@ import { PROVISIONAL } from "../provisional.ts";
 import { type Env, type Res, ORIGIN, startDelivery } from "./driver-delivery-setup.ts";
 import { readyDriver } from "./driver-ready.ts";
 
-// LIV-07, R401, T15 (regles.md section 4: "à défaut, un agent valide au téléphone, avec signature et photo"), 0109. Fake names, fake phones.
+// LIV-07, R401, T15 (regles.md section 4: "à défaut, un agent valide au téléphone, avec signature et photo"), 0111. Fake names, fake phones.
 
 const GOOD = "4821";
 const BAD = "0000";
