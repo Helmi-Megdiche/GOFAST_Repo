@@ -13,6 +13,7 @@ import type { Upload } from "../http/multipart.ts";
 import { PROVISIONAL } from "../provisional.ts";
 import { type FileStore, FileStoreUnavailable } from "../files/file-store.ts";
 import { sniffType } from "../files/sniff.ts";
+import type { UploadCeiling } from "../files/upload-ceiling.ts";
 import type { CaptchaChallenge, CaptchaVerifier } from "./captcha.ts";
 
 export type ContactRequestInput = Omit<components["schemas"]["ContactRequestInput"], "file">;
@@ -61,7 +62,7 @@ export function nameProblem(name: string): "invalid" | "minLength" | "maxLength"
  * parser the size of the file. The order of the plan (7664723737, v2 7675669722), every refusal before anything is stored:
  * 1. 400: the text rules the contract cannot say (blank, NUL), and the file's type read from its first bytes (`badType`);
  * 2. 429 per IP; 3. 422 `captcha` `failed` (the answer is spent here, single use); 4. 422 `tracking_code` `trackingInvalid`;
- * 5. the file goes to the store (503 when it is down), then one definer writes everything; if that fails, the object is deleted.
+ * 5. the file goes to the store (503 when it is down, or `file` `storageFull` when the ceiling of #497 is reached), then one definer writes everything; if that fails, the object is deleted.
  * A refusal after the captcha gives the answer back (RV-22: nothing that cannot be undone before the last check), so the person can
  * send the same form again.
  */
@@ -73,6 +74,8 @@ export class ContactService {
       port: ContactPort;
       files: FileStore;
       captcha: CaptchaVerifier;
+      /** #497: what the files of the last 24 hours may hold. */
+      ceiling: Pick<UploadCeiling, "check">;
       limiter: Limiter;
       /** Keyed hash of the IP (Keys.mac): no IP is readable in Redis. */
       mac: (scope: string, value: string) => string;
@@ -147,6 +150,8 @@ export class ContactService {
       // 5. The file, then the definer.
       let file: ContactRow["file"] = null;
       if (upload && mimeType) {
+        // 503: a form with no file is never refused; the captcha answer is given back below.
+        await this.d.ceiling.check("contact", upload.size);
         const key = this.d.files.newKey("contact");
         try {
           await this.d.files.put(key, upload.bytes, mimeType);

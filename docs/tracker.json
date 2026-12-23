@@ -1248,6 +1248,13 @@
    "prs": [501]
   },
   {
+   "id": "UPL1",
+   "group": "borest",
+   "title": "Safer public file uploads: a storage ceiling, the last paper sent wins, a half-cut answer never hides a message",
+   "state": "done",
+   "prs": [509]
+  },
+  {
    "id": "RC6",
    "group": "borest",
    "title": "Driver app: photos taken without network are kept and sent later; the queue retries by itself",

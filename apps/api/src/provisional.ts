@@ -174,6 +174,21 @@ export const PROVISIONAL = {
    * states it (`DriverPerformance`, `DriverCash`).
    */
   driverPageDays: 30,
+  /**
+   * #497, PROVISIONAL (cahier silent): technical values, not business ones. The bytes the public may leave in the object store before a
+   * new file is refused (503), by area, so that a flood in one never closes another. Assumed: the real size of the store is not known
+   * until staging. Soft ceilings (uploads in flight can pass them by a few files, bounded by the slots).
+   * - `driverApplications`: the files of applications nobody has decided (draft or received), and replaced ones not erased yet;
+   * - `claimUploads`: claim files uploaded and not sent;
+   * - `contact`: files of the contact form of the last 24 hours.
+   */
+  publicUploadCeilings: {
+    driverApplications: 10 * 1024 ** 3,
+    claimUploads: 5 * 1024 ** 3,
+    contact: 1024 ** 3,
+  },
+  /** #497: from this share of a ceiling the worker warns. */
+  publicUploadsWarnRatio: 0.8,
   /** Session cookie name. */
   cookieName: "session",
 } as const;

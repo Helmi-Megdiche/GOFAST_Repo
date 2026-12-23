@@ -7,7 +7,8 @@ post:
     upload not sent within 24 hours can no longer be sent and is erased; a sent file is kept as long as the claim (PROVISIONAL). The order of
     the answers, the first that applies: 1. replay of the `Idempotency-Key`; 2. 400 VALIDATION_FAILED on `file` (`required`, `tooMany`,
     `tooLarge`, `badType`); 3. 403 (account not active or without the role); 422 RULE_REFUSED on `file`, `tooManyUnsent` (20 unsent uploads
-    of this account, PROVISIONAL); 4. the scan (422 `infected`, 503); 5. the store (503). Limited per IP and in the number of uploads read at
+    of this account, PROVISIONAL), then 503 with `file` `storageFull` (the uploads not sent yet, of every account, reached their ceiling,
+    PROVISIONAL; send again later); 4. the scan (422 `infected`, 503); 5. the store (503). Limited per IP and in the number of uploads read at
     once (429).
   tags: [claims]
   x-roles: [individual, merchant, operations, agent, customer_service, admin]

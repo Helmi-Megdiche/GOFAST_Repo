@@ -1,6 +1,9 @@
 import { randomUUID } from "node:crypto";
-import { describe, expect, it } from "vitest";
-import { loadOperations } from "./spec.ts";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterAll, describe, expect, it } from "vitest";
+import { compileValidators, loadOperations } from "./spec.ts";
 
 describe("RV-22: the uuid format of the contract", () => {
   const operations = loadOperations();
@@ -28,5 +31,41 @@ describe("RV-22: the uuid format of the contract", () => {
 describe("loadOperations reads the contract once per process", () => {
   it("gives the same operations on a second call, so an app boot does not compile the contract again", () => {
     expect(loadOperations()).toBe(loadOperations());
+  });
+});
+
+describe("the validators are compiled when first used, or all at once by the api process", () => {
+  const dir = mkdtempSync(join(tmpdir(), "spec-"));
+  afterAll(() => rmSync(dir, { recursive: true }));
+  // A schema Ajv refuses to compile shows when the compiling happens.
+  const file = join(dir, "broken.yaml");
+  writeFileSync(
+    file,
+    `components: {}
+paths:
+  /v1/x:
+    post:
+      operationId: broken
+      x-roles: [public]
+      parameters: [{ name: q, in: query, schema: { type: string } }]
+      requestBody: { content: { application/json: { schema: { type: nonsense } } } }
+`,
+  );
+
+  it("reading the contract compiles nothing: an app start in the tests stays short on a busy machine", () => {
+    const op = loadOperations(file).get("broken")!;
+    expect(op.params[0]!.validate({ v: "a" })).toBe(true);
+    expect(() => op.body).toThrow(/type must be/);
+  });
+
+  it("compileValidators stops a start whose contract holds a schema that cannot be compiled", () => {
+    expect(() => compileValidators(loadOperations(file))).toThrow(/type must be/);
+  });
+
+  it("every schema of the real contract compiles, once", () => {
+    const operations = loadOperations();
+    compileValidators(operations);
+    const op = operations.get("createPriceList")!;
+    expect(op.body).toBe(op.body);
   });
 });

@@ -279,6 +279,31 @@ test("FE-06 a lost answer and a 503 keep the key and the captcha answer; 429 say
   expect(api.posts[4]?.key).not.toBe(api.posts[0]?.key);
 });
 
+test("FE-06 a full file store (503 storageFull) is said on the attachment, in French", async ({
+  page,
+}) => {
+  const api = await fakeApi(page);
+  await openForm(page, "/fr/contact");
+  await fill(page);
+  await page.locator('input[type="file"]').setInputFiles({
+    name: "devis.pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.from("%PDF-1.4 fake"),
+  });
+  await solve(page);
+  api.next.push({
+    status: 503,
+    body: err("PROVIDER_UNAVAILABLE", [{ name: "file", reason: "storageFull" }]),
+  });
+  await send(page).click();
+  await expect(
+    page.getByText(
+      "Nous ne pouvons pas recevoir de fichier pour le moment. Envoyez votre message sans fichier, ou réessayez plus tard.",
+    ),
+  ).toBeVisible();
+  expect(api.posts).toHaveLength(1);
+});
+
 test("FE-06 a refused captcha asks for a new challenge and keeps the key", async ({ page }) => {
   const api = await fakeApi(page);
   await openForm(page, "/fr/contact");

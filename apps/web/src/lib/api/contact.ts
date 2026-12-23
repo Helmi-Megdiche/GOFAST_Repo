@@ -3,7 +3,7 @@ import { normalizePhone } from "@fastgo/domain";
 import type { FormErrorCode } from "../forms/schemas";
 import type { ContactField, ContactPort, ContactResult, ContactSubmission } from "../data/ports";
 import { createApiClient, UPLOAD_TIMEOUT_MS, type ApiClientOptions } from "./client";
-import { NetworkError, asErrorBody } from "./errors";
+import { asErrorBody } from "./errors";
 import { wireName } from "./file-name";
 
 type Client = ReturnType<typeof createApiClient>;
@@ -125,6 +125,17 @@ export function createApiContact(client: Client): ContactPort {
         }
         const body = asErrorBody(error);
         const fields = body?.error.fields ?? [];
+        // The space for contact files is full: the message can still go without its file.
+        if (
+          response.status === 503 &&
+          fields.some((f) => f.name === "file" && f.reason === "storageFull")
+        ) {
+          return {
+            status: "invalid",
+            fields: { attachment: "attachmentStorageFull" },
+            other: false,
+          };
+        }
         if (response.status === 429) {
           return { status: "wait", retryAfterSeconds: retryAfter(response) };
         }
@@ -142,9 +153,10 @@ export function createApiContact(client: Client): ContactPort {
           return invalid([]);
         }
         return { status: "unavailable" };
-      } catch (cause) {
-        if (cause instanceof NetworkError) return { status: "unavailable" };
-        throw cause;
+      } catch {
+        // A cut, a timeout or a body that is not JSON: the ticket may be open. The port never throws,
+        // and the form keeps the key for the retry.
+        return { status: "unavailable" };
       }
     },
   };

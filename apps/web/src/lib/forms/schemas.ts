@@ -18,6 +18,7 @@ export type FormErrorCode =
   | "trackingInvalid"
   | "addressTooShort"
   | "attachmentTooLarge"
+  | "attachmentStorageFull"
   | "attachmentBadType"
   | "documentRequired"
   | "captchaRequired"

@@ -337,3 +337,42 @@ describe("FE-06 contact on the api: the timeout (B2)", () => {
     }
   });
 });
+
+describe("FE-06 contact on the api: a cut body and a full store (GH-503)", () => {
+  const headers = { "content-type": "application/json" };
+  const submit = (response: Response) => setup(() => response).port.submit(input(), "key-1");
+
+  it("a 201 cut after its headers is unavailable and does not throw", async () => {
+    const body = new ReadableStream({
+      pull(controller) {
+        controller.error(new TypeError("terminated"));
+      },
+    });
+    expect(await submit(new Response(body, { status: 201, headers }))).toEqual({
+      status: "unavailable",
+    });
+  });
+
+  it("a 201 whose body is not JSON is unavailable", async () => {
+    expect(await submit(new Response("<html>", { status: 201, headers }))).toEqual({
+      status: "unavailable",
+    });
+  });
+
+  it("503 storageFull is said on the attachment", async () => {
+    const fields: Field[] = [{ name: "file", reason: "storageFull" }];
+    expect(await submit(json(503, err("PROVIDER_UNAVAILABLE", fields)))).toEqual({
+      status: "invalid",
+      fields: { attachment: "attachmentStorageFull" },
+      other: false,
+    });
+  });
+
+  it("any other 503 stays unavailable", async () => {
+    expect(await submit(json(503, err("PROVIDER_UNAVAILABLE")))).toEqual({ status: "unavailable" });
+    const other: Field[] = [{ name: "file", reason: "scanDown" }];
+    expect(await submit(json(503, err("PROVIDER_UNAVAILABLE", other)))).toEqual({
+      status: "unavailable",
+    });
+  });
+});

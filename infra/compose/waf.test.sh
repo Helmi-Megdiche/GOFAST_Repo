@@ -33,11 +33,15 @@ if [ -z "${CADDY_BIN:-}" ]; then
   CADDY_BIN="$tmp/caddy"
 fi
 
-freeport() { python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1])'; }
+# two different free ports (both sockets are held until both numbers are known): sets PORT and ADM. The stub already listens on its own
+# port by then, so it is never one of them (#505).
+freeports() {
+  read -r PORT ADM < <(python3 -c 'import socket; a,b=socket.socket(),socket.socket(); a.bind(("127.0.0.1",0)); b.bind(("127.0.0.1",0)); print(a.getsockname()[1], b.getsockname()[1])')
+}
 
 # --- stub upstream: 200 (404 on /v1/auth/reset, 500 on /v1/boom), 101 for an upgrade; says which path it saw and how many body bytes ----------
 cat > "$tmp/stub.py" <<'PY'
-import sys
+import os, sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 class H(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
@@ -57,15 +61,20 @@ class H(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body)
     do_GET = do_POST = do_PUT = do_PATCH = do_DELETE = do_HEAD = handle_any
     def log_message(self, *a): pass
-ThreadingHTTPServer(("127.0.0.1", int(sys.argv[1])), H).serve_forever()
+s = ThreadingHTTPServer(("127.0.0.1", 0), H)  # listens from here on; the port goes to the file given, in one move
+with open(sys.argv[1] + ".new", "w") as f: f.write(str(s.server_address[1]))
+os.replace(sys.argv[1] + ".new", sys.argv[1])
+s.serve_forever()
 PY
-STUB=$(freeport)
-python3 "$tmp/stub.py" "$STUB" & pids+=($!)
+python3 "$tmp/stub.py" "$tmp/stub.port" & pids+=($!)
+for _ in $(seq 1 100); do [ -s "$tmp/stub.port" ] && break; sleep 0.1; done
+[ -s "$tmp/stub.port" ] || { echo "the stub did not start"; exit 1; }
+STUB=$(cat "$tmp/stub.port")
 # a repo Caddyfile copy: upstreams -> the stub, admin -> a free port (the real file keeps 127.0.0.1:2019)
 sed -e "s/api:4000/127.0.0.1:$STUB/" -e "s/ws:4001/127.0.0.1:$STUB/" -e "s/web:3000/127.0.0.1:$STUB/" "$HERE/Caddyfile" > "$tmp/Caddyfile.in"
 
 start() { # engine -> sets PORT, CPID; stdout of caddy (audit log) in $tmp/out.log, stderr in $tmp/err.log
-  PORT=$(freeport); ADM=$(freeport)
+  freeports
   sed "s/admin 127.0.0.1:2019/admin 127.0.0.1:$ADM/" "$tmp/Caddyfile.in" > "$tmp/Caddyfile"
   : > "$tmp/out.log"; : > "$tmp/err.log"
   env WAF_ENGINE="$1" SITE_ADDRESS="http://localhost:$PORT" CADDY_TLS=acme CADDY_MODE=open \
@@ -73,7 +82,8 @@ start() { # engine -> sets PORT, CPID; stdout of caddy (audit log) in $tmp/out.l
     "$CADDY_BIN" run --config "$tmp/Caddyfile" --adapter caddyfile > "$tmp/out.log" 2> "$tmp/err.log" & CPID=$!
   pids+=("$CPID")
   for _ in $(seq 1 100); do
-    curl -s -o /dev/null --max-time 2 "http://127.0.0.1:$PORT/ready-probe" && return 0
+    # Caddy itself answers, not something else on that port (#505): only Caddy removes the /ws prefix before the stub sees the path
+    curl -s -o /dev/null -D - --max-time 2 "http://localhost:$PORT/ws/ready-probe" | tr -d '\r' | grep -i '^x-stub-path: /ready-probe$' > /dev/null && return 0
     kill -0 "$CPID" 2>/dev/null || return 1
     sleep 0.2
   done
@@ -145,8 +155,8 @@ if start On; then
   # --- /ws upgrade -----------------------------------------------------------------------------------------------------
   hdr=$(curl -s -D - -o /dev/null --max-time 3 -H 'Connection: Upgrade' -H 'Upgrade: websocket' -H 'Sec-WebSocket-Version: 13' \
     -H 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==' "$(U "/ws/orders/42")" | tr -d '\r')
-  printf '%s\n' "$hdr" | head -n 1 | grep -q ' 101' && ok "On: /ws upgrade reaches the upstream (101)" || bad "On: /ws upgrade: $(printf '%s' "$hdr" | head -n 1)"
-  printf '%s\n' "$hdr" | grep -qi '^x-stub-path: /orders/42$' && ok "On: /ws prefix still removed" || bad "On: /ws path not as before"
+  head -n 1 <<< "$hdr" | grep ' 101' > /dev/null && ok "On: /ws upgrade reaches the upstream (101)" || bad "On: /ws upgrade: $(printf '%s' "$hdr" | head -n 1)"
+  grep -qi '^x-stub-path: /orders/42$' <<< "$hdr" && ok "On: /ws prefix still removed" || bad "On: /ws path not as before"
 
   # --- secrets in the log: a blocked request with Authorization and a cookie -------------------------------------------
   curl -s -o /dev/null -H 'Authorization: Bearer fake-token-123' -H 'Cookie: session_token=fake-cookie-456' "$(U "/?q=%27%20OR%201%3D1--")"
@@ -213,7 +223,7 @@ done
 out=$(env -i PATH="$PATH" WAF_ENGINE=On sh "$ENTRY" echo handed over 2>&1); [ "$out" = "handed over" ] && ok "entrypoint execs its command" || bad "entrypoint did not run its command ($out)"
 # Caddy itself, without the entrypoint, also refuses the typos (second line of defence)
 for v in bogus ""; do
-  PORT=$(freeport); ADM=$(freeport); sed "s/admin 127.0.0.1:2019/admin 127.0.0.1:$ADM/" "$tmp/Caddyfile.in" > "$tmp/Caddyfile"
+  freeports; sed "s/admin 127.0.0.1:2019/admin 127.0.0.1:$ADM/" "$tmp/Caddyfile.in" > "$tmp/Caddyfile"
   env WAF_ENGINE="$v" SITE_ADDRESS="http://localhost:$PORT" CADDY_TLS=acme CADDY_MODE=open XDG_DATA_HOME="$tmp/data" XDG_CONFIG_HOME="$tmp/cfg" \
     timeout 20 "$CADDY_BIN" run --config "$tmp/Caddyfile" --adapter caddyfile > /dev/null 2>&1; rc=$?
   { [ "$rc" != 0 ] && [ "$rc" != 124 ]; } && ok "caddy exits non-zero with WAF_ENGINE='$v'" || bad "caddy kept running or exited 0 with WAF_ENGINE='$v' ($rc)"

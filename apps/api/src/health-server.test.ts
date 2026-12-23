@@ -32,6 +32,21 @@ describe("serveHealth (#118): it answers /health and closes on request, with no 
     expect(after).toBe("ECONNREFUSED");
   });
 
+  it("#497: the worker's figure of the public uploads appears once there is one; status stays ok whatever it says", async () => {
+    const port = await freePort();
+    let figure: unknown = undefined;
+    const health = serveHealth("worker", port, "127.0.0.1", () => figure);
+    await new Promise((r) => setTimeout(r, 100));
+    const read = async () => (await fetch(`http://127.0.0.1:${port}/health`)).json();
+    expect(await read()).toEqual({ status: "ok", process: "worker" });
+    figure = {
+      read_at: "2026-12-23T10:00:00.000Z",
+      areas: { contact: { files: 9, bytes: 99, ceiling: 1 } },
+    };
+    expect(await read()).toEqual({ status: "ok", process: "worker", public_uploads: figure });
+    await health.close();
+  });
+
   it("close() resolves even with an idle keep-alive connection open", async () => {
     const port = await freePort();
     const health = serveHealth("ws", port, "127.0.0.1");
