@@ -2141,6 +2141,8 @@
           "driverAlertsRepeated": "Un livreur déclenche des alertes à répétition",
           "ttnDown": "TTN ne répond pas : les factures attendent et partiront plus tard",
           "ttnRejected": "Commande <n></n> : facture refusée par TTN, à corriger par un avoir",
+          "ttnCreditNoteRejected": "Commande <n></n> : avoir refusé par TTN, à vérifier",
+          "ttnDuplicate": "Commande <n></n> : TTN dit avoir déjà reçu ce document mais ne le retrouve pas, à vérifier auprès de TTN",
           "confirmationWaiting": "Commande <n></n> : en attente de confirmation depuis trop longtemps",
           "attemptsExhausted": "Commande <n></n> : dernier essai de livraison échoué, retour à décider",
           "agentValidationRequested": "Commande <n></n> : le livreur attend votre validation"
@@ -3330,6 +3332,14 @@
         "error": "Impossible de charger les avoirs.",
         "empty": "Aucun avoir sur cette facture.",
         "noNumber": "Pas encore de numéro",
+        "elFatoora": {
+          "status": {
+            "notSent": "Non concerné",
+            "queued": "En attente d'envoi",
+            "accepted": "Accepté",
+            "rejected": "Refusé"
+          }
+        },
         "reason": "Motif : <b>{reason}</b>",
         "create": "Créer un avoir",
         "approve": "Valider",
@@ -6234,7 +6244,10 @@
     },
     "creditNote": {
       "invoice": "Facture corrigée",
-      "invoiceDate": "Date de la facture"
+      "invoiceDate": "Date de la facture",
+      "registered": "Avoir enregistré sur El Fatoora.",
+      "queued": "Avoir en attente d'enregistrement sur El Fatoora.",
+      "rejected": "Enregistrement de l'avoir sur El Fatoora refusé."
     },
     "noReference": "Sans référence",
     "label": {

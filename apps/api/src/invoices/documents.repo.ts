@@ -3,6 +3,7 @@ import type { Db } from "../db/index.ts";
 import type { Actor } from "../http/session.ts";
 import type { PaymentRow } from "./documents/model.ts";
 import type { InvoiceDocumentsPort } from "./documents.service.ts";
+import { elFatooraOf } from "./invoices.repo.ts";
 
 type Raw = Record<string, unknown>;
 
@@ -38,7 +39,13 @@ export class InvoiceDocumentsRepo implements InvoiceDocumentsPort {
         )
       ).rows[0] as Raw | undefined;
       if (!r) return null;
+      const t = (
+        await tx.execute(
+          sql`select status, ttn_reference, qr_payload, accepted_at from gestion.ttn_submissions where credit_note_id = ${id}::uuid`,
+        )
+      ).rows[0] as Raw | undefined;
       return {
+        el_fatoora: elFatooraOf(t),
         number: r.number as string,
         issued_at: new Date(r.issued_at as string).toISOString(),
         total_millimes: Number(r.total_millimes),
