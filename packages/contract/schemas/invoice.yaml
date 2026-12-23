@@ -195,8 +195,8 @@ InvoiceDetail:
           type: array
           items: { $ref: "#/InvoiceReminder" }
           description: >-
-            FIN-07: the reminders already sent, oldest first, for staff only: a customer's answer never has this field. Empty when none was
-            sent. Optional only until the API sends it (XA1).
+            FIN-07: the steps already handled (sent, or given up), by `step`, for staff only: a customer's answer never has this field.
+            Empty before the first one. Optional only until the API sends it (XA1).
         lines:
           type: array
           minItems: 1

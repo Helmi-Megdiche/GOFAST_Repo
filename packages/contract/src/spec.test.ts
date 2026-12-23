@@ -4228,6 +4228,15 @@ describe("MER2 FIN-02 R601-R603 T22: monthly invoice drafts", () => {
     expect(check("InvoiceSummary", { ...invoice, customer_phone: "x" }).length).toBeGreaterThan(0);
   });
 
+  it("FIN-07: a reminder is one of the three steps, with when it left (null when nothing could be sent) and closed counts", () => {
+    const reminder = { step: 15, sent_at: "2027-01-15T08:00:00Z", emails: 2, sms: 1, failed: 0 };
+    expect(check("InvoiceReminder", reminder)).toEqual([]);
+    expect(check("InvoiceReminder", { ...reminder, sent_at: null })).toEqual([]);
+    expect(check("InvoiceReminder", { ...reminder, step: 7 }).length).toBeGreaterThan(0);
+    expect(check("InvoiceReminder", { ...reminder, phone: "x" }).length).toBeGreaterThan(0);
+    expect(check("InvoiceReminder", { ...reminder, sms: -1 }).length).toBeGreaterThan(0);
+  });
+
   it("RA17 FIN-03 FIN-07: the list filters on the late mark and on the TTN states of the contract", () => {
     const params = op("listInvoices").parameters as { name?: string; schema?: Json }[];
     const schemaOf = (name: string) => params.find((p) => p.name === name)?.schema;

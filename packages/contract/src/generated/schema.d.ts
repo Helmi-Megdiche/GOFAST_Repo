@@ -5188,7 +5188,7 @@ export interface components {
             /** @description Given to every reader of the invoice (the QR is printed on the client's invoice). Optional only until the API sends it (INV8). */
             el_fatoora?: components["schemas"]["ElFatoora"];
             lines: components["schemas"]["InvoiceLine"][];
-            /** @description FIN-07: the reminders already sent, oldest first, for staff only: a customer's answer never has this field. Empty when none was sent. Optional only until the API sends it (XA1). */
+            /** @description FIN-07: the steps already handled (sent, or given up), by `step`, for staff only: a customer's answer never has this field. Empty before the first one. Optional only until the API sends it (XA1). */
             reminders?: components["schemas"]["InvoiceReminder"][];
         };
         /** @description A draft with its lines (`GET /v1/invoice-drafts/{id}`), the lines the invoice will carry, in the order they were added. */
