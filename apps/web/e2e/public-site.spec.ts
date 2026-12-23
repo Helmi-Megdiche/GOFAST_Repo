@@ -1,8 +1,7 @@
 import { mkdirSync } from "node:fs";
 import path from "node:path";
-import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { openBeforeScripts, openForm } from "./helpers";
+import { axe, openBeforeScripts, openForm } from "./helpers";
 
 // Screenshots for visual comparison with docs/ui/screenshots (test-results/ is git-ignored).
 // The references are 1080 px wide, so every page also gets a 1080 px shot.
@@ -41,17 +40,6 @@ const open = (page: Page, url: string) => page.goto(url, { waitUntil: "domconten
 
 const noOverflow = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-
-const axe = async (page: Page) => {
-  const results = await new AxeBuilder({ page })
-    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
-    .analyze();
-  return results.violations.map((violation) => ({
-    id: violation.id,
-    impact: violation.impact,
-    nodes: violation.nodes.map((node) => node.target.join(" ")).slice(0, 5),
-  }));
-};
 
 const shot = async (page: Page, name: string) => {
   mkdirSync(SHOTS, { recursive: true });
