@@ -1080,8 +1080,8 @@
    "id": "RISK",
    "group": "leftovers",
    "title": "Risk inputs for automatic confirmation",
-   "state": "todo",
-   "prs": []
+   "state": "done",
+   "prs": [478]
   },
   {
    "id": "CINV",
@@ -1245,6 +1245,13 @@
    "title": "Driver app: photos taken without network are kept and sent later; the queue retries by itself",
    "state": "done",
    "prs": [482, 486]
+  },
+  {
+   "id": "RC10",
+   "group": "borest",
+   "title": "Acceptance rows read again against the code; tests for T04, T09 and the rights matrix; twenty screens against the charter",
+   "state": "done",
+   "prs": [0]
   },
   {
    "id": "CLX3",
