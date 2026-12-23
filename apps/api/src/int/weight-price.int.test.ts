@@ -917,7 +917,9 @@ describe("R208 BO-01 the alert of a price that holds a delivery", () => {
     ).map((a: any) => ({ ...a, handled_at: a.handled_at === null ? null : +a.handled_at }));
   const questions = async (order: string) =>
     (
-      await rows("select id from core.order_weight_prices where order_id = $1 order by seq", [order])
+      await rows("select id from core.order_weight_prices where order_id = $1 order by seq", [
+        order,
+      ])
     ).map((r: any) => r.id as string);
   const alert = (question: string, why: "refused" | "silent", closed: number | null = null) => ({
     rule: "R208",
@@ -980,9 +982,6 @@ describe("R208 BO-01 the alert of a price that holds a delivery", () => {
     expect(await alerts(order)).toEqual([silent, alert(question!, "refused")]);
     await setStatus(order, parcels, "returned", "returned");
     await pass(asked + 26 * HOUR);
-    expect(await alerts(order)).toEqual([
-      silent,
-      alert(question!, "refused", asked + 26 * HOUR),
-    ]);
+    expect(await alerts(order)).toEqual([silent, alert(question!, "refused", asked + 26 * HOUR)]);
   });
 });
