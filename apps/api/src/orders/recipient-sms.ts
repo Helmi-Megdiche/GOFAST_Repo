@@ -4,7 +4,8 @@ import { sql } from "drizzle-orm";
 import ar from "@fastgo/i18n/messages/ar.json" with { type: "json" };
 import en from "@fastgo/i18n/messages/en.json" with { type: "json" };
 import fr from "@fastgo/i18n/messages/fr.json" with { type: "json" };
-import { BUSY_CODES, type Db, pgCode } from "../db/index.ts";
+import type { Db } from "../db/index.ts";
+import { runOutboxPass } from "../db/outbox-pass.ts";
 import type { SmsSender } from "../auth/sms.ts";
 import { PROVISIONAL } from "../provisional.ts";
 import { hashOf, mintRecipientToken, type WorkerWarn } from "./tracking-sms.ts";
@@ -15,7 +16,6 @@ import { hashOf, mintRecipientToken, type WorkerWarn } from "./tracking-sms.ts";
  */
 export const RECIPIENT_SMS_TOPICS = ["sms.departure", "sms.failed", "sms.delivered"] as const;
 type Topic = (typeof RECIPIENT_SMS_TOPICS)[number];
-const MAX_ATTEMPTS = 3;
 const templates = {
   fr: fr.apiSms,
   ar: ar.apiSms,
@@ -28,7 +28,6 @@ const KEYS: Record<Topic, "departure" | "deliveryFailed" | "delivered"> = {
   "sms.delivered": "delivered",
 };
 const logger = new Logger("worker");
-const LIMIT_CODES = new Set<string>([...BUSY_CODES, "57014"]);
 
 /**
  * The text, in the order's language at send time (R904): the number is the same in the three; only the failure SMS has the link, no amount, no
@@ -48,10 +47,8 @@ export function recipientSmsText(
     .replace("{link}", link ?? "");
 }
 
-type Row = { id: string; attempts: number; topic: Topic; payload: { order_id?: string } };
-
 /**
- * One pass over the recipient SMS of the outbox, as the tracking SMS: each row in its own savepoint (3 tries); the phone, the number and the
+ * One pass over the recipient SMS of the outbox, as the tracking SMS: the pass of `runOutboxPass` (3 tries); the phone, the number and the
  * language are read now through `core.sms_tracking_payload` (nothing for a closed account, R105); the failure SMS mints a fresh link of the
  * same lifetime as the tracking SMS's (R503: the recipient picks a new window there); the payload is emptied after the send or the last try.
  * Returns how many rows were closed.
@@ -63,88 +60,50 @@ export async function runRecipientSms(
   now: () => Date = () => new Date(),
   warn: WorkerWarn = (line) => logger.warn(line),
 ): Promise<number> {
-  return db.withWorker(async (tx) => {
-    const rows = (
-      await tx.execute(sql`
-        select id, attempts, topic, payload from core.outbox
-         where topic in (${sql.join(
-           RECIPIENT_SMS_TOPICS.map((t) => sql`${t}`),
-           sql`, `,
-         )}) and processed_at is null
-         order by created_at limit 20 for update skip locked`)
-    ).rows as Row[];
-    let closed = 0;
-    for (const row of rows) {
-      let found:
-        { p: { phone: string; tracking_number: string; locale: string } | null } | undefined;
-      let token = "";
-      let final = false;
-      try {
-        found = await tx.transaction(async (sp) => {
-          const got = (
-            await sp.execute(
-              sql`select core.sms_tracking_payload(${row.payload.order_id ?? null}::uuid) as p`,
-            )
-          ).rows[0] as typeof found;
-          if (got?.p && row.topic === "sms.failed") {
-            // decided now, from the parcels' state: the link is the same either way, only the text differs
-            final = !(
-              (
-                await sp.execute(
-                  sql`select core.recipient_retry_left(${row.payload.order_id}::uuid, ${DELIVERY_ATTEMPTS_MAX}::integer) as left`,
-                )
-              ).rows[0] as { left: boolean }
-            ).left;
-            token = mintRecipientToken();
-            const expires = new Date(now().getTime() + PROVISIONAL.recipientLinkDays * 86_400_000);
-            await sp.execute(
-              sql`select core.mint_recipient_link(${row.payload.order_id}::uuid, ${hashOf(token)}, ${expires}::timestamptz)`,
-            );
-          }
-          return got;
-        });
-      } catch (error) {
-        const code = pgCode(error) ?? "unknown";
-        if (LIMIT_CODES.has(code)) {
-          warn(JSON.stringify({ event: "worker_db_limit", job: "sms_recipient", code }));
-          break;
+  return runOutboxPass<{ order_id?: string }>(
+    db,
+    { topics: RECIPIENT_SMS_TOPICS, job: "sms_recipient", now, warn },
+    async (row) => {
+      const topic = row.topic as Topic;
+      // committed before the send: the order's lock ends here, with the minted link kept (GH-335)
+      const { found, token, final } = await db.withWorker(async (own) => {
+        const got = (
+          await own.execute(
+            sql`select core.sms_tracking_payload(${row.payload.order_id ?? null}::uuid) as p`,
+          )
+        ).rows[0] as { p: { phone: string; tracking_number: string; locale: string } | null };
+        let token = "";
+        let final = false;
+        if (got.p && topic === "sms.failed") {
+          // decided now, from the parcels' state: the link is the same either way, only the text differs
+          final = !(
+            (
+              await own.execute(
+                sql`select core.recipient_retry_left(${row.payload.order_id}::uuid, ${DELIVERY_ATTEMPTS_MAX}::integer) as left`,
+              )
+            ).rows[0] as { left: boolean }
+          ).left;
+          token = mintRecipientToken();
+          const expires = new Date(now().getTime() + PROVISIONAL.recipientLinkDays * 86_400_000);
+          await own.execute(
+            sql`select core.mint_recipient_link(${row.payload.order_id}::uuid, ${hashOf(token)}, ${expires}::timestamptz)`,
+          );
         }
-        warn(
-          JSON.stringify({ event: "worker_row_error", job: "sms_recipient", row: row.id, code }),
+        return { found: got.p, token, final };
+      });
+      if (!found) return null;
+      const lang = found.locale in templates ? found.locale : "fr";
+      return () =>
+        sender.send(
+          found.phone,
+          recipientSmsText(
+            topic,
+            found.locale,
+            found.tracking_number,
+            token ? `${webUrl}/${lang}/d/${token}` : undefined,
+            final,
+          ),
         );
-      }
-      let done = false;
-      if (found !== undefined) {
-        if (!found.p) done = true;
-        else {
-          try {
-            const lang = found.p.locale in templates ? found.p.locale : "fr";
-            await sender.send(
-              found.p.phone,
-              recipientSmsText(
-                row.topic,
-                found.p.locale,
-                found.p.tracking_number,
-                token ? `${webUrl}/${lang}/d/${token}` : undefined,
-                final,
-              ),
-            );
-            done = true;
-          } catch {
-            // the reason is not logged: it could hold a phone
-          }
-        }
-      }
-      const attempts = row.attempts + 1;
-      if (done || attempts >= MAX_ATTEMPTS) {
-        await tx.execute(
-          sql`update core.outbox set attempts = ${attempts}, processed_at = ${now()}, payload = '{}'::jsonb where id = ${row.id}`,
-        );
-        closed += 1;
-      } else {
-        await tx.execute(sql`update core.outbox set attempts = ${attempts} where id = ${row.id}`);
-      }
-    }
-    return closed;
-  });
+    },
+  );
 }

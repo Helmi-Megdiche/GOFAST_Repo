@@ -49,6 +49,13 @@ describe("one door to the database (T55 support)", () => {
     });
   }
 
+  it("GH-335 no code calls .transaction(): on a `Tx` it commits the transaction", () => {
+    const hits = code
+      .filter((f) => /\.transaction\s*\(/.test(stripComments(readFileSync(f, "utf8"))))
+      .map((f) => relative(SRC, f));
+    expect(hits).toEqual([]);
+  });
+
   it("the db module does not export the pool", () => {
     const index = readFileSync(join(SRC, "db", "index.ts"), "utf8");
     expect(index).not.toMatch(/from\s+["']pg["']|\bPool\b/);

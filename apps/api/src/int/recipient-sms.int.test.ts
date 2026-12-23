@@ -466,6 +466,26 @@ describe("T12 R503 SUI-04: a parcel the recipient did not answer for within 24 h
   });
 });
 
+describe("R503 GH-335: each parcel of the return pass has its own transaction", () => {
+  it("R503 GH-335: app.role is still `worker` when the second parcel moves", async () => {
+    const s = await seed({ orderStatus: "in_transit", parcels: [failed(25), failed(25)] });
+    await q(`create table public.seen_role (parcel uuid, role text)`);
+    await q(`create function public.see_role() returns trigger language plpgsql security definer as $$
+      begin insert into public.seen_role values (new.id, current_setting('app.role', true)); return new; end $$`);
+    await q(`create trigger see_role after update of status on core.parcels
+      for each row execute function public.see_role()`);
+    try {
+      await returns();
+      const seen = await q(`select role from public.seen_role where parcel = any($1)`, [s.parcels]);
+      expect(seen.rows.map((r) => r.role)).toEqual(["worker", "worker"]);
+    } finally {
+      await q(`drop trigger see_role on core.parcels`);
+      await q(`drop function public.see_role()`);
+      await q(`drop table public.seen_role`);
+    }
+  });
+});
+
 describe("SUI-04 R501 T12 the recipient hears each moment once, through the real routes", () => {
   it("SUI-04 accept, deliveryFailed on 2 parcels (and its replay), a retry and the proofs: one row per moment and per step, one SMS each", async () => {
     const env = await startDelivery();
@@ -544,4 +564,35 @@ describe("SUI-04 R501 T12 the recipient hears each moment once, through the real
       await env.stop();
     }
   }, 240_000);
+});
+
+describe("R406 R903 GH-335: the send of the recipient SMS", () => {
+  it.each(["sms.departure", "sms.failed", "sms.delivered"])(
+    "%s holds no lock on the order: an edit's lock is given while the SMS is being sent",
+    async (topic) => {
+      await q("delete from core.outbox");
+      const s = await seed();
+      await q("delete from core.outbox");
+      await q("insert into core.outbox (topic, payload) values ($1, $2)", [
+        topic,
+        JSON.stringify({ order_id: s.order }),
+      ]);
+      const locks: string[] = [];
+      class Locking extends SmsSender {
+        override async send(): Promise<void> {
+          // what editOrder takes, on another connection
+          locks.push(
+            await q("select 1 from core.orders where id = $1 for no key update nowait", [
+              s.order,
+            ]).then(
+              () => "given",
+              (e: { code: string }) => e.code,
+            ),
+          );
+        }
+      }
+      expect(await runRecipientSms(workerDb, new Locking(), WEB)).toBe(1);
+      expect(locks).toEqual(["given"]);
+    },
+  );
 });

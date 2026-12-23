@@ -84,7 +84,7 @@ export type WorkerLoops = {
  * 24 h, with the scope of the order, R202), and the late cash handovers (R304: one alert per session), the purge of the positions older than 90 days (D9), and the offers of missions nobody answered (R303: expiry, the next driver, the alert after the refusals), the orders that wait too long for their confirmation (R210: one alert for the agents), the alerts of staff (R407: `proofMissing`; the settled ones are closed), and the chain over the new audit entries (R805: the only line a pass logs on success holds the head of the chain). A failed pass is retried by the next one. Nothing of the error
  * is logged (it could hold a phone), except one line with the job and the Postgres code when a database limit
  * stopped it (#139: 55P03 lock not given in time, 57014 statement too long). The tracking SMS job also handles a database
- * error row by row itself (#188: a savepoint per row, the same line, and one `worker_row_error` line with the row id). The jobs'
+ * error row by row itself (#188, `runOutboxPass`: a transaction per row, the same line, and one `worker_row_error` line with the row id). The jobs'
  * own code is not here.
  * With a file store, the images of the proofs older than 12 months are erased (CLX8, D9) once a day, with a first pass a few minutes
  * after the start: a daily interval alone never fires on a worker restarted by every deploy. A pass stopped by stop() ends after the
