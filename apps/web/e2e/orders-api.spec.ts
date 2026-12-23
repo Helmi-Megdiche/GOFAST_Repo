@@ -38,6 +38,7 @@ const me = {
   google: false,
   locale: "fr",
   notifications: NOTIFICATIONS,
+  suspended: false,
 };
 
 type Order = components["schemas"]["Order"];

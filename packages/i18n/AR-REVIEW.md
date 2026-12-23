@@ -4847,6 +4847,11 @@ native-speaker review before release (CLAUDE.md).
 | `order.slot.onDate` | يوم {date}، من {start} إلى {end} | Le {date}, de {start} à {end} | [ ] |
 | `order.slot.today` | اليوم، من {start} إلى {end} | Aujourd'hui, de {start} à {end} | [ ] |
 | `order.slot.tomorrow` | غدًا، من {start} إلى {end} | Demain, de {start} à {end} | [ ] |
+| `order.suspended.companyTitle` | حساب شركتك موقوف | Le compte de votre entreprise est suspendu | [ ] |
+| `order.suspended.contact` | اتصل بـ GOFAST | Contacter GOFAST | [ ] |
+| `order.suspended.orders` | عرض طلباتي | Voir mes commandes | [ ] |
+| `order.suspended.text` | لا يمكنك تسجيل طلب جديد في الوقت الحالي. طلباتك المسجلة سابقاً مستمرة ويمكنك دائماً متابعتها. لاستعادة حسابك، اتصل بـ GOFAST. | Vous ne pouvez pas passer de nouvelle commande pour le moment. Vos commandes déjà passées continuent et vous pouvez toujours les suivre. Pour rétablir votre compte, contactez GOFAST. | [ ] |
+| `order.suspended.title` | حسابك موقوف | Votre compte est suspendu | [ ] |
 | `orders.cancel.button` | إلغاء الطلب | Annuler la commande | [ ] |
 | `orders.cancel.canceled.applies` | رسوم الإلغاء: <fee></fee>. | Frais d'annulation : <fee></fee>. | [ ] |
 | `orders.cancel.canceled.backOfficeDecides` | قد تُطبَّق رسوم: ستؤكد لك GOFAST ذلك. | Des frais peuvent s'appliquer : GOFAST vous le confirmera. | [ ] |
@@ -5078,8 +5083,11 @@ native-speaker review before release (CLAUDE.md).
 | `profile.close.refused.amountDue` | هناك مبلغ مستحق على حسابك. سدّده قبل إغلاق حسابك. | Un montant reste à régler sur votre compte. Réglez-le avant de fermer votre compte. | [ ] |
 | `profile.close.refused.dismiss` | إغلاق | Fermer | [ ] |
 | `profile.close.refused.lastAdmin` | أنت المسؤول الوحيد في شركتك. عيّن مسؤولاً آخر أو احذف بقية الأعضاء قبل إغلاق حسابك. | Vous êtes le seul administrateur de votre entreprise. Nommez un autre administrateur ou retirez les autres membres avant de fermer votre compte. | [ ] |
+| `profile.close.refused.openClaim` | لا تزال هناك شكوى قيد المعالجة. يمكنك إغلاق حسابك بعد حلها. | Une réclamation est encore en cours. Vous pourrez fermer votre compte quand elle sera résolue. | [ ] |
+| `profile.close.refused.seeClaims` | عرض شكاواي | Voir mes réclamations | [ ] |
 | `profile.close.refused.seeInvoices` | عرض فواتيري | Voir mes factures | [ ] |
 | `profile.close.refused.seeOrders` | عرض طلباتي | Voir mes commandes | [ ] |
+| `profile.close.refused.seeOwed` | عرض المبلغ المستحق | Voir ce que je dois | [ ] |
 | `profile.close.refused.seeTeam` | عرض فريقي | Voir mon équipe | [ ] |
 | `profile.close.refused.title` | لا يمكنك إغلاق حسابك حاليًا | Vous ne pouvez pas fermer votre compte pour le moment | [ ] |
 | `profile.close.text` | سيُمحى اسمك وهاتفك وبريدك الإلكتروني ولن تتمكن من تسجيل الدخول بها. تبقى فواتيرك محفوظة. لا يمكن التراجع عن هذا الإجراء. | Votre nom, votre téléphone et votre e-mail seront effacés, et vous ne pourrez plus vous connecter avec. Vos factures restent conservées. Cette action est définitive. | [ ] |

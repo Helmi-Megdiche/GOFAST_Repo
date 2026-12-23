@@ -49,6 +49,7 @@ const me = (userId: string, kind = "customer") => ({
   google: false,
   locale: "fr",
   notifications: {},
+  suspended: false,
 });
 
 beforeEach(() => {

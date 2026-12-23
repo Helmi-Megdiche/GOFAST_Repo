@@ -1208,6 +1208,13 @@
       "placeholder": "Choisissez un point d'enlèvement",
       "failed": "Impossible de charger vos points d'enlèvement.",
       "retry": "Réessayer"
+    },
+    "suspended": {
+      "title": "Votre compte est suspendu",
+      "companyTitle": "Le compte de votre entreprise est suspendu",
+      "text": "Vous ne pouvez pas passer de nouvelle commande pour le moment. Vos commandes déjà passées continuent et vous pouvez toujours les suivre. Pour rétablir votre compte, contactez GOFAST.",
+      "contact": "Contacter GOFAST",
+      "orders": "Voir mes commandes"
     }
   },
   "auth": {
@@ -1911,7 +1918,10 @@
         "seeInvoices": "Voir mes factures",
         "dismiss": "Fermer",
         "lastAdmin": "Vous êtes le seul administrateur de votre entreprise. Nommez un autre administrateur ou retirez les autres membres avant de fermer votre compte.",
-        "seeTeam": "Voir mon équipe"
+        "seeTeam": "Voir mon équipe",
+        "openClaim": "Une réclamation est encore en cours. Vous pourrez fermer votre compte quand elle sera résolue.",
+        "seeClaims": "Voir mes réclamations",
+        "seeOwed": "Voir ce que je dois"
       },
       "unknown": "Nous ne savons pas si votre compte a été fermé. Connectez-vous pour le vérifier."
     },

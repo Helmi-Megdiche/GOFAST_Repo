@@ -5039,6 +5039,8 @@ export interface components {
             phone_verified: boolean;
             /** @description Staff or team role (an `x-roles` slug); null for a customer. The cahier does not detail the roles inside a company (regles.md:193), so a merchant gets `admin` or `user`. */
             role: string | null;
+            /** @description BO-10, BOR8: true while GOFAST staff have suspended this customer (for a merchant's member, the company), so a new order is refused with 422 `accountSuspended`; always false for staff; the reason is never given here. */
+            suspended: boolean;
             /** @description The person signed in. The account itself for a customer, a team member for a merchant. */
             user_id: components["schemas"]["ResourceId"];
         };

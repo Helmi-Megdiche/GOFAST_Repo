@@ -821,10 +821,15 @@ export class AuthService {
       t.execute(
         sql`select a.kind, a.role, a.full_name, a.phone_e164, a.phone_verified_at, a.email, a.email_verified_at,
                    (a.google_sub is not null) as google, a.locale,
-                   a.notify_sms, a.notify_email, a.notify_offers, m.role as member_role
+                   a.notify_sms, a.notify_email, a.notify_offers, m.role as member_role,
+                   -- BO-10: a merchant's company is what staff suspend, never the member's own row. Never the reason.
+                   case a.kind when 'merchant' then c.suspended_at is not null
+                               when 'customer' then a.suspended_at is not null
+                               else false end as suspended
               from core.accounts a
               left join core.company_members m
                      on m.account_id = a.id and m.company_id = ${actor.role === "merchant" ? actor.accountId : null}::uuid
+              left join core.companies c on c.id = m.company_id
              where a.id = ${actor.userId}::uuid`,
       );
     const r = (await (tx ? read(tx) : this.d.db.withActor(actor, read))).rows[0] as
@@ -842,6 +847,7 @@ export class AuthService {
           notify_email: boolean;
           notify_offers: boolean;
           member_role: string | null;
+          suspended: boolean;
         }
       | undefined;
     if (!r) throw new ApiError("AUTH_REQUIRED");
@@ -861,6 +867,7 @@ export class AuthService {
       google: r.google,
       locale: r.locale,
       notifications: { sms: r.notify_sms, email: r.notify_email, offers: r.notify_offers },
+      suspended: r.suspended,
     } as Me;
   }
 
