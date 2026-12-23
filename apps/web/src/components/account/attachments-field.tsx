@@ -35,6 +35,7 @@ export function AttachmentsField({
 }) {
   const t = useTranslations("claims.new");
   const input = useRef<HTMLInputElement>(null);
+  const root = useRef<HTMLDivElement>(null);
   const helpId = useId();
   const errorId = useId();
   const { rows, dropped } = attachments;
@@ -45,8 +46,20 @@ export function AttachmentsField({
       ? t("errors.filesBlocked")
       : null;
 
+  /** The row's remove button goes with it: the focus moves on first, so a keyboard is not lost. */
+  const remove = (localId: string) => {
+    const buttons = [...(root.current?.querySelectorAll<HTMLElement>("[data-remove]") ?? [])];
+    const index = rows.findIndex((row) => row.localId === localId);
+    const next =
+      buttons[index + 1] ??
+      buttons[index - 1] ??
+      root.current?.querySelector<HTMLElement>("[data-add]");
+    next?.focus();
+    attachments.remove(localId);
+  };
+
   return (
-    <div className="flex flex-col">
+    <div ref={root} className="flex flex-col">
       <input
         ref={input}
         type="file"
@@ -73,7 +86,7 @@ export function AttachmentsField({
                 invalid={row.localId === firstBad}
                 errorId={error ? errorId : undefined}
                 onRetry={() => attachments.retry(row.localId)}
-                onRemove={() => attachments.remove(row.localId)}
+                onRemove={() => remove(row.localId)}
               />
             ))}
           </ul>
@@ -90,6 +103,7 @@ export function AttachmentsField({
       </div>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <Button
+          data-add
           type="button"
           variant="ghost"
           className="h-auto min-h-11 w-full py-2 whitespace-normal sm:w-auto"
@@ -174,6 +188,7 @@ function Row({
   const stateId = useId();
   const bad = isBadRow(row);
   const failed = row.state.status === "failed";
+  const removeButton = useRef<HTMLButtonElement>(null);
   const describedBy = bad ? [stateId, errorId].filter(Boolean).join(" ") : undefined;
   const { name } = row.file;
 
@@ -211,7 +226,10 @@ function Row({
             aria-disabled={locked || undefined}
             data-invalid={invalid ? "true" : undefined}
             onClick={() => {
-              if (!locked) onRetry();
+              if (locked) return;
+              // This button goes away with the failure: the focus stays on its row.
+              removeButton.current?.focus();
+              onRetry();
             }}
           >
             <Icon name="ref" size="sm" />
@@ -220,6 +238,8 @@ function Row({
         ) : null}
       </div>
       <button
+        ref={removeButton}
+        data-remove
         type="button"
         aria-label={t("removeAttachment", { name })}
         aria-describedby={describedBy}

@@ -17,7 +17,11 @@ import { axe, noOverflow } from "./helpers";
 
 type S = components["schemas"];
 type FileMeta = S["TicketAttachment"];
-type Reply = { status: number; body?: unknown } | { status: number; raw: Buffer; type: string };
+type Reply =
+  | { status: number; body?: unknown }
+  | { status: number; raw: Buffer; type: string }
+  /** The request arrived, its answer never does. */
+  | { lost: true };
 type Call = {
   method: string;
   path: string;
@@ -146,8 +150,9 @@ const ORDER: S["Order"] = {
   fragile: false,
 };
 
-/** The name of the file in a multipart body. */
-const sentName = (call: Call) => /filename="([^"]+)"/.exec(call.multipart)?.[1] ?? "";
+/** The name of the file in a multipart body (read byte for byte, so decoded here). */
+const sentName = (call: Call) =>
+  Buffer.from(/filename="([^"]+)"/.exec(call.multipart)?.[1] ?? "", "latin1").toString("utf8");
 
 /** An upload the API accepts: the answer carries the name it was sent with. */
 function accept(): Handler {
@@ -220,6 +225,7 @@ async function fakeApi(
       return route.fulfill({ status: 501 });
     }
     const reply = await handler(call);
+    if ("lost" in reply) return route.abort("connectionreset");
     if ("raw" in reply) {
       // The contract check reads JSON bodies only: it would take these bytes for a body it does not list.
       return route.fulfill({
@@ -273,6 +279,8 @@ const send = (page: Page, t: Catalog) =>
   main(page).getByRole("button", { name: t.claims.new.submit, exact: true });
 const reply = (page: Page, t: Catalog) =>
   main(page).getByRole("button", { name: t.claims.detail.reply.submit, exact: true });
+const removeButton = (page: Page, t: Catalog, name: string) =>
+  row(page, name).getByRole("button", { name: fill(t.claims.new.removeAttachment, { name }) });
 const openName = (t: Catalog, name: string) =>
   new RegExp(`^${fill(t.claims.detail.openFile, { name, size: ".+" })}$`);
 
@@ -564,6 +572,151 @@ for (const [locale, t] of LOCALES) {
       await expect(main(page).getByRole("alert")).toHaveText(t.claims.detail.openFailed);
       await expect(page.getByRole("dialog")).toHaveCount(0);
     });
+
+    test("ESP-06 EX10: a name with an apostrophe is sent with the curly one, the row keeps the person's own", async ({
+      page,
+    }) => {
+      const api = await fakeApi(page, { [UPLOAD]: accept() });
+      await openNew(page, locale, t);
+      await picker(page).setInputFiles(picture("l'emballage.png"));
+      await expect(row(page, "l'emballage.png")).toContainText(texts.ready);
+      expect(api.calls(UPLOAD).map(sentName)).toEqual(["l’emballage.png"]);
+    });
+
+    test("ESP-06 keyboard: after a retry the focus is on the file's remove button", async ({
+      page,
+    }) => {
+      let n = 0;
+      await fakeApi(page, {
+        [UPLOAD]: (call) =>
+          ++n === 1
+            ? { status: 503, body: err("PROVIDER_UNAVAILABLE") }
+            : { status: 201, body: meta(1, sentName(call)) },
+      });
+      await openNew(page, locale, t);
+      await picker(page).setInputFiles(picture("colis.png"));
+      const retry = row(page, "colis.png").getByRole("button", {
+        name: fill(texts.retryName, { name: "colis.png" }),
+      });
+      await retry.press("Enter");
+      await expect(row(page, "colis.png")).toContainText(texts.ready);
+      await expect(removeButton(page, t, "colis.png")).toBeFocused();
+    });
+
+    test("ESP-06 keyboard: after a removal the focus is on the next file, else the previous one, else Add", async ({
+      page,
+    }) => {
+      await fakeApi(page, { [UPLOAD]: accept() });
+      await openNew(page, locale, t);
+      await picker(page).setInputFiles([pdf("un.pdf"), pdf("deux.pdf"), pdf("trois.pdf")]);
+      await expect(row(page, "trois.pdf")).toContainText(texts.ready);
+      await removeButton(page, t, "deux.pdf").press("Enter");
+      await expect(removeButton(page, t, "trois.pdf")).toBeFocused();
+      await removeButton(page, t, "trois.pdf").press("Enter");
+      await expect(removeButton(page, t, "un.pdf")).toBeFocused();
+      await removeButton(page, t, "un.pdf").press("Enter");
+      await expect(main(page).getByRole("button", { name: texts.attach })).toBeFocused();
+    });
+
+    test("EX10 RV-39: a reply whose answer was lost, then edited, warns before it is sent twice", async ({
+      page,
+    }) => {
+      let posts = 0;
+      let uploads = 0;
+      const gone = () => refuse(422, "RULE_REFUSED", "attachment_ids", "attachmentNotFound");
+      const api = await fakeApi(page, {
+        [UPLOAD]: (call) => ({ status: 201, body: meta(++uploads, sentName(call)) }),
+        [REPLY]: () => {
+          posts += 1;
+          if (posts === 1) return { lost: true };
+          if (posts < 4) return gone();
+          return { status: 201, body: message(2, "client", "Voici la photo, corrigée.") };
+        },
+      });
+      await openThread(page, locale);
+      const box = main(page).getByRole("textbox");
+      await box.fill("Voici la photo.");
+      await picker(page).setInputFiles(picture("colis.png"));
+      await expect(row(page, "colis.png")).toContainText(texts.ready);
+      await reply(page, t).click();
+      await expect(main(page).getByRole("alert")).toContainText(problems.network);
+
+      await box.fill("Voici la photo, corrigée.");
+      await reply(page, t).click();
+      const alert = main(page).getByRole("alert");
+      await expect(alert).toContainText(problems.maybeSent);
+      await expect(row(page, "colis.png")).toContainText(texts.ready);
+      await expect(main(page).getByText(problems.fileExpired)).toHaveCount(0);
+      await expectClean(page);
+      const reads = api.calls("GET /v1/tickets/T-3001").length;
+      await alert.getByRole("button", { name: t.claims.detail.reply.refresh }).click();
+      await expect.poll(() => api.calls("GET /v1/tickets/T-3001").length).toBe(reads + 1);
+      await expect(box).toHaveValue("Voici la photo, corrigée.");
+      await expect(row(page, "colis.png")).toContainText(texts.ready);
+      expect(api.calls(REPLY)).toHaveLength(2);
+
+      // Sent again all the same: the files have to go again, so the person is not stuck.
+      await reply(page, t).click();
+      await expect(row(page, "colis.png")).toContainText(problems.fileExpired);
+      await expect(main(page).getByText(problems.maybeSent)).toHaveCount(0);
+      await row(page, "colis.png")
+        .getByRole("button", { name: fill(texts.retryName, { name: "colis.png" }) })
+        .click();
+      await expect(row(page, "colis.png")).toContainText(texts.ready);
+      await reply(page, t).click();
+      await expect(box).toHaveValue("");
+      expect(api.calls(REPLY).map((c) => c.body)).toEqual([
+        { message: "Voici la photo.", attachment_ids: [uuid(901)] },
+        { message: "Voici la photo, corrigée.", attachment_ids: [uuid(901)] },
+        { message: "Voici la photo, corrigée.", attachment_ids: [uuid(901)] },
+        { message: "Voici la photo, corrigée.", attachment_ids: [uuid(902)] },
+      ]);
+    });
+
+    for (const space of ["compte", "pro"] as const) {
+      test(`EX10 RV-39 ${space}: a new claim whose answer was lost, then edited, warns before it is made twice`, async ({
+        page,
+      }) => {
+        let posts = 0;
+        const api = await fakeApi(
+          page,
+          {
+            [UPLOAD]: accept(),
+            [CREATE]: () =>
+              ++posts === 1
+                ? { lost: true }
+                : refuse(422, "RULE_REFUSED", "attachment_ids", "attachmentNotFound"),
+          },
+          space === "pro" ? "merchant" : "customer",
+        );
+        await openNew(page, locale, t, space);
+        await picker(page).setInputFiles(picture("colis.png"));
+        await expect(row(page, "colis.png")).toContainText(texts.ready);
+        await send(page, t).click();
+        await expect(main(page).getByRole("alert")).toContainText(problems.network);
+
+        await page.getByLabel(texts.message).fill("Voir la photo, corrigée.");
+        await send(page, t).click();
+        const alert = main(page).getByRole("alert");
+        await expect(alert).toContainText(problems.maybeSent);
+        await expect(alert.getByRole("link", { name: texts.viewClaims })).toHaveAttribute(
+          "href",
+          `/${locale}/${space}/reclamations`,
+        );
+        await expect(row(page, "colis.png")).toContainText(texts.ready);
+        await expectClean(page);
+        expect(api.calls(CREATE)).toHaveLength(2);
+
+        await send(page, t).click();
+        await expect(row(page, "colis.png")).toContainText(problems.fileExpired);
+        await expect(main(page).getByText(problems.maybeSent)).toHaveCount(0);
+        expect(api.calls(CREATE).map((c) => c.body?.message)).toEqual([
+          "Voir les photos.",
+          "Voir la photo, corrigée.",
+          "Voir la photo, corrigée.",
+        ]);
+      });
+    }
 
     test("ESP-06: at 360 px the rows of every state and the files of a thread fit and pass axe", async ({
       page,

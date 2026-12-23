@@ -24,6 +24,7 @@ import type { AttachmentMeta } from "../data/claim-model";
 import type { ClaimsPort } from "../data/ports";
 import type { createApiClient } from "./client";
 import { asErrorBody, AuthRequiredError, fieldNamesOf } from "./errors";
+import { wireName } from "./file-name";
 import { fail, listAll } from "./orders-read";
 
 type Client = ReturnType<typeof createApiClient>;
@@ -87,7 +88,10 @@ function uploadRefusal(status: number, error: unknown): UploadResult {
   // Caddy's 413 (a body over its cap) is not the contract's error and has no JSON body.
   if (status === 413) return { status: "refused", reason: "tooLarge" };
   if (status === 429) return { status: "wait" };
-  if (status === 403) return { status: "refused", reason: "accessDenied" };
+  // A 403 without this code is not the API's: the proxy's firewall, which says nothing about the account.
+  if (status === 403 && asErrorBody(error)?.error.code === "ACCESS_DENIED") {
+    return { status: "refused", reason: "accessDenied" };
+  }
   const reason = asErrorBody(error)?.error.fields?.find((f) => f.name === "file")?.reason;
   if (status === 400 && (reason === "tooLarge" || reason === "badType")) {
     return { status: "refused", reason };
@@ -291,7 +295,7 @@ export function createApiClaims(
           body: { file: file.name },
           bodySerializer: () => {
             const form = new FormData();
-            form.append("file", file, file.name);
+            form.append("file", file, wireName(file.name));
             return form;
           },
         });

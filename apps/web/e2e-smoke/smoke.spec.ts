@@ -834,7 +834,8 @@ test.describe("the merchant's orders: list, search, detail, slip, cancel", () =>
     const uploaded = page.waitForResponse(answered("POST", "/v1/ticket-attachments"));
     await page
       .locator('input[type="file"]')
-      .setInputFiles({ name: "colis-test.png", mimeType: "image/png", buffer: SMALL_PNG });
+      // An apostrophe: the proxy's firewall refuses it in a file name, so the web sends the curly one.
+      .setInputFiles({ name: "l'emballage.png", mimeType: "image/png", buffer: SMALL_PNG });
     const upload = await uploaded;
     expect(upload.status(), "the API scans and stores the file").toBe(201);
     const { id: fileId } = (await upload.json()) as { id: string };
@@ -846,13 +847,17 @@ test.describe("the merchant's orders: list, search, detail, slip, cancel", () =>
 
     const read = page.waitForResponse(answered("GET", `/v1/tickets/${ref}/attachments/${fileId}`));
     await main(page)
-      .getByRole("button", { name: /colis-test\.png/ })
+      .getByRole("button", { name: /l’emballage\.png/ })
       .click();
     const file = await read;
     expect(file.status(), "the API gives the file back").toBe(200);
     expect(file.headers()["content-type"]).toContain("image/png");
-    expect((await file.body()).equals(SMALL_PNG), "the same bytes").toBe(true);
-    await expect(page.getByRole("dialog").getByRole("img")).toBeVisible();
+    // Read once more outside the page: the bytes as the server sends them, in hex so that a difference shows.
+    const again = await page.request.get(new URL(file.url()).pathname);
+    expect(again.status()).toBe(200);
+    expect((await again.body()).toString("hex"), "the same bytes").toBe(SMALL_PNG.toString("hex"));
+    // Drawn, not only there: the page received a whole picture.
+    await expect(page.getByRole("dialog").getByRole("img")).toHaveJSProperty("naturalWidth", 1);
     await page.getByRole("button", { name: fr.claims.detail.close }).click();
 
     test.skip(!existsSync(SEED_STATE), "SMK-02 saved no session");

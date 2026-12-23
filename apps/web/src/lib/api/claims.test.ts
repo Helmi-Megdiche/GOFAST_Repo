@@ -590,6 +590,25 @@ describe("ESP-06 EX10: api claims adapter, files", () => {
     expect(calls[0]!.body).toContain('name="file"; filename="colis.png"');
   });
 
+  it("sends a name the proxy's firewall takes (CRS 920120)", async () => {
+    const { claims, calls } = setup(() => json(201, wire));
+    const own = new File(["abc"], "l'emballage;v=2.png", { type: "image/png" });
+    await claims.uploadAttachment(SESSION, own, "k");
+    expect(calls[0]!.body).toContain('filename="l’emballage_v_2.png"');
+  });
+
+  it("a 403 that is not the contract's ACCESS_DENIED (a firewall) is unavailable", async () => {
+    for (const answer of [
+      new Response("", { status: 403 }),
+      new Response("Forbidden", { status: 403 }),
+      json(403, err("INTERNAL_ERROR")),
+    ]) {
+      expect(await setup(() => answer).claims.uploadAttachment(SESSION, picked, "k")).toEqual({
+        status: "unavailable",
+      });
+    }
+  });
+
   it("maps every refusal", async () => {
     const upload = (status: number, body: unknown) =>
       setup(() => json(status, body)).claims.uploadAttachment(SESSION, picked, "k");

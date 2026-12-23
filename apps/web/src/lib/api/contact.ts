@@ -4,6 +4,7 @@ import type { FormErrorCode } from "../forms/schemas";
 import type { ContactField, ContactPort, ContactResult, ContactSubmission } from "../data/ports";
 import { createApiClient, UPLOAD_TIMEOUT_MS, type ApiClientOptions } from "./client";
 import { NetworkError, asErrorBody } from "./errors";
+import { wireName } from "./file-name";
 
 type Client = ReturnType<typeof createApiClient>;
 
@@ -82,7 +83,7 @@ function formOf(input: ContactSubmission, phone: string): FormData {
   if (input.trackingCode.trim() !== "") form.append("tracking_code", input.trackingCode);
   form.append("message", input.message);
   form.append("altcha", input.captcha);
-  if (input.attachment) form.append("file", input.attachment, input.attachment.name);
+  if (input.attachment) form.append("file", input.attachment, wireName(input.attachment.name));
   return form;
 }
 

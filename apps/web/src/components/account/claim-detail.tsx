@@ -8,12 +8,19 @@ import { DateTime } from "@/components/money";
 import { Link } from "@/i18n/navigation";
 import { ORDER_SPACES, type OrderSpace } from "@/lib/account/order-space";
 import { claimsPort } from "@/lib/data";
+import type { AttachmentMeta } from "@/lib/data/claim-model";
 import type { ClaimDetail, ClaimMessageView } from "@/lib/data/claims";
 import { AuthRequiredError } from "@/lib/api/errors";
 import { leaveForSignInOnce } from "@/lib/api/unauthorized";
 import { useSession } from "@/lib/data/use-session";
 import { AttachmentsField, isBadRow, isPendingRow } from "./attachments-field";
-import { ClaimRules, ClaimStateBadge, LinkedOrder, useRequestKey } from "./claim-parts";
+import {
+  ClaimRules,
+  ClaimStateBadge,
+  LinkedOrder,
+  useLostSend,
+  useRequestKey,
+} from "./claim-parts";
 import { MessageFiles } from "./message-files";
 import { useAttachments } from "./use-attachments";
 import { useLoader } from "./use-loader";
@@ -243,6 +250,9 @@ function ReplyForm({
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const keys = useRequestKey();
+  /** A reply whose answer was lost may be there already. */
+  const [maybeSent, setMaybeSent] = useState(false);
+  const lostSend = useLostSend();
 
   // After a send stopped by a file, the focus goes to that file.
   useEffect(() => {
@@ -259,6 +269,7 @@ function ReplyForm({
     event.preventDefault();
     if (inFlight.current || !session) return;
     setProblem(null);
+    setMaybeSent(false);
     if (!message.trim()) {
       setError(e("messageRequired"));
       return;
@@ -279,6 +290,7 @@ function ReplyForm({
       inFlight.current = false;
       setBusy(false);
     };
+    let posted: AttachmentMeta[] = [];
     try {
       const files = await attachments.settle();
       if (files === null) {
@@ -287,6 +299,7 @@ function ReplyForm({
         return;
       }
       const fingerprint = JSON.stringify([reference, message, files.map((f) => f.id)]);
+      posted = files;
       const result = await port.postMessage(
         session,
         reference,
@@ -302,8 +315,11 @@ function ReplyForm({
       } else if (result.status === "closed" || result.status === "archived") {
         onStale("closedNow");
       } else if (result.status === "refused" && result.error === "attachmentsExpired") {
-        attachments.expire();
-        blockOnFiles();
+        if (lostSend.wasSent(files)) setMaybeSent(true);
+        else {
+          attachments.expire();
+          blockOnFiles();
+        }
       } else if (result.status === "refused" && result.error === "messageTooLong") {
         setError(e("messageTooLong", { max: CLAIM_MESSAGE_MAX_CHARS }));
       } else {
@@ -315,6 +331,7 @@ function ReplyForm({
         leaveForSignInOnce(locale, window.location.pathname);
         return;
       }
+      lostSend.lost(posted);
       setProblem(e("network"));
     }
     release();
@@ -331,6 +348,22 @@ function ReplyForm({
           />
         </Field>
         {problem ? <Alert tone="error">{problem}</Alert> : null}
+        {maybeSent ? (
+          <Alert tone="error">
+            <span className="flex flex-col items-start gap-2">
+              {e("maybeSent")}
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                className="h-11"
+                onClick={onChanged}
+              >
+                {t("refresh")}
+              </Button>
+            </span>
+          </Alert>
+        ) : null}
         <AttachmentsField
           attachments={attachments}
           blocked={filesBlocked}

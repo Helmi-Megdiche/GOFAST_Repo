@@ -1755,11 +1755,12 @@
         "fileBadType": "Format non accepté : JPEG, PNG, WebP ou PDF seulement. Retirez ce fichier.",
         "fileInfected": "L'antivirus a refusé ce fichier. Retirez-le.",
         "fileTooManyUnsent": "Trop de fichiers ajoutés sans être envoyés. Retirez celui-ci ou réessayez demain.",
-        "fileWait": "Trop d'envois en peu de temps. Réessayez dans quelques minutes.",
+        "fileWait": "Trop d'envois en ce moment. Réessayez un peu plus tard.",
         "fileUnavailable": "Ce fichier n'a pas pu être envoyé. Réessayez.",
         "fileExpired": "Ce fichier doit être envoyé de nouveau. Réessayez.",
         "fileDenied": "Votre compte ne peut pas envoyer ce fichier. Retirez-le.",
-        "filesBlocked": "Retirez ou renvoyez les fichiers signalés, puis envoyez votre message."
+        "filesBlocked": "Retirez ou renvoyez les fichiers signalés, puis envoyez votre message.",
+        "maybeSent": "Votre message précédent a peut-être déjà été enregistré. Vérifiez avant de l'envoyer de nouveau."
       },
       "categoryPlaceholder": "Choisissez un sujet",
       "number": "Numéro de suivi de la commande",
@@ -1769,7 +1770,8 @@
       "ready": "Prêt à envoyer",
       "retry": "Réessayer",
       "retryName": "Réessayer {name}",
-      "sendingFiles": "Envoi des fichiers…"
+      "sendingFiles": "Envoi des fichiers…",
+      "viewClaims": "Voir mes réclamations"
     },
     "rules": {
       "title": "À savoir",
@@ -1805,7 +1807,8 @@
       "invoice": "Facture contestée",
       "reply": {
         "label": "Votre réponse",
-        "submit": "Envoyer"
+        "submit": "Envoyer",
+        "refresh": "Actualiser les échanges"
       },
       "reopen": {
         "text": "Cette réclamation est close. Vous pouvez la rouvrir si le problème continue.",

@@ -3203,6 +3203,7 @@ native-speaker review before release (CLAUDE.md).
 | `claims.detail.reopen.text` | هذه الشكوى مغلقة. يمكنك إعادة فتحها إذا استمرت المشكلة. | Cette réclamation est close. Vous pouvez la rouvrir si le problème continue. | [ ] |
 | `claims.detail.reopen.until` | ممكن حتى | Possible jusqu'au | [ ] |
 | `claims.detail.reply.label` | ردّك | Votre réponse | [ ] |
+| `claims.detail.reply.refresh` | تحديث المراسلات | Actualiser les échanges | [ ] |
 | `claims.detail.reply.submit` | إرسال | Envoyer | [ ] |
 | `claims.detail.save` | حفظ | Enregistrer | [ ] |
 | `claims.detail.sizeKb` | {value} كيلوبايت | {value} Ko | [ ] |
@@ -3247,8 +3248,9 @@ native-speaker review before release (CLAUDE.md).
 | `claims.new.errors.fileTooLarge` | حجم هذا الملف يتجاوز {size} ميغابايت. أزله. | Ce fichier dépasse {size} Mo. Retirez-le. | [ ] |
 | `claims.new.errors.fileTooManyUnsent` | أُضيفت ملفات كثيرة دون إرسالها. أزل هذا الملف أو أعد المحاولة غدًا. | Trop de fichiers ajoutés sans être envoyés. Retirez celui-ci ou réessayez demain. | [ ] |
 | `claims.new.errors.fileUnavailable` | تعذّر إرسال هذا الملف. أعد المحاولة. | Ce fichier n'a pas pu être envoyé. Réessayez. | [ ] |
-| `claims.new.errors.fileWait` | محاولات إرسال كثيرة في وقت قصير. أعد المحاولة بعد بضع دقائق. | Trop d'envois en peu de temps. Réessayez dans quelques minutes. | [ ] |
+| `claims.new.errors.fileWait` | عمليات إرسال كثيرة في الوقت الحالي. أعد المحاولة بعد قليل. | Trop d'envois en ce moment. Réessayez un peu plus tard. | [ ] |
 | `claims.new.errors.filesBlocked` | أزل الملفات المشار إليها أو أعد إرسالها، ثم أرسل رسالتك. | Retirez ou renvoyez les fichiers signalés, puis envoyez votre message. | [ ] |
+| `claims.new.errors.maybeSent` | ربما سُجّلت رسالتك السابقة بالفعل. تحقّق قبل إرسالها مرة أخرى. | Votre message précédent a peut-être déjà été enregistré. Vérifiez avant de l'envoyer de nouveau. | [ ] |
 | `claims.new.errors.messageRequired` | اكتب رسالتك. | Écrivez votre message. | [ ] |
 | `claims.new.errors.messageTooLong` | الرسالة طويلة جدًا: {max} حرفًا على الأكثر. | Votre message est trop long : {max} caractères au maximum. | [ ] |
 | `claims.new.errors.network` | تعذّر إرسال الطلب. يمكنك إعادة المحاولة دون خوف: سيُسجَّل مرة واحدة فقط. | La demande n'a pas pu être envoyée. Vous pouvez réessayer sans risque : elle ne sera enregistrée qu'une fois. | [ ] |
@@ -3280,6 +3282,7 @@ native-speaker review before release (CLAUDE.md).
 | `claims.new.submit` | إرسال الشكوى | Envoyer la réclamation | [ ] |
 | `claims.new.title` | شكوى جديدة | Nouvelle réclamation | [ ] |
 | `claims.new.uploading` | جارٍ الإرسال والتحقق… | Envoi et vérification… | [ ] |
+| `claims.new.viewClaims` | عرض شكاواي | Voir mes réclamations | [ ] |
 | `claims.new.waiting` | في الانتظار | En attente | [ ] |
 | `claims.rules.cap` | لا يتجاوز التعويض القيمة المصرّح بها. | L'indemnité ne dépasse pas la valeur déclarée. | [ ] |
 | `claims.rules.declaredValue` | القيمة المصرّح بها للطلب | Valeur déclarée de la commande | [ ] |

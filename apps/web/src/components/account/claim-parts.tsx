@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Badge, Card, KeyValue, Ltr, type BadgeTone } from "@fastgo/ui";
 import { DateTime, Money } from "@/components/money";
@@ -10,6 +10,7 @@ import {
   CLAIM_REPLY_DELAY_HOURS,
   CLAIM_REPORT_DELAY_HOURS,
 } from "@fastgo/domain";
+import type { AttachmentMeta } from "@/lib/data/claim-model";
 import type { ClaimOrderInfo, ClaimState } from "@/lib/data/claims";
 import { createRequestKeys } from "@/lib/data/request-keys";
 
@@ -37,6 +38,25 @@ export const ATTACHMENT_MAX_MB = CLAIM_ATTACHMENT_MAX_BYTES / MB;
 export function useRequestKey() {
   const [keys] = useState(() => createRequestKeys());
   return keys;
+}
+
+/**
+ * The files of a send whose answer was lost: the claim or the reply may be saved with them. When a
+ * later send is told they are gone, `wasSent` is true once, so the person checks before sending the
+ * message a second time.
+ */
+export function useLostSend() {
+  const ids = useRef(new Set<string>());
+  return {
+    lost(files: readonly AttachmentMeta[]) {
+      for (const file of files) ids.current.add(file.id);
+    },
+    wasSent(files: readonly AttachmentMeta[]) {
+      const sent = files.some((file) => ids.current.has(file.id));
+      if (sent) ids.current.clear();
+      return sent;
+    },
+  };
 }
 
 /**

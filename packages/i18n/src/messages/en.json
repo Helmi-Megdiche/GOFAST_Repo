@@ -1755,11 +1755,12 @@
         "fileBadType": "Format not accepted: JPEG, PNG, WebP or PDF only. Remove this file.",
         "fileInfected": "The antivirus refused this file. Remove it.",
         "fileTooManyUnsent": "Too many files added without being sent. Remove this one or try again tomorrow.",
-        "fileWait": "Too many uploads in a short time. Try again in a few minutes.",
+        "fileWait": "Too many uploads right now. Try again a little later.",
         "fileUnavailable": "This file could not be sent. Try again.",
         "fileExpired": "This file has to be sent again. Try again.",
         "fileDenied": "Your account cannot send this file. Remove it.",
-        "filesBlocked": "Remove or resend the files flagged above, then send your message."
+        "filesBlocked": "Remove or resend the files flagged above, then send your message.",
+        "maybeSent": "Your previous message may already have been saved. Check before you send it again."
       },
       "categoryPlaceholder": "Choose a subject",
       "number": "Order tracking number",
@@ -1769,7 +1770,8 @@
       "ready": "Ready to send",
       "retry": "Try again",
       "retryName": "Try again: {name}",
-      "sendingFiles": "Sending the files…"
+      "sendingFiles": "Sending the files…",
+      "viewClaims": "View my claims"
     },
     "rules": {
       "title": "Good to know",
@@ -1805,7 +1807,8 @@
       "invoice": "Disputed invoice",
       "reply": {
         "label": "Your reply",
-        "submit": "Send"
+        "submit": "Send",
+        "refresh": "Refresh the messages"
       },
       "reopen": {
         "text": "This claim is closed. You can reopen it if the problem continues.",
