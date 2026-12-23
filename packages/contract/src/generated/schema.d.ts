@@ -3032,6 +3032,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/weekly-controls/{week}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The weekly control of management for one week
+         * @description R706, T46. With one accountant, management checks each week the cash gaps, the canceled payments and the credit notes. The three lists of the week, who did each step, the mark of management when there is one, and the state of the last weeks. Addition to the cahier (its table has no route for R706). Management only: R706 names nobody else, and it holds DR02, DR25 and DR27. A cash gap is a count other than the expected amount, or a count equal to it that the driver disputes (R703). PROVISIONAL (RB1, the cahier sets none of these): a week runs from Monday 00:00 to Sunday 24:00 in Africa/Tunis; a cash gap counts in the week of its count (of the driver's answer when the count is equal to the expected amount and disputed), a payment in the week it was canceled, a credit note in the week it was issued (one only proposed or approved is not listed); a week with a gap still to decide cannot be checked; an ended week older than the 26 of `recent_weeks` is no longer announced. These dates never change, so the lists of an ended week stay the same (but for a step still being saved at Monday 00:00); only the follow-up of a gap (the driver's answer, `status`, `resolution`, `escalation`) moves on. Refusals: 400 VALIDATION_FAILED on `week`: not a day, not a Monday (`notMonday`) or a week that has not started (`future`).
+         */
+        get: operations["getWeeklyControl"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/weekly-controls/{week}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark a week as checked by management
+         * @description R706. Records that management checked the week: the account, its name and the time, with an audit entry. No body. Management only. PROVISIONAL (RB1, the cahier sets none of these): only an ended week can be checked; a week with a cash gap still to decide (`status` other than `closed`) cannot be checked, since a decision taken after the mark would escape the control; the mark is final (no route takes it back); it may be set whatever the number of accountants; an ended week older than the 26 of `recent_weeks` is no longer announced. Replay by state: a week already checked answers 200 with the first mark, nothing is written. Refusals, with nothing written: 400 VALIDATION_FAILED on `week` as in getWeeklyControl; 422 RULE_REFUSED on `week`, reason `running`, while the week is not over, else reason `openGaps` while a cash gap of the week is not closed.
+         */
+        post: operations["checkWeeklyControl"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/zone-checks": {
         parameters: {
             query?: never;
@@ -7030,6 +7070,106 @@ export interface components {
          * @enum {string}
          */
         VehicleKind: "scooter" | "moto" | "voiture" | "utilitaire_leger";
+        /** @description A payment canceled in the week (R608). */
+        WeeklyCanceledPayment: {
+            amount_millimes: components["schemas"]["Money"];
+            cancel_reason: string;
+            canceled_at: components["schemas"]["UtcTimestamp"];
+            /** @description Null when the platform canceled it (a driver's corrected cash amount replaces the payment, reason `cashCorrected`). */
+            canceled_by: components["schemas"]["CashParty"] | null;
+            /** @description Null for the cash of a driver, which the platform enters itself. */
+            entered_by: components["schemas"]["CashParty"] | null;
+            invoice_id: components["schemas"]["ResourceId"];
+            invoice_number: string;
+            /** @enum {string} */
+            method: "cash" | "transfer" | "check";
+            /** Format: date */
+            paid_on: string;
+            payment_id: components["schemas"]["ResourceId"];
+            reference: string | null;
+        };
+        /** @description A cash session with a gap (R703): counted in the week with an amount other than the expected one, or counted as expected and disputed by the driver, who answered in the week. */
+        WeeklyCashGap: {
+            /** @description The cashier's reason (R703). Null when the cashier gave none, as for a count equal to the expected amount. */
+            count_reason: string | null;
+            counted_at: components["schemas"]["UtcTimestamp"];
+            counted_by: components["schemas"]["CashParty"];
+            counted_millimes: components["schemas"]["Money"];
+            driver: components["schemas"]["CashParty"];
+            /** @description The driver's answer to the count. Null while they have not answered. */
+            driver_agreed: boolean | null;
+            /** @description When the driver answered the count. Null while they have not. */
+            driver_confirmed_at: components["schemas"]["UtcTimestamp"] | null;
+            /** @description What the driver wrote with their answer. Always there when they disagree (R702). */
+            driver_reason: string | null;
+            /** @description The accountant's unjustified decision (R704), when there was one. */
+            escalation: components["schemas"]["CashEscalation"] | null;
+            expected_millimes: components["schemas"]["Money"];
+            /**
+             * @description Counted minus expected, 0 when only the driver disputes the count. Below 0 when the driver is short. Never a float.
+             * @example -5000
+             */
+            gap_millimes: number;
+            /** @description The decision that closed the gap. Null while it is open. */
+            resolution: components["schemas"]["CashResolution"] | null;
+            session_id: components["schemas"]["ResourceId"];
+            status: components["schemas"]["CashSessionStatus"];
+        };
+        WeeklyControl: {
+            /** @description Active staff accounts with the accountant role, now. */
+            active_accountants: number;
+            /** @description Oldest cancellation first. */
+            canceled_payments: components["schemas"]["WeeklyCanceledPayment"][];
+            /** @description Oldest first by the date that puts each gap in the week (`counted_at`, or `driver_confirmed_at` for a count equal to the expected amount and disputed), then by `session_id`. */
+            cash_gaps: components["schemas"]["WeeklyCashGap"][];
+            /** @description The mark of management on this week. Null while it is not checked. */
+            check: components["schemas"]["WeeklyControlCheck"] | null;
+            /** @description By number. */
+            credit_notes: components["schemas"]["WeeklyCreditNote"][];
+            /** @description The week was over at `generated_at`, so it can be checked. */
+            ended: boolean;
+            generated_at: components["schemas"]["UtcTimestamp"];
+            /** @description The 26 last ended weeks (PROVISIONAL, RB1), newest first, whatever the week asked for. A week with items and no `check` is still to check; a week with none needs no mark. */
+            recent_weeks: components["schemas"]["WeeklyControlWeek"][];
+            /** @description R706 asks for the control, that is `active_accountants` below 2 (PROVISIONAL, RB1, none counts as one). The lists are given either way. */
+            required: boolean;
+            /**
+             * Format: date
+             * @description The Sunday.
+             */
+            week_end: string;
+            /**
+             * Format: date
+             * @description The Monday.
+             */
+            week_start: string;
+        };
+        /** @description The mark of management on a week. */
+        WeeklyControlCheck: {
+            at: components["schemas"]["UtcTimestamp"];
+            by: components["schemas"]["CashParty"];
+        };
+        WeeklyControlWeek: {
+            /** @description Null while the week is not checked. */
+            check: components["schemas"]["WeeklyControlCheck"] | null;
+            /** @description Cash gaps, canceled payments and credit notes of that week, together. */
+            items: number;
+            /** Format: date */
+            week_start: string;
+        };
+        /** @description A credit note issued in the week, with its three people (R803). */
+        WeeklyCreditNote: {
+            approved_by: components["schemas"]["CashParty"];
+            credit_note_id: components["schemas"]["ResourceId"];
+            invoice_id: components["schemas"]["ResourceId"];
+            invoice_number: string;
+            issued_at: components["schemas"]["UtcTimestamp"];
+            issued_by: components["schemas"]["CashParty"];
+            number: string;
+            proposed_by: components["schemas"]["CashParty"];
+            reason: string;
+            total_millimes: components["schemas"]["Money"];
+        };
         /** @description R201. `zone_id` and `zone_name` are null when out of zone, and then `services` is empty and `reason` is `outOfZone` (an `apiErrors` key in fr, ar and en). */
         ZoneCheck: {
             reason: "outOfZone" | null;
@@ -12629,6 +12769,61 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["StateConflict"];
             429: components["responses"]["TooManyAttempts"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getWeeklyControl: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The Monday that starts the week, `YYYY-MM-DD` in Africa/Tunis, from 2000 on. The running week gives its lists so far. */
+                week: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The control of the week. A week with nothing gives empty lists. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WeeklyControl"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    checkWeeklyControl: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The Monday that starts the week, `YYYY-MM-DD` in Africa/Tunis, from 2000 on. */
+                week: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The mark of the week. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WeeklyControlCheck"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            422: components["responses"]["RuleRefused"];
             500: components["responses"]["InternalError"];
         };
     };

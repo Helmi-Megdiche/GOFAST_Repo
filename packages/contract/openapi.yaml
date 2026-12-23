@@ -117,6 +117,10 @@ paths:
     $ref: paths/reports-orders.yaml
   /v1/indicators:
     $ref: paths/indicators.yaml
+  /v1/weekly-controls/{week}:
+    $ref: paths/weekly-control.yaml
+  /v1/weekly-controls/{week}/check:
+    $ref: paths/weekly-control-check.yaml
   /v1/orders:
     $ref: paths/orders.yaml
   /v1/orders/{id}:
