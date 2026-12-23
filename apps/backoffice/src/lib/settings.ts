@@ -29,6 +29,8 @@ const GROUPS = {
     "cash_handover_cutoff_hour",
   ],
   risk: ["auto_confirm_max_millimes", "proof_distance_alert_m"],
+  // R212, R504, R505 (BO-13): 0 is free.
+  fees: ["cancel_fee_millimes", "retry_fee_millimes", "return_fee_millimes", "travel_fee_millimes"],
   alerts: [
     "mission_offer_seconds",
     "mission_refusals_alert",

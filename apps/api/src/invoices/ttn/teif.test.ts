@@ -121,6 +121,20 @@ describe("T43 R505 TEIF: the travel fee", () => {
   });
 });
 
+describe("T43 R504 TEIF: the fee of a new delivery attempt", () => {
+  it("T43 R504: ranks with the travel fee, before the return fee", () => {
+    const freight = base.lines[0]!;
+    const line = (kind: "returnFee" | "retryFee") => ({ ...freight, kind, netMillimes: 3000 });
+    const xml = buildTeif(
+      { ...base, lines: [line("returnFee"), line("retryFee"), freight] },
+      seller,
+    );
+    expect(xml).toContain(
+      `<LinNumber>2</LinNumber><ItemIdentifier>${freight.trackingNumber} retryFee`,
+    );
+  });
+});
+
 describe("FIN-03 TEIF: amounts and dates", () => {
   it("dinars writes millimes with 3 decimals by integer math", () => {
     expect(dinars(48500)).toBe("48.500");

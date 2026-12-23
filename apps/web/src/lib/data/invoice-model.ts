@@ -36,7 +36,7 @@ export type InvoiceLine = {
   id: string;
   invoiceNumber: string;
   orderCode: string;
-  kind: "freight" | "returnFee" | "cancelFee" | "travelFee";
+  kind: "freight" | "returnFee" | "cancelFee" | "travelFee" | "retryFee";
   /** The parcel the line is about, null for a line of the whole order. */
   parcelIndex: number | null;
   service: ServiceCode;
@@ -45,7 +45,13 @@ export type InvoiceLine = {
   vatRate: number | null;
 };
 
-const LINE_KINDS: readonly string[] = ["freight", "returnFee", "cancelFee", "travelFee"];
+const LINE_KINDS: readonly string[] = [
+  "freight",
+  "returnFee",
+  "cancelFee",
+  "travelFee",
+  "retryFee",
+];
 
 /** The catalog key of a line's label. A kind this screen does not know is `other`, never the freight or the cancellation label. */
 export function invoiceLineLabelKey(kind: string): InvoiceLine["kind"] | "other" {

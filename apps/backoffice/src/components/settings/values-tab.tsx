@@ -43,7 +43,11 @@ export function ValuesTab({
     // Columns, not a grid: the cards have very different heights and a grid leaves holes.
     <div className="flex flex-col gap-4 xl:block xl:columns-2 xl:*:mb-4 xl:*:break-inside-avoid">
       {groupSettings(answer.items).map(({ group, items }) => (
-        <Group key={group} title={t(`groups.${group}`)}>
+        <Group
+          key={group}
+          title={t(`groups.${group}`)}
+          note={group === "fees" ? t("feesNote") : undefined}
+        >
           {items.map((item) => (
             <Row
               key={item.setting}
@@ -58,13 +62,24 @@ export function ValuesTab({
   );
 }
 
-function Group({ title, children }: { title: string; children: React.ReactNode }) {
+function Group({
+  title,
+  note,
+  children,
+}: {
+  title: string;
+  note?: string;
+  children: React.ReactNode;
+}) {
   const id = useId();
   return (
     <Card as="section" flush aria-labelledby={id} className="flex min-w-0 flex-col">
-      <h2 id={id} className="border-b border-line px-5 py-3.5 text-h4">
-        {title}
-      </h2>
+      <div className="border-b border-line px-5 py-3.5">
+        <h2 id={id} className="text-h4">
+          {title}
+        </h2>
+        {note ? <p className="mt-1 text-2xs text-muted">{note}</p> : null}
+      </div>
       <ul>{children}</ul>
     </Card>
   );

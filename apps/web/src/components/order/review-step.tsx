@@ -89,7 +89,7 @@ function Review({
   const formErrors = useTranslations("forms.errors");
   const authNotices = useTranslations("auth.notices");
   const serviceT = useTranslations("order.service");
-  const { api, catalog, failed: catalogFailed, reload: reloadCatalog } = useCatalog();
+  const { api, reload: reloadCatalog } = useCatalog();
   const router = useRouter();
   const slotLabel = useSlotLabel();
   const current = useNow();
@@ -151,7 +151,7 @@ function Review({
     setProblem((shown) => (shown?.kind === "quoteFailed" ? null : shown));
     const answer = await quoteDesk.ask(ask);
     recalculating.current = false;
-    // The catalog may have been dropped with the refused quote: the fees are read again.
+    // The catalog may have been dropped with the refused quote: it is read again.
     reloadCatalog();
     setAnnouncement("");
     if (!answer) return false;
@@ -385,21 +385,17 @@ function Review({
           : o("scheduled.name");
   // Api: a price past its 15 minutes is no price. Nothing of it is shown while the new one is asked.
   const shownQuote = quote && (!quote.api || isQuoteValid(quote, current)) ? quote : null;
-  // Api: the fees are the catalog's. Not drawn before it answers, and [TARIF] when it names none.
-  const feesKnown = !api || catalog != null || catalogFailed;
-  const feeText = (millimes: number | null, freeWhenZero: boolean): ReactNode =>
-    millimes == null ? (
-      p("fee")
-    ) : freeWhenZero && millimes === 0 ? (
-      t("attempts.free")
-    ) : (
-      <Money millimes={millimes} />
-    );
-  const retryFee = api ? (catalog?.retryFeeMillimes ?? null) : NEW_ATTEMPT_FEE_MILLIMES;
-  const returnFee = api ? (catalog?.returnFeeMillimes ?? null) : RETURN_FEE_MILLIMES;
-  const failedPickupFee = api
-    ? (catalog?.failedPickupFeeMillimes ?? null)
-    : FAILED_PICKUP_FEE_MILLIMES;
+  // Api: the fees are those the shown quote announces (R504, R505), never the catalog's: the order
+  // keeps them. With no quote on screen, no fee is drawn.
+  const fees = api
+    ? shownQuote?.api?.announcedFees
+    : {
+        retryFeeMillimes: NEW_ATTEMPT_FEE_MILLIMES,
+        returnFeeMillimes: RETURN_FEE_MILLIMES,
+        travelFeeMillimes: FAILED_PICKUP_FEE_MILLIMES,
+      };
+  const feeText = (millimes: number, freeWhenZero: boolean): ReactNode =>
+    freeWhenZero && millimes === 0 ? t("attempts.free") : <Money millimes={millimes} />;
   const minutesLeft = Math.ceil(left / 60_000);
   const clock = `${String(Math.floor(left / 60_000)).padStart(2, "0")}:${String(Math.floor((left % 60_000) / 1000)).padStart(2, "0")}`;
 
@@ -483,7 +479,7 @@ function Review({
           ) : null}
         </fieldset>
 
-        {draft.payment === "cashDelivery" && shownQuote && feesKnown ? (
+        {draft.payment === "cashDelivery" && shownQuote && fees ? (
           <Checkbox
             id="order-freight"
             checked={draft.freightPayerAccepted === true}
@@ -500,7 +496,7 @@ function Review({
             }}
             label={t.rich("freight.accept", {
               freight: () => <Money millimes={shownQuote.totalMillimes} />,
-              fee: () => feeText(returnFee, true),
+              fee: () => feeText(fees.returnFeeMillimes, true),
             })}
           />
         ) : null}
@@ -525,14 +521,14 @@ function Review({
           <h2 id="attempts-title" className="text-h4">
             {t("attempts.title")}
           </h2>
-          {feesKnown ? (
+          {fees ? (
             <KeyValue
               items={[
-                { term: t("attempts.newAttempt"), value: feeText(retryFee, true) },
+                { term: t("attempts.newAttempt"), value: feeText(fees.retryFeeMillimes, true) },
                 // The mock shows its return fee as an amount; an API return fee of 0 is "free".
-                { term: t("attempts.return"), value: feeText(returnFee, api) },
+                { term: t("attempts.return"), value: feeText(fees.returnFeeMillimes, api) },
                 // R505, T43: announced here, decided by the back-office after a failed pickup.
-                { term: t("attempts.failedPickup"), value: feeText(failedPickupFee, api) },
+                { term: t("attempts.failedPickup"), value: feeText(fees.travelFeeMillimes, api) },
               ]}
             />
           ) : null}

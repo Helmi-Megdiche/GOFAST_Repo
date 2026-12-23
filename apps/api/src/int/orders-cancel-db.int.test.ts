@@ -3,7 +3,7 @@ import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Db } from "../db/index.ts";
 import type { Actor } from "../http/session.ts";
-import { expectDbError, seedMerchants, startTestDb, type TestDb } from "./harness.ts";
+import { expectDbError, seedMerchants, seedQuote, startTestDb, type TestDb } from "./harness.ts";
 
 // GH-22 (PR 4b-2b): migration 0012 at the database level: the cancel columns and their CHECKs, the two settings, the definers
 // (lock_order, cancel_order, confirm_order, auto_confirm_order), the caller checks, the compare-and-set, the API clock in the
@@ -619,7 +619,6 @@ describe("GH-22: the definers belong to the order writer, and only the app calls
 // ---- RV-23: what NULL does in each check, policy and WHERE of 0012, on purpose, with a test that writes the NULL ----------------
 describe("GH-22 RV-23: NULL in the checks and the definers of 0012", () => {
   const API = {
-    quote_id: randomUUID(),
     lines: JSON.stringify([{ kind: "base", unit_millimes: 5000, count: 1, millimes: 5000 }]),
     null_lines: [] as string[],
     price_list_valid_from: "2026-11-06T00:00:00Z",
@@ -631,7 +630,13 @@ describe("GH-22 RV-23: NULL in the checks and the definers of 0012", () => {
     terms_accepted_at: "2026-11-18T09:00:00Z",
   };
   const apiOrder = async (extra: Record<string, unknown> = {}) =>
-    newOrder({ ...API, departure_zone_id: zoneA, arrival_zone_id: zoneB, ...extra });
+    newOrder({
+      ...API,
+      quote_id: await seedQuote(db),
+      departure_zone_id: zoneA,
+      arrival_zone_id: zoneB,
+      ...extra,
+    });
   const setOn = (id: string, cols: string) =>
     q(`update core.orders set ${cols} where id = $1`, [id]);
 

@@ -1622,7 +1622,8 @@
         "returnFee": "Frais de retour, colis {index}",
         "cancelFee": "Frais d'annulation",
         "travelFee": "Frais de déplacement",
-        "other": "Autre prestation"
+        "other": "Autre prestation",
+        "retryFee": "Nouvelle tentative de livraison"
       },
       "totals": {
         "subtotal": "Sous-total",
@@ -3236,7 +3237,8 @@
           "returnFeeNoIndex": "Frais de retour",
           "cancelFee": "Frais d'annulation",
           "travelFee": "Frais de déplacement",
-          "other": "Autre prestation"
+          "other": "Autre prestation",
+          "retryFee": "Nouvelle tentative de livraison"
         },
         "services": {
           "express": "Express",
@@ -4346,7 +4348,11 @@
         "night": "Nuit",
         "demand": "Forte demande",
         "confirm_alert_express_minutes": "Alerte commande Express à confirmer après",
-        "confirm_alert_standard_minutes": "Alerte commande Standard à confirmer après"
+        "confirm_alert_standard_minutes": "Alerte commande Standard à confirmer après",
+        "cancel_fee_millimes": "Frais d'annulation après l'arrivée du livreur",
+        "retry_fee_millimes": "Frais d'un nouvel essai de livraison",
+        "return_fee_millimes": "Frais de retour à l'expéditeur, par colis",
+        "travel_fee_millimes": "Frais de déplacement, collecte impossible"
       },
       "words": {
         "state_open": "Ouverte",
@@ -4910,7 +4916,8 @@
         "risk": "Seuils de risque",
         "alerts": "Alertes d'exploitation",
         "promise": "Promesse de livraison",
-        "other": "Autres"
+        "other": "Autres",
+        "fees": "Frais"
       },
       "lastChange": "Modifié le <date></date>",
       "initial": "Valeur de départ",
@@ -5010,7 +5017,8 @@
         "keyReused": "Cette demande a déjà été envoyée avec un autre contenu. Rechargez la page.",
         "busy": "La demande est encore en cours. Réessayez dans un instant.",
         "unavailable": "Le service ne répond pas. Réessayez."
-      }
+      },
+      "feesNote": "Les commandes et les devis déjà faits gardent les montants annoncés. Les frais d'annulation s'appliquent aux prochaines annulations."
     },
     "reports": {
       "orders": {
@@ -6051,7 +6059,8 @@
       "freight": "Livraison {service}",
       "returnFee": "Frais de retour, colis {index}",
       "cancelFee": "Frais d'annulation",
-      "travelFee": "Frais de déplacement"
+      "travelFee": "Frais de déplacement",
+      "retryFee": "Nouvelle tentative de livraison"
     },
     "service": {
       "standard": "Standard",

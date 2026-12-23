@@ -218,9 +218,9 @@
    "note": "Attachments of a claim are still open (#413)"
   },
   "BO-13": {
-   "state": "partial",
+   "state": "done",
    "name": "Zones, prices, extra fees",
-   "note": "Zones, grids and surcharges have their screens; the cancel, second-attempt and return fees cannot be edited yet"
+   "note": "Zones, grids, surcharges and the cancel, new-attempt, return and travel fees each have their screen; Admin asks for a fee, Direction approves"
   },
   "BO-17": {
    "state": "done",
@@ -1089,6 +1089,13 @@
    "title": "Driver app: first launch with the SMS code and the PIN",
    "state": "done",
    "prs": [471]
+  },
+  {
+   "id": "RA3",
+   "group": "borest",
+   "title": "Cancel, new-attempt, return and travel fees as approved settings",
+   "state": "done",
+   "prs": [469]
   },
   {
    "id": "CLX3",

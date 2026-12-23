@@ -4699,10 +4699,10 @@ export interface components {
             vat_rate: components["schemas"]["VatRate"];
         };
         /**
-         * @description What the line bills (R601): the freight of the order, the return fee of one returned parcel (R504, R605), the cancellation fee (R212), or the travel fee of one pickup made impossible by the customer (R505). COD is never a line (R708). The screen writes the label from the kind, in the reader's language.
+         * @description What the line bills (R601): the freight of the order, the return fee of one returned parcel (R504, R605), the cancellation fee (R212), the travel fee of one pickup made impossible by the customer (R505), or the fee of the new delivery attempts of the order (R504, one line per order). COD is never a line (R708). The screen writes the label from the kind, in the reader's language.
          * @enum {string}
          */
-        InvoiceLineKind: "freight" | "returnFee" | "cancelFee" | "travelFee";
+        InvoiceLineKind: "freight" | "returnFee" | "cancelFee" | "travelFee" | "retryFee";
         InvoiceList: {
             items: components["schemas"]["InvoiceSummary"][];
             /** @description Pass it as `cursor` for the next page. Null on the last page. */
@@ -6240,6 +6240,15 @@ export interface components {
             amount_ht_millimes: components["schemas"]["Money"] | null;
             /** @description Null while the tax basis or the VAT is unknown. */
             amount_ttc_millimes: components["schemas"]["Money"] | null;
+            /** @description RA3 (R504, R505). The fees that may be added later, as they are when the quote is made. The order made from this quote keeps these amounts, whatever the settings become. Shown before the customer validates; never part of `total_millimes`. 0 is free. */
+            announced_fees: {
+                /** @description R504. A new delivery attempt. */
+                retry_fee_millimes: components["schemas"]["Money"];
+                /** @description R504. The return of one parcel to the sender. */
+                return_fee_millimes: components["schemas"]["Money"];
+                /** @description R505. A pickup made impossible by the customer. */
+                travel_fee_millimes: components["schemas"]["Money"];
+            };
             /** @description R204 (offre et zone), the délégation of the arrival address. The price is read for THIS zone: a price list of the zone beats the default. */
             arrival: components["schemas"]["QuoteZone"];
             /** @description True when the arrival address came with a pin. */
@@ -6643,10 +6652,10 @@ export interface components {
             items: components["schemas"]["Setting"][];
         };
         /**
-         * @description One setting of the platform. Cash: `cash_ceiling_b2b_millimes` and `cash_ceiling_b2c_millimes` (R304, the cash one driver may hold for merchants and for individuals), `cash_warn_percent` (R701, the share of the ceiling that warns), `cash_handover_cutoff_hour` (R304, the hour in Africa/Tunis, the day after, when a handover is late). Risk: `auto_confirm_max_millimes` (an order above it waits for a manual confirmation), `mission_offer_seconds` and `mission_refusals_alert` (R303), `driver_presence_seconds` (R302), `proof_distance_alert_m` (R403), `driver_alerts_escalate_count` and `driver_alerts_window_hours` (R404). Delivery promise (SUI-01): `promise_express_hours` (hours after the pickup) and `promise_standard_days` (the midnight in Africa/Tunis that many days after the day of the pickup). Confirmation (R210, 15 and 60 minutes at first): `confirm_alert_express_minutes` and `confirm_alert_standard_minutes` (every service other than Express), the minutes an order may stay `received` before the agents are alerted. Express is always strictly sooner: a request that would break this with the other value in force is refused (`VALIDATION_FAILED`, field `value`, reason `invalid`), and an approval that would break it, because the other value changed since the request, is refused (`STATE_CONFLICT`, reason `outdated`). VAT and stamp are not in the list: they wait for the accountant's written answer (reponses-gofast.md). The accounting rights of DR34 come with the staff accounts (ADM5), and the cancel, second-attempt and return fees are not in the list either.
+         * @description One setting of the platform. Cash: `cash_ceiling_b2b_millimes` and `cash_ceiling_b2c_millimes` (R304, the cash one driver may hold for merchants and for individuals), `cash_warn_percent` (R701, the share of the ceiling that warns), `cash_handover_cutoff_hour` (R304, the hour in Africa/Tunis, the day after, when a handover is late). Risk: `auto_confirm_max_millimes` (an order above it waits for a manual confirmation), `mission_offer_seconds` and `mission_refusals_alert` (R303), `driver_presence_seconds` (R302), `proof_distance_alert_m` (R403), `driver_alerts_escalate_count` and `driver_alerts_window_hours` (R404). Delivery promise (SUI-01): `promise_express_hours` (hours after the pickup) and `promise_standard_days` (the midnight in Africa/Tunis that many days after the day of the pickup). Confirmation (R210, 15 and 60 minutes at first): `confirm_alert_express_minutes` and `confirm_alert_standard_minutes` (every service other than Express), the minutes an order may stay `received` before the agents are alerted. Express is always strictly sooner: a request that would break this with the other value in force is refused (`VALIDATION_FAILED`, field `value`, reason `invalid`), and an approval that would break it, because the other value changed since the request, is refused (`STATE_CONFLICT`, reason `outdated`). VAT and stamp are not in the list: they wait for the accountant's written answer (reponses-gofast.md). The accounting rights of DR34 come with the staff accounts (ADM5). Fees (RA3, BO-13), 0 to 100000000 millimes, 0 is free: `cancel_fee_millimes` (R212), `retry_fee_millimes` (R504, a new delivery attempt), `return_fee_millimes` (R504, one returned parcel) and `travel_fee_millimes` (R505, a pickup made impossible by the customer). A new attempt, a return and a travel fee keep the amount the customer was shown: the quote holds them (`Quote.announced_fees`) and the order takes them from the quote, or, without one, from the settings at its creation. The cancel fee is the setting at the cancel, and the cancel is refused when it is not the amount the customer saw.
          * @enum {string}
          */
-        SettingName: "cash_ceiling_b2b_millimes" | "cash_ceiling_b2c_millimes" | "cash_warn_percent" | "cash_handover_cutoff_hour" | "auto_confirm_max_millimes" | "mission_offer_seconds" | "mission_refusals_alert" | "driver_presence_seconds" | "proof_distance_alert_m" | "driver_alerts_escalate_count" | "driver_alerts_window_hours" | "promise_express_hours" | "promise_standard_days" | "confirm_alert_express_minutes" | "confirm_alert_standard_minutes";
+        SettingName: "cash_ceiling_b2b_millimes" | "cash_ceiling_b2c_millimes" | "cash_warn_percent" | "cash_handover_cutoff_hour" | "auto_confirm_max_millimes" | "mission_offer_seconds" | "mission_refusals_alert" | "driver_presence_seconds" | "proof_distance_alert_m" | "driver_alerts_escalate_count" | "driver_alerts_window_hours" | "promise_express_hours" | "promise_standard_days" | "confirm_alert_express_minutes" | "confirm_alert_standard_minutes" | "cancel_fee_millimes" | "retry_fee_millimes" | "return_fee_millimes" | "travel_fee_millimes";
         /**
          * @description What the integer counts. `hour` is an hour of the day (0 to 23) in Africa/Tunis; `hours`, `days` and `minutes` are durations.
          * @enum {string}

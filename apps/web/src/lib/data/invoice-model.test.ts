@@ -7,6 +7,7 @@ describe("T43 R505 R601 the label of an invoice line", () => {
     ["returnFee", "returnFee"],
     ["cancelFee", "cancelFee"],
     ["travelFee", "travelFee"],
+    ["retryFee", "retryFee"],
   ])("%s is labelled %s", (kind, key) => {
     expect(invoiceLineLabelKey(kind)).toBe(key);
   });

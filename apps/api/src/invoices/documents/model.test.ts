@@ -72,6 +72,7 @@ describe("ESP-05: the invoice", () => {
           { ...detail().lines[0]!, kind: "returnFee", parcel_index: 2, net_millimes: 4000 },
           { ...detail().lines[0]!, kind: "cancelFee", net_millimes: 500 },
           { ...detail().lines[0]!, kind: "travelFee", net_millimes: 5000 },
+          { ...detail().lines[0]!, kind: "retryFee", net_millimes: 3000 },
         ],
       }),
       "fr",
@@ -85,6 +86,7 @@ describe("ESP-05: the invoice", () => {
       [["Frais de retour, colis 2", "FG-TEST-0001"], [nb("4,000 TND")]],
       [["Frais d'annulation", "FG-TEST-0001"], [nb("0,500 TND")]],
       [["Frais de déplacement", "FG-TEST-0001"], [nb("5,000 TND")]],
+      [["Nouvelle tentative de livraison", "FG-TEST-0001"], [nb("3,000 TND")]], // T43 R504
     ]);
     expect(values(m.settlement)).toEqual([
       ["Statut de règlement", "Partielle"],

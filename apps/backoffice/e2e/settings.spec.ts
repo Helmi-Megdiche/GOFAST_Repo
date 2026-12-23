@@ -79,6 +79,69 @@ test("T54 CC3 DR34: admin asks, the value waits, management approves", async ({
   await context.close();
 });
 
+const CANCEL = "cancel_fee_millimes";
+const CANCEL_LABEL = "Frais d'annulation après l'arrivée du livreur";
+
+test("DR34 CC3 BO-13: admin asks 7 DT for the cancel fee of 5, management approves, never the asker", async ({
+  page,
+  browser,
+}) => {
+  const f = fakes();
+  const admin = await signIn(page, f, "admin");
+  await page.goto("/fr/parametres");
+  const fees = page.getByRole("region", { name: "Frais", exact: true });
+  await expect(fees.locator("li")).toHaveCount(4);
+  await expect(fees).toContainText(
+    "Les commandes et les devis déjà faits gardent les montants annoncés. Les frais d'annulation s'appliquent aux prochaines annulations.",
+  );
+  await expect(row(page, CANCEL)).toContainText(CANCEL_LABEL);
+  await expect(row(page, CANCEL)).toContainText("5,000 TND");
+  await expect(row(page, "retry_fee_millimes")).toContainText(
+    "Frais d'un nouvel essai de livraison",
+  );
+  // 0 is free, and reads as an amount.
+  await expect(row(page, "retry_fee_millimes")).toContainText("0,000 TND");
+  await expect(row(page, "return_fee_millimes")).toContainText(
+    "Frais de retour à l'expéditeur, par colis",
+  );
+  await expect(row(page, "travel_fee_millimes")).toContainText(
+    "Frais de déplacement, collecte impossible",
+  );
+  await page.getByRole("button", { name: `Demander un changement : ${CANCEL_LABEL}` }).click();
+  const dialog = page.getByRole("dialog", { name: "Demander un changement" });
+  await dialog.getByRole("textbox", { name: "Nouvelle valeur (TND)" }).fill("7");
+  await dialog.getByRole("button", { name: "Envoyer la demande" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(row(page, CANCEL)).toContainText("Demande en attente : 7,000 TND");
+  expect(admin.calls.find((c) => c.method === "POST")!.body).toEqual({
+    setting: CANCEL,
+    value: 7_000,
+  });
+  expect(admin.unexpected).toEqual([]);
+
+  const context = await browser.newContext();
+  const boss = await context.newPage();
+  const fake = await signIn(boss, f, "management");
+  await boss.goto("/fr/parametres?onglet=demandes");
+  await boss.getByRole("button", { name: `Valider : ${CANCEL_LABEL}` }).click();
+  const confirm = boss.getByRole("dialog", { name: "Valider le changement" });
+  await expect(confirm).toContainText("5,000 TND");
+  await expect(confirm).toContainText("7,000 TND");
+  // The server knows the asker is the one who confirms: refused (CC3).
+  f.api.state.actor = "acc-admin";
+  await confirm.getByRole("button", { name: "Valider le changement" }).click();
+  await expect(confirm).toContainText(
+    "Vous avez fait cette demande : une autre personne doit la valider.",
+  );
+  f.api.state.actor = "acc-management";
+  await confirm.getByRole("button", { name: "Valider le changement" }).click();
+  await expect(boss.getByText("Changement validé.")).toBeVisible();
+  await boss.getByRole("tab", { name: "Valeurs en vigueur" }).click();
+  await expect(row(boss, CANCEL)).toContainText("7,000 TND");
+  expect(fake.unexpected).toEqual([]);
+  await context.close();
+});
+
 test("CC3 DR34: no button on one's own request, none on an outdated one", async ({ page }) => {
   const f = fakes();
   const ask = (value: number, by: string) => {
