@@ -13,6 +13,13 @@
 	admin 127.0.0.1:2019
 	# The WAF runs before everything else, basic_auth included: an attack is refused before it reaches any route.
 	order coraza_waf first
+	# The Android driver app sends its session token in this header on /v1/live (live.md). Caddy hides Authorization and cookies in its
+	# own logs, not this one: remove it, whatever is logged one day.
+	log {
+		format filter {
+			request>headers>Sec-Websocket-Protocol delete
+		}
+	}
 }
 
 (acme) {
