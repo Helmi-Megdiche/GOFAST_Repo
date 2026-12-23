@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { DateTime, Name } from "@/components/format";
+import { FileTile } from "./file-tile";
 import type { TicketMessage } from "@/lib/claims";
 
 type Kind = "client" | "contact" | "note" | "answer";
@@ -17,7 +18,7 @@ const BOX: Record<Kind, string> = {
 const kindOf = (m: TicketMessage): Kind =>
   m.internal ? "note" : m.author === "staff" ? "answer" : m.author;
 
-export function Thread({ messages }: { messages: TicketMessage[] }) {
+export function Thread({ ticketRef, messages }: { ticketRef: string; messages: TicketMessage[] }) {
   const t = useTranslations("backoffice.claims");
   const name = (chunk: string | null): (() => ReactNode) =>
     function who() {
@@ -40,6 +41,15 @@ export function Thread({ messages }: { messages: TicketMessage[] }) {
             <p dir="auto" className="mt-1 break-words whitespace-pre-wrap">
               {message.body}
             </p>
+            {message.attachments.length ? (
+              <ul aria-label={t("files.listLabel")} className="mt-3 flex flex-wrap gap-2">
+                {message.attachments.map((file) => (
+                  <li key={file.id} className="flex w-full max-w-xs min-w-0">
+                    <FileTile ticketRef={ticketRef} file={file} />
+                  </li>
+                ))}
+              </ul>
+            ) : null}
           </li>
         );
       })}

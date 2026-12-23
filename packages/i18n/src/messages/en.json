@@ -4567,7 +4567,8 @@
         "closed": "You can no longer write on this claim. Your text is kept here.",
         "required": "Write your message.",
         "tooLong": "{max} characters at most.",
-        "invalidText": "This text holds a character that is not accepted."
+        "invalidText": "This text holds a character that is not accepted.",
+        "filesFirst": "Remove or retry the refused files before sending."
       },
       "actions": {
         "title": "Actions",
@@ -4598,7 +4599,9 @@
         "email": "E-mail",
         "tracking": "Tracking code",
         "none": "None",
-        "file": "A file came with the request. It cannot be opened yet."
+        "attached": "Attached file",
+        "unscanned": "The antivirus checks this file on its first opening.",
+        "infected": "The antivirus refused this file: it was erased."
       },
       "order": {
         "title": "Order",
@@ -4688,7 +4691,44 @@
         "titleTaken": "Another template already has this title.",
         "required": "A required field is missing.",
         "invalid": "The request was refused. Check the fields.",
-        "stale": "The state has changed in the meantime. Refresh the page."
+        "stale": "The state has changed in the meantime. Refresh the page.",
+        "attachmentNotFound": "An attached file is no longer available. First check above whether your message is already there. If not, retry each file, then send."
+      },
+      "files": {
+        "attach": "Attach",
+        "hint": "Images or PDF, {size} MB per file, {count} files at most",
+        "pickedLabel": "Files to send",
+        "clientReceives": "The customer will receive these files.",
+        "meta": "<n>{type}</n> · {unit, select, mb {<n>{size}</n> MB} other {<n>{size}</n> KB}}",
+        "uploading": "Uploading and scanning for viruses…",
+        "ready": "Ready",
+        "retry": "Retry",
+        "retryName": "Retry {name}",
+        "remove": "Remove {name}",
+        "tooMany": "{count} files at most. The others were not added.",
+        "opening": "Opening…",
+        "download": "Download",
+        "close": "Close",
+        "problem": {
+          "tooLarge": "The file is larger than {size} MB.",
+          "badType": "Type not accepted: images (JPEG, PNG, WebP) or PDF.",
+          "invalid": "File refused: it is empty or unreadable.",
+          "infected": "The antivirus refused this file.",
+          "tooManyUnsent": "Too many files are waiting to be sent with a message. Try again later.",
+          "rateLimited": "Too many uploads in a short time. Try again in a moment.",
+          "scanDown": "The antivirus scan is not answering. Try again.",
+          "busy": "The upload is still being processed. Try again in a moment.",
+          "keyReused": "The upload failed. Try again.",
+          "forbidden": "You may not attach a file.",
+          "unavailable": "The upload did not go through. Try again.",
+          "expired": "This file has expired. Try again."
+        },
+        "openFailure": {
+          "infected": "The antivirus refused this file: it was erased.",
+          "gone": "This file is no longer available.",
+          "unavailable": "The file cannot be opened right now. Try again."
+        },
+        "listLabel": "Attached files"
       }
     },
     "customers": {

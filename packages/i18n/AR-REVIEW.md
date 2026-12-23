@@ -749,6 +749,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.claims.composer.awaits` | انتظار رد العميل | Attendre une réponse du client | [ ] |
 | `backoffice.claims.composer.closed` | لم يعد بإمكانك الكتابة على هذه الشكوى. نصك محفوظ هنا. | Vous ne pouvez plus écrire sur cette réclamation. Votre texte est conservé ici. | [ ] |
 | `backoffice.claims.composer.contactOnly` | طلب الاتصال ليس له حساب عميل: يمكن إضافة ملاحظات داخلية فقط. أجب عبر الهاتف أو البريد الإلكتروني. | Une demande de contact n'a pas de compte client : seules les notes internes sont possibles. Répondez par téléphone ou par e-mail. | [ ] |
+| `backoffice.claims.composer.filesFirst` | أزل الملفات المرفوضة أو أعد محاولة إرسالها قبل الإرسال. | Retirez ou réessayez les fichiers refusés avant d'envoyer. | [ ] |
 | `backoffice.claims.composer.invalidText` | يحتوي هذا النص على رمز غير مقبول. | Ce texte contient un caractère non accepté. | [ ] |
 | `backoffice.claims.composer.modes` | نوع الرسالة | Type de message | [ ] |
 | `backoffice.claims.composer.noTemplates` | لا يوجد نموذج مفعّل. | Aucun modèle actif. | [ ] |
@@ -762,13 +763,15 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.claims.composer.templates` | النماذج | Modèles | [ ] |
 | `backoffice.claims.composer.templatesError` | تعذّر تحميل النماذج. | Impossible de charger les modèles. | [ ] |
 | `backoffice.claims.composer.tooLong` | الحد الأقصى للأحرف: {max}. | {max} caractères au maximum. | [ ] |
+| `backoffice.claims.contact.attached` | ملف مرفق | Fichier joint | [ ] |
 | `backoffice.claims.contact.email` | البريد الإلكتروني | E-mail | [ ] |
-| `backoffice.claims.contact.file` | أُرفق ملف بالطلب. لا يمكن فتحه بعد. | Un fichier est joint à la demande. Il ne peut pas encore être ouvert. | [ ] |
+| `backoffice.claims.contact.infected` | رفض مضاد الفيروسات هذا الملف: تم مسحه. | L'antivirus a refusé ce fichier : il a été effacé. | [ ] |
 | `backoffice.claims.contact.name` | الاسم | Nom | [ ] |
 | `backoffice.claims.contact.none` | لا يوجد | Aucun | [ ] |
 | `backoffice.claims.contact.phone` | الهاتف | Téléphone | [ ] |
 | `backoffice.claims.contact.title` | طلب اتصال | Demande de contact | [ ] |
 | `backoffice.claims.contact.tracking` | رمز التتبع | Code de suivi | [ ] |
+| `backoffice.claims.contact.unscanned` | يفحص مضاد الفيروسات هذا الملف عند فتحه لأول مرة. | L'antivirus vérifie ce fichier à la première ouverture. | [ ] |
 | `backoffice.claims.contactCategory` | طلب اتصال | Demande de contact | [ ] |
 | `backoffice.claims.credit.amount` | المبلغ المقترح (دينار) | Montant proposé (TND) | [ ] |
 | `backoffice.claims.credit.badAmount` | أدخل مبلغًا صحيحًا. | Saisissez un montant valide. | [ ] |
@@ -798,6 +801,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.claims.error` | تعذّر تحميل الشكاوى. | Impossible de charger les réclamations. | [ ] |
 | `backoffice.claims.errors.archived` | هذه الشكوى مؤرشفة: للقراءة فقط. | Cette réclamation est archivée : elle est en lecture seule. | [ ] |
 | `backoffice.claims.errors.assigneeInvalid` | لا يمكن إسناد شكوى إلى هذا الشخص. | Cette personne ne peut pas recevoir de réclamation. | [ ] |
+| `backoffice.claims.errors.attachmentNotFound` | أحد الملفات المرفقة لم يعد متاحًا. تحقّق أولًا من الرسائل أعلاه: ربما وصلت رسالتك. وإلا فأعد محاولة كل ملف ثم أرسل. | Un fichier joint n'est plus disponible. Vérifiez d'abord dans les échanges si votre message y est déjà. Sinon, réessayez chaque fichier, puis envoyez. | [ ] |
 | `backoffice.claims.errors.busy` | لا يزال الطلب قيد المعالجة. أعد المحاولة بعد قليل. | La demande est encore en cours. Réessayez dans un instant. | [ ] |
 | `backoffice.claims.errors.contactCategory` | لا يمكن تغيير موضوع طلب الاتصال. | Le sujet d'une demande de contact ne change pas. | [ ] |
 | `backoffice.claims.errors.exceedsClaimCap` | المبلغ يتجاوز سقف الشكوى لهذه الطلبية. | Le montant dépasse le plafond de la réclamation pour cette commande. | [ ] |
@@ -816,6 +820,36 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.claims.errors.ticketInvalid` | لا يمكن اقتراح إشعار دائن من هذه الشكوى. | Cette réclamation ne permet pas de proposer un avoir. | [ ] |
 | `backoffice.claims.errors.titleTaken` | يوجد نموذج آخر بهذا العنوان. | Un autre modèle porte déjà ce titre. | [ ] |
 | `backoffice.claims.errors.unavailable` | الخدمة لا تستجيب. أعد المحاولة: لن يُرسل شيء مرتين. | Le service ne répond pas. Réessayez : rien n'est envoyé deux fois. | [ ] |
+| `backoffice.claims.files.attach` | إرفاق | Joindre | [ ] |
+| `backoffice.claims.files.clientReceives` | سيستلم العميل هذه الملفات. | Le client recevra ces fichiers. | [ ] |
+| `backoffice.claims.files.close` | إغلاق | Fermer | [ ] |
+| `backoffice.claims.files.download` | تنزيل | Télécharger | [ ] |
+| `backoffice.claims.files.hint` | صور أو ملفات PDF، حتى {size} ميغابايت للملف الواحد، وحتى {count} ملفات | Images ou PDF, {size} Mo par fichier, {count} fichiers au maximum | [ ] |
+| `backoffice.claims.files.listLabel` | الملفات المرفقة | Fichiers joints | [ ] |
+| `backoffice.claims.files.meta` | <n>{type}</n> · {unit, select, mb {<n>{size}</n> ميغابايت} other {<n>{size}</n> كيلوبايت}} | <n>{type}</n> · {unit, select, mb {<n>{size}</n> Mo} other {<n>{size}</n> Ko}} | [ ] |
+| `backoffice.claims.files.openFailure.gone` | هذا الملف لم يعد متاحًا. | Ce fichier n'est plus disponible. | [ ] |
+| `backoffice.claims.files.openFailure.infected` | رفض مضاد الفيروسات هذا الملف: تم مسحه. | L'antivirus a refusé ce fichier : il a été effacé. | [ ] |
+| `backoffice.claims.files.openFailure.unavailable` | تعذّر فتح الملف حاليًا. أعد المحاولة. | Impossible d'ouvrir le fichier pour le moment. Réessayez. | [ ] |
+| `backoffice.claims.files.opening` | جارٍ الفتح… | Ouverture… | [ ] |
+| `backoffice.claims.files.pickedLabel` | الملفات المراد إرسالها | Fichiers à envoyer | [ ] |
+| `backoffice.claims.files.problem.badType` | نوع غير مقبول: صور (JPEG وPNG وWebP) أو PDF. | Type non accepté : images (JPEG, PNG, WebP) ou PDF. | [ ] |
+| `backoffice.claims.files.problem.busy` | لا يزال الإرسال جاريًا. أعد المحاولة بعد قليل. | L'envoi est encore en cours. Réessayez dans un instant. | [ ] |
+| `backoffice.claims.files.problem.expired` | انتهت صلاحية هذا الملف. أعد المحاولة. | Ce fichier a expiré. Réessayez. | [ ] |
+| `backoffice.claims.files.problem.forbidden` | لا يحق لك إرفاق ملف. | Vous n'avez pas le droit de joindre un fichier. | [ ] |
+| `backoffice.claims.files.problem.infected` | رفض مضاد الفيروسات هذا الملف. | L'antivirus a refusé ce fichier. | [ ] |
+| `backoffice.claims.files.problem.invalid` | رُفض الملف: إنه فارغ أو غير مقروء. | Fichier refusé : il est vide ou illisible. | [ ] |
+| `backoffice.claims.files.problem.keyReused` | فشل الإرسال. أعد المحاولة. | L'envoi a échoué. Réessayez. | [ ] |
+| `backoffice.claims.files.problem.rateLimited` | عمليات إرسال كثيرة في وقت قصير. أعد المحاولة بعد قليل. | Trop d'envois en peu de temps. Réessayez dans un instant. | [ ] |
+| `backoffice.claims.files.problem.scanDown` | خدمة الفحص ضد الفيروسات لا تستجيب. أعد المحاولة. | L'analyse antivirus ne répond pas. Réessayez. | [ ] |
+| `backoffice.claims.files.problem.tooLarge` | حجم الملف يتجاوز {size} ميغابايت. | Le fichier dépasse {size} Mo. | [ ] |
+| `backoffice.claims.files.problem.tooManyUnsent` | هناك ملفات كثيرة تنتظر إرسالها مع رسالة. أعد المحاولة لاحقًا. | Trop de fichiers attendent d'être envoyés avec un message. Réessayez plus tard. | [ ] |
+| `backoffice.claims.files.problem.unavailable` | لم يكتمل الإرسال. أعد المحاولة. | L'envoi n'a pas abouti. Réessayez. | [ ] |
+| `backoffice.claims.files.ready` | جاهز | Prêt | [ ] |
+| `backoffice.claims.files.remove` | إزالة {name} | Retirer {name} | [ ] |
+| `backoffice.claims.files.retry` | إعادة المحاولة | Réessayer | [ ] |
+| `backoffice.claims.files.retryName` | إعادة محاولة إرسال {name} | Réessayer {name} | [ ] |
+| `backoffice.claims.files.tooMany` | الحد الأقصى للملفات: {count}. لم تُضف الملفات الأخرى. | {count} fichiers au maximum. Les autres n'ont pas été ajoutés. | [ ] |
+| `backoffice.claims.files.uploading` | جارٍ الإرسال والفحص ضد الفيروسات… | Envoi et analyse antivirus… | [ ] |
 | `backoffice.claims.filters.all` | الكل | Tous | [ ] |
 | `backoffice.claims.filters.allPriorities` | الكل | Toutes | [ ] |
 | `backoffice.claims.filters.category` | الموضوع | Sujet | [ ] |
