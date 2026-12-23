@@ -44,6 +44,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the alerts addressed to the caller's role
+         * @description RA7 (BO-01, R210, R303, R403, R404, R407). Addition to the cahier. Every alert the server raised for the role of the caller, newest first, kept after the moment it was sent on `/v1/live`, so a person who was signed out finds it here. A role reads its own alerts only (provisional): an alert that a rule sends to nobody of the role is not in the list, and a role no rule alerts gets an empty list. Cursor pagination, by time then id.
+         */
+        get: operations["listStaffAlerts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/alerts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Mark an alert handled, or open it again
+         * @description RA7 (BO-01). Addition to the cahier. Anybody of the role the alert is for may do it; the alert is shared by the role, so it leaves the open list of every colleague (`alert.updated` on `/v1/live`). Marking changes nothing else: no order, parcel, mission or cash moves. Replay by state: an alert already in the asked state answers 200 as it is, with the first person and time, and nothing is written. Refusals: 404 (unknown, or an alert of another role), 409 STATE_CONFLICT with the field `handled` and the reason `settled` (opening again an alert that the server closed itself, because the thing it was about is over).
+         */
+        patch: operations["updateStaffAlert"];
+        trace?: never;
+    };
     "/v1/audit-events": {
         parameters: {
             query?: never;
@@ -4817,7 +4857,7 @@ export interface components {
                 code?: "KEY_REUSED";
             };
         };
-        /** @description `alert.created`: the server raised an alert for staff. Sent once per alert (an alert is stored once, by its own key). There is no REST list of alerts yet: the screen that the alert is about shows its effect (A06 the refusals, A22 the ceiling mark, A09 the proofs). */
+        /** @description `alert.created`: the server raised an alert for staff. Sent once per alert (an alert is stored once, by its own key). The kept list is `GET /v1/alerts` (RA7). */
         LiveAlertCreated: {
             /** Format: uuid */
             alert_id: string;
@@ -4843,6 +4883,14 @@ export interface components {
             rule: string;
             /** @description The number of that order, to show without a read. */
             tracking_number: string | null;
+        };
+        /** @description `alert.updated` (RA7): an alert was marked handled, closed by the server, or opened again. The list and the count read `GET /v1/alerts` again; a notice still on the screen for a handled alert goes away. */
+        LiveAlertUpdated: {
+            /** Format: uuid */
+            alert_id: string;
+            /** @enum {string} */
+            recipient_role: "agent" | "operations" | "logistics" | "accountant" | "management";
+            state: components["schemas"]["StaffAlertState"];
         };
         /** @description `driver.mission`: one of the signed-in driver's missions was created or changed state (an offer came in, was accepted, refused or expired, the driver arrived, the mission finished or staff removed him), or an agent validated a delivery of the mission by phone. Sent to that driver only. The app reads `GET /v1/missions` again at once: the offer, its stops and its countdown come from that read (`expires_at`, on the server's time), never from this frame. `expires_at` is here so a client can tell an offer with a delay from one without (null, R303 setting off). */
         LiveDriverMission: {
@@ -4893,7 +4941,7 @@ export interface components {
          * @description The names of `LiveEvent.name` sent today. A client ignores a name it does not know. `driver.mission` is the driver app's (LIVE3).
          * @enum {string}
          */
-        LiveEventName: "order.status" | "parcel.status" | "mission.status" | "alert.created" | "driver.mission" | "driver.position";
+        LiveEventName: "order.status" | "parcel.status" | "mission.status" | "alert.created" | "alert.updated" | "driver.mission" | "driver.position";
         /** @description Sent every `heartbeat_seconds`. The session is checked again at the same time; an ended session closes the socket with 4401. */
         LiveHeartbeat: {
             /** Format: date-time */
@@ -6799,11 +6847,61 @@ export interface components {
             /** @description Who validated. Null until then. Never sent to a customer. */
             validated_by_name: string | null;
         };
+        StaffAlert: {
+            /** Format: date-time */
+            created_at: string;
+            /** @description The driver concerned, if any. */
+            driver: components["schemas"]["StaffAlertPerson"] | null;
+            /**
+             * Format: date-time
+             * @description When it was handled; null while it is open.
+             */
+            handled_at: string | null;
+            /** @description The person who marked it handled. Null while it is open, and null on a handled alert that the server closed itself. */
+            handled_by: components["schemas"]["StaffAlertPerson"] | null;
+            id: components["schemas"]["ResourceId"];
+            kind: components["schemas"]["StaffAlertKind"];
+            /**
+             * Format: uuid
+             * @description The order concerned, if any (the order itself, or the order of the parcel the alert is about).
+             */
+            order_id: string | null;
+            /**
+             * @description The role the alert is for.
+             * @enum {string}
+             */
+            recipient_role: "agent" | "operations" | "logistics" | "accountant" | "management";
+            /** @description The rule of regles.md that raised it, for example `R303`. */
+            rule: string;
+            state: components["schemas"]["StaffAlertState"];
+            /** @description The number of that order. */
+            tracking_number: string | null;
+        };
         /**
-         * @description What the alert is about, and the rule that raises it. Logistics: `missionRefusals` (R303, repeated refusals or expiries of one order), `ceilingWarn` (R701, a driver's cash near the ceiling), `cashCeiling` and `cashNotRemitted` (R304). Agent: `proofFar` (R403, a hand-over far from the address), `proofCodeRepeated` (R401), `proofRejected` (R402), `proofStateChanged` (R407), `confirmationWaiting` (R210: an order waits too long for its confirmation, sooner for Express), `attemptsExhausted` (R501: a delivery failed for the last time allowed, the parcel must go back to the sender), `agentValidationRequested` (R401: a driver asks an agent to validate a delivery by phone; it is not a fault of the driver and does not count for R404). Operations: `driverAlertsRepeated` and `proofTampered` (R404). Accountant: `cashGap`, `cashCollectionGap` (R703), `ttnDown` (R604, TTN cannot be reached: the invoices wait and are sent later) and `ttnRejected` (PROVISIONAL (INV8), from FIN-03 and R602: TTN refused one invoice; the alert names its order, its invoice is in the details). Management: `cashEscalated` (R704).
+         * @description What the alert is about, and the rule that raises it. Logistics: `missionRefusals` (R303, repeated refusals or expiries of one order), `ceilingWarn` (R701, a driver's cash near the ceiling), `cashCeiling` and `cashNotRemitted` (R304). Agent: `proofFar` (R403, a hand-over far from the address), `proofCodeRepeated` (R401), `proofRejected` (R402), `proofStateChanged` (R407), `proofMissing` (R407: the driver reached the recipient long ago and the server still has no proof and no failed delivery for a parcel), `confirmationWaiting` (R210: an order waits too long for its confirmation, sooner for Express), `attemptsExhausted` (R501: a delivery failed for the last time allowed, the parcel must go back to the sender), `agentValidationRequested` (R401: a driver asks an agent to validate a delivery by phone; it is not a fault of the driver and does not count for R404). Operations: `driverAlertsRepeated` and `proofTampered` (R404). Accountant: `cashGap`, `cashCollectionGap` (R703), `ttnDown` (R604, TTN cannot be reached: the invoices wait and are sent later) and `ttnRejected` (PROVISIONAL (INV8), from FIN-03 and R602: TTN refused one invoice; the alert names its order, its invoice is in the details). Management: `cashEscalated` (R704).
          * @enum {string}
          */
-        StaffAlertKind: "missionRefusals" | "ceilingWarn" | "cashCeiling" | "cashNotRemitted" | "cashGap" | "cashCollectionGap" | "cashEscalated" | "proofFar" | "proofCodeRepeated" | "proofRejected" | "proofTampered" | "proofStateChanged" | "driverAlertsRepeated" | "ttnDown" | "ttnRejected" | "confirmationWaiting" | "attemptsExhausted" | "agentValidationRequested";
+        StaffAlertKind: "missionRefusals" | "ceilingWarn" | "cashCeiling" | "cashNotRemitted" | "cashGap" | "cashCollectionGap" | "cashEscalated" | "proofFar" | "proofCodeRepeated" | "proofRejected" | "proofTampered" | "proofStateChanged" | "proofMissing" | "driverAlertsRepeated" | "ttnDown" | "ttnRejected" | "confirmationWaiting" | "attemptsExhausted" | "agentValidationRequested";
+        StaffAlertList: {
+            items: components["schemas"]["StaffAlert"][];
+            /** @description Pass it as `cursor` for the next page. Null on the last page. */
+            next_cursor: string | null;
+            /** @description All the open alerts of the caller's role, whatever the filters of this page (the number on the bell). */
+            open_count: number;
+        };
+        StaffAlertPerson: {
+            id: components["schemas"]["ResourceId"];
+            name: string;
+        };
+        /**
+         * @description `open` until somebody of the role marks it handled, or the server sees that the thing it is about is settled (for example the order of a `confirmationWaiting` was confirmed).
+         * @enum {string}
+         */
+        StaffAlertState: "open" | "handled";
+        StaffAlertUpdate: {
+            /** @description True marks the alert handled, false opens it again. */
+            handled: boolean;
+        };
         /** @description The last invitation, while it has not been accepted. The link itself is never in an answer. */
         StaffInvitation: {
             /**
@@ -7767,6 +7865,71 @@ export interface operations {
             403: components["responses"]["AccessDenied"];
             422: components["responses"]["RuleRefused"];
             429: components["responses"]["TooManyAttempts"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listStaffAlerts: {
+        parameters: {
+            query?: {
+                /** @description The `next_cursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Keeps one kind of alert. */
+                kind?: components["schemas"]["StaffAlertKind"];
+                /** @description Page size. Default 20, maximum 100. Both are provisional values of the settings; the schema keeps the provisional maximum. */
+                limit?: components["parameters"]["Limit"];
+                /** @description Keeps the open or the handled alerts. Without it, both. */
+                state?: components["schemas"]["StaffAlertState"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffAlertList"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    updateStaffAlert: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["schemas"]["ResourceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffAlertUpdate"];
+            };
+        };
+        responses: {
+            /** @description The alert as it is now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffAlert"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
             500: components["responses"]["InternalError"];
         };
     };

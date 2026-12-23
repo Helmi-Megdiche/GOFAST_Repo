@@ -67,6 +67,7 @@ the transaction of the change, so every writer emits it:
 | `mission.status`  | a row for a mission in `core.status_events` | agent, operations, logistics, admin                     |
 | `driver.position` | `core.driver_duty`: newer point, on or off  | agent, operations, logistics, admin                     |
 | `alert.created`   | a row in `gestion.staff_alerts`             | its `recipient_role` only, as the RLS read of the table |
+| `alert.updated`   | `state` of a row in `gestion.staff_alerts`  | its `recipient_role` only                               |
 
 `parcel.status` is also written, with `from_status` equal to `status`, when a driver asks for a phone validation of a delivery or an agent
 gives it (LIV-07; by the two database functions, no row in the history).
