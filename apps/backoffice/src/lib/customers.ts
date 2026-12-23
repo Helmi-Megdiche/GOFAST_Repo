@@ -27,7 +27,14 @@ export const canReadCustomerOrders = (role: BackofficeRole): boolean =>
 
 // ---- A10: chips, search, rows ---------------------------------------------------------------------------------------------------
 
-export const CUSTOMER_VIEWS = ["all", "merchant", "individual", "overdue", "to_approve"] as const;
+export const CUSTOMER_VIEWS = [
+  "all",
+  "merchant",
+  "individual",
+  "overdue",
+  "to_approve",
+  "suspended",
+] as const;
 export type CustomerView = (typeof CUSTOMER_VIEWS)[number];
 export type CustomerFilters = { view: CustomerView; q: string };
 export const SEARCH_MAX = 100;

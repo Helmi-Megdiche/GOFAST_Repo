@@ -4635,7 +4635,8 @@
         "merchant": "التجار",
         "individual": "الأفراد",
         "overdue": "لديهم مبالغ غير مدفوعة",
-        "to_approve": "بانتظار الموافقة"
+        "to_approve": "بانتظار الموافقة",
+        "suspended": "الموقوفون"
       },
       "viewCount": "{label} (<n>{count}</n>)",
       "search": "البحث عن عميل",

@@ -4635,7 +4635,8 @@
         "merchant": "Commerçants",
         "individual": "Particuliers",
         "overdue": "Avec impayé",
-        "to_approve": "À valider"
+        "to_approve": "À valider",
+        "suspended": "Suspendus"
       },
       "viewCount": "{label} (<n>{count}</n>)",
       "search": "Rechercher un client",

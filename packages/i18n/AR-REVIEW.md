@@ -1047,6 +1047,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.customers.views.individual` | الأفراد | Particuliers | [ ] |
 | `backoffice.customers.views.merchant` | التجار | Commerçants | [ ] |
 | `backoffice.customers.views.overdue` | لديهم مبالغ غير مدفوعة | Avec impayé | [ ] |
+| `backoffice.customers.views.suspended` | الموقوفون | Suspendus | [ ] |
 | `backoffice.customers.views.to_approve` | بانتظار الموافقة | À valider | [ ] |
 | `backoffice.customers.viewsLabel` | تصفية العملاء | Filtrer les clients | [ ] |
 | `backoffice.dashboard.atRisk.assign` | تعيين سائق | Affecter un livreur | [ ] |
