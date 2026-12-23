@@ -39,8 +39,11 @@ afterAll(async () => {
 });
 
 /** A delivered order of the private customer: its invoice is made by the trigger at COMMIT. */
-async function invoice(o: OrderSeed = {}): Promise<{ id: string; number: string; order: string }> {
-  const seeded = await seedOrder(db, merchants, priv, { segment: "b2c", ...o });
+async function invoice(
+  o: OrderSeed = {},
+  who = priv,
+): Promise<{ id: string; number: string; order: string }> {
+  const seeded = await seedOrder(db, merchants, who, { segment: "b2c", ...o });
   await db.superClient.query(
     `update core.orders set lines = $2::jsonb, null_lines = array['vat', 'stamp'], total_millimes = 48500 where id = $1`,
     [
@@ -1000,7 +1003,13 @@ describe("R602 R604 RV-21: the outbox row of a credit note", () => {
     const read = (user: string, role: string) => asApp(db, { user, role }, select, [note.id]);
     expect(await read(priv.owner, "individual")).toHaveLength(1);
     expect(await read(staff.acc, "accountant")).toHaveLength(1);
-    expect(await read((await individual(db)).owner, "individual")).toEqual([]);
+    // a stranger with an issued credit note of their own: they read its row, not this one
+    const other = await individual(db);
+    const theirs = await creditNote((await invoice({}, other)).id);
+    expect(await asApp(db, { user: other.owner, role: "individual" }, select, [theirs.id])).toHaveLength(
+      1,
+    );
+    expect(await read(other.owner, "individual")).toEqual([]);
     expect(await codeOf(w(select, [note.id]))).toBe("42501");
     const set = (text: string) =>
       db.superClient.query(`update gestion.ttn_submissions set ${text} where credit_note_id = $1`, [
