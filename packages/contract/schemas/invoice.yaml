@@ -72,6 +72,12 @@ InvoiceFields:
       description: >-
         MER2: the date in Africa/Tunis after which the invoice is late (R211): the issue date plus the contract's `payment_terms_days`.
         Null on a per-order invoice, due when the order ends. Optional only until the API sends it (MER2).
+    overdue:
+      type: boolean
+      description: >-
+        RA17 (FIN-07, R211): something is still due and today (Africa/Tunis) is after `due_on`. Never true without a `due_on`: a per-order
+        invoice has no date to pass. It is about this invoice: a customer record's "avec impayé" also counts an unpaid return fee (R605) and
+        leaves out a company that is no longer active. Optional only until the API sends it (RA17).
 InvoiceLine:
   type: object
   required: [order_id, tracking_number, kind, parcel_index, service, net_millimes, vat_rate]
@@ -145,6 +151,16 @@ InvoiceSummary:
   description: An invoice as the list returns it. No extra field is allowed.
   allOf:
     - $ref: "#/InvoiceFields"
+    - type: object
+      properties:
+        customer_name:
+          type: string
+          description: >-
+            RA17 (DR25): the buyer's name as written on the invoice (R602), the same as `buyer.name` of the detail. Optional only until the
+            API sends it (RA17).
+        el_fatoora_status:
+          $ref: "#/ElFatooraStatus"
+          description: RA17 (FIN-03), the same as `el_fatoora.status` of the detail. Optional only until the API sends it (RA17).
   unevaluatedProperties: false
 InvoiceDetail:
   description: An invoice with its buyer and lines (`GET /v1/invoices/{id}`).
@@ -173,3 +189,42 @@ InvoiceList:
     next_cursor:
       type: [string, "null"]
       description: Pass it as `cursor` for the next page. Null on the last page.
+InvoiceCount:
+  type: integer
+  minimum: 0
+InvoiceAmountDue:
+  type: object
+  description: Invoices with something still to pay; the amount is what is still due, not the invoice total.
+  required: [due_millimes, invoices]
+  additionalProperties: false
+  properties:
+    due_millimes: { $ref: "common.yaml#/Money" }
+    invoices: { $ref: "#/InvoiceCount" }
+InvoiceTotals:
+  type: object
+  description: The tiles of A19 (RA17). `overdue` is part of `receivables`.
+  required: [generated_at, month, invoiced, receivables, overdue, el_fatoora]
+  additionalProperties: false
+  properties:
+    generated_at: { $ref: "common.yaml#/UtcTimestamp" }
+    month:
+      $ref: "invoice-draft.yaml#/InvoicePeriod"
+      description: The current month in Africa/Tunis, the one `invoiced` is about.
+    invoiced:
+      type: object
+      description: The invoices issued in `month`, tax included, credit notes not taken off.
+      required: [total_millimes, invoices]
+      additionalProperties: false
+      properties:
+        total_millimes: { $ref: "common.yaml#/Money" }
+        invoices: { $ref: "#/InvoiceCount" }
+    receivables: { $ref: "#/InvoiceAmountDue" }
+    overdue: { $ref: "#/InvoiceAmountDue" }
+    el_fatoora:
+      type: object
+      description: Invoices waiting to be sent to TTN (`queued`) and refused by it (`rejected`).
+      required: [queued, rejected]
+      additionalProperties: false
+      properties:
+        queued: { $ref: "#/InvoiceCount" }
+        rejected: { $ref: "#/InvoiceCount" }
