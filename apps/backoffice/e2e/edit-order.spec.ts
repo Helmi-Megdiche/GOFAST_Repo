@@ -191,6 +191,22 @@ test("BO-04 DR06 an agent changes the address and a weight, sees the new price, 
   expect(api.unexpected).toEqual([]);
 });
 
+test("CMD-10 the preview of a discounted order names the code on its discount line", async ({
+  page,
+}) => {
+  const line = { kind: "discount" as const, unit_millimes: -2000, count: 1, millimes: -2000 };
+  const api = await setup(page, {
+    order: { status: 200, body: { ...ORDER_RECEIVED, promo_code: "BIENVENUE" } },
+    patch: () => ({ status: 200, body: { ...PREVIEW, lines: [...PREVIEW.lines, line] } }),
+  });
+  await page.goto(url);
+  await edit(page);
+  await preview(page).click();
+  const row = aside(page).locator("dt", { hasText: "Remise (BIENVENUE)" }).last();
+  await expect(row.locator("xpath=..")).toContainText(/-2,000/);
+  expect(api.unexpected).toEqual([]);
+});
+
 test("T38 BO-04 a new pickup slot: every surcharge of the new price is named with its amount and ceiling before confirming (R207)", async ({
   page,
 }) => {

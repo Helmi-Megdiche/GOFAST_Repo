@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Alert, Button, Field, Icon, RadioCard, Select } from "@fastgo/ui";
-import { isQuoteValid, isSlotInFuture, type ServiceCode } from "@fastgo/domain";
+import { isQuoteValid, isSlotInFuture, normalizePromoCode, type ServiceCode } from "@fastgo/domain";
 import { Money } from "@/components/money";
 import { pricingPort } from "@/lib/data";
 import type { QuoteAnswer } from "@/lib/data/ports";
@@ -13,7 +13,8 @@ import type { DraftQuote, OrderDraft } from "@/lib/order/draft";
 import { exampleAvailableSlots } from "@/lib/order/example-data";
 import { handOffUnconfirmed, serviceCard, withZoneRefusal } from "@/lib/order/funnel";
 import { QUOTE_MARGIN_MS, quoteDesk } from "@/lib/order/quotes";
-import { quoteAskOf, quoteMatches, withNewQuote } from "@/lib/order/steps";
+import { quoteAskOf, quoteMatches, withNewQuote, withoutRefusedPromo } from "@/lib/order/steps";
+import { PromoCodeField, PromoNotice } from "./promo-code";
 import { useSlotLabel } from "./slot-label";
 import { useCatalog } from "./use-catalog";
 import { useNow } from "./use-now";
@@ -37,6 +38,7 @@ function taken(draft: OrderDraft, service: ServiceCode, quote: DraftQuote): Orde
     quote,
     acceptedQuoteId: quote.id,
     previousTotalMillimes: null,
+    promoNotice: null,
   };
 }
 
@@ -52,6 +54,25 @@ export function ApiServiceForm({
   const c = useTranslations("cmd");
   const message = useErrorMessage();
   const slotLabel = useSlotLabel();
+  const promoT = useTranslations("order.promo");
+  const apiErrors = useTranslations("apiErrors");
+  const [typed, setTyped] = useState("");
+  // `blocked`: Continue was pressed with a code that could not be applied.
+  const [promoError, setPromoError] = useState<{
+    kind: "required" | "invalid" | "limited" | "failed";
+    blocked: boolean;
+  } | null>(null);
+  const [applying, setApplying] = useState(false);
+  const applyingRef = useRef(false);
+  // Counts the times the step was left: what waits for an answer then goes no further.
+  const leftRef = useRef(0);
+  useEffect(
+    () => () => {
+      leftRef.current += 1;
+    },
+    [],
+  );
+  const [announcement, setAnnouncement] = useState("");
   // Pickup and delivery slots have no API source yet: the API checks them (422 slotInvalid).
   const slots = useMemo(() => exampleAvailableSlots(now()), []);
   const { catalog, failed, reload } = useCatalog();
@@ -72,7 +93,10 @@ export function ApiServiceForm({
       if (draft.service.code)
         save((latest) =>
           latest.service.code === service && !heldQuote(latest, service)
-            ? taken(latest, service, answer.quote)
+            ? // CMD-10: after a code was taken off, the new price waits to be accepted (W15).
+              latest.promoNotice
+              ? withNewQuote(latest, answer.quote)
+              : taken(latest, service, answer.quote)
             : latest,
         );
     } else if (answer.status === "zoneRefused") {
@@ -83,6 +107,10 @@ export function ApiServiceForm({
         handOffUnconfirmed(step);
         goTo(step);
       }
+    } else if (answer.status === "promoRefused" || answer.status === "promoLimited") {
+      save((latest) => withoutRefusedPromo(latest, answer.status));
+      setAnswers({});
+      setRound((n) => n + 1);
     } else if (answer.status === "priceUnavailable" && answer.fields.includes("fragile")) {
       pricingPort().forgetCatalog();
       goTo("parcel");
@@ -103,8 +131,8 @@ export function ApiServiceForm({
       }));
     }
     let active = true;
-    for (const service of SERVICES) {
-      if (serviceCard(draft, service, catalog) !== "quote") continue;
+    const priceable = SERVICES.filter((item) => serviceCard(draft, item, catalog) === "quote");
+    async function price(service: ServiceCode) {
       const held = heldQuote(draft, service);
       const ask = quoteAskOf(draft, service);
       const request = held
@@ -112,10 +140,22 @@ export function ApiServiceForm({
         : ask
           ? quoteDesk.ask(ask)
           : Promise.resolve(null);
-      void request.then((answer) => {
-        if (active && answer) answered(service, answer);
-      });
+      const answer = await request;
+      if (active && answer) answered(service, answer);
+      return answer;
     }
+    // CMD-10: with a code one offer is asked first, so a refused code is one wrong try, not three.
+    const lead = draft.promoCode
+      ? (priceable.find((item) => item === draft.service.code) ?? priceable[0])
+      : undefined;
+    const others = priceable.filter((item) => item !== lead);
+    if (!lead) others.forEach((item) => void price(item));
+    else
+      void price(lead).then((answer) => {
+        if (!active) return;
+        if (answer?.status === "promoRefused" || answer?.status === "promoLimited") return;
+        others.forEach((item) => void price(item));
+      });
     return () => {
       active = false;
     };
@@ -127,7 +167,12 @@ export function ApiServiceForm({
   // A price past its 15 minutes is no price: the card says it is being asked, and it is.
   const quoteOf = (service: ServiceCode) => {
     const answer = answers[service];
-    return answer?.status === "ok" && isQuoteValid(answer.quote, current) ? answer.quote : null;
+    return answer?.status === "ok" &&
+      isQuoteValid(answer.quote, current) &&
+      // CMD-10: the cards never mix prices with and without the code.
+      (answer.quote.api?.promoCode ?? null) === (draft.promoCode ?? null)
+      ? answer.quote
+      : null;
   };
   const stale = Object.values(answers).some(
     (answer) => answer.status === "ok" && !isQuoteValid(answer.quote, current),
@@ -145,7 +190,85 @@ export function ApiServiceForm({
     if (quote) save((latest) => taken(latest, service, quote));
   }
 
-  function onContinue() {
+  /** CMD-10: asks the chosen offer's price with the typed code; the code is kept only if priced. */
+  async function apply(blocked = false): Promise<boolean> {
+    if (applyingRef.current) return false;
+    setPromoError(null);
+    setAnnouncement("");
+    const wanted = normalizePromoCode(typed);
+    if (!wanted) {
+      setPromoError({ kind: typed.trim() === "" ? "required" : "invalid", blocked });
+      return false;
+    }
+    const priceable = catalog
+      ? SERVICES.filter((item) => serviceCard(draft, item, catalog) === "quote")
+      : [];
+    const service = priceable.find((item) => item === draft.service.code) ?? priceable[0];
+    const ask = service ? quoteAskOf(draft, service) : null;
+    if (!service || !ask) {
+      setPromoError({ kind: "failed", blocked });
+      return false;
+    }
+    applyingRef.current = true;
+    setApplying(true);
+    const visit = leftRef.current;
+    const request = { ...ask, promoCode: wanted };
+    let answer = await quoteDesk.ask(request);
+    // The desk dropped it (the price expired, another account): asked once more, else it is said.
+    if (!answer && leftRef.current === visit) answer = await quoteDesk.ask(request);
+    applyingRef.current = false;
+    setApplying(false);
+    if (answer?.status !== "ok") {
+      setPromoError({
+        kind:
+          answer?.status === "promoRefused"
+            ? "invalid"
+            : answer?.status === "promoLimited"
+              ? "limited"
+              : "failed",
+        blocked,
+      });
+      // An offer still being priced without the code was dropped by this newer ask: ask it again.
+      setRound((n) => n + 1);
+      return false;
+    }
+    const quote = answer.quote;
+    setTyped("");
+    setAnswers({ [service]: answer });
+    save((latest) => {
+      const next = { ...latest, promoCode: quote.api?.promoCode ?? wanted, promoNotice: null };
+      return next.service.code === service ? taken(next, service, quote) : next;
+    });
+    setRound((n) => n + 1);
+    return true;
+  }
+
+  async function onApply() {
+    if (await apply()) setFocusTarget({ selector: "#promo-remove" });
+    else setFocusTarget({ selector: 'input[name="promo-code"]' });
+  }
+
+  function onRemove() {
+    save((latest) => ({ ...latest, promoCode: null, promoNotice: null }));
+    setAnswers({});
+    setRound((n) => n + 1);
+    setAnnouncement(promoT("removed"));
+    setFocusTarget({ selector: 'input[name="promo-code"]' });
+  }
+
+  async function onContinue() {
+    if (applyingRef.current) return;
+    // CMD-10: a typed code is never dropped silently: it is applied first.
+    if (!draft.promoCode && typed.trim() !== "") {
+      const visit = leftRef.current;
+      const applied = await apply(true);
+      // The customer went back while the code was on its way: the step they are on stays.
+      if (leftRef.current !== visit) return;
+      if (!applied) {
+        setFocusTarget({ selector: 'input[name="promo-code"]' });
+        return;
+      }
+    }
     const code = draft.service.code;
     if (!code || !quoteOf(code) || !quoteMatches(draft)) {
       setError("serviceRequired");
@@ -159,6 +282,12 @@ export function ApiServiceForm({
       return;
     }
     goTo("review");
+  }
+
+  /** A way out the customer takes: the route has not changed yet, the step is left already. */
+  function leave(target: Parameters<typeof goTo>[0]) {
+    leftRef.current += 1;
+    goTo(target);
   }
 
   function description(service: ServiceCode) {
@@ -183,6 +312,14 @@ export function ApiServiceForm({
   const tooBig = all.some((answer) => answer.status === "parcelsRefused");
   // R207: every surcharge of the chosen quote, each with its own amount; nothing when it has none.
   const chosen = quoteMatches(draft) ? draft.quote : null;
+  const promoText = promoError
+    ? {
+        required: message("required"),
+        invalid: apiErrors("promoInvalid"),
+        limited: apiErrors("TOO_MANY_ATTEMPTS"),
+        failed: t("quoteFailed"),
+      }[promoError.kind]
+    : undefined;
 
   function retry() {
     setAnswers({});
@@ -255,22 +392,40 @@ export function ApiServiceForm({
         <Alert tone="warning">
           <div className="flex flex-col items-start gap-2">
             <span>{t("parcelsRefused")}</span>
-            <Button variant="secondary" size="sm" onClick={() => goTo("parcel")}>
+            <Button variant="secondary" size="sm" onClick={() => leave("parcel")}>
               {t("changeParcels")}
             </Button>
           </div>
         </Alert>
       ) : null}
       <SurchargeNotice surcharges={chosen?.surcharges ?? []} />
+      <PromoNotice notice={draft.promoNotice} />
+      <PromoCodeField
+        applied={draft.promoCode ?? null}
+        value={typed}
+        error={
+          promoText && promoError?.blocked ? `${promoText} ${promoT("clearToContinue")}` : promoText
+        }
+        busy={applying}
+        onChange={(value) => {
+          setTyped(value);
+          setPromoError(null);
+        }}
+        onApply={() => void onApply()}
+        onRemove={onRemove}
+      />
+      <p className="sr-only" role="status">
+        {announcement}
+      </p>
       <div className="flex flex-wrap-reverse items-center justify-between gap-3">
         <Button
           variant="ghost"
           className="border-transparent text-orange-dark"
-          onClick={() => goTo("parcel")}
+          onClick={() => leave("parcel")}
         >
           {c("back")}
         </Button>
-        <Button size="lg" onClick={onContinue}>
+        <Button size="lg" aria-disabled={applying || undefined} onClick={() => void onContinue()}>
           {t("submit")}
           <Icon name="ar" />
         </Button>

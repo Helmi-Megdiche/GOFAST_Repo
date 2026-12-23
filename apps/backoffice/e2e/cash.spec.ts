@@ -185,8 +185,10 @@ test("T27 the panel shows freight, COD, expected, who counted and the gap; openi
   const api = await fakeApi(page, { me: me("accountant"), cash: pages });
   await page.goto("/fr/caisses");
   await expect(page.getByRole("button", { name: "Ouvrir la caisse de Walid M." })).toBeVisible();
-  // The bell of the shell (RA7) reads the alerts on every page: not the panel's doing.
-  const asked = () => api.calls.filter((c) => c.path !== "/v1/alerts").length;
+  // The shell reads the alerts for its bell (RA7) and, each time the live channel cannot connect, the session (/v1/me), whenever that
+  // happens: not the panel's doing.
+  const shell = ["/v1/alerts", "/v1/me"];
+  const asked = () => api.calls.filter((c) => !shell.includes(c.path)).length;
   const before = asked();
   await open(page, "Walid M.");
   const panel = page.locator("main aside");

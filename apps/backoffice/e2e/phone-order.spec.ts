@@ -828,3 +828,219 @@ for (const role of ["management", "accountant", "cashier"] as const) {
     expect(calls(api, "GET", "/v1/services")).toHaveLength(0);
   });
 }
+
+// CMD-10 R204 (XA2): the promo code of a phone order.
+
+/** The quote of the small parcel with 20 % off its transport: 8,330 - 1,400. */
+const WITH_CODE = {
+  ...QUOTE,
+  id: "9c1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0d02",
+  promo_code: "BIENVENUE",
+  lines: [
+    ...QUOTE.lines.slice(0, 6),
+    { kind: "discount" as const, unit_millimes: -1400, count: 1, millimes: -1400 },
+    ...QUOTE.lines.slice(6),
+  ],
+  total_millimes: 6930,
+};
+const promoRefused = {
+  status: 422,
+  body: {
+    error: {
+      code: "RULE_REFUSED",
+      message: "SERVER TEXT, never shown",
+      fields: [{ name: "promo_code", reason: "promoInvalid" }],
+      trace_id: "tr-e2e",
+    },
+  },
+};
+/** The quote answers by the code asked: `BIENVENUE` discounts, `TROP` is limited, any other is refused. `stopped` turns the good one bad. */
+async function promoSetup(page: Page, options: { create?: Reply } = {}) {
+  const state = { stopped: false };
+  const api = await fakeApi(page, {
+    me: me("agent"),
+    order: { status: 200, body: ORDER_RECEIVED },
+    handlers: [
+      (call: Call) => {
+        if (call.method === "GET" && call.path === "/v1/services")
+          return { status: 200, body: CATALOG };
+        if (call.method === "GET" && call.path === "/v1/customers")
+          return { status: 200, body: CUSTOMER };
+        if (call.method === "POST" && call.path === "/v1/quotes") {
+          const code = (call.body as { promo_code?: string }).promo_code;
+          if (!code) return { status: 201, body: QUOTE };
+          if (code === "TROP") return apiError(429, "RATE_LIMITED");
+          return code === "BIENVENUE" && !state.stopped
+            ? { status: 201, body: WITH_CODE }
+            : promoRefused;
+        }
+        if (call.method === "POST" && call.path === "/v1/orders")
+          return options.create ?? { status: 201, body: CREATED };
+        return undefined;
+      },
+    ],
+  });
+  return { api, state };
+}
+const codes = (api: Awaited<ReturnType<typeof setup>>) =>
+  calls(api, "POST", "/v1/quotes").map((c) => (c.body as { promo_code?: string }).promo_code);
+const codeField = (page: Page) => aside(page).getByRole("textbox", { name: /Code promo/ });
+const apply = (page: Page) => aside(page).getByRole("button", { name: "Appliquer" });
+
+test("CMD-10 a code is applied, sent with every new price and with the order", async ({ page }) => {
+  const { api } = await promoSetup(page);
+  await page.goto("/fr/commandes/nouvelle");
+  await fillOrder(page);
+  await calculate(page).click();
+  await expect(aside(page).getByText("8,330 TND")).toBeVisible();
+  await codeField(page).fill("bien venue");
+  await expect(aside(page).getByText(/n'est pas compté dans le prix/)).toBeVisible();
+  await codeField(page).press("Enter");
+  await expect(aside(page).getByText("6,930 TND")).toBeVisible();
+  await expect(codeField(page)).toHaveValue("BIENVENUE");
+  const discount = aside(page).locator("dt", { hasText: "Remise (BIENVENUE)" }).locator("xpath=..");
+  await expect(discount).toContainText(/-1,400\sTND/);
+  await expect(aside(page).getByText("Code BIENVENUE appliqué.")).toBeVisible();
+
+  // A priced field changes: the price goes, and the next one is asked with the code.
+  await label(region(page, "Colis et service"), "Poids estimé (kg)").fill("3");
+  await expect(aside(page).getByText("6,930 TND")).toHaveCount(0);
+  await calculate(page).click();
+  await expect(aside(page).getByText("6,930 TND")).toBeVisible();
+  expect(codes(api)).toEqual([undefined, "BIENVENUE", "BIENVENUE"]);
+  await terms(page).check();
+  await create(page).click();
+  await expect(page).toHaveURL(new RegExp(`/commandes/${ID_B}$`));
+  expect(calls(api, "POST", "/v1/orders")[0]!.body).toMatchObject({
+    quote_id: WITH_CODE.id,
+    accepted_total_millimes: 6930,
+  });
+  expect(api.unexpected).toEqual([]);
+});
+
+test("CMD-10 a refused or limited code is said on the field and the price without it stays", async ({
+  page,
+}) => {
+  const { api } = await promoSetup(page);
+  await page.goto("/fr/commandes/nouvelle");
+  await fillOrder(page);
+  // Before any price: the code is refused, and the price without it is asked.
+  await codeField(page).fill("FAUX");
+  await apply(page).click();
+  await expect(codeField(page)).toHaveAccessibleDescription(
+    "Ce code promo n'est pas valable pour cette commande.",
+  );
+  await expect(aside(page).getByText("8,330 TND")).toBeVisible();
+  expect(codes(api)).toEqual(["FAUX", undefined]);
+  // With a price on screen it stays as it is: nothing else is asked.
+  await codeField(page).fill("TROP");
+  await apply(page).click();
+  await expect(codeField(page)).toHaveAccessibleDescription(/trop d'essais/);
+  await expect(aside(page).getByText("8,330 TND")).toBeVisible();
+  expect(codes(api)).toEqual(["FAUX", undefined, "TROP"]);
+  // Too short to be a code: not sent.
+  await codeField(page).fill("ab");
+  await apply(page).click();
+  await expect(codeField(page)).toHaveAccessibleDescription(/n'est pas valable/);
+  expect(codes(api)).toHaveLength(3);
+  await codeField(page).fill("");
+  await terms(page).check();
+  await create(page).click();
+  await expect(page).toHaveURL(new RegExp(`/commandes/${ID_B}$`));
+  expect(calls(api, "POST", "/v1/orders")[0]!.body).toMatchObject({ quote_id: QUOTE_ID });
+});
+
+test("CMD-10 a code typed but not applied blocks the creation: nothing is sent", async ({
+  page,
+}) => {
+  const { api } = await promoSetup(page);
+  await page.goto("/fr/commandes/nouvelle");
+  await readyToCreate(page);
+  await codeField(page).fill("BIENVENUE");
+  await create(page).click();
+  await expect(codeField(page)).toHaveAccessibleDescription(
+    "Appliquez le code ou effacez-le avant de créer la commande.",
+  );
+  await expect(codeField(page)).toHaveAttribute("aria-invalid", "true");
+  await expect(codeField(page)).toBeFocused();
+  expect(calls(api, "POST", "/v1/orders")).toHaveLength(0);
+  await apply(page).click();
+  await expect(aside(page).getByText("6,930 TND")).toBeVisible();
+  await create(page).click();
+  await expect(page).toHaveURL(new RegExp(`/commandes/${ID_B}$`));
+  expect(calls(api, "POST", "/v1/orders")[0]!.body).toMatchObject({ quote_id: WITH_CODE.id });
+});
+
+test("CMD-10 a code that stops being valid leaves the next price; removing it asks again", async ({
+  page,
+}) => {
+  const { api, state } = await promoSetup(page);
+  await page.goto("/fr/commandes/nouvelle");
+  await fillOrder(page);
+  await codeField(page).fill("BIENVENUE");
+  await apply(page).click();
+  await expect(aside(page).getByText("6,930 TND")).toBeVisible();
+  await aside(page).getByRole("button", { name: "Retirer le code" }).click();
+  await expect(aside(page).getByText("8,330 TND")).toBeVisible();
+  await expect(codeField(page)).toHaveValue("");
+
+  await codeField(page).fill("BIENVENUE");
+  await apply(page).click();
+  await expect(aside(page).getByText("6,930 TND")).toBeVisible();
+  state.stopped = true;
+  await label(region(page, "Colis et service"), "Poids estimé (kg)").fill("3");
+  await calculate(page).click();
+  await expect(aside(page).getByText("8,330 TND")).toBeVisible();
+  await expect(codeField(page)).toHaveAccessibleDescription(/n'est pas valable/);
+  expect(codes(api)).toEqual(["BIENVENUE", undefined, "BIENVENUE", "BIENVENUE", undefined]);
+});
+
+test("CMD-10 the order refused with promoInvalid: message, code removed, new price to accept", async ({
+  page,
+}) => {
+  const { api } = await promoSetup(page, { create: promoRefused });
+  await page.goto("/fr/commandes/nouvelle");
+  await fillOrder(page, { payment: "Espèces à la livraison" });
+  await codeField(page).fill("BIENVENUE");
+  await apply(page).click();
+  await expect(aside(page).getByText("6,930 TND")).toBeVisible();
+  const freight = region(page, "Règlement").getByRole("checkbox");
+  await freight.check();
+  await terms(page).check();
+  await create(page).click();
+  await expect(aside(page).getByText(/il a été retiré/)).toBeVisible();
+  await expect(codeField(page)).toHaveValue("");
+  await expect(codeField(page)).toHaveAccessibleDescription(/n'est pas valable/);
+  await expect(aside(page).getByText("8,330 TND")).toBeVisible();
+  // R607: a new price, so the freight box is to tick again.
+  await expect(freight).not.toBeChecked();
+  expect(codes(api)).toEqual(["BIENVENUE", undefined]);
+  expect(calls(api, "POST", "/v1/orders")).toHaveLength(1);
+});
+
+for (const viewport of VIEWPORTS) {
+  test(`CMD-10 the promo code in ar at ${viewport.width}px: the discount line, no horizontal scroll, axe`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    await promoSetup(page);
+    await page.goto("/ar/commandes/nouvelle");
+    await page.locator("input[type=tel]").first().fill(CALLER_PHONE);
+    await page.locator("form").first().getByRole("button").click();
+    const fieldset = page.locator("#po-order");
+    await expect(fieldset.locator("> fieldset:not([disabled])")).toBeVisible();
+    const sections = fieldset.locator("section");
+    await sections.nth(0).locator("input").nth(2).fill("Avenue Habib Bourguiba");
+    await sections.nth(0).locator("select").first().selectOption(ZONE_LAC);
+    await sections.nth(1).locator("input").nth(2).fill("Rue du Bardo 12");
+    await sections.nth(1).locator("select").first().selectOption(ZONE_BARDO);
+    await sections.nth(2).locator("select").first().selectOption("small");
+    await sections.nth(2).locator("input[inputmode=decimal]").first().fill("2");
+    await sections.nth(2).getByRole("radio").nth(1).check();
+    const field = aside(page).getByRole("textbox");
+    await field.fill("BIENVENUE");
+    await field.press("Enter");
+    await expect(aside(page).locator("dt", { hasText: "BIENVENUE" })).toContainText("تخفيض");
+    await checkPage(page, LOCALES[1]);
+  });
+}

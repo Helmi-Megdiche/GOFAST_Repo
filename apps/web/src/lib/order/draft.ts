@@ -61,6 +61,8 @@ export type ApiQuoteInfo = {
   /** Lines the API gives no amount for (vat, stamp): absent from `lines`, never 0. */
   unpricedLines: PriceLine[];
   taxBasis: "ttc" | "ht" | null;
+  /** CMD-10: the promo code the API priced this quote with. Absent: none. */
+  promoCode?: string | null;
   /**
    * R504, R505: the fees this quote announces and the order made from it keeps. Absent only from a draft saved before them; such a quote
    * is dropped on read, except while a submit waits for its answer.
@@ -141,6 +143,13 @@ export type OrderDraft = {
   freightPayerAccepted?: boolean;
   /** Full phone (+216XXXXXXXX) whose SMS code was verified. Cleared when the sender phone changes. */
   verifiedPhone: string | null;
+  /** CMD-10: the applied promo code, as the API wrote it. Every quote of the order sends it. Absent: none. */
+  promoCode?: string | null;
+  /**
+   * CMD-10: the code was taken off without the customer asking (refused since, or too many
+   * attempts). Said on W14 and W15 until the new price is accepted or another code applied.
+   */
+  promoNotice?: "invalid" | "limited" | null;
 };
 
 const emptyAddress = (): AddressDraft => ({
@@ -254,6 +263,7 @@ const quoteShape = z
         pickupStartAt: z.string().nullable().optional(),
         unpricedLines: z.array(z.enum(PRICE_LINES)),
         taxBasis: z.enum(["ttc", "ht"]).nullable(),
+        promoCode: z.string().nullable().optional(),
         announcedFees: z
           .object({
             retryFeeMillimes: millimes.nonnegative(),
@@ -313,6 +323,8 @@ const draftShape = z.object({
   termsAccepted: z.boolean(),
   freightPayerAccepted: z.boolean().optional(),
   verifiedPhone: z.string().nullable(),
+  promoCode: z.string().nullable().optional(),
+  promoNotice: z.enum(["invalid", "limited"]).nullable().optional(),
 });
 
 /**

@@ -1289,6 +1289,13 @@
    "prs": [518, 521]
   },
   {
+   "id": "XA2",
+   "group": "borest",
+   "title": "Promo codes: rules, limits, dates, approval, discount line on the price and the invoice",
+   "state": "done",
+   "prs": [520, 524]
+  },
+  {
    "id": "RC10",
    "group": "borest",
    "title": "Acceptance rows read again against the code; tests for T04, T09 and the rights matrix; twenty screens against the charter",

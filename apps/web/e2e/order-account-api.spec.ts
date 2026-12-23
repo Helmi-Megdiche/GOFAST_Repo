@@ -1306,3 +1306,34 @@ for (const locale of ["fr", "ar"] as const) {
     });
   }
 }
+
+test("CMD-10 R202: a guest's order refused for its code creates nothing and asks the new price", async ({
+  page,
+}) => {
+  const api = await fakeApi(page, { account: null });
+  await start(page);
+  await toReview(page);
+  await page.goto("/fr/commander/service");
+  await textbox(page, "Code promo (facultatif)").fill("BIENVENUE");
+  await page.getByRole("button", { name: "Appliquer" }).click();
+  await page.getByRole("button", { name: "Vérifier ma commande" }).click();
+  await payAndAccept(page);
+  api.state.orders.push({
+    status: 422,
+    body: apiError(422, [{ name: "promo_code", reason: "promoInvalid" }]),
+  });
+  await validate(page).click();
+  await enterCode(page);
+  await expect(page).toHaveURL(/\/commander\/verification$/);
+  await expect(page.getByText(/Ce code promo ne peut plus être utilisé/)).toBeVisible();
+  const accept = page.getByRole("button", { name: "Accepter le nouveau prix" });
+  await accept.click();
+  // The proof is kept: no second SMS.
+  await validate(page).click();
+  await expect(page).toHaveURL(/\/commander\/confirmation/);
+  expect(api.calls("POST /v1/phone-checks")).toHaveLength(1);
+  const sent = api.calls("POST /v1/orders");
+  expect(sent).toHaveLength(2);
+  expect(sent[1]!.body?.quote_id).not.toBe(sent[0]!.body?.quote_id);
+  expect(sent[1]!.key).not.toBe(sent[0]!.key);
+});

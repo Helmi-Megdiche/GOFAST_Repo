@@ -215,12 +215,19 @@ export const ROWS: Row[] = [
       read("getCreditBalance"),
       read("listPriceLists"),
       read("listSurcharges"),
+      // CMD-10 (XA2): the promo codes follow the price grids.
+      read("listPromoCodes"),
     ],
   },
   {
     id: "DR15",
     letters: { Ops: "G", Adm: "G" },
-    operations: [write("createContract"), write("createPriceList"), write("updateSurcharge")],
+    operations: [
+      write("createContract"),
+      write("createPriceList"),
+      write("updateSurcharge"),
+      write("createPromoCode"),
+    ],
   },
   {
     id: "DR16",
@@ -230,7 +237,7 @@ export const ROWS: Row[] = [
   {
     id: "DR17",
     letters: { Dir: "D" },
-    operations: [write("approvePriceList", ["D"])],
+    operations: [write("approvePriceList", ["D"]), write("approvePromoCode", ["D"])],
   },
   {
     id: "DR18",
@@ -653,6 +660,8 @@ export const NO_ROW: Record<string, string> = {
     "first launch of the driver app, no session yet, public by design (LIV-01, #189); driver-registration.int.test.ts",
   registerDriverPhone:
     "first launch of the driver app, the SMS code is the proof (LIV-01, #189); driver-registration.int.test.ts",
+  stopPromoCode:
+    'CMD-10 (XA2): management, operations and admin stop a code, a set no cahier row gives; `promo-codes.int.test.ts` "is stopped for good"',
   getMyBalance:
     'own balance of an individual; `return-balance.int.test.ts` "GH-182 R605: GET /v1/me/balance" (a merchant gets 403)',
   getStaging:

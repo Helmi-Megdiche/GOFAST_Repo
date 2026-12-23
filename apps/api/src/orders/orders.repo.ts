@@ -116,6 +116,7 @@ const ORDER_COLUMNS = sql`
   o.created_at, o.canceled_at, o.cancel_fee, o.cancel_fee_millimes, o.fragile, to_char(o.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as created_cursor,
   o.sender_name, o.sender_phone, o.pickup_slot_start, o.pickup_slot_end, o.address_unconfirmed,
   core.weight_price_of(o.id) as weight_price,
+  (select t.code from core.promo_terms(o.promo_code_id) t) as promo_code,
   coalesce(o.departure_zone_id, pa.zone_id) as departure_zone_id, coalesce(o.arrival_zone_id, ra.zone_id) as arrival_zone_id,
   dz.name as departure_zone_name, az.name as arrival_zone_name,
   ${ETA_AT} as eta_at, pa.line as pickup_line, r.name as recipient_name, r.phone_e164 as recipient_phone, ra.line as recipient_line`;
@@ -314,6 +315,20 @@ export class OrdersRepo implements OrdersPort {
       });
       return { order, accountId: light.id };
     }, "createOrder");
+  }
+
+  promoStillOpen(
+    actor: Actor | null,
+    promoCodeId: string,
+    owner: CustomerOwner,
+    phone?: string,
+  ): Promise<boolean> {
+    return this.run(actor, async (tx) => {
+      const r = await tx.execute(
+        sql`select core.promo_code_still_open(${promoCodeId}::uuid, ${owner.account}::uuid, ${owner.company}::uuid, ${phone ?? null}) as open`,
+      );
+      return Boolean((r.rows[0] as Raw).open);
+    });
   }
 
   accountCreditRefusal(actor: Actor, companyId: string, amountMillimes: number, at: Date) {
@@ -573,7 +588,7 @@ export class OrdersRepo implements OrdersPort {
                   quote_id, lines, null_lines, price_list_valid_from, price_list_id, departure_zone_id, arrival_zone_id, address_unconfirmed,
                   sender_name, sender_phone, pickup_slot_start, pickup_slot_end, delivery_slot_start, delivery_slot_end,
                   delivery_instructions, content, fragile, packaging, declared_value_millimes, freight_payer_accepted,
-                  terms_accepted_at, idempotency_body_hash, surcharges)
+                  terms_accepted_at, idempotency_body_hash, surcharges, promo_code_id)
                 values (${plan.newTrackingNumber()}, ${owner.account}::uuid, ${owner.company}::uuid, ${actor.userId}::uuid, ${plan.scope},
                   ${quote.service}, ${body.payment_mode}, ${plan.freightPayer}, ${body.recipient.sms_locale ?? "fr"},
                   ${quote.totalMillimes}, ${pickupId}::uuid, ${recipientId}::uuid,
@@ -587,7 +602,7 @@ export class OrdersRepo implements OrdersPort {
                   ${delivery ? sql`${delivery.start_at}::timestamptz` : sql`null`}, ${delivery ? sql`${delivery.end_at}::timestamptz` : sql`null`},
                   ${body.recipient.instructions ?? ""}, ${body.parcel.content}, ${quote.fragile}, ${quote.packaging},
                   ${quote.declaredValueMillimes}, ${body.freight_payer_accepted ?? false}, ${at.toISOString()}::timestamptz,
-                  ${plan.scope ? plan.bodyHash : null}, ${JSON.stringify(quote.surcharges)}::jsonb)
+                  ${plan.scope ? plan.bodyHash : null}, ${JSON.stringify(quote.surcharges)}::jsonb, ${quote.promo?.id ?? null}::uuid)
                 returning id, tracking_number`,
           );
           const row = (r.rows as Raw[])[0]!;
@@ -598,6 +613,9 @@ export class OrdersRepo implements OrdersPort {
           throw error;
         }
       } catch (error) {
+        // CMD-10: the trigger of 0131 found the code stopped or used up since the early check (a race).
+        if (pgCode(error) === "PM001")
+          throw new ApiError("RULE_REFUSED", [{ name: "promo_code", reason: "promoInvalid" }]);
         const check = checkViolationOf(error);
         if (check !== undefined) {
           new Logger("orders").error(
@@ -1268,6 +1286,7 @@ export function toOrder(
     freight_payer: r.freight_payer as OrderOut["freight_payer"],
     total_millimes: int(r.total_millimes),
     weight_price: weightPriceOf(r.weight_price),
+    promo_code: (r.promo_code as string | null) ?? null,
     lines: (r.lines as OrderOut["lines"] | null) ?? [],
     created_at: iso(r.created_at),
     eta_at: r.eta_at == null ? null : iso(r.eta_at),
