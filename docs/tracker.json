@@ -1163,6 +1163,13 @@
    "prs": [483]
   },
   {
+   "id": "RA13",
+   "group": "borest",
+   "title": "The merchant file import shows the later fees and keeps them",
+   "state": "done",
+   "prs": [488]
+  },
+  {
    "id": "RC5",
    "group": "borest",
    "title": "Attach and open files on website claims, customers and merchants",
