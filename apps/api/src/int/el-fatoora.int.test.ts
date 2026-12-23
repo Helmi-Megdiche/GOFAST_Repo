@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { Db } from "../db/index.ts";
 import { FakeTtn } from "../invoices/ttn/fake-ttn.ts";
-import { TtnUnavailableError, type TtnClient } from "../invoices/ttn/client.ts";
+import { TtnRejectedError, TtnUnavailableError, type TtnClient } from "../invoices/ttn/client.ts";
 import type { TeifSigner } from "../invoices/ttn/signer.ts";
 import { runTtnOutbox, type TtnRun } from "../invoices/ttn/run-ttn.ts";
 import { UnsignedSigner } from "../invoices/ttn/signer.ts";
@@ -876,6 +876,31 @@ describe("T23 FIN-04 R604: a credit note goes to TTN after its invoice", () => {
     expect(submits).toBe(1);
     expect(await alertsFor("ttnDuplicate", inv.order)).toHaveLength(1);
   });
+
+  for (const [what, error] of [
+    ["a refusal", () => new TtnRejectedError("unknown-number")],
+    ["any other error", () => new Error("boom")],
+  ] as const) {
+    it(`T23 R604 find answers ${what} after a duplicate: an unexplained duplicate, never rejected, never submitted again`, async () => {
+      const inv = await invoice();
+      const ttn = new FakeTtn();
+      await ttn.submit("<x/>", { number: inv.number, sellerTaxId: SELLER });
+      let submits = 0;
+      const client: TtnClient = {
+        find: async () => {
+          throw error();
+        },
+        submit: (x, m) => ((submits += 1), ttn.submit(x, m)),
+      };
+      expect(await run(client, at())).toEqual(tally({ claimed: 1, duplicate: 1 }));
+      // a later pass, which only looks it up
+      expect(await run(client, at(4_000_000))).toEqual(tally({ claimed: 1, duplicate: 1 }));
+      expect(submits).toBe(1);
+      expect(await submission(inv.id)).toMatchObject({ status: "queued", duplicates: 2 });
+      expect(await alertsFor("ttnDuplicate", inv.order)).toHaveLength(1);
+      expect(await alertsFor("ttnRejected", inv.order)).toEqual([]);
+    });
+  }
 });
 
 describe("R602 R604 RV-21: the outbox row of a credit note", () => {

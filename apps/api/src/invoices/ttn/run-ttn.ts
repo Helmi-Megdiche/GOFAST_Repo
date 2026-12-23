@@ -98,7 +98,8 @@ export type TtnRun = {
  * The TEIF is built and signed once and stored before the first submit; a retry sends the stored file. A row claimed again (`attempts > 1`)
  * is looked up with `find` BEFORE any new send. A TTN `duplicate` is never a rejection: TTN already has the document, so it is looked up and
  * recorded as accepted; when `find` does not know it, the row is counted (`duplicate`) and from then on only `find` is called for it, never
- * `submit` (the database alerts the accountant at the second time). Only TTN being down or too slow raises ttnDown; any other error is
+ * `submit` (the database alerts the accountant at the second time). After a `duplicate`, an error of `find` other than an outage is the
+ * same as "not found": never a rejection. Only TTN being down or too slow raises ttnDown; any other error is
  * `local`: retried with the backoff, one log line (document kind, id and error name only), no alert.
  */
 export async function runTtnOutbox(
@@ -197,7 +198,11 @@ export async function runTtnOutbox(
       stage = "ttn";
       const meta = { number, sellerTaxId: opts.sellerTaxId };
       if (row.attempts > 1 || row.duplicates > 0) {
-        const found = await withTimeout(client.find(number), callTimeoutMs);
+        // TTN said it has this one: whatever `find` answers now is never a rejection. Only an outage is still told apart.
+        const found = await withTimeout(client.find(number), callTimeoutMs).catch((e: unknown) => {
+          if (row.duplicates > 0 && !(e instanceof TtnUnavailableError)) return null;
+          throw e;
+        });
         if (found) {
           settle(await accept(row, found), "accepted", row);
           continue;
@@ -213,12 +218,9 @@ export async function runTtnOutbox(
         answer = await withTimeout(client.submit(teif, meta), callTimeoutMs);
       } catch (error) {
         if (!(error instanceof TtnRejectedError && error.code === "duplicate")) throw error;
-        // TTN already has this number: never a real rejection. Take its answer, or look for it later. An outage right here must not lose
+        // TTN already has this number: never a real rejection. Take its answer, or look for it later. No error of this look-up may lose
         // what TTN just said: the row is counted as a duplicate, so it is never submitted again.
-        const found = await withTimeout(client.find(number), callTimeoutMs).catch((e: unknown) => {
-          if (e instanceof TtnUnavailableError) return null;
-          throw e;
-        });
+        const found = await withTimeout(client.find(number), callTimeoutMs).catch(() => null);
         if (!found) {
           await unexplained(row);
           continue;
