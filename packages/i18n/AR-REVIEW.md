@@ -1922,8 +1922,11 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.invitation.title` | تفعيل حسابك | Activer votre compte | [ ] |
 | `backoffice.invoices.caption` | قائمة الفواتير | Liste des factures | [ ] |
 | `backoffice.invoices.columns.action` | إجراء | Action | [ ] |
+| `backoffice.invoices.columns.customer` | العميل | Client | [ ] |
 | `backoffice.invoices.columns.date` | التاريخ | Date | [ ] |
 | `backoffice.invoices.columns.due` | المتبقي | Reste dû | [ ] |
+| `backoffice.invoices.columns.dueOn` | تاريخ الاستحقاق | Échéance | [ ] |
+| `backoffice.invoices.columns.elFatoora` | الفاتورة الإلكترونية | El Fatoora | [ ] |
 | `backoffice.invoices.columns.number` | الرقم | Numéro | [ ] |
 | `backoffice.invoices.columns.payment` | السداد | Règlement | [ ] |
 | `backoffice.invoices.columns.total` | المبلغ مع الأداءات | Montant TTC | [ ] |
@@ -1968,6 +1971,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.invoices.creditNotes.sending` | جارٍ الإرسال… | Envoi… | [ ] |
 | `backoffice.invoices.creditNotes.submit` | إرسال للاعتماد | Envoyer pour validation | [ ] |
 | `backoffice.invoices.creditNotes.title` | إشعارات الدائن | Avoirs | [ ] |
+| `backoffice.invoices.daysLate` | {count, plural, zero {متأخرة <n>#</n> يوم} one {متأخرة يومًا واحدًا} two {متأخرة يومين} few {متأخرة <n>#</n> أيام} many {متأخرة <n>#</n> يومًا} other {متأخرة <n>#</n> يوم}} | {count, plural, one {Dépassée de <n>#</n> j} other {Dépassée de <n>#</n> j}} | [ ] |
 | `backoffice.invoices.detail.address` | العنوان | Adresse | [ ] |
 | `backoffice.invoices.detail.back` | الفواتير | Factures | [ ] |
 | `backoffice.invoices.detail.buyer` | العميل المفوتر | Client facturé | [ ] |
@@ -2091,6 +2095,17 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.invoices.errors.stale` | تغيّرت الحالة في هذه الأثناء. أعد تحميل الصفحة. | L'état a changé entre-temps. Actualisez la page. | [ ] |
 | `backoffice.invoices.errors.tooLarge` | حجم وثيقة الإثبات يتجاوز 5 ميغابايت. | Le justificatif dépasse 5 Mo. | [ ] |
 | `backoffice.invoices.errors.unavailable` | الخدمة لا تستجيب. أعد المحاولة. | Le service ne répond pas. Réessayez. | [ ] |
+| `backoffice.invoices.export.busy` | جارٍ التصدير… | Export en cours… | [ ] |
+| `backoffice.invoices.export.button` | تصدير | Exporter | [ ] |
+| `backoffice.invoices.export.columns.daysLate` | أيام التأخير | Jours de retard | [ ] |
+| `backoffice.invoices.export.columns.dueMillimes` | المتبقي (مليم) | Reste dû (millimes) | [ ] |
+| `backoffice.invoices.export.columns.totalMillimes` | المبلغ مع الأداءات (مليم) | Montant TTC (millimes) | [ ] |
+| `backoffice.invoices.export.error` | فشل التصدير. لم يُنشأ أي ملف. | L'export a échoué. Aucun fichier n'a été créé. | [ ] |
+| `backoffice.invoices.export.truncated` | اقتصر التصدير على أول <n>{max}</n> فاتورة. | Export limité aux <n>{max}</n> premières factures. | [ ] |
+| `backoffice.invoices.fatoora.accepted` | مقبولة | Acceptée | [ ] |
+| `backoffice.invoices.fatoora.notSent` | غير مرسلة | Non concernée | [ ] |
+| `backoffice.invoices.fatoora.queued` | بالانتظار | En attente | [ ] |
+| `backoffice.invoices.fatoora.rejected` | مرفوضة | Refusée | [ ] |
 | `backoffice.invoices.filtersLabel` | تصفية الفواتير | Filtrer les factures | [ ] |
 | `backoffice.invoices.loading` | جارٍ تحميل الفواتير… | Chargement des factures… | [ ] |
 | `backoffice.invoices.numberHint` | الرقم كاملًا بصيغة FAC-AAAA-NNNNNNN. | Numéro exact, au format FAC-AAAA-NNNNNNN. | [ ] |
@@ -2103,16 +2118,33 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.invoices.reset` | إعادة التعيين | Réinitialiser | [ ] |
 | `backoffice.invoices.retry` | إعادة المحاولة | Réessayer | [ ] |
 | `backoffice.invoices.search` | بحث | Chercher | [ ] |
+| `backoffice.invoices.status.late` | متأخرة | En retard | [ ] |
 | `backoffice.invoices.status.paid` | مسدَّدة | Réglée | [ ] |
 | `backoffice.invoices.status.partial` | مسدَّدة جزئيًا | Partielle | [ ] |
 | `backoffice.invoices.status.unpaid` | مستحقة السداد | À régler | [ ] |
 | `backoffice.invoices.subtitle` | الفواتير الصادرة وحالة تسويتها وإشعارات الدائن الخاصة بها. | Les factures émises, leur règlement et leurs avoirs. | [ ] |
+| `backoffice.invoices.tiles.elFatoora` | الفاتورة الإلكترونية | El Fatoora | [ ] |
+| `backoffice.invoices.tiles.error` | تعذّر تحميل المجاميع. | Impossible de charger les totaux. | [ ] |
+| `backoffice.invoices.tiles.invoiced` | المفوتر هذا الشهر | Facturé ce mois | [ ] |
+| `backoffice.invoices.tiles.invoices` | {count, plural, zero {<n>#</n> فاتورة} one {فاتورة واحدة} two {فاتورتان} few {<n>#</n> فواتير} many {<n>#</n> فاتورة} other {<n>#</n> فاتورة}} | {count, plural, one {<n>#</n> facture} other {<n>#</n> factures}} | [ ] |
+| `backoffice.invoices.tiles.label` | مجاميع الفواتير | Totaux des factures | [ ] |
+| `backoffice.invoices.tiles.late` | المتأخرات | En retard | [ ] |
+| `backoffice.invoices.tiles.loading` | جارٍ تحميل المجاميع… | Chargement des totaux… | [ ] |
+| `backoffice.invoices.tiles.receivables` | المبالغ المنتظر تحصيلها | À recevoir | [ ] |
+| `backoffice.invoices.tiles.refused` | {count, plural, zero {<n>#</n> مرفوضة} one {فاتورة مرفوضة} two {فاتورتان مرفوضتان} few {<n>#</n> فواتير مرفوضة} many {<n>#</n> فاتورة مرفوضة} other {<n>#</n> فاتورة مرفوضة}} | {count, plural, one {<n>#</n> refusée} other {<n>#</n> refusées}} | [ ] |
+| `backoffice.invoices.tiles.waiting` | {count, plural, zero {إرساليات بانتظار TTN} one {إرسالية بانتظار TTN} two {إرساليتان بانتظار TTN} few {إرساليات بانتظار TTN} many {إرسالية بانتظار TTN} other {إرسالية بانتظار TTN}} | {count, plural, one {envoi en attente de TTN} other {envois en attente de TTN}} | [ ] |
 | `backoffice.invoices.title` | الفواتير | Factures | [ ] |
 | `backoffice.invoices.views.all` | الكل | Toutes | [ ] |
 | `backoffice.invoices.views.credit` | إشعارات الدائن | Avoirs | [ ] |
 | `backoffice.invoices.views.draft` | المسودات | Brouillons | [ ] |
+| `backoffice.invoices.views.late` | متأخرة | En retard | [ ] |
 | `backoffice.invoices.views.paid` | المسدَّدة | Réglées | [ ] |
+| `backoffice.invoices.views.ttn` | بانتظار TTN | En attente TTN | [ ] |
+| `backoffice.invoices.views.ttnRefused` | مرفوضة من TTN | Refusées TTN | [ ] |
 | `backoffice.invoices.views.unpaid` | غير المسدَّدة | Non réglées | [ ] |
+| `backoffice.invoices.viewsCounted.late` | متأخرة (<n>{count}</n>) | En retard (<n>{count}</n>) | [ ] |
+| `backoffice.invoices.viewsCounted.ttn` | بانتظار TTN (<n>{count}</n>) | En attente TTN (<n>{count}</n>) | [ ] |
+| `backoffice.invoices.viewsCounted.ttnRefused` | مرفوضة من TTN (<n>{count}</n>) | Refusées TTN (<n>{count}</n>) | [ ] |
 | `backoffice.invoices.viewsLabel` | العرض | Vue | [ ] |
 | `backoffice.list.loadMore` | عرض المزيد | Afficher plus | [ ] |
 | `backoffice.list.moreError` | تعذّر تحميل المزيد. | Impossible de charger la suite. | [ ] |

@@ -27,11 +27,16 @@ export const pdfFile = async (model: DocumentModel): Promise<PdfFile> => ({
 });
 
 export class InvoiceDocumentsService {
-  constructor(private readonly d: { invoices: InvoicesPort; port: InvoiceDocumentsPort }) {}
+  private readonly now: () => Date;
+  constructor(
+    private readonly d: { invoices: InvoicesPort; port: InvoiceDocumentsPort; now?: () => Date },
+  ) {
+    this.now = d.now ?? (() => new Date());
+  }
 
   /** Another account's invoice answers like an unknown one (EX09). */
   private async detail(actor: Actor, id: string) {
-    const invoice = await this.d.invoices.get(actor, id);
+    const invoice = await this.d.invoices.get(actor, id, this.now().toISOString());
     if (!invoice) throw new ApiError("NOT_FOUND");
     return invoice;
   }

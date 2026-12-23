@@ -1,13 +1,25 @@
 import type { components, paths } from "@fastgo/contract";
 
-// INV5 FIN-04 FIN-07: the filters of A19 live in the address (`vue` the chip, `numero` the invoice number, `avoir` the credit-note step).
+// INV5 FIN-03 FIN-04 FIN-07: the filters of A19 live in the address (`vue` the chip, `numero` the invoice number, `avoir` the credit-note step).
 // This file is pure: it reads the address, writes it back and builds the queries of GET /v1/invoices and GET /v1/credit-notes.
 
 export type CreditNoteStatus = components["schemas"]["CreditNoteStatus"];
 export type InvoiceStatus = components["schemas"]["InvoiceStatus"];
 
-/** The chips of A19. `draft` is the monthly drafts (FIN-02), `unpaid` is the FIN-07 list (unpaid and partial); `credit` is the credit-note list. */
-export const INVOICE_VIEWS = ["all", "draft", "unpaid", "paid", "credit"] as const;
+/**
+ * The chips of A19. `draft` is the monthly drafts (FIN-02), `ttn` and `ttnRefused` the invoices waiting for TTN or refused by it (FIN-03),
+ * `unpaid` the FIN-07 list (unpaid and partial), `late` the overdue ones; `credit` is the credit-note list.
+ */
+export const INVOICE_VIEWS = [
+  "all",
+  "draft",
+  "ttn",
+  "ttnRefused",
+  "unpaid",
+  "late",
+  "paid",
+  "credit",
+] as const;
 export type InvoiceView = (typeof INVOICE_VIEWS)[number];
 
 const CREDIT_RECORD: Record<CreditNoteStatus, true> = {
@@ -47,6 +59,9 @@ export function invoiceQuery(f: InvoiceFilters): InvoiceQuery {
   const query: InvoiceQuery = {};
   if (f.view === "unpaid") query.status = ["unpaid", "partial"];
   if (f.view === "paid") query.status = ["paid"];
+  if (f.view === "ttn") query.el_fatoora_status = ["queued"];
+  if (f.view === "ttnRefused") query.el_fatoora_status = ["rejected"];
+  if (f.view === "late") query.overdue = true;
   if (isInvoiceNumber(f.number)) query.number = f.number;
   return query;
 }

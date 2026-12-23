@@ -3,8 +3,10 @@ import {
   creditNotePdfHref,
   invoicePdfHref,
   receiptHref,
+  canExportInvoices,
   canPropose,
   canSeeInvoices,
+  canSeeInvoiceTotals,
   canSeePayments,
   creditStep,
   isPayableDate,
@@ -37,6 +39,14 @@ describe("who sees what (DR22 to DR26)", () => {
       false,
       false,
     ]);
+  });
+  it("DR02 RA17: the totals for four of the five readers, not customer service", () => {
+    expect(
+      (["management", "operations", "accountant", "admin"] as const).map(canSeeInvoiceTotals),
+    ).toEqual([true, true, true, true]);
+    expect(
+      (["customer_service", "agent", "logistics", "cashier"] as const).map(canSeeInvoiceTotals),
+    ).toEqual([false, false, false, false]);
   });
   it("DR26: payments for the accountant only", () => {
     expect(canSeePayments("accountant")).toBe(true);
@@ -153,5 +163,13 @@ describe("ESP-05 the PDF addresses (INV7), same origin, in the person's language
   });
   it("ESP-05 DR26 the receipt of an invoice's payments", () => {
     expect(receiptHref("i1", "en")).toBe("/v1/invoices/i1/receipt?lang=en");
+  });
+});
+
+describe("FIN-07 DR25 RA17 export", () => {
+  it("is the accountant only (G on DR25)", () => {
+    expect(canExportInvoices("accountant")).toBe(true);
+    for (const role of ["management", "operations", "customer_service", "admin"] as const)
+      expect(canExportInvoices(role)).toBe(false);
   });
 });

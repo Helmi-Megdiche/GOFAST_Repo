@@ -4,6 +4,7 @@ import type { Locale } from "@fastgo/i18n";
 import {
   failureOf,
   listAnswer,
+  readOne,
   type Failure,
   type ListAnswer,
   type OneAnswer,
@@ -22,6 +23,8 @@ export type InvoiceSummary = components["schemas"]["InvoiceSummary"];
 export type InvoiceDetail = components["schemas"]["InvoiceDetail"];
 export type InvoiceLine = components["schemas"]["InvoiceLine"];
 export type CreditNote = components["schemas"]["CreditNote"];
+export type InvoiceTotals = components["schemas"]["InvoiceTotals"];
+export type ElFatooraStatus = components["schemas"]["ElFatooraStatus"];
 export type Payment = components["schemas"]["Payment"];
 export type PaymentCreate = components["schemas"]["PaymentCreateRequest"];
 
@@ -109,6 +112,11 @@ export async function fetchInvoices(
   } catch {
     return { status: "unavailable" };
   }
+}
+
+/** GET /v1/invoice-totals: the four figures above the list (RA17). */
+export async function fetchInvoiceTotals(client: ApiClient): Promise<OneAnswer<InvoiceTotals>> {
+  return readOne(() => client.GET("/v1/invoice-totals"));
 }
 
 /** GET /v1/invoices/{id}. */
@@ -280,8 +288,12 @@ export const receiptHref = (invoiceId: string, lang: Locale): string =>
 
 // ---- Who sees what ----------------------------------------------------------------------------------------------------------------
 
+/** RA17: the totals above the list are company figures (DR02), narrower than the list itself (DR25). */
+export const canSeeInvoiceTotals = (role: BackofficeRole): boolean => rightOf(role, "DR02") !== "–";
 /** DR25: Dir V, Ops V, SC V, Cpt G, Adm V. */
 export const canSeeInvoices = (role: BackofficeRole): boolean => rightOf(role, "DR25") !== "–";
+/** DR25 G: the accountant exports the list (the V roles read it only). */
+export const canExportInvoices = (role: BackofficeRole): boolean => rightOf(role, "DR25") === "G";
 /** DR26: the accountant only. */
 export const canSeePayments = (role: BackofficeRole): boolean => rightOf(role, "DR26") !== "–";
 /** DR22: customer service proposes. */

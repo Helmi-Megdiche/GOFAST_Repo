@@ -7,6 +7,8 @@ import {
   type InvoiceDetailOut,
   type InvoiceListOut,
   type InvoiceStatusOut,
+  type InvoiceTotalsOut,
+  type ElFatooraStatusOut,
 } from "./invoices.service.ts";
 
 type ListParams = {
@@ -15,6 +17,8 @@ type ListParams = {
   to?: string;
   number?: string;
   customer_id?: string;
+  overdue?: boolean | string;
+  el_fatoora_status?: ElFatooraStatusOut | ElFatooraStatusOut[];
   cursor?: string;
   limit?: number | string;
 };
@@ -38,6 +42,9 @@ export class InvoicesController {
       to: query.to,
       number: query.number,
       customerId: query.customer_id,
+      overdue: query.overdue === undefined ? undefined : String(query.overdue) === "true",
+      elFatooraStatus:
+        query.el_fatoora_status === undefined ? undefined : [query.el_fatoora_status].flat(),
       cursor: query.cursor,
       limit,
     });
@@ -48,5 +55,12 @@ export class InvoicesController {
   @Operation("getInvoice")
   getInvoice(@Param("id") id: string, @Req() req: FastifyRequest): Promise<InvoiceDetailOut> {
     return this.invoices.get(req.actor!, id);
+  }
+
+  @Get("invoice-totals")
+  @HttpCode(200)
+  @Operation("getInvoiceTotals")
+  getInvoiceTotals(@Req() req: FastifyRequest): Promise<InvoiceTotalsOut> {
+    return this.invoices.totals(req.actor!);
   }
 }

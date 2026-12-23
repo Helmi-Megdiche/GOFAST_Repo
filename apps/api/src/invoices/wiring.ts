@@ -31,13 +31,14 @@ export function invoicesOptions(deps: {
     providers: [
       {
         provide: InvoicesService,
-        useValue: new InvoicesService({ port: new InvoicesRepo(deps.db) }),
+        useValue: new InvoicesService({ port: new InvoicesRepo(deps.db), now: deps.now }),
       },
       {
         provide: InvoiceDocumentsService,
         useValue: new InvoiceDocumentsService({
           invoices: new InvoicesRepo(deps.db),
           port: new InvoiceDocumentsRepo(deps.db),
+          now: deps.now,
         }),
       },
       {

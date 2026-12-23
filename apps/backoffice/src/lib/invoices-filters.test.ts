@@ -42,6 +42,20 @@ describe("A19 filters in the address", () => {
   });
 });
 
+describe("FIN-03 FIN-07 RA17 the TTN and late chips", () => {
+  it("send el_fatoora_status or overdue, keep the number field and survive a round trip", () => {
+    expect(invoiceQuery(parse("vue=ttn"))).toEqual({ el_fatoora_status: ["queued"] });
+    expect(invoiceQuery(parse("vue=ttnRefused"))).toEqual({ el_fatoora_status: ["rejected"] });
+    expect(invoiceQuery(parse("vue=late"))).toEqual({ overdue: true });
+    for (const view of ["ttn", "ttnRefused", "late"] as const) {
+      expect(parse(`vue=${view}`).view).toBe(view);
+      expect(filtersToSearch(withView(parse("numero=FAC-2026-0000012"), view))).toBe(
+        `vue=${view}&numero=FAC-2026-0000012`,
+      );
+    }
+  });
+});
+
 describe("FIN-02 the drafts chip", () => {
   it("is in the address as vue=draft, without a number filter", () => {
     expect(parse("vue=draft").view).toBe("draft");

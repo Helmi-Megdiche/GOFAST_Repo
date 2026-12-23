@@ -38,6 +38,13 @@ describe("formatDate", () => {
     expect(formatDate("2026-10-15T10:00:00Z", "ar", "month")).toMatch(/2026/);
   });
 
+  it("shortens the month for tables, keeping the year and the Tunis day", () => {
+    // 23:30 UTC on 30 November is 1 December in Tunis.
+    expect(formatDate("2026-11-30T23:30:00Z", "fr", "mediumDate")).toBe("1 déc. 2026");
+    expect(formatDate("2026-10-28T10:00:00Z", "en", "mediumDate")).toBe("28 Oct 2026");
+    expect(formatDate("2026-10-28T10:00:00Z", "ar", "mediumDate")).toContain("2026");
+  });
+
   it("accepts Date and epoch milliseconds", () => {
     const ms = Date.UTC(2026, 10, 4, 10, 0, 0);
     expect(formatDate(new Date(ms), "fr", "time")).toBe("11\u00a0h\u00a000");

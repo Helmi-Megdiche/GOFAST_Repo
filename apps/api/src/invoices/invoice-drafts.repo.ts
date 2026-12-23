@@ -136,7 +136,7 @@ export class InvoiceDraftsRepo implements InvoiceDraftsPort {
             sql`select gestion.issue_invoice_draft(${id}::uuid, ${at.toISOString()}::timestamptz) as id`,
           )
         ).rows[0] as { id: string };
-        return (await readInvoice(tx, actor, made.id))!;
+        return (await readInvoice(tx, actor, made.id, at.toISOString()))!;
       });
     } catch (error) {
       throw invoiceDraftErrorOf(error) ?? error;

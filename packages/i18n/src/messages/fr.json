@@ -3538,7 +3538,10 @@
         "unpaid": "Non réglées",
         "paid": "Réglées",
         "credit": "Avoirs",
-        "draft": "Brouillons"
+        "draft": "Brouillons",
+        "ttn": "En attente TTN",
+        "ttnRefused": "Refusées TTN",
+        "late": "En retard"
       },
       "numberLabel": "Numéro de facture",
       "numberHint": "Numéro exact, au format FAC-AAAA-NNNNNNN.",
@@ -3552,12 +3555,16 @@
         "total": "Montant TTC",
         "due": "Reste dû",
         "payment": "Règlement",
-        "action": "Action"
+        "action": "Action",
+        "customer": "Client",
+        "dueOn": "Échéance",
+        "elFatoora": "El Fatoora"
       },
       "status": {
         "unpaid": "À régler",
         "partial": "Partielle",
-        "paid": "Réglée"
+        "paid": "Réglée",
+        "late": "En retard"
       },
       "open": "Ouvrir",
       "openOf": "Ouvrir la facture {number}",
@@ -3765,6 +3772,41 @@
           "unavailable": "Le service ne répond pas. Réessayez.",
           "changed": "Le brouillon a changé depuis son affichage. Vérifiez-le avant de l'émettre."
         }
+      },
+      "viewsCounted": {
+        "ttn": "En attente TTN (<n>{count}</n>)",
+        "ttnRefused": "Refusées TTN (<n>{count}</n>)",
+        "late": "En retard (<n>{count}</n>)"
+      },
+      "daysLate": "{count, plural, one {Dépassée de <n>#</n> j} other {Dépassée de <n>#</n> j}}",
+      "tiles": {
+        "label": "Totaux des factures",
+        "loading": "Chargement des totaux…",
+        "error": "Impossible de charger les totaux.",
+        "invoiced": "Facturé ce mois",
+        "late": "En retard",
+        "receivables": "À recevoir",
+        "elFatoora": "El Fatoora",
+        "invoices": "{count, plural, one {<n>#</n> facture} other {<n>#</n> factures}}",
+        "waiting": "{count, plural, one {envoi en attente de TTN} other {envois en attente de TTN}}",
+        "refused": "{count, plural, one {<n>#</n> refusée} other {<n>#</n> refusées}}"
+      },
+      "export": {
+        "button": "Exporter",
+        "busy": "Export en cours…",
+        "error": "L'export a échoué. Aucun fichier n'a été créé.",
+        "truncated": "Export limité aux <n>{max}</n> premières factures.",
+        "columns": {
+          "daysLate": "Jours de retard",
+          "totalMillimes": "Montant TTC (millimes)",
+          "dueMillimes": "Reste dû (millimes)"
+        }
+      },
+      "fatoora": {
+        "notSent": "Non concernée",
+        "queued": "En attente",
+        "accepted": "Acceptée",
+        "rejected": "Refusée"
       }
     },
     "payments": {
