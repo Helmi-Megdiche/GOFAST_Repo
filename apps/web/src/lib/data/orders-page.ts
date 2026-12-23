@@ -129,9 +129,14 @@ export function recentMonths(now: Date, count = 24): string[] {
   return Array.from({ length: count }, (_, i) => utcDate(year, number - 1 - i, 1).slice(0, 7));
 }
 
-/** The full tracking number a search text is, or null when it is only part of one or a name. */
-export const trackingSearched = (q: string): string | null =>
-  isValidTrackingCode(q) ? normalizeTrackingCode(q) : null;
+/**
+ * The full tracking number a search text is, or null when it is only part of one or a name. Spaces
+ * and dashes do not count, as in the search of the rows (`plain`): "fg 5a1c0002" is FG-5A1C-0002.
+ */
+export function trackingSearched(q: string): string | null {
+  const code = q.replace(/[\s-]+/g, "").replace(/^(..)(.{4})(.{4})$/, "$1-$2-$3");
+  return isValidTrackingCode(code) ? normalizeTrackingCode(code) : null;
+}
 
 /** Lower case, no accents, no spaces or dashes: "fg-5a1c 0002" finds FG-5A1C-0002. */
 const plain = (text: string) =>

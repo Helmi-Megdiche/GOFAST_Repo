@@ -172,7 +172,7 @@ export function OrdersList({ space }: { space: OrderSpace }) {
           </span>
         </Alert>
       ) : (
-        <Results page={state.data} href={href} space={space} />
+        <Results page={state.data} href={href} space={space} searched={query.q !== ""} />
       )}
     </div>
   );
@@ -232,7 +232,17 @@ function TableCard({ children }: { children: ReactNode }) {
   );
 }
 
-function Results({ page, href, space }: { page: OrdersPage; href: Href; space: OrderSpace }) {
+function Results({
+  page,
+  href,
+  space,
+  searched,
+}: {
+  page: OrdersPage;
+  href: Href;
+  space: OrderSpace;
+  searched: boolean;
+}) {
   const { base, merchant } = ORDER_SPACES[space];
   const t = useTranslations("orders.list");
   const m = useTranslations("merchantOrders");
@@ -244,7 +254,8 @@ function Results({ page, href, space }: { page: OrdersPage; href: Href; space: O
   const folded = merchant ? FOLDED : undefined;
   const dateFolded = merchant ? DATE_FOLDED : undefined;
 
-  if (page.accountTotal === 0 && page.total === 0) {
+  // A merchant who searched is told about the search, not to search.
+  if (page.accountTotal === 0 && page.total === 0 && !(merchant && searched)) {
     if (merchant) {
       return (
         <Card className="flex flex-col items-start gap-3">

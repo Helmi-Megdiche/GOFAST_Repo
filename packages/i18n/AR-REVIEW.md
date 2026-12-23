@@ -4170,7 +4170,7 @@ native-speaker review before release (CLAUDE.md).
 | `merchantImport.verifying` | جارٍ التحقق… | Vérification en cours… | [ ] |
 | `merchantOrders.claimOnly` | تم استلام طردك: لم يعد الإلغاء ممكنًا. اتصل بـ GOFAST. | Votre colis est pris en charge : l'annulation n'est plus possible. Contactez GOFAST. | [ ] |
 | `merchantOrders.cod` | الدفع عند الاستلام | COD | [ ] |
-| `merchantOrders.codAmount` | مبلغ التحصيل | Montant COD | [ ] |
+| `merchantOrders.codAmount` | الدفع عند الاستلام | Montant COD | [ ] |
 | `merchantOrders.codNone` | لا يوجد | Aucun | [ ] |
 | `merchantOrders.contact` | الاتصال بـ GOFAST | Contacter GOFAST | [ ] |
 | `merchantOrders.detailTitle` | الطلب | Commande | [ ] |

@@ -305,6 +305,19 @@ test("ESP-04: a full tracking number finds an order outside the period", async (
   expect(api.lists().at(-1)!.search.get("tracking")).toBe(OLD.tracking_number);
 });
 
+test("ESP-04: a number typed without dashes is found too, and an unknown one says no result", async ({
+  page,
+}) => {
+  await fakeApi(page, { orders: [OLD] });
+  await page.goto("/fr/pro/commandes");
+  await expect(main(page)).toContainText("Aucune commande sur cette période.");
+  await search(page, OLD.tracking_number.replaceAll("-", " "));
+  await expect(rowOfCode(page, OLD.tracking_number)).toBeVisible();
+  await search(page, "FG-0000-NONE");
+  await expect(main(page)).toContainText("Aucune commande ne correspond à votre recherche.");
+  await expect(main(page)).not.toContainText("Aucune commande sur cette période.");
+});
+
 test("ESP-04: every cursor page is read with the period, then 25 rows a page", async ({ page }) => {
   const api = await fakeApi(page, {
     orders: Array.from({ length: 30 }, (_, i) => order(i + 1)),

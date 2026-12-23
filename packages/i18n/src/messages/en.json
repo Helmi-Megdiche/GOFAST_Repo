@@ -6349,7 +6349,7 @@
     "emptyTitle": "No orders in this period.",
     "emptyText": "Pick another month or search for a full tracking number.",
     "order": "Order a delivery",
-    "claimOnly": "Your parcel has been collected, so it can no longer be canceled. Contact GOFAST.",
+    "claimOnly": "Your parcel has been collected, so it can no longer be cancelled. Contact GOFAST.",
     "contact": "Contact GOFAST",
     "viewOrders": "View orders"
   }

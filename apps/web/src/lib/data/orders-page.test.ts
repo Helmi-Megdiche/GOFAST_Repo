@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { buildOrdersPage, periodOf, recentMonths, type OrderRow } from "./orders-page";
+import {
+  buildOrdersPage,
+  periodOf,
+  recentMonths,
+  trackingSearched,
+  type OrderRow,
+} from "./orders-page";
 
 /** RC1 (ESP-04): the period a merchant's order list reads. Africa/Tunis is UTC+1. */
 const NOW = new Date("2026-12-22T10:00:00Z");
@@ -75,4 +81,15 @@ describe("buildOrdersPage for a bounded list", () => {
     expect(found.inProgressCount).toBe(27);
     expect(buildOrdersPage(rows, { ...query, filter: "delivered" }, { found: old }).total).toBe(0);
   });
+});
+
+describe("trackingSearched", () => {
+  it.each(["FG-5A1C-0002", "fg-5a1c-0002", "FG5A1C0002", " fg 5a1c 0002 ", "fg-5a1c 0002"])(
+    "reads %j as the full number",
+    (q) => expect(trackingSearched(q)).toBe("FG-5A1C-0002"),
+  );
+  it.each(["", "FG-5A1C", "5A1C-0002", "Client Test", "FG-5A1C-00021"])(
+    "leaves %j to the search in the period",
+    (q) => expect(trackingSearched(q)).toBeNull(),
+  );
 });
