@@ -2,7 +2,7 @@
 
 Compared on 23 December 2026, in French, on production builds with example data: each screen beside its mockup of `docs/ui/screenshots`. Web and back-office at 1440 px, recipient page and driver app at 360 px. T34 asks about the graphic charter: colours, fonts, logo, radii, components, and text that can be read. A gap is major when it breaks the charter. Content of the mockup that is not on the screen is listed too, because it is not a charter gap and would be lost otherwise. Read by Claude on screenshots; GOFAST has not signed it.
 
-**Result: one major gap, fixed (#504, #506). The content gap that weighs most is A19: the invoice list has no customer name and no due date.**
+**Result: one major gap, fixed (#504, #506). The content gap that weighed most, A19 without customer name and due date, is closed by RA17.**
 
 | # | Screen | Major gap | Smaller gaps and missing content |
 |---|---|---|---|
@@ -21,7 +21,7 @@ Compared on 23 December 2026, in French, on production builds with example data:
 | 13 | A02 orders | No | No driver column, no chips by zone and offer, no selection boxes, no "Imprimer les étiquettes" |
 | 14 | A06 dispatch | No | The queue table scrolls sideways inside its card at 1440 px; longer driver cards; no "Mode de secours" and no "attendent depuis plus de 10 min" warning. The map was blank in the test, which loads no tiles or drivers |
 | 15 | A09 incidents | No | Two tabs, not one list with a side panel and its photo; the "Remises ratées" tab was not compared |
-| 16 | A19 invoices | No | **No customer name, no due date, no overdue mark or filter, no El Fatoora state, no summary tiles, no export, no "Relancer".** The API does not return the customer name in the list (`invoices-screen.tsx`); the detail A20 has it |
+| 16 | A19 invoices | No | Added since by RA17: customer name, due date, overdue mark and filter, El Fatoora state, summary tiles, CSV export. Left out: "Relancer" (automatic reminders are L2, FIN-07) |
 | 17 | A22 cash | No | No export |
 | 18 | AL04 missions | No | The logo bar is kept above "En service"; no "Gains" tab (L2) |
 | 19 | AL09 delivery | No | No map; no call button. The example had no cash to collect, so the amount card was not compared |
