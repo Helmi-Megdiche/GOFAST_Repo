@@ -1,0 +1,180 @@
+DriverApplicationKind:
+  type: string
+  description: >-
+    BO-11, FE-05. The documents GOFAST asks a candidate for (`docs/spec/reponses-gofast.md`, page "Devenir livreur"); nothing else
+    without legal advice. The list is DRIVER_APPLICATION_KINDS of packages/domain.
+  enum: [cin, licence, registration, insurance, vehicle_photo, bank_details]
+DriverApplicationStatus:
+  type: string
+  enum: [received, accepted, refused]
+DriverApplicationStart:
+  type: object
+  required: [altcha]
+  additionalProperties: false
+  properties:
+    altcha:
+      type: string
+      minLength: 1
+      maxLength: 2048
+      description: The solved challenge of `getCaptchaChallenge`, as in the contact form.
+DriverApplicationUpload:
+  type: object
+  required: [upload_token, expires_at]
+  additionalProperties: false
+  properties:
+    upload_token:
+      type: string
+      description: Proves the right to add to this application. Only its hash is stored; it is never in a URL.
+    expires_at: { $ref: "common.yaml#/UtcTimestamp" }
+DriverApplicationDocumentInput:
+  type: object
+  description: A `multipart/form-data` body with the token, the kind and one file part named `file`. Each text field is sent once.
+  required: [upload_token, kind, file]
+  additionalProperties: false
+  properties:
+    upload_token: { type: string, minLength: 1, maxLength: 100 }
+    kind: { $ref: "#/DriverApplicationKind" }
+    file:
+      type: string
+      format: binary
+DriverApplicationDocumentStored:
+  type: object
+  required: [kind, content_type, size_bytes]
+  additionalProperties: false
+  properties:
+    kind: { $ref: "#/DriverApplicationKind" }
+    content_type:
+      type: string
+      enum: [image/jpeg, image/png, image/webp, application/pdf]
+    size_bytes: { type: integer, minimum: 1 }
+DriverApplicationRequest:
+  type: object
+  required: [upload_token, full_name, phone, vehicle]
+  additionalProperties: false
+  properties:
+    upload_token: { type: string, minLength: 1, maxLength: 100 }
+    full_name:
+      type: string
+      minLength: 1
+      maxLength: 120
+      description: As `DriverCreate.name`.
+    phone: { $ref: "common.yaml#/PhoneE164" }
+    vehicle: { $ref: "driver.yaml#/VehicleKind" }
+DriverApplicationCreated:
+  type: object
+  required: [reference, received_at]
+  additionalProperties: false
+  properties:
+    reference: { type: string, pattern: "^CL-[0-9]{4,}$" }
+    received_at: { $ref: "common.yaml#/UtcTimestamp" }
+DriverApplicationItem:
+  type: object
+  required:
+    [
+      id,
+      reference,
+      status,
+      full_name,
+      phone,
+      vehicle,
+      submitted_at,
+      decided_at,
+      same_phone_count,
+      erase_at,
+    ]
+  properties: &item
+    id: { $ref: "common.yaml#/ResourceId" }
+    reference: { type: string, pattern: "^CL-[0-9]{4,}$" }
+    status: { $ref: "#/DriverApplicationStatus" }
+    full_name: { type: string }
+    phone: { $ref: "common.yaml#/PhoneE164" }
+    vehicle: { $ref: "driver.yaml#/VehicleKind" }
+    submitted_at: { $ref: "common.yaml#/UtcTimestamp" }
+    decided_at:
+      oneOf: [{ $ref: "common.yaml#/UtcTimestamp" }, { type: "null" }]
+    same_phone_count:
+      type: integer
+      minimum: 0
+      description: Other applications sent with this phone and still kept.
+    erase_at:
+      description: When the application is erased (PROVISIONAL retention). Null when accepted (kept with the driver's file).
+      oneOf: [{ $ref: "common.yaml#/UtcTimestamp" }, { type: "null" }]
+  additionalProperties: false
+DriverApplicationList:
+  type: object
+  required: [items, next_cursor]
+  additionalProperties: false
+  properties:
+    items:
+      type: array
+      items: { $ref: "#/DriverApplicationItem" }
+    next_cursor:
+      type: [string, "null"]
+      description: Pass it as `cursor` for the next page. Null on the last page.
+DriverApplicationDocument:
+  type: object
+  required: [kind, content_type, size_bytes, uploaded_at]
+  additionalProperties: false
+  properties:
+    kind: { $ref: "#/DriverApplicationKind" }
+    content_type:
+      type: string
+      enum: [image/jpeg, image/png, image/webp, application/pdf]
+    size_bytes: { type: integer, minimum: 1 }
+    uploaded_at: { $ref: "common.yaml#/UtcTimestamp" }
+DriverApplication:
+  type: object
+  required:
+    [
+      id,
+      reference,
+      status,
+      full_name,
+      phone,
+      vehicle,
+      submitted_at,
+      decided_at,
+      same_phone_count,
+      erase_at,
+      documents,
+      refusal_reason,
+      decided_by,
+      driver_id,
+    ]
+  additionalProperties: false
+  properties:
+    <<: *item
+    documents:
+      type: array
+      items: { $ref: "#/DriverApplicationDocument" }
+    refusal_reason:
+      type: [string, "null"]
+      description: Internal. The system never sends it to the applicant.
+    decided_by:
+      oneOf:
+        - type: object
+          required: [id, name]
+          additionalProperties: false
+          properties:
+            id: { $ref: "common.yaml#/ResourceId" }
+            name: { type: string }
+        - { type: "null" }
+    driver_id:
+      oneOf: [{ $ref: "common.yaml#/ResourceId" }, { type: "null" }]
+DriverApplicationAccept:
+  type: object
+  additionalProperties: false
+  properties:
+    phone:
+      $ref: "common.yaml#/PhoneE164"
+      description: The driver's number when it is not the one of the application.
+DriverApplicationRefuse:
+  type: object
+  required: [reason]
+  additionalProperties: false
+  properties:
+    reason:
+      type: string
+      minLength: 1
+      maxLength: 500
+      description: Free text, internal. Stored trimmed; blank answers 400 `minLength`, a NUL character `invalid`.
