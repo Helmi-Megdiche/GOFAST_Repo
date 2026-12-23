@@ -4917,6 +4917,11 @@ describe("ADM3: the ceilings, rates and thresholds by request and approval (DR34
       "retry_fee_millimes",
       "return_fee_millimes",
       "travel_fee_millimes",
+      "document_order_months",
+      "document_customer_months",
+      "document_contract_months",
+      "document_driver_months",
+      "document_vehicle_months",
     ]);
     const change = {
       id: "0190a000-0000-7000-8000-000000000001",

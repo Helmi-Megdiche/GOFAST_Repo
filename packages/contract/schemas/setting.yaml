@@ -24,6 +24,11 @@ SettingName:
     - retry_fee_millimes
     - return_fee_millimes
     - travel_fee_millimes
+    - document_order_months
+    - document_customer_months
+    - document_contract_months
+    - document_driver_months
+    - document_vehicle_months
   description: >-
     One setting of the platform. Cash: `cash_ceiling_b2b_millimes` and `cash_ceiling_b2c_millimes` (R304, the cash one driver may hold for
     merchants and for individuals), `cash_warn_percent` (R701, the share of the ceiling that warns), `cash_handover_cutoff_hour` (R304, the hour in
@@ -44,6 +49,10 @@ SettingName:
     `travel_fee_millimes` (R505, a pickup made impossible by the customer). A new attempt, a return and a travel fee keep the amount the
     customer was shown: the quote holds them (`Quote.announced_fees`) and the order takes them from the quote, or, without one, from the settings
     at its creation. The cancel fee is the setting at the cancel, and the cancel is refused when it is not the amount the customer saw.
+    Documents (GES-02), in months, 1 to 1200: `document_order_months`, `document_customer_months`, `document_contract_months`,
+    `document_driver_months` and `document_vehicle_months`, how long an uploaded document of that kind is kept after its upload, or after the
+    end of its expiry date when that is later; then it is erased. All null at first: the periods are not decided, and while a value is null
+    nothing of that kind is erased.
 SurchargeSettingName:
   type: string
   enum:
@@ -69,8 +78,8 @@ SettingChangeName:
     - { type: string, enum: [credit_limit_millimes] }
 SettingUnit:
   type: string
-  enum: [millimes, percent, hour, seconds, count, meters, hours, days, minutes]
-  description: What the integer counts. `hour` is an hour of the day (0 to 23) in Africa/Tunis; `hours`, `days` and `minutes` are durations.
+  enum: [millimes, percent, hour, seconds, count, meters, hours, days, minutes, months]
+  description: What the integer counts. `hour` is an hour of the day (0 to 23) in Africa/Tunis; `hours`, `days`, `minutes` and `months` are durations.
 SettingValue:
   type: [integer, "null"]
   minimum: 0
