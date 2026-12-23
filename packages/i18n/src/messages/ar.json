@@ -2074,9 +2074,21 @@
     "departure": "GOFAST: السائق في الطريق إليك مع الطرد {tracking_number}.",
     "deliveryFailed": "GOFAST: لم يتم تسليم الطرد {tracking_number}. اختر موعدًا جديدًا هنا: {link}",
     "deliveryFailedFinal": "GOFAST: لم تنجح عملية تسليم الطرد {tracking_number}. سيعود الطرد إلى المرسل. تابعوه هنا: {link}",
-    "delivered": "GOFAST: تم تسليم الطرد {tracking_number}."
+    "delivered": "GOFAST: تم تسليم الطرد {tracking_number}.",
+    "invoiceReminderDueToday": "GOFAST: يحلّ أجل الفاتورة {number} اليوم. المبلغ المتبقي للدفع: {amount}.",
+    "invoiceReminderOverdue": "GOFAST: حلّ أجل الفاتورة {number} منذ {date}. المبلغ المتبقي للدفع: {amount}."
   },
   "apiEmail": {
+    "invoiceReminder": {
+      "dueToday": {
+        "subject": "GOFAST: يحلّ أجل الفاتورة {number} اليوم",
+        "text": "يحلّ أجل الفاتورة {number} اليوم.\nالمبلغ المتبقي للدفع: {amount}.\n\nكشوف حسابكم:\n{link}\n\nإذا سبق لكم الدفع، فتجاهلوا هذه الرسالة.\n\nGOFAST"
+      },
+      "overdue": {
+        "subject": "GOFAST: تأخر سداد الفاتورة {number}",
+        "text": "حلّ أجل الفاتورة {number} منذ {date}.\nالمبلغ المتبقي للدفع: {amount}.\n\nكشوف حسابكم:\n{link}\n\nإذا سبق لكم الدفع، فتجاهلوا هذه الرسالة.\n\nGOFAST"
+      }
+    },
     "orderConfirmation": {
       "subject": "GOFAST: تم تسجيل طلبك {tracking_number}",
       "text": "تم تسجيل طلبك.\n\nرقم التتبع: {tracking_number}\n\nسجّل الدخول لتنزيل وصل الطلب:\n{link}\n\nGOFAST"
@@ -2213,7 +2225,8 @@
           "confirmationWaiting": "الطلب <n></n>: في انتظار التأكيد منذ وقت طويل",
           "attemptsExhausted": "الطلب <n></n>: فشلت آخر محاولة تسليم، يجب اتخاذ قرار الإرجاع",
           "agentValidationRequested": "الطلب <n></n>: السائق ينتظر تأكيدك",
-          "proofMissing": "الطلب <n></n>: وصل السائق منذ وقت طويل ولا يوجد إثبات تسليم إلى الآن"
+          "proofMissing": "الطلب <n></n>: وصل السائق منذ وقت طويل ولا يوجد إثبات تسليم إلى الآن",
+          "weightPriceWaiting": "الطلب <n></n>: لم يقبل التاجر السعر بعد الوزن، والتسليم في الانتظار"
         },
         "dismissFor": "إغلاق التنبيه: {text}",
         "openOrderFor": "عرض الطلب: {text}",
@@ -3643,7 +3656,18 @@
         },
         "buyerName": "الاسم",
         "period": "الشهر المفوتر",
-        "dueOn": "تاريخ الاستحقاق"
+        "dueOn": "تاريخ الاستحقاق",
+        "reminders": {
+          "title": "التذكيرات",
+          "empty": "لم يُرسل أي تذكير بعد.",
+          "steps": {
+            "d0": "يوم الاستحقاق",
+            "d15": "بعد 15 يومًا من الاستحقاق",
+            "d30": "بعد 30 يومًا من الاستحقاق"
+          },
+          "sent": "المُرسَل: {emails, plural, zero {} one {رسالة إلكترونية واحدة} two {رسالتان إلكترونيتان} few {<n>#</n> رسائل إلكترونية} many {<n>#</n> رسالة إلكترونية} other {<n>#</n> رسالة إلكترونية}}{both, select, yes { و} other {}}{sms, plural, zero {} one {رسالة قصيرة واحدة} two {رسالتان قصيرتان} few {<n>#</n> رسائل قصيرة} many {<n>#</n> رسالة قصيرة} other {<n>#</n> رسالة قصيرة}}",
+          "failed": "{count, plural, zero {لم تتعذّر أي رسالة.} one {تعذّر إرسال رسالة واحدة.} two {تعذّر إرسال رسالتين.} few {تعذّر إرسال <n>#</n> رسائل.} many {تعذّر إرسال <n>#</n> رسالة.} other {تعذّر إرسال <n>#</n> رسالة.}}"
+        }
       },
       "creditNotes": {
         "title": "إشعارات الدائن",
@@ -6031,7 +6055,8 @@
         "ttnDuplicate": "وثيقة مكررة لا تجدها TTN",
         "confirmationWaiting": "في انتظار التأكيد",
         "attemptsExhausted": "فشل آخر محاولة",
-        "agentValidationRequested": "طلب تأكيد"
+        "agentValidationRequested": "طلب تأكيد",
+        "weightPriceWaiting": "السعر بعد الوزن"
       }
     }
   },
@@ -6420,7 +6445,8 @@
       "send": "التصريح والمتابعة",
       "sending": "جارٍ الإرسال…",
       "doneNotice": "تم التصريح بأن التسليم غير ممكن. تم إبلاغ المسؤول.",
-      "keptNotice": "تم التصريح بأن التسليم غير ممكن. التصريح محفوظ على الهاتف وسيُرسل فور إمكانية الإرسال."
+      "keptNotice": "تم التصريح بأن التسليم غير ممكن. التصريح محفوظ على الهاتف وسيُرسل فور إمكانية الإرسال.",
+      "alreadyWaiting": "أحد الطرود ينتظر الإرسال بالفعل. تحقق من القائمة، ثم أرسل من جديد."
     },
     "deliveryDone": {
       "title": "اكتمل التسليم",
@@ -6458,7 +6484,7 @@
       "offlineTitle": "غير متصل",
       "waitingTitle": "الإرسال معلّق",
       "canContinue": "يمكنك المتابعة",
-      "body": "سيتم إرسالها بمجرد عودة الشبكة. لا تحذف التطبيق.",
+      "body": "{count, plural, one {سيتم إرساله} two {سيتم إرسالهما} few {سيتم إرسالها} many {سيتم إرسالها} other {سيتم إرسالها}} بمجرد عودة الشبكة. لا تحذف التطبيق.",
       "listLabel": "الإجراءات المعلّقة",
       "proofTitle": "تسليم <ltr>{code}</ltr>",
       "proofCodeChecked": "{time}، تم التحقق من الرمز في الموقع",
@@ -6491,7 +6517,10 @@
       "refusedActionsHeading": "تسليمات وتصريحات لم تُسجَّل",
       "refusedActionsBanner": "لم يُسجَّل تسليم أو تصريح بتعذّر التسليم",
       "proofFirst": "هناك تسليم لم يُرسل بعد، ويجب إرساله أولًا. أعد المحاولة بعد لحظات.",
-      "stuck": "الخادم لا يرد على هذا الإرسال. ستُعاد المحاولة بعد الإرسالات الأخرى."
+      "stuck": "الخادم لا يرد على هذا الإرسال. ستُعاد المحاولة بعد الإرسالات الأخرى.",
+      "cashDueLine": "مبلغ مقبوض ينتظر التسجيل: <ltr>{code}</ltr>",
+      "cashDueOpen": "تسجيل",
+      "unsaved": "لم يعد في الهاتف مكان: هذا الإرسال غير محفوظ. أبقِ GOFAST مفتوحًا حتى يتم إرساله."
     },
     "cash": {
       "title": "صندوقي",

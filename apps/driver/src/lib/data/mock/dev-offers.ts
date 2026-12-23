@@ -50,6 +50,7 @@ export function createDevOfferTool(
             barcode: `${trackingCode}-1`,
             offlineCheck: null,
             agentValidation: null,
+            outcome: null,
           },
         ],
         cashMillimes: 48_500,

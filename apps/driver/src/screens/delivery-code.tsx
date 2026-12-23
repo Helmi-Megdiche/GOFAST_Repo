@@ -8,6 +8,7 @@ import { useMissions } from "@/components/missions-provider";
 import { BackLink, RefusalAlert, StepHeading } from "@/components/pickup-parts";
 import type { Mission, MissionRefusal, ProofPosition, ProofRefusal } from "@/lib/data";
 import { checkOfflineProof } from "@/lib/delivery-proof";
+import { missionEndOf } from "@/lib/parcel-state";
 import { currentPosition } from "@/lib/position";
 
 /** The recipient's code has 4 digits (`checkOfflineCode`, contract `OfflineCheck`). */
@@ -117,33 +118,27 @@ export function CodeStep({ mission, parcelId }: { mission: Mission; parcelId: st
           maxAttempts: item.offlineCheck?.maxAttempts ?? null,
         },
         left: signal,
-        mission: {
-          parcelIds: mission.items.map((i) => i.parcelId),
-          cashMillimes: mission.cashMillimes,
-        },
+        mission: missionEndOf(mission),
       },
     );
     setBusy(false);
     // The same event again while the code was not judged: no usable answer, no way to check it, or held behind an earlier action.
     if (!["unavailable", "cannotCheck", "held"].includes(out.kind)) attempt.current = null;
-    // Not once the driver left the screen, unless the cash is still to be entered (`due`).
-    const go = (to: string, due = false) => {
-      if (!signal.aborted || due) void navigate(to, { replace: true });
+    // Not once the driver left the screen: a cash still to enter is then a link on the missions list and on AL15 (`CashDueBanner`).
+    const go = (to: string) => {
+      if (!signal.aborted) void navigate(to, { replace: true });
     };
     const especes = `${detail}/especes`;
     switch (out.kind) {
       case "done":
         if (out.missionStatus === "finished")
           // LIV-08: a mission with cash goes through AL12 before AL13.
-          go(
-            mission.cashMillimes === null ? `${detail}/termine` : especes,
-            out.due && mission.cashMillimes !== null,
-          );
+          go(mission.cashMillimes === null ? `${detail}/termine` : especes);
         else go(detail);
         return;
       case "kept":
         // LIV-08: the last parcel of a mission with cash: AL12 opens at once, its entry waits in the queue behind this proof.
-        if (out.last && mission.cashMillimes !== null) go(especes, out.due);
+        if (out.last && mission.cashMillimes !== null) go(especes);
         else go(detail);
         return;
       case "wrong":

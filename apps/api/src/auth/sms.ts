@@ -5,6 +5,7 @@ import en from "@fastgo/i18n/messages/en.json" with { type: "json" };
 import fr from "@fastgo/i18n/messages/fr.json" with { type: "json" };
 
 export abstract class SmsSender {
+  /** Throws `NotSentError` when the message certainly did not leave; any other error means it may have. */
   abstract send(phone: string, text: string): Promise<void>;
 }
 

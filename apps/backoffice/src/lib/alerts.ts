@@ -68,6 +68,7 @@ const FAMILIES: Record<StaffAlertKind, AlertFamily> = {
   missionRefusals: "order",
   confirmationWaiting: "order",
   attemptsExhausted: "order",
+  weightPriceWaiting: "order",
   proofFar: "delivery",
   proofCodeRepeated: "delivery",
   proofRejected: "delivery",

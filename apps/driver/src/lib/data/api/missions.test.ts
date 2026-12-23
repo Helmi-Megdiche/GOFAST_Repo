@@ -162,12 +162,14 @@ describe("LIV-03 LIV-04 mission mapping (contract Mission to the screens' Missio
           barcode: "FG-7K4M-2QXP-1",
           offlineCheck: null,
           agentValidation: null,
+          outcome: null,
         },
         {
           parcelId: "77777777-7777-4777-8777-777777777772",
           barcode: "FG-7K4M-2QXP-2",
           offlineCheck: null,
           agentValidation: null,
+          outcome: null,
         },
       ],
       cashMillimes: 48_500,
@@ -411,12 +413,14 @@ describe("LIV-05 R502 T21 POST /v1/missions/{id}/events (pickedUp, pickupFailed)
         barcode: "FG-7K4M-2QXP-1",
         offlineCheck: null,
         agentValidation: null,
+        outcome: null,
       },
       {
         parcelId: "77777777-7777-4777-8777-777777777772",
         barcode: "FG-7K4M-2QXP-2",
         offlineCheck: null,
         agentValidation: null,
+        outcome: null,
       },
     ]);
     const bare = wire({ parcels: { count: 2, size: "small", weight_grams: 1 } });
@@ -710,12 +714,14 @@ describe("R402 MissionParcel.offline_check to the screens", () => {
           validUntil: "2026-12-15T21:00:00Z",
         },
         agentValidation: null,
+        outcome: null,
       },
       {
         parcelId: "77777777-7777-4777-8777-777777777772",
         barcode: "B2",
         offlineCheck: null,
         agentValidation: null,
+        outcome: null,
       },
     ]);
   });
@@ -1042,5 +1048,22 @@ describe("LIV-07 R401 T15 POST /v1/parcels/{id}/validation-requests", () => {
       throw new TypeError("cut");
     });
     expect(await port.requestAgentValidation(MISSION, PARCEL)).toMatchObject({ reason: "offline" });
+  });
+});
+
+describe("LIV-06 #480 MissionParcel.outcome to the screens", () => {
+  it("LIV-06 delivered and failed reach the screens; an API before the field reads as null", () => {
+    const parcel = { barcode: "B", offline_check: null, agent_validation: null };
+    const m = wire({ status: "arrived" }) as unknown as { parcels: { items: object[] } };
+    m.parcels.items = [
+      { ...parcel, parcel_id: "a", outcome: "delivered" },
+      { ...parcel, parcel_id: "b", outcome: "failed" },
+      { ...parcel, parcel_id: "c" },
+    ];
+    expect(toMission(m as never).items.map((i) => i.outcome)).toEqual([
+      "delivered",
+      "failed",
+      null,
+    ]);
   });
 });

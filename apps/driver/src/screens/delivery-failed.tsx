@@ -9,13 +9,14 @@ import { useMissions } from "@/components/missions-provider";
 import { BackLink, RefusalAlert, StepHeading } from "@/components/pickup-parts";
 import type { Mission, MissionRefusal } from "@/lib/data";
 import type { Outcome } from "@/lib/delivery-sender";
+import { missionEndOf, parcelStateOf } from "@/lib/parcel-state";
 import { PHOTO_ACCEPT, preparePhoto } from "@/lib/photo";
 import { currentPosition } from "@/lib/position";
 
 type Problem =
   | { kind: "refusal"; reason: MissionRefusal }
   | { kind: "photo"; key: "photoInvalid" | "photoRefused" | "photoMissionEnded" }
-  | { kind: "reason" | "note" | "photoMissing" | "parcels" | "noRoom" }
+  | { kind: "reason" | "note" | "photoMissing" | "parcels" | "noRoom" | "alreadyWaiting" }
   | null;
 
 /**
@@ -32,9 +33,7 @@ export function FailStep({ mission }: { mission: Mission }) {
   const locale = useLocale();
   const navigate = useNavigate();
   const { delivery } = useMissions();
-  const open = mission.items.filter(
-    (i) => delivery.parcelState(mission.id, i.parcelId) === "inTransit",
-  );
+  const open = mission.items.filter((i) => parcelStateOf(delivery, mission.id, i) === "inTransit");
   const [chosen, setChosen] = useState<string[]>(() => open.map((i) => i.parcelId));
   const [reason, setReason] = useState<FailureReason | null>(null);
   const [text, setText] = useState("");
@@ -83,11 +82,6 @@ export function FailStep({ mission }: { mission: Mission }) {
     setPhoto(ready);
   }
 
-  const missionEnd = () => ({
-    parcelIds: mission.items.map((i) => i.parcelId),
-    cashMillimes: mission.cashMillimes,
-  });
-
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (busy || preparing) return;
@@ -95,7 +89,7 @@ export function FailStep({ mission }: { mission: Mission }) {
     if (kept !== null) {
       setBusy(true);
       setProblem(null);
-      return answer(await delivery.wait(kept, { left: signal, mission: missionEnd() }));
+      return answer(await delivery.wait(kept, { left: signal, mission: missionEndOf(mission) }));
     }
     if (chosen.length === 0) return setProblem({ kind: "parcels" });
     if (reason === null) return setProblem({ kind: "reason" });
@@ -131,7 +125,7 @@ export function FailStep({ mission }: { mission: Mission }) {
           files: photos.some((p) => p.photoId === null) ? [{ id: file, blob: photo }] : [],
           position: currentPosition(5000),
           left: signal,
-          mission: missionEnd(),
+          mission: missionEndOf(mission),
         },
       ),
     );
@@ -160,7 +154,18 @@ export function FailStep({ mission }: { mission: Mission }) {
           void navigate(`/${locale}/missions`, { state: { notice: "deliveryFailedKept" } });
         else void navigate(detail);
         return;
-      case "waiting":
+      case "waiting": {
+        if (signal.aborted) return;
+        // #490: another tab declared or handed over some of them. They leave the choice; the others are still to declare.
+        const waits = (id: string) => out.parcelIds.includes(id);
+        if (open.every((i) => waits(i.parcelId))) {
+          void navigate(detail);
+          return;
+        }
+        setChosen((c) => c.filter((id) => !waits(id)));
+        setProblem({ kind: "alreadyWaiting" });
+        return;
+      }
       case "gone":
         if (!signal.aborted) void navigate(detail);
         return;
@@ -291,15 +296,17 @@ export function FailStep({ mission }: { mission: Mission }) {
             <Alert tone="error" className="text-start">
               {problem.kind === "noRoom"
                 ? to("noRoom")
-                : problem.kind === "photo"
-                  ? t(problem.key)
-                  : problem.kind === "reason"
-                    ? t("reasonMissing")
-                    : problem.kind === "photoMissing"
-                      ? t("photoMissing")
-                      : problem.kind === "parcels"
-                        ? t("parcelsMissing")
-                        : tp("refusal.reasonNoteRequired")}
+                : problem.kind === "alreadyWaiting"
+                  ? t("alreadyWaiting")
+                  : problem.kind === "photo"
+                    ? t(problem.key)
+                    : problem.kind === "reason"
+                      ? t("reasonMissing")
+                      : problem.kind === "photoMissing"
+                        ? t("photoMissing")
+                        : problem.kind === "parcels"
+                          ? t("parcelsMissing")
+                          : tp("refusal.reasonNoteRequired")}
             </Alert>
           )}
         </div>

@@ -11,11 +11,13 @@ const t = messages.fr.driverApp.offline;
 const retry = vi.fn();
 const delivery = {
   sending: false,
+  unsaved: false,
   retry,
   items: [] as unknown[],
   refusedCash: [] as unknown[],
   dismissRefusedCash: vi.fn(),
   problems: [] as unknown[],
+  cashDue: [] as { missionId: string; trackingCode: string }[],
   clearProblem: vi.fn(),
   isStuck: vi.fn((_item: unknown) => false),
 };
@@ -24,6 +26,8 @@ vi.mock("@/lib/platform", () => ({ phonePlatform: platform }));
 vi.mock("@/components/missions-provider", () => ({ useMissions: () => ({ delivery }) }));
 const { PendingScreen } = await import("./pending");
 const { PendingBanner } = await import("@/components/pending-banner");
+const { CashDueBanner } = await import("@/components/cash-due-banner");
+const { UnsavedWarning } = await import("@/components/unsaved-warning");
 
 let root: Root;
 let host: HTMLElement;
@@ -93,6 +97,17 @@ describe("LIV-10 AL15 pending list", () => {
     )!;
     await act(async () => button.dispatchEvent(new MouseEvent("click", { bubbles: true })));
     expect(retry).toHaveBeenCalledTimes(1);
+  });
+
+  it("LIV-10 #490 AL15 speaks of one action in the singular, of several in the plural", async () => {
+    delivery.items = [proof];
+    await render(<PendingScreen />);
+    expect(host.textContent).toContain("Elle partira dès le retour du réseau.");
+    act(() => root.unmount());
+    host.remove();
+    delivery.items = [proof, cash];
+    await render(<PendingScreen />);
+    expect(host.textContent).toContain("Elles partiront dès le retour du réseau.");
   });
 
   it("LIV-10 an empty queue says so", async () => {
@@ -252,5 +267,47 @@ describe("LIV-10 AL15 photos and refused actions", () => {
       ["m2", "p3"],
     ]);
     delivery.problems = [];
+  });
+});
+
+describe("LIV-08 #490 the cash still to enter", () => {
+  afterEach(() => {
+    delivery.cashDue = [];
+    delivery.items = [];
+  });
+  const due = [{ missionId: "m1", trackingCode: "FG-7K4M-2QXP" }];
+
+  it.each([
+    ["the missions list", <CashDueBanner key="list" />],
+    ["AL15", <PendingScreen key="al15" />],
+  ])("LIV-08 %s has a link to AL12 the driver taps", async (_where, screen) => {
+    delivery.cashDue = due;
+    await render(screen);
+    const link = host.querySelector('a[href="/fr/missions/m1/especes"]')!;
+    expect(link.textContent).toContain("Encaissement à saisir : FG-7K4M-2QXP");
+    expect(link.textContent).toContain(t.cashDueOpen);
+    expect(link.querySelector('[dir="ltr"]')!.textContent).toBe("FG-7K4M-2QXP");
+  });
+
+  it("LIV-08 nothing to enter, nothing shown", async () => {
+    await render(<CashDueBanner />);
+    expect(host.textContent).toBe("");
+  });
+});
+
+describe("LIV-10 #490 the phone has no room to store what waits", () => {
+  afterEach(() => void (delivery.unsaved = false));
+
+  it("LIV-10 one warning, as a status, only while it is true", async () => {
+    delivery.unsaved = true;
+    await render(<UnsavedWarning />);
+    expect(host.querySelector('[role="status"]')!.textContent).toBe(
+      "Le téléphone n'a plus de place : cet envoi n'est pas enregistré. Gardez GOFAST ouvert jusqu'à ce qu'il parte.",
+    );
+    act(() => root.unmount());
+    host.remove();
+    delivery.unsaved = false;
+    await render(<UnsavedWarning />);
+    expect(host.textContent).toBe("");
   });
 });

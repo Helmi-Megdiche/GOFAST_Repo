@@ -1,6 +1,6 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { MemoryRouter } from "react-router";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { IntlProvider } from "use-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { messages } from "@fastgo/i18n";
@@ -22,10 +22,17 @@ const delivery = {
 };
 vi.mock("@/lib/data", () => ({ missionPort: () => port }));
 vi.mock("@/components/missions-provider", () => ({
-  useMissions: () => ({ refresh: () => Promise.resolve(), noteServerTime: () => {}, delivery }),
+  useMissions: () => ({
+    refresh: () => Promise.resolve(),
+    noteServerTime: () => {},
+    delivery,
+    duty: { onDuty: true },
+    missions: [],
+  }),
 }));
 
 const { DeliveryDetail } = await import("./delivery-detail");
+const { DeliveryGate } = await import("@/components/delivery-gate");
 
 const stop = {
   name: null,
@@ -101,5 +108,57 @@ describe("mission details (LIV-10)", () => {
     delivery.problem.mockReturnValue(problem);
     await mount(<DeliveryDetail mission={mission("arrived")} />);
     expect(host.textContent).toContain(words);
+  });
+
+  it("LIV-06 #480 a parcel the server says delivered is handed over, with no 'Remettre'", async () => {
+    const one = mission("arrived") as unknown as { items: object[] };
+    one.items = [{ parcelId: "p1", barcode: "FG-X-1", outcome: "delivered" }];
+    await mount(<DeliveryDetail mission={one as never} />);
+    expect(host.textContent).toContain(t.delivery.handedOver);
+    expect(host.textContent).toContain(t.delivery.allSettled);
+    expect(host.querySelector(`a[href*="/remise/"]`)).toBeNull();
+  });
+
+  it("LIV-08 #490 a mission another tab finished with cash to enter goes to AL12", async () => {
+    delivery.finished.mockReturnValueOnce({ cashMillimes: 48_500, cashEntered: false } as never);
+    let path = "";
+    const Where = () => {
+      path = useLocation().pathname;
+      return null;
+    };
+    await mount(
+      <>
+        <DeliveryDetail mission={mission("arrived")} />
+        <Where />
+      </>,
+    );
+    expect(path).toBe("/fr/missions/m1/especes");
+  });
+
+  it("LIV-08 #490 a remise screen whose mission finished and left the list goes on to the mission screen, not 'not found'", async () => {
+    delivery.finished.mockReturnValue({ cashMillimes: 48_500, cashEntered: false } as never);
+    let path = "";
+    const Where = () => {
+      path = useLocation().pathname;
+      return null;
+    };
+    await act(async () =>
+      root.render(
+        <IntlProvider locale="fr" messages={messages.fr}>
+          <MemoryRouter initialEntries={["/fr/missions/m1/remise/p1"]}>
+            <Routes>
+              <Route
+                path="/:locale/missions/:id/remise/:parcelId"
+                element={<DeliveryGate withParcel>{() => null}</DeliveryGate>}
+              />
+              <Route path="*" element={null} />
+            </Routes>
+            <Where />
+          </MemoryRouter>
+        </IntlProvider>,
+      ),
+    );
+    expect(path).toBe("/fr/missions/m1");
+    delivery.finished.mockReturnValue(null);
   });
 });

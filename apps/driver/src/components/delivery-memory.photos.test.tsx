@@ -591,7 +591,7 @@ describe("LIV-10 nothing is lost by the phone", () => {
     await keep(proofItem());
     let out: unknown;
     await act(async () => void (out = await mem().submit(proofItem(A, "e2"), {})));
-    expect(out).toEqual({ kind: "waiting" });
+    expect(out).toMatchObject({ kind: "waiting" });
     expect(mem().items).toHaveLength(1);
     expect([...files.keys()].sort()).toEqual(["e1-fp", "e1-fs"]);
   });

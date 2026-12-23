@@ -436,6 +436,70 @@ describe("T18 LIV-06 the answer order of the contract for deliveryFailed", () =>
   });
 });
 
+/** LIV-06 (#480): the outcome of each parcel a mission answer lists. */
+const listed = (body: any): Record<string, string | null> =>
+  Object.fromEntries(body.parcels.items.map((i: any) => [i.parcel_id, i.outcome]));
+/** The same, of a live mission, by the driver's list (which has no finished mission). */
+async function outcomes(d: D, missionId: string): Promise<Record<string, string | null>> {
+  const res = await env.list(d, "?limit=100");
+  expect(res.statusCode, JSON.stringify(res.json())).toBe(200);
+  return listed(res.json().items.find((m: any) => m.id === missionId));
+}
+
+describe("LIV-06 the outcome of a parcel on a mission", () => {
+  it("LIV-06: nothing while still to do, delivered once its proof is verified, failed once this mission recorded the failure", async () => {
+    const { d, mission: m, parcels } = await ready(2);
+    const [a, b] = [parcels[0]!, parcels[1]!];
+    expect(await outcomes(d, m)).toEqual({ [a]: null, [b]: null });
+    const wrong = await env.proof(d, a, env.proofBody("0000"));
+    expect(wrong.json().proof_status).not.toBe("verified");
+    expect(await outcomes(d, m)).toEqual({ [a]: null, [b]: null });
+    expect((await env.proof(d, a, env.proofBody(GOOD))).json().proof_status).toBe("verified");
+    expect(await outcomes(d, m)).toEqual({ [a]: "delivered", [b]: null });
+    const res = await failed(d, m, [await failure(d, m, b)]);
+    expect(res.json().status).toBe("finished");
+    expect(listed(res.json())).toEqual({ [a]: "delivered", [b]: "failed" });
+  });
+
+  it("LIV-06: a second try starts with no outcome, and each mission keeps its own", async () => {
+    const { d, mission: first, order, parcels } = await ready(1);
+    const p = parcels[0]!;
+    const event = { event_id: randomUUID(), occurred_at: env.iso() };
+    const entry = await failure(d, first, p);
+    expect(listed((await failed(d, first, [entry], event)).json())).toEqual({ [p]: "failed" });
+    const ops = await env.staff("operations");
+    expect(
+      (await env.staffPost(ops, `/v1/parcels/${p}/retry`, { from: "delivery_failed" })).statusCode,
+    ).toBe(200);
+    const second = (
+      await env.one(
+        `insert into core.missions (order_id, driver_id, kind, status, offered_at) values ($1, $2, 'delivery', 'proposed', now()) returning id`,
+        [order, d.id],
+      )
+    ).id as string;
+    expect((await env.accept(d, second)).statusCode).toBe(200);
+    expect(await outcomes(d, second)).toEqual({ [p]: null });
+    env.clock.now += 30 * 60_000;
+    expect((await env.event(d, second, { type: "arrived" })).statusCode).toBe(200);
+    await env.setCode(p, GOOD);
+    expect((await env.proof(d, p, env.proofBody(GOOD))).json().proof_status).toBe("verified");
+    // the first try replayed answers its mission as it is read now: its failure, not the second try's delivery
+    expect(listed((await failed(d, first, [entry], event)).json())).toEqual({ [p]: "failed" });
+  });
+
+  it("LIV-06: a pickup mission has no outcome", async () => {
+    const d: D = await env.driver();
+    const m = await env.delivery(d.id, {
+      n: 1,
+      orderStatus: "assigned",
+      parcelStatus: "to_collect",
+      missionStatus: "arrived",
+    });
+    await env.q("update core.missions set kind = 'pickup' where id = $1", [m.mission]);
+    expect(await outcomes(d, m.mission)).toEqual({ [m.parcels[0]!]: null });
+  });
+});
+
 describe("T18 R501 two failed attempts close the retry; the return is the way on", () => {
   it("T18 R501 the second deliveryFailed makes attempts 2: retryParcel is then 422 attemptsExhausted and returnParcel is 200 returning (one R501 attemptsExhausted alert, #437)", async () => {
     const { d, mission: m, order, parcels } = await ready(1);
