@@ -1105,6 +1105,13 @@
    "prs": [471]
   },
   {
+   "id": "RA2",
+   "group": "borest",
+   "title": "An agent validates a delivery by phone when the recipient has no code",
+   "state": "done",
+   "prs": [477]
+  },
+  {
    "id": "RA3",
    "group": "borest",
    "title": "Cancel, new-attempt, return and travel fees as approved settings",
