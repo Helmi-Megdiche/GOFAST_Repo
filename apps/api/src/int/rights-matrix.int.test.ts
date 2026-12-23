@@ -372,7 +372,7 @@ async function newTicket(owner: Actor): Promise<string> {
     body: {
       order_code: order.tracking_number,
       category: "damage",
-      found_on: new Date(clock.now + 3_600_000).toISOString().slice(0, 10),
+      found_on: new Date(clock.now).toISOString().slice(0, 10),
       message: "Le colis est arrivé abîmé.",
     },
     cookie: owner.cookie,
@@ -1298,7 +1298,7 @@ const DEFS: Record<string, Def> = {
         body: {
           order_code: order.tracking_number,
           category: "damage",
-          found_on: new Date(clock.now + 3_600_000).toISOString().slice(0, 10),
+          found_on: new Date(clock.now).toISOString().slice(0, 10),
           message: "Le colis est arrivé abîmé.",
         },
         key: randomUUID(),
