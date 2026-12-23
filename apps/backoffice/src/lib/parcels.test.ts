@@ -4,7 +4,10 @@ import { createApiClient } from "./api";
 import {
   declareLoss,
   agentValidationState,
+  canPrintLabels,
   canValidateDelivery,
+  isLabelPrintable,
+  labelsHref,
   deadlineOf,
   explainKey,
   fetchOffers,
@@ -438,5 +441,31 @@ describe("LIV-07 R401 agent validation by phone", () => {
       reason: "requestOver",
     });
     expect((await validateDelivery(cut(), ID, "r")).status).toBe("unavailable");
+  });
+});
+
+describe("PRO-06 BO-08 DR10: printing a label", () => {
+  it("DR10: operations, agent, logistics and admin may print", () => {
+    expect(BACKOFFICE_ROLES.filter(canPrintLabels).sort()).toEqual([
+      "admin",
+      "agent",
+      "logistics",
+      "operations",
+    ]);
+  });
+
+  it("BO-08: a parcel on its way to the recipient has a label to print, if it has a barcode", () => {
+    const barcode = "FG-7K4M-2QXP-1";
+    expect(isLabelPrintable({ status: "at_depot", barcode })).toBe(true);
+    expect(isLabelPrintable({ status: "at_depot", barcode: "" })).toBe(false);
+    for (const status of ["returning", "handed_over", "returned", "lost", "canceled"] as const)
+      expect(isLabelPrintable({ status, barcode }), status).toBe(false);
+  });
+
+  it("R901: the download address, for an order or one parcel of it", () => {
+    expect(labelsHref("o-1", "ar")).toBe("/v1/parcel-labels?order_id=o-1&lang=ar");
+    expect(labelsHref("o-1", "fr", "p-1")).toBe(
+      "/v1/parcel-labels?order_id=o-1&parcel_id=p-1&lang=fr",
+    );
   });
 });

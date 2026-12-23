@@ -227,7 +227,8 @@ const SURCHARGES = new Set(["listSurcharges", "updateSurcharge"]);
 const IMPORTS = new Set(["createOrderImport", "getOrderImport"]);
 
 /**
- * MER8 (PRO-06): the parcel labels. A merchant only; the RLS of the orders and the company in the read keep it to their own, 404 for any other.
+ * MER8 (PRO-06): the parcel labels. A merchant is kept to their own orders by the RLS and the company in the read, 404 for any other; the DR10
+ * roles (BO-08) print any order, under the RLS of their role.
  */
 const LABELS = new Set(["getParcelLabels"]);
 

@@ -1,4 +1,5 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
+import { messages } from "@fastgo/i18n";
 import { LOCALES, VIEWPORTS, apiError, checkPage, fakeApi, me } from "./helpers";
 import {
   ID_A,
@@ -289,6 +290,44 @@ test("DR03 the detail shows parties, parcels, price lines and the history, newes
   await expect(history.last()).toContainText("Reçue");
   // 26c-2: Cancel is the one action (the fixture's cancel_option is withFee, the order is not `received`); no confirm, assign or note.
   await expect(main.getByRole("button")).toHaveText(["Annuler la commande"]);
+});
+
+const printLink = (page: Page) => page.locator('main a[href^="/v1/parcel-labels"]');
+
+for (const locale of LOCALES) {
+  test(`BO-08 DR10 ${locale.code}: the order page downloads the labels of the order`, async ({
+    page,
+  }) => {
+    await fakeApi(page, { me: me("agent"), order: { status: 200, body: ORDER_A } });
+    await page.goto(`/${locale.code}/commandes/${ID_A}`);
+    const t = messages[locale.code].backoffice.orders.detail;
+    const link = page.getByRole("link", {
+      name: t.printLabelsOf.replace("{number}", "FG-R9XT-4MLA"),
+    });
+    await expect(link).toHaveText(t.printLabels);
+    await expect(link).toHaveAttribute(
+      "href",
+      `/v1/parcel-labels?order_id=${ID_A}&lang=${locale.code}`,
+    );
+  });
+}
+
+test("DR10 customer service gets no labels to print", async ({ page }) => {
+  await fakeApi(page, { me: me("customer_service"), order: { status: 200, body: ORDER_A } });
+  await page.goto(`/fr/commandes/${ID_A}`);
+  await expect(page.locator("main h1")).toHaveText("FG-R9XT-4MLA");
+  await expect(printLink(page)).toHaveCount(0);
+});
+
+test("BO-08 an order with no parcel left to print has no labels link", async ({ page }) => {
+  const over = {
+    ...ORDER_A,
+    parcels: ORDER_A.parcels.map((p) => ({ ...p, status: "handed_over" as const })),
+  };
+  await fakeApi(page, { me: me("agent"), order: { status: 200, body: over } });
+  await page.goto(`/fr/commandes/${ID_A}`);
+  await expect(page.locator("main h1")).toHaveText("FG-R9XT-4MLA");
+  await expect(printLink(page)).toHaveCount(0);
 });
 
 test("DR03 an order without COD shows no COD amount", async ({ page }) => {

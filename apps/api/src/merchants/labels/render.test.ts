@@ -1,8 +1,6 @@
-import { readFile } from "node:fs/promises";
-import { createRequire } from "node:module";
 import { inflateSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
-import { prepareZXingModule, readBarcodes } from "zxing-wasm/reader";
+import { scanPdf } from "../../pdf/scan.test-util.ts";
 import { render } from "./render.ts";
 import type { Label, LabelsModel } from "./model.ts";
 
@@ -107,25 +105,7 @@ describe("PRO-06: render", () => {
     expect(Math.min(...bars.map((b) => b.x))).toBeGreaterThanOrEqual(10 * unit);
     expect(PAGE.width - end).toBeGreaterThanOrEqual(10 * unit);
 
-    // The page width at 203 dpi, a common label printer.
-    const scale = 203 / 72;
-    const width = Math.round(PAGE.width * scale);
-    const height = 60;
-    const data = new Uint8ClampedArray(width * height * 4).fill(255);
-    for (const b of bars)
-      for (let x = Math.round(b.x * scale); x < Math.round((b.x + b.w) * scale); x++)
-        for (let y = 0; y < height; y++) data.fill(0, (y * width + x) * 4, (y * width + x) * 4 + 3);
-    const wasm = await readFile(
-      createRequire(import.meta.url).resolve("zxing-wasm/reader/zxing_reader.wasm"),
-    );
-    await prepareZXingModule({
-      overrides: { wasmBinary: new Uint8Array(wasm).buffer },
-      fireImmediately: true,
-    });
-    const [read] = await readBarcodes({ data, width, height, colorSpace: "srgb" } as ImageData, {
-      formats: ["Code128"],
-    });
-    expect(read?.text).toBe(label.barcode);
+    expect(await scanPdf(await render(model([label])))).toEqual([[label.barcode]]);
   });
 
   it("PRO-06: a character the fonts lack is left out: the label is the one without it", async () => {
