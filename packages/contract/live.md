@@ -72,9 +72,9 @@ A screen that shows the state reads it again by REST on the event (and after `re
 
 ## Events of the driver app (LIVE3)
 
-| Name             | Written when                                                       | Received by                             |
-| ---------------- | ------------------------------------------------------------------ | --------------------------------------- |
-| `driver.mission` | a mission is created or its `status` changes (trigger on missions) | the mission's driver (his account) only |
+| Name             | Written when                                                                                                             | Received by                             |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------ | --------------------------------------- |
+| `driver.mission` | a mission is created or its `status` changes (trigger on missions), or an agent validates one of its deliveries by phone | the mission's driver (his account) only |
 
 The data is `LiveDriverMission` (`schemas/live.yaml`). The app reads `GET /v1/missions` again on it, so an offer and its countdown (LIV-03,
 R303) show at once instead of at the next poll; it keeps a slow poll as a safety net.

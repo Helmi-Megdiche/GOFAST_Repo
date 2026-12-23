@@ -5,7 +5,8 @@ get:
     Addition to the cahier (plan of #230, 26c-5, BO-08, BO-09; the table has no collection route for parcels). Staff roles of DR09
     (Ops, Agt, Log, SC, Adm; every other role gets 403). Exactly one of `status`, `queue` and `q` is sent (400 otherwise, field `queue`,
     reason `exactlyOne`). `queue` is one tab of the parcels screen (A08), soonest `deadline_at` first (parcels with no deadline after those,
-    newest order first), with the `counts` of every tab. `q` is what a hand scanner reads or a person types: a parcel barcode gives this parcel, a tracking number
+    newest order first), with the `counts` of every tab. The tab `agent_validation` is
+    sorted by the request instead, oldest first. `q` is what a hand scanner reads or a person types: a parcel barcode gives this parcel, a tracking number
     every parcel of the order, by position; upper or lower case, with or without dashes; anything else gives an empty page. `status` is repeatable, so a screen asks for the states it shows
     (for example `delivery_failed`). With `status`: Newest failure first (the `at` of `last_failure`; parcels with no failure after those, newest
     order first), cursor pagination. Failed pickups stay on `GET /v1/orders?status=pickup_failed` and the 26a reschedule. The photo

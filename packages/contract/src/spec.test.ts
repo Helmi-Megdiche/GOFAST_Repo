@@ -546,6 +546,23 @@ describe("GH-49 driver routes", () => {
       "state",
       "addition",
     ],
+    // RA2 (LIV-07, R401, T15): the agent validates the delivery by phone.
+    [
+      "requestAgentValidation",
+      "POST",
+      "/v1/parcels/{id}/validation-requests",
+      ["driver"],
+      "state",
+      "addition",
+    ],
+    [
+      "validateDelivery",
+      "POST",
+      "/v1/parcels/{id}/delivery-validation",
+      ["agent", "operations", "admin"],
+      "state",
+      "addition",
+    ],
     ["createRefund", "POST", "/v1/refunds", ["accountant"], "key", "addition"],
     // INV6 (FIN-09): the accountant export, one CSV per kind and period.
     ["exportAccounting", "GET", "/v1/accounting-export", ["accountant"], "none", "addition"],
@@ -970,6 +987,7 @@ describe("GH-49 driver routes", () => {
         "listDevices",
         "listMissions",
         "refuseMission",
+        "requestAgentValidation",
         "setDriverDuty",
       ].sort(),
     );
@@ -2546,7 +2564,12 @@ describe("GH-230 P1c: mission events, photos and the parcel queue", () => {
   it("MissionParcels may list the parcels with a nullable offline_check, on a delivery mission the driver accepted only", () => {
     expect(required("MissionParcels")).toEqual(["count", "size", "weight_grams"]);
     expect(text(props("MissionParcels").items)).toContain(ref("MissionParcel"));
-    expect(required("MissionParcel")).toEqual(["parcel_id", "barcode", "offline_check"]);
+    expect(required("MissionParcel")).toEqual([
+      "parcel_id",
+      "barcode",
+      "offline_check",
+      "agent_validation",
+    ]);
     expect(text(props("MissionParcel").offline_check)).toContain('"null"');
     expect(required("OfflineCheck")).toEqual([
       "alg",
@@ -2714,7 +2737,7 @@ describe("GH-230 P1c: mission events, photos and the parcel queue", () => {
 
   it("GH-230 review: gaps are stated, not hidden (S3)", () => {
     expect(String(schemas.ParcelProofRequest?.description)).toMatch(/LIV-07/);
-    expect(description("createParcelProof")).toMatch(/not in this version \(follow-up\)/);
+    expect(description("createParcelProof")).not.toMatch(/not in this version \(follow-up\)/);
     expect(description("createParcelProof")).toMatch(
       /`proofKindNotAllowed` on the field `proof\.kind`/,
     );
@@ -2774,6 +2797,72 @@ describe("GH-230 P1c: mission events, photos and the parcel queue", () => {
         "last_failure",
       ]),
     );
+  });
+});
+
+describe("RA2 LIV-07 R401 T15: an agent validates the delivery by phone", () => {
+  const op = (id: string) => operations.find((o) => o.id === id)?.op as Json;
+  const required = (name: string) => schemas[name]?.required as string[] | undefined;
+  const props = (name: string) => (schemas[name]?.properties ?? {}) as Record<string, Json>;
+  const text = (id: string) => String(op(id)?.description);
+  const ref = (name: string) => `#/components/schemas/${name}`;
+  const json = (value: unknown) => JSON.stringify(value);
+
+  it("T15 the driver asks with no body, and the two refusals are named", () => {
+    const o = op("requestAgentValidation");
+    expect(o?.requestBody).toBeUndefined();
+    expect(json((o?.responses as Json)?.["200"])).toContain(ref("AgentValidation"));
+    expect(Object.keys(o?.responses as Json)).toEqual(
+      expect.arrayContaining(["200", "404", "409", "422"]),
+    );
+    expect(text("requestAgentValidation")).toContain("illegalMove");
+    expect(text("requestAgentValidation")).toContain("agentNotNeeded");
+    expect(required("AgentValidation")).toEqual(["requested_at", "validated_at"]);
+    expect(json(props("AgentValidation").validated_at)).toContain('"null"');
+  });
+
+  it("T15 staff validate the request they saw; a stale one is refused requestOver", () => {
+    const o = op("validateDelivery");
+    expect(json(o?.requestBody)).toContain(ref("DeliveryValidation"));
+    expect(required("DeliveryValidation")).toEqual(["request_id"]);
+    expect(json((o?.responses as Json)?.["200"])).toContain(ref("StaffAgentValidation"));
+    expect(Object.keys(o?.responses as Json)).toEqual(
+      expect.arrayContaining(["200", "400", "404", "409"]),
+    );
+    expect(text("validateDelivery")).toContain("requestOver");
+  });
+
+  it("T15 the parcel page and the driver's parcels carry the request, null when there is none", () => {
+    expect(required("StaffAgentValidation")).toEqual([
+      "request_id",
+      "requested_at",
+      "driver_name",
+      "validated_at",
+      "validated_by_name",
+      "used_at",
+      "open",
+    ]);
+    for (const [name, of] of [
+      ["ParcelDetail", "StaffAgentValidation"],
+      ["MissionParcel", "AgentValidation"],
+    ] as const) {
+      expect(required(name), name).toContain("agent_validation");
+      expect(props(name).agent_validation, name).toMatchObject({
+        oneOf: [{ $ref: ref(of) }, { type: "null" }],
+      });
+    }
+  });
+
+  it("T15 the parcels screen has a tab for the open requests, and its count", () => {
+    expect(schemas.ParcelQueueName?.enum).toContain("agent_validation");
+    expect(required("ParcelQueueCounts")).toContain("agent_validation");
+  });
+
+  it("T15 R401 a signature and a photo pass at the agent level and behind the gate with an unused validation only", () => {
+    const d = text("createParcelProof").replace(/\s+/g, " ");
+    expect(d).toMatch(/a `photo` there always answers 422 RULE_REFUSED `proofKindNotAllowed`/);
+    expect(d).toMatch(/validation of this parcel and this delivery mission that is not used yet/);
+    expect(d).toContain("Codes are never reopened by a validation");
   });
 });
 
@@ -3505,7 +3594,7 @@ describe("LIVE2: the events of the back office on /v1/live (BO-05, BO-06, R303, 
   });
 
   it("T42 T45 every alert kind with the rule and the role the migrations write is accepted, and no other role (admin reads no alerts)", () => {
-    // From apps/api/migrations (cash_alert, driver_proof_alert, order_alert, 0050 driverAlertsRepeated, 0093 confirmationWaiting). The API checks the same list.
+    // From apps/api/migrations (cash_alert, driver_proof_alert, order_alert, 0050 driverAlertsRepeated, 0093 confirmationWaiting, 0109 agentValidationRequested). The API checks the same list.
     const pairs: [string, string, string][] = [
       ["missionRefusals", "R303", "logistics"],
       ["ceilingWarn", "R701", "logistics"],
@@ -3524,6 +3613,7 @@ describe("LIVE2: the events of the back office on /v1/live (BO-05, BO-06, R303, 
       ["ttnRejected", "R604", "accountant"],
       ["confirmationWaiting", "R210", "agent"],
       ["attemptsExhausted", "R501", "agent"],
+      ["agentValidationRequested", "R401", "agent"],
     ];
     expect(pairs.map((p) => p[0]).sort()).toEqual(
       [...(schemas.StaffAlertKind?.enum as string[])].sort(),

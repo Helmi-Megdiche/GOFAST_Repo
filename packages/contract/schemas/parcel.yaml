@@ -3,19 +3,21 @@ ParcelQueueName:
   description: >-
     One tab of A08. `undelivered`: `delivery_failed`, or `at_depot` after a failed delivery. `returning`: on the way back to the sender.
     `at_depot`: every parcel at the depot (one that failed is in `undelivered` too). `lost_damaged`: `lost`, or a loss declared and not
-    validated yet, or an open claim of the order about a damage.
+    validated yet, or an open claim of the order about a damage. `agent_validation`: a driver waits for an agent to validate the delivery by
+    phone (`open` and not validated yet, see `StaffAgentValidation`).
   type: string
-  enum: [undelivered, returning, at_depot, lost_damaged]
+  enum: [undelivered, returning, at_depot, lost_damaged, agent_validation]
 ParcelQueueCounts:
   type: object
   description: The parcels in every tab, sent with `queue` only.
-  required: [undelivered, returning, at_depot, lost_damaged]
+  required: [undelivered, returning, at_depot, lost_damaged, agent_validation]
   additionalProperties: false
   properties:
     undelivered: { type: integer, minimum: 0 }
     returning: { type: integer, minimum: 0 }
     at_depot: { type: integer, minimum: 0 }
     lost_damaged: { type: integer, minimum: 0 }
+    agent_validation: { type: integer, minimum: 0 }
 ParcelNextAction:
   description: >-
     What staff do next with the parcel. `validateLoss`: a loss is declared and Operations has not validated it (DR11); this one comes first.
@@ -51,6 +53,7 @@ ParcelDetail:
       return_fee_millimes,
       loss_declaration,
       delivery_mission,
+      agent_validation,
       moves,
     ]
   additionalProperties: false
@@ -97,6 +100,10 @@ ParcelDetail:
     delivery_mission:
       description: The active delivery mission of the order (proposed, accepted or arrived); null when none.
       oneOf: [{ $ref: "#/ParcelDeliveryMission" }, { type: "null" }]
+    agent_validation:
+      description: >-
+        LIV-07, R401. The request for an agent's validation on the latest delivery mission of the parcel; null when that mission has none.
+      oneOf: [{ $ref: "#/StaffAgentValidation" }, { type: "null" }]
     moves:
       description: Every change of state of the parcel, oldest first.
       type: array
@@ -109,6 +116,35 @@ ParcelDeliveryMission:
     mission_id: { $ref: "common.yaml#/ResourceId" }
     status: { type: string, enum: [proposed, accepted, arrived] }
     driver_name: { type: [string, "null"] }
+StaffAgentValidation:
+  type: object
+  description: LIV-07, R401. A driver's request for an agent to validate a delivery by phone, as staff see it.
+  required: [request_id, requested_at, driver_name, validated_at, validated_by_name, used_at, open]
+  additionalProperties: false
+  properties:
+    request_id: { $ref: "common.yaml#/ResourceId" }
+    requested_at: { $ref: "common.yaml#/UtcTimestamp" }
+    driver_name: { type: [string, "null"] }
+    validated_at:
+      description: Null until an agent validates.
+      oneOf: [{ $ref: "common.yaml#/UtcTimestamp" }, { type: "null" }]
+    validated_by_name:
+      description: Who validated. Null until then. Never sent to a customer.
+      type: [string, "null"]
+    used_at:
+      description: When the driver's verified proof used the validation; null until then.
+      oneOf: [{ $ref: "common.yaml#/UtcTimestamp" }, { type: "null" }]
+    open:
+      description: True when the request can be validated now.
+      type: boolean
+DeliveryValidation:
+  type: object
+  required: [request_id]
+  additionalProperties: false
+  properties:
+    request_id:
+      description: The request the staff member saw (`StaffAgentValidation.request_id`).
+      $ref: "common.yaml#/ResourceId"
 ParcelMoveEvent:
   type: object
   required: [from, to, at, actor_role, actor_name, reason_code, reason_note]
