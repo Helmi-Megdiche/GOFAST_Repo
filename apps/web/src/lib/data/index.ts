@@ -1,5 +1,5 @@
 import { isLocale, type Locale } from "@fastgo/i18n";
-import { createApiClient } from "../api/client";
+import { createApiClient, UPLOAD_TIMEOUT_MS } from "../api/client";
 import { usesApi } from "../api/domains";
 import { createApiAuth } from "../api/auth";
 import { createApiOrders } from "../api/orders";
@@ -126,7 +126,12 @@ export function claimsPort(
   const key = locale ?? "";
   let port = apiClaims.get(key);
   if (!port) {
-    port = createApiClaims(createApiClient({ locale }));
+    port = createApiClaims(createApiClient({ locale }), {
+      uploads: createApiClient({ locale, timeoutMs: UPLOAD_TIMEOUT_MS }),
+      // A 5 MB file read back may take more than the usual 10 s to start: as long as a label sheet.
+      // The timeout covers the answer's headers (api/client.ts), not a body that stalls afterwards.
+      files: createApiClient({ locale, timeoutMs: LABELS_TIMEOUT_MS }),
+    });
     apiClaims.set(key, port);
   }
   return port;

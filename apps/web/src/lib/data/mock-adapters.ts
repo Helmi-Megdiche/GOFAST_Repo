@@ -51,7 +51,9 @@ import {
   getClaimContext,
   listClaims,
   postClaimMessage,
+  openClaimFile,
   reopenClaim,
+  uploadClaimFile,
 } from "./claims";
 import type {
   AddressBookPort,
@@ -287,7 +289,6 @@ export function createMockOrderAccount(): OrderAccountPort {
 export function createMockClaims(): ClaimsPort {
   return {
     kind: "mock",
-    attachmentsAvailable: true,
     messageProblem: () => null,
     list: listClaims,
     get: getClaim,
@@ -295,6 +296,8 @@ export function createMockClaims(): ClaimsPort {
     create: createClaim,
     postMessage: postClaimMessage,
     reopen: reopenClaim,
+    uploadAttachment: uploadClaimFile,
+    openAttachment: openClaimFile,
   };
 }
 

@@ -88,6 +88,12 @@ const money = (millimes: number) => formatMillimes(millimes, "fr");
 const squash = (text: string) => text.replace(/\s+/g, " ").trim();
 const main = (page: Page) => page.locator("main");
 
+/** A valid 1x1 PNG. */
+const SMALL_PNG = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+  "base64",
+);
+
 /** What the signed-in API says about the person (the cookie of the page's context decides). */
 async function me(page: Page): Promise<Me> {
   const response = await page.request.get("/v1/me");
@@ -824,10 +830,35 @@ test.describe("the merchant's orders: list, search, detail, slip, cancel", () =>
     const reply = page.getByRole("textbox", { name: fr.claims.detail.reply.label });
     await reactAttached(reply);
     await reply.fill(answer);
+    // A file goes with the reply: the real scanner and store take it, and give the same bytes back.
+    const uploaded = page.waitForResponse(answered("POST", "/v1/ticket-attachments"));
+    await page
+      .locator('input[type="file"]')
+      // An apostrophe: the proxy's firewall refuses it in a file name, so the web sends the curly one.
+      .setInputFiles({ name: "l'emballage.png", mimeType: "image/png", buffer: SMALL_PNG });
+    const upload = await uploaded;
+    expect(upload.status(), "the API scans and stores the file").toBe(201);
+    const { id: fileId } = (await upload.json()) as { id: string };
+    await expect(main(page).getByText(fr.claims.new.ready)).toBeVisible();
     const sent = page.waitForResponse(answered("POST", `/v1/tickets/${ref}/messages`));
     await page.getByRole("button", { name: fr.claims.detail.reply.submit, exact: true }).click();
     expect((await sent).status(), "the API saves the reply").toBe(201);
     await expect(main(page).getByText(answer)).toBeVisible();
+
+    const read = page.waitForResponse(answered("GET", `/v1/tickets/${ref}/attachments/${fileId}`));
+    await main(page)
+      .getByRole("button", { name: /l’emballage\.png/ })
+      .click();
+    const file = await read;
+    expect(file.status(), "the API gives the file back").toBe(200);
+    expect(file.headers()["content-type"]).toContain("image/png");
+    // Read once more outside the page: the bytes as the server sends them, in hex so that a difference shows.
+    const again = await page.request.get(new URL(file.url()).pathname);
+    expect(again.status()).toBe(200);
+    expect((await again.body()).toString("hex"), "the same bytes").toBe(SMALL_PNG.toString("hex"));
+    // Drawn, not only there: the page received a whole picture.
+    await expect(page.getByRole("dialog").getByRole("img")).toHaveJSProperty("naturalWidth", 1);
+    await page.getByRole("button", { name: fr.claims.detail.close }).click();
 
     test.skip(!existsSync(SEED_STATE), "SMK-02 saved no session");
     const customer = await savedSession(browser, baseURL, SEED_STATE);

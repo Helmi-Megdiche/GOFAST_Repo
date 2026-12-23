@@ -1735,7 +1735,7 @@
       "orderOption": "{code}, {service}",
       "category": "Sujet",
       "message": "Votre message",
-      "attach": "Ajouter des pièces jointes",
+      "attach": "Ajouter des photos ou un PDF",
       "attachHelp": "Images et PDF, {size} Mo au maximum par fichier, {count} fichiers au maximum.",
       "removeAttachment": "Retirer {name}",
       "submit": "Envoyer la réclamation",
@@ -1743,20 +1743,35 @@
       "errors": {
         "orderRequired": "Choisissez la commande concernée.",
         "messageRequired": "Écrivez votre message.",
-        "attachmentTooLarge": "Un fichier dépasse {size} Mo.",
-        "attachmentBadType": "Seuls les images et les PDF sont acceptés.",
-        "attachmentTooMany": "{count} fichiers au maximum.",
+        "attachmentTooMany": "{count} fichiers au maximum. Les fichiers en trop n'ont pas été ajoutés.",
         "network": "La demande n'a pas pu être envoyée. Vous pouvez réessayer sans risque : elle ne sera enregistrée qu'une fois.",
         "refused": "La demande a été refusée. Vérifiez les champs et réessayez.",
         "categoryRequired": "Choisissez un sujet.",
         "messageTooLong": "Votre message est trop long : {max} caractères au maximum.",
         "numberRequired": "Saisissez le numéro de suivi.",
         "numberInvalid": "Ce numéro n'est pas au format FG-XXXX-XXXX.",
-        "notInCompany": "Cette commande n'existe pas dans votre entreprise."
+        "notInCompany": "Cette commande n'existe pas dans votre entreprise.",
+        "fileTooLarge": "Ce fichier dépasse {size} Mo. Retirez-le.",
+        "fileBadType": "Format non accepté : JPEG, PNG, WebP ou PDF seulement. Retirez ce fichier.",
+        "fileInfected": "L'antivirus a refusé ce fichier. Retirez-le.",
+        "fileTooManyUnsent": "Trop de fichiers ajoutés sans être envoyés. Retirez celui-ci ou réessayez demain.",
+        "fileWait": "Trop d'envois en ce moment. Réessayez un peu plus tard.",
+        "fileUnavailable": "Ce fichier n'a pas pu être envoyé. Réessayez.",
+        "fileExpired": "Ce fichier doit être envoyé de nouveau. Réessayez.",
+        "fileDenied": "Votre compte ne peut pas envoyer ce fichier. Retirez-le.",
+        "filesBlocked": "Retirez ou renvoyez les fichiers signalés, puis envoyez votre message.",
+        "maybeSent": "Votre message précédent a peut-être déjà été enregistré. Vérifiez avant de l'envoyer de nouveau."
       },
       "categoryPlaceholder": "Choisissez un sujet",
       "number": "Numéro de suivi de la commande",
-      "numberHint": "Le numéro figure sur la page de la commande."
+      "numberHint": "Le numéro figure sur la page de la commande.",
+      "waiting": "En attente",
+      "uploading": "Envoi et vérification…",
+      "ready": "Prêt à envoyer",
+      "retry": "Réessayer",
+      "retryName": "Réessayer {name}",
+      "sendingFiles": "Envoi des fichiers…",
+      "viewClaims": "Voir mes réclamations"
     },
     "rules": {
       "title": "À savoir",
@@ -1792,7 +1807,8 @@
       "invoice": "Facture contestée",
       "reply": {
         "label": "Votre réponse",
-        "submit": "Envoyer"
+        "submit": "Envoyer",
+        "refresh": "Actualiser les échanges"
       },
       "reopen": {
         "text": "Cette réclamation est close. Vous pouvez la rouvrir si le problème continue.",
@@ -1803,7 +1819,15 @@
       "archived": "Cette réclamation est archivée : elle reste consultable, mais elle ne peut plus être rouverte. Ouvrez une nouvelle demande si besoin.",
       "toComplete": "Le service client attend votre réponse.",
       "closedNow": "Cette réclamation vient d'être close. La page a été mise à jour.",
-      "company": "Votre entreprise"
+      "company": "Votre entreprise",
+      "openFile": "Ouvrir {name}, {size}",
+      "opening": "Ouverture…",
+      "fileGone": "Ce fichier n'est plus disponible.",
+      "openFailed": "Le fichier n'a pas pu être ouvert. Réessayez.",
+      "save": "Enregistrer",
+      "close": "Fermer",
+      "sizeKb": "{value} Ko",
+      "sizeMb": "{value} Mo"
     }
   },
   "addressBook": {

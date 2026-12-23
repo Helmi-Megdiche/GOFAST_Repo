@@ -18,6 +18,7 @@ export function Dialog({
   children,
   actions,
   locked = false,
+  wide = false,
 }: {
   open: boolean;
   onClose: () => void;
@@ -26,6 +27,8 @@ export function Dialog({
   actions: ReactNode;
   /** True while a request runs: Escape does not close the dialog, so the outcome is not lost. */
   locked?: boolean;
+  /** For content that needs room (a picture): up to 880 px. */
+  wide?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
@@ -51,7 +54,7 @@ export function Dialog({
       onCancel={(event) => {
         if (locked) event.preventDefault();
       }}
-      className="m-auto w-[min(420px,calc(100vw-32px))] rounded-xl border border-line bg-surface p-6 text-ink backdrop:bg-navy-deep/60"
+      className={`m-auto ${wide ? "w-[min(880px,calc(100vw-32px))]" : "w-[min(420px,calc(100vw-32px))]"} rounded-xl border border-line bg-surface p-6 text-ink backdrop:bg-navy-deep/60`}
     >
       <h2 id={titleId} className="text-h4">
         {title}

@@ -1,5 +1,4 @@
--- RA6 (R209, BO-05, issue #106): the order of a late payer, or of a customer whose orders are refused, waits for an agent. Numbered 0112:
--- 0110 and 0111 are taken by other pull requests.
+-- RA6 (R209, BO-05, issue #106): the order of a late payer, or of a customer whose orders are refused, waits for an agent.
 --
 -- * Late payment is `core.customer_overdue` (0095), the one definition of "avec impayé": the company of the order, else its account.
 -- * Refusals: the distinct orders of the same owner with a delivery refused by the recipient (`delivery_failed`, `recipientRefused`) in the

@@ -205,7 +205,12 @@ describe("creating a claim", () => {
   });
 
   it("the server applies the attachment rules too", async () => {
-    const file = (sizeBytes: number, type = "image/png") => ({ name: "a.png", sizeBytes, type });
+    const file = (sizeBytes: number, type = "image/png") => ({
+      id: "f",
+      name: "a.png",
+      sizeBytes,
+      type,
+    });
     expect(
       (
         await createClaim(

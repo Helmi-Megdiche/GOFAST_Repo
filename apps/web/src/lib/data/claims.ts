@@ -4,6 +4,7 @@ import {
   canReopen,
   canReply,
   claimStateOf,
+  fileError,
   type ClaimState,
   reopenableUntilMs,
   type ServiceCode,
@@ -249,7 +250,21 @@ export type ClaimError =
   /** Api: 403, the account may not do this (closed during the request). */
   | "accessDenied"
   | "idempotencyConflict"
+  /** Api: an upload of the request is older than 24 h or already sent (422 attachmentNotFound). */
+  | "attachmentsExpired"
   | `attachment.${AttachmentError}`;
+
+export type UploadResult =
+  | { status: "uploaded"; attachment: AttachmentMeta }
+  | {
+      status: "refused";
+      reason: "tooLarge" | "badType" | "infected" | "tooManyUnsent" | "accessDenied";
+    }
+  | { status: "wait" }
+  | { status: "unavailable" };
+
+export type OpenResult =
+  { status: "ok"; file: Blob } | { status: "notFound" } | { status: "unavailable" };
 
 export type NewClaim = {
   orderCode: string;
@@ -427,4 +442,32 @@ export async function reopenClaim(session: Session, ref: string): Promise<Reopen
     updatedAt: new Date(now()).toISOString(),
   });
   return { status: "reopened" };
+}
+
+/** The mock's file store: the bytes live in this tab's memory only, so a reload forgets them. */
+const mockFiles = new Map<string, Blob>();
+
+/** Mock of POST /v1/ticket-attachments: the file rule, then the bytes are kept under a random id. */
+export async function uploadClaimFile(_session: Session, file: File): Promise<UploadResult> {
+  await mockDelay();
+  const info = { name: file.name, sizeBytes: file.size, type: file.type };
+  const problem = fileError(info);
+  if (problem) return { status: "refused", reason: problem };
+  const id = crypto.randomUUID();
+  mockFiles.set(id, file);
+  return { status: "uploaded", attachment: { id, ...info } };
+}
+
+/** Mock of GET /v1/tickets/{ref}/attachments/{id}: her claim, not an internal note (T30). */
+export async function openClaimFile(
+  session: Session,
+  ref: string,
+  id: string,
+): Promise<OpenResult> {
+  await mockDelay();
+  const file = mockFiles.get(id);
+  const sent =
+    ownTicket(session, ref) &&
+    messagesOf(ref).some((m) => !m.isInternal && m.attachments.some((a) => a.id === id));
+  return file && sent ? { status: "ok", file } : { status: "notFound" };
 }

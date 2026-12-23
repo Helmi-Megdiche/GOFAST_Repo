@@ -127,9 +127,9 @@
    "note": "PDFs exist on the API and in the back office; client pages hidden until phase 2"
   },
   "ESP-06": {
-   "state": "partial",
+   "state": "done",
    "name": "Claims with attachments",
-   "note": "Claims work on the real API, also for merchants (/pro/reclamations); attachments work on the API (RA4), the form on the site is next (RC5)"
+   "note": "Claims work on the real API, also for merchants (/pro/reclamations); files on a new claim and in its thread, for customers and merchants (RA4, RC5)"
   },
   "ESP-09": {
    "state": "done",
@@ -1139,6 +1139,13 @@
    "title": "Orders of late payers and of customers with repeated refusals wait for an agent",
    "state": "done",
    "prs": [478]
+  },
+  {
+   "id": "RC5",
+   "group": "borest",
+   "title": "Attach and open files on website claims, customers and merchants",
+   "state": "done",
+   "prs": [479]
   },
   {
    "id": "CLX3",
