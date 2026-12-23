@@ -353,6 +353,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.alerts.kinds.confirmationWaiting` | في انتظار التأكيد | Confirmation en attente | [ ] |
 | `backoffice.alerts.kinds.driverAlertsRepeated` | تنبيهات متكررة لسائق | Alertes répétées d'un livreur | [ ] |
 | `backoffice.alerts.kinds.missionRefusals` | رفض متكرر | Refus répétés | [ ] |
+| `backoffice.alerts.kinds.noDriverFound` | لم يتم العثور على سائق | Aucun livreur trouvé | [ ] |
 | `backoffice.alerts.kinds.proofCodeRepeated` | تكرار رمز التسليم | Code de remise répété | [ ] |
 | `backoffice.alerts.kinds.proofFar` | تسليم بعيد عن العنوان | Remise loin de l'adresse | [ ] |
 | `backoffice.alerts.kinds.proofMissing` | إثبات مفقود | Preuve manquante | [ ] |
@@ -3181,6 +3182,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.shell.alerts.kind.confirmationWaiting` | الطلب <n></n>: في انتظار التأكيد منذ وقت طويل | Commande <n></n> : en attente de confirmation depuis trop longtemps | [ ] |
 | `backoffice.shell.alerts.kind.driverAlertsRepeated` | أحد السائقين يطلق تنبيهات متكررة | Un livreur déclenche des alertes à répétition | [ ] |
 | `backoffice.shell.alerts.kind.missionRefusals` | الطلب <n></n>: تم رفضه عدة مرات، يجب إعادة تعيينه | Commande <n></n> : refusée plusieurs fois, à réaffecter | [ ] |
+| `backoffice.shell.alerts.kind.noDriverFound` | الطلب <n></n>: لم يتم العثور على سائق | Commande <n></n> : aucun livreur trouvé | [ ] |
 | `backoffice.shell.alerts.kind.proofCodeRepeated` | الطلب <n></n>: تم إدخال رمز التسليم عدة مرات | Commande <n></n> : code de remise saisi plusieurs fois | [ ] |
 | `backoffice.shell.alerts.kind.proofFar` | الطلب <n></n>: تم التسليم بعيداً عن العنوان | Commande <n></n> : remise loin de l'adresse | [ ] |
 | `backoffice.shell.alerts.kind.proofMissing` | الطلب <n></n>: وصل السائق منذ وقت طويل ولا يوجد إثبات تسليم إلى الآن | Commande <n></n> : livreur arrivé depuis longtemps, toujours sans preuve de remise | [ ] |

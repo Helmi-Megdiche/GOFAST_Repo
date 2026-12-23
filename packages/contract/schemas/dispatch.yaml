@@ -280,6 +280,19 @@ DispatchQueueItem:
       description: >-
         How many missions of this leg ended `refused` or `expired` (R303); for a delivery, since the last delivery that took place. The alert to the logistics manager after repeated refusals is
         sent by the server (G-39, see `DispatchQueue.refusals_alert_after`).
+    auto_dispatch:
+      description: >-
+        BO-15. What automatic dispatch does with this order. Null when it is off (`DispatchQueue.auto_dispatch_lead_minutes` is null).
+        Optional only until the API sends it (XA6).
+      oneOf: [{ $ref: "#/AutoDispatchState" }, { type: "null" }]
+AutoDispatchState:
+  type: string
+  enum: [later, searching, nobody, manual, slotOver]
+  description: >-
+    BO-15, R303. `later`: the window starts in more than the lead, the server waits. `searching`: the server offers it at its next pass, or an
+    offer after a refusal or a timeout follows. `nobody`: the last search found no driver it could offer to; the server keeps trying.
+    `manual`: the dispatcher handles it (staff took the mission back, an offer with no end was refused or expired, or the driver of the pickup
+    still has the parcels). `slotOver`: the window ended, the server does not start a search.
 ParcelHolder:
   type: object
   description: The driver who has the parcels of a delivery that waits.
@@ -325,6 +338,11 @@ DispatchQueue:
         R303, G-39. The number of refusals after which the logistics manager is alerted: the admin setting `mission_refusals_alert`
         (team decision, PROVISIONAL, 3). Null when the setting is empty. Sent so the screen can mark the orders at the threshold.
       oneOf: [{ type: integer, minimum: 1 }, { type: "null" }]
+    auto_dispatch_lead_minutes:
+      description: >-
+        BO-15. The admin setting of the same name: how many minutes before the start of its window an order is first offered by the server.
+        Null when automatic dispatch is off, which is the value the platform comes with. Optional only until the API sends it (XA6).
+      oneOf: [{ type: integer, minimum: 0, maximum: 1440 }, { type: "null" }]
 DispatchDriverReason:
   type: string
   description: >-
@@ -415,6 +433,16 @@ DispatchDriver:
       description: >-
         Every reason that applies, not only the first (it is an array): a stale iPhone driver carries `positionLost` alongside `notAvailable`.
       items: { $ref: "#/DispatchDriverReason" }
+    distance_m:
+      description: >-
+        Straight line from the driver to the pickup, in metres, rounded to 100 m. Pickup only. Null for a delivery (the place of the depot is
+        not in the data), and when the driver is off duty or has no position within `driver_presence_seconds`. Optional only until the API sends it (XA6).
+      oneOf: [{ type: integer, minimum: 0 }, { type: "null" }]
+    distance_precision:
+      description: >-
+        What `distance_m` is measured to: `pin`, the point of the pickup address; `zone`, a point inside the pickup délégation when there is no
+        pin, so only a rough figure. Null with `distance_m`. Optional only until the API sends it (XA6).
+      oneOf: [{ type: string, enum: [pin, zone] }, { type: "null" }]
 DispatchDriverCash:
   type: object
   description: >-
@@ -440,12 +468,77 @@ DispatchDriverCash:
 DispatchDriverList:
   type: object
   description: >-
-    All active driver accounts, ranked. Order: `eligible` first, then `free` before `busy`, then the fewest `active_missions`, then
-    `name`. No distance (positions are not used for ranking) and no new threshold. Not paged: the fleet is small and the screen ranks it
-    whole.
+    All active driver accounts, ranked. Order: `eligible` first, then `free` before `busy`, then the fewest `active_missions`, then the
+    nearest (`distance_m`, null last), then `name`. Automatic dispatch (BO-15) uses the same order. Not paged: the fleet is small and the
+    screen ranks it whole.
   required: [items]
   additionalProperties: false
   properties:
     items:
       type: array
       items: { $ref: "#/DispatchDriver" }
+AutoDispatchReason:
+  type: string
+  enum: [alreadyAsked, offerPending]
+  description: >-
+    BO-15. Why automatic dispatch passed over a driver, beside the codes of `DispatchDriverReason`. `alreadyAsked`: this driver was already
+    asked for this leg. `offerPending`: the driver has an offer with a time limit, not yet answered, on another order.
+AutoDispatchCandidate:
+  type: object
+  description: One active driver as judged at the time of the choice.
+  required: [driver_id, name, result, reasons, active_missions, distance_m, distance_precision]
+  additionalProperties: false
+  properties:
+    driver_id: { $ref: "common.yaml#/ResourceId" }
+    name:
+      description: The name of the driver today, read with the answer and not kept with the choice. Null once the identity is erased (R105).
+      type: [string, "null"]
+    result:
+      type: string
+      enum: [chosen, eligible, excluded]
+      description: "`chosen`: got the offer. `eligible`: could have, but ranked lower. `excluded`: could not, see `reasons`."
+    reasons:
+      type: array
+      items:
+        anyOf:
+          - { $ref: "#/DispatchDriverReason" }
+          - { $ref: "#/AutoDispatchReason" }
+    active_missions: { type: integer, minimum: 0 }
+    distance_m:
+      description: As `DispatchDriver.distance_m`, at the time of the choice.
+      oneOf: [{ type: integer, minimum: 0 }, { type: "null" }]
+    distance_precision:
+      oneOf: [{ type: string, enum: [pin, zone] }, { type: "null" }]
+AutoDispatchChoice:
+  type: object
+  description: >-
+    BO-15. One decision of automatic dispatch for one leg of an order. A run of searches that find nobody is one row: it changes only when the
+    drivers or their reasons change, and `decided_at` stays the time of the first.
+  required: [id, leg, outcome, decided_at, mission_id, driver_id, candidates]
+  additionalProperties: false
+  properties:
+    id: { $ref: "common.yaml#/ResourceId" }
+    leg: { $ref: "common.yaml#/MissionKind" }
+    outcome: { type: string, enum: [offered, nobody] }
+    decided_at: { $ref: "common.yaml#/UtcTimestamp" }
+    mission_id:
+      description: The mission offered. Null when `outcome` is `nobody`.
+      type: [string, "null"]
+      format: uuid
+    driver_id:
+      description: The driver offered. Null when `outcome` is `nobody`.
+      type: [string, "null"]
+      format: uuid
+    candidates:
+      description: Every driver who was active then, in rank order.
+      type: array
+      items: { $ref: "#/AutoDispatchCandidate" }
+AutoDispatchChoiceList:
+  type: object
+  required: [items]
+  additionalProperties: false
+  properties:
+    items:
+      type: array
+      maxItems: 50
+      items: { $ref: "#/AutoDispatchChoice" }

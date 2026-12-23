@@ -2214,7 +2214,8 @@
           "attemptsExhausted": "Commande <n></n> : dernier essai de livraison échoué, retour à décider",
           "agentValidationRequested": "Commande <n></n> : le livreur attend votre validation",
           "proofMissing": "Commande <n></n> : livreur arrivé depuis longtemps, toujours sans preuve de remise",
-          "weightPriceWaiting": "Commande <n></n> : le commerçant n'a pas accepté le prix après pesée, la livraison attend"
+          "weightPriceWaiting": "Commande <n></n> : le commerçant n'a pas accepté le prix après pesée, la livraison attend",
+          "noDriverFound": "Commande <n></n> : aucun livreur trouvé"
         },
         "dismissFor": "Fermer l'alerte : {text}",
         "openOrderFor": "Voir la commande : {text}",
@@ -6033,7 +6034,8 @@
         "confirmationWaiting": "Confirmation en attente",
         "attemptsExhausted": "Dernier essai échoué",
         "agentValidationRequested": "Validation demandée",
-        "weightPriceWaiting": "Prix après pesée"
+        "weightPriceWaiting": "Prix après pesée",
+        "noDriverFound": "Aucun livreur trouvé"
       }
     }
   },

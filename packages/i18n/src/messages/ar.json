@@ -2214,7 +2214,8 @@
           "attemptsExhausted": "الطلب <n></n>: فشلت آخر محاولة تسليم، يجب اتخاذ قرار الإرجاع",
           "agentValidationRequested": "الطلب <n></n>: السائق ينتظر تأكيدك",
           "proofMissing": "الطلب <n></n>: وصل السائق منذ وقت طويل ولا يوجد إثبات تسليم إلى الآن",
-          "weightPriceWaiting": "الطلب <n></n>: لم يقبل التاجر السعر بعد الوزن، والتسليم في الانتظار"
+          "weightPriceWaiting": "الطلب <n></n>: لم يقبل التاجر السعر بعد الوزن، والتسليم في الانتظار",
+          "noDriverFound": "الطلب <n></n>: لم يتم العثور على سائق"
         },
         "dismissFor": "إغلاق التنبيه: {text}",
         "openOrderFor": "عرض الطلب: {text}",
@@ -6033,7 +6034,8 @@
         "confirmationWaiting": "في انتظار التأكيد",
         "attemptsExhausted": "فشل آخر محاولة",
         "agentValidationRequested": "طلب تأكيد",
-        "weightPriceWaiting": "السعر بعد الوزن"
+        "weightPriceWaiting": "السعر بعد الوزن",
+        "noDriverFound": "لم يتم العثور على سائق"
       }
     }
   },

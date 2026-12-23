@@ -217,6 +217,10 @@ DispatchOffer:
     expires_at:
       description: Null when the offer has no end.
       oneOf: [{ $ref: "common.yaml#/UtcTimestamp" }, { type: "null" }]
+    automatic:
+      type: boolean
+      description: >-
+        BO-15. True when the server made this offer as an automatic choice (`GET /v1/dispatch/choices` shows why). Optional only until the API sends it (XA6).
 DispatchOfferList:
   type: object
   required: [items, next_cursor]
