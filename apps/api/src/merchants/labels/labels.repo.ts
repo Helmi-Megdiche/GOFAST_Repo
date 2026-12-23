@@ -6,15 +6,20 @@ import type { LabelOrder } from "./model.ts";
 
 type Raw = Record<string, unknown>;
 
-/** PRO-06: one read under the actor, so RLS keeps it to their company; the company is in the where clause too. */
+/** PRO-06: one read under the actor (RLS). A merchant's company is in the where clause too; staff have none (`companyId` null). */
 export class LabelsRepo implements LabelsPort {
   constructor(private readonly db: Db) {}
 
-  async orders(actor: Actor, companyId: string, ids: readonly string[]): Promise<LabelOrder[]> {
+  async orders(
+    actor: Actor,
+    companyId: string | null,
+    ids: readonly string[],
+  ): Promise<LabelOrder[]> {
     const list = sql.join(
       ids.map((id) => sql`${id}::uuid`),
       sql`, `,
     );
+    const own = companyId === null ? sql`` : sql` and o.owner_company_id = ${companyId}::uuid`;
     const rows = await this.db.withActor(actor, async (tx) => {
       const found = await tx.execute(sql`
         select o.id, o.created_at, r.name, r.phone_e164, ra.line, ra.landmark,
@@ -24,7 +29,7 @@ export class LabelsRepo implements LabelsPort {
           left join core.addresses ra on ra.id = r.address_id
           left join core.zones z on z.id = coalesce(o.arrival_zone_id, ra.zone_id)
           left join core.parcels p on p.order_id = o.id
-         where o.id in (${list}) and o.owner_company_id = ${companyId}::uuid
+         where o.id in (${list})${own}
          order by o.id, p.position nulls last, p.created_at, p.id`);
       return found.rows as Raw[];
     });
@@ -49,7 +54,11 @@ export class LabelsRepo implements LabelsPort {
         orders.set(id, order);
       }
       if (row.parcel_id !== null)
-        order.parcels.push({ barcode: text("barcode"), status: row.status as string });
+        order.parcels.push({
+          id: row.parcel_id as string,
+          barcode: text("barcode"),
+          status: row.status as string,
+        });
     }
     return [...orders.values()];
   }

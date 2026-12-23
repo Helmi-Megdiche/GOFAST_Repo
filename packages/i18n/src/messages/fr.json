@@ -2236,6 +2236,8 @@
         "delivery": "Livraison",
         "slot": "Créneau : <start></start> à <end></end>",
         "phone": "Téléphone",
+        "printLabels": "Imprimer les étiquettes",
+        "printLabelsOf": "Imprimer les étiquettes de la commande {number}",
         "parcels": "Colis ({count})",
         "parcelsCaption": "Colis de la commande et état de chacun",
         "parcelColumns": {
@@ -5264,6 +5266,8 @@
         "deadline": "Date limite",
         "note": "Note : {note}",
         "noteRecipientNoAnswer": "Le destinataire n'a pas répondu à temps",
+        "printLabel": "Imprimer l'étiquette",
+        "printLabelOf": "Imprimer l'étiquette du colis {code}",
         "photo": "Voir la photo",
         "photoTitle": "Photo de la remise ratée du colis <code></code>",
         "photoAlt": "Photo de la remise ratée du colis {code}"
@@ -6286,6 +6290,7 @@
       "yes": "Oui",
       "no": "Non",
       "cod": "Montant à collecter à la livraison",
+      "barcodes": "Codes-barres des colis",
       "notInvoice": "Ce document n'est pas une facture."
     }
   },

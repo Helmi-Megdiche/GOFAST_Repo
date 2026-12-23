@@ -84,6 +84,23 @@ export const PARCEL_NEXT: Readonly<Record<ParcelStatus, readonly ParcelStatus[]>
   canceled: [],
 });
 
+/**
+ * PRO-06 BO-08: the states in which staff can still print a parcel's label: every parcel not over. A merchant prints `to_collect` only (the
+ * API). PROVISIONAL: the cahier says nothing. A new state must be decided here.
+ */
+export const LABEL_PRINTABLE: Readonly<Record<ParcelStatus, boolean>> = Object.freeze({
+  to_collect: true,
+  taken: true,
+  at_depot: true,
+  in_transit: true,
+  delivery_failed: true,
+  returning: true,
+  handed_over: false,
+  returned: false,
+  lost: false,
+  canceled: false,
+});
+
 /** `finished` from `proposed` or `accepted` is an early end: reachable only through the order cascades (H1). */
 export const MISSION_NEXT: Readonly<Record<MissionStatus, readonly MissionStatus[]>> = freezeTable({
   proposed: ["accepted", "refused", "expired", "finished"],

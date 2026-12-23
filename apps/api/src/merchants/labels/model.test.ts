@@ -8,6 +8,7 @@ const parcel = (
   status = "to_collect",
   barcode: string | null = `FG-TEST-0001-${n}`,
 ) => ({
+  id: `00000000-0000-4000-8000-0000000001${String(n).padStart(2, "0")}`,
   barcode,
   status,
 });
@@ -80,5 +81,20 @@ describe("PRO-06: the label model", () => {
       ["FG-TEST-0001-1", "تونس"],
     ]);
     expect(m.documentDate).toEqual(newer.createdAt);
+  });
+
+  it("PRO-06 BO-08: the states asked for are printed, one parcel alone keeps its place in the order", () => {
+    const parcels = [parcel(1, "canceled"), parcel(2, "at_depot"), parcel(3), parcel(4, "lost")];
+    const staff = labelsModel([order({ parcels })], "fr", {
+      printable: (s) => s !== "lost" && s !== "canceled",
+    });
+    expect(staff.labels.map((l) => [l.barcode, l.count])).toEqual([
+      ["FG-TEST-0001-2", "Colis 1 / 3"],
+      ["FG-TEST-0001-3", "Colis 2 / 3"],
+    ]);
+    const one = labelsModel([order({ parcels })], "fr", { parcelId: parcels[2]!.id });
+    expect(one.labels.map((l) => [l.barcode, l.count])).toEqual([
+      ["FG-TEST-0001-3", "Colis 2 / 3"],
+    ]);
   });
 });

@@ -19,6 +19,7 @@ import {
   MISSION_NEXT,
   nextOrderOutcome,
   ORDER_NEXT,
+  LABEL_PRINTABLE,
   PARCEL_NEXT,
   SCAN_ALLOWED,
   type EndReason,
@@ -881,5 +882,17 @@ describe("checkUnassign of a delivery offer (#443)", () => {
       expect(checkUnassign(delivery("proposed"), s)).toMatchObject({
         refused: "illegalTransition",
       });
+  });
+});
+
+describe("PRO-06 BO-08: which parcel states may still get a label", () => {
+  it("PRO-06: every parcel state is decided on purpose: not over means printable", () => {
+    expect(Object.keys(LABEL_PRINTABLE).sort()).toEqual(Object.keys(PARCEL_NEXT).sort());
+    expect(
+      Object.entries(LABEL_PRINTABLE)
+        .filter(([, printable]) => printable)
+        .map(([status]) => status)
+        .sort(),
+    ).toEqual(["at_depot", "delivery_failed", "in_transit", "returning", "taken", "to_collect"]);
   });
 });

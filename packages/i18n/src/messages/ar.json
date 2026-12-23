@@ -2236,6 +2236,8 @@
         "delivery": "التسليم",
         "slot": "الفترة: من <start></start> إلى <end></end>",
         "phone": "الهاتف",
+        "printLabels": "طباعة الملصقات",
+        "printLabelsOf": "طباعة ملصقات الطلب {number}",
         "parcels": "الطرود ({count})",
         "parcelsCaption": "طرود الطلب وحالة كل طرد",
         "parcelColumns": {
@@ -5264,6 +5266,8 @@
         "deadline": "الأجل",
         "note": "ملاحظة: {note}",
         "noteRecipientNoAnswer": "لم يجب المرسل إليه في الوقت المحدد",
+        "printLabel": "طباعة الملصق",
+        "printLabelOf": "طباعة ملصق الطرد {code}",
         "photo": "عرض الصورة",
         "photoTitle": "صورة التسليم المتعذر للطرد <code></code>",
         "photoAlt": "صورة التسليم المتعذر للطرد {code}"
@@ -6286,6 +6290,7 @@
       "yes": "نعم",
       "no": "لا",
       "cod": "المبلغ المطلوب تحصيله عند التسليم",
+      "barcodes": "الرموز الشريطية للطرود",
       "notInvoice": "هذه الوثيقة ليست فاتورة."
     }
   },

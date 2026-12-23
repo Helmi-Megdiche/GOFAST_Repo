@@ -1,12 +1,21 @@
 "use client";
 
 import { useState } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
+import type { Locale } from "@fastgo/i18n";
 import { Badge, Button, Card, KeyValue, Ltr } from "@fastgo/ui";
 import { DELIVERY_ATTEMPTS_MAX } from "@fastgo/domain";
 import { Link } from "@/i18n/navigation";
 import { canReadClaims } from "@/lib/claims";
-import { canValidateDelivery, fetchParcel, parcelActions, type ParcelDetail } from "@/lib/parcels";
+import {
+  canPrintLabels,
+  canValidateDelivery,
+  fetchParcel,
+  isLabelPrintable,
+  labelsHref,
+  parcelActions,
+  type ParcelDetail,
+} from "@/lib/parcels";
 import { DateTime, ltrNumber } from "../format";
 import { PhotoDialog } from "../incidents/deliveries-tab";
 import { useRole } from "../orders/order-actions";
@@ -71,7 +80,11 @@ export function ParcelScreen({ id }: { id: string }) {
               keys={keys}
               onDone={done}
             />
-            <InfoCard parcel={answer.parcel} now={answer.at} />
+            <InfoCard
+              parcel={answer.parcel}
+              now={answer.at}
+              mayPrint={canPrintLabels(role) && isLabelPrintable(answer.parcel.status)}
+            />
           </div>
           <div className="flex min-w-0 flex-col gap-4">
             <WeightCard
@@ -104,7 +117,16 @@ function Header({ parcel }: { parcel: ParcelDetail }) {
   );
 }
 
-function InfoCard({ parcel, now }: { parcel: ParcelDetail; now: number }) {
+function InfoCard({
+  parcel,
+  now,
+  mayPrint,
+}: {
+  parcel: ParcelDetail;
+  now: number;
+  mayPrint: boolean;
+}) {
+  const locale = useLocale() as Locale;
   const t = useTranslations("backoffice.parcels.detail");
   const reasons = useTranslations("parcels.failure");
   const [photo, setPhoto] = useState(false);
@@ -173,10 +195,26 @@ function InfoCard({ parcel, now }: { parcel: ParcelDetail; now: number }) {
         {t("info")}
       </h2>
       <KeyValue items={items} />
-      {failure?.photo_id ? (
-        <Button size="sm" variant="secondary" className="self-start" onClick={() => setPhoto(true)}>
-          {t("photo")}
-        </Button>
+      {mayPrint || failure?.photo_id ? (
+        <div className="flex flex-wrap gap-2">
+          {failure?.photo_id ? (
+            <Button size="sm" variant="secondary" onClick={() => setPhoto(true)}>
+              {t("photo")}
+            </Button>
+          ) : null}
+          {mayPrint ? (
+            <Button
+              as="a"
+              size="sm"
+              variant="secondary"
+              href={labelsHref(parcel.order_id, locale, parcel.parcel_id)}
+              download
+              aria-label={t("printLabelOf", { code: parcel.barcode })}
+            >
+              {t("printLabel")}
+            </Button>
+          ) : null}
+        </div>
       ) : null}
       {photo && failure?.photo_id ? (
         <PhotoDialog

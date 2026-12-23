@@ -33,6 +33,8 @@ export type DocumentModel = {
   /** Tighter table rows, for a document whose table is long (the nine price lines of an order slip). */
   compact?: boolean;
   ttn: { text: string; reference: Field | null; qr: string | null; qrLabel?: string } | null;
+  /** The Code 128 of each parcel, on the order slip only. */
+  barcodes?: { title: string; items: { caption: string | null; code: string }[] };
   footer: string;
 };
 

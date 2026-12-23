@@ -9,6 +9,7 @@ import { Db } from "../db/index.ts";
 import { DbIdempotencyStore } from "../http/idempotency-db.ts";
 import { merchantsOptions } from "../merchants/wiring.ts";
 import { mergeOptions } from "../pricing/wiring.ts";
+import { scanPdf } from "../pdf/scan.test-util.ts";
 import { account } from "./cash-seed.ts";
 import { startRedis, startTestDb, type TestDb } from "./harness.ts";
 
@@ -233,12 +234,87 @@ describe("PRO-06: GET /v1/parcel-labels", () => {
     }
   });
 
-  it("PRO-06: no session is 401; an individual and the staff roles get 403", async () => {
+  it("PRO-06 DR10: no session is 401; only the merchant and the DR10 roles get through", async () => {
     const own = await order(mine);
     expect((await labels([own])).statusCode).toBe(401);
-    for (const role of ["individual", "customer_service", "operations", "admin", "driver"]) {
+    for (const role of [
+      "individual",
+      "customer_service",
+      "management",
+      "accountant",
+      "cashier",
+      "driver",
+    ]) {
       const w = await person(role);
       expect((await labels([own], w.cookie)).statusCode, role).toBe(403);
     }
+  });
+
+  const STATES = {
+    to_collect: true,
+    taken: true,
+    at_depot: true,
+    in_transit: true,
+    delivery_failed: true,
+    returning: true,
+    handed_over: false,
+    returned: false,
+    lost: false,
+    canceled: false,
+  };
+  const parcelsOf = async (orderId: string) =>
+    (
+      await q(
+        "select id, barcode, status from core.parcels where order_id = $1 order by position",
+        [orderId],
+      )
+    ).rows as { id: string; barcode: string; status: string }[];
+  const nothing = (r: Awaited<ReturnType<typeof get>>) => [r.statusCode, r.json().error.fields];
+  const NOTHING = [409, [{ name: "order_id", reason: "noParcelToLabel" }]];
+
+  it.each(["operations", "agent", "logistics", "admin"])(
+    "BO-08 DR10: the %s prints the labels of any order, and they scan",
+    async (role) => {
+      const staff = await person(role);
+      const id = await order(mine, ["at_depot", "lost", "to_collect"]);
+      const r = await labels([id], staff.cookie);
+      expectPdf(r, 2);
+      const [first, , third] = await parcelsOf(id);
+      expect(await scanPdf(r.rawPayload)).toEqual([[first!.barcode], [third!.barcode]]);
+    },
+  );
+
+  it("BO-08: every parcel state, for staff and for the merchant", async () => {
+    const staff = await person("operations");
+    const id = await order(mine, Object.keys(STATES));
+    const rows = await parcelsOf(id);
+    for (const [i, [status, printable]] of Object.entries(STATES).entries()) {
+      const one = `&parcel_id=${rows[i]!.id}`;
+      const asStaff = await labels([id], staff.cookie, one);
+      if (printable)
+        expect(await scanPdf(asStaff.rawPayload), status).toEqual([[rows[i]!.barcode]]);
+      else expect(nothing(asStaff), status).toEqual(NOTHING);
+      const asOwner = await labels([id], mine.cookie, one);
+      if (status === "to_collect") expectPdf(asOwner, 1);
+      else expect(nothing(asOwner), status).toEqual(NOTHING);
+    }
+    expectPdf(await labels([id], staff.cookie), 6);
+  });
+
+  it("PRO-06: parcel_id must be of an order sent (404), in any case, and only one of it", async () => {
+    const staff = await person("agent");
+    const one = await order(mine, ["to_collect", "to_collect"]);
+    const two = await order(other);
+    const [first] = await parcelsOf(one);
+    const [foreign] = await parcelsOf(two);
+    for (const cookie of [staff.cookie, mine.cookie]) {
+      expectPdf(await labels([one], cookie, `&parcel_id=${first!.id.toUpperCase()}`), 1);
+      expect((await labels([one], cookie, `&parcel_id=${foreign!.id}`)).statusCode).toBe(404);
+      expect((await labels([one], cookie, `&parcel_id=${randomUUID()}`)).statusCode).toBe(404);
+    }
+    expect((await labels([two], mine.cookie, `&parcel_id=${foreign!.id}`)).statusCode).toBe(404);
+    expect((await labels([randomUUID()], staff.cookie)).statusCode).toBe(404);
+    for (const bad of ["&parcel_id=x", `&parcel_id=${first!.id}&parcel_id=${first!.id}`])
+      expect((await labels([one], staff.cookie, bad)).statusCode, bad).toBe(400);
   });
 });

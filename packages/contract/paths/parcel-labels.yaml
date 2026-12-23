@@ -2,17 +2,23 @@ get:
   operationId: getParcelLabels
   summary: Print the parcel labels of one or more orders as a PDF
   description: >-
-    MER8 (PRO-06 "Étiquettes A6 ou thermiques avec code-barres", screen P09). Addition to the cahier (its route table names no label
-    route). One A6 page per parcel, for the merchant's own company: the recipient's name, the phone with its middle digits hidden as on P09, the
-    address line, the landmark when there is one, the city, and the parcel's own barcode (BO-08, one per parcel) with its text under it. No amount is printed. The orders come in the
-    order sent, their parcels by number. The file is made on each call and never stored.
-    Only parcels still to be picked up (`to_collect`) are printed; the others, and a parcel stored without a barcode, are left out, so a screen offers
-    only orders not picked up yet. Refusals: 400 when `order_id` is missing, repeated with the same id or sent more than 50 times; an order that is unknown or of another
-    account answers 404 for the whole request; 409 STATE_CONFLICT (field `order_id`, reason `noParcelToLabel`) when no parcel is left to print.
+    MER8 (PRO-06 "Étiquettes A6 ou thermiques avec code-barres", screen P09) and BO-08 ("un code-barres par colis"). Addition to the cahier
+    (its route table names no label route). One A6 page per parcel: the recipient's name, the phone with its middle digits hidden as on P09,
+    the address line, the landmark when there is one, the city, and the parcel's own barcode (one per parcel) with its text under it. No
+    amount is printed. The orders come in the order sent, their parcels by number; "n / total" counts the parcels of the order that are not
+    canceled. The file is made on each call and never stored.
+    A merchant prints the orders of their own company, and only the parcels still to be picked up (`to_collect`). PROVISIONAL (the cahier is
+    silent): the staff roles of DR10 (operations, agent, logistics, admin) print any order, and every parcel that is not over (`to_collect`,
+    `taken`, `at_depot`, `in_transit`, `delivery_failed`, `returning`; never `canceled`, `handed_over`, `returned` or `lost`); one A6 page
+    per parcel. The other parcels, and a parcel stored without a barcode, are left out. `parcel_id` prints that parcel alone, with the same
+    "n / total"; it must belong to one of the orders sent.
+    Refusals: 400 when `order_id` is missing, repeated with the same id or sent more than 50 times; an order that is unknown or (for a
+    merchant) of another account, or a `parcel_id` of none of the orders sent, answers 404 for the whole request; 409 STATE_CONFLICT (field
+    `order_id`, reason `noParcelToLabel`) when no parcel is left to print.
     Thermal labels are L2 (decision of 4 Nov 2026), so there is no format to choose. `lang` picks the language of the labels (R901).
     PROVISIONAL (MER8, the cahier gives no symbology or limit): Code 128, which the driver app already scans; 50 orders per call.
   tags: [merchants]
-  x-roles: [merchant]
+  x-roles: [merchant, operations, agent, logistics, admin]
   x-replay: none
   x-cahier: addition
   parameters:
@@ -28,6 +34,11 @@ get:
         maxItems: 50
         uniqueItems: true
         items: { $ref: "../schemas/common.yaml#/ResourceId" }
+    - name: parcel_id
+      in: query
+      required: false
+      description: Print only this parcel. It must belong to one of the orders sent.
+      schema: { $ref: "../schemas/common.yaml#/ResourceId" }
     - $ref: "../parameters.yaml#/DocumentLang"
   responses:
     "200":
