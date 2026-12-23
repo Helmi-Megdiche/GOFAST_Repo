@@ -153,11 +153,12 @@ describe("T14 R304 D8 (#493): an offer whose cash grows past the ceiling is with
     expect((await queued(o.order))?.leg).toBe("delivery");
     const count = () =>
       env.one("select count(*)::int as n from core.missions where order_id = $1", [o.order]);
+    // on duty before the pass: the worker has a driver it could offer the order to
+    const other = await ready();
     const before = await count();
     await runOfferTimeouts(worker, () => new Date(env.clock.now));
     expect(await count()).toEqual(before);
     expect(answer(await assign(o.order, o.d))).toEqual(refused(422, "driver_id", "cashCeiling"));
-    const other = await ready();
     ok(await env.accept(other, await offer(o.order, other)));
     expect(await statuses(o.order)).toEqual(["in_transit", "in_transit"]);
   });
