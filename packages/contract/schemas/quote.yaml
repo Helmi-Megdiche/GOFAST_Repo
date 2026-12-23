@@ -328,22 +328,23 @@ Quote:
               enum: [rain]
             ceiling_millimes:
               oneOf: [{ $ref: "common.yaml#/Money" }, { type: "null" }]
-    announced_fees:
-      type: object
-      description: >-
-        RA3 (R504, R505). The fees that may be added later, as they are when the quote is made. The order made from this quote keeps these
-        amounts, whatever the settings become. Shown before the customer validates; never part of `total_millimes`. 0 is free.
-      required: [retry_fee_millimes, return_fee_millimes, travel_fee_millimes]
-      additionalProperties: false
-      properties:
-        retry_fee_millimes:
-          description: R504. A new delivery attempt.
-          $ref: "common.yaml#/Money"
-        return_fee_millimes:
-          description: R504. The return of one parcel to the sender.
-          $ref: "common.yaml#/Money"
-        travel_fee_millimes:
-          description: R505. A pickup made impossible by the customer.
-          $ref: "common.yaml#/Money"
+    announced_fees: { $ref: "#/AnnouncedFees" }
     quoted_at: { $ref: "common.yaml#/UtcTimestamp" }
     expires_at: { $ref: "common.yaml#/UtcTimestamp" }
+AnnouncedFees:
+  type: object
+  description: >-
+    RA3 (R504, R505). The fees that may be added later, as they are when the quote is made. The order made from this quote keeps these
+    amounts, whatever the settings become. Shown before the customer validates; never part of `total_millimes`. 0 is free.
+  required: [retry_fee_millimes, return_fee_millimes, travel_fee_millimes]
+  additionalProperties: false
+  properties:
+    retry_fee_millimes:
+      description: R504. A new delivery attempt.
+      $ref: "common.yaml#/Money"
+    return_fee_millimes:
+      description: R504. The return of one parcel to the sender.
+      $ref: "common.yaml#/Money"
+    travel_fee_millimes:
+      description: R505. A pickup made impossible by the customer.
+      $ref: "common.yaml#/Money"

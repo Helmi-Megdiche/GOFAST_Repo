@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, expect, it } from "vitest";
 import { ApiError } from "../../http/errors.ts";
 import type { Actor } from "../../http/session.ts";
@@ -65,6 +66,7 @@ describe("T38 ADM4: a retry after a crash keeps the surcharges its first orders 
         credit: async () => null,
         surchargesOfOrders: async (_a: unknown, ids: string[], at: string) =>
           ids.join() === "o1" && at === start ? [NIGHT] : null,
+        feesOfOrders: async () => null,
         record: async (_a: unknown, report: { surcharges: unknown }) => {
           recorded = report.surcharges;
         },
@@ -79,6 +81,11 @@ describe("T38 ADM4: a retry after a crash keeps the surcharges its first orders 
           zones: [{ id: "z", name: "Autre", name_ar: "Autre", name_en: "Autre" }],
         }),
         surchargesFor: async (at: string) => (at === start ? [RAIN] : []),
+        announcedFees: async () => ({
+          retry_fee_millimes: 0,
+          return_fee_millimes: 0,
+          travel_fee_millimes: 0,
+        }),
       } as never,
     });
     await service.create(
@@ -140,4 +147,104 @@ describe("R805 BOR8: the import of a suspended company", () => {
       expect((error as ApiError).fields).toEqual([{ name: "account", reason: "accountSuspended" }]);
     },
   );
+});
+
+describe("RA13 R504 R505: the fees a file announces and keeps", () => {
+  const OLD = { retry_fee_millimes: 100, return_fee_millimes: 200, travel_fee_millimes: 300 };
+  const NEW = { retry_fee_millimes: 111, return_fee_millimes: 222, travel_fee_millimes: 300 };
+  const file = Buffer.from(
+    "Nom;Téléphone;Adresse;Ville;Contenu;Poids_kg;Cod_tnd;Repère;Instructions\r\nSami Test;20999101;1 Rue Test;Autre;Livres;1;;;\r\nNour Test;20999102;2 Rue Test;Autre;Livres;1;;;",
+    "utf8",
+  );
+  const upload = { name: "c.csv", size: file.length, bytes: file, sha256: "a".repeat(64) };
+
+  /** Line 2 has an order already when `made`; every quote made now carries NEW. */
+  const run = (made: boolean, over: Record<string, unknown> = {}) => {
+    const start = new Date(Date.now() + 86_400_000).toISOString();
+    const seen: { report?: any; creates: number } = { creates: 0 };
+    let asked = 0;
+    const service = new OrderImportsService({
+      port: {
+        sender: async () => ({
+          active: true,
+          suspended: false,
+          phone: "+21620999000",
+          companyName: "Test",
+        }),
+        surchargesOfOrders: async () => [],
+        feesOfOrders: async (_a: unknown, ids: string[]) => (ids.join() === "o1" ? OLD : null),
+        record: async (_a: unknown, report: unknown) => {
+          seen.report = report;
+        },
+        read: async () => ({}),
+      } as never,
+      orders: {
+        findCreated: async () =>
+          made && asked++ === 0 ? { id: "o1", tracking_number: "T", total_millimes: 10 } : null,
+        check: async () => {},
+        create: async () => {
+          seen.creates += 1;
+          return { id: "o2", tracking_number: "U", total_millimes: 10 };
+        },
+      } as never,
+      pricing: {
+        listServices: async () => ({
+          zones: [{ id: "z", name: "Autre", name_ar: "Autre", name_en: "Autre" }],
+        }),
+        surchargesFor: async () => [],
+        announcedFees: async () => OLD,
+        quote: async () => ({ id: "q", total_millimes: 10, announced_fees: NEW }),
+      } as never,
+    });
+    const done = service.create(
+      actor,
+      {
+        service: "standard",
+        parcel_type: "small",
+        payment_mode: "cashPickup",
+        pickup_address: "12 Rue Test",
+        pickup_zone_id: "z",
+        pickup_start_at: start,
+        pickup_end_at: new Date(Date.parse(start) + 3_600_000).toISOString(),
+        ...over,
+      } as never,
+      [upload as never],
+      "scope",
+    );
+    return { done, seen };
+  };
+
+  it("RA13 R504 R505: a retry after a crash keeps the first orders' fees and refuses the rest once", async () => {
+    const { done, seen } = run(true, {
+      accepted_total_millimes: 999,
+      accepted_retry_fee_millimes: 100,
+      accepted_return_fee_millimes: 200,
+      accepted_travel_fee_millimes: 300,
+    });
+    await done;
+    expect(seen.report.fees).toEqual(OLD);
+    expect(seen.creates).toBe(0);
+    expect(seen.report.lines.map((l: any) => [l.status, l.errors])).toEqual([
+      ["created", []],
+      ["refused", [{ name: "order", reason: "quoteChanged" }]],
+    ]);
+  });
+
+  it("RA13 R504 R505: a fee approved while the file is priced refuses it, with no accepted field sent", async () => {
+    const { done, seen } = run(false);
+    const error = (await done.catch((e: unknown) => e)) as ApiError;
+    expect(error.fields).toEqual([
+      { name: "accepted_retry_fee_millimes", reason: "quoteChanged" },
+      { name: "accepted_return_fee_millimes", reason: "quoteChanged" },
+    ]);
+    expect(seen.creates).toBe(0);
+    expect(seen.report).toBeUndefined();
+  });
+
+  it("RA13 R504 R505: the dry run ignores the accepted fields and never refuses for fees", async () => {
+    const { done, seen } = run(false, { dry_run: "true", accepted_retry_fee_millimes: 5 });
+    await done;
+    expect(seen.report.fees).toEqual(OLD);
+    expect(seen.report.lines.map((l: any) => l.status)).toEqual(["valid", "valid"]);
+  });
 });

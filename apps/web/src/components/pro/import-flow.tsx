@@ -188,6 +188,7 @@ function Flow({
           ...checked.request,
           dryRun: false,
           acceptedTotalMillimes: checked.report.total_millimes,
+          acceptedFees: checked.report.announced_fees ?? undefined,
         },
       };
       keep(pending);
@@ -220,8 +221,8 @@ function Flow({
         if (result.status === "keyReused") setPhase("form");
         return;
       }
-      // The price changed: a fresh check of the same file, and the merchant clicks again.
-      if (result.problems.some((problem) => problem.code === "quoteChanged")) {
+      // The price or a fee changed: a fresh check of the same file, and the merchant clicks again.
+      if (result.problems.some(({ code }) => code === "quoteChanged" || code === "feesChanged")) {
         await dryRun(checked.request, result.problems);
         return;
       }

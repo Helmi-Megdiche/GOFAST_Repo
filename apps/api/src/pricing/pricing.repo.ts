@@ -196,7 +196,7 @@ export class PricingRepo implements PricingStore<Tx> {
   }
 }
 
-const announcedFeesOf = (q: Raw): AnnouncedFees => ({
+export const announcedFeesOf = (q: Raw): AnnouncedFees => ({
   retry_fee_millimes: int(q.retry_fee_millimes),
   return_fee_millimes: int(q.return_fee_millimes),
   travel_fee_millimes: int(q.travel_fee_millimes),

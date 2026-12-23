@@ -581,10 +581,148 @@ describe("EX08: only the merchant's own company", () => {
     await expect(
       appDb.withActor(as(b), (tx) =>
         tx.execute(
-          sql`select core.record_order_import(${randomUUID()}::uuid, 'x', false, now(), ${JSON.stringify(line)}::jsonb, '[]'::jsonb)`,
+          sql`select core.record_order_import(${randomUUID()}::uuid, 'x', false, now(), ${JSON.stringify(line)}::jsonb, '[]'::jsonb, null::jsonb)`,
         ),
       ),
     ).rejects.toThrow();
     expect(await count(b)).toEqual({ i: 0, l: 0 });
+  });
+});
+
+describe("RA13 R504 R505: a file announces the later fees of its orders", () => {
+  const NAMES = ["retry_fee_millimes", "return_fee_millimes", "travel_fee_millimes"] as const;
+  type Fees = Record<(typeof NAMES)[number], number>;
+  const inForce = async (): Promise<Fees> => {
+    const row = (await q(`select ${NAMES.join(", ")} from core.pricing_settings`)).rows[0] as any;
+    return Object.fromEntries(NAMES.map((n) => [n, Number(row[n])])) as Fees;
+  };
+  const set = (fees: Fees) =>
+    q(
+      `update core.pricing_settings set retry_fee_millimes = $1, return_fee_millimes = $2, travel_fee_millimes = $3`,
+      NAMES.map((n) => fees[n]),
+    );
+  /** The settings as they were, whatever the test did. */
+  const restoring = async (work: (before: Fees) => Promise<void>) => {
+    const before = await inForce();
+    try {
+      await work(before);
+    } finally {
+      await set(before);
+    }
+  };
+  const moved = (f: Fees): Fees => ({
+    retry_fee_millimes: f.retry_fee_millimes + 700,
+    return_fee_millimes: f.return_fee_millimes + 800,
+    travel_fee_millimes: f.travel_fee_millimes + 900,
+  });
+  const accepted = (report: any): Record<string, string> => ({
+    accepted_total_millimes: String(report.total_millimes),
+    ...Object.fromEntries(NAMES.map((n) => [`accepted_${n}`, String(report.announced_fees[n])])),
+  });
+  const kept = (order: any) => Object.fromEntries(NAMES.map((n) => [n, Number(order[n])]));
+  const file = csvOf(GOOD, GOOD_COD);
+
+  it("RA13 R504 R505: the dry run shows the fees of the settings and the stored report names them", () =>
+    restoring(async (before) => {
+      await set(moved(before));
+      const m = await merchant();
+      const report = (await send(m, file, { dry_run: "true" })).json();
+      expect(report.announced_fees).toEqual(moved(before));
+      expect((await read(m, report.id)).json()).toEqual(report);
+    }));
+
+  it.each(NAMES)(
+    "RA13 R504 R505: %s changed between the check and the import is 422, nothing created",
+    (name) =>
+      restoring(async (before) => {
+        const m = await merchant();
+        const dry = (await send(m, file, { dry_run: "true" })).json();
+        await set({ ...before, [name]: before[name] + 250 });
+        const refused = await send(m, file, accepted(dry));
+        expect(problem(refused)).toEqual([422, [`accepted_${name}:quoteChanged`]]);
+        expect(await ordersOf(m)).toHaveLength(0);
+        const again = (await send(m, file, { dry_run: "true" })).json();
+        expect(again.announced_fees[name]).toBe(before[name] + 250);
+        const real = await send(m, file, accepted(again));
+        expect(real.statusCode, JSON.stringify(real.json())).toBe(201);
+        expect(await ordersOf(m)).toHaveLength(2);
+      }),
+  );
+
+  it("RA13 R504 R505: an imported order keeps the fees shown when the settings change afterwards", () =>
+    restoring(async (before) => {
+      const m = await merchant();
+      const dry = (await send(m, file, { dry_run: "true" })).json();
+      const report = (await send(m, file, accepted(dry))).json();
+      await set(moved(before));
+      const orders = await ordersOf(m);
+      expect(orders).toHaveLength(2);
+      for (const order of orders) expect(kept(order)).toEqual(before);
+      expect((await read(m, report.id)).json().announced_fees).toEqual(before);
+    }));
+
+  it("RA13 R504 R505 R202: after a lost answer and new fees, the retry keeps the old ones and refuses the rest once", () =>
+    restoring(async (before) => {
+      const m = await merchant();
+      const key = randomUUID();
+      const dry = (await send(m, file, { dry_run: "true" })).json();
+      await q(
+        `create function public.boom() returns trigger language plpgsql as $$ begin
+           if exists (select 1 from core.orders where owner_company_id = new.owner_company_id) then raise exception 'boom'; end if;
+           return new; end $$`,
+      );
+      await q(
+        "create trigger boom before insert on core.orders for each row execute function public.boom()",
+      );
+      const failed = await send(m, file, accepted(dry), { key });
+      await q("drop trigger boom on core.orders");
+      await q("drop function public.boom()");
+      expect(failed.statusCode).toBe(500);
+      await set(moved(before));
+      const retried = await send(m, file, accepted(dry), { key });
+      expect(retried.statusCode, JSON.stringify(retried.json())).toBe(201);
+      expect(retried.json().announced_fees).toEqual(before);
+      expect(retried.json().lines.map((l: any) => [l.status, l.errors])).toEqual([
+        ["created", []],
+        ["refused", [{ name: "order", reason: "quoteChanged" }]],
+      ]);
+      expect(await ordersOf(m)).toHaveLength(1);
+    }));
+
+  it("RA13 R504 R505: with no accepted fields the import takes the fees in force, which the report names", () =>
+    restoring(async (before) => {
+      await set(moved(before));
+      const m = await merchant();
+      const res = await send(m, file);
+      expect(res.statusCode, JSON.stringify(res.json())).toBe(201);
+      expect(res.json().announced_fees).toEqual(moved(before));
+      for (const order of await ordersOf(m)) expect(kept(order)).toEqual(moved(before));
+    }));
+
+  it.each(NAMES)("RA13 R504 R505: accepted_%s as 12.5 is 400 `type`", async (name) => {
+    const m = await merchant();
+    const res = await send(m, file, { [`accepted_${name}`]: "12.5" });
+    expect(problem(res)).toEqual([400, [`accepted_${name}:type`]]);
+  });
+
+  it("RA13 R504 R505: a report from before reads null fees; a partial set cannot be stored", async () => {
+    const m = await merchant();
+    const report = (await send(m, file, { dry_run: "true" })).json();
+    await expect(
+      q("update core.order_imports set retry_fee_millimes = null where id = $1", [report.id]),
+    ).rejects.toThrow(/order_imports_fees/);
+    await q(
+      `update core.order_imports set retry_fee_millimes = null, return_fee_millimes = null, travel_fee_millimes = null
+         where id = $1`,
+      [report.id],
+    );
+    expect((await read(m, report.id)).json().announced_fees).toBeNull();
+  });
+
+  it("RA13 R504 R505: a dry run with every line refused still names the fees", async () => {
+    const m = await merchant();
+    const res = await send(m, csvOf(";123;;Nulle Part;Livres;abc;;;"), { dry_run: "true" });
+    expect(res.json()).toMatchObject({ valid_count: 0, refused_count: 1 });
+    expect(res.json().announced_fees).toEqual(await inForce());
   });
 });

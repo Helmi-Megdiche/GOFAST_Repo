@@ -4449,6 +4449,7 @@ native-speaker review before release (CLAUDE.md).
 | `merchantImport.errors.checkFailed` | لم يكتمل التحقق. لم يتم إنشاء أي شيء: أعد المحاولة. | La vérification n'a pas abouti. Rien n'a été créé : réessayez. | [ ] |
 | `merchantImport.errors.columnMissing` | العمود <c></c> مفقود من السطر الأول. | Il manque la colonne <c></c> dans la première ligne. | [ ] |
 | `merchantImport.errors.contractRequired` | يتطلب الدفع على الحساب عقدًا معتمدًا. | Le paiement sur compte demande un contrat validé. | [ ] |
+| `merchantImport.errors.feesChanged` | تغيّرت الرسوم المحتملة. إليك تحققًا جديدًا: لم يتم إنشاء أي شيء. | Les frais possibles ont changé. Voici la nouvelle vérification : rien n'a été créé. | [ ] |
 | `merchantImport.errors.fields` | بعض المعلومات غير مقبولة. تحقّق من النموذج. | Certaines informations ne sont pas acceptées. Vérifiez le formulaire. | [ ] |
 | `merchantImport.errors.fileEmpty` | لا يحتوي الملف على أي سطر طرود. | Le fichier ne contient aucune ligne de colis. | [ ] |
 | `merchantImport.errors.fileInvalidType` | هذا الملف ليس CSV ولا ملف Excel بصيغة .xlsx. | Ce fichier n'est ni un CSV ni un fichier Excel .xlsx. | [ ] |
@@ -4466,6 +4467,7 @@ native-speaker review before release (CLAUDE.md).
 | `merchantImport.errors.quoteChanged` | تغيّر السعر. إليك تحققًا جديدًا: لم يتم إنشاء أي شيء. | Le prix a changé. Voici la nouvelle vérification : rien n'a été créé. | [ ] |
 | `merchantImport.errors.slotInvalid` | الموعد المختار لم يعد صالحًا. اختر موعدًا آخر. | Le créneau choisi n'est plus valable. Choisissez-en un autre. | [ ] |
 | `merchantImport.errors.tooMany` | عمليات استيراد كثيرة في وقت قصير. أعد المحاولة لاحقًا. | Trop d'imports en peu de temps. Réessayez plus tard. | [ ] |
+| `merchantImport.feesNote` | هذه الرسوم غير مشمولة في السعر الإجمالي. ولا تُضاف إلى أي طلب إلا إذا حدث ذلك. | Ces frais ne sont pas compris dans le total. Ils ne s'ajoutent à une commande que si le cas se présente. | [ ] |
 | `merchantImport.field.address` | العنوان | Adresse | [ ] |
 | `merchantImport.field.city` | المدينة | Ville | [ ] |
 | `merchantImport.field.cod_tnd` | مبلغ الدفع عند الاستلام | Montant COD | [ ] |
@@ -4506,7 +4508,7 @@ native-speaker review before release (CLAUDE.md).
 | `merchantImport.reason.outOfZone` | معتمدية غير مخدومة أو غير معروفة | délégation non desservie ou inconnue | [ ] |
 | `merchantImport.reason.phoneNotVerified` | هاتف الحساب غير مؤكَّد | téléphone du compte non vérifié | [ ] |
 | `merchantImport.reason.priceUnavailable` | لا يوجد سعر لهذه الخدمة وهذه المعتمدية | prix non disponible pour ce service et cette délégation | [ ] |
-| `merchantImport.reason.quoteChanged` | تغيّر السعر، يجب التحقّق من جديد | prix changé, à vérifier à nouveau | [ ] |
+| `merchantImport.reason.quoteChanged` | تغيّر السعر أو الرسوم، يجب التحقّق من جديد | prix ou frais changés, à vérifier à nouveau | [ ] |
 | `merchantImport.reason.required` | قيمة مفقودة | valeur manquante | [ ] |
 | `merchantImport.reason.slotInvalid` | موعد الاستلام لم يعد صالحًا | créneau d'enlèvement plus valable | [ ] |
 | `merchantImport.reason.tooHeavy` | يتجاوز الوزن الأقصى | au-dessus du poids maximal | [ ] |
