@@ -447,6 +447,52 @@ describe("R208 RA9 the answer", () => {
     expect((await orderRow(order)).total).toBe(OLD);
   });
 
+  it("R208 RA9: a refused weight that went back never returns in the price of another parcel", async () => {
+    const { order, parcels, merchant } = await merchantOrder(2);
+    ok(await weigh(parcels[0]!, 5000));
+    ok(await answer(merchant, order, "refuse", HEAVY));
+    await env.q("update core.parcels set status = 'returning' where id = $1", [parcels[0]]);
+    ok(await weigh(parcels[1]!, 4000));
+    // the second parcel's two kilograms only
+    expect((await read(merchant, order)).weight_price).toMatchObject({
+      status: "pending",
+      previous_total_millimes: OLD,
+      total_millimes: 9000,
+    });
+    ok(await answer(merchant, order, "accept", 9000));
+    expect((await orderRow(order)).total).toBe(9000);
+  });
+
+  it("R208 RA9: a second rise asks about the new weight only: refused and sent back, the accepted parcel leaves at the accepted price", async () => {
+    const { order, parcels, merchant } = await merchantOrder(2);
+    ok(await weigh(parcels[0]!, 5000));
+    ok(await answer(merchant, order, "accept", HEAVY));
+    ok(await weigh(parcels[1]!, 4000));
+    expect(await queued(order)).toBe(false);
+    ok(await answer(merchant, order, "refuse", 12000));
+    await env.q("update core.parcels set status = 'returning' where id = $1", [parcels[1]]);
+    expect(await queued(order)).toBe(true);
+    expect((await orderRow(order)).total).toBe(HEAVY);
+    expect((await read(merchant, order)).weight_price).toMatchObject({
+      status: "accepted",
+      total_millimes: HEAVY,
+    });
+  });
+
+  it("R208 RA9: corrected down after an acceptance, then up again: asked again", async () => {
+    const { order, parcels, merchant } = await merchantOrder();
+    ok(await weigh(parcels[0]!, 6000));
+    ok(await answer(merchant, order, "accept", 11000));
+    ok(await weigh(parcels[0]!, 4000));
+    ok(await weigh(parcels[0]!, 5000));
+    expect((await read(merchant, order)).weight_price).toMatchObject({
+      status: "pending",
+      previous_total_millimes: 9000,
+      total_millimes: HEAVY,
+    });
+    expect((await orderRow(order)).total).toBe(9000);
+  });
+
   it("R208 RA9 RV-19 RV-21: only a current member of the owning company answers; the app login writes nothing", async () => {
     const { order, parcels, merchant, company } = await merchantOrder();
     ok(await weigh(parcels[0]!, 5000));
@@ -481,7 +527,7 @@ describe("R208 RA9 the answer", () => {
     ])
       await fails(as(merchant.id, "merchant", text), "42501");
     const apply = (l: unknown, total: number, ids: string) =>
-      sql`select core.apply_weight_price(${order}::uuid, ${total}::bigint, ${JSON.stringify(l)}::jsonb, ${ids}::uuid[], now())`;
+      sql`select core.apply_weight_price(${order}::uuid, ${total}::bigint, ${JSON.stringify(l)}::jsonb, ${ids}::uuid[], '{}'::jsonb, now())`;
     await fails(
       as(merchant.id, "merchant", apply(lines(0), OLD, "{}")),
       "P0002", // no order for this mode
@@ -491,7 +537,15 @@ describe("R208 RA9 the answer", () => {
     cheap[0] = line("base", 1);
     await fails(as(agent.id, "agent", apply(cheap, 3001, `{${parcels[0]}}`)), "22023");
     await fails(as(agent.id, "agent", apply(lines(3000), 1, `{${parcels[0]}}`)), "22023");
-    await fails(as(agent.id, "agent", apply(lines(3000), HEAVY, "{}")), "22023");
+    // a rise that names no heavier parcel asks nothing and changes nothing
+    const other = await merchantOrder();
+    await as(
+      agent.id,
+      "agent",
+      sql`select core.apply_weight_price(${other.order}::uuid, ${HEAVY}::bigint, ${JSON.stringify(lines(3000))}::jsonb, '{}'::uuid[], '{}'::jsonb, now())`,
+    );
+    expect(await priceRows(other.order)).toEqual([]);
+    expect((await orderRow(other.order)).total).toBe(OLD);
     expect((await orderRow(order)).total).toBe(OLD);
     await fails(
       as(

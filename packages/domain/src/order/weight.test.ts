@@ -5,6 +5,7 @@ import {
   exceedsWeightTolerance,
   formatKg,
   weightToleranceG,
+  weightsToPrice,
   WEIGHABLE_PARCEL_STATES,
 } from "./weight";
 
@@ -82,5 +83,20 @@ describe("R208 RA9 reweighed price", () => {
     };
     expect(priceWithWeightLine(unpriced, { kind: "weight", millimes: 1000 })).toBeNull();
     expect(priceWithWeightLine({ totalMillimes: 7000, lines: [lines[0]!] }, lines[1])).toBeNull();
+  });
+
+  it("R208 RA9: a parcel that no longer leaves keeps the weight the price covers; a covered weight is not asked again", () => {
+    const p = { id: "a", status: "at_depot", declaredG: 1000, measuredG: 5000, coveredG: null } as const;
+    expect(weightsToPrice([p])).toEqual({ weightsG: [5000], askedIds: ["a"] });
+    expect(weightsToPrice([{ ...p, coveredG: 5000 }])).toEqual({ weightsG: [5000], askedIds: [] });
+    expect(weightsToPrice([{ ...p, coveredG: 4000 }])).toEqual({ weightsG: [5000], askedIds: ["a"] });
+    expect(weightsToPrice([{ ...p, measuredG: 1400, coveredG: 4000 }])).toEqual({
+      weightsG: [1000],
+      askedIds: [],
+    });
+    for (const status of ["returning", "returned", "lost", "handed_over", "canceled"] as const) {
+      expect(weightsToPrice([{ ...p, status }])).toEqual({ weightsG: [1000], askedIds: [] });
+      expect(weightsToPrice([{ ...p, status, coveredG: 4000 }]).weightsG).toEqual([4000]);
+    }
   });
 });

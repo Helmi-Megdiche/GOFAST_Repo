@@ -38,6 +38,41 @@ export function effectiveWeightG(declaredG: number, measuredG: number | null): n
   return exceedsWeightTolerance(declaredG, measuredG) ? measuredG! : declaredG;
 }
 
+/** R208 (RA9): the states in which a parcel can still leave for its delivery, so its price can still wait for an answer. */
+export const PRICE_HOLDING_PARCEL_STATES: readonly ParcelStatus[] = Object.freeze([
+  "taken",
+  "at_depot",
+  "delivery_failed",
+  "in_transit",
+]);
+
+/**
+ * R208 (RA9): the weight each parcel is priced at after a weighing, and the parcels the merchant is asked about. `coveredG` is the weight the
+ * price in force already covers (accepted, or corrected down since). A parcel that no longer leaves (handed over, going back, lost) keeps what
+ * the price covers: a refused weight never comes back through another parcel. A parcel whose weight is already covered is not asked again.
+ */
+export function weightsToPrice(
+  parcels: readonly {
+    id: string;
+    status: ParcelStatus;
+    declaredG: number;
+    measuredG: number | null;
+    coveredG: number | null;
+  }[],
+): { weightsG: number[]; askedIds: string[] } {
+  const priced = parcels.map((p) =>
+    PRICE_HOLDING_PARCEL_STATES.includes(p.status)
+      ? effectiveWeightG(p.declaredG, p.measuredG)
+      : (p.coveredG ?? p.declaredG),
+  );
+  return {
+    weightsG: priced,
+    askedIds: parcels
+      .filter((p, i) => priced[i]! > (p.coveredG ?? p.declaredG))
+      .map((p) => p.id),
+  };
+}
+
 type AmountOfLine = { kind: string; millimes: number | null };
 
 /**

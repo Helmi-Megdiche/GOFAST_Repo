@@ -1,7 +1,6 @@
 -- R208 BO-08 RA9: above the weight tolerance, a MERCHANT accepts the new price before the delivery; the order and its invoice follow.
 -- A private customer (no company) is only told, as 0099 built it. The API computes the price (apps/api/src/dispatch); here the store, the hold
 -- of the delivery, the answer, and the net under the order lock. Time is `p_at` (RV-08).
--- Numbered 0126: 0125 belongs to another branch.
 --
 -- Replaced functions, each from its latest body, changed only for this:
 -- * `delivery_ready_parcels` (0097): nothing while a price is open. Every delivery mission offer goes through it.
@@ -22,7 +21,7 @@ create table core.order_weight_prices (
   -- the order of the rows of one order (two asked at one instant still sort)
   seq bigint generated always as identity,
   order_id uuid not null references core.orders (id),
-  status text not null check (status in ('pending', 'refused', 'accepted', 'superseded')),
+  status text not null check (status in ('pending', 'refused', 'accepted', 'superseded', 'lowered')),
   -- the order's price before the first reweigh, copied from row to row
   base_total_millimes bigint not null check (base_total_millimes >= 0),
   base_lines jsonb not null check (jsonb_typeof(base_lines) = 'array'),
@@ -31,15 +30,18 @@ create table core.order_weight_prices (
   total_millimes bigint not null check (total_millimes >= 0),
   lines jsonb not null check (jsonb_typeof(lines) = 'array'),
   null_lines text[] not null,
-  -- the parcels above the tolerance
-  parcel_ids uuid[] not null check (cardinality(parcel_ids) > 0),
+  -- the parcels the merchant is asked about: measured heavier than the price in force covers (none when the price was only lowered)
+  parcel_ids uuid[] not null,
+  -- parcel id -> grams: the weights above the declared ones that this price covers
+  weights jsonb not null check (jsonb_typeof(weights) = 'object'),
   asked_at timestamptz not null,
   answered_at timestamptz,
   answered_by uuid references core.accounts (id),
+  constraint order_weight_prices_parcels check (status = 'lowered' or cardinality(parcel_ids) > 0),
   constraint order_weight_prices_total check (total_millimes = core.lines_total(lines) and base_total_millimes = core.lines_total(base_lines)),
   constraint order_weight_prices_answer check ((answered_at is null) = (answered_by is null)),
   -- RV-23: `is null` and `is not null` are never NULL themselves
-  constraint order_weight_prices_answered check (status = 'superseded' or (status = 'pending') = (answered_at is null))
+  constraint order_weight_prices_answered check (status in ('superseded', 'lowered') or (status = 'pending') = (answered_at is null))
 );
 create unique index order_weight_prices_open on core.order_weight_prices (order_id) where status in ('pending', 'refused');
 create index order_weight_prices_order on core.order_weight_prices (order_id, seq);
@@ -98,7 +100,7 @@ $$;
 -- ---- a new price, after a weighing ---------------------------------------------------------------------------------------------------------
 -- Called in the transaction of weigh_parcel. Not a way to set any price: staff only, a company order that is not over, the lines of the base
 -- with only the weight line changed, and a change only for parcels measured heavier than declared.
-create function core.apply_weight_price(p_order uuid, p_total bigint, p_lines jsonb, p_parcel_ids uuid[], p_at timestamptz) returns void
+create function core.apply_weight_price(p_order uuid, p_total bigint, p_lines jsonb, p_parcel_ids uuid[], p_weights jsonb, p_at timestamptz) returns void
   language plpgsql security definer set search_path = pg_catalog, core, gestion, pg_temp as $$
 declare
   v_actor uuid := core.app_user_id();
@@ -109,10 +111,9 @@ declare
   v_base_lines jsonb;
   v_base_nulls text[];
   v_at timestamptz;
-  v_id uuid;
   v_action text;
 begin
-  if p_order is null or p_total is null or p_lines is null or p_parcel_ids is null or p_at is null then
+  if p_order is null or p_total is null or p_lines is null or p_parcel_ids is null or p_weights is null or p_at is null then
     raise exception 'every argument is required' using errcode = 'null_value_not_allowed';
   end if;
   perform core.assert_order_actor(p_order, 'incident');
@@ -140,21 +141,20 @@ begin
                    and not (b.line ->> 'kind' = 'weight' and n.line ->> 'kind' is not distinct from 'weight'
                             and coalesce((n.line ->> 'millimes')::bigint >= 0, false)))
      or exists (select 1 from unnest(p_parcel_ids) i where not exists (
-                  select 1 from core.parcels p where p.id = i and p.order_id = p_order and p.weight_measured_g > p.weight_declared_g))
-     or (cardinality(p_parcel_ids) = 0 and p_lines is distinct from v_base_lines) then
+                  select 1 from core.parcels p where p.id = i and p.order_id = p_order and p.weight_measured_g > p.weight_declared_g)) then
     raise exception 'price refused' using errcode = 'invalid_parameter_value';
   end if;
 
   update core.order_weight_prices set status = 'superseded' where order_id = p_order and status in ('pending', 'refused');
-  if p_total = o.total_millimes then return; end if;
+  -- a rise with no heavier parcel (a per kilogram setting changed since) is not a price to ask
+  if p_total = o.total_millimes or (p_total > o.total_millimes and cardinality(p_parcel_ids) = 0) then return; end if;
   select a.role into v_role from core.accounts a where a.id = v_actor;
   v_at := core.history_time(p_order, p_at);
   if p_total > o.total_millimes then
     insert into core.order_weight_prices (order_id, status, base_total_millimes, base_lines, base_null_lines, previous_total_millimes,
-                                          total_millimes, lines, null_lines, parcel_ids, asked_at)
+                                          total_millimes, lines, null_lines, parcel_ids, weights, asked_at)
       values (p_order, 'pending', v_base_total, v_base_lines, v_base_nulls, o.total_millimes, p_total, p_lines,
-              core.null_line_kinds(p_lines), p_parcel_ids, p_at)
-      returning id into v_id;
+              core.null_line_kinds(p_lines), p_parcel_ids, p_weights, p_at);
     v_action := 'weightPriceAsked';
     -- an offer nobody answered is withdrawn; a mission a driver accepted stays as it is
     if exists (select 1 from core.missions m where m.order_id = p_order and m.kind = 'delivery' and m.status = 'proposed'
@@ -164,14 +164,18 @@ begin
   else
     -- a weight corrected after an acceptance: lower at once, nobody is asked
     update core.orders set total_millimes = p_total, lines = p_lines, null_lines = core.null_line_kinds(p_lines) where id = p_order;
+    insert into core.order_weight_prices (order_id, status, base_total_millimes, base_lines, base_null_lines, previous_total_millimes,
+                                          total_millimes, lines, null_lines, parcel_ids, weights, asked_at)
+      values (p_order, 'lowered', v_base_total, v_base_lines, v_base_nulls, o.total_millimes, p_total, p_lines,
+              core.null_line_kinds(p_lines), p_parcel_ids, p_weights, p_at);
     v_action := 'weightPriceLowered';
   end if;
   insert into gestion.audit_events (actor_id, actor_role, action, entity, entity_id, details)
     values (v_actor, v_role, v_action, 'order', p_order::text,
             jsonb_build_object('before_millimes', o.total_millimes, 'after_millimes', p_total));
 end $$;
-revoke execute on function core.apply_weight_price(uuid, bigint, jsonb, uuid[], timestamptz) from public;
-grant execute on function core.apply_weight_price(uuid, bigint, jsonb, uuid[], timestamptz) to fastgo_app;
+revoke execute on function core.apply_weight_price(uuid, bigint, jsonb, uuid[], jsonb, timestamptz) from public;
+grant execute on function core.apply_weight_price(uuid, bigint, jsonb, uuid[], jsonb, timestamptz) to fastgo_app;
 
 -- ---- the merchant's answer -----------------------------------------------------------------------------------------------------------------
 -- R208: a member of the company of the order, judged from the stored account (RV-19). The same locks as lock_parcel (account, order, then the
