@@ -212,7 +212,7 @@
   "BO-11": {
    "state": "partial",
    "name": "Drivers: file, documents, zones, cash",
-   "note": "List, creation, phone registration, papers with their end date, performance and cash done (RB4); driver applications on the API: apply with papers, accept, refuse (RA5). Left: the website form (RC8) and the A14 screen (RB5) on it"
+   "note": "List, creation, phone registration, papers with their end date, performance and cash done (RB4); driver applications on the API: apply with papers, accept, refuse (RA5). A14 screen: list, papers, accept, refuse (RB5). Left: the website form on the API (RC8)"
   },
   "BO-12": {
    "state": "done",
@@ -994,6 +994,13 @@
    "title": "Driver page: papers with their end date, last 30 days, cash (A13)",
    "state": "done",
    "prs": [496]
+  },
+  {
+   "id": "RB5",
+   "group": "borest",
+   "title": "Driver applications: list, papers, accept or refuse (A14)",
+   "state": "done",
+   "prs": [499]
   },
   {
    "id": "RC1",
