@@ -2063,9 +2063,21 @@
     "departure": "GOFAST : le livreur est en route avec votre colis {tracking_number}.",
     "deliveryFailed": "GOFAST : la livraison du colis {tracking_number} n'a pas abouti. Choisissez un nouveau créneau ici : {link}",
     "deliveryFailedFinal": "GOFAST : la livraison du colis {tracking_number} n'a pas abouti. Le colis retourne à l'expéditeur. Suivez-le ici : {link}",
-    "delivered": "GOFAST : votre colis {tracking_number} a été livré."
+    "delivered": "GOFAST : votre colis {tracking_number} a été livré.",
+    "invoiceReminderDueToday": "GOFAST : la facture {number} arrive à échéance aujourd'hui. Reste à payer : {amount}.",
+    "invoiceReminderOverdue": "GOFAST : la facture {number} est échue depuis le {date}. Reste à payer : {amount}."
   },
   "apiEmail": {
+    "invoiceReminder": {
+      "dueToday": {
+        "subject": "GOFAST : la facture {number} arrive à échéance aujourd'hui",
+        "text": "La facture {number} arrive à échéance aujourd'hui.\nReste à payer : {amount}.\n\nVos relevés :\n{link}\n\nSi vous avez déjà payé, ignorez ce message.\n\nGOFAST"
+      },
+      "overdue": {
+        "subject": "GOFAST : la facture {number} est échue",
+        "text": "La facture {number} est échue depuis le {date}.\nReste à payer : {amount}.\n\nVos relevés :\n{link}\n\nSi vous avez déjà payé, ignorez ce message.\n\nGOFAST"
+      }
+    },
     "orderConfirmation": {
       "subject": "GOFAST : votre commande {tracking_number} est enregistrée",
       "text": "Votre commande est enregistrée.\n\nNuméro de suivi : {tracking_number}\n\nTéléchargez votre bon de commande après connexion :\n{link}\n\nGOFAST"
@@ -3632,7 +3644,18 @@
         },
         "buyerName": "Nom",
         "period": "Mois facturé",
-        "dueOn": "Échéance"
+        "dueOn": "Échéance",
+        "reminders": {
+          "title": "Relances",
+          "empty": "Aucune relance envoyée pour le moment.",
+          "steps": {
+            "d0": "Jour de l'échéance",
+            "d15": "15 jours après l'échéance",
+            "d30": "30 jours après l'échéance"
+          },
+          "sent": "Envoi : {emails, plural, =0 {} one {<n>#</n> e-mail} other {<n>#</n> e-mails}}{both, select, yes { et } other {}}{sms, plural, =0 {} other {<n>#</n> SMS}}",
+          "failed": "{count, plural, one {<n>#</n> message n'a pas pu partir.} other {<n>#</n> messages n'ont pas pu partir.}}"
+        }
       },
       "creditNotes": {
         "title": "Avoirs",

@@ -315,6 +315,14 @@ const EXPECTED: Record<string, Expect> = {
   "core.order_import_lines": { app: ["SELECT"], ro: "none", rls: true },
   // INV8 (0066): where each invoice is with TTN. Read under RLS through its invoice; written by the TTN definers of fastgo_invoice_writer.
   "gestion.ttn_submissions": { app: ["SELECT"], ro: "none", rls: true },
+  // XA1 (0130, FIN-07): the invoice reminders. The app reads five columns under RLS (the finance staff); the definers of fastgo_invoice_writer
+  // write. Nothing for the read-only login.
+  "gestion.invoice_reminder_messages": {
+    app: [],
+    appCols: { SELECT: ["channel", "invoice_id", "sent_at", "status", "step"] },
+    ro: "none",
+    rls: true,
+  },
   // LIV-08 (0054): the driver's cash entry of a mission. Read under RLS through the session; the one writer is enter_mission_cash.
   "gestion.mission_cash_entries": { app: ["SELECT"], ro: "none", rls: true },
   // GH-205 (0022) RV-21: the phones and the availability. The app reads (the phones by column, never a hash) and writes neither: the
@@ -1581,14 +1589,21 @@ const SETTING_COLUMNS = [
 const INVOICE_WRITER: Record<string, Rights> = {
   // INV3: the caller's stored role (RV-19), its row locked FOR SHARE (UPDATE on one harmless column, the policy's CHECK is false)
   // BOR7 (0095): the customer records read the kind, the date and the phone (the search). 0108: the view `suspended` reads `suspended_at`.
+  // XA1 (0130): the reminders read the address, the proofs, the choices and the language of a company's admins.
   "core.accounts": {
     c: {
       SELECT: [
         "created_at",
+        "email",
+        "email_verified_at",
         "full_name",
         "id",
         "kind",
+        "locale",
+        "notify_email",
+        "notify_sms",
         "phone_e164",
+        "phone_verified_at",
         "role",
         "status",
         "suspended_at",
@@ -1611,7 +1626,7 @@ const INVOICE_WRITER: Record<string, Rights> = {
     },
   },
   "core.company_members": {
-    c: { SELECT: ["account_id", "company_id", "created_at", "removed_at"] },
+    c: { SELECT: ["account_id", "company_id", "created_at", "removed_at", "role"] },
   },
   // ADM2 (0083): the price grid definers insert, approve by column (the guard allows that one step) and read the rows, zones and services.
   "core.price_lists": {
@@ -1692,6 +1707,10 @@ const INVOICE_WRITER: Record<string, Rights> = {
     c: { UPDATE: ["approved_at", "approved_by", "issued_at", "issued_by", "number", "status"] },
   },
   "gestion.invoice_counters": { t: ["INSERT", "SELECT", "UPDATE"] },
+  "gestion.invoice_reminder_messages": {
+    t: ["INSERT", "SELECT"],
+    c: { UPDATE: ["attempts", "last_try_at", "sent_at", "status"] },
+  },
   "gestion.invoice_lines": { t: ["INSERT", "SELECT"] },
   // MER2 (0072): the monthly drafts: lines only inserted, a draft moved by column when the accountant issues it.
   "gestion.invoice_drafts": {

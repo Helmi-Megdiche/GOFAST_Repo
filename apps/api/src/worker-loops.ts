@@ -17,6 +17,11 @@ import { IDEMPOTENCY_PURGE_EVERY_MS, purgeExpiredIdempotency } from "./http/idem
 import { POSITION_PURGE_EVERY_MS, purgeOldPositions } from "./driver/position-purge.ts";
 import { OFFER_TIMEOUT_EVERY_MS, runOfferTimeouts } from "./dispatch/offer-timeouts.ts";
 import { RECIPIENT_RETURN_EVERY_MS, runRecipientReturns } from "./dispatch/recipient-returns.ts";
+import {
+  INVOICE_REMINDERS_EVERY_MS,
+  INVOICE_REMINDERS_FIRST_MS,
+  runInvoiceReminders,
+} from "./invoices/invoice-reminders.ts";
 import type { TtnClient } from "./invoices/ttn/client.ts";
 import type { TeifSigner } from "./invoices/ttn/signer.ts";
 import { runTtnOutbox, TTN_EVERY_MS } from "./invoices/ttn/run-ttn.ts";
@@ -62,6 +67,9 @@ export type WorkerEvery = {
   /** #497: the figure of the public uploads, and its first pass after a start; the constants when left out. */
   uploadsMs?: number;
   uploadsFirstMs?: number;
+  /** FIN-07: the invoice reminders, and their first pass after a start; the constants when left out. */
+  remindersMs?: number;
+  remindersFirstMs?: number;
 };
 export const WORKER_EVERY: WorkerEvery = {
   smsMs: 2_000,
@@ -81,6 +89,8 @@ export const WORKER_EVERY: WorkerEvery = {
   proofFilesFirstMs: PROOF_ERASURE_FIRST_MS,
   uploadsMs: PUBLIC_UPLOADS_EVERY_MS,
   uploadsFirstMs: PUBLIC_UPLOADS_FIRST_MS,
+  remindersMs: INVOICE_REMINDERS_EVERY_MS,
+  remindersFirstMs: INVOICE_REMINDERS_FIRST_MS,
 };
 
 export type WorkerLoops = {
@@ -100,6 +110,8 @@ export type WorkerLoops = {
  * With a file store, the images of the proofs older than 12 months are erased (CLX8, D9) once a day, with a first pass a few minutes
  * after the start: a daily interval alone never fires on a worker restarted by every deploy. A pass stopped by stop() ends after the
  * file in progress.
+ * With the web address, the reminders of the unpaid invoices (FIN-07) leave by e-mail and SMS, within the Tunis hours of their job; a
+ * pass stopped by stop() ends after the message in progress.
  */
 export function startWorkerLoops(
   db: Db,
@@ -173,6 +185,23 @@ export function startWorkerLoops(
   if (deps.publicWebUrl) {
     const url = deps.publicWebUrl;
     loop("email", every.emailMs, () => runOrderEmails(db, deps.mailer, url));
+  }
+  // FIN-07: the reminders of the unpaid invoices, only with the web address, which the link needs.
+  if (deps.publicWebUrl) {
+    const webUrl = deps.publicWebUrl;
+    loop(
+      "invoice_reminders",
+      every.remindersMs ?? INVOICE_REMINDERS_EVERY_MS,
+      () =>
+        runInvoiceReminders(
+          db,
+          { sms: deps.sender, mailer: deps.mailer, webUrl },
+          undefined,
+          undefined,
+          () => stopping,
+        ),
+      every.remindersFirstMs ?? INVOICE_REMINDERS_FIRST_MS,
+    );
   }
   // #213: the codes that prove an e-mail; no link in them, so no web address is needed.
   loop("email_code", every.emailMs, () => runEmailCodes(db, deps.mailer));
