@@ -198,11 +198,11 @@ export interface PricingStore<Tx = never> {
   priceListOfOrder(tx: Tx, orderId: string, zoneId: string | null): Promise<PriceList>;
   /** The company of a customer a staff member prices for (BO-04); null when it has none, undefined when there is no such customer. */
   customerCompany(actor: Actor, customerId: string): Promise<string | null | undefined>;
-  /** Returns the fees the database wrote on the quote. */
   /** CMD-10: the code this customer may price with at `at`, or null, whatever the cause. */
   promoFor(tx: Tx, code: string, customer: PromoCustomer, at: Date): Promise<Promo | null>;
   /** CMD-10: the terms of the code an order was made with, whatever its state since; null: no code. */
   promoOfOrder(tx: Tx, orderId: string): Promise<PromoTerms | null>;
+  /** Returns the fees the database wrote on the quote. */
   saveQuote(tx: Tx, quote: StoredQuote): Promise<AnnouncedFees>;
   readQuote(tx: Tx, id: string): Promise<ReadQuote | null>;
 }

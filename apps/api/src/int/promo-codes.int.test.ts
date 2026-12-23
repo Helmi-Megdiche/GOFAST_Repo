@@ -602,6 +602,22 @@ describe("CMD-10: who may not use a code", () => {
     ).toBe(1);
   });
 
+  it("R202: the same call sent twice is stopped by its own key, never told that the code is used up", async () => {
+    const who = await person("individual");
+    const code = await live(terms({ max_uses: 1, max_uses_per_customer: 1 }));
+    const order = ok(await place(who, await quote(who, code.code)), 201);
+    // The second write of the same call, as the insert sees it once the first one has committed: a new number, the same scope.
+    const again = (scope: string) =>
+      rows(
+        `insert into core.orders select (jsonb_populate_record(o, jsonb_build_object('id', gen_random_uuid(),
+           'tracking_number', 'FG-2222-2222', 'idempotency_scope', ${scope}))).* from core.orders o where o.id = $1`,
+        [order.id],
+      );
+    await expect(again("o.idempotency_scope")).rejects.toMatchObject({ code: "23505" });
+    // another call with the same code is refused by the limit
+    await expect(again("o.idempotency_scope || 'x'")).rejects.toMatchObject({ code: "PM001" });
+  });
+
   it("the limit of one customer: a company, an account, and a phone order for it", async () => {
     const who = await person("individual");
     const code = await live(terms({ max_uses_per_customer: 1 }));

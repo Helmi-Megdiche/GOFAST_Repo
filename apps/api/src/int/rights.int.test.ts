@@ -1698,6 +1698,7 @@ const INVOICE_WRITER: Record<string, Rights> = {
         "declared_value_millimes", // BOR3 (0091): the cap of R802
         "ended_at",
         "id",
+        "idempotency_scope", // CMD-10 (0131): the same call sent twice is not a second use (R202)
         "lines",
         "owner_account_id",
         "owner_company_id",

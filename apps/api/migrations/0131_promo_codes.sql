@@ -204,6 +204,11 @@ declare
 begin
   perform 1 from core.promo_codes c where c.id = new.promo_code_id for update;
   select q.promo_code_id into v_quoted from core.quotes q where q.id = new.quote_id;
+  -- R202: the same call sent twice at once. The first one made the order while this one waited for the lock: let the unique key of the scope
+  -- refuse this row, so the API answers that order again and never says that the code is used up.
+  if new.idempotency_scope is not null and exists (select 1 from core.orders o where o.idempotency_scope = new.idempotency_scope) then
+    return new;
+  end if;
   -- RV-23: a missing quote or a quote with no code gives NULL, which is distinct from the code of the order.
   if v_quoted is distinct from new.promo_code_id
      or not core.promo_code_open(new.promo_code_id, new.owner_account_id, new.owner_company_id) then
@@ -330,7 +335,7 @@ grant update (status, approved_by, approved_at, stopped_by, stopped_at) on core.
 create policy promo_writer_all on core.promo_codes for all to fastgo_invoice_writer using (true) with check (true);
 grant select (id, promo_code_id) on core.quotes to fastgo_invoice_writer;
 create policy promo_writer_select on core.quotes for select to fastgo_invoice_writer using (true);
-grant select (promo_code_id) on core.orders to fastgo_invoice_writer;
+grant select (promo_code_id, idempotency_scope) on core.orders to fastgo_invoice_writer;
 -- The app writes the code with the order; the quote insert is a table grant since 0008.
 grant insert (promo_code_id) on core.orders to fastgo_app;
 grant select (promo_code_id) on core.orders to fastgo_readonly;
