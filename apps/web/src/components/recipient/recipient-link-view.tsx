@@ -84,7 +84,7 @@ function Found({ token, initial }: { token: string; initial: View }) {
       <div className="flex justify-end">
         <RecipientLanguage token={token} current={link.locale} />
       </div>
-      <Card className="flex flex-col gap-2 bg-navy text-white">
+      <Card tone="navy" className="flex flex-col gap-2">
         <div className="flex items-start justify-between gap-4">
           <p className="text-sm">{t("arrival")}</p>
           <span dir="ltr" className="text-sm">
