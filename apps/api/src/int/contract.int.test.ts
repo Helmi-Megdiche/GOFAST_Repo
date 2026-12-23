@@ -27,6 +27,7 @@ import { FakeScanner } from "../files/scan.ts";
 import { meOptions } from "../me/wiring.ts";
 import { usersOptions } from "../users/wiring.ts";
 import { ordersOptions } from "../orders/wiring.ts";
+import { alertsOptions } from "../alerts/wiring.ts";
 import { auditOptions } from "../audit/wiring.ts";
 import { zonesOptions } from "../zones/wiring.ts";
 import { mergeOptions, pricingOptions } from "../pricing/wiring.ts";
@@ -184,6 +185,7 @@ beforeAll(async () => {
     merchantsOptions(deps),
     customersOptions(deps),
     auditOptions(deps),
+    alertsOptions(deps),
     zonesOptions(deps),
     usersOptions(deps),
   );
@@ -797,6 +799,15 @@ describe("Schemathesis against the contract", () => {
         "suspendCustomerRecord",
         "reopenCustomerRecord",
       ],
+      ["unsupported_method", "positive_data_acceptance", "negative_data_rejection"],
+      [`Cookie: session=${adminCookie}`, `Origin: ${ORIGIN}`],
+    );
+  });
+  // RA7: the alerts of staff. A made-up id is 404 and a schema-valid cursor that is no alert 400, both documented, so
+  // `positive_data_acceptance` is off, and `negative_data_rejection` too (the Cookie header is fixed). The rest is in alerts.int.test.ts.
+  it("finds no difference on the alerts of staff, signed in as an admin", async () => {
+    await schemathesis(
+      ["listStaffAlerts", "updateStaffAlert"],
       ["unsupported_method", "positive_data_acceptance", "negative_data_rejection"],
       [`Cookie: session=${adminCookie}`, `Origin: ${ORIGIN}`],
     );

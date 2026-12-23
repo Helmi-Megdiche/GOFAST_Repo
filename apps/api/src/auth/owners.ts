@@ -249,6 +249,9 @@ const COD_PAYOUTS = new Set([
 /** MER9 (BO-10, DR12, PRO-01): the company reads. The check is the RLS of `core.companies` (0001): the staff who read customers see all, a merchant its own. */
 const COMPANIES = new Set(["listCompanies", "getCompany", "getMyCompany"]);
 
+/** RA7 (BO-01): the alerts of staff; 0113 keeps every read and write to the alerts of the caller's role (`core.own_staff_alerts`). */
+const ALERTS = new Set(["listStaffAlerts", "updateStaffAlert"]);
+
 /** ADM1 (R805, DR35): the audit log. The check is the RLS of `gestion.audit_events` and `gestion.audit_seals` (management and admin). */
 const AUDIT = new Set(["listAuditEvents", "getAuditIntegrity", "listAuditFilters"]);
 
@@ -376,6 +379,7 @@ export class AuthOwners extends OwnerCheck {
       STAFF_USERS.has(id) ||
       CUSTOMER_RECORDS.has(id) ||
       AUDIT.has(id) ||
+      ALERTS.has(id) ||
       PRICING.has(id) ||
       ORDERS.has(id) ||
       ADDRESS_BOOK.has(id) ||

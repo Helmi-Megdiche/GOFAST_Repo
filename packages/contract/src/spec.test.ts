@@ -4981,3 +4981,16 @@ describe("BOR7 BO-10: the customer records (DR12, DR13)", () => {
     expect(p?.description).toContain("staffOnly");
   });
 });
+
+describe("RA7 BO-01: the alerts of staff", () => {
+  const schemas = (spec.components as Json).schemas as Record<string, Json>;
+  it("RA7 BO-01: the list, its alerts and its people are closed objects, and every key of an alert is required", () => {
+    for (const name of ["StaffAlertList", "StaffAlert", "StaffAlertPerson", "StaffAlertUpdate"])
+      expect(schemas[name]?.additionalProperties, name).toBe(false);
+    expect(schemas.StaffAlertList?.required).toEqual(["items", "next_cursor", "open_count"]);
+    const item = schemas.StaffAlert!;
+    expect([...(item.required as string[])].sort()).toEqual(
+      Object.keys(item.properties as Json).sort(),
+    );
+  });
+});

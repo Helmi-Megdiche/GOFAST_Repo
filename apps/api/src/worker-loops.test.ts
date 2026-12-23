@@ -32,6 +32,7 @@ describe("#139: worker passes and the database limits", () => {
         positionsMs: 1_000_000,
         offersMs: job === "offers" ? 5 : 1_000_000,
         confirmationsMs: 1_000_000,
+        alertsMs: 1_000_000,
         recipientReturnsMs: 600_000,
         liveMs: 1_000_000,
         ttnMs: 1_000_000,
@@ -116,6 +117,7 @@ describe("#298 R303: the offers pass logs the orders it skipped", () => {
         positionsMs: 1_000_000,
         offersMs: 5,
         confirmationsMs: 1_000_000,
+        alertsMs: 1_000_000,
         recipientReturnsMs: 600_000,
         liveMs: 1_000_000,
         ttnMs: 1_000_000,
@@ -164,6 +166,7 @@ describe("R210: the confirmations loop", () => {
         positionsMs: 1_000_000,
         offersMs: 1_000_000,
         confirmationsMs: 5,
+        alertsMs: 1_000_000,
         recipientReturnsMs: 600_000,
         liveMs: 1_000_000,
         ttnMs: 1_000_000,
@@ -177,6 +180,47 @@ describe("R210: the confirmations loop", () => {
     expect(JSON.parse(lines[0]!)).toEqual({
       event: "worker_rows_skipped",
       job: "confirmations",
+      count: 3,
+    });
+  });
+});
+
+// RA7: the same line for the alerts of staff.
+describe("RA7 BO-01: the alerts loop", () => {
+  it("RA7 BO-01: a skipped mission leaves worker_rows_skipped with the job `alerts`", async () => {
+    const db = {
+      withWorker: (fn: (tx: unknown) => unknown) =>
+        fn({
+          execute: () => Promise.resolve({ rows: [{ r: { alerts: 1, closed: 0, skipped: 3 } }] }),
+        }),
+    } as unknown as Db;
+    const warn = vi.spyOn(Logger.prototype, "warn").mockImplementation(() => undefined);
+    const loops = startWorkerLoops(
+      db,
+      { sender: { send: vi.fn() } as never, mailer: { send: vi.fn() } },
+      {
+        smsMs: 1_000_000,
+        emailMs: 1_000_000,
+        quotesMs: 1_000_000,
+        idempotencyMs: 1_000_000,
+        cashMs: 1_000_000,
+        positionsMs: 1_000_000,
+        offersMs: 1_000_000,
+        confirmationsMs: 1_000_000,
+        alertsMs: 5,
+        recipientReturnsMs: 600_000,
+        liveMs: 1_000_000,
+        ttnMs: 1_000_000,
+        auditMs: 1_000_000,
+      },
+    );
+    await new Promise((r) => setTimeout(r, 40));
+    await loops.stop();
+    const lines = warn.mock.calls.map((c) => String(c[0]));
+    warn.mockRestore();
+    expect(JSON.parse(lines[0]!)).toEqual({
+      event: "worker_rows_skipped",
+      job: "alerts",
       count: 3,
     });
   });
@@ -205,6 +249,7 @@ describe("LIVE1: the live loop of the worker", () => {
         positionsMs: 1_000_000,
         offersMs: 1_000_000,
         confirmationsMs: 1_000_000,
+        alertsMs: 1_000_000,
         recipientReturnsMs: 600_000,
         liveMs: 5,
         ttnMs: 1_000_000,
@@ -250,6 +295,7 @@ describe("CLX8 D9: the proof_files loop of the worker", () => {
         positionsMs: never,
         offersMs: never,
         confirmationsMs: never,
+        alertsMs: never,
         recipientReturnsMs: never,
         liveMs: never,
         ttnMs: never,
