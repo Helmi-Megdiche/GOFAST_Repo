@@ -22,10 +22,13 @@ import { CashFigures } from "./cash-figures";
 export function DriversPanel({
   orderId,
   role,
+  holderId,
   busy,
   onChoose,
 }: {
   orderId: string;
+  /** The driver who still has the parcels of this delivery (`held_by` of the queue item). */
+  holderId: string | null;
   /** R304 D8: only the logistics manager approves a mission over the cash ceiling. */
   role: BackofficeRole | null;
   /** A request is running: no new choice. */
@@ -50,6 +53,7 @@ export function DriversPanel({
           key={driver.driver_id}
           driver={driver}
           role={role}
+          holds={driver.driver_id === holderId}
           busy={busy}
           onChoose={onChoose}
         />
@@ -61,11 +65,13 @@ export function DriversPanel({
 function DriverCard({
   driver,
   role,
+  holds,
   busy,
   onChoose,
 }: {
   driver: DispatchDriver;
   role: BackofficeRole | null;
+  holds: boolean;
   busy: boolean;
   onChoose: (driver: DispatchDriver, via: Via, cash?: DriverCash) => void;
 }) {
@@ -90,6 +96,11 @@ function DriverCard({
           </Badge>
         </div>
         <ul className="flex flex-wrap gap-2">
+          {holds ? (
+            <li>
+              <Badge tone="neutral">{t("hasParcels")}</Badge>
+            </li>
+          ) : null}
           {driver.reasons.map((r) => (
             <li key={r}>
               <Badge tone={reasonTone(r)}>{reasons(r)}</Badge>

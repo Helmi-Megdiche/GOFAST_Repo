@@ -251,7 +251,13 @@ export type MissionRefusal =
  * are read against `expires_at` on the server's time, so the app keeps the offset of the last answer (`lib/server-clock.ts`).
  */
 export type MissionResult =
-  | { ok: true; mission: Mission; serverNow: string }
+  | {
+      ok: true;
+      mission: Mission;
+      serverNow: string;
+      /** `pickedUp` only (R304): the delivery is not offered to this driver, who keeps the parcels. Absent: nothing to say. */
+      deliveryOffered?: false;
+    }
   | { ok: false; reason: MissionRefusal; serverNow: string };
 
 /** `MissionRefused` of the contract: the id and the new status only. */

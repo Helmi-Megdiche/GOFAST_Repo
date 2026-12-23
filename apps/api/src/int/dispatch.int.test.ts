@@ -1650,6 +1650,7 @@ describe("T14 R304 D8: one mission approved over the cash ceiling (HTTP)", () =>
           reason: "client régulier",
           segment: "b2b",
           held_millimes: 20_000,
+          committed_millimes: 0,
           to_collect_millimes: OVER,
           ceiling_millimes: 1_000_000,
           total_millimes: OVER + 20_000,

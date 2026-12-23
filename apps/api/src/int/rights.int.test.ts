@@ -1744,7 +1744,8 @@ const CASH_WRITER: Record<string, Rights> = {
   },
   "core.missions": {
     c: {
-      SELECT: ["driver_id", "end_reason", "id", "kind", "order_id", "status"],
+      // RA14 (0118): `expires_at`, an offer past its end no longer counts in the committed cash (R304)
+      SELECT: ["driver_id", "end_reason", "expires_at", "id", "kind", "order_id", "status"],
       UPDATE: ["expires_at"],
     },
   },

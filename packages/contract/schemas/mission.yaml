@@ -167,9 +167,9 @@ Mission:
   description: >-
     A mission of the signed-in driver (LIV-03, LIV-04; the `missions` table of regles.md). No customer phone and no earnings.
     `kind: delivery` (P1c, Helmi 14 Dec): after `pickedUp` the delivery leg is a mission of its own. It goes to the pickup driver by
-    default, created `proposed` (he accepts it like any offer); it goes out as a new dispatch offer (a `proposed` mission of `kind: delivery`, in `GET /v1/missions`) instead when
+    default, created `proposed` (he accepts it like any offer); it waits in the dispatch queue (`GET /v1/dispatch/queue`) for a new offer instead when
     R304 applies (the leg collects cash, COD or `cashDelivery`, and the pickup driver is at his cash ceiling or late with his
-    cash handover) or when the parcel goes through the depot.
+    cash handover; `delivery_offered` says it) or when the parcel goes through the depot.
     The delivery leg (P1c, regles.md lines 33-34, 47). A delivery mission covers the parcels of its order that are `taken` or
     `at_depot` when it is made (not `canceled`, `lost`, `handed_over`). When the driver accepts it (`POST /v1/missions/{id}/accept`),
     those parcels go `in_transit` and the order goes from `picked_up` (Prise en charge) to `in_transit` (En route) if it is still
@@ -254,6 +254,12 @@ Mission:
         The proof the delivery needs. It is per parcel in the data model (`OrderParcel.proof_level`); the mission takes the
         strongest level among its parcels.
       $ref: "common.yaml#/ProofLevel"
+    delivery_offered:
+      description: >-
+        Only in the answer to a `pickedUp` event. True when the delivery of the same order is offered to this driver (`GET /v1/missions`
+        carries it). False when R304 blocks him: it waits in the dispatch queue, and he keeps the parcels until the dispatcher tells him
+        what to do with them.
+      type: boolean
 MissionRefused:
   type: object
   description: The answer of a refusal, the mission id and its new status only, with no place and no parcel.

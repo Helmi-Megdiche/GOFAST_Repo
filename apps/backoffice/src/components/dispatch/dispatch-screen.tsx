@@ -454,6 +454,7 @@ export function DispatchScreen() {
                 key={`${filters.order}#${round}`}
                 orderId={selected.order_id}
                 role={role}
+                holderId={selected.held_by?.driver_id ?? null}
                 busy={running || confirm !== null}
                 onChoose={choose}
               />
@@ -549,7 +550,13 @@ function QueueRow({
         {delivery ? (
           <span className="flex flex-col items-start gap-1 group-data-stacked/table:@max-[600px]:items-end">
             <Ltr mono>{item.tracking_number}</Ltr>
-            <Badge tone="info">{t("deliveryAgain")}</Badge>
+            {/* R304: with a holder the delivery never left, so it is not one to make again. */}
+            <Badge tone="info">
+              {item.held_by
+                ? // isolated (FSI, PDI): the dot of "Sami T." stays with the name in Arabic
+                  t("heldBy", { name: `\u2068${item.held_by.name}\u2069` })
+                : t("deliveryAgain")}
+            </Badge>
           </span>
         ) : (
           <Ltr mono>{item.tracking_number}</Ltr>

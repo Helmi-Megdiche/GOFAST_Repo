@@ -254,6 +254,7 @@ describe("R302 R304 R305 actionsOf", () => {
 const cash = {
   segment: "b2b",
   held_millimes: 380_000,
+  committed_millimes: 20_000,
   to_collect_millimes: 48_500,
   ceiling_millimes: 400_000,
 } as const;
@@ -323,7 +324,7 @@ describe("R304 D8 the approval request and its answers", () => {
         order_id: O,
         driver_id: D,
         via,
-        cash_approval: { reason: "Client régulier", total_millimes: 428_500 },
+        cash_approval: { reason: "Client régulier", total_millimes: 448_500 },
       });
     expect(
       assignBody({

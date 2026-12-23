@@ -2693,6 +2693,7 @@
         "next": "Suivant",
         "summary": "{count, plural, one {<n>#</n> commande sur cette page} other {<n>#</n> commandes sur cette page}} · Page <n>{page}</n>",
         "deliveryAgain": "Livraison à refaire",
+        "heldBy": "Colis chez {name}",
         "noSlot": "Aucun créneau choisi"
       },
       "drivers": {
@@ -2733,6 +2734,7 @@
         "cash": {
           "label": "Espèces du livreur",
           "held": "Espèces en main",
+          "committed": "Missions déjà confiées",
           "mission": "Cette mission",
           "total": "Avec cette mission",
           "ceilingB2b": "Plafond commerçants",
@@ -2743,7 +2745,8 @@
         "approveOffer": "Approuver et proposer",
         "approveOfferAria": "Approuver et proposer à {name}",
         "approvePhone": "Approuver, affecté par téléphone",
-        "approvePhoneAria": "Approuver, affecté par téléphone : {name}"
+        "approvePhoneAria": "Approuver, affecté par téléphone : {name}",
+        "hasParcels": "A les colis"
       },
       "reasons": {
         "onDuty": "En service",
@@ -5864,6 +5867,7 @@
       "scan": "Scanner les colis",
       "fail": "Collecte impossible",
       "doneNotice": "Collecte enregistrée.",
+      "keepNotice": "Collecte enregistrée. La livraison n'est pas pour vous pour l'instant : le plafond d'espèces ou la remise de caisse l'empêche. Gardez les colis, le dispatch vous dira quoi en faire. Pensez à remettre votre caisse.",
       "failedNotice": "Le responsable est prévenu.",
       "refusal": {
         "notFound": "Cette mission n'existe plus.",

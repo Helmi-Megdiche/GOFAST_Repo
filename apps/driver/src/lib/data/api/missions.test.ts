@@ -441,6 +441,18 @@ describe("LIV-05 R502 T21 POST /v1/missions/{id}/events (pickedUp, pickupFailed)
     expect(body).not.toHaveProperty("position");
   });
 
+  it.each([
+    [false, false],
+    [true, undefined],
+    [undefined, undefined],
+  ])("R304 D8 pickedUp with delivery_offered %s", async (sent, expected) => {
+    const { port } = setup(async () =>
+      json(200, wire({ status: "finished", delivery_offered: sent })),
+    );
+    const result = await port.pickedUp(MISSION, { ...event, barcodes: ["FG-7K4M-2QXP-1"] });
+    expect(result.ok && result.deliveryOffered).toBe(expected);
+  });
+
   it("R502 pickupFailed sends reason, note and photo", async () => {
     const { port, fetchImpl } = setup(async () => json(200, wire({ status: "finished" })));
     await port.pickupFailed(MISSION, {
