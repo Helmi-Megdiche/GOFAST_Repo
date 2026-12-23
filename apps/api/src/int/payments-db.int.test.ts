@@ -560,12 +560,145 @@ describe("#349: the cash a driver collected settles the invoice", () => {
       "select gestion.enter_mission_cash($1::uuid, $2::timestamptz, 3000::bigint, 'paidLess', null)",
       [c.mission, "2026-12-10T23:00:00Z"],
     );
-    const ps = await cashPayments(c.id);
+    // By amount: entered_at mixes the API time given here and the database time of the invoice.
+    const ps = (await cashPayments(c.id)).sort((x, y) => y.amount_millimes - x.amount_millimes);
     expect(ps.map((p) => [p.amount_millimes, p.cancel_reason, p.canceled_by])).toEqual([
       ["5000", "cashCorrected", null],
       ["3000", null, null],
     ]);
     expect(await invoiceOf(inv)).toMatchObject({ status: "partial", due_millimes: "2000" });
+  });
+});
+
+describe("R608 GH-358: the checks and the clock of a payment", () => {
+  /** A raw row written as the superuser: what the CHECKs themselves refuse. Always rolled back. */
+  async function insert(invoice: string, over: Record<string, unknown>): Promise<string> {
+    const row: Record<string, unknown> = {
+      invoice_id: invoice,
+      amount_millimes: 1000,
+      method: "transfer",
+      reference: "VIR-358",
+      paid_on: "2026-12-09",
+      source: "manual",
+      entered_by: accountantId,
+      entered_at: T0,
+      ...over,
+    };
+    const cols = Object.keys(row);
+    const marks = cols.map((_, i) => "$" + (i + 1)).join(", ");
+    await q("begin");
+    try {
+      await q(
+        `insert into gestion.payments (${cols.join(", ")}) values (${marks})`,
+        Object.values(row),
+      );
+      return "ok";
+    } catch (e) {
+      const { code, constraint } = e as { code: string; constraint: string };
+      return `${code}:${constraint}`;
+    } finally {
+      await q("rollback");
+    }
+  }
+  const SHAPE = "23514:payments_source_shape";
+  const cash = { source: "cashSession", method: "cash", reference: null, entered_by: null };
+  const offset = { source: "codPayout", method: "codOffset", reference: null, entered_by: null };
+
+  it("R608 GH-358 payments_source_shape refuses each NULL it needs; the same row with the value passes it", async () => {
+    const inv = (await invoiced()).invoice;
+    expect(await insert(inv, {})).toBe("ok");
+    expect(await insert(inv, { reference: null })).toBe(SHAPE);
+    expect(await insert(inv, { entered_by: null })).toBe(SHAPE);
+    // The unknown ids pass the CHECK and stop at the foreign key, so it is the NULL that the CHECK refuses.
+    expect(await insert(inv, { ...cash, cash_entry_id: null })).toBe(SHAPE);
+    expect(await insert(inv, { ...cash, cash_entry_id: randomUUID() })).toBe(
+      "23503:payments_cash_entry_id_fkey",
+    );
+    expect(await insert(inv, { ...offset, cod_payout_id: null })).toBe(SHAPE);
+    expect(await insert(inv, { ...offset, cod_payout_id: randomUUID() })).toBe(
+      "23503:payments_cod_payout_id_fkey",
+    );
+  });
+
+  it("R608 GH-358 payments_cancel: a canceled row says who, except the platform's cancel of a cash payment", async () => {
+    const inv = (await invoiced()).invoice;
+    const CANCEL = "23514:payments_cancel";
+    const done = { canceled_at: T0, canceled_by: accountantId, cancel_reason: "test" };
+    expect(await insert(inv, done)).toBe("ok");
+    expect(await insert(inv, { ...done, canceled_by: null })).toBe(CANCEL);
+    expect(await insert(inv, { ...done, canceled_at: null })).toBe(CANCEL);
+    expect(await insert(inv, { ...done, cancel_reason: null })).toBe(CANCEL);
+    expect(await insert(inv, { ...done, cancel_reason: "  " })).toBe(CANCEL);
+    expect(await insert(inv, { canceled_by: accountantId })).toBe(CANCEL);
+    expect(await insert(inv, { cancel_reason: "test" })).toBe(CANCEL);
+    const offsetDone = { ...offset, cod_payout_id: randomUUID(), ...done, canceled_by: null };
+    expect(await insert(inv, offsetDone)).toBe(CANCEL);
+    // cashSession: canceled_by NULL passes the CHECK (the row stops at the foreign key).
+    const cashDone = { ...cash, cash_entry_id: randomUUID(), ...done, canceled_by: null };
+    expect(await insert(inv, cashDone)).toBe("23503:payments_cash_entry_id_fkey");
+  });
+
+  it("R608 GH-358 a cancel is never dated before the entry: the CHECK refuses it and cancel_payment writes the entry time", async () => {
+    const inv = await invoiced();
+    const early = "2026-12-10T08:59:00Z";
+    const done = { canceled_at: early, canceled_by: accountantId, cancel_reason: "test" };
+    expect(await insert(inv.invoice, done)).toBe("23514:payments_canceled_after_entry");
+    const p = await pay(inv.invoice, 1000);
+    expect((await cancel(p.id, "bounced cheque", early))!.canceled_at).toBe(
+      "2026-12-10T09:00:00.000Z",
+    );
+  });
+
+  it("R608 GH-358 cancel_payment refuses a NULL time", async () => {
+    const p = await pay((await invoiced()).invoice, 1000);
+    expect(await codeOf(cancel(p.id, "x", null as unknown as string))).toBe("22004");
+  });
+
+  /** A collected and delivered cash order, then the driver corrects the amount at `correctedAt` (0054). */
+  async function corrected(collectedAt: string, correctedAt: string) {
+    const driver = await account(db, "driver");
+    const o = await seedOrder(db, merchants, priv, {
+      segment: "b2c",
+      paymentMode: "cashPickup",
+      total: 5000,
+    });
+    const mission = await seedMission(db, o.id, driver, { kind: "pickup" });
+    const asDriver = { user: driver, role: "driver" };
+    // Delivered first: the invoice exists, so the payment is entered at the collection time.
+    await q("update core.orders set status = 'delivered' where id = $1", [o.id]);
+    await asApp(
+      db,
+      asDriver,
+      "select gestion.record_cash_collection($1::uuid, $2::timestamptz, null)",
+      [mission, collectedAt],
+    );
+    await asApp(
+      db,
+      asDriver,
+      "select gestion.enter_mission_cash($1::uuid, $2::timestamptz, 3000::bigint, 'paidLess', null)",
+      [mission, correctedAt],
+    );
+    const found = await rows(
+      `select p.entered_at, p.canceled_at from gestion.payments p join gestion.invoices i on i.id = p.invoice_id
+        where i.source_order_id = $1 order by p.amount_millimes desc`,
+      [o.id],
+    );
+    return found.map((r) => [r.entered_at, r.canceled_at]);
+  }
+
+  it("R608 RV-08 GH-358 a driver's correction is dated on the API clock", async () => {
+    const collected = new Date("2026-12-10T09:00:00Z");
+    const at = new Date("2026-12-11T08:00:00Z");
+    expect(await corrected(collected.toISOString(), at.toISOString())).toEqual([
+      [collected, at],
+      [at, null],
+    ]);
+  });
+
+  it("R608 GH-358 a correction timed before the collection cancels at the entry time, not earlier", async () => {
+    const collected = new Date("2026-12-10T09:00:00Z");
+    const [old] = await corrected(collected.toISOString(), "2026-12-10T08:00:00Z");
+    expect(old).toEqual([collected, collected]);
   });
 });
 

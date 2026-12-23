@@ -37,7 +37,10 @@ export const paymentErrorOf = (
       return new ApiError("RULE_REFUSED", [{ name: "paid_on", reason: "futureDate" }]);
     if (hint === "required")
       return new ApiError("VALIDATION_FAILED", [{ name: field, reason: "required" }]);
-    return new ApiError("VALIDATION_FAILED", [{ name: "amount_millimes", reason: "invalid" }]);
+    // GH-358: an unknown or missing hint is a fault of ours, not of the amount: unmapped, so a logged 500.
+    if (hint === "invalid")
+      return new ApiError("VALIDATION_FAILED", [{ name: "amount_millimes", reason: "invalid" }]);
+    return undefined;
   }
   if (code === "55000" && hint === "codPayout")
     return new ApiError("STATE_CONFLICT", [{ name: "status", reason: "codPayout" }]);

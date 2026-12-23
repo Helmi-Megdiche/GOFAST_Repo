@@ -27,7 +27,10 @@ export const refundErrorOf = (error: unknown): ApiError | undefined => {
       return new ApiError("RULE_REFUSED", [{ name: "refunded_on", reason: "futureDate" }]);
     if (hint === "required")
       return new ApiError("VALIDATION_FAILED", [{ name: "reference", reason: "required" }]);
-    return new ApiError("VALIDATION_FAILED", [{ name: "amount_millimes", reason: "invalid" }]);
+    // GH-358: an unknown or missing hint is a fault of ours, not of the amount: unmapped, so a logged 500.
+    if (hint === "invalid")
+      return new ApiError("VALIDATION_FAILED", [{ name: "amount_millimes", reason: "invalid" }]);
+    return undefined;
   }
   return definerErrorOf(error);
 };

@@ -6291,7 +6291,7 @@ export interface components {
             file: string;
         };
         /**
-         * @description `codPayout` (MER4, R707): written by the platform when an accountant prepares a COD payout that takes this overdue invoice; method `codOffset`, `entered_by` null, `cod_payout_id` names the payout, `reference` null; it is never canceled (the payout is never undone). `manual`: entered by the accountant (R608). `cashSession`: written by the platform from the freight a driver collected in cash (FIN-06), shown "Système" on A21; `entered_by` is null and `cash_session_id` names the driver's session. PROVISIONAL (INV3): the cash settles the invoice when the driver records it, not when the cashier counts it (a gap between driver and till is the session's matter, R703).
+         * @description `codPayout` (MER4, R707): written by the platform when an accountant prepares a COD payout that takes this overdue invoice; method `codOffset`, `entered_by` null, `cod_payout_id` names the payout, `reference` null; it is never canceled (the payout is never undone). `manual`: entered by the accountant (R608). `cashSession`: written by the platform from the freight a driver collected in cash (FIN-06), shown "Système" on A21; `entered_by` is null and `cash_session_id` names the driver's session. PROVISIONAL (INV3): the cash settles the invoice when the driver records it, not when the cashier counts it (a gap between driver and till is the session's matter, R703). The payment is at most what is still due on the invoice, so cash collected above it is not on the invoice.
          * @enum {string}
          */
         PaymentSource: "manual" | "cashSession" | "codPayout";

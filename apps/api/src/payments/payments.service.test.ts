@@ -93,6 +93,14 @@ describe("INV3 R608: the payments service", () => {
 
 describe("INV3 R608: what the definers raise, as the API's errors", () => {
   const pgError = (code: string, hint?: string) => ({ code, hint });
+  it("R608 GH-358 only the hint `invalid` is an invalid amount; another or missing 22023 hint is not mapped (500)", () => {
+    expect(paymentErrorOf(pgError("22023", "invalid"), "reference")?.fields).toEqual([
+      { name: "amount_millimes", reason: "invalid" },
+    ]);
+    expect(paymentErrorOf(pgError("22023", "somethingNew"), "reference")).toBeUndefined();
+    expect(paymentErrorOf(pgError("22023"), "reason")).toBeUndefined();
+  });
+
   it("maps the hints of 22023 to the contract's 422 and 400, 40001 to 409, 42501 to 403", () => {
     const of = (code: string, hint?: string) =>
       paymentErrorOf(pgError(code, hint), "reference") as ApiError;
