@@ -68,13 +68,16 @@ the transaction of the change, so every writer emits it:
 | `driver.position` | `core.driver_duty`: newer point, on or off  | agent, operations, logistics, admin                     |
 | `alert.created`   | a row in `gestion.staff_alerts`             | its `recipient_role` only, as the RLS read of the table |
 
+`parcel.status` is also written, with `from_status` equal to `status`, when a driver asks for a phone validation of a delivery or an agent
+gives it (LIV-07; by the two database functions, no row in the history).
+
 A screen that shows the state reads it again by REST on the event (and after `ready` and `resync`); the event says only what changed.
 
 ## Events of the driver app (LIVE3)
 
-| Name             | Written when                                                       | Received by                             |
-| ---------------- | ------------------------------------------------------------------ | --------------------------------------- |
-| `driver.mission` | a mission is created or its `status` changes (trigger on missions) | the mission's driver (his account) only |
+| Name             | Written when                                                                                                             | Received by                             |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------ | --------------------------------------- |
+| `driver.mission` | a mission is created or its `status` changes (trigger on missions), or an agent validates one of its deliveries by phone | the mission's driver (his account) only |
 
 The data is `LiveDriverMission` (`schemas/live.yaml`). The app reads `GET /v1/missions` again on it, so an offer and its countdown (LIV-03,
 R303) show at once instead of at the next poll; it keeps a slow poll as a safety net.

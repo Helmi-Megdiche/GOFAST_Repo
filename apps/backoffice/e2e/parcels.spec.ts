@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type WebSocketRoute } from "@playwright/test";
 import type { components } from "@fastgo/contract";
 import { messages } from "@fastgo/i18n";
 import { LOCALES, VIEWPORTS, apiError, checkPage, fakeApi, me, type Call } from "./helpers";
@@ -51,7 +51,13 @@ const ROWS = [
     status: "at_depot",
   }),
 ];
-const counts = { undelivered: 18, returning: 7, at_depot: 11, lost_damaged: 2 };
+const counts = {
+  undelivered: 18,
+  returning: 7,
+  at_depot: 11,
+  lost_damaged: 2,
+  agent_validation: 1,
+};
 
 const detail = (over: Partial<Detail> = {}): Detail => ({
   parcel_id: P1,
@@ -76,6 +82,7 @@ const detail = (over: Partial<Detail> = {}): Detail => ({
   return_fee_millimes: 5000,
   loss_declaration: null,
   delivery_mission: null,
+  agent_validation: null,
   moves: [
     {
       from: null,
@@ -216,7 +223,7 @@ for (const locale of LOCALES) {
   }
 }
 
-test("BO-08 DR09 the four tabs with their counts, the tab in the address and in the query", async ({
+test("BO-08 DR09 the tabs with their counts, the tab in the address and in the query", async ({
   page,
 }) => {
   const api = await setup(page);
@@ -644,4 +651,352 @@ test("BO-08 a double click sends one request", async ({ page }) => {
   await button(page, "Reçu au dépôt").dblclick();
   await expect(notice(page, fr.outcome.received)).toBeVisible();
   expect(writes(api)).toHaveLength(1);
+});
+
+// LIV-07 R401 T15: a driver waits, an agent calls the recipient and validates.
+
+const REQUEST = "6f1d7c1e-0a52-4c0e-9b6a-1c1a1f5b6001";
+type Validation = NonNullable<Detail["agent_validation"]>;
+const request = (over: Partial<Validation> = {}): Validation => ({
+  request_id: REQUEST,
+  requested_at: "2026-12-23T08:12:00Z",
+  driver_name: "Sami T.",
+  validated_at: null,
+  validated_by_name: null,
+  used_at: null,
+  open: true,
+  ...over,
+});
+const validated = {
+  validated_at: "2026-12-23T08:16:00Z",
+  validated_by_name: "Nadia B.",
+  open: false,
+};
+const waiting = (over: Partial<Detail> = {}) =>
+  detail({
+    status: "in_transit",
+    next_action: null,
+    deadline_at: null,
+    last_failure: null,
+    attempts: 0,
+    delivery_mission: { mission_id: MISSION, status: "arrived", driver_name: "Sami T." },
+    agent_validation: request(),
+    moves: [
+      ...detail().moves.slice(0, 1),
+      {
+        from: "taken",
+        to: "in_transit",
+        at: "2026-12-23T07:30:00Z",
+        actor_role: "driver",
+        actor_name: "Sami T.",
+        reason_code: null,
+        reason_note: null,
+      },
+    ],
+    ...over,
+  });
+const WAITING_ROW = row(P1, "FG-7K4M-2QXP-1", {
+  status: "in_transit",
+  attempts: 0,
+  last_failure: null,
+  next_action: null,
+  deadline_at: null,
+});
+const card = (page: Page, locale: "fr" | "ar" | "en" = "fr") =>
+  page.getByRole("region", { name: messages[locale].backoffice.parcels.agentValidation.title });
+const av = fr.agentValidation;
+
+/** The page and its API, where the POST validates the request the next read shows. */
+async function openWaiting(page: Page, options: Parameters<typeof setup>[1] = {}) {
+  const api: Api = await setup(page, {
+    parcel: waiting(),
+    act: () => {
+      api.state.parcel = waiting({ agent_validation: request(validated) });
+      return ok(request(validated));
+    },
+    ...options,
+  });
+  await page.goto(`/fr/colis/${P1}`);
+  await expect(card(page)).toBeVisible();
+  return api;
+}
+const confirm = async (page: Page) => {
+  await button(page, av.validate).click();
+  await dialog(page).getByLabel(av.called).check();
+  await dialog(page).getByRole("button", { name: av.submit }).click();
+};
+
+test("T15 LIV-07 from the tab to the page to the confirm, the checkbox required", async ({
+  page,
+}) => {
+  const api = await setup(page, {
+    role: "agent",
+    rows: [WAITING_ROW],
+    parcel: waiting(),
+    act: () => {
+      api.state.parcel = waiting({ agent_validation: request(validated) });
+      return ok(request(validated));
+    },
+  });
+  await page.goto("/fr/colis");
+  await expect(page.getByRole("link", { name: "Non livrés (18)" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await page.getByRole("link", { name: "À valider (1)" }).click();
+  await expect(page).toHaveURL(/\?file=agent_validation$/);
+  await expect.poll(() => api.calls.at(-1)?.search).toBe("?queue=agent_validation");
+  const line = rowOf(page, "FG-7K4M-2QXP-1");
+  await expect(line).toContainText(fr.next.validateByPhone);
+  await line.getByRole("link", { name: /Voir la page/ }).click();
+
+  // The card comes first in the left column; it shows no phone number, only the way to the order.
+  await expect(page.locator("main section").first()).toHaveAccessibleName(av.title);
+  await expect(card(page)).toContainText(/Sami T\. demande la validation depuis 09\sh\s12/);
+  await expect(card(page)).toContainText(av.instruction);
+  await expect(page.locator("main")).toContainText(fr.action.explain.awaitValidation);
+  await expect(card(page)).not.toContainText("+216");
+  await expect(card(page).getByRole("link", { name: av.orderLink })).toHaveAttribute(
+    "href",
+    `/fr/commandes/${ORDER}`,
+  );
+
+  await button(page, av.validate).click();
+  await expect(dialog(page)).toContainText("FG-7K4M-2QXP-1");
+  const send = dialog(page).getByRole("button", { name: av.submit });
+  await send.click();
+  await expect(dialog(page)).toContainText(av.calledRequired);
+  expect(writes(api)).toEqual([]);
+  const before = reads(api);
+  await dialog(page).getByLabel(av.called).check();
+  await send.dblclick();
+  await expect(notice(page, fr.outcome.agentValidated)).toBeVisible();
+  await expect.poll(() => reads(api)).toBeGreaterThan(before);
+  await expect(card(page)).toContainText(/Validée par Nadia B\. à 09\sh\s16/);
+  await expect(card(page)).toContainText(av.awaitingProof);
+  await expect(button(page, av.validate)).toHaveCount(0);
+  expect(writes(api).map((c) => [c.path, c.body])).toEqual([
+    [`/v1/parcels/${P1}/delivery-validation`, { request_id: REQUEST }],
+  ]);
+  expect(api.unexpected).toEqual([]);
+});
+
+for (const role of ["operations", "admin"]) {
+  test(`T15 LIV-07 R209 the ${role} may validate`, async ({ page }) => {
+    await openWaiting(page, { role });
+    await confirm(page);
+    await expect(notice(page, fr.outcome.agentValidated)).toBeVisible();
+  });
+}
+
+for (const role of ["logistics", "customer_service"]) {
+  test(`T15 LIV-07 R209 the ${role} sees the request and no button`, async ({ page }) => {
+    const api = await openWaiting(page, { role });
+    await expect(card(page)).toContainText("Sami T.");
+    await expect(button(page, av.validate)).toHaveCount(0);
+    expect(writes(api)).toEqual([]);
+  });
+}
+
+for (const [name, over, texts] of [
+  ["closed with no validation", { agent_validation: request({ open: false }) }, [av.over]],
+  [
+    "used",
+    {
+      status: "handed_over" as const,
+      delivery_mission: null,
+      agent_validation: request({ ...validated, used_at: "2026-12-23T08:20:00Z" }),
+    },
+    ["Validée par Nadia B.", av.used],
+  ],
+  [
+    "validated but the delivery ended",
+    {
+      status: "delivery_failed" as const,
+      delivery_mission: null,
+      agent_validation: request(validated),
+    },
+    ["Validée par Nadia B.", av.over],
+  ],
+] as const) {
+  test(`T15 LIV-07 a request ${name} is told, with no button`, async ({ page }) => {
+    await openWaiting(page, { parcel: waiting(over) });
+    for (const text of texts) await expect(card(page)).toContainText(text);
+    await expect(button(page, av.validate)).toHaveCount(0);
+  });
+}
+
+test("T15 LIV-07 no request, no card", async ({ page }) => {
+  await openParcel(page);
+  await expect(card(page)).toHaveCount(0);
+});
+
+test("T15 LIV-07 requestOver: the notice, and the parcel read again", async ({ page }) => {
+  const api: Api = await openWaiting(page, {
+    act: () => {
+      api.state.parcel = waiting({ agent_validation: request({ open: false }) });
+      return refusal(409, "STATE_CONFLICT", "requestOver", "request");
+    },
+  });
+  const before = reads(api);
+  await confirm(page);
+  await expect(notice(page, fr.outcome.requestOver)).toBeVisible();
+  await expect(dialog(page)).toHaveCount(0);
+  await expect.poll(() => reads(api)).toBeGreaterThan(before);
+  await expect(card(page)).toContainText(av.over);
+  await expect(page.locator("main")).not.toContainText("SERVER TEXT");
+});
+
+for (const [name, reply, text] of [
+  ["404", apiError(404, "NOT_FOUND"), fr.outcome.notFound],
+  ["403", apiError(403, "ACCESS_DENIED"), fr.outcome.forbidden],
+] as const) {
+  test(`T15 LIV-07 answer ${name}: the notice, and the parcel read again`, async ({ page }) => {
+    const api = await openWaiting(page, { act: () => reply });
+    const before = reads(api);
+    await confirm(page);
+    await expect(notice(page, text)).toBeVisible();
+    await expect.poll(() => reads(api)).toBeGreaterThan(before);
+  });
+}
+
+test("T15 LIV-07 no network: said in the dialog, the parcel read again, the same request goes again", async ({
+  page,
+}) => {
+  const api = await openWaiting(page, { act: (_, n) => (n === 0 ? "abort" : ok()) });
+  const before = reads(api);
+  await confirm(page);
+  await expect(dialog(page)).toContainText("ne répond pas");
+  await expect.poll(() => reads(api)).toBeGreaterThan(before);
+  await dialog(page).getByRole("button", { name: av.submit }).click();
+  await expect(notice(page, fr.outcome.agentValidated)).toBeVisible();
+  expect(writes(api).map((c) => c.body)).toEqual(Array(2).fill({ request_id: REQUEST }));
+});
+
+test("T15 LIV-07 a 401 goes to sign-in", async ({ page }) => {
+  const api: Api = await openWaiting(page, {
+    act: () => {
+      api.me = null;
+      return apiError(401, "AUTH_REQUIRED");
+    },
+  });
+  await confirm(page);
+  await expect(page).toHaveURL(/\/fr\/connexion/);
+});
+
+test("T15 LIV-07 R401 the alert leads to the queue, and alert.created reads again", async ({
+  page,
+}) => {
+  const sockets: WebSocketRoute[] = [];
+  await page.routeWebSocket("**/v1/live", (ws) => void sockets.push(ws));
+  const api = await setup(page, { role: "agent" });
+  await page.goto(`/fr/colis/${P1}`);
+  await expect(page.locator("main h1")).toHaveText("FG-7K4M-2QXP-1");
+  await expect.poll(() => sockets.length).toBe(1);
+  const at = "2026-12-23T08:12:00Z";
+  const send = (frame: object) => sockets.at(-1)!.send(JSON.stringify({ at, ...frame }));
+  const alert = (id: string) =>
+    send({
+      type: "event",
+      id,
+      name: "alert.created",
+      data: {
+        alert_id: id,
+        kind: "agentValidationRequested",
+        rule: "R401",
+        recipient_role: "agent",
+        driver_id: null,
+        order_id: ORDER,
+        tracking_number: "FG-7K4M-2QXP",
+        created_at: at,
+      },
+    });
+  send({ type: "ready", heartbeat_seconds: 25 });
+  let before = reads(api);
+  api.state.parcel = waiting();
+  alert("00000000-0000-4000-8000-000000000001");
+  await expect.poll(() => reads(api)).toBeGreaterThan(before);
+  await expect(card(page)).toBeVisible();
+  const tray = page.getByRole("list", { name: "Alertes" });
+  await expect(tray).toContainText("Commande FG-7K4M-2QXP : le livreur attend votre validation");
+  await tray.getByRole("link", { name: /Voir les colis à valider/ }).click();
+  await expect(page).toHaveURL(/\/fr\/colis\?file=agent_validation$/);
+  await expect(page.getByRole("link", { name: "À valider (1)" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  const queueReads = () => api.calls.filter((c) => c.search === "?queue=agent_validation").length;
+  await expect.poll(queueReads).toBeGreaterThan(0);
+  before = queueReads();
+  alert("00000000-0000-4000-8000-000000000002");
+  await expect.poll(queueReads).toBeGreaterThan(before);
+});
+
+for (const locale of LOCALES) {
+  for (const viewport of VIEWPORTS) {
+    test(`T15 LIV-07 the queue, the card and the dialog in ${locale.code} at ${viewport.width}px: axe`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      const texts = messages[locale.code].backoffice.parcels;
+      const api = await setup(page, { role: "agent", rows: [WAITING_ROW], parcel: waiting() });
+      await page.goto(`/${locale.code}/colis?file=agent_validation`);
+      await expect(page.getByText("FG-7K4M-2QXP-1")).toBeVisible();
+      // All five tabs are on screen.
+      const tabs = page.getByRole("navigation", { name: texts.tabs.label }).getByRole("link");
+      await expect(tabs).toHaveCount(5);
+      for (const tab of await tabs.all()) await expect(tab).toBeInViewport({ ratio: 1 });
+      await checkPage(page, locale);
+      await page.goto(`/${locale.code}/colis/${P1}`);
+      await expect(card(page, locale.code)).toBeVisible();
+      await checkPage(page, locale);
+      await button(page, texts.agentValidation.validate).click();
+      await expect(dialog(page)).toBeVisible();
+      await checkPage(page, locale);
+      expect(api.unexpected).toEqual([]);
+    });
+  }
+}
+
+// Pictures for the review, when asked for: SHOTS=/some/folder.
+test("T15 LIV-07 screenshots", async ({ browser }) => {
+  const dir = process.env.SHOTS;
+  test.skip(!dir, "set SHOTS to a folder");
+  const shot = async (
+    name: string,
+    path: string,
+    options: Parameters<typeof setup>[1],
+    { width = 1440, height = 900, open = false, locale = "fr" as "fr" | "ar" } = {},
+  ) => {
+    const context = await browser.newContext({
+      viewport: { width, height },
+      deviceScaleFactor: 2,
+      baseURL: test.info().project.use.baseURL,
+    });
+    const page = await context.newPage();
+    await setup(page, { role: "agent", rows: [WAITING_ROW], ...options });
+    await page.goto(`/${locale}${path}`);
+    await expect(page.locator("main h1")).toBeVisible();
+    await expect(page.getByText("FG-7K4M-2QXP-1").first()).toBeVisible();
+    if (open) {
+      const texts = messages[locale].backoffice.parcels.agentValidation;
+      await button(page, texts.validate).click();
+      await expect(dialog(page)).toBeVisible();
+    }
+    await page.screenshot({ path: `${dir}/${name}.png`, fullPage: !open });
+    await context.close();
+  };
+  await shot("A08-a-valider-fr", "/colis?file=agent_validation", {});
+  await shot("colis-validation-fr", `/colis/${P1}`, { parcel: waiting() });
+  await shot("colis-validation-ar", `/colis/${P1}`, { parcel: waiting() }, { locale: "ar" });
+  await shot("colis-validation-dialogue-fr", `/colis/${P1}`, { parcel: waiting() }, { open: true });
+  await shot("colis-validee-fr", `/colis/${P1}`, {
+    parcel: waiting({ agent_validation: request(validated) }),
+  });
+  await shot(
+    "colis-validation-phone-fr",
+    `/colis/${P1}`,
+    { parcel: waiting() },
+    { width: 360, height: 800 },
+  );
 });

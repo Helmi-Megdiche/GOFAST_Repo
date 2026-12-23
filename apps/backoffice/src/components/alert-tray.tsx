@@ -10,6 +10,8 @@ import { alertNames, alertTarget, type LiveAlert } from "@/lib/live";
 import { useLiveAlerts } from "./live";
 import { useSession } from "./session";
 
+const OPEN = { order: "openOrder", driver: "openDriver", parcels: "openParcels" } as const;
+
 /**
  * The alerts that arrive while the person works (`alert.created`, R303, R701...): newest first, at most five, each dismissable, in a
  * polite live region that is always in the page so a screen reader hears the new one. The text is one catalog key per kind, with the time
@@ -61,12 +63,10 @@ export function AlertTray() {
                   {target ? (
                     <Link
                       href={target.path as never}
-                      aria-label={t(target.kind === "order" ? "openOrderFor" : "openDriverFor", {
-                        text,
-                      })}
+                      aria-label={t(`${OPEN[target.kind]}For`, { text })}
                       className="w-fit rounded-sm font-semibold underline focus-visible:outline-2 focus-visible:outline-offset-2"
                     >
-                      {target.kind === "order" ? t("openOrder") : t("openDriver")}
+                      {t(OPEN[target.kind])}
                     </Link>
                   ) : null}
                 </div>

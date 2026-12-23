@@ -24,7 +24,7 @@ const pickup = (id: string, cashMillimes: number | null): FixtureMission => ({
   status: "arrived",
   trackingCode: `FG-${id.toUpperCase()}-AAAA`,
   cashMillimes,
-  items: [{ parcelId: `par-${id}`, barcode: `${id}-1`, offlineCheck: null }],
+  items: [{ parcelId: `par-${id}`, barcode: `${id}-1`, offlineCheck: null, agentValidation: null }],
 });
 const putMissions = (...rows: FixtureMission[]) =>
   localStorage.setItem(

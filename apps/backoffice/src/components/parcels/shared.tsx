@@ -35,6 +35,8 @@ export type ParcelOutcome =
   | "lossDeclared"
   | "lossValidated"
   | "offerRemoved"
+  | "agentValidated"
+  | "requestOver"
   | "staleFrom"
   | "notReceivable"
   | "pickupOpen"
@@ -66,6 +68,7 @@ const DONE: readonly ParcelOutcome[] = [
   "lossDeclared",
   "lossValidated",
   "offerRemoved",
+  "agentValidated",
 ];
 export const isDone = (outcome: ParcelOutcome): boolean => DONE.includes(outcome);
 
@@ -131,6 +134,7 @@ export function ActionDialog({
   run,
   onClose,
   onDone,
+  onUnavailable,
   children,
 }: {
   title: ReactNode;
@@ -141,6 +145,7 @@ export function ActionDialog({
   run: () => Promise<ActionAnswer | ParcelMoveAnswer>;
   onClose: () => void;
   onDone: (outcome: ParcelOutcome) => void;
+  onUnavailable?: () => void;
   children: ReactNode;
 }) {
   const t = useTranslations("backoffice.parcels");
@@ -148,7 +153,8 @@ export function ActionDialog({
   const click = async () => {
     if (ready && !ready()) return;
     const answer = await send.start();
-    if (answer === null || answer.status === "unavailable") return;
+    if (answer === null) return;
+    if (answer.status === "unavailable") return onUnavailable?.();
     onClose();
     onDone(outcomeOf(answer, done));
   };

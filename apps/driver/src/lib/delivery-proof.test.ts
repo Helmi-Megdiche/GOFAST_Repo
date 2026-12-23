@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   base64urlToBytes,
   checkOfflineProof,
+  needsAgent,
   proofKinds,
   rejectedKey,
   type OfflineCheckInput,
@@ -88,5 +89,15 @@ describe("rejectedKey (what a 200 rejected tells the driver)", () => {
     expect(rejectedKey("missionEnded")).toBe("missionEnded");
     expect(rejectedKey("stateChanged")).toBe("stateChanged");
     expect(rejectedKey(null)).toBe("other");
+  });
+});
+
+describe("needsAgent (LIV-07, R401, T15)", () => {
+  it("T15 the COD level, a locked parcel or an asked one needs the agent, the others do not", () => {
+    expect(needsAgent("codeOrAgentPhoneWithSignatureAndPhoto", false, false)).toBe(true);
+    expect(needsAgent("codeOrPhotoWithPosition", false, false)).toBe(false);
+    expect(needsAgent("codeOrSignatureAndPhoto", false, false)).toBe(false);
+    expect(needsAgent("codeOrPhotoWithPosition", true, false)).toBe(true);
+    expect(needsAgent("codeOrSignatureAndPhoto", false, true)).toBe(true);
   });
 });

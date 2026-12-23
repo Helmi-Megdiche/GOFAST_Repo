@@ -160,6 +160,10 @@ export type ParcelMoveDecision =
       reasonNote: string | null;
     };
 
+/** LIV-07: what an agent sends and reads when validating a delivery by phone. */
+export type DeliveryValidationIn = components["schemas"]["DeliveryValidation"];
+export type StaffAgentValidationOut = components["schemas"]["StaffAgentValidation"];
+
 /** The storage of the loss moves. Each call takes the locks, calls `decide` with what it read, and writes what `decide` says (or nothing). */
 export interface DispatchPort {
   /** BOR5 (R505): charge or waive one failed pickup; the definer decides, replays and refuses. */
@@ -210,6 +214,13 @@ export interface DispatchPort {
     decide: (f: LockedParcel) => WeighDecision,
     now: () => Date,
   ): Promise<ParcelWeightOut>;
+  /** LIV-07: the definer locks, checks the role and the state, and answers the request (validated now or before). */
+  validateDelivery(
+    actor: Actor,
+    parcelId: string,
+    requestId: string,
+    now: () => Date,
+  ): Promise<StaffAgentValidationOut>;
   /** A staff move on a parcel (retry, found): lock, decide, write. */
   moveParcel(
     actor: Actor,
@@ -508,6 +519,15 @@ export class DispatchService {
       },
       this.now,
     );
+  }
+
+  /** LIV-07, R401: an agent validates the driver's request after calling the recipient. It moves no parcel. */
+  validateDelivery(
+    actor: Actor,
+    parcelId: string,
+    body: DeliveryValidationIn,
+  ): Promise<StaffAgentValidationOut> {
+    return this.d.port.validateDelivery(actor, parcelId, body.request_id, this.now);
   }
 
   /** Already at the target: 200, no event (RV-25). `from` must be the state the agent saw. The target is the domain's, never the caller's. */

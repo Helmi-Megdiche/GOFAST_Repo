@@ -13,7 +13,7 @@ import {
   type ProofRefusal,
 } from "@/lib/data";
 import { proofProcessed } from "@/components/delivery-memory";
-import { checkOfflineProof, proofKinds } from "@/lib/delivery-proof";
+import { checkOfflineProof } from "@/lib/delivery-proof";
 import { currentPosition } from "@/lib/position";
 
 /** The recipient's code has 4 digits (`checkOfflineCode`, contract `OfflineCheck`). */
@@ -25,7 +25,7 @@ const KEY =
 
 type Message =
   | { kind: "wrong"; left: number | null }
-  | { kind: "locked" | "cannotCheck" | "agentOnly" }
+  | { kind: "locked" | "cannotCheck" }
   | { kind: "refusal"; reason: MissionRefusal }
   | null;
 
@@ -67,8 +67,6 @@ export function CodeStep({ mission, parcelId }: { mission: Mission; parcelId: st
     setBlockedState(value);
   };
   const item = mission.items.find((i) => i.parcelId === parcelId);
-  const kinds = proofKinds(mission.proofLevel);
-  const hasOtherKind = kinds.length > 1;
   const detail = `/${locale}/missions/${mission.id}`;
 
   function press(digit: string) {
@@ -285,7 +283,7 @@ export function CodeStep({ mission, parcelId }: { mission: Mission; parcelId: st
       {message === null ? null : message.kind === "refusal" ? (
         <RefusalAlert reason={message.reason} />
       ) : (
-        <Alert tone={message.kind === "agentOnly" ? "info" : "error"} className="text-start">
+        <Alert tone="error" className="text-start">
           {message.kind === "wrong"
             ? message.left === null
               ? t("wrongNoCount")
@@ -323,27 +321,16 @@ export function CodeStep({ mission, parcelId }: { mission: Mission; parcelId: st
       <Button type="submit" size="lg" fullWidth disabled={code.length !== CODE_LENGTH || off}>
         {busy ? t("sending") : t("submit")}
       </Button>
-      {hasOtherKind && !blocked ? (
-        <Button
-          as={Link}
-          to={`${detail}/remise/${parcelId}/photo`}
-          size="lg"
-          fullWidth
-          variant="secondary"
-        >
-          {t("noCode")}
-        </Button>
-      ) : (
-        <Button
-          type="button"
-          size="lg"
-          fullWidth
-          variant="secondary"
-          onClick={() => setMessage({ kind: blocked ? "locked" : "agentOnly" })}
-        >
-          {t("noCode")}
-        </Button>
-      )}
+      {/* At the cash-on-delivery level, and once locked, the screen behind it asks an agent first (R401). */}
+      <Button
+        as={Link}
+        to={`${detail}/remise/${parcelId}/photo`}
+        size="lg"
+        fullWidth
+        variant="secondary"
+      >
+        {t("noCode")}
+      </Button>
     </form>
   );
 }
