@@ -4,6 +4,8 @@
 --   that the freight covered was then asked only at the next parcel move: the order is now judged when the collected amount changes.
 -- * BO-01, R208: the agents are told of a price that holds a delivery, refused or left unanswered (`weightPriceWaiting`): the kind,
 --   `gestion.order_alert` (from 0097) and the worker's `core.run_weight_price_alerts`.
+-- * LIV-06 (#480): `core.driver_mission_items` (from 0111, dropped and created: the result type changes) says what the mission did with each
+--   parcel (`outcome`: delivered, failed, or null).
 
 do $$
 begin
@@ -132,3 +134,50 @@ grant execute on function core.run_weight_price_alerts(timestamptz, integer) to 
 
 select set_config('role', 'none', true);
 revoke create on schema core from fastgo_order_writer;
+
+-- ---- the parcels of a mission --------------------------------------------------------------------------------------------------------------
+do $$
+begin
+  if not pg_has_role(current_user, 'fastgo_driver_writer', 'SET') then
+    raise exception 'fastgo_migrator must be allowed to switch to the role fastgo_driver_writer: run the server setup (infra/servers) first';
+  end if;
+end $$;
+grant create on schema core to fastgo_driver_writer;
+select set_config('role', 'fastgo_driver_writer', true);
+
+drop function core.driver_mission_items(uuid[], integer, integer, timestamptz);
+create function core.driver_mission_items(p_ids uuid[], p_limit integer, p_validity_s integer, p_at timestamptz)
+  returns table (mission_id uuid, parcel_id uuid, barcode text, offline_salt bytea, offline_iterations integer, offline_fingerprint text,
+                 max_attempts integer, valid_until timestamptz,
+                validation_requested_at timestamptz, validation_validated_at timestamptz, outcome text)
+  language sql stable security definer set search_path = pg_catalog, core, pg_temp as $$
+  select m.id, p.id, coalesce(p.barcode, ''),
+         case when k.ok then c.offline_salt end, case when k.ok then c.offline_iterations end, case when k.ok then c.offline_fingerprint end,
+         case when k.ok then p_limit - c.failed_attempts end,
+         case when k.ok then least(m.accepted_at + make_interval(secs => p_validity_s), c.expires_at) end,
+         v.requested_at, v.validated_at,
+         -- what THIS mission did with the parcel: a verified proof (code, or signature and photo) hands it over; a failure it recorded
+         case when m.kind <> 'delivery' then null
+              when exists (select 1 from core.proof_attempts a where a.mission_id = m.id and a.parcel_id = p.id and a.verdict = 'verified')
+                then 'delivered'
+              when exists (select 1 from core.mission_failures f where f.mission_id = m.id and f.parcel_id = p.id) then 'failed' end
+    from core.missions m
+    join core.parcels p on p.order_id = m.order_id
+         and p.status not in ('canceled') and (m.kind = 'pickup' or p.status not in ('to_collect', 'taken', 'at_depot'))
+         and (m.kind <> 'delivery' or core.delivery_leg_parcel(m.order_id, p.id, m.id, m.status, m.accepted_at))
+    left join core.delivery_codes c on c.parcel_id = p.id
+    left join core.agent_validations v on v.parcel_id = p.id and v.mission_id = m.id
+    cross join lateral (
+      select (m.kind = 'delivery' and m.status in ('accepted', 'arrived') and p.status = 'in_transit'
+              and c.offline_salt is not null and c.failed_attempts < p_limit and c.expires_at > p_at
+              and m.accepted_at + make_interval(secs => p_validity_s) > p_at
+              and not exists (select 1 from core.proof_attempts a where a.parcel_id = p.id and a.mission_id = m.id and a.verdict = 'rejected' and a.reason = 'codeInvalid')) as ok) k
+   where m.id = any (p_ids) and m.driver_id = core.app_user_id() and m.status in ('accepted', 'arrived', 'finished')
+     and exists (select 1 from core.accounts a where a.id = core.app_user_id() and a.role = 'driver' and a.status = 'active')
+   order by m.id, p.position, p.id
+$$;
+revoke execute on function core.driver_mission_items(uuid[], integer, integer, timestamptz) from public;
+grant execute on function core.driver_mission_items(uuid[], integer, integer, timestamptz) to fastgo_app;
+
+select set_config('role', 'none', true);
+revoke create on schema core from fastgo_driver_writer;
