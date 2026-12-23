@@ -1191,6 +1191,13 @@
    "prs": [511]
   },
   {
+   "id": "LEFT1",
+   "group": "borest",
+   "title": "Small leftovers: alert when a merchant does not accept a reweighed price, driver app with a full phone or two tabs, parcels already handed over",
+   "state": "done",
+   "prs": [519]
+  },
+  {
    "id": "RA13",
    "group": "borest",
    "title": "The merchant file import shows the later fees and keeps them",
