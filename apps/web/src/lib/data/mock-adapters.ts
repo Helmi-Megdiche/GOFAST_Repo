@@ -1,3 +1,5 @@
+import { startMockApplication, submitMockApplication, uploadMockDocument } from "./driver";
+import type { DriverApplicationPort } from "./ports";
 import { mockCompany, mockContract } from "./company";
 import { AuthRequiredError } from "../api/errors";
 import {
@@ -386,5 +388,15 @@ export function createMockMerchant(): MerchantPort {
       member(session);
       return archivePickupPoint(session, id);
     },
+  };
+}
+
+/** W08 (FE-05): the mock server of the driver application behind the port. */
+export function createMockDriverApplication(): DriverApplicationPort {
+  return {
+    kind: "mock",
+    start: startMockApplication,
+    upload: uploadMockDocument,
+    submit: ({ token, vehicle }) => submitMockApplication(token, vehicle),
   };
 }

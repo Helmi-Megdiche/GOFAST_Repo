@@ -3809,28 +3809,49 @@ native-speaker review before release (CLAUDE.md).
 | `devUi.typography.h4` | رقم التتبع | Numéro de suivi | [ ] |
 | `devUi.typography.lead` | توصيل سريع للوثائق والطرود. | Livraison express de plis et de colis. | [ ] |
 | `driver.eyebrow` | انضم إلى GOFAST | Rejoindre GOFAST | [ ] |
-| `driver.form.addFile` | إضافة ملف | Ajouter un fichier | [ ] |
+| `driver.form.change` | تغيير الملف | Changer de fichier | [ ] |
+| `driver.form.choose` | اختيار ملف | Choisir un fichier | [ ] |
 | `driver.form.documents.bankDetails` | المعطيات البنكية أو البريدية (RIB أو شهادة بريدية) | Coordonnées bancaires ou postales (RIB ou attestation postale) | [ ] |
 | `driver.form.documents.cin` | بطاقة التعريف الوطنية | Carte d'identité nationale (CIN) | [ ] |
 | `driver.form.documents.insurance` | شهادة التأمين | Attestation d'assurance | [ ] |
 | `driver.form.documents.licence` | رخصة السياقة المناسبة | Permis de conduire adapté | [ ] |
 | `driver.form.documents.registration` | البطاقة الرمادية | Carte grise | [ ] |
 | `driver.form.documents.vehiclePhoto` | صورة المركبة | Photo du véhicule | [ ] |
+| `driver.form.documentsCount` | {count} من {total} | {count} sur {total} | [ ] |
 | `driver.form.documentsHint` | صور أو ملفات PDF، بحد أقصى {size} ميغابايت للملف. | Images ou PDF, {size} Mo au maximum par fichier. | [ ] |
 | `driver.form.documentsTitle` | وثائقك | Vos documents | [ ] |
+| `driver.form.errors.infected` | لم يجتز هذا الملف فحص الأمان. اختر ملفًا آخر. | Ce fichier n'a pas passé le contrôle de sécurité. Choisissez-en un autre. | [ ] |
+| `driver.form.errors.tooManyUploads` | أُرسلت ملفات كثيرة لهذا الترشح. ابدأ من جديد. | Trop de fichiers envoyés pour cette candidature. Recommencez à zéro. | [ ] |
+| `driver.form.errors.unavailable` | انقطع الإرسال. تحقق من اتصالك ثم أعد المحاولة. | Envoi interrompu. Vérifiez votre connexion, puis réessayez. | [ ] |
+| `driver.form.expired` | انتهت مهلة الإرسال. أعد التحقق. معلوماتك ما زالت ظاهرة. | Le délai d'envoi est dépassé. Refaites la vérification. Vos informations restent affichées. | [ ] |
 | `driver.form.fullName` | الاسم الكامل | Nom complet | [ ] |
+| `driver.form.maybeSent` | لم يصلنا الرد. يمكنك إعادة الإرسال دون قلق: لن يُسجَّل إلا ترشح واحد. وإلى ذلك الحين لا يمكن تعديل معلوماتك. | La réponse n'est pas arrivée. Vous pouvez renvoyer sans risque : une seule candidature sera enregistrée. D'ici là, vos informations ne peuvent plus être modifiées. | [ ] |
+| `driver.form.named` | {action}: {document} | {action} : {document} | [ ] |
 | `driver.form.phone` | الهاتف | Téléphone | [ ] |
-| `driver.form.removeDocument` | إزالة الملف: {document} | Retirer le fichier : {document} | [ ] |
+| `driver.form.privacy` | سياسة الخصوصية | Politique de confidentialité | [ ] |
+| `driver.form.rejected` | تعذر إرسال الترشح. أعد المحاولة بعد قليل. | La candidature n'a pas pu être envoyée. Réessayez dans quelques instants. | [ ] |
 | `driver.form.requiredLabel` | مطلوب | obligatoire | [ ] |
+| `driver.form.restored` | استأنفنا ترشحك من حيث توقفت. | Nous avons repris votre candidature là où vous l'aviez laissée. | [ ] |
+| `driver.form.retake` | إعادة التقاط الصورة | Reprendre la photo | [ ] |
+| `driver.form.retry` | إعادة المحاولة | Réessayer | [ ] |
 | `driver.form.sending` | جارٍ الإرسال… | Envoi… | [ ] |
+| `driver.form.sendingDocuments` | جارٍ إرسال الوثائق… | Envoi des documents… | [ ] |
+| `driver.form.startOver` | البدء من جديد | Recommencer à zéro | [ ] |
+| `driver.form.startUnavailable` | تعذر إرسال التحقق. تحقق من اتصالك ثم أعد المحاولة. | La vérification n'a pas pu être envoyée. Vérifiez votre connexion, puis réessayez. | [ ] |
+| `driver.form.state.queued` | في انتظار الإرسال | En attente d'envoi | [ ] |
+| `driver.form.state.received` | تم الاستلام | Reçu | [ ] |
+| `driver.form.state.toAdd` | للإضافة | À ajouter | [ ] |
+| `driver.form.state.uploading` | جارٍ الإرسال… | Envoi en cours… | [ ] |
+| `driver.form.state.waitingCheck` | في انتظار التحقق من أنك لست روبوتًا | En attente de la vérification anti-robot | [ ] |
 | `driver.form.submit` | إرسال ترشحي | Envoyer ma candidature | [ ] |
+| `driver.form.take` | التقاط صورة | Prendre une photo | [ ] |
 | `driver.form.title` | الترشح | Candidature | [ ] |
 | `driver.form.vehicle` | المركبة | Véhicule | [ ] |
 | `driver.form.vehicles.car` | سيارة | Voiture | [ ] |
 | `driver.form.vehicles.lightVan` | مركبة نفعية خفيفة | Utilitaire léger | [ ] |
 | `driver.form.vehicles.motorbike` | دراجة نارية | Moto | [ ] |
 | `driver.form.vehicles.scooter` | سكوتر | Scooter | [ ] |
-| `driver.form.zone` | المنطقة المفضلة | Zone souhaitée | [ ] |
+| `driver.form.verified` | نجح التحقق. | Vérification réussie. | [ ] |
 | `driver.needs.licence` | رخصة سياقة سارية، إذا كانت مركبتك تتطلبها | Un permis valide, si votre véhicule en demande un | [ ] |
 | `driver.needs.phone` | هاتف أندرويد 10 أو أحدث، أو آيفون بنظام iOS 16.4 أو أحدث | Un téléphone Android 10 ou plus, ou un iPhone sous iOS 16.4 ou plus | [ ] |
 | `driver.needs.title` | ما تحتاج إليه | Ce qu'il vous faut | [ ] |
@@ -3840,6 +3861,8 @@ native-speaker review before release (CLAUDE.md).
 | `driver.process.check` | نتحقق من وثائقك | Nous vérifions vos documents | [ ] |
 | `driver.process.title` | كيف تتم العملية | Comment ça se passe | [ ] |
 | `driver.process.train` | تتدرب ميدانيًا | Vous êtes formé sur le terrain | [ ] |
+| `driver.success.contact` | سنتصل بك على الرقم <phone>{number}</phone>. | Nous vous contacterons au <phone>{number}</phone>. | [ ] |
+| `driver.success.keep` | احتفظ بهذا المرجع. | Gardez cette référence. | [ ] |
 | `driver.success.reference` | المرجع | Référence | [ ] |
 | `driver.success.text` | سنتحقق من وثائقك. | Nous vérifions vos documents. | [ ] |
 | `driver.success.title` | تم إرسال الترشح. | Candidature envoyée. | [ ] |
@@ -4350,7 +4373,6 @@ native-speaker review before release (CLAUDE.md).
 | `forms.serverErrors.attachmentTooLarge` | حجم الملف يتجاوز 5 ميغابايت. | Le fichier dépasse 5 Mo. | [ ] |
 | `forms.serverErrors.captchaFailed` | فشل التحقق من أنك لست روبوتًا. حاول مرة أخرى. | La vérification anti-robot a échoué. Réessayez. | [ ] |
 | `forms.serverErrors.invalidTrackingCode` | رقم التتبع يشبه ‎FG-7K4M-2QXP‎. | Le numéro de suivi ressemble à FG-7K4M-2QXP. | [ ] |
-| `forms.serverErrors.vehicleInvalid` | اختر مركبة من القائمة. | Choisissez un véhicule de la liste. | [ ] |
 | `help.noResult` | لا يوجد سؤال يطابق بحثك. | Aucune question ne correspond à votre recherche. | [ ] |
 | `help.notFound.cta` | اتصل بنا | Nous contacter | [ ] |
 | `help.notFound.title` | لم تجد ما تبحث عنه؟ | Vous n'avez pas trouvé ? | [ ] |

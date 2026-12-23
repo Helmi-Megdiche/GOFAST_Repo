@@ -723,13 +723,10 @@
         "car": "Car",
         "lightVan": "Light van"
       },
-      "zone": "Preferred area",
       "submit": "Send my application",
       "sending": "Sending…",
       "documentsTitle": "Your documents",
       "documentsHint": "Images or PDF, {size} MB at most per file.",
-      "addFile": "Add a file",
-      "removeDocument": "Remove the file: {document}",
       "documents": {
         "cin": "National ID card (CIN)",
         "licence": "Driving licence for your vehicle",
@@ -738,12 +735,42 @@
         "vehiclePhoto": "Vehicle photo",
         "bankDetails": "Bank or postal details (RIB or postal certificate)"
       },
-      "requiredLabel": "required"
+      "requiredLabel": "required",
+      "documentsCount": "{count} of {total}",
+      "named": "{action}: {document}",
+      "take": "Take a photo",
+      "retake": "Retake the photo",
+      "choose": "Choose a file",
+      "change": "Change the file",
+      "retry": "Try again",
+      "state": {
+        "toAdd": "To add",
+        "waitingCheck": "Waiting for the robot check",
+        "queued": "Waiting to be sent",
+        "uploading": "Sending…",
+        "received": "Received"
+      },
+      "errors": {
+        "infected": "This file did not pass the security check. Choose another one.",
+        "unavailable": "Sending was interrupted. Check your connection, then try again.",
+        "tooManyUploads": "Too many files sent for this application. Start over."
+      },
+      "privacy": "Privacy policy",
+      "verified": "Check passed.",
+      "startUnavailable": "The check could not be sent. Check your connection, then try again.",
+      "expired": "The time to send has run out. Do the check again. Your details are still here.",
+      "sendingDocuments": "Sending your documents…",
+      "restored": "We picked up your application where you left it.",
+      "startOver": "Start over",
+      "maybeSent": "The answer did not arrive. You can safely send again: only one application will be recorded. Until then, your details cannot be changed.",
+      "rejected": "The application could not be sent. Try again in a moment."
     },
     "success": {
       "title": "Application sent.",
       "reference": "Reference",
-      "text": "We will check your documents."
+      "text": "We will check your documents.",
+      "keep": "Keep this reference.",
+      "contact": "We will contact you on <phone>{number}</phone>."
     }
   },
   "legal": {
@@ -808,8 +835,7 @@
     "serverErrors": {
       "attachmentTooLarge": "The file is larger than 5 MB.",
       "captchaFailed": "The anti-robot check failed. Try again.",
-      "invalidTrackingCode": "A tracking number looks like FG-7K4M-2QXP.",
-      "vehicleInvalid": "Choose a vehicle from the list."
+      "invalidTrackingCode": "A tracking number looks like FG-7K4M-2QXP."
     }
   },
   "home": {
