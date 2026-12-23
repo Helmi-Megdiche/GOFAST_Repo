@@ -72,6 +72,7 @@ const alert = async (
     entityId?: string | null;
     driver?: string | null;
     at?: string;
+    key?: string;
   } = {},
 ): Promise<string> =>
   (
@@ -85,7 +86,7 @@ const alert = async (
         o.driver ?? null,
         o.entity ?? "ttn",
         o.entityId ?? null,
-        randomUUID(),
+        o.key ?? randomUUID(),
         o.at ?? "2026-12-01T08:00:00Z",
       ],
     )
@@ -572,8 +573,8 @@ describe("RA7 BO-01: the server closes what is settled", () => {
     await pass(at);
     for (const id of ids) await closedAt(id, at);
   }
-  const orderAlert = (kind: string, rule: string, role: string, order: string) =>
-    alert({ kind, rule, role, entity: "order", entityId: order, at: "2026-12-01T08:00:00Z" });
+  const orderAlert = (kind: string, rule: string, role: string, order: string, key?: string) =>
+    alert({ kind, rule, role, entity: "order", entityId: order, at: "2026-12-01T08:00:00Z", key });
   const order = async (o: { n?: number; orderStatus?: string; parcelStatus?: string } = {}) => {
     const d = await env.driver();
     return { d, ...(await env.delivery(d.id, { n: 1, ...o })) };
@@ -587,17 +588,37 @@ describe("RA7 BO-01: the server closes what is settled", () => {
     await closes([id], () => setOrder(m.order, "confirmed"));
   });
 
-  it("RA7 BO-01: missionRefusals closes on a mission accepted after the alert, not before", async () => {
+  it("RA7 BO-01 R303: missionRefusals of a delivery closes on a delivery mission accepted after the alert", async () => {
     const m = await order({ orderStatus: "picked_up" });
-    await env.q(
-      `insert into core.missions (order_id, driver_id, kind, status, offered_at, accepted_at, finished_at)
-       values ($1, $2, 'pickup', 'finished', '2026-11-30T08:00:00Z', '2026-11-30T09:00:00Z', '2026-11-30T10:00:00Z')`,
-      [m.order, m.d.id],
+    const id = await orderAlert(
+      "missionRefusals",
+      "R303",
+      "logistics",
+      m.order,
+      `R303:${m.order}:delivery:0`,
     );
-    const id = await orderAlert("missionRefusals", "R303", "logistics", m.order);
     await closes([id], async () => {
       expect((await env.accept(m.d, m.mission)).statusCode).toBe(200);
     });
+  });
+
+  it("RA7 BO-01 R303: missionRefusals of a pickup outlives an acceptance (it is raised once per order) and closes once picked up", async () => {
+    const m = await order({ orderStatus: "assigned", parcelStatus: "to_collect" });
+    const id = await orderAlert("missionRefusals", "R303", "logistics", m.order, `R303:${m.order}`);
+    await env.q(
+      `insert into core.missions (order_id, driver_id, kind, status, offered_at, accepted_at, finished_at)
+       values ($1, $2, 'pickup', 'finished', '2026-12-01T09:00:00Z', '2026-12-01T09:01:00Z', '2026-12-01T10:00:00Z')`,
+      [m.order, m.d.id],
+    );
+    await pass(next());
+    await stillOpen(id);
+    // the pickup failed and a retry put the order back: drivers can refuse again, the alert must still be there
+    for (const status of ["pickup_failed", "confirmed"]) {
+      await setOrder(m.order, status);
+      await pass(next());
+      await stillOpen(id);
+    }
+    await closes([id], () => setOrder(m.order, "picked_up"));
   });
 
   it("RA7 BO-01: missionRefusals closes when the order is in a final state", async () => {
@@ -726,16 +747,16 @@ describe("RA7 BO-01: the server closes what is settled", () => {
     await closes(ids, () => move(id, "counted"));
   });
 
-  it("RA7 BO-01: the cash gaps close when the session is escalated or closed, cashEscalated only when closed", async () => {
+  it("RA7 BO-01: cashGap closes when the session is escalated or closed, cashEscalated only when closed, cashCollectionGap (R703) never by itself", async () => {
     for (const end of ["escalated", "closed"]) {
       const id = await session();
-      const ids = [
-        await cashAlert("cashGap", "R703", "accountant", id),
-        await cashAlert("cashCollectionGap", "R703", "accountant", id),
-      ];
+      const gap = await cashAlert("cashGap", "R703", "accountant", id);
+      // The count is compared with what the driver says he collected: a customer who paid less leaves no gap at the count.
+      const paidLess = await cashAlert("cashCollectionGap", "R703", "accountant", id);
       await pass(next());
       await move(id, "gapPending");
-      await closes(ids, () => move(id, end));
+      await closes([gap], () => move(id, end));
+      await stillOpen(paidLess);
     }
     const id = await session();
     await move(id, "escalated");
@@ -760,6 +781,7 @@ describe("RA7 BO-01: the server closes what is settled", () => {
       "driverAlertsRepeated",
       "ttnDown",
       "ttnRejected",
+      "cashCollectionGap",
     ];
     const open: string[] = [];
     for (const kind of click) open.push(await alert({ kind, entity: "order", entityId: m.order }));

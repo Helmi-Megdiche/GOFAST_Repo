@@ -22,27 +22,29 @@ export const LIVE_EVENTS = [
 ] as const;
 export type LiveEventName = (typeof LIVE_EVENTS)[number];
 
-export const ALERT_KINDS: readonly StaffAlertKind[] = [
-  "missionRefusals",
-  "ceilingWarn",
-  "cashCeiling",
-  "cashNotRemitted",
-  "cashGap",
-  "cashCollectionGap",
-  "cashEscalated",
-  "proofFar",
-  "proofCodeRepeated",
-  "proofRejected",
-  "proofTampered",
-  "proofStateChanged",
-  "proofMissing",
-  "driverAlertsRepeated",
-  "ttnDown",
-  "ttnRejected",
-  "confirmationWaiting",
-  "attemptsExhausted",
-  "agentValidationRequested",
-];
+/** Every kind of the contract: a record, so a kind added there does not compile here until it is listed. */
+const KINDS: Record<StaffAlertKind, true> = {
+  missionRefusals: true,
+  ceilingWarn: true,
+  cashCeiling: true,
+  cashNotRemitted: true,
+  cashGap: true,
+  cashCollectionGap: true,
+  cashEscalated: true,
+  proofFar: true,
+  proofCodeRepeated: true,
+  proofRejected: true,
+  proofTampered: true,
+  proofStateChanged: true,
+  proofMissing: true,
+  driverAlertsRepeated: true,
+  ttnDown: true,
+  ttnRejected: true,
+  confirmationWaiting: true,
+  attemptsExhausted: true,
+  agentValidationRequested: true,
+};
+export const ALERT_KINDS = Object.keys(KINDS) as readonly StaffAlertKind[];
 
 /** The alerts about cash (R701): the only ones that make the cash screen (A22) read again. */
 export const CASH_ALERT_KINDS: readonly StaffAlertKind[] = [

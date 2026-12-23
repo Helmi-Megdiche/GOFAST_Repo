@@ -5,6 +5,8 @@
 --   through definers.
 -- * `core.staff_alert_page` and `core.set_staff_alert_handled`: the two routes. A role reads its own alerts only, in ONE place:
 --   `core.own_staff_alerts`. Definers, so that the accountant and Direction get the order number and the names too.
+-- * PROVISIONAL (the cahier is silent): a role reads its own alerts only; an alert is handled by a click or once its subject is settled; a
+--   handled alert is never erased.
 -- * `alert.updated` on the live outbox whenever `handled_at` changes.
 -- * `core.run_staff_alerts`, the worker's pass: raises `proofMissing` (R407) and closes the alerts whose subject is settled.
 
@@ -169,7 +171,8 @@ end $$;
 revoke execute on function gestion.mission_alert(text, text, text, uuid, uuid, jsonb, text, timestamptz) from public;
 grant execute on function gestion.mission_alert(text, text, text, uuid, uuid, jsonb, text, timestamptz) to fastgo_order_writer;
 
--- The alerts of a cash session that is settled (R304, R701, R703, R704): the cash tables are this role's.
+-- The alerts of a cash session that is settled (R304, R701, R703, R704): the cash tables are this role's. `cashCollectionGap` is NOT here: the
+-- count is compared with what the driver says he collected, so a session closes with no gap while the customer paid less. Only a click.
 create function gestion.close_cash_alerts(p_at timestamptz) returns integer
   language plpgsql security definer set search_path = pg_catalog, core, gestion, pg_temp as $$
 declare
@@ -182,7 +185,7 @@ begin
         where s.id = case when a.entity_id ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then a.entity_id::uuid end
           and case
                 when a.kind in ('ceilingWarn', 'cashCeiling', 'cashNotRemitted') then s.status not in ('open', 'declared')
-                when a.kind in ('cashGap', 'cashCollectionGap') then s.status in ('escalated', 'closed')
+                when a.kind = 'cashGap' then s.status in ('escalated', 'closed')
                 when a.kind = 'cashEscalated' then s.status = 'closed'
                 else false
               end);
@@ -252,7 +255,12 @@ begin
         when 'missionRefusals' then x.entity = 'order' and (
           exists (select 1 from core.orders o where o.id = x.ref
                    and o.status in ('delivered', 'partially_delivered', 'returned', 'lost', 'canceled'))
-          or exists (select 1 from core.missions m where m.order_id = x.ref and m.accepted_at > x.created_at))
+          -- A pickup's alert is written once per order (its key, 0097), so an acceptance is not the end: a failed pickup can be refused again.
+          -- A delivery's is written once per series, which an acceptance ends.
+          or (x.dedupe_key = 'R303:' || x.ref::text
+              and exists (select 1 from core.orders o where o.id = x.ref and o.status in ('picked_up', 'in_transit')))
+          or (x.dedupe_key like 'R303:%:delivery:%'
+              and exists (select 1 from core.missions m where m.order_id = x.ref and m.kind = 'delivery' and m.accepted_at > x.created_at)))
         when 'agentValidationRequested' then x.entity = 'parcel' and x.ref is not null and not exists (
           select 1 from core.agent_validations v
            where v.parcel_id = x.ref and v.validated_at is null and core.delivery_validatable(v.mission_id, v.parcel_id))
