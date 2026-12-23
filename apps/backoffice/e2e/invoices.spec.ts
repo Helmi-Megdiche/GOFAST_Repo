@@ -268,7 +268,7 @@ test("CMD-10 A20: a discounted line shows the transport before discount, then th
   });
   for (const [locale, freight, discount] of [
     ["fr", "Livraison Standard", "Remise (code promo)"],
-    ["ar", null, "تخفيض (رمز التخفيض)"],
+    ["ar", null, "تخفيض (الرمز الترويجي)"],
   ] as const) {
     await page.goto(`/${locale}/factures/${INV_UNPAID}`);
     const lines = page.locator("main tbody").first().getByRole("row");
