@@ -187,7 +187,7 @@ export function PriceSimulator() {
               />
             </Field>
           ))}
-          <div className="grid grid-cols-[minmax(0,1fr)_7.5rem] items-start gap-3">
+          <div className="grid grid-cols-2 items-start gap-3">
             <Field label={parcel("typeLegend")}>
               <Select
                 name="parcelType"

@@ -48,6 +48,7 @@ import {
  * 1 failed sign-in on the closed account's phone, 2 codes (SMK-01, SMK-10); the seed adds, on a fresh database, 2
  * sign-up attempts and 2 codes (customer and merchant), and 1 sign-in on each of their phones. SMK-14 is a guest with no
  * account: 1 driver application (1 upload token of the 10 per IP per hour, 6 files, 1 sending of the 30 per IP per hour).
+ * SMK-15 and SMK-16 are a visitor too: 1 read of the zone outlines, 1 quote and 1 contact request, no account.
  */
 
 type Me = { name: string; phone: string; phone_verified: boolean };
@@ -678,6 +679,55 @@ test("SMK-14 FE-05 BO-11: a guest sends a driver application, the six papers thr
   expect(response.status(), "the API records the application").toBe(201);
   const { reference } = (await response.json()) as { reference: string };
   expect(reference).toMatch(/^CL-\d{4,}$/);
+  await expect(main(page).getByText(reference, { exact: true })).toBeVisible();
+});
+
+// ── SMK-15, SMK-16 ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+test("SMK-15 FE-10 R204: the zones page draws the API's zones, and the simulator shows the quote the API sent", async ({
+  page,
+}) => {
+  const drawn = page.waitForResponse(answered("GET", "/v1/zone-outlines"));
+  await page.goto("/fr/zones");
+  const response = await drawn;
+  expect(response.status(), "GET /v1/zone-outlines").toBe(200);
+  const { items } = (await response.json()) as { items: { name: string; outline: unknown }[] };
+  const shapes = items.filter((zone) => zone.outline !== null);
+  expect(shapes.length, "the migrations load the délégations").toBeGreaterThan(40);
+  await expect(main(page).locator("svg path[data-zone]")).toHaveCount(shapes.length);
+
+  await page.getByRole("link", { name: fr.simulator.title }).click();
+  const simulator = page.getByRole("region", { name: fr.simulator.title });
+  const from = simulator.locator('select[name="departure"]');
+  await expect(from.getByRole("option", { name: FROM_ZONE, exact: true })).toBeAttached();
+  await from.selectOption({ label: FROM_ZONE });
+  await simulator.locator('select[name="arrival"]').selectOption({ label: TO_ZONE });
+  const quoted = page.waitForResponse(quoteFor("standard"));
+  await simulator.getByRole("button", { name: fr.simulator.submit }).click();
+  const answer = await quoted;
+  expect(answer.status(), "POST /v1/quotes from the simulator").toBe(201);
+  const { total_millimes } = (await answer.json()) as Quote;
+  const [dinars, millimes] = [Math.floor(total_millimes / 1000), total_millimes % 1000];
+  await expect(simulator.getByTestId("estimate")).toContainText(
+    `${dinars},${String(millimes).padStart(3, "0")}`,
+  );
+});
+
+test("SMK-16 FE-11: a merchant's quote request opens a ticket on the API", async ({ page }) => {
+  await page.goto("/fr/commercants");
+  const form = main(page).locator("#devis");
+  const shop = form.getByLabel(fr.merchants.form.shop);
+  await reactAttached(shop);
+  await shop.fill("Boutique Fumée");
+  await form.getByLabel(fr.contact.form.phone).fill("21 000 094");
+  await form.getByLabel(fr.contact.form.email).fill("boutique@example.test");
+  await form.getByLabel(fr.merchants.form.volume).selectOption({ index: 2 });
+  await form.getByRole("checkbox", { name: fr.contact.form.captcha }).click();
+  await expect(form.getByRole("checkbox", { name: fr.contact.captcha.verified })).toBeChecked();
+  const sent = page.waitForResponse(answered("POST", "/v1/contact-requests"));
+  await form.getByRole("button", { name: fr.merchants.talk.cta }).click();
+  const response = await sent;
+  expect(response.status(), "the API opens the ticket").toBe(201);
+  const { reference } = (await response.json()) as { reference: string };
   await expect(main(page).getByText(reference, { exact: true })).toBeVisible();
 });
 
