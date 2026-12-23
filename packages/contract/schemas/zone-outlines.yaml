@@ -1,0 +1,32 @@
+# FE-10: the public coverage map (screen W05). Names and shapes only; the staff map with the activity of the day is `ZoneMap` in zones.yaml.
+ZoneOutline:
+  type: object
+  required: [id, name, name_ar, name_en, governorate, governorate_ar, governorate_en, outline]
+  additionalProperties: false
+  properties:
+    id:
+      description: The `id` of the same zone in `ServiceCatalog.zones`, to use as `zone_id` of a zone check or a quote.
+      $ref: "common.yaml#/ResourceId"
+    name: { type: string, description: The name in French. }
+    name_ar: { type: string }
+    name_en: { type: string }
+    governorate: { type: string }
+    governorate_ar: { type: string }
+    governorate_en: { type: string }
+    outline:
+      description: >-
+        The coordinates of a GeoJSON MultiPolygon, simplified for display. Never use it to decide in which zone a point is. Null while the zone
+        has no outline: it is served all the same.
+      oneOf:
+        - type: array
+          items: { $ref: "dispatch-map.yaml#/MapPolygon" }
+        - type: "null"
+ZoneOutlines:
+  type: object
+  required: [items]
+  additionalProperties: false
+  properties:
+    items:
+      type: array
+      description: By governorate, then by French name. Not paged, the map needs all of them.
+      items: { $ref: "#/ZoneOutline" }
