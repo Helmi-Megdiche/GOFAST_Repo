@@ -9,6 +9,7 @@ import { useMissions } from "@/components/missions-provider";
 import { BackLink, RefusalAlert, StepHeading } from "@/components/pickup-parts";
 import type { Mission, MissionRefusal } from "@/lib/data";
 import type { Outcome } from "@/lib/delivery-sender";
+import { missionEndOf, parcelStateOf } from "@/lib/parcel-state";
 import { PHOTO_ACCEPT, preparePhoto } from "@/lib/photo";
 import { currentPosition } from "@/lib/position";
 
@@ -32,9 +33,7 @@ export function FailStep({ mission }: { mission: Mission }) {
   const locale = useLocale();
   const navigate = useNavigate();
   const { delivery } = useMissions();
-  const open = mission.items.filter(
-    (i) => delivery.parcelState(mission.id, i.parcelId) === "inTransit",
-  );
+  const open = mission.items.filter((i) => parcelStateOf(delivery, mission.id, i) === "inTransit");
   const [chosen, setChosen] = useState<string[]>(() => open.map((i) => i.parcelId));
   const [reason, setReason] = useState<FailureReason | null>(null);
   const [text, setText] = useState("");
@@ -83,11 +82,6 @@ export function FailStep({ mission }: { mission: Mission }) {
     setPhoto(ready);
   }
 
-  const missionEnd = () => ({
-    parcelIds: mission.items.map((i) => i.parcelId),
-    cashMillimes: mission.cashMillimes,
-  });
-
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (busy || preparing) return;
@@ -95,7 +89,7 @@ export function FailStep({ mission }: { mission: Mission }) {
     if (kept !== null) {
       setBusy(true);
       setProblem(null);
-      return answer(await delivery.wait(kept, { left: signal, mission: missionEnd() }));
+      return answer(await delivery.wait(kept, { left: signal, mission: missionEndOf(mission) }));
     }
     if (chosen.length === 0) return setProblem({ kind: "parcels" });
     if (reason === null) return setProblem({ kind: "reason" });
@@ -131,7 +125,7 @@ export function FailStep({ mission }: { mission: Mission }) {
           files: photos.some((p) => p.photoId === null) ? [{ id: file, blob: photo }] : [],
           position: currentPosition(5000),
           left: signal,
-          mission: missionEnd(),
+          mission: missionEndOf(mission),
         },
       ),
     );

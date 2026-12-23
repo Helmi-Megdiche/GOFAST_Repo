@@ -102,4 +102,13 @@ describe("mission details (LIV-10)", () => {
     await mount(<DeliveryDetail mission={mission("arrived")} />);
     expect(host.textContent).toContain(words);
   });
+
+  it("LIV-06 #480 a parcel the server says delivered is handed over, with no 'Remettre'", async () => {
+    const one = mission("arrived") as unknown as { items: object[] };
+    one.items = [{ parcelId: "p1", barcode: "FG-X-1", outcome: "delivered" }];
+    await mount(<DeliveryDetail mission={one as never} />);
+    expect(host.textContent).toContain(t.delivery.handedOver);
+    expect(host.textContent).toContain(t.delivery.allSettled);
+    expect(host.querySelector(`a[href*="/remise/"]`)).toBeNull();
+  });
 });

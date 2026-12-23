@@ -17,6 +17,7 @@ import type {
 } from "@/lib/data";
 import type { Outcome } from "@/lib/delivery-sender";
 import { needsAgent, proofKinds, problemKey } from "@/lib/delivery-proof";
+import { missionEndOf } from "@/lib/parcel-state";
 import { PHOTO_ACCEPT, preparePhoto } from "@/lib/photo";
 import { currentPosition } from "@/lib/position";
 
@@ -152,11 +153,6 @@ export function PhotoStep({ mission, parcelId }: { mission: Mission; parcelId: s
     }
   }
 
-  const missionEnd = () => ({
-    parcelIds: mission.items.map((i) => i.parcelId),
-    cashMillimes: mission.cashMillimes,
-  });
-
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (busy || preparing || over) return;
@@ -165,7 +161,7 @@ export function PhotoStep({ mission, parcelId }: { mission: Mission; parcelId: s
       setBusy(true);
       setProblem(null);
       return void answer(
-        await delivery.wait(kept, { left: signal, mission: missionEnd() }),
+        await delivery.wait(kept, { left: signal, mission: missionEndOf(mission) }),
         photoOnly,
       );
     }
@@ -232,7 +228,7 @@ export function PhotoStep({ mission, parcelId }: { mission: Mission; parcelId: s
         files,
         ...(here === undefined ? {} : { position: here }),
         left: signal,
-        mission: missionEnd(),
+        mission: missionEndOf(mission),
       },
     );
     answer(outcome, signature === null);

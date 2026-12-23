@@ -8,6 +8,7 @@ import { useMissions } from "@/components/missions-provider";
 import { BackLink, RefusalAlert, StepHeading } from "@/components/pickup-parts";
 import type { Mission, MissionRefusal, ProofPosition, ProofRefusal } from "@/lib/data";
 import { checkOfflineProof } from "@/lib/delivery-proof";
+import { missionEndOf } from "@/lib/parcel-state";
 import { currentPosition } from "@/lib/position";
 
 /** The recipient's code has 4 digits (`checkOfflineCode`, contract `OfflineCheck`). */
@@ -117,10 +118,7 @@ export function CodeStep({ mission, parcelId }: { mission: Mission; parcelId: st
           maxAttempts: item.offlineCheck?.maxAttempts ?? null,
         },
         left: signal,
-        mission: {
-          parcelIds: mission.items.map((i) => i.parcelId),
-          cashMillimes: mission.cashMillimes,
-        },
+        mission: missionEndOf(mission),
       },
     );
     setBusy(false);

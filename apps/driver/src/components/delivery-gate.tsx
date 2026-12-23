@@ -4,6 +4,7 @@ import { useLocale } from "use-intl";
 import { useMissions } from "@/components/missions-provider";
 import { MissionGate, useRouteMission } from "@/components/pickup-parts";
 import type { Mission } from "@/lib/data";
+import { parcelStateOf } from "@/lib/parcel-state";
 
 /**
  * The delivery screens below `missions/:id` need an `arrived` delivery mission (and, with `parcelId`, a parcel still to hand over).
@@ -21,6 +22,7 @@ export function DeliveryGate({
   const { delivery } = useMissions();
   const locale = useLocale();
   const navigate = useNavigate();
+  const item = mission?.items.find((i) => i.parcelId === parcelId);
   const notReady =
     mission !== undefined &&
     mission !== null &&
@@ -29,8 +31,7 @@ export function DeliveryGate({
       // A proof that just ended the mission goes to AL13: this screen must not pull the driver back to the mission.
       (withParcel &&
         delivery.finished(mission.id) === null &&
-        (!mission.items.some((i) => i.parcelId === parcelId) ||
-          delivery.parcelState(mission.id, parcelId) !== "inTransit")));
+        (item === undefined || parcelStateOf(delivery, mission.id, item) !== "inTransit")));
   useEffect(() => {
     if (notReady) void navigate(`/${locale}/missions/${id}`, { replace: true });
   }, [notReady, navigate, locale, id]);

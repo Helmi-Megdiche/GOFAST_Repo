@@ -776,4 +776,31 @@ describe("LIV-10 photos taken without network (T16, T18)", () => {
     expect(host.textContent).toContain(t.offline.noRoom);
     expect(path).toBe("/");
   });
+
+  describe("LIV-06 #480 a parcel the server already settled, on a phone that lost its memory", () => {
+    const settled = (outcome: "delivered" | "failed") => {
+      const one = mission() as unknown as { items: object[] };
+      return {
+        ...one,
+        cashMillimes: 48_500,
+        items: [
+          one.items[0],
+          { parcelId: "p2", barcode: "FG-X-2", offlineCheck: null, outcome },
+        ],
+      } as never;
+    };
+  
+    it("LIV-06 the failed delivery does not offer it again", async () => {
+      await show(<FailStep mission={settled("delivered")} />);
+      expect(host.querySelectorAll('input[type="checkbox"]')).toHaveLength(1);
+      expect(host.textContent).not.toContain("FG-X-2");
+    });
+  
+    it("LIV-08 the other parcel is the last one: AL12 opens while its proof waits", async () => {
+      port.uploadPhoto.mockResolvedValue({ ok: false, reason: "unavailable", offline: true });
+      await show(<PhotoStep mission={settled("delivered")} parcelId={PARCEL} />);
+      await signAndSend();
+      expect(path).toBe("/fr/missions/m1/especes");
+    });
+  });
 });
