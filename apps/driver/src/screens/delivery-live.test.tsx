@@ -67,6 +67,7 @@ const mission = {
     barcode: `FG-X-${i}`,
     offlineCheck: null,
     agentValidation: null,
+    outcome: null,
   })),
 } as never;
 
@@ -296,7 +297,7 @@ describe("LIV-10 the photo screen on the real memory", () => {
     await act(async () => {
       again = await provider.delivery!.submit({ kind: "proof", ...codeOfA(), parcelId: B });
     });
-    expect(again).toEqual({ kind: "waiting" });
+    expect(again).toMatchObject({ kind: "waiting" });
     const next: { out: unknown } = { out: null };
     act(
       () =>

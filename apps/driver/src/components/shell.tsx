@@ -4,6 +4,7 @@ import { Icon, Logo, cn, type IconName } from "@fastgo/ui";
 import { MissionsProvider } from "@/components/missions-provider";
 import { OfferAlerts } from "@/components/offer-alert";
 import { PositionTracker } from "@/components/position-tracker";
+import { UnsavedWarning } from "@/components/unsaved-warning";
 
 const TABS: { to: string; icon: IconName; label: "missions" | "cash" | "profile" }[] = [
   { to: "missions", icon: "list", label: "missions" },
@@ -37,6 +38,7 @@ function ShellFrame() {
         <Logo variant="on-dark" alt={t("logoAlt")} className="h-8" />
       </header>
       <main id="main" className="mx-auto flex w-full max-w-xl flex-1 flex-col">
+        <UnsavedWarning />
         <Outlet />
       </main>
       {!isStep && (

@@ -102,8 +102,11 @@ export type SubmitOptions = {
 };
 
 export type Outcome =
-  /** A proof or failed delivery of one of these parcels already waits: nothing was added. */
-  | { kind: "waiting" }
+  /**
+   * A proof or failed delivery of one of these parcels already waits: nothing was added. `parcelIds`: the parcels of the mission that
+   * wait.
+   */
+  | { kind: "waiting"; parcelIds: string[] }
   | { kind: "done"; missionStatus: string; due: boolean }
   /** No answer yet, the sending goes on behind. `due`: the last parcel of a mission with cash, AL12 is to be entered now. */
   | {
@@ -138,6 +141,8 @@ export type SenderSnapshot = {
   /** The items a screen waits for: they do not show as waiting yet. */
   watched: ReadonlySet<string>;
   sending: boolean;
+  /** #490: the last write of the row failed and something waits to be sent, so it lives in memory only. */
+  unsaved: boolean;
   /** Counts the finished runs: the retry timer is armed again after each. */
   runs: number;
 };
@@ -256,11 +261,15 @@ export class DeliverySender {
   private alive = true;
   /** A write failed: the memory is the base until one works again. */
   private dirty = false;
+  /** Every item id this memory has held: a stored item not among them was added by another tab. */
+  private held = new Set<string>();
   private watched = new Map<string, AbortSignal | undefined>();
   private waiters = new Map<string, Waiter>();
   /** The images of the items, also here so that a phone whose photo store is full still sends. */
   private blobs = new Map<string, Blob>();
   private unstored = new Set<string>();
+  /** By file, the release of the Web Lock that says "this tab holds that image in memory" (the store refused it). */
+  private claims = new Map<string, () => void>();
   /** What an item still waits for before it can be sent: its images and position, or the phone's check of its code. */
   private preparing = new Map<string, Promise<void>>();
   private inFlight = new Set<string>();
@@ -277,6 +286,7 @@ export class DeliverySender {
     // Written back: what a load forgets (a finished delivery whose cash is sent) must not come back with the next read.
     if (readItem(queueKey(driverId)) !== null) saveQueue(driverId, loaded);
     this.state = { ...loaded, settled: {} };
+    this.hold();
     this.snapshot = this.shot();
   }
 
@@ -317,15 +327,22 @@ export class DeliverySender {
   submit(action: PendingAction, options: SubmitOptions = {}): Promise<Outcome> {
     this.sync();
     const parcelIds = parcelsOf(action);
-    const waiting = this.state.items.some(
-      (i) =>
-        i.kind !== "cash" &&
-        i.missionId === action.missionId &&
-        parcelsOf(i).some((id) => parcelIds.includes(id)),
+    const waiting = this.state.items.flatMap((i) =>
+      i.kind !== "cash" && i.missionId === action.missionId ? parcelsOf(i) : [],
     );
-    if (waiting) return Promise.resolve({ kind: "waiting" });
+    if (waiting.some((id) => parcelIds.includes(id))) {
+      // Another tab may have added them since the last look: the screen reads them from here.
+      this.publish();
+      return Promise.resolve({ kind: "waiting", parcelIds: waiting });
+    }
     const at = pressedAt(action);
-    const item: Action = { ...action, queuedAt: at, saving: true };
+    const cash = options.mission?.cashMillimes;
+    const item: Action = {
+      ...action,
+      ...(action.kind === "proof" && cash !== undefined ? { cashMillimes: cash } : {}),
+      queuedAt: at,
+      saving: true,
+    };
     const id = itemId(item);
     const files = options.files ?? [];
     for (const file of files) this.blobs.set(file.id, file.blob);
@@ -438,6 +455,8 @@ export class DeliverySender {
   }
 
   private async flushAll(): Promise<void> {
+    // The row could not be written (no room): try again before sending, so that freed space heals it.
+    if (this.dirty) this.update((s) => s);
     const done = new Set<string>();
     // Read again each time: an action made meanwhile goes too.
     while (this.alive) {
@@ -556,6 +575,9 @@ export class DeliverySender {
       if (!this.alive) return "stop";
       if (blob === "unreadable") return "unavailable";
       if (blob === null) {
+        // #490: another tab may hold the image in memory because its store refused it: that tab sends it, nothing is dropped here.
+        if (await this.heldElsewhere(entry.file)) return "stop";
+        if (!this.alive) return "stop";
         this.refused(item, { stage: "upload", reason: "lost" }, { kind: "photo", reason: "lost" });
         return "next";
       }
@@ -665,8 +687,9 @@ export class DeliverySender {
       const known = next.finished[item.missionId];
       // The driver may have entered the cash behind this proof already (AL12 right after an offline handover): that row stays.
       if (!done || (waiter === undefined && known !== undefined) || known?.cashEntered) return next;
-      // A screen still waits: AL12 asks for the cash. None: the server recorded it as collected as expected (0052).
-      const cashMillimes = waiter?.options.mission?.cashMillimes ?? null;
+      // AL12 asks for the cash when a screen waits, or when the row holds the mission's cash (#490: this may be another tab). With
+      // neither, the server's "collected as expected" (0052) stands.
+      const cashMillimes = waiter?.options.mission?.cashMillimes ?? item.cashMillimes ?? null;
       due = waiter !== undefined;
       return {
         ...next,
@@ -677,7 +700,7 @@ export class DeliverySender {
             at: item.request.occurredAt,
             cashMillimes,
             kind: "delivery",
-            cashEntered: waiter === undefined,
+            cashEntered: waiter === undefined && cashMillimes === null,
           },
         },
       };
@@ -831,6 +854,7 @@ export class DeliverySender {
     for (const photo of item.photos ?? []) {
       this.blobs.delete(photo.file);
       this.unstored.delete(photo.file);
+      this.release(photo.file);
       if (stored) void photoStore.remove(photo.file);
     }
   }
@@ -838,7 +862,52 @@ export class DeliverySender {
   private forget(file: string): void {
     this.blobs.delete(file);
     this.unstored.delete(file);
+    this.release(file);
     void photoStore.remove(file);
+  }
+
+  private photoLock(file: string): string {
+    return `fg.driver.photo.${this.driverId}.${file}`;
+  }
+
+  /** Resolves once the lock is held (at once without Web Locks). Held until `release`; a stop keeps the image, so it keeps the lock. */
+  private claim(file: string): Promise<void> {
+    const locks = typeof navigator === "undefined" ? undefined : navigator.locks;
+    if (!locks || this.claims.has(file)) return Promise.resolve();
+    return new Promise((held) => {
+      void locks
+        .request(
+          this.photoLock(file),
+          () =>
+            new Promise<void>((release) => {
+              this.claims.set(file, release);
+              held();
+            }),
+        )
+        .catch(() => held());
+    });
+  }
+
+  private release(file: string): void {
+    this.claims.get(file)?.();
+    this.claims.delete(file);
+  }
+
+  /** Only another tab counts: this one has the image of its own claims in memory. */
+  private async heldElsewhere(file: string): Promise<boolean> {
+    if (this.claims.has(file)) return false;
+    try {
+      const { held } = await navigator.locks.query();
+      return held?.some((lock) => lock.name === this.photoLock(file)) ?? false;
+    } catch {
+      // No Web Locks: the file is taken as gone.
+      return false;
+    }
+  }
+
+  /** Tests only, through `resetSenders`: a closed tab loses its locks. */
+  releaseAll(): void {
+    for (const file of [...this.claims.keys()]) this.release(file);
   }
 
   /** A run ended: the screens still waiting on this mission get their answer, without one from the server. */
@@ -1028,8 +1097,13 @@ export class DeliverySender {
     position: Promise<ProofPosition | null> | undefined,
   ): Promise<void> {
     const read = position?.catch(() => null);
-    for (const file of files)
-      if (!(await photoStore.put(this.driverId, file.id, file.blob))) this.unstored.add(file.id);
+    for (const file of files) {
+      if (await photoStore.put(this.driverId, file.id, file.blob)) continue;
+      this.unstored.add(file.id);
+      // Held before the item stops being `saving`, which is what keeps another tab off it until then.
+      await this.claim(file.id);
+      if (!this.blobs.has(file.id)) this.release(file.id);
+    }
     const here = (await read) ?? null;
     this.update((s) => ({
       ...s,
@@ -1063,12 +1137,34 @@ export class DeliverySender {
       ...loadQueue(this.driverId, { keepDone: true }),
       settled: this.state.settled,
     };
+    this.hold();
+  }
+
+  private hold(): void {
+    for (const item of this.state.items) this.held.add(itemId(item));
+  }
+
+  /**
+   * While the memory is the base, another tab may still have written (a smaller write can go through): the next write must not erase
+   * what it added, nor ask again for a cash it entered.
+   */
+  private absorb(): void {
+    const stored = loadQueue(this.driverId, { keepDone: true });
+    const theirs = stored.items.filter((i) => !this.held.has(itemId(i)));
+    const finished = { ...this.state.finished };
+    for (const [missionId, done] of Object.entries(finished))
+      if (stored.finished[missionId]?.cashEntered)
+        finished[missionId] = { ...done, cashEntered: true };
+    this.state = { ...this.state, items: [...this.state.items, ...theirs], finished };
+    this.hold();
   }
 
   /** Read, change and write in one synchronous step, so that two tabs do not overwrite each other. False: not written. */
   private update(change: (s: SenderSnapshot["state"]) => SenderSnapshot["state"]): boolean {
     this.sync();
+    if (this.dirty) this.absorb();
     this.state = change(this.state);
+    this.hold();
     const { items, refused, wrong, locked, finished, problems } = this.state;
     this.dirty = !saveQueue(this.driverId, { items, refused, wrong, locked, finished, problems });
     this.publish();
@@ -1080,6 +1176,7 @@ export class DeliverySender {
       state: this.state,
       watched: new Set([...this.watched].filter(([, left]) => !left?.aborted).map(([id]) => id)),
       sending: this.flushing !== null || this.chains.size > 0,
+      unsaved: this.dirty && this.state.items.length > 0,
       runs: this.runs,
     };
   }
@@ -1121,6 +1218,9 @@ export function senderFor(driverId: string): DeliverySender {
 
 /** Tests only: the app starting again (a reload forgets everything but the stored row and files). */
 export function resetSenders(): void {
-  for (const sender of senders.values()) sender.stop();
+  for (const sender of senders.values()) {
+    sender.stop();
+    sender.releaseAll();
+  }
   senders.clear();
 }

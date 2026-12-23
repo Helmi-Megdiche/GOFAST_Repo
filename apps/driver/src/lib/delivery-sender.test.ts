@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type * as PhotoStoreModule from "./photo-store";
 import type * as StorageModule from "./storage";
-import { itemId, loadQueue, queueKey } from "./offline-queue";
+import { itemId, loadQueue, queueKey, saveQueue } from "./offline-queue";
 import {
   DeliverySender,
   DRAIN_CAP_MS,
@@ -706,7 +706,7 @@ describe("LIV-10 one sender per driver", () => {
     const sender = app();
     send(sender, photo("m1", "p1", 1));
     const again = await sender.submit(failure("m1", ["p1", "p2"], 2).action);
-    expect(again).toEqual({ kind: "waiting" });
+    expect(again).toEqual({ kind: "waiting", parcelIds: ["p1"] });
     expect(items()).toHaveLength(1);
   });
 
@@ -909,5 +909,216 @@ describe("LIV-10 R402 a code", () => {
       proof: { code: "4821", checkedOffline: false },
     });
     expect(items()).toEqual([]);
+  });
+});
+
+describe("LIV-08 #490 cash is asked when another tab sends the last proof", () => {
+  const mission = { parcelIds: ["p1"], cashMillimes: 48_500 };
+  /** The tab of the press ends before any answer; another one finds the row and sends. */
+  async function sentElsewhere(end: typeof mission | { parcelIds: string[]; cashMillimes: null }) {
+    server.finishedAfter.set("m1", 1);
+    const pressed = new DeliverySender("d1");
+    pressed.start(deps);
+    send(pressed, photo("m1", "p1", 1), { mission: end });
+    pressed.stop();
+    await flush();
+    expect(server.requests).toEqual([]);
+    const other = new DeliverySender("d1");
+    other.start(deps);
+    return { pressed, other };
+  }
+
+  it("LIV-08 the queued proof keeps the mission's cash and the row then says AL12 is still to do", async () => {
+    const { pressed, other } = await sentElsewhere(mission);
+    expect(items()[0]).toMatchObject({ cashMillimes: 48_500 });
+    await other.retry();
+    expect(items()).toEqual([]);
+    for (const tab of [other, pressed]) {
+      tab.start(deps);
+      expect(tab.getSnapshot().state.finished.m1).toMatchObject({
+        cashMillimes: 48_500,
+        cashEntered: false,
+      });
+    }
+  });
+
+  it("LIV-08 a mission without cash asks nothing", async () => {
+    const { other } = await sentElsewhere({ parcelIds: ["p1"], cashMillimes: null });
+    await other.retry();
+    expect(other.getSnapshot().state.finished.m1).toMatchObject({
+      cashMillimes: null,
+      cashEntered: true,
+    });
+  });
+
+  it("LIV-08 a row of an older app, without the cash, behaves as before", async () => {
+    const { other } = await sentElsewhere(mission);
+    const stored = JSON.parse(localStorage.getItem(queueKey("d1"))!) as { items: object[] };
+    delete (stored.items[0] as { cashMillimes?: number }).cashMillimes;
+    localStorage.setItem(queueKey("d1"), JSON.stringify(stored));
+    await other.retry();
+    expect(other.getSnapshot().state.finished.m1).toMatchObject({
+      cashMillimes: null,
+      cashEntered: true,
+    });
+  });
+
+  it("LIV-08 cash entered already is never asked again", async () => {
+    const { other } = await sentElsewhere(mission);
+    other.finish("m1", { trackingCode: "FG-X", at: NOW, cashMillimes: 48_500 });
+    other.queueCash(money("m1"));
+    await other.retry();
+    await vi.waitFor(() => expect(items()).toEqual([]));
+    expect(server.effects).toEqual(["m1 photo p1", "m1 cash"]);
+    expect(other.getSnapshot().state.finished.m1).toMatchObject({ cashEntered: true });
+  });
+
+  it("LIV-10 a damaged cash field reads as a missing item", () => {
+    const made = photo("m1", "p1", 1).action;
+    const row = { ...made, queuedAt: NOW, cashMillimes: "48500" };
+    localStorage.setItem(queueKey("d1"), JSON.stringify({ items: [row] }));
+    expect(items()).toEqual([]);
+  });
+});
+
+describe("LIV-10 #490 the row cannot be written: the driver is told, and the write is tried again", () => {
+  const unsaved = (sender: DeliverySender) => sender.getSnapshot().unsaved;
+
+  it("LIV-10 says so while something waits, and heals on a retry once a write works again", async () => {
+    server.offline = true;
+    const sender = app();
+    expect(unsaved(sender)).toBe(false);
+    broken.row = true;
+    send(sender, photo("m1", "p1", 1));
+    await flush();
+    expect(unsaved(sender)).toBe(true);
+    await sender.retry();
+    expect(unsaved(sender)).toBe(true);
+    broken.row = false;
+    await sender.retry();
+    expect(unsaved(sender)).toBe(false);
+    // Stored although nothing changed: there is still no network.
+    expect(items()).toHaveLength(1);
+  });
+
+  it("LIV-10 a cash entry that is not stored is said, until it is sent", async () => {
+    server.offline = true;
+    server.finishedAfter.set("m1", 0);
+    const sender = app();
+    broken.row = true;
+    sender.queueCash(money("m1"));
+    expect(unsaved(sender)).toBe(true);
+    server.offline = false;
+    await sender.retry();
+    await flush();
+    expect(server.effects).toEqual(["m1 cash"]);
+    expect(unsaved(sender)).toBe(false);
+  });
+
+  it("LIV-10 a failed write with nothing left to send says nothing", async () => {
+    const sender = app();
+    broken.row = true;
+    sender.finish("m1", { trackingCode: "FG-X", at: NOW, cashMillimes: 48_500 });
+    expect(unsaved(sender)).toBe(false);
+  });
+
+  it("LIV-10 writing again keeps what another tab stored meanwhile", async () => {
+    server.offline = true;
+    const sender = app();
+    sender.finish("m3", { trackingCode: "FG-X", at: NOW, cashMillimes: 48_500 });
+    broken.row = true;
+    send(sender, photo("m1", "p1", 1));
+    await flush();
+    // Another tab, whose smaller write still went through: its own proof, and the cash of m3 entered.
+    broken.row = false;
+    const stored = loadQueue("d1", { keepDone: true });
+    const theirs = { ...code("m2", "p2", 2).action, queuedAt: NOW };
+    saveQueue("d1", {
+      ...stored,
+      items: [theirs as never],
+      finished: { m3: { ...stored.finished.m3!, cashEntered: true } },
+    });
+    await sender.retry();
+    expect(
+      items()
+        .map((i) => i.missionId)
+        .sort(),
+    ).toEqual(["m1", "m2"]);
+    expect(loadQueue("d1", { keepDone: true }).finished.m3).toMatchObject({ cashEntered: true });
+  });
+});
+
+describe("LIV-10 #490 two tabs and a full photo store: the tab holding the image is not overtaken", () => {
+  /** Web Locks as far as the sender uses them; `close` is what the browser does when the tab that holds locks goes away. */
+  function webLocks() {
+    const taken = new Set<string>();
+    vi.stubGlobal("navigator", {
+      onLine: true,
+      locks: {
+        request: async (name: string, ...rest: unknown[]) => {
+          const work = rest.at(-1) as (lock: unknown) => Promise<unknown>;
+          if (taken.has(name)) return work(null);
+          taken.add(name);
+          try {
+            return await work({});
+          } finally {
+            taken.delete(name);
+          }
+        },
+        query: async () => ({ held: [...taken].map((name) => ({ name })) }),
+      },
+    });
+    return {
+      photos: () => [...taken].filter((name) => name.startsWith("fg.driver.photo.")),
+      close: () => taken.clear(),
+    };
+  }
+  async function keptInMemory() {
+    const locks = webLocks();
+    broken.put = true;
+    server.offline = true;
+    const holder = new DeliverySender("d1");
+    holder.start(deps);
+    const got = send(holder, photo("m1", "p1", 1));
+    await vi.waitFor(() => expect(got.out).toMatchObject({ kind: "kept" }));
+    server.offline = false;
+    server.requests.length = 0;
+    const other = new DeliverySender("d1");
+    other.start(deps);
+    return { locks, holder, other };
+  }
+
+  it("LIV-10 the second tab drops nothing and counts no try; the holder then sends and lets the lock go", async () => {
+    const { locks, holder, other } = await keptInMemory();
+    expect(locks.photos()).toHaveLength(1);
+    for (let i = 0; i < STUCK_TRIES; i += 1) await other.retry();
+    expect(server.requests).toEqual([]);
+    expect(items()).toHaveLength(1);
+    expect(loadQueue("d1").problems).toEqual({});
+    expect(other.isStuck(items()[0]!)).toBe(false);
+    await holder.retry();
+    expect(server.effects).toEqual(["m1 photo p1"]);
+    await flush();
+    expect(locks.photos()).toEqual([]);
+  });
+
+  it("LIV-10 once the holding tab is gone the image is lost, and said so", async () => {
+    const { locks, holder, other } = await keptInMemory();
+    holder.stop();
+    locks.close();
+    await other.retry();
+    expect(items()).toEqual([]);
+    expect(Object.values(loadQueue("d1").problems)[0]!.problem).toEqual({
+      kind: "photo",
+      reason: "lost",
+    });
+  });
+
+  it("LIV-10 the same tab after a stop and a start does not wait on itself", async () => {
+    const { holder } = await keptInMemory();
+    holder.stop();
+    holder.start(deps);
+    await holder.retry();
+    expect(server.effects).toEqual(["m1 photo p1"]);
   });
 });

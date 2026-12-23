@@ -6398,7 +6398,8 @@
       "send": "Déclarer et passer à la suite",
       "sending": "Envoi en cours…",
       "doneNotice": "Livraison déclarée impossible. Le responsable est prévenu.",
-      "keptNotice": "Livraison déclarée impossible. La déclaration est gardée sur le téléphone et partira dès que l'envoi sera possible."
+      "keptNotice": "Livraison déclarée impossible. La déclaration est gardée sur le téléphone et partira dès que l'envoi sera possible.",
+      "alreadyWaiting": "Un des colis attend déjà son envoi. Vérifiez la liste, puis envoyez de nouveau."
     },
     "deliveryDone": {
       "title": "Livraison terminée",
@@ -6436,7 +6437,7 @@
       "offlineTitle": "Hors ligne",
       "waitingTitle": "Envoi en attente",
       "canContinue": "Vous pouvez continuer",
-      "body": "Elles partiront dès le retour du réseau. Ne désinstallez pas l'application.",
+      "body": "{count, plural, one {Elle partira} other {Elles partiront}} dès le retour du réseau. Ne désinstallez pas l'application.",
       "listLabel": "Actions en attente",
       "proofTitle": "Remise <ltr>{code}</ltr>",
       "proofCodeChecked": "{time}, code vérifié sur place",
@@ -6469,7 +6470,10 @@
       "refusedActionsHeading": "Remises et échecs non enregistrés",
       "refusedActionsBanner": "Une remise ou un échec n'a pas été enregistré",
       "proofFirst": "Une remise attend encore son envoi : elle doit partir d'abord. Réessayez dans un instant.",
-      "stuck": "Le serveur ne répond pas pour cet envoi. Il sera réessayé après les autres."
+      "stuck": "Le serveur ne répond pas pour cet envoi. Il sera réessayé après les autres.",
+      "cashDueLine": "Encaissement à saisir : <ltr>{code}</ltr>",
+      "cashDueOpen": "Saisir",
+      "unsaved": "Le téléphone n'a plus de place : cet envoi n'est pas enregistré. Gardez GOFAST ouvert jusqu'à ce qu'il parte."
     },
     "cash": {
       "title": "Ma caisse",

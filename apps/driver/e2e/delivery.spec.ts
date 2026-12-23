@@ -320,6 +320,46 @@ for (const locale of LOCALES) {
       expect(await status(page, "mis-2")).toBe("finished");
     });
 
+    test("T16 LIV-10 the phone cannot store what waits: the driver is told on AL13, the list and AL15 until a write works again", async ({
+      page,
+    }) => {
+      const warning = page.getByRole("status").filter({ hasText: t.offline.unsaved });
+      const mission = { "mis-2": arrivedRow({ ...MIS2, cashMillimes: 48_500 }) };
+      await open(page, locale, mission, codeUrl(DELIVERY_PARCEL_A));
+      await setOffline(page, true);
+      // No room: every write of the driver's queue row fails from here on.
+      await page.evaluate(() => {
+        const write = Storage.prototype.setItem;
+        Storage.prototype.setItem = function (key: string, value: string) {
+          if (key.startsWith("fg.driver.queue."))
+            throw new DOMException("full", "QuotaExceededError");
+          write.call(this, key, value);
+        };
+        (window as unknown as { freeRoom(): void }).freeRoom = () => {
+          Storage.prototype.setItem = write;
+        };
+      });
+      await typeCode(page, codeOf(DELIVERY_PARCEL_A));
+      await page.getByRole("button", { name: t.code.submit }).click();
+      await expect(warning).toBeVisible();
+      await hand(page, BARCODE_B).click();
+      await typeCode(page, codeOf(DELIVERY_PARCEL_B));
+      await page.getByRole("button", { name: t.code.submit }).click();
+      await page.getByRole("button", { name: t.cashEntry.asExpected }).click();
+      await expect(page).toHaveURL(new RegExp(`/${locale.code}/missions/mis-2/termine$`));
+      await expect(warning).toBeVisible();
+      await checkScreen(page, locale, "al13-unsaved");
+      await page.getByRole("link", { name: t.deliveryDone.next }).click();
+      await expect(warning).toBeVisible();
+      await page.getByRole("link", { name: t.offline.bannerOpen }).click();
+      await expect(warning).toBeVisible();
+      await page.evaluate(() => (window as unknown as { freeRoom(): void }).freeRoom());
+      // Still no network: the retry writes the row again, so nothing is in memory only any more.
+      await page.getByRole("button", { name: t.offline.retry }).click();
+      await expect(warning).toHaveCount(0);
+      await expect(page.getByRole("listitem")).toHaveCount(3);
+    });
+
     test("T16 offline: a wrong code is refused and counted, nothing is handed over", async ({
       page,
     }) => {

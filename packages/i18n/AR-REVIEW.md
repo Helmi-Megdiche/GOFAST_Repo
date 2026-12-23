@@ -4067,6 +4067,7 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.deliveryDone.body` | <ltr>{code}</ltr>، تم التسليم في <ltr>{time}</ltr> | <ltr>{code}</ltr>, remis à <ltr>{time}</ltr> | [ ] |
 | `driverApp.deliveryDone.next` | العودة إلى المهام | Retour aux missions | [ ] |
 | `driverApp.deliveryDone.title` | اكتمل التسليم | Livraison terminée | [ ] |
+| `driverApp.deliveryFail.alreadyWaiting` | أحد الطرود ينتظر الإرسال بالفعل. تحقق من القائمة، ثم أرسل من جديد. | Un des colis attend déjà son envoi. Vérifiez la liste, puis envoyez de nouveau. | [ ] |
 | `driverApp.deliveryFail.doneNotice` | تم التصريح بأن التسليم غير ممكن. تم إبلاغ المسؤول. | Livraison déclarée impossible. Le responsable est prévenu. | [ ] |
 | `driverApp.deliveryFail.keptNotice` | تم التصريح بأن التسليم غير ممكن. التصريح محفوظ على الهاتف وسيُرسل فور إمكانية الإرسال. | Livraison déclarée impossible. La déclaration est gardée sur le téléphone et partira dès que l'envoi sera possible. | [ ] |
 | `driverApp.deliveryFail.note` | تعليق | Commentaire | [ ] |
@@ -4268,8 +4269,10 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.offline.bannerKeepOpen` | أبقِ GOFAST مفتوحًا حتى يتم الإرسال. | Gardez GOFAST ouvert pour l'envoi. | [ ] |
 | `driverApp.offline.bannerOpen` | عرض | Voir | [ ] |
 | `driverApp.offline.bannerTitle` | {count, plural, one {إجراء واحد في انتظار الإرسال} two {إجراءان في انتظار الإرسال} few {# إجراءات في انتظار الإرسال} many {# إجراءً في انتظار الإرسال} other {# إجراء في انتظار الإرسال}} | {count, plural, one {# action en attente d'envoi} other {# actions en attente d'envoi}} | [ ] |
-| `driverApp.offline.body` | سيتم إرسالها بمجرد عودة الشبكة. لا تحذف التطبيق. | Elles partiront dès le retour du réseau. Ne désinstallez pas l'application. | [ ] |
+| `driverApp.offline.body` | {count, plural, one {سيتم إرساله} two {سيتم إرسالهما} few {سيتم إرسالها} many {سيتم إرسالها} other {سيتم إرسالها}} بمجرد عودة الشبكة. لا تحذف التطبيق. | {count, plural, one {Elle partira} other {Elles partiront}} dès le retour du réseau. Ne désinstallez pas l'application. | [ ] |
 | `driverApp.offline.canContinue` | يمكنك المتابعة | Vous pouvez continuer | [ ] |
+| `driverApp.offline.cashDueLine` | مبلغ مقبوض ينتظر التسجيل: <ltr>{code}</ltr> | Encaissement à saisir : <ltr>{code}</ltr> | [ ] |
+| `driverApp.offline.cashDueOpen` | تسجيل | Saisir | [ ] |
 | `driverApp.offline.cashSub` | <ltr>{code}</ltr>، {time} | <ltr>{code}</ltr>, {time} | [ ] |
 | `driverApp.offline.cashTitle` | تسجيل مبلغ <amount></amount> | Encaissement <amount></amount> | [ ] |
 | `driverApp.offline.empty` | لا شيء في انتظار الإرسال. | Rien n'est en attente d'envoi. | [ ] |
@@ -4300,6 +4303,7 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.offline.retry` | أعد المحاولة الآن | Réessayer maintenant | [ ] |
 | `driverApp.offline.sending` | جارٍ الإرسال… | Envoi en cours… | [ ] |
 | `driverApp.offline.stuck` | الخادم لا يرد على هذا الإرسال. ستُعاد المحاولة بعد الإرسالات الأخرى. | Le serveur ne répond pas pour cet envoi. Il sera réessayé après les autres. | [ ] |
+| `driverApp.offline.unsaved` | لم يعد في الهاتف مكان: هذا الإرسال غير محفوظ. أبقِ GOFAST مفتوحًا حتى يتم إرساله. | Le téléphone n'a plus de place : cet envoi n'est pas enregistré. Gardez GOFAST ouvert jusqu'à ce qu'il parte. | [ ] |
 | `driverApp.offline.waitingTitle` | الإرسال معلّق | Envoi en attente | [ ] |
 | `driverApp.permissions.allow` | السماح | Autoriser | [ ] |
 | `driverApp.permissions.allowName` | السماح: {permission} | Autoriser : {permission} | [ ] |

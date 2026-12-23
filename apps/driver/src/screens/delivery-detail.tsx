@@ -8,6 +8,7 @@ import { useMissions } from "@/components/missions-provider";
 import { BackLink, RefusalAlert, StepHeading, useBase } from "@/components/pickup-parts";
 import { problemKey } from "@/lib/delivery-proof";
 import { missionPort, type Mission, type MissionRefusal } from "@/lib/data";
+import { parcelStateOf } from "@/lib/parcel-state";
 
 type Pending = { eventId: string; occurredAt: string };
 
@@ -28,7 +29,7 @@ export function DeliveryDetail({ mission }: { mission: Mission }) {
   const finished = delivery.finished(mission.id);
   const waiting = delivery.pendingFor(mission.id);
   const failures = delivery.pendingFailureCount(mission.id);
-  const states = mission.items.map((i) => delivery.parcelState(mission.id, i.parcelId));
+  const states = mission.items.map((i) => parcelStateOf(delivery, mission.id, i));
   const todo = states.filter((s) => s === "inTransit").length;
 
   // The final check of the last parcel came back: the mission is done (AL13).
