@@ -101,7 +101,9 @@ export function DriverForm() {
       if (gone) return;
       const draft = readDraft(sessionStore(), new Date());
       const keep = (field: keyof DriverFormValues) => {
-        if (draft && getValues(field) === EMPTY[field]) setValue(field, draft[field]);
+        if (!draft) return;
+        // A locked draft may be recorded as it is: what the screen shows is what was sent.
+        if (draft.maybeSent || getValues(field) === EMPTY[field]) setValue(field, draft[field]);
       };
       keep("fullName");
       keep("phone");
@@ -113,6 +115,7 @@ export function DriverForm() {
           queue.restore(draft.stored);
           setMaybeSent(draft.maybeSent);
         }
+        if (draft.expired) setCaptchaProblem("expired");
         setRestored(true);
       }
       setReady(true);
@@ -229,7 +232,8 @@ export function DriverForm() {
         setServerError(waitText(result.retryAfterSeconds));
         return;
     }
-    setMaybeSent(false);
+    // Only these two say that nothing is recorded under this token. Any other refusal is about this
+    // request and says nothing of an earlier one: the lock stays as it is.
     switch (result.status) {
       case "expired":
         queue.expire();
@@ -237,6 +241,7 @@ export function DriverForm() {
         focusCaptcha();
         return;
       case "missing":
+        setMaybeSent(false);
         queue.missing(result.documents);
         focusPaper(result.documents[0]!);
         return;

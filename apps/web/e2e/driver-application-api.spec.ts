@@ -525,6 +525,69 @@ for (const [label, reply] of [
   });
 }
 
+/** The next answer of `path` keeps its headers and loses its body, as a cut halfway does. */
+async function breakBody(page: Page, path: string) {
+  await page.evaluate((target) => {
+    const real = window.fetch;
+    window.fetch = async (input, init) => {
+      const response = await real(input, init);
+      const url = input instanceof Request ? input.url : String(input);
+      if (new URL(url, location.href).pathname !== target) return response;
+      window.fetch = real;
+      const body = new ReadableStream({ start: (c) => c.error(new TypeError("cut")) });
+      return new Response(body, { status: response.status, headers: response.headers });
+    };
+  }, path);
+}
+
+test("FE-05 an answer cut halfway is a lost answer: the start can be retried, the send locks", async ({
+  page,
+}) => {
+  const api = await open(page);
+  await fill(page);
+  await breakBody(page, "/v1/driver-application-uploads");
+  await page.getByRole("checkbox", { name: COPY.fr.robot }).click();
+  await page.locator("[data-retry-start]").click();
+  await expect(page.getByText("Vérification réussie.")).toBeVisible();
+  for (const kind of ["cin", "licence", "registration", "insurance", "vehiclePhoto", "bankDetails"])
+    await page.locator(`[data-document=${kind}] input:not([capture])`).setInputFiles(pdf("a.pdf"));
+  await expect(page.locator("[data-state=stored]")).toHaveCount(6);
+  await breakBody(page, "/v1/driver-applications");
+  await submit(page).click();
+  await expect(page.getByText("La réponse n'est pas arrivée.")).toBeVisible();
+  await expect(phoneField(page)).toHaveAttribute("readonly", "");
+  // A refusal by the proxy says nothing of the first send: still locked.
+  api.next.submit.push({ status: 403, headers: offContract("403 comes from the firewall") });
+  await submit(page).click();
+  await expect(page.getByText("La candidature n'a pas pu être envoyée.")).toBeVisible();
+  await expect(phoneField(page)).toHaveAttribute("readonly", "");
+  await submit(page).click();
+  await expect(page.getByText("CL-0042")).toBeVisible();
+  expect(api.references).toBe(1);
+});
+
+test("FE-05 text typed before the scripts load never replaces what may have been sent", async ({
+  page,
+}) => {
+  const api = await open(page);
+  await complete(page);
+  api.next.submit.push("lost");
+  await submit(page).click();
+  await expect(page.getByText("La réponse n'est pas arrivée.")).toBeVisible();
+  const sent = await phoneField(page).inputValue();
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/_next/static/**/*.js", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.reload({ waitUntil: "commit" });
+  await phoneField(page).fill("98 000 009");
+  release();
+  await expect(phoneField(page)).toHaveAttribute("readonly", "");
+  await expect(phoneField(page)).toHaveValue(sent);
+});
+
 test("FE-05 a definite refusal leaves the form open", async ({ page }) => {
   const api = await open(page);
   await complete(page);

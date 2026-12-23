@@ -11,7 +11,7 @@ import type {
 } from "../data/ports";
 import { createApiClient, UPLOAD_TIMEOUT_MS, type ApiClientOptions } from "./client";
 import { retryAfter } from "./contact";
-import { NetworkError, asErrorBody } from "./errors";
+import { asErrorBody } from "./errors";
 import { wireName } from "./file-name";
 
 type Client = ReturnType<typeof createApiClient>;
@@ -38,16 +38,27 @@ const FIELD_OF: Record<string, DriverApplicationField> = {
   vehicle: "vehicle",
 };
 
-/** The default client with the upload timeout: an upload carries up to 5 MB on a phone's uplink. */
+/**
+ * The default client with the upload timeout: an upload carries up to 5 MB on a phone's uplink. The
+ * answer is read whole inside the client's guard, so the timeout covers its body too, and an answer
+ * cut halfway is a lost answer.
+ */
 export function driverClient(options: ApiClientOptions = {}) {
-  return createApiClient({ timeoutMs: UPLOAD_TIMEOUT_MS, ...options });
+  const send = options.fetch ?? ((request: Request) => fetch(request));
+  return createApiClient({
+    timeoutMs: UPLOAD_TIMEOUT_MS,
+    ...options,
+    fetch: async (request) => {
+      const response = await send(request);
+      const body = await response.arrayBuffer();
+      const { status, statusText, headers } = response;
+      return new Response(body.byteLength > 0 ? body : null, { status, statusText, headers });
+    },
+  });
 }
 
-/** A cut or a timeout is an answer; anything else thrown is a bug. */
-function orUnavailable(cause: unknown): { status: "unavailable" } {
-  if (cause instanceof NetworkError) return { status: "unavailable" };
-  throw cause;
-}
+/** Whatever broke (a cut, a timeout, a body that is not JSON), the server may have done its part. */
+const LOST = { status: "unavailable" } as const;
 
 const wait = (response: Response) =>
   ({ status: "wait", retryAfterSeconds: retryAfter(response) }) as const;
@@ -88,8 +99,8 @@ export function createApiDriverApplication(client: Client): DriverApplicationPor
           return { status: "captchaFailed" };
         }
         return { status: "unavailable" };
-      } catch (cause) {
-        return orUnavailable(cause);
+      } catch {
+        return LOST;
       }
     },
 
@@ -120,8 +131,8 @@ export function createApiDriverApplication(client: Client): DriverApplicationPor
           return { status: "refused", reason: refusal };
         }
         return { status: "unavailable" };
-      } catch (cause) {
-        return orUnavailable(cause);
+      } catch {
+        return LOST;
       }
     },
 
@@ -160,8 +171,8 @@ export function createApiDriverApplication(client: Client): DriverApplicationPor
         return response.status >= 400 && response.status < 500
           ? { status: "rejected" }
           : { status: "unavailable" };
-      } catch (cause) {
-        return orUnavailable(cause);
+      } catch {
+        return LOST;
       }
     },
   };

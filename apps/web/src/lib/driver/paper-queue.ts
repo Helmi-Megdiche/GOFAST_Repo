@@ -5,8 +5,8 @@ import type { DocumentUploadResult, PaperRefusal } from "../data/ports";
 /**
  * The six papers of one driver application (W08, FE-05), with no React and no DOM. One slot per kind.
  * A picked file is checked here, then uploaded at once if there is a token, else it waits for one.
- * Uploads go strictly one at a time, so the newest file of a kind is always the last one the server
- * gets.
+ * Uploads go strictly one at a time, so the newest file of a kind is the last one sent. After a lost
+ * answer the server may still be working on the older one: only the API can order those two.
  */
 export type PaperState =
   | { status: "empty" }

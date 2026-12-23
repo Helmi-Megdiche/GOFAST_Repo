@@ -219,3 +219,47 @@ describe("submit", () => {
     expect(await port(answer).port.submit(APPLICATION)).toEqual(expected);
   });
 });
+
+// Review of #501: headers arrived, the body did not. The API may have recorded the application.
+describe("an answer cut after its headers", () => {
+  const broken = (status: number) => () =>
+    new Response(
+      new ReadableStream({
+        start: (controller) => controller.error(new TypeError("terminated")),
+      }),
+      { status, headers: { "content-type": "application/json" } },
+    );
+  const notJson = () =>
+    new Response("<html>", { status: 201, headers: { "content-type": "application/json" } });
+  // As a browser: the body stays open until the request is aborted.
+  const stalled = (request: Request) =>
+    new Response(
+      new ReadableStream({
+        start: (controller) =>
+          request.signal.addEventListener("abort", () => controller.error(new TypeError("abort"))),
+      }),
+      { status: 201 },
+    );
+  const real = (answer: (request: Request) => Response) =>
+    createApiDriverApplication(
+      driverClient({
+        baseUrl: "http://x",
+        fetch: async (request) => answer(request as Request),
+        timeoutMs: 20,
+      }),
+    );
+
+  it.each([
+    ["201", broken(201)],
+    ["422", broken(422)],
+    ["a body that is not JSON", notJson],
+  ])("is a lost answer: %s", async (_, answer) => {
+    const p = real(answer);
+    expect(await p.start("abc")).toEqual({ status: "unavailable" });
+    expect(await p.upload("tok", "cin", pdf())).toEqual({ status: "unavailable" });
+    expect(await p.submit(APPLICATION)).toEqual({ status: "unavailable" });
+  });
+  it("does not wait for ever for a body that stalls", async () => {
+    expect(await real(stalled).submit(APPLICATION)).toEqual({ status: "unavailable" });
+  });
+});

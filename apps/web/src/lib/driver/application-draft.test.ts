@@ -32,7 +32,7 @@ describe("driver application draft (FE-05)", () => {
     const store = memory();
     writeDraft(store, draft);
     expect([...store.map.keys()]).toEqual([DRAFT_KEY]);
-    expect(readDraft(store, NOW)).toEqual(draft);
+    expect(readDraft(store, NOW)).toEqual({ ...draft, expired: false });
     removeDraft(store);
     expect(store.map.size).toBe(0);
   });
@@ -43,10 +43,8 @@ describe("driver application draft (FE-05)", () => {
     expect(store.map.get(DRAFT_KEY)).not.toContain("cin-amel");
   });
 
-  it("drops an expired or unreadable draft", () => {
+  it("drops an unreadable draft", () => {
     for (const raw of [
-      JSON.stringify({ ...draft, expiresAt: "2026-12-23T09:00:00Z" }),
-      JSON.stringify({ ...draft, expiresAt: "soon" }),
       JSON.stringify({ ...draft, vehicle: "truck" }),
       JSON.stringify({ ...draft, stored: ["passport"] }),
       JSON.stringify({ ...draft, fullName: 3 }),
@@ -64,6 +62,18 @@ describe("driver application draft (FE-05)", () => {
     const store = memory();
     writeDraft(store, { ...draft, token: null, expiresAt: null });
     expect(readDraft(store, NOW)).toMatchObject({ token: null, stored: [], fullName: "Amel Test" });
+  });
+
+  it.each(["2026-12-23T09:00:00Z", "soon"])("keeps only what was typed after %s", (expiresAt) => {
+    const store = memory();
+    writeDraft(store, { ...draft, expiresAt, maybeSent: true });
+    expect(readDraft(store, NOW)).toMatchObject({
+      token: null,
+      stored: [],
+      maybeSent: false,
+      expired: true,
+      fullName: "Amel Test",
+    });
   });
 
   it("does nothing without a usable storage", () => {

@@ -23,6 +23,9 @@ export type ApplicationDraft = {
   maybeSent: boolean;
 };
 
+/** `expired`: the token ran out, so the papers are gone; what was typed is still there. */
+export type RestoredDraft = ApplicationDraft & { expired: boolean };
+
 export type DraftStore = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
 /** sessionStorage, or null where reading it throws (blocked cookies, private mode). */
@@ -36,14 +39,15 @@ export function sessionStore(): DraftStore | null {
 
 const isText = (value: unknown): value is string => typeof value === "string";
 
-function parse(raw: string, now: Date): ApplicationDraft | null {
+function parse(raw: string, now: Date): RestoredDraft | null {
   const d = JSON.parse(raw) as Partial<ApplicationDraft> | null;
   if (!d || !isText(d.fullName) || !isText(d.phone)) return null;
   if (!(DRIVER_VEHICLES as readonly unknown[]).includes(d.vehicle)) return null;
   const known = (kind: unknown) => (DRIVER_DOCUMENTS as readonly unknown[]).includes(kind);
   if (!Array.isArray(d.stored) || !d.stored.every(known)) return null;
-  const token = isText(d.token) && d.token !== "" ? d.token : null;
-  if (token && !(isText(d.expiresAt) && Date.parse(d.expiresAt) > now.getTime())) return null;
+  const had = isText(d.token) && d.token !== "" ? d.token : null;
+  const lasts = isText(d.expiresAt) && Date.parse(d.expiresAt) > now.getTime();
+  const token = lasts ? had : null;
   return {
     token,
     expiresAt: token ? d.expiresAt! : null,
@@ -52,15 +56,16 @@ function parse(raw: string, now: Date): ApplicationDraft | null {
     phone: d.phone,
     vehicle: d.vehicle!,
     maybeSent: token !== null && d.maybeSent === true,
+    expired: had !== null && !lasts,
   };
 }
 
-/** The draft, or null. An expired or unreadable one is removed. */
-export function readDraft(store: DraftStore | null, now: Date): ApplicationDraft | null {
+/** The draft, or null. An unreadable one is removed; one whose token ran out keeps its text only. */
+export function readDraft(store: DraftStore | null, now: Date): RestoredDraft | null {
   try {
     const raw = store?.getItem(DRAFT_KEY);
     if (raw == null) return null;
-    let draft: ApplicationDraft | null = null;
+    let draft: RestoredDraft | null = null;
     try {
       draft = parse(raw, now);
     } catch {
