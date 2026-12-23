@@ -17,8 +17,9 @@ runs:
       working-directory: ${{ inputs.app }}
       run: bash "$GITHUB_WORKSPACE/.github/scripts/install-chromium.sh" plan
 
-    # The key names the content: the Playwright version and the packages this runner image lacks. A new Playwright or a new
-    # image that needs other packages gets a new key. An entry is never rewritten: to throw one away, raise v1.
+    # The key names the Playwright version and the packages of its list that this runner image lacks, so a change of either
+    # gets a new entry. Packages that those depend on are in the entry but not in the key: if a new image drops one, the
+    # install warns and downloads. An entry is never rewritten: when that warning comes back, raise v1.
     - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       id: cache
       with:

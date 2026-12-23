@@ -10,7 +10,10 @@
 # already has every library: only font packages are missing, and those never change. So their .deb files are cached.
 set -uo pipefail
 
-limit="${TRY_SECONDS:-100}" # per try
+# Worst case, everything slow and a bad cache entry: 2 x 80 + 3 x 100 + 2 x 50 = 560 s, under the 600 s of the step in ci.yml.
+limit="${TRY_SECONDS:-90}"              # per try of the packages
+browser_limit="${BROWSER_SECONDS:-70}" # per try of the browser
+install_limit=40                       # the install itself, normally 10 s
 grace="${GRACE_SECONDS:-10}"
 debs="${DEBS_DIR:-$HOME/.cache/gofast-chromium-debs}"
 mirrors="${APT_MIRRORS:-/etc/apt/apt-mirrors.txt}"
@@ -54,7 +57,7 @@ plan() {
 install_browser() { # does nothing, without network, when the cache holds this version
   local try
   for try in 1 2; do # MUT-browser-retry
-    timeout -k "$grace" "$limit" pnpm exec playwright install chromium && return 0 # MUT-browser-limit
+    timeout -k "$grace" "$browser_limit" pnpm exec playwright install chromium && return 0 # MUT-browser-limit
     echo "Chromium download, try $try of 2: failed"
   done
   return 1
@@ -83,18 +86,18 @@ apt_limited() { sudo -n timeout -k "$grace" "$1" apt-get "${@:2}"; } # MUT-limit
 
 # Downloads only, so a cut never lands in the middle of an install. A later try goes on from what is already there.
 download() { # packages
-  local try end
+  local try end left
   mkdir -p "$debs/partial"
   prepare_apt
   for try in 1 2 3; do # MUT-retry
-    if [ "$try" = 2 ] && [ "$(grep -c . "$mirrors" 2> /dev/null)" -gt 1 ]; then # MUT-mirror
+    if [ "$try" = 2 ] && [ -n "$(sed -n 2p "$mirrors" 2> /dev/null)" ]; then # MUT-mirror
       echo "The first mirror is slow or down; using the next one: $(sed -n 2p "$mirrors")"
       sudo -n sed -i 1d "$mirrors"
     fi
     echo "Package download, try $try of 3 (at most $limit s)"
     end=$((SECONDS + limit))
-    if apt_limited "$limit" update && [ "$end" -gt "$SECONDS" ] \
-      && apt_limited "$((end - SECONDS))" install -y --no-install-recommends --download-only \
+    if apt_limited "$limit" update && left=$((end - SECONDS)) && [ "$left" -gt 0 ] \
+      && apt_limited "$left" install -y --no-install-recommends --download-only \
         -o "Dir::Cache::archives=$debs" "$@"; then
       sudo -n rm -rf "$debs/partial" "$debs/lock" # root's, the cache could not read them
       return 0
@@ -107,7 +110,7 @@ download() { # packages
 # before it touches the system.
 install_debs() {
   compgen -G "$debs/*.deb" > /dev/null || return 1
-  apt_limited 120 install -y --no-install-recommends \
+  apt_limited "$install_limit" install -y --no-install-recommends \
     -o Dir::Etc::sourcelist=/dev/null -o Dir::Etc::sourceparts=/dev/null "$debs"/*.deb
 }
 

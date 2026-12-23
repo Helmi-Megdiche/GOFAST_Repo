@@ -11,7 +11,7 @@ TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
 pass=0; fail=0
 
 mkdir "$TMP/bin"
-# Playwright asks for liba, fontb and fontc. BROWSER and PLAN hold one word per call: ok, fail or hang.
+# Playwright asks for liba, fontb and fontc. BROWSER, UPDATE and PLAN hold one word per call: ok, fail or hang.
 cat > "$TMP/bin/pnpm" <<'EOS'
 #!/usr/bin/env bash
 echo "pnpm $*" >> "$CASE/log"
@@ -37,10 +37,15 @@ EOS
 cat > "$TMP/bin/apt-get" <<'EOS'
 #!/usr/bin/env bash
 echo "apt-get $*" >> "$CASE/log"
-[ "$1" = update ] && exit 0
+if [ "$1" = update ]; then
+  n=$(grep -c '^apt-get update' "$CASE/log")
+  read -r -a plan <<< "$UPDATE"
+  [ "${plan[$((n - 1))]-ok}" = hang ] && exec sleep 20
+  exit 0
+fi
 if [[ "$*" == *--download-only* ]]; then
   n=$(grep -c -- '--download-only' "$CASE/log")
-  cp "$APT_MIRRORS" "$CASE/mirrors.$n"
+  cp "$APT_MIRRORS" "$CASE/mirrors.$n" 2> /dev/null
   read -r -a plan <<< "$PLAN"
   case "${plan[$((n - 1))]-fail}" in
     ok) for p in fontb fontc; do echo good > "$DEBS_DIR/$p.deb"; done; touch "$DEBS_DIR/lock"; exit 0 ;;
@@ -71,7 +76,7 @@ start() {
 run() {
   local start=$SECONDS
   rc=0
-  out=$(env PATH="$TMP/bin:$PATH" CASE="$CASE" BROWSER=ok PLAN=ok TRY_SECONDS=2 GRACE_SECONDS=1 DEBS_DIR="$CASE/debs" \
+  out=$(env PATH="$TMP/bin:$PATH" CASE="$CASE" BROWSER=ok UPDATE=ok PLAN=ok TRY_SECONDS=2 BROWSER_SECONDS=2 GRACE_SECONDS=1 DEBS_DIR="$CASE/debs" \
     APT_MIRRORS="$CASE/mirrors" APT_CONF_DIR="$CASE/conf" APT_SOURCES_DIR="$CASE/src" GITHUB_OUTPUT="$CASE/output" \
     "${@:3}" timeout 60 bash "$1" "$2" 2>&1) || rc=$?
   seconds=$((SECONDS - start))
@@ -131,6 +136,12 @@ suite() {
   check "slow mirror: try 1 uses the first mirror" grep -qs slow.example "$CASE/mirrors.1"
   check "slow mirror: try 2 uses the next one" eval 'grep -qs next.example "$CASE/mirrors.2" && ! grep -qs slow.example "$CASE/mirrors.2"'
 
+  start; run "$s" install UPDATE="hang ok"
+  check "slow package lists: cut, next mirror, then works" eval '[ "$rc" = 0 ] && [ "$seconds" -lt 12 ] && ! grep -qs slow.example "$CASE/mirrors.1"'
+
+  start; rm "$CASE/mirrors"; run "$s" install PLAN="fail ok"
+  check "no mirror list: works, no shell error" eval '[ "$rc" = 0 ] && ! said "expected"'
+
   start; echo 'http://only.example/' > "$CASE/mirrors"; run "$s" install PLAN="fail ok"
   check "one mirror only: kept" grep -qs only.example "$CASE/mirrors.2"
 
@@ -166,12 +177,12 @@ twin() { # name, sed expression applied to the script. They wait on fakes, not o
 twin no-list-check   '/# MUT-nolist$/s/-z "\$wanted"/1 = 2/'
 twin all-missing     '/# MUT-installed$/s/= installed \]/= never ]/'
 twin browser-once    '/# MUT-browser-retry$/s/in 1 2/in 1/'
-twin browser-no-limit '/# MUT-browser-limit$/s/timeout -k "\$grace" "\$limit"/timeout 0/'
+twin browser-no-limit '/# MUT-browser-limit$/s/timeout -k "\$grace" "\$browser_limit"/timeout 0/'
 twin keeps-ms-list   '/# MUT-source$/s/sudo -n mv "\$f" "\$f.off"/true/'
 twin no-time-limit   '/# MUT-limit$/s/timeout -k "\$grace" "\$1"/timeout 0/'
 twin no-retry        '/# MUT-retry$/s/in 1 2 3/in 1/'
 twin same-mirror     '/# MUT-mirror$/s/= 2 \]/= 9 ]/'
-twin drops-only-mirror '/# MUT-mirror$/s/-gt 1/-gt 0/'
+twin drops-only-mirror '/# MUT-mirror$/s/sed -n 2p/sed -n 1p/'
 twin cache-ignored   '/# MUT-cache$/s/= true/= never/'
 twin no-wipe         '/# MUT-wipe$/s/sudo -n rm -rf "\$debs"/:/'
 twin uses-network    's/-o Dir::Etc::sourcelist=\/dev\/null -o Dir::Etc::sourceparts=\/dev\/null//'

@@ -188,7 +188,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
 
       - name: Install Chromium and its packages
-        # Bounded inside (3 downloads of 100 s at most, without a cache): a slow mirror cannot use up the job (CI4).
+        # 10 to 40 s. Bounded inside: 560 s at worst, with no cache and everything slow (CI4).
         timeout-minutes: 10
         uses: ./.github/actions/chromium
         with:
@@ -310,7 +310,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
 
       - name: Install Chromium and its packages
-        # Bounded inside (3 downloads of 100 s at most, without a cache): a slow mirror cannot use up the job (CI4).
+        # 10 to 40 s. Bounded inside: 560 s at worst, with no cache and everything slow (CI4).
         timeout-minutes: 10
         uses: ./.github/actions/chromium
         with:
@@ -366,7 +366,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
 
       - name: Install Chromium and its packages
-        # Bounded inside (3 downloads of 100 s at most, without a cache): a slow mirror cannot use up the job (CI4).
+        # 10 to 40 s. Bounded inside: 560 s at worst, with no cache and everything slow (CI4).
         timeout-minutes: 10
         uses: ./.github/actions/chromium
         with:
@@ -422,7 +422,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
 
       - name: Install Chromium and its packages
-        # Bounded inside (3 downloads of 100 s at most, without a cache): a slow mirror cannot use up the job (CI4).
+        # 10 to 40 s. Bounded inside: 560 s at worst, with no cache and everything slow (CI4).
         timeout-minutes: 10
         uses: ./.github/actions/chromium
         with:
@@ -572,7 +572,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
 
       - name: Install Chromium and its packages
-        # Bounded inside (3 downloads of 100 s at most, without a cache): a slow mirror cannot use up the job (CI4).
+        # 10 to 40 s. Bounded inside: 560 s at worst, with no cache and everything slow (CI4).
         timeout-minutes: 10
         uses: ./.github/actions/chromium
         with:
