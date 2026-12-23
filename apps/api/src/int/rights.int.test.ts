@@ -310,6 +310,8 @@ const EXPECTED: Record<string, Expect> = {
   // GH-205 (0022) RV-21: the phones and the availability. The app reads (the phones by column, never a hash) and writes neither: the
   // definers of fastgo_driver_writer do. The read-only login gets nothing (a phone is tied to a person).
   "core.driver_devices": { app: [], ro: "none", rls: true },
+  // 0106 (BO-11, #189): the open phone registrations; the definers of fastgo_driver_writer only.
+  "core.driver_phone_registrations": { app: [], ro: "none", rls: true },
   "core.driver_duty": { app: ["SELECT"], ro: "none", rls: true },
   // GH-293 (0046): the duty periods and the positions of the drivers. Personal data (D9): no right for the app, the read-only login or the public reader;
   // the definers of fastgo_driver_writer write them, the worker deletes the old points.
@@ -586,12 +588,24 @@ const DRIVER_WRITER: Record<string, Rights> = {
   "core.recipient_links": { c: { SELECT: ["expires_at", "order_id"] } },
   "core.accounts": {
     c: {
-      SELECT: ["id", "role", "status"],
+      // 0106 (BO-11): the list reads the name and the phone; the opening of a registration moves a driver's number.
+      SELECT: ["full_name", "id", "phone_e164", "role", "status"],
       INSERT: ["full_name", "kind", "phone_e164", "role"],
-      // DA3 round 1 S2 (0033): the lock FOR SHARE of the driver's own account row; the policy never lets a write through (check false)
-      UPDATE: ["updated_at"],
+      // The lock of the account row (0033), and since 0106 the number of a driver: the policy lets it through on driver rows, for Logistique and Admin only.
+      UPDATE: ["phone_e164", "updated_at"],
     },
   },
+  "core.driver_phone_registrations": {
+    t: ["DELETE", "SELECT"],
+    c: {
+      INSERT: ["driver_id", "expires_at", "opened_at", "opened_by"],
+      UPDATE: ["expires_at", "failed_attempts", "opened_at", "opened_by"],
+    },
+  },
+  "core.driver_profiles": {
+    c: { SELECT: ["driver_id", "inspection_until", "insurance_until", "vehicle_kind"] },
+  },
+  "core.driver_zones": { c: { SELECT: ["driver_id", "zone_id"] } },
   // GH-205 DA2 (0027): set_driver_duty reads the two columns of the missions that block going off duty, and writes the availability.
   "core.driver_duty": {
     c: {
@@ -846,7 +860,15 @@ const DRIVER_WRITER: Record<string, Rights> = {
   },
   "core.driver_devices": {
     c: {
-      SELECT: ["driver_id", "enrolled_at", "id", "last_seen_at", "live_seen_at", "removed_at"], // LIVE3 (0061): live_seen_at
+      SELECT: [
+        "driver_id",
+        "enrolled_at",
+        "id",
+        "last_seen_at",
+        "live_seen_at", // LIVE3 (0061)
+        "platform", // 0106: the drivers list
+        "removed_at",
+      ],
       INSERT: ["device_hash", "driver_id", "enrolled_at", "label", "pin_hash"],
       UPDATE: ["last_seen_at", "live_seen_at", "platform", "removed_at"], // GH-293 (0046): the enrolment sets the platform right after the insert
     },

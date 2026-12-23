@@ -1,4 +1,4 @@
-import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomInt, randomUUID } from "node:crypto";
 import type { NestFastifyApplication } from "@nestjs/platform-fastify";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -895,6 +895,54 @@ const DEFS: Record<string, Def> = {
     success: 200,
     prepare: async () => ({ method: "GET", url: `/v1/drivers/${actors.driver!.id}/profile` }),
   },
+  // BO-11 DR19 (#189): the drivers list, one driver, a new driver and the registration of their phone.
+  listDrivers: { success: 200, prepare: async () => ({ method: "GET", url: "/v1/drivers" }) },
+  getDriver: {
+    success: 200,
+    prepare: async () => ({ method: "GET", url: `/v1/drivers/${actors.driver!.id}` }),
+  },
+  createDriver: {
+    success: 201,
+    prepare: async () => {
+      const phone = `+2169${String(randomInt(1_000_000, 9_999_999))}`;
+      return {
+        method: "POST",
+        url: "/v1/drivers",
+        body: { name: "Livreur Test", phone },
+        snapshot: async () =>
+          JSON.stringify(
+            (await q("select role from core.accounts where phone_e164 = $1", [phone])).rows,
+          ),
+      };
+    },
+  },
+  openDriverPhoneRegistration: {
+    success: 200,
+    prepare: async () => {
+      // A driver with no phone enrolled, made fresh.
+      const phone = `+2169${String(randomInt(1_000_000, 9_999_999))}`;
+      const { id } = (
+        await q(
+          "insert into core.accounts (kind, role, full_name, phone_e164) values ('staff', 'driver', 'Livreur Test', $1) returning id",
+          [phone],
+        )
+      ).rows[0] as { id: string };
+      return {
+        method: "POST",
+        url: `/v1/drivers/${id}/phone-registration`,
+        body: { phone },
+        snapshot: async () =>
+          JSON.stringify(
+            (
+              await q(
+                "select driver_id from core.driver_phone_registrations where driver_id = $1",
+                [id],
+              )
+            ).rows,
+          ),
+      };
+    },
+  },
   updateDriverProfile: {
     success: 200,
     prepare: async () => {
@@ -1418,6 +1466,11 @@ const DEFS: Record<string, Def> = {
       method: "GET",
       url: `/v1/cod-payouts/${await newPayout(actor.role === "merchant" ? actor.company : undefined)}/pdf`,
     }),
+  },
+  // PRO-01: the merchant's own company, named by the session.
+  getMyCompany: {
+    success: 200,
+    prepare: async () => ({ method: "GET", url: "/v1/me/company" }),
   },
   // MER7 (EX11): the merchant's own company, named by the session.
   getMerchantDashboard: {

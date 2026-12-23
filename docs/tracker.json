@@ -128,7 +128,7 @@
   "ESP-06": {
    "state": "partial",
    "name": "Claims with attachments",
-   "note": "Claims work on the real API; attachments not yet"
+   "note": "Claims work on the real API, also for merchants (/pro/reclamations); attachments still not"
   },
   "ESP-09": {
    "state": "done",
@@ -137,7 +137,7 @@
   "PRO-01": {
    "state": "done",
    "name": "Company account with several users",
-   "note": "Contracts (MER1, screens MER9), team with roles and its screen (MER6)"
+   "note": "Contracts (MER1, screens MER9), team with roles and its screen (MER6), company page /pro/entreprise (RC2)"
   },
   "PRO-02": {
    "state": "done",
@@ -210,7 +210,7 @@
   "BO-11": {
    "state": "partial",
    "name": "Drivers: file, documents, zones, cash",
-   "note": "List and profile done; documents with expiry and applications not built"
+   "note": "List, profile, creation and phone registration done; documents with expiry and applications not built"
   },
   "BO-12": {
    "state": "done",
@@ -227,8 +227,9 @@
    "name": "One report and CSV export"
   },
   "LIV-01": {
-   "state": "done",
-   "name": "Driver app on Android and iPhone, device and PIN"
+   "state": "partial",
+   "name": "Driver app on Android and iPhone, device and PIN",
+   "note": "Staff register the phone and the API takes the SMS code and the PIN (RA1); the first-launch screens of the driver app are not built"
   },
   "LIV-02": {
    "state": "partial",
@@ -972,6 +973,13 @@
    "prs": [465]
   },
   {
+   "id": "RC2",
+   "group": "merchants",
+   "title": "Merchant claims and company page",
+   "state": "done",
+   "prs": [470]
+  },
+  {
    "id": "SEO2",
    "group": "leftovers",
    "title": "City and offer pages",
@@ -1067,6 +1075,13 @@
     405,
     409
    ]
+  },
+  {
+   "id": "RA1",
+   "group": "borest",
+   "title": "Create a driver and register their phone",
+   "state": "done",
+   "prs": [467]
   },
   {
    "id": "CLX3",

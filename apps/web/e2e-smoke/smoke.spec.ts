@@ -39,7 +39,7 @@ import {
  * bottom. SMK-01 saves the account it makes; SMK-02 signs the seed account in and saves that session; SMK-03 to
  * SMK-06 are one serial group on ONE page (the draft, then the order, then its number go from one test to the next,
  * and a failure skips the rest of the group); SMK-07 and SMK-08 start from the saved sessions. A test whose
- * session was not saved skips itself and says which test did not save it. SMK-11 is a last serial group on one page:
+ * session was not saved skips itself and says which test did not save it. SMK-11 and SMK-12 are a last serial group on one page:
  * the seed merchant signs in and places its order, and it reads SMK-02's session for the customer's order.
  *
  * Limits of the API (auth.service.ts LIMITS): sign-up 5 per IP per hour, sign-in 5 per phone per 15 minutes, codes
@@ -465,7 +465,10 @@ test.describe("the order of the seed account: quote, order, tracking, cancel", (
     // The customer still sees their own order, and another customer (SMK-01's account) does not see it.
     expect((await orderByNumber(page, number)).tracking_number).toBe(number);
     if (!existsSync(SIGNUP_STATE)) {
-      test.info().annotations.push({ type: "skipped part", description: "SMK-01 saved no account, no second customer to compare" });
+      test.info().annotations.push({
+        type: "skipped part",
+        description: "SMK-01 saved no account, no second customer to compare",
+      });
       return;
     }
     const other = await savedSession(browser, baseURL, SIGNUP_STATE);
@@ -779,5 +782,74 @@ test.describe("the merchant's orders: list, search, detail, slip, cancel", () =>
     await expect(main(page).getByText(fr.orders.detail.notFound.title)).toBeVisible();
     const direct = await page.request.get(`/v1/orders/${theirs!.id}`);
     expect(direct.status(), "GET /v1/orders/{id} as the merchant").toBe(404);
+  });
+
+  // Last of the group: the order is canceled by then, and a claim is allowed on any order of the company.
+  test("SMK-12 ESP-06 EX10 T30: the merchant claims on its order, reads it in fr, ar and en and replies; another's claim is not found", async ({
+    browser,
+    baseURL,
+  }) => {
+    test.skip(!order, "the merchant placed no order");
+    const origin = new URL(baseURL as string).origin;
+    const number = order!.tracking_number;
+    const text = "Réclamation de test sur la commande.";
+    const answer = "Précision de test.";
+
+    await page.goto(`/fr/pro/commandes/${number}`);
+    await page.getByRole("link", { name: fr.orders.detail.report }).click();
+    await expect(page).toHaveURL(new RegExp(`/fr/pro/reclamations/nouvelle\\?commande=${number}$`));
+    const subject = page.getByRole("combobox", { name: fr.claims.new.category });
+    await reactAttached(subject);
+    await subject.selectOption("damage");
+    await page.getByRole("textbox", { name: fr.claims.new.message }).fill(text);
+    const opened = page.waitForResponse(answered("POST", "/v1/tickets"));
+    await page.getByRole("button", { name: fr.claims.new.submit, exact: true }).click();
+    const response = await opened;
+    expect(response.status(), "the API opens the claim").toBe(201);
+    const { ref } = (await response.json()) as { ref: string };
+    await expect(page).toHaveURL(new RegExp(`/fr/pro/reclamations/${ref}$`));
+
+    for (const locale of ["ar", "en", "fr"] as const) {
+      await page.goto(`/${locale}/pro/reclamations`);
+      await expect(
+        page.getByRole("row").filter({ hasText: ref }),
+        `the row in ${locale}`,
+      ).toContainText(number);
+      await page.goto(`/${locale}/pro/reclamations/${ref}`);
+      await expect(main(page).getByText(text), `the message in ${locale}`).toBeVisible();
+      await expect(main(page).getByText(number).first()).toBeVisible();
+    }
+
+    const reply = page.getByRole("textbox", { name: fr.claims.detail.reply.label });
+    await reactAttached(reply);
+    await reply.fill(answer);
+    const sent = page.waitForResponse(answered("POST", `/v1/tickets/${ref}/messages`));
+    await page.getByRole("button", { name: fr.claims.detail.reply.submit, exact: true }).click();
+    expect((await sent).status(), "the API saves the reply").toBe(201);
+    await expect(main(page).getByText(answer)).toBeVisible();
+
+    test.skip(!existsSync(SEED_STATE), "SMK-02 saved no session");
+    const customer = await savedSession(browser, baseURL, SEED_STATE);
+    let theirs: string | undefined;
+    try {
+      const listed = await customer.page.request.get("/v1/orders");
+      const first = ((await listed.json()) as { items: Order[] }).items[0];
+      if (first) {
+        const created = await customer.page.request.post("/v1/tickets", {
+          headers: { origin, "Idempotency-Key": randomUUID() },
+          data: { order_code: first.tracking_number, category: "other", message: text },
+        });
+        expect(created.status(), "POST /v1/tickets as the customer").toBe(201);
+        theirs = ((await created.json()) as { ref: string }).ref;
+      }
+    } finally {
+      await customer.context.close();
+    }
+    test.skip(!theirs, "SMK-04 placed no order");
+
+    await page.goto(`/fr/pro/reclamations/${theirs}`);
+    await expect(main(page).getByText(fr.claims.detail.notFound.title)).toBeVisible();
+    const direct = await page.request.get(`/v1/tickets/${theirs}`);
+    expect(direct.status(), "GET /v1/tickets/{id} as the merchant").toBe(404);
   });
 });

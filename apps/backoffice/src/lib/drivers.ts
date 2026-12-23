@@ -1,4 +1,5 @@
 import type { components } from "@fastgo/contract";
+import { normalizePhone } from "@fastgo/domain";
 import type { Locale } from "@fastgo/i18n";
 import type { ApiClient } from "./api";
 
@@ -270,6 +271,88 @@ export async function revokeDevice(client: ApiClient, id: string): Promise<Revok
     return { status: writeFailure(response.status) };
   } catch {
     // A thrown fetch: the request may have been sent and applied. We cannot tell, so it is `unsure`.
+    return { status: "unsure" };
+  }
+}
+
+export type DriverCreate = components["schemas"]["DriverCreate"];
+
+/** What the two phone writes (create a driver, open the registration) refuse alike. `tooMany` carries the wait the API asks for. */
+type PlainRefusal = "phoneTaken" | "unauthorized" | "forbidden" | "busy" | "unavailable" | "unsure";
+export type PhoneRefusal =
+  | { [S in PlainRefusal]: { status: S } }[PlainRefusal]
+  | { status: "tooMany"; seconds: number }
+  | { status: "invalid"; fields: ("name" | "phone" | "form")[] };
+
+export type CreateAnswer = { status: "ok"; driver: DriverItem } | PhoneRefusal;
+export type RegistrationAnswer =
+  { status: "ok"; driver: DriverItem } | { status: "notFound" | "activePhone" } | PhoneRefusal;
+
+/** The form of a new driver, checked: the name trimmed, the phone as the API takes it (+216 and 8 digits). */
+export function newDriverOf(
+  name: string,
+  phone: string,
+): { body: DriverCreate } | { problems: { name: boolean; phone: boolean } } {
+  const clean = name.trim();
+  const number = normalizePhone(phone);
+  return clean === "" || number === null
+    ? { problems: { name: clean === "", phone: number === null } }
+    : { body: { name: clean, phone: number } };
+}
+
+const hasField = (error: unknown, name: string, reason: string): boolean =>
+  ((error as ErrorBody)?.error?.fields ?? []).some((f) => f.name === name && f.reason === reason);
+
+function phoneRefusal(response: Response, error: unknown): PhoneRefusal {
+  if (response.status === 400) {
+    const names = ((error as ErrorBody)?.error?.fields ?? []).map((f) => f.name);
+    const fields = (names.length === 0 ? ["form"] : names).map((n) =>
+      n === "name" || n === "phone" ? n : ("form" as const),
+    );
+    return { status: "invalid", fields: [...new Set(fields)] };
+  }
+  if (response.status === 422 && hasField(error, "phone", "phoneTaken"))
+    return { status: "phoneTaken" };
+  if (response.status === 429) {
+    const seconds = Number.parseInt(response.headers.get("Retry-After") ?? "", 10);
+    // As sign-in does: a minute when the header is missing or unreadable.
+    return { status: "tooMany", seconds: Number.isFinite(seconds) ? Math.max(1, seconds) : 60 };
+  }
+  if (response.status === 409 && isBusy(error)) return { status: "busy" };
+  return { status: GATEWAY.has(response.status) ? "unsure" : failure(response.status) };
+}
+
+/**
+ * POST /v1/drivers (DR19). Not replayed: after `unsure` the driver may exist, and a second send would answer `phoneTaken`. The screen says to
+ * look in the list first.
+ */
+export async function createDriver(client: ApiClient, body: DriverCreate): Promise<CreateAnswer> {
+  try {
+    const { data, error, response } = await client.POST("/v1/drivers", { body });
+    if (response.ok && data) return { status: "ok", driver: data };
+    return phoneRefusal(response, error);
+  } catch {
+    return { status: "unsure" };
+  }
+}
+
+/** POST /v1/drivers/{id}/phone-registration (DR19, LIV-01). Replay by state: sending again starts the registration again. */
+export async function openPhoneRegistration(
+  client: ApiClient,
+  id: string,
+  phone: string,
+): Promise<RegistrationAnswer> {
+  try {
+    const { data, error, response } = await client.POST("/v1/drivers/{id}/phone-registration", {
+      params: { path: { id } },
+      body: { phone },
+    });
+    if (response.ok && data) return { status: "ok", driver: data };
+    if (response.status === 404) return { status: "notFound" };
+    if (response.status === 409 && hasField(error, "phone", "activePhone"))
+      return { status: "activePhone" };
+    return phoneRefusal(response, error);
+  } catch {
     return { status: "unsure" };
   }
 }

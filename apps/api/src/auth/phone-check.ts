@@ -13,9 +13,16 @@ import type { Keys } from "./crypto.ts";
 
 /**
  * `googleLink` (GH-212, the R103 join code) and `emailConfirm` (#213, a code sent by e-mail, whose subject is the address) are internal:
- * never asked for or checked through the public phone-check routes.
+ * never asked for or checked through the public phone-check routes. So is `driverRegistration` (#189, the driver's first launch).
  */
-export type Purpose = "order" | "signUp" | "reset" | "googlePhone" | "googleLink" | "emailConfirm";
+export type Purpose =
+  | "order"
+  | "signUp"
+  | "reset"
+  | "googlePhone"
+  | "googleLink"
+  | "emailConfirm"
+  | "driverRegistration";
 
 export type SendResult =
   { ok: true; expiresAt: number; resendAt: number } | { ok: false; retryAfterMs: number };

@@ -436,7 +436,7 @@ for (const [name, option, fee, body, line] of [
   });
 }
 
-test("CMD-08: after the pickup a merchant contacts GOFAST, with no /compte link", async ({
+test("CMD-08 ESP-06: after the pickup a merchant goes to a claim of its own space", async ({
   page,
 }) => {
   await fakeApi(page, {
@@ -448,11 +448,13 @@ test("CMD-08: after the pickup a merchant contacts GOFAST, with no /compte link"
     ],
   });
   await page.goto(`/fr/pro/commandes/${codeOf(1)}`);
-  await expect(main(page).getByRole("link", { name: "Contacter GOFAST" })).toHaveAttribute(
-    "href",
-    "/fr/contact",
-  );
-  await expect(main(page)).toContainText("Contactez GOFAST");
+  for (const name of ["Ouvrir une réclamation", "Signaler un problème"]) {
+    await expect(main(page).getByRole("link", { name })).toHaveAttribute(
+      "href",
+      `/fr/pro/reclamations/nouvelle?commande=${codeOf(1)}`,
+    );
+  }
+  await expect(main(page)).toContainText("Passez par une réclamation");
   await expect(main(page).locator('a[href*="/compte"]')).toHaveCount(0);
 });
 

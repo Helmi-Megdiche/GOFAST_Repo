@@ -18,6 +18,7 @@ import { AuthRequiredError, ServerError } from "@/lib/api/errors";
 import { NetworkError } from "@/lib/data/orders";
 import { getSession } from "@/lib/data/session";
 import { useSession } from "@/lib/data/use-session";
+import { ORDER_SPACES } from "@/lib/account/order-space";
 
 type Problem = "claimOnly" | "notCancellable" | "network" | null;
 
@@ -44,9 +45,8 @@ export function CancelPlacedOrder({
 }) {
   const t = useTranslations("orders.cancel");
   const locale = useLocale();
-  const merchantText = useTranslations("merchantOrders");
-  // A merchant has no claims page: the way after the pickup is to contact GOFAST.
-  const merchant = useSession()?.kind === "merchant";
+  // Each space claims in its own pages (ESP-06).
+  const { claims } = ORDER_SPACES[useSession()?.kind === "merchant" ? "merchant" : "customer"];
   const [open, setOpen] = useState(false);
   const [shown, setShown] = useState<CancellableOffer>({
     option: "free",
@@ -62,24 +62,20 @@ export function CancelPlacedOrder({
   const busyRef = useRef(false);
 
   // N9: the claims page says "not available" while the feature is off, so no link to it.
-  const claim = merchant ? (
-    <Link href="/contact" className="font-semibold text-orange-dark underline">
-      {merchantText("contact")}
-    </Link>
-  ) : !featureAvailable(profilePort(), "claims") ? null : (
+  const claim = featureAvailable(profilePort(), "claims") ? (
     <Link
-      href={{ pathname: "/compte/reclamations/nouvelle", query: { commande: code } }}
+      href={{ pathname: `${claims}/nouvelle`, query: { commande: code } }}
       className="font-semibold text-orange-dark underline"
     >
       {t("claim")}
     </Link>
-  );
+  ) : null;
 
   if (offer.option === "claimOnly" || problem === "claimOnly") {
     return (
       <Alert tone="info" className="max-w-full">
         <span className="flex min-w-0 flex-col gap-1">
-          {merchant ? merchantText("claimOnly") : t("claimOnly")}
+          {t("claimOnly")}
           {claim}
         </span>
       </Alert>

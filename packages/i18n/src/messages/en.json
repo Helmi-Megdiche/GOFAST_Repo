@@ -198,6 +198,22 @@
       "proOrder": {
         "title": "Order | GOFAST",
         "description": "A GOFAST order in detail: tracking, parcels, COD and proof of delivery."
+      },
+      "proClaims": {
+        "title": "Claims | GOFAST",
+        "description": "Your company's GOFAST claims and their follow-up."
+      },
+      "proClaimNew": {
+        "title": "New claim | GOFAST",
+        "description": "Open a claim about one of your company's orders."
+      },
+      "proClaim": {
+        "title": "Claim | GOFAST",
+        "description": "Follow one of your company's claims and the exchanges with customer service."
+      },
+      "proCompany": {
+        "title": "My company | GOFAST",
+        "description": "Your company information and your GOFAST contract."
       }
     },
     "cityPage": {
@@ -1428,7 +1444,8 @@
       "openPhoto": "Open the full photo (new tab)",
       "openSignature": "Open the full signature (new tab)",
       "imageFailed": "Picture not available",
-      "proofsFailed": "We could not load the proof of delivery."
+      "proofsFailed": "We could not load the proof of delivery.",
+      "report": "Report a problem"
     },
     "cancel": {
       "button": "Cancel the order",
@@ -1490,7 +1507,7 @@
       "import": "Import",
       "cod": "Cash on delivery",
       "statements": "Statements",
-      "company": "Company",
+      "company": "My company",
       "points": "Pickup points",
       "team": "Team",
       "labels": "Labels"
@@ -1666,6 +1683,7 @@
       },
       "emptyTitle": "No claim",
       "emptyText": "A problem with a delivery or an invoice? Open a request and customer service will answer.",
+      "emptyTextCompany": "A problem with a delivery? Open a request and customer service will answer.",
       "columns": {
         "ref": "Reference",
         "subject": "Subject",
@@ -1687,7 +1705,9 @@
       },
       "notFound": {
         "title": "Order or invoice not found",
-        "text": "This order or invoice does not exist in your account."
+        "text": "This order or invoice does not exist in your account.",
+        "titleCompany": "Order not found",
+        "textCompany": "This order does not exist in your company."
       },
       "contesting": "You are disputing invoice <num></num>.",
       "pick": {
@@ -1714,9 +1734,14 @@
         "network": "The request could not be sent. You can safely try again: it will be saved only once.",
         "refused": "The request was refused. Check the fields and try again.",
         "categoryRequired": "Choose a subject.",
-        "messageTooLong": "Your message is too long: {max} characters at most."
+        "messageTooLong": "Your message is too long: {max} characters at most.",
+        "numberRequired": "Enter the tracking number.",
+        "numberInvalid": "This number is not in the FG-XXXX-XXXX format.",
+        "notInCompany": "This order does not exist in your company."
       },
-      "categoryPlaceholder": "Choose a subject"
+      "categoryPlaceholder": "Choose a subject",
+      "number": "Order tracking number",
+      "numberHint": "The number is on the order page."
     },
     "rules": {
       "title": "Good to know",
@@ -1737,7 +1762,8 @@
       },
       "notFound": {
         "title": "Claim not found",
-        "text": "This claim does not exist in your account."
+        "text": "This claim does not exist in your account.",
+        "textCompany": "This claim does not exist in your company."
       },
       "ref": "Reference",
       "thread": "Messages",
@@ -1761,7 +1787,8 @@
       },
       "archived": "This claim is archived: you can still read it, but it can no longer be reopened. Open a new request if needed.",
       "toComplete": "Customer service is waiting for your reply.",
-      "closedNow": "This claim has just been closed. The page was updated."
+      "closedNow": "This claim has just been closed. The page was updated.",
+      "company": "Your company"
     }
   },
   "addressBook": {
@@ -2886,6 +2913,30 @@
             "unavailable": "The service does not answer: nothing changed.",
             "retry": "Try again",
             "unsure": "The connection dropped: the phone may not have been revoked. Try again, it is safe."
+          },
+          "register": {
+            "action": "Register the phone",
+            "restart": "Start the registration again",
+            "waiting": "Waiting for the driver's first launch of the app, until <date></date>.",
+            "explain": "The driver opens the app, types this number, receives a code by SMS and chooses their PIN.",
+            "phone": "Phone number",
+            "phoneInvalid": "Invalid number. Example: +216 20 000 000.",
+            "phoneRefused": "This number is not accepted.",
+            "cancel": "Cancel",
+            "submit": "Open the registration",
+            "sending": "Opening…",
+            "opened": "Registration open. The driver can now start the app on their phone.",
+            "errors": {
+              "activePhone": "A phone is already registered for this driver. Revoke it first.",
+              "phoneTaken": "Another account already uses this number.",
+              "form": "Some values were refused. Check what you typed.",
+              "notFound": "This driver no longer exists.",
+              "forbidden": "Your role does not allow registering a phone.",
+              "tooMany": "Too many requests. Try again in {minutes} min.",
+              "busy": "The server is busy: nothing changed. Try again.",
+              "unavailable": "The service does not answer: nothing changed.",
+              "unsure": "The connection dropped: the registration may be open. Try again, it is safe."
+            }
           }
         }
       },
@@ -2893,6 +2944,29 @@
         "label": "{name}, {governorate}",
         "labelInactive": "{name}, {governorate} (switched off)",
         "unknown": "…"
+      },
+      "create": {
+        "action": "Add",
+        "title": "Add a driver",
+        "name": "Name",
+        "nameMissing": "Enter the driver's name.",
+        "nameRefused": "This name is not accepted.",
+        "phone": "Phone",
+        "phoneHint": "The driver gets their code by SMS at this number.",
+        "phoneInvalid": "Invalid number. Example: +216 20 000 000.",
+        "phoneRefused": "This number is not accepted.",
+        "cancel": "Cancel",
+        "submit": "Create the account",
+        "sending": "Creating…",
+        "errors": {
+          "phoneTaken": "An account already has this number (driver, customer or staff).",
+          "form": "Some values were refused. Check what you typed.",
+          "forbidden": "Your role does not allow adding a driver.",
+          "tooMany": "Too many requests. Try again in {minutes} min.",
+          "busy": "The server is busy: nothing was created. Try again.",
+          "unavailable": "The service does not answer: nothing was created.",
+          "unsure": "The connection dropped: the driver may have been created. Check the list before trying again."
+        }
       }
     },
     "dashboard": {
@@ -4148,6 +4222,8 @@
         "driver_account_created": "Driver account created",
         "driver_device_enrolled": "Driver phone enrolled",
         "driver_device_removed": "Driver phone removed",
+        "driver_phone_registrationOpened": "Driver phone registration opened",
+        "driver_phone_registrationClosed": "Driver phone registration closed",
         "lossDeclared": "Loss declared",
         "lossValidated": "Loss approved",
         "order_edit": "Order changed",
@@ -6457,8 +6533,47 @@
     "emptyTitle": "No orders in this period.",
     "emptyText": "Pick another month or search for a full tracking number.",
     "order": "Order a delivery",
-    "claimOnly": "Your parcel has been collected, so it can no longer be cancelled. Contact GOFAST.",
-    "contact": "Contact GOFAST",
     "viewOrders": "View orders"
+  },
+  "merchantCompany": {
+    "title": "My company",
+    "loading": "Loading…",
+    "retry": "Try again",
+    "legal": {
+      "title": "Legal information",
+      "name": "Legal name",
+      "taxNumber": "Tax number",
+      "noTaxNumber": "Not provided",
+      "since": "Customer since",
+      "correct": "To correct this information, <link>contact GOFAST</link>.",
+      "error": "The legal information could not be loaded."
+    },
+    "contract": {
+      "title": "Contract",
+      "approved": "Validated",
+      "pending": "Waiting for validation",
+      "none": "No contract",
+      "terms": "Payment terms",
+      "days": "{count, plural, one {# day} other {# days}}",
+      "limit": "Credit limit",
+      "cod": "Cash on delivery transfer",
+      "codWeekly": "Every week, on Tuesday",
+      "approvedOn": "Validated on",
+      "closed": "Payment on account opens once GOFAST validates the contract.",
+      "link": "See the statements",
+      "error": "The contract could not be loaded."
+    },
+    "team": {
+      "title": "Team",
+      "count": "{count, plural, one {# person} other {# people}}",
+      "link": "See the team",
+      "error": "The team could not be loaded."
+    },
+    "points": {
+      "title": "Pickup points",
+      "count": "{count, plural, =0 {No pickup point} one {# pickup point} other {# pickup points}}",
+      "link": "See the pickup points",
+      "error": "The pickup points could not be loaded."
+    }
   }
 }
