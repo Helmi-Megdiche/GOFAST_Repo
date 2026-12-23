@@ -1337,6 +1337,7 @@ const ORDER_WRITER: Record<string, Rights> = {
         "offered_at",
         "order_id",
         "status",
+        "taken_back", // BO-15 (0132): auto_dispatch_state
       ],
       // GH-26 R4: assign_mission; GH-290: accepted_at (phone); GH-296 (0048): expires_at, the end of an app offer (R303, G-32)
       INSERT: [
@@ -1348,7 +1349,7 @@ const ORDER_WRITER: Record<string, Rights> = {
         "order_id",
         "status",
       ],
-      UPDATE: ["end_reason", "finished_at", "status"],
+      UPDATE: ["end_reason", "finished_at", "status", "taken_back"], // taken_back: BO-15 (0132), unassign_mission
     },
   },
   // GH-23 (0016): UPDATE (updated_at) only so that the definers can lock the account row FOR SHARE; its UPDATE policy has WITH CHECK (false).

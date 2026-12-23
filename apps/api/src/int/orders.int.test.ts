@@ -363,7 +363,9 @@ describe("definer functions", () => {
       "dispatch_counts",
       "dispatch_drivers",
       "dispatch_map", // BOR1 (0081): the live map, owned by fastgo_order_writer
+      "dispatch_offer_order", // BO-15 (0132): the worker only
       "dispatch_offers", // BOR6 (0099)
+      "dispatch_offers_due", // BO-15 (0132): the worker only
       "dispatch_queue",
       "dispatch_ranked", // GH-296 (0048): internal, the ranking of the drivers, owned by fastgo_order_writer
       "dispatch_waiting",
@@ -408,6 +410,8 @@ describe("definer functions", () => {
       "hold_order", // RA6 (0112): R209, owned by fastgo_order_writer
       "invite_member", // MER6 (0076): the team definers, owned by fastgo_account_writer
       "journal_phone_order",
+      "judge_drivers", // BO-15 (0132): internal
+      "keep_nobody", // BO-15 (0132): internal
       "light_account_for_order",
       "link_google",
       "live_alert_enqueue", // LIVE2 (0064): the trigger of gestion.staff_alerts, writes alert.created
@@ -435,6 +439,7 @@ describe("definer functions", () => {
       "mission_pickup_failed",
       "move_parcel",
       "move_parcel_apply", // GH-38 SUI-04 (0058): the shared SQL of the staff return and the R503 return, internal
+      "offer_due", // BO-15 (0132): internal
       "offer_next_driver", // BO-15 (0132): internal, the offer the server makes
       "open_driver_registration",
       "order_event_actors",
@@ -497,8 +502,8 @@ describe("definer functions", () => {
       "request_agent_validation", // RA2 (0111): the driver asks
       "reschedule_order",
       "resend_staff_invitation", // ADM5 (0089): owned by fastgo_staff_auth, called by the app
-      "run_auto_dispatch", // BO-15 (0132): the worker only
       "run_confirmation_alerts", // BOR4 (0093): the worker's R210 alerts
+      "run_no_driver_alerts", // BO-15 (0132): the worker only
       "run_offer_timeouts", // GH-296 (0048): the worker's offer timeouts
       "run_staff_alerts", // RA7 (0113): the worker's raise and close of the alerts of staff
       "run_weight_price_alerts", // BO-01 R208 (0129): the worker only
@@ -982,7 +987,12 @@ describe("definer functions", () => {
         "reschedule_order",
         "auto_dispatch_state", // BO-15 (0132): internal
         "offer_next_driver", // BO-15: internal
-        "run_auto_dispatch", // BO-15: the worker's job
+        "judge_drivers", // BO-15: internal
+        "keep_nobody", // BO-15: internal
+        "offer_due", // BO-15: internal
+        "dispatch_offers_due", // BO-15: the worker's job, as the two below
+        "dispatch_offer_order",
+        "run_no_driver_alerts",
         "run_offer_timeouts", // GH-296 (0048): the worker's job, owned by fastgo_order_writer
         "run_confirmation_alerts", // BOR4 (0093): the worker's job, owned by fastgo_order_writer
         "unassign_mission",
@@ -1032,7 +1042,12 @@ describe("definer functions", () => {
           "driver_last_position", // BOR1: internal, called by dispatch_map only
           "auto_dispatch_state", // BO-15 (0132): internal
           "offer_next_driver",
-          "run_auto_dispatch", // the worker only
+          "judge_drivers",
+          "keep_nobody",
+          "offer_due",
+          "dispatch_offers_due", // the worker only, as the two below
+          "dispatch_offer_order",
+          "run_no_driver_alerts",
           "map_stop", // BOR1: internal, called by dispatch_map only
           "zone_outline", // ADM6: internal, called by create_zone and update_zone
           "zone_points",
@@ -1081,7 +1096,9 @@ describe("definer functions", () => {
           f.proname === "purge_recipient_positions" ||
           f.proname === "mint_recipient_link" ||
           f.proname === "run_offer_timeouts" ||
-          f.proname === "run_auto_dispatch" || // BO-15 (0132)
+          f.proname === "dispatch_offers_due" || // BO-15 (0132)
+          f.proname === "dispatch_offer_order" ||
+          f.proname === "run_no_driver_alerts" ||
           f.proname === "run_confirmation_alerts" || // BOR4
           f.proname === "run_staff_alerts" || // RA7
           f.proname === "run_weight_price_alerts" || // BO-01 R208 (0129)

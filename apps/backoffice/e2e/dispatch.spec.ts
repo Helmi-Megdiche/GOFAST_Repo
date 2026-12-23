@@ -938,7 +938,9 @@ test("BO-15 the line under the counts says on with the lead, at 0 the start of t
   await expect(main).toContainText("Dispatch automatique : activé, au début du créneau.");
   minutes = null;
   await page.getByRole("button", { name: fr.refresh }).click();
-  await expect(main).toContainText(fr.auto.off);
+  await expect(main).toContainText("Dispatch automatique : désactivé.");
+  // the agent reads this page too and offers nothing: the line does not tell them to
+  await expect(main).not.toContainText("Vous proposez chaque commande");
 });
 
 test("BO-15 an answer without the setting reads as off and shows no badge", async ({ page }) => {
@@ -972,7 +974,7 @@ test("BO-15 each row of the queue shows what automatic dispatch does, without wi
   const expected = {
     "FG-7K4M-2QXP": fr.auto.state.nobody,
     "FG-3WNA-9TZD": fr.auto.state.searching,
-    "FG-5HRC-4MVD": fr.auto.state.manual,
+    "FG-5HRC-4MVD": "À proposer à la main",
     "FG-8QTB-6NKE": fr.auto.state.later,
     "FG-2KDM-7PQX": fr.auto.state.slotOver,
   };

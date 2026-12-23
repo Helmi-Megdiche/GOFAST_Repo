@@ -390,6 +390,8 @@ export const missions = core.table("missions", {
   kind: text("kind").notNull(),
   status: text("status").notNull().default("proposed"),
   endReason: text("end_reason"),
+  /** BO-15 (0132): set by `core.unassign_mission`: staff took it back, the server leaves the order to them. */
+  takenBack: boolean("taken_back").notNull().default(false),
   offeredAt: tstz("offered_at").notNull().defaultNow(),
   expiresAt: tstz("expires_at"),
   /** GH-205 DA3 (0033): set by `core.accept_mission`. */

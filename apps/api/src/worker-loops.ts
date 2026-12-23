@@ -223,7 +223,8 @@ export function startWorkerLoops(
   );
   // GH-296 (R303): an offer nobody answered expires and goes to the next driver; one alert after the refusals of an order.
   // #298: the orders skipped by their savepoint are counted in one line (the job and the count, no personal data).
-  // BO-15: then, in its own transaction, the first offers of automatic dispatch; a failure of one job does not stop the other.
+  // BO-15: then the first offers of automatic dispatch; a failure of one job does not stop the other. Both work one order per transaction:
+  // a pass over many orders can take seconds, and the loop starts no second pass while one runs.
   loop("offers", every.offersMs, async () => {
     const jobs = [
       ["offers", runOfferTimeouts],

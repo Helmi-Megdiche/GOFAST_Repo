@@ -420,6 +420,7 @@ beforeEach(async () => {
     `update core.accounts set status = 'closed', closed_at = now(), full_name = null, phone_e164 = null, email = null, google_sub = null, password_hash = null, phone_verified_at = null
       where role = 'driver' and status = 'active'`,
   );
+  await q(`update core.pricing_settings set mission_offer_seconds = 120`);
   await lead(360);
 });
 
@@ -752,18 +753,10 @@ describe("BO-15 T42 R303: after a refusal or a timeout", () => {
     await pickedUp(o, collector, "at_depot");
     expect((await assign(logistics.cookie, o, a)).statusCode).toBe(201);
     const offered = active(await legMissions(o, "delivery"))[0]!;
-    // as close_empty_delivery leaves it (0126), then the question answered: nothing holds the parcels any more
+    // as close_empty_delivery leaves it (0126): withdrawn by the server, not taken back
     await q(
       `update core.missions set status = 'finished', end_reason = 'withdrawn', finished_at = offered_at + interval '1 minute' where id = $1`,
       [offered.id],
-    );
-    expect(await stateOf(o)).toBe("manual");
-    await q(
-      `insert into core.order_weight_prices (order_id, status, base_total_millimes, base_lines, base_null_lines, previous_total_millimes,
-                                             total_millimes, lines, null_lines, parcel_ids, asked_at)
-       select $1, 'superseded', 0, '[]', '{}', 0, 0, '[]', '{}', array(select id from core.parcels where order_id = $1),
-              (select offered_at + interval '30 seconds' from core.missions where id = $2)`,
-      [o, offered.id],
     );
     expect(await stateOf(o)).toBe("searching");
   });
@@ -801,6 +794,262 @@ describe("BO-15 T42 R303: after a refusal or a timeout", () => {
     expect((await unassign(logistics.cookie, offered!.id)).statusCode).toBe(200);
     expect(await stateOf(held)).toBe("manual");
     expect(await auto(10)).toEqual(ZERO);
+  });
+});
+
+const depot = async (orderId: string) => {
+  const parcels = (
+    await q(
+      "select id from core.parcels where order_id = $1 and status = 'taken' order by position",
+      [orderId],
+    )
+  ).rows as { id: string }[];
+  return {
+    parcels,
+    receive: async (id: string) => {
+      clock.now += MIN;
+      const res = await call("POST", `/v1/parcels/${id}/depot`, {
+        cookie: logistics.cookie,
+        key: randomUUID(),
+        body: { from: "taken" },
+      });
+      expect(res.statusCode).toBe(200);
+    },
+  };
+};
+
+describe("BO-15 R303: what staff took back stays theirs", () => {
+  for (const n of [1, 2])
+    it(`BO-15 R503: a delivery offer taken back while the pickup driver holds the ${n} parcel(s) stays manual when they reach the depot`, async () => {
+      const collector = await ready({ name: "Z collector", onDuty: false });
+      const a = await ready({ name: "A" });
+      await ready({ name: "B" });
+      const o = await order({ cod: Array(n).fill(0) });
+      await pickedUp(o, collector, "taken");
+      expect((await assign(logistics.cookie, o, a)).statusCode).toBe(201);
+      const [offered] = await legMissions(o, "delivery");
+      expect((await unassign(logistics.cookie, offered!.id)).statusCode).toBe(200);
+      const { parcels, receive } = await depot(o);
+      expect(parcels).toHaveLength(n);
+      for (const [i, p] of parcels.entries()) {
+        await receive(p.id);
+        expect(await stateOf(o)).toBe("manual");
+        expect(await auto(i)).toEqual(ZERO);
+      }
+      expect(await legMissions(o, "delivery")).toHaveLength(1);
+    });
+});
+
+describe("BO-15 R302 R303 R502: who may be asked again, and which parcels", () => {
+  it("BO-15 R502: after a failed pickup and a new window, the drivers asked before it may be asked again", async () => {
+    const a = await ready({ name: "A" });
+    const b = await ready({ name: "B" });
+    const o = await order();
+    await auto();
+    const [first] = await legMissions(o);
+    expect((await refuse(a, first!.id)).statusCode).toBe(200);
+    await pass(1);
+    const second = (await legMissions(o))[1]!;
+    expect(second.driver_id).toBe(b.id);
+    expect((await accept(b, second.id)).statusCode).toBe(200);
+    await q("update core.missions set status = 'arrived', arrived_at = accepted_at where id = $1", [
+      second.id,
+    ]);
+    const file = (
+      await q(
+        `insert into core.files (storage_key, mime_type, size_bytes, sha256, scanned_at)
+         values ($1, 'image/jpeg', 2000, $2, now()) returning id`,
+        [`photo/${randomUUID()}`, "a".repeat(64)],
+      )
+    ).rows[0].id;
+    const photo = (
+      await q(
+        `insert into core.mission_photos (mission_id, file_id, driver_id) values ($1, $2, $3) returning id`,
+        [second.id, file, b.id],
+      )
+    ).rows[0].id;
+    clock.now += MIN; // after the acceptance, and not ahead of the server's clock
+    const failed = await call("POST", `/v1/missions/${second.id}/events`, {
+      bearer: b.bearer,
+      body: {
+        event_id: randomUUID(),
+        occurred_at: at(0),
+        type: "pickupFailed",
+        reason_code: "recipientAbsent",
+        photo_id: photo,
+      },
+    });
+    expect(failed.statusCode).toBe(200);
+    const again = await call("POST", `/v1/orders/${o}/reschedule`, {
+      cookie: logistics.cookie,
+      body: { from: "pickup_failed", slot: { start_at: at(120), end_at: at(240) } },
+    });
+    expect(again.statusCode).toBe(200);
+    expect(await auto(10)).toEqual({ ...ZERO, offered: 1 });
+    expect(active(await legMissions(o))[0]!.driver_id).toBe(a.id);
+    const last = (await choices(o)).at(-1)!;
+    expect((last.candidates as Json[]).flatMap((c) => c.reasons)).not.toContain("alreadyAsked");
+  });
+
+  it("BO-15 R302 R303: a large parcel: the server never makes the first offer, the dispatcher does; after a refusal it goes on", async () => {
+    const a = await ready({ name: "A" });
+    const b = await ready({ name: "B" });
+    const o = await order({ cod: [0, 0], sizes: ["small", "large"] });
+    expect(await stateOf(o)).toBe("manual");
+    expect(await auto()).toEqual(ZERO);
+    expect(await legMissions(o)).toEqual([]);
+    expect((await assign(logistics.cookie, o, a)).statusCode).toBe(201);
+    const [m] = await legMissions(o);
+    expect((await refuse(a, m!.id)).statusCode).toBe(200);
+    expect(await stateOf(o)).toBe("searching");
+    expect(await pass(1)).toMatchObject({ reoffered: 1 });
+    expect(active(await legMissions(o))[0]!.driver_id).toBe(b.id);
+  });
+
+  it("BO-15 R302: a delivery is judged on the parcels that leave: a large one among them is left to the dispatcher", async () => {
+    const collector = await ready({ name: "Z collector", onDuty: false });
+    await ready({ name: "A" });
+    const big = await order({ sizes: ["large"] });
+    await pickedUp(big, collector, "at_depot");
+    const small = await order({ cod: [0, 0], sizes: ["large", "small"] });
+    await pickedUp(small, collector, "at_depot");
+    await q(
+      "update core.parcels set attempts = core.delivery_attempts_max() where order_id = $1 and size = 'large'",
+      [small],
+    );
+    expect(await stateOf(big)).toBe("manual");
+    expect(await stateOf(small)).toBe("searching");
+    expect(await auto()).toEqual({ ...ZERO, offered: 1 });
+    expect(await legMissions(big, "delivery")).toEqual([]);
+  });
+});
+
+/** A second connection that holds what `lockSql` takes until `release`. */
+async function holding(lockSql: string, values: unknown[]) {
+  const c = new pg.Client({ connectionString: testDb.url("postgres") });
+  await c.connect();
+  await c.query("begin");
+  await c.query(lockSql, values);
+  return {
+    c,
+    release: async () => {
+      await c.query("commit");
+      await c.end();
+    },
+  };
+}
+/** Resolves once a statement of the worker waits for a lock. */
+async function workerWaits() {
+  for (let i = 0; i < 400; i++) {
+    const r = await q(
+      "select 1 from pg_stat_activity where usename = 'fastgo_worker' and wait_event_type = 'Lock'",
+    );
+    if (r.rowCount) return;
+    await new Promise((done) => setTimeout(done, 25));
+  }
+  throw new Error("the pass never waited");
+}
+const lockNow = (orderId: string) =>
+  q("select 1 from core.orders where id = $1 for no key update nowait", [orderId]);
+
+describe("BO-15 R303: one short transaction per order", () => {
+  it("BO-15 R303: while the pass waits on one order, the others are free: the one nobody was found for and the one already offered", async () => {
+    const a = await ready({ name: "A", zones: [ZONES.alpha] });
+    const b = await ready({ name: "B", zones: [ZONES.alpha] });
+    const none = await order({ slotHours: 4, zone: ZONES.bravo });
+    const first = await order({ slotHours: 5 });
+    const second = await order({ slotHours: 6 });
+    const later = await order({ slotHours: 7 });
+    const held = await holding("select 1 from core.accounts where id = $1 for update", [b.id]);
+    const run = auto();
+    try {
+      await workerWaits();
+      await lockNow(none);
+      await lockNow(first);
+      await lockNow(later);
+      // `later` has not had its turn: the dispatcher gives it by phone, and the pass then leaves it
+      expect((await assign(logistics.cookie, later, a, "phone")).statusCode).toBe(201);
+    } finally {
+      await held.release();
+    }
+    expect(await run).toEqual({ ...ZERO, offered: 2, nobody: 1 });
+    expect(active(await legMissions(second))[0]!.driver_id).toBe(b.id);
+  });
+
+  it("BO-15 R303: an error on one order is counted and the others go on", async () => {
+    await ready({ name: "A" });
+    await ready({ name: "B" });
+    const bad = await order({ slotHours: 4 });
+    const good = await order({ slotHours: 5 });
+    await q(`create function core.zz_fail() returns trigger language plpgsql as $f$
+      begin if new.order_id = '${bad}' then raise exception 'test failure'; end if; return new; end $f$`);
+    await q(
+      "create trigger zz_fail before insert on core.missions for each row execute function core.zz_fail()",
+    );
+    try {
+      expect(await auto()).toEqual({ ...ZERO, offered: 1, skipped: 1 });
+      expect(await legMissions(bad)).toEqual([]);
+      expect(await legMissions(good)).toHaveLength(1);
+    } finally {
+      await q("drop trigger zz_fail on core.missions");
+      await q("drop function core.zz_fail()");
+    }
+  });
+});
+
+describe("BO-15: the rank and the list of a choice", () => {
+  const listOf = async (orderId: string) => {
+    const [c] = await choices(orderId);
+    const audit = await one(
+      "select details from gestion.audit_events where action = 'autoDispatchOffered' and entity_id = $1",
+      [c!.mission_id],
+    );
+    return { c: c!, rank: audit.details.rank as number, considered: audit.details.considered };
+  };
+
+  it("BO-15: the audit keeps the real place of the chosen driver in the list", async () => {
+    const a = await ready({ name: "A" });
+    const b = await ready({ name: "B" });
+    const o = await order();
+    // A goes off duty while the pass is about to take them
+    const held = await holding("update core.driver_duty set on_duty = false where driver_id = $1", [
+      a.id,
+    ]);
+    const run = auto();
+    try {
+      await workerWaits();
+    } finally {
+      await held.release();
+    }
+    expect(await run).toEqual({ ...ZERO, offered: 1 });
+    const { c, rank } = await listOf(o);
+    expect(c.driver_id).toBe(b.id);
+    expect((c.candidates as Json[]).map((x) => [x.driver_id, x.result])).toEqual([
+      [a.id, "excluded"],
+      [b.id, "chosen"],
+    ]);
+    expect(rank).toBe(2);
+  });
+
+  it("BO-15: a driver whose account is closed during the pass is not kept in the list", async () => {
+    const a = await ready({ name: "A" });
+    const b = await ready({ name: "B" });
+    const o = await order();
+    const held = await holding(
+      `update core.accounts set status = 'closed', closed_at = now(), full_name = null, phone_e164 = null, email = null,
+              google_sub = null, password_hash = null, phone_verified_at = null where id = $1`,
+      [a.id],
+    );
+    const run = auto();
+    try {
+      await workerWaits();
+    } finally {
+      await held.release();
+    }
+    expect(await run).toEqual({ ...ZERO, offered: 1 });
+    const { c, rank, considered } = await listOf(o);
+    expect((c.candidates as Json[]).map((x) => x.driver_id)).toEqual([b.id]);
+    expect([rank, considered]).toEqual([1, 1]);
   });
 });
 
@@ -850,7 +1099,13 @@ describe("BO-15: rights and keeping", () => {
           `select core.offer_next_driver('${o}', 'pickup', now())`,
           `select core.auto_dispatch_state('${o}', 'pickup', now())`,
           `select * from core.dispatch_ranked('${o}', now())`,
-          ...(login === "fastgo_worker" ? [] : ["select core.run_auto_dispatch(now(), 600)"]),
+          ...(login === "fastgo_worker"
+            ? []
+            : [
+                "select * from core.dispatch_offers_due(now())",
+                `select core.dispatch_offer_order('${o}', 'pickup', false, now())`,
+                "select core.run_no_driver_alerts(now(), 600)",
+              ]),
         ])
           await expectDbError(c.query(sql_), /permission denied/);
       } finally {

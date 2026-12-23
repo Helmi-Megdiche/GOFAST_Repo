@@ -2981,14 +2981,14 @@
         "seeChoiceAria": "See the choice, order {code}"
       },
       "auto": {
-        "off": "Automatic dispatch: off. You offer each order yourself.",
+        "off": "Automatic dispatch: off.",
         "atSlot": "Automatic dispatch: on, at the start of the time slot.",
         "before": "Automatic dispatch: on, from <n>{minutes}</n> min before the time slot.",
         "state": {
           "searching": "Searching",
           "nobody": "No driver possible",
           "later": "Search before the slot",
-          "manual": "Yours to offer",
+          "manual": "To offer by hand",
           "slotOver": "Time slot over"
         }
       },

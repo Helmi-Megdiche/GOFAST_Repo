@@ -3910,7 +3910,7 @@ export interface components {
          */
         AutoDispatchReason: "alreadyAsked" | "offerPending";
         /**
-         * @description BO-15, R303. `later`: the window starts in more than the lead, the server waits. `searching`: the server offers it at its next pass, or an offer after a refusal or a timeout follows. `nobody`: the last search found no driver it could offer to; the server keeps trying. `manual`: the dispatcher handles it (staff took the mission back, an offer with no end was refused or expired, or the driver of the pickup still has the parcels). `slotOver`: the window ended, the server does not start a search.
+         * @description BO-15, R303. `later`: the window starts in more than the lead, the server waits. `searching`: the server offers it at its next pass, or an offer after a refusal or a timeout follows. `nobody`: the last search found no driver it could offer to; the server keeps trying. `manual`: the dispatcher handles it (staff took the mission back, an offer with no end was refused or expired, the driver of the pickup still has the parcels, or a `large` parcel would leave and no offer has been refused or has expired yet: the server makes no first offer for it). `slotOver`: the window ended, the server does not start a search.
          * @enum {string}
          */
         AutoDispatchState: "later" | "searching" | "nobody" | "manual" | "slotOver";

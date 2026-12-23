@@ -15,6 +15,7 @@ import { Db } from "../db/index.ts";
 import { bundledSpecPath } from "../http/spec.ts";
 import { runWeightSms } from "../dispatch/weight-sms.ts";
 import { PROVISIONAL } from "../provisional.ts";
+import { runOfferTimeouts } from "../dispatch/offer-timeouts.ts";
 import { type Env, type Res, ORIGIN, startDelivery } from "./driver-delivery-setup.ts";
 
 // BOR6 (BO-08, BO-09, BO-06, DR07, DR09, DR10, R208, R501, R503, T18, #443): the parcels and returns screen (A08). Fake names, fake phones.
@@ -213,7 +214,7 @@ describe("BO-08 DR10 the arrival at the depot (POST /v1/parcels/{id}/depot)", ()
     });
     // a withdrawn offer is not a refusal and the worker does not offer it again
     expect((await rows("select * from core.delivery_refusals($1)", [order])).length).toBe(0);
-    await env.q("select core.run_offer_timeouts($1::timestamptz)", [env.iso(7_200_000)]);
+    await runOfferTimeouts(workerDb, () => new Date(env.iso(7_200_000)));
     expect(
       (
         await rows("select id from core.missions where order_id = $1 and kind = 'delivery'", [

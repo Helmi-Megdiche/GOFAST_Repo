@@ -771,8 +771,8 @@ describe("T42 R303: review round 1 (one bad order, the race, existing data)", ()
   it("T42 R303: one order that fails (step b) is skipped; the other refused order is still offered again", async () => {
     const x = await ready({ name: "A10" });
     const y = await ready({ name: "B10" });
-    const bad = await order();
-    const good = await order();
+    // the pass goes by id: the bad one first, so that it is the one that meets the free driver and fails
+    const [bad, good] = [await order(), await order()].sort() as [string, string];
     await missionOf(bad, x.id, "refused");
     await missionOf(good, x.id, "refused");
     try {

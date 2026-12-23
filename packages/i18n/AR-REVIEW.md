@@ -1252,9 +1252,9 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.dashboard.updated` | آخر تحديث في <time></time> | Mis à jour à <time></time> | [ ] |
 | `backoffice.dispatch.auto.atSlot` | التوزيع الآلي: مفعّل، عند بداية الفترة. | Dispatch automatique : activé, au début du créneau. | [ ] |
 | `backoffice.dispatch.auto.before` | التوزيع الآلي: مفعّل، ابتداءً من <n>{minutes}</n> د قبل الفترة. | Dispatch automatique : activé, à partir de <n>{minutes}</n> min avant le créneau. | [ ] |
-| `backoffice.dispatch.auto.off` | التوزيع الآلي: غير مفعّل. أنت تقترح كل طلب. | Dispatch automatique : désactivé. Vous proposez chaque commande. | [ ] |
+| `backoffice.dispatch.auto.off` | التوزيع الآلي: غير مفعّل. | Dispatch automatique : désactivé. | [ ] |
 | `backoffice.dispatch.auto.state.later` | البحث قبل الفترة | Recherche avant le créneau | [ ] |
-| `backoffice.dispatch.auto.state.manual` | الاقتراح لك | À vous de proposer | [ ] |
+| `backoffice.dispatch.auto.state.manual` | للاقتراح يدويًا | À proposer à la main | [ ] |
 | `backoffice.dispatch.auto.state.nobody` | لا يوجد سائق ممكن | Aucun livreur possible | [ ] |
 | `backoffice.dispatch.auto.state.searching` | البحث جارٍ | Recherche en cours | [ ] |
 | `backoffice.dispatch.auto.state.slotOver` | انتهت الفترة | Créneau dépassé | [ ] |

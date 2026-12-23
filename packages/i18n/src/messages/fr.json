@@ -2981,14 +2981,14 @@
         "seeChoiceAria": "Voir le choix, commande {code}"
       },
       "auto": {
-        "off": "Dispatch automatique : désactivé. Vous proposez chaque commande.",
+        "off": "Dispatch automatique : désactivé.",
         "atSlot": "Dispatch automatique : activé, au début du créneau.",
         "before": "Dispatch automatique : activé, à partir de <n>{minutes}</n> min avant le créneau.",
         "state": {
           "searching": "Recherche en cours",
           "nobody": "Aucun livreur possible",
           "later": "Recherche avant le créneau",
-          "manual": "À vous de proposer",
+          "manual": "À proposer à la main",
           "slotOver": "Créneau dépassé"
         }
       },
