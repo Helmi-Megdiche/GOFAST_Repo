@@ -1826,6 +1826,23 @@ describe("T14 R304 D8: one mission approved over the cash ceiling (HTTP)", () =>
     expect(await written(order)).toEqual(nothing);
   });
 
+  it("T14 R304 D8 RV-22: a total no number can hold is 400, nothing written, also under the ceiling", async () => {
+    const order = await confirmed();
+    const d = await ready();
+    for (const total of [1e20, 1e300, 2 ** 53]) {
+      const res = await assign(boss.cookie, {
+        order_id: order,
+        driver_id: d.id,
+        cash_approval: { reason: "vu", total_millimes: total },
+      });
+      expect([res.statusCode, res.json().error.fields[0].name]).toEqual([
+        400,
+        "cash_approval.total_millimes",
+      ]);
+    }
+    expect(await written(order)).toEqual(nothing);
+  });
+
   it("T14 R304 D8 BO-07: by phone the approved mission is accepted and the audit row says phone", async () => {
     const order = await confirmed();
     const d = await ready();

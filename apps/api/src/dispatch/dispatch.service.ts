@@ -415,6 +415,11 @@ export class DispatchService {
       throw new ApiError("VALIDATION_FAILED", [
         { name: "cash_approval.reason", reason: "invalid" },
       ]);
+    // RV-22: above 2^53 the amount would not fit the column
+    if (approval && !Number.isSafeInteger(approval.total_millimes))
+      throw new ApiError("VALIDATION_FAILED", [
+        { name: "cash_approval.total_millimes", reason: "invalid" },
+      ]);
     const cashApproval = approval && {
       reason: noteOf("cash_approval.reason", approval.reason)!,
       totalMillimes: approval.total_millimes,

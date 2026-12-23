@@ -694,7 +694,7 @@ test("T14 R304 D8 A06 the card shows the driver's cash, the excess and who may a
   const cash = sami.getByRole("group", { name: fr.drivers.cash.label });
   await expect(cash).toContainText(/Espèces en main\s*380[,\s]000/);
   await expect(cash).toContainText(/Cette mission\s*48[,\s]500/);
-  await expect(cash).toContainText(/Total prévu\s*428[,\s]500/);
+  await expect(cash).toContainText(/Avec cette mission\s*428[,\s]500/);
   await expect(cash).toContainText(/Plafond commerçants\s*400[,\s]000/);
   await expect(cash).toContainText(/Dépasse le plafond de\s*28[,\s]500/);
   await expect(approveOffer(page)).toBeVisible();

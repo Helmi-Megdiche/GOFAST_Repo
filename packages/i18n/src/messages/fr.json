@@ -2734,7 +2734,7 @@
           "label": "Espèces du livreur",
           "held": "Espèces en main",
           "mission": "Cette mission",
-          "total": "Total prévu",
+          "total": "Avec cette mission",
           "ceilingB2b": "Plafond commerçants",
           "ceilingB2c": "Plafond particuliers",
           "over": "Dépasse le plafond de <amount></amount>"
