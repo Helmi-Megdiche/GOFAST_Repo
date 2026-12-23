@@ -237,7 +237,7 @@
   "LIV-02": {
    "state": "partial",
    "name": "Duty status and position on duty",
-   "note": "Position with the screen locked built on Android (RC7). The Android app sends to the real API (A1b). Left: a day on 3 real phones (T13)"
+   "note": "Position with the screen locked built on Android (RC7). The Android app can send to the real API (A1b). Left: a day on 3 real phones (T13)"
   },
   "LIV-03": {
    "state": "done",
