@@ -1510,7 +1510,8 @@
         "outcome": {
           "accept": "Nouveau prix accepté. La livraison peut reprendre.",
           "refuse": "Votre refus est enregistré.",
-          "changed": "Le prix a changé ou n'attend plus de réponse. La commande a été relue."
+          "changed": "Le prix a changé ou n'attend plus de réponse. La commande a été relue.",
+          "running": "Un livreur est en route avec cette commande. Vous pourrez accepter le nouveau prix à la fin de son passage."
         },
         "failed": "Votre réponse n'a pas pu être envoyée. Réessayez.",
         "acceptedOn": "Nouveau prix accepté le <date></date>"

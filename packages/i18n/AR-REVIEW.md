@@ -5389,6 +5389,7 @@ native-speaker review before release (CLAUDE.md).
 | `orders.detail.weightPrice.outcome.accept` | تم قبول السعر الجديد. يمكن استئناف التسليم. | Nouveau prix accepté. La livraison peut reprendre. | [ ] |
 | `orders.detail.weightPrice.outcome.changed` | تغيّر السعر أو لم يعد في انتظار رد. تمت إعادة تحميل الطلب. | Le prix a changé ou n'attend plus de réponse. La commande a été relue. | [ ] |
 | `orders.detail.weightPrice.outcome.refuse` | تم تسجيل رفضك. | Votre refus est enregistré. | [ ] |
+| `orders.detail.weightPrice.outcome.running` | السائق في الطريق بهذا الطلب. يمكنك قبول السعر الجديد بعد انتهاء هذا التسليم. | Un livreur est en route avec cette commande. Vous pourrez accepter le nouveau prix à la fin de son passage. | [ ] |
 | `orders.detail.weightPrice.parcel` | الطرد <n></n>: الوزن المصرَّح به <declared></declared>، الوزن المقاس <measured></measured>. | Colis <n></n> : <declared></declared> déclarés, <measured></measured> mesurés. | [ ] |
 | `orders.detail.weightPrice.refuse` | رفض | Refuser | [ ] |
 | `orders.detail.weightPrice.refused` | لقد رفضت هذا السعر. التسليم معلّق وستتصل بك GOFAST. | Vous avez refusé ce prix. La livraison est en attente et GOFAST va vous contacter. | [ ] |

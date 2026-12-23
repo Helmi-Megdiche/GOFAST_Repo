@@ -425,6 +425,8 @@ export function createApiOrdersRead(client: Client): OrdersRead {
         (response.status === 409 && reasons.includes("notWaiting"))
       )
         return { status: "changed" };
+      if (response.status === 409 && reasons.includes("deliveryRunning"))
+        return { status: "running" };
       return fail(response.status, error);
     },
 

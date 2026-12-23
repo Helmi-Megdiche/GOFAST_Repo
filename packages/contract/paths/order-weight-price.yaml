@@ -9,7 +9,8 @@ post:
     Replay by state: the answer already given to the same total answers 200 again, with nothing written. Refusals, with nothing written: 422
     RULE_REFUSED `quoteChanged` on `total_millimes` when it is not the total that waits now (staff weighed again, RV-05: read the order
     again); 409 STATE_CONFLICT on `decision`, reason `notWaiting` (no price waits: none was asked, it was accepted, the weight was
-    corrected, the heavy parcels went back, or the order is over). An order of another company is 404.
+    corrected, the heavy parcels went back, or the order is over) or, for `accept`,
+    `deliveryRunning` (a driver is on the delivery of the order's other parcels and was told what to collect: accept once it is over). An order of another company is 404.
   tags: [orders]
   x-roles: [merchant]
   x-replay: state

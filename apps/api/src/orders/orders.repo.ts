@@ -963,7 +963,12 @@ export class OrdersRepo implements OrdersPort {
           if (pgCode(error) === "55000") {
             throw pgHint(error) === "quoteChanged"
               ? new ApiError("RULE_REFUSED", [{ name: "total_millimes", reason: "quoteChanged" }])
-              : new ApiError("STATE_CONFLICT", [{ name: "decision", reason: "notWaiting" }]);
+              : new ApiError("STATE_CONFLICT", [
+                  {
+                    name: "decision",
+                    reason: pgHint(error) === "deliveryRunning" ? "deliveryRunning" : "notWaiting",
+                  },
+                ]);
           }
           throw error;
         }

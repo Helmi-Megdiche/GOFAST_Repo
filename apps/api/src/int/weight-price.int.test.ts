@@ -545,6 +545,37 @@ describe("R208 RA9 the answer", () => {
       }
     });
 
+  for (const accepted of [false, true])
+    it(`R208 RA9 DR10: a heavy parcel found while the other is ${accepted ? "with a driver: accepted once they are back" : "offered: the offer is withdrawn once"}`, async () => {
+      const { d, order, parcels, merchant } = await merchantOrder(2);
+      ok(await weigh(parcels[0]!, 5000));
+      await env.q("update core.parcels set status = 'lost' where id = $1", [parcels[0]]);
+      expect((await assign(order, d.id)).statusCode).toBe(201);
+      const [m] = await activeDelivery(order);
+      if (accepted) expect((await env.accept(d, m.id)).statusCode).toBe(200);
+      ok(
+        await send("POST", await env.staff("operations"), `/v1/parcels/${parcels[0]}/found`, {
+          from: "lost",
+        }),
+      );
+      const ends = await rows(
+        "select from_status as f from core.status_events where subject_id = $1 and to_status = 'finished'",
+        [m.id],
+      );
+      expect(ends).toEqual(accepted ? [] : [{ f: "proposed" }]);
+      if (!accepted) return;
+      expect(reasons(await answer(merchant, order, "accept", HEAVY))).toEqual([
+        409,
+        "decision",
+        "deliveryRunning",
+      ]);
+      expect((await orderRow(order)).total).toBe(OLD);
+      ok(await answer(merchant, order, "refuse", HEAVY));
+      await env.q("update core.missions set status = 'finished' where id = $1", [m.id]);
+      ok(await answer(merchant, order, "accept", HEAVY));
+      expect((await orderRow(order)).total).toBe(HEAVY);
+    });
+
   it("R208 RA9: a light parcel leaving does not ask a refused price again", async () => {
     const { order, parcels, merchant } = await merchantOrder(2);
     ok(await weigh(parcels[0]!, 5000));
@@ -677,39 +708,94 @@ describe("R208 RA9 the invoice", () => {
     expect(await invoice(order)).toEqual({ total: HEAVY, due: 0 });
   });
 
-  it("R208 RA9: cash already taken at pickup, then accepted: invoiced at the new total, the rest is due", async () => {
-    const d = await env.driver();
-    const m = await env.delivery(d.id, {
-      n: 1,
-      merchant: true,
-      orderStatus: "assigned",
-      parcelStatus: "to_collect",
-      missionStatus: "arrived",
+  for (const [corrected, total, due] of [
+    [900, OLD, 0],
+    [5000, HEAVY, HEAVY - OLD],
+  ] as const)
+    it(`R208 RA9: cash taken at pickup, accepted, then corrected to ${corrected} g: the invoice follows the last weight`, async () => {
+      const d = await env.driver();
+      const m = await env.delivery(d.id, {
+        n: 1,
+        merchant: true,
+        orderStatus: "assigned",
+        parcelStatus: "to_collect",
+        missionStatus: "arrived",
+      });
+      await env.q("update core.missions set kind = 'pickup' where id = $1", [m.mission]);
+      const company = (
+        await env.one("select owner_company_id as c from core.orders where id = $1", [m.order])
+      ).c as string;
+      const merchant = await priced(m.order, company);
+      await env.q("update core.orders set payment_mode = 'cashPickup' where id = $1", [m.order]);
+      const { barcode } = await env.one("select barcode from core.parcels where id = $1", [
+        m.parcels[0],
+      ]);
+      ok(await env.event(d, m.mission, { type: "pickedUp", parcels: [barcode] }));
+      ok(await weigh(m.parcels[0]!, 5000));
+      ok(await answer(merchant, m.order, "accept", HEAVY));
+      // corrected down: back to what was collected, never under it, and the rise is asked again
+      ok(await weigh(m.parcels[0]!, 900));
+      expect((await orderRow(m.order)).total).toBe(OLD);
+      if (corrected === 900) {
+        expect(
+          await rows(
+            "select 1 from core.order_weight_prices where order_id = $1 and status in ('pending', 'refused')",
+            [m.order],
+          ),
+        ).toEqual([]);
+      } else {
+        ok(await weigh(m.parcels[0]!, 5000));
+        expect((await orderRow(m.order)).total).toBe(OLD);
+        ok(await answer(merchant, m.order, "accept", HEAVY));
+      }
+      expect((await assign(m.order, d.id, "phone")).statusCode).toBe(201);
+      const [del] = await activeDelivery(m.order);
+      env.clock.now += 30 * 60_000;
+      expect((await env.event(d, del.id, { type: "arrived" })).statusCode).toBe(200);
+      await env.setCode(m.parcels[0]!, "4821");
+      ok(await env.proof(d, m.parcels[0]!, env.proofBody("4821")));
+      expect(await invoice(m.order)).toEqual({ total, due });
     });
-    await env.q("update core.missions set kind = 'pickup' where id = $1", [m.mission]);
-    const company = (
-      await env.one("select owner_company_id as c from core.orders where id = $1", [m.order])
-    ).c as string;
-    const merchant = await priced(m.order, company);
-    await env.q("update core.orders set payment_mode = 'cashPickup' where id = $1", [m.order]);
-    const { barcode } = await env.one("select barcode from core.parcels where id = $1", [
-      m.parcels[0],
-    ]);
-    ok(await env.event(d, m.mission, { type: "pickedUp", parcels: [barcode] }));
-    ok(await weigh(m.parcels[0]!, 5000));
-    ok(await answer(merchant, m.order, "accept", HEAVY));
-    // the freight is collected: a total never moves down under the money taken (a credit note gives it back)
-    ok(await weigh(m.parcels[0]!, 900));
-    expect((await orderRow(m.order)).total).toBe(HEAVY);
-    ok(await weigh(m.parcels[0]!, 5000));
-    expect((await orderRow(m.order)).total).toBe(HEAVY);
-    expect((await assign(m.order, d.id, "phone")).statusCode).toBe(201);
-    const [del] = await activeDelivery(m.order);
+
+  it("R208 RA9 R803: the total never goes under the freight collected at a first delivery", async () => {
+    const { d, order, parcels, merchant } = await merchantOrder(2);
+    await env.q("update core.orders set payment_mode = 'cashDelivery' where id = $1", [order]);
+    ok(await weigh(parcels[0]!, 5000));
+    ok(await answer(merchant, order, "accept", HEAVY));
+    expect((await assign(order, d.id, "phone")).statusCode).toBe(201);
+    const [m] = await activeDelivery(order);
     env.clock.now += 30 * 60_000;
-    expect((await env.event(d, del.id, { type: "arrived" })).statusCode).toBe(200);
-    await env.setCode(m.parcels[0]!, "4821");
-    ok(await env.proof(d, m.parcels[0]!, env.proofBody("4821")));
-    expect(await invoice(m.order)).toEqual({ total: HEAVY, due: HEAVY - OLD });
+    expect((await env.event(d, m.id, { type: "arrived" })).statusCode).toBe(200);
+    await env.setCode(parcels[1]!, "4821");
+    ok(await env.proof(d, parcels[1]!, env.proofBody("4821")));
+    // the other parcel failed and comes back
+    const entry = {
+      parcel_id: parcels[0]!,
+      reason_code: "recipientAbsent",
+      photo_id: await env.photo(d.id, m.id),
+      offline_failed_attempts: 0,
+    };
+    ok(await env.event(d, m.id, { type: "deliveryFailed", parcels: [entry] }));
+    expect(
+      await rows(
+        "select collected_millimes::int as c from gestion.cash_entries where order_id = $1 and kind = 'freight'",
+        [order],
+      ),
+    ).toEqual([{ c: HEAVY }]);
+    await env.q("update core.parcels set status = 'at_depot' where id = $1", [parcels[0]]);
+    ok(await weigh(parcels[0]!, 900, "at_depot"));
+    expect((await orderRow(order)).total).toBe(HEAVY);
+    // heavier again, at a price already covered: nothing to ask
+    ok(await weigh(parcels[0]!, 4000, "at_depot"));
+    expect((await orderRow(order)).total).toBe(HEAVY);
+    expect((await read(merchant, order)).weight_price?.status).not.toBe("pending");
+    // above it: asked
+    ok(await weigh(parcels[0]!, 6000, "at_depot"));
+    expect((await read(merchant, order)).weight_price).toMatchObject({
+      status: "pending",
+      previous_total_millimes: HEAVY,
+      total_millimes: 11000,
+    });
   });
 
   it("R208 RA9: the monthly draft of an account order carries the new freight after the acceptance", async () => {

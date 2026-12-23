@@ -773,6 +773,22 @@ test("R208 RA9: a price that no longer waits leaves the page as it is now", asyn
   await expect(price(page)).toHaveCount(0);
 });
 
+test("R208 RA9: a driver already on the way: the page says when to accept, and the price still waits", async ({
+  page,
+}) => {
+  const api = await fakeApi(page, { orders: [heavy(1)] });
+  await page.goto(`/fr/pro/commandes/${codeOf(1)}`);
+  await expect(price(page)).toBeVisible();
+  api.state.next.set(`POST ${ANSWER}`, [
+    { status: 409, body: apiError(409, [{ name: "decision", reason: "deliveryRunning" }]) },
+  ]);
+  await price(page)
+    .getByRole("button", { name: /Accepter/ })
+    .click();
+  await expect(outcome(page)).toContainText("Un livreur est en route avec cette commande.");
+  await expect(price(page).getByRole("button", { name: /Accepter/ })).toBeEnabled();
+});
+
 test("R208 RA9: a server fault says to try again, and the button is the retry", async ({
   page,
 }) => {

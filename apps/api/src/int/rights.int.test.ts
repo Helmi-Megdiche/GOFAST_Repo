@@ -1040,7 +1040,7 @@ const ORDER_WRITER: Record<string, Rights> = {
     },
   },
   // RA9 (0126): the reweighed price.
-  "gestion.cash_entries": { t: [], c: { SELECT: ["kind", "order_id"] } },
+  "gestion.cash_entries": { t: [], c: { SELECT: ["collected_millimes", "kind", "order_id"] } },
   "core.parcel_weight_prices": {
     t: ["INSERT", "SELECT"],
     c: { UPDATE: ["accepted_millimes", "extra_millimes"] },

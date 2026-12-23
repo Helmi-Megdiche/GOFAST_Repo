@@ -1510,7 +1510,8 @@
         "outcome": {
           "accept": "New price accepted. The delivery can go ahead.",
           "refuse": "Your refusal is recorded.",
-          "changed": "The price changed or no longer waits for an answer. The order was read again."
+          "changed": "The price changed or no longer waits for an answer. The order was read again.",
+          "running": "A driver is on the way with this order. You can accept the new price once this delivery is over."
         },
         "failed": "Your answer could not be sent. Try again.",
         "acceptedOn": "New price accepted on <date></date>"

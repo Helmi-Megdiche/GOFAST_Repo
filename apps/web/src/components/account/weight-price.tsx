@@ -13,10 +13,15 @@ import type { OrderDetail, WeightPriceDecision, WeightPriceView } from "@/lib/da
 import { NetworkError } from "@/lib/data/orders";
 import { getSession } from "@/lib/data/session";
 
-type Outcome = { kind: "accept" | "refuse" | "changed" };
+type Outcome = { kind: "accept" | "refuse" | "changed" | "running" };
 
 const HELD: readonly string[] = ["taken", "at_depot", "delivery_failed", "in_transit"];
-const TONES = { accept: "success", refuse: "info", changed: "warning" } as const;
+const TONES = {
+  accept: "success",
+  refuse: "info",
+  changed: "warning",
+  running: "warning",
+} as const;
 
 /**
  * R208 (RA9), merchant space: a parcel weighs more than declared, and the delivery waits until the
@@ -65,7 +70,14 @@ export function WeightPriceCard({
         shown.totalMillimes,
       );
       setAnswered(shown);
-      setOutcome({ kind: result.status === "answered" ? decision : "changed" });
+      setOutcome({
+        kind:
+          result.status === "answered"
+            ? decision
+            : result.status === "running"
+              ? "running"
+              : "changed",
+      });
       onChanged();
     } catch (error) {
       if (error instanceof AuthRequiredError) {

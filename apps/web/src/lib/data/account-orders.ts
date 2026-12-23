@@ -217,7 +217,7 @@ type StoredOrder = AccountOrder & { weightPrice?: WeightPriceView };
 export type WeightPriceDecision = "accept" | "refuse";
 
 /** `changed`: the price that waited is not this one any more, or none waits: read the order again. */
-export type WeightPriceResult = { status: "answered" | "changed" | "notFound" };
+export type WeightPriceResult = { status: "answered" | "changed" | "running" | "notFound" };
 
 export type PriceLineView = Omit<AccountOrder["priceLines"][number], "millimes"> & {
   millimes: number | null;

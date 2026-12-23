@@ -1226,6 +1226,7 @@ describe("R208 RA9: the merchant's answer to a new price", () => {
   it.each([
     [422, "RULE_REFUSED", "total_millimes", "quoteChanged", "changed"],
     [409, "STATE_CONFLICT", "decision", "notWaiting", "changed"],
+    [409, "STATE_CONFLICT", "decision", "deliveryRunning", "running"],
     [404, "NOT_FOUND", "id", "unknown", "notFound"],
   ])("R208 RA9: a %i %s is told as %s", async (status, code, name, reason, expected) => {
     const { orders: port } = setup((call) =>
