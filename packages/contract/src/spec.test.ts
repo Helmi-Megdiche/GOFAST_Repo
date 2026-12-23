@@ -573,6 +573,65 @@ describe("GH-49 driver routes", () => {
       "none",
       "addition",
     ],
+    // GES-02: the documents library (DR31, A28).
+    [
+      "listDocuments",
+      "GET",
+      "/v1/documents",
+      [
+        "management",
+        "operations",
+        "agent",
+        "logistics",
+        "customer_service",
+        "accountant",
+        "admin",
+        "hr",
+      ],
+      "none",
+      "addition",
+    ],
+    [
+      "getDocumentFile",
+      "GET",
+      "/v1/documents/{source}/{id}/file",
+      [
+        "management",
+        "operations",
+        "agent",
+        "logistics",
+        "customer_service",
+        "accountant",
+        "admin",
+        "hr",
+      ],
+      "none",
+      "addition",
+    ],
+    [
+      "createDocument",
+      "POST",
+      "/v1/documents",
+      ["agent", "logistics", "customer_service", "accountant", "admin", "hr"],
+      "key",
+      "addition",
+    ],
+    [
+      "removeDocument",
+      "DELETE",
+      "/v1/documents/{id}",
+      ["agent", "logistics", "customer_service", "accountant", "admin", "hr"],
+      "state",
+      "addition",
+    ],
+    [
+      "listDocumentLinks",
+      "GET",
+      "/v1/document-links",
+      ["agent", "logistics", "customer_service", "accountant", "admin", "hr"],
+      "none",
+      "addition",
+    ],
     // GH-62: the driver applications (BO-11, FE-05, DR19).
     [
       "startDriverApplication",
@@ -5058,9 +5117,17 @@ describe("ADM5: the staff accounts, their roles and the invitation (DR33, DR34, 
     );
   });
 
-  it("#227: hr has only its own profile and sign-out, until its routes (L2)", () => {
+  it("#227 DR31: hr has only its own profile, sign-out and the documents, until its HR files (L2)", () => {
     const open = operations.filter((o) => (o.op["x-roles"] as string[]).includes("hr"));
-    expect(open.map((o) => o.id).sort()).toEqual(["deleteSession", "getMe"]);
+    expect(open.map((o) => o.id).sort()).toEqual([
+      "createDocument",
+      "deleteSession",
+      "getDocumentFile",
+      "getMe",
+      "listDocumentLinks",
+      "listDocuments",
+      "removeDocument",
+    ]);
   });
 
   it("a creation names the person, the e-mail and a known role; a change is never empty and never the e-mail", () => {

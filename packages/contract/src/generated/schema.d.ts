@@ -889,6 +889,98 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/document-links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Find what a new document can be linked to
+         * @description Addition to the cahier (GES-02, DR31), for `createDocument`: at most 10 orders, customers or drivers for one kind, with a label. An order: its tracking number starts with `q`. A customer: the name contains `q`, or the phone is exactly `q`; for `contract`, merchant companies only, the closed ones left out. A driver: the name contains `q`. The answer holds names and tracking numbers only, never a phone. 403 for a kind the role may not add: `order_document` agent, logistics, customer_service, admin; `customer_document` agent, customer_service, accountant, admin; `contract` accountant, admin; `driver_document` logistics, admin, hr; `vehicle_document` logistics, admin. Management and operations get 403. It opens no document: nothing is added, removed or erased, and no period (`keep_months`) applies.
+         */
+        get: operations["listDocumentLinks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the documents the platform holds
+         * @description Addition to the cahier (GES-02, DR31, screen A28). One list of the documents of five sources; nothing is stored twice. A role reads, and finds here, only these; the rest is absent from the list and answers 404 when opened or removed:
+         *     - `invoice`, `credit_note` (issued only): management, operations, customer_service, accountant, admin (DR25). - `delivery_proof` (a photo or a signature of a proof): operations, agent, logistics, customer_service, admin. - The papers of an accepted driver application (`source` `driver_application`, kinds `driver_document` and `vehicle_document`):
+         *       management, operations, logistics, admin, never hr (DR19).
+         *     - Uploads (`source` `upload`): `order_document` operations, agent, logistics, customer_service, admin (DR03); `customer_document`
+         *       management, operations, agent, customer_service, accountant, admin (DR12); `contract` management, operations, accountant, admin (DR14);
+         *       `driver_document` management, operations, logistics, admin, hr (DR19, DR36); `vehicle_document` management, operations, logistics,
+         *       admin (DR19).
+         *
+         *     Who adds: `order_document` agent, logistics, customer_service, admin; `customer_document` agent, customer_service, accountant, admin; `contract` accountant, admin; `driver_document` logistics, admin, hr; `vehicle_document` logistics, admin. Management and operations add and remove nothing. Who removes an upload: admin any; hr any `driver_document`; the other roles that add a kind, their own uploads of it. The documents of the other sources are never added or removed here. Removing does not erase the file at once (`removeDocument`). Every opening is written in the audit log (`getDocumentFile`). `keep_months` null means no period is decided and nothing is erased; the periods of the uploads are settings (`createSettingChange`), all null at first. Newest first (`added_at`, then `id`), cursor pagination.
+         */
+        get: operations["listDocuments"];
+        put?: never;
+        /**
+         * Add a document to an order, a customer or a driver
+         * @description Addition to the cahier (GES-02, DR31). Staff add one file and link it: `order_document` to an order (agent, logistics, customer_service, admin); `customer_document` to a customer record, company or private (agent, customer_service, accountant, admin); `contract` to a merchant company (accountant, admin); `driver_document` to a driver (logistics, admin, hr); `vehicle_document` to a driver, vehicles have no record yet (logistics, admin). One jpeg, png, webp or pdf (read from the first bytes), 5 MB at most. The answer comes after the scan (ClamAV). The order of the answers, the first that applies: 1. replay of the `Idempotency-Key`; 2. 400 VALIDATION_FAILED (`file`: `required`, `tooMany`, `tooLarge`, `badType`; `expires_on`: `invalid` for a kind without an expiry date); 3. 403 (account not active, or a role that may not add this kind); 422 RULE_REFUSED on `link_id`, `linkNotFound`; 4. the scan (422 `infected`, 503); 5. the store (503). Limited per IP and in the number of uploads read at once (429). No storage ceiling: staff only. The file is kept for the period of its kind; while that setting is null nothing is erased. PROVISIONAL: only `contract`, `driver_document` and `vehicle_document` take an expiry date.
+         */
+        post: operations["createDocument"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/documents/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove an uploaded document
+         * @description Addition to the cahier (GES-02, DR31). Uploads only (`source` `upload`). Admin removes any; hr any `driver_document`; agent, logistics, customer_service and accountant, their own uploads of a kind they may add. Management and operations get 403. The document leaves the list and can no longer be opened. The file is not erased by this call: it goes with the retention period of its kind, and stays while that period is null. Written in the audit log (`document.removed`, with no file name and no person's name). 404 for a document that is unknown, that the role may not read, or that is already removed; 403 for one the role reads but may not remove.
+         */
+        delete: operations["removeDocument"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/documents/{source}/{id}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Open a document
+         * @description Addition to the cahier (GES-02, DR31). The bytes, to be saved (`Content-Disposition: attachment`), never cached. `source` and `id` are those of the item of `listDocuments`. Who reads each kind is the same as there: `invoice` and `credit_note` management, operations, customer_service, accountant, admin; `delivery_proof` operations, agent, logistics, customer_service, admin; the papers of an accepted driver application management, operations, logistics, admin; the uploads `order_document` operations, agent, logistics, customer_service, admin; `customer_document` management, operations, agent, customer_service, accountant, admin; `contract` management, operations, accountant, admin; `driver_document` management, operations, logistics, admin, hr; `vehicle_document` management, operations, logistics, admin. The document is added and removed only as `listDocuments` says, and a removed upload can no longer be opened although its file is not erased yet (`removeDocument`). Every opening is written in the audit log (`document.read`, with the source and the kind, no file name and no person's name); a paper of a driver application keeps its own entry only (`getDriverApplicationDocument`), not two. 404 for a document that is unknown, that the role may not read, or that is removed or erased (`keep_months`: null means never erased by a period); 503 when the store is down.
+         */
+        get: operations["getDocumentFile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/driver-application-uploads": {
         parameters: {
             query?: never;
@@ -4689,6 +4781,80 @@ export interface components {
             /** @description By French name. Not paged, the map needs all of them. */
             items: components["schemas"]["DispatchZone"][];
         };
+        Document: {
+            /** Format: date-time */
+            added_at: string;
+            /** @description True when the reader may remove it (`removeDocument`). Always false for a document that is not an upload. */
+            can_remove: boolean;
+            /** @enum {string} */
+            content_type: "image/jpeg" | "image/png" | "image/webp" | "application/pdf";
+            /**
+             * Format: date
+             * @description The last day the paper is valid, when one was given at the upload. Null otherwise.
+             */
+            expires_on: string | null;
+            /** @description The id at its source: of the invoice, the credit note, the proof image, the file of the application or the upload. With `source` it names the document. */
+            id: components["schemas"]["ResourceId"];
+            /** @description How long the document is kept, in months: 120 for an invoice and a credit note, 12 for a delivery proof, the setting of its kind for an upload (`document_*_months`). Always null for a paper of a driver application. Null: no period is decided, nothing is erased. */
+            keep_months: number | null;
+            kind: components["schemas"]["DocumentKind"];
+            link: components["schemas"]["DocumentLink"];
+            /** @description The name to show. */
+            name: string;
+            source: components["schemas"]["DocumentSource"];
+        };
+        /** @description A `multipart/form-data` body with one file part named `file`. */
+        DocumentInput: {
+            /**
+             * Format: date
+             * @description The last day the paper is valid. Refused for a kind without an expiry date (PROVISIONAL: only `contract`, `driver_document` and `vehicle_document` have one). The retention period of the upload starts at the end of this day when that is later than the upload.
+             */
+            expires_on?: string;
+            /** Format: binary */
+            file: string;
+            kind: components["schemas"]["DocumentUploadKind"];
+            /** @description The order, customer record or driver the kind is linked to. */
+            link_id: components["schemas"]["ResourceId"];
+        };
+        /**
+         * @description `invoice`, `credit_note` (issued only) and `delivery_proof` come from their own source. `driver_document` (identity card, licence, bank details) and `vehicle_document` (registration, insurance, photo of the vehicle) are uploads or papers of a driver application. The others are uploads. Who reads, adds and removes each kind: `listDocuments`.
+         * @enum {string}
+         */
+        DocumentKind: "invoice" | "credit_note" | "delivery_proof" | "order_document" | "customer_document" | "contract" | "driver_document" | "vehicle_document";
+        DocumentLink: {
+            id: components["schemas"]["ResourceId"];
+            /** @description The tracking number of the order, the name of the customer (of an invoice, its buyer as written) or the name of the driver. */
+            label: string;
+            type: components["schemas"]["DocumentLinkType"];
+        };
+        DocumentLinkOption: {
+            id: components["schemas"]["ResourceId"];
+            /** @description A tracking number or a name. Never a phone number. */
+            label: string;
+        };
+        DocumentLinkOptionList: {
+            items: components["schemas"]["DocumentLinkOption"][];
+        };
+        /**
+         * @description `customer` is a customer record: a merchant company or a private account.
+         * @enum {string}
+         */
+        DocumentLinkType: "order" | "customer" | "driver";
+        DocumentPage: {
+            items: components["schemas"]["Document"][];
+            /** @description Pass it as `cursor` for the next page. Null on the last page. */
+            next_cursor: string | null;
+        };
+        /**
+         * @description Where the document is held. `proof` is an image of a delivery proof; `driver_application` a paper of an accepted driver application; `upload` a file added with `createDocument`.
+         * @enum {string}
+         */
+        DocumentSource: "invoice" | "credit_note" | "proof" | "driver_application" | "upload";
+        /**
+         * @description The kinds `createDocument` takes.
+         * @enum {string}
+         */
+        DocumentUploadKind: "order_document" | "customer_document" | "contract" | "driver_document" | "vehicle_document";
         DriverApplication: {
             decided_at: components["schemas"]["UtcTimestamp"] | null;
             decided_by: {
@@ -7439,7 +7605,7 @@ export interface components {
         /** @description R3, B2 (26a). A staff member's free-text reason, stored as the note of the event (`reason_note`), never shown to the customer or the recipient (R405). 1 to 500 characters: a technical cap, not a business value (RV-07); a NUL character answers 400 VALIDATION_FAILED (RV-22). */
         StaffReason: string;
         /**
-         * @description ADM5 (DR33, #227). The role of a member of the internal teams, one per person, as the columns of "Rôles et droits" name them: Direction, Responsable des opérations, Agent de commandes, Responsable logistique, Service client, Comptable, Caissier, Administrateur, Gestionnaire RH (`hr`; its own routes, documents DR31 and HR files DR36, are L2). A driver is not here: a driver has a profile and signs in to the driver app.
+         * @description ADM5 (DR33, #227). The role of a member of the internal teams, one per person, as the columns of "Rôles et droits" name them: Direction, Responsable des opérations, Agent de commandes, Responsable logistique, Service client, Comptable, Caissier, Administrateur, Gestionnaire RH (`hr`; the documents routes, DR31, are open to it; its HR files, DR36, are L2). A driver is not here: a driver has a profile and signs in to the driver app.
          * @enum {string}
          */
         StaffRole: "management" | "operations" | "agent" | "logistics" | "customer_service" | "accountant" | "cashier" | "admin" | "hr";
@@ -9888,6 +10054,172 @@ export interface operations {
             401: components["responses"]["AuthRequired"];
             403: components["responses"]["AccessDenied"];
             500: components["responses"]["InternalError"];
+        };
+    };
+    listDocumentLinks: {
+        parameters: {
+            query: {
+                /** @description The kind of the document to add. */
+                kind: components["schemas"]["DocumentUploadKind"];
+                /** @description The text to look for. */
+                q: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description At most 10 matches. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentLinkOptionList"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listDocuments: {
+        parameters: {
+            query?: {
+                /** @description The `next_cursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Repeatable. Keeps the documents of any of these kinds. */
+                kind?: components["schemas"]["DocumentKind"][];
+                /** @description Page size. Default 20, maximum 100. Both are provisional values of the settings; the schema keeps the provisional maximum. */
+                limit?: components["parameters"]["Limit"];
+                /** @description The id of that order, customer record or driver. Goes with `link_type`. */
+                link_id?: components["schemas"]["ResourceId"];
+                /** @description With `link_id`, keeps the documents of one order, customer or driver. One without the other is 400. */
+                link_type?: components["schemas"]["DocumentLinkType"];
+                /** @description Repeatable. The kinds whose label, in the reader's language, matches the typed text: a document of one of them matches as well as one that matches `q`. Ignored without `q`. */
+                match_kind?: components["schemas"]["DocumentKind"][];
+                /** @description Keeps the documents whose name, number or link label contains this text, letter case ignored. Trimmed; only spaces is no filter. */
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentPage"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createDocument: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID chosen by the client for one attempt. Kept 24 h with a fingerprint of the request. Same key and same content returns the first answer and does nothing again (R202). Same key and other content gives 409 KEY_REUSED. A second call that arrives while the first is running waits for it and gets the same answer; if the first is still running after the wait (30 s), 409 STATE_CONFLICT with the field `request` and the reason `busy` (#193): ask again with the same key. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["DocumentInput"];
+            };
+        };
+        responses: {
+            /** @description The file is scanned, stored and linked. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Document"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            409: components["responses"]["StateConflictOrKeyReused"];
+            422: components["responses"]["RuleRefused"];
+            429: components["responses"]["TooManyAttempts"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ProviderUnavailable"];
+        };
+    };
+    removeDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["schemas"]["ResourceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getDocumentFile: {
+        parameters: {
+            query?: {
+                /** @description The language of the document's labels (R901): `fr` (default), `ar` (right to left) or `en`. The client sends the reader's chosen language (R902); the server does not read a saved preference. The data (names, numbers, amounts) is printed as stored. */
+                lang?: components["parameters"]["DocumentLang"];
+            };
+            header?: never;
+            path: {
+                id: components["schemas"]["ResourceId"];
+                source: components["schemas"]["DocumentSource"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file. `lang` is used for `invoice` and `credit_note` only, whose PDF is made on each call. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    "Content-Disposition"?: string;
+                    "X-Content-Type-Options"?: "nosniff";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                    "image/jpeg": string;
+                    "image/png": string;
+                    "image/webp": string;
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ProviderUnavailable"];
         };
     };
     startDriverApplication: {

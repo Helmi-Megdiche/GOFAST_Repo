@@ -1,0 +1,26 @@
+delete:
+  operationId: removeDocument
+  summary: Remove an uploaded document
+  description: >-
+    Addition to the cahier (GES-02, DR31). Uploads only (`source` `upload`). Admin removes any; hr any `driver_document`; agent, logistics,
+    customer_service and accountant, their own uploads of a kind they may add. Management and operations get 403. The document leaves the
+    list and can no longer be opened. The file is not erased by this call: it goes with the retention period of its kind, and stays while
+    that period is null. Written in the audit log (`document.removed`, with no file name and no person's name). 404 for a document that is
+    unknown, that the role may not read, or that is already removed; 403 for one the role reads but may not remove.
+  tags: [documents]
+  x-roles: [agent, logistics, customer_service, accountant, admin, hr]
+  x-replay: state
+  x-cahier: addition
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema: { $ref: "../schemas/common.yaml#/ResourceId" }
+  responses:
+    "204":
+      description: Removed.
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

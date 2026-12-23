@@ -19,7 +19,7 @@ info:
       en; fr when missing or unsupported); the code never changes.
     - `x-roles` lists the roles allowed on an operation: `public`, `individual`, `merchant`,
       `agent`, `operations`, `logistics`, `customer_service`, `accountant`, `management`, `admin`,
-      `driver`, `cashier`, `hr` (ADM5: only `getMe` and `deleteSession` until its own routes, L2). A guard reads it by `operationId`. "Own only" is decided by the rights
+      `driver`, `cashier`, `hr` (ADM5: `getMe`, `deleteSession` and the documents routes, DR31; HR files are L2). A guard reads it by `operationId`. "Own only" is decided by the rights
       layer and answers 404.
     - `x-replay` says how a resend has no effect: `key` (Idempotency-Key), `state`, `event` or `none`.
     - `x-cahier` is `cahier` when the route is in the cahier's table, `addition` when it is not
@@ -80,6 +80,8 @@ tags:
     description: Offline payments of invoices, entered and canceled by the accountant with a trace (FIN-05, R608).
   - name: merchants
     description: Merchant contracts, team and pickup points and, later, imports and COD payouts (PRO-01 to PRO-05, R104, R211, FIN-08).
+  - name: documents
+    description: The documents linked to orders, customers, drivers and vehicles (GES-02, DR31, screen A28).
   - name: admin
     description: Back-office administration, the audit log (R805, DR35), the price grids (GES-01, BO-13) and the ceilings, rates and thresholds (DR34).
 security:
@@ -319,6 +321,14 @@ paths:
     $ref: paths/ticket-attachment.yaml
   /v1/ticket-attachments:
     $ref: paths/ticket-attachments.yaml
+  /v1/documents:
+    $ref: paths/documents.yaml
+  /v1/documents/{id}:
+    $ref: paths/document.yaml
+  /v1/documents/{source}/{id}/file:
+    $ref: paths/document-file.yaml
+  /v1/document-links:
+    $ref: paths/document-links.yaml
   /v1/tickets/{id}/reopen:
     $ref: paths/ticket-reopen.yaml
   /v1/ticket-templates:
