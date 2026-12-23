@@ -7,6 +7,10 @@ import { SessionStore } from "../auth/sessions.ts";
 import { authOptions } from "../auth/wiring.ts";
 import { Db } from "../db/index.ts";
 import { DbIdempotencyStore } from "../http/idempotency-db.ts";
+import { InvoiceDocumentsRepo } from "../invoices/documents.repo.ts";
+import { FakeTtn } from "../invoices/ttn/fake-ttn.ts";
+import { runTtnOutbox } from "../invoices/ttn/run-ttn.ts";
+import { UnsignedSigner } from "../invoices/ttn/signer.ts";
 import { invoicesOptions } from "../invoices/wiring.ts";
 import { paymentsOptions } from "../payments/wiring.ts";
 import { mergeOptions } from "../pricing/wiring.ts";
@@ -360,5 +364,41 @@ describe("ESP-05 R603: the credit note PDF", () => {
     expect(error(other)).toEqual(
       error(await get(`/v1/credit-notes/${randomUUID()}/pdf`, b.cookie)),
     );
+  });
+
+  it("R604 the data of an accepted credit note's PDF carries its El Fatoora state", async () => {
+    const a = await customer();
+    const inv = await invoice(a, "2026-12-05T09:00:00Z");
+    const proposed = await post(
+      "/v1/credit-notes",
+      { invoice_id: inv, total_millimes: 500, reason: "erreur de tarif" },
+      sc.cookie,
+    );
+    const id = proposed.json().id as string;
+    await post(`/v1/credit-notes/${id}/approve`, undefined, ops.cookie);
+    expect((await post(`/v1/credit-notes/${id}/issue`, undefined, cpt.cookie)).statusCode).toBe(
+      200,
+    );
+    const worker = new Db(testDb.url("fastgo_worker"), 1);
+    try {
+      const ttn = new FakeTtn();
+      // the invoices first, then the credit notes of the accepted ones
+      for (let pass = 0; pass < 2; pass++)
+        await runTtnOutbox(worker, ttn, new UnsignedSigner(), {
+          sendFrom: new Date("2020-01-01T00:00:00Z"),
+          sellerTaxId: "0000000AAA000",
+          now: () => new Date(Date.now() + 60_000),
+          limit: 100,
+        });
+    } finally {
+      await worker.close();
+    }
+    const reader = { accountId: a.id, userId: a.id, role: "individual" as const };
+    const data = await new InvoiceDocumentsRepo(appDb).issuedCreditNote(reader, id);
+    expect(data?.el_fatoora).toMatchObject({
+      status: "accepted",
+      ttn_reference: expect.stringMatching(/^TTN-FAKE-/),
+      qr_payload: expect.stringContaining(data!.number),
+    });
   });
 });

@@ -974,6 +974,7 @@ const ORDER_WRITER: Record<string, Rights> = {
       SELECT: [
         "created_at",
         "dedupe_key",
+        "details", // RA10 (0114): the number of the invoice or credit note of a TTN alert
         "driver_id",
         "entity",
         "entity_id",
@@ -1711,6 +1712,9 @@ const INVOICE_WRITER: Record<string, Rights> = {
   "gestion.ttn_submissions": { t: ["INSERT", "SELECT", "UPDATE"] },
   "gestion.staff_alerts": {
     c: {
+      // RA10 (0114): TTN's acceptance closes the open ttnDuplicate alert of the document.
+      SELECT: ["dedupe_key", "handled_at"],
+      UPDATE: ["handled_at"],
       INSERT: [
         "created_at",
         "dedupe_key",

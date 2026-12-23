@@ -8,7 +8,7 @@ import { Alert, Button, Icon, Ltr, type IconName } from "@fastgo/ui";
 import { Link } from "@/i18n/navigation";
 import { alertFamily, type AlertFamily, type AlertRefusal, type StaffAlert } from "@/lib/alerts";
 import { todayTunis } from "@/lib/dates";
-import { alertNames, alertTarget } from "@/lib/live";
+import { alertNames, alertNumber, alertTarget } from "@/lib/live";
 import { OPEN_ALERT } from "../alert-tray";
 import { DateTime, Name } from "../format";
 
@@ -27,7 +27,7 @@ export function useAlertNames(items: readonly StaffAlert[]): Map<string, string>
     items.map((a) => ({ alert_id: a.id, created_at: a.created_at, alert: a })),
     ({ alert }) => {
       const sentence = ([] as ReactNode[])
-        .concat(t.rich(`kind.${alert.kind}`, { n: () => alert.tracking_number ?? "–" }))
+        .concat(t.rich(`kind.${alert.kind}`, { n: () => alertNumber(alert) }))
         .join("");
       return t("named", { text: sentence, time: formatDate(alert.created_at, locale, "time") });
     },
@@ -87,7 +87,7 @@ export function AlertRow({
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <p className={open ? "text-sm font-semibold" : "text-sm text-muted"}>
             {tray.rich(`kind.${alert.kind}`, {
-              n: () => <Ltr mono>{alert.tracking_number ?? "–"}</Ltr>,
+              n: () => <Ltr mono>{alertNumber(alert)}</Ltr>,
             })}
           </p>
           <p className="text-xs text-muted">

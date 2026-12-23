@@ -47,6 +47,11 @@ StaffAlert:
       type: [string, "null"]
       pattern: "^FG-[A-Z0-9]{4}-[A-Z0-9]{4}$"
       description: The number of that order.
+    document_number:
+      type: [string, "null"]
+      pattern: "^(FAC|AV)-[0-9]{4}-[0-9]{7}$"
+      description: >-
+        The invoice or credit note of a `ttnRejected`, `ttnCreditNoteRejected` or `ttnDuplicate` alert; null for the other kinds.
     created_at: { type: string, format: date-time }
     state: { $ref: "#/StaffAlertState" }
     handled_at:

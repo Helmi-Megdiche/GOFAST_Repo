@@ -5,6 +5,8 @@ import { IntlProvider } from "use-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { messages } from "@fastgo/i18n";
 import { offlineFingerprint } from "@fastgo/domain";
+import { resetSenders } from "@/lib/delivery-sender";
+import { loadQueue, queueKey } from "@/lib/offline-queue";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -142,6 +144,8 @@ async function type(code: string) {
 
 beforeEach(async () => {
   Object.assign(server, { count: 0, offline: false, gated: false, sent: [] });
+  localStorage.clear();
+  resetSenders();
   fingerprint = await offlineFingerprint(
     "4821",
     Uint8Array.from({ length: 16 }, (_, i) => i),
@@ -187,9 +191,21 @@ describe("offline wrongs are counted once (R401, R402)", () => {
     server.offline = true;
     await type("1111");
     server.offline = false;
-    act(() => void mem().addWrong("m1", PARCEL));
-    expect(mem().wrongCount("m1", PARCEL)).toBe(2);
-    act(() => mem().reported("m1", PARCEL, 1));
+    let release: () => void = () => {};
+    const answer = port.submitProof.getMockImplementation()!;
+    port.submitProof.mockImplementationOnce(async (...args) => {
+      await new Promise<void>((resolve) => (release = resolve));
+      return answer(...args);
+    });
+    await type("3333");
+    // Counted on this phone meanwhile (another tab).
+    const row = loadQueue("d1");
+    localStorage.setItem(
+      queueKey("d1"),
+      JSON.stringify({ ...row, wrong: { [`m1:${PARCEL}`]: 2 } }),
+    );
+    await act(async () => release());
+    await act(async () => {});
     expect(mem().wrongCount("m1", PARCEL)).toBe(1);
   });
 });

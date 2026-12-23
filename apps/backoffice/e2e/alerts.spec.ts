@@ -259,6 +259,43 @@ test("R703 an accountant opens the page and a cash alert leads to the cash desks
   expect(api.unexpected).toEqual([]);
 });
 
+test("R604 a TTN alert names its invoice or credit note, in the tray and in the list", async ({
+  page,
+}) => {
+  const none = {
+    order_id: null,
+    tracking_number: null,
+    recipient_role: "accountant" as const,
+    rule: "R604",
+  };
+  const rejected = anAlert({
+    ...none,
+    kind: "ttnRejected",
+    document_number: "FAC-2026-0000012",
+  });
+  const note = anAlert({
+    ...none,
+    kind: "ttnCreditNoteRejected",
+    document_number: "AV-2026-0000003",
+  });
+  const twice = anAlert({ ...none, kind: "ttnDuplicate", document_number: "FAC-2026-0000014" });
+  const live = await fakeLive(page);
+  await open(page, [rejected, note, twice], "accountant");
+  await page.goto("/fr/alertes");
+  const texts = [
+    "Facture FAC-2026-0000012 refusée par TTN, à corriger par un avoir",
+    "Avoir AV-2026-0000003 refusé par TTN, à vérifier",
+    "FAC-2026-0000014 : TTN dit avoir déjà reçu ce document mais ne le retrouve pas, à vérifier auprès de TTN",
+  ];
+  for (const text of texts) await expect(rows(page).filter({ hasText: text })).toHaveCount(1);
+  await expect(
+    page.getByRole("button", { name: /^Marquer comme traitée.*AV-2026-0000003/ }),
+  ).toHaveCount(1);
+  await live.ready();
+  live.event("alert.created", { ...created(rejected), document_number: rejected.document_number });
+  await expect(page.getByRole("list", { name: /alertes/i }).getByText(texts[0]!)).toBeVisible();
+});
+
 test("RA7 a failed PATCH keeps the row and says so", async ({ page }) => {
   const { store } = await open(page, [anAlert()]);
   store.refuse = { status: 500, body: {} };

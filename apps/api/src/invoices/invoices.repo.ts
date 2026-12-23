@@ -97,6 +97,17 @@ export class InvoicesRepo implements InvoicesPort {
   }
 }
 
+/** A `gestion.ttn_submissions` row as the reader sees it: `sending` (and no row) is `queued`. Invoices and credit notes alike. */
+export const elFatooraOf = (t: Raw | undefined): NonNullable<InvoiceDetailOut["el_fatoora"]> => ({
+  status:
+    !t?.status || t.status === "sending"
+      ? "queued"
+      : (t.status as "notSent" | "queued" | "accepted" | "rejected"),
+  ttn_reference: (t?.ttn_reference as string | null | undefined) ?? null,
+  qr_payload: (t?.qr_payload as string | null | undefined) ?? null,
+  accepted_at: t?.accepted_at ? new Date(t.accepted_at as string).toISOString() : null,
+});
+
 /** One invoice as `actor` sees it, in the caller's transaction (MER2 answers the invoice it has just made). null when unknown or not theirs. */
 export async function readInvoice(
   tx: Tx,
@@ -125,15 +136,7 @@ export async function readInvoice(
   return {
     ...summary(r),
     // PROVISIONAL (INV8): a row missing (cannot happen: a trigger queues every invoice) reads as `queued`.
-    el_fatoora: {
-      status:
-        !t || t.status === "sending"
-          ? "queued"
-          : (t.status as "notSent" | "queued" | "accepted" | "rejected"),
-      ttn_reference: (t?.ttn_reference as string | null | undefined) ?? null,
-      qr_payload: (t?.qr_payload as string | null | undefined) ?? null,
-      accepted_at: t?.accepted_at ? new Date(t.accepted_at as string).toISOString() : null,
-    },
+    el_fatoora: elFatooraOf(t),
     buyer: {
       name: r.buyer_name as string,
       address: (r.buyer_address as string | null) ?? null,

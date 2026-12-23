@@ -90,6 +90,8 @@ for (const locale of LOCALES) {
       await expect(page.getByRole("list", { name: t.offline.listLabel })).toContainText("40");
       await checkScreen(page, locale, "al15");
       await page.getByRole("button", { name: t.offline.retry }).click();
+      // That run ended (the button says "sending" meanwhile) and the entry is still there.
+      await expect(page.getByRole("button", { name: t.offline.retry })).toBeEnabled();
       await expect(page.getByRole("list", { name: t.offline.listLabel })).toBeVisible();
       await setOffline(page, false);
       await page.getByRole("button", { name: t.offline.retry }).click();

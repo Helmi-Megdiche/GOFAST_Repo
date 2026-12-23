@@ -1,7 +1,8 @@
 import { act, useEffect } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { proofProcessed, useDeliveryMemory, type DeliveryMemory } from "./delivery-memory";
+import { proofProcessed, resetSenders } from "@/lib/delivery-sender";
+import { useDeliveryMemory, type DeliveryMemory } from "./delivery-memory";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -48,20 +49,47 @@ async function retry() {
 /** The phone says it is offline, so the start of the provider sends nothing by itself. */
 const onLine = (value: boolean) => vi.spyOn(navigator, "onLine", "get").mockReturnValue(value);
 
+async function open(driverId = "d1") {
+  root = createRoot(host);
+  await act(async () => root.render(<Probe driverId={driverId} />));
+}
+/** The app closed and opened again: only the stored row stays. */
+async function reopen(driverId = "d1") {
+  act(() => root.unmount());
+  resetSenders();
+  await open(driverId);
+}
+type Row = {
+  items: Record<string, unknown>[];
+  refused: Record<string, unknown>;
+  wrong: Record<string, number>;
+  locked: Record<string, true>;
+  finished: Record<string, { cashEntered: boolean }>;
+};
+const stored = (): Row => JSON.parse(localStorage.getItem("fg.driver.queue.d1") ?? "{}");
+/** Changes the stored row, then starts the app on it. */
+async function seed(change: (row: Row) => void) {
+  const row = stored();
+  change(row);
+  localStorage.setItem("fg.driver.queue.d1", JSON.stringify(row));
+  await reopen();
+}
+const waitingProof = (p = proof()) => ({ kind: "proof", ...p, queuedAt: p.request.occurredAt });
+
 beforeEach(async () => {
   vi.clearAllMocks();
   vi.restoreAllMocks();
   localStorage.clear();
+  resetSenders();
   onLine(false);
   port.submitProof.mockResolvedValue({ serverNow: NOW, ok: false, reason: "offline" });
+  // A code the phone checked offline waits, with two wrong codes not yet counted by the server.
+  localStorage.setItem(
+    "fg.driver.queue.d1",
+    JSON.stringify({ items: [waitingProof()], wrong: { [`m1:${A}`]: 2 } }),
+  );
   host = document.createElement("div");
-  root = createRoot(host);
-  await act(async () => root.render(<Probe />));
-  act(() => {
-    mem().addWrong("m1", A);
-    mem().addWrong("m1", A);
-    mem().queue(proof());
-  });
+  await open();
 });
 afterEach(() => act(() => root.unmount()));
 
@@ -96,7 +124,7 @@ describe("pending proofs (T16, R402)", () => {
   );
 
   it("T16 retry settles the parcel when the final check verifies, and takes the counted wrongs off", async () => {
-    act(() => void mem().addWrong("m1", A));
+    await seed((row) => void (row.wrong[`m1:${A}`] = 3));
     port.submitProof.mockResolvedValue(verified);
     await retry();
     expect(mem().parcelState("m1", A)).toBe("handedOver");
@@ -150,15 +178,7 @@ const cashItem = (missionId = "m1") => ({
   expectedMillimes: 48_500,
   reason: "paidLess" as const,
 });
-const stored = () => JSON.parse(localStorage.getItem("fg.driver.queue.d1") ?? "{}");
-
 describe("the persisted queue (T16, LIV-10)", () => {
-  async function reopen(driverId = "d1") {
-    act(() => root.unmount());
-    root = createRoot(host);
-    await act(async () => root.render(<Probe driverId={driverId} />));
-  }
-
   it("T16 a queued proof, the offline wrongs and the cash entry survive a reload, in order", async () => {
     act(() => mem().queueCash(cashItem()));
     await reopen();
@@ -169,11 +189,8 @@ describe("the persisted queue (T16, LIV-10)", () => {
   });
 
   it("T16 the parcel locks and the finished deliveries survive a reload", async () => {
-    act(() => {
-      mem().lock("m1", A);
-      mem().finish("m1", { trackingCode: "FG-X", at: NOW, cashMillimes: 48_500 });
-    });
-    await reopen();
+    act(() => void mem().finish("m1", { trackingCode: "FG-X", at: NOW, cashMillimes: 48_500 }));
+    await seed((row) => void (row.locked = { [`m1:${A}`]: true }));
     expect(mem().isLocked("m1", A)).toBe(true);
     expect(mem().finished("m1")).toEqual({
       trackingCode: "FG-X",
@@ -189,18 +206,13 @@ describe("the persisted queue (T16, LIV-10)", () => {
       answer({ ok: true, status: "rejected", reason: "codeInvalid", missionStatus: "arrived" }),
     );
     await retry();
-    act(() => {
-      mem().addWrong("m1", A);
-      mem().settle("m1", A, "failed");
-      mem().lock("m1", A);
-    });
     const clean = () => {
       expect(mem().parcelState("m2", A)).toBe("inTransit");
       expect(mem().isLocked("m2", A)).toBe(false);
       expect(mem().wrongCount("m2", A)).toBe(0);
       expect(mem().problem("m2", A)).toBeNull();
     };
-    expect(mem().parcelState("m1", A)).toBe("failed");
+    expect(mem().isLocked("m1", A)).toBe(true);
     clean();
     await reopen();
     expect(mem().isLocked("m1", A)).toBe(true);
@@ -211,19 +223,21 @@ describe("the persisted queue (T16, LIV-10)", () => {
     expect(mem().parcelState("m1", A)).toBe("pendingCheck");
     expect(mem().parcelState("m2", A)).toBe("inTransit");
     const second = proof(0);
-    act(() =>
-      mem().queue({
-        ...second,
-        missionId: "m2",
-        request: { ...second.request, eventId: "e2" },
-      }),
+    await seed((row) =>
+      row.items.push(
+        waitingProof({
+          ...second,
+          missionId: "m2",
+          request: { ...second.request, eventId: "e2" },
+        }),
+      ),
     );
     expect(mem().items).toHaveLength(2);
-    port.submitProof
-      .mockResolvedValueOnce(
-        answer({ ok: true, status: "rejected", reason: "codeInvalid", missionStatus: "arrived" }),
-      )
-      .mockResolvedValueOnce(verified);
+    port.submitProof.mockImplementation(async (mission: string) =>
+      mission === "m1"
+        ? answer({ ok: true, status: "rejected", reason: "codeInvalid", missionStatus: "arrived" })
+        : verified,
+    );
     await retry();
     expect(port.submitProof.mock.calls.map((c) => c[0])).toEqual(["m1", "m2"]);
     expect(mem().isLocked("m1", A)).toBe(true);
@@ -238,8 +252,8 @@ describe("the persisted queue (T16, LIV-10)", () => {
     );
     await reopen();
     expect(mem().isLocked("m1", A)).toBe(false);
-    act(() => void mem().addWrong("m1", A));
-    expect(stored().wrong).toEqual({ [`m1:${A}`]: 1 });
+    act(() => mem().queueCash(cashItem()));
+    expect(stored().wrong).toEqual({});
     expect(stored().locked).toEqual({});
   });
 
@@ -271,9 +285,9 @@ describe("the persisted queue (T16, LIV-10)", () => {
     expect(localStorage.getItem("fg.driver.queue.d1")).not.toContain("4821");
   });
 
-  it("T16 FIFO: a proof that cannot be sent holds back the cash entry behind it", async () => {
-    act(() => mem().queueCash(cashItem()));
+  it("T16 LIV-10 a proof without an answer holds back the cash entry of its mission", async () => {
     port.submitProof.mockResolvedValue(offline);
+    act(() => mem().queueCash(cashItem()));
     await retry();
     expect(cash.enterMissionCash).not.toHaveBeenCalled();
     expect(mem().items).toHaveLength(2);
@@ -283,7 +297,7 @@ describe("the persisted queue (T16, LIV-10)", () => {
     port.submitProof.mockResolvedValue(verified);
     cash.enterMissionCash.mockResolvedValue({ ok: true, value: {} });
     act(() => mem().queueCash(cashItem()));
-    const key = stored().items[1].idempotencyKey as string;
+    const key = stored().items[1]!.idempotencyKey as string;
     await retry();
     expect(cash.enterMissionCash).toHaveBeenCalledWith(
       "m1",
@@ -299,7 +313,7 @@ describe("the persisted queue (T16, LIV-10)", () => {
       port.submitProof.mockResolvedValue(verified);
       cash.enterMissionCash.mockResolvedValue({ ok: false, reason });
       act(() => mem().queueCash(cashItem()));
-      const key = stored().items[1].idempotencyKey as string;
+      const key = stored().items[1]!.idempotencyKey as string;
       await retry();
       await retry();
       expect(cash.enterMissionCash.mock.calls.map((c) => c[2])).toEqual([key, key]);
@@ -330,7 +344,7 @@ describe("the persisted queue (T16, LIV-10)", () => {
     // The driver declares the handover meanwhile: waiting for the next event would get 409 notOpen.
     cash.enterMissionCash.mockResolvedValue({ ok: true, value: {} });
     port.submitProof.mockImplementation(async () => {
-      act(() => mem().queueCash(cashItem()));
+      mem().queueCash(cashItem());
       return verified;
     });
     await retry();
@@ -420,9 +434,7 @@ describe("the persisted queue (T16, LIV-10)", () => {
         reason: "notOpen",
       }),
     ]);
-    act(() => root.unmount());
-    root = createRoot(host);
-    await act(async () => root.render(<Probe />));
+    await reopen();
     expect(mem().refusedCash).toHaveLength(1);
     act(() => mem().dismissRefusedCash("m1"));
     expect(mem().refusedCash).toEqual([]);
@@ -445,12 +457,7 @@ describe("the persisted queue (T16, LIV-10)", () => {
     });
     port.submitProof.mockResolvedValue(offline);
     // m3: entered and sent long ago (simulated in the row); m2: its entry is still queued.
-    const row = stored();
-    row.finished.m3.cashEntered = true;
-    localStorage.setItem("fg.driver.queue.d1", JSON.stringify(row));
-    act(() => root.unmount());
-    root = createRoot(host);
-    await act(async () => root.render(<Probe />));
+    await seed((row) => void (row.finished.m3!.cashEntered = true));
     expect(mem().finished("m3")).toBeNull();
     expect(mem().finished("m2")).not.toBeNull();
   });

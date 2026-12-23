@@ -183,4 +183,38 @@ describe("ESP-05 R603: the credit note", () => {
     expect(all(m)).not.toContain("MOTIF INTERNE");
     expect(m.fileName).toBe("AV-2026-0000004.pdf");
   });
+
+  it("FIN-04 R604 a credit note prints where it is with TTN: the sentence, the identifier and the QR once accepted", () => {
+    const note = {
+      number: "AV-2026-0000004",
+      issued_at: "2026-11-10T10:00:00.000Z",
+      total_millimes: 4000,
+    };
+    const of = (status: "notSent" | "queued" | "accepted" | "rejected") =>
+      creditNoteModel(
+        {
+          ...note,
+          el_fatoora: {
+            status,
+            ttn_reference: status === "accepted" ? "TTN-FAKE-9" : null,
+            qr_payload: status === "accepted" ? "QR-FAKE" : null,
+            accepted_at: status === "accepted" ? "2026-11-10T11:00:00.000Z" : null,
+          },
+        },
+        // the invoice's own state is not the credit note's
+        detail(),
+        "fr",
+      ).ttn;
+    expect(of("notSent")).toBeNull();
+    expect(of("queued")).toMatchObject({
+      text: "Avoir en attente d'enregistrement sur El Fatoora.",
+      qr: null,
+    });
+    expect(of("rejected")?.text).toBe("Enregistrement de l'avoir sur El Fatoora refusé.");
+    expect(of("accepted")).toMatchObject({
+      text: "Avoir enregistré sur El Fatoora.",
+      reference: { label: "Identifiant TTN", value: { text: "TTN-FAKE-9" } },
+      qr: "QR-FAKE",
+    });
+  });
 });

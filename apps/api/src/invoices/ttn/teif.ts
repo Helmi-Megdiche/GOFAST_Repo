@@ -1,5 +1,5 @@
 /**
- * FIN-03: the TEIF file (Tunisian Electronic Invoice Format, XML) of one invoice, as sent to TTN (El Fatoora).
+ * FIN-03: the TEIF file (Tunisian Electronic Invoice Format, XML) of one invoice or credit note, as sent to TTN (El Fatoora).
  *
  * PROVISIONAL (INV8): the element names, codes and version below come from public descriptions of TEIF; they are confirmed or corrected
  * when TTN's specification is received. The shape (header, body, partners, lines, amounts) will not change.
@@ -24,6 +24,17 @@ export type TeifInput = {
     netMillimes: number;
     vatRate: number | null;
   }[];
+};
+
+/** A credit note stores one total, tax included: there is nothing else to write. */
+export type CreditNoteTeifInput = {
+  number: string;
+  /** ISO UTC instant of the issue. */
+  issuedAt: string;
+  totalMillimes: number;
+  /** The invoice it corrects. */
+  invoiceNumber: string;
+  buyer: TeifInput["buyer"];
 };
 
 /** 48500 -> "48.500". Integer math only. */
@@ -85,28 +96,58 @@ export function buildTeif(input: TeifInput, seller: { taxId: string }): string {
       );
     })
     .join("");
+  return teif(
+    { ...input, type: "I-11" },
+    seller,
+    lines,
+    // PROVISIONAL (INV8): I-182 for the stamp is a guess; VAT and stamp are left out when the invoice has none.
+    moa("I-176", input.netMillimes) +
+      (input.vatMillimes === null ? "" : moa("I-181", input.vatMillimes)) +
+      (input.stampMillimes === null ? "" : moa("I-182", input.stampMillimes)) +
+      moa("I-180", input.totalMillimes),
+  );
+}
+
+/**
+ * PROVISIONAL (RA10): the document type I-12 comes from public descriptions of TEIF, not from TTN's specification, and the element that
+ * references the corrected invoice is to be confirmed with it: here the one line's item carries the invoice number. No net, VAT or stamp
+ * amount: the credit note stores only its total, and nothing is computed (reponses-gofast.md:30).
+ */
+export function buildCreditNoteTeif(input: CreditNoteTeifInput, seller: { taxId: string }): string {
+  return teif(
+    { ...input, type: "I-12" },
+    seller,
+    `<Lin><LinNumber>1</LinNumber><ItemIdentifier>${escapeXml(input.invoiceNumber)}</ItemIdentifier></Lin>`,
+    moa("I-180", input.totalMillimes),
+  );
+}
+
+/** The header, the partners and the frame that both documents share. */
+function teif(
+  doc: { number: string; type: string; issuedAt: string; buyer: TeifInput["buyer"] },
+  seller: { taxId: string },
+  lines: string,
+  amounts: string,
+): string {
+  const e = escapeXml;
   return (
     `<?xml version="1.0" encoding="UTF-8"?>` +
     `<TEIF version="1.8.8" controlingAgency="TTN">` +
     `<InvoiceHeader>` +
     `<MessageSenderIdentifier type="I-01">${e(seller.taxId)}</MessageSenderIdentifier>` +
-    `<MessageRecieverIdentifier type="I-01">${e(input.buyer.taxNumber ?? "")}</MessageRecieverIdentifier>` +
+    `<MessageRecieverIdentifier type="I-01">${e(doc.buyer.taxNumber ?? "")}</MessageRecieverIdentifier>` +
     `</InvoiceHeader>` +
     `<InvoiceBody>` +
-    `<Bgm><DocumentIdentifier>${e(input.number)}</DocumentIdentifier><DocumentType code="I-11"/></Bgm>` +
-    `<Dtm><DateText format="ddMMyy" functionCode="I-31">${tunisDate(input.issuedAt)}</DateText></Dtm>` +
+    `<Bgm><DocumentIdentifier>${e(doc.number)}</DocumentIdentifier><DocumentType code="${doc.type}"/></Bgm>` +
+    `<Dtm><DateText format="ddMMyy" functionCode="I-31">${tunisDate(doc.issuedAt)}</DateText></Dtm>` +
     `<PartnerSection>` +
     `<PartnerDetails functionCode="I-62"><Nad><PartyIdentifier type="I-01">${e(seller.taxId)}</PartyIdentifier></Nad></PartnerDetails>` +
-    `<PartnerDetails functionCode="I-64"><Nad><PartyName>${e(input.buyer.name)}</PartyName>` +
-    (input.buyer.address === null ? "" : `<PartyAddress>${e(input.buyer.address)}</PartyAddress>`) +
+    `<PartnerDetails functionCode="I-64"><Nad><PartyName>${e(doc.buyer.name)}</PartyName>` +
+    (doc.buyer.address === null ? "" : `<PartyAddress>${e(doc.buyer.address)}</PartyAddress>`) +
     `</Nad></PartnerDetails>` +
     `</PartnerSection>` +
     `<LinSection>${lines}</LinSection>` +
-    // PROVISIONAL (INV8): I-182 for the stamp is a guess; VAT and stamp are left out when the invoice has none.
-    `<InvoiceMoa>${moa("I-176", input.netMillimes)}` +
-    (input.vatMillimes === null ? "" : moa("I-181", input.vatMillimes)) +
-    (input.stampMillimes === null ? "" : moa("I-182", input.stampMillimes)) +
-    `${moa("I-180", input.totalMillimes)}</InvoiceMoa>` +
+    `<InvoiceMoa>${amounts}</InvoiceMoa>` +
     `</InvoiceBody></TEIF>`
   );
 }

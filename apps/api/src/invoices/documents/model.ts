@@ -47,7 +47,12 @@ export type PaymentRow = {
   canceled_at: Date | string | null;
 };
 
-export type CreditNoteRow = { number: string; issued_at: string; total_millimes: number };
+export type CreditNoteRow = {
+  number: string;
+  issued_at: string;
+  total_millimes: number;
+  el_fatoora?: InvoiceDetailOut["el_fatoora"];
+};
 
 export const code = (text: string): Value => ({ text, ltr: true });
 export const money = (millimes: number, lang: Locale): Value =>
@@ -80,17 +85,22 @@ const settlement = (invoice: InvoiceDetailOut, lang: Locale): Field => {
   return { label: c.apiPdf.statusLabel, value: { text: c.apiPdf.status[invoice.status] } };
 };
 
-const ttn = (invoice: InvoiceDetailOut, lang: Locale): DocumentModel["ttn"] => {
+/** `sentences` is the document's own (an invoice or a credit note); the identifier and the QR are labelled alike. */
+const ttn = (
+  fatoora: InvoiceDetailOut["el_fatoora"],
+  sentences: { registered: string; queued: string; rejected: string },
+  lang: Locale,
+): DocumentModel["ttn"] => {
   const t = catalogs[lang].apiPdf.ttn;
   const {
     status,
     ttn_reference: reference,
     qr_payload: qr,
-  } = invoice.el_fatoora ?? { status: "notSent" as const };
+  } = fatoora ?? { status: "notSent" as const };
   if (status === "notSent") return null;
-  if (status !== "accepted") return { text: t[status], reference: null, qr: null };
+  if (status !== "accepted") return { text: sentences[status], reference: null, qr: null };
   return {
-    text: t.registered,
+    text: sentences.registered,
     reference: reference ? { label: t.id, value: code(reference) } : null,
     qr,
     qrLabel: t.qr,
@@ -137,7 +147,7 @@ export function invoiceModel(invoice: InvoiceDetailOut, lang: Locale): DocumentM
       settlement(invoice, lang),
       { label: p.totals.due, value: money(invoice.due_millimes, lang) },
     ],
-    ttn: ttn(invoice, lang),
+    ttn: ttn(invoice.el_fatoora, p.ttn, lang),
     footer: c.placeholders.legalMentions,
   };
 }
@@ -216,7 +226,7 @@ export function creditNoteModel(
     table: { headers: [], rows: [] },
     totals: [{ label: p.totals.credited, value: money(note.total_millimes, lang) }],
     settlement: [],
-    ttn: null,
+    ttn: ttn(note.el_fatoora, p.creditNote, lang),
     footer: c.placeholders.legalMentions,
   };
 }
