@@ -73,11 +73,11 @@ jobs:
           web="ghcr.io/$owner/gofast-web:$SHA"
           caddy="ghcr.io/$owner/gofast-caddy:$SHA"
           # BuildKit in its own container sends the images itself. Never `docker push` here (nor the default "docker" builder, which uses it):
-          # after each layer GHCR has accepted, `docker push` asks "do you have it?", and GHCR often still answers no for a moment. That is
-          # the "unknown blob" failure of Dec 2026. BuildKit takes the "201 stored" as the answer. Pinned: BuildKit v0.35.2.
+          # after each layer GHCR has accepted (201), `docker push` asks "do you have it?" at once, and GHCR often answers no (404). That is
+          # the "unknown blob" failure of Dec 2026. BuildKit does not ask; `push` below reads the whole image back instead. Pinned: v0.35.2.
           docker buildx create --name deploy --driver docker-container \
             --driver-opt image=moby/buildkit:v0.35.2@sha256:806a47f64ca083ba5729962932a9a5221cce2caf09948e20e671161835091f0c
-          # Same arguments for the build and the push, so the push finds every step in the builder's cache.
+          # Same arguments for the build and the push, so the push reuses the steps in the builder's cache.
           # No provenance: each digest stays the one of a plain image manifest.
           build() { # image, dockerfile, context, then more options
             local image="$1" file="$2" context="$3"
@@ -97,13 +97,33 @@ jobs:
           build "$web" infra/docker/web.Dockerfile . "${web_args[@]}" --output type=cacheonly
           # Caddy with the Coraza WAF: its build context is infra/docker (the Dockerfile copies the entrypoint from there).
           build "$caddy" infra/docker/caddy.Dockerfile infra/docker --output type=cacheonly
-          # A push may still meet a network fault: 3 tries in all. The third failure fails the job.
+          # The digest of each image as pushed. The deploy asks for these, never for a tag.
+          digest() { # image name -> sha256:<64 hex>
+            local d; d=$(jq -r '."containerimage.digest"' "$RUNNER_TEMP/$1.json")
+            [[ "$d" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "no valid digest for $1" >&2; exit 1; }
+            printf '%s' "$d"
+          }
+          # Pull the pushed image by digest, as the host will do. A late answer from GHCR is given 35 s; after that a layer counts as lost.
+          pull_back() { # name
+            local wait image
+            image="ghcr.io/$owner/$1@$(digest "$1")"
+            for wait in 0 5 10 20; do
+              sleep "$wait"
+              if docker pull --quiet "$image"; then echo "$1 is complete in the registry (seen after a wait of $wait s)"; return 0; fi
+            done
+            return 1
+          }
+          # 3 tries in all; a layer that was lost is sent again by the next try. The third failure fails the job.
           push() { # name, then the arguments of build
             local name="$1" try
             shift
             for try in 1 2 3; do
-              build "$@" --push --metadata-file "$RUNNER_TEMP/$name.json" && return 0
-              echo "::warning::push of $name failed (try $try of 3)"
+              if build "$@" --push --metadata-file "$RUNNER_TEMP/$name.json"; then
+                pull_back "$name" && return 0
+                echo "::warning::$name was pushed but could not be pulled back (try $try of 3)"
+              else
+                echo "::warning::push of $name failed (try $try of 3)"
+              fi
               if [ "$try" -lt 3 ]; then sleep $((try * 10)); fi
             done
             return 1
@@ -111,12 +131,6 @@ jobs:
           push gofast-api "$api" infra/docker/api.Dockerfile .
           push gofast-web "$web" infra/docker/web.Dockerfile . "${web_args[@]}"
           push gofast-caddy "$caddy" infra/docker/caddy.Dockerfile infra/docker
-          # The digest of each image as pushed. The deploy asks for these, never for a tag.
-          digest() { # image name -> sha256:<64 hex>
-            local d; d=$(jq -r '."containerimage.digest"' "$RUNNER_TEMP/$1.json")
-            [[ "$d" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "no valid digest for $1" >&2; exit 1; }
-            printf '%s' "$d"
-          }
           api_digest=$(digest gofast-api)
           web_digest=$(digest gofast-web)
           caddy_digest=$(digest gofast-caddy)
