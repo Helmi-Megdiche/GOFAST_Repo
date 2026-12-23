@@ -3987,6 +3987,8 @@ export interface components {
         CreditNote: {
             approved_at: components["schemas"]["UtcTimestamp"] | null;
             approved_by: components["schemas"]["ResourceId"] | null;
+            /** @description FIN-03: where the issued credit note is with TTN (El Fatoora); null until it is issued. It is sent only after TTN accepted its invoice: `queued` also covers waiting for that, and `notSent` also covers a credit note whose invoice was never sent or was refused by TTN. */
+            el_fatoora?: components["schemas"]["ElFatoora"] | null;
             id: components["schemas"]["ResourceId"];
             invoice_id: components["schemas"]["ResourceId"];
             /** @description The number of the invoice it corrects (R602). */
@@ -4553,17 +4555,17 @@ export interface components {
             /** @description When `on_duty` took its current value. Null when the driver never set it. */
             since: components["schemas"]["UtcTimestamp"] | null;
         };
-        /** @description FIN-03: where the invoice is with TTN (El Fatoora). `ttn_reference` and `qr_payload` are what TTN returned, stored as received and never changed; both are null until `accepted`. PROVISIONAL (INV8): their exact shape follows TTN's answer, confirmed once TTN access exists. */
+        /** @description FIN-03: where the invoice or credit note is with TTN (El Fatoora). `ttn_reference` and `qr_payload` are what TTN returned, stored as received and never changed; both are null until `accepted`. PROVISIONAL (INV8): their exact shape follows TTN's answer, confirmed once TTN access exists. */
         ElFatoora: {
             accepted_at: components["schemas"]["UtcTimestamp"] | null;
-            /** @description The content of the QR code TTN returned, to print on the invoice as given. */
+            /** @description The content of the QR code TTN returned, to print on the document as given. */
             qr_payload: string | null;
             status: components["schemas"]["ElFatooraStatus"];
-            /** @description The unique identifier TTN gives the invoice. */
+            /** @description The unique identifier TTN gives the document. */
             ttn_reference: string | null;
         };
         /**
-         * @description FIN-03, R604. `notSent`: the invoice is not for TTN (issued before the TTN membership was opened). `queued`: waiting to be sent, also while TTN is down (nothing is lost, the accountant is alerted). `accepted`: TTN gave its identifier and QR. `rejected`: TTN refused it; the accountant is alerted and corrects it with a credit note (R602). PROVISIONAL (INV8): R604 names only the outage; `notSent` and `rejected` follow FIN-03 ("envoi activé dès que l'adhésion TTN est ouverte") and R602.
+         * @description FIN-03, R604, of an invoice or an issued credit note. `notSent`: the document is not for TTN (an invoice issued before the TTN membership was opened; a credit note of such an invoice or of a refused one). `queued`: waiting to be sent, also while TTN is down (nothing is lost, the accountant is alerted) and, for a credit note, until its invoice is accepted. `accepted`: TTN gave its identifier and QR. `rejected`: TTN refused it; the accountant is alerted and, for an invoice, corrects it with a credit note (R602). PROVISIONAL (INV8): R604 names only the outage; `notSent` and `rejected` follow FIN-03 ("envoi activé dès que l'adhésion TTN est ouverte") and R602.
          * @enum {string}
          */
         ElFatooraStatus: "notSent" | "queued" | "accepted" | "rejected";
@@ -4863,6 +4865,8 @@ export interface components {
             alert_id: string;
             /** Format: date-time */
             created_at: string;
+            /** @description The invoice or credit note of a `ttnRejected`, `ttnCreditNoteRejected` or `ttnDuplicate` alert; null for the other kinds. */
+            document_number?: string | null;
             /**
              * Format: uuid
              * @description The driver concerned, if any (back-office A13 `/livreurs/{id}`).
@@ -6850,6 +6854,8 @@ export interface components {
         StaffAlert: {
             /** Format: date-time */
             created_at: string;
+            /** @description The invoice or credit note of a `ttnRejected`, `ttnCreditNoteRejected` or `ttnDuplicate` alert; null for the other kinds. */
+            document_number?: string | null;
             /** @description The driver concerned, if any. */
             driver: components["schemas"]["StaffAlertPerson"] | null;
             /**
@@ -6878,10 +6884,10 @@ export interface components {
             tracking_number: string | null;
         };
         /**
-         * @description What the alert is about, and the rule that raises it. Logistics: `missionRefusals` (R303, repeated refusals or expiries of one order), `ceilingWarn` (R701, a driver's cash near the ceiling), `cashCeiling` and `cashNotRemitted` (R304). Agent: `proofFar` (R403, a hand-over far from the address), `proofCodeRepeated` (R401), `proofRejected` (R402), `proofStateChanged` (R407), `proofMissing` (R407: the driver reached the recipient long ago and the server still has no proof and no failed delivery for a parcel), `confirmationWaiting` (R210: an order waits too long for its confirmation, sooner for Express), `attemptsExhausted` (R501: a delivery failed for the last time allowed, the parcel must go back to the sender), `agentValidationRequested` (R401: a driver asks an agent to validate a delivery by phone; it is not a fault of the driver and does not count for R404). Operations: `driverAlertsRepeated` and `proofTampered` (R404). Accountant: `cashGap`, `cashCollectionGap` (R703), `ttnDown` (R604, TTN cannot be reached: the invoices wait and are sent later) and `ttnRejected` (PROVISIONAL (INV8), from FIN-03 and R602: TTN refused one invoice; the alert names its order, its invoice is in the details). Management: `cashEscalated` (R704).
+         * @description What the alert is about, and the rule that raises it. Logistics: `missionRefusals` (R303, repeated refusals or expiries of one order), `ceilingWarn` (R701, a driver's cash near the ceiling), `cashCeiling` and `cashNotRemitted` (R304). Agent: `proofFar` (R403, a hand-over far from the address), `proofCodeRepeated` (R401), `proofRejected` (R402), `proofStateChanged` (R407), `proofMissing` (R407: the driver reached the recipient long ago and the server still has no proof and no failed delivery for a parcel), `confirmationWaiting` (R210: an order waits too long for its confirmation, sooner for Express), `attemptsExhausted` (R501: a delivery failed for the last time allowed, the parcel must go back to the sender), `agentValidationRequested` (R401: a driver asks an agent to validate a delivery by phone; it is not a fault of the driver and does not count for R404). Operations: `driverAlertsRepeated` and `proofTampered` (R404). Accountant: `cashGap`, `cashCollectionGap` (R703), `ttnDown` (R604, TTN cannot be reached: the invoices wait and are sent later) and `ttnRejected` (PROVISIONAL (INV8), from FIN-03 and R602: TTN refused one invoice; the alert names its order, its invoice is in the details), `ttnCreditNoteRejected` (the same for a credit note) and `ttnDuplicate` (R604, PROVISIONAL (RA10): TTN says it already has an invoice or credit note and cannot give it back; it is not sent again, the accountant checks with TTN). Management: `cashEscalated` (R704).
          * @enum {string}
          */
-        StaffAlertKind: "missionRefusals" | "ceilingWarn" | "cashCeiling" | "cashNotRemitted" | "cashGap" | "cashCollectionGap" | "cashEscalated" | "proofFar" | "proofCodeRepeated" | "proofRejected" | "proofTampered" | "proofStateChanged" | "proofMissing" | "driverAlertsRepeated" | "ttnDown" | "ttnRejected" | "confirmationWaiting" | "attemptsExhausted" | "agentValidationRequested";
+        StaffAlertKind: "missionRefusals" | "ceilingWarn" | "cashCeiling" | "cashNotRemitted" | "cashGap" | "cashCollectionGap" | "cashEscalated" | "proofFar" | "proofCodeRepeated" | "proofRejected" | "proofTampered" | "proofStateChanged" | "proofMissing" | "driverAlertsRepeated" | "ttnDown" | "ttnRejected" | "ttnCreditNoteRejected" | "ttnDuplicate" | "confirmationWaiting" | "attemptsExhausted" | "agentValidationRequested";
         StaffAlertList: {
             items: components["schemas"]["StaffAlert"][];
             /** @description Pass it as `cursor` for the next page. Null on the last page. */

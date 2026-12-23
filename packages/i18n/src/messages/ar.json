@@ -2140,7 +2140,9 @@
           "proofStateChanged": "الطلب <n></n>: تغيّرت الحالة بعد إثبات التسليم",
           "driverAlertsRepeated": "أحد السائقين يطلق تنبيهات متكررة",
           "ttnDown": "منصة TTN لا تستجيب: الفواتير في الانتظار وسترسل لاحقا",
-          "ttnRejected": "الطلب <n></n>: رفضت منصة TTN الفاتورة، يجب تصحيحها بفاتورة تعديل",
+          "ttnRejected": "الفاتورة <n></n> مرفوضة من منصة TTN، يجب تصحيحها بفاتورة تعديل",
+          "ttnCreditNoteRejected": "إشعار الدائن <n></n> مرفوض من منصة TTN، يجب التحقق منه",
+          "ttnDuplicate": "<n></n>: تقول منصة TTN إنها استلمت هذه الوثيقة من قبل لكنها لا تجدها، يجب التحقق لدى TTN",
           "confirmationWaiting": "الطلب <n></n>: في انتظار التأكيد منذ وقت طويل",
           "attemptsExhausted": "الطلب <n></n>: فشلت آخر محاولة تسليم، يجب اتخاذ قرار الإرجاع",
           "agentValidationRequested": "الطلب <n></n>: السائق ينتظر تأكيدك",
@@ -3341,6 +3343,14 @@
         "error": "تعذّر تحميل إشعارات الدائن.",
         "empty": "لا يوجد إشعار دائن على هذه الفاتورة.",
         "noNumber": "بلا رقم بعد",
+        "elFatoora": {
+          "status": {
+            "notSent": "غير مرسل",
+            "queued": "بانتظار الإرسال",
+            "accepted": "مقبول",
+            "rejected": "مرفوض"
+          }
+        },
         "reason": "السبب: <b>{reason}</b>",
         "create": "إنشاء إشعار دائن",
         "approve": "اعتماد",
@@ -5634,6 +5644,8 @@
         "driverAlertsRepeated": "تنبيهات متكررة لسائق",
         "ttnDown": "تعذر الاتصال بـ TTN",
         "ttnRejected": "فاتورة مرفوضة من TTN",
+        "ttnCreditNoteRejected": "إشعار دائن مرفوض من TTN",
+        "ttnDuplicate": "وثيقة مكررة لا تجدها TTN",
         "confirmationWaiting": "في انتظار التأكيد",
         "attemptsExhausted": "فشل آخر محاولة",
         "agentValidationRequested": "طلب تأكيد"
@@ -6307,7 +6319,10 @@
     },
     "creditNote": {
       "invoice": "الفاتورة المصحَّحة",
-      "invoiceDate": "تاريخ الفاتورة"
+      "invoiceDate": "تاريخ الفاتورة",
+      "registered": "إشعار الدائن مسجّل على منصة El Fatoora.",
+      "queued": "إشعار الدائن في انتظار التسجيل على منصة El Fatoora.",
+      "rejected": "رُفض تسجيل إشعار الدائن على منصة El Fatoora."
     },
     "noReference": "بدون مرجع",
     "label": {

@@ -2,9 +2,9 @@
 export type TtnAnswer = { reference: string; qr: string };
 
 export interface TtnClient {
-  /** Sends the TEIF file of one invoice. Throws `TtnUnavailableError` (down, timeout, lost answer) or `TtnRejectedError` (TTN refused it). */
+  /** Sends the TEIF file of one invoice or credit note. Throws `TtnUnavailableError` (down, timeout, lost answer) or `TtnRejectedError` (TTN refused it). */
   submit(xml: string, meta: { number: string; sellerTaxId: string }): Promise<TtnAnswer>;
-  /** Asks TTN whether it received this invoice number (after a lost answer). Null when it did not. */
+  /** Asks TTN whether it received this document number (invoice or credit note) (after a lost answer). Null when it did not. */
   find(number: string): Promise<TtnAnswer | null>;
 }
 
@@ -18,7 +18,7 @@ export class TtnUnavailableError extends Error {
 /** The error carries TTN's CODE only (stored and alerted): never a message that could hold personal data. */
 export class TtnRejectedError extends Error {
   constructor(readonly code: string) {
-    super("TTN rejected the invoice");
+    super("TTN rejected the document");
     this.name = "TtnRejectedError";
   }
 }

@@ -84,6 +84,8 @@ const FAMILIES: Record<StaffAlertKind, AlertFamily> = {
   cashEscalated: "cash",
   ttnDown: "invoice",
   ttnRejected: "invoice",
+  ttnCreditNoteRejected: "invoice",
+  ttnDuplicate: "invoice",
 };
 export const alertFamily = (kind: StaffAlertKind): AlertFamily => FAMILIES[kind];
 

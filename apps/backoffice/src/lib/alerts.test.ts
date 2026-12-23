@@ -83,6 +83,8 @@ describe("RA7 the family of a kind", () => {
     expect(alertFamily("proofMissing")).toBe("delivery");
     expect(alertFamily("cashEscalated")).toBe("cash");
     expect(alertFamily("ttnDown")).toBe("invoice");
+    expect(alertFamily("ttnCreditNoteRejected")).toBe("invoice");
+    expect(alertFamily("ttnDuplicate")).toBe("invoice");
     expect(alertFamily("confirmationWaiting")).toBe("order");
   });
 });

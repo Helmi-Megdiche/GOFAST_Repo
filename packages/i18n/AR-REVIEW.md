@@ -161,6 +161,9 @@ native-speaker review before release (CLAUDE.md).
 | `apiPdf.columns.service` | الخدمة | Prestation | [ ] |
 | `apiPdf.creditNote.invoice` | الفاتورة المصحَّحة | Facture corrigée | [ ] |
 | `apiPdf.creditNote.invoiceDate` | تاريخ الفاتورة | Date de la facture | [ ] |
+| `apiPdf.creditNote.queued` | إشعار الدائن في انتظار التسجيل على منصة El Fatoora. | Avoir en attente d'enregistrement sur El Fatoora. | [ ] |
+| `apiPdf.creditNote.registered` | إشعار الدائن مسجّل على منصة El Fatoora. | Avoir enregistré sur El Fatoora. | [ ] |
+| `apiPdf.creditNote.rejected` | رُفض تسجيل إشعار الدائن على منصة El Fatoora. | Enregistrement de l'avoir sur El Fatoora refusé. | [ ] |
 | `apiPdf.date` | تاريخ الإصدار | Date d'émission | [ ] |
 | `apiPdf.label.parcel` | الطرد ⁦{index} / {total}⁩ | Colis {index} / {total} | [ ] |
 | `apiPdf.label.recipient` | المستلم | Destinataire | [ ] |
@@ -355,7 +358,9 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.alerts.kinds.proofRejected` | إثبات مرفوض | Preuve refusée | [ ] |
 | `backoffice.alerts.kinds.proofStateChanged` | تغير الحالة بعد الإثبات | État changé après la preuve | [ ] |
 | `backoffice.alerts.kinds.proofTampered` | إثبات معدل | Preuve modifiée | [ ] |
+| `backoffice.alerts.kinds.ttnCreditNoteRejected` | إشعار دائن مرفوض من TTN | Avoir refusé par TTN | [ ] |
 | `backoffice.alerts.kinds.ttnDown` | تعذر الاتصال بـ TTN | TTN injoignable | [ ] |
+| `backoffice.alerts.kinds.ttnDuplicate` | وثيقة مكررة لا تجدها TTN | Doublon TTN introuvable | [ ] |
 | `backoffice.alerts.kinds.ttnRejected` | فاتورة مرفوضة من TTN | Facture refusée par TTN | [ ] |
 | `backoffice.alerts.loading` | جارٍ تحميل التنبيهات… | Chargement des alertes… | [ ] |
 | `backoffice.alerts.meta` | <time></time> · <rule></rule> | <time></time> · <rule></rule> | [ ] |
@@ -1742,6 +1747,10 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.invoices.creditNotes.done.approve` | تم اعتماد إشعار الدائن: يمكن للمحاسب إصداره. | L'avoir est validé : le comptable peut l'émettre. | [ ] |
 | `backoffice.invoices.creditNotes.done.issue` | تم إصدار إشعار الدائن. | L'avoir est émis. | [ ] |
 | `backoffice.invoices.creditNotes.done.propose` | تم اقتراح إشعار الدائن: على العمليات اعتماده. | L'avoir est proposé : les opérations doivent le valider. | [ ] |
+| `backoffice.invoices.creditNotes.elFatoora.status.accepted` | مقبول | Accepté | [ ] |
+| `backoffice.invoices.creditNotes.elFatoora.status.notSent` | غير مرسل | Non concerné | [ ] |
+| `backoffice.invoices.creditNotes.elFatoora.status.queued` | بانتظار الإرسال | En attente d'envoi | [ ] |
+| `backoffice.invoices.creditNotes.elFatoora.status.rejected` | مرفوض | Refusé | [ ] |
 | `backoffice.invoices.creditNotes.empty` | لا يوجد إشعار دائن على هذه الفاتورة. | Aucun avoir sur cette facture. | [ ] |
 | `backoffice.invoices.creditNotes.error` | تعذّر تحميل إشعارات الدائن. | Impossible de charger les avoirs. | [ ] |
 | `backoffice.invoices.creditNotes.formTitle` | إشعار دائن جديد | Nouvel avoir | [ ] |
@@ -2922,8 +2931,10 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.shell.alerts.kind.proofRejected` | الطلب <n></n>: تم رفض إثبات التسليم | Commande <n></n> : preuve de remise refusée | [ ] |
 | `backoffice.shell.alerts.kind.proofStateChanged` | الطلب <n></n>: تغيّرت الحالة بعد إثبات التسليم | Commande <n></n> : l'état a changé après la preuve de remise | [ ] |
 | `backoffice.shell.alerts.kind.proofTampered` | يبدو أن إثبات تسليم قد تم تعديله | Une preuve de remise semble modifiée | [ ] |
+| `backoffice.shell.alerts.kind.ttnCreditNoteRejected` | إشعار الدائن <n></n> مرفوض من منصة TTN، يجب التحقق منه | Avoir <n></n> refusé par TTN, à vérifier | [ ] |
 | `backoffice.shell.alerts.kind.ttnDown` | منصة TTN لا تستجيب: الفواتير في الانتظار وسترسل لاحقا | TTN ne répond pas : les factures attendent et partiront plus tard | [ ] |
-| `backoffice.shell.alerts.kind.ttnRejected` | الطلب <n></n>: رفضت منصة TTN الفاتورة، يجب تصحيحها بفاتورة تعديل | Commande <n></n> : facture refusée par TTN, à corriger par un avoir | [ ] |
+| `backoffice.shell.alerts.kind.ttnDuplicate` | <n></n>: تقول منصة TTN إنها استلمت هذه الوثيقة من قبل لكنها لا تجدها، يجب التحقق لدى TTN | <n></n> : TTN dit avoir déjà reçu ce document mais ne le retrouve pas, à vérifier auprès de TTN | [ ] |
+| `backoffice.shell.alerts.kind.ttnRejected` | الفاتورة <n></n> مرفوضة من منصة TTN، يجب تصحيحها بفاتورة تعديل | Facture <n></n> refusée par TTN, à corriger par un avoir | [ ] |
 | `backoffice.shell.alerts.label` | التنبيهات | Alertes | [ ] |
 | `backoffice.shell.alerts.named` | {text}، {time} | {text}, {time} | [ ] |
 | `backoffice.shell.alerts.openCash` | عرض الصناديق | Voir les caisses | [ ] |

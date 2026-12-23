@@ -1,12 +1,14 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { Db } from "../db/index.ts";
 import { FakeTtn } from "../invoices/ttn/fake-ttn.ts";
-import type { TtnClient } from "../invoices/ttn/client.ts";
+import { TtnRejectedError, TtnUnavailableError, type TtnClient } from "../invoices/ttn/client.ts";
 import type { TeifSigner } from "../invoices/ttn/signer.ts";
 import { runTtnOutbox, type TtnRun } from "../invoices/ttn/run-ttn.ts";
 import { UnsignedSigner } from "../invoices/ttn/signer.ts";
 import { InvoicesRepo } from "../invoices/invoices.repo.ts";
+import { CreditNotesRepo } from "../invoices/credit-notes.repo.ts";
 import { account, asApp, codeOf, individual, seedOrder, type OrderSeed } from "./cash-seed.ts";
 import { seedMerchants, startTestDb, type TestDb } from "./harness.ts";
 
@@ -37,8 +39,11 @@ afterAll(async () => {
 });
 
 /** A delivered order of the private customer: its invoice is made by the trigger at COMMIT. */
-async function invoice(o: OrderSeed = {}): Promise<{ id: string; number: string; order: string }> {
-  const seeded = await seedOrder(db, merchants, priv, { segment: "b2c", ...o });
+async function invoice(
+  o: OrderSeed = {},
+  who = priv,
+): Promise<{ id: string; number: string; order: string }> {
+  const seeded = await seedOrder(db, merchants, who, { segment: "b2c", ...o });
   await db.superClient.query(
     `update core.orders set lines = $2::jsonb, null_lines = array['vat', 'stamp'], total_millimes = 48500 where id = $1`,
     [
@@ -83,6 +88,7 @@ const tally = (p: Partial<TtnRun>): TtnRun => ({
   rejected: 0,
   unavailable: 0,
   local: 0,
+  duplicate: 0,
   stale: 0,
   ...p,
 });
@@ -211,11 +217,11 @@ describe("T23 R604: an invoice goes to TTN", () => {
     const claimed = await asApp(
       db,
       null,
-      "select invoice_id, attempts from gestion.ttn_claim($1::timestamptz, $2::timestamptz, 20, 300)",
+      "select document_id, attempts from gestion.ttn_claim($1::timestamptz, $2::timestamptz, 20, 300)",
       [t, EPOCH.toISOString()],
       "fastgo_worker",
     );
-    expect(claimed.map((r) => r.invoice_id)).toEqual([inv.id]);
+    expect(claimed.map((r) => r.document_id)).toEqual([inv.id]);
     expect((await submission(inv.id)).status).toBe("sending");
     const ttn = new FakeTtn();
     expect(await run(ttn, at(10_000))).toMatchObject({ claimed: 0 });
@@ -236,7 +242,7 @@ describe("T23 R604: an invoice goes to TTN", () => {
     await asApp(
       db,
       null,
-      "select invoice_id from gestion.ttn_claim($1::timestamptz, $2::timestamptz, 20, 300)",
+      "select document_id from gestion.ttn_claim($1::timestamptz, $2::timestamptz, 20, 300)",
       [at()().toISOString(), EPOCH.toISOString()],
       "fastgo_worker",
     );
@@ -381,7 +387,7 @@ describe("FIN-03: sending starts when the TTN membership opens", () => {
 /** The worker's SQL, as the `fastgo_worker` login. */
 const w = (text: string, params: unknown[] = []) => asApp(db, null, text, params, "fastgo_worker");
 const claimSql =
-  "select invoice_id, attempts, teif from gestion.ttn_claim($1::timestamptz, $2::timestamptz, 20, $3::int)";
+  "select document_id, attempts, teif from gestion.ttn_claim($1::timestamptz, $2::timestamptz, 20, $3::int)";
 
 describe("T23 R604: one worker owns a claim", () => {
   // Rows left queued by other tests are sent to a throwaway fake first, so the passes below see only their own invoice.
@@ -409,7 +415,7 @@ describe("T23 R604: one worker owns a claim", () => {
     await inFlight;
     expect((await submission(inv.id)).attempts).toBe(1);
     // the lease (computed from the batch) is over: B claims the row again, find is null, B submits and TTN accepts
-    expect(await run(real, at(400_000))).toEqual(tally({ claimed: 1, accepted: 1 }));
+    expect(await run(real, at(600_000))).toEqual(tally({ claimed: 1, accepted: 1 }));
     expect((await submission(inv.id)).attempts).toBe(2);
     // A's request now lands: TTN answers duplicate
     release();
@@ -435,7 +441,7 @@ describe("T23 R604: one worker owns a claim", () => {
     // TTN has it already (a send whose answer we never saw), and the worker is on its first attempt
     await ttn.submit("<x/>", { number: known.number, sellerTaxId: SELLER });
     const noFind: TtnClient = { find: async () => null, submit: (x, m) => ttn.submit(x, m) };
-    expect(await run(noFind, at())).toEqual(tally({ claimed: 1, local: 1 }));
+    expect(await run(noFind, at())).toEqual(tally({ claimed: 1, duplicate: 1 }));
     expect(await submission(known.id)).toMatchObject({ status: "queued", last_error: "duplicate" });
     expect(await run(ttn, at(61_000))).toEqual(tally({ claimed: 1, accepted: 1 }));
     expect((await submission(known.id)).status).toBe("accepted");
@@ -457,10 +463,10 @@ describe("T23 R604: one worker owns a claim", () => {
     const inv = await invoice();
     const t = at()();
     const first = await w(claimSql, [t.toISOString(), EPOCH.toISOString(), 300]);
-    expect(first.map((r) => [r.invoice_id, r.attempts])).toEqual([[inv.id, 1]]);
+    expect(first.map((r) => [r.document_id, r.attempts])).toEqual([[inv.id, 1]]);
     const t2 = new Date(t.getTime() + 301_000);
     const second = await w(claimSql, [t2.toISOString(), EPOCH.toISOString(), 300]);
-    expect(second.map((r) => [r.invoice_id, r.attempts])).toEqual([[inv.id, 2]]);
+    expect(second.map((r) => [r.document_id, r.attempts])).toEqual([[inv.id, 2]]);
     const call = async (text: string, params: unknown[]) =>
       Object.values((await w(text, params))[0]!)[0];
     const prep = "select gestion.ttn_prepared($1::uuid, $2::int, $3)";
@@ -578,5 +584,463 @@ describe("T23 R604: one worker owns a claim", () => {
     await set("sending");
     await set("queued");
     expect((await submission(inv.id)).status).toBe("queued");
+  });
+});
+
+// ---- the credit notes (0114): the same outbox, after their invoice -------------------------------------------------------------------
+
+const REASON = "motif interne secret";
+let staff: { sc: string; ops: string; acc: string };
+const nowIso = () => new Date().toISOString();
+const asStaff = async (user: string, role: string, text: string, values: unknown[]) =>
+  (await asApp(db, { user, role }, text, values))[0]!.id as string;
+async function approved(invoiceId: string): Promise<string> {
+  staff ??= {
+    sc: await account(db, "customer_service"),
+    ops: await account(db, "operations"),
+    acc: await account(db, "accountant"),
+  };
+  const id = await asStaff(
+    staff.sc,
+    "customer_service",
+    "select gestion.propose_credit_note($1::uuid, 1000, $2, $3::timestamptz, null, 100000, null, null) as id",
+    [invoiceId, REASON, nowIso()],
+  );
+  return asStaff(
+    staff.ops,
+    "operations",
+    "select gestion.approve_credit_note($1::uuid, $2::timestamptz) as id",
+    [id, nowIso()],
+  );
+}
+const ISSUE = "select gestion.issue_credit_note($1::uuid, $2::timestamptz) as id";
+async function creditNote(invoiceId: string): Promise<{ id: string; number: string }> {
+  const id = await approved(invoiceId);
+  await asStaff(staff.acc, "accountant", ISSUE, [id, nowIso()]);
+  const r = (await rows("select number from gestion.credit_notes where id = $1", [id]))[0]!;
+  return { id, number: r.number as string };
+}
+const noteRow = async (id: string) =>
+  (await rows("select * from gestion.ttn_submissions where credit_note_id = $1", [id]))[0];
+/** Every row left open by an earlier test is sent to a throwaway fake: the passes of one test then see only its own documents. */
+const drain = async () => {
+  while ((await run(new FakeTtn(), at(100_000_000))).claimed > 0);
+};
+/** An invoice TTN has accepted already. */
+async function acceptedInvoice(ttn: FakeTtn) {
+  const inv = await invoice();
+  await run(ttn, at());
+  expect((await submission(inv.id)).status).toBe("accepted");
+  return inv;
+}
+const alertsFor = (kind: string, entityId: string) =>
+  rows("select * from gestion.staff_alerts where kind = $1 and entity_id = $2", [kind, entityId]);
+
+const updatesOf = async (alertId: string) =>
+  (
+    await rows(
+      "select payload from core.outbox where topic = 'live' and payload ->> 'name' = 'alert.updated' and payload -> 'data' ->> 'alert_id' = $1",
+      [alertId],
+    )
+  ).map((r) => r.payload);
+
+describe("T23 FIN-04 R604: a credit note goes to TTN after its invoice", () => {
+  beforeEach(drain);
+
+  it("T23 FIN-04 R604 queued when issued (nothing before), waits while its invoice is not accepted, then sent once after it", async () => {
+    const inv = await invoice();
+    const id = await approved(inv.id);
+    expect(await noteRow(id)).toBeUndefined();
+    const reader = { accountId: staff.acc, userId: staff.acc, role: "accountant" as const };
+    const read = async () =>
+      (await new CreditNotesRepo(appDb).list(reader, { invoiceId: inv.id, limit: 5 })) as Exclude<
+        Awaited<ReturnType<CreditNotesRepo["list"]>>,
+        "badCursor"
+      >;
+    expect((await read()).items[0]!.el_fatoora).toBeNull();
+    await asStaff(staff.acc, "accountant", ISSUE, [id, nowIso()]);
+    const issued = (await rows("select * from gestion.credit_notes where id = $1", [id]))[0]!;
+    const queued = (await noteRow(id))!;
+    expect(queued).toMatchObject({ status: "queued", attempts: 0, invoice_id: null });
+    expect(queued.next_attempt_at).toEqual(issued.issued_at);
+    expect((await read()).items[0]!.el_fatoora?.status).toBe("queued");
+
+    const ttn = new FakeTtn();
+    ttn.down = true;
+    expect(await run(ttn, at())).toEqual(tally({ claimed: 1, unavailable: 1 }));
+    ttn.down = false;
+    // the invoice is due again, the credit note is not looked at
+    expect(await run(ttn, at(61_000))).toEqual(tally({ claimed: 1, accepted: 1 }));
+    expect(await noteRow(id)).toMatchObject({ status: "queued", attempts: 0 });
+    expect(await run(ttn, at(62_000))).toEqual(tally({ claimed: 1, accepted: 1 }));
+    expect(ttn.received).toEqual([inv.number, issued.number]);
+    const done = (await noteRow(id))!;
+    expect(done).toMatchObject({
+      status: "accepted",
+      ttn_reference: "TTN-FAKE-00000002",
+      qr_payload: `TTN-FAKE-00000002|${issued.number}|1.000`,
+    });
+    expect(done.teif).toContain(`<DocumentIdentifier>${issued.number}</DocumentIdentifier>`);
+    expect(done.teif).toContain('<DocumentType code="I-12"/>');
+    expect(done.teif).toContain(`<ItemIdentifier>${inv.number}</ItemIdentifier>`);
+    expect(done.teif).not.toContain(REASON);
+    expect((await read()).items[0]!.el_fatoora).toEqual({
+      status: "accepted",
+      ttn_reference: "TTN-FAKE-00000002",
+      qr_payload: `TTN-FAKE-00000002|${issued.number}|1.000`,
+      accepted_at: expect.any(String),
+    });
+    expect(await run(ttn, at(3_600_000))).toMatchObject({ claimed: 0 });
+  });
+
+  it("T23 R604 one pass claims invoices first, then credit notes", async () => {
+    const ttn = new FakeTtn();
+    const first = await acceptedInvoice(ttn);
+    const note = await creditNote(first.id);
+    const second = await invoice();
+    expect(await run(ttn, at())).toEqual(tally({ claimed: 2, accepted: 2 }));
+    expect(ttn.received).toEqual([first.number, second.number, note.number]);
+  });
+
+  it("T23 R604 TTN down for a credit note then back: one send", async () => {
+    const ttn = new FakeTtn();
+    const inv = await acceptedInvoice(ttn);
+    const note = await creditNote(inv.id);
+    ttn.down = true;
+    expect(await run(ttn, at())).toEqual(tally({ claimed: 1, unavailable: 1 }));
+    ttn.down = false;
+    expect(await run(ttn, at(61_000))).toEqual(tally({ claimed: 1, accepted: 1 }));
+    expect(once(ttn.received, note.number)).toBe(1);
+  });
+
+  it("T23 R604 a lost answer, and a worker dead after sending: find, no second send of the credit note", async () => {
+    const ttn = new FakeTtn();
+    const inv = await acceptedInvoice(ttn);
+    const lost = await creditNote(inv.id);
+    ttn.loseNextAnswer = true;
+    expect(await run(ttn, at())).toMatchObject({ claimed: 1, unavailable: 1 });
+    expect(await run(ttn, at(61_000))).toEqual(tally({ claimed: 1, accepted: 1 }));
+    expect(once(ttn.received, lost.number)).toBe(1);
+
+    const dead = await creditNote(inv.id);
+    await ttn.submit("<x/>", { number: dead.number, sellerTaxId: SELLER });
+    await w(claimSql, [at()().toISOString(), EPOCH.toISOString(), 300]);
+    expect((await noteRow(dead.id))!.status).toBe("sending");
+    expect(await run(ttn, at(301_000))).toEqual(tally({ claimed: 1, accepted: 1 }));
+    expect(once(ttn.received, dead.number)).toBe(1);
+    expect((await noteRow(dead.id))!.status).toBe("accepted");
+  });
+
+  it("T23 R604 two workers on a credit note: the late one's duplicate is dropped, one send", async () => {
+    const real = new FakeTtn();
+    const inv = await acceptedInvoice(real);
+    const note = await creditNote(inv.id);
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    let entered!: () => void;
+    const inFlight = new Promise<void>((r) => (entered = r));
+    const slow: TtnClient = {
+      find: (n) => real.find(n),
+      submit: async (xml, meta) => {
+        entered();
+        await gate;
+        return real.submit(xml, meta);
+      },
+    };
+    const a = run(slow, at());
+    await inFlight;
+    expect(await run(real, at(600_000))).toEqual(tally({ claimed: 1, accepted: 1 }));
+    release();
+    expect(await a).toEqual(tally({ claimed: 1, stale: 1 }));
+    expect(once(real.received, note.number)).toBe(1);
+    expect((await noteRow(note.id))!.status).toBe("accepted");
+  });
+
+  it("T23 R604 the credit note of a rejected invoice is notSent and never sent", async () => {
+    const inv = await invoice();
+    const ttn = new FakeTtn();
+    ttn.rejectNext("bad-schema");
+    await run(ttn, at());
+    const note = await creditNote(inv.id);
+    expect(await run(ttn, at(61_000))).toMatchObject({ claimed: 0 });
+    expect(await noteRow(note.id)).toMatchObject({ status: "notSent", attempts: 0 });
+    expect(await run(ttn, at(86_400_000))).toMatchObject({ claimed: 0 });
+    expect(ttn.received).toEqual([]);
+  });
+
+  it("T23 FIN-03 the credit note of a notSent invoice follows it; correcting TTN_SEND_FROM sends both, invoice first", async () => {
+    const inv = await invoice();
+    const note = await creditNote(inv.id);
+    const ttn = new FakeTtn();
+    const future = new Date(Date.now() + 3_600_000);
+    expect(await run(ttn, at(), { sendFrom: future })).toMatchObject({ claimed: 0 });
+    expect((await submission(inv.id)).status).toBe("notSent");
+    expect((await noteRow(note.id))!.status).toBe("notSent");
+    expect(await run(ttn, at(61_000))).toEqual(tally({ claimed: 1, accepted: 1 }));
+    expect((await noteRow(note.id))!.status).toBe("queued");
+    expect(await run(ttn, at(62_000))).toEqual(tally({ claimed: 1, accepted: 1 }));
+    expect(ttn.received).toEqual([inv.number, note.number]);
+  });
+
+  it("T23 R604 a rejected credit note: one ttnCreditNoteRejected alert, never retried, the invoice row untouched", async () => {
+    const ttn = new FakeTtn();
+    const inv = await acceptedInvoice(ttn);
+    const before = await submission(inv.id);
+    const note = await creditNote(inv.id);
+    ttn.rejectNext("bad-credit");
+    expect(await run(ttn, at())).toEqual(tally({ claimed: 1, rejected: 1 }));
+    expect(await noteRow(note.id)).toMatchObject({ status: "rejected", reject_code: "bad-credit" });
+    const alerts = await alertsFor("ttnCreditNoteRejected", inv.order);
+    expect(alerts).toHaveLength(1);
+    expect(alerts[0]).toMatchObject({
+      rule: "R604",
+      recipient_role: "accountant",
+      entity: "order",
+    });
+    expect(alerts[0]!.details).toEqual({
+      invoice_id: inv.id,
+      credit_note_id: note.id,
+      number: note.number,
+      code: "bad-credit",
+    });
+    expect(await alertsFor("ttnRejected", inv.order)).toEqual([]);
+    const live = await rows(
+      "select payload from core.outbox where topic = 'live' and payload -> 'data' ->> 'alert_id' = $1",
+      [alerts[0]!.id],
+    );
+    expect(live[0]!.payload.data.document_number).toBe(note.number);
+    expect(await run(ttn, at(7_200_000))).toMatchObject({ claimed: 0 });
+    expect(await submission(inv.id)).toEqual(before);
+  });
+
+  for (const kind of ["invoice", "creditNote"] as const) {
+    it(`T23 R604 a duplicate find cannot explain (${kind}): one ttnDuplicate alert at the second, never submitted again, accepted once find knows it`, async () => {
+      const ttn = new FakeTtn();
+      const inv = kind === "invoice" ? await invoice() : await acceptedInvoice(ttn);
+      const note = kind === "invoice" ? null : await creditNote(inv.id);
+      const number = note?.number ?? inv.number;
+      const row = async () => (note ? (await noteRow(note.id))! : await submission(inv.id));
+      // TTN has the number already, and does not give it back
+      await ttn.submit("<x/>", { number, sellerTaxId: SELLER });
+      let submits = 0;
+      let known = false;
+      const lines: string[] = [];
+      const client: TtnClient = {
+        find: async (n) => (ttn.down || known ? ttn.find(n) : null),
+        submit: (x, m) => ((submits += 1), ttn.submit(x, m)),
+      };
+      const pass = (ms: number) => run(client, at(ms), { log: (l) => lines.push(l) });
+      expect(await pass(0)).toEqual(tally({ claimed: 1, duplicate: 1 }));
+      expect(await alertsFor("ttnDuplicate", inv.order)).toEqual([]);
+      // an outage between two duplicates does not lose the count
+      await db.superClient.query("delete from gestion.staff_alerts where kind = 'ttnDown'");
+      ttn.down = true;
+      expect(await pass(4_000_000)).toEqual(tally({ claimed: 1, unavailable: 1 }));
+      expect((await row()).duplicates).toBe(1);
+      ttn.down = false;
+      await db.superClient.query("delete from gestion.staff_alerts where kind = 'ttnDown'");
+      expect(await pass(8_000_000)).toEqual(tally({ claimed: 1, duplicate: 1 }));
+      expect(await pass(12_000_000)).toEqual(tally({ claimed: 1, duplicate: 1 }));
+      expect(submits).toBe(1);
+      expect(await row()).toMatchObject({
+        status: "queued",
+        duplicates: 3,
+        last_error: "duplicate",
+      });
+      const alerts = await alertsFor("ttnDuplicate", inv.order);
+      expect(alerts).toHaveLength(1);
+      expect(alerts[0]).toMatchObject({ rule: "R604", recipient_role: "accountant" });
+      expect(alerts[0]!.details).toEqual({
+        invoice_id: inv.id,
+        number,
+        code: "duplicate",
+        ...(note ? { credit_note_id: note.id } : {}),
+      });
+      const live = await rows(
+        "select payload from core.outbox where topic = 'live' and payload -> 'data' ->> 'kind' = 'ttnDuplicate' and payload -> 'data' ->> 'order_id' = $1",
+        [inv.order],
+      );
+      expect(live).toHaveLength(1);
+      expect(live[0]!.payload.audience).toEqual({ roles: ["accountant"] });
+      expect(live[0]!.payload.data.document_number).toBe(number);
+      expect(await alertsFor("ttnRejected", inv.order)).toEqual([]);
+      expect(await alertsFor("ttnCreditNoteRejected", inv.order)).toEqual([]);
+      expect(await rows("select 1 from gestion.staff_alerts where kind = 'ttnDown'")).toEqual([]);
+      expect(lines[0]).toBe(`ttn: ${kind} ${note?.id ?? inv.id} duplicate, not found yet`);
+      expect(alerts[0]).toMatchObject({ handled_at: null, handled_by: null });
+      known = true;
+      const accepted = at(16_000_000)();
+      expect(await run(client, () => accepted, { log: (l) => lines.push(l) })).toEqual(
+        tally({ claimed: 1, accepted: 1 }),
+      );
+      expect((await row()).status).toBe("accepted");
+      expect(submits).toBe(1);
+      // the server closes the alert: nobody behind it
+      expect((await alertsFor("ttnDuplicate", inv.order))[0]).toMatchObject({
+        handled_at: accepted,
+        handled_by: null,
+      });
+      expect(await updatesOf(alerts[0]!.id)).toEqual([
+        expect.objectContaining({
+          data: { alert_id: alerts[0]!.id, state: "handled", recipient_role: "accountant" },
+        }),
+      ]);
+    });
+  }
+
+  it("T23 R604 accepted later: an alert a person already handled is not touched", async () => {
+    const inv = await invoice();
+    const ttn = new FakeTtn();
+    await ttn.submit("<x/>", { number: inv.number, sellerTaxId: SELLER });
+    let known = false;
+    const client: TtnClient = {
+      find: async (n) => (known ? ttn.find(n) : null),
+      submit: (x, m) => ttn.submit(x, m),
+    };
+    await run(client, at());
+    await run(client, at(4_000_000));
+    const who = await account(db, "accountant");
+    await db.superClient.query(
+      "update gestion.staff_alerts set handled_at = '2026-12-01T08:00:00Z', handled_by = $2 where kind = 'ttnDuplicate' and entity_id = $1",
+      [inv.order, who],
+    );
+    const before = (await alertsFor("ttnDuplicate", inv.order))[0]!;
+    known = true;
+    expect(await run(client, at(8_000_000))).toEqual(tally({ claimed: 1, accepted: 1 }));
+    expect((await alertsFor("ttnDuplicate", inv.order))[0]).toEqual(before);
+    expect(await updatesOf(before.id)).toHaveLength(1); // the person's own handling only
+  });
+
+  it("T23 R604 a refusal of the look-up after a lost answer is not a refusal of the document: retried, then found, one send", async () => {
+    const inv = await invoice();
+    const ttn = new FakeTtn();
+    ttn.loseNextAnswer = true;
+    expect(await run(ttn, at())).toEqual(tally({ claimed: 1, unavailable: 1 }));
+    const refuses: TtnClient = {
+      find: async () => {
+        throw new TtnRejectedError("unknown-number");
+      },
+      submit: (x, m) => ttn.submit(x, m),
+    };
+    expect(await run(refuses, at(4_000_000))).toEqual(tally({ claimed: 1, local: 1 }));
+    expect((await submission(inv.id)).status).toBe("queued");
+    expect(await run(ttn, at(8_000_000))).toEqual(tally({ claimed: 1, accepted: 1 }));
+    expect(once(ttn.received, inv.number)).toBe(1);
+  });
+
+  it("T23 R604 TTN goes down right after a duplicate answer: the duplicate is counted, and the document is never submitted again", async () => {
+    const inv = await invoice();
+    const ttn = new FakeTtn();
+    await ttn.submit("<x/>", { number: inv.number, sellerTaxId: SELLER });
+    let submits = 0;
+    let findDown = true;
+    const client: TtnClient = {
+      find: async () => {
+        if (findDown) throw new TtnUnavailableError();
+        return null;
+      },
+      submit: (x, m) => ((submits += 1), ttn.submit(x, m)),
+    };
+    expect(await run(client, at())).toEqual(tally({ claimed: 1, duplicate: 1 }));
+    findDown = false;
+    expect(await run(client, at(4_000_000))).toEqual(tally({ claimed: 1, duplicate: 1 }));
+    expect(submits).toBe(1);
+    expect(await alertsFor("ttnDuplicate", inv.order)).toHaveLength(1);
+  });
+
+  for (const [what, error] of [
+    ["a refusal", () => new TtnRejectedError("unknown-number")],
+    ["any other error", () => new Error("boom")],
+  ] as const) {
+    it(`T23 R604 find answers ${what} after a duplicate: an unexplained duplicate, never rejected, never submitted again`, async () => {
+      const inv = await invoice();
+      const ttn = new FakeTtn();
+      await ttn.submit("<x/>", { number: inv.number, sellerTaxId: SELLER });
+      let submits = 0;
+      const client: TtnClient = {
+        find: async () => {
+          throw error();
+        },
+        submit: (x, m) => ((submits += 1), ttn.submit(x, m)),
+      };
+      expect(await run(client, at())).toEqual(tally({ claimed: 1, duplicate: 1 }));
+      // a later pass, which only looks it up
+      expect(await run(client, at(4_000_000))).toEqual(tally({ claimed: 1, duplicate: 1 }));
+      expect(submits).toBe(1);
+      expect(await submission(inv.id)).toMatchObject({ status: "queued", duplicates: 2 });
+      expect(await alertsFor("ttnDuplicate", inv.order)).toHaveLength(1);
+      expect(await alertsFor("ttnRejected", inv.order)).toEqual([]);
+    });
+  }
+});
+
+describe("R602 R604 RV-21: the outbox row of a credit note", () => {
+  beforeEach(drain);
+
+  it("R604 a rolled back issue leaves no row", async () => {
+    const id = await approved((await invoice()).id);
+    const c = db.superClient;
+    await c.query("begin");
+    await c.query(
+      "select set_config('app.user_id', $1, true), set_config('app.role', 'accountant', true)",
+      [staff.acc],
+    );
+    await c.query(ISSUE, [id, nowIso()]);
+    expect(await noteRow(id)).toBeDefined();
+    await c.query("rollback");
+    expect(await noteRow(id)).toBeUndefined();
+  });
+
+  it("R604 the migration queues the credit notes issued before it, though the migrator reads none under forced RLS", async () => {
+    const inv = await invoice();
+    const c = db.superClient;
+    await c.query("alter table gestion.credit_notes disable trigger credit_notes_ttn_enqueue");
+    const note = await creditNote(inv.id);
+    await c.query("alter table gestion.credit_notes enable trigger credit_notes_ttn_enqueue");
+    expect(await noteRow(note.id)).toBeUndefined();
+    const sqlFile = readFileSync(
+      new URL("../../migrations/0114_ttn_credit_notes.sql", import.meta.url),
+      "utf8",
+    );
+    const block = /-- backfill:begin\n([\s\S]*?)-- backfill:end/.exec(sqlFile)![1]!;
+    // twice: running it again adds nothing and does not fail
+    for (let run_ = 0; run_ < 2; run_++) {
+      await c.query("begin");
+      await c.query("set local role fastgo_migrator");
+      await c.query(block);
+      await c.query("commit");
+    }
+    expect(await noteRow(note.id)).toMatchObject({ status: "queued", attempts: 0 });
+  });
+
+  it("R602 RV-21 the customer and the accountant read the row of an issued credit note, a stranger does not; the guard holds the new columns", async () => {
+    const inv = await invoice();
+    const note = await creditNote(inv.id);
+    const select = "select status from gestion.ttn_submissions where credit_note_id = $1";
+    const read = (user: string, role: string) => asApp(db, { user, role }, select, [note.id]);
+    expect(await read(priv.owner, "individual")).toHaveLength(1);
+    expect(await read(staff.acc, "accountant")).toHaveLength(1);
+    // a stranger with an issued credit note of their own: they read its row, not this one
+    const other = await individual(db);
+    const theirs = await creditNote((await invoice({}, other)).id);
+    expect(
+      await asApp(db, { user: other.owner, role: "individual" }, select, [theirs.id]),
+    ).toHaveLength(1);
+    expect(await read(other.owner, "individual")).toEqual([]);
+    expect(await codeOf(w(select, [note.id]))).toBe("42501");
+    const set = (text: string) =>
+      db.superClient.query(`update gestion.ttn_submissions set ${text} where credit_note_id = $1`, [
+        note.id,
+      ]);
+    expect(await codeOf(set(`credit_note_id = null, invoice_id = '${inv.id}'`))).toBe("23001");
+    expect(await codeOf(set(`invoice_id = '${inv.id}'`))).toBe("23001");
+    await set("duplicates = 2");
+    expect(await codeOf(set("duplicates = 1"))).toBe("23001");
+    const insert = (cols: string, vals: string) =>
+      db.superClient.query(
+        `insert into gestion.ttn_submissions (${cols}, next_attempt_at) values (${vals}, now())`,
+      );
+    expect(await codeOf(insert("status", "'queued'"))).toBe("23502");
+    expect(await codeOf(insert("credit_note_id", `'${note.id}'`))).toBe("23505");
   });
 });

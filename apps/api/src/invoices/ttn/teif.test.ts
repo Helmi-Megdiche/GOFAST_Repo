@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { buildTeif, dinars, escapeXml, tunisDate, type TeifInput } from "./teif.ts";
+import {
+  buildCreditNoteTeif,
+  buildTeif,
+  dinars,
+  escapeXml,
+  tunisDate,
+  type TeifInput,
+} from "./teif.ts";
 
 const base: TeifInput = {
   number: "FAC-2027-0000001",
@@ -153,5 +160,31 @@ describe("FIN-03 TEIF: amounts and dates", () => {
 
   it("escapeXml drops the characters XML cannot carry", () => {
     expect(escapeXml("a\u0000b")).toBe("ab");
+  });
+});
+
+describe("FIN-04 TEIF: the file of a credit note", () => {
+  const note = {
+    number: "AV-2027-0000001",
+    issuedAt: "2027-03-12T23:30:00.000Z",
+    totalMillimes: 4000,
+    invoiceNumber: "FAC-2027-0000001",
+    buyer: base.buyer,
+  };
+
+  it("FIN-04 has the AV number, I-12, one line naming the invoice and the total only (nothing computed)", () => {
+    const xml = buildCreditNoteTeif(note, seller);
+    expect(xml).toContain(
+      '<DocumentIdentifier>AV-2027-0000001</DocumentIdentifier><DocumentType code="I-12"/>',
+    );
+    expect(xml).toContain('functionCode="I-31">130327</DateText>');
+    expect(xml).toContain(
+      "<LinSection><Lin><LinNumber>1</LinNumber><ItemIdentifier>FAC-2027-0000001</ItemIdentifier></Lin></LinSection>",
+    );
+    expect(xml).toContain(
+      '<InvoiceMoa><Moa amountTypeCode="I-180"><Amount currencyIdentifier="TND">4.000</Amount></Moa></InvoiceMoa>',
+    );
+    for (const code of ["I-171", "I-176", "I-181", "I-182", "<LinTax>"])
+      expect(xml).not.toContain(code);
   });
 });

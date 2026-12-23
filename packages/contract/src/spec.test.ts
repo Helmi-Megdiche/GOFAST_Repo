@@ -3651,6 +3651,14 @@ describe("LIVE2: the events of the back office on /v1/live (BO-05, BO-06, R303, 
       expect(n).toMatch(/^[a-z][a-z_]*(\.[a-z][a-z_]*)+$/);
   });
 
+  it("R604 alert.created names the invoice or credit note of a TTN alert: optional, nullable, a FAC- or AV- number only", () => {
+    for (const document_number of ["FAC-2026-0000001", "AV-2026-0000001", null])
+      expect(check("LiveAlertCreated", { ...alert, document_number })).toEqual([]);
+    expect(
+      check("LiveAlertCreated", { ...alert, document_number: "FG-7K4M-2QXP" }).length,
+    ).toBeGreaterThan(0);
+  });
+
   it("T42 T45 alert.created carries the kind, the rule and links, never a name, a phone, an address or an amount (closed object)", () => {
     expect(check("LiveAlertCreated", alert)).toEqual([]);
     expect(
@@ -3691,6 +3699,8 @@ describe("LIVE2: the events of the back office on /v1/live (BO-05, BO-06, R303, 
       ["driverAlertsRepeated", "R404", "operations"],
       ["ttnDown", "R604", "accountant"],
       ["ttnRejected", "R604", "accountant"],
+      ["ttnCreditNoteRejected", "R604", "accountant"],
+      ["ttnDuplicate", "R604", "accountant"],
       ["confirmationWaiting", "R210", "agent"],
       ["attemptsExhausted", "R501", "agent"],
       ["agentValidationRequested", "R401", "agent"],
@@ -4999,7 +5009,8 @@ describe("RA7 BO-01: the alerts of staff", () => {
       expect(schemas[name]?.additionalProperties, name).toBe(false);
     expect(schemas.StaffAlertList?.required).toEqual(["items", "next_cursor", "open_count"]);
     const item = schemas.StaffAlert!;
-    expect([...(item.required as string[])].sort()).toEqual(
+    // document_number (R604) is optional only until the API sends it
+    expect([...(item.required as string[]), "document_number"].sort()).toEqual(
       Object.keys(item.properties as Json).sort(),
     );
   });

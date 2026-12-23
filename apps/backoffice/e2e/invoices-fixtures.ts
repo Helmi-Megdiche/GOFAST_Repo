@@ -117,6 +117,7 @@ export const note = (
   approved_at: null,
   issued_by: null,
   issued_at: null,
+  el_fatoora: null,
   ...over,
 });
 
@@ -150,6 +151,12 @@ export const NOTES: CreditNote[] = [
     approved_at: "2026-10-30T09:00:00Z",
     issued_by: "acc-accountant",
     issued_at: "2026-10-31T09:00:00Z",
+    el_fatoora: {
+      status: "accepted",
+      ttn_reference: "TTN-TEST-AV-0001",
+      qr_payload: "QR-FAKE",
+      accepted_at: "2026-10-31T10:00:00Z",
+    },
   }),
 ];
 
@@ -356,6 +363,12 @@ export function invoiceApi(
           number: "AV-2026-0000002",
           issued_by: state.actor,
           issued_at: "2026-12-02T09:00:00Z",
+          el_fatoora: {
+            status: "queued",
+            ttn_reference: null,
+            qr_payload: null,
+            accepted_at: null,
+          },
         });
       }
       return { status: 200, body: found };

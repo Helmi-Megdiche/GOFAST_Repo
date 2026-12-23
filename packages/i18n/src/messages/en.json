@@ -2140,7 +2140,9 @@
           "proofStateChanged": "Order <n></n>: state changed after the proof of delivery",
           "driverAlertsRepeated": "A driver keeps raising alerts",
           "ttnDown": "TTN is not answering: invoices are waiting and will be sent later",
-          "ttnRejected": "Order <n></n>: invoice refused by TTN, correct it with a credit note",
+          "ttnRejected": "Invoice <n></n> refused by TTN, correct it with a credit note",
+          "ttnCreditNoteRejected": "Credit note <n></n> refused by TTN, to be checked",
+          "ttnDuplicate": "<n></n>: TTN says it already received this document but cannot find it, check with TTN",
           "confirmationWaiting": "Order <n></n>: waiting too long for confirmation",
           "attemptsExhausted": "Order <n></n>: last delivery attempt failed, return to be decided",
           "agentValidationRequested": "Order <n></n>: the driver is waiting for your validation",
@@ -3341,6 +3343,14 @@
         "error": "Credit notes could not be loaded.",
         "empty": "No credit note on this invoice.",
         "noNumber": "No number yet",
+        "elFatoora": {
+          "status": {
+            "notSent": "Not applicable",
+            "queued": "Waiting to be sent",
+            "accepted": "Accepted",
+            "rejected": "Refused"
+          }
+        },
         "reason": "Reason: <b>{reason}</b>",
         "create": "Create a credit note",
         "approve": "Approve",
@@ -5634,6 +5644,8 @@
         "driverAlertsRepeated": "Repeated driver alerts",
         "ttnDown": "TTN unreachable",
         "ttnRejected": "Invoice refused by TTN",
+        "ttnCreditNoteRejected": "Credit note refused by TTN",
+        "ttnDuplicate": "TTN duplicate not found",
         "confirmationWaiting": "Waiting for confirmation",
         "attemptsExhausted": "Last attempt failed",
         "agentValidationRequested": "Validation requested"
@@ -6307,7 +6319,10 @@
     },
     "creditNote": {
       "invoice": "Corrected invoice",
-      "invoiceDate": "Invoice date"
+      "invoiceDate": "Invoice date",
+      "registered": "Credit note registered on El Fatoora.",
+      "queued": "Credit note waiting to be registered on El Fatoora.",
+      "rejected": "Registration of the credit note on El Fatoora was refused."
     },
     "noReference": "No reference",
     "label": {

@@ -40,6 +40,8 @@ const KINDS: Record<StaffAlertKind, true> = {
   driverAlertsRepeated: true,
   ttnDown: true,
   ttnRejected: true,
+  ttnCreditNoteRejected: true,
+  ttnDuplicate: true,
   confirmationWaiting: true,
   attemptsExhausted: true,
   agentValidationRequested: true,
@@ -63,6 +65,16 @@ const CASH_COUNT_KINDS: readonly StaffAlertKind[] = [
   "cashCollectionGap",
   "cashEscalated",
 ];
+
+/** The alerts about one invoice or credit note. */
+const DOCUMENT_KINDS: readonly StaffAlertKind[] = [
+  "ttnRejected",
+  "ttnCreditNoteRejected",
+  "ttnDuplicate",
+];
+
+/** The alerts about one document or about TTN itself (R604): without an order they lead to the invoices. */
+const TTN_KINDS: readonly StaffAlertKind[] = ["ttnDown", ...DOCUMENT_KINDS];
 
 /** The close code of an ended session: sign in again, never retry with the same session. */
 export const SESSION_ENDED = 4401;
@@ -137,9 +149,20 @@ export function parseAlert(data: Record<string, unknown>): LiveAlert | null {
   if (!isText(data.alert_id) || !ALERT_KINDS.includes(data.kind as StaffAlertKind)) return null;
   if (!idOrNull(data.order_id) || !idOrNull(data.driver_id)) return null;
   if (data.tracking_number !== null && typeof data.tracking_number !== "string") return null;
+  if (data.document_number != null && typeof data.document_number !== "string") return null;
   if (typeof data.rule !== "string" || typeof data.recipient_role !== "string") return null;
   if (!isText(data.created_at) || Number.isNaN(Date.parse(data.created_at))) return null;
   return data as unknown as LiveAlert;
+}
+
+/** What the sentence of an alert names: the document of a TTN alert (a monthly invoice has no order), else the order. */
+export function alertNumber(alert: {
+  kind: StaffAlertKind;
+  tracking_number: string | null;
+  document_number?: string | null;
+}): string {
+  const document = DOCUMENT_KINDS.includes(alert.kind) ? alert.document_number : null;
+  return document ?? alert.tracking_number ?? "–";
 }
 
 /** The `data` of `alert.updated` (RA7), or null when a field is missing or of the wrong kind. */
@@ -169,7 +192,7 @@ export function alertTarget(
     return { kind: "driver", path: `/livreurs/${alert.driver_id}` };
   if (CASH_ALERT_KINDS.includes(alert.kind) && canOpen(role, "caisses"))
     return { kind: "cash", path: "/caisses" };
-  if ((alert.kind === "ttnDown" || alert.kind === "ttnRejected") && canOpen(role, "factures"))
+  if (TTN_KINDS.includes(alert.kind) && canOpen(role, "factures"))
     return { kind: "invoices", path: "/factures" };
   return null;
 }
