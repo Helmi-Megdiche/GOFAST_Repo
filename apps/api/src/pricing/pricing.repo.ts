@@ -1,4 +1,4 @@
-import type { SurchargeCode, SurchargeTable } from "@fastgo/domain";
+import type { PromoTerms, SurchargeCode, SurchargeTable } from "@fastgo/domain";
 import { sql } from "drizzle-orm";
 import type { Db, Tx } from "../db/index.ts";
 import { pgCode } from "../db/retry.ts";
@@ -9,6 +9,8 @@ import type {
   PriceList,
   PriceRow,
   PricingStore,
+  Promo,
+  PromoCustomer,
   ReadQuote,
   Settings,
   StoredQuote,
@@ -137,20 +139,38 @@ export class PricingRepo implements PricingStore<Tx> {
     }
   }
 
+  /** CMD-10: `core.promo_code_for` holds every rule of "may this customer use this code now". */
+  async promoFor(tx: Tx, code: string, customer: PromoCustomer, at: Date): Promise<Promo | null> {
+    const r = await tx.execute(
+      sql`select * from core.promo_code_for(${code}, ${customer.account}::uuid, ${customer.company}::uuid, ${at.toISOString()}::timestamptz)`,
+    );
+    const p = (r.rows as Raw[])[0];
+    return p ? { id: p.id as string, code: p.code as string, terms: termsOf(p) } : null;
+  }
+
+  async promoOfOrder(tx: Tx, orderId: string): Promise<PromoTerms | null> {
+    const r = await tx.execute(
+      sql`select t.* from core.orders o cross join lateral core.promo_terms(o.promo_code_id) t where o.id = ${orderId}::uuid`,
+    );
+    const p = (r.rows as Raw[])[0];
+    return p ? termsOf(p) : null;
+  }
+
   async saveQuote(tx: Tx, q: StoredQuote): Promise<AnnouncedFees> {
     const saved = await tx.execute(
       sql`insert into core.quotes
             (id, departure_key_hash, arrival_key_hash, service_code, parcel_type, parcels, packaging, fragile,
              declared_value_millimes, departure_zone_id, arrival_zone_id, departure_pinned, arrival_pinned,
              lines, total_millimes, tax_basis, amount_ht_millimes, amount_ttc_millimes, surcharges,
-             price_list_valid_from, quoted_at, expires_at, pickup_start_at)
+             price_list_valid_from, quoted_at, expires_at, pickup_start_at, promo_code_id)
           values (${q.id}, ${q.departureKeyHash}, ${q.arrivalKeyHash}, ${q.service}, ${q.parcelType},
                   ${JSON.stringify(q.parcels)}::jsonb, ${q.packaging}, ${q.fragile}, ${q.declaredValueMillimes},
                   ${q.departureZoneId}, ${q.arrivalZoneId}, ${q.departurePinned}, ${q.arrivalPinned},
                   ${JSON.stringify(q.lines)}::jsonb, ${q.totalMillimes}, ${q.taxBasis}, ${q.amountHtMillimes},
                   ${q.amountTtcMillimes}, ${JSON.stringify(q.surcharges)}::jsonb,
                   ${q.priceListValidFrom.toISOString()}::timestamptz, ${q.quotedAt.toISOString()}::timestamptz,
-                  ${q.expiresAt.toISOString()}::timestamptz, ${q.pickupStartAt?.toISOString() ?? null}::timestamptz)
+                  ${q.expiresAt.toISOString()}::timestamptz, ${q.pickupStartAt?.toISOString() ?? null}::timestamptz,
+                  ${q.promo?.id ?? null}::uuid)
           returning retry_fee_millimes, return_fee_millimes, travel_fee_millimes`,
     );
     return announcedFeesOf((saved.rows as Raw[])[0]!);
@@ -158,7 +178,10 @@ export class PricingRepo implements PricingStore<Tx> {
 
   async readQuote(tx: Tx, id: string): Promise<ReadQuote | null> {
     const r = await tx.execute(
-      sql`select q.*, dz.name as departure_zone_name, az.name as arrival_zone_name from core.quotes q
+      sql`select q.*, dz.name as departure_zone_name, az.name as arrival_zone_name, t.code, t.kind, t.percent, t.amount_millimes,
+                 t.max_discount_millimes
+            from core.quotes q
+            left join lateral core.promo_terms(q.promo_code_id) t on true
             join core.zones dz on dz.id = q.departure_zone_id
             join core.zones az on az.id = q.arrival_zone_id where q.id = ${id}`,
     );
@@ -188,6 +211,9 @@ export class PricingRepo implements PricingStore<Tx> {
       surcharges: q.surcharges as ReadQuote["surcharges"],
       pickupStartAt:
         q.pickup_start_at == null ? null : new Date(q.pickup_start_at as string | Date),
+      promo: q.promo_code_id
+        ? { id: q.promo_code_id as string, code: q.code as string, terms: termsOf(q) }
+        : null,
       priceListValidFrom: new Date(q.price_list_valid_from as string | Date),
       announcedFees: announcedFeesOf(q),
       quotedAt: new Date(q.quoted_at as string | Date),
@@ -195,6 +221,15 @@ export class PricingRepo implements PricingStore<Tx> {
     };
   }
 }
+
+const termsOf = (p: Raw): PromoTerms =>
+  p.kind === "percent"
+    ? {
+        kind: "percent",
+        percent: int(p.percent),
+        maxDiscountMillimes: int(p.max_discount_millimes),
+      }
+    : { kind: "amount", amountMillimes: int(p.amount_millimes) };
 
 export const announcedFeesOf = (q: Raw): AnnouncedFees => ({
   retry_fee_millimes: int(q.retry_fee_millimes),

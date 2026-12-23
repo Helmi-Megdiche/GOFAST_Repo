@@ -363,6 +363,16 @@ export interface OrdersPort {
     amountMillimes: number,
     at: Date,
   ): Promise<CreditRefusal | null>;
+  /**
+   * CMD-10 (`core.promo_code_still_open`): is the code of a quote still open for this customer? Not stopped, no contract, the limits; the
+   * dates are the quote's (R205). A guest is named by the phone.
+   */
+  promoStillOpen(
+    actor: Actor | null,
+    promoCodeId: string,
+    owner: CustomerOwner,
+    phone?: string,
+  ): Promise<boolean>;
   /** BOR8: whether staff suspended this customer: the company of a merchant's order, else the account of a private customer. */
   suspended(actor: Actor, owner: CustomerOwner): Promise<boolean>;
   /** R605 (GH-182): the actor's unpaid return fees (core.return_balance, its own rows only). */
@@ -607,6 +617,9 @@ export class OrdersService {
     if (await port.suspended(actor, owner))
       throw refuse(customer ? "customer_id" : "account", "accountSuspended");
     if (customer && !customer.phoneVerified) throw refuse("customer_id", "phoneNotVerified");
+    // CMD-10 (RV-22): the code of the quote, stopped or used up since, refused before the proof is spent; the insert asks again.
+    if (quote.promo && !(await port.promoStillOpen(actor, quote.promo.id, owner)))
+      throw refuse("promo_code", "promoInvalid");
     // 5b. R605 (GH-182, B1 and S1 of the supervisor): a private customer who owes a return fee cannot order in cash. Read before the
     // phone proof is asked for or spent, so the refusal costs nothing (no SMS for nothing); the insert reads it again under the account lock (the last line).
     const returnFeeApplies = customer
@@ -859,6 +872,8 @@ export class OrdersService {
         arrivalZoneId: quote.arrivalZoneId,
         // R205: the surcharges of the quote are held, whatever is in force now.
         heldSurchargeMillimes: quote.surcharges.reduce((sum, s) => sum + s.millimes, 0),
+        // CMD-10: the terms of the quote's promo code are held too.
+        promo: quote.promo?.terms ?? null,
       },
       at,
       actor && company ? { actor, company } : null,
@@ -934,6 +949,17 @@ export class OrdersService {
     // again under the account lock as the last line.
     if (phone.kind === "light" && cashOrderBlocked(body.payment_mode, phone.returnBalanceMillimes))
       throw refuse("payment_mode", "returnFeeDue");
+    // CMD-10: after the right code (R101: the limit of a phone is never told before it), the proof kept.
+    if (
+      quote.promo &&
+      !(await port.promoStillOpen(
+        null,
+        quote.promo.id,
+        { account: null, company: null },
+        body.sender.phone,
+      ))
+    )
+      throw refuse("promo_code", "promoInvalid");
     // RV-22: spent before the first write; a failure after this costs one more SMS, never a second use of the proof.
     if (!(await this.d.checks.consume(proofId, body.sender.phone, "order")))
       throw refuse("phone_check_id", "invalid");

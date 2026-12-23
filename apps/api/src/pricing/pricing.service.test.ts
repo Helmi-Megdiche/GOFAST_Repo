@@ -146,6 +146,12 @@ class FakeStore implements PricingStore {
   }
   /** What the database writes on a quote (0107): distinct from the settings, so a price built from them is caught. */
   announced = { retry_fee_millimes: 1, return_fee_millimes: 2, travel_fee_millimes: 3 };
+  async promoFor() {
+    return null;
+  }
+  async promoOfOrder() {
+    return null;
+  }
   async saveQuote(_tx: never, q: Record<string, unknown>) {
     this.saved.push({ ...q, announcedFees: this.announced });
     return this.announced;

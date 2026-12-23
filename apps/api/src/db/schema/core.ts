@@ -65,6 +65,27 @@ export const priceLists = core.table("price_lists", {
   approvedAt: timestamp("approved_at", { withTimezone: true }),
 });
 
+/** CMD-10, R204 (0131): the promo codes. Content never changes; `status` is draft, approved or stopped. */
+export const promoCodes = core.table("promo_codes", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  code: text("code").notNull(),
+  kind: text("kind").notNull(),
+  percent: integer("percent"),
+  amountMillimes: millimes("amount_millimes"),
+  maxDiscountMillimes: millimes("max_discount_millimes"),
+  startsOn: date("starts_on").notNull(),
+  endsOn: date("ends_on").notNull(),
+  maxUses: integer("max_uses").notNull(),
+  maxUsesPerCustomer: integer("max_uses_per_customer").notNull(),
+  status: text("status").notNull().default("draft"),
+  createdBy: uuid("created_by").notNull(),
+  createdAt: createdAt(),
+  approvedBy: uuid("approved_by"),
+  approvedAt: timestamp("approved_at", { withTimezone: true }),
+  stoppedBy: uuid("stopped_by"),
+  stoppedAt: timestamp("stopped_at", { withTimezone: true }),
+});
+
 /**
  * The rows of a grid, per zone (R204, R206). `zoneId` null = every zone. `withPackaging = false` is the base
  * price; `true` is the packaging supplement per parcel. One row per grid, service, packaging and zone.
@@ -184,6 +205,8 @@ export const quotes = core.table("quotes", {
   retryFeeMillimes: millimes("retry_fee_millimes").notNull().default(0),
   returnFeeMillimes: millimes("return_fee_millimes").notNull().default(5000),
   travelFeeMillimes: millimes("travel_fee_millimes").notNull().default(5000),
+  /** CMD-10 (0131): the promo code priced in the discount line. */
+  promoCodeId: uuid("promo_code_id").references(() => promoCodes.id),
   quotedAt: timestamp("quoted_at", { withTimezone: true }).notNull(),
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
 });
@@ -318,6 +341,8 @@ export const orders = core.table("orders", {
   priceListValidFrom: tstz("price_list_valid_from"),
   /** ADM2 (0083, R206): the grid the order was priced on; set at its creation, never changed. -> price_lists. */
   priceListId: uuid("price_list_id"),
+  /** CMD-10 (0131): the promo code of the order; set at its creation, never changed. -> promo_codes. */
+  promoCodeId: uuid("promo_code_id"),
   /** ADM4 (0092, R207): the surcharges of the order by name, written at creation and by core.edit_order. */
   surcharges: jsonb("surcharges").notNull().default([]),
   departureZoneId: uuid("departure_zone_id").references(() => zones.id),

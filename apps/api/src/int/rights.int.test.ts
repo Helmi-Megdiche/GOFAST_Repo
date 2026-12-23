@@ -42,6 +42,8 @@ const EXPECTED: Record<string, Expect> = {
   // the definers of fastgo_invoice_writer; pricing reads them through core.price_grid_at only.
   "core.prices": { app: ["SELECT"], ro: "none", rls: true },
   "core.price_lists": { app: ["SELECT"], ro: "none", rls: true },
+  // CMD-10 (0131): the promo codes, read under RLS (management, operations, accountant, admin), written by the definers of fastgo_invoice_writer.
+  "core.promo_codes": { app: ["SELECT"], ro: "none", rls: true },
   "core.pricing_settings": REFERENCE,
   // GH-10: a public quote has no owner; the app inserts and reads it, never updates or deletes (no hash column).
   "core.quotes": { app: ["INSERT", "SELECT"], ro: "no-hash", rls: true },
@@ -154,6 +156,7 @@ const EXPECTED: Record<string, Expect> = {
         "pickup_slot_start",
         "price_list_id", // ADM2 (0083): the grid of the order, set once
         "price_list_valid_from",
+        "promo_code_id", // CMD-10 (0131): the code of the order, set once
         "quote_id",
         "recipient_id",
         "recipient_locale",
@@ -1667,6 +1670,12 @@ const INVOICE_WRITER: Record<string, Rights> = {
   },
   "core.prices": { t: ["INSERT", "SELECT"] },
   "core.services": { c: { SELECT: ["active", "code"] } },
+  // CMD-10 (0131): the promo code definers insert, move a code along by column, and the order trigger reads the code of the quote.
+  "core.promo_codes": {
+    t: ["INSERT", "SELECT"],
+    c: { UPDATE: ["approved_at", "approved_by", "status", "stopped_at", "stopped_by"] },
+  },
+  "core.quotes": { c: { SELECT: ["id", "promo_code_id"] } },
   "core.zones": { c: { SELECT: ["id"] } },
   // MER1 (0068): the contract definers insert, and move a contract along by column (the guard trigger allows only the two steps).
   "core.contracts": {
@@ -1696,6 +1705,7 @@ const INVOICE_WRITER: Record<string, Rights> = {
         // MER7 (0079): the parcels to collect today, on the merchant home.
         "pickup_slot_start",
         "price_list_id",
+        "promo_code_id", // CMD-10 (0131): the uses of a code
         "retry_fee_millimes", // RA3 (0107): the fee of a new delivery attempt, billed (R504)
         "service",
         "status",

@@ -1884,6 +1884,58 @@ const DEFS: Record<string, Def> = {
       };
     },
   },
+  listPromoCodes: {
+    success: 200,
+    prepare: async () => ({ method: "GET", url: "/v1/promo-codes" }),
+  },
+  createPromoCode: {
+    success: 201,
+    prepare: async () => {
+      const count = async () =>
+        String((await q("select count(*) as n from core.promo_codes")).rows[0].n);
+      return {
+        method: "POST",
+        url: "/v1/promo-codes",
+        key: randomUUID(),
+        body: {
+          code: `MATRICE-${randomUUID().slice(0, 8)}`,
+          kind: "amount",
+          amount_millimes: 1,
+          starts_on: "2099-01-01",
+          ends_on: "2099-01-31",
+          max_uses: 1,
+          max_uses_per_customer: 1,
+        },
+        snapshot: count,
+      };
+    },
+  },
+  approvePromoCode: {
+    success: 200,
+    prepare: async (actor) => {
+      // Never the author (CC4): the draft is someone else's.
+      const author = (
+        await q(
+          "insert into core.accounts (kind, role, full_name) values ('staff', 'operations', 'Code Matrice') returning id",
+        )
+      ).rows[0].id as string;
+      expect(author).not.toBe(actor.id);
+      const id = (
+        await q(
+          `insert into core.promo_codes (code, kind, amount_millimes, starts_on, ends_on, max_uses, max_uses_per_customer, created_by)
+             values ($2, 'amount', 1, '2099-01-01', '2099-01-31', 1, 1, $1) returning id`,
+          [author, `MATRICE-${randomUUID().slice(0, 8).toUpperCase()}`],
+        )
+      ).rows[0].id as string;
+      return {
+        method: "POST",
+        url: `/v1/promo-codes/${id}/approve`,
+        key: randomUUID(),
+        snapshot: async () =>
+          (await q("select status from core.promo_codes where id = $1", [id])).rows[0].status,
+      };
+    },
+  },
   listSurcharges: {
     success: 200,
     prepare: async () => ({ method: "GET", url: "/v1/surcharges" }),

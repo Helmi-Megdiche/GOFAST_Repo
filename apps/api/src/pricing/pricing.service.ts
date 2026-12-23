@@ -8,6 +8,7 @@ import {
   isQuoteValid,
   MAX_PARCEL_WEIGHT_G,
   MAX_PARCELS,
+  normalizePromoCode,
   PRICE_LINES,
   priceLines,
   sumLines,
@@ -16,6 +17,7 @@ import {
   type ParcelTypeCode,
   type PriceLines,
   type PriceTable,
+  type PromoTerms,
   type ServiceCode,
   type SurchargeTable,
 } from "@fastgo/domain";
@@ -26,6 +28,7 @@ import { ipKey } from "../auth/ip.ts";
 import type { RateLimiter } from "../auth/rate-limit.ts";
 import { ApiError, type FieldError } from "../http/errors.ts";
 import type { Actor } from "../http/session.ts";
+import { PROVISIONAL } from "../provisional.ts";
 
 type Schemas = components["schemas"];
 /**
@@ -86,6 +89,12 @@ export type Buyer = { actor: Actor; company: string } | null;
 /** A signed-in merchant buys for their company (`accountId`); everyone else for nobody. */
 export const buyerOf = (actor: Actor | undefined): Buyer =>
   actor?.role === "merchant" ? { actor, company: actor.accountId } : null;
+/** CMD-10: whose limits a promo code is checked against: the company of the order, else the account. Both null: a guest. */
+export type PromoCustomer = { account: string | null; company: string | null };
+const NOBODY: PromoCustomer = { account: null, company: null };
+/** A code a quote may price with (`core.promo_code_for`). */
+export type Promo = { id: string; code: string; terms: PromoTerms };
+const PROMO_REFUSAL: FieldError = { name: "promo_code", reason: "promoInvalid" };
 /** The staff who price a phone order for a customer (BO-04). */
 const PRICES_FOR_CUSTOMER: readonly string[] = ["agent", "operations", "admin"];
 /** The fees of the grid in force (R204). A null keeps the setting. */
@@ -158,6 +167,8 @@ export type StoredQuote = {
   surcharges: AppliedSurchargeOut[];
   /** R207: the pickup slot start the night surcharge was decided for; null: the quote was made without one. */
   pickupStartAt: Date | null;
+  /** CMD-10: the code priced in the discount line, with its terms (held with the price, R205); null: none. */
+  promo: Promo | null;
   priceListValidFrom: Date;
   quotedAt: Date;
   expiresAt: Date;
@@ -188,6 +199,10 @@ export interface PricingStore<Tx = never> {
   /** The company of a customer a staff member prices for (BO-04); null when it has none, undefined when there is no such customer. */
   customerCompany(actor: Actor, customerId: string): Promise<string | null | undefined>;
   /** Returns the fees the database wrote on the quote. */
+  /** CMD-10: the code this customer may price with at `at`, or null, whatever the cause. */
+  promoFor(tx: Tx, code: string, customer: PromoCustomer, at: Date): Promise<Promo | null>;
+  /** CMD-10: the terms of the code an order was made with, whatever its state since; null: no code. */
+  promoOfOrder(tx: Tx, orderId: string): Promise<PromoTerms | null>;
   saveQuote(tx: Tx, quote: StoredQuote): Promise<AnnouncedFees>;
   readQuote(tx: Tx, id: string): Promise<ReadQuote | null>;
 }
@@ -221,6 +236,8 @@ export type PriceSpec = {
   arrivalZoneId: string;
   /** R205: what the customer was quoted or charged for surcharges. Set, it is used instead of the surcharges in force. */
   heldSurchargeMillimes?: number;
+  /** CMD-10: the terms of the promo code of the quote or the order. */
+  promo?: PromoTerms | null;
 };
 export type Priced = {
   lines: LineOut[];
@@ -407,7 +424,9 @@ export class PricingService {
       priceAt: async (spec) => {
         const settings = await this.d.store.settingsRow(tx);
         const list = await this.d.store.priceListOfOrder(tx, orderId, spec.arrivalZoneId);
-        return this.compute(settings, spec, keyed(list));
+        // CMD-10: an edit keeps the code of the order, with its terms, stopped or ended since or not.
+        const promo = await this.d.store.promoOfOrder(tx, orderId);
+        return this.compute(settings, { ...spec, promo }, keyed(list));
       },
       resolveAddress: async (a) => {
         const r = await this.resolve(tx, a);
@@ -418,7 +437,21 @@ export class PricingService {
 
   async createQuote(body: QuoteRequest, ctx: Ctx): Promise<QuoteOut> {
     await this.limit("quote-ip", ctx);
-    return this.quote(body, await this.quoteBuyer(body.customer_id, ctx.actor));
+    const buyer = await this.quoteBuyer(body.customer_id, ctx.actor);
+    if (body.promo_code === undefined) return this.quote(body, buyer);
+    // CMD-10: the wrong codes of a caller are counted (and only they are), so codes cannot be guessed.
+    const subject = ctx.accountId ? `account:${ctx.accountId}` : ipKey(ctx.ip);
+    const missKey = `rl:promo-miss:${this.d.keys.mac("promo-miss", subject)}`;
+    const { limit, windowMs } = PROVISIONAL.promoMissesPerCaller;
+    const seen = await this.d.limiter.peek(missKey);
+    if (seen.count >= limit) throw new ApiError("TOO_MANY_ATTEMPTS", [], secs(seen.retryAfterMs));
+    try {
+      return await this.quote(body, buyer, undefined, promoCustomer(body, buyer, ctx.actor));
+    } catch (error) {
+      if (error instanceof ApiError && error.fields.includes(PROMO_REFUSAL))
+        await this.d.limiter.hit(missKey, limit, windowMs);
+      throw error;
+    }
   }
 
   /**
@@ -442,6 +475,7 @@ export class PricingService {
     body: QuoteRequest,
     buyer: Buyer = null,
     held?: AppliedSurchargeOut[],
+    customer: PromoCustomer = NOBODY,
   ): Promise<QuoteOut> {
     // RV-22: the date-time of the contract also lets through instants that the database cannot store.
     if (body.pickup_start_at != null && !isStorableTimestamp(body.pickup_start_at))
@@ -473,6 +507,14 @@ export class PricingService {
       });
       if (heavy.length > 0) throw new ApiError("RULE_REFUSED", heavy);
 
+      // CMD-10: one refusal for every cause (unknown, not usable now, used up, this customer's limit, a contract).
+      let promo: Promo | null = null;
+      if (body.promo_code !== undefined) {
+        const code = normalizePromoCode(body.promo_code);
+        promo = code ? await this.d.store.promoFor(tx, code, customer, quotedAt) : null;
+        if (!promo) throw new ApiError("RULE_REFUSED", [PROMO_REFUSAL]);
+      }
+
       // 3. and 4. The price on the grid in force at `quotedAt` (R206), with the surcharges in force by name: the night by the pickup slot (R207).
       const surcharges = held ?? appliedOut(settings.surcharges, body.pickup_start_at ?? null);
       const priced = this.compute(
@@ -486,6 +528,7 @@ export class PricingService {
           departureZoneId: departure.zone.id,
           arrivalZoneId: arrival.zone.id,
           heldSurchargeMillimes: totalOf(surcharges),
+          promo: promo?.terms ?? null,
         },
         await this.grid(tx, quotedAt, arrival.zone.id, buyer?.company ?? null),
       );
@@ -521,6 +564,7 @@ export class PricingService {
         amountTtcMillimes: null,
         surcharges,
         pickupStartAt: body.pickup_start_at ? new Date(body.pickup_start_at) : null,
+        promo,
         priceListValidFrom: priced.priceListValidFrom,
         quotedAt,
         expiresAt,
@@ -571,7 +615,7 @@ export class PricingService {
       optionsFragile: settings.fragileFeeMillimes ?? 0,
       // A spec carries no pickup slot: with nothing held, no night.
       surcharge: spec.heldSurchargeMillimes ?? totalOf(appliedOut(settings.surcharges, null)),
-      discount: 0,
+      promo: spec.promo ?? null,
       stamp: settings.stampMillimes ?? 0,
     };
     const lines = priceLines(
@@ -642,6 +686,14 @@ export class PricingService {
     return toQuote(stored, stored.departureZoneName, stored.arrivalZoneName, stored.announcedFees);
   }
 }
+
+/** A staff member prices for their customer (BO-04); a signed-in customer or merchant for itself; anyone else for nobody. */
+const promoCustomer = (body: QuoteRequest, buyer: Buyer, actor?: Actor): PromoCustomer => {
+  const company = buyer?.company ?? null;
+  if (company) return { account: null, company };
+  if (body.customer_id !== undefined) return { account: body.customer_id, company: null };
+  return { account: actor?.role === "individual" ? actor.userId : null, company: null };
+};
 
 const contractShape = (list: AppliedSurcharge[]): AppliedSurchargeOut[] =>
   list.map((s) => ({
@@ -718,6 +770,7 @@ function toQuote(
     tax_basis: s.taxBasis,
     amount_ht_millimes: s.amountHtMillimes,
     amount_ttc_millimes: s.amountTtcMillimes,
+    promo_code: s.promo?.code ?? null,
     departure_pinned: s.departurePinned,
     arrival_pinned: s.arrivalPinned,
     surcharges: s.surcharges,

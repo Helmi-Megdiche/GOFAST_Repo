@@ -5,16 +5,22 @@ import { normalizePromoCode, promoDiscount } from "./promo";
 describe("CMD-10 promoDiscount", () => {
   it("percent: rounded down to the millime", () => {
     // 10 % of 7 999 = 799,9 -> 799
-    expect(promoDiscount({ kind: "percent", percent: 10, maxDiscountMillimes: 5000 }, 7999)).toBe(799);
+    expect(promoDiscount({ kind: "percent", percent: 10, maxDiscountMillimes: 5000 }, 7999)).toBe(
+      799,
+    );
   });
 
   it("percent: never above the ceiling", () => {
     // 50 % of 20 000 = 10 000, ceiling 3 000
-    expect(promoDiscount({ kind: "percent", percent: 50, maxDiscountMillimes: 3000 }, 20000)).toBe(3000);
+    expect(promoDiscount({ kind: "percent", percent: 50, maxDiscountMillimes: 3000 }, 20000)).toBe(
+      3000,
+    );
   });
 
   it("percent: 100 % is the whole basis", () => {
-    expect(promoDiscount({ kind: "percent", percent: 100, maxDiscountMillimes: 99000 }, 8000)).toBe(8000);
+    expect(promoDiscount({ kind: "percent", percent: 100, maxDiscountMillimes: 99000 }, 8000)).toBe(
+      8000,
+    );
   });
 
   it("amount: never above the basis", () => {

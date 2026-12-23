@@ -2063,7 +2063,10 @@
     "termsRequired": "Acceptez les conditions générales pour créer votre compte.",
     "otherGoogleAccount": "Ce compte GOFAST est déjà lié à un autre compte Google.",
     "linkCodeRequired": "Un code vient d'être envoyé par SMS au téléphone de ce compte. Saisissez-le pour lier votre compte Google.",
-    "surchargeIncomplete": "Cette majoration ne peut pas être activée : il manque un montant, un plafond ou une heure."
+    "surchargeIncomplete": "Cette majoration ne peut pas être activée : il manque un montant, un plafond ou une heure.",
+    "promoInvalid": "Ce code promo n'est pas valable pour cette commande.",
+    "codeTaken": "Ce code est déjà utilisé par un autre code promo.",
+    "alreadyStopped": "Ce code promo est déjà arrêté."
   },
   "apiSms": {
     "code": "GOFAST : votre code est {code}. Il est valable {minutes} minutes. Ne le communiquez à personne.",
@@ -6731,7 +6734,8 @@
       "returnFee": "Frais de retour, colis {index}",
       "cancelFee": "Frais d'annulation",
       "travelFee": "Frais de déplacement",
-      "retryFee": "Nouvelle tentative de livraison"
+      "retryFee": "Nouvelle tentative de livraison",
+      "discount": "Remise (code promo)"
     },
     "service": {
       "standard": "Standard",

@@ -114,7 +114,9 @@ native-speaker review before release (CLAUDE.md).
 | `apiErrors.activeOrder` | لا تزال هناك طلبية قيد التنفيذ. يمكنك إغلاق حسابك بعد انتهائها. | Une commande est encore en cours. Vous pourrez fermer votre compte quand elle sera terminée. | [ ] |
 | `apiErrors.addressMismatch` | العنوانان ليسا عنواني السعر المحسوب: احسب السعر من جديد. | Les adresses ne sont pas celles du prix calculé : calculez le prix à nouveau. | [ ] |
 | `apiErrors.addressUnconfirmed` | تعذّر تحديد هذا العنوان على الخريطة: اختر المعتمدية من القائمة. | Cette adresse n'a pas pu être placée sur la carte : choisissez la délégation dans la liste. | [ ] |
+| `apiErrors.alreadyStopped` | تم إيقاف هذا الرمز الترويجي من قبل. | Ce code promo est déjà arrêté. | [ ] |
 | `apiErrors.claimOnly` | تم استلام الطرد بالفعل: قدّم شكوى. | Le colis est déjà pris en charge : faites une réclamation. | [ ] |
+| `apiErrors.codeTaken` | هذا الرمز مستعمل في رمز ترويجي آخر. | Ce code est déjà utilisé par un autre code promo. | [ ] |
 | `apiErrors.contractRequired` | الدفع على الحساب يتطلب عقدًا مصادقًا عليه. | Le paiement sur compte demande un contrat validé. | [ ] |
 | `apiErrors.feeRequired` | تغيّرت رسوم الإلغاء: راجعها قبل التأكيد. | Les frais d'annulation ont changé : vérifiez-les avant de confirmer. | [ ] |
 | `apiErrors.freightPayerRequired` | اقبل شروط دفع الشحن عند الاستلام لتتمكن من الدفع عند التسليم. | Acceptez les conditions du port dû pour payer à la livraison. | [ ] |
@@ -125,6 +127,7 @@ native-speaker review before release (CLAUDE.md).
 | `apiErrors.outOfZone` | هذا العنوان غير مشمول بالخدمة بعد. | Cette adresse n'est pas encore desservie. | [ ] |
 | `apiErrors.phoneRequired` | تحقّق من رقم هاتفك عبر رسالة نصية لإتمام الطلب. | Vérifiez votre numéro de téléphone par SMS pour passer commande. | [ ] |
 | `apiErrors.priceUnavailable` | سعر هذا الخيار غير متوفر بعد. | Le prix de cette option n'est pas encore disponible. | [ ] |
+| `apiErrors.promoInvalid` | هذا الرمز الترويجي غير صالح لهذا الطلب. | Ce code promo n'est pas valable pour cette commande. | [ ] |
 | `apiErrors.quoteChanged` | تغيّر السعر: راجع المجموع الجديد قبل التأكيد. | Le prix a changé : vérifiez le nouveau total avant de valider. | [ ] |
 | `apiErrors.slotInvalid` | الفترة الزمنية المختارة غير صالحة: تحقق من الأوقات أو اختر فترة لم تنقضِ بعد. | Le créneau choisi n'est pas valable : vérifiez les heures, ou choisissez un créneau à venir. | [ ] |
 | `apiErrors.surchargeIncomplete` | لا يمكن تفعيل هذه الرسوم الإضافية: ينقصها مبلغ أو حد أقصى أو ساعة. | Cette majoration ne peut pas être activée : il manque un montant, un plafond ou une heure. | [ ] |
@@ -169,6 +172,7 @@ native-speaker review before release (CLAUDE.md).
 | `apiPdf.label.recipient` | المستلم | Destinataire | [ ] |
 | `apiPdf.label.title` | الملصقات | Étiquettes | [ ] |
 | `apiPdf.lines.cancelFee` | رسوم الإلغاء | Frais d'annulation | [ ] |
+| `apiPdf.lines.discount` | تخفيض (رمز ترويجي) | Remise (code promo) | [ ] |
 | `apiPdf.lines.freight` | توصيل {service} | Livraison {service} | [ ] |
 | `apiPdf.lines.retryFee` | محاولة توصيل جديدة | Nouvelle tentative de livraison | [ ] |
 | `apiPdf.lines.returnFee` | رسوم الإرجاع، الطرد {index} | Frais de retour, colis {index} | [ ] |

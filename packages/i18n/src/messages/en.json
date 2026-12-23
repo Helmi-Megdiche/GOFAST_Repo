@@ -2063,7 +2063,10 @@
     "termsRequired": "Accept the terms and conditions to create your account.",
     "otherGoogleAccount": "This GOFAST account is already linked to another Google account.",
     "linkCodeRequired": "A code was sent by SMS to the phone on this account. Enter it to link your Google account.",
-    "surchargeIncomplete": "This surcharge cannot be switched on: an amount, a ceiling or an hour is missing."
+    "surchargeIncomplete": "This surcharge cannot be switched on: an amount, a ceiling or an hour is missing.",
+    "promoInvalid": "This promo code is not valid for this order.",
+    "codeTaken": "Another promo code already uses this code.",
+    "alreadyStopped": "This promo code is already stopped."
   },
   "apiSms": {
     "code": "GOFAST: your code is {code}. It is valid for {minutes} minutes. Do not share it with anyone.",
@@ -6731,7 +6734,8 @@
       "returnFee": "Return fee, parcel {index}",
       "cancelFee": "Cancellation fee",
       "travelFee": "Travel fee",
-      "retryFee": "New delivery attempt"
+      "retryFee": "New delivery attempt",
+      "discount": "Discount (promo code)"
     },
     "service": {
       "standard": "Standard",

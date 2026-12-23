@@ -117,6 +117,7 @@ function build(
     readQuote: vi.fn(async () => (opts.q === undefined ? quote() : opts.q)),
     returnBalance: vi.fn(async () => opts.returnBalance ?? 0),
     suspended: vi.fn(async () => opts.suspended ?? false),
+    promoStillOpen: vi.fn(async () => true),
     accountCreditRefusal: vi.fn(async () => (opts.contract ? null : ("contractRequired" as const))),
     readAccount: vi.fn(async () =>
       opts.account === undefined
