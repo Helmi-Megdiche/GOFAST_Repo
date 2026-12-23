@@ -450,6 +450,25 @@ describe("GH-49 driver routes", () => {
   const ROUTES = [
     ["getDriverDevice", "GET", "/v1/driver/devices/{device_id}", ["public"], "none", "addition"],
     ["createDriverSession", "POST", "/v1/driver/sessions", ["public"], "none", "addition"],
+    // BO-11, LIV-01 (#189): a new driver, the registration of their phone and the first launch of the app.
+    ["createDriver", "POST", "/v1/drivers", ["logistics", "admin"], "none", "addition"],
+    [
+      "openDriverPhoneRegistration",
+      "POST",
+      "/v1/drivers/{id}/phone-registration",
+      ["logistics", "admin"],
+      "state",
+      "addition",
+    ],
+    [
+      "sendDriverRegistrationCode",
+      "POST",
+      "/v1/driver/registrations/code",
+      ["public"],
+      "none",
+      "addition",
+    ],
+    ["registerDriverPhone", "POST", "/v1/driver/registrations", ["public"], "none", "addition"],
     ["listDevices", "GET", "/v1/devices", ["driver", "logistics", "admin"], "none", "cahier"],
     [
       "deleteDevice",
@@ -729,16 +748,12 @@ describe("GH-49 driver routes", () => {
     }
   });
 
-  it("GET /v1/driver/devices/{device_id}: the same 404 for unknown and revoked, and enrolment is not in the contract (G-30)", () => {
+  it("GET /v1/driver/devices/{device_id}: the same 404 for unknown and revoked, and enrolment is its own public route (#189)", () => {
     expect(description("getDriverDevice")).toMatch(
       /unknown device and a revoked one give the same\s+404/,
     );
-    expect(description("getDriverDevice")).toContain("G-30");
-    expect(description("getDriverDevice")).toMatch(/NOT in this contract/);
+    expect(description("getDriverDevice")).toContain("registerDriverPhone");
     expect(required("DriverDeviceHint")).toEqual(["first_name", "locked_until"]);
-    // No route of the contract enrols a device.
-    for (const { path, op: o } of operations)
-      expect(`${path} ${String(o.operationId)}`, path).not.toMatch(/enrol/i);
   });
 
   it("POST /v1/driver/sessions: body device_id + digits-only PIN, 201 answers DriverSignedIn, 401 for a wrong PIN, lock on the server", () => {
@@ -755,6 +770,35 @@ describe("GH-49 driver routes", () => {
     expect(Object.keys(op("createDriverSession")?.op.responses as Json)).toEqual(
       expect.arrayContaining(["201", "400", "401", "404", "429", "500"]),
     );
+  });
+
+  it("LIV-01 #189: the first launch takes the phone, then the code, the device, the PIN and the platform", () => {
+    expect(bodyRef("sendDriverRegistrationCode")).toBe(schemaRef("DriverRegistrationCodeRequest"));
+    expect(bodyRef("registerDriverPhone")).toBe(schemaRef("DriverRegistrationRequest"));
+    expect(required("DriverRegistrationRequest")).toEqual([
+      "phone",
+      "code",
+      "device_id",
+      "pin",
+      "platform",
+    ]);
+    expect(answerRef("registerDriverPhone", "201")).toBe(schemaRef("DriverDeviceHint"));
+    const codes = schemas.PhoneCheckPurpose?.enum as string[];
+    expect(codes).not.toContain("driverRegistration");
+    const text = description("registerDriverPhone");
+    for (const word of ["deviceTaken", "noCode", "attempts_left", "10 wrong codes"])
+      expect(text).toContain(word);
+  });
+
+  it("BO-11 #189: a driver is created with a name and a phone, a registration opened with a phone; the refusals are named", () => {
+    expect(bodyRef("createDriver")).toBe(schemaRef("DriverCreate"));
+    expect(required("DriverCreate")).toEqual(["name", "phone"]);
+    expect(required("DriverPhoneRegistrationRequest")).toEqual(["phone"]);
+    expect(answerRef("createDriver", "201")).toBe(schemaRef("DriverListItem"));
+    expect(answerRef("openDriverPhoneRegistration", "200")).toBe(schemaRef("DriverListItem"));
+    expect(description("createDriver")).toContain("phoneTaken");
+    expect(description("openDriverPhoneRegistration")).toContain("activePhone");
+    expect(required("DriverListItem")).toContain("phone_registration_until");
   });
 
   it("POST /v1/sessions points to the driver sign-in instead of saying it does not exist", () => {
@@ -2197,6 +2241,7 @@ describe("GH-223 P1b dispatch queue, driver suggestions, driver profile, phone a
       .map((o) => o.id)
       .sort();
     expect(additions).toEqual([
+      "createDriver",
       "getDispatchMap",
       "getDriver",
       "getDriverProfile",
@@ -2204,6 +2249,7 @@ describe("GH-223 P1b dispatch queue, driver suggestions, driver profile, phone a
       "listDispatchOffers",
       "listDispatchZones",
       "listDrivers",
+      "openDriverPhoneRegistration",
       "updateDriverProfile",
     ]);
   });
@@ -2231,6 +2277,7 @@ describe("GH-223 P1b dispatch queue, driver suggestions, driver profile, phone a
       "on_duty",
       "papers",
       "phone",
+      "phone_registration_until",
       "vehicle_kind",
       "zones",
     ]);

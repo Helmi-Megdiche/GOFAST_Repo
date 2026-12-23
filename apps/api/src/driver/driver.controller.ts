@@ -161,13 +161,17 @@ export class DriverController {
   @Operation("listDevices")
   listDevices(
     @Req() req: FastifyRequest,
-    @Query() query: { cursor?: string; limit?: number | string },
+    @Query() query: { driver_id?: string; cursor?: string; limit?: number | string },
   ): Promise<Schemas["DeviceList"]> {
     const limit = Math.min(
       Math.max(Number(query.limit ?? PROVISIONAL.pageSize), 1),
       PROVISIONAL.maxPageSize,
     );
-    return this.drivers.list(req.actor as Signed, { cursor: query.cursor, limit });
+    return this.drivers.list(req.actor as Signed, {
+      driverId: query.driver_id,
+      cursor: query.cursor,
+      limit,
+    });
   }
 
   @Delete("devices/:id")

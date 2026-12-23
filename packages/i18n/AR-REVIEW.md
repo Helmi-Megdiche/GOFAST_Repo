@@ -355,6 +355,8 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.actions.driver_account_created` | إنشاء حساب سائق | Compte livreur créé | [ ] |
 | `backoffice.audit.actions.driver_device_enrolled` | تسجيل هاتف سائق | Téléphone de livreur enregistré | [ ] |
 | `backoffice.audit.actions.driver_device_removed` | سحب هاتف سائق | Téléphone de livreur retiré | [ ] |
+| `backoffice.audit.actions.driver_phone_registrationClosed` | إغلاق تسجيل هاتف سائق | Enregistrement d'un téléphone de livreur fermé | [ ] |
+| `backoffice.audit.actions.driver_phone_registrationOpened` | فتح تسجيل هاتف سائق | Enregistrement d'un téléphone de livreur ouvert | [ ] |
 | `backoffice.audit.actions.lossDeclared` | التصريح بضياع | Déclaration de perte | [ ] |
 | `backoffice.audit.actions.lossValidated` | المصادقة على ضياع | Validation de perte | [ ] |
 | `backoffice.audit.actions.order_edit` | تعديل طلبية | Commande modifiée | [ ] |
@@ -1283,6 +1285,25 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.dispatch.result.assignedDelivery` | أُسند التسليم إلى {name} عبر الهاتف. | Livraison confiée à {name} par téléphone. | [ ] |
 | `backoffice.dispatch.result.offered` | أُرسل العرض إلى {name}. ينتظر ردّه. | Offre envoyée à {name}. Elle reste en attente de sa réponse. | [ ] |
 | `backoffice.dispatch.retry` | إعادة المحاولة | Réessayer | [ ] |
+| `backoffice.drivers.create.action` | إضافة | Ajouter | [ ] |
+| `backoffice.drivers.create.cancel` | تراجع | Annuler | [ ] |
+| `backoffice.drivers.create.errors.busy` | الخادم مشغول: لم يتم إنشاء أي شيء. أعد المحاولة. | Le serveur est occupé : rien n'a été créé. Réessayez. | [ ] |
+| `backoffice.drivers.create.errors.forbidden` | دورك لا يسمح بإضافة سائق. | Votre rôle ne permet pas d'ajouter un livreur. | [ ] |
+| `backoffice.drivers.create.errors.form` | بعض القيم مرفوضة. تحقق مما أدخلته. | Certaines valeurs sont refusées. Vérifiez la saisie. | [ ] |
+| `backoffice.drivers.create.errors.phoneTaken` | يوجد حساب بهذا الرقم (سائق أو عميل أو موظف). | Un compte existe déjà avec ce numéro (livreur, client ou équipe). | [ ] |
+| `backoffice.drivers.create.errors.tooMany` | طلبات كثيرة. أعد المحاولة بعد {minutes} دقيقة. | Trop de demandes. Réessayez dans {minutes} min. | [ ] |
+| `backoffice.drivers.create.errors.unavailable` | الخدمة لا تستجيب: لم يتم إنشاء أي شيء. | Le service ne répond pas : rien n'a été créé. | [ ] |
+| `backoffice.drivers.create.errors.unsure` | انقطع الاتصال: ربما تم إنشاء حساب السائق. تحقق من القائمة قبل إعادة المحاولة. | La connexion a été coupée : le livreur est peut-être créé. Vérifiez la liste avant de réessayer. | [ ] |
+| `backoffice.drivers.create.name` | الاسم | Nom | [ ] |
+| `backoffice.drivers.create.nameMissing` | أدخل اسم السائق. | Saisissez le nom du livreur. | [ ] |
+| `backoffice.drivers.create.nameRefused` | هذا الاسم غير مقبول. | Ce nom n'est pas accepté. | [ ] |
+| `backoffice.drivers.create.phone` | الهاتف | Téléphone | [ ] |
+| `backoffice.drivers.create.phoneHint` | يتلقى السائق رمزه برسالة قصيرة على هذا الرقم. | Le livreur recevra son code par SMS à ce numéro. | [ ] |
+| `backoffice.drivers.create.phoneInvalid` | رقم غير صالح. مثال: 000 000 20 216+. | Numéro invalide. Exemple : +216 20 000 000. | [ ] |
+| `backoffice.drivers.create.phoneRefused` | هذا الرقم غير مقبول. | Ce numéro n'est pas accepté. | [ ] |
+| `backoffice.drivers.create.sending` | جارٍ الإنشاء… | Création… | [ ] |
+| `backoffice.drivers.create.submit` | إنشاء الحساب | Créer le compte | [ ] |
+| `backoffice.drivers.create.title` | إضافة سائق | Ajouter un livreur | [ ] |
 | `backoffice.drivers.detail.back` | السائقون | Livreurs | [ ] |
 | `backoffice.drivers.detail.blocked` | التأمين أو الفحص الفني منتهٍ أو غير مسجَّل: لا يمكن إسناد مهام إلى هذا السائق (R302). | Assurance ou visite technique expirée ou manquante : ce livreur ne peut pas être assigné (R302). | [ ] |
 | `backoffice.drivers.detail.devices.cancel` | تراجع | Annuler | [ ] |
@@ -1301,6 +1322,26 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.drivers.detail.devices.loading` | جارٍ تحميل الهواتف… | Chargement des téléphones… | [ ] |
 | `backoffice.drivers.detail.devices.neverSeen` | لم يتصل أبدًا | Jamais connecté | [ ] |
 | `backoffice.drivers.detail.devices.none` | لا يوجد هاتف نشط. | Aucun téléphone actif. | [ ] |
+| `backoffice.drivers.detail.devices.register.action` | تسجيل الهاتف | Enregistrer le téléphone | [ ] |
+| `backoffice.drivers.detail.devices.register.cancel` | تراجع | Annuler | [ ] |
+| `backoffice.drivers.detail.devices.register.errors.activePhone` | يوجد هاتف مسجل لهذا السائق. ألغه أولا. | Un téléphone est déjà enregistré pour ce livreur. Révoquez-le d'abord. | [ ] |
+| `backoffice.drivers.detail.devices.register.errors.busy` | الخادم مشغول: لم يتغير شيء. أعد المحاولة. | Le serveur est occupé : rien n'a changé. Réessayez. | [ ] |
+| `backoffice.drivers.detail.devices.register.errors.forbidden` | دورك لا يسمح بتسجيل هاتف. | Votre rôle ne permet pas d'enregistrer un téléphone. | [ ] |
+| `backoffice.drivers.detail.devices.register.errors.form` | بعض القيم مرفوضة. تحقق مما أدخلته. | Certaines valeurs sont refusées. Vérifiez la saisie. | [ ] |
+| `backoffice.drivers.detail.devices.register.errors.notFound` | هذا السائق لم يعد موجودا. | Ce livreur n'existe plus. | [ ] |
+| `backoffice.drivers.detail.devices.register.errors.phoneTaken` | يستعمل حساب آخر هذا الرقم. | Un autre compte utilise déjà ce numéro. | [ ] |
+| `backoffice.drivers.detail.devices.register.errors.tooMany` | طلبات كثيرة. أعد المحاولة بعد {minutes} دقيقة. | Trop de demandes. Réessayez dans {minutes} min. | [ ] |
+| `backoffice.drivers.detail.devices.register.errors.unavailable` | الخدمة لا تستجيب: لم يتغير شيء. | Le service ne répond pas : rien n'a changé. | [ ] |
+| `backoffice.drivers.detail.devices.register.errors.unsure` | انقطع الاتصال: ربما فُتح التسجيل. أعد المحاولة، لا خطر في ذلك. | La connexion a été coupée : l'enregistrement est peut-être ouvert. Réessayez, c'est sans risque. | [ ] |
+| `backoffice.drivers.detail.devices.register.explain` | يفتح السائق التطبيق ويدخل هذا الرقم ويتلقى رمزا برسالة قصيرة ثم يختار رمزه السري. | Le livreur ouvre l'application, saisit ce numéro, reçoit un code par SMS et choisit son code PIN. | [ ] |
+| `backoffice.drivers.detail.devices.register.opened` | التسجيل مفتوح. يمكن للسائق الآن تشغيل التطبيق على هاتفه. | Enregistrement ouvert. Le livreur peut maintenant lancer l'application sur son téléphone. | [ ] |
+| `backoffice.drivers.detail.devices.register.phone` | رقم الهاتف | Numéro du téléphone | [ ] |
+| `backoffice.drivers.detail.devices.register.phoneInvalid` | رقم غير صالح. مثال: 000 000 20 216+. | Numéro invalide. Exemple : +216 20 000 000. | [ ] |
+| `backoffice.drivers.detail.devices.register.phoneRefused` | هذا الرقم غير مقبول. | Ce numéro n'est pas accepté. | [ ] |
+| `backoffice.drivers.detail.devices.register.restart` | إعادة بدء التسجيل | Recommencer l'enregistrement | [ ] |
+| `backoffice.drivers.detail.devices.register.sending` | جارٍ الفتح… | Ouverture… | [ ] |
+| `backoffice.drivers.detail.devices.register.submit` | فتح التسجيل | Ouvrir l'enregistrement | [ ] |
+| `backoffice.drivers.detail.devices.register.waiting` | في انتظار أول تشغيل للتطبيق من طرف السائق، إلى غاية <date></date>. | En attente du premier lancement de l'application par le livreur, jusqu'au <date></date>. | [ ] |
 | `backoffice.drivers.detail.devices.revoke` | إلغاء هذا الهاتف | Révoquer ce téléphone | [ ] |
 | `backoffice.drivers.detail.devices.revoked` | تم إلغاء الهاتف. السائق خارج الخدمة. | Téléphone révoqué. Le livreur est hors service. | [ ] |
 | `backoffice.drivers.detail.devices.revoking` | جارٍ الإلغاء… | Révocation… | [ ] |

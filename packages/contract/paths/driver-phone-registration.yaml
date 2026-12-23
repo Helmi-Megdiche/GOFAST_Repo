@@ -1,0 +1,36 @@
+post:
+  operationId: openDriverPhoneRegistration
+  summary: Let a driver register their phone
+  description: >-
+    Addition to the cahier (LIV-01 "appareil reconnu"; team decision, #189: Logistique registers the phone in the back-office, an SMS code at the
+    first launch, then the PIN; one phone per driver). DR19: Logistique and Admin only. For 72 hours (PROVISIONAL), one phone can be enrolled for this driver
+    with the code sent to `phone` (`sendDriverRegistrationCode`, `registerDriverPhone`). No SMS leaves now. `phone` becomes the number of
+    the driver when it differs (a new SIM card, a typing mistake). Calling again starts the 72 hours again and replaces the previous registration. Written in the audit log. Refusals, with nothing written: 404 for an
+    unknown driver; 409 STATE_CONFLICT with the field `phone` and the reason `activePhone` while the driver has an enrolled phone: remove it
+    first (`DELETE /v1/devices/{id}`, DR20); 422 RULE_REFUSED with the field `phone` and the reason `phoneTaken` when another account has that phone
+    (R101); 429, see `createDriver`.
+  tags: [driver]
+  x-roles: [logistics, admin]
+  x-replay: state
+  x-cahier: addition
+  parameters:
+    - $ref: "../parameters.yaml#/DriverId"
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema: { $ref: "../schemas/driver.yaml#/DriverPhoneRegistrationRequest" }
+  responses:
+    "200":
+      description: The driver, with `phone_registration_until` set.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/driver.yaml#/DriverListItem" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "409": { $ref: "../responses/errors.yaml#/StateConflict" }
+    "422": { $ref: "../responses/errors.yaml#/RuleRefused" }
+    "429": { $ref: "../responses/errors.yaml#/TooManyAttempts" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

@@ -1,0 +1,90 @@
+import { Body, Controller, Get, HttpCode, Inject, Param, Post, Query, Req } from "@nestjs/common";
+import type { components } from "@fastgo/contract";
+import type { FastifyRequest } from "fastify";
+import { Operation } from "../http/operation.ts";
+import { PROVISIONAL } from "../provisional.ts";
+import { RegistrationService } from "./registration.service.ts";
+
+type Schemas = components["schemas"];
+type Signed = NonNullable<FastifyRequest["actor"]>;
+
+/** The first of fr, ar, en in Accept-Language, else fr. */
+const localeOf = (req: FastifyRequest): string => {
+  const first = String(req.headers["accept-language"] ?? "")
+    .split(",")[0]
+    ?.trim()
+    .slice(0, 2)
+    .toLowerCase();
+  return first === "ar" || first === "en" ? first : "fr";
+};
+
+/** BO-11, LIV-01 (#189): the drivers list, a new driver, the registration of their phone and the first launch of the app. */
+@Controller("v1")
+export class RegistrationController {
+  constructor(@Inject(RegistrationService) private readonly registration: RegistrationService) {}
+
+  @Get("drivers")
+  @HttpCode(200)
+  @Operation("listDrivers")
+  listDrivers(
+    @Req() req: FastifyRequest,
+    @Query() query: { cursor?: string; limit?: number | string },
+  ): Promise<Schemas["DriverList"]> {
+    const limit = Math.min(
+      Math.max(Number(query.limit ?? PROVISIONAL.pageSize), 1),
+      PROVISIONAL.maxPageSize,
+    );
+    return this.registration.list(req.actor as Signed, { cursor: query.cursor, limit });
+  }
+
+  @Get("drivers/:id")
+  @HttpCode(200)
+  @Operation("getDriver")
+  getDriver(
+    @Param("id") id: string,
+    @Req() req: FastifyRequest,
+  ): Promise<Schemas["DriverListItem"]> {
+    return this.registration.get(req.actor as Signed, id);
+  }
+
+  @Post("drivers")
+  @HttpCode(201)
+  @Operation("createDriver")
+  createDriver(
+    @Body() body: Schemas["DriverCreate"],
+    @Req() req: FastifyRequest,
+  ): Promise<Schemas["DriverListItem"]> {
+    return this.registration.create(req.actor as Signed, body);
+  }
+
+  @Post("drivers/:id/phone-registration")
+  @HttpCode(200)
+  @Operation("openDriverPhoneRegistration")
+  openDriverPhoneRegistration(
+    @Param("id") id: string,
+    @Body() body: Schemas["DriverPhoneRegistrationRequest"],
+    @Req() req: FastifyRequest,
+  ): Promise<Schemas["DriverListItem"]> {
+    return this.registration.openRegistration(req.actor as Signed, id, body);
+  }
+
+  @Post("driver/registrations/code")
+  @HttpCode(202)
+  @Operation("sendDriverRegistrationCode")
+  sendDriverRegistrationCode(
+    @Body() body: Schemas["DriverRegistrationCodeRequest"],
+    @Req() req: FastifyRequest,
+  ): Promise<{ expires_at: string; resend_at: string }> {
+    return this.registration.sendCode(body, { ip: req.ip, locale: localeOf(req) });
+  }
+
+  @Post("driver/registrations")
+  @HttpCode(201)
+  @Operation("registerDriverPhone")
+  registerDriverPhone(
+    @Body() body: Schemas["DriverRegistrationRequest"],
+    @Req() req: FastifyRequest,
+  ): Promise<Schemas["DriverDeviceHint"]> {
+    return this.registration.register(body, { ip: req.ip });
+  }
+}

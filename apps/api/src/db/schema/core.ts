@@ -573,7 +573,8 @@ export const driverDevices = core.table("driver_devices", {
   driverId: uuid("driver_id")
     .notNull()
     .references(() => accounts.id),
-  deviceHash: text("device_hash").notNull().unique(),
+  /** 0106: unique among the phones in use only (`driver_devices_hash_active`). */
+  deviceHash: text("device_hash").notNull(),
   pinHash: text("pin_hash").notNull(),
   label: text("label"),
   enrolledAt: timestamp("enrolled_at", { withTimezone: true }).notNull().defaultNow(),
@@ -583,6 +584,19 @@ export const driverDevices = core.table("driver_devices", {
   removedAt: timestamp("removed_at", { withTimezone: true }),
   /** GH-293 (0046, R305): `android` or `ios`; NULL when not known. */
   platform: text("platform"),
+});
+
+// 0106 (BO-11, #189): the open phone registrations; the definers only.
+export const driverPhoneRegistrations = core.table("driver_phone_registrations", {
+  driverId: uuid("driver_id")
+    .primaryKey()
+    .references(() => accounts.id),
+  openedBy: uuid("opened_by")
+    .notNull()
+    .references(() => accounts.id),
+  openedAt: timestamp("opened_at", { withTimezone: true }).notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  failedAttempts: integer("failed_attempts").notNull().default(0),
 });
 
 // 0022 (GH-205): the driver's availability (LIV-02), written by DA2.

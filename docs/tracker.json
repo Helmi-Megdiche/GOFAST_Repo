@@ -210,7 +210,7 @@
   "BO-11": {
    "state": "partial",
    "name": "Drivers: file, documents, zones, cash",
-   "note": "List and profile done; documents with expiry and applications not built"
+   "note": "List, profile, creation and phone registration done; documents with expiry and applications not built"
   },
   "BO-12": {
    "state": "done",
@@ -227,8 +227,9 @@
    "name": "One report and CSV export"
   },
   "LIV-01": {
-   "state": "done",
-   "name": "Driver app on Android and iPhone, device and PIN"
+   "state": "partial",
+   "name": "Driver app on Android and iPhone, device and PIN",
+   "note": "Staff register the phone and the API takes the SMS code and the PIN (RA1); the first-launch screens of the driver app are not built"
   },
   "LIV-02": {
    "state": "partial",
@@ -1067,6 +1068,13 @@
     405,
     409
    ]
+  },
+  {
+   "id": "RA1",
+   "group": "borest",
+   "title": "Create a driver and register their phone",
+   "state": "done",
+   "prs": [467]
   },
   {
    "id": "CLX3",
