@@ -1,0 +1,21 @@
+get:
+  operationId: getInvoiceTotals
+  summary: The totals above the invoice list
+  description: >-
+    RA17 (FIN-02, FIN-03, FIN-07, DR25, screen A19). Four figures over every invoice, whatever filter the list has, for the staff who read
+    invoices (DR25); a customer gets 403. Totals only: no name and no number. `receivables` is the same figure as `getIndicators` gives.
+    PROVISIONAL (RA17, the cahier names no figure): the month is the current one in Africa/Tunis and counts what was invoiced, tax included,
+    without taking the credit notes off; the TTN counts are of invoices, not of credit notes.
+  tags: [invoices]
+  x-roles: [management, operations, customer_service, accountant, admin]
+  x-replay: none
+  x-cahier: addition
+  responses:
+    "200":
+      description: The totals now.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/invoice.yaml#/InvoiceTotals" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }
