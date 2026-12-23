@@ -266,6 +266,8 @@ for (const locale of LOCALES) {
       await setOffline(page, false);
       await page.getByRole("button", { name: t.delivery.pendingRetry }).click();
       await expect(page.getByRole("button", { name: t.delivery.pendingRetry })).toHaveCount(0);
+      // The button is only renamed while sending: the parcel handed over is what says the proof has left the row.
+      await expect(page.getByText(t.delivery.handedOver, { exact: true })).toBeVisible();
       expect(await leaks()).toEqual([]);
     });
 

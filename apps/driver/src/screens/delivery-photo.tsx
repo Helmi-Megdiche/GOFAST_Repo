@@ -256,6 +256,7 @@ export function PhotoStep({ mission, parcelId }: { mission: Mission; parcelId: s
         if (!out.durable) {
           setKept(out.id);
           setProblem({ kind: "noRoom" });
+          void out.later?.then((next) => answer(next, alone));
         } else if (out.last && mission.cashMillimes !== null) {
           if (out.due || !signal.aborted) void navigate(`${detail}/especes`, { replace: true });
         } else if (!signal.aborted) void navigate(detail, { replace: true });
@@ -367,7 +368,12 @@ export function PhotoStep({ mission, parcelId }: { mission: Mission; parcelId: s
           <SignaturePad
             canvasRef={canvas}
             signed={signed}
-            onSignedChange={setSigned}
+            // A changed drawing is another image: its own upload, never the earlier one's id.
+            onSignedChange={(drawn) => {
+              keys.current.signature = "";
+              ids.current.signature = null;
+              setSigned(drawn);
+            }}
             disabled={locked || busy || over}
           />
         </section>

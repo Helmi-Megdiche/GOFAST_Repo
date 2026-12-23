@@ -151,6 +151,7 @@ export function FailStep({ mission }: { mission: Mission }) {
         if (!out.durable) {
           setKept(out.id);
           setProblem({ kind: "noRoom" });
+          void out.later?.then(answer);
           return;
         }
         if (signal.aborted) return;

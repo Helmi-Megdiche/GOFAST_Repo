@@ -124,8 +124,8 @@ export function CodeStep({ mission, parcelId }: { mission: Mission; parcelId: st
       },
     );
     setBusy(false);
-    // The same event again only when the server gave no usable answer.
-    if (out.kind !== "unavailable") attempt.current = null;
+    // The same event again while the code was not judged: no usable answer, no way to check it, or held behind an earlier action.
+    if (!["unavailable", "cannotCheck", "held"].includes(out.kind)) attempt.current = null;
     // Not once the driver left the screen, unless the cash is still to be entered (`due`).
     const go = (to: string, due = false) => {
       if (!signal.aborted || due) void navigate(to, { replace: true });
@@ -160,6 +160,9 @@ export function CodeStep({ mission, parcelId }: { mission: Mission; parcelId: st
         return;
       case "waiting":
         setMessage({ kind: "held" });
+        return;
+      case "gone":
+        go(detail);
         return;
       case "unavailable":
         setMessage({ kind: "refusal", reason: "unavailable" });

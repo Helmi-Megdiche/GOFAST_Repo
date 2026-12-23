@@ -104,7 +104,15 @@ export type Outcome =
   | { kind: "waiting" }
   | { kind: "done"; missionStatus: string; due: boolean }
   /** No answer yet, the sending goes on behind. `due`: the last parcel of a mission with cash, AL12 is to be entered now. */
-  | { kind: "kept"; id: string; durable: boolean; last: boolean; due: boolean }
+  | {
+      kind: "kept";
+      id: string;
+      durable: boolean;
+      last: boolean;
+      due: boolean;
+      /** Not durable only: what became of it, for a screen that stayed: "no room" must not outlive the proof. */
+      later?: Promise<Outcome>;
+    }
   /** Refused for good. `photos`: what was uploaded, so that the next event does not upload it again. */
   | ({ kind: "refused"; photos: QueuedPhoto[] } & (
       | { stage: "upload"; reason: Exclude<PhotoRefusal, "unavailable"> | "lost" }
@@ -117,7 +125,7 @@ export type Outcome =
   | { kind: "cannotCheck" }
   | { kind: "held" }
   | { kind: "unavailable" }
-  /** `wait` only: the item left the row meanwhile. */
+  /** The item left the row without an answer for this screen: another tab took it. */
   | { kind: "gone" };
 
 export type SenderSnapshot = {
@@ -134,14 +142,18 @@ export type SenderSnapshot = {
 
 export type SenderDeps = { noteServerTime(iso: string): void; refresh(): Promise<void> };
 
-/** `offline` ends the whole run, `unavailable` lets the next mission go on, `stop` is not an answer at all. */
+/**
+ * `offline` and `unavailable` end this mission's turn only: an upload that times out reads as `offline`, so it must not end the run.
+ * `stop` is not an answer at all.
+ */
 type RunResult = "empty" | "stop" | "offline" | "unavailable";
 type Sent = "next" | Exclude<RunResult, "empty">;
 
 type Waiter = {
   resolve(outcome: Outcome): void;
   options: SubmitOptions;
-  timer: ReturnType<typeof setTimeout>;
+  /** Undefined: the screen was told "kept, not stored" and stays; it is answered once there is more to say. */
+  timer?: ReturnType<typeof setTimeout>;
   checking: boolean;
 };
 
@@ -251,6 +263,9 @@ export class DeliverySender {
   private preparing = new Map<string, Promise<void>>();
   private inFlight = new Set<string>();
   private tries = new Map<string, number>();
+  /** By mission, when it was last tried (a counter: two tries can share a millisecond). */
+  private lastTried = new Map<string, number>();
+  private turn = 0;
   private chains = new Map<string, Promise<RunResult>>();
   private flushing: Promise<void> | null = null;
   private runs = 0;
@@ -409,7 +424,7 @@ export class DeliverySender {
     if (this.alive) await this.deps?.refresh();
   }
 
-  /** All chains one after the other, those that failed least often first, then the oldest. */
+  /** All chains one after the other, the one tried longest ago first (never tried before all), then the oldest. */
   flush(): Promise<void> {
     this.flushing ??= this.flushAll().finally(() => {
       this.flushing = null;
@@ -429,14 +444,13 @@ export class DeliverySender {
         .map((id) => chainOf(this.state.items, id)[0] as QueueItem)
         .sort(
           (a, b) =>
-            (this.tries.get(itemId(a)) ?? 0) - (this.tries.get(itemId(b)) ?? 0) ||
+            (this.lastTried.get(a.missionId) ?? 0) - (this.lastTried.get(b.missionId) ?? 0) ||
             Date.parse(a.queuedAt) - Date.parse(b.queuedAt),
         );
       const next = heads[0];
       if (next === undefined) return;
       done.add(next.missionId);
-      // No network: the others would not get through either.
-      if ((await this.runChain(next.missionId)) === "offline") return;
+      await this.runChain(next.missionId);
     }
   }
 
@@ -463,6 +477,8 @@ export class DeliverySender {
     // No await from here: an action made now must start a new run, not join this finished one.
     this.chains.delete(missionId);
     this.runs += 1;
+    this.sync();
+    this.settleGone();
     this.stopped(missionId, result);
     this.publish();
     return result;
@@ -492,16 +508,26 @@ export class DeliverySender {
         await before;
         continue;
       }
-      if (item.kind !== "cash" && item.saving && Date.now() - Date.parse(item.queuedAt) < SAVING_MS)
+      // Either side of now: a clock set back must not hold the chain for as long as it was set back.
+      if (
+        item.kind !== "cash" &&
+        item.saving &&
+        Math.abs(Date.now() - Date.parse(item.queuedAt)) < SAVING_MS
+      )
         return "stop";
       this.inFlight.add(id);
+      this.lastTried.set(missionId, (this.turn += 1));
       let sent: Sent;
       try {
         sent = item.kind === "cash" ? await this.sendCash(item) : await this.sendAction(id);
       } finally {
         this.inFlight.delete(id);
       }
-      if (sent === "unavailable") this.tries.set(id, (this.tries.get(id) ?? 0) + 1);
+      // `offline` on a phone that says it has network: a send too slow to ever pass. Airplane mode does not count.
+      const failed =
+        sent === "unavailable" ||
+        (sent === "offline" && typeof navigator !== "undefined" && navigator.onLine !== false);
+      if (failed) this.tries.set(id, (this.tries.get(id) ?? 0) + 1);
       if (sent !== "next") return sent;
     }
     return "stop";
@@ -823,13 +849,20 @@ export class DeliverySender {
       const answeredBadly = index === 0 && result === "unavailable";
       if (isCode(item) && waiter.options.check !== undefined && !answeredBadly)
         this.checkCode(id, index === 0 && result === "offline");
-      else {
-        // Only once stored (or not) can the screen be told whether the phone keeps it.
-        const storing = this.preparing.get(id);
-        if (storing === undefined) this.keep(id);
-        else void storing.then(() => this.keep(id));
-      }
+      else this.keepWhenStored(id);
     }
+  }
+
+  /** Only once stored (or not) can the screen be told whether the phone keeps it. The photo store has its own time limit. */
+  private keepWhenStored(id: string): void {
+    const storing = this.preparing.get(id);
+    if (storing === undefined) this.keep(id);
+    else void storing.then(() => this.keep(id));
+  }
+
+  private settleGone(): void {
+    for (const id of [...this.waiters.keys()])
+      if (this.find(id) === undefined) this.settle(id, { kind: "gone" });
   }
 
   /** R402: the phone judges a code the server could not. `tried`: a request left and found no network. */
@@ -844,13 +877,18 @@ export class DeliverySender {
       id,
       (async () => {
         await before;
+        this.sync();
         const item = this.find(id);
-        if (item === undefined || item.kind !== "proof") return;
+        if (item === undefined) return this.settle(id, { kind: "gone" });
+        if (item.kind !== "proof") return;
         const key = tryKey(item.missionId, item.parcelId);
         const { result } = await check
           .run(this.state.wrong[key] ?? 0)
           .catch((): OfflineCheckResult => ({ result: "none" }));
         if (this.waiters.get(id) !== waiter) return;
+        // Another tab sent it during the check: the server judged it, nothing is counted here.
+        this.sync();
+        if (this.find(id) === undefined) return this.settle(id, { kind: "gone" });
         if (result === "match") {
           this.update((s) => ({
             ...s,
@@ -920,7 +958,15 @@ export class DeliverySender {
         at: item.request.occurredAt,
         cashMillimes: mission.cashMillimes,
       });
-    this.settle(id, { kind: "kept", id, durable, last, due }, !durable);
+    const kept = { kind: "kept" as const, id, durable, last, due };
+    // A code's screen leaves either way.
+    if (durable || isCode(item)) return this.settle(id, kept, !durable);
+    // This screen stays and was told already.
+    if (waiter.timer === undefined) return;
+    let resolve: Waiter["resolve"] = () => {};
+    const later = new Promise<Outcome>((done) => (resolve = done));
+    this.settle(id, { ...kept, later }, true);
+    this.waiters.set(id, { resolve, options: waiter.options, checking: false });
   }
 
   private watch(id: string, options: SubmitOptions): Promise<Outcome> {
@@ -938,7 +984,7 @@ export class DeliverySender {
   private late(id: string): void {
     const item = this.find(id);
     if (item === undefined) return;
-    if (!isCode(item) || this.waiters.get(id)?.options.check === undefined) this.keep(id);
+    if (!isCode(item) || this.waiters.get(id)?.options.check === undefined) this.keepWhenStored(id);
     else if (!this.inFlight.has(id)) this.checkCode(id, false);
   }
 
@@ -1003,6 +1049,7 @@ export class DeliverySender {
   private onStorage = (event: StorageEvent): void => {
     if (event.key !== null && event.key !== queueKey(this.driverId)) return;
     this.sync();
+    this.settleGone();
     this.publish();
   };
 

@@ -9,8 +9,8 @@ import { readItem, writeItem } from "./storage";
 
 /**
  * LIV-10: what the phone keeps until the server has the answer, in localStorage, one row per driver (`fg.driver.queue.<driverId>`).
- * A FIFO list of actions (parcel proofs, failed deliveries and mission cash entries), each with its own event id or idempotency key
- * kept in the item, so a resend is a replay. Also the wrong codes counted offline, the parcels sent to an agent (R401), the finished
+ * A list of actions (parcel proofs, failed deliveries and mission cash entries), sent as one chain per mission
+ * (`lib/delivery-sender.ts`), each with its own event id or idempotency key kept in the item, so a resend is a replay. Also the wrong codes counted offline, the parcels sent to an agent (R401), the finished
  * deliveries that wait for their cash entry (AL12) and why an action sent later was refused. Photo bytes are not here: they are in
  * IndexedDB (`lib/photo-store.ts`), an item only names them.
  *

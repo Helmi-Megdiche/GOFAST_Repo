@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type * as PhotoStoreModule from "./photo-store";
 import type * as StorageModule from "./storage";
-import { loadQueue, queueKey } from "./offline-queue";
+import { itemId, loadQueue, queueKey } from "./offline-queue";
 import {
   DeliverySender,
   DRAIN_CAP_MS,
@@ -54,6 +54,8 @@ function fakeServer() {
     held: new Set<string>(),
     waiting: [] as { mission: string; go: () => void }[],
     down: new Set<string>(),
+    /** Missions whose uploads run out of time: the API adapter words it like no network. */
+    slow: new Set<string>(),
     /** What had an effect, in order: `m1 photo p1`. */
     effects: [] as string[],
     requests: [] as string[],
@@ -80,6 +82,7 @@ function fakeServer() {
       : "arrived";
   port.uploadPhoto.mockImplementation(async (mission: string, _b: Blob, key: string) => {
     const no = await gate(mission, `upload ${key}`);
+    if (server.slow.has(mission)) return { ok: false, reason: "unavailable", offline: true };
     if (no !== null) return { ok: false, reason: "unavailable", offline: no === "offline" };
     if (!events.has(key)) events.set(key, { ok: true, photoId: `id-${key}` });
     return events.get(key);
@@ -238,6 +241,7 @@ const money = (missionId: string) => ({
   expectedMillimes: 48_500,
 });
 const items = (driverId = "d1") => loadQueue(driverId).items;
+const idOfFirst = (sender: DeliverySender) => itemId(sender.getSnapshot().state.items[0]!);
 const tick = () => new Promise((r) => setTimeout(r, 0));
 const flush = async () => {
   for (let i = 0; i < 5; i += 1) await tick();
@@ -348,49 +352,157 @@ describe("LIV-10 one sender per driver", () => {
     expect(items()).toEqual([]);
   });
 
-  it("LIV-10 a photo that always times out: other missions are sent, its mission waits, and it is stuck after 5 tries", async () => {
-    server.down.add("m1");
+  it("LIV-10 a photo too slow to upload does not block the other missions, and is stuck after 5 tries", async () => {
+    server.slow.add("m1");
     const sender = app();
     send(sender, photo("m1", "p1", 1));
-    send(sender, photo("m1", "p2", 2));
-    send(sender, photo("m2", "p3", 3));
-    await vi.waitFor(() => expect(server.effects).toEqual(["m2 photo p3"]));
+    send(sender, photo("m2", "p2", 2));
+    await vi.waitFor(() => expect(server.effects).toEqual(["m2 photo p2"]));
     await flush();
     for (let i = 0; i < STUCK_TRIES; i += 1) await sender.retry();
-    expect(items().map((i) => i.missionId)).toEqual(["m1", "m1"]);
-    const [first, second] = sender.getSnapshot().state.items;
-    expect(sender.isStuck(first!)).toBe(true);
-    expect(sender.isStuck(second!)).toBe(false);
-    server.down.clear();
-    await sender.retry();
-    expect(server.effects).toEqual(["m2 photo p3", "m1 photo p1", "m1 photo p2"]);
+    expect(items().map((i) => i.missionId)).toEqual(["m1"]);
+    expect(sender.isStuck(sender.getSnapshot().state.items[0]!)).toBe(true);
+    send(sender, photo("m3", "p3", 3));
+    await vi.waitFor(() => expect(server.effects).toEqual(["m2 photo p2", "m3 photo p3"]));
   });
 
-  it("LIV-10 the mission that failed least often goes first", async () => {
-    server.down.add("m1");
-    const sender = app();
-    send(sender, photo("m1", "p1", 1));
-    await flush();
-    server.offline = true;
-    send(sender, photo("m2", "p2", 2));
-    await flush();
-    server.offline = false;
-    server.down.clear();
-    server.requests.length = 0;
-    await sender.retry();
-    expect(server.requests[0]).toContain("m2 upload");
-  });
-
-  it("LIV-10 no network ends the whole run", async () => {
+  it("LIV-10 a phone with no network never makes an item stuck", async () => {
+    vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
     server.offline = true;
     const sender = app();
     send(sender, photo("m1", "p1", 1));
+    await flush();
+    for (let i = 0; i < STUCK_TRIES; i += 1) await sender.retry();
+    expect(sender.isStuck(sender.getSnapshot().state.items[0]!)).toBe(false);
+  });
+
+  it("LIV-10 the mission tried longest ago goes first", async () => {
+    server.offline = true;
+    const sender = app();
+    send(sender, photo("m2", "p2", 2));
+    await flush();
+    send(sender, photo("m1", "p1", 1));
+    await flush();
+    server.requests.length = 0;
+    await sender.retry();
+    expect(server.requests.map((r) => r.split(" ")[0])).toEqual(["m2", "m1"]);
+  });
+
+  it("LIV-10 every mission is tried once per run, whatever the answer of another", async () => {
+    server.offline = true;
+    const sender = app();
+    send(sender, photo("m1", "p1", 1));
     send(sender, photo("m2", "p2", 2));
     await flush();
     server.requests.length = 0;
     await sender.retry();
-    expect(server.requests).toHaveLength(1);
+    expect(server.requests).toHaveLength(2);
   });
+
+  it("LIV-10 a clock set back does not hold an item still marked saving", async () => {
+    const made = photo("m1", "p1", 1);
+    const stored = {
+      ...made.action,
+      photos: [{ key: "k", file: "f", bytes: 1, photoId: "ph" }],
+      queuedAt: new Date(Date.now() + 86_400_000).toISOString(),
+      saving: true,
+    };
+    localStorage.setItem(queueKey("d1"), JSON.stringify({ items: [stored] }));
+    await app().retry();
+    expect(server.effects).toEqual(["m1 photo p1"]);
+  });
+
+  it("LIV-10 15 s while the images are still being stored: the answer waits for the store", async () => {
+    vi.useFakeTimers();
+    broken.hang = true;
+    server.offline = true;
+    const sender = app();
+    const made = photo("m1", "p1", 1);
+    const second = { key: "k2", file: "f2", bytes: 1, photoId: null };
+    (made.action as { photos: unknown[] }).photos.push(second);
+    made.options.files!.push({ id: "f2", blob: new Blob(["y"]) });
+    const got = send(sender, made);
+    await vi.advanceTimersByTimeAsync(DRAIN_CAP_MS);
+    expect(got.out).toBeNull();
+    await vi.advanceTimersByTimeAsync(5_000);
+    await vi.waitFor(() => expect(got.out).toMatchObject({ kind: "kept", durable: false }));
+  });
+
+  it.each(["verified", "refused"])(
+    "LIV-10 kept but not stored, the screen still there, then %s: the screen is told",
+    async (how) => {
+      broken.put = true;
+      server.offline = true;
+      const sender = app();
+      const got = send(sender, photo("m1", "p1", 1), {
+        left: new AbortController().signal,
+        mission: { parcelIds: ["p1"], cashMillimes: 48_500 },
+      });
+      await vi.waitFor(() => expect(got.out).toMatchObject({ kind: "kept", durable: false }));
+      const { later } = got.out as { later: Promise<Outcome> };
+      server.offline = false;
+      server.finishedAfter.set("m1", 1);
+      if (how === "refused")
+        port.submitProof.mockResolvedValueOnce({
+          ok: false,
+          reason: "invalidTime",
+          serverNow: NOW,
+        });
+      // A run without an answer in between tells the screen nothing new.
+      await sender.retry();
+      if (how === "refused") {
+        expect(await later).toMatchObject({ kind: "refused", reason: "invalidTime" });
+        expect(sender.getSnapshot().state.problems).toEqual({});
+      } else {
+        expect(await later).toMatchObject({ kind: "done", due: true });
+        expect(sender.getSnapshot().state.finished.m1).toMatchObject({
+          cashMillimes: 48_500,
+          cashEntered: false,
+        });
+      }
+    },
+  );
+
+  it("LIV-10 a code checked on the phone while another tab sends it: gone, and nothing is counted", async () => {
+    server.offline = true;
+    const sender = app();
+    const made = code("m1", "p1", 1);
+    let answer: (r: { result: "wrong" }) => void = () => {};
+    made.run.mockImplementation(() => new Promise((r) => (answer = r)));
+    const got = send(sender, made);
+    await vi.waitFor(() => expect(made.run).toHaveBeenCalled());
+    localStorage.setItem(queueKey("d1"), JSON.stringify({ items: [] }));
+    answer({ result: "wrong" });
+    await vi.waitFor(() => expect(got.out).toEqual({ kind: "gone" }));
+    expect(sender.getSnapshot().state.wrong).toEqual({});
+    expect(sender.getSnapshot().state.problems).toEqual({});
+  });
+
+  it.each(["a storage event", "the end of a run"])(
+    "LIV-10 waited for, then removed by another tab, seen at %s: gone",
+    async (how) => {
+      server.offline = true;
+      const sender = app();
+      send(sender, photo("m1", "p1", 1));
+      await flush();
+      const id = idOfFirst(sender);
+      server.offline = false;
+      server.held.add("m1");
+      if (how === "the end of a run")
+        vi.stubGlobal("navigator", {
+          onLine: true,
+          locks: { request: async (_n: string, _o: unknown, w: (l: null) => unknown) => w(null) },
+        });
+      let out: Outcome | null = null;
+      void sender.wait(id).then((o) => (out = o));
+      if (how === "a storage event")
+        await vi.waitFor(() => expect(server.requests).toHaveLength(2));
+      localStorage.setItem(queueKey("d1"), JSON.stringify({ items: [] }));
+      if (how === "a storage event")
+        window.dispatchEvent(new StorageEvent("storage", { key: queueKey("d1") }));
+      await vi.waitFor(() => expect(out).toEqual({ kind: "gone" }));
+    },
+  );
 
   it.each(["upload", "event", "removal"])(
     "LIV-10 killed between the %s and its answer: sent again with the same keys, with one effect",

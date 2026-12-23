@@ -285,7 +285,7 @@ describe("the persisted queue (T16, LIV-10)", () => {
     expect(localStorage.getItem("fg.driver.queue.d1")).not.toContain("4821");
   });
 
-  it("T16 FIFO: a proof that cannot be sent holds back the cash entry behind it", async () => {
+  it("T16 LIV-10 a proof without an answer holds back the cash entry of its mission", async () => {
     port.submitProof.mockResolvedValue(offline);
     act(() => mem().queueCash(cashItem()));
     await retry();

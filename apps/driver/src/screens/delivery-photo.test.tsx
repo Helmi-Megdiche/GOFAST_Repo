@@ -5,7 +5,7 @@ import { IntlProvider } from "use-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { messages } from "@fastgo/i18n";
 import type * as PhotoStoreModule from "@/lib/photo-store";
-import { resetSenders } from "@/lib/delivery-sender";
+import { resetSenders, senderFor } from "@/lib/delivery-sender";
 import { loadQueue, queueKey } from "@/lib/offline-queue";
 import { RealDelivery, seen } from "./real-delivery.test-utils";
 
@@ -644,6 +644,53 @@ describe("LIV-10 photos taken without network (T16, T18)", () => {
     const sent = port.submitProof.mock.calls[0]![2];
     expect([sent.eventId, sent.occurredAt]).toEqual([kept.eventId, kept.occurredAt]);
     expect(path).toBe("/fr/missions/m1");
+  });
+
+  it.each(["verified", "refused"])(
+    "T16 LIV-10 no room, then %s without a press: the screen says so itself",
+    async (how) => {
+      port.uploadPhoto.mockResolvedValue({ ok: false, reason: "unavailable", offline: true });
+      broken.put = true;
+      const cash = { ...(mission() as object), cashMillimes: 48_500 } as never;
+      await show(<PhotoStep mission={cash} parcelId={PARCEL} />);
+      await signAndSend();
+      expect(host.textContent).toContain(t.offline.noRoom);
+      port.uploadPhoto.mockResolvedValue({ ok: true, photoId: "ph-1" });
+      port.submitProof.mockResolvedValue(
+        how === "verified"
+          ? { ok: true, status: "verified", missionStatus: "finished", serverNow: NOW }
+          : refused("invalidTime"),
+      );
+      await act(() => senderFor("d1").retry());
+      await settle();
+      if (how === "verified") {
+        expect(path).toBe("/fr/missions/m1/especes");
+        expect(row().finished.m1).toMatchObject({ cashMillimes: 48_500, cashEntered: false });
+      } else {
+        expect(host.textContent).not.toContain(t.offline.noRoom);
+        expect(host.querySelector('[role="alert"]')).not.toBeNull();
+        expect(row().problems).toEqual({});
+      }
+    },
+  );
+
+  it("T15 LIV-10 a signature drawn again after a refusal is uploaded again", async () => {
+    port.uploadPhoto.mockImplementation(async (_m, _b, key) => ({
+      ok: true,
+      photoId: `id-${key as string}`,
+    }));
+    port.submitProof.mockResolvedValue(refused("invalidTime"));
+    await show(<PhotoStep mission={mission()} parcelId={PARCEL} />);
+    await signAndSend();
+    await act(async () => host.querySelector<HTMLButtonElement>("[data-sign]")!.click());
+    await act(async () => host.querySelector("form")!.requestSubmit());
+    await settle();
+    expect(port.uploadPhoto).toHaveBeenCalledTimes(3);
+    const [first, second] = port.submitProof.mock.calls.map(
+      (c) => (c[2] as { proof: { signaturePhotoId: string; photoId: string } }).proof,
+    );
+    expect(second!.signaturePhotoId).not.toBe(first!.signaturePhotoId);
+    expect(second!.photoId).toBe(first!.photoId);
   });
 
   it("T15 LIV-10 the agent rule holds offline: no validation, nothing is sent or queued", async () => {

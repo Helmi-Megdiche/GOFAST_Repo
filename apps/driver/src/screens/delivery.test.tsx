@@ -1,6 +1,6 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { MemoryRouter } from "react-router";
+import { MemoryRouter, useLocation } from "react-router";
 import { IntlProvider } from "use-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { messages } from "@fastgo/i18n";
@@ -170,6 +170,52 @@ describe("delivery code screen (R402, T15, T16)", () => {
     expect(host.textContent).toContain(t.offline.proofFirst);
     expect(host.textContent).not.toContain(t.code.cannotCheck);
     expect(row().items).toHaveLength(1);
+  });
+
+  it.each(["cannotCheck", "held"])(
+    "T16 R402 %s: the same code pressed again is the same event, another code a new one",
+    async (how) => {
+      const bare = mission() as unknown as { items: { offlineCheck: unknown }[] };
+      bare.items[0]!.offlineCheck = null;
+      await open(how === "held" ? ahead : null, bare as never);
+      // `held`: nothing leaves while the earlier action waits, so the events are read once it is gone.
+      const events: { eventId: string; occurredAt: string }[] = [];
+      port.submitProof.mockImplementation(async (_m, _p, request) => {
+        events.push(request as (typeof events)[0]);
+        return refused("offline");
+      });
+      await type("4821");
+      if (how === "held") {
+        expect(host.textContent).toContain(t.offline.proofFirst);
+        localStorage.setItem(queueKey("d1"), JSON.stringify({ items: [] }));
+      } else expect(host.textContent).toContain(t.code.cannotCheck);
+      await type("4821");
+      await type("4821");
+      expect(events.length).toBeGreaterThanOrEqual(2);
+      expect(new Set(events.map((e) => `${e.eventId} ${e.occurredAt}`)).size).toBe(1);
+      await type("1111");
+      expect(events.at(-1)!.eventId).not.toBe(events[0]!.eventId);
+    },
+  );
+
+  it("T16 LIV-10 the queued code is gone (another tab sent it): back to the mission", async () => {
+    let path = "";
+    const Where = () => {
+      path = useLocation().pathname;
+      return null;
+    };
+    await show(
+      <>
+        <CodeStepProbe mission={mission()} parcelId={PARCEL} />
+        <Where />
+      </>,
+    );
+    port.submitProof.mockImplementation(async () => {
+      localStorage.setItem(queueKey("d1"), JSON.stringify({ items: [] }));
+      return refused("offline");
+    });
+    await type("4821");
+    expect(path).toBe("/fr/missions/m1");
   });
 
   it("T16 offline: a wrong code is refused and counted, and nothing is queued", async () => {
