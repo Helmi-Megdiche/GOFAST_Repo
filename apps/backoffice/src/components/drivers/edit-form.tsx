@@ -44,7 +44,22 @@ export function EditForm({
   const zoneText = useTranslations("backoffice.drivers.zone");
   const locale = useLocale() as Locale;
   const { client, reload: reloadSession } = useSession();
-  const [form, setForm] = useState<DriverForm>(() => formFromProfile(profile));
+  // null while the person has typed nothing: the form then follows the profile, also when a live re-read brings a newer one. From the first
+  // edit it keeps what was typed and the profile it started from, so a field the person did not touch is never sent back.
+  const [edit, setEdit] = useState<{ base: DriverProfile; form: DriverForm } | null>(null);
+  const base = edit?.base ?? profile;
+  const form = edit?.form ?? formFromProfile(profile);
+  /** `typedInPart`: a date input holds part of a date, which reads as "" but is an edit too. */
+  const update = (to: (f: DriverForm) => DriverForm, typedInPart = false) =>
+    setEdit((previous) => {
+      const from = previous?.base ?? profile;
+      const next = to(previous?.form ?? formFromProfile(profile));
+      const untouched =
+        !typedInPart &&
+        patchBody(from, next) === null &&
+        JSON.stringify(from) === JSON.stringify(profile);
+      return untouched ? null : { base: from, form: next };
+    });
   const [errors, setErrors] = useState<Partial<Record<FormField, "invalid" | "incomplete">>>({});
   const [outcome, setOutcome] = useState<Outcome>(null);
   const [busy, setBusy] = useState(false);
@@ -59,7 +74,7 @@ export function EditForm({
     return `${name} ${governorate}`;
   };
   const offered = zones
-    .filter((z) => z.active || profile.zones.includes(z.id))
+    .filter((z) => z.active || base.zones.includes(z.id) || form.zones.includes(z.id))
     .sort((a, b) => sortKey(a).localeCompare(sortKey(b), locale));
 
   const send = async (body: DriverProfileChange) => {
@@ -123,7 +138,7 @@ export function EditForm({
       onActivity();
       return;
     }
-    const body = patchBody(profile, form);
+    const body = patchBody(base, form);
     if (body === null) {
       setErrors({});
       setPending(null);
@@ -133,8 +148,12 @@ export function EditForm({
     void send(body);
   };
 
+  // A date typed in part fires no change event while the field still reads "".
+  const typing = (event: { currentTarget: HTMLInputElement }) =>
+    update((f) => f, event.currentTarget.validity.badInput);
+
   const change = (next: Partial<DriverForm>) => {
-    setForm((f) => ({ ...f, ...next }));
+    update((f) => ({ ...f, ...next }));
     setErrors({});
     setOutcome(null);
     setPending(null);
@@ -150,7 +169,7 @@ export function EditForm({
       delete next.zones;
       return next;
     });
-    setForm((f) => ({
+    update((f) => ({
       ...f,
       zones: f.zones.includes(id) ? f.zones.filter((z) => z !== id) : [...f.zones, id],
     }));
@@ -214,6 +233,7 @@ export function EditForm({
               name="insurance_until"
               value={form.insurance}
               onChange={(e) => change({ insurance: e.target.value })}
+              onKeyUp={typing}
             />
           </Field>
           <Field
@@ -226,6 +246,7 @@ export function EditForm({
               name="inspection_until"
               value={form.inspection}
               onChange={(e) => change({ inspection: e.target.value })}
+              onKeyUp={typing}
             />
           </Field>
         </div>

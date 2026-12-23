@@ -23,6 +23,7 @@ import { FINAL_ORDER_STATES, formatKg, formatPhone, type ProofLevel } from "@fas
 import type { Locale } from "@fastgo/i18n";
 import { Link } from "@/i18n/navigation";
 import { canEdit } from "@/lib/edit-order";
+import { sameId } from "@/lib/live";
 import { canCancel, canConfirm, canceledFeeKey } from "@/lib/order-actions";
 import { fetchOrder, type OrderDetail } from "@/lib/orders";
 import { DateTime, Money } from "../format";
@@ -47,7 +48,13 @@ const PROOF_TEXT = {
  */
 export function OrderDetailScreen({ id }: { id: string }) {
   const t = useTranslations("backoffice.orders.detail");
-  const { answer, reload } = useRead((client) => fetchOrder(client, id), id);
+  // Live (LIVE2): a change of this order or of one of its parcels reads it again, quietly.
+  const { answer, reload } = useRead(
+    (client) => fetchOrder(client, id),
+    id,
+    ["order.status", "parcel.status"],
+    (_name, data) => sameId(data.order_id, id),
+  );
   // What the last action answered. It lives here, not in the order: the order is read again after each action and the notice stays.
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const acted = (next: Outcome) => {

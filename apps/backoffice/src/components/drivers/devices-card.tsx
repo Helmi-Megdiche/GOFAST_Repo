@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { Alert, Button, Card } from "@fastgo/ui";
 import { PhoneRegistration } from "./phone-registration";
 import { fetchDevices, revokeDevice, type Device } from "@/lib/drivers";
+import { sameId } from "@/lib/live";
 import { DateTime } from "../format";
 import { Loading, ReadError } from "../orders/read-states";
 import { useRead } from "../orders/use-read";
@@ -39,7 +40,13 @@ export function DevicesCard({
 }) {
   const t = useTranslations("backoffice.drivers.detail.devices");
   const { client, reload: reloadSession } = useSession();
-  const { answer, reload } = useRead((c) => fetchDevices(c, driverId), `devices:${driverId}`);
+  // Live (LIVE2): going on or off duty (a revoke does) reads the phones again, quietly.
+  const { answer, reload } = useRead(
+    (c) => fetchDevices(c, driverId),
+    `devices:${driverId}`,
+    ["driver.position"],
+    (_name, data) => sameId(data.driver_id, driverId),
+  );
   const [confirming, setConfirming] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [outcome, setOutcome] = useState<Outcome>(null);

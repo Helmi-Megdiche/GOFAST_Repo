@@ -41,12 +41,26 @@ export const ALERT_KINDS: readonly StaffAlertKind[] = [
   "attemptsExhausted",
 ];
 
+/** The alerts about cash (R701): the only ones that make the cash screen (A22) read again. */
+export const CASH_ALERT_KINDS: readonly StaffAlertKind[] = [
+  "ceilingWarn",
+  "cashCeiling",
+  "cashNotRemitted",
+  "cashGap",
+  "cashCollectionGap",
+  "cashEscalated",
+];
+
 /** The close code of an ended session: sign in again, never retry with the same session. */
 export const SESSION_ENDED = 4401;
 export const BACKOFF_FIRST_MS = 1_000;
 export const BACKOFF_MAX_MS = 30_000;
 export const SEEN_CAP = 500;
 export const ALERTS_SHOWN = 5;
+
+/** Whether an id in an event's data is this one: ids are uuids, so the case does not count. */
+export const sameId = (value: unknown, id: string): boolean =>
+  typeof value === "string" && value.toLowerCase() === id.toLowerCase();
 
 /** `ws://` or `wss://`, the same host as the page, `/v1/live`. The session cookie goes with it; nothing is put in the address. */
 export function liveUrl(location: { protocol: string; host: string }): string {

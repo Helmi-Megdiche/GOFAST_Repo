@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   ALERT_KINDS,
+  CASH_ALERT_KINDS,
   addAlert,
   alertTarget,
   backoffDelay,
@@ -143,5 +144,21 @@ describe("addAlert", () => {
     expect(addAlert(list, alert({ alert_id: "a5" })).map((a) => a.alert_id)).toEqual(
       list.map((a) => a.alert_id),
     );
+  });
+});
+
+describe("CASH_ALERT_KINDS (R701: what makes A22 read again)", () => {
+  it("is the cash kinds of the alerts, and only them", () => {
+    expect([...CASH_ALERT_KINDS].sort()).toEqual(
+      [
+        "cashCeiling",
+        "cashCollectionGap",
+        "cashEscalated",
+        "cashGap",
+        "cashNotRemitted",
+        "ceilingWarn",
+      ].sort(),
+    );
+    for (const kind of CASH_ALERT_KINDS) expect(ALERT_KINDS).toContain(kind);
   });
 });
