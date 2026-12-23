@@ -2,9 +2,10 @@ post:
   operationId: approvePromoCode
   summary: Approve a draft promo code
   description: >-
-    CMD-10 (XA2). Management approves a `draft`. Never the person who prepared it: 403 SAME_ACTOR, reason `preparedBySelf`.
+    CMD-10 (XA2). Management approves a `draft`. Never the person who prepared it: 403 SAME_ACTOR, reason `preparedBySelf`,
+    before the state. A draft past its end can be approved but never used.
     Written in the audit log (`promoCodeApproved`). Idempotent by key (R202). Refusals, with nothing written: 409 STATE_CONFLICT,
-    reason `notDraft`; 409 KEY_REUSED when the key was used with other content (provisional, XA2).
+    `notDraft` on `status`; 409 KEY_REUSED when the key was used with other content (provisional, XA2).
   tags: [admin]
   x-roles: [management]
   x-replay: key

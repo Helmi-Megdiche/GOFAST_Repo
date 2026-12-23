@@ -34,6 +34,8 @@ patch:
     `demand` it was created with, and gains none. `night` follows the pickup slot: a new `sender.slot` that starts in the night hours
     adds it while it is on, one that starts outside them removes it, and an order that has it keeps its amount in another night slot. Only the
     `surcharge` line and the total then move. `surcharges` names them all before the change is accepted.
+    CMD-10 (provisional, XA2): the order keeps its promo code. When the price is computed again, so is the discount, with the terms of that
+    code, even when it has ended or was stopped since.
     Two steps on the same route: with `accepted_total_millimes: null` nothing is written and the answer (`applied: false`) shows
     the new price and the fields that would change; sent again with that total, the change is written (`applied: true`).
     Replay by state: while the order is editable, a body with a total that changes nothing answers 200 `applied: true` with
