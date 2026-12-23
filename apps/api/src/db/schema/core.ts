@@ -571,7 +571,7 @@ export const claimUploads = core.table("claim_uploads", {
   createdAt: tstz("created_at").notNull(),
 });
 
-/** GH-62 (0120): a driver application; only definers read or write it. */
+/** GH-62 (0121): a driver application; only definers read or write it. */
 export const driverApplications = core.table("driver_applications", {
   id: uuid("id").primaryKey().defaultRandom(),
   reference: text("reference").unique(),
@@ -589,7 +589,7 @@ export const driverApplications = core.table("driver_applications", {
   driverId: uuid("driver_id").references(() => accounts.id),
 });
 
-/** GH-62 (0120): the documents of a driver application, one per kind. */
+/** GH-62 (0121): the documents of a driver application, one per kind. */
 export const driverApplicationFiles = core.table(
   "driver_application_files",
   {

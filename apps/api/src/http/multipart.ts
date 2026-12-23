@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import type { IncomingMessage } from "node:http";
 import busboy from "busboy";
 import type { FastifyInstance, FastifyRequest } from "fastify";
+import { ipKey } from "../auth/ip.ts";
 import { ApiError, type FieldError } from "./errors.ts";
 import type { Operation } from "./spec.ts";
 
@@ -39,6 +40,8 @@ export type MultipartLimits = {
    * on one of them does not fill the others.
    */
   ownSlots?: ReadonlyMap<string, number>;
+  /** An operation of `ownSlots` may also cap the slots one address holds (operationId to cap), keyed by `ipKey`; over it, 429 too. */
+  ownSlotsPerIp?: ReadonlyMap<string, number>;
   /** Review S1 (c): the whole body must arrive within this time (ms), else the request is destroyed. */
   readDeadlineMs?: number;
   /**
@@ -116,18 +119,28 @@ export function registerMultipart(
       limits.ownSlots?.has(operationId) ? operationId : undefined,
       inFlight(operationId) + by,
     );
-  const holds = new WeakMap<IncomingMessage, { held: boolean; closed: boolean }>();
+  // The slots one address holds, under "<operationId> <ipKey>"; an entry at 0 is removed.
+  const usedByIp = new Map<string, number>();
+  const holds = new WeakMap<IncomingMessage, { held: boolean; closed: boolean; ipSlot?: string }>();
   fastify.addHook("onRequest", async (req, reply) => {
     const op = routeOf(req);
     if (!op) return;
     if (limits.ungated?.has(op.operationId)) return;
-    const hold = { held: false, closed: false };
+    const hold: { held: boolean; closed: boolean; ipSlot?: string } = {
+      held: false,
+      closed: false,
+    };
     holds.set(req.raw, hold);
     reply.raw.once("close", () => {
       hold.closed = true;
       if (hold.held) {
         hold.held = false;
         take(op.operationId, -1);
+        if (hold.ipSlot !== undefined) {
+          const left = (usedByIp.get(hold.ipSlot) ?? 1) - 1;
+          if (left > 0) usedByIp.set(hold.ipSlot, left);
+          else usedByIp.delete(hold.ipSlot);
+        }
       }
     });
     // Review S1 (b): before any byte is read.
@@ -177,12 +190,19 @@ export function registerMultipart(
       const hold = holds.get(req.raw);
       if (hold && !hold.closed) {
         const cap = limits.ownSlots?.get(op.operationId) ?? limits.maxInFlight;
-        if (cap !== undefined && inFlight(op.operationId) >= cap) {
+        const ipCap = limits.ownSlotsPerIp?.get(op.operationId);
+        const ipSlot = ipCap === undefined ? undefined : `${op.operationId} ${ipKey(req.ip)}`;
+        const ipFull = ipSlot !== undefined && (usedByIp.get(ipSlot) ?? 0) >= ipCap!;
+        if (ipFull || (cap !== undefined && inFlight(op.operationId) >= cap)) {
           finish(new ApiError("TOO_MANY_ATTEMPTS", [], 1));
           return;
         }
         hold.held = true;
         take(op.operationId, 1);
+        if (ipSlot !== undefined) {
+          hold.ipSlot = ipSlot;
+          usedByIp.set(ipSlot, (usedByIp.get(ipSlot) ?? 0) + 1);
+        }
       }
       // Review S1 (c): a body that does not arrive in time (a slow sender) is cut. A client that leaves before the end is the
       // same case, answered at once.

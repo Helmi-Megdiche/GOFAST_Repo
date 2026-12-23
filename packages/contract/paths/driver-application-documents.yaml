@@ -5,8 +5,9 @@ post:
     Addition to the cahier (BO-11, FE-05). One file per request, 5 MB at most, jpeg, png, webp or pdf (read from the first bytes); it is
     scanned before it is stored. A kind sent again replaces the file (the old one is erased). Order of the answers: 400 on `file`
     (`required`, `tooMany`, `tooLarge`, `badType`); 422 `upload_token` `expired` (one answer for an unknown, expired or already sent
-    token); 422 `file` `tooManyUploads` (30 files stored for one application, PROVISIONAL); 422 `file` `infected`; 503. 429 when too many
-    uploads come from one IP or are being read at once.
+    token); 422 `file` `tooManyUploads` (30 files stored for one application, PROVISIONAL); 422 `file` `infected`; 503. A visitor may have
+    3 uploads at once (PROVISIONAL), and only so many are read at once for everyone: else 429 with Retry-After, so send them one after
+    another.
   tags: [driver]
   x-roles: [public]
   x-replay: none

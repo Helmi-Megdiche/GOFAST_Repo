@@ -920,7 +920,7 @@ export interface paths {
         put?: never;
         /**
          * Add one document to a driver application
-         * @description Addition to the cahier (BO-11, FE-05). One file per request, 5 MB at most, jpeg, png, webp or pdf (read from the first bytes); it is scanned before it is stored. A kind sent again replaces the file (the old one is erased). Order of the answers: 400 on `file` (`required`, `tooMany`, `tooLarge`, `badType`); 422 `upload_token` `expired` (one answer for an unknown, expired or already sent token); 422 `file` `tooManyUploads` (30 files stored for one application, PROVISIONAL); 422 `file` `infected`; 503. 429 when too many uploads come from one IP or are being read at once.
+         * @description Addition to the cahier (BO-11, FE-05). One file per request, 5 MB at most, jpeg, png, webp or pdf (read from the first bytes); it is scanned before it is stored. A kind sent again replaces the file (the old one is erased). Order of the answers: 400 on `file` (`required`, `tooMany`, `tooLarge`, `badType`); 422 `upload_token` `expired` (one answer for an unknown, expired or already sent token); 422 `file` `tooManyUploads` (30 files stored for one application, PROVISIONAL); 422 `file` `infected`; 503. A visitor may have 3 uploads at once (PROVISIONAL), and only so many are read at once for everyone: else 429 with Retry-After, so send them one after another.
          */
         post: operations["addDriverApplicationDocument"];
         delete?: never;
@@ -944,7 +944,7 @@ export interface paths {
         put?: never;
         /**
          * Send a driver application
-         * @description Addition to the cahier (BO-11, FE-05). Sends the application of this token once its six documents are stored. Order of the answers: 400; 429 (30 an hour per IP, PROVISIONAL); 422 `upload_token` `expired`; 422 `documents.<kind>` `missing`, one for each missing document. The same token sent again after success, while it lasts, answers the same reference and time; the body is then ignored and no second application is made. The answer never says anything about the phone (an account, another application). Retention (PROVISIONAL): not sent, erased after 24 hours; refused, 30 days after the decision; never decided, 90 days after it was sent.
+         * @description Addition to the cahier (BO-11, FE-05). Sends the application of this token once its six documents are stored. Order of the answers: 400; 429 (30 an hour per IP, PROVISIONAL); 422 `upload_token` `expired`; 422 `documents.<kind>` `missing`, one for each missing document. The same token sent again after success, while it lasts, answers the same reference and time; the body is then ignored and no second application is made. The answer never says anything about the phone (an account, another application). Retention (PROVISIONAL): not sent, erased by the first daily pass after 24 hours; refused, by the first daily pass after 30 days from the decision; never decided, by the first daily pass after 90 days from the sending.
          */
         post: operations["createDriverApplication"];
         delete?: never;
@@ -1024,7 +1024,7 @@ export interface paths {
         put?: never;
         /**
          * Refuse a driver application
-         * @description Addition to the cahier (BO-11, DR19: Logistique and Admin). The reason is internal; the applicant is not told by the system. 404; 409 `status` `alreadyDecided`. The application is erased 30 days later (PROVISIONAL).
+         * @description Addition to the cahier (BO-11, DR19: Logistique and Admin). The reason is internal; the applicant is not told by the system. 404; 409 `status` `alreadyDecided`. The application is erased by the first daily pass after 30 days (PROVISIONAL).
          */
         post: operations["refuseDriverApplication"];
         delete?: never;
@@ -4611,7 +4611,7 @@ export interface components {
             } | null;
             documents: components["schemas"]["DriverApplicationDocument"][];
             driver_id: components["schemas"]["ResourceId"] | null;
-            /** @description When the application is erased (PROVISIONAL retention). Null when accepted (kept with the driver's file). */
+            /** @description The application is erased by the first daily pass after this time (PROVISIONAL retention). Null when accepted (kept with the driver's file). */
             erase_at: components["schemas"]["UtcTimestamp"] | null;
             full_name: string;
             id: components["schemas"]["ResourceId"];
@@ -4655,7 +4655,7 @@ export interface components {
         };
         DriverApplicationItem: {
             decided_at: components["schemas"]["UtcTimestamp"] | null;
-            /** @description When the application is erased (PROVISIONAL retention). Null when accepted (kept with the driver's file). */
+            /** @description The application is erased by the first daily pass after this time (PROVISIONAL retention). Null when accepted (kept with the driver's file). */
             erase_at: components["schemas"]["UtcTimestamp"] | null;
             full_name: string;
             id: components["schemas"]["ResourceId"];

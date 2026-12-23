@@ -97,7 +97,7 @@ DriverApplicationItem:
       minimum: 0
       description: Other applications sent with this phone and still kept.
     erase_at:
-      description: When the application is erased (PROVISIONAL retention). Null when accepted (kept with the driver's file).
+      description: The application is erased by the first daily pass after this time (PROVISIONAL retention). Null when accepted (kept with the driver's file).
       oneOf: [{ $ref: "common.yaml#/UtcTimestamp" }, { type: "null" }]
   additionalProperties: false
 DriverApplicationList:

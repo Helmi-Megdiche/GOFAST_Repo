@@ -231,7 +231,7 @@ const EXPECTED: Record<string, Expect> = {
   "core.ticket_contacts": { app: [], ro: "none", rls: true },
   // GH-413 (RV-21, 0110): the uploads not sent yet, reached through definers only.
   "core.claim_uploads": { app: [], ro: "none", rls: true },
-  // GH-62 (0120): the driver applications, names and phones: definers only.
+  // GH-62 (0121): the driver applications, names and phones: definers only.
   "core.driver_applications": { app: [], ro: "none", rls: true },
   "core.driver_application_files": { app: [], ro: "none", rls: true },
   // BO-12 (0088): the reply templates, read and written by the definers of fastgo_order_writer only.
@@ -444,7 +444,7 @@ const ERASER: Record<string, Rights> = {
   "core.tickets": { c: { SELECT: ["category", "opened_by", "order_id", "status"] } },
   // GH-413 (0110): expire_claim_uploads.
   "core.claim_uploads": { t: ["DELETE"], c: { SELECT: ["created_at", "file_id"] } },
-  // GH-62 (0120): expire_driver_applications. The UPDATE right is for FOR UPDATE; the policy refuses every change.
+  // GH-62 (0121): expire_driver_applications. The UPDATE right is for FOR UPDATE; the policy refuses every change.
   "core.driver_applications": {
     t: ["DELETE"],
     c: {
@@ -707,7 +707,7 @@ const DRIVER_WRITER: Record<string, Rights> = {
       SELECT: ["client_event_id", "mission_id", "occurred_at", "parcel_id", "received_at"],
     },
   },
-  // GH-62 (0120): the applications and their files; a replaced file is removed (own prefix only, by policy) and queued.
+  // GH-62 (0121): the applications and their files; a replaced file is removed (own prefix only, by policy) and queued.
   "core.driver_applications": {
     t: ["SELECT"],
     c: {

@@ -30,7 +30,7 @@ type Detail = Schemas["DriverApplication"];
 
 const PREFIX = "driverapp";
 const DAY = 24 * 60 * 60_000;
-/** The life of an upload token: `core.driver_application_draft_keep()` (0120), a test compares. */
+/** The life of an upload token: `core.driver_application_draft_keep()` (0121), a test compares. */
 export const UPLOAD_TOKEN_MS = DAY;
 const REASON_MAX_CHARS = 500;
 
@@ -89,7 +89,7 @@ function cursorOf(cursor: string): { at: string; id: string } {
 /**
  * BO-11, FE-05, DR19 (#62): the driver applications. The public can only create one: a captcha gives an upload token, the documents are
  * added one by one (type read from the bytes, scanned before stored), then the application is sent. Staff read and decide through the
- * definers of 0120, which read the stored role. No name, phone, token, reason or IP is logged.
+ * definers of 0121, which read the stored role. No name, phone, token, reason or IP is logged.
  */
 export class DriverApplicationsService {
   private readonly log = new Logger("DriverApplicationsService");

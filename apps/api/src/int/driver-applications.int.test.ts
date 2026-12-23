@@ -753,6 +753,164 @@ describe("decisions", () => {
   });
 });
 
+// Each test holds one transaction open and runs the other call on a second connection: without `for update` in the definer, both fail.
+describe("two connections on one application", () => {
+  async function appConnection(who?: { id: string; role: string }) {
+    const c = new pg.Client({ connectionString: testDb.url("fastgo_app") });
+    await c.connect();
+    await c.query("begin");
+    await c.query("select set_config('app.user_id', $1, true), set_config('app.role', $2, true)", [
+      who?.id ?? "",
+      who?.role ?? "",
+    ]);
+    const pid = (await c.query("select pg_backend_pid() as pid")).rows[0].pid as number;
+    return { c, pid };
+  }
+  async function waitsOnLock(pid: number) {
+    for (let i = 0; i < 400; i += 1) {
+      const r = await q("select wait_event_type from pg_stat_activity where pid = $1", [pid]);
+      if (r.rows[0]?.wait_event_type === "Lock") return;
+      await new Promise((res) => setTimeout(res, 25));
+    }
+    throw new Error(`backend ${pid} never waited on a lock`);
+  }
+
+  it("BO-11 DR19: an acceptance that waits for an uncommitted one is refused, and one driver exists", async () => {
+    const a = await sent();
+    const drivers = () => count("core.accounts where role = 'driver'");
+    const before = await drivers();
+    const first = await appConnection({ id: (await account("admin")).id, role: "admin" });
+    const second = await appConnection({ id: (await account("logistics")).id, role: "logistics" });
+    try {
+      const acceptWith = "select core.accept_driver_application($1, $2, now())";
+      await first.c.query(acceptWith, [a.id, phone()]);
+      const late = second.c.query(acceptWith, [a.id, phone()]).then(
+        () => "accepted",
+        (e: { code?: string; hint?: string }) => `${e.code} ${e.hint}`,
+      );
+      await waitsOnLock(second.pid);
+      await first.c.query("commit");
+      expect(await late).toBe("55000 alreadyDecided");
+      await second.c.query("commit");
+      expect(await drivers()).toBe(before + 1);
+    } finally {
+      await first.c.end();
+      await second.c.end();
+    }
+  });
+
+  it("FE-05: a document that waits for an uncommitted sending answers expired and stores nothing", async () => {
+    const token = await filled();
+    const hash = createHash("sha256").update(token).digest("hex");
+    const at = new Date(clock.now).toISOString();
+    const key = `driverapp/${randomUUID()}`;
+    const first = await appConnection();
+    const second = await appConnection();
+    try {
+      await first.c.query(
+        "select core.submit_driver_application($1, 'Walid Candidat', $2, 'moto', $3)",
+        [hash, phone(), at],
+      );
+      const late = second.c.query(
+        `select core.add_driver_application_file($1, 'cin', $2, 'image/png', 2000, repeat('a', 64), $3) as outcome`,
+        [hash, key, at],
+      );
+      await waitsOnLock(second.pid);
+      await first.c.query("commit");
+      expect((await late).rows[0].outcome).toBe("expired");
+      await second.c.query("commit");
+      expect(await count("core.files where storage_key = $1", [key])).toBe(0);
+    } finally {
+      await first.c.end();
+      await second.c.end();
+    }
+  });
+});
+
+// The policies of 0121, tried as the two definer owners (superuser `set role`); everything is rolled back.
+describe("the definer roles can do no more than the policies say", () => {
+  async function asRole<T>(role: string, work: (c: pg.Client) => Promise<T>): Promise<T> {
+    const c = testDb.superClient;
+    await c.query("begin");
+    try {
+      await c.query(`set local role ${role}`);
+      return await work(c);
+    } finally {
+      await c.query("rollback");
+    }
+  }
+  const present = (key: string) => count("core.files where storage_key = $1", [key]);
+
+  it("BO-11: the driver writer deletes neither a claim file nor a linked application file", async () => {
+    const claim = `claim/${randomUUID()}`;
+    await q(
+      `insert into core.files (id, storage_key, mime_type, size_bytes, sha256, scanned_at, created_at)
+         values (gen_random_uuid(), $1, 'image/png', 1, repeat('a', 64), now(), now())`,
+      [claim],
+    );
+    const { id } = await sent();
+    const linked = (
+      await one(
+        "select x.storage_key as k from core.driver_application_files f join core.files x on x.id = f.file_id where f.application_id = $1 and f.kind = 'cin'",
+        [id],
+      )
+    ).k as string;
+    await asRole("fastgo_driver_writer", async (c) => {
+      for (const key of [claim, linked])
+        expect(
+          (await c.query("delete from core.files where storage_key = $1", [key])).rowCount,
+          key,
+        ).toBe(0);
+      // With no WHERE, only the delete policy decides (no read policy hides a row first).
+      await c.query("delete from core.files");
+      await c.query("reset role");
+      expect([await present(claim), await present(linked)]).toEqual([1, 1]);
+    });
+    await q("delete from core.files where storage_key = $1", [claim]);
+  });
+
+  it("BO-11: the driver writer queues a file erasure and no other outbox topic", async () => {
+    const insert = "insert into core.outbox (topic, payload) values ($1, '{}'::jsonb)";
+    await asRole("fastgo_driver_writer", async (c) => {
+      expect((await c.query(insert, ["file.erase"])).rowCount).toBe(1);
+      await expect(c.query(insert, ["order.confirmed"])).rejects.toMatchObject({ code: "42501" });
+    });
+  });
+
+  it("BO-11: the eraser writes its own audit line with no actor, and no other", async () => {
+    const actor = (await account("admin")).id;
+    const insert = `insert into gestion.audit_events (actor_id, actor_role, action, entity, entity_id, details)
+      values ($1, null, $2, 'driverApplication', 'x', '{}'::jsonb)`;
+    const own = "driverApplication.erased";
+    await asRole("fastgo_account_eraser", async (c) => {
+      expect((await c.query(insert, [null, own])).rowCount).toBe(1);
+    });
+    for (const values of [
+      [null, "driverApplication.accepted"],
+      [actor, own],
+    ])
+      await asRole("fastgo_account_eraser", async (c) => {
+        await expect(c.query(insert, values), String(values)).rejects.toMatchObject({
+          code: "42501",
+        });
+      });
+  });
+
+  it("BO-11: the eraser locks an application and cannot change it", async () => {
+    const { id } = await sent();
+    await asRole("fastgo_account_eraser", async (c) => {
+      const locked = await c.query(
+        "select id from core.driver_applications where id = $1 for update",
+        [id],
+      );
+      expect(locked.rowCount).toBe(1);
+      await expect(
+        c.query("update core.driver_applications set stored_uploads = 0 where id = $1", [id]),
+      ).rejects.toMatchObject({ code: "42501" });
+    });
+  });
+});
+
 describe("erasure and privacy", () => {
   const age = (id: string, column: string, interval: string) =>
     q(`update core.driver_applications set ${column} = now() - $2::interval where id = $1`, [

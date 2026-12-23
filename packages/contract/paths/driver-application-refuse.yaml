@@ -3,7 +3,7 @@ post:
   summary: Refuse a driver application
   description: >-
     Addition to the cahier (BO-11, DR19: Logistique and Admin). The reason is internal; the applicant is not told by the system.
-    404; 409 `status` `alreadyDecided`. The application is erased 30 days later (PROVISIONAL).
+    404; 409 `status` `alreadyDecided`. The application is erased by the first daily pass after 30 days (PROVISIONAL).
   tags: [driver]
   x-roles: [logistics, admin]
   x-replay: state

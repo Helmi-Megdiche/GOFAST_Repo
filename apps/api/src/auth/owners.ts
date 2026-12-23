@@ -86,7 +86,7 @@ const CLAIMS = new Set([
 const CONTACT = new Set([
   "getCaptchaChallenge",
   "createContactRequest",
-  // GH-62: public too; the upload token is the proof, checked by the definers of 0120.
+  // GH-62: public too; the upload token is the proof, checked by the definers of 0121.
   "startDriverApplication",
   "addDriverApplicationDocument",
   "createDriverApplication",
@@ -294,7 +294,7 @@ const DRIVER = new Set([
   "getDriver",
   "createDriver",
   "openDriverPhoneRegistration",
-  // GH-62: the definers of 0120 read the stored role themselves.
+  // GH-62: the definers of 0121 read the stored role themselves.
   "listDriverApplications",
   "getDriverApplication",
   "getDriverApplicationDocument",

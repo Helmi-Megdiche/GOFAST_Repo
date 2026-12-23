@@ -6,6 +6,9 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../app.ts";
 import { ClaimAttachmentsController } from "../claims/attachments.controller.ts";
 import { ClaimAttachmentsService } from "../claims/attachments.service.ts";
+import { DriverApplicationsController } from "../driver-applications/driver-applications.controller.ts";
+import { DriverApplicationsService } from "../driver-applications/driver-applications.service.ts";
+import { ApiError } from "../http/errors.ts";
 import { MemoryFileStore } from "../files/file-store.ts";
 import { MULTIPART_IP_GATE } from "../http/tokens.ts";
 import { PROVISIONAL } from "../provisional.ts";
@@ -43,11 +46,22 @@ beforeAll(async () => {
   app = await createApp(
     { trustProxy: false },
     {
-      controllers: [ContactController, ClaimAttachmentsController],
+      controllers: [ContactController, ClaimAttachmentsController, DriverApplicationsController],
       providers: [
         { provide: ContactService, useValue: service },
         // No session here: a claim upload that is read is then answered 401, never reaching the service.
         { provide: ClaimAttachmentsService, useValue: {} },
+        {
+          // A stub: the token "refused" is refused, any other stores.
+          provide: DriverApplicationsService,
+          useValue: {
+            async addDocument(input: { upload_token: string }) {
+              if (input.upload_token === "refused")
+                throw new ApiError("RULE_REFUSED", [{ name: "upload_token", reason: "expired" }]);
+              return { kind: "cin", content_type: "application/pdf", size_bytes: 5 };
+            },
+          },
+        },
         {
           // The gate counts per `x-test-client` (a header the real gate never reads: it uses req.ip). Only the test's ip is the same.
           provide: MULTIPART_IP_GATE,
@@ -96,11 +110,15 @@ type Sent = {
   req: ClientRequest;
   res: Promise<{ status: number; body: string; at: number; retryAfter?: string }>;
 };
-/** A request that writes `firstChunk` and then waits: its body is never finished unless the test ends it. */
+/**
+ * A request that writes `firstChunk` and then waits: its body is never finished unless the test ends it. Another loopback address as
+ * `localAddress` is another client for `req.ip`.
+ */
 function open(
   firstChunk: Buffer | string,
   extra: Record<string, string> = {},
   path = "/v1/contact-requests",
+  localAddress?: string,
 ): Sent {
   const req = request({
     host: "127.0.0.1",
@@ -108,6 +126,7 @@ function open(
     path,
     method: "POST",
     headers: headers(extra),
+    localAddress,
   });
   const res = new Promise<{ status: number; body: string; at: number; retryAfter?: string }>(
     (resolve, reject) => {
@@ -243,6 +262,60 @@ describe("GH-413: claim uploads have their own slots", () => {
     expect((await claimUpload()).status).toBe(401); // read, then refused by the guard: no session
     for (const h of holders) h.req.destroy();
     await until(() => control().inFlight() === 0, "shared slots released");
+  });
+});
+
+describe("GH-62: one address cannot hold every driver application upload slot", () => {
+  const PATH = "/v1/driver-application-uploads/documents";
+  const PER_IP = PROVISIONAL.driverApplicationUploadsMaxInFlightPerIp;
+  const OTHER = "127.0.0.2";
+  const slots = () => control().inFlight("addDriverApplicationDocument");
+  const fileHead = `--${BOUNDARY}\r\nContent-Disposition: form-data; name="file"; filename="a.pdf"\r\n\r\n%PDF-`;
+  const hold = (from?: string) => open(fileHead, {}, PATH, from);
+  const add = (token = "a".repeat(43), from?: string) => {
+    const form = multipartForm({ upload_token: token, kind: "cin" }, [
+      { filename: "a.pdf", type: "application/pdf", bytes: Buffer.from("%PDF-") },
+    ]);
+    const s = open(form.payload, { "content-type": form.headers["content-type"]! }, PATH, from);
+    s.req.end();
+    return s.res;
+  };
+
+  it("the values: the cap per address is under the total", () => {
+    expect(PER_IP).toBe(3);
+    expect(PROVISIONAL.driverApplicationUploadsMaxInFlight).toBe(8);
+  });
+
+  it("a 4th held body from one address is 429 before it is read, while another address passes", async () => {
+    const holders = Array.from({ length: PER_IP }, () => hold());
+    await until(() => slots() === PER_IP, "the address holds its slots");
+    const over = open(fileHead, { "content-length": String(6 * 1024 * 1024) }, PATH);
+    const r = await over.res;
+    expect(r.status).toBe(429);
+    expect(r.retryAfter).toBe("1");
+    expect(slots()).toBe(PER_IP);
+    over.req.destroy();
+    expect((await add(undefined, OTHER)).status).toBe(201);
+    for (const h of holders) h.req.destroy();
+    await until(() => slots() === 0, "slots released");
+  });
+
+  it("the address gets its slot back after a success, a refusal and a cut connection", async () => {
+    const holders = Array.from({ length: PER_IP - 1 }, () => hold());
+    await until(() => slots() === PER_IP - 1, "all but one of the address's slots");
+    const free = () => until(() => slots() === PER_IP - 1, "the last slot is free again");
+    for (let i = 0; i < 2; i += 1) {
+      expect((await add()).status).toBe(201);
+      await free();
+      expect((await add("refused")).status).toBe(422);
+      await free();
+      const cut = hold();
+      await until(() => slots() === PER_IP, "the last slot taken");
+      cut.req.destroy();
+      await free();
+    }
+    for (const h of holders) h.req.destroy();
+    await until(() => slots() === 0, "slots released");
   });
 });
 

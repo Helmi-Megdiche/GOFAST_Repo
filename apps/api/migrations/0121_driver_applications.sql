@@ -1,4 +1,4 @@
--- GH-62 (BO-11, FE-05, DR19): the applications of people who want to drive. 0118 and 0119 belong to other open lanes.
+-- GH-62 (BO-11, FE-05, DR19): the applications of people who want to drive. 0119 and 0120 belong to other open lanes.
 --
 -- * The public can only create: a captcha gives an upload token (only its sha256 is stored), documents are added one by one, then the
 --   application is sent. Until then it is a `draft` with no personal column; staff never see a draft.

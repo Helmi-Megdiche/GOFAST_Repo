@@ -150,11 +150,14 @@ export const PROVISIONAL = {
    * - `driverApplicationStartsPerIp`: captcha answers turned into an upload token, per IP;
    * - `driverApplicationSendsPerIp`: applications sent, per IP;
    * - `driverApplicationUploadsMaxInFlight`: document uploads read or scanned at once by one api process, outside the shared slots;
-   * - `driverApplicationMaxStoredUploads`: files stored for one application, replaced ones included (the SQL repeats it, 0120).
+   * - `driverApplicationUploadsMaxInFlightPerIp`: how many of them one address may hold, so that it cannot hold them all; Tunisian
+   *   carriers share addresses between subscribers, so not 1;
+   * - `driverApplicationMaxStoredUploads`: files stored for one application, replaced ones included (the SQL repeats it, 0121).
    */
   driverApplicationStartsPerIp: { limit: 10, windowMs: 60 * 60_000 },
   driverApplicationSendsPerIp: { limit: 30, windowMs: 60 * 60_000 },
-  driverApplicationUploadsMaxInFlight: 4,
+  driverApplicationUploadsMaxInFlight: 8,
+  driverApplicationUploadsMaxInFlightPerIp: 3,
   driverApplicationMaxStoredUploads: 30,
   /** Session cookie name. */
   cookieName: "session",
