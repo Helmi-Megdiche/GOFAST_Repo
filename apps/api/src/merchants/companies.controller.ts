@@ -16,7 +16,7 @@ type ListParams = {
   limit?: number | string;
 };
 
-/** The company reads (BO-10, DR12). The guard has already checked the role, the query and the id against the contract. */
+/** The company reads (BO-10, DR12, PRO-01). The guard has already checked the role, the query and the id against the contract. */
 @Controller("v1")
 export class CompaniesController {
   constructor(@Inject(CompaniesService) private readonly companies: CompaniesService) {}
@@ -35,6 +35,14 @@ export class CompaniesController {
       cursor: query.cursor,
       limit,
     });
+  }
+
+  /** PRO-01: a merchant's `accountId` is its company (`toActor`); RLS `companies_select` gives that row only. */
+  @Get("me/company")
+  @HttpCode(200)
+  @Operation("getMyCompany")
+  getMyCompany(@Req() req: FastifyRequest): Promise<CompanyOut> {
+    return this.companies.get(req.actor!, req.actor!.accountId);
   }
 
   @Get("companies/:id")

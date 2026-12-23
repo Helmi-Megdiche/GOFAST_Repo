@@ -3,12 +3,17 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import { CLAIM_MESSAGE_MAX_CHARS } from "@fastgo/domain";
-import { Alert, Button, Card, Field, Ltr, Select, Textarea } from "@fastgo/ui";
+import {
+  CLAIM_MESSAGE_MAX_CHARS,
+  isValidTrackingCode,
+  normalizeTrackingCode,
+} from "@fastgo/domain";
+import { Alert, Button, Card, Field, Icon, Input, Ltr, Select, Textarea } from "@fastgo/ui";
 import { Link, useRouter } from "@/i18n/navigation";
 import { CLAIM_CATEGORIES, type ClaimCategory } from "@/lib/data/claim-model";
 import { AuthRequiredError } from "@/lib/api/errors";
 import { leaveForSignInOnce } from "@/lib/api/unauthorized";
+import { ORDER_SPACES, type OrderSpace } from "@/lib/account/order-space";
 import { claimsPort } from "@/lib/data";
 import type { ClaimContext } from "@/lib/data/claims";
 import { useSession } from "@/lib/data/use-session";
@@ -26,13 +31,15 @@ type Ready = Extract<ClaimContext, { status: "ready" }>;
 /**
  * C07, new claim (ESP-06). `?commande=<code>` (the CMD-08 link) opens the form for that order;
  * `?facture=<number>` ("Contester" on C05) for one of that invoice's orders: with several, the
- * client must pick one first. The URL is the source of truth, as on C02.
+ * client must pick one first. The URL is the source of truth, as on C02. A company has no invoice
+ * page, so `?facture` is ignored there, and without `?commande` it types the tracking number.
  */
-export function ClaimNew() {
+export function ClaimNew({ space }: { space: OrderSpace }) {
+  const { claims, merchant } = ORDER_SPACES[space];
   const t = useTranslations("claims.new");
   const params = useSearchParams();
   const commande = params.get("commande");
-  const facture = params.get("facture");
+  const facture = merchant ? null : params.get("facture");
   const { state, reload } = useLoader(
     (session) => claimsPort().context(session, { commande, facture }),
     `${commande}|${facture}`,
@@ -62,7 +69,7 @@ export function ClaimNew() {
       <Card className="flex flex-col items-start gap-3">
         <h2 className="text-h4">{t("notFound.title")}</h2>
         <p className="text-muted">{t("notFound.text")}</p>
-        <Button as={Link} href="/compte/reclamations" variant="secondary">
+        <Button as={Link} href={claims} variant="secondary">
           {t("back")}
         </Button>
       </Card>
@@ -71,7 +78,11 @@ export function ClaimNew() {
   const context = state.data;
   return (
     <div className="flex flex-col gap-6">
-      <Link href="/compte/reclamations" className="text-sm font-semibold text-orange-dark">
+      <Link
+        href={claims}
+        className="flex items-center gap-1.5 self-start text-sm font-semibold text-orange-dark"
+      >
+        <Icon name="al" size="sm" />
         {t("back")}
       </Link>
       {context.invoiceNumber ? (
@@ -81,7 +92,7 @@ export function ClaimNew() {
         <PickOrder context={context} />
       ) : (
         <div className="grid items-start gap-6 md:grid-cols-[minmax(0,1fr)_340px]">
-          <ClaimForm key={context.selected?.code ?? ""} context={context} />
+          <ClaimForm key={context.selected?.code ?? ""} context={context} space={space} />
           <ClaimRules order={context.selected} />
         </div>
       )}
@@ -153,8 +164,10 @@ function PickOrder({ context }: { context: Ready }) {
 
 type Errors = Partial<Record<"order" | "category" | "message" | "attachments", string>>;
 
-function ClaimForm({ context }: { context: Ready }) {
+function ClaimForm({ context, space }: { context: Ready; space: OrderSpace }) {
+  const { base, claims, merchant } = ORDER_SPACES[space];
   const t = useTranslations("claims.new");
+  const m = useTranslations("merchantOrders");
   const c = useTranslations("claims.category");
   const o = useTranslations("offers");
   const e = useTranslations("claims.new.errors");
@@ -166,6 +179,8 @@ function ClaimForm({ context }: { context: Ready }) {
   const formRef = useRef<HTMLFormElement>(null);
   const attachId = useId();
   const fromInvoice = context.invoiceNumber !== null;
+  // A company may have thousands of orders: it types the number instead of picking it in a list.
+  const typed = merchant && !context.selected;
   const [orderCode, setOrderCode] = useState(context.selected?.code ?? "");
   const [category, setCategory] = useState<ClaimCategory | "">(fromInvoice ? "billing" : "");
   const [message, setMessage] = useState("");
@@ -191,7 +206,10 @@ function ClaimForm({ context }: { context: Ready }) {
     event.preventDefault();
     if (busy || !session) return;
     const next: Errors = {};
-    if (!orderCode) next.order = e("orderRequired");
+    if (typed) {
+      if (!orderCode.trim()) next.order = e("numberRequired");
+      else if (!isValidTrackingCode(orderCode)) next.order = e("numberInvalid");
+    } else if (!orderCode) next.order = e("orderRequired");
     if (!category) next.category = e("categoryRequired");
     if (!message.trim()) next.message = e("messageRequired");
     else if (port.messageProblem(message)) {
@@ -205,8 +223,9 @@ function ClaimForm({ context }: { context: Ready }) {
       return;
     }
     setBusy(true);
+    const code = typed ? normalizeTrackingCode(orderCode) : orderCode;
     const fingerprint = JSON.stringify([
-      orderCode,
+      code,
       category,
       context.invoiceNumber,
       message,
@@ -216,7 +235,7 @@ function ClaimForm({ context }: { context: Ready }) {
       const result = await port.create(
         session,
         {
-          orderCode,
+          orderCode: code,
           category: category as ClaimCategory,
           invoiceNumber: context.invoiceNumber,
           message,
@@ -226,12 +245,15 @@ function ClaimForm({ context }: { context: Ready }) {
       );
       if (result.status === "created") {
         keys.forget(fingerprint);
-        router.push(`/compte/reclamations/${result.ref}`);
+        router.push(`${claims}/${result.ref}`);
         return;
       }
       if (result.error === "messageTooLong") {
         // The server counts the text as sent: the field says so, as the form would have.
         setErrors({ message: e("messageTooLong", { max: CLAIM_MESSAGE_MAX_CHARS }) });
+        setFocusNonce((n) => n + 1);
+      } else if (typed && result.error === "orderNotFound") {
+        setErrors({ order: e("notInCompany") });
         setFocusNonce((n) => n + 1);
       } else setProblem(e("refused"));
     } catch (error) {
@@ -254,6 +276,23 @@ function ClaimForm({ context }: { context: Ready }) {
             <span className="font-medium text-ink">{t("order")}</span>
             <Ltr mono>{orderCode}</Ltr>
           </p>
+        ) : typed ? (
+          <div className="flex flex-col gap-1">
+            <Field label={t("number")} error={errors.order} hint={t("numberHint")} required>
+              <Input
+                value={orderCode}
+                onChange={(event) => setOrderCode(event.target.value)}
+                dir="ltr"
+                autoComplete="off"
+                autoCapitalize="characters"
+                spellCheck={false}
+                className="font-mono"
+              />
+            </Field>
+            <Link href={base} className="self-start text-sm font-semibold text-orange-dark underline">
+              {m("viewOrders")}
+            </Link>
+          </div>
         ) : (
           <Field label={t("order")} error={errors.order} required>
             <Select value={orderCode} onChange={(event) => setOrderCode(event.target.value)}>

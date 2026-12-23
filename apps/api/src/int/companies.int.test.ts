@@ -131,6 +131,31 @@ describe("BO-10 companies", () => {
     }
   });
 
+  it("PRO-01: an admin and a user read their own company, another company gets its own; an individual, staff and no session do not", async () => {
+    const other = await codMerchant(testDb, { name: "Autre Boutique" });
+    const user = await account(testDb, "merchant");
+    await q(
+      "insert into core.company_members (company_id, account_id, role) values ($1, $2, 'user')",
+      [merchant.company, user],
+    );
+    const mine = async (id: string) => get("/v1/me/company", await signIn(id, "merchant"));
+    for (const id of [merchant.member, user]) {
+      const r = await mine(id);
+      expect(r.statusCode, r.body).toBe(200);
+      expect(r.json()).toMatchObject({
+        id: merchant.company,
+        legal_name: "Zed Boutique",
+        tax_number: null,
+        status: "active",
+      });
+    }
+    const theirs = await mine(other.member);
+    expect(theirs.json()).toMatchObject({ id: other.company, legal_name: "Autre Boutique" });
+    for (const role of ["individual", "agent", "admin"])
+      expect((await get("/v1/me/company", await staff(role))).statusCode, role).toBe(403);
+    expect((await get("/v1/me/company", "")).statusCode).toBe(401);
+  });
+
   it("BO-10: q finds a part of the name or the start of the tax number, case ignored, LIKE characters as themselves", async () => {
     await company("Pourcent 100% Bio", "7778888B");
     await company("Pourcent 1000 Bio");

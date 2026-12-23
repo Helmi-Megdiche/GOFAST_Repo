@@ -3,9 +3,10 @@
 import { useId, useState, type FormEvent } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { CLAIM_MESSAGE_MAX_CHARS } from "@fastgo/domain";
-import { Alert, Button, Card, Field, KeyValue, Ltr, Textarea } from "@fastgo/ui";
+import { Alert, Button, Card, Field, Icon, KeyValue, Ltr, Textarea } from "@fastgo/ui";
 import { DateTime } from "@/components/money";
 import { Link } from "@/i18n/navigation";
+import { ORDER_SPACES, type OrderSpace } from "@/lib/account/order-space";
 import { claimsPort } from "@/lib/data";
 import type { ClaimDetail, ClaimMessageView } from "@/lib/data/claims";
 import { AuthRequiredError } from "@/lib/api/errors";
@@ -23,7 +24,8 @@ import {
 import { useLoader } from "./use-loader";
 
 /** C07, one claim (ESP-06): the thread without internal notes (T30), the reply, the reopening (R804). */
-export function ClaimDetailView({ reference }: { reference: string }) {
+export function ClaimDetailView({ reference, space }: { reference: string; space: OrderSpace }) {
+  const { claims } = ORDER_SPACES[space];
   const t = useTranslations("claims.detail");
   const { state, reload } = useLoader((session) => claimsPort().get(session, reference), reference);
   // Kept here, not in Found: the page shows "loading" while it reloads, which would drop the notice.
@@ -53,14 +55,20 @@ export function ClaimDetailView({ reference }: { reference: string }) {
       <Card className="flex flex-col items-start gap-3">
         <h2 className="text-h4">{t("notFound.title")}</h2>
         <p className="text-muted">{t("notFound.text")}</p>
-        <Button as={Link} href="/compte/reclamations" variant="secondary">
+        <Button as={Link} href={claims} variant="secondary">
           {t("back")}
         </Button>
       </Card>
     );
   }
   return (
-    <Found claim={state.data.claim} onChanged={reload} notice={notice} setNotice={setNotice} />
+    <Found
+      claim={state.data.claim}
+      space={space}
+      onChanged={reload}
+      notice={notice}
+      setNotice={setNotice}
+    />
   );
 }
 
@@ -68,20 +76,27 @@ type Notice = "notClosed" | "closedNow" | null;
 
 function Found({
   claim,
+  space,
   onChanged,
   notice,
   setNotice,
 }: {
   claim: ClaimDetail;
+  space: OrderSpace;
   onChanged: () => void;
   notice: Notice;
   setNotice: (notice: Notice) => void;
 }) {
   const t = useTranslations("claims.detail");
   const c = useTranslations("claims.category");
+  const { base, claims, merchant } = ORDER_SPACES[space];
   return (
     <div className="flex flex-col gap-6">
-      <Link href="/compte/reclamations" className="text-sm font-semibold text-orange-dark">
+      <Link
+        href={claims}
+        className="flex items-center gap-1.5 self-start text-sm font-semibold text-orange-dark"
+      >
+        <Icon name="al" size="sm" />
         {t("back")}
       </Link>
       <div className="flex flex-wrap items-start justify-between gap-4">
@@ -104,9 +119,9 @@ function Found({
         <div className="flex min-w-0 flex-col gap-4">
           <Card className="flex flex-col gap-4">
             <h3 className="text-h5">{t("thread")}</h3>
-            <ul className="flex flex-col gap-4">
+            <ul className="flex flex-col gap-3">
               {claim.messages.map((message) => (
-                <MessageItem key={message.id} message={message} />
+                <MessageItem key={message.id} message={message} merchant={merchant} />
               ))}
             </ul>
           </Card>
@@ -135,7 +150,7 @@ function Found({
         <div className="flex min-w-0 flex-col gap-4">
           <Card className="flex flex-col gap-3">
             <LinkedOrder order={claim.order} />
-            {claim.invoiceNumber ? (
+            {claim.invoiceNumber && !merchant ? (
               <KeyValue
                 items={[
                   {
@@ -153,7 +168,7 @@ function Found({
               />
             ) : null}
             <Link
-              href={`/compte/commandes/${claim.order.code}`}
+              href={`${base}/${claim.order.code}`}
               className="text-sm font-semibold text-orange-dark"
             >
               {t("viewOrder")}
@@ -166,21 +181,31 @@ function Found({
   );
 }
 
-function MessageItem({ message }: { message: ClaimMessageView }) {
+/** C07: the account's messages on a neutral fill, GOFAST's on the soft orange with a border. */
+function MessageItem({ message, merchant }: { message: ClaimMessageView; merchant: boolean }) {
   const t = useTranslations("claims.detail");
+  const own = message.from === "you";
   return (
-    <li className="flex flex-col gap-1 border-b border-line pb-4 last:border-b-0 last:pb-0">
+    <li
+      className={`flex flex-col gap-1 rounded-lg border px-4 py-3 ${
+        own ? "border-transparent bg-fill-subtle" : "border-orange-border bg-orange-light"
+      }`}
+    >
       <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted">
         <span className="font-medium text-ink">
-          {message.from === "you" ? t("you") : t("staff")}
+          {/* A colleague may have written it: a company reads "your company", not "you". */}
+          {own ? t(merchant ? "company" : "you") : t("staff")}
         </span>
         <DateTime value={message.at} />
       </p>
-      <p className="whitespace-pre-line">{message.body}</p>
+      {/* Written by a person, in any language: the text picks its own direction. */}
+      <p dir="auto" className="whitespace-pre-line">
+        {message.body}
+      </p>
       {message.attachments.length > 0 ? (
         <ul aria-label={t("attachments")} className="flex flex-wrap gap-2 text-sm">
           {message.attachments.map((file, index) => (
-            <li key={`${file.name}-${index}`} className="rounded-sm bg-fill-subtle px-2 py-1">
+            <li key={`${file.name}-${index}`} className="rounded-sm border border-line px-2 py-1">
               <bdi dir="ltr">{file.name}</bdi>
             </li>
           ))}

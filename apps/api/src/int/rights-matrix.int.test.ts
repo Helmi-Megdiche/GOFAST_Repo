@@ -1419,6 +1419,11 @@ const DEFS: Record<string, Def> = {
       url: `/v1/cod-payouts/${await newPayout(actor.role === "merchant" ? actor.company : undefined)}/pdf`,
     }),
   },
+  // PRO-01: the merchant's own company, named by the session.
+  getMyCompany: {
+    success: 200,
+    prepare: async () => ({ method: "GET", url: "/v1/me/company" }),
+  },
   // MER7 (EX11): the merchant's own company, named by the session.
   getMerchantDashboard: {
     success: 200,

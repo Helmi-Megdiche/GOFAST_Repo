@@ -138,7 +138,7 @@ export function createApiClaims(client: Client): ClaimsPort {
       return { status: "found", claim: detailOf(data) };
     },
 
-    async context(_session, query): Promise<ClaimContext> {
+    async context(session, query): Promise<ClaimContext> {
       // No invoice is hers here: the invoices are not on the api yet, so none can be contested.
       if (query.facture) return { status: "notFound" };
       if (query.commande) {
@@ -152,6 +152,10 @@ export function createApiClaims(client: Client): ClaimsPort {
           ],
           selected: orderInfo(order.tracking_number, order.service),
         };
+      }
+      // A company may have thousands of orders: it types the number, so no list is read (ESP-06).
+      if (session.kind === "merchant") {
+        return { status: "ready", invoiceNumber: null, orders: [], selected: null };
       }
       const all = await listAll(client);
       return {

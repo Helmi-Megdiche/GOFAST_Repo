@@ -472,6 +472,8 @@ export const ROWS: Row[] = [
       write("createPickupPoint"),
       write("updatePickupPoint"),
       write("deletePickupPoint"),
+      // PRO-01: the company page. Read only: DR13 keeps "modify a client" to staff.
+      read("getMyCompany"),
     ],
   },
   {

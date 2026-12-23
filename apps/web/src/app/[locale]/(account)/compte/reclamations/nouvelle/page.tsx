@@ -22,7 +22,7 @@ function NewClaim() {
       <RequireSession kind="customer">
         <Suspense>
           <FeatureGate feature="claims">
-            <ClaimNew />
+            <ClaimNew space="customer" />
           </FeatureGate>
         </Suspense>
       </RequireSession>

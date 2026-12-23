@@ -253,6 +253,8 @@ paths:
     $ref: paths/me-recipients.yaml
   /v1/me/recipients/{id}:
     $ref: paths/me-recipients-id.yaml
+  /v1/me/company:
+    $ref: paths/me-company.yaml
   /v1/me/team:
     $ref: paths/me-team.yaml
   /v1/me/team/{account_id}:
