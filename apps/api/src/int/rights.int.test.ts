@@ -1711,6 +1711,9 @@ const INVOICE_WRITER: Record<string, Rights> = {
   "gestion.ttn_submissions": { t: ["INSERT", "SELECT", "UPDATE"] },
   "gestion.staff_alerts": {
     c: {
+      // RA10 (0114): TTN's acceptance closes the open ttnDuplicate alert of the document.
+      SELECT: ["dedupe_key", "handled_at"],
+      UPDATE: ["handled_at"],
       INSERT: [
         "created_at",
         "dedupe_key",

@@ -633,6 +633,14 @@ async function acceptedInvoice(ttn: FakeTtn) {
 const alertsFor = (kind: string, entityId: string) =>
   rows("select * from gestion.staff_alerts where kind = $1 and entity_id = $2", [kind, entityId]);
 
+const updatesOf = async (alertId: string) =>
+  (
+    await rows(
+      "select payload from core.outbox where topic = 'live' and payload ->> 'name' = 'alert.updated' and payload -> 'data' ->> 'alert_id' = $1",
+      [alertId],
+    )
+  ).map((r) => r.payload);
+
 describe("T23 FIN-04 R604: a credit note goes to TTN after its invoice", () => {
   beforeEach(drain);
 
@@ -850,12 +858,49 @@ describe("T23 FIN-04 R604: a credit note goes to TTN after its invoice", () => {
       expect(await alertsFor("ttnCreditNoteRejected", inv.order)).toEqual([]);
       expect(await rows("select 1 from gestion.staff_alerts where kind = 'ttnDown'")).toEqual([]);
       expect(lines[0]).toBe(`ttn: ${kind} ${note?.id ?? inv.id} duplicate, not found yet`);
+      expect(alerts[0]).toMatchObject({ handled_at: null, handled_by: null });
       known = true;
-      expect(await pass(16_000_000)).toEqual(tally({ claimed: 1, accepted: 1 }));
+      const accepted = at(16_000_000)();
+      expect(await run(client, () => accepted, { log: (l) => lines.push(l) })).toEqual(
+        tally({ claimed: 1, accepted: 1 }),
+      );
       expect((await row()).status).toBe("accepted");
       expect(submits).toBe(1);
+      // the server closes the alert: nobody behind it
+      expect((await alertsFor("ttnDuplicate", inv.order))[0]).toMatchObject({
+        handled_at: accepted,
+        handled_by: null,
+      });
+      expect(await updatesOf(alerts[0]!.id)).toEqual([
+        expect.objectContaining({
+          data: { alert_id: alerts[0]!.id, state: "handled", recipient_role: "accountant" },
+        }),
+      ]);
     });
   }
+
+  it("T23 R604 accepted later: an alert a person already handled is not touched", async () => {
+    const inv = await invoice();
+    const ttn = new FakeTtn();
+    await ttn.submit("<x/>", { number: inv.number, sellerTaxId: SELLER });
+    let known = false;
+    const client: TtnClient = {
+      find: async (n) => (known ? ttn.find(n) : null),
+      submit: (x, m) => ttn.submit(x, m),
+    };
+    await run(client, at());
+    await run(client, at(4_000_000));
+    const who = await account(db, "accountant");
+    await db.superClient.query(
+      "update gestion.staff_alerts set handled_at = '2026-12-01T08:00:00Z', handled_by = $2 where kind = 'ttnDuplicate' and entity_id = $1",
+      [inv.order, who],
+    );
+    const before = (await alertsFor("ttnDuplicate", inv.order))[0]!;
+    known = true;
+    expect(await run(client, at(8_000_000))).toEqual(tally({ claimed: 1, accepted: 1 }));
+    expect((await alertsFor("ttnDuplicate", inv.order))[0]).toEqual(before);
+    expect(await updatesOf(before.id)).toHaveLength(1); // the person's own handling only
+  });
 
   it("T23 R604 TTN goes down right after a duplicate answer: the duplicate is counted, and the document is never submitted again", async () => {
     const inv = await invoice();

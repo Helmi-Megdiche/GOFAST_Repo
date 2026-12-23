@@ -7,6 +7,8 @@
 --   PROVISIONAL (RA10).
 -- * A TTN `duplicate` that `find` cannot explain: the row is counted (`duplicates`), never submitted again, and the accountant gets ONE
 --   `ttnDuplicate` alert at the second one. PROVISIONAL (RA10): the first may be TTN's own delay.
+-- * The alerts of the kept list (0113): TTN's acceptance closes the document's open `ttnDuplicate` alert (handled by nobody, as the server
+--   closes); `ttnCreditNoteRejected` closes only by a click. PROVISIONAL (RA10).
 -- * The credit note's reason is staff text: it is not in the payload, so never in the file sent.
 --
 -- RV-21 as in 0066: the app reads under RLS and writes nothing; the writers are the definers and the insert triggers of fastgo_invoice_writer.
@@ -80,6 +82,12 @@ alter table gestion.staff_alerts add constraint staff_alerts_kind
          'proofCodeRepeated', 'proofRejected', 'proofTampered', 'proofStateChanged', 'missionRefusals',
          'proofFar', 'driverAlertsRepeated', 'ttnDown', 'ttnRejected', 'confirmationWaiting', 'attemptsExhausted',
          'agentValidationRequested', 'proofMissing', 'ttnDuplicate', 'ttnCreditNoteRejected'));
+
+-- What gestion.ttn_accepted needs to close a ttnDuplicate alert, and no more.
+grant select (dedupe_key, handled_at), update (handled_at) on gestion.staff_alerts to fastgo_invoice_writer;
+create policy invoice_writer_select on gestion.staff_alerts for select to fastgo_invoice_writer using (kind = 'ttnDuplicate');
+create policy invoice_writer_update on gestion.staff_alerts for update to fastgo_invoice_writer
+  using (kind = 'ttnDuplicate') with check (kind = 'ttnDuplicate');
 
 -- ---- the steps of the worker, keyed on the document --------------------------------------------------------------------------------
 grant create on schema gestion to fastgo_invoice_writer;
@@ -176,6 +184,10 @@ begin
          lease_until = null, last_error = null
    where document_id = p_document and status = 'sending' and attempts = p_attempt and teif is not null;
   get diagnostics v_rows = row_count;
+  if v_rows > 0 then
+    update gestion.staff_alerts set handled_at = p_at
+     where dedupe_key = 'ttnDuplicate:' || p_document::text and handled_at is null;
+  end if;
   return v_rows > 0;
 end $$;
 
