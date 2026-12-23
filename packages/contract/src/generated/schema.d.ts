@@ -10064,7 +10064,7 @@ export interface operations {
             query: {
                 /** @description The kind of the document to add. */
                 kind: components["schemas"]["DocumentUploadKind"];
-                /** @description The text to look for. */
+                /** @description The text to look for. Trimmed; only spaces finds nothing. */
                 q: string;
             };
             header?: never;
