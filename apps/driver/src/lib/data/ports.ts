@@ -180,8 +180,6 @@ export type AgentRefusal =
   /** 409: the mission is not `arrived`, or the parcel is not `in_transit`. */
   | "illegalMove"
   | "notFound"
-  /** 422: another level, and the R401 gate is still open on the server. */
-  | "agentNotNeeded"
   | "unavailable";
 
 export type AgentAskResult =

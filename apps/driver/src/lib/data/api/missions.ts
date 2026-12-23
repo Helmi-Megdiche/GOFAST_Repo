@@ -469,10 +469,6 @@ export function createApiMissions(
             return no("notFound");
           case 409:
             return no(fieldOf(error)?.reason === "illegalMove" ? "illegalMove" : "unavailable");
-          case 422:
-            return no(
-              fieldOf(error)?.reason === "agentNotNeeded" ? "agentNotNeeded" : "unavailable",
-            );
           default:
             return no("unavailable");
         }

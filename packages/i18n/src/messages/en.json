@@ -5822,8 +5822,7 @@
         "offline": "No network: the request was not sent. Try again when it is back.",
         "unavailable": "The request did not go through. Try again.",
         "sessionEnded": "Your session has ended. Sign in again, then try again.",
-        "notArrived": "This parcel can no longer be handed over on this mission. Go back to the mission, then try again.",
-        "notNeeded": "The server asks for no agent for this parcel for now: the request is refused. Try again."
+        "notArrived": "This parcel can no longer be handed over on this mission. Go back to the mission, then try again."
       }
     },
     "deliveryFail": {

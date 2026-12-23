@@ -22,8 +22,8 @@ export function proofKinds(level: ProofLevel): ProofKind[] {
 }
 
 /**
- * LIV-07, R401: a proof without the code needs an agent's validation: at the cash-on-delivery level, for a parcel locked after wrong
- * codes, and for one that already has a request (the server takes a request only in those two cases).
+ * LIV-07, R401: a proof without the code needs an agent's validation: at the cash-on-delivery level and for a parcel locked after wrong
+ * codes. A parcel that already has a request stays on the agent's path (the phone may have forgotten its lock).
  */
 export function needsAgent(level: ProofLevel, locked: boolean, asked: boolean): boolean {
   return locked || asked || !proofKinds(level).includes("signatureAndPhoto");

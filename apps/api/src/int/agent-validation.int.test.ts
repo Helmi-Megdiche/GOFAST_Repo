@@ -132,6 +132,36 @@ const fail = async (d: D, mission: string, parcels: string[]) => {
   return env.event(d, mission, { type: "deliveryFailed", parcels: entries });
 };
 
+/** Runs `first` then `second` while the order row is held, so both wait on it and `first` gets it first. */
+async function inOrder(order: string, first: () => Promise<Res>, second: () => Promise<Res>) {
+  const holder = new pg.Client({ connectionString: env.url("postgres") });
+  await holder.connect();
+  const waiting = async (n: number) => {
+    for (let i = 0; i < 400; i += 1) {
+      // the activity view is kept for the length of a transaction: read it afresh
+      await holder.query("select pg_stat_clear_snapshot()");
+      const found = await holder.query(
+        "select 1 from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'",
+      );
+      if (found.rows.length >= n) return;
+      await new Promise((done) => setTimeout(done, 25));
+    }
+    throw new Error(`${n} requests never waited on the order`);
+  };
+  try {
+    await holder.query("begin");
+    await holder.query("select 1 from core.orders where id = $1 for no key update", [order]);
+    const a = first();
+    await waiting(1);
+    const b = second();
+    await waiting(2);
+    await holder.query("commit");
+    return await Promise.all([a, b]);
+  } finally {
+    await holder.end();
+  }
+}
+
 describe("T15 LIV-07 R401 the agent validates by phone", () => {
   it("T15 LIV-07 a COD parcel: no proof without a code until an agent validated, then signature and photo hand it over, with the agent on an agentPhone proof and the cash as with a code", async () => {
     const d: D = await env.driver();
@@ -385,12 +415,35 @@ describe("T15 LIV-07 R401 the agent validates by phone", () => {
     expect((await validations(parcels[0]!))[0]!.validated_at).toBeNull();
   });
 
-  it("T15 R401 a photo-level parcel needs no agent; behind the gate it does, and only signature and photo passes the gate", async () => {
+  it("T15 R401 a photo-level parcel, no gate: the driver may ask, and the validated signature and photo use the validation up, with the agent on an agentPhone proof", async () => {
     const { d, mission, parcels } = await ready(1, "codeOrPhotoWithPosition");
     const p = parcels[0]!;
-    expect(refusal(await ask(d, p))).toEqual([422, "proof_level", "agentNotNeeded"]);
-    expect(await validations(p)).toEqual([]);
-    expect(await requestAlerts(p)).toEqual([]);
+    const agent = await validated(d, p);
+    env.clock.now += 1000;
+    const res = await env.proof(d, p, await sigBody(d, mission));
+    expect([res.statusCode, res.json().proof_status]).toEqual([200, "verified"]);
+    expect((await proofRows(p)).map((r) => [r.kind, r.validated_by])).toEqual([
+      ["agentPhone", agent.id],
+      ["photo", null],
+      ["signature", null],
+    ]);
+    expect((await validations(p))[0]!.used_at.toISOString()).toBe(env.iso());
+  });
+
+  it("T15 R401 a lone photo at a photo level leaves the validation unused and writes no agentPhone row", async () => {
+    const { d, mission, parcels } = await ready(1, "codeOrPhotoWithPosition");
+    const p = parcels[0]!;
+    await validated(d, p);
+    expect((await env.proof(d, p, await photoBody(d, mission))).json().proof_status).toBe(
+      "verified",
+    );
+    expect((await proofRows(p)).map((r) => r.kind)).toEqual(["photo"]);
+    expect((await validations(p))[0]!.used_at).toBeNull();
+  });
+
+  it("T15 R401 behind the gate only a validated signature and photo pass", async () => {
+    const { d, mission, parcels } = await ready(1, "codeOrPhotoWithPosition");
+    const p = parcels[0]!;
     await gate(p);
     expect(refusal(await env.proof(d, p, await sigBody(d, mission)))).toEqual([
       422,
@@ -576,36 +629,63 @@ describe("T15 LIV-07 R401 the agent validates by phone", () => {
     expect((await queue()).counts.agent_validation).toBe(1);
   });
 
-  it("T15 two validations at once keep one person and one audit row", async () => {
-    for (let i = 0; i < 3; i++) {
-      const { d, parcels } = await ready(1);
+  it("T15 two validations of one request keep the first person and one audit row, in either order", async () => {
+    for (const roles of [
+      ["agent", "operations"],
+      ["operations", "agent"],
+    ]) {
+      const { d, parcels, order } = await ready(1);
       const p = parcels[0]!;
       await ask(d, p);
       const id = await requestId(p);
-      const [one, two] = [await env.staff("agent"), await env.staff("operations")];
-      const [a, b] = await Promise.all([validate(p, id, one), validate(p, id, two)]);
+      const [one, two] = [await env.staff(roles[0]!), await env.staff(roles[1]!)];
+      const [a, b] = await inOrder(
+        order,
+        () => validate(p, id, one),
+        () => validate(p, id, two),
+      );
       expect([a.statusCode, b.statusCode]).toEqual([200, 200]);
       expect(b.json()).toEqual(a.json());
+      expect((await validations(p))[0]!.validated_by).toBe(one.id);
       expect(await count("gestion.audit_events where entity_id = $1", [p])).toBe(1);
     }
   });
 
-  it("T15 a validation racing with deliveryFailed ends consistently", async () => {
-    for (let i = 0; i < 4; i++) {
-      const { d, mission, parcels } = await ready(1);
+  it.each(["validation", "deliveryFailed"] as const)(
+    "T15 a validation racing with deliveryFailed ends consistently, the %s first",
+    async (winner) => {
+      const { d, mission, parcels, order } = await ready(1);
       const p = parcels[0]!;
       await ask(d, p);
       const id = await requestId(p);
       const agent = await env.staff("agent");
-      const [v, f] = await Promise.all([validate(p, id, agent), fail(d, mission, [p])]);
-      expect(f.statusCode, JSON.stringify(f.json())).toBe(200);
-      expect([200, 409]).toContain(v.statusCode);
-      const row = (await validations(p))[0]!;
-      expect(row.validated_at !== null).toBe(v.statusCode === 200);
+      const v = () => validate(p, id, agent);
+      // the photo of the failure is uploaded before the lock is held
+      const photo = await env.photo(d.id, mission);
+      const f = () =>
+        env.event(d, mission, {
+          type: "deliveryFailed",
+          parcels: [
+            {
+              parcel_id: p,
+              reason_code: "recipientAbsent",
+              photo_id: photo,
+              offline_failed_attempts: 0,
+            },
+          ],
+        });
+      let done: Res;
+      let failed: Res;
+      if (winner === "validation") [done, failed] = await inOrder(order, v, f);
+      else [failed, done] = await inOrder(order, f, v);
+      const ok = winner === "validation" ? 200 : 409;
+      expect(failed.statusCode, JSON.stringify(failed.json())).toBe(200);
+      expect(done.statusCode, JSON.stringify(done.json())).toBe(ok);
+      expect((await validations(p))[0]!.validated_at !== null).toBe(ok === 200);
       expect(await count("gestion.audit_events where entity_id = $1", [p])).toBe(
-        v.statusCode === 200 ? 1 : 0,
+        ok === 200 ? 1 : 0,
       );
       expect(await parcelStatus(p)).toBe("delivery_failed");
-    }
-  });
+    },
+  );
 });

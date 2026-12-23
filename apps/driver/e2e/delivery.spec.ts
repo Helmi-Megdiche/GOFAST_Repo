@@ -455,6 +455,33 @@ for (const locale of LOCALES) {
       await expect(page.getByText(t.delivery.handedOver, { exact: true })).toBeVisible();
     });
 
+    test("T15 T16 LIV-07 R401 a lock decided offline below the cash level: ask, wait, the agent validates, send", async ({
+      page,
+    }) => {
+      await open(page, locale, { "mis-2": arrivedRow() }, codeUrl(DELIVERY_PARCEL_A));
+      await setOffline(page, true);
+      const wrong = await wrongCode(DELIVERY_PARCEL_A);
+      for (let i = 0; i < 5; i += 1) {
+        await typeCode(page, wrong);
+        await page.getByRole("button", { name: t.code.submit }).click();
+        if (i < 4) await expect(page.getByLabel(t.code.inputLabel)).toHaveValue("");
+      }
+      await expect(page.getByRole("alert")).toHaveText(t.code.locked);
+      await setOffline(page, false);
+      await page.getByRole("link", { name: t.code.noCode }).click();
+      await expect(panel(page)).toContainText(t.deliveryProof.agent.locked);
+      await hold(page, true);
+      await ask(page).click();
+      await expect(panel(page)).toContainText(t.deliveryProof.agent.waiting);
+      await signAndPhoto(page);
+      await expect(waitingSend(page)).toBeDisabled();
+      await hold(page, false);
+      await expect(panel(page)).toContainText(t.deliveryProof.agent.validated, { timeout: 20_000 });
+      await page.getByRole("button", { name: t.deliveryProof.send }).click();
+      await expect(page).toHaveURL(new RegExp(`/${locale.code}/missions/mis-2$`));
+      await expect(page.getByText(t.delivery.handedOver, { exact: true })).toBeVisible();
+    });
+
     test("T18 failed delivery requires a reason, a comment for other and a photo; every parcel gets its own photo", async ({
       page,
       context,

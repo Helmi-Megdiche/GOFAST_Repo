@@ -5,8 +5,9 @@
 --
 -- Replaced functions, each from its latest body, changed only for this:
 -- * `parcel_proof_images` (0097): the agent level takes `signatureAndPhoto` with an unused validation; a closed R401 gate lets it through too;
---   a verified proof that needed the validation uses it and stores the `agentPhone` proof. The gate is now `core.proof_gate_closed`
---   (`parcel_proof` of 0097 is untouched and keeps its own copy, which also covers an expired code online).
+--   a verified `signatureAndPhoto` always uses the unused validation of its parcel and mission, at every level, and stores the `agentPhone`
+--   proof; a lone `photo` leaves it unused. The gate is now `core.proof_gate_closed` (`parcel_proof` of 0097 is untouched and keeps its own
+--   copy, which also covers an expired code online).
 -- * `driver_mission_items` (0097): two more columns, the request and its validation (dropped and created again: the result type changes).
 -- * `parcel_tab_members` (0099): the tab `agent_validation`. `parcel_tab` (0099): that tab sorts by the time of the request.
 -- * `parcel_detail` (0099): the key `agent_validation`.
@@ -72,9 +73,10 @@ $$;
 revoke execute on function core.proof_gate_closed(uuid, uuid, integer, integer) from public;
 
 -- `POST /v1/parcels/{id}/validation-requests`. The mission as `parcel_proof` picks it (the live one, else the latest), the locks in the order of
--- 0033, then the request that exists (replay by state, before any state check), the state, and whether an agent is needed at all. The alert is
--- written here and not by `driver_proof_alert`: asking is no fault of the driver (R404).
-create function core.request_agent_validation(p_parcel uuid, p_limit integer, p_at timestamptz) returns jsonb
+-- 0033, then the request that exists (replay by state, before any state check) and the state. Every level may ask: the phone can lock a
+-- parcel after wrong codes typed offline, which the server has not heard of. The alert is written here and not by `driver_proof_alert`:
+-- asking is no fault of the driver (R404).
+create function core.request_agent_validation(p_parcel uuid, p_at timestamptz) returns jsonb
   language plpgsql volatile security definer set search_path = pg_catalog, core, pg_temp as $$
 declare
   v_actor uuid := core.app_user_id();
@@ -83,11 +85,9 @@ declare
   v_mid uuid;
   v_mstatus text;
   v_pstatus text;
-  v_level text;
-  v_failed integer;
   v_av record;
 begin
-  if p_parcel is null or p_limit is null or p_at is null then
+  if p_parcel is null or p_at is null then
     raise exception 'every argument is required' using errcode = 'null_value_not_allowed';
   end if;
   perform 1 from core.accounts a where a.id = v_actor and a.role = 'driver' and a.status = 'active' for share;
@@ -101,17 +101,13 @@ begin
   select m.status into v_mstatus from core.missions m where m.id = v_mid and m.driver_id = v_actor for update;
   if not found then raise exception 'parcel not found' using errcode = 'no_data_found'; end if;
   perform 1 from core.parcels p where p.order_id = v_order order by p.id for update;
-  select p.status, p.proof_level into v_pstatus, v_level from core.parcels p where p.id = p_parcel;
-  select c.failed_attempts into v_failed from core.delivery_codes c where c.parcel_id = p_parcel for update;
+  select p.status into v_pstatus from core.parcels p where p.id = p_parcel;
 
   select a.requested_at, a.validated_at into v_av from core.agent_validations a where a.parcel_id = p_parcel and a.mission_id = v_mid;
   if found then return jsonb_build_object('requested_at', v_av.requested_at, 'validated_at', v_av.validated_at); end if;
 
   if v_ostatus = 'canceled' or v_mstatus <> 'arrived' or v_pstatus <> 'in_transit' then
     raise exception 'no validation in this state' using errcode = '55000', hint = 'illegalMove';
-  end if;
-  if v_level <> 'codeOrAgentPhoneWithSignatureAndPhoto' and not core.proof_gate_closed(p_parcel, v_mid, v_failed, p_limit) then
-    raise exception 'no agent is needed for this parcel' using errcode = '55000', hint = 'agentNotNeeded';
   end if;
   insert into core.agent_validations (parcel_id, mission_id, driver_id, requested_at) values (p_parcel, v_mid, v_actor, p_at);
   insert into gestion.staff_alerts (kind, rule, recipient_role, driver_id, entity, entity_id, details, dedupe_key, created_at)
@@ -120,8 +116,8 @@ begin
     on conflict do nothing;
   return jsonb_build_object('requested_at', p_at, 'validated_at', null);
 end $$;
-revoke execute on function core.request_agent_validation(uuid, integer, timestamptz) from public;
-grant execute on function core.request_agent_validation(uuid, integer, timestamptz) to fastgo_app;
+revoke execute on function core.request_agent_validation(uuid, timestamptz) from public;
+grant execute on function core.request_agent_validation(uuid, timestamptz) to fastgo_app;
 
 create or replace function core.parcel_proof_images(p_parcel uuid, p_event uuid, p_occurred_at timestamptz, p_client_sent_at timestamptz,
                                          p_lat double precision, p_lng double precision, p_accuracy double precision,
@@ -161,7 +157,6 @@ declare
   v_id uuid;
   v_av record;
   v_gated boolean;
-  v_needs boolean;
 begin
   if p_parcel is null or p_event is null or p_occurred_at is null or p_client_sent_at is null or p_kind is null or p_photo is null
      or p_limit is null or p_skew_s is null or p_at is null then
@@ -270,7 +265,6 @@ begin
   if v_gated and not (p_kind = 'signatureAndPhoto' and v_av.id is not null) then
     return jsonb_build_object('outcome', 'gate', 'reason', null, 'attempts_left', 0, 'mission_status', v_mstatus);
   end if;
-  v_needs := v_gated or v_level = 'codeOrAgentPhoneWithSignatureAndPhoto';
 
   -- 7. the time checks (no compare, no count)
   if p_occurred_at < v_prev then v_reason := 'timeOutOfWindow';
@@ -309,8 +303,9 @@ begin
       values (v_order, 'order', v_order, 'in_transit', case when v_handed = v_total then 'delivered' else 'partially_delivered' end,
               v_actor, v_event_time, p_at);
   end if;
-  -- LIV-07: the validation that was needed is used, and the agent is on a proof of its own (no image), at the time of the validation.
-  if v_needs then
+  -- LIV-07: a signature and photo use the validation, needed by the level or not, and the agent is on a proof of its own (no image), at the
+  -- time of the validation.
+  if p_kind = 'signatureAndPhoto' and v_av.id is not null then
     update core.agent_validations set used_at = p_at where id = v_av.id;
     insert into core.proofs (id, parcel_id, kind, code_verified, captured_at, validated_by)
       values (gen_random_uuid(), p_parcel, 'agentPhone', false, v_av.validated_at, v_av.validated_by);

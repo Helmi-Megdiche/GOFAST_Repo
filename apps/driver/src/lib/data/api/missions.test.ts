@@ -1008,7 +1008,6 @@ describe("LIV-07 R401 T15 POST /v1/parcels/{id}/validation-requests", () => {
     [401, errorBody("AUTH_REQUIRED", []), "sessionEnded"],
     [404, errorBody("NOT_FOUND", []), "notFound"],
     [409, conflict("status", "illegalMove"), "illegalMove"],
-    [422, errorBody("RULE_REFUSED", [{ name: "id", reason: "agentNotNeeded" }]), "agentNotNeeded"],
     [500, errorBody("INTERNAL", []), "unavailable"],
   ])("T15 a %s answer to the ask is refused as %#", async (status, body, reason) => {
     const { port } = setup(async () => json(status, body));

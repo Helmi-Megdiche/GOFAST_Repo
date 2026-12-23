@@ -278,18 +278,13 @@ describe("delivery photo screen (R401, R403, T15)", () => {
     expect(sendButton().disabled).toBe(true);
   });
 
-  it.each(["offline", "illegalMove", "agentNotNeeded", "sessionEnded", "unavailable"] as const)(
+  it.each(["offline", "illegalMove", "sessionEnded", "unavailable"] as const)(
     "T15 the ask answered %s: a clear message and a retry",
     async (reason) => {
       port.requestAgentValidation.mockResolvedValue(refused(reason));
       await render(<PhotoStep mission={mission(cod)} parcelId={PARCEL} />);
       await act(async () => button(t.deliveryProof.agent.ask)!.click());
-      const key =
-        reason === "illegalMove"
-          ? "notArrived"
-          : reason === "agentNotNeeded"
-            ? "notNeeded"
-            : reason;
+      const key = reason === "illegalMove" ? "notArrived" : reason;
       expect(host.querySelector('[role="alert"] p')!.textContent).toBe(t.deliveryProof.agent[key]);
       expect(sendButton().disabled).toBe(true);
       await act(async () => button(t.deliveryProof.agent.retry)!.click());

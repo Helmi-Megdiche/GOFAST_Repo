@@ -652,14 +652,12 @@ export class DriverService {
     try {
       const res = await this.d.db.withActor(actor, (tx) =>
         tx.execute(
-          sql`select core.request_agent_validation(${parcelId}::uuid, ${PROVISIONAL.proofCodeLimit}::integer, ${at}::timestamptz) as r`,
+          sql`select core.request_agent_validation(${parcelId}::uuid, ${at}::timestamptz) as r`,
         ),
       );
       const r = (res.rows[0] as { r: { requested_at: string; validated_at: string | null } }).r;
       return agentValidationOf(r.requested_at, r.validated_at);
     } catch (error) {
-      if (pgCode(error) === "55000" && pgHint(error) === "agentNotNeeded")
-        throw new ApiError("RULE_REFUSED", [{ name: "proof_level", reason: "agentNotNeeded" }]);
       return this.missionError(error);
     }
   }

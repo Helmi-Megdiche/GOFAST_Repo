@@ -3,13 +3,14 @@ post:
   summary: Ask an agent to validate the delivery by phone
   description: >-
     LIV-07, R401, T15 (regles.md section 4: "à défaut, un agent valide au téléphone, avec signature et photo"). Addition to the cahier. The
-    driver of the delivery mission that holds the parcel, the mission `arrived` and the parcel `in_transit`, asks for an agent. It is needed
-    at the level `codeOrAgentPhoneWithSignatureAndPhoto`, and at any level once the R401 gate is closed (see `POST /v1/parcels/{id}/proofs`).
+    driver of the delivery mission that holds the parcel, the mission `arrived` and the parcel `in_transit`, asks for an agent. An agent is
+    needed at the level `codeOrAgentPhoneWithSignatureAndPhoto`, and at any level once the R401 gate is closed (see
+    `POST /v1/parcels/{id}/proofs`). Every level may ask all the same: a phone can lock a parcel after wrong codes typed offline, which the
+    server has not heard of, and a signature with a photo on an agent's word loosens no level.
     The agents get an `agentValidationRequested` alert. A request belongs to the parcel on this delivery mission: a new try (R501) needs a new
     request and a new validation. Replay by state: asking again answers the first request, with no second alert. No body. Refusals, with
     nothing written: 404 (not a parcel of one of his delivery missions, or unknown), 409 STATE_CONFLICT `illegalMove` (the mission is not
-    `arrived`, or the parcel is not `in_transit`), 422 RULE_REFUSED with the reason `agentNotNeeded` (another level, and the R401 gate is
-    still open).
+    `arrived`, or the parcel is not `in_transit`).
   tags: [missions]
   x-roles: [driver]
   x-replay: state
@@ -28,5 +29,4 @@ post:
     "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
     "404": { $ref: "../responses/errors.yaml#/NotFound" }
     "409": { $ref: "../responses/errors.yaml#/StateConflict" }
-    "422": { $ref: "../responses/errors.yaml#/RuleRefused" }
     "500": { $ref: "../responses/errors.yaml#/InternalError" }

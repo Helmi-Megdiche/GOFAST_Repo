@@ -5822,8 +5822,7 @@
         "offline": "Pas de réseau : la demande n'est pas partie. Réessayez quand il revient.",
         "unavailable": "La demande n'a pas abouti. Réessayez.",
         "sessionEnded": "Votre session est terminée. Reconnectez-vous, puis réessayez.",
-        "notArrived": "Ce colis ne peut plus être remis sur cette mission. Revenez à la mission, puis réessayez.",
-        "notNeeded": "Le serveur ne demande pas d'agent pour ce colis pour le moment : la demande est refusée. Réessayez."
+        "notArrived": "Ce colis ne peut plus être remis sur cette mission. Revenez à la mission, puis réessayez."
       }
     },
     "deliveryFail": {

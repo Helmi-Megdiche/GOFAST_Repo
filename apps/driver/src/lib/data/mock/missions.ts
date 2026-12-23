@@ -502,9 +502,6 @@ export function createMockMissionPort(
         gated: false,
       };
       if (row.status !== "arrived" || parcel.status !== "in_transit") return no("illegalMove");
-      const gated = parcel.gated || parcel.wrong >= R401_MAX_WRONG_CODES;
-      if (row.proofLevel !== "codeOrAgentPhoneWithSignatureAndPhoto" && !gated)
-        return no("agentNotNeeded");
       const agent = parcel.agent ?? { requestedAt: serverNow(), validatedAt: null, reads: 0 };
       const next: Row = {
         ...row,

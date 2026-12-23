@@ -10,7 +10,6 @@ const ERRORS = {
   sessionEnded: "sessionEnded",
   illegalMove: "notArrived",
   notFound: "notArrived",
-  agentNotNeeded: "notNeeded",
   unavailable: "unavailable",
 } as const satisfies Record<AgentRefusal, string>;
 

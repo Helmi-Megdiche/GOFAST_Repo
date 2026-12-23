@@ -2808,15 +2808,17 @@ describe("RA2 LIV-07 R401 T15: an agent validates the delivery by phone", () => 
   const ref = (name: string) => `#/components/schemas/${name}`;
   const json = (value: unknown) => JSON.stringify(value);
 
-  it("T15 the driver asks with no body, and the two refusals are named", () => {
+  it("T15 the driver asks with no body, at every level: the only rule refusal is the state", () => {
     const o = op("requestAgentValidation");
     expect(o?.requestBody).toBeUndefined();
     expect(json((o?.responses as Json)?.["200"])).toContain(ref("AgentValidation"));
     expect(Object.keys(o?.responses as Json)).toEqual(
-      expect.arrayContaining(["200", "404", "409", "422"]),
+      expect.arrayContaining(["200", "404", "409"]),
     );
+    expect(Object.keys(o?.responses as Json)).not.toContain("422");
     expect(text("requestAgentValidation")).toContain("illegalMove");
-    expect(text("requestAgentValidation")).toContain("agentNotNeeded");
+    expect(text("requestAgentValidation")).toContain("Every level may ask");
+    expect(text("requestAgentValidation")).not.toContain("agentNotNeeded");
     expect(required("AgentValidation")).toEqual(["requested_at", "validated_at"]);
     expect(json(props("AgentValidation").validated_at)).toContain('"null"');
   });

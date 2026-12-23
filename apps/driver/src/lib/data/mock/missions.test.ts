@@ -1155,9 +1155,9 @@ describe("mission port: an agent validates by phone (LIV-07, R401, T15)", () => 
     expect(await signed()).toMatchObject({ ok: true, status: "verified" });
   });
 
-  it("T15 no agent is needed at another level with the gate open; no ask before the arrival or without network", async () => {
+  it("T15 R401 every level may ask with the gate open; no ask before the arrival or without network", async () => {
     arrived("codeOrPhotoWithPosition");
-    expect(await port.requestAgentValidation("d1", A)).toMatchObject({ reason: "agentNotNeeded" });
+    expect(await port.requestAgentValidation("d1", A)).toMatchObject({ ok: true });
     putMissions({
       id: "d1",
       kind: "delivery",

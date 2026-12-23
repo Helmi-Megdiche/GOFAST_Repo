@@ -3678,7 +3678,6 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.deliveryProof.agent.asking` | جارٍ إرسال الطلب… | Envoi de la demande… | [ ] |
 | `driverApp.deliveryProof.agent.locked` | رموز خاطئة كثيرة: يجب أن يؤكد وكيل هذا الطرد عبر الهاتف. | Trop de codes incorrects : un agent doit valider ce colis par téléphone. | [ ] |
 | `driverApp.deliveryProof.agent.notArrived` | لم يعد ممكنًا تسليم هذا الطرد في هذه المهمة. ارجع إلى المهمة ثم حاول مرة أخرى. | Ce colis ne peut plus être remis sur cette mission. Revenez à la mission, puis réessayez. | [ ] |
-| `driverApp.deliveryProof.agent.notNeeded` | الخادم لا يطلب وكيلاً لهذا الطرد حاليًا: رُفض الطلب. حاول مرة أخرى. | Le serveur ne demande pas d'agent pour ce colis pour le moment : la demande est refusée. Réessayez. | [ ] |
 | `driverApp.deliveryProof.agent.offline` | لا توجد شبكة: لم يُرسل الطلب. حاول مرة أخرى عند عودتها. | Pas de réseau : la demande n'est pas partie. Réessayez quand il revient. | [ ] |
 | `driverApp.deliveryProof.agent.refused` | ينقص هذا الطرد تأكيد وكيل. اطلبه من جديد. | La validation d'un agent manque pour ce colis. Demandez-la à nouveau. | [ ] |
 | `driverApp.deliveryProof.agent.retry` | إعادة المحاولة | Réessayer | [ ] |
