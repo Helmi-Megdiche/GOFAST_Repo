@@ -139,7 +139,9 @@ StaffAlertKind:
     not a fault of the driver and does not count for R404). Operations: `driverAlertsRepeated`
     and `proofTampered` (R404). Accountant: `cashGap`, `cashCollectionGap` (R703), `ttnDown` (R604, TTN cannot be reached: the
     invoices wait and are sent later) and `ttnRejected` (PROVISIONAL (INV8), from FIN-03 and R602: TTN refused one invoice; the alert names its order, its invoice is in the
-    details). Management: `cashEscalated` (R704).
+    details), `ttnCreditNoteRejected` (the same for a credit note) and `ttnDuplicate` (R604, PROVISIONAL (RA10): TTN says it already has an
+    invoice or credit note and cannot give it back; it is not sent again, the accountant checks with TTN). Management: `cashEscalated`
+    (R704).
   enum:
     - missionRefusals
     - ceilingWarn
@@ -156,6 +158,8 @@ StaffAlertKind:
     - driverAlertsRepeated
     - ttnDown
     - ttnRejected
+    - ttnCreditNoteRejected
+    - ttnDuplicate
     - confirmationWaiting
     - attemptsExhausted
     - agentValidationRequested

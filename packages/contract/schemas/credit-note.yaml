@@ -66,6 +66,12 @@ CreditNote:
     ticket_ref:
       description: The claim it was proposed from (BOR3), null when none. Optional only until the API sends it.
       oneOf: [{ $ref: "claim.yaml#/TicketRef" }, { type: "null" }]
+    el_fatoora:
+      description: >-
+        FIN-03: where the issued credit note is with TTN (El Fatoora); null until it is issued. It is sent only after TTN accepted its
+        invoice: `queued` also covers waiting for that, and `notSent` also covers a credit note whose invoice was never sent or was refused
+        by TTN. Optional only until the API sends it.
+      oneOf: [{ $ref: "invoice.yaml#/ElFatoora" }, { type: "null" }]
     proposed_by: { $ref: "common.yaml#/ResourceId" }
     proposed_at: { $ref: "common.yaml#/UtcTimestamp" }
     approved_by:
