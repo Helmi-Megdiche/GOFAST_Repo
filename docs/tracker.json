@@ -1279,7 +1279,7 @@
    "group": "borest",
    "title": "Automatic reminders of an unpaid invoice by e-mail and SMS: due day, +15 and +30 days",
    "state": "done",
-   "prs": [518, 0]
+   "prs": [518, 521]
   },
   {
    "id": "RC10",
