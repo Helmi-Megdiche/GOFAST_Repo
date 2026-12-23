@@ -5,7 +5,7 @@ import { Link, usePathname } from "@/i18n/navigation";
 import { profilePort } from "@/lib/data";
 import { featureAvailable } from "./feature-available";
 import { useSession } from "@/lib/data/use-session";
-import { visibleNav } from "./space-nav-items";
+import { isCurrent, visibleNav } from "./space-nav-items";
 
 /** Nav of a space: only entries whose page exists, and for the role of the person signed in. */
 export function SpaceNav({ kind }: { kind: "customer" | "merchant" }) {
@@ -22,7 +22,7 @@ export function SpaceNav({ kind }: { kind: "customer" | "merchant" }) {
           <li key={entry.key}>
             <Link
               href={entry.href}
-              aria-current={pathname === entry.href ? "page" : undefined}
+              aria-current={isCurrent(kind, entry.href, pathname) ? "page" : undefined}
               className="inline-flex min-h-11 items-center rounded-md px-3 font-semibold text-ink hover:bg-fill aria-[current=page]:bg-fill"
             >
               {t(entry.key)}

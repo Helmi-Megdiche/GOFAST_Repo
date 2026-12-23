@@ -561,6 +561,10 @@ export const NO_SESSION_ROLES: Record<string, string[]> = {
  * its PR adds a row (or a line here).
  */
 export const NO_ROW: Record<string, string> = {
+  getWeeklyControl:
+    'R706: management only, narrower than any DR row (DR02, DR25 and DR27 let others in); `weekly-control.int.test.ts` "DR02 R706" calls it as every role',
+  checkWeeklyControl:
+    'R706: management only, narrower than any DR row; `weekly-control.int.test.ts` "DR02 R706" calls it as every role and checks nothing is written',
   getParcelLabels:
     "MER8 (PRO-06): a merchant prints the labels of its own company's parcels; no DR or EX row names it; the roles are called in parcel-labels.int.test.ts",
   getHealth: "health probe, public, no data",

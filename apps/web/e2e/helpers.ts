@@ -36,7 +36,7 @@ export const shot = async (page: Page, name: string) => {
 };
 
 /** lang, dir, one h1, no horizontal scroll, screenshot, axe. */
-export async function checkPage(page: Page, locale: (typeof LOCALES)[number], name: string) {
+export async function checkPage(page: Page, locale: { code: string; dir: string }, name: string) {
   await page.evaluate(() => document.fonts.ready);
   await expect(page.locator("html")).toHaveAttribute("lang", locale.code);
   await expect(page.locator("html")).toHaveAttribute("dir", locale.dir);

@@ -1,10 +1,12 @@
-// Seed of the full-stack smoke run (GH-183). Fake data only. It creates, through the real API, the one account the
-// smoke tests sign in with, and does nothing if that account already signs in (run it twice: same state).
+// Seed of the full-stack smoke run (GH-183). Fake data only. It creates, through the real API, the accounts the
+// smoke tests sign in with (a customer and a merchant), and does nothing for one that already signs in (run it
+// twice: same state).
 // The code is read from the outbox with sms-code.sh, so the stack runs without the worker (`--scale worker=0`).
 // GH-224: it also creates two fake staff accounts (an admin and an agent) with a password and a second factor, for the
 // real-stack tests of the staff routes (T60, DR03). See seedStaff below.
 // Usage: node smoke/seed.mjs [api base, default http://127.0.0.1:14000] [env file, default .env.example]
-// Prints one JSON line: { "phone", "password", "created", "staff": { "admin": { id, email, created }, "agent": {...} } }.
+// Prints one JSON line: { "phone", "password", "created", "merchant": { "phone", "password", "created" },
+// "staff": { "admin": { id, email, created }, "agent": {...} } }.
 // The values are fake and public (this repo is public); the TOTP secret is not printed.
 // NEVER run the seed with the worker running or a real SMS provider: +21621 is a real Tunisian mobile range, and only
 // the stopped worker keeps the code in the outbox instead of sending it. The seed checks the worker first and stops.
@@ -25,6 +27,13 @@ export const SMOKE_ACCOUNT = Object.freeze({
   phone: "+21621000090",
   password: "smoke-fake-password-1",
   name: "Client Smoke",
+});
+
+// The fake merchant (PRO space). The API makes its company from `name`; it has no contract, so it pays in cash.
+export const SMOKE_MERCHANT = Object.freeze({
+  phone: "+21621000093",
+  password: "smoke-fake-merchant-password-1",
+  name: "Boutique Smoke",
 });
 
 /**
@@ -205,13 +214,19 @@ function assertLocalSmoke(apiBase, env = envValue, appEnv = runningApiEnv) {
 
 /** `options` exist for the tests (a stub api, no docker); a run from the command line uses the defaults. */
 export async function seed(options = {}) {
-  const { phone, password, name } = SMOKE_ACCOUNT;
   const { base: apiBase = base, services = runningServices, code: readCode = smsCode, env = envValue, appEnv = () => "" } = options;
   assertLocalSmoke(apiBase, env, appEnv);
   const call = (method, path, body) => request(apiBase, method, path, body);
   if (services().includes("worker")) {
     throw new Error("the worker is running: stop it (--scale worker=0), or the code would go to a real phone");
   }
+  const customer = await ensureAccount(call, readCode, "customer", SMOKE_ACCOUNT);
+  const merchant = await ensureAccount(call, readCode, "merchant", SMOKE_MERCHANT);
+  return { ...customer, merchant };
+}
+
+/** Signs in, or signs up with the code of the outbox when the account does not exist yet. */
+async function ensureAccount(call, readCode, kind, { phone, password, name }) {
   const signIn = await call("POST", "/v1/sessions", { identifier: phone, password });
   if (signIn.status === 201) return { phone, password, created: false };
   if (signIn.status !== 401) throw answered("sign-in", signIn.status);
@@ -222,7 +237,7 @@ export async function seed(options = {}) {
   const verified = await call("POST", "/v1/phone-checks/verify", { phone, purpose: "signUp", code });
   if (verified.status !== 200) throw answered("verify", verified.status);
   const signUp = await call("POST", "/v1/accounts", {
-    kind: "customer",
+    kind,
     name,
     phone,
     phone_check_id: verified.json.phone_check_id,

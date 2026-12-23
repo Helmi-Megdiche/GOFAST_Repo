@@ -391,6 +391,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.actions.team_role_set` | تغيير دور في الفريق | Rôle d'équipe modifié | [ ] |
 | `backoffice.audit.actions.ticketTemplate_create` | إنشاء نموذج رد | Modèle de réponse créé | [ ] |
 | `backoffice.audit.actions.ticketTemplate_update` | تعديل نموذج رد | Modèle de réponse modifié | [ ] |
+| `backoffice.audit.actions.weeklyControlChecked` | تمت المراقبة الأسبوعية | Contrôle hebdomadaire effectué | [ ] |
 | `backoffice.audit.actions.zone_create` | إنشاء منطقة | Zone créée | [ ] |
 | `backoffice.audit.actions.zone_update` | تعديل منطقة | Zone modifiée | [ ] |
 | `backoffice.audit.altered` | تم العبث بها | Altérée | [ ] |
@@ -435,6 +436,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.entities.surcharge` | زيادة | Majoration | [ ] |
 | `backoffice.audit.entities.ticket` | شكوى | Réclamation | [ ] |
 | `backoffice.audit.entities.ticketTemplate` | نموذج رد | Modèle de réponse | [ ] |
+| `backoffice.audit.entities.weekly_control` | المراقبة الأسبوعية | Contrôle hebdomadaire | [ ] |
 | `backoffice.audit.entities.zone` | منطقة | Zone | [ ] |
 | `backoffice.audit.entry` | <field></field>: <value></value> | <field></field> : <value></value> | [ ] |
 | `backoffice.audit.error` | تعذّر تحميل السجل. | Impossible de charger le journal. | [ ] |
@@ -2995,6 +2997,80 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.users.views.disabled` | المعطّلون | Désactivés | [ ] |
 | `backoffice.users.views.invited` | المدعوون | Invités | [ ] |
 | `backoffice.users.viewsLabel` | تصفية حسب الحالة | Filtrer par état | [ ] |
+| `backoffice.weeklyControl.back` | العودة إلى نظرة الإدارة العليا | Retour à Direction | [ ] |
+| `backoffice.weeklyControl.banner.link` | المراقبة الأسبوعية | Contrôle hebdomadaire | [ ] |
+| `backoffice.weeklyControl.banner.text` | المراقبة الأسبوعية للإدارة | Contrôle hebdomadaire de la direction | [ ] |
+| `backoffice.weeklyControl.banner.toCheck` | {count, plural, zero {لا توجد أسابيع للمراقبة} one {أسبوع واحد للمراقبة} two {أسبوعان للمراقبة} few {<n>#</n> أسابيع للمراقبة} many {<n>#</n> أسبوعًا للمراقبة} other {<n>#</n> أسبوع للمراقبة}} | {count, plural, one {<n>#</n> semaine à contrôler} other {<n>#</n> semaines à contrôler}} | [ ] |
+| `backoffice.weeklyControl.canceled.amount` | المبلغ | Montant | [ ] |
+| `backoffice.weeklyControl.canceled.canceledAt` | الإلغاء | Annulation | [ ] |
+| `backoffice.weeklyControl.canceled.cashCorrected` | صُحّح المبلغ النقدي للسائق: دفعة جديدة تعوّض هذه الدفعة. | Espèces du livreur corrigées : un nouveau règlement remplace celui-ci. | [ ] |
+| `backoffice.weeklyControl.canceled.empty` | لم تُلغَ أي دفعة هذا الأسبوع. | Aucun règlement annulé cette semaine. | [ ] |
+| `backoffice.weeklyControl.canceled.invoice` | الفاتورة | Facture | [ ] |
+| `backoffice.weeklyControl.canceled.method` | الطريقة والمرجع | Mode et référence | [ ] |
+| `backoffice.weeklyControl.canceled.paid` | تاريخ الدفع ومن أدخلها | Payé le, saisi par | [ ] |
+| `backoffice.weeklyControl.canceled.reason` | السبب | Motif | [ ] |
+| `backoffice.weeklyControl.canceled.title` | الدفعات الملغاة | Règlements annulés | [ ] |
+| `backoffice.weeklyControl.chooseWeek` | اختر أسبوعًا | Choisir une semaine | [ ] |
+| `backoffice.weeklyControl.confirm.cancel` | ليس بعد | Pas encore | [ ] |
+| `backoffice.weeklyControl.confirm.confirm` | تسجيل المراقبة | Marquer comme contrôlée | [ ] |
+| `backoffice.weeklyControl.confirm.sending` | جارٍ التسجيل… | Enregistrement… | [ ] |
+| `backoffice.weeklyControl.confirm.text` | تحمل العلامة اسمك والتاريخ، وهي نهائية. | La marque porte votre nom et la date. Elle est définitive. | [ ] |
+| `backoffice.weeklyControl.confirm.title` | تسجيل الأسبوع على أنه تمت مراقبته؟ | Marquer la semaine comme contrôlée ? | [ ] |
+| `backoffice.weeklyControl.creditNotes.approvedBy` | وافق عليه | Approuvé par | [ ] |
+| `backoffice.weeklyControl.creditNotes.empty` | لم يصدر أي إشعار دائن هذا الأسبوع. | Aucun avoir émis cette semaine. | [ ] |
+| `backoffice.weeklyControl.creditNotes.invoice` | الفاتورة | Facture | [ ] |
+| `backoffice.weeklyControl.creditNotes.issued` | أصدره وتاريخ الإصدار | Émis par, le | [ ] |
+| `backoffice.weeklyControl.creditNotes.number` | إشعار الدائن | Avoir | [ ] |
+| `backoffice.weeklyControl.creditNotes.proposedBy` | اقترحه | Proposé par | [ ] |
+| `backoffice.weeklyControl.creditNotes.reason` | السبب | Motif | [ ] |
+| `backoffice.weeklyControl.creditNotes.title` | إشعارات الدائن الصادرة | Avoirs émis | [ ] |
+| `backoffice.weeklyControl.creditNotes.total` | المجموع | Total | [ ] |
+| `backoffice.weeklyControl.error` | تعذّر تحميل مراقبة الأسبوع. | Impossible de charger le contrôle de la semaine. | [ ] |
+| `backoffice.weeklyControl.errors.future` | هذا الأسبوع لم يبدأ بعد. | Cette semaine n'a pas encore commencé. | [ ] |
+| `backoffice.weeklyControl.errors.invalid` | اختر أسبوعًا من القائمة. | Choisissez une semaine dans la liste. | [ ] |
+| `backoffice.weeklyControl.errors.notMonday` | يبدأ الأسبوع يوم الاثنين. اختره من القائمة. | Une semaine commence un lundi. Choisissez-la dans la liste. | [ ] |
+| `backoffice.weeklyControl.gaps.by` | بواسطة <bdi>{name}</bdi> | Par <bdi>{name}</bdi> | [ ] |
+| `backoffice.weeklyControl.gaps.counted` | العدّ | Comptage | [ ] |
+| `backoffice.weeklyControl.gaps.countedAmount` | المعدود | Compté | [ ] |
+| `backoffice.weeklyControl.gaps.driver` | السائق | Livreur | [ ] |
+| `backoffice.weeklyControl.gaps.empty` | لا توجد فروقات صندوق هذا الأسبوع. | Aucun écart de caisse cette semaine. | [ ] |
+| `backoffice.weeklyControl.gaps.expected` | المنتظر | Attendu | [ ] |
+| `backoffice.weeklyControl.gaps.gap` | الفرق | Écart | [ ] |
+| `backoffice.weeklyControl.gaps.link` | عرض الصناديق | Voir les caisses | [ ] |
+| `backoffice.weeklyControl.gaps.reason` | الأسباب | Motifs | [ ] |
+| `backoffice.weeklyControl.gaps.status` | الحالة والقرار | Statut et décision | [ ] |
+| `backoffice.weeklyControl.gaps.title` | فروقات الصندوق | Écarts de caisse | [ ] |
+| `backoffice.weeklyControl.loading` | جارٍ تحميل المراقبة… | Chargement du contrôle… | [ ] |
+| `backoffice.weeklyControl.options.checked` | من {from} إلى {to} (تمت مراقبته) | Du {from} au {to} (contrôlée) | [ ] |
+| `backoffice.weeklyControl.options.plain` | من {from} إلى {to} | Du {from} au {to} | [ ] |
+| `backoffice.weeklyControl.options.running` | من {from} إلى {to} (جارٍ) | Du {from} au {to} (en cours) | [ ] |
+| `backoffice.weeklyControl.options.toCheck` | من {from} إلى {to} (للمراقبة) | Du {from} au {to} (à contrôler) | [ ] |
+| `backoffice.weeklyControl.platform` | المنصة | La plateforme | [ ] |
+| `backoffice.weeklyControl.refusals.forbidden` | دورك لا يسمح بتنفيذ هذا الإجراء. | Votre rôle n'a pas le droit d'effectuer cette action. | [ ] |
+| `backoffice.weeklyControl.refusals.invalid` | لا يمكن مراقبة هذا الأسبوع. حدّث الصفحة. | Cette semaine ne peut pas être contrôlée. Actualisez la page. | [ ] |
+| `backoffice.weeklyControl.refusals.openGaps` | توجد فروقات صندوق في هذا الأسبوع تنتظر ردّ السائق أو قرارًا. أغلق هذه النافذة لعرضها. | Des écarts de caisse de cette semaine attendent la réponse du livreur ou une décision. Fermez cette fenêtre pour les voir. | [ ] |
+| `backoffice.weeklyControl.refusals.running` | لم ينته الأسبوع: لا يمكن مراقبته بعد. | La semaine n'est pas finie : elle ne peut pas encore être contrôlée. | [ ] |
+| `backoffice.weeklyControl.refusals.unavailable` | الخدمة لا تستجيب. أعد المحاولة. | Le service ne répond pas. Réessayez. | [ ] |
+| `backoffice.weeklyControl.retry` | إعادة المحاولة | Réessayer | [ ] |
+| `backoffice.weeklyControl.status.checked` | تمت المراقبة | Contrôlée | [ ] |
+| `backoffice.weeklyControl.status.checkedText` | راقبه <bdi>{name}</bdi> بتاريخ <time></time>. | Contrôlée par <bdi>{name}</bdi> le <time></time>. | [ ] |
+| `backoffice.weeklyControl.status.done` | تم تسجيل مراقبة الأسبوع. | Le contrôle de la semaine est enregistré. | [ ] |
+| `backoffice.weeklyControl.status.mark` | تسجيل المراقبة | Marquer comme contrôlée | [ ] |
+| `backoffice.weeklyControl.status.notRequired` | {count, plural, zero {لا يوجد أي محاسب نشط} one {يوجد محاسب نشط واحد} two {يوجد محاسبان نشطان} few {يوجد <n>#</n> محاسبين نشطين} many {يوجد <n>#</n> محاسبًا نشطًا} other {يوجد <n>#</n> محاسب نشط}}، لذلك المراقبة الأسبوعية غير مطلوبة. يمكنك إجراؤها رغم ذلك. | {count, plural, one {Il y a <n>#</n> comptable actif} other {Il y a <n>#</n> comptables actifs}} : le contrôle hebdomadaire n'est pas demandé. Vous pouvez quand même le faire. | [ ] |
+| `backoffice.weeklyControl.status.openGaps` | {count, plural, zero {لا توجد فروقات صندوق تنتظر ردّ السائق أو قرارًا} one {فرق صندوق واحد ما زال ينتظر ردّ السائق أو قرارًا} two {فرقا صندوق ما زالا ينتظران ردّ السائق أو قرارًا} few {<n>#</n> فروقات صندوق ما زالت تنتظر ردّ السائق أو قرارًا} many {<n>#</n> فرقًا في الصندوق ما زالت تنتظر ردّ السائق أو قرارًا} other {<n>#</n> فرق صندوق ما زالت تنتظر ردّ السائق أو قرارًا}}: لا يمكن تسجيل مراقبة الأسبوع قبل ذلك. | {count, plural, one {<n>#</n> écart de caisse attend encore la réponse du livreur ou une décision} other {<n>#</n> écarts de caisse attendent encore la réponse du livreur ou une décision}} : la semaine ne peut pas être marquée avant. | [ ] |
+| `backoffice.weeklyControl.status.running` | جارٍ | En cours | [ ] |
+| `backoffice.weeklyControl.status.runningText` | لم ينته الأسبوع بعد، وتتم المراقبة ابتداءً من يوم الاثنين {date}. | La semaine n'est pas finie, le contrôle se fera à partir du lundi {date}. | [ ] |
+| `backoffice.weeklyControl.status.title` | حالة المراقبة | État du contrôle | [ ] |
+| `backoffice.weeklyControl.status.toCheck` | للمراقبة | À contrôler | [ ] |
+| `backoffice.weeklyControl.status.toCheckText` | راجع القوائم الثلاث ثم سجّل الأسبوع على أنه تمت مراقبته. | Vérifiez les trois listes, puis marquez la semaine comme contrôlée. | [ ] |
+| `backoffice.weeklyControl.subtitle` | الأسبوع من الاثنين {from} إلى الأحد {to} | Semaine du lundi {from} au dimanche {to} | [ ] |
+| `backoffice.weeklyControl.tiles.canceled` | الدفعات الملغاة | Règlements annulés | [ ] |
+| `backoffice.weeklyControl.tiles.creditNotes` | إشعارات الدائن الصادرة | Avoirs émis | [ ] |
+| `backoffice.weeklyControl.tiles.gaps` | فروقات الصندوق | Écarts de caisse | [ ] |
+| `backoffice.weeklyControl.tiles.gapsDetail` | النقص: <short></short>، الزيادة: <over></over> | Manquant : <short></short>, excédent : <over></over> | [ ] |
+| `backoffice.weeklyControl.tiles.total` | المجموع: <amount></amount> | Total : <amount></amount> | [ ] |
+| `backoffice.weeklyControl.title` | المراقبة الأسبوعية | Contrôle hebdomadaire | [ ] |
+| `backoffice.weeklyControl.week` | الأسبوع | Semaine | [ ] |
 | `backoffice.zones.counts.both` | <drivers></drivers>، <orders></orders> | <drivers></drivers>, <orders></orders> | [ ] |
 | `backoffice.zones.counts.drivers` | {count, plural, =0 {لا يوجد سائق} one {سائق واحد} two {سائقان} few {<n>#</n> سائقين} many {<n>#</n> سائقًا} other {<n>#</n> سائق}} | {count, plural, one {<n>#</n> livreur} other {<n>#</n> livreurs}} | [ ] |
 | `backoffice.zones.counts.orders` | {count, plural, =0 {لا توجد طلبات اليوم} one {طلب واحد اليوم} two {طلبان اليوم} few {<n>#</n> طلبات اليوم} many {<n>#</n> طلبًا اليوم} other {<n>#</n> طلب اليوم}} | {count, plural, one {<n>#</n> commande aujourd'hui} other {<n>#</n> commandes aujourd'hui}} | [ ] |
@@ -4210,6 +4286,22 @@ native-speaker review before release (CLAUDE.md).
 | `merchantImport.totalDetail` | وفق التعريفة الحالية | Selon la grille actuelle | [ ] |
 | `merchantImport.verify` | التحقق من الملف | Vérifier le fichier | [ ] |
 | `merchantImport.verifying` | جارٍ التحقق… | Vérification en cours… | [ ] |
+| `merchantOrders.claimOnly` | تم استلام طردك: لم يعد الإلغاء ممكنًا. اتصل بـ GOFAST. | Votre colis est pris en charge : l'annulation n'est plus possible. Contactez GOFAST. | [ ] |
+| `merchantOrders.cod` | الدفع عند الاستلام | COD | [ ] |
+| `merchantOrders.codAmount` | الدفع عند الاستلام | Montant COD | [ ] |
+| `merchantOrders.codNone` | لا يوجد | Aucun | [ ] |
+| `merchantOrders.contact` | الاتصال بـ GOFAST | Contacter GOFAST | [ ] |
+| `merchantOrders.detailTitle` | الطلب | Commande | [ ] |
+| `merchantOrders.emptyText` | اختر شهرًا آخر أو ابحث برقم تتبع كامل. | Choisissez un autre mois ou cherchez un numéro de suivi complet. | [ ] |
+| `merchantOrders.emptyTitle` | لا توجد طلبات في هذه الفترة. | Aucune commande sur cette période. | [ ] |
+| `merchantOrders.import` | استيراد | Importer | [ ] |
+| `merchantOrders.lastDays` | آخر 30 يومًا | 30 derniers jours | [ ] |
+| `merchantOrders.newOrder` | طلب جديد | Nouvelle commande | [ ] |
+| `merchantOrders.order` | اطلب توصيلًا | Commander | [ ] |
+| `merchantOrders.period` | الفترة | Période | [ ] |
+| `merchantOrders.searchHint` | يمكن العثور على رقم التتبع الكامل مهما كان تاريخه. أما باقي عمليات البحث فتقتصر على الفترة المختارة. | Un numéro de suivi complet est trouvé quelle que soit sa date. Le reste de la recherche porte sur la période choisie. | [ ] |
+| `merchantOrders.title` | الطلبات | Commandes | [ ] |
+| `merchantOrders.viewOrders` | عرض الطلبات | Voir les commandes | [ ] |
 | `merchantPayout.asked` | المطلوب: <amount></amount> | Demandé : <amount></amount> | [ ] |
 | `merchantPayout.back` | الدفع عند الاستلام | Paiements à la livraison | [ ] |
 | `merchantPayout.columns.collected` | المبلغ المحصّل | COD collecté | [ ] |
@@ -4373,6 +4465,10 @@ native-speaker review before release (CLAUDE.md).
 | `meta.pages.proImport.title` | استيراد الطلبات \| GOFAST | Importer des commandes \| GOFAST | [ ] |
 | `meta.pages.proLabels.description` | اطبع ملصقات طرودك التي تنتظر الاستلام. | Imprimez les étiquettes de vos colis à enlever. | [ ] |
 | `meta.pages.proLabels.title` | الملصقات \| GOFAST | Étiquettes \| GOFAST | [ ] |
+| `meta.pages.proOrder.description` | تفاصيل طلب GOFAST: التتبع والطرود ومبلغ الدفع عند الاستلام وإثبات التسليم. | Le détail d'une commande GOFAST : suivi, colis, COD et preuve de remise. | [ ] |
+| `meta.pages.proOrder.title` | الطلب \| GOFAST | Commande \| GOFAST | [ ] |
+| `meta.pages.proOrders.description` | طلبات مؤسستك لدى GOFAST: البحث والتصفية والتفاصيل. | Les commandes de votre entreprise chez GOFAST : recherche, filtres et détail. | [ ] |
+| `meta.pages.proOrders.title` | الطلبات \| GOFAST | Commandes \| GOFAST | [ ] |
 | `meta.pages.proPayout.description` | تفاصيل تحويل واحد، طردًا بطرد. | Le détail d'un reversement, colis par colis. | [ ] |
 | `meta.pages.proPayout.title` | كشف التحويل \| GOFAST | Relevé de reversement \| GOFAST | [ ] |
 | `meta.pages.proPoints.description` | نقاط الاستلام الخاصة بمؤسستك لدى GOFAST. | Les points d'enlèvement de votre entreprise chez GOFAST. | [ ] |

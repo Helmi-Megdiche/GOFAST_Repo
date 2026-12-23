@@ -247,6 +247,7 @@ export function ImportDone({
   onAnother: () => void;
 }) {
   const t = useTranslations("merchantImport");
+  const orders = useTranslations("merchantOrders");
   const created = report.lines.filter((line) => line.status === "created");
   const refused = report.lines.filter((line) => line.status === "refused");
   return (
@@ -282,7 +283,14 @@ export function ImportDone({
                     <bdi>{line.city}</bdi>
                   </Td>
                   <Td label={t("columns.tracking")}>
-                    <Ltr mono>{line.tracking_number}</Ltr>
+                    {line.tracking_number ? (
+                      <Link
+                        href={`/pro/commandes/${line.tracking_number}`}
+                        className="font-semibold text-orange-dark underline"
+                      >
+                        <Ltr mono>{line.tracking_number}</Ltr>
+                      </Link>
+                    ) : null}
                   </Td>
                   <Td alignEnd label={t("columns.price")}>
                     {line.price_millimes === null ? null : <Money millimes={line.price_millimes} />}
@@ -296,6 +304,11 @@ export function ImportDone({
       {refused.length > 0 ? <RefusedTable lines={refused} /> : null}
       <div className="flex flex-wrap gap-3">
         <Button onClick={onAnother}>{t("another")}</Button>
+        {created.length > 0 ? (
+          <Button as={Link} href="/pro/commandes" variant="secondary">
+            {orders("viewOrders")}
+          </Button>
+        ) : null}
         <Button as={Link} href="/pro" variant="secondary">
           {t("goHome")}
         </Button>

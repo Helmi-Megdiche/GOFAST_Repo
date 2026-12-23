@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import {
   expect,
@@ -19,11 +20,13 @@ import {
   SIGNUP_PASSWORD,
   SIGNUP_STATE,
   seedAccount,
+  seedMerchant,
   seedStaff,
   signUpPhone,
   smsCode,
   staffCode,
   typed,
+  type SeedAccount,
 } from "./stack";
 
 /**
@@ -36,11 +39,13 @@ import {
  * bottom. SMK-01 saves the account it makes; SMK-02 signs the seed account in and saves that session; SMK-03 to
  * SMK-06 are one serial group on ONE page (the draft, then the order, then its number go from one test to the next,
  * and a failure skips the rest of the group); SMK-07 and SMK-08 start from the saved sessions. A test whose
- * session was not saved skips itself and says which test did not save it.
+ * session was not saved skips itself and says which test did not save it. SMK-11 is a last serial group on one page:
+ * the seed merchant signs in and places its order, and it reads SMK-02's session for the customer's order.
  *
  * Limits of the API (auth.service.ts LIMITS): sign-up 5 per IP per hour, sign-in 5 per phone per 15 minutes, codes
- * 10 per IP per 15 minutes. The whole run uses 1 sign-up, 1 sign-in on the seed phone, 1 failed sign-in on the
- * closed account's phone, 2 codes (SMK-01, SMK-10); the seed adds 1 sign-up attempt and 1 code.
+ * 10 per IP per 15 minutes. The whole run uses 1 sign-up, 1 sign-in on the seed phone, 1 on the merchant's phone,
+ * 1 failed sign-in on the closed account's phone, 2 codes (SMK-01, SMK-10); the seed adds, on a fresh database, 2
+ * sign-up attempts and 2 codes (customer and merchant), and 1 sign-in on each of their phones.
  */
 
 type Me = { name: string; phone: string; phone_verified: boolean };
@@ -110,6 +115,16 @@ async function savedSession(browser: Browser, baseURL: string | undefined, state
     storageState: state,
   });
   return { context, page: await context.newPage() };
+}
+
+/** The sign-in page, filled and sent; the API must open the session. */
+async function signInThroughPage(page: Page, account: SeedAccount) {
+  await openForm(page, "/fr/connexion");
+  await page.getByLabel(fr.auth.signIn.identifier).fill(typed(account.phone));
+  await page.getByLabel(fr.auth.signIn.password).fill(account.password);
+  const signedIn = page.waitForResponse(answered("POST", "/v1/sessions"));
+  await page.getByRole("button", { name: fr.auth.signIn.submit, exact: true }).click();
+  expect((await signedIn).status(), "the API opens the session").toBe(201);
 }
 
 /** React must be attached to a control before it is used (RV-10): the first thing React adds is a props key. */
@@ -220,12 +235,7 @@ test("SMK-02 R101: sign-in with the seed account, and the session is saved for t
   page,
 }) => {
   const seed = await seedAccount();
-  await openForm(page, "/fr/connexion");
-  await page.getByLabel(fr.auth.signIn.identifier).fill(typed(seed.phone));
-  await page.getByLabel(fr.auth.signIn.password).fill(seed.password);
-  const signedIn = page.waitForResponse(answered("POST", "/v1/sessions"));
-  await page.getByRole("button", { name: fr.auth.signIn.submit, exact: true }).click();
-  expect((await signedIn).status(), "the API opens the session").toBe(201);
+  await signInThroughPage(page, seed);
 
   await expect(page).toHaveURL(/\/fr\/compte$/);
   const person = await me(page);
@@ -605,4 +615,169 @@ test("SMK-10 CMD-03 R102: a guest orders with a phone code", async ({ page }) =>
   await expect(main(page).getByText(order.tracking_number, { exact: true })).toBeVisible();
   // The session of the 201 (the light account).
   expect(await me(page)).toMatchObject({ phone: GUEST_PHONE, phone_verified: true });
+});
+
+// ── SMK-11 ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+/**
+ * One cash order of the signed-in merchant, placed on the API itself (the order screens are proven by SMK-03, 04).
+ * Tomorrow 10:00 to 12:00 in Tunis: never over, and in the day. The total sent back is the quote's own.
+ */
+async function placeMerchantOrder(
+  page: Page,
+  origin: string,
+  merchant: SeedAccount,
+): Promise<Order> {
+  const catalog = await page.request.get("/v1/services");
+  expect(catalog.status(), "GET /v1/services").toBe(200);
+  const { zones } = (await catalog.json()) as { zones: { id: string; name: string }[] };
+  const address = (text: string, name: string) => {
+    const zone = zones.find((z) => z.name === name);
+    expect(zone, `the délégation ${name}`).toBeDefined();
+    return { text, zone_id: zone!.id };
+  };
+  const departure = address("12 rue des Orangers", FROM_ZONE);
+  const arrival = address("5 avenue de la Liberté", TO_ZONE);
+  const day = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const slot = { start_at: `${day}T09:00:00Z`, end_at: `${day}T11:00:00Z` };
+  const parcels = [{ weight_g: 2000 }];
+
+  const quoted = await page.request.post("/v1/quotes", {
+    headers: { origin },
+    data: {
+      service: "standard",
+      parcel_type: "small",
+      parcels,
+      departure,
+      arrival,
+      pickup_start_at: slot.start_at,
+    },
+  });
+  expect(quoted.status(), "POST /v1/quotes as the merchant").toBe(201);
+  const quote = (await quoted.json()) as Quote;
+
+  const created = await page.request.post("/v1/orders", {
+    headers: { origin, "Idempotency-Key": randomUUID() },
+    data: {
+      quote_id: quote.id,
+      accepted_total_millimes: quote.total_millimes,
+      sender: { name: merchant.name, phone: merchant.phone, address: departure, slot },
+      recipient: { name: "Amel B.", phone: "+21621000091", address: arrival },
+      parcel: { type: "small", parcels, content: "Documents de test" },
+      service: { code: "standard" },
+      payment_mode: "cashPickup",
+      terms_accepted: true,
+    },
+  });
+  expect(created.status(), "POST /v1/orders as the merchant").toBe(201);
+  const order = (await created.json()) as Order;
+  expect(order.total_millimes).toBe(quote.total_millimes);
+  return order;
+}
+
+test.describe("the merchant's orders: list, search, detail, slip, cancel", () => {
+  test.describe.configure({ mode: "serial" });
+  let context: BrowserContext;
+  let page: Page;
+  // What one test hands to the next.
+  let order: Order | undefined;
+
+  test.beforeAll(async ({ browser, baseURL }) => {
+    context = await browser.newContext({ baseURL, ignoreHTTPSErrors: true, locale: "fr-FR" });
+    page = await context.newPage();
+  });
+  test.afterAll(async () => {
+    await context?.close();
+  });
+
+  test("SMK-11 ESP-04 EX06 EX07 T01: the seed merchant signs in and places a cash order on the API", async ({
+    baseURL,
+  }) => {
+    const merchant = await seedMerchant();
+    await signInThroughPage(page, merchant);
+    await expect(page).toHaveURL(/\/fr\/pro$/);
+    expect(await me(page)).toMatchObject({ phone: merchant.phone, phone_verified: true });
+    order = await placeMerchantOrder(page, new URL(baseURL as string).origin, merchant);
+  });
+
+  test("SMK-11 ESP-04 EX06 EX07 T01: the list in fr, ar and en shows the order with the API's price, and finds it by number", async () => {
+    test.skip(!order, "the merchant placed no order");
+    const { tracking_number: number, total_millimes: total } = order!;
+    const row = () => page.getByRole("row").filter({ hasText: number });
+
+    for (const locale of ["ar", "en", "fr"] as const) {
+      await page.goto(`/${locale}/pro/commandes`);
+      await expect(row(), `the row in ${locale}`).toContainText(formatMillimes(total, locale));
+    }
+
+    const box = page.getByRole("searchbox", { name: fr.orders.list.searchLabel });
+    await reactAttached(box);
+    await box.fill(number);
+    await page.getByRole("button", { name: fr.orders.list.searchSubmit, exact: true }).click();
+    await expect.poll(() => new URL(page.url()).searchParams.get("q")).toBe(number);
+    await expect(page.getByRole("row").filter({ hasText: /FG-/ })).toHaveCount(1);
+    await expect(row()).toContainText(money(total));
+  });
+
+  test("SMK-11 ESP-04 EX06 EX07 T01: the detail shows the status and the slip, and cancels for free", async () => {
+    test.skip(!order, "the merchant placed no order");
+    const number = order!.tracking_number;
+    await page.goto(`/fr/pro/commandes/${number}`);
+    const before = await orderByNumber(page, number);
+    expect(before.cancel_option.option, "R212: a fresh order cancels for free").toBe("free");
+    await expect(main(page).getByText(number).first()).toBeVisible();
+    await expect(
+      main(page)
+        .getByText(fr.orders.status[before.status as Tracking["status"]], { exact: true })
+        .first(),
+    ).toBeVisible();
+    await expect(main(page).getByText(money(before.total_millimes)).first()).toBeVisible();
+
+    const slip = page.getByRole("link", { name: fr.orders.detail.slip });
+    const href = await slip.getAttribute("href");
+    expect(href, "the slip link").not.toBeNull();
+    const file = await page.request.get(href!);
+    expect(file.status(), "the slip").toBe(200);
+    expect(file.headers()["content-type"]).toContain("application/pdf");
+
+    const button = page.getByRole("button", { name: fr.orders.cancel.button });
+    await reactAttached(button);
+    await button.click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toContainText(squash(fr.orders.cancel.free));
+    const canceled = page.waitForResponse(answered("POST", `/v1/orders/${before.id}/cancel`));
+    await dialog.getByRole("button", { name: fr.orders.cancel.confirm }).click();
+    const response = await canceled;
+    expect(response.status(), "the API cancels").toBe(200);
+    // #152: the dialog said it is free, and that is what was sent.
+    expect(response.request().postDataJSON()).toEqual({ accepted_fee: "none" });
+
+    await expect(main(page).getByText(fr.orders.cancel.canceled.none)).toBeVisible();
+    const after = await orderByNumber(page, number);
+    expect(after.status).toBe("canceled");
+    expect(after.cancel?.fee).toBe("none");
+    expect(after.cancel?.fee_millimes ?? null).toBeNull();
+  });
+
+  test("SMK-11 ESP-04 EX06 EX07 T01: the customer's order is not found for the merchant", async ({
+    browser,
+    baseURL,
+  }) => {
+    test.skip(!order, "the merchant did not sign in");
+    test.skip(!existsSync(SEED_STATE), "SMK-02 saved no session");
+    const customer = await savedSession(browser, baseURL, SEED_STATE);
+    let theirs: Order | undefined;
+    try {
+      const listed = await customer.page.request.get("/v1/orders");
+      expect(listed.status(), "GET /v1/orders as the customer").toBe(200);
+      theirs = ((await listed.json()) as { items: Order[] }).items[0];
+    } finally {
+      await customer.context.close();
+    }
+    test.skip(!theirs, "SMK-04 placed no order");
+
+    await page.goto(`/fr/pro/commandes/${theirs!.tracking_number}`);
+    await expect(main(page).getByText(fr.orders.detail.notFound.title)).toBeVisible();
+    const direct = await page.request.get(`/v1/orders/${theirs!.id}`);
+    expect(direct.status(), "GET /v1/orders/{id} as the merchant").toBe(404);
+  });
 });

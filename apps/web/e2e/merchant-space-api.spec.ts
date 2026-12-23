@@ -362,7 +362,15 @@ test("T08 PRO-02: each error is explained, the good lines go with a new key and 
 
   await button(page, CREATE).click();
   await expect(main(page).getByRole("heading", { name: "Import terminé" })).toBeFocused();
-  await expect(main(page)).toContainText("FG-J8RC-5MEH");
+  // RC1: each created order opens from the report, and so does the list.
+  await expect(main(page).getByRole("link", { name: "FG-J8RC-5MEH" }).first()).toHaveAttribute(
+    "href",
+    "/fr/pro/commandes/FG-J8RC-5MEH",
+  );
+  await expect(main(page).getByRole("link", { name: "Voir les commandes" })).toHaveAttribute(
+    "href",
+    "/fr/pro/commandes",
+  );
   const [dry, real] = api.imports();
   expect(dry!.dry_run).toBe("true");
   expect(real!.dry_run).toBe("false");
@@ -632,6 +640,10 @@ test("T28 PRO-04: the list, the export of every page and the statement agree to 
   // 23:30 UTC is the next day in Tunis.
   await expect(first).toContainText("4 novembre 2026");
   await expect(first).toContainText("47,500");
+  await expect(first.getByRole("link", { name: "FG-7K4M-2QXP" })).toHaveAttribute(
+    "href",
+    "/fr/pro/commandes/FG-7K4M-2QXP",
+  );
   const second = rows.filter({ hasText: "FG-3WNA-9TZD" });
   await expect(second).toContainText("Données effacées");
   await expect(second).toContainText(/Demandé\s:\s120,000/);

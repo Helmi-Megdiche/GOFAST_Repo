@@ -297,6 +297,8 @@ const EXPECTED: Record<string, Expect> = {
   // INV5 (0071) RV-21, DR26: the proofs of the payments. The app reads them under RLS (the accountant only) and writes none:
   // attach_payment_proof (definer of fastgo_invoice_writer) does. Nothing for the read-only login.
   "gestion.payment_proofs": { app: ["SELECT"], ro: "none", rls: true },
+  // RB1 (0105, R706): the weeks management marked as checked. No right for the app or the read-only login: two definers read and write.
+  "gestion.weekly_checks": { app: [], ro: "none", rls: true },
   // MER5 (0073): the reports of the order imports. Read under RLS (the company's own); written whole by `record_order_import` of fastgo_order_writer.
   // Nothing for the read-only login (names of recipients).
   "core.order_imports": { app: ["SELECT"], ro: "none", rls: true },
@@ -1552,7 +1554,33 @@ const INVOICE_WRITER: Record<string, Rights> = {
       ],
     },
   },
-  "gestion.cash_sessions": { c: { SELECT: ["counted_at", "id"] } },
+  // RB1 (0105, R706): the columns of a cash gap too.
+  "gestion.cash_sessions": {
+    c: {
+      SELECT: [
+        "count_reason",
+        "counted_at",
+        "counted_by",
+        "counted_millimes",
+        "driver_agreed",
+        "driver_confirmed_at",
+        "driver_id",
+        "driver_reason",
+        "escalated_at",
+        "escalated_by",
+        "escalation_reason",
+        "expected_at_count_millimes",
+        "id",
+        "resolution_reason",
+        "resolved_at",
+        "resolved_by",
+        "resolved_decision",
+        "status",
+      ],
+    },
+  },
+  // RB1 (0105): the mark of a week, inserted once by check_week.
+  "gestion.weekly_checks": { t: ["INSERT", "SELECT"] },
   "gestion.audit_events": {
     c: { INSERT: ["action", "actor_id", "actor_role", "details", "entity", "entity_id"] },
   },

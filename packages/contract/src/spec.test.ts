@@ -567,6 +567,16 @@ describe("GH-49 driver routes", () => {
       "none",
       "addition",
     ],
+    // RB1 (R706, T46): the weekly control of management.
+    ["getWeeklyControl", "GET", "/v1/weekly-controls/{week}", ["management"], "none", "addition"],
+    [
+      "checkWeeklyControl",
+      "POST",
+      "/v1/weekly-controls/{week}/check",
+      ["management"],
+      "state",
+      "addition",
+    ],
     // INV7 (ESP-05): the invoice, receipt and credit-note PDFs.
     [
       "getInvoicePdf",
@@ -1315,6 +1325,8 @@ describe("conventions", () => {
     const signed = [
       "components.schemas.IndicatorRevenue.total_millimes",
       "components.schemas.IndicatorPrevious.revenue_millimes",
+      // RB1 (R706): counted minus expected, below 0 when the driver is short.
+      "components.schemas.WeeklyCashGap.gap_millimes",
     ];
     const signedSeen: string[] = [];
     const isMoney = (schema: Json): boolean =>
@@ -1334,7 +1346,11 @@ describe("conventions", () => {
           discountUses += 1;
           if ((props.kind as Json | undefined)?.const !== "discount" || owner.type !== "object")
             bad.push(`${where}.${key} (negative outside a discount line)`);
-        } else if (schema.$ref === ref("IndicatorSignedMoney")) {
+        } else if (
+          schema.$ref === ref("IndicatorSignedMoney") ||
+          (`${where}.${key}` === "components.schemas.WeeklyCashGap.gap_millimes" &&
+            schema.type === "integer")
+        ) {
           signedSeen.push(`${where}.${key}`);
         } else if (!isMoney(schema)) bad.push(`${where}.${key}`);
       }
