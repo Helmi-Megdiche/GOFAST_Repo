@@ -103,13 +103,18 @@ jobs:
             [[ "$d" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "no valid digest for $1" >&2; exit 1; }
             printf '%s' "$d"
           }
-          # Pull the pushed image by digest, as the host will do. A late answer from GHCR is given 35 s; after that a layer counts as lost.
+          # Pull the pushed image by digest, as the host will do, then drop the copy: docker skips the layers it holds, and api and web
+          # share some. A late answer from GHCR is given 35 s; after that a layer counts as lost.
           pull_back() { # name
             local wait image
             image="ghcr.io/$owner/$1@$(digest "$1")"
             for wait in 0 5 10 20; do
               sleep "$wait"
-              if docker pull --quiet "$image"; then echo "$1 is complete in the registry (seen after a wait of $wait s)"; return 0; fi
+              if docker pull --quiet "$image"; then
+                docker image rm "$image" > /dev/null
+                echo "$1 is complete in the registry (seen after a wait of $wait s)"
+                return 0
+              fi
             done
             return 1
           }
