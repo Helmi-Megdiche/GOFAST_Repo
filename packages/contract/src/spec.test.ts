@@ -3289,6 +3289,7 @@ describe("GH-221 staff orders: list, detail and phone order (BO-03, BO-04, DR04,
       "active_mission",
       "channel",
       "driver",
+      "hold_reasons",
     ]);
     const actor = schemas.OrderEventActor as Json;
     expect(actor.additionalProperties).toBe(false);
@@ -3312,11 +3313,21 @@ describe("GH-221 staff orders: list, detail and phone order (BO-03, BO-04, DR04,
     expect(String(staff.description)).toMatch(/P2/);
     expect(String(staff.description)).toMatch(/#221/);
     const block = schemas.OrderStaff as Json;
-    expect(block.required).toEqual(["channel", "driver", "active_mission"]);
+    expect(block.required).toEqual(["channel", "driver", "active_mission", "hold_reasons"]);
     const bp = block.properties as Record<string, Json>;
     expect(bp.channel?.enum).toEqual(["web", "phone", "api"]);
     expect(JSON.stringify(bp.driver)).toContain("OrderStaffDriver");
     expect(JSON.stringify(bp.active_mission)).toContain("OrderStaffMission");
+  });
+
+  it("R209 BO-05: staff read why the system left an order to an agent; no amount", () => {
+    const reasons = (schemas.OrderStaff as Json).properties as Record<string, Json>;
+    expect(reasons.hold_reasons).toMatchObject({
+      type: "array",
+      items: { type: "string", enum: ["latePayment", "repeatedRefusals"] },
+      "x-cahier": "addition",
+    });
+    expect(String(reasons.hold_reasons?.description)).toMatch(/R209/);
   });
 
   it("BO-03: the staff driver is {id, name, phone} and the active mission {id, kind, status}", () => {
@@ -4395,6 +4406,8 @@ describe("ADM3: the ceilings, rates and thresholds by request and approval (DR34
       "cash_warn_percent",
       "cash_handover_cutoff_hour",
       "auto_confirm_max_millimes",
+      "auto_confirm_refusals_count",
+      "auto_confirm_refusals_days",
       "mission_offer_seconds",
       "mission_refusals_alert",
       "driver_presence_seconds",
