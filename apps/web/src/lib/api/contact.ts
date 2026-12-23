@@ -2,18 +2,13 @@ import type { components } from "@fastgo/contract";
 import { normalizePhone } from "@fastgo/domain";
 import type { FormErrorCode } from "../forms/schemas";
 import type { ContactField, ContactPort, ContactResult, ContactSubmission } from "../data/ports";
-import { createApiClient, type ApiClientOptions } from "./client";
+import { createApiClient, UPLOAD_TIMEOUT_MS, type ApiClientOptions } from "./client";
 import { NetworkError, asErrorBody } from "./errors";
 
 type Client = ReturnType<typeof createApiClient>;
 
-/**
- * Client timeout of the contact request. The timer covers the whole request, body included, and a
- * 5 MB attachment on a slow mobile uplink (about 2 Mbit/s, 20 s and more) must not be cut. The API
- * reads a multipart body for 60 s at most (PROVISIONAL.multipartReadDeadlineMs, apps/api GH-27), so
- * the client waits for that deadline plus 30 s for the answer: it never gives up before the API does.
- */
-export const CONTACT_TIMEOUT_MS = 90_000;
+/** The timeout of the contact request, which carries an attachment. */
+export const CONTACT_TIMEOUT_MS = UPLOAD_TIMEOUT_MS;
 
 /** The typed client of the contact form: the default one, with the upload timeout. */
 export function contactClient(options: ApiClientOptions = {}) {

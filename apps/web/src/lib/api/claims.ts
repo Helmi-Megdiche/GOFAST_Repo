@@ -16,11 +16,14 @@ import type {
   ClaimRow,
   CreateClaimResult,
   PostMessageResult,
+  OpenResult,
   ReopenResult,
+  UploadResult,
 } from "../data/claims";
+import type { AttachmentMeta } from "../data/claim-model";
 import type { ClaimsPort } from "../data/ports";
 import type { createApiClient } from "./client";
-import { asErrorBody, fieldNamesOf } from "./errors";
+import { asErrorBody, AuthRequiredError, fieldNamesOf } from "./errors";
 import { fail, listAll } from "./orders-read";
 
 type Client = ReturnType<typeof createApiClient>;
@@ -29,10 +32,10 @@ type Detail = components["schemas"]["TicketDetail"];
 type ApiOrder = components["schemas"]["Order"];
 
 /**
- * ESP-06 (GH-33): the claims on the real API, `/v1/tickets` (C06, C07). Nothing is kept here: no row
- * outlives the call that read it. RV-28: the L1 contract has no attachment, no invoice number and no
- * order block on a claim, so none is invented; the screens hide what is missing (`attachmentsAvailable`,
- * `declaredValueUnknown`). Every refusal the contract lists is mapped to the mock's result; 401 and any
+ * ESP-06 (GH-33): the claims on the real API, `/v1/tickets` and `/v1/ticket-attachments` (C06, C07).
+ * Nothing is kept here: no row or file outlives the call that read it. RV-28: the L1 contract has no
+ * invoice number and no order block on a claim, so none is invented; the screens hide what is missing
+ * (`declaredValueUnknown`). Every refusal the contract lists is mapped to the mock's result; 401 and any
  * other answer throw (AuthRequiredError, ServerError), a cut is a NetworkError from the client.
  */
 
@@ -62,6 +65,39 @@ const orderInfo = (code: string, service: ClaimOrderInfo["service"]): ClaimOrder
   deliveredAt: null,
 });
 
+const attachmentOf = (file: components["schemas"]["TicketAttachment"]): AttachmentMeta => ({
+  id: file.id,
+  name: file.name,
+  sizeBytes: file.size_bytes,
+  type: file.content_type,
+});
+
+/** `attachment_ids` only when there is a file: without one, the body is the message as before. */
+const attachmentIds = (files: AttachmentMeta[]) =>
+  files.length > 0 ? { attachment_ids: files.map((f) => f.id) } : {};
+
+/** 422 on `attachment_ids`: an upload is older than 24 h or already sent. Nothing was written. */
+const expired = (error: unknown) =>
+  (asErrorBody(error)?.error.fields ?? []).some(
+    (f) => f.name === "attachment_ids" && f.reason === "attachmentNotFound",
+  );
+
+/** The refusals of an upload; anything else (required, tooMany, a new reason) reads as not sent. */
+function uploadRefusal(status: number, error: unknown): UploadResult {
+  // Caddy's 413 (a body over its cap) is not the contract's error and has no JSON body.
+  if (status === 413) return { status: "refused", reason: "tooLarge" };
+  if (status === 429) return { status: "wait" };
+  if (status === 403) return { status: "refused", reason: "accessDenied" };
+  const reason = asErrorBody(error)?.error.fields?.find((f) => f.name === "file")?.reason;
+  if (status === 400 && (reason === "tooLarge" || reason === "badType")) {
+    return { status: "refused", reason };
+  }
+  if (status === 422 && (reason === "infected" || reason === "tooManyUnsent")) {
+    return { status: "refused", reason };
+  }
+  return { status: "unavailable" };
+}
+
 function detailOf(ticket: Detail): ClaimDetail {
   const state = stateOf(ticket.state);
   return {
@@ -77,7 +113,7 @@ function detailOf(ticket: Detail): ClaimDetail {
       from: m.author === "client" ? "you" : "staff",
       at: m.created_at,
       body: m.body,
-      attachments: [],
+      attachments: m.attachments.map(attachmentOf),
     })),
     reopenableUntil: state === "resolved" ? ticket.reopenable_until : null,
     canReply: canReply(state),
@@ -103,7 +139,11 @@ function stateReason(error: unknown): string | null {
 
 const isKeyReused = (error: unknown) => asErrorBody(error)?.error.code === "KEY_REUSED";
 
-export function createApiClaims(client: Client): ClaimsPort {
+/** `uploads` and `files` are the same client with the longer timeouts a file needs. */
+export function createApiClaims(
+  client: Client,
+  { uploads = client, files = client }: { uploads?: Client; files?: Client } = {},
+): ClaimsPort {
   /** The order of hers with this number, read by its number (RV-32: the row must carry it). */
   async function findOrder(code: string): Promise<ApiOrder | null> {
     if (!isValidTrackingCode(code)) return null;
@@ -117,7 +157,6 @@ export function createApiClaims(client: Client): ClaimsPort {
 
   return {
     kind: "api",
-    attachmentsAvailable: false,
     // S2: the contract caps the text as sent (code points, as the API's Ajv counts them), not the trimmed text.
     messageProblem: (message) => ([...message].length > CLAIM_MESSAGE_MAX_CHARS ? "tooLong" : null),
 
@@ -173,11 +212,19 @@ export function createApiClaims(client: Client): ClaimsPort {
     async create(_session, input, key): Promise<CreateClaimResult> {
       const { data, error, response } = await client.POST("/v1/tickets", {
         params: { header: { "Idempotency-Key": key } },
-        body: { order_code: input.orderCode, category: input.category, message: input.message },
+        body: {
+          order_code: input.orderCode,
+          category: input.category,
+          message: input.message,
+          ...attachmentIds(input.attachments),
+        },
       });
       if (response.ok && data) return { status: "created", ref: data.ref, replay: false };
       if (response.status === 409 && isKeyReused(error)) {
         return { status: "refused", error: "idempotencyConflict" };
+      }
+      if (response.status === 422 && expired(error)) {
+        return { status: "refused", error: "attachmentsExpired" };
       }
       if (response.status === 422 && fieldNamesOf(error).includes("order_code")) {
         return { status: "refused", error: "orderNotFound" };
@@ -197,10 +244,13 @@ export function createApiClaims(client: Client): ClaimsPort {
       if (!REF.test(ref)) return { status: "notFound" };
       const { error, response } = await client.POST("/v1/tickets/{id}/messages", {
         params: { path: { id: ref }, header: { "Idempotency-Key": key } },
-        body: { message: input.message },
+        body: { message: input.message, ...attachmentIds(input.attachments) },
       });
       if (response.ok) return { status: "sent", replay: false };
       if (response.status === 404) return { status: "notFound" };
+      if (response.status === 422 && expired(error)) {
+        return { status: "refused", error: "attachmentsExpired" };
+      }
       if (response.status === 409) {
         if (isKeyReused(error)) return { status: "refused", error: "idempotencyConflict" };
         const reason = stateReason(error);
@@ -231,6 +281,49 @@ export function createApiClaims(client: Client): ClaimsPort {
         return { status: "archived" };
       }
       return fail(response.status, error);
+    },
+
+    async uploadAttachment(_session, file, key) {
+      let answer;
+      try {
+        answer = await uploads.POST("/v1/ticket-attachments", {
+          params: { header: { "Idempotency-Key": key } },
+          body: { file: file.name },
+          bodySerializer: () => {
+            const form = new FormData();
+            form.append("file", file, file.name);
+            return form;
+          },
+        });
+      } catch {
+        // A cut or a timeout, also while the body is read (as labels.ts).
+        return { status: "unavailable" };
+      }
+      const { data, error, response } = answer;
+      if (response.status === 201 && data) {
+        return { status: "uploaded", attachment: attachmentOf(data) };
+      }
+      if (response.status === 401) throw new AuthRequiredError();
+      return uploadRefusal(response.status, error);
+    },
+
+    async openAttachment(_session, ref, id): Promise<OpenResult> {
+      if (!REF.test(ref)) return { status: "notFound" };
+      let answer;
+      try {
+        answer = await files.GET("/v1/tickets/{id}/attachments/{attachment_id}", {
+          cache: "no-store",
+          params: { path: { id: ref, attachment_id: id } },
+          parseAs: "blob",
+        });
+      } catch {
+        // A cut or a timeout, also while the body is read (as labels.ts).
+        return { status: "unavailable" };
+      }
+      const { data, response } = answer;
+      if (response.ok && data) return { status: "ok", file: data as unknown as Blob };
+      if (response.status === 401) throw new AuthRequiredError();
+      return response.status === 404 ? { status: "notFound" } : { status: "unavailable" };
     },
   };
 }

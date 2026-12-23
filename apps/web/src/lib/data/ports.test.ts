@@ -81,10 +81,8 @@ describe("claimsPort and the account flag (ESP-06)", () => {
     expect(claimsPort("auth,orders,pricing,account").kind).toBe("api");
   });
 
-  it("the mock offers attachments, the api L1 contract has none (RV-28)", () => {
-    expect(claimsPort("").attachmentsAvailable).toBe(true);
+  it("only the api caps a message before it is sent", () => {
     expect(claimsPort("").messageProblem("x".repeat(5000))).toBeNull();
-    expect(claimsPort("auth,orders,pricing,account").attachmentsAvailable).toBe(false);
   });
 });
 

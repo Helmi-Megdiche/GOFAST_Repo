@@ -207,11 +207,12 @@ test.describe("C07 new claim", () => {
     await open();
     await input.setInputFiles(file("exact.png", 5 * MB, "image/png"));
     await expect(main(page).getByText("exact.png")).toBeVisible();
-    await expect(main(page).getByText(/Un fichier dépasse|Seuls les images/)).toHaveCount(0);
+    await expect(main(page).getByText("Prêt à envoyer")).toBeVisible();
+    await expect(main(page).getByText(/Ce fichier dépasse|Format non accepté/)).toHaveCount(0);
 
     await open();
     await input.setInputFiles(file("big.png", 5 * MB + 1, "image/png"));
-    await expect(main(page).getByText("Un fichier dépasse 5 Mo.")).toBeVisible();
+    await expect(main(page).getByText("Ce fichier dépasse 5 Mo. Retirez-le.")).toBeVisible();
 
     await open();
     await input.setInputFiles(
@@ -221,17 +222,25 @@ test.describe("C07 new claim", () => {
         "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
       ),
     );
-    await expect(main(page).getByText("Seuls les images et les PDF sont acceptés.")).toBeVisible();
+    await expect(
+      main(page).getByText(
+        "Format non accepté : JPEG, PNG, WebP ou PDF seulement. Retirez ce fichier.",
+      ),
+    ).toBeVisible();
 
     await open();
     await input.setInputFiles(
       Array.from({ length: 5 }, (_, i) => file(`p${i + 1}.pdf`, 100, "application/pdf")),
     );
-    await expect(main(page).getByText(/Un fichier dépasse|Seuls les images/)).toHaveCount(0);
+    await expect(main(page).getByText(/Ce fichier dépasse|Format non accepté/)).toHaveCount(0);
     await input.setInputFiles(file("p6.pdf", 100, "application/pdf"));
-    await expect(main(page).getByText("5 fichiers au maximum.", { exact: true })).toBeVisible();
-    await page.getByRole("button", { name: "Retirer p6.pdf" }).click();
-    await expect(main(page).getByText("5 fichiers au maximum.", { exact: true })).toHaveCount(0);
+    const tooMany = main(page).getByText(
+      "5 fichiers au maximum. Les fichiers en trop n'ont pas été ajoutés.",
+    );
+    await expect(tooMany).toBeVisible();
+    await expect(main(page).getByText("p6.pdf")).toHaveCount(0);
+    await page.getByRole("button", { name: "Retirer p5.pdf" }).click();
+    await expect(tooMany).toHaveCount(0);
   });
 });
 

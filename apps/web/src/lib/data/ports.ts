@@ -28,7 +28,9 @@ import type {
   CreateClaimResult,
   NewClaim,
   PostMessageResult,
+  OpenResult,
   ReopenResult,
+  UploadResult,
 } from "./claims";
 import type { AttachmentMeta } from "./claim-model";
 import type {
@@ -429,12 +431,10 @@ export interface ProfilePort {
 /**
  * ESP-06 (GH-33): the client's claims (C06, C07). Like the others: codes, ISO dates and states, never
  * text. 401 throws AuthRequiredError, a cut NetworkError, any other unexpected answer ServerError.
- * RV-28: what the api does not carry is hidden by a capability here, never shown as a mock default.
+ * RV-28: what the api does not carry is never shown as a mock default.
  */
 export interface ClaimsPort {
   readonly kind: "mock" | "api";
-  /** The api L1 contract has no attachments (Part of #24): the form and the reply hide the picker. */
-  readonly attachmentsAvailable: boolean;
   /** What is wrong with a message before it is sent (api: over the cap). The blank case is the form's own. */
   messageProblem(message: string): "tooLong" | null;
   /** GET /v1/tickets. */
@@ -457,6 +457,13 @@ export interface ClaimsPort {
   ): Promise<PostMessageResult>;
   /** POST /v1/tickets/{ref}/reopen (replay by state: no key). */
   reopen(session: Session, ref: string): Promise<ReopenResult>;
+  /**
+   * POST /v1/ticket-attachments: one file, before the message that sends it. The same key on a retry
+   * (RV-39). Every answer is a result but 401, which throws AuthRequiredError.
+   */
+  uploadAttachment(session: Session, file: File, key: string): Promise<UploadResult>;
+  /** GET /v1/tickets/{ref}/attachments/{id}: the bytes. 401 throws AuthRequiredError. */
+  openAttachment(session: Session, ref: string, id: string): Promise<OpenResult>;
 }
 
 /**

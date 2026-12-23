@@ -30,7 +30,8 @@ export type Ticket = {
   archivedAt: string | null;
 };
 
-export type AttachmentMeta = { name: string; sizeBytes: number; type: string };
+/** A file of a message: what the API says of it (`TicketAttachment`), `type` being its content type. */
+export type AttachmentMeta = { id: string; name: string; sizeBytes: number; type: string };
 
 export type TicketMessage = {
   id: string;
