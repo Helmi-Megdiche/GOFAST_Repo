@@ -277,7 +277,7 @@ export function DriverForm() {
           <p className="text-sm text-ink">
             {t.rich("success.contact", {
               number: done.phone,
-              phone: (chunks) => <Ltr>{chunks}</Ltr>,
+              phone: (chunks) => <Ltr className="whitespace-nowrap">{chunks}</Ltr>,
             })}
           </p>
         </Card>

@@ -11,7 +11,9 @@ import { useErrorMessage } from "@/lib/forms/use-error-message";
 
 // HEIC is made into a JPEG before it is checked (lib/driver/shrink-photo.ts).
 const ACCEPT = [...ATTACHMENT_TYPES, "image/heic", "image/heif"].join(",");
-const BUTTON = "h-auto min-h-11 grow py-2 text-xs whitespace-normal";
+// Two buttons share the line on a phone: their words wrap, the buttons do not stack. `!`: `cn` only
+// joins, so the button's own padding and nowrap would win.
+const BUTTON = "h-auto! min-h-11 min-w-0 grow px-2! py-2 text-xs! leading-tight whitespace-normal!";
 
 /**
  * One paper of W08. Two real file inputs kept off screen: the camera (touch devices only) and the
@@ -93,7 +95,7 @@ export function PaperCard({
   const shared = {
     type: "button",
     variant: "ghost",
-    className: BUTTON,
+    className: `${BUTTON} basis-0`,
     "aria-describedby": error ? stateId : undefined,
     "aria-disabled": locked || undefined,
   } as const;
@@ -122,8 +124,11 @@ export function PaperCard({
         )}
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <p id={labelId} className="text-sm font-medium text-ink">
-            {name} <span className="sr-only">{t("requiredLabel")}</span>
-            <span aria-hidden="true" className="ms-0.5 text-danger">
+            {name}
+            {/* Not a plain space: the star never goes to a line of its own. */}
+            {"\u00a0"}
+            <span className="sr-only">{t("requiredLabel")}</span>
+            <span aria-hidden="true" className="text-danger">
               *
             </span>
           </p>
@@ -193,6 +198,7 @@ export function PaperCard({
         {state.status === "failed" ? (
           <Button
             {...shared}
+            className={`${BUTTON} basis-full`}
             aria-label={named(t("retry"))}
             onClick={() => {
               if (locked) return;
