@@ -10,6 +10,7 @@ import {
   type StepAnswerOf,
 } from "./answers";
 import type { ApiClient } from "./api";
+import { wireName } from "./file-name";
 import type { CreditNoteQuery, InvoiceQuery } from "./invoices-filters";
 import type { PaymentQuery } from "./payments-filters";
 
@@ -254,7 +255,7 @@ export async function uploadPaymentProof(
       body: { file: file as unknown as string },
       bodySerializer: () => {
         const form = new FormData();
-        form.append("file", file);
+        form.append("file", file, wireName(file.name));
         return form;
       },
     });
