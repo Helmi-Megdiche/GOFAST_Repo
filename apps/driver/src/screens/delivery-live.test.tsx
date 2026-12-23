@@ -68,14 +68,14 @@ const mission = {
   })),
 } as never;
 
-function App() {
+function App({ gone = false }: { gone?: boolean }) {
   const memory = useDeliveryMemory({ driverId: "d1", noteServerTime, refresh });
   Object.assign(provider, { delivery: memory });
   return (
     <IntlProvider locale="fr" messages={messages.fr}>
       <MemoryRouter>
         <Path />
-        <PhotoStep mission={mission} parcelId={B} />
+        {gone ? null : <PhotoStep mission={mission} parcelId={B} />}
       </MemoryRouter>
     </IntlProvider>
   );
@@ -195,5 +195,126 @@ describe("LIV-10 the photo screen on the real memory", () => {
     expect(items.map((x) => x.missionId)).toEqual(["m9", "m1"]);
     expect(items[1]).toMatchObject({ photos: [{ photoId: null }] });
     root = createRoot(host);
+  });
+
+  /** The server's rule: a proof older than the latest one is refused for good. */
+  function serverRule() {
+    const sent: string[] = [];
+    let latest = 0;
+    port.submitProof.mockImplementation(
+      (_m: string, parcelId: string, request: { occurredAt: string }) => {
+        const at = Date.parse(request.occurredAt);
+        const ok = at >= latest;
+        latest = Math.max(latest, at);
+        sent.push(`${parcelId === A ? "A" : "B"} ${ok ? "verified" : "refused"}`);
+        return Promise.resolve({
+          ok: true,
+          status: ok ? "verified" : "rejected",
+          reason: ok ? null : "timeOutOfWindow",
+          missionStatus: "arrived",
+          serverNow: NOW,
+        });
+      },
+    );
+    return sent;
+  }
+  const codeOfA = () => ({
+    missionId: "m1",
+    parcelId: A,
+    trackingCode: "FG-X",
+    request: {
+      eventId: "ea",
+      occurredAt: new Date(Date.now() + 5000).toISOString(),
+      clientSentAt: NOW,
+      proof: {
+        kind: "code" as const,
+        code: "1111",
+        checkedOffline: true,
+        offlineFailedAttempts: 0,
+      },
+    },
+  });
+
+  it.each([
+    ["succeeds late", { ok: true, photoId: "ph" }],
+    ["is lost", { ok: false, reason: "unavailable" }],
+  ])(
+    "LIV-10 R402 the driver left a slow photo and did the next parcel: the upload %s, and the photo still goes first",
+    async (_name, answered) => {
+      const sent = serverRule();
+      await act(async () => root.render(<App />));
+      let answer: (v: unknown) => void = () => {};
+      port.uploadPhoto.mockImplementationOnce(() => new Promise((r) => (answer = r)));
+      await photoAndSend();
+      await act(async () => root.render(<App gone />));
+      await act(async () => void provider.delivery!.queue(codeOfA()));
+      act(() => void provider.delivery!.retry());
+      await settle();
+      expect(sent).toEqual([]);
+      await act(async () => answer(answered));
+      await settle();
+      await act(async () => void (await provider.delivery!.retry()));
+      expect(sent).toEqual(["B verified", "A verified"]);
+      expect(provider.delivery!.items).toEqual([]);
+    },
+  );
+
+  it("LIV-10 a photo refused for good after the driver left the screen is said on the parcel", async () => {
+    await act(async () => root.render(<App />));
+    let answer: (v: unknown) => void = () => {};
+    port.uploadPhoto.mockImplementationOnce(() => new Promise((r) => (answer = r)));
+    await photoAndSend();
+    await act(async () => root.render(<App gone />));
+    await act(async () => answer({ ok: false, reason: "photoRefused" }));
+    await settle();
+    expect(provider.delivery!.problem("m1", B)).toEqual({ kind: "photo", reason: "refused" });
+  });
+
+  it("LIV-10 the same driver is back before the upload of the first session ends: the action reaches the memory in use", async () => {
+    await act(async () => root.render(<App />));
+    let answer: (v: unknown) => void = () => {};
+    port.uploadPhoto.mockImplementationOnce(() => new Promise((r) => (answer = r)));
+    await photoAndSend();
+    act(() => root.unmount());
+    root = createRoot(host);
+    await act(async () => root.render(<App gone />));
+    await act(async () => answer({ ok: false, reason: "unavailable" }));
+    await settle();
+    expect(provider.delivery!.items).toHaveLength(1);
+    act(() => void provider.delivery!.addWrong("m1", A));
+    const { loadQueue } = await import("@/lib/offline-queue");
+    expect(loadQueue("d1").items).toHaveLength(1);
+  });
+
+  it("LIV-10 a queue stopped for 10 minutes with no progress no longer holds the live actions; a slow upload still does", async () => {
+    const { HOLD_MAX_MS } = await import("@/components/delivery-memory");
+    await act(async () => root.render(<App gone />));
+    await act(async () => void provider.delivery!.queue(codeOfA()));
+    port.submitProof.mockResolvedValue({ ok: false, reason: "unavailable", serverNow: NOW });
+    const ask = async () => {
+      let answer: boolean | null = null;
+      await act(async () => void (answer = await provider.delivery!.mayAct()));
+      return answer;
+    };
+    expect(await ask()).toBe(false);
+    const start = Date.now();
+    const clock = vi.spyOn(Date, "now").mockReturnValue(start + HOLD_MAX_MS + 1000);
+    expect(await ask()).toBe(true);
+    // The proof screens still queue behind it.
+    let drained: boolean | null = null;
+    await act(async () => void (drained = await provider.delivery!.drain()));
+    expect(drained).toBe(false);
+    // The server is back but slow: the run goes on, and holds again.
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      port.submitProof.mockImplementation(() => new Promise(() => {}));
+      let slow: boolean | null = null;
+      act(() => void provider.delivery!.mayAct().then((v) => (slow = v)));
+      await act(async () => void (await vi.advanceTimersByTimeAsync(16_000)));
+      expect(slow).toBe(false);
+    } finally {
+      vi.useRealTimers();
+      clock.mockRestore();
+    }
   });
 });

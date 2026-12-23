@@ -182,7 +182,7 @@ function OfferDialog({
       setHeld(false);
       try {
         // LIV-10: nothing live overtakes a waiting proof (the server dates a refusal too). The next press tries again.
-        if (!(await delivery.drain())) {
+        if (!(await delivery.mayAct())) {
           setHeld(true);
           return;
         }

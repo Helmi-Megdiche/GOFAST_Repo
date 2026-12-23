@@ -31,7 +31,7 @@ const provider = {
   offsetMs: 0,
   serverNowMs: () => Date.now() + provider.offsetMs,
   noteServerTime: vi.fn(),
-  delivery: { drain: vi.fn(() => Promise.resolve(true)) },
+  delivery: { mayAct: vi.fn(() => Promise.resolve(true)) },
 };
 
 vi.mock("@/lib/data", () => ({ missionPort: () => port }));
@@ -150,7 +150,7 @@ describe("AL05 alert component (LIV-03)", () => {
 
   it("LIV-10 accept waits for the queue ahead of it", async () => {
     let release: (v: boolean) => void = () => undefined;
-    provider.delivery.drain.mockImplementationOnce(() => new Promise((r) => (release = r)));
+    provider.delivery.mayAct.mockImplementationOnce(() => new Promise((r) => (release = r)));
     port.accept.mockResolvedValue(ok(base));
     await render();
     await click(button(t.alert.accept));
@@ -160,7 +160,7 @@ describe("AL05 alert component (LIV-03)", () => {
   });
 
   it("LIV-10 accept does not go out while a proof waits; the next press tries again", async () => {
-    provider.delivery.drain.mockResolvedValueOnce(false);
+    provider.delivery.mayAct.mockResolvedValueOnce(false);
     port.accept.mockResolvedValue(ok(base));
     await render();
     await click(button(t.alert.accept));
@@ -175,7 +175,7 @@ describe("AL05 alert component (LIV-03)", () => {
     await render();
     await click(button(t.alert.refuse));
     await typeReason("Trop loin");
-    provider.delivery.drain.mockResolvedValueOnce(false);
+    provider.delivery.mayAct.mockResolvedValueOnce(false);
     await click(button(t.alert.send));
     expect(port.refuse).not.toHaveBeenCalled();
     expect(host.textContent).toContain(t.offline.proofFirst);
@@ -189,7 +189,7 @@ describe("AL05 alert component (LIV-03)", () => {
     await render();
     await click(button(t.alert.refuse));
     await typeReason("Trop loin");
-    provider.delivery.drain.mockImplementationOnce(() => new Promise((r) => (release = r)));
+    provider.delivery.mayAct.mockImplementationOnce(() => new Promise((r) => (release = r)));
     await click(button(t.alert.send));
     expect(port.refuse).not.toHaveBeenCalled();
     await act(async () => release(true));

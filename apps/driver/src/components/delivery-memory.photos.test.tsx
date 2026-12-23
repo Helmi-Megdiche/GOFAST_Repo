@@ -493,7 +493,8 @@ describe("LIV-10 drain: nothing live overtakes a waiting proof", () => {
     expect(out.value).toBe(false);
   });
 
-  const inFlight = (work: () => Promise<unknown>) => act(() => void mem().liveProof(work));
+  const inFlight = (work: () => Promise<unknown>) =>
+    act(() => void mem().liveProof(new Date().toISOString(), work));
 
   it("LIV-10 a live proof in flight counts as waiting; a drain asked before it does not wait for it", async () => {
     const sendIt = deferred();

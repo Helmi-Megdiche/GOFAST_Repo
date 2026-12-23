@@ -33,6 +33,8 @@ export type { ParcelProblem } from "@/lib/offline-queue";
 
 /** The longest a live action waits for the queue ahead of it (`drain`). Provisional, not in the cahier. */
 export const DRAIN_CAP_MS = 15_000;
+/** How long a queue that makes no progress holds the live actions (`mayAct`). Provisional, not in the cahier. */
+export const HOLD_MAX_MS = 10 * 60_000;
 /** While items wait, the queue is tried again this long after the end of the last run (#448). Provisional, not in the cahier. */
 export const RETRY_MS = 30_000;
 
@@ -177,7 +179,14 @@ export type DeliveryMemory = {
    * Counts `work` (the live upload and send of a proof, and its queueing) as a waiting proof until it ends. Call `drain()` for the
    * same proof first: a drain waits only for the work started before it.
    */
-  liveProof<T>(work: () => Promise<T>): Promise<T>;
+  liveProof<T>(at: string, work: () => Promise<T>): Promise<T>;
+  /**
+   * May a live action (accept, refuse, arrived, pickup) go out? `drain`, except that a queue stopped for `HOLD_MAX_MS` with no progress (the
+   * photo scan is down, a file cannot be read) no longer blocks the driver's day.
+   */
+  mayAct(): Promise<boolean>;
+  /** A final refusal that came after the driver left the screen: said on the parcel and on AL15. */
+  noteProblem(problem: StoredProblem): void;
   /**
    * False once the driver signed out: the session may be another driver's, so a screen still sending stops, and keeps its action in
    * this driver's queue (a replay of what was sent gets the same answer).
@@ -197,7 +206,7 @@ export function proofProcessed(outcome: ProofOutcome): boolean {
 }
 
 /** The problem of an upload refused for good. */
-function uploadProblem(reason: Exclude<PhotoRefusal, "unavailable">): ParcelProblem {
+export function uploadProblem(reason: Exclude<PhotoRefusal, "unavailable">): ParcelProblem {
   if (reason === "missionEnded") return { kind: "rejected", reason: "missionEnded" };
   if (reason === "invalidPhoto" || reason === "photoRefused")
     return { kind: "photo", reason: "refused" };
@@ -222,7 +231,23 @@ const withFailurePhotoIds = (failure: DeliveryFailure, photos: QueuedPhoto[]): D
   parcels: failure.parcels.map((p) => ({ ...p, photoId: serverId(photos, p.photoId) })),
 });
 
-/** The memory with one more action at the end of the queue; what was said about its parcels before is over. */
+const occurredAt = (i: QueuedProof | QueuedFailure): number =>
+  Date.parse(i.kind === "proof" ? i.request.occurredAt : i.failure.occurredAt);
+
+/** What a mounted memory offers to an older one of the same driver whose screen is still sending. */
+type Owner = {
+  update(change: (m: Memory) => Memory): boolean;
+  commit(action: PendingAction): boolean;
+};
+/** One owner of a driver's row at a time, by driver id: a write of a signed-out instance goes through the one mounted since. */
+const owners = new Map<string, Owner>();
+/** Files written for an item that is not in the queue yet: the sweep leaves them, whichever instance wrote them. */
+const reserved = new Set<string>();
+
+/**
+ * The memory with one more action; what was said about its parcels before is over. In the order of the presses, not of the arrivals in
+ * the queue: a proof whose live send was lost goes before what the driver did meanwhile (the server refuses it after).
+ */
 function withAction(m: Memory, action: PendingAction): Memory {
   const parcelIds =
     action.kind === "proof" ? [action.parcelId] : action.failure.parcels.map((p) => p.parcelId);
@@ -234,7 +259,9 @@ function withAction(m: Memory, action: PendingAction): Memory {
       ? { ...action, queuedAt: action.request.occurredAt }
       : { ...action, queuedAt: action.failure.occurredAt };
   const others = m.items.filter((i) => !parcelIds.some((id) => isProofOf(i, action.missionId, id)));
-  return { ...m, problems, items: [...others, item] };
+  const later = others.findIndex((i) => i.kind !== "cash" && occurredAt(i) > occurredAt(item));
+  const at = later === -1 ? others.length : later;
+  return { ...m, problems, items: [...others.slice(0, at), item, ...others.slice(at)] };
 }
 
 export function useDeliveryMemory(deps: {
@@ -250,17 +277,19 @@ export function useDeliveryMemory(deps: {
   const [runs, setRuns] = useState(0);
   const running = useRef<Promise<boolean> | null>(null);
   const alive = useRef(true);
-  const liveProofs = useRef(new Set<Promise<void>>());
+  const liveProofs = useRef(new Set<{ at: number; done: Promise<void> }>());
   // Drains that wait for the last proof to leave the queue.
   const watchers = useRef(new Set<() => void>());
-  // Files written for an item that is not in the queue yet: the sweep leaves them.
-  const reserved = useRef(new Set<string>());
+  // Since when every run stops with a proof still waiting; null after any progress.
+  const stuckSince = useRef<number | null>(null);
 
   /** Applies the change in memory and writes the row; false when the row could not be written. */
   const update = useCallback(
     (change: (m: Memory) => Memory): boolean => {
-      // Signed out while a screen was still sending: the row may have moved on since (the driver is back), so the change goes on the
-      // row as it is now, never on this old copy.
+      // Signed out while a screen was still sending: the change goes to the memory mounted since for this driver, or on the row as it is
+      // now, never on this old copy.
+      const owner = alive.current ? undefined : owners.get(driverId);
+      if (owner !== undefined) return owner.update(change);
       if (!alive.current) ref.current = { ...loadQueue(driverId), settled: ref.current.settled };
       ref.current = change(ref.current);
       setMemory(ref.current);
@@ -366,6 +395,7 @@ export function useDeliveryMemory(deps: {
           drop(item, uploadProblem(result.reason));
           return "dropped";
         }
+        stuckSince.current = null;
         const { photoId } = result;
         const stored = update((m) => ({
           ...m,
@@ -549,22 +579,36 @@ export function useDeliveryMemory(deps: {
         while (alive.current) {
           const item = ref.current.items.find((i) => !tried.has(itemId(i)));
           if (item === undefined) break;
+          // A proof being sent live that was pressed before this item goes first; then look again, it may have joined the queue.
+          if (item.kind !== "cash") {
+            const before = [...liveProofs.current].filter((p) => p.at < occurredAt(item));
+            if (before.length > 0) {
+              await Promise.all(before.map((p) => p.done));
+              continue;
+            }
+          }
           tried.add(itemId(item));
           let go: boolean;
           if (item.kind === "cash") go = await sendCash(item);
           else {
             const uploaded = await uploadPhotos(itemId(item));
             if (uploaded === "stop" || !alive.current) break;
-            if (uploaded === "dropped") continue;
+            if (uploaded === "dropped") {
+              stuckSince.current = null;
+              continue;
+            }
             // The item as it is now, with the photo ids.
             const now = ref.current.items.find((i) => itemId(i) === itemId(item));
             if (now === undefined || now.kind === "cash") continue;
             go = now.kind === "proof" ? await sendProof(now) : await sendFailure(now);
           }
           if (!go) break;
+          stuckSince.current = null;
         }
       } finally {
         running.current = null;
+        if (!hasProof(ref.current.items)) stuckSince.current = null;
+        else stuckSince.current ??= Date.now();
         setSending(false);
         setRuns((n) => n + 1);
       }
@@ -583,7 +627,7 @@ export function useDeliveryMemory(deps: {
 
   const drain = useCallback(async (): Promise<boolean> => {
     // Taken now, before anything is awaited: the live proofs that came before this call.
-    const ahead = [...liveProofs.current];
+    const ahead = [...liveProofs.current].map((p) => p.done);
     if (ahead.length === 0 && !hasProof(ref.current.items)) {
       if (ref.current.items.length > 0) void retry();
       return true;
@@ -593,8 +637,10 @@ export function useDeliveryMemory(deps: {
       timer = window.setTimeout(() => resolve(false), DRAIN_CAP_MS);
     });
     let unwatch = () => {};
+    let over = false;
     const sent = async (): Promise<boolean> => {
       await Promise.all(ahead);
+      if (over) return false;
       if (!hasProof(ref.current.items)) {
         if (ref.current.items.length > 0) void retry();
         return true;
@@ -609,15 +655,26 @@ export function useDeliveryMemory(deps: {
       return Promise.race([gone, flush().then(() => !hasProof(ref.current.items))]);
     };
     const ok = await Promise.race([sent(), capped]);
+    over = true;
     window.clearTimeout(timer);
     unwatch();
     if (alive.current) void refresh();
     return ok;
   }, [flush, refresh, retry]);
 
-  const liveProof = useCallback(async <T>(work: () => Promise<T>): Promise<T> => {
+  const mayAct = useCallback(async (): Promise<boolean> => {
+    if (await drain()) return true;
+    // Stopped, not slow: a run that still goes on (an upload on a weak network) keeps holding.
+    const since = stuckSince.current;
+    return running.current === null && since !== null && Date.now() - since >= HOLD_MAX_MS;
+  }, [drain]);
+
+  const liveProof = useCallback(async <T>(at: string, work: () => Promise<T>): Promise<T> => {
     let end = () => {};
-    const ticket = new Promise<void>((resolve) => (end = resolve));
+    const ticket = {
+      at: Date.parse(at),
+      done: new Promise<void>((resolve) => (end = resolve)),
+    };
     liveProofs.current.add(ticket);
     try {
       return await work();
@@ -627,6 +684,22 @@ export function useDeliveryMemory(deps: {
     }
   }, []);
 
+  /** Puts the action in the queue; false, and nothing changed, when the row cannot be written. */
+  const commit = useCallback(
+    (action: PendingAction): boolean => {
+      const owner = alive.current ? undefined : owners.get(driverId);
+      if (owner !== undefined) return owner.commit(action);
+      const before = alive.current ? ref.current : fromStored(driverId);
+      const after = withAction(before, action);
+      // Written first: a row that cannot be written changes nothing, neither here nor on the screens.
+      if (!saveQueue(driverId, toStored(after))) return false;
+      update(() => after);
+      removeReplaced(before.items, after.items);
+      return true;
+    },
+    [driverId, update],
+  );
+
   /** A retry nobody asked for: only when the app is shown and the phone does not say it is offline. */
   const again = useCallback(() => {
     if (document.visibilityState === "visible" && navigator.onLine !== false) void retry();
@@ -634,14 +707,17 @@ export function useDeliveryMemory(deps: {
 
   useEffect(() => {
     alive.current = true;
+    const self: Owner = { update, commit };
+    owners.set(driverId, self);
     void photoStore.sweep(
       driverId,
-      (file) => reserved.current.has(file) || filesOf(ref.current.items).has(file),
+      (file) => reserved.has(file) || filesOf(ref.current.items).has(file),
     );
     return () => {
       alive.current = false;
+      if (owners.get(driverId) === self) owners.delete(driverId);
     };
-  }, [driverId]);
+  }, [driverId, update, commit]);
 
   useEffect(() => {
     const online = () => void retry();
@@ -716,21 +792,15 @@ export function useDeliveryMemory(deps: {
           for (const id of written) await photoStore.remove(id);
           return false;
         };
-        for (const file of files) reserved.current.add(file.id);
+        for (const file of files) reserved.add(file.id);
         try {
           for (const file of files) {
             if (!(await photoStore.put(driverId, file.id, file.blob))) return await undo();
             written.push(file.id);
           }
-          const before = alive.current ? ref.current : fromStored(driverId);
-          const after = withAction(before, action);
-          // Written first: a row that cannot be written changes nothing, neither here nor on the screens.
-          if (!saveQueue(driverId, toStored(after))) return await undo();
-          update(() => after);
-          removeReplaced(before.items, after.items);
-          return true;
+          return commit(action) || (await undo());
         } finally {
-          for (const file of files) reserved.current.delete(file.id);
+          for (const file of files) reserved.delete(file.id);
         }
       },
       pendingFor: (missionId) =>
@@ -807,11 +877,18 @@ export function useDeliveryMemory(deps: {
       },
       finished: (missionId) => memory.finished[missionId] ?? null,
       drain,
+      mayAct,
       liveProof,
+      noteProblem(problem) {
+        update((m) => ({
+          ...m,
+          problems: { ...m.problems, [tryKey(problem.missionId, problem.parcelId)]: problem },
+        }));
+      },
       active: () => alive.current,
       sending,
       retry,
     }),
-    [memory, sending, retry, drain, liveProof, update, driverId],
+    [memory, sending, retry, drain, mayAct, liveProof, commit, update, driverId],
   );
 }

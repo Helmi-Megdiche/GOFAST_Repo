@@ -26,7 +26,8 @@ const delivery = {
   finish: vi.fn(),
   drain: vi.fn(() => Promise.resolve(true)),
   active: () => true,
-  liveProof: vi.fn((work: () => Promise<unknown>) => work()),
+  liveProof: vi.fn((_at: string, work: () => Promise<unknown>) => work()),
+  noteProblem: vi.fn(),
   isLast: vi.fn(() => false),
 };
 

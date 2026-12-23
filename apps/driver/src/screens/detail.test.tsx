@@ -11,7 +11,7 @@ const t = messages.fr.driverApp;
 const NOW = "2026-12-09T10:00:00.000Z";
 const port = { arrived: vi.fn() };
 const delivery = {
-  drain: vi.fn(),
+  mayAct: vi.fn(),
   problemProof: vi.fn(() => "code"),
   finished: vi.fn(() => null),
   pendingFor: vi.fn(() => [] as unknown[]),
@@ -67,7 +67,7 @@ const button = (label: string) =>
 
 beforeEach(() => {
   vi.clearAllMocks();
-  delivery.drain.mockResolvedValue(true);
+  delivery.mayAct.mockResolvedValue(true);
   delivery.pendingFailureCount.mockReturnValue(0);
   delivery.parcelState.mockReturnValue("inTransit");
   delivery.problem.mockReturnValue(null);
@@ -83,7 +83,7 @@ describe("mission details (LIV-10)", () => {
     ["delivery", DeliveryDetail, t.pickup.arrive],
   ] as const)("LIV-10 %s: 'arrived' waits for the queue ahead of it", async (_n, Screen, label) => {
     let release: (v: boolean) => void = () => {};
-    delivery.drain.mockImplementationOnce(() => new Promise((r) => (release = r)));
+    delivery.mayAct.mockImplementationOnce(() => new Promise((r) => (release = r)));
     await mount(<Screen mission={mission("accepted")} />);
     await act(async () => button(label).click());
     expect(port.arrived).not.toHaveBeenCalled();
@@ -97,7 +97,7 @@ describe("mission details (LIV-10)", () => {
   ] as const)(
     "LIV-10 %s: 'arrived' does not go out while a proof waits; the next press keeps the event",
     async (_n, Screen) => {
-      delivery.drain.mockResolvedValueOnce(false);
+      delivery.mayAct.mockResolvedValueOnce(false);
       port.arrived.mockResolvedValue({ ok: true, serverNow: NOW });
       await mount(<Screen mission={mission("accepted")} />);
       const before = new Date().toISOString();

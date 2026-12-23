@@ -16,7 +16,7 @@ const port = {
 };
 let cameraCode: (code: string) => void = () => {};
 
-const delivery = vi.hoisted(() => ({ drain: vi.fn() }));
+const delivery = vi.hoisted(() => ({ mayAct: vi.fn() }));
 vi.mock("@/lib/data", () => ({ missionPort: () => port }));
 vi.mock("@/components/missions-provider", () => ({
   useMissions: () => ({
@@ -87,7 +87,7 @@ async function manual(code: string) {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  delivery.drain.mockResolvedValue(true);
+  delivery.mayAct.mockResolvedValue(true);
   preparePhoto.mockImplementation(() => Promise.resolve(new Blob(["x"], { type: "image/jpeg" })));
   host = document.createElement("div");
   document.body.append(host);
@@ -167,7 +167,7 @@ describe("scan screen (LIV-05)", () => {
 describe("LIV-10 nothing live overtakes the queue", () => {
   const held = () => {
     let release: (v: boolean) => void = () => {};
-    delivery.drain.mockImplementationOnce(() => new Promise((r) => (release = r)));
+    delivery.mayAct.mockImplementationOnce(() => new Promise((r) => (release = r)));
     return (v: boolean) => act(async () => release(v));
   };
 
@@ -187,7 +187,7 @@ describe("LIV-10 nothing live overtakes the queue", () => {
   });
 
   it("LIV-10 pickedUp does not go out while a proof waits; the next press sends the same event", async () => {
-    delivery.drain.mockResolvedValueOnce(false);
+    delivery.mayAct.mockResolvedValueOnce(false);
     port.pickedUp.mockResolvedValue({ ok: true, serverNow: NOW });
     await mount(<ScanStep mission={mission} />);
     await manual(A);
@@ -208,7 +208,7 @@ describe("LIV-10 nothing live overtakes the queue", () => {
 describe("pickup failed screen (R502)", () => {
   it("LIV-10 pickupFailed waits for the queue and keeps the time of the tap", async () => {
     let release: (v: boolean) => void = () => {};
-    delivery.drain.mockImplementationOnce(() => new Promise((r) => (release = r)));
+    delivery.mayAct.mockImplementationOnce(() => new Promise((r) => (release = r)));
     port.uploadPhoto.mockResolvedValue({ ok: true, photoId: "ph-1" });
     port.pickupFailed.mockResolvedValue({ ok: true, serverNow: NOW });
     await mount(<FailForm mission={mission} />);
@@ -232,7 +232,7 @@ describe("pickup failed screen (R502)", () => {
 
   it("LIV-10 pickupFailed does not go out while a proof waits; the next press sends the same event", async () => {
     let release: (v: boolean) => void = () => {};
-    delivery.drain.mockImplementationOnce(() => new Promise((r) => (release = r)));
+    delivery.mayAct.mockImplementationOnce(() => new Promise((r) => (release = r)));
     port.uploadPhoto.mockResolvedValue({ ok: true, photoId: "ph-1" });
     port.pickupFailed.mockResolvedValue({ ok: true, serverNow: NOW });
     await mount(<FailForm mission={mission} />);
@@ -252,7 +252,7 @@ describe("pickup failed screen (R502)", () => {
     await act(async () => release(false));
     expect(port.pickupFailed).not.toHaveBeenCalled();
     expect(host.textContent).toContain(t.offline.proofFirst);
-    delivery.drain.mockResolvedValue(true);
+    delivery.mayAct.mockResolvedValue(true);
     await new Promise((r) => setTimeout(r, 5));
     await act(async () => host.querySelector("form")!.requestSubmit());
     const sent = port.pickupFailed.mock.calls[0]![1];

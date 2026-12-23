@@ -3,6 +3,7 @@ import { useNavigate } from "react-router";
 import { useLocale, useTranslations } from "use-intl";
 import { Alert, Button, Icon } from "@fastgo/ui";
 import { AgentPanel } from "@/components/agent-panel";
+import { uploadProblem, type ParcelProblem } from "@/components/delivery-memory";
 import { DeliveryGate } from "@/components/delivery-gate";
 import { useMissions } from "@/components/missions-provider";
 import { BackLink, RefusalAlert, StepHeading } from "@/components/pickup-parts";
@@ -88,6 +89,14 @@ export function PhotoStep({ mission, parcelId }: { mission: Mission; parcelId: s
     signature: null,
   });
   const draft = useRef<Draft | null>(null);
+  // The driver may leave the screen while it sends: a final refusal is then said on the parcel (`noteProblem`).
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   const problemRef = useRef<HTMLDivElement>(null);
   const agentRef = useRef<HTMLDivElement>(null);
   const detail = `/${locale}/missions/${mission.id}`;
@@ -166,7 +175,7 @@ export function PhotoStep({ mission, parcelId }: { mission: Mission; parcelId: s
     if (draft.current !== null) {
       const retried = draft.current;
       const ahead = delivery.drain();
-      return void delivery.liveProof(() => deliver(retried, ahead));
+      return void delivery.liveProof(retried.occurredAt, () => deliver(retried, ahead));
     }
     if (waitingAgent) return;
     // R402: the time of this press, not of the photo (an offer accepted in between must not outdate the proof) nor of a retry (the
@@ -179,7 +188,7 @@ export function PhotoStep({ mission, parcelId }: { mission: Mission; parcelId: s
     // LIV-10: nothing live may overtake a proof that waits; asked first, so that it does not wait for this one. From this press until it
     // is answered or queued, the proof holds back the actions asked from now on (the offer alert).
     const ahead = delivery.drain();
-    await delivery.liveProof(() => capture(photo, pressedAt, ahead));
+    await delivery.liveProof(pressedAt, () => capture(photo, pressedAt, ahead));
   }
 
   /** Builds the event of this press and sends it. */
@@ -223,6 +232,18 @@ export function PhotoStep({ mission, parcelId }: { mission: Mission; parcelId: s
       ? { kind: "photo", photoId: ids.photo }
       : { kind: "signatureAndPhoto", signaturePhotoId: ids.signature, photoId: ids.photo };
 
+  function leftWith(problem: ParcelProblem, current: Draft) {
+    if (mounted.current) return;
+    delivery.noteProblem({
+      missionId: mission.id,
+      parcelId,
+      trackingCode: mission.trackingCode,
+      action: "proof",
+      proof: current.signature === null ? "photo" : "signatureAndPhoto",
+      problem,
+    });
+  }
+
   /** Null: uploaded. `later`: no answer, keep it on the phone. `refused`: final, the screen says why. */
   async function upload(current: Draft): Promise<null | "later" | "refused"> {
     for (const which of ["photo", "signature"] as const) {
@@ -235,6 +256,7 @@ export function PhotoStep({ mission, parcelId }: { mission: Mission; parcelId: s
         draft.current = null;
         setLocked(false);
         setProblem(photoProblem({ ok: false, reason: up.reason }));
+        leftWith(uploadProblem(up.reason), current);
         return "refused";
       }
       ids.current[which] = up.photoId;
@@ -354,10 +376,12 @@ export function PhotoStep({ mission, parcelId }: { mission: Mission; parcelId: s
                 ),
               },
         );
+        leftWith({ kind: "rejected", reason: out.reason ?? "stateChanged" }, current);
         if (out.reason === "missionEnded" || out.reason === "stateChanged") setOver(true);
         void refresh();
         return;
       }
+      leftWith({ kind: "refusal", reason: out.reason }, current);
       // The server wants an agent: the panel shows, the signature and the photo stay (a refusal used neither).
       if (out.reason === "agentRequired" || (out.reason === "proofKindNotAllowed" && agentPath)) {
         if (out.reason === "agentRequired") {

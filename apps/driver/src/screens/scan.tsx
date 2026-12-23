@@ -141,7 +141,7 @@ export function ScanStep({ mission }: { mission: Mission }) {
     try {
       setLocked(true);
       // LIV-10: nothing live overtakes a waiting proof. The event is kept for the next press.
-      if (!(await delivery.drain())) {
+      if (!(await delivery.mayAct())) {
         setHeld(true);
         setConfirming(false);
         return;

@@ -1,5 +1,5 @@
 import { useRef, useState, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router";
+import { Link, useNavigate, type NavigateOptions } from "react-router";
 import { useLocale, useTranslations } from "use-intl";
 import { Alert, Badge, Button, Icon, Ltr } from "@fastgo/ui";
 import { DeliveryGate } from "@/components/delivery-gate";
@@ -72,6 +72,11 @@ export function CodeStep({ mission, parcelId }: { mission: Mission; parcelId: st
   const item = mission.items.find((i) => i.parcelId === parcelId);
   const detail = `/${locale}/missions/${mission.id}`;
 
+  /** Not after a sign-out: the screen may be another driver's by then. */
+  const go = (to: string, options?: NavigateOptions) => {
+    if (delivery.active()) void navigate(to, options);
+  };
+
   function press(digit: string) {
     if (busy || blocked) return;
     setCode((c) => (c.length < CODE_LENGTH ? c + digit : c));
@@ -85,7 +90,9 @@ export function CodeStep({ mission, parcelId }: { mission: Mission; parcelId: st
     // LIV-10: nothing live may overtake a proof that waits; asked first, so that it does not wait for this one.
     const ahead = delivery.drain();
     // Until answered or queued, this proof holds back the actions asked from now on (the offer alert).
-    await delivery.liveProof(async () => {
+    const at =
+      attempt.current?.code === code ? attempt.current.occurredAt : new Date().toISOString();
+    await delivery.liveProof(at, async () => {
       try {
         if (attempt.current?.code !== code) {
           // R403: the position is optional for a code: one short try, never a reason to wait longer or to refuse.
@@ -93,7 +100,7 @@ export function CodeStep({ mission, parcelId }: { mission: Mission; parcelId: st
           attempt.current = {
             code,
             eventId: crypto.randomUUID(),
-            occurredAt: new Date().toISOString(),
+            occurredAt: at,
             reported: delivery.wrongCount(mission.id, parcelId),
             ...(here === null ? {} : { position: here }),
           };
@@ -113,7 +120,7 @@ export function CodeStep({ mission, parcelId }: { mission: Mission; parcelId: st
           },
         };
         // While a proof waits, this is the `offline` case.
-        const live = await ahead;
+        const live = (await ahead) && delivery.active();
         const out: ProofOutcome = live
           ? await missionPort().submitProof(mission.id, parcelId, request)
           : { ok: false, reason: "offline", serverNow: request.clientSentAt };
@@ -133,11 +140,11 @@ export function CodeStep({ mission, parcelId }: { mission: Mission; parcelId: st
                 cashMillimes: mission.cashMillimes,
               });
               // LIV-08: a mission with cash goes through AL12 before AL13.
-              void navigate(
+              go(
                 `/${locale}/missions/${mission.id}/${mission.cashMillimes === null ? "termine" : "especes"}`,
                 { replace: true },
               );
-            } else void navigate(detail, { replace: true });
+            } else go(detail, { replace: true });
             void refresh();
             return;
           }
@@ -197,10 +204,10 @@ export function CodeStep({ mission, parcelId }: { mission: Mission; parcelId: st
                   at: occurredAt,
                   cashMillimes: mission.cashMillimes,
                 });
-                void navigate(`/${locale}/missions/${mission.id}/especes`, { replace: true });
+                go(`/${locale}/missions/${mission.id}/especes`, { replace: true });
                 return;
               }
-              void navigate(detail, { replace: true });
+              go(detail, { replace: true });
               return;
             }
             if (check.result === "wrong") {

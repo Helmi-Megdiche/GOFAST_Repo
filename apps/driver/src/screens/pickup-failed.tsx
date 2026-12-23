@@ -144,7 +144,7 @@ export function FailForm({ mission }: { mission: Mission }) {
     setHeld(false);
     try {
       // LIV-10: nothing live overtakes a waiting proof. The event is kept for the next press.
-      if (!(await delivery.drain())) return setHeld(true);
+      if (!(await delivery.mayAct())) return setHeld(true);
       const result = await missionPort().pickupFailed(mission.id, event);
       noteServerTime(result.serverNow);
       if (result.ok) {

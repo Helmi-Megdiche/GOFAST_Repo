@@ -28,7 +28,8 @@ const delivery = {
   finish: vi.fn(),
   drain: vi.fn(),
   active: () => true,
-  liveProof: vi.fn((work: () => Promise<unknown>) => work()),
+  liveProof: vi.fn((_at: string, work: () => Promise<unknown>) => work()),
+  noteProblem: vi.fn(),
   isLast: vi.fn((m: { id: string; items: { parcelId: string }[] }, ...ids: string[]) =>
     m.items.every(
       (i) =>

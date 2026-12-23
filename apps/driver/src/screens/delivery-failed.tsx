@@ -3,6 +3,7 @@ import { useNavigate } from "react-router";
 import { useLocale, useTranslations } from "use-intl";
 import { FAILURE_REASONS, type FailureReason } from "@fastgo/domain";
 import { Alert, Button, Checkbox, Field, Icon, Ltr, RadioCard, Textarea } from "@fastgo/ui";
+import { uploadProblem, type ParcelProblem } from "@/components/delivery-memory";
 import { DeliveryGate } from "@/components/delivery-gate";
 import { useMissions } from "@/components/missions-provider";
 import { BackLink, RefusalAlert, StepHeading } from "@/components/pickup-parts";
@@ -54,6 +55,14 @@ export function FailStep({ mission }: { mission: Mission }) {
   const photoIds = useRef<Record<string, string>>({});
   // The event as captured, its `photoId`s still the upload keys.
   const draft = useRef<{ failure: DeliveryFailure; photo: Blob } | null>(null);
+  // The driver may leave the screen while it sends: a final refusal is then said on the parcel (`noteProblem`).
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   const problemRef = useRef<HTMLDivElement>(null);
   const detail = `/${locale}/missions/${mission.id}`;
 
@@ -124,6 +133,18 @@ export function FailStep({ mission }: { mission: Mission }) {
     await deliver(draft.current);
   }
 
+  function leftWith(problem: ParcelProblem, current: { failure: DeliveryFailure }) {
+    if (mounted.current) return;
+    for (const { parcelId } of current.failure.parcels)
+      delivery.noteProblem({
+        missionId: mission.id,
+        parcelId,
+        trackingCode: mission.trackingCode,
+        action: "failure",
+        problem,
+      });
+  }
+
   /** Null: every parcel's photo is uploaded. `later`: no answer. `refused`: final, the screen says why. */
   async function upload(current: {
     failure: DeliveryFailure;
@@ -137,6 +158,7 @@ export function FailStep({ mission }: { mission: Mission }) {
         if (up.reason === "unavailable" || !delivery.active()) return "later";
         draft.current = null;
         setLocked(false);
+        leftWith(uploadProblem(up.reason), current);
         setProblem(
           up.reason === "invalidPhoto"
             ? { kind: "photo", key: "photoInvalid" }
@@ -228,6 +250,7 @@ export function FailStep({ mission }: { mission: Mission }) {
         keys.current = {};
         photoIds.current = {};
       }
+      leftWith({ kind: "refusal", reason: result.reason }, current);
       setProblem({ kind: "refusal", reason: result.reason });
     } catch {
       setProblem({ kind: "refusal", reason: "unavailable" });
