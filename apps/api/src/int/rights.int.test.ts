@@ -31,6 +31,8 @@ type Expect = { app: string[]; appCols?: Cols; ro: "no-hash" | "all" | "none"; r
 const REFERENCE: Expect = { app: ["SELECT"], ro: "all", rls: false };
 const OWNED: Expect = { app: ["INSERT", "SELECT", "UPDATE"], ro: "no-hash", rls: true };
 const EXPECTED: Record<string, Expect> = {
+  // LIV-07 (0109) RV-04: the requests for an agent's validation: written and read by definers only, nothing for the app or the read-only login.
+  "core.agent_validations": { app: [], ro: "none", rls: true },
   "core.zones": REFERENCE,
   "core.services": REFERENCE,
   // ADM2 (0083): the price grids and their rows. A contract grid is a commercial secret: read under RLS (the commercial staff), written by
@@ -583,6 +585,14 @@ const ACCOUNT_WRITER: Record<string, Rights> = {
 // GH-205 (0022): the owner of the driver writes (remove a phone, last seen, the staging account and enrolment). No hash is ever read
 // back: it inserts the HMAC and the PIN hash it is given, and reads only what the checks need.
 const DRIVER_WRITER: Record<string, Rights> = {
+  // LIV-07 (0109): the driver's request, and `used_at` set by the verified proof.
+  "core.agent_validations": {
+    t: ["SELECT"],
+    c: {
+      INSERT: ["driver_id", "mission_id", "parcel_id", "requested_at"],
+      UPDATE: ["used_at"],
+    },
+  },
   // GH-38 SUI-03 (0057): driver_missions shows the position the recipient shared (own missions), only while the link lives (no hash read).
   "core.recipient_positions": { t: ["SELECT"] },
   "core.recipient_links": { c: { SELECT: ["expires_at", "order_id"] } },
@@ -744,7 +754,17 @@ const DRIVER_WRITER: Record<string, Rights> = {
   // GH-230 (0047): the proof by code. Written by parcel_proof, never read back.
   "core.proofs": {
     c: {
-      INSERT: ["captured_at", "code_verified", "file_id", "id", "kind", "location", "parcel_id"], // GH-230 (0050): file_id of an image proof
+      // GH-230 (0050): file_id of an image proof; LIV-07 (0109): validated_by of the agentPhone proof
+      INSERT: [
+        "captured_at",
+        "code_verified",
+        "file_id",
+        "id",
+        "kind",
+        "location",
+        "parcel_id",
+        "validated_by",
+      ],
     },
   },
   "core.proof_attempts": {
@@ -944,6 +964,13 @@ const STAFF_AUTH: Record<string, Rights> = {
 // GH-22: the owner of record_order_created and sms_tracking_payload. It writes the history of a new order and reads
 // what the SMS needs; nothing else (no price, no address, no name).
 const ORDER_WRITER: Record<string, Rights> = {
+  // LIV-07 (0109): the agent's validation, the staff detail and the queue.
+  "core.agent_validations": {
+    t: ["SELECT"],
+    c: {
+      UPDATE: ["validated_at", "validated_by"],
+    },
+  },
   // #437 (0097): the codes of a delivery assigned by phone, and the removal of the code of a parcel back at the depot.
   "core.delivery_codes": {
     t: ["DELETE"],

@@ -122,7 +122,12 @@ export const ROWS: Row[] = [
     // GH-221 P2c: staff create the order of an existing customer (`customer_id`); the other staff roles get 403.
     operations: [write("createOrder")],
   },
-  { id: "DR05", letters: { Ops: "G", Agt: "G", Adm: "G" }, operations: [write("confirmOrder")] },
+  {
+    id: "DR05",
+    letters: { Ops: "G", Agt: "G", Adm: "G" },
+    // LIV-07 (R209 "un agent"): the validation of a delivery by phone, the same three roles.
+    operations: [write("confirmOrder"), write("validateDelivery")],
+  },
   {
     id: "DR06",
     letters: { Ops: "G", Agt: "G", Log: "A", Adm: "G" },
@@ -504,7 +509,11 @@ export const ROWS: Row[] = [
   {
     id: "EX15",
     letters: { Livreur: "M" },
-    operations: [write("createMissionEvent"), write("createParcelProof")],
+    operations: [
+      write("createMissionEvent"),
+      write("createParcelProof"),
+      write("requestAgentValidation"),
+    ],
     missing: {
       what: "the photo proofs and the other state changes (no route)",
       blockedBy: "proof routes (#50)",

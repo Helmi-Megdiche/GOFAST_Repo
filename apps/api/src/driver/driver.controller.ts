@@ -146,6 +146,16 @@ export class DriverController {
     return this.drivers.createParcelProof(req.actor as Signed, id, body);
   }
 
+  @Post("parcels/:id/validation-requests")
+  @HttpCode(200)
+  @Operation("requestAgentValidation")
+  requestAgentValidation(
+    @Param("id") id: string,
+    @Req() req: FastifyRequest,
+  ): Promise<Schemas["AgentValidation"]> {
+    return this.drivers.requestAgentValidation(req.actor as Signed, id);
+  }
+
   @Post("positions")
   @HttpCode(200)
   @Operation("createPositions")

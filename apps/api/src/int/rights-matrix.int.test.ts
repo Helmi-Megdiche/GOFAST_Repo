@@ -487,6 +487,34 @@ async function driverWithMission(status: "proposed" | "accepted") {
   ]);
   return { d, mission: await offerMission(d.id, status) };
 }
+/** An arrived delivery mission with its one parcel in transit at the level that needs an agent (LIV-07). */
+async function agentParcel() {
+  const { d, mission } = await driverWithMission("accepted");
+  const { order_id: order, driver_id: driver } = (
+    await q("select order_id, driver_id from core.missions where id = $1", [mission])
+  ).rows[0];
+  await q(
+    `update core.missions set kind = 'delivery', status = 'arrived', arrived_at = accepted_at + interval '1 minute' where id = $1`,
+    [mission],
+  );
+  await q("update core.orders set status = 'in_transit' where id = $1", [order]);
+  await q(
+    "update core.parcels set status = 'in_transit', proof_level = 'codeOrAgentPhoneWithSignatureAndPhoto' where order_id = $1",
+    [order],
+  );
+  const parcel = (await q("select id from core.parcels where order_id = $1", [order])).rows[0]
+    .id as string;
+  return {
+    d,
+    mission,
+    driver: driver as string,
+    parcel,
+    snapshot: async () =>
+      JSON.stringify(
+        (await q("select * from core.agent_validations where parcel_id = $1", [parcel])).rows,
+      ),
+  };
+}
 const missionState = async (id: string) =>
   JSON.stringify(
     (
@@ -2273,6 +2301,38 @@ const DEFS: Record<string, Def> = {
               )
             ).rows,
           ),
+      };
+    },
+  },
+
+  // LIV-07: a driver asks for an agent (EX15), an agent validates (DR05). A COD level parcel of an arrived delivery mission.
+  requestAgentValidation: {
+    success: 200,
+    prepare: async (actor) => {
+      const { d, parcel, snapshot } = await agentParcel();
+      return {
+        method: "POST",
+        url: `/v1/parcels/${parcel}/validation-requests`,
+        cookie: actor.role === "driver" ? d.cookie : undefined,
+        snapshot,
+      };
+    },
+  },
+  validateDelivery: {
+    success: 200,
+    prepare: async () => {
+      const { parcel, mission, driver, snapshot } = await agentParcel();
+      const request = (
+        await q(
+          `insert into core.agent_validations (parcel_id, mission_id, driver_id, requested_at) values ($1, $2, $3, now()) returning id`,
+          [parcel, mission, driver],
+        )
+      ).rows[0].id as string;
+      return {
+        method: "POST",
+        url: `/v1/parcels/${parcel}/delivery-validation`,
+        body: { request_id: request },
+        snapshot,
       };
     },
   },
