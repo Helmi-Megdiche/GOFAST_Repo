@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { alertOf, customer, fakeApi, me } from "./helpers";
+import { ID_B, ITEMS, ORDER_RECEIVED } from "./orders-fixtures";
 
 // GH-25 25b, T60: the A00 flows against a faked /v1. The real staff route is tested in the API (test:int, Schemathesis).
 
@@ -211,4 +212,87 @@ test("A00 with a staff session already open goes straight to the landing page", 
   await fakeApi(page, { me: me("cashier") });
   await page.goto("/fr/connexion");
   await expect(page).toHaveURL(/\/fr\/caisses$/);
+});
+
+// #231: after a 401, the sign-in comes back to the same page with the same filters.
+
+const ended = {
+  status: 401,
+  body: { error: { code: "AUTH_REQUIRED", message: "x", fields: [], trace_id: "t" } },
+};
+
+const LABELS = {
+  fr: {
+    email: /E-mail professionnel/,
+    password: "Mot de passe",
+    code: /Code de l'application/,
+    submit: "Se connecter",
+  },
+  ar: {
+    email: /البريد المهني أو الهاتف/,
+    password: "كلمة المرور",
+    code: /رمز تطبيق المصادقة/,
+    submit: "تسجيل الدخول",
+  },
+} as const;
+
+async function signInAgain(page: Page, locale: keyof typeof LABELS) {
+  const label = LABELS[locale];
+  await page.getByLabel(label.email).fill("nadia@fastgo.example");
+  await page.getByLabel(label.password, { exact: true }).fill("a long password");
+  await page.getByLabel(label.code).fill("417823");
+  await page.getByRole("button", { name: label.submit }).click();
+}
+
+/** The session ends at the first read of the page; the same read answers again after the sign-in. */
+async function endsOnce(
+  page: Page,
+  route: "order" | "orders",
+  answer: { status: number; body: unknown },
+) {
+  let first = true;
+  const reply = () => {
+    if (!first) return answer;
+    first = false;
+    api.me = null;
+    return ended;
+  };
+  const api = await fakeApi(page, {
+    me: me("agent"),
+    signIn: { status: 201, body: me("agent") },
+    [route]: reply,
+  });
+  return api;
+}
+
+for (const locale of ["fr", "ar"] as const) {
+  test(`#231 a 401 on an order in ${locale}: sign in, and the same order is on screen`, async ({
+    page,
+  }) => {
+    await endsOnce(page, "order", { status: 200, body: ORDER_RECEIVED });
+    await page.goto(`/${locale}/commandes/${ID_B}`);
+    await expect(page).toHaveURL(new RegExp(`/${locale}/connexion\\?next=`));
+    await signInAgain(page, locale);
+    await expect(page).toHaveURL(new RegExp(`/${locale}/commandes/${ID_B}$`));
+    await expect(page.locator("main h1")).toHaveText(ORDER_RECEIVED.tracking_number);
+  });
+}
+
+test("#231 a 401 on a filtered orders list: sign in, and the same filters are on the address and in the API call", async ({
+  page,
+}) => {
+  const api = await endsOnce(page, "orders", {
+    status: 200,
+    body: { items: ITEMS, next_cursor: null },
+  });
+  const filters = "?status=received&from=2026-12-01";
+  await page.goto(`/fr/commandes${filters}`);
+  await expect(page).toHaveURL(/\/fr\/connexion\?next=/);
+  const before = api.calls.filter((c) => c.path === "/v1/orders").length;
+  await signInAgain(page, "fr");
+  await expect(page).toHaveURL(/\/fr\/commandes\?status=received&from=2026-12-01$/);
+  await expect(page.getByRole("link", { name: "FG-R9XT-4MLA" })).toBeVisible();
+  const calls = api.calls.filter((c) => c.path === "/v1/orders");
+  expect(calls.length).toBeGreaterThan(before);
+  expect(calls.at(-1)?.search).toBe(filters);
 });
