@@ -8,7 +8,10 @@ import { Passwords } from "../auth/password.ts";
 import { createRedis, type Redis } from "../auth/redis.ts";
 import { SessionStore } from "../auth/sessions.ts";
 import { authOptions } from "../auth/wiring.ts";
+import { cashOptions } from "../cash/wiring.ts";
 import { claimsOptions } from "../claims/wiring.ts";
+import { dashboardOptions } from "../dashboard/wiring.ts";
+import { asApp, individual, seedMission, seedOrder } from "./cash-seed.ts";
 import { invoicesOptions } from "../invoices/wiring.ts";
 import { paymentsOptions } from "../payments/wiring.ts";
 import { refundsOptions } from "../refunds/wiring.ts";
@@ -125,7 +128,13 @@ beforeAll(async () => {
     // the guest wiring of main.ts (#181): without it createOrder answers 401 (orders.controller.ts:68)
     ordersOptions({ ...deps, webUrl: WEB, guest: auth.csrf, proofs: { files: proofFiles } }),
     meOptions(deps),
-    driverOptions({ ...deps, now: () => new Date(clock.now) }),
+    driverOptions({
+      ...deps,
+      now: () => new Date(clock.now),
+      photos: { files: proofFiles, scanner: new FakeScanner() },
+    }),
+    cashOptions({ db }),
+    dashboardOptions({ db }),
     claimsOptions({ db, redis, attachments: { files: proofFiles, scanner: new FakeScanner() } }),
     invoicesOptions({ db }),
     paymentsOptions({ db, proofs: { files: proofFiles, scanner: new FakeScanner() } }),
@@ -570,6 +579,89 @@ async function recipientToken(): Promise<string> {
   return token;
 }
 
+// ---- the fixtures of the cash rows (DR27 to DR29, EX17) --------------------------------------------------------------------------------
+
+let customer: Awaited<ReturnType<typeof individual>>;
+/** A finished pickup mission of `driverId` with its freight of 5000 recorded in a session, through the definer (as `cash.int.test.ts`). */
+async function collected(driverId: string): Promise<{ session: string; mission: string }> {
+  customer ??= await individual(testDb);
+  const order = await seedOrder(testDb, ids, customer, { total: 5000 });
+  // `cash-seed.ts` writes no pickup window, and the order list the matrix also reads cannot answer for such an order.
+  await q(
+    "update core.orders set pickup_slot_start = '2026-12-01T08:00:00Z', pickup_slot_end = '2026-12-01T10:00:00Z' where id = $1",
+    [order.id],
+  );
+  const mission = await seedMission(testDb, order.id, driverId);
+  const rows = await asApp(
+    testDb,
+    { user: driverId, role: "driver" },
+    "select gestion.record_cash_collection($1::uuid, $2::timestamptz, null) as r",
+    [mission, new Date(Date.now() - 3_600_000).toISOString()],
+  );
+  return { session: rows[0]!.r.session_id as string, mission };
+}
+/** The session of a fresh cash collection, moved by the definers to `state` (a gap of 500 for `gapPending`). */
+async function cashSession(
+  driverId: string,
+  state: "open" | "declared" | "counted" | "gapPending",
+) {
+  const { session, mission } = await collected(driverId);
+  const at = new Date(Date.now() - 1_800_000).toISOString();
+  const driver = { user: driverId, role: "driver" };
+  const cashier = { user: actors.cashier!.id, role: "cashier" };
+  if (state !== "open")
+    await asApp(
+      testDb,
+      driver,
+      "select gestion.declare_cash_handover($1::uuid, 'open', 5000, $2::timestamptz)",
+      [session, at],
+    );
+  if (state === "counted" || state === "gapPending")
+    await asApp(
+      testDb,
+      cashier,
+      "select gestion.count_cash_session($1::uuid, 'declared', $2::bigint, $3, $4::timestamptz)",
+      [session, 4500, "pièce manquante", at],
+    );
+  if (state === "gapPending")
+    await asApp(
+      testDb,
+      driver,
+      "select gestion.confirm_cash_count($1::uuid, 'counted', false, 'je conteste', $2::timestamptz)",
+      [session, at],
+    );
+  return { session, mission };
+}
+const sessionState = async (id: string) =>
+  JSON.stringify(
+    (
+      await q(
+        `select to_jsonb(s) as session,
+                (select jsonb_agg(to_jsonb(e) order by e.id) from gestion.cash_entries e where e.session_id = s.id) as entries
+           from gestion.cash_sessions s where s.id = $1`,
+        [id],
+      )
+    ).rows,
+  );
+/** A driver-only cash step: the driver is called on a session of their own, every other role on the session of another driver. */
+async function ownCashStep(
+  actor: Actor,
+  state: "open" | "counted",
+  step: "handover" | "confirm",
+  body: unknown,
+): Promise<Prepared> {
+  const d = await driverActor();
+  const { session } = await cashSession(d.id, state);
+  return {
+    method: "POST",
+    url: `/v1/cash-sessions/${session}/${step}`,
+    body,
+    key: randomUUID(),
+    cookie: actor.role === "driver" ? d.cookie : undefined,
+    snapshot: () => sessionState(session),
+  };
+}
+
 // What every role signs in with, and what the reads share.
 const actors: Record<string, Actor> = {};
 let shared: {
@@ -582,6 +674,8 @@ let shared: {
   individualInvoice: string;
   merchantInvoice: string;
   merchantImport: string;
+  /** EX17: a cash session of the matrix's own driver. */
+  cashSession: string;
 };
 /** MER2: an open draft of a past month, for a new company with a member and an approved contract, billing one order (inserted by the owner). */
 async function newDraft(): Promise<string> {
@@ -669,6 +763,7 @@ async function seedShared() {
     individualInvoice: await newInvoice(actors.individual!),
     merchantInvoice: await newInvoice(actors.merchant!),
     merchantImport: await newImport(actors.merchant!),
+    cashSession: (await collected(actors.driver!.id)).session,
   };
 }
 
@@ -2403,6 +2498,93 @@ const DEFS: Record<string, Def> = {
       };
     },
   },
+  // LIV-10 (EX15): the photo of a failed pickup, on an accepted mission of the driver.
+  createMissionPhoto: {
+    success: 201,
+    prepare: async (actor) => {
+      const { d, mission } = await driverWithMission("accepted");
+      const form = multipartForm({}, [
+        { filename: "photo.jpg", type: "image/jpeg", bytes: SAMPLES["image/jpeg"] },
+      ]);
+      return {
+        method: "POST",
+        url: `/v1/missions/${mission}/photos`,
+        body: form.payload,
+        headers: form.headers,
+        key: randomUUID(),
+        cookie: actor.role === "driver" ? d.cookie : undefined,
+        snapshot: async () =>
+          String(
+            (
+              await q("select count(*) as n from core.mission_photos where mission_id = $1", [
+                mission,
+              ])
+            ).rows[0].n,
+          ),
+      };
+    },
+  },
+
+  // ---- the activity tracking (DR01) and the cash sessions (DR27 to DR29, EX17) ----
+  getDashboard: { success: 200, prepare: async () => ({ method: "GET", url: "/v1/dashboard" }) },
+  listCashSessions: {
+    success: 200,
+    prepare: async () => ({ method: "GET", url: "/v1/cash-sessions" }),
+  },
+  getCashSession: {
+    success: 200,
+    prepare: async () => ({ method: "GET", url: `/v1/cash-sessions/${shared.cashSession}` }),
+  },
+  countCashSession: {
+    success: 200,
+    prepare: async () => {
+      const { session } = await cashSession((await driverPhone()).driverId, "declared");
+      return {
+        method: "POST",
+        url: `/v1/cash-sessions/${session}/count`,
+        body: { counted_millimes: 5000 },
+        key: randomUUID(),
+        snapshot: () => sessionState(session),
+      };
+    },
+  },
+  resolveCashGap: {
+    success: 200,
+    prepare: async () => {
+      const { session } = await cashSession((await driverPhone()).driverId, "gapPending");
+      return {
+        method: "POST",
+        url: `/v1/cash-sessions/${session}/resolve`,
+        body: { decision: "justified", reason: "écart expliqué" },
+        key: randomUUID(),
+        snapshot: () => sessionState(session),
+      };
+    },
+  },
+  declareCashHandover: {
+    success: 200,
+    prepare: (actor) => ownCashStep(actor, "open", "handover", { declared_millimes: 5000 }),
+  },
+  confirmCashCount: {
+    success: 200,
+    prepare: (actor) => ownCashStep(actor, "counted", "confirm", { agree: true }),
+  },
+  enterMissionCash: {
+    success: 200,
+    prepare: async (actor) => {
+      const d = await driverActor();
+      const { session, mission } = await collected(d.id);
+      return {
+        method: "POST",
+        url: `/v1/missions/${mission}/cash`,
+        body: { collected_millimes: 4000, reason: "paidLess" },
+        key: randomUUID(),
+        cookie: actor.role === "driver" ? d.cookie : undefined,
+        snapshot: () => sessionState(session),
+      };
+    },
+  },
+
   // GH-230 (LIV-06): the delivery proof. A delivery mission `arrived`, its parcel in transit, a code the test knows (the API's own HMAC).
   createParcelProof: {
     success: 200,
@@ -2911,7 +3093,8 @@ describe("EX03: the recipient opens only their own link", () => {
 
 describe("EX04: the recipient acts only on their own link", () => {
   it("EX04: a live token takes a change with no session, an unknown or expired one is 404 and changes nothing", async () => {
-    const own = await call("PATCH", `/v1/recipient-links/${await recipientToken()}`, {
+    const token = await recipientToken();
+    const own = await call("PATCH", `/v1/recipient-links/${token}`, {
       body: { locale: "ar" },
     });
     expect(own.statusCode).toBe(200);
@@ -2934,6 +3117,7 @@ describe("EX04: the recipient acts only on their own link", () => {
       (await call("PATCH", `/v1/recipient-links/${expired}`, { body: { locale: "en" } }))
         .statusCode,
     ).toBe(404);
+    expect((await call("GET", `/v1/recipient-links/${token}`)).json().locale).toBe("ar");
   });
 });
 
@@ -2969,6 +3153,21 @@ describe("DR20: a driver's own phone only", () => {
       (await q("select removed_at from core.driver_devices where id = $1", [b.device])).rows[0]
         .removed_at,
     ).toBeNull();
+  });
+});
+
+describe("EX17: a driver reads their own cash sessions only", () => {
+  it("EX17: driver A on driver B's session gets a 404 like an unknown id; B's own is 200 (the check can fail)", async () => {
+    const a = await driverActor();
+    const b = await driverActor();
+    const { session } = await cashSession(b.id, "open");
+    const own = await call("GET", `/v1/cash-sessions/${session}`, { cookie: b.cookie });
+    expect(own.statusCode).toBe(200);
+    const theirs = await call("GET", `/v1/cash-sessions/${session}`, { cookie: a.cookie });
+    const unknown = await call("GET", `/v1/cash-sessions/${randomUUID()}`, { cookie: a.cookie });
+    const [x, y] = sameError(theirs, unknown);
+    expect(x.status).toBe(404);
+    expect(x).toEqual(y);
   });
 });
 

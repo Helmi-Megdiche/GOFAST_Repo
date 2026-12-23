@@ -50,7 +50,7 @@ describe("BO-12 DR21 DR22: the rights of the claims screens come from the matrix
   });
 });
 
-describe("R801: reported within 48 h of the delivery", () => {
+describe("T48 R801: reported within 48 h of the delivery", () => {
   const delivered = "2026-12-20T10:00:00Z";
   it("is null while nothing is delivered", () => {
     expect(reportedWithin48h("2026-12-20T10:00:00Z", null)).toBeNull();
@@ -83,7 +83,7 @@ describe("R804: when the answer is due, in Tunis time", () => {
   });
 });
 
-describe("R802: the most that can be proposed", () => {
+describe("T48 R802: the most that can be proposed", () => {
   const invoice = { id: "i", number: "FAC-2026-0000001", creditable_millimes: 80_000 };
   it("is the lower of what is left of the cap and of the invoice", () => {
     expect(maxCredit({ left_millimes: 100_000 }, invoice)).toBe(80_000);

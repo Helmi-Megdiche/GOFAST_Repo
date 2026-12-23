@@ -240,7 +240,7 @@ test("DR21: operations gives a claim to someone and sorts it", async ({ page }) 
   ]);
 });
 
-test("R801: the order card says whether it was reported within 48 h", async ({ page }) => {
+test("T48 R801: the order card says whether it was reported within 48 h", async ({ page }) => {
   await signIn(page, "customer_service");
   await page.goto("/fr/reclamations/T-2041");
   await expect(order(page)).toContainText("Sous 48 h, recevable");
