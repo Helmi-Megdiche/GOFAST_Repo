@@ -6025,7 +6025,14 @@
       "deviceIdLabel": "معرّف الجهاز (الذي يعرضه driver:enrol)",
       "deviceIdSave": "استخدام هذا المعرّف",
       "deviceIdSaved": "تم حفظ المعرّف على هذا الجهاز.",
-      "deviceIdInvalid": "هذا ليس معرّفًا صالحًا (UUID)."
+      "deviceIdInvalid": "هذا ليس معرّفًا صالحًا (UUID).",
+      "positionsTitle": "المواقع المستلمة (محاكاة)",
+      "positionsCount": "النقاط المسجلة",
+      "positionsFirst": "أول نقطة",
+      "positionsLast": "آخر نقطة",
+      "positionsGap": "أطول فاصل بين نقطتين (ث)",
+      "positionsWait": "أطول انتظار بين إرسالين (ث)",
+      "positionsReset": "إعادة التعيين إلى الصفر"
     },
     "missions": {
       "header": "في الخدمة",
@@ -6454,10 +6461,42 @@
       "iphoneSharing": "تتم مشاركة الموقع والتطبيق مفتوح",
       "iphoneKeep": "أبقِ GOFAST على الشاشة. إذا غادرته فلن يتمكن المنسق من رؤيتك.",
       "denied": "اسمح لـ GOFAST بالوصول إلى الموقع. بدونه لن يراك المنسق أثناء الخدمة.",
+      "approximate": "لا يملك GOFAST سوى موقعك التقريبي. اسمح بالموقع الدقيق حتى يراك المنسق.",
       "unavailable": "تعذّر تحديد موقعك. تأكد من تفعيل خدمة الموقع في هاتفك.",
       "lostTitle": "توقّف موقعك",
       "lostBody": "لم يكن GOFAST على الشاشة منذ {n, plural, one {دقيقة واحدة} two {دقيقتين} few {# دقائق} many {# دقيقة} other {# دقيقة}}. تم إبلاغ المنسق وقد يتصل بك.",
-      "resume": "استئناف الخدمة"
+      "resume": "استئناف الخدمة",
+      "notificationTitle": "أنت في الخدمة",
+      "notificationBody": "يشارك GOFAST موقعك مع المنسق حتى نهاية خدمتك.",
+      "openPermissions": "عرض الأذونات"
+    },
+    "permissions": {
+      "title": "ثلاثة أذونات للعمل",
+      "titleIphone": "ثلاثة أذونات للعمل على iPhone",
+      "intro": "تتم مشاركة موقعك فقط أثناء الخدمة. يبقى إشعار ظاهرًا طوال هذه المدة.",
+      "names": {
+        "location": "الموقع",
+        "notifications": "الإشعارات",
+        "camera": "الكاميرا"
+      },
+      "granted": {
+        "location": "مسموح",
+        "notifications": "مسموح",
+        "camera": "مسموح"
+      },
+      "allow": "السماح",
+      "allowName": "السماح: {permission}",
+      "openSettings": "فتح الإعدادات",
+      "openSettingsName": "فتح الإعدادات: {permission}",
+      "blocked": "تم رفض الإذن. اسمح به من إعدادات هاتفك.",
+      "approximate": "الموقع الدقيق ضروري.",
+      "missing": "غير متاح هنا",
+      "announce": "{permission}: {state}",
+      "noteEnergy": "في بعض الهواتف، أوقف توفير الطاقة لتطبيق GOFAST حتى لا تفوتك أي مهمة وتبقى ظاهرًا والشاشة مقفلة.",
+      "noteIphone": "على iPhone، لا يرى المنسق موقعك إلا عندما يكون GOFAST مفتوحًا على الشاشة. أبقِ التطبيق مفتوحًا أثناء مهامك.",
+      "continue": "متابعة",
+      "startDuty": "بدء الخدمة",
+      "link": "الأذونات"
     }
   },
   "pwa": {

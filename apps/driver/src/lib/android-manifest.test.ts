@@ -39,3 +39,44 @@ describe("Android manifest", () => {
     }
   });
 });
+
+describe("T13 LIV-02 Android manifest: the duty position service", () => {
+  it.each(["FOREGROUND_SERVICE", "FOREGROUND_SERVICE_LOCATION", "POST_NOTIFICATIONS", "WAKE_LOCK"])(
+    "T13 LIV-02 asks for %s",
+    (name) => {
+      expect(manifest).toContain(`<uses-permission android:name="android.permission.${name}" />`);
+    },
+  );
+
+  it("T13 declares the service: location type, not exported", () => {
+    const service = /<service[^>]*\/>/.exec(manifest)?.[0] ?? "";
+    expect(service).toContain('android:name=".DutyPositionService"');
+    expect(service).toContain('android:exported="false"');
+    expect(service).toContain('android:foregroundServiceType="location"');
+  });
+
+  it.each(["ACCESS_BACKGROUND_LOCATION", "REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"])(
+    "T13 does not ask for %s",
+    (name) => {
+      expect(manifest).not.toContain(`android.permission.${name}"`);
+    },
+  );
+});
+
+describe("T13 LIV-02 the plugins are registered", () => {
+  it.each(["DutyPositionPlugin", "PhonePermissionsPlugin"])(
+    "T13 %s before super.onCreate",
+    (name) => {
+      const activity = readFileSync(
+        path.resolve(
+          import.meta.dirname,
+          "../../android/app/src/main/java/tn/gofast/driver/MainActivity.java",
+        ),
+        "utf8",
+      );
+      const at = activity.indexOf(`registerPlugin(${name}.class)`);
+      expect(at).toBeGreaterThan(-1);
+      expect(at).toBeLessThan(activity.indexOf("super.onCreate(savedInstanceState)"));
+    },
+  );
+});

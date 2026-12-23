@@ -11,7 +11,8 @@ export type BackActions = {
 
 /**
  * The Android Back button (the `backButton` event of `@capacitor/app`; without a listener the plugin does nothing and the OS closes
- * the app). An open alert: nothing. A previous screen: go back one screen. Otherwise exit the app. Only in the native app: the
+ * the app). An open alert: nothing. A previous screen: go back one screen. Otherwise minimize the app: leaving with Back while on
+ * duty must not end the position (LIV-02). Only in the native app: the
  * browser and the iPhone PWA keep their own Back. Returns the function that removes the listener.
  */
 export function installAndroidBack(actions: BackActions): () => void {
@@ -19,7 +20,7 @@ export function installAndroidBack(actions: BackActions): () => void {
   const handle = App.addListener("backButton", () => {
     if (actions.alertOpen()) return;
     if (actions.canGoBack()) actions.goBack();
-    else void App.exitApp();
+    else void App.minimizeApp();
   });
   return () => void handle.then((h) => h.remove());
 }

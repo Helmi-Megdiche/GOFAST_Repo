@@ -1,9 +1,11 @@
+import { Capacitor } from "@capacitor/core";
 import type { CashPort, DriverAuthPort, DutyPort, MissionPort, PositionPort } from "./ports";
 import { usesApi } from "./api-domains";
 import { createApiAuth } from "./api/auth";
 import { createApiCash } from "./api/cash";
 import { createApiDuty } from "./api/duty";
 import { createApiMissions } from "./api/missions";
+import { createNativePositions } from "./api/native-positions";
 import { createApiPositions } from "./api/positions";
 import { createMockAuthPort } from "./mock/auth";
 import { createMockCashPort } from "./mock/cash";
@@ -39,8 +41,11 @@ const cash: CashPort = usesApi("cash")
   ? createApiCash(auth, { onUnauthorized })
   : createMockCashPort(auth);
 
+// The Android app sends natively: the WebView stops requests once it has left the screen.
+const createPositions =
+  Capacitor.getPlatform() === "android" ? createNativePositions : createApiPositions;
 const positions: PositionPort = usesApi("missions")
-  ? createApiPositions(auth, { onUnauthorized })
+  ? createPositions(auth, { onUnauthorized })
   : createMockPositionPort(auth);
 
 export function driverAuthPort(): DriverAuthPort {

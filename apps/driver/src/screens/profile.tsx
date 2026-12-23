@@ -52,6 +52,12 @@ export function ProfileScreen() {
             <Icon name="cr" className="text-muted" />
           </Link>
         </li>
+        <li>
+          <Link to={`/${locale}/autorisations`} className={ROW}>
+            <span className="flex-1 font-medium">{t("permissions.link")}</span>
+            <Icon name="cr" className="text-muted" />
+          </Link>
+        </li>
         {/* Dev builds only (same inline condition as the dev route in app.tsx): the DEV APK reaches the test-offer tool from here. */}
         {import.meta.env.DEV || import.meta.env.VITE_FG_DEV === "1" ? (
           <li>

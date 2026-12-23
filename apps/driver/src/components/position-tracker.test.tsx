@@ -20,6 +20,7 @@ vi.mock("@/components/missions-provider", () => ({
   useMissions: () => ({ duty: { onDuty, since: null } }),
 }));
 vi.mock("@/lib/positions/platform", () => ({ isIphoneApp: () => iphone }));
+vi.mock("use-intl", () => ({ useTranslations: () => (key: string) => key }));
 vi.mock("@/lib/clock", () => ({ now: () => nowMs }));
 
 const { PositionTracker, usePosition } = await import("./position-tracker");
@@ -98,12 +99,33 @@ describe("T13 LIV-02 position tracker", () => {
     root = createRoot(host);
   });
 
+  it("T13 LIV-02 without a given source: a re-render does not restart the source", async () => {
+    const watch = vi.fn(() => 1);
+    Object.defineProperty(navigator, "geolocation", {
+      value: { watchPosition: watch, clearWatch: vi.fn() },
+      configurable: true,
+    });
+    const bare = () =>
+      act(async () => {
+        root.render(
+          <PositionTracker>
+            <Probe />
+          </PositionTracker>,
+        );
+      });
+    await bare();
+    await bare();
+    expect(watch).toHaveBeenCalledTimes(1);
+  });
+
   it("T13 a refused permission and a missing position are told", async () => {
     await mount();
     await act(async () => fail("denied"));
     expect(view()).toBe("denied|null");
     await act(async () => fail("unavailable"));
     expect(view()).toBe("unavailable|null");
+    await act(async () => fail("approximate"));
+    expect(view()).toBe("approximate|null");
   });
 
   it("T13 R305 iPhone: back after 300 s hidden gives lostMinutes; resume clears it and reads again", async () => {

@@ -14,6 +14,14 @@ describe("capacitor.config (GH-49: app id of the driver app)", () => {
     expect(config.plugins?.SystemBars).toEqual({ insetsHandling: "css" });
   });
 
+  it("T13 LIV-02 uses the legacy bridge: the message one stops after about 5 minutes in the background", () => {
+    expect(config.android?.useLegacyBridge).toBe(true);
+  });
+
+  it("T13 LIV-02 no Capacitor log: the debug one would print every position", () => {
+    expect(config.loggingBehavior).toBe("none");
+  });
+
   it("the web dir is dist when FG_CAP_WEBDIR is not set, or empty (RV-43)", () => {
     expect(resolveWebDir(undefined)).toBe("dist");
     expect(resolveWebDir("")).toBe("dist");

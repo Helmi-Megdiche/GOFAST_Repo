@@ -19,6 +19,11 @@ const config: CapacitorConfig = {
   appId: "tn.gofast.driver",
   appName: "GOFAST Livreur",
   webDir: resolveWebDir(process.env.FG_CAP_WEBDIR),
+  // LIV-02: the default bridge posts messages, which the WebView stops handling after about 5 minutes in the background, so no
+  // position would reach the page. The legacy one evaluates script (capacitor-community/background-geolocation, README and issue 89).
+  android: { useLegacyBridge: true },
+  // The debug log of Capacitor prints every plugin event, so every position: personal data, never logged.
+  loggingBehavior: "none",
   plugins: {
     // Android draws edge to edge. "css" makes Capacitor's SystemBars plugin write the real insets into `--safe-area-inset-*` on <html>
     // (globals.css reads them). With the default ("native") it writes nothing, and on the lead's test phone (Redmi 15C, Android 16)
