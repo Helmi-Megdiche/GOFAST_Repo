@@ -589,7 +589,7 @@ const DRIVER_WRITER: Record<string, Rights> = {
       // 0106 (BO-11): the list reads the name and the phone; the opening of a registration moves a driver's number.
       SELECT: ["full_name", "id", "phone_e164", "role", "status"],
       INSERT: ["full_name", "kind", "phone_e164", "role"],
-      // The lock of the account row (0033), and since 0106 the number of a driver: the policy lets a write through on driver rows only.
+      // The lock of the account row (0033), and since 0106 the number of a driver: the policy lets it through on driver rows, for Logistique and Admin only.
       UPDATE: ["phone_e164", "updated_at"],
     },
   },

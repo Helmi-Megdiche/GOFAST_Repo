@@ -41,8 +41,9 @@ create policy driver_writer_all on core.driver_phone_registrations for all to fa
 -- The name and the phone of a driver (the list, the taken-phone check), and the change of a driver's number (a driver account only).
 grant select (full_name, phone_e164) on core.accounts to fastgo_driver_writer;
 grant update (phone_e164) on core.accounts to fastgo_driver_writer;
+-- Only while a Logistique or Admin acts: for a driver's session, and with no session, this role still changes no account (0033).
 create policy driver_writer_update_driver on core.accounts for update to fastgo_driver_writer
-  using (role = 'driver') with check (role = 'driver');
+  using (role = 'driver' and core.actor_has('logistics', 'admin')) with check (role = 'driver' and core.actor_has('logistics', 'admin'));
 
 grant select (platform) on core.driver_devices to fastgo_driver_writer;
 grant select (driver_id, vehicle_kind, insurance_until, inspection_until) on core.driver_profiles to fastgo_driver_writer;
@@ -87,7 +88,8 @@ begin
   return v_id;
 end $$;
 
--- DR19: opens (or opens again) the registration. The account row is locked first, here and in driver_register_device.
+-- DR19: opens (or opens again) the registration. The registration row, when there is one, is locked first, then the account:
+-- the order of driver_register_device, whose insert of the phone locks the account row through its foreign key.
 create function core.open_driver_registration(p_driver uuid, p_phone text, p_at timestamptz, p_until timestamptz) returns void
   language plpgsql security definer set search_path = pg_catalog, core, pg_temp as $$
 declare
@@ -97,6 +99,7 @@ begin
   if p_driver is null or p_phone is null or p_at is null or p_until is null then
     raise exception 'driver, phone and times are required' using errcode = 'null_value_not_allowed';
   end if;
+  perform 1 from core.driver_phone_registrations r where r.driver_id = p_driver for update;
   select a.phone_e164 into v_phone from core.accounts a
    where a.id = p_driver and a.role = 'driver' and a.status = 'active' for update;
   if not found then raise exception 'driver not found' using errcode = 'no_data_found'; end if;
@@ -188,8 +191,8 @@ begin
             jsonb_build_object('driver_id', v_driver, 'reason', 'tooManyCodes'));
 end $$;
 
--- The API has checked the SMS code. The driver enrolled, or NULL when no registration is open (nothing written). The account row is
--- locked first (as in open_driver_registration): of two calls at once the second finds no registration.
+-- The API has checked the SMS code. The driver enrolled, or NULL when no registration is open (nothing written). The registration
+-- row is locked first (as in open_driver_registration): of two calls at once the second finds no registration.
 create function core.driver_register_device(p_phone text, p_hash text, p_pin_hash text, p_platform text, p_at timestamptz) returns uuid
   language plpgsql security definer set search_path = pg_catalog, core, pg_temp as $$
 declare
@@ -203,12 +206,13 @@ begin
   end if;
   select a.id into v_driver from core.accounts a where a.phone_e164 = p_phone and a.role = 'driver';
   if not found then return null; end if;
-  -- under the lock: still active, still this number
-  perform 1 from core.accounts a
-    where a.id = v_driver and a.role = 'driver' and a.status = 'active' and a.phone_e164 = p_phone for update;
-  if not found then return null; end if;
   select r.expires_at into v_until from core.driver_phone_registrations r where r.driver_id = v_driver for update;
   if not found or v_until <= p_at then return null; end if;
+  -- under the lock, read again: still active, still this number (a reopening may have moved it while this call waited)
+  if not exists (select 1 from core.accounts a
+                  where a.id = v_driver and a.role = 'driver' and a.status = 'active' and a.phone_e164 = p_phone) then
+    return null;
+  end if;
   if exists (select 1 from core.driver_devices d where d.driver_id = v_driver and d.removed_at is null) then return null; end if;
   -- A hash another phone in use holds is 23505 (driver_devices_hash_active).
   insert into core.driver_devices (driver_id, device_hash, pin_hash) values (v_driver, p_hash, p_pin_hash)
