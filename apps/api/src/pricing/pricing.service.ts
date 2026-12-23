@@ -443,14 +443,17 @@ export class PricingService {
     const subject = ctx.accountId ? `account:${ctx.accountId}` : ipKey(ctx.ip);
     const missKey = `rl:promo-miss:${this.d.keys.mac("promo-miss", subject)}`;
     const { limit, windowMs } = PROVISIONAL.promoMissesPerCaller;
-    const seen = await this.d.limiter.peek(missKey);
-    if (seen.count >= limit) throw new ApiError("TOO_MANY_ATTEMPTS", [], secs(seen.retryAfterMs));
+    // Counted before the code is read and given back unless it was wrong: many calls at once cannot pass the limit.
+    const attempt = await this.d.limiter.hit(missKey, limit, windowMs);
+    let wrong = false;
     try {
+      if (!attempt.allowed) throw new ApiError("TOO_MANY_ATTEMPTS", [], secs(attempt.retryAfterMs));
       return await this.quote(body, buyer, undefined, promoCustomer(body, buyer, ctx.actor));
     } catch (error) {
-      if (error instanceof ApiError && error.fields.includes(PROMO_REFUSAL))
-        await this.d.limiter.hit(missKey, limit, windowMs);
+      wrong = error instanceof ApiError && error.fields.includes(PROMO_REFUSAL);
       throw error;
+    } finally {
+      if (!wrong) await this.d.limiter.undo(missKey);
     }
   }
 

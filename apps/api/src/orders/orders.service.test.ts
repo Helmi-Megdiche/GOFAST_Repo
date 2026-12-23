@@ -387,6 +387,27 @@ describe("GH-22 RV-05 R202: createOrder spends the phone proof last, once", () =
     expect(t.inserted).toEqual([]);
   });
 
+  it("R202 CMD-10: the first call of the key made the order after the look and used the code up: that order is answered, never promoInvalid", async () => {
+    const t = build({
+      q: quote({
+        promo: { id: "p1", code: "HIVER", terms: { kind: "amount", amountMillimes: 100 } },
+      }),
+    });
+    (t.port.promoStillOpen as ReturnType<typeof vi.fn>).mockResolvedValue(false);
+    (t.port.findByScope as ReturnType<typeof vi.fn>)
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce(found(body(), "o9"));
+    expect(await t.service.create(actor, body(), { scope: "s" })).toEqual({ id: "o9" });
+    // no order of this key: the refusal
+    (t.port.findByScope as ReturnType<typeof vi.fn>).mockResolvedValue(null);
+    expect(await reasonOf(t.service.create(actor, body(), { scope: "s" }))).toEqual({
+      code: "RULE_REFUSED",
+      fields: [{ name: "promo_code", reason: "promoInvalid" }],
+    });
+    expect(t.consume).not.toHaveBeenCalled();
+    expect(t.inserted).toEqual([]);
+  });
+
   it("R202: a ScopeTaken from the insert answers the order of the other call when it is the same body; if there is none, 409 request busy (#193)", async () => {
     const t = build({ account: { status: "active", phone: "+21620000001", phoneVerified: true } });
     (t.port.insert as ReturnType<typeof vi.fn>).mockRejectedValue(new ScopeTaken());
@@ -1133,6 +1154,27 @@ describe("#181 CMD-03: a guest order (no session)", () => {
     expect(port.readQuote).not.toHaveBeenCalled();
     expect(consume).not.toHaveBeenCalled();
     expect(port.insert).not.toHaveBeenCalled();
+  });
+
+  it("R202 CMD-10: a guest whose first call made the order meanwhile gets it back, never promoInvalid, no proof spent", async () => {
+    const t = build({
+      guestOwner: null,
+      q: quote({
+        promo: { id: "p1", code: "HIVER", terms: { kind: "amount", amountMillimes: 100 } },
+      }),
+    });
+    (t.port.promoStillOpen as ReturnType<typeof vi.fn>).mockResolvedValue(false);
+    (t.port.guestOrderOwner as ReturnType<typeof vi.fn>)
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce("light-7");
+    (t.port.findByScope as ReturnType<typeof vi.fn>).mockResolvedValue({
+      order: { id: "o-first" },
+      bodyHash: bodyHashFor(guest(body())),
+    });
+    expect(
+      await t.service.createAsGuest(guest(body()), { scope: "guest:abc|k", locale: "fr" }),
+    ).toEqual({ order: { id: "o-first" }, accountId: "light-7", replay: true });
+    expect(t.consume).not.toHaveBeenCalled();
   });
 
   it("R202: a ScopeTaken from the guest insert (the other call of the key won) answers that call's order; none found: 409 busy (#193)", async () => {
