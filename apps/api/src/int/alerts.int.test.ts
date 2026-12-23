@@ -213,6 +213,7 @@ describe("RA7 BO-01: who reads the list", () => {
         driver: { id: d.id, name: "Karim Ben Salah" },
         order_id: m.order,
         tracking_number: tracking,
+        document_number: null,
         created_at: "2026-12-02T08:00:00.123Z",
         state: "open",
         handled_at: null,

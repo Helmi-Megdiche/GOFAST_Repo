@@ -262,3 +262,59 @@ select set_config('role', 'none', true);
 revoke execute on function gestion.credit_notes_ttn_enqueue() from public;
 alter function gestion.credit_notes_ttn_enqueue() owner to fastgo_invoice_writer;
 revoke create on schema gestion from fastgo_invoice_writer;
+
+-- ---- the document an alert is about -----------------------------------------------------------------------------------------------
+-- A monthly invoice has no order: `alert.created` (0064) and `GET /v1/alerts` (0113) name the invoice or credit note of a TTN alert, from
+-- its details. The two functions are otherwise unchanged (same owner, grants and search_path).
+grant select (details) on gestion.staff_alerts to fastgo_order_writer;
+grant create on schema core to fastgo_order_writer;
+select set_config('role', 'fastgo_order_writer', true);
+
+create or replace function core.live_alert_enqueue() returns trigger
+  language plpgsql security definer set search_path = pg_catalog, core, pg_temp as $$
+declare
+  v_order uuid;
+begin
+  -- The id is cast only when it reads as a uuid: the event must never make the alert's own insert fail.
+  if new.entity_id ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then
+    if new.entity = 'order' then
+      v_order := new.entity_id::uuid;
+    elsif new.entity = 'parcel' then
+      select p.order_id into v_order from core.parcels p where p.id = new.entity_id::uuid;
+    end if;
+  end if;
+  insert into core.outbox (topic, payload)
+    values ('live', jsonb_build_object(
+      'name', 'alert.created',
+      'data', jsonb_build_object('alert_id', new.id, 'kind', new.kind, 'rule', new.rule, 'recipient_role', new.recipient_role,
+        'driver_id', new.driver_id, 'order_id', v_order,
+        'tracking_number', (select o.tracking_number from core.orders o where o.id = v_order),
+        'document_number', case when new.kind in ('ttnRejected', 'ttnCreditNoteRejected', 'ttnDuplicate') then new.details ->> 'number' end,
+        'created_at', to_char(new.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')),
+      'audience', jsonb_build_object('roles', jsonb_build_array(new.recipient_role))));
+  return null;
+end $$;
+
+create or replace function core.staff_alert_items(p_ids uuid[]) returns jsonb
+  language sql stable security definer set search_path = pg_catalog, core, pg_temp as $$
+  select coalesce(jsonb_agg(jsonb_build_object(
+           'id', a.id, 'kind', a.kind, 'rule', a.rule, 'recipient_role', a.recipient_role,
+           'driver', case when d.id is not null then jsonb_build_object('id', d.id, 'name', coalesce(d.full_name, '')) end,
+           'order_id', o.id, 'tracking_number', o.tracking_number,
+           'document_number', case when a.kind in ('ttnRejected', 'ttnCreditNoteRejected', 'ttnDuplicate') then s.details ->> 'number' end,
+           'created_at', to_char(a.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
+           'state', case when a.handled_at is null then 'open' else 'handled' end,
+           'handled_at', to_char(a.handled_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
+           'handled_by', case when h.id is not null then jsonb_build_object('id', h.id, 'name', coalesce(h.full_name, '')) end)
+           order by a.created_at desc, a.id desc), '[]')
+    from (select m.*, case when m.entity_id ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then m.entity_id::uuid end as ref
+            from core.own_staff_alerts() m where m.id = any (p_ids)) a
+    left join gestion.staff_alerts s on s.id = a.id
+    left join core.parcels p on a.entity = 'parcel' and p.id = a.ref
+    left join core.orders o on o.id = case a.entity when 'order' then a.ref when 'parcel' then p.order_id end
+    left join core.accounts d on d.id = a.driver_id
+    left join core.accounts h on h.id = a.handled_by
+$$;
+
+select set_config('role', 'none', true);
+revoke create on schema core from fastgo_order_writer;

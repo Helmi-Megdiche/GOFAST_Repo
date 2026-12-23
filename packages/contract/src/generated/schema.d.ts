@@ -4865,6 +4865,8 @@ export interface components {
             alert_id: string;
             /** Format: date-time */
             created_at: string;
+            /** @description The invoice or credit note of a `ttnRejected`, `ttnCreditNoteRejected` or `ttnDuplicate` alert; null for the other kinds. Optional only until the API sends it. */
+            document_number?: string | null;
             /**
              * Format: uuid
              * @description The driver concerned, if any (back-office A13 `/livreurs/{id}`).
@@ -6852,6 +6854,8 @@ export interface components {
         StaffAlert: {
             /** Format: date-time */
             created_at: string;
+            /** @description The invoice or credit note of a `ttnRejected`, `ttnCreditNoteRejected` or `ttnDuplicate` alert; null for the other kinds. Optional only until the API sends it. */
+            document_number?: string | null;
             /** @description The driver concerned, if any. */
             driver: components["schemas"]["StaffAlertPerson"] | null;
             /**

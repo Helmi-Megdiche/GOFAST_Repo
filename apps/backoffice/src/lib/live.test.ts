@@ -5,6 +5,7 @@ import {
   LIVE_EVENTS,
   addAlert,
   alertNames,
+  alertNumber,
   alertTarget,
   backoffDelay,
   createSeen,
@@ -96,6 +97,43 @@ describe("RA7 the kept list", () => {
       expect(alertTarget(none, "accountant")).toEqual({ kind: "invoices", path: "/factures" });
     },
   );
+});
+
+describe("R604 the document of a TTN alert", () => {
+  const rejected = alert({
+    kind: "ttnRejected",
+    rule: "R604",
+    order_id: null,
+    tracking_number: null,
+  });
+  it("reads document_number: a string, null or missing", () => {
+    for (const data of [
+      { ...rejected, document_number: "FAC-2026-0000001" },
+      { ...rejected, document_number: null },
+      { ...rejected },
+    ])
+      expect(parseAlert({ ...data })).toEqual(data);
+    expect(parseAlert({ ...rejected, document_number: 4 })).toBeNull();
+  });
+  it.each(["ttnRejected", "ttnCreditNoteRejected", "ttnDuplicate"] as const)(
+    "%s names its document, else the order, else a dash",
+    (kind) => {
+      const of = (document_number: string | null, tracking_number: string | null) =>
+        alertNumber({ kind, document_number, tracking_number });
+      expect(of("AV-2026-0000001", "FG-AB12-CD34")).toBe("AV-2026-0000001");
+      expect(of(null, "FG-AB12-CD34")).toBe("FG-AB12-CD34");
+      expect(of(null, null)).toBe("–");
+    },
+  );
+  it("any other kind names its order", () => {
+    expect(
+      alertNumber({
+        kind: "proofFar",
+        document_number: "FAC-2026-0000001",
+        tracking_number: "FG-AB12-CD34",
+      }),
+    ).toBe("FG-AB12-CD34");
+  });
 });
 
 describe("liveUrl", () => {

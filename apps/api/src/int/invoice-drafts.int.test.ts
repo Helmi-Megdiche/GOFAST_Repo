@@ -4,12 +4,16 @@ import type { NestFastifyApplication } from "@nestjs/platform-fastify";
 import { sql } from "drizzle-orm";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { alertsOptions } from "../alerts/wiring.ts";
 import { createApp } from "../app.ts";
 import { createRedis, type Redis } from "../auth/redis.ts";
 import { SessionStore } from "../auth/sessions.ts";
 import { authOptions } from "../auth/wiring.ts";
 import { Db } from "../db/index.ts";
 import { DbIdempotencyStore } from "../http/idempotency-db.ts";
+import { FakeTtn } from "../invoices/ttn/fake-ttn.ts";
+import { runTtnOutbox } from "../invoices/ttn/run-ttn.ts";
+import { UnsignedSigner } from "../invoices/ttn/signer.ts";
 import { invoicesOptions } from "../invoices/wiring.ts";
 import { paymentsOptions } from "../payments/wiring.ts";
 import { mergeOptions } from "../pricing/wiring.ts";
@@ -45,6 +49,7 @@ beforeAll(async () => {
     auth,
     invoicesOptions({ db: appDb, now }),
     paymentsOptions({ db: appDb, now }),
+    alertsOptions({ db: appDb, now }),
   );
   app = await createApp(
     { trustProxy: false },
@@ -555,6 +560,62 @@ describe("T22 FIN-02 R602 R603: the accountant issues the month", () => {
       q("update gestion.invoices set period = '2026-06' where id = $1", [issued.json().id]),
       /R602/,
     );
+  });
+});
+
+describe("R604 RA10: the alert of a monthly invoice, which has no order, names the document", () => {
+  it("R604 a refused monthly invoice: its number is in alert.created and in GET /v1/alerts; other kinds give null", async () => {
+    const c = await company("Societe Omega", 30);
+    await end((await order(c, { base: 7000 })).id, "2026-07-10T10:00:00Z");
+    const draft = (await draftsOf(c.company))[0]!.id;
+    const issued = await post(`/v1/invoice-drafts/${draft}/issue`, accountant.cookie);
+    expect(issued.statusCode, issued.body).toBe(200);
+    const inv = (
+      await rows(
+        "select i.id, i.number, i.source_order_id from gestion.invoices i join gestion.invoice_drafts d on d.invoice_id = i.id where d.id = $1",
+        [draft],
+      )
+    )[0]!;
+    expect(inv.source_order_id).toBeNull();
+    // every other invoice of this file is sent first, so the refusal is this one's
+    const worker = new Db(testDb.url("fastgo_worker"), 1);
+    const send = (ttn: FakeTtn, ms: number) =>
+      runTtnOutbox(worker, ttn, new UnsignedSigner(), {
+        sendFrom: new Date("2020-01-01T00:00:00Z"),
+        sellerTaxId: "0000000AAA000",
+        now: () => new Date(Date.now() + ms),
+        limit: 100,
+      });
+    await q("update gestion.ttn_submissions set next_attempt_at = now() + interval '1 day' where invoice_id <> $1", [
+      inv.id,
+    ]);
+    const ttn = new FakeTtn();
+    ttn.rejectNext("bad-schema");
+    expect(await send(ttn, 60_000)).toMatchObject({ claimed: 1, rejected: 1 });
+    await worker.close();
+    // a kind that is not about one document: null, whatever its details say
+    await q(
+      `insert into gestion.staff_alerts (kind, rule, recipient_role, entity, details, dedupe_key, created_at)
+       values ('ttnDown', 'R604', 'accountant', 'ttn', '{"number":"FAC-2026-0000001"}', 'test:ttnDown', now())`,
+    );
+    const live = await rows(
+      "select payload -> 'data' as data from core.outbox where topic = 'live' and payload ->> 'name' = 'alert.created' and payload -> 'data' ->> 'kind' in ('ttnRejected', 'ttnDown')",
+    );
+    expect(live.map((r) => [r.data.kind, r.data.order_id, r.data.document_number]).sort()).toEqual([
+      ["ttnDown", null, null],
+      ["ttnRejected", null, inv.number],
+    ]);
+    const list = await get("/v1/alerts?limit=100", accountant.cookie);
+    expect(list.statusCode, list.body).toBe(200);
+    expect(
+      list
+        .json()
+        .items.map((i: any) => [i.kind, i.order_id, i.document_number])
+        .sort(),
+    ).toEqual([
+      ["ttnDown", null, null],
+      ["ttnRejected", null, inv.number],
+    ]);
   });
 });
 

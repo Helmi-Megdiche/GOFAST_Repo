@@ -974,6 +974,7 @@ const ORDER_WRITER: Record<string, Rights> = {
       SELECT: [
         "created_at",
         "dedupe_key",
+        "details", // RA10 (0114): the number of the invoice or credit note of a TTN alert
         "driver_id",
         "entity",
         "entity_id",

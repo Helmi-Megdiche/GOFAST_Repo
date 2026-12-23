@@ -801,6 +801,11 @@ describe("T23 FIN-04 R604: a credit note goes to TTN after its invoice", () => {
       code: "bad-credit",
     });
     expect(await alertsFor("ttnRejected", inv.order)).toEqual([]);
+    const live = await rows(
+      "select payload from core.outbox where topic = 'live' and payload -> 'data' ->> 'alert_id' = $1",
+      [alerts[0]!.id],
+    );
+    expect(live[0]!.payload.data.document_number).toBe(note.number);
     expect(await run(ttn, at(7_200_000))).toMatchObject({ claimed: 0 });
     expect(await submission(inv.id)).toEqual(before);
   });
@@ -854,6 +859,7 @@ describe("T23 FIN-04 R604: a credit note goes to TTN after its invoice", () => {
       );
       expect(live).toHaveLength(1);
       expect(live[0]!.payload.audience).toEqual({ roles: ["accountant"] });
+      expect(live[0]!.payload.data.document_number).toBe(number);
       expect(await alertsFor("ttnRejected", inv.order)).toEqual([]);
       expect(await alertsFor("ttnCreditNoteRejected", inv.order)).toEqual([]);
       expect(await rows("select 1 from gestion.staff_alerts where kind = 'ttnDown'")).toEqual([]);
