@@ -4511,7 +4511,7 @@ export interface components {
             gaps: {
                 extra_millimes: components["schemas"]["Money"];
                 missing_millimes: components["schemas"]["Money"];
-                /** @description The sessions whose counted amount is not the expected one. */
+                /** @description The sessions whose counted amount is not the expected one. A right count the driver disputes is not here. */
                 sessions: number;
             };
             /** @description When the money held is due (as in `CashSessionFields`), from the oldest collection not yet counted. Null when nothing is held. */
@@ -4595,7 +4595,7 @@ export interface components {
         };
         /** @description BO-11, screen A13: what a driver did over the last 30 days in Africa/Tunis, today included. Counts, never percentages. The cahier names "performance" without defining it, so every definition here is PROVISIONAL. */
         DriverPerformance: {
-            /** @description Of `deliveries_timed`, those finished at or before the promised time. */
+            /** @description Of `deliveries_timed`, those whose last parcel was handed over at or before the promised time. */
             deliveries_on_time: number;
             /** @description Of `succeeded`, the deliveries whose order has a promised time (`eta_at`). */
             deliveries_timed: number;
@@ -4605,9 +4605,9 @@ export interface components {
              * @description The first day counted.
              */
             from: string;
-            /** @description The missions the driver finished in the period with a result, pickups and deliveries. A mission taken away, withdrawn or canceled has none, nor has a delivery the staff closed before the driver handed over or failed a parcel. */
+            /** @description The missions the driver finished in the period with a result, pickups and deliveries. A mission taken away, withdrawn or canceled has none, nor has a delivery the staff closed before the driver handed over, failed or lost a parcel. */
             missions: number;
-            /** @description Of `missions`, the pickups that did not fail and the deliveries where every parcel tried was handed over. */
+            /** @description Of `missions`, the pickups that did not fail and the deliveries where the driver handed over every parcel, none failed or lost. */
             succeeded: number;
             /**
              * Format: date

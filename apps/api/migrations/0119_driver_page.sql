@@ -111,9 +111,10 @@ select set_config('role', 'fastgo_order_writer', true);
 
 -- The last `p_days` Tunis days, today included, up to `p_at`. Counts only the missions the driver finished with a result:
 --   * a pickup with no end reason (success) or `pickupFailed` (failure);
---   * a delivery with no end reason where the driver handed over or failed at least one parcel (a staff close before either has no result):
---     success when at least one is handed over and none failed. The hand-over is the driver's own `handed_over` event inside the mission
---     (every proof path writes it, the latest in 0115); the event times of an order only move forward, so `finished_at` is not before them.
+--   * a delivery with no end reason where the driver handed over or failed at least one parcel, or one was lost on the road with them (a staff
+--     close before any of these has no result): success when at least one is handed over, none failed and none was lost. The hand-over is
+--     the driver's own `handed_over` event inside the mission (every proof path writes it, the latest in 0115).
+-- A delivery is dated by these events, never by `finished_at`: staff may close it days later (core.close_empty_delivery, 0097).
 -- The promised time is `core.promised_at`, as everywhere else.
 create function core.driver_performance(p_driver uuid, p_at timestamptz, p_days integer) returns jsonb
   language plpgsql stable security definer set search_path = pg_catalog, core, pg_temp as $$
@@ -144,28 +145,33 @@ begin
        and m.finished_at >= (v_from::timestamp at time zone c_tz) and m.finished_at <= p_at
        and (m.end_reason is null or (m.kind = 'pickup' and m.end_reason = 'pickupFailed'))
   ), deliveries as (
-    select d.order_id, d.finished_at,
-           (select count(*) from core.status_events e
-             where e.order_id = d.order_id and e.subject_type = 'parcel' and e.to_status = 'handed_over' and e.actor_id = p_driver
-               and e.occurred_at >= d.accepted_at and e.occurred_at <= d.finished_at) as handed,
-           (select count(*) from core.mission_failures f where f.mission_id = d.id) as failed
-      from done d where d.kind = 'delivery'
+    select d.order_id, h.handed, h.last_at as handed_at, f.failed, l.lost,
+           greatest(h.last_at, f.last_at, l.last_at) as result_at
+      from done d
+     cross join lateral (select count(*) as handed, max(e.occurred_at) as last_at from core.status_events e
+                          where e.order_id = d.order_id and e.subject_type = 'parcel' and e.to_status = 'handed_over' and e.actor_id = p_driver
+                            and e.occurred_at >= d.accepted_at and e.occurred_at <= d.finished_at) h
+     cross join lateral (select count(*) as failed, max(x.occurred_at) as last_at from core.mission_failures x where x.mission_id = d.id) f
+     cross join lateral (select count(*) as lost, max(e.occurred_at) as last_at from core.status_events e
+                          where e.order_id = d.order_id and e.subject_type = 'parcel' and e.from_status = 'in_transit' and e.to_status = 'lost'
+                            and e.occurred_at >= d.accepted_at and e.occurred_at <= d.finished_at) l
+     where d.kind = 'delivery'
   ), results as (
-    select (d.end_reason is null) as ok, null::timestamptz as due, d.finished_at from done d where d.kind = 'pickup'
+    select (d.end_reason is null) as ok, null::timestamptz as due, d.finished_at as done_at from done d where d.kind = 'pickup'
     union all
-    select (v.handed > 0 and v.failed = 0),
-           case when v.handed > 0 and v.failed = 0 then core.promised_at(o.service,
+    select (v.handed > 0 and v.failed = 0 and v.lost = 0),
+           case when v.handed > 0 and v.failed = 0 and v.lost = 0 then core.promised_at(o.service,
              (select min(e.occurred_at) from core.status_events e
                where e.order_id = v.order_id and e.subject_type = 'order' and e.to_status = 'picked_up'),
              o.delivery_slot_end) end,
-           v.finished_at
+           v.handed_at
       from deliveries v join core.orders o on o.id = v.order_id
-     where v.handed + v.failed > 0
+     where v.handed + v.failed + v.lost > 0 and v.result_at >= (v_from::timestamp at time zone c_tz)
   )
   select jsonb_build_object(
            'driver_id', p_driver, 'from', to_char(v_from, 'YYYY-MM-DD'), 'to', to_char(v_to, 'YYYY-MM-DD'),
            'missions', count(*), 'succeeded', count(*) filter (where r.ok),
-           'deliveries_timed', count(r.due), 'deliveries_on_time', count(*) filter (where r.finished_at <= r.due))
+           'deliveries_timed', count(r.due), 'deliveries_on_time', count(*) filter (where r.done_at <= r.due))
     into v_result
     from results r;
   return v_result;

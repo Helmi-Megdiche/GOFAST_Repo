@@ -7,6 +7,7 @@ import { formatMillimes, type Locale } from "@fastgo/i18n";
 import { Badge, Card } from "@fastgo/ui";
 import { Link } from "@/i18n/navigation";
 import { fetchDriverCash, meterPercent, type DriverCash } from "@/lib/drivers";
+import { CASH_ALERT_KINDS, sameId, type StaffAlertKind } from "@/lib/live";
 import { canOpen, pathOf } from "@/lib/nav";
 import { DateTime, Money } from "../format";
 import { Loading, ReadError } from "../orders/read-states";
@@ -25,6 +26,11 @@ export function CashCard({ driverId }: { driverId: string }) {
   const { answer, reload } = useRead(
     (client) => fetchDriverCash(client, driverId),
     `cash:${driverId}`,
+    ["alert.created", "mission.status"],
+    // A mission event does not name its driver; of the alerts, only the cash ones of this driver count.
+    (name, data) =>
+      name !== "alert.created" ||
+      (CASH_ALERT_KINDS.includes(data.kind as StaffAlertKind) && sameId(data.driver_id, driverId)),
   );
   if (answer?.status === "forbidden") return null;
   return (

@@ -342,6 +342,24 @@ describe("BO-11: what a driver did over the last 30 days", () => {
     const untimed = await make();
     await finish(untimed.mission, { to: now - DAY });
     await handed(untimed.order, untimed.parcels[0]!, d.id, now - DAY);
+    // handed over on time 8 days ago, closed by staff yesterday → dated by the hand-over: success, timed, on time
+    const closedLate = await make();
+    await picked(closedLate.order, now - 8 * DAY);
+    await finish(closedLate.mission, { from: now - 9 * DAY, to: now - DAY });
+    await handed(closedLate.order, closedLate.parcels[0]!, d.id, promised.getTime());
+    // the same, but handed over before the 30 days → not counted
+    const old = await make();
+    await finish(old.mission, { from: now - 41 * DAY, to: now - DAY });
+    await handed(old.order, old.parcels[0]!, d.id, now - 40 * DAY);
+    // one parcel handed over, one lost on the road, then closed by staff → a mission, not a success
+    const lost = await make();
+    await finish(lost.mission, { from: now - 3 * DAY, to: now - DAY });
+    await handed(lost.order, lost.parcels[0]!, d.id, now - 2 * DAY);
+    await h.q(
+      `insert into core.status_events (order_id, subject_type, subject_id, from_status, to_status, actor_id, occurred_at, reason_note)
+       values ($1, 'parcel', gen_random_uuid(), 'in_transit', 'lost', $2, $3, 'Test')`,
+      [lost.order, as("operations").id, at(now - DAY)],
+    );
     // closed by staff: nothing handed over, nothing failed → not counted
     const closed = await make();
     await finish(closed.mission, { to: now - DAY });
@@ -377,14 +395,14 @@ describe("BO-11: what a driver did over the last 30 days", () => {
       await finish(edge.mission, { kind: "pickup", to });
     }
 
-    // late, exact, untimed, pickup, pickupFailed, try 1, try 2, edge = 8; successes: all but pickupFailed and try 1 = 6
+    // late, exact, untimed, closedLate, lost, pickup, pickupFailed, try 1, try 2, edge = 10; successes: all but lost, pickupFailed, try 1 = 7
     expect(await figures(d.id)).toMatchObject({
       from: day(-29),
       to: day(0),
-      missions: 8,
-      succeeded: 6,
-      deliveries_timed: 2,
-      deliveries_on_time: 1,
+      missions: 10,
+      succeeded: 7,
+      deliveries_timed: 3,
+      deliveries_on_time: 2,
     });
     expect(await figures(other.id)).toMatchObject({ missions: 1, succeeded: 1 });
   });

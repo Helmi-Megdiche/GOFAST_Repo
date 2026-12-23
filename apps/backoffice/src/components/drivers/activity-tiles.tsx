@@ -20,6 +20,8 @@ export function ActivityTiles({ driverId }: { driverId: string }) {
   const { answer, reload } = useRead(
     (client) => fetchDriverPerformance(client, driverId),
     `performance:${driverId}`,
+    ["mission.status"],
+    (_name, data) => data.status === "finished",
   );
   // The API refuses: no tiles at all, rather than a retry that cannot work.
   if (answer?.status === "forbidden") return null;

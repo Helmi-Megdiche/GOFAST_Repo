@@ -372,6 +372,6 @@ DriverCash:
       required: [sessions, missing_millimes, extra_millimes]
       additionalProperties: false
       properties:
-        sessions: { type: integer, minimum: 0, description: The sessions whose counted amount is not the expected one. }
+        sessions: { type: integer, minimum: 0, description: The sessions whose counted amount is not the expected one. A right count the driver disputes is not here. }
         missing_millimes: { $ref: "common.yaml#/Money" }
         extra_millimes: { $ref: "common.yaml#/Money" }

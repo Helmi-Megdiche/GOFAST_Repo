@@ -1577,11 +1577,11 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.drivers.papers.inspection.ends` | {days, plural, zero {ينتهي اليوم} one {ينتهي خلال يوم واحد} two {ينتهي خلال يومين} few {ينتهي خلال # أيام} many {ينتهي خلال # يومًا} other {ينتهي خلال # يوم}} | {days, plural, =0 {Expire aujourd'hui} one {Expire dans # j} other {Expire dans # j}} | [ ] |
 | `backoffice.drivers.papers.inspection.expired` | منتهٍ | Expirée | [ ] |
 | `backoffice.drivers.papers.inspection.missing` | غير مسجَّل | Non renseignée | [ ] |
-| `backoffice.drivers.papers.inspection.ok` | ساري | À jour | [ ] |
+| `backoffice.drivers.papers.inspection.ok` | سارٍ | À jour | [ ] |
 | `backoffice.drivers.papers.insurance.ends` | {days, plural, zero {ينتهي اليوم} one {ينتهي خلال يوم واحد} two {ينتهي خلال يومين} few {ينتهي خلال # أيام} many {ينتهي خلال # يومًا} other {ينتهي خلال # يوم}} | {days, plural, =0 {Expire aujourd'hui} one {Expire dans # j} other {Expire dans # j}} | [ ] |
 | `backoffice.drivers.papers.insurance.expired` | منتهٍ | Expirée | [ ] |
 | `backoffice.drivers.papers.insurance.missing` | غير مسجَّل | Non renseignée | [ ] |
-| `backoffice.drivers.papers.insurance.ok` | ساري | À jour | [ ] |
+| `backoffice.drivers.papers.insurance.ok` | سارٍ | À jour | [ ] |
 | `backoffice.drivers.papers.licence.ends` | {days, plural, zero {تنتهي اليوم} one {تنتهي خلال يوم واحد} two {تنتهي خلال يومين} few {تنتهي خلال # أيام} many {تنتهي خلال # يومًا} other {تنتهي خلال # يوم}} | {days, plural, =0 {Expire aujourd'hui} one {Expire dans # j} other {Expire dans # j}} | [ ] |
 | `backoffice.drivers.papers.licence.expired` | منتهية | Expiré | [ ] |
 | `backoffice.drivers.papers.licence.missing` | غير مسجَّلة | Non renseigné | [ ] |

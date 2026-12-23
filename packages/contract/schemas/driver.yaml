@@ -277,11 +277,11 @@ DriverPerformance:
       minimum: 0
       description: >-
         The missions the driver finished in the period with a result, pickups and deliveries. A mission taken away, withdrawn or canceled has none,
-        nor has a delivery the staff closed before the driver handed over or failed a parcel.
+        nor has a delivery the staff closed before the driver handed over, failed or lost a parcel.
     succeeded:
       type: integer
       minimum: 0
-      description: Of `missions`, the pickups that did not fail and the deliveries where every parcel tried was handed over.
+      description: Of `missions`, the pickups that did not fail and the deliveries where the driver handed over every parcel, none failed or lost.
     deliveries_timed:
       type: integer
       minimum: 0
@@ -289,7 +289,7 @@ DriverPerformance:
     deliveries_on_time:
       type: integer
       minimum: 0
-      description: Of `deliveries_timed`, those finished at or before the promised time.
+      description: Of `deliveries_timed`, those whose last parcel was handed over at or before the promised time.
 DriverProfileChange:
   type: object
   description: >-

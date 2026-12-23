@@ -3057,7 +3057,7 @@
           "loading": "Loading activity…",
           "error": "This driver's activity cannot be loaded.",
           "retry": "Retry",
-          "missions": "Jobs, 30 days",
+          "missions": "Missions, 30 days",
           "missionsDetail": "Pickups and deliveries",
           "success": "Success rate",
           "successDetail": "{count, plural, one {<succeeded></succeeded> succeeded out of <total></total>} other {<succeeded></succeeded> succeeded out of <total></total>}}",
