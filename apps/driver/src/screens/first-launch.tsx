@@ -56,8 +56,8 @@ export function FirstLaunchScreen() {
   /** The PIN typed twice: a corrected code is sent with it straight away. */
   const confirmedRef = useRef<string | null>(null);
   /**
-   * What the last request with an `unavailable` answer carried: that enrolment may have happened, so the next step asks first. Only an
-   * answer that settles it clears it (and leaving), never a change of number or PIN. `mixed`: two unsure requests carried
+   * What the last request with an `unavailable` answer carried: that enrolment may have happened, so the next step asks first. Only
+   * leaving clears it, never a refusal or a change of number or PIN. `mixed`: two unsure requests carried
    * different things, so nobody knows which one enrolled the phone.
    */
   const unsureRef = useRef<{ phone: string; pin: string } | "mixed" | null>(null);
@@ -299,9 +299,8 @@ export function FirstLaunchScreen() {
       else await signInAndLeave(pin);
       return;
     }
+    // A refusal never ends the doubt: the earlier request may have spent the code and still be enrolling the phone.
     if (result.reason === "unavailable") unsureRef.current = mixed ? "mixed" : { phone, pin };
-    // These three do not say how an earlier unsure request ended: it may have spent the code and still be enrolling the phone.
-    else if (!["noCode", "busy", "locked"].includes(result.reason)) unsureRef.current = null;
     switch (result.reason) {
       case "wrongCode":
         codeRefused({ kind: "wrong", attemptsLeft: result.attemptsLeft });

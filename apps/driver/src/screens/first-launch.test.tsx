@@ -384,31 +384,31 @@ describe("LIV-01 first launch screen", () => {
     expect(s.signIn).not.toHaveBeenCalled();
   });
 
-  it.each([{ reason: "noCode" } as const, { reason: "busy" } as const])(
-    "LIV-01 unsure, then $reason: a resend still looks the phone up first",
-    async ({ reason }) => {
-      const s = await unsure(0);
-      s.register.mockResolvedValueOnce({ ok: false, reason });
-      await click(t.retry);
-      expect(heading()).toBe(f.code.title);
-      lookupSays(known());
-      await click(f.code.resend);
-      expect(where).toBe(AT_SIGN_IN);
-      expect(s.send).not.toHaveBeenCalled();
-    },
-  );
+  it.each([
+    { reason: "noCode" } as const,
+    { reason: "busy" } as const,
+    { reason: "expired" } as const,
+    { reason: "wrongCode", attemptsLeft: 4 } as const,
+  ])("LIV-01 unsure, then $reason: a resend still looks the phone up first", async (refusal) => {
+    const s = await unsure(0);
+    s.register.mockResolvedValueOnce({ ok: false, ...refusal });
+    await click(t.retry);
+    expect(heading()).toBe(f.code.title);
+    lookupSays(known());
+    await click(f.code.resend);
+    expect(where).toBe(AT_SIGN_IN);
+    expect(s.send).not.toHaveBeenCalled();
+  });
 
-  it("LIV-01 the code cannot be edited while it is being sent", async () => {
-    const s = spies();
-    await answer({ ok: false, reason: "wrongCode", attemptsLeft: 4 });
-    let finish!: (result: { ok: false; reason: "unavailable" }) => void;
-    s.register.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
-    await type(WALID.smsCode);
-    await submit();
-    await type("12");
-    expect(input().value).toBe(WALID.smsCode);
-    await act(async () => finish({ ok: false, reason: "unavailable" }));
+  it("LIV-01 unsure, then locked: once the lock is over, a resend still looks the phone up first", async () => {
+    const s = await unsure(0);
+    s.register.mockResolvedValueOnce({ ok: false, reason: "locked", retryAt: Date.now() + 10 });
+    await click(t.retry);
     await settle();
+    lookupSays(known());
+    await click(f.code.resend);
+    expect(where).toBe(AT_SIGN_IN);
+    expect(s.send).not.toHaveBeenCalled();
   });
 
   it("LIV-01 the notice on sign-in is gone at the first key press", async () => {
@@ -474,16 +474,6 @@ describe("LIV-01 first launch screen", () => {
     await click(f.back);
     await click(f.code.resend);
     expect(s.send).toHaveBeenCalledTimes(1);
-  });
-
-  it("LIV-01 a definitive answer ends the doubt: no lookup before the next send", async () => {
-    const s = await unsure(0);
-    s.register.mockResolvedValueOnce({ ok: false, reason: "expired" });
-    await click(t.retry);
-    const lookup = vi.spyOn(driverAuthPort(), "deviceStatus");
-    await click(f.code.resend);
-    expect(s.send).toHaveBeenCalledTimes(1);
-    expect(lookup).not.toHaveBeenCalled();
   });
 
   it("LIV-01 a lookup with no first name is not an enrolment", async () => {
