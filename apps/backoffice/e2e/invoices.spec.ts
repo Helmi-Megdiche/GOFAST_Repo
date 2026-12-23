@@ -1,10 +1,12 @@
-import { expect, test, type Page } from "@playwright/test";
+import { readFile } from "node:fs/promises";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { LOCALES, VIEWPORTS, checkPage, fakeApi, me } from "./helpers";
 import {
   INVOICES,
   INV_PAID,
   INV_PARTIAL,
   INV_UNPAID,
+  LONG_NAME,
   NOTES,
   NOTE_APPROVED,
   NOTE_ISSUED,
@@ -14,6 +16,8 @@ import {
   PAY_CASH,
   PAY_PROOF,
   PAY_VALID,
+  RA17_INVOICES,
+  RA17_NOW,
   error,
   detailOf,
   invoiceApi,
@@ -841,4 +845,304 @@ test("FIN-04 R604: an issued credit note shows where it is with TTN on A20, in f
   await page.goto(`/fr/factures/${INV_UNPAID}`);
   await expect(row).toContainText("Retard de livraison");
   await expect(row).not.toContainText("El Fatoora");
+});
+
+// ---- A19, RA17: columns, chips, totals and export ------------------------------------------------------------------------------------
+
+const RA17 = "FIN-03 FIN-07 DR25 RA17";
+const rowOf = (page: Page, number: string) => page.getByRole("row").filter({ hasText: number });
+const invoiceRows = (page: Page) => page.getByRole("row").filter({ hasText: "FAC-2026-" });
+/** Text with every kind of space as a plain one (amounts and dates carry no-break spaces). */
+const plain = (text: string) => text.replace(/\s+/g, " ").trim();
+
+async function openRa17(
+  page: Page,
+  { role = "accountant", path = "/fr/factures", ...init }: Ra17Init = {},
+) {
+  await page.clock.setFixedTime(RA17_NOW);
+  const api = invoiceApi({ invoices: RA17_INVOICES, ...init });
+  const fake = await signIn(page, api, role);
+  await page.goto(path);
+  return { api, fake };
+}
+type Ra17Init = { role?: Role; path?: string; pageSize?: number };
+
+test(`${RA17} columns: customer, due date, days late, badges, and a dash for a field the API does not send`, async ({
+  page,
+}) => {
+  await openRa17(page);
+  await expect(page.getByRole("columnheader")).toHaveText([
+    "Numéro",
+    "Client",
+    "Date",
+    "Échéance",
+    "Montant TTC",
+    "Reste dû",
+    "Règlement",
+    "El Fatoora",
+    "Action",
+  ]);
+  const late = rowOf(page, "FAC-2026-0000912");
+  await expect(late).toContainText("Boutique Nour");
+  await expect(late).toContainText("Dépassée de 34 j");
+  await expect(late.getByText("En retard", { exact: true })).toBeVisible();
+  await expect(late.getByText("À régler")).toHaveCount(0);
+  await expect(late.getByText("Acceptée")).toBeVisible();
+  const partial = rowOf(page, "FAC-2026-0001127");
+  await expect(partial.getByText("Partielle")).toBeVisible();
+  await expect(partial.getByText("En retard", { exact: true })).toBeVisible();
+  await expect(partial).toContainText("Dépassée de 1 j");
+  await expect(partial.getByText("Refusée")).toBeVisible();
+  const queued = rowOf(page, "FAC-2026-0001290");
+  await expect(queued.getByText("En attente", { exact: true })).toBeVisible();
+  await expect(queued.getByText("À régler")).toBeVisible();
+  await expect(queued).not.toContainText("Dépassée");
+  // No due date: a dash, never a guess.
+  await expect(rowOf(page, "FAC-2026-0001284").getByRole("cell").nth(3)).toContainText("–");
+  // A20 says it too.
+  await page.goto(`/fr/factures/${INV_PARTIAL}`);
+  await expect(page.locator("main h1")).toContainText("FAC-2026-0001127");
+  await expect(page.getByText("En retard", { exact: true })).toBeVisible();
+  await expect(page.getByText("Partielle", { exact: true })).toBeVisible();
+});
+
+test(`${RA17} a row from an API without the new fields shows dashes and no late badge`, async ({
+  page,
+}) => {
+  await signIn(page, invoiceApi(), "accountant");
+  await page.goto("/fr/factures");
+  const cells = rowOf(page, "FAC-2026-0000012").getByRole("cell");
+  for (const column of [1, 3, 7]) await expect(cells.nth(column)).toContainText("–");
+  await expect(cells.nth(6)).toContainText("À régler");
+});
+
+test(`${RA17} the new chips send their query, keep it after a reload and show their counts`, async ({
+  page,
+}) => {
+  const { fake } = await openRa17(page);
+  const lastQuery = () =>
+    new URLSearchParams(fake.calls.filter((c) => c.path === "/v1/invoices").at(-1)!.search);
+  for (const [chip, vue, key, value, rows] of [
+    ["En attente TTN (2)", "ttn", "el_fatoora_status", "queued", 1],
+    ["Refusées TTN (1)", "ttnRefused", "el_fatoora_status", "rejected", 1],
+    ["En retard (7)", "late", "overdue", "true", 2],
+  ] as const) {
+    await page.getByRole("button", { name: chip }).click();
+    await expect(page).toHaveURL(new RegExp(`vue=${vue}$`));
+    await expect(invoiceRows(page)).toHaveCount(rows);
+    expect(lastQuery().getAll(key)).toEqual([value]);
+    await page.reload();
+    await expect(page.getByRole("button", { name: chip, pressed: true })).toBeVisible();
+    await expect(invoiceRows(page)).toHaveCount(rows);
+    expect(lastQuery().getAll(key)).toEqual([value]);
+  }
+  expect(fake.unexpected).toEqual([]);
+});
+
+test(`${RA17} "Refusées TTN" is shown only when there is one, or when it is the current view`, async ({
+  page,
+}) => {
+  const api = invoiceApi();
+  api.state.totals.el_fatoora.rejected = 0;
+  await signIn(page, api, "accountant");
+  await page.goto("/fr/factures");
+  await expect(page.getByRole("button", { name: "En attente TTN (2)" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Refusées TTN/ })).toHaveCount(0);
+  await expect(page.getByText(/refusée/)).toHaveCount(0);
+  await page.goto("/fr/factures?vue=ttnRefused");
+  await expect(page.getByRole("button", { name: "Refusées TTN (0)", pressed: true })).toBeVisible();
+});
+
+test(`${RA17} the four tiles show the totals, and their details lead to the chips`, async ({
+  page,
+}) => {
+  await openRa17(page);
+  const tiles = page.getByRole("group", { name: "Totaux des factures" });
+  await expect(tiles).not.toHaveAttribute("aria-busy", "true");
+  const text = plain(await tiles.innerText());
+  for (const part of [
+    "Facturé ce mois",
+    "48 620,000 TND",
+    "31 factures",
+    "En retard",
+    "3 420,000 TND",
+    "7 factures",
+    "À recevoir",
+    "11 208,500 TND",
+    "19 factures",
+    "El Fatoora",
+    "envois en attente de TTN",
+    "1 refusée",
+  ])
+    expect(text).toContain(part);
+  await tiles.getByRole("link", { name: "7 factures" }).click();
+  await expect(page).toHaveURL(/vue=late$/);
+  await tiles.getByRole("link", { name: "envois en attente de TTN" }).click();
+  await expect(page).toHaveURL(/vue=ttn$/);
+  await tiles.getByRole("link", { name: "1 refusée" }).click();
+  await expect(page).toHaveURL(/vue=ttnRefused$/);
+});
+
+test(`${RA17} when the totals cannot be read the list still works, and Retry brings the tiles`, async ({
+  page,
+}) => {
+  const api = invoiceApi();
+  api.state.totalsFail = true;
+  await signIn(page, api, "accountant");
+  await page.goto("/fr/factures");
+  await expect(page.getByText("Impossible de charger les totaux.")).toBeVisible();
+  await expect(invoiceRows(page)).toHaveCount(4);
+  await expect(page.getByRole("button", { name: "En retard", exact: true })).toBeVisible();
+  await expect(page.getByRole("group", { name: "Totaux des factures" })).toHaveCount(0);
+  api.state.totalsFail = false;
+  await page.getByRole("button", { name: "Réessayer" }).click();
+  await expect(page.getByRole("group", { name: "Totaux des factures" })).toContainText("31");
+  await expect(page.getByRole("button", { name: "En retard (7)" })).toBeVisible();
+});
+
+test(`${RA17} the accountant downloads every page of the filter, with the values the rows show`, async ({
+  page,
+}) => {
+  const { fake } = await openRa17(page, { pageSize: 2 });
+  await expect(invoiceRows(page)).toHaveCount(2);
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Exporter" }).click();
+  const file = await download;
+  expect(file.suggestedFilename()).toBe("gofast-factures-2026-12-04.csv");
+  const text = await readFile((await file.path())!, "utf8");
+  expect(text.startsWith("\uFEFF")).toBe(true);
+  const lines = text.slice(1).split("\r\n");
+  expect(lines[0]).toBe(
+    "Numéro,Client,Date,Échéance,Jours de retard,Montant TTC (millimes),Montant TTC,Reste dû (millimes),Reste dû,Règlement,El Fatoora",
+  );
+  expect(lines.slice(1).map((line) => line.split(",")[0])).toEqual(
+    RA17_INVOICES.map((i) => i.number),
+  );
+  expect(plain(lines[3]!)).toBe(
+    'FAC-2026-0000912,Boutique Nour,2026-10-01,2026-10-31,34,1180000,"1 180,000 TND",1180000,"1 180,000 TND",En retard,Acceptée',
+  );
+  expect(plain(lines[4]!)).toContain(",Partielle / En retard,Refusée");
+  const asked = fake.calls.filter(
+    (c) => c.path === "/v1/invoices" && c.search.includes("limit=100"),
+  );
+  expect(asked.map((c) => new URLSearchParams(c.search).get("cursor"))).toEqual([null, "2"]);
+  // The same values as on screen, once every row is shown.
+  await page.getByRole("button", { name: "Afficher plus" }).click();
+  await expect(invoiceRows(page)).toHaveCount(4);
+  for (const line of lines.slice(1)) {
+    const [number, customer] = line.split(",");
+    const shown = plain(await rowOf(page, number!).innerText());
+    expect(shown).toContain(customer!);
+    for (const amount of plain(line).matchAll(/"([^"]+ TND)"/g))
+      expect(shown).toContain(amount[1]!);
+  }
+});
+
+test(`${RA17} a failed page downloads nothing and says so`, async ({ page }) => {
+  await openRa17(page);
+  await expect(invoiceRows(page)).toHaveCount(4);
+  await page.route("**/v1/invoices?*limit=100*", (route) =>
+    route.fulfill({ status: 500, contentType: "application/json", body: "{}" }),
+  );
+  let downloads = 0;
+  page.on("download", () => downloads++);
+  await page.getByRole("button", { name: "Exporter" }).click();
+  await expect(page.getByText("L'export a échoué. Aucun fichier n'a été créé.")).toBeVisible();
+  expect(downloads).toBe(0);
+});
+
+test(`${RA17} the export follows the views: off on Brouillons, Avoirs and an empty list`, async ({
+  page,
+}) => {
+  await openRa17(page);
+  const button = page.getByRole("button", { name: "Exporter" });
+  for (const vue of ["", "?vue=ttn", "?vue=ttnRefused", "?vue=late", "?vue=unpaid", "?vue=paid"]) {
+    await page.goto(`/fr/factures${vue}`);
+    await expect(button).toBeEnabled();
+  }
+  for (const vue of ["?vue=draft", "?vue=credit", "?numero=FAC-2026-9999999"]) {
+    await page.goto(`/fr/factures${vue}`);
+    await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
+    await expect(button).toBeDisabled();
+  }
+});
+
+test(`${RA17} DR02 customer service reads the list, not the company totals: no tile, no count, no call`, async ({
+  page,
+}) => {
+  const { fake } = await openRa17(page, { role: "customer_service" });
+  await expect(invoiceRows(page)).toHaveCount(4);
+  await expect(page.getByRole("button", { name: "En retard", exact: true })).toBeVisible();
+  await expect(page.getByRole("group", { name: "Totaux des factures" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Exporter" })).toHaveCount(0);
+  expect(fake.calls.filter((c) => c.path === "/v1/invoice-totals")).toEqual([]);
+});
+
+for (const role of ["management", "operations", "admin"] as const) {
+  test(`${RA17} the ${role} reads the list and the totals but has no Exporter button`, async ({
+    page,
+  }) => {
+    await openRa17(page, { role });
+    await expect(invoiceRows(page)).toHaveCount(4);
+    await expect(page.getByRole("group", { name: "Totaux des factures" })).toContainText("31");
+    await expect(page.getByRole("button", { name: "Exporter" })).toHaveCount(0);
+  });
+}
+
+for (const locale of LOCALES.filter((l) => l.code !== "en")) {
+  for (const viewport of VIEWPORTS) {
+    test(`${RA17} an 80-character name in ${locale.code} at ${viewport.width}px: two lines, full name in the title, no sideways scroll, axe`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      await openRa17(page, { path: `/${locale.code}/factures` });
+      const name = page.getByTitle(LONG_NAME);
+      await expect(name).toBeVisible();
+      // A Latin name keeps its own direction, so the ellipsis falls at its end in Arabic too.
+      await expect(name).toHaveCSS("direction", "ltr");
+      // Names line up with their column: at 1440 the short Latin ones start where the long one starts, on the side the page reads from.
+      if (viewport.width === 1440) {
+        const edge = async (el: Locator) => {
+          const b = (await el.boundingBox())!;
+          return locale.code === "ar" ? b.x + b.width : b.x;
+        };
+        const short = page.getByTitle("Boutique Nour");
+        expect(Math.abs((await edge(short)) - (await edge(name)))).toBeLessThanOrEqual(1);
+      }
+      await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
+      const box = (await name.boundingBox())!;
+      const line = await name.evaluate((el) => parseFloat(getComputedStyle(el).lineHeight));
+      expect(box.height).toBeLessThanOrEqual(line * 2 + 1);
+      await checkPage(page, locale);
+      if (viewport.width === 1440)
+        expect(
+          await page
+            .locator("table")
+            .evaluate((t) => t.parentElement!.scrollWidth - t.parentElement!.clientWidth),
+          "the table scrolls sideways",
+        ).toBeLessThanOrEqual(0);
+    });
+  }
+}
+
+test(`${RA17} A19 screenshots`, async ({ browser }) => {
+  const shots = process.env.SHOTS_DIR ?? "test-results/shots";
+  for (const [name, path, width, height] of [
+    ["A19-fr", "/fr/factures", 1440, 900],
+    ["A19-ar", "/ar/factures", 1440, 900],
+    ["A19-late-fr", "/fr/factures?vue=late", 1440, 900],
+    ["A19-phone-fr", "/fr/factures", 360, 800],
+    ["A19-phone-ar", "/ar/factures", 360, 800],
+  ] as const) {
+    const context = await browser.newContext({
+      viewport: { width, height },
+      deviceScaleFactor: 2,
+    });
+    const page = await context.newPage();
+    await openRa17(page, { path });
+    await expect(page.getByText("FAC-2026-0000912")).toBeVisible();
+    await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
+    await page.screenshot({ path: `${shots}/${name}.png`, fullPage: true });
+    await context.close();
+  }
 });

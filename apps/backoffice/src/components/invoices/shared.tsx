@@ -4,6 +4,7 @@ import { useLocale, useTranslations } from "next-intl";
 import type { Locale } from "@fastgo/i18n";
 import { Badge, type BadgeTone } from "@fastgo/ui";
 import { todayTunis } from "@/lib/dates";
+import { settlementOf, type Settlement } from "@/lib/invoice-rows";
 import { isMonthOver, type InvoiceDraft } from "@/lib/invoice-drafts";
 import type { CreditNoteStatus, InvoiceStatus } from "@/lib/invoices-filters";
 import type { PaymentStatus } from "@/lib/payments-filters";
@@ -12,23 +13,63 @@ import {
   invoicePdfHref,
   receiptHref,
   type CreditNote,
+  type ElFatooraStatus,
   type Refusal,
 } from "@/lib/invoices";
 import { useStepWith } from "../use-step";
 
-const INVOICE_TONE: Record<InvoiceStatus, BadgeTone> = {
+const SETTLEMENT_TONE: Record<Settlement, BadgeTone> = {
   unpaid: "warning",
   partial: "orange",
   paid: "success",
+  late: "danger",
 };
-/** The payment state of an invoice (ESP-05). */
-export function InvoiceStatusBadge({ status }: { status: InvoiceStatus }) {
+function SettlementBadge({ settlement }: { settlement: Settlement }) {
   const t = useTranslations("backoffice.invoices.status");
   return (
-    <Badge tone={INVOICE_TONE[status]} icon={status === "paid" ? "check" : undefined}>
-      {t(status)}
+    <Badge
+      tone={SETTLEMENT_TONE[settlement]}
+      icon={settlement === "paid" ? "check" : settlement === "late" ? "warn" : undefined}
+    >
+      {t(settlement)}
     </Badge>
   );
+}
+
+/** The payment state of an invoice (ESP-05), with "late" from the API's `overdue` (FIN-07). */
+export function SettlementBadges({ settlement }: { settlement: readonly Settlement[] }) {
+  return (
+    <span className="flex flex-wrap items-center gap-1">
+      {settlement.map((s) => (
+        <SettlementBadge key={s} settlement={s} />
+      ))}
+    </span>
+  );
+}
+
+/** The badges of one invoice, from its state and `overdue`. */
+export function InvoiceStatusBadge({
+  status,
+  overdue,
+}: {
+  status: InvoiceStatus;
+  overdue?: boolean;
+}) {
+  return <SettlementBadges settlement={settlementOf(status, overdue)} />;
+}
+
+export const FATOORA_TONE: Record<ElFatooraStatus, BadgeTone> = {
+  notSent: "neutral",
+  queued: "warning",
+  accepted: "success",
+  rejected: "danger",
+};
+/** Where an invoice is with TTN (FIN-03). `short` is the wording of the list, narrower than the one of A20. */
+export function ElFatooraBadge({ status, short }: { status: ElFatooraStatus; short?: boolean }) {
+  const full = useTranslations("backoffice.invoices.detail.elFatoora.status");
+  const list = useTranslations("backoffice.invoices.fatoora");
+  const t = short ? list : full;
+  return <Badge tone={FATOORA_TONE[status]}>{t(status)}</Badge>;
 }
 
 const DOCUMENT_LINK = "font-semibold text-orange-dark underline";

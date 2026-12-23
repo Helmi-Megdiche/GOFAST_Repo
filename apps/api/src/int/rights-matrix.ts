@@ -107,7 +107,8 @@ export const ROWS: Row[] = [
   {
     id: "DR02",
     letters: { Dir: "V", Ops: "V", Cpt: "V", Adm: "V" },
-    operations: [read("getIndicators")],
+    // RA17: the totals above the invoice list are company figures (DR02), not an invoice (DR25).
+    operations: [read("getIndicators"), read("getInvoiceTotals")],
   },
   {
     id: "DR03",

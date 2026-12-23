@@ -160,6 +160,7 @@ const REPORTS = new Set([
 const INVOICES = new Set([
   "listInvoices",
   "getInvoice",
+  "getInvoiceTotals", // RA17: the totals above the list; the service refuses a customer
   // INV2 (R803): the credit notes; the definers of 0065 read the stored role and the RLS view (finance staff), and answer "not found" otherwise.
   "proposeCreditNote",
   "approveCreditNote",

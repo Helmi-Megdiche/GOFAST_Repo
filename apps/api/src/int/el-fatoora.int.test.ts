@@ -102,7 +102,9 @@ describe("T23 R604: an invoice goes to TTN", () => {
     expect(queued.attempts).toBe(0);
     // the reader sees queued before the send
     const actor = { accountId: priv.owner, userId: priv.owner, role: "individual" as const };
-    expect((await new InvoicesRepo(appDb).get(actor, inv.id))?.el_fatoora).toEqual({
+    expect(
+      (await new InvoicesRepo(appDb).get(actor, inv.id, new Date().toISOString()))?.el_fatoora,
+    ).toEqual({
       status: "queued",
       ttn_reference: null,
       qr_payload: null,
@@ -122,7 +124,7 @@ describe("T23 R604: an invoice goes to TTN", () => {
       `<MessageSenderIdentifier type="I-01">${SELLER}</MessageSenderIdentifier>`,
     );
     expect(done.teif).not.toContain("I-181");
-    const detail = await new InvoicesRepo(appDb).get(actor, inv.id);
+    const detail = await new InvoicesRepo(appDb).get(actor, inv.id, new Date().toISOString());
     expect(detail?.el_fatoora).toEqual({
       status: "accepted",
       ttn_reference: "TTN-FAKE-00000001",
@@ -283,7 +285,10 @@ describe("T23 R604: an invoice goes to TTN", () => {
     expect(await run(ttn, at(7_200_000))).toMatchObject({ claimed: 0 });
     expect(ttn.received).toEqual([]);
     const actor = { accountId: priv.owner, userId: priv.owner, role: "individual" as const };
-    expect((await new InvoicesRepo(appDb).get(actor, inv.id))?.el_fatoora?.status).toBe("rejected");
+    expect(
+      (await new InvoicesRepo(appDb).get(actor, inv.id, new Date().toISOString()))?.el_fatoora
+        ?.status,
+    ).toBe("rejected");
   });
 });
 
@@ -357,6 +362,7 @@ describe("RV-21: who may touch the table", () => {
       await repo.get(
         { accountId: stranger.owner, userId: stranger.owner, role: "individual" },
         inv.id,
+        new Date().toISOString(),
       ),
     ).toBeNull();
     // the app may not insert or call the worker's definers
@@ -376,7 +382,10 @@ describe("FIN-03: sending starts when the TTN membership opens", () => {
     expect(await run(ttn, at(86_400_000), { sendFrom: future })).toMatchObject({ claimed: 0 });
     expect(ttn.received).toEqual([]);
     const actor = { accountId: priv.owner, userId: priv.owner, role: "individual" as const };
-    expect((await new InvoicesRepo(appDb).get(actor, inv.id))?.el_fatoora?.status).toBe("notSent");
+    expect(
+      (await new InvoicesRepo(appDb).get(actor, inv.id, new Date().toISOString()))?.el_fatoora
+        ?.status,
+    ).toBe("notSent");
     // the date was a mistake: corrected, the row is queued again and is sent
     await run(ttn, at(86_400_000));
     expect((await submission(inv.id)).status).toBe("accepted");
