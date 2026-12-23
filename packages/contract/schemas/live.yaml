@@ -99,7 +99,9 @@ LiveOrderStatus:
         - type: "null"
 LiveParcelStatus:
   type: object
-  description: "`parcel.status`: one parcel changed state."
+  description: >-
+    `parcel.status`: one parcel changed state. Also sent with `from_status` equal to `status` when a driver asks for a phone validation of its
+    delivery, or an agent gives it (LIV-07): the parcel did not move, the screen reads it again.
   required: [parcel_id, order_id, status, from_status]
   additionalProperties: false
   properties:

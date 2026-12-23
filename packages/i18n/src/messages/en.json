@@ -4232,6 +4232,7 @@
         "codPayoutTransferred": "COD payout transferred",
         "contact_created": "Contact message received",
         "customerLookup": "Customer lookup",
+        "deliveryValidated": "Delivery validated by phone",
         "driver_account_created": "Driver account created",
         "driver_device_enrolled": "Driver phone enrolled",
         "driver_device_removed": "Driver phone removed",
@@ -5759,7 +5760,7 @@
         "other": "This parcel could not be validated. Do it again.",
         "timeOutOfWindow": "The final check came too late: the parcel is not handed over. Enter the code while online.",
         "clockUntrusted": "The phone's clock cannot be trusted. Check the date and time, then enter the code while online.",
-        "missionEnded": "The mission is over: this parcel can no longer be validated.",
+        "missionEnded": "This parcel can no longer be validated: it is no longer waiting to be handed over.",
         "stateChanged": "The parcel's state has changed: refresh the mission."
       },
       "instructionLine": "Instruction: {note}",

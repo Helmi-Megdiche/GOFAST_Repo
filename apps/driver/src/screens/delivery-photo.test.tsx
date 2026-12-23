@@ -336,6 +336,33 @@ describe("delivery photo screen (R401, R403, T15)", () => {
     expect(port.uploadPhoto).toHaveBeenCalledTimes(2);
   });
 
+  it.each(["missionEnded", "stateChanged"] as const)(
+    "T15 a validated send answered rejected %s is final: the reason, no ask, no other send, back to the mission",
+    async (reason) => {
+      await render(<PhotoStep mission={mission(cod, granted)} parcelId={PARCEL} />);
+      port.submitProof.mockResolvedValue({
+        ok: true,
+        status: "rejected",
+        reason,
+        missionStatus: "arrived",
+        serverNow: NOW,
+      });
+      await sign();
+      await takePhotoAndSend();
+      expect(host.querySelector('[role="alert"]')!.textContent).toBe(t.delivery.problem[reason]);
+      expect(button(t.deliveryProof.agent.ask)).toBeUndefined();
+      expect(host.textContent).not.toContain(t.deliveryProof.agent.validated);
+      expect(sendButton()).toBeNull();
+      expect(host.querySelector<HTMLInputElement>('input[type="file"]')!.disabled).toBe(true);
+      expect(host.querySelector('a[href$="/missions/m1"]')).not.toBeNull();
+      expect(host.querySelector('a[href*="/remise/"]')).toBeNull();
+      await act(async () => {
+        host.querySelector("form")!.requestSubmit();
+      });
+      expect(port.submitProof).toHaveBeenCalledTimes(1);
+    },
+  );
+
   it("T15 the position is sent with a signature proof when the phone gives one, one short try (R403)", async () => {
     await render(<PhotoStep mission={mission("codeOrSignatureAndPhoto")} parcelId={PARCEL} />);
     await act(async () => {

@@ -1155,6 +1155,38 @@ describe("mission port: an agent validates by phone (LIV-07, R401, T15)", () => 
     expect(await signed()).toMatchObject({ ok: true, status: "verified" });
   });
 
+  it.each(["signature", "code"] as const)(
+    "T15 a validated parcel already handed over by %s answers a new signature and photo with the state, as the server does",
+    async (first) => {
+      putMissions({
+        id: "d1",
+        kind: "delivery",
+        status: "arrived",
+        proofLevel: "codeOrAgentPhoneWithSignatureAndPhoto",
+        items: [A, "other"].map((parcelId) => ({
+          parcelId,
+          barcode: "B",
+          offlineCheck: null,
+          agentValidation: null,
+        })),
+      });
+      await port.requestAgentValidation("d1", A);
+      await item();
+      await item();
+      expect(first === "code" ? await send(code("4821")) : await signed()).toMatchObject({
+        ok: true,
+        status: "verified",
+        missionStatus: "arrived",
+      });
+      expect(await signed()).toMatchObject({
+        ok: true,
+        status: "rejected",
+        reason: "missionEnded",
+        missionStatus: "arrived",
+      });
+    },
+  );
+
   it("T15 R401 every level may ask with the gate open; no ask before the arrival or without network", async () => {
     arrived("codeOrPhotoWithPosition");
     expect(await port.requestAgentValidation("d1", A)).toMatchObject({ ok: true });

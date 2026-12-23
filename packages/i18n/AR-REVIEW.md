@@ -353,6 +353,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.actions.customer_reopened` | إعادة تفعيل عميل | Client rouvert | [ ] |
 | `backoffice.audit.actions.customer_suspended` | إيقاف عميل | Client suspendu | [ ] |
 | `backoffice.audit.actions.customer_updated` | تعديل عميل | Client modifié | [ ] |
+| `backoffice.audit.actions.deliveryValidated` | تأكيد التسليم عبر الهاتف | Remise validée par téléphone | [ ] |
 | `backoffice.audit.actions.driver_account_created` | إنشاء حساب سائق | Compte livreur créé | [ ] |
 | `backoffice.audit.actions.driver_device_enrolled` | تسجيل هاتف سائق | Téléphone de livreur enregistré | [ ] |
 | `backoffice.audit.actions.driver_device_removed` | سحب هاتف سائق | Téléphone de livreur retiré | [ ] |
@@ -3636,7 +3637,7 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.delivery.problem.agentRequired` | محاولات كثيرة: يجب أن يؤكد وكيل هذا الطرد. | Trop d'essais : un agent doit valider ce colis. | [ ] |
 | `driverApp.delivery.problem.clockUntrusted` | لا يمكن الوثوق بساعة الهاتف. تحقق من التاريخ والوقت، ثم أدخل الرمز عند توفر الشبكة. | L'heure du téléphone n'est pas fiable. Vérifiez la date et l'heure, puis saisissez le code avec le réseau. | [ ] |
 | `driverApp.delivery.problem.codeInvalid` | تم رفض الرمز في التحقق النهائي. | Le code a été refusé au contrôle final. | [ ] |
-| `driverApp.delivery.problem.missionEnded` | انتهت المهمة: لم يعد بالإمكان تأكيد هذا الطرد. | La mission est terminée : ce colis ne peut plus être validé. | [ ] |
+| `driverApp.delivery.problem.missionEnded` | لم يعد من الممكن تأكيد هذا الطرد: لم يعد في انتظار التسليم. | Ce colis ne peut plus être validé : sa remise n'est plus attendue. | [ ] |
 | `driverApp.delivery.problem.other` | تعذر تأكيد هذا الطرد. أعد المحاولة. | Ce colis n'a pas pu être validé. Faites-le de nouveau. | [ ] |
 | `driverApp.delivery.problem.rejected` | رفض التحقق النهائي هذا الطرد: لم يتم تسليمه. تم إبلاغ وكيل. | Le contrôle final a refusé ce colis : il n'est pas remis. Un agent est prévenu. | [ ] |
 | `driverApp.delivery.problem.stateChanged` | تغيرت حالة الطرد: حدّث المهمة. | L'état du colis a changé : actualisez la mission. | [ ] |

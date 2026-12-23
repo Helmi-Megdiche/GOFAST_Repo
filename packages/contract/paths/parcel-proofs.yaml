@@ -19,7 +19,8 @@ post:
     with such a validation takes `signatureAndPhoto`; every other proof is still refused. Codes are never reopened by a validation. A
     verified `signatureAndPhoto` of a parcel with such a validation uses it, at every level, in the same transaction, and stores one more proof of kind `agentPhone` (no
     image) with the agent as `validated_by` and the time of the validation as `captured_at`, next to the `signature` and `photo` proofs.
-    A rejected proof (a time check, for example) and a lone `photo` leave the validation usable. The images are photos of `POST /v1/missions/{id}/photos` of the
+    A rejected proof (a time check, for example) and a lone `photo` leave the validation usable. A hand-over that uses a validation is never dated
+    before it: the history events and the end of the mission take the later of `occurred_at` and `validated_at`; the images keep the time they were taken. The images are photos of `POST /v1/missions/{id}/photos` of the
     parcel's delivery mission, unused: each is marked used. A photo proof is stored as one proof per image (`photo` or `signature`,
     `code_verified` false, with `position` and `occurred_at`); when it is verified the parcel is `handed_over` exactly as with a right code. It follows the
     offline time and state rules below (the phone may queue it, R407): no code is compared and nothing counts for R401, but the R401
@@ -39,7 +40,8 @@ post:
     4a. For a photo kind only, 400 VALIDATION_FAILED on `proof.photo_id` or `proof.signature_photo_id` (`unknownPhoto`, `photoUsed`), after
     the replay and `eventReused` and before the state step. 4b. 422 RULE_REFUSED `proofKindNotAllowed` on `proof.kind`: the kind that
     the parcel's `proof_level` does not take (also before the state step, after 4a; an agent's validation, above, makes
-    `signatureAndPhoto` allowed at the agent level).
+    `signatureAndPhoto` allowed at the agent level; on a parcel no longer `in_transit` a used one does too, so that the state step answers,
+    as at any level).
     5. A state that no longer allows the proof (the order cancelled, the mission `finished` or not `arrived`, the parcel
     not `in_transit`; a cancel is refused once a parcel is taken, regles.md lines 45, 47 and R212 line 86, so this is a safeguard): an
     online proof answers 409 `illegalMove`. An offline proof is compared by time: its `occurred_at` is compared with the moment the

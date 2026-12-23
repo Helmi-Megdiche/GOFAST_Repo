@@ -68,6 +68,9 @@ the transaction of the change, so every writer emits it:
 | `driver.position` | `core.driver_duty`: newer point, on or off  | agent, operations, logistics, admin                     |
 | `alert.created`   | a row in `gestion.staff_alerts`             | its `recipient_role` only, as the RLS read of the table |
 
+`parcel.status` is also written, with `from_status` equal to `status`, when a driver asks for a phone validation of a delivery or an agent
+gives it (LIV-07; by the two database functions, no row in the history).
+
 A screen that shows the state reads it again by REST on the event (and after `ready` and `resync`); the event says only what changed.
 
 ## Events of the driver app (LIVE3)

@@ -578,7 +578,8 @@ export function createMockMissionPort(
       )
         return out("photoUsed");
       // 4b. The kind the level does not take. An agent's validation of this parcel on this mission allows `signatureAndPhoto`, also
-      // behind the R401 gate (which answers `agentRequired`, step 6, for everything else).
+      // behind the R401 gate (which answers `agentRequired`, step 6, for everything else) and, used or not, on a parcel already settled,
+      // which the state step then answers. The mock never has a used validation on a parcel still in transit.
       const held = row.deliveryParcels?.[parcelId];
       const byAgent = proof.kind === "signatureAndPhoto" && Boolean(held?.agent?.validatedAt);
       const behindGate = held !== undefined && (held.gated || held.wrong >= R401_MAX_WRONG_CODES);
@@ -591,7 +592,11 @@ export function createMockMissionPort(
         wrong: 0,
         gated: false,
       };
-      if (row.status !== "arrived" || parcel.status !== "in_transit") return out("illegalMove");
+      // 5. As the server: a signature and photo for a parcel already settled on an arrived mission is stored and rejected.
+      const late =
+        proof.kind !== "code" && row.status === "arrived" && parcel.status !== "in_transit";
+      if (!late && (row.status !== "arrived" || parcel.status !== "in_transit"))
+        return out("illegalMove");
       const store = (
         nextParcel: ParcelRow,
         verdict: StoredVerdict,
@@ -639,6 +644,11 @@ export function createMockMissionPort(
             (i.parcelId === parcelId ? self : (parcels[i.parcelId]?.status ?? "in_transit")) !==
             "in_transit",
         );
+      if (late) {
+        if (!store(parcel, { kind: "answer", status: "rejected", reason: "missionEnded" }, true))
+          return out("unavailable");
+        return answer("rejected", "missionEnded", false);
+      }
       // 6. The R401 gate: any further proof, before the compare.
       if (behindGate && !byAgent) return out("agentRequired");
       if (proof.kind !== "code") {
@@ -671,7 +681,7 @@ export function createMockMissionPort(
       if (right) {
         if (
           !store(
-            { status: "handed_over", wrong: reported, gated: false },
+            { ...parcel, status: "handed_over", wrong: reported, gated: false },
             { kind: "answer", status: "verified", reason: null },
             false,
           )

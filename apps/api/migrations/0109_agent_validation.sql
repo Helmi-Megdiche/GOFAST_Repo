@@ -11,6 +11,8 @@
 -- * `driver_mission_items` (0097): two more columns, the request and its validation (dropped and created again: the result type changes).
 -- * `parcel_tab_members` (0099): the tab `agent_validation`. `parcel_tab` (0099): that tab sorts by the time of the request.
 -- * `parcel_detail` (0099): the key `agent_validation`.
+-- * A request and a validation move nothing, yet the staff screens must read the parcel again: `parcel.status` with `from_status` equal to
+--   `status` (`core.live_parcel_unchanged`, the audience of 0064).
 -- * `staff_alerts_kind` keeps every kind of 0097 and adds `agentValidationRequested` (R401, agent). It is not in the count of R404.
 
 do $$
@@ -114,6 +116,7 @@ begin
     values ('agentValidationRequested', 'R401', 'agent', v_actor, 'parcel', p_parcel::text, '{}',
             'validation:' || p_parcel::text || ':' || v_mid::text, p_at)
     on conflict do nothing;
+  perform core.live_parcel_unchanged(p_parcel);
   return jsonb_build_object('requested_at', p_at, 'validated_at', null);
 end $$;
 revoke execute on function core.request_agent_validation(uuid, timestamptz) from public;
@@ -221,8 +224,12 @@ begin
   -- a photo once an agent validated this parcel on this mission by phone (LIV-07), until a verified proof used the validation.
   select a.id, a.validated_by, a.validated_at into v_av from core.agent_validations a
    where a.parcel_id = p_parcel and a.mission_id = v_mid and a.validated_at is not null and a.used_at is null for update;
+  -- A parcel already off the road: its used validation still counts for the kind, so the answer is the state one (step 5), as at any level. It
+  -- hands nothing over: step 5 returns for every parcel that is not `in_transit`, and on an `in_transit` parcel a used validation counts for nothing.
   if not (case v_level when 'codeOrPhotoWithPosition' then true when 'codeOrSignatureAndPhoto' then p_kind = 'signatureAndPhoto'
-                       else p_kind = 'signatureAndPhoto' and v_av.id is not null end) then
+                       else p_kind = 'signatureAndPhoto' and (v_av.id is not null or (v_pstatus <> 'in_transit' and exists (
+                              select 1 from core.agent_validations a
+                               where a.parcel_id = p_parcel and a.mission_id = v_mid and a.used_at is not null))) end) then
     return jsonb_build_object('outcome', 'kindNotAllowed', 'reason', null, 'attempts_left', null, 'mission_status', v_mstatus);
   end if;
 
@@ -279,6 +286,10 @@ begin
                                     'proof:' || p_parcel::text || ':' || v_mid::text || ':rejected:' || v_reason, p_at);
     return jsonb_build_object('outcome', 'rejected', 'reason', v_reason, 'attempts_left', null, 'mission_status', v_mstatus);
   end if;
+
+  -- LIV-07: a hand-over through a validation happened after it: the history and the mission never carry the earlier time of the photo (the
+  -- images keep theirs).
+  if p_kind = 'signatureAndPhoto' and v_av.id is not null then v_event_time := greatest(v_event_time, v_av.validated_at); end if;
 
   -- verified: the same moves as a right code
   insert into core.proof_attempts (id, parcel_id, mission_id, driver_id, client_event_id, occurred_at, received_at, checked_offline,
@@ -359,6 +370,19 @@ create function core.delivery_validatable(p_mission uuid, p_parcel uuid) returns
 $$;
 revoke execute on function core.delivery_validatable(uuid, uuid) from public;
 
+-- `parcel.status` of /v1/live for a parcel that did not move (contract: live.yaml), to the roles of 0064. The order writer owns it: it may
+-- write into the outbox, the driver writer may not. Internal: the two definers of the validation call it, no login may.
+create function core.live_parcel_unchanged(p_parcel uuid) returns void
+  language sql volatile security definer set search_path = pg_catalog, core, pg_temp as $$
+  insert into core.outbox (topic, payload)
+  select 'live', jsonb_build_object('name', 'parcel.status',
+           'data', jsonb_build_object('parcel_id', p.id, 'order_id', p.order_id, 'status', p.status, 'from_status', p.status),
+           'audience', jsonb_build_object('roles', jsonb_build_array('agent', 'operations', 'logistics', 'customer_service', 'admin')))
+    from core.parcels p where p.id = p_parcel
+$$;
+revoke execute on function core.live_parcel_unchanged(uuid) from public;
+grant execute on function core.live_parcel_unchanged(uuid) to fastgo_driver_writer;
+
 -- The contract's StaffAgentValidation. Internal: the callers check the role.
 create function core.agent_validation_json(p_id uuid) returns jsonb
   language sql stable security definer set search_path = pg_catalog, core, pg_temp as $$
@@ -417,6 +441,7 @@ begin
       'expires_at', case when v_m.expires_at is null then null
                          else to_char(v_m.expires_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') end),
     'audience', jsonb_build_object('accounts', jsonb_build_array(v_driver))));
+  perform core.live_parcel_unchanged(p_parcel);
   return core.agent_validation_json(p_request);
 end $$;
 revoke execute on function core.validate_delivery(uuid, uuid, timestamptz) from public;

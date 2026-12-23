@@ -55,6 +55,8 @@ export function PhotoStep({ mission, parcelId }: { mission: Mission; parcelId: s
   const [answered, setAnswered] = useState<AgentValidation | null>(null);
   // The server refused a proof for lack of a validation: what was read before does not count.
   const [refused, setRefused] = useState(false);
+  // The server says the parcel no longer waits to be handed over: nothing more can be sent from here.
+  const [over, setOver] = useState(false);
   const onItem = mission.items.find((i) => i.parcelId === parcelId)?.agentValidation ?? null;
   const validation = refused ? null : onItem?.validatedAt ? onItem : (answered ?? onItem);
   const agentPath = needsAgent(mission.proofLevel, gated, onItem !== null || answered !== null);
@@ -154,7 +156,7 @@ export function PhotoStep({ mission, parcelId }: { mission: Mission; parcelId: s
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (busy || preparing) return;
+    if (busy || preparing || over) return;
     if (pending.current !== null) return void send(pending.current);
     if (waitingAgent) return;
     if (!photoOnly && !signed) return setProblem({ kind: "sig" });
@@ -254,6 +256,7 @@ export function PhotoStep({ mission, parcelId }: { mission: Mission; parcelId: s
         keys.current = { photo: crypto.randomUUID(), signature: crypto.randomUUID() };
         capturedAt.current = null;
         setProblem({ kind: "rejected", key: rejectedKey(out.reason) });
+        if (out.reason === "missionEnded" || out.reason === "stateChanged") setOver(true);
         void refresh();
         return;
       }
@@ -299,12 +302,14 @@ export function PhotoStep({ mission, parcelId }: { mission: Mission; parcelId: s
       noValidate
       className="flex flex-col gap-5 px-4 py-4"
     >
-      <BackLink to={`${detail}/remise/${parcelId}`}>{t("backToCode")}</BackLink>
+      <BackLink to={over ? detail : `${detail}/remise/${parcelId}`}>
+        {over ? td("title") : t("backToCode")}
+      </BackLink>
       <StepHeading>
         {agentPath ? t("noCode") : photoOnly ? t("titlePhoto") : t("title")}
       </StepHeading>
 
-      {agentPath ? (
+      {agentPath && !over ? (
         <div ref={agentRef} tabIndex={-1} className="outline-none">
           <AgentPanel
             missionId={mission.id}
@@ -339,7 +344,7 @@ export function PhotoStep({ mission, parcelId }: { mission: Mission; parcelId: s
             canvasRef={canvas}
             signed={signed}
             onSignedChange={setSigned}
-            disabled={locked || busy}
+            disabled={locked || busy || over}
           />
         </section>
       )}
@@ -351,7 +356,7 @@ export function PhotoStep({ mission, parcelId }: { mission: Mission; parcelId: s
           type="file"
           accept={PHOTO_ACCEPT}
           capture="environment"
-          disabled={locked || busy}
+          disabled={locked || busy || over}
           aria-required
           onChange={(event) => void choosePhoto(event)}
           className="peer sr-only"
@@ -403,16 +408,27 @@ export function PhotoStep({ mission, parcelId }: { mission: Mission; parcelId: s
         </div>
       )}
 
-      <Button
-        type="submit"
-        size="lg"
-        fullWidth
-        disabled={
-          busy || preparing || (canPhotoOnly && position === "waiting") || (waitingAgent && !locked)
-        }
-      >
-        {busy ? t("sending") : locked ? tp("retry") : waitingAgent ? t("agent.waiting") : t("send")}
-      </Button>
+      {over ? null : (
+        <Button
+          type="submit"
+          size="lg"
+          fullWidth
+          disabled={
+            busy ||
+            preparing ||
+            (canPhotoOnly && position === "waiting") ||
+            (waitingAgent && !locked)
+          }
+        >
+          {busy
+            ? t("sending")
+            : locked
+              ? tp("retry")
+              : waitingAgent
+                ? t("agent.waiting")
+                : t("send")}
+        </Button>
+      )}
     </form>
   );
 }

@@ -326,6 +326,92 @@ describe("T15 LIV-07 R401 the agent validates by phone", () => {
     expect(await parcelStatus(parcels[1]!)).toBe("in_transit");
   });
 
+  it("T15 LIV-07 R401 a COD parcel already handed over through its validation answers the state, as at any level, while the mission is still arrived", async () => {
+    const { d, mission, parcels } = await ready(2);
+    const p = parcels[0]!;
+    await validated(d, p);
+    env.clock.now += 1000;
+    expect((await env.proof(d, p, await sigBody(d, mission))).json()).toMatchObject({
+      proof_status: "verified",
+      mission_status: "arrived",
+    });
+    const agentProofs = () =>
+      count("core.proofs where parcel_id = $1 and kind = 'agentPhone'", [p]);
+    env.clock.now += 1000;
+    const again = await env.proof(d, p, await sigBody(d, mission));
+    expect([again.statusCode, again.json()]).toEqual([
+      200,
+      { parcel_id: p, proof_status: "rejected", reason: "missionEnded", mission_status: "arrived" },
+    ]);
+    expect(await agentProofs()).toBe(1);
+    // a lone photo is still no kind of this level
+    expect(refusal(await env.proof(d, p, await photoBody(d, mission)))).toEqual(KIND_REFUSED);
+  });
+
+  it("T15 LIV-07 the history never says the parcel was handed over before the agent validated; the images keep the time they were taken", async () => {
+    const d: D = await env.driver();
+    const m = await env.arrivedWithCodes(d, 1, { merchant: true, cods: [25_000] });
+    const p = m.parcels[0]!;
+    env.clock.now += 60_000;
+    const takenAt = env.iso();
+    expect((await ask(d, p)).statusCode).toBe(200);
+    env.clock.now += 60_000;
+    const validatedAt = env.iso();
+    expect((await validate(p, await requestId(p))).statusCode).toBe(200);
+    env.clock.now += 60_000;
+    const res = await env.proof(d, p, await sigBody(d, m.mission, { occurred_at: takenAt }));
+    expect(res.json()).toMatchObject({ proof_status: "verified", mission_status: "finished" });
+    const events = (
+      await env.q(
+        "select subject_type, to_status, occurred_at from core.status_events where order_id = $1 and to_status in ('handed_over', 'finished', 'delivered') order by subject_type",
+        [m.order],
+      )
+    ).rows;
+    expect(events.map((e) => [e.subject_type, e.occurred_at.toISOString()])).toEqual([
+      ["mission", validatedAt],
+      ["order", validatedAt],
+      ["parcel", validatedAt],
+    ]);
+    const row = await env.one("select finished_at from core.missions where id = $1", [m.mission]);
+    expect((row.finished_at as Date).toISOString()).toBe(validatedAt);
+    expect(
+      (await proofRows(p)).map((r) => [r.kind, (r.captured_at as Date).toISOString()]),
+    ).toEqual([
+      ["agentPhone", validatedAt],
+      ["photo", takenAt],
+      ["signature", takenAt],
+    ]);
+    expect(
+      await count("gestion.cash_entries where mission_id = $1 and kind = 'cod'", [m.mission]),
+    ).toBe(1);
+  });
+
+  it("T15 LIV-07 BO-05 a request and a validation each tell the staff screens to read the parcel again, with an unchanged status", async () => {
+    const { d, parcels, order } = await ready(1);
+    const p = parcels[0]!;
+    const unchanged = () =>
+      env
+        .q(
+          "select payload from core.outbox where topic = 'live' and payload->>'name' = 'parcel.status' and payload->'data'->>'parcel_id' = $1 and payload->'data'->>'status' = payload->'data'->>'from_status'",
+          [p],
+        )
+        .then((r) => r.rows.map((x) => x.payload));
+    const expected = {
+      name: "parcel.status",
+      data: { parcel_id: p, order_id: order, status: "in_transit", from_status: "in_transit" },
+      audience: { roles: ["agent", "operations", "logistics", "customer_service", "admin"] },
+    };
+    await ask(d, p);
+    expect(await unchanged()).toEqual([expected]);
+    await ask(d, p);
+    expect(await unchanged()).toHaveLength(1);
+    const id = await requestId(p);
+    await validate(p, id);
+    expect(await unchanged()).toEqual([expected, expected]);
+    await validate(p, id);
+    expect(await unchanged()).toHaveLength(2);
+  });
+
   it("T15 LIV-07 a new try needs a new request and a new validation (R501)", async () => {
     const { d, mission, parcels, order } = await ready(1);
     const p = parcels[0]!;

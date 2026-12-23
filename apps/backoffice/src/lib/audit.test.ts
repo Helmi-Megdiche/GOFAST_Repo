@@ -212,6 +212,7 @@ describe("DR13 the details of a customer change", () => {
   it("knows the two codes and the company", () => {
     expect(ACTION_KEYS["customer.created"]).toBe("customer_created");
     expect(ACTION_KEYS.parcelWeighed).toBe("parcelWeighed"); // BOR6 R208
+    expect(ACTION_KEYS.deliveryValidated).toBe("deliveryValidated"); // LIV-07 T15
     expect(ENTITY_KEYS.parcel).toBe("parcel");
     expect(ACTION_KEYS["customer.updated"]).toBe("customer_updated");
     expect(ACTION_KEYS["customer.suspended"]).toBe("customer_suspended"); // BOR8 R805
