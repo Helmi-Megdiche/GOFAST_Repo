@@ -43,6 +43,11 @@ export function HomeScreen() {
         ) : onDuty ? (
           <>
             <PendingBanner />
+            {notice === "deliveryFailedKept" ? (
+              <Alert tone="warning" className="mx-4 mt-4 text-start">
+                {t("deliveryFail.keptNotice")}
+              </Alert>
+            ) : null}
             {notice === "pickedUp" || notice === "pickupFailed" || notice === "deliveryFailed" ? (
               <Alert tone="success" className="mx-4 mt-4 text-start">
                 {notice === "pickedUp"

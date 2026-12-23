@@ -33,7 +33,7 @@ export function FailForm({ mission }: { mission: Mission }) {
   const tp = useTranslations("driverApp.pickup");
   const locale = useLocale();
   const navigate = useNavigate();
-  const { refresh, noteServerTime } = useMissions();
+  const { refresh, noteServerTime, delivery } = useMissions();
   const [reason, setReason] = useState<FailureReason | null>(null);
   const [text, setText] = useState("");
   const [photo, setPhoto] = useState<Blob | null>(null);
@@ -90,6 +90,8 @@ export function FailForm({ mission }: { mission: Mission }) {
     if (reason === null) return setProblem({ kind: "reason" });
     if (reason === "other" && text.trim() === "") return setProblem({ kind: "note" });
     if (photo === null) return setProblem({ kind: "photoMissing" });
+    // The time of the press, before anything is awaited.
+    const tappedAt = new Date().toISOString();
     setBusy(true);
     setProblem(null);
     try {
@@ -120,7 +122,7 @@ export function FailForm({ mission }: { mission: Mission }) {
       }
       pending.current = {
         eventId: crypto.randomUUID(),
-        occurredAt: new Date().toISOString(),
+        occurredAt: tappedAt,
         reasonCode: reason,
         ...(reason === "other" ? { reasonNote: text.trim() } : {}),
         photoId: photoId.current,
@@ -138,6 +140,8 @@ export function FailForm({ mission }: { mission: Mission }) {
     setBusy(true);
     setProblem(null);
     try {
+      // LIV-10: nothing live overtakes a waiting action; the driver goes on whatever the queue says.
+      await delivery.drain();
       const result = await missionPort().pickupFailed(mission.id, event);
       noteServerTime(result.serverNow);
       if (result.ok) {

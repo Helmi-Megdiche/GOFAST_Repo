@@ -19,11 +19,11 @@ import { DeliveryDetail } from "@/screens/delivery-detail";
 type Pending = { eventId: string; occurredAt: string };
 
 /** AL06 (LIV-05, pickup mission): where to go, what to collect, then "Je suis arrivé" and, once arrived, the scan or "Collecte impossible". */
-function PickupDetail({ mission }: { mission: Mission }) {
+export function PickupDetail({ mission }: { mission: Mission }) {
   const t = useTranslations("driverApp.pickup");
   const locale = useLocale();
   const base = useBase();
-  const { refresh, noteServerTime } = useMissions();
+  const { refresh, noteServerTime, delivery } = useMissions();
   const [busy, setBusy] = useState(false);
   const [refusal, setRefusal] = useState<MissionRefusal | null>(null);
   // The phone makes the event id and the time at the tap and keeps them for a retry: the server replays by event.
@@ -36,6 +36,8 @@ function PickupDetail({ mission }: { mission: Mission }) {
     setBusy(true);
     setRefusal(null);
     try {
+      // LIV-10: nothing live overtakes a waiting action; the driver goes on whatever the queue says.
+      await delivery.drain();
       const result = await missionPort().arrived(mission.id, pending.current);
       noteServerTime(result.serverNow);
       if (result.ok) {

@@ -1,3 +1,4 @@
+import type { ParcelProblem } from "./offline-queue";
 import { checkOfflineCode, type ProofLevel } from "@fastgo/domain";
 import type { OfflineCheck, ProofRejectReason } from "./data/ports";
 
@@ -99,4 +100,14 @@ export function rejectedKey(
     default:
       return "other";
   }
+}
+
+/** The words of an action refused after it was sent later (`driverApp.delivery.problem.*`, AL09 and AL15). */
+export function problemKey(problem: ParcelProblem, action: "proof" | "failure") {
+  if (problem.kind === "photo") return problem.reason === "lost" ? "photoLost" : "photoRefused";
+  if (problem.kind === "rejected") return rejectedKey(problem.reason);
+  if (action === "failure") return "failureRefused";
+  return problem.reason === "codeInvalid" || problem.reason === "agentRequired"
+    ? problem.reason
+    : "other";
 }

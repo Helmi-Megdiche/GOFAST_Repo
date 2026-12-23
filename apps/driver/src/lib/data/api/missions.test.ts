@@ -587,6 +587,11 @@ describe("R502 POST /v1/missions/{id}/photos", () => {
     ["404", 404, errorBody("NOT_FOUND"), "notFound"],
     ["409 status/illegalMove", 409, conflict("status", "illegalMove"), "illegalMove"],
     ["409 request/busy", 409, conflict("request", "busy"), "unavailable"],
+    ["409 KEY_REUSED", 409, errorBody("KEY_REUSED"), "invalidPhoto"],
+    ["413", 413, errorBody("VALIDATION_FAILED"), "invalidPhoto"],
+    ["415", 415, errorBody("VALIDATION_FAILED"), "invalidPhoto"],
+    ["408", 408, errorBody("PROVIDER_UNAVAILABLE"), "unavailable"],
+    ["429", 429, errorBody("RATE_LIMITED"), "unavailable"],
     ["401", 401, errorBody("AUTH_REQUIRED"), "unavailable"],
   ])("R502 photo %s answers %s", async (_name, status, body, reason) => {
     const { port } = setup(async () => json(status, body));

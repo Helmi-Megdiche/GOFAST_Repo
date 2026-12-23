@@ -54,6 +54,36 @@ const setOffline = (page: Page, on: boolean) =>
     else localStorage.removeItem("fg.driver.mock.offline");
   }, on);
 
+/** LIV-10: the files of the photo store. The database is only opened once the app made it (opening it first would leave it without a table). */
+const photoCount = (page: Page) =>
+  page.evaluate(async () => {
+    const made = (await indexedDB.databases()).some((d) => d.name === "fg.driver.photos");
+    if (!made) return 0;
+    return new Promise<number>((resolve, reject) => {
+      const request = indexedDB.open("fg.driver.photos");
+      request.onerror = () => reject(request.error);
+      request.onsuccess = () => {
+        const db = request.result;
+        const count = db.transaction("photos").objectStore("photos").count();
+        count.onsuccess = () => {
+          db.close();
+          resolve(count.result);
+        };
+      };
+    });
+  });
+
+/** A signature drawn with the mouse. */
+async function sign(page: Page, label: string) {
+  const pad = page.getByLabel(label);
+  await pad.scrollIntoViewIfNeeded();
+  const box = (await pad.boundingBox())!;
+  await page.mouse.move(box.x + 20, box.y + 30);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 80, box.y + 70, { steps: 5 });
+  await page.mouse.up();
+}
+
 async function typeCode(page: Page, code: string) {
   for (const digit of code) await page.getByRole("button", { name: digit, exact: true }).click();
 }
@@ -523,6 +553,109 @@ for (const locale of LOCALES) {
       await expect(hand(page, BARCODE_B)).toBeVisible();
       await expect(hand(page, BARCODE_A)).toHaveCount(0);
       expect(await status(page, "mis-2")).toBe("arrived");
+    });
+
+    test("T16 LIV-10 signature and photo taken offline: shown waiting, kept over a reload, sent with no tap when the network is back", async ({
+      page,
+      context,
+    }) => {
+      // No position: the signature comes with the photo.
+      await context.clearPermissions();
+      await open(page, locale, { "mis-2": arrivedRow() }, `${codeUrl(DELIVERY_PARCEL_A)}/photo`);
+      await setOffline(page, true);
+      await expect(page.getByText(t.deliveryProof.positionNone)).toBeVisible();
+      await sign(page, t.deliveryProof.sigLabel);
+      await page.locator("#delivery-photo").setInputFiles(PHOTO);
+      await page.getByRole("button", { name: t.deliveryProof.send }).click();
+      await expect(page).toHaveURL(new RegExp(`/${locale.code}/missions/mis-2$`));
+      const badge = page.getByRole("listitem").getByText(t.delivery.pendingCheck, { exact: true });
+      await expect(badge).toBeVisible();
+      await expect(page.getByRole("button", { name: t.delivery.pendingRetry })).toBeVisible();
+      await checkScreen(page, locale, "al09-waiting");
+      expect(await photoCount(page)).toBe(2);
+      await page.reload();
+      await expect(badge).toBeVisible();
+      expect(await photoCount(page)).toBe(2);
+      await page.goto(`/${locale.code}/en-attente`);
+      await expect(page.getByRole("listitem")).toHaveCount(1);
+      await checkScreen(page, locale, "al15-photo");
+      await setOffline(page, false);
+      await page.evaluate(() => window.dispatchEvent(new Event("online")));
+      await expect(page.getByText(t.offline.empty)).toBeVisible();
+      expect(await photoCount(page)).toBe(0);
+      // The server (mock) holds the hand-over: the parcels the phone settled are memory only, so read it there.
+      const row = (await missionRows(page)).find((m) => m.id === "mis-2");
+      expect(row).toMatchObject({
+        deliveryParcels: { [DELIVERY_PARCEL_A]: { status: "handed_over" } },
+      });
+    });
+
+    test("T18 LIV-10 failed delivery offline with a photo: kept over a reload, sent with no tap when the app is shown again", async ({
+      page,
+      context,
+    }) => {
+      await context.clearPermissions();
+      await open(page, locale, { "mis-2": arrivedRow() }, "/missions/mis-2/echec");
+      await setOffline(page, true);
+      await page.getByRole("radio", { name: t.deliveryFail.reason.recipientAbsent }).check();
+      await page.locator("#delivery-fail-photo").setInputFiles(PHOTO);
+      await page.getByRole("button", { name: t.deliveryFail.send }).click();
+      await expect(page).toHaveURL(new RegExp(`/${locale.code}/missions$`));
+      await expect(page.getByText(t.deliveryFail.keptNotice)).toBeVisible();
+      await page.goto(`/${locale.code}/missions/mis-2`);
+      await expect(page.getByText(t.delivery.pendingFailure, { exact: true })).toHaveCount(2);
+      await expect(hand(page, BARCODE_A)).toHaveCount(0);
+      // One file for the two parcels.
+      expect(await photoCount(page)).toBe(1);
+      await page.reload();
+      await expect(page.getByText(t.delivery.pendingFailure, { exact: true })).toHaveCount(2);
+      await page.goto(`/${locale.code}/en-attente`);
+      await expect(page.getByRole("listitem")).toHaveCount(1);
+      await checkScreen(page, locale, "al15-failure");
+      expect(await status(page, "mis-2")).toBe("arrived");
+      await setOffline(page, false);
+      await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+      await expect(page.getByText(t.offline.empty)).toBeVisible();
+      expect(await status(page, "mis-2")).toBe("finished");
+      expect(await photoCount(page)).toBe(0);
+    });
+
+    test("T16 LIV-10 a photo lost from the phone: the refusal is listed on AL15 until 'Compris'", async ({
+      page,
+      context,
+    }) => {
+      await context.clearPermissions();
+      await open(page, locale, { "mis-2": arrivedRow() }, "/missions/mis-2/echec");
+      await setOffline(page, true);
+      await page.getByRole("radio", { name: t.deliveryFail.reason.recipientAbsent }).check();
+      await page.locator("#delivery-fail-photo").setInputFiles(PHOTO);
+      await page.getByRole("button", { name: t.deliveryFail.send }).click();
+      await expect(page).toHaveURL(new RegExp(`/${locale.code}/missions$`));
+      await page.evaluate(
+        () =>
+          new Promise<void>((resolve, reject) => {
+            const request = indexedDB.open("fg.driver.photos");
+            request.onerror = () => reject(request.error);
+            request.onsuccess = () => {
+              const db = request.result;
+              const change = db.transaction("photos", "readwrite");
+              change.objectStore("photos").clear();
+              change.oncomplete = () => {
+                db.close();
+                resolve();
+              };
+            };
+          }),
+      );
+      await page.goto(`/${locale.code}/en-attente`);
+      await setOffline(page, false);
+      await page.evaluate(() => window.dispatchEvent(new Event("online")));
+      await expect(page.getByText(t.delivery.problem.photoLost)).toBeVisible();
+      await checkScreen(page, locale, "al15-refused");
+      await page.reload();
+      await expect(page.getByText(t.delivery.problem.photoLost)).toBeVisible();
+      await page.getByRole("button", { name: t.offline.refusedDismiss }).click();
+      await expect(page.getByText(t.delivery.problem.photoLost)).toHaveCount(0);
     });
 
     test("LIV-06 'Je suis arrivé' comes first on an accepted delivery", async ({ page }) => {

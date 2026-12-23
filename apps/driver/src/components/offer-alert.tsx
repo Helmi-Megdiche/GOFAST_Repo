@@ -93,7 +93,7 @@ function OfferDialog({
   const t = useTranslations("driverApp");
   const offers = useTranslations("offers");
   const locale = useLocale();
-  const { duty, refresh, serverNowMs, noteServerTime } = useMissions();
+  const { duty, refresh, serverNowMs, noteServerTime, delivery } = useMissions();
   const sound = alertSound();
   const { status: soundStatus } = useSyncExternalStore(sound.subscribe, sound.getSnapshot);
   const ref = useRef<HTMLDialogElement>(null);
@@ -179,6 +179,8 @@ function OfferDialog({
       setBusy(true);
       setFailed(false);
       try {
+        // LIV-10: nothing live overtakes a waiting action (the server dates a refusal too); the driver goes on whatever the queue says.
+        await delivery.drain();
         const result =
           action === "accept"
             ? await missionPort().accept(offer.id)
@@ -204,7 +206,7 @@ function OfferDialog({
         setBusy(false);
       }
     },
-    [offer.id, onClose, reason, refresh, noteServerTime],
+    [offer.id, onClose, reason, refresh, noteServerTime, delivery],
   );
 
   const title =

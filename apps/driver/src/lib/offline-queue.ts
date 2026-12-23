@@ -1,11 +1,18 @@
-import type { ProofRequest } from "@/lib/data";
+import type {
+  DeliveryFailure,
+  MissionRefusal,
+  ProofRefusal,
+  ProofRejectReason,
+  ProofRequest,
+} from "@/lib/data";
 import { readItem, writeItem } from "./storage";
 
 /**
  * LIV-10: what the phone keeps until the server has the answer, in localStorage, one row per driver (`fg.driver.queue.<driverId>`).
- * A FIFO list of actions (parcel proofs and mission cash entries), each with its own event id or idempotency key kept in the item, so a
- * resend is a replay. Also the wrong codes counted offline, the parcels sent to an agent (R401) and the finished deliveries that
- * wait for their cash entry (AL12).
+ * A FIFO list of actions (parcel proofs, failed deliveries and mission cash entries), each with its own event id or idempotency key
+ * kept in the item, so a resend is a replay. Also the wrong codes counted offline, the parcels sent to an agent (R401), the finished
+ * deliveries that wait for their cash entry (AL12) and why an action sent later was refused. Photo bytes are not here: they are in
+ * IndexedDB (`lib/photo-store.ts`), an item only names them.
  *
  * RULING (LIV-10, R402): a queued proof keeps the recipient code on the device until it is sent; the server rechecks it. It is removed
  * when the item is dropped, never logged, and it is the one allowed exception to "no code in storage". Salt and offline check are never stored.
@@ -16,6 +23,12 @@ export const queueKey = (driverId: string) => `${QUEUE_KEY_PREFIX}${driverId}`;
 
 export type MissionCashReasonCode = "paidLess" | "paidMore" | "noChange" | "other";
 
+/**
+ * One image of a queued proof or failed delivery. Until it is uploaded, the request holds `key` where the server's photo id goes.
+ * `key` is the Idempotency-Key of the upload, `file` the id in the photo store (two parcels of a failed delivery share it).
+ */
+export type QueuedPhoto = { key: string; file: string; bytes: number; photoId: string | null };
+
 export type QueuedProof = {
   kind: "proof";
   missionId: string;
@@ -23,6 +36,17 @@ export type QueuedProof = {
   trackingCode: string;
   /** The request as built at the capture; `clientSentAt` is made again at every send. */
   request: ProofRequest;
+  photos?: QueuedPhoto[];
+  queuedAt: string;
+};
+
+export type QueuedFailure = {
+  kind: "failure";
+  missionId: string;
+  trackingCode: string;
+  /** `parcels[].photoId` holds the key of the entry in `photos` until the upload. */
+  failure: DeliveryFailure;
+  photos: QueuedPhoto[];
   queuedAt: string;
 };
 
@@ -41,7 +65,29 @@ export type QueuedCash = {
   queuedAt: string;
 };
 
-export type QueueItem = QueuedProof | QueuedCash;
+export type QueueItem = QueuedProof | QueuedFailure | QueuedCash;
+
+/** What identifies an item across rewrites of the queue (an item is replaced when a photo of it is uploaded). */
+export const itemId = (item: QueueItem): string =>
+  item.kind === "proof"
+    ? `p:${item.request.eventId}`
+    : item.kind === "failure"
+      ? `f:${item.failure.eventId}`
+      : `c:${item.idempotencyKey}`;
+
+/** Why an action sent later did not go through. */
+export type ParcelProblem =
+  | { kind: "rejected"; reason: ProofRejectReason }
+  | { kind: "refusal"; reason: ProofRefusal | MissionRefusal }
+  | { kind: "photo"; reason: "refused" | "lost" };
+
+export type StoredProblem = {
+  missionId: string;
+  parcelId: string;
+  trackingCode: string;
+  action: "proof" | "failure";
+  problem: ParcelProblem;
+};
 
 export type StoredFinished = {
   trackingCode: string;
@@ -79,6 +125,8 @@ export type StoredState = {
   wrong: Record<string, number>;
   locked: Record<string, true>;
   finished: Record<string, StoredFinished>;
+  /** By `tryKey`. */
+  problems: Record<string, StoredProblem>;
 };
 
 export const EMPTY_STORED: StoredState = {
@@ -87,6 +135,7 @@ export const EMPTY_STORED: StoredState = {
   wrong: {},
   locked: {},
   finished: {},
+  problems: {},
 };
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
@@ -99,10 +148,49 @@ function isProofRequest(v: unknown): v is ProofRequest {
   return k === "code" || k === "photo" || k === "signatureAndPhoto";
 }
 
+const isPhoto = (v: unknown): v is QueuedPhoto =>
+  isObject(v) &&
+  isStr(v.key) &&
+  isStr(v.file) &&
+  typeof v.bytes === "number" &&
+  (v.photoId === null || isStr(v.photoId));
+const isPhotos = (v: unknown): v is QueuedPhoto[] => Array.isArray(v) && v.every(isPhoto);
+
+const isFailure = (v: unknown): v is DeliveryFailure =>
+  isObject(v) &&
+  isStr(v.eventId) &&
+  isStr(v.occurredAt) &&
+  Array.isArray(v.parcels) &&
+  v.parcels.length > 0 &&
+  v.parcels.every(
+    (p) =>
+      isObject(p) &&
+      isStr(p.parcelId) &&
+      isStr(p.reasonCode) &&
+      isStr(p.photoId) &&
+      typeof p.offlineFailedAttempts === "number",
+  );
+
+const isProblem = (v: unknown): v is StoredProblem =>
+  isObject(v) &&
+  isStr(v.missionId) &&
+  isStr(v.parcelId) &&
+  isStr(v.trackingCode) &&
+  (v.action === "proof" || v.action === "failure") &&
+  isObject(v.problem) &&
+  (v.problem.kind === "rejected" || v.problem.kind === "refusal" || v.problem.kind === "photo") &&
+  isStr(v.problem.reason);
+
 function isItem(v: unknown): v is QueueItem {
   if (!isObject(v) || !isStr(v.missionId) || !isStr(v.trackingCode) || !isStr(v.queuedAt))
     return false;
-  if (v.kind === "proof") return isStr(v.parcelId) && isProofRequest(v.request);
+  if (v.kind === "proof")
+    return (
+      isStr(v.parcelId) &&
+      isProofRequest(v.request) &&
+      (v.photos === undefined || isPhotos(v.photos))
+    );
+  if (v.kind === "failure") return isFailure(v.failure) && isPhotos(v.photos);
   if (v.kind === "cash")
     return (
       isStr(v.idempotencyKey) &&
@@ -168,6 +256,7 @@ export function loadQueue(driverId: string): StoredState {
     items,
     refused: pick(parsed.refused, isRefused),
     finished,
+    problems: pick(parsed.problems, isProblem),
     wrong: perTry(pick(parsed.wrong, (x): x is number => typeof x === "number" && x > 0)),
     locked: perTry(pick(parsed.locked, (x): x is true => x === true)),
   };

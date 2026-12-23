@@ -3,38 +3,58 @@ import {
   cashPort,
   missionPort,
   type CashRefusal,
-  type ProofOutcome,
-  type ProofRefusal,
-  type ProofRejectReason,
+  type DeliveryFailure,
   type MissionCashReason,
+  type MissionResult,
+  type PhotoRefusal,
+  type PhotoResult,
+  type ProofInput,
+  type ProofOutcome,
 } from "@/lib/data";
 import {
+  itemId,
   loadQueue,
   saveQueue,
   tryKey,
+  type ParcelProblem,
   type QueueItem,
   type QueuedCash,
+  type QueuedFailure,
+  type QueuedPhoto,
   type QueuedProof,
   type StoredFinished,
+  type StoredProblem,
   type StoredRefusedCash,
+  type StoredState,
 } from "@/lib/offline-queue";
+import { photoStore } from "@/lib/photo-store";
+
+export type { ParcelProblem } from "@/lib/offline-queue";
+
+/** The longest a live action waits for the queue ahead of it (`drain`). Provisional, not in the cahier. */
+export const DRAIN_CAP_MS = 15_000;
+/** While items wait, the queue is tried again this long after the end of the last run (#448). Provisional, not in the cahier. */
+export const RETRY_MS = 30_000;
 
 /**
  * LIV-06, LIV-07, LIV-08, LIV-10, R402: what the phone knows about the deliveries. The contract's `MissionParcel` carries no state, so the
  * parcels settled by an answer are tracked here (verified: handed over, `deliveryFailed`: failed; memory only, the server's `illegalMove`
  * answers after a reload). What must survive a reload is stored per driver (`lib/offline-queue.ts`): the FIFO queue of the actions the
- * server has not answered (proofs and cash entries), the wrong codes counted offline, the parcels that go to an agent and the finished
- * deliveries that wait for their cash entry. A queued proof keeps the recipient code on the device until it is sent (LIV-10 ruling, R402);
- * it is never logged and it leaves with the item. Loaded when the provider starts and sent at start when online (iPhone: on reopen),
- * on the `online` event and by the retry button; an item is dropped on a final answer and kept on `offline` or `unavailable`.
+ * server has not answered (proofs, failed deliveries and cash entries), the wrong codes counted offline, the parcels that go to an
+ * agent, the finished deliveries that wait for their cash entry and why an action sent later was refused. A queued proof keeps the
+ * recipient code on the device until it is sent (LIV-10 ruling, R402); it is never logged and it leaves with the item. The photos of
+ * an item are in the photo store (`lib/photo-store.ts`) until uploaded. Loaded when the provider starts and sent at start when online
+ * (iPhone: on reopen), on the `online` event, when the app is shown or focused, every `RETRY_MS` while items wait, and by the retry
+ * button; an item is dropped on a final answer and kept on `offline` or `unavailable`.
  */
-export type ParcelState = "inTransit" | "handedOver" | "pendingCheck" | "failed";
+export type ParcelState = "inTransit" | "handedOver" | "pendingCheck" | "pendingFailure" | "failed";
 
 export type PendingProof = Omit<QueuedProof, "kind" | "queuedAt">;
-
-/** Why a proof sent later did not settle the parcel. */
-export type ParcelProblem =
-  { kind: "rejected"; reason: ProofRejectReason } | { kind: "refusal"; reason: ProofRefusal };
+export type PendingAction =
+  | ({ kind: "proof" } & PendingProof)
+  | ({ kind: "failure" } & Omit<QueuedFailure, "kind" | "queuedAt">);
+/** A file of a queued action, by the file id of its `photos` entries. */
+export type PhotoFile = { id: string; blob: Blob };
 
 /** A delivery or pickup that ended: when, and the cash to enter (AL12) if the mission collects some. */
 export type FinishedDelivery = {
@@ -45,23 +65,27 @@ export type FinishedDelivery = {
   kind?: "pickup" | "delivery";
 };
 
-type Memory = {
-  /** `settled`, `wrong`, `locked` and `problems` are keyed by `tryKey(missionId, parcelId)`: a parcel has a second delivery mission (R501). */
+type Memory = StoredState & {
+  /** Keyed, like `wrong`, `locked` and `problems`, by `tryKey(missionId, parcelId)`: a parcel has a second delivery mission (R501). */
   settled: Record<string, "handedOver" | "failed">;
-  /** The FIFO queue (stored). */
-  items: QueueItem[];
-  /** Cash entries the server refused for good, by mission, until the driver has read why (stored, AL15). */
-  refused: Record<string, StoredRefusedCash>;
-  /** The wrong codes refused offline that no server answer has counted yet (stored). */
-  wrong: Record<string, number>;
-  /** Parcels that go to an agent (R401): the code screen and the photo screen both show the agent message (stored). */
-  locked: Record<string, true>;
-  finished: Record<string, StoredFinished>;
-  problems: Record<string, ParcelProblem>;
 };
 
 const isProofOf = (i: QueueItem, missionId: string, parcelId: string): boolean =>
   i.kind === "proof" && i.missionId === missionId && i.parcelId === parcelId;
+const isFailureOf = (i: QueueItem, missionId: string, parcelId: string): boolean =>
+  i.kind === "failure" &&
+  i.missionId === missionId &&
+  i.failure.parcels.some((p) => p.parcelId === parcelId);
+
+const filesOf = (items: QueueItem[]): Set<string> =>
+  new Set(
+    items.flatMap((i) =>
+      i.kind === "cash"
+        ? []
+        : (i.photos ?? []).filter((p) => p.photoId === null).map((p) => p.file),
+    ),
+  );
+const toStored = ({ settled: _settled, ...stored }: Memory): StoredState => stored;
 
 const without = <T>(record: Record<string, T>, key: string): Record<string, T> =>
   Object.fromEntries(Object.entries(record).filter(([k]) => k !== key));
@@ -74,10 +98,7 @@ const STORED_REASONS: CashRefusal[] = [
   "reasonRequired",
 ];
 
-const fromStored = (driverId: string): Memory => {
-  const stored = loadQueue(driverId);
-  return { ...stored, settled: {}, problems: {} };
-};
+const fromStored = (driverId: string): Memory => ({ ...loadQueue(driverId), settled: {} });
 
 /** The cash entry the driver typed on AL12 (`collectedMillimes` null: received as expected). */
 export type CashEntryInput = {
@@ -102,9 +123,19 @@ export type DeliveryMemory = {
   lock(missionId: string, parcelId: string): void;
   isLocked(missionId: string, parcelId: string): boolean;
   settle(missionId: string, parcelId: string, state: "handedOver" | "failed"): void;
-  /** The proof was accepted offline: the parcel counts as handed over for the screens, the server answers later. */
-  queue(proof: PendingProof): void;
+  /**
+   * The proof was accepted offline: the parcel counts as handed over for the screens, the server answers later. True when stored on
+   * the phone; when not, the item stays in memory and is still sent.
+   */
+  queue(proof: PendingProof): boolean;
+  /**
+   * LIV-10: a proof or failed delivery with its images, to send later. False when the phone cannot keep it (no room): nothing is
+   * queued and no file is left.
+   */
+  queueWithPhotos(action: PendingAction, files: PhotoFile[]): Promise<boolean>;
   pendingFor(missionId: string): PendingProof[];
+  /** The parcels of the mission whose failed delivery waits to be sent. */
+  pendingFailureCount(missionId: string): number;
   /** Everything that waits to be sent, oldest first (AL15). */
   items: QueueItem[];
   /** LIV-08: queues the cash entry of a finished mission; it is sent at once when the network allows (one entry per mission). */
@@ -115,18 +146,69 @@ export type DeliveryMemory = {
   refusedCash: StoredRefusedCash[];
   dismissRefusedCash(missionId: string): void;
   problem(missionId: string, parcelId: string): ParcelProblem | null;
+  /** What was refused for the parcel: a proof or a failed delivery. */
+  problemAction(missionId: string, parcelId: string): "proof" | "failure";
   clearProblem(missionId: string, parcelId: string): void;
+  /** Every refusal of an action sent later, until dismissed (AL15). */
+  problems: StoredProblem[];
   finish(missionId: string, finished: FinishedDelivery): void;
   finished(missionId: string): StoredFinished | null;
-  /** True while the pending proofs are being sent. */
+  /**
+   * Before a live action: the server refuses a proof dated before the driver's latest recorded action, so nothing may overtake a
+   * waiting item. True at once when nothing waits; else runs the queue (or joins the run in progress) and says whether it is empty.
+   * False when the run stopped, or after `DRAIN_CAP_MS`.
+   */
+  drain(): Promise<boolean>;
+  /** True while the pending items are being sent. */
   sending: boolean;
-  /** Sends every pending proof again (the `online` event and the retry button). */
+  /** Sends every pending item again (the retry button). */
   retry(): Promise<void>;
 };
 
 /** The server counted the offline wrongs of this answer: 200, or 422 `codeInvalid` / `agentRequired`. Anything else keeps them. */
 export function proofProcessed(outcome: ProofOutcome): boolean {
   return outcome.ok || outcome.reason === "codeInvalid" || outcome.reason === "agentRequired";
+}
+
+/** The problem of an upload refused for good. */
+function uploadProblem(reason: Exclude<PhotoRefusal, "unavailable">): ParcelProblem {
+  if (reason === "missionEnded") return { kind: "rejected", reason: "missionEnded" };
+  if (reason === "invalidPhoto" || reason === "photoRefused")
+    return { kind: "photo", reason: "refused" };
+  return { kind: "refusal", reason };
+}
+
+const serverId = (photos: QueuedPhoto[] | undefined, key: string): string =>
+  photos?.find((p) => p.key === key)?.photoId ?? key;
+
+/** The request and the event as the server takes them: the upload keys swapped for its photo ids. */
+function withPhotoIds(proof: ProofInput, photos: QueuedPhoto[] | undefined): ProofInput {
+  if (proof.kind === "code") return proof;
+  if (proof.kind === "photo") return { ...proof, photoId: serverId(photos, proof.photoId) };
+  return {
+    ...proof,
+    signaturePhotoId: serverId(photos, proof.signaturePhotoId),
+    photoId: serverId(photos, proof.photoId),
+  };
+}
+const withFailurePhotoIds = (failure: DeliveryFailure, photos: QueuedPhoto[]): DeliveryFailure => ({
+  ...failure,
+  parcels: failure.parcels.map((p) => ({ ...p, photoId: serverId(photos, p.photoId) })),
+});
+
+/** The memory with one more action at the end of the queue; what was said about its parcels before is over. */
+function withAction(m: Memory, action: PendingAction): Memory {
+  const parcelIds =
+    action.kind === "proof" ? [action.parcelId] : action.failure.parcels.map((p) => p.parcelId);
+  let problems = m.problems;
+  for (const parcelId of parcelIds)
+    problems = without(problems, tryKey(action.missionId, parcelId));
+  const item: QueuedProof | QueuedFailure =
+    action.kind === "proof"
+      ? { ...action, queuedAt: action.request.occurredAt }
+      : { ...action, queuedAt: action.failure.occurredAt };
+  const others = m.items.filter((i) => !parcelIds.some((id) => isProofOf(i, action.missionId, id)));
+  return { ...m, problems, items: [...others, item] };
 }
 
 export function useDeliveryMemory(deps: {
@@ -138,19 +220,132 @@ export function useDeliveryMemory(deps: {
   const [memory, setMemory] = useState<Memory>(() => fromStored(driverId));
   const ref = useRef<Memory>(memory);
   const [sending, setSending] = useState(false);
-  const busy = useRef(false);
+  // Counts the finished runs: the retry timer is armed again after each.
+  const [runs, setRuns] = useState(0);
+  const running = useRef<Promise<boolean> | null>(null);
+  const alive = useRef(true);
+  // Files written for an item that is not in the queue yet: the sweep leaves them.
+  const reserved = useRef(new Set<string>());
 
+  /** Applies the change in memory and writes the row; false when the row could not be written. */
   const update = useCallback(
-    (change: (m: Memory) => Memory) => {
+    (change: (m: Memory) => Memory): boolean => {
       ref.current = change(ref.current);
       setMemory(ref.current);
       // A write that fails keeps the memory: the screens go on, the queue is then lost on a reload (storage full or blocked).
       // Two tabs of the same driver overwrite each other's row (the last write wins, nothing is merged): the app is one phone, one tab
       // (the PWA or the Android shell), and a second tab only reads the row at its start.
-      const { items, refused, wrong, locked, finished } = ref.current;
-      saveQueue(driverId, { items, refused, wrong, locked, finished });
+      return saveQueue(driverId, toStored(ref.current));
     },
     [driverId],
+  );
+
+  /**
+   * Drops an item on a final answer, with its files. `problem` is null when the server took it; otherwise each of its parcels says why
+   * (it is still to be handed over), and what counted on it (AL12, a cash entry behind it) is taken back.
+   */
+  const drop = useCallback(
+    (
+      item: QueuedProof | QueuedFailure,
+      problem: ParcelProblem | null,
+      also: (m: Memory) => Memory = (m) => m,
+    ) => {
+      const parcelIds =
+        item.kind === "proof" ? [item.parcelId] : item.failure.parcels.map((p) => p.parcelId);
+      const stored = update((m) => {
+        const items = m.items.filter((i) => itemId(i) !== itemId(item));
+        let problems = m.problems;
+        for (const parcelId of parcelIds) {
+          const key = tryKey(item.missionId, parcelId);
+          problems =
+            problem === null
+              ? without(problems, key)
+              : {
+                  ...problems,
+                  [key]: {
+                    missionId: item.missionId,
+                    parcelId,
+                    trackingCode: item.trackingCode,
+                    action: item.kind,
+                    problem,
+                  },
+                };
+        }
+        const next = also({ ...m, items, problems });
+        if (problem === null) return next;
+        // The mission did not finish: the AL12 row has nothing to enter, whatever `cashEntered` says (it would send the driver
+        // to AL13 for a mission still in progress). A cash entry queued behind this item is withdrawn on purpose, into
+        // `refused` (not silently removed): the driver sees on AL15 that the amount was never sent, and the server would
+        // only answer 409 notFinished. An entry already in flight cannot be withdrawn: sendCash lands its own 409 there.
+        const behind = next.items.find((i) => i.kind === "cash" && i.missionId === item.missionId);
+        return {
+          ...next,
+          items: behind === undefined ? next.items : next.items.filter((i) => i !== behind),
+          refused:
+            behind?.kind === "cash"
+              ? {
+                  ...next.refused,
+                  [behind.missionId]: {
+                    missionId: behind.missionId,
+                    trackingCode: behind.trackingCode,
+                    collectedMillimes: behind.collectedMillimes,
+                    expectedMillimes: behind.expectedMillimes,
+                    reason: "notFinished" as const,
+                    at: new Date().toISOString(),
+                  },
+                }
+              : next.refused,
+          finished: without(next.finished, item.missionId),
+        };
+      });
+      // The files leave only once the row no longer names them: otherwise a reload would find an item without its photos.
+      if (stored) for (const photo of item.photos ?? []) void photoStore.remove(photo.file);
+    },
+    [update],
+  );
+
+  /** Uploads what is not uploaded yet. `ready`: the item holds every photo id; `stop`: try later; `dropped`: refused for good. */
+  const uploadPhotos = useCallback(
+    async (id: string): Promise<"ready" | "stop" | "dropped"> => {
+      for (;;) {
+        const item = ref.current.items.find((i) => itemId(i) === id);
+        if (item === undefined || item.kind === "cash") return "dropped";
+        const entry = item.photos?.find((p) => p.photoId === null);
+        if (entry === undefined) return "ready";
+        const blob = await photoStore.get(entry.file);
+        if (blob === "unreadable") return "stop";
+        if (blob === null) {
+          drop(item, { kind: "photo", reason: "lost" });
+          return "dropped";
+        }
+        let result: PhotoResult;
+        try {
+          result = await missionPort().uploadPhoto(item.missionId, blob, entry.key);
+        } catch {
+          return "stop";
+        }
+        if (!result.ok) {
+          if (result.reason === "unavailable") return "stop";
+          drop(item, uploadProblem(result.reason));
+          return "dropped";
+        }
+        const { photoId } = result;
+        const stored = update((m) => ({
+          ...m,
+          items: m.items.map((i) =>
+            itemId(i) === id && i.kind !== "cash" && i.photos !== undefined
+              ? {
+                  ...i,
+                  photos: i.photos.map((p) => (p.key === entry.key ? { ...p, photoId } : p)),
+                }
+              : i,
+          ),
+        }));
+        if (stored && !filesOf(ref.current.items).has(entry.file))
+          await photoStore.remove(entry.file);
+      }
+    },
+    [drop, update],
   );
 
   /** Sends one proof. Returns false when the queue must stop (no network, a server that does not answer). */
@@ -161,6 +356,7 @@ export function useDeliveryMemory(deps: {
       try {
         outcome = await missionPort().submitProof(item.missionId, item.parcelId, {
           ...item.request,
+          proof: withPhotoIds(item.request.proof, item.photos),
           clientSentAt: new Date().toISOString(),
         });
       } catch {
@@ -175,80 +371,80 @@ export function useDeliveryMemory(deps: {
       const gate =
         (!outcome.ok && outcome.reason === "agentRequired") ||
         (outcome.ok && outcome.status === "rejected" && outcome.reason === "codeInvalid");
-      update((m) => {
-        const items = m.items.filter((i) => i !== item);
-        const problems = without(m.problems, key);
+      const verified = outcome.ok && outcome.status === "verified";
+      // Refused for good: the parcel is still to be handed over, and the screen says why.
+      const problem: ParcelProblem | null = verified
+        ? null
+        : outcome.ok
+          ? { kind: "rejected", reason: outcome.reason ?? "stateChanged" }
+          : { kind: "refusal", reason: outcome.reason };
+      const missionDone = outcome.ok && outcome.missionStatus === "finished";
+      drop(item, problem, (m) => {
         // The server processed the event (200, 422 codeInvalid or agentRequired): it counted these wrongs.
         const counted = proofProcessed(outcome)
-          ? {
-              wrong: {
-                ...m.wrong,
-                [key]: Math.max(0, (m.wrong[key] ?? 0) - sent),
-              },
-            }
+          ? { wrong: { ...m.wrong, [key]: Math.max(0, (m.wrong[key] ?? 0) - sent) } }
           : {};
-        m = {
+        const next: Memory = {
           ...m,
           ...counted,
           locked: gate ? { ...m.locked, [key]: true } : m.locked,
         };
-        if (outcome.ok && outcome.status === "verified") {
-          // The driver may have entered the cash behind this proof already (AL12 right after the offline handover): that row stays.
-          const known = m.finished[item.missionId];
-          return {
-            ...m,
-            items,
-            problems,
-            settled: { ...m.settled, [key]: "handedOver" },
-            finished:
-              outcome.missionStatus !== "finished" || known !== undefined
-                ? m.finished
-                : {
-                    ...m.finished,
-                    [item.missionId]: {
-                      trackingCode: item.trackingCode,
-                      at: item.request.occurredAt,
-                      // Sent from the queue, the driver is no longer on the screen: the server recorded the cash as expected (0052).
-                      cashMillimes: null,
-                      kind: "delivery" as const,
-                      cashEntered: true,
-                    },
-                  },
-          };
-        }
-        // Refused for good: the parcel is still to be handed over, and the screen says why.
-        const problem: ParcelProblem = outcome.ok
-          ? { kind: "rejected", reason: outcome.reason ?? "stateChanged" }
-          : { kind: "refusal", reason: outcome.reason };
-        // The mission did not finish: the AL12 row has nothing to enter, whatever `cashEntered` says (it would send the driver
-        // to AL13 for a mission still in progress). A cash entry queued behind this proof is withdrawn on purpose, into
-        // `refused` (not silently removed): the driver sees on AL15 that the amount was never sent, and the server would
-        // only answer 409 notFinished. An entry already in flight cannot be withdrawn: sendCash lands its own 409 there.
-        const behind = m.items.find((i) => i.kind === "cash" && i.missionId === item.missionId);
+        if (!verified) return next;
+        // The driver may have entered the cash behind this proof already (AL12 right after the offline handover): that row stays.
+        const known = next.finished[item.missionId];
         return {
-          ...m,
-          items: behind === undefined ? items : items.filter((i) => i !== behind),
-          problems: { ...problems, [key]: problem },
-          refused:
-            behind?.kind === "cash"
-              ? {
-                  ...m.refused,
-                  [behind.missionId]: {
-                    missionId: behind.missionId,
-                    trackingCode: behind.trackingCode,
-                    collectedMillimes: behind.collectedMillimes,
-                    expectedMillimes: behind.expectedMillimes,
-                    reason: "notFinished" as const,
-                    at: new Date().toISOString(),
+          ...next,
+          settled: { ...next.settled, [key]: "handedOver" },
+          finished:
+            !missionDone || known !== undefined
+              ? next.finished
+              : {
+                  ...next.finished,
+                  [item.missionId]: {
+                    trackingCode: item.trackingCode,
+                    at: item.request.occurredAt,
+                    // Sent from the queue, the driver is no longer on the screen: the server recorded the cash as expected (0052).
+                    cashMillimes: null,
+                    kind: "delivery" as const,
+                    cashEntered: true,
                   },
-                }
-              : m.refused,
-          finished: without(m.finished, item.missionId),
+                },
         };
       });
       return true;
     },
-    [noteServerTime, update],
+    [noteServerTime, drop],
+  );
+
+  /** Sends one failed delivery, like `FailStep` does online. Returns false when the queue must stop. */
+  const sendFailure = useCallback(
+    async (item: QueuedFailure): Promise<boolean> => {
+      let result: MissionResult;
+      try {
+        result = await missionPort().deliveryFailed(
+          item.missionId,
+          withFailurePhotoIds(item.failure, item.photos),
+        );
+      } catch {
+        return false;
+      }
+      noteServerTime(result.serverNow);
+      if (!result.ok && (result.reason === "offline" || result.reason === "unavailable"))
+        return false;
+      drop(item, result.ok ? null : { kind: "refusal", reason: result.reason }, (m) => {
+        if (!result.ok) return m;
+        const wrong = { ...m.wrong };
+        const settled = { ...m.settled };
+        for (const p of item.failure.parcels) {
+          const key = tryKey(item.missionId, p.parcelId);
+          wrong[key] = Math.max(0, (wrong[key] ?? 0) - p.offlineFailedAttempts);
+          settled[key] = "failed";
+        }
+        return { ...m, wrong, settled };
+      });
+      return true;
+    },
+    [noteServerTime, drop],
   );
 
   /** Sends one cash entry with the key it was queued with. Final answers drop it (a replay or a refusal gets the same answer again). */
@@ -273,7 +469,7 @@ export function useDeliveryMemory(deps: {
       const refusal = result.ok ? null : result.reason;
       update((m) => ({
         ...m,
-        items: m.items.filter((i) => i !== item),
+        items: m.items.filter((i) => itemId(i) !== itemId(item)),
         // notFinished: the mission is not finished, so the AL12 row must not send the driver to AL13.
         finished: refusal === "notFinished" ? without(m.finished, item.missionId) : m.finished,
         // Refused for good: kept for AL15 with the reason, never dropped without a word.
@@ -299,41 +495,111 @@ export function useDeliveryMemory(deps: {
     [update],
   );
 
-  const retry = useCallback(async () => {
-    if (busy.current || ref.current.items.length === 0) return;
-    busy.current = true;
-    setSending(true);
-    try {
-      // FIFO: the first item that cannot be sent stops the run, so a cash entry never goes before the proof that finishes its mission.
-      // An item queued while the run is sending (the driver goes on) is sent in the same run: look again for one not tried yet, so
-      // none waits for the next `online` event. Each item is tried once per run, so an offline phone ends the loop at the first one.
-      const tried = new Set<QueueItem>();
-      for (;;) {
-        const item = ref.current.items.find((i) => !tried.has(i));
-        if (item === undefined) break;
-        tried.add(item);
-        const go = item.kind === "proof" ? await sendProof(item) : await sendCash(item);
-        if (!go) break;
+  /** Runs the queue, or gives back the run in progress (never two at once). Resolves true when the queue is empty. */
+  const flush = useCallback((): Promise<boolean> => {
+    if (running.current !== null) return running.current;
+    if (ref.current.items.length === 0) return Promise.resolve(true);
+    const work = async () => {
+      setSending(true);
+      try {
+        // FIFO: the first item that cannot be sent stops the run, so a cash entry never goes before the proof that finishes its
+        // mission. An item queued while the run is sending (the driver goes on) is sent in the same run: look again for one not
+        // tried yet, so none waits for the next one. Each item is tried once per run, so an offline phone ends at the first one.
+        const tried = new Set<string>();
+        while (alive.current) {
+          const item = ref.current.items.find((i) => !tried.has(itemId(i)));
+          if (item === undefined) break;
+          tried.add(itemId(item));
+          let go: boolean;
+          if (item.kind === "cash") go = await sendCash(item);
+          else {
+            const uploaded = await uploadPhotos(itemId(item));
+            if (uploaded === "stop") break;
+            if (uploaded === "dropped") continue;
+            // The item as it is now, with the photo ids.
+            const now = ref.current.items.find((i) => itemId(i) === itemId(item));
+            if (now === undefined || now.kind === "cash") continue;
+            go = now.kind === "proof" ? await sendProof(now) : await sendFailure(now);
+          }
+          if (!go) break;
+        }
+      } finally {
+        running.current = null;
+        setSending(false);
+        setRuns((n) => n + 1);
       }
-    } finally {
-      busy.current = false;
-      setSending(false);
-    }
+      return ref.current.items.length === 0;
+    };
+    const run = work();
+    running.current = run;
+    return run;
+  }, [sendCash, sendProof, sendFailure, uploadPhotos]);
+
+  const retry = useCallback(async () => {
+    if (running.current === null && ref.current.items.length === 0) return;
+    await flush();
     await refresh();
-  }, [sendProof, sendCash, refresh]);
+  }, [flush, refresh]);
+
+  const drain = useCallback(async (): Promise<boolean> => {
+    if (running.current === null && ref.current.items.length === 0) return true;
+    let timer: number | undefined;
+    const capped = new Promise<false>((resolve) => {
+      timer = window.setTimeout(() => resolve(false), DRAIN_CAP_MS);
+    });
+    const sent = await Promise.race([flush(), capped]);
+    window.clearTimeout(timer);
+    void refresh();
+    return sent;
+  }, [flush, refresh]);
+
+  /** A retry nobody asked for: only when the app is shown and the phone does not say it is offline. */
+  const again = useCallback(() => {
+    if (document.visibilityState === "visible" && navigator.onLine !== false) void retry();
+  }, [retry]);
 
   useEffect(() => {
-    const again = () => void retry();
-    window.addEventListener("online", again);
+    alive.current = true;
+    void photoStore.sweep(
+      driverId,
+      (file) => reserved.current.has(file) || filesOf(ref.current.items).has(file),
+    );
+    return () => {
+      alive.current = false;
+    };
+  }, [driverId]);
+
+  useEffect(() => {
+    const online = () => void retry();
+    window.addEventListener("online", online);
+    window.addEventListener("focus", again);
+    document.addEventListener("visibilitychange", again);
     // At start (the iPhone reopens the app: no background sync), when the phone says it is online.
-    if (navigator.onLine) queueMicrotask(again);
-    return () => window.removeEventListener("online", again);
-  }, [retry]);
+    if (navigator.onLine) queueMicrotask(online);
+    return () => {
+      window.removeEventListener("online", online);
+      window.removeEventListener("focus", again);
+      document.removeEventListener("visibilitychange", again);
+    };
+  }, [retry, again]);
+
+  const waiting = memory.items.length > 0;
+  // Ticks when the timer fired but could not run (hidden or offline), so that it is armed again.
+  const [ticks, setTicks] = useState(0);
+  useEffect(() => {
+    if (!waiting || sending) return;
+    const timer = window.setTimeout(() => {
+      setTicks((n) => n + 1);
+      again();
+    }, RETRY_MS);
+    return () => window.clearTimeout(timer);
+  }, [waiting, sending, runs, ticks, again]);
 
   return useMemo<DeliveryMemory>(
     () => ({
       parcelState(missionId, parcelId) {
         if (memory.items.some((i) => isProofOf(i, missionId, parcelId))) return "pendingCheck";
+        if (memory.items.some((i) => isFailureOf(i, missionId, parcelId))) return "pendingFailure";
         return memory.settled[tryKey(missionId, parcelId)] ?? "inTransit";
       },
       wrongCount: (missionId, parcelId) => memory.wrong[tryKey(missionId, parcelId)] ?? 0,
@@ -363,23 +629,39 @@ export function useDeliveryMemory(deps: {
         });
       },
       queue(proof) {
-        update((m) => {
-          const problems = without(m.problems, tryKey(proof.missionId, proof.parcelId));
-          const item: QueuedProof = {
-            kind: "proof",
-            ...proof,
-            queuedAt: proof.request.occurredAt,
-          };
-          return {
-            ...m,
-            problems,
-            items: [...m.items.filter((i) => !isProofOf(i, proof.missionId, proof.parcelId)), item],
-          };
-        });
+        return update((m) => withAction(m, { kind: "proof", ...proof }));
+      },
+      async queueWithPhotos(action, files) {
+        const written: string[] = [];
+        const undo = async () => {
+          for (const id of written) await photoStore.remove(id);
+          return false;
+        };
+        for (const file of files) reserved.current.add(file.id);
+        try {
+          for (const file of files) {
+            if (!(await photoStore.put(driverId, file.id, file.blob))) return await undo();
+            written.push(file.id);
+          }
+          const before = ref.current;
+          const after = withAction(before, action);
+          // Written first: a row that cannot be written changes nothing, neither here nor on the screens.
+          if (!saveQueue(driverId, toStored(after))) return await undo();
+          update(() => after);
+          return true;
+        } finally {
+          for (const file of files) reserved.current.delete(file.id);
+        }
       },
       pendingFor: (missionId) =>
         memory.items.filter(
           (i): i is QueuedProof => i.kind === "proof" && i.missionId === missionId,
+        ),
+      pendingFailureCount: (missionId) =>
+        memory.items.reduce(
+          (n, i) =>
+            i.kind === "failure" && i.missionId === missionId ? n + i.failure.parcels.length : n,
+          0,
         ),
       items: memory.items,
       queueCash(entry) {
@@ -416,7 +698,11 @@ export function useDeliveryMemory(deps: {
       dismissRefusedCash(missionId) {
         update((m) => ({ ...m, refused: without(m.refused, missionId) }));
       },
-      problem: (missionId, parcelId) => memory.problems[tryKey(missionId, parcelId)] ?? null,
+      problem: (missionId, parcelId) =>
+        memory.problems[tryKey(missionId, parcelId)]?.problem ?? null,
+      problemAction: (missionId, parcelId) =>
+        memory.problems[tryKey(missionId, parcelId)]?.action ?? "proof",
+      problems: Object.values(memory.problems),
       clearProblem(missionId, parcelId) {
         update((m) => {
           const problems = without(m.problems, tryKey(missionId, parcelId));
@@ -439,9 +725,10 @@ export function useDeliveryMemory(deps: {
         }));
       },
       finished: (missionId) => memory.finished[missionId] ?? null,
+      drain,
       sending,
       retry,
     }),
-    [memory, sending, retry, update],
+    [memory, sending, retry, drain, update, driverId],
   );
 }

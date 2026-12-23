@@ -9,6 +9,7 @@ import {
   missionPort,
   type Mission,
   type MissionRefusal,
+  type ProofOutcome,
   type ProofPosition,
   type ProofRefusal,
 } from "@/lib/data";
@@ -38,7 +39,8 @@ const asRefusal = (
 /**
  * AL10 (LIV-06, R401, R402, T15, T16): the recipient's 4-digit code. Online first. When the request got no answer (`offline` only, never
  * `unavailable`: a 401 or a 503 is not "no network") the phone checks the fingerprint (R402); a match is kept pending in memory and sent
- * again when the network is back. The code is never stored or logged.
+ * again when the network is back. LIV-10: while older actions still wait, no code proof is sent: the same phone check queues it
+ * behind them. The code is never logged; it is stored only in the queued item (R402 ruling).
  */
 export function CodeStep({ mission, parcelId }: { mission: Mission; parcelId: string }) {
   const t = useTranslations("driverApp.code");
@@ -105,8 +107,12 @@ export function CodeStep({ mission, parcelId }: { mission: Mission; parcelId: st
           offlineFailedAttempts: reported,
         },
       };
-      const out = await missionPort().submitProof(mission.id, parcelId, request);
-      noteServerTime(out.serverNow);
+      // LIV-10: nothing live may overtake an action that waits; while something does, this is the `offline` case.
+      const live = await delivery.drain();
+      const out: ProofOutcome = live
+        ? await missionPort().submitProof(mission.id, parcelId, request)
+        : { ok: false, reason: "offline", serverNow: request.clientSentAt };
+      if (live) noteServerTime(out.serverNow);
       // The server processed the event (200, 422 codeInvalid or agentRequired): it counted the offline wrongs it carried.
       if (proofProcessed(out)) {
         delivery.reported(mission.id, parcelId, reported);

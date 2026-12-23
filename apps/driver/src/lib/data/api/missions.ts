@@ -507,7 +507,13 @@ export function createApiMissions(
             };
           case 404:
             return { ok: false, reason: "notFound" };
+          // LIV-10: final for this file and this key: a queued upload that gets one would otherwise block the queue for ever.
+          case 413:
+          case 415:
+            return { ok: false, reason: "invalidPhoto" };
           case 409:
+            if (asErrorBody(error)?.error.code === "KEY_REUSED")
+              return { ok: false, reason: "invalidPhoto" };
             return {
               ok: false,
               reason:

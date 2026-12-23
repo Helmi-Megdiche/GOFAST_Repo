@@ -24,6 +24,7 @@ const delivery = {
   settle: vi.fn(),
   queue: vi.fn(),
   finish: vi.fn(),
+  drain: vi.fn(() => Promise.resolve(true)),
 };
 
 vi.mock("@/lib/data", () => ({ missionPort: () => port }));
@@ -129,6 +130,13 @@ describe("delivery code screen (R402, T15, T16)", () => {
     expect(queued.request.proof).toMatchObject({ kind: "code", checkedOffline: true });
     expect(queued.request.eventId).toBe(sent.eventId);
     expect(queued.request.occurredAt).toBe(sent.occurredAt);
+  });
+
+  it("T16 LIV-10 while something waits no code proof is sent: the phone checks and queues behind", async () => {
+    delivery.drain.mockResolvedValueOnce(false);
+    await type("4821");
+    expect(port.submitProof).not.toHaveBeenCalled();
+    expect(delivery.queue).toHaveBeenCalledTimes(1);
   });
 
   it("T16 offline: a wrong code is refused and counted, and nothing is queued", async () => {

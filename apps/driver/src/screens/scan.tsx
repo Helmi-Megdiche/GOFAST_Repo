@@ -137,6 +137,8 @@ export function ScanStep({ mission }: { mission: Mission }) {
     setRefusal(null);
     try {
       setLocked(true);
+      // LIV-10: nothing live overtakes a waiting action; the driver goes on whatever the queue says.
+      await delivery.drain();
       const result = await missionPort().pickedUp(mission.id, pending.current);
       noteServerTime(result.serverNow);
       if (result.ok) {

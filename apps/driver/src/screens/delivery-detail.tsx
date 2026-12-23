@@ -6,7 +6,7 @@ import { Money, Time } from "@/components/format";
 import { Directions, PointDirections } from "@/components/missions-list";
 import { useMissions } from "@/components/missions-provider";
 import { BackLink, RefusalAlert, StepHeading, useBase } from "@/components/pickup-parts";
-import { rejectedKey } from "@/lib/delivery-proof";
+import { problemKey } from "@/lib/delivery-proof";
 import { missionPort, type Mission, type MissionRefusal } from "@/lib/data";
 
 type Pending = { eventId: string; occurredAt: string };
@@ -27,6 +27,7 @@ export function DeliveryDetail({ mission }: { mission: Mission }) {
   const arrived = mission.status === "arrived";
   const finished = delivery.finished(mission.id);
   const waiting = delivery.pendingFor(mission.id);
+  const failures = delivery.pendingFailureCount(mission.id);
   const states = mission.items.map((i) => delivery.parcelState(mission.id, i.parcelId));
   const todo = states.filter((s) => s === "inTransit").length;
 
@@ -44,6 +45,8 @@ export function DeliveryDetail({ mission }: { mission: Mission }) {
     setBusy(true);
     setRefusal(null);
     try {
+      // LIV-10: nothing live overtakes a waiting action; the driver goes on whatever the queue says.
+      await delivery.drain();
       const result = await missionPort().arrived(mission.id, pending.current);
       noteServerTime(result.serverNow);
       if (result.ok) {
@@ -64,6 +67,7 @@ export function DeliveryDetail({ mission }: { mission: Mission }) {
     inTransit: t("inTransit"),
     handedOver: t("handedOver"),
     pendingCheck: t("pendingCheck"),
+    pendingFailure: t("pendingFailure"),
     failed: t("failed"),
   };
 
@@ -120,10 +124,17 @@ export function DeliveryDetail({ mission }: { mission: Mission }) {
 
       {refusal === null ? null : <RefusalAlert reason={refusal} />}
 
-      {waiting.length === 0 ? null : (
+      {waiting.length === 0 && failures === 0 ? null : (
         <Alert tone="warning" className="text-start">
-          <p className="font-semibold">{t("pendingTitle")}</p>
-          <p>{t.rich("pendingBody", { count: waiting.length, ltr: (c) => <Ltr>{c}</Ltr> })}</p>
+          <p className="font-semibold">
+            {waiting.length === 0 ? t("pendingFailureTitle") : t("pendingTitle")}
+          </p>
+          {waiting.length === 0 ? null : (
+            <p>{t.rich("pendingBody", { count: waiting.length, ltr: (c) => <Ltr>{c}</Ltr> })}</p>
+          )}
+          {failures === 0 ? null : (
+            <p>{t.rich("pendingFailureBody", { count: failures, ltr: (c) => <Ltr>{c}</Ltr> })}</p>
+          )}
           <Button
             size="md"
             variant="secondary"
@@ -157,7 +168,7 @@ export function DeliveryDetail({ mission }: { mission: Mission }) {
                         tone={
                           state === "handedOver"
                             ? "success"
-                            : state === "pendingCheck"
+                            : state === "pendingCheck" || state === "pendingFailure"
                               ? "warning"
                               : "neutral"
                         }
@@ -167,13 +178,9 @@ export function DeliveryDetail({ mission }: { mission: Mission }) {
                     </div>
                     {problem === null ? null : (
                       <Alert tone="error" className="text-start">
-                        {problem.kind === "rejected"
-                          ? t(`problem.${rejectedKey(problem.reason)}`)
-                          : problem.reason === "codeInvalid"
-                            ? t("problem.codeInvalid")
-                            : problem.reason === "agentRequired"
-                              ? t("problem.agentRequired")
-                              : t("problem.other")}
+                        {t(
+                          `problem.${problemKey(problem, delivery.problemAction(mission.id, item.parcelId))}`,
+                        )}
                       </Alert>
                     )}
                     {state === "inTransit" ? (

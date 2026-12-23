@@ -19,18 +19,20 @@ import { currentPosition } from "@/lib/position";
 type Problem =
   | { kind: "refusal"; reason: MissionRefusal }
   | { kind: "photo"; key: "photoInvalid" | "photoRefused" | "photoMissionEnded" }
-  | { kind: "reason" | "note" | "photoMissing" | "parcels" }
+  | { kind: "reason" | "note" | "photoMissing" | "parcels" | "noRoom" }
   | null;
 
 /**
  * AL14 (R501, R502, LIV-07, T18): the delivery cannot be done. Parcels (all not settled by default), a reason of the contract, a comment
  * for `other`, one photo of the place, the position when the phone gives it. A photo is usable once, so the same file is uploaded once
- * per parcel with its own key. No "tentative n sur 3" (R501 is two tries and the mission carries no count).
+ * per parcel with its own key. No "tentative n sur 3" (R501 is two tries and the mission carries no count). LIV-10: without a network
+ * answer (or while older actions wait) the photo and the declaration are kept on the phone and sent later.
  */
 export function FailStep({ mission }: { mission: Mission }) {
   const t = useTranslations("driverApp.deliveryFail");
   const td = useTranslations("driverApp.delivery");
   const tp = useTranslations("driverApp.pickup");
+  const to = useTranslations("driverApp.offline");
   const locale = useLocale();
   const navigate = useNavigate();
   const { noteServerTime, refresh, delivery } = useMissions();
@@ -45,11 +47,13 @@ export function FailStep({ mission }: { mission: Mission }) {
   const [problem, setProblem] = useState<Problem>(null);
   const [busy, setBusy] = useState(false);
   const [preparing, setPreparing] = useState(false);
+  // The phone could not keep the declaration: the captured event is frozen until it is sent or kept.
   const [locked, setLocked] = useState(false);
   // One upload key and one photo id per parcel; kept so a retry of the event does not upload again.
   const keys = useRef<Record<string, string>>({});
   const photoIds = useRef<Record<string, string>>({});
-  const pending = useRef<DeliveryFailure | null>(null);
+  // The event as captured, its `photoId`s still the upload keys.
+  const draft = useRef<{ failure: DeliveryFailure; photo: Blob } | null>(null);
   const problemRef = useRef<HTMLDivElement>(null);
   const detail = `/${locale}/missions/${mission.id}`;
 
@@ -86,65 +90,122 @@ export function FailStep({ mission }: { mission: Mission }) {
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (busy || preparing) return;
-    if (pending.current !== null) return void sendEvent(pending.current);
+    if (draft.current !== null) return void deliver(draft.current);
     if (chosen.length === 0) return setProblem({ kind: "parcels" });
     if (reason === null) return setProblem({ kind: "reason" });
     if (reason === "other" && text.trim() === "") return setProblem({ kind: "note" });
     if (photo === null) return setProblem({ kind: "photoMissing" });
+    // The time of the press, before anything is awaited.
+    const occurredAt = new Date().toISOString();
     setBusy(true);
     setProblem(null);
     try {
-      for (const parcelId of chosen) {
-        if (photoIds.current[parcelId] !== undefined) continue;
-        keys.current[parcelId] ??= crypto.randomUUID();
-        const up = await missionPort().uploadPhoto(mission.id, photo, keys.current[parcelId]);
-        if (!up.ok) {
-          setProblem(
-            up.reason === "invalidPhoto"
-              ? { kind: "photo", key: "photoInvalid" }
-              : up.reason === "photoRefused"
-                ? { kind: "photo", key: "photoRefused" }
-                : up.reason === "missionEnded"
-                  ? { kind: "photo", key: "photoMissionEnded" }
-                  : {
-                      kind: "refusal",
-                      reason: up.reason === "unavailable" ? "offline" : up.reason,
-                    },
-          );
-          setBusy(false);
-          return;
-        }
-        photoIds.current[parcelId] = up.photoId;
-      }
       const position: ProofPosition | null = await currentPosition(5000);
-      pending.current = {
-        eventId: crypto.randomUUID(),
-        occurredAt: new Date().toISOString(),
-        ...(position === null ? {} : { position }),
-        parcels: chosen.map((parcelId) => ({
-          parcelId,
-          reasonCode: reason,
-          ...(reason === "other" ? { reasonNote: text.trim() } : {}),
-          photoId: photoIds.current[parcelId] ?? "",
-          offlineFailedAttempts: delivery.wrongCount(mission.id, parcelId),
-        })),
+      draft.current = {
+        photo,
+        failure: {
+          eventId: crypto.randomUUID(),
+          occurredAt,
+          ...(position === null ? {} : { position }),
+          parcels: chosen.map((parcelId) => ({
+            parcelId,
+            reasonCode: reason,
+            ...(reason === "other" ? { reasonNote: text.trim() } : {}),
+            photoId: (keys.current[parcelId] ??= crypto.randomUUID()),
+            offlineFailedAttempts: delivery.wrongCount(mission.id, parcelId),
+          })),
+        },
       };
     } catch {
       setProblem({ kind: "refusal", reason: "unavailable" });
       setBusy(false);
       return;
     }
-    await sendEvent(pending.current);
+    await deliver(draft.current);
   }
 
-  async function sendEvent(event: DeliveryFailure) {
-    setLocked(true);
+  /** Null: every parcel's photo is uploaded. `later`: no answer. `refused`: final, the screen says why. */
+  async function upload(current: {
+    failure: DeliveryFailure;
+    photo: Blob;
+  }): Promise<null | "later" | "refused"> {
+    for (const { parcelId, photoId: key } of current.failure.parcels) {
+      if (photoIds.current[parcelId] !== undefined) continue;
+      const up = await missionPort().uploadPhoto(mission.id, current.photo, key);
+      if (!up.ok) {
+        if (up.reason === "unavailable") return "later";
+        draft.current = null;
+        setLocked(false);
+        setProblem(
+          up.reason === "invalidPhoto"
+            ? { kind: "photo", key: "photoInvalid" }
+            : up.reason === "photoRefused"
+              ? { kind: "photo", key: "photoRefused" }
+              : up.reason === "missionEnded"
+                ? { kind: "photo", key: "photoMissionEnded" }
+                : { kind: "refusal", reason: up.reason },
+        );
+        return "refused";
+      }
+      photoIds.current[parcelId] = up.photoId;
+    }
+    return null;
+  }
+
+  /** LIV-10: the one photo and the declaration stay on the phone and are sent later, with the same keys and event. */
+  async function keep(current: { failure: DeliveryFailure; photo: Blob }) {
+    const file = crypto.randomUUID();
+    const photos = current.failure.parcels.map((p) => ({
+      key: p.photoId,
+      file,
+      bytes: current.photo.size,
+      photoId: photoIds.current[p.parcelId] ?? null,
+    }));
+    const stored = await delivery.queueWithPhotos(
+      {
+        kind: "failure",
+        missionId: mission.id,
+        trackingCode: mission.trackingCode,
+        failure: current.failure,
+        photos,
+      },
+      photos.some((p) => p.photoId === null) ? [{ id: file, blob: current.photo }] : [],
+    );
+    if (!stored) {
+      setLocked(true);
+      setProblem({ kind: "noRoom" });
+      return;
+    }
+    draft.current = null;
+    // Nothing left to hand over: like the online answer that ends the mission, back to the list (the mission leaves it once this is sent).
+    if (open.every((i) => current.failure.parcels.some((p) => p.parcelId === i.parcelId)))
+      void navigate(`/${locale}/missions`, { state: { notice: "deliveryFailedKept" } });
+    else void navigate(detail);
+  }
+
+  async function deliver(current: { failure: DeliveryFailure; photo: Blob }) {
     setBusy(true);
     setProblem(null);
     try {
-      const result = await missionPort().deliveryFailed(mission.id, event);
+      // LIV-10: nothing live may overtake an action that waits.
+      if (!(await delivery.drain())) return await keep(current);
+      const event = {
+        ...current.failure,
+        parcels: current.failure.parcels.map((p) => ({ ...p })),
+      };
+      let result;
+      try {
+        const uploaded = await upload(current);
+        if (uploaded === "refused") return;
+        if (uploaded === "later") return await keep(current);
+        for (const p of event.parcels) p.photoId = photoIds.current[p.parcelId] ?? "";
+        result = await missionPort().deliveryFailed(mission.id, event);
+      } catch {
+        return await keep(current);
+      }
       noteServerTime(result.serverNow);
       if (result.ok) {
+        draft.current = null;
         for (const p of event.parcels) {
           // The server counted the offline wrongs this event carried.
           delivery.reported(mission.id, p.parcelId, p.offlineFailedAttempts);
@@ -156,10 +217,10 @@ export function FailStep({ mission }: { mission: Mission }) {
         void refresh();
         return;
       }
-      if (result.reason !== "unavailable" && result.reason !== "offline") {
-        pending.current = null;
-        setLocked(false);
-      }
+      if (result.reason === "unavailable" || result.reason === "offline")
+        return await keep(current);
+      draft.current = null;
+      setLocked(false);
       if (result.reason === "photoUsed") {
         keys.current = {};
         photoIds.current = {};
@@ -261,27 +322,23 @@ export function FailStep({ mission }: { mission: Mission }) {
 
       <p className="text-sm text-muted">{t("position")}</p>
 
-      {locked ? (
-        <Alert tone="warning" className="text-start">
-          {tp("pendingLocked")}
-        </Alert>
-      ) : null}
-
       {problem === null ? null : (
         <div ref={problemRef} tabIndex={-1} className="outline-none">
           {problem.kind === "refusal" ? (
             <RefusalAlert reason={problem.reason} />
           ) : (
             <Alert tone="error" className="text-start">
-              {problem.kind === "photo"
-                ? t(problem.key)
-                : problem.kind === "reason"
-                  ? t("reasonMissing")
-                  : problem.kind === "photoMissing"
-                    ? t("photoMissing")
-                    : problem.kind === "parcels"
-                      ? t("parcelsMissing")
-                      : tp("refusal.reasonNoteRequired")}
+              {problem.kind === "noRoom"
+                ? to("noRoom")
+                : problem.kind === "photo"
+                  ? t(problem.key)
+                  : problem.kind === "reason"
+                    ? t("reasonMissing")
+                    : problem.kind === "photoMissing"
+                      ? t("photoMissing")
+                      : problem.kind === "parcels"
+                        ? t("parcelsMissing")
+                        : tp("refusal.reasonNoteRequired")}
             </Alert>
           )}
         </div>
