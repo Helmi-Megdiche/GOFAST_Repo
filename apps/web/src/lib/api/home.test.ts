@@ -175,6 +175,7 @@ describe("api home adapter (C01, GH-149)", () => {
       status: "confirmed",
       createdAt: "2026-11-10T08:00:00Z",
       totalMillimes: 12500,
+      codTotalMillimes: 0,
       parcelCount: 2,
     });
   });

@@ -19,17 +19,19 @@ writeFileSync(envFile, `COMPOSE_PROFILES=setup\nSITE_URL=${SITE}\nAPP_ENV=develo
 // The seed reads its env file path and api base from the command line, at import time.
 process.argv[2] = "http://127.0.0.1:1";
 process.argv[3] = envFile;
-const { seed, SMOKE_ACCOUNT } = await import("./seed.mjs");
+const { seed, SMOKE_ACCOUNT, SMOKE_MERCHANT } = await import("./seed.mjs");
 
-/** A stub api. `routes` maps "METHOD /path" to [status, body]; every request is recorded. */
+/** A stub api. `routes` maps "METHOD /path" to [status, body], or to a function of the request body; every request is recorded. */
 function handler(routes, seen) {
   return (req, res) => {
     let raw = "";
     req.on("data", (chunk) => (raw += chunk));
     req.on("end", () => {
       const key = `${req.method} ${req.url}`;
-      seen.push({ key, origin: req.headers.origin, body: raw ? JSON.parse(raw) : null });
-      const [status, body] = routes[key] ?? [404, { error: { code: "NOT_FOUND" } }];
+      const sent = raw ? JSON.parse(raw) : null;
+      seen.push({ key, origin: req.headers.origin, body: sent });
+      const route = routes[key] ?? [404, { error: { code: "NOT_FOUND" } }];
+      const [status, body] = typeof route === "function" ? route(sent) : route;
       res.writeHead(status, { "content-type": "application/json" });
       res.end(JSON.stringify(body));
     });
@@ -60,16 +62,46 @@ describe("seed.mjs", () => {
     const out = await withServer(http.createServer(handler(FRESH, seen)), (port) =>
       seed({ base: `http://127.0.0.1:${port}`, services: nodocker, code }),
     );
-    assert.deepEqual(out, { phone: SMOKE_ACCOUNT.phone, password: SMOKE_ACCOUNT.password, created: true });
+    assert.deepEqual(out, {
+      phone: SMOKE_ACCOUNT.phone,
+      password: SMOKE_ACCOUNT.password,
+      created: true,
+      merchant: { phone: SMOKE_MERCHANT.phone, password: SMOKE_MERCHANT.password, created: true },
+    });
+    const oneAccount = ["POST /v1/sessions", "POST /v1/phone-checks", "POST /v1/phone-checks/verify", "POST /v1/accounts"];
     assert.deepEqual(
       seen.map((call) => call.key),
-      ["POST /v1/sessions", "POST /v1/phone-checks", "POST /v1/phone-checks/verify", "POST /v1/accounts"],
+      [...oneAccount, ...oneAccount],
     );
     assert.deepEqual(
       seen.map((call) => call.origin),
-      [SITE, SITE, SITE, SITE],
+      Array(8).fill(SITE),
     );
     assert.equal(seen[3].body.phone_check_id, "check-1");
+    assert.deepEqual(
+      [seen[3], seen[7]].map((call) => [call.body.kind, call.body.phone, call.body.name]),
+      [
+        ["customer", SMOKE_ACCOUNT.phone, SMOKE_ACCOUNT.name],
+        ["merchant", SMOKE_MERCHANT.phone, SMOKE_MERCHANT.name],
+      ],
+    );
+  });
+
+  it("creates only the merchant when the customer already signs in", async () => {
+    const seen = [];
+    const routes = {
+      ...FRESH,
+      "POST /v1/sessions": (body) => (body.identifier === SMOKE_ACCOUNT.phone ? [201, {}] : [401, {}]),
+    };
+    const out = await withServer(http.createServer(handler(routes, seen)), (port) =>
+      seed({ base: `http://127.0.0.1:${port}`, services: nodocker, code }),
+    );
+    assert.equal(out.created, false);
+    assert.equal(out.merchant.created, true);
+    assert.deepEqual(
+      seen.filter((call) => call.key === "POST /v1/accounts").map((call) => call.body.kind),
+      ["merchant"],
+    );
   });
 
   it("accepts only a 200 on /v1/phone-checks/verify", async () => {
@@ -84,14 +116,15 @@ describe("seed.mjs", () => {
     assert.ok(!seen.some((call) => call.key === "POST /v1/accounts"), "no account after a refused verify");
   });
 
-  it("changes nothing when the account already signs in", async () => {
+  it("changes nothing when both accounts already sign in", async () => {
     const seen = [];
     const routes = { "POST /v1/sessions": [201, {}] };
     const out = await withServer(http.createServer(handler(routes, seen)), (port) =>
       seed({ base: `http://127.0.0.1:${port}`, services: nodocker, code }),
     );
     assert.equal(out.created, false);
-    assert.equal(seen.length, 1);
+    assert.equal(out.merchant.created, false);
+    assert.equal(seen.length, 2);
   });
 
   it("stops before any call when the worker runs", async () => {
@@ -135,7 +168,7 @@ describe("seed.mjs", () => {
       seed({ base: `https://localhost:${port}`, services: nodocker, code }),
     );
     assert.equal(out.created, true);
-    assert.equal(seen.length, 4);
+    assert.equal(seen.length, 8);
   });
 });
 

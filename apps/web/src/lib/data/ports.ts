@@ -7,7 +7,7 @@ import type { LabelOrder, PrintResult } from "./labels";
 import type { CancelAcceptance, CancelOffer, CancelRecord } from "./cancel-option";
 import type { CancelResult } from "./cancel";
 import type { CreateOrderResult } from "./orders";
-import type { OrderRow, OrdersPage, OrdersQuery } from "./orders-page";
+import type { ListOptions, OrderRow, OrdersPage, OrdersQuery } from "./orders-page";
 import type {
   RecipientLinkResult,
   RecipientLinkUpdate,
@@ -101,12 +101,12 @@ export interface OrdersPort {
   /** How long the server remembers a key; null when it never forgets (mock). */
   readonly keyLifetimeMs: number | null;
   /** C02. Throws NetworkError, AuthRequiredError or ServerError. */
-  /** `fresh` asks the source again; the api adapter otherwise keeps the full list for the screen. */
-  listOrders(
-    session: Session,
-    query: OrdersQuery,
-    options?: { fresh?: boolean },
-  ): Promise<OrdersPage>;
+  /**
+   * `fresh` asks the source again; the api adapter otherwise keeps the list it read for the screen.
+   * `bounded` reads the query's period only (month, else the last 30 days), and a full tracking
+   * number searched is found outside it.
+   */
+  listOrders(session: Session, query: OrdersQuery, options?: ListOptions): Promise<OrdersPage>;
   /**
    * CMD-06, W16. Null when there is no such order. Api: needs a session and throws like
    * getOrderDetail. Mock: reads this device's orders, so a guest has one too.

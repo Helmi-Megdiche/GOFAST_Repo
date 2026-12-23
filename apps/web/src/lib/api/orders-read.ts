@@ -15,7 +15,7 @@ import {
   type CancelRecord,
 } from "../data/cancel-option";
 import type { OrdersPort } from "../data/ports";
-import { buildOrdersPage, type OrderRow } from "../data/orders-page";
+import { buildOrdersPage, periodOf, trackingSearched, type OrderRow } from "../data/orders-page";
 import type {
   RecipientLinkResult,
   RecipientLinkUpdate,
@@ -51,15 +51,20 @@ export const rowOf = (order: ApiOrder): OrderRow => ({
   status: order.status,
   createdAt: order.created_at,
   totalMillimes: order.total_millimes,
+  codTotalMillimes: order.cod_total_millimes,
 });
 
-/** Every page of the list, or of the orders in `status` only. */
-export async function listAll(client: Client, status?: ApiOrder["status"][]): Promise<ApiOrder[]> {
+/** Every page of the list, or of the orders in `status` only, or of those created `from` to `to`. */
+export async function listAll(
+  client: Client,
+  status?: ApiOrder["status"][],
+  range?: { from: string; to: string },
+): Promise<ApiOrder[]> {
   const all: ApiOrder[] = [];
   let cursor: string | undefined;
   for (let i = 0; i < MAX_PAGES; i += 1) {
     const { data, error, response } = await client.GET("/v1/orders", {
-      params: { query: { status, limit: PAGE, ...(cursor ? { cursor } : {}) } },
+      params: { query: { status, limit: PAGE, ...range, ...(cursor ? { cursor } : {}) } },
     });
     if (!response.ok || !data) fail(response.status, error);
     all.push(...data.items);
@@ -70,17 +75,21 @@ export async function listAll(client: Client, status?: ApiOrder["status"][]): Pr
   throw new ServerError(null);
 }
 
-/** The API addresses an order by id; the screens by tracking number. */
-async function idOf(client: Client, code: string): Promise<string | null> {
-  // A malformed number is "not found" (the API would answer 400, which is not a server fault).
-  if (!isValidTrackingCode(code)) return null;
-  const tracking = normalizeTrackingCode(code);
+/** The order that carries this tracking number (normalized), if the account may see it. */
+async function findByTracking(client: Client, tracking: string): Promise<ApiOrder | undefined> {
   const { data, error, response } = await client.GET("/v1/orders", {
     params: { query: { tracking, limit: 1 } },
   });
   if (!response.ok || !data) fail(response.status, error);
   // The row must carry the number asked for (RV-32): a lost filter would answer another order.
-  return data.items.find((o) => o.tracking_number === tracking)?.id ?? null;
+  return data.items.find((o) => o.tracking_number === tracking);
+}
+
+/** The API addresses an order by id; the screens by tracking number. */
+async function idOf(client: Client, code: string): Promise<string | null> {
+  // A malformed number is "not found" (the API would answer 400, which is not a server fault).
+  if (!isValidTrackingCode(code)) return null;
+  return (await findByTracking(client, normalizeTrackingCode(code)))?.id ?? null;
 }
 
 async function readOrder(client: Client, id: string): Promise<ApiOrder | null> {
@@ -197,6 +206,7 @@ function detailOf(order: ApiOrder, history: ApiTracking, proofs: ApiProof[] | nu
       count: line.count,
       millimes: line.millimes,
     })),
+    codTotalMillimes: order.cod_total_millimes,
     paymentMode: order.payment_mode,
     cancel: recordOf(order),
     cancelOffer: offerOf(order.cancel_option),
@@ -209,6 +219,7 @@ function detailOf(order: ApiOrder, history: ApiTracking, proofs: ApiProof[] | nu
       attempts: p.attempts,
       weightDeclaredG: p.weight_declared_g,
       weightMeasuredG: p.weight_measured_g,
+      codMillimes: p.cod_millimes,
       weightOverTolerance: exceedsWeightTolerance(p.weight_declared_g, p.weight_measured_g),
       failureReason: null,
       proof: proofByParcel.get(p.id) ?? null,
@@ -270,20 +281,35 @@ function recipientLinkOf(data: ApiRecipientLink): RecipientLinkView {
 }
 
 export function createApiOrdersRead(client: Client): OrdersRead {
-  // The full list lives as long as the screen: chips, months, search and pages filter it locally.
-  let cached: { userId: string; list: Promise<ApiOrder[]> } | null = null;
+  // The list read lives as long as the screen: chips, search and pages filter it locally. It is the
+  // full list, or one period's for a bounded list.
+  let cached: { key: string; list: Promise<ApiOrder[]> } | null = null;
   return {
     async listOrders(session, query, options) {
-      if (!cached || cached.userId !== session.userId || options?.fresh) {
-        const entry = { userId: session.userId, list: listAll(client) };
+      const period = options?.bounded ? periodOf(query.month, new Date()) : null;
+      const range = period ? { from: period.from, to: period.to } : undefined;
+      const key = `${session.userId}|${range ? `${range.from}|${range.to}` : "all"}`;
+      if (!cached || cached.key !== key || options?.fresh) {
+        const entry = { key, list: listAll(client, undefined, range) };
         cached = entry;
         // A failed read is not kept: the next call asks again.
         entry.list.catch(() => {
           if (cached === entry) cached = null;
         });
       }
-      const orders = await cached.list;
-      return buildOrdersPage(orders.map(rowOf), query);
+      const rows = (await cached.list).map(rowOf);
+      if (!period) return buildOrdersPage(rows, query, { pageSize: options?.pageSize });
+      const inPeriod = rows.filter((row) => period.includes(row.createdAt));
+      // A full number outside the period is asked by itself.
+      const code = trackingSearched(query.q);
+      const other =
+        code && !inPeriod.some((row) => row.code === code)
+          ? await findByTracking(client, code)
+          : undefined;
+      return buildOrdersPage(inPeriod, query, {
+        pageSize: options?.pageSize,
+        found: other && rowOf(other),
+      });
     },
 
     async getConfirmation(_session, code) {

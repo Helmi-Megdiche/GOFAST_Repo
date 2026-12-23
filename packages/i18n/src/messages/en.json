@@ -190,6 +190,14 @@
       "proStatements": {
         "title": "Statements | GOFAST",
         "description": "Your outstanding balance and monthly statements."
+      },
+      "proOrders": {
+        "title": "Orders | GOFAST",
+        "description": "Your company's GOFAST orders: search, filters and details."
+      },
+      "proOrder": {
+        "title": "Order | GOFAST",
+        "description": "A GOFAST order in detail: tracking, parcels, COD and proof of delivery."
       }
     },
     "cityPage": {
@@ -6327,5 +6335,23 @@
     },
     "download": "PDF",
     "downloadOf": "Download statement {number} as PDF"
+  },
+  "merchantOrders": {
+    "title": "Orders",
+    "detailTitle": "Order",
+    "import": "Import",
+    "newOrder": "New order",
+    "period": "Period",
+    "lastDays": "Last 30 days",
+    "searchHint": "A full tracking number is found whatever its date. Any other search looks in the chosen period.",
+    "cod": "COD",
+    "codNone": "None",
+    "codAmount": "COD amount",
+    "emptyTitle": "No orders in this period.",
+    "emptyText": "Pick another month or search for a full tracking number.",
+    "order": "Order a delivery",
+    "claimOnly": "Your parcel has been collected, so it can no longer be cancelled. Contact GOFAST.",
+    "contact": "Contact GOFAST",
+    "viewOrders": "View orders"
   }
 }

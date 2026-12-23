@@ -117,7 +117,8 @@
   },
   "ESP-04": {
    "state": "done",
-   "name": "Orders list, search and detail"
+   "name": "Orders list, search and detail",
+   "note": "For customers and for merchants (/pro/commandes)"
   },
   "ESP-05": {
    "state": "partial",
@@ -955,6 +956,13 @@
    "title": "Basic indicators: volumes, revenue, receivables, COD to pay out (A30)",
    "state": "done",
    "prs": [457]
+  },
+  {
+   "id": "RC1",
+   "group": "merchants",
+   "title": "Merchant orders: list, search, detail, cancel, proof and slip",
+   "state": "done",
+   "prs": [465]
   },
   {
    "id": "SEO2",

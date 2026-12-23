@@ -20,7 +20,7 @@ function Orders() {
       <h1 className="text-d2">{t("title")}</h1>
       <RequireSession kind="customer">
         <Suspense>
-          <OrdersList />
+          <OrdersList space="customer" />
         </Suspense>
       </RequireSession>
     </>

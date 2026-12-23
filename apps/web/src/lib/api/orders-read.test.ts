@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { components } from "@fastgo/contract";
 import { useMemoryStorage } from "../storage";
 import type { Session } from "../data/session";
@@ -162,6 +162,7 @@ describe("api orders adapter, list (GET /v1/orders)", () => {
         status: "confirmed",
         createdAt: "2026-11-10T08:00:00Z",
         totalMillimes: 12500,
+        codTotalMillimes: 0,
       },
     ]);
     expect(page).toMatchObject({ total: 1, accountTotal: 1, pages: 1, page: 1 });
@@ -289,6 +290,7 @@ describe("api orders adapter, detail (GET /v1/orders/{id})", () => {
       recipient: { name: "Sami Test", address: "2 rue B" },
       totalMillimes: 12500,
       paymentMode: "cashPickup",
+      codTotalMillimes: 0,
       cancel: null,
       cancelOffer: { option: "free", travelFeesMillimes: null },
     });
@@ -306,6 +308,7 @@ describe("api orders adapter, detail (GET /v1/orders/{id})", () => {
         barcode: "BC-1",
         size: "medium",
         fragile: false,
+        codMillimes: 0,
         status: "to_collect",
         attempts: 0,
         weightDeclaredG: 1500,
@@ -1079,5 +1082,93 @@ describe("api orders adapter, W16 confirmation (GH-137)", () => {
     );
     const broken = setup(() => json(500, err("INTERNAL_ERROR")));
     await expect(broken.orders.getConfirmation(SESSION, CODE)).rejects.toBeInstanceOf(ServerError);
+  });
+});
+
+describe("the merchant's bounded list (RC1)", () => {
+  const query = { filter: "all", month: null, q: "", page: 1 } as const;
+  const bounded = { bounded: true, pageSize: 25 };
+  const OLD_CODE = "FG-7K4M-2QXP";
+  const recent = () => apiOrder({ created_at: "2026-12-10T08:00:00Z", cod_total_millimes: 48_500 });
+  const old = () => apiOrder({ tracking_number: OLD_CODE, created_at: "2025-03-01T08:00:00Z" });
+  const listCalls = (calls: Call[]) => calls.filter((c) => c.path === "/v1/orders");
+  const serve = (call: Call) =>
+    call.search.get("tracking")
+      ? json(200, { items: [old()], next_cursor: null })
+      : json(200, { items: [recent()], next_cursor: null });
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-22T10:00:00Z"));
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it("sends from and to on every cursor page, and keeps the COD total", async () => {
+    const { orders, calls } = setup((call) =>
+      json(200, {
+        items: [recent()],
+        next_cursor: call.search.get("cursor") ? null : "c2",
+      }),
+    );
+    const page = await orders.listOrders(SESSION, query, bounded);
+    expect(calls.map((c) => [c.search.get("from"), c.search.get("to")])).toEqual([
+      ["2026-11-22", "2026-12-22"],
+      ["2026-11-22", "2026-12-22"],
+    ]);
+    expect(page.rows[0]?.codTotalMillimes).toBe(48_500);
+  });
+
+  it("sends no period for the customer's list", async () => {
+    const { orders, calls } = setup(serve);
+    await orders.listOrders(SESSION, query);
+    expect(calls[0]?.search.has("from")).toBe(false);
+    expect(calls[0]?.search.has("to")).toBe(false);
+  });
+
+  it("asks a full tracking number by ?tracking= and shows an order outside the period", async () => {
+    const { orders, calls } = setup(serve);
+    const page = await orders.listOrders(SESSION, { ...query, q: " fg-7k4m-2qxp " }, bounded);
+    expect(page.rows.map((r) => r.code)).toEqual([OLD_CODE]);
+    expect(calls.at(-1)?.search.get("tracking")).toBe(OLD_CODE);
+  });
+
+  it("drops an answer that does not carry the number asked for (RV-32)", async () => {
+    const { orders } = setup(() => json(200, { items: [recent()], next_cursor: null }));
+    const page = await orders.listOrders(SESSION, { ...query, q: OLD_CODE }, bounded);
+    expect(page.rows).toEqual([]);
+  });
+
+  it("asks no tracking number for part of one, or for one the period holds", async () => {
+    const { orders, calls } = setup(serve);
+    await orders.listOrders(SESSION, { ...query, q: "7K4M" }, bounded);
+    await orders.listOrders(SESSION, { ...query, q: CODE }, bounded);
+    expect(calls.filter((c) => c.search.has("tracking"))).toEqual([]);
+  });
+
+  it("keeps the list per user and period", async () => {
+    const { orders, calls } = setup(serve);
+    await orders.listOrders(SESSION, query, bounded);
+    await orders.listOrders(SESSION, { ...query, filter: "delivered" }, bounded);
+    expect(listCalls(calls)).toHaveLength(1);
+    await orders.listOrders(SESSION, { ...query, month: "2026-10" }, bounded);
+    expect(listCalls(calls).at(-1)?.search.get("from")).toBe("2026-09-30");
+    await orders.listOrders(
+      { ...SESSION, userId: "usr-2" },
+      { ...query, month: "2026-10" },
+      bounded,
+    );
+    expect(listCalls(calls)).toHaveLength(3);
+  });
+
+  it("carries the COD of the order and of each parcel to the detail", async () => {
+    const order = apiOrder({
+      cod_total_millimes: 48_500,
+      parcels: [{ ...PARCEL, cod_millimes: 48_500 }],
+    });
+    const { orders } = setup(happy(order));
+    const result = await orders.getOrderDetail(SESSION, CODE);
+    if (result.status !== "found") throw new Error("not found");
+    expect(result.order.codTotalMillimes).toBe(48_500);
+    expect(result.order.parcels[0]?.codMillimes).toBe(48_500);
   });
 });
