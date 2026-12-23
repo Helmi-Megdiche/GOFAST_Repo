@@ -436,10 +436,18 @@ describe("delivery photo screen (R401, R403, T15)", () => {
       expect(button(t.deliveryProof.agent.ask)).toBeUndefined();
       expect(sendButton().disabled).toBe(false);
       port.submitProof.mockResolvedValue(refused("unavailable"));
+      // Past the first send, so that a reused time would show.
+      await new Promise((done) => setTimeout(done, 5));
       await sign();
       await takePhotoAndSend();
       expect(port.submitProof).toHaveBeenCalledTimes(2);
       expect(port.requestAgentValidation).not.toHaveBeenCalled();
+      // A final refusal ends that event: the next send is a new one, at the time of its own press.
+      const [first, second] = port.submitProof.mock.calls.map(
+        (c) => c[2] as { eventId: string; occurredAt: string },
+      );
+      expect(second!.eventId).not.toBe(first!.eventId);
+      expect(Date.parse(second!.occurredAt)).toBeGreaterThan(Date.parse(first!.occurredAt));
     },
   );
 
@@ -818,6 +826,24 @@ describe("LIV-10 photos taken without network (T16, T18)", () => {
       items: [one.items[0], { parcelId: "p2", barcode: "FG-X-2", offlineCheck: null }],
     } as never;
   };
+
+  it("T18 LIV-10 no room, then the declaration goes without a press: the failed screen follows it", async () => {
+    port.uploadPhoto.mockResolvedValue({ ok: false, reason: "unavailable", offline: true });
+    broken.put = true;
+    await show(<FailStep mission={mission()} />);
+    await failAndSend();
+    expect(host.textContent).toContain(t.offline.noRoom);
+    expect(path).toBe("/");
+    port.uploadPhoto.mockResolvedValue({ ok: true, photoId: "ph-1" });
+    port.deliveryFailed.mockResolvedValue({
+      ok: true,
+      mission: { status: "finished" },
+      serverNow: NOW,
+    });
+    await act(() => senderFor("d1").retry());
+    await settle();
+    expect(path).toBe("/fr/missions");
+  });
 
   it("T18 LIV-10 a lost upload queues the failed delivery: one file, a key per parcel", async () => {
     port.uploadPhoto.mockResolvedValue({ ok: false, reason: "unavailable" });
