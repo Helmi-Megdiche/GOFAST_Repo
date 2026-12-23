@@ -46,6 +46,7 @@ import {
   zoneOf,
   type AssignmentCreate,
   type DispatchDriver,
+  type DriverCash,
   type QueueItem,
   type Via,
 } from "@/lib/dispatch";
@@ -58,14 +59,16 @@ import { DriversPanel } from "./drivers-panel";
 import { MapCard, type Selection } from "./map/map-card";
 import { OnDutyList } from "./map/on-duty-list";
 import { OffersCard } from "./offers-card";
+import { CashFigures } from "./cash-figures";
 import { useMapData } from "./map/use-map-data";
 
 /** Numbers stay left-to-right inside Arabic text: the catalogs wrap them in `<n>`. */
 const ltr = (chunks: React.ReactNode) => <Ltr>{chunks}</Ltr>;
 
 type Notice = { tone: "success" | "error"; text: string };
-type Confirm = { driver: DispatchDriver; via: Via };
-type Attempt = { key: string; body: AssignmentCreate };
+/** `cash`: an approval over the ceiling (R304 D8), with the figures it is given on. */
+type Confirm = { driver: DispatchDriver; via: Via; cash?: DriverCash };
+type Attempt = { key: string; body: AssignmentCreate; cash?: DriverCash };
 
 /**
  * A06 (BO-06, BO-07, DR07, DR08): the orders waiting for a driver (a pickup, or a delivery to make again, R501 R503), oldest slot first,
@@ -133,6 +136,9 @@ export function DispatchScreen() {
     setDriver({ selection: id === null ? null : { id }, order: filters.order });
   const [reason, setReason] = useState("");
   const [running, setRunning] = useState(false);
+  // An approval was confirmed with no reason: the field says so and takes the focus.
+  const [reasonMissing, setReasonMissing] = useState(false);
+  const reasonRef = useRef<HTMLTextAreaElement>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const noticeRef = useRef<HTMLDivElement>(null);
   // The attempts that have no final answer yet, by order, driver and way: the key and the body are kept for the retry (R202).
@@ -149,13 +155,14 @@ export function DispatchScreen() {
       : null;
   // The leg is part of the choice: the delivery of an order is not a retry of its pickup.
   const attemptId = (c: Confirm) =>
-    `${filters.order}|${selected?.leg}|${c.driver.driver_id}|${c.via}`;
+    `${filters.order}|${selected?.leg}|${c.driver.driver_id}|${c.via}|${c.cash ? "approval" : ""}`;
   const pending = confirm ? attempts[attemptId(confirm)] : undefined;
 
-  const choose = (driver: DispatchDriver, via: Via) => {
+  const choose = (driver: DispatchDriver, via: Via, cash?: DriverCash) => {
     setNotice(null);
     setReason("");
-    setConfirm({ driver, via });
+    setReasonMissing(false);
+    setConfirm({ driver, via, cash });
   };
   const cancel = () => {
     if (running) return;
@@ -168,6 +175,11 @@ export function DispatchScreen() {
     const id = attemptId(confirm);
     let attempt = attempts[id];
     if (!attempt) {
+      if (confirm.cash && !reason.trim()) {
+        setReasonMissing(true);
+        reasonRef.current?.focus();
+        return;
+      }
       attempt = {
         key: crypto.randomUUID(),
         body: assignBody({
@@ -175,7 +187,9 @@ export function DispatchScreen() {
           driverId: confirm.driver.driver_id,
           via: confirm.via,
           reason,
+          approval: confirm.cash ? { reason, cash: confirm.cash } : undefined,
         }),
+        cash: confirm.cash,
       };
       const made = attempt;
       setAttempts((all) => ({ ...all, [id]: made }));
@@ -191,17 +205,20 @@ export function DispatchScreen() {
     if (dropsKey(result))
       setAttempts((all) => Object.fromEntries(Object.entries(all).filter(([k]) => k !== id)));
     if (result.status === "created") {
-      setNotice({
-        tone: "success",
-        text: t(
-          confirm.via !== "phone"
-            ? "result.offered"
-            : leg === "delivery"
-              ? "result.assignedDelivery"
-              : "result.assigned",
-          { name: confirm.driver.name },
-        ),
-      });
+      const approved = result.assignment.cash_approved === true;
+      const done =
+        confirm.via !== "phone"
+          ? approved
+            ? "approvedOffered"
+            : "offered"
+          : leg === "delivery"
+            ? approved
+              ? "approvedAssignedDelivery"
+              : "assignedDelivery"
+            : approved
+              ? "approvedAssigned"
+              : "assigned";
+      setNotice({ tone: "success", text: t(`result.${done}`, { name: confirm.driver.name }) });
     } else {
       setNotice({
         tone: "error",
@@ -414,11 +431,21 @@ export function DispatchScreen() {
                   confirm={confirm}
                   leg={selected.leg}
                   code={selected.tracking_number}
-                  reason={pending ? (pending.body.reason ?? "") : reason}
+                  cash={pending?.cash ?? confirm.cash}
+                  reason={
+                    pending
+                      ? (pending.body.cash_approval?.reason ?? pending.body.reason ?? "")
+                      : reason
+                  }
+                  reasonRef={reasonRef}
+                  reasonMissing={reasonMissing}
                   locked={pending !== undefined}
                   running={running}
                   retry={pending !== undefined}
-                  onReason={setReason}
+                  onReason={(value) => {
+                    setReason(value);
+                    setReasonMissing(false);
+                  }}
                   onConfirm={() => void send()}
                   onCancel={cancel}
                 />
@@ -426,6 +453,7 @@ export function DispatchScreen() {
               <DriversPanel
                 key={`${filters.order}#${round}`}
                 orderId={selected.order_id}
+                role={role}
                 busy={running || confirm !== null}
                 onChoose={choose}
               />
@@ -583,7 +611,10 @@ function ConfirmPanel({
   confirm,
   leg,
   code,
+  cash,
   reason,
+  reasonRef,
+  reasonMissing,
   locked,
   running,
   retry,
@@ -594,7 +625,11 @@ function ConfirmPanel({
   confirm: Confirm;
   leg: QueueItem["leg"];
   code: string;
+  /** Set for an approval over the ceiling: its figures, and a reason that is required. */
+  cash: DriverCash | undefined;
   reason: string;
+  reasonRef: React.Ref<HTMLTextAreaElement>;
+  reasonMissing: boolean;
   /** The request of a first try is kept for the retry: its reason cannot change. */
   locked: boolean;
   running: boolean;
@@ -605,6 +640,7 @@ function ConfirmPanel({
 }) {
   const t = useTranslations("backoffice.dispatch.confirm");
   const phone = confirm.via === "phone";
+  const title = t(cash ? "titleApproval" : phone ? "titlePhone" : "titleOffer");
   const actions = useRef<HTMLDivElement>(null);
   // The buttons are disabled while the request runs, which drops the focus: it comes back to the card for a retry (and Escape works).
   const wasRunning = useRef(false);
@@ -615,7 +651,7 @@ function ConfirmPanel({
   return (
     <Card
       as="section"
-      aria-label={t(phone ? "titlePhone" : "titleOffer")}
+      aria-label={title}
       className="flex flex-col gap-3 border-orange"
       onKeyDown={(e: React.KeyboardEvent) => {
         // Escape cancels the step, except while a request runs: the answer must be read first.
@@ -625,14 +661,34 @@ function ConfirmPanel({
         }
       }}
     >
-      <h3 className="text-h4">{t(phone ? "titlePhone" : "titleOffer")}</h3>
+      <h3 className="text-h4">{title}</h3>
       <p className="text-sm">
         {t.rich(`${phone ? "textPhone" : "textOffer"}${leg === "delivery" ? "Delivery" : ""}`, {
-          name: confirm.driver.name,
+          // isolated (FSI, PDI): the dot of "Sami T." stays with the name in Arabic
+          name: `\u2068${confirm.driver.name}\u2069`,
           code: () => <Ltr mono>{code}</Ltr>,
         })}
       </p>
-      {phone ? (
+      {cash ? (
+        <>
+          <CashFigures cash={cash} confirm />
+          <Field
+            label={t("approvalReason")}
+            hint={t("approvalHint", { max: REASON_MAX })}
+            error={reasonMissing ? t("approvalRequired") : undefined}
+            required
+          >
+            <Textarea
+              ref={reasonRef}
+              value={reason}
+              maxLength={REASON_MAX}
+              disabled={locked || running}
+              onChange={(e) => onReason(e.target.value)}
+            />
+          </Field>
+          <p className="text-sm font-medium">{t("approvalScope")}</p>
+        </>
+      ) : phone ? (
         <Field label={t("reason")} hint={t("reasonHint", { max: REASON_MAX })}>
           <Textarea
             value={reason}
@@ -644,7 +700,7 @@ function ConfirmPanel({
       ) : null}
       <div ref={actions} className="flex flex-wrap gap-2">
         <Button disabled={running} onClick={onConfirm}>
-          {running ? t("sending") : retry ? t("retry") : t("confirm")}
+          {running ? t("sending") : retry ? t("retry") : t(cash ? "approve" : "confirm")}
         </Button>
         <Button variant="ghost" disabled={running} autoFocus onClick={onCancel}>
           {t("cancel")}

@@ -94,6 +94,8 @@ export type AssignDecision = {
   via: "app" | "phone";
   /** The staff member's optional reason, the note of the events; null when none. */
   reasonNote: string | null;
+  /** R304, D8: the logistics manager's approval of this mission over the cash ceiling; absent when none was sent. */
+  cashApproval?: { reason: string; totalMillimes: number };
 };
 export type UnassignMissionDecision =
   | { kind: "replay"; result: AssignmentEndOut }
@@ -404,9 +406,24 @@ export class DispatchService {
   /**
    * DR08, R4, B1, R301, R302. The checks in this order: an active mission, the state of the order, the person is a driver, then the rules of
    * the driver (the first blocking reason of the contract's order). The cash rules (R304) are checked by the database under the same lock.
-   * Nothing is written for a refusal.
+   * Nothing is written for a refusal. `cash_approval` (D8) is the logistics manager's alone: any other role is refused before anything.
    */
   async assign(actor: Actor, body: AssignmentIn): Promise<AssignmentOut> {
+    const approval = body.cash_approval;
+    if (approval && actor.role !== "logistics") throw new ApiError("ACCESS_DENIED");
+    if (approval && approval.reason.trim() === "")
+      throw new ApiError("VALIDATION_FAILED", [
+        { name: "cash_approval.reason", reason: "invalid" },
+      ]);
+    // RV-22: above 2^53 the amount would not fit the column
+    if (approval && !Number.isSafeInteger(approval.total_millimes))
+      throw new ApiError("VALIDATION_FAILED", [
+        { name: "cash_approval.total_millimes", reason: "invalid" },
+      ]);
+    const cashApproval = approval && {
+      reason: noteOf("cash_approval.reason", approval.reason)!,
+      totalMillimes: approval.total_millimes,
+    };
     const reasonNote = noteOf("reason", body.reason);
     const via = body.via ?? "app";
     return this.d.port.assignMission(
@@ -422,7 +439,13 @@ export class DispatchService {
         // R305: `positionLost` and `callOnly` refuse the app only; a phone assignment (the dispatcher calls the driver) goes past them.
         const blocked = f.driverReasons.find((r) => via === "app" || !APP_ONLY_REASONS.includes(r));
         if (blocked) throw new ApiError("RULE_REFUSED", [{ name: "driver_id", reason: blocked }]);
-        return { kind: "assign", orderStatus: f.orderStatus, via, reasonNote };
+        return {
+          kind: "assign",
+          orderStatus: f.orderStatus,
+          via,
+          reasonNote,
+          ...(cashApproval ? { cashApproval } : {}),
+        };
       },
       this.now,
     );

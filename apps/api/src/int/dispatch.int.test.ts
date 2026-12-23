@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import type { NestFastifyApplication } from "@nestjs/platform-fastify";
 import { Ajv2020 } from "ajv/dist/2020.js";
+import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { parse } from "yaml";
 import { cancelOption } from "@fastgo/domain";
@@ -1545,6 +1546,347 @@ describe("T14 GH-290 R301 R302 R304 BO-07: assign with the rules of the driver (
     const again = await assign(ops.cookie, body, k);
     expect([first.statusCode, again.statusCode, again.json()]).toEqual([201, 201, first.json()]);
     expect(await written(order)).toEqual({ missions: 1, events: 2, status: "assigned" });
+  });
+});
+
+// ---- R304, D8: the logistics manager approves one mission over the cash ceiling --------------------------------------------------------------
+
+describe("T14 R304 D8: one mission approved over the cash ceiling (HTTP)", () => {
+  const key = () => ({ "idempotency-key": randomUUID() });
+  const assign = (cookie: string, body: unknown, k: Record<string, string> = key()) =>
+    post("/v1/dispatch/assignments", body, cookie, k);
+  /** Over the b2b ceiling (1 000 000 millimes) alone, the driver holding nothing. */
+  const OVER = 1_500_000;
+  const approval = (total: number = OVER, reason = "client régulier") => ({
+    reason,
+    total_millimes: total,
+  });
+  let boss: { id: string; cookie: string };
+
+  async function confirmed(total = OVER): Promise<string> {
+    const { order } = await onTheRoad();
+    await q(
+      `update core.orders set status = 'confirmed', total_millimes = $2,
+              departure_zone_id = (select id from core.zones where active order by name limit 1) where id = $1`,
+      [order, total],
+    );
+    await q("update core.parcels set status = 'to_collect' where order_id = $1", [order]);
+    return order;
+  }
+  async function ready() {
+    const d = await person("driver");
+    await readyDriver(q, d.id);
+    return d;
+  }
+  /** The driver holds `millimes` of b2b cash in an open session, collected at `at`. */
+  async function holds(driverId: string, millimes: number, at = new Date().toISOString()) {
+    const old = await confirmed(5000);
+    const mission = (
+      await one(
+        `insert into core.missions (order_id, driver_id, kind, status, end_reason, offered_at, accepted_at, finished_at)
+         values ($1, $2, 'pickup', 'finished', 'driverRemoved', $3, $3, $3) returning id`,
+        [old, driverId, at],
+      )
+    ).id as string;
+    const session = (
+      await one(
+        `insert into gestion.cash_sessions (driver_id, status, opened_at) values ($1, 'open', $2) returning id`,
+        [driverId, at],
+      )
+    ).id as string;
+    await q(
+      `insert into gestion.cash_entries (session_id, driver_id, mission_id, order_id, segment, kind, expected_millimes, collected_millimes, collected_at)
+       values ($1, $2, $3, $4, 'b2b', 'freight', $5, $5, $6)`,
+      [session, driverId, mission, old, millimes, at],
+    );
+  }
+  const written = async (order: string) =>
+    one(
+      `select (select count(*) from core.missions where order_id = $1)::int as missions,
+              (select count(*) from core.status_events where order_id = $1)::int as events,
+              (select count(*) from gestion.audit_events where action = 'cashCeilingApproved' and details->>'order_id' = $1::text)::int as audits`,
+      [order],
+    );
+  const nothing = { missions: 0, events: 0, audits: 0 };
+  const audits = async (order: string) =>
+    (
+      await q(
+        `select actor_id, actor_role, action, entity, entity_id, details from gestion.audit_events
+          where action = 'cashCeilingApproved' and details->>'order_id' = $1::text`,
+        [order],
+      )
+    ).rows;
+  const answer = (res: Res) => [res.statusCode, res.json().error?.fields];
+  const overCeiling = [422, [{ name: "driver_id", reason: "cashCeiling" }]];
+  beforeAll(async () => {
+    boss = await person("logistics");
+  });
+
+  it("T14 R304 D8: logistics approves with a reason: 201, cash_approved, one audit row with the exact figures; without approval still 422 cashCeiling", async () => {
+    const order = await confirmed();
+    const d = await ready();
+    await holds(d.id, 20_000);
+    const body = { order_id: order, driver_id: d.id };
+    expect(answer(await assign(boss.cookie, body))).toEqual(overCeiling);
+    expect(await written(order)).toEqual(nothing);
+
+    const res = await assign(boss.cookie, { ...body, cash_approval: approval(OVER + 20_000) });
+    expect([res.statusCode, res.json().cash_approved]).toEqual([201, true]);
+    expect(matchesContract("/v1/dispatch/assignments", "post", 201, res.json())).toBe(true);
+    const tracking = (await one("select tracking_number from core.orders where id = $1", [order]))
+      .tracking_number as string;
+    expect(await audits(order)).toEqual([
+      {
+        actor_id: boss.id,
+        actor_role: "logistics",
+        action: "cashCeilingApproved",
+        entity: "mission",
+        entity_id: res.json().mission_id,
+        details: {
+          driver_id: d.id,
+          order_id: order,
+          tracking_number: tracking,
+          via: "app",
+          reason: "client régulier",
+          segment: "b2b",
+          held_millimes: 20_000,
+          to_collect_millimes: OVER,
+          ceiling_millimes: 1_000_000,
+          total_millimes: OVER + 20_000,
+          approved_total_millimes: OVER + 20_000,
+        },
+      },
+    ]);
+  });
+
+  it("T14 R304 D8: the approval is used once: a replay is the same answer; after a refusal or a withdrawal a new one is needed; it lets no other driver through, and the worker offers it to nobody", async () => {
+    const order = await confirmed();
+    const [a, b] = [await ready(), await ready()];
+    const k = key();
+    const body = { order_id: order, driver_id: a.id, cash_approval: approval() };
+    const first = await assign(boss.cookie, body, k);
+    const again = await assign(boss.cookie, body, k);
+    expect([first.statusCode, again.statusCode, again.json()]).toEqual([201, 201, first.json()]);
+    expect(await written(order)).toEqual({ missions: 1, events: 1, audits: 1 });
+
+    // withdrawn by the dispatcher
+    const gone = await del(
+      `/v1/dispatch/assignments?mission_id=${first.json().mission_id as string}&from=proposed`,
+      boss.cookie,
+      key(),
+    );
+    expect(gone.statusCode).toBe(200);
+    for (const driver of [a, b])
+      expect(answer(await assign(boss.cookie, { order_id: order, driver_id: driver.id }))).toEqual(
+        overCeiling,
+      );
+
+    // refused by the driver
+    const second = await assign(boss.cookie, body);
+    expect(second.statusCode).toBe(201);
+    await q(
+      "update core.missions set status = 'refused', refusal_reason = 'trop loin' where id = $1",
+      [second.json().mission_id],
+    );
+    expect(answer(await assign(boss.cookie, { order_id: order, driver_id: a.id }))).toEqual(
+      overCeiling,
+    );
+
+    // the offer expires: the worker makes no offer to a driver over the ceiling
+    const third = await assign(boss.cookie, body);
+    expect(third.statusCode).toBe(201);
+    const later = new Date(Date.now() + 130_000).toISOString();
+    const run = await one("select core.run_offer_timeouts($1::timestamptz) as r", [later]);
+    // no order failed in the pass (it re-offers the orders of other tests): the missions below show this one got no offer
+    expect(run.r).toMatchObject({ skipped: 0 });
+    expect(
+      (
+        await q("select status from core.missions where order_id = $1 order by created_at", [order])
+      ).rows.map((r) => r.status),
+    ).toEqual(["finished", "refused", "expired"]);
+    expect((await written(order)).audits).toBe(3);
+  });
+
+  it("T14 R304 D8 DR08: operations, admin and agent sending cash_approval get 403 with nothing written, also when the driver is not over the ceiling", async () => {
+    const d = await ready();
+    for (const total of [OVER, 5000]) {
+      const order = await confirmed(total);
+      for (const role of ["operations", "admin", "agent"]) {
+        const who = await person(role);
+        const res = await assign(who.cookie, {
+          order_id: order,
+          driver_id: d.id,
+          cash_approval: approval(),
+        });
+        expect([role, res.statusCode, res.json().error.code]).toEqual([role, 403, "ACCESS_DENIED"]);
+      }
+      expect(await written(order)).toEqual(nothing);
+    }
+  });
+
+  it("T14 R304 D8 RV-19: a session whose stored role is no longer logistics is refused, by the API and by the database", async () => {
+    const order = await confirmed();
+    const d = await ready();
+    const was = await person("logistics");
+    await q("update core.accounts set role = 'operations' where id = $1", [was.id]);
+    const res = await assign(was.cookie, {
+      order_id: order,
+      driver_id: d.id,
+      cash_approval: approval(),
+    });
+    expect([401, 403]).toContain(res.statusCode);
+    // the database reads the stored role, whatever the session says
+    const direct = appDb.withActor({ userId: was.id, accountId: was.id, role: "logistics" }, (tx) =>
+      tx.execute(
+        sql`select core.assign_mission(${order}::uuid, ${d.id}::uuid, 'confirmed', 'app', null, ${new Date().toISOString()}::timestamptz, 'x', ${OVER}::bigint)`,
+      ),
+    );
+    await expect(direct).rejects.toMatchObject({ cause: { code: "42501" } });
+    expect(await written(order)).toEqual(nothing);
+  });
+
+  it("T14 R304 D8: fastgo_app cannot call cash_offer or approve_cash_ceiling; assign_mission with a reason by operations is 42501 even under the ceiling", async () => {
+    const rights = await one(
+      `select has_function_privilege('fastgo_app', 'gestion.cash_offer(uuid, uuid, text, timestamptz)', 'execute') as offer,
+              has_function_privilege('fastgo_app', 'gestion.approve_cash_ceiling(uuid, text, bigint, text, timestamptz)', 'execute') as approve`,
+    );
+    expect(rights).toEqual({ offer: false, approve: false });
+    const order = await confirmed(5000);
+    const d = await ready();
+    const ops = await person("operations");
+    const direct = appDb.withActor(
+      { userId: ops.id, accountId: ops.id, role: "operations" },
+      (tx) =>
+        tx.execute(
+          sql`select core.assign_mission(${order}::uuid, ${d.id}::uuid, 'confirmed', 'app', null, ${new Date().toISOString()}::timestamptz, 'x', 5000::bigint)`,
+        ),
+    );
+    await expect(direct).rejects.toMatchObject({ cause: { code: "42501" } });
+    expect(await written(order)).toEqual(nothing);
+  });
+
+  it("T14 R304 D8: a total above the approved one is 422 cashApprovalOutdated with nothing written; an equal one is accepted", async () => {
+    const order = await confirmed();
+    const d = await ready();
+    await holds(d.id, 30_000);
+    const body = { order_id: order, driver_id: d.id };
+    const low = await assign(boss.cookie, { ...body, cash_approval: approval(OVER + 29_999) });
+    expect([low.statusCode, low.json().error.code, low.json().error.fields]).toEqual([
+      422,
+      "RULE_REFUSED",
+      [{ name: "cash_approval", reason: "cashApprovalOutdated" }],
+    ]);
+    expect(matchesContract("/v1/dispatch/assignments", "post", 422, low.json())).toBe(true);
+    expect(await written(order)).toEqual(nothing);
+    const equal = await assign(boss.cookie, { ...body, cash_approval: approval(OVER + 30_000) });
+    expect([equal.statusCode, equal.json().cash_approved]).toEqual([201, true]);
+  });
+
+  it("T14 R304 D8: a late handover is still 422 cashNotRemitted with an approval, nothing written", async () => {
+    const order = await confirmed();
+    const d = await ready();
+    await holds(d.id, 5000, "2020-01-02T00:00:00Z");
+    const res = await assign(boss.cookie, {
+      order_id: order,
+      driver_id: d.id,
+      cash_approval: approval(OVER + 5000),
+    });
+    expect(answer(res)).toEqual([422, [{ name: "driver_id", reason: "cashNotRemitted" }]]);
+    expect(await written(order)).toEqual(nothing);
+  });
+
+  it("T14 R304 D8: an approval that is not needed is ignored: 201, no cash_approved, no audit row", async () => {
+    const order = await confirmed(5000);
+    const d = await ready();
+    const res = await assign(boss.cookie, {
+      order_id: order,
+      driver_id: d.id,
+      cash_approval: approval(5000),
+    });
+    expect(res.statusCode).toBe(201);
+    expect(res.json()).not.toHaveProperty("cash_approved");
+    expect((await written(order)).audits).toBe(0);
+  });
+
+  it("T14 R304 D8: a blank reason is 400, nothing written", async () => {
+    const order = await confirmed();
+    const d = await ready();
+    for (const reason of ["", "   "]) {
+      const res = await assign(boss.cookie, {
+        order_id: order,
+        driver_id: d.id,
+        cash_approval: approval(OVER, reason),
+      });
+      expect([res.statusCode, res.json().error.code, res.json().error.fields[0].name]).toEqual([
+        400,
+        "VALIDATION_FAILED",
+        "cash_approval.reason",
+      ]);
+    }
+    expect(await written(order)).toEqual(nothing);
+  });
+
+  it("T14 R304 D8 RV-22: a total no number can hold is 400, nothing written, also under the ceiling", async () => {
+    const order = await confirmed();
+    const d = await ready();
+    for (const total of [1e20, 1e300, 2 ** 53]) {
+      const res = await assign(boss.cookie, {
+        order_id: order,
+        driver_id: d.id,
+        cash_approval: { reason: "vu", total_millimes: total },
+      });
+      expect([res.statusCode, res.json().error.fields[0].name]).toEqual([
+        400,
+        "cash_approval.total_millimes",
+      ]);
+    }
+    expect(await written(order)).toEqual(nothing);
+  });
+
+  it("T14 R304 D8 BO-07: by phone the approved mission is accepted and the audit row says phone", async () => {
+    const order = await confirmed();
+    const d = await ready();
+    const res = await assign(boss.cookie, {
+      order_id: order,
+      driver_id: d.id,
+      via: "phone",
+      cash_approval: approval(),
+    });
+    expect([res.statusCode, res.json().status, res.json().cash_approved]).toEqual([
+      201,
+      "accepted",
+      true,
+    ]);
+    expect((await audits(order)).map((r) => r.details.via)).toEqual(["phone"]);
+  });
+
+  it("T14 R304 D8: the delivery leg with COD: 422 cashCeiling without an approval, accepted with one", async () => {
+    const { order } = await onTheRoad();
+    await q(
+      `update core.orders set payment_mode = 'account', arrival_zone_id = (select id from core.zones where active order by name limit 1),
+              departure_zone_id = (select id from core.zones where active order by name limit 1) where id = $1`,
+      [order],
+    );
+    // COD is frozen once the order is confirmed: set it on the order back at `received`
+    await q("update core.orders set status = 'received' where id = $1", [order]);
+    await q(
+      `update core.parcels set cod_millimes = 700000, proof_level = 'codeOrAgentPhoneWithSignatureAndPhoto', status = 'at_depot' where order_id = $1`,
+      [order],
+    );
+    await q("update core.orders set status = 'in_transit' where id = $1", [order]);
+    const d = await ready();
+    const body = { order_id: order, driver_id: d.id };
+    expect(answer(await assign(boss.cookie, body))).toEqual(overCeiling);
+    const res = await assign(boss.cookie, { ...body, cash_approval: approval(1_400_000) });
+    expect([res.statusCode, res.json().kind, res.json().cash_approved]).toEqual([
+      201,
+      "delivery",
+      true,
+    ]);
+    expect((await audits(order))[0]!.details).toMatchObject({
+      to_collect_millimes: 1_400_000,
+      total_millimes: 1_400_000,
+    });
   });
 });
 

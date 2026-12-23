@@ -124,6 +124,47 @@ export const D_OFF = driver({
 });
 export const DRIVERS = { items: [D_OK, D_CALL, D_LOST, D_OFF] };
 
+// R304 D8: a driver whom this mission takes over the merchant ceiling, one whose phone cannot be reached, one with room, one who has not
+// handed in. Fake names and phones.
+export const OVER_CASH = {
+  segment: "b2b" as const,
+  held_millimes: 380_000,
+  to_collect_millimes: 48_500,
+  ceiling_millimes: 400_000,
+};
+export const D_OVER = driver({
+  driver_id: DRV_OK,
+  name: "Sami T.",
+  phone: "+21620111222",
+  cash: OVER_CASH,
+  eligible: false,
+  reasons: ["onDuty", "free", "cashCeiling"],
+});
+export const D_OVER_CALL = driver({
+  driver_id: DRV_CALL,
+  name: "Mehdi K.",
+  phone: "+21650333444",
+  device_platform: null,
+  cash: OVER_CASH,
+  eligible: false,
+  reasons: ["onDuty", "free", "callOnly", "cashCeiling"],
+});
+export const D_ROOM = driver({
+  driver_id: DRV_LOST,
+  name: "Nizar B.",
+  phone: "+21698555666",
+  cash: { ...OVER_CASH, held_millimes: 120_000 },
+});
+export const D_NOT_REMITTED = driver({
+  driver_id: DRV_OFF,
+  name: "Ali R.",
+  phone: "+21627777888",
+  cash: OVER_CASH,
+  eligible: false,
+  reasons: ["onDuty", "free", "cashCeiling", "cashNotRemitted"],
+});
+export const CASH_DRIVERS = { items: [D_OVER, D_OVER_CALL, D_ROOM, D_NOT_REMITTED] };
+
 export const assignment = (
   driver_id: string,
   via: "app" | "phone",

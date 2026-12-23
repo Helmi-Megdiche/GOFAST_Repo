@@ -61,6 +61,9 @@ export const dispatchErrorOf = (error: unknown): ApiError | undefined => {
   // BOR5: decide_pickup_fee refuses with 55000 and the reason as the hint (another decision stands, or nothing to bill).
   if (code === "55000" && (hint === "alreadyDecided" || hint === "notBillable"))
     return new ApiError("STATE_CONFLICT", [{ name: "decision", reason: hint }]);
+  // D8: the total is now above the one the manager approved (0117): the refusal is on the approval, not on the driver.
+  if (code === "DR304" && hint === "cashApprovalOutdated")
+    return new ApiError("RULE_REFUSED", [{ name: "cash_approval", reason: hint }]);
   if ((code === "DR302" || code === "DR304") && typeof hint === "string")
     return new ApiError("RULE_REFUSED", [{ name: "driver_id", reason: hint }]);
   return definerErrorOf(error);
@@ -286,7 +289,7 @@ export class DispatchRepo implements DispatchPort {
       );
       const done = await first(
         tx,
-        sql`select core.assign_mission(${orderId}::uuid, ${driverId}::uuid, ${decision.orderStatus}, ${decision.via}, ${decision.reasonNote}, ${at}::timestamptz) as r`,
+        sql`select core.assign_mission(${orderId}::uuid, ${driverId}::uuid, ${decision.orderStatus}, ${decision.via}, ${decision.reasonNote}, ${at}::timestamptz, ${decision.cashApproval?.reason ?? null}::text, ${decision.cashApproval?.totalMillimes ?? null}::bigint) as r`,
       );
       // A delivery taken on the phone has left: its codes are made now, in the same transaction (LIV-07). Never logged.
       if (done.kind === "delivery" && done.status === "accepted")
@@ -300,6 +303,7 @@ export class DispatchRepo implements DispatchPort {
         via: done.via as "app" | "phone",
         expires_at:
           done.expires_at == null ? null : new Date(done.expires_at as string).toISOString(),
+        ...(done.cash_approved === true ? { cash_approved: true } : {}),
       };
     });
   }

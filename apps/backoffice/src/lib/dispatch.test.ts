@@ -6,6 +6,7 @@ import {
   ASSIGN_REFUSALS,
   DRIVER_REASONS,
   actionsOf,
+  approvalOf,
   assign,
   assignBody,
   atRefusalAlert,
@@ -247,6 +248,103 @@ describe("R302 R304 R305 actionsOf", () => {
     expect(
       actionsOf(driver({ eligible: false, reasons: ["callOnly", "insuranceExpired"] })).phone,
     ).toBe(false);
+  });
+});
+
+const cash = {
+  segment: "b2b",
+  held_millimes: 380_000,
+  to_collect_millimes: 48_500,
+  ceiling_millimes: 400_000,
+} as const;
+const over = (reasons: DispatchDriver["reasons"]) => driver({ eligible: false, cash, reasons });
+
+describe("R304 D8 approvalOf", () => {
+  it("the logistics manager approves a driver over the ceiling, by the app or by phone", () => {
+    expect(approvalOf(over(["onDuty", "free", "cashCeiling"]), "logistics")).toEqual({
+      kind: "approve",
+      offer: true,
+      call: false,
+      cash,
+    });
+  });
+  it("callOnly and positionLost: the phone approval only, with the call link", () => {
+    for (const reason of ["callOnly", "positionLost"] as const)
+      expect(approvalOf(over(["cashCeiling", reason]), "logistics")).toEqual({
+        kind: "approve",
+        offer: false,
+        call: true,
+        cash,
+      });
+  });
+  it("the other roles that assign get the note, with or without the figures (admin reads none)", () => {
+    expect(approvalOf(over(["cashCeiling"]), "operations")).toEqual({ kind: "managerOnly" });
+    expect(approvalOf(driver({ eligible: false, reasons: ["cashCeiling"] }), "admin")).toEqual({
+      kind: "managerOnly",
+    });
+  });
+  it("a role that cannot assign, or no role, gets nothing", () => {
+    expect(approvalOf(over(["cashCeiling"]), "agent")).toBeNull();
+    expect(approvalOf(over(["cashCeiling"]), null)).toBeNull();
+  });
+  it("any other blocking reason, cashNotRemitted included, has no approval", () => {
+    for (const other of [
+      "cashNotRemitted",
+      "offDuty",
+      "notAvailable",
+      "zoneNotCovered",
+      "insuranceExpired",
+      "inspectionExpired",
+    ] as const)
+      for (const role of ["logistics", "operations"] as const)
+        expect(approvalOf(over(["cashCeiling", other]), role), other).toBeNull();
+  });
+  it("no ceiling reason, no approval; no figures, no approval to send", () => {
+    expect(approvalOf(driver({ cash }), "logistics")).toBeNull();
+    expect(approvalOf(over(["callOnly"]), "logistics")).toBeNull();
+    expect(
+      approvalOf(driver({ eligible: false, reasons: ["cashCeiling"] }), "logistics"),
+    ).toBeNull();
+  });
+});
+
+describe("R304 D8 the approval request and its answers", () => {
+  it("assignBody sends the trimmed reason and the total read, never as `reason`", () => {
+    for (const via of ["app", "phone"] as const)
+      expect(
+        assignBody({
+          orderId: O,
+          driverId: D,
+          via,
+          reason: "ignored",
+          approval: { reason: "  Client régulier ", cash },
+        }),
+      ).toEqual({
+        order_id: O,
+        driver_id: D,
+        via,
+        cash_approval: { reason: "Client régulier", total_millimes: 428_500 },
+      });
+    expect(
+      assignBody({
+        orderId: O,
+        driverId: D,
+        via: "app",
+        approval: { reason: "a".repeat(600), cash },
+      }).cash_approval?.reason,
+    ).toHaveLength(500);
+  });
+  it("201 keeps cash_approved, and 422 cashApprovalOutdated is a final refusal", () => {
+    expect(mapAssignAnswer(201, { cash_approved: true })).toMatchObject({
+      status: "created",
+      assignment: { cash_approved: true },
+    });
+    const answer = mapAssignAnswer(
+      422,
+      err("RULE_REFUSED", [{ name: "cash_approval", reason: "cashApprovalOutdated" }]),
+    );
+    expect(answer).toEqual({ status: "refused", reason: "cashApprovalOutdated" });
+    expect([isFinal(answer), dropsKey(answer)]).toEqual([true, true]);
   });
 });
 

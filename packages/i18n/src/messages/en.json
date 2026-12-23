@@ -2729,7 +2729,21 @@
         "phoneAria": "Assigned by phone: {name}",
         "orderNotInPage": "This order is not in this page of the queue.",
         "clearSelection": "Clear the choice",
-        "forbidden": "Your role cannot see the drivers."
+        "forbidden": "Your role cannot see the drivers.",
+        "cash": {
+          "label": "Driver's cash",
+          "held": "Cash in hand",
+          "mission": "This mission",
+          "total": "Total with this mission",
+          "ceilingB2b": "Merchant ceiling",
+          "ceilingB2c": "Private customer ceiling",
+          "over": "Over the ceiling by <amount></amount>"
+        },
+        "managerOnly": "Only the logistics manager can approve a mission over the ceiling.",
+        "approveOffer": "Approve and offer",
+        "approveOfferAria": "Approve and offer to {name}",
+        "approvePhone": "Approve, assigned by phone",
+        "approvePhoneAria": "Approve, assigned by phone: {name}"
       },
       "reasons": {
         "onDuty": "On duty",
@@ -2742,7 +2756,7 @@
         "zoneNotCovered": "Zone not covered",
         "insuranceExpired": "Insurance to renew",
         "inspectionExpired": "Inspection to renew",
-        "cashCeiling": "Cash ceiling reached",
+        "cashCeiling": "Over the cash ceiling",
         "cashNotRemitted": "Cash not handed in"
       },
       "confirm": {
@@ -2757,12 +2771,22 @@
         "sending": "Sending…",
         "retry": "Send the same request again",
         "textOfferDelivery": "Offer the delivery of order <code></code> to {name} in the app. The driver has to accept it.",
-        "textPhoneDelivery": "Record that {name} accepted the delivery of order <code></code> by phone. The parcels go out for delivery at once."
+        "textPhoneDelivery": "Record that {name} accepted the delivery of order <code></code> by phone. The parcels go out for delivery at once.",
+        "titleApproval": "Approve going over the ceiling",
+        "excess": "Excess",
+        "approvalReason": "Reason for the approval",
+        "approvalHint": "Kept in the audit log. {max} characters at most.",
+        "approvalRequired": "Enter the reason for the approval.",
+        "approvalScope": "The approval is for this mission and this driver only, and ends if the offer is refused or expires.",
+        "approve": "Approve"
       },
       "result": {
         "offered": "Offer sent to {name}. It waits for the answer.",
         "assigned": "Order assigned to {name} by phone.",
-        "assignedDelivery": "Delivery given to {name} by phone."
+        "assignedDelivery": "Delivery given to {name} by phone.",
+        "approvedOffered": "Mission approved over the ceiling and offered to {name}.",
+        "approvedAssigned": "Mission approved over the ceiling and assigned to {name} by phone.",
+        "approvedAssignedDelivery": "Mission approved over the ceiling and delivery given to {name} by phone."
       },
       "refusals": {
         "notAssignable": "This order can no longer be assigned (it is not confirmed).",
@@ -2775,7 +2799,7 @@
         "zoneNotCovered": "This driver does not cover the pickup zone.",
         "insuranceExpired": "This driver's insurance is not up to date.",
         "inspectionExpired": "This driver's inspection is not up to date.",
-        "cashCeiling": "This driver has reached the cash ceiling.",
+        "cashCeiling": "This mission would take the driver over the cash ceiling.",
         "cashNotRemitted": "This driver did not hand in the cash on time.",
         "unknown": "The request is refused.",
         "busy": "The service is busy: nothing was written. Send the same request again.",
@@ -2786,7 +2810,8 @@
         "keyReused": "This request was already sent with other content. Reload the queue.",
         "notAssignableDelivery": "This order has no delivery left to assign.",
         "alreadyAssignedDelivery": "A driver already has this delivery.",
-        "zoneNotCoveredDelivery": "This driver does not cover the delivery zone."
+        "zoneNotCoveredDelivery": "This driver does not cover the delivery zone.",
+        "cashApprovalOutdated": "The amount has changed since you read it: check the figures and approve again."
       },
       "map": {
         "title": "Map",
@@ -4340,7 +4365,8 @@
         "parcelWeighed": "Parcel weighed",
         "proof_fileErased": "Proof file erased",
         "account_email_verified": "Account e-mail verified",
-        "account_email_released": "Unverified e-mail removed from the account"
+        "account_email_released": "Unverified e-mail removed from the account",
+        "cashCeilingApproved": "Cash ceiling excess approved"
       },
       "entities": {
         "account": "Account",
@@ -4360,7 +4386,8 @@
         "zone": "Zone",
         "surcharge": "Surcharge",
         "company": "Company",
-        "parcel": "Parcel"
+        "parcel": "Parcel",
+        "mission": "Mission"
       },
       "fields": {
         "name": "Name",
