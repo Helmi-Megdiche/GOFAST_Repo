@@ -1,5 +1,5 @@
-import { isBackofficeRole, safeNext } from "@fastgo/domain";
-import { PAGES_FOR_ALL, canOpen, itemOfSlug, landingSlug, pathOf } from "./nav";
+import { safeNext } from "@fastgo/domain";
+import { PAGES_FOR_ALL, canOpen, isShellRole, itemOfSlug, landingSlug, pathOf } from "./nav";
 
 /** The part of `Me` the guard reads. */
 export type MeLike = { kind: string; role: string | null; name?: string | null };
@@ -19,14 +19,14 @@ export type Decision =
  * What the shell shows, from GET /v1/me (null = 401). The API checks again on every call: this only decides what the browser offers.
  * - no session: the sign-in page;
  * - not a staff account, or a driver: the session is closed and the sign-in page says so neutrally;
- * - a staff account with no back-office role (null, hr, unknown): the "no role yet" page;
+ * - a staff account with no back-office role (null, unknown): the "no role yet" page (hr has one screen, the documents, DR31);
  * - a screen the role may not see: "no access" in place;
  * - "/": the landing page of the role.
  */
 export function guardDecision(me: MeLike | null, target: Target): Decision {
   if (me === null) return { action: "signIn" };
   if (me.kind !== "staff" || me.role === "driver") return { action: "refuse" };
-  if (!isBackofficeRole(me.role)) return { action: "noRole" };
+  if (!isShellRole(me.role)) return { action: "noRole" };
   if (target.kind === "landing") return { action: "landing", slug: landingSlug(me.role) };
   if (itemOfSlug(target.slug) === undefined && !PAGES_FOR_ALL.includes(target.slug))
     return { action: "notFound" };
