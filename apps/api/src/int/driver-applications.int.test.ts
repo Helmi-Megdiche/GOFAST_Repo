@@ -762,6 +762,20 @@ describe("#497: the ceiling of what the applications nobody decided may hold", (
     expect(await usageOf("driverApplications")).toBe(used + part.bytes.length);
   });
 
+  it("BO-11 #497: a replaced file counts until its object is erased: sending one kind again and again reaches the ceiling", async () => {
+    const token = await startToken();
+    const part = png(2_000);
+    const used = await usageOf("driverApplications");
+    ceilings.driverApplications = used + 3 * part.bytes.length;
+    const codes: number[] = [];
+    for (let i = 0; i < 4; i += 1) codes.push((await upload(token, "cin", [part])).statusCode);
+    expect(codes).toEqual([201, 201, 201, 503]);
+    expect(await usageOf("driverApplications")).toBe(used + 3 * part.bytes.length);
+    // The worker's pass deletes the two replaced objects: their room is free again.
+    await runProofFileErasure(workerDb, files);
+    expect((await upload(token, "cin", [part])).statusCode).toBe(201);
+  });
+
   it("BO-11 #497: a draft and a sent application count; a decided one no longer does", async () => {
     const used = await usageOf("driverApplications");
     const { id } = await sent();

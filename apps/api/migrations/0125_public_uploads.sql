@@ -39,6 +39,7 @@ declare
   v_file uuid := gen_random_uuid();
   v_old uuid;
   v_key text;
+  v_size integer;
 begin
   if p_hash is null or p_kind is null or p_at is null or (p_key is not null and p_turn is null) then
     raise exception 'token, kind, time and the turn of a file are required' using errcode = 'null_value_not_allowed';
@@ -68,12 +69,12 @@ begin
               where f.application_id = v_app.id and f.kind = p_kind and f.turn > p_turn) then
     -- #502: an upload received after this one is already stored. The answer is what it would be had this one been stored and then
     -- replaced: `stored`, counted, its object queued for erasure.
-    insert into core.outbox (topic, payload) values ('file.erase', jsonb_build_object('storage_key', p_key));
+    insert into core.outbox (topic, payload) values ('file.erase', jsonb_build_object('storage_key', p_key, 'size_bytes', p_size));
   else
     delete from core.driver_application_files f where f.application_id = v_app.id and f.kind = p_kind returning f.file_id into v_old;
     if v_old is not null then
-      delete from core.files x where x.id = v_old returning x.storage_key into v_key;
-      insert into core.outbox (topic, payload) values ('file.erase', jsonb_build_object('storage_key', v_key));
+      delete from core.files x where x.id = v_old returning x.storage_key, x.size_bytes into v_key, v_size;
+      insert into core.outbox (topic, payload) values ('file.erase', jsonb_build_object('storage_key', v_key, 'size_bytes', v_size));
     end if;
     insert into core.files (id, storage_key, mime_type, size_bytes, sha256, scanned_at, created_at)
       values (v_file, p_key, p_mime, p_size, p_sha, p_at, p_at);
@@ -98,18 +99,26 @@ grant select (size_bytes, created_at) on core.files to fastgo_account_eraser;
 grant create on schema core to fastgo_account_eraser;
 select set_config('role', 'fastgo_account_eraser', true);
 
--- Always three rows. `driverApplications`: the files of applications nobody decided; `claimUploads`: uploaded and not sent; `contact`:
--- the files of the contact form of the 24 hours before p_at.
+-- Always three rows. `driverApplications`: the files of applications nobody decided, and the replaced ones whose object the daily pass has
+-- not deleted yet (else one kind sent again and again would fill the store unseen: 30 files an application); `claimUploads`: uploaded and
+-- not sent; `contact`: the files of the contact form of the 24 hours before p_at.
 create function core.public_upload_usage(p_at timestamptz) returns table (o_area text, o_files bigint, o_bytes bigint)
   language plpgsql stable security definer set search_path = pg_catalog, core, pg_temp as $$
 begin
   if p_at is null then raise exception 'p_at is required' using errcode = 'null_value_not_allowed'; end if;
   return query
-    select 'driverApplications'::text, count(*), coalesce(sum(x.size_bytes), 0)::bigint
-      from core.driver_applications a
-      join core.driver_application_files f on f.application_id = a.id
-      join core.files x on x.id = f.file_id
-     where a.status in ('draft', 'received')
+    select 'driverApplications'::text, count(*), coalesce(sum(s.size), 0)::bigint
+      from (
+        select x.size_bytes::bigint as size
+          from core.driver_applications a
+          join core.driver_application_files f on f.application_id = a.id
+          join core.files x on x.id = f.file_id
+         where a.status in ('draft', 'received')
+        union all
+        select (o.payload ->> 'size_bytes')::bigint
+          from core.outbox o
+         where o.topic = 'file.erase' and o.processed_at is null and o.payload ? 'size_bytes'
+      ) s
     union all
     select 'claimUploads'::text, count(*), coalesce(sum(x.size_bytes), 0)::bigint
       from core.claim_uploads u join core.files x on x.id = u.file_id
