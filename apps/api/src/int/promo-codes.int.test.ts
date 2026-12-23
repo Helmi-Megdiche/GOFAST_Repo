@@ -8,11 +8,13 @@ import { runSmsOutbox } from "../auth/outbox-worker.ts";
 import { createRedis, type Redis } from "../auth/redis.ts";
 import { SessionStore } from "../auth/sessions.ts";
 import { SmsSender } from "../auth/sms.ts";
+import { accountingOptions } from "../accounting/wiring.ts";
 import { authOptions } from "../auth/wiring.ts";
 import { Db } from "../db/index.ts";
 import { dispatchOptions } from "../dispatch/wiring.ts";
 import { DbIdempotencyStore } from "../http/idempotency-db.ts";
 import { invoicesOptions } from "../invoices/wiring.ts";
+import { meOptions } from "../me/wiring.ts";
 import { merchantsOptions } from "../merchants/wiring.ts";
 import { ordersOptions } from "../orders/wiring.ts";
 import { mergeOptions, pricingOptions } from "../pricing/wiring.ts";
@@ -103,6 +105,8 @@ beforeAll(async () => {
     merchantsOptions(deps),
     dispatchOptions(deps),
     invoicesOptions(deps),
+    meOptions(deps),
+    accountingOptions({ db: appDb }),
   );
   app = await createApp(
     { trustProxy: false },
@@ -792,17 +796,48 @@ describe("CMD-10: the life of an order with a code", () => {
     expect(invoice.lines[0].discount_millimes).toBeNull();
   });
 
-  it("a total of 0 is ordered, delivered and invoiced", async () => {
+  it("ESP-05 FIN-09: a total of 0 is ordered, delivered and invoiced, settled from the start in the list, its filter, the amount due and the export", async () => {
     const who = await person("individual");
     const code = await live(amountTerms(1_000_000));
     const order = await orderWith(who, code.code);
     expect(order.total_millimes).toBe(0);
-    const invoice = ok(await call("GET", `/v1/invoices/${await deliver(order.id)}`, { who }));
-    // nothing to pay, so never late; the stored status stays `unpaid` (issue_invoice is not changed here)
-    expect(invoice).toMatchObject({ total_millimes: 0, due_millimes: 0, status: "unpaid" });
+    const id = await deliver(order.id);
+    const invoice = ok(await call("GET", `/v1/invoices/${id}`, { who }));
+    expect(invoice).toMatchObject({
+      total_millimes: 0,
+      due_millimes: 0,
+      status: "paid",
+      overdue: false,
+    });
     expect(invoice.lines).toEqual([
       expect.objectContaining({ net_millimes: 0, discount_millimes: 9500 }),
     ]);
+    // an ordinary invoice beside it: only that one is owed
+    const plain = ok(await place(who, await quote(who)), 201);
+    const owed = await deliver(plain.id);
+    const ids = async (status: string) =>
+      ok(await call("GET", `/v1/invoices?status=${status}`, { who })).items.map((i: Json) => i.id);
+    expect(await ids("unpaid")).toEqual([owed]);
+    expect(await ids("paid")).toEqual([id]);
+    expect(ok(await call("GET", "/v1/me/balance", { who }))).toEqual({
+      return_balance_millimes: 0,
+      amount_due_millimes: plain.total_millimes,
+    });
+    const [day] = await rows(
+      "select to_char(issued_at at time zone 'Africa/Tunis', 'YYYY-MM-DD') as d from gestion.invoices where id = $1",
+      [id],
+    );
+    const file = await app.inject({
+      method: "GET",
+      url: `/v1/accounting-export?kind=invoices&from=${day!.d}&to=${day!.d}`,
+      remoteAddress: nextIp(),
+      headers: { origin: ORIGIN, cookie: `session=${accountant.cookie}` },
+    });
+    expect(file.statusCode, file.body).toBe(200);
+    const line = (number: string) => file.body.split("\r\n").find((l) => l.startsWith(number));
+    expect(line(invoice.number)).toMatch(/,0,0,paid,/);
+    const other = ok(await call("GET", `/v1/invoices/${owed}`, { who }));
+    expect(line(other.number)).toMatch(/,9500,9500,unpaid,/);
   });
 
   it("the code of an order never changes, and a code is never deleted or edited (RV-21)", async () => {
