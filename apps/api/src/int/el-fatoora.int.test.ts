@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { Db } from "../db/index.ts";
 import { FakeTtn } from "../invoices/ttn/fake-ttn.ts";
-import type { TtnClient } from "../invoices/ttn/client.ts";
+import { TtnUnavailableError, type TtnClient } from "../invoices/ttn/client.ts";
 import type { TeifSigner } from "../invoices/ttn/signer.ts";
 import { runTtnOutbox, type TtnRun } from "../invoices/ttn/run-ttn.ts";
 import { UnsignedSigner } from "../invoices/ttn/signer.ts";
@@ -412,7 +412,7 @@ describe("T23 R604: one worker owns a claim", () => {
     await inFlight;
     expect((await submission(inv.id)).attempts).toBe(1);
     // the lease (computed from the batch) is over: B claims the row again, find is null, B submits and TTN accepts
-    expect(await run(real, at(400_000))).toEqual(tally({ claimed: 1, accepted: 1 }));
+    expect(await run(real, at(600_000))).toEqual(tally({ claimed: 1, accepted: 1 }));
     expect((await submission(inv.id)).attempts).toBe(2);
     // A's request now lands: TTN answers duplicate
     release();
@@ -738,7 +738,7 @@ describe("T23 FIN-04 R604: a credit note goes to TTN after its invoice", () => {
     };
     const a = run(slow, at());
     await inFlight;
-    expect(await run(real, at(400_000))).toEqual(tally({ claimed: 1, accepted: 1 }));
+    expect(await run(real, at(600_000))).toEqual(tally({ claimed: 1, accepted: 1 }));
     release();
     expect(await a).toEqual(tally({ claimed: 1, stale: 1 }));
     expect(once(real.received, note.number)).toBe(1);
@@ -856,6 +856,26 @@ describe("T23 FIN-04 R604: a credit note goes to TTN after its invoice", () => {
       expect(submits).toBe(1);
     });
   }
+
+  it("T23 R604 TTN goes down right after a duplicate answer: the duplicate is counted, and the document is never submitted again", async () => {
+    const inv = await invoice();
+    const ttn = new FakeTtn();
+    await ttn.submit("<x/>", { number: inv.number, sellerTaxId: SELLER });
+    let submits = 0;
+    let findDown = true;
+    const client: TtnClient = {
+      find: async () => {
+        if (findDown) throw new TtnUnavailableError();
+        return null;
+      },
+      submit: (x, m) => ((submits += 1), ttn.submit(x, m)),
+    };
+    expect(await run(client, at())).toEqual(tally({ claimed: 1, duplicate: 1 }));
+    findDown = false;
+    expect(await run(client, at(4_000_000))).toEqual(tally({ claimed: 1, duplicate: 1 }));
+    expect(submits).toBe(1);
+    expect(await alertsFor("ttnDuplicate", inv.order)).toHaveLength(1);
+  });
 });
 
 describe("R602 R604 RV-21: the outbox row of a credit note", () => {

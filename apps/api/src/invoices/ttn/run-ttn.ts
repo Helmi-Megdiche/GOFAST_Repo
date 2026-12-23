@@ -60,12 +60,12 @@ export const TTN_CALL_TIMEOUT_MS = 30_000;
 /** PROVISIONAL (INV8): rows claimed per pass. */
 export const TTN_BATCH = 5;
 /**
- * PROVISIONAL (INV8): the lease is computed from the batch so a pass never outlives it: every row may make two calls (find, then submit), each
- * cut at `callTimeoutMs`, so a lease of `limit * 2 * timeout + margin` covers the whole batch even when TTN is slow on every call. With the
- * defaults: 5 * 2 * 30 + 60 = 360 s. (The database also refuses the answer of a worker whose lease is over, whatever happens here.)
+ * PROVISIONAL (INV8): the lease is computed from the batch so a pass never outlives it: every row may make three calls (find, submit, find after a duplicate), each
+ * cut at `callTimeoutMs`, so a lease of `limit * 3 * timeout + margin` covers the whole batch even when TTN is slow on every call. With the
+ * defaults: 5 * 3 * 30 + 60 = 510 s. (The database also refuses the answer of a worker whose lease is over, whatever happens here.)
  */
 export const ttnLeaseSeconds = (limit: number, callTimeoutMs: number): number =>
-  limit * 2 * Math.ceil(callTimeoutMs / 1000) + 60;
+  limit * 3 * Math.ceil(callTimeoutMs / 1000) + 60;
 
 const logger = new Logger("ttn");
 
@@ -213,8 +213,12 @@ export async function runTtnOutbox(
         answer = await withTimeout(client.submit(teif, meta), callTimeoutMs);
       } catch (error) {
         if (!(error instanceof TtnRejectedError && error.code === "duplicate")) throw error;
-        // TTN already has this number: never a real rejection. Take its answer, or look for it later.
-        const found = await withTimeout(client.find(number), callTimeoutMs);
+        // TTN already has this number: never a real rejection. Take its answer, or look for it later. An outage right here must not lose
+        // what TTN just said: the row is counted as a duplicate, so it is never submitted again.
+        const found = await withTimeout(client.find(number), callTimeoutMs).catch((e: unknown) => {
+          if (e instanceof TtnUnavailableError) return null;
+          throw e;
+        });
         if (!found) {
           await unexplained(row);
           continue;
