@@ -165,6 +165,20 @@ paths:
     $ref: paths/drivers.yaml
   /v1/drivers/{id}:
     $ref: paths/driver.yaml
+  /v1/driver-application-uploads:
+    $ref: paths/driver-application-uploads.yaml
+  /v1/driver-application-uploads/documents:
+    $ref: paths/driver-application-documents.yaml
+  /v1/driver-applications:
+    $ref: paths/driver-applications.yaml
+  /v1/driver-applications/{id}:
+    $ref: paths/driver-application.yaml
+  /v1/driver-applications/{id}/documents/{kind}:
+    $ref: paths/driver-application-document.yaml
+  /v1/driver-applications/{id}/accept:
+    $ref: paths/driver-application-accept.yaml
+  /v1/driver-applications/{id}/refuse:
+    $ref: paths/driver-application-refuse.yaml
   /v1/zones:
     $ref: paths/zones.yaml
   /v1/zones/map:

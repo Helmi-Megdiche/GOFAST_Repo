@@ -83,7 +83,14 @@ const CLAIMS = new Set([
  * The public contact form of GH-27 (FE-06) and its captcha. Like the pricing routes, a public route never reaches the owner check; they
  * are listed so the list stays the whole map of the contract.
  */
-const CONTACT = new Set(["getCaptchaChallenge", "createContactRequest"]);
+const CONTACT = new Set([
+  "getCaptchaChallenge",
+  "createContactRequest",
+  // GH-62: public too; the upload token is the proof, checked by the definers of 0121.
+  "startDriverApplication",
+  "addDriverApplicationDocument",
+  "createDriverApplication",
+]);
 
 /**
  * The staff moves of dispatch and incidents (GH-26, 26a). Staff routes: the contract roles say who may call them and the definers
@@ -289,6 +296,12 @@ const DRIVER = new Set([
   "getDriver",
   "createDriver",
   "openDriverPhoneRegistration",
+  // GH-62: the definers of 0121 read the stored role themselves.
+  "listDriverApplications",
+  "getDriverApplication",
+  "getDriverApplicationDocument",
+  "acceptDriverApplication",
+  "refuseDriverApplication",
   // RB4 (BO-11): `core.driver_performance` reads the stored role (DR19) and answers 404 itself.
   "getDriverPerformance",
 ]);

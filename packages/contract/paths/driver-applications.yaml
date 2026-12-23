@@ -1,0 +1,56 @@
+get:
+  operationId: listDriverApplications
+  summary: List the driver applications
+  description: >-
+    Addition to the cahier (BO-11, DR19; the table has no route for drivers). Newest first by submission. An application not sent yet is
+    never listed.
+  tags: [driver]
+  x-roles: [management, operations, logistics, admin]
+  x-replay: none
+  x-cahier: addition
+  parameters:
+    - name: status
+      in: query
+      schema: { $ref: "../schemas/driver-application.yaml#/DriverApplicationStatus" }
+    - $ref: "../parameters.yaml#/Cursor"
+    - $ref: "../parameters.yaml#/Limit"
+  responses:
+    "200":
+      description: One page.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/driver-application.yaml#/DriverApplicationList" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }
+post:
+  operationId: createDriverApplication
+  summary: Send a driver application
+  description: >-
+    Addition to the cahier (BO-11, FE-05). Sends the application of this token once its six documents are stored. Order of the answers:
+    400; 429 (30 an hour per IP, PROVISIONAL); 422 `upload_token` `expired`; 422 `documents.<kind>` `missing`, one for each missing
+    document. The same token sent again after success, while it lasts, answers the same reference and time; the body is then ignored and no
+    second application is made. The answer never says anything about the phone (an account, another application). Retention (PROVISIONAL):
+    not sent, erased by the first daily pass after 24 hours; refused, by the first daily pass after 30 days from the decision; never
+    decided, by the first daily pass after 90 days from the sending.
+  tags: [driver]
+  x-roles: [public]
+  x-replay: state
+  x-cahier: addition
+  security: []
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema: { $ref: "../schemas/driver-application.yaml#/DriverApplicationRequest" }
+  responses:
+    "201":
+      description: Received.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/driver-application.yaml#/DriverApplicationCreated" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "422": { $ref: "../responses/errors.yaml#/RuleRefused" }
+    "429": { $ref: "../responses/errors.yaml#/TooManyAttempts" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

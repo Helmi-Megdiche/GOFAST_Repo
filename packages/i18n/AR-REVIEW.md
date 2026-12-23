@@ -411,6 +411,11 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.actions.customer_suspended` | إيقاف عميل | Client suspendu | [ ] |
 | `backoffice.audit.actions.customer_updated` | تعديل عميل | Client modifié | [ ] |
 | `backoffice.audit.actions.deliveryValidated` | تأكيد التسليم عبر الهاتف | Remise validée par téléphone | [ ] |
+| `backoffice.audit.actions.driverApplication_accepted` | قبول طلب ترشح سائق | Candidature de livreur acceptée | [ ] |
+| `backoffice.audit.actions.driverApplication_documentRead` | الاطلاع على وثيقة من طلب ترشح | Pièce d'une candidature consultée | [ ] |
+| `backoffice.audit.actions.driverApplication_erased` | حذف طلب ترشح سائق | Candidature de livreur effacée | [ ] |
+| `backoffice.audit.actions.driverApplication_received` | استلام طلب ترشح سائق | Candidature de livreur reçue | [ ] |
+| `backoffice.audit.actions.driverApplication_refused` | رفض طلب ترشح سائق | Candidature de livreur refusée | [ ] |
 | `backoffice.audit.actions.driver_account_created` | إنشاء حساب سائق | Compte livreur créé | [ ] |
 | `backoffice.audit.actions.driver_device_enrolled` | تسجيل هاتف سائق | Téléphone de livreur enregistré | [ ] |
 | `backoffice.audit.actions.driver_device_removed` | سحب هاتف سائق | Téléphone de livreur retiré | [ ] |
@@ -484,6 +489,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.entities.codPayout` | تحويل الدفع عند الاستلام | Reversement COD | [ ] |
 | `backoffice.audit.entities.company` | شركة | Société | [ ] |
 | `backoffice.audit.entities.customer` | حريف | Client | [ ] |
+| `backoffice.audit.entities.driverApplication` | طلب ترشح سائق | Candidature de livreur | [ ] |
 | `backoffice.audit.entities.driver_device` | هاتف سائق | Téléphone de livreur | [ ] |
 | `backoffice.audit.entities.loss_declaration` | تصريح بالضياع | Déclaration de perte | [ ] |
 | `backoffice.audit.entities.mission` | مهمة | Mission | [ ] |

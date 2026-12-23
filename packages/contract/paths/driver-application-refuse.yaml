@@ -1,0 +1,32 @@
+post:
+  operationId: refuseDriverApplication
+  summary: Refuse a driver application
+  description: >-
+    Addition to the cahier (BO-11, DR19: Logistique and Admin). The reason is internal; the applicant is not told by the system.
+    404; 409 `status` `alreadyDecided`. The application is erased by the first daily pass after 30 days (PROVISIONAL).
+  tags: [driver]
+  x-roles: [logistics, admin]
+  x-replay: state
+  x-cahier: addition
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema: { $ref: "../schemas/common.yaml#/ResourceId" }
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema: { $ref: "../schemas/driver-application.yaml#/DriverApplicationRefuse" }
+  responses:
+    "200":
+      description: Refused.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/driver-application.yaml#/DriverApplication" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "409": { $ref: "../responses/errors.yaml#/StateConflict" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

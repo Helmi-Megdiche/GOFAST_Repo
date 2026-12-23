@@ -1,0 +1,26 @@
+post:
+  operationId: startDriverApplication
+  summary: Start a driver application
+  description: >-
+    Addition to the cahier (BO-11, FE-05). A solved captcha gives an upload token. Nothing personal is taken here. Order of the answers:
+    400; 429 (10 an hour per IP, PROVISIONAL); 422 RULE_REFUSED (`captcha`, `failed`). The token lasts 24 hours (PROVISIONAL).
+  tags: [driver]
+  x-roles: [public]
+  x-replay: none
+  x-cahier: addition
+  security: []
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema: { $ref: "../schemas/driver-application.yaml#/DriverApplicationStart" }
+  responses:
+    "201":
+      description: The token.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/driver-application.yaml#/DriverApplicationUpload" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "429": { $ref: "../responses/errors.yaml#/TooManyAttempts" }
+    "422": { $ref: "../responses/errors.yaml#/RuleRefused" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

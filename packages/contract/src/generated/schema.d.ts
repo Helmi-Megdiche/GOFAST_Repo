@@ -889,6 +889,150 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/driver-application-uploads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start a driver application
+         * @description Addition to the cahier (BO-11, FE-05). A solved captcha gives an upload token. Nothing personal is taken here. Order of the answers: 400; 429 (10 an hour per IP, PROVISIONAL); 422 RULE_REFUSED (`captcha`, `failed`). The token lasts 24 hours (PROVISIONAL).
+         */
+        post: operations["startDriverApplication"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/driver-application-uploads/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add one document to a driver application
+         * @description Addition to the cahier (BO-11, FE-05). One file per request, 5 MB at most, jpeg, png, webp or pdf (read from the first bytes); it is scanned before it is stored. A kind sent again replaces the file (the old one is erased). Order of the answers: 400 on `file` (`required`, `tooMany`, `tooLarge`, `badType`); 422 `upload_token` `expired` (one answer for an unknown, expired or already sent token); 422 `file` `tooManyUploads` (30 files stored for one application, PROVISIONAL); 422 `file` `infected`; 503. A visitor may have 3 uploads at once (PROVISIONAL), and only so many are read at once for everyone: else 429 with Retry-After, so send them one after another.
+         */
+        post: operations["addDriverApplicationDocument"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/driver-applications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the driver applications
+         * @description Addition to the cahier (BO-11, DR19; the table has no route for drivers). Newest first by submission. An application not sent yet is never listed.
+         */
+        get: operations["listDriverApplications"];
+        put?: never;
+        /**
+         * Send a driver application
+         * @description Addition to the cahier (BO-11, FE-05). Sends the application of this token once its six documents are stored. Order of the answers: 400; 429 (30 an hour per IP, PROVISIONAL); 422 `upload_token` `expired`; 422 `documents.<kind>` `missing`, one for each missing document. The same token sent again after success, while it lasts, answers the same reference and time; the body is then ignored and no second application is made. The answer never says anything about the phone (an account, another application). Retention (PROVISIONAL): not sent, erased by the first daily pass after 24 hours; refused, by the first daily pass after 30 days from the decision; never decided, by the first daily pass after 90 days from the sending.
+         */
+        post: operations["createDriverApplication"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/driver-applications/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read one driver application
+         * @description Addition to the cahier (BO-11, DR19). An application not sent yet is 404.
+         */
+        get: operations["getDriverApplication"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/driver-applications/{id}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept a driver application
+         * @description Addition to the cahier (BO-11, DR19: Logistique and Admin). Creates the driver account (as `createDriver`) with the name of the application and its phone, or `phone` when given (the applicant's number may already be a customer's account), in one transaction; `openDriverPhoneRegistration` comes next. Order of the answers: 400; 429 (the same counter and limit as `createDriver`, PROVISIONAL); 404; 409 `status` `alreadyDecided`; 422 `phone` `phoneTaken`, with nothing written (the application stays received).
+         */
+        post: operations["acceptDriverApplication"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/driver-applications/{id}/documents/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a document of a driver application
+         * @description Addition to the cahier (BO-11, DR19). The bytes, to be saved (`Content-Disposition: attachment`, the name is `<reference>-<kind>.<ext>`), never cached. Each opening is written in the audit log. 404 for an application not sent or a document it does not have; 503 when the store is down.
+         */
+        get: operations["getDriverApplicationDocument"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/driver-applications/{id}/refuse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Refuse a driver application
+         * @description Addition to the cahier (BO-11, DR19: Logistique and Admin). The reason is internal; the applicant is not told by the system. 404; 409 `status` `alreadyDecided`. The application is erased by the first daily pass after 30 days (PROVISIONAL).
+         */
+        post: operations["refuseDriverApplication"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/driver/devices/{device_id}": {
         parameters: {
             query?: never;
@@ -2125,7 +2269,7 @@ export interface paths {
         put?: never;
         /**
          * A lost parcel is found (back to the depot)
-         * @description DR10 (depot work, Admin included). A parcel declared lost that turns up goes back to `at_depot`; a final order stays final (H4). Replay by state: a parcel already in `at_depot` answers 200 again with no new event. Refusals, with nothing written: 409 STATE_CONFLICT, reason `staleFrom` (the parcel is not in `from`) or `notLost`.
+         * @description DR10 (depot work, Admin included). A parcel declared lost that turns up goes back to `at_depot`; a final order stays final (H4). A delivery offer nobody accepted is withdrawn when this parcel adds cash that takes its driver past R304, also when the logistics manager had approved the smaller total; the order then waits in the dispatch queue. Replay by state: a parcel already in `at_depot` answers 200 again with no new event. Refusals, with nothing written: 409 STATE_CONFLICT, reason `staleFrom` (the parcel is not in `from`) or `notLost`.
          */
         post: operations["foundParcel"];
         delete?: never;
@@ -2210,7 +2354,7 @@ export interface paths {
         put?: never;
         /**
          * Try a failed delivery again (back to the depot)
-         * @description DR10, R501. A parcel whose delivery failed goes back to `at_depot`; the next delivery leaves with a driver (#49, #50). Never to `in_transit` (R2). Replay by state: a parcel already in `at_depot` answers 200 again with no new event. Refusals, with nothing written: 409 STATE_CONFLICT, reason `staleFrom` (the parcel is not in `from`) or `notRetryable`. Once the parcel failed two times (R501, `DELIVERY_ATTEMPTS_MAX`), 422 RULE_REFUSED with the reason `attemptsExhausted`: only a return remains.
+         * @description DR10, R501. A parcel whose delivery failed goes back to `at_depot`; the next delivery leaves with a driver (#49, #50). Never to `in_transit` (R2). A delivery offer nobody accepted is withdrawn when this parcel adds cash that takes its driver past R304, also when the logistics manager had approved the smaller total; the order then waits in the dispatch queue. Replay by state: a parcel already in `at_depot` answers 200 again with no new event. Refusals, with nothing written: 409 STATE_CONFLICT, reason `staleFrom` (the parcel is not in `from`) or `notRetryable`. Once the parcel failed two times (R501, `DELIVERY_ATTEMPTS_MAX`), 422 RULE_REFUSED with the reason `attemptsExhausted`: only a return remains.
          */
         post: operations["retryParcel"];
         delete?: never;
@@ -4504,6 +4648,102 @@ export interface components {
         DispatchZoneList: {
             /** @description By French name. Not paged, the map needs all of them. */
             items: components["schemas"]["DispatchZone"][];
+        };
+        DriverApplication: {
+            decided_at: components["schemas"]["UtcTimestamp"] | null;
+            decided_by: {
+                id: components["schemas"]["ResourceId"];
+                name: string;
+            } | null;
+            documents: components["schemas"]["DriverApplicationDocument"][];
+            driver_id: components["schemas"]["ResourceId"] | null;
+            /** @description The application is erased by the first daily pass after this time (PROVISIONAL retention). Null when accepted (kept with the driver's file). */
+            erase_at: components["schemas"]["UtcTimestamp"] | null;
+            full_name: string;
+            id: components["schemas"]["ResourceId"];
+            phone: components["schemas"]["PhoneE164"];
+            reference: string;
+            /** @description Internal. The system never sends it to the applicant. */
+            refusal_reason: string | null;
+            /** @description Other applications sent with this phone and still kept. */
+            same_phone_count: number;
+            status: components["schemas"]["DriverApplicationStatus"];
+            submitted_at: components["schemas"]["UtcTimestamp"];
+            vehicle: components["schemas"]["VehicleKind"];
+        };
+        DriverApplicationAccept: {
+            /** @description The driver's number when it is not the one of the application. */
+            phone?: components["schemas"]["PhoneE164"];
+        };
+        DriverApplicationCreated: {
+            received_at: components["schemas"]["UtcTimestamp"];
+            reference: string;
+        };
+        DriverApplicationDocument: {
+            /** @enum {string} */
+            content_type: "image/jpeg" | "image/png" | "image/webp" | "application/pdf";
+            kind: components["schemas"]["DriverApplicationKind"];
+            size_bytes: number;
+            uploaded_at: components["schemas"]["UtcTimestamp"];
+        };
+        /** @description A `multipart/form-data` body with the token, the kind and one file part named `file`. Each text field is sent once. */
+        DriverApplicationDocumentInput: {
+            /** Format: binary */
+            file: string;
+            kind: components["schemas"]["DriverApplicationKind"];
+            upload_token: string;
+        };
+        DriverApplicationDocumentStored: {
+            /** @enum {string} */
+            content_type: "image/jpeg" | "image/png" | "image/webp" | "application/pdf";
+            kind: components["schemas"]["DriverApplicationKind"];
+            size_bytes: number;
+        };
+        DriverApplicationItem: {
+            decided_at: components["schemas"]["UtcTimestamp"] | null;
+            /** @description The application is erased by the first daily pass after this time (PROVISIONAL retention). Null when accepted (kept with the driver's file). */
+            erase_at: components["schemas"]["UtcTimestamp"] | null;
+            full_name: string;
+            id: components["schemas"]["ResourceId"];
+            phone: components["schemas"]["PhoneE164"];
+            reference: string;
+            /** @description Other applications sent with this phone and still kept. */
+            same_phone_count: number;
+            status: components["schemas"]["DriverApplicationStatus"];
+            submitted_at: components["schemas"]["UtcTimestamp"];
+            vehicle: components["schemas"]["VehicleKind"];
+        };
+        /**
+         * @description BO-11, FE-05. The documents GOFAST asks a candidate for (`docs/spec/reponses-gofast.md`, page "Devenir livreur"); nothing else without legal advice. The list is DRIVER_APPLICATION_KINDS of packages/domain.
+         * @enum {string}
+         */
+        DriverApplicationKind: "cin" | "licence" | "registration" | "insurance" | "vehicle_photo" | "bank_details";
+        DriverApplicationList: {
+            items: components["schemas"]["DriverApplicationItem"][];
+            /** @description Pass it as `cursor` for the next page. Null on the last page. */
+            next_cursor: string | null;
+        };
+        DriverApplicationRefuse: {
+            /** @description Free text, internal. Stored trimmed; blank answers 400 `minLength`, a NUL character `invalid`. */
+            reason: string;
+        };
+        DriverApplicationRequest: {
+            /** @description As `DriverCreate.name`. */
+            full_name: string;
+            phone: components["schemas"]["PhoneE164"];
+            upload_token: string;
+            vehicle: components["schemas"]["VehicleKind"];
+        };
+        DriverApplicationStart: {
+            /** @description The solved challenge of `getCaptchaChallenge`, as in the contact form. */
+            altcha: string;
+        };
+        /** @enum {string} */
+        DriverApplicationStatus: "received" | "accepted" | "refused";
+        DriverApplicationUpload: {
+            expires_at: components["schemas"]["UtcTimestamp"];
+            /** @description Proves the right to add to this application. Only its hash is stored; it is never in a URL. */
+            upload_token: string;
         };
         /** @description BO-11, DR27, screen A13: the cash a driver holds now against the ceilings (R304, R701), and the gaps of their sessions counted over the last 30 days in Africa/Tunis, today included (R703; the 30 days are PROVISIONAL, from the A13 mockup). Missing and extra money are never netted. */
         DriverCash: {
@@ -9501,6 +9741,249 @@ export interface operations {
             };
             401: components["responses"]["AuthRequired"];
             403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    startDriverApplication: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DriverApplicationStart"];
+            };
+        };
+        responses: {
+            /** @description The token. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriverApplicationUpload"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            422: components["responses"]["RuleRefused"];
+            429: components["responses"]["TooManyAttempts"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    addDriverApplicationDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["DriverApplicationDocumentInput"];
+            };
+        };
+        responses: {
+            /** @description Stored. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriverApplicationDocumentStored"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            422: components["responses"]["RuleRefused"];
+            429: components["responses"]["TooManyAttempts"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ProviderUnavailable"];
+        };
+    };
+    listDriverApplications: {
+        parameters: {
+            query?: {
+                /** @description The `next_cursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Page size. Default 20, maximum 100. Both are provisional values of the settings; the schema keeps the provisional maximum. */
+                limit?: components["parameters"]["Limit"];
+                status?: components["schemas"]["DriverApplicationStatus"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriverApplicationList"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createDriverApplication: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DriverApplicationRequest"];
+            };
+        };
+        responses: {
+            /** @description Received. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriverApplicationCreated"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            422: components["responses"]["RuleRefused"];
+            429: components["responses"]["TooManyAttempts"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getDriverApplication: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["schemas"]["ResourceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The application. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriverApplication"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    acceptDriverApplication: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["schemas"]["ResourceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DriverApplicationAccept"];
+            };
+        };
+        responses: {
+            /** @description Accepted. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriverApplication"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
+            422: components["responses"]["RuleRefused"];
+            429: components["responses"]["TooManyAttempts"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getDriverApplicationDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["schemas"]["ResourceId"];
+                kind: components["schemas"]["DriverApplicationKind"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    "Content-Disposition"?: string;
+                    "X-Content-Type-Options"?: "nosniff";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                    "image/jpeg": string;
+                    "image/png": string;
+                    "image/webp": string;
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ProviderUnavailable"];
+        };
+    };
+    refuseDriverApplication: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["schemas"]["ResourceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DriverApplicationRefuse"];
+            };
+        };
+        responses: {
+            /** @description Refused. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriverApplication"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
             500: components["responses"]["InternalError"];
         };
     };

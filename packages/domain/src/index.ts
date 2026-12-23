@@ -8,6 +8,7 @@ export * from "./claims/attachments";
 export * from "./claims/state";
 export * from "./code128";
 export * from "./digits";
+export * from "./driver/application";
 export * from "./driver/constants";
 export * from "./driver/mission";
 export * from "./driver/offline-code";

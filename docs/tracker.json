@@ -212,7 +212,7 @@
   "BO-11": {
    "state": "partial",
    "name": "Drivers: file, documents, zones, cash",
-   "note": "List, creation, phone registration, papers with their end date, performance and cash done (RB4); applications not built (RA5)"
+   "note": "List, creation, phone registration, papers with their end date, performance and cash done (RB4); driver applications on the API: apply with papers, accept, refuse (RA5). Left: the website form (RC8) and the A14 screen (RB5) on it"
   },
   "BO-12": {
    "state": "done",
@@ -1149,6 +1149,13 @@
    "prs": [475]
   },
   {
+   "id": "RA5",
+   "group": "borest",
+   "title": "Driver applications: apply with the papers, staff list, accept or refuse (API)",
+   "state": "done",
+   "prs": [494]
+  },
+  {
    "id": "RA6",
    "group": "borest",
    "title": "Orders of late payers and of customers with repeated refusals wait for an agent",
@@ -1196,6 +1203,13 @@
    "title": "The cash ceiling is checked before the delivery at the end of a pickup, and counts the missions already given",
    "state": "done",
    "prs": [492]
+  },
+  {
+   "id": "RA15",
+   "group": "borest",
+   "title": "A delivery offer is withdrawn when a parcel brought back to the depot takes its driver past the cash ceiling",
+   "state": "done",
+   "prs": [495]
   },
   {
    "id": "RC5",
