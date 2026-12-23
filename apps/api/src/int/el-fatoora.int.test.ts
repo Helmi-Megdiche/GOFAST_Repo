@@ -887,7 +887,8 @@ describe("R602 R604 RV-21: the outbox row of a credit note", () => {
       "utf8",
     );
     const block = /-- backfill:begin\n([\s\S]*?)-- backfill:end/.exec(sqlFile)![1]!;
-    for (const _ of [1, 2]) {
+    // twice: running it again adds nothing and does not fail
+    for (let run_ = 0; run_ < 2; run_++) {
       await c.query("begin");
       await c.query("set local role fastgo_migrator");
       await c.query(block);

@@ -822,3 +822,23 @@ for (const [id, kind, label] of [
     await expect(row).not.toContainText("annulation");
   });
 }
+
+test("FIN-04 R604: an issued credit note shows where it is with TTN on A20, in fr and ar at 360 px", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await signIn(page, invoiceApi(), "accountant");
+  const row = page.locator("[data-credit-note]");
+  await page.goto(`/fr/factures/${INV_PAID}`);
+  await expect(row).toContainText("El Fatoora");
+  await expect(row).toContainText("Accepté");
+  await expect(row).toContainText("TTN-TEST-AV-0001");
+  await checkPage(page, LOCALES[0]);
+  await page.goto(`/ar/factures/${INV_PAID}`);
+  await expect(row).toContainText("مقبول");
+  await checkPage(page, LOCALES[1]);
+  // not issued yet: nothing to say about TTN
+  await page.goto(`/fr/factures/${INV_UNPAID}`);
+  await expect(row).toContainText("Retard de livraison");
+  await expect(row).not.toContainText("El Fatoora");
+});

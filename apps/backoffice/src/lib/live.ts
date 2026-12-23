@@ -37,6 +37,8 @@ export const ALERT_KINDS: readonly StaffAlertKind[] = [
   "driverAlertsRepeated",
   "ttnDown",
   "ttnRejected",
+  "ttnCreditNoteRejected",
+  "ttnDuplicate",
   "confirmationWaiting",
   "attemptsExhausted",
   "agentValidationRequested",
