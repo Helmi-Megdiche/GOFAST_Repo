@@ -99,6 +99,17 @@ describe("LIV-10 AL15 pending list", () => {
     expect(retry).toHaveBeenCalledTimes(1);
   });
 
+  it("LIV-10 #490 AL15 speaks of one action in the singular, of several in the plural", async () => {
+    delivery.items = [proof];
+    await render(<PendingScreen />);
+    expect(host.textContent).toContain("Elle partira dès le retour du réseau.");
+    act(() => root.unmount());
+    host.remove();
+    delivery.items = [proof, cash];
+    await render(<PendingScreen />);
+    expect(host.textContent).toContain("Elles partiront dès le retour du réseau.");
+  });
+
   it("LIV-10 an empty queue says so", async () => {
     delivery.items = [];
     await render(<PendingScreen />);

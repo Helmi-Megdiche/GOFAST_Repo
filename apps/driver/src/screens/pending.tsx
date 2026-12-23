@@ -125,7 +125,7 @@ export function PendingScreen() {
         ) : (
           <>
             <StepHeading>{t("bannerTitle", { count: items.length })}</StepHeading>
-            <p className="text-sm text-muted">{t("body")}</p>
+            <p className="text-sm text-muted">{t("body", { count: items.length })}</p>
             {phonePlatform() === "ios" ? (
               <p className="text-sm font-semibold">{t("keepOpen")}</p>
             ) : null}

@@ -6435,7 +6435,7 @@
       "offlineTitle": "Hors ligne",
       "waitingTitle": "Envoi en attente",
       "canContinue": "Vous pouvez continuer",
-      "body": "Elles partiront dès le retour du réseau. Ne désinstallez pas l'application.",
+      "body": "{count, plural, one {Elle partira} other {Elles partiront}} dès le retour du réseau. Ne désinstallez pas l'application.",
       "listLabel": "Actions en attente",
       "proofTitle": "Remise <ltr>{code}</ltr>",
       "proofCodeChecked": "{time}, code vérifié sur place",

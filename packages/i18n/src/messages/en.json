@@ -6435,7 +6435,7 @@
       "offlineTitle": "Offline",
       "waitingTitle": "Sending pending",
       "canContinue": "You can carry on",
-      "body": "They will be sent as soon as the network is back. Do not uninstall the app.",
+      "body": "{count, plural, one {It will be sent} other {They will be sent}} as soon as the network is back. Do not uninstall the app.",
       "listLabel": "Pending actions",
       "proofTitle": "Hand-over <ltr>{code}</ltr>",
       "proofCodeChecked": "{time}, code checked on site",
