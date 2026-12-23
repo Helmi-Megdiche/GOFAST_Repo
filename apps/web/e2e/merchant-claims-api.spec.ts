@@ -134,6 +134,7 @@ async function fakeApi(
         google: false,
         locale: "fr",
         notifications: NOTIFICATIONS,
+        suspended: false,
       } satisfies S["Me"]),
   };
   await page.route("**/v1/**", async (route: Route) => {

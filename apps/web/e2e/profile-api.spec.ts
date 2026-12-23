@@ -37,6 +37,7 @@ const meBody = (over: Record<string, unknown> = {}) => ({
   google: false,
   locale: "fr",
   notifications: NOTIFICATIONS,
+  suspended: false,
   ...over,
 });
 

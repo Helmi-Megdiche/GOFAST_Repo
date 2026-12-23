@@ -57,6 +57,7 @@ const me = (userId: string) => ({
   google: false,
   locale: "fr",
   notifications: {},
+  suspended: false,
 });
 
 beforeEach(() => {

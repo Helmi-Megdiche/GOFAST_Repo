@@ -34,6 +34,7 @@ const ME: Me = {
   google: false,
   locale: "fr",
   notifications: { sms: true, email: false, offers: false },
+  suspended: false,
 };
 
 const parcel = (over: Partial<Parcel> = {}): Parcel => ({

@@ -183,6 +183,7 @@ const ME: components["schemas"]["Me"] = {
   google: false,
   locale: "fr",
   notifications: { sms: true, email: false, offers: false },
+  suspended: false,
 };
 
 const main = (page: Page) => page.locator("main");

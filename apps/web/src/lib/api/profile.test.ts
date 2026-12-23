@@ -40,6 +40,7 @@ function me(over: Record<string, unknown> = {}) {
     google: false,
     locale: "ar",
     notifications: { sms: true, email: false, offers: true },
+    suspended: false,
     ...over,
   };
 }

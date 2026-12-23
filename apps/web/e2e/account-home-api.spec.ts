@@ -36,6 +36,7 @@ const ME: Me = {
   google: false,
   locale: "fr",
   notifications: NOTIFICATIONS,
+  suspended: false,
 };
 
 const order = (over: Partial<Order> = {}): Order => ({

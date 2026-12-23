@@ -24,6 +24,7 @@ Me:
       google,
       locale,
       notifications,
+      suspended,
     ]
   additionalProperties: false
   properties:
@@ -60,6 +61,11 @@ Me:
       description: True while a Google account is linked (R103).
     locale: { $ref: "common.yaml#/Locale" }
     notifications: { $ref: "#/NotificationPrefs" }
+    suspended:
+      type: boolean
+      description: >-
+        BO-10, BOR8: true while GOFAST staff have suspended this customer (for a merchant's member, the company), so a new order is
+        refused with 422 `accountSuspended`; always false for staff; the reason is never given here.
 MeChange:
   type: object
   description: R902. Only the fields sent change. The phone is read-only in L1.

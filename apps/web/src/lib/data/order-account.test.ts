@@ -25,6 +25,7 @@ const me = (over: Record<string, unknown> = {}) => ({
   google: false,
   locale: "fr",
   notifications: {},
+  suspended: false,
   ...over,
 });
 

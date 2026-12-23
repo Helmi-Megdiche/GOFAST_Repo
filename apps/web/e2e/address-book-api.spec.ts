@@ -48,6 +48,7 @@ const me = {
   google: false,
   locale: "fr",
   notifications: NOTIFICATIONS,
+  suspended: false,
 };
 
 const MOCK_ADDRESS_LABEL = "Maison fixture";

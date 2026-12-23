@@ -119,6 +119,7 @@ async function fakeApi(
           google: false,
           locale: "fr",
           notifications: NOTIFICATIONS,
+          suspended: false,
         },
       };
     } else if (key === "POST /v1/orders") {

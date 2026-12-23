@@ -38,6 +38,7 @@ export const meFor = (over: Partial<Me> = {}): Me => ({
   google: false,
   locale: "fr",
   notifications: { sms: true, email: false, offers: false },
+  suspended: false,
   ...over,
 });
 
