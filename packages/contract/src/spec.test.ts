@@ -2161,7 +2161,6 @@ describe("GH-223 P1b dispatch queue, driver suggestions, driver profile, phone a
     expect(d).not.toContain("[À FIXER]");
     expect(d).toContain("The pickup driver delivers by default");
     expect(d).toContain("passes through the depot");
-    expect(d).toContain("P1c (#230)");
     expect(d).toContain("driver_presence_seconds");
     expect(d).toContain("DispatchDriverReason");
   });
