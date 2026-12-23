@@ -68,7 +68,8 @@ export const DOCUMENTS: Readonly<Record<DocumentKind, DocumentRule>> = {
   },
   delivery_proof: {
     link: "order",
-    readers: ["operations", "agent", "logistics", "customer_service", "admin"],
+    // As the proofs of a claim (`getTicketProofs`): not logistics.
+    readers: ["operations", "agent", "customer_service", "admin"],
     adders: [],
     managers: [],
     hasExpiry: false,

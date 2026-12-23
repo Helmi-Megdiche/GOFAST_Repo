@@ -33,7 +33,7 @@ const CELLS: Record<DocumentKind, readonly Cell[]> = {
   //                  Dir  Ops  Agt  Log  SC   Cpt  Cai  Adm  RH
   invoice:           ["R", "R", "-", "-", "R", "R", "-", "R", "-"],
   credit_note:       ["R", "R", "-", "-", "R", "R", "-", "R", "-"],
-  delivery_proof:    ["-", "R", "R", "R", "R", "-", "-", "R", "-"],
+  delivery_proof:    ["-", "R", "R", "-", "R", "-", "-", "R", "-"],
   order_document:    ["-", "R", "A", "A", "A", "-", "-", "M", "-"],
   customer_document: ["R", "R", "A", "-", "A", "A", "-", "M", "-"],
   contract:          ["R", "R", "-", "-", "-", "A", "-", "M", "-"],

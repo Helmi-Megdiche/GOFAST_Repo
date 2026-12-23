@@ -276,7 +276,12 @@ async function storedFile(prefix: string, type: string, bytes: Buffer, at?: stri
 /** One proof image of the order's first parcel; `kinds` are the proofs that share it. */
 async function proofImage(
   order: { id: string; parcels: string[] },
-  o: { kinds?: ("photo" | "signature")[]; type?: string; at?: string } = {},
+  o: {
+    kinds?: ("photo" | "signature")[];
+    type?: string;
+    at?: string;
+    verdict?: "verified" | "rejected";
+  } = {},
 ): Promise<string> {
   const driver = await account(testDb, "driver");
   const mission = await seedMission(testDb, order.id, driver);
@@ -287,12 +292,26 @@ async function proofImage(
      values ($1, $2, $3, coalesce($4::timestamptz, now())) returning id`,
     [mission, file.id, driver, o.at ?? null],
   );
-  for (const kind of o.kinds ?? ["photo"])
-    await q("insert into core.proofs (parcel_id, kind, file_id) values ($1, $2, $3)", [
-      order.parcels[0],
-      kind,
-      file.id,
-    ]);
+  for (const kind of o.kinds ?? ["photo"]) {
+    const proof = await one(
+      "insert into core.proofs (parcel_id, kind, file_id) values ($1, $2, $3) returning id",
+      [order.parcels[0], kind, file.id],
+    );
+    const verdict = o.verdict ?? "verified";
+    await q(
+      `insert into core.proof_attempts (parcel_id, mission_id, driver_id, client_event_id, occurred_at, received_at, checked_offline,
+          offline_failed_attempts, verdict, reason, proof_id)
+       values ($1, $2, $3, gen_random_uuid(), now(), now(), false, 0, $4, $5, $6)`,
+      [
+        order.parcels[0],
+        mission,
+        driver,
+        verdict,
+        verdict === "rejected" ? "stateChanged" : null,
+        proof.id,
+      ],
+    );
+  }
   return id as string;
 }
 
@@ -599,7 +618,7 @@ describe("DR31 GES-02: who reads, opens, adds and removes each kind", () => {
     expect((await call("DELETE", `/v1/documents/${randomUUID()}`)).statusCode).toBe(401);
   }, 120_000);
 
-  it("DR31: a removed document leaves the list, cannot be opened or removed again, keeps its file, and is in the audit log", async () => {
+  it("DR31: a removed document leaves the list, cannot be opened, keeps its file, and is in the audit log once however often it is sent", async () => {
     const doc = (await added(people.hr, "driver_document")) as { id: string; source: string };
     const row = await one(
       "select f.storage_key as key from core.documents d join core.files f on f.id = d.file_id where d.id = $1",
@@ -608,7 +627,14 @@ describe("DR31 GES-02: who reads, opens, adds and removes each kind", () => {
     expect((await call("DELETE", `/v1/documents/${doc.id}`, people.hr)).statusCode).toBe(204);
     expect((await list(admin)).map((i) => i.id)).not.toContain(doc.id);
     expect((await call("GET", fileUrl(doc), admin)).statusCode).toBe(404);
-    expect((await call("DELETE", `/v1/documents/${doc.id}`, admin)).statusCode).toBe(404);
+    for (const who of [people.hr, admin])
+      expect((await call("DELETE", `/v1/documents/${doc.id}`, who)).statusCode).toBe(204);
+    expect((await call("DELETE", `/v1/documents/${doc.id}`, people.logistics)).statusCode).toBe(
+      403,
+    );
+    expect((await call("DELETE", `/v1/documents/${doc.id}`, people.accountant)).statusCode).toBe(
+      404,
+    );
     expect(files.objects.has(row.key)).toBe(true);
     expect(await auditOf("document.removed", doc.id)).toEqual([
       {
@@ -717,6 +743,15 @@ describe("DR31 GES-02: the list", () => {
     expect(items.map((i) => i.id).sort()).toEqual([shared, signature].sort());
     expect(items.find((i) => i.id === shared)!.name).toBe(`${order.tracking}-photo.jpg`);
     expect(items.find((i) => i.id === signature)!.name).toBe(`${order.tracking}-signature.png`);
+  });
+
+  it("DR31: an image of a proof the server refused is not listed and cannot be opened", async () => {
+    const order = await orderOf();
+    const refused = await proofImage(order, { verdict: "rejected" });
+    expect(await list(admin, `&link_type=order&link_id=${order.id}`)).toEqual([]);
+    expect((await call("GET", fileUrl({ source: "proof", id: refused }), admin)).statusCode).toBe(
+      404,
+    );
   });
 
   it("DR31: the invoice of a company links the company, of a private or light account the account", async () => {
@@ -869,6 +904,10 @@ describe("DR31 GES-02: what a new document can be linked to", () => {
     expect(await found("customer_document", phone_e164)).toEqual([
       [private_.id, "Quartz Particulier"],
     ]);
+    for (const typed of [phone_e164.slice(4), `${phone_e164.slice(4, 6)} ${phone_e164.slice(6)}`])
+      expect(await found("customer_document", typed), typed).toEqual([
+        [private_.id, "Quartz Particulier"],
+      ]);
     expect(await found("customer_document", phone_e164.slice(0, -1))).toEqual([]);
     expect(await found("contract", "quartz")).toEqual([[co, "Quartz Commerce"]]);
     expect(await found("contract", phone_e164)).toEqual([]);
@@ -961,6 +1000,18 @@ describe("DR31 GES-02: adding a document", () => {
     await upload(admin, { kind: "order_document", link_id: randomUUID() });
     await upload(people.hr, { kind: "contract", link_id: targets.contract });
     expect(scanner.scanned.length).toBe(scans);
+  });
+
+  it("DR31: an addition is in the audit log, with ids only", async () => {
+    const doc = await added(people.logistics, "driver_document");
+    expect(await auditOf("document.added", doc.id as string)).toEqual([
+      {
+        actor_id: people.logistics.id,
+        actor_role: "logistics",
+        entity: "document",
+        details: { kind: "driver_document", link_id: (doc.link as { id: string }).id },
+      },
+    ]);
   });
 
   it("DR31: an expiry date is kept and shown", async () => {

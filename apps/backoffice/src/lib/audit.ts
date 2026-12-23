@@ -48,6 +48,7 @@ const ACTIONS = [
   "customer.updated",
   "customerLookup",
   "deliveryValidated",
+  "document.added",
   "document.erased",
   "document.read",
   "document.removed",

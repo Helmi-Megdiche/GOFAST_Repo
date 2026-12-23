@@ -419,6 +419,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.actions.customer_suspended` | إيقاف عميل | Client suspendu | [ ] |
 | `backoffice.audit.actions.customer_updated` | تعديل عميل | Client modifié | [ ] |
 | `backoffice.audit.actions.deliveryValidated` | تأكيد التسليم عبر الهاتف | Remise validée par téléphone | [ ] |
+| `backoffice.audit.actions.document_added` | إضافة وثيقة | Document ajouté | [ ] |
 | `backoffice.audit.actions.document_erased` | حذف وثيقة بعد انتهاء مدة حفظها | Document effacé après sa durée de conservation | [ ] |
 | `backoffice.audit.actions.document_read` | الاطلاع على وثيقة | Document consulté | [ ] |
 | `backoffice.audit.actions.document_removed` | سحب وثيقة | Document retiré | [ ] |

@@ -135,7 +135,7 @@ create function core.document_readers(p_kind text) returns text[]
   select case p_kind
     when 'invoice' then array['management', 'operations', 'customer_service', 'accountant', 'admin']
     when 'credit_note' then array['management', 'operations', 'customer_service', 'accountant', 'admin']
-    when 'delivery_proof' then array['operations', 'agent', 'logistics', 'customer_service', 'admin']
+    when 'delivery_proof' then array['operations', 'agent', 'customer_service', 'admin']
     when 'application_paper' then array['management', 'operations', 'logistics', 'admin']
     when 'order_document' then array['operations', 'agent', 'logistics', 'customer_service', 'admin']
     when 'customer_document' then array['management', 'operations', 'agent', 'customer_service', 'accountant', 'admin']
@@ -255,7 +255,8 @@ create function core.document_uploads(p_kinds text[], p_q text, p_match_kinds te
    limit p_limit
 $$;
 
--- An image of a proof of delivery, once however many proofs share it; its id is that of core.mission_photos. Never a failure photo.
+-- An image of a proof of delivery, once however many proofs share it; its id is that of core.mission_photos. Never a failure photo, nor an
+-- image of a proof the server refused: the rule of core.order_proof_rows (0091), a verified proof or the signature sent with its photo.
 create function core.document_proofs(p_kinds text[], p_q text, p_match_kinds text[], p_link_type text, p_link_id uuid,
   p_after_at timestamptz, p_after_id uuid, p_limit integer, p_only uuid default null)
   returns table (source text, id uuid, kind text, name text, content_type text, link_type text, link_id uuid, label text,
@@ -267,6 +268,10 @@ create function core.document_proofs(p_kinds text[], p_q text, p_match_kinds tex
     join core.files f on f.id = m.file_id and f.scanned_at is not null
    cross join lateral (select pr.kind, pa.order_id from core.proofs pr join core.parcels pa on pa.id = pr.parcel_id
                         where pr.file_id = m.file_id::text and pr.kind in ('photo', 'signature')
+                          and exists (select 1 from core.proof_attempts t join core.proofs v on v.id = t.proof_id
+                                       where t.verdict = 'verified' and v.parcel_id = pr.parcel_id
+                                         and (v.id = pr.id
+                                              or (v.kind = 'photo' and pr.kind = 'signature' and pr.created_at = v.created_at)))
                         order by pr.kind, pr.created_at, pr.id limit 1) x
     join core.orders o on o.id = x.order_id
    cross join lateral (select o.tracking_number || '-' || x.kind || '.' || core.document_extension(f.mime_type)) n(name)
@@ -389,10 +394,14 @@ begin
     values (v_file, p_key, p_mime, p_size, p_sha, p_at, p_at, p_name);
   insert into core.documents (id, kind, order_id, company_id, account_id, driver_id, file_id, expires_on, created_by, created_at)
     values (gen_random_uuid(), p_kind, v_order, v_company, v_account, v_driver, v_file, p_expires, v_actor, p_at) returning id into v_id;
+  insert into gestion.audit_events (actor_id, actor_role, action, entity, entity_id, details)
+    values (v_actor, (select a.role from core.accounts a where a.id = v_actor), 'document.added', 'document', v_id::text,
+            jsonb_build_object('kind', p_kind, 'link_id', p_link));
   return v_id;
 end $$;
 
--- Soft: the row and the file stay until the retention period of the kind. Unknown, removed or not readable is one answer (404).
+-- Soft: the row and the file stay until the retention period of the kind. Unknown or not readable is one answer (404). Sent again by someone
+-- who may remove it: nothing is written, and it is no error (a lost answer).
 create function core.remove_document(p_id uuid, p_at timestamptz) returns void
   language plpgsql volatile security definer set search_path = pg_catalog, core, pg_temp as $$
 declare
@@ -400,18 +409,20 @@ declare
   v_role text;
   v_kind text;
   v_owner uuid;
+  v_removed timestamptz;
 begin
   if p_at is null then raise exception 'p_at is required' using errcode = 'null_value_not_allowed'; end if;
   select a.role into v_role from core.accounts a where a.id = v_actor and a.status = 'active';
-  -- The policy of the update shows FOR UPDATE only the rows not removed yet.
-  select d.kind, d.created_by into v_kind, v_owner from core.documents d where d.id = p_id and d.removed_at is null for update;
+  select d.kind, d.created_by into v_kind, v_owner from core.documents d where d.id = p_id;
   if v_kind is null or v_role is null or not v_role = any (core.document_readers(v_kind)) then
     raise exception 'document not found' using errcode = 'no_data_found';
   end if;
   if not (v_role = any (core.document_managers(v_kind)) or (v_owner = v_actor and v_role = any (core.document_adders(v_kind)))) then
     raise exception 'forbidden' using errcode = 'insufficient_privilege';
   end if;
-  update core.documents set removed_at = p_at, removed_by = v_actor where id = p_id;
+  -- The policy lets this update see only a row not removed yet: of two calls at once, one finds it.
+  update core.documents set removed_at = p_at, removed_by = v_actor where id = p_id and removed_at is null returning removed_at into v_removed;
+  if v_removed is null then return; end if;
   insert into gestion.audit_events (actor_id, actor_role, action, entity, entity_id, details)
     values (v_actor, v_role, 'document.removed', 'document', p_id::text, jsonb_build_object('kind', v_kind));
 end $$;
@@ -422,6 +433,8 @@ create function core.document_links(p_kind text, p_q text) returns table (id uui
 #variable_conflict use_column
 declare
   v_q text := lower(p_q);
+  -- a local number (8 digits) or E.164, spaces allowed
+  v_phone text := case when replace(p_q, ' ', '') ~ '^[0-9]{8}$' then '+216' || replace(p_q, ' ', '') else replace(p_q, ' ', '') end;
 begin
   if not exists (select 1 from core.accounts a where a.id = core.app_user_id() and a.status = 'active'
                   and a.role = any (core.document_adders(p_kind))) then
@@ -437,12 +450,12 @@ begin
         select c.id, c.legal_name as label from core.companies c
          where (p_kind = 'customer_document' or c.status = 'active')
            and (position(v_q in lower(c.legal_name)) > 0
-                or (p_kind = 'customer_document' and exists (select 1 from core.company_members m join core.accounts a on a.id = m.account_id
-                      where m.company_id = c.id and m.removed_at is null and a.phone_e164 = p_q)))
+                or exists (select 1 from core.company_members m join core.accounts a on a.id = m.account_id
+                            where m.company_id = c.id and m.removed_at is null and a.phone_e164 = v_phone))
         union all
         select a.id, coalesce(a.full_name, '') from core.accounts a
          where p_kind = 'customer_document' and a.kind = 'customer' and a.role = 'individual' and a.status = 'active'
-           and (position(v_q in lower(coalesce(a.full_name, ''))) > 0 or a.phone_e164 = p_q)) r
+           and (position(v_q in lower(coalesce(a.full_name, ''))) > 0 or a.phone_e164 = v_phone)) r
        order by r.label, r.id limit 10;
   else
     return query select a.id, a.full_name from core.accounts a

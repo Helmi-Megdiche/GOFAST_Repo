@@ -4715,6 +4715,7 @@
         "account_email_released": "E-mail non vérifié retiré du compte",
         "cashCeilingApproved": "Dépassement du plafond d'espèces approuvé",
         "document_erased": "Document effacé après sa durée de conservation",
+        "document_added": "Document ajouté",
         "document_read": "Document consulté",
         "document_removed": "Document retiré"
       },

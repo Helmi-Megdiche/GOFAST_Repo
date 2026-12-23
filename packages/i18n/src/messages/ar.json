@@ -4715,6 +4715,7 @@
         "account_email_released": "أزيل من الحساب بريد إلكتروني لم يتم التحقق منه",
         "cashCeilingApproved": "الموافقة على تجاوز سقف النقود",
         "document_erased": "حذف وثيقة بعد انتهاء مدة حفظها",
+        "document_added": "إضافة وثيقة",
         "document_read": "الاطلاع على وثيقة",
         "document_removed": "سحب وثيقة"
       },

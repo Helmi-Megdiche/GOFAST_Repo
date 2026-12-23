@@ -4715,6 +4715,7 @@
         "account_email_released": "Unverified e-mail removed from the account",
         "cashCeilingApproved": "Cash ceiling excess approved",
         "document_erased": "Document erased after its retention period",
+        "document_added": "Document added",
         "document_read": "Document opened",
         "document_removed": "Document removed"
       },
