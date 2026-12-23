@@ -4268,6 +4268,8 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.offline.bannerTitle` | {count, plural, one {إجراء واحد في انتظار الإرسال} two {إجراءان في انتظار الإرسال} few {# إجراءات في انتظار الإرسال} many {# إجراءً في انتظار الإرسال} other {# إجراء في انتظار الإرسال}} | {count, plural, one {# action en attente d'envoi} other {# actions en attente d'envoi}} | [ ] |
 | `driverApp.offline.body` | سيتم إرسالها بمجرد عودة الشبكة. لا تحذف التطبيق. | Elles partiront dès le retour du réseau. Ne désinstallez pas l'application. | [ ] |
 | `driverApp.offline.canContinue` | يمكنك المتابعة | Vous pouvez continuer | [ ] |
+| `driverApp.offline.cashDueLine` | مبلغ مقبوض ينتظر التسجيل: <ltr>{code}</ltr> | Encaissement à saisir : <ltr>{code}</ltr> | [ ] |
+| `driverApp.offline.cashDueOpen` | تسجيل | Saisir | [ ] |
 | `driverApp.offline.cashSub` | <ltr>{code}</ltr>، {time} | <ltr>{code}</ltr>, {time} | [ ] |
 | `driverApp.offline.cashTitle` | تسجيل مبلغ <amount></amount> | Encaissement <amount></amount> | [ ] |
 | `driverApp.offline.empty` | لا شيء في انتظار الإرسال. | Rien n'est en attente d'envoi. | [ ] |

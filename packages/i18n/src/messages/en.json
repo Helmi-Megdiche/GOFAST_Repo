@@ -6467,7 +6467,9 @@
       "refusedActionsHeading": "Hand-overs and failures not recorded",
       "refusedActionsBanner": "A hand-over or a failed delivery was not recorded",
       "proofFirst": "A delivery is still waiting to be sent: it has to go first. Try again in a moment.",
-      "stuck": "The server does not answer for this item. It will be tried again after the others."
+      "stuck": "The server does not answer for this item. It will be tried again after the others.",
+      "cashDueLine": "Cash to enter: <ltr>{code}</ltr>",
+      "cashDueOpen": "Enter"
     },
     "cash": {
       "title": "My cash",

@@ -218,6 +218,44 @@ describe("delivery code screen (R402, T15, T16)", () => {
     expect(path).toBe("/fr/missions/m1");
   });
 
+  it.each(["verified", "offline"])(
+    "LIV-08 #490 the code screen left before the answer (%s): no jump to AL12, the cash stays to enter",
+    async (how) => {
+      let path = "";
+      const Where = () => {
+        path = useLocation().pathname;
+        return null;
+      };
+      const cash = { ...(mission() as object), cashMillimes: 48_500 } as never;
+      let reply: () => void = () => {};
+      port.submitProof.mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            reply = () =>
+              resolve(
+                how === "offline"
+                  ? refused("offline")
+                  : { ok: true, status: "verified", missionStatus: "finished", serverNow: NOW },
+              );
+          }),
+      );
+      const screen = (shown: boolean) => (
+        <>
+          {shown ? <CodeStepProbe mission={cash} parcelId={PARCEL} /> : null}
+          <Where />
+        </>
+      );
+      await show(screen(true));
+      await type("4821");
+      await show(screen(false));
+      await act(async () => reply());
+      // The offline check is PBKDF2: it takes real time.
+      await vi.waitFor(() => expect(seen.delivery!.cashDue).toHaveLength(1));
+      await act(async () => {});
+      expect(path).toBe("/");
+    },
+  );
+
   it("T16 offline: a wrong code is refused and counted, and nothing is queued", async () => {
     port.submitProof.mockResolvedValue(refused("offline"));
     await type("1111");

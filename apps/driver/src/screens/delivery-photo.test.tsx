@@ -674,6 +674,41 @@ describe("LIV-10 photos taken without network (T16, T18)", () => {
     },
   );
 
+  const withCash = () => ({ ...(mission() as object), cashMillimes: 48_500 }) as never;
+  const verified = { ok: true, status: "verified", missionStatus: "finished", serverNow: NOW };
+
+  it("LIV-08 #490 no room, the screen left: the proof goes out later and nothing jumps to AL12", async () => {
+    port.uploadPhoto.mockResolvedValue({ ok: false, reason: "unavailable", offline: true });
+    broken.put = true;
+    await show(<PhotoStep mission={withCash()} parcelId={PARCEL} />);
+    await signAndSend();
+    await show(null);
+    port.uploadPhoto.mockResolvedValue({ ok: true, photoId: "ph-1" });
+    port.submitProof.mockResolvedValue(verified);
+    await act(() => senderFor("d1").retry());
+    await settle();
+    expect(path).toBe("/");
+    expect(row().finished.m1).toMatchObject({ cashMillimes: 48_500, cashEntered: false });
+    expect(seen.delivery!.cashDue).toEqual([{ missionId: "m1", trackingCode: "FG-X" }]);
+  });
+
+  it.each([verified, { ok: false, reason: "offline", serverNow: NOW }])(
+    "LIV-08 #490 the screen left before the answer (%o): no jump to AL12",
+    async (answer) => {
+      let reply: () => void = () => {};
+      port.submitProof.mockImplementation(
+        () => new Promise((resolve) => (reply = () => resolve(answer))),
+      );
+      await show(<PhotoStep mission={withCash()} parcelId={PARCEL} />);
+      await signAndSend();
+      await show(null);
+      await act(async () => reply());
+      await settle();
+      expect(path).toBe("/");
+      expect(seen.delivery!.cashDue).toHaveLength(1);
+    },
+  );
+
   it("T15 LIV-10 a signature drawn again after a refusal is uploaded again", async () => {
     port.uploadPhoto.mockImplementation(async (_m, _b, key) => ({
       ok: true,

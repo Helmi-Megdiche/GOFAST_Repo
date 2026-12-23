@@ -234,28 +234,34 @@ export function PhotoStep({ mission, parcelId }: { mission: Mission; parcelId: s
     answer(outcome, signature === null);
   }
 
-  /** What the screen does with the sender's answer. Left meanwhile: only the cash still to enter calls the driver back. */
+  /**
+   * What the screen does with the sender's answer. Left meanwhile: nothing moves; a cash still to enter is a link on the missions list
+   * and on AL15 (`CashDueBanner`), which the driver taps.
+   */
   function answer(out: Outcome, alone: boolean) {
     const signal = left();
     setBusy(false);
     switch (out.kind) {
       case "done":
-        if (out.missionStatus === "finished") {
-          // LIV-08: a mission with cash goes through AL12 before AL13.
-          if (!signal.aborted || (out.due && mission.cashMillimes !== null))
-            void navigate(`${detail}/${mission.cashMillimes === null ? "termine" : "especes"}`, {
-              replace: true,
-            });
-        } else if (!signal.aborted) void navigate(detail, { replace: true });
+        if (signal.aborted) return;
+        // LIV-08: a mission with cash goes through AL12 before AL13.
+        if (out.missionStatus === "finished")
+          void navigate(`${detail}/${mission.cashMillimes === null ? "termine" : "especes"}`, {
+            replace: true,
+          });
+        else void navigate(detail, { replace: true });
         return;
       case "kept":
         if (!out.durable) {
           setKept(out.id);
           setProblem({ kind: "noRoom" });
           void out.later?.then((next) => answer(next, alone));
-        } else if (out.last && mission.cashMillimes !== null) {
-          if (out.due || !signal.aborted) void navigate(`${detail}/especes`, { replace: true });
-        } else if (!signal.aborted) void navigate(detail, { replace: true });
+          return;
+        }
+        if (signal.aborted) return;
+        void navigate(out.last && mission.cashMillimes !== null ? `${detail}/especes` : detail, {
+          replace: true,
+        });
         return;
       case "waiting":
       case "gone":

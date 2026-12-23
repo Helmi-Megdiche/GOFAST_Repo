@@ -16,6 +16,7 @@ const delivery = {
   refusedCash: [] as unknown[],
   dismissRefusedCash: vi.fn(),
   problems: [] as unknown[],
+  cashDue: [] as { missionId: string; trackingCode: string }[],
   clearProblem: vi.fn(),
   isStuck: vi.fn((_item: unknown) => false),
 };
@@ -24,6 +25,7 @@ vi.mock("@/lib/platform", () => ({ phonePlatform: platform }));
 vi.mock("@/components/missions-provider", () => ({ useMissions: () => ({ delivery }) }));
 const { PendingScreen } = await import("./pending");
 const { PendingBanner } = await import("@/components/pending-banner");
+const { CashDueBanner } = await import("@/components/cash-due-banner");
 
 let root: Root;
 let host: HTMLElement;
@@ -252,5 +254,30 @@ describe("LIV-10 AL15 photos and refused actions", () => {
       ["m2", "p3"],
     ]);
     delivery.problems = [];
+  });
+});
+
+describe("LIV-08 #490 the cash still to enter", () => {
+  afterEach(() => {
+    delivery.cashDue = [];
+    delivery.items = [];
+  });
+  const due = [{ missionId: "m1", trackingCode: "FG-7K4M-2QXP" }];
+
+  it.each([
+    ["the missions list", <CashDueBanner key="list" />],
+    ["AL15", <PendingScreen key="al15" />],
+  ])("LIV-08 %s has a link to AL12 the driver taps", async (_where, screen) => {
+    delivery.cashDue = due;
+    await render(screen);
+    const link = host.querySelector('a[href="/fr/missions/m1/especes"]')!;
+    expect(link.textContent).toContain("Encaissement à saisir : FG-7K4M-2QXP");
+    expect(link.textContent).toContain(t.cashDueOpen);
+    expect(link.querySelector('[dir="ltr"]')!.textContent).toBe("FG-7K4M-2QXP");
+  });
+
+  it("LIV-08 nothing to enter, nothing shown", async () => {
+    await render(<CashDueBanner />);
+    expect(host.textContent).toBe("");
   });
 });

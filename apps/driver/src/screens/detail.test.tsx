@@ -1,6 +1,6 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { MemoryRouter, useLocation } from "react-router";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { IntlProvider } from "use-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { messages } from "@fastgo/i18n";
@@ -22,10 +22,17 @@ const delivery = {
 };
 vi.mock("@/lib/data", () => ({ missionPort: () => port }));
 vi.mock("@/components/missions-provider", () => ({
-  useMissions: () => ({ refresh: () => Promise.resolve(), noteServerTime: () => {}, delivery }),
+  useMissions: () => ({
+    refresh: () => Promise.resolve(),
+    noteServerTime: () => {},
+    delivery,
+    duty: { onDuty: true },
+    missions: [],
+  }),
 }));
 
 const { DeliveryDetail } = await import("./delivery-detail");
+const { DeliveryGate } = await import("@/components/delivery-gate");
 
 const stop = {
   name: null,
@@ -126,5 +133,32 @@ describe("mission details (LIV-10)", () => {
       </>,
     );
     expect(path).toBe("/fr/missions/m1/especes");
+  });
+
+  it("LIV-08 #490 a remise screen whose mission finished and left the list goes on to the mission screen, not 'not found'", async () => {
+    delivery.finished.mockReturnValue({ cashMillimes: 48_500, cashEntered: false } as never);
+    let path = "";
+    const Where = () => {
+      path = useLocation().pathname;
+      return null;
+    };
+    await act(async () =>
+      root.render(
+        <IntlProvider locale="fr" messages={messages.fr}>
+          <MemoryRouter initialEntries={["/fr/missions/m1/remise/p1"]}>
+            <Routes>
+              <Route
+                path="/:locale/missions/:id/remise/:parcelId"
+                element={<DeliveryGate withParcel>{() => null}</DeliveryGate>}
+              />
+              <Route path="*" element={null} />
+            </Routes>
+            <Where />
+          </MemoryRouter>
+        </IntlProvider>,
+      ),
+    );
+    expect(path).toBe("/fr/missions/m1");
+    delivery.finished.mockReturnValue(null);
   });
 });
