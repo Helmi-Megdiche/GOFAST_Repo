@@ -2882,7 +2882,7 @@
             "action": "Enregistrer le téléphone",
             "restart": "Recommencer l'enregistrement",
             "waiting": "En attente du premier lancement de l'application par le livreur, jusqu'au <date></date>.",
-            "explain": "Pendant 72 heures, le livreur ouvre l'application, saisit ce numéro, reçoit un code par SMS et choisit son code PIN.",
+            "explain": "Le livreur ouvre l'application, saisit ce numéro, reçoit un code par SMS et choisit son code PIN.",
             "phone": "Numéro du téléphone",
             "phoneInvalid": "Numéro invalide. Exemple : +216 20 000 000.",
             "phoneRefused": "Ce numéro n'est pas accepté.",

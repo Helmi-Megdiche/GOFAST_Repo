@@ -1331,7 +1331,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.drivers.detail.devices.register.errors.tooMany` | طلبات كثيرة. أعد المحاولة بعد {minutes} دقيقة. | Trop de demandes. Réessayez dans {minutes} min. | [ ] |
 | `backoffice.drivers.detail.devices.register.errors.unavailable` | الخدمة لا تستجيب: لم يتغير شيء. | Le service ne répond pas : rien n'a changé. | [ ] |
 | `backoffice.drivers.detail.devices.register.errors.unsure` | انقطع الاتصال: ربما فُتح التسجيل. أعد المحاولة، لا خطر في ذلك. | La connexion a été coupée : l'enregistrement est peut-être ouvert. Réessayez, c'est sans risque. | [ ] |
-| `backoffice.drivers.detail.devices.register.explain` | خلال 72 ساعة، يفتح السائق التطبيق ويدخل هذا الرقم ويتلقى رمزا برسالة قصيرة ثم يختار رمزه السري. | Pendant 72 heures, le livreur ouvre l'application, saisit ce numéro, reçoit un code par SMS et choisit son code PIN. | [ ] |
+| `backoffice.drivers.detail.devices.register.explain` | يفتح السائق التطبيق ويدخل هذا الرقم ويتلقى رمزا برسالة قصيرة ثم يختار رمزه السري. | Le livreur ouvre l'application, saisit ce numéro, reçoit un code par SMS et choisit son code PIN. | [ ] |
 | `backoffice.drivers.detail.devices.register.opened` | التسجيل مفتوح. يمكن للسائق الآن تشغيل التطبيق على هاتفه. | Enregistrement ouvert. Le livreur peut maintenant lancer l'application sur son téléphone. | [ ] |
 | `backoffice.drivers.detail.devices.register.phone` | رقم الهاتف | Numéro du téléphone | [ ] |
 | `backoffice.drivers.detail.devices.register.phoneInvalid` | رقم غير صالح. مثال: 000 000 20 216+. | Numéro invalide. Exemple : +216 20 000 000. | [ ] |

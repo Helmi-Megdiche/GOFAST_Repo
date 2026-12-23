@@ -447,6 +447,22 @@ describe("LIV-01 BO-11: the driver's first launch", () => {
     expect(done.statusCode, done.body).toBe(201);
   });
 
+  it("LIV-01: reopening starts the wrong codes again from zero", async () => {
+    const d = await opened();
+    const failed = async () =>
+      (
+        await q(
+          "select failed_attempts from core.driver_phone_registrations where driver_id = $1",
+          [d.id],
+        )
+      ).rows[0].failed_attempts;
+    const code = await codeFor(d.number);
+    await register({ phone: d.number, code: code === "000000" ? "111111" : "000000" });
+    expect(await failed()).toBe(1);
+    expect((await open(d.staff, d.id, d.number)).statusCode).toBe(200);
+    expect(await failed()).toBe(0);
+  });
+
   it("LIV-01: two enrolments at once: exactly one wins", async () => {
     const d = await opened();
     const code = await codeFor(d.number);
@@ -508,11 +524,10 @@ describe("LIV-01 BO-11: the driver's first launch", () => {
     });
     expect([again.statusCode, again.json().locked_until]).toEqual([201, null]);
     expect(await redis.exists(pinKey)).toBe(0);
-    // The per-device sign-in limit is its own 15-minute window: cleared here, not by the registration.
-    await redis.del(...(await redis.keys("rl:driver-login-*")));
+    // At once: neither the driver's lock nor this phone's five tries follow the new PIN.
+    expect((await signIn(device, "7306")).statusCode).toBe(201);
     expect((await signIn(device)).statusCode).toBe(401);
     expect((await call("GET", "/v1/driver/session", { cookie: old })).statusCode).toBe(401);
-    expect((await signIn(device, "7306")).statusCode).toBe(201);
   });
 
   it("LIV-01: a device_id already on an active phone, or a PIN of another length, does not spend the code", async () => {

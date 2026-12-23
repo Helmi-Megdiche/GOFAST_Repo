@@ -2882,7 +2882,7 @@
             "action": "Register the phone",
             "restart": "Start the registration again",
             "waiting": "Waiting for the driver's first launch of the app, until <date></date>.",
-            "explain": "For 72 hours, the driver opens the app, types this number, receives a code by SMS and chooses their PIN.",
+            "explain": "The driver opens the app, types this number, receives a code by SMS and chooses their PIN.",
             "phone": "Phone number",
             "phoneInvalid": "Invalid number. Example: +216 20 000 000.",
             "phoneRefused": "This number is not accepted.",

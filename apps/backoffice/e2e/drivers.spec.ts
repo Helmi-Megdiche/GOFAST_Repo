@@ -709,7 +709,7 @@ test("BO-11 LIV-01 DR19 A13 registers a phone: number prefilled and editable, th
   await expect(page.getByText("Aucun téléphone actif.")).toBeVisible();
   await registerButton(page).click();
   await expect(numberField(page)).toHaveValue("+216 50 123 456");
-  await expect(page.getByText(/Pendant 72 heures/)).toBeVisible();
+  await expect(page.getByText(/Le livreur ouvre l'application/)).toBeVisible();
   await numberField(page).fill("22 333 444");
   await openButton(page).click();
   const notice = page.locator("[tabindex='-1']").filter({ hasText: "Enregistrement ouvert." });

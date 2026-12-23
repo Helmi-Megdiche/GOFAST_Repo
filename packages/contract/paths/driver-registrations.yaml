@@ -4,8 +4,9 @@ post:
   description: >-
     LIV-01, team decision #189. Public: the first launch of the driver app. With the code sent to the driver's number, the phone that holds
     `device_id` becomes the driver's only phone and `pin` its PIN. It opens no session: the app then signs in with `createDriverSession`.
-    The registration is used once. The checks run in this order: the body (400; a PIN of another length than the server setting is 400 on `pin`, reason
+    The registration is used once. When the answer is lost, ask `getDriverDevice` first: 200 means this phone is enrolled (sending again would answer `deviceTaken`). The checks run in this order: the body (400; a PIN of another length than the server setting is 400 on `pin`, reason
     `invalid`, and the code is not spent), the limits (429), `device_id` (422 RULE_REFUSED, reason `deviceTaken`, when a phone in use already has it; the code is not spent), then the code.
+    A right code is spent even when the enrolment then fails (409 `busy`, or two drivers registering the same `device_id` at the same moment): the driver asks for another code.
     A wrong code is 422 RULE_REFUSED with the field `code`, the reason `wrong`, `expired` or `noCode`, and `details.attempts_left`, the same whether or not a
     registration is open for that number. Too many wrong codes lock the number (429 with `Retry-After`), and 10 wrong codes in all (PROVISIONAL) close the
     registration: staff must open it again. The PIN, the code and `device_id` are never logged and never returned; the server keeps only a hash of the PIN and of `device_id`.

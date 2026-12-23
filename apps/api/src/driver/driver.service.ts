@@ -198,6 +198,10 @@ return 1`;
 /** The Redis key of a driver's PIN state (count and lock): an HMAC of the account id, nothing readable (RV-18). */
 export const pinKeyOf = (keys: Keys, driverId: string) => `pin:${keys.mac("driver-pin", driverId)}`;
 
+/** The rate-limit key of one phone's sign-in tries. `limit()` builds the same one; a new registration of the phone clears it. */
+export const deviceSignInKeyOf = (keys: Keys, deviceHash: string) =>
+  `rl:driver-login-device:${keys.mac("driver-login-device", deviceHash)}`;
+
 function parsePin(raw: string | null): PinState {
   if (!raw) return INITIAL_PIN_STATE;
   try {

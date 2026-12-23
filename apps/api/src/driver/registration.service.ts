@@ -16,7 +16,7 @@ import { ApiError } from "../http/errors.ts";
 import type { Actor } from "../http/session.ts";
 import { bad, check } from "../me/me.service.ts";
 import { PROVISIONAL } from "../provisional.ts";
-import { deviceHashOf, pinKeyOf, pinSecretOf } from "./driver.service.ts";
+import { deviceHashOf, deviceSignInKeyOf, pinKeyOf, pinSecretOf } from "./driver.service.ts";
 
 type Schemas = components["schemas"];
 type Item = Schemas["DriverListItem"];
@@ -258,8 +258,8 @@ export class RegistrationService {
       throw error;
     }
     if (!driverId) throw this.codeRefused("noCode", 0);
-    // After the commit (RV-22): the wrong PINs and the lock of the former phone do not follow the driver.
-    await this.d.redis.del(pinKeyOf(this.d.keys, driverId));
+    // After the commit (RV-22): the wrong PINs, the lock and this phone's own count do not outlive the former PIN.
+    await this.d.redis.del(pinKeyOf(this.d.keys, driverId), deviceSignInKeyOf(this.d.keys, hash));
     const hint = (
       await this.d.db.withNoActor((tx) =>
         tx.execute(sql`select first_name from core.driver_device_hint(${hash})`),
