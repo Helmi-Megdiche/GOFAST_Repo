@@ -25,7 +25,7 @@ runs:
         path: |
           ~/.cache/ms-playwright
           ${{ steps.plan.outputs.debs }}
-        key: chromium-v1-${{ runner.os }}-${{ steps.plan.outputs.version }}-${{ steps.plan.outputs.packages }}
+        key: playwright-chromium-v1-${{ runner.os }}-${{ steps.plan.outputs.version }}-${{ steps.plan.outputs.packages }}
 
     - name: Install Chromium and its packages
       shell: bash

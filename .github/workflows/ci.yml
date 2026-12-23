@@ -656,13 +656,6 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: TEMPORARY probe of the Ubuntu mirrors (removed before review)
-        run: |
-          sudo sed -i 1d /etc/apt/apt-mirrors.txt
-          sudo rm -rf /var/lib/apt/lists/*
-          sudo apt-get -o Acquire::Languages=none update | grep -E 'Fetched|archive' | tail -3
-          sudo apt-get install -y --download-only --no-install-recommends fonts-wqy-zenhei fonts-freefont-ttf fonts-unifont fonts-ipafont-gothic | grep -E 'Fetched|^Get'
-
       - name: shellcheck (deploy.sh, setup.sh, the CI scripts and their tests)
         run: >-
           docker run --rm -v "$PWD:/mnt:ro" -w /mnt
