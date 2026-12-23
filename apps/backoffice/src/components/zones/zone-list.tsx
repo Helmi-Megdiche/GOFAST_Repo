@@ -89,7 +89,7 @@ export function ZoneList({
                 <Card
                   className={cn(
                     "flex flex-col gap-1.5",
-                    selected === zone.id && "border-orange bg-orange-tint",
+                    selected === zone.id && "border-orange! bg-orange-tint!",
                   )}
                 >
                   <span className="flex items-start justify-between gap-2">
