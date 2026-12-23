@@ -197,8 +197,9 @@
    "name": "Fallback: assignment by phone"
   },
   "BO-08": {
-   "state": "done",
-   "name": "Parcels: barcode, weight, moves, undelivered queue"
+   "state": "partial",
+   "name": "Parcels: barcode, weight, moves, undelivered queue",
+   "note": "Barcode, weighing with the sender's SMS, moves and undelivered queue done. Left: the merchant accepts the new price before delivery when the weight is above the tolerance (R208, RA9)"
   },
   "BO-09": {
    "state": "done",
@@ -1080,8 +1081,8 @@
    "id": "RISK",
    "group": "leftovers",
    "title": "Risk inputs for automatic confirmation",
-   "state": "todo",
-   "prs": []
+   "state": "done",
+   "prs": [478]
   },
   {
    "id": "CINV",
@@ -1259,6 +1260,13 @@
    "title": "Driver app: photos taken without network are kept and sent later; the queue retries by itself",
    "state": "done",
    "prs": [482, 486]
+  },
+  {
+   "id": "RC10",
+   "group": "borest",
+   "title": "Acceptance rows read again against the code; tests for T04, T09 and the rights matrix; twenty screens against the charter",
+   "state": "done",
+   "prs": [508]
   },
   {
    "id": "RC7",
