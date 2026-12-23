@@ -138,6 +138,8 @@ export type SenderSnapshot = {
   /** The items a screen waits for: they do not show as waiting yet. */
   watched: ReadonlySet<string>;
   sending: boolean;
+  /** #490: the last write of the row failed and something waits to be sent, so it lives in memory only. */
+  unsaved: boolean;
   /** Counts the finished runs: the retry timer is armed again after each. */
   runs: number;
 };
@@ -256,6 +258,8 @@ export class DeliverySender {
   private alive = true;
   /** A write failed: the memory is the base until one works again. */
   private dirty = false;
+  /** Every item id this memory has held: a stored item not among them was added by another tab. */
+  private held = new Set<string>();
   private watched = new Map<string, AbortSignal | undefined>();
   private waiters = new Map<string, Waiter>();
   /** The images of the items, also here so that a phone whose photo store is full still sends. */
@@ -277,6 +281,7 @@ export class DeliverySender {
     // Written back: what a load forgets (a finished delivery whose cash is sent) must not come back with the next read.
     if (readItem(queueKey(driverId)) !== null) saveQueue(driverId, loaded);
     this.state = { ...loaded, settled: {} };
+    this.hold();
     this.snapshot = this.shot();
   }
 
@@ -444,6 +449,8 @@ export class DeliverySender {
   }
 
   private async flushAll(): Promise<void> {
+    // The row could not be written (no room): try again before sending, so that freed space heals it.
+    if (this.dirty) this.update((s) => s);
     const done = new Set<string>();
     // Read again each time: an action made meanwhile goes too.
     while (this.alive) {
@@ -1070,12 +1077,34 @@ export class DeliverySender {
       ...loadQueue(this.driverId, { keepDone: true }),
       settled: this.state.settled,
     };
+    this.hold();
+  }
+
+  private hold(): void {
+    for (const item of this.state.items) this.held.add(itemId(item));
+  }
+
+  /**
+   * While the memory is the base, another tab may still have written (a smaller write can go through): the next write must not erase
+   * what it added, nor ask again for a cash it entered.
+   */
+  private absorb(): void {
+    const stored = loadQueue(this.driverId, { keepDone: true });
+    const theirs = stored.items.filter((i) => !this.held.has(itemId(i)));
+    const finished = { ...this.state.finished };
+    for (const [missionId, done] of Object.entries(finished))
+      if (stored.finished[missionId]?.cashEntered)
+        finished[missionId] = { ...done, cashEntered: true };
+    this.state = { ...this.state, items: [...this.state.items, ...theirs], finished };
+    this.hold();
   }
 
   /** Read, change and write in one synchronous step, so that two tabs do not overwrite each other. False: not written. */
   private update(change: (s: SenderSnapshot["state"]) => SenderSnapshot["state"]): boolean {
     this.sync();
+    if (this.dirty) this.absorb();
     this.state = change(this.state);
+    this.hold();
     const { items, refused, wrong, locked, finished, problems } = this.state;
     this.dirty = !saveQueue(this.driverId, { items, refused, wrong, locked, finished, problems });
     this.publish();
@@ -1087,6 +1116,7 @@ export class DeliverySender {
       state: this.state,
       watched: new Set([...this.watched].filter(([, left]) => !left?.aborted).map(([id]) => id)),
       sending: this.flushing !== null || this.chains.size > 0,
+      unsaved: this.dirty && this.state.items.length > 0,
       runs: this.runs,
     };
   }

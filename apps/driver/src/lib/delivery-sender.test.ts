@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type * as PhotoStoreModule from "./photo-store";
 import type * as StorageModule from "./storage";
-import { itemId, loadQueue, queueKey } from "./offline-queue";
+import { itemId, loadQueue, queueKey, saveQueue } from "./offline-queue";
 import {
   DeliverySender,
   DRAIN_CAP_MS,
@@ -978,5 +978,68 @@ describe("LIV-08 #490 cash is asked when another tab sends the last proof", () =
     const row = { ...made, queuedAt: NOW, cashMillimes: "48500" };
     localStorage.setItem(queueKey("d1"), JSON.stringify({ items: [row] }));
     expect(items()).toEqual([]);
+  });
+});
+
+describe("LIV-10 #490 the row cannot be written: the driver is told, and the write is tried again", () => {
+  const unsaved = (sender: DeliverySender) => sender.getSnapshot().unsaved;
+
+  it("LIV-10 says so while something waits, and heals on a retry once a write works again", async () => {
+    server.offline = true;
+    const sender = app();
+    expect(unsaved(sender)).toBe(false);
+    broken.row = true;
+    send(sender, photo("m1", "p1", 1));
+    await flush();
+    expect(unsaved(sender)).toBe(true);
+    await sender.retry();
+    expect(unsaved(sender)).toBe(true);
+    broken.row = false;
+    await sender.retry();
+    expect(unsaved(sender)).toBe(false);
+    // Stored although nothing changed: there is still no network.
+    expect(items()).toHaveLength(1);
+  });
+
+  it("LIV-10 a cash entry that is not stored is said, until it is sent", async () => {
+    server.offline = true;
+    server.finishedAfter.set("m1", 0);
+    const sender = app();
+    broken.row = true;
+    sender.queueCash(money("m1"));
+    expect(unsaved(sender)).toBe(true);
+    server.offline = false;
+    await sender.retry();
+    await flush();
+    expect(server.effects).toEqual(["m1 cash"]);
+    expect(unsaved(sender)).toBe(false);
+  });
+
+  it("LIV-10 a failed write with nothing left to send says nothing", async () => {
+    const sender = app();
+    broken.row = true;
+    sender.finish("m1", { trackingCode: "FG-X", at: NOW, cashMillimes: 48_500 });
+    expect(unsaved(sender)).toBe(false);
+  });
+
+  it("LIV-10 writing again keeps what another tab stored meanwhile", async () => {
+    server.offline = true;
+    const sender = app();
+    sender.finish("m3", { trackingCode: "FG-X", at: NOW, cashMillimes: 48_500 });
+    broken.row = true;
+    send(sender, photo("m1", "p1", 1));
+    await flush();
+    // Another tab, whose smaller write still went through: its own proof, and the cash of m3 entered.
+    broken.row = false;
+    const stored = loadQueue("d1", { keepDone: true });
+    const theirs = { ...code("m2", "p2", 2).action, queuedAt: NOW };
+    saveQueue("d1", {
+      ...stored,
+      items: [theirs as never],
+      finished: { m3: { ...stored.finished.m3!, cashEntered: true } },
+    });
+    await sender.retry();
+    expect(items().map((i) => i.missionId).sort()).toEqual(["m1", "m2"]);
+    expect(loadQueue("d1", { keepDone: true }).finished.m3).toMatchObject({ cashEntered: true });
   });
 });

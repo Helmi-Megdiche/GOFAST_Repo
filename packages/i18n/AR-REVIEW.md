@@ -4300,6 +4300,7 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.offline.retry` | أعد المحاولة الآن | Réessayer maintenant | [ ] |
 | `driverApp.offline.sending` | جارٍ الإرسال… | Envoi en cours… | [ ] |
 | `driverApp.offline.stuck` | الخادم لا يرد على هذا الإرسال. ستُعاد المحاولة بعد الإرسالات الأخرى. | Le serveur ne répond pas pour cet envoi. Il sera réessayé après les autres. | [ ] |
+| `driverApp.offline.unsaved` | لم يعد في الهاتف مكان: هذا الإرسال غير محفوظ. أبقِ GOFAST مفتوحًا حتى يتم إرساله. | Le téléphone n'a plus de place : cet envoi n'est pas enregistré. Gardez GOFAST ouvert jusqu'à ce qu'il parte. | [ ] |
 | `driverApp.offline.waitingTitle` | الإرسال معلّق | Envoi en attente | [ ] |
 | `driverApp.permissions.allow` | السماح | Autoriser | [ ] |
 | `driverApp.permissions.allowName` | السماح: {permission} | Autoriser : {permission} | [ ] |

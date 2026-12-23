@@ -11,6 +11,7 @@ const t = messages.fr.driverApp.offline;
 const retry = vi.fn();
 const delivery = {
   sending: false,
+  unsaved: false,
   retry,
   items: [] as unknown[],
   refusedCash: [] as unknown[],
@@ -26,6 +27,7 @@ vi.mock("@/components/missions-provider", () => ({ useMissions: () => ({ deliver
 const { PendingScreen } = await import("./pending");
 const { PendingBanner } = await import("@/components/pending-banner");
 const { CashDueBanner } = await import("@/components/cash-due-banner");
+const { UnsavedWarning } = await import("@/components/unsaved-warning");
 
 let root: Root;
 let host: HTMLElement;
@@ -278,6 +280,23 @@ describe("LIV-08 #490 the cash still to enter", () => {
 
   it("LIV-08 nothing to enter, nothing shown", async () => {
     await render(<CashDueBanner />);
+    expect(host.textContent).toBe("");
+  });
+});
+
+describe("LIV-10 #490 the phone has no room to store what waits", () => {
+  afterEach(() => void (delivery.unsaved = false));
+
+  it("LIV-10 one warning, as a status, only while it is true", async () => {
+    delivery.unsaved = true;
+    await render(<UnsavedWarning />);
+    expect(host.querySelector('[role="status"]')!.textContent).toBe(
+      "Le téléphone n'a plus de place : cet envoi n'est pas enregistré. Gardez GOFAST ouvert jusqu'à ce qu'il parte.",
+    );
+    act(() => root.unmount());
+    host.remove();
+    delivery.unsaved = false;
+    await render(<UnsavedWarning />);
     expect(host.textContent).toBe("");
   });
 });

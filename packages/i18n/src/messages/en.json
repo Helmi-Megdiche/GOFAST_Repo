@@ -6469,7 +6469,8 @@
       "proofFirst": "A delivery is still waiting to be sent: it has to go first. Try again in a moment.",
       "stuck": "The server does not answer for this item. It will be tried again after the others.",
       "cashDueLine": "Cash to enter: <ltr>{code}</ltr>",
-      "cashDueOpen": "Enter"
+      "cashDueOpen": "Enter",
+      "unsaved": "The phone is out of space: this send is not saved. Keep GOFAST open until it has gone."
     },
     "cash": {
       "title": "My cash",
