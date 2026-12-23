@@ -4405,6 +4405,7 @@ native-speaker review before release (CLAUDE.md).
 | `forms.errors.addressNotConfirmed` | اختر اقتراحًا أو ضع علامة على الخريطة. | Choisissez une suggestion ou placez un repère sur la carte. | [ ] |
 | `forms.errors.addressTooShort` | أدخل 3 أحرف على الأقل. | Saisissez au moins 3 caractères. | [ ] |
 | `forms.errors.attachmentBadType` | تُقبل الصور وملفات PDF فقط. | Seuls les images et les PDF sont acceptés. | [ ] |
+| `forms.errors.attachmentStorageFull` | لا يمكننا استقبال الملفات حاليا. أرسل رسالتك دون ملف، أو أعد المحاولة لاحقا. | Nous ne pouvons pas recevoir de fichier pour le moment. Envoyez votre message sans fichier, ou réessayez plus tard. | [ ] |
 | `forms.errors.attachmentTooLarge` | حجم الملف يتجاوز 5 ميغابايت. | Le fichier dépasse 5 Mo. | [ ] |
 | `forms.errors.captchaRequired` | أكّد أنك لست روبوتًا. | Confirmez que vous n'êtes pas un robot. | [ ] |
 | `forms.errors.codeIncomplete` | أدخل الرمز كاملًا. | Saisissez le code complet. | [ ] |

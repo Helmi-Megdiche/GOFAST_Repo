@@ -581,6 +581,8 @@ export const driverApplications = core.table("driver_applications", {
   tokenHash: text("token_hash").notNull().unique(),
   startedAt: tstz("started_at").notNull(),
   storedUploads: integer("stored_uploads").notNull().default(0),
+  /** #502 (0125): the turn given to the last upload received. */
+  lastTurn: bigint("last_turn", { mode: "number" }).notNull().default(0),
   fullName: text("full_name"),
   phoneE164: text("phone_e164"),
   vehicleKind: text("vehicle_kind"),
@@ -604,6 +606,7 @@ export const driverApplicationFiles = core.table(
       .unique()
       .references(() => files.id),
     createdAt: tstz("created_at").notNull(),
+    turn: bigint("turn", { mode: "number" }).notNull().default(0),
   },
   (t) => [primaryKey({ columns: [t.applicationId, t.kind] })],
 );

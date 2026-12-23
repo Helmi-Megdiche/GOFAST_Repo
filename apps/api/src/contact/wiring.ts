@@ -5,6 +5,7 @@ import { RateLimiter } from "../auth/rate-limit.ts";
 import type { Redis } from "../auth/redis.ts";
 import type { Db } from "../db/index.ts";
 import type { FileStore } from "../files/file-store.ts";
+import { UploadCeiling, type UploadCeilings } from "../files/upload-ceiling.ts";
 import { MULTIPART_IP_GATE, type MultipartIpGate } from "../http/tokens.ts";
 import { PROVISIONAL } from "../provisional.ts";
 import { AltchaCaptcha, type CaptchaVerifier, RedisUsedAnswers } from "./captcha.ts";
@@ -48,6 +49,8 @@ export function contactOptions(deps: {
   /** Tests may pass their own (a smaller `maxNumber`). */
   captcha?: CaptchaVerifier;
   now?: () => Date;
+  /** #497: tests may pass smaller ones. */
+  uploadCeilings?: UploadCeilings;
 }): Pick<AppOptions, "controllers" | "providers"> {
   const keys = new Keys(deps.authSecret);
   const captcha = deps.captcha ?? captchaVerifier(deps);
@@ -58,6 +61,7 @@ export function contactOptions(deps: {
     port: new ContactRepo(deps.db),
     files: deps.files,
     captcha,
+    ceiling: new UploadCeiling({ db: deps.db, ceilings: deps.uploadCeilings, now: deps.now }),
     limiter,
     mac: (scope, value) => keys.mac(scope, value),
     now: deps.now,

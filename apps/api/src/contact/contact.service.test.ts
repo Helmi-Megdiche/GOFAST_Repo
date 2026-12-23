@@ -46,6 +46,7 @@ function setup(opts: { limitAllowed?: boolean; portFails?: boolean } = {}) {
     port,
     files,
     captcha,
+    ceiling: { check: async () => undefined },
     limiter: {
       async hit() {
         calls.limiter += 1;

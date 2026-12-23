@@ -31,7 +31,12 @@ const calls: [string, (db: Db) => Promise<unknown>][] = [
   [
     "ClaimAttachmentsService.create",
     (db) =>
-      new ClaimAttachmentsService({ db, files: {} as never, scanner: {} as never }).create(actor, [
+      new ClaimAttachmentsService({
+        db,
+        files: {} as never,
+        scanner: {} as never,
+        ceiling: {} as never,
+      }).create(actor, [
         {
           name: "a.pdf",
           size: 8,

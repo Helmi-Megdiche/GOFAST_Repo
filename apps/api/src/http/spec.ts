@@ -36,7 +36,8 @@ export type Operation = {
   opensSession: boolean;
   /** GH-192: `x-opens-session: cookie-transport` (createDriverSession): the same rule when the body asks for the cookie, checked in the handler. */
   opensSessionByCookieTransport: boolean;
-  body: ValidateFunction | null;
+  /** Compiled when first read (see `compileValidators`). */
+  readonly body: ValidateFunction | null;
   bodyRequired: boolean;
   /**
    * GH-27: set when the body is `multipart/form-data` (and then the only content type). The binary properties are the file parts
@@ -58,7 +59,8 @@ export type Operation = {
     name: string;
     in: "path" | "query" | "header";
     required: boolean;
-    validate: ValidateFunction;
+    /** Compiled when first read (see `compileValidators`). */
+    readonly validate: ValidateFunction;
   }[];
 };
 
@@ -87,7 +89,24 @@ export function loadOperations(path = bundledSpecPath()): Map<string, Operation>
 }
 
 /**
- * Reads the bundled contract and compiles one validator per body and per parameter. Ajv 2020 is
+ * Compiles every validator now. The api process does it before it listens: a schema that cannot be compiled stops the start, and no
+ * first request waits for its own. The tests skip it: it is most of the time an app takes to start (about a second, over ten on a busy
+ * CI machine), for hundreds of routes a test never calls.
+ */
+export function compileValidators(operations: Map<string, Operation>): void {
+  for (const op of operations.values()) {
+    void op.body;
+    for (const p of op.params) void p.validate;
+  }
+}
+
+function once<T>(make: () => T): () => T {
+  let made: { value: T } | undefined;
+  return () => (made ??= { value: make() }).value;
+}
+
+/**
+ * Reads the bundled contract, with one validator per body and per parameter. Ajv 2020 is
  * needed for `unevaluatedProperties`, which the contract uses to pin each error code to its status.
  */
 function readOperations(path: string): Map<string, Operation> {
@@ -146,16 +165,30 @@ function readOperations(path: string): Map<string, Operation> {
         }
         multipart = { fileFields, textFields, integerFields };
       }
-      const params = ((op.parameters ?? []) as Json[]).map(deref).map((p) => ({
-        name: p.name as string,
-        in: p.in as "path" | "query" | "header",
-        required: p.required === true,
-        validate: paramAjv.compile({
-          type: "object",
-          properties: { v: p.schema ?? {} },
-          components: spec.components,
-        }),
-      }));
+      const params = ((op.parameters ?? []) as Json[]).map(deref).map((p) => {
+        const validate = once(() =>
+          paramAjv.compile({
+            type: "object",
+            properties: { v: p.schema ?? {} },
+            components: spec.components,
+          }),
+        );
+        return {
+          name: p.name as string,
+          in: p.in as "path" | "query" | "header",
+          required: p.required === true,
+          get validate() {
+            return validate();
+          },
+        };
+      });
+      const body = once(() =>
+        json
+          ? ajv.compile({
+              $ref: ptr("paths", path, method, "requestBody", "content", bodyType!, "schema"),
+            })
+          : null,
+      );
       ops.set(op.operationId, {
         operationId: op.operationId,
         method: method.toUpperCase(),
@@ -164,11 +197,9 @@ function readOperations(path: string): Map<string, Operation> {
         replay: op["x-replay"],
         opensSession: op["x-opens-session"] === true,
         opensSessionByCookieTransport: op["x-opens-session"] === "cookie-transport",
-        body: json
-          ? ajv.compile({
-              $ref: ptr("paths", path, method, "requestBody", "content", bodyType!, "schema"),
-            })
-          : null,
+        get body() {
+          return body();
+        },
         bodyRequired: op.requestBody?.required === true,
         multipart,
         bearer: ((op.security ?? spec.security ?? []) as Json[]).some((s) => "driverBearer" in s),

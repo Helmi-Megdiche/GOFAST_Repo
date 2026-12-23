@@ -5,6 +5,7 @@ import { FakeSmsSender } from "./auth/sms.ts";
 import { loadConfig, requireBackofficeUrl } from "./config.ts";
 import { Db } from "./db/index.ts";
 import { S3FileStore } from "./files/file-store.ts";
+import type { PublicUploadsFigure } from "./files/upload-watch.ts";
 import { serveHealth } from "./health-server.ts";
 import { FakeEmailSender } from "./mail/sender.ts";
 import { workerShutdownSteps } from "./lifecycle.ts";
@@ -30,7 +31,9 @@ const files =
     : undefined;
 if (!files)
   new Logger("worker").warn("S3_* not set: the images of old proofs of delivery are not erased");
-const health = serveHealth("worker", config.workerPort, config.host);
+// #497: the last figure of the public uploads, absent until the first pass.
+let publicUploads: PublicUploadsFigure | undefined;
+const health = serveHealth("worker", config.workerPort, config.host, () => publicUploads);
 const loops = startWorkerLoops(db, {
   sender: new FakeSmsSender(),
   mailer: new FakeEmailSender(),
@@ -38,6 +41,9 @@ const loops = startWorkerLoops(db, {
   backofficeUrl: requireBackofficeUrl(config),
   redis,
   files,
+  publicUploads: (figure) => {
+    publicUploads = figure;
+  },
   // INV8: only the `fake` TTN exists; mode `off` starts no loop (config.ts guarantees the two values when it is not off).
   ...(config.ttn.mode === "fake" && config.ttn.sendFrom && config.ttn.sellerTaxId
     ? {

@@ -336,3 +336,70 @@ describe("CLX8 D9: the proof_files loop of the worker", () => {
     }
   });
 });
+
+describe("#497: the figure of the public uploads", () => {
+  const GiB = 1024 ** 3;
+  it("#497: the first pass comes early, warns for the areas at 80 % of their ceiling and hands the figure to the health server", async () => {
+    // pg gives a bigint as a string.
+    const rows = [
+      { o_area: "driverApplications", o_files: "4", o_bytes: String(8 * GiB) },
+      { o_area: "claimUploads", o_files: "3", o_bytes: String(4 * GiB - 1) },
+      { o_area: "contact", o_files: "0", o_bytes: "0" },
+    ];
+    const db = {
+      withWorker: (work: (tx: unknown) => Promise<unknown>) =>
+        work({ execute: () => Promise.resolve({ rows }) }),
+    } as unknown as Db;
+    const warn = vi.spyOn(Logger.prototype, "warn").mockImplementation(() => undefined);
+    const figures: unknown[] = [];
+    const never = 1_000_000;
+    const loops = startWorkerLoops(
+      db,
+      {
+        sender: { send: vi.fn() } as never,
+        mailer: { send: vi.fn() },
+        publicUploads: (f) => figures.push(f),
+      },
+      {
+        smsMs: never,
+        emailMs: never,
+        quotesMs: never,
+        idempotencyMs: never,
+        cashMs: never,
+        positionsMs: never,
+        offersMs: never,
+        confirmationsMs: never,
+        alertsMs: never,
+        recipientReturnsMs: never,
+        liveMs: never,
+        ttnMs: never,
+        auditMs: never,
+        uploadsMs: never,
+        uploadsFirstMs: 5,
+      },
+    );
+    await new Promise((r) => setTimeout(r, 40));
+    await loops.stop();
+    const lines = warn.mock.calls.map((c) => JSON.parse(String(c[0])) as unknown);
+    warn.mockRestore();
+    expect(figures).toEqual([
+      {
+        read_at: expect.stringMatching(/^\d{4}-\d\d-\d\dT/),
+        areas: {
+          driverApplications: { files: 4, bytes: 8 * GiB, ceiling: 10 * GiB },
+          claimUploads: { files: 3, bytes: 4 * GiB - 1, ceiling: 5 * GiB },
+          contact: { files: 0, bytes: 0, ceiling: GiB },
+        },
+      },
+    ]);
+    expect(lines).toEqual([
+      {
+        event: "public_uploads_high",
+        area: "driverApplications",
+        files: 4,
+        bytes: 8 * GiB,
+        ceiling: 10 * GiB,
+      },
+    ]);
+  });
+});

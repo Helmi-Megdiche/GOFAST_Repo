@@ -813,6 +813,7 @@
       "trackingInvalid": "Le numéro de suivi ressemble à FG-7K4M-2QXP.",
       "addressTooShort": "Saisissez au moins 3 caractères.",
       "attachmentTooLarge": "Le fichier dépasse 5 Mo.",
+      "attachmentStorageFull": "Nous ne pouvons pas recevoir de fichier pour le moment. Envoyez votre message sans fichier, ou réessayez plus tard.",
       "captchaRequired": "Confirmez que vous n'êtes pas un robot.",
       "addressNotConfirmed": "Choisissez une suggestion ou placez un repère sur la carte.",
       "slotRequired": "Choisissez un créneau.",

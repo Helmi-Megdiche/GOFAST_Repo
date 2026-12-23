@@ -6,6 +6,12 @@ import type { Redis } from "./auth/redis.ts";
 import type { SmsSender } from "./auth/sms.ts";
 import { type Db, pgCode } from "./db/index.ts";
 import type { FileStore } from "./files/file-store.ts";
+import {
+  PUBLIC_UPLOADS_EVERY_MS,
+  PUBLIC_UPLOADS_FIRST_MS,
+  type PublicUploadsFigure,
+  runPublicUploadsWatch,
+} from "./files/upload-watch.ts";
 import { CASH_RECONCILE_EVERY_MS, runCashReconcile } from "./cash/cash-reconcile.ts";
 import { IDEMPOTENCY_PURGE_EVERY_MS, purgeExpiredIdempotency } from "./http/idempotency-purge.ts";
 import { POSITION_PURGE_EVERY_MS, purgeOldPositions } from "./driver/position-purge.ts";
@@ -53,6 +59,9 @@ export type WorkerEvery = {
   /** CLX8: the daily erasure of the old proof images, and its first pass after a start; the constants when left out. */
   proofFilesMs?: number;
   proofFilesFirstMs?: number;
+  /** #497: the figure of the public uploads, and its first pass after a start; the constants when left out. */
+  uploadsMs?: number;
+  uploadsFirstMs?: number;
 };
 export const WORKER_EVERY: WorkerEvery = {
   smsMs: 2_000,
@@ -70,6 +79,8 @@ export const WORKER_EVERY: WorkerEvery = {
   auditMs: AUDIT_SEAL_EVERY_MS,
   proofFilesMs: PROOF_ERASURE_EVERY_MS,
   proofFilesFirstMs: PROOF_ERASURE_FIRST_MS,
+  uploadsMs: PUBLIC_UPLOADS_EVERY_MS,
+  uploadsFirstMs: PUBLIC_UPLOADS_FIRST_MS,
 };
 
 export type WorkerLoops = {
@@ -101,6 +112,8 @@ export function startWorkerLoops(
     redis?: Redis;
     /** CLX8 (D9): the object store of the proof images; without it they are not erased. */
     files?: Pick<FileStore, "delete">;
+    /** #497: given the figure of each pass (the worker's `GET /health`). */
+    publicUploads?: (figure: PublicUploadsFigure) => void;
     /** INV8 (FIN-03): given only when TTN_MODE is not `off`; no TTN, no loop. */
     ttn?: { client: TtnClient; signer: TeifSigner; sendFrom: Date; sellerTaxId: string };
   },
@@ -207,6 +220,17 @@ export function startWorkerLoops(
 
   // ADM1 (R805): the new audit entries are linked into the chain.
   loop("audit", every.auditMs, () => runAuditSeal(db));
+
+  // #497: what the public has put in the store; a warning from 80 % of a ceiling.
+  loop(
+    "public_uploads",
+    every.uploadsMs ?? PUBLIC_UPLOADS_EVERY_MS,
+    async () => {
+      const figure = await runPublicUploadsWatch(db);
+      deps.publicUploads?.(figure);
+    },
+    every.uploadsFirstMs ?? PUBLIC_UPLOADS_FIRST_MS,
+  );
 
   // CLX8 (D9): the images of the proofs older than 12 months.
   if (deps.files) {
