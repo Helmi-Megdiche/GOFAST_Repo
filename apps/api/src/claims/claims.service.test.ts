@@ -251,3 +251,32 @@ describe("BO-12: internal and awaits_client are the staff's", () => {
     expect(calls).toEqual([]);
   });
 });
+
+describe("ESP-06 GH-239: the hourly cap of claims per account", () => {
+  const limited = (allowed: boolean) => {
+    const { port, calls } = fakePort();
+    const asked: unknown[] = [];
+    const s = new ClaimsService({
+      port,
+      now: () => NOW,
+      createLimit: async (...args) => (asked.push(args), { allowed, retryAfterMs: 90_500 }),
+    });
+    return { s, calls, asked };
+  };
+
+  it("refused when the limit says no: 429 with the wait in whole seconds, nothing written", async () => {
+    const { s, calls, asked } = limited(false);
+    await expect(s.create(actor, input())).rejects.toMatchObject({
+      code: "TOO_MANY_ATTEMPTS",
+      retryAfterSeconds: 91,
+    });
+    expect(calls).not.toContain("create");
+    expect(asked).toEqual([[actor, NOW]]);
+  });
+
+  it("a 400 is not counted", async () => {
+    const { s, asked } = limited(true);
+    await refusal(s.create(actor, input({ category: "refund" })));
+    expect(asked).toEqual([]);
+  });
+});

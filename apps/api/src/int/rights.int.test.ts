@@ -499,6 +499,7 @@ const PUBLIC_READER: Record<string, Rights> = {
   "core.delivery_codes": { c: { SELECT: ["code_sealed", "expires_at", "parcel_id"] } },
   // Sign-up (core.create_account) inserts into these three identity tables and nowhere else.
   // mark_phone_verified, set_password and rehash_password change only these four columns; GH-212 (0042): link_google sets google_sub.
+  // GH-214 (0123): mark_signed_up also writes terms_accepted_at.
   // #181 (review S2): the claim of a light account, which also writes the name, the e-mail and the locale, is a definer of
   // fastgo_account_writer, never of this role.
   "core.accounts": {
@@ -509,6 +510,7 @@ const PUBLIC_READER: Record<string, Rights> = {
         "password_hash",
         "phone_verified_at",
         "sessions_valid_from",
+        "terms_accepted_at",
         "updated_at",
       ],
     },

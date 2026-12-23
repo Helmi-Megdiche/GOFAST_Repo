@@ -10,6 +10,7 @@ import { authOptions } from "../auth/wiring.ts";
 import { Db } from "../db/index.ts";
 import { DbIdempotencyStore } from "../http/idempotency-db.ts";
 import { ordersOptions } from "../orders/wiring.ts";
+import { runRecipientSms } from "../orders/recipient-sms.ts";
 import { runTrackingSms } from "../orders/tracking-sms.ts";
 import { mergeOptions, pricingOptions } from "../pricing/wiring.ts";
 import { asApp, codeOf } from "./cash-seed.ts";
@@ -1107,6 +1108,43 @@ describe("BO-04 DR06 editOrder: races (R406, RV-01)", () => {
       }
     }
   });
+
+  it.each(["sms.tracking", "sms.failed"])(
+    "R406 R903 GH-335 editOrder: a phone edited while %s is being sent is not blocked, and ends the link just minted",
+    async (topic) => {
+      const quiet = new CaptureSms();
+      for (let i = 0; i < 20 && (await runTrackingSms(workerDb, quiet, WEB)) > 0; i += 1);
+      for (let i = 0; i < 20 && (await runRecipientSms(workerDb, quiet, WEB)) > 0; i += 1);
+      const { id, staff } = await newOrder();
+      if (topic === "sms.failed") {
+        await q("delete from core.outbox where payload->>'order_id' = $1", [id]);
+        await q("insert into core.outbox (topic, payload) values ($1, $2)", [
+          topic,
+          JSON.stringify({ order_id: id }),
+        ]);
+      }
+      const next = { recipient: { phone: "+21620888333" } };
+      const shown = (await edit(staff, id, { accepted_total_millimes: null, ...next })).json();
+      let token = "";
+      let during: number | "blocked" | undefined;
+      let applying: ReturnType<typeof edit> | undefined;
+      class Editing extends SmsSender {
+        override async send(_phone: string, text: string): Promise<void> {
+          token = /\/d\/([A-Za-z0-9_-]{22})/.exec(text)![1]!;
+          applying = edit(staff, id, { accepted_total_millimes: shown.total_millimes, ...next });
+          during = await Promise.race([
+            applying.then((r) => r.statusCode),
+            new Promise<"blocked">((resolve) => setTimeout(() => resolve("blocked"), 5_000)),
+          ]);
+        }
+      }
+      const run = topic === "sms.tracking" ? runTrackingSms : runRecipientSms;
+      expect(await run(workerDb, new Editing(), WEB)).toBe(1);
+      await applying;
+      expect(during).toBe(200);
+      expect((await call("GET", `/v1/recipient-links/${token}`)).statusCode).toBe(404);
+    },
+  );
 
   it("DR06 editOrder: the creation SMS in flight during an edit of the phone cannot leave a working link for the old phone (R406)", async () => {
     const { id, staff } = await newOrder();

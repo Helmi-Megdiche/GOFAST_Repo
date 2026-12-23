@@ -47,6 +47,7 @@ beforeAll(async () => {
     invoicesOptions({ db: appDb, now }),
     claimsOptions({
       db: appDb,
+      redis,
       attachments: { files: new MemoryFileStore(), scanner: new FakeScanner() },
     }),
   );

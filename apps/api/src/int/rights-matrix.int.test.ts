@@ -126,7 +126,7 @@ beforeAll(async () => {
     ordersOptions({ ...deps, webUrl: WEB, guest: auth.csrf, proofs: { files: proofFiles } }),
     meOptions(deps),
     driverOptions({ ...deps, now: () => new Date(clock.now) }),
-    claimsOptions({ db, attachments: { files: proofFiles, scanner: new FakeScanner() } }),
+    claimsOptions({ db, redis, attachments: { files: proofFiles, scanner: new FakeScanner() } }),
     invoicesOptions({ db }),
     paymentsOptions({ db, proofs: { files: proofFiles, scanner: new FakeScanner() } }),
     refundsOptions({ db }),
@@ -357,6 +357,8 @@ const orderState = async (id: string) =>
 /** A claim of `owner` on a fresh order of theirs (any state of the order will do, GH-24). Its reference is `T-0001`-shaped. */
 async function newTicket(owner: Actor): Promise<string> {
   const order = await newOrder(owner);
+  // GH-239: the cells open more claims than one account may in an hour; the cap is tested in claims.int.test.ts.
+  await redis.del(`rl:claim-create:${owner.id}`);
   const res = await call("POST", "/v1/tickets", {
     body: {
       order_code: order.tracking_number,

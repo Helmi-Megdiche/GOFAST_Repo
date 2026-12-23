@@ -176,6 +176,72 @@ describe("sign-up, sign-in and the profile (R101, ESP-02)", () => {
     expect(me.json().phone).toBe(PHONE);
   });
 
+  it("ESP-01 R105 GH-214: the phone sign-up stores the time of the accepted terms, on the API clock", async () => {
+    currentIp = "127.0.0.214";
+    const phone = "+21620111214";
+    const at = new Date(Date.now() - 1000);
+    const clocked = await build(appDb, { now: () => at });
+    try {
+      const check = await verifiedCheck(phone, "signUp");
+      const res = await clocked.inject({
+        method: "POST",
+        url: "/v1/accounts",
+        remoteAddress: currentIp,
+        headers: { origin: ORIGIN },
+        payload: {
+          kind: "customer",
+          name: "Client Test",
+          phone,
+          phone_check_id: check,
+          password: PASSWORD,
+          locale: "fr",
+          terms_accepted: true,
+        },
+      });
+      expect(res.statusCode).toBe(201);
+    } finally {
+      await clocked.close();
+      currentIp = "127.0.0.1";
+    }
+    const row = (
+      await q(
+        "select terms_accepted_at, phone_verified_at, updated_at from core.accounts where phone_e164 = $1",
+        [phone],
+      )
+    ).rows[0];
+    expect(row).toEqual({ terms_accepted_at: at, phone_verified_at: at, updated_at: at });
+  });
+
+  it("ESP-01 R105 GH-214: mark_signed_up writes once, on an unverified active account, and refuses NULL", async () => {
+    const id = "00000000-0000-4000-8000-000000000214";
+    await q(
+      "insert into core.accounts (id, kind, role, full_name) values ($1, 'customer', 'individual', 'Client Test')",
+      [id],
+    );
+    const mark = async (account: string | null, at: string | null) =>
+      (await q("select core.mark_signed_up($1, $2) as done", [account, at])).rows[0].done;
+    const times = async () =>
+      (
+        await q("select terms_accepted_at, phone_verified_at from core.accounts where id = $1", [
+          id,
+        ])
+      ).rows[0];
+    const AT = "2026-11-18T09:00:00Z";
+    await expect(mark(null, AT)).rejects.toMatchObject({ code: "22004" });
+    await expect(mark(id, null)).rejects.toMatchObject({ code: "22004" });
+    expect(await times()).toEqual({ terms_accepted_at: null, phone_verified_at: null });
+    expect(await mark(id, AT)).toBe(true);
+    expect(await mark(id, "2026-11-19T09:00:00Z")).toBe(false);
+    expect(await times()).toEqual({
+      terms_accepted_at: new Date(AT),
+      phone_verified_at: new Date(AT),
+    });
+    // Already verified, terms never stored: nothing is written after the fact.
+    await q("update core.accounts set terms_accepted_at = null where id = $1", [id]);
+    expect(await mark(id, AT)).toBe(false);
+    expect((await times()).terms_accepted_at).toBeNull();
+  });
+
   it("the outbox keeps no code and no phone once the SMS is sent", async () => {
     const rows = (await q("select payload, processed_at from core.outbox where topic = 'sms.code'"))
       .rows;

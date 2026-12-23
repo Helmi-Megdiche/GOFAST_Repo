@@ -63,7 +63,7 @@ await files
   );
 // ESP-06 GH-413: the claims; their attachments are scanned by clamd and kept in the same store.
 const scanner = new ClamdScanner(clamd);
-const claims = claimsOptions({ db, attachments: { files, scanner } });
+const claims = claimsOptions({ db, redis, attachments: { files, scanner } });
 const contact = contactOptions({ db, redis, authSecret, altchaHmacKey, files });
 // GH-22: the orders; SUI-05 reads the images of the proofs from the same store.
 const orders = ordersOptions({ db, redis, authSecret, guest: auth.csrf, proofs: { files } });

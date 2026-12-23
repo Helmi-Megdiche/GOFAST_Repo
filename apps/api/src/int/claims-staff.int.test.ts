@@ -50,6 +50,7 @@ beforeAll(async () => {
     auth,
     claimsOptions({
       db,
+      redis,
       now: () => new Date(clock.now),
       attachments: { files: new MemoryFileStore(), scanner: new FakeScanner() },
     }),

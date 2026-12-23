@@ -1781,7 +1781,7 @@
         "fileBadType": "Format not accepted: JPEG, PNG, WebP or PDF only. Remove this file.",
         "fileInfected": "The antivirus refused this file. Remove it.",
         "fileTooManyUnsent": "Too many files added without being sent. Remove this one or try again tomorrow.",
-        "fileWait": "Too many uploads right now. Try again a little later.",
+        "fileWait": "Too many attempts right now. Try again a little later.",
         "fileUnavailable": "This file could not be sent. Try again.",
         "fileExpired": "This file has to be sent again. Try again.",
         "fileDenied": "Your account cannot send this file. Remove it.",

@@ -249,6 +249,8 @@ export type ClaimError =
   | "messageTooLong"
   /** Api: 403, the account may not do this (closed during the request). */
   | "accessDenied"
+  /** Api: 429, the account opened too many claims in the last hour. Nothing was written. */
+  | "wait"
   | "idempotencyConflict"
   /** Api: an upload of the request is older than 24 h or already sent (422 attachmentNotFound). */
   | "attachmentsExpired"

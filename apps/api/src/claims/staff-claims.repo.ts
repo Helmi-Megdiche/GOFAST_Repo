@@ -7,6 +7,7 @@ import type { Actor } from "../http/session.ts";
 import { definerErrorOf } from "../orders/orders.repo.ts";
 import { attachmentErrorOf, type TicketAttachment } from "./attachments.service.ts";
 import { uuids } from "./claims.repo.ts";
+import { isDbFault } from "./db-fault.ts";
 import type {
   QueueRow,
   StaffClaimsPort,
@@ -31,7 +32,7 @@ export const staffClaimErrorOf = (error: unknown): ApiError | undefined => {
   const hint = pgHint(error);
   const refusal = pgCode(error) === "55000" && hint ? REFUSALS[hint] : undefined;
   if (refusal) return new ApiError(refusal[0], [{ name: refusal[1], reason: hint! }]);
-  return attachmentErrorOf(error) ?? definerErrorOf(error);
+  return attachmentErrorOf(error) ?? (isDbFault(error) ? undefined : definerErrorOf(error));
 };
 
 /** BO-12: every read and write is a definer of 0088, which checks the STORED role of the caller (RV-19). */

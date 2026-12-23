@@ -69,7 +69,7 @@ beforeAll(async () => {
   const auth = authOptions({ nodeEnv: "test", allowedOrigins: [ORIGIN] }, deps);
   const merged = mergeOptions(
     auth,
-    claimsOptions({ db, now: () => new Date(clock.now), attachments: { files, scanner } }),
+    claimsOptions({ db, redis, now: () => new Date(clock.now), attachments: { files, scanner } }),
   );
   app = await createApp(
     { trustProxy: false },
