@@ -17,6 +17,8 @@ const MAX_CARDS = 6;
 type Props = {
   address: AddressDraft;
   landmark: string;
+  /** False when the saved draft is not what this tab shows: another tab wrote it, nothing fills itself. */
+  mayPrefill: () => boolean;
   /** Fill the step's address and landmark. */
   onFill: (address: AddressDraft, landmark: string) => void;
   /** "Another address" was chosen; `focus` is false while the arrow keys walk the choices. */
@@ -38,7 +40,7 @@ export function PickupPointPicker(props: Props) {
  * The draft gets a text copy, never the point id (RV-24). So which point is chosen is read from the
  * address itself: the point with the same text and landmark.
  */
-function Picker({ address, landmark, onFill, onOther }: Props) {
+function Picker({ address, landmark, mayPrefill, onFill, onOther }: Props) {
   const t = useTranslations("order.pickupPoints");
   const { state, reload } = useLoader(
     (session) => merchantPort().listPoints(session),
@@ -56,6 +58,14 @@ function Picker({ address, landmark, onFill, onOther }: Props) {
   useEffect(() => {
     latest.current = { address, landmark };
   }, [address, landmark]);
+
+  // A pick still waiting when the picker goes (another account) fills nothing.
+  useEffect(
+    () => () => {
+      picks.current += 1;
+    },
+    [],
+  );
 
   function pick(point: PickupPoint) {
     const run = ++picks.current;
@@ -89,7 +99,7 @@ function Picker({ address, landmark, onFill, onOther }: Props) {
     prefilled.current = true;
     const { address: at, landmark: mark } = latest.current;
     const untouched = !at.text && !mark && !at.zoneId && !at.pin && !at.confirmed;
-    if (only && untouched && !choseOther) pick(only);
+    if (only && untouched && !choseOther && mayPrefill()) pick(only);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.status]);
 

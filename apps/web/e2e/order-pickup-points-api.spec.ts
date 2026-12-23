@@ -313,6 +313,30 @@ test("PRO-03: what was typed while the list loaded is kept", async ({ page }) =>
   await expect(address(page)).toHaveValue("1 Rue Tapée");
 });
 
+test("PRO-03 CMD-07: the only point does not overwrite what another tab typed meanwhile", async ({
+  page,
+}) => {
+  const api = await fakeApi(page, { points: [SHOP] });
+  let release!: () => void;
+  api.state.hold = new Promise<void>((resolve) => (release = resolve));
+  await start(page);
+  await expect(address(page)).toBeVisible();
+  // The other tab's save, as this tab finds it in storage.
+  await page.evaluate(() => {
+    const key = "fg.order.draft.v1";
+    const saved = JSON.parse(localStorage.getItem(key)!);
+    saved.sender.name = "Yasmine K.";
+    saved.sender.address.text = "1 Rue Tapée";
+    localStorage.setItem(key, JSON.stringify(saved));
+  });
+  release();
+  await expect(card(page, SHOP.label)).toBeVisible();
+  await expect(card(page, SHOP.label)).not.toBeChecked();
+  const stored = await page.evaluate(() => localStorage.getItem("fg.order.draft.v1"));
+  expect(stored).toContain("Yasmine K.");
+  expect(stored).toContain("1 Rue Tapée");
+});
+
 for (const kind of ["customer", "guest"] as const) {
   test(`PRO-03: a ${kind} sees no picker and no list is asked`, async ({ page }) => {
     const api = await fakeApi(page, { kind });

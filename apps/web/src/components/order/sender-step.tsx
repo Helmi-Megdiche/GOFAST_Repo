@@ -7,7 +7,7 @@ import { useTranslations } from "next-intl";
 import { Button, Card, Field, Icon, Input, Select } from "@fastgo/ui";
 import { useErrorMessage } from "@/lib/forms/use-error-message";
 import { now } from "@/lib/order/clock";
-import { emptyDraft, withSenderPhone, type AddressDraft } from "@/lib/order/draft";
+import { emptyDraft, loadDraft, withSenderPhone, type AddressDraft } from "@/lib/order/draft";
 import { clearUnconfirmed, peekUnconfirmed } from "@/lib/order/funnel";
 import { senderFormSchema } from "@/lib/order/schemas";
 import { exampleAvailableSlots } from "@/lib/order/example-data";
@@ -126,6 +126,7 @@ function SenderForm({
         <PickupPointPicker
           address={addressField.value}
           landmark={landmark}
+          mayPrefill={() => JSON.stringify(loadDraft()?.sender) === JSON.stringify(draft.sender)}
           onFill={(address, mark) => {
             addressField.onChange(address);
             setValue("landmark", mark);
