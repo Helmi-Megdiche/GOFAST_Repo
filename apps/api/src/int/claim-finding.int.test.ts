@@ -339,6 +339,27 @@ describe.each(CATEGORIES)("T48 R801: a %s claim", (category) => {
 });
 
 describe("T48 R801: a loss GOFAST validated", () => {
+  it("T48 R801: the LAST delivery and the LAST validated loss of an order count, and staff read the same deadline", async () => {
+    clock.now = NOW;
+    const { owner, writer } = await parties("individual");
+    const staff = await account("customer_service");
+    const old = found(NOW - 100 * HOUR);
+    const last = NOW - 10 * HOUR;
+    const twice = await order(owner);
+    for (const ms of [NOW - 99 * HOUR, last]) await delivered(twice, ms);
+    const lost = await order(owner);
+    for (const ms of [NOW - 99 * HOUR, last]) await lossDeclared(lost, ms);
+    for (const [o, category] of [
+      [twice, "damage"],
+      [lost, "loss"],
+    ] as const) {
+      const ref = await expectAnswer(() => open(writer, o.code, category, old), "taken");
+      expect((await staffView(staff, ref)).report_due_at).toBe(
+        new Date(last + 48 * HOUR).toISOString(),
+      );
+    }
+  });
+
   it("T48 R801: validated later than the finding it counts for a loss, not for a damage", async () => {
     clock.now = NOW;
     for (const kind of ACTORS) {
