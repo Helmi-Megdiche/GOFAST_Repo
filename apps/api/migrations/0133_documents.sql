@@ -51,6 +51,8 @@ alter table core.documents enable row level security;
 alter table core.documents force row level security;
 revoke all on core.documents from public;
 -- The list walks the proof images newest first.
+-- `core.proof_attempts` is asked for every proof image: is its proof one the server accepted?
+create index proof_attempts_proof on core.proof_attempts (proof_id) where proof_id is not null;
 create index mission_photos_newest on core.mission_photos (created_at desc, id desc);
 
 -- ---- the retention: five settings like the others (0086), in months, NULL = nothing is erased -----------------------------------------
@@ -167,27 +169,23 @@ $$;
 
 -- The ONE filter of the list, written for every source (RV-15). No SET clause: it is inlined. The text is found by position(), so it has
 -- no wildcard. p_q NULL: no text filter (p_match_kinds is then ignored).
-create function core.document_matches(p_kind text, p_name text, p_label text, p_link_type text, p_link_id uuid, p_added timestamptz,
-  p_id uuid, p_kinds text[], p_q text, p_match_kinds text[], p_want_link_type text, p_want_link_id uuid, p_after_at timestamptz,
-  p_after_id uuid) returns boolean
+create function core.document_matches(p_kind text, p_name text, p_label text, p_kinds text[], p_q text, p_match_kinds text[]) returns boolean
   language sql immutable parallel safe as $$
   select (p_kinds is null or p_kind = any (p_kinds))
      and (p_q is null or position(lower(p_q) in lower(p_name)) > 0 or position(lower(p_q) in lower(p_label)) > 0
           or coalesce(p_kind = any (p_match_kinds), false))
-     and (p_want_link_id is null or (p_link_type = p_want_link_type and p_link_id = p_want_link_id))
-     and (p_after_id is null or (p_added, p_id) < (p_after_at, p_after_id))
 $$;
 
 revoke execute on function core.document_readers(text), core.document_adders(text), core.document_managers(text),
   core.document_extension(text),
-  core.document_matches(text, text, text, text, uuid, timestamptz, uuid, text[], text, text[], text, uuid, timestamptz, uuid) from public;
+  core.document_matches(text, text, text, text[], text, text[]) from public;
 grant execute on function core.document_readers(text), core.document_adders(text), core.document_managers(text),
   core.document_extension(text),
-  core.document_matches(text, text, text, text, uuid, timestamptz, uuid, text[], text, text[], text, uuid, timestamptz, uuid)
+  core.document_matches(text, text, text, text[], text, text[])
   to fastgo_order_writer;
 -- The invoices and credit notes are read by the app itself.
 grant execute on function core.document_readers(text),
-  core.document_matches(text, text, text, text, uuid, timestamptz, uuid, text[], text, text[], text, uuid, timestamptz, uuid)
+  core.document_matches(text, text, text, text[], text, text[])
   to fastgo_app;
 
 select set_config('role', 'fastgo_account_eraser', true);
@@ -204,8 +202,8 @@ create policy order_writer_update on core.documents for update to fastgo_order_w
   using (removed_at is null) with check (removed_at is not null);
 
 grant select (id, file_id, created_at) on core.mission_photos to fastgo_order_writer;
-create policy order_writer_select on core.mission_photos for select to fastgo_order_writer
-  using (exists (select 1 from core.proofs p where p.file_id = mission_photos.file_id::text));
+-- Every row, three columns: `core.document_proofs` keeps the images of accepted proofs. The same test here would read all proofs each time.
+create policy order_writer_select on core.mission_photos for select to fastgo_order_writer using (true);
 
 grant select (id, status, reference, driver_id) on core.driver_applications to fastgo_order_writer;
 create policy order_writer_select on core.driver_applications for select to fastgo_order_writer using (status = 'accepted');
@@ -221,39 +219,54 @@ create policy order_writer_document_select on core.files for select to fastgo_or
 create policy order_writer_document_insert on core.files for insert to fastgo_order_writer
   with check (scanned_at is not null and refused_at is null and storage_key like 'document/%');
 
+-- The same rule as 0063 and 0065, asked once a statement and not once a row: the library searches these tables whole.
+alter policy invoices_select on gestion.invoices
+  using ((select core.staff_reads_finance())
+         or (company_id is not null and company_id = (select core.app_company_id()))
+         or (company_id is null and customer_id = (select core.app_user_id())));
+alter policy credit_notes_select on gestion.credit_notes using ((select core.staff_reads_finance()));
+
 grant create on schema core to fastgo_order_writer;
 select set_config('role', 'fastgo_order_writer', true);
 
 -- ---- the three sources read by a definer: the list, and one document (p_only) --------------------------------------------------------
--- A role that reads nothing gets no row (RV-23: a NULL role matches no `= any`).
+-- A role that reads nothing gets no row (RV-23: a NULL role matches no `= any`). `force_custom_plan`: an absent filter is dropped from the
+-- plan and a given one picks its index, so one order's documents never cost a walk through all of them. JIT costs more than it gives here.
 create function core.document_uploads(p_kinds text[], p_q text, p_match_kinds text[], p_link_type text, p_link_id uuid,
   p_after_at timestamptz, p_after_id uuid, p_limit integer, p_only uuid default null)
   returns table (source text, id uuid, kind text, name text, content_type text, link_type text, link_id uuid, label text,
                  added_at timestamptz, keep_months integer, expires_on date, can_remove boolean)
-  language sql stable security definer set search_path = pg_catalog, core, pg_temp as $$
-  select 'upload'::text, d.id, d.kind, f.file_name, f.mime_type, l.type, l.id, l.label, d.created_at,
-         case d.kind when 'order_document' then s.document_order_months when 'customer_document' then s.document_customer_months
-                     when 'contract' then s.document_contract_months when 'driver_document' then s.document_driver_months
-                     else s.document_vehicle_months end,
-         d.expires_on,
-         me.role = any (core.document_managers(d.kind))
-           or (d.created_by = me.id and me.role = any (core.document_adders(d.kind)))
-    from (select a.id, a.role from core.accounts a where a.id = core.app_user_id() and a.status = 'active') me
-   cross join core.pricing_settings s
-    join core.documents d on d.removed_at is null and me.role = any (core.document_readers(d.kind))
-    join core.files f on f.id = d.file_id and f.scanned_at is not null
-    left join core.orders o on o.id = d.order_id
-    left join core.companies c on c.id = d.company_id
-    left join core.accounts p on p.id = coalesce(d.account_id, d.driver_id)
-   cross join lateral (select case when d.order_id is not null then 'order' when d.driver_id is not null then 'driver' else 'customer' end,
-                              coalesce(d.order_id, d.company_id, d.account_id, d.driver_id),
-                              coalesce(o.tracking_number, c.legal_name, p.full_name, '')) l(type, id, label)
-   where (p_only is null or d.id = p_only)
-     and core.document_matches(d.kind, f.file_name, l.label, l.type, l.id, d.created_at, d.id, p_kinds, p_q, p_match_kinds, p_link_type,
-                               p_link_id, p_after_at, p_after_id)
-   order by d.created_at desc, d.id desc
-   limit p_limit
-$$;
+  language plpgsql stable security definer set search_path = pg_catalog, core, pg_temp set plan_cache_mode = force_custom_plan set jit = off as $$
+#variable_conflict use_column
+begin
+  return query
+    select 'upload'::text, d.id, d.kind, f.file_name, f.mime_type, l.type, l.id, l.label, d.created_at,
+           case d.kind when 'order_document' then s.document_order_months when 'customer_document' then s.document_customer_months
+                       when 'contract' then s.document_contract_months when 'driver_document' then s.document_driver_months
+                       else s.document_vehicle_months end,
+           d.expires_on,
+           me.role = any (core.document_managers(d.kind))
+             or (d.created_by = me.id and me.role = any (core.document_adders(d.kind)))
+      from (select a.id, a.role from core.accounts a where a.id = core.app_user_id() and a.status = 'active') me
+     cross join core.pricing_settings s
+      join core.documents d on d.removed_at is null and me.role = any (core.document_readers(d.kind))
+      join core.files f on f.id = d.file_id and f.scanned_at is not null
+      left join core.orders o on o.id = d.order_id
+      left join core.companies c on c.id = d.company_id
+      left join core.accounts p on p.id = coalesce(d.account_id, d.driver_id)
+     cross join lateral (select case when d.order_id is not null then 'order' when d.driver_id is not null then 'driver' else 'customer' end,
+                                coalesce(d.order_id, d.company_id, d.account_id, d.driver_id),
+                                coalesce(o.tracking_number, c.legal_name, p.full_name, '')) l(type, id, label)
+     where (p_only is null or d.id = p_only)
+       and (p_link_id is null
+            or (p_link_type = 'order' and d.order_id = p_link_id)
+            or (p_link_type = 'driver' and d.driver_id = p_link_id)
+            or (p_link_type = 'customer' and (d.company_id = p_link_id or d.account_id = p_link_id)))
+       and (p_after_id is null or (d.created_at, d.id) < (p_after_at, p_after_id))
+       and core.document_matches(d.kind, f.file_name, l.label, p_kinds, p_q, p_match_kinds)
+     order by d.created_at desc, d.id desc
+     limit p_limit;
+end $$;
 
 -- An image of a proof of delivery, once however many proofs share it; its id is that of core.mission_photos. Never a failure photo, nor an
 -- image of a proof the server refused: the rule of core.order_proof_rows (0091), a verified proof or the signature sent with its photo.
@@ -261,52 +274,91 @@ create function core.document_proofs(p_kinds text[], p_q text, p_match_kinds tex
   p_after_at timestamptz, p_after_id uuid, p_limit integer, p_only uuid default null)
   returns table (source text, id uuid, kind text, name text, content_type text, link_type text, link_id uuid, label text,
                  added_at timestamptz, keep_months integer, expires_on date, can_remove boolean)
-  language sql stable security definer set search_path = pg_catalog, core, pg_temp as $$
-  select 'proof'::text, m.id, 'delivery_proof'::text, n.name, f.mime_type, 'order'::text, o.id, o.tracking_number, m.created_at,
-         (extract(year from core.proof_file_keep()) * 12 + extract(month from core.proof_file_keep()))::integer, null::date, false
-    from core.mission_photos m
-    join core.files f on f.id = m.file_id and f.scanned_at is not null
-   cross join lateral (select pr.kind, pa.order_id from core.proofs pr join core.parcels pa on pa.id = pr.parcel_id
-                        where pr.file_id = m.file_id::text and pr.kind in ('photo', 'signature')
-                          and exists (select 1 from core.proof_attempts t join core.proofs v on v.id = t.proof_id
-                                       where t.verdict = 'verified' and v.parcel_id = pr.parcel_id
-                                         and (v.id = pr.id
-                                              or (v.kind = 'photo' and pr.kind = 'signature' and pr.created_at = v.created_at)))
-                        order by pr.kind, pr.created_at, pr.id limit 1) x
-    join core.orders o on o.id = x.order_id
-   cross join lateral (select o.tracking_number || '-' || x.kind || '.' || core.document_extension(f.mime_type)) n(name)
-   where exists (select 1 from core.accounts a where a.id = core.app_user_id() and a.status = 'active'
+  language plpgsql stable security definer set search_path = pg_catalog, core, pg_temp set plan_cache_mode = force_custom_plan set jit = off as $$
+#variable_conflict use_column
+declare
+  -- NULL: every image, newest first.
+  v_images uuid[];
+  v_orders uuid[];
+begin
+  if not exists (select 1 from core.accounts a where a.id = core.app_user_id() and a.status = 'active'
                   and a.role = any (core.document_readers('delivery_proof')))
-     and (p_only is null or m.id = p_only)
-     and core.document_matches('delivery_proof', n.name, o.tracking_number, 'order', o.id, m.created_at, m.id, p_kinds, p_q,
-                               p_match_kinds, p_link_type, p_link_id, p_after_at, p_after_id)
-   order by m.created_at desc, m.id desc
-   limit p_limit
-$$;
+     or (p_kinds is not null and not 'delivery_proof' = any (p_kinds))
+     or (p_link_id is not null and p_link_type is distinct from 'order') then
+    return;
+  end if;
+  if p_only is not null then
+    v_images := array[p_only];
+  else
+    if p_link_id is not null then
+      v_orders := array[p_link_id];
+    elsif p_q is not null and not coalesce('delivery_proof' = any (p_match_kinds), false) then
+      -- The text can only be in the tracking number or the end of the name. Few orders match: start from them. Many match: a page is
+      -- found quickly newest first.
+      select coalesce(array_agg(c.id), '{}') into v_orders from (
+        select o.id from core.orders o
+         where position(lower(p_q) in lower(concat_ws(E'\n', o.tracking_number || '-photo.jpg', o.tracking_number || '-photo.png',
+                 o.tracking_number || '-photo.webp', o.tracking_number || '-photo.pdf', o.tracking_number || '-signature.jpg',
+                 o.tracking_number || '-signature.png', o.tracking_number || '-signature.webp', o.tracking_number || '-signature.pdf'))) > 0
+         limit 20001) c;
+      if cardinality(v_orders) > 20000 then v_orders := null; end if;
+    end if;
+    if v_orders is not null then
+      select coalesce(array_agg(distinct i.id), '{}') into v_images
+        from core.parcels pa
+        join core.proofs pr on pr.parcel_id = pa.id and pr.file_id is not null
+        join core.mission_photos i on i.file_id = pr.file_id::uuid
+       where pa.order_id = any (v_orders);
+    end if;
+  end if;
+  return query
+    select 'proof'::text, m.id, 'delivery_proof'::text, n.name, f.mime_type, 'order'::text, o.id, o.tracking_number, m.created_at,
+           (extract(year from core.proof_file_keep()) * 12 + extract(month from core.proof_file_keep()))::integer, null::date, false
+      from core.mission_photos m
+      join core.files f on f.id = m.file_id and f.scanned_at is not null
+     cross join lateral (select pr.kind, pa.order_id from core.proofs pr join core.parcels pa on pa.id = pr.parcel_id
+                          where pr.file_id = m.file_id::text and pr.kind in ('photo', 'signature')
+                            and exists (select 1 from core.proof_attempts t join core.proofs v on v.id = t.proof_id
+                                         where t.verdict = 'verified' and v.parcel_id = pr.parcel_id
+                                           and (v.id = pr.id
+                                                or (v.kind = 'photo' and pr.kind = 'signature' and pr.created_at = v.created_at)))
+                          order by pr.kind, pr.created_at, pr.id limit 1) x
+      join core.orders o on o.id = x.order_id
+     cross join lateral (select o.tracking_number || '-' || x.kind || '.' || core.document_extension(f.mime_type)) n(name)
+     where (v_images is null or m.id = any (v_images))
+       and (p_after_id is null or (m.created_at, m.id) < (p_after_at, p_after_id))
+       and core.document_matches('delivery_proof', n.name, o.tracking_number, p_kinds, p_q, p_match_kinds)
+     order by m.created_at desc, m.id desc
+     limit p_limit;
+end $$;
 
 -- The papers of the ACCEPTED driver applications (DR19). The id is the file's.
 create function core.document_papers(p_kinds text[], p_q text, p_match_kinds text[], p_link_type text, p_link_id uuid,
   p_after_at timestamptz, p_after_id uuid, p_limit integer, p_only uuid default null)
   returns table (source text, id uuid, kind text, name text, content_type text, link_type text, link_id uuid, label text,
                  added_at timestamptz, keep_months integer, expires_on date, can_remove boolean)
-  language sql stable security definer set search_path = pg_catalog, core, pg_temp as $$
-  select 'driver_application'::text, x.id, k.kind, n.name, x.mime_type, 'driver'::text, a.driver_id, n.label, f.created_at,
-         null::integer, null::date, false
-    from core.driver_applications a
-    join core.driver_application_files f on f.application_id = a.id
-    join core.files x on x.id = f.file_id and x.scanned_at is not null
-    left join core.accounts w on w.id = a.driver_id
-   cross join lateral (select case when f.kind in ('cin', 'licence', 'bank_details') then 'driver_document' else 'vehicle_document' end) k(kind)
-   cross join lateral (select a.reference || '-' || f.kind || '.' || core.document_extension(x.mime_type), coalesce(w.full_name, '')) n(name, label)
-   where a.status = 'accepted' and a.driver_id is not null
-     and exists (select 1 from core.accounts me where me.id = core.app_user_id() and me.status = 'active'
-                  and me.role = any (core.document_readers('application_paper')))
-     and (p_only is null or x.id = p_only)
-     and core.document_matches(k.kind, n.name, n.label, 'driver', a.driver_id, f.created_at, x.id, p_kinds, p_q, p_match_kinds,
-                               p_link_type, p_link_id, p_after_at, p_after_id)
-   order by f.created_at desc, x.id desc
-   limit p_limit
-$$;
+  language plpgsql stable security definer set search_path = pg_catalog, core, pg_temp set plan_cache_mode = force_custom_plan set jit = off as $$
+#variable_conflict use_column
+begin
+  return query
+    select 'driver_application'::text, x.id, k.kind, n.name, x.mime_type, 'driver'::text, a.driver_id, n.label, f.created_at,
+           null::integer, null::date, false
+      from core.driver_applications a
+      join core.driver_application_files f on f.application_id = a.id
+      join core.files x on x.id = f.file_id and x.scanned_at is not null
+      left join core.accounts w on w.id = a.driver_id
+     cross join lateral (select case when f.kind in ('cin', 'licence', 'bank_details') then 'driver_document' else 'vehicle_document' end) k(kind)
+     cross join lateral (select a.reference || '-' || f.kind || '.' || core.document_extension(x.mime_type), coalesce(w.full_name, '')) n(name, label)
+     where a.status = 'accepted' and a.driver_id is not null
+       and exists (select 1 from core.accounts me where me.id = core.app_user_id() and me.status = 'active'
+                    and me.role = any (core.document_readers('application_paper')))
+       and (p_only is null or x.id = p_only)
+       and (p_link_id is null or (p_link_type = 'driver' and a.driver_id = p_link_id))
+       and (p_after_id is null or (f.created_at, x.id) < (p_after_at, p_after_id))
+       and core.document_matches(k.kind, n.name, n.label, p_kinds, p_q, p_match_kinds)
+     order by f.created_at desc, x.id desc
+     limit p_limit;
+end $$;
 
 -- The application and the kind behind a paper the caller reads: the existing route then opens it, with its own audit entry.
 create function core.document_paper_of(p_file uuid) returns table (application_id uuid, kind text)

@@ -53,7 +53,7 @@ const textArray = (values: string[] | null): SQL =>
       )}]::text[]`
     : sql`null::text[]`;
 
-/** The arguments of `core.document_matches` and of the three definers, in their order. */
+/** The arguments of the three definers, in their order. */
 const filterArgs = (f: DocumentFilters) => [
   textArray(f.kinds),
   sql`${f.q}::text`,
@@ -66,26 +66,39 @@ const filterArgs = (f: DocumentFilters) => [
 
 /**
  * The invoices and the issued credit notes: plain reads under the row security of 0063 and 0070, plus the role of the STORED account
- * (RV-19), which is the gate of the contract.
+ * (RV-19), which is the gate of the contract. Only the filters that were given are in the statement, so each one can use its index.
+ * `undefined`: the filters leave nothing of this source.
  */
-function billingArm(source: "invoice" | "credit_note", f: DocumentFilters): SQL {
+function billingArm(source: "invoice" | "credit_note", f: DocumentFilters): SQL | undefined {
+  if (f.kinds && !f.kinds.includes(source)) return undefined;
+  if (f.linkId && f.linkType !== "customer") return undefined;
   const note = source === "credit_note";
-  const row = note ? sql`n.id, n.number, n.issued_at` : sql`i.id, i.number, i.issued_at`;
+  const x = note ? sql.raw("n") : sql.raw("i");
   const from = note
-    ? sql`gestion.credit_notes n join gestion.invoices i on i.id = n.invoice_id where n.status = 'issued'`
-    : sql`gestion.invoices i where true`;
+    ? sql`gestion.credit_notes n join gestion.invoices i on i.id = n.invoice_id`
+    : sql`gestion.invoices i`;
+  const where: SQL[] = [
+    sql`exists (select 1 from core.accounts a where a.id = core.app_user_id() and a.status = 'active'
+                  and a.role = any (core.document_readers(${source})))`,
+  ];
+  if (note) where.push(sql`n.status = 'issued'`);
+  if (f.linkId)
+    where.push(
+      sql`(i.company_id = ${f.linkId}::uuid or (i.company_id is null and i.customer_id = ${f.linkId}::uuid))`,
+    );
+  if (f.after)
+    where.push(sql`(${x}.issued_at, ${x}.id) < (${f.after.at}::timestamptz, ${f.after.id}::uuid)`);
+  if (f.q && !f.matchKinds?.includes(source))
+    where.push(
+      sql`(position(lower(${f.q}::text) in lower(${x}.number || '.pdf')) > 0 or position(lower(${f.q}::text) in lower(i.buyer_name)) > 0)`,
+    );
   return sql`
-    select ${source}::text as source, x.id, ${source}::text as kind, x.number || '.pdf' as name, 'application/pdf'::text as content_type,
-           'customer'::text as link_type, x.link_id, x.label, x.issued_at as added_at, ${INVOICE_KEEP_MONTHS}::integer as keep_months,
-           null::date as expires_on, false as can_remove
-      from (select ${row}, coalesce(i.company_id, i.customer_id) as link_id, i.buyer_name as label from ${from}) x(id, number, issued_at, link_id, label)
-     where exists (select 1 from core.accounts a where a.id = core.app_user_id() and a.status = 'active'
-                    and a.role = any (core.document_readers(${source})))
-       and core.document_matches(${source}, x.number || '.pdf', x.label, 'customer', x.link_id, x.issued_at, x.id, ${sql.join(
-         filterArgs(f),
-         sql`, `,
-       )})
-     order by x.issued_at desc, x.id desc
+    select ${source}::text as source, ${x}.id, ${source}::text as kind, ${x}.number || '.pdf' as name, 'application/pdf'::text as content_type,
+           'customer'::text as link_type, coalesce(i.company_id, i.customer_id) as link_id, i.buyer_name as label, ${x}.issued_at as added_at,
+           ${INVOICE_KEEP_MONTHS}::integer as keep_months, null::date as expires_on, false as can_remove
+      from ${from}
+     where ${sql.join(where, sql` and `)}
+     order by ${x}.issued_at desc, ${x}.id desc
      limit ${f.limit}`;
 }
 
@@ -103,20 +116,26 @@ export class DocumentsRepo {
   /** One union: each source keeps its own rule and gives at most `limit` rows after the cursor. */
   list(actor: Actor, f: DocumentFilters): Promise<DocumentRow[]> {
     const args = sql.join([...filterArgs(f), sql`${f.limit}::integer`], sql`, `);
-    return this.run(actor, (tx) =>
-      this.rows<DocumentRow>(
+    const arms = [
+      billingArm("invoice", f),
+      billingArm("credit_note", f),
+      sql`select * from core.document_proofs(${args})`,
+      sql`select * from core.document_papers(${args})`,
+      sql`select * from core.document_uploads(${args})`,
+    ].filter((arm) => arm !== undefined);
+    return this.run(actor, async (tx) => {
+      // Compiling the statement costs more than running it.
+      await tx.execute(sql`set local jit = off`);
+      return this.rows<DocumentRow>(
         tx,
-        sql`select ${columns} from (
-              (${billingArm("invoice", f)}) union all
-              (${billingArm("credit_note", f)}) union all
-              (select * from core.document_proofs(${args})) union all
-              (select * from core.document_papers(${args})) union all
-              (select * from core.document_uploads(${args}))
-            ) d
+        sql`select ${columns} from (${sql.join(
+          arms.map((arm) => sql`(${arm})`),
+          sql` union all `,
+        )}) d
             order by d.added_at desc, d.id desc
             limit ${f.limit}`,
-      ),
-    );
+      );
+    });
   }
 
   private one(tx: Tx, source: "proof" | "upload", id: string): Promise<DocumentRow | undefined> {
