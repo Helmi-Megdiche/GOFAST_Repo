@@ -4,7 +4,7 @@ get:
   description: >-
     Addition to the cahier (GES-02, DR31). The bytes, to be saved (`Content-Disposition: attachment`), never cached. `source` and `id` are
     those of the item of `listDocuments`. Who reads each kind is the same as there: `invoice` and `credit_note` management, operations,
-    customer_service, accountant, admin; `delivery_proof` operations, agent, logistics, customer_service, admin; the papers of an accepted
+    customer_service, accountant, admin; `delivery_proof` operations, agent, customer_service, admin (404 for an image of a proof the server refused); the papers of an accepted
     driver application management, operations, logistics, admin; the uploads `order_document` operations, agent, logistics,
     customer_service, admin; `customer_document` management, operations, agent, customer_service, accountant, admin; `contract` management,
     operations, accountant, admin; `driver_document` management, operations, logistics, admin, hr; `vehicle_document` management,

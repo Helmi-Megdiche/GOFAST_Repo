@@ -6,7 +6,8 @@ get:
     finds here, only these; the rest is absent from the list and answers 404 when opened or removed:
 
     - `invoice`, `credit_note` (issued only): management, operations, customer_service, accountant, admin (DR25).
-    - `delivery_proof` (a photo or a signature of a proof): operations, agent, logistics, customer_service, admin.
+    - `delivery_proof` (a photo or a signature of a proof the server accepted; an image of a refused proof is never here): operations, agent,
+      customer_service, admin, as for `getTicketProofs`.
     - The papers of an accepted driver application (`source` `driver_application`, kinds `driver_document` and `vehicle_document`):
       management, operations, logistics, admin, never hr (DR19).
     - Uploads (`source` `upload`): `order_document` operations, agent, logistics, customer_service, admin (DR03); `customer_document`
@@ -18,9 +19,13 @@ get:
     `contract` accountant, admin; `driver_document` logistics, admin, hr; `vehicle_document` logistics, admin. Management and operations add
     and remove nothing. Who removes an upload: admin any; hr any `driver_document`; the other roles that add a kind, their own uploads of it.
     The documents of the other sources are never added or removed here. Removing does not erase the file at once (`removeDocument`). Every
-    opening is written in the audit log (`getDocumentFile`). `keep_months` null means no period is decided and nothing is erased; the
-    periods of the uploads are settings (`createSettingChange`), all null at first. Newest first (`added_at`, then `id`), cursor
+    opening (`getDocumentFile`), addition and removal is written in the audit log. `keep_months` null means no period is decided and nothing is erased; the
+    periods of the uploads are settings (`createSettingChange`), all null at first. Closing a private account (`closeMe`, R105) erases its
+    `customer_document` uploads at once, whatever the period. Newest first (`added_at`, then `id`), cursor
     pagination.
+
+    PROVISIONAL (cahier silent): a role reads a kind only when it sees what the document is linked to; removing keeps the file until its
+    period; the papers of a vehicle are linked to the driver until vehicles have a record.
   tags: [documents]
   x-roles: [management, operations, agent, logistics, customer_service, accountant, admin, hr]
   x-replay: none
@@ -81,7 +86,8 @@ post:
     `required`, `tooMany`, `tooLarge`, `badType`; `expires_on`: `invalid` for a kind without an expiry date); 3. 403 (account not active, or
     a role that may not add this kind); 422 RULE_REFUSED on `link_id`, `linkNotFound`; 4. the scan (422 `infected`, 503); 5. the store
     (503). Limited per IP and in the number of uploads read at once (429). No storage ceiling: staff only. The file is kept for the period
-    of its kind; while that setting is null nothing is erased. PROVISIONAL: only `contract`, `driver_document` and `vehicle_document` take
+    of its kind; while that setting is null nothing is erased, except at the closing of a private
+    account (R105). Written in the audit log (`document.added`, no file name and no person's name). PROVISIONAL: only `contract`, `driver_document` and `vehicle_document` take
     an expiry date.
   tags: [documents]
   x-roles: [agent, logistics, customer_service, accountant, admin, hr]
