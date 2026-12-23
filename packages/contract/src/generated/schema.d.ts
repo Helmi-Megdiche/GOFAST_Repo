@@ -4069,7 +4069,7 @@ export interface components {
             tax_number?: string | null;
         };
         /** @enum {string} */
-        CustomerRecordView: "merchant" | "individual" | "overdue" | "to_approve";
+        CustomerRecordView: "merchant" | "individual" | "overdue" | "to_approve" | "suspended";
         CustomerSuspension: {
             /** @description The reason the staff member wrote. For staff only, the customer is never told it. */
             reason: string;
@@ -8608,7 +8608,7 @@ export interface operations {
                 limit?: components["parameters"]["Limit"];
                 /** @description Keeps the records whose name contains this text, whose tax number starts with it, or whose phone (a member's phone for a company) is exactly this number, local (8 digits) or E.164; letter case ignored. Trimmed; only spaces is no filter. Not limited and not audited: these roles read every customer here (DR12). */
                 q?: string;
-                /** @description The chips of A10. `merchant` and `individual` keep one kind. `overdue` ("Avec impayé") keeps the companies with a monthly invoice unpaid after its `due_on` (R211) and the private customers with an unpaid return balance (R605). `to_approve` ("À valider") keeps the companies with a contract in `draft` (R104; PROVISIONAL reading of the mockup). Both leave closed companies out. Absent: every record. */
+                /** @description The chips of A10. `merchant` and `individual` keep one kind. `overdue` ("Avec impayé") keeps the companies with a monthly invoice unpaid after its `due_on` (R211) and the private customers with an unpaid return balance (R605). `to_approve` ("À valider") keeps the companies with a contract in `draft` (R104; PROVISIONAL reading of the mockup). Both leave closed companies out. `suspended` ("Suspendus") keeps the companies and the private customers suspended now (BOR8); it is open to every role of DR12 (no money in it) and leaves closed records out. Absent: every record. */
                 view?: components["schemas"]["CustomerRecordView"];
             };
             header?: never;

@@ -465,6 +465,59 @@ describe("BO-10 DR13 suspendCustomerRecord and reopenCustomerRecord", () => {
   });
 });
 
+describe("DR12 the view `suspended` of the customer list", () => {
+  const list = (query: string, role: string) =>
+    ok(call("GET", `/v1/customer-records?view=suspended&${query}`, { cookie: cookies[role] }));
+  const idsOf = (page: any): string[] => page.items.map((i: any) => i.id);
+
+  it.each(["agent", "accountant", "customer_service"] as const)(
+    "DR12: %s lists the suspended companies and private customers, not the active or closed ones",
+    async (role) => {
+      const [person, active, closed] = [await staffMade(), await staffMade(), await staffMade()];
+      const [firm, activeFirm, closedFirm] = [await company(), await company(), await company()];
+      for (const { id } of [person, closed, firm, closedFirm]) await ok(suspend(id));
+      await appDb.withActor(
+        { userId: closed.id, accountId: closed.id, role: "individual" } as any,
+        (tx) => tx.execute(sql`select core.close_account()`),
+      );
+      await q("update core.companies set status = 'closed' where id = $1", [closedFirm.id]);
+
+      const found = await list("limit=100", role);
+      expect(idsOf(found)).toEqual(expect.arrayContaining([person.id, firm.id]));
+      for (const { id } of [active, closed, activeFirm, closedFirm])
+        expect(idsOf(found)).not.toContain(id);
+      expect(found.items.every((i: any) => i.suspended && i.status === "active")).toBe(true);
+
+      await ok(reopen(person.id));
+      await ok(reopen(firm.id));
+      const after = idsOf(await list("limit=100", role));
+      expect(after).not.toContain(person.id);
+      expect(after).not.toContain(firm.id);
+    },
+  );
+
+  it("DR12: it combines with `q` and pages with a cursor", async () => {
+    const made: string[] = [];
+    for (const name of ["Vue Susp B", "Vue Susp A"]) {
+      const { id } = await staffMade();
+      await q("update core.accounts set full_name = $2 where id = $1", [id, name]);
+      await ok(suspend(id));
+      made.unshift(id);
+    }
+    const other = await staffMade();
+    await q("update core.accounts set full_name = 'Vue Susp C' where id = $1", [other.id]);
+
+    const first = await list("q=vue%20susp&limit=1", "agent");
+    expect(idsOf(first)).toEqual([made[0]]);
+    const second = await list(
+      `q=vue%20susp&limit=1&cursor=${encodeURIComponent(first.next_cursor)}`,
+      "agent",
+    );
+    expect(idsOf(second)).toEqual([made[1]]);
+    expect(second.next_cursor).toBeNull();
+  });
+});
+
 describe("R805 a suspended customer cannot order", () => {
   it("R805 BO-10: a signed-in individual is refused on `account`, orders again once reopened; a replay, sign-in and reading still work and never show the reason", async () => {
     const who = await signedUp();

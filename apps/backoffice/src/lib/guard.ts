@@ -33,15 +33,22 @@ export function guardDecision(me: MeLike | null, target: Target): Decision {
 }
 
 /**
- * Where A00 goes after a sign-in: `?next=` only when it is a same-site path to a screen the role may see, otherwise the landing page.
- * The path has no language (the router adds it).
+ * Where A00 goes after a sign-in: `?next=` only when it is a same-site path on or below a screen the role may open, with its query (the
+ * filters) and without its fragment; otherwise the landing page. The path has no language (the router adds it).
+ *
+ * Everything is read from the output of `safeNext`, so the dot segments are already resolved: the screen judged here is the one the router
+ * opens. The result starts with "/" and the slug of a screen, so it is never "//host".
  */
 export function afterSignInPath(
   role: Parameters<typeof landingSlug>[0],
   next: string | null | undefined,
 ): string {
-  if (typeof next !== "string" || next === "") return pathOf(landingSlug(role));
-  const path = (safeNext(next).split(/[?#]/)[0] ?? "").replace(/\/+$/, "");
-  const slug = path.replace(/^\//, "");
-  return canOpen(role, slug) ? pathOf(slug) : pathOf(landingSlug(role));
+  const landing = pathOf(landingSlug(role));
+  if (typeof next !== "string" || next === "") return landing;
+  const [address = ""] = safeNext(next).split("#");
+  const at = address.indexOf("?");
+  const path = (at < 0 ? address : address.slice(0, at)).replace(/\/+$/, "");
+  const query = at < 0 ? "" : address.slice(at);
+  const slug = path.split("/")[1] ?? "";
+  return canOpen(role, slug) ? `${path}${query}` : landing;
 }

@@ -17,7 +17,8 @@ get:
       description: >-
         The chips of A10. `merchant` and `individual` keep one kind. `overdue` ("Avec impayé") keeps the companies with a monthly invoice unpaid after its
         `due_on` (R211) and the private customers with an unpaid return balance (R605). `to_approve` ("À valider") keeps the companies with a
-        contract in `draft` (R104; PROVISIONAL reading of the mockup). Both leave closed companies out. Absent: every record.
+        contract in `draft` (R104; PROVISIONAL reading of the mockup). Both leave closed companies out. `suspended` ("Suspendus") keeps the companies and the
+        private customers suspended now (BOR8); it is open to every role of DR12 (no money in it) and leaves closed records out. Absent: every record.
       schema: { $ref: "../schemas/customer-record.yaml#/CustomerRecordView" }
     - name: q
       in: query

@@ -1466,17 +1466,34 @@ const SETTING_COLUMNS = [
 ].sort();
 const INVOICE_WRITER: Record<string, Rights> = {
   // INV3: the caller's stored role (RV-19), its row locked FOR SHARE (UPDATE on one harmless column, the policy's CHECK is false)
-  // BOR7 (0095): the customer records read the kind, the date and the phone (the search).
+  // BOR7 (0095): the customer records read the kind, the date and the phone (the search). 0108: the view `suspended` reads `suspended_at`.
   "core.accounts": {
     c: {
-      SELECT: ["created_at", "full_name", "id", "kind", "phone_e164", "role", "status"],
+      SELECT: [
+        "created_at",
+        "full_name",
+        "id",
+        "kind",
+        "phone_e164",
+        "role",
+        "status",
+        "suspended_at",
+      ],
       UPDATE: ["updated_at"],
     },
   },
   "core.addresses": { c: { SELECT: ["id", "line"] } },
   "core.companies": {
     c: {
-      SELECT: ["billing_address_id", "created_at", "id", "legal_name", "status", "tax_number"],
+      SELECT: [
+        "billing_address_id",
+        "created_at",
+        "id",
+        "legal_name",
+        "status",
+        "suspended_at",
+        "tax_number",
+      ],
     },
   },
   "core.company_members": {
