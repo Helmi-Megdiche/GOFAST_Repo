@@ -328,21 +328,59 @@ export const alertOf = (page: Page) => page.locator("main").getByRole("alert");
 export const overflow = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
+/**
+ * The answers of `path` stop after their headers: the body never comes, until the request itself is aborted (as a real stalled network).
+ * page.route can only send whole answers, so the page's own fetch is replaced. Call it before the first goto.
+ */
+export async function stallBody(page: Page, path: string) {
+  await page.addInitScript((stalled) => {
+    const real = window.fetch.bind(window);
+    window.fetch = async (input, init) => {
+      const request = new Request(input, init);
+      if (new URL(request.url).pathname !== stalled) return real(request);
+      const body = new ReadableStream({
+        start: (controller) =>
+          request.signal.addEventListener("abort", () =>
+            controller.error(new DOMException("aborted", "AbortError")),
+          ),
+      });
+      return new Response(body, { headers: { "content-type": "application/json" } });
+    };
+  }, path);
+}
+
+/** WCAG 2.0 to 2.2, A and AA, plus the text that has the very colour of its background. */
+export async function axe(page: Page) {
+  const results = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+    .analyze();
+  // #504: axe files a text with the very colour of its background (1:1) under `incomplete`, so nobody would see it.
+  const invisible = results.incomplete
+    .flatMap((rule) => (rule.id === "color-contrast" ? rule.nodes : []))
+    .filter((node) => node.any.some((check) => check.data?.messageKey === "equalRatio"));
+  return [
+    ...results.violations.map((violation) => ({
+      id: violation.id,
+      impact: violation.impact,
+      nodes: violation.nodes.map((node) => node.target.join(" ")).slice(0, 5),
+    })),
+    ...(invisible.length > 0
+      ? [
+          {
+            id: "color-contrast-1-to-1",
+            impact: "serious",
+            nodes: invisible.map((node) => node.target.join(" ")).slice(0, 5),
+          },
+        ]
+      : []),
+  ];
+}
+
 /** lang and dir from the locale, no horizontal scroll, and no axe violation (WCAG 2.0 to 2.2, A and AA). */
 export async function checkPage(page: Page, locale: (typeof LOCALES)[number]) {
   const html = page.locator("html");
   await expect(html).toHaveAttribute("lang", locale.code);
   await expect(html).toHaveAttribute("dir", locale.dir);
   expect(await overflow(page), "horizontal overflow in px").toBeLessThanOrEqual(0);
-  const results = await new AxeBuilder({ page })
-    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
-    .analyze();
-  expect(
-    results.violations.map((v) => ({
-      id: v.id,
-      impact: v.impact,
-      nodes: v.nodes.map((n) => n.target.join(" ")).slice(0, 5),
-    })),
-    "axe violations",
-  ).toEqual([]);
+  expect(await axe(page), "axe violations").toEqual([]);
 }

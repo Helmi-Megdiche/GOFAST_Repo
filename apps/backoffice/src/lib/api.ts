@@ -3,7 +3,11 @@ import type { paths } from "@fastgo/contract";
 import type { RawAnswer } from "./sign-in";
 import type { Me } from "./sign-in";
 
-/** Typed client on the contract. Same origin: the browser calls /v1/... on this host and Next forwards it to the API (no CORS). */
+/**
+ * Typed client on the contract. Same origin: the browser calls /v1/... on this host and Next forwards it to the API (no CORS).
+ * The body is read whole inside the guard, so the time limit covers it too: a cut or a stall rejects, before or after the headers, and
+ * each call turns that into "the service does not answer". A call that downloads something big needs a longer `timeoutMs`.
+ */
 export function createApiClient(
   options: {
     fetch?: (input: Request) => Promise<Response>;
@@ -17,7 +21,11 @@ export function createApiClient(
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
-      return await send(new Request(input, { signal: controller.signal }));
+      const response = await send(new Request(input, { signal: controller.signal }));
+      const body = await response.arrayBuffer();
+      const { status, statusText, headers } = response;
+      // A 204 or a 304 takes no body at all, not even an empty one.
+      return new Response(body.byteLength > 0 ? body : null, { status, statusText, headers });
     } finally {
       clearTimeout(timer);
     }
