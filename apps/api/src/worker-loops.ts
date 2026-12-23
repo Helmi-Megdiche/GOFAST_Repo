@@ -5,6 +5,7 @@ import { runSmsOutbox } from "./auth/outbox-worker.ts";
 import type { Redis } from "./auth/redis.ts";
 import type { SmsSender } from "./auth/sms.ts";
 import { type Db, pgCode } from "./db/index.ts";
+import type { FileStore } from "./files/file-store.ts";
 import { CASH_RECONCILE_EVERY_MS, runCashReconcile } from "./cash/cash-reconcile.ts";
 import { IDEMPOTENCY_PURGE_EVERY_MS, purgeExpiredIdempotency } from "./http/idempotency-purge.ts";
 import { POSITION_PURGE_EVERY_MS, purgeOldPositions } from "./driver/position-purge.ts";
@@ -20,6 +21,11 @@ import {
   runConfirmationAlerts,
 } from "./orders/confirmation-alerts.ts";
 import { runOrderEmails } from "./orders/order-email.ts";
+import {
+  PROOF_ERASURE_EVERY_MS,
+  PROOF_ERASURE_FIRST_MS,
+  runProofFileErasure,
+} from "./orders/proof-erasure.ts";
 import { runRecipientSms } from "./orders/recipient-sms.ts";
 import { runWeightSms } from "./dispatch/weight-sms.ts";
 import { runPurgeRecipientPositions, runSlotSms } from "./orders/slot-sms.ts";
@@ -42,6 +48,9 @@ export type WorkerEvery = {
   liveMs: number;
   ttnMs: number;
   auditMs: number;
+  /** CLX8: the daily erasure of the old proof images, and its first pass after a start; the constants when left out. */
+  proofFilesMs?: number;
+  proofFilesFirstMs?: number;
 };
 export const WORKER_EVERY: WorkerEvery = {
   smsMs: 2_000,
@@ -56,6 +65,8 @@ export const WORKER_EVERY: WorkerEvery = {
   liveMs: 250,
   ttnMs: TTN_EVERY_MS,
   auditMs: AUDIT_SEAL_EVERY_MS,
+  proofFilesMs: PROOF_ERASURE_EVERY_MS,
+  proofFilesFirstMs: PROOF_ERASURE_FIRST_MS,
 };
 
 export type WorkerLoops = {
@@ -72,6 +83,9 @@ export type WorkerLoops = {
  * stopped it (#139: 55P03 lock not given in time, 57014 statement too long). The tracking SMS job also handles a database
  * error row by row itself (#188: a savepoint per row, the same line, and one `worker_row_error` line with the row id). The jobs'
  * own code is not here.
+ * With a file store, the images of the proofs older than 12 months are erased (CLX8, D9) once a day, with a first pass a few minutes
+ * after the start: a daily interval alone never fires on a worker restarted by every deploy. A pass stopped by stop() ends after the
+ * file in progress.
  */
 export function startWorkerLoops(
   db: Db,
@@ -82,6 +96,8 @@ export function startWorkerLoops(
     /** ADM5: the origin of the back-office; without it the staff invitations wait in the outbox. */
     backofficeUrl?: string;
     redis?: Redis;
+    /** CLX8 (D9): the object store of the proof images; without it they are not erased. */
+    files?: Pick<FileStore, "delete">;
     /** INV8 (FIN-03): given only when TTN_MODE is not `off`; no TTN, no loop. */
     ttn?: { client: TtnClient; signer: TeifSigner; sendFrom: Date; sellerTaxId: string };
   },
@@ -90,9 +106,12 @@ export function startWorkerLoops(
   const handles: NodeJS.Timeout[] = [];
   // The pass in flight of each loop, kept as a promise: stop() waits for it, not only for a flag.
   const inFlight = new Set<Promise<void>>();
-  const loop = (name: string, ms: number, job: () => Promise<unknown>) => {
+  // stop() was called: a long job ends early.
+  let stopping = false;
+  /** `firstMs`: one more pass, that long after the start. */
+  const loop = (name: string, ms: number, job: () => Promise<unknown>, firstMs?: number) => {
     let current: Promise<void> | undefined;
-    const handle = setInterval(() => {
+    const run = () => {
       if (current) return;
       current = job()
         .then(
@@ -110,10 +129,14 @@ export function startWorkerLoops(
         });
       const pass = current;
       inFlight.add(pass);
-    }, ms);
-    // The health server keeps the process alive; a timer must not.
-    handle.unref();
-    handles.push(handle);
+    };
+    const timers = [setInterval(run, ms)];
+    if (firstMs !== undefined) timers.push(setTimeout(run, firstMs));
+    for (const timer of timers) {
+      // The health server keeps the process alive; a timer must not.
+      timer.unref();
+      handles.push(timer);
+    }
   };
 
   loop("sms", every.smsMs, () =>
@@ -175,6 +198,17 @@ export function startWorkerLoops(
   // ADM1 (R805): the new audit entries are linked into the chain.
   loop("audit", every.auditMs, () => runAuditSeal(db));
 
+  // CLX8 (D9): the images of the proofs older than 12 months.
+  if (deps.files) {
+    const files = deps.files;
+    loop(
+      "proof_files",
+      every.proofFilesMs ?? PROOF_ERASURE_EVERY_MS,
+      () => runProofFileErasure(db, files, () => stopping),
+      every.proofFilesFirstMs ?? PROOF_ERASURE_FIRST_MS,
+    );
+  }
+
   // LIVE1: the live events of the outbox go to Redis for the `ws` process (no Redis: no loop, the worker logs one line at start).
   if (deps.redis) {
     const redis = deps.redis;
@@ -189,6 +223,7 @@ export function startWorkerLoops(
 
   return {
     async stop() {
+      stopping = true;
       for (const h of handles) clearInterval(h);
       await Promise.all([...inFlight]);
     },

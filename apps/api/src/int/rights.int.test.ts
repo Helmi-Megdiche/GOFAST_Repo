@@ -398,11 +398,30 @@ const ERASER: Record<string, Rights> = {
       UPDATE: ["delivery_instructions"],
     },
   },
+  // CLX8 (0104): it also adds and finishes the 'file.erase' rows (policies on the topic).
   "core.outbox": {
     t: ["DELETE"],
-    c: { SELECT: ["id", "payload", "processed_at", "topic"], UPDATE: ["attempts"] },
+    c: {
+      INSERT: ["payload", "topic"],
+      SELECT: ["id", "payload", "processed_at", "topic"],
+      UPDATE: ["attempts", "payload", "processed_at"],
+    },
   },
   "core.idempotency_keys": { t: ["DELETE"], c: { SELECT: ["account_id", "scope"] } },
+  // CLX8 (0104, D9): the erasure of the images of old proofs.
+  "core.proofs": {
+    c: {
+      SELECT: ["captured_at", "created_at", "file_id", "id", "kind", "parcel_id"],
+      UPDATE: ["file_id"],
+    },
+  },
+  "core.files": { t: ["DELETE"], c: { SELECT: ["id", "storage_key"] } },
+  "core.mission_photos": { t: ["DELETE"], c: { SELECT: ["file_id", "id"] } },
+  "core.mission_failures": { c: { SELECT: ["photo_id"] } },
+  "core.ticket_files": { c: { SELECT: ["file_id"] } },
+  "gestion.audit_events": {
+    c: { INSERT: ["action", "actor_id", "actor_role", "details", "entity", "entity_id"] },
+  },
   // GH-182: close_account reads the amount due (core.amount_due), its own rows only.
   "core.return_charges": {
     c: { SELECT: ["account_id", "amount_millimes", "parcel_id", "settled_at"] },

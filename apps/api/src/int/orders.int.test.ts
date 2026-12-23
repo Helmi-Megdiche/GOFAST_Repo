@@ -371,8 +371,10 @@ describe("definer functions", () => {
       "driver_sign_in_row",
       "edit_order", // BO-04 DR06 (0059): the whole write of an edit, owned by fastgo_order_writer, called by the app; it re-checks role, state and missions
       "email_order_payload", // CLX1 (0082): the confirmation e-mail, read by the worker
+      "expire_proof_files", // CLX8 (0104): the erasure of old proof images, owned by fastgo_account_eraser, called by the worker
       "failed_pickups", // BOR5 (0094)
       "find_customer",
+      "finish_file_erasure", // CLX8 (0104): the same
       "google_account",
       "guest_order_owner",
       "hand_back_parcel", // INV4 (0069): the hand-back of a returning parcel, owned by fastgo_order_writer
@@ -518,6 +520,17 @@ describe("definer functions", () => {
           worker: false,
         });
         expect(f.cfg, f.proname).toContain("search_path=pg_catalog, core");
+        continue;
+      }
+      // CLX8 (0104): the erasure of old proof images belongs to the same role; only the worker calls it, never the app.
+      if (f.proname === "expire_proof_files" || f.proname === "finish_file_erasure") {
+        expect(f, f.proname).toMatchObject({
+          owner: "fastgo_account_eraser",
+          app: false,
+          ro: false,
+          worker: true,
+        });
+        expect(f.cfg, f.proname).toMatch(/search_path=pg_catalog, core/);
         continue;
       }
       // GH-23: close_account belongs to fastgo_account_eraser; the app calls it, nobody else.

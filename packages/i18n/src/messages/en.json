@@ -4176,6 +4176,7 @@
         "customer_reopened": "Customer reopened",
         "pickupFeeDecided": "Travel fee decided",
         "parcelWeighed": "Parcel weighed",
+        "proof_fileErased": "Proof file erased",
         "account_email_verified": "Account e-mail verified",
         "account_email_released": "Unverified e-mail removed from the account"
       },

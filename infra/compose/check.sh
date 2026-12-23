@@ -85,6 +85,11 @@ for v in ALTCHA_HMAC_KEY S3_ENDPOINT S3_BUCKET S3_ACCESS_KEY S3_SECRET_KEY; do
   r=$("${DC[@]}" exec -T api printenv "$v" | wc -c)
   [ "${r:-0}" -gt 1 ] && ok "api has $v in its environment" || bad "api has no $v"
 done
+# CLX8 (RV-27): without the file store the worker only warns and never erases the old proof images (D9).
+for v in S3_ENDPOINT S3_BUCKET S3_ACCESS_KEY S3_SECRET_KEY; do
+  r=$("${DC[@]}" exec -T worker printenv "$v" | wc -c)
+  [ "${r:-0}" -gt 1 ] && ok "worker has $v in its environment" || bad "worker has no $v"
+done
 # PUBLIC_WEB_URL must reach api and worker as an origin (GH-162). Without it the worker leaves sms.tracking rows
 # pending; with a trailing slash the api refuses to boot (config.ts: new URL(v).origin must equal v).
 is_origin() { node -e 'let u;try{u=new URL(process.argv[1])}catch{process.exit(1)};process.exit(u.origin===process.argv[1]?0:1)' "$1"; }

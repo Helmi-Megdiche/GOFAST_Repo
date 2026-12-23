@@ -367,6 +367,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.actions.pickupFeeDecided` | البت في رسوم التنقل | Frais de déplacement décidés | [ ] |
 | `backoffice.audit.actions.priceListApproved` | المصادقة على جدول أسعار | Validation d'une grille de prix | [ ] |
 | `backoffice.audit.actions.priceListPrepared` | إعداد جدول أسعار | Préparation d'une grille de prix | [ ] |
+| `backoffice.audit.actions.proof_fileErased` | حُذف ملف إثبات التسليم | Fichier de preuve effacé | [ ] |
 | `backoffice.audit.actions.refundEntered` | تسجيل استرجاع مبلغ | Saisie d'un remboursement | [ ] |
 | `backoffice.audit.actions.roleChange_approved` | المصادقة على تغيير الدور | Changement de rôle validé | [ ] |
 | `backoffice.audit.actions.settingChangeApproved` | المصادقة على تغيير إعداد | Changement de paramètre validé | [ ] |

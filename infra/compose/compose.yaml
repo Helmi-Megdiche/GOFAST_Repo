@@ -276,6 +276,13 @@ services:
       # ADM5: the link of a staff invitation (the back-office origin, no trailing slash). No default: empty, the invitations wait, and with
       # APP_ENV=production the worker does not start. The laptop and smoke env files set it; staging takes it from BACKOFFICE_DOMAIN.
       PUBLIC_BACKOFFICE_URL: ${BACKOFFICE_URL:-}
+      # CLX8 (D9): the worker erases the images of proofs of delivery after 12 months, in the same store as the api. No depends_on on
+      # purpose: the SMS jobs must not wait for the store; the erasure retries while it is down.
+      S3_ENDPOINT: http://s3:8333
+      S3_BUCKET: ${S3_BUCKET:-gofast-files}
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:?set it in the env file}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:?set it in the env file}
+      S3_REGION: us-east-1
       # clamd for the file scan job (#215, #27). No depends_on on purpose: the SMS jobs must not wait for ClamAV; the
       # scan job retries while clamd is down, and an unscanned file is simply not served.
       CLAMAV_HOST: ${CLAMAV_HOST:-clamav}

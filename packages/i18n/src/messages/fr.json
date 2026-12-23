@@ -4176,6 +4176,7 @@
         "customer_reopened": "Client rouvert",
         "pickupFeeDecided": "Frais de déplacement décidés",
         "parcelWeighed": "Pesée d'un colis",
+        "proof_fileErased": "Fichier de preuve effacé",
         "account_email_verified": "E-mail du compte vérifié",
         "account_email_released": "E-mail non vérifié retiré du compte"
       },

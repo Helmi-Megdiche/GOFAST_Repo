@@ -4176,6 +4176,7 @@
         "customer_reopened": "إعادة تفعيل عميل",
         "pickupFeeDecided": "البت في رسوم التنقل",
         "parcelWeighed": "وزن طرد",
+        "proof_fileErased": "حُذف ملف إثبات التسليم",
         "account_email_verified": "تم التحقق من البريد الإلكتروني للحساب",
         "account_email_released": "أزيل من الحساب بريد إلكتروني لم يتم التحقق منه"
       },

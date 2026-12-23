@@ -1,6 +1,7 @@
 import { Logger } from "@nestjs/common";
 import { describe, expect, it, vi } from "vitest";
 import type { Db } from "./db/index.ts";
+import { PROOF_ERASURE_EVERY_MS, PROOF_ERASURE_FIRST_MS } from "./orders/proof-erasure.ts";
 import { startWorkerLoops } from "./worker-loops.ts";
 
 // #139: a worker pass stopped by a database limit leaves one line (job and code); any other failure leaves none,
@@ -219,5 +220,73 @@ describe("LIVE1: the live loop of the worker", () => {
     expect(await run({ publish })).toBeGreaterThan(0);
     expect(publish).toHaveBeenCalled();
     expect(await run(undefined)).toBe(0);
+  });
+});
+
+// CLX8 (D9): the erasure of the old proof images runs a few minutes after start, then daily, and only with a file store.
+describe("CLX8 D9: the proof_files loop of the worker", () => {
+  const start = (files?: { delete: () => Promise<void> }) => {
+    const statements: string[] = [];
+    const withWorker = vi.fn((fn: (tx: unknown) => unknown) =>
+      fn({
+        execute: (query: unknown) => {
+          const text = JSON.stringify(query);
+          statements.push(text);
+          return Promise.resolve({ rows: text.includes("expire_proof_files") ? [{ n: 0 }] : [] });
+        },
+      }),
+    );
+    const erasure = () => statements.filter((s) => s.includes("expire_proof_files")).length;
+    const never = 2 ** 30;
+    const loops = startWorkerLoops(
+      { withWorker } as unknown as Db,
+      { sender: { send: vi.fn() } as never, mailer: { send: vi.fn() }, files },
+      {
+        smsMs: never,
+        emailMs: never,
+        quotesMs: never,
+        idempotencyMs: never,
+        cashMs: never,
+        positionsMs: never,
+        offersMs: never,
+        confirmationsMs: never,
+        recipientReturnsMs: never,
+        liveMs: never,
+        ttnMs: never,
+        auditMs: never,
+      },
+    );
+    return { loops, erasure };
+  };
+
+  it("CLX8 D9: a first pass after the first delay, then one a day; none without a file store", async () => {
+    vi.useFakeTimers();
+    try {
+      const withStore = start({ delete: () => Promise.resolve() });
+      const without = start();
+      await vi.advanceTimersByTimeAsync(PROOF_ERASURE_FIRST_MS - 1);
+      expect(withStore.erasure()).toBe(0);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(withStore.erasure()).toBe(1);
+      await vi.advanceTimersByTimeAsync(PROOF_ERASURE_EVERY_MS);
+      expect(withStore.erasure()).toBe(2);
+      expect(without.erasure()).toBe(0);
+      await withStore.loops.stop();
+      await without.loops.stop();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("CLX8 D9: stop() clears the first timer", async () => {
+    vi.useFakeTimers();
+    try {
+      const { loops, erasure } = start({ delete: () => Promise.resolve() });
+      await loops.stop();
+      await vi.advanceTimersByTimeAsync(PROOF_ERASURE_EVERY_MS * 2);
+      expect(erasure()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
