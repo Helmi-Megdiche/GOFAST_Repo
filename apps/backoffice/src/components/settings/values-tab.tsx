@@ -46,7 +46,13 @@ export function ValuesTab({
         <Group
           key={group}
           title={t(`groups.${group}`)}
-          note={group === "fees" ? t("feesNote") : undefined}
+          note={
+            group === "fees"
+              ? t("feesNote")
+              : group === "dispatch"
+                ? t("autoDispatchNote")
+                : undefined
+          }
         >
           {items.map((item) => (
             <Row
