@@ -11,9 +11,11 @@ const MARKERS = [
   ["the dev cash tool", "fg-driver-dev-cash-tool"],
 ];
 // A build with `auth` in VITE_FG_API_DOMAINS (production) must not hold the fixture PINs either: pass --api-auth. The PINs are the strings of
-// `src/lib/data/fixtures/drivers.ts`; they are fake, and the check looks for the `pin` property with each value.
+// `src/lib/data/fixtures/drivers.ts`; they are fake, and the check looks for the `pin` property with each value. The fixture SMS code of
+// the first launch is looked for the same way, on its `smsCode` property.
 const apiAuth = process.argv.includes("--api-auth");
 const PIN_PATTERNS = [/pin\s*:\s*["'`](2468|1357)["'`]/];
+const SMS_PATTERNS = [/smsCode\s*:\s*["'`]730518["'`]/];
 const dist = path.resolve(process.argv.slice(2).find((arg) => !arg.startsWith("--")) ?? "dist");
 const assets = path.join(dist, "assets");
 
@@ -43,6 +45,11 @@ if (apiAuth) {
     return PIN_PATTERNS.some((pattern) => pattern.test(text));
   });
   if (pins.length > 0) leaks.push(`the fixture PINs (${pins.join(", ")})`);
+  const codes = files.filter((name) => {
+    const text = readFileSync(path.join(assets, name), "utf8");
+    return SMS_PATTERNS.some((pattern) => pattern.test(text));
+  });
+  if (codes.length > 0) leaks.push(`the fixture SMS code (${codes.join(", ")})`);
 }
 if (leaks.length > 0) {
   console.error(
@@ -51,5 +58,5 @@ if (leaks.length > 0) {
   process.exit(1);
 }
 console.log(
-  `check-dist-no-dev: ${files.length} file(s) checked, no dev enrolment screen, no dev offer tool and no dev cash tool${apiAuth ? ", no fixture PIN" : ""}.`,
+  `check-dist-no-dev: ${files.length} file(s) checked, no dev enrolment screen, no dev offer tool and no dev cash tool${apiAuth ? ", no fixture PIN and no fixture SMS code" : ""}.`,
 );

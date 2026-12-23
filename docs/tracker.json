@@ -229,7 +229,7 @@
   "LIV-01": {
    "state": "partial",
    "name": "Driver app on Android and iPhone, device and PIN",
-   "note": "Staff register the phone and the API takes the SMS code and the PIN (RA1); the first-launch screens of the driver app are not built"
+   "note": "Staff register the phone, the driver enters the SMS code and chooses the PIN at first launch (RA1, RC9). Left: the Android app on the real API (session token storage), real phone check"
   },
   "LIV-02": {
    "state": "partial",
@@ -1082,6 +1082,13 @@
    "title": "Create a driver and register their phone",
    "state": "done",
    "prs": [467]
+  },
+  {
+   "id": "RC9",
+   "group": "borest",
+   "title": "Driver app: first launch with the SMS code and the PIN",
+   "state": "done",
+   "prs": [471]
   },
   {
    "id": "RA3",

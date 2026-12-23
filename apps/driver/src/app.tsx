@@ -11,6 +11,7 @@ import { DeliveryDoneScreen } from "@/screens/delivery-done";
 import { DeliveryFailedScreen } from "@/screens/delivery-failed";
 import { DeliveryPhotoScreen } from "@/screens/delivery-photo";
 import { DevScreen } from "@/screens/dev";
+import { FirstLaunchScreen } from "@/screens/first-launch";
 import { HandoverScreen } from "@/screens/handover";
 import { HomeScreen } from "@/screens/home";
 import { MissionDetailScreen } from "@/screens/mission-detail";
@@ -25,7 +26,7 @@ import { SignInScreen } from "@/screens/sign-in";
 /**
  * Routes: / goes to the last chosen language (or fr); everything else lives under /:locale.
  * French slugs in every language, like apps/web (connexion, langue, missions, caisse, profil).
- * Public: connexion (AL01), langue (AL22), not-found. Every other screen is behind RequireSession.
+ * Public: connexion (AL01), premiere-connexion (first launch), langue (AL22), not-found. Every other screen is behind RequireSession.
  */
 export function App() {
   return (
@@ -35,9 +36,10 @@ export function App() {
         <Route path="/" element={<Navigate to={`/${readStoredLocale()}`} replace />} />
         <Route path="/:locale" element={<LocaleLayout />}>
           <Route path="connexion" element={<SignInScreen />} />
+          <Route path="premiere-connexion" element={<FirstLaunchScreen />} />
           <Route path="langue" element={<LanguageScreen />} />
           {/*
-          Dev-only enrolment (the real flow is an open question): on in `vite dev` and in a build made with VITE_FG_DEV=1 (the e2e build).
+          Dev-only enrolment, with no SMS code (a driver uses premiere-connexion): on in `vite dev` and in a build made with VITE_FG_DEV=1 (the e2e build).
           The condition is written inline on purpose: the bundler folds `import.meta.env` here and drops the screen from a production
           build, which a call to a helper function would not allow. `pnpm check:dist` fails a bundle that still holds it.
         */}
