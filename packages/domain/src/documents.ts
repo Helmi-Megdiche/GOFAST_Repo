@@ -1,0 +1,135 @@
+// GES-02 (DR31, screen A28): the documents library. Who reads, adds and removes each kind of document, as data for the screens. The server
+// enforces the same table again. A role with a DR31 letter sees a kind only when it sees the thing the document is linked to (DR03, DR12,
+// DR14, DR19, DR25, DR36), and adds or removes when its DR31 letter is A or G.
+import { BACKOFFICE_ROLES, type BackofficeRole } from "./rights";
+
+/** The back-office roles and `hr` (ADM5: the documents are its first screen). */
+export type DocumentRole = BackofficeRole | "hr";
+export const DOCUMENT_ROLES: readonly DocumentRole[] = [...BACKOFFICE_ROLES, "hr"];
+
+export const DOCUMENT_KINDS = [
+  "invoice",
+  "credit_note",
+  "delivery_proof",
+  "order_document",
+  "customer_document",
+  "contract",
+  "driver_document",
+  "vehicle_document",
+] as const;
+export type DocumentKind = (typeof DOCUMENT_KINDS)[number];
+
+/** The kinds a person adds as a file. */
+export const DOCUMENT_UPLOAD_KINDS = [
+  "order_document",
+  "customer_document",
+  "contract",
+  "driver_document",
+  "vehicle_document",
+] as const satisfies readonly DocumentKind[];
+export type DocumentUploadKind = (typeof DOCUMENT_UPLOAD_KINDS)[number];
+
+/** What a document is linked to. `customer` is a customer record: a merchant company or a private account. */
+export type DocumentLinkType = "order" | "customer" | "driver";
+
+export type DocumentRule = {
+  link: DocumentLinkType;
+  readers: readonly DocumentRole[];
+  /** May add the kind, and remove the uploads of it they added. */
+  adders: readonly DocumentRole[];
+  /** The adders who remove any upload of the kind. */
+  managers: readonly DocumentRole[];
+  /** PROVISIONAL: an expiry date can be given with the upload. */
+  hasExpiry: boolean;
+};
+
+const BILLING_READERS = [
+  "management",
+  "operations",
+  "customer_service",
+  "accountant",
+  "admin",
+] as const;
+
+export const DOCUMENTS: Readonly<Record<DocumentKind, DocumentRule>> = {
+  invoice: {
+    link: "customer",
+    readers: BILLING_READERS,
+    adders: [],
+    managers: [],
+    hasExpiry: false,
+  },
+  credit_note: {
+    link: "customer",
+    readers: BILLING_READERS,
+    adders: [],
+    managers: [],
+    hasExpiry: false,
+  },
+  delivery_proof: {
+    link: "order",
+    readers: ["operations", "agent", "logistics", "customer_service", "admin"],
+    adders: [],
+    managers: [],
+    hasExpiry: false,
+  },
+  order_document: {
+    link: "order",
+    readers: ["operations", "agent", "logistics", "customer_service", "admin"],
+    adders: ["agent", "logistics", "customer_service", "admin"],
+    managers: ["admin"],
+    hasExpiry: false,
+  },
+  customer_document: {
+    link: "customer",
+    readers: ["management", "operations", "agent", "customer_service", "accountant", "admin"],
+    adders: ["agent", "customer_service", "accountant", "admin"],
+    managers: ["admin"],
+    hasExpiry: false,
+  },
+  // A merchant company only.
+  contract: {
+    link: "customer",
+    readers: ["management", "operations", "accountant", "admin"],
+    adders: ["accountant", "admin"],
+    managers: ["admin"],
+    hasExpiry: true,
+  },
+  driver_document: {
+    link: "driver",
+    readers: ["management", "operations", "logistics", "admin", "hr"],
+    adders: ["logistics", "admin", "hr"],
+    managers: ["admin", "hr"],
+    hasExpiry: true,
+  },
+  // Linked to the driver until the vehicles have a record of their own (XB1).
+  vehicle_document: {
+    link: "driver",
+    readers: ["management", "operations", "logistics", "admin"],
+    adders: ["logistics", "admin"],
+    managers: ["admin"],
+    hasExpiry: true,
+  },
+};
+
+/**
+ * DR19: who reads the `driver_document` and `vehicle_document` that are papers of an accepted driver application. Narrower than the readers
+ * of the uploads of the same kinds: hr is not in it. Such a paper is never added or removed in the library.
+ */
+export const APPLICATION_PAPER_READERS: readonly DocumentRole[] = [
+  "management",
+  "operations",
+  "logistics",
+  "admin",
+];
+
+/** The kinds of which the role reads at least the uploads, or the documents of their own source. */
+export const readableKinds = (role: DocumentRole): DocumentKind[] =>
+  DOCUMENT_KINDS.filter((kind) => DOCUMENTS[kind].readers.includes(role));
+
+export const addableKinds = (role: DocumentRole): DocumentUploadKind[] =>
+  DOCUMENT_UPLOAD_KINDS.filter((kind) => DOCUMENTS[kind].adders.includes(role));
+
+/** Of an upload. `isOwn`: the role's account added it. A document of another source is never removed. */
+export const canRemove = (role: DocumentRole, kind: DocumentKind, isOwn: boolean): boolean =>
+  DOCUMENTS[kind].managers.includes(role) || (isOwn && DOCUMENTS[kind].adders.includes(role));
