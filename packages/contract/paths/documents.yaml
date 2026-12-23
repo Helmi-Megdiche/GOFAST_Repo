@@ -1,0 +1,119 @@
+get:
+  operationId: listDocuments
+  summary: List the documents the platform holds
+  description: >-
+    Addition to the cahier (GES-02, DR31, screen A28). One list of the documents of five sources; nothing is stored twice. A role reads, and
+    finds here, only these; the rest is absent from the list and answers 404 when opened or removed:
+
+    - `invoice`, `credit_note` (issued only): management, operations, customer_service, accountant, admin (DR25).
+    - `delivery_proof` (a photo or a signature of a proof the server accepted; an image of a refused proof is never here): operations, agent,
+      customer_service, admin, as for `getTicketProofs`.
+    - The papers of an accepted driver application (`source` `driver_application`, kinds `driver_document` and `vehicle_document`):
+      management, operations, logistics, admin, never hr (DR19).
+    - Uploads (`source` `upload`): `order_document` operations, agent, logistics, customer_service, admin (DR03); `customer_document`
+      management, operations, agent, customer_service, accountant, admin (DR12); `contract` management, operations, accountant, admin (DR14);
+      `driver_document` management, operations, logistics, admin, hr (DR19, DR36); `vehicle_document` management, operations, logistics,
+      admin (DR19).
+
+    Who adds: `order_document` agent, logistics, customer_service, admin; `customer_document` agent, customer_service, accountant, admin;
+    `contract` accountant, admin; `driver_document` logistics, admin, hr; `vehicle_document` logistics, admin. Management and operations add
+    and remove nothing. Who removes an upload: admin any; hr any `driver_document`; the other roles that add a kind, their own uploads of it.
+    The documents of the other sources are never added or removed here. Removing does not erase the file at once (`removeDocument`). Every
+    opening (`getDocumentFile`), addition and removal is written in the audit log. `keep_months` null means no period is decided and nothing is erased; the
+    periods of the uploads are settings (`createSettingChange`), all null at first. Closing a private account (`closeMe`, R105) erases its
+    `customer_document` uploads at once, whatever the period. Newest first (`added_at`, then `id`), cursor
+    pagination.
+
+    PROVISIONAL (cahier silent): a role reads a kind only when it sees what the document is linked to; removing keeps the file until its
+    period; the papers of a vehicle are linked to the driver until vehicles have a record.
+  tags: [documents]
+  x-roles: [management, operations, agent, logistics, customer_service, accountant, admin, hr]
+  x-replay: none
+  x-cahier: addition
+  parameters:
+    - name: kind
+      in: query
+      description: Repeatable. Keeps the documents of any of these kinds.
+      style: form
+      explode: true
+      schema:
+        type: array
+        items: { $ref: "../schemas/document.yaml#/DocumentKind" }
+    - name: q
+      in: query
+      description: >-
+        Keeps the documents whose name, number or link label contains this text, letter case ignored. Trimmed; only spaces is no filter.
+      schema: { type: string, minLength: 1, maxLength: 100 }
+    - name: match_kind
+      in: query
+      description: >-
+        Repeatable. The kinds whose label, in the reader's language, matches the typed text: a document of one of them matches as well as
+        one that matches `q`. Ignored without `q`.
+      style: form
+      explode: true
+      schema:
+        type: array
+        items: { $ref: "../schemas/document.yaml#/DocumentKind" }
+    - name: link_type
+      in: query
+      description: With `link_id`, keeps the documents of one order, customer or driver. One without the other is 400.
+      schema: { $ref: "../schemas/document.yaml#/DocumentLinkType" }
+    - name: link_id
+      in: query
+      description: The id of that order, customer record or driver. Goes with `link_type`.
+      schema: { $ref: "../schemas/common.yaml#/ResourceId" }
+    - $ref: "../parameters.yaml#/Cursor"
+    - $ref: "../parameters.yaml#/Limit"
+  responses:
+    "200":
+      description: One page.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/document.yaml#/DocumentPage" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }
+post:
+  operationId: createDocument
+  summary: Add a document to an order, a customer or a driver
+  description: >-
+    Addition to the cahier (GES-02, DR31). Staff add one file and link it: `order_document` to an order (agent, logistics, customer_service,
+    admin); `customer_document` to a customer record, company or private (agent, customer_service, accountant, admin); `contract` to a
+    merchant company (accountant, admin); `driver_document` to a driver (logistics, admin, hr); `vehicle_document` to a driver, vehicles
+    have no record yet (logistics, admin). One jpeg, png, webp or pdf (read from the first bytes), 5 MB at most. The answer comes after the
+    scan (ClamAV). The order of the answers, the first that applies: 1. replay of the `Idempotency-Key`; 2. 400 VALIDATION_FAILED (`file`:
+    `required`, `tooMany`, `tooLarge`, `badType`; `expires_on`: `invalid` for a kind without an expiry date); 3. 403 (account not active, or
+    a role that may not add this kind); 422 RULE_REFUSED on `link_id`, `linkNotFound`; 4. the scan (422 `infected`, 503); 5. the store
+    (503). Limited per IP and in the number of uploads read at once (429). No storage ceiling: staff only. The file is kept for the period
+    of its kind; while that setting is null nothing is erased, except at the closing of a private
+    account (R105). Written in the audit log (`document.added`, no file name and no person's name). PROVISIONAL: only `contract`, `driver_document` and `vehicle_document` take
+    an expiry date.
+  tags: [documents]
+  x-roles: [agent, logistics, customer_service, accountant, admin, hr]
+  x-replay: key
+  x-cahier: addition
+  parameters:
+    - $ref: "../parameters.yaml#/IdempotencyKey"
+  requestBody:
+    required: true
+    content:
+      multipart/form-data:
+        schema: { $ref: "../schemas/document.yaml#/DocumentInput" }
+        encoding:
+          file:
+            contentType: image/jpeg, image/png, image/webp, application/pdf
+  responses:
+    "201":
+      description: The file is scanned, stored and linked.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/document.yaml#/Document" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "409": { $ref: "../responses/errors.yaml#/StateConflictOrKeyReused" }
+    "422": { $ref: "../responses/errors.yaml#/RuleRefused" }
+    "429": { $ref: "../responses/errors.yaml#/TooManyAttempts" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }
+    "503": { $ref: "../responses/errors.yaml#/ProviderUnavailable" }
