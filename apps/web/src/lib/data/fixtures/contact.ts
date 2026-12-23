@@ -2,4 +2,4 @@
 export const FIXTURE_TICKET_ID = "TK-20481";
 
 /** Fake application reference for the driver form. */
-export const FIXTURE_APPLICATION_ID = "CAND-0731";
+export const FIXTURE_APPLICATION_ID = "CL-0731";

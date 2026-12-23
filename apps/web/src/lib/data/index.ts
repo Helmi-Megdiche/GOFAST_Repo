@@ -17,11 +17,13 @@ import { createMockImport } from "./order-import";
 import { createApiClaims } from "../api/claims";
 import { createApiOrderAccount } from "../api/order-account";
 import { contactClient, createApiContact } from "../api/contact";
+import { createApiDriverApplication, driverClient } from "../api/driver-application";
 import {
   createMockAddressBook,
   createMockClaims,
   createMockAuth,
   createMockContact,
+  createMockDriverApplication,
   createMockHome,
   createMockMerchant,
   createMockOrderAccount,
@@ -35,6 +37,7 @@ import type {
   AuthPort,
   ClaimsPort,
   ContactPort,
+  DriverApplicationPort,
   HomePort,
   LabelsPort,
   MerchantMoneyPort,
@@ -230,4 +233,13 @@ export function contactPort(
   flag: string | undefined = process.env.NEXT_PUBLIC_API_DOMAINS,
 ): ContactPort {
   return usesApi("orders", flag) ? createApiContact(contactClient()) : createMockContact();
+}
+
+/** The public driver application (W08, FE-05, BO-11). No session: it follows `orders`, like the contact form. */
+export function driverApplicationPort(
+  flag: string | undefined = process.env.NEXT_PUBLIC_API_DOMAINS,
+): DriverApplicationPort {
+  return usesApi("orders", flag)
+    ? createApiDriverApplication(driverClient())
+    : createMockDriverApplication();
 }

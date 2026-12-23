@@ -723,13 +723,10 @@
         "car": "Voiture",
         "lightVan": "Utilitaire léger"
       },
-      "zone": "Zone souhaitée",
       "submit": "Envoyer ma candidature",
       "sending": "Envoi…",
       "documentsTitle": "Vos documents",
       "documentsHint": "Images ou PDF, {size} Mo au maximum par fichier.",
-      "addFile": "Ajouter un fichier",
-      "removeDocument": "Retirer le fichier : {document}",
       "documents": {
         "cin": "Carte d'identité nationale (CIN)",
         "licence": "Permis de conduire adapté",
@@ -738,12 +735,42 @@
         "vehiclePhoto": "Photo du véhicule",
         "bankDetails": "Coordonnées bancaires ou postales (RIB ou attestation postale)"
       },
-      "requiredLabel": "obligatoire"
+      "requiredLabel": "obligatoire",
+      "documentsCount": "{count} sur {total}",
+      "named": "{action} : {document}",
+      "take": "Prendre une photo",
+      "retake": "Reprendre la photo",
+      "choose": "Choisir un fichier",
+      "change": "Changer de fichier",
+      "retry": "Réessayer",
+      "state": {
+        "toAdd": "À ajouter",
+        "waitingCheck": "En attente de la vérification anti-robot",
+        "queued": "En attente d'envoi",
+        "uploading": "Envoi en cours…",
+        "received": "Reçu"
+      },
+      "errors": {
+        "infected": "Ce fichier n'a pas passé le contrôle de sécurité. Choisissez-en un autre.",
+        "unavailable": "Envoi interrompu. Vérifiez votre connexion, puis réessayez.",
+        "tooManyUploads": "Trop de fichiers envoyés pour cette candidature. Recommencez à zéro."
+      },
+      "privacy": "Politique de confidentialité",
+      "verified": "Vérification réussie.",
+      "startUnavailable": "La vérification n'a pas pu être envoyée. Vérifiez votre connexion, puis réessayez.",
+      "expired": "Le délai d'envoi est dépassé. Refaites la vérification. Vos informations restent affichées.",
+      "sendingDocuments": "Envoi des documents…",
+      "restored": "Nous avons repris votre candidature là où vous l'aviez laissée.",
+      "startOver": "Recommencer à zéro",
+      "maybeSent": "La réponse n'est pas arrivée. Vous pouvez renvoyer sans risque : une seule candidature sera enregistrée. D'ici là, vos informations ne peuvent plus être modifiées.",
+      "rejected": "La candidature n'a pas pu être envoyée. Réessayez dans quelques instants."
     },
     "success": {
       "title": "Candidature envoyée.",
       "reference": "Référence",
-      "text": "Nous vérifions vos documents."
+      "text": "Nous vérifions vos documents.",
+      "keep": "Gardez cette référence.",
+      "contact": "Nous vous contacterons au <phone>{number}</phone>."
     }
   },
   "legal": {
@@ -808,8 +835,7 @@
     "serverErrors": {
       "attachmentTooLarge": "Le fichier dépasse 5 Mo.",
       "captchaFailed": "La vérification anti-robot a échoué. Réessayez.",
-      "invalidTrackingCode": "Le numéro de suivi ressemble à FG-7K4M-2QXP.",
-      "vehicleInvalid": "Choisissez un véhicule de la liste."
+      "invalidTrackingCode": "Le numéro de suivi ressemble à FG-7K4M-2QXP."
     }
   },
   "home": {
