@@ -1,0 +1,125 @@
+# GES-02 (DR31, screen A28): the documents library. Names are unique across all schema files.
+DocumentSource:
+  type: string
+  description: >-
+    Where the document is held. `proof` is an image of a delivery proof; `driver_application` a paper of an accepted driver application;
+    `upload` a file added with `createDocument`.
+  enum: [invoice, credit_note, proof, driver_application, upload]
+DocumentKind:
+  type: string
+  description: >-
+    `invoice`, `credit_note` (issued only) and `delivery_proof` come from their own source. `driver_document` (identity card, licence, bank
+    details) and `vehicle_document` (registration, insurance, photo of the vehicle) are uploads or papers of a driver application. The others
+    are uploads. Who reads, adds and removes each kind: `listDocuments`.
+  enum:
+    - invoice
+    - credit_note
+    - delivery_proof
+    - order_document
+    - customer_document
+    - contract
+    - driver_document
+    - vehicle_document
+DocumentUploadKind:
+  type: string
+  description: The kinds `createDocument` takes.
+  enum: [order_document, customer_document, contract, driver_document, vehicle_document]
+DocumentLinkType:
+  type: string
+  description: "`customer` is a customer record: a merchant company or a private account."
+  enum: [order, customer, driver]
+DocumentLink:
+  type: object
+  required: [type, id, label]
+  additionalProperties: false
+  properties:
+    type: { $ref: "#/DocumentLinkType" }
+    id: { $ref: "common.yaml#/ResourceId" }
+    label:
+      type: string
+      description:
+        The tracking number of the order, the name of the customer (of an invoice, its buyer as written) or the name of the driver. Empty when
+        that name was erased.
+Document:
+  type: object
+  required:
+    [source, id, kind, name, content_type, link, added_at, keep_months, expires_on, can_remove]
+  additionalProperties: false
+  properties:
+    source: { $ref: "#/DocumentSource" }
+    id:
+      $ref: "common.yaml#/ResourceId"
+      description: >-
+        The id at its source: of the invoice, the credit note, the proof image, the file of the application or the upload. With `source` it
+        names the document.
+    kind: { $ref: "#/DocumentKind" }
+    name:
+      type: string
+      description: >-
+        The file name to show. An invoice or a credit note: `<number>.pdf`. A proof: `<tracking number>-<photo or signature>.<ext>`. A paper of
+        an application: `<reference>-<paper>.<ext>`. An upload: the sender's name, cleaned, at most 100 characters.
+    content_type:
+      type: string
+      enum: [image/jpeg, image/png, image/webp, application/pdf]
+    link: { $ref: "#/DocumentLink" }
+    added_at: { type: string, format: date-time }
+    keep_months:
+      type: [integer, "null"]
+      minimum: 1
+      description: >-
+        How long the document is kept, in months: 120 for an invoice and a credit note, 12 for a delivery proof, the setting of its kind for
+        an upload (`document_*_months`). Always null for a paper of a driver application. Null: no period is decided and no period erases it. A screen shows
+        `expires_on` first when there is one, and says that the period is not decided when both are null.
+    expires_on:
+      type: [string, "null"]
+      format: date
+      description: The last day the paper is valid, when one was given at the upload. Null otherwise.
+    can_remove:
+      type: boolean
+      description: True when the reader may remove it (`removeDocument`). Always false for a document that is not an upload.
+DocumentPage:
+  type: object
+  required: [items, next_cursor]
+  additionalProperties: false
+  properties:
+    items:
+      type: array
+      items: { $ref: "#/Document" }
+    next_cursor:
+      type: [string, "null"]
+      description: Pass it as `cursor` for the next page. Null on the last page.
+DocumentInput:
+  type: object
+  description: A `multipart/form-data` body with one file part named `file`.
+  required: [file, kind, link_id]
+  additionalProperties: false
+  properties:
+    file:
+      type: string
+      format: binary
+    kind: { $ref: "#/DocumentUploadKind" }
+    link_id:
+      $ref: "common.yaml#/ResourceId"
+      description: The order, customer record or driver the kind is linked to.
+    expires_on:
+      type: string
+      format: date
+      description: >-
+        The last day the paper is valid. Refused for a kind without an expiry date (PROVISIONAL: only `contract`, `driver_document` and
+        `vehicle_document` have one). The retention period of the upload starts at the end of this day when that is later than the upload.
+DocumentLinkOption:
+  type: object
+  required: [id, label]
+  additionalProperties: false
+  properties:
+    id: { $ref: "common.yaml#/ResourceId" }
+    label: { type: string, description: A tracking number or a name. Never a phone number. }
+DocumentLinkOptionList:
+  type: object
+  required: [items]
+  additionalProperties: false
+  properties:
+    items:
+      type: array
+      maxItems: 10
+      items: { $ref: "#/DocumentLinkOption" }
