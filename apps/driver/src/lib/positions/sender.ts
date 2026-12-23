@@ -1,3 +1,4 @@
+import { now as clockNow } from "../clock";
 import { BATCH_MAX, BUFFER_MAX, KEEP_EVERY_MS, SEND_EVERY_MS } from "./constants";
 import type { PositionSample } from "./source";
 import type { PositionItem, PositionSendResult } from "../data/ports";
@@ -5,6 +6,7 @@ import type { PositionItem, PositionSendResult } from "../data/ports";
 export type PositionSenderOptions = {
   send(items: PositionItem[]): Promise<PositionSendResult>;
   uuid?: () => string;
+  now?: () => number;
   /** Called once when the server ends the session (401, 403): the sender has stopped and emptied itself. */
   onEnded?: () => void;
 };
@@ -26,6 +28,8 @@ export interface PositionSender {
  */
 export function createPositionSender(options: PositionSenderOptions): PositionSender {
   const uuid = options.uuid ?? (() => crypto.randomUUID());
+  const now = options.now ?? clockNow;
+  let attemptedAt = 0;
   let buffer: PositionItem[] = [];
   let timer: ReturnType<typeof setInterval> | null = null;
   let lastKeptAt: number | null = null;
@@ -45,6 +49,7 @@ export function createPositionSender(options: PositionSenderOptions): PositionSe
   async function flush(): Promise<void> {
     if (inFlight) return;
     inFlight = true;
+    attemptedAt = now();
     const mine = generation;
     try {
       while (buffer.length > 0) {
@@ -77,23 +82,17 @@ export function createPositionSender(options: PositionSenderOptions): PositionSe
   return {
     start() {
       if (timer !== null) return;
+      attemptedAt = now();
       timer = setInterval(() => void flush(), SEND_EVERY_MS);
     },
     add(sample) {
       if (timer === null) return;
       // A sample older than the last kept one means the phone clock moved back: a new start, keep it.
-      if (lastKeptAt !== null && sample.at >= lastKeptAt && sample.at - lastKeptAt < KEEP_EVERY_MS)
-        return;
-      lastKeptAt = sample.at;
-      buffer.push({
-        eventId: uuid(),
-        occurredAt: new Date(sample.at).toISOString(),
-        lat: sample.lat,
-        lng: sample.lng,
-        accuracyM: sample.accuracyM,
-      });
-      if (buffer.length > BUFFER_MAX) buffer = buffer.slice(buffer.length - BUFFER_MAX);
-      if (first) {
+      const keep =
+        lastKeptAt === null || sample.at < lastKeptAt || sample.at - lastKeptAt >= KEEP_EVERY_MS;
+      if (keep) store(sample);
+      // A page in the background may not run its timers: a fix that arrives sends what has waited long enough.
+      if (first ? keep : buffer.length > 0 && now() - attemptedAt >= SEND_EVERY_MS) {
         first = false;
         void flush();
       }
@@ -102,4 +101,16 @@ export function createPositionSender(options: PositionSenderOptions): PositionSe
     flush,
     size: () => buffer.length,
   };
+
+  function store(sample: PositionSample) {
+    lastKeptAt = sample.at;
+    buffer.push({
+      eventId: uuid(),
+      occurredAt: new Date(sample.at).toISOString(),
+      lat: sample.lat,
+      lng: sample.lng,
+      accuracyM: sample.accuracyM,
+    });
+    if (buffer.length > BUFFER_MAX) buffer = buffer.slice(buffer.length - BUFFER_MAX);
+  }
 }

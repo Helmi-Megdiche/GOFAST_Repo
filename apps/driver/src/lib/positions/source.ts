@@ -1,9 +1,10 @@
+import { Capacitor } from "@capacitor/core";
+import { createAndroidPositionSource } from "./android-source";
+
 /**
- * The ONLY boundary to where position points come from. Today: the browser's geolocation (web source). GOFAST will later put a GPS
- * unit in each car; that source would implement the same `PositionSource` and replace this one. Nothing is built for it now.
- *
- * Not in this slice: a native Android source that keeps sending with the screen locked (foreground service plugin). It comes after the
- * phone test; no Android manifest or Gradle change here. Until then the web source only runs while the app is on the screen.
+ * The ONLY boundary to where position points come from. Two sources: the browser's geolocation (web and iPhone: it runs only while
+ * the app is on the screen) and the Android app's foreground service (it goes on with the screen locked). GOFAST will later put a GPS
+ * unit in each car; that source would implement the same `PositionSource` and replace these. Nothing is built for it now.
  */
 export type PositionSample = {
   lat: number;
@@ -50,4 +51,13 @@ export function createWebPositionSource(
       return () => geolocation.clearWatch(id);
     },
   };
+}
+
+export function createPositionSource(notification: {
+  title: string;
+  body: string;
+}): PositionSource {
+  return Capacitor.getPlatform() === "android"
+    ? createAndroidPositionSource(notification)
+    : createWebPositionSource();
 }

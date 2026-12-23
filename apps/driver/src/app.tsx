@@ -18,6 +18,7 @@ import { MissionDetailScreen } from "@/screens/mission-detail";
 import { LanguageScreen } from "@/screens/language";
 import { NotFoundScreen } from "@/screens/not-found";
 import { PendingScreen } from "@/screens/pending";
+import { PermissionsScreen } from "@/screens/permissions";
 import { PickupFailedScreen } from "@/screens/pickup-failed";
 import { ProfileScreen } from "@/screens/profile";
 import { ScanScreen } from "@/screens/scan";
@@ -61,6 +62,7 @@ export function App() {
               <Route path="caisse" element={<CashScreen />} />
               <Route path="caisse/remise/:id" element={<HandoverScreen />} />
               <Route path="en-attente" element={<PendingScreen />} />
+              <Route path="autorisations" element={<PermissionsScreen />} />
               <Route path="profil" element={<ProfileScreen />} />
             </Route>
           </Route>

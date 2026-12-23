@@ -31,6 +31,8 @@ vi.mock("@/lib/data", () => ({
 vi.mock("@/components/require-session", () => ({
   useSession: () => ({ driverId: "d1", firstName: "Sami" }),
 }));
+let iphone = false;
+vi.mock("@/lib/positions/platform", () => ({ isIphoneApp: () => iphone }));
 vi.mock("@/components/enable-sound", () => ({ EnableSound: () => null }));
 vi.mock("@/components/missions-list", () => ({ MissionsList: () => null }));
 
@@ -63,6 +65,8 @@ const goOff = async () =>
 
 beforeEach(() => {
   vi.clearAllMocks();
+  iphone = false;
+  localStorage.clear();
   duty.get.mockResolvedValue(ON);
   host = document.createElement("div");
   document.body.append(host);
@@ -114,5 +118,22 @@ describe("home screen after a pickup (R304)", () => {
     expect([...host.querySelectorAll("*")].some((e) => e.textContent === t.pickup.doneNotice)).toBe(
       false,
     );
+  });
+});
+
+describe("LIV-02 first time on an iPhone or the Android app", () => {
+  it("LIV-02 an iPhone that has not seen the permissions screen is sent there", async () => {
+    iphone = true;
+    await mount();
+    expect(host.querySelector("h1")).toBeNull();
+  });
+
+  it("LIV-02 once seen, or in another browser, the home screen shows", async () => {
+    await mount();
+    expect(host.querySelector("h1")).not.toBeNull();
+    iphone = true;
+    localStorage.setItem("fg.driver.permissionsSeen", "1");
+    await mount();
+    expect(host.querySelector("h1")).not.toBeNull();
   });
 });

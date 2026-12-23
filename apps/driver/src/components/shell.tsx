@@ -28,7 +28,9 @@ function ShellFrame() {
   const locale = useLocale();
   const inMission = useMatch("/:locale/missions/:id/*") !== null;
   const inHandover = useMatch("/:locale/caisse/remise/:id") !== null;
-  const isStep = inMission || inHandover;
+  // AL02 / IP03 have their own button at the bottom and no tab bar.
+  const inPermissions = useMatch("/:locale/autorisations") !== null;
+  const isStep = inMission || inHandover || inPermissions;
   return (
     <div className="flex min-h-dvh flex-col bg-page">
       <header className="sticky top-0 z-30 flex h-[calc(3.5rem+var(--inset-top))] flex-none items-center bg-navy px-4 pt-[var(--inset-top)]">

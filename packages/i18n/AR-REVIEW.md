@@ -4060,6 +4060,13 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.dev.offerOffDuty` | أنت خارج الخدمة: لا يتم إنشاء أي عرض. انتقل إلى الخدمة أولاً. | Vous êtes hors service : aucune offre n'est créée. Passez en service d'abord. | [ ] |
 | `driverApp.dev.offerSent` | تم إرسال العرض. ينتهي عند انتهاء مهلة القبول. | Offre envoyée. Elle expire à la fin du délai d'acceptation. | [ ] |
 | `driverApp.dev.offerSentNoDelay` | تم إرسال العرض. لا تنتهي صلاحيته: بدون عدّ تنازلي. | Offre envoyée. Elle n'expire pas : aucun compte à rebours. | [ ] |
+| `driverApp.dev.positionsCount` | النقاط المسجلة | Points enregistrés | [ ] |
+| `driverApp.dev.positionsFirst` | أول نقطة | Premier point | [ ] |
+| `driverApp.dev.positionsGap` | أطول فاصل بين نقطتين (ث) | Plus long écart entre deux points (s) | [ ] |
+| `driverApp.dev.positionsLast` | آخر نقطة | Dernier point | [ ] |
+| `driverApp.dev.positionsReset` | إعادة التعيين إلى الصفر | Remettre à zéro | [ ] |
+| `driverApp.dev.positionsTitle` | المواقع المستلمة (محاكاة) | Positions reçues (simulation) | [ ] |
+| `driverApp.dev.positionsWait` | أطول انتظار بين إرسالين (ث) | Plus longue attente entre deux envois (s) | [ ] |
 | `driverApp.dev.sendOffer` | إرسال عرض جديد | Envoyer une nouvelle offre | [ ] |
 | `driverApp.dev.sendOfferNoDelay` | إرسال عرض بدون مهلة | Envoyer une offre sans délai | [ ] |
 | `driverApp.dev.title` | أداة التطوير | Outil de développement | [ ] |
@@ -4217,6 +4224,28 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.offline.sending` | جارٍ الإرسال… | Envoi en cours… | [ ] |
 | `driverApp.offline.stuck` | الخادم لا يرد على هذا الإرسال. ستُعاد المحاولة بعد الإرسالات الأخرى. | Le serveur ne répond pas pour cet envoi. Il sera réessayé après les autres. | [ ] |
 | `driverApp.offline.waitingTitle` | الإرسال معلّق | Envoi en attente | [ ] |
+| `driverApp.permissions.allow` | السماح | Autoriser | [ ] |
+| `driverApp.permissions.allowName` | السماح: {permission} | Autoriser : {permission} | [ ] |
+| `driverApp.permissions.announce` | {permission}: {state} | {permission} : {state} | [ ] |
+| `driverApp.permissions.approximate` | الموقع الدقيق ضروري. | La position exacte est nécessaire. | [ ] |
+| `driverApp.permissions.blocked` | تم رفض الإذن. اسمح به من إعدادات هاتفك. | Accès refusé. Autorisez-le dans les réglages de votre téléphone. | [ ] |
+| `driverApp.permissions.continue` | متابعة | Continuer | [ ] |
+| `driverApp.permissions.granted.camera` | مسموح | Autorisé | [ ] |
+| `driverApp.permissions.granted.location` | مسموح | Autorisée | [ ] |
+| `driverApp.permissions.granted.notifications` | مسموح | Autorisées | [ ] |
+| `driverApp.permissions.intro` | تتم مشاركة موقعك فقط أثناء الخدمة. يبقى إشعار ظاهرًا طوال هذه المدة. | Votre position est partagée uniquement quand vous êtes en service. Une notification reste visible pendant ce temps. | [ ] |
+| `driverApp.permissions.link` | الأذونات | Autorisations | [ ] |
+| `driverApp.permissions.missing` | غير متاح هنا | Pas disponible ici | [ ] |
+| `driverApp.permissions.names.camera` | الكاميرا | Appareil photo | [ ] |
+| `driverApp.permissions.names.location` | الموقع | Position | [ ] |
+| `driverApp.permissions.names.notifications` | الإشعارات | Notifications | [ ] |
+| `driverApp.permissions.noteEnergy` | في بعض الهواتف، أوقف توفير الطاقة لتطبيق GOFAST حتى لا تفوتك أي مهمة وتبقى ظاهرًا والشاشة مقفلة. | Sur certains téléphones, désactivez l'économie d'énergie pour GOFAST afin de ne manquer aucune mission et de rester visible écran verrouillé. | [ ] |
+| `driverApp.permissions.noteIphone` | على iPhone، لا يرى المنسق موقعك إلا عندما يكون GOFAST مفتوحًا على الشاشة. أبقِ التطبيق مفتوحًا أثناء مهامك. | Sur iPhone, le dispatch voit votre position seulement quand GOFAST est ouvert à l'écran. Gardez l'application ouverte pendant vos missions. | [ ] |
+| `driverApp.permissions.openSettings` | فتح الإعدادات | Ouvrir les réglages | [ ] |
+| `driverApp.permissions.openSettingsName` | فتح الإعدادات: {permission} | Ouvrir les réglages : {permission} | [ ] |
+| `driverApp.permissions.startDuty` | بدء الخدمة | Commencer le service | [ ] |
+| `driverApp.permissions.title` | ثلاثة أذونات للعمل | Trois autorisations pour travailler | [ ] |
+| `driverApp.permissions.titleIphone` | ثلاثة أذونات للعمل على iPhone | Trois autorisations pour travailler sur iPhone | [ ] |
 | `driverApp.pickup.arrive` | لقد وصلت | Je suis arrivé | [ ] |
 | `driverApp.pickup.back` | العودة إلى المهام | Retour aux missions | [ ] |
 | `driverApp.pickup.cashTitle` | المبلغ عند الاستلام | Espèces à la collecte | [ ] |
@@ -4271,6 +4300,9 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.position.iphoneSharing` | تتم مشاركة الموقع والتطبيق مفتوح | Position partagée, application ouverte | [ ] |
 | `driverApp.position.lostBody` | لم يكن GOFAST على الشاشة منذ {n, plural, one {دقيقة واحدة} two {دقيقتين} few {# دقائق} many {# دقيقة} other {# دقيقة}}. تم إبلاغ المنسق وقد يتصل بك. | GOFAST n'était plus à l'écran depuis {n, plural, one {# minute} other {# minutes}}. Le dispatch a été prévenu et peut vous appeler. | [ ] |
 | `driverApp.position.lostTitle` | توقّف موقعك | Votre position s'est arrêtée | [ ] |
+| `driverApp.position.notificationBody` | يشارك GOFAST موقعك مع المنسق حتى نهاية خدمتك. | GOFAST partage votre position avec le dispatch jusqu'à la fin de votre service. | [ ] |
+| `driverApp.position.notificationTitle` | أنت في الخدمة | Vous êtes en service | [ ] |
+| `driverApp.position.openPermissions` | عرض الأذونات | Voir les autorisations | [ ] |
 | `driverApp.position.resume` | استئناف الخدمة | Reprendre le service | [ ] |
 | `driverApp.position.unavailable` | تعذّر تحديد موقعك. تأكد من تفعيل خدمة الموقع في هاتفك. | Votre position est introuvable. Vérifiez que la localisation est activée sur votre téléphone. | [ ] |
 | `driverApp.profile.signOut` | تسجيل الخروج | Se déconnecter | [ ] |

@@ -5999,7 +5999,14 @@
       "deviceIdLabel": "Identifiant de l'appareil (affiché par driver:enrol)",
       "deviceIdSave": "Utiliser cet identifiant",
       "deviceIdSaved": "Identifiant enregistré sur cet appareil.",
-      "deviceIdInvalid": "Ce n'est pas un identifiant valide (UUID)."
+      "deviceIdInvalid": "Ce n'est pas un identifiant valide (UUID).",
+      "positionsTitle": "Positions reçues (simulation)",
+      "positionsCount": "Points enregistrés",
+      "positionsFirst": "Premier point",
+      "positionsLast": "Dernier point",
+      "positionsGap": "Plus long écart entre deux points (s)",
+      "positionsWait": "Plus longue attente entre deux envois (s)",
+      "positionsReset": "Remettre à zéro"
     },
     "missions": {
       "header": "En service",
@@ -6431,7 +6438,38 @@
       "unavailable": "Votre position est introuvable. Vérifiez que la localisation est activée sur votre téléphone.",
       "lostTitle": "Votre position s'est arrêtée",
       "lostBody": "GOFAST n'était plus à l'écran depuis {n, plural, one {# minute} other {# minutes}}. Le dispatch a été prévenu et peut vous appeler.",
-      "resume": "Reprendre le service"
+      "resume": "Reprendre le service",
+      "notificationTitle": "Vous êtes en service",
+      "notificationBody": "GOFAST partage votre position avec le dispatch jusqu'à la fin de votre service.",
+      "openPermissions": "Voir les autorisations"
+    },
+    "permissions": {
+      "title": "Trois autorisations pour travailler",
+      "titleIphone": "Trois autorisations pour travailler sur iPhone",
+      "intro": "Votre position est partagée uniquement quand vous êtes en service. Une notification reste visible pendant ce temps.",
+      "names": {
+        "location": "Position",
+        "notifications": "Notifications",
+        "camera": "Appareil photo"
+      },
+      "granted": {
+        "location": "Autorisée",
+        "notifications": "Autorisées",
+        "camera": "Autorisé"
+      },
+      "allow": "Autoriser",
+      "allowName": "Autoriser : {permission}",
+      "openSettings": "Ouvrir les réglages",
+      "openSettingsName": "Ouvrir les réglages : {permission}",
+      "blocked": "Accès refusé. Autorisez-le dans les réglages de votre téléphone.",
+      "approximate": "La position exacte est nécessaire.",
+      "missing": "Pas disponible ici",
+      "announce": "{permission} : {state}",
+      "noteEnergy": "Sur certains téléphones, désactivez l'économie d'énergie pour GOFAST afin de ne manquer aucune mission et de rester visible écran verrouillé.",
+      "noteIphone": "Sur iPhone, le dispatch voit votre position seulement quand GOFAST est ouvert à l'écran. Gardez l'application ouverte pendant vos missions.",
+      "continue": "Continuer",
+      "startDuty": "Commencer le service",
+      "link": "Autorisations"
     }
   },
   "pwa": {

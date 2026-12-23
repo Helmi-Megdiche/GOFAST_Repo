@@ -7,6 +7,8 @@ import { usesApi } from "@/lib/data/api-domains";
 import { setDeviceId } from "@/lib/data/device-id";
 import { createDevCashTool } from "@/lib/data/mock/dev-cash";
 import { createDevOfferTool } from "@/lib/data/mock/dev-offers";
+import { readPositionStats, resetPositionStats } from "@/lib/data/mock/positions";
+import { Time } from "@/components/format";
 import { enrollDevice, getDeviceId } from "@/lib/data/mock/auth";
 import { SAMI } from "@/lib/data/fixtures/drivers";
 
@@ -30,6 +32,15 @@ export function DevScreen() {
   const [offer, setOffer] = useState<
     "sent" | "sentNoDelay" | "offDuty" | "noSession" | "failed" | null
   >(null);
+
+  // The phone test of the Android position (LIV-02): what the mock received, read when the screen opens or shows again.
+  const statsDriver = () => driverAuthPort().currentSession()?.driverId ?? SAMI.id;
+  const [stats, setStats] = useState(() => readPositionStats(statsDriver()));
+  useEffect(() => {
+    const read = () => setStats(readPositionStats(statsDriver()));
+    document.addEventListener("visibilitychange", read);
+    return () => document.removeEventListener("visibilitychange", read);
+  }, []);
 
   // The cashier and the ceiling tools for the e2e (`window.__fgDevCash`): there is nothing to see, so no button and no text.
   useEffect(() => {
@@ -135,6 +146,46 @@ export function DevScreen() {
           {done ? <Alert tone="success">{t("dev.done")}</Alert> : null}
           {failed ? <Alert tone="error">{t("genericError")}</Alert> : null}
         </>
+      )}
+      {usesApi("missions") ? null : (
+        <section aria-labelledby="dev-positions" className="flex flex-col gap-2">
+          <h2 id="dev-positions" className="font-semibold">
+            {t("dev.positionsTitle")}
+          </h2>
+          <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 text-sm">
+            {(
+              [
+                ["positionsCount", String(stats.recorded)],
+                ["positionsFirst", stats.firstAt],
+                ["positionsLast", stats.lastAt],
+                ["positionsGap", String(stats.maxGapS)],
+                ["positionsWait", String(stats.maxWaitS)],
+              ] as const
+            ).map(([key, value]) => (
+              <div key={key} className="contents">
+                <dt className="text-muted">{t(`dev.${key}`)}</dt>
+                <dd dir="ltr" data-testid={key}>
+                  {value === null ? (
+                    "-"
+                  ) : key === "positionsFirst" || key === "positionsLast" ? (
+                    <Time value={value} />
+                  ) : (
+                    value
+                  )}
+                </dd>
+              </div>
+            ))}
+          </dl>
+          <Button
+            variant="secondary"
+            onClick={() => {
+              resetPositionStats(statsDriver());
+              setStats(readPositionStats(statsDriver()));
+            }}
+          >
+            {t("dev.positionsReset")}
+          </Button>
+        </section>
       )}
       <Link to={`/${locale}/connexion`} className="font-medium text-orange-dark underline">
         {t("dev.toSignIn")}
