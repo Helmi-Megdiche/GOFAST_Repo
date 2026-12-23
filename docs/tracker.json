@@ -1184,6 +1184,13 @@
    "prs": [491]
   },
   {
+   "id": "RA14",
+   "group": "borest",
+   "title": "The cash ceiling is checked before the delivery at the end of a pickup, and counts the missions already given",
+   "state": "done",
+   "prs": [492]
+  },
+  {
    "id": "RC5",
    "group": "borest",
    "title": "Attach and open files on website claims, customers and merchants",
