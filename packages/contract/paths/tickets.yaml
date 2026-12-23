@@ -9,7 +9,9 @@ post:
     word. Staff (BOR2, technique-api.md line 34: Agent, Opérations, Service client, Admin) open a claim for a customer on the phone, on any
     order; the first message is then theirs, and the customer sees it. A closed or suspended account has no session (401); 403 only when it is closed during the request. `attachment_ids`
     (GH-413) sends uploads of createTicketAttachment with the first message: an id that is unknown, someone else's, already sent or older than
-    24 hours answers 422 RULE_REFUSED on `attachment_ids`, reason `attachmentNotFound` (one answer for all), with nothing written.
+    24 hours answers 422 RULE_REFUSED on `attachment_ids`, reason `attachmentNotFound` (one answer for all), with nothing written. A
+    customer may open 20 claims in a rolling hour (provisional technical cap, per account, not in the cahier): the one over it answers 429
+    TOO_MANY_ATTEMPTS with Retry-After, nothing written; staff are not limited.
   tags: [claims]
   x-roles: [individual, merchant, operations, agent, customer_service, admin]
   x-replay: key
@@ -32,6 +34,7 @@ post:
     "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
     "409": { $ref: "../responses/errors.yaml#/StateConflictOrKeyReused" }
     "422": { $ref: "../responses/errors.yaml#/RuleRefused" }
+    "429": { $ref: "../responses/errors.yaml#/TooManyAttempts" }
     "500": { $ref: "../responses/errors.yaml#/InternalError" }
 get:
   operationId: listTickets

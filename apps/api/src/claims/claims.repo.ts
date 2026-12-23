@@ -4,6 +4,7 @@ import { ApiError } from "../http/errors.ts";
 import type { Actor } from "../http/session.ts";
 import { attachmentErrorOf, type TicketAttachment } from "./attachments.service.ts";
 import type { ClaimMessageRow, ClaimRow, ClaimsPort } from "./claims.service.ts";
+import { isDbFault } from "./db-fault.ts";
 
 type Raw = Record<string, unknown>;
 
@@ -14,7 +15,8 @@ const pgCode = (error: unknown): string | undefined => {
 };
 /**
  * What the definers raise on purpose: no_data_found (P0002) for an unknown or foreign order or claim, insufficient_privilege (42501) for a
- * caller whose stored account is not an active customer (closed by a close that committed first, B2). Anything else is a 500.
+ * caller whose stored account is not an active customer (closed by a close that committed first, B2). Anything else is a 500, a 42501
+ * that Postgres raised itself included (GH-239).
  */
 async function definer<T, N>(run: () => Promise<T>, notFound: N): Promise<T | N> {
   try {
@@ -22,6 +24,7 @@ async function definer<T, N>(run: () => Promise<T>, notFound: N): Promise<T | N>
   } catch (error) {
     const code = pgCode(error);
     if (code === "P0002") return notFound;
+    if (isDbFault(error)) throw error;
     if (code === "42501") throw new ApiError("ACCESS_DENIED");
     throw attachmentErrorOf(error) ?? error;
   }

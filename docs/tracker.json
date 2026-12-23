@@ -1205,6 +1205,13 @@
    "prs": [491]
   },
   {
+   "id": "RA12",
+   "group": "borest",
+   "title": "API leftovers: time of the accepted terms, payment checks, a limit on claims, each SMS and e-mail sent by one worker",
+   "state": "done",
+   "prs": [500]
+  },
+  {
    "id": "RA14",
    "group": "borest",
    "title": "The cash ceiling is checked before the delivery at the end of a pickup, and counts the missions already given",

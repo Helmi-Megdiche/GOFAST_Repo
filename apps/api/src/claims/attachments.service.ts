@@ -11,6 +11,7 @@ import { ApiError } from "../http/errors.ts";
 import type { Upload } from "../http/multipart.ts";
 import type { Actor } from "../http/session.ts";
 import { definerErrorOf } from "../orders/orders.repo.ts";
+import { isDbFault } from "./db-fault.ts";
 
 export type TicketAttachment = components["schemas"]["TicketAttachment"];
 
@@ -49,6 +50,7 @@ export class ClaimAttachmentsService {
     } catch (error) {
       if (pgCode(error) === "55000" && pgHint(error) === "tooManyUnsent")
         throw new ApiError("RULE_REFUSED", [{ name: "file", reason: "tooManyUnsent" }]);
+      if (isDbFault(error)) throw error;
       throw definerErrorOf(error) ?? error;
     }
   }

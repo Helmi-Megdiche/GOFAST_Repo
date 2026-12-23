@@ -241,6 +241,8 @@ export function createApiClaims(
         if (message) return { status: "refused", error: message };
       }
       if (response.status === 403) return { status: "refused", error: "accessDenied" };
+      // ESP-06: the account's limit of claims
+      if (response.status === 429) return { status: "refused", error: "wait" };
       return fail(response.status, error);
     },
 

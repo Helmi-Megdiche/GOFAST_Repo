@@ -3123,7 +3123,7 @@ export interface paths {
         put?: never;
         /**
          * Open a claim on an order
-         * @description ESP-06, R801-R804. Opens a claim with its first message. Refusals, all before anything is written: 400 VALIDATION_FAILED for a message that is blank after trimming (`message`, `minLength`), holds a NUL (`invalid`) or is too long (`maxLength`), and for a category that is not in the list (`category`, `categoryInvalid`); 422 RULE_REFUSED (`order_code`, `orderNotFound`) for an unknown order and for another account's order alike. R801 (report within 48 h of the delivery or the discovery) is not checked: the discovery date is the client's word. Staff (BOR2, technique-api.md line 34: Agent, Opérations, Service client, Admin) open a claim for a customer on the phone, on any order; the first message is then theirs, and the customer sees it. A closed or suspended account has no session (401); 403 only when it is closed during the request. `attachment_ids` (GH-413) sends uploads of createTicketAttachment with the first message: an id that is unknown, someone else's, already sent or older than 24 hours answers 422 RULE_REFUSED on `attachment_ids`, reason `attachmentNotFound` (one answer for all), with nothing written.
+         * @description ESP-06, R801-R804. Opens a claim with its first message. Refusals, all before anything is written: 400 VALIDATION_FAILED for a message that is blank after trimming (`message`, `minLength`), holds a NUL (`invalid`) or is too long (`maxLength`), and for a category that is not in the list (`category`, `categoryInvalid`); 422 RULE_REFUSED (`order_code`, `orderNotFound`) for an unknown order and for another account's order alike. R801 (report within 48 h of the delivery or the discovery) is not checked: the discovery date is the client's word. Staff (BOR2, technique-api.md line 34: Agent, Opérations, Service client, Admin) open a claim for a customer on the phone, on any order; the first message is then theirs, and the customer sees it. A closed or suspended account has no session (401); 403 only when it is closed during the request. `attachment_ids` (GH-413) sends uploads of createTicketAttachment with the first message: an id that is unknown, someone else's, already sent or older than 24 hours answers 422 RULE_REFUSED on `attachment_ids`, reason `attachmentNotFound` (one answer for all), with nothing written. A customer may open 20 claims in a rolling hour (provisional technical cap, per account, not in the cahier): the one over it answers 429 TOO_MANY_ATTEMPTS with Retry-After, nothing written; staff are not limited.
          */
         post: operations["createTicket"];
         delete?: never;
@@ -6531,7 +6531,7 @@ export interface components {
             file: string;
         };
         /**
-         * @description `codPayout` (MER4, R707): written by the platform when an accountant prepares a COD payout that takes this overdue invoice; method `codOffset`, `entered_by` null, `cod_payout_id` names the payout, `reference` null; it is never canceled (the payout is never undone). `manual`: entered by the accountant (R608). `cashSession`: written by the platform from the freight a driver collected in cash (FIN-06), shown "Système" on A21; `entered_by` is null and `cash_session_id` names the driver's session. PROVISIONAL (INV3): the cash settles the invoice when the driver records it, not when the cashier counts it (a gap between driver and till is the session's matter, R703).
+         * @description `codPayout` (MER4, R707): written by the platform when an accountant prepares a COD payout that takes this overdue invoice; method `codOffset`, `entered_by` null, `cod_payout_id` names the payout, `reference` null; it is never canceled (the payout is never undone). `manual`: entered by the accountant (R608). `cashSession`: written by the platform from the freight a driver collected in cash (FIN-06), shown "Système" on A21; `entered_by` is null and `cash_session_id` names the driver's session. PROVISIONAL (INV3): the cash settles the invoice when the driver records it, not when the cashier counts it (a gap between driver and till is the session's matter, R703). The payment is at most what is still due on the invoice, so cash collected above it is not on the invoice.
          * @enum {string}
          */
         PaymentSource: "manual" | "cashSession" | "codPayout";
@@ -13680,6 +13680,7 @@ export interface operations {
             403: components["responses"]["AccessDenied"];
             409: components["responses"]["StateConflictOrKeyReused"];
             422: components["responses"]["RuleRefused"];
+            429: components["responses"]["TooManyAttempts"];
             500: components["responses"]["InternalError"];
         };
     };

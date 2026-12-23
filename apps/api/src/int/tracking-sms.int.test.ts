@@ -36,8 +36,8 @@ afterAll(async () => {
 });
 
 let seq = 0;
-/** An order with its recipient (fake phone), and its tracking SMS row in the outbox. Returns the row id and the phone. */
-async function queued(payload?: Record<string, unknown>): Promise<{ row: string; phone: string }> {
+/** An order with its recipient (fake phone), and its tracking SMS row in the outbox. Returns the row id, the order and the phone. */
+async function queued(payload?: Record<string, unknown>) {
   seq += 1;
   const phone = `+2162088${String(1000 + seq)}`;
   const account = (
@@ -75,7 +75,7 @@ async function queued(payload?: Record<string, unknown>): Promise<{ row: string;
       [TRACKING_SMS_TOPIC, JSON.stringify(payload ?? { order_id: order }), seq],
     )
   ).rows[0].id as string;
-  return { row, phone };
+  return { row, order, phone };
 }
 const outbox = async (id: string) =>
   (
@@ -142,5 +142,26 @@ describe("#188: a database error in the row loop of the tracking SMS job", () =>
     }
     const next = await pass(sender);
     expect([next.closed, sender.sent]).toEqual([1, [row.phone]]);
+  });
+});
+
+describe("R406 R903 GH-335: the send of the tracking SMS", () => {
+  it("holds no lock on the order: an edit's lock is given while the SMS is being sent", async () => {
+    await q("delete from core.outbox");
+    const { order } = await queued();
+    const locks: string[] = [];
+    class Locking extends SmsSender {
+      override async send(): Promise<void> {
+        // what editOrder takes, on another connection
+        locks.push(
+          await q("select 1 from core.orders where id = $1 for no key update nowait", [order]).then(
+            () => "given",
+            (e: { code: string }) => e.code,
+          ),
+        );
+      }
+    }
+    expect((await pass(new Locking())).closed).toBe(1);
+    expect(locks).toEqual(["given"]);
   });
 });

@@ -5,7 +5,10 @@ import type { Actor } from "../http/session.ts";
 import { type DeadlockRetryOp, pgCode } from "./retry.ts";
 import * as schema from "./schema/core.ts";
 
-/** What a query function receives: a typed handle that lives for one transaction. */
+/**
+ * What a query function receives: a typed handle that lives for one transaction. Never call `tx.transaction()`: it is a
+ * second BEGIN and a real COMMIT, not a savepoint, and it ends the transaction (locks and identity go with it).
+ */
 export type Tx = NodePgDatabase<typeof schema>;
 
 /** What is logged when a connection of the pool fails. Never the connection string. */

@@ -93,6 +93,7 @@ beforeAll(async () => {
     auth,
     claimsOptions({
       db: appDb,
+      redis,
       now,
       attachments: { files: new MemoryFileStore(), scanner: new FakeScanner() },
     }),

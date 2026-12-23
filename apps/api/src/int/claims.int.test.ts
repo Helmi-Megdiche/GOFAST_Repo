@@ -302,6 +302,22 @@ describe("GH-24 POST /v1/tickets", () => {
   });
 });
 
+describe("ESP-06 GH-239: the hourly cap of claims per account", () => {
+  it("the 21st claim in the hour: 429 with Retry-After and no row; another account is still served", async () => {
+    ip = "10.24.1.9";
+    const me = await customer();
+    const code = await order(me);
+    for (let i = 0; i < 20; i += 1) await opened(me, code);
+    const before = await count("core.tickets");
+    const over = await open(me, body(code));
+    expect(errorOf(over).slice(0, 2)).toEqual([429, "TOO_MANY_ATTEMPTS"]);
+    expect(Number(over.headers["retry-after"])).toBeGreaterThan(3000);
+    expect(await count("core.tickets")).toBe(before);
+    const other = await customer();
+    await opened(other, await order(other));
+  });
+});
+
 describe("GH-24 S4: reads, roles and other companies", () => {
   it("EX10 T30: two members of a company both list and read the company's claim; a third company: empty list and 404; staff 403 on the customer's reads and reopen; no session 401", async () => {
     ip = "10.24.2.1";

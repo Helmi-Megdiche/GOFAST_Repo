@@ -293,8 +293,9 @@ export class AuthService {
     } catch (error) {
       throw this.duplicate(error);
     }
+    // R105, GH-214: the phone is proved and the terms accepted, both stored.
     await this.d.db.withNoActor((tx) =>
-      tx.execute(sql`select core.mark_phone_verified(${accountId}::uuid, ${this.now()})`),
+      tx.execute(sql`select core.mark_signed_up(${accountId}::uuid, ${this.now()})`),
     );
     return this.open(accountId, role);
   }
