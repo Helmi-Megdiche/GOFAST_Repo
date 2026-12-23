@@ -56,7 +56,7 @@ From the repo root: `pnpm --filter @fastgo/driver <script>`.
 | `test:e2e`          | Playwright: build with `VITE_FG_DEV=1` into `dist-e2e/`, preview on **3110**, phone widths 360 and 412 px, fr and ar, axe-core                                                           |
 
 Local e2e in the lead's cloud workspace: `export PLAYWRIGHT_BROWSERS_PATH=/root/.cache/ms-playwright`. The app has no web fonts, so
-no font server is needed. CI job: `e2e-driver` in `.github/workflows/ci.yml`; `apps/driver/*` is "code only" in
+no font server is needed. CI job: `e2e-driver` in `.github/workflows/ci.yml` (three shards); `apps/driver/*` is "code only" in
 `.github/scripts/changes.sh` (no web shards).
 
 ## Fonts

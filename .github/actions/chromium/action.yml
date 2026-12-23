@@ -1,0 +1,45 @@
+name: Chromium for Playwright
+description: >-
+  Installs the Chromium of the app's Playwright version and the Ubuntu packages it needs, from one cache entry.
+  The Ubuntu mirror is used only when the cache has no entry (CI4).
+
+inputs:
+  app:
+    description: Folder of the app whose Playwright is used, for example apps/web
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Playwright version and missing packages
+      id: plan
+      shell: bash
+      working-directory: ${{ inputs.app }}
+      run: bash "$GITHUB_WORKSPACE/.github/scripts/install-chromium.sh" plan
+
+    # The key names the content: the Playwright version and the packages this runner image lacks. A new Playwright or a new
+    # image that needs other packages gets a new key. An entry is never rewritten: to throw one away, raise v1.
+    - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      id: cache
+      with:
+        path: |
+          ~/.cache/ms-playwright
+          ${{ steps.plan.outputs.debs }}
+        key: chromium-v1-${{ runner.os }}-${{ steps.plan.outputs.version }}-${{ steps.plan.outputs.packages }}
+
+    - name: Install Chromium and its packages
+      shell: bash
+      working-directory: ${{ inputs.app }}
+      env:
+        CACHE_HIT: ${{ steps.cache.outputs.cache-hit }}
+      run: bash "$GITHUB_WORKSPACE/.github/scripts/install-chromium.sh" install
+
+    # Saved here, right after an install that was checked (the step above fails otherwise), and not at the end of the job:
+    # a failed test must not lose a good cache, and a failed install must not save a bad one (see #460).
+    - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      if: ${{ steps.cache.outputs.cache-hit != 'true' }}
+      with:
+        path: |
+          ~/.cache/ms-playwright
+          ${{ steps.plan.outputs.debs }}
+        key: ${{ steps.cache.outputs.cache-primary-key }}

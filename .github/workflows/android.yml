@@ -4,7 +4,7 @@
 name: Android debug APK
 
 # A pull request runs it only for the driver app itself (CI2). The web code the APK wraps, shared packages included, is built and
-# tested on every pull request that changes it by "E2E driver app" in ci.yml. A push to main also runs it for the shared packages, so the APK there is current.
+# tested on every pull request that changes it by the "E2E driver app" shards in ci.yml. A push to main also runs it for the shared packages, so the APK there is current.
 on:
   workflow_dispatch:
   pull_request:

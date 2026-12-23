@@ -187,24 +187,12 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      - name: Playwright version
-        id: pw
-        working-directory: apps/web
-        run: echo "version=$(pnpm exec playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
-
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        id: pw-cache
+      - name: Install Chromium and its packages
+        # Bounded inside (3 downloads of 100 s at most, without a cache): a slow mirror cannot use up the job (CI4).
+        timeout-minutes: 10
+        uses: ./.github/actions/chromium
         with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}
-
-      - name: Install Chromium and its system libraries
-        working-directory: apps/web
-        # Two tries of 5 min each (#155): a slow apt mirror fails this step, not the whole job.
-        timeout-minutes: 12
-        env:
-          CACHE_HIT: ${{ steps.pw-cache.outputs.cache-hit }}
-        run: bash "$GITHUB_WORKSPACE/.github/scripts/install-chromium.sh"
+          app: apps/web
 
       # playwright.config.ts builds apps/web and serves it on port 3100 by itself.
       # With CI=true it writes a blob report, merged by the e2e-report job.
@@ -321,24 +309,12 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      - name: Playwright version
-        id: pw
-        working-directory: apps/web
-        run: echo "version=$(pnpm exec playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
-
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        id: pw-cache
+      - name: Install Chromium and its packages
+        # Bounded inside (3 downloads of 100 s at most, without a cache): a slow mirror cannot use up the job (CI4).
+        timeout-minutes: 10
+        uses: ./.github/actions/chromium
         with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}
-
-      - name: Install Chromium and its system libraries
-        working-directory: apps/web
-        # Two tries of 5 min each (#155): a slow apt mirror fails this step, not the whole job.
-        timeout-minutes: 12
-        env:
-          CACHE_HIT: ${{ steps.pw-cache.outputs.cache-hit }}
-        run: bash "$GITHUB_WORKSPACE/.github/scripts/install-chromium.sh"
+          app: apps/web
 
       # playwright.api.config.ts builds apps/web with the auth flag on and serves it on port 3200.
       - name: Run the api-mode spec
@@ -389,24 +365,12 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      - name: Playwright version
-        id: pw
-        working-directory: apps/backoffice
-        run: echo "version=$(pnpm exec playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
-
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        id: pw-cache
+      - name: Install Chromium and its packages
+        # Bounded inside (3 downloads of 100 s at most, without a cache): a slow mirror cannot use up the job (CI4).
+        timeout-minutes: 10
+        uses: ./.github/actions/chromium
         with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}
-
-      - name: Install Chromium and its system libraries
-        working-directory: apps/backoffice
-        # Two tries of 5 min each (#155): a slow apt mirror fails this step, not the whole job.
-        timeout-minutes: 12
-        env:
-          CACHE_HIT: ${{ steps.pw-cache.outputs.cache-hit }}
-        run: bash "$GITHUB_WORKSPACE/.github/scripts/install-chromium.sh"
+          app: apps/backoffice
 
       - name: Run this shard of the back-office e2e
         run: pnpm --filter @fastgo/backoffice exec playwright test --shard=${{ matrix.shard }}/3
@@ -422,16 +386,20 @@ jobs:
           retention-days: 14
 
   # GH-49 D0: the driver app e2e. Its own config (playwright.config.ts of apps/driver builds the Vite app with
-  # VITE_FG_DEV=1 and serves it with `vite preview` on port 3110), phone widths only, no API (the app is mock-first), runs once.
+  # VITE_FG_DEV=1 and serves it with `vite preview` on port 3110), phone widths only, no API (the app is mock-first), in three shards.
   # The "E2E" check below includes its result.
   e2e-driver:
-    name: E2E driver app
+    name: E2E driver app shard ${{ matrix.shard }}/3
     needs: [checks, changes, e2e-prior]
     if: >-
       ${{ !cancelled() && needs.checks.result == 'success' && needs.changes.outputs.code == 'true'
       && needs.e2e-prior.outputs.passed != 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -453,33 +421,21 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      - name: Playwright version
-        id: pw
-        working-directory: apps/driver
-        run: echo "version=$(pnpm exec playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
-
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        id: pw-cache
+      - name: Install Chromium and its packages
+        # Bounded inside (3 downloads of 100 s at most, without a cache): a slow mirror cannot use up the job (CI4).
+        timeout-minutes: 10
+        uses: ./.github/actions/chromium
         with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}
+          app: apps/driver
 
-      - name: Install Chromium and its system libraries
-        working-directory: apps/driver
-        # Two tries of 5 min each (#155): a slow apt mirror fails this step, not the whole job.
-        timeout-minutes: 12
-        env:
-          CACHE_HIT: ${{ steps.pw-cache.outputs.cache-hit }}
-        run: bash "$GITHUB_WORKSPACE/.github/scripts/install-chromium.sh"
-
-      - name: Run the driver app e2e
-        run: pnpm --filter @fastgo/driver test:e2e
+      - name: Run this shard of the driver app e2e
+        run: pnpm --filter @fastgo/driver exec playwright test --shard=${{ matrix.shard }}/3
 
       - name: Upload traces and screenshots of failed tests
         if: ${{ failure() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playwright-driver-failures
+          name: playwright-driver-failures-${{ matrix.shard }}
           path: |
             apps/driver/test-results
             apps/driver/playwright-report
@@ -615,24 +571,12 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      - name: Playwright version
-        id: pw
-        working-directory: apps/web
-        run: echo "version=$(pnpm exec playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
-
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        id: pw-cache
+      - name: Install Chromium and its packages
+        # Bounded inside (3 downloads of 100 s at most, without a cache): a slow mirror cannot use up the job (CI4).
+        timeout-minutes: 10
+        uses: ./.github/actions/chromium
         with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}
-
-      - name: Install Chromium and its system libraries
-        working-directory: apps/web
-        # Two tries of 5 min each (#155): a slow apt mirror fails this step, not the whole job.
-        timeout-minutes: 12
-        env:
-          CACHE_HIT: ${{ steps.pw-cache.outputs.cache-hit }}
-        run: bash "$GITHUB_WORKSPACE/.github/scripts/install-chromium.sh"
+          app: apps/web
 
       # Plain build, no layer cache (review S3): the first CI runs give the build time, then 3b decides whether a cache pays.
       # The web is built with the API domains and the site URL of the smoke env file inlined.
@@ -727,7 +671,7 @@ jobs:
 
       # The change filters and the e2e verdict (#114): they decide which CI jobs run, so they are tested here,
       # with twins, on every PR (a change to ci.yml or to these scripts is "everything", so this always runs).
-      # The Chromium install of the four e2e jobs (shards, api mode, back-office, driver app) (#155) is tested the same way.
+      # The Chromium install of the e2e jobs (.github/actions/chromium, CI4) is tested the same way.
       - name: CI change filters, e2e verdict and Chromium install tests (with twins)
         run: |
           bash .github/scripts/changes.test.sh
