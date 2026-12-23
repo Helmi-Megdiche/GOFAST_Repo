@@ -813,6 +813,7 @@
       "trackingInvalid": "A tracking number looks like FG-7K4M-2QXP.",
       "addressTooShort": "Enter at least 3 characters.",
       "attachmentTooLarge": "The file is larger than 5 MB.",
+      "attachmentStorageFull": "We cannot receive files right now. Send your message without the file, or try again later.",
       "captchaRequired": "Confirm that you are not a robot.",
       "addressNotConfirmed": "Pick a suggestion or place a pin on the map.",
       "slotRequired": "Choose a time slot.",

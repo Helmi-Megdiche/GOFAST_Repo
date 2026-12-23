@@ -131,9 +131,9 @@ export function claimsPort(
   if (!port) {
     port = createApiClaims(createApiClient({ locale }), {
       uploads: createApiClient({ locale, timeoutMs: UPLOAD_TIMEOUT_MS }),
-      // A 5 MB file read back may take more than the usual 10 s to start: as long as a label sheet.
-      // The timeout covers the answer's headers (api/client.ts), not a body that stalls afterwards.
-      files: createApiClient({ locale, timeoutMs: LABELS_TIMEOUT_MS }),
+      // A 5 MB file read back on a slow link. The timeout covers the whole download, body included
+      // (api/client.ts), so it is as long as the one of a 5 MB upload.
+      files: createApiClient({ locale, timeoutMs: UPLOAD_TIMEOUT_MS }),
     });
     apiClaims.set(key, port);
   }

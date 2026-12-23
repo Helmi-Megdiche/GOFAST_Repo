@@ -132,3 +132,104 @@ describe("api client (fake fetch, no network)", () => {
     });
   });
 });
+
+describe("api client: the body is inside the guard (GH-503)", () => {
+  const text = new TextEncoder();
+  const headers = { "content-type": "application/json", "x-trace": "tr-1" };
+  const cut = (status: number) =>
+    new Response(
+      new ReadableStream({
+        start(controller) {
+          controller.enqueue(text.encode('{"status":'));
+        },
+        pull(controller) {
+          controller.error(new TypeError("terminated"));
+        },
+      }),
+      { status, headers },
+    );
+  const client = (respond: (request: Request) => Response, timeoutMs?: number) =>
+    createApiClient({
+      fetch: async (request) => respond(request),
+      baseUrl: "http://web.test",
+      ...(timeoutMs === undefined ? {} : { timeoutMs }),
+    });
+
+  it("a body cut after the headers becomes NetworkError", async () => {
+    await expect(client(() => cut(200)).GET("/v1/health")).rejects.toBeInstanceOf(NetworkError);
+  });
+
+  it("a body that never ends is cut at timeoutMs", async () => {
+    vi.useFakeTimers();
+    try {
+      // As the real fetch: the abort of the request errors the body stream.
+      const stalled = (request: Request) =>
+        new Response(
+          new ReadableStream({
+            start(controller) {
+              request.signal.addEventListener("abort", () =>
+                controller.error(new DOMException("aborted", "AbortError")),
+              );
+            },
+          }),
+          { status: 200, headers },
+        );
+      let failure: unknown = null;
+      void client(stalled, 5_000)
+        .GET("/v1/health")
+        .catch((error: unknown) => {
+          failure = error;
+        });
+      await vi.advanceTimersByTimeAsync(4_999);
+      expect(failure).toBeNull();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(failure).toBeInstanceOf(NetworkError);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("a 204 still works", async () => {
+    const { response, error } = await client(() => new Response(null, { status: 204 })).DELETE(
+      "/v1/sessions",
+    );
+    expect(response.status).toBe(204);
+    expect(error).toBeUndefined();
+  });
+
+  it("status, status text, headers and a blob body survive", async () => {
+    const bytes = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0, 255]);
+    const { data, response } = await client(
+      () =>
+        new Response(bytes, {
+          status: 200,
+          statusText: "Fine",
+          headers: { "content-type": "application/pdf", "x-trace": "tr-1" },
+        }),
+    ).GET("/v1/parcel-labels", { params: { query: { order_id: ["o1"] } }, parseAs: "blob" });
+    expect(response.status).toBe(200);
+    expect(response.statusText).toBe("Fine");
+    expect(response.headers.get("x-trace")).toBe("tr-1");
+    expect([...new Uint8Array(await (data as unknown as Blob).arrayBuffer())]).toEqual([...bytes]);
+  });
+
+  it("a 401 with a cut body still ends the session", async () => {
+    freshStorage();
+    setSession({
+      accountId: "acc-1",
+      userId: "acc-1",
+      role: null,
+      kind: "customer",
+      contract: null,
+      phoneVerified: true,
+      maskedPhone: "+216 ** *** 123",
+    });
+    const api = createApiClient({
+      fetch: async () => cut(401),
+      baseUrl: "http://web.test",
+      clearSessionOn401: true,
+    });
+    await expect(api.GET("/v1/me")).rejects.toBeInstanceOf(NetworkError);
+    expect(getSession()).toBeNull();
+  });
+});

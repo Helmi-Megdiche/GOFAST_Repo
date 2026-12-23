@@ -813,6 +813,7 @@
       "trackingInvalid": "رقم التتبع يشبه ‎FG-7K4M-2QXP‎.",
       "addressTooShort": "أدخل 3 أحرف على الأقل.",
       "attachmentTooLarge": "حجم الملف يتجاوز 5 ميغابايت.",
+      "attachmentStorageFull": "لا يمكننا استقبال الملفات حاليا. أرسل رسالتك دون ملف، أو أعد المحاولة لاحقا.",
       "captchaRequired": "أكّد أنك لست روبوتًا.",
       "addressNotConfirmed": "اختر اقتراحًا أو ضع علامة على الخريطة.",
       "slotRequired": "اختر موعدًا.",
