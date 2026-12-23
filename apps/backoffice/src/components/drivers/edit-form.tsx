@@ -111,7 +111,7 @@ export function EditForm({
    */
   const incompleteDates = (formEl: HTMLFormElement) => {
     const found: Partial<Record<FormField, "incomplete">> = {};
-    for (const field of ["insurance_until", "inspection_until"] as const) {
+    for (const field of ["licence_until", "insurance_until", "inspection_until"] as const) {
       const input = formEl.elements.namedItem(field);
       if (input instanceof HTMLInputElement && input.validity.badInput) found[field] = "incomplete";
     }
@@ -203,7 +203,7 @@ export function EditForm({
           ) : null}
         </fieldset>
 
-        <div className="grid items-start gap-4 sm:grid-cols-3">
+        <div className="grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Field
             label={t("edit.vehicle")}
             error={errors.vehicle_kind ? t("edit.errors.vehicle_kind") : undefined}
@@ -219,6 +219,19 @@ export function EditForm({
                 </option>
               ))}
             </Select>
+          </Field>
+          <Field
+            label={t("edit.licence")}
+            hint={t("edit.dateHint")}
+            error={dateError(errors.licence_until, "licence_until")}
+          >
+            <Input
+              type="date"
+              name="licence_until"
+              value={form.licence}
+              onChange={(e) => change({ licence: e.target.value })}
+              onKeyUp={typing}
+            />
           </Field>
           <Field
             label={t("edit.insurance")}

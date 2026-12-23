@@ -7,6 +7,7 @@ import type { Redis } from "../auth/redis.ts";
 import { SessionStore } from "../auth/sessions.ts";
 import type { Db } from "../db/index.ts";
 import { DriverController } from "./driver.controller.ts";
+import { DriverPageService } from "./driver-page.service.ts";
 import { RegistrationController } from "./registration.controller.ts";
 import { RegistrationService } from "./registration.service.ts";
 import type { FileReader, FileStore } from "../files/file-store.ts";
@@ -64,6 +65,7 @@ export function driverOptions(deps: {
     providers: [
       { provide: DriverService, useValue: service },
       { provide: RegistrationService, useValue: registration },
+      { provide: DriverPageService, useValue: new DriverPageService(deps.db, deps.now) },
       { provide: StagingService, useValue: new StagingService(deps.db) },
       ...(photos ? [{ provide: MissionPhotosService, useValue: photos }] : []),
     ],
