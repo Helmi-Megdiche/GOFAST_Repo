@@ -92,6 +92,12 @@ InvoiceLine:
       description: The parcel a `returnFee` line is about (1 = first parcel of the order); null for a line of the whole order.
     service: { $ref: "common.yaml#/ServiceCode" }
     net_millimes: { $ref: "common.yaml#/Money" }
+    discount_millimes:
+      description: >-
+        CMD-10. The promo discount of this line, already taken off `net_millimes`; null when none. A screen or PDF shows the transport
+        before discount, then the discount. Optional until the API sends it (provisional, XA2).
+      x-cahier: addition
+      oneOf: [{ $ref: "common.yaml#/Money" }, { type: "null" }]
     vat_rate: { $ref: "#/VatRate" }
 InvoiceBuyer:
   type: object

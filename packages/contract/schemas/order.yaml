@@ -453,6 +453,11 @@ OrderFields:
       x-cahier: addition
       oneOf: [{ $ref: "#/WeightPrice" }, { type: "null" }]
     total_millimes: { $ref: "common.yaml#/Money" }
+    promo_code:
+      description: >-
+        CMD-10. The promo code of the order; null when none. Optional until the API sends it (provisional, XA2).
+      x-cahier: addition
+      oneOf: [{ $ref: "promo-code.yaml#/PromoCodeText" }, { type: "null" }]
     cod_total_millimes:
       description: >-
         The COD of the parcels that are not `canceled` (PRO-04): the sum of their `cod_millimes`, the amount to collect from the

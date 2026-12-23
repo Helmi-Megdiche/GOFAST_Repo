@@ -211,6 +211,13 @@ PriceListId:
   schema:
     type: string
     format: uuid
+PromoCodeId:
+  name: id
+  in: path
+  required: true
+  schema:
+    type: string
+    format: uuid
 DocumentLang:
   name: lang
   in: query

@@ -1,0 +1,26 @@
+post:
+  operationId: stopPromoCode
+  summary: Stop a promo code
+  description: >-
+    CMD-10 (XA2). Stops a code, draft or approved, for good: no new order can use it. Orders that have it keep their discount.
+    Written in the audit log (`promoCodeStopped`). Idempotent by key (R202). Refusals, with nothing written: 409 STATE_CONFLICT,
+    reason `alreadyStopped`; 409 KEY_REUSED when the key was used with other content (provisional, XA2).
+  tags: [admin]
+  x-roles: [operations, admin, management]
+  x-replay: key
+  x-cahier: addition
+  parameters:
+    - $ref: "../parameters.yaml#/PromoCodeId"
+    - $ref: "../parameters.yaml#/IdempotencyKey"
+  responses:
+    "200":
+      description: The code is `stopped`. A replay with the same key answers 200 with the same body.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/promo-code.yaml#/PromoCode" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "409": { $ref: "../responses/errors.yaml#/StateConflictOrKeyReused" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

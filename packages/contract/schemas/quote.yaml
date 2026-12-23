@@ -186,6 +186,11 @@ QuoteRequest:
         `createOrder`. Without it a staff quote uses the general grid.
       x-cahier: addition
       $ref: "common.yaml#/ResourceId"
+    promo_code:
+      description: >-
+        CMD-10. A promo code to price with. A code that cannot be used is refused with 422 `promoInvalid` (provisional, XA2).
+      x-cahier: addition
+      $ref: "promo-code.yaml#/PromoCodeInput"
 AmountLine:
   type: object
   description: >-
@@ -216,7 +221,7 @@ AmountLine:
       oneOf: [{ $ref: "common.yaml#/Money" }, { type: "null" }]
 DiscountLine:
   type: object
-  description: A discount line. Its amounts are negative or zero, the only ones that may be.
+  description: A discount line (CMD-10, promo code). Its amounts are negative or zero, the only ones that may be.
   required: [kind, unit_millimes, count, millimes]
   additionalProperties: false
   properties:
@@ -283,6 +288,12 @@ Quote:
     parcels: { $ref: "#/QuoteParcels" }
     packaging: { type: boolean }
     fragile: { type: boolean }
+    promo_code:
+      description: >-
+        CMD-10. The code priced in the `discount` line, normalised; null when none. Its terms are held with the price (R205). Optional
+        until the API sends it (provisional, XA2).
+      x-cahier: addition
+      oneOf: [{ $ref: "promo-code.yaml#/PromoCodeText" }, { type: "null" }]
     lines:
       type: array
       description: R204. One entry for each of base, distance, weight, options, packaging, surcharge, discount, vat and stamp, in that order, even at 0.
