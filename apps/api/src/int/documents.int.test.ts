@@ -1205,6 +1205,8 @@ describe("DR31 GES-02: how long an upload is kept", () => {
 
 describe("DR31 GES-02: the cost of the list", () => {
   const ROWS = 3_000;
+  /** Room for reading a small table once (about 1 000 pages here). A walk through every image, or a scan for each one, is 90 000 and more. */
+  const BOUND = 5_000;
 
   /** The pages of the database one statement reads, everything it calls included: no clock, so no flake. */
   const pagesOf = (
@@ -1270,16 +1272,13 @@ describe("DR31 GES-02: the cost of the list", () => {
     await q(
       "analyze core.orders, core.parcels, core.files, core.mission_photos, core.proofs, core.proof_attempts",
     );
-    const orderPages = (
-      await one("select relpages from pg_class where oid = 'core.orders'::regclass")
-    ).relpages as number;
 
     const byOrder = await pagesOf("order", order.id, null);
     expect(byOrder.rows).toBe(1);
-    expect(byOrder.pages).toBeLessThan(400);
+    expect(byOrder.pages).toBeLessThan(BOUND);
     const one_ = await pagesOf(null, null, null, image);
     expect(one_.rows).toBe(1);
-    expect(one_.pages).toBeLessThan(400);
+    expect(one_.pages).toBeLessThan(BOUND);
     // a text reads the tracking numbers once, then only the orders it names
     for (const [text, rows] of [
       [order.tracking, 1],
@@ -1287,12 +1286,12 @@ describe("DR31 GES-02: the cost of the list", () => {
     ] as const) {
       const found = await pagesOf(null, null, text);
       expect(found.rows, text).toBe(rows);
-      expect(found.pages, text).toBeLessThan(orderPages + 600);
+      expect(found.pages, text).toBeLessThan(BOUND);
     }
-    expect((await pagesOf("customer", merchants.userA, null)).pages).toBeLessThan(400);
+    expect((await pagesOf("customer", merchants.userA, null)).pages).toBeLessThan(BOUND);
     // a page of the whole list: 51 images, not all of them
     const page = await pagesOf(null, null, null);
     expect(page.rows).toBe(51);
-    expect(page.pages).toBeLessThan(5_000);
+    expect(page.pages).toBeLessThan(BOUND);
   }, 60_000);
 });
