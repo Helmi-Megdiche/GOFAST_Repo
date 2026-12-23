@@ -201,7 +201,8 @@ begin
   if not found then raise exception 'attachment not found' using errcode = 'no_data_found'; end if;
 end $$;
 
--- The verdict on a contact form's file, given when a handler first opens it. The first verdict stays: a second call changes nothing.
+-- The verdict on a contact form's file, given when a handler opens it while it has none. An infected verdict always wins: it replaces a
+-- `clean` one (two openings scanning at once), and is queued and audited once. `clean` never replaces a refusal. Returns what is kept.
 create function core.contact_file_verdict(p_ref text, p_file uuid, p_verdict text, p_at timestamptz) returns text
   language plpgsql volatile security definer set search_path = pg_catalog, core, pg_temp as $$
 declare
@@ -220,11 +221,11 @@ begin
    where t.ref = p_ref
      for update of x;
   if not found then raise exception 'attachment not found' using errcode = 'no_data_found'; end if;
-  if v_state <> 'unscanned' then return v_state; end if;
+  if v_state = 'infected' or (v_state = 'clean' and p_verdict = 'clean') then return v_state; end if;
   if p_verdict = 'clean' then
     update core.files set scanned_at = p_at where id = p_file;
   else
-    update core.files set refused_at = p_at where id = p_file;
+    update core.files set scanned_at = null, refused_at = p_at where id = p_file;
     insert into core.outbox (topic, payload) values ('file.erase', jsonb_build_object('storage_key', v_key));
     insert into gestion.audit_events (actor_id, actor_role, action, entity, entity_id, details)
       values (v_actor, (select a.role from core.accounts a where a.id = v_actor), 'contact.fileRefused', 'ticket', p_ref, '{}');

@@ -142,6 +142,10 @@ export const CLAIM_TEMPLATE_TITLE_MAX_CHARS = 80;
  */
 export const CLAIM_ATTACHMENT_MAX_BYTES = MAX_ATTACHMENT_BYTES;
 export const CLAIM_ATTACHMENT_MAX_FILES = 5;
+/** An uploaded file not sent within this time is erased. PROVISIONAL: lead, 23 Dec 2026; migration 0110 repeats it. */
+export const CLAIM_UPLOAD_KEEP_HOURS = 24;
+/** The most unsent uploads one account may hold. PROVISIONAL: lead, 23 Dec 2026; migration 0110 repeats it. */
+export const CLAIM_UPLOADS_UNSENT_MAX = 20;
 export const CLAIM_ATTACHMENT_TYPES = ATTACHMENT_TYPES;
 
 /**

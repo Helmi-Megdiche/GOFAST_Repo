@@ -143,7 +143,8 @@ export class ClaimAttachmentsService {
         sql`select core.contact_file_verdict(${ref}, ${id}::uuid, ${verdict},
               ${this.now().toISOString()}::timestamptz) as kept`,
       );
-      if (kept === "infected") throw refusedFile();
+      // An infected verdict wins, whichever of two openings recorded its own first.
+      if (verdict === "infected" || kept === "infected") throw refusedFile();
     }
     return { bytes, type: found.o_mime, name: found.o_name };
   }

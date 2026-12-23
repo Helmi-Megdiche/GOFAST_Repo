@@ -74,9 +74,16 @@ export async function createApp(
       // Review S1: the caps on reading (PROVISIONAL, with their source lines), each one replaceable by the tests through `options`.
       maxInFlight: options.multipart?.maxInFlight ?? PROVISIONAL.multipartMaxInFlight,
       readDeadlineMs: options.multipart?.readDeadlineMs ?? PROVISIONAL.multipartReadDeadlineMs,
+      // GH-413: claim uploads have their own slots: a slow scan of theirs never closes the contact form, nor the reverse.
+      ownSlots: new Map([
+        [
+          "createTicketAttachment",
+          options.multipart?.claimUploadsMaxInFlight ?? PROVISIONAL.claimUploadsMaxInFlight,
+        ],
+      ]),
       ipGate: gateOf(options),
-      // GH-230 B2: the driver's photo is authenticated; it shares neither the contact form's per-IP count nor its slots. Nor do
-      // the other signed-in uploads.
+      // GH-230 B2: the driver's photo is authenticated; it shares neither the contact form's per-IP count nor its slots. The same
+      // for the payment proof and the order import. A claim upload (`ownSlots` above) still counts in the per-IP gate.
       ungated: new Set(["createMissionPhoto", "uploadPaymentProof", "createOrderImport"]),
     },
   );

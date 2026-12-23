@@ -90,12 +90,15 @@ export const PROVISIONAL = {
   /**
    * GH-27 review S1 (a), (b), (c) (technical caps, not business rules, provisional, #189; source: the review of 14 Dec 2026, S1):
    * - `multipartMaxInFlight`: multipart bodies read or handled at the same time by one api process (12 x about 10 MB held at most; an import file is 10 MB at most and its xlsx sheet 10 MB once inflated);
+   * - `claimUploadsMaxInFlight`: claim uploads (GH-413) have their own slots, outside the count above: 8 x 5 MB held at most. A slot
+   *   is kept through the virus scan, so a slow clamd fills these and never closes the contact form;
    * - `multipartReadDeadlineMs`: a body must arrive within this time, else the request is destroyed (a 5 MB file in 60 s is
    *   about 85 kbit/s, a poor mobile link);
    * - `multipartReadsPerIp`: multipart POSTs per IP before the body is read, valid or not. Higher than `contactRequestsPerIp`
    *   (10 per hour) so the service's own 400-then-429 order holds for normal use.
    */
   multipartMaxInFlight: 12,
+  claimUploadsMaxInFlight: 8,
   multipartReadDeadlineMs: 60_000,
   multipartReadsPerIp: { limit: 60, windowMs: 60 * 60_000 },
   /**

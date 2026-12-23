@@ -5,8 +5,9 @@ import type { NestFastifyApplication } from "@nestjs/platform-fastify";
 import addFormatsModule from "ajv-formats";
 import { Ajv2020 } from "ajv/dist/2020.js";
 import pg from "pg";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { parse } from "yaml";
+import { CLAIM_UPLOAD_KEEP_HOURS, CLAIM_UPLOADS_UNSENT_MAX } from "@fastgo/domain";
 import { createApp } from "../app.ts";
 import { createRedis, type Redis } from "../auth/redis.ts";
 import { SessionStore } from "../auth/sessions.ts";
@@ -348,10 +349,10 @@ describe("ESP-06 GH-413: uploading an attachment", () => {
     expect(files.objects.size).toBe(objects);
   });
 
-  it("ESP-06: at 20 unsent uploads the next is 422 tooManyUnsent, before the scan", async () => {
+  it(`ESP-06: at ${CLAIM_UPLOADS_UNSENT_MAX} unsent uploads the next is 422 tooManyUnsent, before the scan`, async () => {
     const me = await account("individual");
     const first = await up(me);
-    for (let i = 1; i < 20; i += 1) await up(me);
+    for (let i = 1; i < CLAIM_UPLOADS_UNSENT_MAX; i += 1) await up(me);
     const scans = scanner.scanned.length;
     expect(errorOf(await upload(me, [png()]))).toEqual([
       422,
@@ -363,11 +364,11 @@ describe("ESP-06 GH-413: uploading an attachment", () => {
     await opened(me, [first]);
     await up(me);
     await up(await account("individual"));
-    // full again; those past 24 hours no longer count while they wait for the daily erasure
+    // full again; those past the kept time no longer count while they wait for the daily erasure
     expect((await upload(me, [png()])).statusCode).toBe(422);
     await q(
-      "update core.claim_uploads set created_at = created_at - interval '25 hours' where account_id = $1",
-      [me.id],
+      "update core.claim_uploads set created_at = created_at - make_interval(hours => $2) where account_id = $1",
+      [me.id, CLAIM_UPLOAD_KEEP_HOURS + 1],
     );
     await up(me);
   });
@@ -906,5 +907,190 @@ describe("GH-413 RV-19 RV-21: the app login reaches none of it directly", () => 
         ]),
       ),
     ).toBe("42501");
+  });
+});
+
+describe("GH-413: the guards of the definers", () => {
+  /** A connection of its own as the app login, the person in the GUCs. */
+  async function asApp(user: string) {
+    const c = new pg.Client({ connectionString: testDb.url("fastgo_app") });
+    await c.connect();
+    await c.query(
+      "select set_config('app.user_id', $1, false), set_config('app.role', 'individual', false)",
+      [user],
+    );
+    return c;
+  }
+  /** `times` transactions at once, each held open a moment after its call, so an unlocked read would be shared by all. */
+  async function atOnce(times: number, user: string, text: string, values: unknown[]) {
+    const clients = await Promise.all(Array.from({ length: times }, () => asApp(user)));
+    try {
+      return await Promise.all(
+        clients.map(async (c) => {
+          await c.query("begin");
+          try {
+            await c.query(text, values);
+            await new Promise((r) => setTimeout(r, 300));
+            await c.query("commit");
+            return "ok";
+          } catch (e) {
+            await c.query("rollback");
+            return (e as { code?: string }).code;
+          }
+        }),
+      );
+    } finally {
+      await Promise.all(clients.map((c) => c.end()));
+    }
+  }
+  const call1 = async (user: string, text: string, values: unknown[] = []) => {
+    const c = await asApp(user);
+    try {
+      return (await c.query(text, values)).rows as Json[];
+    } finally {
+      await c.end();
+    }
+  };
+  const write = `select * from core.create_claim_upload('claim/' || gen_random_uuid(), 'image/png', 10, repeat('a', 64), 'a.png', now())`;
+  const dry = "select * from core.create_claim_upload(null, null, null, null, null, now())";
+  const read = "select * from core.claim_attachment_file($1, $2)";
+  const give = (user: string, ref: string, id: string, verdict: string) =>
+    call1(user, "select core.contact_file_verdict($1, $2, $3, now()) as kept", [
+      ref,
+      id,
+      verdict,
+    ]).then((rows) => rows[0]!.kept as string);
+  const erasures = (key: string) =>
+    count("core.outbox where topic = 'file.erase' and payload ->> 'storage_key' = $1", [key]);
+
+  it("ESP-06: six writes at once two places under the cap store exactly two (the account lock)", async () => {
+    const me = await account("individual");
+    for (let i = 0; i < CLAIM_UPLOADS_UNSENT_MAX - 2; i += 1) await call1(me.id, write);
+    const outcomes = await atOnce(6, me.id, write, []);
+    expect(outcomes.sort()).toEqual(["55000", "55000", "55000", "55000", "ok", "ok"]);
+    expect(await count("core.claim_uploads where account_id = $1", [me.id])).toBe(
+      CLAIM_UPLOADS_UNSENT_MAX,
+    );
+  });
+
+  it("BO-12: four infected verdicts at once queue one erasure and write one audit (the file lock)", async () => {
+    const c = await contactWithFile();
+    const agent = await account("agent");
+    const outcomes = await atOnce(
+      4,
+      agent.id,
+      "select core.contact_file_verdict($1, $2, 'infected', now())",
+      [c.ref, c.id],
+    );
+    expect(outcomes).toEqual(["ok", "ok", "ok", "ok"]);
+    expect([(await refusals(c.ref)).length, await erasures(c.key)]).toEqual([1, 1]);
+  });
+
+  it("BO-12: an infected verdict replaces a clean one, once; a clean one never replaces a refusal", async () => {
+    const c = await contactWithFile();
+    const agent = await account("agent");
+    expect(await give(agent.id, c.ref, c.id, "clean")).toBe("clean");
+    expect(await give(agent.id, c.ref, c.id, "infected")).toBe("infected");
+    const refused = await verdict(c.id);
+    expect(refused).toEqual({ scanned_at: null, refused_at: expect.any(Date) });
+    expect(await give(agent.id, c.ref, c.id, "clean")).toBe("infected");
+    expect(await give(agent.id, c.ref, c.id, "infected")).toBe("infected");
+    expect(await verdict(c.id)).toEqual(refused);
+    expect([(await refusals(c.ref)).length, await erasures(c.key)]).toEqual([1, 1]);
+  });
+
+  it("BO-12: of two openings scanning at once, clean then infected, the infected one gets no file and neither does a later one", async () => {
+    const c = await contactWithFile();
+    const agent = await account("agent");
+    const answers: ((v: "clean" | "infected") => void)[] = [];
+    const spy = vi
+      .spyOn(scanner, "scan")
+      .mockImplementation(() => new Promise((resolve) => answers.push(resolve)));
+    const refused = [422, "RULE_REFUSED", field("file", "infected")];
+    try {
+      // `inject` starts on `then`: start both now.
+      const first = download(agent, c.ref, c.id).then((r) => r);
+      await vi.waitFor(() => expect(answers).toHaveLength(1));
+      const second = download(agent, c.ref, c.id).then((r) => r);
+      await vi.waitFor(() => expect(answers).toHaveLength(2));
+      answers[0]!("clean");
+      expect((await first).statusCode).toBe(200);
+      answers[1]!("infected");
+      expect(errorOf(await second)).toEqual(refused);
+    } finally {
+      spy.mockRestore();
+    }
+    for (const role of HANDLERS)
+      expect(errorOf(await download(await account(role), c.ref, c.id)), role).toEqual(refused);
+  });
+
+  it("DR21: a closed account is refused by the definers; a suspended customer stays active (0101) and keeps the access", async () => {
+    const closed = await account("individual");
+    const suspended = await account("individual");
+    const cases = [] as { who: Who; ref: string; id: string }[];
+    for (const who of [closed, suspended]) {
+      const id = await up(who);
+      cases.push({ who, id, ref: await opened(who, [id]) });
+    }
+    for (const c of cases) expect(await call1(c.who.id, read, [c.ref, c.id])).toHaveLength(1);
+    await q(
+      `update core.accounts set status = 'closed', closed_at = now(), full_name = null, phone_e164 = null, email = null,
+              google_sub = null, password_hash = null, phone_verified_at = null where id = $1`,
+      [closed.id],
+    );
+    await q(
+      "update core.accounts set suspended_at = now(), suspension_reason = 'Essai' where id = $1",
+      [suspended.id],
+    );
+    const [a, b] = cases as [(typeof cases)[0], (typeof cases)[0]];
+    await expect(call1(closed.id, dry)).rejects.toMatchObject({ code: "42501" });
+    await expect(call1(closed.id, write)).rejects.toMatchObject({ code: "42501" });
+    await expect(call1(closed.id, read, [a.ref, a.id])).rejects.toMatchObject({ code: "P0002" });
+    expect(await call1(suspended.id, dry)).toHaveLength(1);
+    expect(await call1(suspended.id, read, [b.ref, b.id])).toHaveLength(1);
+  });
+
+  it("T30: claim_attachments, called directly, never lists the file of an internal note", async () => {
+    const me = await account("individual");
+    const agent = await account("agent");
+    const sent = await up(me);
+    const ref = await opened(me, [sent]);
+    const hidden = await up(agent);
+    expect((await say(agent, ref, [hidden], { internal: true })).statusCode).toBe(201);
+    const rows = await call1(me.id, "select o_id from core.claim_attachments($1)", [ref]);
+    expect(rows).toEqual([{ o_id: sent }]);
+  });
+
+  it("ESP-06: the count, the send and the worker all keep an upload for CLAIM_UPLOAD_KEEP_HOURS", async () => {
+    const me = await account("individual");
+    const young = await up(me);
+    const old = await up(me);
+    // six minutes inside and six minutes past the kept time
+    const aged = (file: string, minutes: number) =>
+      q(
+        "update core.claim_uploads set created_at = now() - make_interval(mins => $2) where file_id = $1",
+        [file, minutes],
+      );
+    await aged(young, CLAIM_UPLOAD_KEEP_HOURS * 60 - 6);
+    await aged(old, CLAIM_UPLOAD_KEEP_HOURS * 60 + 6);
+    for (let i = 0; i < CLAIM_UPLOADS_UNSENT_MAX - 2; i += 1) await call1(me.id, write);
+    await call1(me.id, write); // the old one does not count: one place left
+    await expect(call1(me.id, write)).rejects.toMatchObject({ code: "55000" });
+    const send = "select core.create_claim($1, 'damage', 'Test', now(), $2)";
+    const code = await order(me);
+    await expect(call1(me.id, send, [code, [old]])).rejects.toMatchObject({ code: "22023" });
+    const worker = new pg.Client({ connectionString: testDb.url("fastgo_worker") });
+    await worker.connect();
+    try {
+      await worker.query("select core.expire_claim_uploads(1000)");
+    } finally {
+      await worker.end();
+    }
+    expect([
+      await count("core.files where id = $1", [young]),
+      await count("core.files where id = $1", [old]),
+    ]).toEqual([1, 0]);
+    await call1(me.id, send, [code, [young]]);
+    await runProofFileErasure(workerDb, files);
   });
 });
