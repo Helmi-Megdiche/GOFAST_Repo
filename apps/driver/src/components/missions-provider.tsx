@@ -19,6 +19,7 @@ import {
   type DutyState,
   type Mission,
 } from "@/lib/data";
+import { liveChannel } from "@/lib/data/live-channel";
 import { usesApi } from "@/lib/data/api-domains";
 import { useLiveMissions } from "@/lib/live-missions";
 import { LIVE_POLL_MS, POLL_MS } from "@/lib/poll";
@@ -110,6 +111,7 @@ export function MissionsProvider({ children }: { children: ReactNode }) {
     enabled: usesApi("missions"),
     refresh,
     onSessionEnded: () => void driverAuthPort().restore(),
+    ...liveChannel(),
   });
 
   useEffect(() => {

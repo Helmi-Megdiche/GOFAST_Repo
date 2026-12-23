@@ -4,7 +4,7 @@ import { DRIVER_PIN_LOCK_MS, DRIVER_PIN_MAX_ATTEMPTS } from "@fastgo/domain";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createApp } from "../app.ts";
-import { Keys } from "../auth/crypto.ts";
+import { Keys, sessionKeyOf } from "../auth/crypto.ts";
 import { Passwords } from "../auth/password.ts";
 import { createRedis, type Redis } from "../auth/redis.ts";
 import { SessionStore } from "../auth/sessions.ts";
@@ -14,6 +14,7 @@ import { DRIVER_LIMITS } from "../driver/driver.service.ts";
 import { enrol } from "../driver/enrol-cli.ts";
 import { driverOptions } from "../driver/wiring.ts";
 import { mergeOptions } from "../pricing/wiring.ts";
+import { PROVISIONAL } from "../provisional.ts";
 import { stagingEnrol, startRedis, startTestDb, type TestDb } from "./harness.ts";
 
 // GH-205 DA1 (LIV-01, DR19, DR20) over HTTP: the phone and PIN sign-in, both transports, the lock, the phones, and that removing a
@@ -472,6 +473,41 @@ describe("GH-205 DR19 DR20: the phones", () => {
     expect((await signIn(d.deviceId)).statusCode).toBe(404);
   });
 
+  it("LIV-01 A1b the bearer session lives 12 h, used or not (fixed), then 401", async () => {
+    const d = await driverWithPhone();
+    const token = (await signIn(d.deviceId, PIN, "bearer")).json().session_token as string;
+    const key = sessionKeyOf(token);
+    const max = PROVISIONAL.driverSessionHours * 3_600_000;
+    const atStart = await redis.pttl(key);
+    expect(atStart).toBeGreaterThan(max - 60_000);
+    expect(atStart).toBeLessThanOrEqual(max);
+    // Nearly over: a request is accepted and does not make it longer.
+    await redis.pexpire(key, 60_000);
+    expect((await call("GET", "/v1/driver/session", { bearer: token })).statusCode).toBe(200);
+    expect(await redis.pttl(key)).toBeLessThanOrEqual(60_000);
+    await redis.pexpire(key, 1);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect((await call("GET", "/v1/driver/session", { bearer: token })).statusCode).toBe(401);
+  });
+
+  it("LIV-01 A1b a phone removed by Logistique then enrolled again: the token from before stays 401, though nothing used it in between", async () => {
+    const d = await driverWithPhone();
+    const token = (await signIn(d.deviceId, PIN, "bearer")).json().session_token as string;
+    const log = await staff("logistics");
+    expect(
+      (await call("DELETE", `/v1/devices/${d.device}`, { cookie: log.cookie })).statusCode,
+    ).toBe(204);
+    // The same phone comes back (core.driver_register_device inserts a new row with the same hash).
+    await q(
+      `insert into core.driver_devices (driver_id, device_hash, pin_hash)
+       select driver_id, device_hash, pin_hash from core.driver_devices where id = $1`,
+      [d.device],
+    );
+    const again = (await signIn(d.deviceId, PIN, "bearer")).json().session_token as string;
+    expect((await call("GET", "/v1/driver/session", { bearer: token })).statusCode).toBe(401);
+    expect((await call("GET", "/v1/driver/session", { bearer: again })).statusCode).toBe(200);
+  });
+
   it("list: a driver their own, Logistique and Admin all; newest first with a cursor", async () => {
     const a = await driverWithPhone();
     const b = await driverWithPhone();
@@ -599,10 +635,15 @@ describe("GH-205: the PIN and the phone's device_id are never logged", () => {
       await call("GET", `/v1/driver/devices/${d.deviceId}`, { ip: freshIp() });
       await signIn(d.deviceId, "9999", "cookie", freshIp());
       const cookie = cookieOf(await signIn(d.deviceId, PIN, "cookie", freshIp()));
+      const token = (await signIn(d.deviceId, PIN, "bearer", freshIp())).json()
+        .session_token as string;
+      await call("GET", "/v1/driver/session", { bearer: token });
       await call("DELETE", `/v1/devices/${d.device}`, { cookie });
+      await call("GET", "/v1/driver/session", { bearer: token });
       expect(lines.length).toBeGreaterThan(0);
       for (const line of lines) {
         expect(line).not.toContain(d.deviceId);
+        expect(line).not.toContain(token);
         expect(line.toLowerCase()).not.toContain(d.deviceId.slice(0, 8));
         // a trace id is a random UUID and may hold any four digits: look for the PIN as a value, and for the field itself
         for (const pin of [PIN, "9999"])

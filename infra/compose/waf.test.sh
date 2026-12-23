@@ -233,4 +233,17 @@ for m in Off DetectionOnly On; do
   env WAF_ENGINE=$m XDG_DATA_HOME="$tmp/data" XDG_CONFIG_HOME="$tmp/cfg" "$CADDY_BIN" validate --config "$HERE/Caddyfile" --adapter caddyfile > "$tmp/validate.log" 2>&1 \
     && ok "caddy validate: the repo Caddyfile, WAF_ENGINE=$m" || { bad "caddy validate WAF_ENGINE=$m"; tail -n 5 "$tmp/validate.log"; }
 done
+# --- the driver app's session token in the WebSocket subprotocol (live.md) never reaches Caddy's logs, even with debug on ----
+sed -i 's/^\tadmin .*/&\n\tdebug/' "$tmp/Caddyfile.in"
+if start Off; then
+  live() { code -H 'Sec-WebSocket-Protocol: fastgo.live.v1, fastgo.bearer.fake-token-789' "$@" "$(U /v1/live)"; }
+  # an upgrade is logged with the header spelled Sec-WebSocket-Protocol, a plain request with Sec-Websocket-Protocol
+  c=$(live -H 'Connection: Upgrade' -H 'Upgrade: websocket' -H 'Sec-WebSocket-Version: 13' -H "Sec-WebSocket-Key: $(printf 'the sample nonce' | base64)")
+  [ "$c" = 101 ] && ok "debug: /v1/live upgrade -> 101" || bad "debug: the /v1/live upgrade gave $c"
+  c=$(live); [ "$c" = 200 ] && ok "debug: /v1/live without an upgrade -> 200" || bad "debug: /v1/live gave $c"
+  sleep 0.5; stop
+  if ! grep -q '"uri":"/v1/live"' "$tmp/err.log"; then bad "debug: the /v1/live request is not in the logs, nothing was checked"
+  elif grep -q fake-token-789 "$tmp/out.log" "$tmp/err.log"; then bad "debug: the live channel token is in the logs"
+  else ok "debug: no live channel token in the logs"; fi
+else bad "debug: caddy did not start"; tail -n 5 "$tmp/err.log"; fi
 exit $fail

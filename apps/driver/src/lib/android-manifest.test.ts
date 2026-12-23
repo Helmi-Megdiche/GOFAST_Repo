@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -79,4 +79,43 @@ describe("T13 LIV-02 the plugins are registered", () => {
       expect(at).toBeLessThan(activity.indexOf("super.onCreate(savedInstanceState)"));
     },
   );
+});
+
+describe("LIV-01 A1b Android: the session token stays on the phone, nothing goes in cleartext", () => {
+  const app = path.resolve(import.meta.dirname, "../../android/app/src");
+  const read = (file: string) => readFileSync(path.join(app, file), "utf8");
+
+  it("LIV-01 A1b allowBackup is false and the preferences are not backed up or transferred", () => {
+    expect(read("main/AndroidManifest.xml")).toContain('android:allowBackup="false"');
+    const rules = read("main/res/xml/data_extraction_rules.xml");
+    for (const section of ["cloud-backup", "device-transfer"]) {
+      const body = rules.split(`<${section}>`)[1]?.split(`</${section}>`)[0] ?? "";
+      expect(body).toContain('<exclude domain="sharedpref" path="." />');
+    }
+  });
+
+  it("LIV-01 A1b no file of the main source set permits cleartext", () => {
+    const main = path.join(app, "main");
+    const files = readdirSync(main, { recursive: true, encoding: "utf8" }).filter(
+      (file) => file.endsWith(".xml") && !file.startsWith("assets"),
+    );
+    expect(files.length).toBeGreaterThan(3);
+    for (const file of files)
+      expect(read(`main/${file}`)).not.toMatch(
+        /(usesCleartextTraffic|cleartextTrafficPermitted)\s*=\s*"true"/,
+      );
+    expect(read("main/AndroidManifest.xml")).toContain('android:usesCleartextTraffic="false"');
+  });
+
+  it("LIV-01 A1b the debug build permits cleartext for localhost only (adb reverse)", () => {
+    expect(read("debug/AndroidManifest.xml")).toContain(
+      'android:networkSecurityConfig="@xml/network_security_config"',
+    );
+    const config = read("debug/res/xml/network_security_config.xml");
+    expect(config).toContain('<base-config cleartextTrafficPermitted="false" />');
+    expect(config.match(/cleartextTrafficPermitted="true"/g)).toHaveLength(1);
+    expect(config.match(/<domain[ >][^<]*<\/domain>/g)).toEqual([
+      '<domain includeSubdomains="false">localhost</domain>',
+    ]);
+  });
 });
