@@ -87,13 +87,15 @@ function Loaded({ ticket, onChanged }: { ticket: Ticket; onChanged: () => void }
           </div>
           <StateBadge state={ticket.state} />
         </div>
-        <Thread messages={ticket.messages} />
+        <Thread ticketRef={ticket.ref} messages={ticket.messages} />
         {canActOnClaims(role) ? <Composer ticket={ticket} onChanged={onChanged} /> : null}
       </Card>
       <div className="flex min-w-0 flex-col gap-5">
         <ActionsCard ticket={ticket} role={role} onChanged={onChanged} />
         {ticket.customer ? <ClientCard customer={ticket.customer} /> : null}
-        {ticket.contact ? <ContactCard contact={ticket.contact} /> : null}
+        {ticket.contact ? (
+          <ContactCard ticketRef={ticket.ref} contact={ticket.contact} onChanged={onChanged} />
+        ) : null}
         {ticket.order ? <OrderCard ticket={ticket} order={ticket.order} role={role} /> : null}
         {ticket.credit ? (
           <CreditCard ticket={ticket} credit={ticket.credit} role={role} onChanged={onChanged} />

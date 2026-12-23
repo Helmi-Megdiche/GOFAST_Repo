@@ -2,11 +2,12 @@
 
 import { useTranslations } from "next-intl";
 import { CLAIM_REPORT_DELAY_HOURS, formatPhone, type BackofficeRole } from "@fastgo/domain";
-import { KeyValue, Ltr } from "@fastgo/ui";
+import { Icon, KeyValue, Ltr } from "@fastgo/ui";
 import { Money, Name } from "@/components/format";
 import { Link } from "@/i18n/navigation";
 import { canActOnClaims, canReadOrderFile, reportedWithin48h, type Ticket } from "@/lib/claims";
 import { LINK } from "../merchants/shared";
+import { FileTile } from "./file-tile";
 import { ProofButton } from "./proof-dialog";
 import { SideCard } from "./shared";
 
@@ -35,8 +36,17 @@ export function ClientCard({ customer }: { customer: NonNullable<Ticket["custome
   );
 }
 
-export function ContactCard({ contact }: { contact: NonNullable<Ticket["contact"]> }) {
+export function ContactCard({
+  ticketRef,
+  contact,
+  onChanged,
+}: {
+  ticketRef: string;
+  contact: NonNullable<Ticket["contact"]>;
+  onChanged: () => void;
+}) {
   const t = useTranslations("backoffice.claims.contact");
+  const file = contact.file;
   return (
     <SideCard title={t("title")}>
       <KeyValue
@@ -57,7 +67,24 @@ export function ContactCard({ contact }: { contact: NonNullable<Ticket["contact"
           },
         ]}
       />
-      {contact.has_file ? <p className="text-sm text-muted">{t("file")}</p> : null}
+      {!file ? null : file.state === "infected" ? (
+        <p className="flex items-start gap-1.5 text-sm text-danger">
+          <Icon name="warn" size="sm" className="shrink-0" />
+          <span>{t("infected")}</span>
+        </p>
+      ) : (
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <p className="text-sm text-muted">{t("attached")}</p>
+          <FileTile
+            ticketRef={ticketRef}
+            file={file}
+            onOpened={file.state === "unscanned" ? onChanged : undefined}
+          />
+          {file.state === "unscanned" ? (
+            <p className="text-xs text-muted">{t("unscanned")}</p>
+          ) : null}
+        </div>
+      )}
     </SideCard>
   );
 }

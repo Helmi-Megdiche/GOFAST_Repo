@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { INVOICE, INVOICE_2, NOW, PHOTO, claimsApi } from "./claims-fixtures";
+import { INVOICE, INVOICE_2, NOW, PHOTO, claimsApi, contactFile } from "./claims-fixtures";
 import { LOCALES, VIEWPORTS, checkPage, fakeApi, me } from "./helpers";
 
 // BO-12 R801-R804 T30 DR21 DR22 DR25 (A15 Réclamations, A16 Ticket), against a stateful fake /v1 (claims-fixtures.ts).
@@ -16,6 +16,7 @@ async function signIn(page: Page, role: string, options?: Parameters<typeof clai
   await page.route("**/v1/tickets/*/proofs/*/image", (route) =>
     route.fulfill({ status: 200, contentType: "image/png", body: PNG }),
   );
+  await api.files(page);
   return { api, fake };
 }
 type Fake = Awaited<ReturnType<typeof fakeApi>>;
@@ -34,6 +35,26 @@ const addNote = (page: Page) => page.getByRole("button", { name: "Ajouter la not
 const actions = (page: Page) => page.getByRole("region", { name: "Actions" });
 const credit = (page: Page) => page.getByRole("region", { name: "Geste commercial" });
 const order = (page: Page) => page.getByRole("region", { name: "Commande" });
+
+const MB5 = 5 * 1024 * 1024;
+const DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+const upload = (name: string, mimeType: string, buffer: Buffer = Buffer.from("%PDF-1.4 x")) => ({
+  name,
+  mimeType,
+  buffer,
+});
+const pdf = (name = "constat.pdf") => upload(name, "application/pdf");
+const image = (name = "photo.png") => upload(name, "image/png", PNG);
+const attach = (page: Page, ...files: ReturnType<typeof upload>[]) =>
+  page.locator('main input[type="file"]').setInputFiles(files);
+const joindre = (page: Page) => page.getByRole("button", { name: "Joindre" });
+const picked = (page: Page) => page.getByRole("list", { name: "Fichiers à envoyer" });
+const pickedRow = (page: Page, name: string) =>
+  picked(page).getByRole("listitem").filter({ hasText: name });
+const remove = (page: Page, name: string) => page.getByRole("button", { name: `Retirer ${name}` });
+const retry = (page: Page, name: string) => page.getByRole("button", { name: `Réessayer ${name}` });
+const tile = (page: Page, name: string) =>
+  page.getByRole("list", { name: "Fichiers joints" }).getByRole("button", { name });
 
 test("T30 R804: open, note, answer awaiting the customer, resolve, then archived and read-only; the customer never sees the note", async ({
   page,
@@ -171,11 +192,13 @@ for (const role of ["management", "logistics", "accountant"])
   });
 
 test("DR21: the cashier gets the 403 page on every claim screen", async ({ page }) => {
-  await signIn(page, "cashier");
+  const { api } = await signIn(page, "cashier");
   for (const path of ["", "/T-2041", "/modeles"]) {
     await page.goto(`/fr/reclamations${path}`);
     await expect(page.locator("main")).toContainText("Accès refusé");
   }
+  expect(api.state.opened).toHaveLength(0);
+  expect(api.state.uploadRequests).toHaveLength(0);
 });
 
 test("DR21: an agent has no control on a colleague's claim, takes and gives back a free one", async ({
@@ -326,7 +349,7 @@ test("BO-12: a contact request takes internal notes only", async ({ page }) => {
   await expect(contact).toContainText("Hedi K.");
   await expect(contact).toContainText("hedi@fastgo.example");
   await expect(contact).toContainText("FG-7K4M-2QXP");
-  await expect(contact).toContainText("Il ne peut pas encore être ouvert.");
+  await expect(contact.getByRole("button", { name: /recu-envoi\.pdf/ })).toBeVisible();
   await expect(contact.locator('a[href="tel:+21624123456"]')).toBeVisible();
   await expect(page.getByText(/pas de compte client/)).toBeVisible();
   await expect(chip(page, "Réponse au client")).toHaveCount(0);
@@ -463,15 +486,311 @@ test("R804: a note refused because the claim was archived meanwhile stays on scr
   await expect(addNote(page)).toBeDisabled();
 });
 
+test("T30 BO-12: a note with a PDF and an answer with an image; the customer gets the answer's file only", async ({
+  page,
+}) => {
+  const { api, fake } = await signIn(page, "customer_service");
+  await page.goto("/fr/reclamations/T-2041");
+  await expect(
+    page.getByText("Images ou PDF, 5 Mo par fichier, 5 fichiers au maximum"),
+  ).toBeVisible();
+  await expect(joindre(page)).toHaveAccessibleDescription(/5 fichiers au maximum/);
+
+  await chip(page, "Note interne").click();
+  await noteBox(page).fill("Constat du livreur.");
+  await attach(page, pdf("constat.pdf"));
+  await expect(pickedRow(page, "constat.pdf")).toContainText("Prêt");
+  await expect(pickedRow(page, "constat.pdf")).toContainText(/PDF · 1 Ko/);
+  await addNote(page).click();
+  await expect(messages(page)).toHaveCount(2);
+  await expect(picked(page)).toHaveCount(0);
+
+  await chip(page, "Réponse au client").click();
+  await replyBox(page).fill("Voici la photo.");
+  await attach(page, image("photo.png"));
+  await expect(pickedRow(page, "photo.png")).toContainText("Prêt");
+  await send(page).click();
+  await expect(messages(page)).toHaveCount(3);
+
+  expect(api.state.uploadRequests.map((r) => [r.name, r.type])).toEqual([
+    ["constat.pdf", "application/pdf"],
+    ["photo.png", "image/png"],
+  ]);
+  expect(api.state.uploadRequests.every((r) => r.key)).toBe(true);
+  expect(sent(fake, "POST", "/v1/tickets/T-2041/messages").map((c) => c.body)).toEqual([
+    { message: "Constat du livreur.", internal: true, attachment_ids: ["up-1"] },
+    { message: "Voici la photo.", attachment_ids: ["up-2"] },
+  ]);
+  expect(api.customerView("T-2041").flatMap((m) => m.files)).toEqual(["photo.png"]);
+
+  await tile(page, "photo.png").click();
+  const dialog = page.getByRole("dialog", { name: "photo.png" });
+  await expect(dialog.getByRole("img", { name: "photo.png" })).toHaveAttribute("src", /^blob:/);
+  const fromDialog = page.waitForEvent("download");
+  await dialog.getByRole("button", { name: "Télécharger" }).click();
+  expect((await fromDialog).suggestedFilename()).toBe("photo.png");
+  await dialog.getByRole("button", { name: "Fermer" }).click();
+  await expect(dialog).toHaveCount(0);
+
+  const download = page.waitForEvent("download");
+  await tile(page, "constat.pdf").click();
+  expect((await download).suggestedFilename()).toBe("constat.pdf");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
+for (const [kind, file, reason] of [
+  [
+    "too big",
+    upload("gros.pdf", "application/pdf", Buffer.alloc(MB5 + 1)),
+    "Le fichier dépasse 5 Mo.",
+  ],
+  ["a docx", upload("lettre.docx", DOCX), "Type non accepté : images (JPEG, PNG, WebP) ou PDF."],
+] as const)
+  test(`BO-12: ${kind} is refused on screen and nothing is sent`, async ({ page }) => {
+    const { api } = await signIn(page, "agent");
+    await page.goto("/fr/reclamations/T-2041");
+    await attach(page, file);
+    await expect(pickedRow(page, file.name)).toContainText(reason);
+    await expect(retry(page, file.name)).toHaveCount(0);
+    expect(api.state.uploadRequests).toHaveLength(0);
+  });
+
+test("BO-12: exactly 5 MB passes", async ({ page }) => {
+  const { api } = await signIn(page, "agent");
+  await page.goto("/fr/reclamations/T-2041");
+  await attach(page, upload("limite.pdf", "application/pdf", Buffer.alloc(MB5)));
+  await expect(pickedRow(page, "limite.pdf")).toContainText("Prêt");
+  await expect(pickedRow(page, "limite.pdf")).toContainText("5,0 Mo");
+  expect(api.state.uploadRequests).toHaveLength(1);
+});
+
+test("BO-12: sending waits for the upload; a file the scan refuses blocks until it is removed", async ({
+  page,
+}) => {
+  const { api, fake } = await signIn(page, "agent");
+  await page.goto("/fr/reclamations/T-2041");
+  await replyBox(page).fill("Bonjour.");
+  let release = () => {};
+  api.state.holdUpload = new Promise<void>((done) => (release = done));
+  api.state.refuseUpload = [422, "infected"];
+  await attach(page, pdf("virus.pdf"));
+  await expect(pickedRow(page, "virus.pdf")).toContainText("Envoi et analyse antivirus…");
+  await expect(send(page)).toBeDisabled();
+  release();
+  await expect(pickedRow(page, "virus.pdf")).toContainText("L'antivirus a refusé ce fichier.");
+  await send(page).click();
+  await expect(
+    page.getByText("Retirez ou réessayez les fichiers refusés avant d'envoyer."),
+  ).toBeVisible();
+  expect(sent(fake, "POST", "/v1/tickets/T-2041/messages")).toHaveLength(0);
+  await remove(page, "virus.pdf").click();
+  await expect(page.getByText(/avant d'envoyer/)).toHaveCount(0);
+  await send(page).click();
+  await expect(messages(page)).toHaveCount(2);
+  expect(sent(fake, "POST", "/v1/tickets/T-2041/messages")[0]!.body).toEqual({
+    message: "Bonjour.",
+  });
+});
+
+test("R202 BO-12: a lost upload keeps its key, a lost message keeps files and key", async ({
+  page,
+}) => {
+  const { api, fake } = await signIn(page, "agent");
+  await page.goto("/fr/reclamations/T-2041");
+  api.state.loseUpload = 1;
+  await attach(page, pdf());
+  await expect(pickedRow(page, "constat.pdf")).toContainText("L'envoi n'a pas abouti.");
+  await retry(page, "constat.pdf").click();
+  await expect(pickedRow(page, "constat.pdf")).toContainText("Prêt");
+  const keys = api.state.uploadRequests.map((r) => r.key);
+  expect(keys).toHaveLength(2);
+  expect(keys[1]).toBe(keys[0]);
+  expect(api.state.uploads.size).toBe(1);
+
+  api.state.loseMessage = 1;
+  await replyBox(page).fill("Voir le constat.");
+  await send(page).click();
+  await expect(page.getByText(/rien n'est envoyé deux fois/)).toBeVisible();
+  await expect(pickedRow(page, "constat.pdf")).toContainText("Prêt");
+  await expect(replyBox(page)).toHaveValue("Voir le constat.");
+  await send(page).click();
+  await expect(messages(page)).toHaveCount(2);
+  await expect(picked(page)).toHaveCount(0);
+  const posts = sent(fake, "POST", "/v1/tickets/T-2041/messages");
+  expect(posts[1]!.headers["idempotency-key"]).toBe(posts[0]!.headers["idempotency-key"]);
+});
+
+test("R202 BO-12: an upload answered busy is retried with the same key", async ({ page }) => {
+  const { api } = await signIn(page, "agent");
+  await page.goto("/fr/reclamations/T-2041");
+  api.state.refuseUpload = [409, "busy"];
+  await attach(page, pdf());
+  await retry(page, "constat.pdf").click();
+  await expect(pickedRow(page, "constat.pdf")).toContainText("Prêt");
+  const [first, second] = api.state.uploadRequests;
+  expect(second!.key).toBe(first!.key);
+});
+
+test("BO-12: six files, five are kept and it is said", async ({ page }) => {
+  const { api } = await signIn(page, "agent");
+  await page.goto("/fr/reclamations/T-2041");
+  await attach(page, ...[1, 2, 3, 4, 5, 6].map((n) => pdf(`f${n}.pdf`)));
+  await expect(picked(page).getByRole("listitem")).toHaveCount(5);
+  await expect(
+    page.getByText("5 fichiers au maximum. Les autres n'ont pas été ajoutés."),
+  ).toBeVisible();
+  await expect.poll(() => api.state.uploadRequests.length).toBe(5);
+  await remove(page, "f1.pdf").click();
+  await expect(page.getByText(/n'ont pas été ajoutés/)).toHaveCount(0);
+});
+
+test("BO-12: an expired upload keeps text and files, and is sent again with a new key", async ({
+  page,
+}) => {
+  const { api, fake } = await signIn(page, "agent");
+  await page.goto("/fr/reclamations/T-2041");
+  await replyBox(page).fill("Bonjour.");
+  await attach(page, pdf());
+  await expect(pickedRow(page, "constat.pdf")).toContainText("Prêt");
+  api.state.uploads.clear();
+  await send(page).click();
+  await expect(page.getByText(/Un fichier joint a expiré/)).toBeVisible();
+  await expect(replyBox(page)).toHaveValue("Bonjour.");
+  await expect(pickedRow(page, "constat.pdf")).toContainText("Ce fichier a expiré.");
+  await retry(page, "constat.pdf").click();
+  await expect(pickedRow(page, "constat.pdf")).toContainText("Prêt");
+  const [first, second] = api.state.uploadRequests;
+  expect(second!.key).not.toBe(first!.key);
+  await send(page).click();
+  await expect(messages(page)).toHaveCount(2);
+  expect(sent(fake, "POST", "/v1/tickets/T-2041/messages")).toHaveLength(2);
+});
+
+test("T30: a file attached as a note on a resolved claim stays a note once it is reopened", async ({
+  page,
+}) => {
+  const { api } = await signIn(page, "agent");
+  api.find("T-2041")!.state = "resolved";
+  await page.goto("/fr/reclamations/T-2041");
+  await attach(page, pdf());
+  await expect(pickedRow(page, "constat.pdf")).toContainText("Prêt");
+  await actions(page).getByRole("button", { name: "Rouvrir" }).click();
+  await expect(badge(page)).toHaveText("Ouverte");
+  await expect(addNote(page)).toBeVisible();
+  await expect(send(page)).toHaveCount(0);
+});
+
+test("BO-12: the files stay on screen, read-only, when the claim closes meanwhile", async ({
+  page,
+}) => {
+  const { api } = await signIn(page, "customer_service");
+  await page.goto("/fr/reclamations/T-2041");
+  await chip(page, "Note interne").click();
+  await attach(page, pdf());
+  await noteBox(page).fill("x");
+  await noteBox(page).fill("");
+  api.find("T-2041")!.state = "archived";
+  await actions(page).getByRole("button", { name: "Résoudre" }).click();
+  await expect(badge(page)).toHaveText("Archivée");
+  await expect(pickedRow(page, "constat.pdf")).toBeVisible();
+  await expect(remove(page, "constat.pdf")).toHaveCount(0);
+  await expect(joindre(page)).toHaveCount(0);
+});
+
+for (const role of ["management", "logistics", "accountant"])
+  test(`DR21: ${role} opens a message's file and cannot attach`, async ({ page }) => {
+    const { api } = await signIn(page, role);
+    api.find("T-2041")!.messages[0]!.attachments = [
+      api.stored("f-client", "colis.pdf", "application/pdf", Buffer.from("%PDF-1.4")),
+    ];
+    await page.goto("/fr/reclamations/T-2041");
+    const download = page.waitForEvent("download");
+    await tile(page, "colis.pdf").click();
+    expect((await download).suggestedFilename()).toBe("colis.pdf");
+    await expect(joindre(page)).toHaveCount(0);
+    await expect(page.locator('main input[type="file"]')).toHaveCount(0);
+  });
+
+test("DR21: a file that is gone says so beside the tile", async ({ page }) => {
+  const { api } = await signIn(page, "agent");
+  api.find("T-2041")!.messages[0]!.attachments = [
+    api.stored("f-client", "colis.pdf", "application/pdf", Buffer.from("%PDF-1.4")),
+  ];
+  api.state.uploads.clear();
+  await page.goto("/fr/reclamations/T-2041");
+  await tile(page, "colis.pdf").click();
+  await expect(messages(page).first().getByRole("alert")).toHaveText(
+    "Ce fichier n'est plus disponible.",
+  );
+});
+
+const contactCard = (page: Page) => page.getByRole("region", { name: "Demande de contact" });
+const contactTile = (page: Page) =>
+  contactCard(page).getByRole("button", { name: /recu-envoi\.pdf/ });
+const UNSCANNED = "L'antivirus vérifie ce fichier à la première ouverture.";
+
+test("BO-12: the contact file is checked at its first opening", async ({ page }) => {
+  const { api } = await signIn(page, "customer_service");
+  await page.goto("/fr/reclamations/T-2030");
+  await expect(contactCard(page)).toContainText(UNSCANNED);
+  const download = page.waitForEvent("download");
+  await contactTile(page).click();
+  expect((await download).suggestedFilename()).toBe("recu-envoi.pdf");
+  await expect(contactCard(page)).not.toContainText(UNSCANNED);
+  await expect(contactTile(page)).toBeVisible();
+  expect(api.find("T-2030")!.contact!.file!.state).toBe("clean");
+});
+
+test("BO-12: a contact file the antivirus refuses is said erased and has no button", async ({
+  page,
+}) => {
+  const { api } = await signIn(page, "customer_service");
+  api.state.scan = "infected";
+  await page.goto("/fr/reclamations/T-2030");
+  await contactTile(page).click();
+  await expect(contactCard(page)).toContainText(
+    "L'antivirus a refusé ce fichier : il a été effacé.",
+  );
+  await expect(contactTile(page)).toHaveCount(0);
+});
+
+test("BO-12: a contact file waits for the scan to be back", async ({ page }) => {
+  const { api } = await signIn(page, "customer_service");
+  api.state.scan = "down";
+  await page.goto("/fr/reclamations/T-2030");
+  await contactTile(page).click();
+  await expect(contactCard(page).getByRole("alert")).toContainText("Réessayez");
+  api.state.scan = "clean";
+  const download = page.waitForEvent("download");
+  await contactTile(page).click();
+  await download;
+  await expect(contactCard(page).getByRole("alert")).toHaveCount(0);
+  expect(api.find("T-2030")!.contact!.file).toEqual(contactFile({ state: "clean" }));
+});
+
 for (const locale of LOCALES)
   for (const viewport of VIEWPORTS)
     test(`BO-12 claim screens ${locale.code} at ${viewport.width}px`, async ({ page }) => {
       await page.setViewportSize(viewport);
       const { api } = await signIn(page, "customer_service", { invoices: 2 });
       const t = api.find("T-2041")!;
+      const long = "constat-de-remise-du-colis-signe-par-le-destinataire-et-le-livreur.pdf";
       t.messages.push(
-        { ...t.messages[0]!, id: "n1", author: "staff", author_name: "Lina", internal: true },
-        { ...t.messages[0]!, id: "a1", author: "staff", author_name: "Lina" },
+        {
+          ...t.messages[0]!,
+          id: "n1",
+          author: "staff",
+          author_name: "Lina",
+          internal: true,
+          attachments: [api.stored("f-note", long, "application/pdf", Buffer.from("%PDF-1.4"))],
+        },
+        {
+          ...t.messages[0]!,
+          id: "a1",
+          author: "staff",
+          author_name: "Lina",
+          attachments: [api.stored("f-answer", "photo.png", "image/png", PNG)],
+        },
       );
       const base = `/${locale.code}/reclamations`;
       await page.goto(base);
@@ -483,7 +802,14 @@ for (const locale of LOCALES)
       await page.goto(`${base}/T-2041`);
       await expect(messages(page)).toHaveCount(3);
       await page.locator("main [data-templates]").click();
+      await attach(page, pdf(long), upload("lettre.docx", DOCX));
+      await expect(page.locator('main [data-file="ready"]')).toHaveCount(1);
+      await expect(page.locator('main [data-file="failed"]')).toHaveCount(1);
       await checkPage(page, locale);
+      await page.locator("main [data-message] button", { hasText: "photo.png" }).click();
+      await expect(page.getByRole("dialog").getByRole("img")).toBeVisible();
+      await checkPage(page, locale);
+      await page.getByRole("dialog").locator('button[type="submit"]').click();
       await page.locator("main [data-proof]").click();
       await expect(page.getByRole("dialog").getByRole("img")).toHaveCount(2);
       await checkPage(page, locale);
