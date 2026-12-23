@@ -282,7 +282,8 @@ describe("BO-11: what a driver did over the last 30 days", () => {
   it("BO-11 T14: deliveries through the real proof and failure routes count, one handed over on time, a mixed one not a success", async () => {
     const d = await h.driver();
     const ok = await h.arrivedWithCodes(d, 1);
-    await picked(ok.order, h.clock.now - HOUR);
+    // Picked up at the instant of the hand-over: an hour earlier can be the day before, and the promise ends at midnight (RV-08).
+    await picked(ok.order, h.clock.now);
     await h.setCode(ok.parcels[0]!, "1234");
     const proved = await h.proof(d, ok.parcels[0]!, h.proofBody("1234"));
     expect(proved.json(), JSON.stringify(proved.json())).toMatchObject({
