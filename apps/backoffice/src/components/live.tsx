@@ -19,7 +19,9 @@ import {
   createSeen,
   liveUrl,
   parseAlert,
+  parseAlertUpdate,
   parseFrame,
+  sameId,
   type LiveAlert,
 } from "@/lib/live";
 import { useSession } from "./session";
@@ -117,6 +119,12 @@ export function LiveProvider({ children }: { children: ReactNode }) {
           if (frame.name === "alert.created") {
             const alert = parseAlert(frame.data);
             if (alert) setAlerts((list) => addAlert(list, alert));
+          }
+          if (frame.name === "alert.updated") {
+            // Handled by a colleague or closed by the server: its notice has nothing left to say (RA7).
+            const update = parseAlertUpdate(frame.data);
+            if (update?.state === "handled")
+              setAlerts((list) => list.filter((a) => !sameId(a.alert_id, update.alert_id)));
           }
           notify(frame);
         }
