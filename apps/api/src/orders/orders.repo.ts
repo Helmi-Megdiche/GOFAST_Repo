@@ -189,10 +189,10 @@ async function creditRefusal(tx: Tx, companyId: string | null, amountMillimes: n
   return (r.rows[0] as { refusal: CreditRefusal | null }).refusal;
 }
 
-/** The reads and writes of the order module. Every call runs under the actor, so the RLS decides who sees what. */
 /** DR05: the staff roles that confirm an order, as `core.assert_order_actor` holds them. */
 const CONFIRM_ROLES: ReadonlySet<string> = new Set(["agent", "operations", "admin"]);
 
+/** The reads and writes of the order module. Every call runs under the actor, so the RLS decides who sees what. */
 export class OrdersRepo implements OrdersPort {
   private readonly pricing: PricingRepo;
   /** `priceService` is only for `editOrder`: its price and zone rules, run on the transaction of the edit. */

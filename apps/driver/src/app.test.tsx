@@ -363,8 +363,11 @@ describe("S5: the screens follow the session", () => {
   it("AL01 leaves when a session appears (a restore that answers late)", async () => {
     await renderAt("/fr/connexion");
     await signedInAsSami();
-    await act(async () => {});
-    expect(location()).toBe("/missions".replace("/", "/fr/"));
+    // The restore and the redirect take more than one turn of the event loop on a busy machine: flush until the route is there.
+    await vi.waitFor(async () => {
+      await act(async () => {});
+      expect(location()).toBe("/fr/missions");
+    });
   });
 });
 

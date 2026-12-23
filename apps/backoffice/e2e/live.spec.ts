@@ -72,6 +72,8 @@ test("T42 R303 logistics sees a missionRefusals alert live on A06 and the queue 
   await expect(page.getByText("FG-7K4M-2QXP").first()).toBeVisible();
   await expect.poll(() => live.sockets.length).toBe(1);
   live.send(ready);
+  // The socket can open before the first read of the queue: count from that read on.
+  await expect.poll(() => reads(api, "/v1/dispatch/queue")).toBeGreaterThan(0);
   const before = reads(api, "/v1/dispatch/queue");
 
   live.send(alertFrame("missionRefusals"));
@@ -105,6 +107,8 @@ test("T45 R701 logistics sees a ceilingWarn alert live on A22 and the list reads
   await expect(page.locator("main h1")).toBeVisible();
   await expect.poll(() => live.sockets.length).toBe(1);
   live.send(ready);
+  // The socket can open before the first read of the list: count from that read on.
+  await expect.poll(() => reads(api, "/v1/cash-sessions")).toBeGreaterThan(0);
   const before = reads(api, "/v1/cash-sessions");
 
   live.send(
@@ -133,6 +137,8 @@ test("T42 R303 an event id seen twice reads once, and at most five notices stay,
   await expect.poll(() => live.sockets.length).toBe(1);
   live.send(ready);
   const again = missionStatus();
+  // The socket can open before the first read of the queue: count from that read on.
+  await expect.poll(() => reads(api, "/v1/dispatch/queue")).toBeGreaterThan(0);
   const before = reads(api, "/v1/dispatch/queue");
   live.send(again);
   await expect.poll(() => reads(api, "/v1/dispatch/queue")).toBe(before + 1);
@@ -165,6 +171,8 @@ test("T42 R303 after the socket drops the page connects again and reads the queu
   await page.goto("/fr/dispatch");
   await expect.poll(() => live.sockets.length).toBe(1);
   live.send(ready);
+  // The socket can open before the first read of the queue: count from that read on.
+  await expect.poll(() => reads(api, "/v1/dispatch/queue")).toBeGreaterThan(0);
   const before = reads(api, "/v1/dispatch/queue");
 
   await live.last().close({ code: 1001, reason: "stopping" });
