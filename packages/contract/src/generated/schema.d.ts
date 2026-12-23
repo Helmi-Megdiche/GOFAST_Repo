@@ -2138,7 +2138,7 @@ export interface paths {
         put?: never;
         /**
          * Place an order
-         * @description Idempotent (R202). The server refuses a quote that expired (410 QUOTE_EXPIRED), a total that is not the quote's (RV-05), a phone that is not verified, a payment on account without a validated contract (R104) and more parcels than the settings allow. An unknown `quote_id` answers 404 NOT_FOUND; an unverified phone answers 422 RULE_REFUSED `phoneRequired` (field `phone_check_id`). The 422 reasons are `quoteChanged` (the grid or `accepted_total_millimes` moved, RV-05; on `sender.slot`, the pickup slot does not start at the `pickup_start_at` of the quote, or the quote has none and this slot carries a night surcharge, ADM4), `phoneRequired`, `contractRequired` (payment `account` from an account that is not a member of a company with an `approved` contract, R104, MER1), `addressMismatch` (an address is not the quoted one), `tooManyParcels`, `freightPayerRequired` (`cashDelivery` without the R607 acceptance), `returnFeeDue` (field `payment_mode`: a private customer with an unpaid return balance orders in cash, R605; checked before the phone proof is spent, and again when the order is written), `invoiceOverdue` and `creditLimitExceeded` (field `payment_mode`, payment `account`, R211, MER3: a monthly invoice of the company is still unpaid after its `due_on`, or the outstanding balance of `getCreditBalance` plus this order's total would pass the contract's `credit_limit_millimes` (the balance's own state is `creditLimitReached`); checked before the phone proof is spent, and again when the order is written, under a lock per company so two orders at once cannot both pass the limit), `accountSuspended` (BO-10, BOR8: staff suspended this customer; field `account`, or `customer_id` in a phone order; for a guest only after the right code; checked before the phone proof is spent, and again when the order is written) and `slotInvalid` (field `service.slot` or `sender.slot`: `scheduled` with no slot, a slot for another service, a window that ends before it starts, a delivery slot or a pickup window already over; checked before the phone proof is spent), and `invalid` on `phone_check_id` for a spent or wrong proof (for a guest, `accountExists` is on `sender.phone`, below). Cash on delivery (`parcel.cod_millimes`, PRO-04): an array whose length is not the number of parcels is 400 VALIDATION_FAILED `length` on `parcel.cod_millimes`; an amount above 0 from an account that is not a merchant is 422 RULE_REFUSED `codMerchantOnly`; `codAboveCeiling` (team decision #189: the cahier only sets the ceiling per driver, R304; refusing the order is our addition) when the cash the driver collects on the order is above the B2B cash ceiling, an admin setting (`cash_ceiling_b2b_millimes` in the pricing settings; provisional 1 000 DT, GOFAST answer of 6 Nov), counted as the COD total plus the order total when the payment is `cashDelivery` or `cashPickup`; both 422 name the field `parcel.cod_millimes`. All of these are checked before the phone proof is spent and before anything is written. The COD amounts are part of the body, so a replay with other amounts is KEY_REUSED. A guest is never a merchant: any COD amount is `codMerchantOnly`, and a cash order of a light account that owes a return fee is `returnFeeDue`; both are answered before the proof is spent. A proof for `sender.phone` lets the order through; the account is marked verified only when that phone is the account's phone. Writes the order, its parcels and the tracking SMS in the outbox in one transaction. The cahier's role list for the route family also names staff.
+         * @description Idempotent (R202). The server refuses a quote that expired (410 QUOTE_EXPIRED), a total that is not the quote's (RV-05), a phone that is not verified, a payment on account without a validated contract (R104) and more parcels than the settings allow. An unknown `quote_id` answers 404 NOT_FOUND; an unverified phone answers 422 RULE_REFUSED `phoneRequired` (field `phone_check_id`). The 422 reasons are `quoteChanged` (the grid or `accepted_total_millimes` moved, RV-05; on `sender.slot`, the pickup slot does not start at the `pickup_start_at` of the quote, or the quote has none and this slot carries a night surcharge, ADM4), `phoneRequired`, `contractRequired` (payment `account` from an account that is not a member of a company with an `approved` contract, R104, MER1), `addressMismatch` (an address is not the quoted one), `tooManyParcels`, `freightPayerRequired` (`cashDelivery` without the R607 acceptance), `returnFeeDue` (field `payment_mode`: a private customer with an unpaid return balance orders in cash, R605; checked before the phone proof is spent, and again when the order is written), `invoiceOverdue` and `creditLimitExceeded` (field `payment_mode`, payment `account`, R211, MER3: a monthly invoice of the company is still unpaid after its `due_on`, or the outstanding balance of `getCreditBalance` plus this order's total would pass the contract's `credit_limit_millimes` (the balance's own state is `creditLimitReached`); checked before the phone proof is spent, and again when the order is written, under a lock per company so two orders at once cannot both pass the limit), `accountSuspended` (BO-10, BOR8: staff suspended this customer; field `account`, or `customer_id` in a phone order; for a guest only after the right code; checked before the phone proof is spent, and again when the order is written), `promoInvalid` (field `promo_code`, CMD-10: the code of the quote was stopped, a limit was reached or the company got a contract; its dates are held with the quote (R205); for a guest only after the right code, because the limit per customer is first known there; checked before the phone proof is spent, and again when the order is written; provisional, XA2) and `slotInvalid` (field `service.slot` or `sender.slot`: `scheduled` with no slot, a slot for another service, a window that ends before it starts, a delivery slot or a pickup window already over; checked before the phone proof is spent), and `invalid` on `phone_check_id` for a spent or wrong proof (for a guest, `accountExists` is on `sender.phone`, below). Cash on delivery (`parcel.cod_millimes`, PRO-04): an array whose length is not the number of parcels is 400 VALIDATION_FAILED `length` on `parcel.cod_millimes`; an amount above 0 from an account that is not a merchant is 422 RULE_REFUSED `codMerchantOnly`; `codAboveCeiling` (team decision #189: the cahier only sets the ceiling per driver, R304; refusing the order is our addition) when the cash the driver collects on the order is above the B2B cash ceiling, an admin setting (`cash_ceiling_b2b_millimes` in the pricing settings; provisional 1 000 DT, GOFAST answer of 6 Nov), counted as the COD total plus the order total when the payment is `cashDelivery` or `cashPickup`; both 422 name the field `parcel.cod_millimes`. All of these are checked before the phone proof is spent and before anything is written. The COD amounts are part of the body, so a replay with other amounts is KEY_REUSED. A guest is never a merchant: any COD amount is `codMerchantOnly`, and a cash order of a light account that owes a return fee is `returnFeeDue`; both are answered before the proof is spent. A proof for `sender.phone` lets the order through; the account is marked verified only when that phone is the account's phone. Writes the order, its parcels and the tracking SMS in the outbox in one transaction. The cahier's role list for the route family also names staff.
          *     **Guest (CMD-03, #181, addition):** with no session, the request needs `phone_check_id` (purpose `order`) and an allowed `Origin`. Every refusal of the body comes first; then a phone that has a full account answers 422 RULE_REFUSED `accountExists` on `sender.phone` (the phone is the problem, not the proof) and the proof stays usable (R101: nothing before the right code tells whether a phone has an account). A proof for another phone is `invalid` and is not used up. Otherwise the proof is spent, a light account (no password) is found or made for `sender.phone`, the order is created as it, and the 201 sets the session cookie. Signing up later with the same phone, or the password reset, gives that account a password and keeps its orders. R202: a request that carries `phone_check_id` is idempotent per proof, signed in or not, so the retry of a guest order after its cookie arrived (the same key and body) answers the first order again, with no session set. A guest request with no `phone_check_id` is not kept under any key (422 `phoneRequired`). A light account that owes a return fee gets 422 `returnFeeDue` (R605) and a guest is never a merchant (`codMerchantOnly`): both before the proof is spent. One race stays: if a sign-up takes the light account between the check and the spend, the order is refused `accountExists` with the proof already spent, and the client asks for a new code.
          *     Phone order (BO-04, DR04). Agent, Opérations and Admin create an order on behalf of an existing customer account: `customer_id` is required for them (found with `findCustomer`) and a customer or merchant who sends it gets 400 VALIDATION_FAILED `staffOnly` on that field (a guest too). The order belongs to that customer, its `channel` is `phone` and the staff member is the `actor` of its events. An unknown id, a closed account (R105), a staff account and a driver account all answer the same 404 NOT_FOUND. R102 applies to the customer's phone: when the account's phone is not verified the answer is 422 RULE_REFUSED `phoneNotVerified` (field `customer_id`); there is no staff bypass, and staff do not send `phone_check_id` for the customer. The quote flow keeps the same `quote_id` and validity rules as the customer flow (R204-R206: 410 QUOTE_EXPIRED, `quoteChanged`), and staff send the same `customer_id` to `createQuote`: the order is priced again on the grid of its own account, so a quote made on another grid (no `customer_id`, or before a merchant signed in) is refused with `quoteChanged` when the price or the start of the grid differs. Staff choose among the payment modes the customer's account may use: cash, and the merchant account only for a merchant with a validated contract (R104), else 422 `contractRequired`, and within its credit (R211), else 422 `invoiceOverdue` or `creditLimitExceeded`. In a phone order `sender.phone` must be the customer account's phone (R102), else 422 RULE_REFUSED `phoneRequired` on `sender.phone`, because staff cannot bring an SMS proof for another phone. Every phone order is journaled in the audit log (R805: the staff member, the order and the customer, no phone number, no name). Served from P2c (#221).
          */
@@ -2168,7 +2168,7 @@ export interface paths {
         head?: never;
         /**
          * Change an order before pickup, with a new price
-         * @description BO-04 ("modification avant enlèvement avec recalcul du prix"), DR06 (Ops, Agt, Log, Adm). Only the fields sent change; the others keep their stored value. Editable while the order is `received` or `confirmed` (PROVISIONAL: a `pickup_failed` order goes back to `confirmed` with `rescheduleOrder` first, which owns the new pickup window of that case). The price: when a price input changes (`service.code`, `parcel.type`, `parcel.parcels`, `parcel.fragile`, `parcel.packaging`, `parcel.declared_value_millimes`, or the zone of an address), it is computed again from the whole order as it would be after the change, with the grid in force on the day the order was created (R206) and the settings of today, line by line (R204). When no price input changes, the stored lines and total stay as they are, but for the night surcharge below. The surcharges (ADM4, R207, PROVISIONAL: the cahier does not say) are the exception to "the settings of today": the order keeps the `rain` and `demand` it was created with, and gains none. `night` follows the pickup slot: a new `sender.slot` that starts in the night hours adds it while it is on, one that starts outside them removes it, and an order that has it keeps its amount in another night slot. Only the `surcharge` line and the total then move. `surcharges` names them all before the change is accepted. Two steps on the same route: with `accepted_total_millimes: null` nothing is written and the answer (`applied: false`) shows the new price and the fields that would change; sent again with that total, the change is written (`applied: true`). Replay by state: while the order is editable, a body with a total that changes nothing answers 200 `applied: true` with `changed` empty and writes nothing (with a null total: `applied: false`, `changed` empty). What never changes here (PROVISIONAL, the cahier does not list the fields): the customer, the sender's phone (R102), the payment mode and the freight payer, the COD amounts (frozen at creation) and the number of parcels (their codes may be on labels already). The status does not change either: a `confirmed` order whose new address has no pin keeps its status and shows `address_unconfirmed: true`. When `service.code` changes away from `scheduled`, the stored delivery slot is cleared. A written change goes in the audit log (R805) with the names of the fields and both totals, never their values. A new recipient phone (R406, personal data): every link of the order sent before stops working (404, as an unknown link), the position the recipient shared is erased, and the recipient SMS of the creation goes to the new phone with a new link. `recipient.sms_locale` is the agent's choice of language (R903): it replaces the stored one, also a language the recipient picked on the link, and is listed in `changed` when it differs. Refusals, with nothing written: 409 STATE_CONFLICT on `status`, reason `notEditable` (any other status), or `missionOpen` (a pickup mission is proposed, accepted or arrived: Logistique, Opérations or Admin take it back first with `unassignMission`; PROVISIONAL); 422 RULE_REFUSED `quoteChanged` on `accepted_total_millimes` (not the total computed now), `outOfZone` or `addressUnconfirmed` on `sender.address` or `recipient.address` (R201), `slotInvalid` on `sender.slot` or `service.slot` (the rule of the slots of the create), `parcelCountChanged` on `parcel.parcels`, `tooHeavy` on `parcel.parcels.<i>.weight_g` (as the quote), and the cash ceiling reason of the create on `accepted_total_millimes` when the new price takes the cash of the order over the ceiling (`codAboveCeiling`), and, for an order paid on `account` whose new total is higher, the reasons of the payment on account on `accepted_total_millimes` (R104, R211, MER3): the increase alone is checked, `contractRequired`, `invoiceOverdue` or `creditLimitExceeded` (the increase passes what is left of the limit), also with a null total. The answer does not depend on the staff role that edits. A change that does not raise the total is never refused for credit (PROVISIONAL, cahier silent on edits).
+         * @description BO-04 ("modification avant enlèvement avec recalcul du prix"), DR06 (Ops, Agt, Log, Adm). Only the fields sent change; the others keep their stored value. Editable while the order is `received` or `confirmed` (PROVISIONAL: a `pickup_failed` order goes back to `confirmed` with `rescheduleOrder` first, which owns the new pickup window of that case). The price: when a price input changes (`service.code`, `parcel.type`, `parcel.parcels`, `parcel.fragile`, `parcel.packaging`, `parcel.declared_value_millimes`, or the zone of an address), it is computed again from the whole order as it would be after the change, with the grid in force on the day the order was created (R206) and the settings of today, line by line (R204). When no price input changes, the stored lines and total stay as they are, but for the night surcharge below. The surcharges (ADM4, R207, PROVISIONAL: the cahier does not say) are the exception to "the settings of today": the order keeps the `rain` and `demand` it was created with, and gains none. `night` follows the pickup slot: a new `sender.slot` that starts in the night hours adds it while it is on, one that starts outside them removes it, and an order that has it keeps its amount in another night slot. Only the `surcharge` line and the total then move. `surcharges` names them all before the change is accepted. CMD-10 (provisional, XA2): the order keeps its promo code. When the price is computed again, so is the discount, with the terms of that code, even when it has ended or was stopped since. Two steps on the same route: with `accepted_total_millimes: null` nothing is written and the answer (`applied: false`) shows the new price and the fields that would change; sent again with that total, the change is written (`applied: true`). Replay by state: while the order is editable, a body with a total that changes nothing answers 200 `applied: true` with `changed` empty and writes nothing (with a null total: `applied: false`, `changed` empty). What never changes here (PROVISIONAL, the cahier does not list the fields): the customer, the sender's phone (R102), the payment mode and the freight payer, the COD amounts (frozen at creation) and the number of parcels (their codes may be on labels already). The status does not change either: a `confirmed` order whose new address has no pin keeps its status and shows `address_unconfirmed: true`. When `service.code` changes away from `scheduled`, the stored delivery slot is cleared. A written change goes in the audit log (R805) with the names of the fields and both totals, never their values. A new recipient phone (R406, personal data): every link of the order sent before stops working (404, as an unknown link), the position the recipient shared is erased, and the recipient SMS of the creation goes to the new phone with a new link. `recipient.sms_locale` is the agent's choice of language (R903): it replaces the stored one, also a language the recipient picked on the link, and is listed in `changed` when it differs. Refusals, with nothing written: 409 STATE_CONFLICT on `status`, reason `notEditable` (any other status), or `missionOpen` (a pickup mission is proposed, accepted or arrived: Logistique, Opérations or Admin take it back first with `unassignMission`; PROVISIONAL); 422 RULE_REFUSED `quoteChanged` on `accepted_total_millimes` (not the total computed now), `outOfZone` or `addressUnconfirmed` on `sender.address` or `recipient.address` (R201), `slotInvalid` on `sender.slot` or `service.slot` (the rule of the slots of the create), `parcelCountChanged` on `parcel.parcels`, `tooHeavy` on `parcel.parcels.<i>.weight_g` (as the quote), and the cash ceiling reason of the create on `accepted_total_millimes` when the new price takes the cash of the order over the ceiling (`codAboveCeiling`), and, for an order paid on `account` whose new total is higher, the reasons of the payment on account on `accepted_total_millimes` (R104, R211, MER3): the increase alone is checked, `contractRequired`, `invoiceOverdue` or `creditLimitExceeded` (the increase passes what is left of the limit), also with a null total. The answer does not depend on the staff role that edits. A change that does not raise the total is never refused for credit (PROVISIONAL, cahier silent on edits).
          */
         patch: operations["editOrder"];
         trace?: never;
@@ -2770,6 +2770,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/promo-codes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the promo codes
+         * @description CMD-10 (XA2). Every code, drafts and stopped ones included, newest first (`created_at`), cursor pagination.
+         */
+        get: operations["listPromoCodes"];
+        put?: never;
+        /**
+         * Prepare a promo code (draft)
+         * @description CMD-10 (XA2). Operations or Admin prepares a code; it is `draft` and cannot be used until management approves it (`approvePromoCode`). Written in the audit log (`promoCodePrepared`). Idempotent by key (R202). Refusals, with nothing written: 422 `codeTaken` on `code` (a code is unique among those not stopped); `pastDate` on `starts_on` or `ends_on` before today in Africa/Tunis; `invalid` on `ends_on` before `starts_on` or `max_uses_per_customer` above `max_uses`; 409 KEY_REUSED when the key was used with other content (provisional, XA2).
+         */
+        post: operations["createPromoCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/promo-codes/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve a draft promo code
+         * @description CMD-10 (XA2). Management approves a `draft`. Never the person who prepared it: 403 SAME_ACTOR, reason `preparedBySelf`, before the state. A draft past its end can be approved but never used. Written in the audit log (`promoCodeApproved`). Idempotent by key (R202). Refusals, with nothing written: 409 STATE_CONFLICT, `notDraft` on `status`; 409 KEY_REUSED when the key was used with other content (provisional, XA2).
+         */
+        post: operations["approvePromoCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/promo-codes/{id}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop a promo code
+         * @description CMD-10 (XA2). Stops a code, draft or approved, for good: no new order can use it. Orders that have it keep their discount. Written in the audit log (`promoCodeStopped`). Idempotent by key (R202). Refusals, with nothing written: 409 STATE_CONFLICT, `alreadyStopped` on `status`; 409 KEY_REUSED when the key was used with other content (provisional, XA2).
+         */
+        post: operations["stopPromoCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/proofs/{id}/image": {
         parameters: {
             query?: never;
@@ -2801,7 +2865,7 @@ export interface paths {
         put?: never;
         /**
          * Check the zone and price a delivery
-         * @description R201: an address outside the zone is refused before any price is calculated, and so is an address the server cannot confirm (no pin and no picked `zone_id`). Both answer 422 RULE_REFUSED with `fields` holding one entry per address, `name` `departure` or `arrival`, and `reason` `outOfZone` or `addressUnconfirmed`. `POST /v1/zone-checks` answers the same question without a price (`/v1/zones` is staff only). R204: every price line is kept. R205: the quote is valid for the time in the settings (15 min). R206: the price comes from the grid in force now, the grid of its contract for a signed-in merchant.
+         * @description R201: an address outside the zone is refused before any price is calculated, and so is an address the server cannot confirm (no pin and no picked `zone_id`). Both answer 422 RULE_REFUSED with `fields` holding one entry per address, `name` `departure` or `arrival`, and `reason` `outOfZone` or `addressUnconfirmed`. `POST /v1/zone-checks` answers the same question without a price (`/v1/zones` is staff only). R204: every price line is kept. R205: the quote is valid for the time in the settings (15 min). R206: the price comes from the grid in force now, the grid of its contract for a signed-in merchant. CMD-10 (provisional, XA2): a `promo_code` that cannot be used answers 422 RULE_REFUSED, field `promo_code`, reason `promoInvalid`, the same for every cause (unknown, draft, not started, ended, stopped, used up, the customer's own limit, a company with a contract). The customer is the caller, or `customer_id` in a phone order; a guest, or staff without `customer_id`, has no own limit until the order. Wrong codes are counted per caller (account, else IP): after 10 in 15 minutes, a quote with a code answers 429. Quotes without a code are not affected.
          */
         post: operations["createQuote"];
         delete?: never;
@@ -4638,7 +4702,7 @@ export interface components {
             /** @description Pass it as `cursor` for the next page. Null on the last page. */
             next_cursor: string | null;
         };
-        /** @description A discount line. Its amounts are negative or zero, the only ones that may be. */
+        /** @description A discount line (CMD-10, promo code). Its amounts are negative or zero, the only ones that may be. */
         DiscountLine: {
             count: number;
             /** @constant */
@@ -5428,6 +5492,8 @@ export interface components {
             vat_millimes: components["schemas"]["Money"] | null;
         };
         InvoiceLine: {
+            /** @description CMD-10. The promo discount of a `freight` line, a positive amount already taken off `net_millimes`; null when none. A screen or PDF shows the transport before discount, then the discount. Optional until the API sends it (provisional, XA2). */
+            discount_millimes?: components["schemas"]["Money"] | null;
             kind: components["schemas"]["InvoiceLineKind"];
             net_millimes: components["schemas"]["Money"];
             order_id: components["schemas"]["ResourceId"];
@@ -6241,6 +6307,8 @@ export interface components {
             payment_mode: components["schemas"]["PaymentMode"];
             /** @description The pickup window the sender chose (`sender.slot` of the creation), returned unchanged. Every order the API creates has one (0011 `orders_pickup_slot`). */
             pickup_slot: components["schemas"]["TimeWindow"];
+            /** @description CMD-10. The promo code of the order; null when none. Optional until the API sends it (provisional, XA2). */
+            promo_code?: components["schemas"]["PromoCodeText"] | null;
             recipient: components["schemas"]["OrderParty"];
             sender: components["schemas"]["OrderParty"];
             service: components["schemas"]["ServiceCode"];
@@ -7008,6 +7076,98 @@ export interface components {
          * @enum {string}
          */
         PriceListStatus: "draft" | "approved";
+        /** @description Its content never changes and it is never deleted. */
+        PromoCode: {
+            /** @description Null for a `percent` code. */
+            amount_millimes: components["schemas"]["Money"] | null;
+            /** Format: date-time */
+            approved_at: string | null;
+            /**
+             * Format: uuid
+             * @description Never the account that prepared it. Null while not approved.
+             */
+            approved_by: string | null;
+            approved_by_name: string | null;
+            code: components["schemas"]["PromoCodeText"];
+            /** Format: date-time */
+            created_at: string;
+            created_by: components["schemas"]["ResourceId"];
+            /** @description Null once the identity is erased (R105). */
+            created_by_name: string | null;
+            /** @description The discount of those orders, added up. */
+            discounted_millimes: components["schemas"]["Money"];
+            /** Format: date */
+            ends_on: string;
+            id: components["schemas"]["ResourceId"];
+            kind: components["schemas"]["PromoCodeKind"];
+            /** @description The ceiling of a `percent` code. Null for an `amount` code. */
+            max_discount_millimes: components["schemas"]["Money"] | null;
+            max_uses: number;
+            max_uses_per_customer: number;
+            /** @description Null for an `amount` code. */
+            percent: number | null;
+            /** Format: date */
+            starts_on: string;
+            state: components["schemas"]["PromoCodeState"];
+            /** Format: date-time */
+            stopped_at: string | null;
+            /**
+             * Format: uuid
+             * @description Null while not stopped.
+             */
+            stopped_by: string | null;
+            stopped_by_name: string | null;
+            /** @description Orders with this code that are not `canceled`, so a cancellation gives the use back (provisional, XA2). */
+            uses: number;
+        };
+        PromoCodeAmountCreate: {
+            amount_millimes: components["schemas"]["Money"];
+            code: components["schemas"]["PromoCodeNewText"];
+            /** Format: date */
+            ends_on: string;
+            /** @constant */
+            kind: "amount";
+            /** @description For all customers together. The bound is technical. */
+            max_uses: number;
+            max_uses_per_customer: number;
+            /** Format: date */
+            starts_on: string;
+        };
+        /** @description A `percent` code with its mandatory ceiling, or an `amount` code, never both (provisional, XA2). The discount is taken on the transport lines only (base, distance, weight), rounded down to the millime and never above them. Never on options, packaging, surcharges, VAT, stamp, later fees or COD. `starts_on` and `ends_on` are Africa/Tunis days, both included. `max_uses_per_customer` is at most `max_uses`. */
+        PromoCodeCreate: components["schemas"]["PromoCodePercentCreate"] | components["schemas"]["PromoCodeAmountCreate"];
+        /** @description A code as typed. The server trims it, removes spaces and uppercases it. */
+        PromoCodeInput: string;
+        /** @enum {string} */
+        PromoCodeKind: "percent" | "amount";
+        /** @description Trimmed, spaces removed, uppercased, then 4 to 20 characters A-Z, 0-9 and hyphen (never first or last), else 400 `invalid` (provisional, XA2). */
+        PromoCodeNewText: string;
+        PromoCodePage: {
+            items: components["schemas"]["PromoCode"][];
+            /** @description Pass it as `cursor` for the next page. Null on the last page. */
+            next_cursor: string | null;
+        };
+        PromoCodePercentCreate: {
+            code: components["schemas"]["PromoCodeNewText"];
+            /** Format: date */
+            ends_on: string;
+            /** @constant */
+            kind: "percent";
+            /** @description The most one order can get off. */
+            max_discount_millimes: components["schemas"]["Money"];
+            /** @description For all customers together. The bound is technical. */
+            max_uses: number;
+            max_uses_per_customer: number;
+            percent: number;
+            /** Format: date */
+            starts_on: string;
+        };
+        /**
+         * @description Computed by the server. `draft`: not approved yet, even past its end. `scheduled`: approved, before `starts_on`. `active`: usable. `usedUp`: `max_uses` reached. `ended`: past `ends_on`. `stopped`: stopped, final. When several fit, `stopped` wins, then `ended`, then `usedUp`.
+         * @enum {string}
+         */
+        PromoCodeState: "draft" | "scheduled" | "active" | "usedUp" | "ended" | "stopped";
+        /** @description A code as stored and returned: 4 to 20 characters, A-Z, 0-9 and hyphen (never first or last) (provisional, XA2). */
+        PromoCodeText: string;
         /**
          * @description The proof the delivery of a parcel needs (the domain's `ProofLevel`, copied value for value; a test compares the two lists).
          * @enum {string}
@@ -7076,6 +7236,8 @@ export interface components {
             packaging: boolean;
             parcel_type: components["schemas"]["ParcelTypeCode"];
             parcels: components["schemas"]["QuoteParcels"];
+            /** @description CMD-10. The code priced in the `discount` line, normalised; null when none. Its terms are held with the price (R205). Optional until the API sends it (provisional, XA2). */
+            promo_code?: components["schemas"]["PromoCodeText"] | null;
             quoted_at: components["schemas"]["UtcTimestamp"];
             service: components["schemas"]["ServiceCode"];
             /**
@@ -7123,6 +7285,8 @@ export interface components {
             parcels: components["schemas"]["QuoteParcels"];
             /** @description ADM4 (R207). The start of the pickup slot the customer chose (`sender.slot.start_at` of `createOrder`): it decides the `night` surcharge. The order must then have a pickup slot with this start, else 422 `quoteChanged` on `sender.slot`. Without it the quote has no `night` surcharge, and an order whose slot would carry one is refused the same way. */
             pickup_start_at?: components["schemas"]["UtcTimestamp"];
+            /** @description CMD-10. A promo code to price with. A code that cannot be used is refused with 422 `promoInvalid` (provisional, XA2). The price has the discount only when the answer names the code in `promo_code`. */
+            promo_code?: components["schemas"]["PromoCodeInput"];
             service: components["schemas"]["ServiceCode"];
         };
         /** @description The délégation of an address of a quote. Only the id is stored; the name (French) is read from the zone. */
@@ -8354,7 +8518,7 @@ export interface components {
                 "application/json": components["schemas"]["AccessDeniedBody"];
             };
         };
-        /** @description 403 ACCESS_DENIED or SAME_ACTOR. The role lacks the right (ACCESS_DENIED), or the person validates their own work (SAME_ACTOR, technique-api.md:65). The only 403 with two bodies, both of the cahier's error table; used by the four-eyes steps only: `validateLoss`, `resolveCashGap`, `approveCreditNote`, `issueCreditNote`, `approvePriceList`, `approveSettingChange` and `approveRoleChange` (the contract test lists this exception). */
+        /** @description 403 ACCESS_DENIED or SAME_ACTOR. The role lacks the right (ACCESS_DENIED), or the person validates their own work (SAME_ACTOR, technique-api.md:65). The only 403 with two bodies, both of the cahier's error table; used by the four-eyes steps only: `validateLoss`, `resolveCashGap`, `approveCreditNote`, `issueCreditNote`, `approvePriceList`, `approvePromoCode`, `approveSettingChange` and `approveRoleChange` (the contract test lists this exception). */
         AccessDeniedOrSameActor: {
             headers: {
                 [name: string]: unknown;
@@ -8499,6 +8663,7 @@ export interface components {
         /** @description A pickup point of the signed-in merchant's company. */
         PickupPointId: string;
         PriceListId: string;
+        PromoCodeId: string;
         QuoteId: string;
         RecipientId: string;
         /** @description The bearer secret of the link (16 random bytes, 128 bits, as 22 base64url characters without padding). Never log it. */
@@ -13384,6 +13549,130 @@ export interface operations {
             400: components["responses"]["ValidationFailed"];
             401: components["responses"]["AuthRequired"];
             403: components["responses"]["AccessDeniedOrSameActor"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflictOrKeyReused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listPromoCodes: {
+        parameters: {
+            query?: {
+                /** @description The `next_cursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Page size. Default 20, maximum 100. Both are provisional values of the settings; the schema keeps the provisional maximum. */
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PromoCodePage"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createPromoCode: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID chosen by the client for one attempt. Kept 24 h with a fingerprint of the request. Same key and same content returns the first answer and does nothing again (R202). Same key and other content gives 409 KEY_REUSED. A second call that arrives while the first is running waits for it and gets the same answer; if the first is still running after the wait (30 s), 409 STATE_CONFLICT with the field `request` and the reason `busy` (#193): ask again with the same key. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PromoCodeCreate"];
+            };
+        };
+        responses: {
+            /** @description The code is `draft`. A replay with the same key and content answers 201 with the same body. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PromoCode"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            409: components["responses"]["StateConflictOrKeyReused"];
+            422: components["responses"]["RuleRefused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    approvePromoCode: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID chosen by the client for one attempt. Kept 24 h with a fingerprint of the request. Same key and same content returns the first answer and does nothing again (R202). Same key and other content gives 409 KEY_REUSED. A second call that arrives while the first is running waits for it and gets the same answer; if the first is still running after the wait (30 s), 409 STATE_CONFLICT with the field `request` and the reason `busy` (#193): ask again with the same key. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: components["parameters"]["PromoCodeId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The code is approved. A replay with the same key answers 200 with the same body. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PromoCode"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDeniedOrSameActor"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflictOrKeyReused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    stopPromoCode: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID chosen by the client for one attempt. Kept 24 h with a fingerprint of the request. Same key and same content returns the first answer and does nothing again (R202). Same key and other content gives 409 KEY_REUSED. A second call that arrives while the first is running waits for it and gets the same answer; if the first is still running after the wait (30 s), 409 STATE_CONFLICT with the field `request` and the reason `busy` (#193): ask again with the same key. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: components["parameters"]["PromoCodeId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The code is `stopped`. A replay with the same key answers 200 with the same body. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PromoCode"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["StateConflictOrKeyReused"];
             500: components["responses"]["InternalError"];
