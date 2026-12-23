@@ -298,6 +298,11 @@ export interface OrderAccountPort {
    * not be read, so nothing is shown.
    */
   returnBalanceMillimes(accountId: string | null): Promise<number | null>;
+  /**
+   * BO-10, BOR8: whether the signed-in customer (or their company) is suspended. Only an early notice
+   * before the form: the server stays the one that refuses. False when it cannot be read.
+   */
+  suspended(): Promise<boolean>;
   /** CMD-03, after the right order code (R101). */
   claimPhone(input: { name: string; phone: string }): "ok" | "accountExists";
 }

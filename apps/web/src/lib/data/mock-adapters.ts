@@ -277,6 +277,8 @@ export function createMockOrderAccount(): OrderAccountPort {
       isVerifiedPhoneForSession(draftPhone) ? "verified" : "needsCode",
     signedInUser: async () => getSession()?.userId ?? null,
     returnBalanceMillimes: async (accountId) => returnBalanceMillimes(accountId),
+    // BO-10: the mock has no suspension.
+    suspended: async () => false,
     claimPhone: claimOrderPhone,
   };
 }

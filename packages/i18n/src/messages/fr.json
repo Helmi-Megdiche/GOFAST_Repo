@@ -1208,6 +1208,13 @@
       "placeholder": "Choisissez un point d'enlèvement",
       "failed": "Impossible de charger vos points d'enlèvement.",
       "retry": "Réessayer"
+    },
+    "suspended": {
+      "title": "Votre compte est suspendu",
+      "companyTitle": "Le compte de votre entreprise est suspendu",
+      "text": "Vous ne pouvez pas passer de nouvelle commande pour le moment. Vos commandes déjà passées continuent et vous pouvez toujours les suivre. Pour rétablir votre compte, contactez GOFAST.",
+      "contact": "Contacter GOFAST",
+      "orders": "Voir mes commandes"
     }
   },
   "auth": {

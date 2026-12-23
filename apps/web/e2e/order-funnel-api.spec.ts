@@ -50,6 +50,8 @@ async function fakeApi(page: Page) {
     next: new Map<string, Reply[]>(),
     catalog: catalog(),
     quote: {} as QuoteOptions,
+    /** GET /v1/me, until a planned reply takes its place. */
+    me: meFor(),
     /** GET /v1/me/balance, until a planned reply takes its place. */
     balance: { return_balance_millimes: 0, amount_due_millimes: 0 },
   };
@@ -79,7 +81,7 @@ async function fakeApi(page: Page) {
       if (key === "GET /v1/services") reply = { status: 200, body: state.catalog };
       else if (key === "POST /v1/quotes")
         reply = { status: 201, body: quoteFor(body as unknown as QuoteRequest, state.quote) };
-      else if (key === "GET /v1/me") reply = { status: 200, body: meFor() };
+      else if (key === "GET /v1/me") reply = { status: 200, body: state.me };
       else if (key === "GET /v1/me/balance") reply = { status: 200, body: state.balance };
       else if (key === "GET /v1/me/addresses" || key === "GET /v1/me/recipients")
         reply = { status: 200, body: [] };
@@ -238,6 +240,160 @@ test("DR13 W15: a suspended customer is told so, and the order is not left waiti
   ).toBeVisible();
   await validate(page).click();
   await expect(page).toHaveURL(/\/commander\/confirmation/);
+});
+
+// BO-10, BOR8: a suspended customer is told before the form, not only at "Valider".
+const SUSPENDED = {
+  fr: {
+    title: "Votre compte est suspendu",
+    company: "Le compte de votre entreprise est suspendu",
+    text: "Vous ne pouvez pas passer de nouvelle commande pour le moment. Vos commandes déjà passées continuent et vous pouvez toujours les suivre. Pour rétablir votre compte, contactez GOFAST.",
+    contact: "Contacter GOFAST",
+    orders: "Voir mes commandes",
+  },
+  ar: {
+    title: "حسابك موقوف",
+    company: "حساب شركتك موقوف",
+    text: "لا يمكنك تسجيل طلب جديد في الوقت الحالي. طلباتك المسجلة سابقاً مستمرة ويمكنك دائماً متابعتها. لاستعادة حسابك، اتصل بـ GOFAST.",
+    contact: "اتصل بـ GOFAST",
+    orders: "عرض طلباتي",
+  },
+  en: {
+    title: "Your account is suspended",
+    company: "Your company's account is suspended",
+    text: "You cannot place a new order for now. The orders you have already placed continue and you can still follow them. To have your account restored, contact GOFAST.",
+    contact: "Contact GOFAST",
+    orders: "See my orders",
+  },
+} as const;
+
+const h1 = (page: Page) => main(page).getByRole("heading", { level: 1 });
+const formFields = (page: Page) => main(page).locator("input, select, textarea");
+const posts = (api: Api) => api.state.calls.filter((call) => call.key.startsWith("POST"));
+const savedDraft = (page: Page) => page.evaluate(() => localStorage.getItem("fg.order.draft.v1"));
+/** Runs `open`, then waits until the page has had its GET /v1/me answer and drawn it. */
+async function untilMeDrawn(page: Page, open: () => Promise<unknown>) {
+  const answered = page.waitForEvent("requestfinished", (r) => r.url().endsWith("/v1/me"));
+  await open();
+  await answered;
+  await page.evaluate(
+    () => new Promise((done) => setTimeout(() => requestAnimationFrame(() => done(null)), 100)),
+  );
+}
+
+for (const locale of ["fr", "ar", "en"] as const) {
+  test(`BO-10 ${locale} at 360 px: a suspended customer sees the notice instead of the form`, async ({
+    page,
+  }) => {
+    const api = await fakeApi(page);
+    api.state.me = meFor({ suspended: true });
+    await page.setViewportSize({ width: 360, height: 800 });
+    await page.goto(`/${locale}/commander/expediteur`);
+    const words = SUSPENDED[locale];
+    await expect(h1(page)).toHaveText(words.title);
+    // A screen reader reads it: the notice replaces what was there.
+    await expect(h1(page)).toBeFocused();
+    await expect(main(page).getByRole("status")).toContainText(words.text);
+    await expect(formFields(page)).toHaveCount(0);
+    await expect(main(page).getByRole("list")).toHaveCount(0);
+    await expect(main(page).getByRole("link", { name: words.contact })).toHaveAttribute(
+      "href",
+      `/${locale}/contact`,
+    );
+    await expect(main(page).getByRole("link", { name: words.orders })).toHaveAttribute(
+      "href",
+      `/${locale}/compte/commandes`,
+    );
+    expect(await noOverflow(page), "horizontal overflow in px").toBeLessThanOrEqual(0);
+    await shot(page, `api-suspended-${locale}-360`);
+    expect(await axe(page), "axe violations").toEqual([]);
+    expect(posts(api)).toEqual([]);
+    expect(api.state.unexpected).toEqual([]);
+  });
+}
+
+test("BO-10: a direct open of a later step shows the notice and leaves the draft as it was", async ({
+  page,
+}) => {
+  const api = await fakeApi(page);
+  await review(page);
+  const draft = await savedDraft(page);
+  api.state.me = meFor({ suspended: true });
+  for (const step of ["destinataire", "colis", "service", "verification"]) {
+    await page.goto(`/fr/commander/${step}`);
+    await expect(h1(page), step).toHaveText(SUSPENDED.fr.title);
+    await expect(formFields(page), step).toHaveCount(0);
+  }
+  expect(JSON.parse((await savedDraft(page))!)).toMatchObject({
+    sender: JSON.parse(draft!).sender,
+    recipient: JSON.parse(draft!).recipient,
+    parcel: JSON.parse(draft!).parcel,
+  });
+  expect(orders(api)).toHaveLength(0);
+});
+
+test("BO-10: a suspended merchant reads that the company is suspended, with the merchant's orders", async ({
+  page,
+}) => {
+  const api = await fakeApi(page);
+  await page.addInitScript((id) => {
+    localStorage.setItem(
+      "fg.mock.session",
+      JSON.stringify({
+        accountId: id,
+        userId: id,
+        role: "admin",
+        kind: "merchant",
+        contract: "validated",
+        phoneVerified: true,
+        maskedPhone: "+216 ** *** 000",
+      }),
+    );
+  }, ACCOUNTS.customer);
+  api.state.me = meFor({ kind: "merchant", role: "admin", contract: "validated", suspended: true });
+  await page.goto("/fr/commander/expediteur");
+  await expect(h1(page)).toHaveText(SUSPENDED.fr.company);
+  await expect(main(page).getByRole("link", { name: SUSPENDED.fr.orders })).toHaveAttribute(
+    "href",
+    "/fr/pro/commandes",
+  );
+});
+
+for (const [name, reply] of [
+  ["a customer who is not suspended", null],
+  ["a GET /v1/me that fails", refused(500)],
+] as const) {
+  test(`BO-10: ${name} sees the form`, async ({ page }) => {
+    const api = await fakeApi(page);
+    if (reply) api.plan("GET /v1/me", ...Array.from({ length: 5 }, () => reply));
+    await untilMeDrawn(page, () => page.goto("/fr/commander/expediteur"));
+    await expect(textbox(page, "Adresse de collecte")).toBeVisible();
+    await expect(h1(page)).not.toHaveText(SUSPENDED.fr.title);
+  });
+}
+
+test("BO-10: a guest is asked nothing about a suspension", async ({ page }) => {
+  const api = await fakeApi(page);
+  await page.addInitScript(() => localStorage.removeItem("fg.mock.session"));
+  await start(page);
+  await expect(textbox(page, "Adresse de collecte")).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  expect(api.calls("GET /v1/me")).toHaveLength(0);
+});
+
+test("BO-10 R202: an order that may exist keeps its review screen and its retry", async ({
+  page,
+}) => {
+  const api = await fakeApi(page);
+  await review(page);
+  api.plan("POST /v1/orders", refused(500));
+  await validate(page).click();
+  const retry = page.getByRole("button", { name: "Réessayer" });
+  await expect(retry).toBeVisible();
+  api.state.me = meFor({ suspended: true });
+  await untilMeDrawn(page, () => page.reload());
+  await expect(retry).toBeVisible();
+  await expect(h1(page)).not.toHaveText(SUSPENDED.fr.title);
 });
 
 test("R605 W15: a guest sends no balance request", async ({ page }) => {

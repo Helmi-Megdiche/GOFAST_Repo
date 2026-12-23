@@ -4811,6 +4811,11 @@ native-speaker review before release (CLAUDE.md).
 | `order.slot.onDate` | يوم {date}، من {start} إلى {end} | Le {date}, de {start} à {end} | [ ] |
 | `order.slot.today` | اليوم، من {start} إلى {end} | Aujourd'hui, de {start} à {end} | [ ] |
 | `order.slot.tomorrow` | غدًا، من {start} إلى {end} | Demain, de {start} à {end} | [ ] |
+| `order.suspended.companyTitle` | حساب شركتك موقوف | Le compte de votre entreprise est suspendu | [ ] |
+| `order.suspended.contact` | اتصل بـ GOFAST | Contacter GOFAST | [ ] |
+| `order.suspended.orders` | عرض طلباتي | Voir mes commandes | [ ] |
+| `order.suspended.text` | لا يمكنك تسجيل طلب جديد في الوقت الحالي. طلباتك المسجلة سابقاً مستمرة ويمكنك دائماً متابعتها. لاستعادة حسابك، اتصل بـ GOFAST. | Vous ne pouvez pas passer de nouvelle commande pour le moment. Vos commandes déjà passées continuent et vous pouvez toujours les suivre. Pour rétablir votre compte, contactez GOFAST. | [ ] |
+| `order.suspended.title` | حسابك موقوف | Votre compte est suspendu | [ ] |
 | `orders.cancel.button` | إلغاء الطلب | Annuler la commande | [ ] |
 | `orders.cancel.canceled.applies` | رسوم الإلغاء: <fee></fee>. | Frais d'annulation : <fee></fee>. | [ ] |
 | `orders.cancel.canceled.backOfficeDecides` | قد تُطبَّق رسوم: ستؤكد لك GOFAST ذلك. | Des frais peuvent s'appliquer : GOFAST vous le confirmera. | [ ] |
