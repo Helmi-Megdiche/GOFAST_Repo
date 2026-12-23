@@ -5188,6 +5188,8 @@ export interface components {
             /** @description Given to every reader of the invoice (the QR is printed on the client's invoice). Optional only until the API sends it (INV8). */
             el_fatoora?: components["schemas"]["ElFatoora"];
             lines: components["schemas"]["InvoiceLine"][];
+            /** @description FIN-07: the steps already handled (sent, or given up), by `step`, for staff only: a customer's answer never has this field. Empty before the first one. Optional only until the API sends it (XA1). */
+            reminders?: components["schemas"]["InvoiceReminder"][];
         };
         /** @description A draft with its lines (`GET /v1/invoice-drafts/{id}`), the lines the invoice will carry, in the order they were added. */
         InvoiceDraftDetail: components["schemas"]["InvoiceDraftFields"] & {
@@ -5281,6 +5283,22 @@ export interface components {
          * @example 2026-12
          */
         InvoicePeriod: string;
+        /** @description FIN-07: one automatic reminder of an unpaid invoice, whatever the number of people it was sent to. A step is sent once. After an outage only the latest step reached is sent, so an earlier one can be missing. */
+        InvoiceReminder: {
+            /** @description E-mails sent. */
+            emails: components["schemas"]["InvoiceCount"];
+            /** @description Messages given up after the last try. */
+            failed: components["schemas"]["InvoiceCount"];
+            /** @description When the first message of the step left. Null when none could be sent. */
+            sent_at: components["schemas"]["UtcTimestamp"] | null;
+            /** @description SMS sent. */
+            sms: components["schemas"]["InvoiceCount"];
+            /**
+             * @description Days after the due date (`due_on`) at which the step opens. The message can leave later (`sent_at`).
+             * @enum {integer}
+             */
+            step: 0 | 15 | 30;
+        };
         /**
          * @description ESP-05 "statut de règlement", kept by the accountant (R608). An invoice is created `unpaid`; payments (INV3) move it. Never a change of the invoice itself (R602).
          * @enum {string}
@@ -10782,7 +10800,7 @@ export interface operations {
                 cursor?: components["parameters"]["Cursor"];
                 /** @description Staff only (`staffOnly` for a customer). Keeps one customer account's invoices. */
                 customer_id?: components["schemas"]["ResourceId"];
-                /** @description Repeatable. Keeps the invoices in any of these states with TTN (FIN-03). Ignored until the API applies it (RA17). */
+                /** @description Repeatable. Keeps the invoices in any of these states with TTN (FIN-03). */
                 el_fatoora_status?: components["schemas"]["ElFatooraStatus"][];
                 /** @description First issue date to keep, a date in Africa/Tunis. */
                 from?: string;
@@ -10790,7 +10808,7 @@ export interface operations {
                 limit?: components["parameters"]["Limit"];
                 /** @description Exact invoice number. */
                 number?: string;
-                /** @description `true` keeps the late invoices (`overdue` of the row), `false` the others. Ignored until the API applies it (RA17). */
+                /** @description `true` keeps the late invoices (`overdue` of the row), `false` the others. */
                 overdue?: boolean;
                 /** @description Repeatable. Keeps the invoices in any of these settlement states. */
                 status?: components["schemas"]["InvoiceStatus"][];

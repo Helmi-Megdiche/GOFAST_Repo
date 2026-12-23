@@ -162,6 +162,24 @@ InvoiceSummary:
           $ref: "#/ElFatooraStatus"
           description: RA17 (FIN-03), the same as `el_fatoora.status` of the detail. Optional only until the API sends it (RA17).
   unevaluatedProperties: false
+InvoiceReminder:
+  type: object
+  required: [step, sent_at, emails, sms, failed]
+  additionalProperties: false
+  description: >-
+    FIN-07: one automatic reminder of an unpaid invoice, whatever the number of people it was sent to. A step is sent once. After an outage
+    only the latest step reached is sent, so an earlier one can be missing.
+  properties:
+    step:
+      type: integer
+      enum: [0, 15, 30]
+      description: Days after the due date (`due_on`) at which the step opens. The message can leave later (`sent_at`).
+    sent_at:
+      oneOf: [{ $ref: "common.yaml#/UtcTimestamp" }, { type: "null" }]
+      description: When the first message of the step left. Null when none could be sent.
+    emails: { $ref: "#/InvoiceCount", description: E-mails sent. }
+    sms: { $ref: "#/InvoiceCount", description: SMS sent. }
+    failed: { $ref: "#/InvoiceCount", description: Messages given up after the last try. }
 InvoiceDetail:
   description: An invoice with its buyer and lines (`GET /v1/invoices/{id}`).
   allOf:
@@ -173,6 +191,12 @@ InvoiceDetail:
         el_fatoora:
           $ref: "#/ElFatoora"
           description: Given to every reader of the invoice (the QR is printed on the client's invoice). Optional only until the API sends it (INV8).
+        reminders:
+          type: array
+          items: { $ref: "#/InvoiceReminder" }
+          description: >-
+            FIN-07: the steps already handled (sent, or given up), by `step`, for staff only: a customer's answer never has this field.
+            Empty before the first one. Optional only until the API sends it (XA1).
         lines:
           type: array
           minItems: 1
