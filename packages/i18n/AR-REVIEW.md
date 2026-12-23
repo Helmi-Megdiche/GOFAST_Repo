@@ -1238,7 +1238,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.dispatch.drivers.cash.label` | نقود السائق | Espèces du livreur | [ ] |
 | `backoffice.dispatch.drivers.cash.mission` | هذه المهمة | Cette mission | [ ] |
 | `backoffice.dispatch.drivers.cash.over` | يتجاوز السقف بمقدار <amount></amount> | Dépasse le plafond de <amount></amount> | [ ] |
-| `backoffice.dispatch.drivers.cash.total` | المجموع مع هذه المهمة | Total prévu | [ ] |
+| `backoffice.dispatch.drivers.cash.total` | المجموع مع هذه المهمة | Avec cette mission | [ ] |
 | `backoffice.dispatch.drivers.clearSelection` | إلغاء الاختيار | Effacer le choix | [ ] |
 | `backoffice.dispatch.drivers.eligible` | يمكنه تلقي عرض | Peut recevoir une offre | [ ] |
 | `backoffice.dispatch.drivers.empty` | لا يوجد حساب سائق نشط. | Aucun compte livreur actif. | [ ] |
