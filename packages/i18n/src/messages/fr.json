@@ -3116,6 +3116,137 @@
       "renewals": {
         "label": "Documents à renouveler",
         "detail": "Expirés ou sous 30 jours"
+      },
+      "applications": {
+        "link": "Candidatures",
+        "status": {
+          "received": "À étudier",
+          "accepted": "Acceptée",
+          "refused": "Refusée"
+        },
+        "list": {
+          "back": "Livreurs",
+          "title": "Candidatures livreurs",
+          "caption": "Liste des candidatures",
+          "tabsLabel": "Filtrer par état",
+          "tabs": {
+            "received": "À étudier",
+            "accepted": "Acceptées",
+            "refused": "Refusées",
+            "all": "Toutes"
+          },
+          "loading": "Chargement des candidatures…",
+          "error": "Impossible de charger les candidatures.",
+          "retry": "Réessayer",
+          "empty": {
+            "received": "Aucune candidature à étudier.",
+            "accepted": "Aucune candidature acceptée.",
+            "refused": "Aucune candidature refusée.",
+            "all": "Aucune candidature pour le moment."
+          },
+          "columns": {
+            "candidate": "Candidat",
+            "phone": "Téléphone",
+            "vehicle": "Véhicule",
+            "received": "Reçue le",
+            "state": "État"
+          },
+          "samePhone": "{count, plural, one {Aussi sur # autre candidature} other {Aussi sur # autres candidatures}}",
+          "erasedAfter": "Effacée après le <date></date>",
+          "pagination": "Pages des candidatures",
+          "previous": "Précédent",
+          "next": "Suivant",
+          "summary": "{count, plural, one {# candidature sur cette page} other {# candidatures sur cette page}} · Page {page}"
+        },
+        "detail": {
+          "back": "Candidatures",
+          "loading": "Chargement de la candidature…",
+          "error": "Impossible de charger cette candidature.",
+          "retry": "Réessayer",
+          "notFound": {
+            "title": "Candidature introuvable",
+            "text": "Cette candidature n'existe pas, ou elle a été effacée à la fin de sa durée de conservation."
+          },
+          "samePhone": "{count, plural, one {Une autre candidature a été envoyée avec ce numéro : comparez-les avant de décider.} other {# autres candidatures ont été envoyées avec ce numéro : comparez-les avant de décider.}}",
+          "candidate": "Candidat",
+          "reference": "Référence",
+          "phone": "Téléphone",
+          "vehicle": "Véhicule",
+          "received": "Reçue le",
+          "erasedAfter": "Effacée après le"
+        },
+        "documents": {
+          "title": "Pièces",
+          "audit": "Chaque ouverture d'une pièce est enregistrée dans le journal d'audit.",
+          "missing": "Manquante",
+          "kinds": {
+            "cin": "CIN",
+            "licence": "Permis",
+            "registration": "Carte grise",
+            "insurance": "Assurance",
+            "vehicle_photo": "Photo du véhicule",
+            "bank_details": "Coordonnées bancaires"
+          },
+          "failure": {
+            "gone": "Cette pièce n'est plus disponible.",
+            "forbidden": "Votre rôle ne permet pas d'ouvrir cette pièce.",
+            "unavailable": "Impossible d'ouvrir cette pièce pour le moment. Réessayez."
+          }
+        },
+        "decision": {
+          "title": "Décision",
+          "intro": "Le système ne prévient pas le candidat : appelez-le. Une décision est définitive.",
+          "viewOnly": "La décision revient à la Logistique ou à l'Admin.",
+          "accept": "Accepter",
+          "refuse": "Refuser",
+          "by": "Décidée par",
+          "on": "Le",
+          "reason": "Motif du refus",
+          "internal": "Interne, jamais envoyé au candidat.",
+          "openDriver": "Ouvrir la fiche du livreur"
+        },
+        "accept": {
+          "title": "Accepter la candidature",
+          "text": "Le compte du livreur est créé. Son téléphone s'enregistre ensuite sur sa fiche.",
+          "phone": "Téléphone du livreur",
+          "phoneHint": "Numéro de la candidature. Modifiez-le seulement si le livreur en utilise un autre.",
+          "phoneInvalid": "Numéro invalide. Exemple : +216 20 000 000.",
+          "phoneRefused": "Ce numéro n'est pas accepté.",
+          "phoneTaken": "Un compte existe déjà avec ce numéro. Saisissez un autre numéro.",
+          "cancel": "Annuler",
+          "submit": "Créer le compte",
+          "sending": "Création…",
+          "errors": {
+            "form": "La demande est refusée. Vérifiez ce que vous avez saisi.",
+            "forbidden": "Votre rôle ne permet pas de décider d'une candidature.",
+            "tooMany": "Trop de demandes. Réessayez dans {minutes} min.",
+            "busy": "Le serveur est occupé : rien n'a été fait. Réessayez.",
+            "unavailable": "Le service ne répond pas : rien n'a été fait.",
+            "unsure": "La connexion a été coupée : la candidature est peut-être acceptée. Fermez cette fenêtre pour la relire."
+          }
+        },
+        "refuse": {
+          "title": "Refuser la candidature",
+          "text": "Le système ne prévient pas le candidat : appelez-le. Cette décision est définitive.",
+          "reason": "Motif du refus",
+          "reasonHint": "Interne, jamais envoyé au candidat.",
+          "reasonMissing": "Saisissez le motif du refus.",
+          "cancel": "Annuler",
+          "submit": "Refuser la candidature",
+          "sending": "Envoi…",
+          "errors": {
+            "form": "Le motif est refusé. Vérifiez ce que vous avez saisi.",
+            "forbidden": "Votre rôle ne permet pas de décider d'une candidature.",
+            "tooMany": "Trop de demandes. Réessayez dans {minutes} min.",
+            "busy": "Le serveur est occupé : rien n'a été fait. Réessayez.",
+            "unavailable": "Le service ne répond pas : rien n'a été fait.",
+            "unsure": "La connexion a été coupée : la candidature est peut-être refusée. Fermez cette fenêtre pour la relire."
+          }
+        },
+        "notices": {
+          "refused": "Candidature refusée.",
+          "alreadyDecided": "Cette candidature a déjà reçu une décision."
+        }
       }
     },
     "dashboard": {
