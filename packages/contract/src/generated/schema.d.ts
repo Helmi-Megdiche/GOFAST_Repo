@@ -3987,7 +3987,7 @@ export interface components {
         CreditNote: {
             approved_at: components["schemas"]["UtcTimestamp"] | null;
             approved_by: components["schemas"]["ResourceId"] | null;
-            /** @description FIN-03: where the issued credit note is with TTN (El Fatoora); null until it is issued. It is sent only after TTN accepted its invoice: `queued` also covers waiting for that, and `notSent` also covers a credit note whose invoice was never sent or was refused by TTN. Optional only until the API sends it. */
+            /** @description FIN-03: where the issued credit note is with TTN (El Fatoora); null until it is issued. It is sent only after TTN accepted its invoice: `queued` also covers waiting for that, and `notSent` also covers a credit note whose invoice was never sent or was refused by TTN. */
             el_fatoora?: components["schemas"]["ElFatoora"] | null;
             id: components["schemas"]["ResourceId"];
             invoice_id: components["schemas"]["ResourceId"];
@@ -4865,7 +4865,7 @@ export interface components {
             alert_id: string;
             /** Format: date-time */
             created_at: string;
-            /** @description The invoice or credit note of a `ttnRejected`, `ttnCreditNoteRejected` or `ttnDuplicate` alert; null for the other kinds. Optional only until the API sends it. */
+            /** @description The invoice or credit note of a `ttnRejected`, `ttnCreditNoteRejected` or `ttnDuplicate` alert; null for the other kinds. */
             document_number?: string | null;
             /**
              * Format: uuid
@@ -6854,7 +6854,7 @@ export interface components {
         StaffAlert: {
             /** Format: date-time */
             created_at: string;
-            /** @description The invoice or credit note of a `ttnRejected`, `ttnCreditNoteRejected` or `ttnDuplicate` alert; null for the other kinds. Optional only until the API sends it. */
+            /** @description The invoice or credit note of a `ttnRejected`, `ttnCreditNoteRejected` or `ttnDuplicate` alert; null for the other kinds. */
             document_number?: string | null;
             /** @description The driver concerned, if any. */
             driver: components["schemas"]["StaffAlertPerson"] | null;

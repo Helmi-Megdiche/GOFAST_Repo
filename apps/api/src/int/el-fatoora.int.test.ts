@@ -911,6 +911,23 @@ describe("T23 FIN-04 R604: a credit note goes to TTN after its invoice", () => {
     expect(await updatesOf(before.id)).toHaveLength(1); // the person's own handling only
   });
 
+  it("T23 R604 a refusal of the look-up after a lost answer is not a refusal of the document: retried, then found, one send", async () => {
+    const inv = await invoice();
+    const ttn = new FakeTtn();
+    ttn.loseNextAnswer = true;
+    expect(await run(ttn, at())).toEqual(tally({ claimed: 1, unavailable: 1 }));
+    const refuses: TtnClient = {
+      find: async () => {
+        throw new TtnRejectedError("unknown-number");
+      },
+      submit: (x, m) => ttn.submit(x, m),
+    };
+    expect(await run(refuses, at(4_000_000))).toEqual(tally({ claimed: 1, local: 1 }));
+    expect((await submission(inv.id)).status).toBe("queued");
+    expect(await run(ttn, at(8_000_000))).toEqual(tally({ claimed: 1, accepted: 1 }));
+    expect(once(ttn.received, inv.number)).toBe(1);
+  });
+
   it("T23 R604 TTN goes down right after a duplicate answer: the duplicate is counted, and the document is never submitted again", async () => {
     const inv = await invoice();
     const ttn = new FakeTtn();

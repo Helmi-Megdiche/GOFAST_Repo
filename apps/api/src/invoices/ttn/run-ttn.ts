@@ -176,7 +176,7 @@ export async function runTtnOutbox(
 
   for (const row of claimed) {
     const number = row.payload.number as string;
-    let stage: "local" | "ttn" = "local";
+    let stage: "local" | "find" | "submit" = "local";
     try {
       let teif = row.teif;
       if (teif === null) {
@@ -195,7 +195,7 @@ export async function runTtnOutbox(
           continue;
         }
       }
-      stage = "ttn";
+      stage = "find";
       const meta = { number, sellerTaxId: opts.sellerTaxId };
       if (row.attempts > 1 || row.duplicates > 0) {
         // TTN said it has this one: whatever `find` answers now is never a rejection. Only an outage is still told apart.
@@ -213,6 +213,7 @@ export async function runTtnOutbox(
           continue;
         }
       }
+      stage = "submit";
       let answer: TtnAnswer;
       try {
         answer = await withTimeout(client.submit(teif, meta), callTimeoutMs);
@@ -230,9 +231,10 @@ export async function runTtnOutbox(
       settle(await accept(row, answer), "accepted", row);
     } catch (error) {
       const name = error instanceof Error ? error.name : "Error";
-      if (stage === "ttn" && error instanceof TtnRejectedError) {
+      // Only a refused SUBMIT refuses the document: an error of the look-up says nothing about it, so it is retried.
+      if (stage === "submit" && error instanceof TtnRejectedError) {
         settle(await fail(row, "rejected", error.code), "rejected", row);
-      } else if (stage === "ttn" && error instanceof TtnUnavailableError) {
+      } else if (stage !== "local" && error instanceof TtnUnavailableError) {
         settle(await fail(row, "unavailable", name), "unavailable", row);
       } else {
         // Not from TTN (TEIF build, signer, the client's own bug): not a TTN outage.

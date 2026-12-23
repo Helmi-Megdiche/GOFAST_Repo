@@ -209,8 +209,7 @@ LiveAlertCreated:
       type: [string, "null"]
       pattern: "^(FAC|AV)-[0-9]{4}-[0-9]{7}$"
       description: >-
-        The invoice or credit note of a `ttnRejected`, `ttnCreditNoteRejected` or `ttnDuplicate` alert; null for the other kinds. Optional
-        only until the API sends it.
+        The invoice or credit note of a `ttnRejected`, `ttnCreditNoteRejected` or `ttnDuplicate` alert; null for the other kinds.
     created_at: { type: string, format: date-time }
 LiveAlertUpdated:
   type: object
