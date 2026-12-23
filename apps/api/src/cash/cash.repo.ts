@@ -127,6 +127,10 @@ export class CashRepo implements CashPort {
                     + make_interval(hours => (select ps.cash_handover_cutoff_hour from core.pricing_settings ps))) at time zone 'Africa/Tunis'))`;
       conds.push(q.late ? late : sql`not ${late}`);
     }
+    if (q.settledUnanswered !== undefined)
+      conds.push(
+        sql`(s.settled_without_driver and s.driver_confirmed_at is null) = ${q.settledUnanswered}`,
+      );
     if (q.cursor) {
       const m = TIMED_CURSOR.exec(Buffer.from(q.cursor, "base64url").toString("utf8"));
       if (!m || !isStorableTimestamp(m[1]!)) return "badCursor";

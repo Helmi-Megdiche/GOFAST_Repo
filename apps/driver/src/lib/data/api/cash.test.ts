@@ -186,6 +186,20 @@ describe("LIV-09 reads", () => {
     expect(urls[1]).toContain("cursor=c2");
   });
 
+  it("R702 GH-466 the settled gaps still to answer are asked with their own filter", async () => {
+    const urls: string[] = [];
+    const { port } = setup(async (request) => {
+      urls.push(request.url);
+      return json(200, {
+        items: [wireSession({ status: "closed", settled_without_driver: true })],
+        next_cursor: null,
+      });
+    });
+    expect(await port.settledUnanswered()).toHaveLength(1);
+    expect(urls[0]).toContain("settled_unanswered=true");
+    expect(urls[0]).not.toContain("status=");
+  });
+
   it("LIV-09 a failed read throws, never an empty list (RV-28)", async () => {
     const { port } = setup(async () => json(500, errorBody("INTERNAL_ERROR")));
     await expect(port.sessions()).rejects.toThrow();

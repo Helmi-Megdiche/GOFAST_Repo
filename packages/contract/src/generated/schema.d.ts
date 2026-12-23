@@ -8464,6 +8464,8 @@ export interface operations {
                 late?: boolean;
                 /** @description Page size. Default 20, maximum 100. Both are provisional values of the settings; the schema keeps the provisional maximum. */
                 limit?: components["parameters"]["Limit"];
+                /** @description True keeps the sessions settled without the driver (`settled_without_driver`) that they have not answered yet, false the others. The driver app finds with it the counts that can still take a late answer. */
+                settled_unanswered?: boolean;
                 /** @description Repeatable. Keeps the sessions in any of these states. */
                 status?: components["schemas"]["CashSessionStatus"][];
             };

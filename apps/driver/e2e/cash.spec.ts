@@ -210,6 +210,32 @@ for (const locale of LOCALES) {
       await checkScreen(page, locale, "al17-done");
     });
 
+    test("T27 R702 GH-466 a gap settled without the driver is linked from the caisse and can still be answered", async ({
+      page,
+    }) => {
+      await openCash(page, locale);
+      expect(await devCash(page, { method: "addLine", args: [74_000, "delivery"] })).toBe(true);
+      await page.reload();
+      await page.getByRole("link", { name: t.cash.handover }).click();
+      await page.getByRole("button", { name: t.handover.declare }).click();
+      await expect(page.getByText(t.handover.waitingBody)).toBeVisible();
+      expect(await devCash(page, { method: "count", args: [70_000, "billet abîmé"] })).toBe(true);
+      expect(await devCash(page, { method: "settleWithout", args: [] })).toBe(true);
+
+      await page.goto(`/${locale.code}/caisse`);
+      await expect(page.getByRole("heading", { name: t.cash.settledTitle })).toBeVisible();
+      await checkScreen(page, locale, "al16-settled-without");
+      await page.getByRole("link", { name: t.cash.settledOpen, exact: true }).click();
+      await expect(page.getByText(t.handover.settledWithout)).toBeVisible();
+      await checkScreen(page, locale, "al17-settled-without");
+      await page.getByRole("button", { name: t.handover.agree, exact: true }).click();
+      await expect(page.getByRole("heading", { name: t.handover.lateTitle })).toBeVisible();
+      await expect(page.getByRole("listitem")).toHaveCount(2);
+      await page.goto(`/${locale.code}/caisse`);
+      await expect(page.getByText(t.cash.emptyTitle)).toBeVisible();
+      await expect(page.getByRole("heading", { name: t.cash.settledTitle })).toHaveCount(0);
+    });
+
     test("T45 R701 the caisse shows the warning near the ceiling and the block at the ceiling", async ({
       page,
     }) => {

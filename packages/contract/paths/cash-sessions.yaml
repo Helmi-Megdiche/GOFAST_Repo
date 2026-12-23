@@ -30,6 +30,12 @@ get:
       in: query
       description: True keeps the `open` or `declared` sessions past their handover time, false the others (R304, D8).
       schema: { type: boolean }
+    - name: settled_unanswered
+      in: query
+      description: >-
+        True keeps the sessions settled without the driver (`settled_without_driver`) that they have not answered yet, false the others. The
+        driver app finds with it the counts that can still take a late answer.
+      schema: { type: boolean }
     - $ref: "../parameters.yaml#/Cursor"
     - $ref: "../parameters.yaml#/Limit"
   responses:

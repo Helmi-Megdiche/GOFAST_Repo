@@ -28,6 +28,8 @@ export type CashListQuery = {
   status?: CashSessionStatus[];
   driverId?: string;
   late?: boolean;
+  /** Settled without the driver, who has not answered yet (GH-466). */
+  settledUnanswered?: boolean;
   cursor?: string;
   limit: number;
 };

@@ -241,6 +241,7 @@ export async function devCash(
   page: Page,
   call:
     | { method: "count"; args: [number, string?] }
+    | { method: "settleWithout"; args: [] }
     | { method: "addLine"; args: [number, ("delivery" | "pickup")?] },
 ): Promise<boolean> {
   const other = await page.context().newPage();

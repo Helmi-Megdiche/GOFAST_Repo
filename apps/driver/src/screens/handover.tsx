@@ -86,7 +86,9 @@ export function HandoverScreen() {
   const update = (next: CashSession) => setRead({ status: "ok", session: next, at: now() });
   return (
     <div className="flex flex-1 flex-col gap-4 px-4 py-6">
-      <StepHeading focusKey={session.status}>{t("title")}</StepHeading>
+      <StepHeading focusKey={`${session.status} ${session.driverConfirmedAt ?? ""}`}>
+        {t("title")}
+      </StepHeading>
       {session.status === "open" ? (
         <Declare session={session} onDone={update} onStale={() => void reload()} />
       ) : session.status === "declared" ? (

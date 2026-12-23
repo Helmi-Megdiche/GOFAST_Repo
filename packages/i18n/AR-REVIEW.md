@@ -701,7 +701,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.cash.panel.resolvedUnjustified` | غير مبرَّر، قرّره <bdi>{name}</bdi> | Non justifié, décidé par <bdi>{name}</bdi> | [ ] |
 | `backoffice.cash.panel.segmentB2b` | B2B | B2B | [ ] |
 | `backoffice.cash.panel.segmentB2c` | B2C | B2C | [ ] |
-| `backoffice.cash.panel.settledWithoutDriver` | سُوّي دون ردّ السائق | Réglé sans la réponse du livreur | [ ] |
+| `backoffice.cash.panel.settledWithoutDriver` | اتُّخذ القرار دون ردّ السائق | Décidé sans la réponse du livreur | [ ] |
 | `backoffice.cash.panel.stateOk` | دون السقف | Sous le plafond | [ ] |
 | `backoffice.cash.panel.stateReached` | بلغ السقف | Plafond atteint | [ ] |
 | `backoffice.cash.panel.stateWarn` | قريب من السقف | Proche du plafond | [ ] |
@@ -3808,6 +3808,9 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.cash.reached` | تم بلوغ السقف ({segment}). لن تصلك مهام فيها تحصيل نقدي حتى تسلّم صندوقك. | Plafond atteint ({segment}). Vous ne recevez plus de mission avec encaissement tant que la caisse n'est pas remise. | [ ] |
 | `driverApp.cash.segment.b2b` | طلبات التجّار | Commandes de commerçants | [ ] |
 | `driverApp.cash.segment.b2c` | طلبات الأفراد | Commandes de particuliers | [ ] |
+| `driverApp.cash.settledBody` | عولج فرق الصندوق الذي عُدّ في <when></when> دون ردّك. ما زال بإمكانك الردّ. | L'écart de la caisse comptée le <when></when> a été traité sans votre réponse. Vous pouvez encore répondre. | [ ] |
+| `driverApp.cash.settledOpen` | الردّ | Répondre | [ ] |
+| `driverApp.cash.settledTitle` | عولج الفرق دونك | Écart traité sans vous | [ ] |
 | `driverApp.cash.title` | صندوقي | Ma caisse | [ ] |
 | `driverApp.cash.warn` | اقتربت من السقف ({segment}). تذكّر تسليم صندوقك. | Vous approchez du plafond ({segment}). Pensez à remettre votre caisse. | [ ] |
 | `driverApp.cashEntry.amountInvalid` | أدخل مبلغًا صحيحًا بالدينار، بثلاث خانات عشرية على الأكثر. | Saisissez un montant valide en dinars, avec 3 décimales au plus. | [ ] |
@@ -4034,7 +4037,7 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.handover.refusal.notOpen` | تم التصريح بهذا التسليم من قبل. تم تحديث الصندوق. | Cette remise est déjà déclarée. La caisse est actualisée. | [ ] |
 | `driverApp.handover.refusal.offline` | لا توجد شبكة. أعد المحاولة عند عودتها. | Pas de réseau. Réessayez quand il est de retour. | [ ] |
 | `driverApp.handover.sending` | جارٍ الإرسال… | Envoi en cours… | [ ] |
-| `driverApp.handover.settledWithout` | سوّت GOFAST هذا الفرق دون ردّك. ما زال بإمكانك الردّ، وسيُحفظ ردّك مع القرار. | GOFAST a réglé cet écart sans votre réponse. Vous pouvez encore répondre : votre réponse sera gardée avec la décision. | [ ] |
+| `driverApp.handover.settledWithout` | عالجت GOFAST هذا الفرق دون ردّك. ما زال بإمكانك الردّ، وسيُحفظ ردّك مع القرار. | GOFAST a traité cet écart sans votre réponse. Vous pouvez encore répondre : votre réponse sera gardée avec la décision. | [ ] |
 | `driverApp.handover.title` | تسليم الصندوق | Remise de caisse | [ ] |
 | `driverApp.handover.waitingAmount` | المبلغ المصرَّح به | Montant déclaré | [ ] |
 | `driverApp.handover.waitingBody` | انتظر عدّ أمين الصندوق وتأكيده. | Attendez le comptage et la confirmation de la caissière. | [ ] |

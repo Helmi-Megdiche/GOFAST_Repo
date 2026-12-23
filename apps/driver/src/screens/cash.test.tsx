@@ -10,6 +10,7 @@ import { messages } from "@fastgo/i18n";
 const t = messages.fr.driverApp;
 const cash = {
   sessions: vi.fn(),
+  settledUnanswered: vi.fn(),
   session: vi.fn(),
   declare: vi.fn(),
   confirm: vi.fn(),
@@ -120,6 +121,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   delivery.items = [];
   cash.sessions.mockResolvedValue([]);
+  cash.settledUnanswered.mockResolvedValue([]);
   cash.session.mockResolvedValue(null);
   delivery.finished.mockReturnValue({
     trackingCode: "FG-X",
@@ -287,6 +289,29 @@ describe("T45 R701 LIV-09 AL16 caisse", () => {
     expect(host.querySelector('a[href="/fr/caisse/remise/s1"]')).not.toBeNull();
     expect(host.querySelector('[role="progressbar"]')?.getAttribute("aria-valuenow")).toBe("9");
   });
+
+  it.each(["closed", "escalated"])(
+    "R702 GH-466 a gap settled without them (%s) and every count to answer are linked from the caisse",
+    async (status) => {
+      cash.settledUnanswered.mockResolvedValue([
+        session({
+          id: "s9",
+          status,
+          settledWithoutDriver: true,
+          countedAt: "2026-12-16T16:00:00.000Z",
+        }),
+      ]);
+      await show(session(), [
+        session({ id: "s2", status: "declared", declaredMillimes: 48_500 }),
+        session({ id: "s3", status: "counted" }),
+      ]);
+      const link = (id: string) => host.querySelector(`a[href="/fr/caisse/remise/${id}"]`);
+      expect(link("s9")?.textContent).toBe(t.cash.settledOpen);
+      expect(host.textContent).toContain(t.cash.settledTitle);
+      expect(link("s2")).not.toBeNull();
+      expect(link("s3")).not.toBeNull();
+    },
+  );
 
   it("T45 a warn state shows the warning, a reached state the block, ok neither", async () => {
     await show(session());

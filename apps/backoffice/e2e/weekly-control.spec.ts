@@ -205,9 +205,9 @@ test("R702 R704 DR29 T27: a gap settled without the driver is marked in its stat
   await page.goto(PAGE);
   const gaps = card(page, "Écarts de caisse");
   await expect(gaps.locator('tr[data-session="cs-2"] td').last()).toContainText(
-    "Réglé sans la réponse du livreur",
+    "Décidé sans la réponse du livreur",
   );
-  await expect(gaps.getByText("Réglé sans la réponse du livreur")).toHaveCount(1);
+  await expect(gaps.getByText("Décidé sans la réponse du livreur")).toHaveCount(1);
 });
 
 test("R706: the list of weeks says which to check, and the address follows it", async ({

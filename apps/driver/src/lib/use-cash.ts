@@ -9,8 +9,8 @@ export type CashLoad =
       status: "ok";
       /** The driver's `open` session with its entries, or null. */
       open: CashSession | null;
-      /** A session handed over and not yet answered (`declared` or `counted`), newest first, or null. */
-      pending: CashSession | null;
+      /** The sessions the driver still has something to follow or answer: `declared`, `counted`, then the gaps settled without them (GH-466). */
+      pending: CashSession[];
     };
 
 /** The driver's own cash, read again every POLL_MS, on focus and on demand. A failed read is an error, never "no cash" (RV-28). */
@@ -20,10 +20,13 @@ export function useCash(): { load: CashLoad; reload(): Promise<void> } {
   const reload = useCallback(async () => {
     const mine = ++latest.current;
     try {
-      const list = await cashPort().sessions(["open", "declared", "counted"]);
+      const [list, settled] = await Promise.all([
+        cashPort().sessions(["open", "declared", "counted"]),
+        cashPort().settledUnanswered(),
+      ]);
       const openRow = list.find((s) => s.status === "open");
       const open = openRow === undefined ? null : await cashPort().session(openRow.id);
-      const pending = list.find((s) => s.status === "declared" || s.status === "counted") ?? null;
+      const pending = [...list.filter((s) => s.status !== "open"), ...settled];
       if (mine === latest.current) setLoad({ status: "ok", open, pending });
     } catch {
       // A read that failed after a good one keeps the last good screen: only the first read shows the error.

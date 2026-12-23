@@ -221,6 +221,12 @@ export function createMockCashPort(auth: Pick<DriverAuthPort, "currentSession">)
         .map((s) => ({ ...present(s, all, at), entries: [] }));
     },
 
+    async settledUnanswered() {
+      return (await this.sessions()).filter(
+        (s) => s.settledWithoutDriver && s.driverConfirmedAt === null,
+      );
+    },
+
     async session(sessionId) {
       const found = own(sessionId);
       return found === null ? null : present(found.row, found.sessions, now());

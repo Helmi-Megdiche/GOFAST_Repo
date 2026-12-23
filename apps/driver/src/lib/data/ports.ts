@@ -537,6 +537,8 @@ export type CashResult<T> = { ok: true; value: T } | { ok: false; reason: CashRe
 export interface CashPort {
   /** The driver's sessions, newest first, with no entries. `statuses` empty: all. */
   sessions(statuses?: CashSessionStatus[]): Promise<CashSession[]>;
+  /** The driver's gaps settled without them that they can still answer (GH-466), newest first. */
+  settledUnanswered(): Promise<CashSession[]>;
   /** One session with its entries. Null when it is not this driver's. */
   session(sessionId: string): Promise<CashSession | null>;
   /** R702: the driver says how much they hand over. */

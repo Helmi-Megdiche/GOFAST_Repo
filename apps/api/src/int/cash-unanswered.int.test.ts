@@ -482,6 +482,25 @@ describe("R702 R703 T27 GH-466: the driver answers after the gap was settled", (
     },
   );
 
+  it("R702 EX17 settled_unanswered lists the driver's own settled gaps until they answer", async () => {
+    clock = new Date(DUE);
+    const { session: s, driver } = await countedSession();
+    const other = await countedSession();
+    const list = async (value: boolean) =>
+      (await call("GET", `/v1/cash-sessions?settled_unanswered=${value}`, driver.cookie))
+        .json()
+        .items.map((x: { id: string }) => x.id);
+    expect(await list(true)).toEqual([]);
+    expect(await list(false)).toEqual([s]);
+    await settle(await as("management"), s);
+    await settle(await as("management"), other.session);
+    expect(await list(true)).toEqual([s]);
+    expect(await list(false)).toEqual([]);
+    await answer(driver, s, true);
+    expect(await list(true)).toEqual([]);
+    expect(await list(false)).toEqual([s]);
+  });
+
   it("R702 a late answer that agrees raises no new alert", async () => {
     clock = new Date(DUE);
     const { session: s, driver } = await countedSession();

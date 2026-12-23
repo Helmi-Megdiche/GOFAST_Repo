@@ -3269,7 +3269,7 @@
         "labelled": "{label} : <value></value>",
         "answerDue": "Le livreur peut répondre jusqu'au <when></when>.",
         "unanswered": "Sans réponse du livreur depuis le comptage du <when></when>.",
-        "settledWithoutDriver": "Réglé sans la réponse du livreur",
+        "settledWithoutDriver": "Décidé sans la réponse du livreur",
         "answerTitle": "Réponse du livreur",
         "lateAnswerTitle": "Réponse tardive du livreur",
         "agreed": "D'accord avec le comptage",
@@ -6234,6 +6234,9 @@
       "pendingDeclared": "Remise de <amount></amount> déclarée. En attente du comptage.",
       "pendingCounted": "La caisse a été comptée. Répondez au comptage.",
       "pendingOpen": "Voir la remise",
+      "settledTitle": "Écart traité sans vous",
+      "settledBody": "L'écart de la caisse comptée le <when></when> a été traité sans votre réponse. Vous pouvez encore répondre.",
+      "settledOpen": "Répondre",
       "loadError": "La caisse n'a pas pu être chargée.",
       "loadRetry": "Réessayer",
       "queuedBlock": "Un encaissement attend d'être envoyé. Envoyez-le avant de remettre votre caisse."
@@ -6286,7 +6289,7 @@
       "escalatedBody": "La direction traite l'écart.",
       "answerBefore": "Répondez avant le <when></when>, sinon GOFAST décide sans vous.",
       "answerOverdue": "Le délai de réponse est passé (<when></when>). GOFAST peut décider sans vous : répondez maintenant.",
-      "settledWithout": "GOFAST a réglé cet écart sans votre réponse. Vous pouvez encore répondre : votre réponse sera gardée avec la décision.",
+      "settledWithout": "GOFAST a traité cet écart sans votre réponse. Vous pouvez encore répondre : votre réponse sera gardée avec la décision.",
       "lateTitle": "Réponse enregistrée",
       "lateBody": "GOFAST avait déjà tranché cet écart sans votre réponse. Votre réponse est conservée avec la décision."
     },

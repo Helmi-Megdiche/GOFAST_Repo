@@ -3269,7 +3269,7 @@
         "labelled": "{label}: <value></value>",
         "answerDue": "The driver can answer until <when></when>.",
         "unanswered": "No answer from the driver since the count of <when></when>.",
-        "settledWithoutDriver": "Settled without the driver's answer",
+        "settledWithoutDriver": "Decided without the driver's answer",
         "answerTitle": "Driver's answer",
         "lateAnswerTitle": "Driver's late answer",
         "agreed": "Agrees with the count",
@@ -6234,6 +6234,9 @@
       "pendingDeclared": "Hand-over of <amount></amount> declared. Waiting for the count.",
       "pendingCounted": "Your cash was counted. Answer the count.",
       "pendingOpen": "View the hand-over",
+      "settledTitle": "Gap handled without you",
+      "settledBody": "The gap in the cash counted on <when></when> was handled without your answer. You can still answer.",
+      "settledOpen": "Answer",
       "loadError": "The cash could not be loaded.",
       "loadRetry": "Try again",
       "queuedBlock": "A cash entry is waiting to be sent. Send it before you hand over your cash."
@@ -6286,7 +6289,7 @@
       "escalatedBody": "Management is handling the gap.",
       "answerBefore": "Answer before <when></when>, otherwise GOFAST decides without you.",
       "answerOverdue": "The time to answer is over (<when></when>). GOFAST may decide without you: answer now.",
-      "settledWithout": "GOFAST settled this gap without your answer. You can still answer: your answer is kept with the decision.",
+      "settledWithout": "GOFAST handled this gap without your answer. You can still answer: your answer is kept with the decision.",
       "lateTitle": "Answer saved",
       "lateBody": "GOFAST had already decided on this gap without your answer. Your answer is kept with it."
     },

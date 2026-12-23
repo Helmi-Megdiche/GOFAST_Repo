@@ -633,7 +633,7 @@ test("R702 R704 DR29 T27 after the delay the accountant settles with a note kept
   expect(posts(api)).toEqual([]);
   await panel.getByRole("textbox", { name: NOTE }).fill("Livreur injoignable");
   await panel.getByRole("button", { name: "Valider et clôturer" }).click();
-  await expect(panel).toContainText("Réglé sans la réponse du livreur");
+  await expect(panel).toContainText("Décidé sans la réponse du livreur");
   await expect(panel.locator("form")).toHaveCount(0);
   expect(posts(api)[0]!.body).toEqual({
     decision: "justified",
@@ -718,7 +718,7 @@ test("R702 T27 a late answer is shown beside the decision taken without the driv
   });
   await page.goto(`/fr/caisses?caisse=${SILENT}`);
   const panel = panelOf(page);
-  await expect(panel).toContainText("Réglé sans la réponse du livreur");
+  await expect(panel).toContainText("Décidé sans la réponse du livreur");
   await expect(panel).toContainText("Réponse tardive du livreur");
   await expect(panel).toContainText("14 décembre 2026");
   await expect(panel).toContainText("Pas d'accord avec le comptage");
