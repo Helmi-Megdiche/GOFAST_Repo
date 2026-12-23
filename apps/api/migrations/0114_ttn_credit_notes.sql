@@ -1,4 +1,4 @@
--- RA10 (FIN-03, FIN-04, R602 R603 R604, T23; 0113 is held by another branch): the issued credit notes go to TTN through the outbox of 0066.
+-- RA10 (FIN-03, FIN-04, R602 R603 R604, T23; after the kept alerts list of 0113): the issued credit notes go to TTN through the outbox of 0066.
 --
 -- * One table for both documents: a row is an invoice OR a credit note (`document_id`). The credit note's row is inserted by a trigger in
 --   the transaction that issues it (R604: none is lost); the ones issued before this migration are queued below.
@@ -79,7 +79,7 @@ alter table gestion.staff_alerts add constraint staff_alerts_kind
   check (kind in ('ceilingWarn', 'cashCeiling', 'cashNotRemitted', 'cashGap', 'cashCollectionGap', 'cashEscalated',
          'proofCodeRepeated', 'proofRejected', 'proofTampered', 'proofStateChanged', 'missionRefusals',
          'proofFar', 'driverAlertsRepeated', 'ttnDown', 'ttnRejected', 'confirmationWaiting', 'attemptsExhausted',
-         'agentValidationRequested', 'ttnDuplicate', 'ttnCreditNoteRejected'));
+         'agentValidationRequested', 'proofMissing', 'ttnDuplicate', 'ttnCreditNoteRejected'));
 
 -- ---- the steps of the worker, keyed on the document --------------------------------------------------------------------------------
 grant create on schema gestion to fastgo_invoice_writer;

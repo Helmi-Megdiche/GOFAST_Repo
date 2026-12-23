@@ -2145,14 +2145,24 @@
           "ttnDuplicate": "Order <n></n>: TTN says it already received this document but cannot find it, check with TTN",
           "confirmationWaiting": "Order <n></n>: waiting too long for confirmation",
           "attemptsExhausted": "Order <n></n>: last delivery attempt failed, return to be decided",
-          "agentValidationRequested": "Order <n></n>: the driver is waiting for your validation"
+          "agentValidationRequested": "Order <n></n>: the driver is waiting for your validation",
+          "proofMissing": "Order <n></n>: the driver arrived long ago and there is still no proof of delivery"
         },
         "dismissFor": "Dismiss the alert: {text}",
         "openOrderFor": "Open the order: {text}",
         "openDriverFor": "Open the driver: {text}",
         "openParcelsFor": "See the parcels to validate: {text}",
         "named": "{text}, {time}",
-        "ranked": "{text} ({rank})"
+        "ranked": "{text} ({rank})",
+        "openCash": "See the cash desks",
+        "openCashFor": "See the cash desks: {text}",
+        "openInvoices": "See the invoices",
+        "openInvoicesFor": "See the invoices: {text}"
+      },
+      "bell": {
+        "label": "{count, plural, one {Alerts, # to handle} other {Alerts, # to handle}}",
+        "over": "<n>99+</n>",
+        "none": "Alerts"
       }
     },
     "orders": {
@@ -3045,7 +3055,8 @@
         "unconfirmed": "Orders waiting too long for confirmation",
         "claims": "Critical claims",
         "open": "Open",
-        "openFor": "Open: {label}"
+        "openFor": "Open: {label}",
+        "alerts": "{count, plural, one {<n>#</n> alert} other {<n>#</n> alerts}}"
       },
       "counts": {
         "title": "Activity",
@@ -5574,6 +5585,70 @@
         "link": "Weekly control",
         "toCheck": "{count, plural, one {<n>#</n> week to check} other {<n>#</n> weeks to check}}",
         "text": "Weekly control of management"
+      }
+    },
+    "alerts": {
+      "title": "Alerts",
+      "subtitle": "The alerts for your role.",
+      "tabs": {
+        "label": "Alert state",
+        "open": "To handle",
+        "openCount": "To handle (<n></n>)",
+        "handled": "Handled",
+        "all": "All"
+      },
+      "kindLabel": "Alert type",
+      "allKinds": "All types",
+      "today": "Today",
+      "yesterday": "Yesterday",
+      "meta": "<time></time> · <rule></rule>",
+      "metaDriver": "<time></time> · <driver></driver> · <rule></rule>",
+      "handledBy": "Handled by <name></name>, <time></time>",
+      "settledItself": "Settled by itself, <time></time>",
+      "handle": "Mark as handled",
+      "reopen": "Reopen",
+      "handleFor": "Mark as handled: {text}",
+      "reopenFor": "Reopen: {text}",
+      "done": {
+        "handled": "Alert marked as handled.",
+        "reopened": "Alert reopened."
+      },
+      "problem": {
+        "settled": "This alert settled by itself: it cannot be reopened.",
+        "gone": "This alert no longer exists.",
+        "denied": "Your role cannot change this alert.",
+        "unavailable": "The change was not saved. Try again."
+      },
+      "empty": {
+        "open": "No alert to handle.",
+        "handled": "No handled alert.",
+        "all": "No alerts."
+      },
+      "loading": "Loading alerts…",
+      "error": "The alerts could not be loaded.",
+      "retry": "Try again",
+      "kinds": {
+        "missionRefusals": "Repeated refusals",
+        "ceilingWarn": "Cash ceiling close",
+        "cashCeiling": "Cash ceiling reached",
+        "cashNotRemitted": "Cash not handed in",
+        "cashGap": "Cash gap",
+        "cashCollectionGap": "Collection gap",
+        "cashEscalated": "Gap escalated to management",
+        "proofFar": "Handed over far away",
+        "proofCodeRepeated": "Repeated hand-over code",
+        "proofRejected": "Proof rejected",
+        "proofTampered": "Altered proof",
+        "proofStateChanged": "State changed after proof",
+        "proofMissing": "Missing proof",
+        "driverAlertsRepeated": "Repeated driver alerts",
+        "ttnDown": "TTN unreachable",
+        "ttnRejected": "Invoice refused by TTN",
+        "ttnCreditNoteRejected": "Credit note refused by TTN",
+        "ttnDuplicate": "TTN duplicate not found",
+        "confirmationWaiting": "Waiting for confirmation",
+        "attemptsExhausted": "Last attempt failed",
+        "agentValidationRequested": "Validation requested"
       }
     }
   },

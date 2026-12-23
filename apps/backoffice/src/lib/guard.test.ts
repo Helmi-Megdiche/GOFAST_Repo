@@ -1,3 +1,4 @@
+import { BACKOFFICE_ROLES } from "@fastgo/domain";
 import { describe, expect, it } from "vitest";
 import { afterSignInPath, guardDecision, type MeLike } from "./guard";
 
@@ -185,5 +186,16 @@ describe("afterSignInPath: back to the same page with the same filters (#231)", 
   it("never returns a protocol-relative address", () => {
     for (const next of ["/commandes//evil.example", "/commandes/.//x", "/commandes/..//commandes"])
       expect(afterSignInPath("agent", next).startsWith("//"), next).toBe(false);
+  });
+});
+
+describe("RA7 the alerts page", () => {
+  it("is open to every back-office role, and can be returned to after sign-in", () => {
+    for (const role of BACKOFFICE_ROLES) {
+      expect(guardDecision(staff(role), { kind: "slug", slug: "alertes" })).toEqual({
+        action: "allow",
+      });
+      expect(afterSignInPath(role, "/alertes?etat=toutes")).toBe("/alertes?etat=toutes");
+    }
   });
 });

@@ -143,7 +143,11 @@ export const NAV_ITEMS: readonly NavItem[] = NAV_GROUPS.flatMap((g) => g.items);
 export const itemOfSlug = (slug: string): NavItem | undefined =>
   NAV_ITEMS.find((i) => i.slug === slug);
 
+/** Pages with no sidebar item that every back-office role may open (RA7: each role reads its own alerts). */
+export const PAGES_FOR_ALL: readonly string[] = ["alertes"];
+
 export const canOpen = (role: BackofficeRole, slug: string): boolean => {
+  if (PAGES_FOR_ALL.includes(slug)) return true;
   const item = itemOfSlug(slug);
   return item !== undefined && hasAccess(role, item.rows);
 };

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   ALERT_KINDS,
   CASH_ALERT_KINDS,
+  LIVE_EVENTS,
   addAlert,
   alertNames,
   alertTarget,
@@ -9,6 +10,7 @@ import {
   createSeen,
   liveUrl,
   parseAlert,
+  parseAlertUpdate,
   parseFrame,
   type LiveAlert,
 } from "./live";
@@ -56,6 +58,44 @@ describe("alert kinds", () => {
     // A role without the parcels screen keeps the usual rule.
     expect(alertTarget(asked, "accountant")).toBeNull();
   });
+});
+
+describe("RA7 the kept list", () => {
+  it("reads alert.updated, and only a well formed one", () => {
+    expect(LIVE_EVENTS).toContain("alert.updated");
+    const data = { alert_id: ID, state: "handled", recipient_role: "agent" };
+    expect(parseAlertUpdate(data)).toEqual({ alert_id: ID, state: "handled" });
+    expect(parseAlertUpdate({ ...data, state: "closed" })).toBeNull();
+    expect(parseAlertUpdate({ ...data, alert_id: 4 })).toBeNull();
+  });
+  it("R407 reads a proofMissing alert and leads to its order", () => {
+    expect(ALERT_KINDS).toContain("proofMissing");
+    const missing = alert({ kind: "proofMissing", rule: "R407", recipient_role: "agent" });
+    expect(parseAlert({ ...missing })).toEqual(missing);
+    expect(alertTarget(missing, "agent")).toEqual({ kind: "order", path: `/commandes/${ID}` });
+  });
+  it("leads a count or a gap to the cash screen, a ceiling to the driver, and to the cash screen without that right", () => {
+    const gap = alert({ kind: "cashGap", order_id: null, tracking_number: null, driver_id: ID });
+    expect(alertTarget(gap, "accountant")).toEqual({ kind: "cash", path: "/caisses" });
+    expect(alertTarget(gap, "management")).toEqual({ kind: "cash", path: "/caisses" });
+    const ceiling = { ...gap, kind: "ceilingWarn" as const };
+    expect(alertTarget(ceiling, "logistics")).toEqual({ kind: "driver", path: `/livreurs/${ID}` });
+    expect(alertTarget(ceiling, "accountant")).toEqual({ kind: "cash", path: "/caisses" });
+    expect(alertTarget(gap, "customer_service")).not.toEqual({ kind: "cash", path: "/caisses" });
+  });
+  it("leads a TTN alert to the invoices when nothing better may be opened", () => {
+    const down = alert({ kind: "ttnDown", order_id: null, tracking_number: null });
+    expect(alertTarget(down, "accountant")).toEqual({ kind: "invoices", path: "/factures" });
+    expect(alertTarget(down, "logistics")).toBeNull();
+  });
+  it.each(["ttnRejected", "ttnCreditNoteRejected", "ttnDuplicate"] as const)(
+    "R604 a %s of a monthly invoice (no order) leads to the invoices",
+    (kind) => {
+      const none = alert({ kind, rule: "R604", order_id: null, tracking_number: null });
+      expect(parseAlert({ ...none })).toEqual(none);
+      expect(alertTarget(none, "accountant")).toEqual({ kind: "invoices", path: "/factures" });
+    },
+  );
 });
 
 describe("liveUrl", () => {

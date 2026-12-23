@@ -401,6 +401,10 @@ paths:
     $ref: paths/staff-invitation-accept.yaml
   /v1/parcel-labels:
     $ref: paths/parcel-labels.yaml
+  /v1/alerts:
+    $ref: paths/alerts.yaml
+  /v1/alerts/{id}:
+    $ref: paths/alert.yaml
 components:
   schemas:
     # LIVE1: the frames of the WebSocket at /v1/live. Not an HTTP route, so not under `paths`; the protocol is in live.md.
@@ -417,6 +421,8 @@ components:
       $ref: schemas/live.yaml#/LiveMissionStatus
     LiveAlertCreated:
       $ref: schemas/live.yaml#/LiveAlertCreated
+    LiveAlertUpdated:
+      $ref: schemas/live.yaml#/LiveAlertUpdated
     StaffAlertKind:
       $ref: schemas/live.yaml#/StaffAlertKind
     # LIVE3: the `data` of `driver.mission`, sent to the driver app.
