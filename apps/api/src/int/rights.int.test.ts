@@ -617,7 +617,10 @@ const DRIVER_WRITER: Record<string, Rights> = {
     },
   },
   "core.driver_profiles": {
-    c: { SELECT: ["driver_id", "inspection_until", "insurance_until", "vehicle_kind"] },
+    // RB4 (0119): licence_until, for the drivers list
+    c: {
+      SELECT: ["driver_id", "inspection_until", "insurance_until", "licence_until", "vehicle_kind"],
+    },
   },
   "core.driver_zones": { c: { SELECT: ["driver_id", "zone_id"] } },
   // GH-205 DA2 (0027): set_driver_duty reads the two columns of the missions that block going off duty, and writes the availability.
@@ -1218,6 +1221,7 @@ const ORDER_WRITER: Record<string, Rights> = {
         "driver_id",
         "end_reason",
         "expires_at",
+        "finished_at", // RB4 (0119): core.driver_performance
         "id",
         "kind",
         "offered_at",

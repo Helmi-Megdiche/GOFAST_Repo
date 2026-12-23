@@ -1404,8 +1404,34 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.drivers.create.sending` | جارٍ الإنشاء… | Création… | [ ] |
 | `backoffice.drivers.create.submit` | إنشاء الحساب | Créer le compte | [ ] |
 | `backoffice.drivers.create.title` | إضافة سائق | Ajouter un livreur | [ ] |
+| `backoffice.drivers.detail.activity.error` | تعذّر تحميل نشاط هذا السائق. | Impossible de charger l'activité de ce livreur. | [ ] |
+| `backoffice.drivers.detail.activity.loading` | جارٍ تحميل النشاط… | Chargement de l'activité… | [ ] |
+| `backoffice.drivers.detail.activity.missions` | المهام خلال 30 يومًا | Courses 30 j | [ ] |
+| `backoffice.drivers.detail.activity.missionsDetail` | عمليات الاستلام والتسليم | Collectes et livraisons | [ ] |
+| `backoffice.drivers.detail.activity.noMission` | لا توجد مهمة منتهية خلال هذه الفترة. | Aucune course terminée sur la période. | [ ] |
+| `backoffice.drivers.detail.activity.noTimed` | لا يوجد تسليم بموعد محدَّد. | Aucune livraison avec un délai promis. | [ ] |
+| `backoffice.drivers.detail.activity.onTime` | في الموعد | Dans le délai | [ ] |
+| `backoffice.drivers.detail.activity.onTimeDetail` | تسليمات في الموعد: <onTime></onTime> من <total></total> | {count, plural, one {<onTime></onTime> livraison sur <total></total> à l'heure} other {<onTime></onTime> livraisons sur <total></total> à l'heure}} | [ ] |
+| `backoffice.drivers.detail.activity.period` | من <from></from> إلى <to></to>. | Du <from></from> au <to></to>. | [ ] |
+| `backoffice.drivers.detail.activity.retry` | إعادة المحاولة | Réessayer | [ ] |
+| `backoffice.drivers.detail.activity.success` | نسبة النجاح | Réussite | [ ] |
+| `backoffice.drivers.detail.activity.successDetail` | المهام الناجحة: <succeeded></succeeded> من <total></total> | {count, plural, one {<succeeded></succeeded> réussie sur <total></total>} other {<succeeded></succeeded> réussies sur <total></total>}} | [ ] |
 | `backoffice.drivers.detail.back` | السائقون | Livreurs | [ ] |
 | `backoffice.drivers.detail.blocked` | التأمين أو الفحص الفني منتهٍ أو غير مسجَّل: لا يمكن إسناد مهام إلى هذا السائق (R302). | Assurance ou visite technique expirée ou manquante : ce livreur ne peut pas être assigné (R302). | [ ] |
+| `backoffice.drivers.detail.cash.due` | يجب التسليم قبل <date></date> | À remettre avant le <date></date> | [ ] |
+| `backoffice.drivers.detail.cash.error` | تعذّر تحميل صندوق هذا السائق. | Impossible de charger la caisse de ce livreur. | [ ] |
+| `backoffice.drivers.detail.cash.extra` | الزيادة: <amount></amount> | En trop : <amount></amount> | [ ] |
+| `backoffice.drivers.detail.cash.gaps` | الفروقات خلال 30 يومًا | Écarts sur 30 j | [ ] |
+| `backoffice.drivers.detail.cash.handover` | تسليم النقد | Remise des espèces | [ ] |
+| `backoffice.drivers.detail.cash.link` | عرض الصناديق | Voir les caisses | [ ] |
+| `backoffice.drivers.detail.cash.loading` | جارٍ تحميل الصندوق… | Chargement de la caisse… | [ ] |
+| `backoffice.drivers.detail.cash.meterText` | {held} من {ceiling}: {state} | {held} sur {ceiling} : {state} | [ ] |
+| `backoffice.drivers.detail.cash.missing` | النقص: <amount></amount> | Manquant : <amount></amount> | [ ] |
+| `backoffice.drivers.detail.cash.noGap` | لا يوجد فرق | Aucun écart | [ ] |
+| `backoffice.drivers.detail.cash.nothingDue` | لا يوجد ما يجب تسليمه | Rien à remettre | [ ] |
+| `backoffice.drivers.detail.cash.of` | <held></held> من <ceiling></ceiling> | <held></held> sur <ceiling></ceiling> | [ ] |
+| `backoffice.drivers.detail.cash.retry` | إعادة المحاولة | Réessayer | [ ] |
+| `backoffice.drivers.detail.cash.title` | الصندوق | Caisse | [ ] |
 | `backoffice.drivers.detail.devices.cancel` | تراجع | Annuler | [ ] |
 | `backoffice.drivers.detail.devices.confirm` | نعم، إلغاء | Oui, révoquer | [ ] |
 | `backoffice.drivers.detail.devices.confirmText` | لن يتمكن الهاتف من تسجيل الدخول وسيصبح السائق خارج الخدمة. يتم تسجيل هذا الإجراء. | Le téléphone ne pourra plus se connecter et le livreur passera hors service. Cette action est enregistrée. | [ ] |
@@ -1447,6 +1473,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.drivers.detail.devices.revoking` | جارٍ الإلغاء… | Révocation… | [ ] |
 | `backoffice.drivers.detail.devices.title` | الهواتف | Téléphones | [ ] |
 | `backoffice.drivers.detail.devices.unnamed` | هاتف بلا اسم | Téléphone sans nom | [ ] |
+| `backoffice.drivers.detail.documentsTitle` | الوثائق | Documents | [ ] |
 | `backoffice.drivers.detail.edit.dateHint` | أفرغ الحقل لمحو التاريخ. | Videz le champ pour effacer la date. | [ ] |
 | `backoffice.drivers.detail.edit.errors.busy` | الخادم مشغول: لم يُحفظ شيء. أعد المحاولة. | Le serveur est occupé : rien n'a été enregistré. Réessayez. | [ ] |
 | `backoffice.drivers.detail.edit.errors.dateIncomplete` | تاريخ غير مكتمل: أكمل كتابته أو أفرغ الحقل. | Date incomplète : terminez de la saisir ou videz le champ. | [ ] |
@@ -1454,6 +1481,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.drivers.detail.edit.errors.form` | تم رفض بعض القيم. راجع الملف. | Certaines valeurs sont refusées. Vérifiez la fiche. | [ ] |
 | `backoffice.drivers.detail.edit.errors.inspection_until` | تاريخ الفحص غير صالح. | Date de visite invalide. | [ ] |
 | `backoffice.drivers.detail.edit.errors.insurance_until` | تاريخ التأمين غير صالح. | Date d'assurance invalide. | [ ] |
+| `backoffice.drivers.detail.edit.errors.licence_until` | تاريخ رخصة السياقة غير صالح. | Date de permis invalide. | [ ] |
 | `backoffice.drivers.detail.edit.errors.notFound` | لم يعد هذا السائق موجودًا. | Ce livreur n'existe plus. | [ ] |
 | `backoffice.drivers.detail.edit.errors.unavailable` | الخدمة لا تستجيب: لم يُحفظ شيء. | Le service ne répond pas : rien n'a été enregistré. | [ ] |
 | `backoffice.drivers.detail.edit.errors.unsure` | انقطع الاتصال: قد لا يكون الملف قد حُفظ. أعد المحاولة، فلا خطر في ذلك. | La connexion a été coupée : la fiche n'est peut-être pas enregistrée. Réessayez, c'est sans risque. | [ ] |
@@ -1461,6 +1489,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.drivers.detail.edit.errors.zones` | لا يمكن إسناد منطقة أو أكثر. أزل المناطق المعطّلة وأعد المحاولة. | Une ou plusieurs zones ne peuvent pas être données. Retirez les zones désactivées et recommencez. | [ ] |
 | `backoffice.drivers.detail.edit.inspection` | الفحص الفني ساري حتى | Visite technique valable jusqu'au | [ ] |
 | `backoffice.drivers.detail.edit.insurance` | التأمين ساري حتى | Assurance valable jusqu'au | [ ] |
+| `backoffice.drivers.detail.edit.licence` | رخصة السياقة سارية حتى | Permis valable jusqu'au | [ ] |
 | `backoffice.drivers.detail.edit.noChange` | لا توجد تغييرات للحفظ. | Aucun changement à enregistrer. | [ ] |
 | `backoffice.drivers.detail.edit.retryBusy` | إعادة محاولة الحفظ | Réessayer l'enregistrement | [ ] |
 | `backoffice.drivers.detail.edit.save` | حفظ | Enregistrer | [ ] |
@@ -1473,10 +1502,13 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.drivers.detail.edit.zonesHint` | يحلّ الاختيار محلّ القائمة الحالية. لا يمكن إسناد سوى المناطق النشطة. | La sélection remplace la liste actuelle. Seules les zones actives peuvent être données. | [ ] |
 | `backoffice.drivers.detail.edit.zonesLoading` | جارٍ تحميل المناطق… | Chargement des zones… | [ ] |
 | `backoffice.drivers.detail.error` | تعذّر تحميل هذا السائق. | Impossible de charger ce livreur. | [ ] |
+| `backoffice.drivers.detail.identityTitle` | المركبة والاتصال | Véhicule et coordonnées | [ ] |
 | `backoffice.drivers.detail.inspection` | الفحص الفني | Visite technique | [ ] |
 | `backoffice.drivers.detail.insurance` | التأمين | Assurance | [ ] |
 | `backoffice.drivers.detail.lastSeen` | آخر ظهور | Dernière connexion | [ ] |
+| `backoffice.drivers.detail.licence` | رخصة السياقة | Permis | [ ] |
 | `backoffice.drivers.detail.loading` | جارٍ تحميل السائق… | Chargement du livreur… | [ ] |
+| `backoffice.drivers.detail.noDate` | لم يُدخَل أي تاريخ | Aucune date saisie | [ ] |
 | `backoffice.drivers.detail.notFound.text` | هذا السائق غير موجود. | Ce livreur n'existe pas. | [ ] |
 | `backoffice.drivers.detail.notFound.title` | السائق غير موجود | Livreur introuvable | [ ] |
 | `backoffice.drivers.detail.notSet` | غير مسجَّل | Non renseigné | [ ] |
@@ -1484,14 +1516,14 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.drivers.detail.platform` | الجهاز | Appareil | [ ] |
 | `backoffice.drivers.detail.retry` | إعادة المحاولة | Réessayer | [ ] |
 | `backoffice.drivers.detail.saved` | تم حفظ الملف. | Fiche enregistrée. | [ ] |
-| `backoffice.drivers.detail.until` | ساري حتى <date></date> | Valable jusqu'au <date></date> | [ ] |
+| `backoffice.drivers.detail.until` | تاريخ الانتهاء: <date></date> | Valable jusqu'au <date></date> | [ ] |
 | `backoffice.drivers.detail.vehicle` | المركبة | Véhicule | [ ] |
-| `backoffice.drivers.detail.vehicleTitle` | المركبة والوثائق | Véhicule et papiers | [ ] |
 | `backoffice.drivers.detail.zonesNone` | لا توجد منطقة: لا يمكن إسناد أي مهمة إلى هذا السائق. | Aucune zone : ce livreur ne peut recevoir aucune mission. | [ ] |
 | `backoffice.drivers.detail.zonesTitle` | المناطق المغطاة | Zones couvertes | [ ] |
 | `backoffice.drivers.list.caption` | قائمة السائقين | Liste des livreurs | [ ] |
-| `backoffice.drivers.list.columns.inspection` | الفحص الفني | Visite technique | [ ] |
+| `backoffice.drivers.list.columns.inspection` | الفحص الفني | Visite | [ ] |
 | `backoffice.drivers.list.columns.insurance` | التأمين | Assurance | [ ] |
+| `backoffice.drivers.list.columns.licence` | رخصة السياقة | Permis | [ ] |
 | `backoffice.drivers.list.columns.name` | السائق | Livreur | [ ] |
 | `backoffice.drivers.list.columns.phone` | الهاتف | Téléphone | [ ] |
 | `backoffice.drivers.list.columns.state` | الحالة | État | [ ] |
@@ -1513,11 +1545,22 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.drivers.list.retry` | إعادة المحاولة | Réessayer | [ ] |
 | `backoffice.drivers.list.summary` | {count, plural, =0 {لا سائقين في هذه الصفحة} one {سائق واحد في هذه الصفحة} two {سائقان في هذه الصفحة} few {# سائقين في هذه الصفحة} many {# سائقًا في هذه الصفحة} other {# سائق في هذه الصفحة}} · الصفحة {page} | {count, plural, one {# livreur sur cette page} other {# livreurs sur cette page}} · Page {page} | [ ] |
 | `backoffice.drivers.list.zonesCount` | {count, plural, =0 {بلا مناطق} one {منطقة واحدة} two {منطقتان} few {# مناطق} many {# منطقة} other {# منطقة}} | {count, plural, =0 {Aucune zone} one {# zone} other {# zones}} | [ ] |
-| `backoffice.drivers.papers.expired` | منتهي | Expirée | [ ] |
-| `backoffice.drivers.papers.missing` | غير مسجَّل | Non renseignée | [ ] |
-| `backoffice.drivers.papers.ok` | ساري | À jour | [ ] |
+| `backoffice.drivers.papers.inspection.ends` | {days, plural, zero {ينتهي اليوم} one {ينتهي خلال يوم واحد} two {ينتهي خلال يومين} few {ينتهي خلال # أيام} many {ينتهي خلال # يومًا} other {ينتهي خلال # يوم}} | {days, plural, =0 {Expire aujourd'hui} one {Expire dans # j} other {Expire dans # j}} | [ ] |
+| `backoffice.drivers.papers.inspection.expired` | منتهٍ | Expirée | [ ] |
+| `backoffice.drivers.papers.inspection.missing` | غير مسجَّل | Non renseignée | [ ] |
+| `backoffice.drivers.papers.inspection.ok` | ساري | À jour | [ ] |
+| `backoffice.drivers.papers.insurance.ends` | {days, plural, zero {ينتهي اليوم} one {ينتهي خلال يوم واحد} two {ينتهي خلال يومين} few {ينتهي خلال # أيام} many {ينتهي خلال # يومًا} other {ينتهي خلال # يوم}} | {days, plural, =0 {Expire aujourd'hui} one {Expire dans # j} other {Expire dans # j}} | [ ] |
+| `backoffice.drivers.papers.insurance.expired` | منتهٍ | Expirée | [ ] |
+| `backoffice.drivers.papers.insurance.missing` | غير مسجَّل | Non renseignée | [ ] |
+| `backoffice.drivers.papers.insurance.ok` | ساري | À jour | [ ] |
+| `backoffice.drivers.papers.licence.ends` | {days, plural, zero {تنتهي اليوم} one {تنتهي خلال يوم واحد} two {تنتهي خلال يومين} few {تنتهي خلال # أيام} many {تنتهي خلال # يومًا} other {تنتهي خلال # يوم}} | {days, plural, =0 {Expire aujourd'hui} one {Expire dans # j} other {Expire dans # j}} | [ ] |
+| `backoffice.drivers.papers.licence.expired` | منتهية | Expiré | [ ] |
+| `backoffice.drivers.papers.licence.missing` | غير مسجَّلة | Non renseigné | [ ] |
+| `backoffice.drivers.papers.licence.ok` | سارية | À jour | [ ] |
 | `backoffice.drivers.platform.android` | أندرويد | Android | [ ] |
 | `backoffice.drivers.platform.ios` | آيفون (يجب أن يبقى التطبيق مفتوحًا) | iPhone (l'application doit rester ouverte) | [ ] |
+| `backoffice.drivers.renewals.detail` | خلال 30 يومًا | Sous 30 jours | [ ] |
+| `backoffice.drivers.renewals.label` | وثائق يجب تجديدها | Documents à renouveler | [ ] |
 | `backoffice.drivers.vehicles.moto` | دراجة نارية | Moto | [ ] |
 | `backoffice.drivers.vehicles.scooter` | سكوتر | Scooter | [ ] |
 | `backoffice.drivers.vehicles.utilitaire_leger` | شاحنة خفيفة | Utilitaire léger | [ ] |

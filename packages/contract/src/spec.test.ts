@@ -2093,11 +2093,12 @@ describe("GH-223 P1b dispatch queue, driver suggestions, driver profile, phone a
     expect(Object.keys(patch.op.responses as Json)).not.toContain("409");
   });
 
-  it("R302 G-41: the profile has zones, a provisional vehicle_kind list, and the two expiry dates from BO-11", () => {
+  it("R302 G-41: the profile has zones, a provisional vehicle_kind list, and the three expiry dates of BO-11", () => {
     expect(Object.keys(props("DriverProfile")).sort()).toEqual([
       "driver_id",
       "inspection_until",
       "insurance_until",
+      "licence_until",
       "vehicle_kind",
       "zones",
     ]);
@@ -2108,6 +2109,9 @@ describe("GH-223 P1b dispatch queue, driver suggestions, driver profile, phone a
     expect(text(props("DriverProfile").insurance_until)).toContain('"format":"date"');
     expect(text(props("DriverProfile").insurance_until)).toContain("BO-11");
     expect(text(props("DriverProfile").inspection_until)).toContain('"format":"date"');
+    expect(text(props("DriverProfile").licence_until)).toContain('"format":"date"');
+    expect(text(props("DriverProfile").licence_until)).toContain("never blocks");
+    expect(text(props("DriverProfileChange").licence_until)).toContain('"format":"date"');
     expect(schemas.DriverProfileChange?.minProperties).toBe(1);
     expect(schemas.DriverProfileChange?.additionalProperties).toBe(false);
   });
@@ -2327,6 +2331,8 @@ describe("GH-223 P1b dispatch queue, driver suggestions, driver profile, phone a
       "createDriver",
       "getDispatchMap",
       "getDriver",
+      "getDriverCash",
+      "getDriverPerformance",
       "getDriverProfile",
       "listDispatchDrivers",
       "listDispatchOffers",
@@ -2356,11 +2362,13 @@ describe("GH-223 P1b dispatch queue, driver suggestions, driver profile, phone a
       "inspection_until",
       "insurance_until",
       "last_seen_at",
+      "licence_until",
       "name",
       "on_duty",
       "papers",
       "phone",
       "phone_registration_until",
+      "renewals",
       "vehicle_kind",
       "zones",
     ]);
@@ -2370,7 +2378,7 @@ describe("GH-223 P1b dispatch queue, driver suggestions, driver profile, phone a
     expect(text(props("DriverListItem").last_seen_at)).toContain('"null"');
     expect(text(props("DriverListItem").vehicle_kind)).toContain("VehicleKind");
     expect(text(props("DriverListItem").insurance_until)).toContain('"format":"date"');
-    expect(schemas.DriverList?.required).toEqual(["items", "next_cursor"]);
+    expect(schemas.DriverList?.required).toEqual(["items", "next_cursor", "renewals_total"]);
   });
 
   it("DR19 BO-11 GH-223: GET /v1/drivers/{id} returns one list row, same roles as the list, 404 when unknown", () => {
@@ -2413,7 +2421,7 @@ describe("GH-223 P1b dispatch queue, driver suggestions, driver profile, phone a
     expect(rolesOf("listDevices")).toEqual(["admin", "driver", "logistics"]);
   });
 
-  it("R302 GH-223: paper states are ok, expired, missing; expired and missing block assignment; GES-03 is L2", () => {
+  it("R302 GH-223: paper states are ok, expired, missing; an insurance or inspection expired or missing blocks assignment, the licence never; GES-03 is L2", () => {
     expect(schemas.PaperState?.enum).toEqual(["ok", "expired", "missing"]);
     const d = String(schemas.PaperState?.description);
     expect(d).toContain("R302");
@@ -2424,8 +2432,58 @@ describe("GH-223 P1b dispatch queue, driver suggestions, driver profile, phone a
     expect(desc).not.toMatch(/GES-03|expiresSoon/);
     expect(desc).toContain("DR19");
     expect(desc).toMatch(/`phone`[^.]*DR19[^.]*dispatch-drivers/s);
-    expect(Object.keys(props("DriverPapers")).sort()).toEqual(["inspection", "insurance"]);
-    expect(schemas.DriverPapers?.required).toEqual(["insurance", "inspection"]);
+    expect(Object.keys(props("DriverPapers")).sort()).toEqual([
+      "inspection",
+      "insurance",
+      "licence",
+    ]);
+    expect(schemas.DriverPapers?.required).toEqual(["licence", "insurance", "inspection"]);
+    expect(d).toContain("the licence never does");
+    expect(desc).toContain("a licence does not");
+    expect(schemas.DriverPaperKind?.enum).toEqual(["licence", "insurance", "inspection"]);
+    expect(schemas.DriverPaperRenewal?.required).toEqual(["paper", "until", "days_left"]);
+  });
+
+  it("BO-11 DR19: the performance of a driver is an addition read by Dir, Ops, Log, Adm, counts only, no replay, 404", () => {
+    const o = find("getDriverPerformance");
+    expect([o.method, o.path]).toEqual(["GET", "/v1/drivers/{id}/performance"]);
+    expect(rolesOf("getDriverPerformance")).toEqual(rolesOf("listDrivers"));
+    expect([o.op["x-cahier"], o.op["x-replay"]]).toEqual(["addition", "none"]);
+    expect(Object.keys(o.op.responses as Json)).toEqual(
+      expect.arrayContaining(["200", "400", "401", "403", "404", "500"]),
+    );
+    expect(schemas.DriverPerformance?.required).toEqual([
+      "driver_id",
+      "from",
+      "to",
+      "missions",
+      "succeeded",
+      "deliveries_timed",
+      "deliveries_on_time",
+    ]);
+  });
+
+  it("BO-11 DR27: the cash of a driver is an addition read by the five cash readers, never Admin or the driver, no replay, 404", () => {
+    const o = find("getDriverCash");
+    expect([o.method, o.path]).toEqual(["GET", "/v1/drivers/{id}/cash"]);
+    expect(rolesOf("getDriverCash")).toEqual([
+      "accountant",
+      "cashier",
+      "logistics",
+      "management",
+      "operations",
+    ]);
+    expect([o.op["x-cahier"], o.op["x-replay"]]).toEqual(["addition", "none"]);
+    expect(Object.keys(o.op.responses as Json)).toEqual(
+      expect.arrayContaining(["200", "400", "401", "403", "404", "500"]),
+    );
+    expect(schemas.DriverCash?.required).toEqual([
+      "driver_id",
+      "ceilings",
+      "handover_due_at",
+      "late",
+      "gaps",
+    ]);
   });
 
   it("GH-223: no active_device_id in the drivers schemas; device_platform is the device with the latest last_seen_at", () => {

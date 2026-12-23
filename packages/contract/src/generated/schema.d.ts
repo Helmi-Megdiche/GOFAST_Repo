@@ -1022,7 +1022,7 @@ export interface paths {
         };
         /**
          * List the driver accounts with the state of their papers
-         * @description Addition to the cahier (BO-11; the table has no route for drivers). DR19: Direction, Opérations, Logistique and Admin read; every other role gets 403. Cursor pagination, ordered by `name`. Each row has the profile fields and `papers`, the state of the insurance and of the technical inspection (`PaperState`: `ok`, `expired`, `missing`, from R302 "avec assurance et visite à jour"). A paper that is `expired` or `missing` blocks assignment (R302). `phone` is shown to Direction and Opérations because DR19 gives them V on drivers (unlike dispatch-drivers, which is the DR08 working list). The row carries no device id; Logistique and Admin get devices from `GET /v1/devices`, and the phone's secret `device_id` is never returned (RV-45).
+         * @description Addition to the cahier (BO-11; the table has no route for drivers). DR19: Direction, Opérations, Logistique and Admin read; every other role gets 403. Cursor pagination, ordered by `name`. Each row has the profile fields, `papers`, the state of the licence, the insurance and the technical inspection (`PaperState`: `ok`, `expired`, `missing`), and `renewals`, the papers ended or ending within 30 days. An insurance or an inspection that is `expired` or `missing` blocks assignment (R302), a licence does not. `phone` is shown to Direction and Opérations because DR19 gives them V on drivers (unlike dispatch-drivers, which is the DR08 working list). The row carries no device id; Logistique and Admin get devices from `GET /v1/devices`, and the phone's secret `device_id` is never returned (RV-45).
          */
         get: operations["listDrivers"];
         put?: never;
@@ -1049,6 +1049,46 @@ export interface paths {
          * @description Addition to the cahier (BO-11 driver profile screen; the table has no route for drivers). Returns the same row as one entry of `GET /v1/drivers`. DR19: Direction, Opérations, Logistique and Admin read; every other role gets 403. Unknown driver: 404.
          */
         get: operations["getDriver"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/drivers/{id}/cash": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the cash a driver holds and their recent gaps
+         * @description Addition to the cahier (BO-11, screen A13). DR27, as `GET /v1/cash-sessions`: management, operations, logistics, accountant and cashier; every other role gets 403, Admin included. A driver reads their own cash in `GET /v1/cash-sessions` (EX17). Unknown driver: 404.
+         */
+        get: operations["getDriverCash"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/drivers/{id}/performance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read what a driver did over the last 30 days
+         * @description Addition to the cahier (BO-11, screen A13; the table has no route for drivers). DR19: Direction, Opérations, Logistique and Admin read; every other role gets 403. Unknown driver: 404. The rating (ESP-07) and the earnings (LIV-11, GES-06) are L2 and not here.
+         */
+        get: operations["getDriverPerformance"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1096,7 +1136,7 @@ export interface paths {
         head?: never;
         /**
          * Change a driver's zones, vehicle and papers
-         * @description Addition to the cahier (R302). DR19: Logistique and Admin only. Replay by state: sending values the profile already has changes nothing and answers 200. `zones` replaces the whole list; every id must be an active délégation, else 400 VALIDATION_FAILED on `zones`. The insurance and inspection dates are typed by staff until BO-11 (#62) stores the documents of the driver, then they come from the expiry of those documents. `vehicle_kind` is GOFAST's list (reponses-gofast.md); the mapping to parcels waits for GOFAST (G-41). Unknown driver: 404.
+         * @description Addition to the cahier (R302). DR19: Logistique and Admin only. Replay by state: sending values the profile already has changes nothing and answers 200. `zones` replaces the whole list; every id must be an active délégation, else 400 VALIDATION_FAILED on `zones`. The licence, insurance and inspection dates are typed by staff: only the dates are kept, never a copy of the paper (GES-02 is L2). `vehicle_kind` is GOFAST's list (reponses-gofast.md); the mapping to parcels waits for GOFAST (G-41). Unknown driver: 404.
          */
         patch: operations["updateDriverProfile"];
         trace?: never;
@@ -4434,6 +4474,21 @@ export interface components {
             /** @description By French name. Not paged, the map needs all of them. */
             items: components["schemas"]["DispatchZone"][];
         };
+        /** @description BO-11, DR27, screen A13: the cash a driver holds now against the ceilings (R304, R701), and the gaps of their sessions counted over the last 30 days in Africa/Tunis, today included (R703; the 30 days are PROVISIONAL, from the A13 mockup). Missing and extra money are never netted. */
+        DriverCash: {
+            ceilings: components["schemas"]["CashCeilings"];
+            driver_id: components["schemas"]["ResourceId"];
+            gaps: {
+                extra_millimes: components["schemas"]["Money"];
+                missing_millimes: components["schemas"]["Money"];
+                /** @description The sessions whose counted amount is not the expected one. */
+                sessions: number;
+            };
+            /** @description When the money held is due (as in `CashSessionFields`), from the oldest collection not yet counted. Null when nothing is held. */
+            handover_due_at: components["schemas"]["UtcTimestamp"] | null;
+            /** @description True when `handover_due_at` is past. A late driver gets no new cash mission (R304). */
+            late: boolean;
+        };
         /** @description BO-11. A new driver account (`createDriver`). */
         DriverCreate: {
             name: string;
@@ -4450,6 +4505,8 @@ export interface components {
             items: components["schemas"]["DriverListItem"][];
             /** @description Pass it as `cursor` for the next page. Null on the last page. */
             next_cursor: string | null;
+            /** @description How many papers are to renew (`DriverPaperRenewal`) over ALL the drivers of the list, not only this page. */
+            renewals_total: number;
         };
         /** @description BO-11. One driver account of the back-office drivers screen: the identity, the duty, the profile fields of `DriverProfile` and the state of the papers. It carries no PIN and never the phone's secret `device_id`. */
         DriverListItem: {
@@ -4462,6 +4519,8 @@ export interface components {
             insurance_until: string | null;
             /** @description The last request the driver's devices made. Null when none. */
             last_seen_at: components["schemas"]["UtcTimestamp"] | null;
+            /** @description As in `DriverProfile`. Null until set. */
+            licence_until: string | null;
             name: string;
             /** @description LIV-02. Never enough alone for availability (DA2, G-40): read it with `last_seen_at`. */
             on_duty: boolean;
@@ -4469,6 +4528,8 @@ export interface components {
             phone: components["schemas"]["PhoneE164"];
             /** @description Until when the driver can register their phone with the SMS code (`openDriverPhoneRegistration`). Null when no registration is open: never opened, used, closed after too many wrong codes, or past its end. */
             phone_registration_until: components["schemas"]["UtcTimestamp"] | null;
+            /** @description The papers to renew, the soonest end first. A paper with no date is not here, `papers` says `missing`. */
+            renewals: components["schemas"]["DriverPaperRenewal"][];
             /** @description From the driver profile. Null until set. */
             vehicle_kind: components["schemas"]["VehicleKind"] | null;
             /** @description The délégations the driver covers (the `id` of a zone of `GET /v1/zones`). */
@@ -4481,9 +4542,48 @@ export interface components {
             /** @description LIV-02. True while the driver is available. */
             on_duty: boolean;
         };
+        /**
+         * @description BO-11, screen A13. The papers of a driver that have an end date: the driving licence, the insurance and the technical inspection. The other papers of GOFAST's list (reponses-gofast.md) have none.
+         * @enum {string}
+         */
+        DriverPaperKind: "licence" | "insurance" | "inspection";
+        /** @description A paper to renew (BO-11, "documents à échéance"), already ended or ending within 30 days (PROVISIONAL, screen A12 "Sous 30 jours"). */
+        DriverPaperRenewal: {
+            /** @description Days from today in Africa/Tunis to `until`. 0 means today is the last valid day; below 0, the paper has ended. */
+            days_left: number;
+            paper: components["schemas"]["DriverPaperKind"];
+            /**
+             * Format: date
+             * @description The last valid day.
+             */
+            until: string;
+        };
         DriverPapers: {
             inspection: components["schemas"]["PaperState"];
             insurance: components["schemas"]["PaperState"];
+            licence: components["schemas"]["PaperState"];
+        };
+        /** @description BO-11, screen A13: what a driver did over the last 30 days in Africa/Tunis, today included. Counts, never percentages. The cahier names "performance" without defining it, so every definition here is PROVISIONAL. */
+        DriverPerformance: {
+            /** @description Of `deliveries_timed`, those finished at or before the promised time. */
+            deliveries_on_time: number;
+            /** @description Of `succeeded`, the deliveries whose order has a promised time (`eta_at`). */
+            deliveries_timed: number;
+            driver_id: components["schemas"]["ResourceId"];
+            /**
+             * Format: date
+             * @description The first day counted.
+             */
+            from: string;
+            /** @description The missions the driver finished in the period with a result, pickups and deliveries. A mission taken away, withdrawn or canceled has none, nor has a delivery the staff closed before the driver handed over or failed a parcel. */
+            missions: number;
+            /** @description Of `missions`, the pickups that did not fail and the deliveries where every parcel tried was handed over. */
+            succeeded: number;
+            /**
+             * Format: date
+             * @description The last day counted (today).
+             */
+            to: string;
         };
         DriverPhoneRegistrationRequest: {
             /** @description The number that receives the code. It becomes the driver's number when it differs. */
@@ -4492,10 +4592,12 @@ export interface components {
         /** @description What R302 needs to know about a driver besides the duty: where, with what, and whether the papers are up to date. Read by Direction, Opérations, Logistique and Admin; written by Logistique and Admin (DR19). */
         DriverProfile: {
             driver_id: components["schemas"]["ResourceId"];
-            /** @description The last day the technical inspection (visite) is valid (R302), same rules as `insurance_until` (`inspectionExpired`; BO-11, #62). */
+            /** @description The last day the technical inspection (visite) is valid (R302), same rules as `insurance_until` (`inspectionExpired`; BO-11). */
             inspection_until: string | null;
-            /** @description The last day the insurance is valid (R302), a calendar date in Africa/Tunis. Null until set, which counts as not up to date (`insuranceExpired`). It becomes the expiry of the insurance document of BO-11 (#62) when that lands; until then staff type it. */
+            /** @description The last day the insurance is valid (R302), a calendar date in Africa/Tunis. Null until set, which counts as not up to date (`insuranceExpired`). Typed by staff (BO-11): no copy of the paper is kept. */
             insurance_until: string | null;
+            /** @description BO-11. The last day the driving licence is valid, a calendar date in Africa/Tunis. Null until set. R302 names the insurance and the inspection only: an ended or missing licence is shown to staff and never blocks an assignment. */
+            licence_until: string | null;
             /** @description Null until set. */
             vehicle_kind: components["schemas"]["VehicleKind"] | null;
             /** @description The délégations the driver covers (the `id` of a zone of `GET /v1/zones`). An empty list covers none, so every order is refused with `zoneNotCovered`. */
@@ -4505,6 +4607,7 @@ export interface components {
         DriverProfileChange: {
             inspection_until?: string | null;
             insurance_until?: string | null;
+            licence_until?: string | null;
             vehicle_kind?: components["schemas"]["VehicleKind"] | null;
             /** @description The whole list: it replaces the previous one. */
             zones?: components["schemas"]["ResourceId"][];
@@ -5882,7 +5985,7 @@ export interface components {
          */
         OrderStatus: "received" | "confirmed" | "assigned" | "pickup_failed" | "picked_up" | "in_transit" | "delivered" | "partially_delivered" | "returned" | "lost" | "canceled";
         /**
-         * @description The state of one paper (insurance or technical inspection) on the drivers list, from its `*_until` date and today in Africa/Tunis (R302: "avec assurance et visite à jour"). `missing`: no date set. `expired`: the date is before today. `ok`: the date is today or later. `expired` and `missing` block assignment (R302).
+         * @description The state of one paper on the drivers list, from its `*_until` date and today in Africa/Tunis (R302: "avec assurance et visite à jour"). `missing`: no date set. `expired`: the date is before today. `ok`: the date is today or later. For the insurance and the inspection, `expired` and `missing` block assignment (R302); the licence never does.
          * @enum {string}
          */
         PaperState: "ok" | "expired" | "missing";
@@ -9625,6 +9728,62 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DriverListItem"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getDriverCash: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The id of a driver account. */
+                id: components["parameters"]["DriverId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The cash position now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriverCash"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getDriverPerformance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The id of a driver account. */
+                id: components["parameters"]["DriverId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The counts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriverPerformance"];
                 };
             };
             400: components["responses"]["ValidationFailed"];

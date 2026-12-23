@@ -24,6 +24,7 @@ const PURPOSE: Purpose = "driverRegistration";
 const HOUR = 3_600_000;
 
 type Row = Omit<Item, "papers" | "last_seen_at" | "phone_registration_until"> & {
+  licence: Item["papers"]["licence"];
   insurance: Item["papers"]["insurance"];
   inspection: Item["papers"]["inspection"];
   last_seen_at: string | Date | null;
@@ -42,9 +43,11 @@ const toItem = (r: Row): Item => ({
   device_platform: r.device_platform,
   vehicle_kind: r.vehicle_kind,
   zones: r.zones,
+  licence_until: r.licence_until,
   insurance_until: r.insurance_until,
   inspection_until: r.inspection_until,
-  papers: { insurance: r.insurance, inspection: r.inspection },
+  papers: { licence: r.licence, insurance: r.insurance, inspection: r.inspection },
+  renewals: r.renewals,
   phone_registration_until: stamp(r.phone_registration_until),
 });
 
@@ -90,10 +93,18 @@ export class RegistrationService {
 
   async list(actor: Actor, q: { cursor?: string; limit: number }): Promise<Schemas["DriverList"]> {
     const after = q.cursor ? cursorOf(q.cursor) : null;
-    const rows = await this.staff(actor, (tx) => this.rows(tx, { after, limit: q.limit + 1 }));
+    const { rows, total } = await this.staff(actor, async (tx) => ({
+      rows: await this.rows(tx, { after, limit: q.limit + 1 }),
+      total: (
+        await tx.execute(
+          sql`select core.driver_renewals_total(${PROVISIONAL.paperRenewalDays}::integer, ${this.now().toISOString()}::timestamptz) as n`,
+        )
+      ).rows[0] as { n: number },
+    }));
     const page = rows.slice(0, q.limit);
     const last = page[page.length - 1];
     return {
+      renewals_total: total.n,
       items: page.map(toItem),
       next_cursor:
         rows.length > q.limit && last
@@ -153,7 +164,8 @@ export class RegistrationService {
     q: { id?: string; after?: [string, string] | null; limit: number },
   ): Promise<Row[]> {
     const work: SQL = sql`select * from core.driver_list_rows(${q.id ?? null}::uuid, ${q.after?.[0] ?? null}::text,
-      ${q.after?.[1] ?? null}::uuid, ${q.limit}::integer, ${this.now().toISOString()}::timestamptz)`;
+      ${q.after?.[1] ?? null}::uuid, ${q.limit}::integer, ${this.now().toISOString()}::timestamptz,
+      ${PROVISIONAL.paperRenewalDays}::integer)`;
     return (await tx.execute(work)).rows as Row[];
   }
 

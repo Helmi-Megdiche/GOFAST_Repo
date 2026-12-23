@@ -269,6 +269,8 @@ const CASH = new Set([
   "countCashSession",
   "confirmCashCount",
   "resolveCashGap",
+  // RB4 (BO-11, DR27): `gestion.driver_cash` reads the stored role and answers 403 or 404 itself.
+  "getDriverCash",
 ]);
 
 /**
@@ -287,6 +289,8 @@ const DRIVER = new Set([
   "getDriver",
   "createDriver",
   "openDriverPhoneRegistration",
+  // RB4 (BO-11): `core.driver_performance` reads the stored role (DR19) and answers 404 itself.
+  "getDriverPerformance",
 ]);
 
 /**

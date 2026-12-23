@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { LOCALES, VIEWPORTS, alertOf, checkPage, fakeApi, me } from "./helpers";
 import {
+  CASH,
   D_CREATED,
   D_NEW,
   D_SAMI,
@@ -8,6 +9,7 @@ import {
   DEV_1,
   DRIVERS,
   NEWBIE,
+  PERFORMANCE,
   READY,
   REGISTRATION_UNTIL,
   SAMI,
@@ -16,6 +18,7 @@ import {
   Z_OLD,
   driversFake,
   errorReply,
+  withDates,
 } from "./drivers-fixtures";
 
 // 26c-6 BO-11, DR19, DR20, R302 (A12 list, A13 profile): zones, vehicle, papers and phones, against a faked /v1 (drivers-fixtures.ts).
@@ -835,3 +838,310 @@ for (const locale of LOCALES) {
     });
   }
 }
+
+// RB4: the tiles, the documents and the cash card of A13, and the papers of A12 (BO-11, DR19, DR27).
+
+const cardOf = (page: Page, title: string) =>
+  page.locator(`main section[aria-labelledby="${title}"]`);
+const documents = (page: Page) => cardOf(page, "documents-title");
+const cashCard = (page: Page) => cardOf(page, "cash-title");
+const activity = (page: Page) => page.getByTestId("driver-activity");
+const paperRow = (page: Page, paper: string) =>
+  documents(page).locator(`li[data-paper="${paper}"]`);
+const calls = (api: Awaited<ReturnType<typeof fakeApi>>, end: string) =>
+  api.calls.filter((c) => c.path.endsWith(end));
+
+for (const locale of LOCALES) {
+  for (const viewport of VIEWPORTS) {
+    test(`BO-11 DR19 DR27 A13 tiles, documents and cash in ${locale.code} at ${viewport.width}px: no horizontal scroll, axe`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      const fake = driversFake({
+        drivers: [withDates(SAMI, { inspection_until: "2027-01-12", licence_until: "2026-12-01" })],
+        cash: [
+          {
+            status: 200,
+            body: {
+              ...CASH,
+              late: true,
+              gaps: { sessions: 2, missing_millimes: 12_500, extra_millimes: 3_000 },
+            },
+          },
+        ],
+      });
+      const api = await fakeApi(page, { me: me("logistics"), handlers: [fake.handler] });
+      await page.goto(`/${locale.code}/livreurs/${D_SAMI}`);
+      await expect(cashCard(page).getByRole("meter")).toHaveCount(2);
+      await expect(activity(page)).toContainText("214");
+      await expect(page.locator("main form")).toBeVisible();
+      await checkPage(page, locale);
+      expect(api.unexpected).toEqual([]);
+    });
+  }
+}
+
+test("BO-11 DR19 A13 tiles: missions, success and on-time, rounded down, with the period", async ({
+  page,
+}) => {
+  const { api } = await open(page, "logistics", D_SAMI);
+  const tiles = activity(page);
+  await expect(tiles).toContainText("Courses 30 j");
+  await expect(tiles).toContainText("214");
+  await expect(tiles).toContainText("97 %");
+  await expect(tiles).toContainText("208 réussies sur 214");
+  await expect(tiles).toContainText("92 %");
+  await expect(tiles).toContainText("166 livraisons sur 180 à l'heure");
+  await expect(tiles).toContainText("16 novembre 2026");
+  await expect(tiles).toContainText("15 décembre 2026");
+  await expect(tiles).not.toContainText("Note");
+  expect(calls(api, "/performance")).toHaveLength(1);
+});
+
+test("BO-11 DR19 A13 99,6 % is 99 %, never 100 %", async ({ page }) => {
+  await open(page, "logistics", D_SAMI, {
+    performance: [
+      {
+        status: 200,
+        body: {
+          ...PERFORMANCE,
+          missions: 250,
+          succeeded: 249,
+          deliveries_timed: 0,
+          deliveries_on_time: 0,
+        },
+      },
+    ],
+  });
+  await expect(activity(page)).toContainText("99 %");
+  await expect(activity(page)).not.toContainText("100 %");
+  await expect(activity(page)).toContainText("Aucune livraison avec un délai promis");
+});
+
+test("BO-11 DR19 A13 with no mission the rates are a dash and a sentence, never 0 % or NaN", async ({
+  page,
+}) => {
+  const none = { missions: 0, succeeded: 0, deliveries_timed: 0, deliveries_on_time: 0 };
+  await open(page, "logistics", D_SAMI, {
+    performance: [{ status: 200, body: { ...PERFORMANCE, ...none } }],
+  });
+  await expect(activity(page)).toContainText("Aucune course terminée sur la période");
+  await expect(activity(page)).toContainText("Aucune livraison avec un délai promis");
+  await expect(activity(page)).toContainText("–");
+  await expect(activity(page)).not.toContainText("%");
+  await expect(activity(page)).not.toContainText("NaN");
+});
+
+test("BO-11 DR19 A13 a 503 on the figures says so and retries while the page stays", async ({
+  page,
+}) => {
+  await open(page, "logistics", D_SAMI, {
+    performance: [errorReply(503, "INTERNAL_ERROR"), { status: 200, body: PERFORMANCE }],
+  });
+  await expect(activity(page)).toContainText("Impossible de charger l'activité");
+  await expect(documents(page)).toBeVisible();
+  await expect(cashCard(page).getByRole("meter")).toHaveCount(2);
+  await expect(page.locator("main form")).toBeVisible();
+  await activity(page).getByRole("button", { name: "Réessayer" }).click();
+  await expect(activity(page)).toContainText("214");
+});
+
+test("BO-11 DR19 A13 documents: each paper with its date and one badge, as the API states it", async ({
+  page,
+}) => {
+  await open(page, "logistics", D_SAMI, {
+    drivers: [
+      withDates(SAMI, {
+        licence_until: "2029-03-20",
+        insurance_until: "2026-11-30",
+        inspection_until: "2027-01-12",
+      }),
+    ],
+  });
+  await expect(paperRow(page, "licence")).toContainText("Permis");
+  await expect(paperRow(page, "licence")).toContainText("À jour");
+  await expect(paperRow(page, "licence")).toContainText("20 mars 2029");
+  await expect(paperRow(page, "insurance")).toContainText("Expirée");
+  await expect(paperRow(page, "inspection")).toContainText("Expire dans 28 j");
+  await expect(paperRow(page, "inspection")).not.toContainText("À jour");
+});
+
+test("BO-11 DR19 A13 a paper ending today says so; a licence expired or missing never blocks", async ({
+  page,
+}) => {
+  await open(page, "logistics", D_SAMI, {
+    drivers: [
+      withDates(SAMI, {
+        licence_until: "2026-12-01",
+        insurance_until: "2026-12-15",
+        inspection_until: "2027-08-01",
+      }),
+    ],
+  });
+  await expect(paperRow(page, "licence")).toContainText("Expiré");
+  await expect(paperRow(page, "insurance")).toContainText("Expire aujourd'hui");
+  await expect(page.locator("main h1")).toBeVisible();
+  await expect(page.locator("main")).not.toContainText("ne peut pas être assigné");
+});
+
+test("BO-11 DR19 A13 a paper with no date is not set", async ({ page }) => {
+  await open(page, "logistics", D_NEW);
+  for (const paper of ["licence", "insurance", "inspection"])
+    await expect(paperRow(page, paper)).toContainText("Non renseigné");
+});
+
+for (const role of ["management", "operations", "logistics"]) {
+  test(`BO-11 DR27 the ${role} sees the cash card`, async ({ page }) => {
+    const { api } = await open(page, role, D_SAMI);
+    await expect(cashCard(page).getByRole("meter")).toHaveCount(2);
+    await expect(cashCard(page).getByRole("link", { name: "Voir les caisses" })).toHaveAttribute(
+      "href",
+      /\/fr\/caisses$/,
+    );
+    expect(calls(api, "/cash")).toHaveLength(1);
+    expect(api.unexpected).toEqual([]);
+  });
+}
+
+test("BO-11 DR27 the admin has no cash card, and no cash is requested", async ({ page }) => {
+  const { api } = await open(page, "admin", D_SAMI);
+  await expect(documents(page)).toBeVisible();
+  await expect(activity(page)).toContainText("214");
+  await expect(page.locator("main form")).toBeVisible();
+  await expect(cashCard(page)).toHaveCount(0);
+  await expect(page.locator("main")).not.toContainText("Voir les caisses");
+  expect(calls(api, "/cash")).toEqual([]);
+});
+
+test("BO-11 DR27 A13 cash: each segment against its ceiling, ok and near the limit, the handover time, no gap", async ({
+  page,
+}) => {
+  await open(page, "logistics", D_SAMI);
+  const b2b = cashCard(page).locator('li[data-segment="b2b"]');
+  const b2c = cashCard(page).locator('li[data-segment="b2c"]');
+  await expect(b2b).toContainText("B2B");
+  await expect(b2b).toContainText("180,000");
+  await expect(b2b).toContainText("500,000");
+  await expect(b2b).toContainText("Sous le plafond");
+  await expect(b2b.getByRole("meter")).toHaveAttribute("aria-valuenow", "36");
+  await expect(b2c).toContainText("420,000");
+  await expect(b2c).toContainText("Proche du plafond");
+  await expect(b2c).toHaveAttribute("data-state", "warn");
+  await expect(cashCard(page)).toContainText("À remettre avant le");
+  await expect(cashCard(page)).toContainText("18 h 00");
+  await expect(cashCard(page)).toContainText("Écarts sur 30 j");
+  await expect(cashCard(page)).toContainText("Aucun écart");
+  await expect(cashCard(page)).toContainText("0,000");
+});
+
+test("BO-11 DR27 A13 cash: ceiling reached, late handover and the gaps, never netted", async ({
+  page,
+}) => {
+  await open(page, "operations", D_SAMI, {
+    cash: [
+      {
+        status: 200,
+        body: {
+          ...CASH,
+          ceilings: {
+            ...CASH.ceilings,
+            b2c: { held_millimes: 510_000, ceiling_millimes: 500_000, state: "reached" },
+          },
+          late: true,
+          gaps: { sessions: 2, missing_millimes: 12_500, extra_millimes: 3_000 },
+        },
+      },
+    ],
+  });
+  const b2c = cashCard(page).locator('li[data-segment="b2c"]');
+  await expect(b2c).toContainText("Plafond atteint");
+  await expect(b2c.getByRole("meter")).toHaveAttribute("aria-valuenow", "100");
+  await expect(cashCard(page)).toContainText("Remise en retard, COD bloqué");
+  await expect(cashCard(page)).not.toContainText("À remettre avant le");
+  await expect(cashCard(page)).toContainText("Manquant");
+  await expect(cashCard(page)).toContainText("12,500");
+  await expect(cashCard(page)).toContainText("En trop");
+  await expect(cashCard(page)).toContainText("3,000");
+  await expect(cashCard(page)).not.toContainText("Aucun écart");
+});
+
+test("BO-11 DR27 A13 nothing held: nothing to hand over", async ({ page }) => {
+  const zero = { held_millimes: 0, ceiling_millimes: 500_000, state: "ok" };
+  await open(page, "logistics", D_SAMI, {
+    cash: [
+      {
+        status: 200,
+        body: { ...CASH, ceilings: { b2b: zero, b2c: zero }, handover_due_at: null },
+      },
+    ],
+  });
+  await expect(cashCard(page)).toContainText("Rien à remettre");
+});
+
+test("BO-11 DR27 A13 a 503 on the cash says so and retries while the page stays", async ({
+  page,
+}) => {
+  await open(page, "logistics", D_SAMI, {
+    cash: [errorReply(503, "INTERNAL_ERROR"), { status: 200, body: CASH }],
+  });
+  await expect(cashCard(page)).toContainText("Impossible de charger la caisse");
+  await expect(documents(page)).toBeVisible();
+  await expect(activity(page)).toContainText("214");
+  await cashCard(page).getByRole("button", { name: "Réessayer" }).click();
+  await expect(cashCard(page).getByRole("meter")).toHaveCount(2);
+});
+
+test("BO-11 DR19 the licence date is saved, emptied to null, and a 400 is shown on its field", async ({
+  page,
+}) => {
+  const { api } = await open(page, "logistics", D_SAMI, {
+    patch: [
+      { status: 200 },
+      { status: 200 },
+      errorReply(400, "VALIDATION_FAILED", [{ name: "licence_until", reason: "invalid" }]),
+    ],
+  });
+  const licence = page.getByLabel("Permis valable jusqu'au");
+  await expect(licence).toHaveValue("2029-03-20");
+  const save = page.getByRole("button", { name: "Enregistrer", exact: true });
+  await licence.fill("2030-01-31");
+  await save.click();
+  await expect(paperRow(page, "licence")).toContainText("31 janvier 2030");
+  await licence.fill("");
+  await save.click();
+  await expect(paperRow(page, "licence")).toContainText("Non renseigné");
+  await licence.fill("2031-05-05");
+  await save.click();
+  await expect(page.getByText("Date de permis invalide.")).toBeVisible();
+  await expect(licence).toHaveAttribute("aria-invalid", "true");
+  expect(patches(api).map((c) => c.body)).toEqual([
+    { licence_until: "2030-01-31" },
+    { licence_until: null },
+    { licence_until: "2031-05-05" },
+  ]);
+});
+
+test("BO-11 DR19 A12 the papers to renew: the tile and the badges", async ({ page }) => {
+  await open(page, "logistics", null, {
+    drivers: [SAMI, withDates(READY, { inspection_until: "2027-01-12" })],
+  });
+  const tile = page.getByTestId("renewals-tile");
+  await expect(tile).toContainText("Documents à renouveler");
+  await expect(tile).toContainText("3");
+  await expect(tile).toContainText("Sous 30 jours");
+  await expect(tile.locator("> div")).toHaveClass(/bg-danger-tint/);
+  const row = page.getByRole("row", { name: /Youssef K\./ });
+  await expect(row).toContainText("Expire dans 28 j");
+  await expect(row).toContainText("Expire dans 26 j");
+  for (const header of ["Permis", "Assurance", "Visite"])
+    await expect(page.getByRole("columnheader", { name: header, exact: true })).toBeVisible();
+});
+
+test("BO-11 DR19 A12 nothing to renew: the tile says 0 without the alert tone", async ({
+  page,
+}) => {
+  await open(page, "management", null, { drivers: [NEWBIE] });
+  const tile = page.getByTestId("renewals-tile");
+  await expect(tile).toContainText("0");
+  await expect(tile.locator("> div")).not.toHaveClass(/bg-danger-tint/);
+});

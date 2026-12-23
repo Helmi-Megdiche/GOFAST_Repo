@@ -7,6 +7,41 @@ type DriverListItem = components["schemas"]["DriverListItem"];
 type DriverProfile = components["schemas"]["DriverProfile"];
 type Zone = components["schemas"]["ZoneStaff"];
 type Device = components["schemas"]["Device"];
+type DriverPerformance = components["schemas"]["DriverPerformance"];
+type DriverCash = components["schemas"]["DriverCash"];
+
+/** The fixtures' today in Africa/Tunis: no real clock anywhere. */
+export const TODAY = "2026-12-15";
+const PAPERS = ["licence", "insurance", "inspection"] as const;
+type Dates = Pick<DriverListItem, "licence_until" | "insurance_until" | "inspection_until">;
+
+const daysLeft = (until: string) =>
+  Math.round((Date.parse(until) - Date.parse(TODAY)) / 86_400_000);
+
+/** `papers` and `renewals` as the API derives them from the dates (the screen never compares a date). */
+export function paperStates(dates: Dates): Pick<DriverListItem, "papers" | "renewals"> {
+  const stateOf = (v: string | null) =>
+    v === null ? "missing" : daysLeft(v) < 0 ? "expired" : "ok";
+  return {
+    papers: {
+      licence: stateOf(dates.licence_until),
+      insurance: stateOf(dates.insurance_until),
+      inspection: stateOf(dates.inspection_until),
+    },
+    renewals: PAPERS.flatMap((paper) => {
+      const until = dates[`${paper}_until`];
+      return until !== null && daysLeft(until) <= 30
+        ? [{ paper, until, days_left: daysLeft(until) }]
+        : [];
+    }).sort((a, b) => a.days_left - b.days_left),
+  };
+}
+
+/** A driver with these dates, papers and renewals to match. */
+export const withDates = (d: DriverListItem, dates: Partial<Dates>): DriverListItem => {
+  const next = { ...d, ...dates };
+  return { ...next, ...paperStates(next) };
+};
 
 export const D_SAMI = "6f1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0d01";
 export const D_NEW = "6f1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0d02";
@@ -61,9 +96,14 @@ export const SAMI: DriverListItem = {
   device_platform: "android",
   vehicle_kind: "moto",
   zones: [Z_LAC, Z_OLD],
+  licence_until: "2029-03-20",
   insurance_until: "2027-05-14",
   inspection_until: "2026-11-30",
-  papers: { insurance: "ok", inspection: "expired" },
+  ...paperStates({
+    licence_until: "2029-03-20",
+    insurance_until: "2027-05-14",
+    inspection_until: "2026-11-30",
+  }),
   phone_registration_until: null,
 };
 /** A driver never set up: no zone, no vehicle, no date. */
@@ -76,9 +116,10 @@ export const NEWBIE: DriverListItem = {
   device_platform: null,
   vehicle_kind: null,
   zones: [],
+  licence_until: null,
   insurance_until: null,
   inspection_until: null,
-  papers: { insurance: "missing", inspection: "missing" },
+  ...paperStates({ licence_until: null, insurance_until: null, inspection_until: null }),
   phone_registration_until: null,
 };
 export const READY: DriverListItem = {
@@ -90,9 +131,14 @@ export const READY: DriverListItem = {
   device_platform: "ios",
   vehicle_kind: "voiture",
   zones: [Z_BARDO],
+  licence_until: "2028-06-01",
   insurance_until: "2027-01-10",
   inspection_until: "2027-02-10",
-  papers: { insurance: "ok", inspection: "ok" },
+  ...paperStates({
+    licence_until: "2028-06-01",
+    insurance_until: "2027-01-10",
+    inspection_until: "2027-02-10",
+  }),
   phone_registration_until: null,
 };
 export const DRIVERS = [SAMI, NEWBIE, READY];
@@ -101,9 +147,31 @@ export const profileOf = (d: DriverListItem): DriverProfile => ({
   driver_id: d.driver_id,
   zones: d.zones,
   vehicle_kind: d.vehicle_kind,
+  licence_until: d.licence_until,
   insurance_until: d.insurance_until,
   inspection_until: d.inspection_until,
 });
+
+export const PERFORMANCE: DriverPerformance = {
+  driver_id: D_SAMI,
+  from: "2026-11-16",
+  to: TODAY,
+  missions: 214,
+  succeeded: 208,
+  deliveries_timed: 180,
+  deliveries_on_time: 166,
+};
+export const CASH: DriverCash = {
+  driver_id: D_SAMI,
+  ceilings: {
+    b2b: { held_millimes: 180_000, ceiling_millimes: 500_000, state: "ok" },
+    b2c: { held_millimes: 420_000, ceiling_millimes: 500_000, state: "warn" },
+  },
+  /** 18:00 in Tunis. */
+  handover_due_at: "2026-12-15T17:00:00Z",
+  late: false,
+  gaps: { sessions: 0, missing_millimes: 0, extra_millimes: 0 },
+};
 
 export const DEVICE: Device = {
   id: DEV_1,
@@ -120,10 +188,10 @@ export const OTHER_DEVICE: Device = {
 };
 
 type Reply = { status: number; body?: unknown };
-type Page = { items: unknown[]; next_cursor: string | null };
-const page = (items: unknown[]): Reply => ({
+type Page = { items: unknown[]; next_cursor: string | null; renewals_total?: number };
+const page = (items: unknown[], extra: Partial<Page> = {}): Reply => ({
   status: 200,
-  body: { items, next_cursor: null } as Page,
+  body: { items, next_cursor: null, ...extra } as Page,
 });
 
 /**
@@ -142,6 +210,9 @@ export function driversFake(
     register?: Reply[];
     /** GET /v1/drivers as a function of the query (a page per cursor). Default: every driver on one page. */
     list?: (query: URLSearchParams) => Reply;
+    /** GET /v1/drivers/{id}/performance and /cash: replies given in turn (the last one repeats); default is PERFORMANCE and CASH. */
+    performance?: Reply[];
+    cash?: Reply[];
   } = {},
 ) {
   const drivers = (options.drivers ?? DRIVERS).map((d) => ({ ...d }));
@@ -154,6 +225,8 @@ export function driversFake(
     drivers,
     devices,
   };
+  let performanceN = 0;
+  let cashN = 0;
   let createN = 0;
   let registerN = 0;
   let patchN = 0;
@@ -179,7 +252,28 @@ export function driversFake(
       return { status: 200, body: d };
     }
     if (call.method === "GET" && call.path === "/v1/drivers")
-      return options.list ? options.list(new URLSearchParams(call.search)) : page(state.drivers);
+      return options.list
+        ? options.list(new URLSearchParams(call.search))
+        : page(state.drivers, {
+            renewals_total: state.drivers.reduce((n, d) => n + d.renewals.length, 0),
+          });
+    const own = /^\/v1\/drivers\/([^/]+)\/(performance|cash)$/.exec(call.path);
+    if (own && call.method === "GET") {
+      const id = own[1]!;
+      if (own[2] === "performance")
+        return (
+          options.performance?.[Math.min(performanceN++, options.performance.length - 1)] ?? {
+            status: 200,
+            body: { ...PERFORMANCE, driver_id: id },
+          }
+        );
+      return (
+        options.cash?.[Math.min(cashN++, options.cash.length - 1)] ?? {
+          status: 200,
+          body: { ...CASH, driver_id: id },
+        }
+      );
+    }
     const one = /^\/v1\/drivers\/([^/]+)$/.exec(call.path);
     if (one && call.method === "GET") {
       const d = state.drivers.find((x) => x.driver_id === one[1]);
@@ -247,13 +341,10 @@ function applyPatch(d: DriverListItem, body: Record<string, unknown>): Partial<D
   if (body.zones) out.zones = body.zones as string[];
   if ("vehicle_kind" in body)
     out.vehicle_kind = body.vehicle_kind as DriverListItem["vehicle_kind"];
+  if ("licence_until" in body) out.licence_until = body.licence_until as string | null;
   if ("insurance_until" in body) out.insurance_until = body.insurance_until as string | null;
   if ("inspection_until" in body) out.inspection_until = body.inspection_until as string | null;
-  const insurance = "insurance_until" in out ? out.insurance_until : d.insurance_until;
-  const inspection = "inspection_until" in out ? out.inspection_until : d.inspection_until;
-  const stateOf = (v: string | null | undefined) =>
-    v == null ? "missing" : v < "2026-12-15" ? "expired" : "ok";
-  out.papers = { insurance: stateOf(insurance), inspection: stateOf(inspection) };
+  Object.assign(out, paperStates({ ...d, ...out }));
   return out;
 }
 

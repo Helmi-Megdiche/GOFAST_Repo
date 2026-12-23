@@ -125,7 +125,7 @@ DriverProfile:
   description: >-
     What R302 needs to know about a driver besides the duty: where, with what, and whether the papers are up to date. Read by Direction,
     Opérations, Logistique and Admin; written by Logistique and Admin (DR19).
-  required: [driver_id, zones, vehicle_kind, insurance_until, inspection_until]
+  required: [driver_id, zones, vehicle_kind, licence_until, insurance_until, inspection_until]
   additionalProperties: false
   properties:
     driver_id: { $ref: "common.yaml#/ResourceId" }
@@ -137,29 +137,53 @@ DriverProfile:
     vehicle_kind:
       description: Null until set.
       oneOf: [{ $ref: "#/VehicleKind" }, { type: "null" }]
+    licence_until:
+      description: >-
+        BO-11. The last day the driving licence is valid, a calendar date in Africa/Tunis. Null until set. R302 names the insurance and the
+        inspection only: an ended or missing licence is shown to staff and never blocks an assignment.
+      oneOf: [{ type: string, format: date }, { type: "null" }]
     insurance_until:
       description: >-
         The last day the insurance is valid (R302), a calendar date in Africa/Tunis. Null until set, which counts as not up to date
-        (`insuranceExpired`). It becomes the expiry of the insurance document of BO-11 (#62) when that lands; until then staff type it.
+        (`insuranceExpired`). Typed by staff (BO-11): no copy of the paper is kept.
       oneOf: [{ type: string, format: date }, { type: "null" }]
     inspection_until:
       description: >-
-        The last day the technical inspection (visite) is valid (R302), same rules as `insurance_until` (`inspectionExpired`; BO-11, #62).
+        The last day the technical inspection (visite) is valid (R302), same rules as `insurance_until` (`inspectionExpired`; BO-11).
       oneOf: [{ type: string, format: date }, { type: "null" }]
 PaperState:
   type: string
   description: >-
-    The state of one paper (insurance or technical inspection) on the drivers list, from its `*_until` date and today in Africa/Tunis
-    (R302: "avec assurance et visite à jour"). `missing`: no date set. `expired`: the date is before today. `ok`: the date is today or
-    later. `expired` and `missing` block assignment (R302).
+    The state of one paper on the drivers list, from its `*_until` date and today in Africa/Tunis (R302: "avec assurance et visite à
+    jour"). `missing`: no date set. `expired`: the date is before today. `ok`: the date is today or later. For the insurance and the
+    inspection, `expired` and `missing` block assignment (R302); the licence never does.
   enum: [ok, expired, missing]
+DriverPaperKind:
+  type: string
+  description: >-
+    BO-11, screen A13. The papers of a driver that have an end date: the driving licence, the insurance and the technical inspection. The
+    other papers of GOFAST's list (reponses-gofast.md) have none.
+  enum: [licence, insurance, inspection]
 DriverPapers:
   type: object
-  required: [insurance, inspection]
+  required: [licence, insurance, inspection]
   additionalProperties: false
   properties:
+    licence: { $ref: "#/PaperState" }
     insurance: { $ref: "#/PaperState" }
     inspection: { $ref: "#/PaperState" }
+DriverPaperRenewal:
+  type: object
+  description: A paper to renew (BO-11, "documents à échéance"), already ended or ending within 30 days (PROVISIONAL, screen A12 "Sous 30 jours").
+  required: [paper, until, days_left]
+  additionalProperties: false
+  properties:
+    paper: { $ref: "#/DriverPaperKind" }
+    until: { type: string, format: date, description: The last valid day. }
+    days_left:
+      type: integer
+      maximum: 30
+      description: Days from today in Africa/Tunis to `until`. 0 means today is the last valid day; below 0, the paper has ended.
 DriverListItem:
   type: object
   description: >-
@@ -174,9 +198,11 @@ DriverListItem:
     - device_platform
     - vehicle_kind
     - zones
+    - licence_until
     - insurance_until
     - inspection_until
     - papers
+    - renewals
     - phone_registration_until
   additionalProperties: false
   properties:
@@ -200,6 +226,9 @@ DriverListItem:
       uniqueItems: true
       items: { $ref: "common.yaml#/ResourceId" }
       description: The délégations the driver covers (the `id` of a zone of `GET /v1/zones`).
+    licence_until:
+      oneOf: [{ type: string, format: date }, { type: "null" }]
+      description: As in `DriverProfile`. Null until set.
     insurance_until:
       oneOf: [{ type: string, format: date }, { type: "null" }]
       description: As in `DriverProfile`. Null until set.
@@ -207,6 +236,11 @@ DriverListItem:
       oneOf: [{ type: string, format: date }, { type: "null" }]
       description: As in `DriverProfile`. Null until set.
     papers: { $ref: "#/DriverPapers" }
+    renewals:
+      type: array
+      maxItems: 3
+      items: { $ref: "#/DriverPaperRenewal" }
+      description: The papers to renew, the soonest end first. A paper with no date is not here, `papers` says `missing`.
     phone_registration_until:
       description: >-
         Until when the driver can register their phone with the SMS code (`openDriverPhoneRegistration`). Null when no registration is open:
@@ -214,15 +248,48 @@ DriverListItem:
       oneOf: [{ $ref: "common.yaml#/UtcTimestamp" }, { type: "null" }]
 DriverList:
   type: object
-  required: [items, next_cursor]
+  required: [items, next_cursor, renewals_total]
   additionalProperties: false
   properties:
+    renewals_total:
+      type: integer
+      minimum: 0
+      description: How many papers are to renew (`DriverPaperRenewal`) over ALL the drivers of the list, not only this page.
     items:
       type: array
       items: { $ref: "#/DriverListItem" }
     next_cursor:
       type: [string, "null"]
       description: Pass it as `cursor` for the next page. Null on the last page.
+DriverPerformance:
+  type: object
+  description: >-
+    BO-11, screen A13: what a driver did over the last 30 days in Africa/Tunis, today included. Counts, never percentages. The cahier names
+    "performance" without defining it, so every definition here is PROVISIONAL.
+  required: [driver_id, from, to, missions, succeeded, deliveries_timed, deliveries_on_time]
+  additionalProperties: false
+  properties:
+    driver_id: { $ref: "common.yaml#/ResourceId" }
+    from: { type: string, format: date, description: The first day counted. }
+    to: { type: string, format: date, description: The last day counted (today). }
+    missions:
+      type: integer
+      minimum: 0
+      description: >-
+        The missions the driver finished in the period with a result, pickups and deliveries. A mission taken away, withdrawn or canceled has none,
+        nor has a delivery the staff closed before the driver handed over or failed a parcel.
+    succeeded:
+      type: integer
+      minimum: 0
+      description: Of `missions`, the pickups that did not fail and the deliveries where every parcel tried was handed over.
+    deliveries_timed:
+      type: integer
+      minimum: 0
+      description: Of `succeeded`, the deliveries whose order has a promised time (`eta_at`).
+    deliveries_on_time:
+      type: integer
+      minimum: 0
+      description: Of `deliveries_timed`, those finished at or before the promised time.
 DriverProfileChange:
   type: object
   description: >-
@@ -238,6 +305,8 @@ DriverProfileChange:
       description: "The whole list: it replaces the previous one."
     vehicle_kind:
       oneOf: [{ $ref: "#/VehicleKind" }, { type: "null" }]
+    licence_until:
+      oneOf: [{ type: string, format: date }, { type: "null" }]
     insurance_until:
       oneOf: [{ type: string, format: date }, { type: "null" }]
     inspection_until:

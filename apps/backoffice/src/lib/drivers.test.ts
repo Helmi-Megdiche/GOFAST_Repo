@@ -3,10 +3,16 @@ import { messages, locales } from "@fastgo/i18n";
 import { createApiClient } from "./api";
 import { dateOnlyToInstant } from "./dates";
 import {
+  PAPER_KINDS,
   PAPER_STATES,
   PLATFORMS,
   VEHICLE_KINDS,
   createDriver,
+  fetchDriverCash,
+  fetchDriverPerformance,
+  floorPercent,
+  meterPercent,
+  paperStatus,
   fetchDevices,
   fetchDriver,
   fetchDrivers,
@@ -31,6 +37,7 @@ const profile: DriverProfile = {
   driver_id: ID,
   zones: [Z1],
   vehicle_kind: "moto",
+  licence_until: "2029-03-20",
   insurance_until: "2027-05-14",
   inspection_until: null,
 };
@@ -43,9 +50,11 @@ const item = (over: Partial<DriverItem> = {}): DriverItem => ({
   device_platform: null,
   vehicle_kind: "moto",
   zones: [Z1],
+  licence_until: "2029-03-20",
   insurance_until: "2027-05-14",
   inspection_until: null,
-  papers: { insurance: "ok", inspection: "missing" },
+  papers: { licence: "ok", insurance: "ok", inspection: "missing" },
+  renewals: [],
   phone_registration_until: null,
   ...over,
 });
@@ -92,6 +101,10 @@ describe("patchBody", () => {
   });
   it("an emptied vehicle or date is null; a typed date goes as typed (no time)", () => {
     expect(patchBody(profile, { ...form(), vehicle: "" })).toEqual({ vehicle_kind: null });
+    expect(patchBody(profile, { ...form(), licence: "" })).toEqual({ licence_until: null });
+    expect(patchBody(profile, { ...form(), licence: "2031-01-02" })).toEqual({
+      licence_until: "2031-01-02",
+    });
     expect(patchBody(profile, { ...form(), insurance: "" })).toEqual({ insurance_until: null });
     expect(patchBody(profile, { ...form(), inspection: "2028-01-31" })).toEqual({
       inspection_until: "2028-01-31",
@@ -105,12 +118,14 @@ describe("patchBody", () => {
       driver_id: ID,
       zones: [],
       vehicle_kind: null,
+      licence_until: null,
       insurance_until: null,
       inspection_until: null,
     };
     expect(formFromProfile(blank)).toEqual({
       zones: [],
       vehicle: "",
+      licence: "",
       insurance: "",
       inspection: "",
     });
@@ -119,10 +134,38 @@ describe("patchBody", () => {
 });
 
 describe("papers", () => {
-  it("R302: only ok on both papers lets a driver be assigned (the state is the API's)", () => {
-    expect(isBlocked(item({ papers: { insurance: "ok", inspection: "ok" } }))).toBe(false);
-    expect(isBlocked(item({ papers: { insurance: "expired", inspection: "ok" } }))).toBe(true);
-    expect(isBlocked(item({ papers: { insurance: "ok", inspection: "missing" } }))).toBe(true);
+  const papers = (over: Partial<DriverItem["papers"]> = {}): DriverItem["papers"] => ({
+    licence: "ok",
+    insurance: "ok",
+    inspection: "ok",
+    ...over,
+  });
+  it("R302: only ok on insurance and inspection lets a driver be assigned (the state is the API's)", () => {
+    expect(isBlocked(item({ papers: papers() }))).toBe(false);
+    expect(isBlocked(item({ papers: papers({ insurance: "expired" }) }))).toBe(true);
+    expect(isBlocked(item({ papers: papers({ inspection: "missing" }) }))).toBe(true);
+  });
+  it("BO-11 the licence never blocks an assignment", () => {
+    expect(isBlocked(item({ papers: papers({ licence: "expired" }) }))).toBe(false);
+    expect(isBlocked(item({ papers: papers({ licence: "missing" }) }))).toBe(false);
+  });
+  it("BO-11 one badge per paper, from `papers` and `renewals` only: missing, expired, ends in N days, valid", () => {
+    const d = item({
+      papers: papers({ licence: "missing", insurance: "expired" }),
+      renewals: [
+        { paper: "insurance", until: "2026-12-01", days_left: -14 },
+        { paper: "inspection", until: "2027-01-12", days_left: 28 },
+      ],
+    });
+    expect(paperStatus(d, "licence")).toEqual({ kind: "missing" });
+    expect(paperStatus(d, "insurance")).toEqual({ kind: "expired" });
+    expect(paperStatus(d, "inspection")).toEqual({ kind: "ends", days: 28 });
+    expect(paperStatus(item({ papers: papers() }), "inspection")).toEqual({ kind: "ok" });
+    const today = item({
+      papers: papers(),
+      renewals: [{ paper: "licence", until: "2026-12-15", days_left: 0 }],
+    });
+    expect(paperStatus(today, "licence")).toEqual({ kind: "ends", days: 0 });
   });
   it("a date is the same calendar day in Africa/Tunis", () => {
     expect(new Date(dateOnlyToInstant("2027-05-14")).toISOString()).toBe(
@@ -131,10 +174,44 @@ describe("papers", () => {
   });
 });
 
+describe("BO-11 the figures of a driver", () => {
+  it("a percentage rounds down, so 99,6 % never reads as 100 %; no total is no figure", () => {
+    expect(floorPercent(208, 214)).toBe(97);
+    expect(floorPercent(249, 250)).toBe(99);
+    expect(floorPercent(7, 7)).toBe(100);
+    expect(floorPercent(0, 3)).toBe(0);
+    expect(floorPercent(0, 0)).toBeNull();
+  });
+  it("the meter is the held amount over the ceiling, never past the end", () => {
+    expect(meterPercent(0, 500_000)).toBe(0);
+    expect(meterPercent(180_000, 500_000)).toBe(36);
+    expect(meterPercent(510_000, 500_000)).toBe(100);
+    expect(meterPercent(0, 0)).toBe(0);
+    expect(meterPercent(1_000, 0)).toBe(100);
+  });
+  it.each([
+    ["fetchDriverPerformance", fetchDriverPerformance, `GET /v1/drivers/${ID}/performance`],
+    ["fetchDriverCash", fetchDriverCash, `GET /v1/drivers/${ID}/cash`],
+  ] as const)("%s reads its own route and maps the failures", async (_n, read, line) => {
+    const { client, seen } = answering(200, { driver_id: ID });
+    expect(await read(client, ID)).toEqual({ status: "ok", data: { driver_id: ID } });
+    expect(seen[0]?.line).toBe(line);
+    for (const [code, status] of [
+      [401, "unauthorized"],
+      [403, "forbidden"],
+      [503, "unavailable"],
+    ] as const)
+      expect(await read(answering(code).client, ID)).toEqual({ status });
+    expect(await read(throwing(), ID)).toEqual({ status: "unavailable" });
+  });
+});
+
 describe("labels of every enum, in the three languages", () => {
   it.each(locales)("%s has a label for each paper state, vehicle and platform", (locale) => {
     const d = messages[locale].backoffice.drivers;
-    for (const s of PAPER_STATES) expect(d.papers[s], s).toBeTruthy();
+    for (const paper of PAPER_KINDS)
+      for (const s of [...PAPER_STATES, "ends" as const])
+        expect(d.papers[paper][s], `${paper}.${s}`).toBeTruthy();
     for (const v of VEHICLE_KINDS) expect(d.vehicles[v], v).toBeTruthy();
     for (const p of PLATFORMS) expect(d.platform[p], p).toBeTruthy();
   });
@@ -146,11 +223,16 @@ describe("labels of every enum, in the three languages", () => {
 
 describe("fetchDrivers", () => {
   it("200 gives the items and the cursor; the cursor is sent back", async () => {
-    const { client, seen } = answering(200, { items: [item()], next_cursor: "n1" });
+    const { client, seen } = answering(200, {
+      items: [item()],
+      next_cursor: "n1",
+      renewals_total: 2,
+    });
     expect(await fetchDrivers(client, "c0")).toEqual({
       status: "ok",
       items: [item()],
       nextCursor: "n1",
+      renewalsTotal: 2,
     });
     expect(seen[0]?.line).toBe("GET /v1/drivers?limit=20&cursor=c0");
   });
