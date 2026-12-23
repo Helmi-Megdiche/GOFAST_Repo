@@ -223,6 +223,7 @@ export function Deadline({ at, now }: { at: string | null | undefined; now: numb
 export const NEXT_TONES = {
   validateLoss: "danger",
   awaitRecipient: "warning",
+  awaitMerchant: "warning",
   newAttempt: "info",
   decideReturn: "danger",
   handBack: "warning",

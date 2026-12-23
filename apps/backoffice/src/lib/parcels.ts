@@ -28,6 +28,7 @@ export const QUEUES = [
   "at_depot",
   "lost_damaged",
   "agent_validation",
+  "price_answer",
 ] as const;
 
 /** An unknown or missing `?file=` opens the first tab. */
@@ -155,9 +156,12 @@ export type ParcelStep = NonNullable<ParcelRow["next_action"]> | "firstDelivery"
 /** The sentence of the next step (`backoffice.parcels.action.explain`). H4: a parcel found after its order ended had no last failed try. */
 export function explainKey(
   parcel: Step & { status: ParcelStatus } & Partial<
-      Pick<ParcelDetail, "agent_validation" | "delivery_mission">
+      Pick<ParcelDetail, "agent_validation" | "delivery_mission" | "weight_price">
     >,
-): ParcelStep | "receive" | "found" | "orderOver" | "awaitValidation" | "none" {
+): ParcelStep | "receive" | "found" | "orderOver" | "priceRefused" | "awaitValidation" | "none" {
+  // R208: the merchant refused the price of the measured weight, so staff decide, whatever the tries.
+  if (parcel.next_action === "decideReturn" && parcel.weight_price?.status === "refused")
+    return "priceRefused";
   if (parcel.next_action === "decideReturn" && !returnProposed(parcel.attempts)) return "orderOver";
   const step = nextLabel(parcel);
   if (step) return step;

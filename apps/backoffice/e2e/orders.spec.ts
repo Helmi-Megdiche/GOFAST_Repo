@@ -263,6 +263,31 @@ test("DR03 a 500 on the list says the service does not answer, and Réessayer re
   await expect(page.getByRole("link", { name: "FG-R9XT-4MLA" })).toBeVisible();
 });
 
+test("R208 RA9 the order says that the merchant has not answered the new price yet", async ({
+  page,
+}) => {
+  await fakeApi(page, {
+    me: me("agent"),
+    order: {
+      status: 200,
+      body: {
+        ...ORDER_A,
+        weight_price: {
+          status: "pending",
+          previous_total_millimes: 9500,
+          total_millimes: 14_500,
+          asked_at: "2026-12-21T14:00:00Z",
+          answered_at: null,
+        },
+      },
+    },
+  });
+  await page.goto(`/fr/commandes/${ID_A}`);
+  await expect(page.locator("main")).toContainText(
+    /Nouveau prix de 14,500\sTND en attente du marchand depuis le/,
+  );
+});
+
 test("DR03 the detail shows parties, parcels, price lines and the history, newest first, and no confirm, assign or note button", async ({
   page,
 }) => {

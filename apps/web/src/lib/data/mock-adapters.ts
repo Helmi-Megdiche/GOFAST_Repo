@@ -25,7 +25,13 @@ import {
 } from "./accounts";
 import { setNewPassword, signIn } from "./auth";
 import { EXAMPLE_PRICE_TABLE } from "./fixtures/pricing";
-import { getDashboard, getOrderDetail, listOrders } from "./account-orders";
+import {
+  answerWeightPrice,
+  getDashboard,
+  getOrderDetail,
+  listOrders,
+  listPricesToAnswer,
+} from "./account-orders";
 import { cancelOrder } from "./cancel";
 import { listLabelOrders, printLabels } from "./labels";
 import { cancelOption, mockCancelOffer, mockCancelRecord } from "./cancel-option";
@@ -107,6 +113,8 @@ export function createMockOrders(): OrdersPort {
     },
     getOrderDetail,
     cancelOrder,
+    answerWeightPrice,
+    listPricesToAnswer,
     lookupTracking,
     lookupRecipientLink,
     updateRecipientLink,

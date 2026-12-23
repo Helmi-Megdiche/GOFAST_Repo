@@ -4,7 +4,7 @@ import type { ParcelTypeCode, PriceInput, ServiceCode, ZoneResult } from "@fastg
 import type { AddressDraft, DraftQuote } from "../order/draft";
 import type { OrderRequest } from "../order/request";
 import type { Locale } from "@fastgo/i18n";
-import type { OrderDetailResult } from "./account-orders";
+import type { OrderDetailResult, WeightPriceDecision, WeightPriceResult } from "./account-orders";
 import type { LabelOrder, PrintResult } from "./labels";
 import type { CancelAcceptance, CancelOffer, CancelRecord } from "./cancel-option";
 import type { CancelResult } from "./cancel";
@@ -123,6 +123,18 @@ export interface OrdersPort {
    * the amount it named when the fee applies (RV-05, #152).
    */
   cancelOrder(session: Session, code: string, input: CancelAcceptance): Promise<CancelResult>;
+  /**
+   * R208, merchant space: accept or refuse the new price. `totalMillimes` is the total the screen
+   * showed (RV-05). Replay by state: no Idempotency-Key.
+   */
+  answerWeightPrice(
+    session: Session,
+    code: string,
+    decision: WeightPriceDecision,
+    totalMillimes: number,
+  ): Promise<WeightPriceResult>;
+  /** R208: the tracking numbers of the orders whose new price waits for the merchant (P01). */
+  listPricesToAnswer(session: Session): Promise<string[]>;
   /** SUI-01, public. Never throws: a failure is `unavailable`. */
   lookupTracking(code: string): Promise<TrackingResult>;
   /** SUI-02, public, the token is the proof. Never throws: a failure is `unavailable`. */

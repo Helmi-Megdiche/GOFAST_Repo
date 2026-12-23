@@ -57,6 +57,7 @@ const counts = {
   at_depot: 11,
   lost_damaged: 2,
   agent_validation: 1,
+  price_answer: 3,
 };
 
 const detail = (over: Partial<Detail> = {}): Detail => ({
@@ -976,9 +977,9 @@ for (const locale of LOCALES) {
       const api = await setup(page, { role: "agent", rows: [WAITING_ROW], parcel: waiting() });
       await page.goto(`/${locale.code}/colis?file=agent_validation`);
       await expect(page.getByText("FG-7K4M-2QXP-1")).toBeVisible();
-      // All five tabs are on screen.
+      // All six tabs are on screen.
       const tabs = page.getByRole("navigation", { name: texts.tabs.label }).getByRole("link");
-      await expect(tabs).toHaveCount(5);
+      await expect(tabs).toHaveCount(6);
       for (const tab of await tabs.all()) await expect(tab).toBeInViewport({ ratio: 1 });
       await checkPage(page, locale);
       await page.goto(`/${locale.code}/colis/${P1}`);
@@ -991,6 +992,126 @@ for (const locale of LOCALES) {
     });
   }
 }
+
+// ---- R208 (RA9): the merchant accepts the price of the measured weight --------------------------------------------------------
+
+const price = (status: "pending" | "refused" | "accepted") => ({
+  status,
+  previous_total_millimes: 9500,
+  total_millimes: 14_500,
+  asked_at: "2026-12-21T14:00:00Z",
+  answered_at: status === "pending" ? null : "2026-12-22T08:00:00Z",
+});
+/** A parcel at the depot, 6,2 kg for 2 declared, with its price at `status`. */
+const weighed = (status: "pending" | "refused" | "accepted") =>
+  detail({
+    status: "at_depot",
+    attempts: 0,
+    last_failure: null,
+    next_action:
+      status === "pending" ? "awaitMerchant" : status === "refused" ? "decideReturn" : "newAttempt",
+    weight_measured_g: 6200,
+    weight_over_tolerance: true,
+    weight_price: price(status),
+  });
+const PRICE_ROW = row(P1, "FG-7K4M-2QXP-1", {
+  status: "at_depot",
+  attempts: 0,
+  last_failure: null,
+  next_action: "awaitMerchant",
+});
+const weightCard = (page: Page) => page.locator("section[aria-labelledby='parcel-weight']");
+
+for (const locale of LOCALES) {
+  for (const viewport of VIEWPORTS) {
+    test(`R208 RA9 the tab and the waiting parcel in ${locale.code} at ${viewport.width}px: texts, axe`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      const texts = messages[locale.code].backoffice.parcels;
+      const api = await setup(page, { rows: [PRICE_ROW], parcel: weighed("pending") });
+      await page.goto(`/${locale.code}/colis?file=price_answer`);
+      const tab = page.getByRole("link", { name: new RegExp(texts.tabs.price_answer) });
+      await expect(tab).toHaveAttribute("aria-current", "page");
+      await expect(tab).toContainText("(3)");
+      await expect(tab).toBeInViewport({ ratio: 1 });
+      await expect(page.getByText(texts.next.awaitMerchant)).toBeVisible();
+      expect(api.calls.filter((c) => c.path === "/v1/parcels").at(-1)?.search).toBe(
+        "?queue=price_answer",
+      );
+      await checkPage(page, locale);
+      await page.goto(`/${locale.code}/colis/${P1}`);
+      await expect(page.getByText(texts.action.explain.awaitMerchant)).toBeVisible();
+      await expect(weightCard(page)).toContainText(texts.price.pendingHint);
+      await expect(weightCard(page)).toContainText(/9[.,]500/);
+      await expect(weightCard(page)).toContainText(/14[.,]500/);
+      await expect(weightCard(page)).toContainText(texts.weight.merchantNote);
+      await expect(weightCard(page)).not.toContainText(texts.weight.gap);
+      await checkPage(page, locale);
+      expect(api.unexpected).toEqual([]);
+    });
+  }
+}
+
+test("R208 RA9 a refused price says what staff can do, and offers the return", async ({ page }) => {
+  await openParcel(page, { parcel: weighed("refused") });
+  await expect(page.getByText(fr.action.explain.priceRefused)).toBeVisible();
+  await expect(page.getByText(fr.action.proposed)).toHaveCount(0);
+  await expect(weightCard(page)).toContainText("Nouveau prix refusé par le marchand le");
+  await expect(weightCard(page)).toContainText(fr.price.refusedHint);
+  await expect(button(page, fr.action.return)).toBeVisible();
+});
+
+test("R208 RA9 an accepted price is one quiet line with the amount", async ({ page }) => {
+  await openParcel(page, { parcel: weighed("accepted") });
+  await expect(weightCard(page)).toContainText(/Nouveau prix de 14,500\sTND accepté le/);
+  await expect(weightCard(page)).not.toContainText(fr.price.pendingHint);
+});
+
+test("R208 RA9 after a weighing the parcel is read again and shows the wait", async ({ page }) => {
+  const api: Api = await openParcel(page, {
+    parcel: detail({ status: "at_depot", next_action: "newAttempt" }),
+    act: () => {
+      api.state.parcel = weighed("pending");
+      return ok();
+    },
+  });
+  await expect(weightCard(page)).toContainText(fr.weight.merchantNote);
+  await expect(weightCard(page)).not.toContainText(fr.price.pendingHint);
+  await weightCard(page).getByRole("textbox").fill("6,2");
+  await button(page, fr.weight.submit).click();
+  await expect(weightCard(page)).toContainText(fr.price.pendingHint);
+  await expect(weightCard(page)).toContainText("En attente du marchand depuis le");
+  expect(writes(api)).toHaveLength(1);
+});
+
+// Pictures for the review, when asked for: SHOTS=/some/folder.
+test("R208 RA9 screenshots", async ({ browser }) => {
+  const dir = process.env.SHOTS;
+  test.skip(!dir, "set SHOTS to a folder");
+  const shot = async (name: string, path: string, locale: "fr" | "ar", width: number) => {
+    const context = await browser.newContext({
+      viewport: { width, height: width === 360 ? 800 : 900 },
+      deviceScaleFactor: 2,
+      baseURL: test.info().project.use.baseURL,
+    });
+    const page = await context.newPage();
+    await setup(page, { rows: [PRICE_ROW], parcel: weighed("pending") });
+    await page.goto(`/${locale}${path}`);
+    await expect(page.locator("main h1")).toBeVisible();
+    await expect(page.getByText("FG-7K4M-2QXP-1").first()).toBeVisible();
+    await page.screenshot({ path: `${dir}/${name}.png`, fullPage: true });
+    await context.close();
+  };
+  for (const [locale, width] of [
+    ["fr", 1440],
+    ["ar", 1440],
+    ["fr", 360],
+  ] as const) {
+    await shot(`ra9-bo-tab-${locale}-${width}`, "/colis?file=price_answer", locale, width);
+    await shot(`ra9-bo-parcel-pending-${locale}-${width}`, `/colis/${P1}`, locale, width);
+  }
+});
 
 // Pictures for the review, when asked for: SHOTS=/some/folder.
 test("T15 LIV-07 screenshots", async ({ browser }) => {

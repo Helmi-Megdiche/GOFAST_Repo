@@ -11,7 +11,7 @@ import {
 } from "./cancel-option";
 import { mockDelay } from "./delay";
 import { seedOrderFixtures } from "./fixtures/orders";
-import { consumeFailNext, readTable } from "./mock-db";
+import { consumeFailNext, readTable, writeRow } from "./mock-db";
 import {
   ACCOUNT_ORDERS,
   PARCELS,
@@ -48,16 +48,16 @@ import {
  */
 
 /** The account's orders, newest first. */
-export function listAccountOrders(session: Session): AccountOrder[] {
+export function listAccountOrders(session: Session): StoredOrder[] {
   seedOrderFixtures();
-  return Object.values(readTable<AccountOrder>(ACCOUNT_ORDERS))
+  return Object.values(readTable<StoredOrder>(ACCOUNT_ORDERS))
     .filter((order) => order.ownerAccountId === session.accountId)
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.code.localeCompare(a.code));
 }
 
-export function getAccountOrder(session: Session, code: string): AccountOrder | { notFound: true } {
+export function getAccountOrder(session: Session, code: string): StoredOrder | { notFound: true } {
   seedOrderFixtures();
-  const order = readTable<AccountOrder>(ACCOUNT_ORDERS)[normalizeTrackingCode(code)];
+  const order = readTable<StoredOrder>(ACCOUNT_ORDERS)[normalizeTrackingCode(code)];
   return order && order.ownerAccountId === session.accountId ? order : { notFound: true };
 }
 
@@ -86,7 +86,8 @@ export type { OrderFilter, OrderRow, OrdersPage, OrdersQuery };
 /** What C01 calls "en cours": every order that is not over, including a failed pickup the client may still act on. */
 const isOpen = (status: OrderStatus) => !FINAL_ORDER_STATES.includes(status);
 
-const rowOf = (order: AccountOrder): OrderRow => ({
+const rowOf = (order: StoredOrder): OrderRow => ({
+  ...(order.weightPrice?.status === "pending" ? { priceToAnswer: true } : {}),
   code: order.code,
   recipientName: order.recipient.name,
   service: order.service,
@@ -115,6 +116,40 @@ export async function listOrders(
     ? undefined
     : all.find((row) => row.code === code);
   return buildOrdersPage(rows, query, { pageSize: options.pageSize, found });
+}
+
+/** Mock of GET /v1/orders?weight_price=pending: the codes of the orders whose new price waits. */
+export async function listPricesToAnswer(session: Session): Promise<string[]> {
+  await mockDelay();
+  if (consumeFailNext("listOrders")) throw new NetworkError();
+  return listAccountOrders(session)
+    .filter((order) => order.weightPrice?.status === "pending")
+    .map((order) => order.code);
+}
+
+/** Mock of POST /v1/orders/{id}/weight-price (R208): the answer to the total that was shown. */
+export async function answerWeightPrice(
+  session: Session,
+  code: string,
+  decision: WeightPriceDecision,
+  totalMillimes: number,
+): Promise<WeightPriceResult> {
+  await mockDelay();
+  const order = getAccountOrder(session, code);
+  if ("notFound" in order) return { status: "notFound" };
+  const price = order.weightPrice;
+  if (!price || price.status === "accepted" || price.totalMillimes !== totalMillimes)
+    return { status: "changed" };
+  writeRow<StoredOrder>(ACCOUNT_ORDERS, order.code, {
+    ...order,
+    ...(decision === "accept" ? { totalMillimes } : {}),
+    weightPrice: {
+      ...price,
+      status: decision === "accept" ? "accepted" : "refused",
+      answeredAt: new Date().toISOString(),
+    },
+  });
+  return { status: "answered" };
 }
 
 /** Mock of the data behind C01 (ESP-03). */
@@ -166,6 +201,24 @@ export type ParcelView = {
   } | null;
 };
 
+/** R208: the price a merchant accepts before the delivery, as the order screens read it. */
+export type WeightPriceView = {
+  status: "pending" | "refused" | "accepted";
+  previousTotalMillimes: number;
+  totalMillimes: number;
+  askedAt: string;
+  /** Null while pending. */
+  answeredAt: string | null;
+};
+
+/** The stored order: only a fixture sets a new price, the mock weighs nothing. */
+type StoredOrder = AccountOrder & { weightPrice?: WeightPriceView };
+
+export type WeightPriceDecision = "accept" | "refuse";
+
+/** `changed`: the price that waited is not this one any more, or none waits: read the order again. */
+export type WeightPriceResult = { status: "answered" | "changed" | "notFound" };
+
 export type PriceLineView = Omit<AccountOrder["priceLines"][number], "millimes"> & {
   millimes: number | null;
 };
@@ -193,6 +246,8 @@ export type OrderDetail = {
   /** What a cancel would do now, with the amount to name. */
   cancelOffer: CancelOffer;
   parcels: ParcelView[];
+  /** R208: the new price of a merchant's heavier parcel; null when none was asked. */
+  weightPrice: WeightPriceView | null;
   timeline: TimelineEntry[];
   /** CMD-06: the slip in the page's language. Null hides the button, never an empty link. */
   slipHref: ((locale: Locale) => string) | null;
@@ -242,6 +297,7 @@ export async function getOrderDetail(session: Session, code: string): Promise<Or
       codTotalMillimes: codTotal(parcels),
       paymentMode: order.paymentMode,
       cancel: mockCancelRecord(order.cancel),
+      weightPrice: order.weightPrice ?? null,
       cancelOffer: mockCancelOffer(cancelOption(order, activePickupMission(order.code))),
       parcels: parcels.map((p) => ({
         index: p.index,

@@ -25,6 +25,7 @@ import { FINAL_ORDER_STATES } from "@/lib/data/states";
 import { formatKg, weightToleranceG } from "@fastgo/domain";
 import { ORDER_SPACES, type OrderSpace } from "@/lib/account/order-space";
 import { OrderStatusBadge } from "./order-status";
+import { WeightPriceCard } from "./weight-price";
 import { useLoader } from "./use-loader";
 import { featureAvailable } from "./feature-available";
 
@@ -90,6 +91,7 @@ function Found({
   const account = useTranslations("account");
   const status = useTranslations("orders.status");
   const failure = useTranslations("parcels.failure");
+  const accepted = merchant && order.weightPrice?.status === "accepted" ? order.weightPrice : null;
   const final = FINAL_ORDER_STATES.includes(order.status);
   const showEta = !final && order.status !== "pickup_failed";
   const { count, fragile } = parcelSummary(order.parcels);
@@ -147,6 +149,8 @@ function Found({
       </div>
 
       {order.status === "canceled" ? <CanceledNotice cancel={order.cancel} /> : null}
+
+      {merchant ? <WeightPriceCard order={order} onChanged={onChanged} /> : null}
 
       <div className="grid items-start gap-6 md:grid-cols-[minmax(0,1fr)_340px]">
         <Card className="flex min-w-0 flex-col gap-5">
@@ -221,6 +225,16 @@ function Found({
                 { term: t("payment"), value: review(`payments.${order.paymentMode}.title`) },
               ]}
             />
+            {accepted?.answeredAt ? (
+              <p className="flex items-center gap-2 border-t border-line pt-3 text-sm text-muted">
+                <Icon name="ok" size="sm" className="shrink-0 text-success" />
+                <span>
+                  {t.rich("weightPrice.acceptedOn", {
+                    date: () => <DateTime value={accepted.answeredAt!} />,
+                  })}
+                </span>
+              </p>
+            ) : null}
           </Card>
         </div>
       </div>
@@ -232,7 +246,12 @@ function Found({
         <ul className="grid gap-4 md:grid-cols-2">
           {order.parcels.map((parcel) => (
             <li key={parcel.index}>
-              <ParcelCard parcel={parcel} proofsFailed={order.proofsFailed} onRetry={onChanged} />
+              <ParcelCard
+                parcel={parcel}
+                priceAsked={merchant && order.weightPrice !== null}
+                proofsFailed={order.proofsFailed}
+                onRetry={onChanged}
+              />
             </li>
           ))}
         </ul>
@@ -243,10 +262,13 @@ function Found({
 
 function ParcelCard({
   parcel,
+  priceAsked,
   proofsFailed,
   onRetry,
 }: {
   parcel: ParcelView;
+  /** R208: the merchant answers the new price above, so "you will be told" is not said. */
+  priceAsked: boolean;
   proofsFailed: boolean;
   onRetry: () => void;
 }) {
@@ -287,7 +309,7 @@ function ParcelCard({
       />
       {parcel.weightOverTolerance ? (
         <Alert tone="warning">
-          {t("weightOver", {
+          {t(priceAsked ? "weightOverShort" : "weightOver", {
             tolerance: formatKg(weightToleranceG(parcel.weightDeclaredG), locale),
           })}
         </Alert>

@@ -4,11 +4,13 @@ import { buildOrderRequest } from "../order/request";
 import { readyDraft } from "../order/test-draft";
 import { readJson, useMemoryStorage, writeJson } from "../storage";
 import {
+  answerWeightPrice,
   getAccountOrder,
   getDashboard,
   getOrderDetail,
   listAccountOrders,
   listOrders,
+  listPricesToAnswer,
   monthOf,
   orderHistory,
   ORDERS_PAGE_SIZE,
@@ -384,5 +386,35 @@ describe("R502: the reason of each failure stays with its event", () => {
       e.kind === "deliveryFailed" && e.parcelIndex === 1 ? [e.reason] : [],
     );
     expect(reasons).toEqual(["recipientAbsent", "addressIncorrect"]);
+  });
+});
+
+describe("R208 RA9: the mock answers a new price only when a fixture sets one", () => {
+  const price = {
+    status: "pending" as const,
+    previousTotalMillimes: 9_500,
+    totalMillimes: 11_500,
+    askedAt: "2026-11-11T09:00:00Z",
+    answeredAt: null,
+  };
+
+  it("R208 RA9: nothing waits by default", async () => {
+    const amel = session("acc-customer");
+    seedOrderFixtures();
+    expect(await listPricesToAnswer(amel)).toEqual([]);
+  });
+
+  it("R208 RA9: accepts the shown total once, and refuses another one", async () => {
+    const amel = session("acc-customer");
+    seedOrderFixtures();
+    const [order] = listAccountOrders(amel);
+    writeRow(ACCOUNT_ORDERS, order!.code, { ...order!, weightPrice: price });
+    expect(await listPricesToAnswer(amel)).toEqual([order!.code]);
+    expect(await answerWeightPrice(amel, order!.code, "accept", 1)).toEqual({ status: "changed" });
+    expect(await answerWeightPrice(amel, order!.code, "accept", 11_500)).toEqual({
+      status: "answered",
+    });
+    expect(listAccountOrders(amel)[0]!.totalMillimes).toBe(11_500);
+    expect(await listPricesToAnswer(amel)).toEqual([]);
   });
 });

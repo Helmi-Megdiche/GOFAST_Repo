@@ -99,6 +99,66 @@ const OLD = order(99, {
 
 const utcDay = (iso: string) => iso.slice(0, 10);
 
+/** R208: a parcel of 1,5 kg declared and 6,2 kg measured; 9,500 announced, 14,500 at the measured weight. */
+const heavy = (n: number, status: "pending" | "refused" | "accepted" | null = "pending") => {
+  const total = status === "accepted" ? 14_500 : 9_500;
+  const base = order(n, {
+    status: "in_transit",
+    total_millimes: total,
+    lines: [{ kind: "base", unit_millimes: total, count: 1, millimes: total }],
+    cancel_option: { option: "none", fee_millimes: null },
+    weight_price:
+      status === null
+        ? null
+        : {
+            status,
+            previous_total_millimes: 9_500,
+            total_millimes: 14_500,
+            asked_at: "2026-12-21T15:00:00Z",
+            answered_at: status === "pending" ? null : "2026-12-22T08:00:00Z",
+          },
+  });
+  return {
+    ...base,
+    parcels: base.parcels.map((p) => ({
+      ...p,
+      status: "at_depot" as const,
+      weight_measured_g: 6_200,
+    })),
+  };
+};
+
+const DASHBOARD: S["MerchantDashboard"] = {
+  generated_at: "2026-12-22T08:00:00Z",
+  parcels: { in_progress: 7, to_collect_today: 2, delivery_failed: 0 },
+  deliveries_by_day: Array.from({ length: 14 }, (_, i) => ({
+    date: new Date(Date.UTC(2026, 11, 9 + i)).toISOString().slice(0, 10),
+    delivered: (i % 5) + 2,
+  })),
+  results_30d: { delivered: 9, returned: 3 },
+  return_reasons: [{ reason_code: "recipientAbsent", count: 2 }],
+  cod: {
+    next_payout_on: "2026-12-29",
+    to_prepare_millimes: 200_000,
+    to_transfer_millimes: 50_500,
+    with_drivers_millimes: 33_000,
+    collected_week_millimes: 283_500,
+  },
+};
+
+const BALANCE: S["CreditBalance"] = {
+  company_id: COMPANY,
+  credit_limit_millimes: 500_000,
+  payment_terms_days: 30,
+  outstanding_millimes: 123_400,
+  open_orders_millimes: 23_400,
+  unbilled_millimes: 40_000,
+  invoiced_due_millimes: 60_000,
+  available_millimes: 376_600,
+  overdue_invoices: 0,
+  account_payment: "allowed",
+};
+
 type Options = { orders?: Order[]; role?: "admin" | "user"; kind?: "merchant" | "customer" };
 
 /** A fake /v1 that filters the list the way the API does (from, to, tracking), in pages of `size`. */
@@ -132,7 +192,7 @@ async function fakeApi(
     },
   );
 
-  const answer = (method: string, url: URL): Reply => {
+  const answer = (method: string, url: URL, sent: unknown): Reply => {
     const path = url.pathname;
     const ok = (body: unknown) => ({ status: 200, body });
     if (path === "/v1/me")
@@ -158,7 +218,8 @@ async function fakeApi(
         (o) =>
           (!q.get("tracking") || o.tracking_number === q.get("tracking")) &&
           (!q.get("from") || utcDay(o.created_at) >= q.get("from")!) &&
-          (!q.get("to") || utcDay(o.created_at) <= q.get("to")!),
+          (!q.get("to") || utcDay(o.created_at) <= q.get("to")!) &&
+          (!q.get("weight_price") || o.weight_price?.status === q.get("weight_price")),
       );
       const start = Number(q.get("cursor") ?? "0");
       const end = start + Math.min(state.size, Number(q.get("limit") ?? "100"));
@@ -167,6 +228,16 @@ async function fakeApi(
         next_cursor: end < rows.length ? String(end) : null,
       });
     }
+    if (path === "/v1/me/company")
+      return ok({
+        id: COMPANY,
+        status: "active",
+        legal_name: "Boutique Test",
+        tax_number: "0000000/A/M/000",
+        created_at: "2026-01-05T08:00:00Z",
+      });
+    if (path === "/v1/me/merchant-dashboard") return ok(DASHBOARD);
+    if (path === "/v1/credit-balance") return ok(BALANCE);
     const found = state.orders.find((o) => path.startsWith(`/v1/orders/${o.id}`));
     if (found && path === `/v1/orders/${found.id}`) return ok({ ...found, events: [] });
     if (found && path.endsWith("/proofs")) return ok({ items: state.proofs ?? [] });
@@ -184,6 +255,33 @@ async function fakeApi(
       };
       state.orders = state.orders.map((o) => (o.id === found.id ? canceled : o));
       return ok({ status: "canceled", fee });
+    }
+    if (found?.weight_price && method === "POST" && path.endsWith("/weight-price")) {
+      const { decision } = sent as S["WeightPriceAnswer"];
+      const price: S["WeightPrice"] = {
+        ...found.weight_price,
+        status: decision === "accept" ? "accepted" : "refused",
+        answered_at: NOW.toISOString(),
+      };
+      const answered: Order = {
+        ...found,
+        weight_price: price,
+        ...(decision === "accept"
+          ? {
+              total_millimes: price.total_millimes,
+              lines: [
+                {
+                  kind: "base",
+                  unit_millimes: price.total_millimes,
+                  count: 1,
+                  millimes: price.total_millimes,
+                },
+              ],
+            }
+          : {}),
+      };
+      state.orders = state.orders.map((o) => (o.id === found.id ? answered : o));
+      return ok(price);
     }
     const tracked = state.orders.find((o) => path === `/v1/tracking/${o.tracking_number}`);
     if (tracked)
@@ -220,7 +318,9 @@ async function fakeApi(
         headers: offContract("png bytes of getProofImage: the checker cannot read a binary body"),
       });
     }
-    const reply = state.next.get(`${method} ${url.pathname}`)?.shift() ?? answer(method, url);
+    const reply =
+      state.next.get(`${method} ${url.pathname}`)?.shift() ??
+      answer(method, url, request.postData() ? JSON.parse(request.postData()!) : null);
     return route.fulfill({
       status: reply.status,
       contentType: "application/json",
@@ -537,3 +637,212 @@ for (const locale of ALL_LOCALES) {
     }
   }
 }
+
+const ANSWER = `/v1/orders/${uuid(2001)}/weight-price`;
+const price = (page: Page) => main(page).locator("section[aria-labelledby='weight-price-title']");
+const priceCard = (page: Page) => main(page).locator("section[aria-labelledby='price-title']");
+/** The focusable wrapper of the result message. */
+const outcome = (page: Page) => main(page).locator("div[tabindex='-1']");
+
+for (const locale of [
+  {
+    code: "fr",
+    dir: "ltr",
+    title: "Nouveau prix à accepter",
+    accept: /Accepter\s14,500\sTND/,
+    done: "Nouveau prix accepté. La livraison peut reprendre.",
+  },
+  {
+    code: "ar",
+    dir: "rtl",
+    title: "سعر جديد في انتظار موافقتك",
+    accept: /قبول\s.*14[.,]500/,
+    done: "تم قبول السعر الجديد. يمكن استئناف التسليم.",
+  },
+  {
+    code: "en",
+    dir: "ltr",
+    title: "New price to accept",
+    accept: /Accept\s.*14\.500/,
+    done: "New price accepted. The delivery can go ahead.",
+  },
+] as const) {
+  for (const viewport of VIEWPORTS) {
+    test(`R208 RA9: the merchant accepts the new price in ${locale.code} at ${viewport.width}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      const api = await fakeApi(page, { orders: [heavy(1)] });
+      await page.goto(`/${locale.code}/pro/commandes/${codeOf(1)}`);
+      await expect(price(page).getByRole("heading", { name: locale.title })).toBeVisible();
+      // The present notice of the parcel no longer promises to tell the merchant later.
+      await expect(main(page)).not.toContainText(
+        /avant la facture|before the invoice|قبل الفاتورة/,
+      );
+      await checkPage(page, locale, `ra9-pending-${locale.code}-${viewport.width}`);
+
+      await price(page).getByRole("button", { name: locale.accept }).click();
+      await expect(outcome(page)).toHaveText(locale.done);
+      await expect(outcome(page)).toBeFocused();
+      await expect(price(page)).toHaveCount(0);
+      await expect(priceCard(page)).toContainText(/14[.,]500/);
+      await expect(priceCard(page)).not.toContainText(/9[.,]500/);
+      expect(api.calls("POST", ANSWER).map((c) => c.body)).toEqual([
+        { decision: "accept", total_millimes: 14_500 },
+      ]);
+      await checkPage(page, locale, `ra9-accepted-${locale.code}-${viewport.width}`);
+    });
+  }
+}
+
+test("R208 RA9: refusing asks first, then the delivery is on hold and accepting stays possible", async ({
+  page,
+}) => {
+  const api = await fakeApi(page, { orders: [heavy(1)] });
+  await page.goto(`/fr/pro/commandes/${codeOf(1)}`);
+  await price(page).getByRole("button", { name: "Refuser" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText(/ancien prix de 9,500\sTND/);
+  await dialog.getByRole("button", { name: "Revenir" }).click();
+  await expect(dialog).toBeHidden();
+  expect(api.calls("POST", ANSWER)).toHaveLength(0);
+
+  await price(page).getByRole("button", { name: "Refuser" }).click();
+  await dialog.getByRole("button", { name: "Refuser le prix" }).click();
+  await expect(outcome(page)).toHaveText("Votre refus est enregistré.");
+  await expect(outcome(page)).toBeFocused();
+  await expect(price(page).getByRole("heading", { name: "Nouveau prix refusé" })).toBeVisible();
+  await expect(price(page)).toContainText(
+    "La livraison est en attente et GOFAST va vous contacter.",
+  );
+  await expect(price(page).getByRole("button", { name: "Refuser" })).toHaveCount(0);
+  await expect(priceCard(page)).toContainText(/9,500\sTND/);
+  await checkPage(page, { code: "fr", dir: "ltr" }, "ra9-refused-fr-1440");
+
+  await price(page)
+    .getByRole("button", { name: /Accepter/ })
+    .click();
+  await expect(price(page)).toHaveCount(0);
+  await expect(priceCard(page)).toContainText("Nouveau prix accepté le");
+  expect(api.calls("POST", ANSWER).map((c) => c.body)).toEqual([
+    { decision: "refuse", total_millimes: 14_500 },
+    { decision: "accept", total_millimes: 14_500 },
+  ]);
+});
+
+test("R208 RA9 RV-05: a price that changed is read again, and the next answer sends the new total", async ({
+  page,
+}) => {
+  const api = await fakeApi(page, { orders: [heavy(1)] });
+  await page.goto(`/fr/pro/commandes/${codeOf(1)}`);
+  await expect(price(page)).toBeVisible();
+  const again = heavy(1);
+  api.state.orders = [
+    { ...again, weight_price: { ...again.weight_price!, total_millimes: 16_500 } },
+  ];
+  api.state.next.set(`POST ${ANSWER}`, [
+    { status: 422, body: apiError(422, [{ name: "total_millimes", reason: "quoteChanged" }]) },
+  ]);
+  await price(page)
+    .getByRole("button", { name: /Accepter/ })
+    .click();
+  await expect(outcome(page)).toContainText("Le prix a changé ou n'attend plus de réponse.");
+  await expect(price(page).getByRole("button", { name: /Accepter\s16,500/ })).toBeEnabled();
+  await price(page)
+    .getByRole("button", { name: /Accepter/ })
+    .click();
+  await expect(price(page)).toHaveCount(0);
+  expect(api.calls("POST", ANSWER).map((c) => c.body)).toEqual([
+    { decision: "accept", total_millimes: 14_500 },
+    { decision: "accept", total_millimes: 16_500 },
+  ]);
+});
+
+test("R208 RA9: a price that no longer waits leaves the page as it is now", async ({ page }) => {
+  const api = await fakeApi(page, { orders: [heavy(1)] });
+  await page.goto(`/fr/pro/commandes/${codeOf(1)}`);
+  await expect(price(page)).toBeVisible();
+  api.state.orders = [heavy(1, null)];
+  api.state.next.set(`POST ${ANSWER}`, [
+    { status: 409, body: apiError(409, [{ name: "decision", reason: "notWaiting" }]) },
+  ]);
+  await price(page)
+    .getByRole("button", { name: /Accepter/ })
+    .click();
+  await expect(outcome(page)).toContainText("Le prix a changé ou n'attend plus de réponse.");
+  await expect(price(page)).toHaveCount(0);
+});
+
+test("R208 RA9: a server fault says to try again, and the button is the retry", async ({
+  page,
+}) => {
+  const api = await fakeApi(page, { orders: [heavy(1)] });
+  api.state.next.set(`POST ${ANSWER}`, [{ status: 500, body: apiError(500) }]);
+  await page.goto(`/fr/pro/commandes/${codeOf(1)}`);
+  await price(page)
+    .getByRole("button", { name: /Accepter/ })
+    .click();
+  await expect(price(page).getByRole("alert")).toContainText("Réessayez.");
+  await price(page)
+    .getByRole("button", { name: /Accepter/ })
+    .click();
+  await expect(price(page)).toHaveCount(0);
+  expect(api.calls("POST", ANSWER)).toHaveLength(2);
+});
+
+test("R208 RA9: the private space shows no price to answer", async ({ page }) => {
+  await fakeApi(page, { orders: [heavy(1, null)], kind: "customer" });
+  await page.goto(`/fr/compte/commandes/${codeOf(1)}`);
+  await expect(main(page)).toContainText("Vous serez prévenu avant la facture.");
+  await expect(price(page)).toHaveCount(0);
+  await expect(main(page).getByRole("button", { name: /Accepter/ })).toHaveCount(0);
+  await page.goto("/fr/compte/commandes");
+  await expect(rows(page)).toHaveCount(1);
+  await expect(main(page)).not.toContainText("Prix à accepter");
+});
+
+for (const viewport of VIEWPORTS) {
+  test(`R208 RA9: the list marks the order whose price waits, at ${viewport.width}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    await fakeApi(page, { orders: [heavy(1), heavy(2, "refused"), order(3)] });
+    await page.goto("/fr/pro/commandes");
+    await expect(rows(page)).toHaveCount(3);
+    await expect(rowOfCode(page, codeOf(1))).toContainText("Prix à accepter");
+    await expect(main(page).getByText("Prix à accepter")).toHaveCount(1);
+    await checkPage(page, { code: "fr", dir: "ltr" }, `ra9-list-fr-${viewport.width}`);
+  });
+
+  test(`R208 RA9: the home names the orders that wait, at ${viewport.width}`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    const api = await fakeApi(page, {
+      orders: Array.from({ length: 7 }, (_, i) => heavy(i + 1)),
+    });
+    await page.goto("/fr/pro");
+    await expect(main(page)).toContainText(
+      "7 commandes attendent que vous acceptiez un nouveau prix.",
+    );
+    await expect(main(page).getByRole("link", { name: /^FG-/ })).toHaveCount(5);
+    await expect(main(page).getByRole("link", { name: codeOf(1) })).toHaveAttribute(
+      "href",
+      `/fr/pro/commandes/${codeOf(1)}`,
+    );
+    await expect(main(page)).toContainText("et 2 autres");
+    expect(api.lists()[0]!.search.get("weight_price")).toBe("pending");
+    await expect(main(page).locator("[data-chart]")).toBeVisible();
+    await checkPage(page, { code: "fr", dir: "ltr" }, `ra9-home-fr-${viewport.width}`);
+  });
+}
+
+test("R208 RA9: a failed read of the waiting prices hides the notice and keeps the page", async ({
+  page,
+}) => {
+  const api = await fakeApi(page, { orders: [heavy(1)] });
+  api.state.next.set("GET /v1/orders", [{ status: 500, body: apiError(500) }]);
+  await page.goto("/fr/pro");
+  await expect(main(page).locator("[data-chart]")).toBeVisible();
+  await expect.poll(() => api.lists().length).toBe(1);
+  await expect(main(page)).not.toContainText("nouveau prix");
+  await expect(main(page).getByRole("alert")).toHaveCount(0);
+});

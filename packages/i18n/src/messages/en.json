@@ -1486,7 +1486,34 @@
       "openSignature": "Open the full signature (new tab)",
       "imageFailed": "Picture not available",
       "proofsFailed": "We could not load the proof of delivery.",
-      "report": "Report a problem"
+      "report": "Report a problem",
+      "weightOverShort": "The measured weight is more than {tolerance} kg above the declared weight.",
+      "weightPrice": {
+        "title": "New price to accept",
+        "waiting": "{count, plural, one {A parcel weighs more than declared. The delivery waits for your answer.} other {Parcels weigh more than declared. The delivery waits for your answer.}}",
+        "refusedTitle": "New price refused",
+        "refused": "You refused this price. The delivery is on hold and GOFAST will contact you.",
+        "refusedOn": "You refused this price on <date></date>. The delivery is on hold and GOFAST will contact you.",
+        "parcel": "Parcel <n></n>: <declared></declared> declared, <measured></measured> measured.",
+        "oldPrice": "Old price",
+        "newPrice": "New price",
+        "difference": "Difference",
+        "accept": "Accept <amount></amount>",
+        "refuse": "Refuse",
+        "confirm": {
+          "title": "Refuse the new price?",
+          "text": "The parcel stays at the depot at the old price of <amount></amount>, and GOFAST decides with you what happens next.",
+          "back": "Go back",
+          "refuse": "Refuse the price"
+        },
+        "outcome": {
+          "accept": "New price accepted. The delivery can go ahead.",
+          "refuse": "Your refusal is recorded.",
+          "changed": "The price changed or no longer waits for an answer. The order was read again."
+        },
+        "failed": "Your answer could not be sent. Try again.",
+        "acceptedOn": "New price accepted on <date></date>"
+      }
     },
     "cancel": {
       "button": "Cancel the order",
@@ -2306,7 +2333,12 @@
         "lineNotConfirmed": "To be confirmed",
         "parties": "Pickup and delivery",
         "codNone": "None",
-        "codTotal": "Cash on delivery to collect"
+        "codTotal": "Cash on delivery to collect",
+        "weightPrice": {
+          "pending": "New price of <amount></amount> waiting for the merchant since <date></date>.",
+          "refused": "New price of <amount></amount> refused by the merchant on <date></date>. The delivery is on hold.",
+          "accepted": "New price of <amount></amount> accepted by the merchant on <date></date>."
+        }
       },
       "actions": {
         "confirm": "Confirm",
@@ -5492,7 +5524,8 @@
         "at_depot": "At the depot",
         "lost_damaged": "Lost or damaged",
         "agent_validation": "To validate",
-        "count": "<n>({count})</n>"
+        "count": "<n>({count})</n>",
+        "price_answer": "Price to accept"
       },
       "list": {
         "loading": "Loading parcels…",
@@ -5526,7 +5559,8 @@
         "decideReturn": "Return to decide",
         "handBack": "Return in progress",
         "validateByPhone": "Validate by phone",
-        "none": "None"
+        "none": "None",
+        "awaitMerchant": "Waiting for the merchant"
       },
       "deadline": {
         "past": "Overdue",
@@ -5571,7 +5605,9 @@
           "decideReturn": "The last attempt failed: decide the return to the sender.",
           "handBack": "The parcel is going back to the sender. Record the hand-back when done.",
           "none": "Nothing to do for this parcel on this screen.",
-          "awaitValidation": "The delivery is waiting for the validation by phone."
+          "awaitValidation": "The delivery is waiting for the validation by phone.",
+          "awaitMerchant": "The measured weight changes the price. The delivery waits for the merchant's answer.",
+          "priceRefused": "The merchant refused the new price: correct the weight or return the parcel to the sender."
         },
         "proposed": "Return proposed",
         "fee": "Announced return fee: <amount></amount>",
@@ -5612,7 +5648,9 @@
         "field": "Measured weight (kg)",
         "hint": "For example 2 or 2.5.",
         "invalid": "Enter a weight in kg, with one decimal at most.",
-        "submit": "Save the weight"
+        "submit": "Save the weight",
+        "merchantNote": "For a merchant, a weight above the tolerance asks them to accept the new price before the delivery.",
+        "gapAccepted": "Gap above the tolerance."
       },
       "loss": {
         "title": "Loss",
@@ -5697,6 +5735,15 @@
         "called": "I spoke with the recipient on the phone and they accept this parcel",
         "calledRequired": "Tick the box after calling the recipient.",
         "submit": "Confirm validation"
+      },
+      "price": {
+        "pending": "Waiting for the merchant since <date></date>",
+        "refused": "New price refused by the merchant on <date></date>",
+        "accepted": "New price of <amount></amount> accepted on <date></date>.",
+        "oldPrice": "Old price",
+        "newPrice": "New price",
+        "pendingHint": "The delivery stays on hold until they answer.",
+        "refusedHint": "The delivery stays on hold. Correct the weight or return the parcel to the sender."
       }
     },
     "indicators": {
@@ -6864,7 +6911,11 @@
       "balance": "The outstanding balance could not be loaded.",
       "retry": "Try again"
     },
-    "percent": "{percent}%"
+    "percent": "{percent}%",
+    "prices": {
+      "title": "{count, plural, one {# order is waiting for you to accept a new price.} other {# orders are waiting for you to accept a new price.}}",
+      "more": "{count, plural, one {and # more} other {and # more}}"
+    }
   },
   "merchantImport": {
     "title": "Import orders",
@@ -7131,7 +7182,8 @@
     "emptyTitle": "No orders in this period.",
     "emptyText": "Pick another month or search for a full tracking number.",
     "order": "Order a delivery",
-    "viewOrders": "View orders"
+    "viewOrders": "View orders",
+    "priceToAnswer": "Price to accept"
   },
   "merchantCompany": {
     "title": "My company",

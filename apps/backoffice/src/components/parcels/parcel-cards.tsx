@@ -39,6 +39,7 @@ import { DateTime, Money } from "../format";
 import { ReturnDialog } from "../incidents/deliveries-tab";
 import { useSession } from "../session";
 import { NEXT_TONES, ReturnFee } from "./parcels-screen";
+import { WeightPriceState } from "./weight-price";
 import {
   ActionDialog,
   RemoveOfferDialog,
@@ -79,7 +80,7 @@ export function NextActionCard({
         <h2 id="parcel-next" className="text-h4">
           {t("action.title")}
         </h2>
-        {next === "decideReturn" ? (
+        {next === "decideReturn" && parcel.weight_price?.status !== "refused" ? (
           <Badge tone="danger">{t("action.proposed")}</Badge>
         ) : next ? (
           <Badge tone={NEXT_TONES[next]}>{t(`next.${nextLabel(parcel)!}`)}</Badge>
@@ -340,7 +341,12 @@ export function WeightCard({
           },
         ]}
       />
-      {parcel.weight_over_tolerance ? <Alert tone="warning">{t("gap")}</Alert> : null}
+      {/* While a price is open, the block below says it: one warning, not two. */}
+      {parcel.weight_over_tolerance &&
+      (!parcel.weight_price || parcel.weight_price.status === "accepted") ? (
+        <Alert tone="warning">{t(parcel.weight_price ? "gapAccepted" : "gap")}</Alert>
+      ) : null}
+      {parcel.weight_price ? <WeightPriceState price={parcel.weight_price} /> : null}
       {editable ? (
         <form onSubmit={submit} noValidate className="flex flex-col gap-2">
           <Field
@@ -356,6 +362,7 @@ export function WeightCard({
               onChange={(e) => setText(e.target.value)}
             />
           </Field>
+          <p className="text-sm text-muted">{t("merchantNote")}</p>
           <Button
             type="submit"
             variant="secondary"
