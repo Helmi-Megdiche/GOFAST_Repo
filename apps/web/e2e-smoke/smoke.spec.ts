@@ -722,7 +722,7 @@ test("SMK-16 FE-11: a merchant's quote request opens a ticket on the API", async
   await form.getByLabel(fr.contact.form.email).fill("boutique@example.test");
   await form.getByLabel(fr.merchants.form.volume).selectOption({ index: 2 });
   await form.getByRole("checkbox", { name: fr.contact.form.captcha }).click();
-  await expect(form.getByRole("checkbox", { name: fr.contact.captcha.verified })).toBeChecked();
+  await expect(form.getByText(fr.contact.captcha.verified, { exact: true })).toBeVisible();
   const sent = page.waitForResponse(answered("POST", "/v1/contact-requests"));
   await form.getByRole("button", { name: fr.merchants.talk.cta }).click();
   const response = await sent;
