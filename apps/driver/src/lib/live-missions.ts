@@ -14,6 +14,7 @@ export function useLiveMissions(options: {
   onSessionEnded: () => void;
   connect?: (options: LiveOptions) => { close(): void };
   url?: () => string;
+  protocols?: () => string[] | null;
 }): boolean {
   const { enabled } = options;
   const [up, setUp] = useState(false);
@@ -24,9 +25,10 @@ export function useLiveMissions(options: {
   });
   useEffect(() => {
     if (!enabled) return;
-    const { connect = connectLive, url = liveUrl } = latest.current;
+    const { connect = connectLive, url = liveUrl, protocols } = latest.current;
     const channel = connect({
       url: url(),
+      ...(protocols ? { protocols } : {}),
       onSync: () => void latest.current.refresh(),
       onEvent: (name) => {
         if (name === DRIVER_MISSION_EVENT) void latest.current.refresh();

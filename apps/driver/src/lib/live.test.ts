@@ -169,3 +169,20 @@ describe("LIVE3 the driver app on /v1/live", () => {
     expect(sockets).toHaveLength(1);
   });
 });
+
+describe("LIV-01 A1b the live channel with a bearer token", () => {
+  it("LIV-01 A1b reads the protocols at each connection; no token: no socket, retry with the backoff", () => {
+    let token: string | null = "tok-1";
+    start({ protocols: () => (token ? [LIVE_PROTOCOL, `fastgo.bearer.${token}`] : null) });
+    expect(last().protocols).toEqual(["fastgo.live.v1", "fastgo.bearer.tok-1"]);
+    expect(last().url).not.toContain("tok-1");
+    token = null;
+    last().drop(1006);
+    vi.advanceTimersByTime(BACKOFF_MAX_MS);
+    expect(sockets).toHaveLength(1);
+    token = "tok-2";
+    vi.advanceTimersByTime(BACKOFF_MAX_MS);
+    expect(sockets).toHaveLength(2);
+    expect(last().protocols).toEqual(["fastgo.live.v1", "fastgo.bearer.tok-2"]);
+  });
+});

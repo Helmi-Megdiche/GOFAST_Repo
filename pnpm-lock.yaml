@@ -408,6 +408,9 @@ importers:
       '@capacitor/core':
         specifier: 9.1.1
         version: 9.1.1
+      '@capgo/capacitor-secure-storage':
+        specifier: 9.0.3
+        version: 9.0.3(@capacitor/core@9.1.1)
       '@fastgo/contract':
         specifier: workspace:*
         version: link:../../packages/contract
@@ -891,6 +894,11 @@ packages:
 
   '@capacitor/core@9.1.1':
     resolution: {integrity: sha512-0gHa12oHr3CPG7MzzPY9psCKDJlcyCNNRE3PEJ7ZaiH+TZs9lZM8kve9p/sJM2YPGLSnOzCNUoCoJH2+JtZqzQ==}
+
+  '@capgo/capacitor-secure-storage@9.0.3':
+    resolution: {integrity: sha512-zB2MUjj9LvDKc2S1m7XE3YIl/jTNoeg12/Wo4ebuO2a8aHudJ1yJBTVbBBIMrfuqmEYSBd1lh4ho/DnBMru+NQ==}
+    peerDependencies:
+      '@capacitor/core': ^9.0.0
 
   '@eloqnt/config@0.1.1':
     resolution: {integrity: sha512-YRDigSaiJEzKDfzTth5kG+L/PKfB3mo8h7yNzpXExPfvQmcD05WoZT57PdhJE0jI+Vva6eb0OCU8hnHHgdME3g==}
@@ -5773,6 +5781,10 @@ snapshots:
   '@capacitor/core@9.1.1':
     dependencies:
       tslib: 2.9.1
+
+  '@capgo/capacitor-secure-storage@9.0.3(@capacitor/core@9.1.1)':
+    dependencies:
+      '@capacitor/core': 9.1.1
 
   '@eloqnt/config@0.1.1': {}
 

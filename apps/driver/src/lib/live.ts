@@ -5,7 +5,7 @@ import type { components } from "@fastgo/contract";
  * `resync` and `event` frames; the app sends nothing. After `ready` and `resync`, and on each event about its missions (`driver.mission`),
  * the app reads its missions again by REST: the offer and its countdown (`expires_at`) come from that read, never from the frame.
  *
- * Sign-in: the session cookie, as the REST calls (same origin). Close 4401 = the session ended: no retry, the app asks its own session again.
+ * Sign-in: the session cookie, as the REST calls (same origin); in the Android app, the bearer token in the subprotocols. Close 4401 = the session ended: no retry, the app asks its own session again.
  * Any other close, or nothing heard for two heartbeats: reconnect after 1 s doubling to 30 s, with jitter (provisional, live.md).
  */
 export type LiveMessage = components["schemas"]["LiveMessage"];
@@ -31,6 +31,8 @@ const SEEN_IDS = 200;
 export type LiveOptions = {
   url: string;
   createSocket?: (url: string, protocols: string[]) => LiveSocket;
+  /** Read at each connection (the bearer token of the Android app). Null: no socket now, retry with the backoff. */
+  protocols?: () => string[] | null;
   /** `ready` or `resync`: read the state again. */
   onSync(): void;
   /** One event, never twice for the same id. */
@@ -43,7 +45,7 @@ export type LiveOptions = {
   random?: () => number;
 };
 
-/** The URL of the live channel on the API's origin (the driver app calls the API on its own origin). */
+/** The URL of the live channel on the API's origin (the page's own in the browser). */
 export function liveUrl(location: { protocol: string; host: string } = window.location): string {
   return `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/v1/live`;
 }
@@ -131,7 +133,12 @@ export function connectLive(options: LiveOptions): { close(): void } {
     if (stopped) return;
     let s: LiveSocket;
     try {
-      s = create(options.url, [LIVE_PROTOCOL]);
+      const protocols = options.protocols ? options.protocols() : [LIVE_PROTOCOL];
+      if (protocols === null) {
+        again();
+        return;
+      }
+      s = create(options.url, protocols);
     } catch {
       again();
       return;

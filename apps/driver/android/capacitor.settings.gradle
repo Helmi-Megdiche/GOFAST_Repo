@@ -5,3 +5,6 @@ project(':capacitor-android').projectDir = new File('../../../node_modules/.pnpm
 
 include ':capacitor-app'
 project(':capacitor-app').projectDir = new File('../../../node_modules/.pnpm/@capacitor+app@9.0.2_@capacitor+core@9.1.1/node_modules/@capacitor/app/android')
+
+include ':capgo-capacitor-secure-storage'
+project(':capgo-capacitor-secure-storage').projectDir = new File('../../../node_modules/.pnpm/@capgo+capacitor-secure-storage@9.0.3_@capacitor+core@9.1.1/node_modules/@capgo/capacitor-secure-storage/android')
