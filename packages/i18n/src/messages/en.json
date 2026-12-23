@@ -3042,7 +3042,7 @@
               "form": "Some values were refused. Check what you typed.",
               "notFound": "This driver no longer exists.",
               "forbidden": "Your role does not allow registering a phone.",
-              "tooMany": "Too many requests. Try again in {minutes} min.",
+              "tooMany": "Too many requests. Try again in {minutes, plural, one {# min} other {# min}}.",
               "busy": "The server is busy: nothing changed. Try again.",
               "unavailable": "The service does not answer: nothing changed.",
               "unsure": "The connection dropped: the registration may be open. Try again, it is safe."
@@ -3107,7 +3107,7 @@
           "phoneTaken": "An account already has this number (driver, customer or staff).",
           "form": "Some values were refused. Check what you typed.",
           "forbidden": "Your role does not allow adding a driver.",
-          "tooMany": "Too many requests. Try again in {minutes} min.",
+          "tooMany": "Too many requests. Try again in {minutes, plural, one {# min} other {# min}}.",
           "busy": "The server is busy: nothing was created. Try again.",
           "unavailable": "The service does not answer: nothing was created.",
           "unsure": "The connection dropped: the driver may have been created. Check the list before trying again."
@@ -3116,6 +3116,137 @@
       "renewals": {
         "label": "Documents to renew",
         "detail": "Expired or within 30 days"
+      },
+      "applications": {
+        "link": "Applications",
+        "status": {
+          "received": "To review",
+          "accepted": "Accepted",
+          "refused": "Refused"
+        },
+        "list": {
+          "back": "Drivers",
+          "title": "Driver applications",
+          "caption": "List of applications",
+          "tabsLabel": "Filter by state",
+          "tabs": {
+            "received": "To review",
+            "accepted": "Accepted",
+            "refused": "Refused",
+            "all": "All"
+          },
+          "loading": "Loading applications…",
+          "error": "The applications could not be loaded.",
+          "retry": "Try again",
+          "empty": {
+            "received": "No application to review.",
+            "accepted": "No accepted application.",
+            "refused": "No refused application.",
+            "all": "No application yet."
+          },
+          "columns": {
+            "candidate": "Applicant",
+            "phone": "Phone",
+            "vehicle": "Vehicle",
+            "received": "Received",
+            "state": "State"
+          },
+          "samePhone": "{count, plural, one {Also on # other application} other {Also on # other applications}}",
+          "erasedAfter": "Erased after <date></date>",
+          "pagination": "Application pages",
+          "previous": "Previous",
+          "next": "Next",
+          "summary": "{count, plural, one {# application on this page} other {# applications on this page}} · Page {page}"
+        },
+        "detail": {
+          "back": "Applications",
+          "loading": "Loading the application…",
+          "error": "This application could not be loaded.",
+          "retry": "Try again",
+          "notFound": {
+            "title": "Application not found",
+            "text": "This application does not exist, or it was erased at the end of its retention period."
+          },
+          "samePhone": "{count, plural, one {Another application was sent with this number: compare them before deciding.} other {# other applications were sent with this number: compare them before deciding.}}",
+          "candidate": "Applicant",
+          "reference": "Reference",
+          "phone": "Phone",
+          "vehicle": "Vehicle",
+          "received": "Received",
+          "erasedAfter": "Erased after"
+        },
+        "documents": {
+          "title": "Documents",
+          "audit": "Every opening of a document is recorded in the audit log.",
+          "missing": "Missing",
+          "kinds": {
+            "cin": "ID card",
+            "licence": "Driving licence",
+            "registration": "Registration certificate",
+            "insurance": "Insurance",
+            "vehicle_photo": "Vehicle photo",
+            "bank_details": "Bank details"
+          },
+          "failure": {
+            "gone": "This document is no longer available.",
+            "forbidden": "Your role does not allow opening this document.",
+            "unavailable": "This document cannot be opened right now. Try again."
+          }
+        },
+        "decision": {
+          "title": "Decision",
+          "intro": "The system does not tell the applicant: call them. A decision is final.",
+          "viewOnly": "Logistics or an Admin takes the decision.",
+          "accept": "Accept",
+          "refuse": "Refuse",
+          "by": "Decided by",
+          "on": "On",
+          "reason": "Reason for refusal",
+          "internal": "Internal, never sent to the applicant.",
+          "openDriver": "Open the driver's page"
+        },
+        "accept": {
+          "title": "Accept the application",
+          "text": "The driver's account is created. Their phone is registered next, on their page.",
+          "phone": "Driver's phone",
+          "phoneHint": "Number of the application. Change it only if the driver uses another one.",
+          "phoneInvalid": "Invalid number. Example: +216 20 000 000.",
+          "phoneRefused": "This number is not accepted.",
+          "phoneTaken": "An account already exists with this number. Enter another number.",
+          "cancel": "Cancel",
+          "submit": "Create the account",
+          "sending": "Creating…",
+          "errors": {
+            "form": "The request is refused. Check what you entered.",
+            "forbidden": "Your role does not allow deciding on an application.",
+            "tooMany": "Too many requests. Try again in {minutes, plural, one {# min} other {# min}}.",
+            "busy": "The server is busy: nothing was done. Try again.",
+            "unavailable": "The service is not responding: nothing was done.",
+            "unsure": "The connection was cut: the application may have been accepted. Close this window to read it again."
+          }
+        },
+        "refuse": {
+          "title": "Refuse the application",
+          "text": "The system does not tell the applicant: call them. This decision is final.",
+          "reason": "Reason for refusal",
+          "reasonHint": "Internal, never sent to the applicant.",
+          "reasonMissing": "Enter the reason for the refusal.",
+          "cancel": "Cancel",
+          "submit": "Refuse the application",
+          "sending": "Sending…",
+          "errors": {
+            "form": "The reason is refused. Check what you entered.",
+            "forbidden": "Your role does not allow deciding on an application.",
+            "tooMany": "Too many requests. Try again in {minutes, plural, one {# min} other {# min}}.",
+            "busy": "The server is busy: nothing was done. Try again.",
+            "unavailable": "The service is not responding: nothing was done.",
+            "unsure": "The connection was cut: the application may have been refused. Close this window to read it again."
+          }
+        },
+        "notices": {
+          "refused": "Application refused.",
+          "alreadyDecided": "A decision was already taken on this application."
+        }
       }
     },
     "dashboard": {

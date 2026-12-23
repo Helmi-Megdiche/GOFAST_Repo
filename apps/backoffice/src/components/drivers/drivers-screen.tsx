@@ -32,11 +32,13 @@ import { PaperBadge } from "./paper-badge";
 /**
  * A12 (BO-11, DR19): the drivers, by name, read by Direction, Opérations, Logistique and Admin. The papers (licence, insurance, inspection) come
  * as the API states them (`papers`, `renewals`), with the number of papers to renew over all drivers (`renewals_total`), and the zones as a
- * count (the names are on the profile). The rest of the mockup (missions of the day, success, rating, cash, applications) is not drawn.
+ * count (the names are on the profile). The header links to the applications (A14). The rest of the mockup (missions of the day, success,
+ * rating, cash) is not drawn.
  */
 export function DriversScreen() {
   const t = useTranslations("backoffice.drivers.list");
   const nav = useTranslations("backoffice.nav.items");
+  const applications = useTranslations("backoffice.drivers.applications");
   const [cursors, setCursors] = useState<string[]>([]);
   const cursor = cursors.at(-1) ?? null;
   const { state } = useSession();
@@ -53,7 +55,14 @@ export function DriversScreen() {
     <>
       <PageHeader
         title={nav("livreurs")}
-        actions={canCreate ? <CreateDriver onStale={reload} /> : undefined}
+        actions={
+          <>
+            <Button as={Link} variant="secondary" href="/livreurs/candidatures">
+              {applications("link")}
+            </Button>
+            {canCreate ? <CreateDriver onStale={reload} /> : null}
+          </>
+        }
       />
       {answer === null ? (
         <Loading>{t("loading")}</Loading>

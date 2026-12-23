@@ -17,7 +17,7 @@ import {
   type FileProblem,
 } from "@/lib/claim-files";
 import { useSession } from "../session";
-import { FileIcon, FileMeta } from "./file-meta";
+import { FileIcon, FileMeta } from "../file-meta";
 
 export type ComposerFile = {
   key: string;

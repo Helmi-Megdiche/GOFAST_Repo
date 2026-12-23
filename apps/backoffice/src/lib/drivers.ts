@@ -375,7 +375,8 @@ export function newDriverOf(
 const hasField = (error: unknown, name: string, reason: string): boolean =>
   ((error as ErrorBody)?.error?.fields ?? []).some((f) => f.name === name && f.reason === reason);
 
-function phoneRefusal(response: Response, error: unknown): PhoneRefusal {
+/** The refusals of a write that makes or changes a driver account (also the acceptance of an application, BO-11). */
+export function phoneRefusal(response: Response, error: unknown): PhoneRefusal {
   if (response.status === 400) {
     const names = ((error as ErrorBody)?.error?.fields ?? []).map((f) => f.name);
     const fields = (names.length === 0 ? ["form"] : names).map((n) =>

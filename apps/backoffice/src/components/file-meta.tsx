@@ -4,7 +4,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { ATTACHMENT_TYPES } from "@fastgo/domain";
 import type { Locale } from "@fastgo/i18n";
 import { Icon } from "@fastgo/ui";
-import { ltrNumber } from "@/components/format";
+import { ltrNumber } from "./format";
 import { fileSize } from "@/lib/claim-files";
 
 /**

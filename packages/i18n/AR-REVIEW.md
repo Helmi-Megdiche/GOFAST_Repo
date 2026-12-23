@@ -1419,13 +1419,110 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.dispatch.result.assignedDelivery` | أُسند التسليم إلى {name} عبر الهاتف. | Livraison confiée à {name} par téléphone. | [ ] |
 | `backoffice.dispatch.result.offered` | أُرسل العرض إلى {name}. ينتظر ردّه. | Offre envoyée à {name}. Elle reste en attente de sa réponse. | [ ] |
 | `backoffice.dispatch.retry` | إعادة المحاولة | Réessayer | [ ] |
+| `backoffice.drivers.applications.accept.cancel` | تراجع | Annuler | [ ] |
+| `backoffice.drivers.applications.accept.errors.busy` | الخادم مشغول: لم يتم أي شيء. أعد المحاولة. | Le serveur est occupé : rien n'a été fait. Réessayez. | [ ] |
+| `backoffice.drivers.applications.accept.errors.forbidden` | دورك لا يسمح باتخاذ قرار بشأن طلب ترشح. | Votre rôle ne permet pas de décider d'une candidature. | [ ] |
+| `backoffice.drivers.applications.accept.errors.form` | الطلب مرفوض. تحقق مما أدخلته. | La demande est refusée. Vérifiez ce que vous avez saisi. | [ ] |
+| `backoffice.drivers.applications.accept.errors.tooMany` | طلبات كثيرة. أعد المحاولة بعد {minutes, plural, one {دقيقة واحدة} two {دقيقتين} few {# دقائق} many {# دقيقة} other {# دقيقة}}. | Trop de demandes. Réessayez dans {minutes, plural, one {# min} other {# min}}. | [ ] |
+| `backoffice.drivers.applications.accept.errors.unavailable` | الخدمة لا تستجيب: لم يتم أي شيء. | Le service ne répond pas : rien n'a été fait. | [ ] |
+| `backoffice.drivers.applications.accept.errors.unsure` | انقطع الاتصال: ربما تم قبول الطلب. أغلق هذه النافذة لإعادة قراءته. | La connexion a été coupée : la candidature est peut-être acceptée. Fermez cette fenêtre pour la relire. | [ ] |
+| `backoffice.drivers.applications.accept.phone` | هاتف السائق | Téléphone du livreur | [ ] |
+| `backoffice.drivers.applications.accept.phoneHint` | الرقم الوارد في الطلب. لا تغيّره إلا إذا كان السائق يستعمل رقمًا آخر. | Numéro de la candidature. Modifiez-le seulement si le livreur en utilise un autre. | [ ] |
+| `backoffice.drivers.applications.accept.phoneInvalid` | رقم غير صالح. مثال: 000 000 20 216+. | Numéro invalide. Exemple : +216 20 000 000. | [ ] |
+| `backoffice.drivers.applications.accept.phoneRefused` | هذا الرقم غير مقبول. | Ce numéro n'est pas accepté. | [ ] |
+| `backoffice.drivers.applications.accept.phoneTaken` | يوجد حساب بهذا الرقم. أدخل رقمًا آخر. | Un compte existe déjà avec ce numéro. Saisissez un autre numéro. | [ ] |
+| `backoffice.drivers.applications.accept.sending` | جارٍ الإنشاء… | Création… | [ ] |
+| `backoffice.drivers.applications.accept.submit` | إنشاء الحساب | Créer le compte | [ ] |
+| `backoffice.drivers.applications.accept.text` | يتم إنشاء حساب السائق. ثم يُسجَّل هاتفه في ملفه. | Le compte du livreur est créé. Son téléphone s'enregistre ensuite sur sa fiche. | [ ] |
+| `backoffice.drivers.applications.accept.title` | قبول طلب الترشح | Accepter la candidature | [ ] |
+| `backoffice.drivers.applications.decision.accept` | قبول | Accepter | [ ] |
+| `backoffice.drivers.applications.decision.by` | صاحب القرار | Décidée par | [ ] |
+| `backoffice.drivers.applications.decision.internal` | داخلي، لا يُرسل أبدًا إلى المترشح. | Interne, jamais envoyé au candidat. | [ ] |
+| `backoffice.drivers.applications.decision.intro` | لا يُعلم النظام المترشح: اتصل به. القرار نهائي. | Le système ne prévient pas le candidat : appelez-le. Une décision est définitive. | [ ] |
+| `backoffice.drivers.applications.decision.on` | تاريخ القرار | Le | [ ] |
+| `backoffice.drivers.applications.decision.openDriver` | فتح ملف السائق | Ouvrir la fiche du livreur | [ ] |
+| `backoffice.drivers.applications.decision.reason` | سبب الرفض | Motif du refus | [ ] |
+| `backoffice.drivers.applications.decision.refuse` | رفض | Refuser | [ ] |
+| `backoffice.drivers.applications.decision.title` | القرار | Décision | [ ] |
+| `backoffice.drivers.applications.decision.viewOnly` | يعود القرار إلى مسؤول اللوجستيك أو المدير. | La décision revient à la Logistique ou à l'Admin. | [ ] |
+| `backoffice.drivers.applications.detail.back` | طلبات الترشح | Candidatures | [ ] |
+| `backoffice.drivers.applications.detail.candidate` | المترشح | Candidat | [ ] |
+| `backoffice.drivers.applications.detail.erasedAfter` | يُمحى بعد | Effacée après le | [ ] |
+| `backoffice.drivers.applications.detail.error` | تعذّر تحميل طلب الترشح. | Impossible de charger cette candidature. | [ ] |
+| `backoffice.drivers.applications.detail.loading` | جارٍ تحميل طلب الترشح… | Chargement de la candidature… | [ ] |
+| `backoffice.drivers.applications.detail.notFound.text` | هذا الطلب غير موجود، أو تم محوه عند انتهاء مدة الاحتفاظ به. | Cette candidature n'existe pas, ou elle a été effacée à la fin de sa durée de conservation. | [ ] |
+| `backoffice.drivers.applications.detail.notFound.title` | طلب الترشح غير موجود | Candidature introuvable | [ ] |
+| `backoffice.drivers.applications.detail.phone` | الهاتف | Téléphone | [ ] |
+| `backoffice.drivers.applications.detail.received` | تاريخ الاستلام | Reçue le | [ ] |
+| `backoffice.drivers.applications.detail.reference` | المرجع | Référence | [ ] |
+| `backoffice.drivers.applications.detail.retry` | إعادة المحاولة | Réessayer | [ ] |
+| `backoffice.drivers.applications.detail.samePhone` | {count, plural, one {أُرسل طلب آخر بهذا الرقم: قارن بينهما قبل اتخاذ القرار.} two {أُرسل طلبان آخران بهذا الرقم: قارن بينها قبل اتخاذ القرار.} few {أُرسلت # طلبات أخرى بهذا الرقم: قارن بينها قبل اتخاذ القرار.} many {أُرسل # طلبًا آخر بهذا الرقم: قارن بينها قبل اتخاذ القرار.} other {أُرسل # طلب آخر بهذا الرقم: قارن بينها قبل اتخاذ القرار.}} | {count, plural, one {Une autre candidature a été envoyée avec ce numéro : comparez-les avant de décider.} other {# autres candidatures ont été envoyées avec ce numéro : comparez-les avant de décider.}} | [ ] |
+| `backoffice.drivers.applications.detail.vehicle` | المركبة | Véhicule | [ ] |
+| `backoffice.drivers.applications.documents.audit` | تُسجَّل كل عملية فتح لوثيقة في سجل التدقيق. | Chaque ouverture d'une pièce est enregistrée dans le journal d'audit. | [ ] |
+| `backoffice.drivers.applications.documents.failure.forbidden` | دورك لا يسمح بفتح هذه الوثيقة. | Votre rôle ne permet pas d'ouvrir cette pièce. | [ ] |
+| `backoffice.drivers.applications.documents.failure.gone` | هذه الوثيقة لم تعد متاحة. | Cette pièce n'est plus disponible. | [ ] |
+| `backoffice.drivers.applications.documents.failure.unavailable` | تعذّر فتح الوثيقة حاليًا. أعد المحاولة. | Impossible d'ouvrir cette pièce pour le moment. Réessayez. | [ ] |
+| `backoffice.drivers.applications.documents.kinds.bank_details` | المعطيات البنكية | Coordonnées bancaires | [ ] |
+| `backoffice.drivers.applications.documents.kinds.cin` | بطاقة التعريف الوطنية | CIN | [ ] |
+| `backoffice.drivers.applications.documents.kinds.insurance` | التأمين | Assurance | [ ] |
+| `backoffice.drivers.applications.documents.kinds.licence` | رخصة السياقة | Permis | [ ] |
+| `backoffice.drivers.applications.documents.kinds.registration` | البطاقة الرمادية | Carte grise | [ ] |
+| `backoffice.drivers.applications.documents.kinds.vehicle_photo` | صورة المركبة | Photo du véhicule | [ ] |
+| `backoffice.drivers.applications.documents.missing` | غير متوفرة | Manquante | [ ] |
+| `backoffice.drivers.applications.documents.title` | الوثائق | Pièces | [ ] |
+| `backoffice.drivers.applications.link` | طلبات الترشح | Candidatures | [ ] |
+| `backoffice.drivers.applications.list.back` | السائقون | Livreurs | [ ] |
+| `backoffice.drivers.applications.list.caption` | قائمة طلبات الترشح | Liste des candidatures | [ ] |
+| `backoffice.drivers.applications.list.columns.candidate` | المترشح | Candidat | [ ] |
+| `backoffice.drivers.applications.list.columns.phone` | الهاتف | Téléphone | [ ] |
+| `backoffice.drivers.applications.list.columns.received` | تاريخ الاستلام | Reçue le | [ ] |
+| `backoffice.drivers.applications.list.columns.state` | الحالة | État | [ ] |
+| `backoffice.drivers.applications.list.columns.vehicle` | المركبة | Véhicule | [ ] |
+| `backoffice.drivers.applications.list.empty.accepted` | لا توجد طلبات مقبولة. | Aucune candidature acceptée. | [ ] |
+| `backoffice.drivers.applications.list.empty.all` | لا توجد طلبات ترشح حتى الآن. | Aucune candidature pour le moment. | [ ] |
+| `backoffice.drivers.applications.list.empty.received` | لا توجد طلبات قيد الدراسة. | Aucune candidature à étudier. | [ ] |
+| `backoffice.drivers.applications.list.empty.refused` | لا توجد طلبات مرفوضة. | Aucune candidature refusée. | [ ] |
+| `backoffice.drivers.applications.list.erasedAfter` | يُمحى بعد <date></date> | Effacée après le <date></date> | [ ] |
+| `backoffice.drivers.applications.list.error` | تعذّر تحميل طلبات الترشح. | Impossible de charger les candidatures. | [ ] |
+| `backoffice.drivers.applications.list.loading` | جارٍ تحميل طلبات الترشح… | Chargement des candidatures… | [ ] |
+| `backoffice.drivers.applications.list.next` | التالي | Suivant | [ ] |
+| `backoffice.drivers.applications.list.pagination` | صفحات طلبات الترشح | Pages des candidatures | [ ] |
+| `backoffice.drivers.applications.list.previous` | السابق | Précédent | [ ] |
+| `backoffice.drivers.applications.list.retry` | إعادة المحاولة | Réessayer | [ ] |
+| `backoffice.drivers.applications.list.samePhone` | {count, plural, one {وارد أيضًا في طلب آخر} two {وارد أيضًا في طلبين آخرين} few {وارد أيضًا في # طلبات أخرى} many {وارد أيضًا في # طلبًا آخر} other {وارد أيضًا في # طلب آخر}} | {count, plural, one {Aussi sur # autre candidature} other {Aussi sur # autres candidatures}} | [ ] |
+| `backoffice.drivers.applications.list.summary` | {count, plural, =0 {لا طلبات في هذه الصفحة} one {طلب واحد في هذه الصفحة} two {طلبان في هذه الصفحة} few {# طلبات في هذه الصفحة} many {# طلبًا في هذه الصفحة} other {# طلب في هذه الصفحة}} · الصفحة {page} | {count, plural, one {# candidature sur cette page} other {# candidatures sur cette page}} · Page {page} | [ ] |
+| `backoffice.drivers.applications.list.tabs.accepted` | المقبولة | Acceptées | [ ] |
+| `backoffice.drivers.applications.list.tabs.all` | الكل | Toutes | [ ] |
+| `backoffice.drivers.applications.list.tabs.received` | قيد الدراسة | À étudier | [ ] |
+| `backoffice.drivers.applications.list.tabs.refused` | المرفوضة | Refusées | [ ] |
+| `backoffice.drivers.applications.list.tabsLabel` | تصفية حسب الحالة | Filtrer par état | [ ] |
+| `backoffice.drivers.applications.list.title` | طلبات الترشح للسياقة | Candidatures livreurs | [ ] |
+| `backoffice.drivers.applications.notices.alreadyDecided` | سبق اتخاذ قرار بشأن هذا الطلب. | Cette candidature a déjà reçu une décision. | [ ] |
+| `backoffice.drivers.applications.notices.refused` | تم رفض طلب الترشح. | Candidature refusée. | [ ] |
+| `backoffice.drivers.applications.refuse.cancel` | تراجع | Annuler | [ ] |
+| `backoffice.drivers.applications.refuse.errors.busy` | الخادم مشغول: لم يتم أي شيء. أعد المحاولة. | Le serveur est occupé : rien n'a été fait. Réessayez. | [ ] |
+| `backoffice.drivers.applications.refuse.errors.forbidden` | دورك لا يسمح باتخاذ قرار بشأن طلب ترشح. | Votre rôle ne permet pas de décider d'une candidature. | [ ] |
+| `backoffice.drivers.applications.refuse.errors.form` | السبب مرفوض. تحقق مما أدخلته. | Le motif est refusé. Vérifiez ce que vous avez saisi. | [ ] |
+| `backoffice.drivers.applications.refuse.errors.tooMany` | طلبات كثيرة. أعد المحاولة بعد {minutes, plural, one {دقيقة واحدة} two {دقيقتين} few {# دقائق} many {# دقيقة} other {# دقيقة}}. | Trop de demandes. Réessayez dans {minutes, plural, one {# min} other {# min}}. | [ ] |
+| `backoffice.drivers.applications.refuse.errors.unavailable` | الخدمة لا تستجيب: لم يتم أي شيء. | Le service ne répond pas : rien n'a été fait. | [ ] |
+| `backoffice.drivers.applications.refuse.errors.unsure` | انقطع الاتصال: ربما تم رفض الطلب. أغلق هذه النافذة لإعادة قراءته. | La connexion a été coupée : la candidature est peut-être refusée. Fermez cette fenêtre pour la relire. | [ ] |
+| `backoffice.drivers.applications.refuse.reason` | سبب الرفض | Motif du refus | [ ] |
+| `backoffice.drivers.applications.refuse.reasonHint` | داخلي، لا يُرسل أبدًا إلى المترشح. | Interne, jamais envoyé au candidat. | [ ] |
+| `backoffice.drivers.applications.refuse.reasonMissing` | أدخل سبب الرفض. | Saisissez le motif du refus. | [ ] |
+| `backoffice.drivers.applications.refuse.sending` | جارٍ الإرسال… | Envoi… | [ ] |
+| `backoffice.drivers.applications.refuse.submit` | رفض الطلب | Refuser la candidature | [ ] |
+| `backoffice.drivers.applications.refuse.text` | لا يُعلم النظام المترشح: اتصل به. هذا القرار نهائي. | Le système ne prévient pas le candidat : appelez-le. Cette décision est définitive. | [ ] |
+| `backoffice.drivers.applications.refuse.title` | رفض طلب الترشح | Refuser la candidature | [ ] |
+| `backoffice.drivers.applications.status.accepted` | مقبول | Acceptée | [ ] |
+| `backoffice.drivers.applications.status.received` | قيد الدراسة | À étudier | [ ] |
+| `backoffice.drivers.applications.status.refused` | مرفوض | Refusée | [ ] |
 | `backoffice.drivers.create.action` | إضافة | Ajouter | [ ] |
 | `backoffice.drivers.create.cancel` | تراجع | Annuler | [ ] |
 | `backoffice.drivers.create.errors.busy` | الخادم مشغول: لم يتم إنشاء أي شيء. أعد المحاولة. | Le serveur est occupé : rien n'a été créé. Réessayez. | [ ] |
 | `backoffice.drivers.create.errors.forbidden` | دورك لا يسمح بإضافة سائق. | Votre rôle ne permet pas d'ajouter un livreur. | [ ] |
 | `backoffice.drivers.create.errors.form` | بعض القيم مرفوضة. تحقق مما أدخلته. | Certaines valeurs sont refusées. Vérifiez la saisie. | [ ] |
 | `backoffice.drivers.create.errors.phoneTaken` | يوجد حساب بهذا الرقم (سائق أو عميل أو موظف). | Un compte existe déjà avec ce numéro (livreur, client ou équipe). | [ ] |
-| `backoffice.drivers.create.errors.tooMany` | طلبات كثيرة. أعد المحاولة بعد {minutes} دقيقة. | Trop de demandes. Réessayez dans {minutes} min. | [ ] |
+| `backoffice.drivers.create.errors.tooMany` | طلبات كثيرة. أعد المحاولة بعد {minutes, plural, one {دقيقة واحدة} two {دقيقتين} few {# دقائق} many {# دقيقة} other {# دقيقة}}. | Trop de demandes. Réessayez dans {minutes, plural, one {# min} other {# min}}. | [ ] |
 | `backoffice.drivers.create.errors.unavailable` | الخدمة لا تستجيب: لم يتم إنشاء أي شيء. | Le service ne répond pas : rien n'a été créé. | [ ] |
 | `backoffice.drivers.create.errors.unsure` | انقطع الاتصال: ربما تم إنشاء حساب السائق. تحقق من القائمة قبل إعادة المحاولة. | La connexion a été coupée : le livreur est peut-être créé. Vérifiez la liste avant de réessayer. | [ ] |
 | `backoffice.drivers.create.name` | الاسم | Nom | [ ] |
@@ -1491,7 +1588,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.drivers.detail.devices.register.errors.form` | بعض القيم مرفوضة. تحقق مما أدخلته. | Certaines valeurs sont refusées. Vérifiez la saisie. | [ ] |
 | `backoffice.drivers.detail.devices.register.errors.notFound` | هذا السائق لم يعد موجودا. | Ce livreur n'existe plus. | [ ] |
 | `backoffice.drivers.detail.devices.register.errors.phoneTaken` | يستعمل حساب آخر هذا الرقم. | Un autre compte utilise déjà ce numéro. | [ ] |
-| `backoffice.drivers.detail.devices.register.errors.tooMany` | طلبات كثيرة. أعد المحاولة بعد {minutes} دقيقة. | Trop de demandes. Réessayez dans {minutes} min. | [ ] |
+| `backoffice.drivers.detail.devices.register.errors.tooMany` | طلبات كثيرة. أعد المحاولة بعد {minutes, plural, one {دقيقة واحدة} two {دقيقتين} few {# دقائق} many {# دقيقة} other {# دقيقة}}. | Trop de demandes. Réessayez dans {minutes, plural, one {# min} other {# min}}. | [ ] |
 | `backoffice.drivers.detail.devices.register.errors.unavailable` | الخدمة لا تستجيب: لم يتغير شيء. | Le service ne répond pas : rien n'a changé. | [ ] |
 | `backoffice.drivers.detail.devices.register.errors.unsure` | انقطع الاتصال: ربما فُتح التسجيل. أعد المحاولة، لا خطر في ذلك. | La connexion a été coupée : l'enregistrement est peut-être ouvert. Réessayez, c'est sans risque. | [ ] |
 | `backoffice.drivers.detail.devices.register.explain` | يفتح السائق التطبيق ويدخل هذا الرقم ويتلقى رمزا برسالة قصيرة ثم يختار رمزه السري. | Le livreur ouvre l'application, saisit ce numéro, reçoit un code par SMS et choisit son code PIN. | [ ] |
