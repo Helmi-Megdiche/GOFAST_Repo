@@ -97,7 +97,14 @@ const check = (fields: FieldError[]): void => {
  */
 export class ClaimsService {
   private readonly now: () => Date;
-  constructor(private readonly d: { port: ClaimsPort; now?: () => Date }) {
+  constructor(
+    private readonly d: {
+      port: ClaimsPort;
+      /** GH-239: the hourly cap of claims of the caller (absent in unit tests that do not test it). */
+      createLimit?: (actor: Actor, at: Date) => Promise<{ allowed: boolean; retryAfterMs: number }>;
+      now?: () => Date;
+    },
+  ) {
     this.now = d.now ?? (() => new Date());
   }
 
@@ -142,6 +149,11 @@ export class ClaimsService {
       ...messageFields(body.message),
     ]);
     await this.writable(actor);
+    const at = this.now();
+    // GH-239: counted after the 400s; a keyed replay is answered before this, so it is not counted (R202).
+    const cap = await this.d.createLimit?.(actor, at);
+    if (cap && !cap.allowed)
+      throw new ApiError("TOO_MANY_ATTEMPTS", [], Math.max(1, Math.ceil(cap.retryAfterMs / 1000)));
     const r = await this.d.port.create(
       actor,
       {
@@ -150,7 +162,7 @@ export class ClaimsService {
         body: body.message.trim(),
         files: body.attachment_ids ?? [],
       },
-      this.now(),
+      at,
     );
     if (r.outcome === "orderNotFound")
       throw new ApiError("RULE_REFUSED", [{ name: "order_code", reason: "orderNotFound" }]);

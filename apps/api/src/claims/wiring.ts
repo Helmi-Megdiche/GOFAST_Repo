@@ -1,7 +1,10 @@
 import type { AppOptions } from "../app.module.ts";
+import { RateLimiter } from "../auth/rate-limit.ts";
+import type { Redis } from "../auth/redis.ts";
 import type { Db } from "../db/index.ts";
 import type { FileReader, FileStore } from "../files/file-store.ts";
 import type { VirusScanner } from "../files/scan.ts";
+import { PROVISIONAL } from "../provisional.ts";
 import { ClaimAttachmentsController } from "./attachments.controller.ts";
 import { ClaimAttachmentsService } from "./attachments.service.ts";
 import { ClaimsController } from "./claims.controller.ts";
@@ -14,6 +17,7 @@ import { StaffClaimsService } from "./staff-claims.service.ts";
 /** The claims of the HTTP app: the client's (GH-24), the staff's (BO-12) and their files (GH-413). */
 export function claimsOptions(deps: {
   db: Db;
+  redis: Redis;
   now?: () => Date;
   attachments: { files: FileStore & FileReader; scanner: VirusScanner };
 }): Pick<AppOptions, "controllers" | "providers"> {
@@ -26,7 +30,20 @@ export function claimsOptions(deps: {
       },
       {
         provide: ClaimsService,
-        useValue: new ClaimsService({ port: new ClaimsRepo(deps.db), now: deps.now }),
+        useValue: new ClaimsService({
+          port: new ClaimsRepo(deps.db),
+          // Keyed by the person, not the company; a user id is not personal data (RV-18).
+          createLimit: (actor, at) => {
+            const { limit, windowMs } = PROVISIONAL.claimsPerAccount;
+            return new RateLimiter(deps.redis).slide(
+              `rl:claim-create:${actor.userId}`,
+              limit,
+              windowMs,
+              at.getTime(),
+            );
+          },
+          now: deps.now,
+        }),
       },
       {
         provide: StaffClaimsService,
