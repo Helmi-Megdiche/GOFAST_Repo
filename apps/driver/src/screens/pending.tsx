@@ -42,7 +42,7 @@ export function PendingScreen() {
   // One line per refused action: the two parcels of one failed delivery read as one.
   const actions = new Map<string, StoredProblem[]>();
   for (const entry of delivery.problems) {
-    const key = `${entry.missionId}|${entry.action}|${entry.problem.kind}|${entry.problem.reason}`;
+    const key = `${entry.missionId}|${entry.action}|${entry.problem.kind}|${entry.problem.reason}|${entry.proof}`;
     actions.set(key, [...(actions.get(key) ?? []), entry]);
   }
 
@@ -71,7 +71,7 @@ export function PendingScreen() {
                       ltr: (c) => <Ltr>{c}</Ltr>,
                     })}
                   </p>
-                  <p>{td(`problem.${problemKey(first.problem, first.action)}`)}</p>
+                  <p>{td(`problem.${problemKey(first.problem, first.action, first.proof)}`)}</p>
                   <Button
                     size="md"
                     variant="secondary"

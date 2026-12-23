@@ -179,6 +179,27 @@ describe("LIV-10 AL15 photos and refused actions", () => {
     delivery.items = [];
   });
 
+  it.each(["timeOutOfWindow", "clockUntrusted"] as const)(
+    "T16 LIV-10 a refused photo proof (%s) does not say to enter the code",
+    async (reason) => {
+      delivery.problems = [
+        {
+          missionId: "m1",
+          parcelId: "p1",
+          trackingCode: "FG-X",
+          action: "proof",
+          proof: "photo",
+          problem: { kind: "rejected", reason },
+        },
+      ];
+      await render(<PendingScreen />);
+      const problem = messages.fr.driverApp.delivery.problem;
+      expect(host.textContent).toContain(problem[`${reason}Photo`]);
+      expect(host.textContent).not.toContain(problem[reason]);
+      delivery.problems = [];
+    },
+  );
+
   it("T16 T18 LIV-10 refused proofs and failures are listed with their reason until 'Compris'", async () => {
     delivery.items = [];
     const failed = (parcelId: string) => ({

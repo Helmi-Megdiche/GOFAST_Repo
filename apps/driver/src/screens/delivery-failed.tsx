@@ -131,9 +131,10 @@ export function FailStep({ mission }: { mission: Mission }) {
   }): Promise<null | "later" | "refused"> {
     for (const { parcelId, photoId: key } of current.failure.parcels) {
       if (photoIds.current[parcelId] !== undefined) continue;
+      if (!delivery.active()) return "later";
       const up = await missionPort().uploadPhoto(mission.id, current.photo, key);
       if (!up.ok) {
-        if (up.reason === "unavailable") return "later";
+        if (up.reason === "unavailable" || !delivery.active()) return "later";
         draft.current = null;
         setLocked(false);
         setProblem(
@@ -177,8 +178,9 @@ export function FailStep({ mission }: { mission: Mission }) {
       return;
     }
     draft.current = null;
+    if (!delivery.active()) return;
     // Nothing left to hand over: like the online answer that ends the mission, back to the list (the mission leaves it once this is sent).
-    if (open.every((i) => current.failure.parcels.some((p) => p.parcelId === i.parcelId)))
+    if (delivery.isLast(mission, ...current.failure.parcels.map((p) => p.parcelId)))
       void navigate(`/${locale}/missions`, { state: { notice: "deliveryFailedKept" } });
     else void navigate(detail);
   }
@@ -197,12 +199,13 @@ export function FailStep({ mission }: { mission: Mission }) {
       try {
         const uploaded = await upload(current);
         if (uploaded === "refused") return;
-        if (uploaded === "later") return await keep(current);
+        if (uploaded === "later" || !delivery.active()) return await keep(current);
         for (const p of event.parcels) p.photoId = photoIds.current[p.parcelId] ?? "";
         result = await missionPort().deliveryFailed(mission.id, event);
       } catch {
         return await keep(current);
       }
+      if (!delivery.active()) return await keep(current);
       noteServerTime(result.serverNow);
       if (result.ok) {
         draft.current = null;

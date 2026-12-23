@@ -5844,7 +5844,9 @@
         "stateChanged": "L'état du colis a changé : actualisez la mission.",
         "photoRefused": "La photo de ce colis a été refusée. Refaites la remise ou la déclaration d'échec.",
         "photoLost": "La photo de ce colis n'est plus sur le téléphone. Refaites la remise ou la déclaration d'échec.",
-        "failureRefused": "La déclaration d'échec de ce colis n'a pas été enregistrée. Faites-la de nouveau."
+        "failureRefused": "La déclaration d'échec de ce colis n'a pas été enregistrée. Faites-la de nouveau.",
+        "timeOutOfWindowPhoto": "La remise n'a pas été enregistrée à temps : le colis n'est pas remis. Refaites la remise.",
+        "clockUntrustedPhoto": "L'heure du téléphone n'est pas fiable. Vérifiez la date et l'heure, puis refaites la remise."
       },
       "instructionLine": "Instruction : {note}",
       "sharedPosition": "Position partagée par le destinataire à <time></time>.",
@@ -6007,7 +6009,8 @@
       "keepOpen": "Sur iPhone, l'envoi se fait seulement quand GOFAST est ouvert. Restez sur cet écran jusqu'à la fin de l'envoi.",
       "bannerKeepOpen": "Gardez GOFAST ouvert pour l'envoi.",
       "refusedActionsHeading": "Remises et échecs non enregistrés",
-      "refusedActionsBanner": "Une remise ou un échec n'a pas été enregistré"
+      "refusedActionsBanner": "Une remise ou un échec n'a pas été enregistré",
+      "proofFirst": "Une remise attend encore son envoi : elle doit partir d'abord. Réessayez dans un instant."
     },
     "cash": {
       "title": "Ma caisse",

@@ -26,7 +26,7 @@ const KEY =
 
 type Message =
   | { kind: "wrong"; left: number | null }
-  | { kind: "locked" | "cannotCheck" }
+  | { kind: "locked" | "cannotCheck" | "held" }
   | { kind: "refusal"; reason: MissionRefusal }
   | null;
 
@@ -45,6 +45,7 @@ const asRefusal = (
 export function CodeStep({ mission, parcelId }: { mission: Mission; parcelId: string }) {
   const t = useTranslations("driverApp.code");
   const td = useTranslations("driverApp.delivery");
+  const to = useTranslations("driverApp.offline");
   const locale = useLocale();
   const navigate = useNavigate();
   const { noteServerTime, serverNowMs, refresh, delivery } = useMissions();
@@ -81,161 +82,162 @@ export function CodeStep({ mission, parcelId }: { mission: Mission; parcelId: st
     if (code.length !== CODE_LENGTH || busy || blocked || item === undefined) return;
     setBusy(true);
     setMessage(null);
-    try {
-      if (attempt.current?.code !== code) {
-        // R403: the position is optional for a code: one short try, never a reason to wait longer or to refuse.
-        const here = await currentPosition(BEST_EFFORT_POSITION_MS);
-        attempt.current = {
-          code,
-          eventId: crypto.randomUUID(),
-          occurredAt: new Date().toISOString(),
-          reported: delivery.wrongCount(mission.id, parcelId),
-          ...(here === null ? {} : { position: here }),
-        };
-      }
-      const { eventId, occurredAt, reported, position } = attempt.current;
-      const wrong = delivery.wrongCount(mission.id, parcelId);
-      const request = {
-        eventId,
-        occurredAt,
-        clientSentAt: new Date().toISOString(),
-        ...(position === undefined ? {} : { position }),
-        proof: {
-          kind: "code" as const,
-          code,
-          checkedOffline: false,
-          offlineFailedAttempts: reported,
-        },
-      };
-      // LIV-10: nothing live may overtake an action that waits; while something does, this is the `offline` case.
-      const live = await delivery.drain();
-      const out: ProofOutcome = live
-        ? await missionPort().submitProof(mission.id, parcelId, request)
-        : { ok: false, reason: "offline", serverNow: request.clientSentAt };
-      if (live) noteServerTime(out.serverNow);
-      // The server processed the event (200, 422 codeInvalid or agentRequired): it counted the offline wrongs it carried.
-      if (proofProcessed(out)) {
-        delivery.reported(mission.id, parcelId, reported);
-        if (!out.ok) void refresh();
-      }
-      if (out.ok) {
-        if (out.status === "verified") {
-          delivery.settle(mission.id, parcelId, "handedOver");
-          if (out.missionStatus === "finished") {
-            delivery.finish(mission.id, {
-              trackingCode: mission.trackingCode,
-              at: occurredAt,
-              cashMillimes: mission.cashMillimes,
-            });
-            // LIV-08: a mission with cash goes through AL12 before AL13.
-            void navigate(
-              `/${locale}/missions/${mission.id}/${mission.cashMillimes === null ? "termine" : "especes"}`,
-              { replace: true },
-            );
-          } else void navigate(detail, { replace: true });
-          void refresh();
-          return;
-        }
-        // 200 `rejected`: show its reason; the code is not kept.
-        attempt.current = null;
-        setCode("");
-        setMessage({ kind: "refusal", reason: "illegalMove" });
-        return;
-      }
-      attempt.current = null;
-      switch (out.reason) {
-        case "codeInvalid":
-          setCode("");
-          setMessage({ kind: "wrong", left: out.attemptsLeft });
-          break;
-        case "agentRequired":
-          setBlocked(true);
-          setMessage({ kind: "locked" });
-          break;
-        case "offline": {
-          // R402: no answer at all. Keep the same event for the retry.
+    // LIV-10: nothing live may overtake a proof that waits; asked first, so that it does not wait for this one.
+    const ahead = delivery.drain();
+    // Until answered or queued, this proof holds back the actions asked from now on (the offer alert).
+    await delivery.liveProof(async () => {
+      try {
+        if (attempt.current?.code !== code) {
+          // R403: the position is optional for a code: one short try, never a reason to wait longer or to refuse.
+          const here = await currentPosition(BEST_EFFORT_POSITION_MS);
           attempt.current = {
             code,
-            eventId,
-            occurredAt,
-            reported,
-            ...(position === undefined ? {} : { position }),
+            eventId: crypto.randomUUID(),
+            occurredAt: new Date().toISOString(),
+            reported: delivery.wrongCount(mission.id, parcelId),
+            ...(here === null ? {} : { position: here }),
           };
-          const check = await checkOfflineProof({
-            offlineCheck: item.offlineCheck,
-            parcelId,
+        }
+        const { eventId, occurredAt, reported, position } = attempt.current;
+        const wrong = delivery.wrongCount(mission.id, parcelId);
+        const request = {
+          eventId,
+          occurredAt,
+          clientSentAt: new Date().toISOString(),
+          ...(position === undefined ? {} : { position }),
+          proof: {
+            kind: "code" as const,
             code,
-            wrongCount: wrong,
-            nowMs: serverNowMs(),
-          });
-          if (check.result === "match") {
-            delivery.queue({
-              missionId: mission.id,
-              parcelId,
-              trackingCode: mission.trackingCode,
-              request: {
-                ...request,
-                proof: {
-                  kind: "code",
-                  code,
-                  checkedOffline: true,
-                  offlineFailedAttempts: reported,
-                },
-              },
-            });
-            // LIV-08: the last parcel of a mission with cash. The server answers later, but the cash is in the driver's hands now: AL12
-            // opens at once, and its entry waits in the queue behind this proof (the contract takes the entry after the finish).
-            const last = mission.items.every(
-              (i) =>
-                i.parcelId === parcelId ||
-                delivery.parcelState(mission.id, i.parcelId) !== "inTransit",
-            );
-            if (last && mission.cashMillimes !== null) {
+            checkedOffline: false,
+            offlineFailedAttempts: reported,
+          },
+        };
+        // While a proof waits, this is the `offline` case.
+        const live = await ahead;
+        const out: ProofOutcome = live
+          ? await missionPort().submitProof(mission.id, parcelId, request)
+          : { ok: false, reason: "offline", serverNow: request.clientSentAt };
+        if (live) noteServerTime(out.serverNow);
+        // The server processed the event (200, 422 codeInvalid or agentRequired): it counted the offline wrongs it carried.
+        if (proofProcessed(out)) {
+          delivery.reported(mission.id, parcelId, reported);
+          if (!out.ok) void refresh();
+        }
+        if (out.ok) {
+          if (out.status === "verified") {
+            delivery.settle(mission.id, parcelId, "handedOver");
+            if (out.missionStatus === "finished") {
               delivery.finish(mission.id, {
                 trackingCode: mission.trackingCode,
                 at: occurredAt,
                 cashMillimes: mission.cashMillimes,
               });
-              void navigate(`/${locale}/missions/${mission.id}/especes`, { replace: true });
-              return;
-            }
-            void navigate(detail, { replace: true });
+              // LIV-08: a mission with cash goes through AL12 before AL13.
+              void navigate(
+                `/${locale}/missions/${mission.id}/${mission.cashMillimes === null ? "termine" : "especes"}`,
+                { replace: true },
+              );
+            } else void navigate(detail, { replace: true });
+            void refresh();
             return;
           }
-          if (check.result === "wrong") {
-            const count = delivery.addWrong(mission.id, parcelId);
-            attempt.current = null;
+          // 200 `rejected`: show its reason; the code is not kept.
+          attempt.current = null;
+          setCode("");
+          setMessage({ kind: "refusal", reason: "illegalMove" });
+          return;
+        }
+        attempt.current = null;
+        switch (out.reason) {
+          case "codeInvalid":
             setCode("");
-            const max = item.offlineCheck?.maxAttempts ?? count;
-            if (count >= max) {
-              setBlocked(true);
-              setMessage({ kind: "locked" });
-            } else setMessage({ kind: "wrong", left: max - count });
-          } else if (check.result === "locked") {
+            setMessage({ kind: "wrong", left: out.attemptsLeft });
+            break;
+          case "agentRequired":
             setBlocked(true);
             setMessage({ kind: "locked" });
-          } else setMessage({ kind: "cannotCheck" });
-          break;
+            break;
+          case "offline": {
+            // R402: no answer at all. Keep the same event for the retry.
+            attempt.current = {
+              code,
+              eventId,
+              occurredAt,
+              reported,
+              ...(position === undefined ? {} : { position }),
+            };
+            const check = await checkOfflineProof({
+              offlineCheck: item.offlineCheck,
+              parcelId,
+              code,
+              wrongCount: wrong,
+              nowMs: serverNowMs(),
+            });
+            if (check.result === "match") {
+              delivery.queue({
+                missionId: mission.id,
+                parcelId,
+                trackingCode: mission.trackingCode,
+                request: {
+                  ...request,
+                  proof: {
+                    kind: "code",
+                    code,
+                    checkedOffline: true,
+                    offlineFailedAttempts: reported,
+                  },
+                },
+              });
+              // LIV-08: the last parcel of a mission with cash. The server answers later, but the cash is in the driver's hands now: AL12
+              // opens at once, and its entry waits in the queue behind this proof (the contract takes the entry after the finish).
+              const last = delivery.isLast(mission, parcelId);
+              if (last && mission.cashMillimes !== null) {
+                delivery.finish(mission.id, {
+                  trackingCode: mission.trackingCode,
+                  at: occurredAt,
+                  cashMillimes: mission.cashMillimes,
+                });
+                void navigate(`/${locale}/missions/${mission.id}/especes`, { replace: true });
+                return;
+              }
+              void navigate(detail, { replace: true });
+              return;
+            }
+            if (check.result === "wrong") {
+              const count = delivery.addWrong(mission.id, parcelId);
+              attempt.current = null;
+              setCode("");
+              const max = item.offlineCheck?.maxAttempts ?? count;
+              if (count >= max) {
+                setBlocked(true);
+                setMessage({ kind: "locked" });
+              } else setMessage({ kind: "wrong", left: max - count });
+            } else if (check.result === "locked") {
+              setBlocked(true);
+              setMessage({ kind: "locked" });
+            } else setMessage({ kind: live ? "cannotCheck" : "held" });
+            break;
+          }
+          case "unavailable":
+            // The server did not give an answer we can use (401, 5xx): not "no network", no offline check. Same event on the retry.
+            attempt.current = {
+              code,
+              eventId,
+              occurredAt,
+              reported,
+              ...(position === undefined ? {} : { position }),
+            };
+            setMessage({ kind: "refusal", reason: "unavailable" });
+            break;
+          default:
+            setMessage({ kind: "refusal", reason: asRefusal(out.reason) });
         }
-        case "unavailable":
-          // The server did not give an answer we can use (401, 5xx): not "no network", no offline check. Same event on the retry.
-          attempt.current = {
-            code,
-            eventId,
-            occurredAt,
-            reported,
-            ...(position === undefined ? {} : { position }),
-          };
-          setMessage({ kind: "refusal", reason: "unavailable" });
-          break;
-        default:
-          setMessage({ kind: "refusal", reason: asRefusal(out.reason) });
+      } catch {
+        setMessage({ kind: "refusal", reason: "unavailable" });
+      } finally {
+        setBusy(false);
       }
-    } catch {
-      setMessage({ kind: "refusal", reason: "unavailable" });
-    } finally {
-      setBusy(false);
-    }
+    });
   }
 
   const name = mission.delivery.name;
@@ -294,7 +296,9 @@ export function CodeStep({ mission, parcelId }: { mission: Mission; parcelId: st
             ? message.left === null
               ? t("wrongNoCount")
               : t.rich("wrong", { count: message.left, ltr: (c) => <Ltr>{c}</Ltr> })
-            : t(message.kind)}
+            : message.kind === "held"
+              ? to("proofFirst")
+              : t(message.kind)}
         </Alert>
       )}
 

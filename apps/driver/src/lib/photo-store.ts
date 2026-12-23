@@ -12,6 +12,17 @@ export type PhotoBackend = {
   owners(): Promise<[string, string][]>;
 };
 
+/** The longest an operation of the store may take before it counts as failed. Provisional, not in the cahier. */
+export const STORE_TIMEOUT_MS = 10_000;
+
+/** A store that does not answer is a store that failed: a screen or a run must not wait on it for ever. */
+function inTime<T>(work: Promise<T>): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("timeout")), STORE_TIMEOUT_MS);
+    work.then(resolve, reject).finally(() => clearTimeout(timer));
+  });
+}
+
 const DB_NAME = "fg.driver.photos";
 const TABLE = "photos";
 
@@ -88,8 +99,8 @@ export function createPhotoStore(backend: PhotoBackend) {
         }
       }
       try {
-        const bytes = await blob.arrayBuffer();
-        await backend.put(id, { driverId, type: blob.type, bytes });
+        const bytes = await inTime(blob.arrayBuffer());
+        await inTime(backend.put(id, { driverId, type: blob.type, bytes }));
         return true;
       } catch {
         return false;
@@ -98,7 +109,7 @@ export function createPhotoStore(backend: PhotoBackend) {
     /** Null: the file is not there. `unreadable`: the store did not answer, try again later (the file may well be there). */
     async get(id: string): Promise<Blob | null | "unreadable"> {
       try {
-        const photo = await backend.get(id);
+        const photo = await inTime(backend.get(id));
         return photo === undefined ? null : new Blob([photo.bytes], { type: photo.type });
       } catch {
         return "unreadable";
@@ -106,7 +117,7 @@ export function createPhotoStore(backend: PhotoBackend) {
     },
     async remove(id: string): Promise<void> {
       try {
-        await backend.delete(id);
+        await inTime(backend.delete(id));
       } catch {
         // Left behind: the sweep at the next start takes it.
       }
@@ -114,8 +125,8 @@ export function createPhotoStore(backend: PhotoBackend) {
     /** Removes the files of this driver that `isUsed` does not know. Another driver's files are never touched. */
     async sweep(driverId: string, isUsed: (id: string) => boolean): Promise<void> {
       try {
-        for (const [id, owner] of await backend.owners())
-          if (owner === driverId && !isUsed(id)) await backend.delete(id);
+        for (const [id, owner] of await inTime(backend.owners()))
+          if (owner === driverId && !isUsed(id)) await inTime(backend.delete(id));
       } catch {
         // Next start.
       }

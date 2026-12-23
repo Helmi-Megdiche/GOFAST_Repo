@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createPhotoStore } from "./photo-store";
+import { createPhotoStore, STORE_TIMEOUT_MS } from "./photo-store";
 import { memoryPhotoBackend } from "./photo-store.fake";
 
 const jpeg = () => new Blob(["abc"], { type: "image/jpeg" });
@@ -48,5 +48,28 @@ describe("LIV-10 photo store", () => {
     await store.put("d1", "f1", jpeg());
     await store.put("d1", "f2", jpeg());
     expect(persist).toHaveBeenCalledTimes(1);
+  });
+
+  it("LIV-10 a store that does not answer counts as failed after 10 s", async () => {
+    vi.useFakeTimers();
+    try {
+      const never = () => new Promise<never>(() => {});
+      const store = createPhotoStore({ get: never, put: never, delete: never, owners: never });
+      const out: unknown[] = [];
+      void store.put("d1", "f1", jpeg()).then((v) => out.push(["put", v]));
+      void store.get("f1").then((v) => out.push(["get", v]));
+      await vi.advanceTimersByTimeAsync(STORE_TIMEOUT_MS - 1);
+      expect(out).toEqual([]);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(out).toEqual(
+        expect.arrayContaining([
+          ["put", false],
+          ["get", "unreadable"],
+        ]),
+      );
+      expect(STORE_TIMEOUT_MS).toBe(10_000);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

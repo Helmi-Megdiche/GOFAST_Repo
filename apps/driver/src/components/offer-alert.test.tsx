@@ -148,15 +148,39 @@ describe("AL05 alert component (LIV-03)", () => {
     expect(d?.querySelector('[role="timer"]')?.textContent).toBe("1:59");
   });
 
-  it("LIV-10 accept waits for the queue ahead of it, then goes on whatever it says", async () => {
+  it("LIV-10 accept waits for the queue ahead of it", async () => {
     let release: (v: boolean) => void = () => undefined;
     provider.delivery.drain.mockImplementationOnce(() => new Promise((r) => (release = r)));
     port.accept.mockResolvedValue(ok(base));
     await render();
     await click(button(t.alert.accept));
     expect(port.accept).not.toHaveBeenCalled();
-    await act(async () => release(false));
+    await act(async () => release(true));
     expect(port.accept).toHaveBeenCalledTimes(1);
+  });
+
+  it("LIV-10 accept does not go out while a proof waits; the next press tries again", async () => {
+    provider.delivery.drain.mockResolvedValueOnce(false);
+    port.accept.mockResolvedValue(ok(base));
+    await render();
+    await click(button(t.alert.accept));
+    expect(port.accept).not.toHaveBeenCalled();
+    expect(host.querySelector('[role="alert"]')?.textContent).toBe(t.offline.proofFirst);
+    await click(button(t.alert.accept));
+    expect(port.accept).toHaveBeenCalledTimes(1);
+  });
+
+  it("LIV-10 a refusal does not go out while a proof waits, and keeps the typed reason", async () => {
+    port.refuse.mockResolvedValue(refusedOk());
+    await render();
+    await click(button(t.alert.refuse));
+    await typeReason("Trop loin");
+    provider.delivery.drain.mockResolvedValueOnce(false);
+    await click(button(t.alert.send));
+    expect(port.refuse).not.toHaveBeenCalled();
+    expect(host.textContent).toContain(t.offline.proofFirst);
+    await click(button(t.alert.send));
+    expect(port.refuse).toHaveBeenCalledWith("a1", "Trop loin");
   });
 
   it("LIV-10 a refusal waits for the queue too: the server dates it like any driver action", async () => {

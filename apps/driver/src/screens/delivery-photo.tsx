@@ -16,7 +16,7 @@ import {
   type ProofInput,
   type ProofPosition,
 } from "@/lib/data";
-import { needsAgent, proofKinds, rejectedKey } from "@/lib/delivery-proof";
+import { needsAgent, proofKinds, problemKey } from "@/lib/delivery-proof";
 import { PHOTO_ACCEPT, preparePhoto } from "@/lib/photo";
 import { currentPosition } from "@/lib/position";
 
@@ -24,7 +24,7 @@ type Problem =
   | { kind: "refusal"; reason: MissionRefusal }
   | { kind: "photo"; key: "photoInvalid" | "photoRefused" | "photoMissionEnded" }
   | { kind: "sig" | "photoMissing" | "noRoom" }
-  | { kind: "rejected"; key: ReturnType<typeof rejectedKey> }
+  | { kind: "rejected"; key: ReturnType<typeof problemKey> }
   // The agent's path: a time refusal cannot be answered with "enter the code", there is none.
   | { kind: "agentTime"; key: "timeOutOfWindow" | "clockUntrusted" }
   | null;
@@ -81,7 +81,6 @@ export function PhotoStep({ mission, parcelId }: { mission: Mission; parcelId: s
   const [preparing, setPreparing] = useState(false);
   // The phone could not keep the proof: the captured event is frozen until it is sent or kept.
   const [locked, setLocked] = useState(false);
-  const capturedAt = useRef<string | null>(null);
   const canvas = useRef<HTMLCanvasElement | null>(null);
   const keys = useRef({ photo: "", signature: "" });
   const ids = useRef<{ photo: string | null; signature: string | null }>({
@@ -136,7 +135,6 @@ export function PhotoStep({ mission, parcelId }: { mission: Mission; parcelId: s
     if (ready === null) return setProblem({ kind: "photo", key: "photoInvalid" });
     keys.current.photo = crypto.randomUUID();
     ids.current.photo = null;
-    capturedAt.current = new Date().toISOString();
     setProblem(null);
     setPhoto(ready);
   }
@@ -165,14 +163,27 @@ export function PhotoStep({ mission, parcelId }: { mission: Mission; parcelId: s
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (busy || preparing || over) return;
-    if (draft.current !== null) return void deliver(draft.current);
+    if (draft.current !== null) {
+      const retried = draft.current;
+      const ahead = delivery.drain();
+      return void delivery.liveProof(() => deliver(retried, ahead));
+    }
     if (waitingAgent) return;
-    // R402: the time of this press, not of a retry (the draft above keeps its own).
+    // R402: the time of this press, not of the photo (an offer accepted in between must not outdate the proof) nor of a retry (the
+    // draft above keeps its own). On the agent's path the hand-over comes after the validation too.
     const pressedAt = new Date().toISOString();
     if (!photoOnly && !signed) return setProblem({ kind: "sig" });
     if (photo === null) return setProblem({ kind: "photoMissing" });
     setBusy(true);
     setProblem(null);
+    // LIV-10: nothing live may overtake a proof that waits; asked first, so that it does not wait for this one. From this press until it
+    // is answered or queued, the proof holds back the actions asked from now on (the offer alert).
+    const ahead = delivery.drain();
+    await delivery.liveProof(() => capture(photo, pressedAt, ahead));
+  }
+
+  /** Builds the event of this press and sends it. */
+  async function capture(photo: Blob, pressedAt: string, ahead: Promise<boolean>) {
     try {
       let signature: Blob | null = null;
       if (!photoOnly) {
@@ -193,8 +204,7 @@ export function PhotoStep({ mission, parcelId }: { mission: Mission; parcelId: s
             : await currentPosition(BEST_EFFORT_POSITION_MS);
       draft.current = {
         eventId: crypto.randomUUID(),
-        // On the agent's path the hand-over comes after the validation, so it is dated by the send, on the phone's clock like every event.
-        occurredAt: agentPath ? pressedAt : (capturedAt.current ?? pressedAt),
+        occurredAt: pressedAt,
         photo,
         signature,
         position: here,
@@ -204,7 +214,7 @@ export function PhotoStep({ mission, parcelId }: { mission: Mission; parcelId: s
       setBusy(false);
       return;
     }
-    await deliver(draft.current);
+    await deliver(draft.current, ahead);
   }
 
   /** The proof with `signature` and `photo` standing for their ids: the server's, or the upload keys while queued. */
@@ -218,9 +228,10 @@ export function PhotoStep({ mission, parcelId }: { mission: Mission; parcelId: s
     for (const which of ["photo", "signature"] as const) {
       const blob = current[which];
       if (blob === null || ids.current[which] !== null) continue;
+      if (!delivery.active()) return "later";
       const up = await missionPort().uploadPhoto(mission.id, blob, keys.current[which]);
       if (!up.ok) {
-        if (up.reason === "unavailable") return "later";
+        if (up.reason === "unavailable" || !delivery.active()) return "later";
         draft.current = null;
         setLocked(false);
         setProblem(photoProblem({ ok: false, reason: up.reason }));
@@ -269,10 +280,7 @@ export function PhotoStep({ mission, parcelId }: { mission: Mission; parcelId: s
       return;
     }
     draft.current = null;
-    const last = mission.items.every(
-      (i) =>
-        i.parcelId === parcelId || delivery.parcelState(mission.id, i.parcelId) !== "inTransit",
-    );
+    const last = delivery.isLast(mission, parcelId);
     // LIV-08: the cash of the last parcel is in the driver's hands now; its entry waits behind the proof.
     if (last && mission.cashMillimes !== null) {
       delivery.finish(mission.id, {
@@ -280,21 +288,20 @@ export function PhotoStep({ mission, parcelId }: { mission: Mission; parcelId: s
         at: current.occurredAt,
         cashMillimes: mission.cashMillimes,
       });
-      void navigate(`${detail}/especes`, { replace: true });
-    } else void navigate(detail, { replace: true });
+      if (delivery.active()) void navigate(`${detail}/especes`, { replace: true });
+    } else if (delivery.active()) void navigate(detail, { replace: true });
   }
 
-  async function deliver(current: Draft) {
+  async function deliver(current: Draft, ahead: Promise<boolean>) {
     setBusy(true);
     setProblem(null);
     try {
-      // LIV-10: nothing live may overtake an action that waits.
-      if (!(await delivery.drain())) return await keep(current);
+      if (!(await ahead)) return await keep(current);
       let out;
       try {
         const uploaded = await upload(current);
         if (uploaded === "refused") return;
-        if (uploaded === "later") return await keep(current);
+        if (uploaded === "later" || !delivery.active()) return await keep(current);
         out = await missionPort().submitProof(mission.id, parcelId, {
           eventId: current.eventId,
           occurredAt: current.occurredAt,
@@ -308,6 +315,7 @@ export function PhotoStep({ mission, parcelId }: { mission: Mission; parcelId: s
       } catch {
         return await keep(current);
       }
+      if (!delivery.active()) return await keep(current);
       noteServerTime(out.serverNow);
       if (!out.ok && (out.reason === "unavailable" || out.reason === "offline"))
         return await keep(current);
@@ -334,11 +342,17 @@ export function PhotoStep({ mission, parcelId }: { mission: Mission; parcelId: s
         // 200 `rejected`: the server stored the proof and used both images, so the next send needs fresh uploads.
         ids.current = { photo: null, signature: null };
         keys.current = { photo: crypto.randomUUID(), signature: crypto.randomUUID() };
-        capturedAt.current = null;
         setProblem(
           agentPath && (out.reason === "timeOutOfWindow" || out.reason === "clockUntrusted")
             ? { kind: "agentTime", key: out.reason }
-            : { kind: "rejected", key: rejectedKey(out.reason) },
+            : {
+                kind: "rejected",
+                key: problemKey(
+                  { kind: "rejected", reason: out.reason ?? "stateChanged" },
+                  "proof",
+                  current.signature === null ? "photo" : "signatureAndPhoto",
+                ),
+              },
         );
         if (out.reason === "missionEnded" || out.reason === "stateChanged") setOver(true);
         void refresh();

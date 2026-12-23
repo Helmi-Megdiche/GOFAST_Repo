@@ -10,6 +10,7 @@ import {
   RefusalAlert,
   StepHeading,
   useRouteMission,
+  ProofFirstAlert,
 } from "@/components/pickup-parts";
 import { missionPort, type Mission, type MissionRefusal } from "@/lib/data";
 import { PHOTO_ACCEPT, preparePhoto } from "@/lib/photo";
@@ -39,6 +40,7 @@ export function FailForm({ mission }: { mission: Mission }) {
   const [photo, setPhoto] = useState<Blob | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [problem, setProblem] = useState<Problem>(null);
+  const [held, setHeld] = useState(false);
   const [busy, setBusy] = useState(false);
   const [preparing, setPreparing] = useState(false);
   // One key per chosen photo; the photo id is kept once stored, so a retry of the event does not upload again.
@@ -139,9 +141,10 @@ export function FailForm({ mission }: { mission: Mission }) {
     setLocked(true);
     setBusy(true);
     setProblem(null);
+    setHeld(false);
     try {
-      // LIV-10: nothing live overtakes a waiting action; the driver goes on whatever the queue says.
-      await delivery.drain();
+      // LIV-10: nothing live overtakes a waiting proof. The event is kept for the next press.
+      if (!(await delivery.drain())) return setHeld(true);
       const result = await missionPort().pickupFailed(mission.id, event);
       noteServerTime(result.serverNow);
       if (result.ok) {
@@ -245,6 +248,8 @@ export function FailForm({ mission }: { mission: Mission }) {
           {tp("pendingLocked")}
         </Alert>
       ) : null}
+
+      {held ? <ProofFirstAlert /> : null}
 
       {problem === null ? null : (
         <div ref={problemRef} tabIndex={-1} className="outline-none">

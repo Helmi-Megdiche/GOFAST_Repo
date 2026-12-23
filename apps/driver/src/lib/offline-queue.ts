@@ -86,6 +86,8 @@ export type StoredProblem = {
   parcelId: string;
   trackingCode: string;
   action: "proof" | "failure";
+  /** The kind of the refused proof, for its words. Absent for a failed delivery and in older rows. */
+  proof?: ProofRequest["proof"]["kind"];
   problem: ParcelProblem;
 };
 

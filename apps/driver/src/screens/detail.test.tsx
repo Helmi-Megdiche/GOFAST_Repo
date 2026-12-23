@@ -12,6 +12,7 @@ const NOW = "2026-12-09T10:00:00.000Z";
 const port = { arrived: vi.fn() };
 const delivery = {
   drain: vi.fn(),
+  problemProof: vi.fn(() => "code"),
   finished: vi.fn(() => null),
   pendingFor: vi.fn(() => [] as unknown[]),
   pendingFailureCount: vi.fn(() => 0),
@@ -86,9 +87,31 @@ describe("mission details (LIV-10)", () => {
     await mount(<Screen mission={mission("accepted")} />);
     await act(async () => button(label).click());
     expect(port.arrived).not.toHaveBeenCalled();
-    await act(async () => release(false));
+    await act(async () => release(true));
     expect(port.arrived).toHaveBeenCalledTimes(1);
   });
+
+  it.each([
+    ["pickup", PickupDetail],
+    ["delivery", DeliveryDetail],
+  ] as const)(
+    "LIV-10 %s: 'arrived' does not go out while a proof waits; the next press keeps the event",
+    async (_n, Screen) => {
+      delivery.drain.mockResolvedValueOnce(false);
+      port.arrived.mockResolvedValue({ ok: true, serverNow: NOW });
+      await mount(<Screen mission={mission("accepted")} />);
+      const before = new Date().toISOString();
+      await act(async () => button(t.pickup.arrive).click());
+      const after = new Date().toISOString();
+      expect(port.arrived).not.toHaveBeenCalled();
+      expect(host.textContent).toContain(t.offline.proofFirst);
+      await new Promise((r) => setTimeout(r, 5));
+      await act(async () => button(t.pickup.arrive).click());
+      const sent = port.arrived.mock.calls[0]![1];
+      expect(sent.occurredAt >= before && sent.occurredAt <= after).toBe(true);
+      expect(host.textContent).not.toContain(t.offline.proofFirst);
+    },
+  );
 
   it("T18 LIV-10 a failed delivery that waits is badged, counted in the waiting box, and not handed over", async () => {
     delivery.parcelState.mockReturnValue("pendingFailure");

@@ -5844,7 +5844,9 @@
         "stateChanged": "The parcel's state has changed: refresh the mission.",
         "photoRefused": "The photo of this parcel was refused. Do the hand-over or the failed delivery again.",
         "photoLost": "The photo of this parcel is no longer on the phone. Do the hand-over or the failed delivery again.",
-        "failureRefused": "The failed delivery of this parcel was not recorded. Declare it again."
+        "failureRefused": "The failed delivery of this parcel was not recorded. Declare it again.",
+        "timeOutOfWindowPhoto": "The delivery was not recorded in time: the parcel is not handed over. Do the delivery again.",
+        "clockUntrustedPhoto": "The phone's time cannot be trusted. Check the date and time, then do the delivery again."
       },
       "instructionLine": "Instruction: {note}",
       "sharedPosition": "Position shared by the recipient at <time></time>.",
@@ -6007,7 +6009,8 @@
       "keepOpen": "On iPhone, sending happens only while GOFAST is open. Stay on this screen until it ends.",
       "bannerKeepOpen": "Keep GOFAST open so it can send.",
       "refusedActionsHeading": "Hand-overs and failures not recorded",
-      "refusedActionsBanner": "A hand-over or a failed delivery was not recorded"
+      "refusedActionsBanner": "A hand-over or a failed delivery was not recorded",
+      "proofFirst": "A delivery is still waiting to be sent: it has to go first. Try again in a moment."
     },
     "cash": {
       "title": "My cash",

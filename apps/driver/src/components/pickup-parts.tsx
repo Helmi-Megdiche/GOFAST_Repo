@@ -58,6 +58,16 @@ export function RefusalAlert({ reason }: { reason: MissionRefusal }) {
   );
 }
 
+/** LIV-10: the action did not go out, a waiting proof has to be sent first; the next press tries again. */
+export function ProofFirstAlert() {
+  const t = useTranslations("driverApp.offline");
+  return (
+    <Alert tone="warning" className="text-start">
+      {t("proofFirst")}
+    </Alert>
+  );
+}
+
 /** A screen of the pickup: the step line, the heading, and a way back. */
 export function BackLink({ to, children }: { to: string; children: ReactNode }) {
   return (

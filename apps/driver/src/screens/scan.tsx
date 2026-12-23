@@ -9,6 +9,7 @@ import {
   RefusalAlert,
   StepHeading,
   useRouteMission,
+  ProofFirstAlert,
 } from "@/components/pickup-parts";
 import { missionPort, type Mission, type MissionRefusal } from "@/lib/data";
 import { createScanner, type ScannerStart } from "@/lib/scanner";
@@ -85,6 +86,7 @@ export function ScanStep({ mission }: { mission: Mission }) {
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [refusal, setRefusal] = useState<MissionRefusal | null>(null);
+  const [held, setHeld] = useState(false);
   // Set at the first send: the barcodes are part of the event, so a retry sends exactly this list and the screen is locked until a final answer.
   const pending = useRef<Pending | null>(null);
   const [locked, setLocked] = useState(false);
@@ -135,10 +137,15 @@ export function ScanStep({ mission }: { mission: Mission }) {
     };
     setBusy(true);
     setRefusal(null);
+    setHeld(false);
     try {
       setLocked(true);
-      // LIV-10: nothing live overtakes a waiting action; the driver goes on whatever the queue says.
-      await delivery.drain();
+      // LIV-10: nothing live overtakes a waiting proof. The event is kept for the next press.
+      if (!(await delivery.drain())) {
+        setHeld(true);
+        setConfirming(false);
+        return;
+      }
       const result = await missionPort().pickedUp(mission.id, pending.current);
       noteServerTime(result.serverNow);
       if (result.ok) {
@@ -192,6 +199,7 @@ export function ScanStep({ mission }: { mission: Mission }) {
             {t.rich("partialBody", { count: missing, ltr: (chunks) => <Ltr>{chunks}</Ltr> })}
           </Alert>
           {refusal === null ? null : <RefusalAlert reason={refusal} />}
+          {held ? <ProofFirstAlert /> : null}
           <Button size="lg" fullWidth disabled={busy} onClick={() => void send()}>
             {t("partialConfirm")}
           </Button>
@@ -275,6 +283,7 @@ export function ScanStep({ mission }: { mission: Mission }) {
             </Alert>
           )}
           {refusal === null ? null : <RefusalAlert reason={refusal} />}
+          {held ? <ProofFirstAlert /> : null}
 
           <Button
             size="lg"

@@ -106,6 +106,7 @@ function OfferDialog({
   const [reasonInvalid, setReasonInvalid] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [held, setHeld] = useState(false);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const [nowMs, setNowMs] = useState(serverNowMs);
   // `inFlight` is read before the state has re-rendered: a double click sends one request.
@@ -178,9 +179,13 @@ function OfferDialog({
       inFlight.current = true;
       setBusy(true);
       setFailed(false);
+      setHeld(false);
       try {
-        // LIV-10: nothing live overtakes a waiting action (the server dates a refusal too); the driver goes on whatever the queue says.
-        await delivery.drain();
+        // LIV-10: nothing live overtakes a waiting proof (the server dates a refusal too). The next press tries again.
+        if (!(await delivery.drain())) {
+          setHeld(true);
+          return;
+        }
         const result =
           action === "accept"
             ? await missionPort().accept(offer.id)
@@ -322,9 +327,9 @@ function OfferDialog({
                 {t("alert.soundOff")}
               </p>
             ) : null}
-            {failed ? (
+            {failed || held ? (
               <p role="alert" className="rounded-lg bg-surface p-3 text-sm font-medium text-danger">
-                {t("genericError")}
+                {held ? t("offline.proofFirst") : t("genericError")}
               </p>
             ) : null}
             <div className="mt-auto flex flex-col gap-2">
@@ -387,9 +392,9 @@ function OfferDialog({
                 />
               </Field>
             </div>
-            {failed ? (
+            {failed || held ? (
               <p role="alert" className="rounded-lg bg-surface p-3 text-sm font-medium text-danger">
-                {t("genericError")}
+                {held ? t("offline.proofFirst") : t("genericError")}
               </p>
             ) : null}
             <div className="mt-auto flex flex-col gap-2">

@@ -25,6 +25,9 @@ const delivery = {
   queue: vi.fn(),
   finish: vi.fn(),
   drain: vi.fn(() => Promise.resolve(true)),
+  active: () => true,
+  liveProof: vi.fn((work: () => Promise<unknown>) => work()),
+  isLast: vi.fn(() => false),
 };
 
 vi.mock("@/lib/data", () => ({ missionPort: () => port }));
@@ -137,6 +140,26 @@ describe("delivery code screen (R402, T15, T16)", () => {
     await type("4821");
     expect(port.submitProof).not.toHaveBeenCalled();
     expect(delivery.queue).toHaveBeenCalledTimes(1);
+  });
+
+  it("T16 LIV-10 a code that cannot be checked while a proof waits says so, not 'no network'", async () => {
+    delivery.drain.mockResolvedValueOnce(false);
+    const bare = mission() as unknown as { items: { offlineCheck: unknown }[] };
+    bare.items[0]!.offlineCheck = null;
+    await act(async () => root.unmount());
+    root = createRoot(host);
+    await act(async () =>
+      root.render(
+        <IntlProvider locale="fr" messages={messages.fr}>
+          <MemoryRouter>
+            <CodeStepProbe mission={bare as never} parcelId={PARCEL} />
+          </MemoryRouter>
+        </IntlProvider>,
+      ),
+    );
+    await type("4821");
+    expect(host.textContent).toContain(t.offline.proofFirst);
+    expect(host.textContent).not.toContain(t.code.cannotCheck);
   });
 
   it("T16 offline: a wrong code is refused and counted, and nothing is queued", async () => {

@@ -102,10 +102,20 @@ export function rejectedKey(
   }
 }
 
-/** The words of an action refused after it was sent later (`driverApp.delivery.problem.*`, AL09 and AL15). */
-export function problemKey(problem: ParcelProblem, action: "proof" | "failure") {
+/**
+ * The words of an action refused after it was sent later (`driverApp.delivery.problem.*`, AL09 and AL15). `proof` is the kind of the
+ * refused proof: a photo proof has no code to enter again, so its time refusals say "do the delivery again" (unknown kind: a code).
+ */
+export function problemKey(problem: ParcelProblem, action: "proof" | "failure", proof?: ProofKind) {
   if (problem.kind === "photo") return problem.reason === "lost" ? "photoLost" : "photoRefused";
-  if (problem.kind === "rejected") return rejectedKey(problem.reason);
+  if (problem.kind === "rejected") {
+    const key = rejectedKey(problem.reason);
+    return proof !== undefined &&
+      proof !== "code" &&
+      (key === "timeOutOfWindow" || key === "clockUntrusted")
+      ? (`${key}Photo` as const)
+      : key;
+  }
   if (action === "failure") return "failureRefused";
   return problem.reason === "codeInvalid" || problem.reason === "agentRequired"
     ? problem.reason

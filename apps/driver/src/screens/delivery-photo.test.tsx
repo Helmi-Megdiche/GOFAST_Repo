@@ -27,6 +27,16 @@ const delivery = {
   settle: vi.fn(),
   finish: vi.fn(),
   drain: vi.fn(),
+  active: () => true,
+  liveProof: vi.fn((work: () => Promise<unknown>) => work()),
+  isLast: vi.fn((m: { id: string; items: { parcelId: string }[] }, ...ids: string[]) =>
+    m.items.every(
+      (i) =>
+        ids.includes(i.parcelId) ||
+        (delivery.parcelState as (m: string, p: string) => string)(m.id, i.parcelId) !==
+          "inTransit",
+    ),
+  ),
   queueWithPhotos: vi.fn(),
 };
 const position = vi.fn();
@@ -355,7 +365,7 @@ describe("delivery photo screen (R401, R403, T15)", () => {
     }
   });
 
-  it("T15 R402 off the agent path occurredAt stays the time of the photo", async () => {
+  it("T15 R402 off the agent path occurredAt is the time of the press too, not of the photo", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     try {
       vi.setSystemTime("2026-12-09T10:00:00.000Z");
@@ -371,7 +381,7 @@ describe("delivery photo screen (R401, R403, T15)", () => {
       });
       vi.setSystemTime("2026-12-09T10:04:00.000Z");
       await act(async () => host.querySelector("form")!.requestSubmit());
-      expect(port.submitProof.mock.calls[0]![2].occurredAt).toBe("2026-12-09T10:00:00.000Z");
+      expect(port.submitProof.mock.calls[0]![2].occurredAt).toBe("2026-12-09T10:04:00.000Z");
     } finally {
       vi.useRealTimers();
     }
@@ -411,7 +421,7 @@ describe("delivery photo screen (R401, R403, T15)", () => {
       serverNow: NOW,
     });
     await takePhotoAndSend();
-    expect(host.textContent).toContain(t.delivery.problem.clockUntrusted);
+    expect(host.textContent).toContain(t.delivery.problem.clockUntrustedPhoto);
     port.uploadPhoto.mockResolvedValue({ ok: true, photoId: "ph-2" });
     port.submitProof.mockResolvedValue(refused("unavailable"));
     await act(async () => {

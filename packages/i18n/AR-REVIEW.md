@@ -3701,6 +3701,7 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.delivery.pendingTitle` | في انتظار التحقق النهائي | Contrôle final en attente | [ ] |
 | `driverApp.delivery.problem.agentRequired` | محاولات كثيرة: يجب أن يؤكد وكيل هذا الطرد. | Trop d'essais : un agent doit valider ce colis. | [ ] |
 | `driverApp.delivery.problem.clockUntrusted` | لا يمكن الوثوق بساعة الهاتف. تحقق من التاريخ والوقت، ثم أدخل الرمز عند توفر الشبكة. | L'heure du téléphone n'est pas fiable. Vérifiez la date et l'heure, puis saisissez le code avec le réseau. | [ ] |
+| `driverApp.delivery.problem.clockUntrustedPhoto` | وقت الهاتف غير موثوق. تحقّق من التاريخ والوقت، ثم أعد التسليم. | L'heure du téléphone n'est pas fiable. Vérifiez la date et l'heure, puis refaites la remise. | [ ] |
 | `driverApp.delivery.problem.codeInvalid` | تم رفض الرمز في التحقق النهائي. | Le code a été refusé au contrôle final. | [ ] |
 | `driverApp.delivery.problem.failureRefused` | لم يُسجَّل التصريح بتعذّر تسليم هذا الطرد. أعد التصريح. | La déclaration d'échec de ce colis n'a pas été enregistrée. Faites-la de nouveau. | [ ] |
 | `driverApp.delivery.problem.missionEnded` | لم يعد من الممكن تأكيد هذا الطرد: لم يعد في انتظار التسليم. | Ce colis ne peut plus être validé : sa remise n'est plus attendue. | [ ] |
@@ -3710,6 +3711,7 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.delivery.problem.rejected` | رفض التحقق النهائي هذا الطرد: لم يتم تسليمه. تم إبلاغ وكيل. | Le contrôle final a refusé ce colis : il n'est pas remis. Un agent est prévenu. | [ ] |
 | `driverApp.delivery.problem.stateChanged` | تغيرت حالة الطرد: حدّث المهمة. | L'état du colis a changé : actualisez la mission. | [ ] |
 | `driverApp.delivery.problem.timeOutOfWindow` | وصل التحقق النهائي متأخرًا: لم يتم تسليم الطرد. أدخل الرمز عند توفر الشبكة. | Le contrôle final est arrivé trop tard : le colis n'est pas remis. Saisissez le code avec le réseau. | [ ] |
+| `driverApp.delivery.problem.timeOutOfWindowPhoto` | لم يُسجَّل التسليم في الوقت المناسب: الطرد لم يُسلَّم. أعد التسليم. | La remise n'a pas été enregistrée à temps : le colis n'est pas remis. Refaites la remise. | [ ] |
 | `driverApp.delivery.sharedPosition` | الموقع الذي شاركه المستلم على الساعة <time></time>. | Position partagée par le destinataire à <time></time>. | [ ] |
 | `driverApp.delivery.sharedRoute` | المسار نحو الموقع المشارك | Itinéraire vers la position partagée | [ ] |
 | `driverApp.delivery.sharedRouteGoogle` | مسار Google Maps نحو الموقع الذي شاركه المستلم | Itinéraire Google Maps vers la position partagée par le destinataire | [ ] |
@@ -3922,6 +3924,7 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.offline.pending` | معلّق | En attente | [ ] |
 | `driverApp.offline.photoSub` | {time}، صورة، <ltr>{size}</ltr> ك.ب | {time}, photo, <ltr>{size}</ltr> Ko | [ ] |
 | `driverApp.offline.proofCodeChecked` | {time}، تم التحقق من الرمز في الموقع | {time}, code vérifié sur place | [ ] |
+| `driverApp.offline.proofFirst` | هناك تسليم لم يُرسل بعد، ويجب إرساله أولًا. أعد المحاولة بعد لحظات. | Une remise attend encore son envoi : elle doit partir d'abord. Réessayez dans un instant. | [ ] |
 | `driverApp.offline.proofSignatureSub` | {time}، التوقيع والصورة، <ltr>{size}</ltr> ك.ب | {time}, signature et photo, <ltr>{size}</ltr> Ko | [ ] |
 | `driverApp.offline.proofTime` | {time} | {time} | [ ] |
 | `driverApp.offline.proofTitle` | تسليم <ltr>{code}</ltr> | Remise <ltr>{code}</ltr> | [ ] |
