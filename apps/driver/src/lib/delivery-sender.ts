@@ -261,8 +261,8 @@ export class DeliverySender {
   private alive = true;
   /** A write failed: the memory is the base until one works again. */
   private dirty = false;
-  /** Every item id this memory has held: a stored item not among them was added by another tab. */
-  private held = new Set<string>();
+  /** The row as this tab last read or wrote it: what differs from it in the stored row was written by another tab. */
+  private base: StoredState;
   private watched = new Map<string, AbortSignal | undefined>();
   private waiters = new Map<string, Waiter>();
   /** The images of the items, also here so that a phone whose photo store is full still sends. */
@@ -285,8 +285,8 @@ export class DeliverySender {
     const loaded = loadQueue(driverId);
     // Written back: what a load forgets (a finished delivery whose cash is sent) must not come back with the next read.
     if (readItem(queueKey(driverId)) !== null) saveQueue(driverId, loaded);
+    this.base = loaded;
     this.state = { ...loaded, settled: {} };
-    this.hold();
     this.snapshot = this.shot();
   }
 
@@ -1133,42 +1133,32 @@ export class DeliverySender {
   /** Reads the row again: another tab may have written it. */
   private sync(): void {
     if (this.dirty) return;
-    this.state = {
-      ...loadQueue(this.driverId, { keepDone: true }),
-      settled: this.state.settled,
-    };
-    this.hold();
-  }
-
-  private hold(): void {
-    for (const item of this.state.items) this.held.add(itemId(item));
-  }
-
-  /**
-   * While the memory is the base, another tab may still have written (a smaller write can go through): the next write must not erase
-   * what it added, nor ask again for a cash it entered.
-   */
-  private absorb(): void {
-    const stored = loadQueue(this.driverId, { keepDone: true });
-    const theirs = stored.items.filter((i) => !this.held.has(itemId(i)));
-    const finished = { ...this.state.finished };
-    for (const [missionId, done] of Object.entries(finished))
-      if (stored.finished[missionId]?.cashEntered)
-        finished[missionId] = { ...done, cashEntered: true };
-    this.state = { ...this.state, items: [...this.state.items, ...theirs], finished };
-    this.hold();
+    this.base = loadQueue(this.driverId, { keepDone: true });
+    this.state = { ...this.base, settled: this.state.settled };
   }
 
   /** Read, change and write in one synchronous step, so that two tabs do not overwrite each other. False: not written. */
   private update(change: (s: SenderSnapshot["state"]) => SenderSnapshot["state"]): boolean {
     this.sync();
-    if (this.dirty) this.absorb();
-    this.state = change(this.state);
-    this.hold();
-    const { items, refused, wrong, locked, finished, problems } = this.state;
-    this.dirty = !saveQueue(this.driverId, { items, refused, wrong, locked, finished, problems });
+    const { settled, ...mine } = change(this.state);
+    // The memory is the base, but another tab may still have written (a smaller write can go through): its changes are kept.
+    const { row, added } = this.dirty
+      ? mergeRows(this.base, mine, this.readRow())
+      : { row: mine, added: [] };
+    const next = { ...row, items: [...row.items, ...added] };
+    this.dirty = !saveQueue(this.driverId, next);
+    if (!this.dirty) this.base = next;
+    // Not written: what the other tab added stays its own, safe in the stored row.
+    this.state = { ...(this.dirty ? row : next), settled };
     this.publish();
     return !this.dirty;
+  }
+
+  /** The stored row, or null when there is none (never written, or cleared: that says nothing about what waits here). */
+  private readRow(): StoredState | null {
+    return readItem(queueKey(this.driverId)) === null
+      ? null
+      : loadQueue(this.driverId, { keepDone: true });
   }
 
   private shot(): SenderSnapshot {
@@ -1206,6 +1196,59 @@ function withProblem(
       },
     };
   return { ...s, problems };
+}
+
+const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
+
+/** Key by key: what the other tab changed since `base`, else what this one has. `both` settles a key the two changed. */
+function mergeKeys<T>(
+  base: Record<string, T>,
+  mine: Record<string, T>,
+  theirs: Record<string, T>,
+  both: (mine: T | undefined, theirs: T | undefined) => T | undefined = (m) => m,
+): Record<string, T> {
+  const out: Record<string, T> = {};
+  for (const key of new Set([...Object.keys(mine), ...Object.keys(theirs)])) {
+    const [was, here, there] = [base[key], mine[key], theirs[key]];
+    const value = same(there, was) ? here : same(here, was) ? there : both(here, there);
+    if (value !== undefined) out[key] = value;
+  }
+  return out;
+}
+
+/**
+ * #490: the row to write after writes of this tab failed, while another tab went on writing (`theirs`). An item the other tab took out
+ * had its answer there. `added`: its new items, apart, because it sends them itself while this tab cannot write.
+ */
+function mergeRows(
+  base: StoredState,
+  mine: StoredState,
+  theirs: StoredState | null,
+): { row: StoredState; added: QueueItem[] } {
+  if (theirs === null) return { row: mine, added: [] };
+  const ids = (items: QueueItem[]) => new Set(items.map(itemId));
+  const [was, here] = [ids(base.items), ids(mine.items)];
+  return {
+    row: {
+      // An item it only changed (a photo of it is uploaded, its file gone) is read from there too.
+      items: mine.items.flatMap((i) => {
+        const id = itemId(i);
+        const [before, stored] = [base, theirs].map((r) => r.items.find((x) => itemId(x) === id));
+        if (before === undefined) return [i];
+        if (stored === undefined) return [];
+        return [same(i, before) ? stored : i];
+      }),
+      refused: mergeKeys(base.refused, mine.refused, theirs.refused),
+      problems: mergeKeys(base.problems, mine.problems, theirs.problems),
+      wrong: mergeKeys(base.wrong, mine.wrong, theirs.wrong, (a, b) => Math.max(a ?? 0, b ?? 0)),
+      locked: mergeKeys(base.locked, mine.locked, theirs.locked, (a, b) => a ?? b),
+      // A cash entered in the other tab is not asked again.
+      finished: mergeKeys(base.finished, mine.finished, theirs.finished, (a, b) =>
+        b?.cashEntered ? b : a,
+      ),
+    },
+    added: theirs.items.filter((i) => !was.has(itemId(i)) && !here.has(itemId(i))),
+  };
 }
 
 const senders = new Map<string, DeliverySender>();

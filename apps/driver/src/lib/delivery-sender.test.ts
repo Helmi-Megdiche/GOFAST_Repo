@@ -1046,6 +1046,113 @@ describe("LIV-10 #490 the row cannot be written: the driver is told, and the wri
     ).toEqual(["m1", "m2"]);
     expect(loadQueue("d1", { keepDone: true }).finished.m3).toMatchObject({ cashEntered: true });
   });
+
+  it("LIV-08 writing again keeps the cash another tab still asks for and the refusals it stored", async () => {
+    server.offline = true;
+    const sender = app();
+    broken.row = true;
+    send(sender, photo("m1", "p1", 1));
+    await flush();
+    broken.row = false;
+    const refusal = {
+      missionId: "m4",
+      trackingCode: "FG-X",
+      collectedMillimes: null,
+      expectedMillimes: 1_000,
+      reason: "notOpen" as const,
+      at: NOW,
+    };
+    saveQueue("d1", {
+      ...loadQueue("d1"),
+      refused: { m4: refusal },
+      finished: {
+        m3: {
+          trackingCode: "FG-X",
+          at: NOW,
+          cashMillimes: 48_500,
+          kind: "delivery",
+          cashEntered: false,
+        },
+      },
+    });
+    await sender.retry();
+    expect(items()).toHaveLength(1);
+    const row = loadQueue("d1", { keepDone: true });
+    expect(row.finished.m3).toMatchObject({ cashMillimes: 48_500, cashEntered: false });
+    expect(row.refused.m4).toEqual(refusal);
+  });
+
+  it("LIV-10 while it cannot write, a tab leaves another tab's proof to that tab: never a false 'photo lost'", async () => {
+    server.offline = true;
+    const sender = app();
+    broken.row = true;
+    sender.queueCash(money("m1"));
+    broken.row = false;
+    const theirs = photo("m2", "p2", 2).action;
+    saveQueue("d1", { ...loadQueue("d1"), items: [{ ...theirs, queuedAt: NOW } as never] });
+    broken.row = true;
+    await sender.retry();
+    expect(sender.getSnapshot().state.items.map((i) => i.missionId)).toEqual(["m1"]);
+    // That tab sent it: the row is empty and the file gone.
+    broken.row = false;
+    saveQueue("d1", { ...loadQueue("d1"), items: [] });
+    broken.row = true;
+    await sender.retry();
+    broken.row = false;
+    await sender.retry();
+    expect(loadQueue("d1").problems).toEqual({});
+    expect(items().map((i) => i.missionId)).toEqual(["m1"]);
+  });
+
+  it("LIV-10 its own proof sent by another tab meanwhile is dropped, not called lost", async () => {
+    server.offline = true;
+    const sender = app();
+    send(sender, photo("m1", "p1", 1));
+    await flush();
+    broken.row = true;
+    sender.queueCash(money("m2"));
+    broken.row = false;
+    saveQueue("d1", { ...loadQueue("d1"), items: [] });
+    broken.row = true;
+    await sender.retry();
+    expect(sender.getSnapshot().state.items.map((i) => i.missionId)).toEqual(["m2"]);
+    expect(sender.getSnapshot().state.problems).toEqual({});
+  });
+
+  it("LIV-10 a row that was cleared says nothing about what waits in memory", async () => {
+    server.offline = true;
+    const sender = app();
+    send(sender, photo("m1", "p1", 1));
+    await flush();
+    broken.row = true;
+    sender.queueCash(money("m2"));
+    localStorage.clear();
+    broken.row = false;
+    await sender.retry();
+    expect(
+      items()
+        .map((i) => i.missionId)
+        .sort(),
+    ).toEqual(["m1", "m2"]);
+  });
+
+  it("LIV-08 cash due again after a refusal is asked, whatever this tab stored before", () => {
+    const sender = app();
+    const done = { trackingCode: "FG-X", at: NOW, cashMillimes: 48_500 };
+    server.offline = true;
+    sender.finish("m1", done);
+    sender.queueCash(money("m1"));
+    expect(loadQueue("d1", { keepDone: true }).finished.m1).toMatchObject({ cashEntered: true });
+    broken.row = true;
+    // What `refused` and then `verified` do to this row, while no write works.
+    const update = (sender as unknown as { update(c: (s: object) => object): boolean }).update.bind(
+      sender,
+    );
+    update((s) => ({ ...s, items: [], finished: {} }));
+    sender.finish("m1", done);
+    update((s) => s);
+    expect(sender.getSnapshot().state.finished.m1).toMatchObject({ cashEntered: false });
+  });
 });
 
 describe("LIV-10 #490 two tabs and a full photo store: the tab holding the image is not overtaken", () => {
