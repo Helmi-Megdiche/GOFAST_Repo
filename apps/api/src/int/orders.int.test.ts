@@ -461,6 +461,7 @@ describe("definer functions", () => {
       "proof_far_alert", // GH-230 (0050): R403, internal, owned by fastgo_driver_writer
       "proof_file", // SUI-05 (0085)
       "proof_gate_closed", // RA2 (0111): internal, the gate of R401
+      "public_upload_usage", // #497 (0125): counts and sizes only, called by the app and the worker
       "purge_recipient_positions", // GH-38 SUI-03 (0057): the worker erases the shared positions (R406), owned by fastgo_order_writer
       "recipient_link",
       "recipient_link_apply", // GH-38 SUI-03 (0057): the writes of the PATCH, owned by fastgo_order_writer, called by the app
@@ -576,6 +577,17 @@ describe("definer functions", () => {
           worker: true,
         });
         expect(f.cfg, f.proname).toMatch(/search_path=pg_catalog, core/);
+        continue;
+      }
+      // #497 (0125): the figure of the public uploads, read by the app (the ceiling) and the worker.
+      if (f.proname === "public_upload_usage") {
+        expect(f, f.proname).toMatchObject({
+          owner: "fastgo_account_eraser",
+          app: true,
+          ro: false,
+          worker: true,
+        });
+        expect(f.cfg, f.proname).toContain("search_path=pg_catalog, core");
         continue;
       }
       // GH-23: close_account belongs to fastgo_account_eraser; the app calls it, nobody else.

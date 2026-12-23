@@ -7,6 +7,7 @@ import { cleanFileName } from "../files/file-name.ts";
 import { type FileReader, type FileStore, FileStoreUnavailable } from "../files/file-store.ts";
 import type { VirusScanner } from "../files/scan.ts";
 import { checkSingleFile, forgetObject, putOrForget, scanOrUnavailable } from "../files/upload.ts";
+import type { UploadCeiling } from "../files/upload-ceiling.ts";
 import { ApiError } from "../http/errors.ts";
 import type { Upload } from "../http/multipart.ts";
 import type { Actor } from "../http/session.ts";
@@ -38,6 +39,8 @@ export class ClaimAttachmentsService {
       db: Db;
       files: FileStore & FileReader;
       scanner: VirusScanner;
+      /** #497: what all the files waiting to be sent may hold. */
+      ceiling: UploadCeiling;
       now?: () => Date;
     },
   ) {
@@ -67,6 +70,7 @@ export class ClaimAttachmentsService {
       );
 
     await write(null);
+    await this.d.ceiling.check("claimUploads", upload.size);
     if ((await scanOrUnavailable(this.d.scanner, upload.bytes)) === "infected") throw refusedFile();
     const key = this.d.files.newKey("claim");
     await putOrForget(this.d.files, key, upload.bytes, type, this.log, "claim upload");

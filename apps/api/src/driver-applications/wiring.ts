@@ -7,6 +7,7 @@ import { captchaVerifier } from "../contact/wiring.ts";
 import type { Db } from "../db/index.ts";
 import type { FileReader, FileStore } from "../files/file-store.ts";
 import type { VirusScanner } from "../files/scan.ts";
+import { UploadCeiling, type UploadCeilings } from "../files/upload-ceiling.ts";
 import { DriverApplicationsController } from "./driver-applications.controller.ts";
 import { DriverApplicationsService } from "./driver-applications.service.ts";
 
@@ -24,6 +25,8 @@ export function driverApplicationsOptions(deps: {
   /** Tests may pass their own (a smaller `maxNumber`). */
   captcha?: CaptchaVerifier;
   now?: () => Date;
+  /** #497: tests may pass smaller ones. */
+  uploadCeilings?: UploadCeilings;
 }): Pick<AppOptions, "controllers" | "providers"> {
   const keys = new Keys(deps.authSecret);
   return {
@@ -36,6 +39,7 @@ export function driverApplicationsOptions(deps: {
           files: deps.files,
           scanner: deps.scanner,
           captcha: deps.captcha ?? captchaVerifier(deps),
+          ceiling: new UploadCeiling({ db: deps.db, ceilings: deps.uploadCeilings, now: deps.now }),
           limiter: new RateLimiter(deps.redis),
           mac: (scope, value) => keys.mac(scope, value),
           now: deps.now,

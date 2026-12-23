@@ -31,7 +31,11 @@ function isSignInAttempt(request: Request): boolean {
   return request.method === "POST" && new URL(request.url).pathname === "/v1/sessions";
 }
 
-/** Typed client on the contract. A cut or a timeout becomes NetworkError (the "lost answer" path). */
+/**
+ * Typed client on the contract. A cut or a timeout becomes NetworkError (the "lost answer" path),
+ * before or after the headers: the body is read whole inside the guard, so the timeout covers it too.
+ * No adapter streams a body.
+ */
 export function createApiClient(options: ApiClientOptions = {}) {
   const { locale, cookie, timeoutMs = 10_000 } = options;
   const clearOn401 = options.clearSessionOn401 ?? usesApi("auth");
@@ -48,7 +52,10 @@ export function createApiClient(options: ApiClientOptions = {}) {
       // person's draft is locked to them (GH-143).
       if (response.status === 401 && clearOn401 && !isSignInAttempt(input) && hasSessionCopy())
         expireSession();
-      return response;
+      const body = await response.arrayBuffer();
+      const { status, statusText, headers } = response;
+      // A 204 or a 304 takes no body at all, not even an empty one.
+      return new Response(body.byteLength > 0 ? body : null, { status, statusText, headers });
     } catch {
       throw new NetworkError();
     } finally {

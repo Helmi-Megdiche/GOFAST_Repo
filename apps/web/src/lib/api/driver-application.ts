@@ -38,23 +38,9 @@ const FIELD_OF: Record<string, DriverApplicationField> = {
   vehicle: "vehicle",
 };
 
-/**
- * The default client with the upload timeout: an upload carries up to 5 MB on a phone's uplink. The
- * answer is read whole inside the client's guard, so the timeout covers its body too, and an answer
- * cut halfway is a lost answer.
- */
+/** The default client with the upload timeout: an upload carries up to 5 MB on a phone's uplink. */
 export function driverClient(options: ApiClientOptions = {}) {
-  const send = options.fetch ?? ((request: Request) => fetch(request));
-  return createApiClient({
-    timeoutMs: UPLOAD_TIMEOUT_MS,
-    ...options,
-    fetch: async (request) => {
-      const response = await send(request);
-      const body = await response.arrayBuffer();
-      const { status, statusText, headers } = response;
-      return new Response(body.byteLength > 0 ? body : null, { status, statusText, headers });
-    },
-  });
+  return createApiClient({ timeoutMs: UPLOAD_TIMEOUT_MS, ...options });
 }
 
 /** Whatever broke (a cut, a timeout, a body that is not JSON), the server may have done its part. */

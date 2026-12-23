@@ -28,6 +28,7 @@ import { mergeOptions, pricingOptions } from "./pricing/wiring.ts";
 import { loadConfig, requireBackends, requireContact, requireScanner } from "./config.ts";
 import { Db } from "./db/index.ts";
 import { DbIdempotencyStore } from "./http/idempotency-db.ts";
+import { compileValidators, loadOperations } from "./http/spec.ts";
 import { apiShutdownSteps } from "./lifecycle.ts";
 import { onShutdown } from "./shutdown.ts";
 import { usersOptions } from "./users/wiring.ts";
@@ -137,6 +138,7 @@ const merged = mergeOptions(
 );
 // R202: the answer of a keyed request is kept in the database, shared by every API process, and purged by the worker after 24 h.
 const idempotency = new DbIdempotencyStore(db);
+compileValidators(loadOperations());
 const app = await createApp(config, {
   ...auth,
   controllers: merged.controllers,

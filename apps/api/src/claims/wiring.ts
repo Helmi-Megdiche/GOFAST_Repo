@@ -4,6 +4,7 @@ import type { Redis } from "../auth/redis.ts";
 import type { Db } from "../db/index.ts";
 import type { FileReader, FileStore } from "../files/file-store.ts";
 import type { VirusScanner } from "../files/scan.ts";
+import { UploadCeiling, type UploadCeilings } from "../files/upload-ceiling.ts";
 import { PROVISIONAL } from "../provisional.ts";
 import { ClaimAttachmentsController } from "./attachments.controller.ts";
 import { ClaimAttachmentsService } from "./attachments.service.ts";
@@ -20,13 +21,20 @@ export function claimsOptions(deps: {
   redis: Redis;
   now?: () => Date;
   attachments: { files: FileStore & FileReader; scanner: VirusScanner };
+  /** #497: tests may pass smaller ones. */
+  uploadCeilings?: UploadCeilings;
 }): Pick<AppOptions, "controllers" | "providers"> {
   return {
     controllers: [ClaimsController, StaffClaimsController, ClaimAttachmentsController],
     providers: [
       {
         provide: ClaimAttachmentsService,
-        useValue: new ClaimAttachmentsService({ db: deps.db, now: deps.now, ...deps.attachments }),
+        useValue: new ClaimAttachmentsService({
+          db: deps.db,
+          now: deps.now,
+          ceiling: new UploadCeiling({ db: deps.db, ceilings: deps.uploadCeilings, now: deps.now }),
+          ...deps.attachments,
+        }),
       },
       {
         provide: ClaimsService,

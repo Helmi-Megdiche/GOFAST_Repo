@@ -55,6 +55,7 @@ let real: S3FileStore;
 let down: S3FileStore;
 let store: SwitchStore;
 const clock = { now: Date.now() };
+const ceilings = { ...PROVISIONAL.publicUploadCeilings } as Record<string, number>;
 const q = (text: string, values: unknown[] = []) => testDb.superClient.query(text, values);
 const count = async (table: string) =>
   Number((await q(`select count(*) as n from ${table}`)).rows[0].n);
@@ -97,7 +98,14 @@ beforeAll(async () => {
       now,
       attachments: { files: new MemoryFileStore(), scanner: new FakeScanner() },
     }),
-    contactOptions({ ...deps, altchaHmacKey: HMAC, files: store, captcha, now }),
+    contactOptions({
+      ...deps,
+      altchaHmacKey: HMAC,
+      files: store,
+      captcha,
+      now,
+      uploadCeilings: ceilings as typeof PROVISIONAL.publicUploadCeilings,
+    }),
   );
   app = await createApp(
     { trustProxy: false },
@@ -141,6 +149,7 @@ let ip = "10.27.0.1";
 beforeEach(() => {
   clock.now = Date.now();
   store.target = real;
+  Object.assign(ceilings, PROVISIONAL.publicUploadCeilings);
   ipSeq += 1;
   ip = `10.27.${Math.floor(ipSeq / 250)}.${(ipSeq % 250) + 1}`; // one IP per test: the per-IP limits do not leak between tests
 });
@@ -545,5 +554,42 @@ describe("GH-27 FE-06: the contact form, end to end", () => {
       headers: { cookie: "session=whatever", origin: "https://evil.example" },
     });
     expect(foreign.statusCode).toBe(403);
+  });
+});
+
+describe("#497: the ceiling of the contact form's files of the last 24 hours", () => {
+  const usage = async () =>
+    Number(
+      (
+        await q("select o_bytes from core.public_upload_usage($1) where o_area = 'contact'", [
+          new Date(clock.now).toISOString(),
+        ])
+      ).rows[0].o_bytes,
+    );
+
+  it("FE-06 #497: one byte over is 503 `storageFull`, nothing stored, the captcha answer works again; a form with no file passes", async () => {
+    const used = await usage();
+    ceilings.contact = used + 999;
+    const answer = await solved();
+    await refusedWithNothingStored(() => send(multipartForm(fields(answer), [jpeg(1000)])), 503, {
+      name: "file",
+      reason: "storageFull",
+    });
+    expect((await send(multipartForm(fields(answer)))).statusCode).toBe(201);
+    ceilings.contact = 0;
+    expect((await send(multipartForm(fields(await solved())))).statusCode).toBe(201);
+    ceilings.contact = used + 1000;
+    ceilings.driverApplications = 0;
+    ceilings.claimUploads = 0;
+    expect((await send(multipartForm(fields(await solved()), [jpeg(1000)]))).statusCode).toBe(201);
+  });
+
+  it("FE-06 #497: a file received more than 24 hours ago no longer counts", async () => {
+    expect((await send(multipartForm(fields(await solved()), [jpeg(1000)]))).statusCode).toBe(201);
+    expect(await usage()).toBeGreaterThanOrEqual(1000);
+    clock.now += 25 * 3_600_000;
+    expect(await usage()).toBe(0);
+    ceilings.contact = 1000;
+    expect((await send(multipartForm(fields(await solved()), [jpeg(1000)]))).statusCode).toBe(201);
   });
 });

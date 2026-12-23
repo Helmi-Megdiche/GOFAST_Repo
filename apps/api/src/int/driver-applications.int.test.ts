@@ -61,6 +61,7 @@ const scanner = new FakeScanner();
 const captcha = new FakeCaptcha();
 const clock = { now: Date.now() };
 const logged: string[] = [];
+const ceilings = { ...PROVISIONAL.publicUploadCeilings } as Record<string, number>;
 
 type Json = Record<string, any>;
 const q = (text: string, values: unknown[] = []) => testDb.superClient.query(text, values);
@@ -98,6 +99,7 @@ beforeAll(async () => {
       scanner,
       captcha,
       now,
+      uploadCeilings: ceilings as typeof PROVISIONAL.publicUploadCeilings,
     }),
   );
   app = await createApp(
@@ -117,6 +119,7 @@ beforeEach(() => {
   clock.now = Date.now() + 60_000;
   files.down = false;
   scanner.down = false;
+  Object.assign(ceilings, PROVISIONAL.publicUploadCeilings);
 });
 
 type Res = {
@@ -606,6 +609,189 @@ describe("the files", () => {
   });
 });
 
+// #502: the last upload RECEIVED wins, however long the scan of an earlier one takes.
+describe("#502: two uploads of one kind", () => {
+  /** Holds the scan of exactly these bytes until `release()`; `reached` resolves when the scan has begun. */
+  function holdScanOf(bytes: Buffer) {
+    let release!: () => void;
+    let begun!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    const reached = new Promise<void>((r) => (begun = r));
+    const real = scanner.scan.bind(scanner);
+    const spy = vi.spyOn(scanner, "scan").mockImplementation(async (b) => {
+      if (b.equals(bytes)) {
+        begun();
+        await gate;
+      }
+      return real(b);
+    });
+    return { reached, release, restore: () => spy.mockRestore() };
+  }
+  const others = DRIVER_APPLICATION_KINDS.filter((k) => k !== "cin");
+  const newKeys = (before: string[]) =>
+    [...files.objects.keys()].filter((k) => !before.includes(k));
+  async function cinOfSent(token: string) {
+    const r = await send(token, { phone: phone() });
+    expect(r.statusCode, r.body).toBe(201);
+    const seen = await doc(await account("logistics"), await idOf(r.json().reference), "cin");
+    expect(seen.statusCode, seen.body).toBe(200);
+    return seen.rawPayload;
+  }
+
+  it("FE-05 #502: the one received later is kept when the earlier one is stored after it; both answer 201", async () => {
+    const token = await filled(others);
+    const a = png(2_100);
+    const b = pdf(3_100);
+    const before = [...files.objects.keys()];
+    const erasures = await queued();
+    const held = holdScanOf(a.bytes);
+    try {
+      const first = upload(token, "cin", [a]);
+      await held.reached;
+      const second = await upload(token, "cin", [b]);
+      expect(second.statusCode, second.body).toBe(201);
+      const keyB = newKeys(before)[0]!;
+      held.release();
+      const late = await first;
+      expect([late.statusCode, late.json()]).toEqual([
+        201,
+        { kind: "cin", content_type: "image/png", size_bytes: a.bytes.length },
+      ]);
+      const keyA = newKeys(before).find((k) => k !== keyB)!;
+      expect(await count("core.files where storage_key = $1", [keyA])).toBe(0);
+      expect(
+        await count("core.outbox where topic = 'file.erase' and payload->>'storage_key' = $1", [
+          keyA,
+        ]),
+      ).toBe(1);
+      expect(await queued()).toBe(erasures + 1);
+      expect((await cinOfSent(token)).equals(b.bytes)).toBe(true);
+      // Both count in the 30 stored files of an application.
+      expect(
+        (
+          await one("select stored_uploads from core.driver_applications where token_hash = $1", [
+            createHash("sha256").update(token).digest("hex"),
+          ])
+        ).stored_uploads,
+      ).toBe(others.length + 2);
+    } finally {
+      held.release();
+      held.restore();
+    }
+  });
+
+  it("FE-05 #502: a later upload that is refused keeps the earlier one, stored after the refusal", async () => {
+    const token = await filled(others);
+    const a = png(2_200);
+    const virus = { bytes: Buffer.concat([SAMPLES["application/pdf"], Buffer.from(EICAR)]) };
+    const held = holdScanOf(a.bytes);
+    try {
+      const first = upload(token, "cin", [a]);
+      await held.reached;
+      expect(errorOf(await upload(token, "cin", [virus]))).toEqual([
+        422,
+        "RULE_REFUSED",
+        field("file", "infected"),
+      ]);
+      held.release();
+      expect((await first).statusCode).toBe(201);
+      expect((await cinOfSent(token)).equals(a.bytes)).toBe(true);
+    } finally {
+      held.release();
+      held.restore();
+    }
+  });
+
+  it("FE-05 #502: an upload of another kind received later changes nothing for the one in the scan", async () => {
+    const token = await filled(others.filter((k) => k !== "licence"));
+    const a = png(2_300);
+    const erasures = await queued();
+    const held = holdScanOf(a.bytes);
+    try {
+      const first = upload(token, "cin", [a]);
+      await held.reached;
+      expect((await upload(token, "licence", [pdf()])).statusCode).toBe(201);
+      held.release();
+      expect((await first).statusCode).toBe(201);
+      expect(await queued()).toBe(erasures);
+      expect((await cinOfSent(token)).equals(a.bytes)).toBe(true);
+    } finally {
+      held.release();
+      held.restore();
+    }
+  });
+});
+
+const usageOf = async (area: string) =>
+  Number(
+    (await one("select o_bytes from core.public_upload_usage($1) where o_area = $2", [
+      new Date(clock.now).toISOString(),
+      area,
+    ]))!.o_bytes,
+  );
+
+describe("#497: the ceiling of what the applications nobody decided may hold", () => {
+  it("BO-11 #497: one byte over is 503 `storageFull` before the scan, nothing stored; exactly at it passes; the other areas stay open", async () => {
+    const token = await startToken();
+    const part = png(2_000);
+    const used = await usageOf("driverApplications");
+    ceilings.driverApplications = used + part.bytes.length - 1;
+    const before = [scanner.scanned.length, files.objects.size, await count("core.files")];
+    const warn = vi.spyOn(Logger.prototype, "warn").mockImplementation(() => undefined);
+    expect(errorOf(await upload(token, "cin", [part]))).toEqual([
+      503,
+      "PROVIDER_UNAVAILABLE",
+      field("file", "storageFull"),
+    ]);
+    expect(warn.mock.calls.map((c) => String(c[0]))).toEqual([
+      JSON.stringify({
+        event: "public_upload_ceiling_reached",
+        area: "driverApplications",
+        bytes: used,
+        ceiling: used + part.bytes.length - 1,
+      }),
+    ]);
+    warn.mockRestore();
+    expect([scanner.scanned.length, files.objects.size, await count("core.files")]).toEqual(before);
+    // The token is checked first: a dead one keeps its own answer.
+    expect((await upload("z".repeat(43), "cin", [part])).statusCode).toBe(422);
+    ceilings.driverApplications = used + part.bytes.length;
+    ceilings.claimUploads = 0;
+    ceilings.contact = 0;
+    expect((await upload(token, "cin", [part])).statusCode).toBe(201);
+    expect(await usageOf("driverApplications")).toBe(used + part.bytes.length);
+  });
+
+  it("BO-11 #497: a replaced file counts until its object is erased: sending one kind again and again reaches the ceiling", async () => {
+    const token = await startToken();
+    const part = png(2_000);
+    const used = await usageOf("driverApplications");
+    ceilings.driverApplications = used + 3 * part.bytes.length;
+    const codes: number[] = [];
+    for (let i = 0; i < 4; i += 1) codes.push((await upload(token, "cin", [part])).statusCode);
+    expect(codes).toEqual([201, 201, 201, 503]);
+    expect(await usageOf("driverApplications")).toBe(used + 3 * part.bytes.length);
+    // The worker's pass deletes the two replaced objects: their room is free again.
+    await runProofFileErasure(workerDb, files);
+    expect((await upload(token, "cin", [part])).statusCode).toBe(201);
+  });
+
+  it("BO-11 #497: a draft and a sent application count; a decided one no longer does", async () => {
+    const used = await usageOf("driverApplications");
+    const { id } = await sent();
+    const held = Number(
+      (await one(
+        "select sum(x.size_bytes) as n from core.driver_application_files f join core.files x on x.id = f.file_id where f.application_id = $1",
+        [id],
+      ))!.n,
+    );
+    expect(held).toBeGreaterThan(0);
+    expect(await usageOf("driverApplications")).toBe(used + held);
+    expect((await refuse(await account("logistics"), id)).statusCode).toBe(200);
+    expect(await usageOf("driverApplications")).toBe(used);
+  });
+});
+
 describe("captcha, limits and expiry", () => {
   it("FE-05: a wrong or reused captcha answer is refused", async () => {
     const refused = [422, "RULE_REFUSED", field("captcha", "failed")];
@@ -856,7 +1042,7 @@ describe("two connections on one application", () => {
         [hash, phone(), at],
       );
       const late = second.c.query(
-        `select core.add_driver_application_file($1, 'cin', $2, 'image/png', 2000, repeat('a', 64), $3) as outcome`,
+        `select o_outcome as outcome from core.add_driver_application_file($1, 'cin', $2, 'image/png', 2000, repeat('a', 64), $3, 1)`,
         [hash, key, at],
       );
       await waitsOnLock(second.pid);

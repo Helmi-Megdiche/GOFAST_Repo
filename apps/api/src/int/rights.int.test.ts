@@ -428,7 +428,8 @@ const ERASER: Record<string, Rights> = {
       UPDATE: ["file_id"],
     },
   },
-  "core.files": { t: ["DELETE"], c: { SELECT: ["id", "storage_key"] } },
+  // #497 (0125): public_upload_usage adds the size and the time.
+  "core.files": { t: ["DELETE"], c: { SELECT: ["created_at", "id", "size_bytes", "storage_key"] } },
   "core.mission_photos": { t: ["DELETE"], c: { SELECT: ["file_id", "id"] } },
   "core.mission_failures": { c: { SELECT: ["photo_id"] } },
   "core.ticket_files": { c: { SELECT: ["file_id"] } },
@@ -724,6 +725,7 @@ const DRIVER_WRITER: Record<string, Rights> = {
         "decided_by",
         "driver_id",
         "full_name",
+        "last_turn", // #502 (0125)
         "phone_e164",
         "reference",
         "refusal_reason",
@@ -736,7 +738,7 @@ const DRIVER_WRITER: Record<string, Rights> = {
   },
   "core.driver_application_files": {
     t: ["DELETE", "SELECT"],
-    c: { INSERT: ["application_id", "created_at", "file_id", "kind"] },
+    c: { INSERT: ["application_id", "created_at", "file_id", "kind", "turn"] },
   },
   "core.outbox": { c: { INSERT: ["payload", "topic"] } },
   "core.files": {
