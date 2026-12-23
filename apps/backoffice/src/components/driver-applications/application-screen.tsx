@@ -88,7 +88,7 @@ function Found({
           <Alert tone={notice === "refused" ? "success" : "warning"}>{notices(notice)}</Alert>
         </div>
       ) : null}
-      {application.same_phone_count > 0 ? (
+      {application.status === "received" && application.same_phone_count > 0 ? (
         <Alert tone="warning">{t("samePhone", { count: application.same_phone_count })}</Alert>
       ) : null}
 

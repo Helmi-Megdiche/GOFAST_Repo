@@ -3042,7 +3042,7 @@
               "form": "Certaines valeurs sont refusées. Vérifiez la saisie.",
               "notFound": "Ce livreur n'existe plus.",
               "forbidden": "Votre rôle ne permet pas d'enregistrer un téléphone.",
-              "tooMany": "Trop de demandes. Réessayez dans {minutes} min.",
+              "tooMany": "Trop de demandes. Réessayez dans {minutes, plural, one {# min} other {# min}}.",
               "busy": "Le serveur est occupé : rien n'a changé. Réessayez.",
               "unavailable": "Le service ne répond pas : rien n'a changé.",
               "unsure": "La connexion a été coupée : l'enregistrement est peut-être ouvert. Réessayez, c'est sans risque."
@@ -3107,7 +3107,7 @@
           "phoneTaken": "Un compte existe déjà avec ce numéro (livreur, client ou équipe).",
           "form": "Certaines valeurs sont refusées. Vérifiez la saisie.",
           "forbidden": "Votre rôle ne permet pas d'ajouter un livreur.",
-          "tooMany": "Trop de demandes. Réessayez dans {minutes} min.",
+          "tooMany": "Trop de demandes. Réessayez dans {minutes, plural, one {# min} other {# min}}.",
           "busy": "Le serveur est occupé : rien n'a été créé. Réessayez.",
           "unavailable": "Le service ne répond pas : rien n'a été créé.",
           "unsure": "La connexion a été coupée : le livreur est peut-être créé. Vérifiez la liste avant de réessayer."
@@ -3219,7 +3219,7 @@
           "errors": {
             "form": "La demande est refusée. Vérifiez ce que vous avez saisi.",
             "forbidden": "Votre rôle ne permet pas de décider d'une candidature.",
-            "tooMany": "Trop de demandes. Réessayez dans {minutes} min.",
+            "tooMany": "Trop de demandes. Réessayez dans {minutes, plural, one {# min} other {# min}}.",
             "busy": "Le serveur est occupé : rien n'a été fait. Réessayez.",
             "unavailable": "Le service ne répond pas : rien n'a été fait.",
             "unsure": "La connexion a été coupée : la candidature est peut-être acceptée. Fermez cette fenêtre pour la relire."
@@ -3237,7 +3237,7 @@
           "errors": {
             "form": "Le motif est refusé. Vérifiez ce que vous avez saisi.",
             "forbidden": "Votre rôle ne permet pas de décider d'une candidature.",
-            "tooMany": "Trop de demandes. Réessayez dans {minutes} min.",
+            "tooMany": "Trop de demandes. Réessayez dans {minutes, plural, one {# min} other {# min}}.",
             "busy": "Le serveur est occupé : rien n'a été fait. Réessayez.",
             "unavailable": "Le service ne répond pas : rien n'a été fait.",
             "unsure": "La connexion a été coupée : la candidature est peut-être refusée. Fermez cette fenêtre pour la relire."

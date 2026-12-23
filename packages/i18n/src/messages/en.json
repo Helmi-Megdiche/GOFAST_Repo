@@ -3042,7 +3042,7 @@
               "form": "Some values were refused. Check what you typed.",
               "notFound": "This driver no longer exists.",
               "forbidden": "Your role does not allow registering a phone.",
-              "tooMany": "Too many requests. Try again in {minutes} min.",
+              "tooMany": "Too many requests. Try again in {minutes, plural, one {# min} other {# min}}.",
               "busy": "The server is busy: nothing changed. Try again.",
               "unavailable": "The service does not answer: nothing changed.",
               "unsure": "The connection dropped: the registration may be open. Try again, it is safe."
@@ -3107,7 +3107,7 @@
           "phoneTaken": "An account already has this number (driver, customer or staff).",
           "form": "Some values were refused. Check what you typed.",
           "forbidden": "Your role does not allow adding a driver.",
-          "tooMany": "Too many requests. Try again in {minutes} min.",
+          "tooMany": "Too many requests. Try again in {minutes, plural, one {# min} other {# min}}.",
           "busy": "The server is busy: nothing was created. Try again.",
           "unavailable": "The service does not answer: nothing was created.",
           "unsure": "The connection dropped: the driver may have been created. Check the list before trying again."
@@ -3219,7 +3219,7 @@
           "errors": {
             "form": "The request is refused. Check what you entered.",
             "forbidden": "Your role does not allow deciding on an application.",
-            "tooMany": "Too many requests. Try again in {minutes} min.",
+            "tooMany": "Too many requests. Try again in {minutes, plural, one {# min} other {# min}}.",
             "busy": "The server is busy: nothing was done. Try again.",
             "unavailable": "The service is not responding: nothing was done.",
             "unsure": "The connection was cut: the application may have been accepted. Close this window to read it again."
@@ -3237,7 +3237,7 @@
           "errors": {
             "form": "The reason is refused. Check what you entered.",
             "forbidden": "Your role does not allow deciding on an application.",
-            "tooMany": "Too many requests. Try again in {minutes} min.",
+            "tooMany": "Too many requests. Try again in {minutes, plural, one {# min} other {# min}}.",
             "busy": "The server is busy: nothing was done. Try again.",
             "unavailable": "The service is not responding: nothing was done.",
             "unsure": "The connection was cut: the application may have been refused. Close this window to read it again."

@@ -1423,7 +1423,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.drivers.applications.accept.errors.busy` | الخادم مشغول: لم يتم أي شيء. أعد المحاولة. | Le serveur est occupé : rien n'a été fait. Réessayez. | [ ] |
 | `backoffice.drivers.applications.accept.errors.forbidden` | دورك لا يسمح باتخاذ قرار بشأن طلب ترشح. | Votre rôle ne permet pas de décider d'une candidature. | [ ] |
 | `backoffice.drivers.applications.accept.errors.form` | الطلب مرفوض. تحقق مما أدخلته. | La demande est refusée. Vérifiez ce que vous avez saisi. | [ ] |
-| `backoffice.drivers.applications.accept.errors.tooMany` | طلبات كثيرة. أعد المحاولة بعد {minutes} دقيقة. | Trop de demandes. Réessayez dans {minutes} min. | [ ] |
+| `backoffice.drivers.applications.accept.errors.tooMany` | طلبات كثيرة. أعد المحاولة بعد {minutes, plural, one {دقيقة واحدة} two {دقيقتين} few {# دقائق} many {# دقيقة} other {# دقيقة}}. | Trop de demandes. Réessayez dans {minutes, plural, one {# min} other {# min}}. | [ ] |
 | `backoffice.drivers.applications.accept.errors.unavailable` | الخدمة لا تستجيب: لم يتم أي شيء. | Le service ne répond pas : rien n'a été fait. | [ ] |
 | `backoffice.drivers.applications.accept.errors.unsure` | انقطع الاتصال: ربما تم قبول الطلب. أغلق هذه النافذة لإعادة قراءته. | La connexion a été coupée : la candidature est peut-être acceptée. Fermez cette fenêtre pour la relire. | [ ] |
 | `backoffice.drivers.applications.accept.phone` | هاتف السائق | Téléphone du livreur | [ ] |
@@ -1503,7 +1503,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.drivers.applications.refuse.errors.busy` | الخادم مشغول: لم يتم أي شيء. أعد المحاولة. | Le serveur est occupé : rien n'a été fait. Réessayez. | [ ] |
 | `backoffice.drivers.applications.refuse.errors.forbidden` | دورك لا يسمح باتخاذ قرار بشأن طلب ترشح. | Votre rôle ne permet pas de décider d'une candidature. | [ ] |
 | `backoffice.drivers.applications.refuse.errors.form` | السبب مرفوض. تحقق مما أدخلته. | Le motif est refusé. Vérifiez ce que vous avez saisi. | [ ] |
-| `backoffice.drivers.applications.refuse.errors.tooMany` | طلبات كثيرة. أعد المحاولة بعد {minutes} دقيقة. | Trop de demandes. Réessayez dans {minutes} min. | [ ] |
+| `backoffice.drivers.applications.refuse.errors.tooMany` | طلبات كثيرة. أعد المحاولة بعد {minutes, plural, one {دقيقة واحدة} two {دقيقتين} few {# دقائق} many {# دقيقة} other {# دقيقة}}. | Trop de demandes. Réessayez dans {minutes, plural, one {# min} other {# min}}. | [ ] |
 | `backoffice.drivers.applications.refuse.errors.unavailable` | الخدمة لا تستجيب: لم يتم أي شيء. | Le service ne répond pas : rien n'a été fait. | [ ] |
 | `backoffice.drivers.applications.refuse.errors.unsure` | انقطع الاتصال: ربما تم رفض الطلب. أغلق هذه النافذة لإعادة قراءته. | La connexion a été coupée : la candidature est peut-être refusée. Fermez cette fenêtre pour la relire. | [ ] |
 | `backoffice.drivers.applications.refuse.reason` | سبب الرفض | Motif du refus | [ ] |
@@ -1522,7 +1522,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.drivers.create.errors.forbidden` | دورك لا يسمح بإضافة سائق. | Votre rôle ne permet pas d'ajouter un livreur. | [ ] |
 | `backoffice.drivers.create.errors.form` | بعض القيم مرفوضة. تحقق مما أدخلته. | Certaines valeurs sont refusées. Vérifiez la saisie. | [ ] |
 | `backoffice.drivers.create.errors.phoneTaken` | يوجد حساب بهذا الرقم (سائق أو عميل أو موظف). | Un compte existe déjà avec ce numéro (livreur, client ou équipe). | [ ] |
-| `backoffice.drivers.create.errors.tooMany` | طلبات كثيرة. أعد المحاولة بعد {minutes} دقيقة. | Trop de demandes. Réessayez dans {minutes} min. | [ ] |
+| `backoffice.drivers.create.errors.tooMany` | طلبات كثيرة. أعد المحاولة بعد {minutes, plural, one {دقيقة واحدة} two {دقيقتين} few {# دقائق} many {# دقيقة} other {# دقيقة}}. | Trop de demandes. Réessayez dans {minutes, plural, one {# min} other {# min}}. | [ ] |
 | `backoffice.drivers.create.errors.unavailable` | الخدمة لا تستجيب: لم يتم إنشاء أي شيء. | Le service ne répond pas : rien n'a été créé. | [ ] |
 | `backoffice.drivers.create.errors.unsure` | انقطع الاتصال: ربما تم إنشاء حساب السائق. تحقق من القائمة قبل إعادة المحاولة. | La connexion a été coupée : le livreur est peut-être créé. Vérifiez la liste avant de réessayer. | [ ] |
 | `backoffice.drivers.create.name` | الاسم | Nom | [ ] |
@@ -1588,7 +1588,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.drivers.detail.devices.register.errors.form` | بعض القيم مرفوضة. تحقق مما أدخلته. | Certaines valeurs sont refusées. Vérifiez la saisie. | [ ] |
 | `backoffice.drivers.detail.devices.register.errors.notFound` | هذا السائق لم يعد موجودا. | Ce livreur n'existe plus. | [ ] |
 | `backoffice.drivers.detail.devices.register.errors.phoneTaken` | يستعمل حساب آخر هذا الرقم. | Un autre compte utilise déjà ce numéro. | [ ] |
-| `backoffice.drivers.detail.devices.register.errors.tooMany` | طلبات كثيرة. أعد المحاولة بعد {minutes} دقيقة. | Trop de demandes. Réessayez dans {minutes} min. | [ ] |
+| `backoffice.drivers.detail.devices.register.errors.tooMany` | طلبات كثيرة. أعد المحاولة بعد {minutes, plural, one {دقيقة واحدة} two {دقيقتين} few {# دقائق} many {# دقيقة} other {# دقيقة}}. | Trop de demandes. Réessayez dans {minutes, plural, one {# min} other {# min}}. | [ ] |
 | `backoffice.drivers.detail.devices.register.errors.unavailable` | الخدمة لا تستجيب: لم يتغير شيء. | Le service ne répond pas : rien n'a changé. | [ ] |
 | `backoffice.drivers.detail.devices.register.errors.unsure` | انقطع الاتصال: ربما فُتح التسجيل. أعد المحاولة، لا خطر في ذلك. | La connexion a été coupée : l'enregistrement est peut-être ouvert. Réessayez, c'est sans risque. | [ ] |
 | `backoffice.drivers.detail.devices.register.explain` | يفتح السائق التطبيق ويدخل هذا الرقم ويتلقى رمزا برسالة قصيرة ثم يختار رمزه السري. | Le livreur ouvre l'application, saisit ce numéro, reçoit un code par SMS et choisit son code PIN. | [ ] |

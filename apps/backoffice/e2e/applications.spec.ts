@@ -34,6 +34,9 @@ async function open(
 }
 const reads = (api: Awaited<ReturnType<typeof fakeApi>>) =>
   api.calls.filter((c) => c.path.startsWith("/v1/driver-applications"));
+/** The blob addresses given back so far (the page is watched from its first script: see the test that opens a paper). */
+const revoked = (page: Page) =>
+  page.evaluate(() => (window as unknown as { revoked: string[] }).revoked);
 const h1 = (page: Page) => page.locator("main h1");
 const tab = (page: Page, name: string) => page.getByRole("tab", { name, exact: true });
 const rows = (page: Page) => page.locator("main tbody tr");
@@ -155,6 +158,15 @@ test("BO-11 DR19 A14 a list that does not answer says so and retries", async ({ 
 test("BO-11 DR19 A14 no piece is read before a click; an image opens in a dialog, a PDF is saved, a missing piece is said", async ({
   page,
 }) => {
+  await page.addInitScript(() => {
+    const seen: string[] = [];
+    (window as unknown as { revoked: string[] }).revoked = seen;
+    const revoke = URL.revokeObjectURL.bind(URL);
+    URL.revokeObjectURL = (url) => {
+      seen.push(url);
+      revoke(url);
+    };
+  });
   const { fake } = await open(page, "logistics", `/${A_AMINE}`);
   await expect(h1(page)).toHaveText("Amine Ben Test");
   await expect(page.getByText("+216 22 123 456")).toBeVisible();
@@ -178,7 +190,11 @@ test("BO-11 DR19 A14 no piece is read before a click; an image opens in a dialog
   const fromDialog = page.waitForEvent("download");
   await dialog.getByRole("button", { name: "Télécharger" }).click();
   expect((await fromDialog).suggestedFilename()).toBe("CL-0001-cin.jpg");
+  // An identity paper: its address in the browser is given back as soon as the picture closes.
+  const address = await dialog.getByRole("img", { name: "CIN" }).getAttribute("src");
+  expect(await revoked(page)).not.toContain(address);
   await dialog.getByRole("button", { name: "Fermer" }).click();
+  await expect.poll(() => revoked(page)).toContain(address);
 
   const saved = page.waitForEvent("download");
   await piece(page, "Permis").click();
@@ -220,6 +236,8 @@ for (const role of DECIDE_ROLES) {
     await expect(page.locator("main")).toContainText("jamais envoyé au candidat");
     await expect(refuseButton(page)).toHaveCount(0);
     expect(fake.state.refusals).toEqual([{ reason: "Permis expiré." }]);
+    // Nothing is left to compare: the warning about the other application goes with the decision.
+    await expect(page.getByText(/Une autre candidature a été envoyée/)).toHaveCount(0);
   });
 }
 
