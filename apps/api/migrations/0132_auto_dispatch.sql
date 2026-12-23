@@ -269,6 +269,15 @@ end $$;
 revoke execute on function core.dispatch_ranked(uuid, timestamptz) from public;
 
 -- ---- what the pass does with a waiting order -----------------------------------------------------------------------------------------------
+-- Since when a search of this leg counts: the last event of its latest mission (its end, once it ended). Null: no mission yet. Internal.
+create function core.search_since(p_order uuid, p_leg text) returns timestamptz
+  language sql stable set search_path = pg_catalog, core, pg_temp as $$
+  select coalesce((select max(e.occurred_at) from core.status_events e where e.order_id = p_order and e.subject_id = m.id), m.finished_at, m.offered_at)
+    from core.missions m
+   where m.order_id = p_order and m.kind = p_leg order by m.offered_at desc, m.created_at desc, m.id desc limit 1
+$$;
+revoke execute on function core.search_since(uuid, text) from public;
+
 -- The one rule, read by the pass and by the queue. NULL: automatic dispatch is off. Internal.
 create function core.auto_dispatch_state(p_order uuid, p_leg text, p_at timestamptz) returns text
   language plpgsql stable security definer set search_path = pg_catalog, core, pg_temp as $$
@@ -309,10 +318,7 @@ begin
   if v_end < p_at and not v_again then return 'slotOver'; end if;
   if v_start - make_interval(mins => v_lead) > p_at and not v_again then return 'later'; end if;
   -- `nobody`: the latest choice of the leg, made after the latest mission ended
-  if m.id is not null then
-    select max(e.occurred_at) into v_since from core.status_events e where e.order_id = p_order and e.subject_id = m.id;
-    v_since := coalesce(v_since, m.finished_at, m.offered_at);
-  end if;
+  v_since := core.search_since(p_order, p_leg);
   if (select c.outcome = 'nobody' and (v_since is null or c.decided_at >= v_since) from core.auto_dispatch_choices c
        where c.order_id = p_order and c.leg = p_leg order by c.seq desc limit 1) then
     return 'nobody';
@@ -359,7 +365,7 @@ begin
 end $$;
 revoke execute on function core.judge_drivers(uuid, text, timestamptz) from public;
 
--- Nobody to offer to: one row per series; a series ends with an offer or with a mission made since its first search. Internal.
+-- Nobody to offer to: one row per series; a series starts anew after an offer or a mission. Internal.
 create function core.keep_nobody(p_order uuid, p_leg text, p_list jsonb, p_at timestamptz) returns void
   language plpgsql security definer set search_path = pg_catalog, core, pg_temp as $$
 declare
@@ -368,7 +374,8 @@ declare
 begin
   select x.id, x.outcome, x.candidates, x.decided_at into v_last from core.auto_dispatch_choices x
    where x.order_id = p_order and x.leg = p_leg order by x.seq desc limit 1;
-  select max(m.offered_at) into v_since from core.missions m where m.order_id = p_order and m.kind = p_leg;
+  -- as auto_dispatch_state reads it: a row written while someone assigned the order (no lock here) must not hide the next search
+  v_since := core.search_since(p_order, p_leg);
   if v_last.outcome = 'nobody' and (v_since is null or v_last.decided_at >= v_since) then
     -- rewritten only when the drivers or their reasons changed (distances and runs move all the time)
     if (select jsonb_agg(e - 'distance_m' - 'distance_precision' - 'active_missions' order by e ->> 'driver_id')

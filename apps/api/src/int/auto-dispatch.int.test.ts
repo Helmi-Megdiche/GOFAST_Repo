@@ -657,6 +657,28 @@ describe("BO-15 T42 R303: after a refusal or a timeout", () => {
     expect((await noDriverAlerts(o))[0]!.handled_at).not.toBeNull();
   });
 
+  it("BO-15 R303: a `nobody` written as a dispatcher assigns the order does not hide the next search and its alert", async () => {
+    const a = await ready({ name: "Stale A" });
+    const o = await order();
+    expect((await assign(logistics.cookie, o, a)).statusCode).toBe(201);
+    const [m] = await legMissions(o);
+    // the drivers are judged without a lock: this row can be written just as the mission is made
+    await q(
+      `insert into core.auto_dispatch_choices (order_id, leg, outcome, candidates, decided_at)
+         select order_id, 'pickup', 'nobody', '[]', offered_at from core.missions where id = $1`,
+      [m!.id],
+    );
+    clock.now += SEC;
+    expect((await refuse(a, m!.id)).statusCode).toBe(200);
+    await pass(10);
+    expect(await stateOf(o)).toBe("nobody");
+    expect(await choices(o)).toHaveLength(2);
+    await auto(10);
+    expect(await noDriverAlerts(o)).toHaveLength(0);
+    await auto(620);
+    expect(await noDriverAlerts(o)).toHaveLength(1);
+  });
+
   it("BO-15 R303: the alert closes when the order no longer waits", async () => {
     const o = await order();
     expect(await auto()).toEqual({ ...ZERO, nobody: 1 });
