@@ -49,12 +49,14 @@ const detail = (over: Partial<Detail> = {}): Detail => ({
       author: "client",
       body: "Le colis est arrivé cabossé.",
       created_at: "2026-12-01T09:00:00.000Z",
+      attachments: [],
     },
     {
       id: "0b6f7f0e-1111-4222-8333-000000000002",
       author: "staff",
       body: "Nous regardons cela.",
       created_at: "2026-12-01T10:00:00.000Z",
+      attachments: [],
     },
   ],
   reopenable_until: null,
@@ -313,6 +315,7 @@ test("T30 C07: only the company's and GOFAST's messages, and a reply", async ({ 
           author: "client",
           body: "Voici plus de détails.",
           created_at: "2026-12-03T09:00:00.000Z",
+          attachments: [],
         } satisfies S["TicketMessage"],
       };
     },

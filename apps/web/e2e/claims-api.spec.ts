@@ -51,12 +51,14 @@ const detail = (over: Partial<Detail> = {}): Detail => ({
       author: "client",
       body: "Le colis est arrivé cabossé.",
       created_at: "2026-12-01T09:00:00.000Z",
+      attachments: [],
     },
     {
       id: "0b6f7f0e-1111-4222-8333-000000000002",
       author: "staff",
       body: "Nous regardons cela.",
       created_at: "2026-12-01T10:00:00.000Z",
+      attachments: [],
     },
   ],
   reopenable_until: null,
@@ -378,6 +380,7 @@ test("T30 C07 detail: the thread, no attachment and no invoice, reply sends the 
                   author: "client",
                   body: "Voici la photo décrite.",
                   created_at: "2026-12-03T09:00:00.000Z",
+                  attachments: [],
                 },
               ],
             })

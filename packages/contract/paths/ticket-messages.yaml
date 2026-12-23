@@ -11,6 +11,9 @@ post:
     state, and is accepted on a resolved claim that is not archived. `awaits_client: true` asks the customer something: the claim becomes
     `to_complete`. A contact request takes notes only: 422 RULE_REFUSED `noClientChannel` on `internal`. Either field from a customer answers
     400 `staffOnly`; both `true` together 400 `invalid` on `awaits_client`. The archive date is 30 days after the FIRST closing of the claim (R804).
+    `attachment_ids` (GH-413), for customers and staff alike, internal notes included: an id that is unknown, someone else's, already sent or
+    older than 24 hours answers 422 RULE_REFUSED on `attachment_ids`, reason `attachmentNotFound`, with nothing written. A state refusal
+    leaves the uploads unsent and usable.
   tags: [claims]
   x-roles: [individual, merchant, operations, agent, customer_service, admin]
   x-replay: key
