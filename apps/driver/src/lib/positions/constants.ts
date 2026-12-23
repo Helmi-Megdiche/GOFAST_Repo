@@ -12,3 +12,5 @@ export const BATCH_MAX = 100;
 export const BUFFER_MAX = 240;
 /** IP05: the app was hidden at least 300 s (G-40 presence window, R302). */
 export const LOST_AFTER_MS = 300_000;
+/** The Android service asks the phone for a fix this often. PROVISIONAL, not in the cahier; the sender still keeps one per 30 s. */
+export const ANDROID_INTERVAL_MS = 15_000;

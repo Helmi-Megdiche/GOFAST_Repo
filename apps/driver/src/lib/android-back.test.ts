@@ -5,6 +5,7 @@ const plugin = vi.hoisted(() => ({
   listener: null as null | (() => void),
   removed: vi.fn(),
   exitApp: vi.fn(() => Promise.resolve()),
+  minimizeApp: vi.fn(() => Promise.resolve()),
 }));
 vi.mock("@capacitor/core", () => ({ Capacitor: { isNativePlatform: () => native.value } }));
 vi.mock("@capacitor/app", () => ({
@@ -14,6 +15,7 @@ vi.mock("@capacitor/app", () => ({
       return Promise.resolve({ remove: plugin.removed });
     }),
     exitApp: plugin.exitApp,
+    minimizeApp: plugin.minimizeApp,
   },
 }));
 
@@ -54,10 +56,11 @@ describe("Android back button (native app only)", () => {
     expect(plugin.exitApp).not.toHaveBeenCalled();
   });
 
-  it("on the first screen it exits the app", () => {
+  it("T13 LIV-02 on the first screen it minimizes: the app must not end, or the position of the duty period would", () => {
     installAndroidBack(actions);
     press();
-    expect(plugin.exitApp).toHaveBeenCalledTimes(1);
+    expect(plugin.minimizeApp).toHaveBeenCalledTimes(1);
+    expect(plugin.exitApp).not.toHaveBeenCalled();
     expect(actions.goBack).not.toHaveBeenCalled();
   });
 

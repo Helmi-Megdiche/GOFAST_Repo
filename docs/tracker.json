@@ -237,7 +237,7 @@
   "LIV-02": {
    "state": "partial",
    "name": "Duty status and position on duty",
-   "note": "Locked-screen position source on Android not built; real phone check left"
+   "note": "Position with the screen locked built on Android (RC7). Left: a day on 3 real phones (T13), the Android app on the real API"
   },
   "LIV-03": {
    "state": "done",
@@ -1260,6 +1260,13 @@
    "title": "Acceptance rows read again against the code; tests for T04, T09 and the rights matrix; twenty screens against the charter",
    "state": "done",
    "prs": [508]
+  },
+  {
+   "id": "RC7",
+   "group": "borest",
+   "title": "Driver app: the position goes on with the screen locked on Android; permission screens",
+   "state": "done",
+   "prs": [507]
   },
   {
    "id": "CLX3",

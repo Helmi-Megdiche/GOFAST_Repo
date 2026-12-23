@@ -25,6 +25,12 @@
 
         </activity>
 
+        <!-- LIV-02: reads the position during the duty period, screen locked included (`DutyPositionPlugin` starts it). -->
+        <service
+            android:name=".DutyPositionService"
+            android:exported="false"
+            android:foregroundServiceType="location" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
@@ -46,4 +52,14 @@
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <!-- LIV-03 (GH-449): the vibration of the mission alert (`AlertVibrationPlugin`). -->
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- LIV-02: the duty position service, its notification and the short wake lock that lets a point be sent. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!--
+      No ACCESS_BACKGROUND_LOCATION: a location foreground service started while the app is visible keeps the "while in use" right
+      (https://developer.android.com/develop/background-work/services/fgs/restrictions-bg-start). No
+      REQUEST_IGNORE_BATTERY_OPTIMIZATIONS: Play restricts it, and the driver can turn the energy saving off in the app's settings.
+    -->
 </manifest>

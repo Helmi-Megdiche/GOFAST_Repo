@@ -150,3 +150,66 @@ describe("T13 LIV-02 position sender", () => {
     expect(sender.size()).toBe(2);
   });
 });
+
+describe("T13 LIV-02 sending when background timers do not fire", () => {
+  const sample = (at: number) => ({ lat: 36.8, lng: 10.18, accuracyM: 9, at });
+  const setupClock = () => {
+    let at = 0;
+    const sent: string[] = [];
+    const send = vi.fn(async (items: { eventId: string }[]) => {
+      sent.push(...items.map((i) => i.eventId));
+      return { kind: "ok" as const, recorded: items.length, ignored: 0 };
+    });
+    let n = 0;
+    const sender = createPositionSender({ send, uuid: () => `e${n++}`, now: () => at });
+    return {
+      sender,
+      send,
+      sent,
+      step: async (ms: number) => {
+        at += ms;
+        sender.add(sample(at));
+        for (let i = 0; i < 10; i++) await Promise.resolve();
+      },
+    };
+  };
+
+  it("T13 LIV-02 with an interval that never fires, a new point sends once 60 s passed since the last attempt", async () => {
+    vi.useFakeTimers();
+    const { sender, send, sent, step } = setupClock();
+    sender.start();
+    for (let i = 0; i < 9; i++) await step(15_000);
+    // First point at once (15 s), then at 75 s and 135 s.
+    expect(send).toHaveBeenCalledTimes(3);
+    expect(new Set(sent).size).toBe(sent.length);
+    sender.stop();
+    vi.useRealTimers();
+  });
+
+  it("T13 LIV-02 a phone clock set back one hour does not hold the points until it catches up", async () => {
+    vi.useFakeTimers();
+    const { sender, send, step } = setupClock();
+    sender.start();
+    for (let i = 0; i < 5; i++) await step(15_000);
+    const before = send.mock.calls.length;
+    await step(-3_600_000);
+    for (let i = 0; i < 4; i++) await step(15_000);
+    expect(send.mock.calls.length).toBeGreaterThan(before);
+    sender.stop();
+    vi.useRealTimers();
+  });
+
+  it("T13 when the interval does fire, no point is sent twice", async () => {
+    vi.useFakeTimers();
+    const { sender, send, sent, step } = setupClock();
+    sender.start();
+    for (let i = 0; i < 16; i++) {
+      await step(15_000);
+      await vi.advanceTimersByTimeAsync(15_000);
+    }
+    expect(new Set(sent).size).toBe(sent.length);
+    expect(send.mock.calls.length).toBeLessThanOrEqual(5);
+    sender.stop();
+    vi.useRealTimers();
+  });
+});

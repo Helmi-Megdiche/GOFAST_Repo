@@ -1,8 +1,13 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { SAMI } from "../fixtures/drivers";
 import { createMockAuthPort, enrollDevice } from "./auth";
 import { createMockDutyPort } from "./duty";
-import { createMockPositionPort, POSITIONS_KEY } from "./positions";
+import {
+  createMockPositionPort,
+  POSITIONS_KEY,
+  readPositionStats,
+  resetPositionStats,
+} from "./positions";
 
 const DEVICE = "11111111-1111-4111-8111-111111111111";
 const auth = createMockAuthPort();
@@ -62,5 +67,34 @@ describe("T13 LIV-02 mock positions", () => {
     expect((await positions.send(SAMI.id, [item("a")])).kind).toBe("ok");
     localStorage.setItem(POSITIONS_KEY, JSON.stringify({ [SAMI.id]: { received: 4 } }));
     expect((await positions.send(SAMI.id, [item("a")])).kind).toBe("ok");
+  });
+
+  it("T13 LIV-02 keeps first and last point time, the longest gap and the longest wait, never coordinates", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    await duty.set(SAMI.id, true);
+    const at = (id: string, time: string) => ({ ...item(id), occurredAt: `2026-12-16T${time}Z` });
+    vi.setSystemTime(new Date("2026-12-16T10:00:00Z"));
+    await positions.send(SAMI.id, [at("a", "10:00:00.000"), at("b", "10:00:30.000")]);
+    vi.setSystemTime(new Date("2026-12-16T10:01:00Z"));
+    await positions.send(SAMI.id, [at("c", "10:02:10.000")]);
+    vi.setSystemTime(new Date("2026-12-16T10:04:00Z"));
+    await positions.send(SAMI.id, [at("d", "10:02:40.000")]);
+    expect(readPositionStats(SAMI.id)).toEqual({
+      recorded: 4,
+      firstAt: "2026-12-16T10:00:00.000Z",
+      lastAt: "2026-12-16T10:02:40.000Z",
+      maxGapS: 100,
+      maxWaitS: 180,
+    });
+    expect(localStorage.getItem(POSITIONS_KEY)).not.toContain("36.8");
+    resetPositionStats(SAMI.id);
+    expect(readPositionStats(SAMI.id)).toEqual({
+      recorded: 0,
+      firstAt: null,
+      lastAt: null,
+      maxGapS: 0,
+      maxWaitS: 0,
+    });
+    vi.useRealTimers();
   });
 });

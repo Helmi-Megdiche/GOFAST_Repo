@@ -1,6 +1,6 @@
 import type { DriverAuthPort, PositionItem, PositionPort } from "../ports";
 import { createApiClient, type ApiClientOptions } from "./client";
-import { asErrorBody } from "./errors";
+import { positionBody, positionResult } from "./position-answer";
 
 /**
  * The API adapter of positions (LIV-02, R305), on the `missions` domain like the duty switch. `POST /v1/positions`: 200 ok; 400 on
@@ -17,34 +17,11 @@ export function createApiPositions(
       if (auth.currentSession()?.driverId !== driverId) return { kind: "ended" };
       try {
         const { data, response, error } = await client.POST("/v1/positions", {
-          body: {
-            items: items.map((i) => ({
-              event_id: i.eventId,
-              occurred_at: i.occurredAt,
-              lat: i.lat,
-              lng: i.lng,
-              accuracy_m: i.accuracyM,
-            })),
-          },
+          body: positionBody(items),
         });
-        if (response.status === 200 && data && typeof data.recorded === "number")
-          return { kind: "ok", recorded: data.recorded, ignored: data.ignored };
-        if (response.status === 400) {
-          const indexes = (asErrorBody(error)?.error.fields ?? [])
-            .map((f) => /^items\[(\d+)\]/.exec(f.name)?.[1])
-            .filter((n): n is string => n !== undefined)
-            .map(Number)
-            .filter((n) => n < items.length);
-          return {
-            kind: "invalid",
-            indexes: indexes.length > 0 ? indexes : items.map((_, n) => n),
-          };
-        }
-        if (response.status === 409) return { kind: "conflict" };
-        if (response.status === 401 || response.status === 403) return { kind: "ended" };
-        return { kind: "unavailable" };
+        return positionResult(response.status, response.status === 200 ? data : error, items);
       } catch {
-        return { kind: "unavailable" };
+        return positionResult(null, null, items);
       }
     },
   };

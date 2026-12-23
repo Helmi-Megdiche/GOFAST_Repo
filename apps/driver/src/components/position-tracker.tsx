@@ -8,6 +8,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { useTranslations } from "use-intl";
 import { useMissions } from "@/components/missions-provider";
 import { useSession } from "@/components/require-session";
 import { now } from "@/lib/clock";
@@ -15,9 +16,9 @@ import { positionPort } from "@/lib/data";
 import { LOST_AFTER_MS } from "@/lib/positions/constants";
 import { isIphoneApp } from "@/lib/positions/platform";
 import { createPositionSender, type PositionSender } from "@/lib/positions/sender";
-import { createWebPositionSource, type PositionSource } from "@/lib/positions/source";
+import { createPositionSource, type PositionSource } from "@/lib/positions/source";
 
-export type PositionStatus = "sharing" | "denied" | "unavailable" | "off";
+export type PositionStatus = "sharing" | "approximate" | "denied" | "unavailable" | "off";
 
 type PositionState = {
   status: PositionStatus;
@@ -52,12 +53,18 @@ export function PositionTracker({
   const { driverId } = useSession();
   const { duty } = useMissions();
   const onDuty = duty?.onDuty === true;
-  const [reading, setReading] = useState<"pending" | "sharing" | "denied" | "unavailable">(
-    "pending",
-  );
+  const [reading, setReading] = useState<"pending" | Exclude<PositionStatus, "off">>("pending");
   const [lostMinutes, setLostMinutes] = useState<number | null>(null);
   const [run, setRun] = useState(0);
   const iphone = isIphoneApp();
+  // The Android notification. Memoised on the texts: a re-render must not restart the source.
+  const t = useTranslations("driverApp.position");
+  const title = t("notificationTitle");
+  const body = t("notificationBody");
+  const reader = useMemo(
+    () => source ?? createPositionSource({ title, body }),
+    [source, title, body],
+  );
   const senderRef = useRef<PositionSender | null>(null);
   const stopSourceRef = useRef<() => void>(() => {});
   const endedRef = useRef(false);
@@ -86,11 +93,11 @@ export function PositionTracker({
 
   useEffect(() => {
     if (!onDuty) return;
-    const stop = (source ?? createWebPositionSource()).start(
+    const stop = reader.start(
       (sample) => {
         if (endedRef.current) return;
         senderRef.current?.add(sample);
-        setReading("sharing");
+        setReading(sample.approximate ? "approximate" : "sharing");
       },
       (error) => setReading(error),
     );
@@ -100,7 +107,7 @@ export function PositionTracker({
       stopSourceRef.current = () => {};
       setReading("pending");
     };
-  }, [onDuty, driverId, run, source]);
+  }, [onDuty, driverId, run, reader]);
 
   useEffect(() => {
     if (!onDuty || !iphone) return;

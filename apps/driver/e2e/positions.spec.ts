@@ -65,6 +65,12 @@ for (const locale of LOCALES) {
       await page.waitForTimeout(500);
       expect((await table(page))?.recorded ?? 0).toBe(before);
       expect(await openWatches()).toBe(0);
+
+      // The counter of the phone test (dev screen) shows what arrived, and can start again.
+      await page.goto(`/${locale.code}/dev`);
+      await expect(page.getByTestId("positionsCount")).toHaveText(String(before));
+      await page.getByRole("button", { name: t.dev.positionsReset }).click();
+      await expect(page.getByTestId("positionsCount")).toHaveText("0");
     });
 
     test("T13 LIV-02 a refused permission shows the alert and sends nothing", async ({
@@ -88,6 +94,8 @@ for (const locale of LOCALES) {
       await context.setGeolocation(TUNIS);
       await page.addInitScript(() => {
         Object.defineProperty(navigator, "standalone", { value: true, configurable: true });
+        // This phone has been through IP03 (permissions.spec covers the first time).
+        localStorage.setItem("fg.driver.permissionsSeen", "1");
       });
       await page.clock.install();
       await signIn(page, locale.code);

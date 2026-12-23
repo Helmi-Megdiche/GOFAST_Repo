@@ -1,5 +1,5 @@
-import { useLocation } from "react-router";
-import { useTranslations } from "use-intl";
+import { Link, Navigate, useLocation } from "react-router";
+import { useLocale, useTranslations } from "use-intl";
 import { Alert, Button, Icon } from "@fastgo/ui";
 import { EnableSound } from "@/components/enable-sound";
 import { PendingBanner } from "@/components/pending-banner";
@@ -7,20 +7,24 @@ import { MissionsList } from "@/components/missions-list";
 import { useMissions } from "@/components/missions-provider";
 import { usePosition } from "@/components/position-tracker";
 import { useSession } from "@/components/require-session";
+import { needsPermissionsScreen } from "@/lib/permissions-seen";
 
 /**
  * The Missions tab. Off duty: AL03 (greeting, "hors service", the switch). On duty: AL04 (LIV-04), the missions list under the
  * "En service" header. The duty state and the missions come from the provider, so the alert (AL05) sees the same state.
- * No location and no permission prompt before D6.
+ * The first time on the Android app or an iPhone, the permissions screen (AL02, IP03) comes first.
  */
 export function HomeScreen() {
   const t = useTranslations("driverApp");
+  const locale = useLocale();
   const { firstName } = useSession();
   const { duty, failed, activeMission, busy, missions, setOnDuty } = useMissions();
   const { status, lostMinutes, iphone, resume } = usePosition();
   const onDuty = duty?.onDuty === true;
   // The pickup screens come back here with a line saying what was recorded (navigation state: gone on reload).
   const notice = (useLocation().state as { notice?: string } | null)?.notice;
+
+  if (needsPermissionsScreen()) return <Navigate replace to={`/${locale}/autorisations`} />;
 
   return (
     <div className="flex flex-1 flex-col">
@@ -76,9 +80,17 @@ export function HomeScreen() {
                 </Button>
               </Alert>
             ) : null}
-            {status === "denied" || status === "unavailable" ? (
+            {status === "denied" || status === "approximate" || status === "unavailable" ? (
               <Alert tone="error" className="mx-4 mt-4 text-start">
-                {t(status === "denied" ? "position.denied" : "position.unavailable")}
+                {t(`position.${status}`)}
+                {status !== "unavailable" ? (
+                  <Link
+                    to={`/${locale}/autorisations`}
+                    className="mt-1 block font-semibold underline"
+                  >
+                    {t("position.openPermissions")}
+                  </Link>
+                ) : null}
               </Alert>
             ) : null}
             {status === "sharing" && iphone && lostMinutes === null ? (
