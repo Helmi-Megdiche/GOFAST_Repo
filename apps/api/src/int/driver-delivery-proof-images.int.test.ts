@@ -305,6 +305,71 @@ describe("T17 LIV-07 R401 the photo and signature proofs", () => {
     expect(ok.json().proof_status).toBe("verified");
   });
 
+  it("T16 T17 R407 GH-485 a photo taken before the driver's work on ANOTHER mission and sent after it is verified, one dated before work on the SAME mission is timeOutOfWindow", async () => {
+    const a = await ready(3);
+    const tA = env.clock.now;
+    const b = await env.arrivedWithCodes(a.d, 1); // 30+ minutes later
+    await env.setCode(b.parcels[0]!, GOOD);
+    expect((await env.proof(a.d, b.parcels[0]!, env.proofBody(GOOD))).statusCode).toBe(200);
+    const at = (min: number) => ({ occurred_at: new Date(tA + min * 60_000).toISOString() });
+    const kept = await env.proof(a.d, a.parcels[0]!, await photoBody(a.d, a.mission, at(10)));
+    expect([kept.statusCode, kept.json().proof_status]).toEqual([200, "verified"]);
+    const signed = await env.proof(a.d, a.parcels[1]!, await sigBody(a.d, a.mission, at(12)));
+    expect([signed.statusCode, signed.json().proof_status]).toEqual([200, "verified"]);
+    const back = await env.proof(a.d, a.parcels[2]!, await photoBody(a.d, a.mission, at(5)));
+    expect([back.statusCode, back.json().proof_status, back.json().reason]).toEqual([
+      200,
+      "rejected",
+      "timeOutOfWindow",
+    ]);
+    expect(await parcelStatus(a.parcels[2]!)).toBe("in_transit");
+  });
+
+  it("T16 R402 GH-485 two photos sent late are both verified when staff acted on the order after them", async () => {
+    const { d, mission, order, parcels } = await ready(2);
+    const arrived = env.clock.now;
+    const at = (min: number) => new Date(arrived + min * 60_000).toISOString();
+    env.clock.now += 30 * 60_000;
+    // the first proof is written in the history at the time of this row, later than the second proof
+    await env.q(
+      `insert into core.status_events (order_id, subject_type, subject_id, to_status, occurred_at)
+        values ($1, 'order', $1, 'in_transit', $2)`,
+      [order, at(20)],
+    );
+    for (const [i, min] of [10, 15].entries()) {
+      const res = await env.proof(
+        d,
+        parcels[i]!,
+        await photoBody(d, mission, { occurred_at: at(min) }),
+      );
+      expect([res.statusCode, res.json().proof_status]).toEqual([200, "verified"]);
+    }
+  });
+
+  it("R402 GH-485 a photo dated before a failed delivery on the SAME mission (no proof attempt) is timeOutOfWindow", async () => {
+    const { d, mission, parcels } = await ready(2);
+    const arrived = env.clock.now;
+    env.clock.now += 20 * 60_000;
+    const fail = await env.event(d, mission, {
+      type: "deliveryFailed",
+      parcels: [
+        {
+          parcel_id: parcels[0],
+          reason_code: "recipientAbsent",
+          photo_id: await env.photo(d.id, mission),
+          offline_failed_attempts: 0,
+        },
+      ],
+    });
+    expect(fail.statusCode).toBe(200);
+    const late = await env.proof(
+      d,
+      parcels[1]!,
+      await photoBody(d, mission, { occurred_at: new Date(arrived + 5 * 60_000).toISOString() }),
+    );
+    expect([late.statusCode, late.json().reason]).toEqual([200, "timeOutOfWindow"]);
+  });
+
   it("T17 R407 a photo captured after the parcel failed delivery is rejected missionEnded (no state change)", async () => {
     const { d, mission, parcels } = await ready(2);
     const fail = await env.event(d, mission, {
