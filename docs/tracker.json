@@ -1166,7 +1166,7 @@
    "group": "borest",
    "title": "Driver app: photos taken without network are kept and sent later; the queue retries by itself",
    "state": "done",
-   "prs": [482]
+   "prs": [482, 486]
   },
   {
    "id": "CLX3",

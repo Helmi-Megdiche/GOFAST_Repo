@@ -188,7 +188,11 @@ function Row({ item, stuck }: { item: QueueItem; stuck: boolean }) {
               })
             : t.rich(item.kind === "proof" ? "proofTitle" : "failureTitle", {
                 code: item.trackingCode,
-                ltr: (c) => <Ltr>{c}</Ltr>,
+                ltr: (c) => (
+                  <span className="whitespace-nowrap">
+                    <Ltr>{c}</Ltr>
+                  </span>
+                ),
               })}
         </span>
         <span className="text-xs text-muted">

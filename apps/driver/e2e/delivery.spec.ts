@@ -581,6 +581,14 @@ for (const locale of LOCALES) {
       await page.goto(`/${locale.code}/en-attente`);
       await expect(page.getByRole("listitem")).toHaveCount(1);
       await checkScreen(page, locale, "al15-photo");
+      // Tried again and again with no answer: the line says so, and it still goes once the network is back.
+      const retry = page.getByRole("button", { name: t.offline.retry });
+      await expect(async () => {
+        await retry.click({ timeout: 1000 });
+        await expect(page.getByText(t.offline.stuck)).toBeVisible({ timeout: 300 });
+      }).toPass();
+      await expect(retry).toBeVisible();
+      await checkScreen(page, locale, "al15-stuck");
       await setOffline(page, false);
       await page.evaluate(() => window.dispatchEvent(new Event("online")));
       await expect(page.getByText(t.offline.empty)).toBeVisible();
