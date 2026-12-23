@@ -124,6 +124,8 @@ describe("T13 LIV-02 position tracker", () => {
     expect(view()).toBe("denied|null");
     await act(async () => fail("unavailable"));
     expect(view()).toBe("unavailable|null");
+    await act(async () => fail("approximate"));
+    expect(view()).toBe("approximate|null");
   });
 
   it("T13 R305 iPhone: back after 300 s hidden gives lostMinutes; resume clears it and reads again", async () => {

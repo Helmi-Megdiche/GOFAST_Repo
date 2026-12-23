@@ -69,7 +69,10 @@ public class DutyPositionPlugin extends Plugin {
 
     @Override
     protected void handleOnDestroy() {
-        stopReading();
+        // A newer page may already be reading: its service stays.
+        if (DutyPositionService.listener == events) {
+            stopReading();
+        }
     }
 
     private void stopReading() {

@@ -92,7 +92,8 @@ export function createPositionSender(options: PositionSenderOptions): PositionSe
         lastKeptAt === null || sample.at < lastKeptAt || sample.at - lastKeptAt >= KEEP_EVERY_MS;
       if (keep) store(sample);
       // A page in the background may not run its timers: a fix that arrives sends what has waited long enough.
-      if (first ? keep : buffer.length > 0 && now() - attemptedAt >= SEND_EVERY_MS) {
+      // A phone clock set back counts as long enough, or nothing would leave until it caught up.
+      if (first ? keep : buffer.length > 0 && Math.abs(now() - attemptedAt) >= SEND_EVERY_MS) {
         first = false;
         void flush();
       }

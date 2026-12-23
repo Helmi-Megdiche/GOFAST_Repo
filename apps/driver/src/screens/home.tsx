@@ -80,10 +80,10 @@ export function HomeScreen() {
                 </Button>
               </Alert>
             ) : null}
-            {status === "denied" || status === "unavailable" ? (
+            {status === "denied" || status === "approximate" || status === "unavailable" ? (
               <Alert tone="error" className="mx-4 mt-4 text-start">
-                {t(status === "denied" ? "position.denied" : "position.unavailable")}
-                {status === "denied" ? (
+                {t(`position.${status}`)}
+                {status !== "unavailable" ? (
                   <Link
                     to={`/${locale}/autorisations`}
                     className="mt-1 block font-semibold underline"

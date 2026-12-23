@@ -134,8 +134,8 @@ Numbers passed to messages are strings, so Arabic keeps Latin digits. The keypad
   Africa/Tunis, unlock by time), the unknown-device message, the session guard (every screen except AL01, AL22 and not-found; the target is kept
   in `?next=`, same-site paths only), AL22 language (from the profile and from AL01), AL20 profile (first name, language row, sign out; sign-out
   keeps the device id).
-- LIV-02: AL03 duty switch (hors service / en service), mock only: **no location, no permission prompt**. Off duty the screen shows the
-  mockup's line "Votre position sera alors partagée"; on duty it shows no line about the position, because nothing is shared in D0.
+- LIV-02: AL03 duty switch (hors service / en service), the position is read on duty only (see "What A3 covers"). Off duty the screen shows the
+  mockup's line "Votre position sera alors partagée".
 - The Missions tab is AL03 (the duty screen); when on duty it is AL04 since D1. Caisse is a "not available yet" screen
   until D4. There is no Gains tab.
 

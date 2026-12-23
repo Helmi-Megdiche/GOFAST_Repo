@@ -71,6 +71,21 @@ const run = async (s: ReturnType<typeof setup>) => {
 };
 
 describe("T13 LIV-02 Android position source", () => {
+  it("T13 LIV-02 approximate only: it reads, says so, and starts again once the exact position is allowed", async () => {
+    const s = setup("approximate");
+    await run(s);
+    expect(s.onError).toHaveBeenCalledWith("approximate");
+    expect(s.plugins.duty.start).toHaveBeenCalledTimes(1);
+    const point = { lat: 1, lng: 2, accuracyM: 2000, at: 5 };
+    s.emit("position", point);
+    expect(s.onSample).toHaveBeenLastCalledWith({ ...point, approximate: true });
+    s.setLocation("granted");
+    await visible();
+    expect(s.plugins.duty.start).toHaveBeenCalledTimes(2);
+    s.emit("position", point);
+    expect(s.onSample).toHaveBeenLastCalledWith({ ...point, approximate: false });
+  });
+
   it("T13 LIV-02 granted: starts the service with the notification and the interval, and passes the points on", async () => {
     const s = setup();
     await run(s);
@@ -81,7 +96,7 @@ describe("T13 LIV-02 Android position source", () => {
     expect(ANDROID_INTERVAL_MS).toBe(15_000);
     const point = { lat: 36.8, lng: 10.18, accuracyM: 9, at: 1000 };
     s.emit("position", point);
-    expect(s.onSample).toHaveBeenCalledWith(point);
+    expect(s.onSample).toHaveBeenCalledWith({ ...point, approximate: false });
     s.emit("unavailable", {});
     expect(s.onError).toHaveBeenCalledWith("unavailable");
     expect(s.plugins.permissions.request).not.toHaveBeenCalled();

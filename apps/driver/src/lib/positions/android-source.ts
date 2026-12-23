@@ -22,11 +22,13 @@ export function createAndroidPositionSource(
       let running = false;
       let beginning = false;
       let asked = false;
+      // Only the approximate position: Android gives such an app about one fix per 10 minutes, whatever it asks.
+      let approximate = false;
       const handles = [
         plugins.duty.addListener("position", (data) => {
           if (stopped) return;
           running = true;
-          onSample(data as PositionSample);
+          onSample({ ...(data as PositionSample), approximate });
         }),
         plugins.duty.addListener("unavailable", () => {
           if (stopped) return;
@@ -48,6 +50,8 @@ export function createAndroidPositionSource(
             if (stopped) return;
           }
           if (location !== "granted" && location !== "approximate") return onError("denied");
+          approximate = location === "approximate";
+          if (approximate) onError("approximate");
           // Set before the call: an "unavailable" event may arrive before the answer and must win.
           running = true;
           await plugins.duty.start({ ...notification, intervalMs: ANDROID_INTERVAL_MS });
@@ -61,7 +65,10 @@ export function createAndroidPositionSource(
       }
 
       const onVisibility = () => {
-        if (document.visibilityState === "visible") void begin();
+        if (document.visibilityState !== "visible") return;
+        // The exact position may have been allowed in the settings: a new start asks Android for it.
+        if (approximate) running = false;
+        void begin();
       };
       document.addEventListener("visibilitychange", onVisibility);
       void begin();

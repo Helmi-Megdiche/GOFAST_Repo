@@ -18,7 +18,7 @@ import { isIphoneApp } from "@/lib/positions/platform";
 import { createPositionSender, type PositionSender } from "@/lib/positions/sender";
 import { createPositionSource, type PositionSource } from "@/lib/positions/source";
 
-export type PositionStatus = "sharing" | "denied" | "unavailable" | "off";
+export type PositionStatus = "sharing" | "approximate" | "denied" | "unavailable" | "off";
 
 type PositionState = {
   status: PositionStatus;
@@ -53,9 +53,7 @@ export function PositionTracker({
   const { driverId } = useSession();
   const { duty } = useMissions();
   const onDuty = duty?.onDuty === true;
-  const [reading, setReading] = useState<"pending" | "sharing" | "denied" | "unavailable">(
-    "pending",
-  );
+  const [reading, setReading] = useState<"pending" | Exclude<PositionStatus, "off">>("pending");
   const [lostMinutes, setLostMinutes] = useState<number | null>(null);
   const [run, setRun] = useState(0);
   const iphone = isIphoneApp();
@@ -99,7 +97,7 @@ export function PositionTracker({
       (sample) => {
         if (endedRef.current) return;
         senderRef.current?.add(sample);
-        setReading("sharing");
+        setReading(sample.approximate ? "approximate" : "sharing");
       },
       (error) => setReading(error),
     );

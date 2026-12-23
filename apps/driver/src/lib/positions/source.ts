@@ -12,9 +12,12 @@ export type PositionSample = {
   accuracyM: number;
   /** Epoch ms of the reading (the phone clock). */
   at: number;
+  /** The driver allowed the approximate position only: Android then gives few and vague points. */
+  approximate?: boolean;
 };
 
-export type PositionSourceError = "denied" | "unavailable";
+/** `approximate`: the reading goes on, but the exact position is not allowed. */
+export type PositionSourceError = "denied" | "unavailable" | "approximate";
 
 export interface PositionSource {
   /** Starts reading. Returns the stop function. */

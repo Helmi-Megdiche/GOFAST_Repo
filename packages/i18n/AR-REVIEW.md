@@ -4295,6 +4295,7 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.pickupFail.sending` | جارٍ الإرسال… | Envoi en cours… | [ ] |
 | `driverApp.pickupFail.title` | الاستلام غير ممكن | Collecte impossible | [ ] |
 | `driverApp.pickupFail.why` | لماذا؟ | Pourquoi ? | [ ] |
+| `driverApp.position.approximate` | لا يملك GOFAST سوى موقعك التقريبي. اسمح بالموقع الدقيق حتى يراك المنسق. | GOFAST n'a que votre position approximative. Autorisez la position exacte pour que le dispatch vous voie. | [ ] |
 | `driverApp.position.denied` | اسمح لـ GOFAST بالوصول إلى الموقع. بدونه لن يراك المنسق أثناء الخدمة. | Autorisez la localisation pour GOFAST. Sans elle, le dispatch ne vous voit pas pendant votre service. | [ ] |
 | `driverApp.position.iphoneKeep` | أبقِ GOFAST على الشاشة. إذا غادرته فلن يتمكن المنسق من رؤيتك. | Gardez GOFAST à l'écran. Si vous le quittez, le dispatch ne vous voit plus. | [ ] |
 | `driverApp.position.iphoneSharing` | تتم مشاركة الموقع والتطبيق مفتوح | Position partagée, application ouverte | [ ] |

@@ -186,6 +186,19 @@ describe("T13 LIV-02 sending when background timers do not fire", () => {
     vi.useRealTimers();
   });
 
+  it("T13 LIV-02 a phone clock set back one hour does not hold the points until it catches up", async () => {
+    vi.useFakeTimers();
+    const { sender, send, step } = setupClock();
+    sender.start();
+    for (let i = 0; i < 5; i++) await step(15_000);
+    const before = send.mock.calls.length;
+    await step(-3_600_000);
+    for (let i = 0; i < 4; i++) await step(15_000);
+    expect(send.mock.calls.length).toBeGreaterThan(before);
+    sender.stop();
+    vi.useRealTimers();
+  });
+
   it("T13 when the interval does fire, no point is sent twice", async () => {
     vi.useFakeTimers();
     const { sender, send, sent, step } = setupClock();
