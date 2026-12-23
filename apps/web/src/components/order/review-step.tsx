@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { Alert, Button, Card, Checkbox, KeyValue, RadioCard } from "@fastgo/ui";
+import { Alert, Button, Card, Checkbox, RadioCard } from "@fastgo/ui";
 import { AccountExists } from "@/components/auth/code-verification";
 import { Money } from "@/components/money";
 import { Link, useRouter } from "@/i18n/navigation";
@@ -46,6 +46,7 @@ import { PriceLines } from "./price-aside";
 import { PromoNotice } from "./promo-code";
 import { useSlotLabel } from "./slot-label";
 import { markStepChange } from "./step-heading";
+import { FeeList, FeeText } from "./fee-list";
 import { useCatalog } from "./use-catalog";
 import { useNow } from "./use-now";
 import { useOrderStep } from "./use-order-step";
@@ -72,8 +73,8 @@ type Problem =
   /** `cause` "server": an answer came back (api), so it is not called a network cut. */
   | { kind: "lost"; cause?: "server" }
   | { kind: "unavailable" }
-  /** Api: no price could be had. No amount is shown. */
-  | { kind: "quoteFailed" }
+  /** Api: no price could be had. No amount is shown. `limited`: too many quotes asked. */
+  | { kind: "quoteFailed"; limited?: boolean }
   | null;
 
 function Review({
@@ -91,6 +92,7 @@ function Review({
   const formErrors = useTranslations("forms.errors");
   const authNotices = useTranslations("auth.notices");
   const serviceT = useTranslations("order.service");
+  const apiErrors = useTranslations("apiErrors");
   const { api, reload: reloadCatalog } = useCatalog();
   const router = useRouter();
   const slotLabel = useSlotLabel();
@@ -177,8 +179,8 @@ function Review({
         handOffUnconfirmed(side);
         goTo(side);
       }
-    } else if (answer.status === "unavailable") {
-      setProblem({ kind: "quoteFailed" });
+    } else if (answer.status === "unavailable" || answer.status === "limited") {
+      setProblem({ kind: "quoteFailed", limited: answer.status === "limited" });
     } else {
       // An option or the parcels can no longer be priced: W14 says which.
       goTo("service");
@@ -411,8 +413,6 @@ function Review({
         returnFeeMillimes: RETURN_FEE_MILLIMES,
         travelFeeMillimes: FAILED_PICKUP_FEE_MILLIMES,
       };
-  const feeText = (millimes: number, freeWhenZero: boolean): ReactNode =>
-    freeWhenZero && millimes === 0 ? t("attempts.free") : <Money millimes={millimes} />;
   const minutesLeft = Math.ceil(left / 60_000);
   const clock = `${String(Math.floor(left / 60_000)).padStart(2, "0")}:${String(Math.floor((left % 60_000) / 1000)).padStart(2, "0")}`;
 
@@ -513,7 +513,7 @@ function Review({
             }}
             label={t.rich("freight.accept", {
               freight: () => <Money millimes={shownQuote.totalMillimes} />,
-              fee: () => feeText(fees.returnFeeMillimes, true),
+              fee: () => <FeeText millimes={fees.returnFeeMillimes} freeWhenZero />,
             })}
           />
         ) : null}
@@ -538,17 +538,8 @@ function Review({
           <h2 id="attempts-title" className="text-h4">
             {t("attempts.title")}
           </h2>
-          {fees ? (
-            <KeyValue
-              items={[
-                { term: t("attempts.newAttempt"), value: feeText(fees.retryFeeMillimes, true) },
-                // The mock shows its return fee as an amount; an API return fee of 0 is "free".
-                { term: t("attempts.return"), value: feeText(fees.returnFeeMillimes, api) },
-                // R505, T43: announced here, decided by the back-office after a failed pickup.
-                { term: t("attempts.failedPickup"), value: feeText(fees.travelFeeMillimes, api) },
-              ]}
-            />
-          ) : null}
+          {/* The mock shows its return fee as an amount; an API return fee of 0 is "free". */}
+          {fees ? <FeeList fees={fees} freeReturn={api} /> : null}
         </Card>
       </div>
 
@@ -568,7 +559,9 @@ function Review({
         {problem?.kind === "quoteFailed" ? (
           <Alert tone="error">
             <div className="flex flex-col items-start gap-2">
-              <span>{serviceT("quoteFailed")}</span>
+              <span>
+                {problem.limited ? apiErrors("TOO_MANY_ATTEMPTS") : serviceT("quoteFailed")}
+              </span>
               <Button variant="secondary" size="sm" onClick={() => void recalculate()}>
                 {serviceT("retry")}
               </Button>

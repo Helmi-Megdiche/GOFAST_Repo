@@ -5130,6 +5130,16 @@ native-speaker review before release (CLAUDE.md).
 | `merchants.benefits.returns.title` | قلّل المرتجعات | Réduisez les retours | [ ] |
 | `merchants.benefits.title` | ما الذي يتغير في متجرك | Ce qui change pour votre boutique | [ ] |
 | `merchants.eyebrow` | التجار | Commerçants | [ ] |
+| `merchants.form.intro` | طلب عرض سعر من صفحة التجار. | Demande de devis depuis la page Commerçants. | [ ] |
+| `merchants.form.message` | رسالة (اختيارية) | Message (facultatif) | [ ] |
+| `merchants.form.shop` | اسم المتجر | Nom de la boutique | [ ] |
+| `merchants.form.tooLong` | لا يمكن أن تتجاوز الرسالة {max} حرفًا. | Le message ne peut pas dépasser {max} caractères. | [ ] |
+| `merchants.form.volume` | عدد الطرود في الشهر | Colis par mois | [ ] |
+| `merchants.form.volumeLine` | عدد الطرود في الشهر: {volume} | Colis par mois : {volume} | [ ] |
+| `merchants.form.volumePlaceholder` | اختر | Choisir | [ ] |
+| `merchants.form.volumes.from50to200` | من 50 إلى 200 | De 50 à 200 | [ ] |
+| `merchants.form.volumes.over200` | أكثر من 200 | Plus de 200 | [ ] |
+| `merchants.form.volumes.under50` | أقل من 50 | Moins de 50 | [ ] |
 | `merchants.quote` | اطلب عرض سعر | Demander un devis | [ ] |
 | `merchants.signUp` | إنشاء حساب | Créer un compte | [ ] |
 | `merchants.statement.collected` | المحصّل عند الاستلام | COD collecté | [ ] |
@@ -5868,6 +5878,13 @@ native-speaker review before release (CLAUDE.md).
 | `services.rows.proof` | إثبات التسليم | Preuve de remise | [ ] |
 | `services.tableLabel` | مقارنة العروض | Comparaison des offres | [ ] |
 | `services.title` | سعر واضح قبل أن تطلب. | Un prix clair, avant de commander. | [ ] |
+| `simulator.beforeOrder` | يُعاد حساب السعر حسب موعد الاستلام قبل أن تؤكد الطلب. | Le prix est recalculé avec votre créneau de collecte avant que vous confirmiez la commande. | [ ] |
+| `simulator.estimated` | السعر التقديري | Prix estimé | [ ] |
+| `simulator.offer` | العرض | Offre | [ ] |
+| `simulator.submit` | احسب السعر | Calculer le prix | [ ] |
+| `simulator.taxPending` | مبلغا الأداء على القيمة المضافة والطابع الجبائي قيد التأكيد. | Montants de la TVA et du timbre fiscal à confirmer. | [ ] |
+| `simulator.title` | احسب تقديرًا للسعر | Estimer un prix | [ ] |
+| `simulator.weighed` | هذا تقدير إلى أن يتم وزن الطرد. | Estimation tant que le colis n'est pas pesé. | [ ] |
 | `team.cancel` | إلغاء | Annuler | [ ] |
 | `team.columns.actions` | الإجراءات | Actions | [ ] |
 | `team.columns.email` | البريد الإلكتروني | E-mail | [ ] |
@@ -5939,6 +5956,11 @@ native-speaker review before release (CLAUDE.md).
 | `zones.inZone.text` | الخدمات المتاحة: {services}. | Services disponibles : {services}. | [ ] |
 | `zones.inZone.title` | هذا العنوان ضمن مناطق الخدمة. | Cette adresse est desservie. | [ ] |
 | `zones.launch` | الانطلاق في {city}. | Lancement à {city}. | [ ] |
+| `zones.map.credit` | © OpenStreetMap contributors | © OpenStreetMap contributors | [ ] |
+| `zones.map.label` | خريطة المعتمديات المشمولة بالخدمة: {count, plural, zero {لا توجد معتمديات} one {معتمدية واحدة} two {معتمديتان} few {# معتمديات} many {# معتمدية} other {# معتمدية}}. القائمة أسفل الخريطة تضمّها كلها. | Carte des délégations desservies : {count, plural, one {# délégation} other {# délégations}}. La liste sous la carte les contient toutes. | [ ] |
+| `zones.map.listTitle` | المعتمديات المشمولة بالخدمة | Délégations desservies | [ ] |
+| `zones.map.picked` | المعتمدية المختارة: {name}. | Délégation choisie : {name}. | [ ] |
+| `zones.map.unavailable` | تعذّر عرض الخريطة. | La carte ne peut pas être affichée. | [ ] |
 | `zones.outOfZone.request` | اطلب هذه المنطقة | Demander cette zone | [ ] |
 | `zones.outOfZone.text` | اختر عنوانًا آخر أو اطلب فتح هذه المنطقة. | Choisissez une autre adresse ou demandez l'ouverture de cette zone. | [ ] |
 | `zones.outOfZone.title` | لا نوصل إلى هناك بعد. | Nous n'y livrons pas encore. | [ ] |

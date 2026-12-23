@@ -552,6 +552,20 @@
       "title": "Parlons de vos volumes",
       "text": "Notre équipe revient vers vous avec une proposition adaptée.",
       "cta": "Recevoir ma proposition"
+    },
+    "form": {
+      "shop": "Nom de la boutique",
+      "volume": "Colis par mois",
+      "volumePlaceholder": "Choisir",
+      "volumes": {
+        "under50": "Moins de 50",
+        "from50to200": "De 50 à 200",
+        "over200": "Plus de 200"
+      },
+      "message": "Message (facultatif)",
+      "tooLong": "Le message ne peut pas dépasser {max} caractères.",
+      "intro": "Demande de devis depuis la page Commerçants.",
+      "volumeLine": "Colis par mois : {volume}"
     }
   },
   "tracking": {
@@ -611,6 +625,13 @@
       "title": "Livraison de plis et colis à {city}",
       "offersTitle": "Offres et tarifs",
       "otherCities": "Autres villes"
+    },
+    "map": {
+      "label": "Carte des délégations desservies : {count, plural, one {# délégation} other {# délégations}}. La liste sous la carte les contient toutes.",
+      "listTitle": "Délégations desservies",
+      "picked": "Délégation choisie : {name}.",
+      "unavailable": "La carte ne peut pas être affichée.",
+      "credit": "© OpenStreetMap contributors"
     }
   },
   "help": {
@@ -7485,5 +7506,14 @@
       "link": "Voir les points",
       "error": "Impossible de charger les points d'enlèvement."
     }
+  },
+  "simulator": {
+    "title": "Estimer un prix",
+    "offer": "Offre",
+    "submit": "Calculer le prix",
+    "estimated": "Prix estimé",
+    "weighed": "Estimation tant que le colis n'est pas pesé.",
+    "beforeOrder": "Le prix est recalculé avec votre créneau de collecte avant que vous confirmiez la commande.",
+    "taxPending": "Montants de la TVA et du timbre fiscal à confirmer."
   }
 }

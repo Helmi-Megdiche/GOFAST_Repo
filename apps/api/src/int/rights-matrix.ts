@@ -418,6 +418,7 @@ export const ROWS: Row[] = [
     letters: { Visiteur: "V", Destinataire: "V", Particulier: "V", Commerçant: "V", Livreur: "V" },
     operations: [
       read("listServices"),
+      read("listZoneOutlines"),
       read("createZoneCheck"),
       read("getCaptchaChallenge"),
       read("createContactRequest"),

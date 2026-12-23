@@ -86,7 +86,7 @@ for (const path of ["/en", "/en/services"]) {
 async function openZones(page: Page) {
   const api = await fakeApi(page);
   await page.goto("/fr/zones");
-  const select = page.getByLabel("Délégation");
+  const select = page.getByRole("combobox", { name: "Délégation", exact: true });
   // The options come with the catalog, after hydration.
   await expect(select.getByRole("option", { name: "La Marsa" })).toBeAttached();
   const submit = page.getByRole("button", { name: "Vérifier" });
@@ -171,7 +171,9 @@ test("GH-164 home: 'Voir le prix' hands the délégations to W11", async ({ page
 
   await page.getByRole("button", { name: "Voir le prix" }).click();
   await expect(page).toHaveURL(/\/fr\/commander\/expediteur$/);
-  await expect(page.getByLabel("Délégation")).toHaveValue(ZONES.marsa);
+  await expect(page.getByRole("combobox", { name: "Délégation", exact: true })).toHaveValue(
+    ZONES.marsa,
+  );
   await expect(page.getByRole("textbox", { name: "Adresse de collecte" })).toHaveValue(
     "12 rue des Orangers",
   );

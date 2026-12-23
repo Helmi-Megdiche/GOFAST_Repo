@@ -552,6 +552,20 @@
       "title": "Let's talk about your volumes",
       "text": "Our team comes back to you with a tailored proposal.",
       "cta": "Get my proposal"
+    },
+    "form": {
+      "shop": "Shop name",
+      "volume": "Parcels per month",
+      "volumePlaceholder": "Choose",
+      "volumes": {
+        "under50": "Fewer than 50",
+        "from50to200": "50 to 200",
+        "over200": "More than 200"
+      },
+      "message": "Message (optional)",
+      "tooLong": "The message cannot be longer than {max} characters.",
+      "intro": "Quote request from the merchants page.",
+      "volumeLine": "Parcels per month: {volume}"
     }
   },
   "tracking": {
@@ -611,6 +625,13 @@
       "title": "Delivery of documents and parcels in {city}",
       "offersTitle": "Services and prices",
       "otherCities": "Other cities"
+    },
+    "map": {
+      "label": "Map of the served delegations: {count, plural, one {# delegation} other {# delegations}}. The list below the map holds them all.",
+      "listTitle": "Served delegations",
+      "picked": "Delegation chosen: {name}.",
+      "unavailable": "The map cannot be shown.",
+      "credit": "© OpenStreetMap contributors"
     }
   },
   "help": {
@@ -7485,5 +7506,14 @@
       "link": "See the pickup points",
       "error": "The pickup points could not be loaded."
     }
+  },
+  "simulator": {
+    "title": "Estimate a price",
+    "offer": "Offer",
+    "submit": "Calculate the price",
+    "estimated": "Estimated price",
+    "weighed": "An estimate until the parcel is weighed.",
+    "beforeOrder": "The price is worked out again with your pickup slot before you confirm the order.",
+    "taxPending": "VAT and stamp duty amounts to be confirmed."
   }
 }
