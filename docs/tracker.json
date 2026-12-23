@@ -301,8 +301,8 @@
   },
   "FIN-07": {
    "state": "done",
-   "name": "Unpaid invoices list",
-   "note": "L1 is the list only; automatic reminders are L2"
+   "name": "Unpaid invoices list, automatic reminders",
+   "note": "Reminders on the due day, +15 and +30 days (level 2), on the fake e-mail and SMS senders"
   },
   "FIN-08": {
    "state": "done",
@@ -1205,6 +1205,13 @@
    "prs": [488]
   },
   {
+   "id": "XA6",
+   "group": "borest",
+   "title": "Automatic dispatch: the server offers each order to the best driver, keeps the reasons, and is off until it is switched on",
+   "state": "done",
+   "prs": []
+  },
+  {
    "id": "RA10",
    "group": "invoicing",
    "title": "Credit notes sent to TTN (fake), unexplained duplicates reach the accountant",
@@ -1280,6 +1287,13 @@
    "title": "Invoice list with customer, due date, late mark, El Fatoora state, totals and CSV export",
    "state": "done",
    "prs": [513, 517]
+  },
+  {
+   "id": "XA1",
+   "group": "borest",
+   "title": "Automatic reminders of an unpaid invoice by e-mail and SMS: due day, +15 and +30 days",
+   "state": "done",
+   "prs": [518, 521]
   },
   {
    "id": "RC10",

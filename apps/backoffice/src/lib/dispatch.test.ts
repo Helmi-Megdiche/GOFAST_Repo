@@ -63,6 +63,8 @@ const driver = (over: Partial<DispatchDriver>): DispatchDriver => ({
   last_seen_at: null,
   device_platform: null,
   active_missions: 0,
+  distance_m: null,
+  distance_precision: null,
   vehicle_kind: "moto",
   position_at: null,
   cash: null,

@@ -2074,9 +2074,21 @@
     "departure": "GOFAST: the driver is on the way with your parcel {tracking_number}.",
     "deliveryFailed": "GOFAST: the delivery of parcel {tracking_number} did not succeed. Pick a new time window here: {link}",
     "deliveryFailedFinal": "GOFAST: the delivery of parcel {tracking_number} did not succeed. The parcel goes back to the sender. Follow it here: {link}",
-    "delivered": "GOFAST: your parcel {tracking_number} has been delivered."
+    "delivered": "GOFAST: your parcel {tracking_number} has been delivered.",
+    "invoiceReminderDueToday": "GOFAST: invoice {number} is due today. Amount left to pay: {amount}.",
+    "invoiceReminderOverdue": "GOFAST: invoice {number} was due on {date}. Amount left to pay: {amount}."
   },
   "apiEmail": {
+    "invoiceReminder": {
+      "dueToday": {
+        "subject": "GOFAST: invoice {number} is due today",
+        "text": "Invoice {number} is due today.\nAmount left to pay: {amount}.\n\nYour statements:\n{link}\n\nIf you have already paid, ignore this message.\n\nGOFAST"
+      },
+      "overdue": {
+        "subject": "GOFAST: invoice {number} is overdue",
+        "text": "Invoice {number} was due on {date}.\nAmount left to pay: {amount}.\n\nYour statements:\n{link}\n\nIf you have already paid, ignore this message.\n\nGOFAST"
+      }
+    },
     "orderConfirmation": {
       "subject": "GOFAST: your order {tracking_number} is recorded",
       "text": "Your order is recorded.\n\nTracking number: {tracking_number}\n\nSign in to download your order slip:\n{link}\n\nGOFAST"
@@ -3680,7 +3692,18 @@
         },
         "buyerName": "Name",
         "period": "Billed month",
-        "dueOn": "Due date"
+        "dueOn": "Due date",
+        "reminders": {
+          "title": "Reminders",
+          "empty": "No reminder has been sent yet.",
+          "steps": {
+            "d0": "Due date",
+            "d15": "15 days after the due date",
+            "d30": "30 days after the due date"
+          },
+          "sent": "Sent: {emails, plural, =0 {} one {<n>#</n> email} other {<n>#</n> emails}}{both, select, yes { and } other {}}{sms, plural, =0 {} other {<n>#</n> SMS}}",
+          "failed": "{count, plural, one {<n>#</n> message could not be sent.} other {<n>#</n> messages could not be sent.}}"
+        }
       },
       "creditNotes": {
         "title": "Credit notes",

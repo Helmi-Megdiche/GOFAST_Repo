@@ -10,6 +10,7 @@ export type InvoiceDetail = components["schemas"]["InvoiceDetail"];
 export type InvoiceTotals = components["schemas"]["InvoiceTotals"];
 export type CreditNote = components["schemas"]["CreditNote"];
 export type Payment = components["schemas"]["Payment"];
+export type InvoiceReminder = components["schemas"]["InvoiceReminder"];
 
 type Reply = { status: number; body?: unknown };
 
@@ -128,6 +129,13 @@ const buyer = {
   address: "12 rue des Oliviers, Tunis",
   tax_number: "1234567/A",
 } as const;
+
+/** FIN-07: the three steps of an invoice due on 2026-12-01, with a failed message and a step where nothing left. */
+export const REMINDERS: InvoiceReminder[] = [
+  { step: 0, sent_at: "2026-12-01T08:00:00Z", emails: 2, sms: 1, failed: 0 },
+  { step: 15, sent_at: "2026-12-16T08:05:00Z", emails: 1, sms: 0, failed: 2 },
+  { step: 30, sent_at: null, emails: 0, sms: 0, failed: 3 },
+];
 
 export const detailOf = ({
   customer_name: _name,
@@ -324,6 +332,8 @@ export function invoiceApi(
     payments?: Payment[];
     /** Rows per page: a list answers `next_cursor` until the rest is shown. */
     pageSize?: number;
+    /** FIN-07: the `reminders` of an invoice's detail, by id; an id without an entry has no such field. */
+    reminders?: Record<string, InvoiceReminder[]>;
   } = {},
 ) {
   const state = {
@@ -375,7 +385,9 @@ export function invoiceApi(
     const one = /^\/v1\/invoices\/([^/]+)$/.exec(path);
     if (method === "GET" && one) {
       const found = state.invoices.find((i) => i.id === one[1]);
-      return found ? { status: 200, body: detailOf(found) } : error(404, "NOT_FOUND");
+      if (!found) return error(404, "NOT_FOUND");
+      const reminders = init.reminders?.[found.id];
+      return { status: 200, body: { ...detailOf(found), ...(reminders ? { reminders } : {}) } };
     }
     if (method === "GET" && path === "/v1/credit-notes") {
       const statuses = query.getAll("status");

@@ -3,6 +3,7 @@ import { Logger } from "@nestjs/common";
 export type Email = { to: string; subject: string; text: string };
 
 export abstract class EmailSender {
+  /** Throws `NotSentError` when the message certainly did not leave; any other error means it may have. */
   abstract send(email: Email): Promise<void>;
 }
 

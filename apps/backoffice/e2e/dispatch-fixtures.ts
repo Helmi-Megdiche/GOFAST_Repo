@@ -36,6 +36,7 @@ export const ITEM_1: Item = {
   waiting_since: "2026-12-14T07:00:00Z",
   refusals: 3,
   held_by: null,
+  auto_dispatch: null,
 };
 export const ITEM_2: Item = {
   ...ITEM_1,
@@ -56,6 +57,7 @@ export const queue = (items: Item[] = [ITEM_1, ITEM_2], over: Partial<Queue> = {
   next_cursor: null,
   counts: { waiting: items.length, drivers_on_run: 14, drivers_available: 5 },
   refusals_alert_after: 3,
+  auto_dispatch_lead_minutes: null,
   ...over,
 });
 
@@ -87,6 +89,8 @@ const driver = (
   vehicle_kind: "moto",
   position_at: "2026-12-14T07:54:00Z",
   cash: null,
+  distance_m: null,
+  distance_precision: null,
   eligible: true,
   reasons: ["onDuty", "free"],
   ...over,

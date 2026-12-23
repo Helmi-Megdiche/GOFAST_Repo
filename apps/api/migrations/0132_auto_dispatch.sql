@@ -244,7 +244,7 @@ begin
      order by c.start_at, ready.id limit 1;
   end if;
   if v_end < p_at and not v_again then return 'slotOver'; end if;
-  if v_start - make_interval(mins => v_lead) > p_at then return 'later'; end if;
+  if v_start - make_interval(mins => v_lead) > p_at and not v_again then return 'later'; end if;
   -- `nobody`: the latest choice of the leg, made after the latest mission ended
   if m.id is not null then
     select max(e.occurred_at) into v_since from core.status_events e where e.order_id = p_order and e.subject_id = m.id;
@@ -295,7 +295,10 @@ begin
                  else exists (select 1 from core.delivery_refusals(p_order) d where d.driver_id = x.driver_id) end as asked,
             -- one open offer at a time, or one free driver would get every order and let them expire
             exists (select 1 from core.missions m where m.driver_id = x.driver_id and m.order_id <> p_order and m.status = 'proposed'
-                       and m.end_reason is null and m.expires_at is not null) as pending) k;
+                       and m.end_reason is null
+                       -- with no time limit set, the offers the server made still count; the delivery offered at the pickup does not
+                       and (m.expires_at is not null
+                            or exists (select 1 from core.auto_dispatch_choices h where h.mission_id = m.id))) as pending) k;
 
   for c in select t.entry, (t.i - 1)::integer as i from jsonb_array_elements(v_list) with ordinality as t (entry, i)
             where t.entry ->> 'result' = 'eligible' order by t.i loop

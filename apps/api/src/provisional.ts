@@ -198,6 +198,11 @@ export const PROVISIONAL = {
    * waits before logistics is alerted (`noDriverFound`).
    */
   noDriverAlertMinutes: 10,
+  /**
+   * FIN-07 (XA1), PROVISIONAL (team choice, cahier silent): the reminders of an unpaid invoice leave only between these hours in Tunis,
+   * from the first one (included) to the second (excluded).
+   */
+  invoiceReminderHours: { from: 9, to: 18 },
   /** Session cookie name. */
   cookieName: "session",
 } as const;

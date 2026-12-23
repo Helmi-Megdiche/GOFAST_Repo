@@ -686,6 +686,40 @@ describe("BO-15 T42 R303: after a refusal or a timeout", () => {
     expect(orders).toContain((await open())[0]);
   });
 
+  it("BO-15 R303: one offer at a time also when the offers have no time limit", async () => {
+    const a = await ready({ name: "Solo" });
+    await order();
+    await order();
+    await q("update core.pricing_settings set mission_offer_seconds = null");
+    try {
+      expect(await auto()).toEqual({ ...ZERO, offered: 1, nobody: 1 });
+      expect(await auto(10)).toEqual({ ...ZERO, nobody: 1 });
+      const open = await q(
+        "select expires_at from core.missions where driver_id = $1 and status = 'proposed'",
+        [a.id],
+      );
+      expect(open.rows).toEqual([{ expires_at: null }]);
+    } finally {
+      await q("update core.pricing_settings set mission_offer_seconds = 120");
+    }
+  });
+
+  it("BO-15 R303: an order refused before its lead time is searched, not `later`: the next driver is asked at once", async () => {
+    await lead(60);
+    const a = await ready({ name: "A" });
+    const o = await order({ slotHours: 5 });
+    const res = await assign(logistics.cookie, o, a);
+    expect(res.statusCode).toBe(201);
+    const [m] = await legMissions(o);
+    expect((await refuse(a, m!.id)).statusCode).toBe(200);
+    expect(await stateOf(o)).toBe("searching");
+    expect(await pass(10)).toMatchObject({ reoffered: 0 });
+    expect(await stateOf(o)).toBe("nobody");
+    const b = await ready({ name: "B" });
+    expect(await pass(20)).toMatchObject({ reoffered: 1 });
+    expect(active(await legMissions(o))[0]!.driver_id).toBe(b.id);
+  });
+
   it("BO-15 R303: the dispatcher takes an automatic offer back: the order stays manual", async () => {
     await ready({ name: "A" });
     await ready({ name: "B" });

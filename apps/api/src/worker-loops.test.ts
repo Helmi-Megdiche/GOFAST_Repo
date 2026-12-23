@@ -2,6 +2,10 @@ import { Logger } from "@nestjs/common";
 import { describe, expect, it, vi } from "vitest";
 import type { Db } from "./db/index.ts";
 import { PROOF_ERASURE_EVERY_MS, PROOF_ERASURE_FIRST_MS } from "./orders/proof-erasure.ts";
+import {
+  INVOICE_REMINDERS_EVERY_MS,
+  INVOICE_REMINDERS_FIRST_MS,
+} from "./invoices/invoice-reminders.ts";
 import { startWorkerLoops } from "./worker-loops.ts";
 
 // #139: a worker pass stopped by a database limit leaves one line (job and code); any other failure leaves none,
@@ -402,5 +406,63 @@ describe("#497: the figure of the public uploads", () => {
         ceiling: 10 * GiB,
       },
     ]);
+  });
+});
+
+// FIN-07: the invoice reminders run a few minutes after the start, then every 15 minutes, and only with the web address.
+describe("FIN-07: the invoice_reminders loop of the worker", () => {
+  const start = (publicWebUrl?: string) => {
+    let queued = 0;
+    const withWorker = (fn: (tx: unknown) => unknown) =>
+      fn({
+        execute: (query: unknown) => {
+          if (JSON.stringify(query).includes("invoice_reminders_queue")) queued += 1;
+          return Promise.resolve({ rows: [] });
+        },
+      });
+    const never = 2 ** 30;
+    const loops = startWorkerLoops(
+      { withWorker } as unknown as Db,
+      { sender: { send: vi.fn() } as never, mailer: { send: vi.fn() }, publicWebUrl },
+      {
+        smsMs: never,
+        emailMs: never,
+        quotesMs: never,
+        idempotencyMs: never,
+        cashMs: never,
+        positionsMs: never,
+        offersMs: never,
+        confirmationsMs: never,
+        alertsMs: never,
+        recipientReturnsMs: never,
+        liveMs: never,
+        ttnMs: never,
+        auditMs: never,
+        uploadsMs: never,
+        uploadsFirstMs: never,
+      },
+    );
+    return { loops, queued: () => queued };
+  };
+
+  it("FIN-07: a first pass after 2 minutes, then every 15; none without the web address", async () => {
+    vi.useFakeTimers();
+    // 10:00 in Tunis, inside the sending hours
+    vi.setSystemTime(new Date("2027-01-10T09:00:00Z"));
+    try {
+      const withUrl = start("https://gofast.example");
+      const without = start();
+      await vi.advanceTimersByTimeAsync(INVOICE_REMINDERS_FIRST_MS - 1);
+      expect(withUrl.queued()).toBe(0);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(withUrl.queued()).toBe(1);
+      await vi.advanceTimersByTimeAsync(INVOICE_REMINDERS_EVERY_MS);
+      expect(withUrl.queued()).toBe(2);
+      expect(without.queued()).toBe(0);
+      await withUrl.loops.stop();
+      await without.loops.stop();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
