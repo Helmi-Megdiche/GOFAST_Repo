@@ -173,6 +173,10 @@ export const quotes = core.table("quotes", {
   /** R207: the pickup slot start the night surcharge was decided for (0092); null: none was given. */
   pickupStartAt: timestamp("pickup_start_at", { withTimezone: true }),
   priceListValidFrom: timestamp("price_list_valid_from", { withTimezone: true }).notNull(),
+  /** R504, R505 (0107): the fees the quote announces, written by the database from the settings. */
+  retryFeeMillimes: millimes("retry_fee_millimes").notNull().default(0),
+  returnFeeMillimes: millimes("return_fee_millimes").notNull().default(5000),
+  travelFeeMillimes: millimes("travel_fee_millimes").notNull().default(5000),
   quotedAt: timestamp("quoted_at", { withTimezone: true }).notNull(),
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
 });
@@ -331,10 +335,13 @@ export const orders = core.table("orders", {
   canceledAt: tstz("canceled_at"),
   cancelFee: text("cancel_fee"),
   cancelFeeMillimes: bigint("cancel_fee_millimes", { mode: "number" }),
-  /** INV4 R504 (0069): the return fee the order announced, set by the database at creation; null on an old order. */
-  returnFeeMillimes: bigint("return_fee_millimes", { mode: "number" }),
-  /** BOR5 R505 (0094): the travel fee of the settings at creation, set by the database. */
-  travelFeeMillimes: bigint("travel_fee_millimes", { mode: "number" }),
+  /**
+   * R504, R505 (0107): the fees the order announced, written by the database at creation (from its quote, else the settings); the
+   * application never chooses them. The default only lets a typed insert leave them out.
+   */
+  retryFeeMillimes: bigint("retry_fee_millimes", { mode: "number" }).notNull().default(0),
+  returnFeeMillimes: bigint("return_fee_millimes", { mode: "number" }).notNull().default(5000),
+  travelFeeMillimes: bigint("travel_fee_millimes", { mode: "number" }).notNull().default(5000),
   canceledBy: uuid("canceled_by").references(() => accounts.id),
 });
 

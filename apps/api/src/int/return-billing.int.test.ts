@@ -822,9 +822,11 @@ describe("RV-21 RV-23 R608: the tables and their CHECKs", () => {
     ).toBe(1);
   });
 
-  it("RV-23 orders.return_fee_millimes: NULL and 0 pass, a negative fee is refused; parcels.return_fault: NULL, none and gofast pass on a returned parcel, another word or a fault on a parcel that is not returned is refused", async () => {
+  it("RV-23 orders.return_fee_millimes: 0 passes, NULL and a negative fee are refused (0107); parcels.return_fault: NULL, none and gofast pass on a returned parcel, another word or a fault on a parcel that is not returned is refused", async () => {
     const o = await onItsWay({ parcels: ["returning", "in_transit"] });
-    await q("update core.orders set return_fee_millimes = null where id = $1", [o.id]);
+    await expect(
+      q("update core.orders set return_fee_millimes = null where id = $1", [o.id]),
+    ).rejects.toMatchObject({ code: "23502" });
     await q("update core.orders set return_fee_millimes = 0 where id = $1", [o.id]);
     await expect(
       q("update core.orders set return_fee_millimes = -1 where id = $1", [o.id]),
