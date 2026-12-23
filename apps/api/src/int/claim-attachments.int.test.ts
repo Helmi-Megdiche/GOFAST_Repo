@@ -363,6 +363,13 @@ describe("ESP-06 GH-413: uploading an attachment", () => {
     await opened(me, [first]);
     await up(me);
     await up(await account("individual"));
+    // full again; those past 24 hours no longer count while they wait for the daily erasure
+    expect((await upload(me, [png()])).statusCode).toBe(422);
+    await q(
+      "update core.claim_uploads set created_at = created_at - interval '25 hours' where account_id = $1",
+      [me.id],
+    );
+    await up(me);
   });
 
   it("ESP-06 R202: the same key and file answer the first 201 and store nothing more", async () => {

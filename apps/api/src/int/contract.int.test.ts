@@ -627,9 +627,6 @@ describe("Schemathesis against the contract", () => {
   // GH-413: the claim files, signed in as the customer. A generated file is almost never one of the four types (400 `badType`) and a
   // made-up id is 404.
   it("finds no difference on the claim attachments, signed in", async () => {
-    // An upload counts in the same per-IP gate as the contact form, whose run above has used it up: start from an empty count.
-    const gate = await redis.keys("rl:multipart-ip:*");
-    if (gate.length) await redis.del(...gate);
     await schemathesis(
       ["createTicketAttachment", "getTicketAttachment"],
       ["unsupported_method", "positive_data_acceptance", "negative_data_rejection"],

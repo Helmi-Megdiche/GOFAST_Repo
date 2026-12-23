@@ -40,7 +40,7 @@ export type MultipartLimits = {
    * Review S1 (b): a cheap per-client count made before the body is read (an `onRequest` hook). It counts every multipart POST, valid
    * or not, so its limit is higher than the service's own one (the 400-then-429 order of the service holds for normal use).
    */
-  ipGate?: (ip: string) => Promise<{ allowed: boolean; retryAfterMs: number }>;
+  ipGate?: (ip: string, operationId: string) => Promise<{ allowed: boolean; retryAfterMs: number }>;
   /**
    * Operations that take neither the per-IP gate nor an in-flight slot (the busboy size limits and the read deadline still apply).
    * For an authenticated route (the driver photo): drivers share carrier CGNAT addresses with the public contact form, so they
@@ -114,7 +114,7 @@ export function registerMultipart(
     });
     // Review S1 (b): before any byte is read.
     if (limits.ipGate) {
-      const r = await limits.ipGate(req.ip);
+      const r = await limits.ipGate(req.ip, op.operationId);
       if (!r.allowed) {
         dropBody(req.raw, req.raw, limits.readDeadlineMs);
         throw new ApiError("TOO_MANY_ATTEMPTS", [], Math.max(1, Math.ceil(r.retryAfterMs / 1000)));

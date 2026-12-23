@@ -98,8 +98,8 @@ begin
       and a.role in ('individual', 'merchant', 'operations', 'agent', 'customer_service', 'admin')
       for no key update;
   if not found then raise exception 'forbidden' using errcode = 'insufficient_privilege'; end if;
-  -- PROVISIONAL: the storage one account can hold without sending anything.
-  if (select count(*) from core.claim_uploads u where u.account_id = v_actor) >= 20 then
+  -- PROVISIONAL: what one account can store without sending anything. An expired one no longer counts while it waits for the daily pass.
+  if (select count(*) from core.claim_uploads u where u.account_id = v_actor and u.created_at > p_at - interval '24 hours') >= 20 then
     raise exception 'too many unsent uploads' using errcode = '55000', hint = 'tooManyUnsent';
   end if;
   if p_key is null then
