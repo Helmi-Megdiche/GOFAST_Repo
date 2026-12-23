@@ -1,6 +1,7 @@
 import { Logger } from "@nestjs/common";
 import { sql } from "drizzle-orm";
 import { formatKg } from "@fastgo/domain";
+import { formatMillimes } from "@fastgo/i18n/format";
 import ar from "@fastgo/i18n/messages/ar.json" with { type: "json" };
 import en from "@fastgo/i18n/messages/en.json" with { type: "json" };
 import fr from "@fastgo/i18n/messages/fr.json" with { type: "json" };
@@ -16,21 +17,29 @@ const templates = {
   ar: ar.apiSms.weightOver,
   en: en.apiSms.weightOver,
 } as const;
+/** R208 (RA9): a merchant's text while the new price waits for their answer. */
+const priced = {
+  fr: fr.apiSms.weightPrice,
+  ar: ar.apiSms.weightPrice,
+  en: en.apiSms.weightPrice,
+} as const;
 type Locale = keyof typeof templates;
 const logger = new Logger("worker");
 
-/** The text (R903 languages): the parcel and the two weights in kilograms. */
+/** The text (R903 languages): the parcel and the two weights in kilograms, and the new price when one waits (`totalMillimes`). */
 export function weightText(
   locale: string,
   parcelNumber: string,
   measuredG: number,
   declaredG: number,
+  totalMillimes: number | null = null,
 ): string {
   const l: Locale = locale in templates ? (locale as Locale) : "fr";
-  return templates[l]
+  return (totalMillimes === null ? templates : priced)[l]
     .replace("{parcel_number}", parcelNumber)
     .replace("{measured}", formatKg(measuredG, l))
-    .replace("{declared}", formatKg(declaredG, l));
+    .replace("{declared}", formatKg(declaredG, l))
+    .replace("{total}", totalMillimes === null ? "" : formatMillimes(totalMillimes, l));
 }
 
 /**
@@ -55,10 +64,13 @@ export async function runWeightSms(
           await own.execute(
             sql`select core.sms_weight_payload(${row.payload.order_id ?? null}::uuid, ${row.payload.parcel_id ?? null}::uuid, ${row.payload.measured_g ?? null}::integer) as p`,
           )
-        ).rows[0] as { p: { phone: string; parcel_number: string; locale: string } | null },
+        ).rows[0] as {
+          p: { phone: string; parcel_number: string; locale: string; total: number | null } | null;
+        },
     );
     const { measured_g: measured, declared_g: declared } = row.payload;
     if (!p || measured === undefined || declared === undefined) return null;
-    return () => sender.send(p.phone, weightText(p.locale, p.parcel_number, measured, declared));
+    return () =>
+      sender.send(p.phone, weightText(p.locale, p.parcel_number, measured, declared, p.total));
   });
 }

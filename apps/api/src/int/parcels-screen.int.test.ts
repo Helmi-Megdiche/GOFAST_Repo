@@ -663,6 +663,7 @@ describe("BO-08 BO-09 DR09 the tabs and the search (GET /v1/parcels)", () => {
       at_depot: 2,
       lost_damaged: 2,
       agent_validation: 0,
+      price_answer: 0,
     });
     const mine = new Set([first, second, third].map((x) => x.parcels[0]));
     for (const limit of [1, 2, 100]) {
@@ -736,6 +737,24 @@ describe("BO-08 BO-09 DR09 the tabs and the search (GET /v1/parcels)", () => {
         found.map((r) => r.tab),
         status,
       ).toEqual(tabs);
+    }
+    // R208 (RA9): with an open price, the parcels GOFAST holds are also in `price_answer`
+    await env.q(
+      `insert into core.order_weight_prices (order_id, status, base_total_millimes, base_lines, base_null_lines, previous_total_millimes,
+         total_millimes, lines, null_lines, parcel_ids, asked_at)
+       select p.order_id, 'pending', 0, '[]', '{}', 0, 0, '[]', '{}', array[p.id], now() from core.parcels p where p.id = $1`,
+      [parcels[0]],
+    );
+    for (const [status, tabs] of Object.entries(TABS)) {
+      await env.q("update core.parcels set status = $2 where id = $1", [parcels[0], status]);
+      const held = ["taken", "at_depot", "delivery_failed"].includes(status);
+      const found = await rows("select tab from core.parcel_tab_members() where parcel_id = $1", [
+        parcels[0],
+      ]);
+      expect(
+        found.map((r) => r.tab),
+        status,
+      ).toEqual(held ? [...tabs, "price_answer"] : tabs);
     }
   });
 
@@ -821,13 +840,22 @@ describe("BO-08 RV-02 the deadline has one rule", () => {
           for (const lossOpen of [false, true])
             for (const failedAt of [null, "2027-03-10T09:00:00.000Z"])
               for (const slotStart of [null, "2027-03-11T07:00:00.000Z"])
-                cases.push({ status, orderStatus, attempts, lossOpen, failedAt, slotStart });
+                for (const price of [null, "pending", "refused"])
+                  cases.push({
+                    status,
+                    orderStatus,
+                    attempts,
+                    lossOpen,
+                    failedAt,
+                    slotStart,
+                    price,
+                  });
     const answer = PROVISIONAL.recipientAnswerHours;
     const keep = PROVISIONAL.depotKeepingHours;
     const got = await rows(
       `select n.action, n.deadline_at from jsonb_array_elements($1::jsonb) with ordinality as c(v, i)
         cross join lateral core.parcel_next_step(v ->> 'status', (v ->> 'attempts')::int, (v ->> 'lossOpen')::boolean, (v ->> 'failedAt')::timestamptz,
-          (v ->> 'slotStart')::timestamptz, v ->> 'orderStatus', $2, $3) n order by c.i`,
+          (v ->> 'slotStart')::timestamptz, v ->> 'orderStatus', $2, $3, v ->> 'price') n order by c.i`,
       [JSON.stringify(cases), answer, keep],
     );
     expect(

@@ -1,4 +1,5 @@
 import type { components } from "@fastgo/contract";
+import { weightPriceOf } from "../orders/orders.repo.ts";
 import { agentValidationOf } from "./agent-validation.ts";
 import { exceedsWeightTolerance, isStorableTimestamp, normalizeTrackingCode } from "@fastgo/domain";
 import { sql } from "drizzle-orm";
@@ -402,6 +403,7 @@ export class DispatchReads {
       at_depot: 0,
       lost_damaged: 0,
       agent_validation: 0,
+      price_answer: 0,
     };
     for (const r of tabs) counts[r.tab as ParcelTab] = Number(r.n);
     return {
@@ -485,6 +487,7 @@ export class DispatchReads {
       weight_measured_g: measured,
       weight_over_tolerance: exceedsWeightTolerance(declared, measured),
       return_fee_millimes: Number(p.return_fee_millimes),
+      weight_price: weightPriceOf(p.weight_price),
       loss_declaration: declaration ? declarationOf(declaration) : null,
       delivery_mission: (p.delivery_mission as Schemas["ParcelDeliveryMission"] | null) ?? null,
       agent_validation:

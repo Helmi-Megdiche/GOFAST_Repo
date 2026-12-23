@@ -137,6 +137,7 @@ function build(
     cancel: vi.fn(),
     confirm: vi.fn(),
     edit: vi.fn(),
+    answerWeightPrice: vi.fn(),
     phoneAccount: vi.fn(async () => ({
       kind: opts.phoneKind ?? "none",
       returnBalanceMillimes: opts.returnBalance ?? 0,

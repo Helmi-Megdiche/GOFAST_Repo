@@ -278,7 +278,7 @@ export function assignableLeg(
 }
 
 export type ParcelNextAction =
-  "validateLoss" | "awaitRecipient" | "newAttempt" | "decideReturn" | "handBack";
+  "validateLoss" | "awaitRecipient" | "awaitMerchant" | "newAttempt" | "decideReturn" | "handBack";
 
 /**
  * BO-08 (A08): what staff do next with a parcel, and when the parcel leaves this step. The order of the cases is the contract's
@@ -293,6 +293,8 @@ export function parcelNextStep(
     failedAt: string | null;
     slotStart: string | null;
     orderStatus: OrderStatus;
+    /** R208 (RA9): the order's open price: waiting for the merchant, refused by them, or none. */
+    price: "pending" | "refused" | null;
   },
   settings: { answerHours: number; keepHours: number },
 ): { action: ParcelNextAction | null; deadlineAt: string | null } {
@@ -306,15 +308,21 @@ export function parcelNextStep(
   });
   if (parcel.lossOpen) return of("validateLoss");
   if (parcel.status === "returning") return of("handBack");
+  // R208 (RA9): a parcel that could leave waits for the merchant; refused, staff decide. Due when the depot stops keeping it (D2).
+  const held = () =>
+    of(parcel.price === "pending" ? "awaitMerchant" : "decideReturn", after(settings.keepHours));
+  if (parcel.status === "taken" && parcel.price !== null) return held();
   if (parcel.status !== "delivery_failed" && parcel.status !== "at_depot") return of(null);
   // H4: a parcel found after its order ended has no new attempt.
   const final = parcel.status === "at_depot" && FINAL_ORDER_STATES.includes(parcel.orderStatus);
   if (final || parcel.attempts >= DELIVERY_ATTEMPTS_MAX)
     return of("decideReturn", after(settings.keepHours));
-  if (parcel.slotStart !== null) return of("newAttempt", new Date(parcel.slotStart).toISOString());
-  return parcel.status === "at_depot"
-    ? of("newAttempt", after(settings.keepHours))
-    : of("awaitRecipient", after(settings.answerHours));
+  if (parcel.slotStart === null && parcel.status === "delivery_failed")
+    return of("awaitRecipient", after(settings.answerHours));
+  if (parcel.price !== null) return held();
+  return parcel.slotStart !== null
+    ? of("newAttempt", new Date(parcel.slotStart).toISOString())
+    : of("newAttempt", after(settings.keepHours));
 }
 
 /**

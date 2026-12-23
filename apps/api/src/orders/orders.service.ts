@@ -91,6 +91,8 @@ export const recipientTokenHash = (token: string): string =>
   createHash("sha256").update(token).digest("hex");
 export type CancelRequestIn = components["schemas"]["CancelRequest"];
 export type CancelResultOut = components["schemas"]["CancelResult"];
+export type WeightPriceAnswerIn = components["schemas"]["WeightPriceAnswer"];
+export type WeightPriceOut = components["schemas"]["WeightPrice"];
 
 /** What `core.lock_order` says about an order, with the two settings: all the API needs to decide (R212, R209). */
 export type LockedOrder = {
@@ -309,6 +311,8 @@ export type ListQuery = {
   from?: string;
   to?: string;
   tracking?: string;
+  /** R208 (RA9): only the orders whose price waits for the merchant. */
+  weight_price?: "pending";
   cursor?: string;
   limit: number;
   /** Set for staff only, and only when a staff filter was sent. */
@@ -417,6 +421,13 @@ export interface OrdersPort {
     id: string,
     decide: (stored: EditStored, pricing: EditPricing, credit: EditCredit) => Promise<EditPlan>,
   ): Promise<OrderEditOut>;
+  /** R208 (RA9): `core.answer_weight_price` locks, checks the stored account, the membership and the total, and writes. */
+  answerWeightPrice(
+    actor: Actor,
+    id: string,
+    answer: WeightPriceAnswerIn,
+    now: () => Date,
+  ): Promise<WeightPriceOut>;
   /** Same for the confirmation: `replay` answers the order as it is, `confirm` runs the compare-and-set. */
   confirm(
     actor: Actor,
@@ -1057,6 +1068,15 @@ export class OrdersService {
       },
       this.now, // read by the repo after the lock, not here: a call that waits for the lock must not carry an earlier time (R406)
     );
+  }
+
+  /** R208 (RA9): the merchant answers the price of the measured weight. Replay by state; every check is the database's, under the lock. */
+  async answerWeightPrice(
+    actor: Actor,
+    id: string,
+    body: WeightPriceAnswerIn,
+  ): Promise<WeightPriceOut> {
+    return this.d.port.answerWeightPrice(actor, id, body, this.now);
   }
 
   /** R209: an agent confirms what the system did not. A confirmed order answers 200 again; any other state is 409. */

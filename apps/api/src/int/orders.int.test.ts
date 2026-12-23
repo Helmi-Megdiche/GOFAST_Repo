@@ -297,6 +297,8 @@ describe("definer functions", () => {
       "add_driver_application_file", // GH-62 (0121)
       "address_book_backfill",
       "agent_validation_json", // RA2 (0111): internal
+      "answer_weight_price", // RA9 (0126): the merchant's answer
+      "apply_weight_price", // RA9 (0126): the price of a reweigh, staff only
       "approve_contract", // MER1 (0068): R104, the contract definers, owned by fastgo_invoice_writer, called by the app
       "approve_price_list", // ADM2 (0083): the price grid definers, the same owner
       "approve_role_change", // ADM5 (0089): owned by fastgo_staff_auth, called by the app
@@ -962,6 +964,8 @@ describe("definer functions", () => {
         "close_empty_delivery", // 0097
         "delivery_ready_parcels",
         "recipient_window",
+        "answer_weight_price", // RA9 (0126)
+        "apply_weight_price",
         "parcel_attempts_alert",
         "staff_delivery_code_targets",
         "staff_make_delivery_codes",

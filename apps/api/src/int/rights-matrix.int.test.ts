@@ -890,6 +890,34 @@ const DEFS: Record<string, Def> = {
       };
     },
   },
+  answerWeightPrice: {
+    success: 200,
+    prepare: async () => {
+      // RA9 (R208): the merchant's company order, picked up, with a price that waits.
+      const order = await newOrder(actors.merchant!);
+      await q("update core.parcels set status = 'taken' where order_id = $1", [order.id]);
+      await q("update core.orders set status = 'picked_up' where id = $1", [order.id]);
+      await q(
+        `insert into core.order_weight_prices (order_id, status, base_total_millimes, base_lines, base_null_lines, previous_total_millimes,
+           total_millimes, lines, null_lines, parcel_ids, asked_at)
+         select o.id, 'pending', o.total_millimes, o.lines, o.null_lines, o.total_millimes, o.total_millimes, o.lines, o.null_lines,
+                array(select p.id from core.parcels p where p.order_id = o.id), now() from core.orders o where o.id = $1`,
+        [order.id],
+      );
+      const total = Number(
+        (await q("select total_millimes from core.orders where id = $1", [order.id])).rows[0]
+          .total_millimes,
+      );
+      return {
+        method: "POST",
+        url: `/v1/orders/${order.id}/weight-price`,
+        body: { decision: "accept", total_millimes: total },
+        snapshot: async () =>
+          (await q("select status from core.order_weight_prices where order_id = $1", [order.id]))
+            .rows[0].status as string,
+      };
+    },
+  },
   editOrder: {
     success: 200,
     prepare: async (actor) => {

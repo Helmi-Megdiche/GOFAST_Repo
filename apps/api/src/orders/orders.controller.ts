@@ -28,6 +28,8 @@ import { PROVISIONAL } from "../provisional.ts";
 import {
   type CancelRequestIn,
   type CancelResultOut,
+  type WeightPriceAnswerIn,
+  type WeightPriceOut,
   type OrderCreate,
   type OrderListOut,
   type OrderDetailOut,
@@ -45,6 +47,7 @@ type ListParams = {
   from?: string;
   to?: string;
   tracking?: string;
+  weight_price?: "pending";
   cursor?: string;
   limit?: number | string;
   // BO-03 (GH-221): the staff filters, as the query string gives them (the guard has checked them against the contract).
@@ -122,6 +125,7 @@ export class OrdersController {
       from: query.from,
       to: query.to,
       tracking: query.tracking,
+      weight_price: query.weight_price,
       cursor: query.cursor,
       limit,
       q: query.q,
@@ -164,6 +168,17 @@ export class OrdersController {
     @Req() req: FastifyRequest,
   ): Promise<CancelResultOut> {
     return this.orders.cancel(req.actor!, id, body);
+  }
+
+  @Post("orders/:id/weight-price")
+  @HttpCode(200)
+  @Operation("answerWeightPrice")
+  answerWeightPrice(
+    @Param("id") id: string,
+    @Body() body: WeightPriceAnswerIn,
+    @Req() req: FastifyRequest,
+  ): Promise<WeightPriceOut> {
+    return this.orders.answerWeightPrice(req.actor!, id, body);
   }
 
   @Patch("orders/:id")

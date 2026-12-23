@@ -32,3 +32,28 @@ export function formatKg(grams: number, locale: string): string {
     },
   ).format(grams / 1000);
 }
+
+/** R208 (RA9): the weight a parcel is priced at, the measured one only when it is above the tolerance. */
+export function effectiveWeightG(declaredG: number, measuredG: number | null): number {
+  return exceedsWeightTolerance(declaredG, measuredG) ? measuredG! : declaredG;
+}
+
+type AmountOfLine = { kind: string; millimes: number | null };
+
+/**
+ * R208 (RA9): the base price (the order's before the first reweigh) with its `weight` line replaced, every other line as it was. Null when
+ * either weight line is missing or has no amount: there is no price. A heavier parcel never costs less than the base: a per kilogram price
+ * lowered since the order was made leaves the base price.
+ */
+export function priceWithWeightLine<L extends AmountOfLine>(
+  base: { totalMillimes: number; lines: L[] },
+  weight: L | undefined,
+): { totalMillimes: number; lines: L[] } | null {
+  const old = base.lines.find((l) => l.kind === "weight");
+  if (old?.millimes == null || weight?.millimes == null) return null;
+  if (weight.millimes <= old.millimes) return base;
+  return {
+    totalMillimes: base.totalMillimes - old.millimes + weight.millimes,
+    lines: base.lines.map((l) => (l === old ? weight : l)),
+  };
+}

@@ -511,6 +511,15 @@ describe("GH-49 driver routes", () => {
       "state",
       "addition",
     ],
+    // RA9 (R208): the merchant answers the price of a parcel heavier than declared.
+    [
+      "answerWeightPrice",
+      "POST",
+      "/v1/orders/{id}/weight-price",
+      ["merchant"],
+      "state",
+      "addition",
+    ],
     [
       "editOrder",
       "PATCH",

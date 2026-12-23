@@ -14,6 +14,7 @@ import { sql, type SQL } from "drizzle-orm";
 import type { Db, DeadlockRetryOp, Tx } from "../db/index.ts";
 import { ApiError } from "../http/errors.ts";
 import type { Actor } from "../http/session.ts";
+import { pgCode, pgHint } from "../db/retry.ts";
 import { PricingRepo } from "../pricing/pricing.repo.ts";
 import type {
   EditPricing,
@@ -27,6 +28,8 @@ import {
   type AccountRow,
   type CancelDecision,
   type CancelResultOut,
+  type WeightPriceAnswerIn,
+  type WeightPriceOut,
   type EditPlan,
   type EditCredit,
   type EditStored,
@@ -112,6 +115,7 @@ const ORDER_COLUMNS = sql`
   o.id, o.tracking_number, o.status, o.service, o.payment_mode, o.freight_payer, o.total_millimes, o.lines,
   o.created_at, o.canceled_at, o.cancel_fee, o.cancel_fee_millimes, o.fragile, to_char(o.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as created_cursor,
   o.sender_name, o.sender_phone, o.pickup_slot_start, o.pickup_slot_end, o.address_unconfirmed,
+  core.weight_price_of(o.id) as weight_price,
   coalesce(o.departure_zone_id, pa.zone_id) as departure_zone_id, coalesce(o.arrival_zone_id, ra.zone_id) as arrival_zone_id,
   dz.name as departure_zone_name, az.name as arrival_zone_name,
   ${ETA_AT} as eta_at, pa.line as pickup_line, r.name as recipient_name, r.phone_e164 as recipient_phone, ra.line as recipient_line`;
@@ -863,6 +867,12 @@ export class OrdersRepo implements OrdersPort {
     if (q.from) conds.push(sql`o.created_at >= (${q.from}::date)::timestamp at time zone 'UTC'`);
     if (q.to) conds.push(sql`o.created_at < ((${q.to}::date + 1)::timestamp at time zone 'UTC')`);
     if (q.tracking) conds.push(sql`o.tracking_number = ${q.tracking}`);
+    // R208 (RA9): the row that is pending AND still open (`core.weight_price_open`)
+    if (q.weight_price === "pending")
+      conds.push(
+        sql`exists (select 1 from core.order_weight_prices w where w.order_id = o.id and w.status = 'pending'
+                     and w.id = core.weight_price_open(o.id))`,
+      );
     if (q.staff) conds.push(...staffConditions(q.staff));
     if (q.cursor) {
       const m = TIMED_CURSOR.exec(Buffer.from(q.cursor, "base64url").toString("utf8"));
@@ -931,6 +941,32 @@ export class OrdersRepo implements OrdersPort {
           sql`select core.cancel_order(${id}::uuid, ${decision.expectedStatus}, ${decision.fee}, ${decision.feeMillimes}::bigint, ${now().toISOString()}::timestamptz)`, // the clock is read after the lock (R406)
         );
         return { status: "canceled" as const, fee: decision.fee };
+      }),
+    );
+  }
+
+  answerWeightPrice(
+    actor: Actor,
+    id: string,
+    answer: WeightPriceAnswerIn,
+    now: () => Date,
+  ): Promise<WeightPriceOut> {
+    return this.definer(() =>
+      this.runRetry("answerWeightPrice", actor, async (tx) => {
+        try {
+          const r = await tx.execute(
+            // a total no database holds is simply not the one that waits
+            sql`select core.answer_weight_price(${id}::uuid, ${answer.decision}, ${Math.min(answer.total_millimes, Number.MAX_SAFE_INTEGER)}::bigint, ${now().toISOString()}::timestamptz) as p`,
+          );
+          return weightPriceOf((r.rows as Raw[])[0]!.p)!;
+        } catch (error) {
+          if (pgCode(error) === "55000") {
+            throw pgHint(error) === "quoteChanged"
+              ? new ApiError("RULE_REFUSED", [{ name: "total_millimes", reason: "quoteChanged" }])
+              : new ApiError("STATE_CONFLICT", [{ name: "decision", reason: "notWaiting" }]);
+          }
+          throw error;
+        }
       }),
     );
   }
@@ -1194,6 +1230,19 @@ function pickupSlot(r: Raw): OrderOut["pickup_slot"] {
   return { start_at: iso(r.pickup_slot_start), end_at: iso(r.pickup_slot_end) };
 }
 
+/** The contract's WeightPrice from the JSON of `core.weight_price_of` (its times carry an offset). */
+export function weightPriceOf(json: unknown): WeightPriceOut | null {
+  const p = json as Raw | null | undefined;
+  if (!p) return null;
+  return {
+    status: p.status as WeightPriceOut["status"],
+    previous_total_millimes: int(p.previous_total_millimes),
+    total_millimes: int(p.total_millimes),
+    asked_at: iso(p.asked_at),
+    answered_at: p.answered_at == null ? null : iso(p.answered_at),
+  };
+}
+
 /** The contract's Order from a row and its parcels. The money is integer millimes. */
 export function toOrder(
   r: Raw,
@@ -1213,6 +1262,7 @@ export function toOrder(
     payment_mode: r.payment_mode as OrderOut["payment_mode"],
     freight_payer: r.freight_payer as OrderOut["freight_payer"],
     total_millimes: int(r.total_millimes),
+    weight_price: weightPriceOf(r.weight_price),
     lines: (r.lines as OrderOut["lines"] | null) ?? [],
     created_at: iso(r.created_at),
     eta_at: r.eta_at == null ? null : iso(r.eta_at),

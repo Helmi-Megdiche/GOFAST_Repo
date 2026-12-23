@@ -17,6 +17,7 @@ export const DEADLOCK_RETRY = [
   "createOrder",
   "cancelOrder",
   "confirmOrder",
+  "answerWeightPrice",
   "editOrder",
   "closeMe",
   "deleteAddress",

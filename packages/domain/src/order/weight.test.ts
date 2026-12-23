@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  effectiveWeightG,
+  priceWithWeightLine,
   exceedsWeightTolerance,
   formatKg,
   weightToleranceG,
@@ -41,5 +43,44 @@ describe("WEIGHABLE_PARCEL_STATES (BO-08, R208)", () => {
   it("only a parcel GOFAST holds and has not delivered", () => {
     expect([...WEIGHABLE_PARCEL_STATES]).toEqual(["taken", "at_depot", "delivery_failed"]);
     expect(Object.isFrozen(WEIGHABLE_PARCEL_STATES)).toBe(true);
+  });
+});
+
+describe("R208 RA9 reweighed price", () => {
+  const lines = [
+    { kind: "base", millimes: 7000 },
+    { kind: "weight", millimes: 1000 },
+    { kind: "vat", millimes: null },
+  ];
+  const base = { totalMillimes: 8000, lines };
+
+  it("R208 RA9: takes the measured weight only above the tolerance", () => {
+    expect(effectiveWeightG(3000, null)).toBe(3000);
+    expect(effectiveWeightG(3000, 3500)).toBe(3000);
+    expect(effectiveWeightG(3000, 3501)).toBe(3501);
+    expect(effectiveWeightG(3000, 1000)).toBe(3000);
+  });
+
+  it("R208 RA9: replaces the weight line only and moves the total by its difference", () => {
+    expect(priceWithWeightLine(base, { kind: "weight", millimes: 4000 })).toEqual({
+      totalMillimes: 11000,
+      lines: [lines[0], { kind: "weight", millimes: 4000 }, lines[2]],
+    });
+  });
+
+  it("R208 RA9: a heavier parcel never costs less than the base", () => {
+    const heavier = { totalMillimes: 9000, lines: [lines[0]!, { kind: "weight", millimes: 2000 }] };
+    expect(priceWithWeightLine(heavier, { kind: "weight", millimes: 1000 })).toEqual(heavier);
+  });
+
+  it("R208 RA9: a weight line with no amount, or none at all, gives no price", () => {
+    expect(priceWithWeightLine(base, { kind: "weight", millimes: null })).toBeNull();
+    expect(priceWithWeightLine(base, undefined)).toBeNull();
+    const unpriced = {
+      totalMillimes: 7000,
+      lines: [lines[0]!, { kind: "weight", millimes: null }],
+    };
+    expect(priceWithWeightLine(unpriced, { kind: "weight", millimes: 1000 })).toBeNull();
+    expect(priceWithWeightLine({ totalMillimes: 7000, lines: [lines[0]!] }, lines[1])).toBeNull();
   });
 });
