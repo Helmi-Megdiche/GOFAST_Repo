@@ -188,7 +188,8 @@ QuoteRequest:
       $ref: "common.yaml#/ResourceId"
     promo_code:
       description: >-
-        CMD-10. A promo code to price with. A code that cannot be used is refused with 422 `promoInvalid` (provisional, XA2).
+        CMD-10. A promo code to price with. A code that cannot be used is refused with 422 `promoInvalid` (provisional, XA2). The
+        price has the discount only when the answer names the code in `promo_code`.
       x-cahier: addition
       $ref: "promo-code.yaml#/PromoCodeInput"
 AmountLine:

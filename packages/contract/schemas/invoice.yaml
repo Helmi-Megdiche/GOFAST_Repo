@@ -94,7 +94,7 @@ InvoiceLine:
     net_millimes: { $ref: "common.yaml#/Money" }
     discount_millimes:
       description: >-
-        CMD-10. The promo discount of this line, already taken off `net_millimes`; null when none. A screen or PDF shows the transport
+        CMD-10. The promo discount of a `freight` line, a positive amount already taken off `net_millimes`; null when none. A screen or PDF shows the transport
         before discount, then the discount. Optional until the API sends it (provisional, XA2).
       x-cahier: addition
       oneOf: [{ $ref: "common.yaml#/Money" }, { type: "null" }]

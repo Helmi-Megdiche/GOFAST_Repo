@@ -4,7 +4,7 @@ post:
   description: >-
     CMD-10 (XA2). Stops a code, draft or approved, for good: no new order can use it. Orders that have it keep their discount.
     Written in the audit log (`promoCodeStopped`). Idempotent by key (R202). Refusals, with nothing written: 409 STATE_CONFLICT,
-    reason `alreadyStopped`; 409 KEY_REUSED when the key was used with other content (provisional, XA2).
+    `alreadyStopped` on `status`; 409 KEY_REUSED when the key was used with other content (provisional, XA2).
   tags: [admin]
   x-roles: [operations, admin, management]
   x-replay: key

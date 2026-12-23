@@ -17,7 +17,7 @@ PromoCodeState:
   enum: [draft, scheduled, active, usedUp, ended, stopped]
   description: >-
     Computed by the server. `draft`: not approved yet, even past its end. `scheduled`: approved, before `starts_on`. `active`: usable.
-    `usedUp`: `max_uses` reached. `ended`: past `ends_on`. `stopped`: stopped, final.
+    `usedUp`: `max_uses` reached. `ended`: past `ends_on`. `stopped`: stopped, final. When several fit, `stopped` wins, then `ended`, then `usedUp`.
 PromoCodeNewText:
   type: string
   minLength: 4
