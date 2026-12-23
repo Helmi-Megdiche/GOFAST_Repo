@@ -235,7 +235,7 @@ test("C06: a 401 sends the person to sign-in and back", async ({ page }) => {
   await page.waitForURL(/\/fr\/connexion\?next=%2Fcompte%2Freclamations/);
 });
 
-test("C07 new: the form has no attachment picker, sends the contract body with a key, and opens the claim", async ({
+test("C07 new: without a file the form sends the contract body alone, with a key, and opens the claim", async ({
   page,
 }) => {
   let created = false;
@@ -253,10 +253,9 @@ test("C07 new: the form has no attachment picker, sends the contract body with a
   });
   await page.goto(`/fr/compte/reclamations/nouvelle?commande=${ORDER}`);
   await expect(page.getByLabel("Votre message")).toBeVisible();
-  await expect(main(page).getByRole("button", { name: "Ajouter des pièces jointes" })).toHaveCount(
-    0,
-  );
-  await expect(page.locator('input[type="file"]')).toHaveCount(0);
+  await expect(
+    main(page).getByRole("button", { name: "Ajouter des photos ou un PDF" }),
+  ).toBeVisible();
   await expect(main(page).getByText("Facture")).toHaveCount(0);
   // RV-28: the API gives no declared value, so the rules block neither shows one nor the flat cap.
   await expect(main(page).getByText("Valeur déclarée de la commande")).toHaveCount(0);
@@ -365,7 +364,7 @@ test("C07 new: without ?commande the orders of the API are offered; an unknown o
   expect(api.state.unexpected).toEqual([]);
 });
 
-test("T30 C07 detail: the thread, no attachment and no invoice, reply sends the message alone", async ({
+test("T30 C07 detail: the thread, no file and no invoice, a reply without a file sends the message alone", async ({
   page,
 }) => {
   let replied = false;
@@ -402,9 +401,7 @@ test("T30 C07 detail: the thread, no attachment and no invoice, reply sends the 
       .locator("ul li")
       .filter({ hasText: /Vous|Service client GOFAST/ }),
   ).toHaveCount(2);
-  await expect(main(page).getByRole("button", { name: "Ajouter des pièces jointes" })).toHaveCount(
-    0,
-  );
+  await expect(main(page).getByRole("list", { name: "Pièces jointes" })).toHaveCount(0);
   await expect(main(page).getByText("Facture contestée")).toHaveCount(0);
   await expect(main(page).getByText("Valeur déclarée de la commande")).toHaveCount(0);
   await page.waitForLoadState("networkidle");

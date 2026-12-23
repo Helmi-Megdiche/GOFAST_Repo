@@ -98,6 +98,15 @@ describe("FE-06 contact on the api: the request", () => {
     expect(calls[0]!.form.has("tracking_code")).toBe(false);
   });
 
+  it("sends a file name the proxy's firewall takes (CRS 920120)", async () => {
+    const { port, calls } = setup(() => json(201, CREATED));
+    const file = new File([new Uint8Array(PDF)], "devis d'été;a=1.pdf", {
+      type: "application/pdf",
+    });
+    await port.submit(input({ attachment: file }), "key-1");
+    expect((calls[0]!.form.get("file") as File).name).toBe("devis d’été_a_1.pdf");
+  });
+
   it("sends the chosen file as one part named file, with its bytes", async () => {
     const { port, calls } = setup(() => json(201, CREATED));
     const file = new File([new Uint8Array(PDF)], "devis.pdf", { type: "application/pdf" });

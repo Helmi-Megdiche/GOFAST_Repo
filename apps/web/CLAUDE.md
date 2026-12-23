@@ -246,7 +246,7 @@ Rule: `ProfilePort` has capability flags. A screen with no API route is hidden o
 | C09 close account | on the API (`DELETE /v1/me`, GH-160) | none |
 | C09 Google card | hidden | Google on the API (#9) |
 | C08 address book, saved pickers in the order flow (`addressBookPort()`) | on the API (`/v1/me/addresses`, `/v1/me/recipients`; `cache: "no-store"` on every call, no mock rows, one error screen if either GET fails) | none |
-| C06, C07 claims (`ClaimsPort`) | on the API (`/v1/tickets`; no attachment, no invoice, no declared value: the contract has none; the cap counts the text as sent) | none |
+| C06, C07 claims (`ClaimsPort`) | on the API (`/v1/tickets`, files on `/v1/ticket-attachments`: uploaded one at a time as they are picked, sent by id; no invoice, no declared value: the contract has none; the cap counts the text as sent) | none |
 | C04, C05 invoices | hidden | finance routes (Ala) |
 | P06 pickup points, P07 team (`merchantPort()`) | on the API (`/v1/me/pickup-points`, `/v1/me/team`; `cache: "no-store"`, no mock rows). Only an `admin` (`Me.role`) sees write buttons; the API checks again. Gaps against the mockups: no collection hours, "Par défaut" or "Dernière activité" (not in the data model) | none |
 | C01 home (`homePort()`) | on the API (see "C01 on the API") | an amount-to-settle route; an ETA from the API |

@@ -17,6 +17,15 @@ export type ApiClientOptions = {
   clearSessionOn401?: boolean;
 };
 
+/**
+ * Client timeout of a request that sends a file (the contact form, a claim's attachment). The timer
+ * covers the request up to the answer, and a 5 MB file on a slow mobile uplink (about 2 Mbit/s, 20 s
+ * and more) must not be cut. The API reads a multipart body for 60 s at most
+ * (PROVISIONAL.multipartReadDeadlineMs, apps/api GH-27), so the client waits for that deadline plus
+ * 30 s for the answer: it never gives up before the API does.
+ */
+export const UPLOAD_TIMEOUT_MS = 90_000;
+
 /** A 401 from POST /v1/sessions is a wrong password, not an ended session: it keeps the copy. */
 function isSignInAttempt(request: Request): boolean {
   return request.method === "POST" && new URL(request.url).pathname === "/v1/sessions";

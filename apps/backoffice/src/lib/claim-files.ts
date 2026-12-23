@@ -1,6 +1,7 @@
 import type { components } from "@fastgo/contract";
 import type { StepAnswerOf } from "./answers";
 import { createApiClient, type ApiClient } from "./api";
+import { wireName } from "./file-name";
 
 // BO-12 DR21 T30: the files of a claim. Upload first, then send the ids with the message; a file is read through its claim only.
 
@@ -73,7 +74,7 @@ export async function uploadAttachment(
       body: { file: file as unknown as string },
       bodySerializer: () => {
         const form = new FormData();
-        form.append("file", file);
+        form.append("file", file, wireName(file.name));
         return form;
       },
     });

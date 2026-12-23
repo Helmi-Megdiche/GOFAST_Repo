@@ -1,3 +1,5 @@
+import { saveBlob } from "../save-blob";
+
 /**
  * CSV files the merchant downloads (MER7): UTF-8 with a BOM, semicolons, CRLF, for Excel. A cell
  * that a spreadsheet would run as a formula (= + - @, tab, line feed or carriage return first) is prefixed
@@ -24,12 +26,5 @@ export function csvAmount(millimes: number, locale: string): string {
 
 /** Browser only: saves the text as a file. */
 export function downloadCsv(fileName: string, content: string): void {
-  const url = URL.createObjectURL(new Blob([content], { type: "text/csv;charset=utf-8" }));
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = fileName;
-  document.body.append(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  saveBlob(fileName, new Blob([content], { type: "text/csv;charset=utf-8" }));
 }
