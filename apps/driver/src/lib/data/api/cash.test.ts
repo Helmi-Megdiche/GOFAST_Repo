@@ -46,6 +46,8 @@ const wireSession = (
   driver_confirmed_at: null,
   driver_agreed: null,
   driver_reason: null,
+  driver_answer_due_at: null,
+  settled_without_driver: false,
   resolution: null,
   escalation: null,
   receipts: [],
@@ -90,6 +92,19 @@ function setup(handler: (request: Request) => Promise<Response>, signedIn = true
 const bodyOf = async (request: Request) => JSON.parse(await request.clone().text()) as unknown;
 
 beforeEach(() => vi.clearAllMocks());
+
+describe("R702 GH-466 the answer delay", () => {
+  it("toSession keeps the due time and the settled-without-the-driver mark", () => {
+    const mapped = toSession(
+      wireSession({
+        driver_answer_due_at: "2026-12-18T16:00:00Z",
+        settled_without_driver: true,
+      }),
+    );
+    expect(mapped.driverAnswerDueAt).toBe("2026-12-18T16:00:00Z");
+    expect(mapped.settledWithoutDriver).toBe(true);
+  });
+});
 
 describe("LIV-09 cash session mapping (contract CashSession to the screens' session)", () => {
   it("LIV-09 maps the totals, the ceilings, the due time and the late mark", () => {
@@ -169,6 +184,20 @@ describe("LIV-09 reads", () => {
     expect(out).toHaveLength(2);
     expect(urls[0]).toContain("status=open&status=declared");
     expect(urls[1]).toContain("cursor=c2");
+  });
+
+  it("R702 GH-466 the settled gaps still to answer are asked with their own filter", async () => {
+    const urls: string[] = [];
+    const { port } = setup(async (request) => {
+      urls.push(request.url);
+      return json(200, {
+        items: [wireSession({ status: "closed", settled_without_driver: true })],
+        next_cursor: null,
+      });
+    });
+    expect(await port.settledUnanswered()).toHaveLength(1);
+    expect(urls[0]).toContain("settled_unanswered=true");
+    expect(urls[0]).not.toContain("status=");
   });
 
   it("LIV-09 a failed read throws, never an empty list (RV-28)", async () => {

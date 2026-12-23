@@ -82,6 +82,15 @@ describe("DR34 the cards of A33", () => {
       ["other", ["brand_new_setting"]],
     ]);
   });
+  it("R702 GH-466: the driver's answer delay sits in the cash card, after the handover cut-off", () => {
+    const groups = groupSettings([
+      setting("cash_answer_hours"),
+      setting("cash_handover_cutoff_hour"),
+    ]);
+    expect(groups.map((g) => [g.group, g.items.map((s) => s.setting)])).toEqual([
+      ["cash", ["cash_handover_cutoff_hour", "cash_answer_hours"]],
+    ]);
+  });
   it("R212 R504 R505 BO-13: the four fees have their own card, after the thresholds", () => {
     const groups = groupSettings(
       [

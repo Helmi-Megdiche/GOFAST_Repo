@@ -7,6 +7,8 @@ post:
     and whatever the answer. Idempotent by key (R202). Not in the cahier's table (addition). Refusals, with nothing written: 409
     STATE_CONFLICT, reason `notCounted` (the session is not `counted`); 422 RULE_REFUSED, reason `reasonRequired` on `reason` (`agree` is false
     and, after trimming, no reason is given). 409 KEY_REUSED when the key was used with other content. Another driver's session answers 404.
+    A late answer: on a session settled without the driver (`settled_without_driver`) that they have not answered yet, the answer is kept and the
+    receipts are issued, and the status and the decisions do not change. A second answer is 409 `notCounted`.
   tags: [cash]
   x-roles: [driver]
   x-replay: key
@@ -22,7 +24,7 @@ post:
         schema: { $ref: "../schemas/cash.yaml#/CashConfirmRequest" }
   responses:
     "200":
-      description: The session is `closed` or `gapPending`. A replay with the same key and content answers 200 with the same body.
+      description: The session is `closed` or `gapPending` (`escalated` too for a late answer). A replay with the same key and content answers 200 with the same body.
       content:
         application/json:
           schema: { $ref: "../schemas/cash.yaml#/CashSession" }

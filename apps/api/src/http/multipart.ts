@@ -244,7 +244,15 @@ export function registerMultipart(
       const uploads: Upload[] = [];
       const reading: Promise<void>[] = [];
 
+      // busboy types the name as a string but gives undefined for `name=""`: the answer would then have no field name.
+      const unnamed = (name: string | undefined): boolean => name === undefined || name === "";
+
       bb.on("file", (name, stream, info) => {
+        if (unnamed(name)) {
+          stream.resume();
+          finish(refuse([{ name: "body", reason: "invalidBody" }]));
+          return;
+        }
         if (!fileFields.has(name)) {
           stream.resume();
           finish(refuse([{ name, reason: "unexpectedFile" }]));
@@ -282,7 +290,8 @@ export function registerMultipart(
         );
       });
       bb.on("field", (name, value, info) => {
-        if (info.nameTruncated) return finish(refuse([{ name: "body", reason: "invalidBody" }]));
+        if (info.nameTruncated || unnamed(name))
+          return finish(refuse([{ name: "body", reason: "invalidBody" }]));
         if (info.valueTruncated) return finish(refuse([{ name, reason: "maxLength" }]));
         if (fileFields.has(name)) return finish(refuse([{ name, reason: "type" }]));
         if (Object.hasOwn(body, name)) return finish(refuse([{ name, reason: "duplicate" }]));

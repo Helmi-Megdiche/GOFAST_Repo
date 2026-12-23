@@ -128,6 +128,7 @@ const SETTINGS = [
   setting("cash_ceiling_b2c_millimes", "millimes", 500_000),
   setting("cash_warn_percent", "percent", 80, { minimum: 1, maximum: 100 }),
   setting("cash_handover_cutoff_hour", "hour", 20, { maximum: 23 }),
+  setting("cash_answer_hours", "hours", 48),
   setting("auto_confirm_max_millimes", "millimes", null, { nullable: true }),
   setting("auto_confirm_refusals_count", "count", 3, { nullable: true, minimum: 1, maximum: 1000 }),
   setting("auto_confirm_refusals_days", "days", 30, { minimum: 1, maximum: 365 }),

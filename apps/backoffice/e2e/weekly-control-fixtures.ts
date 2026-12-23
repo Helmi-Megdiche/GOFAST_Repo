@@ -44,6 +44,7 @@ export const GAPS: WeeklyControl["cash_gaps"] = [
     driver_agreed: true,
     driver_confirmed_at: "2026-12-15T17:20:00Z",
     driver_reason: null,
+    settled_without_driver: false,
     status: "closed",
     escalation: {
       decision: "unjustified",
@@ -70,6 +71,7 @@ export const GAPS: WeeklyControl["cash_gaps"] = [
     driver_agreed: true,
     driver_confirmed_at: "2026-12-18T16:50:00Z",
     driver_reason: null,
+    settled_without_driver: false,
     status: "closed",
     escalation: null,
     resolution: {
@@ -92,6 +94,7 @@ export const GAPS: WeeklyControl["cash_gaps"] = [
     driver_agreed: false,
     driver_confirmed_at: "2026-12-19T17:10:00Z",
     driver_reason: "J'ai remis 200 dinars, pas 180",
+    settled_without_driver: false,
     status: "closed",
     escalation: null,
     resolution: {

@@ -3367,7 +3367,8 @@
         "gapPending": "Gap to justify",
         "escalated": "Gap sent to management",
         "closed": "Closed",
-        "late": "Handover late, COD blocked"
+        "late": "Handover late, COD blocked",
+        "unanswered": "No answer"
       },
       "open": "Open {name}'s cash desk",
       "panel": {
@@ -3396,7 +3397,14 @@
         "stateWarn": "Close to the ceiling",
         "stateReached": "Ceiling reached",
         "ceilingReached": "Ceiling reached: the driver gets no new cash mission until the cash is handed over.",
-        "labelled": "{label}: <value></value>"
+        "labelled": "{label}: <value></value>",
+        "answerDue": "The driver can answer until <when></when>.",
+        "unanswered": "No answer from the driver since the count of <when></when>.",
+        "settledWithoutDriver": "Decided without the driver's answer",
+        "answerTitle": "Driver's answer",
+        "lateAnswerTitle": "Driver's late answer",
+        "agreed": "Agrees with the count",
+        "disagreed": "Disagrees with the count"
       },
       "resolve": {
         "legend": "Decision",
@@ -3410,7 +3418,11 @@
         "submitUnjustified": "Close as unjustified",
         "sending": "Sending…",
         "note": "For the accountant and management only. Whoever counts cannot validate the gap.",
-        "done": "The decision is saved."
+        "done": "The decision is saved.",
+        "withoutTitle": "Settle without the driver",
+        "noteLabel": "Note (required, kept in the audit log)",
+        "notePlaceholder": "Explain why you settle without the driver",
+        "noteMissing": "Write the note before you confirm."
       },
       "count": {
         "title": "Count the handover",
@@ -3434,7 +3446,9 @@
         "busy": "The service is busy. Try again in a moment.",
         "notFound": "This cash desk cannot be found.",
         "invalid": "The information sent is not valid.",
-        "unavailable": "The service does not answer. Try again."
+        "unavailable": "The service does not answer. Try again.",
+        "awaitingDriver": "The driver can still answer. Wait until the time is up.",
+        "driverAnswered": "The driver has answered in the meantime. Read the answer before you decide."
       }
     },
     "invoices": {
@@ -4652,7 +4666,8 @@
         "cancel_fee_millimes": "Cancellation fee after the driver has arrived",
         "retry_fee_millimes": "Fee for a new delivery attempt",
         "return_fee_millimes": "Return fee to the sender, per parcel",
-        "travel_fee_millimes": "Travel fee, pickup impossible"
+        "travel_fee_millimes": "Travel fee, pickup impossible",
+        "cash_answer_hours": "Time the driver has to answer a cash gap"
       },
       "words": {
         "state_open": "Open",
@@ -6350,6 +6365,9 @@
       "pendingDeclared": "Hand-over of <amount></amount> declared. Waiting for the count.",
       "pendingCounted": "Your cash was counted. Answer the count.",
       "pendingOpen": "View the hand-over",
+      "settledTitle": "Gap handled without you",
+      "settledBody": "The gap in the cash counted on <when></when> was handled without your answer. You can still answer.",
+      "settledOpen": "Answer",
       "loadError": "The cash could not be loaded.",
       "loadRetry": "Try again",
       "queuedBlock": "A cash entry is waiting to be sent. Send it before you hand over your cash."
@@ -6399,7 +6417,12 @@
         "offline": "No network. Try again when it is back."
       },
       "escalatedTitle": "Handover passed to management",
-      "escalatedBody": "Management is handling the gap."
+      "escalatedBody": "Management is handling the gap.",
+      "answerBefore": "Answer before <when></when>, otherwise GOFAST decides without you.",
+      "answerOverdue": "The time to answer is over (<when></when>). GOFAST may decide without you: answer now.",
+      "settledWithout": "GOFAST handled this gap without your answer. You can still answer: your answer is kept with the decision.",
+      "lateTitle": "Answer saved",
+      "lateBody": "GOFAST had already decided on this gap without your answer. Your answer is kept with it."
     },
     "position": {
       "iphoneSharing": "Position shared, app open",

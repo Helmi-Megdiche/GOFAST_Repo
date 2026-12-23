@@ -35,6 +35,8 @@ export const cashSession = (
   driver_confirmed_at: null,
   driver_agreed: null,
   driver_reason: null,
+  driver_answer_due_at: null,
+  settled_without_driver: false,
   resolution: null,
   escalation: null,
   receipts: [],

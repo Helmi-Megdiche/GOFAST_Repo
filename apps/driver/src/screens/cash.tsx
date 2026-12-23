@@ -4,7 +4,7 @@ import { useLocale, useTranslations } from "use-intl";
 import { millimesInputText } from "@fastgo/domain";
 import { formatDate } from "@fastgo/i18n";
 import { Alert, Badge, Button, Icon, Ltr, cn } from "@fastgo/ui";
-import { Money } from "@/components/format";
+import { DateTime, Money } from "@/components/format";
 import { useMissions } from "@/components/missions-provider";
 import type { CashCeiling, CashSegment, CashSession } from "@/lib/data";
 import { useCash } from "@/lib/use-cash";
@@ -79,21 +79,30 @@ export function CashScreen() {
       ) : (
         <OpenSession session={open} queued={queued} />
       )}
-      {pending === null ? null : (
-        <section className="mx-4 mb-4 flex flex-col gap-2 rounded-2xl border border-line bg-surface p-4">
-          <h2 className="font-semibold">{t("pendingTitle")}</h2>
+      {pending.map((session) => (
+        <section
+          key={session.id}
+          className="mx-4 mb-4 flex flex-col gap-2 rounded-2xl border border-line bg-surface p-4"
+        >
+          <h2 className="font-semibold">
+            {session.settledWithoutDriver ? t("settledTitle") : t("pendingTitle")}
+          </h2>
           <p className="text-sm">
-            {pending.status === "declared"
-              ? t.rich("pendingDeclared", {
-                  amount: () => <Money millimes={pending.declaredMillimes ?? 0} />,
+            {session.settledWithoutDriver
+              ? t.rich("settledBody", {
+                  when: () => <DateTime value={session.countedAt ?? session.openedAt} />,
                 })
-              : t("pendingCounted")}
+              : session.status === "declared"
+                ? t.rich("pendingDeclared", {
+                    amount: () => <Money millimes={session.declaredMillimes ?? 0} />,
+                  })
+                : t("pendingCounted")}
           </p>
-          <Button as={Link} to={`/${locale}/caisse/remise/${pending.id}`} variant="secondary">
-            {t("pendingOpen")}
+          <Button as={Link} to={`/${locale}/caisse/remise/${session.id}`} variant="secondary">
+            {session.settledWithoutDriver ? t("settledOpen") : t("pendingOpen")}
           </Button>
         </section>
-      )}
+      ))}
     </div>
   );
 }

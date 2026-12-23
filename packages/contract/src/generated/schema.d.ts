@@ -215,7 +215,7 @@ export interface paths {
         put?: never;
         /**
          * Agree or disagree with the count
-         * @description FIN-06, R702, D8. The driver answers the cashier's count. Agreeing with a gap of 0 closes the session; any other answer makes it `gapPending`. The two digital receipts (one for the driver, one for the cashier, R702, D8, T27) are issued at this step in every case, whatever the gap and whatever the answer. Idempotent by key (R202). Not in the cahier's table (addition). Refusals, with nothing written: 409 STATE_CONFLICT, reason `notCounted` (the session is not `counted`); 422 RULE_REFUSED, reason `reasonRequired` on `reason` (`agree` is false and, after trimming, no reason is given). 409 KEY_REUSED when the key was used with other content. Another driver's session answers 404.
+         * @description FIN-06, R702, D8. The driver answers the cashier's count. Agreeing with a gap of 0 closes the session; any other answer makes it `gapPending`. The two digital receipts (one for the driver, one for the cashier, R702, D8, T27) are issued at this step in every case, whatever the gap and whatever the answer. Idempotent by key (R202). Not in the cahier's table (addition). Refusals, with nothing written: 409 STATE_CONFLICT, reason `notCounted` (the session is not `counted`); 422 RULE_REFUSED, reason `reasonRequired` on `reason` (`agree` is false and, after trimming, no reason is given). 409 KEY_REUSED when the key was used with other content. Another driver's session answers 404. A late answer: on a session settled without the driver (`settled_without_driver`) that they have not answered yet, the answer is kept and the receipts are issued, and the status and the decisions do not change. A second answer is 409 `notCounted`.
          */
         post: operations["confirmCashCount"];
         delete?: never;
@@ -275,7 +275,7 @@ export interface paths {
         put?: never;
         /**
          * Resolve a cash gap
-         * @description FIN-06, DR29, R704, R705, CC2. The accountant or management settles a session in `gapPending` (or `escalated`) with a decision and a reason. Justified closes the session. Unjustified by the accountant makes it `escalated` (R704); unjustified by management closes it. The person who counted the cash cannot resolve it: 403 SAME_ACTOR, reason `countedBySelf` (R705, CC2). Idempotent by key (R202). Refusals, with nothing written: 409 STATE_CONFLICT, reason `notPending` (the session has no gap to resolve; an accountant on an `escalated` session also gets 409 `notPending`, only management decides it, R704); 422 RULE_REFUSED, reason `reasonRequired` on `reason` (blank after trimming). 409 KEY_REUSED when the key was used with other content. An unjustified decision by the accountant is also kept in `escalation`.
+         * @description FIN-06, DR29, R704, R705, CC2. The accountant or management settles a session in `gapPending` (or `escalated`) with a decision and a reason. Justified closes the session. Unjustified by the accountant makes it `escalated` (R704); unjustified by management closes it. The person who counted the cash cannot resolve it: 403 SAME_ACTOR, reason `countedBySelf` (R705, CC2). Idempotent by key (R202). Refusals, with nothing written: 409 STATE_CONFLICT, reason `notPending` (the session has no gap to resolve; an accountant on an `escalated` session also gets 409 `notPending`, only management decides it, R704); 422 RULE_REFUSED, reason `reasonRequired` on `reason` (blank after trimming). 409 KEY_REUSED when the key was used with other content. An unjustified decision by the accountant is also kept in `escalation`. A driver who never answers (Helmi, 23 Dec 2026; the cahier is silent): a `counted` session with a gap is settled the same way, by the same roles, with `without_driver_answer` true, once `driver_answer_due_at` is reached. It is then `settled_without_driver`, and the audit log keeps the reason. 409 STATE_CONFLICT with that flag: reason `awaitingDriver` (the driver may still answer), `driverAnswered` (the driver answered meanwhile, read the answer first), `notPending` (no gap, or already settled). Without the flag a `counted` session is `notPending`.
          */
         post: operations["resolveCashGap"];
         delete?: never;
@@ -3842,7 +3842,7 @@ export interface components {
             id: components["schemas"]["ResourceId"];
             name: string;
         };
-        /** @description A digital receipt (D8, R702, T27). Two are issued when the driver answers the count (`confirm`), whatever the gap and whatever the answer: one for the driver and one for the cashier. Its content (time, declared amount, counted amount, who counted, D8) is read from the session. */
+        /** @description A digital receipt (D8, R702, T27). Two are issued when the driver answers the count (`confirm`, also after the gap was settled without them), whatever the gap and whatever the answer: one for the driver and one for the cashier. Its content (time, declared amount, counted amount, who counted, D8) is read from the session. */
         CashReceipt: {
             issued_at: components["schemas"]["UtcTimestamp"];
             number: string;
@@ -3857,11 +3857,13 @@ export interface components {
             decision: "justified" | "unjustified";
             reason: string;
         };
-        /** @description R704, R705. The accountant or management settles a gap with a reason. */
+        /** @description R704, R705. The accountant or management settles a gap with a reason. `without_driver_answer` true is needed to settle a `counted` session whose driver has not answered in time, and is refused once the driver has answered: nobody settles without reading that answer. */
         CashResolveRequest: {
             /** @enum {string} */
             decision: "justified" | "unjustified";
             reason: string;
+            /** @description Absent is false. */
+            without_driver_answer?: boolean;
         };
         /**
          * @description The cash segment of a collection (R304, D8): `b2b` is a merchant order, COD included; `b2c` is a private customer. Each segment has its own ceiling.
@@ -3890,6 +3892,8 @@ export interface components {
             driver: components["schemas"]["CashParty"];
             /** @description Whether the driver agreed with the count (R702). Null until they answered. */
             driver_agreed: boolean | null;
+            /** @description Until when the driver may answer before the gap can be settled without them: `counted_at` plus the setting `cash_answer_hours` (Helmi, 23 Dec 2026: 48 hours; the cahier is silent). Only for a `counted` session whose gap is not 0. Null in any other case. */
+            driver_answer_due_at: components["schemas"]["UtcTimestamp"] | null;
             driver_confirmed_at: components["schemas"]["UtcTimestamp"] | null;
             /** @description The driver's reason when they disagreed. Null otherwise. */
             driver_reason: string | null;
@@ -3907,6 +3911,8 @@ export interface components {
             receipts: components["schemas"]["CashReceipt"][];
             /** @description Null until the gap is resolved (R704, R705). When management closes an escalated session, this is management's decision. */
             resolution: components["schemas"]["CashResolution"] | null;
+            /** @description True when the first decision on the gap was taken because the driver had not answered in time. It stays true when the driver answers later: `driver_confirmed_at`, `driver_agreed` and `driver_reason` then hold that late answer, which changes no decision. */
+            settled_without_driver: boolean;
             status: components["schemas"]["CashSessionStatus"];
         };
         CashSessionList: {
@@ -3915,7 +3921,7 @@ export interface components {
             next_cursor: string | null;
         };
         /**
-         * @description FIN-06, R701-R705. `open` (the driver collects) to `declared` (the driver declared the amount handed over) to `counted` (the cashier counted; the driver agrees or not) to `closed` when the driver agrees and the gap is 0, else `gapPending` (the gap is not 0, or the driver disagreed). From `gapPending` the accountant or management resolves: justified closes it; unjustified by the accountant makes it `escalated` (R704); management decides an `escalated` session, and its decision closes it.
+         * @description FIN-06, R701-R705. `open` (the driver collects) to `declared` (the driver declared the amount handed over) to `counted` (the cashier counted; the driver agrees or not) to `closed` when the driver agrees and the gap is 0, else `gapPending` (the gap is not 0, or the driver disagreed). From `gapPending` the accountant or management resolves: justified closes it; unjustified by the accountant makes it `escalated` (R704); management decides an `escalated` session, and its decision closes it. A `counted` session with a gap that the driver left without an answer until `driver_answer_due_at` is settled the same way, without the driver (`settled_without_driver`).
          * @enum {string}
          */
         CashSessionStatus: "open" | "declared" | "counted" | "gapPending" | "escalated" | "closed";
@@ -7192,10 +7198,10 @@ export interface components {
             items: components["schemas"]["Setting"][];
         };
         /**
-         * @description One setting of the platform. Cash: `cash_ceiling_b2b_millimes` and `cash_ceiling_b2c_millimes` (R304, the cash one driver may hold for merchants and for individuals), `cash_warn_percent` (R701, the share of the ceiling that warns), `cash_handover_cutoff_hour` (R304, the hour in Africa/Tunis, the day after, when a handover is late). Risk: `auto_confirm_max_millimes` (an order above it waits for a manual confirmation), `auto_confirm_refusals_count` and `auto_confirm_refusals_days` (R209, BO-05, PROVISIONAL: a customer with that many orders refused by the recipient in that many days waits for a manual confirmation; a null count turns the check off), `mission_offer_seconds` and `mission_refusals_alert` (R303), `driver_presence_seconds` (R302), `proof_distance_alert_m` (R403), `driver_alerts_escalate_count` and `driver_alerts_window_hours` (R404). Delivery promise (SUI-01): `promise_express_hours` (hours after the pickup) and `promise_standard_days` (the midnight in Africa/Tunis that many days after the day of the pickup). Confirmation (R210, 15 and 60 minutes at first): `confirm_alert_express_minutes` and `confirm_alert_standard_minutes` (every service other than Express), the minutes an order may stay `received` before the agents are alerted. Express is always strictly sooner: a request that would break this with the other value in force is refused (`VALIDATION_FAILED`, field `value`, reason `invalid`), and an approval that would break it, because the other value changed since the request, is refused (`STATE_CONFLICT`, reason `outdated`). VAT and stamp are not in the list: they wait for the accountant's written answer (reponses-gofast.md). The accounting rights of DR34 come with the staff accounts (ADM5). Fees (RA3, BO-13), 0 to 100000000 millimes, 0 is free: `cancel_fee_millimes` (R212), `retry_fee_millimes` (R504, a new delivery attempt), `return_fee_millimes` (R504, one returned parcel) and `travel_fee_millimes` (R505, a pickup made impossible by the customer). A new attempt, a return and a travel fee keep the amount the customer was shown: the quote holds them (`Quote.announced_fees`) and the order takes them from the quote, or, without one, from the settings at its creation. The cancel fee is the setting at the cancel, and the cancel is refused when it is not the amount the customer saw.
+         * @description One setting of the platform. Cash: `cash_ceiling_b2b_millimes` and `cash_ceiling_b2c_millimes` (R304, the cash one driver may hold for merchants and for individuals), `cash_warn_percent` (R701, the share of the ceiling that warns), `cash_handover_cutoff_hour` (R304, the hour in Africa/Tunis, the day after, when a handover is late), `cash_answer_hours` (48 at first, the hours a driver has to answer a cash count with a gap before it is settled without them). Risk: `auto_confirm_max_millimes` (an order above it waits for a manual confirmation), `auto_confirm_refusals_count` and `auto_confirm_refusals_days` (R209, BO-05, PROVISIONAL: a customer with that many orders refused by the recipient in that many days waits for a manual confirmation; a null count turns the check off), `mission_offer_seconds` and `mission_refusals_alert` (R303), `driver_presence_seconds` (R302), `proof_distance_alert_m` (R403), `driver_alerts_escalate_count` and `driver_alerts_window_hours` (R404). Delivery promise (SUI-01): `promise_express_hours` (hours after the pickup) and `promise_standard_days` (the midnight in Africa/Tunis that many days after the day of the pickup). Confirmation (R210, 15 and 60 minutes at first): `confirm_alert_express_minutes` and `confirm_alert_standard_minutes` (every service other than Express), the minutes an order may stay `received` before the agents are alerted. Express is always strictly sooner: a request that would break this with the other value in force is refused (`VALIDATION_FAILED`, field `value`, reason `invalid`), and an approval that would break it, because the other value changed since the request, is refused (`STATE_CONFLICT`, reason `outdated`). VAT and stamp are not in the list: they wait for the accountant's written answer (reponses-gofast.md). The accounting rights of DR34 come with the staff accounts (ADM5). Fees (RA3, BO-13), 0 to 100000000 millimes, 0 is free: `cancel_fee_millimes` (R212), `retry_fee_millimes` (R504, a new delivery attempt), `return_fee_millimes` (R504, one returned parcel) and `travel_fee_millimes` (R505, a pickup made impossible by the customer). A new attempt, a return and a travel fee keep the amount the customer was shown: the quote holds them (`Quote.announced_fees`) and the order takes them from the quote, or, without one, from the settings at its creation. The cancel fee is the setting at the cancel, and the cancel is refused when it is not the amount the customer saw.
          * @enum {string}
          */
-        SettingName: "cash_ceiling_b2b_millimes" | "cash_ceiling_b2c_millimes" | "cash_warn_percent" | "cash_handover_cutoff_hour" | "auto_confirm_max_millimes" | "auto_confirm_refusals_count" | "auto_confirm_refusals_days" | "mission_offer_seconds" | "mission_refusals_alert" | "driver_presence_seconds" | "proof_distance_alert_m" | "driver_alerts_escalate_count" | "driver_alerts_window_hours" | "promise_express_hours" | "promise_standard_days" | "confirm_alert_express_minutes" | "confirm_alert_standard_minutes" | "cancel_fee_millimes" | "retry_fee_millimes" | "return_fee_millimes" | "travel_fee_millimes";
+        SettingName: "cash_ceiling_b2b_millimes" | "cash_ceiling_b2c_millimes" | "cash_warn_percent" | "cash_handover_cutoff_hour" | "cash_answer_hours" | "auto_confirm_max_millimes" | "auto_confirm_refusals_count" | "auto_confirm_refusals_days" | "mission_offer_seconds" | "mission_refusals_alert" | "driver_presence_seconds" | "proof_distance_alert_m" | "driver_alerts_escalate_count" | "driver_alerts_window_hours" | "promise_express_hours" | "promise_standard_days" | "confirm_alert_express_minutes" | "confirm_alert_standard_minutes" | "cancel_fee_millimes" | "retry_fee_millimes" | "return_fee_millimes" | "travel_fee_millimes";
         /**
          * @description What the integer counts. `hour` is an hour of the day (0 to 23) in Africa/Tunis; `hours`, `days` and `minutes` are durations.
          * @enum {string}
@@ -7865,6 +7871,8 @@ export interface components {
             /** @description The decision that closed the gap. Null while it is open. */
             resolution: components["schemas"]["CashResolution"] | null;
             session_id: components["schemas"]["ResourceId"];
+            /** @description True when the gap was decided because the driver had not answered in time. Stays true when they answer later. */
+            settled_without_driver: boolean;
             status: components["schemas"]["CashSessionStatus"];
         };
         WeeklyControl: {
@@ -8456,6 +8464,8 @@ export interface operations {
                 late?: boolean;
                 /** @description Page size. Default 20, maximum 100. Both are provisional values of the settings; the schema keeps the provisional maximum. */
                 limit?: components["parameters"]["Limit"];
+                /** @description True keeps the sessions settled without the driver (`settled_without_driver`) that they have not answered yet, false the others. The driver app finds with it the counts that can still take a late answer. */
+                settled_unanswered?: boolean;
                 /** @description Repeatable. Keeps the sessions in any of these states. */
                 status?: components["schemas"]["CashSessionStatus"][];
             };
@@ -8525,7 +8535,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The session is `closed` or `gapPending`. A replay with the same key and content answers 200 with the same body. */
+            /** @description The session is `closed` or `gapPending` (`escalated` too for a late answer). A replay with the same key and content answers 200 with the same body. */
             200: {
                 headers: {
                     [name: string]: unknown;

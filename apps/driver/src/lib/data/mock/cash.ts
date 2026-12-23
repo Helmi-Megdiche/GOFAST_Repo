@@ -180,6 +180,8 @@ function emptySession(driverId: string, at: number): MockSession {
     driverConfirmedAt: null,
     driverAgreed: null,
     driverReason: null,
+    driverAnswerDueAt: null,
+    settledWithoutDriver: false,
     receipts: [],
     entries: [],
     entered: {},
@@ -217,6 +219,12 @@ export function createMockCashPort(auth: Pick<DriverAuthPort, "currentSession">)
         .filter((s) => statuses.length === 0 || statuses.includes(s.status))
         .sort((a, b) => Date.parse(b.openedAt) - Date.parse(a.openedAt))
         .map((s) => ({ ...present(s, all, at), entries: [] }));
+    },
+
+    async settledUnanswered() {
+      return (await this.sessions()).filter(
+        (s) => s.settledWithoutDriver && s.driverConfirmedAt === null,
+      );
     },
 
     async session(sessionId) {
@@ -258,7 +266,9 @@ export function createMockCashPort(auth: Pick<DriverAuthPort, "currentSession">)
         return row.confirm.content === content
           ? { ok: true, value: present(row, sessions, now()) }
           : fail("invalidRequest");
-      if (row.status !== "counted") return fail("notCounted");
+      // A late answer (GH-466): the gap was settled without them; it is kept and changes no decision.
+      const late = row.settledWithoutDriver && row.driverConfirmedAt === null;
+      if (row.status !== "counted" && !late) return fail("notCounted");
       const reason = (answer.reason ?? "").trim();
       if (!answer.agree && reason === "") return fail("reasonRequired");
       const at = now();
@@ -266,7 +276,8 @@ export function createMockCashPort(auth: Pick<DriverAuthPort, "currentSession">)
       const number = (party: string) => `RC-${party}-${row.id.slice(0, 6).toUpperCase()}`;
       const next: MockSession = {
         ...row,
-        status: closed ? "closed" : "gapPending",
+        status: late ? row.status : closed ? "closed" : "gapPending",
+        driverAnswerDueAt: null,
         driverConfirmedAt: iso(at),
         driverAgreed: answer.agree,
         driverReason: answer.agree ? null : reason,

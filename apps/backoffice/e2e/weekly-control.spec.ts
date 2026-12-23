@@ -4,6 +4,7 @@ import { indicators } from "./indicators-fixtures";
 import {
   EMPTY,
   MARK,
+  GAPS,
   OPEN_GAPS,
   OTHER_MARK,
   recentWeeks,
@@ -188,6 +189,25 @@ test("T46 R706: the three lists and the totals are exactly those of the answer",
   await expect(page.locator('nav a[href*="controle"]')).toHaveCount(0);
   expect(asked).toEqual([{ method: "GET", week: "2026-12-14", body: null }]);
   expect(fake.unexpected).toEqual([]);
+});
+
+test("R702 R704 DR29 T27: a gap settled without the driver is marked in its status cell", async ({
+  page,
+}) => {
+  const [first, second, third] = GAPS;
+  const silent = {
+    ...second!,
+    settled_without_driver: true,
+    driver_agreed: null,
+    driver_confirmed_at: null,
+  };
+  await signIn(page, "management", { over: { cash_gaps: [first!, silent, third!] } });
+  await page.goto(PAGE);
+  const gaps = card(page, "Écarts de caisse");
+  await expect(gaps.locator('tr[data-session="cs-2"] td').last()).toContainText(
+    "Décidé sans la réponse du livreur",
+  );
+  await expect(gaps.getByText("Décidé sans la réponse du livreur")).toHaveCount(1);
 });
 
 test("R706: the list of weeks says which to check, and the address follows it", async ({

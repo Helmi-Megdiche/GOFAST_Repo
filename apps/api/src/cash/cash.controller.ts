@@ -20,9 +20,13 @@ type ListParams = {
   status?: CashSessionStatus | CashSessionStatus[];
   driver_id?: string;
   late?: boolean | string;
+  settled_unanswered?: boolean | string;
   cursor?: string;
   limit?: number | string;
 };
+
+const flagOf = (value: boolean | string | undefined): boolean | undefined =>
+  value === undefined ? undefined : value === true || value === "true";
 
 /** The cash session routes (FIN-06). The guard has already checked the role, the parameters and the body against the contract. */
 @Controller("v1")
@@ -43,7 +47,8 @@ export class CashController {
     return this.cash.list(req.actor!, {
       status: query.status === undefined ? undefined : [query.status].flat(),
       driverId: query.driver_id,
-      late: query.late === undefined ? undefined : query.late === true || query.late === "true",
+      late: flagOf(query.late),
+      settledUnanswered: flagOf(query.settled_unanswered),
       cursor: query.cursor,
       limit,
     });

@@ -15,7 +15,8 @@ CashSessionStatus:
     FIN-06, R701-R705. `open` (the driver collects) to `declared` (the driver declared the amount handed over) to `counted` (the cashier counted;
     the driver agrees or not) to `closed` when the driver agrees and the gap is 0, else `gapPending` (the gap is not 0, or the driver disagreed).
     From `gapPending` the accountant or management resolves: justified closes it; unjustified by the accountant makes it `escalated` (R704);
-    management decides an `escalated` session, and its decision closes it.
+    management decides an `escalated` session, and its decision closes it. A `counted` session with a gap that the driver left without an answer
+    until `driver_answer_due_at` is settled the same way, without the driver (`settled_without_driver`).
 CashParty:
   type: object
   description: A staff member or driver, by id and display name.
@@ -61,7 +62,7 @@ CashCeilings:
 CashReceipt:
   type: object
   description: >-
-    A digital receipt (D8, R702, T27). Two are issued when the driver answers the count (`confirm`), whatever the gap and whatever the answer:
+    A digital receipt (D8, R702, T27). Two are issued when the driver answers the count (`confirm`, also after the gap was settled without them), whatever the gap and whatever the answer:
     one for the driver and one for the cashier. Its content (time, declared amount, counted amount, who counted, D8) is read from the session.
   required: [number, party, issued_at]
   additionalProperties: false
@@ -155,6 +156,8 @@ CashSessionFields:
     - driver_confirmed_at
     - driver_agreed
     - driver_reason
+    - driver_answer_due_at
+    - settled_without_driver
     - resolution
     - escalation
     - receipts
@@ -210,6 +213,16 @@ CashSessionFields:
     driver_reason:
       description: The driver's reason when they disagreed. Null otherwise.
       type: [string, "null"]
+    driver_answer_due_at:
+      description: >-
+        Until when the driver may answer before the gap can be settled without them: `counted_at` plus the setting `cash_answer_hours` (Helmi,
+        23 Dec 2026: 48 hours; the cahier is silent). Only for a `counted` session whose gap is not 0. Null in any other case.
+      oneOf: [{ $ref: "common.yaml#/UtcTimestamp" }, { type: "null" }]
+    settled_without_driver:
+      description: >-
+        True when the first decision on the gap was taken because the driver had not answered in time. It stays true when the driver answers
+        later: `driver_confirmed_at`, `driver_agreed` and `driver_reason` then hold that late answer, which changes no decision.
+      type: boolean
     resolution:
       description: Null until the gap is resolved (R704, R705). When management closes an escalated session, this is management's decision.
       oneOf: [{ $ref: "#/CashResolution" }, { type: "null" }]
@@ -278,7 +291,9 @@ CashConfirmRequest:
       minLength: 1
 CashResolveRequest:
   type: object
-  description: R704, R705. The accountant or management settles a gap with a reason.
+  description: >-
+    R704, R705. The accountant or management settles a gap with a reason. `without_driver_answer` true is needed to settle a `counted` session
+    whose driver has not answered in time, and is refused once the driver has answered: nobody settles without reading that answer.
   required: [decision, reason]
   additionalProperties: false
   properties:
@@ -288,6 +303,9 @@ CashResolveRequest:
     reason:
       type: string
       minLength: 1
+    without_driver_answer:
+      type: boolean
+      description: Absent is false.
 MissionCashReason:
   type: string
   description: >-
@@ -372,6 +390,11 @@ DriverCash:
       required: [sessions, missing_millimes, extra_millimes]
       additionalProperties: false
       properties:
-        sessions: { type: integer, minimum: 0, description: The sessions whose counted amount is not the expected one. A right count the driver disputes is not here. }
+        sessions:
+          {
+            type: integer,
+            minimum: 0,
+            description: The sessions whose counted amount is not the expected one. A right count the driver disputes is not here.,
+          }
         missing_millimes: { $ref: "common.yaml#/Money" }
         extra_millimes: { $ref: "common.yaml#/Money" }

@@ -6,6 +6,7 @@ import type {
   CashRefusal,
   CashResult,
   CashSession,
+  CashSessionStatus,
   DriverAuthPort,
   MissionCashRecord,
 } from "../ports";
@@ -67,6 +68,8 @@ export function toSession(s: WireSession | WireDetail): CashSession {
     driverConfirmedAt: s.driver_confirmed_at,
     driverAgreed: s.driver_agreed,
     driverReason: s.driver_reason,
+    driverAnswerDueAt: s.driver_answer_due_at,
+    settledWithoutDriver: s.settled_without_driver,
     receipts: s.receipts.map((r) => ({ number: r.number, party: r.party, issuedAt: r.issued_at })),
     entries: "entries" in s ? s.entries.map(toEntry) : [],
   };
@@ -144,31 +147,33 @@ export function createApiCash(
     }
   }
 
+  /** Every page of the driver's sessions that match. */
+  async function readAll(filter: {
+    status?: CashSessionStatus[];
+    settled_unanswered?: boolean;
+  }): Promise<CashSession[]> {
+    if (signedIn() === null) throw new Error("not signed in");
+    const out: CashSession[] = [];
+    let cursor: string | undefined;
+    for (let page = 0; page < MAX_PAGES; page += 1) {
+      const { data, response } = await client.GET("/v1/cash-sessions", {
+        params: { query: { ...filter, limit: 100, ...(cursor ? { cursor } : {}) } },
+        querySerializer: { array: { style: "form", explode: true } },
+      });
+      // A failed read throws: it must not be shown as "no cash" (RV-28).
+      if (response.status !== 200 || !data)
+        throw new Error(`cash sessions read answered ${response.status}`);
+      out.push(...data.items.map(toSession));
+      if (data.next_cursor === null) return out;
+      cursor = data.next_cursor;
+    }
+    throw new Error("cash sessions read: the cursor never ended");
+  }
+
   return {
-    async sessions(statuses = []) {
-      if (signedIn() === null) throw new Error("not signed in");
-      const out: CashSession[] = [];
-      let cursor: string | undefined;
-      for (let page = 0; page < MAX_PAGES; page += 1) {
-        const { data, response } = await client.GET("/v1/cash-sessions", {
-          params: {
-            query: {
-              ...(statuses.length > 0 ? { status: statuses } : {}),
-              limit: 100,
-              ...(cursor ? { cursor } : {}),
-            },
-          },
-          querySerializer: { array: { style: "form", explode: true } },
-        });
-        // A failed read throws: it must not be shown as "no cash" (RV-28).
-        if (response.status !== 200 || !data)
-          throw new Error(`cash sessions read answered ${response.status}`);
-        out.push(...data.items.map(toSession));
-        if (data.next_cursor === null) return out;
-        cursor = data.next_cursor;
-      }
-      throw new Error("cash sessions read: the cursor never ended");
-    },
+    sessions: (statuses = []) => readAll(statuses.length > 0 ? { status: statuses } : {}),
+
+    settledUnanswered: () => readAll({ settled_unanswered: true }),
 
     async session(sessionId) {
       if (signedIn() === null) throw new Error("not signed in");

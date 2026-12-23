@@ -4,17 +4,22 @@ import { useLocale, useTranslations } from "use-intl";
 import { millimesInputText, parseMillimes } from "@fastgo/domain";
 import { formatDate } from "@fastgo/i18n";
 import { Alert, Button, Field, Icon, Input, Ltr, Textarea } from "@fastgo/ui";
-import { Money } from "@/components/format";
+import { DateTime, Money } from "@/components/format";
 import { useMissions } from "@/components/missions-provider";
 import { StepHeading } from "@/components/pickup-parts";
 import { cashPort, type CashRefusal, type CashSession } from "@/lib/data";
+import { now } from "@/lib/clock";
 import { POLL_MS } from "@/lib/poll";
 
 type Read =
   | { status: "loading" }
   | { status: "error" }
   | { status: "gone" }
-  | { status: "ok"; session: CashSession };
+  /** `at` is when it was read: the answer delay of a count is compared with it. */
+  | { status: "ok"; session: CashSession; at: number };
+
+/** GH-466: the gap was settled without the driver, who can still answer once (the answer is kept, the decision stands). */
+const unanswered = (s: CashSession) => s.settledWithoutDriver && s.driverConfirmedAt === null;
 
 /** One idempotency key per content: made at the first tap and reused on a retry (the server replays by key), new when the content changes. */
 function useKey() {
@@ -44,7 +49,7 @@ export function HandoverScreen() {
     try {
       const session = await cashPort().session(id);
       if (mine === latest.current)
-        setRead(session === null ? { status: "gone" } : { status: "ok", session });
+        setRead(session === null ? { status: "gone" } : { status: "ok", session, at: now() });
     } catch {
       if (mine === latest.current)
         setRead((was) => (was.status === "ok" ? was : { status: "error" }));
@@ -78,16 +83,18 @@ export function HandoverScreen() {
     );
 
   const { session } = read;
-  const update = (next: CashSession) => setRead({ status: "ok", session: next });
+  const update = (next: CashSession) => setRead({ status: "ok", session: next, at: now() });
   return (
     <div className="flex flex-1 flex-col gap-4 px-4 py-6">
-      <StepHeading focusKey={session.status}>{t("title")}</StepHeading>
+      <StepHeading focusKey={`${session.status} ${session.driverConfirmedAt ?? ""}`}>
+        {t("title")}
+      </StepHeading>
       {session.status === "open" ? (
         <Declare session={session} onDone={update} onStale={() => void reload()} />
       ) : session.status === "declared" ? (
         <Waiting session={session} />
-      ) : session.status === "counted" ? (
-        <Counted session={session} onDone={update} onStale={() => void reload()} />
+      ) : session.status === "counted" || unanswered(session) ? (
+        <Counted session={session} at={read.at} onDone={update} onStale={() => void reload()} />
       ) : (
         <Done session={session} />
       )}
@@ -216,10 +223,12 @@ function Waiting({ session }: { session: CashSession }) {
 
 function Counted({
   session,
+  at,
   onDone,
   onStale,
 }: {
   session: CashSession;
+  at: number;
   onDone(s: CashSession): void;
   onStale(): void;
 }) {
@@ -232,6 +241,7 @@ function Counted({
   const [alert, setAlert] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const gap = session.gapMillimes ?? 0;
+  const due = gap === 0 ? null : session.driverAnswerDueAt;
 
   async function answer(agree: boolean) {
     if (busy) return;
@@ -283,6 +293,14 @@ function Counted({
       {session.countReason === null ? null : (
         <p className="text-sm">{t("cashierReason", { reason: session.countReason })}</p>
       )}
+      {unanswered(session) ? <p className="text-sm font-semibold">{t("settledWithout")}</p> : null}
+      {due === null ? null : (
+        <p className="text-sm font-semibold">
+          {t.rich(at >= Date.parse(due) ? "answerOverdue" : "answerBefore", {
+            when: () => <DateTime value={due} />,
+          })}
+        </p>
+      )}
       {alert === null ? null : (
         <Alert tone="error" className="text-start">
           {alert}
@@ -323,20 +341,30 @@ function Done({ session }: { session: CashSession }) {
   const closed = session.status === "closed";
   // R704: an unjustified gap is in the hands of management (`escalated`); `gapPending` is the accountant's.
   const escalated = session.status === "escalated";
+  // GH-466: the answer came after the gap was settled without the driver; it is kept and changes nothing.
+  const late = session.settledWithoutDriver && session.driverConfirmedAt !== null;
+  const title = late
+    ? t("lateTitle")
+    : closed
+      ? t("closedTitle")
+      : escalated
+        ? t("escalatedTitle")
+        : t("gapPendingTitle");
+  const body = late
+    ? t("lateBody")
+    : closed
+      ? null
+      : escalated
+        ? t("escalatedBody")
+        : t("gapPendingBody");
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col items-center gap-2 text-center">
         <span className="flex size-16 items-center justify-center rounded-full bg-success-light text-success">
           <Icon name="check" size="xl" />
         </span>
-        <h2 className="font-display text-xl font-semibold">
-          {closed ? t("closedTitle") : escalated ? t("escalatedTitle") : t("gapPendingTitle")}
-        </h2>
-        {closed ? null : (
-          <p className="text-sm text-muted">
-            {escalated ? t("escalatedBody") : t("gapPendingBody")}
-          </p>
-        )}
+        <h2 className="font-display text-xl font-semibold">{title}</h2>
+        {body === null ? null : <p className="text-sm text-muted">{body}</p>}
       </div>
       {session.receipts.length === 0 ? null : (
         <section className="flex flex-col gap-2">

@@ -1226,6 +1226,13 @@
    "prs": [495]
   },
   {
+   "id": "RA16",
+   "group": "borest",
+   "title": "A cash gap the driver never answers is settled without them after 48 hours, with a note in the audit log",
+   "state": "done",
+   "prs": [498]
+  },
+  {
    "id": "RC5",
    "group": "borest",
    "title": "Attach and open files on website claims, customers and merchants",

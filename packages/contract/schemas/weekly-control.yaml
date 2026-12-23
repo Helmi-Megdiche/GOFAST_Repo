@@ -24,6 +24,7 @@ WeeklyCashGap:
     - driver_agreed
     - driver_confirmed_at
     - driver_reason
+    - settled_without_driver
     - status
     - escalation
     - resolution
@@ -51,6 +52,9 @@ WeeklyCashGap:
     driver_reason:
       type: [string, "null"]
       description: What the driver wrote with their answer. Always there when they disagree (R702).
+    settled_without_driver:
+      type: boolean
+      description: True when the gap was decided because the driver had not answered in time. Stays true when they answer later.
     status: { $ref: "cash.yaml#/CashSessionStatus" }
     escalation:
       description: The accountant's unjustified decision (R704), when there was one.

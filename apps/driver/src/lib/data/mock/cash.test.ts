@@ -3,6 +3,7 @@ import { AMINE, SAMI } from "../fixtures/drivers";
 import { FIXTURE_MISSIONS, type FixtureMission } from "../fixtures/missions";
 import { createMockAuthPort, enrollDevice } from "./auth";
 import { createMockCashPort } from "./cash";
+import { devCashStore } from "./cash";
 import { createDevCashTool } from "./dev-cash";
 import { createMockDutyPort } from "./duty";
 import { createMockMissionPort } from "./missions";
@@ -244,6 +245,42 @@ describe("T27 R702 R705 handover, count, answer, receipts", () => {
     expect(await cash.confirm(id, { agree: false, reason: "J'ai remis 48,500" }, ck)).toEqual(
       answered,
     );
+  });
+
+  it("R702 GH-466 a gap can be answered for 48 h; a count without a gap has no due time", async () => {
+    const id = (await open()).id;
+    await cash.declare(id, 48_500, key());
+    tool.count(47_000, "billet abîmé");
+    const counted = (await cash.session(id))!;
+    expect(counted.settledWithoutDriver).toBe(false);
+    expect(Date.parse(counted.driverAnswerDueAt!) - Date.parse(counted.countedAt!)).toBe(
+      48 * 3_600_000,
+    );
+  });
+
+  it("R702 R704 GH-466 a late answer is kept and changes neither the status nor the flag", async () => {
+    const id = (await open()).id;
+    await cash.declare(id, 48_500, key());
+    tool.count(47_000, "billet abîmé");
+    const rows = devCashStore.loadSessions();
+    devCashStore.writeSessions(
+      new Map(rows).set(id, {
+        ...rows.get(id)!,
+        status: "closed",
+        driverAnswerDueAt: null,
+        settledWithoutDriver: true,
+      }),
+    );
+    const out = await cash.confirm(id, { agree: true }, key());
+    expect(out).toMatchObject({
+      ok: true,
+      value: { status: "closed", settledWithoutDriver: true, driverAgreed: true },
+    });
+    expect(out.ok && out.value.receipts).toHaveLength(2);
+    expect(await cash.confirm(id, { agree: true }, key())).toEqual({
+      ok: false,
+      reason: "notCounted",
+    });
   });
 
   it("T27 agreeing with no gap closes the session; a new collection opens a new one", async () => {

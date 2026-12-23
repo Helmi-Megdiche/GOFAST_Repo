@@ -550,3 +550,193 @@ test("T27 R702 a busy refusal (409) shows the busy message and the retry sends t
   expect(sent[0]!.headers["idempotency-key"]).toBeDefined();
   expect(sent[1]!.headers["idempotency-key"]).toBe(sent[0]!.headers["idempotency-key"]);
 });
+
+// GH-466 RA16 (R702, R704, DR29, T27): a gap the driver never answers is settled after the delay.
+const SILENT = "9a1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0d50";
+const BEFORE = new Date("2026-12-11T10:00:00Z");
+const AFTER = new Date("2026-12-13T10:00:00Z");
+const silent = cashSession({
+  id: SILENT,
+  driver: { id: "7c1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0e50", name: "Fares B." },
+  status: "counted",
+  declared_millimes: 65000,
+  declared_at: "2026-12-10T15:00:00Z",
+  counted_millimes: 60000,
+  counted_at: "2026-12-10T16:00:00Z",
+  counted_by: COUNTER,
+  count_reason: "Billet manquant",
+  gap_millimes: -5000,
+  driver_answer_due_at: "2026-12-12T16:00:00Z",
+});
+const settled = {
+  ...silent,
+  status: "closed" as const,
+  driver_answer_due_at: null,
+  settled_without_driver: true,
+  resolution: {
+    decision: "justified" as const,
+    reason: "Livreur injoignable",
+    by: { id: "acc-other", name: "Sonia A." },
+    at: "2026-12-13T10:00:00Z",
+  },
+};
+const listOf = (session: unknown) => ({
+  status: 200,
+  body: { items: [session, ...ITEMS], next_cursor: null },
+});
+const other = () => me("accountant", { user_id: "acc-other" });
+const panelOf = (page: Page) => page.locator("main aside");
+const NOTE = "Note (obligatoire, gardée dans le journal d'audit)";
+const posts = (api: Awaited<ReturnType<typeof fakeApi>>) =>
+  api.calls.filter((c) => c.method === "POST");
+
+for (const role of ["accountant", "management", "operations", "cashier"] as const) {
+  test(`R702 DR29 T27 before the delay the ${role} reads the due time and has no form`, async ({
+    page,
+  }) => {
+    await page.clock.setFixedTime(BEFORE);
+    await fakeApi(page, { me: me(role, { user_id: "acc-other" }), cash: listOf(silent) });
+    await page.goto(`/fr/caisses?caisse=${SILENT}`);
+    const panel = panelOf(page);
+    await expect(panel).toContainText("Le livreur peut répondre jusqu'au 12 décembre 2026");
+    await expect(panel).toContainText("17 h 00");
+    await expect(panel.locator("form")).toHaveCount(0);
+    await expect(page.getByRole("row", { name: /Fares B\./ })).toContainText(
+      "Comptée, en attente du livreur",
+    );
+  });
+}
+
+test("R702 R704 DR29 T27 after the delay the accountant settles with a note kept in the audit log", async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(AFTER);
+  let done = false;
+  const api = await fakeApi(page, {
+    me: other(),
+    cash: () => listOf(done ? settled : silent),
+    cashStep: () => {
+      done = true;
+      return { status: 200, body: settled };
+    },
+  });
+  await page.goto(`/fr/caisses?caisse=${SILENT}`);
+  const row = page.getByRole("row", { name: /Fares B\./ });
+  await expect(row).toContainText("Sans réponse");
+  await expect(row).not.toContainText("en attente du livreur");
+  const panel = panelOf(page);
+  await expect(panel).toContainText("Sans réponse du livreur depuis le comptage du 10 décembre");
+  await expect(panel.getByRole("heading", { name: "Régler sans le livreur" })).toBeVisible();
+  await checkPage(page, LOCALES[0]!);
+  await panel.getByRole("button", { name: "Valider et clôturer" }).click();
+  await expect(panel).toContainText("Écrivez la note avant de valider.");
+  expect(posts(api)).toEqual([]);
+  await panel.getByRole("textbox", { name: NOTE }).fill("Livreur injoignable");
+  await panel.getByRole("button", { name: "Valider et clôturer" }).click();
+  await expect(panel).toContainText("Décidé sans la réponse du livreur");
+  await expect(panel.locator("form")).toHaveCount(0);
+  expect(posts(api)[0]!.body).toEqual({
+    decision: "justified",
+    reason: "Livreur injoignable",
+    without_driver_answer: true,
+  });
+});
+
+for (const [role, over] of [
+  ["accountant", {}], // acc-accountant counted it (R705)
+  ["operations", { user_id: "acc-other" }],
+  ["logistics", { user_id: "acc-other" }],
+  ["cashier", { user_id: "acc-other" }],
+] as const) {
+  test(`R704 R705 DR29 after the delay the ${role} who may not decide has no form`, async ({
+    page,
+  }) => {
+    await page.clock.setFixedTime(AFTER);
+    await fakeApi(page, { me: me(role, over), cash: listOf(silent) });
+    await page.goto(`/fr/caisses?caisse=${SILENT}`);
+    await expect(panelOf(page)).toContainText("Sans réponse du livreur");
+    await expect(panelOf(page).locator("form")).toHaveCount(0);
+  });
+}
+
+for (const query of ["", "status=counted&"]) {
+  test(`R702 R704 DR29 T27 the driver answered meanwhile: the message stays and the answer shows (${query || "no filter"})`, async ({
+    page,
+  }) => {
+    await page.clock.setFixedTime(AFTER);
+    let answered = false;
+    const late = {
+      ...silent,
+      status: "gapPending",
+      driver_answer_due_at: null,
+      driver_confirmed_at: "2026-12-13T09:59:00Z",
+      driver_agreed: true,
+    };
+    const api = await fakeApi(page, {
+      me: other(),
+      cash: () => listOf(answered ? late : silent),
+      cashStep: () => {
+        answered = true;
+        return {
+          status: 409,
+          body: {
+            error: {
+              code: "STATE_CONFLICT",
+              message: "x",
+              fields: [{ name: "id", reason: "driverAnswered" }],
+            },
+          },
+        };
+      },
+    });
+    await page.goto(`/fr/caisses?${query}caisse=${SILENT}`);
+    const panel = panelOf(page);
+    await panel.getByRole("textbox", { name: NOTE }).fill("Livreur injoignable");
+    await panel.getByRole("button", { name: "Valider et clôturer" }).click();
+    await expect(panel).toContainText("Le livreur a répondu entre-temps.");
+    await expect(panel).toContainText("Réponse du livreur");
+    await expect(panel).toContainText("D'accord avec le comptage");
+    // The next decision is an ordinary one: its own reason, no flag.
+    await panel.getByRole("textbox", { name: "Motif (obligatoire)" }).fill("Livreur injoignable");
+    await panel.getByRole("button", { name: "Valider et clôturer" }).click();
+    await expect.poll(() => posts(api).length).toBe(2);
+    expect(posts(api)[1]!.body).toEqual({ decision: "justified", reason: "Livreur injoignable" });
+  });
+}
+
+test("R702 T27 a late answer is shown beside the decision taken without the driver", async ({
+  page,
+}) => {
+  await fakeApi(page, {
+    me: other(),
+    cash: listOf({
+      ...settled,
+      driver_confirmed_at: "2026-12-14T08:00:00Z",
+      driver_agreed: false,
+      driver_reason: "J'ai tout remis",
+    }),
+  });
+  await page.goto(`/fr/caisses?caisse=${SILENT}`);
+  const panel = panelOf(page);
+  await expect(panel).toContainText("Décidé sans la réponse du livreur");
+  await expect(panel).toContainText("Réponse tardive du livreur");
+  await expect(panel).toContainText("14 décembre 2026");
+  await expect(panel).toContainText("Pas d'accord avec le comptage");
+  await expect(panel).toContainText("J'ai tout remis");
+});
+
+for (const viewport of VIEWPORTS) {
+  test(`R702 R704 DR29 T27 the overdue gap in Arabic at ${viewport.width}px: axe, no horizontal scroll`, async ({
+    page,
+  }) => {
+    await page.clock.setFixedTime(AFTER);
+    await page.setViewportSize(viewport);
+    await fakeApi(page, { me: other(), cash: listOf(silent) });
+    await page.goto(`/ar/caisses?caisse=${SILENT}`);
+    await expect(panelOf(page)).toContainText("التسوية دون السائق");
+    await checkPage(
+      page,
+      LOCALES.find((l) => l.code === "ar")!,
+    );
+  });
+}

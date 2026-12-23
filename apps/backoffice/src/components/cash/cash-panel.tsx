@@ -6,6 +6,7 @@ import { parseMillimes, type BackofficeRole } from "@fastgo/domain";
 import type { Locale } from "@fastgo/i18n";
 import { Alert, Button, Card, Field, KeyValue, RadioCard, Textarea, Input } from "@fastgo/ui";
 import {
+  answerOverdue,
   canCount,
   canResolve,
   countCashSession,
@@ -18,12 +19,18 @@ import {
 } from "@/lib/cash";
 import { DateTime, Money, Name } from "../format";
 import { useSession } from "../session";
+import { WithoutDriverMark } from "./cash-status";
 
 type Props = {
   session: CashSession;
   role: BackofficeRole;
   /** `user_id` of GET /v1/me, compared with who counted (R705). */
   personId: string;
+  /** The clock of the screen: the driver's delay is read against it. */
+  now: number;
+  /** Why the last decision was refused, when the driver answered meanwhile. */
+  staleMessage: string | null;
+  onDriverAnswered: (message: string) => void;
   onClose: () => void;
   onDone: (kind: "resolve" | "count") => void;
 };
@@ -38,7 +45,16 @@ const Amount = ({ millimes }: { millimes: number }) => <Money millimes={millimes
  * the step to take: the count for the cashier (DR28), the decision on a gap for the accountant and management (DR29). The expected
  * amount is read only (R705): the count form never sends it.
  */
-export function CashPanel({ session, role, personId, onClose, onDone }: Props) {
+export function CashPanel({
+  session,
+  role,
+  personId,
+  now,
+  staleMessage,
+  onDriverAnswered,
+  onClose,
+  onDone,
+}: Props) {
   const t = useTranslations("backoffice.cash.panel");
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus(), []);
@@ -99,23 +115,76 @@ export function CashPanel({ session, role, personId, onClose, onDone }: Props) {
           </span>
         </p>
       ) : null}
-      {session.driver_reason ? (
-        <p className="text-sm">
-          <span className="text-muted">
-            {t.rich("labelled", { label: t("driverReason"), value: () => session.driver_reason })}
-          </span>
-        </p>
-      ) : null}
+      {/* In the order things happened: a late answer comes after the decision taken without the driver (GH-466). */}
+      {session.settled_without_driver ? null : <DriverAnswer session={session} />}
+      <Waiting session={session} now={now} />
       <Decisions session={session} />
+      {session.settled_without_driver ? <DriverAnswer session={session} /> : null}
       <Receipts session={session} />
       <Ceilings session={session} />
       {canCount(role, session) ? (
         <CountForm session={session} onDone={() => onDone("count")} />
       ) : null}
-      {canResolve(role, session, personId) ? (
-        <ResolveForm session={session} role={role} onDone={() => onDone("resolve")} />
+      {staleMessage ? <Alert tone="warning">{staleMessage}</Alert> : null}
+      {canResolve(role, session, personId, now) ? (
+        <ResolveForm
+          session={session}
+          role={role}
+          onDone={() => onDone("resolve")}
+          onDriverAnswered={onDriverAnswered}
+        />
       ) : null}
     </Card>
+  );
+}
+
+/**
+ * What the driver answered to the count: agree or not, when, and why (R702). On a gap settled without them the answer came too late to
+ * change anything and says so (GH-466).
+ */
+function DriverAnswer({ session }: { session: CashSession }) {
+  const t = useTranslations("backoffice.cash.panel");
+  const at = session.driver_confirmed_at;
+  const reason = session.driver_reason ? (
+    <p className="text-muted">
+      {t.rich("labelled", {
+        label: t("driverReason"),
+        value: () => <bdi>{session.driver_reason}</bdi>,
+      })}
+    </p>
+  ) : null;
+  if (at === null) return reason ? <div className="text-sm">{reason}</div> : null;
+  const title = session.settled_without_driver ? t("lateAnswerTitle") : t("answerTitle");
+  return (
+    <section aria-labelledby={`answer-${session.id}`} className="flex flex-col gap-0.5 text-sm">
+      <h3 id={`answer-${session.id}`} className="font-medium">
+        {title}
+      </h3>
+      <p>
+        {session.driver_agreed ? t("agreed") : t("disagreed")}
+        {" · "}
+        <DateTime value={at} />
+      </p>
+      {reason}
+    </section>
+  );
+}
+
+/** A counted gap the driver has not answered: until when they may, then that they did not (GH-466). Nothing in any other case. */
+function Waiting({ session, now }: { session: CashSession; now: number }) {
+  const t = useTranslations("backoffice.cash.panel");
+  const { counted_at: counted, driver_answer_due_at: due } = session;
+  if (session.status !== "counted" || due === null) return null;
+  if (answerOverdue(session, now) && counted !== null)
+    return (
+      <Alert tone="warning">
+        {t.rich("unanswered", { when: () => <DateTime value={counted} /> })}
+      </Alert>
+    );
+  return (
+    <p className="text-sm text-muted">
+      {t.rich("answerDue", { when: () => <DateTime value={due} /> })}
+    </p>
   );
 }
 
@@ -204,6 +273,11 @@ function Decisions({ session }: { session: CashSession }) {
   );
   return (
     <>
+      {session.settled_without_driver ? (
+        <div>
+          <WithoutDriverMark />
+        </div>
+      ) : null}
       {session.escalation
         ? line(
             session.escalation.at,
@@ -227,7 +301,7 @@ function Decisions({ session }: { session: CashSession }) {
 }
 
 /** Runs a step and shows what came of it: a refusal says why in the person's language, never with the server's text. */
-function useStep(onOk: () => void) {
+function useStep(onOk: () => void, onDriverAnswered?: (message: string) => void) {
   const t = useTranslations("backoffice.cash.errors");
   const { client, reload } = useSession();
   const [busy, setBusy] = useState(false);
@@ -247,7 +321,10 @@ function useStep(onOk: () => void) {
       // A refusal ends the attempt, a cut does not (the retry keeps its key). Busy (409) is
       // "nothing was written, resend the same request": it keeps its key too (errors.yaml).
       if (answer.refusal !== "busy") keys.current.done();
-      setError(t(answer.refusal));
+      // The answer is on the session now: the screen reads it again and keeps the message.
+      if (answer.refusal === "driverAnswered" && onDriverAnswered)
+        onDriverAnswered(t(answer.refusal));
+      else setError(t(answer.refusal));
     } else setError(t("unavailable"));
   }
   return { client, busy, error, run };
@@ -257,13 +334,17 @@ function ResolveForm({
   session,
   role,
   onDone,
+  onDriverAnswered,
 }: {
   session: CashSession;
   role: BackofficeRole;
   onDone: () => void;
+  onDriverAnswered: (message: string) => void;
 }) {
   const t = useTranslations("backoffice.cash.resolve");
-  const { client, busy, error, run } = useStep(onDone);
+  const { client, busy, error, run } = useStep(onDone, onDriverAnswered);
+  // Only a `counted` session is settled without the driver (GH-466); the server checks the delay again.
+  const withoutDriver = session.status === "counted";
   const [decision, setDecision] = useState<CashDecision>("justified");
   const [reason, setReason] = useState("");
   const [missing, setMissing] = useState(false);
@@ -275,9 +356,12 @@ function ResolveForm({
       return;
     }
     setMissing(false);
-    void run(`${decision}\n${text}`, (key) =>
-      resolveCashGap(client, session.id, { decision, reason: text }, key),
-    );
+    const body = {
+      decision,
+      reason: text,
+      ...(withoutDriver ? { without_driver_answer: true as const } : {}),
+    };
+    void run(JSON.stringify(body), (key) => resolveCashGap(client, session.id, body, key));
   };
   const label =
     decision === "justified"
@@ -286,7 +370,17 @@ function ResolveForm({
         ? t("submitEscalate")
         : t("submitUnjustified");
   return (
-    <form onSubmit={submit} noValidate className="flex flex-col gap-3">
+    <form
+      onSubmit={submit}
+      noValidate
+      aria-labelledby={withoutDriver ? `without-${session.id}` : undefined}
+      className="flex flex-col gap-3"
+    >
+      {withoutDriver ? (
+        <h3 id={`without-${session.id}`} className="text-h4">
+          {t("withoutTitle")}
+        </h3>
+      ) : null}
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-1.5 text-xs font-medium">{t("legend")}</legend>
         {(["justified", "unjustified"] as const).map((value) => (
@@ -300,11 +394,15 @@ function ResolveForm({
           />
         ))}
       </fieldset>
-      <Field label={t("reason")} required error={missing ? t("reasonMissing") : undefined}>
+      <Field
+        label={withoutDriver ? t("noteLabel") : t("reason")}
+        required
+        error={missing ? (withoutDriver ? t("noteMissing") : t("reasonMissing")) : undefined}
+      >
         <Textarea
           rows={3}
           value={reason}
-          placeholder={t("placeholder")}
+          placeholder={withoutDriver ? t("notePlaceholder") : t("placeholder")}
           onChange={(e) => setReason(e.target.value)}
         />
       </Field>

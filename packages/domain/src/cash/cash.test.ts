@@ -13,6 +13,7 @@ import {
   cashTotals,
   ceilingState,
   checkCashMove,
+  type CashSessionStatus,
   handoverDueAt,
   handoverLate,
   type CashMoveInput,
@@ -213,13 +214,27 @@ describe("R702 R705 CC2 checkCashMove", () => {
   );
 
   it("R702 confirm: agree and gap 0 closes the session", () => {
-    expect(checkCashMove("counted", { action: "confirm", agree: true, gapMillimes: 0 })).toEqual({
+    expect(
+      checkCashMove("counted", {
+        action: "confirm",
+        lateAnswerAllowed: false,
+        agree: true,
+        gapMillimes: 0,
+      }),
+    ).toEqual({
       ok: true,
       to: "closed",
     });
   });
   it("R702 confirm: agree with a gap goes to gapPending", () => {
-    expect(checkCashMove("counted", { action: "confirm", agree: true, gapMillimes: -1 })).toEqual({
+    expect(
+      checkCashMove("counted", {
+        action: "confirm",
+        lateAnswerAllowed: false,
+        agree: true,
+        gapMillimes: -1,
+      }),
+    ).toEqual({
       ok: true,
       to: "gapPending",
     });
@@ -228,6 +243,7 @@ describe("R702 R705 CC2 checkCashMove", () => {
     expect(
       checkCashMove("counted", {
         action: "confirm",
+        lateAnswerAllowed: false,
         agree: false,
         gapMillimes: 0,
         reason: "j'ai donné plus",
@@ -238,7 +254,14 @@ describe("R702 R705 CC2 checkCashMove", () => {
     });
   });
   it("R702 confirm: disagree without a reason is reasonRequired", () => {
-    expect(checkCashMove("counted", { action: "confirm", agree: false, gapMillimes: 0 })).toEqual({
+    expect(
+      checkCashMove("counted", {
+        action: "confirm",
+        lateAnswerAllowed: false,
+        agree: false,
+        gapMillimes: 0,
+      }),
+    ).toEqual({
       ok: false,
       reason: "reasonRequired",
     });
@@ -246,7 +269,14 @@ describe("R702 R705 CC2 checkCashMove", () => {
   it.each(["open", "declared", "gapPending", "escalated", "closed"] as const)(
     "R702 confirm from %s is notCounted",
     (s) => {
-      expect(checkCashMove(s, { action: "confirm", agree: true, gapMillimes: 0 })).toEqual({
+      expect(
+        checkCashMove(s, {
+          action: "confirm",
+          lateAnswerAllowed: false,
+          agree: true,
+          gapMillimes: 0,
+        }),
+      ).toEqual({
         ok: false,
         reason: "notCounted",
       });
@@ -264,6 +294,10 @@ describe("R702 R705 CC2 checkCashMove", () => {
       reason: "justifié",
       resolverId: "u2",
       counterId: "u1",
+      withoutDriver: false,
+      gapMillimes: -500,
+      answerDueAt: null,
+      at: 0,
       ...ctx,
     });
   it("R704 resolve: justified by the accountant closes", () => {
@@ -337,6 +371,96 @@ describe("R702 R705 CC2 checkCashMove", () => {
   );
 });
 
+// Helmi, 23 Dec 2026: a counted gap the driver never answers is settled without them once the delay is over.
+describe("R702 R704 R705 checkCashMove: a driver who never answers", () => {
+  const DUE = Date.parse("2026-12-03T09:00:00.000Z");
+  const settle = (
+    status: CashSessionStatus,
+    ctx: Partial<Omit<Extract<CashMoveInput, { action: "resolve" }>, "action">> = {},
+  ) =>
+    checkCashMove(status, {
+      action: "resolve",
+      decision: "justified",
+      resolverRole: "accountant",
+      reason: "injoignable",
+      resolverId: "u2",
+      counterId: "u1",
+      withoutDriver: true,
+      gapMillimes: -500,
+      answerDueAt: DUE,
+      at: DUE,
+      ...ctx,
+    });
+  const no = (reason: string) => ({ ok: false, reason });
+
+  it("R704 one ms before the delay is awaitingDriver; at it and after it the gap is settled", () => {
+    expect(settle("counted", { at: DUE - 1 })).toEqual(no("awaitingDriver"));
+    expect(settle("counted", { at: DUE })).toEqual({ ok: true, to: "closed" });
+    expect(settle("counted", { at: DUE + 1 })).toEqual({ ok: true, to: "closed" });
+  });
+  it("R704 the decisions are those of a pending gap: the accountant escalates, management closes", () => {
+    expect(settle("counted", { decision: "unjustified" })).toEqual({ ok: true, to: "escalated" });
+    expect(settle("counted", { decision: "unjustified", resolverRole: "management" })).toEqual({
+      ok: true,
+      to: "closed",
+    });
+  });
+  it("R703 a count with no gap has nothing to settle", () => {
+    expect(settle("counted", { gapMillimes: 0 })).toEqual(no("notPending"));
+  });
+  it("R702 a driver who has answered meanwhile is read first (driverAnswered)", () => {
+    expect(settle("gapPending")).toEqual(no("driverAnswered"));
+  });
+  it.each(["open", "declared", "escalated", "closed"] as const)(
+    "R704 without the driver from %s is notPending",
+    (s) => {
+      expect(settle(s, { resolverRole: "management" })).toEqual(no("notPending"));
+    },
+  );
+  it("CC2 R705 the counter, and a missing reason, are refused as on any gap", () => {
+    expect(settle("counted", { resolverId: "u1" })).toEqual(no("countedBySelf"));
+    expect(settle("counted", { reason: " " })).toEqual(no("reasonRequired"));
+  });
+  it("R705 without the flag a counted session is notPending, whatever the time", () => {
+    expect(settle("counted", { withoutDriver: false, at: DUE + 1 })).toEqual(no("notPending"));
+  });
+  it("R705 missing facts never settle: no due time, no clock, no gap, no role", () => {
+    const bad = (v: unknown) => v as never;
+    expect(settle("counted", { answerDueAt: null })).toEqual(no("awaitingDriver"));
+    expect(settle("counted", { answerDueAt: bad(undefined) })).toEqual(no("awaitingDriver"));
+    expect(settle("counted", { at: bad(undefined) })).toEqual(no("awaitingDriver"));
+    expect(settle("counted", { at: NaN })).toEqual(no("awaitingDriver"));
+    expect(settle("counted", { gapMillimes: bad(undefined) })).toEqual(no("notPending"));
+    expect(settle("counted", { resolverRole: bad("cashier") })).toEqual(no("notPending"));
+    // only `true` is the flag
+    expect(settle("counted", { withoutDriver: bad("true") })).toEqual(no("notPending"));
+  });
+
+  const late = (status: CashSessionStatus, agree: boolean, reason?: string, allowed = true) =>
+    checkCashMove(status, {
+      action: "confirm",
+      agree,
+      reason,
+      gapMillimes: -500,
+      lateAnswerAllowed: allowed,
+    });
+  it.each(["escalated", "closed"] as const)(
+    "R702 a late answer on a %s session keeps its status; a disagreement needs a reason",
+    (s) => {
+      expect(late(s, true)).toEqual({ ok: true, to: s });
+      expect(late(s, false, "je conteste")).toEqual({ ok: true, to: s });
+      expect(late(s, false, "  ")).toEqual(no("reasonRequired"));
+      expect(late(s, true, undefined, false)).toEqual(no("notCounted"));
+    },
+  );
+  it.each(["open", "declared", "gapPending"] as const)(
+    "R702 a late answer is not allowed from %s",
+    (s) => {
+      expect(late(s, true)).toEqual(no("notCounted"));
+    },
+  );
+});
+
 describe("R705 CC2 R702 checkCashMove fails closed on a missing input (GH-234 round 1)", () => {
   const bad = (input: unknown) => input as CashMoveInput;
   it.each([
@@ -401,7 +525,9 @@ describe("R705 CC2 R702 checkCashMove fails closed on a missing input (GH-234 ro
     });
   });
   it("R702 confirm without a gap never closes the session", () => {
-    expect(checkCashMove("counted", bad({ action: "confirm", agree: true }))).toEqual({
+    expect(
+      checkCashMove("counted", bad({ action: "confirm", lateAnswerAllowed: false, agree: true })),
+    ).toEqual({
       ok: true,
       to: "gapPending",
     });

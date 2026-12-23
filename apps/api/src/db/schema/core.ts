@@ -126,6 +126,8 @@ export const pricingSettings = core.table("pricing_settings", {
   cashCeilingB2cMillimes: millimes("cash_ceiling_b2c_millimes").notNull().default(500000),
   cashWarnPercent: integer("cash_warn_percent").notNull().default(80),
   cashHandoverCutoffHour: integer("cash_handover_cutoff_hour").notNull().default(18),
+  /** GH-466 (0124, PROVISIONAL): the hours a driver has to answer a cash count with a gap before it is settled without them. */
+  cashAnswerHours: integer("cash_answer_hours").notNull().default(48),
   /** GH-290 (0044, G-40, PROVISIONAL): a driver is present when a request of his phone is more recent than this. */
   driverPresenceSeconds: integer("driver_presence_seconds").notNull().default(300),
   /** GH-293 (0046, R303, G-39, PROVISIONAL): the logistics manager is alerted after this many refusals of one order. NULL: no alert. */

@@ -10,6 +10,7 @@ import { messages } from "@fastgo/i18n";
 const t = messages.fr.driverApp;
 const cash = {
   sessions: vi.fn(),
+  settledUnanswered: vi.fn(),
   session: vi.fn(),
   declare: vi.fn(),
   confirm: vi.fn(),
@@ -95,6 +96,9 @@ const session = (over: Record<string, unknown> = {}) => ({
   countedBy: null,
   countReason: null,
   gapMillimes: null,
+  driverConfirmedAt: null,
+  driverAnswerDueAt: null,
+  settledWithoutDriver: false,
   receipts: [],
   entries: [
     {
@@ -117,6 +121,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   delivery.items = [];
   cash.sessions.mockResolvedValue([]);
+  cash.settledUnanswered.mockResolvedValue([]);
   cash.session.mockResolvedValue(null);
   delivery.finished.mockReturnValue({
     trackingCode: "FG-X",
@@ -285,6 +290,37 @@ describe("T45 R701 LIV-09 AL16 caisse", () => {
     expect(host.querySelector('[role="progressbar"]')?.getAttribute("aria-valuenow")).toBe("9");
   });
 
+  it.each(["closed", "escalated"])(
+    "R702 GH-466 a gap settled without them (%s) and every count to answer are linked from the caisse",
+    async (status) => {
+      cash.settledUnanswered.mockResolvedValue([
+        session({
+          id: "s9",
+          status,
+          settledWithoutDriver: true,
+          countedAt: "2026-12-16T16:00:00.000Z",
+        }),
+      ]);
+      await show(session(), [
+        session({ id: "s2", status: "declared", declaredMillimes: 48_500 }),
+        session({ id: "s3", status: "counted" }),
+      ]);
+      const link = (id: string) => host.querySelector(`a[href="/fr/caisse/remise/${id}"]`);
+      expect(link("s9")?.textContent).toBe(t.cash.settledOpen);
+      expect(host.textContent).toContain(t.cash.settledTitle);
+      expect(link("s2")).not.toBeNull();
+      expect(link("s3")).not.toBeNull();
+    },
+  );
+
+  it("R702 GH-466 a gap settled between the two reads is shown once, as settled", async () => {
+    const settled = session({ id: "s9", status: "closed", settledWithoutDriver: true });
+    cash.settledUnanswered.mockResolvedValue([settled]);
+    await show(null, [session({ id: "s9", status: "counted" })]);
+    const links = host.querySelectorAll('a[href="/fr/caisse/remise/s9"]');
+    expect([...links].map((a) => a.textContent)).toEqual([t.cash.settledOpen]);
+  });
+
   it("T45 a warn state shows the warning, a reached state the block, ok neither", async () => {
     await show(session());
     expect(host.querySelector('[data-testid^="ceiling-"]')).toBeNull();
@@ -405,6 +441,69 @@ describe("T27 R702 AL17 handover", () => {
     expect(host.textContent).toContain(t.handover.escalatedBody);
     expect(host.textContent).not.toContain(t.handover.gapPendingTitle);
   });
+
+  const counted = {
+    status: "counted",
+    declaredMillimes: 48_500,
+    countedMillimes: 47_000,
+    gapMillimes: -1_500,
+  };
+
+  it("R702 T27 a counted gap says until when to answer; past it, that GOFAST may decide", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-17T10:00:00Z"));
+    await show(session({ ...counted, driverAnswerDueAt: "2026-12-18T16:00:00.000Z" }));
+    expect(host.textContent).toContain("Répondez avant le 18 décembre 2026");
+    expect(host.textContent).toContain("sinon GOFAST décide sans vous");
+    act(() => root.unmount());
+    host.remove();
+    vi.setSystemTime(new Date("2026-12-19T10:00:00Z"));
+    await show(session({ ...counted, driverAnswerDueAt: "2026-12-18T16:00:00.000Z" }));
+    expect(host.textContent).toContain("Le délai de réponse est passé");
+    vi.useRealTimers();
+  });
+
+  it("R702 T27 a count without a gap has no answer deadline", async () => {
+    await show(session({ ...counted, countedMillimes: 48_500, gapMillimes: 0 }));
+    expect(host.textContent).not.toContain("Répondez avant");
+  });
+
+  it.each(["closed", "escalated"])(
+    "R702 R704 T27 an answer after the gap was settled without them says so (%s)",
+    async (status) => {
+      await show(session({ ...counted, driverAnswerDueAt: "2026-12-18T16:00:00.000Z" }));
+      cash.confirm.mockResolvedValue({
+        ok: true,
+        value: session({
+          status,
+          settledWithoutDriver: true,
+          driverConfirmedAt: "2026-12-19T10:00:00.000Z",
+        }),
+      });
+      await click(button(t.handover.agree));
+      expect(host.textContent).toContain(t.handover.lateTitle);
+      expect(host.textContent).toContain(t.handover.lateBody);
+      expect(host.textContent).not.toContain(t.handover.closedTitle);
+      expect(host.textContent).not.toContain(t.handover.escalatedTitle);
+    },
+  );
+
+  it.each(["closed", "escalated"])(
+    "R702 R704 T27 a gap settled without them can still be answered once (%s)",
+    async (status) => {
+      const settled = session({ ...counted, status, settledWithoutDriver: true });
+      await show(settled);
+      expect(host.textContent).toContain(t.handover.settledWithout);
+      expect(host.textContent).not.toContain(t.handover.closedTitle);
+      cash.confirm.mockResolvedValue({
+        ok: true,
+        value: { ...settled, driverConfirmedAt: "2026-12-19T10:00:00.000Z", driverAgreed: true },
+      });
+      await click(button(t.handover.agree));
+      expect(host.textContent).toContain(t.handover.lateTitle);
+      expect(host.textContent).not.toContain(t.handover.settledWithout);
+    },
+  );
 
   it("T27 an unknown session goes back to the caisse", async () => {
     await show(null);

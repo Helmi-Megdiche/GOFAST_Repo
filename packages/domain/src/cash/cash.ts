@@ -38,7 +38,11 @@ export function ceilingState(
 
 /** R304, D8 (PROVISIONAL: plan #234, approved by Helmi 15 Dec 2026; admin-editable later): the handover is due the Tunis day after the oldest unremitted collection, at the cutoff hour (Tunis). */
 export function handoverDueAt(oldestCollectedAt: number, cutoffHourTunis: number): number {
-  return tunisTimeToUtc(oldestCollectedAt, CASH_HANDOVER_DAY_OFFSET, `${String(cutoffHourTunis).padStart(2, "0")}:00`);
+  return tunisTimeToUtc(
+    oldestCollectedAt,
+    CASH_HANDOVER_DAY_OFFSET,
+    `${String(cutoffHourTunis).padStart(2, "0")}:00`,
+  );
 }
 
 export function handoverLate(
@@ -87,7 +91,9 @@ export type CashMoveRefusal =
   | "notCounted"
   | "reasonRequired"
   | "countedBySelf"
-  | "notPending";
+  | "notPending"
+  | "awaitingDriver"
+  | "driverAnswered";
 export type CashMove = { ok: true; to: CashSessionStatus } | { ok: false; reason: CashMoveRefusal };
 
 /** One input per action, each with the fields its step needs (no optional field the rules would read as 0 or "no one"). */
@@ -110,6 +116,8 @@ export type CashMoveInput =
       /** The driver agrees with the count. */
       agree: boolean;
       reason?: string;
+      /** The session was settled without the driver and they have not answered yet: their answer is still kept. */
+      lateAnswerAllowed: boolean;
     }
   | {
       action: "resolve";
@@ -119,6 +127,14 @@ export type CashMoveInput =
       /** Who counted the cash (R705, CC2). */
       counterId: string;
       reason?: string;
+      /** Settle a counted gap the driver never answered. */
+      withoutDriver: boolean;
+      /** Counted minus expected. */
+      gapMillimes: number;
+      /** Until when the driver may answer (epoch ms); null when no answer is awaited. */
+      answerDueAt: number | null;
+      /** Now (epoch ms). */
+      at: number;
     };
 export type CashAction = CashMoveInput["action"];
 
@@ -127,6 +143,27 @@ const refuse = (reason: CashMoveRefusal): CashMove => ({ ok: false, reason });
 const filled = (text: string | undefined): boolean => (text ?? "").trim().length > 0;
 /** The types require these fields; a caller that bypasses them gets the safe answer, never a pass. */
 const hasGap = (gap: unknown): gap is number => typeof gap === "number" && Number.isInteger(gap);
+
+const isTime = (value: unknown): value is number => Number.isFinite(value);
+
+/** Why this resolver may not settle a session in this state, or null. A missing fact never settles. */
+function pendingRefusal(
+  status: CashSessionStatus,
+  input: Extract<CashMoveInput, { action: "resolve" }>,
+): CashMoveRefusal | null {
+  const { resolverRole } = input;
+  const settles = resolverRole === "accountant" || resolverRole === "management";
+  if (!settles) return "notPending";
+  if (input.withoutDriver !== true) {
+    if (status === "gapPending") return null;
+    return status === "escalated" && resolverRole === "management" ? null : "notPending";
+  }
+  if (status === "gapPending") return "driverAnswered";
+  if (status !== "counted" || !hasGap(input.gapMillimes) || input.gapMillimes === 0)
+    return "notPending";
+  const due = input.answerDueAt;
+  return isTime(due) && isTime(input.at) && input.at >= due ? null : "awaitingDriver";
+}
 
 /**
  * R702, R704, R705, CC2: the cash session state machine. The state is checked first, then the input. It fails closed:
@@ -143,15 +180,16 @@ export function checkCashMove(status: CashSessionStatus, input: CashMoveInput): 
         return refuse("reasonRequired");
       return ok("counted");
     case "confirm":
+      // A late answer (the gap was settled without the driver) is kept and moves nothing.
+      if (input.lateAnswerAllowed === true && (status === "escalated" || status === "closed"))
+        return input.agree === true || filled(input.reason) ? ok(status) : refuse("reasonRequired");
       if (status !== "counted") return refuse("notCounted");
       if (input.agree !== true)
         return filled(input.reason) ? ok("gapPending") : refuse("reasonRequired");
       return hasGap(input.gapMillimes) && input.gapMillimes === 0 ? ok("closed") : ok("gapPending");
     case "resolve": {
-      const accountantMay = status === "gapPending" && input.resolverRole === "accountant";
-      const managementMay =
-        (status === "gapPending" || status === "escalated") && input.resolverRole === "management";
-      if (!accountantMay && !managementMay) return refuse("notPending");
+      const refusal = pendingRefusal(status, input);
+      if (refusal) return refuse(refusal);
       // R705, CC2: without both ids nobody can prove the resolver did not count, so refuse.
       if (
         !filled(input.resolverId) ||
