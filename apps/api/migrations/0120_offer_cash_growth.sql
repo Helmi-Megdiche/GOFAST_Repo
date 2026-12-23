@@ -7,7 +7,7 @@
 -- Replaced function: `core.move_parcel_apply`, from its latest body (0099), changed only for this; replaced by its owner (pattern of 0099). The
 -- withdrawal statements serve both cases (BOR6 and this one). It calls `gestion.cash_offer` (0118) and `gestion.cash_blocked_leg` (0118, which
 -- takes the driver's cash lock); `fastgo_order_writer` may already execute both, so no new grant. Time is `p_at` (RV-08).
--- Numbered 0121: 0119 and 0120 belong to other open pull requests.
+-- Numbered 0120, above 0119 (driver page).
 
 do $$
 begin
