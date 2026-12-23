@@ -88,6 +88,8 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
     "listTicketTemplates",
     "createTicketTemplate",
     "updateTicketTemplate",
+    "createTicketAttachment",
+    "getTicketAttachment",
   ])(
     "BO-12 DR21: %s is on the allow-list (the definers read the stored role and the agent's scope)",
     async (id) => {
@@ -146,7 +148,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
     },
   );
 
-  it("allows exactly these 170 of the operations of the contract, whatever the contract grows to", async () => {
+  it("allows exactly these 172 of the operations of the contract, whatever the contract grows to", async () => {
     const owners = new AuthOwners();
     const allowed: string[] = [];
     for (const id of OPERATION_IDS) if (await owners.allows(actor, op(id))) allowed.push(id);
@@ -189,6 +191,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "createSettingChange",
       "createStaffUser",
       "createTicket",
+      "createTicketAttachment",
       "createTicketMessage",
       "createTicketTemplate",
       "createZone",
@@ -245,6 +248,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "getQuote",
       "getStaffTicket",
       "getTicket",
+      "getTicketAttachment",
       "getTicketProofImage",
       "getTicketProofs",
       "getWeeklyControl",

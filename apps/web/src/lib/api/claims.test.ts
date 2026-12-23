@@ -41,6 +41,7 @@ const message = (over: Partial<Message> = {}): Message => ({
   author: "client",
   body: "Le colis est abîmé.",
   created_at: "2026-12-01T09:00:00.000Z",
+  attachments: [],
   ...over,
 });
 const detail = (over: Partial<Detail> = {}): Detail => ({

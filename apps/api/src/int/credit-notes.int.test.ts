@@ -8,6 +8,8 @@ import { createRedis, type Redis } from "../auth/redis.ts";
 import { SessionStore } from "../auth/sessions.ts";
 import { authOptions } from "../auth/wiring.ts";
 import { claimsOptions } from "../claims/wiring.ts";
+import { MemoryFileStore } from "../files/file-store.ts";
+import { FakeScanner } from "../files/scan.ts";
 import { Db } from "../db/index.ts";
 import { invoicesOptions } from "../invoices/wiring.ts";
 import { mergeOptions } from "../pricing/wiring.ts";
@@ -43,7 +45,10 @@ beforeAll(async () => {
   const merged = mergeOptions(
     auth,
     invoicesOptions({ db: appDb, now }),
-    claimsOptions({ db: appDb }),
+    claimsOptions({
+      db: appDb,
+      attachments: { files: new MemoryFileStore(), scanner: new FakeScanner() },
+    }),
   );
   app = await createApp(
     { trustProxy: false },

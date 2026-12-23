@@ -4,6 +4,8 @@ import { randomUUID } from "node:crypto";
 import type { NestFastifyApplication } from "@nestjs/platform-fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../app.ts";
+import { ClaimAttachmentsController } from "../claims/attachments.controller.ts";
+import { ClaimAttachmentsService } from "../claims/attachments.service.ts";
 import { MemoryFileStore } from "../files/file-store.ts";
 import { MULTIPART_IP_GATE } from "../http/tokens.ts";
 import { PROVISIONAL } from "../provisional.ts";
@@ -16,6 +18,7 @@ import { fileOf, multipartForm } from "./multipart-form.ts";
 // caps are passed through `options.multipart`; the values in PROVISIONAL are the ones the app runs with.
 
 const SLOTS = 2;
+const CLAIM_SLOTS = 3;
 const DEADLINE_MS = 400;
 const GATE_LIMIT = 6;
 const rows: ContactRow[] = [];
@@ -40,9 +43,11 @@ beforeAll(async () => {
   app = await createApp(
     { trustProxy: false },
     {
-      controllers: [ContactController],
+      controllers: [ContactController, ClaimAttachmentsController],
       providers: [
         { provide: ContactService, useValue: service },
+        // No session here: a claim upload that is read is then answered 401, never reaching the service.
+        { provide: ClaimAttachmentsService, useValue: {} },
         {
           // The gate counts per `x-test-client` (a header the real gate never reads: it uses req.ip). Only the test's ip is the same.
           provide: MULTIPART_IP_GATE,
@@ -54,7 +59,11 @@ beforeAll(async () => {
           },
         },
       ],
-      multipart: { maxInFlight: SLOTS, readDeadlineMs: DEADLINE_MS },
+      multipart: {
+        maxInFlight: SLOTS,
+        claimUploadsMaxInFlight: CLAIM_SLOTS,
+        readDeadlineMs: DEADLINE_MS,
+      },
     },
   );
   await app.listen(0, "127.0.0.1");
@@ -88,11 +97,15 @@ type Sent = {
   res: Promise<{ status: number; body: string; at: number; retryAfter?: string }>;
 };
 /** A request that writes `firstChunk` and then waits: its body is never finished unless the test ends it. */
-function open(firstChunk: Buffer | string, extra: Record<string, string> = {}): Sent {
+function open(
+  firstChunk: Buffer | string,
+  extra: Record<string, string> = {},
+  path = "/v1/contact-requests",
+): Sent {
   const req = request({
     host: "127.0.0.1",
     port,
-    path: "/v1/contact-requests",
+    path,
     method: "POST",
     headers: headers(extra),
   });
@@ -141,6 +154,7 @@ describe("GH-27 S1: the values the app runs with", () => {
     expect(PROVISIONAL.multipartMaxInFlight).toBeGreaterThanOrEqual(8);
     expect(PROVISIONAL.multipartMaxInFlight).toBeLessThanOrEqual(16);
     expect(PROVISIONAL.multipartReadDeadlineMs).toBe(60_000);
+    expect(PROVISIONAL.claimUploadsMaxInFlight).toBe(8);
   });
 });
 
@@ -194,6 +208,41 @@ describe("GH-27 S1 (a): a cap on multipart reads in flight", () => {
     await until(() => control().inFlight() === 1, "a slot for the aborted request");
     aborted.req.destroy();
     await until(() => control().inFlight() === 0, "the aborted request gave its slot back");
+  });
+});
+
+describe("GH-413: claim uploads have their own slots", () => {
+  const PATH = "/v1/ticket-attachments";
+  const claimUpload = () => {
+    const form = multipartForm({}, [
+      { filename: "a.pdf", type: "application/pdf", bytes: Buffer.from("%PDF-") },
+    ]);
+    const s = open(form.payload, { "content-type": form.headers["content-type"]! }, PATH);
+    s.req.end();
+    return s.res;
+  };
+  // the start of a file part, never finished
+  const fileHead = `--${BOUNDARY}\r\nContent-Disposition: form-data; name="file"; filename="a.pdf"\r\n\r\n%PDF-`;
+  const claims = () => control().inFlight("createTicketAttachment");
+
+  it("at their cap the next claim upload is 429 and the contact form is still answered", async () => {
+    const holders = Array.from({ length: CLAIM_SLOTS }, () => open(fileHead, {}, PATH));
+    await until(() => claims() === CLAIM_SLOTS, "the claim slots are taken");
+    expect(control().inFlight()).toBe(0);
+    expect((await claimUpload()).status).toBe(429);
+    expect((await whole(goodForm())).status).toBe(201);
+    for (const h of holders) h.req.destroy();
+    await until(() => claims() === 0, "claim slots released");
+  });
+
+  it("with the shared slots full, a claim upload is still read", async () => {
+    const holders = Array.from({ length: SLOTS }, () => open(head("name") + "x"));
+    await until(() => control().inFlight() === SLOTS, "the shared slots are taken");
+    expect(claims()).toBe(0);
+    expect((await whole(goodForm())).status).toBe(429);
+    expect((await claimUpload()).status).toBe(401); // read, then refused by the guard: no session
+    for (const h of holders) h.req.destroy();
+    await until(() => control().inFlight() === 0, "shared slots released");
   });
 });
 

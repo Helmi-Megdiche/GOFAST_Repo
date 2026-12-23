@@ -9,6 +9,8 @@ import { authOptions } from "../auth/wiring.ts";
 import { Db } from "../db/index.ts";
 import { DbIdempotencyStore } from "../http/idempotency-db.ts";
 import { claimsOptions } from "../claims/wiring.ts";
+import { MemoryFileStore } from "../files/file-store.ts";
+import { FakeScanner } from "../files/scan.ts";
 import { meOptions } from "../me/wiring.ts";
 import { ordersOptions } from "../orders/wiring.ts";
 import { mergeOptions, pricingOptions } from "../pricing/wiring.ts";
@@ -79,7 +81,10 @@ async function buildApp(now?: () => Date): Promise<NestFastifyApplication> {
     pricingOptions(deps),
     ordersOptions({ ...deps, webUrl: WEB }),
     meOptions(deps),
-    claimsOptions(deps),
+    claimsOptions({
+      ...deps,
+      attachments: { files: new MemoryFileStore(), scanner: new FakeScanner() },
+    }),
   );
   // The shared store of the real API (main.ts): the replay of an order lives in core.idempotency_keys, as in production.
   const idempotency = new DbIdempotencyStore(appDb, now ? () => now().getTime() : Date.now);

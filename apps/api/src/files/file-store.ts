@@ -11,7 +11,7 @@ import {
 
 /**
  * GH-27: where uploaded files live (S3-compatible: SeaweedFS in infra/compose). Keys are random, never built from a file name. Reused
- * later by the claim attachments, the proofs and the slips. Nothing here serves a file: no reader exists until the virus scan (#215).
+ * later by the claim attachments, the proofs and the slips.
  */
 export interface FileStore {
   /** A new random key under `prefix` (`contact/<uuid>`). */

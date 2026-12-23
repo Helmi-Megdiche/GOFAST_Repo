@@ -34,13 +34,18 @@ export type MultipartLimits = {
    * once and its body is never read into memory. Without it, no value is enforced.
    */
   maxInFlight?: number;
+  /**
+   * Operations with their own slots (operationId to cap): each counts in its own counter and never takes a shared one, so a held body
+   * on one of them does not fill the others.
+   */
+  ownSlots?: ReadonlyMap<string, number>;
   /** Review S1 (c): the whole body must arrive within this time (ms), else the request is destroyed. */
   readDeadlineMs?: number;
   /**
    * Review S1 (b): a cheap per-client count made before the body is read (an `onRequest` hook). It counts every multipart POST, valid
    * or not, so its limit is higher than the service's own one (the 400-then-429 order of the service holds for normal use).
    */
-  ipGate?: (ip: string) => Promise<{ allowed: boolean; retryAfterMs: number }>;
+  ipGate?: (ip: string, operationId: string) => Promise<{ allowed: boolean; retryAfterMs: number }>;
   /**
    * Operations that take neither the per-IP gate nor an in-flight slot (the busboy size limits and the read deadline still apply).
    * For an authenticated route (the driver photo): drivers share carrier CGNAT addresses with the public contact form, so they
@@ -50,7 +55,10 @@ export type MultipartLimits = {
 };
 
 /** What the tests read and what the app can log. */
-export type MultipartControl = { inFlight: () => number };
+export type MultipartControl = {
+  /** The shared slots in use, or those of an operation that has its own (`ownSlots`). */
+  inFlight: (operationId?: string) => number;
+};
 
 /** The Fastify path of a contract path: `/v1/x/{id}` becomes `/v1/x/:id`. */
 const fastifyPath = (path: string) => path.replace(/\{([^}]+)\}/g, ":$1");
@@ -97,7 +105,17 @@ export function registerMultipart(
 
   // Review S1 (a): the slots. A slot is taken in the parser before the body is piped and given back when the response is closed,
   // whatever ended it (answer sent, error, client gone, socket destroyed): `reply.raw` always emits `close`.
-  let inFlight = 0;
+  // The shared counter is under `undefined`; an operation of `ownSlots` is under its id.
+  const used = new Map<string | undefined, number>();
+  const inFlight = (operationId?: string) =>
+    used.get(
+      operationId !== undefined && limits.ownSlots?.has(operationId) ? operationId : undefined,
+    ) ?? 0;
+  const take = (operationId: string, by: 1 | -1) =>
+    used.set(
+      limits.ownSlots?.has(operationId) ? operationId : undefined,
+      inFlight(operationId) + by,
+    );
   const holds = new WeakMap<IncomingMessage, { held: boolean; closed: boolean }>();
   fastify.addHook("onRequest", async (req, reply) => {
     const op = routeOf(req);
@@ -109,12 +127,12 @@ export function registerMultipart(
       hold.closed = true;
       if (hold.held) {
         hold.held = false;
-        inFlight -= 1;
+        take(op.operationId, -1);
       }
     });
     // Review S1 (b): before any byte is read.
     if (limits.ipGate) {
-      const r = await limits.ipGate(req.ip);
+      const r = await limits.ipGate(req.ip, op.operationId);
       if (!r.allowed) {
         dropBody(req.raw, req.raw, limits.readDeadlineMs);
         throw new ApiError("TOO_MANY_ATTEMPTS", [], Math.max(1, Math.ceil(r.retryAfterMs / 1000)));
@@ -158,12 +176,13 @@ export function registerMultipart(
       // Review S1 (a): full, answered at once; `finish` does not pipe the body, it only drops it (nothing is buffered).
       const hold = holds.get(req.raw);
       if (hold && !hold.closed) {
-        if (limits.maxInFlight !== undefined && inFlight >= limits.maxInFlight) {
+        const cap = limits.ownSlots?.get(op.operationId) ?? limits.maxInFlight;
+        if (cap !== undefined && inFlight(op.operationId) >= cap) {
           finish(new ApiError("TOO_MANY_ATTEMPTS", [], 1));
           return;
         }
         hold.held = true;
-        inFlight += 1;
+        take(op.operationId, 1);
       }
       // Review S1 (c): a body that does not arrive in time (a slow sender) is cut. A client that leaves before the end is the
       // same case, answered at once.
@@ -268,7 +287,7 @@ export function registerMultipart(
       payload.pipe(bb);
     },
   );
-  const control: MultipartControl = { inFlight: () => inFlight };
+  const control: MultipartControl = { inFlight };
   fastify.decorate("multipartControl", control);
   return control;
 }

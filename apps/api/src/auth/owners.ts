@@ -64,6 +64,9 @@ const CLAIMS = new Set([
   "getTicket",
   "createTicketMessage",
   "reopenTicket",
+  // GH-413: the upload is the caller's own (0110 binds it to them); the read is the definer's, by the stored role.
+  "createTicketAttachment",
+  "getTicketAttachment",
   // BO-12, DR21: the staff's, checked by the definers of 0088 (the stored role, and an agent's own scope).
   "listTicketQueue",
   "listTicketAssignees",
