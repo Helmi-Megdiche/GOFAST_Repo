@@ -1163,6 +1163,13 @@
    "prs": [483]
   },
   {
+   "id": "RA13",
+   "group": "borest",
+   "title": "The merchant file import shows the later fees and keeps them",
+   "state": "done",
+   "prs": [488]
+  },
+  {
    "id": "RA10",
    "group": "invoicing",
    "title": "Credit notes sent to TTN (fake), unexplained duplicates reach the accountant",

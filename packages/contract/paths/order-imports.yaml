@@ -21,7 +21,10 @@ post:
     (the account's phone, the sender of every order, is not verified, R102: no SMS proof is taken by the import) or `accountSuspended`
     (staff suspended the company, BO-10; the dry run too), and on
     `accepted_total_millimes` `quoteChanged` (RV-05: sent with the real send, it is not the `total_millimes` of the lines that pass;
-    nothing is created, the merchant runs the dry run again).
+    nothing is created, the merchant runs the dry run again), and on `accepted_retry_fee_millimes`, `accepted_return_fee_millimes` or
+    `accepted_travel_fee_millimes` `quoteChanged` (R504, R505: sent with the real send, the fee is no longer the one of the dry run; same
+    effect). A fee that changes while the file is being priced answers the same on its field, sent or not. Without these fields the orders
+    take the fees in force, which the report names (`announced_fees`).
     After a call that created orders and never answered (R202), the same key never gets one of these 422: the answer is the 201 report,
     with the orders that exist as `created`; the lines that the refusal stops are `refused` with its reason on `order` (`slotInvalid`,
     `quoteChanged`). So a 422 always means that no order of this file exists under this key.

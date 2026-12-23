@@ -7,6 +7,7 @@ import {
   Button,
   Card,
   Icon,
+  KeyValue,
   KpiTile,
   Ltr,
   Table,
@@ -149,6 +150,31 @@ function ImportSurcharges({
   );
 }
 
+/** P03, R504, R505: the fees that may be added later to each order, before the merchant confirms. */
+function ImportFees({ fees }: { fees: NonNullable<OrderImportReport["announced_fees"]> }) {
+  const t = useTranslations("merchantImport");
+  const attempts = useTranslations("order.review.attempts");
+  const value = (millimes: number) =>
+    millimes === 0 ? attempts("free") : <Money millimes={millimes} />;
+  return (
+    <Card as="section" aria-labelledby="import-fees-title" className="flex flex-col gap-3">
+      <h2 id="import-fees-title" className="text-h4">
+        {attempts("title")}
+      </h2>
+      {/* Capped: on a wide screen an amount stays next to its label. */}
+      <KeyValue
+        className="max-w-md"
+        items={[
+          { term: attempts("newAttempt"), value: value(fees.retry_fee_millimes) },
+          { term: attempts("return"), value: value(fees.return_fee_millimes) },
+          { term: attempts("failedPickup"), value: value(fees.travel_fee_millimes) },
+        ]}
+      />
+      <p className="text-sm text-muted">{t("feesNote")}</p>
+    </Card>
+  );
+}
+
 export function ImportReportView({
   report,
   notice,
@@ -222,6 +248,7 @@ export function ImportReportView({
         />
       </div>
       <ImportSurcharges surcharges={report.surcharges ?? []} />
+      {report.announced_fees ? <ImportFees fees={report.announced_fees} /> : null}
       {refused.length === 0 ? (
         <Alert tone="success">{t("noneRefused")}</Alert>
       ) : (

@@ -63,6 +63,24 @@ OrderImportInput:
         digits (a multipart text field; the server reads digits only as an integer, anything else is 400 `type`). When the lines that
         pass would cost another total (the grid or the file changed), the answer is 422 RULE_REFUSED `quoteChanged` on this field and
         nothing is created. Ignored in a dry run.
+    accepted_retry_fee_millimes:
+      $ref: "common.yaml#/Money"
+      description: >-
+        Optional, for the real send (RV-05, R504): the `retry_fee_millimes` of `announced_fees` the merchant saw in the dry run, sent as
+        `accepted_total_millimes`. When it is another amount now, the answer is 422 RULE_REFUSED `quoteChanged` on this field and nothing
+        is created. Ignored in a dry run.
+    accepted_return_fee_millimes:
+      $ref: "common.yaml#/Money"
+      description: >-
+        Optional, for the real send (RV-05, R504): the `return_fee_millimes` of `announced_fees` the merchant saw in the dry run, sent as
+        `accepted_total_millimes`. When it is another amount now, the answer is 422 RULE_REFUSED `quoteChanged` on this field and nothing
+        is created. Ignored in a dry run.
+    accepted_travel_fee_millimes:
+      $ref: "common.yaml#/Money"
+      description: >-
+        Optional, for the real send (RV-05, R505): the `travel_fee_millimes` of `announced_fees` the merchant saw in the dry run, sent as
+        `accepted_total_millimes`. When it is another amount now, the answer is 422 RULE_REFUSED `quoteChanged` on this field and nothing
+        is created. Ignored in a dry run.
     pickup_start_at: { $ref: "common.yaml#/UtcTimestamp" }
     pickup_end_at: { $ref: "common.yaml#/UtcTimestamp" }
 OrderImportLineStatus:
@@ -116,6 +134,7 @@ OrderImport:
       valid_count,
       refused_count,
       total_millimes,
+      announced_fees,
       lines,
     ]
   additionalProperties: false
@@ -144,6 +163,12 @@ OrderImport:
         R207 (ADM4). The surcharges in the price of every line that passes: `millimes` is what each adds to ONE order, not to the file. P03 shows
         them before the merchant confirms. Optional until the API sends it (ADM4 code); a reader takes a missing one as empty.
       $ref: "surcharge.yaml#/AppliedSurcharges"
+    announced_fees:
+      description: >-
+        RA13 (R504, R505). The fees that may be added later to EACH order of the file, never part of `total_millimes`. P03 shows them before
+        the merchant confirms; every order created by this import keeps these amounts, whatever the settings become. Null only on a report
+        written before the import announced them.
+      oneOf: [{ $ref: "quote.yaml#/AnnouncedFees" }, { type: "null" }]
     lines:
       description: Every data line, in the order of the file.
       type: array

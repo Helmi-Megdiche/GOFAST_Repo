@@ -1,5 +1,10 @@
 import type { components } from "@fastgo/contract";
-import type { ParcelTypeCode } from "@fastgo/domain";
+import {
+  FAILED_PICKUP_FEE_MILLIMES,
+  NEW_ATTEMPT_FEE_MILLIMES,
+  RETURN_FEE_MILLIMES,
+  type ParcelTypeCode,
+} from "@fastgo/domain";
 import type { OrderImportPort } from "./ports";
 
 /** PRO-02: the order import of a merchant (P02, P03). Codes and millimes only. */
@@ -28,6 +33,8 @@ export type ImportRequest = ImportFields & {
   dryRun: boolean;
   /** The total the merchant saw (RV-05); real send only. */
   acceptedTotalMillimes?: number;
+  /** R504, R505: the fees the merchant saw; real send only. */
+  acceptedFees?: NonNullable<OrderImportReport["announced_fees"]>;
 };
 
 /** A refusal of the whole file or of the shared fields: nothing was written. */
@@ -45,6 +52,7 @@ export type ImportProblem =
         | "invoiceOverdue"
         | "phoneNotVerified"
         | "quoteChanged"
+        | "feesChanged"
         | "accountSuspended"
         | "fields";
     }
@@ -86,6 +94,11 @@ function mockReport(request: ImportRequest): OrderImportReport {
     valid_count: 2,
     refused_count: 1,
     total_millimes: 16_000,
+    announced_fees: {
+      retry_fee_millimes: NEW_ATTEMPT_FEE_MILLIMES,
+      return_fee_millimes: RETURN_FEE_MILLIMES,
+      travel_fee_millimes: FAILED_PICKUP_FEE_MILLIMES,
+    },
     surcharges: [],
     lines: [
       line(2, "Amel B.", "La Marsa", 8_000, "FG-7K4M-2QXP"),

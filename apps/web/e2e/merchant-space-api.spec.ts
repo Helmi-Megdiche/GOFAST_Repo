@@ -1,5 +1,8 @@
 import { readFileSync } from "node:fs";
 import { type Page, type Route } from "@playwright/test";
+import arMessages from "@fastgo/i18n/messages/ar.json";
+import enMessages from "@fastgo/i18n/messages/en.json";
+import frMessages from "@fastgo/i18n/messages/fr.json";
 import type { components } from "@fastgo/contract";
 import { expect, test } from "./contract";
 import { NOTIFICATIONS, apiError, uuid } from "./contract-fixtures";
@@ -163,6 +166,7 @@ const REPORT: S["OrderImport"] = {
   valid_count: 2,
   refused_count: 2,
   total_millimes: 18_500,
+  announced_fees: { retry_fee_millimes: 1_000, return_fee_millimes: 5_000, travel_fee_millimes: 0 },
   surcharges: [
     { code: "night", millimes: 700, ceiling_millimes: 900 },
     { code: "demand", millimes: 800, ceiling_millimes: 1_000 },
@@ -441,7 +445,7 @@ test("R202 RV-39: after a lost answer, the report names the orders that exist an
   await button(page, "Réessayer").click();
   await expect(main(page).getByRole("heading", { name: "Import terminé" })).toBeVisible();
   await expect(main(page)).toContainText("FG-J8RC-5MEH");
-  await expect(main(page)).toContainText("prix changé, à vérifier à nouveau");
+  await expect(main(page)).toContainText("prix ou frais changés, à vérifier à nouveau");
   const [, first, again] = api.imports();
   expect(again).toEqual(first);
 });
@@ -559,6 +563,98 @@ test("PRO-02: a changed price gives a fresh check and waits for a click", async 
   await expect(main(page).getByText("Le prix a changé")).toBeVisible();
   await expect(button(page, CREATE)).toBeEnabled();
   expect(api.imports().map((i) => i.dry_run)).toEqual(["true", "false", "true"]);
+});
+
+const CREATE_IN = {
+  fr: CREATE,
+  ar: "إنشاء الطلبين الصالحين",
+  en: "Create the 2 valid orders",
+} as const;
+
+const MESSAGES = { fr: frMessages, ar: arMessages, en: enMessages };
+
+for (const locale of [...LOCALES, { code: "en", dir: "ltr" } as const]) {
+  test(`RA13 R504 R505: ${locale.code} shows the three fees before the orders are created, and sends them`, async ({
+    page,
+  }) => {
+    const api = await fakeApi(page);
+    const text = MESSAGES[locale.code];
+    const attempts = text.order.review.attempts;
+    await fillImport(page, locale.code);
+    await verify(page);
+    const card = main(page).getByRole("region", { name: attempts.title });
+    await expect(card.getByRole("term")).toHaveText([
+      attempts.newAttempt,
+      attempts.return,
+      attempts.failedPickup,
+    ]);
+    const values = card.getByRole("definition");
+    await expect(values.nth(0)).toContainText(/1[.,]000/);
+    await expect(values.nth(1)).toContainText(/5[.,]000/);
+    await expect(values.nth(2)).toHaveText(attempts.free);
+    await expect(card).toContainText(text.merchantImport.feesNote);
+    // Seen without passing the refused lines.
+    const table = main(page).getByRole("table");
+    expect((await card.boundingBox())!.y).toBeLessThan((await table.boundingBox())!.y);
+
+    await button(page, CREATE_IN[locale.code]).click();
+    await expect(
+      main(page).getByRole("heading", { name: text.merchantImport.doneTitle }),
+    ).toBeVisible();
+    const [dry, real] = api.imports();
+    expect(dry).not.toHaveProperty("accepted_retry_fee_millimes");
+    expect(real).toMatchObject({
+      dry_run: "false",
+      accepted_retry_fee_millimes: "1000",
+      accepted_return_fee_millimes: "5000",
+      accepted_travel_fee_millimes: "0",
+    });
+  });
+}
+
+test("RA13 R504 R505: a changed fee gives a fresh check, and the next click sends the new fee", async ({
+  page,
+}) => {
+  const api = await fakeApi(page);
+  await checked(page);
+  api.plan(
+    IMPORT,
+    {
+      status: 422,
+      body: err(422, [{ name: "accepted_return_fee_millimes", reason: "quoteChanged" }]),
+    },
+    {
+      status: 201,
+      body: {
+        ...REPORT,
+        announced_fees: { ...REPORT.announced_fees!, return_fee_millimes: 6_000 },
+      },
+    },
+  );
+  await button(page, CREATE).click();
+  await expect(main(page).getByRole("alert")).toContainText("Les frais possibles ont changé");
+  await expect(main(page)).not.toContainText("Le prix a changé");
+  const card = main(page).getByRole("region", { name: frMessages.order.review.attempts.title });
+  await expect(card.getByRole("definition").nth(1)).toContainText("6,000");
+  await expect(button(page, CREATE)).toBeEnabled();
+  expect(api.imports().map((i) => i.dry_run)).toEqual(["true", "false", "true"]);
+  await button(page, CREATE).click();
+  await expect(main(page).getByRole("heading", { name: "Import terminé" })).toBeVisible();
+  const [, refused, , real] = api.imports();
+  expect(real!.accepted_return_fee_millimes).toBe("6000");
+  expect(real!.key).not.toBe(refused!.key);
+});
+
+test("RA13 R504 R505: the check screen fits 360 px in Arabic", async ({ page }) => {
+  const ar = LOCALES.find((locale) => locale.code === "ar")!;
+  await page.setViewportSize({ width: 360, height: 800 });
+  await fakeApi(page);
+  await fillImport(page, "ar");
+  await verify(page);
+  await expect(
+    main(page).getByRole("region", { name: arMessages.order.review.attempts.title }),
+  ).toBeVisible();
+  await checkPage(page, ar, "ra13-import-fees-ar-360");
 });
 
 const REFUSALS = [

@@ -126,6 +126,45 @@ describe("import adapter", () => {
     expect(importProblems(null)).toEqual([{ code: "fields" }]);
   });
 
+  it("RA13 R504 R505: the real send carries the fees the merchant saw, a dry run none", () => {
+    const acceptedFees = {
+      retry_fee_millimes: 1_000,
+      return_fee_millimes: 5_000,
+      travel_fee_millimes: 0,
+    };
+    const names = [
+      "accepted_retry_fee_millimes",
+      "accepted_return_fee_millimes",
+      "accepted_travel_fee_millimes",
+    ];
+    const dry = importForm({ ...REQUEST, acceptedFees });
+    expect(names.map((name) => dry.has(name))).toEqual([false, false, false]);
+    const real = importForm({ ...REQUEST, dryRun: false, acceptedFees });
+    expect(names.map((name) => real.get(name))).toEqual(["1000", "5000", "0"]);
+    const without = importForm({ ...REQUEST, dryRun: false });
+    expect(names.map((name) => without.has(name))).toEqual([false, false, false]);
+  });
+
+  it("RA13 R504 R505: a changed fee is one problem, apart from a changed price", () => {
+    const changed = (...names: string[]) =>
+      importProblems(
+        err(
+          "RULE_REFUSED",
+          names.map((name) => ({ name, reason: "quoteChanged" })),
+        ),
+      );
+    for (const fee of ["retry", "return", "travel"]) {
+      expect(changed(`accepted_${fee}_fee_millimes`)).toEqual([{ code: "feesChanged" }]);
+    }
+    expect(
+      changed(
+        "accepted_total_millimes",
+        "accepted_retry_fee_millimes",
+        "accepted_travel_fee_millimes",
+      ),
+    ).toEqual([{ code: "quoteChanged" }, { code: "feesChanged" }]);
+  });
+
   it.each(["invoiceOverdue", "creditLimitExceeded"] as const)(
     "R211: the order flow names %s",
     (reason) => {

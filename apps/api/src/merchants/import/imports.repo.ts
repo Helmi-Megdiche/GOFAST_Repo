@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import type { Db } from "../../db/index.ts";
 import type { Actor } from "../../http/session.ts";
 import { definerErrorOf } from "../../orders/orders.repo.ts";
+import { announcedFeesOf } from "../../pricing/pricing.repo.ts";
 import { creditFacts } from "../credit.repo.ts";
 import type { ImportLineOut, ImportOut, ImportsPort, Sender } from "./imports.service.ts";
 
@@ -47,13 +48,26 @@ export class OrderImportsRepo implements ImportsPort {
     return (row?.surcharges as ImportOut["surcharges"]) ?? null;
   }
 
+  /** Read under the merchant, as `surchargesOfOrders`; a fee is the order's own whatever its pickup slot became. */
+  async feesOfOrders(actor: Actor, orderIds: string[]) {
+    const r = await this.db.withActor(actor, (tx) =>
+      tx.execute(sql`select retry_fee_millimes, return_fee_millimes, travel_fee_millimes from core.orders
+         where id in (${sql.join(
+           orderIds.map((id) => sql`${id}::uuid`),
+           sql`, `,
+         )}) order by created_at, id limit 1`),
+    );
+    const row = r.rows[0] as Raw | undefined;
+    return row ? announcedFeesOf(row) : null;
+  }
+
   async record(actor: Actor, report: Parameters<ImportsPort["record"]>[1]): Promise<void> {
     try {
       await this.db.withActor(actor, (tx) =>
         tx.execute(
           sql`select core.record_order_import(${report.id}::uuid, ${report.fileName}, ${report.dryRun},
                 ${report.at.toISOString()}::timestamptz, ${JSON.stringify(report.lines)}::jsonb,
-                ${JSON.stringify(report.surcharges)}::jsonb)`,
+                ${JSON.stringify(report.surcharges)}::jsonb, ${JSON.stringify(report.fees)}::jsonb)`,
         ),
       );
     } catch (error) {
@@ -79,6 +93,8 @@ export class OrderImportsRepo implements ImportsPort {
         refused_count: Number(head.refused_count),
         total_millimes: Number(head.total_millimes),
         surcharges: head.surcharges as ImportOut["surcharges"],
+        // null: a report written before 0116.
+        announced_fees: head.retry_fee_millimes == null ? null : announcedFeesOf(head),
         lines: (lines.rows as Raw[]).map((l) => ({
           line: Number(l.line),
           status: l.status as ImportLineOut["status"],

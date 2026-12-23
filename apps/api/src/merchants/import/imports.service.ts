@@ -9,6 +9,7 @@ import type { Actor } from "../../http/session.ts";
 import type { OrderCreate, OrdersService } from "../../orders/orders.service.ts";
 import { PROVISIONAL } from "../../provisional.ts";
 import {
+  type AnnouncedFees,
   type AppliedSurchargeOut,
   buyerOf,
   type PricingService,
@@ -45,6 +46,8 @@ export type ImportsPort = {
     orderIds: string[],
     pickupStart: string,
   ): Promise<AppliedSurchargeOut[] | null>;
+  /** R504, R505: the later fees kept by an order of an earlier call of this import (`core.orders`); null when there is none. */
+  feesOfOrders(actor: Actor, orderIds: string[]): Promise<AnnouncedFees | null>;
   record(
     actor: Actor,
     report: {
@@ -54,6 +57,7 @@ export type ImportsPort = {
       at: Date;
       lines: ImportLineOut[];
       surcharges: AppliedSurchargeOut[];
+      fees: AnnouncedFees;
     },
   ): Promise<void>;
   read(actor: Actor, id: string): Promise<ImportOut | null>;
@@ -64,7 +68,7 @@ type Deps = {
   /** Review S2: the per-user cap of imports (absent in unit tests that do not test it). */
   limit?: (actor: Actor) => Promise<{ allowed: boolean; retryAfterMs: number }>;
   orders: Pick<OrdersService, "check" | "create" | "findCreated">;
-  pricing: Pick<PricingService, "quote" | "listServices" | "surchargesFor">;
+  pricing: Pick<PricingService, "quote" | "listServices" | "surchargesFor" | "announcedFees">;
   now?: () => Date;
 };
 
@@ -152,7 +156,11 @@ type Line = {
   out: ImportLineOut;
   /** Set while the line still has its order to create. */
   body?: OrderCreate;
+  /** R504, R505: the fees of the quote `body` is bound to, which its order will keep. */
+  fees?: AnnouncedFees;
 };
+
+const FEES = ["retry_fee_millimes", "return_fee_millimes", "travel_fee_millimes"] as const;
 
 /**
  * MER5 (PRO-02, T08, EX08): the order import of a merchant. THE ORDER OF THE ANSWERS: the replay of the key (the guard),
@@ -254,6 +262,10 @@ export class OrderImportsService {
       (made.length > 0
         ? await this.d.port.surchargesOfOrders(actor, made, fields.pickup_start_at)
         : null) ?? (await this.d.pricing.surchargesFor(fields.pickup_start_at));
+    // R504, R505: the fees the report announces, kept the same way by a retry.
+    const fees =
+      (made.length > 0 ? await this.d.port.feesOfOrders(actor, made) : null) ??
+      (await this.d.pricing.announcedFees());
 
     // Every line is checked and priced first: nothing is created before the total is compared.
     const lines: Line[] = [];
@@ -286,7 +298,8 @@ export class OrderImportsService {
         continue;
       }
       try {
-        const body = await this.price(actor, value, fields, sender, slot, landmark, surcharges);
+        const priced = await this.price(actor, value, fields, sender, slot, landmark, surcharges);
+        const { body } = priced;
         await this.d.orders.check(actor, body);
         // R211: a line that would pass what is left is refused; a later, cheaper line may still fit.
         if (available !== null && counted + body.accepted_total_millimes > available) {
@@ -299,6 +312,7 @@ export class OrderImportsService {
         lines.push({
           out: { ...out, status: "valid", price_millimes: body.accepted_total_millimes },
           body,
+          fees: priced.fees,
         });
       } catch (error) {
         lines.push({ out: { ...out, errors: lineErrors(error) } });
@@ -307,11 +321,20 @@ export class OrderImportsService {
 
     if (!dryRun) {
       const total = lines.reduce((sum, l) => sum + (l.out.price_millimes ?? 0), 0);
-      if (
-        fields.accepted_total_millimes !== undefined &&
-        fields.accepted_total_millimes !== total
-      ) {
-        const changed: FieldError[] = [{ name: "accepted_total_millimes", reason: "quoteChanged" }];
+      // RV-05: every amount that is no longer the one the merchant saw, together.
+      const changed: FieldError[] = [];
+      if (fields.accepted_total_millimes !== undefined && fields.accepted_total_millimes !== total)
+        changed.push({ name: "accepted_total_millimes", reason: "quoteChanged" });
+      for (const fee of FEES) {
+        const accepted = fields[`accepted_${fee}`];
+        // A quote that carries another fee: a setting was approved while the file was being priced.
+        if (
+          (accepted !== undefined && accepted !== fees[fee]) ||
+          lines.some((l) => l.body && l.fees![fee] !== fees[fee])
+        )
+          changed.push({ name: `accepted_${fee}`, reason: "quoteChanged" });
+      }
+      if (changed.length > 0) {
         if (earlier.size === 0) throw new ApiError("RULE_REFUSED", changed);
         for (const line of lines) {
           if (!line.body) continue;
@@ -319,7 +342,7 @@ export class OrderImportsService {
             ...line.out,
             status: "refused",
             price_millimes: null,
-            errors: ofOrder(changed),
+            errors: [{ name: "order", reason: "quoteChanged" }],
           };
           delete line.body;
         }
@@ -351,12 +374,13 @@ export class OrderImportsService {
       at,
       lines: lines.map((l) => l.out),
       surcharges,
+      fees,
     });
     // What was stored is what `getOrderImport` will answer.
     return this.get(actor, id);
   }
 
-  /** The quote of one line, and the body `createOrder` would get for it. */
+  /** The quote of one line: the body `createOrder` would get for it, and the fees the quote carries. */
   private async price(
     actor: Actor,
     v: LineValue,
@@ -365,7 +389,7 @@ export class OrderImportsService {
     slot: { start_at: string; end_at: string },
     landmark: string,
     surcharges: AppliedSurchargeOut[],
-  ): Promise<OrderCreate> {
+  ): Promise<{ body: OrderCreate; fees: AnnouncedFees }> {
     const quote = await this.d.pricing.quote(
       {
         service: fields.service,
@@ -378,7 +402,7 @@ export class OrderImportsService {
       buyerOf(actor),
       surcharges,
     );
-    return {
+    const body: OrderCreate = {
       quote_id: quote.id,
       accepted_total_millimes: quote.total_millimes,
       sender: {
@@ -407,6 +431,7 @@ export class OrderImportsService {
       freight_payer_accepted: false,
       terms_accepted: true,
     };
+    return { body, fees: quote.announced_fees };
   }
 }
 
