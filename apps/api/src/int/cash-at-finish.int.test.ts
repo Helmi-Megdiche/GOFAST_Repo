@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- the answers are read as plain JSON */
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { type Env, startDelivery } from "./driver-delivery-setup.ts";
+import { type Env, ORIGIN, startDelivery } from "./driver-delivery-setup.ts";
 import { readyDriver } from "./driver-ready.ts";
 
 // FIN-06 LIV-08 R304 R607 R701 (T14, T27, T45, 0052): the cash is recorded when a mission finishes, through the real routes (the proof of the
@@ -362,5 +362,67 @@ describe("T14 R304 with real session data: a driver at the ceiling takes no more
 
     const accountOrder = await confirmed("account");
     expect((await assign(accountOrder)).statusCode).toBe(201);
+  });
+});
+
+describe("T14 T27 R304 D8: the approval covers one mission only, end to end", () => {
+  it("T14 R304 D8: the approved offer is accepted and picked up, the cash is recorded, and the next cash mission of this driver is refused cashCeiling", async () => {
+    const d: D = await env.driver();
+    const boss = await env.staff("logistics");
+    const assign = (body: Record<string, unknown>) =>
+      env.app.inject({
+        method: "POST",
+        url: "/v1/dispatch/assignments",
+        remoteAddress: "10.26.0.1",
+        payload: body,
+        headers: {
+          cookie: `session=${boss.cookie}`,
+          origin: ORIGIN,
+          "idempotency-key": randomUUID(),
+        },
+      }) as unknown as Promise<{ statusCode: number; json: () => any }>;
+    /** A confirmed merchant cashPickup order waiting for a driver. */
+    const waiting = async (total: number) => {
+      const m = await env.delivery(d.id, {
+        n: 1,
+        merchant: true,
+        orderStatus: "confirmed",
+        parcelStatus: "to_collect",
+      });
+      await env.q("delete from core.missions where id = $1", [m.mission]);
+      await env.q(
+        "update core.orders set payment_mode = 'cashPickup', total_millimes = $2 where id = $1",
+        [m.order, total],
+      );
+      return m.order;
+    };
+    const seen = () => readyDriver(env.q, d.id, { seen: new Date(env.clock.now) });
+
+    const order = await waiting(1_500_000);
+    await seen();
+    const res = await assign({
+      order_id: order,
+      driver_id: d.id,
+      cash_approval: { reason: "client régulier", total_millimes: 1_500_000 },
+    });
+    expect([res.statusCode, res.json().cash_approved]).toEqual([201, true]);
+    const mission = res.json().mission_id as string;
+    expect((await env.accept(d, mission)).statusCode).toBe(200);
+    env.clock.now += 30 * 60_000;
+    expect((await env.event(d, mission, { type: "arrived" })).statusCode).toBe(200);
+    const barcodes = (
+      await env.q("select barcode from core.parcels where order_id = $1", [order])
+    ).rows.map((r) => r.barcode as string);
+    const picked = await env.event(d, mission, { type: "pickedUp", parcels: barcodes });
+    expect(picked.statusCode).toBe(200);
+    expect(await entryCount(mission)).toBe(1);
+
+    const next = await waiting(5000);
+    await seen();
+    const refused = await assign({ order_id: next, driver_id: d.id });
+    expect([refused.statusCode, refused.json().error.fields]).toEqual([
+      422,
+      [{ name: "driver_id", reason: "cashCeiling" }],
+    ]);
   });
 });

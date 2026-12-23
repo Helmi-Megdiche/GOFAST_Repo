@@ -1029,6 +1029,8 @@ test("BO-11 DR27 A13 cash: each segment against its ceiling, ok and near the lim
   await expect(b2c).toHaveAttribute("data-state", "warn");
   await expect(cashCard(page)).toContainText("À remettre avant le");
   await expect(cashCard(page)).toContainText("18 h 00");
+  await expect(b2b).toContainText(/Missions déjà confiées : 60,000/);
+  await expect(b2c).not.toContainText("Missions déjà confiées");
   await expect(cashCard(page)).toContainText("Écarts sur 30 j");
   await expect(cashCard(page)).toContainText("Aucun écart");
   await expect(cashCard(page)).toContainText("0,000");
@@ -1128,7 +1130,7 @@ test("BO-11 DR19 A12 the papers to renew: the tile and the badges", async ({ pag
   const tile = page.getByTestId("renewals-tile");
   await expect(tile).toContainText("Documents à renouveler");
   await expect(tile).toContainText("3");
-  await expect(tile).toContainText("Sous 30 jours");
+  await expect(tile).toContainText("Expirés ou sous 30 jours");
   await expect(tile.locator("> div")).toHaveClass(/bg-danger-tint/);
   const row = page.getByRole("row", { name: /Youssef K\./ });
   await expect(row).toContainText("Expire dans 28 j");

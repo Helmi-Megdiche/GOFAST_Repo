@@ -390,6 +390,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.actions.account_google_claimed` | استرجاع حساب عبر Google | Compte repris avec Google | [ ] |
 | `backoffice.audit.actions.account_google_created` | إنشاء حساب عبر Google | Compte créé avec Google | [ ] |
 | `backoffice.audit.actions.account_google_joined` | ربط الحساب بـ Google | Compte lié à Google | [ ] |
+| `backoffice.audit.actions.cashCeilingApproved` | الموافقة على تجاوز سقف النقود | Dépassement du plafond d'espèces approuvé | [ ] |
 | `backoffice.audit.actions.cashCollected` | تحصيل نقدي | Encaissement en espèces | [ ] |
 | `backoffice.audit.actions.cashConfirmed` | الرد على عدّ الصندوق | Réponse au comptage de caisse | [ ] |
 | `backoffice.audit.actions.cashCounted` | عدّ الصندوق | Comptage de caisse | [ ] |
@@ -485,6 +486,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.entities.customer` | حريف | Client | [ ] |
 | `backoffice.audit.entities.driver_device` | هاتف سائق | Téléphone de livreur | [ ] |
 | `backoffice.audit.entities.loss_declaration` | تصريح بالضياع | Déclaration de perte | [ ] |
+| `backoffice.audit.entities.mission` | مهمة | Mission | [ ] |
 | `backoffice.audit.entities.order` | طلبية | Commande | [ ] |
 | `backoffice.audit.entities.parcel` | طرد | Colis | [ ] |
 | `backoffice.audit.entities.payment` | دفعة | Règlement | [ ] |
@@ -1203,8 +1205,14 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.dashboard.refresh` | تحديث | Actualiser | [ ] |
 | `backoffice.dashboard.retry` | إعادة المحاولة | Réessayer | [ ] |
 | `backoffice.dashboard.updated` | آخر تحديث في <time></time> | Mis à jour à <time></time> | [ ] |
+| `backoffice.dispatch.confirm.approvalHint` | يُحفظ في سجل التدقيق. {max} حرفًا على الأكثر. | Conservé dans le journal d'audit. {max} caractères au plus. | [ ] |
+| `backoffice.dispatch.confirm.approvalReason` | سبب الموافقة | Motif de l'accord | [ ] |
+| `backoffice.dispatch.confirm.approvalRequired` | اكتب سبب الموافقة. | Indiquez le motif de l'accord. | [ ] |
+| `backoffice.dispatch.confirm.approvalScope` | تسري الموافقة على هذه المهمة وهذا السائق فقط، وتنتهي إذا رُفض العرض أو انتهت مهلته. | L'accord vaut uniquement pour cette mission et ce livreur, et prend fin si l'offre est refusée ou expire. | [ ] |
+| `backoffice.dispatch.confirm.approve` | الموافقة | Approuver | [ ] |
 | `backoffice.dispatch.confirm.cancel` | إلغاء | Annuler | [ ] |
 | `backoffice.dispatch.confirm.confirm` | تأكيد | Confirmer | [ ] |
+| `backoffice.dispatch.confirm.excess` | مقدار التجاوز | Dépassement | [ ] |
 | `backoffice.dispatch.confirm.reason` | السبب (اختياري) | Motif (facultatif) | [ ] |
 | `backoffice.dispatch.confirm.reasonHint` | {max} حرف كحد أقصى. لا يظهر للعميل أبدًا. | {max} caractères au plus. Jamais montré au client. | [ ] |
 | `backoffice.dispatch.confirm.retry` | إعادة إرسال الطلب نفسه | Renvoyer la même demande | [ ] |
@@ -1213,21 +1221,36 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.dispatch.confirm.textOfferDelivery` | اقتراح تسليم الطلب <code></code> على {name} في التطبيق. على السائق أن يقبله. | Proposer la livraison de la commande <code></code> à {name} dans l'application. Le livreur doit l'accepter. | [ ] |
 | `backoffice.dispatch.confirm.textPhone` | تسجيل أن {name} قبل الطلب <code></code> عبر الهاتف. يصبح الطلب معيّنًا. | Enregistrer que {name} a accepté la commande <code></code> par téléphone. La commande est alors affectée. | [ ] |
 | `backoffice.dispatch.confirm.textPhoneDelivery` | تسجيل أن {name} قبل عبر الهاتف تسليم الطلب <code></code>. تخرج الطرود للتسليم فورًا. | Enregistrer que {name} a accepté par téléphone la livraison de la commande <code></code>. Les colis partent aussitôt en livraison. | [ ] |
+| `backoffice.dispatch.confirm.titleApproval` | الموافقة على تجاوز السقف | Approuver le dépassement du plafond | [ ] |
 | `backoffice.dispatch.confirm.titleOffer` | تأكيد العرض | Confirmer l'offre | [ ] |
 | `backoffice.dispatch.confirm.titlePhone` | تأكيد التعيين عبر الهاتف | Confirmer l'affectation par téléphone | [ ] |
 | `backoffice.dispatch.counts` | في الانتظار: <n>{waiting}</n> · في مهمة: <n>{onRun}</n> · متاحون: <n>{available}</n> | En attente : <n>{waiting}</n> · En course : <n>{onRun}</n> · Disponibles : <n>{available}</n> | [ ] |
 | `backoffice.dispatch.drivers.agentNote` | دورك يسمح بعرض قائمة الانتظار فقط. اختيار السائق مخصص للوجستيات والعمليات والإدارة. | Votre rôle consulte la file. Le choix du livreur est réservé à la logistique, aux opérations et à l'administration. | [ ] |
+| `backoffice.dispatch.drivers.approveOffer` | الموافقة واقتراح المهمة | Approuver et proposer | [ ] |
+| `backoffice.dispatch.drivers.approveOfferAria` | الموافقة واقتراح المهمة على {name} | Approuver et proposer à {name} | [ ] |
+| `backoffice.dispatch.drivers.approvePhone` | الموافقة، إسناد بالهاتف | Approuver, affecté par téléphone | [ ] |
+| `backoffice.dispatch.drivers.approvePhoneAria` | الموافقة، إسناد بالهاتف: {name} | Approuver, affecté par téléphone : {name} | [ ] |
 | `backoffice.dispatch.drivers.call` | اتصال | Appeler | [ ] |
 | `backoffice.dispatch.drivers.callAria` | الاتصال بـ {name} | Appeler {name} | [ ] |
+| `backoffice.dispatch.drivers.cash.ceilingB2b` | سقف طلبات التجار | Plafond commerçants | [ ] |
+| `backoffice.dispatch.drivers.cash.ceilingB2c` | سقف طلبات الأفراد | Plafond particuliers | [ ] |
+| `backoffice.dispatch.drivers.cash.committed` | مهام أُسندت إليه من قبل | Missions déjà confiées | [ ] |
+| `backoffice.dispatch.drivers.cash.held` | النقود بحوزته | Espèces en main | [ ] |
+| `backoffice.dispatch.drivers.cash.label` | نقود السائق | Espèces du livreur | [ ] |
+| `backoffice.dispatch.drivers.cash.mission` | هذه المهمة | Cette mission | [ ] |
+| `backoffice.dispatch.drivers.cash.over` | يتجاوز السقف بمقدار <amount></amount> | Dépasse le plafond de <amount></amount> | [ ] |
+| `backoffice.dispatch.drivers.cash.total` | المجموع مع هذه المهمة | Avec cette mission | [ ] |
 | `backoffice.dispatch.drivers.clearSelection` | إلغاء الاختيار | Effacer le choix | [ ] |
 | `backoffice.dispatch.drivers.eligible` | يمكنه تلقي عرض | Peut recevoir une offre | [ ] |
 | `backoffice.dispatch.drivers.empty` | لا يوجد حساب سائق نشط. | Aucun compte livreur actif. | [ ] |
 | `backoffice.dispatch.drivers.error` | تعذّر تحميل السائقين. | Impossible de charger les livreurs. | [ ] |
 | `backoffice.dispatch.drivers.forbidden` | دورك لا يسمح برؤية السائقين. | Votre rôle ne peut pas voir les livreurs. | [ ] |
+| `backoffice.dispatch.drivers.hasParcels` | الطرود بحوزته | A les colis | [ ] |
 | `backoffice.dispatch.drivers.lastSeen` | آخر نشاط: <date></date> | Dernière activité : <date></date> | [ ] |
 | `backoffice.dispatch.drivers.lastSeenNone` | لا نشاط | Aucune activité | [ ] |
 | `backoffice.dispatch.drivers.list` | السائقون مرتبون | Livreurs classés | [ ] |
 | `backoffice.dispatch.drivers.loading` | جارٍ تحميل السائقين… | Chargement des livreurs… | [ ] |
+| `backoffice.dispatch.drivers.managerOnly` | وحده مسؤول اللوجستيك يمكنه الموافقة على مهمة تتجاوز السقف. | Seul le responsable logistique peut approuver une mission au-dessus du plafond. | [ ] |
 | `backoffice.dispatch.drivers.missions` | {count, plural, zero {لا مهام جارية} one {مهمة جارية واحدة} two {مهمتان جاريتان} few {# مهام جارية} many {# مهمة جارية} other {# مهمة جارية}} | {count, plural, one {# mission en cours} other {# missions en cours}} | [ ] |
 | `backoffice.dispatch.drivers.notAssignable` | هذا الطلب لم يعد ينتظر سائقًا. | Cette commande n'attend plus de livreur. | [ ] |
 | `backoffice.dispatch.drivers.notEligible` | لا عرض عبر التطبيق | Pas d'offre par l'application | [ ] |
@@ -1332,6 +1355,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.dispatch.queue.deliveryAgain` | تسليم يُعاد | Livraison à refaire | [ ] |
 | `backoffice.dispatch.queue.empty` | لا يوجد طلب ينتظر سائقًا. | Aucune commande n'attend de livreur. | [ ] |
 | `backoffice.dispatch.queue.fragile` | قابل للكسر | Fragile | [ ] |
+| `backoffice.dispatch.queue.heldBy` | الطرود لدى {name} | Colis chez {name} | [ ] |
 | `backoffice.dispatch.queue.next` | التالي | Suivant | [ ] |
 | `backoffice.dispatch.queue.noSlot` | لم تُختر فترة | Aucun créneau choisi | [ ] |
 | `backoffice.dispatch.queue.pagination` | صفحات قائمة الانتظار | Pages de la file | [ ] |
@@ -1348,7 +1372,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.dispatch.queue.waitingMinutes` | <n>{minutes}</n> د | <n>{minutes}</n> min | [ ] |
 | `backoffice.dispatch.reasons.busy` | في مهمة | Mission en cours | [ ] |
 | `backoffice.dispatch.reasons.callOnly` | اتصال فقط | Appel seulement | [ ] |
-| `backoffice.dispatch.reasons.cashCeiling` | بلغ سقف النقد | Plafond d'espèces atteint | [ ] |
+| `backoffice.dispatch.reasons.cashCeiling` | فوق سقف النقد | Au-dessus du plafond d'espèces | [ ] |
 | `backoffice.dispatch.reasons.cashNotRemitted` | لم يسلّم الصندوق | Caisse non remise | [ ] |
 | `backoffice.dispatch.reasons.free` | متاح | Libre | [ ] |
 | `backoffice.dispatch.reasons.inspectionExpired` | الفحص الفني منتهٍ | Visite technique à renouveler | [ ] |
@@ -1363,7 +1387,8 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.dispatch.refusals.alreadyAssignedDelivery` | لدى سائق هذا التسليم بالفعل. | Un livreur a déjà cette livraison. | [ ] |
 | `backoffice.dispatch.refusals.busy` | الخدمة مشغولة: لم يُكتب شيء. أعد إرسال الطلب نفسه. | Le service est occupé : rien n'a été écrit. Renvoyez la même demande. | [ ] |
 | `backoffice.dispatch.refusals.callOnly` | لا يمكن لهذا السائق تلقي عرض في التطبيق: اتصل به. | Ce livreur ne peut pas recevoir d'offre dans l'application : appelez-le. | [ ] |
-| `backoffice.dispatch.refusals.cashCeiling` | بلغ هذا السائق سقف النقد. | Ce livreur a atteint son plafond d'espèces. | [ ] |
+| `backoffice.dispatch.refusals.cashApprovalOutdated` | تغيّر المبلغ منذ اطلاعك عليه: تحقّق من الأرقام ثم وافق من جديد. | Le montant a changé depuis votre lecture : vérifiez les chiffres et approuvez à nouveau. | [ ] |
+| `backoffice.dispatch.refusals.cashCeiling` | بهذه المهمة يتجاوز هذا السائق سقف النقد. | Avec cette mission, ce livreur dépasserait son plafond d'espèces. | [ ] |
 | `backoffice.dispatch.refusals.cashNotRemitted` | لم يسلّم هذا السائق الصندوق في الوقت. | Ce livreur n'a pas remis sa caisse à temps. | [ ] |
 | `backoffice.dispatch.refusals.forbidden` | دورك لا يسمح بتعيين سائق. | Votre rôle ne peut pas affecter de livreur. | [ ] |
 | `backoffice.dispatch.refusals.inspectionExpired` | الفحص الفني لهذا السائق غير محدّث. | La visite technique de ce livreur n'est pas à jour. | [ ] |
@@ -1381,6 +1406,9 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.dispatch.refusals.unknown` | رُفض الطلب. | La demande est refusée. | [ ] |
 | `backoffice.dispatch.refusals.zoneNotCovered` | هذا السائق لا يغطي منطقة الاستلام. | Ce livreur ne couvre pas la zone de collecte. | [ ] |
 | `backoffice.dispatch.refusals.zoneNotCoveredDelivery` | هذا السائق لا يغطي منطقة التسليم. | Ce livreur ne couvre pas la zone de livraison. | [ ] |
+| `backoffice.dispatch.result.approvedAssigned` | تمت الموافقة على المهمة فوق السقف وإسنادها إلى {name} بالهاتف. | Mission approuvée au-dessus du plafond et affectée à {name} par téléphone. | [ ] |
+| `backoffice.dispatch.result.approvedAssignedDelivery` | تمت الموافقة على المهمة فوق السقف وتكليف {name} بالتوصيل بالهاتف. | Mission approuvée au-dessus du plafond et livraison confiée à {name} par téléphone. | [ ] |
+| `backoffice.dispatch.result.approvedOffered` | تمت الموافقة على المهمة فوق السقف واقتراحها على {name}. | Mission approuvée au-dessus du plafond et proposée à {name}. | [ ] |
 | `backoffice.dispatch.result.assigned` | عُيّن الطلب لـ {name} عبر الهاتف. | Commande affectée à {name} par téléphone. | [ ] |
 | `backoffice.dispatch.result.assignedDelivery` | أُسند التسليم إلى {name} عبر الهاتف. | Livraison confiée à {name} par téléphone. | [ ] |
 | `backoffice.dispatch.result.offered` | أُرسل العرض إلى {name}. ينتظر ردّه. | Offre envoyée à {name}. Elle reste en attente de sa réponse. | [ ] |
@@ -1418,6 +1446,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.drivers.detail.activity.successDetail` | المهام الناجحة: <succeeded></succeeded> من <total></total> | {count, plural, one {<succeeded></succeeded> réussie sur <total></total>} other {<succeeded></succeeded> réussies sur <total></total>}} | [ ] |
 | `backoffice.drivers.detail.back` | السائقون | Livreurs | [ ] |
 | `backoffice.drivers.detail.blocked` | التأمين أو الفحص الفني منتهٍ أو غير مسجَّل: لا يمكن إسناد مهام إلى هذا السائق (R302). | Assurance ou visite technique expirée ou manquante : ce livreur ne peut pas être assigné (R302). | [ ] |
+| `backoffice.drivers.detail.cash.committed` | مهام أُسندت إليه من قبل: <amount></amount> | Missions déjà confiées : <amount></amount> | [ ] |
 | `backoffice.drivers.detail.cash.due` | يجب التسليم قبل <date></date> | À remettre avant le <date></date> | [ ] |
 | `backoffice.drivers.detail.cash.error` | تعذّر تحميل صندوق هذا السائق. | Impossible de charger la caisse de ce livreur. | [ ] |
 | `backoffice.drivers.detail.cash.extra` | الزيادة: <amount></amount> | En trop : <amount></amount> | [ ] |
@@ -1559,7 +1588,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.drivers.papers.licence.ok` | سارية | À jour | [ ] |
 | `backoffice.drivers.platform.android` | أندرويد | Android | [ ] |
 | `backoffice.drivers.platform.ios` | آيفون (يجب أن يبقى التطبيق مفتوحًا) | iPhone (l'application doit rester ouverte) | [ ] |
-| `backoffice.drivers.renewals.detail` | خلال 30 يومًا | Sous 30 jours | [ ] |
+| `backoffice.drivers.renewals.detail` | منتهية أو خلال 30 يومًا | Expirés ou sous 30 jours | [ ] |
 | `backoffice.drivers.renewals.label` | وثائق يجب تجديدها | Documents à renouveler | [ ] |
 | `backoffice.drivers.vehicles.moto` | دراجة نارية | Moto | [ ] |
 | `backoffice.drivers.vehicles.scooter` | سكوتر | Scooter | [ ] |
@@ -4069,6 +4098,7 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.pickup.fail` | الاستلام غير ممكن | Collecte impossible | [ ] |
 | `driverApp.pickup.failedNotice` | تم إبلاغ المسؤول. | Le responsable est prévenu. | [ ] |
 | `driverApp.pickup.instruction` | تعليمات | Instruction | [ ] |
+| `driverApp.pickup.keepNotice` | تم تسجيل الاستلام. التسليم ليس لك في الوقت الحالي بسبب سقف النقد أو تسليم الصندوق. احتفظ بالطرود، وسيخبرك المنسق بما تفعله بها. لا تنسَ تسليم صندوقك. | Collecte enregistrée. La livraison n'est pas pour vous pour l'instant : le plafond d'espèces ou la remise de caisse l'empêche. Gardez les colis, le dispatch vous dira quoi en faire. Pensez à remettre votre caisse. | [ ] |
 | `driverApp.pickup.loading` | جارٍ تحميل المهمة… | Chargement de la mission… | [ ] |
 | `driverApp.pickup.navigate` | التنقل | Naviguer | [ ] |
 | `driverApp.pickup.noCash` | لا يوجد | Aucune | [ ] |

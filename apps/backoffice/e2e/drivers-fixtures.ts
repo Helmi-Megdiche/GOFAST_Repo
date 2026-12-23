@@ -167,6 +167,7 @@ export const CASH: DriverCash = {
     b2b: { held_millimes: 180_000, ceiling_millimes: 500_000, state: "ok" },
     b2c: { held_millimes: 420_000, ceiling_millimes: 500_000, state: "warn" },
   },
+  committed: { b2b_millimes: 60_000, b2c_millimes: 0 },
   /** 18:00 in Tunis. */
   handover_due_at: "2026-12-15T17:00:00Z",
   late: false,

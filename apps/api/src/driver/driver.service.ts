@@ -952,12 +952,16 @@ export class DriverService {
         // UTC to PostgreSQL: an offset past 15:59 is a valid date-time that it refuses (a 500)
         const when = sql`${new Date(Date.parse(body.occurred_at)).toISOString()}::timestamptz`;
         const event = sql`${body.event_id}::uuid`;
+        // R304 (D8): only the answer of a `pickedUp` says whether the delivery of the order is offered to this driver
+        let delivery: { delivery_offered: boolean } | undefined;
         if (extra === null) {
           await tx.execute(sql`select core.mission_arrived(${id}::uuid, ${event}, ${when}, ${at})`);
         } else if (extra.type === "pickedUp") {
-          await tx.execute(
-            sql`select core.mission_picked_up(${id}::uuid, ${event}, ${when}, ${barcodes(extra.barcodes)}, ${extra.lat}::double precision, ${extra.lng}::double precision, ${extra.accuracy}::double precision, ${extra.untrusted}, ${at})`,
+          const { rows } = await tx.execute(
+            sql`select core.mission_picked_up(${id}::uuid, ${event}, ${when}, ${barcodes(extra.barcodes)}, ${extra.lat}::double precision, ${extra.lng}::double precision, ${extra.accuracy}::double precision, ${extra.untrusted}, ${at}) as outcome`,
           );
+          const outcome = (rows[0] as { outcome: string }).outcome;
+          delivery = { delivery_offered: outcome === "finished" || outcome === "replay" };
         } else if (extra.type === "deliveryFailed") {
           await tx.execute(
             sql`select core.mission_delivery_failed(${id}::uuid, ${event}, ${when}, ${JSON.stringify(extra.parcels)}::jsonb, ${extra.lat}::double precision, ${extra.lng}::double precision, ${extra.accuracy}::double precision, ${extra.untrusted}, ${PROVISIONAL.proofCodeLimit}::integer, ${at})`,
@@ -969,7 +973,7 @@ export class DriverService {
         }
         const after = await this.oneMission(tx, id, received);
         if (!after) throw new ApiError("NOT_FOUND");
-        return after.mission;
+        return { ...after.mission, ...delivery };
       });
     } catch (error) {
       if (error instanceof ApiError) throw error;

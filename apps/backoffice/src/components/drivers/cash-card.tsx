@@ -56,8 +56,18 @@ function Position({ cash }: { cash: DriverCash }) {
   const status = useTranslations("backoffice.cash.status");
   const locale = useLocale() as Locale;
   const segments = [
-    { key: "b2b", label: panel("segmentB2b"), ceiling: cash.ceilings.b2b },
-    { key: "b2c", label: panel("segmentB2c"), ceiling: cash.ceilings.b2c },
+    {
+      key: "b2b",
+      label: panel("segmentB2b"),
+      ceiling: cash.ceilings.b2b,
+      committed: cash.committed.b2b_millimes,
+    },
+    {
+      key: "b2c",
+      label: panel("segmentB2c"),
+      ceiling: cash.ceilings.b2c,
+      committed: cash.committed.b2c_millimes,
+    },
   ] as const;
   const stateLabel = {
     ok: panel("stateOk"),
@@ -68,7 +78,7 @@ function Position({ cash }: { cash: DriverCash }) {
   return (
     <>
       <ul className="flex flex-col gap-3">
-        {segments.map(({ key, label, ceiling }) => {
+        {segments.map(({ key, label, ceiling, committed }) => {
           const percent = meterPercent(ceiling.held_millimes, ceiling.ceiling_millimes);
           return (
             <li
@@ -104,7 +114,14 @@ function Position({ cash }: { cash: DriverCash }) {
                   style={{ width: `${percent}%` }}
                 />
               </span>
-              <span className={`text-2xs ${TEXT[ceiling.state]}`}>{stateLabel[ceiling.state]}</span>
+              <span className="flex flex-wrap items-baseline justify-between gap-x-3 text-2xs">
+                <span className={TEXT[ceiling.state]}>{stateLabel[ceiling.state]}</span>
+                {committed > 0 ? (
+                  <span className="text-muted">
+                    {t.rich("committed", { amount: () => <Money millimes={committed} /> })}
+                  </span>
+                ) : null}
+              </span>
             </li>
           );
         })}
@@ -133,12 +150,16 @@ function Position({ cash }: { cash: DriverCash }) {
             </>
           ) : (
             <>
-              <span className="font-medium text-danger">
-                {t.rich("missing", { amount: () => <Money millimes={missing} /> })}
-              </span>
-              <span className="font-medium">
-                {t.rich("extra", { amount: () => <Money millimes={extra} /> })}
-              </span>
+              {missing > 0 ? (
+                <span className="font-medium text-danger">
+                  {t.rich("missing", { amount: () => <Money millimes={missing} /> })}
+                </span>
+              ) : null}
+              {extra > 0 ? (
+                <span className="font-medium">
+                  {t.rich("extra", { amount: () => <Money millimes={extra} /> })}
+                </span>
+              ) : null}
             </>
           )}
         </Line>

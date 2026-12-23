@@ -1309,7 +1309,14 @@ describe("the steps: handover, count, confirm, resolve (T27, DR28, DR29, EX17, C
       "enter_mission_cash",
     ]);
     expect(r.map((x) => x.proname)).toEqual(
-      expect.arrayContaining([...app, "reconcile_cash", "cash_session_json", "cash_lock_driver"]),
+      expect.arrayContaining([
+        ...app,
+        "reconcile_cash",
+        "cash_session_json",
+        "cash_lock_driver",
+        "cash_offer",
+        "approve_cash_ceiling", // 0117: fastgo_order_writer only, never the app
+      ]),
     );
     for (const f of r) {
       expect([f.proname, f.owner, f.app, f.ro]).toEqual([

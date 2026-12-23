@@ -448,10 +448,36 @@ describe("BO-11 DR27: the cash a driver holds", () => {
         b2b: { held_millimes: 0, ceiling_millimes: c.b2b, state: "ok" },
         b2c: { held_millimes: 0, ceiling_millimes: c.b2c, state: "ok" },
       },
+      committed: { b2b_millimes: 0, b2c_millimes: 0 },
       handover_due_at: null,
       late: false,
       gaps: NO_GAP,
     });
+  });
+
+  it("BO-11 DR27 R304 D8: the cash of the missions already given is shown per segment, as the dispatch counts it", async () => {
+    const d = await h.driver();
+    const other = await h.driver();
+    const give = async (driver: string, merchant: boolean, millimes: number, status: string) => {
+      const m = await h.delivery(driver, { merchant });
+      await h.q(
+        `update core.orders set payment_mode = 'cashDelivery', total_millimes = $2 where id = $1`,
+        [m.order, millimes],
+      );
+      await h.q(`update core.missions set status = $2, accepted_at = $3 where id = $1`, [
+        m.mission,
+        status,
+        at(h.clock.now),
+      ]);
+    };
+    await give(d.id, false, 9000, "accepted");
+    await give(d.id, false, 4000, "arrived");
+    await give(d.id, true, 7000, "accepted");
+    await give(d.id, false, 5000, "expired");
+    await give(other.id, false, 3000, "accepted");
+    const body = await cash(d.id);
+    expect(body.committed).toEqual({ b2b_millimes: 7000, b2c_millimes: 13000 });
+    expect(body.ceilings.b2c.held_millimes).toBe(0);
   });
 
   it("BO-11 DR27 T27: held against each ceiling in an open session; due the next day at 18:00 Tunis, not late yet", async () => {

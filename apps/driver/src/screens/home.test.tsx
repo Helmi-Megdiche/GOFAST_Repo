@@ -41,11 +41,11 @@ const ON = { onDuty: true, since: "2026-12-09T09:00:00.000Z" };
 let root: Root;
 let host: HTMLElement;
 
-async function mount() {
+async function mount(state?: { notice: string }) {
   await act(async () => {
     root.render(
       <IntlProvider locale="fr" messages={messages.fr}>
-        <MemoryRouter>
+        <MemoryRouter initialEntries={[{ pathname: "/", state }]}>
           <MissionsProvider>
             <HomeScreen />
           </MissionsProvider>
@@ -102,5 +102,17 @@ describe("home screen going off duty (LIV-02)", () => {
       window.dispatchEvent(new Event("focus"));
     });
     expect(host.textContent).not.toContain(t.home.activeMission);
+  });
+});
+
+describe("home screen after a pickup (R304)", () => {
+  it("R304 D8 the delivery not offered: a warning that says to keep the parcels, not the success line", async () => {
+    duty.get.mockResolvedValue(ON);
+    await mount({ notice: "pickedUpKeep" });
+    expect(host.textContent).toContain(t.pickup.keepNotice);
+    // The success line starts the warning, so only an element that says it alone counts.
+    expect([...host.querySelectorAll("*")].some((e) => e.textContent === t.pickup.doneNotice)).toBe(
+      false,
+    );
   });
 });

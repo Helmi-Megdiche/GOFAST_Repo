@@ -648,6 +648,41 @@ describe("GH-26 R4 B1 DR08: assign and unassign decisions", () => {
     expect(t.writes.length).toBe(1);
   });
 
+  it("T14 R304 D8: cash_approval from any role but logistics is ACCESS_DENIED before anything; reason and total go to the write; a blank or NUL reason is 400", async () => {
+    const approval = { reason: "client régulier", total_millimes: 1_500_000 };
+    const boss: Actor = { userId: "u2", accountId: "u2", role: "logistics" };
+    const run = (actor: Actor, cash_approval: typeof approval) => {
+      const t = adPort(lockedAssign(), lockedMission("proposed", "confirmed"));
+      const work = t.service.assign(actor, { order_id: "o1", driver_id: "d1", cash_approval });
+      return { t, work };
+    };
+    for (const role of ["operations", "admin", "agent"] as const) {
+      const { t, work } = run({ ...boss, role }, approval);
+      await expect(work).rejects.toMatchObject({ code: "ACCESS_DENIED" });
+      expect(t.writes).toEqual([]);
+    }
+    const ok = run(boss, approval);
+    await ok.work;
+    expect(ok.t.writes).toEqual([
+      {
+        kind: "assign",
+        orderStatus: "confirmed",
+        via: "app",
+        reasonNote: null,
+        cashApproval: { reason: "client régulier", totalMillimes: 1_500_000 },
+      },
+    ]);
+    for (const reason of ["   ", "a\u0000b"]) {
+      const bad = run(boss, { ...approval, reason });
+      expect(await reasonOf(bad.work)).toEqual([
+        "VALIDATION_FAILED",
+        "cash_approval.reason",
+        "invalid",
+      ]);
+      expect(bad.t.writes).toEqual([]);
+    }
+  });
+
   it("T14 BO-07: `via` defaults to app; `phone` and the reason go to the write; a NUL in the reason is 400 before the lock", async () => {
     const t = adPort(lockedAssign(), lockedMission("proposed", "confirmed"));
     const r = await t.service.assign(ops("u1"), {
@@ -936,6 +971,21 @@ describe("GH-26 S2: dispatchErrorOf maps the races the locks cannot see to the A
         [{ name: "order", reason: "alreadyAssigned" }],
       ]);
     }
+  });
+
+  it("T14 R304 D8: the hint cashApprovalOutdated is RULE_REFUSED on cash_approval, another DR304 on driver_id", () => {
+    const of = (hint: string) => {
+      const e = dispatchErrorOf({ cause: { code: "DR304", hint } });
+      return [e?.code, e?.fields];
+    };
+    expect(of("cashApprovalOutdated")).toEqual([
+      "RULE_REFUSED",
+      [{ name: "cash_approval", reason: "cashApprovalOutdated" }],
+    ]);
+    expect(of("cashCeiling")).toEqual([
+      "RULE_REFUSED",
+      [{ name: "driver_id", reason: "cashCeiling" }],
+    ]);
   });
 
   it("a 23505 on another constraint is not taken for this one", () => {

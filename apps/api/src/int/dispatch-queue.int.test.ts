@@ -598,7 +598,12 @@ describe("DR08 BO-06 R302 R305: GET /v1/dispatch/drivers", () => {
       reasons: ["onDuty", "free"],
       active_missions: 0,
       vehicle_kind: "moto",
-      cash: null,
+      cash: {
+        segment: "b2c",
+        held_millimes: 0,
+        to_collect_millimes: 5000,
+        ceiling_millimes: 500_000,
+      },
       position_at: null,
       device_platform: null,
     });
@@ -621,6 +626,90 @@ describe("DR08 BO-06 R302 R305: GET /v1/dispatch/drivers", () => {
       reasons: ["onDuty", "free", "notAvailable", "callOnly"],
     });
     expect(entry(res, stale).last_seen_at).toBe(at(-30));
+  });
+
+  /** The driver holds `millimes` of cash of a segment in an open session, collected at `when`. */
+  async function holds(driverId: string, segment: "b2b" | "b2c", millimes: number, when = at(0)) {
+    const old = await order({ status: "received" });
+    const mission = (
+      await one(
+        `insert into core.missions (order_id, driver_id, kind, status, end_reason, offered_at, accepted_at, finished_at)
+         values ($1, $2, 'pickup', 'finished', 'driverRemoved', $3, $3, $3) returning id`,
+        [old, driverId, when],
+      )
+    ).id as string;
+    const session = (
+      await one(
+        `insert into gestion.cash_sessions (driver_id, status, opened_at) values ($1, 'open', $2) returning id`,
+        [driverId, when],
+      )
+    ).id as string;
+    await q(
+      `insert into gestion.cash_entries (session_id, driver_id, mission_id, order_id, segment, kind, expected_millimes, collected_millimes, collected_at)
+       values ($1, $2, $3, $4, $5, 'freight', $6, $6, $7)`,
+      [session, driverId, mission, old, segment, millimes, when],
+    );
+  }
+
+  it("T14 R304 D8 DR27: cashCeiling and cashNotRemitted on the list, eligible drivers first; figures for logistics and operations, null for admin and when nothing is collected", async () => {
+    const [boss, ops, admin] = [
+      await staff("logistics"),
+      await staff("operations"),
+      await staff("admin"),
+    ];
+    const clean = await ready({ name: "Zz Clean" });
+    const full = await ready({ name: "Aa Full" });
+    const late = await ready({ name: "Ab Late" });
+    await holds(full.id, "b2c", 499_000);
+    await holds(late.id, "b2c", 1000, "2020-01-02T00:00:00Z");
+    const o = await order({ slotHours: 90 });
+    const figures = (held: number) => ({
+      segment: "b2c",
+      held_millimes: held,
+      to_collect_millimes: 5000,
+      ceiling_millimes: 500_000,
+    });
+    for (const [role, who] of [
+      ["logistics", boss],
+      ["operations", ops],
+      ["admin", admin],
+    ] as const) {
+      const res = await drivers(who.cookie, o);
+      expect(matchesContract("/v1/dispatch/drivers", "get", 200, res.json())).toBe(true);
+      const cash = (held: number) => (role === "admin" ? null : figures(held));
+      expect([role, entry(res, clean)]).toMatchObject([role, { eligible: true, cash: cash(0) }]);
+      expect([role, entry(res, full)]).toMatchObject([
+        role,
+        { eligible: false, reasons: ["onDuty", "free", "cashCeiling"], cash: cash(499_000) },
+      ]);
+      expect([role, entry(res, late)]).toMatchObject([
+        role,
+        { eligible: false, reasons: ["onDuty", "free", "cashNotRemitted"], cash: cash(1000) },
+      ]);
+      const mine = (res.json().items as Json[]).filter((i) =>
+        [clean, full, late].some((d) => d.id === i.driver_id),
+      );
+      expect(mine.map((i) => i.name)).toEqual(["Zz Clean", "Aa Full", "Ab Late"]);
+      const eligible = (res.json().items as Json[]).map((i) => i.eligible as boolean);
+      expect(eligible).toEqual([...eligible].sort((x, y) => Number(y) - Number(x)));
+    }
+    // b2b: the merchant's order (COD) is counted against the b2b ceiling, and its delivery-leg COD is not collected at the pickup
+    const b2b = await order({ slotHours: 91, cod: [20_000] });
+    const res = await drivers(boss.cookie, b2b);
+    expect(entry(res, full)).toMatchObject({
+      eligible: true,
+      cash: {
+        segment: "b2b",
+        held_millimes: 0,
+        to_collect_millimes: 5000,
+        ceiling_millimes: 1_000_000,
+      },
+    });
+    // nothing to collect: no figures, and no cash reason
+    const free = await order({ slotHours: 92, payment: "account" });
+    const none = await drivers(boss.cookie, free);
+    for (const d of [clean, full, late])
+      expect(entry(none, d)).toMatchObject({ eligible: true, cash: null });
   });
 
   it("T13 an iPhone driver with requests but no recent position is positionLost, not eligible, and a phone assignment is accepted; an Android driver in the same case is available", async () => {

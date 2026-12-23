@@ -2693,6 +2693,7 @@
         "next": "Suivant",
         "summary": "{count, plural, one {<n>#</n> commande sur cette page} other {<n>#</n> commandes sur cette page}} · Page <n>{page}</n>",
         "deliveryAgain": "Livraison à refaire",
+        "heldBy": "Colis chez {name}",
         "noSlot": "Aucun créneau choisi"
       },
       "drivers": {
@@ -2729,7 +2730,23 @@
         "phoneAria": "Affecté par téléphone : {name}",
         "orderNotInPage": "Cette commande n'est pas dans cette page de la file.",
         "clearSelection": "Effacer le choix",
-        "forbidden": "Votre rôle ne peut pas voir les livreurs."
+        "forbidden": "Votre rôle ne peut pas voir les livreurs.",
+        "cash": {
+          "label": "Espèces du livreur",
+          "held": "Espèces en main",
+          "committed": "Missions déjà confiées",
+          "mission": "Cette mission",
+          "total": "Avec cette mission",
+          "ceilingB2b": "Plafond commerçants",
+          "ceilingB2c": "Plafond particuliers",
+          "over": "Dépasse le plafond de <amount></amount>"
+        },
+        "managerOnly": "Seul le responsable logistique peut approuver une mission au-dessus du plafond.",
+        "approveOffer": "Approuver et proposer",
+        "approveOfferAria": "Approuver et proposer à {name}",
+        "approvePhone": "Approuver, affecté par téléphone",
+        "approvePhoneAria": "Approuver, affecté par téléphone : {name}",
+        "hasParcels": "A les colis"
       },
       "reasons": {
         "onDuty": "En service",
@@ -2742,7 +2759,7 @@
         "zoneNotCovered": "Zone non couverte",
         "insuranceExpired": "Assurance à renouveler",
         "inspectionExpired": "Visite technique à renouveler",
-        "cashCeiling": "Plafond d'espèces atteint",
+        "cashCeiling": "Au-dessus du plafond d'espèces",
         "cashNotRemitted": "Caisse non remise"
       },
       "confirm": {
@@ -2757,12 +2774,22 @@
         "sending": "Envoi…",
         "retry": "Renvoyer la même demande",
         "textOfferDelivery": "Proposer la livraison de la commande <code></code> à {name} dans l'application. Le livreur doit l'accepter.",
-        "textPhoneDelivery": "Enregistrer que {name} a accepté par téléphone la livraison de la commande <code></code>. Les colis partent aussitôt en livraison."
+        "textPhoneDelivery": "Enregistrer que {name} a accepté par téléphone la livraison de la commande <code></code>. Les colis partent aussitôt en livraison.",
+        "titleApproval": "Approuver le dépassement du plafond",
+        "excess": "Dépassement",
+        "approvalReason": "Motif de l'accord",
+        "approvalHint": "Conservé dans le journal d'audit. {max} caractères au plus.",
+        "approvalRequired": "Indiquez le motif de l'accord.",
+        "approvalScope": "L'accord vaut uniquement pour cette mission et ce livreur, et prend fin si l'offre est refusée ou expire.",
+        "approve": "Approuver"
       },
       "result": {
         "offered": "Offre envoyée à {name}. Elle reste en attente de sa réponse.",
         "assigned": "Commande affectée à {name} par téléphone.",
-        "assignedDelivery": "Livraison confiée à {name} par téléphone."
+        "assignedDelivery": "Livraison confiée à {name} par téléphone.",
+        "approvedOffered": "Mission approuvée au-dessus du plafond et proposée à {name}.",
+        "approvedAssigned": "Mission approuvée au-dessus du plafond et affectée à {name} par téléphone.",
+        "approvedAssignedDelivery": "Mission approuvée au-dessus du plafond et livraison confiée à {name} par téléphone."
       },
       "refusals": {
         "notAssignable": "Cette commande n'est plus à affecter (elle n'est pas confirmée).",
@@ -2775,7 +2802,7 @@
         "zoneNotCovered": "Ce livreur ne couvre pas la zone de collecte.",
         "insuranceExpired": "L'assurance de ce livreur n'est pas à jour.",
         "inspectionExpired": "La visite technique de ce livreur n'est pas à jour.",
-        "cashCeiling": "Ce livreur a atteint son plafond d'espèces.",
+        "cashCeiling": "Avec cette mission, ce livreur dépasserait son plafond d'espèces.",
         "cashNotRemitted": "Ce livreur n'a pas remis sa caisse à temps.",
         "unknown": "La demande est refusée.",
         "busy": "Le service est occupé : rien n'a été écrit. Renvoyez la même demande.",
@@ -2786,7 +2813,8 @@
         "keyReused": "Cette demande a déjà été envoyée avec un autre contenu. Rechargez la file.",
         "notAssignableDelivery": "Cette commande n'a plus de livraison à affecter.",
         "alreadyAssignedDelivery": "Un livreur a déjà cette livraison.",
-        "zoneNotCoveredDelivery": "Ce livreur ne couvre pas la zone de livraison."
+        "zoneNotCoveredDelivery": "Ce livreur ne couvre pas la zone de livraison.",
+        "cashApprovalOutdated": "Le montant a changé depuis votre lecture : vérifiez les chiffres et approuvez à nouveau."
       },
       "map": {
         "title": "Carte",
@@ -3047,6 +3075,7 @@
           "retry": "Réessayer",
           "of": "<held></held> sur <ceiling></ceiling>",
           "meterText": "{held} sur {ceiling} : {state}",
+          "committed": "Missions déjà confiées : <amount></amount>",
           "handover": "Remise des espèces",
           "due": "À remettre avant le <date></date>",
           "nothingDue": "Rien à remettre",
@@ -3086,7 +3115,7 @@
       },
       "renewals": {
         "label": "Documents à renouveler",
-        "detail": "Sous 30 jours"
+        "detail": "Expirés ou sous 30 jours"
       }
     },
     "dashboard": {
@@ -4395,7 +4424,8 @@
         "parcelWeighed": "Pesée d'un colis",
         "proof_fileErased": "Fichier de preuve effacé",
         "account_email_verified": "E-mail du compte vérifié",
-        "account_email_released": "E-mail non vérifié retiré du compte"
+        "account_email_released": "E-mail non vérifié retiré du compte",
+        "cashCeilingApproved": "Dépassement du plafond d'espèces approuvé"
       },
       "entities": {
         "account": "Compte",
@@ -4415,7 +4445,8 @@
         "zone": "Zone",
         "surcharge": "Majoration",
         "company": "Société",
-        "parcel": "Colis"
+        "parcel": "Colis",
+        "mission": "Mission"
       },
       "fields": {
         "name": "Nom",
@@ -5892,6 +5923,7 @@
       "scan": "Scanner les colis",
       "fail": "Collecte impossible",
       "doneNotice": "Collecte enregistrée.",
+      "keepNotice": "Collecte enregistrée. La livraison n'est pas pour vous pour l'instant : le plafond d'espèces ou la remise de caisse l'empêche. Gardez les colis, le dispatch vous dira quoi en faire. Pensez à remettre votre caisse.",
       "failedNotice": "Le responsable est prévenu.",
       "refusal": {
         "notFound": "Cette mission n'existe plus.",

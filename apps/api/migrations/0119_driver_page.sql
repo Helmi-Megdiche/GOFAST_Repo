@@ -1,4 +1,4 @@
--- Slice RB4 (BO-11, DR19, DR27, screen A13): the driver page. Numbered 0119 (0117 and 0118 are held by other PRs).
+-- Slice RB4 (BO-11, DR19, DR27, screen A13): the driver page. Numbered 0119.
 --
 -- * `core.driver_profiles.licence_until`: the last day of the driving licence, typed by staff. It never blocks an assignment (R302 names
 --   the insurance and the inspection only): `core.driver_block_reasons` does not read it.
@@ -181,7 +181,7 @@ revoke create on schema core from fastgo_order_writer;
 grant create on schema gestion to fastgo_cash_writer;
 select set_config('role', 'fastgo_cash_writer', true);
 
--- DR27. The held amounts, the ceilings and the due time are the functions of 0035. A gap is `counted - expected` of a session counted in the
+-- DR27. The held amounts, the ceilings and the due time are the functions of 0035, the cash of the missions already given that of 0118. A gap is `counted - expected` of a session counted in the
 -- last `p_days` Tunis days; missing and extra money are summed apart, never netted (R703).
 create function gestion.driver_cash(p_driver uuid, p_at timestamptz, p_days integer) returns jsonb
   language plpgsql stable security definer set search_path = pg_catalog, core, gestion, pg_temp as $$
@@ -191,6 +191,8 @@ declare
   v_oldest timestamptz;
   v_due timestamptz;
   v_gaps jsonb;
+  -- gestion.cash_committed leaves one mission out. No order has this id: nothing is left out. NULL would leave everything out (RV-23).
+  c_none constant uuid := '00000000-0000-0000-0000-000000000000';
 begin
   if not gestion.cash_reads(gestion.cash_actor()) then
     raise exception 'forbidden: this role does not read cash' using errcode = 'insufficient_privilege';
@@ -220,6 +222,8 @@ begin
   return jsonb_build_object(
     'driver_id', p_driver,
     'ceilings', jsonb_build_object('b2b', gestion.cash_ceiling_json(p_driver, 'b2b'), 'b2c', gestion.cash_ceiling_json(p_driver, 'b2c')),
+    'committed', jsonb_build_object('b2b_millimes', gestion.cash_committed(p_driver, 'b2b', c_none, '', p_at),
+                                    'b2c_millimes', gestion.cash_committed(p_driver, 'b2c', c_none, '', p_at)),
     'handover_due_at', gestion.cash_ts(v_due),
     'late', v_due is not null and p_at >= v_due,
     'gaps', v_gaps);

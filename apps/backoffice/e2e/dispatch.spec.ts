@@ -2,16 +2,21 @@ import { expect, test, type Page } from "@playwright/test";
 import { messages } from "@fastgo/i18n";
 import { LOCALES, VIEWPORTS, checkPage, fakeApi, me } from "./helpers";
 import {
+  CASH_DRIVERS,
   DRIVERS,
   DRV_CALL,
   DRV_LOST,
   DRV_OK,
+  HELD_DRIVERS,
+  ITEM_HELD,
   ITEM_1,
   ITEM_2,
   ITEM_AGAIN,
   ITEM_AGAIN_FREE,
   ORD_1,
   ORD_2,
+  OVER_CASH,
+  D_OVER,
   Z_BARDO,
   Z_MARSA,
   assignment,
@@ -673,4 +678,225 @@ for (const locale of LOCALES) {
     await checkPage(page, locale);
     expect(api.unexpected).toEqual([]);
   });
+}
+
+// RA11 R304 D8: one mission approved over the cash ceiling by the logistics manager.
+const cashReply = { status: 200, body: CASH_DRIVERS };
+const amount = (text: string) => new RegExp(text.replace(",", "[,\\s]"));
+const approvalPanel = (page: Page) => page.getByRole("region", { name: fr.confirm.titleApproval });
+const approveOffer = (page: Page) =>
+  page.getByRole("button", { name: "Approuver et proposer à Sami T." });
+
+test("T14 R304 D8 A06 the card shows the driver's cash, the excess and who may approve it", async ({
+  page,
+}) => {
+  await setup(page, { drivers: cashReply });
+  await open(page);
+  const sami = card(page, "Sami T.");
+  const cash = sami.getByRole("group", { name: fr.drivers.cash.label });
+  await expect(cash).toContainText(/Espèces en main\s*380[,\s]000/);
+  await expect(cash).toContainText(/Cette mission\s*48[,\s]500/);
+  await expect(cash).toContainText(/Avec cette mission\s*428[,\s]500/);
+  await expect(cash).toContainText(/Plafond commerçants\s*400[,\s]000/);
+  await expect(cash).toContainText(/Dépasse le plafond de\s*28[,\s]500/);
+  await expect(approveOffer(page)).toBeVisible();
+  await expect(sami.getByRole("button", { name: /Approuver, affecté par/ })).toBeVisible();
+  // Only the phone reaches him: the call link and the phone approval, no offer.
+  const mehdi = card(page, "Mehdi K.");
+  await expect(mehdi.getByRole("link", { name: "Appeler Mehdi K." })).toBeVisible();
+  await expect(mehdi.getByRole("button")).toHaveCount(1);
+  await expect(mehdi.getByRole("button", { name: /Approuver, affecté par/ })).toBeVisible();
+  const room = card(page, "Nizar B.");
+  await expect(room).toContainText(amount("168,500"));
+  await expect(room).not.toContainText("Dépasse le plafond");
+});
+
+test("T14 R304 D8 logistics approves: figures again, reason, request body and success notice", async ({
+  page,
+}) => {
+  const api = await setup(page, {
+    drivers: cashReply,
+    assign: { status: 201, body: { ...assignment(DRV_OK, "app"), cash_approved: true } },
+  });
+  await open(page);
+  await approveOffer(page).click();
+  const panel = approvalPanel(page);
+  await expect(panel).toContainText("Sami T.");
+  await expect(panel).toContainText("FG-7K4M-2QXP");
+  await expect(panel).toContainText(/Dépassement\s*28[,\s]500/);
+  await expect(panel).toContainText(fr.confirm.approvalScope);
+  await panel.getByRole("textbox", { name: fr.confirm.approvalReason }).fill("  Client régulier ");
+  await panel.getByRole("button", { name: fr.confirm.approve, exact: true }).click();
+  await expect(notice(page)).toContainText(
+    "Mission approuvée au-dessus du plafond et proposée à Sami T.",
+  );
+  expect(posts(api)).toHaveLength(1);
+  expect(posts(api)[0]?.body).toEqual({
+    order_id: ORD_1,
+    driver_id: DRV_OK,
+    via: "app",
+    cash_approval: { reason: "Client régulier", total_millimes: 428_500 },
+  });
+});
+
+test("T14 R304 D8 a phone approval says so; a lost answer retries the same request, the reason locked", async ({
+  page,
+}) => {
+  const api = await setup(page, {
+    drivers: cashReply,
+    assign: (n) =>
+      n === 0
+        ? "abort"
+        : { status: 201, body: { ...assignment(DRV_CALL, "phone"), cash_approved: true } },
+  });
+  await open(page);
+  await page.getByRole("button", { name: "Approuver, affecté par téléphone : Mehdi K." }).click();
+  const panel = approvalPanel(page);
+  const reason = panel.getByRole("textbox", { name: fr.confirm.approvalReason });
+  await reason.fill("Vu avec le livreur");
+  await panel.getByRole("button", { name: fr.confirm.approve, exact: true }).click();
+  await expect(notice(page)).toContainText(fr.refusals.unavailable);
+  await expect(reason).toBeDisabled();
+  await panel.getByRole("button", { name: fr.confirm.retry }).click();
+  await expect(notice(page)).toContainText(
+    "Mission approuvée au-dessus du plafond et affectée à Mehdi K. par téléphone.",
+  );
+  const sent = posts(api);
+  expect(sent[1]?.body).toEqual(sent[0]?.body);
+  expect(sent[1]?.headers["idempotency-key"]).toBe(sent[0]?.headers["idempotency-key"]);
+});
+
+test("T14 R304 D8 a blank reason shows the field error, takes the focus and sends nothing", async ({
+  page,
+}) => {
+  const api = await setup(page, { drivers: cashReply });
+  await open(page);
+  await approveOffer(page).click();
+  const panel = approvalPanel(page);
+  const reason = panel.getByRole("textbox", { name: fr.confirm.approvalReason });
+  for (const value of ["", "   "]) {
+    await reason.fill(value);
+    await panel.getByRole("button", { name: fr.confirm.approve, exact: true }).click();
+    await expect(panel.getByText(fr.confirm.approvalRequired)).toBeVisible();
+    await expect(reason).toHaveAttribute("aria-invalid", "true");
+    await expect(reason).toBeFocused();
+  }
+  expect(posts(api)).toEqual([]);
+});
+
+test("T14 R304 D8 an outdated amount says so, reads the drivers again and shows the new figures", async ({
+  page,
+}) => {
+  let reads = 0;
+  await setup(page, {
+    drivers: () => ({
+      status: 200,
+      body: {
+        items: [
+          reads++ === 0 ? D_OVER : { ...D_OVER, cash: { ...OVER_CASH, held_millimes: 390_000 } },
+        ],
+      },
+    }),
+    assign: refused("cashApprovalOutdated"),
+  });
+  await open(page);
+  await approveOffer(page).click();
+  const panel = approvalPanel(page);
+  await panel.getByRole("textbox", { name: fr.confirm.approvalReason }).fill("Accord");
+  await panel.getByRole("button", { name: fr.confirm.approve, exact: true }).click();
+  await expect(notice(page)).toContainText(fr.refusals.cashApprovalOutdated);
+  await expect(panel).toHaveCount(0);
+  await expect(card(page, "Sami T.")).toContainText(amount("438,500"));
+});
+
+for (const role of ["operations", "admin"] as const) {
+  test(`T14 R304 D8 the ${role} sees the note and no approval button`, async ({ page }) => {
+    // The role admin reads no cash figures (DR27).
+    const items = CASH_DRIVERS.items.map((d) => (role === "admin" ? { ...d, cash: null } : d));
+    await setup(page, { me: me(role), drivers: { status: 200, body: { items } } });
+    await open(page);
+    await expect(card(page, "Sami T.")).toContainText(fr.drivers.managerOnly);
+    await expect(card(page, "Sami T.").getByRole("button")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /Approuver/ })).toHaveCount(0);
+  });
+}
+
+test("T14 R304 D8 cash not handed in has no approval, even over the ceiling", async ({ page }) => {
+  await setup(page, { drivers: cashReply });
+  await open(page);
+  const ali = card(page, "Ali R.");
+  await expect(ali).toContainText(fr.reasons.cashNotRemitted);
+  await expect(ali.getByRole("button")).toHaveCount(0);
+  await expect(ali).not.toContainText(fr.drivers.managerOnly);
+});
+
+for (const locale of LOCALES.filter((l) => l.code !== "en")) {
+  test(`T14 R304 D8 A06 ${locale.code} at 360px: card and approval step, axe, no horizontal scroll`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    await setup(page, { drivers: cashReply });
+    await page.goto(`/${locale.code}/dispatch?order=${ORD_1}`);
+    const t = messages[locale.code].backoffice.dispatch;
+    await expect(page.getByText("Sami T.")).toBeVisible();
+    await checkPage(page, locale);
+    await page
+      .getByRole("button", { name: t.drivers.approveOfferAria.replace("{name}", "Sami T.") })
+      .click();
+    const panel = page.getByRole("region", { name: t.confirm.titleApproval });
+    await panel.getByRole("button", { name: t.confirm.approve, exact: true }).click();
+    await expect(panel.getByText(t.confirm.approvalRequired)).toBeVisible();
+    await checkPage(page, locale);
+  });
+}
+
+for (const locale of LOCALES) {
+  for (const viewport of VIEWPORTS) {
+    test(`T14 R304 D8 A06 the parcels stay with the pickup driver, in ${locale.code} at ${viewport.width}px: badges, committed cash, approval total`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      const d = messages[locale.code].backoffice.dispatch;
+      const api = await setup(page, {
+        queue: { status: 200, body: queue([ITEM_HELD]) },
+        drivers: { status: 200, body: HELD_DRIVERS },
+        assign: {
+          status: 201,
+          body: {
+            ...assignment(DRV_OK, "app", "delivery", ITEM_HELD.order_id),
+            cash_approved: true,
+          },
+        },
+      });
+      await page.goto(`/${locale.code}/dispatch?order=${ITEM_HELD.order_id}`);
+      // The name is isolated (FSI, PDI) in the sentence.
+      const badge = page.getByText(d.queue.heldBy.replace("{name}", "\u2068Sami T.\u2069"), {
+        exact: true,
+      });
+      await expect(badge).toBeVisible();
+      await expect(page.getByText(d.queue.deliveryAgain)).toHaveCount(0);
+      const sami = card(page, "Sami T.");
+      await expect(sami.getByText(d.drivers.hasParcels)).toBeVisible();
+      await expect(card(page, "Nizar B.").getByText(d.drivers.hasParcels)).toHaveCount(0);
+      const cash = sami.getByRole("group", { name: d.drivers.cash.label });
+      await expect(cash.getByText(d.drivers.cash.committed)).toBeVisible();
+      // 330 + 50 + 48,5 = 428,5 TND, over 400 by 28,5 only thanks to the missions already given.
+      await expect(cash).toContainText(/428[,.\s]500/);
+      // With nothing already given the row is there too, at 0.
+      await expect(card(page, "Nizar B.").getByText(d.drivers.cash.committed)).toBeVisible();
+      await checkPage(page, locale);
+
+      await page
+        .getByRole("button", { name: d.drivers.approveOfferAria.replace("{name}", "Sami T.") })
+        .click();
+      const panel = page.getByRole("region", { name: d.confirm.titleApproval });
+      await expect(panel.getByText(d.drivers.cash.committed)).toBeVisible();
+      await panel.getByRole("textbox", { name: d.confirm.approvalReason }).fill("Client");
+      await panel.getByRole("button", { name: d.confirm.approve, exact: true }).click();
+      await expect.poll(() => posts(api).length).toBe(1);
+      expect(posts(api)[0]?.body).toMatchObject({
+        cash_approval: { reason: "Client", total_millimes: 428_500 },
+      });
+    });
+  }
 }

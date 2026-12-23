@@ -57,6 +57,11 @@ export function HomeScreen() {
                     : t("deliveryFail.doneNotice")}
               </Alert>
             ) : null}
+            {notice === "pickedUpKeep" ? (
+              <Alert tone="warning" className="mx-4 mt-4 text-start">
+                {t("pickup.keepNotice")}
+              </Alert>
+            ) : null}
             {failed ? (
               <Alert tone="error" className="mx-4 mt-4 text-start">
                 {t("genericError")}

@@ -933,7 +933,9 @@ describe("GH-49 driver routes", () => {
       "proof_level",
     ];
     expect(required("Mission")).toEqual(fields);
-    expect(Object.keys(props("Mission"))).toEqual(fields);
+    // RA14 (R304): `delivery_offered` is only in the answer to a `pickedUp` event, so it is not required
+    expect(Object.keys(props("Mission"))).toEqual([...fields, "delivery_offered"]);
+    expect(props("Mission").delivery_offered).toMatchObject({ type: "boolean" });
     const mission = props("Mission");
     expect(mission.kind).toMatchObject({ $ref: schemaRef("MissionKind") });
     expect(mission.status).toMatchObject({ $ref: schemaRef("MissionStatus") });
@@ -2017,6 +2019,7 @@ describe("GH-223 P1b dispatch queue, driver suggestions, driver profile, phone a
         "bulky",
         "waiting_since",
         "refusals",
+        "held_by",
       ].sort(),
     );
     expect(props("DispatchQueueItem").cod_total_millimes).toEqual({
@@ -2073,8 +2076,8 @@ describe("GH-223 P1b dispatch queue, driver suggestions, driver profile, phone a
       ].sort(),
     );
     expect(text(props("DispatchDriver").device_platform)).toContain('"android","ios"');
-    // no distance, no float: the cash is null until cash sessions exist
-    expect(props("DispatchDriver").cash?.type).toBe("null");
+    // no distance, no float
+    expect(text(props("DispatchDriver").cash)).toContain("DispatchDriverCash");
     expect(text(schemas.DispatchDriverList)).toContain("fewest");
     expect(text(schemas.DispatchDriverList)).toContain("`free` before `busy`");
     expect(text(schemas.DispatchDriver)).not.toMatch(/distance_|_km/);
@@ -2131,19 +2134,45 @@ describe("GH-223 P1b dispatch queue, driver suggestions, driver profile, phone a
     expect(rolesOf("unassignMission")).toEqual(["admin", "logistics", "operations"]);
   });
 
+  it("R304 D8: a cash approval needs a reason and the total the manager saw; only logistics sends it, and it lifts the ceiling alone", () => {
+    const approval = schemas.CashApproval!;
+    expect(approval.required).toEqual(["reason", "total_millimes"]);
+    expect(approval.additionalProperties).toBe(false);
+    expect(text(props("CashApproval").reason)).toContain("StaffReason");
+    expect(text(props("CashApproval").total_millimes)).toContain("Money");
+    const field = text(props("AssignmentCreate").cash_approval);
+    expect(field).toContain("CashApproval");
+    expect(field).toContain("Only the role `logistics`");
+    expect(field).toContain("never `cashNotRemitted`");
+    expect(String(find("assignMission").op.description)).toContain("`cashApprovalOutdated`");
+    expect(schemas.Assignment?.required).not.toContain("cash_approved");
+    expect(schemas.DispatchDriverCash?.required).toEqual([
+      "segment",
+      "held_millimes",
+      "committed_millimes",
+      "to_collect_millimes",
+      "ceiling_millimes",
+    ]);
+    expect(text(props("DispatchDriverCash").committed_millimes)).toContain("Money");
+    // RA14 (R304): a queue item always says who still has the parcels (null when nobody)
+    expect(schemas.DispatchQueueItem?.required).toContain("held_by");
+    expect(schemas.ParcelHolder?.required).toEqual(["driver_id", "name"]);
+    // DR27: an admin does not read the cash of the drivers
+    expect(text(props("DispatchDriver").cash)).toContain("`admin`");
+  });
+
   it("R301 R302 R304 R305: assignMission names every 422 reason on driver_id with the codes of the drivers list", () => {
     const d = String(find("assignMission").op.description);
     for (const reason of ["notADriver", ...BLOCKS_APP, "notAssignable", "alreadyAssigned"])
       expect(d, reason).toContain(`\`${reason}\``);
     expect(d).toContain("never `on_duty` alone");
-    expect(d).toMatch(/cash sessions/);
+    expect(d).toContain("`cash_approval`");
     expect(d).toContain("G-40");
     expect(d).toContain("G-41");
     expect(d).toContain("300 s");
     expect(d).not.toContain("[À FIXER]");
     expect(d).toContain("The pickup driver delivers by default");
     expect(d).toContain("passes through the depot");
-    expect(d).toContain("P1c (#230)");
     expect(d).toContain("driver_presence_seconds");
     expect(d).toContain("DispatchDriverReason");
   });
@@ -2480,6 +2509,7 @@ describe("GH-223 P1b dispatch queue, driver suggestions, driver profile, phone a
     expect(schemas.DriverCash?.required).toEqual([
       "driver_id",
       "ceilings",
+      "committed",
       "handover_due_at",
       "late",
       "gaps",

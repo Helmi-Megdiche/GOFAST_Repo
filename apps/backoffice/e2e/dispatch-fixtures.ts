@@ -35,6 +35,7 @@ export const ITEM_1: Item = {
   bulky: true,
   waiting_since: "2026-12-14T07:00:00Z",
   refusals: 3,
+  held_by: null,
 };
 export const ITEM_2: Item = {
   ...ITEM_1,
@@ -123,6 +124,58 @@ export const D_OFF = driver({
   vehicle_kind: "voiture",
 });
 export const DRIVERS = { items: [D_OK, D_CALL, D_LOST, D_OFF] };
+
+// R304 D8: a driver whom this mission takes over the merchant ceiling, one whose phone cannot be reached, one with room, one who has not
+// handed in. Fake names and phones.
+export const OVER_CASH = {
+  segment: "b2b" as const,
+  held_millimes: 380_000,
+  committed_millimes: 0,
+  to_collect_millimes: 48_500,
+  ceiling_millimes: 400_000,
+};
+export const D_OVER = driver({
+  driver_id: DRV_OK,
+  name: "Sami T.",
+  phone: "+21620111222",
+  cash: OVER_CASH,
+  eligible: false,
+  reasons: ["onDuty", "free", "cashCeiling"],
+});
+export const D_OVER_CALL = driver({
+  driver_id: DRV_CALL,
+  name: "Mehdi K.",
+  phone: "+21650333444",
+  device_platform: null,
+  cash: OVER_CASH,
+  eligible: false,
+  reasons: ["onDuty", "free", "callOnly", "cashCeiling"],
+});
+export const D_ROOM = driver({
+  driver_id: DRV_LOST,
+  name: "Nizar B.",
+  phone: "+21698555666",
+  cash: { ...OVER_CASH, held_millimes: 120_000 },
+});
+export const D_NOT_REMITTED = driver({
+  driver_id: DRV_OFF,
+  name: "Ali R.",
+  phone: "+21627777888",
+  cash: OVER_CASH,
+  eligible: false,
+  reasons: ["onDuty", "free", "cashCeiling", "cashNotRemitted"],
+});
+export const CASH_DRIVERS = { items: [D_OVER, D_OVER_CALL, D_ROOM, D_NOT_REMITTED] };
+
+// R304 D8: a delivery the pickup driver was not offered (over his ceiling with what he already has): he still has the parcels.
+export const ITEM_HELD: Item = {
+  ...ITEM_AGAIN,
+  order_id: "6f1d7c1e-0a52-4c0e-9b6a-1c1a1f5b1005",
+  tracking_number: "FG-2KDM-7PQX",
+  held_by: { driver_id: DRV_OK, name: "Sami T." },
+};
+export const HELD_CASH = { ...OVER_CASH, held_millimes: 330_000, committed_millimes: 50_000 };
+export const HELD_DRIVERS = { items: [{ ...D_OVER, cash: HELD_CASH }, D_ROOM] };
 
 export const assignment = (
   driver_id: string,

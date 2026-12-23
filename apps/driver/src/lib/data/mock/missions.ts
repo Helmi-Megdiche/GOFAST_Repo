@@ -83,6 +83,8 @@ export type Row = FixtureMission & {
   endEventType?: "pickedUp" | "pickupFailed";
   endEventAt?: string;
   taken?: string[];
+  /** R304, set by a test only: the answer to `pickedUp` says the delivery is not offered. */
+  deliveryOffered?: false;
 };
 
 /** A stored photo (R502): the mission it was uploaded for, the key of the upload, and whether an event used it. */
@@ -112,6 +114,9 @@ const isRow = (value: unknown): value is Row =>
   isObject(value.delivery) &&
   isObject(value.parcels);
 
+const offered = (row: Row) =>
+  row.deliveryOffered === false ? { deliveryOffered: false as const } : {};
+
 /**
  * What the mock "server" answers for a row: no driver id, no refusal reason, and no delivery name or shared position (SUI-03) while the mission is `proposed`
  * (the contract sends it from `accepted` on; AL05 shows no recipient name).
@@ -124,6 +129,7 @@ export function toMission(row: Row): Mission {
   delete mission.endEventType;
   delete mission.endEventAt;
   delete mission.taken;
+  delete mission.deliveryOffered;
   delete mission.deliveryParcels;
   delete mission.deliveryEvents;
   // An offer shows the totals only: the contract sends `items` from `accepted` on.
@@ -409,7 +415,8 @@ export function createMockMissionPort(
       // Replay by event: the same id, mission, type and time answers ok again, nothing is written. Any other use of the id is refused.
       const use = endEventUse(missions, driverId, missionId, "pickedUp", event);
       if (use === "reused") return refused("eventReused");
-      if (use === "replay") return { ok: true, mission: toMission(row), serverNow: serverNow() };
+      if (use === "replay")
+        return { ok: true, mission: toMission(row), serverNow: serverNow(), ...offered(row) };
       if (
         row.kind !== "pickup" ||
         !("ok" in checkMissionMove(row, "finished", null, ["taken"], "public"))
@@ -430,7 +437,7 @@ export function createMockMissionPort(
         taken: barcodes,
       };
       if (!save(missions, next)) return refused("unavailable");
-      return { ok: true, mission: toMission(next), serverNow: serverNow() };
+      return { ok: true, mission: toMission(next), serverNow: serverNow(), ...offered(next) };
     },
 
     async uploadPhoto(missionId, file, key): Promise<PhotoResult> {

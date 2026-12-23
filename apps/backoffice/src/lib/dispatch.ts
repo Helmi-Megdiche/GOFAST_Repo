@@ -1,4 +1,5 @@
 import type { components } from "@fastgo/contract";
+import { hasAccess, type BackofficeRole } from "@fastgo/domain";
 import type { ApiClient } from "./api";
 import type { QueueQuery } from "./dispatch-filters";
 
@@ -12,6 +13,7 @@ export type DriverReason = components["schemas"]["DispatchDriverReason"];
 export type Assignment = components["schemas"]["Assignment"];
 export type AssignmentCreate = components["schemas"]["AssignmentCreate"];
 export type Via = components["schemas"]["AssignmentVia"];
+export type DriverCash = components["schemas"]["DispatchDriverCash"];
 
 export type Failure = { status: "unauthorized" | "forbidden" | "unavailable" };
 const failure = (code: number): Failure["status"] =>
@@ -98,16 +100,40 @@ export function actionsOf(driver: DispatchDriver): DriverActions {
   };
 }
 
+/**
+ * R304 D8: what the role can do about a driver over the cash ceiling. Only when `cashCeiling` is the one rule that refuses (the app-only
+ * reasons apart): `approve` for the logistics manager, with the figures the approval is given on; `managerOnly` for the other roles that
+ * assign. `call`: only the phone can reach the driver.
+ */
+export type Approval =
+  { kind: "approve"; offer: boolean; call: boolean; cash: DriverCash } | { kind: "managerOnly" };
+export function approvalOf(driver: DispatchDriver, role: BackofficeRole | null): Approval | null {
+  if (role === null || !hasAccess(role, ["DR08"])) return null;
+  const appOnly = APP_ONLY_REASONS as readonly string[];
+  const blocking = driver.reasons.filter((r) => !INFO_RECORD[r] && !appOnly.includes(r));
+  if (blocking.length !== 1 || blocking[0] !== "cashCeiling") return null;
+  if (role !== "logistics") return { kind: "managerOnly" };
+  if (!driver.cash) return null;
+  const callOnly = driver.reasons.some((r) => appOnly.includes(r));
+  return { kind: "approve", offer: !callOnly, call: callOnly, cash: driver.cash };
+}
+
+/** The cash the driver would hold with this mission. */
+export const cashTotal = (cash: DriverCash): number =>
+  cash.held_millimes + cash.committed_millimes + cash.to_collect_millimes;
+
 /** The refusals the screen shows as text, from the 409 and the 422 of POST /v1/dispatch/assignments. */
 export type AssignRefusal =
   | "notAssignable"
   | "alreadyAssigned"
   | "notADriver"
+  | "cashApprovalOutdated"
   | Exclude<DriverReason, "onDuty" | "free" | "busy">;
 export const ASSIGN_REFUSALS: readonly AssignRefusal[] = [
   "notAssignable",
   "alreadyAssigned",
   "notADriver",
+  "cashApprovalOutdated",
   ...DRIVER_REASONS.filter(
     (r): r is Exclude<DriverReason, "onDuty" | "free" | "busy"> => !isInformation(r),
   ),
@@ -190,19 +216,33 @@ export async function assign(
 /** The longest reason of a phone assignment: `StaffReason.maxLength` in the contract (a test reads it there; RV-07). */
 export const REASON_MAX = 500;
 
-/** The body of a request, from what the dispatcher chose. `via` is always written, `reason` only when typed (trimmed, never empty). */
+/**
+ * The body of a request, from what the dispatcher chose. `via` is always written, `reason` only when typed (trimmed, never empty). With
+ * an approval over the ceiling (R304 D8) its own reason and the total read go in `cash_approval`, and `reason` is not sent.
+ */
 export function assignBody(args: {
   orderId: string;
   driverId: string;
   via: Via;
   reason?: string;
+  approval?: { reason: string; cash: DriverCash };
 }): AssignmentCreate {
   const reason = args.reason?.trim();
+  const { approval } = args;
   return {
     order_id: args.orderId,
     driver_id: args.driverId,
     via: args.via,
-    ...(args.via === "phone" && reason ? { reason: reason.slice(0, REASON_MAX) } : {}),
+    ...(approval
+      ? {
+          cash_approval: {
+            reason: approval.reason.trim().slice(0, REASON_MAX),
+            total_millimes: cashTotal(approval.cash),
+          },
+        }
+      : args.via === "phone" && reason
+        ? { reason: reason.slice(0, REASON_MAX) }
+        : {}),
   };
 }
 

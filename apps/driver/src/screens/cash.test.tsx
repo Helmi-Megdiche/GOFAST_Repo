@@ -1,6 +1,6 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { MemoryRouter, Route, Routes } from "react-router";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { IntlProvider } from "use-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { messages } from "@fastgo/i18n";
@@ -30,14 +30,19 @@ vi.mock("@/components/missions-provider", () => ({
   useMissions: () => ({ delivery, duty: { onDuty: true, since: null } }),
 }));
 
-const { CashEntryScreen } = await import("./cash-entry");
+const { CashEntryScreen, afterCash } = await import("./cash-entry");
 const { CashScreen } = await import("./cash");
 const { HandoverScreen } = await import("./handover");
 
 let root: Root;
 let host: HTMLElement;
 
-async function render(path: string, pattern: string, element: React.ReactNode) {
+async function render(
+  path: string,
+  pattern: string,
+  element: React.ReactNode,
+  elsewhere: React.ReactNode = <p>elsewhere</p>,
+) {
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
@@ -47,7 +52,7 @@ async function render(path: string, pattern: string, element: React.ReactNode) {
         <MemoryRouter initialEntries={[path]}>
           <Routes>
             <Route path={pattern} element={element} />
-            <Route path="*" element={<p>elsewhere</p>} />
+            <Route path="*" element={elsewhere} />
           </Routes>
         </MemoryRouter>
       </IntlProvider>,
@@ -140,6 +145,32 @@ describe("T27 LIV-08 AL12 cash entry", () => {
       collectedMillimes: null,
       expectedMillimes: 48_500,
     });
+  });
+
+  it("R304 D8 a pickup whose delivery is not offered ends on the warning, not on the success line", async () => {
+    delivery.finished.mockReturnValue({
+      trackingCode: "FG-X",
+      at: "2026-12-16T09:00:00.000Z",
+      cashMillimes: 48_500,
+      kind: "pickup",
+      cashEntered: false,
+      deliveryOffered: false,
+    });
+    expect(afterCash("fr", "m1", "pickup", false).state).toEqual({ notice: "pickedUpKeep" });
+    expect(afterCash("fr", "m1", "pickup").state).toEqual({ notice: "pickedUp" });
+    let state: unknown;
+    function Probe() {
+      state = useLocation().state;
+      return null;
+    }
+    await render(
+      "/fr/missions/m1/especes",
+      "/:locale/missions/:id/especes",
+      <CashEntryScreen />,
+      <Probe />,
+    );
+    await click(button(t.cashEntry.asExpected));
+    expect(state).toEqual({ notice: "pickedUpKeep" });
   });
 
   it("T27 a different amount needs an amount and a reason, and nothing is queued before", async () => {
