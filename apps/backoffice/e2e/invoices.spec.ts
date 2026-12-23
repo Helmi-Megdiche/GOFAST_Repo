@@ -252,6 +252,37 @@ test("A20: buyer, lines with their labels, totals from the API with [TVA] and [T
   await expect(page.getByRole("heading", { name: "Facture introuvable" })).toBeVisible();
 });
 
+test("CMD-10 A20: a discounted line shows the transport before discount, then the discount; totals unchanged", async ({
+  page,
+}) => {
+  const api = invoiceApi();
+  await signIn(page, api, "management");
+  await page.route(`**/v1/invoices/${INV_UNPAID}`, (route) => {
+    const body = detailOf(INVOICES.find((i) => i.id === INV_UNPAID)!);
+    body.lines[0]!.discount_millimes = 12000;
+    return route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(body),
+    });
+  });
+  for (const [locale, freight, discount] of [
+    ["fr", "Livraison Standard", "Remise (code promo)"],
+    ["ar", null, "تخفيض (رمز التخفيض)"],
+  ] as const) {
+    await page.goto(`/${locale}/factures/${INV_UNPAID}`);
+    const lines = page.locator("main tbody").first().getByRole("row");
+    await expect(lines).toHaveCount(3);
+    if (freight) await expect(lines.nth(0)).toContainText(freight);
+    await expect(lines.nth(0)).toContainText(/950[,.]000/);
+    await expect(lines.nth(1)).toContainText(discount);
+    await expect(lines.nth(1)).toContainText(/-12[,.]000/);
+    await expect(lines.nth(1)).toContainText("FG-7K4M-2QXP");
+    await expect(page.locator("main dl").filter({ hasText: /1[\s\S]375[,.]630/ })).toBeVisible();
+    await checkPage(page, LOCALES[locale === "fr" ? 0 : 1]);
+  }
+});
+
 test("T24 CC1: customer service proposes, operations approves, the accountant issues; the invoice stays unchanged", async ({
   browser,
 }) => {

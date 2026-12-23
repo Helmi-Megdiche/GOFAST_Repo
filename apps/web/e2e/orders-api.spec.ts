@@ -241,6 +241,38 @@ test("C03: the detail reads the order by id and the timeline from the public tra
   expect(api.state.unexpected).toEqual([]);
 });
 
+for (const locale of ["fr", "ar"] as const) {
+  test(`CMD-10: C03 in ${locale} names the code on the discount row`, async ({ page }) => {
+    const line = (kind: "base" | "discount", millimes: number) => ({
+      kind,
+      unit_millimes: millimes,
+      count: 1,
+      millimes,
+    });
+    await fakeApi(page, {
+      [`GET /v1/orders/${ID}`]: () => ({
+        status: 200,
+        body: {
+          ...order({
+            promo_code: "BIENVENUE",
+            total_millimes: 11_250,
+            lines: [line("base", 12_500), line("discount", -1_250)],
+          }),
+          events: [],
+        },
+      }),
+    });
+    await page.setViewportSize({ width: 360, height: 800 });
+    await page.goto(`/${locale}/compte/commandes/${CODE}`);
+    const term = page.locator("main dt", { hasText: "BIENVENUE" });
+    await expect(term).toHaveText(locale === "fr" ? "Remise (BIENVENUE)" : "تخفيض (BIENVENUE)");
+    await expect(term.locator("bdi")).toHaveAttribute("dir", "ltr");
+    await expect(term.locator("xpath=..")).toContainText(/-1[.,]250/);
+    expect(await noOverflow(page), "horizontal overflow in px").toBeLessThanOrEqual(0);
+    expect(await axe(page), "axe violations").toEqual([]);
+  });
+}
+
 test("CMD-06: C03 in Arabic links the Arabic slip", async ({ page }) => {
   await fakeApi(page);
   await page.goto(`/ar/compte/commandes/${CODE}`);

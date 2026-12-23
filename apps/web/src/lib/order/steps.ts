@@ -162,6 +162,7 @@ export function quoteAskOf(draft: OrderDraft, service = draft.service.code): Quo
     arrival: draft.recipient.address,
     declaredValueMillimes: draft.parcel.declaredValueMillimes ?? null,
     pickupStartAt: draft.sender.slot?.startUtc ?? null,
+    promoCode: draft.promoCode ?? null,
   };
 }
 
@@ -177,6 +178,8 @@ export function quoteMatches(draft: OrderDraft): boolean {
     (api.departureZoneId === draft.sender.address.zoneId &&
       api.arrivalZoneId === draft.recipient.address.zoneId &&
       api.declaredValueMillimes === (draft.parcel.declaredValueMillimes ?? null) &&
+      // CMD-10: the discount is of the code the quote was asked with.
+      (api.promoCode ?? null) === (draft.promoCode ?? null) &&
       // R207: the night was decided for this pickup slot.
       (api.pickupStartAt ?? null) === (draft.sender.slot?.startUtc ?? null))
   );
@@ -229,6 +232,22 @@ export function draftPhoneProven(draft: OrderDraft): boolean {
   return usesApi("auth")
     ? phoneProofFor(draft.sender.phone) !== null
     : isTargetVerified({ channel: "sms", value: draft.sender.phone }, "order");
+}
+
+/**
+ * CMD-10: a re-quote with the code was refused. The code comes off, the customer is told, and the
+ * price asked next is not accepted until they say so (R205).
+ */
+export function withoutRefusedPromo(
+  draft: OrderDraft,
+  status: "promoRefused" | "promoLimited",
+): OrderDraft {
+  if (!draft.promoCode) return draft;
+  return {
+    ...draft,
+    promoCode: null,
+    promoNotice: status === "promoLimited" ? "limited" : "invalid",
+  };
 }
 
 export { isQuoteValid };

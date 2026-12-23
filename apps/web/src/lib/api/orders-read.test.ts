@@ -321,6 +321,12 @@ describe("api orders adapter, detail (GET /v1/orders/{id})", () => {
     expect(result.order.proofsFailed).toBe(false);
   });
 
+  it("CMD-10: the order's promo code is read for its discount row", async () => {
+    const { orders } = setup(happy(apiOrder({ promo_code: "BIENVENUE" })));
+    const result = await orders.getOrderDetail(SESSION, CODE);
+    expect(result.status === "found" && result.order.promoCode).toBe("BIENVENUE");
+  });
+
   const DONE: Order["parcels"][number] = { ...PARCEL, id: "p1", status: "handed_over" };
   const SECOND: Order["parcels"][number] = { ...DONE, id: "p2", index: 2, barcode: "BC-2" };
   const proofsOf =
