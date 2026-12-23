@@ -389,6 +389,18 @@ const CUSTOMER_RECORDS = new Set([
   "reopenCustomerRecord",
 ]);
 
+/**
+ * GES-02 (DR31): the documents library. Who reads, adds and removes each document is its definers', by the STORED role (0133), which answer
+ * "not found" for a document the caller may not read. The roles of each route are the contract's (the guard).
+ */
+const DOCUMENTS = new Set([
+  "listDocuments",
+  "getDocumentFile",
+  "createDocument",
+  "removeDocument",
+  "listDocumentLinks",
+]);
+
 /** Deny by default: an operation with no rule here is 404 for every signed-in actor. */
 export class AuthOwners extends OwnerCheck {
   override async allows(_actor: Actor, operation: Operation): Promise<boolean> {
@@ -425,7 +437,8 @@ export class AuthOwners extends OwnerCheck {
       COD_PAYOUTS.has(id) ||
       MISSIONS.has(id) ||
       PHOTOS.has(id) ||
-      STAFF_LOOKUP.has(id)
+      STAFF_LOOKUP.has(id) ||
+      DOCUMENTS.has(id)
     );
   }
 }
