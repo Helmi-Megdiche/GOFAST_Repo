@@ -1200,6 +1200,14 @@
       "addressLabel": "Adresse enregistrée",
       "recipientLabel": "Destinataire enregistré",
       "placeholder": "Choisir dans mon carnet"
+    },
+    "pickupPoints": {
+      "legend": "Point d'enlèvement",
+      "other": "Autre adresse",
+      "otherHint": "Saisissez une adresse ci-dessous.",
+      "placeholder": "Choisissez un point d'enlèvement",
+      "failed": "Impossible de charger vos points d'enlèvement.",
+      "retry": "Réessayer"
     }
   },
   "auth": {
