@@ -393,6 +393,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.actions.account_google_claimed` | استرجاع حساب عبر Google | Compte repris avec Google | [ ] |
 | `backoffice.audit.actions.account_google_created` | إنشاء حساب عبر Google | Compte créé avec Google | [ ] |
 | `backoffice.audit.actions.account_google_joined` | ربط الحساب بـ Google | Compte lié à Google | [ ] |
+| `backoffice.audit.actions.autoDispatchOffered` | مهمة معروضة آليًا | Mission proposée automatiquement | [ ] |
 | `backoffice.audit.actions.cashCeilingApproved` | الموافقة على تجاوز سقف النقود | Dépassement du plafond d'espèces approuvé | [ ] |
 | `backoffice.audit.actions.cashCollected` | تحصيل نقدي | Encaissement en espèces | [ ] |
 | `backoffice.audit.actions.cashConfirmed` | الرد على عدّ الصندوق | Réponse au comptage de caisse | [ ] |
@@ -595,6 +596,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.settings.auto_confirm_max_millimes` | أقصى مبلغ يُؤكَّد تلقائيًا | Montant maximal confirmé sans vérification | [ ] |
 | `backoffice.audit.settings.auto_confirm_refusals_count` | عدد الطلبات المرفوضة التي تستوجب تحقّق موظف | Commandes refusées avant vérification par un agent | [ ] |
 | `backoffice.audit.settings.auto_confirm_refusals_days` | فترة احتساب حالات الرفض (بالأيام) | Période de comptage des refus (jours) | [ ] |
+| `backoffice.audit.settings.auto_dispatch_lead_minutes` | التوزيع الآلي: بدء البحث قبل الفترة | Dispatch automatique : début de la recherche avant le créneau | [ ] |
 | `backoffice.audit.settings.cancel_fee_millimes` | رسوم الإلغاء بعد وصول السائق | Frais d'annulation après l'arrivée du livreur | [ ] |
 | `backoffice.audit.settings.cash_answer_hours` | مهلة ردّ السائق على فرق الصندوق | Délai de réponse du livreur à un écart de caisse | [ ] |
 | `backoffice.audit.settings.cash_ceiling_b2b_millimes` | سقف النقد للتجار | Plafond de caisse commerçants | [ ] |
@@ -1242,6 +1244,26 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.dashboard.refresh` | تحديث | Actualiser | [ ] |
 | `backoffice.dashboard.retry` | إعادة المحاولة | Réessayer | [ ] |
 | `backoffice.dashboard.updated` | آخر تحديث في <time></time> | Mis à jour à <time></time> | [ ] |
+| `backoffice.dispatch.auto.atSlot` | التوزيع الآلي: مفعّل، عند بداية الفترة. | Dispatch automatique : activé, au début du créneau. | [ ] |
+| `backoffice.dispatch.auto.before` | التوزيع الآلي: مفعّل، ابتداءً من <n>{minutes}</n> د قبل الفترة. | Dispatch automatique : activé, à partir de <n>{minutes}</n> min avant le créneau. | [ ] |
+| `backoffice.dispatch.auto.off` | التوزيع الآلي: غير مفعّل. أنت تقترح كل طلب. | Dispatch automatique : désactivé. Vous proposez chaque commande. | [ ] |
+| `backoffice.dispatch.auto.state.later` | البحث قبل الفترة | Recherche avant le créneau | [ ] |
+| `backoffice.dispatch.auto.state.manual` | الاقتراح لك | À vous de proposer | [ ] |
+| `backoffice.dispatch.auto.state.nobody` | لا يوجد سائق ممكن | Aucun livreur possible | [ ] |
+| `backoffice.dispatch.auto.state.searching` | البحث جارٍ | Recherche en cours | [ ] |
+| `backoffice.dispatch.auto.state.slotOver` | انتهت الفترة | Créneau dépassé | [ ] |
+| `backoffice.dispatch.choices.close` | إغلاق | Fermer | [ ] |
+| `backoffice.dispatch.choices.dialogTitle` | الاختيارات الآلية، الطلب <code></code> | Choix automatiques, commande <code></code> | [ ] |
+| `backoffice.dispatch.choices.drivers` | السائقون الذين تم فحصهم، حسب الترتيب | Livreurs examinés, dans l'ordre | [ ] |
+| `backoffice.dispatch.choices.empty` | لا يوجد اختيار مسجل لهذا الطلب. | Aucun choix enregistré pour cette commande. | [ ] |
+| `backoffice.dispatch.choices.error` | تعذر تحميل الاختيارات. | Impossible de charger les choix. | [ ] |
+| `backoffice.dispatch.choices.loading` | جارٍ تحميل الاختيارات… | Chargement des choix… | [ ] |
+| `backoffice.dispatch.choices.nobody` | لا يوجد سائق ممكن | Aucun livreur possible | [ ] |
+| `backoffice.dispatch.choices.offeredTo` | عُرض على {name} | Proposée à {name} | [ ] |
+| `backoffice.dispatch.choices.results.chosen` | تم اختياره | Choisi | [ ] |
+| `backoffice.dispatch.choices.results.eligible` | ممكن لكن ترتيبه أدنى | Possible mais moins bien classé | [ ] |
+| `backoffice.dispatch.choices.results.excluded` | مستبعد | Écarté | [ ] |
+| `backoffice.dispatch.choices.title` | الاختيارات الآلية | Choix automatiques | [ ] |
 | `backoffice.dispatch.confirm.approvalHint` | يُحفظ في سجل التدقيق. {max} حرفًا على الأكثر. | Conservé dans le journal d'audit. {max} caractères au plus. | [ ] |
 | `backoffice.dispatch.confirm.approvalReason` | سبب الموافقة | Motif de l'accord | [ ] |
 | `backoffice.dispatch.confirm.approvalRequired` | اكتب سبب الموافقة. | Indiquez le motif de l'accord. | [ ] |
@@ -1278,6 +1300,8 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.dispatch.drivers.cash.over` | يتجاوز السقف بمقدار <amount></amount> | Dépasse le plafond de <amount></amount> | [ ] |
 | `backoffice.dispatch.drivers.cash.total` | المجموع مع هذه المهمة | Avec cette mission | [ ] |
 | `backoffice.dispatch.drivers.clearSelection` | إلغاء الاختيار | Effacer le choix | [ ] |
+| `backoffice.dispatch.drivers.distancePin` | على بعد <n>{km}</n> كم من موقع الاستلام | À <n>{km}</n> km de la collecte | [ ] |
+| `backoffice.dispatch.drivers.distanceZone` | على بعد <n>{km}</n> كم تقريبًا من موقع الاستلام | À environ <n>{km}</n> km de la collecte | [ ] |
 | `backoffice.dispatch.drivers.eligible` | يمكنه تلقي عرض | Peut recevoir une offre | [ ] |
 | `backoffice.dispatch.drivers.empty` | لا يوجد حساب سائق نشط. | Aucun compte livreur actif. | [ ] |
 | `backoffice.dispatch.drivers.error` | تعذّر تحميل السائقين. | Impossible de charger les livreurs. | [ ] |
@@ -1359,6 +1383,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.dispatch.map.zonesRetry` | إعادة تحميل الخلفية | Recharger le fond | [ ] |
 | `backoffice.dispatch.map.zoomIn` | تكبير | Zoomer | [ ] |
 | `backoffice.dispatch.map.zoomOut` | تصغير | Dézoomer | [ ] |
+| `backoffice.dispatch.offers.automatic` | آلي | Automatique | [ ] |
 | `backoffice.dispatch.offers.columns.action` | إجراء | Action | [ ] |
 | `backoffice.dispatch.offers.columns.code` | رقم التتبع | Numéro de suivi | [ ] |
 | `backoffice.dispatch.offers.columns.driver` | السائق | Livreur | [ ] |
@@ -1374,6 +1399,8 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.dispatch.offers.previous` | السابق | Précédent | [ ] |
 | `backoffice.dispatch.offers.remove` | سحب | Retirer | [ ] |
 | `backoffice.dispatch.offers.removeLabel` | سحب عرض الطلبية {code} | Retirer l'offre de la commande {code} | [ ] |
+| `backoffice.dispatch.offers.seeChoice` | عرض الاختيار | Voir le choix | [ ] |
+| `backoffice.dispatch.offers.seeChoiceAria` | عرض الاختيار، الطلب {code} | Voir le choix, commande {code} | [ ] |
 | `backoffice.dispatch.offers.title` | عروض دون رد | Offres sans réponse | [ ] |
 | `backoffice.dispatch.queue.alert` | بلغ حدّ الرفض | Seuil de refus atteint | [ ] |
 | `backoffice.dispatch.queue.bulky` | كبير الحجم | Volumineux | [ ] |
@@ -1407,6 +1434,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.dispatch.queue.title` | قائمة الانتظار | File d'attente | [ ] |
 | `backoffice.dispatch.queue.waitingHours` | <n>{hours}</n> س <n>{minutes}</n> د | <n>{hours}</n> h <n>{minutes}</n> min | [ ] |
 | `backoffice.dispatch.queue.waitingMinutes` | <n>{minutes}</n> د | <n>{minutes}</n> min | [ ] |
+| `backoffice.dispatch.reasons.alreadyAsked` | سبق أن طُلب منه هذا الطلب | Déjà sollicité pour cette commande | [ ] |
 | `backoffice.dispatch.reasons.busy` | في مهمة | Mission en cours | [ ] |
 | `backoffice.dispatch.reasons.callOnly` | اتصال فقط | Appel seulement | [ ] |
 | `backoffice.dispatch.reasons.cashCeiling` | فوق سقف النقد | Au-dessus du plafond d'espèces | [ ] |
@@ -1416,6 +1444,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.dispatch.reasons.insuranceExpired` | التأمين منتهٍ | Assurance à renouveler | [ ] |
 | `backoffice.dispatch.reasons.notAvailable` | لا إشارة حديثة | Aucun signe récent | [ ] |
 | `backoffice.dispatch.reasons.offDuty` | خارج الخدمة | Hors service | [ ] |
+| `backoffice.dispatch.reasons.offerPending` | لديه عرض دون رد | A déjà une offre sans réponse | [ ] |
 | `backoffice.dispatch.reasons.onDuty` | في الخدمة | En service | [ ] |
 | `backoffice.dispatch.reasons.positionLost` | فُقد الموقع (آيفون) | Position perdue (iPhone) | [ ] |
 | `backoffice.dispatch.reasons.zoneNotCovered` | المنطقة غير مغطاة | Zone non couverte | [ ] |
@@ -3077,6 +3106,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.roles.operations` | مسؤول العمليات | Responsable des opérations | [ ] |
 | `backoffice.settings.ask` | طلب تغيير | Demander un changement | [ ] |
 | `backoffice.settings.askOf` | طلب تغيير: {name} | Demander un changement : {name} | [ ] |
+| `backoffice.settings.autoDispatchNote` | القيمة الفارغة توقف التوزيع الآلي: أنت تقترح كل طلب. | Une valeur vide désactive le dispatch automatique : vous proposez chaque commande. | [ ] |
 | `backoffice.settings.error` | تعذّر تحميل الإعدادات. | Impossible de charger les paramètres. | [ ] |
 | `backoffice.settings.errors.busy` | الطلب لا يزال قيد المعالجة. أعد المحاولة بعد لحظات. | La demande est encore en cours. Réessayez dans un instant. | [ ] |
 | `backoffice.settings.errors.forbidden` | دورك لا يسمح بهذا الإجراء. | Votre rôle n'a pas le droit d'effectuer cette action. | [ ] |
@@ -3093,6 +3123,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.settings.feesNote` | تحتفظ الطلبات وعروض الأسعار السابقة بالمبالغ المعلنة. تُطبَّق رسوم الإلغاء على عمليات الإلغاء القادمة. | Les commandes et les devis déjà faits gardent les montants annoncés. Les frais d'annulation s'appliquent aux prochaines annulations. | [ ] |
 | `backoffice.settings.groups.alerts` | تنبيهات الاستغلال | Alertes d'exploitation | [ ] |
 | `backoffice.settings.groups.cash` | الصندوق | Caisse | [ ] |
+| `backoffice.settings.groups.dispatch` | التوزيع | Dispatch | [ ] |
 | `backoffice.settings.groups.fees` | الرسوم | Frais | [ ] |
 | `backoffice.settings.groups.other` | أخرى | Autres | [ ] |
 | `backoffice.settings.groups.promise` | وعد التسليم | Promesse de livraison | [ ] |

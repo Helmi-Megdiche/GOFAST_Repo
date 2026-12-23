@@ -10,6 +10,14 @@ import {
   assign,
   assignBody,
   atRefusalAlert,
+  AUTO_REASONS,
+  AUTO_STATE_TONE,
+  autoLine,
+  chosenName,
+  distanceOf,
+  fetchChoices,
+  formatKm,
+  reasonTone,
   fetchDrivers,
   fetchQueue,
   dropsKey,
@@ -361,8 +369,9 @@ describe("the texts of the reasons, in fr, ar and en", () => {
   for (const locale of ["fr", "ar", "en"] as const) {
     it(`${locale}: every reason of the contract has a label`, () => {
       const labels = messages[locale].backoffice.dispatch.reasons as Record<string, string>;
-      for (const reason of DRIVER_REASONS) expect(labels[reason], reason).toBeTruthy();
-      expect(Object.keys(labels).sort()).toEqual([...DRIVER_REASONS].sort());
+      const codes = [...DRIVER_REASONS, ...AUTO_REASONS];
+      for (const reason of codes) expect(labels[reason], reason).toBeTruthy();
+      expect(Object.keys(labels).sort()).toEqual([...codes].sort());
     });
     it(`${locale}: every refusal of an assignment has a sentence`, () => {
       const sentences = messages[locale].backoffice.dispatch.refusals as Record<string, string>;
@@ -418,5 +427,78 @@ describe("R501 R503 a delivery to make again", () => {
         expect(messages[locale].backoffice.dispatch.refusals).toHaveProperty(`${key}Delivery`);
     }
     expect(refusalMessageKey("offDuty", "delivery")).toBe("offDuty");
+  });
+});
+
+describe("BO-15 XA6 automatic dispatch", () => {
+  it("says off for null or absent, the start of the window at 0, else the lead", () => {
+    expect(autoLine(null)).toEqual({ key: "off" });
+    expect(autoLine(undefined)).toEqual({ key: "off" });
+    expect(autoLine(0)).toEqual({ key: "atSlot" });
+    expect(autoLine(30)).toEqual({ key: "before", minutes: 30 });
+  });
+
+  it("gives each state of the queue a tone, and a label in the three catalogs", () => {
+    expect(AUTO_STATE_TONE.nobody).toBe("warning");
+    for (const locale of ["fr", "ar", "en"] as const)
+      expect(Object.keys(messages[locale].backoffice.dispatch.auto.state).sort()).toEqual(
+        Object.keys(AUTO_STATE_TONE).sort(),
+      );
+  });
+
+  it("colours the two automatic reasons as blocking, like the other refusals", () => {
+    expect(reasonTone("free")).toBe("success");
+    expect(reasonTone("busy")).toBe("neutral");
+    expect(reasonTone("offDuty")).toBe("danger");
+    expect(AUTO_REASONS.map(reasonTone)).toEqual(["danger", "danger"]);
+  });
+
+  it("reads a distance only when both the figure and its precision are there", () => {
+    expect(distanceOf({ distance_m: 1200, distance_precision: "pin" })).toEqual({
+      precision: "pin",
+      meters: 1200,
+    });
+    expect(distanceOf({ distance_m: 0, distance_precision: "zone" })).toEqual({
+      precision: "zone",
+      meters: 0,
+    });
+    expect(distanceOf({ distance_m: null, distance_precision: null })).toBeNull();
+    expect(distanceOf({})).toBeNull();
+  });
+
+  it("writes kilometres with the decimal mark of the language, Latin digits in Arabic", () => {
+    expect(formatKm(1200, "fr")).toBe("1,2");
+    expect(formatKm(1200, "en")).toBe("1.2");
+    expect(formatKm(1200, "ar")).toBe("1.2");
+    expect(formatKm(3000, "fr")).toBe("3");
+  });
+
+  it("names the driver offered from the candidates, null when erased or nobody", () => {
+    const candidates = [
+      { driver_id: "a", name: "Sami T." },
+      { driver_id: "b", name: null },
+    ];
+    expect(chosenName({ driver_id: "a", candidates } as never)).toBe("Sami T.");
+    expect(chosenName({ driver_id: "b", candidates } as never)).toBeNull();
+    expect(chosenName({ driver_id: null, candidates } as never)).toBeNull();
+  });
+
+  it("reads the choices of one order", async () => {
+    const seen: string[] = [];
+    const client = createApiClient({
+      baseUrl: "http://api.test",
+      fetch: async (request: Request) => {
+        seen.push(new URL(request.url).pathname + new URL(request.url).search);
+        return new Response(JSON.stringify({ items: [] }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        });
+      },
+    });
+    const id = "6f1d7c1e-0a52-4c0e-9b6a-1c1a1f5b1001";
+    expect(await fetchChoices(client, id)).toEqual({ status: "ok", choices: [] });
+    expect(seen).toEqual([`/v1/dispatch/choices?order_id=${id}`]);
+    expect(await fetchChoices(client, "nope")).toEqual({ status: "notFound" });
+    expect(seen).toHaveLength(1);
   });
 });

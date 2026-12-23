@@ -53,6 +53,11 @@ describe("labels", () => {
         expect(audit.entities[key], `${locale} ${key}`).toBeTruthy();
     }
   });
+  it("BO-15 XA6: an automatic offer and its setting have a name", () => {
+    expect(ACTION_KEYS.autoDispatchOffered).toBe("autoDispatchOffered");
+    for (const locale of ["fr", "en", "ar"])
+      expect(catalog(locale).settings.auto_dispatch_lead_minutes, locale).toBeTruthy();
+  });
 });
 
 describe("period and address", () => {

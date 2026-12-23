@@ -2820,7 +2820,9 @@
         "approveOfferAria": "Approve and offer to {name}",
         "approvePhone": "Approve, assigned by phone",
         "approvePhoneAria": "Approve, assigned by phone: {name}",
-        "hasParcels": "Has the parcels"
+        "hasParcels": "Has the parcels",
+        "distancePin": "<n>{km}</n> km from the pickup",
+        "distanceZone": "About <n>{km}</n> km from the pickup"
       },
       "reasons": {
         "onDuty": "On duty",
@@ -2834,7 +2836,9 @@
         "insuranceExpired": "Insurance to renew",
         "inspectionExpired": "Inspection to renew",
         "cashCeiling": "Over the cash ceiling",
-        "cashNotRemitted": "Cash not handed in"
+        "cashNotRemitted": "Cash not handed in",
+        "alreadyAsked": "Already asked for this order",
+        "offerPending": "Already has an unanswered offer"
       },
       "confirm": {
         "titleOffer": "Confirm the offer",
@@ -2959,7 +2963,38 @@
         "removeLabel": "Withdraw the offer for order {code}",
         "previous": "Previous",
         "next": "Next",
-        "pagination": "Offer pages"
+        "pagination": "Offer pages",
+        "automatic": "Automatic",
+        "seeChoice": "See the choice",
+        "seeChoiceAria": "See the choice, order {code}"
+      },
+      "auto": {
+        "off": "Automatic dispatch: off. You offer each order yourself.",
+        "atSlot": "Automatic dispatch: on, at the start of the time slot.",
+        "before": "Automatic dispatch: on, from <n>{minutes}</n> min before the time slot.",
+        "state": {
+          "searching": "Searching",
+          "nobody": "No driver possible",
+          "later": "Search before the slot",
+          "manual": "Yours to offer",
+          "slotOver": "Time slot over"
+        }
+      },
+      "choices": {
+        "title": "Automatic choices",
+        "dialogTitle": "Automatic choices, order <code></code>",
+        "offeredTo": "Offered to {name}",
+        "nobody": "No driver possible",
+        "drivers": "Drivers considered, in order",
+        "results": {
+          "chosen": "Chosen",
+          "eligible": "Possible but ranked lower",
+          "excluded": "Ruled out"
+        },
+        "loading": "Loading the choices…",
+        "error": "The choices could not be loaded.",
+        "empty": "No choice recorded for this order.",
+        "close": "Close"
       }
     },
     "drivers": {
@@ -4691,7 +4726,8 @@
         "proof_fileErased": "Proof file erased",
         "account_email_verified": "Account e-mail verified",
         "account_email_released": "Unverified e-mail removed from the account",
-        "cashCeilingApproved": "Cash ceiling excess approved"
+        "cashCeilingApproved": "Cash ceiling excess approved",
+        "autoDispatchOffered": "Mission offered automatically"
       },
       "entities": {
         "account": "Account",
@@ -4783,7 +4819,8 @@
         "retry_fee_millimes": "Fee for a new delivery attempt",
         "return_fee_millimes": "Return fee to the sender, per parcel",
         "travel_fee_millimes": "Travel fee, pickup impossible",
-        "cash_answer_hours": "Time the driver has to answer a cash gap"
+        "cash_answer_hours": "Time the driver has to answer a cash gap",
+        "auto_dispatch_lead_minutes": "Automatic dispatch: start of the search before the time slot"
       },
       "words": {
         "state_open": "Open",
@@ -5402,7 +5439,8 @@
         "alerts": "Operations alerts",
         "promise": "Delivery promise",
         "other": "Others",
-        "fees": "Fees"
+        "fees": "Fees",
+        "dispatch": "Dispatch"
       },
       "lastChange": "Changed on <date></date>",
       "initial": "Starting value",
@@ -5503,7 +5541,8 @@
         "busy": "The request is still running. Try again in a moment.",
         "unavailable": "The service is not responding. Try again."
       },
-      "feesNote": "Orders and quotes already made keep the amounts they announced. The cancellation fee applies to the next cancellations."
+      "feesNote": "Orders and quotes already made keep the amounts they announced. The cancellation fee applies to the next cancellations.",
+      "autoDispatchNote": "An empty value switches automatic dispatch off: you offer each order yourself."
     },
     "reports": {
       "orders": {
