@@ -1,7 +1,7 @@
 # BOR7 (BO-10, DR12, DR13): customers as the back-office reads and writes them (A10, A11). Names are unique across all schema files.
 CustomerRecordView:
   type: string
-  enum: [merchant, individual, overdue, to_approve]
+  enum: [merchant, individual, overdue, to_approve, suspended]
 CustomerRecordKind:
   type: string
   enum: [individual, merchant]

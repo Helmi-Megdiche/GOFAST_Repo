@@ -4637,7 +4637,8 @@
         "merchant": "Merchants",
         "individual": "Individuals",
         "overdue": "Unpaid",
-        "to_approve": "To approve"
+        "to_approve": "To approve",
+        "suspended": "Suspended"
       },
       "viewCount": "{label} (<n>{count}</n>)",
       "search": "Search customers",
