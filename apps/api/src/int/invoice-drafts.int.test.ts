@@ -586,9 +586,10 @@ describe("R604 RA10: the alert of a monthly invoice, which has no order, names t
         now: () => new Date(Date.now() + ms),
         limit: 100,
       });
-    await q("update gestion.ttn_submissions set next_attempt_at = now() + interval '1 day' where invoice_id <> $1", [
-      inv.id,
-    ]);
+    await q(
+      "update gestion.ttn_submissions set next_attempt_at = now() + interval '1 day' where invoice_id <> $1",
+      [inv.id],
+    );
     const ttn = new FakeTtn();
     ttn.rejectNext("bad-schema");
     expect(await send(ttn, 60_000)).toMatchObject({ claimed: 1, rejected: 1 });

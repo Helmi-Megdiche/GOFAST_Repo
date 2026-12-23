@@ -1006,9 +1006,9 @@ describe("R602 R604 RV-21: the outbox row of a credit note", () => {
     // a stranger with an issued credit note of their own: they read its row, not this one
     const other = await individual(db);
     const theirs = await creditNote((await invoice({}, other)).id);
-    expect(await asApp(db, { user: other.owner, role: "individual" }, select, [theirs.id])).toHaveLength(
-      1,
-    );
+    expect(
+      await asApp(db, { user: other.owner, role: "individual" }, select, [theirs.id]),
+    ).toHaveLength(1);
     expect(await read(other.owner, "individual")).toEqual([]);
     expect(await codeOf(w(select, [note.id]))).toBe("42501");
     const set = (text: string) =>
