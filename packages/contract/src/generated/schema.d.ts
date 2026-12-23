@@ -1425,6 +1425,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/invoice-totals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The totals above the invoice list
+         * @description RA17 (FIN-02, FIN-03, FIN-07, DR02, screen A19). Four figures over every invoice, whatever filter the list has. They are figures of the company, so DR02 decides who reads them, not DR25: customer service reads the invoices (`listInvoices`) but gets 403 here, like a customer. Totals only: no name and no number. `receivables` is the same figure as `getIndicators` gives. PROVISIONAL (RA17, the cahier names no figure): the month is the current one in Africa/Tunis and counts what was invoiced, tax included, without taking the credit notes off; the TTN counts are of invoices, not of credit notes.
+         */
+        get: operations["getInvoiceTotals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/invoices": {
         parameters: {
             query?: never;
@@ -5150,12 +5170,18 @@ export interface components {
                 code?: "INTERNAL_ERROR";
             };
         };
+        /** @description Invoices with something still to pay; the amount is what is still due, not the invoice total. */
+        InvoiceAmountDue: {
+            due_millimes: components["schemas"]["Money"];
+            invoices: components["schemas"]["InvoiceCount"];
+        };
         /** @description The buyer as written when the invoice was issued (R602): never read again from the account, so it survives a closed account (R105, T37). A merchant's invoice carries the company's legal name and tax number. */
         InvoiceBuyer: {
             address: string | null;
             name: string;
             tax_number: string | null;
         };
+        InvoiceCount: number;
         /** @description An invoice with its buyer and lines (`GET /v1/invoices/{id}`). */
         InvoiceDetail: components["schemas"]["InvoiceFields"] & {
             buyer: components["schemas"]["InvoiceBuyer"];
@@ -5218,6 +5244,8 @@ export interface components {
              * @example FAC-2026-0000001
              */
             number: string;
+            /** @description RA17 (FIN-07, R211): something is still due and today (Africa/Tunis) is after `due_on`. Never true without a `due_on`: a per-order invoice has no date to pass. It is about this invoice: a customer record's "avec impayé" also counts an unpaid return fee (R605) and leaves out a company that is no longer active. Optional only until the API sends it (RA17). */
+            overdue?: boolean;
             /** @description MER2 (FIN-02): given only on a merchant's monthly invoice, the month it bills. A per-order invoice (R601) has none. */
             period?: components["schemas"]["InvoicePeriod"];
             /** @description Null while the stamp is not given (reponses-gofast.md:30). Copied from the order's price. */
@@ -5259,7 +5287,30 @@ export interface components {
          */
         InvoiceStatus: "unpaid" | "partial" | "paid";
         /** @description An invoice as the list returns it. No extra field is allowed. */
-        InvoiceSummary: components["schemas"]["InvoiceFields"];
+        InvoiceSummary: components["schemas"]["InvoiceFields"] & {
+            /** @description RA17 (DR25): the buyer's name as written on the invoice (R602), the same as `buyer.name` of the detail. Optional only until the API sends it (RA17). */
+            customer_name?: string;
+            /** @description RA17 (FIN-03), the same as `el_fatoora.status` of the detail. Optional only until the API sends it (RA17). */
+            el_fatoora_status?: components["schemas"]["ElFatooraStatus"];
+        };
+        /** @description The tiles of A19 (RA17). `overdue` is part of `receivables`. */
+        InvoiceTotals: {
+            /** @description Invoices waiting to be sent to TTN (`queued`) and refused by it (`rejected`). */
+            el_fatoora: {
+                queued: components["schemas"]["InvoiceCount"];
+                rejected: components["schemas"]["InvoiceCount"];
+            };
+            generated_at: components["schemas"]["UtcTimestamp"];
+            /** @description The invoices issued in `month`, tax included, credit notes not taken off. */
+            invoiced: {
+                invoices: components["schemas"]["InvoiceCount"];
+                total_millimes: components["schemas"]["Money"];
+            };
+            /** @description The current month in Africa/Tunis, the one `invoiced` is about. */
+            month: components["schemas"]["InvoicePeriod"];
+            overdue: components["schemas"]["InvoiceAmountDue"];
+            receivables: components["schemas"]["InvoiceAmountDue"];
+        };
         /** @description The body of a KEY_REUSED answer. The code is fixed by the status. */
         KeyReusedBody: {
             error: components["schemas"]["ErrorInfo"] & {
@@ -10669,6 +10720,29 @@ export interface operations {
             500: components["responses"]["InternalError"];
         };
     };
+    getInvoiceTotals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The totals now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceTotals"];
+                };
+            };
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
     listInvoices: {
         parameters: {
             query?: {
@@ -10676,12 +10750,16 @@ export interface operations {
                 cursor?: components["parameters"]["Cursor"];
                 /** @description Staff only (`staffOnly` for a customer). Keeps one customer account's invoices. */
                 customer_id?: components["schemas"]["ResourceId"];
+                /** @description Repeatable. Keeps the invoices in any of these states with TTN (FIN-03). Ignored until the API applies it (RA17). */
+                el_fatoora_status?: components["schemas"]["ElFatooraStatus"][];
                 /** @description First issue date to keep, a date in Africa/Tunis. */
                 from?: string;
                 /** @description Page size. Default 20, maximum 100. Both are provisional values of the settings; the schema keeps the provisional maximum. */
                 limit?: components["parameters"]["Limit"];
                 /** @description Exact invoice number. */
                 number?: string;
+                /** @description `true` keeps the late invoices (`overdue` of the row), `false` the others. Ignored until the API applies it (RA17). */
+                overdue?: boolean;
                 /** @description Repeatable. Keeps the invoices in any of these settlement states. */
                 status?: components["schemas"]["InvoiceStatus"][];
                 /** @description Last issue date to keep, a date in Africa/Tunis. */
