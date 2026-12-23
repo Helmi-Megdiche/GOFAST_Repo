@@ -137,6 +137,7 @@ function ApprovalText({ change }: { change: SettingChange }) {
       <p>{r("now")}</p>
       {change.setting === "credit_limit_millimes" ? <p>{r("creditNote")}</p> : null}
       {change.setting.startsWith("promise_") ? <p>{r("promiseNote")}</p> : null}
+      {change.unit === "months" && change.value_after !== null ? <p>{r("periodNote")}</p> : null}
     </>
   );
 }

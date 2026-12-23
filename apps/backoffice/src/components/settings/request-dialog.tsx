@@ -38,6 +38,7 @@ const UNITS = [
   "meters",
   "hours",
   "days",
+  "months",
 ] as const;
 
 /**
@@ -138,11 +139,12 @@ export function RequestDialog({
           {target.nullable ? (
             <Checkbox
               ref={box}
-              label={t("disable")}
+              label={t(target.unit === "months" ? "noPeriod" : "disable")}
               checked={off}
               onChange={(e) => setOff(e.target.checked)}
             />
           ) : null}
+          {target.unit === "months" ? <Alert tone="warning">{t("periodNote")}</Alert> : null}
           <p>{t("note")}</p>
           {step.error ? <Alert tone="error">{step.error}</Alert> : null}
         </div>

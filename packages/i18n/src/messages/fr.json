@@ -2180,9 +2180,7 @@
     },
     "noRole": {
       "title": "Aucun rôle attribué",
-      "text": "Votre compte n'a pas encore de rôle. Demandez à un administrateur de vous en attribuer un.",
-      "hrTitle": "Votre rôle est attribué",
-      "hrText": "Votre rôle de gestionnaire RH est attribué. Ses écrans arriveront plus tard."
+      "text": "Votre compte n'a pas encore de rôle. Demandez à un administrateur de vous en attribuer un."
     },
     "placeholder": {
       "title": "Cet écran arrive bientôt",
@@ -5434,7 +5432,8 @@
         "alerts": "Alertes d'exploitation",
         "promise": "Promesse de livraison",
         "other": "Autres",
-        "fees": "Frais"
+        "fees": "Frais",
+        "documents": "Conservation des documents"
       },
       "lastChange": "Modifié le <date></date>",
       "initial": "Valeur de départ",
@@ -5454,7 +5453,8 @@
         "number": "<n></n>",
         "meters": "<n></n> m",
         "hours": "<n></n> h",
-        "days": "{count, plural, one {<n>#</n> jour} other {<n>#</n> jours}}"
+        "days": "{count, plural, one {<n>#</n> jour} other {<n>#</n> jours}}",
+        "months": "{count, plural, one {<n>#</n> mois} other {<n>#</n> mois}}"
       },
       "request": {
         "title": "Demander un changement",
@@ -5470,7 +5470,8 @@
           "meters": "Nouvelle valeur (mètres)",
           "hours": "Nouvelle valeur (heures)",
           "days": "Nouvelle valeur (jours)",
-          "number": "Nouvelle valeur"
+          "number": "Nouvelle valeur",
+          "months": "Nouvelle durée (mois)"
         },
         "bounds": "Entre <min></min> et <max></max>.",
         "disable": "Désactiver cette règle",
@@ -5483,7 +5484,9 @@
         "submit": "Envoyer la demande",
         "cancel": "Annuler",
         "sending": "Envoi…",
-        "done": "Demande envoyée. Rien ne change avant la validation par la Direction."
+        "done": "Demande envoyée. Rien ne change avant la validation par la Direction.",
+        "noPeriod": "Aucune durée : rien n'est effacé",
+        "periodNote": "Une durée approuvée efface définitivement les fichiers plus anciens que cette durée."
       },
       "requests": {
         "viewsLabel": "Filtrer les demandes",
@@ -5519,7 +5522,8 @@
         "cancel": "Annuler",
         "sending": "Validation…",
         "done": "Changement validé.",
-        "unknown": "Nom non disponible"
+        "unknown": "Nom non disponible",
+        "periodNote": "Une durée approuvée efface définitivement les fichiers plus anciens que cette durée."
       },
       "errors": {
         "notPending": "Cette demande est déjà validée. Actualisez la page.",
@@ -5535,7 +5539,8 @@
         "busy": "La demande est encore en cours. Réessayez dans un instant.",
         "unavailable": "Le service ne répond pas. Réessayez."
       },
-      "feesNote": "Les commandes et les devis déjà faits gardent les montants annoncés. Les frais d'annulation s'appliquent aux prochaines annulations."
+      "feesNote": "Les commandes et les devis déjà faits gardent les montants annoncés. Les frais d'annulation s'appliquent aux prochaines annulations.",
+      "toSet": "À fixer"
     },
     "reports": {
       "orders": {
@@ -6067,6 +6072,106 @@
         "attemptsExhausted": "Dernier essai échoué",
         "agentValidationRequested": "Validation demandée",
         "weightPriceWaiting": "Prix après pesée"
+      }
+    },
+    "documents": {
+      "title": "Documents",
+      "add": "Ajouter",
+      "search": "Numéro, nom ou type",
+      "viewsLabel": "Filtrer par type",
+      "views": {
+        "all": "Tous",
+        "factures": "Factures",
+        "preuves": "Preuves",
+        "contrats": "Contrats",
+        "vehicules": "Véhicules",
+        "autres": "Autres"
+      },
+      "caption": "Documents",
+      "columns": {
+        "document": "Document",
+        "type": "Type",
+        "linked": "Lié à",
+        "added": "Ajouté",
+        "retention": "Conservation",
+        "action": "Actions"
+      },
+      "kinds": {
+        "invoice": "Facture",
+        "credit_note": "Avoir",
+        "delivery_proof": "Preuve de livraison",
+        "order_document": "Document de commande",
+        "customer_document": "Document client",
+        "contract": "Contrat client",
+        "driver_document": "Document livreur",
+        "vehicle_document": "Document véhicule"
+      },
+      "noName": "Nom effacé",
+      "empty": "Aucun document.",
+      "loading": "Chargement…",
+      "error": "Impossible de charger les documents.",
+      "retry": "Réessayer",
+      "open": "Ouvrir",
+      "openOf": "Ouvrir {name}",
+      "remove": "Retirer",
+      "removeOf": "Retirer {name}",
+      "retention": {
+        "expired": "Expiré depuis le <date></date>",
+        "today": "Expire aujourd'hui",
+        "expiresIn": "{count, plural, one {Expire dans <n>#</n> j} other {Expire dans <n>#</n> j}}",
+        "years": "{count, plural, one {<n>#</n> an} other {<n>#</n> ans}}",
+        "months": "{count, plural, one {<n>#</n> mois} other {<n>#</n> mois}}",
+        "contract": "Durée du contrat",
+        "unset": "À fixer"
+      },
+      "failure": {
+        "gone": "Ce document n'est plus disponible : il a été retiré ou effacé.",
+        "forbidden": "Vous n'avez pas le droit d'ouvrir ce document.",
+        "unavailable": "Le service des fichiers ne répond pas. Réessayez dans un instant."
+      },
+      "removal": {
+        "title": "Retirer ce document ?",
+        "text": "Le document quitte la liste et ne peut plus être ouvert. Le fichier n'est pas effacé maintenant : il est gardé jusqu'à la fin de sa durée de conservation, et tant que cette durée n'est pas fixée.",
+        "confirm": "Retirer",
+        "cancel": "Annuler",
+        "sending": "Retrait…",
+        "done": "Document retiré.",
+        "forbidden": "Vous n'avez pas le droit de retirer ce document.",
+        "gone": "Ce document n'existe plus. Fermez cette fenêtre pour actualiser la liste.",
+        "unavailable": "Le retrait n'a pas abouti. Réessayez."
+      },
+      "form": {
+        "title": "Ajouter un document",
+        "kind": "Type de document",
+        "link": {
+          "order": "Commande (numéro de suivi)",
+          "customer": "Client (nom ou téléphone)",
+          "company": "Société (nom ou téléphone)",
+          "driver": "Livreur (nom)"
+        },
+        "linkHint": "Saisissez au moins 2 caractères, puis choisissez dans la liste.",
+        "searching": "Recherche…",
+        "noResult": "Aucun résultat.",
+        "results": "{count, plural, one {<n>#</n> résultat} other {<n>#</n> résultats}}",
+        "linkRequired": "Choisissez un élément dans la liste.",
+        "searchFailed": "La recherche n'a pas abouti. Modifiez le texte pour réessayer.",
+        "expiry": "Date d'expiration (facultative)",
+        "expiryInvalid": "Saisissez une date valide.",
+        "file": "Fichier",
+        "fileHint": "Image (JPEG, PNG, WebP) ou PDF, {size} Mo au maximum",
+        "choose": "Choisir un fichier",
+        "change": "Changer de fichier",
+        "fileRequired": "Choisissez un fichier.",
+        "submit": "Ajouter",
+        "sending": "Envoi et analyse antivirus…",
+        "cancel": "Annuler",
+        "added": "Document ajouté.",
+        "errors": {
+          "linkNotFound": "Cet élément est introuvable. Choisissez-en un autre.",
+          "badDate": "Ce type de document n'a pas de date d'expiration.",
+          "forbidden": "Vous n'avez pas le droit d'ajouter ce type de document.",
+          "scanDown": "L'antivirus ou le stockage des fichiers ne répond pas. Réessayez."
+        }
       }
     }
   },
