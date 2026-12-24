@@ -404,6 +404,9 @@ describe("BO-15 R302 R304: giving a round", () => {
     expect(await count("core.missions", "order_id in ($1, $2)", [a, b])).toBe(0);
     expect((await read(round.id)).revision).toBe(1);
     refused(await give(round, randomUUID()), 422, "driver_id", "notADriver");
+    const off = await driver();
+    await env.q("update core.driver_duty set on_duty = false where driver_id = $1", [off.id]);
+    refused(await give(round, off.id), 422, "stops.0", "offDuty");
   });
 
   it("BO-15 R302: listRoundDrivers counts the blocked stops per reason, without the reasons of the app", async () => {

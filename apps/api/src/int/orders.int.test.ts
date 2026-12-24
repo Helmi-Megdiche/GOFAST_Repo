@@ -449,6 +449,7 @@ describe("definer functions", () => {
       "mission_live_driver", // LIVE3 (0061): the trigger of core.missions, writes the driver's live event
       "mission_picked_up",
       "mission_pickup_failed",
+      "mission_rounds", // BO-15 A07 (0136): the ordered rounds
       "move_parcel",
       "move_parcel_apply", // GH-38 SUI-04 (0058): the shared SQL of the staff return and the R503 return, internal
       "offer_due", // BO-15 (0132): internal
@@ -520,6 +521,20 @@ describe("definer functions", () => {
       "request_agent_validation", // RA2 (0111): the driver asks
       "reschedule_order",
       "resend_staff_invitation", // ADM5 (0089): owned by fastgo_staff_auth, called by the app
+      "round_assign_lock", // BO-15 A07 (0136): the ordered rounds
+      "round_audit", // BO-15 A07 (0136): the ordered rounds
+      "round_busy", // BO-15 A07 (0136): the ordered rounds
+      "round_cancel", // BO-15 A07 (0136): the ordered rounds
+      "round_create", // BO-15 A07 (0136): the ordered rounds
+      "round_drivers", // BO-15 A07 (0136): the ordered rounds
+      "round_given", // BO-15 A07 (0136): the ordered rounds
+      "round_holds", // BO-15 A07 (0136): the ordered rounds
+      "round_labels", // BO-15 A07 (0136): the ordered rounds
+      "round_leg_mission", // BO-15 A07 (0136): the ordered rounds
+      "round_lock_orders", // BO-15 A07 (0136): the ordered rounds
+      "round_read", // BO-15 A07 (0136): the ordered rounds
+      "round_stop_state", // BO-15 A07 (0136): the ordered rounds
+      "round_update", // BO-15 A07 (0136): the ordered rounds
       "run_confirmation_alerts", // BOR4 (0093): the worker's R210 alerts
       "run_no_driver_alerts", // BO-15 (0132): the worker only
       "run_offer_timeouts", // GH-296 (0048): the worker's offer timeouts
@@ -1025,6 +1040,21 @@ describe("definer functions", () => {
         "phone_order_customer",
         "journal_phone_order",
         "reschedule_order",
+        "mission_rounds", // BO-15 A07 (0136)
+        "round_assign_lock", // BO-15 A07 (0136)
+        "round_cancel", // BO-15 A07 (0136)
+        "round_create", // BO-15 A07 (0136)
+        "round_drivers", // BO-15 A07 (0136)
+        "round_given", // BO-15 A07 (0136)
+        "round_labels", // BO-15 A07 (0136)
+        "round_read", // BO-15 A07 (0136)
+        "round_update", // BO-15 A07 (0136)
+        "round_audit", // BO-15 A07 (0136)
+        "round_busy", // BO-15 A07 (0136)
+        "round_holds", // BO-15 A07 (0136)
+        "round_leg_mission", // BO-15 A07 (0136)
+        "round_lock_orders", // BO-15 A07 (0136)
+        "round_stop_state", // BO-15 A07 (0136)
         "auto_dispatch_state", // BO-15 (0132): internal
         "offer_next_driver", // BO-15: internal
         "judge_drivers", // BO-15: internal
@@ -1090,6 +1120,12 @@ describe("definer functions", () => {
           "dispatch_waiting",
           "dispatch_ranked", // GH-296: internal, the ranking of the drivers
           "driver_last_position", // BOR1: internal, called by dispatch_map only
+          "round_audit", // BO-15 A07 (0136): internal
+          "round_busy", // BO-15 A07 (0136): internal
+          "round_holds", // BO-15 A07 (0136): internal
+          "round_leg_mission", // BO-15 A07 (0136): internal
+          "round_lock_orders", // BO-15 A07 (0136): internal
+          "round_stop_state", // BO-15 A07 (0136): internal
           "auto_dispatch_state", // BO-15 (0132): internal
           "offer_next_driver",
           "judge_drivers",
