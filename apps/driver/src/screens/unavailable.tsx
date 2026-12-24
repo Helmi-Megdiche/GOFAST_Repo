@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router";
 import { useLocale, useTranslations } from "use-intl";
 import type { Locale } from "@fastgo/i18n";
@@ -58,6 +58,14 @@ function Form({
   const navigate = useNavigate();
   const { driverId } = useSession();
   const [sending, setSending] = useState(false);
+  // The screen can be left while the answer is awaited: a late answer then moves nobody.
+  const here = useRef(true);
+  useEffect(() => {
+    here.current = true;
+    return () => {
+      here.current = false;
+    };
+  }, []);
   const chosen = picked ?? new Set(planning.days.filter((d) => d.unavailable).map((d) => d.day));
 
   async function save(event?: FormEvent) {
@@ -70,6 +78,7 @@ function Form({
     const result = await activityPort()
       .setUnavailableDays(days)
       .catch(() => ({ ok: false, reason: "unavailable" }) as const);
+    if (!here.current) return;
     if (result.ok) {
       markSaved(driverId);
       const idx = (window.history.state as { idx?: number } | null)?.idx ?? 0;

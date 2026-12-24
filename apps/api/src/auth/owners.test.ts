@@ -84,6 +84,24 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
     expect(await new AuthOwners().allows(actor, op(id))).toBe(true);
   });
 
+  it.each([
+    "listStaffFiles",
+    "createStaffFile",
+    "getStaffFile",
+    "updateStaffFile",
+    "listStaffFileAccounts",
+    "listStaffLeaves",
+    "createStaffLeave",
+    "updateStaffLeave",
+    "listStaffShifts",
+    "createStaffShift",
+    "updateStaffShift",
+    "removeStaffShift",
+    "getStaffHours",
+  ])("GES-06: %s is on the allow-list (the contract roles and the definers decide)", async (id) => {
+    expect(await new AuthOwners().allows(actor, op(id))).toBe(true);
+  });
+
   it.each(["createOrder", "listOrders", "getOrder", "getOrderSlip", "cancelOrder", "confirmOrder"])(
     "GH-22: %s is on the allow-list (the RLS and the service answer 404 for another's order)",
     async (id) => {
@@ -187,7 +205,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
     },
   );
 
-  it("allows exactly these 258 of the operations of the contract, whatever the contract grows to", async () => {
+  it("allows exactly these 265 of the operations of the contract, whatever the contract grows to", async () => {
     const owners = new AuthOwners();
     const allowed: string[] = [];
     for (const id of OPERATION_IDS) if (await owners.allows(actor, op(id))) allowed.push(id);
@@ -217,6 +235,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "countCashSession",
       "createAddress",
       "createAddressSearch",
+      "createApiKey",
       "createCodPayout",
       "createContactRequest",
       "createContract",
@@ -234,6 +253,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "createOrder",
       "createOrderImport",
       "createParcelProof",
+      "createPartnerOrder",
       "createPayment",
       "createPickupPoint",
       "createPositions",
@@ -247,6 +267,9 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "createReportPdf",
       "createRound",
       "createSettingChange",
+      "createStaffFile",
+      "createStaffLeave",
+      "createStaffShift",
       "createStaffUser",
       "createTicket",
       "createTicketAttachment",
@@ -324,6 +347,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "getOrdersReport",
       "getParcel",
       "getParcelLabels",
+      "getPartnerOrder",
       "getPaymentProof",
       "getPhoto",
       "getProofImage",
@@ -331,6 +355,8 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "getResultsReport",
       "getRound",
       "getSatisfactionReport",
+      "getStaffFile",
+      "getStaffHours",
       "getStaffTicket",
       "getTicket",
       "getTicketAttachment",
@@ -345,6 +371,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "issueInvoiceDraft",
       "listAccountingMonths",
       "listAddresses",
+      "listApiKeys",
       "listAuditEvents",
       "listAuditFilters",
       "listCashSessions",
@@ -372,6 +399,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "listMissions",
       "listOrders",
       "listParcels",
+      "listPartnerOrders",
       "listPayments",
       "listPickupPoints",
       "listPriceLists",
@@ -386,9 +414,14 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "listSettingChanges",
       "listSettings",
       "listStaffAlerts",
+      "listStaffFileAccounts",
+      "listStaffFiles",
+      "listStaffLeaves",
+      "listStaffShifts",
       "listStaffUsers",
       "listSurcharges",
       "listTeamMembers",
+      "listTestOrders",
       "listTicketAssignees",
       "listTicketQueue",
       "listTicketTemplates",
@@ -408,6 +441,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "refuseMission",
       "removeDocument",
       "removeFleetExpense",
+      "removeStaffShift",
       "removeTeamMember",
       "removeVehicleMaintenance",
       "removeVehicleMileage",
@@ -420,6 +454,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "resolveCashGap",
       "retryParcel",
       "returnParcel",
+      "revokeApiKey",
       "setDriverDuty",
       "setDriverUnavailableDays",
       "setDriverWeeklyHours",
@@ -441,6 +476,9 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "updateRecurringRound",
       "updateRound",
       "updateStaffAlert",
+      "updateStaffFile",
+      "updateStaffLeave",
+      "updateStaffShift",
       "updateStaffUser",
       "updateSurcharge",
       "updateTeamMember",

@@ -2,15 +2,17 @@
 --
 -- * The cahier has one line ("Gains, historique, planning") and two mockups: every rule here is PROVISIONAL. No amount: the pay rule (XA12) is open.
 -- * History: `core.mission_outcomes` (0144) stays the ONE rule of what a finished mission is; it now also answers when the result came.
--- * Planning: weekly hours per driver, typed by staff (DR19: Logistique and Admin); the days a driver says they cannot work; the rounds given (0138).
+-- * Planning: weekly hours per driver, typed by staff (DR19: Logistique and Admin); the days a driver says they cannot work; the rounds given (0138);
+--   for the driver alone, the approved leaves of their HR file (0153, DR36: never on the staff view).
 --   The hours are information: no assignment reads them (R302 reads the duty).
 -- * `driverUnavailable` joins the alert kinds (the list of 0142, one more).
 -- * Tables without any right for the app login; the definers of fastgo_order_writer only (RV-21). Each checks the stored role itself (42501 = 403).
 
 do $$
 begin
-  if not pg_has_role(current_user, 'fastgo_order_writer', 'SET') or not pg_has_role(current_user, 'fastgo_cash_writer', 'SET') then
-    raise exception 'fastgo_migrator must be allowed to switch to the roles fastgo_order_writer and fastgo_cash_writer: run the server setup (infra/servers) first';
+  if not pg_has_role(current_user, 'fastgo_order_writer', 'SET') or not pg_has_role(current_user, 'fastgo_cash_writer', 'SET')
+     or not pg_has_role(current_user, 'fastgo_account_writer', 'SET') then
+    raise exception 'fastgo_migrator must be allowed to switch to the roles fastgo_order_writer, fastgo_cash_writer and fastgo_account_writer: run the server setup (infra/servers) first';
   end if;
 end $$;
 
@@ -62,6 +64,25 @@ alter table gestion.staff_alerts add constraint staff_alerts_kind
          'claimAnswerLate', 'vehiclePaperEnding',
          'driverUnavailable'));
 grant select (driver_id, details) on gestion.staff_alerts to fastgo_cash_writer;
+
+-- ---- the leaves of a driver (GES-06, DR36) -----------------------------------------------------------------------------------------------------
+grant create on schema gestion to fastgo_account_writer;
+select set_config('role', 'fastgo_account_writer', true);
+
+-- The days of the approved leaves, nothing else of them: no kind, no note. Internal: only `core.driver_planning_days` calls it, for the driver.
+create function gestion.driver_leave_days(p_driver uuid, p_from date, p_to date) returns setof date
+  language sql stable security definer set search_path = pg_catalog, gestion, pg_temp as $$
+  select distinct greatest(l.first_day, p_from) + n
+    from gestion.staff_files f
+    join gestion.staff_leaves l on l.staff_file_id = f.id and l.status = 'approved' and l.first_day <= p_to and l.last_day >= p_from
+   cross join lateral generate_series(0, least(l.last_day, p_to) - greatest(l.first_day, p_from)) n
+   where f.account_id = p_driver
+$$;
+revoke execute on function gestion.driver_leave_days(uuid, date, date) from public;
+grant execute on function gestion.driver_leave_days(uuid, date, date) to fastgo_order_writer;
+
+select set_config('role', 'none', true);
+revoke create on schema gestion from fastgo_account_writer;
 
 -- ---- the alert ------------------------------------------------------------------------------------------------------------------------------
 grant create on schema gestion to fastgo_cash_writer;
@@ -228,7 +249,8 @@ create function core.driver_planning_days(p_driver uuid, p_at timestamptz, p_day
   language sql stable security definer set search_path = pg_catalog, core, gestion, pg_temp as $$
   select jsonb_agg(jsonb_build_object(
            'day', to_char(d.day, 'YYYY-MM-DD'),
-           'state', case when u.day is not null then 'unavailable'
+           'state', case when l.day is not null then 'leave'
+                         when u.day is not null then 'unavailable'
                          when s.weekday is not null then 'working'
                          when exists (select 1 from core.driver_shifts x where x.driver_id = p_driver) then 'off'
                          else 'unplanned' end,
@@ -251,6 +273,8 @@ create function core.driver_planning_days(p_driver uuid, p_at timestamptz, p_day
     from (select (p_at at time zone 'Africa/Tunis')::date + n as day from generate_series(0, p_days - 1) n) d
     left join core.driver_shifts s on s.driver_id = p_driver and s.weekday = extract(isodow from d.day)
     left join core.driver_unavailable_days u on u.driver_id = p_driver and u.day = d.day
+    left join (select x as day from gestion.driver_leave_days(p_driver, (p_at at time zone 'Africa/Tunis')::date,
+                                                              (p_at at time zone 'Africa/Tunis')::date + p_days - 1) x where p_own) l on l.day = d.day
 $$;
 
 create function core.own_planning(p_at timestamptz, p_days integer) returns jsonb

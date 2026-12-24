@@ -100,12 +100,26 @@ const ACTIONS = [
   "staff.signin.refused",
   "staff.totp.emergency_reset",
   "staff.totp.enrolled",
+  "staffFile.read",
+  "staffFile.created",
+  "staffFile.changed",
+  "staffFiles.read",
+  "staffHours.read",
+  "staffLeave.added",
+  "staffLeave.decided",
+  "staffLeaves.read",
+  "staffShift.added",
+  "staffShift.ended",
+  "staffShift.removed",
+  "staffShifts.read",
   "staffUser.created",
   "staffUser.invitationAccepted",
   "staffUser.invitationSent",
   "staffUser.updated",
   "surchargeSwitched",
   "pickupFeeDecided",
+  "team.api_key_created",
+  "team.api_key_revoked",
   "team.member_invited",
   "team.member_removed",
   "team.role_set",
@@ -129,6 +143,7 @@ const ACTIONS = [
 const ENTITIES = [
   "account",
   "accountingMonth",
+  "api_key",
   "cash_session",
   "weekly_control",
   "codPayout",
@@ -148,6 +163,7 @@ const ENTITIES = [
   "refund",
   "round",
   "setting",
+  "staffFile",
   "surcharge",
   "ticket",
   "ticketTemplate",
@@ -308,8 +324,17 @@ const WORDS = [
 ];
 const INSTANT = /^\d{4}-\d\d-\d\dT\d\d:\d\d/;
 const DAY = /^\d{4}-\d\d-\d\d$/;
-/** The fields that are a calendar date: a promo code's days (CMD-10) and the fleet's (GES-07). */
-const DAY_FIELDS = ["starts_on", "ends_on", "spent_on", "read_on", "due_on", "done_on"];
+/** The fields that are a calendar date: a promo code's days (CMD-10), the fleet's (GES-07) and the period of an HR read (GES-06). */
+const DAY_FIELDS = [
+  "starts_on",
+  "ends_on",
+  "spent_on",
+  "read_on",
+  "due_on",
+  "done_on",
+  "from",
+  "to",
+];
 const STATUSES = ["awaiting_approval", "invited", "active", "disabled"];
 
 const isShift = (v: unknown): v is WeeklyShift =>

@@ -214,6 +214,14 @@
       "proCompany": {
         "title": "Mon entreprise | GOFAST",
         "description": "Les informations de votre entreprise et votre contrat GOFAST."
+      },
+      "proApi": {
+        "title": "API | GOFAST",
+        "description": "Les clés API de votre entreprise chez GOFAST."
+      },
+      "proApiDocs": {
+        "title": "Documentation de l'API | GOFAST",
+        "description": "Envoyez vos commandes à GOFAST depuis votre boutique."
       }
     },
     "cityPage": {
@@ -1650,7 +1658,8 @@
       "company": "Mon entreprise",
       "points": "Points d'enlèvement",
       "team": "Équipe",
-      "labels": "Étiquettes"
+      "labels": "Étiquettes",
+      "api": "API"
     },
     "home": {
       "title": "Mon compte",
@@ -2212,7 +2221,8 @@
         "rapports": "Rapports",
         "utilisateurs": "Utilisateurs et rôles",
         "journal": "Journal d'audit",
-        "parametres": "Paramètres"
+        "parametres": "Paramètres",
+        "rh": "RH"
       }
     },
     "roles": {
@@ -5059,6 +5069,8 @@
         "staffUser_invitationAccepted": "Invitation acceptée",
         "staffUser_invitationSent": "Invitation envoyée",
         "staffUser_updated": "Utilisateur modifié",
+        "team_api_key_created": "Clé API créée",
+        "team_api_key_revoked": "Clé API révoquée",
         "team_member_invited": "Membre d'équipe invité",
         "team_member_removed": "Membre d'équipe retiré",
         "team_role_set": "Rôle d'équipe modifié",
@@ -5106,10 +5118,23 @@
         "recurringRoundCreated": "Tournée récurrente créée",
         "recurringRoundUpdated": "Tournée récurrente modifiée",
         "recurringRoundStopped": "Tournée récurrente arrêtée",
-        "driver_hours_updated": "Horaires d'un livreur modifiés"
+        "driver_hours_updated": "Horaires d'un livreur modifiés",
+        "staffFile_read": "Consultation d'un dossier RH",
+        "staffFile_created": "Dossier RH créé",
+        "staffFile_changed": "Dossier RH modifié",
+        "staffFiles_read": "Consultation de la liste des dossiers RH",
+        "staffLeaves_read": "Consultation des congés",
+        "staffLeave_added": "Congé ajouté",
+        "staffLeave_decided": "Congé décidé",
+        "staffShifts_read": "Consultation des pointages",
+        "staffHours_read": "Consultation des heures",
+        "staffShift_added": "Pointage ajouté",
+        "staffShift_ended": "Pointage terminé",
+        "staffShift_removed": "Pointage retiré"
       },
       "entities": {
         "account": "Compte",
+        "api_key": "Clé API",
         "cash_session": "Caisse",
         "weekly_control": "Contrôle hebdomadaire",
         "codPayout": "Reversement COD",
@@ -5138,7 +5163,8 @@
         "vehicleMaintenance": "Entretien",
         "equipment": "Matériel",
         "fleetExpense": "Dépense",
-        "recurringRound": "Tournée récurrente"
+        "recurringRound": "Tournée récurrente",
+        "staffFile": "Dossier RH"
       },
       "fields": {
         "name": "Nom",
@@ -5190,7 +5216,17 @@
         "spent_on": "Date de la dépense",
         "payment_method": "Mode de paiement",
         "fuel_ml": "Carburant (ml)",
-        "mileage_km": "Kilométrage au compteur (km)"
+        "mileage_km": "Kilométrage au compteur (km)",
+        "full_name": "Nom complet",
+        "account_id": "Compte",
+        "job": "Poste",
+        "hired_on": "Date d'entrée",
+        "left_on": "Dernier jour",
+        "staff_file_id": "Dossier RH",
+        "from": "Du",
+        "to": "Au",
+        "leave_id": "Congé",
+        "shift_id": "Pointage"
       },
       "roles": {
         "driver": "Livreur",
@@ -5237,7 +5273,8 @@
         "document_customer_months": "Conservation des documents de client, en mois",
         "document_contract_months": "Conservation des contrats déposés, en mois",
         "document_driver_months": "Conservation des documents de livreur, en mois",
-        "document_vehicle_months": "Conservation des documents de véhicule, en mois"
+        "document_vehicle_months": "Conservation des documents de véhicule, en mois",
+        "document_staff_months": "Conservation des documents RH, en mois"
       },
       "words": {
         "state_open": "Ouverte",
@@ -6888,7 +6925,8 @@
         "contrats": "Contrats",
         "vehicules": "Véhicules",
         "autres": "Autres",
-        "justificatifs": "Justificatifs"
+        "justificatifs": "Justificatifs",
+        "rh": "RH"
       },
       "caption": "Documents",
       "listHeading": "Liste des documents",
@@ -6909,7 +6947,8 @@
         "contract": "Contrat client",
         "driver_document": "Document livreur",
         "vehicle_document": "Document véhicule",
-        "expense_receipt": "Justificatif de dépense"
+        "expense_receipt": "Justificatif de dépense",
+        "staff_document": "Document RH"
       },
       "noName": "Nom effacé",
       "empty": "Aucun document.",
@@ -6955,7 +6994,8 @@
           "company": "Société (nom ou téléphone)",
           "driver": "Livreur (nom)",
           "vehicle": "Véhicule (immatriculation, nom ou livreur)",
-          "expense": "Dépense (fournisseur, véhicule ou jour AAAA-MM-JJ)"
+          "expense": "Dépense (fournisseur, véhicule ou jour AAAA-MM-JJ)",
+          "staff": "Personne (nom)"
         },
         "linkHint": "Saisissez au moins 2 caractères, puis choisissez dans la liste.",
         "searching": "Recherche…",
@@ -6984,6 +7024,11 @@
       "vehicleFilter": {
         "label": "Documents d'un seul véhicule.",
         "open": "Voir le véhicule",
+        "clear": "Voir tous les documents"
+      },
+      "staffFilter": {
+        "label": "Documents d'une seule personne.",
+        "open": "Voir le dossier",
         "clear": "Voir tous les documents"
       }
     },
@@ -7642,6 +7687,258 @@
         "expenses": "Dernières dépenses",
         "allExpenses": "Voir les dépenses de ce véhicule"
       }
+    },
+    "hr": {
+      "title": "RH",
+      "tabsLabel": "Rubriques RH",
+      "tabs": {
+        "employes": "Employés",
+        "conges": "Congés",
+        "congesCount": "Congés (<n></n>)",
+        "pointage": "Pointage"
+      },
+      "loading": "Chargement…",
+      "error": "Impossible de charger les données.",
+      "retry": "Réessayer",
+      "previous": "Précédent",
+      "next": "Suivant",
+      "page": "Page <n>{page}</n>",
+      "pagination": "Pagination",
+      "none": "–",
+      "status": {
+        "employee": "Salarié",
+        "independent": "Indépendant"
+      },
+      "noAccount": "Sans compte",
+      "employees": {
+        "search": "Rechercher par nom",
+        "filterLabel": "Présence",
+        "present": "Présents",
+        "left": "Partis",
+        "caption": "Dossiers du personnel",
+        "columns": {
+          "name": "Nom",
+          "job": "Poste",
+          "status": "Statut",
+          "account": "Rôle du compte",
+          "hiredOn": "Entrée",
+          "leftOn": "Dernier jour"
+        },
+        "empty": "Aucun dossier.",
+        "emptyLeft": "Personne n'est parti.",
+        "emptySearch": "Aucun dossier à ce nom.",
+        "add": "Ajouter un dossier"
+      },
+      "form": {
+        "createTitle": "Ajouter un dossier",
+        "editTitle": "Modifier le dossier",
+        "name": "Nom complet",
+        "account": "Compte (facultatif)",
+        "accountHint": "Cherchez un membre de l'équipe ou un livreur qui n'a pas encore de dossier. Au moins 2 lettres.",
+        "job": "Poste (facultatif)",
+        "status": "Statut",
+        "statusChoose": "Choisir…",
+        "hiredOn": "Date d'entrée",
+        "leftOn": "Dernier jour (si la personne part)",
+        "cancel": "Annuler",
+        "submit": "Ajouter",
+        "sending": "Envoi…",
+        "save": "Enregistrer",
+        "saved": "Dossier enregistré.",
+        "noChange": "Rien n'a changé."
+      },
+      "search": {
+        "searching": "Recherche…",
+        "noResult": "Aucun résultat.",
+        "failed": "La recherche n'a pas abouti.",
+        "results": "{count, plural, one {<n></n> résultat} other {<n></n> résultats}}",
+        "person": "Personne",
+        "personHint": "Tapez au moins 2 lettres du nom."
+      },
+      "leaves": {
+        "add": "Ajouter un congé",
+        "viewsLabel": "Filtrer les congés",
+        "views": {
+          "toDecide": "À décider",
+          "all": "Tous"
+        },
+        "caption": "Congés",
+        "columns": {
+          "person": "Personne",
+          "kind": "Type",
+          "from": "Du",
+          "to": "Au",
+          "days": "Jours",
+          "state": "État",
+          "actions": "Actions"
+        },
+        "kinds": {
+          "paid": "Congé payé",
+          "sick": "Maladie",
+          "unpaid": "Sans solde",
+          "other": "Autre"
+        },
+        "states": {
+          "requested": "En attente",
+          "approved": "Accepté",
+          "refused": "Refusé",
+          "canceled": "Annulé"
+        },
+        "decidedBy": "par <name></name>",
+        "empty": "Aucun congé.",
+        "emptyToDecide": "Aucun congé à décider.",
+        "approve": "Accepter",
+        "refuse": "Refuser",
+        "cancel": "Annuler",
+        "approveOf": "Accepter le congé de {name}",
+        "refuseOf": "Refuser le congé de {name}",
+        "cancelOf": "Annuler le congé de {name}",
+        "confirm": {
+          "approved": {
+            "title": "Accepter ce congé ?",
+            "text": "Le congé passe à Accepté. Il pourra encore être annulé.",
+            "button": "Accepter le congé",
+            "done": "Congé accepté."
+          },
+          "refused": {
+            "title": "Refuser ce congé ?",
+            "text": "La décision est définitive.",
+            "button": "Refuser le congé",
+            "done": "Congé refusé."
+          },
+          "canceled": {
+            "title": "Annuler ce congé ?",
+            "text": "L'annulation est définitive.",
+            "button": "Annuler le congé",
+            "done": "Congé annulé."
+          }
+        },
+        "back": "Retour",
+        "of": "<name></name> · <from></from> – <to></to>",
+        "form": {
+          "title": "Ajouter un congé",
+          "kind": "Type de congé",
+          "firstDay": "Premier jour",
+          "lastDay": "Dernier jour",
+          "note": "Note (facultative)"
+        },
+        "added": "Congé ajouté."
+      },
+      "clocking": {
+        "month": "Mois",
+        "add": "Ajouter un pointage",
+        "hoursTitle": "Heures par personne",
+        "hoursColumns": {
+          "name": "Nom",
+          "days": "Jours",
+          "hours": "Heures",
+          "open": "Au travail"
+        },
+        "hours": "<h></h> h <m></m>",
+        "stillAtWork": "Toujours au travail",
+        "hoursEmpty": "Aucun pointage ce mois-ci.",
+        "showOf": "Voir les pointages de {name}",
+        "listTitle": "Pointages du mois",
+        "listTitleOf": "Pointages de <name></name>",
+        "listTitleOne": "Pointages d'une personne",
+        "everyone": "Voir tout le monde",
+        "columns": {
+          "person": "Personne",
+          "day": "Jour",
+          "start": "Début",
+          "end": "Fin",
+          "duration": "Durée",
+          "actions": "Actions"
+        },
+        "empty": "Aucun pointage.",
+        "end": "Fin de journée",
+        "endOf": "Fin de journée de {name}",
+        "remove": "Retirer",
+        "removeOf": "Retirer le pointage de {name}",
+        "removeTitle": "Retirer ce pointage ?",
+        "removeText": "Il quitte la liste et les heures. La ligne reste dans l'historique. Pour corriger : retirez-le, puis ajoutez le bon pointage.",
+        "removeConfirm": "Retirer le pointage",
+        "back": "Retour",
+        "removed": "Pointage retiré.",
+        "added": "Pointage ajouté.",
+        "ended": "Fin de journée enregistrée.",
+        "form": {
+          "title": "Ajouter un pointage",
+          "endTitle": "Fin de journée",
+          "day": "Jour",
+          "start": "Heure de début",
+          "endDay": "Jour de fin",
+          "end": "Heure de fin",
+          "endHint": "Vide : la personne est toujours au travail. Heure de Tunis.",
+          "tunis": "Heure de Tunis.",
+          "submit": "Enregistrer",
+          "since": "<name></name>, début : <start></start>"
+        },
+        "leftOpenTitle": "Toujours ouverts depuis un mois précédent"
+      },
+      "file": {
+        "back": "Retour aux dossiers",
+        "loading": "Chargement…",
+        "notFoundTitle": "Dossier introuvable",
+        "notFoundText": "Ce dossier n'existe pas.",
+        "identity": "Identité",
+        "present": "Présent",
+        "left": "Parti",
+        "account": "Compte",
+        "leaves": "Congés",
+        "links": "Voir aussi",
+        "clockings": "Voir ses pointages",
+        "documents": "Voir ses documents",
+        "driver": "Ouvrir la fiche livreur",
+        "failures": {
+          "unsure": "Aucune réponse reçue : le dossier a peut-être été enregistré. Enregistrez à nouveau : il sera d'abord relu.",
+          "notFound": "Ce dossier n'existe plus. Revenez à la liste des dossiers.",
+          "reread": "Impossible de relire le dossier : rien n'a été envoyé. Réessayez."
+        }
+      },
+      "errors": {
+        "nameMissing": "Indiquez le nom.",
+        "name": "Le nom doit avoir 1 à 120 caractères.",
+        "sameFile": "Un dossier à ce nom et à cette date d'entrée existe déjà.",
+        "accountNotFound": "Ce compte est introuvable ou fermé.",
+        "accountHasFile": "Ce compte a déjà un dossier.",
+        "accountUnchosen": "Choisissez un compte dans la liste ou videz le champ.",
+        "job": "Le poste doit avoir 80 caractères au plus.",
+        "statusMissing": "Choisissez le statut.",
+        "status": "Ce statut est refusé.",
+        "dateMissing": "Indiquez la date.",
+        "date": "Date invalide.",
+        "dateIncomplete": "Date incomplète : terminez de la saisir ou videz le champ.",
+        "leftBeforeHired": "Le dernier jour est avant la date d'entrée.",
+        "entriesOutside": "Des congés ou des pointages tomberaient hors de la période d'emploi.",
+        "personMissing": "Choisissez une personne.",
+        "staffNotFound": "Ce dossier est introuvable.",
+        "kindMissing": "Choisissez le type.",
+        "kind": "Ce type est refusé.",
+        "beforeHired": "Ce jour est avant la date d'entrée de la personne.",
+        "afterLeft": "Ce jour est après le dernier jour de la personne.",
+        "leaveOverlap": "Un autre congé, en attente ou accepté, couvre déjà un de ces jours.",
+        "leaveBackwards": "Le dernier jour est avant le premier.",
+        "leaveTooLong": "Un congé couvre 366 jours au plus.",
+        "note": "La note doit avoir 500 caractères au plus.",
+        "alreadyDecided": "Ce congé a déjà été décidé. Fermez cette fenêtre pour relire la liste.",
+        "timeMissing": "Indiquez l'heure.",
+        "time": "Heure invalide.",
+        "endNotAfter": "La fin doit être après le début.",
+        "future": "L'heure ne peut pas être dans le futur.",
+        "shiftTooLong": "Un pointage dure 24 heures au plus.",
+        "shiftOutside": "Ce jour est hors de la période d'emploi de la personne.",
+        "shiftOverlap": "Ce pointage en chevauche un autre de la même personne. Vérifiez aussi qu'aucun pointage n'est resté ouvert.",
+        "alreadyEnded": "Ce pointage est déjà terminé. Fermez cette fenêtre pour relire la liste."
+      },
+      "failures": {
+        "form": "La demande a été refusée. Vérifiez la saisie.",
+        "forbidden": "Votre rôle ne permet pas cette action.",
+        "notFound": "Cet élément n'existe plus. Fermez cette fenêtre pour relire la liste.",
+        "busy": "Un autre enregistrement est en cours. Réessayez.",
+        "unavailable": "L'envoi n'a pas abouti. Réessayez.",
+        "unsure": "Aucune réponse reçue : l'enregistrement a peut-être été fait. Relisez la liste avant de recommencer."
+      }
     }
   },
   "driverApp": {
@@ -8285,7 +8582,7 @@
       "legend": "Jours où je ne peux pas travailler",
       "save": "Enregistrer",
       "saving": "Envoi en cours…",
-      "offline": "Pas de réseau : rien n'est enregistré. Vos choix sont gardés.",
+      "offline": "La connexion a été coupée : vos jours ne sont peut-être pas enregistrés. Vos choix sont gardés. Réessayez, c'est sans risque.",
       "error": "L'enregistrement a échoué. Vos choix sont gardés.",
       "outOfRange": "Les jours ont avancé. Vérifiez vos choix puis enregistrez.",
       "retry": "Réessayer"
@@ -9061,5 +9358,166 @@
     "destination": "Adresse de livraison",
     "receivedAt": "Position reçue à <time></time>",
     "receivedOn": "Position reçue le <time></time>"
+  },
+  "apiKeys": {
+    "title": "Connecter votre boutique",
+    "documentation": "Documentation",
+    "loading": "Chargement de vos clés…",
+    "error": {
+      "title": "Impossible de charger vos clés.",
+      "retry": "Réessayer"
+    },
+    "heading": "Clés API",
+    "create": "Créer une clé",
+    "adminOnly": "Les clés sont gérées par un administrateur de l'entreprise.",
+    "empty": "Aucune clé pour le moment.",
+    "columns": {
+      "name": "Nom",
+      "mode": "Mode",
+      "key": "Clé",
+      "created": "Création",
+      "lastUsed": "Dernière utilisation",
+      "actions": "Actions"
+    },
+    "modes": {
+      "live": "Réelle",
+      "test": "Test"
+    },
+    "modeHints": {
+      "live": "Vos commandes sont réelles : enlevées, livrées et facturées.",
+      "test": "Commandes vérifiées, avec leur prix, mais jamais livrées ni facturées."
+    },
+    "neverUsed": "Jamais utilisée",
+    "revoke": "Révoquer",
+    "revokeLabel": "Révoquer {name}",
+    "revokedOn": "Révoquée le <date></date>",
+    "leaveNote": "Les clés créées par une personne cessent de fonctionner quand elle quitte l'entreprise.",
+    "form": {
+      "title": "Nouvelle clé",
+      "name": "Nom",
+      "nameHint": "Par exemple le nom de la boutique qui l'utilisera.",
+      "mode": "Mode",
+      "submit": "Créer la clé",
+      "cancel": "Annuler"
+    },
+    "tooMany": "10 clés actives au maximum. Révoquez-en une avant d'en créer une autre.",
+    "lost": "La réponse n'est pas arrivée : la clé a peut-être été créée. Vérifiez la liste et révoquez toute clé que personne n'a copiée.",
+    "secret": {
+      "title": "Votre nouvelle clé « <name></name> »",
+      "label": "Clé secrète",
+      "copy": "Copier",
+      "copied": "Clé copiée.",
+      "copyFailed": "La copie a échoué. Sélectionnez la clé et copiez-la.",
+      "warning": "Copiez-la avant de quitter cette page : elle ne sera plus jamais affichée. Gardez-la sur votre serveur seulement, jamais dans une page web ou une application.",
+      "done": "J'ai copié la clé",
+      "leave": "Quitter cette page ? La clé ne sera plus jamais affichée."
+    },
+    "revoked": "Clé révoquée.",
+    "gone": "Cette clé n'existe plus. La liste a été mise à jour.",
+    "revokeFailed": "La révocation n'a pas été confirmée. Vérifiez la liste, puis réessayez.",
+    "revokeDialog": {
+      "title": "Révoquer cette clé ?",
+      "text": "La clé « <name></name> » cesse de fonctionner tout de suite : la boutique qui l'utilise ne pourra plus envoyer de commandes. Cette action est définitive.",
+      "confirm": "Oui, révoquer",
+      "keep": "Non, garder"
+    },
+    "test": {
+      "title": "Environnement de test",
+      "text": "Essayez sans créer de vraie livraison. Les commandes envoyées avec une clé de test apparaissent ici.",
+      "loading": "Chargement des commandes de test…",
+      "error": "Impossible de charger les commandes de test.",
+      "empty": "Aucune commande de test. Créez une clé de test et envoyez une commande depuis votre boutique.",
+      "tableLabel": "Dernières commandes de test",
+      "tracking": "Numéro de suivi",
+      "recipient": "Destinataire",
+      "total": "Total",
+      "date": "Date",
+      "noName": "Sans nom"
+    }
+  },
+  "apiDocs": {
+    "title": "Documentation de l'API",
+    "intro": "Envoyez vos commandes à GOFAST depuis votre boutique ou votre logiciel.",
+    "back": "Retour aux clés",
+    "base": {
+      "title": "Adresse de base",
+      "text": "Toutes les adresses commencent ainsi."
+    },
+    "auth": {
+      "title": "La clé",
+      "text": "Envoyez la clé dans l'en-tête Authorization de chaque requête, depuis un serveur seulement. Une session de navigateur n'est pas acceptée."
+    },
+    "modes": {
+      "title": "Test et réel",
+      "test": "Une clé <code>fg_test_</code> vérifie les commandes et calcule leur prix comme une vraie. Elles ne sont ni livrées, ni facturées, ni annoncées par SMS. Elles sont effacées après 30 jours, et seules les 200 dernières sont gardées.",
+      "live": "Une clé <code>fg_live_</code> crée de vraies commandes."
+    },
+    "create": {
+      "title": "Créer une commande",
+      "text": "La réponse 201 donne le numéro de suivi, le prix et les colis. Les montants sont en millimes (48500 = 48,500 TND). Les heures sont en UTC.",
+      "note": "Les dates de l'exemple sont à remplacer par un créneau à venir.",
+      "fees": "La réponse donne aussi <code>surcharges</code>, les majorations comprises dans le prix avec leur plafond, et <code>announced_fees</code>, les frais qui peuvent s'ajouter ensuite : nouvelle tentative de livraison, retour, enlèvement rendu impossible. Créez d'abord la commande avec une clé de test pour les voir avant une vraie commande."
+    },
+    "fields": {
+      "title": "Les champs",
+      "field": "Champ",
+      "required": "Obligatoire",
+      "meaning": "Signification",
+      "yes": "Oui",
+      "no": "Non",
+      "service": "<code>express</code> ou <code>standard</code>.",
+      "parcelType": "<code>document</code>, <code>small</code>, <code>medium</code> ou <code>large</code>.",
+      "parcels": "De 1 à 10 colis.",
+      "weight": "Poids du colis en grammes.",
+      "cod": "Somme à encaisser à la livraison, en millimes. 0 par défaut.",
+      "content": "Ce que contient l'envoi, 300 caractères au plus.",
+      "fragile": "<code>true</code> si l'envoi est fragile.",
+      "paymentMode": "<code>cashPickup</code> (espèces à l'enlèvement) ou <code>account</code> (compte, avec un contrat validé).",
+      "pickupAddress": "Adresse d'enlèvement.",
+      "landmark": "Repère pour trouver l'adresse.",
+      "city": "Nom d'une délégation desservie, en français, arabe ou anglais.",
+      "slot": "Début et fin du créneau d'enlèvement, en UTC.",
+      "recipientName": "Nom du destinataire.",
+      "phone": "Numéro tunisien : <code>+216</code> puis 8 chiffres.",
+      "recipientAddress": "Adresse de livraison.",
+      "instructions": "Consignes pour le livreur.",
+      "acceptedTotal": "Prix attendu en millimes. S'il diffère, aucune commande n'est créée (<code>quoteChanged</code>).",
+      "acceptedRetryFee": "Frais attendus d'une nouvelle tentative de livraison, en millimes, comme dans <code>announced_fees</code>. S'ils diffèrent, aucune commande n'est créée (<code>quoteChanged</code>).",
+      "acceptedReturnFee": "Frais attendus du retour d'un colis, avec la même règle.",
+      "acceptedTravelFee": "Frais attendus d'un enlèvement rendu impossible, avec la même règle."
+    },
+    "idempotency": {
+      "title": "Idempotency-Key",
+      "text": "Chaque création demande un UUID dans l'en-tête Idempotency-Key. Après une coupure réseau, renvoyez le même UUID avec le même corps : la première réponse revient et rien n'est créé en double. Avec un autre corps, la réponse est 409 <code>KEY_REUSED</code>. Le UUID est gardé 24 heures ; les clés de test et réelles ont chacune les leurs."
+    },
+    "read": {
+      "title": "Lire les commandes",
+      "text": "Lisez une commande par son <code>id</code>, ou la liste, la plus récente d'abord. <code>limit</code> vaut 20 par défaut et 100 au plus. Pour la page suivante, passez <code>next_cursor</code> dans <code>cursor</code> ; il est <code>null</code> à la dernière page. Une clé réelle liste toutes les commandes réelles de l'entreprise, une clé de test les commandes de test."
+    },
+    "errors": {
+      "title": "Les erreurs",
+      "text": "Une erreur donne un <code>code</code>, et <code>fields</code> avec le champ et la raison.",
+      "status": "Statut",
+      "meaning": "Signification",
+      "s400": "Un champ manque ou n'est pas valide.",
+      "s401": "Clé absente, inconnue ou révoquée.",
+      "s404": "Commande inconnue : aussi celle d'une autre entreprise, ou d'un autre mode que celui de la clé.",
+      "s409": "<code>KEY_REUSED</code> : même Idempotency-Key avec un autre corps. <code>STATE_CONFLICT</code> (<code>busy</code>) : renvoyez avec la même clé.",
+      "s422": "Une règle refuse la commande. <code>fields</code> dit où et pourquoi, par exemple <code>outOfZone</code>, <code>slotInvalid</code> ou <code>quoteChanged</code>.",
+      "s429": "Trop de requêtes. Attendez le nombre de secondes de l'en-tête <code>Retry-After</code>."
+    },
+    "limits": {
+      "title": "Les limites",
+      "rate": "60 requêtes par minute pour une entreprise, comptées à part pour le réel et le test, lectures comprises.",
+      "wrongKeys": "Après 20 clés fausses depuis une même adresse en 15 minutes, une clé fausse reçoit 429 au lieu de 401.",
+      "keys": "10 clés actives au maximum par entreprise.",
+      "test": "Les commandes de test sont effacées après 30 jours."
+    },
+    "samples": {
+      "header": "En-tête",
+      "base": "Adresse de base",
+      "create": "Exemple de création",
+      "read": "Exemples de lecture"
+    }
   }
 }

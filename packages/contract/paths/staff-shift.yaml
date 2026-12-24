@@ -1,0 +1,59 @@
+patch:
+  operationId: updateStaffShift
+  summary: End an open shift
+  description: >-
+    Addition to the cahier (GES-06, screen A26; L2; the table has no route for HR files). DR36: RH (`hr`) only; every other role gets 403,
+    management, admin and operations included. Only the end of an OPEN shift can be set. A closed shift is never edited: remove it
+    (`removeStaffShift`), then add the right one. Replay by state: the end the shift already has writes nothing and answers 200. Refusals,
+    with nothing written: 400 VALIDATION_FAILED on `ended_at` with `invalid` (seconds other than zero, or not after `started_at`); 422
+    RULE_REFUSED on `ended_at` with `future` or `tooLong` (more than 24 hours after `started_at`); 409 STATE_CONFLICT on `ended_at` with
+    `alreadyEnded` (closed with another end) or `shiftOverlap`. Unknown or removed shift: 404. Written in the audit log
+    (`staffShift.ended`). The audit log (R805) is never erased and admin reads it although DR36 refuses admin, so it holds ids and field
+    names only, never a value or a name.
+  tags: [staff-files]
+  x-roles: [hr]
+  x-replay: state
+  x-cahier: addition
+  parameters:
+    - $ref: "../parameters.yaml#/StaffShiftId"
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema: { $ref: "../schemas/staff-file.yaml#/StaffShiftChange" }
+  responses:
+    "200":
+      description: The shift, ended.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/staff-file.yaml#/StaffShift" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "409": { $ref: "../responses/errors.yaml#/StateConflict" }
+    "422": { $ref: "../responses/errors.yaml#/RuleRefused" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }
+delete:
+  operationId: removeStaffShift
+  summary: Remove a shift
+  description: >-
+    Addition to the cahier (GES-06, screen A26; L2; the table has no route for HR files). DR36: RH (`hr`) only; every other role gets 403,
+    management, admin and operations included. The shift leaves the lists and the hours. Its row is kept, so that pay can always be
+    explained. Sent again, the answer is 204 and nothing is written. Unknown id: 404. Written in the audit log once (`staffShift.removed`,
+    with the shift id). The audit log (R805) is never erased and admin reads it although DR36 refuses admin, so it holds ids and field names
+    only, never a value or a name.
+  tags: [staff-files]
+  x-roles: [hr]
+  x-replay: state
+  x-cahier: addition
+  parameters:
+    - $ref: "../parameters.yaml#/StaffShiftId"
+  responses:
+    "204":
+      description: Removed.
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

@@ -158,7 +158,7 @@ export function HoursDialog({
                         <div className="grid grid-cols-2 items-start gap-3">
                           <Field
                             label={t("start")}
-                            error={problem === "missing" ? t("missing") : undefined}
+                            error={problem === "missing" && !day.start ? t("missing") : undefined}
                           >
                             <Input
                               type="time"
@@ -169,7 +169,13 @@ export function HoursDialog({
                           </Field>
                           <Field
                             label={t("end")}
-                            error={problem === "order" ? t("order") : undefined}
+                            error={
+                              problem === "order"
+                                ? t("order")
+                                : problem === "missing" && day.start
+                                  ? t("missing")
+                                  : undefined
+                            }
                           >
                             <Input
                               type="time"

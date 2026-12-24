@@ -54,6 +54,11 @@ export type Operation = {
    * every other operation the header is ignored and only the cookie counts.
    */
   bearer: boolean;
+  /**
+   * XA3 (PRO-07): the operation lists the `partnerKey` scheme: the actor comes from an API key only (`PartnerKeys`), never from a
+   * cookie, and a key is read on no other operation.
+   */
+  partnerKey: boolean;
   /** Parameters (path, query, header), each with its own validator. */
   params: {
     name: string;
@@ -203,6 +208,7 @@ function readOperations(path: string): Map<string, Operation> {
         bodyRequired: op.requestBody?.required === true,
         multipart,
         bearer: ((op.security ?? spec.security ?? []) as Json[]).some((s) => "driverBearer" in s),
+        partnerKey: ((op.security ?? spec.security ?? []) as Json[]).some((s) => "partnerKey" in s),
         params,
       });
     }

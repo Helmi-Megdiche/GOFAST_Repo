@@ -498,8 +498,23 @@ export const ROWS: Row[] = [
   {
     id: "DR36",
     letters: { Dir: "V", RH: "G" },
-    operations: [],
-    blockedBy: "L2: HR files, leave, clocking and pay",
+    // GES-06 (A26): HR files, leave and clocking. The account search serves the form, so it is for who writes. Pay and its export (XA12) are
+    // not routes yet.
+    operations: [
+      read("listStaffFiles"),
+      write("createStaffFile"),
+      read("getStaffFile"),
+      write("updateStaffFile"),
+      read("listStaffFileAccounts", ["G"]),
+      read("listStaffLeaves"),
+      write("createStaffLeave"),
+      write("updateStaffLeave"),
+      read("listStaffShifts"),
+      write("createStaffShift"),
+      write("updateStaffShift"),
+      write("removeStaffShift"),
+      read("getStaffHours"),
+    ],
   },
 
   {
@@ -614,8 +629,17 @@ export const ROWS: Row[] = [
   {
     id: "EX13",
     letters: { Commerçant: "M" },
-    operations: [],
-    blockedBy: "L2: merchant API and notifications",
+    // XA3 (PRO-07): the keys and the test orders of the merchant space, then the partner routes, which take an API key only.
+    operations: [
+      read("listApiKeys"),
+      write("createApiKey"),
+      write("revokeApiKey"),
+      read("listTestOrders"),
+      write("createPartnerOrder"),
+      read("listPartnerOrders"),
+      read("getPartnerOrder"),
+    ],
+    missing: { what: "notifications", blockedBy: "L2: signed webhooks of the partner API (XA4)" },
   },
   {
     id: "EX14",

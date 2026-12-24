@@ -33,6 +33,7 @@ describe("LIV-11 calendar days", () => {
       expect(isDay(bad)).toBe(false);
     expect(isMonth("2026-11")).toBe(true);
     expect(isMonth("2026-13")).toBe(false);
+    expect(isMonth("1999-12")).toBe(false);
   });
 
   it("LIV-11 formats a calendar day, a month, a time, a percentage and a note", () => {

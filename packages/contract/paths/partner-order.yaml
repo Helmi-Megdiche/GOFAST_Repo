@@ -1,0 +1,29 @@
+get:
+  operationId: getPartnerOrder
+  summary: Read one order with an API key
+  description: >-
+    XA3 (PRO-07, EX13). The order with its status today. Another company's order is a 404 like an unknown id, and so is a real order read with a
+    `test` key or a test order read with a `live` key. The cahier's table names POST and GET: reading one by its id is an addition.
+  tags: [partner]
+  security:
+    - partnerKey: []
+  x-roles: [merchant]
+  x-replay: none
+  x-cahier: addition
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema: { $ref: "../schemas/common.yaml#/ResourceId" }
+  responses:
+    "200":
+      description: The order.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/partner.yaml#/PartnerOrder" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "429": { $ref: "../responses/errors.yaml#/TooManyAttempts" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

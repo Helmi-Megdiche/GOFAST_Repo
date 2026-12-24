@@ -19,7 +19,7 @@ info:
       en; fr when missing or unsupported); the code never changes.
     - `x-roles` lists the roles allowed on an operation: `public`, `individual`, `merchant`,
       `agent`, `operations`, `logistics`, `customer_service`, `accountant`, `management`, `admin`,
-      `driver`, `cashier`, `hr` (ADM5: `getMe`, `deleteSession` and the documents routes, DR31; HR files are L2). A guard reads it by `operationId`. "Own only" is decided by the rights
+      `driver`, `cashier`, `hr` (ADM5: `getMe`, `deleteSession`, the documents routes, DR31, and the HR files, DR36). A guard reads it by `operationId`. "Own only" is decided by the rights
       layer and answers 404.
     - `x-replay` says how a resend has no effect: `key` (Idempotency-Key), `state`, `event` or `none`.
     - `x-cahier` is `cahier` when the route is in the cahier's table, `addition` when it is not
@@ -52,6 +52,8 @@ tags:
     description: Services, zone check and price quotes.
   - name: orders
     description: Create, list, read and cancel orders.
+  - name: partner
+    description: The orders a merchant's own software sends and reads with an API key (PRO-07).
   - name: dispatch
     description: Staff dispatch and incidents on orders and parcels (26a).
   - name: dashboard
@@ -82,6 +84,8 @@ tags:
     description: Merchant contracts, team and pickup points and, later, imports and COD payouts (PRO-01 to PRO-05, R104, R211, FIN-08).
   - name: documents
     description: The documents linked to orders, customers, drivers and vehicles (GES-02, DR31, screen A28).
+  - name: staff-files
+    description: HR files, leave and clocking (GES-06, DR36, screen A26).
   - name: admin
     description: Back-office administration, the audit log (R805, DR35), the price grids (GES-01, BO-13) and the ceilings, rates and thresholds (DR34).
 security:
@@ -251,6 +255,22 @@ paths:
     $ref: paths/fleet-expenses.yaml
   /v1/fleet-expenses/{id}:
     $ref: paths/fleet-expense.yaml
+  /v1/staff-files:
+    $ref: paths/staff-files.yaml
+  /v1/staff-files/{id}:
+    $ref: paths/staff-file.yaml
+  /v1/staff-file-accounts:
+    $ref: paths/staff-file-accounts.yaml
+  /v1/staff-leaves:
+    $ref: paths/staff-leaves.yaml
+  /v1/staff-leaves/{id}:
+    $ref: paths/staff-leave.yaml
+  /v1/staff-shifts:
+    $ref: paths/staff-shifts.yaml
+  /v1/staff-shifts/{id}:
+    $ref: paths/staff-shift.yaml
+  /v1/staff-hours:
+    $ref: paths/staff-hours.yaml
   /v1/drivers/{id}/performance:
     $ref: paths/driver-performance.yaml
   /v1/drivers/{id}/planning:
@@ -375,6 +395,12 @@ paths:
     $ref: paths/me-team-member.yaml
   /v1/me/merchant-dashboard:
     $ref: paths/me-merchant-dashboard.yaml
+  /v1/me/api-keys:
+    $ref: paths/me-api-keys.yaml
+  /v1/me/api-keys/{id}:
+    $ref: paths/me-api-key.yaml
+  /v1/me/test-orders:
+    $ref: paths/me-test-orders.yaml
   /v1/me/pickup-points:
     $ref: paths/me-pickup-points.yaml
   /v1/me/pickup-points/{id}:
@@ -487,6 +513,10 @@ paths:
     $ref: paths/order-imports.yaml
   /v1/order-imports/{id}:
     $ref: paths/order-import.yaml
+  /v1/partner/orders:
+    $ref: paths/partner-orders.yaml
+  /v1/partner/orders/{id}:
+    $ref: paths/partner-order.yaml
   /v1/audit-events:
     $ref: paths/audit-events.yaml
   /v1/audit-events/filters:
@@ -580,3 +610,10 @@ components:
         accept it; a staff member on such a route uses the cookie. The installable web app on iPhone (PWA, our own origin) uses the
         `sessionCookie` instead (httpOnly, Secure, SameSite=Strict, same CSRF rule as the website). A customer or staff session is
         never accepted on a driver-only route. Decided by Helmi on Ala's review of #186 (10 Dec 2026).
+    partnerKey:
+      type: http
+      scheme: bearer
+      description: >-
+        XA3 (PRO-07): `Authorization: Bearer fg_live_...` or `fg_test_...`, a key a merchant creates in their space (`createApiKey`). It opens the
+        `/v1/partner` routes only, for one company, until it is revoked; no other route accepts it, and these routes accept no session. The
+        server keeps its hash only. It belongs on a server, never in a web page or an app.

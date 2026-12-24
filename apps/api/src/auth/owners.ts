@@ -196,6 +196,26 @@ const FLEET = new Set([
 ]);
 
 /**
+ * GES-06 (DR36): the HR files, leave and clocking, resources of the platform. The contract roles say who may call; the definers of 0153 check
+ * the STORED role (RH writes, Direction and RH read).
+ */
+const STAFF_FILES = new Set([
+  "listStaffFiles",
+  "createStaffFile",
+  "getStaffFile",
+  "updateStaffFile",
+  "listStaffFileAccounts",
+  "listStaffLeaves",
+  "createStaffLeave",
+  "updateStaffLeave",
+  "listStaffShifts",
+  "createStaffShift",
+  "updateStaffShift",
+  "removeStaffShift",
+  "getStaffHours",
+]);
+
+/**
  * The back-office dashboard (GH-26, 26d, BO-01). Read only, no resource of someone else: the contract roles say who may call it and the
  * service reads through the staff definer (`core.dashboard`), which checks the stored role.
  */
@@ -502,6 +522,20 @@ const DOCUMENTS = new Set([
   "listDocumentLinks",
 ]);
 
+/**
+ * XA3 (PRO-07, EX13): the API keys and the partner orders. The check is the database: the definers of 0152 (the company of the session or
+ * of the key) and the RLS of the orders and of the test orders, which answer "not found" for another company.
+ */
+const PARTNER = new Set([
+  "listApiKeys",
+  "createApiKey",
+  "revokeApiKey",
+  "listTestOrders",
+  "createPartnerOrder",
+  "listPartnerOrders",
+  "getPartnerOrder",
+]);
+
 /** Deny by default: an operation with no rule here is 404 for every signed-in actor. */
 export class AuthOwners extends OwnerCheck {
   override async allows(_actor: Actor, operation: Operation): Promise<boolean> {
@@ -524,6 +558,7 @@ export class AuthOwners extends OwnerCheck {
       ZONES.has(id) ||
       VEHICLES.has(id) ||
       FLEET.has(id) ||
+      STAFF_FILES.has(id) ||
       COMPANIES.has(id) ||
       DRIVER.has(id) ||
       POSITIONS.has(id) ||
@@ -542,7 +577,8 @@ export class AuthOwners extends OwnerCheck {
       MISSIONS.has(id) ||
       PHOTOS.has(id) ||
       STAFF_LOOKUP.has(id) ||
-      DOCUMENTS.has(id)
+      DOCUMENTS.has(id) ||
+      PARTNER.has(id)
     );
   }
 }

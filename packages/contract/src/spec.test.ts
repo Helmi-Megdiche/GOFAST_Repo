@@ -103,6 +103,7 @@ const CAHIER_ROLES: Record<string, string[]> = {
   driver: ["driver"],
   "driver on duty": ["driver"],
   "recipient with the link": ["public"], // SUI-02: the token is the only credential
+  "commerçant with api key": ["merchant"], // PRO-07: the key is the credential, checked in the XA3 block
   "any account": ROLES.filter((r) => r !== "public" && r !== "guest"),
 };
 const CAHIER_REPLAY: Record<string, string> = {
@@ -212,6 +213,10 @@ describe("operations", () => {
       } else if (roles.includes("guest")) {
         // #181: the cookie, or none (a guest)
         expect(op.security).toEqual([{ sessionCookie: [] }, {}]);
+      } else if ((op.tags as string[]).includes("partner")) {
+        // PRO-07: the API key alone, never a session
+        expect(roles).toEqual(["merchant"]);
+        expect(op.security).toEqual([{ partnerKey: [] }]);
       } else if (op.security !== undefined) {
         // Only the driver routes add the driver bearer (#186); the list is checked in the GH-49 block.
         expect(roles).toContain("driver");
@@ -5392,6 +5397,7 @@ describe("ADM3: the ceilings, rates and thresholds by request and approval (DR34
       "document_contract_months",
       "document_driver_months",
       "document_vehicle_months",
+      "document_staff_months",
     ]);
     const change = {
       id: "0190a000-0000-7000-8000-000000000001",
@@ -5662,16 +5668,29 @@ describe("ADM5: the staff accounts, their roles and the invitation (DR33, DR34, 
     );
   });
 
-  it("#227 DR31: hr has only its own profile, sign-out and the documents, until its HR files (L2)", () => {
+  it("#227 DR31 DR36: hr has only its own profile, sign-out, the documents and the HR files", () => {
     const open = operations.filter((o) => (o.op["x-roles"] as string[]).includes("hr"));
     expect(open.map((o) => o.id).sort()).toEqual([
       "createDocument",
+      "createStaffFile",
+      "createStaffLeave",
+      "createStaffShift",
       "deleteSession",
       "getDocumentFile",
       "getMe",
+      "getStaffFile",
+      "getStaffHours",
       "listDocumentLinks",
       "listDocuments",
+      "listStaffFileAccounts",
+      "listStaffFiles",
+      "listStaffLeaves",
+      "listStaffShifts",
       "removeDocument",
+      "removeStaffShift",
+      "updateStaffFile",
+      "updateStaffLeave",
+      "updateStaffShift",
     ]);
   });
 
@@ -5955,6 +5974,46 @@ describe("GES-03 R302: the vehicles (screen A27)", () => {
   });
 });
 
+describe("XA3 PRO-07 EX13: API keys and partner orders", () => {
+  const op = (id: string) => operations.find((o) => o.id === id)!;
+  const PARTNER = ["createPartnerOrder", "getPartnerOrder", "listPartnerOrders"];
+  const KEYS = ["createApiKey", "listApiKeys", "listTestOrders", "revokeApiKey"];
+
+  it("the API key opens the /v1/partner routes only, and they accept nothing else", () => {
+    const withKey = operations.filter((o) =>
+      JSON.stringify(o.op.security ?? []).includes("partnerKey"),
+    );
+    expect(withKey.map((o) => o.id).sort()).toEqual(PARTNER);
+    expect(
+      operations
+        .filter((o) => o.path.startsWith("/v1/partner/"))
+        .map((o) => o.id)
+        .sort(),
+    ).toEqual(PARTNER);
+    for (const id of PARTNER) expect(Object.keys(op(id).op.responses as Json), id).toContain("429");
+  });
+
+  it("a key is managed by a merchant session, and its creation is not replayed (a stored answer would keep it readable)", () => {
+    for (const id of KEYS) {
+      expect(op(id).op["x-roles"], id).toEqual(["merchant"]);
+      expect(op(id).op.security, id).toBeUndefined();
+    }
+    expect(op("createApiKey").op["x-replay"]).toBe("none");
+    expect(op("createPartnerOrder").op["x-replay"]).toBe("key");
+  });
+
+  it("only the creation answer holds the key", () => {
+    const holders = Object.entries(schemas).filter(([, s]) =>
+      Object.keys((s.properties ?? {}) as Json).includes("secret"),
+    );
+    expect(holders.map(([name]) => name)).toContain("ApiKeyCreated");
+    const listed = Object.keys(schemas.ApiKey?.properties as Json);
+    expect(listed.sort()).toEqual(
+      ["created_at", "id", "last4", "last_used_at", "mode", "name", "revoked_at"].sort(),
+    );
+  });
+});
+
 describe("GES-07: mileage, maintenance, equipment and expenses of the fleet (DR19, DR31)", () => {
   const op = (id: string) => operations.find((o) => o.id === id)!;
   const rolesOf = (id: string) => [...(op(id).op["x-roles"] as string[])].sort();
@@ -6064,5 +6123,76 @@ describe("GES-07: mileage, maintenance, equipment and expenses of the fleet (DR1
     expect(text("updateEquipment")).toContain("outOfService");
     for (const id of ["createFleetExpense", "updateFleetExpense", "removeFleetExpense"])
       expect(text(id), id).toContain("monthClosed");
+  });
+});
+
+describe("GES-06 DR36: HR files, leave and clocking (screen A26)", () => {
+  const op = (id: string) => operations.find((o) => o.id === id)!;
+  const rolesOf = (id: string) => [...(op(id).op["x-roles"] as string[])].sort();
+  const props = (name: string) => (schemas[name]?.properties ?? {}) as Record<string, Json>;
+  const routes = [
+    ["listStaffFiles", "GET", "/v1/staff-files", "none", ["200"]],
+    ["createStaffFile", "POST", "/v1/staff-files", "none", ["201", "409", "422"]],
+    ["getStaffFile", "GET", "/v1/staff-files/{id}", "none", ["200", "404"]],
+    ["updateStaffFile", "PATCH", "/v1/staff-files/{id}", "state", ["200", "404", "409", "422"]],
+    ["listStaffFileAccounts", "GET", "/v1/staff-file-accounts", "none", ["200"]],
+    ["listStaffLeaves", "GET", "/v1/staff-leaves", "none", ["200"]],
+    ["createStaffLeave", "POST", "/v1/staff-leaves", "none", ["201", "409", "422"]],
+    ["updateStaffLeave", "PATCH", "/v1/staff-leaves/{id}", "state", ["200", "404", "409"]],
+    ["listStaffShifts", "GET", "/v1/staff-shifts", "none", ["200"]],
+    ["createStaffShift", "POST", "/v1/staff-shifts", "none", ["201", "409", "422"]],
+    ["updateStaffShift", "PATCH", "/v1/staff-shifts/{id}", "state", ["200", "404", "409", "422"]],
+    ["removeStaffShift", "DELETE", "/v1/staff-shifts/{id}", "state", ["204", "404"]],
+    ["getStaffHours", "GET", "/v1/staff-hours", "none", ["200"]],
+  ] as const;
+
+  it.each(routes)("%s: %s %s, an addition", (id, method, path, replay, statuses) => {
+    expect([op(id).method, op(id).path]).toEqual([method, path]);
+    expect(op(id).op["x-cahier"]).toBe("addition");
+    expect(op(id).op["x-replay"]).toBe(replay);
+    expect(Object.keys(op(id).op.responses as Json)).toEqual(expect.arrayContaining([...statuses]));
+    // Dir V, RH G, every other role nothing, admin included. The account search serves the form only.
+    expect(rolesOf(id)).toEqual(
+      method === "GET" && id !== "listStaffFileAccounts" ? ["hr", "management"] : ["hr"],
+    );
+  });
+
+  it("GES-06: every object is closed, and every field of an answer is required", () => {
+    const answers = [
+      "StaffFile",
+      "StaffFileAccount",
+      "StaffFileAccountList",
+      "StaffFileList",
+      "StaffFileRef",
+      "StaffLeave",
+      "StaffLeaveDecider",
+      "StaffLeaveList",
+      "StaffShift",
+      "StaffShiftList",
+      "StaffHoursRow",
+      "StaffHours",
+    ];
+    for (const name of answers) {
+      expect(schemas[name]?.additionalProperties, name).toBe(false);
+      expect([...(schemas[name]?.required as string[])].sort(), name).toEqual(
+        Object.keys(props(name)).sort(),
+      );
+    }
+    for (const name of [
+      "StaffFileCreate",
+      "StaffFileChange",
+      "StaffLeaveCreate",
+      "StaffLeaveChange",
+      "StaffShiftCreate",
+      "StaffShiftChange",
+    ])
+      expect(schemas[name]?.additionalProperties, name).toBe(false);
+    expect(schemas.StaffFileChange?.minProperties).toBe(1);
+    expect(Object.keys(props("StaffFileChange")).sort()).toEqual(
+      [...Object.keys(props("StaffFileCreate")), "left_on"].sort(),
+    );
+    expect(Object.keys(props("StaffFile"))).not.toEqual(
+      expect.arrayContaining(["phone", "cin", "salary", "address"]),
+    );
   });
 });

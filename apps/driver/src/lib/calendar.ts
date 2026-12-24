@@ -20,7 +20,8 @@ export function isDay(value: string): boolean {
   return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value);
 }
 
-export const isMonth = (value: string) => /^\d{4}-(0[1-9]|1[0-2])$/.test(value);
+/** As the contract writes a month: 20xx only, so that a typed address never asks one the server cannot read. */
+export const isMonth = (value: string) => /^20\d{2}-(0[1-9]|1[0-2])$/.test(value);
 
 /** The Africa/Tunis day of an instant (epoch ms). */
 export const tunisDay = (at: number): string =>

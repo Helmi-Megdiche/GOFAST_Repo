@@ -122,6 +122,7 @@ export const pricingSettings = core.table("pricing_settings", {
   documentContractMonths: integer("document_contract_months"),
   documentDriverMonths: integer("document_driver_months"),
   documentVehicleMonths: integer("document_vehicle_months"),
+  documentStaffMonths: integer("document_staff_months"),
   quoteValidityMs: millimes("quote_validity_ms").notNull().default(900000),
   maxParcels: integer("max_parcels").notNull().default(10),
   maxParcelWeightG: integer("max_parcel_weight_g"),
@@ -664,6 +665,8 @@ export const documents = core.table("documents", {
   driverId: uuid("driver_id").references(() => accounts.id),
   vehicleId: uuid("vehicle_id").references(() => vehicles.id),
   expenseId: uuid("expense_id").references((): AnyPgColumn => fleetExpenses.id),
+  // GES-06 (0153): references gestion.staff_files, which only the definers read (not declared here)
+  staffFileId: uuid("staff_file_id"),
   fileId: uuid("file_id")
     .notNull()
     .unique()
@@ -1013,4 +1016,33 @@ export const deliveryRatings = core.table("delivery_ratings", {
   tags: text("tags").array().notNull().default([]),
   comment: text("comment").notNull().default(""),
   ratedAt: timestamp("rated_at", { withTimezone: true }).notNull(),
+});
+
+/** XA3 (0152): the API keys of a company. No right for the app login: definers only, never read with this view. */
+export const apiKeys = core.table("api_keys", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  companyId: uuid("company_id")
+    .notNull()
+    .references(() => companies.id),
+  createdBy: uuid("created_by")
+    .notNull()
+    .references(() => accounts.id),
+  name: text("name").notNull(),
+  mode: text("mode", { enum: ["live", "test"] }).notNull(),
+  keyHash: text("key_hash").notNull().unique(),
+  last4: text("last4").notNull(),
+  createdAt: createdAt(),
+  lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+  revokedAt: timestamp("revoked_at", { withTimezone: true }),
+});
+
+/** XA3 (0152): what a test key made. No order: nothing of delivery or money reads it. */
+export const partnerTestOrders = core.table("partner_test_orders", {
+  id: uuid("id").primaryKey(),
+  companyId: uuid("company_id")
+    .notNull()
+    .references(() => companies.id),
+  scope: text("scope").notNull().unique(),
+  answer: jsonb("answer").notNull(),
+  createdAt: createdAt(),
 });

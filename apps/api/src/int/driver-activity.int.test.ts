@@ -157,7 +157,7 @@ describe("LIV-11 AL18: the history of the signed-in driver", () => {
     expect((await history(d)).week).toMatchObject({ missions: 2, succeeded: 1 });
   });
 
-  it("LIV-11 BO-11: the same missions give the same figures as the staff page, a delivery dated by its hand-over, and the ratings as a sum only", async () => {
+  it("LIV-11 BO-11: a delivery is dated by its hand-over, not by a late closing, and the ratings are a sum only", async () => {
     const d = await driver();
     const o = await h.delivery(d.id);
     const done = midnight(`${month(1)}-15`) + 12 * HOUR;
@@ -213,6 +213,36 @@ describe("LIV-11 AL18: the history of the signed-in driver", () => {
       expect([no.status, field(no)], day).toEqual([400, { name: "day", reason: "outOfRange" }]);
     }
     expect((await call(d, "GET", "/v1/driver/history/2026-02-30")).status).toBe(400);
+  });
+
+  it("LIV-11: a day runs from 00:00 to 23:59:59 in Tunis; a pickup shows its departure zone and a delivery its arrival zone", async () => {
+    const d = await driver();
+    const day = `${month(1)}-12`;
+    const start = midnight(day);
+    const zones = (await h.q("select id from core.zones order by id limit 2")).rows.map(
+      (z: any) => z.id,
+    ) as [string, string];
+    expect(zones).toHaveLength(2);
+    const twoZones = (order: string) =>
+      h.q("update core.orders set departure_zone_id = $2, arrival_zone_id = $3 where id = $1", [
+        order,
+        ...zones,
+      ]);
+    await pickup(d, start - 1000);
+    await pickup(d, start + DAY);
+    const first = await pickup(d, start);
+    const last = await h.delivery(d.id);
+    const done = start + DAY - 1000;
+    await picked(last.order, done - HOUR);
+    await finish(last.mission, { to: done });
+    await handed(last.order, last.parcels[0]!, d.id, done);
+    await twoZones(first.order);
+    await twoZones(last.order);
+    const { items } = (await call(d, "GET", `/v1/driver/history/${day}`)).body;
+    expect(items.map((i: any) => [i.mission_id, i.kind, i.zone.id])).toEqual([
+      [last.mission, "delivery", zones[1]],
+      [first.mission, "pickup", zones[0]],
+    ]);
   });
 });
 
@@ -405,5 +435,70 @@ describe("LIV-11 AL19 A13: the planning", () => {
       start_at: new Date(start).toISOString(),
       stop_count: 0,
     });
+  });
+
+  it("LIV-11 BO-15: a round counts the stops still to do or done, not the ones that are gone", async () => {
+    const d = await driver();
+    const round = (
+      await h.one(
+        "insert into core.rounds (name, start_at, driver_id, created_by, created_at) values ('Tournée', $1, $2, $3, now()) returning id",
+        [new Date(midnight(today(1)) + 9 * HOUR), d.id, as("logistics").id],
+      )
+    ).id as string;
+    // Two pickups done by the round, and one order whose pickup is no longer to do: its stop is gone.
+    const orders = [await h.delivery(d.id)];
+    const finished = (mission: string) =>
+      h.q(
+        "update core.missions set kind = 'pickup', status = 'finished', finished_at = $2 where id = $1",
+        [mission, new Date(h.clock.now)],
+      );
+    for (let n = 0; n < 2; n += 1) {
+      await finished(orders.at(-1)!.mission);
+      orders.push(await h.delivery(d.id));
+    }
+    await finished(orders[2]!.mission);
+    for (const [n, o] of orders.entries())
+      await h.q(
+        "insert into core.round_stops (round_id, order_id, leg, position, mission_id) values ($1, $2, 'pickup', $3, $4)",
+        [round, o.order, n + 1, n < 2 ? o.mission : null],
+      );
+    expect((await own(d))[1].rounds[0].stop_count).toBe(2);
+  });
+
+  it("LIV-11 GES-06 DR36: an approved leave comes first for its driver, a waiting or refused one does not, and staff never see it", async () => {
+    const d = await driver();
+    const file = (
+      await h.one(
+        "insert into gestion.staff_files (full_name, account_id, job, status, hired_on, created_at) values ('Livreur Test', $1, 'driver', 'employee', '2020-01-01', now()) returning id",
+        [d.id],
+      )
+    ).id as string;
+    const leave = (from: string, to: string, status: string) =>
+      h.q(
+        `insert into gestion.staff_leaves (staff_file_id, kind, first_day, last_day, note, status, created_at, created_by, decided_at, decided_by)
+         values ($1, 'sick', $2, $3, 'Note privée', $4, now(), $5, case when $4 <> 'requested' then now() end, case when $4 <> 'requested' then $5::uuid end)`,
+        [file, from, to, status, as("admin").id],
+      );
+    await leave(today(-3), today(1), "approved");
+    await leave(today(12), today(20), "approved");
+    await leave(today(4), today(4), "requested");
+    await leave(today(5), today(5), "refused");
+    await say(d, [today(1), today(2)]);
+    const states = (days: any[]) => days.map((x) => x.state);
+    const none = Array(9).fill("unplanned");
+    const mine = await own(d);
+    expect(states(mine)).toEqual(["leave", "leave", "unavailable", ...none, "leave", "leave"]);
+    expect(mine[1].unavailable).toBe(true);
+    expect(JSON.stringify(mine)).not.toMatch(/sick|priv/);
+    const seen = await call(as("admin"), "GET", `/v1/drivers/${d.id}/planning`);
+    expect(states(seen.body.days)).toEqual([
+      "unplanned",
+      "unavailable",
+      "unavailable",
+      ...none,
+      "unplanned",
+      "unplanned",
+    ]);
+    expect(states(await own(await driver()))).not.toContain("leave");
   });
 });

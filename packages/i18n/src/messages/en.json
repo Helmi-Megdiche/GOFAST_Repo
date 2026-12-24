@@ -214,6 +214,14 @@
       "proCompany": {
         "title": "My company | GOFAST",
         "description": "Your company information and your GOFAST contract."
+      },
+      "proApi": {
+        "title": "API | GOFAST",
+        "description": "Your company's GOFAST API keys."
+      },
+      "proApiDocs": {
+        "title": "API documentation | GOFAST",
+        "description": "Send your orders to GOFAST from your shop."
       }
     },
     "cityPage": {
@@ -1650,7 +1658,8 @@
       "company": "My company",
       "points": "Pickup points",
       "team": "Team",
-      "labels": "Labels"
+      "labels": "Labels",
+      "api": "API"
     },
     "home": {
       "title": "My account",
@@ -2212,7 +2221,8 @@
         "rapports": "Reports",
         "utilisateurs": "Users and roles",
         "journal": "Audit log",
-        "parametres": "Settings"
+        "parametres": "Settings",
+        "rh": "HR"
       }
     },
     "roles": {
@@ -5059,6 +5069,8 @@
         "staffUser_invitationAccepted": "Invitation accepted",
         "staffUser_invitationSent": "Invitation sent",
         "staffUser_updated": "User changed",
+        "team_api_key_created": "API key created",
+        "team_api_key_revoked": "API key revoked",
         "team_member_invited": "Team member invited",
         "team_member_removed": "Team member removed",
         "team_role_set": "Team role changed",
@@ -5106,10 +5118,23 @@
         "recurringRoundCreated": "Recurring round created",
         "recurringRoundUpdated": "Recurring round changed",
         "recurringRoundStopped": "Recurring round stopped",
-        "driver_hours_updated": "Driver working hours changed"
+        "driver_hours_updated": "Driver working hours changed",
+        "staffFile_read": "HR file read",
+        "staffFile_created": "HR file created",
+        "staffFile_changed": "HR file changed",
+        "staffFiles_read": "Staff file list read",
+        "staffLeaves_read": "Leave list read",
+        "staffLeave_added": "Leave added",
+        "staffLeave_decided": "Leave decided",
+        "staffShifts_read": "Clocking list read",
+        "staffHours_read": "Hours read",
+        "staffShift_added": "Clocking added",
+        "staffShift_ended": "Clocking ended",
+        "staffShift_removed": "Clocking removed"
       },
       "entities": {
         "account": "Account",
+        "api_key": "API key",
         "cash_session": "Cash desk",
         "weekly_control": "Weekly control",
         "codPayout": "COD payout",
@@ -5138,7 +5163,8 @@
         "vehicleMaintenance": "Maintenance",
         "equipment": "Equipment",
         "fleetExpense": "Expense",
-        "recurringRound": "Recurring round"
+        "recurringRound": "Recurring round",
+        "staffFile": "HR file"
       },
       "fields": {
         "name": "Name",
@@ -5190,7 +5216,17 @@
         "spent_on": "Date of the expense",
         "payment_method": "Payment method",
         "fuel_ml": "Fuel (ml)",
-        "mileage_km": "Odometer reading (km)"
+        "mileage_km": "Odometer reading (km)",
+        "full_name": "Full name",
+        "account_id": "Account",
+        "job": "Job",
+        "hired_on": "Start date",
+        "left_on": "Last day",
+        "staff_file_id": "HR file",
+        "from": "From",
+        "to": "To",
+        "leave_id": "Leave",
+        "shift_id": "Clocking"
       },
       "roles": {
         "driver": "Driver",
@@ -5237,7 +5273,8 @@
         "document_customer_months": "Retention of customer documents, in months",
         "document_contract_months": "Retention of uploaded contracts, in months",
         "document_driver_months": "Retention of driver documents, in months",
-        "document_vehicle_months": "Retention of vehicle documents, in months"
+        "document_vehicle_months": "Retention of vehicle documents, in months",
+        "document_staff_months": "Retention of HR documents, in months"
       },
       "words": {
         "state_open": "Open",
@@ -6888,7 +6925,8 @@
         "contrats": "Contracts",
         "vehicules": "Vehicles",
         "autres": "Others",
-        "justificatifs": "Receipts"
+        "justificatifs": "Receipts",
+        "rh": "HR"
       },
       "caption": "Documents",
       "listHeading": "Document list",
@@ -6909,7 +6947,8 @@
         "contract": "Customer contract",
         "driver_document": "Driver document",
         "vehicle_document": "Vehicle document",
-        "expense_receipt": "Expense receipt"
+        "expense_receipt": "Expense receipt",
+        "staff_document": "HR document"
       },
       "noName": "Name erased",
       "empty": "No documents.",
@@ -6955,7 +6994,8 @@
           "company": "Company (name or phone)",
           "driver": "Driver (name)",
           "vehicle": "Vehicle (plate, name or driver)",
-          "expense": "Expense (supplier, vehicle or day YYYY-MM-DD)"
+          "expense": "Expense (supplier, vehicle or day YYYY-MM-DD)",
+          "staff": "Person (name)"
         },
         "linkHint": "Type at least 2 characters, then pick from the list.",
         "searching": "Searching…",
@@ -6985,6 +7025,11 @@
         "label": "Documents of one vehicle.",
         "open": "See the vehicle",
         "clear": "See all the documents"
+      },
+      "staffFilter": {
+        "label": "Documents of one person.",
+        "open": "Open the file",
+        "clear": "Show all documents"
       }
     },
     "rounds": {
@@ -7642,6 +7687,258 @@
         "expenses": "Latest expenses",
         "allExpenses": "See this vehicle's expenses"
       }
+    },
+    "hr": {
+      "title": "HR",
+      "tabsLabel": "HR sections",
+      "tabs": {
+        "employes": "Employees",
+        "conges": "Leave",
+        "congesCount": "Leave (<n></n>)",
+        "pointage": "Clocking"
+      },
+      "loading": "Loading…",
+      "error": "The data could not be loaded.",
+      "retry": "Try again",
+      "previous": "Previous",
+      "next": "Next",
+      "page": "Page <n>{page}</n>",
+      "pagination": "Pagination",
+      "none": "–",
+      "status": {
+        "employee": "Employee",
+        "independent": "Independent"
+      },
+      "noAccount": "No account",
+      "employees": {
+        "search": "Search by name",
+        "filterLabel": "Presence",
+        "present": "Present",
+        "left": "Left",
+        "caption": "Staff files",
+        "columns": {
+          "name": "Name",
+          "job": "Job",
+          "status": "Status",
+          "account": "Account role",
+          "hiredOn": "Start date",
+          "leftOn": "End date"
+        },
+        "empty": "No file.",
+        "emptyLeft": "Nobody has left.",
+        "emptySearch": "No file with this name.",
+        "add": "Add a file"
+      },
+      "form": {
+        "createTitle": "Add a file",
+        "editTitle": "Edit the file",
+        "name": "Full name",
+        "account": "Account (optional)",
+        "accountHint": "Search for a team member or a driver who has no file yet. At least 2 letters.",
+        "job": "Job (optional)",
+        "status": "Status",
+        "statusChoose": "Choose…",
+        "hiredOn": "Start date",
+        "leftOn": "Last day (if the person leaves)",
+        "cancel": "Cancel",
+        "submit": "Add",
+        "sending": "Sending…",
+        "save": "Save",
+        "saved": "File saved.",
+        "noChange": "Nothing changed."
+      },
+      "search": {
+        "searching": "Searching…",
+        "noResult": "No result.",
+        "failed": "The search failed.",
+        "results": "{count, plural, one {<n></n> result} other {<n></n> results}}",
+        "person": "Person",
+        "personHint": "Type at least 2 letters of the name."
+      },
+      "leaves": {
+        "add": "Add a leave",
+        "viewsLabel": "Filter leave",
+        "views": {
+          "toDecide": "To decide",
+          "all": "All"
+        },
+        "caption": "Leave",
+        "columns": {
+          "person": "Person",
+          "kind": "Type",
+          "from": "From",
+          "to": "To",
+          "days": "Days",
+          "state": "State",
+          "actions": "Actions"
+        },
+        "kinds": {
+          "paid": "Paid leave",
+          "sick": "Sick leave",
+          "unpaid": "Unpaid leave",
+          "other": "Other"
+        },
+        "states": {
+          "requested": "Waiting",
+          "approved": "Accepted",
+          "refused": "Refused",
+          "canceled": "Canceled"
+        },
+        "decidedBy": "by <name></name>",
+        "empty": "No leave.",
+        "emptyToDecide": "No leave to decide.",
+        "approve": "Accept",
+        "refuse": "Refuse",
+        "cancel": "Cancel",
+        "approveOf": "Accept the leave of {name}",
+        "refuseOf": "Refuse the leave of {name}",
+        "cancelOf": "Cancel the leave of {name}",
+        "confirm": {
+          "approved": {
+            "title": "Accept this leave?",
+            "text": "The leave becomes Accepted. It can still be canceled.",
+            "button": "Accept the leave",
+            "done": "Leave accepted."
+          },
+          "refused": {
+            "title": "Refuse this leave?",
+            "text": "The decision is final.",
+            "button": "Refuse the leave",
+            "done": "Leave refused."
+          },
+          "canceled": {
+            "title": "Cancel this leave?",
+            "text": "The cancellation is final.",
+            "button": "Cancel the leave",
+            "done": "Leave canceled."
+          }
+        },
+        "back": "Back",
+        "of": "<name></name> · <from></from> – <to></to>",
+        "form": {
+          "title": "Add a leave",
+          "kind": "Type of leave",
+          "firstDay": "First day",
+          "lastDay": "Last day",
+          "note": "Note (optional)"
+        },
+        "added": "Leave added."
+      },
+      "clocking": {
+        "month": "Month",
+        "add": "Add a clocking",
+        "hoursTitle": "Hours per person",
+        "hoursColumns": {
+          "name": "Name",
+          "days": "Days",
+          "hours": "Hours",
+          "open": "At work"
+        },
+        "hours": "<h></h> h <m></m>",
+        "stillAtWork": "Still at work",
+        "hoursEmpty": "No clocking this month.",
+        "showOf": "Show the clockings of {name}",
+        "listTitle": "Clockings of the month",
+        "listTitleOf": "Clockings of <name></name>",
+        "listTitleOne": "Clockings of one person",
+        "everyone": "Show everyone",
+        "columns": {
+          "person": "Person",
+          "day": "Day",
+          "start": "Start",
+          "end": "End",
+          "duration": "Duration",
+          "actions": "Actions"
+        },
+        "empty": "No clocking.",
+        "end": "End of day",
+        "endOf": "End of day of {name}",
+        "remove": "Remove",
+        "removeOf": "Remove the clocking of {name}",
+        "removeTitle": "Remove this clocking?",
+        "removeText": "It leaves the list and the hours. The row stays in the history. To correct it: remove it, then add the right clocking.",
+        "removeConfirm": "Remove the clocking",
+        "back": "Back",
+        "removed": "Clocking removed.",
+        "added": "Clocking added.",
+        "ended": "End of day saved.",
+        "form": {
+          "title": "Add a clocking",
+          "endTitle": "End of day",
+          "day": "Day",
+          "start": "Start time",
+          "endDay": "End day",
+          "end": "End time",
+          "endHint": "Empty: the person is still at work. Tunis time.",
+          "tunis": "Tunis time.",
+          "submit": "Save",
+          "since": "<name></name>, started: <start></start>"
+        },
+        "leftOpenTitle": "Still open from an earlier month"
+      },
+      "file": {
+        "back": "Back to the files",
+        "loading": "Loading…",
+        "notFoundTitle": "File not found",
+        "notFoundText": "This file does not exist.",
+        "identity": "Identity",
+        "present": "Present",
+        "left": "Left",
+        "account": "Account",
+        "leaves": "Leave",
+        "links": "See also",
+        "clockings": "Show their clockings",
+        "documents": "Show their documents",
+        "driver": "Open the driver page",
+        "failures": {
+          "unsure": "No answer was received: the file may have been saved. Save again: it will be read first.",
+          "notFound": "This file no longer exists. Go back to the list of files.",
+          "reread": "The file could not be read again: nothing was sent. Try again."
+        }
+      },
+      "errors": {
+        "nameMissing": "Enter the name.",
+        "name": "The name must have 1 to 120 characters.",
+        "sameFile": "A file with this name and this start date already exists.",
+        "accountNotFound": "This account is not found or is closed.",
+        "accountHasFile": "This account already has a file.",
+        "accountUnchosen": "Choose an account from the list or empty the field.",
+        "job": "The job must have 80 characters at most.",
+        "statusMissing": "Choose the status.",
+        "status": "This status is refused.",
+        "dateMissing": "Enter the date.",
+        "date": "Invalid date.",
+        "dateIncomplete": "Incomplete date: finish it or empty the field.",
+        "leftBeforeHired": "The last day is before the start date.",
+        "entriesOutside": "Some leave or clockings would fall outside the employment.",
+        "personMissing": "Choose a person.",
+        "staffNotFound": "This file is not found.",
+        "kindMissing": "Choose the type.",
+        "kind": "This type is refused.",
+        "beforeHired": "This day is before the person's start date.",
+        "afterLeft": "This day is after the person's last day.",
+        "leaveOverlap": "Another leave, waiting or accepted, already covers one of these days.",
+        "leaveBackwards": "The last day is before the first.",
+        "leaveTooLong": "A leave covers 366 days at most.",
+        "note": "The note must have 500 characters at most.",
+        "alreadyDecided": "This leave has already been decided. Close this window to read the list again.",
+        "timeMissing": "Enter the time.",
+        "time": "Invalid time.",
+        "endNotAfter": "The end must be after the start.",
+        "future": "The time cannot be in the future.",
+        "shiftTooLong": "A clocking lasts 24 hours at most.",
+        "shiftOutside": "This day is outside the person's employment.",
+        "shiftOverlap": "This clocking overlaps another one of the same person. Check too that no clocking is still open.",
+        "alreadyEnded": "This clocking has already ended. Close this window to read the list again."
+      },
+      "failures": {
+        "form": "The request was refused. Check what you entered.",
+        "forbidden": "Your role does not allow this action.",
+        "notFound": "This item no longer exists. Close this window to read the list again.",
+        "busy": "Another save is in progress. Try again.",
+        "unavailable": "It could not be sent. Try again.",
+        "unsure": "No answer was received: it may have been saved. Read the list again before you retry."
+      }
     }
   },
   "driverApp": {
@@ -8285,7 +8582,7 @@
       "legend": "Days I cannot work",
       "save": "Save",
       "saving": "Sending…",
-      "offline": "No network: nothing is saved. Your choices are kept.",
+      "offline": "The connection was cut: your days may not be saved. Your choices are kept. Try again, it is safe.",
       "error": "Saving failed. Your choices are kept.",
       "outOfRange": "The days have moved on. Check your choices, then save.",
       "retry": "Try again"
@@ -9061,5 +9358,166 @@
     "destination": "Delivery address",
     "receivedAt": "Position received at <time></time>",
     "receivedOn": "Position received on <time></time>"
+  },
+  "apiKeys": {
+    "title": "Connect your shop",
+    "documentation": "Documentation",
+    "loading": "Loading your keys…",
+    "error": {
+      "title": "We could not load your keys.",
+      "retry": "Try again"
+    },
+    "heading": "API keys",
+    "create": "Create a key",
+    "adminOnly": "A company administrator manages the keys.",
+    "empty": "No keys yet.",
+    "columns": {
+      "name": "Name",
+      "mode": "Mode",
+      "key": "Key",
+      "created": "Created",
+      "lastUsed": "Last used",
+      "actions": "Actions"
+    },
+    "modes": {
+      "live": "Live",
+      "test": "Test"
+    },
+    "modeHints": {
+      "live": "Your orders are real: collected, delivered and billed.",
+      "test": "Orders are checked and priced, never delivered or billed."
+    },
+    "neverUsed": "Never used",
+    "revoke": "Revoke",
+    "revokeLabel": "Revoke {name}",
+    "revokedOn": "Revoked on <date></date>",
+    "leaveNote": "Keys created by a person stop working when that person leaves the company.",
+    "form": {
+      "title": "New key",
+      "name": "Name",
+      "nameHint": "For example, the name of the shop that will use it.",
+      "mode": "Mode",
+      "submit": "Create the key",
+      "cancel": "Cancel"
+    },
+    "tooMany": "10 active keys at most. Revoke one before creating another.",
+    "lost": "No answer arrived: the key may have been created. Check the list and revoke any key that nobody copied.",
+    "secret": {
+      "title": "Your new key “<name></name>”",
+      "label": "Secret key",
+      "copy": "Copy",
+      "copied": "Key copied.",
+      "copyFailed": "Copying failed. Select the key and copy it.",
+      "warning": "Copy it before you leave this page: it will never be shown again. Keep it on your server only, never in a web page or an app.",
+      "done": "I have copied the key",
+      "leave": "Leave this page? The key will never be shown again."
+    },
+    "revoked": "Key revoked.",
+    "gone": "This key no longer exists. The list has been updated.",
+    "revokeFailed": "The revocation was not confirmed. Check the list, then try again.",
+    "revokeDialog": {
+      "title": "Revoke this key?",
+      "text": "The key “<name></name>” stops working at once: the shop that uses it can no longer send orders. This cannot be undone.",
+      "confirm": "Yes, revoke",
+      "keep": "No, keep"
+    },
+    "test": {
+      "title": "Test environment",
+      "text": "Try without creating a real delivery. Orders sent with a test key appear here.",
+      "loading": "Loading test orders…",
+      "error": "We could not load the test orders.",
+      "empty": "No test orders. Create a test key and send an order from your shop.",
+      "tableLabel": "Latest test orders",
+      "tracking": "Tracking number",
+      "recipient": "Recipient",
+      "total": "Total",
+      "date": "Date",
+      "noName": "No name"
+    }
+  },
+  "apiDocs": {
+    "title": "API documentation",
+    "intro": "Send your orders to GOFAST from your shop or your software.",
+    "back": "Back to the keys",
+    "base": {
+      "title": "Base address",
+      "text": "Every address starts like this."
+    },
+    "auth": {
+      "title": "The key",
+      "text": "Send the key in the Authorization header of every request, from a server only. A browser session is not accepted."
+    },
+    "modes": {
+      "title": "Test and live",
+      "test": "A <code>fg_test_</code> key checks and prices orders like a real one. They are not delivered, billed or announced by SMS. They are erased after 30 days, and only the latest 200 are kept.",
+      "live": "A <code>fg_live_</code> key creates real orders."
+    },
+    "create": {
+      "title": "Create an order",
+      "text": "The 201 answer gives the tracking number, the price and the parcels. Amounts are in millimes (48500 = 48.500 TND). Times are in UTC.",
+      "note": "Replace the dates of the example with an upcoming slot.",
+      "fees": "The answer also gives <code>surcharges</code>, the surcharges inside the price with their ceiling, and <code>announced_fees</code>, the fees that may be added later: a new delivery attempt, a return, a pickup made impossible. Create the order with a test key first to see them before a real order."
+    },
+    "fields": {
+      "title": "The fields",
+      "field": "Field",
+      "required": "Required",
+      "meaning": "Meaning",
+      "yes": "Yes",
+      "no": "No",
+      "service": "<code>express</code> or <code>standard</code>.",
+      "parcelType": "<code>document</code>, <code>small</code>, <code>medium</code> or <code>large</code>.",
+      "parcels": "1 to 10 parcels.",
+      "weight": "Parcel weight in grams.",
+      "cod": "Cash to collect on delivery, in millimes. 0 by default.",
+      "content": "What the shipment contains, 300 characters at most.",
+      "fragile": "<code>true</code> if the shipment is fragile.",
+      "paymentMode": "<code>cashPickup</code> (cash at pickup) or <code>account</code> (on account, with an approved contract).",
+      "pickupAddress": "Pickup address.",
+      "landmark": "Landmark to find the address.",
+      "city": "Name of a served delegation, in French, Arabic or English.",
+      "slot": "Start and end of the pickup slot, in UTC.",
+      "recipientName": "Recipient name.",
+      "phone": "Tunisian number: <code>+216</code> then 8 digits.",
+      "recipientAddress": "Delivery address.",
+      "instructions": "Instructions for the driver.",
+      "acceptedTotal": "Expected price in millimes. If it differs, no order is created (<code>quoteChanged</code>).",
+      "acceptedRetryFee": "Expected fee of a new delivery attempt, in millimes, as in <code>announced_fees</code>. If it differs, no order is created (<code>quoteChanged</code>).",
+      "acceptedReturnFee": "Expected fee of a parcel return, with the same rule.",
+      "acceptedTravelFee": "Expected fee of a pickup made impossible, with the same rule."
+    },
+    "idempotency": {
+      "title": "Idempotency-Key",
+      "text": "Every creation needs a UUID in the Idempotency-Key header. After a network failure, send the same UUID again with the same body: the first answer comes back and nothing is created twice. With another body, the answer is 409 <code>KEY_REUSED</code>. The UUID is kept for 24 hours; test and live keys each have their own."
+    },
+    "read": {
+      "title": "Read the orders",
+      "text": "Read one order by its <code>id</code>, or the list, newest first. <code>limit</code> is 20 by default and 100 at most. For the next page, pass <code>next_cursor</code> as <code>cursor</code>; it is <code>null</code> on the last page. A live key lists every real order of the company, a test key lists the test orders."
+    },
+    "errors": {
+      "title": "Errors",
+      "text": "An error gives a <code>code</code>, and <code>fields</code> with the field and the reason.",
+      "status": "Status",
+      "meaning": "Meaning",
+      "s400": "A field is missing or invalid.",
+      "s401": "Missing, unknown or revoked key.",
+      "s404": "Unknown order: also another company's, or one of the other mode than the key.",
+      "s409": "<code>KEY_REUSED</code>: same Idempotency-Key with another body. <code>STATE_CONFLICT</code> (<code>busy</code>): send again with the same key.",
+      "s422": "A rule refuses the order. <code>fields</code> says where and why, for example <code>outOfZone</code>, <code>slotInvalid</code> or <code>quoteChanged</code>.",
+      "s429": "Too many requests. Wait the number of seconds in the <code>Retry-After</code> header."
+    },
+    "limits": {
+      "title": "Limits",
+      "rate": "60 requests a minute per company, live and test counted apart, reads included.",
+      "wrongKeys": "After 20 wrong keys from one address in 15 minutes, a wrong key gets 429 instead of 401.",
+      "keys": "10 active keys at most per company.",
+      "test": "Test orders are erased after 30 days."
+    },
+    "samples": {
+      "header": "Header",
+      "base": "Base address",
+      "create": "Creation example",
+      "read": "Read examples"
+    }
   }
 }

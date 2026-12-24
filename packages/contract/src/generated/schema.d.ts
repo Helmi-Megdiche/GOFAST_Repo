@@ -1058,7 +1058,7 @@ export interface paths {
         };
         /**
          * Find what a new document can be linked to
-         * @description Addition to the cahier (GES-02, DR31), for `createDocument`: at most 10 orders, customers, drivers, vehicles or expenses for one kind, with a label. An order: its tracking number starts with `q`. A customer: the name contains `q`, or the phone is exactly `q` (a member's phone for a company), local (8 digits) or E.164; a closed private account is never here; for `contract`, merchant companies only, the closed ones left out. A driver: the name contains `q`. A vehicle: its plate (with or without spaces), its name or its driver contains `q`. For `expense_receipt` (GES-07, PROVISIONAL), an expense not removed: its supplier, or the plate (with or without spaces) or name of its vehicle, contains `q`, or `q` is its day `YYYY-MM-DD`; newest first. The answer holds names, tracking numbers and plates only, never a phone. 403 for a kind the role may not add: `order_document` agent, logistics, customer_service, admin; `customer_document` agent, customer_service, accountant, admin; `contract` accountant, admin; `driver_document` logistics, admin, hr; `vehicle_document` logistics, admin; `expense_receipt` logistics, accountant, admin. Management and operations get 403. PROVISIONAL: hr finds a driver by name here, to file a document (DR31), although the drivers list is closed to it (DR19). It opens no document: nothing is added, removed or erased, and no period (`keep_months`) applies.
+         * @description Addition to the cahier (GES-02, DR31), for `createDocument`: at most 10 orders, customers, drivers, vehicles, expenses or HR files for one kind, with a label. An order: its tracking number starts with `q`. A customer: the name contains `q`, or the phone is exactly `q` (a member's phone for a company), local (8 digits) or E.164; a closed private account is never here; for `contract`, merchant companies only, the closed ones left out. A driver: the name contains `q`. A vehicle: its plate (with or without spaces), its name or its driver contains `q`. For `expense_receipt` (GES-07, PROVISIONAL), an expense not removed: its supplier, or the plate (with or without spaces) or name of its vehicle, contains `q`, or `q` is its day `YYYY-MM-DD`; newest first. An HR file (`staff_document`): its full name contains `q`, people with or without an account, and those who have left. The answer holds names, tracking numbers and plates only, never a phone. 403 for a kind the role may not add: `order_document` agent, logistics, customer_service, admin; `customer_document` agent, customer_service, accountant, admin; `contract` accountant, admin; `driver_document` logistics, admin, hr; `vehicle_document` logistics, admin; `expense_receipt` logistics, accountant, admin; `staff_document` hr (DR36). Management and operations get 403. PROVISIONAL: hr finds a driver by name here, to file a document (DR31), although the drivers list is closed to it (DR19). It opens no document: nothing is added, removed or erased, and no period (`keep_months`) applies.
          */
         get: operations["listDocumentLinks"];
         put?: never;
@@ -1086,16 +1086,17 @@ export interface paths {
          *     - Uploads (`source` `upload`): `order_document` operations, agent, logistics, customer_service, admin (DR03); `customer_document`
          *       management, operations, agent, customer_service, accountant, admin (DR12); `contract` management, operations, accountant, admin (DR14);
          *       `driver_document` management, operations, logistics, admin, hr (DR19, DR36); `vehicle_document` management, operations, logistics,
-         *       admin (DR19); `expense_receipt` management, operations, logistics, accountant, admin (GES-07, those who read the expenses).
+         *       admin (DR19); `expense_receipt` management, operations, logistics, accountant, admin (GES-07, those who read the expenses); `staff_document` management,
+         *       hr (DR36: not admin and not operations).
          *
-         *     Who adds: `order_document` agent, logistics, customer_service, admin; `customer_document` agent, customer_service, accountant, admin; `contract` accountant, admin; `driver_document` logistics, admin, hr; `vehicle_document` logistics, admin; `expense_receipt` logistics, accountant, admin (DR31). Management and operations add and remove nothing. Who removes an upload: admin any; hr any `driver_document`; the other roles that add a kind, their own uploads of it. The documents of the other sources are never added or removed here. Removing does not erase the file at once (`removeDocument`). Every opening (`getDocumentFile`), addition and removal is written in the audit log. `keep_months` null means no period is decided and nothing is erased; the periods of the uploads are settings (`createSettingChange`), all null at first. Closing a private account (`closeMe`, R105) erases its `customer_document` uploads at once, whatever the period. An `expense_receipt` is an accounting piece (R105): kept 120 months like an invoice and never erased by a period (PROVISIONAL, no setting). The receipts of a removed expense are not listed and answer 404. Newest first (`added_at`, then `id`), cursor pagination.
+         *     Who adds: `order_document` agent, logistics, customer_service, admin; `customer_document` agent, customer_service, accountant, admin; `contract` accountant, admin; `driver_document` logistics, admin, hr; `vehicle_document` logistics, admin; `expense_receipt` logistics, accountant, admin; `staff_document` hr (DR31, DR36). Management and operations add and remove nothing. Who removes an upload: admin any but a `staff_document`; hr any `driver_document` and any `staff_document`; the other roles that add a kind, their own uploads of it. The documents of the other sources are never added or removed here. Removing does not erase the file at once (`removeDocument`). Every opening (`getDocumentFile`), addition and removal is written in the audit log. `keep_months` null means no period is decided and nothing is erased; the periods of the uploads are settings (`createSettingChange`), all null at first. Closing a private account (`closeMe`, R105) erases its `customer_document` uploads at once, whatever the period. An `expense_receipt` is an accounting piece (R105): kept 120 months like an invoice and never erased by a period (PROVISIONAL, no setting). The receipts of a removed expense are not listed and answer 404. Newest first (`added_at`, then `id`), cursor pagination.
          *     PROVISIONAL (cahier silent): a role reads a kind only when it sees what the document is linked to; removing keeps the file until its period.
          */
         get: operations["listDocuments"];
         put?: never;
         /**
-         * Add a document to an order, a customer, a driver, a vehicle or an expense
-         * @description Addition to the cahier (GES-02, DR31). Staff add one file and link it: `order_document` to an order (agent, logistics, customer_service, admin); `customer_document` to a customer record, company or private (agent, customer_service, accountant, admin); `contract` to a merchant company (accountant, admin); `driver_document` to a driver (logistics, admin, hr); `vehicle_document` to a vehicle, in service or not (logistics, admin); `expense_receipt` to an expense of the fleet (logistics, accountant, admin; GES-07), several per expense, in a closed accounting month too. One jpeg, png, webp or pdf (read from the first bytes), 5 MB at most. The answer comes after the scan (ClamAV). The order of the answers, the first that applies: 1. replay of the `Idempotency-Key`; 2. 400 VALIDATION_FAILED (`file`: `required`, `tooMany`, `tooLarge`, `badType`; `expires_on`: `invalid` for a kind without an expiry date); 3. 403 (account not active, or a role that may not add this kind); 422 RULE_REFUSED on `link_id`, `linkNotFound` (unknown, a closed private account, a closed company for `contract`, a driver who is not active, a removed expense); 4. the scan (422 `infected`, 503); 5. the store (503). Limited per IP and in the number of uploads read at once (429). No storage ceiling: staff only. The file is kept for the period of its kind; while that setting is null nothing is erased, except at the closing of a private account (R105). Written in the audit log (`document.added`, no file name and no person's name). PROVISIONAL: only `contract`, `driver_document` and `vehicle_document` take an expiry date.
+         * Add a document to an order, a customer, a driver, a vehicle, an expense or an HR file
+         * @description Addition to the cahier (GES-02, DR31). Staff add one file and link it: `order_document` to an order (agent, logistics, customer_service, admin); `customer_document` to a customer record, company or private (agent, customer_service, accountant, admin); `contract` to a merchant company (accountant, admin); `driver_document` to a driver (logistics, admin, hr); `vehicle_document` to a vehicle, in service or not (logistics, admin); `expense_receipt` to an expense of the fleet (logistics, accountant, admin; GES-07), several per expense, in a closed accounting month too; `staff_document` to an HR file, of somebody who has left or not (hr only, GES-06, DR36). One jpeg, png, webp or pdf (read from the first bytes), 5 MB at most. The answer comes after the scan (ClamAV). The order of the answers, the first that applies: 1. replay of the `Idempotency-Key`; 2. 400 VALIDATION_FAILED (`file`: `required`, `tooMany`, `tooLarge`, `badType`; `expires_on`: `invalid` for a kind without an expiry date); 3. 403 (account not active, or a role that may not add this kind); 422 RULE_REFUSED on `link_id`, `linkNotFound` (unknown, a closed private account, a closed company for `contract`, a driver who is not active, a removed expense); 4. the scan (422 `infected`, 503); 5. the store (503). Limited per IP and in the number of uploads read at once (429). No storage ceiling: staff only. The file is kept for the period of its kind; while that setting is null nothing is erased, except at the closing of a private account (R105). Written in the audit log (`document.added`, no file name and no person's name). PROVISIONAL: only `contract`, `driver_document`, `vehicle_document` and `staff_document` take an expiry date.
          */
         post: operations["createDocument"];
         delete?: never;
@@ -1116,7 +1117,7 @@ export interface paths {
         post?: never;
         /**
          * Remove an uploaded document
-         * @description Addition to the cahier (GES-02, DR31). Uploads only (`source` `upload`). Admin removes any; hr any `driver_document`; agent, logistics, customer_service and accountant, their own uploads of a kind they may add. Management and operations get 403. The document leaves the list and can no longer be opened. The file is not erased by this call: it goes with the retention period of its kind, and stays while that period is null, except that closing a private account erases its `customer_document` uploads, removed ones included (R105). Written in the audit log once (`document.removed`, with no file name and no person's name). Sent again by someone who may remove it, the answer is 204 again and nothing is written; to a reader who may not, 403 as before. PROVISIONAL: the file is kept. GES-07: an `expense_receipt` is removed by admin (any) or by the logistics or accountant who added it; while the accounting month of its expense is closed, 409 STATE_CONFLICT on `id` with `monthClosed`, nothing written (a receipt already removed still answers 204). Its file is never erased by a period. 404 for a document that is unknown or that the role may not read; 403 for one the role reads but may not remove.
+         * @description Addition to the cahier (GES-02, DR31). Uploads only (`source` `upload`). Admin removes any but a `staff_document`, which it does not read (404, DR36); hr any `driver_document` and any `staff_document`; agent, logistics, customer_service and accountant, their own uploads of a kind they may add. Management and operations get 403. The document leaves the list and can no longer be opened. The file is not erased by this call: it goes with the retention period of its kind, and stays while that period is null, except that closing a private account erases its `customer_document` uploads, removed ones included (R105). Written in the audit log once (`document.removed`, with no file name and no person's name). Sent again by someone who may remove it, the answer is 204 again and nothing is written; to a reader who may not, 403 as before. PROVISIONAL: the file is kept. GES-07: an `expense_receipt` is removed by admin (any) or by the logistics or accountant who added it; while the accounting month of its expense is closed, 409 STATE_CONFLICT on `id` with `monthClosed`, nothing written (a receipt already removed still answers 204). Its file is never erased by a period. 404 for a document that is unknown or that the role may not read; 403 for one the role reads but may not remove.
          */
         delete: operations["removeDocument"];
         options?: never;
@@ -1133,7 +1134,7 @@ export interface paths {
         };
         /**
          * Open a document
-         * @description Addition to the cahier (GES-02, DR31). The bytes, to be saved (`Content-Disposition: attachment`), never cached. `source` and `id` are those of the item of `listDocuments`. Who reads each kind is the same as there: `invoice` and `credit_note` management, operations, customer_service, accountant, admin; `delivery_proof` operations, agent, customer_service, admin (404 for an image of a proof the server refused); the papers of an accepted driver application management, operations, logistics, admin; the uploads `order_document` operations, agent, logistics, customer_service, admin; `customer_document` management, operations, agent, customer_service, accountant, admin; `contract` management, operations, accountant, admin; `driver_document` management, operations, logistics, admin, hr; `vehicle_document` management, operations, logistics, admin; `expense_receipt` management, operations, logistics, accountant, admin (404 once its expense is removed). The document is added and removed only as `listDocuments` says, and a removed upload can no longer be opened although its file is not erased yet (`removeDocument`). Every opening is written in the audit log (`document.read`, with the source and the kind, no file name and no person's name); a paper of a driver application keeps its own entry only (`getDriverApplicationDocument`), not two. 404 for a document that is unknown, that the role may not read, or that is removed or erased (`keep_months`: null means never erased by a period); 503 when the store is down.
+         * @description Addition to the cahier (GES-02, DR31). The bytes, to be saved (`Content-Disposition: attachment`), never cached. `source` and `id` are those of the item of `listDocuments`. Who reads each kind is the same as there: `invoice` and `credit_note` management, operations, customer_service, accountant, admin; `delivery_proof` operations, agent, customer_service, admin (404 for an image of a proof the server refused); the papers of an accepted driver application management, operations, logistics, admin; the uploads `order_document` operations, agent, logistics, customer_service, admin; `customer_document` management, operations, agent, customer_service, accountant, admin; `contract` management, operations, accountant, admin; `driver_document` management, operations, logistics, admin, hr; `vehicle_document` management, operations, logistics, admin; `expense_receipt` management, operations, logistics, accountant, admin (404 once its expense is removed); `staff_document` management, hr (DR36). The document is added and removed only as `listDocuments` says, and a removed upload can no longer be opened although its file is not erased yet (`removeDocument`). Every opening is written in the audit log (`document.read`, with the source and the kind, no file name and no person's name); a paper of a driver application keeps its own entry only (`getDriverApplicationDocument`), not two. 404 for a document that is unknown, that the role may not read, or that is removed or erased (`keep_months`: null means never erased by a period); 503 when the store is down.
          */
         get: operations["getDocumentFile"];
         put?: never;
@@ -2112,6 +2113,50 @@ export interface paths {
         patch: operations["updateAddress"];
         trace?: never;
     };
+    "/v1/me/api-keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the API keys of the merchant's company
+         * @description XA3 (PRO-07, EX13, screen P08). The keys of the signed-in merchant's company, the ones that work first, then the revoked ones, newest first, 50 at most. Any member reads them. The key itself is never in the answer. The cahier names the keys but no route: the route is an addition.
+         */
+        get: operations["listApiKeys"];
+        put?: never;
+        /**
+         * Create an API key
+         * @description XA3 (PRO-07, EX13, screen P08). Only a member whose team role is `admin` creates a key; a `user` gets 403 ACCESS_DENIED. The answer is the only time the key is shown (`secret`, with `Cache-Control: no-store`): the server stores its SHA-256 hash and the last 4 characters. That is why the route takes no Idempotency-Key: a stored answer would keep the key readable. A call sent twice makes two keys; revoke the spare one. A key has no end date: it works until it is revoked. 422 RULE_REFUSED on `name` with the reason `tooManyKeys` when the company already has 10 working keys (PROVISIONAL, cahier silent, both).
+         */
+        post: operations["createApiKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/api-keys/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Revoke an API key
+         * @description XA3 (PRO-07, EX13, screen P08). The key stops working at once and for good. Only a member whose team role is `admin`; a `user` gets 403 ACCESS_DENIED. Another company's key is a 404 like an unknown id. Replay by state: a key already revoked answers 204 again.
+         */
+        delete: operations["revokeApiKey"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me/balance": {
         parameters: {
             query?: never;
@@ -2382,6 +2427,26 @@ export interface paths {
          * @description MER6 (PRO-01, EX12). Only an `admin` of the company; a `user` gets 403 ACCESS_DENIED. A person of another company, or a removed member, answers 404. The company keeps at least one `admin`: making the last one a `user` gives 409 STATE_CONFLICT with the field `role` and the reason `lastAdmin`. The new role counts from the person's next request.
          */
         patch: operations["updateTeamMember"];
+        trace?: never;
+    };
+    "/v1/me/test-orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the latest test orders of the company
+         * @description XA3 (PRO-07, screen P08 "Environnement de test"). The 20 latest orders made with a test key of the signed-in merchant's company, newest first, so the person who connects the shop sees that they arrive. Any member reads them. Test orders are erased after 30 days, and only the 200 latest of a company are kept (PROVISIONAL, cahier silent).
+         */
+        get: operations["listTestOrders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v1/missions": {
@@ -3020,6 +3085,50 @@ export interface paths {
          * @description BO-08, R208, DR10 (BOR6). For a parcel GOFAST holds and has not delivered: `taken`, `at_depot` or `delivery_failed`. A new weight replaces the last one; each change is in the audit log with the weight before and after. Above the tolerance the sender is told by SMS, before the invoice. For a private customer the price does not change. For a merchant (RA9) the order is priced again at the measured weights that are above the tolerance: a higher total waits in `weight_price` for the merchant (`answerWeightPrice`) and the delivery is on hold, an offer nobody accepted being withdrawn; a total of the accepted weights that is lower (a corrected weight) applies at once, never under the freight already collected (the rest is a credit note, R803). A parcel nobody accepted a price for is never charged through another one. Replay by state: the weight already stored answers 200 again, with no new audit event and no new SMS. Refusals, with nothing written: 409 STATE_CONFLICT, reason `staleFrom` (the parcel is not in `from`) or `notWeighable`, or `deliveryRunning` (a merchant's order whose delivery a driver accepted and has not finished).
          */
         post: operations["weighParcel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/partner/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the orders of the company with an API key
+         * @description XA3 (PRO-07, EX13). Newest first. A `live` key lists every real order of the company, whoever placed it; a `test` key lists the test orders only. Same key, limits and refusals as `createPartnerOrder`.
+         */
+        get: operations["listPartnerOrders"];
+        put?: never;
+        /**
+         * Create an order with an API key
+         * @description XA3 (PRO-07, EX13). The merchant's software sends one order with `Authorization: Bearer <key>`; a session cookie is not read here. The order goes through the same price and the same checks as `createQuote` then `createOrder` for a member of the company (never a copy of their rules): the contract's price, R104, R209, R211, a suspended company. With a `test` key everything is checked and priced the same way, but the order is kept apart (`test: true`): no delivery, no SMS, no invoice, no amount due. Idempotent by key (R202): the same Idempotency-Key with the same body answers the first 201 again and creates nothing; with another body, 409 KEY_REUSED. The live and the test orders have their own keys. 422 RULE_REFUSED on `pickup.city` or `recipient.city` `outOfZone` (not the name of one active délégation); on `account` `phoneNotVerified` (the phone of the person who created the key is not verified, R102) or `accountSuspended`; on `accepted_total_millimes` `quoteChanged` (RV-05); and the refusals of `createOrder` on the matching field of this body (`payment_mode` `contractRequired`, `invoiceOverdue`, `creditLimitExceeded`; `pickup.start_at` `slotInvalid`; `parcels.0.weight_g` `tooHeavy`). 401 AUTH_REQUIRED for a missing, unknown or revoked key. 429 TOO_MANY_ATTEMPTS with `Retry-After` above 60 requests a minute for one company (the live and the test keys are counted apart, reads and replays included), and for a wrong key after 20 wrong ones from one address in 15 minutes, a working key being never blocked (PROVISIONAL, cahier silent). No confirmation e-mail is sent, as in the import (provisional).
+         */
+        post: operations["createPartnerOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/partner/orders/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read one order with an API key
+         * @description XA3 (PRO-07, EX13). The order with its status today. Another company's order is a 404 like an unknown id, and so is a real order read with a `test` key or a test order read with a `live` key. The cahier's table names POST and GET: reading one by its id is an addition.
+         */
+        get: operations["getPartnerOrder"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3929,6 +4038,186 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/v1/staff-file-accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Find the account a new HR file is for
+         * @description Addition to the cahier (GES-06, screen A26; L2; the table has no route for HR files). For the form of `createStaffFile` and `updateStaffFile`: at most 10 active staff and driver accounts that have no file, whose name contains `q`, letter case ignored, by name. The answer holds ids, names and roles only, never a phone or an e-mail. DR36: RH (`hr`) only; every other role gets 403, management, admin and operations included. PROVISIONAL: RH finds a driver by name here, although the drivers list is closed to it (DR19).
+         */
+        get: operations["listStaffFileAccounts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/staff-files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the HR files
+         * @description Addition to the cahier (GES-06, screen A26; L2; the table has no route for HR files). DR36: Direction and RH read; every other role gets 403, admin and operations included. Nobody reads their own file as such (no self-service). One file per person, employee or independent (D3), drivers included, by `full_name` then `id`, cursor pagination. PROVISIONAL (cahier silent): the fields of a file and this order. The first page (no `cursor`) is written in the audit log (`staffFiles.read`, entity id `all`, empty details: never the search text, or whether there was one). The audit log (R805) is never erased and admin reads it although DR36 refuses admin.
+         */
+        get: operations["listStaffFiles"];
+        put?: never;
+        /**
+         * Open the HR file of a person
+         * @description Addition to the cahier (GES-06, screen A26; L2; the table has no route for HR files). DR36: RH (`hr`) only; every other role gets 403, management, admin and operations included. Refusals, with nothing written: 422 RULE_REFUSED on `account_id` with `accountNotFound` (unknown, not a staff or driver account, or closed); 409 STATE_CONFLICT on `account_id` with `accountHasFile` (one file per account), or on `full_name` with `sameFile` (another file has the same name, letter case and extra spaces ignored, and the same `hired_on`; a call sent twice makes no second file, and a file is never deleted). PROVISIONAL: that rule. Written in the audit log (`staffFile.created`). The audit log (R805) is never erased and admin reads it although DR36 refuses admin, so it holds ids and field names only, never a value or a name.
+         */
+        post: operations["createStaffFile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/staff-files/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read an HR file
+         * @description Addition to the cahier (GES-06, screen A26; L2; the table has no route for HR files). DR36: Direction and RH read; every other role gets 403, admin and operations included. Nobody reads their own file as such (no self-service). Unknown id: 404. Every call is written in the audit log (`staffFile.read`). The audit log (R805) is never erased and admin reads it although DR36 refuses admin, so it holds ids and field names only, never a value or a name.
+         */
+        get: operations["getStaffFile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change an HR file
+         * @description Addition to the cahier (GES-06, screen A26; L2; the table has no route for HR files). DR36: RH (`hr`) only; every other role gets 403, management, admin and operations included. Only the fields sent change. A file is never deleted: somebody who leaves gets `left_on`, their last day. Replay by state: the values the file already has write nothing, no audit entry, and answer 200. Refusals, with nothing written: 400 VALIDATION_FAILED on `left_on` with `invalid` (before `hired_on`), or on `hired_on` with `invalid` when `left_on` is not sent and the new `hired_on` is after the file's `left_on`; 422 RULE_REFUSED on `account_id` with `accountNotFound` (unknown, not a staff or driver account, or closed; checked when the account changes); 409 STATE_CONFLICT on `account_id` with `accountHasFile`, on `full_name` with `sameFile` (another file has the same name, letter case and extra spaces ignored, and the same `hired_on`), or on `hired_on` or `left_on` with `entriesOutside` (a leave `requested` or `approved`, or a shift that is not removed, would fall outside the employment). Unknown id: 404. Written in the audit log (`staffFile.changed`, with the names of the changed fields). The audit log (R805) is never erased and admin reads it although DR36 refuses admin, so it holds ids and field names only, never a value or a name.
+         */
+        patch: operations["updateStaffFile"];
+        trace?: never;
+    };
+    "/v1/staff-hours": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the hours of each person over a period
+         * @description Addition to the cahier (GES-06, screen A26; L2; the table has no route for HR files). DR36: Direction and RH read; every other role gets 403, admin and operations included. Nobody reads their own file as such (no self-service). Everyone with a shift that is not removed and whose `work_day` is in the period, by name then id, in one answer. A night shift counts on the day, in Africa/Tunis, on which it starts. PROVISIONAL (cahier silent): hours as clocked, no rounding and no overtime. Gains, pay slips and the payroll export are not here. Written in the audit log (`staffHours.read`, with `from` and `to`). The audit log (R805) is never erased and admin reads it although DR36 refuses admin, so it holds ids and field names only, never a value or a name.
+         */
+        get: operations["getStaffHours"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/staff-leaves": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the leaves
+         * @description Addition to the cahier (GES-06, screen A26; L2; the table has no route for HR files). DR36: Direction and RH read; every other role gets 403, admin and operations included. Nobody reads their own file as such (no self-service). The latest `first_day` first, then `id`, cursor pagination, whatever the status. An unknown `staff_file_id` gives an empty page. The first page (no `cursor`) is written in the audit log (`staffLeaves.read`, with the file id, or `all`). The audit log (R805) is never erased and admin reads it although DR36 refuses admin, so it holds ids and field names only, never a value or a name.
+         */
+        get: operations["listStaffLeaves"];
+        put?: never;
+        /**
+         * Record the request of a leave
+         * @description Addition to the cahier (GES-06, screen A26; L2; the table has no route for HR files). DR36: RH (`hr`) only; every other role gets 403, management, admin and operations included. RH records the request, then decides it (`updateStaffLeave`); it starts `requested`. PROVISIONAL: no balance and no quota (no rule). Refusals, with nothing written: 400 VALIDATION_FAILED on `last_day` with `invalid` (before `first_day`, or more than 366 days, both ends counted); 422 RULE_REFUSED on `staff_file_id` with `staffNotFound`, or with `outsideEmployment` on `first_day` (before `hired_on`) or on `last_day` (after `left_on`); 409 STATE_CONFLICT on `first_day` with `leaveOverlap` (another leave of the person, `requested` or `approved`, shares a day). A call sent twice is stopped by `leaveOverlap`. Written in the audit log (`staffLeave.added`). The audit log (R805) is never erased and admin reads it although DR36 refuses admin, so it holds ids and field names only, never a value or a name.
+         */
+        post: operations["createStaffLeave"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/staff-leaves/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Approve, refuse or cancel a leave
+         * @description Addition to the cahier (GES-06, screen A26; L2; the table has no route for HR files). DR36: RH (`hr`) only; every other role gets 403, management, admin and operations included. `requested` becomes `approved`, `refused` or `canceled`; `approved` becomes `canceled`; `refused` and `canceled` are final. Replay by state: the status the leave already has writes nothing and answers 200. Any other move: 409 STATE_CONFLICT on `status` with `alreadyDecided`. Unknown id: 404. Written in the audit log (`staffLeave.decided`, with the leave id, without the outcome or the kind). The audit log (R805) is never erased and admin reads it although DR36 refuses admin, so it holds ids and field names only, never a value or a name.
+         */
+        patch: operations["updateStaffLeave"];
+        trace?: never;
+    };
+    "/v1/staff-shifts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the clocked shifts
+         * @description Addition to the cahier (GES-06, screen A26; L2; the table has no route for HR files). DR36: Direction and RH read; every other role gets 403, admin and operations included. Nobody reads their own file as such (no self-service). The shifts whose `work_day` is in the period, removed ones left out, the latest `started_at` first, then `id`, cursor pagination. An unknown `staff_file_id` gives an empty page. The first page (no `cursor`) is written in the audit log (`staffShifts.read`, with the file id or `all`, `from` and `to`). The audit log (R805) is never erased and admin reads it although DR36 refuses admin, so it holds ids and field names only, never a value or a name.
+         */
+        get: operations["listStaffShifts"];
+        put?: never;
+        /**
+         * Record a shift
+         * @description Addition to the cahier (GES-06, screen A26; L2; the table has no route for HR files). DR36: RH (`hr`) only; every other role gets 403, management, admin and operations included. Clocking is typed by RH. Without `ended_at` the person is still at work. A break is two shifts. PROVISIONAL: whole minutes, 24 hours at most, never in the future. Refusals, with nothing written: 400 VALIDATION_FAILED with `invalid` on `started_at` or `ended_at` (seconds other than zero) or on `ended_at` (not after `started_at`); 422 RULE_REFUSED on `staff_file_id` with `staffNotFound`, on `started_at` or `ended_at` with `future`, on `ended_at` with `tooLong` (more than 24 hours), or on `started_at` with `outsideEmployment` (the work day is before `hired_on` or after `left_on`); 409 STATE_CONFLICT on `started_at` with `shiftOverlap` (it shares time with another shift of the person; an open shift runs with no end). A call sent twice is stopped by `shiftOverlap`. Written in the audit log (`staffShift.added`). The audit log (R805) is never erased and admin reads it although DR36 refuses admin, so it holds ids and field names only, never a value or a name.
+         */
+        post: operations["createStaffShift"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/staff-shifts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a shift
+         * @description Addition to the cahier (GES-06, screen A26; L2; the table has no route for HR files). DR36: RH (`hr`) only; every other role gets 403, management, admin and operations included. The shift leaves the lists and the hours. Its row is kept, so that pay can always be explained. Sent again, the answer is 204 and nothing is written. Unknown id: 404. Written in the audit log once (`staffShift.removed`, with the shift id). The audit log (R805) is never erased and admin reads it although DR36 refuses admin, so it holds ids and field names only, never a value or a name.
+         */
+        delete: operations["removeStaffShift"];
+        options?: never;
+        head?: never;
+        /**
+         * End an open shift
+         * @description Addition to the cahier (GES-06, screen A26; L2; the table has no route for HR files). DR36: RH (`hr`) only; every other role gets 403, management, admin and operations included. Only the end of an OPEN shift can be set. A closed shift is never edited: remove it (`removeStaffShift`), then add the right one. Replay by state: the end the shift already has writes nothing and answers 200. Refusals, with nothing written: 400 VALIDATION_FAILED on `ended_at` with `invalid` (seconds other than zero, or not after `started_at`); 422 RULE_REFUSED on `ended_at` with `future` or `tooLong` (more than 24 hours after `started_at`); 409 STATE_CONFLICT on `ended_at` with `alreadyEnded` (closed with another end) or `shiftOverlap`. Unknown or removed shift: 404. Written in the audit log (`staffShift.ended`). The audit log (R805) is never erased and admin reads it although DR36 refuses admin, so it holds ids and field names only, never a value or a name.
+         */
+        patch: operations["updateStaffShift"];
         trace?: never;
     };
     "/v1/staff/invitations/accept": {
@@ -4905,6 +5194,32 @@ export interface components {
             /** @description R505. A pickup made impossible by the customer. */
             travel_fee_millimes: components["schemas"]["Money"];
         };
+        /** @description XA3 (PRO-07, screen P08). A key as the merchant space lists it. Never the key itself, only its last 4 characters. */
+        ApiKey: {
+            created_at: components["schemas"]["UtcTimestamp"];
+            id: components["schemas"]["ResourceId"];
+            /** @description The last request made with the key, to the minute. Null when it was never used. */
+            last_used_at: components["schemas"]["UtcTimestamp"] | null;
+            last4: string;
+            mode: components["schemas"]["ApiKeyMode"];
+            name: string;
+            /** @description Since when the key no longer works. Null for a key that works. A key is also revoked when the person who created it leaves the company (PROVISIONAL, cahier silent). */
+            revoked_at: components["schemas"]["UtcTimestamp"] | null;
+        };
+        ApiKeyCreated: {
+            key: components["schemas"]["ApiKey"];
+            /** @description The key, shown in this answer only. The server keeps its hash and can never show it again. */
+            secret: string;
+        };
+        ApiKeyInput: {
+            mode: components["schemas"]["ApiKeyMode"];
+            name: string;
+        };
+        /**
+         * @description XA3 (PRO-07). `live` makes real orders. `test` is the test environment: the same routes, checks and prices, but the order is kept apart and is never a delivery, an invoice or an amount due.
+         * @enum {string}
+         */
+        ApiKeyMode: "live" | "test";
         /** @description R207. One surcharge inside a price: its name, what it adds to one order and its ceiling, all shown before the customer validates. `millimes` is never above `ceiling_millimes`. */
         AppliedSurcharge: {
             ceiling_millimes: components["schemas"]["Money"];
@@ -6193,39 +6508,39 @@ export interface components {
         DocumentInput: {
             /**
              * Format: date
-             * @description The last day the paper is valid. Refused for a kind without an expiry date (PROVISIONAL: only `contract`, `driver_document` and `vehicle_document` have one). The retention period of the upload starts at the end of this day when that is later than the upload.
+             * @description The last day the paper is valid. Refused for a kind without an expiry date (PROVISIONAL: only `contract`, `driver_document`, `vehicle_document` and `staff_document` have one). The retention period of the upload starts at the end of this day when that is later than the upload.
              */
             expires_on?: string;
             /** Format: binary */
             file: string;
             kind: components["schemas"]["DocumentUploadKind"];
-            /** @description The order, customer record, driver, vehicle or expense of the fleet the kind is linked to. */
+            /** @description The order, customer record, driver, vehicle, expense of the fleet or HR file the kind is linked to. */
             link_id: components["schemas"]["ResourceId"];
         };
         /**
-         * @description `invoice`, `credit_note` (issued only) and `delivery_proof` come from their own source. `driver_document` (identity card, licence, bank details) and `vehicle_document` (registration, insurance, photo of the vehicle) are uploads or papers of a driver application. The others are uploads. `expense_receipt` (GES-07) is the receipt of an expense of the fleet. Who reads, adds and removes each kind: `listDocuments`.
+         * @description `invoice`, `credit_note` (issued only) and `delivery_proof` come from their own source. `driver_document` (identity card, licence, bank details) and `vehicle_document` (registration, insurance, photo of the vehicle) are uploads or papers of a driver application. The others are uploads. `expense_receipt` (GES-07) is the receipt of an expense of the fleet and `staff_document` (GES-06, DR36) a paper of an HR file. Who reads, adds and removes each kind: `listDocuments`.
          * @enum {string}
          */
-        DocumentKind: "invoice" | "credit_note" | "delivery_proof" | "order_document" | "customer_document" | "contract" | "driver_document" | "vehicle_document" | "expense_receipt";
+        DocumentKind: "invoice" | "credit_note" | "delivery_proof" | "order_document" | "customer_document" | "contract" | "driver_document" | "vehicle_document" | "expense_receipt" | "staff_document";
         DocumentLink: {
             id: components["schemas"]["ResourceId"];
-            /** @description The tracking number of the order, the name of the customer (of an invoice, its buyer as written), the name of the driver, or the plate, the name and the driver of the vehicle, those it has. Of an expense (PROVISIONAL): its day (`YYYY-MM-DD`), then the plate of its vehicle and its supplier, those it has, joined as for a vehicle. Empty when that name was erased. */
+            /** @description The tracking number of the order, the name of the customer (of an invoice, its buyer as written), the name of the driver, or the plate, the name and the driver of the vehicle, those it has. Of an expense (PROVISIONAL): its day (`YYYY-MM-DD`), then the plate of its vehicle and its supplier, those it has, joined as for a vehicle. Of an HR file: its full name. Empty when that name was erased. */
             label: string;
             type: components["schemas"]["DocumentLinkType"];
         };
         DocumentLinkOption: {
             id: components["schemas"]["ResourceId"];
-            /** @description A tracking number, a name, the plate, name and driver of a vehicle, or the day, plate and supplier of an expense. Never a phone number. */
+            /** @description A tracking number, a name, the plate, name and driver of a vehicle, or the day, plate and supplier of an expense, or the full name of an HR file. Never a phone number. */
             label: string;
         };
         DocumentLinkOptionList: {
             items: components["schemas"]["DocumentLinkOption"][];
         };
         /**
-         * @description `customer` is a customer record: a merchant company or a private account. `expense` is an expense of the fleet (GES-07).
+         * @description `customer` is a customer record: a merchant company or a private account. `expense` is an expense of the fleet (GES-07), `staff` an HR file (GES-06).
          * @enum {string}
          */
-        DocumentLinkType: "order" | "customer" | "driver" | "vehicle" | "expense";
+        DocumentLinkType: "order" | "customer" | "driver" | "vehicle" | "expense" | "staff";
         DocumentPage: {
             items: components["schemas"]["Document"][];
             /** @description Pass it as `cursor` for the next page. Null on the last page. */
@@ -6240,7 +6555,7 @@ export interface components {
          * @description The kinds `createDocument` takes.
          * @enum {string}
          */
-        DocumentUploadKind: "order_document" | "customer_document" | "contract" | "driver_document" | "vehicle_document" | "expense_receipt";
+        DocumentUploadKind: "order_document" | "customer_document" | "contract" | "driver_document" | "vehicle_document" | "expense_receipt" | "staff_document";
         DriverApplication: {
             decided_at: components["schemas"]["UtcTimestamp"] | null;
             decided_by: {
@@ -8582,6 +8897,94 @@ export interface components {
             weight_declared_g: number;
             weight_measured_g: number;
         };
+        /** @description XA3 (PRO-07). An order as the merchant's software reads it. */
+        PartnerOrder: {
+            /** @description R504, R505. The fees that may be added later, never part of `total_millimes`. The order keeps these amounts, whatever the settings become. A test key gives them before a real order. */
+            announced_fees: components["schemas"]["AnnouncedFees"];
+            cod_total_millimes: components["schemas"]["Money"];
+            created_at: components["schemas"]["UtcTimestamp"];
+            /** @description The promised time, as in `Order`. Null for a test order. */
+            eta_at: components["schemas"]["UtcTimestamp"] | null;
+            id: components["schemas"]["ResourceId"];
+            parcels: components["schemas"]["PartnerParcel"][];
+            payment_mode: components["schemas"]["PaymentMode"];
+            recipient_name: string | null;
+            service: components["schemas"]["ServiceCode"];
+            status: components["schemas"]["OrderStatus"];
+            /** @description R207. Name, amount and ceiling of each surcharge inside `total_millimes`. A test key gives them before a real order. */
+            surcharges: components["schemas"]["AppliedSurcharges"];
+            /** @description True for an order made with a test key. Nobody picks it up and its status stays `received`. */
+            test: boolean;
+            total_millimes: components["schemas"]["Money"];
+            /** @description The tracking number of a real order (`TrackingNumber`), or `TEST-` and 8 characters for a test order, which the public tracking does not know. */
+            tracking_number: string;
+        };
+        /** @description XA3 (PRO-07). One order sent by the merchant's own software. The sender is the company, with the verified phone of the person who created the key. There is no quote to ask for first: the server prices the order as `createQuote` does. */
+        PartnerOrderCreate: {
+            /** @description Optional (RV-05, R504). The `retry_fee_millimes` of `announced_fees` the shop expects, as a test key or an earlier order gave it. When it is another amount now, the answer is 422 `quoteChanged` on this field and no order is made. */
+            accepted_retry_fee_millimes?: components["schemas"]["Money"];
+            /** @description Optional (RV-05, R504). The `return_fee_millimes` of `announced_fees` the shop expects, as `accepted_retry_fee_millimes`. */
+            accepted_return_fee_millimes?: components["schemas"]["Money"];
+            /** @description Optional (RV-05). The price the shop expects. When the order costs another amount, the answer is 422 `quoteChanged` on this field and no order is made. Without it the order takes the price in force, which the answer gives. */
+            accepted_total_millimes?: components["schemas"]["Money"];
+            /** @description Optional (RV-05, R505). The `travel_fee_millimes` of `announced_fees` the shop expects, as `accepted_retry_fee_millimes`. */
+            accepted_travel_fee_millimes?: components["schemas"]["Money"];
+            content: string;
+            /** @default false */
+            fragile: boolean;
+            parcel_type: components["schemas"]["ParcelTypeCode"];
+            parcels: components["schemas"]["PartnerParcelInput"][];
+            /**
+             * @description `account` needs an approved contract (R104). `cashDelivery` is not offered here, as in the import (R607, provisional).
+             * @enum {string}
+             */
+            payment_mode: "account" | "cashPickup";
+            pickup: {
+                address: string;
+                /** @description The name of an active délégation, in French, Arabic or English (case and accents do not count). */
+                city: string;
+                end_at: components["schemas"]["UtcTimestamp"];
+                /** @default  */
+                landmark: string;
+                start_at: components["schemas"]["UtcTimestamp"];
+            };
+            recipient: {
+                address: string;
+                /** @description The name of an active délégation, as `pickup.city`. */
+                city: string;
+                /** @default  */
+                instructions: string;
+                /** @default  */
+                landmark: string;
+                name: string;
+                phone: components["schemas"]["PhoneE164"];
+            };
+            /**
+             * @description `scheduled` is not offered here, as in the import (provisional).
+             * @enum {string}
+             */
+            service: "express" | "standard";
+        };
+        PartnerOrderList: {
+            items: components["schemas"]["PartnerOrder"][];
+            /** @description Pass it as `cursor` for the next page. Null on the last page. */
+            next_cursor: string | null;
+        };
+        PartnerParcel: {
+            barcode: string;
+            cod_millimes: components["schemas"]["Money"];
+            index: number;
+            status: components["schemas"]["ParcelStatus"];
+            weight_g: number;
+        };
+        PartnerParcelInput: {
+            /**
+             * @description Cash on delivery of this parcel (PRO-04), 0 when there is none.
+             * @default 0
+             */
+            cod_millimes: components["schemas"]["Money"];
+            weight_g: number;
+        };
         PasswordResetRequest: {
             /** Format: password */
             new_password: string;
@@ -9978,10 +10381,10 @@ export interface components {
             items: components["schemas"]["Setting"][];
         };
         /**
-         * @description One setting of the platform. Cash: `cash_ceiling_b2b_millimes` and `cash_ceiling_b2c_millimes` (R304, the cash one driver may hold for merchants and for individuals), `cash_warn_percent` (R701, the share of the ceiling that warns), `cash_handover_cutoff_hour` (R304, the hour in Africa/Tunis, the day after, when a handover is late), `cash_answer_hours` (48 at first, the hours a driver has to answer a cash count with a gap before it is settled without them). Risk: `auto_confirm_max_millimes` (an order above it waits for a manual confirmation), `auto_confirm_refusals_count` and `auto_confirm_refusals_days` (R209, BO-05, PROVISIONAL: a customer with that many orders refused by the recipient in that many days waits for a manual confirmation; a null count turns the check off), `mission_offer_seconds` and `mission_refusals_alert` (R303), `driver_presence_seconds` (R302), `proof_distance_alert_m` (R403), `driver_alerts_escalate_count` and `driver_alerts_window_hours` (R404). Delivery promise (SUI-01): `promise_express_hours` (hours after the pickup) and `promise_standard_days` (the midnight in Africa/Tunis that many days after the day of the pickup). Confirmation (R210, 15 and 60 minutes at first): `confirm_alert_express_minutes` and `confirm_alert_standard_minutes` (every service other than Express), the minutes an order may stay `received` before the agents are alerted. Express is always strictly sooner: a request that would break this with the other value in force is refused (`VALIDATION_FAILED`, field `value`, reason `invalid`), and an approval that would break it, because the other value changed since the request, is refused (`STATE_CONFLICT`, reason `outdated`). VAT and stamp are not in the list: they wait for the accountant's written answer (reponses-gofast.md). The accounting rights of DR34 come with the staff accounts (ADM5). Fees (RA3, BO-13), 0 to 100000000 millimes, 0 is free: `cancel_fee_millimes` (R212), `retry_fee_millimes` (R504, a new delivery attempt), `return_fee_millimes` (R504, one returned parcel) and `travel_fee_millimes` (R505, a pickup made impossible by the customer). A new attempt, a return and a travel fee keep the amount the customer was shown: the quote holds them (`Quote.announced_fees`) and the order takes them from the quote, or, without one, from the settings at its creation. The cancel fee is the setting at the cancel, and the cancel is refused when it is not the amount the customer saw. Dispatch (BO-15): `auto_dispatch_lead_minutes`, 0 to 1440. Null, the value the platform comes with, switches automatic dispatch off. A number switches it on: an order is first offered that many minutes before its window starts. Documents (GES-02), in months, 1 to 1200: `document_order_months`, `document_customer_months`, `document_contract_months`, `document_driver_months` and `document_vehicle_months`, how long an uploaded document of that kind is kept after its upload, or after the end of its expiry date when that is later; then it is erased. All null at first: the periods are not decided, and while a value is null nothing of that kind is erased.
+         * @description One setting of the platform. Cash: `cash_ceiling_b2b_millimes` and `cash_ceiling_b2c_millimes` (R304, the cash one driver may hold for merchants and for individuals), `cash_warn_percent` (R701, the share of the ceiling that warns), `cash_handover_cutoff_hour` (R304, the hour in Africa/Tunis, the day after, when a handover is late), `cash_answer_hours` (48 at first, the hours a driver has to answer a cash count with a gap before it is settled without them). Risk: `auto_confirm_max_millimes` (an order above it waits for a manual confirmation), `auto_confirm_refusals_count` and `auto_confirm_refusals_days` (R209, BO-05, PROVISIONAL: a customer with that many orders refused by the recipient in that many days waits for a manual confirmation; a null count turns the check off), `mission_offer_seconds` and `mission_refusals_alert` (R303), `driver_presence_seconds` (R302), `proof_distance_alert_m` (R403), `driver_alerts_escalate_count` and `driver_alerts_window_hours` (R404). Delivery promise (SUI-01): `promise_express_hours` (hours after the pickup) and `promise_standard_days` (the midnight in Africa/Tunis that many days after the day of the pickup). Confirmation (R210, 15 and 60 minutes at first): `confirm_alert_express_minutes` and `confirm_alert_standard_minutes` (every service other than Express), the minutes an order may stay `received` before the agents are alerted. Express is always strictly sooner: a request that would break this with the other value in force is refused (`VALIDATION_FAILED`, field `value`, reason `invalid`), and an approval that would break it, because the other value changed since the request, is refused (`STATE_CONFLICT`, reason `outdated`). VAT and stamp are not in the list: they wait for the accountant's written answer (reponses-gofast.md). The accounting rights of DR34 come with the staff accounts (ADM5). Fees (RA3, BO-13), 0 to 100000000 millimes, 0 is free: `cancel_fee_millimes` (R212), `retry_fee_millimes` (R504, a new delivery attempt), `return_fee_millimes` (R504, one returned parcel) and `travel_fee_millimes` (R505, a pickup made impossible by the customer). A new attempt, a return and a travel fee keep the amount the customer was shown: the quote holds them (`Quote.announced_fees`) and the order takes them from the quote, or, without one, from the settings at its creation. The cancel fee is the setting at the cancel, and the cancel is refused when it is not the amount the customer saw. Dispatch (BO-15): `auto_dispatch_lead_minutes`, 0 to 1440. Null, the value the platform comes with, switches automatic dispatch off. A number switches it on: an order is first offered that many minutes before its window starts. Documents (GES-02), in months, 1 to 1200: `document_order_months`, `document_customer_months`, `document_contract_months`, `document_driver_months`, `document_vehicle_months` and `document_staff_months` (the papers of an HR file, DR36), how long an uploaded document of that kind is kept after its upload, or after the end of its expiry date when that is later; then it is erased. All null at first: the periods are not decided, and while a value is null nothing of that kind is erased.
          * @enum {string}
          */
-        SettingName: "cash_ceiling_b2b_millimes" | "cash_ceiling_b2c_millimes" | "cash_warn_percent" | "cash_handover_cutoff_hour" | "cash_answer_hours" | "auto_confirm_max_millimes" | "auto_confirm_refusals_count" | "auto_confirm_refusals_days" | "mission_offer_seconds" | "mission_refusals_alert" | "driver_presence_seconds" | "proof_distance_alert_m" | "driver_alerts_escalate_count" | "driver_alerts_window_hours" | "promise_express_hours" | "promise_standard_days" | "confirm_alert_express_minutes" | "confirm_alert_standard_minutes" | "cancel_fee_millimes" | "retry_fee_millimes" | "return_fee_millimes" | "travel_fee_millimes" | "auto_dispatch_lead_minutes" | "document_order_months" | "document_customer_months" | "document_contract_months" | "document_driver_months" | "document_vehicle_months";
+        SettingName: "cash_ceiling_b2b_millimes" | "cash_ceiling_b2c_millimes" | "cash_warn_percent" | "cash_handover_cutoff_hour" | "cash_answer_hours" | "auto_confirm_max_millimes" | "auto_confirm_refusals_count" | "auto_confirm_refusals_days" | "mission_offer_seconds" | "mission_refusals_alert" | "driver_presence_seconds" | "proof_distance_alert_m" | "driver_alerts_escalate_count" | "driver_alerts_window_hours" | "promise_express_hours" | "promise_standard_days" | "confirm_alert_express_minutes" | "confirm_alert_standard_minutes" | "cancel_fee_millimes" | "retry_fee_millimes" | "return_fee_millimes" | "travel_fee_millimes" | "auto_dispatch_lead_minutes" | "document_order_months" | "document_customer_months" | "document_contract_months" | "document_driver_months" | "document_vehicle_months" | "document_staff_months";
         /**
          * @description What the integer counts. `hour` is an hour of the day (0 to 23) in Africa/Tunis; `hours`, `days`, `minutes` and `months` are durations.
          * @enum {string}
@@ -10087,6 +10490,94 @@ export interface components {
             /** @description True marks the alert handled, false opens it again. */
             handled: boolean;
         };
+        /** @description GES-06. The HR file of one person. Data minimisation: no phone, identity number, bank details, address or salary (the phone is on the account). */
+        StaffFile: {
+            /** @description The staff or driver account of the person. Null without one. */
+            account: components["schemas"]["StaffFileAccount"] | null;
+            full_name: string;
+            /**
+             * Format: date
+             * @description The first day.
+             */
+            hired_on: string;
+            id: components["schemas"]["ResourceId"];
+            job: string | null;
+            /**
+             * Format: date
+             * @description The last day, on or after `hired_on`. Null while no departure is recorded.
+             */
+            left_on: string | null;
+            /** @description True when `left_on` is null or on or after today in Africa/Tunis. */
+            present: boolean;
+            status: components["schemas"]["StaffFileStatus"];
+        };
+        /** @description A staff or driver account. No phone and no e-mail. */
+        StaffFileAccount: {
+            id: components["schemas"]["ResourceId"];
+            name: string;
+            role: components["schemas"]["StaffFileAccountRole"];
+        };
+        StaffFileAccountList: {
+            items: components["schemas"]["StaffFileAccount"][];
+        };
+        /**
+         * @description The role of the account, a `StaffRole` or `driver`.
+         * @enum {string}
+         */
+        StaffFileAccountRole: "management" | "operations" | "agent" | "logistics" | "customer_service" | "accountant" | "cashier" | "admin" | "hr" | "driver";
+        /** @description Only the fields sent change. At least one is required. Null empties `account_id`, `job` or `left_on`. */
+        StaffFileChange: {
+            account_id?: components["schemas"]["ResourceId"] | null;
+            full_name?: components["schemas"]["StaffFileName"];
+            /** Format: date */
+            hired_on?: string;
+            job?: components["schemas"]["StaffFileJob"] | null;
+            left_on?: string | null;
+            status?: components["schemas"]["StaffFileStatus"];
+        };
+        StaffFileCreate: {
+            account_id?: components["schemas"]["ResourceId"] | null;
+            full_name: components["schemas"]["StaffFileName"];
+            /** Format: date */
+            hired_on: string;
+            job?: components["schemas"]["StaffFileJob"] | null;
+            status: components["schemas"]["StaffFileStatus"];
+        };
+        /** @description The job, as RH writes it. Trimmed. */
+        StaffFileJob: string;
+        StaffFileList: {
+            items: components["schemas"]["StaffFile"][];
+            /** @description How many leaves wait for a decision (`requested`), over ALL the people, whatever the page and the filters. */
+            leaves_requested: number;
+            /** @description Pass it as `cursor` for the next page. Null on the last page. */
+            next_cursor: string | null;
+        };
+        /** @description The full name. Trimmed. */
+        StaffFileName: string;
+        /** @description A person as named on a leave, a shift or the hours. */
+        StaffFileRef: {
+            /** @description The id of the HR file. */
+            id: components["schemas"]["ResourceId"];
+            /** @description The `full_name` of the file. */
+            name: string;
+        };
+        /**
+         * @description D3. An employee or an independent.
+         * @enum {string}
+         */
+        StaffFileStatus: "employee" | "independent";
+        StaffHours: {
+            items: components["schemas"]["StaffHoursRow"][];
+        };
+        StaffHoursRow: {
+            /** @description The different work days that have a closed shift. */
+            days: number;
+            /** @description The minutes of the closed shifts of the period. */
+            minutes: number;
+            /** @description The shifts of the period still open, counted in neither `minutes` nor `days`. */
+            open: number;
+            staff: components["schemas"]["StaffFileRef"];
+        };
         /** @description The last invitation, while it has not been accepted. The link itself is never in an answer. */
         StaffInvitation: {
             /**
@@ -10124,13 +10615,94 @@ export interface components {
         };
         /** @description The secret of the link in the invitation e-mail. Sent in the body, never in a URL the server sees. */
         StaffInvitationToken: string;
+        StaffLeave: {
+            created_at: components["schemas"]["UtcTimestamp"];
+            /** @description Calendar days from `first_day` to `last_day`, both counted. PROVISIONAL, no working-day rule. */
+            days: number;
+            /** @description When the status last changed from `requested` or `approved`. Null while `requested`. */
+            decided_at: components["schemas"]["UtcTimestamp"] | null;
+            /** @description Who made that change. Null while `requested`. */
+            decided_by: components["schemas"]["StaffLeaveDecider"] | null;
+            /** Format: date */
+            first_day: string;
+            id: components["schemas"]["ResourceId"];
+            kind: components["schemas"]["StaffLeaveKind"];
+            /**
+             * Format: date
+             * @description Included.
+             */
+            last_day: string;
+            note: string | null;
+            staff: components["schemas"]["StaffFileRef"];
+            status: components["schemas"]["StaffLeaveStatus"];
+        };
+        StaffLeaveChange: {
+            /** @enum {string} */
+            status: "approved" | "refused" | "canceled";
+        };
+        StaffLeaveCreate: {
+            /** Format: date */
+            first_day: string;
+            kind: components["schemas"]["StaffLeaveKind"];
+            /**
+             * Format: date
+             * @description Included.
+             */
+            last_day: string;
+            note?: components["schemas"]["StaffLeaveNote"] | null;
+            staff_file_id: components["schemas"]["ResourceId"];
+        };
+        StaffLeaveDecider: {
+            /** @description The account that decided. */
+            id: components["schemas"]["ResourceId"];
+            /** @description The name of that account today. Null once the identity is erased (R105). */
+            name: string | null;
+        };
+        /** @enum {string} */
+        StaffLeaveKind: "paid" | "sick" | "unpaid" | "other";
+        StaffLeaveList: {
+            items: components["schemas"]["StaffLeave"][];
+            /** @description Pass it as `cursor` for the next page. Null on the last page. */
+            next_cursor: string | null;
+        };
+        /** @description Trimmed. */
+        StaffLeaveNote: string;
+        /** @enum {string} */
+        StaffLeaveStatus: "requested" | "approved" | "refused" | "canceled";
         /** @description R3, B2 (26a). A staff member's free-text reason, stored as the note of the event (`reason_note`), never shown to the customer or the recipient (R405). 1 to 500 characters: a technical cap, not a business value (RV-07); a NUL character answers 400 VALIDATION_FAILED (RV-22). */
         StaffReason: string;
         /**
-         * @description ADM5 (DR33, #227). The role of a member of the internal teams, one per person, as the columns of "Rôles et droits" name them: Direction, Responsable des opérations, Agent de commandes, Responsable logistique, Service client, Comptable, Caissier, Administrateur, Gestionnaire RH (`hr`; the documents routes, DR31, are open to it; its HR files, DR36, are L2). A driver is not here: a driver has a profile and signs in to the driver app.
+         * @description ADM5 (DR33, #227). The role of a member of the internal teams, one per person, as the columns of "Rôles et droits" name them: Direction, Responsable des opérations, Agent de commandes, Responsable logistique, Service client, Comptable, Caissier, Administrateur, Gestionnaire RH (`hr`; the documents routes, DR31, and the HR files, DR36, are open to it). A driver is not here: a driver has a profile and signs in to the driver app.
          * @enum {string}
          */
         StaffRole: "management" | "operations" | "agent" | "logistics" | "customer_service" | "accountant" | "cashier" | "admin" | "hr";
+        StaffShift: {
+            /** @description Null while the person is still at work. */
+            ended_at: components["schemas"]["UtcTimestamp"] | null;
+            id: components["schemas"]["ResourceId"];
+            /** @description From `started_at` to `ended_at`. Null while open. */
+            minutes: number | null;
+            staff: components["schemas"]["StaffFileRef"];
+            started_at: components["schemas"]["UtcTimestamp"];
+            /**
+             * Format: date
+             * @description The day of `started_at` in Africa/Tunis.
+             */
+            work_day: string;
+        };
+        StaffShiftChange: {
+            ended_at: components["schemas"]["UtcTimestamp"];
+        };
+        StaffShiftCreate: {
+            ended_at?: components["schemas"]["UtcTimestamp"] | null;
+            staff_file_id: components["schemas"]["ResourceId"];
+            started_at: components["schemas"]["UtcTimestamp"];
+        };
+        StaffShiftList: {
+            items: components["schemas"]["StaffShift"][];
+            /** @description Pass it as `cursor` for the next page. Null on the last page. */
+            next_cursor: string | null;
+        };
         /** @description The back-office sign-in (T60): the e-mail or phone, the password and the 6 digits of the authenticator app. */
         StaffSignInRequest: {
             /** @description The 6 digits of the authenticator app (TOTP, 30 s). */
@@ -11220,6 +11792,12 @@ export interface components {
         /** @description The round. */
         RoundId: string;
         SettingChangeId: string;
+        /** @description The id of an HR file. */
+        StaffFileId: string;
+        /** @description The id of a leave. */
+        StaffLeaveId: string;
+        /** @description The id of a shift. */
+        StaffShiftId: string;
         StaffUserId: string;
         /** @description A surcharge. */
         SurchargeCode: components["schemas"]["SurchargeCode"];
@@ -13056,9 +13634,9 @@ export interface operations {
                 kind?: components["schemas"]["DocumentKind"][];
                 /** @description Page size. Default 20, maximum 100. Both are provisional values of the settings; the schema keeps the provisional maximum. */
                 limit?: components["parameters"]["Limit"];
-                /** @description The id of that order, customer record, driver, vehicle or expense. Goes with `link_type`. */
+                /** @description The id of that order, customer record, driver, vehicle, expense or HR file. Goes with `link_type`. */
                 link_id?: components["schemas"]["ResourceId"];
-                /** @description With `link_id`, keeps the documents of one order, customer, driver, vehicle or expense. One without the other is 400. */
+                /** @description With `link_id`, keeps the documents of one order, customer, driver, vehicle, expense or HR file. One without the other is 400. */
                 link_type?: components["schemas"]["DocumentLinkType"];
                 /** @description Repeatable. The kinds whose label, in the reader's language, matches the typed text: a document of one of them matches as well as one that matches `q`. Ignored without `q`. */
                 match_kind?: components["schemas"]["DocumentKind"][];
@@ -14895,6 +15473,83 @@ export interface operations {
             500: components["responses"]["InternalError"];
         };
     };
+    listApiKeys: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The keys. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiKey"][];
+                };
+            };
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createApiKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApiKeyInput"];
+            };
+        };
+        responses: {
+            /** @description The key, shown once. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiKeyCreated"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            422: components["responses"]["RuleRefused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    revokeApiKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["schemas"]["ResourceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Revoked. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
     getMyBalance: {
         parameters: {
             query?: never;
@@ -15429,6 +16084,29 @@ export interface operations {
             403: components["responses"]["AccessDenied"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["StateConflict"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listTestOrders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The test orders. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerOrder"][];
+                };
+            };
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
             500: components["responses"]["InternalError"];
         };
     };
@@ -16548,6 +17226,98 @@ export interface operations {
             403: components["responses"]["AccessDenied"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["StateConflict"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listPartnerOrders: {
+        parameters: {
+            query?: {
+                /** @description The `next_cursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Page size. Default 20, maximum 100. Both are provisional values of the settings; the schema keeps the provisional maximum. */
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of orders. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerOrderList"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            429: components["responses"]["TooManyAttempts"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createPartnerOrder: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID chosen by the client for one attempt. Kept 24 h with a fingerprint of the request. Same key and same content returns the first answer and does nothing again (R202). Same key and other content gives 409 KEY_REUSED. A second call that arrives while the first is running waits for it and gets the same answer; if the first is still running after the wait (30 s), 409 STATE_CONFLICT with the field `request` and the reason `busy` (#193): ask again with the same key. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PartnerOrderCreate"];
+            };
+        };
+        responses: {
+            /** @description The order is created. A replay with the same key and content answers 201 with the same body. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerOrder"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            409: components["responses"]["StateConflictOrKeyReused"];
+            422: components["responses"]["RuleRefused"];
+            429: components["responses"]["TooManyAttempts"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getPartnerOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["schemas"]["ResourceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The order. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerOrder"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyAttempts"];
             500: components["responses"]["InternalError"];
         };
     };
@@ -18212,6 +18982,410 @@ export interface operations {
             };
             401: components["responses"]["AuthRequired"];
             403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listStaffFileAccounts: {
+        parameters: {
+            query: {
+                /** @description The text to look for. Trimmed; only spaces finds nothing. */
+                q: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description At most 10 accounts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffFileAccountList"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listStaffFiles: {
+        parameters: {
+            query?: {
+                /** @description The `next_cursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Page size. Default 20, maximum 100. Both are provisional values of the settings; the schema keeps the provisional maximum. */
+                limit?: components["parameters"]["Limit"];
+                /** @description True keeps the people with `left_on` null or on or after today in Africa/Tunis, false those who have left. Without it, all of them. */
+                present?: boolean;
+                /** @description Keeps the files whose `full_name` contains this text, letter case ignored. Trimmed; only spaces is no filter. */
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffFileList"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createStaffFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffFileCreate"];
+            };
+        };
+        responses: {
+            /** @description The file is opened. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffFile"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            409: components["responses"]["StateConflict"];
+            422: components["responses"]["RuleRefused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getStaffFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The id of an HR file. */
+                id: components["parameters"]["StaffFileId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffFile"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    updateStaffFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The id of an HR file. */
+                id: components["parameters"]["StaffFileId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffFileChange"];
+            };
+        };
+        responses: {
+            /** @description The file as it is now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffFile"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
+            422: components["responses"]["RuleRefused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getStaffHours: {
+        parameters: {
+            query: {
+                /** @description First work day (Africa/Tunis), included. */
+                from: string;
+                /** @description Last work day (Africa/Tunis), included. Before `from`, or a period of more than 366 days, is a 400 (`invalid` on `to`). */
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The hours. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffHours"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listStaffLeaves: {
+        parameters: {
+            query?: {
+                /** @description The `next_cursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Page size. Default 20, maximum 100. Both are provisional values of the settings; the schema keeps the provisional maximum. */
+                limit?: components["parameters"]["Limit"];
+                /** @description Keeps the leaves of one person. */
+                staff_file_id?: components["schemas"]["ResourceId"];
+                /** @description Repeatable. Keeps the leaves in any of these states. */
+                status?: components["schemas"]["StaffLeaveStatus"][];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffLeaveList"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createStaffLeave: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffLeaveCreate"];
+            };
+        };
+        responses: {
+            /** @description The leave is recorded. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffLeave"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            409: components["responses"]["StateConflict"];
+            422: components["responses"]["RuleRefused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    updateStaffLeave: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The id of a leave. */
+                id: components["parameters"]["StaffLeaveId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffLeaveChange"];
+            };
+        };
+        responses: {
+            /** @description The leave as it is now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffLeave"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listStaffShifts: {
+        parameters: {
+            query: {
+                /** @description The `next_cursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description First work day (Africa/Tunis), included. */
+                from: string;
+                /** @description Page size. Default 20, maximum 100. Both are provisional values of the settings; the schema keeps the provisional maximum. */
+                limit?: components["parameters"]["Limit"];
+                /** @description True keeps the clockings with no end (`ended_at` null), false those ended. Without it, all of them. With a period before the month shown, true finds the clockings left open in an earlier month. */
+                open?: boolean;
+                /** @description Keeps the shifts of one person. */
+                staff_file_id?: components["schemas"]["ResourceId"];
+                /** @description Last work day (Africa/Tunis), included. Before `from`, or a period of more than 366 days, is a 400 (`invalid` on `to`). */
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffShiftList"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createStaffShift: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffShiftCreate"];
+            };
+        };
+        responses: {
+            /** @description The shift is recorded. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffShift"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            409: components["responses"]["StateConflict"];
+            422: components["responses"]["RuleRefused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    removeStaffShift: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The id of a shift. */
+                id: components["parameters"]["StaffShiftId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    updateStaffShift: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The id of a shift. */
+                id: components["parameters"]["StaffShiftId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffShiftChange"];
+            };
+        };
+        responses: {
+            /** @description The shift, ended. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffShift"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
+            422: components["responses"]["RuleRefused"];
             500: components["responses"]["InternalError"];
         };
     };

@@ -190,11 +190,12 @@ describe("afterSignInPath: back to the same page with the same filters (#231)", 
 });
 
 describe("GES-02 A28 XA5 DR31: hr", () => {
-  it("lands on the documents, opens them, and nothing else", () => {
+  it("DR36 lands on HR, opens it and the documents, and nothing else", () => {
     expect(guardDecision(staff("hr"), { kind: "landing" })).toEqual({
       action: "landing",
-      slug: "documents",
+      slug: "rh",
     });
+    expect(guardDecision(staff("hr"), { kind: "slug", slug: "rh" })).toEqual({ action: "allow" });
     expect(guardDecision(staff("hr"), { kind: "slug", slug: "documents" })).toEqual({
       action: "allow",
     });
@@ -206,10 +207,11 @@ describe("GES-02 A28 XA5 DR31: hr", () => {
       action: "notFound",
     });
   });
-  it("?next= is honoured on the documents only", () => {
+  it("?next= is honoured on HR and the documents only", () => {
+    expect(afterSignInPath("hr", "/rh?onglet=conges")).toBe("/rh?onglet=conges");
     expect(afterSignInPath("hr", "/documents?q=x")).toBe("/documents?q=x");
-    expect(afterSignInPath("hr", "/commandes")).toBe("/documents");
-    expect(afterSignInPath("hr", null)).toBe("/documents");
+    expect(afterSignInPath("hr", "/commandes")).toBe("/rh");
+    expect(afterSignInPath("hr", null)).toBe("/rh");
   });
 });
 

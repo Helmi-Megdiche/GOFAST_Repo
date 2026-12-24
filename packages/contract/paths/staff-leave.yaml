@@ -1,0 +1,33 @@
+patch:
+  operationId: updateStaffLeave
+  summary: Approve, refuse or cancel a leave
+  description: >-
+    Addition to the cahier (GES-06, screen A26; L2; the table has no route for HR files). DR36: RH (`hr`) only; every other role gets 403,
+    management, admin and operations included. `requested` becomes `approved`, `refused` or `canceled`; `approved` becomes `canceled`;
+    `refused` and `canceled` are final. Replay by state: the status the leave already has writes nothing and answers 200. Any other move:
+    409 STATE_CONFLICT on `status` with `alreadyDecided`. Unknown id: 404. Written in the audit log (`staffLeave.decided`, with the leave
+    id, without the outcome or the kind). The audit log (R805) is never erased and admin reads it although DR36 refuses admin, so it holds
+    ids and field names only, never a value or a name.
+  tags: [staff-files]
+  x-roles: [hr]
+  x-replay: state
+  x-cahier: addition
+  parameters:
+    - $ref: "../parameters.yaml#/StaffLeaveId"
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema: { $ref: "../schemas/staff-file.yaml#/StaffLeaveChange" }
+  responses:
+    "200":
+      description: The leave as it is now.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/staff-file.yaml#/StaffLeave" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "409": { $ref: "../responses/errors.yaml#/StateConflict" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

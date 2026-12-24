@@ -7,6 +7,8 @@ export type Actor = {
   role: Role;
   /** GH-205: a driver session is bound to the phone that signed in (`driver_devices.id`). Absent for every other session. */
   deviceId?: string;
+  /** XA3 (PRO-07): set when the request came with an API key: `test` never makes a real order. */
+  apiKeyMode?: "live" | "test";
 };
 
 /** GH-205: how the request carries its session. `bearer` only on operations that list `driverBearer`. */
@@ -44,4 +46,12 @@ export class AnyOwner extends OwnerCheck {
   override async allows(): Promise<boolean> {
     return true;
   }
+}
+
+/**
+ * XA3 (PRO-07, EX13): reads the actor of a partner request from its `Authorization` header. Null: no working key (401). May throw
+ * the 429 of the wrong keys or of the requests of one company.
+ */
+export abstract class PartnerKeys {
+  abstract resolve(authorization: string | undefined, ip: string): Promise<Actor | null>;
 }

@@ -362,6 +362,10 @@ const EXPECTED: Record<string, Expect> = {
   // Nothing for the read-only login (names of recipients).
   "core.order_imports": { app: ["SELECT"], ro: "none", rls: true },
   "core.order_import_lines": { app: ["SELECT"], ro: "none", rls: true },
+  // XA3 (0152, PRO-07): the API keys (hashes): definers of fastgo_account_writer only, no right for any login. The test orders: the
+  // company's own under RLS, written by `record_test_order`.
+  "core.api_keys": { app: [], ro: "none", rls: true },
+  "core.partner_test_orders": { app: ["SELECT"], ro: "none", rls: true },
   // INV8 (0066): where each invoice is with TTN. Read under RLS through its invoice; written by the TTN definers of fastgo_invoice_writer.
   "gestion.ttn_submissions": { app: ["SELECT"], ro: "none", rls: true },
   // XA1 (0130, FIN-07): the invoice reminders. The app reads five columns under RLS (the finance staff); the definers of fastgo_invoice_writer
@@ -394,6 +398,10 @@ const EXPECTED: Record<string, Expect> = {
   "core.vehicle_maintenance": { app: [], ro: "none", rls: true },
   "core.equipment": { app: [], ro: "none", rls: true },
   "gestion.fleet_expenses": { app: [], ro: "none", rls: true },
+  // GES-06 (0153): HR files, leave and clocking, through the definers only
+  "gestion.staff_files": { app: [], ro: "none", rls: true },
+  "gestion.staff_leaves": { app: [], ro: "none", rls: true },
+  "gestion.staff_shifts": { app: [], ro: "none", rls: true },
   // GH-230 (0036): the failure photos. No right for the app, the worker or the read-only login: the definers of fastgo_driver_writer write
   // and read (the driver's own rows under the policy, staff through core.photo_file).
   "core.mission_photos": { app: [], ro: "none", rls: true },
@@ -430,6 +438,8 @@ const WORKER: Record<string, Rights> = {
   "gestion.audit_seals": { t: ["INSERT", "SELECT"] },
   "core.status_events": { t: ["SELECT"], c: { UPDATE: ["location"] } },
   "core.outbox": { t: ["SELECT"], c: { UPDATE: ["attempts", "payload", "processed_at"] } },
+  // XA3 (0152): the purge of the test orders older than 30 days: it reads the id and the time, and deletes.
+  "core.partner_test_orders": { t: ["DELETE"], c: { SELECT: ["created_at", "id"] } },
   // Frees the scope of an expired key (R202); the freeze trigger lets only the worker null it.
   "core.orders": { c: { SELECT: ["id", "idempotency_scope"], UPDATE: ["idempotency_scope"] } },
 };
@@ -541,6 +551,7 @@ const ERASER: Record<string, Rights> = {
         "document_customer_months",
         "document_driver_months",
         "document_order_months",
+        "document_staff_months", // GES-06 (0153)
         "document_vehicle_months",
       ],
     },
@@ -619,6 +630,36 @@ const PUBLIC_READER: Record<string, Rights> = {
 // account. It reads no order column but the scope and its owner. MER6 (0076): it writes a status and a phone only to erase a never-used
 // invite; remove_member checks that it is the caller's company (the policy alone does not, #387).
 const ACCOUNT_WRITER: Record<string, Rights> = {
+  // GES-06 (0153): the definers of the HR files, leave and clocking (never a DELETE).
+  "gestion.staff_files": {
+    t: ["SELECT"],
+    c: {
+      INSERT: ["account_id", "created_at", "full_name", "hired_on", "job", "status"],
+      UPDATE: ["account_id", "full_name", "hired_on", "job", "left_on", "status"],
+    },
+  },
+  "gestion.staff_leaves": {
+    t: ["SELECT"],
+    c: {
+      INSERT: [
+        "created_at",
+        "created_by",
+        "first_day",
+        "kind",
+        "last_day",
+        "note",
+        "staff_file_id",
+      ],
+      UPDATE: ["decided_at", "decided_by", "status"],
+    },
+  },
+  "gestion.staff_shifts": {
+    t: ["SELECT"],
+    c: {
+      INSERT: ["created_at", "created_by", "ended_at", "staff_file_id", "started_at"],
+      UPDATE: ["ended_at", "removed_at", "removed_by"],
+    },
+  },
   // MER6 (0076, PRO-01): the team definers: the members of a company (never a DELETE).
   "core.company_members": {
     c: {
@@ -627,9 +668,13 @@ const ACCOUNT_WRITER: Record<string, Rights> = {
       UPDATE: ["removed_at", "role"],
     },
   },
+  // XA3 (0152, PRO-07): the API keys (never deleted) and the test orders (the oldest above the cap are).
+  "core.api_keys": { t: ["INSERT", "SELECT"], c: { UPDATE: ["last_used_at", "revoked_at"] } },
+  "core.partner_test_orders": { t: ["DELETE", "INSERT", "SELECT"] },
   "core.accounts": {
     c: {
       SELECT: [
+        "closed_at", // 0152: since when a key of a closed account is revoked
         "email",
         "email_verified_at", // 0103 (#213): release_unproved_email and set_verified_email
         "full_name",
@@ -1253,6 +1298,8 @@ const ORDER_WRITER: Record<string, Rights> = {
     c: { SELECT: ["billing_address_id", "id", "legal_name", "status", "suspended_at"] },
   },
   // GES-02 (0133): the documents library: its uploads, the proof images and the papers of the accepted applications.
+  // GES-06 (0153): the library names the person of an HR file.
+  "gestion.staff_files": { c: { SELECT: ["full_name", "id"] } },
   "core.documents": {
     c: {
       SELECT: [
@@ -1268,6 +1315,7 @@ const ORDER_WRITER: Record<string, Rights> = {
         "kind",
         "order_id",
         "removed_at",
+        "staff_file_id", // GES-06 (0153)
         "vehicle_id", // GES-03 (0142)
       ],
       INSERT: [
@@ -1282,6 +1330,7 @@ const ORDER_WRITER: Record<string, Rights> = {
         "id",
         "kind",
         "order_id",
+        "staff_file_id",
         "vehicle_id",
       ],
       UPDATE: ["removed_at", "removed_by"],
@@ -1690,6 +1739,7 @@ const ORDER_WRITER: Record<string, Rights> = {
         "document_customer_months",
         "document_driver_months",
         "document_order_months",
+        "document_staff_months", // GES-06 (0153)
         "document_vehicle_months",
         "driver_presence_seconds",
         "mission_offer_seconds",
@@ -1831,6 +1881,7 @@ const SETTING_COLUMNS = [
   "document_customer_months",
   "document_driver_months",
   "document_order_months",
+  "document_staff_months", // GES-06 (0153)
   "document_vehicle_months",
   "driver_alerts_escalate_count",
   "driver_alerts_window_hours",

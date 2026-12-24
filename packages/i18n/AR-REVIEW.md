@@ -38,6 +38,7 @@ native-speaker review before release (CLAUDE.md).
 | `account.home.slots.toSettle` | المبالغ المستحقة | À régler | [ ] |
 | `account.home.title` | حسابي | Mon compte | [ ] |
 | `account.nav.addresses` | العناوين | Adresses | [ ] |
+| `account.nav.api` | API | API | [ ] |
 | `account.nav.claims` | الشكاوى | Réclamations | [ ] |
 | `account.nav.cod` | الدفع عند الاستلام | Paiements à la livraison | [ ] |
 | `account.nav.company` | مؤسستي | Mon entreprise | [ ] |
@@ -93,6 +94,69 @@ native-speaker review before release (CLAUDE.md).
 | `addressBook.removeDialog.recipientTitle` | حذف هذا المستلم؟ | Supprimer ce destinataire ? | [ ] |
 | `addressBook.removeFailed` | فشل الحذف. حاول مرة أخرى. | La suppression a échoué. Réessayez. | [ ] |
 | `addressBook.title` | العناوين والمستلمون | Adresses et destinataires | [ ] |
+| `apiDocs.auth.text` | أرسل المفتاح في ترويسة Authorization مع كل طلب، من خادم فقط. لا تُقبل جلسة المتصفح. | Envoyez la clé dans l'en-tête Authorization de chaque requête, depuis un serveur seulement. Une session de navigateur n'est pas acceptée. | [ ] |
+| `apiDocs.auth.title` | المفتاح | La clé | [ ] |
+| `apiDocs.back` | العودة إلى المفاتيح | Retour aux clés | [ ] |
+| `apiDocs.base.text` | تبدأ كل العناوين هكذا. | Toutes les adresses commencent ainsi. | [ ] |
+| `apiDocs.base.title` | العنوان الأساسي | Adresse de base | [ ] |
+| `apiDocs.create.fees` | يعطي الرد أيضًا <code>surcharges</code>، أي الزيادات المشمولة في السعر مع سقفها، و<code>announced_fees</code>، أي الرسوم التي قد تضاف لاحقًا: محاولة توصيل جديدة، أو إرجاع، أو استلام تعذّر. أنشئ الطلب أولًا بمفتاح تجريبي لتراها قبل طلب حقيقي. | La réponse donne aussi <code>surcharges</code>, les majorations comprises dans le prix avec leur plafond, et <code>announced_fees</code>, les frais qui peuvent s'ajouter ensuite : nouvelle tentative de livraison, retour, enlèvement rendu impossible. Créez d'abord la commande avec une clé de test pour les voir avant une vraie commande. | [ ] |
+| `apiDocs.create.note` | استبدل تواريخ المثال بموعد قادم. | Les dates de l'exemple sont à remplacer par un créneau à venir. | [ ] |
+| `apiDocs.create.text` | يعطي الرد 201 رقم التتبع والسعر والطرود. المبالغ بالمليم (48500 = 48.500 دينار). الأوقات بالتوقيت العالمي UTC. | La réponse 201 donne le numéro de suivi, le prix et les colis. Les montants sont en millimes (48500 = 48,500 TND). Les heures sont en UTC. | [ ] |
+| `apiDocs.create.title` | إنشاء طلب | Créer une commande | [ ] |
+| `apiDocs.errors.meaning` | المعنى | Signification | [ ] |
+| `apiDocs.errors.s400` | حقل ناقص أو غير صالح. | Un champ manque ou n'est pas valide. | [ ] |
+| `apiDocs.errors.s401` | مفتاح مفقود أو مجهول أو مُبطل. | Clé absente, inconnue ou révoquée. | [ ] |
+| `apiDocs.errors.s404` | طلب مجهول: ويشمل طلب مؤسسة أخرى أو طلبًا من الوضع الآخر غير وضع المفتاح. | Commande inconnue : aussi celle d'une autre entreprise, ou d'un autre mode que celui de la clé. | [ ] |
+| `apiDocs.errors.s409` | <code>KEY_REUSED</code>: المعرّف نفسه مع محتوى آخر. <code>STATE_CONFLICT</code> (<code>busy</code>): أعد الإرسال بالمعرّف نفسه. | <code>KEY_REUSED</code> : même Idempotency-Key avec un autre corps. <code>STATE_CONFLICT</code> (<code>busy</code>) : renvoyez avec la même clé. | [ ] |
+| `apiDocs.errors.s422` | قاعدة ترفض الطلب. تبيّن <code>fields</code> الموضع والسبب، مثل <code>outOfZone</code> أو <code>slotInvalid</code> أو <code>quoteChanged</code>. | Une règle refuse la commande. <code>fields</code> dit où et pourquoi, par exemple <code>outOfZone</code>, <code>slotInvalid</code> ou <code>quoteChanged</code>. | [ ] |
+| `apiDocs.errors.s429` | طلبات كثيرة جدًا. انتظر عدد الثواني المذكور في ترويسة <code>Retry-After</code>. | Trop de requêtes. Attendez le nombre de secondes de l'en-tête <code>Retry-After</code>. | [ ] |
+| `apiDocs.errors.status` | الحالة | Statut | [ ] |
+| `apiDocs.errors.text` | يعطي الخطأ رمزًا <code>code</code>، و<code>fields</code> تذكر الحقل والسبب. | Une erreur donne un <code>code</code>, et <code>fields</code> avec le champ et la raison. | [ ] |
+| `apiDocs.errors.title` | الأخطاء | Les erreurs | [ ] |
+| `apiDocs.fields.acceptedRetryFee` | الرسوم المتوقعة لمحاولة توصيل جديدة بالمليم، كما في <code>announced_fees</code>. إذا اختلفت، لا يُنشأ أي طلب (<code>quoteChanged</code>). | Frais attendus d'une nouvelle tentative de livraison, en millimes, comme dans <code>announced_fees</code>. S'ils diffèrent, aucune commande n'est créée (<code>quoteChanged</code>). | [ ] |
+| `apiDocs.fields.acceptedReturnFee` | الرسوم المتوقعة لإرجاع طرد، بالقاعدة نفسها. | Frais attendus du retour d'un colis, avec la même règle. | [ ] |
+| `apiDocs.fields.acceptedTotal` | السعر المنتظر بالمليم. إذا اختلف فلن يُنشأ أي طلب (<code>quoteChanged</code>). | Prix attendu en millimes. S'il diffère, aucune commande n'est créée (<code>quoteChanged</code>). | [ ] |
+| `apiDocs.fields.acceptedTravelFee` | الرسوم المتوقعة لاستلام تعذّر، بالقاعدة نفسها. | Frais attendus d'un enlèvement rendu impossible, avec la même règle. | [ ] |
+| `apiDocs.fields.city` | اسم معتمدية مخدومة بالفرنسية أو العربية أو الإنجليزية. | Nom d'une délégation desservie, en français, arabe ou anglais. | [ ] |
+| `apiDocs.fields.cod` | المبلغ المطلوب تحصيله عند التسليم بالمليم. القيمة الافتراضية 0. | Somme à encaisser à la livraison, en millimes. 0 par défaut. | [ ] |
+| `apiDocs.fields.content` | محتوى الإرسالية، 300 حرف على الأكثر. | Ce que contient l'envoi, 300 caractères au plus. | [ ] |
+| `apiDocs.fields.field` | الحقل | Champ | [ ] |
+| `apiDocs.fields.fragile` | <code>true</code> إذا كانت الإرسالية قابلة للكسر. | <code>true</code> si l'envoi est fragile. | [ ] |
+| `apiDocs.fields.instructions` | تعليمات للسائق. | Consignes pour le livreur. | [ ] |
+| `apiDocs.fields.landmark` | علامة للوصول إلى العنوان. | Repère pour trouver l'adresse. | [ ] |
+| `apiDocs.fields.meaning` | المعنى | Signification | [ ] |
+| `apiDocs.fields.no` | لا | Non | [ ] |
+| `apiDocs.fields.parcelType` | <code>document</code> أو <code>small</code> أو <code>medium</code> أو <code>large</code>. | <code>document</code>, <code>small</code>, <code>medium</code> ou <code>large</code>. | [ ] |
+| `apiDocs.fields.parcels` | من طرد إلى 10 طرود. | De 1 à 10 colis. | [ ] |
+| `apiDocs.fields.paymentMode` | <code>cashPickup</code> (نقدًا عند الاستلام) أو <code>account</code> (على الحساب، بعقد معتمد). | <code>cashPickup</code> (espèces à l'enlèvement) ou <code>account</code> (compte, avec un contrat validé). | [ ] |
+| `apiDocs.fields.phone` | رقم تونسي: <code>+216</code> ثم 8 أرقام. | Numéro tunisien : <code>+216</code> puis 8 chiffres. | [ ] |
+| `apiDocs.fields.pickupAddress` | عنوان الاستلام. | Adresse d'enlèvement. | [ ] |
+| `apiDocs.fields.recipientAddress` | عنوان التسليم. | Adresse de livraison. | [ ] |
+| `apiDocs.fields.recipientName` | اسم المرسل إليه. | Nom du destinataire. | [ ] |
+| `apiDocs.fields.required` | إلزامي | Obligatoire | [ ] |
+| `apiDocs.fields.service` | <code>express</code> أو <code>standard</code>. | <code>express</code> ou <code>standard</code>. | [ ] |
+| `apiDocs.fields.slot` | بداية ونهاية موعد الاستلام بتوقيت UTC. | Début et fin du créneau d'enlèvement, en UTC. | [ ] |
+| `apiDocs.fields.title` | الحقول | Les champs | [ ] |
+| `apiDocs.fields.weight` | وزن الطرد بالغرام. | Poids du colis en grammes. | [ ] |
+| `apiDocs.fields.yes` | نعم | Oui | [ ] |
+| `apiDocs.idempotency.text` | يتطلب كل إنشاء معرّف UUID في ترويسة Idempotency-Key. بعد انقطاع الشبكة أعد إرسال المعرّف نفسه مع المحتوى نفسه: يعود الرد الأول ولا يُنشأ شيء مرتين. ومع محتوى آخر يكون الرد 409 <code>KEY_REUSED</code>. يُحتفظ بالمعرّف 24 ساعة، ولكل من المفاتيح التجريبية والحقيقية معرّفاتها. | Chaque création demande un UUID dans l'en-tête Idempotency-Key. Après une coupure réseau, renvoyez le même UUID avec le même corps : la première réponse revient et rien n'est créé en double. Avec un autre corps, la réponse est 409 <code>KEY_REUSED</code>. Le UUID est gardé 24 heures ; les clés de test et réelles ont chacune les leurs. | [ ] |
+| `apiDocs.idempotency.title` | Idempotency-Key | Idempotency-Key | [ ] |
+| `apiDocs.intro` | أرسل طلباتك إلى GOFAST من متجرك أو برنامجك. | Envoyez vos commandes à GOFAST depuis votre boutique ou votre logiciel. | [ ] |
+| `apiDocs.limits.keys` | 10 مفاتيح فعّالة كحد أقصى لكل مؤسسة. | 10 clés actives au maximum par entreprise. | [ ] |
+| `apiDocs.limits.rate` | 60 طلبًا في الدقيقة لكل مؤسسة، يُحتسب الحقيقي والتجريبي كل على حدة، بما فيها القراءة. | 60 requêtes par minute pour une entreprise, comptées à part pour le réel et le test, lectures comprises. | [ ] |
+| `apiDocs.limits.test` | تُمحى الطلبات التجريبية بعد 30 يومًا. | Les commandes de test sont effacées après 30 jours. | [ ] |
+| `apiDocs.limits.title` | الحدود | Les limites | [ ] |
+| `apiDocs.limits.wrongKeys` | بعد 20 مفتاحًا خاطئًا من العنوان نفسه خلال 15 دقيقة تكون الإجابة على المفتاح الخاطئ 429 بدلًا من 401. | Après 20 clés fausses depuis une même adresse en 15 minutes, une clé fausse reçoit 429 au lieu de 401. | [ ] |
+| `apiDocs.modes.live` | ينشئ مفتاح <code>fg_live_</code> طلبات حقيقية. | Une clé <code>fg_live_</code> crée de vraies commandes. | [ ] |
+| `apiDocs.modes.test` | يفحص مفتاح <code>fg_test_</code> الطلبات ويسعّرها كالحقيقية. لا تُسلَّم ولا تُفوتر ولا تُرسل بشأنها رسائل قصيرة. تُمحى بعد 30 يومًا، ولا يُحتفظ إلا بآخر 200 طلب. | Une clé <code>fg_test_</code> vérifie les commandes et calcule leur prix comme une vraie. Elles ne sont ni livrées, ni facturées, ni annoncées par SMS. Elles sont effacées après 30 jours, et seules les 200 dernières sont gardées. | [ ] |
+| `apiDocs.modes.title` | التجريبي والحقيقي | Test et réel | [ ] |
+| `apiDocs.read.text` | اقرأ طلبًا بواسطة <code>id</code>، أو القائمة بدءًا بالأحدث. القيمة الافتراضية لـ <code>limit</code> هي 20 وأقصاها 100. للصفحة التالية مرّر <code>next_cursor</code> في <code>cursor</code>، وتكون قيمته <code>null</code> في الصفحة الأخيرة. يعرض المفتاح الحقيقي كل طلبات المؤسسة الحقيقية، والمفتاح التجريبي الطلبات التجريبية. | Lisez une commande par son <code>id</code>, ou la liste, la plus récente d'abord. <code>limit</code> vaut 20 par défaut et 100 au plus. Pour la page suivante, passez <code>next_cursor</code> dans <code>cursor</code> ; il est <code>null</code> à la dernière page. Une clé réelle liste toutes les commandes réelles de l'entreprise, une clé de test les commandes de test. | [ ] |
+| `apiDocs.read.title` | قراءة الطلبات | Lire les commandes | [ ] |
+| `apiDocs.samples.base` | العنوان الأساسي | Adresse de base | [ ] |
+| `apiDocs.samples.create` | مثال على الإنشاء | Exemple de création | [ ] |
+| `apiDocs.samples.header` | الترويسة | En-tête | [ ] |
+| `apiDocs.samples.read` | أمثلة على القراءة | Exemples de lecture | [ ] |
+| `apiDocs.title` | توثيق API | Documentation de l'API | [ ] |
 | `apiEmail.emailCode.subject` | GOFAST: رمز التأكيد الخاص بك | GOFAST : votre code de confirmation | [ ] |
 | `apiEmail.emailCode.text` | رمزك هو {code}. وهو صالح لمدة {minutes} دقيقة.  أدخله في موقع GOFAST لتأكيد عنوان البريد الإلكتروني هذا.  إذا لم تطلب ذلك، فتجاهل هذه الرسالة.  GOFAST | Votre code est {code}. Il est valable {minutes} minutes.  Saisissez-le sur le site GOFAST pour confirmer cette adresse e-mail.  Si vous n'avez rien demandé, ignorez ce message.  GOFAST | [ ] |
 | `apiEmail.invoiceReminder.dueToday.subject` | GOFAST: يحلّ أجل الفاتورة {number} اليوم | GOFAST : la facture {number} arrive à échéance aujourd'hui | [ ] |
@@ -138,6 +202,64 @@ native-speaker review before release (CLAUDE.md).
 | `apiErrors.termsRequired` | يرجى قبول الشروط والأحكام لإنشاء حسابك. | Acceptez les conditions générales pour créer votre compte. | [ ] |
 | `apiErrors.tooHeavy` | أحد الطرود يتجاوز الوزن الأقصى. | Un colis dépasse le poids maximal. | [ ] |
 | `apiErrors.tooManyParcels` | عدد الطرود كبير جدًا لطلب واحد. | Il y a trop de colis pour une seule commande. | [ ] |
+| `apiKeys.adminOnly` | يدير المفاتيح أحد مسؤولي المؤسسة. | Les clés sont gérées par un administrateur de l'entreprise. | [ ] |
+| `apiKeys.columns.actions` | الإجراءات | Actions | [ ] |
+| `apiKeys.columns.created` | تاريخ الإنشاء | Création | [ ] |
+| `apiKeys.columns.key` | المفتاح | Clé | [ ] |
+| `apiKeys.columns.lastUsed` | آخر استعمال | Dernière utilisation | [ ] |
+| `apiKeys.columns.mode` | الوضع | Mode | [ ] |
+| `apiKeys.columns.name` | الاسم | Nom | [ ] |
+| `apiKeys.create` | إنشاء مفتاح | Créer une clé | [ ] |
+| `apiKeys.documentation` | التوثيق | Documentation | [ ] |
+| `apiKeys.empty` | لا توجد مفاتيح بعد. | Aucune clé pour le moment. | [ ] |
+| `apiKeys.error.retry` | أعد المحاولة | Réessayer | [ ] |
+| `apiKeys.error.title` | تعذّر تحميل مفاتيحك. | Impossible de charger vos clés. | [ ] |
+| `apiKeys.form.cancel` | إلغاء | Annuler | [ ] |
+| `apiKeys.form.mode` | الوضع | Mode | [ ] |
+| `apiKeys.form.name` | الاسم | Nom | [ ] |
+| `apiKeys.form.nameHint` | مثلاً اسم المتجر الذي سيستعمله. | Par exemple le nom de la boutique qui l'utilisera. | [ ] |
+| `apiKeys.form.submit` | أنشئ المفتاح | Créer la clé | [ ] |
+| `apiKeys.form.title` | مفتاح جديد | Nouvelle clé | [ ] |
+| `apiKeys.gone` | لم يعد هذا المفتاح موجودًا. تم تحديث القائمة. | Cette clé n'existe plus. La liste a été mise à jour. | [ ] |
+| `apiKeys.heading` | مفاتيح API | Clés API | [ ] |
+| `apiKeys.leaveNote` | تتوقف المفاتيح التي أنشأها شخص عن العمل عند مغادرته المؤسسة. | Les clés créées par une personne cessent de fonctionner quand elle quitte l'entreprise. | [ ] |
+| `apiKeys.loading` | جارٍ تحميل مفاتيحك… | Chargement de vos clés… | [ ] |
+| `apiKeys.lost` | لم يصل الرد: ربما أُنشئ المفتاح. تحقّق من القائمة وأبطل كل مفتاح لم ينسخه أحد. | La réponse n'est pas arrivée : la clé a peut-être été créée. Vérifiez la liste et révoquez toute clé que personne n'a copiée. | [ ] |
+| `apiKeys.modeHints.live` | طلباتك حقيقية: تُستلم وتُسلَّم وتُفوتر. | Vos commandes sont réelles : enlevées, livrées et facturées. | [ ] |
+| `apiKeys.modeHints.test` | تُفحص الطلبات وتُسعَّر، ولا تُسلَّم ولا تُفوتر أبدًا. | Commandes vérifiées, avec leur prix, mais jamais livrées ni facturées. | [ ] |
+| `apiKeys.modes.live` | حقيقي | Réelle | [ ] |
+| `apiKeys.modes.test` | تجريبي | Test | [ ] |
+| `apiKeys.neverUsed` | لم يُستعمل قط | Jamais utilisée | [ ] |
+| `apiKeys.revoke` | إبطال | Révoquer | [ ] |
+| `apiKeys.revokeDialog.confirm` | نعم، أبطل | Oui, révoquer | [ ] |
+| `apiKeys.revokeDialog.keep` | لا، أبقِ | Non, garder | [ ] |
+| `apiKeys.revokeDialog.text` | يتوقف المفتاح «<name></name>» عن العمل فورًا: لن يتمكن المتجر الذي يستعمله من إرسال الطلبات. لا يمكن التراجع عن هذا الإجراء. | La clé « <name></name> » cesse de fonctionner tout de suite : la boutique qui l'utilise ne pourra plus envoyer de commandes. Cette action est définitive. | [ ] |
+| `apiKeys.revokeDialog.title` | إبطال هذا المفتاح؟ | Révoquer cette clé ? | [ ] |
+| `apiKeys.revokeFailed` | لم يتأكد الإبطال. تحقّق من القائمة ثم أعد المحاولة. | La révocation n'a pas été confirmée. Vérifiez la liste, puis réessayez. | [ ] |
+| `apiKeys.revokeLabel` | إبطال {name} | Révoquer {name} | [ ] |
+| `apiKeys.revoked` | تم إبطال المفتاح. | Clé révoquée. | [ ] |
+| `apiKeys.revokedOn` | أُبطل في <date></date> | Révoquée le <date></date> | [ ] |
+| `apiKeys.secret.copied` | تم نسخ المفتاح. | Clé copiée. | [ ] |
+| `apiKeys.secret.copy` | نسخ | Copier | [ ] |
+| `apiKeys.secret.copyFailed` | تعذّر النسخ. حدّد المفتاح وانسخه. | La copie a échoué. Sélectionnez la clé et copiez-la. | [ ] |
+| `apiKeys.secret.done` | لقد نسخت المفتاح | J'ai copié la clé | [ ] |
+| `apiKeys.secret.label` | المفتاح السري | Clé secrète | [ ] |
+| `apiKeys.secret.leave` | مغادرة هذه الصفحة؟ لن يُعرض المفتاح مرة أخرى. | Quitter cette page ? La clé ne sera plus jamais affichée. | [ ] |
+| `apiKeys.secret.title` | مفتاحك الجديد «<name></name>» | Votre nouvelle clé « <name></name> » | [ ] |
+| `apiKeys.secret.warning` | انسخه قبل مغادرة هذه الصفحة: لن يُعرض مرة أخرى. احتفظ به على خادمك فقط، ولا تضعه أبدًا في صفحة ويب أو تطبيق. | Copiez-la avant de quitter cette page : elle ne sera plus jamais affichée. Gardez-la sur votre serveur seulement, jamais dans une page web ou une application. | [ ] |
+| `apiKeys.test.date` | التاريخ | Date | [ ] |
+| `apiKeys.test.empty` | لا توجد طلبات تجريبية. أنشئ مفتاحًا تجريبيًا وأرسل طلبًا من متجرك. | Aucune commande de test. Créez une clé de test et envoyez une commande depuis votre boutique. | [ ] |
+| `apiKeys.test.error` | تعذّر تحميل الطلبات التجريبية. | Impossible de charger les commandes de test. | [ ] |
+| `apiKeys.test.loading` | جارٍ تحميل الطلبات التجريبية… | Chargement des commandes de test… | [ ] |
+| `apiKeys.test.noName` | بدون اسم | Sans nom | [ ] |
+| `apiKeys.test.recipient` | المرسل إليه | Destinataire | [ ] |
+| `apiKeys.test.tableLabel` | آخر الطلبات التجريبية | Dernières commandes de test | [ ] |
+| `apiKeys.test.text` | جرّب دون إنشاء توصيل حقيقي. تظهر هنا الطلبات المرسلة بمفتاح تجريبي. | Essayez sans créer de vraie livraison. Les commandes envoyées avec une clé de test apparaissent ici. | [ ] |
+| `apiKeys.test.title` | بيئة التجربة | Environnement de test | [ ] |
+| `apiKeys.test.total` | المجموع | Total | [ ] |
+| `apiKeys.test.tracking` | رقم التتبع | Numéro de suivi | [ ] |
+| `apiKeys.title` | اربط متجرك | Connecter votre boutique | [ ] |
+| `apiKeys.tooMany` | 10 مفاتيح فعّالة كحد أقصى. أبطل أحدها قبل إنشاء مفتاح آخر. | 10 clés actives au maximum. Révoquez-en une avant d'en créer une autre. | [ ] |
 | `apiPdf.buyer` | الحريف | Client | [ ] |
 | `apiPdf.codPayout.columns.cod` | المبلغ المحصّل | COD collecté | [ ] |
 | `apiPdf.codPayout.columns.delivered` | تاريخ التسليم | Livré le | [ ] |
@@ -605,6 +727,18 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.actions.settingChangeRequested` | طلب تغيير إعداد | Changement de paramètre demandé | [ ] |
 | `backoffice.audit.actions.signin_google` | دخول عبر Google | Connexion avec Google | [ ] |
 | `backoffice.audit.actions.signin_limited` | حجب الدخول (محاولات كثيرة) | Connexion bloquée (trop d'essais) | [ ] |
+| `backoffice.audit.actions.staffFile_changed` | تعديل ملف موظف | Dossier RH modifié | [ ] |
+| `backoffice.audit.actions.staffFile_created` | إنشاء ملف موظف | Dossier RH créé | [ ] |
+| `backoffice.audit.actions.staffFile_read` | الاطلاع على ملف موظف | Consultation d'un dossier RH | [ ] |
+| `backoffice.audit.actions.staffFiles_read` | الاطلاع على قائمة ملفات الموارد البشرية | Consultation de la liste des dossiers RH | [ ] |
+| `backoffice.audit.actions.staffHours_read` | الاطلاع على الساعات | Consultation des heures | [ ] |
+| `backoffice.audit.actions.staffLeave_added` | إضافة عطلة | Congé ajouté | [ ] |
+| `backoffice.audit.actions.staffLeave_decided` | البت في عطلة | Congé décidé | [ ] |
+| `backoffice.audit.actions.staffLeaves_read` | الاطلاع على العطل | Consultation des congés | [ ] |
+| `backoffice.audit.actions.staffShift_added` | إضافة تسجيل حضور | Pointage ajouté | [ ] |
+| `backoffice.audit.actions.staffShift_ended` | إنهاء تسجيل حضور | Pointage terminé | [ ] |
+| `backoffice.audit.actions.staffShift_removed` | سحب تسجيل حضور | Pointage retiré | [ ] |
+| `backoffice.audit.actions.staffShifts_read` | الاطلاع على تسجيلات الحضور | Consultation des pointages | [ ] |
 | `backoffice.audit.actions.staffUser_created` | إنشاء مستخدم | Création d'un utilisateur | [ ] |
 | `backoffice.audit.actions.staffUser_invitationAccepted` | قبول الدعوة | Invitation acceptée | [ ] |
 | `backoffice.audit.actions.staffUser_invitationSent` | إرسال الدعوة | Invitation envoyée | [ ] |
@@ -615,6 +749,8 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.actions.staff_totp_emergency_reset` | إعادة تعيين طارئة للتحقق الثنائي | Double authentification réinitialisée d'urgence | [ ] |
 | `backoffice.audit.actions.staff_totp_enrolled` | ضبط التحقق الثنائي | Double authentification configurée | [ ] |
 | `backoffice.audit.actions.surchargeSwitched` | تفعيل زيادة أو إيقافها | Majoration activée ou désactivée | [ ] |
+| `backoffice.audit.actions.team_api_key_created` | إنشاء مفتاح API | Clé API créée | [ ] |
+| `backoffice.audit.actions.team_api_key_revoked` | إلغاء مفتاح API | Clé API révoquée | [ ] |
 | `backoffice.audit.actions.team_member_invited` | دعوة عضو في الفريق | Membre d'équipe invité | [ ] |
 | `backoffice.audit.actions.team_member_removed` | حذف عضو من الفريق | Membre d'équipe retiré | [ ] |
 | `backoffice.audit.actions.team_role_set` | تغيير دور في الفريق | Rôle d'équipe modifié | [ ] |
@@ -658,6 +794,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.empty` | لا توجد عمليات في هذه الفترة. | Aucune action sur cette période. | [ ] |
 | `backoffice.audit.entities.account` | حساب | Compte | [ ] |
 | `backoffice.audit.entities.accountingMonth` | شهر محاسبي | Mois comptable | [ ] |
+| `backoffice.audit.entities.api_key` | مفتاح API | Clé API | [ ] |
 | `backoffice.audit.entities.cash_session` | صندوق | Caisse | [ ] |
 | `backoffice.audit.entities.codPayout` | تحويل الدفع عند الاستلام | Reversement COD | [ ] |
 | `backoffice.audit.entities.company` | شركة | Société | [ ] |
@@ -678,6 +815,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.entities.refund` | استرجاع مبلغ | Remboursement | [ ] |
 | `backoffice.audit.entities.round` | جولة | Tournée | [ ] |
 | `backoffice.audit.entities.setting` | إعداد | Paramètre | [ ] |
+| `backoffice.audit.entities.staffFile` | ملف موظف | Dossier RH | [ ] |
 | `backoffice.audit.entities.surcharge` | زيادة | Majoration | [ ] |
 | `backoffice.audit.entities.ticket` | شكوى | Réclamation | [ ] |
 | `backoffice.audit.entities.ticketTemplate` | نموذج رد | Modèle de réponse | [ ] |
@@ -704,6 +842,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.export.columns.user` | المستخدم | Utilisateur | [ ] |
 | `backoffice.audit.export.error` | فشل التصدير. لم يُنشأ أي ملف. | L'export a échoué. Aucun fichier n'a été créé. | [ ] |
 | `backoffice.audit.export.truncated` | اقتُطع الملف عند <n>{max}</n> سطرًا. اختر فترة أقصر. | Le fichier est coupé à <n>{max}</n> lignes. Réduisez la période. | [ ] |
+| `backoffice.audit.fields.account_id` | الحساب | Compte | [ ] |
 | `backoffice.audit.fields.active` | مفعّل | Actif | [ ] |
 | `backoffice.audit.fields.amount_millimes` | المبلغ | Montant | [ ] |
 | `backoffice.audit.fields.assignee_id` | المكلّف | Responsable | [ ] |
@@ -725,10 +864,16 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.fields.ends_on` | اليوم الأخير | Dernier jour | [ ] |
 | `backoffice.audit.fields.fees` | الرسوم الإضافية | Suppléments | [ ] |
 | `backoffice.audit.fields.fields` | الحقول المعدّلة | Champs modifiés | [ ] |
+| `backoffice.audit.fields.from` | من | Du | [ ] |
 | `backoffice.audit.fields.fuel_ml` | الوقود (مل) | Carburant (ml) | [ ] |
+| `backoffice.audit.fields.full_name` | الاسم الكامل | Nom complet | [ ] |
 | `backoffice.audit.fields.governorate` | الولاية | Gouvernorat | [ ] |
+| `backoffice.audit.fields.hired_on` | تاريخ الالتحاق | Date d'entrée | [ ] |
+| `backoffice.audit.fields.job` | الوظيفة | Poste | [ ] |
 | `backoffice.audit.fields.kind` | نوع التخفيض | Type de remise | [ ] |
 | `backoffice.audit.fields.km` | المسافة (كم) | Kilométrage (km) | [ ] |
+| `backoffice.audit.fields.leave_id` | العطلة | Congé | [ ] |
+| `backoffice.audit.fields.left_on` | آخر يوم عمل | Dernier jour | [ ] |
 | `backoffice.audit.fields.max_discount_millimes` | أقصى تخفيض | Remise maximale | [ ] |
 | `backoffice.audit.fields.max_uses` | مجموع الاستعمالات | Utilisations au total | [ ] |
 | `backoffice.audit.fields.max_uses_per_customer` | الاستعمالات لكل عميل | Utilisations par client | [ ] |
@@ -745,12 +890,15 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.fields.priority` | الأولوية | Priorité | [ ] |
 | `backoffice.audit.fields.read_on` | يوم القراءة | Jour du relevé | [ ] |
 | `backoffice.audit.fields.role` | الدور | Rôle | [ ] |
+| `backoffice.audit.fields.shift_id` | تسجيل الحضور | Pointage | [ ] |
 | `backoffice.audit.fields.spent_on` | تاريخ المصروف | Date de la dépense | [ ] |
+| `backoffice.audit.fields.staff_file_id` | ملف الموظف | Dossier RH | [ ] |
 | `backoffice.audit.fields.starts_on` | اليوم الأول | Premier jour | [ ] |
 | `backoffice.audit.fields.state` | الحالة | État | [ ] |
 | `backoffice.audit.fields.status` | الحالة | État | [ ] |
 | `backoffice.audit.fields.tax_number` | المعرّف الجبائي | Matricule fiscal | [ ] |
 | `backoffice.audit.fields.title` | العنوان | Titre | [ ] |
+| `backoffice.audit.fields.to` | إلى | Au | [ ] |
 | `backoffice.audit.fields.total_millimes` | المجموع | Total | [ ] |
 | `backoffice.audit.fields.vehicle_id` | المركبة | Véhicule | [ ] |
 | `backoffice.audit.fields.version` | النسخة | Version | [ ] |
@@ -814,6 +962,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.settings.document_customer_months` | مدة حفظ وثائق الحرفاء، بالأشهر | Conservation des documents de client, en mois | [ ] |
 | `backoffice.audit.settings.document_driver_months` | مدة حفظ وثائق السائقين، بالأشهر | Conservation des documents de livreur, en mois | [ ] |
 | `backoffice.audit.settings.document_order_months` | مدة حفظ وثائق الطلبيات، بالأشهر | Conservation des documents de commande, en mois | [ ] |
+| `backoffice.audit.settings.document_staff_months` | مدة حفظ وثائق الموارد البشرية، بالأشهر | Conservation des documents RH, en mois | [ ] |
 | `backoffice.audit.settings.document_vehicle_months` | مدة حفظ وثائق المركبات، بالأشهر | Conservation des documents de véhicule, en mois | [ ] |
 | `backoffice.audit.settings.driver_alerts_escalate_count` | عدد تنبيهات السائق قبل التصعيد | Alertes livreur avant transmission | [ ] |
 | `backoffice.audit.settings.driver_alerts_window_hours` | فترة احتساب تنبيهات السائق (س) | Période de comptage des alertes livreur (h) | [ ] |
@@ -1736,6 +1885,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.documents.form.link.driver` | السائق (الاسم) | Livreur (nom) | [ ] |
 | `backoffice.documents.form.link.expense` | المصروف (المزوّد أو المركبة أو اليوم YYYY-MM-DD) | Dépense (fournisseur, véhicule ou jour AAAA-MM-JJ) | [ ] |
 | `backoffice.documents.form.link.order` | الطلبية (رقم التتبع) | Commande (numéro de suivi) | [ ] |
+| `backoffice.documents.form.link.staff` | الشخص (الاسم) | Personne (nom) | [ ] |
 | `backoffice.documents.form.link.vehicle` | المركبة (رقم التسجيل أو الاسم أو السائق) | Véhicule (immatriculation, nom ou livreur) | [ ] |
 | `backoffice.documents.form.linkHint` | أدخل حرفين على الأقل ثم اختر من القائمة. | Saisissez au moins 2 caractères, puis choisissez dans la liste. | [ ] |
 | `backoffice.documents.form.linkRequired` | اختر عنصرًا من القائمة. | Choisissez un élément dans la liste. | [ ] |
@@ -1755,6 +1905,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.documents.kinds.expense_receipt` | وثيقة إثبات مصروف | Justificatif de dépense | [ ] |
 | `backoffice.documents.kinds.invoice` | فاتورة | Facture | [ ] |
 | `backoffice.documents.kinds.order_document` | وثيقة طلبية | Document de commande | [ ] |
+| `backoffice.documents.kinds.staff_document` | وثيقة موارد بشرية | Document RH | [ ] |
 | `backoffice.documents.kinds.vehicle_document` | وثيقة مركبة | Document véhicule | [ ] |
 | `backoffice.documents.listHeading` | قائمة الوثائق | Liste des documents | [ ] |
 | `backoffice.documents.loading` | جارٍ التحميل… | Chargement… | [ ] |
@@ -1782,6 +1933,9 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.documents.retention.years` | {count, plural, zero {<n>#</n> سنة} one {سنة واحدة} two {سنتان} few {<n>#</n> سنوات} many {<n>#</n> سنة} other {<n>#</n> سنة}} | {count, plural, one {<n>#</n> an} other {<n>#</n> ans}} | [ ] |
 | `backoffice.documents.retry` | إعادة المحاولة | Réessayer | [ ] |
 | `backoffice.documents.search` | الرقم أو الاسم أو النوع | Numéro, nom ou type | [ ] |
+| `backoffice.documents.staffFilter.clear` | عرض كل الوثائق | Voir tous les documents | [ ] |
+| `backoffice.documents.staffFilter.label` | وثائق شخص واحد. | Documents d'une seule personne. | [ ] |
+| `backoffice.documents.staffFilter.open` | فتح الملف | Voir le dossier | [ ] |
 | `backoffice.documents.title` | الوثائق | Documents | [ ] |
 | `backoffice.documents.vehicleFilter.clear` | عرض كل الوثائق | Voir tous les documents | [ ] |
 | `backoffice.documents.vehicleFilter.label` | وثائق مركبة واحدة. | Documents d'un seul véhicule. | [ ] |
@@ -1792,6 +1946,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.documents.views.factures` | الفواتير | Factures | [ ] |
 | `backoffice.documents.views.justificatifs` | وثائق الإثبات | Justificatifs | [ ] |
 | `backoffice.documents.views.preuves` | الإثباتات | Preuves | [ ] |
+| `backoffice.documents.views.rh` | الموارد البشرية | RH | [ ] |
 | `backoffice.documents.views.vehicules` | المركبات | Véhicules | [ ] |
 | `backoffice.documents.viewsLabel` | التصفية حسب النوع | Filtrer par type | [ ] |
 | `backoffice.drivers.applications.accept.cancel` | تراجع | Annuler | [ ] |
@@ -2454,6 +2609,208 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.fleet.views.retired` | خارج الخدمة | Retirés | [ ] |
 | `backoffice.guard.busy` | جارٍ التحقق من جلستك… | Vérification de votre session… | [ ] |
 | `backoffice.guard.noscript` | فضاء الفرق يحتاج إلى JavaScript. | L'espace équipes a besoin de JavaScript. | [ ] |
+| `backoffice.hr.clocking.add` | إضافة تسجيل حضور | Ajouter un pointage | [ ] |
+| `backoffice.hr.clocking.added` | تمت إضافة تسجيل الحضور. | Pointage ajouté. | [ ] |
+| `backoffice.hr.clocking.back` | رجوع | Retour | [ ] |
+| `backoffice.hr.clocking.columns.actions` | الإجراءات | Actions | [ ] |
+| `backoffice.hr.clocking.columns.day` | اليوم | Jour | [ ] |
+| `backoffice.hr.clocking.columns.duration` | المدة | Durée | [ ] |
+| `backoffice.hr.clocking.columns.end` | النهاية | Fin | [ ] |
+| `backoffice.hr.clocking.columns.person` | الشخص | Personne | [ ] |
+| `backoffice.hr.clocking.columns.start` | البداية | Début | [ ] |
+| `backoffice.hr.clocking.empty` | لا يوجد تسجيل حضور. | Aucun pointage. | [ ] |
+| `backoffice.hr.clocking.end` | إنهاء يوم العمل | Fin de journée | [ ] |
+| `backoffice.hr.clocking.endOf` | إنهاء يوم عمل {name} | Fin de journée de {name} | [ ] |
+| `backoffice.hr.clocking.ended` | تم تسجيل نهاية يوم العمل. | Fin de journée enregistrée. | [ ] |
+| `backoffice.hr.clocking.everyone` | عرض الجميع | Voir tout le monde | [ ] |
+| `backoffice.hr.clocking.form.day` | اليوم | Jour | [ ] |
+| `backoffice.hr.clocking.form.end` | ساعة النهاية | Heure de fin | [ ] |
+| `backoffice.hr.clocking.form.endDay` | يوم النهاية | Jour de fin | [ ] |
+| `backoffice.hr.clocking.form.endHint` | اتركها فارغة إذا كان الشخص لا يزال في العمل. بتوقيت تونس. | Vide : la personne est toujours au travail. Heure de Tunis. | [ ] |
+| `backoffice.hr.clocking.form.endTitle` | إنهاء يوم العمل | Fin de journée | [ ] |
+| `backoffice.hr.clocking.form.since` | <name></name>، البداية: <start></start> | <name></name>, début : <start></start> | [ ] |
+| `backoffice.hr.clocking.form.start` | ساعة البداية | Heure de début | [ ] |
+| `backoffice.hr.clocking.form.submit` | حفظ | Enregistrer | [ ] |
+| `backoffice.hr.clocking.form.title` | إضافة تسجيل حضور | Ajouter un pointage | [ ] |
+| `backoffice.hr.clocking.form.tunis` | بتوقيت تونس. | Heure de Tunis. | [ ] |
+| `backoffice.hr.clocking.hours` | <h></h> س <m></m> | <h></h> h <m></m> | [ ] |
+| `backoffice.hr.clocking.hoursColumns.days` | الأيام | Jours | [ ] |
+| `backoffice.hr.clocking.hoursColumns.hours` | الساعات | Heures | [ ] |
+| `backoffice.hr.clocking.hoursColumns.name` | الاسم | Nom | [ ] |
+| `backoffice.hr.clocking.hoursColumns.open` | في العمل | Au travail | [ ] |
+| `backoffice.hr.clocking.hoursEmpty` | لا يوجد تسجيل حضور في هذا الشهر. | Aucun pointage ce mois-ci. | [ ] |
+| `backoffice.hr.clocking.hoursTitle` | الساعات لكل شخص | Heures par personne | [ ] |
+| `backoffice.hr.clocking.leftOpenTitle` | تسجيلات لا تزال مفتوحة من شهر سابق | Toujours ouverts depuis un mois précédent | [ ] |
+| `backoffice.hr.clocking.listTitle` | تسجيلات حضور الشهر | Pointages du mois | [ ] |
+| `backoffice.hr.clocking.listTitleOf` | تسجيلات حضور <name></name> | Pointages de <name></name> | [ ] |
+| `backoffice.hr.clocking.listTitleOne` | تسجيلات حضور شخص واحد | Pointages d'une personne | [ ] |
+| `backoffice.hr.clocking.month` | الشهر | Mois | [ ] |
+| `backoffice.hr.clocking.remove` | سحب | Retirer | [ ] |
+| `backoffice.hr.clocking.removeConfirm` | سحب التسجيل | Retirer le pointage | [ ] |
+| `backoffice.hr.clocking.removeOf` | سحب تسجيل حضور {name} | Retirer le pointage de {name} | [ ] |
+| `backoffice.hr.clocking.removeText` | يختفي من القائمة ومن حساب الساعات، ويبقى السطر في السجل. للتصحيح: اسحبه ثم أضف التسجيل الصحيح. | Il quitte la liste et les heures. La ligne reste dans l'historique. Pour corriger : retirez-le, puis ajoutez le bon pointage. | [ ] |
+| `backoffice.hr.clocking.removeTitle` | سحب تسجيل الحضور هذا؟ | Retirer ce pointage ? | [ ] |
+| `backoffice.hr.clocking.removed` | تم سحب تسجيل الحضور. | Pointage retiré. | [ ] |
+| `backoffice.hr.clocking.showOf` | عرض تسجيلات حضور {name} | Voir les pointages de {name} | [ ] |
+| `backoffice.hr.clocking.stillAtWork` | لا يزال في العمل | Toujours au travail | [ ] |
+| `backoffice.hr.employees.add` | إضافة ملف | Ajouter un dossier | [ ] |
+| `backoffice.hr.employees.caption` | ملفات الموظفين | Dossiers du personnel | [ ] |
+| `backoffice.hr.employees.columns.account` | دور الحساب | Rôle du compte | [ ] |
+| `backoffice.hr.employees.columns.hiredOn` | تاريخ الالتحاق | Entrée | [ ] |
+| `backoffice.hr.employees.columns.job` | الوظيفة | Poste | [ ] |
+| `backoffice.hr.employees.columns.leftOn` | آخر يوم عمل | Dernier jour | [ ] |
+| `backoffice.hr.employees.columns.name` | الاسم | Nom | [ ] |
+| `backoffice.hr.employees.columns.status` | الصفة | Statut | [ ] |
+| `backoffice.hr.employees.empty` | لا يوجد أي ملف. | Aucun dossier. | [ ] |
+| `backoffice.hr.employees.emptyLeft` | لم يغادر أحد. | Personne n'est parti. | [ ] |
+| `backoffice.hr.employees.emptySearch` | لا يوجد ملف بهذا الاسم. | Aucun dossier à ce nom. | [ ] |
+| `backoffice.hr.employees.filterLabel` | الحضور في المؤسسة | Présence | [ ] |
+| `backoffice.hr.employees.left` | المغادرون | Partis | [ ] |
+| `backoffice.hr.employees.present` | الحاليون | Présents | [ ] |
+| `backoffice.hr.employees.search` | البحث بالاسم | Rechercher par nom | [ ] |
+| `backoffice.hr.error` | تعذّر تحميل البيانات. | Impossible de charger les données. | [ ] |
+| `backoffice.hr.errors.accountHasFile` | لهذا الحساب ملف بالفعل. | Ce compte a déjà un dossier. | [ ] |
+| `backoffice.hr.errors.accountNotFound` | هذا الحساب غير موجود أو مغلق. | Ce compte est introuvable ou fermé. | [ ] |
+| `backoffice.hr.errors.accountUnchosen` | اختر حسابًا من القائمة أو أفرغ الحقل. | Choisissez un compte dans la liste ou videz le champ. | [ ] |
+| `backoffice.hr.errors.afterLeft` | هذا اليوم بعد آخر يوم عمل للشخص. | Ce jour est après le dernier jour de la personne. | [ ] |
+| `backoffice.hr.errors.alreadyDecided` | سبق البت في هذه العطلة. أغلق هذه النافذة لإعادة قراءة القائمة. | Ce congé a déjà été décidé. Fermez cette fenêtre pour relire la liste. | [ ] |
+| `backoffice.hr.errors.alreadyEnded` | انتهى هذا التسجيل بالفعل. أغلق هذه النافذة لإعادة قراءة القائمة. | Ce pointage est déjà terminé. Fermez cette fenêtre pour relire la liste. | [ ] |
+| `backoffice.hr.errors.beforeHired` | هذا اليوم يسبق تاريخ التحاق الشخص. | Ce jour est avant la date d'entrée de la personne. | [ ] |
+| `backoffice.hr.errors.date` | تاريخ غير صالح. | Date invalide. | [ ] |
+| `backoffice.hr.errors.dateIncomplete` | التاريخ غير مكتمل: أكمله أو أفرغ الحقل. | Date incomplète : terminez de la saisir ou videz le champ. | [ ] |
+| `backoffice.hr.errors.dateMissing` | أدخل التاريخ. | Indiquez la date. | [ ] |
+| `backoffice.hr.errors.endNotAfter` | يجب أن تكون النهاية بعد البداية. | La fin doit être après le début. | [ ] |
+| `backoffice.hr.errors.entriesOutside` | ستقع بعض العطل أو تسجيلات الحضور خارج فترة العمل. | Des congés ou des pointages tomberaient hors de la période d'emploi. | [ ] |
+| `backoffice.hr.errors.future` | لا يمكن أن تكون الساعة في المستقبل. | L'heure ne peut pas être dans le futur. | [ ] |
+| `backoffice.hr.errors.job` | يجب ألا تتجاوز الوظيفة 80 حرفًا. | Le poste doit avoir 80 caractères au plus. | [ ] |
+| `backoffice.hr.errors.kind` | هذا النوع مرفوض. | Ce type est refusé. | [ ] |
+| `backoffice.hr.errors.kindMissing` | اختر النوع. | Choisissez le type. | [ ] |
+| `backoffice.hr.errors.leaveBackwards` | اليوم الأخير يسبق اليوم الأول. | Le dernier jour est avant le premier. | [ ] |
+| `backoffice.hr.errors.leaveOverlap` | هناك عطلة أخرى، في الانتظار أو مقبولة، تشمل أحد هذه الأيام. | Un autre congé, en attente ou accepté, couvre déjà un de ces jours. | [ ] |
+| `backoffice.hr.errors.leaveTooLong` | لا تتجاوز العطلة 366 يومًا. | Un congé couvre 366 jours au plus. | [ ] |
+| `backoffice.hr.errors.leftBeforeHired` | آخر يوم عمل يسبق تاريخ الالتحاق. | Le dernier jour est avant la date d'entrée. | [ ] |
+| `backoffice.hr.errors.name` | يجب أن يتكون الاسم من حرف واحد إلى 120 حرفًا. | Le nom doit avoir 1 à 120 caractères. | [ ] |
+| `backoffice.hr.errors.nameMissing` | أدخل الاسم. | Indiquez le nom. | [ ] |
+| `backoffice.hr.errors.note` | يجب ألا تتجاوز الملاحظة 500 حرف. | La note doit avoir 500 caractères au plus. | [ ] |
+| `backoffice.hr.errors.personMissing` | اختر شخصًا. | Choisissez une personne. | [ ] |
+| `backoffice.hr.errors.sameFile` | يوجد ملف بهذا الاسم وبتاريخ الالتحاق نفسه. | Un dossier à ce nom et à cette date d'entrée existe déjà. | [ ] |
+| `backoffice.hr.errors.shiftOutside` | هذا اليوم خارج فترة عمل الشخص. | Ce jour est hors de la période d'emploi de la personne. | [ ] |
+| `backoffice.hr.errors.shiftOverlap` | يتداخل هذا التسجيل مع تسجيل آخر للشخص نفسه. تحقق أيضًا من عدم بقاء أي تسجيل مفتوح. | Ce pointage en chevauche un autre de la même personne. Vérifiez aussi qu'aucun pointage n'est resté ouvert. | [ ] |
+| `backoffice.hr.errors.shiftTooLong` | لا يتجاوز تسجيل الحضور 24 ساعة. | Un pointage dure 24 heures au plus. | [ ] |
+| `backoffice.hr.errors.staffNotFound` | هذا الملف غير موجود. | Ce dossier est introuvable. | [ ] |
+| `backoffice.hr.errors.status` | هذه الصفة مرفوضة. | Ce statut est refusé. | [ ] |
+| `backoffice.hr.errors.statusMissing` | اختر الصفة. | Choisissez le statut. | [ ] |
+| `backoffice.hr.errors.time` | ساعة غير صالحة. | Heure invalide. | [ ] |
+| `backoffice.hr.errors.timeMissing` | أدخل الساعة. | Indiquez l'heure. | [ ] |
+| `backoffice.hr.failures.busy` | هناك عملية حفظ أخرى جارية. أعد المحاولة. | Un autre enregistrement est en cours. Réessayez. | [ ] |
+| `backoffice.hr.failures.forbidden` | دورك لا يسمح بهذا الإجراء. | Votre rôle ne permet pas cette action. | [ ] |
+| `backoffice.hr.failures.form` | رُفض الطلب. تحقق من البيانات المدخلة. | La demande a été refusée. Vérifiez la saisie. | [ ] |
+| `backoffice.hr.failures.notFound` | لم يعد هذا العنصر موجودًا. أغلق هذه النافذة لإعادة قراءة القائمة. | Cet élément n'existe plus. Fermez cette fenêtre pour relire la liste. | [ ] |
+| `backoffice.hr.failures.unavailable` | تعذّر الإرسال. أعد المحاولة. | L'envoi n'a pas abouti. Réessayez. | [ ] |
+| `backoffice.hr.failures.unsure` | لم يصل أي رد: ربما تم الحفظ. أعد قراءة القائمة قبل المحاولة مجددًا. | Aucune réponse reçue : l'enregistrement a peut-être été fait. Relisez la liste avant de recommencer. | [ ] |
+| `backoffice.hr.file.account` | الحساب | Compte | [ ] |
+| `backoffice.hr.file.back` | العودة إلى الملفات | Retour aux dossiers | [ ] |
+| `backoffice.hr.file.clockings` | عرض تسجيلات الحضور | Voir ses pointages | [ ] |
+| `backoffice.hr.file.documents` | عرض الوثائق | Voir ses documents | [ ] |
+| `backoffice.hr.file.driver` | فتح صفحة سائق التوصيل | Ouvrir la fiche livreur | [ ] |
+| `backoffice.hr.file.failures.notFound` | لم يعد هذا الملف موجودًا. ارجع إلى قائمة الملفات. | Ce dossier n'existe plus. Revenez à la liste des dossiers. | [ ] |
+| `backoffice.hr.file.failures.reread` | تعذّرت إعادة قراءة الملف: لم يُرسل أي شيء. أعد المحاولة. | Impossible de relire le dossier : rien n'a été envoyé. Réessayez. | [ ] |
+| `backoffice.hr.file.failures.unsure` | لم يصل أي رد: ربما تم حفظ الملف. احفظ مرة أخرى: ستتم إعادة قراءة الملف أولًا. | Aucune réponse reçue : le dossier a peut-être été enregistré. Enregistrez à nouveau : il sera d'abord relu. | [ ] |
+| `backoffice.hr.file.identity` | الهوية | Identité | [ ] |
+| `backoffice.hr.file.leaves` | العطل | Congés | [ ] |
+| `backoffice.hr.file.left` | غادر | Parti | [ ] |
+| `backoffice.hr.file.links` | انظر أيضًا | Voir aussi | [ ] |
+| `backoffice.hr.file.loading` | جارٍ التحميل… | Chargement… | [ ] |
+| `backoffice.hr.file.notFoundText` | هذا الملف غير موجود. | Ce dossier n'existe pas. | [ ] |
+| `backoffice.hr.file.notFoundTitle` | الملف غير موجود | Dossier introuvable | [ ] |
+| `backoffice.hr.file.present` | حالي | Présent | [ ] |
+| `backoffice.hr.form.account` | الحساب (اختياري) | Compte (facultatif) | [ ] |
+| `backoffice.hr.form.accountHint` | ابحث عن عضو في الفريق أو سائق توصيل ليس له ملف بعد. حرفان على الأقل. | Cherchez un membre de l'équipe ou un livreur qui n'a pas encore de dossier. Au moins 2 lettres. | [ ] |
+| `backoffice.hr.form.cancel` | إلغاء | Annuler | [ ] |
+| `backoffice.hr.form.createTitle` | إضافة ملف | Ajouter un dossier | [ ] |
+| `backoffice.hr.form.editTitle` | تعديل الملف | Modifier le dossier | [ ] |
+| `backoffice.hr.form.hiredOn` | تاريخ الالتحاق | Date d'entrée | [ ] |
+| `backoffice.hr.form.job` | الوظيفة (اختيارية) | Poste (facultatif) | [ ] |
+| `backoffice.hr.form.leftOn` | آخر يوم عمل (في حال المغادرة) | Dernier jour (si la personne part) | [ ] |
+| `backoffice.hr.form.name` | الاسم الكامل | Nom complet | [ ] |
+| `backoffice.hr.form.noChange` | لم يتغير شيء. | Rien n'a changé. | [ ] |
+| `backoffice.hr.form.save` | حفظ | Enregistrer | [ ] |
+| `backoffice.hr.form.saved` | تم حفظ الملف. | Dossier enregistré. | [ ] |
+| `backoffice.hr.form.sending` | جارٍ الإرسال… | Envoi… | [ ] |
+| `backoffice.hr.form.status` | الصفة | Statut | [ ] |
+| `backoffice.hr.form.statusChoose` | اختر… | Choisir… | [ ] |
+| `backoffice.hr.form.submit` | إضافة | Ajouter | [ ] |
+| `backoffice.hr.leaves.add` | إضافة عطلة | Ajouter un congé | [ ] |
+| `backoffice.hr.leaves.added` | تمت إضافة العطلة. | Congé ajouté. | [ ] |
+| `backoffice.hr.leaves.approve` | قبول | Accepter | [ ] |
+| `backoffice.hr.leaves.approveOf` | قبول عطلة {name} | Accepter le congé de {name} | [ ] |
+| `backoffice.hr.leaves.back` | رجوع | Retour | [ ] |
+| `backoffice.hr.leaves.cancel` | إلغاء | Annuler | [ ] |
+| `backoffice.hr.leaves.cancelOf` | إلغاء عطلة {name} | Annuler le congé de {name} | [ ] |
+| `backoffice.hr.leaves.caption` | العطل | Congés | [ ] |
+| `backoffice.hr.leaves.columns.actions` | الإجراءات | Actions | [ ] |
+| `backoffice.hr.leaves.columns.days` | الأيام | Jours | [ ] |
+| `backoffice.hr.leaves.columns.from` | من | Du | [ ] |
+| `backoffice.hr.leaves.columns.kind` | النوع | Type | [ ] |
+| `backoffice.hr.leaves.columns.person` | الشخص | Personne | [ ] |
+| `backoffice.hr.leaves.columns.state` | الحالة | État | [ ] |
+| `backoffice.hr.leaves.columns.to` | إلى | Au | [ ] |
+| `backoffice.hr.leaves.confirm.approved.button` | قبول العطلة | Accepter le congé | [ ] |
+| `backoffice.hr.leaves.confirm.approved.done` | تم قبول العطلة. | Congé accepté. | [ ] |
+| `backoffice.hr.leaves.confirm.approved.text` | تصبح العطلة مقبولة. يمكن إلغاؤها لاحقًا. | Le congé passe à Accepté. Il pourra encore être annulé. | [ ] |
+| `backoffice.hr.leaves.confirm.approved.title` | قبول هذه العطلة؟ | Accepter ce congé ? | [ ] |
+| `backoffice.hr.leaves.confirm.canceled.button` | إلغاء العطلة | Annuler le congé | [ ] |
+| `backoffice.hr.leaves.confirm.canceled.done` | تم إلغاء العطلة. | Congé annulé. | [ ] |
+| `backoffice.hr.leaves.confirm.canceled.text` | الإلغاء نهائي. | L'annulation est définitive. | [ ] |
+| `backoffice.hr.leaves.confirm.canceled.title` | إلغاء هذه العطلة؟ | Annuler ce congé ? | [ ] |
+| `backoffice.hr.leaves.confirm.refused.button` | رفض العطلة | Refuser le congé | [ ] |
+| `backoffice.hr.leaves.confirm.refused.done` | تم رفض العطلة. | Congé refusé. | [ ] |
+| `backoffice.hr.leaves.confirm.refused.text` | القرار نهائي. | La décision est définitive. | [ ] |
+| `backoffice.hr.leaves.confirm.refused.title` | رفض هذه العطلة؟ | Refuser ce congé ? | [ ] |
+| `backoffice.hr.leaves.decidedBy` | من طرف <name></name> | par <name></name> | [ ] |
+| `backoffice.hr.leaves.empty` | لا توجد عطل. | Aucun congé. | [ ] |
+| `backoffice.hr.leaves.emptyToDecide` | لا توجد عطل في انتظار القرار. | Aucun congé à décider. | [ ] |
+| `backoffice.hr.leaves.form.firstDay` | اليوم الأول | Premier jour | [ ] |
+| `backoffice.hr.leaves.form.kind` | نوع العطلة | Type de congé | [ ] |
+| `backoffice.hr.leaves.form.lastDay` | اليوم الأخير | Dernier jour | [ ] |
+| `backoffice.hr.leaves.form.note` | ملاحظة (اختيارية) | Note (facultative) | [ ] |
+| `backoffice.hr.leaves.form.title` | إضافة عطلة | Ajouter un congé | [ ] |
+| `backoffice.hr.leaves.kinds.other` | أخرى | Autre | [ ] |
+| `backoffice.hr.leaves.kinds.paid` | عطلة خالصة الأجر | Congé payé | [ ] |
+| `backoffice.hr.leaves.kinds.sick` | عطلة مرضية | Maladie | [ ] |
+| `backoffice.hr.leaves.kinds.unpaid` | عطلة بدون أجر | Sans solde | [ ] |
+| `backoffice.hr.leaves.of` | <name></name> · <from></from> – <to></to> | <name></name> · <from></from> – <to></to> | [ ] |
+| `backoffice.hr.leaves.refuse` | رفض | Refuser | [ ] |
+| `backoffice.hr.leaves.refuseOf` | رفض عطلة {name} | Refuser le congé de {name} | [ ] |
+| `backoffice.hr.leaves.states.approved` | مقبولة | Accepté | [ ] |
+| `backoffice.hr.leaves.states.canceled` | ملغاة | Annulé | [ ] |
+| `backoffice.hr.leaves.states.refused` | مرفوضة | Refusé | [ ] |
+| `backoffice.hr.leaves.states.requested` | في الانتظار | En attente | [ ] |
+| `backoffice.hr.leaves.views.all` | الكل | Tous | [ ] |
+| `backoffice.hr.leaves.views.toDecide` | في انتظار القرار | À décider | [ ] |
+| `backoffice.hr.leaves.viewsLabel` | تصفية العطل | Filtrer les congés | [ ] |
+| `backoffice.hr.loading` | جارٍ التحميل… | Chargement… | [ ] |
+| `backoffice.hr.next` | التالي | Suivant | [ ] |
+| `backoffice.hr.noAccount` | بدون حساب | Sans compte | [ ] |
+| `backoffice.hr.none` | – | – | [ ] |
+| `backoffice.hr.page` | الصفحة <n>{page}</n> | Page <n>{page}</n> | [ ] |
+| `backoffice.hr.pagination` | التنقل بين الصفحات | Pagination | [ ] |
+| `backoffice.hr.previous` | السابق | Précédent | [ ] |
+| `backoffice.hr.retry` | إعادة المحاولة | Réessayer | [ ] |
+| `backoffice.hr.search.failed` | تعذّر البحث. | La recherche n'a pas abouti. | [ ] |
+| `backoffice.hr.search.noResult` | لا توجد نتائج. | Aucun résultat. | [ ] |
+| `backoffice.hr.search.person` | الشخص | Personne | [ ] |
+| `backoffice.hr.search.personHint` | اكتب حرفين على الأقل من الاسم. | Tapez au moins 2 lettres du nom. | [ ] |
+| `backoffice.hr.search.results` | {count, plural, zero {لا نتائج} one {نتيجة واحدة} two {نتيجتان} few {<n></n> نتائج} many {<n></n> نتيجة} other {<n></n> نتيجة}} | {count, plural, one {<n></n> résultat} other {<n></n> résultats}} | [ ] |
+| `backoffice.hr.search.searching` | جارٍ البحث… | Recherche… | [ ] |
+| `backoffice.hr.status.employee` | أجير | Salarié | [ ] |
+| `backoffice.hr.status.independent` | مستقل | Indépendant | [ ] |
+| `backoffice.hr.tabs.conges` | العطل | Congés | [ ] |
+| `backoffice.hr.tabs.congesCount` | العطل (<n></n>) | Congés (<n></n>) | [ ] |
+| `backoffice.hr.tabs.employes` | الموظفون | Employés | [ ] |
+| `backoffice.hr.tabs.pointage` | تسجيل الحضور | Pointage | [ ] |
+| `backoffice.hr.tabsLabel` | أقسام الموارد البشرية | Rubriques RH | [ ] |
+| `backoffice.hr.title` | الموارد البشرية | RH | [ ] |
 | `backoffice.incidents.deliveries.attempt` | <n>{count}</n> من <n>{max}</n> | <n>{count}</n> sur <n>{max}</n> | [ ] |
 | `backoffice.incidents.deliveries.caption` | عمليات التسليم الفاشلة | Remises ratées | [ ] |
 | `backoffice.incidents.deliveries.columns.actions` | الإجراءات | Actions | [ ] |
@@ -2925,6 +3282,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.nav.items.reclamations` | الشكاوى | Réclamations | [ ] |
 | `backoffice.nav.items.reglements` | التسويات | Règlements | [ ] |
 | `backoffice.nav.items.reversements` | تحويلات الدفع عند الاستلام | Reversements COD | [ ] |
+| `backoffice.nav.items.rh` | الموارد البشرية | RH | [ ] |
 | `backoffice.nav.items.tableauDeBord` | لوحة القيادة | Tableau de bord | [ ] |
 | `backoffice.nav.items.tournees` | الجولات | Tournées | [ ] |
 | `backoffice.nav.items.utilisateurs` | المستخدمون والأدوار | Utilisateurs et rôles | [ ] |
@@ -5780,7 +6138,7 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.unavailable.error` | تعذّر الحفظ. اختياراتك محفوظة. | L'enregistrement a échoué. Vos choix sont gardés. | [ ] |
 | `driverApp.unavailable.intro` | حدّد الأيام التي لا يمكنك العمل فيها. سيتم إبلاغ المنسق. المهام التي قبلتها لا تتغير. | Cochez les jours où vous ne pouvez pas travailler. Le dispatch est prévenu. Les missions déjà acceptées ne changent pas. | [ ] |
 | `driverApp.unavailable.legend` | الأيام التي لا يمكنني العمل فيها | Jours où je ne peux pas travailler | [ ] |
-| `driverApp.unavailable.offline` | لا توجد شبكة: لم يتم حفظ أي شيء. اختياراتك محفوظة. | Pas de réseau : rien n'est enregistré. Vos choix sont gardés. | [ ] |
+| `driverApp.unavailable.offline` | انقطع الاتصال: قد لا تكون أيامك قد حُفظت. اختياراتك باقية. أعد المحاولة دون أي خطر. | La connexion a été coupée : vos jours ne sont peut-être pas enregistrés. Vos choix sont gardés. Réessayez, c'est sans risque. | [ ] |
 | `driverApp.unavailable.outOfRange` | تقدّمت الأيام. راجع اختياراتك ثم احفظ. | Les jours ont avancé. Vérifiez vos choix puis enregistrez. | [ ] |
 | `driverApp.unavailable.retry` | إعادة المحاولة | Réessayer | [ ] |
 | `driverApp.unavailable.save` | حفظ | Enregistrer | [ ] |
@@ -6425,6 +6783,10 @@ native-speaker review before release (CLAUDE.md).
 | `meta.pages.privacy.title` | الخصوصية \| GOFAST | Confidentialité \| GOFAST | [ ] |
 | `meta.pages.pro.description` | مساحة التاجر الخاصة بك في GOFAST. | Votre espace commerçant GOFAST. | [ ] |
 | `meta.pages.pro.title` | مساحة التاجر \| GOFAST | Espace commerçant \| GOFAST | [ ] |
+| `meta.pages.proApi.description` | مفاتيح API الخاصة بمؤسستك لدى GOFAST. | Les clés API de votre entreprise chez GOFAST. | [ ] |
+| `meta.pages.proApi.title` | API \| GOFAST | API \| GOFAST | [ ] |
+| `meta.pages.proApiDocs.description` | أرسل طلباتك إلى GOFAST من متجرك. | Envoyez vos commandes à GOFAST depuis votre boutique. | [ ] |
+| `meta.pages.proApiDocs.title` | توثيق API \| GOFAST | Documentation de l'API \| GOFAST | [ ] |
 | `meta.pages.proClaim.description` | متابعة شكوى لمؤسستكم والمراسلات مع خدمة العملاء. | Le suivi d'une réclamation de votre entreprise et les échanges avec le service client. | [ ] |
 | `meta.pages.proClaim.title` | الشكوى \| GOFAST | Réclamation \| GOFAST | [ ] |
 | `meta.pages.proClaimNew.description` | فتح شكوى بخصوص طلب من طلبات مؤسستكم. | Ouvrir une réclamation liée à une commande de votre entreprise. | [ ] |

@@ -1328,7 +1328,7 @@ for (const role of WRITE_ROLES) {
     await weekday(dialog, 6).getByLabel("Travaille").uncheck();
     await saveButton(page).click();
     await expect(dialog).toBeHidden();
-    await expect(weekday(planningCard(page), 5)).toContainText("10:00 à 14:00");
+    await expect(weekday(planningCard(page), 5)).toContainText("10 h 00 à 14 h 00");
     await expect(weekday(planningCard(page), 6)).toContainText("Repos");
     expect(puts(api)).toHaveLength(1);
     const sent = (fake.state.hours[0] as { shifts: { weekday: number; zone_ids: string[] }[] })

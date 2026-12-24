@@ -30,6 +30,7 @@ SettingName:
     - document_contract_months
     - document_driver_months
     - document_vehicle_months
+    - document_staff_months
   description: >-
     One setting of the platform. Cash: `cash_ceiling_b2b_millimes` and `cash_ceiling_b2c_millimes` (R304, the cash one driver may hold for
     merchants and for individuals), `cash_warn_percent` (R701, the share of the ceiling that warns), `cash_handover_cutoff_hour` (R304, the hour in
@@ -53,7 +54,7 @@ SettingName:
     Dispatch (BO-15): `auto_dispatch_lead_minutes`, 0 to 1440. Null, the value the platform comes with, switches automatic dispatch off. A
     number switches it on: an order is first offered that many minutes before its window starts.
     Documents (GES-02), in months, 1 to 1200: `document_order_months`, `document_customer_months`, `document_contract_months`,
-    `document_driver_months` and `document_vehicle_months`, how long an uploaded document of that kind is kept after its upload, or after the
+    `document_driver_months`, `document_vehicle_months` and `document_staff_months` (the papers of an HR file, DR36), how long an uploaded document of that kind is kept after its upload, or after the
     end of its expiry date when that is later; then it is erased. All null at first: the periods are not decided, and while a value is null
     nothing of that kind is erased.
 SurchargeSettingName:

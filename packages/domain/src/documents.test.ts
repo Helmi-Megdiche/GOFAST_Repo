@@ -41,6 +41,7 @@ const CELLS: Record<DocumentKind, readonly Cell[]> = {
   vehicle_document:  ["R", "R", "-", "A", "-", "-", "-", "M", "-"],
   // GES-07: the receipt of a fleet expense (DR31 "Cpt A").
   expense_receipt:   ["R", "R", "-", "A", "-", "A", "-", "M", "-"],
+  staff_document:    ["R", "-", "-", "-", "-", "-", "-", "-", "M"],
 };
 
 const cells = DOCUMENT_KINDS.flatMap((kind) =>
@@ -58,6 +59,7 @@ describe("GES-02 DR31: the table of the documents library", () => {
       "driver_document",
       "vehicle_document",
       "expense_receipt",
+      "staff_document",
     ]);
   });
 
@@ -85,6 +87,7 @@ describe("GES-02 DR31: the table of the documents library", () => {
       driver_document: ["driver", true],
       vehicle_document: ["vehicle", true],
       expense_receipt: ["expense", false],
+      staff_document: ["staff", true],
     });
   });
 
