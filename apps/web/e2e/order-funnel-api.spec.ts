@@ -1220,7 +1220,7 @@ test("FE-03 W13: a parcel over the type's limit is refused at the weight field; 
   await start(page);
   await fillSender(page);
   await fillRecipient(page);
-  await expect(radio(page, /Petit colis/)).toHaveAccessibleName(/Jusqu'à 5 kg/);
+  await expect(radio(page, /Petit colis/)).toHaveAccessibleName(/Jusqu'à 5\skg/);
   await expect(radio(page, /Moyen/)).toHaveAccessibleName(/\[LIMITE\]/);
   await radio(page, /Petit colis/).check();
   await weightField(page).fill("6");
