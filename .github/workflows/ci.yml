@@ -474,12 +474,17 @@ jobs:
         run: bash .github/scripts/e2e-verdict.sh
 
   # Integration tests of the API: Docker is on the runner (Testcontainers, Schemathesis). #7, #21.
+  # Three shards (CI6): one job took 12 to 19 min for a 20 min limit. Vitest shares the files out; the check below sums the shards up.
   api-int:
-    name: API integration tests
+    name: API integration tests shard ${{ matrix.shard }}/3
     needs: [checks, changes]
     if: ${{ needs.changes.outputs.api == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     steps:
       # Docker Hub refused anonymous pulls (429) on 16 and 17 Dec and turned every Docker job red. The daemon pulls from
       # Google's Docker Hub mirror first and falls back to Docker Hub by itself; images stay pinned by digest (Helmi, 17 Dec).
@@ -510,9 +515,9 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @fastgo/contract bundle
-      - run: pnpm --filter @fastgo/api test:int
+      - run: pnpm --filter @fastgo/api test:int --shard=${{ matrix.shard }}/3
 
-  # The one name to require for the API: green when the integration tests passed, or were skipped
+  # The one name to require for the API: green when every shard of the integration tests passed, or were skipped
   # because nothing the API depends on changed. Red when they failed or did not run although they should have.
   api:
     name: API (tests, contract)
