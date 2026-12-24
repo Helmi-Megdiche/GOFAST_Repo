@@ -36,3 +36,30 @@ test("PRO-07 P08: an admin creates a key seen once, only its end is kept, then r
   await page.locator("dialog[open]").getByRole("button", { name: "Oui, révoquer" }).click();
   await expect(row).toContainText("Révoquée le");
 });
+
+test("PRO-07 EX13: on the mock, an admin adds a webhook, sees its secret once and deletes it", async ({
+  page,
+}) => {
+  await signInAs(page, "+216 71 000 011");
+  await page.goto("/fr/pro/api");
+  const url = "https://nouveau.example/gofast";
+  await main(page).getByRole("button", { name: "Ajouter un webhook" }).click();
+  await main(page).getByRole("textbox", { name: "Adresse", exact: true }).fill(url);
+  await main(page).getByRole("button", { name: "Ajouter le webhook" }).click();
+  const field = main(page).getByRole("textbox", { name: "Secret de signature" });
+  await expect(field).toHaveValue(/^whsec_[A-Za-z0-9+/]{43}=$/);
+  const secret = await field.inputValue();
+  expect(await axe(page), "axe, shown secret").toEqual([]);
+  const stored = await page.evaluate(() => JSON.stringify({ ...localStorage }));
+  expect(stored).not.toContain(secret.slice("whsec_".length));
+  await main(page).getByRole("button", { name: "J'ai copié le secret" }).click();
+  await page.reload();
+  const row = main(page).getByRole("row").filter({ hasText: url });
+  await expect(row).toContainText("Aucun envoi");
+  await expect(field).toHaveCount(0);
+  await main(page)
+    .getByRole("button", { name: `Supprimer ${url}` })
+    .click();
+  await page.locator("dialog[open]").getByRole("button", { name: "Oui, supprimer" }).click();
+  await expect(row).toHaveCount(0);
+});
