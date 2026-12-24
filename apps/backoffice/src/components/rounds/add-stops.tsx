@@ -122,7 +122,6 @@ function Choices({
   onAdd: (stop: EditorStop) => void;
 }) {
   const t = useTranslations("backoffice.rounds.editor");
-  const legs = useTranslations("backoffice.rounds.detail");
   return (
     <ul className="flex flex-col divide-y divide-line">
       {stops.map((stop) => (
@@ -130,7 +129,9 @@ function Choices({
           <div className="flex min-w-0 flex-col text-sm">
             <bdi>{stop.zone}</bdi>
             <span className="text-muted">
-              {legs(stop.leg)} <Ltr mono>{stop.tracking_number}</Ltr>
+              {t.rich(stop.leg === "pickup" ? "legPickup" : "legDelivery", {
+                code: () => <Ltr mono>{stop.tracking_number}</Ltr>,
+              })}
             </span>
           </div>
           <Button

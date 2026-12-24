@@ -48,21 +48,18 @@ export function RoundList({
                   </button>
                 </h2>
                 <p className="text-sm text-muted">
-                  {round.driver ? (
-                    <>
-                      <bdi>{round.driver.name}</bdi>
-                      {round.driver.vehicle_kind ? (
-                        <>
-                          {t("list.separator")}
-                          {vehicles(round.driver.vehicle_kind)}
-                        </>
-                      ) : null}
-                    </>
-                  ) : (
-                    t("card.unassigned")
-                  )}
-                  {t("list.separator")}
-                  {t("card.stops", { count: round.stop_count })}
+                  {!round.driver
+                    ? t("card.unassignedStops", { count: round.stop_count })
+                    : round.driver.vehicle_kind
+                      ? t.rich("card.driverVehicle", {
+                          name: () => <bdi>{round.driver?.name}</bdi>,
+                          vehicle: vehicles(round.driver.vehicle_kind),
+                          count: round.stop_count,
+                        })
+                      : t.rich("card.driver", {
+                          name: () => <bdi>{round.driver?.name}</bdi>,
+                          count: round.stop_count,
+                        })}
                 </p>
               </div>
               <Badge tone={STATUS_TONE[round.status]}>{t(`status.${round.status}`)}</Badge>

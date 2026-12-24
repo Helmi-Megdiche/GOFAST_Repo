@@ -3265,11 +3265,12 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.roles.operations` | مسؤول العمليات | Responsable des opérations | [ ] |
 | `backoffice.rounds.agentNote` | يمكن لدورك الاطلاع على الجولات. التغييرات مخصصة للوجستيك والعمليات والإدارة. | Votre rôle consulte les tournées. Les changements sont réservés à la logistique, aux opérations et à l'administration. | [ ] |
 | `backoffice.rounds.approveAlone` | يمكن لمسؤول اللوجستيك الموافقة على هذه الطلبية وحدها من صفحة التوزيع. | Le responsable logistique peut approuver cette commande seule dans Dispatch. | [ ] |
+| `backoffice.rounds.card.driver` | <name></name>، {count, plural, one {توقف واحد} two {توقفان} few {# توقفات} many {# توقفًا} other {# توقف}} | <name></name>, {count, plural, one {# arrêt} other {# arrêts}} | [ ] |
+| `backoffice.rounds.card.driverVehicle` | <name></name>، {vehicle}، {count, plural, one {توقف واحد} two {توقفان} few {# توقفات} many {# توقفًا} other {# توقف}} | <name></name>, {vehicle}, {count, plural, one {# arrêt} other {# arrêts}} | [ ] |
 | `backoffice.rounds.card.progress` | {done, plural, one {محطة منجزة واحدة} two {محطتان منجزتان} few {# محطات منجزة} many {# محطة منجزة} other {# محطة منجزة}} من أصل {total} | {done, plural, one {# arrêt fait} other {# arrêts faits}} sur {total} | [ ] |
 | `backoffice.rounds.card.progressLabel` | تقدّم الجولة {name} | Avancement de la tournée {name} | [ ] |
-| `backoffice.rounds.card.stops` | {count, plural, one {توقف واحد} two {توقفان} few {# توقفات} many {# توقفًا} other {# توقف}} | {count, plural, one {# arrêt} other {# arrêts}} | [ ] |
 | `backoffice.rounds.card.title` | <name></name>، <time></time> | <name></name>, <time></time> | [ ] |
-| `backoffice.rounds.card.unassigned` | غير مسندة | Non affectée | [ ] |
+| `backoffice.rounds.card.unassignedStops` | غير مسندة، {count, plural, one {توقف واحد} two {توقفان} few {# توقفات} many {# توقفًا} other {# توقف}} | Non affectée, {count, plural, one {# arrêt} other {# arrêts}} | [ ] |
 | `backoffice.rounds.create` | إنشاء جولة | Créer une tournée | [ ] |
 | `backoffice.rounds.day.label` | اليوم | Jour | [ ] |
 | `backoffice.rounds.day.next` | اليوم التالي | Jour suivant | [ ] |
@@ -3288,6 +3289,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.rounds.detail.noWindow` | بدون نافذة زمنية | Sans créneau | [ ] |
 | `backoffice.rounds.detail.notFound` | لم تعد هذه الجولة موجودة. | Cette tournée n'existe plus. | [ ] |
 | `backoffice.rounds.detail.pickup` | استلام | Collecte | [ ] |
+| `backoffice.rounds.detail.place` | <zone></zone>، <contact></contact> | <zone></zone>, <contact></contact> | [ ] |
 | `backoffice.rounds.detail.readOnly` | انقضى هذا اليوم: لم يعد بالإمكان تغيير الجولة. | Cette journée est passée : la tournée ne peut plus changer. | [ ] |
 | `backoffice.rounds.detail.remove` | حذف الجولة | Supprimer la tournée | [ ] |
 | `backoffice.rounds.detail.reorder` | إعادة ترتيب المحطات | Réordonner les arrêts | [ ] |
@@ -3305,6 +3307,8 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.rounds.editor.downAria` | إنزال المحطة {code} | Descendre l'arrêt {code} | [ ] |
 | `backoffice.rounds.editor.empty` | لا توجد محطات بعد. | Aucun arrêt pour le moment. | [ ] |
 | `backoffice.rounds.editor.full` | 50 محطة على الأكثر. | 50 arrêts au plus. | [ ] |
+| `backoffice.rounds.editor.legDelivery` | تسليم <code></code> | Livraison <code></code> | [ ] |
+| `backoffice.rounds.editor.legPickup` | استلام <code></code> | Collecte <code></code> | [ ] |
 | `backoffice.rounds.editor.loading` | جارٍ تحميل الطلبيات… | Chargement des commandes… | [ ] |
 | `backoffice.rounds.editor.more` | عرض المزيد | Voir plus | [ ] |
 | `backoffice.rounds.editor.moved` | نُقلت المحطة، المرتبة {position} من {total} | Arrêt déplacé, position {position} sur {total} | [ ] |
@@ -3316,6 +3320,8 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.rounds.editor.resend` | إعادة الإرسال | Renvoyer | [ ] |
 | `backoffice.rounds.editor.rides` | مهمات سائق الجولة | Courses du livreur de la tournée | [ ] |
 | `backoffice.rounds.editor.ridesError` | تعذّر تحميل مهمات السائق. | Impossible de charger les courses du livreur. | [ ] |
+| `backoffice.rounds.editor.row` | <n></n>. <zone></zone> | <n></n>. <zone></zone> | [ ] |
+| `backoffice.rounds.editor.rowContact` | <n></n>. <zone></zone>، <contact></contact> | <n></n>. <zone></zone>, <contact></contact> | [ ] |
 | `backoffice.rounds.editor.save` | حفظ | Enregistrer | [ ] |
 | `backoffice.rounds.editor.saving` | جارٍ الحفظ… | Enregistrement… | [ ] |
 | `backoffice.rounds.editor.stops` | المحطات حسب الترتيب | Arrêts, dans l'ordre | [ ] |
@@ -3351,6 +3357,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.rounds.give.sending` | جارٍ الإرسال… | Envoi… | [ ] |
 | `backoffice.rounds.give.text` | اتصل بالسائق أولاً. يُسند الإرسال إليه كل المحطات المنتظرة دفعة واحدة: تصبح الطلبيات على عهدته فورًا. | Appelez d'abord le livreur. L'envoi lui donne en une fois tous les arrêts en attente : les commandes sont à lui tout de suite. | [ ] |
 | `backoffice.rounds.give.title` | إسناد الجولة إلى سائق | Donner la tournée à un livreur | [ ] |
+| `backoffice.rounds.give.vehicleMissions` | {vehicle}، {count, plural, zero {لا مهمة جارية} one {مهمة جارية واحدة} two {مهمتان جاريتان} few {# مهمات جارية} many {# مهمة جارية} other {# مهمة جارية}} | {vehicle}, {count, plural, one {# mission en cours} other {# missions en cours}} | [ ] |
 | `backoffice.rounds.leave.confirm` | مغادرة | Quitter | [ ] |
 | `backoffice.rounds.leave.keep` | مواصلة التعديل | Continuer | [ ] |
 | `backoffice.rounds.leave.text` | ستضيع تغييرات الجولة. | Les changements de la tournée seront perdus. | [ ] |
@@ -3358,7 +3365,6 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.rounds.list.empty` | لا توجد جولة في هذا اليوم. | Aucune tournée ce jour. | [ ] |
 | `backoffice.rounds.list.label` | جولات اليوم | Tournées du jour | [ ] |
 | `backoffice.rounds.list.prompt` | اختر جولة لعرض محطاتها. | Choisissez une tournée pour voir ses arrêts. | [ ] |
-| `backoffice.rounds.list.separator` | ،  | ,  | [ ] |
 | `backoffice.rounds.loading` | جارٍ تحميل الجولات… | Chargement des tournées… | [ ] |
 | `backoffice.rounds.refusals.busy` | الخدمة مشغولة: لم يُسجّل شيء. أعد إرسال الطلب نفسه. | Le service est occupé : rien n'a été écrit. Renvoyez la même demande. | [ ] |
 | `backoffice.rounds.refusals.callOnly` | لا يمكن الوصول إلى هذا السائق إلا بالهاتف. | Ce livreur ne peut être joint que par téléphone. | [ ] |

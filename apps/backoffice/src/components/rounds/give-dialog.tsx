@@ -239,7 +239,6 @@ function Reason({ reason }: { reason: RoundDriver["refusals"][number]["reason"] 
 function Who({ driver, current }: { driver: RoundDriver; current: boolean }) {
   const g = useTranslations("backoffice.rounds.give");
   const vehicles = useTranslations("backoffice.dispatch.drivers.vehicles");
-  const t = useTranslations("backoffice.rounds.list");
   return (
     <span className="flex min-w-0 flex-col">
       <span className="font-semibold">
@@ -247,13 +246,12 @@ function Who({ driver, current }: { driver: RoundDriver; current: boolean }) {
       </span>
       {current ? <span>{g("current")}</span> : null}
       <span className="text-muted">
-        {driver.vehicle_kind ? (
-          <>
-            {vehicles(driver.vehicle_kind)}
-            {t("separator")}
-          </>
-        ) : null}
-        {g("missions", { count: driver.active_missions })}
+        {driver.vehicle_kind
+          ? g("vehicleMissions", {
+              vehicle: vehicles(driver.vehicle_kind),
+              count: driver.active_missions,
+            })
+          : g("missions", { count: driver.active_missions })}
       </span>
     </span>
   );

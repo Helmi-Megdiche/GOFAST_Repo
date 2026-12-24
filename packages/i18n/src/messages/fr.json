@@ -6310,15 +6310,15 @@
       "list": {
         "label": "Tournées du jour",
         "empty": "Aucune tournée ce jour.",
-        "prompt": "Choisissez une tournée pour voir ses arrêts.",
-        "separator": ", "
+        "prompt": "Choisissez une tournée pour voir ses arrêts."
       },
       "card": {
         "title": "<name></name>, <time></time>",
-        "stops": "{count, plural, one {# arrêt} other {# arrêts}}",
-        "unassigned": "Non affectée",
         "progress": "{done, plural, one {# arrêt fait} other {# arrêts faits}} sur {total}",
-        "progressLabel": "Avancement de la tournée {name}"
+        "progressLabel": "Avancement de la tournée {name}",
+        "driver": "<name></name>, {count, plural, one {# arrêt} other {# arrêts}}",
+        "driverVehicle": "<name></name>, {vehicle}, {count, plural, one {# arrêt} other {# arrêts}}",
+        "unassignedStops": "Non affectée, {count, plural, one {# arrêt} other {# arrêts}}"
       },
       "status": {
         "unassigned": "Sans livreur",
@@ -6345,7 +6345,8 @@
         "noWindow": "Sans créneau",
         "reorder": "Réordonner les arrêts",
         "give": "Donner à un livreur",
-        "remove": "Supprimer la tournée"
+        "remove": "Supprimer la tournée",
+        "place": "<zone></zone>, <contact></contact>"
       },
       "remove": {
         "title": "Supprimer la tournée ?",
@@ -6394,7 +6395,11 @@
         "dateRequired": "Choisissez le jour.",
         "timeRequired": "Choisissez l'heure de départ.",
         "stopsRequired": "Ajoutez au moins un arrêt.",
-        "ridesError": "Impossible de charger les courses du livreur."
+        "ridesError": "Impossible de charger les courses du livreur.",
+        "row": "<n></n>. <zone></zone>",
+        "rowContact": "<n></n>. <zone></zone>, <contact></contact>",
+        "legPickup": "Collecte <code></code>",
+        "legDelivery": "Livraison <code></code>"
       },
       "leave": {
         "title": "Quitter sans enregistrer ?",
@@ -6419,7 +6424,8 @@
         "choose": "Donner",
         "resend": "Renvoyer",
         "sending": "Envoi…",
-        "cancel": "Annuler"
+        "cancel": "Annuler",
+        "vehicleMissions": "{vehicle}, {count, plural, one {# mission en cours} other {# missions en cours}}"
       },
       "result": {
         "created": "Tournée créée.",

@@ -106,7 +106,11 @@ export function RoundsScreen() {
         <RoundEditor
           round={editing.round}
           day={view.day}
-          onClose={() => setEditing(null)}
+          onClose={() => {
+            // A create with no answer may have been done: the list is read again.
+            setEditing(null);
+            reload();
+          }}
           onSaved={(round) => {
             setEditing(null);
             setNotice({

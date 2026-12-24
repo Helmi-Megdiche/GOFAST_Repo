@@ -32,15 +32,19 @@ export function RoundStops({ round }: { round: Round }) {
 
 function Stop({ stop, current, day }: { stop: RoundStop; current: boolean; day: string }) {
   const t = useTranslations("backoffice.rounds.detail");
-  const list = useTranslations("backoffice.rounds.list");
   // "Échec à 13 h 58" already says it; the badge is for a failure with no time.
   const failed = stop.state === "failed" && !stop.ended_at;
   return (
     <div className="flex flex-col items-start gap-1">
       <p className={current ? "font-semibold" : ""}>
-        <bdi>{stop.place.zone_name}</bdi>
-        {stop.place.zone_name ? list("separator") : ""}
-        <bdi>{stop.contact_name}</bdi>
+        {stop.place.zone_name ? (
+          t.rich("place", {
+            zone: () => <bdi>{stop.place.zone_name}</bdi>,
+            contact: () => <bdi>{stop.contact_name}</bdi>,
+          })
+        ) : (
+          <bdi>{stop.contact_name}</bdi>
+        )}
       </p>
       <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-muted">
         <span>{t(stop.leg)}</span>

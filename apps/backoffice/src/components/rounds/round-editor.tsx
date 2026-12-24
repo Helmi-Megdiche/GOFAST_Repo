@@ -264,16 +264,16 @@ export function RoundEditor({
                   >
                     <div className="flex min-w-0 flex-col text-sm">
                       <span>
-                        <Ltr>{index + 1}</Ltr>. <bdi>{stop.zone}</bdi>
-                        {stop.contact ? (
-                          <>
-                            {t("list.separator")}
-                            <bdi>{stop.contact}</bdi>
-                          </>
-                        ) : null}
+                        {e.rich(stop.contact ? "rowContact" : "row", {
+                          n: () => <Ltr>{index + 1}</Ltr>,
+                          zone: () => <bdi>{stop.zone}</bdi>,
+                          contact: () => <bdi>{stop.contact}</bdi>,
+                        })}
                       </span>
                       <span className="text-muted">
-                        {t(`detail.${stop.leg}`)} <Ltr mono>{stop.tracking_number}</Ltr>
+                        {e.rich(stop.leg === "pickup" ? "legPickup" : "legDelivery", {
+                          code: () => <Ltr mono>{stop.tracking_number}</Ltr>,
+                        })}
                       </span>
                     </div>
                     <div className="flex gap-1">

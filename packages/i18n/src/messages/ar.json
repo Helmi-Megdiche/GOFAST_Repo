@@ -6310,15 +6310,15 @@
       "list": {
         "label": "جولات اليوم",
         "empty": "لا توجد جولة في هذا اليوم.",
-        "prompt": "اختر جولة لعرض محطاتها.",
-        "separator": "، "
+        "prompt": "اختر جولة لعرض محطاتها."
       },
       "card": {
         "title": "<name></name>، <time></time>",
-        "stops": "{count, plural, one {توقف واحد} two {توقفان} few {# توقفات} many {# توقفًا} other {# توقف}}",
-        "unassigned": "غير مسندة",
         "progress": "{done, plural, one {محطة منجزة واحدة} two {محطتان منجزتان} few {# محطات منجزة} many {# محطة منجزة} other {# محطة منجزة}} من أصل {total}",
-        "progressLabel": "تقدّم الجولة {name}"
+        "progressLabel": "تقدّم الجولة {name}",
+        "driver": "<name></name>، {count, plural, one {توقف واحد} two {توقفان} few {# توقفات} many {# توقفًا} other {# توقف}}",
+        "driverVehicle": "<name></name>، {vehicle}، {count, plural, one {توقف واحد} two {توقفان} few {# توقفات} many {# توقفًا} other {# توقف}}",
+        "unassignedStops": "غير مسندة، {count, plural, one {توقف واحد} two {توقفان} few {# توقفات} many {# توقفًا} other {# توقف}}"
       },
       "status": {
         "unassigned": "بدون سائق",
@@ -6345,7 +6345,8 @@
         "noWindow": "بدون نافذة زمنية",
         "reorder": "إعادة ترتيب المحطات",
         "give": "إسنادها إلى سائق",
-        "remove": "حذف الجولة"
+        "remove": "حذف الجولة",
+        "place": "<zone></zone>، <contact></contact>"
       },
       "remove": {
         "title": "حذف الجولة؟",
@@ -6394,7 +6395,11 @@
         "dateRequired": "اختر اليوم.",
         "timeRequired": "اختر ساعة الانطلاق.",
         "stopsRequired": "أضف محطة واحدة على الأقل.",
-        "ridesError": "تعذّر تحميل مهمات السائق."
+        "ridesError": "تعذّر تحميل مهمات السائق.",
+        "row": "<n></n>. <zone></zone>",
+        "rowContact": "<n></n>. <zone></zone>، <contact></contact>",
+        "legPickup": "استلام <code></code>",
+        "legDelivery": "تسليم <code></code>"
       },
       "leave": {
         "title": "المغادرة دون حفظ؟",
@@ -6419,7 +6424,8 @@
         "choose": "إسناد",
         "resend": "إعادة الإرسال",
         "sending": "جارٍ الإرسال…",
-        "cancel": "إلغاء"
+        "cancel": "إلغاء",
+        "vehicleMissions": "{vehicle}، {count, plural, zero {لا مهمة جارية} one {مهمة جارية واحدة} two {مهمتان جاريتان} few {# مهمات جارية} many {# مهمة جارية} other {# مهمة جارية}}"
       },
       "result": {
         "created": "أُنشئت الجولة.",
