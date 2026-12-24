@@ -1,0 +1,115 @@
+# XB5 (BO-14, GES-01, R204, R206): the effect of a price grid on past orders. Names are unique across all schema files.
+PriceSimulationRequest:
+  type: object
+  description: >-
+    A whole grid that is not stored: the content of `PriceListCreate` without its start day. The prices of a draft can be sent too.
+  required: [prices]
+  additionalProperties: false
+  properties:
+    contract_id:
+      type: [string, "null"]
+      format: uuid
+      description: The merchant contract the grid would belong to (R206). Absent or null for the general grid.
+    prices: { $ref: "price-list.yaml#/PriceListLines" }
+    fees: { $ref: "price-list.yaml#/PriceListFees" }
+PriceSimulationService:
+  type: object
+  description: The compared orders of one service.
+  required: [service, orders, current_millimes, simulated_millimes, difference_millimes]
+  additionalProperties: false
+  properties:
+    service: { $ref: "common.yaml#/ServiceCode" }
+    orders: { type: integer, minimum: 1 }
+    current_millimes: { $ref: "common.yaml#/Money" }
+    simulated_millimes: { $ref: "common.yaml#/Money" }
+    difference_millimes: { $ref: "indicators.yaml#/IndicatorSignedMoney" }
+PriceSimulationOrder:
+  type: object
+  description: One past order at both prices. It names no customer.
+  required:
+    [
+      id,
+      tracking_number,
+      created_at,
+      service,
+      current_millimes,
+      simulated_millimes,
+      difference_millimes,
+    ]
+  additionalProperties: false
+  properties:
+    id: { $ref: "common.yaml#/ResourceId" }
+    tracking_number: { $ref: "common.yaml#/TrackingNumber" }
+    created_at: { $ref: "common.yaml#/UtcTimestamp" }
+    service: { $ref: "common.yaml#/ServiceCode" }
+    current_millimes:
+      $ref: "common.yaml#/Money"
+      description: The total of the order on the grid in force now, which is not always the grid it was charged on.
+    simulated_millimes:
+      description: The total on the simulated grid. Null when that grid does not sell what the order used.
+      oneOf: [{ $ref: "common.yaml#/Money" }, { type: "null" }]
+    difference_millimes:
+      description: Null when `simulated_millimes` is null.
+      oneOf: [{ $ref: "indicators.yaml#/IndicatorSignedMoney" }, { type: "null" }]
+PriceSimulation:
+  type: object
+  description: >-
+    What the past orders of the period would cost on the simulated grid, against the grid in force now, with the same volumes. Nothing is
+    stored. Every total counts the compared orders only: those that both grids can price.
+  required:
+    [
+      from,
+      to,
+      orders,
+      raised,
+      lowered,
+      unchanged,
+      current_millimes,
+      simulated_millimes,
+      difference_millimes,
+      not_offered,
+      left_out,
+      services,
+      items,
+    ]
+  additionalProperties: false
+  properties:
+    from:
+      type: string
+      format: date
+      description: The first day of the period, in Africa/Tunis.
+    to:
+      type: string
+      format: date
+      description: Today, in Africa/Tunis.
+    orders: { type: integer, minimum: 0, description: The compared orders. }
+    raised: { type: integer, minimum: 0, description: The compared orders that would cost more. }
+    lowered: { type: integer, minimum: 0, description: The compared orders that would cost less. }
+    unchanged: { type: integer, minimum: 0 }
+    current_millimes: { $ref: "common.yaml#/Money" }
+    simulated_millimes: { $ref: "common.yaml#/Money" }
+    difference_millimes: { $ref: "indicators.yaml#/IndicatorSignedMoney" }
+    not_offered:
+      type: object
+      description: The orders that the grid in force sells and the simulated grid does not (a service or an option without a price).
+      required: [orders, current_millimes]
+      additionalProperties: false
+      properties:
+        orders: { type: integer, minimum: 0 }
+        current_millimes: { $ref: "common.yaml#/Money" }
+    left_out:
+      type: integer
+      minimum: 0
+      description: The orders of the period that the grid in force cannot price, or whose data is not complete. They are in no other count.
+    services:
+      type: array
+      items: { $ref: "#/PriceSimulationService" }
+    items:
+      description: >-
+        The orders the change moves most: those the simulated grid does not sell first, then the largest difference, then the newest. At most 50.
+        Null for management, which reads the company's figures but not its orders (DR02, DR03).
+      oneOf:
+        - type: array
+          maxItems: 50
+          items: { $ref: "#/PriceSimulationOrder" }
+        - type: "null"

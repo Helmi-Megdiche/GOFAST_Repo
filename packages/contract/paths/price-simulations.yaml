@@ -1,0 +1,34 @@
+post:
+  operationId: createPriceSimulation
+  summary: Try a price grid on past orders (nothing is stored)
+  description: >-
+    Addition to the cahier's table. BO-14: the effect of a price change before it applies. The orders of the last 30 days (provisional, XB5;
+    the mockup A25 says 30) that are not canceled are priced twice by the rule that prices a quote (R204): on the grid in force now and on the
+    grid of the body. What each order was made with stays: service, declared weights, options, zones, surcharges and promo code. The extra price after a
+    weighing (R208) is not in either total. The general grid is tried on the orders of the customers who pay it today; the grid of a contract
+    on the orders of its company (R206). Management gets the figures without the list of orders (DR02, DR03). Read only: no order, invoice, quote or grid is written, so there is no idempotency key. To apply the
+    change, prepare the grid (`createPriceList`) and have it approved (`approvePriceList`). Refusals: 400 when two lines have the same service and zone (reason
+    `duplicate`); 404 when the contract is unknown; 409 STATE_CONFLICT, reason `contractEnded`; 422 when a zone is unknown (reason
+    `unknownZone`).
+  tags: [admin]
+  x-roles: [management, operations, admin]
+  x-replay: none
+  x-cahier: addition
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema: { $ref: "../schemas/price-simulation.yaml#/PriceSimulationRequest" }
+  responses:
+    "200":
+      description: The effect of the grid on the orders of the period.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/price-simulation.yaml#/PriceSimulation" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "409": { $ref: "../responses/errors.yaml#/StateConflict" }
+    "422": { $ref: "../responses/errors.yaml#/RuleRefused" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

@@ -1256,6 +1256,13 @@
    "prs": [535]
   },
   {
+   "id": "XB5",
+   "group": "borest",
+   "title": "A price change is tried on the orders of the last 30 days before it applies",
+   "state": "done",
+   "prs": [539]
+  },
+  {
    "id": "RA10",
    "group": "invoicing",
    "title": "Credit notes sent to TTN (fake), unexplained duplicates reach the accountant",
