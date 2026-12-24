@@ -17,6 +17,8 @@ import {
 export type AppSignInResult =
   | { status: "ok"; session: Session; locale: Locale }
   | { status: "notCustomer" }
+  /** The server no longer takes this proof of the phone: only a new code helps. */
+  | { status: "proofInvalid" }
   | { status: "wait"; retryAt: string }
   | { status: "unavailable" };
 
@@ -84,8 +86,10 @@ export function createClientSession(options: {
           return { status: "ok", session, locale: data.me.locale as Locale };
         }
         if (response.status === 429) return waitAfter(response, Date.now);
-        if (response.status === 422 && firstField(error)?.reason === "notCustomer")
-          return { status: "notCustomer" };
+        const field = response.status === 422 ? firstField(error) : null;
+        if (field?.reason === "notCustomer") return { status: "notCustomer" };
+        if (field?.name === "phone_check_id" && field.reason === "invalid")
+          return { status: "proofInvalid" };
         return unavailable;
       } catch (error) {
         if (!(error instanceof NetworkError)) throw error;

@@ -317,6 +317,57 @@ describe("APP-01: POST /v1/app/sessions", () => {
     expect(ids(await call("GET", "/v1/orders", { bearer: token }))).toEqual([order]);
   });
 
+  const nameOf = async (phone: string) => (await accountsOf(phone))[0].full_name as string | null;
+
+  /** The order is delivered (by hand) and invoiced: the buyer as written on the invoice. */
+  async function invoicedBuyer(orderId: string) {
+    await q("begin");
+    await q("set local session_replication_role = replica");
+    await q("update core.orders set status = 'delivered' where id = $1", [orderId]);
+    await q("commit");
+    await q("select gestion.issue_invoice($1, now())", [orderId]);
+    return (
+      await q("select buyer_name from gestion.invoices where source_order_id = $1", [orderId])
+    ).rows[0].buyer_name as string;
+  }
+
+  it("APP-01 the first guest order names an account the app made, and its invoice", async () => {
+    const phone = nextPhone();
+    await appSession(phone);
+    expect(await nameOf(phone)).toBeNull();
+    const order = await guestOrder(phone);
+    expect(await nameOf(phone)).toBe("Expéditeur Test");
+    expect(await invoicedBuyer(order)).toBe("Expéditeur Test");
+  });
+
+  it("APP-01 the first order with the bearer names it too, and never renames it", async () => {
+    const phone = nextPhone();
+    const { token } = await appSession(phone);
+    const place = async (name: string) => {
+      const body = await orderBody(phone);
+      body.sender.name = name;
+      const res = await call("POST", "/v1/orders", { body, bearer: token, key: randomUUID() });
+      expect(res.statusCode, res.body).toBe(201);
+      return res.json().id as string;
+    };
+    const first = await place("  Premier Expéditeur ");
+    await place("Autre Nom");
+    expect(await nameOf(phone)).toBe("Premier Expéditeur");
+    expect(await invoicedBuyer(first)).toBe("Premier Expéditeur");
+  });
+
+  it("APP-01 an order keeps the name an account already has", async () => {
+    const who = await webAccount();
+    const { token } = await appSession(who.phone);
+    const res = await call("POST", "/v1/orders", {
+      body: await orderBody(who.phone),
+      bearer: token,
+      key: randomUUID(),
+    });
+    expect(res.statusCode, res.body).toBe(201);
+    expect(await nameOf(who.phone)).toBe("Client Test");
+  });
+
   it("APP-01 a Google account (no password) signs in and keeps its identity", async () => {
     const phone = nextPhone();
     await q("select core.create_google_account('Sami Test', $1, $2, $3, 'en', now())", [

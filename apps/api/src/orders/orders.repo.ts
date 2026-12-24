@@ -414,6 +414,15 @@ export class OrdersRepo implements OrdersPort {
         actor.role === "merchant"
           ? { account: null, company: actor.accountId }
           : { account: actor.userId, company: null };
+      // APP-01: an account made by the Android app has no name, so its invoice would be issued to '-': the first order (with the bearer, or
+      // as a guest on a light account) names it, never over a name. Before the FOR SHARE below: two first orders at once must not both
+      // hold the share lock and then ask for this one.
+      if (actor.role === "individual")
+        await tx.execute(
+          sql`update core.accounts set full_name = btrim(${body.sender.name}), updated_at = ${at.toISOString()}::timestamptz
+                where id = ${actor.userId}::uuid and status = 'active' and coalesce(btrim(full_name), '') = ''
+                  and btrim(${body.sender.name}) <> ''`,
+        );
       // B1 (GH-23, RV-20): the status of the account is read again FOR SHARE inside the write transaction, before anything is written. The
       // read of the service is the early answer; this one is the guard: a close that committed in between is seen here, and one that comes
       // later waits for this transaction (the account row is always locked first).

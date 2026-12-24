@@ -8,15 +8,17 @@ A Vite SPA in Capacitor, set up as apps/driver. App id `tn.gofast.client`, name 
 - `src/web-screens.test.ts` packs the website's client-space folders: a change there that the app cannot pack fails it. turbo.json makes the client's tasks depend on `apps/web/src`.
 - A web component that needs a new `process.env.NEXT_PUBLIC_*` needs it in `vite.config.ts`.
 - XC11 (ordering), XC12 (orders and tracking) and XC13 (invoices) mount the website's screens as routes in `src/app.tsx` and add their tabs to `TABS` in `components/tab-shell.tsx`.
+- For XC13: `components/account/invoices-list.tsx` calls the mock `listInvoices` directly, not a port.
 
 ## Modes
-- `vite build` is always on the API (`auth,orders,pricing,account`), at `VITE_FG_API_ORIGIN` (bad or missing: everything "unavailable", nothing sent). The website's mock adapters and fixtures are replaced by empty modules; `check:dist` fails a bundle that holds them or the dev token store.
+- `vite build` is always on the API (`auth,orders,pricing,account`), at `VITE_FG_API_ORIGIN` (bad or missing: everything "unavailable", nothing sent). The website's mock adapters and fixtures are replaced by empty modules (`SHOWN_EXAMPLES` in `vite.config.ts` keeps the placeholders people see); `check:dist` fails a bundle that holds them or the dev token store.
 - DEV (`vite`, or `VITE_FG_DEV=1`): `VITE_FG_MOCK=1` runs on the website's mock. Without it, a plain browser keeps the token in sessionStorage and calls its own origin (`FG_API_ORIGIN` proxies `/v1`).
 - `android:devapk` (mock), `android:apiapk` (real API). `FG_CAP_WEBDIR` picks `dist` or `dist-devapk`.
 
 ## Session
 - Token in memory and Android Keystore only (`@fastgo/native/session-token`, prefix `gofast.client.`). `lib/session.ts`: start, sign-in (`POST /v1/app/sessions`), sign-out. `lib/app-fetch.ts` adds the token and wipes it on a 401 that answered the current one; a 401 for an older token is turned into a lost answer.
 - `lib/app-session.ts` calls `setApiTransport` before the website's data layer makes a client.
+- A proved number whose sign-in got a 429, a 500 or no answer keeps its proof in memory (`screens/sign-in.tsx`): the next tap retries it, with no second SMS.
 - A display copy without a token is signed out. Storage keys: `fg.client.locale`, `fg.client.welcomed`, the website's `fg.mock.session` (display copy) and `fg.theme`.
 
 ## Screens

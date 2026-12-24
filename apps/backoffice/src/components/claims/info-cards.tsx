@@ -28,11 +28,12 @@ function Phone({ phone }: { phone: string }) {
 
 export function ClientCard({ customer }: { customer: NonNullable<Ticket["customer"]> }) {
   const t = useTranslations("backoffice.claims");
+  const customers = useTranslations("backoffice.customers");
   return (
     <SideCard title={t("client.title")}>
       <KeyValue
         items={[
-          { term: t("client.name"), value: <Name>{customer.name ?? t("closedAccount")}</Name> },
+          { term: t("client.name"), value: <Name>{customer.name ?? customers("noName")}</Name> },
           ...(customer.phone
             ? [{ term: t("client.phone"), value: <Phone phone={customer.phone} /> }]
             : []),

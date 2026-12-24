@@ -300,6 +300,7 @@ describe("definer functions", () => {
       "agent_validation_json", // RA2 (0111): internal
       "answer_weight_price", // RA9 (0126): the merchant's answer
       "api_keys_of", // XA3 (0152)
+      "app_customer_account", // APP-01 (0158): the app sign-in's one write, owned by fastgo_account_writer, called by the app
       "approve_contract", // MER1 (0068): R104, the contract definers, owned by fastgo_invoice_writer, called by the app
       "approve_price_list", // ADM2 (0083): the price grid definers, the same owner
       "approve_promo_code", // CMD-10 (0131)
@@ -917,6 +918,7 @@ describe("definer functions", () => {
           "guest_order_owner",
           "light_account_for_order",
           "order_phone_account",
+          "app_customer_account", // APP-01 (0158): finds or makes the private account of a proved phone
           // MER6 (0076, PRO-01, EX12): the team definers, called by the app.
           "invite_member",
           "remove_member",

@@ -105,6 +105,13 @@ describe("APP-01 sign-in", () => {
       json(422, {
         error: { code: "RULE_REFUSED", fields: [{ name: "phone_check_id", reason: "invalid" }] },
       }),
+      "proofInvalid",
+    ],
+    [
+      "another refusal",
+      json(422, {
+        error: { code: "RULE_REFUSED", fields: [{ name: "locale", reason: "invalid" }] },
+      }),
       "unavailable",
     ],
     ["a server error", json(500), "unavailable"],

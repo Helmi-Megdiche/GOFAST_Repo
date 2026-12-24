@@ -189,13 +189,29 @@ describe("APP-01 sign-in", () => {
         }),
       "réservée aux particuliers",
     ],
-    ["a lost answer", () => Promise.reject(new TypeError("offline")), "Le service ne répond pas"],
   ])("APP-01 %s returns to the number with a message", async (_name, answer, text) => {
     signIn = answer as () => Response;
     await renderAt("/fr/connexion");
     await typeNumberAndCode();
     await settle(() => expect(host.querySelector('[role="alert"]')?.textContent).toContain(text));
     expect(h1()).toBe("Quel est votre numéro ?");
+  });
+
+  it("APP-01 a lost answer keeps the proof: the next tap signs in with it, without a new code", async () => {
+    signIn = () => Promise.reject(new TypeError("offline")) as never;
+    await renderAt("/fr/connexion");
+    await typeNumberAndCode();
+    await settle(() =>
+      expect(host.querySelector('[role="alert"]')?.textContent).toContain(
+        "Le service ne répond pas",
+      ),
+    );
+    const checks = () => calls.filter((c) => c.path === "/v1/phone-checks").length;
+    const before = checks();
+    signIn = () => json(201, { session_token: "tok-1", me });
+    await click(byText("button", "Réessayer"));
+    await settle(() => expect(location()).toBe("/fr"));
+    expect(checks()).toBe(before);
   });
 
   it("APP-01 the back arrow of the code step returns to the number", async () => {

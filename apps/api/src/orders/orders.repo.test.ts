@@ -128,7 +128,10 @@ describe("GH-23 B1 RV-20: the account is read FOR SHARE inside the write transac
     const closed = planWith(pgError("23514", "x"), "closed");
     await expect(closed.repo.insert(plan())).rejects.toMatchObject({ code: "ACCESS_DENIED" });
     expect(closed.statements.filter((t) => t.includes("insert into"))).toEqual([]);
-    expect(closed.statements[0]).toContain("for share");
+    // APP-01: the one statement before it locks the same account row (it names an account that has no name), and only an active one.
+    expect(closed.statements[0]).toContain("update core.accounts set full_name");
+    expect(closed.statements[0]).toContain("status = 'active'");
+    expect(closed.statements[1]).toContain("for share");
     // CONTROL: the same plan on an active account reaches the order insert.
     const active = planWith(pgError("23514", "x"));
     await expect(active.repo.insert(plan())).rejects.toBeDefined();
@@ -139,7 +142,7 @@ describe("GH-23 B1 RV-20: the account is read FOR SHARE inside the write transac
     const t = planWith(pgError("23514", "x"));
     await expect(t.repo.insert({ ...plan(), returnFeeApplies: true })).rejects.toBeDefined();
     const at = (needle: string) => t.statements.findIndex((x) => x.includes(needle));
-    expect(at("for share")).toBe(0);
+    expect(at("for share")).toBe(1); // after the name of APP-01, the same row
     expect(at("core.return_balance")).toBeGreaterThan(at("for share"));
     expect(at("insert into")).toBeGreaterThan(at("core.return_balance"));
     const m = planWith(pgError("23514", "x"));

@@ -1172,7 +1172,6 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.claims.client.name` | الاسم | Nom | [ ] |
 | `backoffice.claims.client.phone` | الهاتف | Téléphone | [ ] |
 | `backoffice.claims.client.title` | العميل | Client | [ ] |
-| `backoffice.claims.closedAccount` | حساب مغلق | Compte fermé | [ ] |
 | `backoffice.claims.columns.action` | الإجراء | Action | [ ] |
 | `backoffice.claims.columns.agent` | العون | Agent | [ ] |
 | `backoffice.claims.columns.client` | العميل | Client | [ ] |
@@ -5372,6 +5371,7 @@ native-speaker review before release (CLAUDE.md).
 | `clientApp.home.soon` | قريبًا: الطلب وتتبّع الطرود داخل التطبيق. | La commande et le suivi arrivent bientôt dans l'application. | [ ] |
 | `clientApp.language.intro` | ستُستعمل هذه اللغة في شاشات GOFAST ورسائلها القصيرة. | Les écrans et les SMS de GOFAST utiliseront cette langue. | [ ] |
 | `clientApp.signIn.intro` | سنرسل إليك رمزًا عبر رسالة قصيرة للتأكد من أنك صاحب الرقم. | Nous vous enverrons un code par SMS pour vérifier que c'est bien vous. | [ ] |
+| `clientApp.signIn.newCode` | لم يعد التحقق من رقمك صالحاً: يلزم رمز جديد. | La vérification de votre numéro n'est plus valable : un nouveau code est nécessaire. | [ ] |
 | `clientApp.signIn.notCustomer` | التطبيق مخصّص للأفراد. يستعمل التجّار موقع GOFAST. | L'application est réservée aux particuliers. Les commerçants utilisent le site web de GOFAST. | [ ] |
 | `clientApp.signIn.title` | ما هو رقم هاتفك؟ | Quel est votre numéro ? | [ ] |
 | `clientApp.tabs.account` | الحساب | Compte | [ ] |

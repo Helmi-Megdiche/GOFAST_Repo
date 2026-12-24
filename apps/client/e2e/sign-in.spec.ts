@@ -130,6 +130,61 @@ for (const [name, answer, message] of [
   });
 }
 
+for (const [name, answer] of [
+  ["a lost answer", "lost"],
+  ["a 500", { status: 500 }],
+  ["a 429", { status: 429, headers: { "retry-after": "1" } }],
+] as const) {
+  test(`APP-01 after ${name} the proof is kept: the next tap needs no second SMS`, async ({
+    page,
+  }) => {
+    const api = await fakeApi(page);
+    const signsIn = api.answers["POST /v1/app/sessions"]!;
+    api.answers["POST /v1/app/sessions"] = () => answer;
+    await page.goto("/fr/connexion");
+    await askCode(page);
+    await typeCode(page, "123456");
+    await expect(h1(page)).toHaveText(t.clientApp.signIn.title);
+    api.answers["POST /v1/app/sessions"] = signsIn;
+    await page.getByRole("button", { name: t.auth.notices.retry }).click();
+    await expect(page).toHaveURL(/\/fr$/);
+    expect(api.sent("POST /v1/phone-checks")).toHaveLength(1);
+    expect(api.sent("POST /v1/app/sessions").map((call) => call.body)).toEqual([
+      expect.objectContaining({ phone: PHONE, phone_check_id: "check-1" }),
+      expect.objectContaining({ phone: PHONE, phone_check_id: "check-1" }),
+    ]);
+  });
+}
+
+test("APP-01 a kept proof the server no longer takes: said, and a new code", async ({ page }) => {
+  const api = await fakeApi(page);
+  api.answers["POST /v1/app/sessions"] = () => "lost";
+  await page.goto("/fr/connexion");
+  await askCode(page);
+  await typeCode(page, "123456");
+  await expect(h1(page)).toHaveText(t.clientApp.signIn.title);
+  api.answers["POST /v1/app/sessions"] = () => refusal(422, "invalid", "phone_check_id");
+  await page.getByRole("button", { name: t.auth.notices.retry }).click();
+  await expect(h1(page)).toHaveText(t.auth.code.title);
+  await expect(page.getByRole("main")).toContainText(t.clientApp.signIn.newCode);
+  await expect.poll(() => api.sent("POST /v1/phone-checks")).toHaveLength(2);
+});
+
+test("APP-01 another number drops the kept proof", async ({ page }) => {
+  const api = await fakeApi(page);
+  api.answers["POST /v1/app/sessions"] = () => "lost";
+  await page.goto("/fr/connexion");
+  await askCode(page);
+  await typeCode(page, "123456");
+  await expect(h1(page)).toHaveText(t.clientApp.signIn.title);
+  await phoneField(page).fill("51 000 000");
+  await askCode(page, "fr", "51 000 000");
+  await page.getByRole("button", { name: t.auth.googlePhone.changePhone }).click();
+  // The first number again: its proof is gone too.
+  await askCode(page);
+  expect(api.sent("POST /v1/app/sessions")).toHaveLength(1);
+});
+
 for (const [next, path] of [
   ["/compte/langue", "/fr/compte/langue"],
   ["https://evil.test/", "/fr/compte"],

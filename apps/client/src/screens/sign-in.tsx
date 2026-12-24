@@ -20,8 +20,15 @@ import { setWelcomed, writeStoredLocale } from "~/lib/locale";
 type Problem =
   { kind: "notCustomer" } | { kind: "unavailable" } | { kind: "wait"; retryAt: string } | null;
 
+type Proof = { phone: string; checkId: string };
+
 /** What was typed, in memory only: it survives a look at the legal pages and a change of number. */
 let draft = { phone: "", terms: false };
+/**
+ * A proved number whose sign-in did not go through (429, 500, lost answer), in memory only: the next tap tries it again instead of
+ * asking for a second SMS. A lost answer may have used it: the server then says invalid, and a new code is asked.
+ */
+let proof: Proof | null = null;
 
 /**
  * AC03 and AC04: the phone, then the website's code step, then POST /v1/app/sessions. No Google button: Google refuses a sign-in
@@ -40,6 +47,8 @@ export function SignInScreen() {
   const [errors, setErrors] = useState<{ phone?: string; terms?: string }>({});
   const [code, setCode] = useState<string | null>(null);
   const [problem, setProblem] = useState<Problem>(null);
+  const [newCode, setNewCode] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const form = useRef<HTMLFormElement>(null);
 
@@ -59,8 +68,9 @@ export function SignInScreen() {
 
   if (signedIn) return <Navigate to={`/${locale}`} replace />;
 
-  function submit(event: FormEvent) {
+  async function submit(event: FormEvent) {
     event.preventDefault();
+    if (busy) return;
     const checked = googlePhoneSchema.safeParse({ phone, terms });
     if (!checked.success) {
       const found = Object.fromEntries(
@@ -72,11 +82,31 @@ export function SignInScreen() {
     }
     setErrors({});
     setProblem(null);
-    setCode(normalizePhone(phone));
+    setNewCode(false);
+    const number = normalizePhone(phone);
+    if (proof && proof.phone === number) {
+      setBusy(true);
+      await finish(proof.phone, proof.checkId);
+      setBusy(false);
+      return;
+    }
+    proof = null;
+    setCode(number);
   }
 
-  async function verified(checkId: string | undefined) {
-    const result = await appSession().signIn(code ?? "", checkId, locale);
+  /** POST /v1/app/sessions with a proved number, from the code step or from a kept proof. */
+  async function finish(number: string, checkId: string | undefined) {
+    const result = await appSession().signIn(number, checkId, locale);
+    proof =
+      checkId && (result.status === "wait" || result.status === "unavailable")
+        ? { phone: number, checkId }
+        : null;
+    if (result.status === "proofInvalid") {
+      // The code step sends a new code when it opens.
+      setNewCode(true);
+      setCode(number);
+      return;
+    }
     if (result.status !== "ok") {
       setNow(Date.now());
       setProblem(
@@ -111,6 +141,7 @@ export function SignInScreen() {
         <ScreenHeader />
         <main id="main" className="flex flex-1 flex-col gap-4 px-4 pb-6 text-center">
           <Heading className="font-display text-2xl font-bold">{t("auth.code.title")}</Heading>
+          {newCode ? <Alert tone="info">{t("clientApp.signIn.newCode")}</Alert> : null}
           {/* The website's step; its "send again" link gets a 48 px target here. */}
           <div className="[&_p_button]:inline-flex [&_p_button]:min-h-12 [&_p_button]:items-center">
             <CodeVerification
@@ -118,7 +149,7 @@ export function SignInScreen() {
               maskedTarget={maskPhone(code)}
               purpose="appSignIn"
               auth={{ port: sharedAuthPort(), purpose: "appSignIn" }}
-              onVerified={verified}
+              onVerified={(checkId) => finish(code, checkId)}
               footer={
                 <button
                   type="button"
@@ -138,7 +169,12 @@ export function SignInScreen() {
   return (
     <div className={SCREEN}>
       <ScreenHeader />
-      <form ref={form} noValidate onSubmit={submit} className="flex flex-1 flex-col">
+      <form
+        ref={form}
+        noValidate
+        onSubmit={(event) => void submit(event)}
+        className="flex flex-1 flex-col"
+      >
         <main id="main" className="flex flex-1 flex-col gap-4 px-4 pb-4">
           <Heading className="font-display text-2xl font-bold">
             {t("clientApp.signIn.title")}
@@ -185,8 +221,10 @@ export function SignInScreen() {
           />
         </main>
         <div className={FOOTER}>
-          <Button type="submit" size="lg" fullWidth>
-            {t("auth.googlePhone.submit")}
+          <Button type="submit" size="lg" fullWidth aria-disabled={busy || undefined}>
+            {proof && proof.phone === normalizePhone(phone)
+              ? t("auth.notices.retry")
+              : t("auth.googlePhone.submit")}
           </Button>
         </div>
       </form>

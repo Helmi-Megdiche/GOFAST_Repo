@@ -721,8 +721,18 @@ const ACCOUNT_WRITER: Record<string, Rights> = {
         "status",
         "suspended_at",
         "suspension_reason",
+        "terms_accepted_at", // APP-01 (0158): app_customer_account reads and keeps the first one
       ],
-      INSERT: ["email", "full_name", "kind", "locale", "phone_e164", "phone_verified_at", "role"],
+      INSERT: [
+        "email",
+        "full_name",
+        "kind",
+        "locale",
+        "phone_e164",
+        "phone_verified_at",
+        "role",
+        "terms_accepted_at", // 0158
+      ],
       UPDATE: [
         "closed_at",
         "email",

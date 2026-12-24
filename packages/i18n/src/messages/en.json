@@ -5392,7 +5392,6 @@
         "due": "Answer due",
         "action": "Action"
       },
-      "closedAccount": "Closed account",
       "unassigned": "Unassigned",
       "unnamed": "No name",
       "openLink": "Open",
@@ -9632,7 +9631,8 @@
     "signIn": {
       "title": "What is your number?",
       "intro": "We will send you a code by SMS to check that it is you.",
-      "notCustomer": "The app is for private customers. Merchants use the GOFAST website."
+      "notCustomer": "The app is for private customers. Merchants use the GOFAST website.",
+      "newCode": "Your number's verification is no longer valid: a new code is needed."
     },
     "home": {
       "greeting": "Hello",

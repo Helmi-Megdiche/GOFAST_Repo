@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { defineConfig, loadEnv, type Plugin } from "vite";
+import { defineConfig, loadEnv, normalizePath, type Plugin } from "vite";
 
 const here = (file: string) => path.resolve(import.meta.dirname, file);
 const WEB_SRC = here("../web/src");
@@ -11,25 +11,34 @@ const API_DOMAINS = "auth,orders,pricing,account";
 /** The website's fixture modules that hold accounts, codes, orders and money of the mock. */
 const MOCK_FIXTURES = ["accounts", "billing", "merchant-money", "orders", "tracking"];
 
+/** Fake values that screens show as an example (a placeholder): they stay. */
+const SHOWN_EXAMPLES = ["FOUND_TRACKING_CODE"];
+
+/** Vite's ids use "/"; `path.join` gives "\\" on Windows, which `normalizePath` turns only when it runs there. */
+const asId = (file: string) => normalizePath(file.replaceAll("\\", "/"));
+
 /**
  * A release build holds no mock data: the website's mock adapters and fixtures are replaced by empty modules with the same export
  * names. `check:dist` fails a bundle that still holds them.
  */
-function noMockData(): Plugin {
-  const adapters = path.join(WEB_SRC, "lib/data/mock-adapters.ts");
-  const fixtures = MOCK_FIXTURES.map((name) => path.join(WEB_SRC, `lib/data/fixtures/${name}.ts`));
-  const exported = /^export (?:async )?(function|const) (\w+)(?:[^=\n]*= *(["'`]))?/gm;
+export function noMockData(webSrc = WEB_SRC): Plugin {
+  const emptied = ["mock-adapters", ...MOCK_FIXTURES.map((name) => `fixtures/${name}`)].map(
+    (name) => asId(`${webSrc}/lib/data/${name}.ts`),
+  );
+  const exported =
+    /^export (?:async )?(function|const) (\w+)(?:[^=\n]*= *((["'`])(?:(?!\4).)*\4|["'`])?)?/gm;
   return {
     name: "fg-no-mock-data",
     enforce: "pre",
     load(id) {
-      if (id !== adapters && !fixtures.includes(id)) return null;
+      if (!emptied.includes(asId(id))) return null;
       return [...readFileSync(id, "utf8").matchAll(exported)]
-        .map(([, kind, name, quote]) =>
-          kind === "function"
-            ? `export function ${name}() { throw new Error("no mock data"); }`
-            : `export const ${name} = ${quote ? '""' : "[]"};`,
-        )
+        .map(([, kind, name, value]) => {
+          if (kind === "function")
+            return `export function ${name}() { throw new Error("no mock data"); }`;
+          const kept = SHOWN_EXAMPLES.includes(name!) ? value : value ? '""' : "[]";
+          return `export const ${name} = ${kept};`;
+        })
         .join("\n");
     },
   };

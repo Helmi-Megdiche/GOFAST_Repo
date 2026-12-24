@@ -16,6 +16,7 @@ export function QueueTable({
   query: QueueQuery;
 }) {
   const t = useTranslations("backoffice.claims");
+  const customers = useTranslations("backoffice.customers");
   const category = useCategoryLabel();
   const now = useNow();
   const paged = usePagedList(answer, (client, cursor) => fetchQueue(client, query, cursor));
@@ -62,7 +63,8 @@ export function QueueTable({
                   </span>
                 </Td>
                 <Td label={t("columns.client")}>
-                  <Name>{item.customer_name ?? t("closedAccount")}</Name>
+                  {/* The queue cannot tell a closed account from one that never had a name (APP-01): the wording is true for both. */}
+                  <Name>{item.customer_name ?? customers("noName")}</Name>
                 </Td>
                 <Td label={t("columns.agent")}>
                   {item.assignee ? (
