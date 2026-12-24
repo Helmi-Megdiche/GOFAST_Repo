@@ -8,7 +8,9 @@ import { withoutMarks, type ColumnKind, type ReportTables } from "./report-table
 export type ReportPdfRequest = components["schemas"]["ReportPdfRequest"];
 
 /** `maxLength` of a cell in the contract. */
-const CELL_MAX = 300;
+const CELL_MAX = 200;
+const shorten = (text: string) =>
+  text.length > CELL_MAX ? `${text.slice(0, CELL_MAX - 1)}…` : text;
 const FIGURES: ColumnKind[] = ["count", "rate", "money", "average"];
 
 export function reportPdfRequest(
@@ -28,7 +30,7 @@ export function reportPdfRequest(
     tables: tables.map((table) => ({
       title: table.title,
       columns: table.columns.map((c) => ({ label: c.label, numeric: FIGURES.includes(c.kind) })),
-      rows: table.rows.map((row) => row.map((cell) => withoutMarks(cell.text).slice(0, CELL_MAX))),
+      rows: table.rows.map((row) => row.map((cell) => shorten(withoutMarks(cell.text)))),
     })),
     note: withoutMarks(note),
   };

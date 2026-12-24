@@ -29,8 +29,15 @@ const GAP = 8;
 const WIDEST = 190;
 /** How many of a column's longest texts are measured to share the width. */
 const SAMPLE = 12;
-/** The rows drawn before other requests get a turn. */
-const ROWS_PER_TURN = 50;
+/** The time worked, in milliseconds, before other requests get a turn. */
+const TURN = 20;
+/** The most lines of one cell; what is over is marked with an ellipsis. */
+const CELL_LINES = 6;
+/** The longest piece of a word: a longer one is cut there first, as finding where it must be cut costs a measure per try. */
+const PIECE = 30;
+
+const LONG_WORD = new RegExp(`(\\S{${PIECE}})(?=\\S)`, "gu");
+const pieces = (text: string): string => text.replace(LONG_WORD, "$1 ");
 
 export async function renderReport(report: ReportPdf): Promise<Buffer> {
   const t = catalogs[report.lang].apiPdf.report;
@@ -69,6 +76,13 @@ export async function renderReport(report: ReportPdf): Promise<Buffer> {
     rtl,
   });
 
+  let turn = performance.now();
+  const breathe = async () => {
+    if (performance.now() - turn < TURN) return;
+    await setImmediate();
+    turn = performance.now();
+  };
+
   const rule = (y: number) => {
     doc
       .moveTo(MARGIN, y)
@@ -82,7 +96,7 @@ export async function renderReport(report: ReportPdf): Promise<Buffer> {
   type Lines = { dir: "ltr" | "rtl"; lines: string[] };
   const cut = (value: TextValue, size: number, max: number, s: Style = {}): Lines => {
     const dir = direction(value);
-    const lines = wrap(value.text, dir, size, s, max + 1);
+    const lines = wrap(pieces(value.text), dir, size, s, max + 1);
     if (lines.length > max) {
       lines.length = max;
       lines[max - 1] = `${lines[max - 1]}…`;
@@ -120,15 +134,17 @@ export async function renderReport(report: ReportPdf): Promise<Buffer> {
    * The width of each column: what its longest texts take when there is room, never under its longest word while there is room for that.
    * The first column is the widest of a table with room to spare.
    */
-  const widths = ({ columns, rows }: Table): number[] => {
-    const wanted = columns.map((column, i) => {
+  const widths = async ({ columns, rows }: Table): Promise<number[]> => {
+    const wanted: { min: number; natural: number }[] = [];
+    for (const [i, column] of columns.entries()) {
+      await breathe();
       const longest = rows
-        .map((row) => row[i]!)
+        .map((row) => pieces(row[i]!))
         .sort((a, b) => b.length - a.length)
         .slice(0, SAMPLE);
       let min = 0;
       let natural = 0;
-      for (const [n, text] of [column.label, ...longest].entries()) {
+      for (const [n, text] of [pieces(column.label), ...longest].entries()) {
         const s = n === 0 ? headStyle : style;
         const dir = direction({ text, ltr: n > 0 && column.numeric });
         for (const word of text.split(/[ \t\r\n]+/))
@@ -137,8 +153,8 @@ export async function renderReport(report: ReportPdf): Promise<Buffer> {
         if (n > 0) natural = Math.max(natural, widthOf(text, dir, s) + 0.5);
       }
       min = Math.min(min, WIDEST) + GAP;
-      return { min, natural: Math.max(min, Math.min(natural, WIDEST) + GAP) };
-    });
+      wanted.push({ min, natural: Math.max(min, Math.min(natural, WIDEST) + GAP) });
+    }
     const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
     const others = wanted.slice(1).map((w) => w.natural);
     wanted[0]!.natural = Math.max(wanted[0]!.natural, (1.6 * sum(others)) / others.length);
@@ -154,9 +170,9 @@ export async function renderReport(report: ReportPdf): Promise<Buffer> {
     return wanted.map((w) => w.min + ((width - min) * (w.natural - w.min)) / (natural - min));
   };
 
-  let drawnRows = 0;
   for (const table of report.tables) {
-    const columns = widths(table);
+    await breathe();
+    const columns = await widths(table);
     let at = 0;
     const boxes: Box[] = columns.map((w, i) => {
       const box: Box = {
@@ -175,11 +191,9 @@ export async function renderReport(report: ReportPdf): Promise<Buffer> {
     );
     const headHeight = Math.max(...headers.map((h) => h.lines.length)) * leading(headStyle) + 8;
     const titleHeight = name.lines.length * leading(heading) + 4;
-    // The tallest row still fits on a page, under the title and the header.
-    const most = Math.floor((bottom - MARGIN - titleHeight - headHeight - 8) / leading(style));
     const cells = (row: string[]): Lines[] =>
       row.map((text, i) =>
-        cut({ text, ltr: table.columns[i]!.numeric }, boxes[i]!.width, most, style),
+        cut({ text, ltr: table.columns[i]!.numeric }, boxes[i]!.width, CELL_LINES, style),
       );
     const height = (row: Lines[]) =>
       Math.max(1, ...row.map((c) => c.lines.length)) * leading(style) + 6;
@@ -209,7 +223,7 @@ export async function renderReport(report: ReportPdf): Promise<Buffer> {
       row.forEach((c, n) => draw(c, boxes[n]!, y, style));
       y += h;
       rule(y - 3);
-      if (++drawnRows % ROWS_PER_TURN === 0) await setImmediate();
+      await breathe();
       const next = table.rows[++i];
       row = next ? cells(next) : null;
     }

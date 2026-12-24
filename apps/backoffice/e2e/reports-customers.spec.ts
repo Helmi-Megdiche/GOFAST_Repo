@@ -200,6 +200,20 @@ test("T31: a failed PDF shows the message, and the next try can succeed", async 
   expect(sent).toHaveLength(2);
 });
 
+test("T31: a session that ended sends the person to sign-in, with no file", async ({ page }) => {
+  const { fake } = await signIn(page, "management");
+  let downloads = 0;
+  page.on("download", () => downloads++);
+  await page.route(`**${PDF}`, (route) => {
+    fake.me = null; // GET /v1/me says 401 from now on
+    return route.fulfill({ status: 401, contentType: "application/json", body: "{}" });
+  });
+  await page.goto(`/fr/rapports/clients${PERIOD}`);
+  await page.getByRole("button", { name: "Exporter en PDF" }).click();
+  await expect(page).toHaveURL(/\/fr\/connexion/);
+  expect(downloads).toBe(0);
+});
+
 test("T31: a double click sends one PDF request, and the button says it is busy", async ({
   page,
 }) => {

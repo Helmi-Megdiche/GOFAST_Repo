@@ -66,6 +66,7 @@ const SLUGS: Record<ReportPdf["report"], string> = {
 export class ReportsService {
   private readonly port: ReportsPort;
   private readonly now: () => Date;
+  private drawing: Promise<unknown> = Promise.resolve();
 
   constructor(deps: { port: ReportsPort; now?: () => Date }) {
     this.port = deps.port;
@@ -175,20 +176,32 @@ export class ReportsService {
     };
   }
 
+  /** One file is drawn at a time, so several asked at once do not add up their memory. A failure does not stop the next one. */
+  private oneAtATime<T>(work: () => Promise<T>): Promise<T> {
+    const result = this.drawing.then(work);
+    this.drawing = result.catch(() => undefined);
+    return result;
+  }
+
   /** The report on screen as a file: the tables sent are laid out, nothing is read, so the file cannot give another figure (T31). */
   async reportPdf(body: ReportPdf): Promise<{ fileName: string; pdf: Buffer }> {
     this.checkPeriod(body);
+    // The contract's format takes a leap second, which is no time here.
+    if (Number.isNaN(Date.parse(body.generated_at)))
+      throw new ApiError("VALIDATION_FAILED", [{ name: "generated_at", reason: "invalid" }]);
     let cells = 0;
+    let characters = 0;
     for (const { columns, rows } of body.tables) {
       if (rows.some((row) => row.length !== columns.length))
         throw new ApiError("VALIDATION_FAILED", [{ name: "tables", reason: "invalid" }]);
       cells += rows.length * columns.length;
+      for (const row of rows) for (const cell of row) characters += cell.length;
     }
-    if (cells > PROVISIONAL.reportPdfMaxCells)
+    if (cells > PROVISIONAL.reportPdfMaxCells || characters > PROVISIONAL.reportPdfMaxCharacters)
       throw new ApiError("VALIDATION_FAILED", [{ name: "tables", reason: "tooLong" }]);
     return {
       fileName: `gofast-rapport-${SLUGS[body.report]}-${body.from}-${body.to}.pdf`,
-      pdf: await renderReport(body),
+      pdf: await this.oneAtATime(() => renderReport(body)),
     };
   }
 }

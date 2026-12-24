@@ -792,7 +792,7 @@ ReportPdfTable:
         type: array
         minItems: 2
         maxItems: 14
-        items: { type: string, maxLength: 300 }
+        items: { type: string, maxLength: 200 }
 ReportPdfRequest:
   type: object
   required: [report, lang, from, to, generated_at, tables, note]

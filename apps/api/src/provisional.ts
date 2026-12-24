@@ -157,6 +157,8 @@ export const PROVISIONAL = {
   reportWeeklyMaxDays: 92,
   /** XB4 (BO-17, T31), PROVISIONAL (team choice): the most cells of one report PDF, so that one file does not hold the process for long. */
   reportPdfMaxCells: 20_000,
+  /** The same, in characters over all the cells: the time to lay a text out grows with its length. A real report is under 70,000. */
+  reportPdfMaxCharacters: 100_000,
   /**
    * BOR7 (BO-10, A10 "Proche du plafond"), Helmi's decision of 22 Dec 2026 (the cahier gives no value): a company is near its limit from this
    * percentage of it. The value is in the contract of `CustomerCreditState`.

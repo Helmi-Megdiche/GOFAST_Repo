@@ -314,6 +314,13 @@ describe("XB4 BO-17 T31: the customers and satisfaction reports, and the PDF", (
     const over = request(rows, 10);
     over.tables.push({ ...over.tables[0]!, rows: [["A", "1"]] });
     expect(await refused(over)).toEqual(tables("tooLong"));
+    // 100,000 characters at most.
+    const wide = Array.from({ length: 500 }, () => ["A".repeat(199), "1"]);
+    expect(await refused(request([...wide, ["A", ""]]))).toEqual(tables("tooLong"));
+    expect(await refused({ ...request([]), generated_at: "2026-12-31T23:59:60Z" })).toEqual([
+      "VALIDATION_FAILED",
+      [{ name: "generated_at", reason: "invalid" }],
+    ]);
     expect(await refused({ ...request([]), from: "2026-12-16" })).toEqual([
       "VALIDATION_FAILED",
       [{ name: "to", reason: "invalid" }],

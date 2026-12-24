@@ -226,7 +226,7 @@
   },
   "BO-17": {
    "state": "done",
-   "name": "Reports on orders, success and failures, drivers and delays, with CSV export"
+   "name": "Reports on orders, success and failures, drivers, delays, customers and satisfaction, in Excel, PDF and CSV"
   },
   "LIV-01": {
    "state": "partial",
