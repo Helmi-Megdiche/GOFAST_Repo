@@ -113,6 +113,8 @@ describe("ESP-07 the customer rates the delivery", () => {
       state: "open",
       open_until: new Date(ended.getTime() + 30 * DAY).toISOString(),
       rated_by: null,
+      // AC15: the first word of "Karim Ben Salah", never the rest.
+      driver_first_name: "Karim",
       rating: null,
     });
     const body = { stars: 4, tags: ["fast", "courteous"], comment: "  Très bien  " };
@@ -122,6 +124,7 @@ describe("ESP-07 the customer rates the delivery", () => {
       state: "rated",
       open_until: null,
       rated_by: "customer",
+      driver_first_name: null,
       rating: {
         stars: 4,
         tags: ["courteous", "fast"],
@@ -157,6 +160,7 @@ describe("ESP-07 the customer rates the delivery", () => {
         state: "notDelivered",
         open_until: null,
         rated_by: null,
+        driver_first_name: null,
         rating: null,
       });
       expect(refused(await rate(o.owner, o.order, { stars: 5 }))).toEqual(
@@ -170,6 +174,20 @@ describe("ESP-07 the customer rates the delivery", () => {
       await check();
     }
     expect(await rowsOf(o.order)).toEqual([]);
+  });
+
+  it("ESP-07 AC15 no name once the driver's account is closed, and the delivery can still be rated", async () => {
+    const o = await delivered();
+    await env.q(
+      `update core.accounts set status = 'closed', closed_at = $2, full_name = null, phone_e164 = null, email = null, google_sub = null,
+              password_hash = null, phone_verified_at = null where id = $1`,
+      [o.d.id, env.iso()],
+    );
+    expect((await read(o.owner, o.order)).body).toMatchObject({
+      state: "open",
+      driver_first_name: null,
+    });
+    expect((await rate(o.owner, o.order, { stars: 5 })).status).toBe(200);
   });
 
   it("ESP-07 open a moment before 30 days, closed at 30 days; a stored rating is still replayed after", async () => {
@@ -298,6 +316,7 @@ describe("ESP-07 the recipient rates through their link", () => {
       state: "rated",
       open_until: null,
       rated_by: "recipient",
+      driver_first_name: null,
       rating: null,
     });
     expect(await rowsOf(o.order)).toMatchObject([

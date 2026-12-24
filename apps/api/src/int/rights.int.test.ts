@@ -1467,6 +1467,7 @@ const ORDER_WRITER: Record<string, Rights> = {
       // SUI-03 (0057): sms_slot_payload reads the language of the sender's account
       SELECT: [
         "email", // CLX1 (0082): email_order_payload, the address of the confirmation e-mail
+        "first_name", // 0146: the driver, on the rating card (AC15)
         "full_name",
         "id",
         "kind",

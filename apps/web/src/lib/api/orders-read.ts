@@ -187,6 +187,7 @@ function ratingViewOf(data: ApiRating): OrderRatingView {
     state: data.state,
     openUntilUtc: data.open_until,
     ratedBy: data.rated_by,
+    driverFirstName: data.driver_first_name,
     rating: data.rating
       ? {
           stars: data.rating.stars,

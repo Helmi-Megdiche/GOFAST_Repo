@@ -2450,7 +2450,7 @@ export interface paths {
         };
         /**
          * Read the rating of a delivery (customer)
-         * @description ESP-07 (level 2, mockups AC14 and AC15). Addition to the cahier (its route table names no rating). Says whether the caller can rate the delivery of their own order, and what they gave. Same scope as `getOrder` for the two customer roles: an individual reads the orders of the account, a merchant those of the company; another account's order answers 404 like an unknown one. The answer never names the driver, and never shows the stars the recipient gave through their link: only that the delivery is already rated (`rated_by`).
+         * @description ESP-07 (level 2, mockups AC14 and AC15). Addition to the cahier (its route table names no rating). Says whether the caller can rate the delivery of their own order, and what they gave. Same scope as `getOrder` for the two customer roles: an individual reads the orders of the account, a merchant those of the company; another account's order answers 404 like an unknown one. While `state` is `open` it gives the driver's first name (AC15), nothing else about them. It never shows the stars the recipient gave through their link: only that the delivery is already rated (`rated_by`).
          */
         get: operations["getOrderRating"];
         /**
@@ -7320,6 +7320,8 @@ export interface components {
         };
         /** @description ESP-07. Whether the customer can rate the delivery of the order, and what they gave. */
         OrderRating: {
+            /** @description The first name of the driver of the last hand-over (mockup AC15). Null unless `state` is `open`, and when the driver's account is closed. */
+            driver_first_name: string | null;
             /** @description The end of the delay, null unless `state` is `open`. */
             open_until: components["schemas"]["UtcTimestamp"] | null;
             /** @description Null unless `state` is `rated`. */
