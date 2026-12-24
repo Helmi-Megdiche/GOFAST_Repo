@@ -39,11 +39,12 @@ export function ThemeSync(): null {
 export function ThemeButton({
   toDarkLabel,
   toLightLabel,
-  className,
+  compact,
 }: {
   toDarkLabel: string;
   toLightLabel: string;
-  className?: string;
+  /** 36 px for a header with a mouse; 44 px everywhere else. */
+  compact?: boolean;
 }) {
   const { mode } = useTheme();
   const dark = mode === "dark";
@@ -57,8 +58,8 @@ export function ThemeButton({
         chooseTheme(next === deviceMode() ? "auto" : next);
       }}
       className={cn(
-        "inline-flex size-11 flex-none cursor-pointer items-center justify-center rounded-full border-0 bg-transparent text-on-inverse hover:bg-white/10",
-        className,
+        "inline-flex flex-none cursor-pointer items-center justify-center rounded-full border-0 bg-transparent text-on-inverse hover:bg-white/10",
+        compact ? "size-9" : "size-11",
       )}
     >
       <Icon name={dark ? "sun" : "moon"} />

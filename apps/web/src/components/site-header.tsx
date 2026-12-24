@@ -19,24 +19,24 @@ export function SiteHeader() {
       data-inverse
       className="relative bg-inverse text-on-inverse shadow-[inset_0_-1px_0_var(--fg-inverse-edge)]"
     >
-      <Container className="flex items-center gap-4 py-2 min-[1100px]:py-3.5">
+      <Container className="flex items-center gap-4 py-2 min-[1100px]:gap-3 min-[1100px]:py-3.5">
         <Link href="/" className="shrink-0 rounded-sm">
           <Logo variant="on-dark" className="h-[30px] min-[1100px]:h-[32px] lg:h-[42px]" />
         </Link>
         <HeaderNav className="hidden min-w-0 flex-1 min-[1100px]:block" />
-        <div className="hidden items-center gap-3 min-[1100px]:flex">
-          <ThemeToggle />
+        <div className="hidden items-center gap-2 min-[1100px]:flex">
+          <ThemeToggle compact />
           <LocaleSwitcher variant="on-dark" />
           {/* compact from 1100 px (burger menu below), the mockup size (h-11, 16 px text) from 1200 px */}
           <HeaderAccountLink
             size="sm"
-            className="text-sm lg:h-11 lg:rounded-md lg:px-[18px] lg:text-md"
+            className="text-sm lg:h-11 lg:rounded-md lg:px-4 lg:text-md"
           />
           <Button
             as={Link}
             href="/commander"
             size="sm"
-            className="text-sm lg:h-11 lg:rounded-md lg:px-[18px] lg:text-md"
+            className="text-sm lg:h-11 lg:rounded-md lg:px-4 lg:text-md"
           >
             {t("order")}
           </Button>

@@ -20,7 +20,9 @@ export function CmdHeader() {
           <Logo variant="on-dark" alt="" className="h-[24px] sm:h-[36px]" />
         </Link>
         <div className="flex min-w-0 items-center gap-2 sm:gap-5">
-          <ThemeToggle className="hidden sm:inline-flex" />
+          <span className="hidden sm:contents">
+            <ThemeToggle />
+          </span>
           <LocaleSwitcher variant="on-dark" />
           <Link
             href="/"
