@@ -278,6 +278,9 @@ importers:
       '@fastgo/ui':
         specifier: workspace:*
         version: link:../../packages/ui
+      '@fastgo/woocommerce':
+        specifier: workspace:*
+        version: link:../../packages/woocommerce
       '@types/busboy':
         specifier: ^1.5.5
         version: 1.5.5
@@ -502,6 +505,9 @@ importers:
       '@fastgo/ui':
         specifier: workspace:*
         version: link:../../packages/ui
+      '@fastgo/woocommerce':
+        specifier: workspace:*
+        version: link:../../packages/woocommerce
       '@hookform/resolvers':
         specifier: ^7.0.2
         version: 7.0.2(@standard-schema/spec@1.1.0)(ajv@8.20.0)(react-hook-form@7.91.0(@types/react@19.3.0)(react@19.3.1))(zod@4.6.7)
@@ -719,6 +725,31 @@ importers:
       react-dom:
         specifier: 19.3.1
         version: 19.3.1(react@19.3.1)
+      typescript:
+        specifier: 5.9.3
+        version: 5.9.3
+      vitest:
+        specifier: 5.1.0
+        version: 5.1.0(@types/node@24.19.2)(happy-dom@21.0.4)(vite@8.3.5(@types/node@24.19.2)(esbuild@0.27.7)(jiti@2.7.0)(yaml@2.9.1))
+
+  packages/woocommerce:
+    dependencies:
+      '@fastgo/i18n':
+        specifier: workspace:*
+        version: link:../i18n
+      fflate:
+        specifier: ^0.8.4
+        version: 0.8.4
+    devDependencies:
+      '@fastgo/config':
+        specifier: workspace:*
+        version: link:../config
+      '@types/node':
+        specifier: ^24.0.0
+        version: 24.19.2
+      eslint:
+        specifier: ^10.14.0
+        version: 10.14.0(jiti@2.7.0)(supports-color@10.2.2)
       typescript:
         specifier: 5.9.3
         version: 5.9.3

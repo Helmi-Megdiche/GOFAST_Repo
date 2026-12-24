@@ -13,7 +13,8 @@
     "driver:enrol": "node dist/driver-enrol.js",
     "driver:sim": "node dist/driver-sim.js",
     "test": "vitest run && node scripts/test-shifted.mjs",
-    "test:int": "vitest run --config vitest.int.config.ts"
+    "test:int": "vitest run --config vitest.int.config.ts",
+    "test:shop": "vitest run --config vitest.shop.config.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1189.0",
@@ -50,6 +51,7 @@
   "devDependencies": {
     "@fastgo/config": "workspace:*",
     "@fastgo/ui": "workspace:*",
+    "@fastgo/woocommerce": "workspace:*",
     "@types/busboy": "^1.5.5",
     "@types/node": "^24.0.0",
     "@types/pdfkit": "^0.17.7",
