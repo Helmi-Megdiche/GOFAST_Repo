@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { hasSessionCopy, setSession, type Session } from "../data/session";
+import { clearSessionCopy, hasSessionCopy, setSession, type Session } from "../data/session";
 import { useMemoryStorage } from "../storage";
 import { setClock } from "./clock";
 import { clearDraft, editDraft, emptyDraft, loadDraft, saveDraft, type OrderDraft } from "./draft";
@@ -416,6 +416,28 @@ describe("a retry goes out as the sender of the first attempt (R202)", () => {
     await submitOrder(draft);
     expect(posts[1]).toEqual(posts[0]);
   });
+
+  it.each([
+    ["created", () => json(201, { tracking_number: "FG-5A1C-0158" })],
+    ["refused", () => json(422, { error: { code: "RULE_REFUSED" } })],
+    ["a 500", () => json(500, { error: { code: "INTERNAL_ERROR" } })],
+    ["lost", cut],
+  ])(
+    "GH-143: signed in, then out during the send (%s): the screen is told to do nothing",
+    async (_, late) => {
+      const draft = saved();
+      setSession(session("acc-1"));
+      account = me("acc-1");
+      answer = () => {
+        clearSessionCopy();
+        return late();
+      };
+      expect(await submitOrder(draft)).toEqual({ status: "left" });
+      expect(posts).toHaveLength(1);
+      expect(loadDraft()).toBeNull();
+      expect(placedHere("FG-5A1C-0158")).toBe(false);
+    },
+  );
 
   it("a live cookie with no copy is that account: the retry sends the cookie", async () => {
     const draft = await lose(null, "acc-1");

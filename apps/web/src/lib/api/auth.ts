@@ -12,7 +12,14 @@ import type {
   SignInResult,
   SignUpResult,
 } from "../data/ports";
-import { adoptSession, clearSessionCopy, getSession, signOut, type Session } from "../data/session";
+import {
+  adoptSession,
+  clearSessionCopy,
+  getSession,
+  sessionEpoch,
+  signOut,
+  type Session,
+} from "../data/session";
 import type { createApiClient } from "./client";
 import { NetworkError } from "./errors";
 import { codeRefusal, firstField, waitAfter } from "./code-answers";
@@ -62,8 +69,11 @@ export function createApiAuth(
   };
 
   const refreshSession = async (): Promise<Session | null> => {
+    const asked = sessionEpoch();
     try {
       const { data, response } = await client.GET("/v1/me");
+      // An answer about somebody who signed out since, never put back over who is here now.
+      if (sessionEpoch() !== asked) return getSession();
       if (response.status === 200 && data) {
         const session = toSession(data);
         if (!session) {

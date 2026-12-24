@@ -91,6 +91,7 @@ export function OrderCodeStep({ heading }: { heading: ReactNode }) {
 
   async function placeOrder(verified: NonNullable<typeof draft>): Promise<ReactNode | void> {
     const result = await submitOrder(verified);
+    if (result.status === "left") return;
     if (result.status === "created") {
       markStepChange();
       router.push(`/commander/confirmation?n=${result.code}`);

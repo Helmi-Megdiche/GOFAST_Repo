@@ -1,6 +1,6 @@
 import { usesApi } from "../api/domains";
 import { consumeVerification } from "../data/otp";
-import { hasSessionCopy, sessionOwner } from "../data/session";
+import { hasSessionCopy, sessionEpoch, sessionOwner } from "../data/session";
 import { AuthRequiredError, NetworkError, ServerError } from "../api/errors";
 import { orderAccountPort, ordersPort, pricingPort, sharedAuthPort } from "../data/index";
 import type { OrderError } from "../data/orders";
@@ -25,7 +25,9 @@ export type SubmitResult =
   | { status: "unavailable" }
   | { status: "incomplete" }
   /** Another tab changed the order since this tab showed it: nothing was sent, show what is saved. */
-  | { status: "changed" };
+  | { status: "changed" }
+  /** The person signed out while the order was sent: the caller does nothing. */
+  | { status: "left" };
 
 /** An order exists for this key (placed here or in another tab): the draft is done. */
 async function existingOrder(idempotencyKey: string): Promise<SubmitResult | null> {
@@ -138,10 +140,17 @@ export async function submitOrder(draft: OrderDraft): Promise<SubmitResult> {
   };
   saveDraft(attempt);
 
+  // Signed out on this screen's own tab during the send (a session that only expired locks the draft):
+  // the answer is nobody's here any more, and must not move the screen of who comes next.
+  const epoch = sessionEpoch();
+  const left = () =>
+    sender !== null && sessionEpoch() !== epoch && !isDraftLocked(draft.idempotencyKey);
   let result;
   try {
     result = await port.createOrder(request, draft.idempotencyKey, body, asGuest);
+    if (left()) return { status: "left" };
   } catch (error) {
+    if (left()) return { status: "left" };
     if (error instanceof NetworkError) return { status: "lost" };
     if (error instanceof AuthRequiredError) return { status: "signIn" };
     // 5xx, 429 or 409 STATE_CONFLICT: the order may exist. Retrying with the same key and bytes is

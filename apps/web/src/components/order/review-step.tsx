@@ -295,6 +295,7 @@ function Review({
     const result = await submitOrder(draft);
     busyRef.current = false;
     setBusy(false);
+    if (result.status === "left") return;
     if (result.status === "created") {
       markStepChange();
       router.push(`/commander/confirmation?n=${result.code}`);
@@ -336,6 +337,7 @@ function Review({
     const result = await submitOrder(draft);
     busyRef.current = false;
     setBusy(false);
+    if (result.status === "left") return;
     if (result.status === "created") {
       markStepChange();
       router.push(`/commander/confirmation?n=${result.code}`);
