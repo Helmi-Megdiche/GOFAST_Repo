@@ -1086,6 +1086,13 @@
    "prs": [453]
   },
   {
+   "id": "FIX9",
+   "group": "leftovers",
+   "title": "Back office: filters picked quickly are all kept, and a link pressed right after typing in a search opens",
+   "state": "done",
+   "prs": [558]
+  },
+  {
    "id": "RISK",
    "group": "leftovers",
    "title": "Risk inputs for automatic confirmation",

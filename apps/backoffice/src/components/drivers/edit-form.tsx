@@ -46,12 +46,14 @@ export function EditForm({
   const [edit, setEdit] = useState<{ base: DriverProfile; form: DriverForm } | null>(null);
   const base = edit?.base ?? profile;
   const form = edit?.form ?? formFromProfile(profile);
+  // The fields of the saves whose answer never came.
+  const [unsure, setUnsure] = useState<ReadonlySet<string>>(new Set());
   /** `typedInPart`: a date input holds part of a date, which reads as "" but is an edit too. */
   const update = (to: (f: DriverForm) => DriverForm, typedInPart = false) =>
     setEdit((previous) => {
       const from = previous?.base ?? profile;
       const next = to(previous?.form ?? formFromProfile(profile));
-      const untouched = !typedInPart && patchBody(from, next) === null;
+      const untouched = !typedInPart && patchBody(from, next, unsure) === null;
       return untouched ? null : { base: from, form: next };
     });
   const [errors, setErrors] = useState<Partial<Record<FormField, "invalid" | "incomplete">>>({});
@@ -85,6 +87,7 @@ export function EditForm({
     switch (answer.status) {
       case "ok":
         setPending(null);
+        setUnsure(new Set());
         onSaved();
         return;
       case "unauthorized":
@@ -97,6 +100,10 @@ export function EditForm({
         setPending(null);
         return;
       }
+      case "unsure":
+        setUnsure((known) => new Set([...known, ...Object.keys(body)]));
+        setOutcome("unsure");
+        return;
       default:
         setOutcome(answer.status);
     }
@@ -131,7 +138,7 @@ export function EditForm({
       onActivity();
       return;
     }
-    const body = patchBody(base, form);
+    const body = patchBody(base, form, unsure);
     if (body === null) {
       setErrors({});
       setPending(null);

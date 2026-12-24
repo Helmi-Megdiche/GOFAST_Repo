@@ -228,7 +228,11 @@ function EditForm({
 }) {
   const t = useTranslations("backoffice.fleet.form");
   const { client, reload: reloadSession } = useSession();
+  // What the form was filled from. The vehicle can be read again under it: a change made by somebody else is not one of this form.
+  const [loaded] = useState(vehicle);
   const [form, setForm] = useState<VehicleForm>(() => formFromVehicle(vehicle));
+  // The fields of the saves whose answer never came.
+  const unsure = useRef(new Set<string>());
   const [errors, setErrors] = useState<FieldErrors>({});
   const [outcome, setOutcome] = useState<Outcome>(null);
   const [busy, setBusy] = useState(false);
@@ -244,6 +248,7 @@ function EditForm({
     setBusy(false);
     if (answer.status === "ok") return onSaved();
     if (answer.status === "unauthorized") return reloadSession();
+    if (answer.status === "unsure") for (const name of Object.keys(body)) unsure.current.add(name);
     if (answer.status === "refused") {
       setErrors(answer.errors);
       setOutcome(answer.form ? "form" : null);
@@ -259,7 +264,7 @@ function EditForm({
     onActivity();
     setOutcome(null);
     const partial = incompleteDates(fields.current!);
-    const made = changeBody(vehicle, form);
+    const made = changeBody(loaded, form, unsure.current);
     if ("errors" in made || Object.keys(partial).length > 0) {
       setErrors({ ...partial, ...("errors" in made ? made.errors : {}) });
       return;

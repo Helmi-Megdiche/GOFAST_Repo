@@ -21,7 +21,7 @@ import {
   Tr,
 } from "@fastgo/ui";
 import { hasAccess, isBackofficeRole } from "@fastgo/domain";
-import { Link, usePathname, useRouter } from "@/i18n/navigation";
+import { Link } from "@/i18n/navigation";
 import { roundsSearch } from "@/lib/rounds";
 import { todayTunis } from "@/lib/dates";
 import {
@@ -66,6 +66,7 @@ import { OnDutyList } from "./map/on-duty-list";
 import { OffersCard } from "./offers-card";
 import { CashFigures } from "./cash-figures";
 import { useMapData } from "./map/use-map-data";
+import { useAddressFilters } from "../use-address-filters";
 
 /** Numbers stay left-to-right inside Arabic text: the catalogs wrap them in `<n>`. */
 const ltr = (chunks: React.ReactNode) => <Ltr>{chunks}</Ltr>;
@@ -93,16 +94,11 @@ export function DispatchScreen() {
   const canAssign = role !== null && hasAccess(role, ["DR08"]);
 
   const params = useSearchParams();
-  const search = params.toString();
-  const filters = parseDispatchFilters(new URLSearchParams(search));
-  const router = useRouter();
-  const pathname = usePathname();
-  const go = (next: DispatchFilters, replace = false) => {
-    const q = filtersToSearch(next);
-    const href = q ? `${pathname}?${q}` : pathname;
-    if (replace) router.replace(href);
-    else router.push(href);
-  };
+  const [filters, move, current] = useAddressFilters(
+    parseDispatchFilters(new URLSearchParams(params.toString())),
+    filtersToSearch,
+  );
+  const go = (next: DispatchFilters, replace = false) => move(next, replace ? "replace" : "push");
 
   const queueKey = filtersToSearch({ ...filters, order: null });
   // The zones seen so far: the contract has no list of zones, so the filter offers the ones the queue showed.
@@ -233,7 +229,7 @@ export function DispatchScreen() {
     if (isFinal(result)) {
       // The order may have moved: read the queue and the drivers again, whatever the answer.
       setConfirm(null);
-      if (result.status === "created") go(select(filters, null), true);
+      if (result.status === "created") go(select(current(), null), true);
       setRound((n) => n + 1);
       reload();
     }

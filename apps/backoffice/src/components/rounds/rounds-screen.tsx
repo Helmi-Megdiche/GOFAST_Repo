@@ -5,7 +5,6 @@ import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Alert, Button, Card, Field, Input, PageHeader } from "@fastgo/ui";
 import { hasAccess, isBackofficeRole } from "@fastgo/domain";
-import { usePathname, useRouter } from "@/i18n/navigation";
 import { todayTunis } from "@/lib/dates";
 import {
   addedStops,
@@ -39,6 +38,7 @@ import { RecurringRoundForm } from "./recurring-form";
 import { RecurringList } from "./recurring-manage";
 import { RoundEditor, type Prefill } from "./round-editor";
 import { RoundStops } from "./round-stops";
+import { useAddressFilters } from "../use-address-filters";
 
 type Notice = { tone: "success" | "error"; text: string };
 type Editing = { round: Round | null; prefill?: Prefill; added?: EditorStop[]; left?: number };
@@ -57,14 +57,16 @@ export function RoundsScreen() {
   const canAct = role !== null && hasAccess(role, ["DR08"]);
 
   const search = useSearchParams().toString();
-  const view = parseRoundsView(new URLSearchParams(search));
-  const router = useRouter();
-  const pathname = usePathname();
-  const go = (next: RoundsView, recurring = false) => {
-    const q = [roundsSearch(next), recurring ? "vue=recurrentes" : ""].filter(Boolean).join("&");
-    router.push(q ? `${pathname}?${q}` : pathname);
-  };
-  const managing = isRecurringView(new URLSearchParams(search));
+  const [view, move, current] = useAddressFilters(
+    {
+      ...parseRoundsView(new URLSearchParams(search)),
+      recurring: isRecurringView(new URLSearchParams(search)),
+    },
+    (next) =>
+      [roundsSearch(next), next.recurring ? "vue=recurrentes" : ""].filter(Boolean).join("&"),
+  );
+  const go = ({ day, round }: RoundsView, recurring = false) => move({ day, round, recurring });
+  const managing = view.recurring;
 
   const [attempts] = useState<Attempts>(() => new Map());
   // Both reads run again after a write by changing their key.
@@ -263,7 +265,7 @@ export function RoundsScreen() {
                 onRemoved={() => {
                   setNotice({ tone: "success", text: t("result.removed") });
                   reload();
-                  go({ ...view, round: null });
+                  go({ day: current().day, round: null });
                 }}
                 onGiven={(name) => {
                   setNotice({ tone: "success", text: t("result.given", { name }) });

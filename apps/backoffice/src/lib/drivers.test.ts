@@ -106,6 +106,12 @@ describe("patchBody", () => {
       licence_until: "2031-01-02",
     });
   });
+  it("sends again the fields of a save that had no answer, the old value too", () => {
+    expect(patchBody(profile, form(), new Set(["licence_until"]))).toEqual({
+      licence_until: profile.licence_until,
+    });
+    expect(patchBody(profile, form(), new Set(["zones"]))).toEqual({ zones: profile.zones });
+  });
   it("GES-03: a driver never set up: the form starts empty, with no vehicle paper in it", () => {
     const blank: DriverProfile = { driver_id: ID, zones: [], licence_until: null, vehicle: null };
     expect(formFromProfile(blank)).toEqual({ zones: [], licence: "" });
