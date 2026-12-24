@@ -117,7 +117,7 @@ export function ApiDocs({ siteUrl }: { siteUrl: string }) {
             {FIELDS.map(([name, required, meaning]) => (
               <Tr key={name}>
                 <Td label={t("fields.field")}>
-                  <Ltr mono className="min-w-0 break-all">
+                  <Ltr mono className="min-w-0 break-all lg:whitespace-nowrap">
                     {name}
                   </Ltr>
                 </Td>
