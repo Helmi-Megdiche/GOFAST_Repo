@@ -8593,6 +8593,32 @@
       "error": "Saving failed. Your choices are kept.",
       "outOfRange": "The days have moved on. Check your choices, then save.",
       "retry": "Try again"
+    },
+    "chat": {
+      "open": "Write to the customer",
+      "title": "Messages with the customer",
+      "who": "You are writing to the person who placed the order. They are not always the recipient.",
+      "hint": "Stop before you write. Never ask for the delivery code by message.",
+      "back": "Back to the delivery",
+      "loading": "Loading the messages",
+      "unread": "Unread messages: <count></count>",
+      "empty": "No messages yet.",
+      "you": "You",
+      "customer": "Customer",
+      "label": "Your message",
+      "send": "Send",
+      "sending": "Sending",
+      "closed": "The delivery is no longer under way: the conversation is closed.",
+      "stale": "The messages may be out of date. Trying again.",
+      "notice": "New message from the customer, order <code></code>",
+      "read": "Read",
+      "error": {
+        "required": "Write a message.",
+        "failed": "Message not sent. Check your network, then try again.",
+        "tooMany": "Message not sent: too many messages in a row. Try again in a minute.",
+        "chatFull": "Message not sent: the maximum number of messages for this delivery is reached.",
+        "chatClosed": "Message not sent: the delivery is no longer under way."
+      }
     }
   },
   "pwa": {
@@ -9624,6 +9650,31 @@
       "warning": "Copy it before you leave this page: it will never be shown again. Your software uses it to check that a message comes from GOFAST. Keep it on your server only.",
       "done": "I have copied the secret",
       "leave": "Leave this page? The secret will never be shown again."
+    }
+  },
+  "driverChat": {
+    "open": "Contact the driver",
+    "title": "Messages with <name></name>",
+    "titleNoName": "Messages with the driver",
+    "unread": "Unread messages: <count></count>",
+    "hint": "The delivery code is given at the door, never by message.",
+    "empty": "No messages yet.",
+    "you": "You",
+    "team": "Your company",
+    "driver": "Driver",
+    "earlier": "Previous delivery attempt",
+    "current": "This delivery",
+    "label": "Your message",
+    "send": "Send",
+    "sending": "Sending",
+    "closed": "No delivery under way: you can no longer write. A message is erased 30 days after it was sent.",
+    "stale": "The messages may be out of date. Trying again.",
+    "error": {
+      "required": "Write a message.",
+      "failed": "Message not sent. Check your connection, then try again.",
+      "tooMany": "Message not sent: too many messages in a row. Try again in a minute.",
+      "chatFull": "Message not sent: the maximum number of messages for this delivery is reached.",
+      "chatClosed": "Message not sent: the delivery is no longer under way."
     }
   },
   "wooConnect": {

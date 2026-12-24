@@ -1,6 +1,9 @@
 import { execFile } from "node:child_process";
 import type { AddressInfo } from "node:net";
 import { promisify } from "node:util";
+import { mkdtemp, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type { NestFastifyApplication } from "@nestjs/platform-fastify";
 import { createLocalJWKSet, exportJWK, generateKeyPair } from "jose";
 import { afterAll, beforeAll, expect } from "vitest";
@@ -74,6 +77,15 @@ export const c = {
   adminCookie: "",
   managementCookie: "",
   testDb: undefined as unknown as TestDb,
+  // ESP-07: a new delivery under way with a message of each side, of the customer of `sessionCookie` and of a new driver. Made just before
+  // its run: the earlier runs of a file cancel or move the orders and missions they list, and remove the seeded driver's phone. Also forgets
+  // the 20 messages a minute of both.
+  seedChat: async (): Promise<{ order: string; mission: string; bearer: string }> => ({
+    order: "",
+    mission: "",
+    bearer: "",
+  }),
+  resetChatLimits: async () => {},
 };
 
 /** Starts and seeds the API of this test file, and stops it after the last test. */
@@ -383,6 +395,54 @@ export function startContractApi(): void {
         `insert into core.missions (order_id, driver_id, kind, status, accepted_at) values ($1, $2, 'delivery', 'accepted', now())`,
         [confirmed, enrolled.driverId],
       );
+      const keys = new Keys(deps.authSecret);
+      let chats = 0;
+      let chatDriver = "";
+      c.resetChatLimits = async () => {
+        await redis.del(keys.mac("chat-send", account), keys.mac("chat-send", chatDriver));
+      };
+      c.seedChat = async () => {
+        chats += 1;
+        const driver = await enrol(
+          testDb.superClient,
+          keys,
+          new Passwords(),
+          { name: "Chauffeur Chat", phone: `+2162077710${chats}`, label: "Phone Chat" },
+          "4821",
+        );
+        chatDriver = driver.driverId;
+        const seeded = (
+          await q(
+            `select d.id, extract(epoch from a.sessions_valid_from)::text as v
+               from core.driver_devices d join core.accounts a on a.id = d.driver_id where d.driver_id = $1`,
+            [chatDriver],
+          )
+        ).rows[0] as { id: string; v: string };
+        const bearer = await new SessionStore(redis).create(chatDriver, true, seeded.v, {
+          deviceId: seeded.id,
+          bearer: true,
+        });
+        const order = (
+          await q(
+            `insert into core.orders (tracking_number, owner_account_id, created_by, service, payment_mode, freight_payer, total_millimes, pickup_address_id, recipient_id, status, pickup_slot_start, pickup_slot_end)
+             values ($4, $1, $1, 'standard', 'cashDelivery', 'recipient', 10000, $2, $3, 'picked_up', '2026-11-20T08:00:00Z', '2026-11-20T10:00:00Z') returning id`,
+            [account, address, recipient, `FG-CHAT-000${chats}`],
+          )
+        ).rows[0].id as string;
+        const mission = (
+          await q(
+            `insert into core.missions (order_id, driver_id, kind, status, accepted_at) values ($1, $2, 'delivery', 'accepted', now()) returning id`,
+            [order, chatDriver],
+          )
+        ).rows[0].id as string;
+        await q(
+          `insert into core.delivery_messages (order_id, mission_id, sender, author_id, body, sent_at)
+           values ($1, $2, 'customer', $3, 'Bonjour', now()), ($1, $2, 'driver', $4, 'J''arrive', now())`,
+          [order, mission, account, chatDriver],
+        );
+        await c.resetChatLimits();
+        return { order, mission, bearer };
+      };
     }
     c.driverBearer = await new SessionStore(redis).create(enrolled.driverId, true, driverFrom, {
       deviceId: phone,
@@ -476,20 +536,32 @@ export function startContractApi(): void {
   });
 }
 
-/** One Schemathesis run over `ids`. A non-zero exit code makes `run` throw, so the check can fail. */
+/**
+ * One Schemathesis run over `ids`. A non-zero exit code makes `run` throw, so the check can fail. `pathId` puts that value in every `{id}` of the
+ * run (a config file), so a run can reach the success answers of one seeded resource instead of the 404 of a made-up id.
+ */
 export async function schemathesis(
   ids: string[],
   excludeChecks: string[],
   headers: string[] = [],
+  pathId?: string,
 ): Promise<void> {
+  let config: string[] = [];
+  if (pathId) {
+    const file = join(await mkdtemp(join(tmpdir(), "schemathesis-")), "schemathesis.toml");
+    await writeFile(file, `[parameters]\n"path.id" = "${pathId}"\n`, { mode: 0o644 });
+    config = ["-v", `${file}:/st.toml:ro`];
+  }
   const args = [
     "run",
     "--rm",
+    ...config,
     "--add-host",
     "host.docker.internal:host-gateway",
     "-v",
     `${bundledSpecPath()}:/spec.yaml:ro`,
     "schemathesis/schemathesis:4.33.4",
+    ...(pathId ? ["--config-file", "/st.toml"] : []),
     "run",
     "/spec.yaml",
     "--url",

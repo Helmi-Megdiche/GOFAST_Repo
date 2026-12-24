@@ -37,3 +37,11 @@ export const NOTIFICATIONS: components["schemas"]["NotificationPrefs"] = {
   email: false,
   offers: false,
 };
+
+/** GET /v1/orders/{id}/chat with nothing to show (ESP-07): C03 reads it on every order. */
+export const CLOSED_CHAT: components["schemas"]["OrderChat"] = {
+  state: "closed",
+  driver_first_name: null,
+  unread: 0,
+  messages: [],
+};

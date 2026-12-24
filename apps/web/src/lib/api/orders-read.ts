@@ -25,8 +25,9 @@ import type {
 import type { OrderRatingView } from "../data/rating";
 import { NO_DRIVER, type DeliveryDriverView } from "../data/delivery-driver";
 import type { TrackingResult } from "../data/tracking";
+import { NO_CHAT, type OrderChatView, type SendChatResult } from "../data/chat";
 import type { createApiClient } from "./client";
-import { AuthRequiredError, ServerError, asErrorBody, traceIdOf } from "./errors";
+import { AuthRequiredError, NetworkError, ServerError, asErrorBody, traceIdOf } from "./errors";
 
 type Client = ReturnType<typeof createApiClient>;
 type ApiOrder = components["schemas"]["Order"];
@@ -295,6 +296,9 @@ type OrdersRead = Pick<
   | "getConfirmation"
   | "getOrderDetail"
   | "getOrderDriver"
+  | "getOrderChat"
+  | "sendOrderChatMessage"
+  | "readOrderChat"
   | "getRecipientLinkDriver"
   | "cancelOrder"
   | "answerWeightPrice"
@@ -350,13 +354,30 @@ function recipientLinkOf(data: ApiRecipientLink): RecipientLinkView {
 const LINK_TOKEN = /^[A-Za-z0-9_-]{22}$/;
 
 /**
- * SUI-06: what a refused driver read means. A 429 or a 5xx is a failed read (it says nothing about
- * the delivery); a 404 is null (no such order, or a dead link); any other refusal reads as no driver.
+ * SUI-06, ESP-07: what a refused driver or chat read means. A 429 or a 5xx is a failed read (it says
+ * nothing about the delivery); a 404 is null (no such order, or a dead link); any other refusal reads
+ * as `none` (no driver, no chat).
  */
-function noDriver(status: number, error: unknown): DeliveryDriverView | null {
+function refusedRead<T>(status: number, error: unknown, none: T): T | null {
   if (status === 429 || status >= 500) throw new ServerError(traceIdOf(error));
   if (status === 404) return null;
-  return NO_DRIVER;
+  return none;
+}
+
+function chatOf(orderId: string, data: components["schemas"]["OrderChat"]): OrderChatView {
+  return {
+    orderId,
+    state: data.state,
+    driverFirstName: data.driver_first_name,
+    unread: data.unread,
+    messages: data.messages.map((m) => ({
+      id: m.id,
+      from: m.from,
+      text: m.text,
+      sentAtUtc: m.sent_at,
+      earlier: m.earlier,
+    })),
+  };
 }
 
 function driverOf(data: components["schemas"]["DeliveryDriver"]): DeliveryDriverView {
@@ -371,8 +392,27 @@ function driverOf(data: components["schemas"]["DeliveryDriver"]): DeliveryDriver
 }
 
 export function createApiOrdersRead(client: Client): OrdersRead {
-  // SUI-06: the id behind a tracking number never changes, so the repeated driver read asks it once.
-  const driverIds = new Map<string, string>();
+  // SUI-06, ESP-07: the id behind a tracking number never changes, so the repeated driver and chat
+  // reads ask it once.
+  const orderIds = new Map<string, string>();
+  /** The order's id, or the refusal to read: an unknown or malformed number is a 404. */
+  async function lookupId(
+    code: string,
+  ): Promise<{ id: string } | { id: null; status: number; error: unknown }> {
+    const known = orderIds.get(code);
+    if (known) return { id: known };
+    const unknown = { id: null, status: 404, error: null };
+    if (!isValidTrackingCode(code)) return unknown;
+    const tracking = normalizeTrackingCode(code);
+    const { data, error, response } = await client.GET("/v1/orders", {
+      params: { query: { tracking, limit: 1 } },
+    });
+    if (!response.ok || !data) return { id: null, status: response.status, error };
+    const id = data.items.find((o) => o.tracking_number === tracking)?.id;
+    if (!id) return unknown;
+    orderIds.set(code, id);
+    return { id };
+  }
   // The list read lives as long as the screen: chips, search and pages filter it locally. It is the
   // full list, or one period's for a bounded list.
   let cached: { key: string; list: Promise<ApiOrder[]> } | null = null;
@@ -442,23 +482,54 @@ export function createApiOrdersRead(client: Client): OrdersRead {
     },
 
     async getOrderDriver(_session, code) {
-      let id = driverIds.get(code);
-      if (!id) {
-        if (!isValidTrackingCode(code)) return null;
-        const tracking = normalizeTrackingCode(code);
-        const { data, error, response } = await client.GET("/v1/orders", {
-          params: { query: { tracking, limit: 1 } },
-        });
-        if (!response.ok || !data) return noDriver(response.status, error);
-        id = data.items.find((o) => o.tracking_number === tracking)?.id;
-        if (!id) return null;
-        driverIds.set(code, id);
-      }
+      const order = await lookupId(code);
+      if (order.id === null) return refusedRead(order.status, order.error, NO_DRIVER);
       const { data, error, response } = await client.GET("/v1/orders/{id}/driver", {
-        params: { path: { id } },
+        params: { path: { id: order.id } },
       });
-      if (!response.ok || !data) return noDriver(response.status, error);
+      if (!response.ok || !data) return refusedRead(response.status, error, NO_DRIVER);
       return driverOf(data);
+    },
+
+    async getOrderChat(_session, code) {
+      const order = await lookupId(code);
+      if (order.id === null) return refusedRead(order.status, order.error, NO_CHAT);
+      const { data, error, response } = await client.GET("/v1/orders/{id}/chat", {
+        params: { path: { id: order.id } },
+      });
+      if (!response.ok || !data) return refusedRead(response.status, error, NO_CHAT);
+      return chatOf(order.id, data);
+    },
+
+    async sendOrderChatMessage(_session, code, text, key): Promise<SendChatResult> {
+      const refusal = (status: number) => (status === 429 ? "tooMany" : "failed");
+      try {
+        const order = await lookupId(code);
+        if (order.id === null) return refusal(order.status);
+        const { data, error, response } = await client.POST("/v1/orders/{id}/chat/messages", {
+          params: { path: { id: order.id }, header: { "Idempotency-Key": key } },
+          body: { text },
+        });
+        if (data) return { sentId: data.id };
+        // A 409 on `chat` is a refusal; another one (the key, a busy row) is a failed send.
+        const reason = asErrorBody(error)?.error.fields.find((f) => f.name === "chat")?.reason;
+        if (response.status === 409 && (reason === "chatClosed" || reason === "chatFull"))
+          return reason;
+        return refusal(response.status);
+      } catch (error) {
+        if (error instanceof NetworkError) return "failed";
+        throw error;
+      }
+    },
+
+    async readOrderChat(_session, code, upTo) {
+      const order = await lookupId(code);
+      if (order.id === null) return;
+      const { error, response } = await client.PUT("/v1/orders/{id}/chat/read", {
+        params: { path: { id: order.id } },
+        body: { up_to: upTo },
+      });
+      if (!response.ok) fail(response.status, error);
     },
 
     async getRecipientLinkDriver(token) {
@@ -466,7 +537,7 @@ export function createApiOrdersRead(client: Client): OrdersRead {
       const { data, error, response } = await client.GET("/v1/recipient-links/{token}/driver", {
         params: { path: { token } },
       });
-      if (!response.ok || !data) return noDriver(response.status, error);
+      if (!response.ok || !data) return refusedRead(response.status, error, NO_DRIVER);
       return driverOf(data);
     },
 

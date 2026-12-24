@@ -1022,6 +1022,25 @@ export const deliveryRatings = core.table("delivery_ratings", {
   ratedAt: timestamp("rated_at", { withTimezone: true }).notNull(),
 });
 
+/** ESP-07 (0157): the messages of a delivery's chat. No right for the app login: definers only, never read with this view. */
+export const deliveryMessages = core.table("delivery_messages", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  seq: bigint("seq", { mode: "number" }).generatedAlwaysAsIdentity(),
+  orderId: uuid("order_id")
+    .notNull()
+    .references(() => orders.id),
+  missionId: uuid("mission_id")
+    .notNull()
+    .references(() => missions.id),
+  sender: text("sender", { enum: ["customer", "driver"] }).notNull(),
+  authorId: uuid("author_id")
+    .notNull()
+    .references(() => accounts.id),
+  body: text("body").notNull(),
+  sentAt: timestamp("sent_at", { withTimezone: true }).notNull(),
+  readAt: timestamp("read_at", { withTimezone: true }),
+});
+
 /** XA3 (0152): the API keys of a company. No right for the app login: definers only, never read with this view. */
 export const apiKeys = core.table("api_keys", {
   id: uuid("id").primaryKey().defaultRandom(),

@@ -1,0 +1,24 @@
+get:
+  operationId: getOrderChat
+  summary: Read the chat with the driver
+  description: >-
+    ESP-07 (level 2, mockups AC13 and C03). Addition to the cahier (its route table names no chat). Same scope as `getOrder` for the two customer roles: an individual reads the orders of the account, a merchant those of the company; another
+    account's order answers 404 like an unknown one. The recipient's link and the staff have no access.
+    The live channel says when to read again (`order.message`). Answers `Cache-Control: no-store`.
+  tags: [orders]
+  x-roles: [individual, merchant]
+  x-replay: none
+  x-cahier: addition
+  parameters:
+    - $ref: "../parameters.yaml#/OrderId"
+  responses:
+    "200":
+      description: The chat.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/chat.yaml#/OrderChat" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

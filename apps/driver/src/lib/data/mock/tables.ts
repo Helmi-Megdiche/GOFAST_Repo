@@ -30,6 +30,9 @@ export const OFFLINE_KEY = "fg.driver.mock.offline";
 /** Dev switch (e2e): while "1", the mock agent does not validate. */
 export const AGENT_HOLD_KEY = "fg.driver.mock.agentHold";
 
+/** XC4: the chats of the delivery missions, `{missionId: {messages, readUpTo, keys}}`. */
+export const CHAT_KEY = "fg.driver.mock.chat";
+
 /** LIV-11: the days each driver said they cannot work, `{driverId: ["YYYY-MM-DD"]}`. */
 export const UNAVAILABLE_KEY = "fg.driver.mock.unavailable";
 

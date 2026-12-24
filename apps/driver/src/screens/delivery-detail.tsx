@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { useLocale, useTranslations } from "use-intl";
 import { Alert, Badge, Button, Icon, Ltr } from "@fastgo/ui";
+import { useChats } from "@/components/chat-provider";
 import { Money, Time } from "@/components/format";
 import { Directions, PointDirections } from "@/components/missions-list";
 import { useMissions } from "@/components/missions-provider";
@@ -21,6 +22,8 @@ export function DeliveryDetail({ mission }: { mission: Mission }) {
   const navigate = useNavigate();
   const { refresh, noteServerTime, delivery } = useMissions();
   const [busy, setBusy] = useState(false);
+  const tc = useTranslations("driverApp.chat");
+  const chat = useChats().view(mission.id).chat;
   const [refusal, setRefusal] = useState<MissionRefusal | null>(null);
   const pending = useRef<Pending | null>(null);
   const stop = mission.delivery;
@@ -111,6 +114,29 @@ export function DeliveryDetail({ mission }: { mission: Mission }) {
           </div>
         )}
       </section>
+
+      {chat?.state !== "open" ? null : (
+        <Button
+          as={Link}
+          to={`/${locale}/missions/${mission.id}/messages`}
+          size="lg"
+          fullWidth
+          variant="secondary"
+        >
+          <Icon name="msg" />
+          {tc("open")}
+          {chat.unread === 0 ? null : (
+            <Badge tone="orange">
+              <span aria-hidden="true">
+                <Ltr>{chat.unread}</Ltr>
+              </span>
+              <span className="sr-only">
+                {tc.rich("unread", { count: () => <Ltr>{chat.unread}</Ltr> })}
+              </span>
+            </Badge>
+          )}
+        </Button>
+      )}
 
       {mission.cashMillimes === null ? null : (
         <div className="flex items-center justify-between gap-3 rounded-xl border border-line bg-surface p-4">

@@ -1,7 +1,7 @@
 import { type Page, type Route } from "@playwright/test";
 import type { components, ErrorBody, ErrorCode } from "@fastgo/contract";
 import { expect, test } from "./contract";
-import { NOTIFICATIONS, uuid } from "./contract-fixtures";
+import { CLOSED_CHAT, NOTIFICATIONS, uuid } from "./contract-fixtures";
 import { LOCALES, VIEWPORTS, checkPage } from "./helpers";
 
 /**
@@ -176,6 +176,7 @@ const orderRoutes: Record<string, Handler> = {
   "GET /v1/orders": () => ok({ items: [ORDER], next_cursor: null } satisfies S["OrderList"]),
   [`GET /v1/orders/${ORDER.id}`]: () => ok({ ...ORDER, events: [] }),
   [`GET /v1/orders/${ORDER.id}/proofs`]: () => ok({ items: [] }),
+  [`GET /v1/orders/${ORDER.id}/chat`]: () => ok(CLOSED_CHAT),
   [`GET /v1/tracking/${CODE}`]: () =>
     ok({
       status: ORDER.status,

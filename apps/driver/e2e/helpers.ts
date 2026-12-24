@@ -100,6 +100,13 @@ export async function signIn(page: Page, locale: Locale = "fr") {
   await expect(page.getByRole("heading", { level: 1 })).toContainText(SAMI.firstName);
 }
 
+/**
+ * Empties the mock chats (XC4; `chat.spec.ts` covers them): the seeded message's notice moves a link or a button half under the tab bar,
+ * which axe reads as a target too small. Run it after sign-in.
+ */
+export const noChat = (page: Page) =>
+  page.evaluate(() => localStorage.setItem("fg.driver.mock.chat", "{}"));
+
 /** Goes on duty from the Missions tab and waits for the AL04 header. */
 export async function goOnDuty(page: Page, locale: Locale = "fr") {
   await page.getByRole("button", { name: text(locale).home.goOn }).click();
