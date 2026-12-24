@@ -6,7 +6,6 @@ import { useLocale, useTranslations } from "next-intl";
 import type { Locale } from "@fastgo/i18n";
 import { rightOf, type BackofficeRole } from "@fastgo/domain";
 import { Badge, PageHeader, Tabs } from "@fastgo/ui";
-import { usePathname, useRouter } from "@/i18n/navigation";
 import {
   BOOKS_TABS,
   booksSearch,
@@ -32,6 +31,7 @@ import { AccountFilter, JournalFilter, PeriodFilter } from "./filters";
 import { Journal } from "./journal";
 import { Ledger } from "./ledger";
 import { ClosedMonths, MonthCard } from "./months";
+import { useAddressFilters } from "../use-address-filters";
 
 /**
  * A24 (GES-05, FIN-09, DR02): the accounting journals, the general ledger and the trial balance, computed by the API, never typed, with the
@@ -49,10 +49,11 @@ export function AccountingScreen() {
 function Books({ role, exports }: { role: BackofficeRole; exports: boolean }) {
   const t = useTranslations("backoffice.accounting");
   const params = useSearchParams();
-  const router = useRouter();
-  const pathname = usePathname();
   const [today] = useState(() => todayTunis());
-  const filters = parseBooksFilters(new URLSearchParams(params.toString()), today);
+  const [filters, move] = useAddressFilters(
+    parseBooksFilters(new URLSearchParams(params.toString()), today),
+    (next: BooksFilters) => booksSearch(next, today),
+  );
   const fault = periodFault(filters.from, filters.to);
   const locale = useLocale() as Locale;
   const months = useRead(fetchMonths, "accounting-months");
@@ -70,13 +71,8 @@ function Books({ role, exports }: { role: BackofficeRole; exports: boolean }) {
     setVersion((n) => n + 1);
     months.reload();
   };
-  const go = (next: BooksFilters, typing = false) => {
-    const search = booksSearch(next, today);
-    const href = search ? `${pathname}?${search}` : pathname;
-    // A date being typed passes through other valid dates: they are not pages to go back to.
-    if (typing) router.replace(href, { scroll: false });
-    else router.push(href, { scroll: false });
-  };
+  // A date being typed passes through other valid dates: they are not pages to go back to.
+  const go = (next: BooksFilters, typing = false) => move(next, typing ? "replace" : "push");
   // Only the tab on screen reads.
   const panel = (tab: BooksTab) =>
     filters.tab !== tab ? null : (

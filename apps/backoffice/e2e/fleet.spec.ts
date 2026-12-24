@@ -374,6 +374,20 @@ test("GES-03 A27 edit: an emptied plate is refused here, a refusal of the server
   expect(fake.state.patches).toEqual([{ plate: "118 TU 9921" }]);
 });
 
+test("GES-03 A27 edit: a save whose answer is lost was applied; the old name typed back is sent, not called unchanged", async ({
+  page,
+}) => {
+  const { fake } = await open(page, "admin", `/fr/flotte/${V_SAMI}`, { patch: ["abort"] });
+  const name = editText(page, /^Nom/);
+  const before = await name.inputValue();
+  await name.fill("Nom de trop");
+  await save(page).click();
+  await expect(page.locator("main form[novalidate]").getByRole("alert")).toBeVisible();
+  await name.fill(before);
+  await save(page).click();
+  await expect.poll(() => fake.state.patches).toEqual([{ name: "Nom de trop" }, { name: before }]);
+});
+
 test("GES-03 R302 A27 take out of service after a confirmation, then put it back", async ({
   page,
 }) => {

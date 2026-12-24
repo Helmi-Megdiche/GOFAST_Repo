@@ -344,6 +344,33 @@ test("BO-11 DR19 a 400 on a date is shown on that date field", async ({ page }) 
   await expect(page.getByLabel("Permis valable jusqu'au")).toHaveAttribute("aria-invalid", "true");
 });
 
+test("BO-11 DR19 a save whose answer is lost may be applied: the old date and zones put back are sent, not called unchanged", async ({
+  page,
+}) => {
+  const { api } = await open(page, "logistics", D_SAMI, {
+    patch: [errorReply(504, "INTERNAL_ERROR"), errorReply(504, "INTERNAL_ERROR"), { status: 200 }],
+  });
+  const licence = page.getByLabel("Permis valable jusqu'au");
+  const bardo = page.getByLabel("Le Bardo, Tunis");
+  const save = page.getByRole("button", { name: "Enregistrer", exact: true });
+  const before = await licence.inputValue();
+  await licence.fill("2028-02-01");
+  await save.click();
+  await expect(alertOf(page)).toBeVisible();
+  await licence.fill(before);
+  await bardo.click();
+  await save.click();
+  await expect.poll(() => patches(api).length).toBe(2);
+  await expect(save).toBeEnabled();
+  await bardo.click();
+  await save.click();
+  await expect(page.getByText("Fiche enregistrée.")).toBeVisible();
+  const bodies = patches(api).map((c) => c.body as { licence_until: string; zones?: string[] });
+  expect(bodies.map((b) => b.licence_until)).toEqual(["2028-02-01", before, before]);
+  expect(bodies[1]!.zones).not.toEqual(bodies[2]!.zones);
+  expect(bodies[2]!.zones).toBeDefined();
+});
+
 const REFUSALS = [
   {
     name: "403",
