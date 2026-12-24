@@ -331,10 +331,6 @@ function GoogleCard({
   );
 }
 
-/**
- * R902: the language picked here is saved on the account and the page changes language at once.
- * It changes no order and no notification preference.
- */
 /** ESP-07 (C09): kept on this device, not on the account. */
 function AppearanceCard() {
   const t = useTranslations("theme");
@@ -352,6 +348,10 @@ function AppearanceCard() {
   );
 }
 
+/**
+ * R902: the language picked here is saved on the account and the page changes language at once.
+ * It changes no order and no notification preference.
+ */
 function LanguageCard({
   port,
   session,

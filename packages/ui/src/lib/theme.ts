@@ -41,14 +41,17 @@ export function themeMode(): ThemeMode {
   return choice === "auto" ? deviceMode() : choice;
 }
 
+/** The browser bar of the installed app, where the page has that tag (FE-13). */
+function colourBar(): void {
+  const colour = themeMode() === "dark" ? PWA_THEME_COLOR_DARK : PWA_THEME_COLOR;
+  const tag = document.querySelector('meta[name="theme-color"]');
+  if (tag && tag.getAttribute("content") !== colour) tag.setAttribute("content", colour);
+}
+
 /** Writes the mode on the page, then tells the components that show it. */
 function apply(): void {
-  const mode = themeMode();
-  document.documentElement.dataset.theme = mode;
-  // The browser bar of the installed app, where the page has that tag (FE-13).
-  document
-    .querySelector('meta[name="theme-color"]')
-    ?.setAttribute("content", mode === "dark" ? PWA_THEME_COLOR_DARK : PWA_THEME_COLOR);
+  document.documentElement.dataset.theme = themeMode();
+  colourBar();
   listeners.forEach((listener) => listener());
 }
 
@@ -77,9 +80,17 @@ export function watchTheme(): () => void {
   };
   media.addEventListener("change", apply);
   window.addEventListener("storage", onStorage);
+  // Next writes that tag again, in the light colour, at every page change.
+  const head = new MutationObserver(colourBar);
+  head.observe(document.head, {
+    attributeFilter: ["content"],
+    childList: true,
+    subtree: true,
+  });
   apply();
   return () => {
     media.removeEventListener("change", apply);
     window.removeEventListener("storage", onStorage);
+    head.disconnect();
   };
 }

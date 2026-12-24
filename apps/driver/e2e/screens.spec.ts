@@ -126,7 +126,7 @@ test("LIV-02 AL03 on duty in ar: axe, lang, dir, no horizontal scroll", async ({
   await checkScreen(page, LOCALES[1], "al03-on-duty");
 });
 
-test("LIV-01 no Gains tab and no Apparence screen (L2)", async ({ page }) => {
+test("LIV-01 no Gains tab (L2)", async ({ page }) => {
   await signIn(page, "fr");
   await expect(
     page.getByRole("navigation", { name: text("fr").tabs.label }).getByRole("link"),

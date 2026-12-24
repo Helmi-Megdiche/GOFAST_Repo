@@ -55,6 +55,8 @@ export {
   THEME_CHOICES,
   THEME_SCRIPT,
   THEME_STORAGE_KEY,
+  subscribeTheme,
+  themeChoice,
   type ThemeChoice,
   type ThemeMode,
 } from "./lib/theme";

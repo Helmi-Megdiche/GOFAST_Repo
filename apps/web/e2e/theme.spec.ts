@@ -46,8 +46,15 @@ test("T35 the choice of the header stays: reload, other page, other language, ot
   await page.getByRole("link", { name: "Aide", exact: true }).first().click();
   await expect(page).toHaveURL(/\/fr\/aide/);
   await expect(html(page)).toHaveAttribute("data-theme", "dark");
+  // Next writes the tag of the browser bar again at each page change.
+  const bar = page.locator('meta[name="theme-color"]');
+  const headerColour = await page.evaluate(() =>
+    getComputedStyle(document.documentElement).getPropertyValue("--fg-inverse").trim(),
+  );
+  await expect(bar).toHaveAttribute("content", headerColour);
   await page.getByRole("link", { name: "عربي" }).first().click();
   await expect(html(page)).toHaveAttribute("lang", "ar");
+  await expect(bar).toHaveAttribute("content", headerColour);
   await expect(html(page)).toHaveAttribute("data-theme", "dark");
   await expect(toggle(page)).toHaveAccessibleName("التبديل إلى الوضع الفاتح");
   await toggle(page).click();
