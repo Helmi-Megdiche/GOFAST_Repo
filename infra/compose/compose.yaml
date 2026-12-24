@@ -364,6 +364,8 @@ services:
       WAF_ENGINE: ${WAF_ENGINE:?set WAF_ENGINE (Off, DetectionOnly or On) in the env file}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # CMD-02: the street map file (tunisia.pmtiles, infra/data/tiles/README.md). Empty folder: no map, the site still works.
+      - ${TILES_DIR:-./tiles}:/srv/tiles:ro
       - caddy_data:/data
       - caddy_config:/config
     ports:

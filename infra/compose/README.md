@@ -104,6 +104,7 @@ Caddy is the only service with public ports (80 and 443). Every other port is on
 | `/ws/*` | `ws:4001`, the `/ws` prefix removed: `/ws/health` reaches `/health` on the ws process. The WebSocket path for clients is `/ws/` |
 | `/stats/matomo.js`, `/stats/matomo.php` | `matomo:80`, the `/stats` prefix removed (FE-09, only with `compose.analytics.yaml`; otherwise 502) |
 | everything else under `/stats` | 404 (the Matomo admin is never public) |
+| `/tiles/tunisia.pmtiles` | the street map file in `TILES_DIR` (default `infra/compose/tiles`, empty: 404 and no map; see `infra/data/tiles/README.md`) |
 | everything else | `web:3000` |
 
 Web pages carry their own security headers (`apps/web/next.config.ts`): a **report-only** `Content-Security-Policy`, `X-Content-Type-Options`, `Referrer-Policy` and `X-Frame-Options`. Caddy sets the first two with the same values, so a hit on the web port (13000) and a hit through Caddy answer alike; Caddy does not set the CSP (the policy follows the app's scripts, so it lives with the app).

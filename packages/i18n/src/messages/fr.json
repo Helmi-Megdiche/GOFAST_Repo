@@ -995,6 +995,22 @@
         "benArous": "Ben Arous",
         "manouba": "La Manouba",
         "tunis": "Tunis"
+      },
+      "map": {
+        "label": "Carte : {field}",
+        "help": "Touchez la carte pour placer le repère, puis faites-le glisser jusqu'à la porte. Sans repère, un agent confirme l'adresse avec vous.",
+        "unavailable": "La carte n'est pas disponible pour le moment. Un agent confirmera l'adresse avec vous.",
+        "placeAtCentre": "Placer le repère au centre de la carte",
+        "remove": "Retirer le repère",
+        "pin": "Repère : {field}. Les flèches le déplacent, avec Maj pour aller plus vite.",
+        "placed": "Repère placé",
+        "checkPin": "L'adresse a changé : vérifiez que le repère est toujours au bon endroit.",
+        "placedNear": "Repère placé près de {street}",
+        "zoomIn": "Zoomer",
+        "zoomOut": "Dézoomer",
+        "gestureWindows": "Maintenez Ctrl et faites défiler pour zoomer",
+        "gestureMac": "Maintenez ⌘ et faites défiler pour zoomer",
+        "gestureTouch": "Utilisez deux doigts pour déplacer la carte"
       }
     },
     "sender": {
@@ -4015,7 +4031,6 @@
     },
     "accounting": {
       "title": "Comptabilité",
-      "journalLater": "Le journal comptable viendra plus tard.",
       "export": {
         "title": "Export expert-comptable",
         "from": "Du",
@@ -4033,7 +4048,75 @@
           "tooLong": "La période ne peut pas dépasser {max} jours."
         },
         "error": "L'export a échoué. Réessayez."
-      }
+      },
+      "tabsLabel": "Vues comptables",
+      "tabs": {
+        "journal": "Journal",
+        "ledger": "Grand livre"
+      },
+      "period": "Période",
+      "journalLabel": "Journal",
+      "allJournals": "Tous les journaux",
+      "journals": {
+        "sales": "Ventes",
+        "bank": "Banque",
+        "cash": "Caisse",
+        "misc": "Opérations diverses"
+      },
+      "accountLabel": "Compte",
+      "accountOption": "{code} · {name}",
+      "accounts": {
+        "customers": "Clients",
+        "bank": "Banque",
+        "revenue": "Prestations de livraison",
+        "vat": "TVA collectée",
+        "stamp": "Timbre fiscal",
+        "cashDesk": "Caisse",
+        "driverCash": "Espèces chez les livreurs",
+        "cashToAllocate": "Espèces à imputer",
+        "merchantCod": "COD dû aux commerçants",
+        "cashGap": "Écarts de caisse"
+      },
+      "columns": {
+        "date": "Date",
+        "journal": "Journal",
+        "account": "Compte",
+        "label": "Libellé",
+        "debit": "Débit",
+        "credit": "Crédit",
+        "balance": "Solde"
+      },
+      "journalCaption": "Écritures de la période",
+      "ledgerCaption": "Mouvements du compte",
+      "totals": {
+        "label": "Totaux de la période",
+        "debit": "Total débit",
+        "credit": "Total crédit"
+      },
+      "opening": "Solde d'ouverture",
+      "closing": "Solde de clôture",
+      "balance": {
+        "debit": "<amount></amount> <side>Débiteur</side>",
+        "credit": "<amount></amount> <side>Créditeur</side>"
+      },
+      "source": {
+        "invoice": "Facture{hasReference, select, yes { <reference></reference>} other {}}{hasParty, select, yes { · <party></party>} other {}}",
+        "creditNote": "Avoir{hasReference, select, yes { <reference></reference>} other {}}{hasDocument, select, yes { sur <document></document>} other {}}{hasParty, select, yes { · <party></party>} other {}}",
+        "payment": "Règlement{hasReference, select, yes { <reference></reference>} other {}}{hasDocument, select, yes { de <document></document>} other {}}{hasParty, select, yes { · <party></party>} other {}}",
+        "paymentCancel": "Annulation du règlement{hasReference, select, yes { <reference></reference>} other {}}{hasDocument, select, yes { de <document></document>} other {}}{hasParty, select, yes { · <party></party>} other {}}",
+        "refund": "Remboursement{hasReference, select, yes { <reference></reference>} other {}}{hasDocument, select, yes { de l'avoir <document></document>} other {}}{hasParty, select, yes { · <party></party>} other {}}",
+        "freightCollected": "Espèces reçues par le livreur{hasReference, select, yes {, commande <reference></reference>} other {}}{hasParty, select, yes { · <party></party>} other {}}",
+        "codCollected": "COD reçu{hasReference, select, yes {, commande <reference></reference>} other {}}{hasParty, select, yes { · <party></party>} other {}}",
+        "cashCount": "Comptage de caisse{hasReference, select, yes { <reference></reference>} other {}}{hasParty, select, yes { · <party></party>} other {}}",
+        "codPayout": "Reversement COD{hasReference, select, yes { <reference></reference>} other {}}{hasParty, select, yes { · <party></party>} other {}}"
+      },
+      "note": "Plan comptable à valider avec l'expert-comptable. [COMPTE] : le numéro du compte n'est pas encore fixé.",
+      "loading": "Chargement des écritures…",
+      "emptyJournal": "Aucune écriture sur cette période.",
+      "emptyLedger": "Aucun mouvement sur ce compte pour cette période.",
+      "error": "Impossible de charger les écritures.",
+      "rejected": "La demande a été refusée. Vérifiez la période.",
+      "retry": "Réessayer"
     },
     "list": {
       "shown": "{count, plural, one {<n>#</n> élément affiché} other {<n>#</n> éléments affichés}}",

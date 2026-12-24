@@ -12,6 +12,7 @@ import {
 } from "@fastgo/domain";
 import type { QuoteAsk } from "../data/ports";
 import type { AddressDraft, DraftQuote, OrderDraft } from "./draft";
+import { samePin } from "./map-pin";
 import { phoneProofFor } from "./phone-proof";
 import { pricingPort } from "../data";
 import { parcelWeightsG, personSchema, requiredText } from "./schemas";
@@ -173,10 +174,14 @@ export function quoteMatches(draft: OrderDraft): boolean {
   if (!api && usesApi("pricing")) return false;
   // The domain key has none of these, and the server takes them from the quote, not from the order
   // body (RV-05, RV-38): a moved delivery délégation would be delivered to the old one.
+  // CMD-02: a pinned side is the pin, which the server takes the zone from; an unpinned one is the
+  // délégation, and its quote must not have been asked with a pin.
+  const side = (address: AddressDraft, zoneId: string, pin: AddressDraft["pin"] | undefined) =>
+    address.pin ? samePin(pin, address.pin) : !pin && zoneId === address.zoneId;
   return (
     !api ||
-    (api.departureZoneId === draft.sender.address.zoneId &&
-      api.arrivalZoneId === draft.recipient.address.zoneId &&
+    (side(draft.sender.address, api.departureZoneId, api.departurePin) &&
+      side(draft.recipient.address, api.arrivalZoneId, api.arrivalPin) &&
       api.declaredValueMillimes === (draft.parcel.declaredValueMillimes ?? null) &&
       // CMD-10: the discount is of the code the quote was asked with.
       (api.promoCode ?? null) === (draft.promoCode ?? null) &&

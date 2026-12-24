@@ -52,7 +52,7 @@
   "CMD-02": {
    "state": "partial",
    "name": "Address search, map pin, landmark",
-   "note": "Map pin not built (#163)"
+   "note": "Map pin on W11 and W12 (#163), sent with the quote and the order. Left: address search (CLX5b), the pin kept with a saved address, the tile file on a server"
   },
   "CMD-03": {
    "state": "done",
@@ -173,7 +173,7 @@
   "BO-02": {
    "state": "done",
    "name": "Map of drivers and live rides",
-   "note": "On A06, délégation outlines as background; street tiles wait for #163"
+   "note": "On A06, délégation outlines as background; the street map of #163 can go under it"
   },
   "BO-03": {
    "state": "done",
@@ -186,7 +186,7 @@
   "BO-05": {
    "state": "partial",
    "name": "Risk score and automatic confirmation",
-   "note": "Works on amount, verified phone, late payment and refused orders; web orders have no map pin yet, so an agent still confirms them"
+   "note": "Works on amount, verified phone, late payment and refused orders; a web order with a map pin on both addresses (CLX5) can be confirmed alone once the map file is on the server"
   },
   "BO-06": {
    "state": "done",
@@ -335,7 +335,7 @@
   "FE-10": {
    "state": "done",
    "name": "Price simulator and map of the zones",
-   "note": "No street background until #163"
+   "note": "No street background: the map of #163 can go under it"
   },
   "FE-11": {
    "state": "done",
@@ -1214,6 +1214,13 @@
    "prs": [522, 525, 526, 529, 532]
   },
   {
+   "id": "XA9",
+   "group": "borest",
+   "title": "Accounting journals and general ledger, worked out from invoices, payments, driver cash and COD payouts",
+   "state": "done",
+   "prs": [534]
+  },
+  {
    "id": "RA13",
    "group": "borest",
    "title": "The merchant file import shows the later fees and keeps them",
@@ -1379,9 +1386,11 @@
    "id": "CLX5",
    "group": "clientextras",
    "title": "Map pin for the addresses of an order",
-   "state": "blocked",
-   "prs": [],
-   "note": "Waits on a decision (#163)"
+   "state": "done",
+   "prs": [
+    533
+   ],
+   "note": "Self-hosted street map (Helmi, 24 Dec). Tile file owed on staging"
   },
   {
    "id": "CLX6",

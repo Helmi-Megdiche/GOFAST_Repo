@@ -71,7 +71,8 @@ for _ in $(seq 1 100); do [ -s "$tmp/stub.port" ] && break; sleep 0.1; done
 [ -s "$tmp/stub.port" ] || { echo "the stub did not start"; exit 1; }
 STUB=$(cat "$tmp/stub.port")
 # a repo Caddyfile copy: upstreams -> the stub, admin -> a free port (the real file keeps 127.0.0.1:2019)
-sed -e "s/api:4000/127.0.0.1:$STUB/" -e "s/ws:4001/127.0.0.1:$STUB/" -e "s/web:3000/127.0.0.1:$STUB/" "$HERE/Caddyfile" > "$tmp/Caddyfile.in"
+sed -e "s/api:4000/127.0.0.1:$STUB/" -e "s/ws:4001/127.0.0.1:$STUB/" -e "s/web:3000/127.0.0.1:$STUB/" -e "s#root \* /srv#root * $tmp/srv#" "$HERE/Caddyfile" > "$tmp/Caddyfile.in"
+mkdir -p "$tmp/srv/tiles"; printf 'PMTiles-fake-map-file' > "$tmp/srv/tiles/tunisia.pmtiles"; printf 'not public' > "$tmp/srv/tiles/other.txt"
 
 start() { # engine -> sets PORT, CPID; stdout of caddy (audit log) in $tmp/out.log, stderr in $tmp/err.log
   freeports
@@ -151,6 +152,13 @@ if start On; then
     c=$(code -F "file=@$tmp/import10.csv;type=text/csv" "$(U "$p")")
     [ "$c" = 413 ] && ok "On: 10 MB on $p -> 413" || bad "On: 10 MB on $p gave $c"
   done
+
+  # CMD-02: the street map file, read in ranges; nothing else of its folder
+  hdr=$(curl -s -D - -o "$tmp/part" -H 'Range: bytes=0-6' "$(U "/tiles/tunisia.pmtiles")" | tr -d '\r')
+  { head -n 1 <<< "$hdr" | grep -q ' 206' && [ "$(cat "$tmp/part")" = PMTiles ]; } && ok "On: a range of the map file -> 206" || bad "On: map file: $(head -n 1 <<< "$hdr")"
+  r=$(curl -s "$(U "/tiles/other.txt")"); [ "$r" = stub ] && ok "On: another name under /tiles is not read from the folder" || bad "On: /tiles/other.txt gave $r"
+  rm "$tmp/srv/tiles/tunisia.pmtiles"
+  c=$(code "$(U "/tiles/tunisia.pmtiles")"); [ "$c" = 404 ] && ok "On: no map file -> 404" || bad "On: no map file gave $c"
 
   # --- /ws upgrade -----------------------------------------------------------------------------------------------------
   hdr=$(curl -s -D - -o /dev/null --max-time 3 -H 'Connection: Upgrade' -H 'Upgrade: websocket' -H 'Sec-WebSocket-Version: 13' \

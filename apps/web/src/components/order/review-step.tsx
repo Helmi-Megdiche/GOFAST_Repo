@@ -387,6 +387,9 @@ function Review({
   // A pin stores no text: its label is shown in the current language (final review I3).
   const addressText = (address: OrderDraft["sender"]["address"]) =>
     address.pin && address.text === "" ? addressT("pinText") : address.text;
+  // CMD-02: said under an address whose pin is sent with it.
+  const pinNote = (address: OrderDraft["sender"]["address"]) =>
+    api && address.pin ? <dd className="text-xs text-muted">{addressT("pinText")}</dd> : null;
   const count = parseCount(draft.parcel.count) ?? 1;
   // W15 mockup: "Standard, avant 19 h". The cut-off hour is not sourced yet: [HEURE].
   const service = draft.service.code;
@@ -433,6 +436,7 @@ function Review({
                   address: addressText(draft.sender.address),
                 })}
               </dd>
+              {pinNote(draft.sender.address)}
               <dd className="text-muted">
                 {draft.sender.slot ? slotLabel(draft.sender.slot) : null}
               </dd>
@@ -445,6 +449,7 @@ function Review({
                   address: addressText(draft.recipient.address),
                 })}
               </dd>
+              {pinNote(draft.recipient.address)}
               <dd className="text-muted">{serviceLine}</dd>
             </div>
             <div>
