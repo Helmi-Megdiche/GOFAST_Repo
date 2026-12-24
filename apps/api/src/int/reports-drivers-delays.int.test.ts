@@ -70,6 +70,8 @@ const counts = (
   deliveries_timed: timed,
   deliveries_on_time: onTime,
   deliveries_claimed: claimed,
+  ratings: 0,
+  stars_total: 0,
 });
 
 const claim = (order: string, category = "damage") =>

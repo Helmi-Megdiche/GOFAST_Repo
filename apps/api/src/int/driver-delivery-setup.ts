@@ -18,6 +18,9 @@ import type { MemoryFileStore } from "../files/file-store.ts";
 import { meOptions } from "../me/wiring.ts";
 import { ordersOptions } from "../orders/wiring.ts";
 import { pushOptions } from "../push/wiring.ts";
+import { RecordsController } from "../customers/records.controller.ts";
+import { RecordsRepo } from "../customers/records.repo.ts";
+import { RecordsService } from "../customers/records.service.ts";
 import { reportsOptions } from "../reports/wiring.ts";
 import { vehiclesOptions } from "../vehicles/wiring.ts";
 import { staffFilesOptions } from "../staff-files/wiring.ts";
@@ -35,7 +38,12 @@ export type Env = Awaited<ReturnType<typeof startDelivery>>;
 
 /** The database, redis and the app, with a clock the test moves (ahead of the database's now(), so a mission accepted an hour ago is before every event). */
 export async function startDelivery(
-  extra: { files?: MemoryFileStore; vapidPublicKey?: string; reports?: boolean } = {},
+  extra: {
+    files?: MemoryFileStore;
+    vapidPublicKey?: string;
+    reports?: boolean;
+    records?: boolean;
+  } = {},
 ) {
   const testDb: TestDb = await startTestDb();
   const r = await startRedis();
@@ -71,6 +79,23 @@ export async function startDelivery(
       : []),
     // BO-17: the reports of screen A29, on the same clock.
     ...(extra.reports ? [reportsOptions({ db, now: () => new Date(clock.now) })] : []),
+    // BO-10: the customer records of A11, on the same clock (their 30 days end at the read).
+    ...(extra.records
+      ? [
+          {
+            controllers: [RecordsController],
+            providers: [
+              {
+                provide: RecordsService,
+                useValue: new RecordsService({
+                  port: new RecordsRepo(db),
+                  now: () => new Date(clock.now),
+                }),
+              },
+            ],
+          },
+        ]
+      : []),
   );
   const app: NestFastifyApplication = await createApp(
     { trustProxy: false },

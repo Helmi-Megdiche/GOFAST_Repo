@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 import { parseCsv } from "./csv";
 import { LOCALES, VIEWPORTS, apiError, checkPage, fakeApi, me, type Call } from "./helpers";
+import { expectLinesHeld, threeFiles, type PdfBody } from "./report-files";
 import { driversReport, emptyDriversReport } from "./reports-drivers-fixtures";
 
 // XB3 BO-17 DR32 T31 (A29 Rapports, the drivers report), against a faked /v1.
@@ -46,7 +47,7 @@ const tile = async (page: Page, id: string) =>
 /** The lines of the screen as the file writes them: total from the tiles, then the drivers from the table. */
 async function screenLines(page: Page) {
   const tiles = await Promise.all(
-    ["missions", "success", "onTime", "late", "claimed"].map((id) => tile(page, id)),
+    ["missions", "success", "onTime", "late", "claimed", "rating"].map((id) => tile(page, id)),
   );
   const drivers = await table(page)
     .locator("tbody tr")
@@ -94,17 +95,19 @@ for (const role of ["management", "operations", "accountant", "admin"] as const)
       "En retard",
       "Livraisons",
       "Livraisons avec réclamation",
+      "Notes",
+      "Note moyenne",
     ]);
     for (const line of [total!, ...lines])
       expect(line.slice(0, 2)).toEqual(["2026-12-01", "2026-12-15"]);
 
     await page.getByRole("button", { name: "Tout afficher" }).click();
-    await expect(rows).toHaveCount(13);
+    await expect(rows).toHaveCount(14);
     const screen = await screenLines(page);
     const [, , , , missions, succeeded, success, timed, onTime, onTimeRate, late, ...rest] = total!;
-    const [deliveries, claimed] = rest;
+    const [deliveries, claimed, ratings, average] = rest;
     expect(screen.tiles.map(plain)).toEqual(
-      [missions, success, onTimeRate, late, claimed].map((v) => plain(v!)),
+      [missions, success, onTimeRate, late, claimed, `${average}/5`].map((v) => plain(v!)),
     );
     // The details of the tiles give the other counts of the total.
     const details = async (id: string) =>
@@ -112,15 +115,16 @@ for (const role of ["management", "operations", "accountant", "admin"] as const)
     expect(await details("success")).toContain(`Réussies:${succeeded}sur${missions}`);
     expect(await details("onTime")).toContain(`Àl'heure:${onTime}sur${timed}avec`);
     expect(await details("claimed")).toContain(`sur${deliveries}livraisons`);
+    expect(await details("rating")).toContain(`${ratings}notes`);
 
     expect(screen.drivers).toHaveLength(lines.length);
     screen.drivers.forEach((driver, i) => {
-      const [, , group, name, m, s, sRate, t, o, oRate, l, , c] = lines[i]!;
+      const [, , group, name, m, s, sRate, t, o, oRate, l, , c, n, a] = lines[i]!;
       expect(group).toBe("livreur");
       // The file guards a formula with an apostrophe.
       expect(name!.replace(/^'/, "")).toBe(driver.name);
-      expect(driver.counts.map(plain)).toEqual([m, s, o, l, c]);
-      expect(driver.rates.map(plain)).toEqual([sRate, oRate].map((v) => plain(v!)));
+      expect(driver.counts.map(plain)).toEqual([m, s, o, l, c, n]);
+      expect(driver.rates.map(plain)).toEqual([sRate, oRate, a].map((v) => plain(v!)));
       // The timed deliveries of a line are those on time and those late.
       expect(Number(t)).toBe(Number(o) + Number(l));
     });
@@ -134,6 +138,19 @@ for (const role of ["management", "operations", "accountant", "admin"] as const)
     expect(fake.unexpected).toEqual([]);
   });
 }
+
+test("T31 DR32: the Excel file and the PDF hold the lines of the CSV", async ({ page }) => {
+  await signIn(page, "management");
+  const sent: PdfBody[] = [];
+  await page.route("**/v1/reports/pdf", (route) => {
+    sent.push(route.request().postDataJSON() as PdfBody);
+    return route.fulfill({ status: 200, contentType: "application/pdf", body: "%PDF" });
+  });
+  await page.goto(`/fr/rapports/livreurs${PERIOD}`);
+  await expect(page.locator("main").getByRole("table").first()).toBeVisible();
+  const files = await threeFiles(page, () => sent);
+  expectLinesHeld(files.csv, files.pdf);
+});
 
 for (const role of ["agent", "logistics", "customer_service"] as const) {
   test(`BO-17 DR32: ${role} sees the report without the export button`, async ({ page }) => {

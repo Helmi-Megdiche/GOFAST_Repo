@@ -356,6 +356,7 @@ describe("definer functions", () => {
       "customer_record_counts", // BOR7 (0095): the customer records, owned by fastgo_invoice_writer
       "customer_records",
       "customer_suspension", // BOR8 (0101): owned by fastgo_account_writer
+      "customers_report", // XB4 (0150): as delays_report
       "dashboard", // GH-26 (0038): the staff dashboard, owned by fastgo_order_writer
       "decide_pickup_fee", // BOR5 (0094)
       "declare_loss",
@@ -581,6 +582,7 @@ describe("definer functions", () => {
       "run_staff_alerts", // RA7 (0113): the worker's raise and close of the alerts of staff
       "run_vehicle_paper_alerts", // GES-03 (0142): the worker only
       "run_weight_price_alerts", // BO-01 R208 (0129): the worker only
+      "satisfaction_report", // XB4 (0150): as delays_report
       "save_equipment", // GES-07 (0149)
       "save_fleet_expense", // GES-07 (0149)
       "save_maintenance", // GES-07 (0149)
@@ -1137,6 +1139,8 @@ describe("definer functions", () => {
         "delays_report",
         "results_report_missions", // XB12 (0144)
         "results_report_orders",
+        "customers_report", // XB4 (0150)
+        "satisfaction_report",
         "promised_results", // XB12 (0144): internal, not a definer, as the next
         "mission_outcomes",
         "mission_results", // XB3 (0139): internal, not a definer

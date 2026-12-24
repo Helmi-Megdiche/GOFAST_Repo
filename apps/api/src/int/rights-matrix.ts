@@ -452,6 +452,10 @@ export const ROWS: Row[] = [
       read("getDriversReport"),
       read("getDelaysReport"),
       read("getResultsReport"),
+      read("getCustomersReport"),
+      read("getSatisfactionReport"),
+      // Prints the report on screen: an export, for the G roles only.
+      write("createReportPdf"),
     ],
   },
   {

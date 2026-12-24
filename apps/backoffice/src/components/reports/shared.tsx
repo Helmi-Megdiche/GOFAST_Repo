@@ -1,46 +1,143 @@
 "use client";
 
-import type { ReactNode } from "react";
-import { useTranslations } from "next-intl";
+import { useRef, useState, type ReactNode } from "react";
+import { useLocale, useTranslations } from "next-intl";
 import { rightOf } from "@fastgo/domain";
+import { formatDate, type Locale } from "@fastgo/i18n";
 import { Button, Card, KpiTile } from "@fastgo/ui";
 import { DateOnly, DateTime } from "../format";
 import { useRole } from "../merchants/shared";
 import { saveFile } from "../save-file";
+import { useSession } from "../session";
+import { createFileClient } from "@/lib/claim-files";
+import { dateOnlyToInstant } from "@/lib/dates";
+import { fetchReportPdf, reportPdfRequest, type ReportPdfRequest } from "@/lib/report-pdf";
+import { reportFile, withoutMarks, type ReportTables } from "@/lib/report-tables";
 
-/** The period and the time of the answer on screen (not those of the fields), and the export for the DR32 "G" roles. */
+const XLSX_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+
+/**
+ * The period and the time of the answer on screen (not those of the fields), and the files for the DR32 "G" roles. Every file is built from
+ * the report on screen, never a new read: the PDF is laid out by the API from the tables sent to it.
+ */
 export function ReportHeader({
   report,
+  name,
   csv,
   fileName,
+  tables,
+  note = "",
 }: {
   report: { from: string; to: string; generated_at: string };
-  /** Built from the report on screen, never a new call. */
+  name: ReportPdfRequest["report"];
   csv: () => string;
+  /** The name of the CSV file; the others take their own extension. */
   fileName: string;
+  tables: () => ReportTables;
+  /** What the figures count, as on screen. */
+  note?: string;
 }) {
   const t = useTranslations("backoffice.reports");
   const role = useRole();
+  const locale = useLocale() as Locale;
+  const { reload: reloadSession } = useSession();
+  const [client] = useState(() => createFileClient());
+  const [busy, setBusy] = useState<"xlsx" | "pdf" | null>(null);
+  const [failed, setFailed] = useState(false);
+  // A ref, not the state: two clicks in the same tick must not make two files.
+  const running = useRef(false);
+
+  const run = async (kind: "xlsx" | "pdf", make: () => Promise<void>) => {
+    if (running.current) return;
+    running.current = true;
+    setBusy(kind);
+    setFailed(false);
+    try {
+      await make();
+    } catch {
+      setFailed(true);
+    } finally {
+      running.current = false;
+      setBusy(null);
+    }
+  };
+
+  const excel = () =>
+    run("xlsx", async () => {
+      // Loaded only when asked for.
+      const { xlsxFile } = await import("@/lib/xlsx");
+      const day = (date: string) => formatDate(dateOnlyToInstant(date), locale);
+      const heading = [
+        t(`${name}.title`),
+        t.markup("heading", { start: () => day(report.from), end: () => day(report.to) }),
+        t.markup("readAt", { time: () => formatDate(report.generated_at, locale, "dateTime") }),
+      ].map(withoutMarks);
+      const bytes = xlsxFile({ heading, tables: tables(), rightToLeft: locale === "ar" });
+      saveFile(new Blob([bytes], { type: XLSX_TYPE }), reportFile(fileName, "xlsx"));
+    });
+
+  const pdf = () =>
+    run("pdf", async () => {
+      const body = reportPdfRequest(name, locale, report, tables(), note);
+      const answer = await fetchReportPdf(client, body);
+      if (answer.status === "ok") saveFile(answer.blob, reportFile(fileName, "pdf"));
+      else if (answer.status === "unauthorized") reloadSession();
+      else setFailed(true);
+    });
+
   return (
-    <div className="flex flex-wrap items-end justify-between gap-3">
-      <div className="flex min-w-0 flex-col gap-1">
-        <h3 className="text-h4">
-          {t.rich("heading", {
-            start: () => <DateOnly value={report.from} />,
-            end: () => <DateOnly value={report.to} />,
-          })}
-        </h3>
-        <p className="text-sm text-muted">
-          {t.rich("readAt", { time: () => <DateTime value={report.generated_at} /> })}
-        </p>
+    <div className="flex flex-col gap-2">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="flex min-w-0 flex-col gap-1">
+          <h3 className="text-h4">
+            {t.rich("heading", {
+              start: () => <DateOnly value={report.from} />,
+              end: () => <DateOnly value={report.to} />,
+            })}
+          </h3>
+          <p className="text-sm text-muted">
+            {t.rich("readAt", { time: () => <DateTime value={report.generated_at} /> })}
+          </p>
+        </div>
+        {role && rightOf(role, "DR32") === "G" ? (
+          <div className="flex w-full gap-2 sm:w-auto">
+            <Button
+              variant="secondary"
+              className="flex-1 sm:flex-none"
+              aria-label={t("exportExcel")}
+              aria-disabled={busy !== null}
+              aria-busy={busy === "xlsx"}
+              onClick={excel}
+            >
+              {t("files.excel")}
+            </Button>
+            <Button
+              variant="secondary"
+              className="flex-1 sm:flex-none"
+              aria-label={t("exportPdf")}
+              aria-disabled={busy !== null}
+              aria-busy={busy === "pdf"}
+              onClick={pdf}
+            >
+              {t("files.pdf")}
+            </Button>
+            <Button
+              variant="secondary"
+              className="flex-1 sm:flex-none"
+              aria-label={t("export")}
+              onClick={() =>
+                saveFile(new Blob([csv()], { type: "text/csv;charset=utf-8" }), fileName)
+              }
+            >
+              {t("files.csv")}
+            </Button>
+          </div>
+        ) : null}
       </div>
-      {role && rightOf(role, "DR32") === "G" ? (
-        <Button
-          variant="secondary"
-          onClick={() => saveFile(new Blob([csv()], { type: "text/csv;charset=utf-8" }), fileName)}
-        >
-          {t("export")}
-        </Button>
+      {failed ? (
+        <p role="alert" className="text-sm text-danger">
+          {t("files.failed")}
+        </p>
       ) : null}
     </div>
   );

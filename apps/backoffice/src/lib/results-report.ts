@@ -6,6 +6,7 @@ import { floorPercent, formatPercent } from "./drivers";
 import { zoneName } from "./orders-report";
 import { readReport } from "./report";
 import { csvFileName, plainRate, tidyCsv } from "./report-csv";
+import { countCell, rateCell, textCell, type ColumnKind, type ReportTables } from "./report-tables";
 
 // BO-17 (A29, T31): the results report (successes and failures). The API sends counts in two units, missions and orders, never mixed; the
 // lines and their rates are worked out here, once, for the screen and the CSV.
@@ -217,6 +218,106 @@ export function resultsReportCsv(
       ...rows.delivery.map((r) => [groups.delivery, r.label, ...noMissions, ...orderCells(r)]),
     ],
   );
+}
+
+export type ResultsTableLabels = {
+  total: string;
+  cards: Record<"reason" | "zone" | "driver" | "delivery", string>;
+  columns: Record<
+    | "line"
+    | "reason"
+    | "zone"
+    | "driver"
+    | "missions"
+    | "succeeded"
+    | "successRate"
+    | "failed"
+    | "failedMissions"
+    | "share"
+    | "orders"
+    | "delivered"
+    | "deliveredRate"
+    | "orderFailed"
+    | "awaited",
+    string
+  >;
+};
+
+export function resultsTables(
+  report: ResultsReport,
+  locale: Locale,
+  rowLabels: ResultsLabels,
+  { total, cards, columns: c }: ResultsTableLabels,
+): ReportTables {
+  const rows = resultsRows(report, locale, rowLabels);
+  const column = (label: string, kind: ColumnKind) => ({ label, kind });
+  const count = (value: number) => countCell(value, locale);
+  const missionColumns = [
+    column(c.missions, "count"),
+    column(c.succeeded, "count"),
+    column(c.successRate, "rate"),
+    column(c.failed, "count"),
+  ];
+  const missionCells = (r: MissionRow) => [
+    count(r.missions),
+    count(r.succeeded),
+    rateCell(r.successRate),
+    count(r.failed),
+  ];
+  const orderColumns = [
+    column(c.orders, "count"),
+    column(c.delivered, "count"),
+    column(c.deliveredRate, "rate"),
+    column(c.orderFailed, "count"),
+    column(c.awaited, "count"),
+  ];
+  const orderCells = (r: OrderRow) => [
+    count(r.orders),
+    count(r.delivered),
+    rateCell(r.deliveredRate),
+    count(r.failed),
+    count(r.awaited),
+  ];
+  const missions = (title: string, first: string, lines: MissionRow[]) => ({
+    title,
+    columns: [
+      column(first, "text"),
+      ...missionColumns,
+      ...RESULT_REASONS.map((r) => column(rowLabels.reason(r.key), "count")),
+    ],
+    rows: lines.map((r) => [textCell(r.label), ...missionCells(r), ...r.reasons.map(count)]),
+  });
+  const tables: ReportTables = [
+    // Missions and orders are two units: the totals stand apart from the lines.
+    {
+      title: total,
+      columns: [column(c.line, "text"), ...missionColumns, ...orderColumns],
+      rows: [
+        [
+          textCell(rows.total.missions.label),
+          ...missionCells(rows.total.missions),
+          ...orderCells(rows.total.orders),
+        ],
+      ],
+    },
+    {
+      title: cards.reason,
+      columns: [
+        column(c.reason, "text"),
+        column(c.failedMissions, "count"),
+        column(c.share, "rate"),
+      ],
+      rows: rows.reasons.map((r) => [textCell(r.label), count(r.failed), rateCell(r.share)]),
+    },
+    missions(cards.zone, c.zone, rows.zone),
+    missions(cards.driver, c.driver, rows.driver),
+    {
+      title: cards.delivery,
+      columns: [column(c.zone, "text"), ...orderColumns],
+      rows: rows.delivery.map((r) => [textCell(r.label), ...orderCells(r)]),
+    },
+  ];
+  return tables.filter((t) => t.rows.length > 0);
 }
 
 export const resultsReportFileName = (report: Pick<ResultsReport, "from" | "to">): string =>

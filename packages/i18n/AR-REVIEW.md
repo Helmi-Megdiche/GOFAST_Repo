@@ -187,6 +187,10 @@ native-speaker review before release (CLAUDE.md).
 | `apiPdf.method.transfer` | تحويل بنكي | Virement | [ ] |
 | `apiPdf.noReference` | بدون مرجع | Sans référence | [ ] |
 | `apiPdf.number` | الرقم | Numéro | [ ] |
+| `apiPdf.report.empty` | لا توجد بيانات. | Aucune donnée. | [ ] |
+| `apiPdf.report.page` | صفحة {page} / {total} | Page {page} / {total} | [ ] |
+| `apiPdf.report.period` | من {from} إلى {to} | Du {from} au {to} | [ ] |
+| `apiPdf.report.readAt` | قُرئت الأرقام في {time} | Chiffres lus le {time} | [ ] |
 | `apiPdf.seller` | صادرة عن | Émise par | [ ] |
 | `apiPdf.sellerName` | GOFAST | GOFAST | [ ] |
 | `apiPdf.service.express` | سريع | Express | [ ] |
@@ -4100,6 +4104,26 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.reports.csv.headers.orders` | الطلبات | Commandes | [ ] |
 | `backoffice.reports.csv.headers.share` | النسبة | Part | [ ] |
 | `backoffice.reports.csv.headers.to` | إلى | Au | [ ] |
+| `backoffice.reports.customers.cards.customer` | حسب العميل | Par client | [ ] |
+| `backoffice.reports.customers.columns.canceled` | الملغاة | Annulées | [ ] |
+| `backoffice.reports.customers.columns.customer` | العميل | Client | [ ] |
+| `backoffice.reports.customers.columns.customers` | العملاء | Clients | [ ] |
+| `backoffice.reports.customers.columns.orders` | الطلبات | Commandes | [ ] |
+| `backoffice.reports.customers.columns.returnRate` | نسبة الإرجاع | Taux de retour | [ ] |
+| `backoffice.reports.customers.columns.returned` | المرتجعات | Retours | [ ] |
+| `backoffice.reports.customers.columns.revenue` | رقم المعاملات | Chiffre d'affaires | [ ] |
+| `backoffice.reports.customers.csv.group` | العميل | client | [ ] |
+| `backoffice.reports.customers.csv.revenueMillimes` | رقم المعاملات (بالمليم) | Chiffre d'affaires (millimes) | [ ] |
+| `backoffice.reports.customers.empty` | لا توجد طلبات في هذه الفترة. | Aucune commande sur cette période. | [ ] |
+| `backoffice.reports.customers.note` | يُحتسب الطلب في يوم إنشائه. رقم المعاملات: مجاميع الطلبات بكل الأداءات، دون الطلبات الملغاة. المرتجعات: الطلبات المرجعة إلى المرسل، وتُحسب نسبتها من جميع الطلبات. | Une commande compte le jour où elle est créée. Chiffre d'affaires : les totaux toutes taxes comprises des commandes, sans les commandes annulées. Retours : les commandes retournées à l'expéditeur ; le taux les rapporte à toutes les commandes. | [ ] |
+| `backoffice.reports.customers.noteNoRevenue` | يُحتسب الطلب في يوم إنشائه. المرتجعات: الطلبات المرجعة إلى المرسل، وتُحسب نسبتها من جميع الطلبات. | Une commande compte le jour où elle est créée. Retours : les commandes retournées à l'expéditeur ; le taux les rapporte à toutes les commandes. | [ ] |
+| `backoffice.reports.customers.subtitle` | الطلبات ورقم المعاملات والمرتجعات حسب العميل | Commandes, chiffre d'affaires et retours par client | [ ] |
+| `backoffice.reports.customers.tiles.customers` | العملاء | Clients | [ ] |
+| `backoffice.reports.customers.tiles.orders` | الطلبات | Commandes | [ ] |
+| `backoffice.reports.customers.tiles.returned` | المرتجعات | Retours | [ ] |
+| `backoffice.reports.customers.tiles.returnedDetail` | نسبة الإرجاع: <rate></rate> | Taux de retour : <rate></rate> | [ ] |
+| `backoffice.reports.customers.tiles.revenue` | رقم المعاملات | Chiffre d'affaires | [ ] |
+| `backoffice.reports.customers.title` | العملاء | Clients | [ ] |
 | `backoffice.reports.delays.cards.service` | حسب العرض | Par offre | [ ] |
 | `backoffice.reports.delays.cards.zone` | حسب منطقة التسليم | Par zone de livraison | [ ] |
 | `backoffice.reports.delays.columns.awaited` | لم تُسلَّم بعد | Pas encore livrées | [ ] |
@@ -4124,27 +4148,38 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.reports.drivers.columns.late` | المتأخرة | En retard | [ ] |
 | `backoffice.reports.drivers.columns.missions` | المهام | Courses | [ ] |
 | `backoffice.reports.drivers.columns.onTime` | في الموعد | À l'heure | [ ] |
+| `backoffice.reports.drivers.columns.ratings` | التقييمات | Notes | [ ] |
 | `backoffice.reports.drivers.columns.succeeded` | الناجحة | Réussies | [ ] |
+| `backoffice.reports.drivers.csv.average` | متوسط التقييم | Note moyenne | [ ] |
 | `backoffice.reports.drivers.csv.deliveries` | التسليمات | Livraisons | [ ] |
 | `backoffice.reports.drivers.csv.group` | السائق | livreur | [ ] |
 | `backoffice.reports.drivers.csv.onTimeRate` | نسبة الالتزام بالموعد | Ponctualité | [ ] |
 | `backoffice.reports.drivers.csv.successRate` | نسبة النجاح | Réussite | [ ] |
 | `backoffice.reports.drivers.csv.timed` | تسليمات بوقت موعود | Livraisons avec heure promise | [ ] |
 | `backoffice.reports.drivers.empty` | لا توجد مهام في هذه الفترة. | Aucune course sur cette période. | [ ] |
-| `backoffice.reports.drivers.note` | المهام: عمليات الاستلام والتسليم المنتهية بنتيجة. في الموعد: سُلِّم قبل الوقت الموعود أو عنده. التسليم الذي فشل كليًا أو جزئيًا لا يُحتسب في «في الموعد» ولا في «المتأخرة». تتعلق الشكوى بالطلب، ولا تثبت خطأ من السائق. لا يوجد تقييم للسائقين بعد. | Courses : les missions (collectes et livraisons) terminées avec un résultat. À l'heure : remis au plus tard à l'heure promise. Une livraison échouée, en tout ou en partie, n'est ni « À l'heure » ni « En retard ». Une réclamation porte sur la commande : elle ne prouve pas une faute du livreur. Les livreurs ne sont pas encore notés. | [ ] |
-| `backoffice.reports.drivers.subtitle` | المهام والنجاح والتسليمات في الموعد والشكاوى حسب السائق | Courses, réussite, livraisons à l'heure et réclamations par livreur | [ ] |
+| `backoffice.reports.drivers.note` | المهام: عمليات الاستلام والتسليم المنتهية بنتيجة. في الموعد: سُلِّم قبل الوقت الموعود أو عنده. التسليم الذي فشل كليًا أو جزئيًا لا يُحتسب في «في الموعد» ولا في «المتأخرة». تتعلق الشكوى بالطلب، ولا تثبت خطأ من السائق. يُحتسب التقييم في يوم إعطائه، والمتوسط مقرّب إلى الأسفل. | Courses : les missions (collectes et livraisons) terminées avec un résultat. À l'heure : remis au plus tard à l'heure promise. Une livraison échouée, en tout ou en partie, n'est ni « À l'heure » ni « En retard ». Une réclamation porte sur la commande : elle ne prouve pas une faute du livreur. Une note compte le jour où elle est donnée ; la moyenne est arrondie à l'inférieur. | [ ] |
+| `backoffice.reports.drivers.subtitle` | المهام والنجاح والتسليمات في الموعد والتقييمات والشكاوى حسب السائق | Courses, réussite, livraisons à l'heure, notes et réclamations par livreur | [ ] |
 | `backoffice.reports.drivers.tiles.claimed` | تسليمات عليها شكوى | Livraisons avec réclamation | [ ] |
 | `backoffice.reports.drivers.tiles.claimedDetail` | من أصل <total></total> من التسليمات | {count, plural, one {sur <total></total> livraison} other {sur <total></total> livraisons}} | [ ] |
 | `backoffice.reports.drivers.tiles.late` | التسليمات المتأخرة | Livraisons en retard | [ ] |
 | `backoffice.reports.drivers.tiles.missions` | المهام | Courses | [ ] |
 | `backoffice.reports.drivers.tiles.onTime` | التسليمات في الموعد | Livraisons à l'heure | [ ] |
 | `backoffice.reports.drivers.tiles.onTimeDetail` | في الموعد: <onTime></onTime> من <total></total> بوقت موعود | À l'heure : <onTime></onTime> sur <total></total> avec une heure promise | [ ] |
+| `backoffice.reports.drivers.tiles.rating` | متوسط التقييم | Note moyenne | [ ] |
+| `backoffice.reports.drivers.tiles.ratingDetail` | {count, plural, one {تقييم واحد: <n></n>} two {تقييمان: <n></n>} few {<n></n> تقييمات} many {<n></n> تقييمًا} other {<n></n> تقييم}} | {count, plural, one {<n></n> note} other {<n></n> notes}} | [ ] |
 | `backoffice.reports.drivers.tiles.success` | نسبة النجاح | Réussite | [ ] |
 | `backoffice.reports.drivers.tiles.successDetail` | المهام الناجحة: <succeeded></succeeded> من <total></total> | Réussies : <succeeded></succeeded> sur <total></total> | [ ] |
 | `backoffice.reports.drivers.title` | السائقون | Livreurs | [ ] |
 | `backoffice.reports.empty` | لا توجد طلبات في هذه الفترة. | Aucune commande sur cette période. | [ ] |
 | `backoffice.reports.error` | تعذّر تحميل التقرير. | Impossible de charger le rapport. | [ ] |
 | `backoffice.reports.export` | تصدير بصيغة CSV | Exporter en CSV | [ ] |
+| `backoffice.reports.exportExcel` | تصدير بصيغة Excel | Exporter en Excel | [ ] |
+| `backoffice.reports.exportPdf` | تصدير بصيغة PDF | Exporter en PDF | [ ] |
+| `backoffice.reports.files.csv` | CSV | CSV | [ ] |
+| `backoffice.reports.files.excel` | Excel | Excel | [ ] |
+| `backoffice.reports.files.failed` | تعذّر إنشاء الملف. أعد المحاولة. | Le fichier n'a pas pu être créé. Réessayez. | [ ] |
+| `backoffice.reports.files.kind` | النوع | Type | [ ] |
+| `backoffice.reports.files.pdf` | PDF | PDF | [ ] |
 | `backoffice.reports.heading` | من <start></start> إلى <end></end> | Du <start></start> au <end></end> | [ ] |
 | `backoffice.reports.kinds.company` | شركة | Entreprise | [ ] |
 | `backoffice.reports.kinds.person` | فرد | Particulier | [ ] |
@@ -4203,6 +4238,39 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.reports.results.tiles.successDetail` | المهام الناجحة: <succeeded></succeeded> من <total></total> | Réussies : <succeeded></succeeded> sur <total></total> | [ ] |
 | `backoffice.reports.results.title` | النجاح والفشل | Réussite et échecs | [ ] |
 | `backoffice.reports.retry` | إعادة المحاولة | Réessayer | [ ] |
+| `backoffice.reports.satisfaction.cards.category` | الشكاوى حسب الموضوع | Réclamations par motif | [ ] |
+| `backoffice.reports.satisfaction.cards.driver` | التقييمات حسب السائق | Notes par livreur | [ ] |
+| `backoffice.reports.satisfaction.cards.month` | حسب الشهر | Par mois | [ ] |
+| `backoffice.reports.satisfaction.cards.stars` | حسب عدد النجوم | Par note | [ ] |
+| `backoffice.reports.satisfaction.cards.tag` | حسب الوصف | Par mot | [ ] |
+| `backoffice.reports.satisfaction.cards.week` | حسب الأسبوع | Par semaine | [ ] |
+| `backoffice.reports.satisfaction.columns.average` | متوسط التقييم | Note moyenne | [ ] |
+| `backoffice.reports.satisfaction.columns.byCustomers` | تقييمات العملاء | Notes des clients | [ ] |
+| `backoffice.reports.satisfaction.columns.byRecipients` | تقييمات المستلمين | Notes des destinataires | [ ] |
+| `backoffice.reports.satisfaction.columns.category` | الموضوع | Motif | [ ] |
+| `backoffice.reports.satisfaction.columns.claims` | الشكاوى | Réclamations | [ ] |
+| `backoffice.reports.satisfaction.columns.driver` | السائق | Livreur | [ ] |
+| `backoffice.reports.satisfaction.columns.month` | الشهر | Mois | [ ] |
+| `backoffice.reports.satisfaction.columns.ratings` | التقييمات | Notes | [ ] |
+| `backoffice.reports.satisfaction.columns.share` | النسبة | Part | [ ] |
+| `backoffice.reports.satisfaction.columns.stars` | عدد النجوم | Note | [ ] |
+| `backoffice.reports.satisfaction.columns.tag` | الوصف | Mot | [ ] |
+| `backoffice.reports.satisfaction.columns.week` | الأسبوع | Semaine | [ ] |
+| `backoffice.reports.satisfaction.csv.category` | الموضوع | motif | [ ] |
+| `backoffice.reports.satisfaction.csv.driver` | السائق | livreur | [ ] |
+| `backoffice.reports.satisfaction.csv.month` | الشهر | mois | [ ] |
+| `backoffice.reports.satisfaction.csv.stars` | عدد النجوم | note | [ ] |
+| `backoffice.reports.satisfaction.csv.tag` | الوصف | mot | [ ] |
+| `backoffice.reports.satisfaction.csv.week` | الأسبوع | semaine | [ ] |
+| `backoffice.reports.satisfaction.empty` | لا توجد تقييمات أو شكاوى في هذه الفترة. | Aucune note ni réclamation sur cette période. | [ ] |
+| `backoffice.reports.satisfaction.note` | يُحتسب التقييم في يوم إعطائه، والشكوى في يوم فتحها. لا تُحتسب طلبات الاتصال. المعدلات والنسب مقرّبة إلى الأسفل. يمكن أن يتضمن التقييم عدة كلمات أو لا شيء. | Une note compte le jour où elle est donnée, une réclamation le jour où elle est ouverte. Les demandes de contact ne sont pas comptées. Les moyennes et les parts sont arrondies à l'inférieur. Un avis peut porter plusieurs mots ou aucun. | [ ] |
+| `backoffice.reports.satisfaction.stars` | {count, plural, one {نجمة واحدة} two {نجمتان} few {# نجوم} many {# نجمة} other {# نجمة}} | {count, plural, one {# étoile} other {# étoiles}} | [ ] |
+| `backoffice.reports.satisfaction.subtitle` | التقييمات والشكاوى حسب الفترة | Notes et réclamations par période | [ ] |
+| `backoffice.reports.satisfaction.tiles.average` | متوسط التقييم | Note moyenne | [ ] |
+| `backoffice.reports.satisfaction.tiles.claims` | الشكاوى | Réclamations | [ ] |
+| `backoffice.reports.satisfaction.tiles.ratings` | التقييمات | Notes | [ ] |
+| `backoffice.reports.satisfaction.tiles.ratingsDetail` | العملاء: <customers></customers>، المستلمون: <recipients></recipients> | Clients : <customers></customers>, destinataires : <recipients></recipients> | [ ] |
+| `backoffice.reports.satisfaction.title` | رضا العملاء | Satisfaction | [ ] |
 | `backoffice.reports.showAll` | عرض الكل | Tout afficher | [ ] |
 | `backoffice.reports.total` | الطلبات خلال الفترة | Commandes sur la période | [ ] |
 | `backoffice.roles.accountant` | المحاسب | Comptable | [ ] |
