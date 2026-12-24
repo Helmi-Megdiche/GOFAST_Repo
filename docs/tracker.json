@@ -1235,6 +1235,13 @@
    "prs": [523]
   },
   {
+   "id": "XA7",
+   "group": "borest",
+   "title": "Ordered rounds: the dispatcher orders the stops of a day and gives the whole round to a driver, who follows that order in the app",
+   "state": "done",
+   "prs": [536]
+  },
+  {
    "id": "RA10",
    "group": "invoicing",
    "title": "Credit notes sent to TTN (fake), unexplained duplicates reach the accountant",
