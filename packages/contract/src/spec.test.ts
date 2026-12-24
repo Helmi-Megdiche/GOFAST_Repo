@@ -5,7 +5,7 @@ import { Ajv2020 } from "ajv/dist/2020.js";
 import addFormatsModule from "ajv-formats";
 import { parse } from "yaml";
 import { pbkdf2Sync } from "node:crypto";
-import { FAILURE_REASONS } from "@fastgo/domain";
+import { CLAIM_CATEGORIES, FAILURE_REASONS } from "@fastgo/domain";
 import { generateTypes, GENERATED_FILE } from "./generate-types.ts";
 
 /**
@@ -801,6 +801,31 @@ describe("GH-49 driver routes", () => {
       "GET",
       "/v1/reports/results",
       ["management", "operations", "agent", "logistics", "customer_service", "accountant", "admin"],
+      "none",
+      "addition",
+    ],
+    // XB4 (BO-17, DR32): the customers and satisfaction reports, and the report on screen as a PDF (the G roles).
+    [
+      "getCustomersReport",
+      "GET",
+      "/v1/reports/customers",
+      ["management", "operations", "agent", "logistics", "customer_service", "accountant", "admin"],
+      "none",
+      "addition",
+    ],
+    [
+      "getSatisfactionReport",
+      "GET",
+      "/v1/reports/satisfaction",
+      ["management", "operations", "agent", "logistics", "customer_service", "accountant", "admin"],
+      "none",
+      "addition",
+    ],
+    [
+      "createReportPdf",
+      "POST",
+      "/v1/reports/pdf",
+      ["management", "operations", "accountant", "admin"],
       "none",
       "addition",
     ],
@@ -4581,13 +4606,16 @@ describe("BO-17 T31: the drivers and delays reports", () => {
     deliveries_on_time: 1,
     deliveries_claimed: 0,
   };
+  // XB4: the ratings are the drivers report's alone, not the delays report's.
+  const notes = { ratings: 1, stars_total: 5 };
   const driver = {
     driver_id: "0b0e7a52-3f6b-4c1e-9d3e-3f0a6a1f0c11",
     name: null,
     has_page: false,
     ...counts,
+    ...notes,
   };
-  const drivers = { ...period, total: counts, by_driver: [driver] };
+  const drivers = { ...period, total: { ...counts, ...notes }, by_driver: [driver] };
   const tally = { orders: 1, on_time: 1, late: 0, awaited: 0 };
   const zone = { zone_id: null, name: null, name_ar: null, name_en: null, ...tally };
   const delays = {
@@ -4618,6 +4646,85 @@ describe("BO-17 T31: the drivers and delays reports", () => {
       );
       expect(check("DelaysReport", { ...delays, by_zone: [{ ...zone, ...extra }] })).toBe(false);
     }
+  });
+});
+
+describe("XB4 BO-17 DR32 DR02 T31: the customers and satisfaction reports, and the report PDF", () => {
+  const check = (name: string, body: unknown) => {
+    const ajv = new Ajv2020({ strict: false, allErrors: true });
+    (addFormatsModule as unknown as (a: Ajv2020) => void)(ajv);
+    ajv.addSchema({ $id: "spec", components: { schemas } });
+    return ajv.getSchema(`spec#/components/schemas/${name}`)!(body);
+  };
+  const id = "0b0e7a52-3f6b-4c1e-9d3e-3f0a6a1f0c11";
+  const period = { from: "2026-12-01", to: "2026-12-31", generated_at: "2026-12-22T10:00:00.000Z" };
+  const counts = { orders: 2, canceled: 1, returned: 0, revenue_millimes: 8500 };
+  const customer = { customer_id: id, kind: "person", name: null, ...counts };
+  const customers = {
+    ...period,
+    total: { customers: 1, ...counts },
+    by_customer: [customer],
+    other_customers: { customers: 0, ...counts },
+  };
+
+  it("DR02 T28: the revenue is integer millimes or null; a phone or another amount is refused", () => {
+    expect(check("CustomersReport", customers)).toBe(true);
+    const withRow = (row: Record<string, unknown>) =>
+      check("CustomersReport", { ...customers, by_customer: [row] });
+    expect(withRow({ ...customer, revenue_millimes: null })).toBe(true);
+    expect(withRow({ ...customer, revenue_millimes: 8.5 })).toBe(false);
+    for (const extra of [{ phone: "+21620000000" }, { total_millimes: 1000 }])
+      expect(withRow({ ...customer, ...extra })).toBe(false);
+  });
+
+  const satisfaction = {
+    ...period,
+    total: { ratings: 1, stars_total: 5, by_customers: 1, by_recipients: 0, claims: 0 },
+    by_stars: [5, 4, 3, 2, 1].map((stars) => ({ stars, ratings: stars === 5 ? 1 : 0 })),
+    by_tag: ["fast", "courteous", "careful", "late"].map((tag) => ({ tag, ratings: 0 })),
+    by_category: CLAIM_CATEGORIES.map((category) => ({ category, claims: 0 })),
+    period_unit: "week",
+    by_period: [{ from: "2026-12-01", to: "2026-12-06", ratings: 1, stars_total: 5, claims: 0 }],
+    by_driver: [{ driver_id: id, name: null, has_page: false, ratings: 1, stars_total: 5 }],
+  };
+
+  it("RV-14: every claim category of the domain is listed; no comment and no name of a customer", () => {
+    expect(check("SatisfactionReport", satisfaction)).toBe(true);
+    expect((schemas.SatisfactionReportCategory as Json).properties).toMatchObject({
+      category: { enum: [...CLAIM_CATEGORIES] },
+    });
+    for (const extra of [{ comment: "Bien" }, { customer_name: "Client Test" }])
+      expect(
+        check("SatisfactionReport", {
+          ...satisfaction,
+          by_driver: [{ ...satisfaction.by_driver[0], ...extra }],
+        }),
+      ).toBe(false);
+  });
+
+  const column = { label: "Zone", numeric: false };
+  const table = { title: "Zones", columns: [column, column], rows: [["Alpha", "1"]] };
+  const request = {
+    report: "results",
+    lang: "ar",
+    ...period,
+    tables: [table],
+    note: "",
+  };
+
+  it("BO-17 T31: a report to print has one to eight tables of 2 to 14 columns and at most 1 000 rows of texts", () => {
+    expect(check("ReportPdfRequest", request)).toBe(true);
+    const withTable = (over: Record<string, unknown>) =>
+      check("ReportPdfRequest", { ...request, tables: [{ ...table, ...over }] });
+    expect(check("ReportPdfRequest", { ...request, tables: [] })).toBe(false);
+    expect(check("ReportPdfRequest", { ...request, tables: Array(9).fill(table) })).toBe(false);
+    expect(withTable({ columns: [column] })).toBe(false);
+    expect(withTable({ columns: Array(15).fill(column) })).toBe(false);
+    expect(withTable({ rows: Array(1001).fill(["a", "1"]) })).toBe(false);
+    expect(withTable({ rows: [["a", 1]] })).toBe(false);
+    expect(withTable({ rows: [["a".repeat(200), "1"]] })).toBe(true);
+    expect(withTable({ rows: [["a".repeat(201), "1"]] })).toBe(false);
+    expect(check("ReportPdfRequest", { ...request, report: "cash" })).toBe(false);
   });
 });
 

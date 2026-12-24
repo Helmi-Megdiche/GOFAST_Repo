@@ -5,6 +5,7 @@ import { floorPercent, formatPercent } from "./drivers";
 import { zoneName } from "./orders-report";
 import { readReport } from "./report";
 import { csvFileName, plainRate, tidyCsv } from "./report-csv";
+import { countCell, rateCell, textCell, type ColumnKind, type ReportTables } from "./report-tables";
 
 // BO-17 (A29, T31): the delays report. The API sends counts; the lines and their on-time rates are worked out here, once, for the screen and
 // the CSV.
@@ -91,6 +92,45 @@ export function delaysReportCsv(
       ...rows.zone.map((r) => line(groups.delivery, r)),
     ],
   );
+}
+
+export type DelaysTableLabels = {
+  cards: Record<"service" | "zone", string>;
+  columns: Record<
+    "service" | "zone" | "orders" | "onTime" | "onTimeRate" | "late" | "awaited",
+    string
+  >;
+};
+
+export function delaysTables(
+  report: DelaysReport,
+  locale: Locale,
+  rowLabels: DelaysLabels,
+  { cards, columns: c }: DelaysTableLabels,
+): ReportTables {
+  const rows = delaysRows(report, locale, rowLabels);
+  const column = (label: string, kind: ColumnKind) => ({ label, kind });
+  const table = (title: string, first: string, lines: DelaysRow[]) => ({
+    title,
+    columns: [
+      column(first, "text"),
+      column(c.orders, "count"),
+      column(c.onTime, "count"),
+      column(c.onTimeRate, "rate"),
+      column(c.late, "count"),
+      column(c.awaited, "count"),
+    ],
+    rows: lines.map((r) => [
+      textCell(r.label),
+      countCell(r.orders, locale),
+      countCell(r.onTime, locale),
+      rateCell(r.onTimeRate),
+      countCell(r.late, locale),
+      countCell(r.awaited, locale),
+    ]),
+  });
+  const zones = rows.zone.length > 0 ? [table(cards.zone, c.zone, rows.zone)] : [];
+  return [table(cards.service, c.service, [rows.total, ...rows.service]), ...zones];
 }
 
 export const delaysReportFileName = (report: Pick<DelaysReport, "from" | "to">): string =>

@@ -7,24 +7,30 @@ import { Button, Card, Field, Input, PageHeader } from "@fastgo/ui";
 import { Link, usePathname, useRouter } from "@/i18n/navigation";
 import type { ApiClient } from "@/lib/api";
 import { todayTunis } from "@/lib/dates";
+import { fetchCustomersReport } from "@/lib/customers-report";
 import { fetchDelaysReport } from "@/lib/delays-report";
 import { fetchDriversReport } from "@/lib/drivers-report";
 import { fetchOrdersReport } from "@/lib/orders-report";
 import { PERIOD_MAX_DAYS, currentMonthPeriod, periodFault, type PeriodFault } from "@/lib/period";
 import type { ReportAnswer } from "@/lib/report";
 import { fetchResultsReport } from "@/lib/results-report";
+import { fetchSatisfactionReport } from "@/lib/satisfaction-report";
 import { ForbiddenPage, Loading, ReadError } from "../orders/read-states";
 import { useRead } from "../orders/use-read";
+import { CustomersView } from "./customers-view";
 import { DelaysView } from "./delays-view";
 import { DriversView } from "./drivers-view";
 import { ReportView } from "./report-view";
 import { ResultsView } from "./results-view";
+import { SatisfactionView } from "./satisfaction-view";
 
 const REPORTS = [
   { kind: "orders", pathname: "/rapports" },
   { kind: "results", pathname: "/rapports/reussite" },
   { kind: "drivers", pathname: "/rapports/livreurs" },
   { kind: "delays", pathname: "/rapports/delais" },
+  { kind: "customers", pathname: "/rapports/clients" },
+  { kind: "satisfaction", pathname: "/rapports/satisfaction" },
 ] as const;
 type Kind = (typeof REPORTS)[number]["kind"];
 
@@ -64,6 +70,26 @@ export function ResultsReportScreen() {
       kind="results"
       fetch={fetchResultsReport}
       view={(report) => <ResultsView key={report.generated_at} report={report} />}
+    />
+  );
+}
+
+export function CustomersReportScreen() {
+  return (
+    <ReportScreen
+      kind="customers"
+      fetch={fetchCustomersReport}
+      view={(report) => <CustomersView key={report.generated_at} report={report} />}
+    />
+  );
+}
+
+export function SatisfactionReportScreen() {
+  return (
+    <ReportScreen
+      kind="satisfaction"
+      fetch={fetchSatisfactionReport}
+      view={(report) => <SatisfactionView key={report.generated_at} report={report} />}
     />
   );
 }

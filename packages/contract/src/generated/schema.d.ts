@@ -3414,6 +3414,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/reports/customers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The customers report for a period (screen A29)
+         * @description BO-17, DR32, DR02, T31. For each customer: orders, canceled orders, returns and revenue, in one consistent read. The days are days in Africa/Tunis, both included. Addition to the cahier (its table has no report route). The files of the screen are made from this answer. PROVISIONAL (XB4, the cahier sets none of these): the orders and the customers named are those of `getOrdersReport`; the revenue and the returns are counted as on the customer's record (screen A11), on the days of the period; the revenue is null for the roles without DR02. Refusals: those of `getOrdersReport`.
+         */
+        get: operations["getCustomersReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/reports/delays": {
         parameters: {
             query?: never;
@@ -3443,7 +3463,7 @@ export interface paths {
         };
         /**
          * The drivers report for a period (screen A29)
-         * @description BO-17, DR32, T31. For each driver: missions, successes, deliveries on time or late, and deliveries with a claim, read in one consistent read. The days are days in Africa/Tunis, both included; nothing after the read counts. Addition to the cahier (its table has no report route). The CSV of the screen is made from this answer. Ratings (ESP-07) are L2. PROVISIONAL (XB3, the cahier sets none of these): the definitions are those of `DriverPerformance` (screen A13), so the two screens agree on the same days; only drivers with a mission in the period are listed; the roles are those of DR32, although DR19 closes the driver files to some of them. Refusals: those of `getOrdersReport`.
+         * @description BO-17, DR32, T31. For each driver: missions, successes, deliveries on time or late, and deliveries with a claim, read in one consistent read. The days are days in Africa/Tunis, both included; nothing after the read counts. Addition to the cahier (its table has no report route). The CSV of the screen is made from this answer. The ratings (ESP-07) are those given in the period. PROVISIONAL (XB3, the cahier sets none of these): the definitions are those of `DriverPerformance` (screen A13), so the two screens agree on the same days; only drivers with a mission or a rating in the period are listed; the roles are those of DR32, although DR19 closes the driver files to some of them. Refusals: those of `getOrdersReport`.
          */
         get: operations["getDriversReport"];
         put?: never;
@@ -3474,6 +3494,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/reports/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Print the report on screen as a PDF
+         * @description BO-17, DR32, T31 ("Le fichier reprend les chiffres de l'écran"). Lays out the tables sent as an A4 file, in French, Arabic (right to left) or English. Nothing is read or stored: the figures are those of the report the screen already holds, never a second read that could differ. Addition to the cahier (its table has no report route). Only the roles that export (the "G" of DR32). PROVISIONAL (XB4, the cahier gives no layout): upright up to 7 columns, else on its side; file name `gofast-rapport-<report>-<from>-<to>.pdf`. 400 on `tables`: `invalid` when a row has not one cell per column, `tooLong` above 20,000 cells or 100,000 characters, the column labels counted once per 25 rows; on `generated_at`: `invalid` for a leap second. A cell is drawn on at most 6 lines.
+         */
+        post: operations["createReportPdf"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/reports/results": {
         parameters: {
             query?: never;
@@ -3486,6 +3526,26 @@ export interface paths {
          * @description BO-17, DR32, T31. The success rate and the failure reasons, by zone and by driver. `missions` and `orders` are each one consistent read, both up to `generated_at`. The days are days in Africa/Tunis, both included. Addition to the cahier (its table has no report route). The CSV of the screen is made from this answer. PROVISIONAL (XB12, the cahier sets none of these): `missions` counts what drivers did, by the rule and on the days of `getDriversReport`; `orders` counts how the orders ended, by the rule and on the days of `getDelaysReport`, with the orders returned or lost that it leaves out. Refusals: those of `getOrdersReport`.
          */
         get: operations["getResultsReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/reports/satisfaction": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The satisfaction report for a period (screen A29)
+         * @description BO-17, DR32, T31. The ratings of deliveries (ESP-07) and the claims, by week or month of the period, in one consistent read up to `generated_at`. The days are days in Africa/Tunis, both included. Addition to the cahier (its table has no report route). The files of the screen are made from this answer. PROVISIONAL (XB4, the cahier sets none of these): a rating counts on the day it was given and a claim on the day it was opened; a contact request is not a claim; the ratings of a driver are those of `getDriversReport`. Refusals: those of `getOrdersReport`.
+         */
+        get: operations["getSatisfactionReport"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5567,6 +5627,56 @@ export interface components {
         };
         /** @enum {string} */
         CustomerRecordView: "merchant" | "individual" | "overdue" | "to_approve" | "suspended";
+        CustomersReport: {
+            /** @description The customers of `OrdersReport.by_customer`, in the same order. With `other_customers` each count sums to that of `total`. */
+            by_customer: components["schemas"]["CustomersReportCustomer"][];
+            /**
+             * Format: date
+             * @description First day of the period (Africa/Tunis), included.
+             */
+            from: string;
+            /** @description When the figures were read. A state is the state at this time. */
+            generated_at: components["schemas"]["UtcTimestamp"];
+            /** @description The customers after the first 100, together. Every count is 0 when there are none. */
+            other_customers: components["schemas"]["CustomersReportCounts"];
+            /**
+             * Format: date
+             * @description Last day of the period (Africa/Tunis), included.
+             */
+            to: string;
+            total: components["schemas"]["CustomersReportCounts"];
+        };
+        CustomersReportCounts: {
+            /** @description Of `orders`, the canceled ones. */
+            canceled: components["schemas"]["ReportCount"];
+            /** @description The customers with at least one order in the period. */
+            customers: components["schemas"]["ReportCount"];
+            /** @description Orders created in the period, canceled ones included, as in `OrdersReport`. */
+            orders: components["schemas"]["ReportCount"];
+            /** @description Of `orders`, those returned to the sender (state `returned`), as `returned_30d` of `CustomerRecord`. */
+            returned: components["schemas"]["ReportCount"];
+            /** @description The totals, tax included, of `orders` that are not canceled, as `revenue_30d_millimes` of `CustomerRecord`. Null for the roles that do not read financial figures (DR02): agent, logistics and customer service. */
+            revenue_millimes: components["schemas"]["Money"] | null;
+        };
+        CustomersReportCustomer: {
+            /** @description Of `orders`, the canceled ones. */
+            canceled: components["schemas"]["ReportCount"];
+            /**
+             * Format: uuid
+             * @description The company for a merchant, else the account of the person. It tells two customers of the same name apart.
+             */
+            customer_id: string;
+            /** @enum {string} */
+            kind: "company" | "person";
+            /** @description The legal name of the company or the name of the person. Null when there is none, as after the account is closed (R105). */
+            name: string | null;
+            /** @description Orders created in the period, canceled ones included, as in `OrdersReport`. */
+            orders: components["schemas"]["ReportCount"];
+            /** @description Of `orders`, those returned to the sender (state `returned`), as `returned_30d` of `CustomerRecord`. */
+            returned: components["schemas"]["ReportCount"];
+            /** @description The totals, tax included, of `orders` that are not canceled, as `revenue_30d_millimes` of `CustomerRecord`. Null for the roles that do not read financial figures (DR02): agent, logistics and customer service. */
+            revenue_millimes: components["schemas"]["Money"] | null;
+        };
         CustomerSuspension: {
             /** @description The reason the staff member wrote. For staff only, the customer is never told it. */
             reason: string;
@@ -6312,7 +6422,7 @@ export interface components {
             transport: "cookie" | "bearer";
         };
         DriversReport: {
-            /** @description The drivers with at least one mission, most missions first, then by name (no name last), then by id. Each count sums to that of `total`. */
+            /** @description The drivers with at least one mission or one rating, most missions first, then by name (no name last), then by id. Each count sums to that of `total`. */
             by_driver: components["schemas"]["DriversReportDriver"][];
             /**
              * Format: date
@@ -6340,6 +6450,10 @@ export interface components {
             deliveries_timed: components["schemas"]["ReportCount"];
             /** @description Missions finished in the period with a result, pickups and deliveries, as `missions` of `DriverPerformance`. */
             missions: components["schemas"]["ReportCount"];
+            /** @description The ratings given in the period (ESP-07), whatever the day of the delivery, as `ratings` of `DriverPerformance`. */
+            ratings: components["schemas"]["ReportCount"];
+            /** @description The sum of the stars of `ratings`; the average is `stars_total / ratings`. */
+            stars_total: components["schemas"]["ReportCount"];
             /** @description Of `missions`, the successful ones, as `succeeded` of `DriverPerformance`. The others failed, wholly or in part. */
             succeeded: components["schemas"]["ReportCount"];
         };
@@ -6363,6 +6477,10 @@ export interface components {
             missions: components["schemas"]["ReportCount"];
             /** @description The name of the driver. Null when there is none, as after the account is closed. */
             name: string | null;
+            /** @description The ratings given in the period (ESP-07), whatever the day of the delivery, as `ratings` of `DriverPerformance`. */
+            ratings: components["schemas"]["ReportCount"];
+            /** @description The sum of the stars of `ratings`; the average is `stars_total / ratings`. */
+            stars_total: components["schemas"]["ReportCount"];
             /** @description Of `missions`, the successful ones, as `succeeded` of `DriverPerformance`. The others failed, wholly or in part. */
             succeeded: components["schemas"]["ReportCount"];
         };
@@ -9036,6 +9154,37 @@ export interface components {
             refunded_on: string;
         };
         ReportCount: number;
+        ReportPdfColumn: {
+            label: string;
+            /** @description A figure, held to the end side and written left to right. */
+            numeric: boolean;
+        };
+        ReportPdfRequest: {
+            /**
+             * Format: date
+             * @description First day of the period (Africa/Tunis), included.
+             */
+            from: string;
+            /** @description When the figures were read. Printed on the file. */
+            generated_at: components["schemas"]["UtcTimestamp"];
+            lang: components["schemas"]["Locale"];
+            /** @description What the figures count, as on screen. Empty for none. */
+            note: string;
+            /** @enum {string} */
+            report: "orders" | "results" | "drivers" | "delays" | "customers" | "satisfaction";
+            tables: components["schemas"]["ReportPdfTable"][];
+            /**
+             * Format: date
+             * @description Last day of the period (Africa/Tunis), included.
+             */
+            to: string;
+        };
+        ReportPdfTable: {
+            columns: components["schemas"]["ReportPdfColumn"][];
+            /** @description Each row has one cell per column (else 400 on `tables`, reason `invalid`). */
+            rows: string[][];
+            title: string;
+        };
         /** Format: uuid */
         ResourceId: string;
         ResultsReport: {
@@ -9359,6 +9508,81 @@ export interface components {
                 /** @constant */
                 code?: "SAME_ACTOR";
             };
+        };
+        SatisfactionReport: {
+            /** @description The claims by subject, zero included. Sums to `total.claims`. */
+            by_category: components["schemas"]["SatisfactionReportCategory"][];
+            /** @description The drivers rated in the period, most ratings first, then by name (no name last), then by id. Sums to `total`. */
+            by_driver: components["schemas"]["SatisfactionReportDriver"][];
+            /** @description Every week or month of the period, oldest first, zero included, the first and the last cut at the ends of the period. Sums to `total`. */
+            by_period: components["schemas"]["SatisfactionReportSlice"][];
+            /** @description From 5 stars to 1, zero included. Sums to `total.ratings`. */
+            by_stars: components["schemas"]["SatisfactionReportStars"][];
+            /** @description The words a customer can add, zero included. A rating has none, one or several, so they do not sum to `total.ratings`. */
+            by_tag: components["schemas"]["SatisfactionReportTag"][];
+            /**
+             * Format: date
+             * @description First day of the period (Africa/Tunis), included.
+             */
+            from: string;
+            /** @description When the figures were read. */
+            generated_at: components["schemas"]["UtcTimestamp"];
+            /**
+             * @description What one line of `by_period` is. Weeks (from Monday) up to 92 days, else months.
+             * @enum {string}
+             */
+            period_unit: "week" | "month";
+            /**
+             * Format: date
+             * @description Last day of the period (Africa/Tunis), included.
+             */
+            to: string;
+            total: components["schemas"]["SatisfactionReportTotal"];
+        };
+        SatisfactionReportCategory: {
+            /** @enum {string} */
+            category: "damage" | "loss" | "delay" | "billing" | "other";
+            claims: components["schemas"]["ReportCount"];
+        };
+        SatisfactionReportDriver: {
+            /** Format: uuid */
+            driver_id: string;
+            /** @description Whether the driver still has a page (screen A13). */
+            has_page: boolean;
+            /** @description Null when there is none, as after the account is closed. */
+            name: string | null;
+            /** @description As `ratings` of `DriversReport` for the same period. */
+            ratings: components["schemas"]["ReportCount"];
+            stars_total: components["schemas"]["ReportCount"];
+        };
+        SatisfactionReportSlice: {
+            claims: components["schemas"]["ReportCount"];
+            /** Format: date */
+            from: string;
+            ratings: components["schemas"]["ReportCount"];
+            stars_total: components["schemas"]["ReportCount"];
+            /** Format: date */
+            to: string;
+        };
+        SatisfactionReportStars: {
+            ratings: components["schemas"]["ReportCount"];
+            stars: number;
+        };
+        SatisfactionReportTag: {
+            ratings: components["schemas"]["ReportCount"];
+            /** @enum {string} */
+            tag: "fast" | "courteous" | "careful" | "late";
+        };
+        SatisfactionReportTotal: {
+            /** @description Of `ratings`, those given by the customer who ordered. The others come from the recipient. */
+            by_customers: components["schemas"]["ReportCount"];
+            by_recipients: components["schemas"]["ReportCount"];
+            /** @description The claims opened in the period, whatever their state. A contact request is not a claim. */
+            claims: components["schemas"]["ReportCount"];
+            /** @description The ratings given in the period (ESP-07), whatever the day of the delivery. */
+            ratings: components["schemas"]["ReportCount"];
+            /** @description The sum of their stars; the average is `stars_total / ratings`. */
+            stars_total: components["schemas"]["ReportCount"];
         };
         SavedAddress: {
             id: components["schemas"]["ResourceId"];
@@ -16859,6 +17083,35 @@ export interface operations {
             500: components["responses"]["InternalError"];
         };
     };
+    getCustomersReport: {
+        parameters: {
+            query: {
+                /** @description First day of the period (Africa/Tunis), included. */
+                from: string;
+                /** @description Last day of the period (Africa/Tunis), included. */
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The report. A period with nothing gives zeros and empty lists. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomersReport"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
     getDelaysReport: {
         parameters: {
             query: {
@@ -16946,6 +17199,38 @@ export interface operations {
             500: components["responses"]["InternalError"];
         };
     };
+    createReportPdf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportPdfRequest"];
+            };
+        };
+        responses: {
+            /** @description The PDF, as an attachment. */
+            200: {
+                headers: {
+                    /** @description Always `no-store`. */
+                    "Cache-Control"?: "no-store";
+                    /** @description The file name. */
+                    "Content-Disposition"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
     getResultsReport: {
         parameters: {
             query: {
@@ -16967,6 +17252,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ResultsReport"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getSatisfactionReport: {
+        parameters: {
+            query: {
+                /** @description First day of the period (Africa/Tunis), included. */
+                from: string;
+                /** @description Last day of the period (Africa/Tunis), included. */
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The report. A period with nothing gives zeros and empty lists. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SatisfactionReport"];
                 };
             };
             400: components["responses"]["ValidationFailed"];

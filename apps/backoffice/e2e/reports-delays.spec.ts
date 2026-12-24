@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 import { parseCsv } from "./csv";
 import { LOCALES, VIEWPORTS, checkPage, fakeApi, me, type Call } from "./helpers";
+import { expectLinesHeld, threeFiles, type PdfBody } from "./report-files";
 import { delaysReport, emptyDelaysReport } from "./reports-delays-fixtures";
 
 // XB3 BO-17 DR32 T31 (A29 Rapports, the delays report), against a faked /v1.
@@ -117,6 +118,19 @@ for (const role of ["management", "operations", "accountant", "admin"] as const)
     expect(fake.unexpected).toEqual([]);
   });
 }
+
+test("T31 DR32: the Excel file and the PDF hold the lines of the CSV", async ({ page }) => {
+  await signIn(page, "management");
+  const sent: PdfBody[] = [];
+  await page.route("**/v1/reports/pdf", (route) => {
+    sent.push(route.request().postDataJSON() as PdfBody);
+    return route.fulfill({ status: 200, contentType: "application/pdf", body: "%PDF" });
+  });
+  await page.goto(`/fr/rapports/delais${PERIOD}`);
+  await expect(page.locator("main").getByRole("table").first()).toBeVisible();
+  const files = await threeFiles(page, () => sent);
+  expectLinesHeld(files.csv, files.pdf);
+});
 
 for (const role of ["agent", "logistics", "customer_service"] as const) {
   test(`BO-17 DR32: ${role} sees the report without the export button`, async ({ page }) => {

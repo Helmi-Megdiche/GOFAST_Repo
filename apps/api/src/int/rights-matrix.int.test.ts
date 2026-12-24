@@ -1937,6 +1937,46 @@ const DEFS: Record<string, Def> = {
       url: "/v1/reports/results?from=2026-12-01&to=2026-12-31",
     }),
   },
+  // XB4 (BO-17): the customers and satisfaction reports, and the report on screen as a PDF.
+  getCustomersReport: {
+    success: 200,
+    prepare: async () => ({
+      method: "GET",
+      url: "/v1/reports/customers?from=2026-12-01&to=2026-12-31",
+    }),
+  },
+  getSatisfactionReport: {
+    success: 200,
+    prepare: async () => ({
+      method: "GET",
+      url: "/v1/reports/satisfaction?from=2026-12-01&to=2026-12-31",
+    }),
+  },
+  createReportPdf: {
+    success: 200,
+    prepare: async () => ({
+      method: "POST",
+      url: "/v1/reports/pdf",
+      body: {
+        report: "orders",
+        lang: "fr",
+        from: "2026-12-01",
+        to: "2026-12-31",
+        generated_at: "2026-12-15T11:00:00.000Z",
+        tables: [
+          {
+            title: "Zones",
+            columns: [
+              { label: "Zone", numeric: false },
+              { label: "Commandes", numeric: true },
+            ],
+            rows: [["Alpha", "1"]],
+          },
+        ],
+        note: "",
+      },
+    }),
+  },
   cancelPayment: {
     success: 200,
     prepare: async () => {
