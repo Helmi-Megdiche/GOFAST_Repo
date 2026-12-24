@@ -17,7 +17,7 @@ import {
   Textarea,
 } from "@fastgo/ui";
 import type { components } from "@fastgo/contract";
-import { normalizePromoCode } from "@fastgo/domain";
+import { formatKg, normalizePromoCode } from "@fastgo/domain";
 import type { Locale } from "@fastgo/i18n";
 import { Link, useRouter } from "@/i18n/navigation";
 import {
@@ -28,6 +28,7 @@ import {
   nextAttempt,
   orderBody,
   parseCount,
+  parseWeightG,
   placeOrder,
   problems as findProblems,
   quoteKey,
@@ -109,6 +110,7 @@ function PhoneOrderForm({ catalog, locale }: { catalog: Catalog; locale: Locale 
   const offers = useTranslations("offers");
   const payments = useTranslations("order.review.payments");
   const address = useTranslations("order.address");
+  const apiErrors = useTranslations("apiErrors");
   const placeholders = useTranslations("placeholders");
   const router = useRouter();
   const { client, reload: reloadSession } = useSession();
@@ -159,6 +161,20 @@ function PhoneOrderForm({ catalog, locale }: { catalog: Catalog; locale: Locale 
     frozenRef.current = frozen;
   }, [frozen]);
   const refused = attempted?.status === "refused" ? attempted.problems : {};
+  // FE-03: the server refuses a parcel above the limit of its type. The limit is said when the catalog's explains the refusal.
+  const limit =
+    catalog.parcel_types.find((type) => type.code === form.parcelType)?.max_weight_g ?? null;
+  const above = form.weights.map((w) => limit !== null && (parseWeightG(w) ?? 0) > limit);
+  const tooHeavy =
+    limit !== null && above.includes(true)
+      ? parcel("tooHeavy", { kg: formatKg(limit, locale) })
+      : apiErrors("tooHeavy");
+  const heavy = (i: number): boolean => {
+    if (current?.status === "tooHeavy")
+      return current.parcels.length > 0 ? current.parcels.includes(i) : i === 0;
+    // The order's refusal does not say which parcel.
+    return refused.parcels === "tooHeavy" && (above.includes(true) ? above[i]! : i === 0);
+  };
 
   const err = (field: string) => {
     const code = shown ? found[field] : undefined;
@@ -498,7 +514,10 @@ function PhoneOrderForm({ catalog, locale }: { catalog: Catalog; locale: Locale 
                 <Field
                   label={parcel("count")}
                   required
-                  error={err("count") ?? (refused.parcels ? t("errors.tooManyParcels") : undefined)}
+                  error={
+                    err("count") ??
+                    (refused.parcels === "tooManyParcels" ? t("errors.tooManyParcels") : undefined)
+                  }
                 >
                   <Input
                     dir="ltr"
@@ -515,7 +534,7 @@ function PhoneOrderForm({ catalog, locale }: { catalog: Catalog; locale: Locale 
                     key={`w${i}`}
                     label={n === 1 ? parcel("weight") : parcel("weightN", { n: i + 1 })}
                     required
-                    error={err(`weight:${i}`)}
+                    error={err(`weight:${i}`) ?? (heavy(i) ? tooHeavy : undefined)}
                   >
                     <Input
                       dir="ltr"
@@ -703,7 +722,7 @@ function PhoneOrderForm({ catalog, locale }: { catalog: Catalog; locale: Locale 
         ) : null}
         {quote ? <AttemptFees fees={quote.announced_fees} /> : null}
         {current && current.status !== "ok" ? (
-          <Alert tone="warning">{quoteMessage(current, t, service)}</Alert>
+          <Alert tone="warning">{quoteMessage(current, t, service, tooHeavy)}</Alert>
         ) : null}
         <Button
           type="button"
@@ -816,6 +835,7 @@ function quoteMessage(
   answer: Exclude<QuoteAnswer, { status: "ok" }>,
   t: T,
   service: ReturnType<typeof useTranslations<"order.service">>,
+  tooHeavy: string,
 ): string {
   switch (answer.status) {
     case "zoneRefused":
@@ -827,6 +847,8 @@ function quoteMessage(
         .join(" ");
     case "priceUnavailable":
       return service("unavailable");
+    case "tooHeavy":
+      return tooHeavy;
     case "parcelsRefused":
       return service("parcelsRefused");
     case "limited":

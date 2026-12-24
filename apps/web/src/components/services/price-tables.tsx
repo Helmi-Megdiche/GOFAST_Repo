@@ -1,10 +1,12 @@
 import type { ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { Alert, Card, TBody, THead, Table, Td, Th, Tr } from "@fastgo/ui";
-import { FeeValue, TextValue } from "@/components/placeholder-values";
+import { ParcelLimit } from "@/components/parcel-limit";
+import { FeeValue } from "@/components/placeholder-values";
 import type { PublicCatalog } from "@/lib/data/public-catalog";
 import { Link } from "@/i18n/navigation";
 import { offerSlug } from "@/lib/seo-routes";
+import { ForbiddenNotice } from "./forbidden-notice";
 import { OFFER_ROWS, OfferCell } from "./offer-cells";
 
 function RowHeader({ children }: { children: ReactNode }) {
@@ -15,11 +17,12 @@ function RowHeader({ children }: { children: ReactNode }) {
   );
 }
 
-/** Everything on W02 that comes from the catalog: the offers table, parcel types and extras. */
+/** Everything on W02 that comes from the catalog: offers, parcel types, extras, forbidden objects. */
 export function PriceTables({ catalog, unavailable }: PublicCatalog) {
   const t = useTranslations("services");
   const o = useTranslations("offers");
   const c = useTranslations("common");
+  const p = useTranslations("placeholders");
 
   return (
     <>
@@ -65,8 +68,8 @@ export function PriceTables({ catalog, unavailable }: PublicCatalog) {
             {catalog.parcelTypes.map((type) => (
               <li key={type.code} className="flex items-center justify-between gap-4">
                 <span>{t(`parcelTypes.${type.code}`)}</span>
-                <span className="text-muted">
-                  <TextValue value={type.limit} placeholder="limit" />
+                <span className="text-end text-muted">
+                  <ParcelLimit {...type} fallback={p("limit")} />
                 </span>
               </li>
             ))}
@@ -86,6 +89,7 @@ export function PriceTables({ catalog, unavailable }: PublicCatalog) {
           </ul>
         </Card>
       </div>
+      <ForbiddenNotice objects={catalog.forbiddenObjects} />
     </>
   );
 }

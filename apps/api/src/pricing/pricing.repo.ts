@@ -1,4 +1,4 @@
-import type { PromoTerms, SurchargeCode, SurchargeTable } from "@fastgo/domain";
+import type { ParcelTypeCode, PromoTerms, SurchargeCode, SurchargeTable } from "@fastgo/domain";
 import { sql } from "drizzle-orm";
 import type { Db, Tx } from "../db/index.ts";
 import { pgCode } from "../db/retry.ts";
@@ -22,6 +22,11 @@ type Raw = Record<string, unknown>;
 /** bigint and numeric come back from the driver as strings: millimes stay integers. */
 const int = (v: unknown): number => Number(v);
 const intOrNull = (v: unknown): number | null => (v === null || v === undefined ? null : Number(v));
+/** FE-03: the two limit columns of a parcel type (0162). */
+const limitsOf = (s: Raw, type: ParcelTypeCode) => ({
+  maxWeightG: intOrNull(s[`parcel_${type}_max_weight_g`]),
+  maxSideCm: intOrNull(s[`parcel_${type}_max_side_cm`]),
+});
 
 /**
  * Reads and writes of the pricing module. The routes are public, so a call runs without an actor unless a company's grid may be
@@ -90,6 +95,18 @@ export class PricingRepo implements PricingStore<Tx> {
       quoteValidityMs: int(s.quote_validity_ms),
       maxParcels: int(s.max_parcels),
       maxParcelWeightG: intOrNull(s.max_parcel_weight_g),
+      cutoffMinutes: {
+        express: intOrNull(s.cutoff_express_time),
+        standard: intOrNull(s.cutoff_standard_time),
+        scheduled: intOrNull(s.cutoff_scheduled_time),
+      },
+      parcelLimits: {
+        document: limitsOf(s, "document"),
+        small: limitsOf(s, "small"),
+        medium: limitsOf(s, "medium"),
+        large: limitsOf(s, "large"),
+      },
+      forbiddenObjects: (s.forbidden_objects as Settings["forbiddenObjects"]) ?? null,
       taxBasis: (s.tax_basis as Settings["taxBasis"]) ?? null,
       vatMillimes: intOrNull(s.vat_millimes),
       stampMillimes: intOrNull(s.stamp_millimes),

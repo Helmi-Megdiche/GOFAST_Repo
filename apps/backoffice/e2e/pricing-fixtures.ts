@@ -166,6 +166,7 @@ const setting = (
   setting: name as Setting["setting"],
   unit: unit as Setting["unit"],
   value,
+  texts: null,
   nullable: false,
   minimum: 0,
   maximum: 100_000_000,
@@ -199,6 +200,24 @@ const SETTINGS = [
   setting("promise_express_hours", "hours", 4, { minimum: 1, maximum: 72 }),
   setting("promise_standard_days", "days", 1, { minimum: 0, maximum: 30 }),
   setting("confirm_alert_express_minutes", "minutes", 15, { minimum: 1, maximum: 1440 }),
+  setting("cutoff_express_time", "time", null, { nullable: true, maximum: 1439 }),
+  setting("cutoff_standard_time", "time", null, { nullable: true, maximum: 1439 }),
+  setting("cutoff_scheduled_time", "time", null, { nullable: true, maximum: 1439 }),
+  ...["document", "small", "medium", "large"].map((type) =>
+    setting(`parcel_${type}_max_weight_g`, "grams", null, {
+      nullable: true,
+      minimum: 1,
+      maximum: 999_900,
+    }),
+  ),
+  ...["document", "small", "medium", "large"].map((type) =>
+    setting(`parcel_${type}_max_side_cm`, "centimeters", null, {
+      nullable: true,
+      minimum: 1,
+      maximum: 1000,
+    }),
+  ),
+  setting("forbidden_objects", "texts", null, { nullable: true, minimum: 1, maximum: 1000 }),
   setting("brand_new_setting", "furlongs", 7),
 ];
 
@@ -326,7 +345,13 @@ export function pricingApi(
                 : (part as "ceiling_millimes" | "start_hour" | "end_hour")
             ] ?? null)
           : null;
-    if (before === body.value) return error(422, "RULE_REFUSED", "unchanged");
+    const texts = body.setting === "forbidden_objects" ? (body.texts ?? null) : null;
+    const textsBefore = body.setting === "forbidden_objects" ? (known?.texts ?? null) : null;
+    const same =
+      body.setting === "forbidden_objects"
+        ? JSON.stringify(textsBefore) === JSON.stringify(texts)
+        : before === body.value;
+    if (same) return error(422, "RULE_REFUSED", "unchanged");
     return {
       id: `ch-${++state.seq}`,
       setting: body.setting,
@@ -337,6 +362,8 @@ export function pricingApi(
       company_name: contract?.company_name ?? null,
       value_before: before,
       value_after: body.value,
+      texts_before: textsBefore,
+      texts_after: texts,
       status: "pending",
       outdated: false,
       requested_by: by,
@@ -365,7 +392,11 @@ export function pricingApi(
         other.outdated = true;
     const known = state.settings.find((s) => s.setting === change.setting);
     if (known)
-      Object.assign(known, { value: change.value_after, changed_at: "2026-12-22T10:00:00Z" });
+      Object.assign(known, {
+        value: change.value_after,
+        texts: change.texts_after,
+        changed_at: "2026-12-22T10:00:00Z",
+      });
     const contract = change.contract_id ? companyOf(change.contract_id) : null;
     if (contract) contract.credit_limit_millimes = change.value_after!;
   };

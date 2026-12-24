@@ -3,23 +3,31 @@
 import { useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import type { Locale } from "@fastgo/i18n";
-import { Alert, Button, Checkbox, Dialog, Field, Input, Ltr } from "@fastgo/ui";
+import { formatKg } from "@fastgo/domain";
+import { Alert, Button, Checkbox, Dialog, Field, Input, Ltr, Textarea } from "@fastgo/ui";
 import {
+  TEXT_LANGS,
   createSettingChange,
   fetchAllPending,
+  formatTime,
+  parseSettingTexts,
   parseSettingValue,
   pendingFor,
   type SettingChange,
   type SettingChangeName,
+  type SettingTexts,
+  type TextLang,
 } from "@/lib/settings";
 import { Money, Name } from "../format";
 import { useRead } from "../orders/use-read";
-import { SettingValueText, useSettingName, useSettingStep } from "./shared";
+import { AllTexts, LocalText, SettingValueText, useSettingName, useSettingStep } from "./shared";
 
 export type RequestTarget = {
   setting: SettingChangeName;
   unit: string;
   value: number | null;
+  /** The text in force, for the unit `texts`. */
+  texts?: SettingTexts | null;
   nullable: boolean;
   minimum: number;
   maximum: number;
@@ -27,7 +35,14 @@ export type RequestTarget = {
   contract?: { id: string; company: string };
 };
 
-type FieldProblem = "required" | "invalid" | "outOfBounds" | "unchanged";
+type FieldProblem =
+  | "required"
+  | "invalid"
+  | "invalidTime"
+  | "outOfBounds"
+  | "unchanged"
+  | "textsRequired"
+  | "textsTooLong";
 const UNITS = [
   "millimes",
   "percent",
@@ -39,7 +54,19 @@ const UNITS = [
   "hours",
   "days",
   "months",
+  "time",
+  "grams",
+  "centimeters",
 ] as const;
+/** What the box that takes the value away says, by unit. */
+const OFF_LABELS: Record<string, "noPeriod" | "noLimit" | "noTime" | "noTexts"> = {
+  months: "noPeriod",
+  grams: "noLimit",
+  centimeters: "noLimit",
+  time: "noTime",
+  texts: "noTexts",
+};
+const NO_TEXTS: SettingTexts = { fr: "", ar: "", en: "" };
 
 /**
  * "Demander un changement" (DR34, CC3), for a setting, a surcharge value or a credit ceiling. It stays mounted, so a cut keeps the key for
@@ -59,6 +86,11 @@ export function RequestDialog({
   const [text, setText] = useState("");
   const [off, setOff] = useState(false);
   const [problem, setProblem] = useState<FieldProblem | null>(null);
+  // Null while untouched: the fields show the text in force, so a correction is not typed again.
+  const [draft, setDraft] = useState<SettingTexts | null>(null);
+  const [badLang, setBadLang] = useState<TextLang>("fr");
+  const areas = useRef<Partial<Record<TextLang, HTMLTextAreaElement>>>({});
+  const bound = (n: number, unit: string) => (unit === "grams" ? formatKg(n, locale) : n);
   const input = useRef<HTMLInputElement>(null);
   const box = useRef<HTMLInputElement>(null);
 
@@ -68,25 +100,42 @@ export function RequestDialog({
     setText("");
     setOff(false);
     setProblem(null);
+    setDraft(null);
     onClose(sent, stale);
   };
   async function submit(to: RequestTarget) {
-    const parsed = parseSettingValue(text, off, { ...to, current: to.value }, locale);
-    if (!parsed.ok) {
-      setProblem(parsed.error === "bounds" ? "outOfBounds" : parsed.error);
-      (off ? box : input).current?.focus();
-      return;
-    }
+    const change = to.unit === "texts" ? readTexts(to) : readValue(to);
+    if (!change) return;
     setProblem(null);
     const body = {
       setting: to.setting,
-      value: parsed.value,
+      ...change,
       ...(to.contract ? { contract_id: to.contract.id } : {}),
     };
     const done = await step.run(JSON.stringify(body), (client, key) =>
       createSettingChange(client, body, key),
     );
     if (done) close(true);
+  }
+  function readValue(to: RequestTarget) {
+    const parsed = parseSettingValue(text, off, { ...to, current: to.value }, locale);
+    if (parsed.ok) return { value: parsed.value };
+    setProblem(parsed.error === "bounds" ? "outOfBounds" : parsed.error);
+    (off ? box : input).current?.focus();
+    return null;
+  }
+  function readTexts(to: RequestTarget) {
+    const current = to.texts ?? null;
+    const parsed = parseSettingTexts(draft ?? current ?? NO_TEXTS, off, {
+      nullable: to.nullable,
+      current,
+    });
+    if (parsed.ok) return { value: null, texts: parsed.texts };
+    const lang = parsed.error === "unchanged" ? "fr" : parsed.lang;
+    setBadLang(lang);
+    setProblem(parsed.error);
+    (off ? box.current : areas.current[lang])?.focus();
+    return null;
   }
   return (
     <Dialog
@@ -114,33 +163,71 @@ export function RequestDialog({
       {target ? (
         <div className="flex flex-col gap-4 text-start">
           <Current target={target} />
-          <Field
-            label={t(`label.${UNITS.find((u) => u === target.unit) ?? "number"}`)}
-            required
-            hint={
-              target.unit === "millimes"
-                ? undefined
-                : t.rich("bounds", {
-                    min: () => <Ltr>{target.minimum}</Ltr>,
-                    max: () => <Ltr>{target.maximum}</Ltr>,
-                  })
-            }
-            error={problem ? t(problem) : undefined}
-          >
-            <Input
-              ref={input}
-              dir="ltr"
-              inputMode={target.unit === "millimes" ? "decimal" : "numeric"}
-              autoComplete="off"
-              disabled={off}
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-            />
-          </Field>
+          {target.unit === "texts" ? (
+            <div className="flex flex-col gap-3">
+              <p className="text-2xs text-muted">{t("textsHint")}</p>
+              {TEXT_LANGS.map((lang) => (
+                <Field
+                  key={lang}
+                  label={t(`texts.${lang}`)}
+                  required={!off}
+                  error={!off && problem && badLang === lang ? t(problem) : undefined}
+                >
+                  <Textarea
+                    ref={(node) => {
+                      areas.current[lang] = node ?? undefined;
+                    }}
+                    lang={lang}
+                    dir={lang === "ar" ? "rtl" : "ltr"}
+                    rows={4}
+                    disabled={off}
+                    value={(draft ?? target.texts ?? NO_TEXTS)[lang]}
+                    onChange={(e) =>
+                      setDraft({ ...(draft ?? target.texts ?? NO_TEXTS), [lang]: e.target.value })
+                    }
+                  />
+                </Field>
+              ))}
+            </div>
+          ) : (
+            <Field
+              label={t(`label.${UNITS.find((u) => u === target.unit) ?? "number"}`)}
+              required
+              hint={
+                target.unit === "millimes" || target.unit === "time"
+                  ? undefined
+                  : t.rich("bounds", {
+                      min: () => <Ltr>{bound(target.minimum, target.unit)}</Ltr>,
+                      max: () => <Ltr>{bound(target.maximum, target.unit)}</Ltr>,
+                    })
+              }
+              error={problem ? t(problem) : undefined}
+            >
+              <Input
+                ref={input}
+                dir="ltr"
+                inputMode={
+                  target.unit === "millimes" || target.unit === "grams"
+                    ? "decimal"
+                    : target.unit === "time"
+                      ? "text"
+                      : "numeric"
+                }
+                placeholder={target.unit === "time" ? formatTime(17 * 60 + 30) : undefined}
+                autoComplete="off"
+                disabled={off}
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+              />
+            </Field>
+          )}
+          {target.unit === "texts" && off && problem ? (
+            <Alert tone="error">{t(problem)}</Alert>
+          ) : null}
           {target.nullable ? (
             <Checkbox
               ref={box}
-              label={t(target.unit === "months" ? "noPeriod" : "disable")}
+              label={t(OFF_LABELS[target.unit] ?? "disable")}
               checked={off}
               onChange={(e) => setOff(e.target.checked)}
             />
@@ -158,6 +245,7 @@ export function RequestDialog({
 /** What is in force, and whether a request already waits for it. */
 function Current({ target }: { target: RequestTarget }) {
   const t = useTranslations("backoffice.settings.request");
+  const a = useTranslations("backoffice.settings");
   const name = useSettingName();
   const contract = target.contract?.id ?? null;
   const { answer } = useRead(
@@ -183,8 +271,10 @@ function Current({ target }: { target: RequestTarget }) {
           </>
         ) : null}
         <dt>{t("current")}</dt>
-        <dd>
-          {target.contract && target.value !== null ? (
+        <dd className="min-w-0">
+          {target.unit === "texts" ? (
+            <LocalText texts={target.texts ?? null} />
+          ) : target.contract && target.value !== null ? (
             <Money millimes={target.value} />
           ) : (
             <SettingValueText value={target.value} unit={target.unit} exact />
@@ -193,9 +283,16 @@ function Current({ target }: { target: RequestTarget }) {
       </dl>
       {waiting ? (
         <Alert tone="warning">
-          {t.rich("already", {
-            value: () => <SettingValueText value={waiting.value_after} unit={waiting.unit} exact />,
-          })}
+          {waiting.unit === "texts"
+            ? // The sentence of a value ends with a full stop, which would dangle under a text.
+              a.rich("waiting", {
+                value: () => <AllTexts texts={waiting.texts_after} empty={t("noTexts")} />,
+              })
+            : t.rich("already", {
+                value: () => (
+                  <SettingValueText value={waiting.value_after} unit={waiting.unit} exact />
+                ),
+              })}
         </Alert>
       ) : null}
     </>

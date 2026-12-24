@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import { getTranslations } from "next-intl/server";
 import type { Locale } from "@fastgo/i18n";
-import { Alert, Card, Container, Section } from "@fastgo/ui";
+import { Card, Container, Section } from "@fastgo/ui";
 import { PageHero } from "@/components/page-hero";
 import { PriceSimulator } from "@/components/services/price-simulator";
 import { PriceTables } from "@/components/services/price-tables";
@@ -24,13 +24,7 @@ async function ApiPriceTables({ locale }: { locale: Locale }) {
 export default async function ServicesPage({ params }: PageParams) {
   const locale = await resolveLocale(params);
   const t = await getTranslations("services");
-  const p = await getTranslations("placeholders");
   const c = await getTranslations("common");
-  const forbidden = (
-    <Alert tone="warning">
-      <b>{t("forbiddenLabel")}</b> {p("list")}. {t("forbiddenNote")}
-    </Alert>
-  );
 
   return (
     <>
@@ -47,13 +41,11 @@ export default async function ServicesPage({ params }: PageParams) {
               <Suspense fallback={<Card role="status">{c("loading")}</Card>}>
                 <ApiPriceTables locale={locale} />
               </Suspense>
-              {forbidden}
             </div>
           </Container>
         ) : (
           <Container className="flex flex-col gap-6">
             <PriceTables {...await readPublicCatalog({ locale })} />
-            {forbidden}
           </Container>
         )}
       </Section>

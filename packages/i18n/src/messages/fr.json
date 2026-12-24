@@ -532,9 +532,9 @@
     "forbiddenNote": "Le client le confirme à la commande.",
     "cutoffDayBefore": "La veille à <time></time>",
     "parcelLimit": {
-      "weight": "Jusqu'à <kg></kg> kg",
-      "side": "<cm></cm> cm par côté au plus",
-      "both": "Jusqu'à <kg></kg> kg, <cm></cm> cm par côté"
+      "weight": "Jusqu'à <kg></kg> kg",
+      "side": "<cm></cm> cm par côté au plus",
+      "both": "Jusqu'à <kg></kg> kg, <cm></cm> cm par côté"
     }
   },
   "merchants": {

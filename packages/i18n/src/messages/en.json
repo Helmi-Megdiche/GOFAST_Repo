@@ -532,9 +532,9 @@
     "forbiddenNote": "The customer confirms this when ordering.",
     "cutoffDayBefore": "The day before at <time></time>",
     "parcelLimit": {
-      "weight": "Up to <kg></kg> kg",
-      "side": "At most <cm></cm> cm per side",
-      "both": "Up to <kg></kg> kg, <cm></cm> cm per side"
+      "weight": "Up to <kg></kg> kg",
+      "side": "At most <cm></cm> cm per side",
+      "both": "Up to <kg></kg> kg, <cm></cm> cm per side"
     }
   },
   "merchants": {

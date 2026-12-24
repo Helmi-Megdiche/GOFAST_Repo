@@ -23,14 +23,17 @@ async function ApiCatalog({
 export async function CatalogView({
   locale,
   render,
+  quiet = false,
 }: {
   locale: Locale;
   render: (catalog: PublicCatalog) => ReactNode;
+  /** No loading card: another view of the page already says it loads. */
+  quiet?: boolean;
 }) {
   if (!usesApi("pricing")) return render(await readPublicCatalog({ locale }));
   const c = await getTranslations({ locale, namespace: "common" });
   return (
-    <Suspense fallback={<Card role="status">{c("loading")}</Card>}>
+    <Suspense fallback={quiet ? null : <Card role="status">{c("loading")}</Card>}>
       <ApiCatalog locale={locale} render={render} />
     </Suspense>
   );

@@ -237,6 +237,7 @@ describe("DR34 CC3: who asks and who approves", () => {
       setting: "cash_handover_cutoff_hour",
       unit: "hour",
       value: 17,
+      texts: null,
       nullable: false,
       minimum: 0,
       maximum: 23,
@@ -415,8 +416,9 @@ describe("DR34: the refusals", () => {
         ],
       )
     ).rows as Json[];
-    expect(rules).toHaveLength(30);
-    for (const rule of rules) {
+    expect(rules).toHaveLength(42);
+    // FE-03: `forbidden_objects` takes a text, not a value; its bounds are those of each text (FE-03 below).
+    for (const rule of rules.filter((r) => r.unit !== "texts")) {
       const name = rule.setting as string;
       const over = name === "credit_limit_millimes" ? { contract_id: c.id } : {};
       const [min, max] = [Number(rule.minimum), Number(rule.maximum)];
@@ -846,5 +848,172 @@ describe("DR34 SUI-01: the delivery promise", () => {
     await approved("promise_express_hours", 6);
     clock = null;
     expect(await etas()).toEqual(after);
+  });
+});
+
+describe("FE-02 FE-03: cut-off times, parcel limits and forbidden objects", () => {
+  const list = { fr: "Armes", ar: "أسلحة", en: "Weapons" };
+  const other = { ...list, en: "Weapons and drugs" };
+  const askTexts = (texts: unknown, over: Json = {}) =>
+    ask("forbidden_objects", null, { texts, ...over });
+  const askedTexts = async (texts: unknown) => {
+    const res = await askTexts(texts);
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+    return res.body;
+  };
+  const inForce = async () =>
+    (await one("select forbidden_objects as v from core.pricing_settings")).v as unknown;
+  const catalog = async () => (await call("GET", "/v1/services")).body;
+
+  it("FE-02 FE-03: all null at first, then approved values are what GET /v1/services shows", async () => {
+    let c = await catalog();
+    expect(c.forbidden_objects).toBeNull();
+    expect(c.parcel_types[1]).toEqual({ code: "small", max_weight_g: null, max_side_cm: null });
+    expect(await setting("forbidden_objects")).toMatchObject({
+      unit: "texts",
+      value: null,
+      texts: null,
+      nullable: true,
+    });
+    await approved("cutoff_express_time", 545);
+    await approved("parcel_small_max_weight_g", 5000);
+    await approved("parcel_small_max_side_cm", 60);
+    c = await catalog();
+    expect(c.offers.find((o: Json) => o.code === "express").cutoff_time).toBe("09:05");
+    expect(c.offers.find((o: Json) => o.code === "standard").cutoff_time).toBeNull();
+    expect(c.parcel_types[1]).toEqual({ code: "small", max_weight_g: 5000, max_side_cm: 60 });
+  });
+
+  it("FE-03: a quote above the type's limit is 422 tooHeavy, at it accepted, another type and an empty limit not refused", async () => {
+    const zones = (await catalog()).zones as Json[];
+    const address = { text: "1 Rue de Test", zone_id: zones[0]!.id as string };
+    const quote = (parcel_type: string, weight_g: number) =>
+      call("POST", "/v1/quotes", {
+        body: {
+          service: "standard",
+          parcel_type,
+          parcels: [{ weight_g }],
+          departure: address,
+          arrival: address,
+        },
+      });
+    expect((await quote("small", 5000)).status).toBe(201);
+    expect(refusal(await quote("small", 5001))).toEqual([
+      422,
+      "RULE_REFUSED",
+      ["parcels.0.weight_g:tooHeavy"],
+    ]);
+    expect((await quote("medium", 5001)).status).toBe(201);
+    await approved("parcel_small_max_weight_g", null);
+    expect((await quote("small", 5001)).status).toBe(201);
+  });
+
+  it("FE-03: the list is asked, approved by another person, outdated, unchanged and taken away", async () => {
+    const first = await askedTexts(list);
+    expect(first).toMatchObject({
+      unit: "texts",
+      value_before: null,
+      value_after: null,
+      texts_before: null,
+      texts_after: list,
+      status: "pending",
+      outdated: false,
+    });
+    const second = await askedTexts(other);
+    expect(refusal(await approve(first.id as string, admin))[0]).toBe(403);
+    const done = await approve(first.id as string);
+    expect(done.status, JSON.stringify(done.body)).toBe(200);
+    expect(await inForce()).toEqual(list);
+    expect((await catalog()).forbidden_objects).toEqual(list);
+    expect((await setting("forbidden_objects")).texts).toEqual(list);
+    const pending = await listed("&setting=forbidden_objects&status=pending");
+    expect(pending).toMatchObject([{ id: second.id, outdated: true }]);
+    expect(refusal(await approve(second.id as string))).toEqual([
+      409,
+      "STATE_CONFLICT",
+      ["status:outdated"],
+    ]);
+    // The same text in another key order is the text in force.
+    expect(refusal(await askTexts({ en: list.en, ar: list.ar, fr: list.fr }))).toEqual([
+      422,
+      "RULE_REFUSED",
+      ["value:unchanged"],
+    ]);
+    const away = await askedTexts(null);
+    expect(away).toMatchObject({ texts_before: list, texts_after: null, outdated: false });
+    expect((await approve(away.id as string)).status).toBe(200);
+    expect(await inForce()).toBeNull();
+    expect(refusal(await askTexts(null))).toEqual([422, "RULE_REFUSED", ["value:unchanged"]]);
+    const details = (
+      await q(
+        "select details from gestion.audit_events where entity = 'setting' and entity_id = $1 order by at",
+        [away.id],
+      )
+    ).rows.map((r: Json) => [r.details.before, r.details.after]);
+    expect(details).toEqual([
+      [list, null],
+      [list, null],
+    ]);
+  });
+
+  it("FE-03: the person who asked cannot approve", async () => {
+    const author = await person("admin");
+    const made = await call("POST", "/v1/setting-changes", {
+      who: author,
+      body: { setting: "forbidden_objects", value: null, texts: list },
+    });
+    await q("update core.accounts set role = 'management' where id = $1", [author.id]);
+    const { v } = await one(
+      "select extract(epoch from sessions_valid_from)::text as v from core.accounts where id = $1",
+      [author.id],
+    );
+    const cookie = await new SessionStore(redis).create(author.id, true, v as string, undefined);
+    expect(
+      refusal(await approve(made.body.id as string, { ...author, role: "management", cookie })),
+    ).toEqual([403, "SAME_ACTOR", ["status:requestedBySelf"]]);
+    expect(await inForce()).toBeNull();
+  });
+
+  it("FE-03: bad bodies are 400 and write nothing, and the column holds three texts or null", async () => {
+    const before = await counts();
+    const fields = async (body: Json) =>
+      refusal(await call("POST", "/v1/setting-changes", { who: admin, body }));
+    const bad = (names: string[]) => [400, "VALIDATION_FAILED", names];
+    expect(await fields({ setting: "forbidden_objects", value: null })).toEqual(
+      bad(["texts:required"]),
+    );
+    expect(await fields({ setting: "forbidden_objects", value: 1, texts: list })).toEqual(
+      bad(["value:invalid"]),
+    );
+    expect(await fields({ setting: "cash_warn_percent", value: 50, texts: list })).toEqual(
+      bad(["texts:invalid"]),
+    );
+    expect(
+      await fields({ setting: "forbidden_objects", value: null, texts: { ...list, ar: "a\0" } }),
+    ).toEqual(bad(["texts:invalid"]));
+    for (const texts of [
+      { fr: "a", ar: "b" },
+      { ...list, de: "x" },
+      { ...list, fr: "   " },
+      { ...list, fr: "x".repeat(1001) },
+    ])
+      expect((await askTexts(texts)).status, JSON.stringify(texts).slice(0, 60)).toBe(400);
+    expect(await counts()).toEqual(before);
+    for (const wrong of [
+      "null",
+      "1",
+      '"a"',
+      "[]",
+      "{}",
+      '{"fr":"a","ar":"b"}',
+      '{"fr":"a","ar":"b","en":null}',
+      '{"fr":"a","ar":"b","en":1}',
+      '{"fr":"a","ar":"b","en":" "}',
+      '{"fr":"a","ar":"b","en":"c","de":"d"}',
+    ])
+      await expectDbError(
+        q("update core.pricing_settings set forbidden_objects = $1::jsonb", [wrong]),
+        /pricing_settings_forbidden_objects/,
+      );
   });
 });

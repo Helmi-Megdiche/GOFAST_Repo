@@ -414,7 +414,15 @@ export function ApiServiceForm({
         <Alert tone="warning">
           <div className="flex flex-col items-start gap-2">
             <span>{t("parcelsRefused")}</span>
-            <Button variant="secondary" size="sm" onClick={() => leave("parcel")}>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                // FE-03: the limit that refused them may be newer than the catalog W13 holds.
+                pricingPort().forgetCatalog();
+                leave("parcel");
+              }}
+            >
               {t("changeParcels")}
             </Button>
           </div>

@@ -7647,9 +7647,9 @@ native-speaker review before release (CLAUDE.md).
 | `services.forbiddenNote` | يؤكد العميل ذلك عند الطلب. | Le client le confirme à la commande. | [ ] |
 | `services.included` | مشمول | Inclus | [ ] |
 | `services.merchantsOnly` | التجار | Commerçants | [ ] |
-| `services.parcelLimit.both` | حتى <kg></kg> كغ، و<cm></cm> سم لكل ضلع | Jusqu'à <kg></kg> kg, <cm></cm> cm par côté | [ ] |
-| `services.parcelLimit.side` | <cm></cm> سم لكل ضلع على الأكثر | <cm></cm> cm par côté au plus | [ ] |
-| `services.parcelLimit.weight` | حتى <kg></kg> كغ | Jusqu'à <kg></kg> kg | [ ] |
+| `services.parcelLimit.both` | حتى <kg></kg> كغ، و<cm></cm> سم لكل ضلع | Jusqu'à <kg></kg> kg, <cm></cm> cm par côté | [ ] |
+| `services.parcelLimit.side` | <cm></cm> سم لكل ضلع على الأكثر | <cm></cm> cm par côté au plus | [ ] |
+| `services.parcelLimit.weight` | حتى <kg></kg> كغ | Jusqu'à <kg></kg> kg | [ ] |
 | `services.parcelTypes.document` | مظروف، وثيقة | Pli, document | [ ] |
 | `services.parcelTypes.large` | طرد كبير | Colis volumineux | [ ] |
 | `services.parcelTypes.medium` | طرد متوسط | Colis moyen | [ ] |

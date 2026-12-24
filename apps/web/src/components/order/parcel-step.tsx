@@ -1,17 +1,19 @@
 "use client";
 
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useLocale, useTranslations } from "next-intl";
 import type { Locale } from "@fastgo/i18n";
 import { Checkbox, Field, Input, RadioCard } from "@fastgo/ui";
 import { Money } from "@/components/money";
-import { type ParcelTypeCode, millimesInputText, parseMillimes } from "@fastgo/domain";
+import { ParcelLimit } from "@/components/parcel-limit";
+import { type ParcelTypeCode, formatKg, millimesInputText, parseMillimes } from "@fastgo/domain";
 import { useErrorMessage } from "@/lib/forms/use-error-message";
 import type { OrderDraft } from "@/lib/order/draft";
 import { parcelSchema, parseCount } from "@/lib/order/schemas";
 import { missingOptions, type OptionState } from "@/lib/order/funnel";
+import { overWeightG } from "@/lib/order/parcel-limit";
 import { StepBusy } from "./busy";
 import { PricePending, PriceProvisional } from "./price-aside";
 import { useCatalog } from "./use-catalog";
@@ -97,10 +99,22 @@ function ParcelForm({
   const declared = parseMillimes(useWatch({ control, name: "declaredValue" }) ?? "", locale);
   // One weight field per parcel (the count is the list length, 1 to 10).
   const parcelCount = parseCount(useWatch({ control, name: "count" }) ?? "") ?? 0;
-  const options = missingOptions(useCatalog().catalog, {
+  const { catalog } = useCatalog();
+  const options = missingOptions(catalog, {
     fragile: useWatch({ control, name: "fragile" }),
     packaging: useWatch({ control, name: "packaging" }),
   });
+  // FE-03: a weight over the chosen type's limit. Said once Continue is pressed, and at once for
+  // the weights the draft already held (the step was sent back from W14 or W15).
+  const [held] = useState(draft.parcel.weights);
+  const type = useWatch({ control, name: "type" });
+  const weights = useWatch({ control, name: "weights" });
+  const overLimit = (i: number) => overWeightG(catalog, type, weights?.[i] ?? "");
+  const tooHeavy = (i: number) => {
+    const max = overLimit(i);
+    if (max === null || (!formState.submitCount && weights?.[i] !== held[i])) return undefined;
+    return t("tooHeavy", { kg: formatKg(max, locale) });
+  };
   // "Not available" is part of the box's name when it cannot be ticked, its error when it is.
   const option = (name: "fragile" | "packaging", state: OptionState) => ({
     id: `parcel-${name}`,
@@ -133,6 +147,11 @@ function ParcelForm({
       setFocus(blocked);
       return;
     }
+    const heavy = values.weights.findIndex((_, i) => i < parcelCount && overLimit(i) !== null);
+    if (heavy >= 0) {
+      setFocus(`weights.${heavy}`);
+      return;
+    }
     save((current) => ({ ...current, parcel: parcelOf(values, locale, current.parcel) }));
     goTo("service");
   });
@@ -145,15 +164,24 @@ function ParcelForm({
       >
         <legend className="sr-only">{t("typeLegend")}</legend>
         <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
-          {TYPES.map((type) => (
-            <RadioCard
-              key={type}
-              value={type}
-              {...register("type")}
-              title={t(`types.${type}.name`)}
-              description={t(`types.${type}.hint`)}
-            />
-          ))}
+          {TYPES.map((type) => {
+            const limit = catalog?.parcelTypes.find((item) => item.code === type);
+            return (
+              <RadioCard
+                key={type}
+                value={type}
+                {...register("type")}
+                title={t(`types.${type}.name`)}
+                description={
+                  <ParcelLimit
+                    maxWeightG={limit?.maxWeightG ?? null}
+                    maxSideCm={limit?.maxSideCm ?? null}
+                    fallback={t(`types.${type}.hint`)}
+                  />
+                }
+              />
+            );
+          })}
         </div>
         {errors.type ? (
           <p id="parcel-type-error" className="text-2xs font-medium text-danger">
@@ -170,7 +198,7 @@ function ParcelForm({
             <Field
               key={i}
               label={parcelCount === 1 ? t("weight") : t("weightN", { n: i + 1 })}
-              error={message(errors.weights?.[i]?.message)}
+              error={message(errors.weights?.[i]?.message) ?? tooHeavy(i)}
               required
             >
               <Input {...register(`weights.${i}` as const)} inputMode="decimal" dir="ltr" />

@@ -1044,3 +1044,36 @@ for (const viewport of VIEWPORTS) {
     await checkPage(page, LOCALES[1]);
   });
 }
+
+test("FE-03 BO-04 a parcel above the weight limit of its type is refused at its weight", async ({
+  page,
+}) => {
+  await setup(page, {
+    services: () => ({
+      ...CATALOG,
+      parcel_types: CATALOG.parcel_types.map((type) =>
+        type.code === "small" ? { ...type, max_weight_g: 5000 } : type,
+      ),
+    }),
+    quote: {
+      status: 422,
+      body: {
+        error: {
+          code: "RULE_REFUSED",
+          message: "SERVER TEXT, never shown",
+          fields: [{ name: "parcels.0.weight_g", reason: "tooHeavy" }],
+          trace_id: "t",
+        },
+      },
+    },
+  });
+  await page.goto("/fr/commandes/nouvelle");
+  await fillOrder(page);
+  const parcels = region(page, "Colis et service");
+  await label(parcels, "Poids estimé (kg)").fill("6");
+  await calculate(page).click();
+  const message = "Ce type d'envoi est limité à 5 kg par colis.";
+  await expect(label(parcels, "Poids estimé (kg)").locator("xpath=../..")).toContainText(message);
+  await expect(aside(page)).toContainText(message);
+  await expect(parcels).not.toContainText("Trop de colis");
+});

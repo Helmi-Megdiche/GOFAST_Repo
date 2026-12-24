@@ -532,9 +532,9 @@
     "forbiddenNote": "يؤكد العميل ذلك عند الطلب.",
     "cutoffDayBefore": "في اليوم السابق على الساعة <time></time>",
     "parcelLimit": {
-      "weight": "حتى <kg></kg> كغ",
-      "side": "<cm></cm> سم لكل ضلع على الأكثر",
-      "both": "حتى <kg></kg> كغ، و<cm></cm> سم لكل ضلع"
+      "weight": "حتى <kg></kg> كغ",
+      "side": "<cm></cm> سم لكل ضلع على الأكثر",
+      "both": "حتى <kg></kg> كغ، و<cm></cm> سم لكل ضلع"
     }
   },
   "merchants": {

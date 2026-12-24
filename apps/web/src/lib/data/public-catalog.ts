@@ -69,10 +69,11 @@ function shown(catalog: Catalog | null): PublicCatalog["catalog"] {
         cutoffTime: offer?.cutoffTime ?? null,
       };
     }),
-    parcelTypes: PARCEL_TYPES.map((code) => ({
-      code,
-      limit: catalog?.parcelTypes.find((item) => item.code === code)?.limit ?? null,
-    })),
+    parcelTypes: PARCEL_TYPES.map((code) => {
+      const type = catalog?.parcelTypes.find((item) => item.code === code);
+      return { code, maxWeightG: type?.maxWeightG ?? null, maxSideCm: type?.maxSideCm ?? null };
+    }),
+    forbiddenObjects: catalog?.forbiddenObjects ?? null,
     extras: (Object.keys(fees) as ExtraCode[]).map((code) => ({ code, feeMillimes: fees[code] })),
   };
 }

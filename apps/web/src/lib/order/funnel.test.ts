@@ -36,6 +36,7 @@ const catalog = (over: Partial<Catalog> = {}): Catalog => ({
   ],
   fragileFeeMillimes: null,
   parcelTypes: [],
+  forbiddenObjects: null,
   declaredValueFeeMillimes: null,
   retryFeeMillimes: 0,
   returnFeeMillimes: 5_000,

@@ -744,6 +744,7 @@ const periods = PERIOD_NAMES.map((setting, i) => ({
   maximum: 1200,
   changed_at: null,
   changed_by: null,
+  texts: null,
 }));
 const settingsCalls = [
   (c: { method: string; path: string }) =>

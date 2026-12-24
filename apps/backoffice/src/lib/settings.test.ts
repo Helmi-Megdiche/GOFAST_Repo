@@ -8,6 +8,9 @@ import {
   changeState,
   changesQuery,
   displayValue,
+  formatTime,
+  parseKgToGrams,
+  parseSettingTexts,
   fetchAllPending,
   groupSettings,
   parseSettingValue,
@@ -21,6 +24,7 @@ const setting = (name: string, over: Partial<Setting> = {}): Setting => ({
   setting: name as Setting["setting"],
   unit: "count",
   value: 3,
+  texts: null,
   nullable: false,
   minimum: 1,
   maximum: 10,
@@ -37,6 +41,8 @@ const change = (over: Partial<SettingChange> = {}): SettingChange => ({
   company_name: null,
   value_before: 1,
   value_after: 2,
+  texts_before: null,
+  texts_after: null,
   status: "pending",
   outdated: false,
   requested_by: "acc-admin",
@@ -253,5 +259,59 @@ describe("DR34 CC3 the requests list", () => {
     expect(settingRefusalOf(409, error("STATE_CONFLICT", "notApproved"))).toBe("notApproved");
     expect(settingRefusalOf(400, error("VALIDATION_FAILED", "invalid"))).toBe("invalid");
     expect(settingRefusalOf(503, {})).toBeNull();
+  });
+});
+
+describe("FE-02 FE-03 times, weights and texts", () => {
+  const rules = { nullable: true, minimum: 0, maximum: 1439, current: null };
+  const value = (text: string, unit: string, over: object = {}) =>
+    parseSettingValue(text, false, { ...rules, unit, ...over }, "fr");
+
+  it("FE-02: reads a time typed as HH:MM, in Latin or Arabic-Indic digits", () => {
+    for (const text of ["7:30", "07:30", " ٠٧:٣٠ "])
+      expect(value(text, "time")).toEqual({ ok: true, value: 450 });
+    expect(value("23:59", "time")).toEqual({ ok: true, value: 1439 });
+    expect(value("00:00", "time")).toEqual({ ok: true, value: 0 });
+    for (const text of ["24:00", "7:60", "730", "7h30", "7:5"])
+      expect(value(text, "time")).toEqual({ ok: false, error: "invalidTime" });
+    expect(formatTime(450)).toBe("07:30");
+  });
+
+  it("FE-03: reads kilograms to whole grams without a float", () => {
+    expect(parseKgToGrams("2,5")).toBe(2500);
+    expect(parseKgToGrams("1.005")).toBe(1005);
+    expect(parseKgToGrams("٠٫١٢٥")).toBe(125);
+    expect(parseKgToGrams("999.9")).toBe(999_900);
+    for (const text of ["1,0005", "-1", "2kg", ""]) expect(parseKgToGrams(text)).toBeNull();
+    const grams = { minimum: 1, maximum: 999_900 };
+    expect(value("0", "grams", grams)).toEqual({ ok: false, error: "bounds" });
+    expect(value("1000", "grams", grams)).toEqual({ ok: false, error: "bounds" });
+  });
+
+  it("FE-02 FE-03: reads nothing set", () => {
+    expect(displayValue(null, "time")).toEqual({ kind: "toSet" });
+    expect(displayValue(null, "texts")).toEqual({ kind: "toSet" });
+    expect(displayValue(null, "grams")).toEqual({ kind: "noLimit" });
+    expect(displayValue(null, "centimeters")).toEqual({ kind: "noLimit" });
+    expect(displayValue(450, "time")).toEqual({ kind: "time", hhmm: "07:30" });
+  });
+
+  it("FE-03: a text needs the three languages, 1000 characters at most, and a change", () => {
+    const current = { fr: "Armes", ar: "أسلحة", en: "Weapons" };
+    const parse = (over: Partial<typeof current>, off = false) =>
+      parseSettingTexts({ ...current, ...over }, off, { nullable: true, current });
+    expect(parse({})).toEqual({ ok: false, error: "unchanged" });
+    expect(parse({ fr: " Armes " })).toEqual({ ok: false, error: "unchanged" });
+    expect(parse({ ar: "  " })).toEqual({ ok: false, error: "textsRequired", lang: "ar" });
+    expect(parse({ en: "a".repeat(1001) })).toEqual({
+      ok: false,
+      error: "textsTooLong",
+      lang: "en",
+    });
+    expect(parse({ en: "a".repeat(1000) })).toMatchObject({ ok: true });
+    expect(parse({}, true)).toEqual({ ok: true, texts: null });
+    expect(
+      parseSettingTexts({ fr: "", ar: "", en: "" }, true, { nullable: true, current: null }),
+    ).toEqual({ ok: false, error: "unchanged" });
   });
 });
