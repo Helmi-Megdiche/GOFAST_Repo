@@ -1010,7 +1010,14 @@
         "zoomOut": "Zoom out",
         "gestureWindows": "Hold Ctrl and scroll to zoom",
         "gestureMac": "Hold ⌘ and scroll to zoom",
-        "gestureTouch": "Use two fingers to move the map"
+        "gestureTouch": "Use two fingers to move the map",
+        "moveToDoor": "A suggestion is often the middle of the street: move the pin to the door."
+      },
+      "search": {
+        "listLabel": "Address suggestions",
+        "count": "{count, plural, one {# suggestion} other {# suggestions}}",
+        "none": "No place found. Place the pin on the map.",
+        "noneNoMap": "No place found. Continue with your address."
       }
     },
     "sender": {

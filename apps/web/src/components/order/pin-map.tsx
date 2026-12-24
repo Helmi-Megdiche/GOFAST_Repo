@@ -19,6 +19,8 @@ export default function PinMap({
   zoneId,
   pin,
   onPin,
+  suggested,
+  onMap,
 }: {
   /** The name of the address field. */
   label: string;
@@ -27,6 +29,10 @@ export default function PinMap({
   zoneId: string | undefined;
   pin: Pin | null;
   onPin: (pin: Pin | null) => void;
+  /** The pin is a picked suggestion's: often the middle of the street. */
+  suggested?: boolean;
+  /** Whether the map is there, once known. */
+  onMap?: (there: boolean) => void;
 }) {
   const t = useTranslations("order.address.map");
   const address = useTranslations("order.address");
@@ -98,8 +104,14 @@ export default function PinMap({
           bounds={bounds}
           marker={pin ? { position: pin, label: t("pin", { field: label }) } : null}
           onPin={move}
-          onReady={setHandle}
-          onUnavailable={() => setUnavailable(true)}
+          onReady={(ready) => {
+            setHandle(ready);
+            onMap?.(true);
+          }}
+          onUnavailable={() => {
+            setUnavailable(true);
+            onMap?.(false);
+          }}
         />
       )}
       {handle ? (
@@ -116,9 +128,9 @@ export default function PinMap({
       <p
         role="status"
         data-testid="pin-placed"
-        className={`text-xs ${toCheck ? "font-medium text-ink" : "text-muted"}`}
+        className={`text-xs ${toCheck || (pin && suggested) ? "font-medium text-ink" : "text-muted"}`}
       >
-        {toCheck ? t("checkPin") : pin ? placed : ""}
+        {toCheck ? t("checkPin") : pin ? (suggested ? t("moveToDoor") : placed) : ""}
       </p>
     </div>
   );

@@ -1010,7 +1010,14 @@
         "zoomOut": "Dézoomer",
         "gestureWindows": "Maintenez Ctrl et faites défiler pour zoomer",
         "gestureMac": "Maintenez ⌘ et faites défiler pour zoomer",
-        "gestureTouch": "Utilisez deux doigts pour déplacer la carte"
+        "gestureTouch": "Utilisez deux doigts pour déplacer la carte",
+        "moveToDoor": "La suggestion est souvent au milieu de la rue : déplacez le repère jusqu'à la porte."
+      },
+      "search": {
+        "listLabel": "Suggestions d'adresses",
+        "count": "{count, plural, one {# suggestion} other {# suggestions}}",
+        "none": "Aucun lieu trouvé. Placez le repère sur la carte.",
+        "noneNoMap": "Aucun lieu trouvé. Continuez avec votre adresse."
       }
     },
     "sender": {

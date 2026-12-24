@@ -1,6 +1,5 @@
-import type { Locale } from "@fastgo/i18n";
 import type { SavedAddress, SavedRecipient } from "../data/address-book";
-import type { AddressBookPort, BookResult } from "../data/ports";
+import type { AddressBookPort, AddressInput, BookResult, RecipientInput } from "../data/ports";
 import type { createApiClient } from "./client";
 import { AuthRequiredError, ServerError, fieldNamesOf, traceIdOf } from "./errors";
 
@@ -32,18 +31,22 @@ function refusal(status: number, error: unknown): BookResult<never> {
 }
 
 export function createApiAddressBook(client: Client): AddressBookPort {
-  const recipientBody = (input: {
-    name: string;
-    phone: string;
-    address: string;
-    landmark: string;
-    locale?: Locale;
-  }) => ({
+  // An omitted pin stays omitted: the server then decides by the text (CMD-02).
+  const pinOf = (input: { pin?: AddressInput["pin"] }) =>
+    input.pin === undefined ? {} : { pin: input.pin };
+  const addressBody = (input: AddressInput) => ({
+    label: input.label,
+    text: input.text,
+    landmark: input.landmark,
+    ...pinOf(input),
+  });
+  const recipientBody = (input: RecipientInput) => ({
     name: input.name,
     phone: input.phone,
     address: input.address,
     landmark: input.landmark,
     ...(input.locale ? { locale: input.locale } : {}),
+    ...pinOf(input),
   });
 
   return {
@@ -67,7 +70,7 @@ export function createApiAddressBook(client: Client): AddressBookPort {
     async createAddress(_session, input) {
       const { data, error, response } = await client.POST("/v1/me/addresses", {
         ...NO_STORE,
-        body: { label: input.label, text: input.text, landmark: input.landmark },
+        body: addressBody(input),
       });
       if (response.ok && data) return { status: "ok", value: data as SavedAddress };
       return refusal(response.status, error);
@@ -77,7 +80,7 @@ export function createApiAddressBook(client: Client): AddressBookPort {
       const { data, error, response } = await client.PATCH("/v1/me/addresses/{id}", {
         ...NO_STORE,
         params: { path: { id } },
-        body: { label: input.label, text: input.text, landmark: input.landmark },
+        body: addressBody(input),
       });
       if (response.ok && data) return { status: "ok", value: data as SavedAddress };
       return refusal(response.status, error);

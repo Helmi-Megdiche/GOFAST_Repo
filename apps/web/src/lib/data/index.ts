@@ -5,6 +5,7 @@ import { createApiAuth } from "../api/auth";
 import { createApiOrders } from "../api/orders";
 import { createApiLabels, LABELS_TIMEOUT_MS } from "../api/labels";
 import { createApiPricing } from "../api/pricing";
+import { SEARCH_TIMEOUT_MS } from "../order/address-search";
 import { createApiProfile } from "../api/profile";
 import { createApiPush } from "../api/push";
 import { createApiAddressBook } from "../api/address-book";
@@ -198,7 +199,10 @@ export function pricingPort(
   flag: string | undefined = process.env.NEXT_PUBLIC_API_DOMAINS,
 ): PricingPort {
   if (!usesApi("pricing", flag)) return createMockPricing();
-  apiPricing ??= createApiPricing(createApiClient());
+  apiPricing ??= createApiPricing(
+    createApiClient(),
+    createApiClient({ timeoutMs: SEARCH_TIMEOUT_MS }),
+  );
   return apiPricing;
 }
 

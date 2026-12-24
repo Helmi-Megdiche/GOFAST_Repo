@@ -8,6 +8,7 @@ import {
   type Slot,
 } from "@fastgo/domain";
 import type { DraftQuote, OrderDraft } from "./draft";
+import { pinToCheck } from "./funnel";
 import { parcelWeightsG } from "./schemas";
 import { declaredValueValid } from "./steps";
 
@@ -36,6 +37,8 @@ export type OrderRequest = {
     smsLanguage: Locale;
     /** "Enregistrer ce destinataire": kept in the address book once the order is created (CMD-02). */
     save: boolean;
+    /** With `save`: false when the text changed after the pin, the saved copy then has none (R209). */
+    savePin?: boolean;
   };
   parcel: {
     type: ParcelTypeCode;
@@ -100,6 +103,7 @@ export function buildOrderRequest(draft: OrderDraft, termsAccepted: boolean): Or
       instructions: recipient.instructions.trim(),
       smsLanguage: recipient.smsLanguage,
       save: recipient.save,
+      ...(recipient.save && pinToCheck(recipient.address) ? { savePin: false } : {}),
     },
     parcel: {
       type: parcel.type,

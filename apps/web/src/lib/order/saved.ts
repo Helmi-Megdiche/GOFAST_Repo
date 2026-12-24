@@ -1,6 +1,7 @@
 import { usesApi } from "../api/domains";
 import type { SavedRecipient } from "../data/address-book";
 import { checkZone } from "../data/zones";
+import type { Pin } from "./map-pin";
 import { type ZoneResult } from "@fastgo/domain";
 import { updateDraft, type AddressDraft } from "./draft";
 
@@ -9,9 +10,17 @@ import { updateDraft, type AddressDraft } from "./draft";
  * an address that left the zone arrives out of zone and the step goes to W17 (R201). It counts as
  * confirmed: the person chose it themselves.
  */
-export async function addressDraftFromSaved(text: string, landmark: string): Promise<AddressDraft> {
-  // Api (GH-158): the book stores no délégation, so it is picked by hand, never guessed.
-  if (usesApi("pricing")) return { text, landmark, confirmed: false, pin: null, zone: null };
+export async function addressDraftFromSaved(
+  text: string,
+  landmark: string,
+  pin?: Pin | null,
+): Promise<AddressDraft> {
+  if (usesApi("pricing")) {
+    // Api (GH-158): the book stores no délégation, so it is picked by hand, never guessed. A saved
+    // pin decides it (R201): the form runs that zone check.
+    const draft = { text, landmark, confirmed: false, pin: null, zone: null };
+    return pin ? { ...draft, pin, pinText: text.trim(), zoneId: undefined } : draft;
+  }
   return { ...confirmedText(text, await checkZone(text)), landmark };
 }
 
@@ -30,7 +39,7 @@ export const confirmedText = (text: string, zone: ZoneResult | null) => ({
 
 /** "Lui envoyer un colis" (C08): the recipient of the draft is this saved recipient; the sender is untouched. */
 export async function seedFromSavedRecipient(recipient: SavedRecipient): Promise<void> {
-  const address = await addressDraftFromSaved(recipient.address, recipient.landmark);
+  const address = await addressDraftFromSaved(recipient.address, recipient.landmark, recipient.pin);
   updateDraft((draft) => ({
     ...draft,
     recipient: {

@@ -57,7 +57,6 @@ describe("GH-122 RV-21: the app changes only the columns of the address book tha
     ["owner_account_id", sql`owner_account_id = null`],
     ["owner_company_id", sql`owner_company_id = gen_random_uuid()`],
     ["zone_id", sql`zone_id = null`],
-    ["location", sql`location = null`],
     ["is_pickup_point", sql`is_pickup_point = true`],
     ["created_at", sql`created_at = now() - interval '1 day'`],
     ["id", sql`id = gen_random_uuid()`],
@@ -92,7 +91,7 @@ describe("GH-122 RV-21: the app changes only the columns of the address book tha
     }
   });
 
-  it("still lets the owner change the columns of the book: label, line, landmark and archived_at; name, phone, locale and archived_at", async () => {
+  it("still lets the owner change the columns of the book: label, line, landmark, location (CMD-02) and archived_at; name, phone, locale and archived_at", async () => {
     const address = await newAddress("account");
     const recipient = await newRecipient("account", address);
     await update(
@@ -104,6 +103,11 @@ describe("GH-122 RV-21: the app changes only the columns of the address book tha
       line: "Rue Neuve",
       landmark: "à droite",
     });
+    await update(
+      individual,
+      sql`update core.addresses set location = 'SRID=4326;POINT(10.2 36.8)'::public.geography where id = ${address}::uuid`,
+    );
+    expect((await addressRow(address)).location).not.toBeNull();
     await update(
       individual,
       sql`update core.recipients set name = 'Nouveau Nom', phone_e164 = '+21620000051', locale = 'en' where id = ${recipient}::uuid`,

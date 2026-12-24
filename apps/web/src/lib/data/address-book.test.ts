@@ -2,10 +2,13 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { setClock } from "../order/clock";
 import { useMemoryStorage } from "../storage";
 import { findById, sessionFor } from "./accounts";
+import type { Session } from "./session";
 import {
   listAddresses,
   removeAddress,
   removeRecipient,
+  addRecipient,
+  editRecipient,
   saveAddress,
   saveRecipient,
   savedRecipients,
@@ -64,7 +67,7 @@ describe("saved addresses (CMD-02)", () => {
       text: "Route de Sousse km 40",
       landmark: "",
     });
-    expect(Object.keys(saved).sort()).toEqual(["id", "label", "landmark", "text"]);
+    expect(Object.keys(saved).sort()).toEqual(["id", "label", "landmark", "pin", "text"]);
     // The zone is read now, from the zone table: an address that left the zone is out of zone here.
     expect((await checkZone(saved.text)).status).toBe("out-of-zone");
   });
@@ -106,5 +109,35 @@ describe("saved recipients (CMD-02)", () => {
     expect(removeRecipient(karim, saved.recipient.id)).toEqual({ status: "notFound" });
     expect(removeRecipient(sami, saved.recipient.id)).toEqual({ status: "ok" });
     expect(savedRecipients(sami)).toEqual([]);
+  });
+});
+
+describe("CMD-02: the mock keeps a pin like the api", () => {
+  const pin = { x: 10.181532, y: 36.806495 };
+  const session = { accountId: "acc-pin", userId: "acc-pin" } as Session;
+  const input = { label: "Maison", text: "Rue A", landmark: "", pin };
+  const contact = { name: "Sami Test", phone: "+21620111222", address: "Rue B", landmark: "" };
+
+  it("CMD-02: keeps it with the same text, drops it with another, takes null and a new value", () => {
+    const saved = saveAddress(session, input);
+    if (saved.status !== "saved") throw new Error("not saved");
+    const now = () => listAddresses(session)[0]!.pin;
+    updateAddress(session, saved.address.id, { label: "Bureau", text: " Rue A " });
+    expect(now()).toEqual(pin);
+    updateAddress(session, saved.address.id, { text: "Rue C" });
+    expect(now()).toBeNull();
+    updateAddress(session, saved.address.id, { pin });
+    expect(now()).toEqual(pin);
+    updateAddress(session, saved.address.id, { pin: null });
+    expect(now()).toBeNull();
+
+    const added = addRecipient(session, { ...contact, pin });
+    if (added.status !== "ok") throw new Error("not added");
+    expect(editRecipient(session, added.recipient.id, contact)).toMatchObject({
+      recipient: { pin },
+    });
+    expect(
+      editRecipient(session, added.recipient.id, { ...contact, address: "Rue D" }),
+    ).toMatchObject({ recipient: { pin: null } });
   });
 });

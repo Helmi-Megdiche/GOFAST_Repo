@@ -2,6 +2,7 @@ import type { components } from "@fastgo/contract";
 import type { Catalog, PricingPort, QuoteAnswer, QuoteAsk, ZoneOutline } from "../data/ports";
 import { sessionOwner } from "../data/session";
 import type { ApiQuoteInfo, DraftQuote } from "../order/draft";
+import { isMapPin } from "../order/map-pin";
 import type { createApiClient } from "./client";
 import { asErrorBody } from "./errors";
 
@@ -119,7 +120,11 @@ function quoteRefusal(value: unknown): QuoteAnswer {
 }
 
 /** GH-158: services, zone check and quote from the API. No amount is ever computed here. */
-export function createApiPricing(client: ReturnType<typeof createApiClient>): PricingPort {
+export function createApiPricing(
+  client: ReturnType<typeof createApiClient>,
+  /** CMD-02: the address search gives up sooner than the rest. */
+  searchClient: ReturnType<typeof createApiClient> = client,
+): PricingPort {
   let pending: Promise<Catalog | null> | null = null;
   let catalog: Catalog | null = null;
   /** Whose prices `pending` and `catalog` are. */
@@ -208,6 +213,32 @@ export function createApiPricing(client: ReturnType<typeof createApiClient>): Pr
         if (data?.status === "in_zone" && data.zone_id)
           return { status: "in-zone", services: data.services, zone: data.zone_id };
         return { status: "unavailable" };
+      } catch {
+        return { status: "unavailable" };
+      }
+    },
+
+    async searchAddresses(text, signal) {
+      try {
+        // A POST that is never cached: the text is personal data.
+        const { data, response } = await searchClient.POST("/v1/address-searches", {
+          body: { text },
+          cache: "no-store",
+          signal,
+        });
+        if (response.status !== 200 || !data?.available) return { status: "unavailable" };
+        return {
+          status: "ok",
+          suggestions: data.suggestions
+            .filter((item) => isMapPin(item.pin))
+            .map((item) => ({
+              name: item.name,
+              area: item.area,
+              text: item.text,
+              pin: item.pin,
+              zoneId: item.zone_id,
+            })),
+        };
       } catch {
         return { status: "unavailable" };
       }

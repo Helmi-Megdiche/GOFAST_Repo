@@ -11,6 +11,7 @@ import {
   textbox,
   fillSender,
   typeAddress,
+  addressBox,
 } from "./flow";
 import { funnelReply, orderFor, ZONES } from "./funnel-api";
 
@@ -169,13 +170,13 @@ function answer(
   }
   if (path === "/v1/me/addresses") {
     if (method === "GET") return { status: 200, body: state.addresses };
-    const row = { id: nextId(), landmark: "", ...(body as Row) };
+    const row = { id: nextId(), landmark: "", pin: null, ...(body as Row) };
     state.addresses.push(row);
     return { status: 201, body: row };
   }
   if (path === "/v1/me/recipients") {
     if (method === "GET") return { status: 200, body: state.recipients };
-    const row = { id: nextId(), locale: "fr", ...(body as Row) };
+    const row = { id: nextId(), locale: "fr", pin: null, ...(body as Row) };
     state.recipients.push(row);
     return { status: 201, body: row };
   }
@@ -209,6 +210,7 @@ function answer(
         address: recipient.address?.text ?? "",
         landmark: recipient.address?.landmark ?? "",
         locale: recipient.sms_language ?? "fr",
+        pin: null,
       });
     }
     return { status: 201, body: orderFor(body as components["schemas"]["OrderCreate"]) };
@@ -219,12 +221,14 @@ function answer(
 
 const main = (page: Page) => page.locator("main");
 // The form has three textboxes (name, address, landmark); the accessible name of the address one carries the required mark.
-const textField = (page: Page) => main(page).getByRole("textbox").nth(1);
+const textField = (page: Page) =>
+  main(page).getByRole("combobox", { name: "Adresse", exact: true });
 const OFFICE = {
   id: uuid(501),
   label: "Bureau Lac",
   text: "Avenue Habib Bourguiba",
   landmark: "Face à la poste",
+  pin: null,
 };
 const KARIM = {
   id: uuid(601),
@@ -233,6 +237,7 @@ const KARIM = {
   address: "Rue Ibn Khaldoun",
   landmark: "2e étage",
   locale: "ar",
+  pin: null,
 };
 
 /** From the review step to the order sent: the phone code step is answered when it shows. */
@@ -285,7 +290,7 @@ test("C08: add, edit and delete an address go through POST, PATCH and DELETE", a
   await main(page).getByRole("button", { name: "Enregistrer" }).click();
   await expect(main(page).getByText("Entrepôt")).toBeVisible();
   expect(api.calls("POST", "/v1/me/addresses").map((c) => c.body)).toEqual([
-    { label: "Entrepôt", text: "5 Rue des Entrepreneurs", landmark: "Portail bleu" },
+    { label: "Entrepôt", text: "5 Rue des Entrepreneurs", landmark: "Portail bleu", pin: null },
   ]);
 
   await main(page).getByRole("button", { name: "Modifier Entrepôt" }).click();
@@ -297,6 +302,7 @@ test("C08: add, edit and delete an address go through POST, PATCH and DELETE", a
     label: "Dépôt",
     text: "5 Rue des Entrepreneurs",
     landmark: "Portail bleu",
+    pin: null,
   });
 
   await main(page).getByRole("button", { name: "Supprimer Dépôt" }).click();
@@ -516,11 +522,11 @@ test("RV-24: picking a saved address and recipient fills the form; the order car
     page.getByLabel("Adresse enregistrée").locator("option", { hasText: "Bureau Lac" }),
   ).toHaveCount(1);
   await page.getByLabel("Adresse enregistrée").selectOption({ label: "Bureau Lac" });
-  await expect(textbox(page, "Adresse de collecte")).toHaveValue("Avenue Habib Bourguiba");
+  await expect(addressBox(page, "Adresse de collecte")).toHaveValue("Avenue Habib Bourguiba");
   // GH-158: the book stores no délégation, so it is picked by hand and the text stays.
   await expect(page.getByLabel("Délégation")).toHaveValue("");
   await page.getByLabel("Délégation").selectOption(ZONES.tunis);
-  await expect(textbox(page, "Adresse de collecte")).toHaveValue("Avenue Habib Bourguiba");
+  await expect(addressBox(page, "Adresse de collecte")).toHaveValue("Avenue Habib Bourguiba");
   await textbox(page, "Votre nom").fill("Yasmine K.");
   await textbox(page, "Téléphone").fill("+216 20 000 000");
   await page.getByLabel("Créneau de collecte").selectOption({ index: 1 });
@@ -534,7 +540,7 @@ test("RV-24: picking a saved address and recipient fills the form; the order car
   ).toHaveCount(0);
   await page.getByLabel("Destinataire enregistré").selectOption({ label: "Karim Sassi" });
   await expect(textbox(page, "Nom du destinataire")).toHaveValue("Karim Sassi");
-  await expect(textbox(page, "Adresse de livraison")).toHaveValue("Rue Ibn Khaldoun");
+  await expect(addressBox(page, "Adresse de livraison")).toHaveValue("Rue Ibn Khaldoun");
   await expect(page.getByLabel("Délégation")).toHaveValue("");
   await page.getByLabel("Délégation").selectOption(ZONES.marsa);
   await page.getByRole("button", { name: "Continuer" }).click();

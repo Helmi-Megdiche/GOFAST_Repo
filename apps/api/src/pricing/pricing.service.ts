@@ -76,7 +76,11 @@ export function governorateNames(governorate: string | null): {
 }
 
 /** PROVISIONAL (not in the cahier): the default limit of the two public routes that cost a lookup, per caller (account if signed in, else IP). The setting is PRICING_LIMIT_PER_MINUTE. */
-export const PRICING_LIMITS = { perIp: { limit: 120, windowMs: 60_000 } } as const;
+export const PRICING_LIMITS = {
+  perIp: { limit: 120, windowMs: 60_000 },
+  /** CMD-02, PROVISIONAL (not in the cahier): typing an address sends several searches. */
+  addressSearchPerIp: { limit: 60, windowMs: 60_000 },
+} as const;
 
 export type ZoneRow = {
   id: string;
