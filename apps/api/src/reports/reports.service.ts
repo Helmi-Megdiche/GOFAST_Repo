@@ -179,7 +179,11 @@ export class ReportsService {
   /** One file is drawn at a time, so several asked at once do not add up their memory. A failure does not stop the next one. */
   private oneAtATime<T>(work: () => Promise<T>): Promise<T> {
     const result = this.drawing.then(work);
-    this.drawing = result.catch(() => undefined);
+    // Only the end is kept, not the file.
+    this.drawing = result.then(
+      () => undefined,
+      () => undefined,
+    );
     return result;
   }
 
@@ -196,6 +200,9 @@ export class ReportsService {
         throw new ApiError("VALIDATION_FAILED", [{ name: "tables", reason: "invalid" }]);
       cells += rows.length * columns.length;
       for (const row of rows) for (const cell of row) characters += cell.length;
+      // The labels are drawn again on every page: a page holds at least 25 rows of one line.
+      const labels = columns.reduce((sum, { label }) => sum + label.length, 0);
+      characters += labels * Math.ceil(rows.length / 25);
     }
     if (cells > PROVISIONAL.reportPdfMaxCells || characters > PROVISIONAL.reportPdfMaxCharacters)
       throw new ApiError("VALIDATION_FAILED", [{ name: "tables", reason: "tooLong" }]);

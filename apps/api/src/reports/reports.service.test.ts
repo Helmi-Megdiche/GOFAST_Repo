@@ -314,6 +314,13 @@ describe("XB4 BO-17 T31: the customers and satisfaction reports, and the PDF", (
     const over = request(rows, 10);
     over.tables.push({ ...over.tables[0]!, rows: [["A", "1"]] });
     expect(await refused(over)).toEqual(tables("tooLong"));
+    // Long labels count once per 25 rows: 2 x 80 x 40 pages in each table.
+    const labelled = request(rows, 10);
+    for (const table of labelled.tables) for (const c of table.columns) c.label = "L".repeat(80);
+    labelled.tables = labelled.tables
+      .slice(0, 9)
+      .map((t) => ({ ...t, rows: rows.map(() => ["ABCDEF", "1"]) }));
+    expect(await refused(labelled)).toEqual(tables("tooLong"));
     // 100,000 characters at most.
     const wide = Array.from({ length: 500 }, () => ["A".repeat(199), "1"]);
     expect(await refused(request([...wide, ["A", ""]]))).toEqual(tables("tooLong"));

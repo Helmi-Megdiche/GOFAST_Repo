@@ -3281,7 +3281,7 @@ export interface paths {
         put?: never;
         /**
          * Print the report on screen as a PDF
-         * @description BO-17, DR32, T31 ("Le fichier reprend les chiffres de l'écran"). Lays out the tables sent as an A4 file, in French, Arabic (right to left) or English. Nothing is read or stored: the figures are those of the report the screen already holds, never a second read that could differ. Addition to the cahier (its table has no report route). Only the roles that export (the "G" of DR32). PROVISIONAL (XB4, the cahier gives no layout): upright up to 7 columns, else on its side; file name `gofast-rapport-<report>-<from>-<to>.pdf`. 400 on `tables`: `invalid` when a row has not one cell per column, `tooLong` above 20,000 cells or 100,000 characters in them; on `generated_at`: `invalid` for a leap second. A cell is drawn on at most 6 lines.
+         * @description BO-17, DR32, T31 ("Le fichier reprend les chiffres de l'écran"). Lays out the tables sent as an A4 file, in French, Arabic (right to left) or English. Nothing is read or stored: the figures are those of the report the screen already holds, never a second read that could differ. Addition to the cahier (its table has no report route). Only the roles that export (the "G" of DR32). PROVISIONAL (XB4, the cahier gives no layout): upright up to 7 columns, else on its side; file name `gofast-rapport-<report>-<from>-<to>.pdf`. 400 on `tables`: `invalid` when a row has not one cell per column, `tooLong` above 20,000 cells or 100,000 characters, the column labels counted once per 25 rows; on `generated_at`: `invalid` for a leap second. A cell is drawn on at most 6 lines.
          */
         post: operations["createReportPdf"];
         delete?: never;

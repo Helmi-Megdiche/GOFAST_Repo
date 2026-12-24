@@ -166,12 +166,20 @@ describe("BO-17 T31: the PDF of a report", () => {
     expect(lines.join(" ")).toBe(long);
   });
 
+  it("BO-17 T31: a word longer than a piece is drawn as sent when the column has room", async () => {
+    const word = "societe-generale-de-distribution@exemple.tn";
+    await renderReport(
+      request({ tables: [{ title: word, columns: columns(2), rows: [[word, "1"]] }] }),
+    );
+    expect(texts().filter((t) => t === word)).toHaveLength(2);
+  });
+
   it("BO-17: the same request gives the same bytes", async () => {
     const [a, b] = [await renderReport(request()), await renderReport(request())];
     expect(a.equals(b)).toBe(true);
   });
 
-  it("BO-17: the heaviest report the route takes lets the other requests run", async () => {
+  it("BO-17: a report of 100,000 characters in unbroken words lets the other requests run", async () => {
     // 100,000 characters in unbroken words, all different, in narrow columns.
     const word = (seed: number) =>
       Array.from({ length: 200 }, (_, i) =>

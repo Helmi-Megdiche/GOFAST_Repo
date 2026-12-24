@@ -37,7 +37,10 @@ const CELL_LINES = 6;
 const PIECE = 30;
 
 const LONG_WORD = new RegExp(`(\\S{${PIECE}})(?=\\S)`, "gu");
-const pieces = (text: string): string => text.replace(LONG_WORD, "$1 ");
+/** Marks a cut inside a word (no font draws it), so that two pieces on one line are joined again without a space. */
+const CUT = "\uE000";
+const pieces = (text: string): string => text.replaceAll(CUT, "").replace(LONG_WORD, `$1${CUT} `);
+const joined = (line: string): string => line.replaceAll(`${CUT} `, "").replaceAll(CUT, "");
 
 export async function renderReport(report: ReportPdf): Promise<Buffer> {
   const t = catalogs[report.lang].apiPdf.report;
@@ -96,7 +99,7 @@ export async function renderReport(report: ReportPdf): Promise<Buffer> {
   type Lines = { dir: "ltr" | "rtl"; lines: string[] };
   const cut = (value: TextValue, size: number, max: number, s: Style = {}): Lines => {
     const dir = direction(value);
-    const lines = wrap(pieces(value.text), dir, size, s, max + 1);
+    const lines = wrap(pieces(value.text), dir, size, s, max + 1).map(joined);
     if (lines.length > max) {
       lines.length = max;
       lines[max - 1] = `${lines[max - 1]}…`;
