@@ -2,14 +2,16 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { Button, Card, Ltr } from "@fastgo/ui";
+import { Button, Card } from "@fastgo/ui";
 import {
   fetchRecurringRounds,
   stopRecurringRound,
   type RecurringRound,
 } from "@/lib/recurring-rounds";
-import type { RoundRefusal } from "@/lib/rounds";
+import { todayTunis } from "@/lib/dates";
+import { startInstant, type RoundRefusal } from "@/lib/rounds";
 import { ConfirmDialog } from "../confirm-dialog";
+import { DateTime } from "../format";
 import { Loading, ReadError } from "../orders/read-states";
 import { useRead } from "../orders/use-read";
 import { useSession } from "../session";
@@ -79,7 +81,9 @@ export function RecurringList({
                     <bdi>{item.name}</bdi>
                   </h3>
                   <RecurringFacts
-                    time={<Ltr>{item.start_time}</Ltr>}
+                    time={
+                      <DateTime value={startInstant(todayTunis(), item.start_time)} style="time" />
+                    }
                     weekdays={item.weekdays}
                     average={item.average_parcels}
                   />

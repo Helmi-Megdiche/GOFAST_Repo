@@ -1614,6 +1614,42 @@ const DEFS: Record<string, Def> = {
       url: "/v1/accounting-export?kind=payments&from=2026-12-01&to=2026-12-31",
     }),
   },
+  // XA10 (GES-05): the trial balance and the month closing of screen A24.
+  getAccountingBalance: {
+    success: 200,
+    prepare: async () => ({
+      method: "GET",
+      url: "/v1/accounting-balance?from=2026-12-01&to=2026-12-31",
+    }),
+  },
+  listAccountingMonths: {
+    success: 200,
+    prepare: async () => ({ method: "GET", url: "/v1/accounting-months" }),
+  },
+  closeAccountingMonth: {
+    success: 200,
+    prepare: async () => {
+      // A month long past: what the other operations write is dated today or yesterday and stays in an open month.
+      if (!(await q("select 1 from gestion.invoices where issued_at < '2020-01-01'")).rowCount) {
+        const invoice = await newInvoice(actors.individual!);
+        await q("begin");
+        await q("set local session_replication_role = replica");
+        await q("update gestion.invoices set issued_at = '2019-01-15T10:00:00Z' where id = $1", [
+          invoice,
+        ]);
+        await q("commit");
+      }
+      const month = (await q("select to_char(gestion.accounting_next_month(), 'YYYY-MM') as m"))
+        .rows[0].m as string;
+      return {
+        method: "POST",
+        url: `/v1/accounting-months/${month}/close`,
+        body: { bank_checked: true },
+        snapshot: async () =>
+          String((await q("select count(*) as n from gestion.accounting_closings")).rows[0].n),
+      };
+    },
+  },
   // XA9 (GES-05): the journals and the ledger of screen A24.
   getAccountingJournal: {
     success: 200,

@@ -35,6 +35,8 @@ export const paymentErrorOf = (
     if (hint === "keyReused") return new ApiError("KEY_REUSED");
     if (hint === "futureDate")
       return new ApiError("RULE_REFUSED", [{ name: "paid_on", reason: "futureDate" }]);
+    if (hint === "monthClosed")
+      return new ApiError("RULE_REFUSED", [{ name: "paid_on", reason: "monthClosed" }]);
     if (hint === "required")
       return new ApiError("VALIDATION_FAILED", [{ name: field, reason: "required" }]);
     // GH-358: an unknown or missing hint is a fault of ours, not of the amount: unmapped, so a logged 500.

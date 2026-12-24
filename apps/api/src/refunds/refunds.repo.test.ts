@@ -9,4 +9,11 @@ describe("INV4 R608: what create_refund raises, as the API's errors", () => {
     expect(refundErrorOf({ code: "22023", hint: "somethingNew" })).toBeUndefined();
     expect(refundErrorOf({ code: "22023" })).toBeUndefined();
   });
+
+  it("GES-05 a day in a closed month is 422 on refunded_on", () => {
+    expect(refundErrorOf({ code: "22023", hint: "monthClosed" })).toMatchObject({
+      code: "RULE_REFUSED",
+      fields: [{ name: "refunded_on", reason: "monthClosed" }],
+    });
+  });
 });

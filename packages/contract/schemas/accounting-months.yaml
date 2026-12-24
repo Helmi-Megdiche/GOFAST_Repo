@@ -1,0 +1,122 @@
+# XA10 (GES-05): the trial balance and the month closing. Names are unique across all schema files.
+AccountingBalanceLine:
+  type: object
+  required: [account, account_code, opening, debit_millimes, credit_millimes, closing]
+  additionalProperties: false
+  properties:
+    account: { $ref: "accounting-ledger.yaml#/LedgerAccountKey" }
+    account_code: { $ref: "accounting-ledger.yaml#/LedgerAccountCode" }
+    opening:
+      allOf: [{ $ref: "accounting-ledger.yaml#/LedgerBalance" }]
+      description: The balance at the start of the first day.
+    debit_millimes: { $ref: "common.yaml#/Money" }
+    credit_millimes: { $ref: "common.yaml#/Money" }
+    closing:
+      allOf: [{ $ref: "accounting-ledger.yaml#/LedgerBalance" }]
+      description: The balance at the end of the last day.
+AccountingBalance:
+  type: object
+  description: The two amounts of each total are always equal.
+  required: [items, opening, movements, closing]
+  additionalProperties: false
+  properties:
+    items:
+      type: array
+      description: Every account, in the order of the ledger, those with no amount included.
+      items: { $ref: "#/AccountingBalanceLine" }
+    opening:
+      allOf: [{ $ref: "accounting-ledger.yaml#/LedgerTotals" }]
+      description: The sum of the opening balances on each side.
+    movements:
+      allOf: [{ $ref: "accounting-ledger.yaml#/LedgerTotals" }]
+      description: The debits and credits of the period.
+    closing:
+      allOf: [{ $ref: "accounting-ledger.yaml#/LedgerTotals" }]
+      description: The sum of the closing balances on each side.
+AccountingMonthKey:
+  type: string
+  description: A month, `YYYY-MM` in Africa/Tunis.
+  pattern: "^20[0-9]{2}-(0[1-9]|1[0-2])$"
+AccountingMonthChecks:
+  type: object
+  description: What is still open among the records dated up to the end of the month. "Banque pointée" of A24 is the accountant's word and has no figure.
+  required: [open_cash_sessions, undecided_counts, ttn_pending]
+  additionalProperties: false
+  properties:
+    open_cash_sessions:
+      type: integer
+      minimum: 0
+      description: Cash sessions with driver cash of the month that no cashier has counted yet.
+    undecided_counts:
+      type: integer
+      minimum: 0
+      description: Counts not settled yet (the driver has not answered, or a gap waits for its decision). Whatever is decided, the entries stay the same.
+    ttn_pending:
+      type: integer
+      minimum: 0
+      description: Invoices and credit notes TTN has not accepted (waiting or rejected).
+AccountingMonthNext:
+  type: object
+  required: [month, ended, checks]
+  additionalProperties: false
+  properties:
+    month: { $ref: "#/AccountingMonthKey" }
+    ended:
+      { type: boolean, description: False while the month is not over; it cannot be closed yet. }
+    checks: { $ref: "#/AccountingMonthChecks" }
+AccountingClosing:
+  type: object
+  required: [month, closed_by, closed_at, checks, reopened]
+  additionalProperties: false
+  properties:
+    month: { $ref: "#/AccountingMonthKey" }
+    closed_by: { $ref: "cash.yaml#/CashParty" }
+    closed_at: { $ref: "common.yaml#/UtcTimestamp" }
+    checks:
+      allOf: [{ $ref: "#/AccountingMonthChecks" }]
+      description: As they were at the closing.
+    reopened:
+      description: Null while the month is closed.
+      oneOf: [{ $ref: "#/AccountingReopening" }, { type: "null" }]
+AccountingReopening:
+  type: object
+  required: [by, at, reason]
+  additionalProperties: false
+  properties:
+    by: { $ref: "cash.yaml#/CashParty" }
+    at: { $ref: "common.yaml#/UtcTimestamp" }
+    reason: { type: string }
+AccountingMonths:
+  type: object
+  required: [closed_through, next, closings]
+  additionalProperties: false
+  properties:
+    closed_through:
+      type: [string, "null"]
+      format: date
+      description: The last closed day. Null while no month is closed.
+    next:
+      description: The month to close next. Null while the platform holds no record.
+      oneOf: [{ $ref: "#/AccountingMonthNext" }, { type: "null" }]
+    closings:
+      type: array
+      maxItems: 24
+      items: { $ref: "#/AccountingClosing" }
+AccountingMonthClose:
+  type: object
+  required: [bank_checked]
+  additionalProperties: false
+  properties:
+    bank_checked:
+      type: boolean
+      const: true
+      description: The accountant checked the bank account against its statement ("Banque pointée").
+    open_cash_accepted:
+      type: boolean
+      description: Needed when `open_cash_sessions` is above 0. The drivers can then no longer correct that cash.
+AccountingMonthReopen:
+  type: object
+  required: [reason]
+  additionalProperties: false
+  properties:
+    reason: { type: string, minLength: 1, maxLength: 500 }

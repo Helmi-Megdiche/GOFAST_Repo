@@ -4,7 +4,7 @@ import { useTranslations } from "next-intl";
 import { Ltr } from "@fastgo/ui";
 import { useDaysText } from "./use-days";
 
-/** "09:30, Tous les jours, 12 colis en moyenne". */
+/** "Tous les jours, 9 h 30, 12 colis en moyenne". */
 export function RecurringFacts({
   time,
   weekdays,
@@ -19,9 +19,9 @@ export function RecurringFacts({
   const separator = t("separator");
   return (
     <p className="text-sm text-muted">
-      {time}
-      {separator}
       {days(weekdays)}
+      {separator}
+      {time}
       {average === null ? null : (
         <>
           {separator}

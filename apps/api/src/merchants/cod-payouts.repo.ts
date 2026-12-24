@@ -35,7 +35,7 @@ export const codPayoutErrorOf = (error: unknown): ApiError | undefined => {
       return new ApiError("VALIDATION_FAILED", [{ name: "payout_on", reason: "notTuesday" }]);
     if (hint === "required")
       return new ApiError("VALIDATION_FAILED", [{ name: "reference", reason: "required" }]);
-    if (hint === "futureDate" || hint === "beforePayout")
+    if (hint === "futureDate" || hint === "beforePayout" || hint === "monthClosed")
       return new ApiError("RULE_REFUSED", [{ name: "transferred_on", reason: hint }]);
   }
   return definerErrorOf(error);

@@ -43,6 +43,7 @@ export type Refusal =
   | "exceedsInvoice"
   | "exceedsDue"
   | "futureDate"
+  | "monthClosed"
   | "invoiceNotFound"
   | "proofExists"
   | "cashSessionPayment"
@@ -75,6 +76,7 @@ export function refusalOf(status: number, body: unknown): Refusal | null {
       "exceedsInvoice",
       "exceedsDue",
       "futureDate",
+      "monthClosed",
       "invoiceNotFound",
       "cashSessionPayment",
       "infected",

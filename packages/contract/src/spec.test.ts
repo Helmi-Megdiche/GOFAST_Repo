@@ -737,6 +737,39 @@ describe("GH-49 driver routes", () => {
       "none",
       "addition",
     ],
+    // XA10 (GES-05, DR02): the trial balance and the month closing of A24.
+    [
+      "getAccountingBalance",
+      "GET",
+      "/v1/accounting-balance",
+      ["management", "operations", "accountant", "admin"],
+      "none",
+      "addition",
+    ],
+    [
+      "listAccountingMonths",
+      "GET",
+      "/v1/accounting-months",
+      ["management", "operations", "accountant", "admin"],
+      "none",
+      "addition",
+    ],
+    [
+      "closeAccountingMonth",
+      "POST",
+      "/v1/accounting-months/{month}/close",
+      ["accountant"],
+      "state",
+      "addition",
+    ],
+    [
+      "reopenAccountingMonth",
+      "POST",
+      "/v1/accounting-months/{month}/reopen",
+      ["management"],
+      "state",
+      "addition",
+    ],
     // BOR9 (BO-17, DR32): the orders report of A29.
     [
       "getOrdersReport",

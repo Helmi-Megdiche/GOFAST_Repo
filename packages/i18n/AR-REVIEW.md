@@ -350,14 +350,19 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.accounting.allJournals` | كل اليوميات | Tous les journaux | [ ] |
 | `backoffice.accounting.balance.credit` | <amount></amount> <side>دائن</side> | <amount></amount> <side>Créditeur</side> | [ ] |
 | `backoffice.accounting.balance.debit` | <amount></amount> <side>مدين</side> | <amount></amount> <side>Débiteur</side> | [ ] |
+| `backoffice.accounting.balanceCaption` | ميزان مراجعة الحسابات | Balance des comptes | [ ] |
+| `backoffice.accounting.balanceTotal` | المجموع | Total | [ ] |
+| `backoffice.accounting.closedBadge` | مقفل | Clôturé | [ ] |
 | `backoffice.accounting.closing` | الرصيد الختامي | Solde de clôture | [ ] |
 | `backoffice.accounting.columns.account` | الحساب | Compte | [ ] |
 | `backoffice.accounting.columns.balance` | الرصيد | Solde | [ ] |
+| `backoffice.accounting.columns.closing` | رصيد آخر المدة | Solde de clôture | [ ] |
 | `backoffice.accounting.columns.credit` | دائن | Crédit | [ ] |
 | `backoffice.accounting.columns.date` | التاريخ | Date | [ ] |
 | `backoffice.accounting.columns.debit` | مدين | Débit | [ ] |
 | `backoffice.accounting.columns.journal` | اليومية | Journal | [ ] |
 | `backoffice.accounting.columns.label` | البيان | Libellé | [ ] |
+| `backoffice.accounting.columns.opening` | رصيد أول المدة | Solde d'ouverture | [ ] |
 | `backoffice.accounting.emptyJournal` | لا توجد قيود في هذه الفترة. | Aucune écriture sur cette période. | [ ] |
 | `backoffice.accounting.emptyLedger` | لا توجد حركات على هذا الحساب في هذه الفترة. | Aucun mouvement sur ce compte pour cette période. | [ ] |
 | `backoffice.accounting.error` | تعذّر تحميل القيود. | Impossible de charger les écritures. | [ ] |
@@ -381,6 +386,56 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.accounting.journals.sales` | المبيعات | Ventes | [ ] |
 | `backoffice.accounting.ledgerCaption` | حركات الحساب | Mouvements du compte | [ ] |
 | `backoffice.accounting.loading` | جارٍ تحميل القيود… | Chargement des écritures… | [ ] |
+| `backoffice.accounting.months.acceptCash` | الإقفال مع بقاء هذه النقود دون عدّ | Clôturer avec ces espèces non comptées | [ ] |
+| `backoffice.accounting.months.acceptCashHint` | لن يتمكّن السائقون بعد ذلك من تصحيح هذه النقود. | Les livreurs ne pourront plus corriger ces espèces. | [ ] |
+| `backoffice.accounting.months.bankChecked` | تمّت مطابقة البنك | Banque pointée | [ ] |
+| `backoffice.accounting.months.block.bank` | ضع علامة على «تمّت مطابقة البنك» لتتمكّن من الإقفال. | Cochez « Banque pointée » pour clôturer. | [ ] |
+| `backoffice.accounting.months.block.cash` | وافق على النقود غير المعدودة لتتمكّن من الإقفال. | Acceptez les espèces non comptées pour clôturer. | [ ] |
+| `backoffice.accounting.months.block.running` | لم ينته الشهر: يمكن إقفاله ابتداءً من <date></date>. | Le mois n'est pas fini : clôture possible à partir du <date></date>. | [ ] |
+| `backoffice.accounting.months.cancel` | إلغاء | Annuler | [ ] |
+| `backoffice.accounting.months.checks.cashDone` | تمّ عدّ كل الصناديق | Toutes les caisses sont comptées | [ ] |
+| `backoffice.accounting.months.checks.cashLink` | عرض الصناديق | Voir les caisses | [ ] |
+| `backoffice.accounting.months.checks.counts` | {count, plural, zero {<n>#</n> عملية عدّ للتسوية} one {عملية عدّ واحدة (<n>#</n>) للتسوية} two {عمليتا عدّ (<n>#</n>) للتسوية} few {<n>#</n> عمليات عدّ للتسوية} many {<n>#</n> عملية عدّ للتسوية} other {<n>#</n> عملية عدّ للتسوية}} | {count, plural, one {<n>#</n> comptage à régler} other {<n>#</n> comptages à régler}} | [ ] |
+| `backoffice.accounting.months.checks.countsDone` | تمّت تسوية كل عمليات العدّ | Tous les comptages sont réglés | [ ] |
+| `backoffice.accounting.months.checks.openCash` | {count, plural, zero {<n>#</n> صندوق لم يُعدّ بعد} one {صندوق واحد (<n>#</n>) لم يُعدّ بعد} two {صندوقان (<n>#</n>) لم يُعدّا بعد} few {<n>#</n> صناديق لم تُعدّ بعد} many {<n>#</n> صندوقًا لم يُعدّ بعد} other {<n>#</n> صندوق لم يُعدّ بعد}} | {count, plural, one {<n>#</n> caisse pas encore comptée} other {<n>#</n> caisses pas encore comptées}} | [ ] |
+| `backoffice.accounting.months.checks.ttn` | {count, plural, zero {<n>#</n> وثيقة في انتظار TTN} one {فاتورة أو إشعار دائن واحد (<n>#</n>) في انتظار TTN} two {وثيقتان (<n>#</n>) في انتظار TTN} few {<n>#</n> فواتير أو إشعارات دائن في انتظار TTN} many {<n>#</n> فاتورة أو إشعار دائن في انتظار TTN} other {<n>#</n> فاتورة أو إشعار دائن في انتظار TTN}} | {count, plural, one {<n>#</n> facture ou avoir attend TTN} other {<n>#</n> factures ou avoirs attendent TTN}} | [ ] |
+| `backoffice.accounting.months.checks.ttnDone` | قبلت TTN الفواتير وإشعارات الدائن | TTN a accepté les factures et les avoirs | [ ] |
+| `backoffice.accounting.months.close` | إقفال الشهر | Clôturer le mois | [ ] |
+| `backoffice.accounting.months.closeDialog.sending` | جارٍ الإقفال… | Clôture… | [ ] |
+| `backoffice.accounting.months.closeDialog.text` | لن يمكن بعد ذلك تأريخ أي قيد في هذا الشهر. أي تصحيح لاحق يُسجّل في الشهر المفتوح. الإدارة وحدها يمكنها إعادة فتحه. | Plus aucune écriture ne pourra être datée de ce mois. Une correction ultérieure ira dans le mois ouvert. Seule la Direction peut le rouvrir. | [ ] |
+| `backoffice.accounting.months.closeDialog.title` | إقفال {month}؟ | Clôturer {month} ? | [ ] |
+| `backoffice.accounting.months.closed` | مقفل | Clôturé | [ ] |
+| `backoffice.accounting.months.closedBy` | أقفله <bdi>{name}</bdi> في <time></time> | Clôturé par <bdi>{name}</bdi> le <time></time> | [ ] |
+| `backoffice.accounting.months.closedDone` | تمّ إقفال {month}. | {month} est clôturé. | [ ] |
+| `backoffice.accounting.months.done` | تمّ: | Fait : | [ ] |
+| `backoffice.accounting.months.error` | تعذّر تحميل الإقفال. | Impossible de charger la clôture. | [ ] |
+| `backoffice.accounting.months.lastClosed` | آخر الأشهر المقفلة | Derniers mois clôturés | [ ] |
+| `backoffice.accounting.months.loading` | جارٍ تحميل الإقفال… | Chargement de la clôture… | [ ] |
+| `backoffice.accounting.months.none` | لا يوجد شهر للإقفال | Aucun mois à clôturer | [ ] |
+| `backoffice.accounting.months.reason` | السبب: <bdi>{reason}</bdi> | Motif : <bdi>{reason}</bdi> | [ ] |
+| `backoffice.accounting.months.refusals.busy` | يجري الآن تسجيل قيود. أعد المحاولة بعد لحظات. | Des écritures sont en cours d'enregistrement. Redemandez dans un instant. | [ ] |
+| `backoffice.accounting.months.refusals.forbidden` | دورك لا يسمح بتنفيذ هذا الإجراء. | Votre rôle n'a pas le droit d'effectuer cette action. | [ ] |
+| `backoffice.accounting.months.refusals.invalid` | رُفض الطلب. حدّث الصفحة. | La demande a été refusée. Actualisez la page. | [ ] |
+| `backoffice.accounting.months.refusals.notClosed` | هذا الشهر غير مقفل. أغلق هذه النافذة للتحديث. | Ce mois n'est pas clôturé. Fermez cette fenêtre pour actualiser. | [ ] |
+| `backoffice.accounting.months.refusals.notLast` | يوجد شهر أحدث مقفل: لا يمكن إعادة فتح إلا الأخير. أغلق هذه النافذة للتحديث. | Un mois plus récent est clôturé : seul le dernier peut être rouvert. Fermez cette fenêtre pour actualiser. | [ ] |
+| `backoffice.accounting.months.refusals.notNext` | ليس هذا هو الشهر التالي للإقفال. تُقفل الأشهر بالترتيب. أغلق هذه النافذة للتحديث. | Ce mois n'est pas le prochain à clôturer. Les mois se clôturent dans l'ordre. Fermez cette fenêtre pour actualiser. | [ ] |
+| `backoffice.accounting.months.refusals.openCash` | توجد صناديق لم تُعدّ بعد. أغلق هذه النافذة للموافقة عليها أو لعدّها. | Des caisses ne sont pas encore comptées. Fermez cette fenêtre pour les accepter ou les compter. | [ ] |
+| `backoffice.accounting.months.refusals.running` | لم ينته الشهر: لا يمكن إقفاله بعد. | Le mois n'est pas fini : il ne peut pas encore être clôturé. | [ ] |
+| `backoffice.accounting.months.refusals.unavailable` | الخدمة لا تستجيب. أعد المحاولة. | Le service ne répond pas. Réessayez. | [ ] |
+| `backoffice.accounting.months.reopen` | إعادة الفتح | Rouvrir | [ ] |
+| `backoffice.accounting.months.reopenDialog.reason` | السبب | Motif | [ ] |
+| `backoffice.accounting.months.reopenDialog.reasonRequired` | السبب إجباري. | Le motif est obligatoire. | [ ] |
+| `backoffice.accounting.months.reopenDialog.sending` | جارٍ إعادة الفتح… | Réouverture… | [ ] |
+| `backoffice.accounting.months.reopenDialog.text` | سيمكن من جديد تأريخ قيود في هذا الشهر إلى حين إقفاله مرة أخرى. | Des écritures pourront de nouveau être datées de ce mois, jusqu'à sa nouvelle clôture. | [ ] |
+| `backoffice.accounting.months.reopenDialog.title` | إعادة فتح {month}؟ | Rouvrir {month} ? | [ ] |
+| `backoffice.accounting.months.reopened` | أُعيد فتحه | Rouvert | [ ] |
+| `backoffice.accounting.months.reopenedBy` | أعاد فتحه <bdi>{name}</bdi> في <time></time> | Rouvert par <bdi>{name}</bdi> le <time></time> | [ ] |
+| `backoffice.accounting.months.reopenedDone` | أُعيد فتح {month}. | {month} est rouvert. | [ ] |
+| `backoffice.accounting.months.retry` | إعادة المحاولة | Réessayer | [ ] |
+| `backoffice.accounting.months.showAll` | عرض الكل (<n>{count}</n>) | Tout afficher (<n>{count}</n>) | [ ] |
+| `backoffice.accounting.months.showLess` | عرض أقل | Afficher moins | [ ] |
+| `backoffice.accounting.months.title` | قبل الإقفال | Avant la clôture | [ ] |
+| `backoffice.accounting.months.todo` | للإنجاز: | À faire : | [ ] |
 | `backoffice.accounting.note` | دليل الحسابات ينتظر مصادقة الخبير المحاسب. [COMPTE]: رقم الحساب لم يُحدَّد بعد. | Plan comptable à valider avec l'expert-comptable. [COMPTE] : le numéro du compte n'est pas encore fixé. | [ ] |
 | `backoffice.accounting.opening` | الرصيد الافتتاحي | Solde d'ouverture | [ ] |
 | `backoffice.accounting.period` | الفترة | Période | [ ] |
@@ -395,6 +450,9 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.accounting.source.payment` | تسوية{hasReference, select, yes { <reference></reference>} other {}}{hasDocument, select, yes { للفاتورة <document></document>} other {}}{hasParty, select, yes { · <party></party>} other {}} | Règlement{hasReference, select, yes { <reference></reference>} other {}}{hasDocument, select, yes { de <document></document>} other {}}{hasParty, select, yes { · <party></party>} other {}} | [ ] |
 | `backoffice.accounting.source.paymentCancel` | إلغاء التسوية{hasReference, select, yes { <reference></reference>} other {}}{hasDocument, select, yes { للفاتورة <document></document>} other {}}{hasParty, select, yes { · <party></party>} other {}} | Annulation du règlement{hasReference, select, yes { <reference></reference>} other {}}{hasDocument, select, yes { de <document></document>} other {}}{hasParty, select, yes { · <party></party>} other {}} | [ ] |
 | `backoffice.accounting.source.refund` | استرداد{hasReference, select, yes { <reference></reference>} other {}}{hasDocument, select, yes { لإشعار الدائن <document></document>} other {}}{hasParty, select, yes { · <party></party>} other {}} | Remboursement{hasReference, select, yes { <reference></reference>} other {}}{hasDocument, select, yes { de l'avoir <document></document>} other {}}{hasParty, select, yes { · <party></party>} other {}} | [ ] |
+| `backoffice.accounting.subtitle.closing` | {month}، في طور الإقفال | {month}, en cours de clôture | [ ] |
+| `backoffice.accounting.subtitle.running` | {month}، الشهر الجاري | {month}, mois en cours | [ ] |
+| `backoffice.accounting.tabs.balance` | ميزان المراجعة | Balance | [ ] |
 | `backoffice.accounting.tabs.journal` | دفتر اليومية | Journal | [ ] |
 | `backoffice.accounting.tabs.ledger` | دفتر الأستاذ | Grand livre | [ ] |
 | `backoffice.accounting.tabsLabel` | عروض المحاسبة | Vues comptables | [ ] |
@@ -466,6 +524,8 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.actions.account_google_claimed` | استرجاع حساب عبر Google | Compte repris avec Google | [ ] |
 | `backoffice.audit.actions.account_google_created` | إنشاء حساب عبر Google | Compte créé avec Google | [ ] |
 | `backoffice.audit.actions.account_google_joined` | ربط الحساب بـ Google | Compte lié à Google | [ ] |
+| `backoffice.audit.actions.accountingMonthClosed` | إقفال شهر محاسبي | Mois comptable clôturé | [ ] |
+| `backoffice.audit.actions.accountingMonthReopened` | إعادة فتح شهر محاسبي | Mois comptable rouvert | [ ] |
 | `backoffice.audit.actions.autoDispatchOffered` | مهمة معروضة آليًا | Mission proposée automatiquement | [ ] |
 | `backoffice.audit.actions.cashCeilingApproved` | الموافقة على تجاوز سقف النقود | Dépassement du plafond d'espèces approuvé | [ ] |
 | `backoffice.audit.actions.cashCollected` | تحصيل نقدي | Encaissement en espèces | [ ] |
@@ -578,6 +638,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.dialog.title` | تفاصيل الإدخال | Détail de l'entrée | [ ] |
 | `backoffice.audit.empty` | لا توجد عمليات في هذه الفترة. | Aucune action sur cette période. | [ ] |
 | `backoffice.audit.entities.account` | حساب | Compte | [ ] |
+| `backoffice.audit.entities.accountingMonth` | شهر محاسبي | Mois comptable | [ ] |
 | `backoffice.audit.entities.cash_session` | صندوق | Caisse | [ ] |
 | `backoffice.audit.entities.codPayout` | تحويل الدفع عند الاستلام | Reversement COD | [ ] |
 | `backoffice.audit.entities.company` | شركة | Société | [ ] |
@@ -2426,6 +2487,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.invoices.errors.invalidType` | يجب أن تكون وثيقة الإثبات بصيغة PDF أو JPEG أو PNG. | Le justificatif doit être un PDF, un JPEG ou un PNG. | [ ] |
 | `backoffice.invoices.errors.invoiceNotFound` | لا توجد فاتورة بهذا الرقم. | Aucune facture ne porte ce numéro. | [ ] |
 | `backoffice.invoices.errors.keyReused` | سبق إرسال هذا الطلب بمحتوى مختلف. أعد تحميل الصفحة. | Cette demande a déjà été envoyée avec un autre contenu. Rechargez la page. | [ ] |
+| `backoffice.invoices.errors.monthClosed` | شهر هذا التاريخ مقفل. اختر تاريخًا من الشهر المفتوح. | Le mois de cette date est clôturé. Choisissez une date du mois ouvert. | [ ] |
 | `backoffice.invoices.errors.notFound` | العنصر غير موجود. أعد تحميل الصفحة. | Élément introuvable. Actualisez la page. | [ ] |
 | `backoffice.invoices.errors.proofExists` | لهذه الدفعة وثيقة إثبات بالفعل. | Ce règlement a déjà un justificatif. | [ ] |
 | `backoffice.invoices.errors.reasonRequired` | السبب إلزامي. | Le motif est obligatoire. | [ ] |
@@ -2496,6 +2558,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.merchantErrors.futureDate` | لا يمكن أن يكون تاريخ التحويل في المستقبل. | La date du virement ne peut pas être dans le futur. | [ ] |
 | `backoffice.merchantErrors.invalid` | المعلومات المرسلة غير صالحة. | Les informations envoyées ne sont pas valides. | [ ] |
 | `backoffice.merchantErrors.keyReused` | سبق إرسال هذا الطلب بمحتوى مختلف. أعد تحميل الصفحة. | Cette demande a déjà été envoyée avec un autre contenu. Rechargez la page. | [ ] |
+| `backoffice.merchantErrors.monthClosed` | شهر هذا التاريخ مقفل. اختر تاريخًا من الشهر المفتوح. | Le mois de cette date est clôturé. Choisissez une date du mois ouvert. | [ ] |
 | `backoffice.merchantErrors.notDraft` | هذا العقد لم يعد مسودة. | Ce contrat n'est plus un brouillon. | [ ] |
 | `backoffice.merchantErrors.notFound` | العنصر غير موجود. حدّث الصفحة. | Élément introuvable. Actualisez la page. | [ ] |
 | `backoffice.merchantErrors.notPrepared` | هذا المبلغ لم يعد في انتظار التحويل. | Ce reversement n'est plus à virer. | [ ] |
@@ -2503,6 +2566,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.merchantErrors.required` | يوجد حقل إلزامي فارغ. | Un champ obligatoire est vide. | [ ] |
 | `backoffice.merchantErrors.stale` | تغيّرت الحالة في الأثناء. حدّث الصفحة. | L'état a changé entre-temps. Actualisez la page. | [ ] |
 | `backoffice.merchantErrors.tooEarly` | لم يحن هذا الثلاثاء بعد. | Ce mardi n'est pas encore arrivé. | [ ] |
+| `backoffice.merchantErrors.tuesdayMonthClosed` | شهر هذا الثلاثاء مقفل. حضّر تحويل الثلاثاء الموالي. | Le mois de ce mardi est clôturé. Préparez le reversement du mardi suivant. | [ ] |
 | `backoffice.merchantErrors.unavailable` | الخدمة لا تستجيب. أعد المحاولة. | Le service ne répond pas. Réessayez. | [ ] |
 | `backoffice.meta.title` | فضاء فرق GOFAST | Espace équipes GOFAST | [ ] |
 | `backoffice.nav.groups.administration` | الإشراف | Administration | [ ] |
@@ -3735,7 +3799,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.rounds.recurring.due.readError` | تعذّر فتح الجولة. أعد المحاولة. | Impossible d'ouvrir la tournée. Réessayez. | [ ] |
 | `backoffice.rounds.recurring.due.reading` | جارٍ الفتح… | Ouverture… | [ ] |
 | `backoffice.rounds.recurring.due.title` | <name></name>، متكررة | <name></name>, récurrente | [ ] |
-| `backoffice.rounds.recurring.due.waiting` | {count, plural, =0 {لا توجد طلبية للاستلام حاليًا} one {طلبية واحدة للاستلام} two {طلبيتان للاستلام} few {<n>#</n> طلبيات للاستلام} many {<n>#</n> طلبية للاستلام} other {<n>#</n> طلبية للاستلام}} | {count, plural, =0 {Aucune commande à ramasser pour le moment} one {<n>#</n> commande à ramasser} other {<n>#</n> commandes à ramasser}} | [ ] |
+| `backoffice.rounds.recurring.due.waiting` | {count, plural, =0 {لا توجد طلبية للاستلام حاليًا} one {طلبية واحدة للاستلام} two {طلبيتان للاستلام} few {<n>#</n> طلبيات للاستلام} many {<n>#</n> طلبية للاستلام} other {<n>#</n> طلبية للاستلام}} | {count, plural, =0 {Aucune commande à collecter pour le moment} one {<n>#</n> commande à collecter} other {<n>#</n> commandes à collecter}} | [ ] |
 | `backoffice.rounds.recurring.editor.dateLocked` | اليوم هو يوم الجولة المتكررة. | Le jour est celui de la tournée récurrente. | [ ] |
 | `backoffice.rounds.recurring.editor.left` | {count, plural, one {طلبية واحدة في الانتظار لا تتسع لها الجولة} two {طلبيتان في الانتظار لا تتسع لهما الجولة} few {<n>#</n> طلبيات في الانتظار لا تتسع لها الجولة} many {<n>#</n> طلبية في الانتظار لا تتسع لها الجولة} other {<n>#</n> طلبية في الانتظار لا تتسع لها الجولة}} (50 محطة على الأكثر). | {count, plural, one {<n>#</n> commande en attente ne tient pas dans la tournée} other {<n>#</n> commandes en attente ne tiennent pas dans la tournée}} (50 arrêts au plus). | [ ] |
 | `backoffice.rounds.recurring.everyDay` | كل يوم | Tous les jours | [ ] |
@@ -3746,9 +3810,10 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.rounds.recurring.form.forbidden` | دورك لا يسمح بتعديل الجولات المتكررة. | Votre rôle ne peut pas modifier les tournées récurrentes. | [ ] |
 | `backoffice.rounds.recurring.form.leaveText` | ستضيع تغييرات الجولة المتكررة. | Les changements de la tournée récurrente seront perdus. | [ ] |
 | `backoffice.rounds.recurring.form.loadingMerchants` | جارٍ تحميل التجار… | Chargement des commerçants… | [ ] |
-| `backoffice.rounds.recurring.form.merchants` | التجار الذين يتم الاستلام منهم | Commerçants à ramasser | [ ] |
+| `backoffice.rounds.recurring.form.merchants` | التجار الذين يتم الاستلام منهم | Commerçants chez qui collecter | [ ] |
 | `backoffice.rounds.recurring.form.merchantsError` | تعذّر تحميل التجار. | Impossible de charger les commerçants. | [ ] |
 | `backoffice.rounds.recurring.form.merchantsRequired` | اختر تاجرًا واحدًا على الأقل. | Choisissez au moins un commerçant. | [ ] |
+| `backoffice.rounds.recurring.form.nameHint` | 60 حرفًا على الأكثر. | 60 caractères au plus. | [ ] |
 | `backoffice.rounds.recurring.form.noMatch` | لا يوجد تاجر مطابق. | Aucun commerçant ne correspond. | [ ] |
 | `backoffice.rounds.recurring.form.noMerchants` | لا يوجد تاجر نشط. | Aucun commerçant actif. | [ ] |
 | `backoffice.rounds.recurring.form.notAMerchant` | <name></name> لم يعد تاجرًا نشطًا. ألغِ اختياره ثم احفظ. | <name></name> n'est plus un commerçant actif. Décochez ce commerçant puis enregistrez. | [ ] |

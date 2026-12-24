@@ -3852,7 +3852,8 @@
         "tooLarge": "Le justificatif dépasse 5 Mo.",
         "scanDown": "L'analyse du fichier est indisponible. Réessayez dans un instant.",
         "invalid": "Les informations envoyées ne sont pas valides.",
-        "unavailable": "Le service ne répond pas. Réessayez."
+        "unavailable": "Le service ne répond pas. Réessayez.",
+        "monthClosed": "Le mois de cette date est clôturé. Choisissez une date du mois ouvert."
       },
       "pdf": {
         "label": "PDF",
@@ -4073,7 +4074,8 @@
       "tabsLabel": "Vues comptables",
       "tabs": {
         "journal": "Journal",
-        "ledger": "Grand livre"
+        "ledger": "Grand livre",
+        "balance": "Balance"
       },
       "period": "Période",
       "journalLabel": "Journal",
@@ -4105,7 +4107,9 @@
         "label": "Libellé",
         "debit": "Débit",
         "credit": "Crédit",
-        "balance": "Solde"
+        "balance": "Solde",
+        "opening": "Solde d'ouverture",
+        "closing": "Solde de clôture"
       },
       "journalCaption": "Écritures de la période",
       "ledgerCaption": "Mouvements du compte",
@@ -4137,7 +4141,76 @@
       "emptyLedger": "Aucun mouvement sur ce compte pour cette période.",
       "error": "Impossible de charger les écritures.",
       "rejected": "La demande a été refusée. Vérifiez la période.",
-      "retry": "Réessayer"
+      "retry": "Réessayer",
+      "balanceCaption": "Balance des comptes",
+      "balanceTotal": "Total",
+      "closedBadge": "Clôturé",
+      "subtitle": {
+        "closing": "{month}, en cours de clôture",
+        "running": "{month}, mois en cours"
+      },
+      "months": {
+        "title": "Avant la clôture",
+        "loading": "Chargement de la clôture…",
+        "error": "Impossible de charger la clôture.",
+        "retry": "Réessayer",
+        "none": "Aucun mois à clôturer",
+        "done": "Fait :",
+        "todo": "À faire :",
+        "checks": {
+          "cashDone": "Toutes les caisses sont comptées",
+          "openCash": "{count, plural, one {<n>#</n> caisse pas encore comptée} other {<n>#</n> caisses pas encore comptées}}",
+          "cashLink": "Voir les caisses",
+          "countsDone": "Tous les comptages sont réglés",
+          "counts": "{count, plural, one {<n>#</n> comptage à régler} other {<n>#</n> comptages à régler}}",
+          "ttnDone": "TTN a accepté les factures et les avoirs",
+          "ttn": "{count, plural, one {<n>#</n> facture ou avoir attend TTN} other {<n>#</n> factures ou avoirs attendent TTN}}"
+        },
+        "bankChecked": "Banque pointée",
+        "acceptCash": "Clôturer avec ces espèces non comptées",
+        "acceptCashHint": "Les livreurs ne pourront plus corriger ces espèces.",
+        "close": "Clôturer le mois",
+        "cancel": "Annuler",
+        "block": {
+          "running": "Le mois n'est pas fini : clôture possible à partir du <date></date>.",
+          "cash": "Acceptez les espèces non comptées pour clôturer.",
+          "bank": "Cochez « Banque pointée » pour clôturer."
+        },
+        "closeDialog": {
+          "title": "Clôturer {month} ?",
+          "text": "Plus aucune écriture ne pourra être datée de ce mois. Une correction ultérieure ira dans le mois ouvert. Seule la Direction peut le rouvrir.",
+          "sending": "Clôture…"
+        },
+        "closedDone": "{month} est clôturé.",
+        "lastClosed": "Derniers mois clôturés",
+        "closed": "Clôturé",
+        "reopened": "Rouvert",
+        "closedBy": "Clôturé par <bdi>{name}</bdi> le <time></time>",
+        "reopenedBy": "Rouvert par <bdi>{name}</bdi> le <time></time>",
+        "reason": "Motif : <bdi>{reason}</bdi>",
+        "showAll": "Tout afficher (<n>{count}</n>)",
+        "showLess": "Afficher moins",
+        "reopen": "Rouvrir",
+        "reopenDialog": {
+          "title": "Rouvrir {month} ?",
+          "text": "Des écritures pourront de nouveau être datées de ce mois, jusqu'à sa nouvelle clôture.",
+          "reason": "Motif",
+          "reasonRequired": "Le motif est obligatoire.",
+          "sending": "Réouverture…"
+        },
+        "reopenedDone": "{month} est rouvert.",
+        "refusals": {
+          "running": "Le mois n'est pas fini : il ne peut pas encore être clôturé.",
+          "notNext": "Ce mois n'est pas le prochain à clôturer. Les mois se clôturent dans l'ordre. Fermez cette fenêtre pour actualiser.",
+          "openCash": "Des caisses ne sont pas encore comptées. Fermez cette fenêtre pour les accepter ou les compter.",
+          "busy": "Des écritures sont en cours d'enregistrement. Redemandez dans un instant.",
+          "notClosed": "Ce mois n'est pas clôturé. Fermez cette fenêtre pour actualiser.",
+          "notLast": "Un mois plus récent est clôturé : seul le dernier peut être rouvert. Fermez cette fenêtre pour actualiser.",
+          "forbidden": "Votre rôle n'a pas le droit d'effectuer cette action.",
+          "invalid": "La demande a été refusée. Actualisez la page.",
+          "unavailable": "Le service ne répond pas. Réessayez."
+        }
+      }
     },
     "list": {
       "shown": "{count, plural, one {<n>#</n> élément affiché} other {<n>#</n> éléments affichés}}",
@@ -4159,7 +4232,9 @@
       "futureDate": "La date du virement ne peut pas être dans le futur.",
       "required": "Un champ obligatoire est vide.",
       "invalid": "Les informations envoyées ne sont pas valides.",
-      "unavailable": "Le service ne répond pas. Réessayez."
+      "unavailable": "Le service ne répond pas. Réessayez.",
+      "monthClosed": "Le mois de cette date est clôturé. Choisissez une date du mois ouvert.",
+      "tuesdayMonthClosed": "Le mois de ce mardi est clôturé. Préparez le reversement du mardi suivant."
     },
     "contracts": {
       "title": "Contrats et tarifs",
@@ -4929,6 +5004,8 @@
         "roundUpdated": "Tournée modifiée",
         "roundAssigned": "Tournée donnée à un livreur",
         "roundCanceled": "Tournée supprimée",
+        "accountingMonthClosed": "Mois comptable clôturé",
+        "accountingMonthReopened": "Mois comptable rouvert",
         "vehicle_created": "Véhicule ajouté",
         "vehicle_changed": "Véhicule modifié",
         "recurringRoundCreated": "Tournée récurrente créée",
@@ -4959,6 +5036,7 @@
         "promoCode": "Code promo",
         "document": "Document",
         "round": "Tournée",
+        "accountingMonth": "Mois comptable",
         "vehicle": "Véhicule",
         "recurringRound": "Tournée récurrente"
       },
@@ -6848,7 +6926,7 @@
           "label": "Tournées récurrentes du jour",
           "title": "<name></name>, récurrente",
           "planned": "Planifiée",
-          "waiting": "{count, plural, =0 {Aucune commande à ramasser pour le moment} one {<n>#</n> commande à ramasser} other {<n>#</n> commandes à ramasser}}",
+          "waiting": "{count, plural, =0 {Aucune commande à collecter pour le moment} one {<n>#</n> commande à collecter} other {<n>#</n> commandes à collecter}}",
           "prepare": "Préparer la tournée",
           "add": "Ajouter à la tournée",
           "reading": "Ouverture…",
@@ -6878,11 +6956,12 @@
           "sending": "Arrêt en cours…"
         },
         "form": {
+          "nameHint": "60 caractères au plus.",
           "titleNew": "Nouvelle tournée récurrente",
           "titleEdit": "Modifier la tournée récurrente <name></name>",
           "days": "Jours de la semaine",
           "time": "Heure de départ (heure de Tunis)",
-          "merchants": "Commerçants à ramasser",
+          "merchants": "Commerçants chez qui collecter",
           "search": "Chercher un commerçant",
           "chosen": "{count, plural, =0 {Aucun commerçant choisi} one {<n>#</n> commerçant choisi} other {<n>#</n> commerçants choisis}} (20 au plus)",
           "noMatch": "Aucun commerçant ne correspond.",

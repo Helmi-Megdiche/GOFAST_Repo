@@ -31,14 +31,14 @@ const QUERIES: Record<ExportQuery["kind"], (q: ExportQuery) => SQL> = {
       from gestion.credit_notes c join gestion.invoices i on i.id = c.invoice_id
      where c.status = 'issued' and ${instantIn(sql`c.issued_at`, q)}
      order by c.issued_at, c.number`,
-  // By the day paid, and a canceled payment also by the day of its cancel, so the reversal reaches the file of its own period (R608).
+  // By the day booked (XA10: `accounting_on` when the day paid was in a closed month, as the closing's entries), and a canceled payment also by the day of its cancel, so the reversal reaches the file of its own period (R608).
   payments: (q) => sql`
     select to_char(p.paid_on, 'YYYY-MM-DD') as paid_on, i.number as invoice_number, i.buyer_name, p.method, p.reference, p.source,
            p.amount_millimes, case when p.canceled_at is null then 'valid' else 'canceled' end as status,
            ${tunisDay(sql`p.canceled_at`)} as canceled_on, p.cancel_reason
       from gestion.payments p join gestion.invoices i on i.id = p.invoice_id
-     where ${dayIn(sql`p.paid_on`, q)} or (p.canceled_at is not null and ${instantIn(sql`p.canceled_at`, q)})
-     order by p.paid_on, p.entered_at, p.id`,
+     where ${dayIn(sql`coalesce(p.accounting_on, p.paid_on)`, q)} or (p.canceled_at is not null and ${instantIn(sql`p.canceled_at`, q)})
+     order by coalesce(p.accounting_on, p.paid_on), p.entered_at, p.id`,
   refunds: (q) => sql`
     select to_char(r.refunded_on, 'YYYY-MM-DD') as refunded_on, c.number as credit_note_number, i.number as invoice_number, i.buyer_name,
            r.method, r.reference, r.amount_millimes

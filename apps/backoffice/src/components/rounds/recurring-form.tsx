@@ -151,7 +151,7 @@ export function RecurringRoundForm({
       <Card className="grid gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <Field
           label={e("name")}
-          hint={e("nameHint")}
+          hint={t("nameHint")}
           error={error("name") ? e("nameRequired") : undefined}
           required
         >

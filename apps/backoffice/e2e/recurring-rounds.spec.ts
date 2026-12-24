@@ -109,13 +109,13 @@ test("GES-09 A07 the due cards say the days, the average and what waits", async 
     dueList(page).getByRole("listitem").nth(1),
   ];
   await expect(made).toContainText("Tournée Boutique Yasmine, récurrente");
-  await expect(made).toContainText("11 h 00, Tous les jours, 12 colis en moyenne");
+  await expect(made).toContainText("Tous les jours, 11 h 00, 12 colis en moyenne");
   await expect(made).toContainText("Planifiée");
-  await expect(made).toContainText("2 commandes à ramasser");
+  await expect(made).toContainText("2 commandes à collecter");
   await expect(late).toContainText("lun., mer., ven.");
   await expect(late).not.toContainText("en moyenne");
   await expect(late).not.toContainText("Planifiée");
-  await expect(late).toContainText("1 commande à ramasser");
+  await expect(late).toContainText("1 commande à collecter");
   // The round made from it says so in words.
   await expect(page.getByRole("button", { name: /^La Marsa, .*récurrente$/ })).toBeVisible();
 });
