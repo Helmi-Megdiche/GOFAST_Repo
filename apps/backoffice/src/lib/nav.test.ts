@@ -96,7 +96,7 @@ describe("what each role sees: anything but a dash on one of the item's rows", (
     ["agent", 11],
     ["logistics", 13],
     ["customer_service", 9],
-    ["accountant", 11],
+    ["accountant", 12],
     ["cashier", 1],
     ["admin", 22],
   ] as const)("%s sees %i items", (role, count) => {
@@ -107,7 +107,9 @@ describe("what each role sees: anything but a dash on one of the item's rows", (
     for (const role of BACKOFFICE_ROLES)
       for (const item of NAV_ITEMS)
         expect(canOpen(role, item.slug), `${role} ${item.id}`).toBe(
-          item.rows.some((r) => rightOf(role, r) !== "–"),
+          item.rows.some((r) => rightOf(role, r) !== "–") ||
+            // GES-07 (DR31): the accountant reads the expenses of A27, without DR19.
+            (role === "accountant" && item.id === "A27"),
         );
   });
 
@@ -143,7 +145,6 @@ describe("what each role sees: anything but a dash on one of the item's rows", (
       "A07",
       "A12",
       "A17",
-      "A27",
       "A31",
       "A32",
       "A33",

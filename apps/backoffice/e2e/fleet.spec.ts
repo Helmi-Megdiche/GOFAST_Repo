@@ -17,7 +17,8 @@ import { LOCALES, VIEWPORTS, alertOf, checkPage, fakeApi, me } from "./helpers";
 
 const READ_ONLY = ["management", "operations"] as const;
 const WRITE = ["logistics", "admin"] as const;
-const NO_ACCESS = ["agent", "customer_service", "accountant", "cashier"] as const;
+// GES-07: the accountant opens /flotte for the expenses only (fleet-costs.spec.ts); a vehicle's page stays closed to them.
+const NO_ACCESS = ["agent", "customer_service", "cashier"] as const;
 
 type Options = Parameters<typeof fleetFake>[0];
 async function open(page: Page, role: string, path = "/fr/flotte", options: Options = {}) {
@@ -107,14 +108,16 @@ test("GES-03 A27 the list: the columns, the state of each paper, the red rows an
   page,
 }) => {
   const { api, fake } = await open(page, "logistics");
-  await expect(page.locator("main h1")).toHaveText("Flotte");
+  await expect(page.locator("main h1")).toHaveText("Flotte et matériel");
   await expect(rows(page)).toHaveCount(4);
   await expect(page.getByRole("columnheader")).toHaveText([
     "Véhicule",
     "Immatriculation",
     "Livreur",
+    "Kilométrage",
     "Assurance",
     "Visite technique",
+    "Prochain entretien",
   ]);
   // Ended or ending within 30 days: one on the bare vehicle, one for Mehdi, one for Sami.
   await expect(page.locator("main")).toContainText(
@@ -142,8 +145,6 @@ test("GES-03 A27 the list: the columns, the state of each paper, the red rows an
   await expect(bare).toContainText("Manquante");
   await expect(bare).toContainText("Expirée");
   await expect(bare).toHaveClass(/bg-danger-light/);
-  // XB6: not drawn here.
-  await expect(page.locator("main")).not.toContainText(/Kilométrage|entretien|Matériel|Dépenses/);
   expect(fake.state.lists[0]?.get("in_service")).toBe("true");
   expect(api.unexpected).toEqual([]);
 });

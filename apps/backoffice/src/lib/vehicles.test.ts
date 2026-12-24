@@ -38,6 +38,9 @@ const vehicle = (over: Partial<Vehicle> = {}): Vehicle => ({
   driver: { id: DRIVER, name: "Sami T." },
   insurance_until: "2027-05-14",
   inspection_until: "2027-06-01",
+  mileage_km: null,
+  mileage_on: null,
+  next_maintenance: null,
   papers: { insurance: "ok", inspection: "ok" },
   renewals: [],
   ...over,
@@ -167,11 +170,12 @@ describe("reads and writes", () => {
     });
   it("GES-03: the list asks for one side of the fleet, a page at a time", async () => {
     const seen: string[] = [];
-    const page = { items: [vehicle()], next_cursor: null, renewals_total: 2 };
+    const page = { items: [vehicle()], next_cursor: null, maintenance_total: 0, renewals_total: 2 };
     expect(await fetchVehicles(client(200, page, seen), false, "c2")).toEqual({
       status: "ok",
       items: [vehicle()],
       nextCursor: null,
+      maintenanceTotal: 0,
       renewalsTotal: 2,
     });
     expect(seen).toEqual(["GET /v1/vehicles?in_service=false&limit=20&cursor=c2"]);

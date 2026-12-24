@@ -18,7 +18,7 @@ test("the accountant lands on Factures, sees Finance and not Dispatch", async ({
   await expect(nav.getByRole("link", { name: "Règlements" })).toBeVisible();
   await expect(nav.getByRole("link", { name: "Dispatch" })).toHaveCount(0);
   await expect(nav.getByRole("link", { name: "Factures" })).toHaveAttribute("aria-current", "page");
-  await expect(links(page)).toHaveCount(11);
+  await expect(links(page)).toHaveCount(12);
 });
 
 test("the cashier lands on Caisses and sees only that", async ({ page }) => {
@@ -47,7 +47,7 @@ test("the admin is not a superuser: 'no access' on /fr/caisses and /fr/reglement
   await expect(links(page)).toHaveCount(22);
 });
 
-test("each role sees exactly its items in the sidebar (17, 20, 11, 13, 9, 11, 1, 22)", async ({
+test("each role sees exactly its items in the sidebar (17, 20, 11, 13, 9, 12, 1, 22)", async ({
   page,
 }) => {
   const api = await fakeApi(page, { me: me("management") });
@@ -57,7 +57,7 @@ test("each role sees exactly its items in the sidebar (17, 20, 11, 13, 9, 11, 1,
     ["agent", 11],
     ["logistics", 13],
     ["customer_service", 9],
-    ["accountant", 11],
+    ["accountant", 12],
     ["cashier", 1],
     ["admin", 22],
   ] as const) {

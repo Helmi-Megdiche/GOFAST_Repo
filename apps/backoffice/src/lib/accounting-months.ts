@@ -94,6 +94,12 @@ export function dayAfterMonth(month: string): string {
   return new Date(Date.UTC(year, number, 1)).toISOString().slice(0, 10);
 }
 
+/** The last day of `month` (YYYY-MM). */
+export function lastDayOfMonth(month: string): string {
+  const [year, number] = month.split("-").map(Number) as [number, number];
+  return new Date(Date.UTC(year, number, 0)).toISOString().slice(0, 10);
+}
+
 /** True when a period that ends on `to` lies wholly in closed months. */
 export const periodClosed = (to: string, closedThrough: string | null): boolean =>
   closedThrough !== null && to <= closedThrough;
