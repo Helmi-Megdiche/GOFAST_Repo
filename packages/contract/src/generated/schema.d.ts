@@ -1485,7 +1485,7 @@ export interface paths {
         };
         /**
          * Read what a driver did over the last 30 days
-         * @description Addition to the cahier (BO-11, screen A13; the table has no route for drivers). DR19: Direction, Opérations, Logistique and Admin read; every other role gets 403. Unknown driver: 404. The rating (ESP-07) and the earnings (LIV-11, GES-06) are L2 and not here.
+         * @description Addition to the cahier (BO-11, screen A13; the table has no route for drivers). DR19: Direction, Opérations, Logistique and Admin read; every other role gets 403. Unknown driver: 404. The ratings (ESP-07) are counted here and listed by `getDriverRatings`. The earnings (LIV-11, GES-06) are L2 and not here.
          */
         get: operations["getDriverPerformance"];
         put?: never;
@@ -1538,6 +1538,26 @@ export interface paths {
          * @description Addition to the cahier (R302). DR19: Logistique and Admin only. Replay by state: sending values the profile already has changes nothing and answers 200. `zones` replaces the whole list; every id must be an active délégation, else 400 VALIDATION_FAILED on `zones`. The end of the licence is typed by staff. The vehicle and its papers change with `updateVehicle` (GES-03). Unknown driver: 404.
          */
         patch: operations["updateDriverProfile"];
+        trace?: never;
+    };
+    "/v1/drivers/{id}/ratings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the last ratings of a driver
+         * @description Addition to the cahier (ESP-07, BO-11, screen A13): the 20 latest ratings of the last 30 days, newest first, with their quick words and comment. DR19, like the rest of the driver's page: Direction, Opérations, Logistique and Admin read; every other role gets 403. Unknown driver: 404. An item says whether the customer or the recipient rated, never their name. The average is in `getDriverPerformance`.
+         */
+        get: operations["getDriverRatings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v1/failed-pickups": {
@@ -2421,6 +2441,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orders/{id}/rating": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the rating of a delivery (customer)
+         * @description ESP-07 (level 2, mockups AC14 and AC15). Addition to the cahier (its route table names no rating). Says whether the caller can rate the delivery of their own order, and what they gave. Same scope as `getOrder` for the two customer roles: an individual reads the orders of the account, a merchant those of the company; another account's order answers 404 like an unknown one. The answer never names the driver, and never shows the stars the recipient gave through their link: only that the delivery is already rated (`rated_by`).
+         */
+        get: operations["getOrderRating"];
+        /**
+         * Rate the delivery of an order (customer)
+         * @description ESP-07 (level 2, mockup AC15): one to five stars, quick words and an optional comment about the delivery. One rating per delivery, from the customer who ordered or from the recipient (`updateRecipientLink`), whoever answers first; it is never changed afterwards. It counts for the driver of the last hand-over of the order. Staff read it on the driver's page (`getDriverRatings`); the driver never sees who rated. PROVISIONAL (cahier silent): one rating for the two, no change afterwards, and 30 days to rate after the order ends. Replay by state: the same stars, words and comment as the caller's stored rating answer 200 with nothing written. Refusals, 409 STATE_CONFLICT on `stars`, nothing written: `notDelivered` (the order has not ended with a parcel handed over), `alreadyRated` (another rating is stored, by the customer or the recipient), `ratingClosed` (the delay is over).
+         */
+        put: operations["rateOrder"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orders/{id}/reschedule": {
         parameters: {
             query?: never;
@@ -3121,7 +3165,7 @@ export interface paths {
         head?: never;
         /**
          * Act on the recipient's personal link
-         * @description Public, no account (SUI-03, R503, R903, EX04). The recipient changes the language of the link and of the next SMS (`locale`, R903, R904), corrects the landmark (`landmark`), shares a position for the driver (`position`), or picks a new window after a failed delivery (`slot`). Send at least one of them; all of them are applied in one transaction or none is. The token, its 400, 404 and 429 and the miss counting are those of `getRecipientLink`; the answer carries `Cache-Control: no-store`. Checks, one error per call, in this order: the body (400), the token (400, 404, 429); then per field in the order `landmark`, `position`, `slot`: 409 STATE_CONFLICT, reason `orderEnded` on that field, when the order has ended (the language can still change while the link lives); for `slot`, first the replay (the window equal to the stored `chosen_slot` answers 200 with nothing written, even once the offer closed), then 422 RULE_REFUSED, reason `slotNotOffered` on `slot` when the link has no `slot_offer` now, or `slotInvalid` when the window is not one of `slot_offer.windows`. While the offer is open the recipient may pick again: the new window replaces the stored one and the sender gets a new SMS. A chosen window applies to every parcel the offer covers (see `RecipientSlotOffer`): dispatch sees it on the parcel queue (`ParcelQueueItem.recipient_slot`) and the sender gets an SMS (T12). A shared position replaces the previous one and reaches the driver of the delivery leg (`MissionStop.recipient_position`). Replay by state: values equal to the stored ones answer 200 with no new event and no SMS, except that `orderEnded` still answers 409 for `landmark`, `position` and `slot` once the order has ended.
+         * @description Public, no account (SUI-03, R503, R903, EX04). The recipient changes the language of the link and of the next SMS (`locale`, R903, R904), corrects the landmark (`landmark`), shares a position for the driver (`position`), or picks a new window after a failed delivery (`slot`). Send at least one of them; all of them are applied in one transaction or none is. The token, its 400, 404 and 429 and the miss counting are those of `getRecipientLink`; the answer carries `Cache-Control: no-store`. Checks, one error per call, in this order: the body (400), the token (400, 404, 429); then per field in the order `landmark`, `position`, `slot`: 409 STATE_CONFLICT, reason `orderEnded` on that field, when the order has ended (the language can still change while the link lives); for `slot`, first the replay (the window equal to the stored `chosen_slot` answers 200 with nothing written, even once the offer closed), then 422 RULE_REFUSED, reason `slotNotOffered` on `slot` when the link has no `slot_offer` now, or `slotInvalid` when the window is not one of `slot_offer.windows`. While the offer is open the recipient may pick again: the new window replaces the stored one and the sender gets a new SMS. A chosen window applies to every parcel the offer covers (see `RecipientSlotOffer`): dispatch sees it on the parcel queue (`ParcelQueueItem.recipient_slot`) and the sender gets an SMS (T12). A shared position replaces the previous one and reaches the driver of the delivery leg (`MissionStop.recipient_position`). Replay by state: values equal to the stored ones answer 200 with no new event and no SMS, except that `orderEnded` still answers 409 for `landmark`, `position` and `slot` once the order has ended. `rating` (ESP-07, level 2) is checked last and is the one change made after the order has ended, while the link lives: the stars already given by the recipient answer 200 again; otherwise 409 on `rating`, reason `notDelivered` (the order has not ended with a parcel handed over) or `alreadyRated` (one rating per delivery, from the recipient or from the sender, see `rateOrder`).
          */
         patch: operations["updateRecipientLink"];
         trace?: never;
@@ -5811,6 +5855,10 @@ export interface components {
             from: string;
             /** @description The missions the driver finished in the period with a result, pickups and deliveries. A mission taken away, withdrawn or canceled has none, nor has a delivery the staff closed before the driver handed over, failed or lost a parcel. */
             missions: number;
+            /** @description ESP-07. The ratings received in the period, dated by the day they were given. */
+            ratings: number;
+            /** @description The sum of the stars of `ratings`. The average is `stars_total / ratings`; there is none when `ratings` is 0. */
+            stars_total: number;
             /** @description Of `missions`, the pickups that did not fail and the deliveries where the driver handed over every parcel, none failed or lost. */
             succeeded: number;
             /**
@@ -5838,6 +5886,22 @@ export interface components {
             licence_until?: string | null;
             /** @description The whole list: it replaces the previous one. */
             zones?: components["schemas"]["ResourceId"][];
+        };
+        /** @description One rating as the staff read it. Never the name of the person who gave it. */
+        DriverRating: {
+            /** @description The free text of the customer; "" when none. */
+            comment: string;
+            id: components["schemas"]["ResourceId"];
+            order_id: components["schemas"]["ResourceId"];
+            rated_at: components["schemas"]["UtcTimestamp"];
+            rated_by: components["schemas"]["RatingAuthor"];
+            stars: components["schemas"]["RatingStars"];
+            tags: components["schemas"]["RatingTags"];
+            tracking_number: components["schemas"]["TrackingNumber"];
+        };
+        /** @description ESP-07, screen A13. The latest ratings of a driver over the last 30 days, newest first. */
+        DriverRatings: {
+            items: components["schemas"]["DriverRating"][];
         };
         DriverRegistrationCodeRequest: {
             phone: components["schemas"]["PhoneE164"];
@@ -7254,6 +7318,33 @@ export interface components {
         OrderProofs: {
             items: components["schemas"]["OrderProof"][];
         };
+        /** @description ESP-07. Whether the customer can rate the delivery of the order, and what they gave. */
+        OrderRating: {
+            /** @description The end of the delay, null unless `state` is `open`. */
+            open_until: components["schemas"]["UtcTimestamp"] | null;
+            /** @description Null unless `state` is `rated`. */
+            rated_by: components["schemas"]["RatingAuthor"] | null;
+            /** @description What the customer gave. Null when nobody rated, or when the recipient did. */
+            rating: components["schemas"]["OrderRatingGiven"] | null;
+            /**
+             * @description `notDelivered`: the order has not ended with a parcel handed over. `open`: it can be rated until `open_until`. `rated`: it has its one rating. `closed`: nobody rated it in time.
+             * @enum {string}
+             */
+            state: "notDelivered" | "open" | "rated" | "closed";
+        };
+        OrderRatingGiven: {
+            /** @description "" when none. */
+            comment: string;
+            rated_at: components["schemas"]["UtcTimestamp"];
+            stars: components["schemas"]["RatingStars"];
+            tags: components["schemas"]["RatingTags"];
+        };
+        OrderRatingInput: {
+            /** @description Optional free text, trimmed. Left out, it is "" (the maximum is PROVISIONAL). */
+            comment?: string;
+            stars: components["schemas"]["RatingStars"];
+            tags?: components["schemas"]["RatingTags"];
+        };
         OrderRecipientInput: {
             address: components["schemas"]["AddressInput"];
             /** @default  */
@@ -8179,6 +8270,15 @@ export interface components {
             zone_id: components["schemas"]["ResourceId"];
             zone_name: string;
         };
+        /**
+         * @description Who rated, the customer who ordered or the recipient through their link.
+         * @enum {string}
+         */
+        RatingAuthor: "customer" | "recipient";
+        /** @description ESP-07. One to five stars (mockups AC15 and D5). */
+        RatingStars: number;
+        /** @description The quick words of mockup AC15 (Rapide, Courtois, Soigneux, Retard). */
+        RatingTags: ("fast" | "courteous" | "careful" | "late")[];
         /** @description A failed delivery as the recipient sees it (SUI-03, D4). */
         RecipientFailure: {
             at: components["schemas"]["UtcTimestamp"];
@@ -8215,6 +8315,8 @@ export interface components {
             }[];
             /** @description SUI-03 (D2). When the recipient last shared a position through the link; null when never. The position itself is not sent back. Optional in this version of the contract; the API sends it from SUI-03 on. */
             position_shared_at?: components["schemas"]["UtcTimestamp"] | null;
+            /** @description ESP-07 (level 2, mockup D5). Null until the order has ended with a parcel handed over. `open`: the recipient may send `rating`. `rated`: the delivery has its one rating; `stars` is what the recipient gave, null when the sender rated first. */
+            rating?: components["schemas"]["RecipientRating"] | null;
             /** @description The company name for a merchant sender, null otherwise. */
             sender_name: string | null;
             /** @description SUI-03, R503 (D3). The windows the recipient may pick now, or null when there is nothing to pick. Optional in this version of the contract; the API sends it from SUI-03 on. */
@@ -8229,6 +8331,8 @@ export interface components {
             /** @description R903. The language of the link and of the next SMS to the recipient (R904). */
             locale?: components["schemas"]["Locale"];
             position?: components["schemas"]["RecipientPositionInput"];
+            /** @description ESP-07 (level 2, mockup D5). The stars the recipient gives to the delivery, once. */
+            rating?: components["schemas"]["RatingStars"];
             /** @description R503. One of `slot_offer.windows`, as sent by the API. */
             slot?: components["schemas"]["TimeWindow"];
         };
@@ -8247,6 +8351,11 @@ export interface components {
             lat: number;
             /** @description WGS84 */
             lng: number;
+        };
+        RecipientRating: {
+            stars: components["schemas"]["RatingStars"] | null;
+            /** @enum {string} */
+            state: "open" | "rated";
         };
         /** @description A window the recipient picked through the link (R503), the same value on `RecipientLink.chosen_slot`. */
         RecipientSlotChoice: {
@@ -12570,6 +12679,34 @@ export interface operations {
             500: components["responses"]["InternalError"];
         };
     };
+    getDriverRatings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The id of a driver account. */
+                id: components["parameters"]["DriverId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The ratings, `items` empty when there is none. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriverRatings"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
     listFailedPickups: {
         parameters: {
             query: {
@@ -14190,6 +14327,65 @@ export interface operations {
             401: components["responses"]["AuthRequired"];
             403: components["responses"]["AccessDenied"];
             404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getOrderRating: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["OrderId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The state of the rating. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderRating"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    rateOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["OrderId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrderRatingInput"];
+            };
+        };
+        responses: {
+            /** @description The rating is stored. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderRating"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
             500: components["responses"]["InternalError"];
         };
     };

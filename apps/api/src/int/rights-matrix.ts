@@ -298,6 +298,8 @@ export const ROWS: Row[] = [
       write("refuseDriverApplication"),
       // RB4 (BO-11): what a driver did over 30 days (screen A13).
       read("getDriverPerformance"),
+      // ESP-07: the latest ratings of a driver (screen A13).
+      read("getDriverRatings"),
     ],
     // The scans of the papers are read in the documents library: row DR31, narrowed by kind (documents.int.test.ts).
   },
@@ -496,6 +498,9 @@ export const ROWS: Row[] = [
       // SUI-05: the proofs of delivery, the sender's own only.
       read("getOrderProofs"),
       read("getProofImage"),
+      // ESP-07: the sender rates the delivery of their own order.
+      read("getOrderRating"),
+      write("rateOrder"),
     ],
   },
   {

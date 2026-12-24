@@ -186,6 +186,10 @@ export const PROVISIONAL = {
    * states it (`DriverPerformance`, `DriverCash`).
    */
   driverPageDays: 30,
+  /** ESP-07, PROVISIONAL (cahier silent): the days after the end of an order during which its sender can rate the delivery. */
+  ratingDays: 30,
+  /** ESP-07, PROVISIONAL (cahier silent): the latest ratings of a driver the staff page reads. The contract states it (`DriverRatings`). */
+  driverRatingsShown: 20,
   /**
    * #497, PROVISIONAL (cahier silent): technical values, not business ones. The bytes the public may leave in the object store before a
    * new file is refused (503), by area, so that a flood in one never closes another. Assumed: the real size of the store is not known

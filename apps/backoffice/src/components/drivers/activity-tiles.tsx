@@ -7,6 +7,7 @@ import {
   fetchDriverPerformance,
   floorPercent,
   formatPercent,
+  formatStarsAverage,
   type DriverPerformance,
 } from "@/lib/drivers";
 import { formatNumber } from "@/lib/indicators";
@@ -14,7 +15,7 @@ import { DateOnly } from "../format";
 import { Loading, ReadError } from "../orders/read-states";
 import { useRead } from "../orders/use-read";
 
-/** A13: what the driver did over the last 30 days (BO-11). Read on its own, with its own loading and error. The rating is L2 (ESP-07). */
+/** A13: what the driver did over the last 30 days (BO-11). Read on its own, with its own loading and error. The note is the average rating (ESP-07). */
 export function ActivityTiles({ driverId }: { driverId: string }) {
   const t = useTranslations("backoffice.drivers.detail.activity");
   const { answer, reload } = useRead(
@@ -46,10 +47,12 @@ function Tiles({ figures }: { figures: DriverPerformance }) {
     const percent = floorPercent(part, total);
     return percent === null ? "–" : <Ltr>{formatPercent(percent, locale)}</Ltr>;
   };
+  const { ratings, stars_total: starsTotal } = figures;
+  const average = formatStarsAverage(starsTotal, ratings, locale);
   const { missions, succeeded, deliveries_timed: timed, deliveries_on_time: onTime } = figures;
   return (
     <>
-      <div className="grid gap-3 @xl:grid-cols-3">
+      <div className="grid grid-cols-2 gap-3 @3xl:grid-cols-4">
         <KpiTile label={t("missions")} value={count(missions)} detail={t("missionsDetail")} />
         <KpiTile
           label={t("success")}
@@ -75,6 +78,15 @@ function Tiles({ figures }: { figures: DriverPerformance }) {
                   total: () => count(timed),
                 })
               : t("noTimed")
+          }
+        />
+        <KpiTile
+          label={t("rating")}
+          value={average === null ? "–" : <Ltr>{average} / 5</Ltr>}
+          detail={
+            average === null
+              ? t("noRating")
+              : t.rich("ratingDetail", { count: ratings, n: () => count(ratings) })
           }
         />
       </div>

@@ -1382,6 +1382,13 @@
    "prs": [527, 531]
   },
   {
+   "id": "XC3",
+   "group": "borest",
+   "title": "Rate the delivery: stars from the customer or the recipient, once, and the driver's average on their page",
+   "state": "done",
+   "prs": [541]
+  },
+  {
    "id": "RC10",
    "group": "borest",
    "title": "Acceptance rows read again against the code; tests for T04, T09 and the rights matrix; twenty screens against the charter",

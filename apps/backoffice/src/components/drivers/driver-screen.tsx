@@ -25,6 +25,7 @@ import { CashCard } from "./cash-card";
 import { DevicesCard } from "./devices-card";
 import { DocumentsCard } from "./documents-card";
 import { EditForm } from "./edit-form";
+import { RatingsCard } from "./ratings-card";
 
 /** What a write left to say after the screen has read the driver again. */
 type Notice = "saved" | "revoked" | "registrationOpened" | "activePhone" | null;
@@ -38,10 +39,11 @@ const seesCash = (role: string | null) =>
   role !== null && isBackofficeRole(role) && rightOf(role as BackofficeRole, "DR27") !== "–";
 
 /**
- * A13 (BO-11, DR19, DR20, DR27): the figures of the last 30 days, the papers, the cash held, then the zones, vehicle and phones of one driver.
+ * A13 (BO-11, DR19, DR20, DR27): the figures of the last 30 days, the papers, the cash held, the latest ratings (ESP-07), then the zones,
+ * vehicle and phones of one driver.
  * The insurance and the inspection are the papers of the driver's vehicle (GES-03): they change on A27, the form keeps zones and licence.
- * The figures and the cash are read on their own, so the page shows even when one of them fails. Not drawn: the rating (ESP-07) and the
- * earnings (LIV-11, GES-06), which are L2, and copies of the papers (GES-02, L2).
+ * The figures, the cash and the ratings are read on their own, so the page shows even when one of them fails. Not drawn: the earnings
+ * (LIV-11, GES-06) and copies of the papers (GES-02), which are L2.
  */
 export function DriverScreen({ id }: { id: string }) {
   const t = useTranslations("backoffice.drivers.detail");
@@ -161,6 +163,8 @@ function Found({
         <DocumentsCard item={item} profile={profile} wide={!canCash} />
         {canCash ? <CashCard driverId={item.driver_id} /> : null}
       </div>
+
+      <RatingsCard driverId={item.driver_id} />
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Card as="section" aria-labelledby="identity-title" className="flex flex-col gap-3">

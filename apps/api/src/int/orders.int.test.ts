@@ -403,6 +403,7 @@ describe("definer functions", () => {
       "driver_performance", // RB4 (0119): DR19, owned by fastgo_order_writer, called by the app; it checks the role
       "driver_position_live", // BOR1 (0081): the trigger of core.driver_duty, writes driver.position
       "driver_proof_alert", // GH-230 (0050): R404, internal, owned by fastgo_driver_writer
+      "driver_ratings", // ESP-07 (0145): DR19, owned by fastgo_order_writer, called by the app; it checks the role
       "driver_register_device",
       "driver_registration_open",
       "driver_registration_wrong_code",
@@ -413,6 +414,7 @@ describe("definer functions", () => {
       "edit_order", // BO-04 DR06 (0059): the whole write of an edit, owned by fastgo_order_writer, called by the app; it re-checks role, state and missions
       "email_order_payload", // CLX1 (0082): the confirmation e-mail, read by the worker
       "erase_customer_documents", // GES-02 (0133)
+      "erase_rating_comments", // ESP-07 (0145, R105): a trigger of the account's close
       "expire_claim_uploads", // GH-413 (0110): the unsent uploads, as expire_proof_files
       "expire_documents", // GES-02 (0133)
       "expire_driver_applications", // GH-62 (0121)
@@ -464,6 +466,7 @@ describe("definer functions", () => {
       "order_proof_file", // BOR3 (0091)
       "order_proof_rows", // BOR3 (0091)
       "order_proofs", // SUI-05 (0085): the sender reads the accepted proofs, owned by fastgo_order_writer
+      "order_rating", // ESP-07 (0145): the sender's read and write of the rating, owned by fastgo_order_writer
       "order_risk", // RA6 (0112): R209, owned by fastgo_invoice_writer
       "order_travel_fees", // BOR5 (0094)
       "orders_promo", // CMD-10 (0131)
@@ -500,11 +503,14 @@ describe("definer functions", () => {
       "push_enqueue", // CLX6 (0135): the trigger of core.status_events, writes the notification rows
       "push_forget_closed", // CLX6 (0135), R105: the trigger of core.accounts
       "push_payload", // CLX6 (0135): the worker only
+      "rate_order", // ESP-07 (0145)
       "recipient_link",
       "recipient_link_apply", // GH-38 SUI-03 (0057): the writes of the PATCH, owned by fastgo_order_writer, called by the app
       "recipient_link_extra", // GH-38 SUI-03 (0057): what the page adds (failures, choices), owned by fastgo_public_reader
       "recipient_link_lock", // GH-38 SUI-03 (0057): the order lock of the PATCH, owned by fastgo_order_writer
       "recipient_link_view", // GH-38 (0053): the page of the recipient's link, owned by fastgo_public_reader, called by the app
+      "recipient_rate", // ESP-07 (0145)
+      "recipient_rating", // ESP-07 (0145)
       "recipient_retry_left", // GH-38 SUI-04 (0058): the worker's R501 SMS text test
       "recipient_return_candidates", // GH-38 SUI-04 (0058): the worker's R503 list
       "recipient_return_due", // GH-38 SUI-04 (0058): the R503 test, internal
@@ -635,6 +641,17 @@ describe("definer functions", () => {
           worker: false,
         });
         expect(f.cfg, f.proname).toMatch(/search_path=pg_catalog, core/);
+        continue;
+      }
+      // ESP-07 (0145, R105): a trigger of the account's close; nobody calls it.
+      if (f.proname === "erase_rating_comments") {
+        expect(f, f.proname).toMatchObject({
+          owner: "fastgo_order_writer",
+          app: false,
+          ro: false,
+          worker: false,
+        });
+        expect(f.cfg, f.proname).toContain("search_path=pg_catalog, core");
         continue;
       }
       // CLX8 (0104): the erasure of old proof images belongs to the same role; only the worker calls it, never the app.
@@ -982,6 +999,11 @@ describe("definer functions", () => {
         ].includes(f.proname);
       const orderWriter = [
         "order_proofs", // SUI-05 (0085): the sender reads the accepted proofs
+        "driver_ratings", // ESP-07 (0145), as the four below
+        "order_rating",
+        "rate_order",
+        "recipient_rate",
+        "recipient_rating",
         "proof_file",
         "record_order_import", // MER5 (0073)
         "record_order_created",

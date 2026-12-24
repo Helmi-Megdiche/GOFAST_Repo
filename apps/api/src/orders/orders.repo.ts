@@ -1196,15 +1196,19 @@ export class OrdersRepo implements OrdersPort {
 
   private async linkFacts(tx: Tx, tokenHash: string, at: Date): Promise<RecipientLinkRaw | null> {
     const r = await tx.execute(
-      sql`select core.recipient_link_view(${tokenHash}, ${at}::timestamptz) as v, core.recipient_link_extra(${tokenHash}, ${at}::timestamptz) as x`,
+      sql`select core.recipient_link_view(${tokenHash}, ${at}::timestamptz) as v, core.recipient_link_extra(${tokenHash}, ${at}::timestamptz) as x, core.recipient_rating(${tokenHash}, ${at}::timestamptz) as g`,
     );
     const row = (r.rows as Raw[])[0];
     const view = (row?.v as RecipientLinkRaw | null) ?? null;
     if (!view) return null;
-    return { ...view, extra: (row?.x as RecipientLinkRaw["extra"]) ?? undefined };
+    return {
+      ...view,
+      extra: (row?.x as RecipientLinkRaw["extra"]) ?? undefined,
+      rating: (row?.g as RecipientLinkRaw["rating"]) ?? null,
+    };
   }
 
-  /** SUI-03: the lock, the read, the decision (a throw rolls back), the one write, the read again: one transaction. */
+  /** SUI-03: the lock, the read, the decision (a throw rolls back), the writes, the read again: one transaction. */
   async recipientLinkUpdate(
     tokenHash: string,
     at: Date,
@@ -1220,12 +1224,24 @@ export class OrdersRepo implements OrdersPort {
       const current = await this.linkFacts(tx, tokenHash, at);
       if (!current) return null;
       const w = decide(current);
-      if (!w.locale && w.landmark === null && !w.position && !w.slot) return current;
-      await tx.execute(
-        sql`select core.recipient_link_apply(${tokenHash}, ${at}::timestamptz, ${w.locale}, ${w.landmark},
-              ${w.position ? JSON.stringify(w.position) : null}::jsonb, ${w.slot?.start_at ?? null}::timestamptz,
-              ${w.slot?.end_at ?? null}::timestamptz, ${DELIVERY_ATTEMPTS_MAX}::integer)`,
-      );
+      const apply = !!(w.locale || w.landmark !== null || w.position || w.slot);
+      if (!apply && w.rating === null) return current;
+      if (apply)
+        await tx.execute(
+          sql`select core.recipient_link_apply(${tokenHash}, ${at}::timestamptz, ${w.locale}, ${w.landmark},
+                ${w.position ? JSON.stringify(w.position) : null}::jsonb, ${w.slot?.start_at ?? null}::timestamptz,
+                ${w.slot?.end_at ?? null}::timestamptz, ${DELIVERY_ATTEMPTS_MAX}::integer)`,
+        );
+      // ESP-07 (0145): checked last; a refusal rolls the other changes back.
+      if (w.rating !== null) {
+        const rated = (
+          await tx.execute(
+            sql`select core.recipient_rate(${tokenHash}, ${at}::timestamptz, ${w.rating}::integer) as r`,
+          )
+        ).rows as Raw[];
+        if (rated[0]?.r !== "ok")
+          throw new ApiError("STATE_CONFLICT", [{ name: "rating", reason: String(rated[0]?.r) }]);
+      }
       return this.linkFacts(tx, tokenHash, at);
     });
   }

@@ -263,6 +263,8 @@ describe("SUI-02: what the page shows", () => {
       slot_offer: null,
       chosen_slot: null,
       position_shared_at: null,
+      // ESP-07: nothing to rate yet
+      rating: null,
     });
     const text = res.body;
     for (const secret of [

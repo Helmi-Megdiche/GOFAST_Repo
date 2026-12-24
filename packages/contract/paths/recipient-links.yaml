@@ -49,6 +49,9 @@ patch:
     sender gets an SMS (T12). A shared position replaces the previous one and reaches the driver of the delivery leg
     (`MissionStop.recipient_position`). Replay by state: values equal to the stored ones answer 200 with no new event and no SMS, except that `orderEnded`
     still answers 409 for `landmark`, `position` and `slot` once the order has ended.
+    `rating` (ESP-07, level 2) is checked last and is the one change made after the order has ended, while the link lives: the stars already given
+    by the recipient answer 200 again; otherwise 409 on `rating`, reason `notDelivered` (the order has not ended with a parcel handed over) or
+    `alreadyRated` (one rating per delivery, from the recipient or from the sender, see `rateOrder`).
   tags: [recipient-links]
   x-roles: [public]
   x-replay: state

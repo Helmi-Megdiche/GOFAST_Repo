@@ -147,6 +147,8 @@ paths:
     $ref: paths/order-weight-price.yaml
   /v1/orders/{id}/slip:
     $ref: paths/order-slip.yaml
+  /v1/orders/{id}/rating:
+    $ref: paths/order-rating.yaml
   /v1/orders/{id}/proofs:
     $ref: paths/order-proofs.yaml
   /v1/proofs/{id}/image:
@@ -217,6 +219,8 @@ paths:
     $ref: paths/vehicle.yaml
   /v1/drivers/{id}/performance:
     $ref: paths/driver-performance.yaml
+  /v1/drivers/{id}/ratings:
+    $ref: paths/driver-ratings.yaml
   /v1/drivers/{id}/cash:
     $ref: paths/driver-cash.yaml
   /v1/drivers/{id}/phone-registration:

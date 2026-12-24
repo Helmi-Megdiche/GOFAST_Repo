@@ -1266,3 +1266,125 @@ describe("R208 RA9: the merchant's answer to a new price", () => {
     expect(calls[0]!.search.get("weight_price")).toBe("pending");
   });
 });
+
+describe("ESP-07 api orders adapter: the rating of a delivery", () => {
+  const DONE: Order["parcels"][number] = { ...PARCEL, status: "handed_over" };
+  const delivered = apiOrder({ status: "delivered", parcels: [DONE] });
+  const RATING = `/v1/orders/${ID}/rating`;
+  const given = {
+    state: "rated",
+    open_until: null,
+    rated_by: "customer",
+    rating: { stars: 4, tags: ["fast"], comment: "", rated_at: "2026-11-11T09:00:00Z" },
+  };
+  const view = {
+    state: "rated",
+    openUntilUtc: null,
+    ratedBy: "customer",
+    rating: { stars: 4, tags: ["fast"], comment: "", ratedAtUtc: "2026-11-11T09:00:00Z" },
+  };
+  const answers =
+    (rating: () => Response, order = delivered) =>
+    (call: Call) => {
+      if (call.path === RATING) return rating();
+      if (call.path === `/v1/orders/${ID}/proofs`) return json(200, { items: [] });
+      return happy(order)(call);
+    };
+  const detail = async (respond: (call: Call) => Response) => {
+    const { calls, orders } = setup(respond);
+    const result = await orders.getOrderDetail(SESSION, CODE);
+    if (result.status !== "found") throw new Error("not found");
+    return { calls, order: result.order };
+  };
+  const input = { stars: 4, tags: ["fast" as const], comment: "" };
+
+  it("ESP-07 reads the rating of a delivered order", async () => {
+    const { order } = await detail(answers(() => json(200, given)));
+    expect(order.rating).toEqual(view);
+  });
+
+  it("ESP-07 does not ask for the rating of an order that is not delivered", async () => {
+    const { calls, order } = await detail(happy());
+    expect(order.rating).toBeNull();
+    expect(calls.map((c) => c.path)).not.toContain(RATING);
+  });
+
+  it("ESP-07 a failed read hides the card, a 401 is the sign-in signal", async () => {
+    const failed = await detail(answers(() => json(500, err("INTERNAL_ERROR"))));
+    expect(failed.order.rating).toBeNull();
+    const { orders } = setup(answers(() => json(401, err("AUTH_REQUIRED"))));
+    await expect(orders.getOrderDetail(SESSION, CODE)).rejects.toBeInstanceOf(AuthRequiredError);
+  });
+
+  it("ESP-07 PUT sends the stars, words and comment", async () => {
+    const { calls, orders } = setup(answers(() => json(200, given)));
+    expect(await orders.rateOrder(SESSION, CODE, input)).toEqual({ status: "rated", rating: view });
+    const put = calls.find((c) => c.path === RATING)!;
+    expect(put.method).toBe("PUT");
+    expect(JSON.parse(put.body)).toEqual(input);
+  });
+
+  it.each(["alreadyRated", "notDelivered", "ratingClosed"] as const)(
+    "ESP-07 a 409 %s is a refusal",
+    async (reason) => {
+      const { orders } = setup(
+        answers(() => json(409, err("STATE_CONFLICT", [{ name: "stars", reason }]))),
+      );
+      expect(await orders.rateOrder(SESSION, CODE, input)).toEqual({ status: "refused", reason });
+    },
+  );
+
+  it("ESP-07 404 is notFound, 401 and 500 are errors, a cut is a NetworkError", async () => {
+    const put = (respond: () => Response) =>
+      setup(answers(respond)).orders.rateOrder(SESSION, CODE, input);
+    expect(await put(() => json(404, err("NOT_FOUND")))).toEqual({ status: "notFound" });
+    await expect(put(() => json(401, err("AUTH_REQUIRED")))).rejects.toBeInstanceOf(
+      AuthRequiredError,
+    );
+    await expect(put(() => json(500, err("INTERNAL_ERROR")))).rejects.toBeInstanceOf(ServerError);
+    await expect(
+      put(() => {
+        throw new TypeError("cut");
+      }),
+    ).rejects.toBeInstanceOf(NetworkError);
+  });
+
+  it("ESP-07 the recipient link reads its rating and PATCHes the stars", async () => {
+    const link = (rating: unknown) => ({
+      tracking_number: CODE,
+      status: "delivered",
+      eta_at: null,
+      history: [],
+      locale: "fr",
+      sender_name: null,
+      amount_due_millimes: 0,
+      address: "2 rue B",
+      landmark: null,
+      instructions: "",
+      parcels: [],
+      rating,
+    });
+    const TOKEN = "Fx7kM2qPzR9tLw3NvB8cYa";
+    const { calls, orders } = setup((call) =>
+      json(200, link(call.method === "PATCH" ? { state: "rated", stars: 5 } : null)),
+    );
+    const read = await orders.lookupRecipientLink(TOKEN);
+    expect(read.status === "found" && read.link.rating).toBeNull();
+    const sent = await orders.updateRecipientLink(TOKEN, { rating: 5 });
+    expect(sent.status === "found" && sent.link.rating).toEqual({ state: "rated", stars: 5 });
+    expect(JSON.parse(calls[1]!.body)).toEqual({ rating: 5 });
+  });
+
+  it.each(["alreadyRated", "notDelivered"] as const)(
+    "ESP-07 a 409 %s on rating is that refusal",
+    async (reason) => {
+      const { orders } = setup(() =>
+        json(409, err("STATE_CONFLICT", [{ name: "rating", reason }])),
+      );
+      expect(await orders.updateRecipientLink("Fx7kM2qPzR9tLw3NvB8cYa", { rating: 2 })).toEqual({
+        status: "refused",
+        reason,
+      });
+    },
+  );
+});
