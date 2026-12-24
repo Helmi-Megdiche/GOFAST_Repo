@@ -242,6 +242,37 @@ describe("addAlert", () => {
   });
 });
 
+describe("BO-16 R804: a claim waiting for an answer", () => {
+  const late = () =>
+    alert({
+      kind: "claimAnswerLate",
+      rule: "R804",
+      recipient_role: "customer_service",
+      order_id: null,
+      driver_id: null,
+      tracking_number: null,
+      ticket_ref: "T-2041",
+    });
+  it("BO-16 R804 reads the alert: ticket_ref a string, null or missing", () => {
+    expect(ALERT_KINDS).toContain("claimAnswerLate");
+    const without: Record<string, unknown> = { ...late() };
+    delete without.ticket_ref;
+    for (const data of [late(), { ...late(), ticket_ref: null }, without])
+      expect(parseAlert({ ...data })).toEqual(data);
+    expect(parseAlert({ ...late(), ticket_ref: 2041 })).toBeNull();
+  });
+  it("BO-16 R804 names the claim and leads to it, only for a role that opens claims", () => {
+    expect(alertNumber(late())).toBe("T-2041");
+    expect(alertNumber({ ...late(), ticket_ref: null })).toBe("–");
+    expect(alertTarget(late(), "customer_service")).toEqual({
+      kind: "claim",
+      path: "/reclamations/T-2041",
+    });
+    expect(alertTarget(late(), "cashier")).toBeNull();
+    expect(alertTarget({ ...late(), ticket_ref: null }, "customer_service")).toBeNull();
+  });
+});
+
 describe("CASH_ALERT_KINDS (R701: what makes A22 read again)", () => {
   it("is the cash kinds of the alerts, and only them", () => {
     expect([...CASH_ALERT_KINDS].sort()).toEqual(

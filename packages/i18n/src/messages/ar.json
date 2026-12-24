@@ -2279,7 +2279,8 @@
           "agentValidationRequested": "الطلب <n></n>: السائق ينتظر تأكيدك",
           "proofMissing": "الطلب <n></n>: وصل السائق منذ وقت طويل ولا يوجد إثبات تسليم إلى الآن",
           "weightPriceWaiting": "الطلب <n></n>: لم يقبل التاجر السعر بعد الوزن، والتسليم في الانتظار",
-          "noDriverFound": "الطلب <n></n>: لم يتم العثور على سائق"
+          "noDriverFound": "الطلب <n></n>: لم يتم العثور على سائق",
+          "claimAnswerLate": "الشكوى <n></n>: تم تجاوز مهلة الرد على العميل"
         },
         "dismissFor": "إغلاق التنبيه: {text}",
         "openOrderFor": "عرض الطلب: {text}",
@@ -2290,7 +2291,9 @@
         "openCash": "عرض الصناديق",
         "openCashFor": "عرض الصناديق: {text}",
         "openInvoices": "عرض الفواتير",
-        "openInvoicesFor": "عرض الفواتير: {text}"
+        "openInvoicesFor": "عرض الفواتير: {text}",
+        "openClaim": "عرض الشكوى",
+        "openClaimFor": "عرض الشكوى: {text}"
       },
       "bell": {
         "label": "{count, plural, zero {التنبيهات، لا شيء للمعالجة} one {التنبيهات، تنبيه واحد للمعالجة} two {التنبيهات، تنبيهان للمعالجة} few {التنبيهات، # تنبيهات للمعالجة} many {التنبيهات، # تنبيهًا للمعالجة} other {التنبيهات، # تنبيه للمعالجة}}",
@@ -6375,7 +6378,8 @@
         "attemptsExhausted": "فشل آخر محاولة",
         "agentValidationRequested": "طلب تأكيد",
         "weightPriceWaiting": "السعر بعد الوزن",
-        "noDriverFound": "لم يتم العثور على سائق"
+        "noDriverFound": "لم يتم العثور على سائق",
+        "claimAnswerLate": "رد متأخر"
       }
     },
     "documents": {

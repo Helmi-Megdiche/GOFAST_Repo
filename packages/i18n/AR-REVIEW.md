@@ -421,6 +421,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.alerts.kinds.cashGap` | فارق في الصندوق | Écart de caisse | [ ] |
 | `backoffice.alerts.kinds.cashNotRemitted` | نقد غير مسلم | Espèces non reversées | [ ] |
 | `backoffice.alerts.kinds.ceilingWarn` | اقتراب من سقف النقد | Plafond d'espèces proche | [ ] |
+| `backoffice.alerts.kinds.claimAnswerLate` | رد متأخر | Réponse en retard | [ ] |
 | `backoffice.alerts.kinds.confirmationWaiting` | في انتظار التأكيد | Confirmation en attente | [ ] |
 | `backoffice.alerts.kinds.driverAlertsRepeated` | تنبيهات متكررة لسائق | Alertes répétées d'un livreur | [ ] |
 | `backoffice.alerts.kinds.missionRefusals` | رفض متكرر | Refus répétés | [ ] |
@@ -3511,6 +3512,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.shell.alerts.kind.cashGap` | فارق في الصندوق يجب التحقق منه | Écart de caisse à vérifier | [ ] |
 | `backoffice.shell.alerts.kind.cashNotRemitted` | لم يتم تسليم مبلغ نقدي | Des espèces n'ont pas été reversées | [ ] |
 | `backoffice.shell.alerts.kind.ceilingWarn` | أحد السائقين يقترب من سقف النقد | Un livreur approche de son plafond d'espèces | [ ] |
+| `backoffice.shell.alerts.kind.claimAnswerLate` | الشكوى <n></n>: تم تجاوز مهلة الرد على العميل | Réclamation <n></n> : délai de réponse au client dépassé | [ ] |
 | `backoffice.shell.alerts.kind.confirmationWaiting` | الطلب <n></n>: في انتظار التأكيد منذ وقت طويل | Commande <n></n> : en attente de confirmation depuis trop longtemps | [ ] |
 | `backoffice.shell.alerts.kind.driverAlertsRepeated` | أحد السائقين يطلق تنبيهات متكررة | Un livreur déclenche des alertes à répétition | [ ] |
 | `backoffice.shell.alerts.kind.missionRefusals` | الطلب <n></n>: تم رفضه عدة مرات، يجب إعادة تعيينه | Commande <n></n> : refusée plusieurs fois, à réaffecter | [ ] |
@@ -3530,6 +3532,8 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.shell.alerts.named` | {text}، {time} | {text}, {time} | [ ] |
 | `backoffice.shell.alerts.openCash` | عرض الصناديق | Voir les caisses | [ ] |
 | `backoffice.shell.alerts.openCashFor` | عرض الصناديق: {text} | Voir les caisses : {text} | [ ] |
+| `backoffice.shell.alerts.openClaim` | عرض الشكوى | Voir la réclamation | [ ] |
+| `backoffice.shell.alerts.openClaimFor` | عرض الشكوى: {text} | Voir la réclamation : {text} | [ ] |
 | `backoffice.shell.alerts.openDriver` | عرض السائق | Voir le livreur | [ ] |
 | `backoffice.shell.alerts.openDriverFor` | عرض السائق: {text} | Voir le livreur : {text} | [ ] |
 | `backoffice.shell.alerts.openInvoices` | عرض الفواتير | Voir les factures | [ ] |
