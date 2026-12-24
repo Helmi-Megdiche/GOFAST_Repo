@@ -89,6 +89,14 @@ describe("R904 CLX4: the daily limit", () => {
     expect([await count(), r.state.sent]).toEqual([6, 6]);
   });
 
+  it("FE-06: a receipt stops at half of it while a notice still passes", async () => {
+    const r = rig(6);
+    for (let i = 0; i < 3; i += 1) expect(await r.send("receipt")).toBe("sent");
+    expect(await r.send("receipt")).toBeInstanceOf(MailHeldError);
+    expect(await r.send("notice")).toBe("sent");
+    expect(await count()).toBe(4);
+  });
+
   it("two senders at once never pass the limit", async () => {
     const [a, b] = [rig(5, worker), rig(5, other)];
     const results = await Promise.all(Array.from({ length: 16 }, (_, i) => (i % 2 ? a : b).send()));

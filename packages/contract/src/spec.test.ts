@@ -2216,8 +2216,22 @@ describe("GH-27 FE-06: the contact form opens a ticket, behind a self-hosted cap
       "altcha",
     ]);
     expect(Object.keys(props("ContactRequestInput")).sort()).toEqual(
-      ["altcha", "email", "file", "message", "name", "phone", "tracking_code", "type"].sort(),
+      [
+        "altcha",
+        "email",
+        "file",
+        "locale",
+        "message",
+        "name",
+        "phone",
+        "tracking_code",
+        "type",
+      ].sort(),
     );
+    // R904: the receipt's language; absent is fr, so it is not required.
+    expect(props("ContactRequestInput").locale).toMatchObject({
+      $ref: "#/components/schemas/Locale",
+    });
     expect(schemas.ContactRequestType?.enum).toEqual(["question", "quote", "claim"]);
     expect(props("ContactRequestInput").file).toMatchObject({ type: "string", format: "binary" });
     expect(props("ContactRequestInput").phone).toMatchObject({
@@ -2247,7 +2261,8 @@ describe("GH-27 FE-06: the contact form opens a ticket, behind a self-hosted cap
     ).toBe(true);
     expect([...at].sort((a, b) => a - b)).toEqual(at);
     expect(d).toMatch(/never links the ticket to a session/);
-    expect(d).toMatch(/no SMS/);
+    expect(d).toMatch(/SMS is sent/);
+    expect(d).toContain("`receipt_email: false`"); // R904
     const file = String(props("ContactRequestInput").file?.description);
     for (const s of [
       "JPEG",
@@ -2267,7 +2282,11 @@ describe("GH-27 FE-06: the contact form opens a ticket, behind a self-hosted cap
   });
 
   it("answers the ticket reference (T-NNNN) and the time it was received, nothing else", () => {
-    expect(required("ContactRequestCreated")).toEqual(["reference", "received_at"]);
+    expect(required("ContactRequestCreated")).toEqual([
+      "reference",
+      "received_at",
+      "receipt_email",
+    ]);
     expect(schemas.ContactRequestCreated?.additionalProperties).toBe(false);
     expect(props("ContactRequestCreated").reference).toMatchObject({
       $ref: "#/components/schemas/TicketRef",

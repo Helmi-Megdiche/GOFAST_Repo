@@ -39,7 +39,7 @@ async function as(
   who: Caller,
   text: string,
   values: unknown[] = [],
-  login: "fastgo_app" | "postgres" = "fastgo_app",
+  login: "fastgo_app" | "fastgo_worker" | "postgres" = "fastgo_app",
   role?: string,
 ) {
   const c = new pg.Client({ connectionString: db.url(login) });
@@ -247,10 +247,17 @@ describe("GH-27: core.create_contact_request writes one request in one transacti
         trackingCode: null,
         body: "Un devis ?",
         file: null,
+        locale: "en",
+        receipt: true,
       },
       AT,
     );
     expect(r.ref).toMatch(/^T-/);
+    const id = (await ticketOf(r.ref)).id;
+    expect(
+      await rows("select locale from core.ticket_contacts where ticket_id = $1", [id]),
+    ).toEqual([{ locale: "en" }]);
+    expect(await count("core.outbox", "payload->>'ticket_id' = $1", [id])).toBe(1);
     expect(r.receivedAt.toISOString()).toBe(AT.toISOString());
   });
 
@@ -642,5 +649,77 @@ describe("GH-27: the writer's policies, without the definer", () => {
     ).toEqual([{ id: claim }]);
     expect(await refused(asWriter("select * from core.ticket_contacts"))).toBe("42501");
     expect(await refused(asWriter("select * from core.files"))).toBe("42501");
+  });
+});
+
+describe("FE-06 R904 (0164): the receipt's language, its outbox row and what the worker reads", () => {
+  const receipts = () =>
+    rows("select payload from core.outbox where topic = 'email.contactReceipt'");
+  const full = (locale: string | null, receipt: boolean | null, email = "salma@example.tn") =>
+    as(
+      nobody,
+      `select o_ref from core.create_contact_request('question', 'Salma Test', '+21620111222', $1, null, 'Bonjour',
+                                                      null, null, null, null, $2, $3, $4)`,
+      [email, AT.toISOString(), locale, receipt],
+    ).then((r) => r[0]!.o_ref as string);
+  const payload = (id: string | null, login: "fastgo_app" | "fastgo_worker" = "fastgo_worker") =>
+    as(nobody, "select core.email_contact_receipt_payload($1) as p", [id], login).then(
+      (r) => r[0]!.p as unknown,
+    );
+  const localeOf = async (ref: string) =>
+    (
+      await rows("select locale from core.ticket_contacts where ticket_id = $1", [
+        (await ticketOf(ref)).id,
+      ])
+    )[0]!.locale;
+
+  it("the old 11-argument call still works, keeps fr and queues nothing", async () => {
+    const before = await receipts();
+    const r = await call();
+    expect(await localeOf(r.o_ref)).toBe("fr");
+    expect(await receipts()).toEqual(before);
+  });
+
+  it("with p_receipt: one row with the ticket id only; the worker reads the address, language and reference", async () => {
+    await q("delete from core.outbox");
+    const ref = await full("ar", true, "amel@example.test");
+    const id = (await ticketOf(ref)).id as string;
+    expect(await localeOf(ref)).toBe("ar");
+    expect(await receipts()).toEqual([{ payload: { ticket_id: id } }]);
+    expect(await payload(id)).toEqual({ email: "amel@example.test", locale: "ar", reference: ref });
+    await full("en", false);
+    expect(await receipts()).toHaveLength(1);
+  });
+
+  it("RV-23: a NULL p_locale or p_receipt is refused, and so is another language; nothing written", async () => {
+    const before = await totals();
+    expect(await refused(full(null, true))).toBe("22004");
+    expect(await refused(full("fr", null))).toBe("22004");
+    expect(await refused(full("de", true))).toBe("23514");
+    expect(await totals()).toEqual(before);
+  });
+
+  it("the payload definer is null for a claim ticket and for no ticket, and runs for the worker only", async () => {
+    const owner = await customer();
+    const tracking = await orderOf(owner);
+    const claim = randomUUID();
+    await q(
+      `insert into core.tickets (id, ref, order_id, opened_by, category)
+       select $1, 'T-990001', id, $2, 'damaged' from core.orders where tracking_number = $3`,
+      [claim, owner, tracking],
+    );
+    expect(await payload(claim)).toBeNull();
+    expect(await payload(randomUUID())).toBeNull();
+    expect(await payload(null)).toBeNull();
+    expect(await refused(payload(claim, "fastgo_app"))).toBe("42501");
+  });
+
+  it("RV-21: the writer adds a receipt row to the outbox and no other topic", async () => {
+    const insert = (topic: string) =>
+      refused(asWriter("insert into core.outbox (topic, payload) values ($1, '{}')", [topic]));
+    expect(await insert("email.orderConfirmation")).toBe("42501");
+    expect(await insert("live")).toBe("42501");
+    expect(await insert("email.contactReceipt")).toBe("ok");
+    expect(await refused(asWriter("select id from core.outbox"))).toBe("42501");
   });
 });

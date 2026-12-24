@@ -19,7 +19,7 @@ import type { CaptchaChallenge, CaptchaVerifier } from "./captcha.ts";
 export type ContactRequestInput = Omit<components["schemas"]["ContactRequestInput"], "file">;
 export type ContactRequestCreated = components["schemas"]["ContactRequestCreated"];
 
-/** What the definer of 0032 (core.create_contact_request) is given; every value has passed the service's checks (RV-22). */
+/** What the definer (core.create_contact_request, 0164) is given; every value has passed the service's checks (RV-22). */
 export type ContactRow = {
   type: ContactRequestInput["type"];
   name: string;
@@ -28,6 +28,10 @@ export type ContactRow = {
   trackingCode: string | null;
   body: string;
   file: { key: string; mimeType: string; size: number; sha256: string } | null;
+  /** R904: the language of the receipt. */
+  locale: "fr" | "ar" | "en";
+  /** Whether the receipt e-mail is queued with the ticket. */
+  receipt: boolean;
 };
 
 /** The database side: one call, one transaction (ticket, first message, contact row, file row, audit). */
@@ -62,7 +66,9 @@ export function nameProblem(name: string): "invalid" | "minLength" | "maxLength"
  * parser the size of the file. The order of the plan (7664723737, v2 7675669722), every refusal before anything is stored:
  * 1. 400: the text rules the contract cannot say (blank, NUL), and the file's type read from its first bytes (`badType`);
  * 2. 429 per IP; 3. 422 `captcha` `failed` (the answer is spent here, single use); 4. 422 `tracking_code` `trackingInvalid`;
- * 5. the file goes to the store (503 when it is down, or `file` `storageFull` when the ceiling of #497 is reached), then one definer writes everything; if that fails, the object is deleted.
+ * 5. the receipt is counted per address (FE-06: past the limit the ticket opens with no e-mail);
+ * 6. the file goes to the store (503 when it is down, or `file` `storageFull` when the ceiling of #497 is reached), then one definer writes everything; if that fails, the object is deleted.
+ * Counters that cannot be read (Redis) are 503 (#241).
  * A refusal after the captcha gives the answer back (RV-22: nothing that cannot be undone before the last check), so the person can
  * send the same form again.
  */
@@ -85,15 +91,25 @@ export class ContactService {
     this.now = d.now ?? (() => new Date());
   }
 
+  /** #241: the counters live in Redis; without them the form is 503, never unlimited. The error is not logged (it could hold a key). */
+  private counters<T>(work: Promise<T>): Promise<T> {
+    return work.catch(() => {
+      this.log.warn("contact counters unavailable");
+      throw new ApiError("PROVIDER_UNAVAILABLE");
+    });
+  }
+
   private async limit(
     scope: string,
     rule: { limit: number; windowMs: number },
     ctx: Ctx,
   ): Promise<void> {
-    const r = await this.d.limiter.hit(
-      `rl:${scope}:${this.d.mac(scope, ipKey(ctx.ip))}`,
-      rule.limit,
-      rule.windowMs,
+    const r = await this.counters(
+      this.d.limiter.hit(
+        `rl:${scope}:${this.d.mac(scope, ipKey(ctx.ip))}`,
+        rule.limit,
+        rule.windowMs,
+      ),
     );
     if (!r.allowed) throw new ApiError("TOO_MANY_ATTEMPTS", [], secs(r.retryAfterMs));
   }
@@ -128,7 +144,7 @@ export class ContactService {
 
     // 3. 422 captcha: spent now, given back by any later refusal.
     const at = this.now();
-    const spent = await this.d.captcha.spend(input.altcha, at);
+    const spent = await this.counters(this.d.captcha.spend(input.altcha, at));
     if (!spent) throw new ApiError("RULE_REFUSED", [{ name: "captcha", reason: "failed" }]);
     const giveBack = () =>
       spent
@@ -147,7 +163,15 @@ export class ContactService {
         trackingCode = normalizeTrackingCode(raw);
       }
 
-      // 5. The file, then the definer.
+      // 5. The receipt's count, per address (keyed hash: no address readable in Redis), before the file is stored so that a counter
+      // that fails leaves no object. Past the limit the ticket opens with no e-mail.
+      const rule = PROVISIONAL.contactReceiptsPerAddress;
+      const address = this.d.mac("contact-receipt", input.email.trim().toLowerCase());
+      const { allowed: receipt } = await this.counters(
+        this.d.limiter.hit(`rl:contact-receipt:${address}`, rule.limit, rule.windowMs),
+      );
+
+      // 6. The file, then the definer.
       let file: ContactRow["file"] = null;
       if (upload && mimeType) {
         // 503: a form with no file is never refused; the captcha answer is given back below.
@@ -176,6 +200,8 @@ export class ContactService {
             trackingCode,
             body: input.message.trim(),
             file,
+            locale: input.locale ?? "fr",
+            receipt,
           },
           at,
         );
@@ -195,7 +221,11 @@ export class ContactService {
         }
         throw error;
       }
-      return { reference: created.ref, received_at: created.receivedAt.toISOString() };
+      return {
+        reference: created.ref,
+        received_at: created.receivedAt.toISOString(),
+        receipt_email: receipt,
+      };
     } catch (error) {
       await giveBack();
       throw error;

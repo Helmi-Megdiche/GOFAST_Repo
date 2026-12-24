@@ -23,7 +23,7 @@ describe("GH-27: the contact form's contract repeats the domain's caps", () => {
   it("is multipart, with `file` as the one file part", () => {
     expect(op.multipart?.fileFields).toEqual(new Set(["file"]));
     expect([...(op.multipart?.textFields ?? [])].sort()).toEqual(
-      ["altcha", "email", "message", "name", "phone", "tracking_code", "type"].sort(),
+      ["altcha", "email", "locale", "message", "name", "phone", "tracking_code", "type"].sort(),
     );
   });
 

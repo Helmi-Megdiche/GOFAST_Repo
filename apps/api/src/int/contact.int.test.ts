@@ -12,11 +12,13 @@ import { MemoryFileStore } from "../files/file-store.ts";
 import { FakeScanner } from "../files/scan.ts";
 import { AltchaCaptcha, type CaptchaChallenge, RedisUsedAnswers } from "../contact/captcha.ts";
 import { fileOf, type FormFile, multipartForm } from "../contact/multipart-form.ts";
+import { runContactReceipts } from "../contact/receipt-email.ts";
 import { contactOptions } from "../contact/wiring.ts";
 import { Db } from "../db/index.ts";
 import { type FileStore, FileStoreUnavailable, S3FileStore } from "../files/file-store.ts";
 import { SAMPLES } from "../files/samples.ts";
 import { DbIdempotencyStore } from "../http/idempotency-db.ts";
+import { type Email, EmailSender } from "../mail/sender.ts";
 import { mergeOptions } from "../pricing/wiring.ts";
 import { PROVISIONAL } from "../provisional.ts";
 import { startRedis, startS3, startTestDb, type TestDb } from "./harness.ts";
@@ -464,7 +466,7 @@ describe("GH-27 FE-06: the contact form, end to end", () => {
 
   it("a failed insert leaves no orphan object (the object is deleted) and answers 500 with no table name", async () => {
     const fn =
-      "core.create_contact_request(text, text, text, text, text, text, text, text, integer, text, timestamptz)";
+      "core.create_contact_request(text, text, text, text, text, text, text, text, integer, text, timestamptz, text, boolean)";
     await q(`revoke execute on function ${fn} from fastgo_app`);
     try {
       const res = await refusedWithNothingStored(
@@ -591,5 +593,111 @@ describe("#497: the ceiling of the contact form's files of the last 24 hours", (
     expect(await usage()).toBe(0);
     ceilings.contact = 1000;
     expect((await send(multipartForm(fields(await solved()), [jpeg(1000)]))).statusCode).toBe(201);
+  });
+});
+
+describe("FE-06 R904: the receipt of a contact request, from the form to the e-mail", () => {
+  class CaptureEmail extends EmailSender {
+    sent: Email[] = [];
+    override async send(email: Email): Promise<void> {
+      this.sent.push(email);
+    }
+  }
+  let workerDb: Db;
+  beforeAll(() => {
+    workerDb = new Db(testDb.url("fastgo_worker"), 2);
+  });
+  afterAll(async () => workerDb?.close());
+  beforeEach(async () => {
+    await q("delete from core.outbox where topic = 'email.contactReceipt'");
+  });
+  const queued = async () =>
+    (
+      await q(
+        "select payload, processed_at from core.outbox where topic = 'email.contactReceipt' order by created_at",
+      )
+    ).rows;
+  const pass = async () => {
+    const sender = new CaptureEmail();
+    await runContactReceipts(workerDb, sender);
+    return sender.sent;
+  };
+  const address = () => `fictif-${randomUUID()}@example.test`;
+  const post = async (email: string, over: Record<string, string> = {}, key?: string) =>
+    send(multipartForm(fields(await solved(), { email, ...over })), { key });
+
+  it("R202: one request queues one row with the ticket id only; a replay adds none and answers the same body", async () => {
+    const to = address();
+    const form = multipartForm(fields(await solved(), { email: to }));
+    const key = randomUUID();
+    const a = await send(form, { key });
+    const b = await send(form, { key });
+    expect(a.json()).toMatchObject({ receipt_email: true });
+    expect(b.json()).toEqual(a.json());
+    const id = (await q("select id from core.tickets where ref = $1", [a.json().reference])).rows[0]
+      .id;
+    expect((await queued()).map((r) => r.payload)).toEqual([{ ticket_id: id }]);
+  });
+
+  it.each([
+    ["ar", { locale: "ar" }, "تم تسجيل طلبك"],
+    ["en", { locale: "en" }, "your request"],
+    ["fr", { locale: "fr" }, "votre demande"],
+    ["fr", {}, "votre demande"],
+  ] as [string, Record<string, string>, string][])(
+    "R904: the worker sends one e-mail in %s (form fields %j), with the reference, once",
+    async (lang, over, words) => {
+      const to = address();
+      const res = await post(to, over);
+      const sent = await pass();
+      expect(sent).toHaveLength(1);
+      expect(sent[0]).toMatchObject({ to, lang, kind: "receipt" });
+      expect(sent[0]!.subject).toContain(words);
+      expect(sent[0]!.text).toContain(res.json().reference);
+      // nothing the person typed
+      for (const typed of ["Salma Test", "+21620111222", "Mon colis"])
+        expect(sent[0]!.subject + sent[0]!.text).not.toContain(typed);
+      expect((await queued())[0]).toMatchObject({ payload: {} });
+      expect(await pass()).toEqual([]);
+    },
+  );
+
+  it("a refused form (400, 422, a failed insert) queues none", async () => {
+    const to = address();
+    expect((await post(to, { locale: "de" })).statusCode).toBe(400);
+    expect((await post(to, { message: "   " })).statusCode).toBe(400);
+    expect((await post(to, { tracking_code: "FG-1" })).statusCode).toBe(422);
+    // the outbox row is written in the ticket's transaction: a failure on the last insert takes both back
+    await q(
+      "alter table core.outbox add constraint test_refuse check (topic <> 'email.contactReceipt')",
+    );
+    const tickets = await count("core.tickets");
+    try {
+      expect((await post(to)).statusCode).toBe(500);
+    } finally {
+      await q("alter table core.outbox drop constraint test_refuse");
+    }
+    expect(await count("core.tickets")).toBe(tickets);
+    expect(await queued()).toEqual([]);
+    expect(await pass()).toEqual([]);
+  });
+
+  it("the 4th request to one address in 24 h opens its ticket with no e-mail; the case of the address does not count", async () => {
+    const to = address();
+    const tickets = await count("core.tickets");
+    const answers = [];
+    for (const typed of [to, to.toUpperCase(), to, to.toUpperCase()])
+      answers.push(await post(typed));
+    expect(answers.map((r) => [r.statusCode, r.json().receipt_email])).toEqual([
+      [201, true],
+      [201, true],
+      [201, true],
+      [201, false],
+    ]);
+    expect(await count("core.tickets")).toBe(tickets + 4);
+    expect(await pass()).toHaveLength(3);
+    const keys = await redis.keys("rl:contact-receipt:*");
+    expect(keys.length).toBeGreaterThan(0);
+    expect(keys.join()).not.toContain("fictif");
   });
 });

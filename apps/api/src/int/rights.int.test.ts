@@ -1518,7 +1518,10 @@ const ORDER_WRITER: Record<string, Rights> = {
     },
   },
   "core.ticket_contacts": {
-    c: { SELECT: ["email", "name", "phone_e164", "request_type", "ticket_id", "tracking_code"] },
+    // 0164: locale, for email_contact_receipt_payload.
+    c: {
+      SELECT: ["email", "locale", "name", "phone_e164", "request_type", "ticket_id", "tracking_code"],
+    },
   },
   // GH-413 (0110): a message takes its files; the verdict of a contact form's file.
   "core.ticket_files": {
@@ -1910,6 +1913,8 @@ const CLAIM_WRITER: Record<string, Rights> = {
   "core.ticket_files": { t: ["INSERT"] },
   // GH-27: the anonymous `contact.created` event only (its policy).
   "gestion.audit_events": { t: ["INSERT"] },
+  // 0164 (FE-06): the receipt row only (its policy), inside create_contact_request.
+  "core.outbox": { c: { INSERT: ["payload", "topic"] } },
 };
 
 // INV1 (0063): the owner of `issue_invoice` and of the trigger on core.orders. It reads what an invoice is made of, by column, and writes the three

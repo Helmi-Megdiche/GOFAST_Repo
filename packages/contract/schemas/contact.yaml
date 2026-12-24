@@ -67,6 +67,9 @@ ContactRequestInput:
       description: >-
         The request text, the first message of the ticket. Stored trimmed. Blank after trimming answers 400 `minLength`, a NUL character
         `invalid`. At most 2 000 characters (code points, CLAIM_MESSAGE_MAX_CHARS).
+    locale:
+      $ref: "common.yaml#/Locale"
+      description: "The language of the page the form is sent from: the receipt is written in it (R904). Absent: fr."
     altcha:
       type: string
       minLength: 1
@@ -85,10 +88,15 @@ ContactRequestInput:
         served to nobody until a virus scan says it is clean (#215).
 ContactRequestCreated:
   type: object
-  required: [reference, received_at]
+  required: [reference, received_at, receipt_email]
   additionalProperties: false
   properties:
     reference:
       $ref: "claim.yaml#/TicketRef"
       description: The ticket's reference, the acknowledgement shown on screen.
     received_at: { type: string, format: date-time }
+    receipt_email:
+      type: boolean
+      description: >-
+        True when the acknowledgement e-mail was queued. False past the PROVISIONAL limit of receipts per address: the ticket is open all
+        the same.

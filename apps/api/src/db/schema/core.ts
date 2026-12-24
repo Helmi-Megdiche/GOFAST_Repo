@@ -725,6 +725,10 @@ export const ticketContacts = core.table("ticket_contacts", {
   phoneE164: text("phone_e164").notNull(),
   email: text("email").notNull(),
   trackingCode: text("tracking_code"),
+  // 0164 (R904): the language of the receipt.
+  locale: text("locale", { enum: ["fr", "ar", "en"] })
+    .notNull()
+    .default("fr"),
 });
 
 // 0022 (GH-205 DA1): the driver's phones. The app never writes them (definers in the migration); hashes are not readable by the app.
@@ -1127,6 +1131,6 @@ export const webhookDeliveries = core.table("webhook_deliveries", {
 /** CLX4 (0159): one row per e-mail that left or may have, to stay under the provider's daily limit. No address; the worker only. */
 export const emailSends = core.table("email_sends", {
   id: uuid("id").primaryKey().defaultRandom(),
-  kind: text("kind", { enum: ["code", "invitation", "notice"] }).notNull(),
+  kind: text("kind", { enum: ["code", "invitation", "notice", "receipt"] }).notNull(),
   sentAt: timestamp("sent_at", { withTimezone: true }).notNull(),
 });
