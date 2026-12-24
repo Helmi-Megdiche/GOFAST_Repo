@@ -133,9 +133,11 @@ pnpm --filter @fastgo/api staff:totp reset <account-id> --by <admin-id> --reason
 - A person invited from the back office (ADM5) links their own app from the e-mail, so `enrol` is for the first admin and for an account that was `reset`.
 - The accounting roles (`accountant`, `management`) need the approval of a `management` account, and the last active one cannot be disabled from the API. If that person has left and nobody else holds the role, no route helps: an engineer with the migrator login sets another trusted staff account to `management` in SQL, with the written approval of the company, and records it in the incident log.
 
-## Google sign-in (GH-212)
+## Notifications on the web app (FE-13)
 
 `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and `VAPID_SUBJECT` (FE-13, web push) go in the server env file. The three or none: without them push is off. Make the pair on the host with `node -e "const e=crypto.createECDH('prime256v1');e.generateKeys();console.log(e.getPublicKey('base64url'),e.getPrivateKey('base64url'))"` (public key first); `VAPID_SUBJECT` is a `mailto:` or `https:` address. compose gives the private key to the worker only. Changing the pair ends every browser subscription. The worker also needs outbound HTTPS to the push services (`fcm.googleapis.com`, `updates.push.services.mozilla.com`, `*.push.apple.com`, `*.notify.windows.com`).
+
+## Google sign-in (GH-212)
 
 `GOOGLE_CLIENT_ID` (the OAuth client id of the website, one or several separated by commas) is set in the server env file next to `AUTH_SECRET`. Without it the Google sign-in answers 503. Never reuse the fake value of the example files (`fake-client-id...`): the api refuses it in production, because every Google sign-in would answer 401.
 

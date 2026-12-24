@@ -58,6 +58,7 @@ describe("sw.js", () => {
     expect(sw.showNotification).toHaveBeenCalledWith(example.title, {
       body: example.body,
       tag: example.tag,
+      renotify: true,
       lang: example.lang,
       dir: example.dir,
       icon: "/brand/icon-192.png",

@@ -227,6 +227,74 @@ describe("refreshPush", () => {
     const f = fake({ permission: "granted", existing: fakeSubscription([]), saveFails: true });
     await expect(refreshPush(f.browser, f.port, alive)).resolves.toBeUndefined();
   });
+
+  it("keeps the subscription when the API fails: they were on, they stay on", async () => {
+    const log: string[] = [];
+    const f = fake({ permission: "granted", existing: fakeSubscription(log), saveFails: true });
+    await refreshPush(f.browser, f.port, alive);
+    expect(log).toEqual([]);
+  });
+
+  it("drops it when the session ended meanwhile, the save answered or not", async () => {
+    for (const saveFails of [false, true]) {
+      const log: string[] = [];
+      const f = fake({ permission: "granted", existing: fakeSubscription(log), saveFails });
+      let ended = false;
+      const port = {
+        ...f.port,
+        save: async (s: Parameters<typeof f.port.save>[0]) => {
+          ended = true;
+          return f.port.save(s);
+        },
+      };
+      await refreshPush(f.browser, port, () => !ended);
+      expect(log).toEqual(["unsubscribe:old"]);
+    }
+  });
+
+  it("never turns them on again after a turn off that came meanwhile", async () => {
+    // the same key, and another key (which the refresh replaces)
+    for (const key of [bytes(KEY), OTHER.buffer]) {
+      let current: ReturnType<typeof fakeSubscription> | null = null;
+      const old = fakeSubscription([], key);
+      old.unsubscribe = async () => ((current = null), true);
+      current = old;
+      const f = fake({ permission: "granted" });
+      const subscribe = vi.fn();
+      const registration = {
+        pushManager: { getSubscription: async () => current, subscribe },
+      };
+      const browser = {
+        ...f.browser,
+        serviceWorker: { ...f.browser.serviceWorker!, getRegistration: async () => registration },
+      } as PushBrowser;
+      let answer!: (key: string) => void;
+      const port = { ...f.port, publicKey: () => new Promise<string>((ok) => (answer = ok)) };
+      const refreshing = refreshPush(browser, port, alive);
+      await vi.waitFor(() => expect(answer).toBeDefined());
+      expect(await disablePush(browser, port)).toBe("idle");
+      answer(KEY);
+      await refreshing;
+      expect(subscribe).not.toHaveBeenCalled();
+      expect(f.log.filter((l) => l.startsWith("save"))).toEqual([]);
+    }
+  });
+
+  it("undoes a new subscription when the turn off came while the browser was making it", async () => {
+    const log: string[] = [];
+    const f = fake({ permission: "granted", existing: fakeSubscription(log, OTHER.buffer) });
+    const registration = await f.browser.serviceWorker!.getRegistration("/");
+    const make = registration!.pushManager!.subscribe;
+    registration!.pushManager!.subscribe = async (input) => {
+      await disablePush(f.browser, f.port);
+      const made = await make(input);
+      made.unsubscribe = async () => (log.push("unsubscribe:made"), true);
+      return made;
+    };
+    await refreshPush(f.browser, f.port, alive);
+    expect(log.at(-1)).toBe("unsubscribe:made");
+    expect(f.log.filter((l) => l.startsWith("save"))).toEqual([]);
+  });
 });
 
 describe("shouldInvite", () => {

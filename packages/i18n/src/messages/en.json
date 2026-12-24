@@ -4785,7 +4785,11 @@
         "autoDispatchOffered": "Mission offered automatically",
         "promoCodePrepared": "Promo code prepared",
         "promoCodeApproved": "Promo code approved",
-        "promoCodeStopped": "Promo code stopped"
+        "promoCodeStopped": "Promo code stopped",
+        "document_erased": "Document erased after its retention period",
+        "document_added": "Document added",
+        "document_read": "Document opened",
+        "document_removed": "Document removed"
       },
       "entities": {
         "account": "Account",
@@ -4808,7 +4812,8 @@
         "company": "Company",
         "parcel": "Parcel",
         "mission": "Mission",
-        "promoCode": "Promo code"
+        "promoCode": "Promo code",
+        "document": "Document"
       },
       "fields": {
         "name": "Name",
@@ -4888,7 +4893,12 @@
         "return_fee_millimes": "Return fee to the sender, per parcel",
         "travel_fee_millimes": "Travel fee, pickup impossible",
         "cash_answer_hours": "Time the driver has to answer a cash gap",
-        "auto_dispatch_lead_minutes": "Automatic dispatch: start of the search before the time slot"
+        "auto_dispatch_lead_minutes": "Automatic dispatch: start of the search before the time slot",
+        "document_order_months": "Retention of order documents, in months",
+        "document_customer_months": "Retention of customer documents, in months",
+        "document_contract_months": "Retention of uploaded contracts, in months",
+        "document_driver_months": "Retention of driver documents, in months",
+        "document_vehicle_months": "Retention of vehicle documents, in months"
       },
       "words": {
         "state_open": "Open",

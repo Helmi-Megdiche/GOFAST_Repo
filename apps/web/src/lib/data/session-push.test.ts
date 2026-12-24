@@ -39,12 +39,13 @@ describe("a session that ends takes this browser's notifications with it (IP02)"
     expect(drop).toHaveBeenCalledTimes(1);
   });
 
-  it("another person taking the session: kept only when they can take the notifications over", () => {
+  it("another person taking the session drops them; the same person keeps them", () => {
     setSession(person("a"));
     adoptSession(person("a"));
-    adoptSession(person("b"));
     expect(drop).not.toHaveBeenCalled();
-    adoptSession(person("m", { kind: "merchant", role: "admin" }));
+    adoptSession(person("b"));
     expect(drop).toHaveBeenCalledTimes(1);
+    adoptSession(person("m", { kind: "merchant", role: "admin" }));
+    expect(drop).toHaveBeenCalledTimes(2);
   });
 });

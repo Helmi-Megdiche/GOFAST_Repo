@@ -1597,6 +1597,32 @@ describe("GH-10 pricing contract (Plan PR 4b-1)", () => {
     expect(Object.keys(responses)).toEqual(expect.arrayContaining(["200", "400", "429", "500"]));
   });
 
+  it("FE-10: GET /v1/zone-outlines is public, limited, and holds names and shapes only", () => {
+    const outlines = op("listZoneOutlines");
+    expect(outlines).toMatchObject({ method: "GET", path: "/v1/zone-outlines" });
+    expect(outlines?.op["x-roles"]).toEqual(["public"]);
+    expect(outlines?.op["x-cahier"]).toBe("addition");
+    expect(Object.keys(outlines?.op.responses as Record<string, Json>).sort()).toEqual([
+      "200",
+      "429",
+      "500",
+    ]);
+    // Nothing of the staff map (drivers, orders of the day, switched-off zones) may reach a visitor.
+    const fields = [
+      "governorate",
+      "governorate_ar",
+      "governorate_en",
+      "id",
+      "name",
+      "name_ar",
+      "name_en",
+      "outline",
+    ];
+    expect(Object.keys(props("ZoneOutline")).sort()).toEqual(fields);
+    expect([...required("ZoneOutline")].sort()).toEqual(fields);
+    expect((schemas.ZoneOutline as Json).additionalProperties).toBe(false);
+  });
+
   it("R201_T04: a zone check takes exactly one of pin or zone_id, and answers all fields", () => {
     const request = schemas.ZoneCheckRequest as Json;
     expect(request.oneOf).toHaveLength(2);
@@ -5000,6 +5026,11 @@ describe("ADM3: the ceilings, rates and thresholds by request and approval (DR34
       "return_fee_millimes",
       "travel_fee_millimes",
       "auto_dispatch_lead_minutes",
+      "document_order_months",
+      "document_customer_months",
+      "document_contract_months",
+      "document_driver_months",
+      "document_vehicle_months",
     ]);
     const change = {
       id: "0190a000-0000-7000-8000-000000000001",

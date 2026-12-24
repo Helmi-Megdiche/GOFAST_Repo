@@ -415,7 +415,7 @@ describe("DR34: the refusals", () => {
         ],
       )
     ).rows as Json[];
-    expect(rules).toHaveLength(24);
+    expect(rules).toHaveLength(29);
     for (const rule of rules) {
       const name = rule.setting as string;
       const over = name === "credit_limit_millimes" ? { contract_id: c.id } : {};
@@ -438,7 +438,7 @@ describe("DR34: the refusals", () => {
       for (const good of goods)
         if (good !== current)
           expect((await ask(name, good, over)).status, `${name} ${good}`).toBe(201);
-      // BO-15: `auto_dispatch_lead_minutes` comes as null, so asking null again is "unchanged", not a request
+      // GES-02, BO-15: the five periods of the documents and `auto_dispatch_lead_minutes` are null at first: asking null again is "unchanged".
       if (rule.nullable && current === null)
         expect(refusal(await ask(name, null, over)), `${name} null`).toEqual([
           422,

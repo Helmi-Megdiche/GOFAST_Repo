@@ -25,7 +25,7 @@ const PATH = "/v1/me/push-subscriptions";
 const PUBLIC_KEY = Buffer.from([4, ...Array(64).fill(7)]).toString("base64url");
 const ENDPOINT = "https://push.example.test/send/e2e";
 const KEYS = { p256dh: `B${"a".repeat(86)}`, auth: "b".repeat(22) };
-const SHOTS = "/mnt/project-files/gofast/clx6";
+const SHOTS = path.join(process.cwd(), "test-results", "shots", "push");
 
 type Setup = {
   installed?: boolean;

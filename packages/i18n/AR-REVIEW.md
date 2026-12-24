@@ -433,6 +433,10 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.actions.customer_suspended` | إيقاف عميل | Client suspendu | [ ] |
 | `backoffice.audit.actions.customer_updated` | تعديل عميل | Client modifié | [ ] |
 | `backoffice.audit.actions.deliveryValidated` | تأكيد التسليم عبر الهاتف | Remise validée par téléphone | [ ] |
+| `backoffice.audit.actions.document_added` | إضافة وثيقة | Document ajouté | [ ] |
+| `backoffice.audit.actions.document_erased` | حذف وثيقة بعد انتهاء مدة حفظها | Document effacé après sa durée de conservation | [ ] |
+| `backoffice.audit.actions.document_read` | الاطلاع على وثيقة | Document consulté | [ ] |
+| `backoffice.audit.actions.document_removed` | سحب وثيقة | Document retiré | [ ] |
 | `backoffice.audit.actions.driverApplication_accepted` | قبول طلب ترشح سائق | Candidature de livreur acceptée | [ ] |
 | `backoffice.audit.actions.driverApplication_documentRead` | الاطلاع على وثيقة من طلب ترشح | Pièce d'une candidature consultée | [ ] |
 | `backoffice.audit.actions.driverApplication_erased` | حذف طلب ترشح سائق | Candidature de livreur effacée | [ ] |
@@ -514,6 +518,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.entities.codPayout` | تحويل الدفع عند الاستلام | Reversement COD | [ ] |
 | `backoffice.audit.entities.company` | شركة | Société | [ ] |
 | `backoffice.audit.entities.customer` | حريف | Client | [ ] |
+| `backoffice.audit.entities.document` | وثيقة | Document | [ ] |
 | `backoffice.audit.entities.driverApplication` | طلب ترشح سائق | Candidature de livreur | [ ] |
 | `backoffice.audit.entities.driver_device` | هاتف سائق | Téléphone de livreur | [ ] |
 | `backoffice.audit.entities.loss_declaration` | تصريح بالضياع | Déclaration de perte | [ ] |
@@ -640,6 +645,11 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.settings.demand` | الطلب المرتفع | Forte demande | [ ] |
 | `backoffice.audit.settings.demand_ceiling_millimes` | سقف زيادة الطلب المرتفع | Plafond de la majoration de forte demande | [ ] |
 | `backoffice.audit.settings.demand_surcharge_millimes` | زيادة الطلب المرتفع | Majoration de forte demande | [ ] |
+| `backoffice.audit.settings.document_contract_months` | مدة حفظ العقود المودعة، بالأشهر | Conservation des contrats déposés, en mois | [ ] |
+| `backoffice.audit.settings.document_customer_months` | مدة حفظ وثائق الحرفاء، بالأشهر | Conservation des documents de client, en mois | [ ] |
+| `backoffice.audit.settings.document_driver_months` | مدة حفظ وثائق السائقين، بالأشهر | Conservation des documents de livreur, en mois | [ ] |
+| `backoffice.audit.settings.document_order_months` | مدة حفظ وثائق الطلبيات، بالأشهر | Conservation des documents de commande, en mois | [ ] |
+| `backoffice.audit.settings.document_vehicle_months` | مدة حفظ وثائق المركبات، بالأشهر | Conservation des documents de véhicule, en mois | [ ] |
 | `backoffice.audit.settings.driver_alerts_escalate_count` | عدد تنبيهات السائق قبل التصعيد | Alertes livreur avant transmission | [ ] |
 | `backoffice.audit.settings.driver_alerts_window_hours` | فترة احتساب تنبيهات السائق (س) | Période de comptage des alertes livreur (h) | [ ] |
 | `backoffice.audit.settings.driver_presence_seconds` | مدة حضور السائق (ث) | Présence du livreur (s) | [ ] |

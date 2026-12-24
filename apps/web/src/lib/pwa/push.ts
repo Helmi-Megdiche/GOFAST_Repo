@@ -89,33 +89,25 @@ export async function readPushState(
   return { kind: on ? "on" : "idle", publicKey };
 }
 
-/** Subscribes with this key (replacing one made with another) and sends it to the API. */
-async function subscribeAndSave(
-  registration: Registration,
-  port: PushPort,
-  publicKey: string,
-  alive: () => boolean,
-): Promise<void> {
+/** This key's subscription: the one there, or a new one in place of one made with another key. */
+async function subscriptionFor(registration: Registration, publicKey: string) {
   const manager = registration.pushManager!;
-  let subscription = await manager.getSubscription();
-  if (subscription && otherKey(subscription, publicKey)) {
-    await subscription.unsubscribe();
-    subscription = null;
-  }
-  subscription ??= await manager.subscribe({
+  const existing = await manager.getSubscription();
+  if (existing && !otherKey(existing, publicKey)) return existing;
+  await existing?.unsubscribe();
+  return manager.subscribe({
     userVisibleOnly: true,
     applicationServerKey: keyBytes(publicKey),
   });
-  try {
-    const { endpoint, keys } = subscription.toJSON();
-    await port.save({ endpoint: endpoint!, keys: { p256dh: keys!.p256dh!, auth: keys!.auth! } });
-    // The session ended meanwhile: the next person on this phone must not get them.
-    if (!alive()) throw new Error("session ended");
-  } catch (error) {
-    await subscription.unsubscribe().catch(() => false);
-    throw error;
-  }
 }
+
+function send(port: PushPort, subscription: Subscription): Promise<void> {
+  const { endpoint, keys } = subscription.toJSON();
+  return port.save({ endpoint: endpoint!, keys: { p256dh: keys!.p256dh!, auth: keys!.auth! } });
+}
+
+/** Moves at each turn off, so a refresh that was running never turns them on again. */
+let turnOffs = 0;
 
 /**
  * Call it straight from the click: an iPhone needs the gesture, so requestPermission is the first
@@ -131,7 +123,15 @@ export async function enablePush(
     const permission = await browser.notification!.requestPermission();
     if (permission !== "granted") return permission === "denied" ? "blocked" : "idle";
     await browser.serviceWorker!.register("/sw.js", { scope: "/" });
-    await subscribeAndSave(await browser.serviceWorker!.ready, port, publicKey, alive);
+    const subscription = await subscriptionFor(await browser.serviceWorker!.ready, publicKey);
+    try {
+      await send(port, subscription);
+      // The session ended meanwhile: the next person on this phone must not get them.
+      if (!alive()) throw new Error("session ended");
+    } catch (error) {
+      await subscription.unsubscribe().catch(() => false);
+      throw error;
+    }
     return "on";
   } catch (error) {
     if (error instanceof AuthRequiredError) throw error;
@@ -144,6 +144,7 @@ export async function disablePush(
   browser: PushBrowser,
   port: PushPort,
 ): Promise<"idle" | "failed"> {
+  turnOffs += 1;
   try {
     const subscription = await current(browser);
     if (!subscription) return "idle";
@@ -155,7 +156,10 @@ export async function disablePush(
   }
 }
 
-/** C01 in the installed app: posts a granted subscription again (a new key, another account). Quiet. */
+/**
+ * C01 in the installed app: posts a granted subscription again (a new server key, a row the server
+ * lost). Quiet: a failure keeps what is on; only the end of the session or a turn off drops it.
+ */
 export async function refreshPush(
   browser: PushBrowser,
   port: PushPort,
@@ -163,14 +167,22 @@ export async function refreshPush(
 ): Promise<void> {
   if (!port.available || !browser.installed || !supported(browser)) return;
   if (browser.notification!.permission !== "granted") return;
+  const before = turnOffs;
+  const wanted = () => alive() && turnOffs === before;
+  let subscription: Subscription | null = null;
   try {
     const registration = await browser.serviceWorker!.getRegistration("/");
     if (!(await registration?.pushManager?.getSubscription())) return;
     const publicKey = await port.publicKey();
-    if (publicKey) await subscribeAndSave(registration!, port, publicKey, alive);
+    if (!publicKey || !wanted()) return;
+    // Gone meanwhile (a sign-out in another tab): never made again without a click.
+    if (!(await registration!.pushManager!.getSubscription())) return;
+    subscription = await subscriptionFor(registration!, publicKey);
+    if (wanted()) await send(port, subscription);
   } catch {
     // Best effort: the SMS stays the channel.
   }
+  if (!wanted()) await subscription?.unsubscribe().catch(() => false);
 }
 
 /** C01: invite only where activating can work and was not refused or postponed. */

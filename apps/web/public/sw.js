@@ -18,6 +18,8 @@ self.addEventListener("push", (event) => {
       ? self.registration.showNotification(message.title, {
           body: message.body,
           tag: message.tag,
+          // a second delivery try alerts again (an empty tag refuses it)
+          renotify: Boolean(message.tag),
           lang: message.lang,
           dir: message.dir,
           icon: ICON,

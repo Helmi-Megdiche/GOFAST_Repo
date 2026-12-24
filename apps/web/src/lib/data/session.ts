@@ -96,8 +96,8 @@ export function adoptSession(session: Session): void {
   if (previous && previous.userId !== session.userId) {
     epoch += 1;
     removeKey(DRAFT_KEY);
-    // An individual takes the notifications over when C01 opens (IP02); nobody else can.
-    if (!isIndividual(session)) void dropPushSubscription();
+    // The last person's notifications (IP02): the next one chooses for themselves.
+    void dropPushSubscription();
   }
   unlockDraft(session.userId);
   setSession(session);
