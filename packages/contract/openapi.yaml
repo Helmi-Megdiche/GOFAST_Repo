@@ -109,6 +109,8 @@ paths:
     $ref: paths/services.yaml
   /v1/zone-checks:
     $ref: paths/zone-checks.yaml
+  /v1/address-searches:
+    $ref: paths/address-searches.yaml
   /v1/zone-outlines:
     $ref: paths/zone-outlines.yaml
   /v1/quotes:
@@ -209,6 +211,10 @@ paths:
     $ref: paths/zone.yaml
   /v1/drivers/{id}/profile:
     $ref: paths/driver-profile.yaml
+  /v1/vehicles:
+    $ref: paths/vehicles.yaml
+  /v1/vehicles/{id}:
+    $ref: paths/vehicle.yaml
   /v1/drivers/{id}/performance:
     $ref: paths/driver-performance.yaml
   /v1/drivers/{id}/ratings:

@@ -9,6 +9,7 @@ export type SavedAddressIn = Omit<components["schemas"]["SavedAddressInput"], "l
 };
 export type SavedRecipient = components["schemas"]["SavedRecipient"];
 type Locale = SavedRecipient["locale"];
+type Pin = SavedRecipient["pin"];
 export type SavedRecipientIn = Omit<
   components["schemas"]["SavedRecipientInput"],
   "landmark" | "locale"
@@ -26,27 +27,42 @@ export interface MePort {
   listAddresses(actor: Actor): Promise<SavedAddress[]>;
   createAddress(
     actor: Actor,
-    v: { label: string; text: string; landmark: string },
+    v: { label: string; text: string; landmark: string; pin?: Pin },
     at: Date,
   ): Promise<SavedAddress>;
   updateAddress(
     actor: Actor,
     id: string,
-    v: { label: string; text: string; landmark: string },
+    /** `pin` undefined: the stored pin stays only if the text is unchanged. */
+    v: { label: string; text: string; landmark: string; pin?: Pin },
   ): Promise<SavedAddress | null>;
   /** Archives the address; true when the caller owns it (also when it is already archived), false when it is not theirs or unknown. */
   archiveAddress(actor: Actor, id: string, at: Date): Promise<boolean>;
   listRecipients(actor: Actor): Promise<SavedRecipient[]>;
   createRecipient(
     actor: Actor,
-    v: { name: string; phone: string; address: string; landmark: string; locale: Locale },
+    v: {
+      name: string;
+      phone: string;
+      address: string;
+      landmark: string;
+      locale: Locale;
+      pin?: Pin;
+    },
     at: Date,
   ): Promise<SavedRecipient>;
   /** `locale: null` keeps the stored one. */
   updateRecipient(
     actor: Actor,
     id: string,
-    v: { name: string; phone: string; address: string; landmark: string; locale: Locale | null },
+    v: {
+      name: string;
+      phone: string;
+      address: string;
+      landmark: string;
+      locale: Locale | null;
+      pin?: Pin;
+    },
   ): Promise<SavedRecipient | null>;
   archiveRecipient(actor: Actor, id: string, at: Date): Promise<boolean>;
   /** R105 (GH-23): the definer erases the identity and closes the account in one transaction; a refusal of the state is an outcome, not an error. */
@@ -114,6 +130,7 @@ export class MeService {
       label: body.label.trim(),
       text: body.text.trim(),
       landmark: (body.landmark ?? "").trim(),
+      pin: body.pin,
     };
   }
 
@@ -152,6 +169,7 @@ export class MeService {
       phone: body.phone,
       address: body.address.trim(),
       landmark: (body.landmark ?? "").trim(),
+      pin: body.pin,
     };
   }
 

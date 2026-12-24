@@ -23,6 +23,7 @@ export function withDelegation(address: AddressDraft, zoneId: string): AddressDr
     zone: null,
     pin: null,
     pinText: undefined,
+    suggested: undefined,
   };
   return typedAddress(picked, picked.text);
 }
@@ -30,8 +31,13 @@ export function withDelegation(address: AddressDraft, zoneId: string): AddressDr
 /** A pin placed, moved or removed: the zone has to be checked again. */
 export function withPin(address: AddressDraft, pin: Pin | null): AddressDraft {
   const pinText = (pin && address.text.trim()) || undefined;
-  const next = { ...address, pin: pin && roundPin(pin), pinText, zone: null };
+  const next = { ...address, pin: pin && roundPin(pin), pinText, zone: null, suggested: undefined };
   return typedAddress(next, next.text);
+}
+
+/** A suggestion picked with the map there: its pin, still to be moved to the door. */
+export function withSuggestion(address: AddressDraft, text: string, pin: Pin): AddressDraft {
+  return { ...withPin({ ...address, text }, pin), suggested: true };
 }
 
 /** A street finished after its pin (none was typed when it was placed) is the pin's street. */

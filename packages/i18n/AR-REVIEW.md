@@ -436,6 +436,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.alerts.kinds.ttnDown` | تعذر الاتصال بـ TTN | TTN injoignable | [ ] |
 | `backoffice.alerts.kinds.ttnDuplicate` | وثيقة مكررة لا تجدها TTN | Doublon TTN introuvable | [ ] |
 | `backoffice.alerts.kinds.ttnRejected` | فاتورة مرفوضة من TTN | Facture refusée par TTN | [ ] |
+| `backoffice.alerts.kinds.vehiclePaperEnding` | وثيقة مركبة على وشك الانتهاء | Document de véhicule à échéance | [ ] |
 | `backoffice.alerts.kinds.weightPriceWaiting` | السعر بعد الوزن | Prix après pesée | [ ] |
 | `backoffice.alerts.loading` | جارٍ تحميل التنبيهات… | Chargement des alertes… | [ ] |
 | `backoffice.alerts.meta` | <time></time> · <rule></rule> | <time></time> · <rule></rule> | [ ] |
@@ -542,6 +543,8 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.actions.team_role_set` | تغيير دور في الفريق | Rôle d'équipe modifié | [ ] |
 | `backoffice.audit.actions.ticketTemplate_create` | إنشاء نموذج رد | Modèle de réponse créé | [ ] |
 | `backoffice.audit.actions.ticketTemplate_update` | تعديل نموذج رد | Modèle de réponse modifié | [ ] |
+| `backoffice.audit.actions.vehicle_changed` | تعديل مركبة | Véhicule modifié | [ ] |
+| `backoffice.audit.actions.vehicle_created` | إضافة مركبة | Véhicule ajouté | [ ] |
 | `backoffice.audit.actions.weeklyControlChecked` | تمت المراقبة الأسبوعية | Contrôle hebdomadaire effectué | [ ] |
 | `backoffice.audit.actions.zone_create` | إنشاء منطقة | Zone créée | [ ] |
 | `backoffice.audit.actions.zone_update` | تعديل منطقة | Zone modifiée | [ ] |
@@ -592,6 +595,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.audit.entities.surcharge` | زيادة | Majoration | [ ] |
 | `backoffice.audit.entities.ticket` | شكوى | Réclamation | [ ] |
 | `backoffice.audit.entities.ticketTemplate` | نموذج رد | Modèle de réponse | [ ] |
+| `backoffice.audit.entities.vehicle` | مركبة | Véhicule | [ ] |
 | `backoffice.audit.entities.weekly_control` | المراقبة الأسبوعية | Contrôle hebdomadaire | [ ] |
 | `backoffice.audit.entities.zone` | منطقة | Zone | [ ] |
 | `backoffice.audit.entry` | <field></field>: <value></value> | <field></field> : <value></value> | [ ] |
@@ -1615,6 +1619,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.documents.form.link.customer` | الحريف (الاسم أو الهاتف) | Client (nom ou téléphone) | [ ] |
 | `backoffice.documents.form.link.driver` | السائق (الاسم) | Livreur (nom) | [ ] |
 | `backoffice.documents.form.link.order` | الطلبية (رقم التتبع) | Commande (numéro de suivi) | [ ] |
+| `backoffice.documents.form.link.vehicle` | المركبة (رقم التسجيل أو الاسم أو السائق) | Véhicule (immatriculation, nom ou livreur) | [ ] |
 | `backoffice.documents.form.linkHint` | أدخل حرفين على الأقل ثم اختر من القائمة. | Saisissez au moins 2 caractères, puis choisissez dans la liste. | [ ] |
 | `backoffice.documents.form.linkRequired` | اختر عنصرًا من القائمة. | Choisissez un élément dans la liste. | [ ] |
 | `backoffice.documents.form.noResult` | لا توجد نتائج. | Aucun résultat. | [ ] |
@@ -1660,6 +1665,9 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.documents.retry` | إعادة المحاولة | Réessayer | [ ] |
 | `backoffice.documents.search` | الرقم أو الاسم أو النوع | Numéro, nom ou type | [ ] |
 | `backoffice.documents.title` | الوثائق | Documents | [ ] |
+| `backoffice.documents.vehicleFilter.clear` | عرض كل الوثائق | Voir tous les documents | [ ] |
+| `backoffice.documents.vehicleFilter.label` | وثائق مركبة واحدة. | Documents d'un seul véhicule. | [ ] |
+| `backoffice.documents.vehicleFilter.open` | عرض المركبة | Voir le véhicule | [ ] |
 | `backoffice.documents.views.all` | الكل | Tous | [ ] |
 | `backoffice.documents.views.autres` | أخرى | Autres | [ ] |
 | `backoffice.documents.views.contrats` | العقود | Contrats | [ ] |
@@ -1862,29 +1870,23 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.drivers.detail.edit.errors.dateIncomplete` | تاريخ غير مكتمل: أكمل كتابته أو أفرغ الحقل. | Date incomplète : terminez de la saisir ou videz le champ. | [ ] |
 | `backoffice.drivers.detail.edit.errors.forbidden` | دورك لا يسمح بتعديل هذا الملف. | Votre rôle ne permet pas de modifier cette fiche. | [ ] |
 | `backoffice.drivers.detail.edit.errors.form` | تم رفض بعض القيم. راجع الملف. | Certaines valeurs sont refusées. Vérifiez la fiche. | [ ] |
-| `backoffice.drivers.detail.edit.errors.inspection_until` | تاريخ الفحص غير صالح. | Date de visite invalide. | [ ] |
-| `backoffice.drivers.detail.edit.errors.insurance_until` | تاريخ التأمين غير صالح. | Date d'assurance invalide. | [ ] |
 | `backoffice.drivers.detail.edit.errors.licence_until` | تاريخ رخصة السياقة غير صالح. | Date de permis invalide. | [ ] |
 | `backoffice.drivers.detail.edit.errors.notFound` | لم يعد هذا السائق موجودًا. | Ce livreur n'existe plus. | [ ] |
 | `backoffice.drivers.detail.edit.errors.unavailable` | الخدمة لا تستجيب: لم يُحفظ شيء. | Le service ne répond pas : rien n'a été enregistré. | [ ] |
 | `backoffice.drivers.detail.edit.errors.unsure` | انقطع الاتصال: قد لا يكون الملف قد حُفظ. أعد المحاولة، فلا خطر في ذلك. | La connexion a été coupée : la fiche n'est peut-être pas enregistrée. Réessayez, c'est sans risque. | [ ] |
-| `backoffice.drivers.detail.edit.errors.vehicle_kind` | اختر مركبة من القائمة. | Choisissez un véhicule de la liste. | [ ] |
 | `backoffice.drivers.detail.edit.errors.zones` | لا يمكن إسناد منطقة أو أكثر. أزل المناطق المعطّلة وأعد المحاولة. | Une ou plusieurs zones ne peuvent pas être données. Retirez les zones désactivées et recommencez. | [ ] |
-| `backoffice.drivers.detail.edit.inspection` | الفحص الفني ساري حتى | Visite technique valable jusqu'au | [ ] |
-| `backoffice.drivers.detail.edit.insurance` | التأمين ساري حتى | Assurance valable jusqu'au | [ ] |
 | `backoffice.drivers.detail.edit.licence` | رخصة السياقة سارية حتى | Permis valable jusqu'au | [ ] |
 | `backoffice.drivers.detail.edit.noChange` | لا توجد تغييرات للحفظ. | Aucun changement à enregistrer. | [ ] |
 | `backoffice.drivers.detail.edit.retryBusy` | إعادة محاولة الحفظ | Réessayer l'enregistrement | [ ] |
 | `backoffice.drivers.detail.edit.save` | حفظ | Enregistrer | [ ] |
 | `backoffice.drivers.detail.edit.saving` | جارٍ الحفظ… | Enregistrement… | [ ] |
 | `backoffice.drivers.detail.edit.title` | تعديل الملف | Modifier la fiche | [ ] |
-| `backoffice.drivers.detail.edit.vehicle` | المركبة | Véhicule | [ ] |
-| `backoffice.drivers.detail.edit.vehicleNone` | غير مسجَّل | Non renseigné | [ ] |
 | `backoffice.drivers.detail.edit.zones` | المناطق المغطاة | Zones couvertes | [ ] |
 | `backoffice.drivers.detail.edit.zonesError` | تعذّر تحميل المناطق. | Impossible de charger les zones. | [ ] |
 | `backoffice.drivers.detail.edit.zonesHint` | يحلّ الاختيار محلّ القائمة الحالية. لا يمكن إسناد سوى المناطق النشطة. | La sélection remplace la liste actuelle. Seules les zones actives peuvent être données. | [ ] |
 | `backoffice.drivers.detail.edit.zonesLoading` | جارٍ تحميل المناطق… | Chargement des zones… | [ ] |
 | `backoffice.drivers.detail.error` | تعذّر تحميل هذا السائق. | Impossible de charger ce livreur. | [ ] |
+| `backoffice.drivers.detail.fleetLink` | فتح الأسطول | Ouvrir la flotte | [ ] |
 | `backoffice.drivers.detail.identityTitle` | المركبة والاتصال | Véhicule et coordonnées | [ ] |
 | `backoffice.drivers.detail.inspection` | الفحص الفني | Visite technique | [ ] |
 | `backoffice.drivers.detail.insurance` | التأمين | Assurance | [ ] |
@@ -1892,10 +1894,12 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.drivers.detail.licence` | رخصة السياقة | Permis | [ ] |
 | `backoffice.drivers.detail.loading` | جارٍ تحميل السائق… | Chargement du livreur… | [ ] |
 | `backoffice.drivers.detail.noDate` | لم يُدخَل أي تاريخ | Aucune date saisie | [ ] |
+| `backoffice.drivers.detail.noVehicle` | لا توجد مركبة: لن تُسند إلى هذا السائق أي مهمة ما لم تُعطَ له مركبة. | Aucun véhicule : ce livreur ne peut recevoir aucune mission tant qu'un véhicule ne lui est pas donné. | [ ] |
 | `backoffice.drivers.detail.notFound.text` | هذا السائق غير موجود. | Ce livreur n'existe pas. | [ ] |
 | `backoffice.drivers.detail.notFound.title` | السائق غير موجود | Livreur introuvable | [ ] |
 | `backoffice.drivers.detail.notSet` | غير مسجَّل | Non renseigné | [ ] |
 | `backoffice.drivers.detail.phone` | الهاتف | Téléphone | [ ] |
+| `backoffice.drivers.detail.plateMissing` | رقم التسجيل يجب إكماله | immatriculation à compléter | [ ] |
 | `backoffice.drivers.detail.platform` | الجهاز | Appareil | [ ] |
 | `backoffice.drivers.detail.ratings.by.customer` | العميل | Client | [ ] |
 | `backoffice.drivers.detail.ratings.by.recipient` | المستلم | Destinataire | [ ] |
@@ -1914,6 +1918,8 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.drivers.detail.saved` | تم حفظ الملف. | Fiche enregistrée. | [ ] |
 | `backoffice.drivers.detail.until` | تاريخ الانتهاء: <date></date> | Valable jusqu'au <date></date> | [ ] |
 | `backoffice.drivers.detail.vehicle` | المركبة | Véhicule | [ ] |
+| `backoffice.drivers.detail.vehiclePapers` | التأمين والفحص الفني للمركبة | Assurance et visite technique du véhicule | [ ] |
+| `backoffice.drivers.detail.vehicleUnnamed` | مركبة | Véhicule | [ ] |
 | `backoffice.drivers.detail.zonesNone` | لا توجد منطقة: لا يمكن إسناد أي مهمة إلى هذا السائق. | Aucune zone : ce livreur ne peut recevoir aucune mission. | [ ] |
 | `backoffice.drivers.detail.zonesTitle` | المناطق المغطاة | Zones couvertes | [ ] |
 | `backoffice.drivers.list.caption` | قائمة السائقين | Liste des livreurs | [ ] |
@@ -1964,6 +1970,108 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.drivers.zone.label` | {name}، {governorate} | {name}, {governorate} | [ ] |
 | `backoffice.drivers.zone.labelInactive` | {name}، {governorate} (معطّلة) | {name}, {governorate} (désactivée) | [ ] |
 | `backoffice.drivers.zone.unknown` | … | … | [ ] |
+| `backoffice.fleet.add` | إضافة مركبة | Ajouter un véhicule | [ ] |
+| `backoffice.fleet.banner` | {count, plural, one {<strong>وثيقة واحدة تنتهي قريبًا أو انتهت صلاحيتها.</strong> المركبة المنتهية الصلاحية لا يمكنها تلقّي أي مهمة.} two {<strong>وثيقتان تنتهيان قريبًا أو انتهت صلاحيتهما.</strong> المركبة المنتهية الصلاحية لا يمكنها تلقّي أي مهمة.} few {<strong><n>#</n> وثائق تنتهي قريبًا أو انتهت صلاحيتها.</strong> المركبة المنتهية الصلاحية لا يمكنها تلقّي أي مهمة.} many {<strong><n>#</n> وثيقة تنتهي قريبًا أو انتهت صلاحيتها.</strong> المركبة المنتهية الصلاحية لا يمكنها تلقّي أي مهمة.} other {<strong><n>#</n> وثيقة تنتهي قريبًا أو انتهت صلاحيتها.</strong> المركبة المنتهية الصلاحية لا يمكنها تلقّي أي مهمة.}} | {count, plural, one {<strong><n>#</n> document expire bientôt ou est expiré.</strong> Un véhicule expiré ne peut plus recevoir de mission.} other {<strong><n>#</n> documents expirent bientôt ou sont expirés.</strong> Un véhicule expiré ne peut plus recevoir de mission.}} | [ ] |
+| `backoffice.fleet.caption` | قائمة المركبات | Liste des véhicules | [ ] |
+| `backoffice.fleet.columns.driver` | السائق | Livreur | [ ] |
+| `backoffice.fleet.columns.inspection` | الفحص الفني | Visite technique | [ ] |
+| `backoffice.fleet.columns.insurance` | التأمين | Assurance | [ ] |
+| `backoffice.fleet.columns.plate` | رقم التسجيل | Immatriculation | [ ] |
+| `backoffice.fleet.columns.vehicle` | المركبة | Véhicule | [ ] |
+| `backoffice.fleet.detail.back` | الأسطول | Flotte | [ ] |
+| `backoffice.fleet.detail.documents` | عرض وثائق المركبة | Voir les documents du véhicule | [ ] |
+| `backoffice.fleet.detail.driver` | السائق | Livreur | [ ] |
+| `backoffice.fleet.detail.error` | تعذّر تحميل هذه المركبة. | Impossible de charger ce véhicule. | [ ] |
+| `backoffice.fleet.detail.identityTitle` | المركبة والسائق | Véhicule et livreur | [ ] |
+| `backoffice.fleet.detail.inService` | في الخدمة | En service | [ ] |
+| `backoffice.fleet.detail.kind` | النوع | Type | [ ] |
+| `backoffice.fleet.detail.loading` | جارٍ تحميل المركبة… | Chargement du véhicule… | [ ] |
+| `backoffice.fleet.detail.name` | الاسم | Nom | [ ] |
+| `backoffice.fleet.detail.noDate` | لم يُدخل أي تاريخ | Aucune date saisie | [ ] |
+| `backoffice.fleet.detail.noDriver` | بدون سائق | Sans livreur | [ ] |
+| `backoffice.fleet.detail.notFound.text` | هذه المركبة غير موجودة. | Ce véhicule n'existe pas. | [ ] |
+| `backoffice.fleet.detail.notFound.title` | المركبة غير موجودة | Véhicule introuvable | [ ] |
+| `backoffice.fleet.detail.notSet` | غير مُدخل | Non renseigné | [ ] |
+| `backoffice.fleet.detail.papersTitle` | الوثائق | Documents | [ ] |
+| `backoffice.fleet.detail.plate` | رقم التسجيل | Immatriculation | [ ] |
+| `backoffice.fleet.detail.reinstate.action` | إعادة إلى الخدمة | Remettre en service | [ ] |
+| `backoffice.fleet.detail.reinstate.sending` | جارٍ الإعادة… | Remise en service… | [ ] |
+| `backoffice.fleet.detail.reinstatedNotice` | أُعيدت المركبة إلى الخدمة. | Véhicule remis en service. | [ ] |
+| `backoffice.fleet.detail.retire.action` | إخراج من الخدمة | Retirer du service | [ ] |
+| `backoffice.fleet.detail.retire.cancel` | إلغاء | Annuler | [ ] |
+| `backoffice.fleet.detail.retire.confirm` | إخراج | Retirer | [ ] |
+| `backoffice.fleet.detail.retire.sending` | جارٍ الإخراج… | Retrait… | [ ] |
+| `backoffice.fleet.detail.retire.title` | إخراج هذه المركبة من الخدمة؟ | Retirer ce véhicule du service ? | [ ] |
+| `backoffice.fleet.detail.retire.withDriver` | لن تبقى مركبة لدى <name></name> ولن تُسند إليه أي مهمة ما لم تُعطَ له مركبة أخرى. المهام المسندة سابقًا تبقى. | <name></name> n'aura plus de véhicule et ne recevra plus de mission tant qu'un autre véhicule ne lui est pas donné. Les missions déjà confiées restent. | [ ] |
+| `backoffice.fleet.detail.retire.withoutDriver` | لا يوجد سائق لهذه المركبة. ستغادر قائمة المركبات في الخدمة. | Aucun livreur n'a ce véhicule. Il quittera la liste des véhicules en service. | [ ] |
+| `backoffice.fleet.detail.retired` | خارج الخدمة | Retiré | [ ] |
+| `backoffice.fleet.detail.retiredNotice` | تم إخراج المركبة من الخدمة. | Véhicule retiré du service. | [ ] |
+| `backoffice.fleet.detail.retiredText` | هذه المركبة خارج الخدمة: ليس لها سائق ولا تُصدر أي تنبيه. | Ce véhicule est retiré du service : il n'a pas de livreur et ne déclenche aucune alerte. | [ ] |
+| `backoffice.fleet.detail.saved` | تم حفظ المركبة. | Véhicule enregistré. | [ ] |
+| `backoffice.fleet.detail.serviceTitle` | الخدمة | Service | [ ] |
+| `backoffice.fleet.detail.until` | صالح إلى غاية <date></date> | Valable jusqu'au <date></date> | [ ] |
+| `backoffice.fleet.empty` | لا توجد مركبة في الخدمة. | Aucun véhicule en service. | [ ] |
+| `backoffice.fleet.emptyRetired` | لا توجد مركبة خارج الخدمة. | Aucun véhicule retiré. | [ ] |
+| `backoffice.fleet.error` | تعذّر تحميل المركبات. | Impossible de charger les véhicules. | [ ] |
+| `backoffice.fleet.form.cancel` | إلغاء | Annuler | [ ] |
+| `backoffice.fleet.form.createTitle` | إضافة مركبة | Ajouter un véhicule | [ ] |
+| `backoffice.fleet.form.dateHint` | آخر يوم صلاحية. | Dernier jour de validité. | [ ] |
+| `backoffice.fleet.form.driver` | السائق | Livreur | [ ] |
+| `backoffice.fleet.form.driverHas` | {name} (لديه المركبة {plate}) | {name} (a déjà le véhicule {plate}) | [ ] |
+| `backoffice.fleet.form.driverHasNoPlate` | {name} (لديه مركبة بدون رقم تسجيل) | {name} (a déjà un véhicule sans immatriculation) | [ ] |
+| `backoffice.fleet.form.driverNone` | بدون سائق | Sans livreur | [ ] |
+| `backoffice.fleet.form.driversError` | تعذّر تحميل السائقين. | Impossible de charger les livreurs. | [ ] |
+| `backoffice.fleet.form.driversLoading` | جارٍ تحميل السائقين… | Chargement des livreurs… | [ ] |
+| `backoffice.fleet.form.editTitle` | تعديل المركبة | Modifier le véhicule | [ ] |
+| `backoffice.fleet.form.errors.busy` | الخادم مشغول: لم يُحفظ شيء. أعد المحاولة. | Le serveur est occupé : rien n'a été enregistré. Réessayez. | [ ] |
+| `backoffice.fleet.form.errors.createUnsure` | انقطع الاتصال: ربما أُضيفت المركبة. تحقق من القائمة قبل إعادة المحاولة. | La connexion a été coupée : le véhicule a peut-être été ajouté. Regardez la liste avant de recommencer. | [ ] |
+| `backoffice.fleet.form.errors.date` | تاريخ غير صالح. | Date invalide. | [ ] |
+| `backoffice.fleet.form.errors.dateIncomplete` | تاريخ غير مكتمل: أكمل كتابته أو أفرغ الخانة. | Date incomplète : terminez de la saisir ou videz le champ. | [ ] |
+| `backoffice.fleet.form.errors.driverHasVehicle` | لدى هذا السائق مركبة أخرى. حرّرها أولًا. | Ce livreur a déjà un autre véhicule. Libérez-le d'abord. | [ ] |
+| `backoffice.fleet.form.errors.driverNotFound` | هذا السائق غير موجود أو غير نشط. | Ce livreur est introuvable ou inactif. | [ ] |
+| `backoffice.fleet.form.errors.forbidden` | دورك لا يسمح بتعديل المركبات. | Votre rôle ne permet pas de modifier les véhicules. | [ ] |
+| `backoffice.fleet.form.errors.form` | بعض القيم مرفوضة. تحقق من المعطيات. | Certaines valeurs sont refusées. Vérifiez la saisie. | [ ] |
+| `backoffice.fleet.form.errors.kind` | اختر نوعًا من القائمة. | Choisissez un type de la liste. | [ ] |
+| `backoffice.fleet.form.errors.kindMissing` | اختر نوعًا. | Choisissez un type. | [ ] |
+| `backoffice.fleet.form.errors.name` | هذا الاسم غير مقبول. | Ce nom n'est pas accepté. | [ ] |
+| `backoffice.fleet.form.errors.notFound` | لم تعد هذه المركبة موجودة. | Ce véhicule n'existe plus. | [ ] |
+| `backoffice.fleet.form.errors.outOfService` | لا يمكن إسناد سائق إلى مركبة خارج الخدمة. | Un véhicule retiré du service ne peut pas avoir de livreur. | [ ] |
+| `backoffice.fleet.form.errors.plateInvalid` | رقم تسجيل غير صالح: حروف وأرقام ومسافات وشرطات، من 2 إلى 20 حرفًا أو رقمًا. | Immatriculation invalide : lettres, chiffres, espaces et tirets, 2 à 20 lettres ou chiffres. | [ ] |
+| `backoffice.fleet.form.errors.plateMissing` | أدخل رقم التسجيل. | Saisissez l'immatriculation. | [ ] |
+| `backoffice.fleet.form.errors.plateTaken` | مركبة أخرى لها رقم التسجيل هذا. | Un autre véhicule a déjà cette immatriculation. | [ ] |
+| `backoffice.fleet.form.errors.unavailable` | الخدمة لا تستجيب: لم يُحفظ شيء. | Le service ne répond pas : rien n'a été enregistré. | [ ] |
+| `backoffice.fleet.form.errors.unsure` | انقطع الاتصال: ربما لم يُحفظ التغيير. يمكنك إعادة المحاولة دون خطر. | La connexion a été coupée : le changement n'est peut-être pas enregistré. Réessayez, c'est sans risque. | [ ] |
+| `backoffice.fleet.form.inspection` | الفحص الفني صالح إلى غاية | Visite technique valable jusqu'au | [ ] |
+| `backoffice.fleet.form.insurance` | التأمين صالح إلى غاية | Assurance valable jusqu'au | [ ] |
+| `backoffice.fleet.form.kind` | النوع | Type | [ ] |
+| `backoffice.fleet.form.kindChoose` | اختر… | Choisir… | [ ] |
+| `backoffice.fleet.form.name` | الاسم (العلامة والطراز) | Nom (marque et modèle) | [ ] |
+| `backoffice.fleet.form.noChange` | لا يوجد أي تغيير للحفظ. | Aucun changement à enregistrer. | [ ] |
+| `backoffice.fleet.form.plate` | رقم التسجيل | Immatriculation | [ ] |
+| `backoffice.fleet.form.plateHint` | مثلًا <n>123 TU 4567</n>. | Par exemple <n>123 TU 4567</n>. | [ ] |
+| `backoffice.fleet.form.retry` | إعادة المحاولة | Réessayer | [ ] |
+| `backoffice.fleet.form.save` | حفظ | Enregistrer | [ ] |
+| `backoffice.fleet.form.sending` | جارٍ الحفظ… | Enregistrement… | [ ] |
+| `backoffice.fleet.form.submit` | إضافة | Ajouter | [ ] |
+| `backoffice.fleet.loading` | جارٍ تحميل المركبات… | Chargement des véhicules… | [ ] |
+| `backoffice.fleet.next` | التالي | Suivant | [ ] |
+| `backoffice.fleet.noDriver` | بدون سائق | Sans livreur | [ ] |
+| `backoffice.fleet.pagination` | صفحات المركبات | Pages des véhicules | [ ] |
+| `backoffice.fleet.paper.inspection.ends` | {days, plural, =0 {ينتهي اليوم} one {خلال # يوم} two {خلال # يوم} few {خلال # أيام} many {خلال # يومًا} other {خلال # يوم}} | {days, plural, =0 {Aujourd'hui} one {Dans # j} other {Dans # j}} | [ ] |
+| `backoffice.fleet.paper.inspection.expired` | منتهي | Expirée | [ ] |
+| `backoffice.fleet.paper.inspection.missing` | غير متوفر | Manquante | [ ] |
+| `backoffice.fleet.paper.insurance.ends` | {days, plural, =0 {ينتهي اليوم} one {خلال # يوم} two {خلال # يوم} few {خلال # أيام} many {خلال # يومًا} other {خلال # يوم}} | {days, plural, =0 {Aujourd'hui} one {Dans # j} other {Dans # j}} | [ ] |
+| `backoffice.fleet.paper.insurance.expired` | منتهية | Expirée | [ ] |
+| `backoffice.fleet.paper.insurance.missing` | غير متوفرة | Manquante | [ ] |
+| `backoffice.fleet.plateMissing` | يجب إكماله | À compléter | [ ] |
+| `backoffice.fleet.previous` | السابق | Précédent | [ ] |
+| `backoffice.fleet.retry` | إعادة المحاولة | Réessayer | [ ] |
+| `backoffice.fleet.summary` | {count, plural, one {مركبة واحدة في هذه الصفحة} two {مركبتان في هذه الصفحة} few {# مركبات في هذه الصفحة} many {# مركبة في هذه الصفحة} other {# مركبة في هذه الصفحة}} · الصفحة {page} | {count, plural, one {# véhicule sur cette page} other {# véhicules sur cette page}} · Page {page} | [ ] |
+| `backoffice.fleet.title` | الأسطول | Flotte | [ ] |
+| `backoffice.fleet.unnamed` | مركبة | Véhicule | [ ] |
+| `backoffice.fleet.views.inService` | في الخدمة | En service | [ ] |
+| `backoffice.fleet.views.label` | تصفية المركبات | Filtrer les véhicules | [ ] |
+| `backoffice.fleet.views.retired` | خارج الخدمة | Retirés | [ ] |
 | `backoffice.guard.busy` | جارٍ التحقق من جلستك… | Vérification de votre session… | [ ] |
 | `backoffice.guard.noscript` | فضاء الفرق يحتاج إلى JavaScript. | L'espace équipes a besoin de JavaScript. | [ ] |
 | `backoffice.incidents.deliveries.attempt` | <n>{count}</n> من <n>{max}</n> | <n>{count}</n> sur <n>{max}</n> | [ ] |
@@ -3776,6 +3884,7 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.shell.alerts.kind.ttnDown` | منصة TTN لا تستجيب: الفواتير في الانتظار وسترسل لاحقا | TTN ne répond pas : les factures attendent et partiront plus tard | [ ] |
 | `backoffice.shell.alerts.kind.ttnDuplicate` | <n></n>: تقول منصة TTN إنها استلمت هذه الوثيقة من قبل لكنها لا تجدها، يجب التحقق لدى TTN | <n></n> : TTN dit avoir déjà reçu ce document mais ne le retrouve pas, à vérifier auprès de TTN | [ ] |
 | `backoffice.shell.alerts.kind.ttnRejected` | الفاتورة <n></n> مرفوضة من منصة TTN، يجب تصحيحها بفاتورة تعديل | Facture <n></n> refusée par TTN, à corriger par un avoir | [ ] |
+| `backoffice.shell.alerts.kind.vehiclePaperEnding` | إحدى وثائق مركبة على وشك الانتهاء | Un document de véhicule arrive à échéance | [ ] |
 | `backoffice.shell.alerts.kind.weightPriceWaiting` | الطلب <n></n>: لم يقبل التاجر السعر بعد الوزن، والتسليم في الانتظار | Commande <n></n> : le commerçant n'a pas accepté le prix après pesée, la livraison attend | [ ] |
 | `backoffice.shell.alerts.label` | التنبيهات | Alertes | [ ] |
 | `backoffice.shell.alerts.named` | {text}، {time} | {text}, {time} | [ ] |
@@ -3791,7 +3900,15 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.shell.alerts.openOrderFor` | عرض الطلب: {text} | Voir la commande : {text} | [ ] |
 | `backoffice.shell.alerts.openParcels` | عرض الطرود للتأكيد | Voir les colis à valider | [ ] |
 | `backoffice.shell.alerts.openParcelsFor` | عرض الطرود للتأكيد: {text} | Voir les colis à valider : {text} | [ ] |
+| `backoffice.shell.alerts.openVehicle` | عرض المركبة | Voir le véhicule | [ ] |
+| `backoffice.shell.alerts.openVehicleFor` | عرض المركبة: {text} | Voir le véhicule : {text} | [ ] |
 | `backoffice.shell.alerts.ranked` | {text} ({rank}) | {text} ({rank}) | [ ] |
+| `backoffice.shell.alerts.vehiclePaper.inspection.driver` | الفحص الفني لمركبة <n></n> صالح إلى غاية <date></date> | Visite technique du véhicule de <n></n> valable jusqu'au <date></date> | [ ] |
+| `backoffice.shell.alerts.vehiclePaper.inspection.none` | الفحص الفني لمركبة بدون رقم تسجيل صالح إلى غاية <date></date> | Visite technique d'un véhicule sans immatriculation valable jusqu'au <date></date> | [ ] |
+| `backoffice.shell.alerts.vehiclePaper.inspection.plate` | الفحص الفني للمركبة <n></n> صالح إلى غاية <date></date> | Visite technique du véhicule <n></n> valable jusqu'au <date></date> | [ ] |
+| `backoffice.shell.alerts.vehiclePaper.insurance.driver` | تأمين مركبة <n></n> صالح إلى غاية <date></date> | Assurance du véhicule de <n></n> valable jusqu'au <date></date> | [ ] |
+| `backoffice.shell.alerts.vehiclePaper.insurance.none` | تأمين مركبة بدون رقم تسجيل صالح إلى غاية <date></date> | Assurance d'un véhicule sans immatriculation valable jusqu'au <date></date> | [ ] |
+| `backoffice.shell.alerts.vehiclePaper.insurance.plate` | تأمين المركبة <n></n> صالح إلى غاية <date></date> | Assurance du véhicule <n></n> valable jusqu'au <date></date> | [ ] |
 | `backoffice.shell.bell.label` | {count, plural, zero {التنبيهات، لا شيء للمعالجة} one {التنبيهات، تنبيه واحد للمعالجة} two {التنبيهات، تنبيهان للمعالجة} few {التنبيهات، # تنبيهات للمعالجة} many {التنبيهات، # تنبيهًا للمعالجة} other {التنبيهات، # تنبيه للمعالجة}} | {count, plural, one {Alertes, # à traiter} other {Alertes, # à traiter}} | [ ] |
 | `backoffice.shell.bell.none` | التنبيهات | Alertes | [ ] |
 | `backoffice.shell.bell.over` | <n>99+</n> | <n>99+</n> | [ ] |
@@ -5757,6 +5874,7 @@ native-speaker review before release (CLAUDE.md).
 | `order.address.map.gestureWindows` | اضغط على Ctrl ومرّر للتكبير | Maintenez Ctrl et faites défiler pour zoomer | [ ] |
 | `order.address.map.help` | المس الخريطة لوضع العلامة، ثم اسحبها إلى الباب. من دون علامة، يؤكد أحد أعواننا العنوان معك. | Touchez la carte pour placer le repère, puis faites-le glisser jusqu'à la porte. Sans repère, un agent confirme l'adresse avec vous. | [ ] |
 | `order.address.map.label` | الخريطة: {field} | Carte : {field} | [ ] |
+| `order.address.map.moveToDoor` | كثيرًا ما يكون الاقتراح في وسط النهج: حرّك العلامة إلى الباب. | La suggestion est souvent au milieu de la rue : déplacez le repère jusqu'à la porte. | [ ] |
 | `order.address.map.pin` | العلامة: {field}. حرّكها بمفاتيح الأسهم، واضغط على Shift للتحرك أسرع. | Repère : {field}. Les flèches le déplacent, avec Maj pour aller plus vite. | [ ] |
 | `order.address.map.placeAtCentre` | ضع العلامة في وسط الخريطة | Placer le repère au centre de la carte | [ ] |
 | `order.address.map.placed` | تم وضع العلامة | Repère placé | [ ] |
@@ -5770,6 +5888,10 @@ native-speaker review before release (CLAUDE.md).
 | `order.address.outOfZone` | هذا العنوان غير مشمول بالخدمة بعد. | Cette adresse n'est pas encore desservie. | [ ] |
 | `order.address.pinPosition` | العلامة على بُعد {x}% من اليسار و{y}% من الأعلى. اضغط Enter لتثبيتها. | Repère à {x} % depuis la gauche et {y} % depuis le haut. Appuyez sur Entrée pour le placer. | [ ] |
 | `order.address.pinText` | علامة على الخريطة | Repère placé sur la carte | [ ] |
+| `order.address.search.count` | {count, plural, zero {لا توجد اقتراحات} one {اقتراح واحد} two {اقتراحان} few {# اقتراحات} many {# اقتراحًا} other {# اقتراح}} | {count, plural, one {# suggestion} other {# suggestions}} | [ ] |
+| `order.address.search.listLabel` | اقتراحات العناوين | Suggestions d'adresses | [ ] |
+| `order.address.search.none` | لم نجد أي مكان. ضع العلامة على الخريطة. | Aucun lieu trouvé. Placez le repère sur la carte. | [ ] |
+| `order.address.search.noneNoMap` | لم نجد أي مكان. واصل بعنوانك. | Aucun lieu trouvé. Continuez avec votre adresse. | [ ] |
 | `order.address.suggestionsLabel` | اقتراحات | Suggestions | [ ] |
 | `order.address.unknown` | لم نتعرّف على العنوان. اختر اقتراحًا أو ضع علامة. | Adresse non reconnue. Choisissez une suggestion ou placez un repère. | [ ] |
 | `order.code.accountExists.googleText` | سجّل الدخول بكلمة المرور ثم تحقق من بريدك الإلكتروني في ملفك الشخصي. بعد ذلك يمكنك استخدام Google. | Connectez-vous avec votre mot de passe, puis vérifiez votre e-mail dans votre profil. Vous pourrez ensuite utiliser Google. | [ ] |

@@ -133,9 +133,14 @@ describe("BO-11: the papers and the renewals of the drivers list", () => {
     insp: string | null,
   ) => {
     await h.q(
-      `insert into core.driver_profiles (driver_id, licence_until, insurance_until, inspection_until) values ($1, $2, $3, $4)
-       on conflict (driver_id) do update set licence_until = $2, insurance_until = $3, inspection_until = $4`,
-      [id, licence, ins, insp],
+      `insert into core.driver_profiles (driver_id, licence_until) values ($1, $2)
+       on conflict (driver_id) do update set licence_until = $2`,
+      [id, licence],
+    );
+    await h.q(
+      `insert into core.vehicles (driver_id, insurance_until, inspection_until, created_at) values ($1, $2, $3, '2020-01-01')
+       on conflict (driver_id) do update set insurance_until = $2, inspection_until = $3`,
+      [id, ins, insp],
     );
   };
 
@@ -188,8 +193,13 @@ describe("BO-11: the papers and the renewals of the drivers list", () => {
     const saved = await patch(as("logistics"), { licence_until: day(-1) });
     expect(saved.statusCode, saved.body).toBe(200);
     expect(saved.json().licence_until).toBe(day(-1));
-    // the other fields are not touched
-    expect(saved.json().insurance_until).toBe("2099-12-31");
+    // the other fields are not touched, nor the vehicle and its papers (GES-03)
+    expect(saved.json().zones.length).toBeGreaterThan(0);
+    expect(saved.json().vehicle).toMatchObject({ id: expect.any(String) });
+    expect((await one(d.id)) as object).toMatchObject({
+      insurance_until: "2099-12-31",
+      vehicle: saved.json().vehicle,
+    });
     expect((await get(as("management"), `/v1/drivers/${d.id}/profile`)).body.licence_until).toBe(
       day(-1),
     );

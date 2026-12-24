@@ -640,7 +640,7 @@ describe("ADM6 BO-13 a switched-off zone and the drivers who hold it", () => {
       call("PATCH", `/v1/drivers/${id}/profile`, logistics.cookie, change);
     expect((await profile(holder, { zones: [zone.id] })).statusCode).toBe(200);
     await patch(zone.id, { active: false });
-    const kept = await profile(holder, { zones: [zone.id], vehicle_kind: "moto" });
+    const kept = await profile(holder, { zones: [zone.id], licence_until: "2031-01-01" });
     expect(kept.statusCode).toBe(200);
     expect(kept.json().zones).toEqual([zone.id]);
     expect((await profile(other, { zones: [zone.id] })).statusCode).toBe(400);

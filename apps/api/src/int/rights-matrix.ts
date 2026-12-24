@@ -98,7 +98,12 @@ const write = (id: string, only?: Letter[]): Mapped => ({
  * The POST routes that are a read of the cahier: a visitor gets them (a price, a zone check, the contact form), so a V letter lets the role in.
  * The unit test fails on a POST mapped as a read that is not listed here, and on an entry that is not mapped as a read (M1, round 1 of #273).
  */
-export const POST_READS = ["createQuote", "createZoneCheck", "createContactRequest"] as const;
+export const POST_READS = [
+  "createQuote",
+  "createZoneCheck",
+  "createContactRequest",
+  "createAddressSearch",
+] as const;
 
 /** Every DR and EX row of recette.md, in its order. The unit test checks the letters against the file. */
 export const ROWS: Row[] = [
@@ -269,7 +274,7 @@ export const ROWS: Row[] = [
   {
     id: "DR19",
     letters: { Dir: "V", Ops: "V", Log: "G", Adm: "G" },
-    // GH-290: the profile of a driver (zones, vehicle, papers), the part of DR19 that R302 needs.
+    // GH-290: the profile of a driver (zones, licence), the part of DR19 that R302 needs. GES-03: the vehicles and their papers.
     // BO-11 (#189): the drivers list, one driver, a new driver and the registration of their phone.
     operations: [
       read("listDrivers"),
@@ -278,6 +283,10 @@ export const ROWS: Row[] = [
       write("createDriver"),
       write("openDriverPhoneRegistration"),
       write("updateDriverProfile"),
+      read("listVehicles"),
+      read("getVehicle"),
+      write("createVehicle"),
+      write("updateVehicle"),
       // GH-62: the applications and their documents.
       read("listDriverApplications"),
       read("getDriverApplication"),
@@ -449,6 +458,7 @@ export const ROWS: Row[] = [
       read("listServices"),
       read("listZoneOutlines"),
       read("createZoneCheck"),
+      read("createAddressSearch"),
       read("getCaptchaChallenge"),
       read("createContactRequest"),
     ],

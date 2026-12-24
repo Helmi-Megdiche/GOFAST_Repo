@@ -44,8 +44,8 @@ export async function readyDriver(q: Query, driverId: string, o: Ready = {}): Pr
     ],
   );
   await q(
-    `insert into core.driver_profiles (driver_id, vehicle_kind, insurance_until, inspection_until) values ($1, $2, $3, $4)
-     on conflict (driver_id) do update set vehicle_kind = excluded.vehicle_kind, insurance_until = excluded.insurance_until,
+    `insert into core.vehicles (driver_id, kind, insurance_until, inspection_until, created_at) values ($1, $2, $3, $4, '2020-01-01T00:00:00Z')
+     on conflict (driver_id) do update set kind = excluded.kind, insurance_until = excluded.insurance_until,
        inspection_until = excluded.inspection_until`,
     [
       driverId,

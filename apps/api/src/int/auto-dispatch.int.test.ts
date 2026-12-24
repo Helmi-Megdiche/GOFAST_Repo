@@ -578,6 +578,19 @@ describe("BO-15 R302 R303 R304: the choice and its reasons", () => {
     ]);
   });
 
+  it("T14 R302 GES-03 BO-15: a driver without a vehicle is not chosen", async () => {
+    const onFoot = await ready({ name: "A on foot" });
+    await q("delete from core.vehicles where driver_id = $1", [onFoot.id]);
+    const b = await ready({ name: "B with a moto" });
+    const o = await order();
+    expect(await auto()).toEqual({ ...ZERO, offered: 1 });
+    const [c] = await choices(o);
+    expect(c!.driver_id).toBe(b.id);
+    expect((c!.candidates as Json[]).find((x) => x.driver_id === onFoot.id)!.reasons).toEqual(
+      expect.arrayContaining(["insuranceExpired", "inspectionExpired"]),
+    );
+  });
+
   it("BO-15 R304: a driver whose cash is at the ceiling is passed over with cashCeiling", async () => {
     const full = await ready({ name: "A full" });
     await lateCash(full, 900_000_000, 0); // collected today: not late, over the ceiling

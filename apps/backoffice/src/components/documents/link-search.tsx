@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { useTranslations } from "next-intl";
-import type { DocumentUploadKind } from "@fastgo/domain";
+import { DOCUMENTS, type DocumentUploadKind } from "@fastgo/domain";
 import { Field, Input, cn } from "@fastgo/ui";
 import { fetchDocumentLinks, linkSetOf, type DocumentLinkOption } from "@/lib/documents";
 import { useSession } from "../session";
@@ -167,5 +167,5 @@ export function LinkSearch({
   );
 }
 
-const linkType = (kind: DocumentUploadKind): "order" | "customer" | "driver" =>
-  kind === "order_document" ? "order" : kind === "customer_document" ? "customer" : "driver";
+// A contract is asked as "company", its own label.
+const linkType = (kind: DocumentUploadKind) => DOCUMENTS[kind].link;

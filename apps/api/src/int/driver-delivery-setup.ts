@@ -19,6 +19,7 @@ import { meOptions } from "../me/wiring.ts";
 import { ordersOptions } from "../orders/wiring.ts";
 import { pushOptions } from "../push/wiring.ts";
 import { reportsOptions } from "../reports/wiring.ts";
+import { vehiclesOptions } from "../vehicles/wiring.ts";
 import { mergeOptions } from "../pricing/wiring.ts";
 import { stagingEnrol, startRedis, startTestDb, type TestDb } from "./harness.ts";
 
@@ -59,6 +60,7 @@ export async function startDelivery(
     dispatchOptions({ db, authSecret: SECRET, now: () => new Date(clock.now) }),
     cashOptions({ db, now: () => new Date(clock.now) }),
     alertsOptions({ db, now: () => new Date(clock.now) }),
+    vehiclesOptions({ db, now: () => new Date(clock.now) }),
     // SUI-05: the sender's reads of the proofs, only for the file that asks for them (it brings the object store).
     ...(extra.files ? [ordersOptions({ ...deps, proofs: { files: extra.files } })] : []),
     // FE-13: the push routes and the account's own, for the file that asks for them.

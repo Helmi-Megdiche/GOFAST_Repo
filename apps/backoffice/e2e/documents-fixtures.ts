@@ -10,6 +10,7 @@ const id = (n: number) => `d0c00000-0000-4000-8000-0000000000${String(n).padStar
 export const ORDER_ID = id(91);
 export const CUSTOMER_ID = id(92);
 export const DRIVER_ID = id(93);
+export const VEHICLE_ID = "8b1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0c04";
 
 export const BLANK_PNG = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
@@ -61,7 +62,7 @@ export const documents = (): Document[] => [
     id: id(4),
     kind: "vehicle_document",
     name: "Assurance 118 TU 9921.pdf",
-    link: { type: "driver", id: DRIVER_ID, label: "Youssef K." },
+    link: { type: "vehicle", id: VEHICLE_ID, label: "118 TU 9921 · Moto Sym · Youssef K." },
     added_at: "2025-11-08T09:00:00Z",
     expires_on: "2026-12-30",
     can_remove: true,
@@ -132,16 +133,21 @@ export async function library(
                   { id: CUSTOMER_ID, label: "Maison Rim" },
                   { id: id(94), label: "Rim Ben Salah" },
                 ]
-              : [
-                  { id: DRIVER_ID, label: "Youssef K." },
-                  { id: id(95), label: "Youssra M." },
-                ]);
+              : kind === "vehicle_document"
+                ? [{ id: VEHICLE_ID, label: "118 TU 9921 · Moto Sym · Youssef K." }]
+                : [
+                    { id: DRIVER_ID, label: "Youssef K." },
+                    { id: id(95), label: "Youssra M." },
+                  ]);
       return json(route, 200, { items: options.filter((o) => o.label.toLowerCase().includes(q)) });
     }
     if (path === "/v1/documents" && method === "GET") {
       state.lists.push(url.searchParams);
       const kinds = url.searchParams.getAll("kind");
-      const found = state.items.filter((d) => !kinds.length || kinds.includes(d.kind));
+      const linked = url.searchParams.get("link_id");
+      const found = state.items.filter(
+        (d) => (!kinds.length || kinds.includes(d.kind)) && (!linked || d.link.id === linked),
+      );
       const from = Number(url.searchParams.get("cursor") ?? 0);
       const to = from + state.pageSize;
       return json(route, 200, {

@@ -123,9 +123,10 @@ VehicleKind:
 DriverProfile:
   type: object
   description: >-
-    What R302 needs to know about a driver besides the duty: where, with what, and whether the papers are up to date. Read by Direction,
-    Opérations, Logistique and Admin; written by Logistique and Admin (DR19).
-  required: [driver_id, zones, vehicle_kind, licence_until, insurance_until, inspection_until]
+    What R302 needs to know about a driver besides the duty: where, and with which vehicle. Read by Direction, Opérations, Logistique and
+    Admin; the zones and the licence are written by Logistique and Admin (DR19). The insurance and the inspection are the papers of the
+    vehicle (GES-03): they change with `updateVehicle`.
+  required: [driver_id, zones, licence_until, vehicle]
   additionalProperties: false
   properties:
     driver_id: { $ref: "common.yaml#/ResourceId" }
@@ -134,23 +135,14 @@ DriverProfile:
       uniqueItems: true
       items: { $ref: "common.yaml#/ResourceId" }
       description: The délégations the driver covers (the `id` of a zone of `GET /v1/zones`). An empty list covers none, so every order is refused with `zoneNotCovered`.
-    vehicle_kind:
-      description: Null until set.
-      oneOf: [{ $ref: "#/VehicleKind" }, { type: "null" }]
     licence_until:
       description: >-
         BO-11. The last day the driving licence is valid, a calendar date in Africa/Tunis. Null until set. R302 names the insurance and the
         inspection only: an ended or missing licence is shown to staff and never blocks an assignment.
       oneOf: [{ type: string, format: date }, { type: "null" }]
-    insurance_until:
-      description: >-
-        The last day the insurance is valid (R302), a calendar date in Africa/Tunis. Null until set, which counts as not up to date
-        (`insuranceExpired`). Typed by staff (BO-11): no copy of the paper is kept.
-      oneOf: [{ type: string, format: date }, { type: "null" }]
-    inspection_until:
-      description: >-
-        The last day the technical inspection (visite) is valid (R302), same rules as `insurance_until` (`inspectionExpired`; BO-11).
-      oneOf: [{ type: string, format: date }, { type: "null" }]
+    vehicle:
+      description: The vehicle the driver has. Null when they have none, which refuses every assignment (`insuranceExpired`, `inspectionExpired`).
+      oneOf: [{ $ref: "vehicle.yaml#/VehicleRef" }, { type: "null" }]
 PaperState:
   type: string
   description: >-
@@ -161,7 +153,7 @@ PaperState:
 DriverPaperKind:
   type: string
   description: >-
-    BO-11, screen A13. The papers of a driver that have an end date: the driving licence, the insurance and the technical inspection. The
+    BO-11, screen A13. The papers of a driver that have an end date: the driving licence, and the insurance and the technical inspection of their vehicle. The
     other papers of GOFAST's list (reponses-gofast.md) have none.
   enum: [licence, insurance, inspection]
 DriverPapers:
@@ -201,6 +193,7 @@ DriverListItem:
     - licence_until
     - insurance_until
     - inspection_until
+    - vehicle
     - papers
     - renewals
     - phone_registration_until
@@ -219,7 +212,7 @@ DriverListItem:
       description: The platform of the driver's device with the most recent `last_seen_at` (`ios` needs the app open to send positions, R305). A device's platform is the one recorded when it was enrolled (`registerDriverPhone`). Null when no device is enrolled.
       oneOf: [{ type: string, enum: [android, ios] }, { type: "null" }]
     vehicle_kind:
-      description: From the driver profile. Null until set.
+      description: Of the driver's vehicle. Null without a vehicle, or until set.
       oneOf: [{ $ref: "#/VehicleKind" }, { type: "null" }]
     zones:
       type: array
@@ -231,10 +224,13 @@ DriverListItem:
       description: As in `DriverProfile`. Null until set.
     insurance_until:
       oneOf: [{ type: string, format: date }, { type: "null" }]
-      description: As in `DriverProfile`. Null until set.
+      description: Of the driver's vehicle, as in `Vehicle`. Null without a vehicle, or until set.
     inspection_until:
       oneOf: [{ type: string, format: date }, { type: "null" }]
-      description: As in `DriverProfile`. Null until set.
+      description: Of the driver's vehicle, as in `Vehicle`. Null without a vehicle, or until set.
+    vehicle:
+      oneOf: [{ $ref: "vehicle.yaml#/VehicleRef" }, { type: "null" }]
+      description: The vehicle the driver has (GES-03). Null when they have none.
     papers: { $ref: "#/DriverPapers" }
     renewals:
       type: array
@@ -346,13 +342,7 @@ DriverProfileChange:
       uniqueItems: true
       items: { $ref: "common.yaml#/ResourceId" }
       description: "The whole list: it replaces the previous one."
-    vehicle_kind:
-      oneOf: [{ $ref: "#/VehicleKind" }, { type: "null" }]
     licence_until:
-      oneOf: [{ type: string, format: date }, { type: "null" }]
-    insurance_until:
-      oneOf: [{ type: string, format: date }, { type: "null" }]
-    inspection_until:
       oneOf: [{ type: string, format: date }, { type: "null" }]
 PositionSample:
   type: object

@@ -30,7 +30,7 @@ export const DOCUMENT_UPLOAD_KINDS = [
 export type DocumentUploadKind = (typeof DOCUMENT_UPLOAD_KINDS)[number];
 
 /** What a document is linked to. `customer` is a customer record: a merchant company or a private account. */
-export type DocumentLinkType = "order" | "customer" | "driver";
+export type DocumentLinkType = "order" | "customer" | "driver" | "vehicle";
 
 export type DocumentRule = {
   link: DocumentLinkType;
@@ -103,9 +103,8 @@ export const DOCUMENTS: Readonly<Record<DocumentKind, DocumentRule>> = {
     managers: ["admin", "hr"],
     hasExpiry: true,
   },
-  // Linked to the driver until the vehicles have a record of their own (XB1).
   vehicle_document: {
-    link: "driver",
+    link: "vehicle",
     readers: ["management", "operations", "logistics", "admin"],
     adders: ["logistics", "admin"],
     managers: ["admin"],

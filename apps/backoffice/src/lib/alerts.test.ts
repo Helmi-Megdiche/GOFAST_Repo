@@ -77,9 +77,11 @@ describe("RA7 the days, in Africa/Tunis", () => {
 });
 
 describe("RA7 the family of a kind", () => {
-  it("gives every kind one of five families", () => {
+  it("gives every kind one of six families", () => {
     for (const kind of ALERT_KINDS)
-      expect(["delivery", "cash", "invoice", "order", "claim"]).toContain(alertFamily(kind));
+      expect(["delivery", "cash", "invoice", "order", "claim", "vehicle"]).toContain(
+        alertFamily(kind),
+      );
     expect(alertFamily("proofMissing")).toBe("delivery");
     expect(alertFamily("cashEscalated")).toBe("cash");
     expect(alertFamily("ttnDown")).toBe("invoice");
@@ -88,6 +90,7 @@ describe("RA7 the family of a kind", () => {
     expect(alertFamily("confirmationWaiting")).toBe("order");
     expect(alertFamily("weightPriceWaiting")).toBe("order");
     expect(alertFamily("claimAnswerLate")).toBe("claim"); // BO-16 R804
+    expect(alertFamily("vehiclePaperEnding")).toBe("vehicle"); // GES-03 R302
   });
 });
 

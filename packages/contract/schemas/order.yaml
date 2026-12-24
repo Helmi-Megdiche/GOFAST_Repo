@@ -24,6 +24,11 @@ OrderRecipientInput:
       type: boolean
       default: false
       description: Keep this recipient in the address book once the order exists (CMD-02).
+    save_pin:
+      type: boolean
+      description: >-
+        With `save`: whether the saved recipient keeps the pin of `address`; omitted, it does. False when the text changed after the pin was placed: used
+        later, nothing would say to check it (R209). The order keeps its pin either way.
 OrderCreate:
   type: object
   description: >-

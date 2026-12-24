@@ -238,6 +238,7 @@ describe("LIV-01 BO-11: the driver's first launch", () => {
       last_seen_at: null,
       device_platform: null,
       vehicle_kind: null,
+      vehicle: null,
       zones: [],
       licence_until: null,
       insurance_until: null,
@@ -773,7 +774,8 @@ describe("BO-11 DR19: the drivers list", () => {
     const keep = clock.now;
     clock.now = Date.parse("2030-03-10T23:30:00Z");
     await q(
-      `insert into core.driver_profiles (driver_id, vehicle_kind, insurance_until, inspection_until) values ($1, 'moto', '2030-03-10', '2030-03-11')`,
+      `insert into core.vehicles (driver_id, kind, insurance_until, inspection_until, created_at)
+       values ($1, 'moto', '2030-03-10', '2030-03-11', '2026-01-01')`,
       [ids[1]],
     );
     await q("insert into core.driver_zones (driver_id, zone_id) values ($1, $2)", [ids[1], zone]);
@@ -792,6 +794,7 @@ describe("BO-11 DR19: the drivers list", () => {
     expect(first.json().items[0]).toMatchObject({
       name: "Amine A",
       vehicle_kind: "moto",
+      vehicle: { id: expect.any(String), name: null, plate: null },
       zones: [zone],
       insurance_until: "2030-03-10",
       inspection_until: "2030-03-11",

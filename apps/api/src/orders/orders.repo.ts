@@ -16,6 +16,7 @@ import { ApiError } from "../http/errors.ts";
 import type { Actor } from "../http/session.ts";
 import { pgCode, pgHint } from "../db/retry.ts";
 import { PricingRepo } from "../pricing/pricing.repo.ts";
+import { pointOf } from "../me/me.repo.ts";
 import type {
   EditPricing,
   PricingService,
@@ -445,12 +446,9 @@ export class OrdersRepo implements OrdersPort {
       a: { text: string; landmark?: string; pin?: { x: number; y: number } | null },
       zoneId: string,
     ) => {
-      const point = a.pin
-        ? sql`public.ST_SetSRID(public.ST_MakePoint(${a.pin.x}, ${a.pin.y}), 4326)::public.geography`
-        : sql`null`;
       const r = await tx.execute(
         sql`insert into core.addresses (owner_account_id, owner_company_id, line, landmark, location, zone_id, archived_at)
-              values (${owner.account}::uuid, ${owner.company}::uuid, ${a.text}, ${a.landmark ?? ""}, ${point}, ${zoneId}::uuid,
+              values (${owner.account}::uuid, ${owner.company}::uuid, ${a.text}, ${a.landmark ?? ""}, ${pointOf(a.pin)}, ${zoneId}::uuid,
                       ${at.toISOString()}::timestamptz)
               returning id`,
       );
@@ -470,10 +468,11 @@ export class OrdersRepo implements OrdersPort {
     );
     const recipientId = (recipient.rows as Raw[])[0]!.id as string;
     if (keep) {
-      // The text and the landmark only, like POST /v1/me/addresses: no zone, no pin (R201: it is checked again when it is used).
+      // Text, landmark and pin, like POST /v1/me/recipients: no zone (R201: it is checked again when it is used).
       const copy = await tx.execute(
-        sql`insert into core.addresses (owner_account_id, owner_company_id, line, landmark)
-              values (${owner.account}::uuid, ${owner.company}::uuid, ${body.recipient.address.text}, ${body.recipient.address.landmark ?? ""})
+        sql`insert into core.addresses (owner_account_id, owner_company_id, line, landmark, location)
+              values (${owner.account}::uuid, ${owner.company}::uuid, ${body.recipient.address.text}, ${body.recipient.address.landmark ?? ""},
+                      ${pointOf(body.recipient.save_pin === false ? null : body.recipient.address.pin)})
               returning id`,
       );
       await tx.execute(

@@ -30,12 +30,16 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
     for (const id of [""]) expect(await owners.allows(actor, op(id))).toBe(false);
   });
 
-  it.each(["listServices", "listZoneOutlines", "createZoneCheck", "createQuote", "getQuote"])(
-    "GH-10: %s (public pricing) is on the allow-list",
-    async (id) => {
-      expect(await new AuthOwners().allows(actor, op(id))).toBe(true);
-    },
-  );
+  it.each([
+    "listServices",
+    "listZoneOutlines",
+    "createZoneCheck",
+    "createQuote",
+    "getQuote",
+    "createAddressSearch",
+  ])("GH-10: %s (public pricing) is on the allow-list", async (id) => {
+    expect(await new AuthOwners().allows(actor, op(id))).toBe(true);
+  });
 
   it.each([
     "declareLoss",
@@ -48,6 +52,13 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
     "unassignMission",
   ])(
     "GH-26: %s (staff incidents) is on the allow-list (the contract roles and the definers decide)",
+    async (id) => {
+      expect(await new AuthOwners().allows(actor, op(id))).toBe(true);
+    },
+  );
+
+  it.each(["listVehicles", "createVehicle", "getVehicle", "updateVehicle"])(
+    "GES-03: %s is on the allow-list (the contract roles and the definers decide)",
     async (id) => {
       expect(await new AuthOwners().allows(actor, op(id))).toBe(true);
     },
@@ -152,7 +163,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
     },
   );
 
-  it("allows exactly these 218 of the operations of the contract, whatever the contract grows to", async () => {
+  it("allows exactly these 223 of the operations of the contract, whatever the contract grows to", async () => {
     const owners = new AuthOwners();
     const allowed: string[] = [];
     for (const id of OPERATION_IDS) if (await owners.allows(actor, op(id))) allowed.push(id);
@@ -179,6 +190,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "confirmOrder",
       "countCashSession",
       "createAddress",
+      "createAddressSearch",
       "createCodPayout",
       "createContactRequest",
       "createContract",
@@ -210,6 +222,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "createTicketAttachment",
       "createTicketMessage",
       "createTicketTemplate",
+      "createVehicle",
       "createZone",
       "createZoneCheck",
       "decidePickupFee",
@@ -282,6 +295,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "getTicketAttachment",
       "getTicketProofImage",
       "getTicketProofs",
+      "getVehicle",
       "getWeeklyControl",
       "getZonesMap",
       "handBackParcel",
@@ -332,6 +346,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "listTicketQueue",
       "listTicketTemplates",
       "listTickets",
+      "listVehicles",
       "listZoneOutlines",
       "listZones",
       "openDriverPhoneRegistration",
@@ -371,6 +386,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "updateTeamMember",
       "updateTicket",
       "updateTicketTemplate",
+      "updateVehicle",
       "updateZone",
       "uploadPaymentProof",
       "validateDelivery",

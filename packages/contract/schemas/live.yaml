@@ -140,7 +140,9 @@ StaffAlertKind:
   type: string
   description: >-
     What the alert is about, and the rule that raises it. Logistics: `missionRefusals` (R303, repeated refusals or expiries of one order),
-    `noDriverFound` (R303, BO-15, PROVISIONAL: automatic dispatch has found no driver for an order for 10 minutes), `ceilingWarn` (R701, a driver's cash near the ceiling), `cashCeiling` and `cashNotRemitted` (R304). Agent: `proofFar` (R403, a hand-over
+    `noDriverFound` (R303, BO-15, PROVISIONAL: automatic dispatch has found no driver for an order for 10 minutes), `ceilingWarn` (R701, a driver's cash near the ceiling), `cashCeiling` and `cashNotRemitted` (R304),
+    `vehiclePaperEnding` (GES-03, R302: the insurance or the inspection of a vehicle ends in 30 days or less, then again in 7 days or less; the alert
+    names the vehicle and the paper in `vehicle_paper`). Agent: `proofFar` (R403, a hand-over
     far from the address), `proofCodeRepeated` (R401), `proofRejected` (R402), `proofStateChanged` (R407), `proofMissing` (R407: the
     driver reached the recipient long ago and the server still has no proof and no failed delivery for a parcel), `confirmationWaiting` (R210: an
     order waits too long for its confirmation, sooner for Express), `attemptsExhausted` (R501: a delivery failed for the last time allowed, the
@@ -178,6 +180,7 @@ StaffAlertKind:
     - weightPriceWaiting
     - noDriverFound
     - claimAnswerLate
+    - vehiclePaperEnding
 LiveAlertCreated:
   type: object
   description: >-
@@ -219,6 +222,9 @@ LiveAlertCreated:
       type: [string, "null"]
       pattern: "^T-[0-9]{4,}$"
       description: The claim of a `claimAnswerLate` alert (R804); null for the other kinds.
+    vehicle_paper:
+      description: The paper of a `vehiclePaperEnding` alert (GES-03); null for the other kinds.
+      oneOf: [{ $ref: "vehicle.yaml#/VehiclePaperAlert" }, { type: "null" }]
     created_at: { type: string, format: date-time }
 LiveAlertUpdated:
   type: object

@@ -36,11 +36,27 @@ const notARecipientsAddress = sql`not exists (select 1 from core.recipients rr w
   and not a.is_pickup_point
   and not exists (select 1 from core.companies c where c.billing_address_id = a.id)`;
 
+type Pin = { x: number; y: number };
+
+/** The geography value of a map pin, SQL null without one. */
+export const pointOf = (pin: Pin | null | undefined) =>
+  pin
+    ? sql`public.ST_SetSRID(public.ST_MakePoint(${pin.x}, ${pin.y}), 4326)::public.geography`
+    : sql`null`;
+/** The `x` and `y` columns of an address row aliased `a`, and back to the contract's `pin`. */
+const PIN_COLUMNS = sql`public.ST_X(a.location::public.geometry) as x, public.ST_Y(a.location::public.geometry) as y`;
+const pinOut = (r: Raw): Pin | null =>
+  r.x == null || r.y == null ? null : { x: Number(r.x), y: Number(r.y) };
+/** The new `location` of an edited row: an omitted pin survives only the same address text (R209; `a.line` is the old one). */
+const newLocation = (pin: Pin | null | undefined, text: string) =>
+  pin === undefined ? sql`case when a.line = ${text} then a.location end` : pointOf(pin);
+
 const addressOut = (r: Raw): SavedAddress => ({
   id: r.id as string,
   label: (r.label as string | null) ?? "",
   text: r.line as string,
   landmark: r.landmark as string,
+  pin: pinOut(r),
 });
 const recipientOut = (r: Raw): SavedRecipient => ({
   id: r.id as string,
@@ -49,14 +65,15 @@ const recipientOut = (r: Raw): SavedRecipient => ({
   address: r.address as string,
   landmark: r.landmark as string,
   locale: r.locale as Locale,
+  pin: pinOut(r),
 });
 
-const RECIPIENT_COLUMNS = sql`r.id, r.name, r.phone_e164 as phone, a.line as address, a.landmark, r.locale`;
+const RECIPIENT_COLUMNS = sql`r.id, r.name, r.phone_e164 as phone, a.line as address, a.landmark, r.locale, ${PIN_COLUMNS}`;
 
 /** The two list statements, exported so that the plan test explains exactly what the routes run. */
 export const listAddressesQuery = (
   actor: Actor,
-) => sql`select a.id, a.label, a.line, a.landmark from core.addresses a
+) => sql`select a.id, a.label, a.line, a.landmark, ${PIN_COLUMNS} from core.addresses a
   where ${ownedBy("a", actor)} and a.archived_at is null and ${notARecipientsAddress}
   order by a.created_at, a.id`;
 export const listRecipientsQuery = (
@@ -169,7 +186,7 @@ export class MeRepo implements MePort {
 
   createAddress(
     actor: Actor,
-    v: { label: string; text: string; landmark: string },
+    v: { label: string; text: string; landmark: string; pin?: Pin | null },
     at: Date,
   ): Promise<SavedAddress> {
     const owner = ownerOf(actor);
@@ -177,9 +194,10 @@ export class MeRepo implements MePort {
       addressOut(
         (
           await tx.execute(
-            sql`insert into core.addresses (owner_account_id, owner_company_id, label, line, landmark, created_at)
-                values (${owner.account}::uuid, ${owner.company}::uuid, ${v.label}, ${v.text}, ${v.landmark}, ${at.toISOString()}::timestamptz)
-                returning id, label, line, landmark`,
+            sql`insert into core.addresses as a (owner_account_id, owner_company_id, label, line, landmark, location, created_at)
+                values (${owner.account}::uuid, ${owner.company}::uuid, ${v.label}, ${v.text}, ${v.landmark}, ${pointOf(v.pin)},
+                        ${at.toISOString()}::timestamptz)
+                returning a.id, a.label, a.line, a.landmark, ${PIN_COLUMNS}`,
           )
         ).rows[0] as Raw,
       ),
@@ -189,14 +207,15 @@ export class MeRepo implements MePort {
   updateAddress(
     actor: Actor,
     id: string,
-    v: { label: string; text: string; landmark: string },
+    v: { label: string; text: string; landmark: string; pin?: Pin | null },
   ): Promise<SavedAddress | null> {
     return this.runWrite(actor, async (tx) => {
       const r = (
         await tx.execute(
-          sql`update core.addresses a set label = ${v.label}, line = ${v.text}, landmark = ${v.landmark}
+          sql`update core.addresses a set label = ${v.label}, line = ${v.text}, landmark = ${v.landmark},
+                     location = ${newLocation(v.pin, v.text)}
               where a.id = ${id}::uuid and a.archived_at is null and ${notARecipientsAddress}
-              returning a.id, a.label, a.line, a.landmark`,
+              returning a.id, a.label, a.line, a.landmark, ${PIN_COLUMNS}`,
         )
       ).rows[0] as Raw | undefined;
       return r ? addressOut(r) : null;
@@ -229,17 +248,25 @@ export class MeRepo implements MePort {
 
   createRecipient(
     actor: Actor,
-    v: { name: string; phone: string; address: string; landmark: string; locale: Locale },
+    v: {
+      name: string;
+      phone: string;
+      address: string;
+      landmark: string;
+      locale: Locale;
+      pin?: Pin | null;
+    },
     at: Date,
   ): Promise<SavedRecipient> {
     const owner = ownerOf(actor);
     const when = sql`${at.toISOString()}::timestamptz`;
     return this.runWrite(actor, async (tx) => {
-      // The recipient has its OWN address row (never null, Q8): text and landmark only, like the address book (R201).
+      // The recipient has its OWN address row (never null, Q8): text, landmark and pin, like the address book (R201).
       const address = (
         await tx.execute(
-          sql`insert into core.addresses (owner_account_id, owner_company_id, line, landmark, created_at)
-              values (${owner.account}::uuid, ${owner.company}::uuid, ${v.address}, ${v.landmark}, ${when}) returning id`,
+          sql`insert into core.addresses (owner_account_id, owner_company_id, line, landmark, location, created_at)
+              values (${owner.account}::uuid, ${owner.company}::uuid, ${v.address}, ${v.landmark}, ${pointOf(v.pin)}, ${when})
+              returning id`,
         )
       ).rows[0] as Raw;
       const id = (
@@ -267,7 +294,14 @@ export class MeRepo implements MePort {
   updateRecipient(
     actor: Actor,
     id: string,
-    v: { name: string; phone: string; address: string; landmark: string; locale: Locale | null },
+    v: {
+      name: string;
+      phone: string;
+      address: string;
+      landmark: string;
+      locale: Locale | null;
+      pin?: Pin | null;
+    },
   ): Promise<SavedRecipient | null> {
     // A saved recipient always has its own address row. One that has none (a row of the old shape) is not editable: throwing inside the
     // transaction rolls back the name and phone written just before, so the 404 leaves nothing behind.
@@ -282,8 +316,9 @@ export class MeRepo implements MePort {
       if (!r) return null;
       if (r.address_id == null) throw new NothingToKeep();
       await tx.execute(
-        sql`update core.addresses set line = ${v.address}, landmark = ${v.landmark}
-            where id = ${r.address_id as string}::uuid and archived_at is null`,
+        sql`update core.addresses a set line = ${v.address}, landmark = ${v.landmark},
+                   location = ${newLocation(v.pin, v.address)}
+            where a.id = ${r.address_id as string}::uuid and a.archived_at is null`,
       );
       return this.read(tx, id);
     }).catch((error: unknown) => {

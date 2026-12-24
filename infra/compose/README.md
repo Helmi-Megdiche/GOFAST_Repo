@@ -107,6 +107,8 @@ Caddy is the only service with public ports (80 and 443). Every other port is on
 | `/tiles/tunisia.pmtiles` | the street map file in `TILES_DIR` (default `infra/compose/tiles`, empty: 404 and no map; see `infra/data/tiles/README.md`) |
 | everything else | `web:3000` |
 
+The address search (CMD-02) is not behind Caddy: the service `search` (profile `search`, off by default) is asked by the api only. Its data is in `SEARCH_DIR` (default `infra/compose/search`); see `infra/data/search/README.md`.
+
 Web pages carry their own security headers (`apps/web/next.config.ts`): a **report-only** `Content-Security-Policy`, `X-Content-Type-Options`, `Referrer-Policy` and `X-Frame-Options`. Caddy sets the first two with the same values, so a hit on the web port (13000) and a hit through Caddy answer alike; Caddy does not set the CSP (the policy follows the app's scripts, so it lives with the app).
 
 Caddy replaces `X-Forwarded-For` and `X-Real-IP` with the real client address (`header_up ... {remote_host}`) and drops client values, removes `Server`, and adds HSTS on staging and production. The api counts sign-ins per IP, so a forged `X-Forwarded-For` must not change the counted address: `check.sh` proves it with the per-IP limit.
@@ -137,7 +139,7 @@ docker compose -f compose.yaml -f compose.staging.yaml --env-file <staging env f
 
 - `STAGING_DOMAIN` sets the site address, automatic HTTPS. `STAGING_USER` and `STAGING_PASSWORD_HASH` (bcrypt, from `caddy hash-password`) protect **every** route with `basic_auth`: `/fr`, `/v1/*`, `/ws/*` and `robots.txt`. The hash lives in the server's env file, never in git.
 - Every answer, 401 included, carries `X-Robots-Tag: noindex, nofollow`; `robots.txt` disallows everything.
-- **Fake data only on staging.** No `db-setup` profile: `COMPOSE_PROFILES` is not set, the roles are created once by hand (`infra/servers/README.md`). `APP_ENV` is not `production`.
+- **Fake data only on staging.** No `db-setup` profile: `COMPOSE_PROFILES` never includes `setup` (at most `search`), the roles are created once by hand (`infra/servers/README.md`). `APP_ENV` is not `production`.
 - Locally: `.env.staging.example` (fake domain `staging.gofast.test`, `CADDY_TLS=internal`, fake password `fake-staging-password`). Start `postgres`, run `db-setup` through the base file (`--profile setup run --rm db-setup`), then `up`. `check.sh staging` finds the domain through `curl --resolve`.
 
 - On a server the images are not built there: CI pushes `ghcr.io/<owner>/gofast-api`, `gofast-web` and `gofast-caddy` (tag = commit SHA), and `infra/servers/deploy.sh` sets `API_IMAGE`, `WEB_IMAGE` and `CADDY_IMAGE` to their digests (`...@sha256:<64 hex>`) and runs `up -d --wait --no-build`. Locally all three default to `gofast-*:local` (built by `--build`).

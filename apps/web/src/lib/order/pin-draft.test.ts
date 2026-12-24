@@ -54,6 +54,17 @@ beforeEach(() => {
 });
 
 describe("the address with a pin", () => {
+  it("CMD-02 R209: a recipient saved with a pin of another street is saved without it", () => {
+    const draft = pinnedDraft();
+    const order = (pinText: string) => {
+      const { address: at } = draft.recipient;
+      const recipient = { ...draft.recipient, save: true, address: { ...at, pinText } };
+      return toOrderCreate(buildOrderRequest({ ...draft, recipient }, true)!).recipient;
+    };
+    expect(order("Rue d'avant")).toMatchObject({ save: true, save_pin: false });
+    expect(order(draft.recipient.address.text.trim()).save_pin).toBeUndefined();
+  });
+
   it("keeps the pin while typing, and is confirmed by a pin or a délégation with enough text", () => {
     expect(typedAddress(address({ pin: PIN }), "Rue de Rome")).toMatchObject({
       pin: PIN,

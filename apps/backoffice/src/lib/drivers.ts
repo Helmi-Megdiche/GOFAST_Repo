@@ -209,6 +209,23 @@ export const fetchDriverRatings = (client: ApiClient, id: string) =>
     client.GET("/v1/drivers/{id}/ratings", { params: { path: { id } } }),
   );
 
+export type AllDriversAnswer = { status: "ok"; drivers: DriverItem[] } | Failure;
+
+/** GET /v1/drivers, every page: the choice of the driver of a vehicle (GES-03). */
+export async function fetchAllDrivers(client: ApiClient): Promise<AllDriversAnswer> {
+  try {
+    const all = await readAll<DriverItem>(async (cursor) => {
+      const { data, response } = await client.GET("/v1/drivers", {
+        params: { query: { limit: PAGE, ...(cursor ? { cursor } : {}) } },
+      });
+      return { ok: response.ok, status: response.status, page: data };
+    });
+    return "items" in all ? { status: "ok", drivers: all.items } : all;
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
 export type ZonesAnswer = { status: "ok"; zones: Zone[] } | Failure;
 
 /** GET /v1/zones, every page (active and switched-off zones). */
@@ -243,31 +260,16 @@ export async function fetchDevices(client: ApiClient, driverId: string): Promise
   }
 }
 
-/** The field names the form can show an error on. */
-export const FORM_FIELDS = [
-  "zones",
-  "vehicle_kind",
-  "licence_until",
-  "insurance_until",
-  "inspection_until",
-] as const;
+/** The field names the form can show an error on. The insurance and the inspection are the vehicle's (GES-03, lib/vehicles). */
+export const FORM_FIELDS = ["zones", "licence_until"] as const;
 export type FormField = (typeof FORM_FIELDS)[number];
 
-/** The profile as the form holds it: dates as typed (`""` is empty), the vehicle `""` when not set. */
-export type DriverForm = {
-  zones: string[];
-  vehicle: VehicleKind | "";
-  licence: string;
-  insurance: string;
-  inspection: string;
-};
+/** The profile as the form holds it: the date as typed (`""` is empty). */
+export type DriverForm = { zones: string[]; licence: string };
 
 export const formFromProfile = (p: DriverProfile): DriverForm => ({
   zones: [...p.zones],
-  vehicle: p.vehicle_kind ?? "",
   licence: p.licence_until ?? "",
-  insurance: p.insurance_until ?? "",
-  inspection: p.inspection_until ?? "",
 });
 
 const sameSet = (a: string[], b: string[]) =>
@@ -280,14 +282,8 @@ const sameSet = (a: string[], b: string[]) =>
 export function patchBody(profile: DriverProfile, form: DriverForm): DriverProfileChange | null {
   const body: DriverProfileChange = {};
   if (!sameSet(profile.zones, form.zones)) body.zones = [...form.zones];
-  const vehicle = form.vehicle === "" ? null : form.vehicle;
-  if (vehicle !== profile.vehicle_kind) body.vehicle_kind = vehicle;
   const licence = form.licence === "" ? null : form.licence;
   if (licence !== profile.licence_until) body.licence_until = licence;
-  const insurance = form.insurance === "" ? null : form.insurance;
-  if (insurance !== profile.insurance_until) body.insurance_until = insurance;
-  const inspection = form.inspection === "" ? null : form.inspection;
-  if (inspection !== profile.inspection_until) body.inspection_until = inspection;
   return Object.keys(body).length === 0 ? null : body;
 }
 

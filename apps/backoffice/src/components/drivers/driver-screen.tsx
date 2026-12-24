@@ -40,8 +40,10 @@ const seesCash = (role: string | null) =>
 
 /**
  * A13 (BO-11, DR19, DR20, DR27): the figures of the last 30 days, the papers, the cash held, the latest ratings (ESP-07), then the zones,
- * vehicle and phones of one driver. The figures, the cash and the ratings are read on their own, so the page shows even when one of them
- * fails. Not drawn: the earnings (LIV-11, GES-06) and copies of the papers (GES-02), which are L2.
+ * vehicle and phones of one driver.
+ * The insurance and the inspection are the papers of the driver's vehicle (GES-03): they change on A27, the form keeps zones and licence.
+ * The figures, the cash and the ratings are read on their own, so the page shows even when one of them fails. Not drawn: the earnings
+ * (LIV-11, GES-06) and copies of the papers (GES-02), which are L2.
  */
 export function DriverScreen({ id }: { id: string }) {
   const t = useTranslations("backoffice.drivers.detail");
@@ -174,7 +176,7 @@ function Found({
               { term: t("phone"), value: <Ltr>{formatPhone(item.phone) || item.phone}</Ltr> },
               {
                 term: t("vehicle"),
-                value: profile.vehicle_kind ? vehicles(profile.vehicle_kind) : t("notSet"),
+                value: item.vehicle_kind ? vehicles(item.vehicle_kind) : t("notSet"),
               },
               {
                 term: t("lastSeen"),

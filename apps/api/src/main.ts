@@ -1,5 +1,6 @@
 import "reflect-metadata";
 import { Logger } from "@nestjs/common";
+import { addressSearchOptions } from "./address-search/wiring.ts";
 import { createApp } from "./app.ts";
 import { JoseGoogleVerifier } from "./auth/google.ts";
 import { bootAuth } from "./auth/wiring.ts";
@@ -35,6 +36,7 @@ import { pushOptions } from "./push/wiring.ts";
 import { onShutdown } from "./shutdown.ts";
 import { usersOptions } from "./users/wiring.ts";
 import { zonesOptions } from "./zones/wiring.ts";
+import { vehiclesOptions } from "./vehicles/wiring.ts";
 
 const config = loadConfig();
 const { databaseUrl, redisUrl, authSecret, totpKey } = requireBackends(config);
@@ -52,6 +54,8 @@ const pricing = pricingOptions({
   authSecret,
   limitPerMinute: config.pricingLimitPerMinute,
 });
+// CMD-02: the address search; off without ADDRESS_SEARCH_URL.
+const addressSearch = addressSearchOptions({ db, redis, authSecret, url: config.addressSearchUrl });
 const me = meOptions({ db, redis });
 // FE-13: web push. The api holds the public key only; without one it is off.
 const push = pushOptions({ db, publicKey: config.vapid.publicKey });
@@ -116,11 +120,14 @@ const driverApplications = driverApplicationsOptions({
 const documents = documentsOptions({ db, files, scanner });
 // ADM6: the zones admin (BO-13, DR18).
 const zones = zonesOptions({ db });
+// GES-03: the vehicles and their papers (A27).
+const vehicles = vehiclesOptions({ db });
 // ADM5: the staff accounts, their roles and the invitation.
 const staff = usersOptions({ db, redis, authSecret, totpKey });
 const merged = mergeOptions(
   auth,
   pricing,
+  addressSearch,
   orders,
   me,
   push,
@@ -136,6 +143,7 @@ const merged = mergeOptions(
   alerts,
   audit,
   zones,
+  vehicles,
   drivers,
   driverApplications,
   documents,

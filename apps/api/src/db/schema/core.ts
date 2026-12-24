@@ -660,6 +660,7 @@ export const documents = core.table("documents", {
   companyId: uuid("company_id").references(() => companies.id),
   accountId: uuid("account_id").references(() => accounts.id),
   driverId: uuid("driver_id").references(() => accounts.id),
+  vehicleId: uuid("vehicle_id").references(() => vehicles.id),
   fileId: uuid("file_id")
     .notNull()
     .unique()
@@ -771,15 +772,25 @@ export const driverPositions = core.table("driver_positions", {
   accuracyM: doublePrecision("accuracy_m").notNull(),
 });
 
-// 0044 (GH-290, R302): the zones, the vehicle and the papers of a driver. Staff write them (Logistique, Admin), nobody else.
+// 0044 (GH-290, R302): the zones and the licence of a driver. Staff write them (Logistique, Admin), nobody else.
 export const driverProfiles = core.table("driver_profiles", {
   driverId: uuid("driver_id")
     .primaryKey()
     .references(() => accounts.id),
-  vehicleKind: text("vehicle_kind"),
   licenceUntil: date("licence_until"),
+});
+/** GES-03 (0142): the vehicles, with the papers R302 checks. Read and written by the definers only. */
+export const vehicles = core.table("vehicles", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name"),
+  kind: text("kind"),
+  plate: text("plate"),
+  driverId: uuid("driver_id").references(() => accounts.id),
+  applicationId: uuid("application_id").references(() => driverApplications.id),
   insuranceUntil: date("insurance_until"),
   inspectionUntil: date("inspection_until"),
+  retiredAt: tstz("retired_at"),
+  createdAt: tstz("created_at").notNull(),
 });
 export const driverZones = core.table(
   "driver_zones",

@@ -240,13 +240,18 @@ PhoneCheckVerified:
     valid_until: { $ref: "common.yaml#/UtcTimestamp" }
 SavedAddress:
   type: object
-  required: [id, label, text, landmark]
+  required: [id, label, text, landmark, pin]
   additionalProperties: false
   properties:
     id: { $ref: "common.yaml#/ResourceId" }
     label: { type: string }
     text: { type: string }
     landmark: { type: string }
+    pin:
+      description: The map pin kept with the address, null when none.
+      oneOf:
+        - $ref: "common.yaml#/Pin"
+        - type: "null"
 SavedAddressInput:
   type: object
   required: [label, text]
@@ -255,9 +260,16 @@ SavedAddressInput:
     label: { type: string, minLength: 1 }
     text: { type: string, minLength: 1 }
     landmark: { type: string, default: "" }
+    pin:
+      description: >-
+        The map pin (CMD-02). A value replaces the stored pin; null removes it. When omitted, the stored pin is kept only if the
+        address text (`text`, trimmed) is unchanged, otherwise it is removed (R209). On a new row, omitted means none.
+      oneOf:
+        - $ref: "common.yaml#/Pin"
+        - type: "null"
 SavedRecipient:
   type: object
-  required: [id, name, phone, address, landmark, locale]
+  required: [id, name, phone, address, landmark, locale, pin]
   additionalProperties: false
   properties:
     id: { $ref: "common.yaml#/ResourceId" }
@@ -268,6 +280,11 @@ SavedRecipient:
     locale:
       description: R903. The language of the SMS and the link this recipient gets.
       $ref: "common.yaml#/Locale"
+    pin:
+      description: The map pin kept with the address, null when none.
+      oneOf:
+        - $ref: "common.yaml#/Pin"
+        - type: "null"
 SavedRecipientInput:
   type: object
   required: [name, phone, address]
@@ -278,6 +295,13 @@ SavedRecipientInput:
     address: { type: string, minLength: 1 }
     landmark: { type: string, default: "" }
     locale: { $ref: "common.yaml#/Locale" }
+    pin:
+      description: >-
+        The map pin (CMD-02). A value replaces the stored pin; null removes it. When omitted, the stored pin is kept only if the
+        address text (`address`, trimmed) is unchanged, otherwise it is removed (R209). On a new row, omitted means none.
+      oneOf:
+        - $ref: "common.yaml#/Pin"
+        - type: "null"
 ReturnBalance:
   type: object
   description: R605 (GH-182), ESP-03. What the signed-in private customer owes; the return fees are part of the amount due.

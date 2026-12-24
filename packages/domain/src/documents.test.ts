@@ -80,7 +80,7 @@ describe("GES-02 DR31: the table of the documents library", () => {
       customer_document: ["customer", false],
       contract: ["customer", true],
       driver_document: ["driver", true],
-      vehicle_document: ["driver", true],
+      vehicle_document: ["vehicle", true],
     });
   });
 

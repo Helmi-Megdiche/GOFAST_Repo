@@ -96,6 +96,7 @@ export const SAMI: DriverListItem = {
   last_seen_at: "2026-12-14T09:30:00Z",
   device_platform: "android",
   vehicle_kind: "moto",
+  vehicle: { id: "8b1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0c01", name: "Moto Sym", plate: "123 TU 4567" },
   zones: [Z_LAC, Z_OLD],
   licence_until: "2029-03-20",
   insurance_until: "2027-05-14",
@@ -116,6 +117,7 @@ export const NEWBIE: DriverListItem = {
   last_seen_at: null,
   device_platform: null,
   vehicle_kind: null,
+  vehicle: null,
   zones: [],
   licence_until: null,
   insurance_until: null,
@@ -131,6 +133,11 @@ export const READY: DriverListItem = {
   last_seen_at: "2026-12-15T07:00:00Z",
   device_platform: "ios",
   vehicle_kind: "voiture",
+  vehicle: {
+    id: "8b1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0c02",
+    name: "Voiture Kangoo",
+    plate: "215 TU 8730",
+  },
   zones: [Z_BARDO],
   licence_until: "2028-06-01",
   insurance_until: "2027-01-10",
@@ -147,10 +154,8 @@ export const DRIVERS = [SAMI, NEWBIE, READY];
 export const profileOf = (d: DriverListItem): DriverProfile => ({
   driver_id: d.driver_id,
   zones: d.zones,
-  vehicle_kind: d.vehicle_kind,
   licence_until: d.licence_until,
-  insurance_until: d.insurance_until,
-  inspection_until: d.inspection_until,
+  vehicle: d.vehicle,
 });
 
 export const PERFORMANCE: DriverPerformance = {
@@ -378,11 +383,7 @@ export function driversFake(
 function applyPatch(d: DriverListItem, body: Record<string, unknown>): Partial<DriverListItem> {
   const out: Partial<DriverListItem> = {};
   if (body.zones) out.zones = body.zones as string[];
-  if ("vehicle_kind" in body)
-    out.vehicle_kind = body.vehicle_kind as DriverListItem["vehicle_kind"];
   if ("licence_until" in body) out.licence_until = body.licence_until as string | null;
-  if ("insurance_until" in body) out.insurance_until = body.insurance_until as string | null;
-  if ("inspection_until" in body) out.inspection_until = body.inspection_until as string | null;
   Object.assign(out, paperStates({ ...d, ...out }));
   return out;
 }

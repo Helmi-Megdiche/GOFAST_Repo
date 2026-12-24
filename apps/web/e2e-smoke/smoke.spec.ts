@@ -1019,7 +1019,7 @@ test.describe("the merchant's orders: list, search, detail, slip, cancel", () =>
       await reactAttached(second);
       await second.check();
       await expect(
-        page.getByRole("textbox", { name: fr.order.sender.address, exact: true }),
+        page.getByRole("combobox", { name: fr.order.sender.address, exact: true }),
       ).toHaveValue(points[1]!.text);
     } finally {
       for (const id of made) {
@@ -1054,7 +1054,7 @@ async function serveTiles(page: Page) {
  * outline. The centre of the box of Bab Bhar and of La Marsa lies inside each (infra/data/zones). The API checks the pin.
  */
 async function pinAddress(page: Page, label: string, street: string, zone: string) {
-  await page.getByRole("textbox", { name: label, exact: true }).fill(street);
+  await page.getByRole("combobox", { name: label, exact: true }).fill(street);
   const picked = page.waitForResponse(answered("POST", "/v1/zone-checks"));
   await page.getByLabel(fr.order.address.delegation).selectOption({ label: zone });
   expect((await picked).status(), `zone check of ${zone}`).toBe(200);
