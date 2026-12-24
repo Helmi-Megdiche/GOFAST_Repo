@@ -40,6 +40,7 @@ let shop: Shop;
 let admin: Visitor;
 let liveKey: string;
 let testKey: string;
+let otherKey: string;
 let company: string;
 const q = async (text: string, values: unknown[] = []) =>
   (await testDb.superClient.query(text, values)).rows as any[];
@@ -113,6 +114,7 @@ beforeAll(async () => {
   };
   liveKey = await newKey("live");
   testKey = await newKey("test");
+  otherKey = await newKey("live");
 
   shop = await new Shop((app.getHttpServer().address() as AddressInfo).port).start();
   admin = await shop.signIn();
@@ -499,13 +501,13 @@ describe("PRO-08 a WooCommerce shop", () => {
     expect(now.notes.join()).toContain("Cancel the delivery in your GOFAST space.");
   });
 
-  it("PRO-08: a lost answer is not asked again with the key of another company", async () => {
+  it("PRO-08: a lost answer is not asked again with another key, which may be of another company", async () => {
     const id = await buy();
     shop.fault = "lose";
     await shop.runQueue();
     shop.fault = null;
     const before = await gofastOrders();
-    await shop.php(`$c = get_option('gofast_connection'); update_option('was', $c); $c['key'] = 'fg_live_${"1".repeat(64)}';
+    await shop.php(`$c = get_option('gofast_connection'); update_option('was', $c); $c['key'] = '${otherKey}';
       update_option('gofast_connection', $c, false); GoFast\\WooCommerce\\Sender::run(${id});`);
     expect((await inShop(id)).state).toBe("unknown");
     await shop.php(
@@ -536,7 +538,9 @@ describe("PRO-08 a WooCommerce shop", () => {
 
   it("PRO-08: a copy of the shop at another address sends nothing", async () => {
     const before = await gofastOrders();
-    // The copy of WordPress knows another address, as after a copy to a staging site.
+    // Copying a shop writes the new address everywhere in the database.
+    const kept = await shop.php("echo wp_json_encode(get_option('gofast_connection'));");
+    expect(kept.replaceAll("\\/", "/")).not.toContain(SHOP_HOST);
     const [id, connected] = (
       await shop.php(`add_filter('option_siteurl', fn() => 'https://staging.example'); $o = wc_get_order(${await buy({ pay: "bacs" })});
         $o->update_status('processing'); echo $o->get_id(), ' ', GoFast\\WooCommerce\\Settings::connection() ? 'yes' : 'no';`)

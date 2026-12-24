@@ -415,8 +415,16 @@ final class Sender {
 	 * @param int $tries How many times it was asked for.
 	 */
 	public static function sync_later( $id, $tries = 1 ) {
-		if ( ! self::sync_now( $id ) && $tries < 5 ) {
+		if ( self::sync_now( $id ) ) {
+			return;
+		}
+		if ( $tries < 5 ) {
 			as_schedule_single_action( time() + $tries * 10 * MINUTE_IN_SECONDS, self::HOOK_SYNC, array( (int) $id, $tries + 1 ), self::GROUP );
+			return;
+		}
+		$order = wc_get_order( $id );
+		if ( $order instanceof \WC_Order ) {
+			$order->add_order_note( __( 'The GOFAST status could not be read. Try again in a few minutes.', 'gofast-delivery' ) );
 		}
 	}
 

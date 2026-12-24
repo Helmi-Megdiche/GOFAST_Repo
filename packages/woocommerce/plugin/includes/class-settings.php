@@ -108,9 +108,9 @@ final class Settings {
 		return is_array( $c ) && self::site() !== ( $c['site'] ?? '' );
 	}
 
-	/** The address of the shop, http or https. */
+	/** A print of the address of the shop, http or https. Not the address itself: copying a shop rewrites it everywhere in the database. */
 	private static function site() {
-		return untrailingslashit( preg_replace( '#^https?://#', '', (string) get_option( 'siteurl' ) ) );
+		return hash( 'sha256', untrailingslashit( preg_replace( '#^https?://#', '', (string) get_option( 'siteurl' ) ) ) );
 	}
 
 	/** Where GOFAST sends the status changes. */
