@@ -546,8 +546,11 @@ describe("GES-09: the average and the hold", () => {
     await auto();
     expect(await missionOf(id)).toMatchObject({ driver_id: one.id, status: "proposed" });
     await made([shop]);
-    const two = await driver();
     env.clock.now += 5 * 60_000;
+    await runOfferTimeouts(worker, () => new Date(env.clock.now));
+    // nobody else yet: the queue does not say that it waits for the round
+    expect(["searching", "nobody"]).toContain((await queueItem(id))!.auto_dispatch);
+    const two = await driver();
     await runOfferTimeouts(worker, () => new Date(env.clock.now));
     await auto();
     const missions = await env.q(
