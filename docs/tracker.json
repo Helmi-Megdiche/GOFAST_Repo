@@ -1449,7 +1449,7 @@
    "group": "clientextras",
    "title": "Android client app: orders, tracking on the map, proofs, rating, notifications (off until a push account exists) (APP-04, APP-05)",
    "state": "done",
-   "prs": [576]
+   "prs": [576, 578]
   },
   {
    "id": "XC13",

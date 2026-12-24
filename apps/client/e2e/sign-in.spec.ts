@@ -198,6 +198,8 @@ test("APP-01 another number drops the kept proof", async ({ page }) => {
 
 for (const [next, path] of [
   ["/compte/langue", "/fr/compte/langue"],
+  // Not the last person's search: another one may be signing in.
+  ["/compte/commandes?statut=livrees&q=Sami", "/fr/compte/commandes?statut=livrees"],
   ["https://evil.test/", "/fr/compte"],
   ["//evil.test/", "/fr/compte"],
 ] as const) {
