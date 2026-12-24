@@ -10,6 +10,8 @@ import { RecipientFailure } from "./recipient-failure";
 import { RecipientLanguage } from "./recipient-language";
 import { RecipientShare } from "./recipient-share";
 import { isTunisToday } from "./tunis-day";
+import { DriverBlock } from "@/components/map/driver-block";
+import { useDeliveryDriver } from "@/components/map/use-delivery-driver";
 import { ordersPort } from "@/lib/data";
 import type { RecipientLinkResult, RecipientLinkView as View } from "@/lib/data/recipient-links";
 import { FINAL_ORDER_STATES } from "@/lib/data/states";
@@ -48,7 +50,12 @@ export function RecipientLinkView({ token }: { token: string }) {
           <Card className="text-muted">{tr("searching")}</Card>
         </>
       ) : result.status === "found" ? (
-        <Found key={token} token={token} initial={result.link} />
+        <Found
+          key={token}
+          token={token}
+          initial={result.link}
+          onDead={() => setStored({ token, result: { status: "not-found" } })}
+        />
       ) : (
         <>
           <h1 className="text-h3">
@@ -67,12 +74,27 @@ export function RecipientLinkView({ token }: { token: string }) {
 }
 
 /** The page once the link is found: `link` is replaced by every PATCH answer, which is the fresh view. */
-function Found({ token, initial }: { token: string; initial: View }) {
+function Found({ token, initial, onDead }: { token: string; initial: View; onDead: () => void }) {
   const t = useTranslations("recipientLink");
   const tr = useTranslations("tracking");
   const o = useTranslations("orders");
   const p = useTranslations("placeholders");
   const [link, setLink] = useState(initial);
+  const d = useTranslations("driverTracking");
+  const driver = useDeliveryDriver({
+    id: token,
+    active: link.status === "in_transit",
+    read: () => ordersPort().getRecipientLinkDriver(token),
+    // SUI-06: the delivery is over, read the link again; a dead one shows as such.
+    onOver: async () => {
+      const result = await ordersPort().lookupRecipientLink(token);
+      if (result.status === "unavailable") return false;
+      if (result.status === "found") setLink(result.link);
+      else onDead();
+      return true;
+    },
+  });
+  const driverName = driver?.state === "onTheWay" ? driver.firstName : null;
   const codes = link.parcels.filter((x) => x.deliveryCode !== null);
   const client =
     link.status === "picked_up"
@@ -101,7 +123,7 @@ function Found({ token, initial }: { token: string; initial: View }) {
         </h1>
         <div aria-live="polite" className="flex flex-col gap-2">
           <p className="text-sm">
-            {client}
+            {driverName ? d.rich("onTheWay", { name: () => <bdi>{driverName}</bdi> }) : client}
             {link.senderName ? ` ${t("sender", { name: link.senderName })}` : ""}
           </p>
           <Badge tone="info" icon="truck">
@@ -109,6 +131,8 @@ function Found({ token, initial }: { token: string; initial: View }) {
           </Badge>
         </div>
       </Card>
+
+      <DriverBlock driver={driver} card />
 
       <RecipientRatingCard token={token} link={link} onLink={setLink} />
 

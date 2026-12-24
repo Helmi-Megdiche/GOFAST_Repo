@@ -432,6 +432,7 @@ const IMPLEMENTED = [
   "getQuote",
   "getTracking",
   "getRecipientLink",
+  "getRecipientLinkDriver",
 ];
 
 /** One Schemathesis run over `ids`. A non-zero exit code makes `run` throw, so the check can fail. */
@@ -513,10 +514,10 @@ describe("Schemathesis against the contract", () => {
     );
   });
 
-  // ESP-07: the seeded order is not delivered, so rateOrder answers 409 (documented). A run of its own, for the time of one test.
+  // ESP-07: the seeded order is not delivered, so rateOrder answers 409 (documented). SUI-06: getOrderDriver answers 200, `none`. A run of its own, for the time of one test.
   it("finds no difference on the rating of an order, signed in", async () => {
     await schemathesis(
-      ["getOrderRating", "rateOrder"],
+      ["getOrderRating", "rateOrder", "getOrderDriver"],
       ["unsupported_method", "positive_data_acceptance", "negative_data_rejection"],
       [`Cookie: session=${sessionCookie}`, `Origin: ${ORIGIN}`],
     );

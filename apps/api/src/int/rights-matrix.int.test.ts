@@ -1102,6 +1102,14 @@ const DEFS: Record<string, Def> = {
       url: `/v1/orders/${(actor.role === "merchant" ? shared.merchantOrder : shared.individualOrder).id}/rating`,
     }),
   },
+  // SUI-06: the order of the caller, as getOrderRating.
+  getOrderDriver: {
+    success: 200,
+    prepare: async (actor) => ({
+      method: "GET",
+      url: `/v1/orders/${(actor.role === "merchant" ? shared.merchantOrder : shared.individualOrder).id}/driver`,
+    }),
+  },
   rateOrder: {
     success: 200,
     prepare: async (actor) => {
@@ -1260,6 +1268,14 @@ const DEFS: Record<string, Def> = {
   getRecipientLink: {
     success: 200,
     prepare: async () => ({ method: "GET", url: `/v1/recipient-links/${await recipientToken()}` }),
+  },
+  // SUI-06: the same token.
+  getRecipientLinkDriver: {
+    success: 200,
+    prepare: async () => ({
+      method: "GET",
+      url: `/v1/recipient-links/${await recipientToken()}/driver`,
+    }),
   },
   // SUI-03 (#38): the language of the link; the token is the proof, the route is public.
   updateRecipientLink: {

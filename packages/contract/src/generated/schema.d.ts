@@ -2517,6 +2517,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orders/{id}/driver": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read where the driver of an order is during the delivery (customer)
+         * @description SUI-06 (level 2, mockup C03). Addition to the cahier (its route table names no such route). Same scope as `getOrder` for the two customer roles: an individual reads the orders of the account, a merchant those of the company; another account's order answers 404 like an unknown one. Outside the delivery `state` is `none` and everything else is null (see `DeliveryDriver`). The page asks again while the order is on its way. The public tracking by number never gives any of this (R405). The answer carries `Cache-Control: no-store`.
+         */
+        get: operations["getOrderDriver"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orders/{id}/proofs": {
         parameters: {
             query?: never;
@@ -3264,6 +3284,26 @@ export interface paths {
          * @description Public, no account (SUI-03, R503, R903, EX04). The recipient changes the language of the link and of the next SMS (`locale`, R903, R904), corrects the landmark (`landmark`), shares a position for the driver (`position`), or picks a new window after a failed delivery (`slot`). Send at least one of them; all of them are applied in one transaction or none is. The token, its 400, 404 and 429 and the miss counting are those of `getRecipientLink`; the answer carries `Cache-Control: no-store`. Checks, one error per call, in this order: the body (400), the token (400, 404, 429); then per field in the order `landmark`, `position`, `slot`: 409 STATE_CONFLICT, reason `orderEnded` on that field, when the order has ended (the language can still change while the link lives); for `slot`, first the replay (the window equal to the stored `chosen_slot` answers 200 with nothing written, even once the offer closed), then 422 RULE_REFUSED, reason `slotNotOffered` on `slot` when the link has no `slot_offer` now, or `slotInvalid` when the window is not one of `slot_offer.windows`. While the offer is open the recipient may pick again: the new window replaces the stored one and the sender gets a new SMS. A chosen window applies to every parcel the offer covers (see `RecipientSlotOffer`): dispatch sees it on the parcel queue (`ParcelQueueItem.recipient_slot`) and the sender gets an SMS (T12). A shared position replaces the previous one and reaches the driver of the delivery leg (`MissionStop.recipient_position`). Replay by state: values equal to the stored ones answer 200 with no new event and no SMS, except that `orderEnded` still answers 409 for `landmark`, `position` and `slot` once the order has ended. `rating` (ESP-07, level 2) is checked last and is the one change made after the order has ended, while the link lives: the stars already given by the recipient answer 200 again; otherwise 409 on `rating`, reason `notDelivered` (the order has not ended with a parcel handed over) or `alreadyRated` (one rating per delivery, from the recipient or from the sender, see `rateOrder`).
          */
         patch: operations["updateRecipientLink"];
+        trace?: never;
+    };
+    "/v1/recipient-links/{token}/driver": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read where the driver is during the delivery (recipient's link)
+         * @description Public, no account (SUI-06, R406, mockup D1). Addition to the cahier (its route table names no such route). The token, its 400, 404 and 429 and the miss counting are those of `getRecipientLink`. Outside the delivery `state` is `none` and everything else is null (see `DeliveryDriver`). The answer carries `Cache-Control: no-store`.
+         */
+        get: operations["getRecipientLinkDriver"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v1/recurring-rounds": {
@@ -5773,6 +5813,26 @@ export interface components {
             orders: components["schemas"]["ReportCount"];
             /** @description Null for the orders with no delivery zone recorded; the three names are then null too. */
             zone_id: string | null;
+        };
+        /** @description SUI-06. The driver of a delivery under way. `onTheWay` lasts from the departure (the driver accepts the delivery mission, LIV-05) until the mission ends (handed over, failed or taken back). Outside it every other field is null. Never the full name, the phone or an id. */
+        DeliveryDriver: {
+            /** @description The pin of the delivery address of the order, null when it has none. Never the position the recipient shared for the driver. */
+            destination: components["schemas"]["DeliveryPoint"] | null;
+            /** @description The driver's first name (mockups C03 and D1). Null also when the driver's account is closed. */
+            first_name: string | null;
+            /** @description The latest point of the driver on duty, taken since this departure. Null when there is none, when it is older than the delay after which dispatch calls a driver lost (`driver_presence_seconds`), or when it is less precise than 1 km, and from the driver's "arrived" at another stop (the pickup of this order too) until a point taken more than 2 minutes after that mission ended. All PROVISIONAL, the cahier is silent. */
+            position: components["schemas"]["DeliveryDriverPosition"] | null;
+            /** @enum {string} */
+            state: "onTheWay" | "none";
+        };
+        DeliveryDriverPosition: {
+            at: components["schemas"]["UtcTimestamp"];
+            lat: number;
+            lng: number;
+        };
+        DeliveryPoint: {
+            lat: number;
+            lng: number;
         };
         /** @description One delivery proof, by `kind` (LIV-06, LIV-07, R401). `code`: the recipient's code. `photo`: one photo of the delivery, with the `position` of the request required (400 `required` on `position` when it is missing). `signatureAndPhoto`: the recipient's signature as an image and one photo, the `position` optional. Both images come from `POST /v1/missions/{id}/photos` of the delivery mission (jpeg or png, scanned), each usable once. The strongest proof wins (regles.md section 4): the kinds accepted by the parcel's `proof_level` are listed on `POST /v1/parcels/{id}/proofs`; a kind that the level does not take answers 422 `proofKindNotAllowed` on `proof.kind`. */
         DeliveryProof: components["schemas"]["DeliveryProofCode"] | components["schemas"]["DeliveryProofPhoto"] | components["schemas"]["DeliveryProofSignatureAndPhoto"];
@@ -15431,6 +15491,35 @@ export interface operations {
             500: components["responses"]["InternalError"];
         };
     };
+    getOrderDriver: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["OrderId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The driver of the delivery under way, if there is one. */
+            200: {
+                headers: {
+                    /** @description Always `no-store`. */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryDriver"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
     getOrderProofs: {
         parameters: {
             query?: never;
@@ -16762,6 +16851,35 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["StateConflict"];
             422: components["responses"]["RuleRefused"];
+            429: components["responses"]["TooManyAttempts"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getRecipientLinkDriver: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The bearer secret of the link (16 random bytes, 128 bits, as 22 base64url characters without padding). Never log it. */
+                token: components["parameters"]["RecipientLinkTokenPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The driver of the delivery under way, if there is one. */
+            200: {
+                headers: {
+                    /** @description Always `no-store`. */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryDriver"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            404: components["responses"]["NotFound"];
             429: components["responses"]["TooManyAttempts"];
             500: components["responses"]["InternalError"];
         };

@@ -234,6 +234,11 @@ export const PROVISIONAL = {
    */
   pushMaxSubscriptions: 10,
   pushLifeSeconds: { departure: 3600, arrived: 3600, delivered: 86_400 },
+  /**
+   * SUI-06, PROVISIONAL (cahier silent): the driver's point is given to the customer and the recipient only when the phone's estimate of the
+   * error is at most this many metres. How old it may be is `driver_presence_seconds`.
+   */
+  driverViewMaxAccuracyM: 1000,
   /** Session cookie name. */
   cookieName: "session",
 } as const;
