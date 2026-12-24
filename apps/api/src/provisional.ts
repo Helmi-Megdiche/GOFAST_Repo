@@ -228,6 +228,12 @@ export const PROVISIONAL = {
   ratingDays: 30,
   /** ESP-07, PROVISIONAL (cahier silent): the latest ratings of a driver the staff page reads. The contract states it (`DriverRatings`). */
   driverRatingsShown: 20,
+  /** ESP-07 (XC4), PROVISIONAL (cahier silent): the days a chat message is kept after it was sent. The contract states it. */
+  chatKeepDays: 30,
+  /** ESP-07, PROVISIONAL (cahier silent): the messages one side may write during one delivery. The contract states it. */
+  chatMaxMessages: 100,
+  /** ESP-07, PROVISIONAL (cahier silent): the messages one account may send in a minute. The contract states it. */
+  chatPerMinute: 20,
   /**
    * #497, PROVISIONAL (cahier silent): technical values, not business ones. The bytes the public may leave in the object store before a
    * new file is refused (503), by area, so that a flood in one never closes another. Assumed: the real size of the store is not known

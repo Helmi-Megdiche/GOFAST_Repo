@@ -1,4 +1,4 @@
-import { describe, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { c, ORIGIN, schemathesis, startContractApi } from "./contract-harness.ts";
 
 startContractApi();
@@ -56,6 +56,31 @@ describe("Schemathesis against the contract: drivers, their phones, missions and
       ["unsupported_method", "positive_data_acceptance", "negative_data_rejection", "ignored_auth"],
       [`Authorization: Bearer ${c.driverBearer}`],
     );
+  });
+  // ESP-07: first on a delivery under way (200, 201, 204, then 429 after 20 sends, all documented), then with made-up ids (404). The limit
+  // is forgotten between the two, so the 429 of the first hides nothing of the second. A new driver: the phone runs above remove the seeded
+  // driver's phone.
+  let chatBearer = "";
+  const chatRun = (pathId?: string) =>
+    schemathesis(
+      ["getMissionChat", "readMissionChat", "sendMissionChatMessage"],
+      ["unsupported_method", "positive_data_acceptance", "negative_data_rejection", "ignored_auth"],
+      [`Authorization: Bearer ${chatBearer}`],
+      pathId,
+    );
+  it("ESP-07 finds no difference on the chat of the driver's delivery under way, signed in with the bearer", async () => {
+    const { mission, bearer } = await c.seedChat();
+    chatBearer = bearer;
+    await chatRun(mission);
+    const n = await c.testDb.superClient.query(
+      "select count(*)::int as n from core.delivery_messages where mission_id = $1 and sender = 'driver'",
+      [mission],
+    );
+    expect(n.rows[0].n).toBeGreaterThan(1);
+  });
+  it("ESP-07 finds no difference on the chat of made-up missions, signed in with the bearer", async () => {
+    await c.resetChatLimits();
+    await chatRun();
   });
   // GH-230 (LIV-10, R502): the failure photo with the bearer. A mission id made by Schemathesis is 404 (documented, as another driver's)
   // and a file it makes is almost never a jpeg or a png (400 `invalidType`, documented), so `positive_data_acceptance` is off; the 201,

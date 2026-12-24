@@ -88,3 +88,13 @@ field `driver_devices.live_seen_at` each time the session is checked (on open an
 and positions only), so `notAvailable` and `DispatchDriver.last_seen_at` keep their meaning. When the driver's phone (the enrolled one most
 recently seen, as for the other reasons) has not had the channel open within `driver_presence_seconds`, an offer would not reach the app in
 time: the dispatcher calls the driver (`via: phone`, BO-07).
+
+## Events of the chat (XC4, ESP-07)
+
+| Name             | Written when                                    | Received by                                           |
+| ---------------- | ----------------------------------------------- | ----------------------------------------------------- |
+| `order.message`  | a row in `core.delivery_messages` (either side) | the account that ordered, or everyone of its company  |
+| `driver.message` | the same row                                    | the driver of the delivery mission (his account) only |
+
+The data is `LiveOrderMessage` and `LiveDriverMessage`: ids and which side wrote, never the text. `order.message` is the first event of the
+website: its page opens the channel only while the chat is open. Staff receive neither, as they have no read of the chat.

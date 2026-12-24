@@ -2,7 +2,7 @@ import path from "node:path";
 import { deflateSync } from "node:zlib";
 import { type Locator, type Page, type Route } from "@playwright/test";
 import { expect, offContract, test } from "./contract";
-import { apiError, uuid } from "./contract-fixtures";
+import { apiError, CLOSED_CHAT, uuid } from "./contract-fixtures";
 import type { components } from "@fastgo/contract";
 import { axe, MORNING, noOverflow, SHOTS } from "./helpers";
 import { ACCOUNTS, funnelReply, meFor, orderFor, ZONES } from "./funnel-api";
@@ -232,6 +232,9 @@ async function fakeApi(page: Page, opts: { account?: string | null; me?: Partial
                   parcel_outcomes: ["to_collect"],
                 },
               };
+    } else if (key === `GET /v1/orders/${ORDER_ID}/chat`) {
+      // ESP-07: asked by C03 for every order.
+      reply = { status: 200, body: CLOSED_CHAT };
     } else if (key === `POST /v1/orders/${ORDER_ID}/cancel`) {
       if (state.cancelStatus === 401) state.me = null;
       if (state.afterCancel) state.order = state.afterCancel;

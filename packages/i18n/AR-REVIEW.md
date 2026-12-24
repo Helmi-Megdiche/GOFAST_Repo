@@ -5699,6 +5699,28 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.cashEntry.submitDifferent` | تأكيد مبلغ مختلف | Valider un montant différent | [ ] |
 | `driverApp.cashEntry.title` | الأموال المستلمة | Espèces reçues | [ ] |
 | `driverApp.cashEntry.toCollect` | المبلغ المطلوب تحصيله | Montant à encaisser | [ ] |
+| `driverApp.chat.back` | العودة إلى التسليم | Retour à la livraison | [ ] |
+| `driverApp.chat.closed` | لم تعد عملية التسليم جارية: المحادثة مغلقة. | La livraison n'est plus en cours : la conversation est fermée. | [ ] |
+| `driverApp.chat.customer` | العميل | Client | [ ] |
+| `driverApp.chat.empty` | لا توجد رسائل حاليًا. | Aucun message pour le moment. | [ ] |
+| `driverApp.chat.error.chatClosed` | لم تُرسل الرسالة: لم تعد عملية التسليم جارية. | Message non envoyé : la livraison n'est plus en cours. | [ ] |
+| `driverApp.chat.error.chatFull` | لم تُرسل الرسالة: بلغتَ الحد الأقصى من الرسائل لهذا التسليم. | Message non envoyé : le nombre maximal de messages est atteint pour cette livraison. | [ ] |
+| `driverApp.chat.error.failed` | لم تُرسل الرسالة. تحقق من الشبكة ثم أعد المحاولة. | Message non envoyé. Vérifiez votre réseau, puis réessayez. | [ ] |
+| `driverApp.chat.error.required` | اكتب رسالة. | Écrivez un message. | [ ] |
+| `driverApp.chat.error.tooMany` | لم تُرسل الرسالة: رسائل كثيرة متتالية. أعد المحاولة بعد دقيقة. | Message non envoyé : trop de messages à la suite. Réessayez dans une minute. | [ ] |
+| `driverApp.chat.hint` | توقّف قبل الكتابة. لا تطلب أبدًا رمز التسليم عبر الرسائل. | Arrêtez-vous avant d'écrire. Ne demandez jamais le code de remise par message. | [ ] |
+| `driverApp.chat.label` | رسالتك | Votre message | [ ] |
+| `driverApp.chat.loading` | جارٍ تحميل الرسائل | Chargement des messages | [ ] |
+| `driverApp.chat.notice` | رسالة جديدة من العميل، الطلب <code></code> | Nouveau message du client, commande <code></code> | [ ] |
+| `driverApp.chat.open` | مراسلة العميل | Écrire au client | [ ] |
+| `driverApp.chat.read` | قراءة | Lire | [ ] |
+| `driverApp.chat.send` | إرسال | Envoyer | [ ] |
+| `driverApp.chat.sending` | جارٍ الإرسال | Envoi en cours | [ ] |
+| `driverApp.chat.stale` | قد لا تكون الرسائل محدّثة. تجري إعادة المحاولة. | Les messages ne sont peut-être pas à jour. Nouvel essai en cours. | [ ] |
+| `driverApp.chat.title` | الرسائل مع العميل | Messages avec le client | [ ] |
+| `driverApp.chat.unread` | رسائل غير مقروءة: <count></count> | Messages non lus : <count></count> | [ ] |
+| `driverApp.chat.who` | أنت تراسل الشخص الذي قدّم الطلب. وهو ليس المستلم دائمًا. | Vous écrivez à la personne qui a passé la commande. Ce n'est pas toujours le destinataire. | [ ] |
+| `driverApp.chat.you` | أنت | Vous | [ ] |
 | `driverApp.code.agentOnly` | هذا الطرد عليه دفع عند التسليم: يجب أن يؤكد وكيل عبر الهاتف. | Ce colis a un COD : un agent doit valider par téléphone. | [ ] |
 | `driverApp.code.ask` | اطلب الرمز المكوّن من 4 أرقام الذي استلمه المستلم. | Demandez le code à 4 chiffres reçu par le destinataire. | [ ] |
 | `driverApp.code.askNamed` | اطلب الرمز المكوّن من 4 أرقام الذي استلمه {name}. | Demandez le code à 4 chiffres reçu par {name}. | [ ] |
@@ -6175,6 +6197,27 @@ native-speaker review before release (CLAUDE.md).
 | `driverApp.unknownDevice.body` | اتصل بمسؤولك: <phone></phone>. | Appelez votre responsable : <phone></phone>. | [ ] |
 | `driverApp.unknownDevice.start` | أول تسجيل دخول | Première connexion | [ ] |
 | `driverApp.unknownDevice.title` | لم يتم التعرّف على هذا الجهاز. | Cet appareil n'est pas reconnu. | [ ] |
+| `driverChat.closed` | لا توجد عملية تسليم جارية: لم يعد بإمكانك الكتابة. تُمحى كل رسالة بعد 30 يومًا من إرسالها. | Aucune livraison en cours : vous ne pouvez plus écrire. Un message est effacé 30 jours après son envoi. | [ ] |
+| `driverChat.current` | عملية التسليم هذه | Cette livraison | [ ] |
+| `driverChat.driver` | عامل التوصيل | Livreur | [ ] |
+| `driverChat.earlier` | محاولة التسليم السابقة | Tentative de livraison précédente | [ ] |
+| `driverChat.empty` | لا توجد رسائل حاليًا. | Aucun message pour le moment. | [ ] |
+| `driverChat.error.chatClosed` | لم تُرسل الرسالة: لم تعد عملية التسليم جارية. | Message non envoyé : la livraison n'est plus en cours. | [ ] |
+| `driverChat.error.chatFull` | لم تُرسل الرسالة: بلغتَ الحد الأقصى من الرسائل لهذا التسليم. | Message non envoyé : le nombre maximal de messages est atteint pour cette livraison. | [ ] |
+| `driverChat.error.failed` | لم تُرسل الرسالة. تحقق من اتصالك ثم أعد المحاولة. | Message non envoyé. Vérifiez votre connexion, puis réessayez. | [ ] |
+| `driverChat.error.required` | اكتب رسالة. | Écrivez un message. | [ ] |
+| `driverChat.error.tooMany` | لم تُرسل الرسالة: رسائل كثيرة متتالية. أعد المحاولة بعد دقيقة. | Message non envoyé : trop de messages à la suite. Réessayez dans une minute. | [ ] |
+| `driverChat.hint` | يُعطى رمز التسليم عند الباب، وليس عبر الرسائل أبدًا. | Le code de remise se donne à la porte, jamais par message. | [ ] |
+| `driverChat.label` | رسالتك | Votre message | [ ] |
+| `driverChat.open` | تواصل مع عامل التوصيل | Contacter le livreur | [ ] |
+| `driverChat.send` | إرسال | Envoyer | [ ] |
+| `driverChat.sending` | جارٍ الإرسال | Envoi en cours | [ ] |
+| `driverChat.stale` | قد لا تكون الرسائل محدّثة. تجري إعادة المحاولة. | Les messages ne sont peut-être pas à jour. Nouvel essai en cours. | [ ] |
+| `driverChat.team` | شركتك | Votre entreprise | [ ] |
+| `driverChat.title` | الرسائل مع <name></name> | Messages avec <name></name> | [ ] |
+| `driverChat.titleNoName` | الرسائل مع عامل التوصيل | Messages avec le livreur | [ ] |
+| `driverChat.unread` | رسائل غير مقروءة: <count></count> | Messages non lus : <count></count> | [ ] |
+| `driverChat.you` | أنت | Vous | [ ] |
 | `driverTracking.destination` | عنوان التسليم | Adresse de livraison | [ ] |
 | `driverTracking.driver` | عامل التوصيل | Livreur | [ ] |
 | `driverTracking.driverPosition` | موقع عامل التوصيل | Position du livreur | [ ] |

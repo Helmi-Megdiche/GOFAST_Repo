@@ -44,6 +44,7 @@ import { activePickupMission } from "./states";
 import { createOrder, findOrderByKey, getOrderConfirmation, getOrderSlip } from "./orders";
 import { lookupRecipientLink, updateRecipientLink } from "./recipient-links";
 import { lookupTracking } from "./tracking";
+import { mockOrderChat, mockSendChatMessage } from "./chat";
 import { mockOrderDriver, mockRecipientDriver } from "./delivery-driver";
 import { submitContact } from "./contact";
 import { consumeVerification, isTargetVerified, sendCode, verifyCode } from "./otp";
@@ -120,6 +121,11 @@ export function createMockOrders(): OrdersPort {
     },
     getOrderDetail,
     getOrderDriver: (session, code) => mockOrderDriver(session, code),
+    getOrderChat: (session, code) => mockOrderChat(session, code),
+    sendOrderChatMessage: (session, code, text, key) =>
+      mockSendChatMessage(session, code, text, key),
+    // The mock's driver never writes: nothing to mark.
+    readOrderChat: async () => undefined,
     cancelOrder,
     answerWeightPrice,
     rateOrder,

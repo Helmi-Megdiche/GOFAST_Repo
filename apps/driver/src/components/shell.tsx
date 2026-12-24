@@ -1,6 +1,8 @@
 import { NavLink, Outlet, useMatch } from "react-router";
 import { useLocale, useTranslations } from "use-intl";
 import { Icon, Logo, cn, type IconName } from "@fastgo/ui";
+import { ChatNotice } from "@/components/chat-notice";
+import { ChatProvider } from "@/components/chat-provider";
 import { MissionsProvider } from "@/components/missions-provider";
 import { OfferAlerts } from "@/components/offer-alert";
 import { PositionTracker } from "@/components/position-tracker";
@@ -17,10 +19,12 @@ const TABS: { to: string; icon: IconName; label: "missions" | "cash" | "history"
 export function Shell() {
   return (
     <MissionsProvider>
-      <PositionTracker>
-        <ShellFrame />
-        <OfferAlerts />
-      </PositionTracker>
+      <ChatProvider>
+        <PositionTracker>
+          <ShellFrame />
+          <OfferAlerts />
+        </PositionTracker>
+      </ChatProvider>
     </MissionsProvider>
   );
 }
@@ -42,6 +46,7 @@ function ShellFrame() {
       </header>
       <main id="main" className="mx-auto flex w-full max-w-xl flex-1 flex-col">
         <UnsavedWarning />
+        <ChatNotice />
         <Outlet />
       </main>
       {!isStep && (

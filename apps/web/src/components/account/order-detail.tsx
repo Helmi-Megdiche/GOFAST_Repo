@@ -24,6 +24,7 @@ import { ordersPort, profilePort } from "@/lib/data";
 import { FINAL_ORDER_STATES } from "@/lib/data/states";
 import { formatKg, weightToleranceG } from "@fastgo/domain";
 import { ORDER_SPACES, type OrderSpace } from "@/lib/account/order-space";
+import { OrderChatCard } from "@/components/chat/order-chat-card";
 import { OrderRatingCard } from "@/components/rating/order-rating-card";
 import { OrderStatusBadge } from "./order-status";
 import { PromoCodeText } from "@/components/order/promo-code";
@@ -282,6 +283,13 @@ function Found({
               </p>
             ) : null}
           </Card>
+          <OrderChatCard
+            key={order.code}
+            code={order.code}
+            space={space}
+            orderStatus={order.status}
+            driverState={driver?.state ?? null}
+          />
         </div>
       </div>
 

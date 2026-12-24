@@ -7,6 +7,7 @@ import { readStoredLocale } from "@/lib/locale";
 import { AppearanceScreen } from "@/screens/appearance";
 import { CashScreen } from "@/screens/cash";
 import { CashEntryScreen } from "@/screens/cash-entry";
+import { ChatScreen } from "@/screens/chat";
 import { DeliveryCodeScreen } from "@/screens/delivery-code";
 import { DeliveryDoneScreen } from "@/screens/delivery-done";
 import { DeliveryFailedScreen } from "@/screens/delivery-failed";
@@ -58,6 +59,7 @@ export function App() {
               <Route index element={<Navigate to="missions" replace />} />
               <Route path="missions" element={<HomeScreen />} />
               <Route path="missions/:id" element={<MissionDetailScreen />} />
+              <Route path="missions/:id/messages" element={<ChatScreen />} />
               <Route path="missions/:id/scan" element={<ScanScreen />} />
               <Route path="missions/:id/collecte-impossible" element={<PickupFailedScreen />} />
               <Route path="missions/:id/remise/:parcelId" element={<DeliveryCodeScreen />} />

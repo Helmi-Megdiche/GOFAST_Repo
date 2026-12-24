@@ -1,0 +1,24 @@
+get:
+  operationId: getMissionChat
+  summary: Read the chat with the customer
+  description: >-
+    ESP-07 (level 2, mockups AC13 and C03). Addition to the cahier (its route table names no chat). Only the signed-in driver's own delivery missions; another driver's, a pickup and an unknown one answer 404 alike. The staff have no access.
+    The live channel says when to read again (`driver.message`). Answers `Cache-Control: no-store`.
+  tags: [missions]
+  x-roles: [driver]
+  x-replay: none
+  x-cahier: addition
+  security: [{ sessionCookie: [] }, { driverBearer: [] }]
+  parameters:
+    - $ref: "../parameters.yaml#/MissionId"
+  responses:
+    "200":
+      description: The chat.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/chat.yaml#/MissionChat" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

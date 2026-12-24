@@ -7,6 +7,7 @@ import {
   fill,
   goOnDuty,
   missionRows,
+  noChat,
   putMissions,
   sendOffer,
   signIn,
@@ -93,6 +94,7 @@ for (const locale of LOCALES) {
       page,
     }) => {
       await open(page, locale, { ...pickup("arrived"), deliveryOffered: false });
+      await noChat(page);
       await page.goto(`/${locale.code}/missions/p1/scan`);
       for (const code of ["FG-TEST-0001-1", "FG-TEST-0001-2"]) {
         await page.getByLabel(t.scan.manualLabel).fill(code);

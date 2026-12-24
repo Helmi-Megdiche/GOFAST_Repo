@@ -1,7 +1,7 @@
 import { type Page, type Route } from "@playwright/test";
 import { expect, offContract, test } from "./contract";
 import type { components } from "@fastgo/contract";
-import { NOTIFICATIONS, uuid } from "./contract-fixtures";
+import { CLOSED_CHAT, NOTIFICATIONS, uuid } from "./contract-fixtures";
 import { axe, noOverflow } from "./helpers";
 
 /**
@@ -141,6 +141,7 @@ async function fakeApi(page: Page, on: Record<string, Handler> = {}) {
         ],
       },
     }),
+    [`GET /v1/orders/${ID}/chat`]: () => ({ status: 200, body: CLOSED_CHAT }),
     [`GET /v1/tracking/${CODE}`]: () => ({
       status: 200,
       body: tracking({ status: state.order.status }),
