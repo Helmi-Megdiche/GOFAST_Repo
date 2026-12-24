@@ -8,11 +8,14 @@ import { Confirmation } from "@/components/confirmation";
 export function RequestSent({
   ticketId,
   kind,
+  receiptEmail,
   onAgain,
   className,
 }: {
   ticketId: string;
   kind: "mock" | "api";
+  /** FE-06: the reference was also e-mailed (never on the mock). */
+  receiptEmail: boolean;
   onAgain: () => void;
   className?: string;
 }) {
@@ -25,7 +28,11 @@ export function RequestSent({
           <br />
           {t("success.ticket")} <Ltr mono>{ticketId}</Ltr>
           <br />
-          {kind === "api" ? t("success.textApi") : t("success.text")}
+          {kind !== "api"
+            ? t("success.text")
+            : receiptEmail
+              ? t("success.textEmail")
+              : t("success.textApi")}
         </Alert>
         <Button variant="ghost" onClick={onAgain}>
           {t("success.again")}

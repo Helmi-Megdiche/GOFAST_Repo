@@ -573,6 +573,8 @@ export type ContactSubmission = {
   message: string;
   attachment: File | null;
   captcha: string;
+  /** R904: the language of the page; the receipt e-mail is written in it. */
+  locale: "fr" | "ar" | "en";
 };
 
 /** The form fields a refusal can point at (the form state's names, not the api's). */
@@ -580,7 +582,8 @@ export type ContactField =
   "type" | "name" | "phone" | "email" | "trackingCode" | "message" | "attachment" | "captchaToken";
 
 export type ContactResult =
-  | { status: "created"; ticketId: string; receivedAtUtc: string }
+  /** `receiptEmail`: the reference was also sent by e-mail (FE-06). */
+  | { status: "created"; ticketId: string; receivedAtUtc: string; receiptEmail: boolean }
   /**
    * 400, 413 and the tracking code of the 422. `fields` carries a message code for the fields that have
    * one; `other` is true when a refusal has none (the form says "check the form").

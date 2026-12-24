@@ -17,7 +17,11 @@ type Reply = { status: number; body?: unknown; headers?: Record<string, string> 
 const err = (code: string, fields: Field[] = []) => ({
   error: { code, message: "SERVER TEXT, never shown", fields, trace_id: "tr-e2e" },
 });
-const REFERENCE: Created = { reference: "T-0042", received_at: "2026-12-14T09:30:00Z" };
+const REFERENCE: Created = {
+  reference: "T-0042",
+  received_at: "2026-12-14T09:30:00Z",
+  receipt_email: true,
+};
 
 type Seen = {
   key: string | null;
@@ -187,6 +191,7 @@ for (const locale of ["fr", "ar", "en"] as const) {
       expect(await axe(page), "axe violations").toEqual([]);
     }
     const [post] = api.posts;
+    expect(post?.fields.locale, "R904: the page's language").toBe(locale);
     const head = WORDS[locale].head;
     if (head) expect(lines(post?.fields.message)).toBe(`${head}\n\nNous vendons des vêtements.`);
     else expect(lines(post?.fields.message)).toContain("\n\nNous vendons des vêtements.");
@@ -204,7 +209,18 @@ test("FE-11 the body: type quote, the shop as name, no tracking code, no file", 
   await expect(form(page).getByText(REFERENCE.reference)).toBeVisible();
   await expect(form(page).locator("[tabindex='-1']")).toBeFocused();
   const [post] = api.posts;
-  expect(post?.names.sort()).toEqual(["altcha", "email", "message", "name", "phone", "type"]);
+  await expect(
+    form(page).getByText("Cette référence vous est aussi envoyée par e-mail"),
+  ).toBeVisible();
+  expect(post?.names.sort()).toEqual([
+    "altcha",
+    "email",
+    "locale",
+    "message",
+    "name",
+    "phone",
+    "type",
+  ]);
   expect(post?.fields).toMatchObject({
     type: "quote",
     name: "Boutique Essai",
