@@ -3,7 +3,8 @@ import path from "node:path";
 import type { Page } from "@playwright/test";
 
 /** A small cut of the centre of Tunis (zooms 13 to 15), © OpenStreetMap contributors, ODbL. */
-const TILES = fs.readFileSync(path.join(process.cwd(), "e2e/fixtures/tunis-centre.pmtiles"));
+// From this file, not the working directory: the client app's e2e reads it too.
+const TILES = fs.readFileSync(path.join(__dirname, "fixtures/tunis-centre.pmtiles"));
 /** In the fixture, on Avenue Habib Bourguiba's quarter. */
 export const CENTRE = { x: 10.1805, y: 36.7988 };
 

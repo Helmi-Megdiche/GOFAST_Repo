@@ -1,4 +1,5 @@
 import { expect, type Page } from "@playwright/test";
+import type { Locale } from "@fastgo/i18n/locales";
 import {
   askCode,
   fakeApi,
@@ -11,6 +12,27 @@ import {
   type LocaleCase,
   me,
 } from "./helpers";
+import {
+  addressBox,
+  CENTRE,
+  delegation,
+  field,
+  main,
+  next,
+  office,
+  onStep,
+  open as openOrder,
+  orderApi,
+  orderOf,
+  payAndAccept,
+  recipient,
+  saved,
+  sender,
+  signedIn,
+  toReview,
+  toService,
+  ZONES,
+} from "./order-api";
 
 /** Every screen of the app on the faked API, each opened from nothing: screens.spec.ts checks them, shots.spec.ts pictures them. */
 export const SCREENS: {
@@ -90,7 +112,7 @@ export const SCREENS: {
       const api = await fakeApi(page);
       api.setAccount(me(code));
       await signIn(page, code);
-      await expect(page.getByRole("main")).toContainText(text(code).clientApp.home.soon);
+      await expect(page.getByRole("main")).toContainText(text(code).clientApp.home.where);
     },
   },
   {
@@ -141,6 +163,112 @@ export const SCREENS: {
       await fakeApi(page);
       await page.goto(`/${code}/nulle-part`);
       await expect(h1(page)).toHaveText(fill(text(code).driverApp.notFound.title, {}));
+    },
+  },
+  {
+    name: "home-orders",
+    async open(page, { code }) {
+      const api = await orderApi(page, code);
+      api.book.addresses.push(office({ pin: CENTRE }));
+      api.book.recipients.push(saved(1), saved(2));
+      api.orders.push(
+        orderOf("Personne 1", 1, { status: "received" }),
+        orderOf("Personne 2", 2, { status: "in_transit", eta_at: "2026-11-04T13:20:00Z" }),
+      );
+      await signedIn(page, code);
+      await page.goto(`/${code}`);
+      await expect(main(page).locator("div[data-inverse].rounded-xl")).toHaveCount(2);
+      await expect(
+        page.getByRole("region", { name: text(code).clientApp.home.frequent }),
+      ).toBeVisible();
+    },
+  },
+  ...(
+    [
+      ["order-sender", "expediteur", 1, async () => {}],
+      ["order-recipient", "destinataire", 2, sender],
+      [
+        "order-parcel",
+        "colis",
+        3,
+        async (page, code) => {
+          await sender(page, code);
+          await recipient(page, code);
+        },
+      ],
+    ] satisfies [string, string, number, (page: Page, code: Locale) => Promise<void>][]
+  ).map(([name, path, n, reach]) => ({
+    name,
+    async open(page: Page, { code }: LocaleCase) {
+      await orderApi(page, code);
+      await signedIn(page, code);
+      await openOrder(page, code);
+      await reach(page, code);
+      await onStep(page, path, n, code);
+      await expect(next(page)).toBeVisible();
+    },
+  })),
+  {
+    name: "order-service",
+    async open(page, { code }) {
+      await orderApi(page, code);
+      await signedIn(page, code);
+      await toService(page, code);
+      await main(page).locator("#service-standard").check();
+    },
+  },
+  {
+    name: "order-review",
+    async open(page, { code }) {
+      await orderApi(page, code);
+      await signedIn(page, code);
+      await toReview(page, code);
+      await payAndAccept(page);
+    },
+  },
+  {
+    name: "order-review-errors",
+    async open(page, { code }) {
+      await orderApi(page, code);
+      await signedIn(page, code);
+      await toReview(page, code);
+      await next(page).click();
+      await expect(main(page).locator("#payment-error")).toBeVisible();
+    },
+  },
+  {
+    name: "order-confirmation",
+    async open(page, { code }) {
+      await orderApi(page, code);
+      await signedIn(page, code);
+      await toReview(page, code);
+      await payAndAccept(page);
+      await next(page).click();
+      await expect(h1(page)).toHaveText(text(code).clientApp.order.done);
+      await expect(main(page)).toContainText(text(code).order.confirmation.steps.checking);
+    },
+  },
+  {
+    name: "order-out-of-zone",
+    async open(page, { code }) {
+      await orderApi(page, code);
+      await signedIn(page, code);
+      await openOrder(page, code);
+      await addressBox(page, "sender", code).fill("Route de Test");
+      await delegation(page, code).selectOption(ZONES.outside);
+      await field(page, "name").fill("Amel B.");
+      await next(page).click();
+      await expect(main(page)).toContainText(text(code).order.outOfZone.textApp);
+    },
+  },
+  {
+    name: "order-suspended",
+    async open(page, { code }) {
+      const api = await orderApi(page, code);
+      api.setAccount({ ...me(code), suspended: true });
+      await signedIn(page, code);
+      await page.goto(`/${code}/commander`);
+      await expect(main(page)).toContainText(text(code).order.suspended.text);
     },
   },
 ];

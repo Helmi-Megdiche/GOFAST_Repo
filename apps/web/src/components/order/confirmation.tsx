@@ -18,6 +18,7 @@ import { useSession } from "@/lib/data/use-session";
 import { checkingStep } from "@/lib/order/confirmation-step";
 import { placedHere } from "@/lib/order/placed-here";
 import { StepBusy } from "./busy";
+import { useAppChrome } from "./step-chrome";
 
 type Result = { status: "error" } | { status: "ready"; order: OrderConfirmation | null };
 
@@ -33,6 +34,7 @@ export function Confirmation({ heading }: { heading: ReactNode }) {
   const t = useTranslations("order.confirmation");
   const tError = useTranslations("orders.detail");
   const locale = useLocale();
+  const app = useAppChrome();
   const params = useSearchParams();
   const code = params.get("n") ?? "";
   // CLX1: the confirmation e-mail links here; opening it later is not a new order for the analytics (FE-09).
@@ -126,8 +128,9 @@ export function Confirmation({ heading }: { heading: ReactNode }) {
 
   const { pickup, slipHref, cancelOffer } = order;
   const checking = checkingStep(order.status);
+  // AC11: no slip (a WebView link carries no bearer) and no tracking yet (XC12) in the app.
   return (
-    <Card className="flex w-full flex-col items-center gap-6 px-6 py-12 text-center">
+    <Frame app={app !== null}>
       <Placed heading={heading} code={order.code} />
       {checking ? (
         <Timeline className="text-start">
@@ -149,26 +152,28 @@ export function Confirmation({ heading }: { heading: ReactNode }) {
           ) : null}
         </Timeline>
       ) : null}
-      <div className="flex flex-wrap justify-center gap-3">
-        <Button as={Link} href={{ pathname: "/suivi", query: { n: order.code } }} size="lg">
-          {t("track")}
-        </Button>
-        {slipHref ? (
-          <Button as="a" href={slipHref(locale)} download variant="secondary" size="lg">
-            <Icon name="dl" />
-            {/* RV-28: only the mock serves a sample file. */}
-            {t(ordersPort().kind === "api" ? "slip" : "slipExample")}
+      {app ? null : (
+        <div className="flex flex-wrap justify-center gap-3">
+          <Button as={Link} href={{ pathname: "/suivi", query: { n: order.code } }} size="lg">
+            {t("track")}
           </Button>
-        ) : null}
-        <Button
-          as={Link}
-          href="/commander"
-          variant="ghost"
-          className="border-transparent text-orange-dark"
-        >
-          {t("newOrder")}
-        </Button>
-      </div>
+          {slipHref ? (
+            <Button as="a" href={slipHref(locale)} download variant="secondary" size="lg">
+              <Icon name="dl" />
+              {/* RV-28: only the mock serves a sample file. */}
+              {t(ordersPort().kind === "api" ? "slip" : "slipExample")}
+            </Button>
+          ) : null}
+          <Button
+            as={Link}
+            href="/commander"
+            variant="ghost"
+            className="border-transparent text-orange-dark"
+          >
+            {t("newOrder")}
+          </Button>
+        </div>
+      )}
       {/* CMD-08: the same cancel as on C03, for the signed-in sender. */}
       {cancelOffer === null ? null : order.status === "canceled" ? (
         <CanceledNotice cancel={order.cancel} />
@@ -179,7 +184,32 @@ export function Confirmation({ heading }: { heading: ReactNode }) {
           onChanged={() => setAttempt((n) => n + 1)}
         />
       )}
+      {app ? <HomeButton /> : null}
+    </Frame>
+  );
+}
+
+function Frame({ app, children }: { app: boolean; children: ReactNode }) {
+  return app ? (
+    <div className="flex w-full flex-1 flex-col items-center gap-6 pt-8 pb-[calc(1rem+var(--inset-bottom))] text-center">
+      {children}
+    </div>
+  ) : (
+    <Card className="flex w-full flex-col items-center gap-6 px-6 py-12 text-center">
+      {children}
     </Card>
+  );
+}
+
+/** The app's one way on from a placed order. */
+function HomeButton() {
+  const t = useTranslations("notFound");
+  return (
+    <div className="mt-auto w-full">
+      <Button as={Link} href="/" size="lg" fullWidth>
+        {t("home")}
+      </Button>
+    </div>
   );
 }
 
@@ -210,6 +240,13 @@ function Placed({ heading, code }: { heading: ReactNode; code: string }) {
 /** CMD-03: the order of a guest with no session on this tab. Only its number is known here. */
 function GuestPlaced({ heading, code }: { heading: ReactNode; code: string }) {
   const t = useTranslations("order.confirmation");
+  if (useAppChrome())
+    return (
+      <Frame app>
+        <Placed heading={heading} code={code} />
+        <HomeButton />
+      </Frame>
+    );
   return (
     <Card className="flex w-full flex-col items-center gap-6 px-6 py-12 text-center">
       <Placed heading={heading} code={code} />

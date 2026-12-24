@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useNavigate } from "react-router";
 import { useLocale, useTranslations } from "use-intl";
 import { Icon } from "@fastgo/ui";
@@ -5,7 +6,16 @@ import { hasHistory, leaveStep } from "~/lib/back";
 import { Heading } from "./heading";
 
 /** The back arrow of a sub-screen, with its title when it has one (mockups AC03, AC22). */
-export function ScreenHeader({ title }: { title?: string }) {
+export function ScreenHeader({
+  title,
+  heading,
+  end,
+}: {
+  title?: string;
+  /** In place of `title`. */
+  heading?: ReactNode;
+  end?: ReactNode;
+}) {
   const t = useTranslations("driverApp.language");
   const locale = useLocale();
   const navigate = useNavigate();
@@ -23,7 +33,8 @@ export function ScreenHeader({ title }: { title?: string }) {
       >
         <Icon name="al" />
       </button>
-      {title ? <Heading className="text-xl font-semibold">{title}</Heading> : null}
+      {heading ?? (title ? <Heading className="text-xl font-semibold">{title}</Heading> : null)}
+      {end ? <div className="ms-auto flex-none ps-2 pe-4 text-sm text-muted">{end}</div> : null}
     </header>
   );
 }

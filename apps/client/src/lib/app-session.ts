@@ -4,6 +4,7 @@ import { nativeApiOrigin } from "@fastgo/native/origin";
 import { createKeystoreVault, createSessionToken } from "@fastgo/native/session-token";
 import { setApiTransport } from "@/lib/api/client";
 import { sharedAuthPort } from "@/lib/data";
+import { setTilesOrigin } from "@/lib/map/tiles";
 import { createAppFetch, isPublicRoute } from "./app-fetch";
 import { createDevTokenVault } from "./dev-token-vault";
 import { createMockSession } from "./mock-session";
@@ -23,6 +24,8 @@ function create(): ClientSession {
   const send = browser
     ? (request: Request) => fetch(request)
     : createNativeFetch({ origin, token: tokens.current, isPublicRoute });
+  // APP-03: the street map file comes from that server too.
+  if (origin) setTilesOrigin(origin);
   // Before the first client of the website's data layer is made.
   setApiTransport({ baseUrl: origin ?? "", fetch: createAppFetch({ tokens, send }) });
   return createClientSession({ tokens, auth: sharedAuthPort() });

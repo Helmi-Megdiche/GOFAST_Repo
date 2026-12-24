@@ -1069,7 +1069,9 @@
         "ar": "العربية",
         "en": "الإنجليزية"
       },
-      "save": "حفظ هذا المستلم"
+      "save": "حفظ هذا المستلم",
+      "contacts": "الاختيار من جهات الاتصال",
+      "contactsFailed": "تعذّرت قراءة جهة الاتصال هذه."
     },
     "parcel": {
       "title": "ماذا سنوصل؟",
@@ -1165,7 +1167,8 @@
       "guaranteePlain": "السعر مضمون لمدة 15 دقيقة.",
       "provisionalNoteApi": "يظهر السعر الدقيق في خطوة الخدمة.",
       "changed": "تغيّر السعر من <previous></previous> إلى <next></next>.",
-      "discountWithCode": "تخفيض (<code></code>)"
+      "discountWithCode": "تخفيض (<code></code>)",
+      "fromLabel": "السعر ابتداءً من"
     },
     "review": {
       "title": "راجع وأكّد",
@@ -1248,7 +1251,8 @@
       "returnBalance": {
         "title": "رسوم إرجاع يجب تسويتها",
         "text": "عليك <amount></amount> مقابل طرود مُرجَعة. يجب تسوية هذا الرصيد قبل أي طلب نقدي جديد."
-      }
+      },
+      "submitAmount": "تأكيد، <amount></amount>"
     },
     "code": {
       "accountExists": {
@@ -1286,7 +1290,8 @@
       "hint": "هذا العنوان غير مشمول بالخدمة بعد.",
       "change": "تغيير العنوان",
       "zones": "عرض المناطق",
-      "request": "اطلب هذه المنطقة"
+      "request": "اطلب هذه المنطقة",
+      "textApp": "اختر عنوانًا آخر."
     },
     "saved": {
       "addressLabel": "عنوان محفوظ",
@@ -9689,7 +9694,14 @@
       "greeting": "مرحبًا",
       "greetingName": "مرحبًا {name}",
       "signedOut": "سجّل الدخول للوصول إلى حسابك في GOFAST.",
-      "soon": "قريبًا: الطلب وتتبّع الطرود داخل التطبيق."
+      "where": "إلى أين يذهب طردك؟",
+      "from": "من {label}، {address}",
+      "fromAddress": "من {address}",
+      "inProgress": "قيد التنفيذ، <code></code>",
+      "failed": "تعذّر تحميل طلباتك.",
+      "frequent": "المستلمون المتكررون",
+      "newTitle": "جديد",
+      "newText": "مستلم"
     },
     "account": {
       "privacy": "الخصوصية والبيانات",
@@ -9700,6 +9712,11 @@
     },
     "tabs": {
       "account": "الحساب"
+    },
+    "order": {
+      "stepOf": "{n} من {total}",
+      "when": "متى؟",
+      "done": "تمّ تسجيل طلبك."
     }
   }
 }

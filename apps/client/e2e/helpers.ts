@@ -62,7 +62,15 @@ export const me = (locale: Locale = "fr"): Me => ({
 });
 
 export type Answer = { status: number; body?: unknown; headers?: Record<string, string> } | "lost";
-export type Call = { method: string; path: string; authorization?: string; body: unknown };
+export type Call = {
+  method: string;
+  path: string;
+  query: URLSearchParams;
+  authorization?: string;
+  cookie?: string;
+  idempotencyKey?: string;
+  body: unknown;
+};
 
 export const refusal = (
   status: number,
@@ -87,7 +95,7 @@ export async function fakeApi(page: Page) {
   const calls: Call[] = [];
   const urls: string[] = [];
   let account = me();
-  const answers: Record<string, () => Answer | Promise<Answer>> = {
+  const answers: Record<string, (call: Call) => Answer | Promise<Answer>> = {
     "POST /v1/phone-checks": () => ({
       status: 202,
       body: { expires_at: soon(), resend_at: new Date(Date.now() + 60_000).toISOString() },
@@ -108,13 +116,19 @@ export async function fakeApi(page: Page) {
   await page.route("**/v1/**", async (route: Route) => {
     const request = route.request();
     const key = `${request.method()} ${new URL(request.url()).pathname}`;
-    calls.push({
+    const headers = await request.allHeaders();
+    const url = new URL(request.url());
+    const call: Call = {
       method: request.method(),
-      path: new URL(request.url()).pathname,
-      authorization: (await request.allHeaders()).authorization,
+      path: url.pathname,
+      query: url.searchParams,
+      authorization: headers.authorization,
+      cookie: headers.cookie,
+      idempotencyKey: headers["idempotency-key"],
       body: request.postDataJSON() as unknown,
-    });
-    const answer = await (answers[key]?.() ?? { status: 404 });
+    };
+    calls.push(call);
+    const answer = await (answers[key]?.(call) ?? { status: 404 });
     if (answer === "lost") return route.abort("connectionreset");
     await route.fulfill({
       status: answer.status,

@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useController, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useTranslations } from "next-intl";
-import { Button, Card, Field, Icon, Input, Select } from "@fastgo/ui";
+import { Field, Input, Select } from "@fastgo/ui";
 import { useErrorMessage } from "@/lib/forms/use-error-message";
 import { now } from "@/lib/order/clock";
 import { emptyDraft, loadDraft, withSenderPhone, type AddressDraft } from "@/lib/order/draft";
@@ -19,6 +19,7 @@ import { AddressField } from "./address-field";
 import { PickupPointPicker } from "./pickup-point-picker";
 import { SavedAddressPicker } from "./saved-picker";
 import { useSlotLabel } from "./slot-label";
+import { formClass, StepActions, StepBody, StepCard, useAppChrome } from "./step-chrome";
 import { useOrderStep } from "./use-order-step";
 
 type Values = {
@@ -33,17 +34,13 @@ type Values = {
 export function SenderStep({ heading }: { heading: ReactNode }) {
   const { draft, save, goTo } = useOrderStep("sender");
   return (
-    <div className="grid items-start gap-6 md:grid-cols-[minmax(0,1fr)_320px]">
-      <div className="flex min-w-0 flex-col gap-4">
-        {heading}
-        {draft ? (
-          <SenderForm key={draft.idempotencyKey} draft={draft} save={save} goTo={goTo} />
-        ) : (
-          <StepBusy />
-        )}
-      </div>
-      <PricePending />
-    </div>
+    <StepBody heading={heading} price={<PricePending />}>
+      {draft ? (
+        <SenderForm key={draft.idempotencyKey} draft={draft} save={save} goTo={goTo} />
+      ) : (
+        <StepBusy />
+      )}
+    </StepBody>
   );
 }
 
@@ -58,6 +55,7 @@ function SenderForm({
 }) {
   const t = useTranslations("order.sender");
   const c = useTranslations("cmd");
+  const app = useAppChrome();
   const message = useErrorMessage();
   const slotLabel = useSlotLabel();
   const slots = useMemo(() => exampleAvailableSlots(now()), []);
@@ -71,7 +69,8 @@ function SenderForm({
         landmark: draft.sender.address.landmark,
         name: draft.sender.name,
         phone: draft.sender.phone,
-        slotId: savedSlot?.id ?? "",
+        // The app asks the slot with the service: the first one stands until then.
+        slotId: savedSlot?.id ?? (app ? (slots[0]?.id ?? "") : ""),
       },
     });
   const { errors } = formState;
@@ -112,17 +111,20 @@ function SenderForm({
   }, [subscribe, save, slots]);
 
   const onSubmit = handleSubmit((values) => {
-    const slot = exampleAvailableSlots(now()).find((item) => item.id === values.slotId);
+    const open = exampleAvailableSlots(now());
+    // In the app no field shows a slot that has started: the first one still to come replaces it.
+    const slot = open.find((item) => item.id === values.slotId) ?? (app ? open[0] : undefined);
     if (!slot) {
       setError("slotId", { message: "slotPast" });
       return;
     }
+    if (app) save((current) => ({ ...current, sender: { ...current.sender, slot } }));
     goTo(values.address.zone?.status === "out-of-zone" ? "outOfZone" : "recipient");
   });
 
   return (
-    <form noValidate onSubmit={onSubmit} className="flex flex-col gap-4">
-      <Card className="flex flex-col gap-4">
+    <form noValidate onSubmit={onSubmit} className={formClass(app)}>
+      <StepCard>
         <PickupPointPicker
           address={addressField.value}
           landmark={landmark}
@@ -174,29 +176,27 @@ function SenderForm({
             />
           </Field>
         </div>
-        <Field
-          label={t("slot")}
-          hint={t("slotExample")}
-          error={message(errors.slotId?.message)}
-          required
-        >
-          <Select {...register("slotId")}>
-            <option value="">{t("slotPlaceholder")}</option>
-            {slots.map((slot) => (
-              <option key={slot.id} value={slot.id}>
-                {slotLabel(slot)}
-              </option>
-            ))}
-          </Select>
-        </Field>
-      </Card>
-      <div className="flex flex-wrap-reverse items-center justify-between gap-3">
-        <CancelOrder draftKey={draft.idempotencyKey} />
-        <Button type="submit" size="lg">
-          {c("continue")}
-          <Icon name="ar" />
-        </Button>
-      </div>
+        {app ? null : (
+          <Field
+            label={t("slot")}
+            hint={t("slotExample")}
+            error={message(errors.slotId?.message)}
+            required
+          >
+            <Select {...register("slotId")}>
+              <option value="">{t("slotPlaceholder")}</option>
+              {slots.map((slot) => (
+                <option key={slot.id} value={slot.id}>
+                  {slotLabel(slot)}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        )}
+      </StepCard>
+      <StepActions start={<CancelOrder draftKey={draft.idempotencyKey} />}>
+        {c("continue")}
+      </StepActions>
     </form>
   );
 }

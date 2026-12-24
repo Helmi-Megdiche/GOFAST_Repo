@@ -5365,11 +5365,21 @@ native-speaker review before release (CLAUDE.md).
 | `claims.state.toComplete` | بانتظار ردّك | À compléter | [ ] |
 | `clientApp.account.privacy` | الخصوصية والبيانات | Confidentialité et données | [ ] |
 | `clientApp.account.signOut` | تسجيل الخروج | Se déconnecter | [ ] |
+| `clientApp.home.failed` | تعذّر تحميل طلباتك. | Impossible de charger vos commandes. | [ ] |
+| `clientApp.home.frequent` | المستلمون المتكررون | Destinataires fréquents | [ ] |
+| `clientApp.home.from` | من {label}، {address} | Depuis {label}, {address} | [ ] |
+| `clientApp.home.fromAddress` | من {address} | Depuis {address} | [ ] |
 | `clientApp.home.greeting` | مرحبًا | Bonjour | [ ] |
 | `clientApp.home.greetingName` | مرحبًا {name} | Bonjour {name} | [ ] |
+| `clientApp.home.inProgress` | قيد التنفيذ، <code></code> | En cours, <code></code> | [ ] |
+| `clientApp.home.newText` | مستلم | Destinataire | [ ] |
+| `clientApp.home.newTitle` | جديد | Nouveau | [ ] |
 | `clientApp.home.signedOut` | سجّل الدخول للوصول إلى حسابك في GOFAST. | Connectez-vous pour retrouver votre compte GOFAST. | [ ] |
-| `clientApp.home.soon` | قريبًا: الطلب وتتبّع الطرود داخل التطبيق. | La commande et le suivi arrivent bientôt dans l'application. | [ ] |
+| `clientApp.home.where` | إلى أين يذهب طردك؟ | Où part votre colis ? | [ ] |
 | `clientApp.language.intro` | ستُستعمل هذه اللغة في شاشات GOFAST ورسائلها القصيرة. | Les écrans et les SMS de GOFAST utiliseront cette langue. | [ ] |
+| `clientApp.order.done` | تمّ تسجيل طلبك. | C'est enregistré. | [ ] |
+| `clientApp.order.stepOf` | {n} من {total} | {n} sur {total} | [ ] |
+| `clientApp.order.when` | متى؟ | Quand ? | [ ] |
 | `clientApp.signIn.intro` | سنرسل إليك رمزًا عبر رسالة قصيرة للتأكد من أنك صاحب الرقم. | Nous vous enverrons un code par SMS pour vérifier que c'est bien vous. | [ ] |
 | `clientApp.signIn.newCode` | لم يعد التحقق من رقمك صالحاً: يلزم رمز جديد. | La vérification de votre numéro n'est plus valable : un nouveau code est nécessaire. | [ ] |
 | `clientApp.signIn.notCustomer` | التطبيق مخصّص للأفراد. يستعمل التجّار موقع GOFAST. | L'application est réservée aux particuliers. Les commerçants utilisent le site web de GOFAST. | [ ] |
@@ -6998,6 +7008,7 @@ native-speaker review before release (CLAUDE.md).
 | `order.outOfZone.hint` | هذا العنوان غير مشمول بالخدمة بعد. | Cette adresse n'est pas encore desservie. | [ ] |
 | `order.outOfZone.request` | اطلب هذه المنطقة | Demander cette zone | [ ] |
 | `order.outOfZone.text` | اختر عنوانًا آخر أو اطّلع على المناطق المتاحة. | Choisissez une autre adresse ou voyez les zones disponibles. | [ ] |
+| `order.outOfZone.textApp` | اختر عنوانًا آخر. | Choisissez une autre adresse. | [ ] |
 | `order.outOfZone.title` | لا نوصل إلى هناك بعد. | Nous n'y livrons pas encore. | [ ] |
 | `order.outOfZone.zones` | عرض المناطق | Voir les zones | [ ] |
 | `order.parcel.content` | المحتوى | Contenu | [ ] |
@@ -7034,6 +7045,7 @@ native-speaker review before release (CLAUDE.md).
 | `order.price.expired.text` | انتهت مدة الضمان البالغة 15 دقيقة. السعر الجديد: <next></next>. السابق: <previous></previous>. | La garantie de 15 minutes est passée. Nouveau prix : <next></next>. Avant : <previous></previous>. | [ ] |
 | `order.price.expired.title` | أُعيد حساب السعر. | Le prix a été recalculé. | [ ] |
 | `order.price.from` | ابتداءً من <amount></amount> | Dès <amount></amount> | [ ] |
+| `order.price.fromLabel` | السعر ابتداءً من | Prix dès | [ ] |
 | `order.price.guarantee` | شامل الضريبة، مضمون لمدة 15 دقيقة. مبالغ على سبيل المثال. | TTC, garanti 15 minutes. Montants d'exemple. | [ ] |
 | `order.price.guaranteePlain` | السعر مضمون لمدة 15 دقيقة. | Prix garanti 15 minutes. | [ ] |
 | `order.price.lines.base` | الخدمة والمنطقة: {service}، المنطقة {zone} | Service et zone : {service}, zone {zone} | [ ] |
@@ -7071,6 +7083,8 @@ native-speaker review before release (CLAUDE.md).
 | `order.promo.removeLabel` | إزالة الرمز {code} | Retirer le code {code} | [ ] |
 | `order.promo.removed` | تمت إزالة الرمز. | Code retiré. | [ ] |
 | `order.recipient.address` | عنوان التسليم | Adresse de livraison | [ ] |
+| `order.recipient.contacts` | الاختيار من جهات الاتصال | Choisir dans mes contacts | [ ] |
+| `order.recipient.contactsFailed` | تعذّرت قراءة جهة الاتصال هذه. | Impossible de lire ce contact. | [ ] |
 | `order.recipient.instructions` | تعليمات (اختياري) | Instructions (facultatif) | [ ] |
 | `order.recipient.landmark` | معلم قريب (اختياري) | Point de repère (facultatif) | [ ] |
 | `order.recipient.languages.ar` | العربية | Arabe | [ ] |
@@ -7138,6 +7152,7 @@ native-speaker review before release (CLAUDE.md).
 | `order.review.serviceLines.scheduled` | {service}، {slot} | {service}, {slot} | [ ] |
 | `order.review.serviceLines.standard` | {service}، قبل {time} | {service}, avant {time} | [ ] |
 | `order.review.submit` | تأكيد الطلب | Valider la commande | [ ] |
+| `order.review.submitAmount` | تأكيد، <amount></amount> | Valider, <amount></amount> | [ ] |
 | `order.review.submitting` | جارٍ التأكيد… | Validation… | [ ] |
 | `order.review.terms` | أوافق على <link>شروط البيع</link> وأؤكد أن الطرد لا يحتوي على أي شيء محظور. | J'accepte les <link>CGV</link> et je confirme que le colis ne contient pas d'objet interdit. | [ ] |
 | `order.review.title` | راجع وأكّد | Vérifiez et validez | [ ] |

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
-import { Button, Field, Icon, RadioCard, Select } from "@fastgo/ui";
+import { Field, RadioCard, Select } from "@fastgo/ui";
 import { Money } from "@/components/money";
 import { getQuote } from "@/lib/data/pricing";
 import { type ServiceCode, sumLines, isQuoteValid, isSlotInFuture } from "@fastgo/domain";
@@ -21,7 +21,9 @@ import {
 import { ApiServiceForm } from "./api-service-form";
 import { StepBusy } from "./busy";
 import { PricePending, PriceTotal } from "./price-aside";
+import { PickupSlotField } from "./pickup-slot-field";
 import { useSlotLabel } from "./slot-label";
+import { formClass, StepActions, StepBody, useAppChrome } from "./step-chrome";
 import { useNow } from "./use-now";
 import { useOrderStep } from "./use-order-step";
 import { SurchargeNotice } from "./surcharge-notice";
@@ -37,22 +39,18 @@ export function ServiceStep({ heading }: { heading: ReactNode }) {
   const quote = matching?.api && !isQuoteValid(matching, current) ? null : matching;
   const Form = usesApi("pricing") ? ApiServiceForm : ServiceForm;
   return (
-    <div className="grid items-start gap-6 md:grid-cols-[minmax(0,1fr)_320px]">
-      <div className="flex min-w-0 flex-col gap-4">
-        {heading}
-        {step.draft ? (
-          <Form
-            key={step.draft.idempotencyKey}
-            draft={step.draft}
-            save={step.save}
-            goTo={step.goTo}
-          />
-        ) : (
-          <StepBusy />
-        )}
-      </div>
-      {quote ? <PriceTotal quote={quote} /> : <PricePending />}
-    </div>
+    <StepBody heading={heading} price={quote ? <PriceTotal quote={quote} /> : <PricePending />}>
+      {step.draft ? (
+        <Form
+          key={step.draft.idempotencyKey}
+          draft={step.draft}
+          save={step.save}
+          goTo={step.goTo}
+        />
+      ) : (
+        <StepBusy />
+      )}
+    </StepBody>
   );
 }
 
@@ -64,7 +62,8 @@ function ServiceForm({
   const t = useTranslations("order.service");
   const o = useTranslations("offers");
   const p = useTranslations("placeholders");
-  const c = useTranslations("cmd");
+  const app = useAppChrome();
+  const [pickupError, setPickupError] = useState<string | undefined>();
   const message = useErrorMessage();
   const slotLabel = useSlotLabel();
   const slots = useMemo(() => exampleAvailableSlots(now()), []);
@@ -134,6 +133,11 @@ function ServiceForm({
       if (first) setFocusTarget({ selector: `#service-${first}` });
       return;
     }
+    if (app && !isSlotInFuture(draft.sender.slot, now())) {
+      setPickupError("slotPast");
+      setFocusTarget({ selector: 'select[name="pickup-slot"]' });
+      return;
+    }
     if (draft.service.code === "scheduled" && !isSlotInFuture(draft.service.slot, now())) {
       setSlotError(draft.service.slot ? "slotPast" : "slotRequired");
       setFocusTarget({ selector: 'select[name="delivery-slot"]' });
@@ -143,7 +147,7 @@ function ServiceForm({
   }
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className={formClass(app)}>
       <fieldset
         className="flex flex-col gap-2"
         aria-describedby={error ? "service-error" : undefined}
@@ -201,20 +205,20 @@ function ServiceForm({
           </p>
         ) : null}
       </fieldset>
+      {app ? (
+        <PickupSlotField
+          slot={draft.sender.slot}
+          error={pickupError}
+          onChange={(slot) => {
+            setPickupError(undefined);
+            save((current) => ({ ...current, sender: { ...current.sender, slot } }));
+          }}
+        />
+      ) : null}
       <SurchargeNotice surcharges={EXAMPLE_SURCHARGES} />
-      <div className="flex flex-wrap-reverse items-center justify-between gap-3">
-        <Button
-          variant="ghost"
-          className="border-transparent text-orange-dark"
-          onClick={() => goTo("parcel")}
-        >
-          {c("back")}
-        </Button>
-        <Button size="lg" onClick={onContinue}>
-          {t("submit")}
-          <Icon name="ar" />
-        </Button>
-      </div>
+      <StepActions back={() => goTo("parcel")} onNext={onContinue}>
+        {t("submit")}
+      </StepActions>
     </div>
   );
 }

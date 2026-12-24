@@ -31,7 +31,7 @@ test("APP-01 no network at start keeps the session", async ({ page }) => {
   const before = api.sent("GET /v1/me").length;
   await page.reload();
   await expect.poll(() => api.sent("GET /v1/me").length).toBeGreaterThan(before);
-  await expect(page.getByRole("main")).toContainText(t.clientApp.home.soon);
+  await expect(page.getByRole("main")).toContainText(t.clientApp.home.where);
   expect(await token(page)).toBe("tok-secret-1");
 });
 

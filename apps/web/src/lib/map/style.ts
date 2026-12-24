@@ -1,5 +1,5 @@
 import type { ExpressionSpecification, StyleSpecification } from "maplibre-gl";
-import { TILES_PATH } from "./tiles";
+import { tilesUrl } from "./tiles";
 
 /**
  * The street map's style (CMD-02), for the Protomaps basemap v4 layers. Every colour is a token of
@@ -70,7 +70,7 @@ export function streetStyle(
   const source = "base";
   return {
     version: 8,
-    sources: { [source]: { type: "vector", url: `pmtiles://${origin}${TILES_PATH}` } },
+    sources: { [source]: { type: "vector", url: `pmtiles://${new URL(tilesUrl(), origin).href}` } },
     layers: [
       { id: "ground", type: "background", paint: { "background-color": ground } },
       {

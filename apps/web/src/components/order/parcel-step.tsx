@@ -5,7 +5,7 @@ import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useLocale, useTranslations } from "next-intl";
 import type { Locale } from "@fastgo/i18n";
-import { Button, Card, Checkbox, Field, Icon, Input, RadioCard } from "@fastgo/ui";
+import { Checkbox, Field, Input, RadioCard } from "@fastgo/ui";
 import { Money } from "@/components/money";
 import { type ParcelTypeCode, millimesInputText, parseMillimes } from "@fastgo/domain";
 import { useErrorMessage } from "@/lib/forms/use-error-message";
@@ -15,6 +15,7 @@ import { missingOptions, type OptionState } from "@/lib/order/funnel";
 import { StepBusy } from "./busy";
 import { PricePending, PriceProvisional } from "./price-aside";
 import { useCatalog } from "./use-catalog";
+import { formClass, StepActions, StepBody, StepCard, useAppChrome } from "./step-chrome";
 import { useOrderStep } from "./use-order-step";
 
 const TYPES: ParcelTypeCode[] = ["document", "small", "medium", "large"];
@@ -50,22 +51,21 @@ export function ParcelStep({ heading }: { heading: ReactNode }) {
   const step = useOrderStep("parcel");
   const zone = step.draft?.recipient.address.zone;
   return (
-    <div className="grid items-start gap-6 md:grid-cols-[minmax(0,1fr)_320px]">
-      <div className="flex min-w-0 flex-col gap-4">
-        {heading}
-        {step.draft ? (
-          <ParcelForm
-            key={step.draft.idempotencyKey}
-            draft={step.draft}
-            save={step.save}
-            goTo={step.goTo}
-          />
-        ) : (
-          <StepBusy />
-        )}
-      </div>
-      {zone?.status === "in-zone" ? <PriceProvisional zone={zone.zone} /> : <PricePending />}
-    </div>
+    <StepBody
+      heading={heading}
+      price={zone?.status === "in-zone" ? <PriceProvisional zone={zone.zone} /> : <PricePending />}
+    >
+      {step.draft ? (
+        <ParcelForm
+          key={step.draft.idempotencyKey}
+          draft={step.draft}
+          save={step.save}
+          goTo={step.goTo}
+        />
+      ) : (
+        <StepBusy />
+      )}
+    </StepBody>
   );
 }
 
@@ -77,6 +77,7 @@ function ParcelForm({
   const t = useTranslations("order.parcel");
   const s = useTranslations("order.service");
   const c = useTranslations("cmd");
+  const app = useAppChrome();
   const locale = useLocale() as Locale;
   const message = useErrorMessage();
 
@@ -137,7 +138,7 @@ function ParcelForm({
   });
 
   return (
-    <form noValidate onSubmit={onSubmit} className="flex flex-col gap-4">
+    <form noValidate onSubmit={onSubmit} className={formClass(app)}>
       <fieldset
         className="flex flex-col gap-2"
         aria-describedby={errors.type ? "parcel-type-error" : undefined}
@@ -160,8 +161,8 @@ function ParcelForm({
           </p>
         ) : null}
       </fieldset>
-      <Card className="flex flex-col gap-4">
-        <div className="grid gap-4 sm:grid-cols-2">
+      <StepCard>
+        <div className={app ? "grid grid-cols-2 gap-4" : "grid gap-4 sm:grid-cols-2"}>
           <Field label={t("count")} error={message(errors.count?.message)} required>
             <Input {...register("count")} inputMode="numeric" dir="ltr" />
           </Field>
@@ -206,20 +207,8 @@ function ParcelForm({
             />
           </fieldset>
         </div>
-      </Card>
-      <div className="flex flex-wrap-reverse items-center justify-between gap-3">
-        <Button
-          variant="ghost"
-          className="border-transparent text-orange-dark"
-          onClick={() => goTo("recipient")}
-        >
-          {c("back")}
-        </Button>
-        <Button type="submit" size="lg">
-          {c("continue")}
-          <Icon name="ar" />
-        </Button>
-      </div>
+      </StepCard>
+      <StepActions back={() => goTo("recipient")}>{c("continue")}</StepActions>
     </form>
   );
 }
