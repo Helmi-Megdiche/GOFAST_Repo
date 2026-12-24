@@ -51,6 +51,53 @@ describe("AL04 groups (RV-14)", () => {
     expect(next).toEqual([]);
   });
 
+  it("BO-15 A07: the missions of a round follow the round, after an arrived one and before the others", () => {
+    const inRound = (id: string, position: number, status: MissionStatus = "accepted") => ({
+      ...make(id, status, "2026-12-09T09:00:00Z"),
+      round: { roundId: "r1", name: "Lac", position, stopCount: 8 },
+    });
+    const alone = make("alone", "accepted", "2026-12-09T07:00:00Z");
+    const ids = (list: Mission[]) => {
+      const { current, next } = groupMissions(list);
+      return [current!, ...next].map((m) => m.id);
+    };
+    expect(ids([alone, inRound("third", 3), inRound("first", 1)])).toEqual([
+      "first",
+      "third",
+      "alone",
+    ]);
+    expect(ids([inRound("first", 1), inRound("there", 5, "arrived")])).toEqual(["there", "first"]);
+  });
+
+  it("BO-15 A07: rounds by planned start, today's before the single missions and a later day's after them", () => {
+    const at = new Date("2026-12-09T08:00:00Z");
+    const stop = (roundId: string, position: number, startAt?: string): Mission => ({
+      ...make(`${roundId}-${position}`, "accepted", "2026-12-09T07:00:00Z"),
+      round: { roundId, name: roundId, position, stopCount: 2, ...(startAt && { startAt }) },
+    });
+    const single = make("alone", "accepted", "2026-12-09T06:00:00Z");
+    const ids = (list: Mission[]) => {
+      const { current, next } = groupMissions(list, at);
+      return [current!, ...next].map((m) => m.id);
+    };
+    // 23:30 UTC on the 9th is already the 10th in Tunis
+    const later = "2026-12-09T23:30:00Z";
+    const today = "2026-12-09T13:00:00Z";
+    const yesterday = "2026-12-08T13:00:00Z";
+    expect(
+      ids([
+        stop("a", 2, later),
+        single,
+        stop("b", 2, today),
+        stop("a", 1, later),
+        stop("c", 1, yesterday),
+        stop("b", 1, today),
+      ]),
+    ).toEqual(["c-1", "b-1", "b-2", "alone", "a-1", "a-2"]);
+    // a row saved before the start was sent counts as due, by its offer
+    expect(ids([single, stop("old", 1), stop("b", 1, today)])).toEqual(["old-1", "b-1", "alone"]);
+  });
+
   it("does not change its input", () => {
     const input = [
       make("b", "accepted", "2026-12-09T09:00:00Z"),

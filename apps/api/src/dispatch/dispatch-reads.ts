@@ -153,23 +153,38 @@ export class DispatchReads {
     }
     const at = this.now().toISOString();
     try {
-      const { rows, counts, lead } = await this.db.withActor(actor, async (tx) => ({
-        rows: (
+      const { rows, counts, lead, rounds } = await this.db.withActor(actor, async (tx) => {
+        const rows = (
           await tx.execute(
             sql`select * from core.dispatch_queue(${q.zone ?? null}::uuid, ${q.service ?? null}::text, ${after?.[0] ?? null}::timestamptz, ${after?.[1] ?? null}::timestamptz, ${after?.[2] ?? null}::uuid, ${q.limit + 1}, ${at}::timestamptz)`,
           )
-        ).rows as Row[],
-        lead: (
-          await tx.execute(sql`select auto_dispatch_lead_minutes as m from core.pricing_settings`)
-        ).rows[0] as Row,
-        counts: (
-          await tx.execute(
-            sql`select waiting, drivers_on_run, drivers_available, refusals_alert_after from core.dispatch_counts(${at}::timestamptz)`,
-          )
-        ).rows[0] as Row,
-      }));
+        ).rows as Row[];
+        const ids = `{${rows.map((r) => r.order_id as string).join(",")}}`;
+        // BO-15 (A07): the open round where each leg is still waiting
+        const rounds = await tx.execute(
+          sql`select * from core.round_labels(${ids}::uuid[], ${at}::timestamptz)`,
+        );
+        return {
+          rows,
+          rounds: rounds.rows as Row[],
+          lead: (
+            await tx.execute(sql`select auto_dispatch_lead_minutes as m from core.pricing_settings`)
+          ).rows[0] as Row,
+          counts: (
+            await tx.execute(
+              sql`select waiting, drivers_on_run, drivers_available, refusals_alert_after from core.dispatch_counts(${at}::timestamptz)`,
+            )
+          ).rows[0] as Row,
+        };
+      });
       const page = rows.slice(0, q.limit);
       const last = page[page.length - 1];
+      const labels = new Map(
+        rounds.map((r) => [
+          `${r.order_id as string} ${r.leg as string}`,
+          { id: r.id as string, name: r.name as string, start_at: iso(r.start_at) },
+        ]),
+      );
       return {
         items: page.map((r) => ({
           order_id: r.order_id as string,
@@ -198,6 +213,7 @@ export class DispatchReads {
           refusals: Number(r.refusals),
           held_by: (r.held_by as Schemas["DispatchQueueItem"]["held_by"]) ?? null,
           auto_dispatch: (r.auto_dispatch as Schemas["DispatchQueueItem"]["auto_dispatch"]) ?? null,
+          round: labels.get(`${r.order_id as string} ${r.leg as string}`) ?? null,
         })),
         next_cursor:
           rows.length > q.limit && last

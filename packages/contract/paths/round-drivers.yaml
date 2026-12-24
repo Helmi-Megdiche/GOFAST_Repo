@@ -1,0 +1,22 @@
+get:
+  operationId: listRoundDrivers
+  summary: List the drivers for a round
+  description: >-
+    BO-15, A07, DR08, R302, R304. Every active driver judged for the `waiting` stops of the round. Empty refusals for all when no stop waits.
+  tags: [dispatch]
+  x-roles: [logistics, operations, admin]
+  x-replay: none
+  x-cahier: addition
+  parameters:
+    - $ref: "../parameters.yaml#/RoundId"
+  responses:
+    "200":
+      description: The drivers.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/round.yaml#/RoundDriverList" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

@@ -241,6 +241,7 @@ DispatchQueueItem:
     - refusals
     - held_by
     - auto_dispatch
+    - round
   additionalProperties: false
   properties:
     order_id: { $ref: "common.yaml#/ResourceId" }
@@ -285,6 +286,9 @@ DispatchQueueItem:
       description: >-
         BO-15. What automatic dispatch does with this order. Null when it is off (`DispatchQueue.auto_dispatch_lead_minutes` is null).
       oneOf: [{ $ref: "#/AutoDispatchState" }, { type: "null" }]
+    round:
+      description: BO-15, A07. The round of today or later where this leg is still `waiting`; null when it is in none. The dispatcher can still give the order alone.
+      oneOf: [{ $ref: "round.yaml#/RoundLabel" }, { type: "null" }]
 AutoDispatchState:
   type: string
   enum: [later, searching, nobody, manual, slotOver]

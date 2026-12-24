@@ -144,6 +144,22 @@ DispatchOrderId:
   schema:
     type: string
     format: uuid
+RoundId:
+  name: id
+  in: path
+  required: true
+  description: The round.
+  schema:
+    type: string
+    format: uuid
+RoundDay:
+  name: day
+  in: query
+  required: false
+  description: A day in Africa/Tunis. Today when absent.
+  schema:
+    type: string
+    format: date
 DispatchZone:
   name: zone
   in: query
