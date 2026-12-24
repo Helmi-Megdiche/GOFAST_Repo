@@ -772,6 +772,9 @@ describe("PRO-07 EX13 the test environment", () => {
       await refusals(m, order({ parcels: [{ weight_g: 500, cod_millimes: 999_999_999 }] })),
     ).toEqual([422, ["parcels:codAboveCeiling"]]);
     expect(await refusals(m, order({ content: "a\u0000b" }))).toEqual([400, ["content:invalid"]]);
+    // #567: a test order is stored as `jsonb`, which refuses half an emoji; a live key answers the same.
+    const half = order({ recipient: { ...order().recipient, name: "Client a\ud83d" } });
+    expect(await refusals(m, half)).toEqual([400, ["recipient.name:invalid"]]);
 
     const limited = await merchant();
     await contract(limited, 1);
