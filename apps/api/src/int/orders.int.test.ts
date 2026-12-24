@@ -466,6 +466,7 @@ describe("definer functions", () => {
       "order_travel_fees", // BOR5 (0094)
       "orders_promo", // CMD-10 (0131)
       "orders_report", // BOR9 (0096): the orders report, owned by fastgo_order_writer, called by the app; it checks the role
+      "orders_to_simulate", // XB5 (0140): the past orders of a price simulation, owned by fastgo_order_writer; it checks the role, read only
       "parcel_attempts_alert", // R501 (0097): the trigger function
       // BOR6 (0099): the parcels screen, owned by fastgo_order_writer
       "parcel_detail",
@@ -1036,6 +1037,7 @@ describe("definer functions", () => {
         "move_parcel_apply", // GH-38 SUI-04 (0058)
         "hand_back_parcel", // INV4 (0069): the hand-back, owned by fastgo_order_writer, called by the app
         "orders_report", // BOR9 (0096)
+        "orders_to_simulate", // XB5 (0140): the past orders of a price simulation, owned by fastgo_order_writer; it checks the role, read only
         "decide_pickup_fee", // BOR5 (0094): the decision, the list and the fees of a cancel, owned by fastgo_order_writer, called by the app
         "failed_pickups",
         "order_travel_fees",
