@@ -5,8 +5,9 @@
 -- * `core.webhook_deliveries`: one row per event and webhook, `id` is the `webhook-id` of every try. It holds what rebuilds the body: ids,
 --   the tracking number, the statuses and the time; no name, phone or address.
 -- * The rows are written by TRIGGERS in the transaction of the change: `core.status_events` (the live webhooks of the order's company) and
---   `core.partner_test_orders` (the test webhooks). Both are one insert-select that waits for nobody: a webhook
---   being deleted at that moment is skipped, so the change of status neither fails nor waits.
+--   `core.partner_test_orders` (the test webhooks). Both are one insert-select that takes no lock, so
+--   the change of status neither fails nor waits. That is why `webhook_id` has no foreign key: a trigger erases the events with their webhook.
+--   An event written while its webhook is being deleted can stay: it is never sent (the worker joins the webhook) and is purged as the others.
 -- * The webhooks of a company go with its last member (an account closed), so nothing is sent for a company nobody can open.
 -- * Time: `p_at` in the definers (RV-08); the limit of webhooks per company is the API's provisional value, passed in.
 
@@ -39,7 +40,7 @@ create table core.webhooks (
 
 create table core.webhook_deliveries (
   id uuid primary key default gen_random_uuid(),
-  webhook_id uuid not null references core.webhooks (id) on delete cascade,
+  webhook_id uuid not null, -- no foreign key: see above
   seq bigint generated always as identity,
   order_id uuid not null, -- no foreign key: a test order is not in core.orders
   tracking_number text not null,
@@ -64,9 +65,9 @@ alter table core.webhooks force row level security;
 revoke all on core.webhooks from public;
 grant select, insert, delete on core.webhooks to fastgo_account_writer;
 create policy account_writer_webhooks on core.webhooks for all to fastgo_account_writer using (true) with check (true);
--- The triggers. UPDATE on one column is what `for key share` asks, which keeps a delete at the same moment from being a foreign key error.
-grant select (id, company_id, mode), update (last_at) on core.webhooks to fastgo_order_writer;
-create policy order_writer_webhooks on core.webhooks for all to fastgo_order_writer using (true) with check (true);
+-- The triggers.
+grant select (id, company_id, mode) on core.webhooks to fastgo_order_writer;
+create policy order_writer_webhooks on core.webhooks for select to fastgo_order_writer using (true);
 -- The worker: what a send needs, and the result of the last one.
 grant select (id, mode, url, secret_sealed, last_at, last_ok), update (last_at, last_ok, last_status) on core.webhooks to fastgo_worker;
 create policy worker_webhooks_select on core.webhooks for select to fastgo_worker using (true);
@@ -77,6 +78,10 @@ alter table core.webhook_deliveries force row level security;
 revoke all on core.webhook_deliveries from public;
 grant insert on core.webhook_deliveries to fastgo_order_writer;
 create policy order_writer_deliveries on core.webhook_deliveries for insert to fastgo_order_writer with check (true);
+-- The events go with their webhook.
+grant select (webhook_id), delete on core.webhook_deliveries to fastgo_account_writer;
+create policy account_writer_deliveries_select on core.webhook_deliveries for select to fastgo_account_writer using (true);
+create policy account_writer_deliveries_delete on core.webhook_deliveries for delete to fastgo_account_writer using (true);
 grant select, delete, update (attempts, next_attempt_at, done_at, state) on core.webhook_deliveries to fastgo_worker;
 create policy worker_deliveries_select on core.webhook_deliveries for select to fastgo_worker using (true);
 create policy worker_deliveries_update on core.webhook_deliveries for update to fastgo_worker using (true) with check (true);
@@ -91,8 +96,7 @@ begin
   insert into core.webhook_deliveries (webhook_id, order_id, tracking_number, status, previous_status, occurred_at, next_attempt_at)
     select w.id, o.id, o.tracking_number, new.to_status, new.from_status, new.occurred_at, now()
       from core.orders o join core.webhooks w on w.company_id = o.owner_company_id and w.mode = 'live'
-     where o.id = new.order_id
-       for key share of w skip locked;
+     where o.id = new.order_id;
   return null;
 end $$;
 revoke execute on function core.webhook_enqueue_status() from public;
@@ -107,8 +111,7 @@ begin
   insert into core.webhook_deliveries (webhook_id, order_id, tracking_number, status, previous_status, occurred_at, next_attempt_at)
     select w.id, new.id, new.answer ->> 'tracking_number', 'received', null, new.created_at, now()
       from core.webhooks w
-     where w.company_id = new.company_id and w.mode = 'test'
-       for key share of w skip locked;
+     where w.company_id = new.company_id and w.mode = 'test';
   return null;
 end $$;
 revoke execute on function core.webhook_enqueue_test() from public;
@@ -168,6 +171,13 @@ begin
   if not found then raise exception 'webhook not found' using errcode = 'no_data_found'; end if;
 end $$;
 
+create function core.webhook_forget_deliveries() returns trigger
+  language plpgsql security definer set search_path = pg_catalog, core, pg_temp as $$
+begin
+  delete from core.webhook_deliveries d where d.webhook_id = old.id;
+  return null;
+end $$;
+
 create function core.webhooks_forget_company() returns trigger
   language plpgsql security definer set search_path = pg_catalog, core, pg_temp as $$
 begin
@@ -179,11 +189,13 @@ begin
   return null;
 end $$;
 
+revoke execute on function core.webhook_forget_deliveries() from public;
 revoke execute on function core.webhooks_forget_company() from public;
 revoke execute on function core.webhooks_of(text) from public;
 revoke execute on function core.create_webhook(uuid, text, text, bytea, timestamptz, integer) from public;
 revoke execute on function core.delete_webhook(uuid, text) from public;
--- The migrator creates the trigger; a trigger function needs no right of the login that closes the account.
+-- The migrator creates the triggers; a trigger function needs no right of the login that fires it.
+grant execute on function core.webhook_forget_deliveries() to fastgo_migrator;
 grant execute on function core.webhooks_forget_company() to fastgo_migrator;
 grant execute on function core.webhooks_of(text) to fastgo_app;
 grant execute on function core.create_webhook(uuid, text, text, bytea, timestamptz, integer) to fastgo_app;
@@ -192,5 +204,7 @@ grant execute on function core.delete_webhook(uuid, text) to fastgo_app;
 select set_config('role', 'none', true);
 revoke create on schema core from fastgo_account_writer, fastgo_order_writer;
 
+create trigger webhooks_forget_deliveries after delete on core.webhooks
+  for each row execute function core.webhook_forget_deliveries();
 create trigger accounts_webhooks_forget after update of status on core.accounts
   for each row when (old.status <> 'closed' and new.status = 'closed') execute function core.webhooks_forget_company();

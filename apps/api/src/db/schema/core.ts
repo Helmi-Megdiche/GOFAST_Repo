@@ -1074,9 +1074,7 @@ export const webhooks = core.table("webhooks", {
 /** XA4 (0156): one row per event and webhook (`id` is the `webhook-id`), written by triggers, sent by the worker. */
 export const webhookDeliveries = core.table("webhook_deliveries", {
   id: uuid("id").primaryKey().defaultRandom(),
-  webhookId: uuid("webhook_id")
-    .notNull()
-    .references(() => webhooks.id, { onDelete: "cascade" }),
+  webhookId: uuid("webhook_id").notNull(), // no foreign key: 0156 says why
   seq: bigint("seq", { mode: "number" }).generatedAlwaysAsIdentity(),
   orderId: uuid("order_id").notNull(),
   trackingNumber: text("tracking_number").notNull(),

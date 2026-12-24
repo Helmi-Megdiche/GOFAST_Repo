@@ -660,6 +660,7 @@ describe("definer functions", () => {
       "vehicle_rows",
       "webhook_enqueue_status", // XA4 (0156)
       "webhook_enqueue_test", // XA4 (0156)
+      "webhook_forget_deliveries", // XA4 (0156)
       "webhooks_forget_company", // XA4 (0156)
       "webhooks_of", // XA4 (0156)
       "weigh_parcel",
@@ -877,12 +878,17 @@ describe("definer functions", () => {
           "record_test_order",
           "revoke_api_key",
           "revoke_member_api_keys",
-          "webhooks_forget_company", // XA4 (0156): a trigger function too
+          "webhook_forget_deliveries", // XA4 (0156): trigger functions too
+          "webhooks_forget_company",
         ].includes(f.proname)
       ) {
         expect(f, f.proname).toMatchObject({
           owner: "fastgo_account_writer",
-          app: !["revoke_member_api_keys", "webhooks_forget_company"].includes(f.proname),
+          app: ![
+            "revoke_member_api_keys",
+            "webhook_forget_deliveries",
+            "webhooks_forget_company",
+          ].includes(f.proname),
           ro: false,
           worker: false,
         });

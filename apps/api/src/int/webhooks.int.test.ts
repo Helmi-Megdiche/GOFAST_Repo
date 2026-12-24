@@ -7,7 +7,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { createApp } from "../app.ts";
 import { createRedis, type Redis } from "../auth/redis.ts";
 import { SessionStore } from "../auth/sessions.ts";
-import { decryptSecret } from "../auth/totp.ts";
+import { decryptSecret, encryptSecret } from "../auth/totp.ts";
 import { authOptions } from "../auth/wiring.ts";
 import { Db } from "../db/index.ts";
 import { MemoryFileStore } from "../files/file-store.ts";
@@ -114,6 +114,7 @@ afterAll(async () => {
 // the worker sends what is in the table, so each test starts from none
 beforeEach(async () => {
   await q("delete from core.webhooks");
+  await q("delete from core.webhook_deliveries");
   clock = Date.now() + 5_000;
 });
 
@@ -560,27 +561,35 @@ describe("PRO-07 EX13 the events", () => {
     expect(bodies(s)[0].data.test).toBe(false);
   });
 
-  it("PRO-07: a webhook deleted while the status changes makes the change neither fail nor wait", async () => {
-    const m = await merchant();
-    const h = await hook(m);
-    const id = await seedOrder({ company: m.company });
-    const deleting = new pg.Client({ connectionString: testDb.url("postgres") });
-    const changing = new pg.Client({ connectionString: testDb.url("postgres") });
-    await deleting.connect();
-    await changing.connect();
-    try {
-      await deleting.query("begin");
-      await deleting.query("delete from core.webhooks where id = $1", [h.id]);
-      // the app's own limit would stop a change that waits
-      await changing.query("set lock_timeout = '200ms'");
-      await event(id, null, "received", changing);
-      await deleting.query("commit");
-    } finally {
-      await deleting.end();
-      await changing.end();
-    }
-    expect(await rows()).toEqual([]);
-  });
+  it.each([
+    ["committed", "commit", 0],
+    ["rolled back", "rollback", 1],
+  ])(
+    "PRO-07: a status changed during a delete that is %s neither fails nor waits, and the event is sent only if the webhook stays",
+    async (_, end, sent) => {
+      const m = await merchant();
+      const h = await hook(m);
+      const id = await seedOrder({ company: m.company });
+      const deleting = new pg.Client({ connectionString: testDb.url("postgres") });
+      const changing = new pg.Client({ connectionString: testDb.url("postgres") });
+      await deleting.connect();
+      await changing.connect();
+      try {
+        await deleting.query("begin");
+        await deleting.query("delete from core.webhooks where id = $1", [h.id]);
+        // the app's own limit would stop a change that waits
+        await changing.query("set lock_timeout = '200ms'");
+        await event(id, null, "received", changing);
+        await deleting.query(end);
+      } finally {
+        await deleting.end();
+        await changing.end();
+      }
+      const s = new FakeSender();
+      expect(await pass(s)).toBe(sent);
+      expect(s.sent).toHaveLength(sent);
+    },
+  );
 });
 
 // ---- at least once, in order --------------------------------------------------------------------------------------------------------------
@@ -803,6 +812,50 @@ describe("PRO-07 EX13 retries", () => {
     for (const release of held) release(OK);
     await runner.idle();
     expect(await rows("state = 'pending'")).toEqual([]);
+  });
+
+  it("EX13: many dead shops together never take the places of the others", async () => {
+    const dead = await merchant();
+    const alive = await merchant();
+    const order = await seedOrder({ company: dead.company });
+    // 150 webhooks whose last send failed, each with one older event waiting
+    const ids = Array.from({ length: 150 }, () => randomUUID());
+    await q(
+      `with w as (insert into core.webhooks (id, company_id, mode, url, secret_sealed, created_by, created_at, last_at, last_ok)
+         select id, $1, 'live', 'https://dead.example/' || id, sealed, $4, now(), now(), false
+           from unnest($2::uuid[], $3::bytea[]) as t (id, sealed) returning id)
+       insert into core.webhook_deliveries (webhook_id, order_id, tracking_number, status, occurred_at, next_attempt_at)
+         select id, $5, 'FG-TEST', 'received', now(), now() - interval '1 hour' from w`,
+      [
+        dead.company,
+        ids,
+        ids.map((id) => encryptSecret(Buffer.alloc(32, 7), KEY, id)),
+        dead.id,
+        order,
+      ],
+    );
+    await hook(alive, "live", url("alive"));
+    const held: ((r: SendResult) => void)[] = [];
+    const s = new FakeSender((to) =>
+      to === url("alive") ? OK : new Promise<SendResult>((r) => held.push(r)),
+    );
+    const runner = webhookRunner(workerDb, s, KEY, now, () => undefined);
+    const toDead = () => s.sent.filter((x) => x.url !== url("alive")).length;
+    for (const expected of [25, 50, 75, 100, 100]) {
+      await runner.tick();
+      await vi.waitFor(() => expect(toDead()).toBe(expected));
+    }
+    await waiting(alive.company, 2);
+    await runner.tick();
+    await vi.waitFor(async () => expect(await rows("state = 'sent'")).toHaveLength(2));
+    expect(toDead()).toBe(100);
+    for (const release of held.splice(0)) release(KO);
+    await runner.idle();
+    // the places are free again
+    await runner.tick();
+    await vi.waitFor(() => expect(toDead()).toBe(125));
+    for (const release of held) release(KO);
+    await runner.idle();
   });
 
   it("PRO-07: after a failure a shop gets one event at a time until one is received", async () => {

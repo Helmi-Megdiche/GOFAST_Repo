@@ -21,6 +21,8 @@ type Row = {
   url: string;
   mode: "live" | "test";
   secret_sealed: Buffer;
+  /** The last send of its webhook failed. */
+  failing: boolean;
 };
 
 const logger = new Logger("worker");
@@ -51,7 +53,7 @@ export type WebhookRunner = {
  *
  * 1. Claim: of each (webhook, order), only the OLDEST pending event, when due, so the events of an order arrive in order; a few per webhook,
  *    dealt in turns, none for a webhook that still has a send in flight here, and one at a time after a failure, so a busy, slow or dead
- *    shop holds few of the places. The claim counts the try and moves `next_attempt_at` to the next one: that is the lease, so a crash
+ *    shop holds few of the places. All the failing webhooks together get at most half of the places: many dead shops never stop the others. The claim counts the try and moves `next_attempt_at` to the next one: that is the lease, so a crash
  *    after it means a later send with the same `webhook-id`, never a lost event. `skip locked`, and the conditions read again on the
  *    locked row, keep two workers off the same row.
  * 2. Send them all at once.
@@ -71,9 +73,11 @@ export function webhookRunner(
   const tries = delays.length + 1;
   /** Sends in flight, by webhook. */
   const busy = new Map<string, number>();
+  /** Of them, the ones of a webhook that was failing. */
+  let failingInFlight = 0;
   const batches = new Set<Promise<void>>();
 
-  const claim = (stamp: string, room: number) =>
+  const claim = (stamp: string, room: number, failingRoom: number) =>
     db.withWorker(async (tx) => {
       // the last try was claimed and never recorded (a crash)
       await tx.execute(sql`
@@ -86,13 +90,17 @@ export function webhookRunner(
            where state = 'pending' and webhook_id <> all(${sql.param([...busy.keys()])}::uuid[])
            order by webhook_id, order_id, seq),
         ranked as (
-          select h.id, h.seq, h.next_attempt_at, w.last_ok,
+          select h.id, h.seq, h.next_attempt_at, w.last_ok is false as failing,
                  row_number() over (partition by h.webhook_id order by h.next_attempt_at, h.seq) as turn
             from head h join core.webhooks w on w.id = h.webhook_id
            where h.next_attempt_at <= ${stamp}::timestamptz),
+        placed as (
+          select r.*, row_number() over (partition by r.failing order by r.turn, r.next_attempt_at, r.seq) as place
+            from ranked r
+           where r.turn <= case when r.failing then 1 else ${PROVISIONAL.webhookBatchPerHook}::integer end),
         due as (
-          select d.id from core.webhook_deliveries d join ranked r on r.id = d.id
-           where r.turn <= case when r.last_ok is false then 1 else ${PROVISIONAL.webhookBatchPerHook}::integer end
+          select d.id from core.webhook_deliveries d join placed r on r.id = d.id
+           where (not r.failing or r.place <= ${failingRoom}::integer)
              and d.state = 'pending' and d.next_attempt_at <= ${stamp}::timestamptz and d.attempts < ${tries}
            order by r.turn, r.next_attempt_at, r.seq
            limit ${room}
@@ -104,7 +112,7 @@ export function webhookRunner(
           from due, core.webhooks w
          where d.id = due.id and w.id = d.webhook_id
         returning d.id, d.webhook_id, d.order_id, d.tracking_number, d.status, d.previous_status, d.occurred_at::text as occurred_at,
-                  d.attempts, w.url, w.mode, w.secret_sealed`);
+                  d.attempts, w.url, w.mode, w.secret_sealed, w.last_ok is false as failing`);
       return r.rows as Row[];
     });
 
@@ -150,6 +158,7 @@ export function webhookRunner(
           // not recorded: the lease ends and it is sent again, with the same id
           unrecorded.push(pgCode(error) ?? "unknown");
         } finally {
+          if (row.failing) failingInFlight -= 1;
           const left = busy.get(row.webhook_id)! - 1;
           if (left > 0) busy.set(row.webhook_id, left);
           else busy.delete(row.webhook_id);
@@ -176,9 +185,16 @@ export function webhookRunner(
       const room = Math.min(PROVISIONAL.webhookBatch, PROVISIONAL.webhooksInFlight - flying);
       if (room <= 0) return;
       const stamp = now().toISOString();
-      const rows = await claim(stamp, room);
+      const failingRoom = Math.min(
+        Math.ceil(room / 2),
+        Math.floor(PROVISIONAL.webhooksInFlight / 2) - failingInFlight,
+      );
+      const rows = await claim(stamp, room, failingRoom);
       if (rows.length === 0) return;
-      for (const row of rows) busy.set(row.webhook_id, (busy.get(row.webhook_id) ?? 0) + 1);
+      for (const row of rows) {
+        busy.set(row.webhook_id, (busy.get(row.webhook_id) ?? 0) + 1);
+        if (row.failing) failingInFlight += 1;
+      }
       const batch = sendAll(rows, stamp).finally(() => batches.delete(batch));
       batches.add(batch);
     },

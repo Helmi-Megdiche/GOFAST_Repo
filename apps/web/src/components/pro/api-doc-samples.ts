@@ -136,7 +136,11 @@ function verify_webhook(string $key, array $headers, string $body): bool
     return false;
 }
 
-$body = file_get_contents('php://input');
+$body = file_get_contents('php://input', false, null, 0, 100001);
+if (strlen($body) > 100000) {
+    http_response_code(413); // Our messages are far smaller.
+    exit;
+}
 $headers = [
     'webhook-id' => $_SERVER['HTTP_WEBHOOK_ID'] ?? '',
     'webhook-timestamp' => $_SERVER['HTTP_WEBHOOK_TIMESTAMP'] ?? '',
@@ -147,7 +151,8 @@ if (!verify_webhook($key, $headers, $body)) {
     exit;
 }
 // A real shop saves to its database, with the webhook-id as a unique key.
-// This sample keeps one file per message, outside the public folder.
+// This sample keeps one file per message. $folder must be OUTSIDE the public folder: this path is
+// right only when the script is directly in the public folder, so change it if yours is deeper.
 $folder = dirname(__DIR__) . '/gofast-events';
 $file = $folder . '/' . hash('sha256', $headers['webhook-id']) . '.json';
 if (!is_file($file)) {

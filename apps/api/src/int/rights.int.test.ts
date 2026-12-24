@@ -701,6 +701,7 @@ const ACCOUNT_WRITER: Record<string, Rights> = {
   "core.partner_test_orders": { t: ["DELETE", "INSERT", "SELECT"] },
   // XA4 (0156): the webhooks, deleted for good.
   "core.webhooks": { t: ["DELETE", "INSERT", "SELECT"] },
+  "core.webhook_deliveries": { t: ["DELETE"], c: { SELECT: ["webhook_id"] } }, // they go with their webhook
   "core.accounts": {
     c: {
       SELECT: [
@@ -1249,7 +1250,7 @@ const STAFF_AUTH: Record<string, Rights> = {
 // what the SMS needs; nothing else (no price, no address, no name).
 const ORDER_WRITER: Record<string, Rights> = {
   // XA4 (0156): the two enqueue triggers. The UPDATE of one column is what `for key share` asks.
-  "core.webhooks": { c: { SELECT: ["company_id", "id", "mode"], UPDATE: ["last_at"] } },
+  "core.webhooks": { c: { SELECT: ["company_id", "id", "mode"] } },
   "core.webhook_deliveries": { t: ["INSERT"] },
   // ESP-07 (0145): the definers that store and read the ratings; R105 empties the comment only.
   "core.delivery_ratings": { t: ["INSERT", "SELECT"], c: { UPDATE: ["comment"] } },

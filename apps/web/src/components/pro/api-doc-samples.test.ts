@@ -210,6 +210,14 @@ describe.skipIf(!hasPhp)(phpName, () => {
     expect(server.saved()).toBe(0);
   });
 
+  it("PRO-07: a body over 100000 bytes is refused, one of exactly that size is not", async () => {
+    const big = "x".repeat(100_001);
+    expect(await server.post(signed(big), big)).toBe(413);
+    // read whole: its signature is checked, and this one is wrong
+    expect(await server.post(signed(BODY), "x".repeat(100_000))).toBe(400);
+    expect(server.saved()).toBe(0);
+  });
+
   it("PRO-07 EX13: a good signature is saved and answered 200, once", async () => {
     expect(await server.post(signed(BODY), BODY)).toBe(200);
     expect(await server.post(signed(BODY), BODY)).toBe(200);

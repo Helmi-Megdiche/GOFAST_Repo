@@ -173,14 +173,16 @@ describe("PRO-07 EX13 the webhook sender", () => {
   });
 
   it("PRO-07: a dead name server holds up nobody else: names do not share the threads of the process", async () => {
-    // answers A 127.0.0.1 for `ok.example`, no AAAA, and nothing at all for any other name
+    // answers A 127.0.0.1 for `ok.example`, no AAAA; the same for `v4.example` but silent on AAAA; and nothing at all for any other name
     const dns = dgram.createSocket("udp4");
     let asked = 0;
     dns.on("message", (query, from) => {
       asked++;
-      if (!query.includes("\x02ok\x07example")) return;
+      const silent = query.includes("\x02v4\x07example");
+      if (!silent && !query.includes("\x02ok\x07example")) return;
       const question = query.subarray(12, query.indexOf(0, 12) + 5);
       const isA = question.readUInt16BE(question.length - 4) === 1;
+      if (silent && !isA) return;
       const head = Buffer.from(query.subarray(0, 12));
       head.writeUInt16BE(0x8180, 2);
       head.writeUInt16BE(isA ? 1 : 0, 6);
@@ -207,10 +209,20 @@ describe("PRO-07 EX13 the webhook sender", () => {
       expect(Date.now() - started).toBeLessThan(1_000);
       expect(new Set((await dead).map((r) => r.status))).toEqual(new Set([null]));
 
+      // a name server that never answers for IPv6 costs half a second, not the whole send
+      const half = Date.now();
+      expect(await resolveName("v4.example", new AbortController().signal, servers)).toEqual([
+        { address: "127.0.0.1", family: 4 },
+      ]);
+      expect(Date.now() - half).toBeLessThan(1_500);
+
       const over = new AbortController();
       const cut = resolveName("dead.example", over.signal, servers);
       over.abort();
       await expect(cut).rejects.toMatchObject({ code: "ECANCELLED" });
+      const before = asked;
+      await expect(resolveName("dead.example", over.signal, servers)).rejects.toThrow();
+      expect(asked).toBe(before);
     } finally {
       dns.close();
     }
@@ -242,7 +254,13 @@ describe("PRO-07 EX13 the webhook sender", () => {
       isPublic: () => true,
     });
     await send(s);
-    expect(options).toMatchObject({ protocol: "https:", agent: false, method: "POST" });
+    expect(options).toMatchObject({
+      protocol: "https:",
+      agent: false,
+      method: "POST",
+      // 250 ms by default: too short for a far shop with an IPv6 address too
+      autoSelectFamilyAttemptTimeout: 2_000,
+    });
     expect(options).not.toHaveProperty("rejectUnauthorized");
   });
 });
