@@ -335,6 +335,21 @@ describe("LIV-04 R502 GH-230 slice 2: pickedUp", () => {
     expect(await deliveryMissions(m.order)).toEqual([]);
   });
 
+  it("RV-22 LIV-04 pickedUp: a barcode PostgreSQL cannot hold (NUL, a lone surrogate) is a 400 on parcels and nothing is written (#567)", async () => {
+    const d = await driver();
+    const m = await mission(d.id);
+    const before = await eventCount(m.order);
+    for (const bad of ["a\u0000", "\ud800", "a\udc00b"]) {
+      const r = await pickedUp(d, m.id, [m.barcodes[0]!, bad]);
+      expect([r.statusCode, r.json().error.fields]).toEqual([
+        400,
+        [{ name: "parcels", reason: "invalid" }],
+      ]);
+    }
+    expect(await eventCount(m.order)).toBe(before);
+    expect(await orderStatus(m.order)).toBe("assigned");
+  });
+
   it("T20 LIV-04 pickedUp: a barcode of nobody, or of another order, is a 400 on parcels and nothing is written, even for the good ones", async () => {
     const d = await driver();
     const m = await mission(d.id);

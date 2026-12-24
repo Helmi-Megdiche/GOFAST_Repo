@@ -738,6 +738,27 @@ describe("BO-04 DR06 editOrder: refusals, with nothing written", () => {
     ).toBe(400);
     expect((await edit(staff, id, {})).statusCode).toBe(400);
   });
+
+  it("RV-22 DR06 editOrder: a text with half an emoji (a lone surrogate) is 400 on its field, applied or preview, and nothing is written (#567)", async () => {
+    const { id, staff } = await newOrder();
+    const HALF = "a\ud83d";
+    const cases: Array<[Record<string, unknown>, string]> = [
+      [{ sender: { name: HALF } }, "sender.name"],
+      [{ recipient: { name: HALF } }, "recipient.name"],
+      [{ recipient: { instructions: HALF } }, "recipient.instructions"],
+      [{ parcel: { content: HALF } }, "parcel.content"],
+    ];
+    const { total_millimes: total } = (
+      await edit(staff, id, { accepted_total_millimes: null, sender: { name: "Nom Test" } })
+    ).json();
+    for (const accepted of [null, total])
+      for (const [body, name] of cases)
+        await refused(staff, id, { accepted_total_millimes: accepted, ...body }, 400, [
+          { name, reason: "invalid" },
+        ]);
+    const whole = { accepted_total_millimes: total, sender: { name: "Nom 😀" } };
+    expect((await edit(staff, id, whole)).json()).toMatchObject({ applied: true });
+  });
 });
 
 describe("BO-04 DR06 editOrder: who may edit (the rights matrix)", () => {

@@ -3,6 +3,7 @@ import type { components } from "@fastgo/contract";
 import { ApiError, type FieldError } from "../../http/errors.ts";
 import { canonical } from "../../http/idempotency.ts";
 import type { Actor } from "../../http/session.ts";
+import { jsonbRefuses } from "../../http/text.ts";
 import type { OrderCreate, OrderOut, OrdersService } from "../../orders/orders.service.ts";
 import type { PricingService } from "../../pricing/pricing.service.ts";
 import { fold } from "../../text/fold.ts";
@@ -147,7 +148,8 @@ export class PartnerOrdersService {
       throw new ApiError("RULE_REFUSED", [{ name: "account", reason: "accountSuspended" }]);
 
     const { pickup, recipient } = body;
-    const nul = (
+    // A test order is kept as `jsonb` (`addTestOrder`): the check is the same for a live key, so that both modes answer the same.
+    const bad = (
       [
         ["content", body.content],
         ["pickup.address", pickup.address],
@@ -159,11 +161,11 @@ export class PartnerOrdersService {
         ["recipient.city", recipient.city],
         ["recipient.instructions", recipient.instructions],
       ] as const
-    ).filter(([, v]) => v?.includes("\u0000"));
-    if (nul.length > 0)
+    ).filter(([, v]) => v !== undefined && jsonbRefuses(v));
+    if (bad.length > 0)
       throw new ApiError(
         "VALIDATION_FAILED",
-        nul.map(([name]) => ({ name, reason: "invalid" })),
+        bad.map(([name]) => ({ name, reason: "invalid" })),
       );
 
     const zones = zoneIndex((await this.d.pricing.listServices()).zones);

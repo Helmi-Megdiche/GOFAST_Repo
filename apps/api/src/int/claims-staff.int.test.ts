@@ -539,6 +539,12 @@ describe("BO-12 R804: the writes and their refusals", () => {
     expect(again.json()).toEqual(first.json());
     const url = `/v1/tickets/${first.json().ref}/messages`;
     const noteKey = randomUUID();
+    // #567: half an emoji cannot be kept in the answer of a retry (`jsonb`): refused, not saved twice.
+    const half = await call("POST", url, sc, { message: "a\ud83d" }, randomUUID());
+    expect([half.statusCode, half.json().error.fields]).toEqual([
+      400,
+      [{ name: "message", reason: "invalid" }],
+    ]);
     const note = { message: "Vérifier la photo", internal: true };
     const one1 = await call("POST", url, sc, note, noteKey);
     expect((await call("POST", url, sc, note, noteKey)).json()).toEqual(one1.json());

@@ -23,6 +23,7 @@ import type { Redis } from "../auth/redis.ts";
 import type { SessionStore } from "../auth/sessions.ts";
 import type { Db, Tx } from "../db/index.ts";
 import { pgCode, pgHint } from "../db/retry.ts";
+import { jsonbRefuses } from "../http/text.ts";
 import { ApiError } from "../http/errors.ts";
 import type { Actor } from "../http/session.ts";
 import { DELIVERY_CODE_PURPOSE, makeDeliveryCodeEntries } from "./delivery-code-maker.ts";
@@ -63,7 +64,6 @@ export type SignedInDriver = {
   cookie: boolean;
 };
 
-const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
 type MissionRow = Record<string, unknown>;
 /** A text[] from a list: sent as JSON, so a comma or a quote in a barcode is only data (an array parameter would be expanded). */
 const barcodes = (list: string[]) =>
@@ -916,7 +916,7 @@ export class DriverService {
     const text = reason.trim();
     const points = [...text].length;
     // RV-22: a text the database would refuse (a NUL, a lone surrogate) is a 400 here, before anything is written.
-    if (LONE_SURROGATE.test(text) || text.includes("\u0000"))
+    if (jsonbRefuses(text))
       throw new ApiError("VALIDATION_FAILED", [{ name: "reason", reason: "invalid" }]);
     if (points < MISSION_REFUSAL_REASON_MIN_CODE_POINTS)
       throw new ApiError("VALIDATION_FAILED", [{ name: "reason", reason: "minLength" }]);
@@ -1042,7 +1042,7 @@ export class DriverService {
     if (b.type === "pickedUp") {
       const parcels = b.parcels;
       if (!Array.isArray(parcels) || parcels.length < 1) return bad("parcels", "required");
-      if (parcels.some((c) => typeof c !== "string" || c === "" || c.includes("\u0000")))
+      if (parcels.some((c) => typeof c !== "string" || c === "" || jsonbRefuses(c)))
         return bad("parcels", "invalid");
       if (new Set(parcels).size !== parcels.length) return bad("parcels", "duplicate");
       return { type: "pickedUp", barcodes: parcels as string[], untrusted, ...pos };

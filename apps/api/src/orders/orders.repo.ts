@@ -411,7 +411,10 @@ export class OrdersRepo implements OrdersPort {
     let owner: CustomerOwner;
     if (plan.customer) {
       // BO-04: the customer is read again under its row lock (FOR SHARE, in the definer), before anything is written: a close (R105) that
-      // committed since the service's read is seen here. Same order of locks as everywhere: the staff account, then the customer's.
+      // committed since the service's read is seen here. Order of locks: the customer's account when it has no name yet (#566), the staff
+      // account, the customer's. The name comes before the FOR SHARE: several agents at once must not all hold the share lock and then ask
+      // for this one. It writes nothing for a company or over a name, and a refusal below rolls it back.
+      await this.nameCustomer(tx, plan.customer.id, body.sender, at);
       const c = await this.readPhoneCustomer(tx, plan.customer.id);
       if (!c) throw new ApiError("NOT_FOUND");
       if (!c.phoneVerified)
@@ -422,7 +425,6 @@ export class OrdersRepo implements OrdersPort {
         c.role === "merchant"
           ? { account: null, company: c.companyId }
           : { account: c.id, company: null };
-      if (owner.account) await this.nameCustomer(tx, owner.account, body.sender, at);
     } else {
       owner =
         actor.role === "merchant"

@@ -435,6 +435,14 @@ describe("GH-24 POST /v1/tickets/{id}/messages and /reopen", () => {
       "VALIDATION_FAILED",
       [{ name: "message", reason: "invalid" }],
     ]);
+    // #567: the answer kept for a retry is `jsonb`, which refuses half an emoji: the message was saved, then saved again by the retry.
+    const messages = await count("core.ticket_messages");
+    expect(errorOf(await answer(me, ref, "a\ud83d"))).toEqual([
+      400,
+      "VALIDATION_FAILED",
+      [{ name: "message", reason: "invalid" }],
+    ]);
+    expect(await count("core.ticket_messages")).toBe(messages);
     const before = await count("core.ticket_messages");
     await resolve(ref, 1);
     expect(errorOf(await answer(me, ref, "x"))).toEqual([
