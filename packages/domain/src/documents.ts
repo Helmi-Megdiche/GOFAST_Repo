@@ -18,6 +18,7 @@ export const DOCUMENT_KINDS = [
   "driver_document",
   "vehicle_document",
   "expense_receipt",
+  "staff_document",
 ] as const;
 export type DocumentKind = (typeof DOCUMENT_KINDS)[number];
 
@@ -29,11 +30,12 @@ export const DOCUMENT_UPLOAD_KINDS = [
   "driver_document",
   "vehicle_document",
   "expense_receipt",
+  "staff_document",
 ] as const satisfies readonly DocumentKind[];
 export type DocumentUploadKind = (typeof DOCUMENT_UPLOAD_KINDS)[number];
 
-/** What a document is linked to. `customer` is a customer record: a merchant company or a private account. */
-export type DocumentLinkType = "order" | "customer" | "driver" | "vehicle" | "expense";
+/** What a document is linked to. `customer` is a customer record: a merchant company or a private account. `staff` is an HR file. */
+export type DocumentLinkType = "order" | "customer" | "driver" | "vehicle" | "expense" | "staff";
 
 export type DocumentRule = {
   link: DocumentLinkType;
@@ -120,6 +122,14 @@ export const DOCUMENTS: Readonly<Record<DocumentKind, DocumentRule>> = {
     adders: ["logistics", "accountant", "admin"],
     managers: ["admin"],
     hasExpiry: false,
+  },
+  // GES-06 DR36: the papers of an HR file. Not admin, not operations.
+  staff_document: {
+    link: "staff",
+    readers: ["management", "hr"],
+    adders: ["hr"],
+    managers: ["hr"],
+    hasExpiry: true,
   },
 };
 

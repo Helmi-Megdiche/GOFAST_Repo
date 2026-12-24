@@ -1,0 +1,260 @@
+# GES-06 (DR36, screen A26): HR files, leave and clocking. Names are unique across all schema files. PROVISIONAL: the cahier names these
+# three things and says nothing of their fields.
+StaffFileStatus:
+  type: string
+  description: D3. An employee or an independent.
+  enum: [employee, independent]
+StaffFileName:
+  type: string
+  minLength: 1
+  maxLength: 120
+  description: The full name. Trimmed.
+StaffFileJob:
+  type: string
+  minLength: 1
+  maxLength: 80
+  description: The job, as RH writes it. Trimmed.
+StaffFileAccount:
+  type: object
+  description: A staff or driver account. No phone and no e-mail.
+  required: [id, name, role]
+  additionalProperties: false
+  properties:
+    id: { $ref: "common.yaml#/ResourceId" }
+    name: { type: string }
+    role: { $ref: "#/StaffFileAccountRole" }
+StaffFileAccountRole:
+  type: string
+  description: The role of the account, a `StaffRole` or `driver`.
+  enum:
+    [
+      management,
+      operations,
+      agent,
+      logistics,
+      customer_service,
+      accountant,
+      cashier,
+      admin,
+      hr,
+      driver,
+    ]
+StaffFileAccountList:
+  type: object
+  required: [items]
+  additionalProperties: false
+  properties:
+    items:
+      type: array
+      maxItems: 10
+      items: { $ref: "#/StaffFileAccount" }
+StaffFile:
+  type: object
+  description: >-
+    GES-06. The HR file of one person. Data minimisation: no phone, identity number, bank details, address or salary (the phone is on the
+    account).
+  required: [id, full_name, account, job, status, hired_on, left_on, present]
+  additionalProperties: false
+  properties:
+    id: { $ref: "common.yaml#/ResourceId" }
+    full_name: { type: string }
+    account:
+      description: The staff or driver account of the person. Null without one.
+      oneOf: [{ $ref: "#/StaffFileAccount" }, { type: "null" }]
+    job: { type: [string, "null"] }
+    status: { $ref: "#/StaffFileStatus" }
+    hired_on: { type: string, format: date, description: The first day. }
+    left_on:
+      type: [string, "null"]
+      format: date
+      description: The last day, on or after `hired_on`. Null while no departure is recorded.
+    present:
+      type: boolean
+      description: True when `left_on` is null or on or after today in Africa/Tunis.
+StaffFileList:
+  type: object
+  required: [items, next_cursor, leaves_requested]
+  additionalProperties: false
+  properties:
+    items:
+      type: array
+      items: { $ref: "#/StaffFile" }
+    next_cursor:
+      type: [string, "null"]
+      description: Pass it as `cursor` for the next page. Null on the last page.
+    leaves_requested:
+      type: integer
+      minimum: 0
+      description: How many leaves wait for a decision (`requested`), over ALL the people, whatever the page and the filters.
+StaffFileCreate:
+  type: object
+  required: [full_name, status, hired_on]
+  additionalProperties: false
+  properties:
+    full_name: { $ref: "#/StaffFileName" }
+    account_id: { oneOf: [{ $ref: "common.yaml#/ResourceId" }, { type: "null" }] }
+    job: { oneOf: [{ $ref: "#/StaffFileJob" }, { type: "null" }] }
+    status: { $ref: "#/StaffFileStatus" }
+    hired_on: { type: string, format: date }
+StaffFileChange:
+  type: object
+  description: Only the fields sent change. At least one is required. Null empties `account_id`, `job` or `left_on`.
+  minProperties: 1
+  additionalProperties: false
+  properties:
+    full_name: { $ref: "#/StaffFileName" }
+    account_id: { oneOf: [{ $ref: "common.yaml#/ResourceId" }, { type: "null" }] }
+    job: { oneOf: [{ $ref: "#/StaffFileJob" }, { type: "null" }] }
+    status: { $ref: "#/StaffFileStatus" }
+    hired_on: { type: string, format: date }
+    left_on: { oneOf: [{ type: string, format: date }, { type: "null" }] }
+StaffFileRef:
+  type: object
+  description: A person as named on a leave, a shift or the hours.
+  required: [id, name]
+  additionalProperties: false
+  properties:
+    id: { $ref: "common.yaml#/ResourceId", description: The id of the HR file. }
+    name: { type: string, description: The `full_name` of the file. }
+StaffLeaveKind:
+  type: string
+  enum: [paid, sick, unpaid, other]
+StaffLeaveStatus:
+  type: string
+  enum: [requested, approved, refused, canceled]
+StaffLeaveNote:
+  type: string
+  minLength: 1
+  maxLength: 500
+  description: Trimmed.
+StaffLeaveDecider:
+  type: object
+  required: [id, name]
+  additionalProperties: false
+  properties:
+    id: { $ref: "common.yaml#/ResourceId", description: The account that decided. }
+    name:
+      {
+        type: [string, "null"],
+        description: The name of that account today. Null once the identity is erased (R105).,
+      }
+StaffLeave:
+  type: object
+  required:
+    [id, staff, kind, first_day, last_day, days, note, status, created_at, decided_at, decided_by]
+  additionalProperties: false
+  properties:
+    id: { $ref: "common.yaml#/ResourceId" }
+    staff: { $ref: "#/StaffFileRef" }
+    kind: { $ref: "#/StaffLeaveKind" }
+    first_day: { type: string, format: date }
+    last_day: { type: string, format: date, description: Included. }
+    days:
+      type: integer
+      minimum: 1
+      maximum: 366
+      description: Calendar days from `first_day` to `last_day`, both counted. PROVISIONAL, no working-day rule.
+    note: { type: [string, "null"] }
+    status: { $ref: "#/StaffLeaveStatus" }
+    created_at: { $ref: "common.yaml#/UtcTimestamp" }
+    decided_at:
+      description: When the status last changed from `requested` or `approved`. Null while `requested`.
+      oneOf: [{ $ref: "common.yaml#/UtcTimestamp" }, { type: "null" }]
+    decided_by:
+      description: Who made that change. Null while `requested`.
+      oneOf: [{ $ref: "#/StaffLeaveDecider" }, { type: "null" }]
+StaffLeaveList:
+  type: object
+  required: [items, next_cursor]
+  additionalProperties: false
+  properties:
+    items:
+      type: array
+      items: { $ref: "#/StaffLeave" }
+    next_cursor:
+      type: [string, "null"]
+      description: Pass it as `cursor` for the next page. Null on the last page.
+StaffLeaveCreate:
+  type: object
+  required: [staff_file_id, kind, first_day, last_day]
+  additionalProperties: false
+  properties:
+    staff_file_id: { $ref: "common.yaml#/ResourceId" }
+    kind: { $ref: "#/StaffLeaveKind" }
+    first_day: { type: string, format: date }
+    last_day: { type: string, format: date, description: Included. }
+    note: { oneOf: [{ $ref: "#/StaffLeaveNote" }, { type: "null" }] }
+StaffLeaveChange:
+  type: object
+  required: [status]
+  additionalProperties: false
+  properties:
+    status:
+      type: string
+      enum: [approved, refused, canceled]
+StaffShift:
+  type: object
+  required: [id, staff, work_day, started_at, ended_at, minutes]
+  additionalProperties: false
+  properties:
+    id: { $ref: "common.yaml#/ResourceId" }
+    staff: { $ref: "#/StaffFileRef" }
+    work_day: { type: string, format: date, description: The day of `started_at` in Africa/Tunis. }
+    started_at: { $ref: "common.yaml#/UtcTimestamp" }
+    ended_at:
+      description: Null while the person is still at work.
+      oneOf: [{ $ref: "common.yaml#/UtcTimestamp" }, { type: "null" }]
+    minutes:
+      type: [integer, "null"]
+      minimum: 1
+      maximum: 1440
+      description: From `started_at` to `ended_at`. Null while open.
+StaffShiftList:
+  type: object
+  required: [items, next_cursor]
+  additionalProperties: false
+  properties:
+    items:
+      type: array
+      items: { $ref: "#/StaffShift" }
+    next_cursor:
+      type: [string, "null"]
+      description: Pass it as `cursor` for the next page. Null on the last page.
+StaffShiftCreate:
+  type: object
+  required: [staff_file_id, started_at]
+  additionalProperties: false
+  properties:
+    staff_file_id: { $ref: "common.yaml#/ResourceId" }
+    started_at: { $ref: "common.yaml#/UtcTimestamp" }
+    ended_at: { oneOf: [{ $ref: "common.yaml#/UtcTimestamp" }, { type: "null" }] }
+StaffShiftChange:
+  type: object
+  required: [ended_at]
+  additionalProperties: false
+  properties:
+    ended_at: { $ref: "common.yaml#/UtcTimestamp" }
+StaffHoursRow:
+  type: object
+  required: [staff, minutes, days, open]
+  additionalProperties: false
+  properties:
+    staff: { $ref: "#/StaffFileRef" }
+    minutes:
+      { type: integer, minimum: 0, description: The minutes of the closed shifts of the period. }
+    days:
+      { type: integer, minimum: 0, description: The different work days that have a closed shift. }
+    open:
+      {
+        type: integer,
+        minimum: 0,
+        description: "The shifts of the period still open, counted in neither `minutes` nor `days`.",
+      }
+StaffHours:
+  type: object
+  required: [items]
+  additionalProperties: false
+  properties:
+    items:
+      type: array
+      items: { $ref: "#/StaffHoursRow" }

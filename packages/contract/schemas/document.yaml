@@ -10,7 +10,7 @@ DocumentKind:
   description: >-
     `invoice`, `credit_note` (issued only) and `delivery_proof` come from their own source. `driver_document` (identity card, licence, bank
     details) and `vehicle_document` (registration, insurance, photo of the vehicle) are uploads or papers of a driver application. The others
-    are uploads. `expense_receipt` (GES-07) is the receipt of an expense of the fleet. Who reads, adds and removes each kind: `listDocuments`.
+    are uploads. `expense_receipt` (GES-07) is the receipt of an expense of the fleet and `staff_document` (GES-06, DR36) a paper of an HR file. Who reads, adds and removes each kind: `listDocuments`.
   enum:
     - invoice
     - credit_note
@@ -21,6 +21,7 @@ DocumentKind:
     - driver_document
     - vehicle_document
     - expense_receipt
+    - staff_document
 DocumentUploadKind:
   type: string
   description: The kinds `createDocument` takes.
@@ -32,11 +33,12 @@ DocumentUploadKind:
       driver_document,
       vehicle_document,
       expense_receipt,
+      staff_document,
     ]
 DocumentLinkType:
   type: string
-  description: "`customer` is a customer record: a merchant company or a private account. `expense` is an expense of the fleet (GES-07)."
-  enum: [order, customer, driver, vehicle, expense]
+  description: "`customer` is a customer record: a merchant company or a private account. `expense` is an expense of the fleet (GES-07), `staff` an HR file (GES-06)."
+  enum: [order, customer, driver, vehicle, expense, staff]
 DocumentLink:
   type: object
   required: [type, id, label]
@@ -49,7 +51,7 @@ DocumentLink:
       description: >-
         The tracking number of the order, the name of the customer (of an invoice, its buyer as written), the name of the driver, or the plate, the name and the
         driver of the vehicle, those it has. Of an expense (PROVISIONAL): its day (`YYYY-MM-DD`), then the plate of its vehicle and its
-        supplier, those it has, joined as for a vehicle. Empty when that name was erased.
+        supplier, those it has, joined as for a vehicle. Of an HR file: its full name. Empty when that name was erased.
 Document:
   type: object
   required:
@@ -111,13 +113,13 @@ DocumentInput:
     kind: { $ref: "#/DocumentUploadKind" }
     link_id:
       $ref: "common.yaml#/ResourceId"
-      description: The order, customer record, driver, vehicle or expense of the fleet the kind is linked to.
+      description: The order, customer record, driver, vehicle, expense of the fleet or HR file the kind is linked to.
     expires_on:
       type: string
       format: date
       description: >-
-        The last day the paper is valid. Refused for a kind without an expiry date (PROVISIONAL: only `contract`, `driver_document` and
-        `vehicle_document` have one). The retention period of the upload starts at the end of this day when that is later than the upload.
+        The last day the paper is valid. Refused for a kind without an expiry date (PROVISIONAL: only `contract`, `driver_document`,
+        `vehicle_document` and `staff_document` have one). The retention period of the upload starts at the end of this day when that is later than the upload.
 DocumentLinkOption:
   type: object
   required: [id, label]
@@ -126,7 +128,7 @@ DocumentLinkOption:
     id: { $ref: "common.yaml#/ResourceId" }
     label:
       type: string
-      description: A tracking number, a name, the plate, name and driver of a vehicle, or the day, plate and supplier of an expense. Never a phone number.
+      description: A tracking number, a name, the plate, name and driver of a vehicle, or the day, plate and supplier of an expense, or the full name of an HR file. Never a phone number.
 DocumentLinkOptionList:
   type: object
   required: [items]

@@ -38,7 +38,7 @@ const ROLES = [
   {
     role: "management",
     add: [],
-    chips: ["Tous", "Factures", "Contrats", "Véhicules", "Justificatifs", "Autres"],
+    chips: ["Tous", "Factures", "Contrats", "Véhicules", "Justificatifs", "RH", "Autres"],
   },
   { role: "operations", add: [], chips: ALL_CHIPS },
   {
@@ -78,7 +78,7 @@ const ROLES = [
     ],
     chips: ALL_CHIPS,
   },
-  { role: "hr", add: ["Document livreur"], chips: ["Tous", "Autres"] },
+  { role: "hr", add: ["Document livreur", "Document RH"], chips: ["Tous", "RH", "Autres"] },
 ];
 
 for (const r of ROLES) {
@@ -107,7 +107,7 @@ test("DR31 the cashier is refused, sees no item and asks for no document", async
   expect(api.lists).toEqual([]);
 });
 
-test("hr lands on the documents, sees only that item, and the shell calls nothing else", async ({
+test("hr sees RH and Documents only, and the shell of the documents calls nothing else", async ({
   page,
 }) => {
   const sockets: string[] = [];
@@ -117,10 +117,9 @@ test("hr lands on the documents, sees only that item, and the shell calls nothin
   const api = await library(page, "hr", {
     items: [documents()[3]!].map((d) => ({ ...d, kind: "driver_document" as const })),
   });
-  await page.goto("/fr");
-  await expect(page).toHaveURL(/\/fr\/documents$/);
+  await page.goto("/fr/documents");
   await expect(rows(page)).toHaveCount(1);
-  await expect(nav(page).getByRole("link")).toHaveText(["Documents"]);
+  await expect(nav(page).getByRole("link")).toHaveText(["RH", "Documents"]);
   await expect(page.getByRole("link", { name: /alerte/i })).toHaveCount(0);
   // Its driver is a name, not a link: hr does not read the drivers (DR19).
   await expect(rows(page).getByRole("link")).toHaveCount(0);
@@ -802,4 +801,34 @@ test("GES-03 A28: the documents of one vehicle from its address, its row opens t
   await page.getByRole("link", { name: "Voir tous les documents" }).click();
   await expect(page).toHaveURL(/\/fr\/documents$/);
   await expect(rows(page)).toHaveCount(4);
+});
+
+test("GES-06 DR36 the documents of one person: the filter from their file, and the link back", async ({
+  page,
+}) => {
+  const staffId = "5a1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0001";
+  const api = await library(page, "hr", {
+    items: [
+      doc({
+        id: "s1",
+        name: "contrat-nadia.pdf",
+        kind: "staff_document",
+        link: { type: "staff", id: staffId, label: "Nadia Exemple" },
+      }),
+    ],
+  });
+  await page.goto(`/fr/documents?vue=rh&personne=${staffId}`);
+  await expect(row(page, "contrat-nadia.pdf")).toContainText("Document RH");
+  await expect(rows(page).getByRole("link", { name: "Nadia Exemple" })).toHaveAttribute(
+    "href",
+    `/fr/rh/${staffId}`,
+  );
+  expect(api.lists.at(-1)!.get("link_type")).toBe("staff");
+  expect(api.lists.at(-1)!.get("link_id")).toBe(staffId);
+  await expect(page.getByText("Documents d'une seule personne.")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Voir le dossier" })).toHaveAttribute(
+    "href",
+    `/fr/rh/${staffId}`,
+  );
+  await checkPage(page, LOCALES[0]);
 });

@@ -1424,6 +1424,13 @@
    "prs": [551]
   },
   {
+   "id": "XA11",
+   "group": "borest",
+   "title": "Staff files, leave and clocking, seen by Direction and RH only",
+   "state": "done",
+   "prs": [553]
+  },
+  {
    "id": "XC2",
    "group": "borest",
    "title": "Dark mode in the website, the spaces, the back office and the driver app, following the device",

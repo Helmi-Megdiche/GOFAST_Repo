@@ -144,6 +144,30 @@ VehicleId:
   schema:
     type: string
     format: uuid
+StaffFileId:
+  name: id
+  in: path
+  required: true
+  description: The id of an HR file.
+  schema:
+    type: string
+    format: uuid
+StaffLeaveId:
+  name: id
+  in: path
+  required: true
+  description: The id of a leave.
+  schema:
+    type: string
+    format: uuid
+StaffShiftId:
+  name: id
+  in: path
+  required: true
+  description: The id of a shift.
+  schema:
+    type: string
+    format: uuid
 DispatchOrderId:
   name: order_id
   in: query

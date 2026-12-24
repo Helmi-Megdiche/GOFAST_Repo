@@ -113,11 +113,14 @@ function Documents({ role }: { role: ShellRole }) {
     typed: string,
     how: "push" | "replace",
     /** null: the whole library again. */
-    vehicle: string | null = filters.vehicle ?? null,
+    only: { vehicle?: string; staff?: string } | null = {
+      vehicle: filters.vehicle,
+      staff: filters.staff,
+    },
   ) => {
     const q = typed.trim();
     setWritten(q);
-    const search = documentFiltersToSearch({ view, q, vehicle: vehicle ?? undefined });
+    const search = documentFiltersToSearch({ view, q, ...only });
     router[how](search ? `${pathname}?${search}` : pathname, { scroll: false });
   };
   const latest = useRef({ view: filters.view, text, go });
@@ -201,6 +204,19 @@ function Documents({ role }: { role: ShellRole }) {
             </Link>
             <Link href={pathname} className="font-semibold underline">
               {t("vehicleFilter.clear")}
+            </Link>
+          </span>
+        </Alert>
+      ) : null}
+      {filters.staff ? (
+        <Alert tone="info">
+          <span className="flex flex-wrap gap-x-4 gap-y-1">
+            <span>{t("staffFilter.label")}</span>
+            <Link href={`/rh/${filters.staff}`} className="font-semibold underline">
+              {t("staffFilter.open")}
+            </Link>
+            <Link href={pathname} className="font-semibold underline">
+              {t("staffFilter.clear")}
             </Link>
           </span>
         </Alert>

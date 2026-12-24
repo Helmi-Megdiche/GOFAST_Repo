@@ -38,6 +38,7 @@ import { onShutdown } from "./shutdown.ts";
 import { usersOptions } from "./users/wiring.ts";
 import { zonesOptions } from "./zones/wiring.ts";
 import { vehiclesOptions } from "./vehicles/wiring.ts";
+import { staffFilesOptions } from "./staff-files/wiring.ts";
 
 const config = loadConfig();
 const { databaseUrl, redisUrl, authSecret, totpKey } = requireBackends(config);
@@ -123,6 +124,8 @@ const documents = documentsOptions({ db, files, scanner });
 const zones = zonesOptions({ db });
 // GES-03: the vehicles and their papers (A27).
 const vehicles = vehiclesOptions({ db });
+// GES-06: HR files, leave and clocking (A26).
+const staffFiles = staffFilesOptions({ db });
 // GES-07: mileage, maintenance, equipment and expenses of the fleet (A27).
 const fleet = fleetOptions({ db });
 // ADM5: the staff accounts, their roles and the invitation.
@@ -147,6 +150,7 @@ const merged = mergeOptions(
   audit,
   zones,
   vehicles,
+  staffFiles,
   fleet,
   drivers,
   driverApplications,
