@@ -9,6 +9,8 @@ import {
   driversReportCsv,
   driversReportFileName,
   driversRows,
+  driversTables,
+  type DriversTableLabels,
   type DriversCsvLabels,
   type DriversLabels,
   type DriversReport,
@@ -23,27 +25,31 @@ import { ReportCard, ReportHeader, Tile } from "./shared";
 /** Drivers shown before "show all". */
 const DRIVERS_SHOWN = 10;
 
-function useLabels(): { rows: DriversLabels; csv: DriversCsvLabels } {
+function useLabels(): { rows: DriversLabels; csv: DriversCsvLabels; tables: DriversTableLabels } {
   const t = useTranslations("backoffice.reports");
+  const headers: DriversCsvLabels["headers"] = {
+    from: t("csv.headers.from"),
+    to: t("csv.headers.to"),
+    group: t("csv.headers.group"),
+    line: t("csv.headers.line"),
+    missions: t("drivers.columns.missions"),
+    succeeded: t("drivers.columns.succeeded"),
+    successRate: t("drivers.csv.successRate"),
+    timed: t("drivers.csv.timed"),
+    onTime: t("drivers.columns.onTime"),
+    onTimeRate: t("drivers.csv.onTimeRate"),
+    late: t("drivers.columns.late"),
+    deliveries: t("drivers.csv.deliveries"),
+    claimed: t("drivers.columns.claimed"),
+    ratings: t("drivers.columns.ratings"),
+    average: t("drivers.csv.average"),
+  };
   return {
     rows: { total: t("csv.groups.total"), noName: t("noName") },
-    csv: {
-      headers: {
-        from: t("csv.headers.from"),
-        to: t("csv.headers.to"),
-        group: t("csv.headers.group"),
-        line: t("csv.headers.line"),
-        missions: t("drivers.columns.missions"),
-        succeeded: t("drivers.columns.succeeded"),
-        successRate: t("drivers.csv.successRate"),
-        timed: t("drivers.csv.timed"),
-        onTime: t("drivers.columns.onTime"),
-        onTimeRate: t("drivers.csv.onTimeRate"),
-        late: t("drivers.columns.late"),
-        deliveries: t("drivers.csv.deliveries"),
-        claimed: t("drivers.columns.claimed"),
-      },
-      groups: { total: t("csv.groups.total"), driver: t("drivers.csv.group") },
+    csv: { headers, groups: { total: t("csv.groups.total"), driver: t("drivers.csv.group") } },
+    tables: {
+      title: t("drivers.cards.driver"),
+      headers: { ...headers, driver: t("drivers.columns.driver") },
     },
   };
 }
@@ -61,10 +67,13 @@ export function DriversView({ report }: { report: DriversReport }) {
     <>
       <ReportHeader
         report={report}
+        name="drivers"
+        tables={() => driversTables(report, locale, labels.rows, labels.tables)}
+        note={t("note")}
         csv={() => driversReportCsv(report, locale, labels.rows, labels.csv)}
         fileName={driversReportFileName(report)}
       />
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
         <Tile id="missions" label={t("tiles.missions")} value={count(total.missions)} />
         <Tile
           id="success"
@@ -106,6 +115,19 @@ export function DriversView({ report }: { report: DriversReport }) {
               : null
           }
         />
+        <Tile
+          id="rating"
+          label={t("tiles.rating")}
+          value={total.average === null ? "–" : <Ltr>{total.average} / 5</Ltr>}
+          detail={
+            total.ratings > 0
+              ? t.rich("tiles.ratingDetail", {
+                  count: total.ratings,
+                  n: () => count(total.ratings),
+                })
+              : null
+          }
+        />
       </div>
       <p className="text-sm text-muted">{t("note")}</p>
       {rows.drivers.length === 0 ? (
@@ -133,6 +155,7 @@ function DriversCard({ rows }: { rows: DriversRow[] }) {
     onTime: t("drivers.columns.onTime"),
     late: t("drivers.columns.late"),
     claimed: t("drivers.columns.claimed"),
+    ratings: t("drivers.columns.ratings"),
   };
   const count = (value: number) => (
     <span data-count>
@@ -188,6 +211,9 @@ function DriversCard({ rows }: { rows: DriversRow[] }) {
               </Td>
               <Td alignEnd label={column.claimed} className="tabular-nums">
                 {count(r.claimed)}
+              </Td>
+              <Td alignEnd label={column.ratings} className="tabular-nums">
+                {rated(r.ratings, r.average)}
               </Td>
             </Tr>
           ))}

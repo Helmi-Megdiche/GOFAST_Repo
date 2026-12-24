@@ -226,7 +226,7 @@
   },
   "BO-17": {
    "state": "done",
-   "name": "Reports on orders, success and failures, drivers and delays, with CSV export"
+   "name": "Reports on orders, success and failures, drivers, delays, customers and satisfaction, in Excel, PDF and CSV"
   },
   "LIV-01": {
    "state": "partial",
@@ -1226,6 +1226,13 @@
    "title": "Trial balance, and closing of an accounting month: a closed month refuses every entry dated in it",
    "state": "done",
    "prs": [543]
+  },
+  {
+   "id": "XB4",
+   "group": "borest",
+   "title": "Reports on customers and satisfaction, and Excel, PDF and CSV files for the six reports",
+   "state": "done",
+   "prs": [548]
   },
   {
    "id": "XB12",
