@@ -652,4 +652,35 @@ describe("GES-05 a driver's corrected cash", () => {
     const next = await journal("from=2027-02-01&to=2027-02-01");
     expect(next.items).toEqual([]);
   });
+
+  it("GES-05 R608 a correction after the accountant canceled the cash payment restates the day too", async () => {
+    const at = async (account: string) =>
+      signed((await ledger(account, "from=2027-03-10&to=2027-03-10")).closing) -
+      signed((await ledger(account, "from=2027-03-01&to=2027-03-09")).closing);
+    const f = await freight(7_000, "2027-03-10T10:00:00Z");
+    const id = await invoice(f.order.id, "2027-03-10T11:00:00Z");
+    const paid = await one(
+      "select id from gestion.payments where invoice_id = $1 and source = 'cashSession'",
+      [id],
+    );
+    // issue_invoice stamps the payment with the database clock: put it back on the day of the test.
+    await asFixture("update gestion.payments set entered_at = $2 where id = $1", [
+      paid.id,
+      "2027-03-10T11:00:00Z",
+    ]);
+    await cancel(paid.id as string, "2027-03-11T10:00:00Z");
+    const entries = async (query: string) =>
+      (await journal(query)).items.map((e: any) => e.source.kind).sort();
+    expect(await entries("from=2027-03-11&to=2027-03-11")).toEqual(["paymentCancel"]);
+    await asApp(
+      testDb,
+      { user: f.driver, role: "driver" },
+      "select gestion.enter_mission_cash($1::uuid, '2027-03-11T12:00:00Z'::timestamptz, 5000::bigint, 'paidLess', null)",
+      [f.mission],
+    );
+    expect([await at("customers"), await at("cashToAllocate"), await at("driverCash")]).toEqual([
+      2_000, 0, 5_000,
+    ]);
+    expect(await entries("from=2027-03-11&to=2027-03-11")).toEqual([]);
+  });
 });

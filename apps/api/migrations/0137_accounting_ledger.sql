@@ -49,8 +49,11 @@ create function gestion.accounting_lines(p_from date, p_to date)
      where ((x.kind = 'payment' and p.paid_on between p_from and p_to)
          or (x.kind = 'paymentCancel' and p.canceled_at >= b.t_from and p.canceled_at < b.t_to))
        -- A driver's corrected cash (0067, 0123: canceled by no one) restates the collection on its own day, so the payment it replaces is left out with
-       -- its cancel: the customer would be credited twice until the day of the correction.
-       and not (p.source = 'cashSession' and p.canceled_at is not null and p.canceled_by is null)
+       -- its cancel: the customer would be credited twice until the day of the correction. The same when the accountant had canceled that payment
+       -- before the correction: the entry then has a later payment.
+       and not (p.source = 'cashSession' and p.canceled_at is not null
+                and (p.canceled_by is null or exists (select 1 from gestion.payments n
+                                                       where n.cash_entry_id = p.cash_entry_id and n.id <> p.id and n.entered_at >= p.canceled_at)))
     union all
     -- Money given back on a credit note (R606).
     select 'refund', r.id, r.refunded_on, r.entered_at, case r.method when 'cash' then 'cash' else 'bank' end, r.reference, c.number, i.buyer_name, i.id,
