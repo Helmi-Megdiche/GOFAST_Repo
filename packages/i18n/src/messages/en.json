@@ -2279,10 +2279,6 @@
       "title": "No role yet",
       "text": "Your account has no role yet. Ask an administrator to give you one."
     },
-    "placeholder": {
-      "title": "This screen is coming soon",
-      "text": "It will be added in a later step of the staff area."
-    },
     "guard": {
       "busy": "Checking your session…",
       "noscript": "The staff area needs JavaScript."

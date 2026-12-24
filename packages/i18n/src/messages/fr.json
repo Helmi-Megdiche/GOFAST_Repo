@@ -2279,10 +2279,6 @@
       "title": "Aucun rôle attribué",
       "text": "Votre compte n'a pas encore de rôle. Demandez à un administrateur de vous en attribuer un."
     },
-    "placeholder": {
-      "title": "Cet écran arrive bientôt",
-      "text": "Il sera ajouté dans une prochaine étape de l'espace équipes."
-    },
     "guard": {
       "busy": "Vérification de votre session…",
       "noscript": "L'espace équipes a besoin de JavaScript."

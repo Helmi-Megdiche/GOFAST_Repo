@@ -4006,8 +4006,6 @@ native-speaker review before release (CLAUDE.md).
 | `backoffice.payouts.views.transferred` | محوّلة | Virés | [ ] |
 | `backoffice.payouts.viewsLabel` | التصفية حسب الحالة | Filtrer par statut | [ ] |
 | `backoffice.payouts.withDrivers` | لا تزال لدى المندوبين | Encore chez les livreurs | [ ] |
-| `backoffice.placeholder.text` | ستُضاف في مرحلة لاحقة من فضاء الفرق. | Il sera ajouté dans une prochaine étape de l'espace équipes. | [ ] |
-| `backoffice.placeholder.title` | هذه الشاشة قادمة قريبًا | Cet écran arrive bientôt | [ ] |
 | `backoffice.pricing.approve.action` | الموافقة على الجدول | Valider la grille | [ ] |
 | `backoffice.pricing.approve.cancel` | إلغاء | Annuler | [ ] |
 | `backoffice.pricing.approve.confirm` | الموافقة على الجدول | Valider la grille | [ ] |
