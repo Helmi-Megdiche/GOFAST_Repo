@@ -9519,5 +9519,34 @@
       "create": "Creation example",
       "read": "Read examples"
     }
+  },
+  "clientApp": {
+    "welcome": {
+      "title": "Send a parcel in under 2 minutes.",
+      "text": "The price is shown before you order, and every delivery is proven.",
+      "start": "Get started",
+      "browse": "Look without an account"
+    },
+    "signIn": {
+      "title": "What is your number?",
+      "intro": "We will send you a code by SMS to check that it is you.",
+      "notCustomer": "The app is for private customers. Merchants use the GOFAST website."
+    },
+    "home": {
+      "greeting": "Hello",
+      "greetingName": "Hello {name}",
+      "signedOut": "Sign in to find your GOFAST account.",
+      "soon": "Ordering and tracking are coming to the app soon."
+    },
+    "account": {
+      "privacy": "Privacy and data",
+      "signOut": "Sign out"
+    },
+    "language": {
+      "intro": "GOFAST screens and SMS messages will use this language."
+    },
+    "tabs": {
+      "account": "Account"
+    }
   }
 }

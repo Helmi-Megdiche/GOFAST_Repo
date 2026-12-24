@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { isPublicRoute } from "./native-fetch";
+import { isPublicRoute } from "./public-routes";
 
 const here = import.meta.dirname;
 const contract = path.resolve(here, "../../../../../../packages/contract");

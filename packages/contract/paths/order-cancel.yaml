@@ -12,6 +12,7 @@ post:
   x-roles: [individual, merchant, agent, operations, logistics, admin]
   x-replay: state
   x-cahier: cahier
+  security: [{ sessionCookie: [] }, { customerBearer: [] }]
   parameters:
     - $ref: "../parameters.yaml#/OrderId"
   requestBody:

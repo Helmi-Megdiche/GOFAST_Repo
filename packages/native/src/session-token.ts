@@ -2,10 +2,10 @@ import { Capacitor } from "@capacitor/core";
 import { SecureStorage } from "@capgo/capacitor-secure-storage";
 
 /**
- * The bearer session token of the Android app (LIV-01): kept in memory, and in the Android Keystore through a `TokenVault`, never
+ * The bearer session token of an Android app (LIV-01, APP-01): kept in memory, and in the Android Keystore through a `TokenVault`, never
  * anywhere else. Nothing here logs. An iPhone Keychain version only needs another vault.
  */
-export type StoredToken = { token: string; deviceId: string };
+export type StoredToken = { token: string; deviceId?: string };
 
 export interface TokenVault {
   read(): Promise<StoredToken | null>;
@@ -13,14 +13,14 @@ export interface TokenVault {
   clear(): Promise<void>;
 }
 
-const AT = { key: "session", prefix: "gofast.driver." };
-
 /** The plugin's web version writes to localStorage, so the vault refuses everywhere but in the native app. */
 function nativeOnly(): void {
   if (!Capacitor.isNativePlatform()) throw new Error("secure storage needs the native app");
 }
 
-export function createKeystoreVault(): TokenVault {
+/** `prefix` is the app's own, for example "gofast.driver.": one key, "session", under it. */
+export function createKeystoreVault({ prefix }: { prefix: string }): TokenVault {
+  const AT = { key: "session", prefix };
   return {
     async read() {
       nativeOnly();
@@ -42,10 +42,10 @@ const isStored = (value: unknown): value is StoredToken =>
   typeof value === "object" &&
   value !== null &&
   typeof (value as StoredToken).token === "string" &&
-  (value as StoredToken).token !== "" &&
-  typeof (value as StoredToken).deviceId === "string";
+  (value as StoredToken).token !== "";
 
-export function createSessionToken(options: { vault: TokenVault; deviceId: () => string }) {
+/** `deviceId` binds the token to this device: one stored under another id is wiped. Without it the token is stored alone. */
+export function createSessionToken(options: { vault: TokenVault; deviceId?: () => string }) {
   const { vault, deviceId } = options;
   let token: string | null = null;
   /** `set` or `clear` was called: what the vault held before no longer counts. */
@@ -76,7 +76,7 @@ export function createSessionToken(options: { vault: TokenVault; deviceId: () =>
       return;
     }
     if (changed || stored === null) return;
-    if (isStored(stored) && stored.deviceId === deviceId()) token = stored.token;
+    if (isStored(stored) && (!deviceId || stored.deviceId === deviceId())) token = stored.token;
     else await wipe();
   }
 
@@ -91,7 +91,7 @@ export function createSessionToken(options: { vault: TokenVault; deviceId: () =>
     set(value: string): Promise<void> {
       changed = true;
       token = value;
-      const stored = { token: value, deviceId: deviceId() };
+      const stored = deviceId ? { token: value, deviceId: deviceId() } : { token: value };
       return next(async () => {
         try {
           await vault.write(stored);

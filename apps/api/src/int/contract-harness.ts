@@ -60,6 +60,7 @@ export const c = {
   holderAccount: "",
   holderCookie: "",
   closerCookie: "",
+  appBearer: "",
   sessionCookie: "",
   staffCookie: "",
   driverBearer: "",
@@ -283,6 +284,10 @@ export function startContractApi(): void {
       )
     ).rows[0].v as string;
     c.holderCookie = await new SessionStore(redis).create(c.holderAccount, false, holderFrom);
+    // APP-01: the same customer on the client app.
+    c.appBearer = await new SessionStore(redis).create(c.holderAccount, false, holderFrom, {
+      bearer: true,
+    });
     // ADM5: an admin and a management member for the staff account routes, with one invited person and one pending role change to read.
     {
       const staff = async (role: string, name: string, email: string) =>

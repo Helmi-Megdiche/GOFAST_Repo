@@ -25,6 +25,7 @@
     "@fastgo/contract": "workspace:*",
     "@fastgo/domain": "workspace:*",
     "@fastgo/i18n": "workspace:*",
+    "@fastgo/native": "workspace:*",
     "@fastgo/ui": "workspace:*",
     "barcode-detector": "3.2.6",
     "openapi-fetch": "0.14.1",

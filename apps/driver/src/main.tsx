@@ -1,11 +1,11 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router";
+import { followThemeOnSystemBars } from "@fastgo/native/system-bars";
 import { ThemeSync } from "@fastgo/ui";
 import { App } from "./app";
 import { stopLeftoverDutyService } from "./lib/positions/leftover";
 import { restoreSession } from "./lib/session-restore";
-import { followThemeOnSystemBars } from "./lib/system-bars";
 import "./globals.css";
 
 const root = document.getElementById("root");

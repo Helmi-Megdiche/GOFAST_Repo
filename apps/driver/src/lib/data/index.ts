@@ -23,7 +23,8 @@ import { createMockMissionPort } from "./mock/missions";
 import { createMockPositionPort } from "./mock/positions";
 import { buildApiOrigin } from "./api/origin";
 import { createNativeWiring } from "./api/native-wiring";
-import { createKeystoreVault, createSessionToken } from "./api/session-token";
+import { createSessionToken } from "@fastgo/native/session-token";
+import { createDriverVault } from "./api/vault";
 import { setLiveChannel } from "./live-channel";
 import { getDeviceId } from "./device-id";
 
@@ -40,7 +41,7 @@ import { getDeviceId } from "./device-id";
 const native = Capacitor.isNativePlatform();
 const tokens =
   native && usesApi("auth")
-    ? createSessionToken({ vault: createKeystoreVault(), deviceId: getDeviceId })
+    ? createSessionToken({ vault: createDriverVault(), deviceId: getDeviceId })
     : null;
 const wiring = native ? createNativeWiring({ origin: buildApiOrigin(), tokens }) : null;
 if (wiring) setLiveChannel(wiring.live);

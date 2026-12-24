@@ -270,7 +270,7 @@ export interface PricingPort {
 }
 
 /** The code purposes of the auth port: sign-up, password reset and the order code. */
-export type AuthPurpose = "signUp" | "reset" | "order" | "googlePhone";
+export type AuthPurpose = "signUp" | "reset" | "order" | "googlePhone" | "appSignIn";
 
 /** One wait for every 429 (countdown message): retryAt is an ISO time. */
 export type AuthWait = { status: "wait"; retryAt: string };

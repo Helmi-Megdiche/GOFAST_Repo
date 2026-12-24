@@ -753,6 +753,8 @@ export const NO_ROW: Record<string, string> = {
   createSession: "sign-in of a customer (R101); the rights of sessions are in auth.int.test.ts",
   createGoogleSession:
     "sign-in or sign-up of a customer with Google (R101, R103); public like createSession; the rights are in google-signin.int.test.ts",
+  createAppSession:
+    "APP-01: the client app's sign-in with a phone proof; public by design; app-signin.int.test.ts covers who is refused",
   createStaffSession: "staff sign-in with the second factor (#25); staff-signin.int.test.ts",
   deleteSession: "sign-out of whoever is signed in; ends the caller's own session",
   createPhoneCheck: "phone proof before an account or an order (R102); public by design",

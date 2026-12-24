@@ -164,6 +164,29 @@ SignUpRequest:
     terms_accepted:
       type: boolean
       const: true
+AppSignInRequest:
+  type: object
+  required: [phone, phone_check_id, locale, terms_accepted]
+  additionalProperties: false
+  properties:
+    phone: { $ref: "common.yaml#/PhoneE164" }
+    phone_check_id: { $ref: "#/PhoneCheckId" }
+    locale:
+      description: The language of a new account. An existing account keeps its own (R902).
+      $ref: "common.yaml#/Locale"
+    terms_accepted:
+      type: boolean
+      const: true
+AppSignedIn:
+  type: object
+  required: [session_token, me]
+  additionalProperties: false
+  properties:
+    session_token:
+      type: string
+      description: >-
+        The opaque session id, sent back as `Authorization: Bearer`. Kept in the phone's secure storage only.
+    me: { $ref: "#/Me" }
 PasswordResetRequest:
   type: object
   required: [phone, phone_check_id, new_password]
@@ -180,7 +203,7 @@ PhoneCheckId:
   description: Proof that a code was verified for a phone and a purpose. Valid for a short time and used once.
 PhoneCheckPurpose:
   type: string
-  enum: [order, signUp, reset, googlePhone]
+  enum: [order, signUp, reset, googlePhone, appSignIn]
 PhoneCheckRequest:
   type: object
   required: [phone, purpose]

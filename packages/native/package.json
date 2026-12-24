@@ -1,0 +1,33 @@
+{
+  "name": "@fastgo/native",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./android-back": "./src/android-back.ts",
+    "./native-fetch": "./src/native-fetch.ts",
+    "./origin": "./src/origin.ts",
+    "./session-token": "./src/session-token.ts",
+    "./system-bars": "./src/system-bars.ts",
+    "./testing": "./src/fake-vault.ts"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@capacitor/app": "9.0.2",
+    "@capacitor/core": "9.1.1",
+    "@capgo/capacitor-secure-storage": "9.0.3",
+    "@fastgo/ui": "workspace:*"
+  },
+  "devDependencies": {
+    "@fastgo/config": "workspace:*",
+    "@types/node": "^24.0.0",
+    "eslint": "^10.14.0",
+    "happy-dom": "21.0.4",
+    "typescript": "5.9.3",
+    "vitest": "5.1.0"
+  }
+}

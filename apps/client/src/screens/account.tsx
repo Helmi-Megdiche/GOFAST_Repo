@@ -1,0 +1,105 @@
+import { useState, type ReactNode } from "react";
+import { useLocale, useTranslations } from "use-intl";
+import { Avatar, Button, Icon, Ltr, useTheme, type IconName } from "@fastgo/ui";
+import { Link } from "@/i18n/navigation";
+import { useSession } from "@/lib/data/use-session";
+import { Heading } from "~/components/heading";
+import { appSession } from "~/lib/app-session";
+import { useName } from "~/lib/use-name";
+
+const ROW =
+  "flex min-h-16 w-full items-center gap-3 border-b border-line px-4 py-2 text-start text-ink no-underline";
+
+function RowBody({
+  icon,
+  title,
+  detail,
+}: {
+  icon: IconName;
+  title: ReactNode;
+  detail?: ReactNode;
+}) {
+  return (
+    <>
+      <span className="flex size-10 flex-none items-center justify-center rounded-full bg-fill-subtle">
+        <Icon name={icon} />
+      </span>
+      <span className="flex min-w-0 flex-col">
+        <span className="text-sm font-semibold">{title}</span>
+        {detail ? <span className="text-xs text-muted">{detail}</span> : null}
+      </span>
+    </>
+  );
+}
+
+/** AC19. The rows of later slices (addresses, notifications, help) are not shown. */
+export function AccountScreen() {
+  const t = useTranslations();
+  const locale = useLocale();
+  const session = useSession();
+  const name = useName(session);
+  const { choice } = useTheme();
+  const [leaving, setLeaving] = useState(false);
+
+  return (
+    <div className="flex flex-1 flex-col">
+      <header className="flex items-center gap-3 bg-surface px-4 pt-[calc(1rem+var(--inset-top))] pb-4">
+        {session && name ? <Avatar name={name} tone="orange" size="lg" /> : null}
+        <div className="flex min-w-0 flex-col">
+          <Heading key={name} className="truncate text-xl font-semibold">
+            {(session && name) || t("clientApp.tabs.account")}
+          </Heading>
+          {session?.maskedPhone ? (
+            <Ltr className="self-start text-sm text-muted">{session.maskedPhone}</Ltr>
+          ) : null}
+        </div>
+      </header>
+      {session ? null : (
+        <div className="bg-surface px-4 pb-4">
+          <Button as={Link} href="/connexion" size="lg" fullWidth>
+            {t("auth.signIn.submit")}
+          </Button>
+        </div>
+      )}
+      <ul className="mt-2 flex flex-col bg-surface">
+        <li>
+          <Link href="/compte/apparence" className={ROW}>
+            <RowBody icon="bolt" title={t("theme.title")} detail={t(`theme.${choice}`)} />
+          </Link>
+        </li>
+        <li>
+          <Link href="/compte/langue" className={ROW}>
+            <RowBody
+              icon="globe"
+              title={t("profile.language.title")}
+              detail={t(`profile.language.names.${locale}`)}
+            />
+          </Link>
+        </li>
+        <li>
+          <Link href="/legal/confidentialite" className={ROW}>
+            <RowBody icon="shield" title={t("clientApp.account.privacy")} />
+          </Link>
+        </li>
+        {session ? (
+          <li>
+            <button
+              type="button"
+              aria-disabled={leaving || undefined}
+              onClick={() => {
+                if (leaving) return;
+                setLeaving(true);
+                void appSession()
+                  .signOut()
+                  .finally(() => setLeaving(false));
+              }}
+              className={`${ROW} cursor-pointer`}
+            >
+              <RowBody icon="logout" title={t("clientApp.account.signOut")} />
+            </button>
+          </li>
+        ) : null}
+      </ul>
+    </div>
+  );
+}
