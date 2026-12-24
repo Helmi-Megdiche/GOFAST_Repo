@@ -549,7 +549,7 @@ export const outbox = core.table("outbox", {
   createdAt: createdAt(),
   attempts: integer("attempts").notNull().default(0),
   processedAt: tstz("processed_at"),
-  // SUI-07 (0156): the WhatsApp try of a notice; NULL = not tried. `waiting`: no SMS before `whatsapp_until`.
+  // SUI-07 (0155): the WhatsApp try of a notice; NULL = not tried. `waiting`: no SMS before `whatsapp_until`.
   whatsappState: text("whatsapp_state"),
   whatsappUntil: tstz("whatsapp_until"),
   whatsappCheckAt: tstz("whatsapp_check_at"),

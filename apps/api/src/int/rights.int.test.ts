@@ -437,7 +437,7 @@ const WORKER: Record<string, Rights> = {
   "gestion.audit_events": { t: ["INSERT"], c: { SELECT: ["at", "fingerprint", "id"] } },
   "gestion.audit_seals": { t: ["INSERT", "SELECT"] },
   "core.status_events": { t: ["SELECT"], c: { UPDATE: ["location"] } },
-  // SUI-07 (0156): the worker writes where the WhatsApp try of a notice stands.
+  // SUI-07 (0155): the worker writes where the WhatsApp try of a notice stands.
   "core.outbox": {
     t: ["SELECT"],
     c: {

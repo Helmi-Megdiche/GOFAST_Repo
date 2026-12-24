@@ -1424,6 +1424,13 @@
    "prs": [551]
   },
   {
+   "id": "XC6",
+   "group": "borest",
+   "title": "Tracking notices by WhatsApp first, SMS as the fallback, on a fake (SUI-07)",
+   "state": "done",
+   "prs": [560]
+  },
+  {
    "id": "XC5",
    "group": "borest",
    "title": "Driver app: history and planning, with the weekly hours typed on the driver page (no earnings yet)",
