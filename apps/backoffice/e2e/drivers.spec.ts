@@ -247,8 +247,15 @@ test("BO-11 DR19 R302 a driver never set up shows missing papers, no zone and an
     "Aucune zone : ce livreur ne peut recevoir aucune mission.",
   );
   await expect(page.locator("main")).toContainText("Non renseignée");
-  await expect(page.getByLabel("Assurance valable jusqu'au")).toHaveValue("");
-  await expect(page.getByLabel("Véhicule", { exact: true })).toHaveValue("");
+  await expect(page.getByLabel("Permis valable jusqu'au")).toHaveValue("");
+  // GES-03: without a vehicle no mission, and the way to the fleet.
+  await expect(page.locator("main")).toContainText(
+    "Aucun véhicule : ce livreur ne peut recevoir aucune mission tant qu'un véhicule ne lui est pas donné.",
+  );
+  await expect(page.getByRole("link", { name: "Ouvrir la flotte" })).toHaveAttribute(
+    "href",
+    "/fr/flotte",
+  );
   await expect(page.getByText("Aucun téléphone actif.")).toBeVisible();
   await expect(page.getByRole("button", { name: /Révoquer/ })).toHaveCount(0);
 });
@@ -260,7 +267,7 @@ test("BO-11 DR19 a driver whose papers are up to date has no blocking notice", a
 });
 
 for (const role of WRITE_ROLES) {
-  test(`BO-11 DR19 the ${role} changes zones, vehicle and dates: one PATCH with the whole zones list and only what changed`, async ({
+  test(`BO-11 DR19 the ${role} changes zones and the licence: one PATCH with the whole zones list and only what changed`, async ({
     page,
   }) => {
     const { api } = await open(page, role, D_SAMI);
@@ -268,8 +275,10 @@ for (const role of WRITE_ROLES) {
     await expect(page.getByLabel("Zone fermée, Ariana (désactivée)")).toBeChecked();
     await page.getByLabel("Le Bardo, Tunis").check();
     await page.getByLabel("Zone fermée, Ariana (désactivée)").uncheck();
-    await page.getByLabel("Véhicule", { exact: true }).selectOption("utilitaire_leger");
-    await page.getByLabel("Visite technique valable jusqu'au").fill("2028-01-31");
+    // GES-03: the kind and the papers of the vehicle are changed on the vehicle (A27), not here.
+    await expect(page.getByLabel("Véhicule", { exact: true })).toHaveCount(0);
+    await expect(page.getByLabel(/Assurance|Visite technique/)).toHaveCount(0);
+    await page.getByLabel("Permis valable jusqu'au").fill("2028-01-31");
     await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
     await expect(page.getByText("Fiche enregistrée.")).toBeVisible();
     const sent = patches(api);
@@ -277,29 +286,26 @@ for (const role of WRITE_ROLES) {
     expect(sent[0]?.path).toBe(`/v1/drivers/${D_SAMI}/profile`);
     expect(sent[0]?.body).toEqual({
       zones: expect.arrayContaining([Z_LAC, Z_BARDO]),
-      vehicle_kind: "utilitaire_leger",
-      inspection_until: "2028-01-31",
+      licence_until: "2028-01-31",
     });
     expect((sent[0]?.body as { zones: string[] }).zones).toHaveLength(2);
     // The screen reads the profile again: the new state of the papers is the API's.
-    await expect(page.getByLabel("Véhicule", { exact: true })).toHaveValue("utilitaire_leger");
-    await expect(page.locator("main")).not.toContainText("ne peut pas être assigné");
+    await expect(page.getByLabel("Permis valable jusqu'au")).toHaveValue("2028-01-31");
     await expect(page.getByText("Valable jusqu'au 31 janvier 2028")).toBeVisible();
     expect(api.unexpected).toEqual([]);
   });
 }
 
-test("BO-11 DR19 emptying the vehicle and a date sends null; an emptied zones list is sent as []", async ({
+test("BO-11 DR19 emptying the licence sends null; an emptied zones list is sent as []", async ({
   page,
 }) => {
   const { api } = await open(page, "logistics", D_SAMI);
-  await page.getByLabel("Véhicule", { exact: true }).selectOption("");
-  await page.getByLabel("Assurance valable jusqu'au").fill("");
+  await page.getByLabel("Permis valable jusqu'au").fill("");
   await page.getByLabel("Les Berges du Lac, Tunis").uncheck();
   await page.getByLabel("Zone fermée, Ariana (désactivée)").uncheck();
   await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
   await expect(page.getByText("Fiche enregistrée.")).toBeVisible();
-  expect(patches(api)[0]?.body).toEqual({ zones: [], vehicle_kind: null, insurance_until: null });
+  expect(patches(api)[0]?.body).toEqual({ zones: [], licence_until: null });
 });
 
 test("DR19 nothing changed: the screen says so and sends nothing", async ({ page }) => {
@@ -327,15 +333,12 @@ test("BO-11 DR19 R302 a 400 on zones is shown on the zones field, in our words, 
 
 test("BO-11 DR19 a 400 on a date is shown on that date field", async ({ page }) => {
   await open(page, "logistics", D_SAMI, {
-    patch: [errorReply(400, "VALIDATION_FAILED", [{ name: "insurance_until", reason: "invalid" }])],
+    patch: [errorReply(400, "VALIDATION_FAILED", [{ name: "licence_until", reason: "invalid" }])],
   });
-  await page.getByLabel("Assurance valable jusqu'au").fill("2028-02-01");
+  await page.getByLabel("Permis valable jusqu'au").fill("2028-02-01");
   await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
-  await expect(page.getByText("Date d'assurance invalide.")).toBeVisible();
-  await expect(page.getByLabel("Assurance valable jusqu'au")).toHaveAttribute(
-    "aria-invalid",
-    "true",
-  );
+  await expect(page.getByText("Date de permis invalide.")).toBeVisible();
+  await expect(page.getByLabel("Permis valable jusqu'au")).toHaveAttribute("aria-invalid", "true");
 });
 
 const REFUSALS = [
@@ -361,7 +364,7 @@ for (const refusal of REFUSALS) {
     page,
   }) => {
     const { api } = await open(page, "logistics", D_SAMI, { patch: [refusal.reply] });
-    await page.getByLabel("Véhicule", { exact: true }).selectOption("voiture");
+    await page.getByLabel("Permis valable jusqu'au").fill("2030-01-01");
     await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
     await expect(alertOf(page)).toContainText(refusal.text);
     await expect(page.locator("main")).not.toContainText("SERVER TEXT");
@@ -376,7 +379,7 @@ test("BO-11 DR19 a 502 on save may have been applied: it says so and retry sends
   const { api } = await open(page, "logistics", D_SAMI, {
     patch: [errorReply(502, "INTERNAL_ERROR"), { status: 200 }],
   });
-  await page.getByLabel("Véhicule", { exact: true }).selectOption("voiture");
+  await page.getByLabel("Permis valable jusqu'au").fill("2030-01-01");
   await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
   await expect(alertOf(page)).toContainText("la fiche n'est peut-être pas enregistrée");
   await expect(alertOf(page)).not.toContainText("rien n'a été enregistré");
@@ -396,7 +399,7 @@ test("BO-11 DR19 a busy server (409) wrote nothing: retry sends the same body, w
       { status: 200 },
     ],
   });
-  await page.getByLabel("Véhicule", { exact: true }).selectOption("voiture");
+  await page.getByLabel("Permis valable jusqu'au").fill("2030-01-01");
   await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
   await expect(alertOf(page)).toContainText("Le serveur est occupé : rien n'a été enregistré.");
   await page.getByRole("button", { name: "Réessayer l'enregistrement" }).click();
@@ -404,7 +407,7 @@ test("BO-11 DR19 a busy server (409) wrote nothing: retry sends the same body, w
   const sent = patches(api);
   expect(sent).toHaveLength(2);
   expect(sent[1]?.body).toEqual(sent[0]?.body);
-  expect(sent[0]?.body).toEqual({ vehicle_kind: "voiture" });
+  expect(sent[0]?.body).toEqual({ licence_until: "2030-01-01" });
   // Replay is by state (x-replay: state): neither call carries an Idempotency-Key.
   for (const call of sent) expect(call.headers["idempotency-key"]).toBeUndefined();
 });
@@ -418,16 +421,16 @@ test("BO-11 DR19 a busy server: after an edit the retry is gone and the new body
       { status: 200 },
     ],
   });
-  await page.getByLabel("Véhicule", { exact: true }).selectOption("voiture");
+  await page.getByLabel("Permis valable jusqu'au").fill("2030-01-01");
   await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
   await expect(page.getByRole("button", { name: "Réessayer l'enregistrement" })).toBeVisible();
-  await page.getByLabel("Véhicule", { exact: true }).selectOption("scooter");
+  await page.getByLabel("Permis valable jusqu'au").fill("2031-01-01");
   await expect(page.getByRole("button", { name: "Réessayer l'enregistrement" })).toHaveCount(0);
   await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
   await expect(page.getByText("Fiche enregistrée.")).toBeVisible();
   expect(patches(api).map((c) => c.body)).toEqual([
-    { vehicle_kind: "voiture" },
-    { vehicle_kind: "scooter" },
+    { licence_until: "2030-01-01" },
+    { licence_until: "2031-01-01" },
   ]);
 });
 
@@ -435,35 +438,35 @@ test("BO-11 DR19 a date typed in part is refused on its field and nothing is sen
   page,
 }) => {
   const { api } = await open(page, "logistics", D_SAMI);
-  const insurance = page.getByLabel("Assurance valable jusqu'au");
+  const licence = page.getByLabel("Permis valable jusqu'au");
   // Take out the first segment only: the value reads "" but the field is not empty.
-  await insurance.focus();
+  await licence.focus();
   await page.keyboard.press("Backspace");
-  expect(await insurance.evaluate((el: HTMLInputElement) => el.validity.badInput)).toBe(true);
+  expect(await licence.evaluate((el: HTMLInputElement) => el.validity.badInput)).toBe(true);
   await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
   await expect(page.getByText("Date incomplète")).toBeVisible();
-  await expect(insurance).toHaveAttribute("aria-invalid", "true");
+  await expect(licence).toHaveAttribute("aria-invalid", "true");
   expect(patches(api)).toEqual([]);
   // Typing it again clears the error and the form sends what was typed.
-  await insurance.fill("2028-02-01");
+  await licence.fill("2028-02-01");
   await expect(page.getByText("Date incomplète")).toHaveCount(0);
   await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
   await expect(page.getByText("Fiche enregistrée.")).toBeVisible();
-  expect(patches(api).map((c) => c.body)).toEqual([{ insurance_until: "2028-02-01" }]);
+  expect(patches(api).map((c) => c.body)).toEqual([{ licence_until: "2028-02-01" }]);
 });
 
 test("BO-11 DR19 DR20 after a save the notice takes the focus, and the next edit clears it", async ({
   page,
 }) => {
   await open(page, "logistics", D_SAMI);
-  await page.getByLabel("Véhicule", { exact: true }).selectOption("voiture");
+  await page.getByLabel("Permis valable jusqu'au").fill("2030-01-01");
   await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
   const notice = page.getByText("Fiche enregistrée.");
   await expect(notice).toBeVisible();
   await expect(
     page.locator("[tabindex='-1']").filter({ hasText: "Fiche enregistrée." }),
   ).toBeFocused();
-  await page.getByLabel("Véhicule", { exact: true }).selectOption("moto");
+  await page.getByLabel("Le Bardo, Tunis").check();
   await expect(notice).toHaveCount(0);
 });
 
@@ -964,6 +967,11 @@ test("BO-11 DR19 A13 documents: each paper with its date and one badge, as the A
   await expect(paperRow(page, "insurance")).toContainText("Expirée");
   await expect(paperRow(page, "inspection")).toContainText("Expire dans 28 j");
   await expect(paperRow(page, "inspection")).not.toContainText("À jour");
+  // GES-03: the insurance and the inspection are the vehicle's, named and linked.
+  await expect(page.getByRole("link", { name: "Moto Sym · 123 TU 4567" })).toHaveAttribute(
+    "href",
+    `/fr/flotte/${SAMI.vehicle!.id}`,
+  );
 });
 
 test("BO-11 DR19 A13 a paper ending today says so; a licence expired or missing never blocks", async ({

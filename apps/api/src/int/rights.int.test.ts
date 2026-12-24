@@ -375,9 +375,11 @@ const EXPECTED: Record<string, Expect> = {
   // the definers of fastgo_driver_writer write them, the worker deletes the old points.
   "core.driver_duty_periods": { app: [], ro: "none", rls: true },
   "core.driver_positions": { app: [], ro: "none", rls: true },
-  // GH-290 (0044, R302): the zones, the vehicle and the papers of a driver. Staff write them under the RLS policies (Log and Adm), Dir and Ops read.
+  // GH-290 (0044, R302): the zones and the licence of a driver. Staff write them under the RLS policies (Log and Adm), Dir and Ops read.
   "core.driver_profiles": { app: ["INSERT", "SELECT", "UPDATE"], ro: "none", rls: true },
   "core.driver_zones": { app: ["DELETE", "INSERT", "SELECT"], ro: "none", rls: true },
+  // GES-03 (0142): the vehicles. No right for the app or the read-only login: the definers read and write.
+  "core.vehicles": { app: [], ro: "none", rls: true },
   // GH-230 (0036): the failure photos. No right for the app, the worker or the read-only login: the definers of fastgo_driver_writer write
   // and read (the driver's own rows under the policy, staff through core.photo_file).
   "core.mission_photos": { app: [], ro: "none", rls: true },
@@ -708,8 +710,31 @@ const DRIVER_WRITER: Record<string, Rights> = {
   },
   "core.driver_profiles": {
     // RB4 (0119): licence_until, for the drivers list
+    c: { SELECT: ["driver_id", "licence_until"] },
+  },
+  // GES-03 (0142): save_vehicle, the fleet list and the vehicle an accepted application gets.
+  "core.vehicles": {
+    t: ["SELECT"],
     c: {
-      SELECT: ["driver_id", "inspection_until", "insurance_until", "licence_until", "vehicle_kind"],
+      INSERT: [
+        "application_id",
+        "created_at",
+        "driver_id",
+        "inspection_until",
+        "insurance_until",
+        "kind",
+        "name",
+        "plate",
+      ],
+      UPDATE: [
+        "driver_id",
+        "inspection_until",
+        "insurance_until",
+        "kind",
+        "name",
+        "plate",
+        "retired_at",
+      ],
     },
   },
   "core.driver_zones": { c: { SELECT: ["driver_id", "zone_id"] } },
@@ -1170,6 +1195,7 @@ const ORDER_WRITER: Record<string, Rights> = {
         "kind",
         "order_id",
         "removed_at",
+        "vehicle_id", // GES-03 (0142)
       ],
       INSERT: [
         "account_id",
@@ -1182,6 +1208,7 @@ const ORDER_WRITER: Record<string, Rights> = {
         "id",
         "kind",
         "order_id",
+        "vehicle_id",
       ],
       UPDATE: ["removed_at", "removed_by"],
     },
@@ -1566,6 +1593,8 @@ const ORDER_WRITER: Record<string, Rights> = {
     c: { SELECT: ["driver_id", "id", "last_seen_at", "live_seen_at", "platform", "removed_at"] },
   }, // GH-293: the phone most recently seen and its platform; LIVE3 (0061): live_seen_at, the callOnly rule
   "core.driver_profiles": { t: ["SELECT"] },
+  // GES-03 (0142): R302 reads the vehicle of the driver. The UPDATE right is for FOR SHARE; the policy refuses every change.
+  "core.vehicles": { t: ["SELECT"], c: { UPDATE: ["retired_at"] } },
   "core.driver_zones": { t: ["SELECT"] },
   // GH-293: the alert threshold of the queue; GH-296 (0048): the delay of an offer (G-32)
   "core.pricing_settings": {

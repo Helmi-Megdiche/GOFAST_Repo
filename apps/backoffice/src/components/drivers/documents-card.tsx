@@ -1,14 +1,16 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { Card } from "@fastgo/ui";
+import { Alert, Card } from "@fastgo/ui";
+import { Link } from "@/i18n/navigation";
 import { PAPER_KINDS, paperStatus, type DriverItem, type DriverProfile } from "@/lib/drivers";
 import { DateOnly } from "../format";
+import { VehicleName } from "../fleet/vehicle-name";
 import { PaperBadge } from "./paper-badge";
 
 /**
  * A13 "Documents" (BO-11): each paper with the date the staff typed and its state as the API says it. Only the dates are kept, never a copy
- * of the paper. `wide`: alone on its row (no cash card), the three papers sit side by side.
+ * of the paper. The licence is the driver's; the insurance and the inspection are the papers of their vehicle (GES-03), linked here. `wide`: alone on its row (no cash card), the three papers sit side by side.
  */
 export function DocumentsCard({
   item,
@@ -25,6 +27,24 @@ export function DocumentsCard({
       <h2 id="documents-title" className="text-h4">
         {t("documentsTitle")}
       </h2>
+      {item.vehicle ? (
+        <p className="text-sm">
+          <span className="block text-2xs text-muted">{t("vehiclePapers")}</span>
+          <Link
+            href={`/flotte/${item.vehicle.id}`}
+            className="font-semibold text-orange-dark underline"
+          >
+            <VehicleName vehicle={item.vehicle} />
+          </Link>
+        </p>
+      ) : (
+        <Alert tone="warning">
+          {t("noVehicle")}{" "}
+          <Link href="/flotte" className="font-semibold underline">
+            {t("fleetLink")}
+          </Link>
+        </Alert>
+      )}
       <ul
         className={
           wide
@@ -33,7 +53,7 @@ export function DocumentsCard({
         }
       >
         {PAPER_KINDS.map((paper) => {
-          const until = profile[`${paper}_until`];
+          const until = paper === "licence" ? profile.licence_until : item[`${paper}_until`];
           return (
             <li
               key={paper}

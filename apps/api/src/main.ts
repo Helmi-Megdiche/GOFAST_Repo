@@ -36,6 +36,7 @@ import { pushOptions } from "./push/wiring.ts";
 import { onShutdown } from "./shutdown.ts";
 import { usersOptions } from "./users/wiring.ts";
 import { zonesOptions } from "./zones/wiring.ts";
+import { vehiclesOptions } from "./vehicles/wiring.ts";
 
 const config = loadConfig();
 const { databaseUrl, redisUrl, authSecret, totpKey } = requireBackends(config);
@@ -119,6 +120,8 @@ const driverApplications = driverApplicationsOptions({
 const documents = documentsOptions({ db, files, scanner });
 // ADM6: the zones admin (BO-13, DR18).
 const zones = zonesOptions({ db });
+// GES-03: the vehicles and their papers (A27).
+const vehicles = vehiclesOptions({ db });
 // ADM5: the staff accounts, their roles and the invitation.
 const staff = usersOptions({ db, redis, authSecret, totpKey });
 const merged = mergeOptions(
@@ -140,6 +143,7 @@ const merged = mergeOptions(
   alerts,
   audit,
   zones,
+  vehicles,
   drivers,
   driverApplications,
   documents,

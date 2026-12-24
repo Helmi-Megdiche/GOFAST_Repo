@@ -341,6 +341,12 @@ async function application(
       driver || null,
     ],
   );
+  // the vehicle an acceptance creates (0142): the vehicle papers of the application are linked to it
+  if (accepted)
+    await q(
+      "insert into core.vehicles (kind, driver_id, application_id, created_at) values ('moto', $1, $2, now())",
+      [driver, id],
+    );
   const byKind: Record<string, string> = {};
   for (const kind of o.kinds ?? ["cin", "registration"]) {
     const file = await storedFile("driverapp", "application/pdf", pdf().bytes);
@@ -351,6 +357,14 @@ async function application(
     byKind[kind] = file.id;
   }
   return { id: id as string, driver, reference, files: byKind };
+}
+
+async function vehicleOf(driver: string, plate: string, name: string): Promise<string> {
+  const row = await one(
+    "insert into core.vehicles (name, kind, plate, driver_id, created_at) values ($1, 'moto', $2, $3, now()) returning id",
+    [name, plate, driver],
+  );
+  return row.id as string;
 }
 
 /** What each kind of upload is linked to in the world. */
@@ -421,12 +435,13 @@ beforeAll(async () => {
   const merchantCompany = await company("Societe Bibliotheque");
   const driver = await account(testDb, "driver");
   await q("update core.accounts set full_name = 'Sami Livreur' where id = $1", [driver]);
+  const vehicle = await vehicleOf(driver, "111 TU 2222", "Moto Sym");
   targets = {
     order_document: order.id,
     customer_document: merchantCompany,
     contract: merchantCompany,
     driver_document: driver,
-    vehicle_document: driver,
+    vehicle_document: vehicle,
   };
   const bill = await invoice({ companyId: merchantCompany });
   const note = await creditNote(bill.id);
@@ -556,6 +571,12 @@ describe("DR31 GES-02: who reads, opens, adds and removes each kind", () => {
       id: targets.driver_document,
       label: "Sami Livreur",
     });
+    expect(byKind("upload", "vehicle_document").link).toEqual({
+      type: "vehicle",
+      id: targets.vehicle_document,
+      label: "111 TU 2222 · Moto Sym · Sami Livreur",
+    });
+    expect(byKind("driver_application", "vehicle_document").link.type).toBe("vehicle");
     expect(byKind("upload", "order_document").link).toMatchObject({
       type: "order",
       id: targets.order_document,
@@ -854,6 +875,11 @@ describe("DR31 GES-02: the list", () => {
       `&link_type=driver&link_id=${papers.driver}`,
     ])
       expect((await list(admin, query)).map((i) => i.id)).toEqual([papers.files.licence]);
+    expect(
+      (await list(admin, `&link_type=vehicle&link_id=${targets.vehicle_document}`)).map(
+        (i) => i.kind,
+      ),
+    ).toContain("vehicle_document");
     // the link type counts as much as the id
     expect(await list(admin, `&link_type=order&link_id=${papers.driver}`)).toEqual([]);
     for (const query of [`&link_type=order`, `&link_id=${order.id}`])
@@ -973,8 +999,13 @@ describe("DR31 GES-02: what a new document can be linked to", () => {
 
     const driver = await account(testDb, "driver");
     await q("update core.accounts set full_name = 'Quartz Chauffeur' where id = $1", [driver]);
-    for (const kind of ["driver_document", "vehicle_document"])
-      expect(await found(kind, "quartz chau")).toEqual([[driver, "Quartz Chauffeur"]]);
+    expect(await found("driver_document", "quartz chau")).toEqual([[driver, "Quartz Chauffeur"]]);
+    // GES-03: a vehicle document goes to a vehicle, found by its driver or by its plate, with or without the spaces
+    const vehicle = await vehicleOf(driver, "333 TU 4444", "Moto Quartz");
+    for (const text of ["quartz chau", "333TU4444", "333 tu"])
+      expect(await found("vehicle_document", text), text).toEqual([
+        [vehicle, "333 TU 4444 · Moto Quartz · Quartz Chauffeur"],
+      ]);
     for (let i = 0; i < 12; i += 1) await company(`Onyx ${i}`);
     expect((await found("customer_document", "onyx")).length).toBe(10);
     expect((await links(admin, "contract", "a")).statusCode).toBe(400);
@@ -1037,6 +1068,8 @@ describe("DR31 GES-02: adding a document", () => {
       ["driver_document", admin.id],
       ["driver_document", closedDriver],
       ["vehicle_document", targets.contract],
+      ["vehicle_document", targets.driver_document],
+      ["driver_document", targets.vehicle_document],
     ];
     for (const [kind, link_id] of wrong)
       expect(errorOf(await on([pdf()], { kind, link_id })), `${kind} ${link_id}`).toEqual(notFound);

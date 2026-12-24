@@ -47,6 +47,7 @@ const KINDS = [
   ["weightPriceWaiting", "R208", "agent"],
   ["noDriverFound", "R303", "logistics"],
   ["claimAnswerLate", "R804", "customer_service"],
+  ["vehiclePaperEnding", "R302", "logistics"],
 ] as const;
 
 let env: Env;
@@ -218,6 +219,7 @@ describe("RA7 BO-01: who reads the list", () => {
         tracking_number: tracking,
         document_number: null,
         ticket_ref: null,
+        vehicle_paper: null,
         created_at: "2026-12-02T08:00:00.123Z",
         state: "open",
         handled_at: null,
@@ -805,10 +807,20 @@ describe("RA7 BO-01: the server closes what is settled", () => {
               : "order",
         ] as const,
     ))
-      if (!click.includes(kind))
+      // GES-03: `vehiclePaperEnding` is the server's too: it closes any that no vehicle paper calls for (below)
+      if (!click.includes(kind) && kind !== "vehiclePaperEnding")
         open.push(await alert({ kind, rule, role, entity, entityId: "not-a-uuid" }));
-    expect((await pass(next())).skipped).toBeUndefined();
+    const orphan = await alert({
+      kind: "vehiclePaperEnding",
+      rule: "R302",
+      role: "logistics",
+      entity: "vehicle",
+      entityId: "not-a-uuid",
+    });
+    const at = next();
+    expect((await pass(at)).skipped).toBeUndefined();
     for (const id of open) await stillOpen(id);
+    await closedAt(orphan, at);
   });
 
   it("RA7 BO-01: a click-handled alert opened again whose subject is settled is closed by the next pass", async () => {

@@ -209,6 +209,10 @@ paths:
     $ref: paths/zone.yaml
   /v1/drivers/{id}/profile:
     $ref: paths/driver-profile.yaml
+  /v1/vehicles:
+    $ref: paths/vehicles.yaml
+  /v1/vehicles/{id}:
+    $ref: paths/vehicle.yaml
   /v1/drivers/{id}/performance:
     $ref: paths/driver-performance.yaml
   /v1/drivers/{id}/cash:

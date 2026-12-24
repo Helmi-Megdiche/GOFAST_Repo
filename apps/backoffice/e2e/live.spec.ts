@@ -2,7 +2,7 @@ import { expect, test, type Page, type WebSocketRoute } from "@playwright/test";
 import { LOCALES, VIEWPORTS, checkPage, fakeApi, me } from "./helpers";
 import { ITEM_1, ORD_1, DRIVERS, queue } from "./dispatch-fixtures";
 import { ITEMS } from "./cash-fixtures";
-import { D_NEW, D_SAMI, driversFake } from "./drivers-fixtures";
+import { D_NEW, D_SAMI, driversFake, Z_BARDO } from "./drivers-fixtures";
 import { ID_A, ID_B, ORDER_RECEIVED, ORDER_CONFIRMED, ORDER_WITH_FEE } from "./orders-fixtures";
 
 // LIVE2 (BO-05, BO-06, R303, R701; docs/spec/recette.md T42, T45): the back-office reads /v1/live (packages/contract/live.md) with the
@@ -384,30 +384,30 @@ test("BO-11 DR19 A13 keeps typed edits while a colleague's change arrives, then 
   page,
 }) => {
   const { live, fake, driver } = await driverPage(page, D_SAMI);
-  const insurance = page.getByLabel("Assurance valable jusqu'au");
-  const vehicle = page.getByRole("combobox", { name: "Véhicule" });
-  await insurance.fill("2028-01-31");
+  const licence = page.getByLabel("Permis valable jusqu'au");
+  const bardo = page.getByLabel("Le Bardo, Tunis");
+  await licence.fill("2031-01-31");
 
   driver().vehicle_kind = "voiture";
-  driver().inspection_until = "2028-03-01";
+  driver().zones = [...driver().zones, Z_BARDO];
   live.send(position(D_SAMI));
   // The new profile is on screen, the form still holds what the person started from plus what they typed.
   await expect(page.getByRole("region", { name: /Véhicule/ }).getByText("Voiture")).toBeVisible();
-  await expect(insurance).toHaveValue("2028-01-31");
-  await expect(vehicle).toHaveValue("moto");
+  await expect(licence).toHaveValue("2031-01-31");
+  await expect(bardo).not.toBeChecked();
 
   await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
-  await expect.poll(() => fake.state.patches).toEqual([{ insurance_until: "2028-01-31" }]);
+  await expect.poll(() => fake.state.patches).toEqual([{ licence_until: "2031-01-31" }]);
   // After its own save the form starts again from the saved profile.
-  await expect(vehicle).toHaveValue("voiture");
-  await expect(insurance).toHaveValue("2028-01-31");
+  await expect(bardo).toBeChecked();
+  await expect(licence).toHaveValue("2031-01-31");
 });
 
 test("BO-11 DR19 A13 an untouched form takes a colleague's change", async ({ page }) => {
   const { live, fake, driver } = await driverPage(page, D_SAMI);
-  driver().vehicle_kind = "voiture";
+  driver().zones = [...driver().zones, Z_BARDO];
   live.send(position(D_SAMI));
-  await expect(page.getByRole("combobox", { name: "Véhicule" })).toHaveValue("voiture");
+  await expect(page.getByLabel("Le Bardo, Tunis")).toBeChecked();
   await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
   await expect(page.getByText("Aucun changement")).toBeVisible();
   expect(fake.state.patches).toEqual([]);
@@ -417,31 +417,33 @@ test("BO-11 DR19 A13 an edit put back leaves nothing typed: the form takes the c
   page,
 }) => {
   const { live, driver } = await driverPage(page, D_SAMI);
-  const insurance = page.getByLabel("Assurance valable jusqu'au");
-  const vehicle = page.getByRole("combobox", { name: "Véhicule" });
-  const start = await insurance.inputValue();
-  await insurance.fill("2028-01-31");
+  const licence = page.getByLabel("Permis valable jusqu'au");
+  const bardo = page.getByLabel("Le Bardo, Tunis");
+  const start = await licence.inputValue();
+  await licence.fill("2031-01-31");
   driver().vehicle_kind = "voiture";
+  driver().zones = [...driver().zones, Z_BARDO];
   live.send(position(D_SAMI));
   await expect(page.getByRole("region", { name: /Véhicule/ }).getByText("Voiture")).toBeVisible();
-  await expect(vehicle).toHaveValue("moto");
-  await insurance.fill(start);
-  await expect(vehicle).toHaveValue("voiture");
+  await expect(bardo).not.toBeChecked();
+  await licence.fill(start);
+  await expect(bardo).toBeChecked();
 });
 
 test("BO-11 DR19 A13 a date typed in part counts as an edit", async ({ page }) => {
   const { live, driver } = await driverPage(page, D_NEW);
-  const insurance = page.getByLabel("Assurance valable jusqu'au");
-  await insurance.focus();
+  const licence = page.getByLabel("Permis valable jusqu'au");
+  await licence.focus();
   await page.keyboard.type("12");
-  const partial = () => insurance.evaluate((el: HTMLInputElement) => el.validity.badInput);
+  const partial = () => licence.evaluate((el: HTMLInputElement) => el.validity.badInput);
   expect(await partial()).toBe(true);
 
   driver().vehicle_kind = "voiture";
+  driver().zones = [Z_BARDO];
   live.send(position(D_NEW));
   await expect(page.getByRole("region", { name: /Véhicule/ }).getByText("Voiture")).toBeVisible();
   expect(await partial()).toBe(true);
-  await expect(page.getByRole("combobox", { name: "Véhicule" })).toHaveValue("");
+  await expect(page.getByLabel("Le Bardo, Tunis")).not.toBeChecked();
 });
 
 test("BO-11 DR20 A13 an open revoke confirmation stays over a live re-read", async ({ page }) => {

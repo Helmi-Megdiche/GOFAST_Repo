@@ -273,6 +273,50 @@ describe("BO-16 R804: a claim waiting for an answer", () => {
   });
 });
 
+describe("GES-03 R302: a paper of a vehicle is ending", () => {
+  const paper = {
+    vehicle_id: "8b1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0c01",
+    plate: "123 TU 4567",
+    paper: "insurance",
+    until: "2027-01-03",
+  };
+  const ending = (vehicle_paper: unknown = paper): Record<string, unknown> => ({
+    ...alert({
+      kind: "vehiclePaperEnding",
+      rule: "R302",
+      recipient_role: "logistics",
+      order_id: null,
+      driver_id: "6f1d7c1e-0a52-4c0e-9b6a-1c1a1f5b0d01",
+      tracking_number: null,
+    }),
+    vehicle_paper,
+  });
+  it("GES-03 reads the alert, with the paper, a null or no `vehicle_paper` (older frames)", () => {
+    const without: Record<string, unknown> = { ...ending() };
+    delete without.vehicle_paper;
+    for (const data of [ending(), ending({ ...paper, plate: null }), ending(null), without])
+      expect(parseAlert({ ...data })).toEqual(data);
+    for (const bad of [
+      "123 TU 4567",
+      { ...paper, vehicle_id: "1" },
+      { ...paper, plate: 12 },
+      { ...paper, paper: "licence" },
+      { ...paper, until: "3 janv." },
+    ])
+      expect(parseAlert({ ...ending(bad) })).toBeNull();
+  });
+  it("GES-03 names the plate and opens the vehicle, not its driver, for the roles of DR19", () => {
+    const data = parseAlert({ ...ending() })!;
+    expect(alertNumber(data)).toBe("123 TU 4567");
+    expect(alertTarget(data, "logistics")).toEqual({
+      kind: "vehicle",
+      path: `/flotte/${paper.vehicle_id}`,
+    });
+    expect(alertTarget(data, "cashier")).toBeNull();
+    expect(alertNumber(parseAlert({ ...ending({ ...paper, plate: null }) })!)).toBe("–");
+  });
+});
+
 describe("CASH_ALERT_KINDS (R701: what makes A22 read again)", () => {
   it("is the cash kinds of the alerts, and only them", () => {
     expect([...CASH_ALERT_KINDS].sort()).toEqual(

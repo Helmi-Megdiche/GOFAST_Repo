@@ -1058,7 +1058,7 @@ export interface paths {
         };
         /**
          * Find what a new document can be linked to
-         * @description Addition to the cahier (GES-02, DR31), for `createDocument`: at most 10 orders, customers or drivers for one kind, with a label. An order: its tracking number starts with `q`. A customer: the name contains `q`, or the phone is exactly `q` (a member's phone for a company), local (8 digits) or E.164; a closed private account is never here; for `contract`, merchant companies only, the closed ones left out. A driver: the name contains `q`. The answer holds names and tracking numbers only, never a phone. 403 for a kind the role may not add: `order_document` agent, logistics, customer_service, admin; `customer_document` agent, customer_service, accountant, admin; `contract` accountant, admin; `driver_document` logistics, admin, hr; `vehicle_document` logistics, admin. Management and operations get 403. PROVISIONAL: hr finds a driver by name here, to file a document (DR31), although the drivers list is closed to it (DR19). It opens no document: nothing is added, removed or erased, and no period (`keep_months`) applies.
+         * @description Addition to the cahier (GES-02, DR31), for `createDocument`: at most 10 orders, customers, drivers or vehicles for one kind, with a label. An order: its tracking number starts with `q`. A customer: the name contains `q`, or the phone is exactly `q` (a member's phone for a company), local (8 digits) or E.164; a closed private account is never here; for `contract`, merchant companies only, the closed ones left out. A driver: the name contains `q`. A vehicle: its plate (with or without spaces), its name or its driver contains `q`. The answer holds names, tracking numbers and plates only, never a phone. 403 for a kind the role may not add: `order_document` agent, logistics, customer_service, admin; `customer_document` agent, customer_service, accountant, admin; `contract` accountant, admin; `driver_document` logistics, admin, hr; `vehicle_document` logistics, admin. Management and operations get 403. PROVISIONAL: hr finds a driver by name here, to file a document (DR31), although the drivers list is closed to it (DR19). It opens no document: nothing is added, removed or erased, and no period (`keep_months`) applies.
          */
         get: operations["listDocumentLinks"];
         put?: never;
@@ -1089,13 +1089,13 @@ export interface paths {
          *       admin (DR19).
          *
          *     Who adds: `order_document` agent, logistics, customer_service, admin; `customer_document` agent, customer_service, accountant, admin; `contract` accountant, admin; `driver_document` logistics, admin, hr; `vehicle_document` logistics, admin. Management and operations add and remove nothing. Who removes an upload: admin any; hr any `driver_document`; the other roles that add a kind, their own uploads of it. The documents of the other sources are never added or removed here. Removing does not erase the file at once (`removeDocument`). Every opening (`getDocumentFile`), addition and removal is written in the audit log. `keep_months` null means no period is decided and nothing is erased; the periods of the uploads are settings (`createSettingChange`), all null at first. Closing a private account (`closeMe`, R105) erases its `customer_document` uploads at once, whatever the period. Newest first (`added_at`, then `id`), cursor pagination.
-         *     PROVISIONAL (cahier silent): a role reads a kind only when it sees what the document is linked to; removing keeps the file until its period; the papers of a vehicle are linked to the driver until vehicles have a record.
+         *     PROVISIONAL (cahier silent): a role reads a kind only when it sees what the document is linked to; removing keeps the file until its period.
          */
         get: operations["listDocuments"];
         put?: never;
         /**
-         * Add a document to an order, a customer or a driver
-         * @description Addition to the cahier (GES-02, DR31). Staff add one file and link it: `order_document` to an order (agent, logistics, customer_service, admin); `customer_document` to a customer record, company or private (agent, customer_service, accountant, admin); `contract` to a merchant company (accountant, admin); `driver_document` to a driver (logistics, admin, hr); `vehicle_document` to a driver, vehicles have no record yet (logistics, admin). One jpeg, png, webp or pdf (read from the first bytes), 5 MB at most. The answer comes after the scan (ClamAV). The order of the answers, the first that applies: 1. replay of the `Idempotency-Key`; 2. 400 VALIDATION_FAILED (`file`: `required`, `tooMany`, `tooLarge`, `badType`; `expires_on`: `invalid` for a kind without an expiry date); 3. 403 (account not active, or a role that may not add this kind); 422 RULE_REFUSED on `link_id`, `linkNotFound` (unknown, a closed private account, a closed company for `contract`, a driver who is not active); 4. the scan (422 `infected`, 503); 5. the store (503). Limited per IP and in the number of uploads read at once (429). No storage ceiling: staff only. The file is kept for the period of its kind; while that setting is null nothing is erased, except at the closing of a private account (R105). Written in the audit log (`document.added`, no file name and no person's name). PROVISIONAL: only `contract`, `driver_document` and `vehicle_document` take an expiry date.
+         * Add a document to an order, a customer, a driver or a vehicle
+         * @description Addition to the cahier (GES-02, DR31). Staff add one file and link it: `order_document` to an order (agent, logistics, customer_service, admin); `customer_document` to a customer record, company or private (agent, customer_service, accountant, admin); `contract` to a merchant company (accountant, admin); `driver_document` to a driver (logistics, admin, hr); `vehicle_document` to a vehicle, in service or not (logistics, admin). One jpeg, png, webp or pdf (read from the first bytes), 5 MB at most. The answer comes after the scan (ClamAV). The order of the answers, the first that applies: 1. replay of the `Idempotency-Key`; 2. 400 VALIDATION_FAILED (`file`: `required`, `tooMany`, `tooLarge`, `badType`; `expires_on`: `invalid` for a kind without an expiry date); 3. 403 (account not active, or a role that may not add this kind); 422 RULE_REFUSED on `link_id`, `linkNotFound` (unknown, a closed private account, a closed company for `contract`, a driver who is not active); 4. the scan (422 `infected`, 503); 5. the store (503). Limited per IP and in the number of uploads read at once (429). No storage ceiling: staff only. The file is kept for the period of its kind; while that setting is null nothing is erased, except at the closing of a private account (R105). Written in the audit log (`document.added`, no file name and no person's name). PROVISIONAL: only `contract`, `driver_document` and `vehicle_document` take an expiry date.
          */
         post: operations["createDocument"];
         delete?: never;
@@ -1421,13 +1421,13 @@ export interface paths {
         };
         /**
          * List the driver accounts with the state of their papers
-         * @description Addition to the cahier (BO-11; the table has no route for drivers). DR19: Direction, Opérations, Logistique and Admin read; every other role gets 403. Cursor pagination, ordered by `name`. Each row has the profile fields, `papers`, the state of the licence, the insurance and the technical inspection (`PaperState`: `ok`, `expired`, `missing`), and `renewals`, the papers ended or ending within 30 days. An insurance or an inspection that is `expired` or `missing` blocks assignment (R302), a licence does not. `phone` is shown to Direction and Opérations because DR19 gives them V on drivers (unlike dispatch-drivers, which is the DR08 working list). The row carries no device id; Logistique and Admin get devices from `GET /v1/devices`, and the phone's secret `device_id` is never returned (RV-45).
+         * @description Addition to the cahier (BO-11; the table has no route for drivers). DR19: Direction, Opérations, Logistique and Admin read; every other role gets 403. Cursor pagination, ordered by `name`. Each row has the profile fields, the vehicle, `papers`, the state of the licence, the insurance and the technical inspection (`PaperState`: `ok`, `expired`, `missing`), and `renewals`, the papers ended or ending within 30 days. An insurance or an inspection that is `expired` or `missing` blocks assignment (R302), a licence does not. `phone` is shown to Direction and Opérations because DR19 gives them V on drivers (unlike dispatch-drivers, which is the DR08 working list). The row carries no device id; Logistique and Admin get devices from `GET /v1/devices`, and the phone's secret `device_id` is never returned (RV-45).
          */
         get: operations["listDrivers"];
         put?: never;
         /**
          * Create a driver account
-         * @description Addition to the cahier (BO-11 "Livreurs : dossier", LIV-01; the table has no route for drivers). DR19: Logistique and Admin only. The account has no phone enrolled and cannot sign in: `openDriverPhoneRegistration` comes next, then the first launch of the app (team decision, #189). It has no profile either: zones, vehicle and papers are set with `PATCH /v1/drivers/{id}/profile` before any assignment (R302). Written in the audit log. Refusals, with nothing written: 422 RULE_REFUSED with the field `phone` and the reason `phoneTaken` when any account has that phone (R101), which also stops a call sent twice; 429 after 20 calls of `createDriver` and `openDriverPhoneRegistration` together by one person in a rolling hour (PROVISIONAL).
+         * @description Addition to the cahier (BO-11 "Livreurs : dossier", LIV-01; the table has no route for drivers). DR19: Logistique and Admin only. The account has no phone enrolled and cannot sign in: `openDriverPhoneRegistration` comes next, then the first launch of the app (team decision, #189). It has no profile either: the zones are set with `PATCH /v1/drivers/{id}/profile` and a vehicle is given with `createVehicle` or `updateVehicle` before any assignment (R302). Written in the audit log. Refusals, with nothing written: 422 RULE_REFUSED with the field `phone` and the reason `phoneTaken` when any account has that phone (R101), which also stops a call sent twice; 429 after 20 calls of `createDriver` and `openDriverPhoneRegistration` together by one person in a rolling hour (PROVISIONAL).
          */
         post: operations["createDriver"];
         delete?: never;
@@ -1524,7 +1524,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Read a driver's zones, vehicle and papers
+         * Read a driver's zones, licence and vehicle
          * @description Addition to the cahier (R302; the table has no route for drivers and vehicles). DR19: Direction and Opérations read, Logistique and Admin read and write; every other role gets 403. Unknown driver: 404.
          */
         get: operations["getDriverProfile"];
@@ -1534,8 +1534,8 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Change a driver's zones, vehicle and papers
-         * @description Addition to the cahier (R302). DR19: Logistique and Admin only. Replay by state: sending values the profile already has changes nothing and answers 200. `zones` replaces the whole list; every id must be an active délégation, else 400 VALIDATION_FAILED on `zones`. The licence, insurance and inspection dates are typed by staff: only the dates are kept, never a copy of the paper (GES-02 is L2). `vehicle_kind` is GOFAST's list (reponses-gofast.md); the mapping to parcels waits for GOFAST (G-41). Unknown driver: 404.
+         * Change a driver's zones and licence
+         * @description Addition to the cahier (R302). DR19: Logistique and Admin only. Replay by state: sending values the profile already has changes nothing and answers 200. `zones` replaces the whole list; every id must be an active délégation, else 400 VALIDATION_FAILED on `zones`. The end of the licence is typed by staff. The vehicle and its papers change with `updateVehicle` (GES-03). Unknown driver: 404.
          */
         patch: operations["updateDriverProfile"];
         trace?: never;
@@ -3939,6 +3939,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/vehicles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the vehicles with the state of their papers
+         * @description Addition to the cahier (GES-03, screen A27; the table has no route for vehicles). DR19: Direction, Opérations, Logistique and Admin read; every other role gets 403. The vehicle that needs somebody first: a missing date, then the soonest end of the insurance or the inspection. Cursor pagination. A vehicle whose insurance or inspection is `expired` or `missing` blocks the assignment of its driver (R302). Logistique also gets an alert 30 days and 7 days before an end (`vehiclePaperEnding`).
+         */
+        get: operations["listVehicles"];
+        put?: never;
+        /**
+         * Add a vehicle
+         * @description Addition to the cahier (GES-03). DR19: Logistique and Admin only. Refusals, with nothing written: 422 RULE_REFUSED on `plate` with `plateTaken` (another vehicle, out of service or not, has it) and on `driver_id` with `driverNotFound` (unknown, or not active); 409 STATE_CONFLICT on `driver_id` with `driverHasVehicle` (that driver has another vehicle: free it first). A call sent twice is stopped by `plateTaken`. Written in the audit log (`vehicle.created`).
+         */
+        post: operations["createVehicle"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/vehicles/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a vehicle
+         * @description Addition to the cahier (GES-03, screen A27). DR19: Direction, Opérations, Logistique and Admin read; every other role gets 403. Unknown vehicle: 404.
+         */
+        get: operations["getVehicle"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change a vehicle, its papers or its driver
+         * @description Addition to the cahier (GES-03, R302). DR19: Logistique and Admin only. The next assignment reads the new dates and the new driver at once. Replay by state. Refusals, with nothing written: 422 RULE_REFUSED on `plate` with `plateTaken` (another vehicle, out of service or not, has it) and on `driver_id` with `driverNotFound` (unknown, or not active); 409 STATE_CONFLICT on `driver_id` with `driverHasVehicle` (that driver has another vehicle: free it first), or with `outOfService` (a vehicle out of service gets no driver). Unknown vehicle: 404. Written in the audit log (`vehicle.changed`).
+         */
+        patch: operations["updateVehicle"];
+        trace?: never;
+    };
     "/v1/weekly-controls/{week}": {
         parameters: {
             query?: never;
@@ -5495,7 +5543,7 @@ export interface components {
             /** Format: binary */
             file: string;
             kind: components["schemas"]["DocumentUploadKind"];
-            /** @description The order, customer record or driver the kind is linked to. */
+            /** @description The order, customer record, driver or vehicle the kind is linked to. */
             link_id: components["schemas"]["ResourceId"];
         };
         /**
@@ -5505,13 +5553,13 @@ export interface components {
         DocumentKind: "invoice" | "credit_note" | "delivery_proof" | "order_document" | "customer_document" | "contract" | "driver_document" | "vehicle_document";
         DocumentLink: {
             id: components["schemas"]["ResourceId"];
-            /** @description The tracking number of the order, the name of the customer (of an invoice, its buyer as written) or the name of the driver. Empty when that name was erased. */
+            /** @description The tracking number of the order, the name of the customer (of an invoice, its buyer as written), the name of the driver, or the plate, the name and the driver of the vehicle, those it has. Empty when that name was erased. */
             label: string;
             type: components["schemas"]["DocumentLinkType"];
         };
         DocumentLinkOption: {
             id: components["schemas"]["ResourceId"];
-            /** @description A tracking number or a name. Never a phone number. */
+            /** @description A tracking number, a name, or the plate, name and driver of a vehicle. Never a phone number. */
             label: string;
         };
         DocumentLinkOptionList: {
@@ -5521,7 +5569,7 @@ export interface components {
          * @description `customer` is a customer record: a merchant company or a private account.
          * @enum {string}
          */
-        DocumentLinkType: "order" | "customer" | "driver";
+        DocumentLinkType: "order" | "customer" | "driver" | "vehicle";
         DocumentPage: {
             items: components["schemas"]["Document"][];
             /** @description Pass it as `cursor` for the next page. Null on the last page. */
@@ -5677,9 +5725,9 @@ export interface components {
             /** @description The platform of the driver's device with the most recent `last_seen_at` (`ios` needs the app open to send positions, R305). A device's platform is the one recorded when it was enrolled (`registerDriverPhone`). Null when no device is enrolled. */
             device_platform: ("android" | "ios") | null;
             driver_id: components["schemas"]["ResourceId"];
-            /** @description As in `DriverProfile`. Null until set. */
+            /** @description Of the driver's vehicle, as in `Vehicle`. Null without a vehicle, or until set. */
             inspection_until: string | null;
-            /** @description As in `DriverProfile`. Null until set. */
+            /** @description Of the driver's vehicle, as in `Vehicle`. Null without a vehicle, or until set. */
             insurance_until: string | null;
             /** @description The last request the driver's devices made. Null when none. */
             last_seen_at: components["schemas"]["UtcTimestamp"] | null;
@@ -5694,7 +5742,9 @@ export interface components {
             phone_registration_until: components["schemas"]["UtcTimestamp"] | null;
             /** @description The papers to renew, the soonest end first. A paper with no date is not here, `papers` says `missing`. */
             renewals: components["schemas"]["DriverPaperRenewal"][];
-            /** @description From the driver profile. Null until set. */
+            /** @description The vehicle the driver has (GES-03). Null when they have none. */
+            vehicle: components["schemas"]["VehicleRef"] | null;
+            /** @description Of the driver's vehicle. Null without a vehicle, or until set. */
             vehicle_kind: components["schemas"]["VehicleKind"] | null;
             /** @description The délégations the driver covers (the `id` of a zone of `GET /v1/zones`). */
             zones: components["schemas"]["ResourceId"][];
@@ -5707,7 +5757,7 @@ export interface components {
             on_duty: boolean;
         };
         /**
-         * @description BO-11, screen A13. The papers of a driver that have an end date: the driving licence, the insurance and the technical inspection. The other papers of GOFAST's list (reponses-gofast.md) have none.
+         * @description BO-11, screen A13. The papers of a driver that have an end date: the driving licence, and the insurance and the technical inspection of their vehicle. The other papers of GOFAST's list (reponses-gofast.md) have none.
          * @enum {string}
          */
         DriverPaperKind: "licence" | "insurance" | "inspection";
@@ -5753,26 +5803,19 @@ export interface components {
             /** @description The number that receives the code. It becomes the driver's number when it differs. */
             phone: components["schemas"]["PhoneE164"];
         };
-        /** @description What R302 needs to know about a driver besides the duty: where, with what, and whether the papers are up to date. Read by Direction, Opérations, Logistique and Admin; written by Logistique and Admin (DR19). */
+        /** @description What R302 needs to know about a driver besides the duty: where, and with which vehicle. Read by Direction, Opérations, Logistique and Admin; the zones and the licence are written by Logistique and Admin (DR19). The insurance and the inspection are the papers of the vehicle (GES-03): they change with `updateVehicle`. */
         DriverProfile: {
             driver_id: components["schemas"]["ResourceId"];
-            /** @description The last day the technical inspection (visite) is valid (R302), same rules as `insurance_until` (`inspectionExpired`; BO-11). */
-            inspection_until: string | null;
-            /** @description The last day the insurance is valid (R302), a calendar date in Africa/Tunis. Null until set, which counts as not up to date (`insuranceExpired`). Typed by staff (BO-11): no copy of the paper is kept. */
-            insurance_until: string | null;
             /** @description BO-11. The last day the driving licence is valid, a calendar date in Africa/Tunis. Null until set. R302 names the insurance and the inspection only: an ended or missing licence is shown to staff and never blocks an assignment. */
             licence_until: string | null;
-            /** @description Null until set. */
-            vehicle_kind: components["schemas"]["VehicleKind"] | null;
+            /** @description The vehicle the driver has. Null when they have none, which refuses every assignment (`insuranceExpired`, `inspectionExpired`). */
+            vehicle: components["schemas"]["VehicleRef"] | null;
             /** @description The délégations the driver covers (the `id` of a zone of `GET /v1/zones`). An empty list covers none, so every order is refused with `zoneNotCovered`. */
             zones: components["schemas"]["ResourceId"][];
         };
         /** @description Only the fields sent change. At least one is required. Replay by state: sending the values the profile already has changes nothing and answers 200. */
         DriverProfileChange: {
-            inspection_until?: string | null;
-            insurance_until?: string | null;
             licence_until?: string | null;
-            vehicle_kind?: components["schemas"]["VehicleKind"] | null;
             /** @description The whole list: it replaces the previous one. */
             zones?: components["schemas"]["ResourceId"][];
         };
@@ -6323,6 +6366,8 @@ export interface components {
             ticket_ref?: string | null;
             /** @description The number of that order, to show without a read. */
             tracking_number: string | null;
+            /** @description The paper of a `vehiclePaperEnding` alert (GES-03); null for the other kinds. */
+            vehicle_paper?: components["schemas"]["VehiclePaperAlert"] | null;
         };
         /** @description `alert.updated` (RA7): an alert was marked handled, closed by the server, or opened again. The list and the count read `GET /v1/alerts` again; a notice still on the screen for a handled alert goes away. */
         LiveAlertUpdated: {
@@ -8656,12 +8701,14 @@ export interface components {
             ticket_ref?: string | null;
             /** @description The number of that order. */
             tracking_number: string | null;
+            /** @description The paper of a `vehiclePaperEnding` alert (GES-03); null for the other kinds. */
+            vehicle_paper?: components["schemas"]["VehiclePaperAlert"] | null;
         };
         /**
-         * @description What the alert is about, and the rule that raises it. Logistics: `missionRefusals` (R303, repeated refusals or expiries of one order), `noDriverFound` (R303, BO-15, PROVISIONAL: automatic dispatch has found no driver for an order for 10 minutes), `ceilingWarn` (R701, a driver's cash near the ceiling), `cashCeiling` and `cashNotRemitted` (R304). Agent: `proofFar` (R403, a hand-over far from the address), `proofCodeRepeated` (R401), `proofRejected` (R402), `proofStateChanged` (R407), `proofMissing` (R407: the driver reached the recipient long ago and the server still has no proof and no failed delivery for a parcel), `confirmationWaiting` (R210: an order waits too long for its confirmation, sooner for Express), `attemptsExhausted` (R501: a delivery failed for the last time allowed, the parcel must go back to the sender), `agentValidationRequested` (R401: a driver asks an agent to validate a delivery by phone; it is not a fault of the driver and does not count for R404), `weightPriceWaiting` (R208, BO-08, PROVISIONAL: the merchant refused the price asked after weighing, or left it without an answer for too long, so the delivery stays blocked). Operations: `driverAlertsRepeated` and `proofTampered` (R404). Accountant: `cashGap`, `cashCollectionGap` (R703), `ttnDown` (R604, TTN cannot be reached: the invoices wait and are sent later) and `ttnRejected` (PROVISIONAL (INV8), from FIN-03 and R602: TTN refused one invoice; the alert names its order, its invoice is in the details), `ttnCreditNoteRejected` (the same for a credit note) and `ttnDuplicate` (R604, PROVISIONAL (RA10): TTN says it already has an invoice or credit note and cannot give it back; it is not sent again, the accountant checks with TTN). Management: `cashEscalated` (R704). Customer service: `claimAnswerLate` (R804, BO-16: the customer of a claim has waited 48 h or more for an answer; the alert names the claim in `ticket_ref`. PROVISIONAL (XB2): the recipient role, and one alert per wait).
+         * @description What the alert is about, and the rule that raises it. Logistics: `missionRefusals` (R303, repeated refusals or expiries of one order), `noDriverFound` (R303, BO-15, PROVISIONAL: automatic dispatch has found no driver for an order for 10 minutes), `ceilingWarn` (R701, a driver's cash near the ceiling), `cashCeiling` and `cashNotRemitted` (R304), `vehiclePaperEnding` (GES-03, R302: the insurance or the inspection of a vehicle ends in 30 days or less, then again in 7 days or less; the alert names the vehicle and the paper in `vehicle_paper`). Agent: `proofFar` (R403, a hand-over far from the address), `proofCodeRepeated` (R401), `proofRejected` (R402), `proofStateChanged` (R407), `proofMissing` (R407: the driver reached the recipient long ago and the server still has no proof and no failed delivery for a parcel), `confirmationWaiting` (R210: an order waits too long for its confirmation, sooner for Express), `attemptsExhausted` (R501: a delivery failed for the last time allowed, the parcel must go back to the sender), `agentValidationRequested` (R401: a driver asks an agent to validate a delivery by phone; it is not a fault of the driver and does not count for R404), `weightPriceWaiting` (R208, BO-08, PROVISIONAL: the merchant refused the price asked after weighing, or left it without an answer for too long, so the delivery stays blocked). Operations: `driverAlertsRepeated` and `proofTampered` (R404). Accountant: `cashGap`, `cashCollectionGap` (R703), `ttnDown` (R604, TTN cannot be reached: the invoices wait and are sent later) and `ttnRejected` (PROVISIONAL (INV8), from FIN-03 and R602: TTN refused one invoice; the alert names its order, its invoice is in the details), `ttnCreditNoteRejected` (the same for a credit note) and `ttnDuplicate` (R604, PROVISIONAL (RA10): TTN says it already has an invoice or credit note and cannot give it back; it is not sent again, the accountant checks with TTN). Management: `cashEscalated` (R704). Customer service: `claimAnswerLate` (R804, BO-16: the customer of a claim has waited 48 h or more for an answer; the alert names the claim in `ticket_ref`. PROVISIONAL (XB2): the recipient role, and one alert per wait).
          * @enum {string}
          */
-        StaffAlertKind: "missionRefusals" | "ceilingWarn" | "cashCeiling" | "cashNotRemitted" | "cashGap" | "cashCollectionGap" | "cashEscalated" | "proofFar" | "proofCodeRepeated" | "proofRejected" | "proofTampered" | "proofStateChanged" | "proofMissing" | "driverAlertsRepeated" | "ttnDown" | "ttnRejected" | "ttnCreditNoteRejected" | "ttnDuplicate" | "confirmationWaiting" | "attemptsExhausted" | "agentValidationRequested" | "weightPriceWaiting" | "noDriverFound" | "claimAnswerLate";
+        StaffAlertKind: "missionRefusals" | "ceilingWarn" | "cashCeiling" | "cashNotRemitted" | "cashGap" | "cashCollectionGap" | "cashEscalated" | "proofFar" | "proofCodeRepeated" | "proofRejected" | "proofTampered" | "proofStateChanged" | "proofMissing" | "driverAlertsRepeated" | "ttnDown" | "ttnRejected" | "ttnCreditNoteRejected" | "ttnDuplicate" | "confirmationWaiting" | "attemptsExhausted" | "agentValidationRequested" | "weightPriceWaiting" | "noDriverFound" | "claimAnswerLate" | "vehiclePaperEnding";
         StaffAlertList: {
             items: components["schemas"]["StaffAlert"][];
             /** @description Pass it as `cursor` for the next page. Null on the last page. */
@@ -9232,11 +9279,106 @@ export interface components {
         };
         /** @description The VAT rate in hundredths of a percent (1250 = 12.5 %, an example only). Null while the rate is not given: VAT and stamp are not coded before the accountant's written answer (reponses-gofast.md:30); the screen shows `[TVA]`. */
         VatRate: number | null;
+        /** @description GES-03. A vehicle of the fleet, a driver's own or GOFAST's (the cahier does not tell them apart). PROVISIONAL: a vehicle has one driver at most, and a driver one vehicle at most. Its kind is shown and never checked against a parcel (G-41). */
+        Vehicle: {
+            /** @description Who drives it. Null when nobody does. */
+            driver: components["schemas"]["VehicleDriver"] | null;
+            id: components["schemas"]["ResourceId"];
+            /** @description False once taken out of service. It then has no driver and raises no alert. */
+            in_service: boolean;
+            /** @description The last day the technical inspection is valid (R302), same rules as `insurance_until` (`inspectionExpired`). */
+            inspection_until: string | null;
+            /** @description The last day the insurance is valid (R302), a calendar date in Africa/Tunis. Null until set, which counts as not up to date: its driver is refused every assignment (`insuranceExpired`). */
+            insurance_until: string | null;
+            /** @description Null until set, on a vehicle made from the papers a driver had before the vehicles existed. */
+            kind: components["schemas"]["VehicleKind"] | null;
+            /** @description The make and model as staff call it, for example `Moto Sym`. Null until typed. */
+            name: string | null;
+            papers: components["schemas"]["VehiclePapers"];
+            /** @description The registration number, in capital letters with single spaces, for example `123 TU 4567`. Null until typed, on a vehicle made by the acceptance of a driver application or from the papers a driver had before the vehicles existed. */
+            plate: string | null;
+            /** @description The papers to renew, the soonest end first. A paper with no date is not here, `papers` says `missing`. */
+            renewals: components["schemas"]["VehiclePaperRenewal"][];
+        };
+        /** @description Only the fields sent change. At least one is required. Replay by state: sending the values the vehicle already has changes nothing and answers 200. */
+        VehicleChange: {
+            /** @description Null takes the vehicle from its driver, who is then refused every assignment (R302). A mission already given or offered stays. */
+            driver_id?: components["schemas"]["ResourceId"] | null;
+            /** @description False takes it out of service and from its driver; a mission already given or offered stays. True puts it back, with no driver unless `driver_id` is sent too. */
+            in_service?: boolean;
+            inspection_until?: string | null;
+            insurance_until?: string | null;
+            kind?: components["schemas"]["VehicleKind"];
+            name?: components["schemas"]["VehicleName"] | null;
+            plate?: components["schemas"]["VehiclePlate"];
+        };
+        VehicleCreate: {
+            driver_id?: components["schemas"]["ResourceId"] | null;
+            inspection_until?: string | null;
+            insurance_until?: string | null;
+            kind: components["schemas"]["VehicleKind"];
+            name?: components["schemas"]["VehicleName"] | null;
+            plate: components["schemas"]["VehiclePlate"];
+        };
+        VehicleDriver: {
+            id: components["schemas"]["ResourceId"];
+            name: string;
+        };
         /**
          * @description The driver's vehicle (R302). GOFAST's list, `docs/spec/reponses-gofast.md` (page "Devenir livreur"): scooter, moto, voiture, utilitaire léger. The mapping from a vehicle to the parcels it may carry waits for GOFAST (G-41, Partie B of gofast-questions.md): until then the server stores the kind, shows it on the dispatch screen and never checks it against a parcel.
          * @enum {string}
          */
         VehicleKind: "scooter" | "moto" | "voiture" | "utilitaire_leger";
+        VehicleList: {
+            items: components["schemas"]["Vehicle"][];
+            /** @description Pass it as `cursor` for the next page. Null on the last page. */
+            next_cursor: string | null;
+            /** @description How many papers are to renew (`VehiclePaperRenewal`) over ALL the vehicles in service, whatever the page and the filter. */
+            renewals_total: number;
+        };
+        /** @description Trimmed. */
+        VehicleName: string;
+        /**
+         * @description The papers R302 checks: the insurance and the technical inspection (visite).
+         * @enum {string}
+         */
+        VehiclePaper: "insurance" | "inspection";
+        /** @description The paper a `vehiclePaperEnding` alert is about, as it was when the alert was raised. */
+        VehiclePaperAlert: {
+            paper: components["schemas"]["VehiclePaper"];
+            plate: string | null;
+            /**
+             * Format: date
+             * @description The last valid day.
+             */
+            until: string;
+            vehicle_id: components["schemas"]["ResourceId"];
+        };
+        /** @description A paper to renew, already ended or ending within 30 days (GES-03). */
+        VehiclePaperRenewal: {
+            /** @description Days from today in Africa/Tunis to `until`. 0 means today is the last valid day; below 0, the paper has ended. */
+            days_left: number;
+            paper: components["schemas"]["VehiclePaper"];
+            /**
+             * Format: date
+             * @description The last valid day.
+             */
+            until: string;
+        };
+        VehiclePapers: {
+            inspection: components["schemas"]["PaperState"];
+            insurance: components["schemas"]["PaperState"];
+        };
+        /** @description Letters, digits, spaces and dashes, 2 to 20 letters and digits. Stored in capital letters with single spaces. Two vehicles never have the same one, case, spaces and dashes ignored. PROVISIONAL: no Tunisian format is imposed. */
+        VehiclePlate: string;
+        /** @description A vehicle as named on the page of its driver. */
+        VehicleRef: {
+            id: components["schemas"]["ResourceId"];
+            /** @description As in `Vehicle`. */
+            name: string | null;
+            /** @description As in `Vehicle`. */
+            plate: string | null;
+        };
         /** @description A payment canceled in the week (R608). */
         WeeklyCanceledPayment: {
             amount_millimes: components["schemas"]["Money"];
@@ -9649,6 +9791,8 @@ export interface components {
         /** @description A reply template of the claims. */
         TicketTemplateId: string;
         TrackingNumberPath: components["schemas"]["TrackingNumber"];
+        /** @description The id of a vehicle. */
+        VehicleId: string;
         /** @description A delivery zone. */
         ZoneId: string;
     };
@@ -11475,9 +11619,9 @@ export interface operations {
                 kind?: components["schemas"]["DocumentKind"][];
                 /** @description Page size. Default 20, maximum 100. Both are provisional values of the settings; the schema keeps the provisional maximum. */
                 limit?: components["parameters"]["Limit"];
-                /** @description The id of that order, customer record or driver. Goes with `link_type`. */
+                /** @description The id of that order, customer record, driver or vehicle. Goes with `link_type`. */
                 link_id?: components["schemas"]["ResourceId"];
-                /** @description With `link_id`, keeps the documents of one order, customer or driver. One without the other is 400. */
+                /** @description With `link_id`, keeps the documents of one order, customer, driver or vehicle. One without the other is 400. */
                 link_type?: components["schemas"]["DocumentLinkType"];
                 /** @description Repeatable. The kinds whose label, in the reader's language, matches the typed text: a document of one of them matches as well as one that matches `q`. Ignored without `q`. */
                 match_kind?: components["schemas"]["DocumentKind"][];
@@ -16577,6 +16721,129 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["StateConflict"];
             429: components["responses"]["TooManyAttempts"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listVehicles: {
+        parameters: {
+            query?: {
+                /** @description The `next_cursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description True keeps the vehicles in service, false those taken out of service. Without it, all of them. */
+                in_service?: boolean;
+                /** @description Page size. Default 20, maximum 100. Both are provisional values of the settings; the schema keeps the provisional maximum. */
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleList"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createVehicle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VehicleCreate"];
+            };
+        };
+        responses: {
+            /** @description Added, in service. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Vehicle"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            409: components["responses"]["StateConflict"];
+            422: components["responses"]["RuleRefused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getVehicle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The id of a vehicle. */
+                id: components["parameters"]["VehicleId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The vehicle. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Vehicle"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    updateVehicle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The id of a vehicle. */
+                id: components["parameters"]["VehicleId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VehicleChange"];
+            };
+        };
+        responses: {
+            /** @description The vehicle as it is now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Vehicle"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflict"];
+            422: components["responses"]["RuleRefused"];
             500: components["responses"]["InternalError"];
         };
     };

@@ -38,6 +38,12 @@ describe("formatDate", () => {
     expect(formatDate("2026-10-15T10:00:00Z", "ar", "month")).toMatch(/2026/);
   });
 
+  it("GES-03: gives a short month and year for a badge", () => {
+    expect(formatDate("2027-01-10T12:00:00Z", "fr", "mediumMonth")).toBe("janv. 2027");
+    expect(formatDate("2027-05-14T12:00:00Z", "en", "mediumMonth")).toBe("May 2027");
+    expect(formatDate("2027-05-14T12:00:00Z", "ar", "mediumMonth")).toContain("2027");
+  });
+
   it("shortens the month for tables, keeping the year and the Tunis day", () => {
     // 23:30 UTC on 30 November is 1 December in Tunis.
     expect(formatDate("2026-11-30T23:30:00Z", "fr", "mediumDate")).toBe("1 déc. 2026");

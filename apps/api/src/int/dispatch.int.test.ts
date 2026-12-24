@@ -1910,10 +1910,8 @@ describe("T14 GH-290 R302 DR19: the profile of a driver (HTTP)", () => {
       {
         driver_id: driver.id,
         zones: [],
-        vehicle_kind: null,
         licence_until: null,
-        insurance_until: null,
-        inspection_until: null,
+        vehicle: null,
       },
     ]);
     expect(matchesContract("/v1/drivers/{id}/profile", "get", 200, res.json())).toBe(true);
@@ -1923,22 +1921,29 @@ describe("T14 GH-290 R302 DR19: the profile of a driver (HTTP)", () => {
     ).toBe(404);
   });
 
-  it("T14 DR19: PATCH sets the vehicle and the dates, `zones` replaces the list, the same values again answer 200 with the same body; Dir and Ops read, only Log and Adm write", async () => {
+  it("T14 GES-03 DR19: PATCH sets the licence, `zones` replaces the list, the same values again answer 200 with the same body; Dir and Ops read, only Log and Adm write", async () => {
     const zones = (
       await q("select id from core.zones where active order by name limit 3")
     ).rows.map((r) => r.id as string);
     const log = await person("logistics");
-    const body = {
-      zones: [zones[0], zones[1]],
-      vehicle_kind: "utilitaire_leger",
-      licence_until: "2027-02-01",
-      insurance_until: "2027-03-01",
-      inspection_until: "2027-04-02",
+    // GES-03: the vehicle is shown, also of a driver with no phone (not in the drivers list); the profile never changes it
+    const vehicle = {
+      ...(await one(
+        `insert into core.vehicles (name, kind, plate, driver_id, created_at) values ('Moto Sym', 'moto', '290 TU 1', $1, now())
+         returning id, name, plate`,
+        [driver.id],
+      )),
     };
+    const body = { zones: [zones[0], zones[1]], licence_until: "2027-02-01" };
     const first = await sendJson("PATCH", profile(driver.id), log.cookie, body);
     expect([first.statusCode, first.json()]).toEqual([
       200,
-      { driver_id: driver.id, ...body, zones: expect.arrayContaining(body.zones as string[]) },
+      {
+        driver_id: driver.id,
+        ...body,
+        zones: expect.arrayContaining(body.zones as string[]),
+        vehicle,
+      },
     ]);
     expect(first.json().zones).toHaveLength(2);
     expect(matchesContract("/v1/drivers/{id}/profile", "patch", 200, first.json())).toBe(true);
@@ -1947,16 +1952,15 @@ describe("T14 GH-290 R302 DR19: the profile of a driver (HTTP)", () => {
     const replaced = await sendJson("PATCH", profile(driver.id), (await person("admin")).cookie, {
       zones: [zones[2]],
     });
-    expect([replaced.statusCode, replaced.json().zones, replaced.json().vehicle_kind]).toEqual([
+    expect([replaced.statusCode, replaced.json().zones, replaced.json().licence_until]).toEqual([
       200,
       [zones[2]],
-      "utilitaire_leger",
+      "2027-02-01",
     ]);
     const cleared = await sendJson("PATCH", profile(driver.id), log.cookie, {
-      vehicle_kind: null,
-      insurance_until: null,
+      licence_until: null,
     });
-    expect([cleared.json().vehicle_kind, cleared.json().insurance_until]).toEqual([null, null]);
+    expect([cleared.json().licence_until, cleared.json().vehicle]).toEqual([null, vehicle]);
     for (const role of ["management", "operations"]) {
       const who = await person(role);
       expect([role, (await sendJson("GET", profile(driver.id), who.cookie)).statusCode]).toEqual([
@@ -1965,7 +1969,7 @@ describe("T14 GH-290 R302 DR19: the profile of a driver (HTTP)", () => {
       ]);
       expect([
         role,
-        (await sendJson("PATCH", profile(driver.id), who.cookie, { vehicle_kind: "moto" }))
+        (await sendJson("PATCH", profile(driver.id), who.cookie, { licence_until: "2027-05-01" }))
           .statusCode,
       ]).toEqual([role, 403]);
     }
@@ -1976,7 +1980,7 @@ describe("T14 GH-290 R302 DR19: the profile of a driver (HTTP)", () => {
       ]).toEqual([role, 403]);
   });
 
-  it("T14 DR19: an unknown or inactive zone is 400 VALIDATION_FAILED on `zones` and changes nothing; an unknown driver is 404; an empty body or a bad vehicle is 400", async () => {
+  it("T14 DR19: an unknown or inactive zone is 400 VALIDATION_FAILED on `zones` and changes nothing; an unknown driver is 404; an empty body, a bad date or a field of the vehicle is 400", async () => {
     const log = await person("logistics");
     const zone = (await one("select id from core.zones where active limit 1")).id as string;
     await sendJson("PATCH", profile(driver.id), log.cookie, { zones: [zone] });
@@ -1995,10 +1999,15 @@ describe("T14 GH-290 R302 DR19: the profile of a driver (HTTP)", () => {
     }
     expect((await sendJson("GET", profile(driver.id), log.cookie)).json().zones).toEqual([zone]);
     expect(
-      (await sendJson("PATCH", profile(randomUUID()), log.cookie, { vehicle_kind: "moto" }))
-        .statusCode,
+      (await sendJson("PATCH", profile(randomUUID()), log.cookie, { zones: [zone] })).statusCode,
     ).toBe(404);
-    for (const bad of [{}, { vehicle_kind: "camion" }, { insurance_until: "demain" }])
+    for (const bad of [
+      {},
+      { licence_until: "demain" },
+      { vehicle_kind: "moto" },
+      { insurance_until: "2027-03-01" },
+      { inspection_until: null },
+    ])
       expect([
         JSON.stringify(bad),
         (await sendJson("PATCH", profile(driver.id), log.cookie, bad)).statusCode,

@@ -106,6 +106,8 @@ const ACTIONS = [
   "team.role_set",
   "ticketTemplate.create",
   "ticketTemplate.update",
+  "vehicle.changed",
+  "vehicle.created",
   "zone.create",
   "zone.update",
 ] as const;
@@ -133,6 +135,7 @@ const ENTITIES = [
   "surcharge",
   "ticket",
   "ticketTemplate",
+  "vehicle",
   "zone",
 ] as const;
 const keysOf = (codes: readonly string[]): Record<string, string> =>

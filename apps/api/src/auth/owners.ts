@@ -158,6 +158,12 @@ const DISPATCH = new Set([
 const ZONES = new Set(["listZones", "getZonesMap", "createZone", "updateZone"]);
 
 /**
+ * GES-03 (DR19): the vehicles, a resource of the platform and of nobody. The contract roles say who may call; the definers of 0142 check
+ * the STORED role.
+ */
+const VEHICLES = new Set(["listVehicles", "createVehicle", "getVehicle", "updateVehicle"]);
+
+/**
  * The back-office dashboard (GH-26, 26d, BO-01). Read only, no resource of someone else: the contract roles say who may call it and the
  * service reads through the staff definer (`core.dashboard`), which checks the stored role.
  */
@@ -468,6 +474,7 @@ export class AuthOwners extends OwnerCheck {
       DASHBOARD.has(id) ||
       REPORTS.has(id) ||
       ZONES.has(id) ||
+      VEHICLES.has(id) ||
       COMPANIES.has(id) ||
       DRIVER.has(id) ||
       POSITIONS.has(id) ||
