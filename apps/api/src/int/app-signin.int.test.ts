@@ -46,6 +46,7 @@ let redis: Redis;
 let appDb: Db;
 let workerDb: Db;
 let migrator: pg.Client;
+let deadlockRetries = 0;
 let app: NestFastifyApplication;
 const sms = new CaptureSms();
 const passwords = new Passwords();
@@ -58,7 +59,10 @@ beforeAll(async () => {
   const r = await startRedis();
   stopRedis = r.stop;
   redis = createRedis(r.url);
-  appDb = new Db(testDb.url("fastgo_app"), 6);
+  appDb = new Db(testDb.url("fastgo_app"), 6, undefined, undefined, undefined, () => {
+    deadlockRetries += 1;
+    return 25;
+  });
   workerDb = new Db(testDb.url("fastgo_worker"), 2);
   migrator = new pg.Client({ connectionString: testDb.url("fastgo_migrator") });
   await migrator.connect();
@@ -387,6 +391,54 @@ describe("APP-01: POST /v1/app/sessions", () => {
     expect(res.statusCode, res.body).toBe(201);
     expect(await nameOf(phone)).toBe("Expéditeur Test");
     expect(await invoicedBuyer(res.json().id)).toBe("Expéditeur Test");
+  });
+
+  it("APP-01 #566 several agents order at once for the same account with no name: all served, no deadlock", async () => {
+    const cookies = await Promise.all(
+      Array.from({ length: 5 }, async () => {
+        const agent = (
+          await q(
+            `insert into core.accounts (kind, role, full_name, phone_e164) values ('staff', 'agent', 'Agent Test', $1)
+             returning id, extract(epoch from sessions_valid_from)::text as valid_from`,
+            [nextPhone()],
+          )
+        ).rows[0];
+        return new SessionStore(redis).create(agent.id, true, agent.valid_from);
+      }),
+    );
+    // The one retry after a deadlock can hide it from the answers, so the retries are counted too.
+    const before = deadlockRetries;
+    const answers: number[] = [];
+    for (let round = 0; round < 3; round += 1) {
+      const phone = nextPhone();
+      const { me } = await appSession(phone);
+      const bodies = await Promise.all(
+        cookies.map(() => orderBody(phone, { customer_id: me.user_id })),
+      );
+      // The customer's row is held until every agent waits for it, so that they all go at the same instant.
+      await q("begin");
+      const held = await q("select 1 from core.accounts where id = $1 for update", [me.user_id]);
+      expect(held.rowCount).toBe(1);
+      const sent = cookies.map((cookie, i) =>
+        call("POST", "/v1/orders", { body: bodies[i], cookie, key: randomUUID() }),
+      );
+      // One transaction sees one copy of the activity: it is dropped before each look.
+      const waiting = async () => {
+        await q("select pg_stat_clear_snapshot()");
+        const r = await q(
+          "select count(*)::int as n from pg_stat_activity where usename = 'fastgo_app' and wait_event_type = 'Lock'",
+        );
+        return r.rows[0].n as number;
+      };
+      await expect.poll(waiting, { timeout: 10_000 }).toBe(cookies.length);
+      await q("commit");
+      answers.push(...(await Promise.all(sent)).map((r) => r.statusCode));
+      expect(await nameOf(phone)).toBe("Expéditeur Test");
+    }
+    expect({ answers, retries: deadlockRetries - before }).toEqual({
+      answers: Array(15).fill(201),
+      retries: 0,
+    });
   });
 
   it("APP-01 an order keeps the name an account already has", async () => {

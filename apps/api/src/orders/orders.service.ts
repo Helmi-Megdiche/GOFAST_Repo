@@ -26,6 +26,7 @@ import { DELIVERY_CODE_SEAL_INFO, openDeliveryCode } from "../driver/delivery-co
 import type { Keys } from "../auth/crypto.ts";
 import type { PhoneChecks } from "../auth/phone-check.ts";
 import type { RateLimiter } from "../auth/rate-limit.ts";
+import { jsonbRefuses } from "../http/text.ts";
 import { ApiError, BUSY_FIELDS, type FieldError } from "../http/errors.ts";
 import { canonical } from "../http/idempotency.ts";
 import { PROVISIONAL } from "../provisional.ts";
@@ -478,9 +479,12 @@ export function fieldsWithNul(body: OrderCreate): FieldError[] {
     ["parcel.content", body.parcel.content],
   ]);
 }
-const withNul = (texts: Array<[string, string | undefined]>): FieldError[] =>
+const withNul = (
+  texts: Array<[string, string | undefined]>,
+  refuses = (text: string) => text.includes("\u0000"),
+): FieldError[] =>
   texts
-    .filter(([, value]) => value?.includes("\u0000"))
+    .filter(([, value]) => value !== undefined && refuses(value))
     .map(([name]) => ({ name, reason: "invalid" }));
 
 const secs = (ms: number) => Math.max(1, Math.ceil(ms / 1000));
@@ -1156,8 +1160,8 @@ export class OrdersService {
    */
   async edit(actor: Actor, id: string, body: OrderEditIn): Promise<OrderEditOut> {
     if (!EDIT_ROLES.includes(actor.role)) throw new ApiError("ACCESS_DENIED");
-    // RV-22: text the database cannot hold is refused before anything is read.
-    const nul = withNul([
+    // RV-22: text the database cannot hold is refused before anything is read (`core.edit_order` takes the texts as `jsonb`).
+    const texts: Array<[string, string | undefined]> = [
       ["sender.name", body.sender?.name],
       ["sender.address.text", body.sender?.address?.text],
       ["sender.address.landmark", body.sender?.address?.landmark],
@@ -1166,8 +1170,9 @@ export class OrdersService {
       ["recipient.address.landmark", body.recipient?.address?.landmark],
       ["recipient.instructions", body.recipient?.instructions],
       ["parcel.content", body.parcel?.content],
-    ]);
-    if (nul.length > 0) throw new ApiError("VALIDATION_FAILED", nul);
+    ];
+    const bad = withNul(texts, jsonbRefuses);
+    if (bad.length > 0) throw new ApiError("VALIDATION_FAILED", bad);
     return this.d.port.edit(actor, id, (stored, pricing, credit) =>
       this.decideEdit(body, stored, pricing, credit),
     );
