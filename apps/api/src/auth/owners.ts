@@ -30,6 +30,7 @@ const PRICING = new Set([
   "createZoneCheck",
   "createQuote",
   "getQuote",
+  "createAddressSearch", // CMD-02: public, reads the zones only
 ]);
 
 /**

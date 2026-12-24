@@ -38,6 +38,8 @@ const Env = z.object({
   PUBLIC_BACKOFFICE_URL: z.string().optional(),
   /** The limit of the public price routes (zone check, quote), per minute and per caller (account if signed in, else address). Same default as before (120): no new value. */
   PRICING_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).default(120),
+  /** CMD-02: our Photon server (compose service `search`). Unset: the address search answers `available: false`. */
+  ADDRESS_SEARCH_URL: z.url({ protocol: /^https?$/ }).optional(),
   /** GH-212: the Google OAuth client ID(s) the ID tokens must be issued for (`aud`), comma separated. Not a secret. Unset: the Google
    * sign-in answers 503. Staging: Helmi's client; production: GOFAST's own (go-live blocker, docs/status.md). */
   GOOGLE_CLIENT_ID: z.string().optional(),
@@ -93,6 +95,8 @@ export type Config = {
   totpKey?: Buffer;
   publicWebUrl?: string;
   publicBackofficeUrl?: string;
+  /** CMD-02: the search server of the address field; undefined when it is off. */
+  addressSearchUrl?: string;
   /** GH-212: the accepted `aud` of Google ID tokens; empty when the Google sign-in is off. */
   googleClientIds: string[];
   smsProvider: "fake";
@@ -274,6 +278,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     totpKey,
     publicWebUrl: e.PUBLIC_WEB_URL,
     publicBackofficeUrl: e.PUBLIC_BACKOFFICE_URL || undefined,
+    addressSearchUrl: e.ADDRESS_SEARCH_URL,
     googleClientIds,
     smsProvider: e.SMS_PROVIDER,
     emailProvider: e.EMAIL_PROVIDER,

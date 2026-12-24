@@ -1,0 +1,66 @@
+import { describe, expect, it } from "vitest";
+import { asks, type Candidate, mainPart, pickedText, rank, type SearchZone } from "./query.ts";
+
+const box = { minLng: 10, minLat: 36, maxLng: 10.1, maxLat: 36.1 };
+const ZONES: SearchZone[] = [
+  { id: "marsa", names: ["La Marsa", "المرسى", "La Marsa"], box },
+  { id: "carthage", names: ["Carthage", "قرطاج", "Carthage"], box },
+];
+const c = (name: string, zoneId: string | null = null, area = ""): Candidate => ({
+  name,
+  zoneId,
+  area,
+});
+
+describe("CMD-02: the street in a typed address", () => {
+  it.each([
+    ["12 rue de Marseille", "rue de Marseille"],
+    ["25, av. Habib Bourguiba, imm. Carthage, 3e étage", "avenue Habib Bourguiba"],
+    ["rue Ibn Khaldoun en face de la poste", "rue Ibn Khaldoun"],
+    ["rue Ibn Khaldoun 3e étage", "rue Ibn Khaldoun 3e"],
+    ["شارع الحبيب بورقيبة 32", "شارع الحبيب بورقيبة"],
+    ["نهج مرسيليا عمارة 4 طابق 2", "نهج مرسيليا"],
+    ["rue du 18 janvier 1952", "rue du 18 janvier 1952"],
+    ["12 rue 8603", "rue 8603"],
+  ])("CMD-02: %s", (typed, main) => {
+    expect(mainPart(typed)).toBe(main);
+  });
+});
+
+describe("CMD-02: what is asked", () => {
+  it("asks the text once when it is a street alone", () => {
+    expect(asks("rue de Marseille", ZONES)).toEqual([{ q: "rue de Marseille" }]);
+  });
+
+  it("asks the street in the box of a named délégation, then anywhere", () => {
+    expect(asks("12 rue des Roses, La Marsa", ZONES)).toEqual([
+      { q: "12 rue des Roses, La Marsa" },
+      { q: "rue des Roses", box },
+      { q: "rue des Roses" },
+    ]);
+  });
+});
+
+describe("CMD-02: the order of the places", () => {
+  it("puts the words of the street first, then the named délégation, then the server's order", () => {
+    const lists = [
+      [c("Rue des Lilas", "marsa"), c("Rue des Roses", "carthage"), c("Rue des Roses", "marsa")],
+    ];
+    expect(rank("rue des Roses La Marsa", ZONES, lists).map((x) => [x.name, x.zoneId])).toEqual([
+      ["Rue des Roses", "marsa"],
+      ["Rue des Roses", "carthage"],
+      ["Rue des Lilas", "marsa"],
+    ]);
+  });
+});
+
+describe("CMD-02: what the field becomes", () => {
+  it.each([
+    ["rue de mars", "Rue de Marseille", "Rue de Marseille"],
+    ["12 rue de mars", "Rue de Marseille", "12 Rue de Marseille"],
+    ["12 bis rue de mars", "Rue de Marseille", "12 bis Rue de Marseille"],
+    ["12 rue de Marseille, 3e étage", "Rue de Marseille", "12 rue de Marseille, 3e étage"],
+  ])("CMD-02: %s", (typed, name, text) => {
+    expect(pickedText(typed, name)).toBe(text);
+  });
+});

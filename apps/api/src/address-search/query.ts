@@ -29,7 +29,8 @@ export function fold(text: string): string {
     .trim();
 }
 
-const WAY = /(?:^|[\s\d])(rue|avenue|ave|av|route|rte|boulevard|bvd|bd|impasse|place|street|road|شارع|نهج|طريق|ساحة|زنقة)(?=[\s.])/iu;
+const WAY =
+  /(?:^|[\s\d])(rue|avenue|ave|av|route|rte|boulevard|bvd|bd|impasse|place|street|road|شارع|نهج|طريق|ساحة|زنقة)(?=[\s.])/iu;
 /** From here on the text says where the door is, not which street. */
 const DOOR =
   /(?:^|\s)(?:imm(?:euble)?|r[ée]s(?:idence)?|bloc|app(?:t|artement)?|[ée]tage|magasin|local|bureau|lot|n[°o]|km|en face|face|pr[èe]s|[aà] c[oô]t[ée]|derri[èe]re|devant|proche|next to|near|behind|floor|عمارة|طابق|شقة|إقامة|اقامة|قرب|بجانب|أمام|امام|مقابل|خلف|وراء)(?=[\s.\d]|$).*$/iu;
@@ -76,7 +77,10 @@ export function namedZone<Z extends SearchZone>(text: string, zones: Z[]): Z | n
   return best?.zone ?? null;
 }
 
-const words = (text: string) => fold(text).split(" ").filter((word) => word && !GENERIC.has(word));
+const words = (text: string) =>
+  fold(text)
+    .split(" ")
+    .filter((word) => word && !GENERIC.has(word));
 
 /** The main part without the name of its délégation, unless nothing is left ("avenue de Carthage"). */
 function withoutZone(main: string, zone: SearchZone): string {
@@ -120,7 +124,9 @@ export function rank<C extends Candidate>(text: string, zones: SearchZone[], lis
     );
   };
   return lists
-    .flatMap((list) => list.map((candidate, place) => ({ candidate, score: score(candidate, place) })))
+    .flatMap((list) =>
+      list.map((candidate, place) => ({ candidate, score: score(candidate, place) })),
+    )
     .sort((a, b) => b.score - a.score)
     .map(({ candidate }) => candidate);
 }

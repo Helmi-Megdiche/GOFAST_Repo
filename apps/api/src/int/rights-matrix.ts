@@ -98,7 +98,12 @@ const write = (id: string, only?: Letter[]): Mapped => ({
  * The POST routes that are a read of the cahier: a visitor gets them (a price, a zone check, the contact form), so a V letter lets the role in.
  * The unit test fails on a POST mapped as a read that is not listed here, and on an entry that is not mapped as a read (M1, round 1 of #273).
  */
-export const POST_READS = ["createQuote", "createZoneCheck", "createContactRequest"] as const;
+export const POST_READS = [
+  "createQuote",
+  "createZoneCheck",
+  "createContactRequest",
+  "createAddressSearch",
+] as const;
 
 /** Every DR and EX row of recette.md, in its order. The unit test checks the letters against the file. */
 export const ROWS: Row[] = [
@@ -432,6 +437,7 @@ export const ROWS: Row[] = [
       read("listServices"),
       read("listZoneOutlines"),
       read("createZoneCheck"),
+      read("createAddressSearch"),
       read("getCaptchaChallenge"),
       read("createContactRequest"),
     ],
