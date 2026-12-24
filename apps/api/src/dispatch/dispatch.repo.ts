@@ -120,6 +120,59 @@ const first = async (tx: Tx, query: ReturnType<typeof sql>): Promise<Json> =>
   ((await tx.execute(query)).rows as { r: Json }[])[0]!.r;
 
 /** The writes of 26a. Every call runs under the actor; the locks and the rights are the definers' (0028), the decisions the service's. */
+/**
+ * One assignment on an open transaction: lock, decide, write, and the codes of a delivery. The one path of a single assignment and of a
+ * round (BO-15, A07).
+ */
+export async function assignInTx(
+  tx: Tx,
+  keys: Keys,
+  a: {
+    orderId: string;
+    driverId: string;
+    decide: (f: LockedAssign) => AssignDecision;
+    at: Date;
+  },
+): Promise<AssignmentOut> {
+  const at = a.at.toISOString();
+  const decision = a.decide(
+    lockedAssignOf(
+      await first(
+        tx,
+        sql`select core.lock_assign(${a.orderId}::uuid, ${a.driverId}::uuid, ${at}::timestamptz) as r`,
+      ),
+    ),
+  );
+  const done = await first(
+    tx,
+    sql`select core.assign_mission(${a.orderId}::uuid, ${a.driverId}::uuid, ${decision.orderStatus}, ${decision.via}, ${decision.reasonNote}, ${at}::timestamptz, ${decision.cashApproval?.reason ?? null}::text, ${decision.cashApproval?.totalMillimes ?? null}::bigint) as r`,
+  );
+  // A delivery taken on the phone has left: its codes are made now, in the same transaction (LIV-07). Never logged.
+  if (done.kind === "delivery" && done.status === "accepted")
+    await makeCodes(tx, keys, done.mission_id as string, a.at);
+  return {
+    mission_id: done.mission_id as string,
+    order_id: done.order_id as string,
+    driver_id: done.driver_id as string,
+    kind: done.kind as AssignmentOut["kind"],
+    status: done.status as AssignmentOut["status"],
+    via: done.via as "app" | "phone",
+    expires_at: done.expires_at == null ? null : new Date(done.expires_at as string).toISOString(),
+    ...(done.cash_approved === true ? { cash_approved: true } : {}),
+  };
+}
+
+async function makeCodes(tx: Tx, keys: Keys, missionId: string, at: Date): Promise<void> {
+  const targets = (
+    await tx.execute(sql`select core.staff_delivery_code_targets(${missionId}::uuid) as id`)
+  ).rows.map((r) => (r as { id: string }).id);
+  if (targets.length === 0) return;
+  const made = await makeDeliveryCodeEntries(keys, targets, at);
+  await tx.execute(
+    sql`select core.staff_make_delivery_codes(${missionId}::uuid, ${JSON.stringify(made.entries)}::jsonb, ${made.expiresAt.toISOString()}::timestamptz)`,
+  );
+}
+
 export class DispatchRepo implements DispatchPort {
   constructor(
     private readonly db: Db,
@@ -284,47 +337,9 @@ export class DispatchRepo implements DispatchPort {
     decide: (f: LockedAssign) => AssignDecision,
     now: () => Date,
   ): Promise<AssignmentOut> {
-    return this.definer(actor, async (tx) => {
-      // One reading of the clock for the presence window, the dates of the papers and the event time (R406).
-      const atDate = now();
-      const at = atDate.toISOString();
-      const decision = decide(
-        lockedAssignOf(
-          await first(
-            tx,
-            sql`select core.lock_assign(${orderId}::uuid, ${driverId}::uuid, ${at}::timestamptz) as r`,
-          ),
-        ),
-      );
-      const done = await first(
-        tx,
-        sql`select core.assign_mission(${orderId}::uuid, ${driverId}::uuid, ${decision.orderStatus}, ${decision.via}, ${decision.reasonNote}, ${at}::timestamptz, ${decision.cashApproval?.reason ?? null}::text, ${decision.cashApproval?.totalMillimes ?? null}::bigint) as r`,
-      );
-      // A delivery taken on the phone has left: its codes are made now, in the same transaction (LIV-07). Never logged.
-      if (done.kind === "delivery" && done.status === "accepted")
-        await this.makeCodes(tx, done.mission_id as string, atDate);
-      return {
-        mission_id: done.mission_id as string,
-        order_id: done.order_id as string,
-        driver_id: done.driver_id as string,
-        kind: done.kind as AssignmentOut["kind"],
-        status: done.status as AssignmentOut["status"],
-        via: done.via as "app" | "phone",
-        expires_at:
-          done.expires_at == null ? null : new Date(done.expires_at as string).toISOString(),
-        ...(done.cash_approved === true ? { cash_approved: true } : {}),
-      };
-    });
-  }
-
-  private async makeCodes(tx: Tx, missionId: string, at: Date): Promise<void> {
-    const targets = (
-      await tx.execute(sql`select core.staff_delivery_code_targets(${missionId}::uuid) as id`)
-    ).rows.map((r) => (r as { id: string }).id);
-    if (targets.length === 0) return;
-    const made = await makeDeliveryCodeEntries(this.keys, targets, at);
-    await tx.execute(
-      sql`select core.staff_make_delivery_codes(${missionId}::uuid, ${JSON.stringify(made.entries)}::jsonb, ${made.expiresAt.toISOString()}::timestamptz)`,
+    // One reading of the clock for the presence window, the dates of the papers and the event time (R406).
+    return this.definer(actor, (tx) =>
+      assignInTx(tx, this.keys, { orderId, driverId, decide, at: now() }),
     );
   }
 

@@ -1235,6 +1235,13 @@
    "prs": [523]
   },
   {
+   "id": "XA7",
+   "group": "borest",
+   "title": "Ordered rounds: the dispatcher orders the stops of a day and gives the whole round to a driver, who follows that order in the app",
+   "state": "done",
+   "prs": [536]
+  },
+  {
    "id": "XB2",
    "group": "borest",
    "title": "Customer service is alerted when a claim passes its 48 h answer time",

@@ -37,6 +37,7 @@ export const ITEM_1: Item = {
   refusals: 3,
   held_by: null,
   auto_dispatch: null,
+  round: null,
 };
 export const ITEM_2: Item = {
   ...ITEM_1,
