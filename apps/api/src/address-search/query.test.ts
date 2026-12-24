@@ -76,16 +76,22 @@ describe("CMD-02: what the field becomes", () => {
     ["شارع باريس 40", "شارع باريس", "شارع باريس 40"],
     ["menzah 6", "El Menzah 6", "El Menzah 6"],
     ["12 bourguiba", "Avenue Habib Bourguiba", "12 Avenue Habib Bourguiba"],
+    ["12bis bourguiba", "Avenue Habib Bourguiba", "12bis Avenue Habib Bourguiba"],
+    ["5 bis bourguiba", "Avenue Habib Bourguiba", "5 bis Avenue Habib Bourguiba"],
+    ["١٢ بورقيبة", "شارع بورقيبة", "١٢ شارع بورقيبة"],
+    ["12, bourguiba", "Avenue Habib Bourguiba", "12, Avenue Habib Bourguiba"],
     ["14 janvier", "Avenue du 14 Janvier", "Avenue du 14 Janvier"],
     ["Appt 4, El Menzah 6", "El Menzah 6", "Appt 4, El Menzah 6"],
   ])("CMD-02: %s", (typed, name, text) => {
     expect(pickedText(typed, name)).toBe(text);
   });
 
-  it("drops a typed délégation the place is not in", () => {
-    const typed = "12 rue de mars, La Marsa, 3e étage";
-    expect(pickedText(typed, "Rue de Marseille", ["La Marsa", "المرسى"])).toBe(
-      "12 Rue de Marseille, 3e étage",
-    );
+  it.each([
+    ["12 rue de mars, La Marsa, 3e étage", "12 Rue de Marseille, 3e étage"],
+    ["La Marsa, 12 rue de mars", "12 Rue de Marseille"],
+    ["12 rue de mars - La Marsa", "12 Rue de Marseille"],
+    ["12 rue de mars, la marsa (portail bleu)", "12 Rue de Marseille, (portail bleu)"],
+  ])("drops a typed délégation the place is not in: %s", (typed, text) => {
+    expect(pickedText(typed, "Rue de Marseille", ["La Marsa", "المرسى"])).toBe(text);
   });
 });

@@ -56,7 +56,7 @@ function typedPart(text: string): string {
     .filter(Boolean);
   const part =
     parts.find((candidate) => WAY.test(`${candidate} `)) ??
-    parts.find((candidate) => clean(candidate.replace(DOOR, ""))) ??
+    parts.find((candidate) => /\p{L}/u.test(candidate.replace(DOOR, ""))) ??
     parts[0] ??
     "";
   const at = WAY.exec(`${part} `);
@@ -149,6 +149,11 @@ export function rank<C extends Candidate>(text: string, zones: SearchZone[], lis
     .map(({ candidate }) => candidate);
 }
 
+/** Escaped for a pattern. */
+const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
+/** A door number that opens a text without a street word, with "bis" or "ter". */
+const DOOR_NUMBER = /^([\d٠-٩]{1,4})(?:\s*(?:bis|ter)(?!\p{L}))?(?=\s+\p{L})/iu;
+
 /**
  * What the field becomes: the place instead of the typed street; the door number, building and directions stay as typed. `elsewhere`:
  * the names of a délégation the text gives and the place is not in, which go.
@@ -158,12 +163,22 @@ export function pickedText(typed: string, name: string, elsewhere: string[] = []
   const part = typedPart(text);
   const at = part ? text.indexOf(part) : -1;
   if (at < 0) return name;
-  // "12 bourguiba": the door number of a text without "rue", unless it is the place's own ("14 janvier").
-  const number = /^\d{1,4}(?=\s+\p{L})/u.exec(part)?.[0];
-  const door = number && !fold(name).split(" ").includes(number) ? `${number} ` : "";
-  let rest = text.slice(at + part.length);
-  const gone = new Set(elsewhere.map(fold));
-  if (gone.size)
-    rest = rest.replace(/[,،]([^,،]*)/gu, (all, one: string) => (gone.has(fold(one)) ? "" : all));
-  return clean(`${text.slice(0, at)}${door}${name}${rest}`);
+  // "12 bourguiba": kept, unless the number is the place's own ("14 janvier").
+  const number = DOOR_NUMBER.exec(part);
+  const door = number && !fold(name).split(" ").includes(fold(number[1]!)) ? `${number[0]} ` : "";
+  const drop = (rest: string) =>
+    [...elsewhere]
+      .sort((a, b) => b.length - a.length)
+      .reduce(
+        (left, gone) =>
+          left.replace(
+            new RegExp(`(?<![\\p{L}\\p{N}])${literal(gone)}(?![\\p{L}\\p{N}])`, "giu"),
+            "",
+          ),
+        rest,
+      )
+      .replace(/([,،])(?:\s*[,،])+/gu, "$1");
+  const before = drop(text.slice(0, at)).replace(/^[\s,،-]+/u, "");
+  const after = drop(text.slice(at + part.length)).replace(/[\s,،-]+$/u, "");
+  return clean(`${before}${door}${name}${after}`);
 }
