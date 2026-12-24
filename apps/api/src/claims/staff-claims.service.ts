@@ -15,7 +15,12 @@ import {
 } from "@fastgo/domain";
 import { ApiError, type FieldError } from "../http/errors.ts";
 import type { Actor } from "../http/session.ts";
-import type { TicketInput, TicketMessage, TicketMessageInput } from "./claims.service.ts";
+import {
+  replyProblem,
+  type TicketInput,
+  type TicketMessage,
+  type TicketMessageInput,
+} from "./claims.service.ts";
 import { findingFields, type Report, reportOf } from "./finding.ts";
 
 // BO-12, R804, DR21: the claims as staff handle them. Rights, the agent's own scope, the audit log and what a note leaves untouched are
@@ -263,7 +268,7 @@ export class StaffClaimsService {
   }
 
   async reply(actor: Actor, ref: string, body: TicketMessageInput): Promise<TicketMessage> {
-    const reason = claimMessageProblem(body.message);
+    const reason = replyProblem(body.message);
     check([
       ...(reason ? [{ name: "message", reason }] : []),
       ...(body.internal && body.awaits_client

@@ -9,6 +9,7 @@ import {
 } from "@fastgo/domain";
 import { ApiError, type FieldError } from "../http/errors.ts";
 import type { Actor } from "../http/session.ts";
+import { jsonbRefuses } from "../http/text.ts";
 import { findingFields, type Report, reportOf } from "./finding.ts";
 
 export type TicketInput = components["schemas"]["TicketInput"];
@@ -92,6 +93,9 @@ const messageFields = (message: string): FieldError[] => {
   const reason = claimMessageProblem(message);
   return reason ? [{ name: "message", reason }] : [];
 };
+/** A reply is sent back in the answer, which is kept as `jsonb` for a retry: a text it refuses would save the reply, then save it again. */
+export const replyProblem = (message: string) =>
+  jsonbRefuses(message) ? ("invalid" as const) : claimMessageProblem(message);
 const check = (fields: FieldError[]): void => {
   if (fields.length > 0) throw new ApiError("VALIDATION_FAILED", fields);
 };
@@ -212,7 +216,8 @@ export class ClaimsService {
         .filter((name) => body[name] !== undefined)
         .map((name) => ({ name, reason: "staffOnly" })),
     );
-    check(messageFields(body.message));
+    const reason = replyProblem(body.message);
+    check(reason ? [{ name: "message", reason }] : []);
     await this.writable(actor);
     const r = await this.d.port.reply(
       actor,
