@@ -305,6 +305,16 @@ describe("GES-06 DR36: the HR files", () => {
     expect(await refusal(patchFile(other.id, { left_on: "2029-01-31" }))).toEqual(
       invalid("left_on"),
     );
+    // the start date put after the last day the file already has: said on the field that was sent
+    const left = await file();
+    await patchFile(left.id, { left_on: "2029-03-31" });
+    expect(await refusal(patchFile(left.id, { hired_on: "2029-04-01" }))).toEqual(
+      invalid("hired_on"),
+    );
+    expect(
+      await refusal(patchFile(left.id, { hired_on: "2029-04-01", left_on: "2029-03-30" })),
+    ).toEqual(invalid("left_on"));
+    await q("delete from gestion.staff_files where id = $1", [left.id]);
     expect(await refusal(newFile({ full_name: "   " }))).toEqual(invalid("full_name", "minLength"));
     expect(await refusal(newFile({ full_name: "a\u0000b" }))).toEqual(invalid("full_name"));
     expect(await refusal(newFile({ job: "  " }))).toEqual(invalid("job", "minLength"));

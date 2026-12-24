@@ -228,7 +228,9 @@ begin
   if p_changes ? 'left_on' then v_new.left_on := (p_changes ->> 'left_on')::date; end if;
   if p_id is not null and v_new is not distinct from v_old then return p_id; end if;
   if v_new.left_on < v_new.hired_on then
-    raise exception 'left before hired' using errcode = '22007', hint = 'left_on:invalid';
+    -- said on the date that was sent
+    raise exception 'left before hired' using errcode = '22007',
+      hint = case when p_changes ? 'left_on' then 'left_on:invalid' else 'hired_on:invalid' end;
   end if;
   -- RV-20: the account is locked, so it does not close while the file takes it.
   if v_new.account_id is not null and v_new.account_id is distinct from v_old.account_id then

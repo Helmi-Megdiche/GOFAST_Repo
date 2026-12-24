@@ -30,7 +30,8 @@ patch:
     Addition to the cahier (GES-06, screen A26; L2; the table has no route for HR files). DR36: RH (`hr`) only; every other role gets 403,
     management, admin and operations included. Only the fields sent change. A file is never deleted: somebody who leaves gets `left_on`,
     their last day. Replay by state: the values the file already has write nothing, no audit entry, and answer 200. Refusals, with nothing
-    written: 400 VALIDATION_FAILED on `left_on` with `invalid` (before `hired_on`); 422 RULE_REFUSED on `account_id` with `accountNotFound`
+    written: 400 VALIDATION_FAILED on `left_on` with `invalid` (before `hired_on`), or on `hired_on` with `invalid` when `left_on` is not
+    sent and the new `hired_on` is after the file's `left_on`; 422 RULE_REFUSED on `account_id` with `accountNotFound`
     (unknown, not a staff or driver account, or closed; checked when the account changes); 409 STATE_CONFLICT on `account_id` with
     `accountHasFile`, on `full_name` with `sameFile` (another file has the same name, letter case and extra spaces ignored, and the same
     `hired_on`), or on `hired_on` or `left_on` with `entriesOutside` (a leave `requested` or `approved`, or a shift that is not
