@@ -40,6 +40,7 @@ function useLabels(): { rows: DriversLabels; csv: DriversCsvLabels } {
         onTime: t("drivers.columns.onTime"),
         onTimeRate: t("drivers.csv.onTimeRate"),
         late: t("drivers.columns.late"),
+        deliveries: t("drivers.csv.deliveries"),
         claimed: t("drivers.columns.claimed"),
       },
       groups: { total: t("csv.groups.total"), driver: t("drivers.csv.group") },
@@ -92,7 +93,19 @@ export function DriversView({ report }: { report: DriversReport }) {
           }
         />
         <Tile id="late" label={t("tiles.late")} value={count(total.late)} />
-        <Tile id="claimed" label={t("tiles.claimed")} value={count(total.claimed)} />
+        <Tile
+          id="claimed"
+          label={t("tiles.claimed")}
+          value={count(total.claimed)}
+          detail={
+            total.deliveries > 0
+              ? t.rich("tiles.claimedDetail", {
+                  count: total.deliveries,
+                  total: () => count(total.deliveries),
+                })
+              : null
+          }
+        />
       </div>
       <p className="text-sm text-muted">{t("note")}</p>
       {rows.drivers.length === 0 ? (
@@ -170,7 +183,7 @@ function DriversCard({ rows }: { rows: DriversRow[] }) {
             <Tr key={r.key}>
               <Td className="font-semibold wrap-anywhere group-data-stacked/table:@max-[600px]:justify-start group-data-stacked/table:@max-[600px]:bg-fill-subtle group-data-stacked/table:@max-[600px]:text-start">
                 <span data-line>
-                  {linked ? (
+                  {linked && r.hasPage ? (
                     <Link href={`/livreurs/${r.key}`} className="text-orange-dark underline">
                       <Name>{r.label}</Name>
                     </Link>

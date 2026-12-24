@@ -5915,7 +5915,7 @@
       "drivers": {
         "title": "Drivers",
         "subtitle": "Missions, success, on-time deliveries and claims by driver",
-        "note": "Missions: pickups and deliveries finished with a result. On time: handed over at or before the promised time. A claim is about the order: it does not prove the driver was at fault. There are no driver ratings yet.",
+        "note": "Missions: pickups and deliveries finished with a result. On time: handed over at or before the promised time. A delivery that failed, wholly or in part, is in neither \"On time\" nor \"Late\". A claim is about the order: it does not prove the driver was at fault. There are no driver ratings yet.",
         "empty": "No mission in this period.",
         "tiles": {
           "missions": "Missions",
@@ -5924,7 +5924,8 @@
           "onTime": "On-time deliveries",
           "onTimeDetail": "On time: <onTime></onTime> of <total></total> with a promised time",
           "late": "Late deliveries",
-          "claimed": "Deliveries with a claim"
+          "claimed": "Deliveries with a claim",
+          "claimedDetail": "{count, plural, one {of <total></total> delivery} other {of <total></total> deliveries}}"
         },
         "cards": {
           "driver": "By driver"
@@ -5935,19 +5936,20 @@
           "succeeded": "Succeeded",
           "onTime": "On time",
           "late": "Late",
-          "claimed": "Claims"
+          "claimed": "Deliveries with a claim"
         },
         "csv": {
           "successRate": "Success rate",
           "timed": "Deliveries with a promised time",
           "onTimeRate": "On-time rate",
-          "group": "driver"
+          "group": "driver",
+          "deliveries": "Deliveries"
         }
       },
       "delays": {
         "title": "Delays",
         "subtitle": "Promised times kept, by offer and delivery zone",
-        "note": "An order counts on the day its promised time ends. Express and Standard orders not picked up yet have no promised time. Canceled, returned and lost orders are not counted here.",
+        "note": "An order counts on the day its promised time ends. An order not delivered yet is already past its promised time; an order whose time has not come is not counted. Express and Standard orders not picked up yet have no promised time. Canceled, returned and lost orders are not counted here.",
         "empty": "No order due in this period.",
         "tiles": {
           "orders": "Orders due",
@@ -5965,7 +5967,7 @@
           "zone": "Zone",
           "orders": "Orders",
           "onTime": "On time",
-          "late": "Late",
+          "late": "Delivered late",
           "awaited": "Not delivered yet"
         },
         "csv": {

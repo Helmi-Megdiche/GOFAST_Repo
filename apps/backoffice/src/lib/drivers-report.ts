@@ -22,6 +22,8 @@ export type DriversLabels = { total: string; noName: string };
 export type DriversRow = {
   key: string;
   label: string;
+  /** The API's `has_page`; false for the total. */
+  hasPage: boolean;
   missions: number;
   succeeded: number;
   successRate: string | null;
@@ -30,6 +32,7 @@ export type DriversRow = {
   onTime: number;
   onTimeRate: string | null;
   late: number;
+  deliveries: number;
   claimed: number;
 };
 
@@ -38,9 +41,10 @@ export function driversRows(report: DriversReport, locale: Locale, labels: Drive
     const percent = floorPercent(part, total);
     return percent === null ? null : formatPercent(percent, locale);
   };
-  const row = (key: string, label: string, c: Counts): DriversRow => ({
+  const row = (key: string, label: string, c: Counts, hasPage = false): DriversRow => ({
     key,
     label,
+    hasPage,
     missions: c.missions,
     succeeded: c.succeeded,
     successRate: rate(c.succeeded, c.missions),
@@ -48,11 +52,12 @@ export function driversRows(report: DriversReport, locale: Locale, labels: Drive
     onTime: c.deliveries_on_time,
     onTimeRate: rate(c.deliveries_on_time, c.deliveries_timed),
     late: c.deliveries_timed - c.deliveries_on_time,
+    deliveries: c.deliveries,
     claimed: c.deliveries_claimed,
   });
   return {
     total: row("total", labels.total, report.total),
-    drivers: report.by_driver.map((d) => row(d.driver_id, d.name ?? labels.noName, d)),
+    drivers: report.by_driver.map((d) => row(d.driver_id, d.name ?? labels.noName, d, d.has_page)),
   };
 }
 
@@ -69,6 +74,7 @@ export type DriversCsvLabels = {
     | "onTime"
     | "onTimeRate"
     | "late"
+    | "deliveries"
     | "claimed",
     string
   >;
@@ -92,6 +98,7 @@ export function driversReportCsv(
     String(r.onTime),
     plainRate(r.onTimeRate),
     String(r.late),
+    String(r.deliveries),
     String(r.claimed),
   ];
   return tidyCsv(
@@ -108,6 +115,7 @@ export function driversReportCsv(
       h.onTime,
       h.onTimeRate,
       h.late,
+      h.deliveries,
       h.claimed,
     ],
     [line(groups.total, rows.total), ...rows.drivers.map((r) => line(groups.driver, r))],

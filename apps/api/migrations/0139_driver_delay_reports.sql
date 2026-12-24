@@ -100,7 +100,7 @@ begin
 end $$;
 
 -- ---- the drivers report -------------------------------------------------------------------------------------------------------------------
--- Every driver with at least one result in the period. The name is the account's: none after it is closed.
+-- Every driver with at least one result in the period. The name is the account's: none after it is closed. `has_page`: screen A13 finds them.
 create function core.drivers_report(p_from date, p_to date, p_at timestamptz) returns jsonb
   language plpgsql stable security definer set search_path = pg_catalog, core, pg_temp as $$
 declare
@@ -133,7 +133,8 @@ begin
   )
   select jsonb_build_object(
            'total', (select f.counts from figures f where f.driver_id is null),
-           'by_driver', coalesce((select jsonb_agg(jsonb_build_object('driver_id', f.driver_id, 'name', a.full_name) || f.counts
+           'by_driver', coalesce((select jsonb_agg(jsonb_build_object('driver_id', f.driver_id, 'name', a.full_name,
+                                                                      'has_page', core.driver_listed(f.driver_id)) || f.counts
                                                    order by f.n desc, a.full_name nulls last, f.driver_id)
                                     from figures f left join core.accounts a on a.id = f.driver_id
                                    where f.driver_id is not null), '[]'::jsonb))

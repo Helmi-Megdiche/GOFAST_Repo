@@ -1,4 +1,5 @@
-// A29: a drivers report with fake names: 13 drivers, one with no name, one whose name looks like a formula.
+// A29: a drivers report with fake names: 13 drivers, one with no name, one whose name looks like a formula. That one without a name and
+// Hatem Louati have no page.
 
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 
@@ -45,6 +46,7 @@ export const driversReport = (from: string, to: string) => ({
   by_driver: DRIVERS.map(([name, ...figures], i) => ({
     driver_id: uuid(i + 1),
     name,
+    has_page: name !== null && name !== "Hatem Louati",
     ...counts(...figures),
   })),
 });

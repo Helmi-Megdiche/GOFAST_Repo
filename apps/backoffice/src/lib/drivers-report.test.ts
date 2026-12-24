@@ -32,8 +32,8 @@ const REPORT: DriversReport = {
   generated_at: "2026-12-22T09:30:00Z",
   total: counts(251, 249, 130, 100, 97, 3),
   by_driver: [
-    { driver_id: "a", name: "=1+1", ...counts(250, 249, 130, 100, 97, 3) },
-    { driver_id: "b", name: null, ...counts(1, 0, 0, 0, 0, 0) },
+    { driver_id: "a", name: "=1+1", has_page: true, ...counts(250, 249, 130, 100, 97, 3) },
+    { driver_id: "b", name: null, has_page: false, ...counts(1, 0, 0, 0, 0, 0) },
   ],
 };
 const labels = { total: "Total", noName: "Nom non renseigné" };
@@ -50,7 +50,8 @@ const csvLabels: DriversCsvLabels = {
     onTime: "À l'heure",
     onTimeRate: "Ponctualité",
     late: "En retard",
-    claimed: "Réclamations",
+    deliveries: "Livraisons",
+    claimed: "Livraisons avec réclamation",
   },
   groups: { total: "Total", driver: "livreur" },
 };
@@ -62,6 +63,10 @@ describe("BO-17 T31 the lines of the drivers report, shared by the screen and th
     // 249 of 250 is 99,6 %: never 100 %.
     expect(drivers[0]!.successRate).toBe(formatPercent(99, "fr"));
     expect(drivers[0]!.onTimeRate).toBe(formatPercent(97, "fr"));
+  });
+  it("BO-17 a line says whether the driver has a page; the total has none", () => {
+    const { total, drivers } = driversRows(REPORT, "fr", labels);
+    expect([total, ...drivers].map((r) => r.hasPage)).toEqual([false, true, false]);
   });
   it("BO-17 nothing to divide has no rate, and a driver without a name is named so", () => {
     const [, none] = driversRows(REPORT, "fr", labels).drivers;
@@ -76,12 +81,12 @@ describe("BO-17 T31 the lines of the drivers report, shared by the screen and th
     const lines = text.slice(BOM.length).split("\r\n");
     expect(lines).toHaveLength(4);
     expect(lines[0]).toBe(
-      "Du,Au,Regroupement,Ligne,Courses,Réussies,Réussite,Avec horaire,À l'heure,Ponctualité,En retard,Réclamations",
+      "Du,Au,Regroupement,Ligne,Courses,Réussies,Réussite,Avec horaire,À l'heure,Ponctualité,En retard,Livraisons,Livraisons avec réclamation",
     );
     expect(lines[2]).toMatch(
-      /^2026-12-01,2026-12-22,livreur,'=1\+1,250,249,[^,]+,100,97,[^,]+,3,3$/,
+      /^2026-12-01,2026-12-22,livreur,'=1\+1,250,249,[^,]+,100,97,[^,]+,3,130,3$/,
     );
-    expect(lines[3]).toMatch(/,Nom non renseigné,1,0,[^,]+,0,0,,0,0$/);
+    expect(lines[3]).toMatch(/,Nom non renseigné,1,0,[^,]+,0,0,,0,0,0$/);
   });
   it("T31 the file is named after the report and its period", () => {
     expect(driversReportFileName(REPORT)).toBe("gofast-rapport-livreurs-2026-12-01-2026-12-22.csv");

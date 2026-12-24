@@ -144,6 +144,7 @@ DriversReportDriver:
     [
       driver_id,
       name,
+      has_page,
       missions,
       succeeded,
       deliveries,
@@ -160,6 +161,9 @@ DriversReportDriver:
     name:
       description: The name of the driver. Null when there is none, as after the account is closed.
       type: [string, "null"]
+    has_page:
+      description: Whether the driver still has a page (screen A13). False for a closed account, for example.
+      type: boolean
     missions:
       description: Missions finished in the period with a result, pickups and deliveries, as `missions` of `DriverPerformance`.
       $ref: "#/ReportCount"

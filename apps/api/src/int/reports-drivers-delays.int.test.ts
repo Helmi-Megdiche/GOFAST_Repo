@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { Ajv2020 } from "ajv/dist/2020.js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { PARCEL_NEXT, type ParcelStatus } from "@fastgo/domain";
 import { parse } from "yaml";
 import { bundledSpecPath } from "../http/spec.ts";
 import { account, asApp, codeOf } from "./cash-seed.ts";
@@ -99,6 +100,7 @@ describe("BO-17 T31: the drivers report", () => {
     const pickup = async (d: { id: string }, to: string, endReason: string | null = null) => {
       const m = await make(d);
       await seed.finish(m.mission, { kind: "pickup", to: ms(to), endReason });
+      return m;
     };
     /** One parcel handed over at `handedAt`; with `pickedAt` the order has a promised time (standard: the midnight ending that day). */
     const delivered = async (
@@ -115,7 +117,8 @@ describe("BO-17 T31: the drivers report", () => {
     };
 
     // Amine: a pickup made and one failed; on time, exactly on time, late, without a promise.
-    await pickup(amine, "2026-12-05T10:00:00Z");
+    // a claim on an order where Amine made the pickup only is not one of Amine's deliveries with a claim
+    await claim((await pickup(amine, "2026-12-05T10:00:00Z")).order);
     await pickup(amine, "2026-12-05T12:00:00Z", "pickupFailed");
     await delivered(amine, "2026-12-10T09:00:00Z", "2026-12-10T14:00:00Z");
     await delivered(amine, "2026-12-09T09:00:00Z", "2026-12-09T23:00:00Z");
@@ -176,11 +179,33 @@ describe("BO-17 T31: the drivers report", () => {
       generated_at: at(NOW),
       total: counts(13, 10, 8, 5, 3, 3),
       by_driver: [
-        { driver_id: amine.id, name: "Amine Test", ...counts(8, 6, 6, 4, 3, 1) },
-        { driver_id: bilel.id, name: "Bilel Test", ...counts(4, 3, 1, 0, 0, 1) },
-        { driver_id: gone.id, name: null, ...counts(1, 1, 1, 1, 0, 1) },
+        { driver_id: amine.id, name: "Amine Test", has_page: true, ...counts(8, 6, 6, 4, 3, 1) },
+        { driver_id: bilel.id, name: "Bilel Test", has_page: true, ...counts(4, 3, 1, 0, 0, 1) },
+        { driver_id: gone.id, name: null, has_page: false, ...counts(1, 1, 1, 1, 0, 1) },
       ],
     });
+  });
+
+  // A closed account is erased (no name), so the driver with a name and no page is one with no phone: screen A13 lists neither.
+  it("BO-17: a named account that the driver list does not show has no page", async () => {
+    const setPhone = (phone: string | null) =>
+      h.q(`update core.accounts set phone_e164 = $2, phone_verified_at = null where id = $1`, [
+        bilel.id,
+        phone,
+      ]);
+    const { phone } = await h.one(`select phone_e164 as phone from core.accounts where id = $1`, [
+      bilel.id,
+    ]);
+    await setPhone(null);
+    try {
+      const b = await report("drivers", "2026-12-01", "2026-12-15");
+      expect(b.by_driver.find((r: Json) => r.driver_id === bilel.id)).toMatchObject({
+        name: "Bilel Test",
+        has_page: false,
+      });
+    } finally {
+      await setPhone(phone as string);
+    }
   });
 
   it("BO-17: the days are Tunis days; a delivery is dated by its hand-over, not by the day staff closed it", async () => {
@@ -220,39 +245,42 @@ const tally = (orders: number, onTime: number, late: number, awaited: number) =>
 describe("BO-17 T31: the delays report", () => {
   let alpha = "";
   let bravo = "";
+  let driver: { id: string };
+
+  /** An order of an offer in a delivery zone. Picked up, its parcels taken, unless said otherwise; handed over in the order given. */
+  const order = async (o: {
+    service: "express" | "standard" | "scheduled";
+    zone?: string;
+    picked?: string;
+    slotEnd?: string;
+    parcels?: ParcelStatus[];
+    handed?: string[];
+    status?: string;
+  }) => {
+    const states = o.parcels ?? (o.handed ? o.handed.map(() => "handed_over") : ["taken"]);
+    const m = await h.delivery(driver.id, {
+      n: states.length,
+      orderStatus: o.status ?? (o.picked ? "picked_up" : "confirmed"),
+    });
+    await h.q(
+      `update core.orders set service = $2, arrival_zone_id = $3, delivery_slot_end = $4 where id = $1`,
+      [m.order, o.service, o.zone ?? null, o.slotEnd ?? null],
+    );
+    for (const [i, status] of states.entries())
+      await h.q(`update core.parcels set status = $2 where id = $1`, [m.parcels[i], status]);
+    if (o.picked) await seed.picked(m.order, ms(o.picked));
+    for (const [i, handedAt] of (o.handed ?? []).entries())
+      await seed.handed(m.order, m.parcels[i]!, driver.id, ms(handedAt));
+  };
+
+  const delays = (from: string, to: string) => report("delays", from, to, DELAYS_NOW);
 
   beforeAll(async () => {
     const rows = (
       await h.q("select id from core.zones where name in ('Alpha', 'Bravo') order by name")
     ).rows as { id: string }[];
     [alpha, bravo] = [rows[0]!.id, rows[1]!.id];
-    const driver = await h.driver();
-
-    /** An order of an offer in a delivery zone. Picked up, its parcels taken, unless said otherwise; handed over in the order given. */
-    const order = async (o: {
-      service: "express" | "standard" | "scheduled";
-      zone?: string;
-      picked?: string;
-      slotEnd?: string;
-      parcels?: ("handed_over" | "taken" | "to_collect" | "returning" | "returned" | "lost")[];
-      handed?: string[];
-      status?: string;
-    }) => {
-      const states = o.parcels ?? (o.handed ? o.handed.map(() => "handed_over") : ["taken"]);
-      const m = await h.delivery(driver.id, {
-        n: states.length,
-        orderStatus: o.status ?? (o.picked ? "picked_up" : "confirmed"),
-      });
-      await h.q(
-        `update core.orders set service = $2, arrival_zone_id = $3, delivery_slot_end = $4 where id = $1`,
-        [m.order, o.service, o.zone ?? null, o.slotEnd ?? null],
-      );
-      for (const [i, status] of states.entries())
-        await h.q(`update core.parcels set status = $2 where id = $1`, [m.parcels[i], status]);
-      if (o.picked) await seed.picked(m.order, ms(o.picked));
-      for (const [i, handedAt] of (o.handed ?? []).entries())
-        await seed.handed(m.order, m.parcels[i]!, driver.id, ms(handedAt));
-    };
+    driver = await h.driver();
 
     // Standard: the promise is the midnight ending the day of the pickup, so it belongs to 5 October.
     await order({
@@ -327,8 +355,6 @@ describe("BO-17 T31: the delays report", () => {
     });
   });
 
-  const delays = (from: string, to: string) => report("delays", from, to, DELAYS_NOW);
-
   it("BO-17 T31: promised times passed in the period, by offer and by delivery zone, each summing to the total", async () => {
     expect(await delays("2026-10-01", "2026-10-31")).toEqual({
       from: "2026-10-01",
@@ -346,6 +372,57 @@ describe("BO-17 T31: the delays report", () => {
         { zone_id: null, name: null, name_ar: null, name_en: null, ...tally(2, 1, 0, 1) },
       ],
     });
+  });
+
+  // Every state of the domain's table: a new one fails here until the report decides it.
+  const OPEN: Record<ParcelStatus, "awaited" | "out" | "handed"> = {
+    to_collect: "awaited",
+    taken: "awaited",
+    at_depot: "awaited",
+    in_transit: "awaited",
+    delivery_failed: "awaited",
+    returning: "out",
+    handed_over: "handed",
+    returned: "out",
+    lost: "out",
+    canceled: "out",
+  };
+
+  it("BO-17: with the promise passed, a parcel is awaited, left out or judged by its hand-over, for every parcel state", async () => {
+    const states = Object.keys(PARCEL_NEXT) as ParcelStatus[];
+    expect(Object.keys(OPEN).sort()).toEqual([...states].sort());
+    for (const [i, status] of states.entries()) {
+      const day = `2026-08-${String(i + 1).padStart(2, "0")}`;
+      await order({
+        service: "scheduled",
+        slotEnd: `${day}T12:00:00Z`,
+        parcels: [status],
+        // handed over an hour after the slot: late
+        handed: OPEN[status] === "handed" ? [`${day}T13:00:00Z`] : undefined,
+        status: "confirmed",
+      });
+      const expected = {
+        awaited: tally(1, 0, 0, 1),
+        out: tally(0, 0, 0, 0),
+        handed: tally(1, 0, 1, 0),
+      }[OPEN[status]];
+      expect((await delays(day, day)).total, status).toEqual(expected);
+    }
+  });
+
+  it("BO-17: a promise longer than two days is still found", async () => {
+    const setDays = (days: number) =>
+      h.q(`update core.pricing_settings set promise_standard_days = $1`, [days]);
+    const before = (await h.one(`select promise_standard_days as days from core.pricing_settings`))
+      .days as number;
+    await setDays(10);
+    try {
+      // picked up on 10 September, promised at the midnight ending the 19th
+      await order({ service: "standard", picked: "2026-09-10T09:00:00Z" });
+      expect((await delays("2026-09-19", "2026-09-19")).total).toEqual(tally(1, 0, 0, 1));
+    } finally {
+      await setDays(before);
+    }
   });
 
   it("BO-17: a Standard order picked up on day D is counted on D and not on D+1", async () => {

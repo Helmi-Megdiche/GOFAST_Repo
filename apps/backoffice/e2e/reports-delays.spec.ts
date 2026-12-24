@@ -91,7 +91,7 @@ for (const role of ["management", "operations", "accountant", "admin"] as const)
       "Commandes",
       "À l'heure",
       "Ponctualité",
-      "En retard",
+      "Livrées en retard",
       "Pas encore livrées",
     ]);
     for (const line of [total!, ...lines])

@@ -41,7 +41,7 @@ const csvLabels: DelaysCsvLabels = {
     orders: "Commandes",
     onTime: "À l'heure",
     onTimeRate: "Ponctualité",
-    late: "En retard",
+    late: "Livrées en retard",
     awaited: "Pas encore livrées",
   },
   groups: { total: "Total", service: "offre", delivery: "zone de livraison" },
@@ -68,7 +68,7 @@ describe("BO-17 T31 the lines of the delays report, shared by the screen and the
     const lines = text.slice(BOM.length).split("\r\n");
     expect(lines).toHaveLength(1 + 1 + 3 + 2);
     expect(lines[0]).toBe(
-      "Du,Au,Regroupement,Ligne,Commandes,À l'heure,Ponctualité,En retard,Pas encore livrées",
+      "Du,Au,Regroupement,Ligne,Commandes,À l'heure,Ponctualité,Livrées en retard,Pas encore livrées",
     );
     expect(lines[2]).toBe("2026-12-01,2026-12-22,offre,O:express,0,0,,0,0");
     expect(lines.at(-1)).toMatch(/,zone de livraison,Zone non renseignée,2,1,[^,]+,0,1$/);

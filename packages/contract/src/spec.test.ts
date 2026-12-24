@@ -4464,7 +4464,12 @@ describe("BO-17 T31: the drivers and delays reports", () => {
     deliveries_on_time: 1,
     deliveries_claimed: 0,
   };
-  const driver = { driver_id: "0b0e7a52-3f6b-4c1e-9d3e-3f0a6a1f0c11", name: null, ...counts };
+  const driver = {
+    driver_id: "0b0e7a52-3f6b-4c1e-9d3e-3f0a6a1f0c11",
+    name: null,
+    has_page: false,
+    ...counts,
+  };
   const drivers = { ...period, total: counts, by_driver: [driver] };
   const tally = { orders: 1, on_time: 1, late: 0, awaited: 0 };
   const zone = { zone_id: null, name: null, name_ar: null, name_en: null, ...tally };
@@ -4480,6 +4485,12 @@ describe("BO-17 T31: the drivers and delays reports", () => {
     expect(check("DelaysReport", { ...delays, by_service: delays.by_service.slice(1) })).toBe(
       false,
     );
+  });
+
+  it("a driver row says whether the driver still has a page", () => {
+    const without: Record<string, unknown> = { ...driver };
+    delete without.has_page;
+    expect(check("DriversReport", { ...drivers, by_driver: [without] })).toBe(false);
   });
 
   it("carries counts and names only: a phone or an amount is refused", () => {

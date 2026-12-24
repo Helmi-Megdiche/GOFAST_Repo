@@ -92,7 +92,8 @@ for (const role of ["management", "operations", "accountant", "admin"] as const)
       "À l'heure",
       "Ponctualité",
       "En retard",
-      "Réclamations",
+      "Livraisons",
+      "Livraisons avec réclamation",
     ]);
     for (const line of [total!, ...lines])
       expect(line.slice(0, 2)).toEqual(["2026-12-01", "2026-12-15"]);
@@ -100,7 +101,8 @@ for (const role of ["management", "operations", "accountant", "admin"] as const)
     await page.getByRole("button", { name: "Tout afficher" }).click();
     await expect(rows).toHaveCount(13);
     const screen = await screenLines(page);
-    const [, , , , missions, succeeded, success, timed, onTime, onTimeRate, late, claimed] = total!;
+    const [, , , , missions, succeeded, success, timed, onTime, onTimeRate, late, ...rest] = total!;
+    const [deliveries, claimed] = rest;
     expect(screen.tiles.map(plain)).toEqual(
       [missions, success, onTimeRate, late, claimed].map((v) => plain(v!)),
     );
@@ -109,10 +111,11 @@ for (const role of ["management", "operations", "accountant", "admin"] as const)
       plain((await main(page).locator(`[data-tile="${id}"]`).textContent())!);
     expect(await details("success")).toContain(`Réussies:${succeeded}sur${missions}`);
     expect(await details("onTime")).toContain(`Àl'heure:${onTime}sur${timed}avec`);
+    expect(await details("claimed")).toContain(`sur${deliveries}livraisons`);
 
     expect(screen.drivers).toHaveLength(lines.length);
     screen.drivers.forEach((driver, i) => {
-      const [, , group, name, m, s, sRate, t, o, oRate, l, c] = lines[i]!;
+      const [, , group, name, m, s, sRate, t, o, oRate, l, , c] = lines[i]!;
       expect(group).toBe("livreur");
       // The file guards a formula with an apostrophe.
       expect(name!.replace(/^'/, "")).toBe(driver.name);
@@ -121,6 +124,10 @@ for (const role of ["management", "operations", "accountant", "admin"] as const)
       // The timed deliveries of a line are those on time and those late.
       expect(Number(t)).toBe(Number(o) + Number(l));
     });
+    // The deliveries of a line are not on screen: they are those of the answer, and sum to the total.
+    const answered = driversReport("2026-12-01", "2026-12-15").by_driver;
+    expect(lines.map((l) => Number(l[11]))).toEqual(answered.map((d) => d.deliveries));
+    expect(answered.reduce((sum, d) => sum + d.deliveries, 0)).toBe(Number(deliveries));
     expect(lines.map((l) => l[3])).toContain("'=1+1");
     // Built from the report on screen: no second read.
     expect(asked).toHaveLength(1);
@@ -153,7 +160,11 @@ test("BO-17 DR19: a driver's name links to their page only for the roles that ca
     "href",
     "/fr/livreurs/00000000-0000-4000-8000-000000000001",
   );
-  await expect(table(page)).toContainText("Nom non renseigné");
+  // A closed account, for example: no page, so no link, with a name or without.
+  for (const name of ["Hatem Louati", "Nom non renseigné"]) {
+    await expect(table(page)).toContainText(name);
+    await expect(table(page).getByRole("link", { name })).toHaveCount(0);
+  }
 });
 
 test("BO-17 DR19: an accountant reads the names without links", async ({ page }) => {

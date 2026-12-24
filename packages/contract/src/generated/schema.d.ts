@@ -5561,6 +5561,8 @@ export interface components {
              * @description The account of the driver. It tells two drivers of the same name apart.
              */
             driver_id: string;
+            /** @description Whether the driver still has a page (screen A13). False for a closed account, for example. */
+            has_page: boolean;
             /** @description Missions finished in the period with a result, pickups and deliveries, as `missions` of `DriverPerformance`. */
             missions: components["schemas"]["ReportCount"];
             /** @description The name of the driver. Null when there is none, as after the account is closed. */
