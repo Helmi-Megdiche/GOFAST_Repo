@@ -12,9 +12,11 @@ export type ReportCounts = Omit<OrdersReportOut, "from" | "to" | "generated_at">
 export type ReportPeriod = { from: string; to: string };
 export type DriversReportOut = components["schemas"]["DriversReport"];
 export type DelaysReportOut = components["schemas"]["DelaysReport"];
+export type ResultsReportOut = components["schemas"]["ResultsReport"];
 export type DriverCounts = Omit<DriversReportOut, "from" | "to" | "generated_at">;
 /** What the database gives: `by_service` holds only the offers with an order. */
 export type DelayCounts = Omit<DelaysReportOut, "from" | "to" | "generated_at">;
+export type ResultCounts = Omit<ResultsReportOut, "from" | "to" | "generated_at">;
 /** `at`: nothing after this instant counts. */
 export type ReportRead = ReportPeriod & { at: string };
 
@@ -25,6 +27,8 @@ export interface ReportsPort {
   drivers(actor: Actor, q: ReportRead): Promise<DriverCounts>;
   /** `core.delays_report`: the orders whose promised time falls in the period and has passed. */
   delays(actor: Actor, q: ReportRead): Promise<DelayCounts>;
+  /** `core.results_report_missions` and `core.results_report_orders`: the missions of `drivers` and the orders of `delays`, by result. */
+  results(actor: Actor, q: ReportRead): Promise<ResultCounts>;
 }
 
 // The table of order moves has every state as a key, in the order of the contract's `OrderStatus`.
@@ -97,5 +101,12 @@ export class ReportsService {
         (service) => counts.by_service.find((r) => r.service === service) ?? { service, ...none },
       ),
     };
+  }
+
+  async resultsReport(actor: Actor, { from, to }: ReportPeriod): Promise<ResultsReportOut> {
+    this.checkPeriod({ from, to });
+    const at = this.now().toISOString();
+    const counts = await this.port.results(actor, { from, to, at });
+    return { from, to, generated_at: at, ...counts };
   }
 }

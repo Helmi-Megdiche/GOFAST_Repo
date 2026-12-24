@@ -1,0 +1,35 @@
+get:
+  operationId: getResultsReport
+  summary: The success and failures report for a period (screen A29)
+  description: >-
+    BO-17, DR32, T31. The success rate and the failure reasons, by zone and by driver. `missions` and `orders` are each one consistent read, both
+    up to `generated_at`. The days are days in Africa/Tunis, both included. Addition to the cahier (its table has no
+    report route). The CSV of the screen is made from this answer.
+    PROVISIONAL (XB12, the cahier sets none of these): `missions` counts what drivers did, by the rule and on the days of `getDriversReport`;
+    `orders` counts how the orders ended, by the rule and on the days of `getDelaysReport`, with the orders returned or lost that it leaves
+    out. Refusals: those of `getOrdersReport`.
+  tags: [reports]
+  x-roles: [management, operations, agent, logistics, customer_service, accountant, admin]
+  x-replay: none
+  x-cahier: addition
+  parameters:
+    - name: from
+      in: query
+      required: true
+      description: First day of the period (Africa/Tunis), included.
+      schema: { type: string, format: date }
+    - name: to
+      in: query
+      required: true
+      description: Last day of the period (Africa/Tunis), included.
+      schema: { type: string, format: date }
+  responses:
+    "200":
+      description: The report. A period with nothing gives zeros and empty lists.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/report.yaml#/ResultsReport" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

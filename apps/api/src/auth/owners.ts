@@ -170,14 +170,16 @@ const VEHICLES = new Set(["listVehicles", "createVehicle", "getVehicle", "update
 const DASHBOARD = new Set(["getDashboard"]);
 
 /**
- * BOR9 and XB3 (BO-17, DR32), BOR10 (GES-04, DR02) and RB1 (R706): figures over the whole platform. `core.orders_report`,
- * `core.drivers_report`, `core.delays_report`, `gestion.indicators`, `gestion.weekly_control` and `gestion.check_week` check the role again. XA9 (GES-05): the same for the journals and the ledger, checked
+ * BOR9, XB3 and XB12 (BO-17, DR32), BOR10 (GES-04, DR02) and RB1 (R706): figures over the whole platform. `core.orders_report`,
+ * `core.drivers_report`, `core.delays_report`, `core.results_report_missions`, `core.results_report_orders`, `gestion.indicators`,
+ * `gestion.weekly_control` and `gestion.check_week` check the role again. XA9 (GES-05): the same for the journals and the ledger, checked
  * again by `gestion.ledger_reader`. XA10: the trial balance and the month closing, checked again by the definers of 0143.
  */
 const REPORTS = new Set([
   "getOrdersReport",
   "getDriversReport",
   "getDelaysReport",
+  "getResultsReport",
   "getIndicators",
   "getAccountingJournal",
   "getAccountingLedger",

@@ -6128,6 +6128,57 @@
         "csv": {
           "onTimeRate": "Ponctualité"
         }
+      },
+      "results": {
+        "title": "Réussite et échecs",
+        "subtitle": "Taux et motifs, par zone et par livreur",
+        "note": "Courses : les missions (collectes et livraisons) terminées avec un résultat, comptées le jour de ce résultat. Une livraison qui échoue, même pour un seul colis, compte comme échouée. Chaque course échouée a un seul motif : le dernier donné, ou « Colis perdu » si le livreur n'en a pas donné. La zone est celle de la collecte pour une collecte, et celle de la livraison pour une livraison. Les commandes comptent le jour où leur heure promise arrive à échéance ; les commandes annulées ne sont pas comptées. Une commande livrée en partie compte comme livrée. « Non livrées » : en retour, retournées ou perdues. « En cours » : elles peuvent encore être livrées, et n'entrent pas dans le taux.",
+        "empty": "Aucune course ni commande sur cette période.",
+        "tiles": {
+          "missions": "Courses",
+          "success": "Réussite",
+          "successDetail": "Réussies : <succeeded></succeeded> sur <total></total>",
+          "failed": "Échecs",
+          "delivered": "Commandes livrées",
+          "orders": "Commandes attendues",
+          "ordersDetail": "Non livrées : <failed></failed>, en cours : <awaited></awaited>",
+          "deliveredDetail": "Livrées : <delivered></delivered> sur <total></total> terminées"
+        },
+        "cards": {
+          "reason": "Motifs d'échec",
+          "zone": "Par zone",
+          "driver": "Par livreur",
+          "delivery": "Commandes par zone de livraison"
+        },
+        "columns": {
+          "reason": "Motif",
+          "failedMissions": "Courses échouées",
+          "share": "Part",
+          "zone": "Zone",
+          "driver": "Livreur",
+          "missions": "Courses",
+          "succeeded": "Réussies",
+          "failed": "Échouées",
+          "orders": "Commandes",
+          "delivered": "Livrées",
+          "orderFailed": "Non livrées",
+          "awaited": "En cours"
+        },
+        "reasons": {
+          "recipientAbsent": "Absent",
+          "phoneUnreachable": "Injoignable",
+          "recipientRefused": "Colis refusé",
+          "addressIncorrect": "Adresse incorrecte",
+          "other": "Autre",
+          "lost": "Colis perdu"
+        },
+        "csv": {
+          "successRate": "Réussite",
+          "share": "Part des échecs",
+          "deliveredRate": "Taux de commandes livrées",
+          "reason": "motif",
+          "zone": "zone"
+        }
       }
     },
     "parcels": {

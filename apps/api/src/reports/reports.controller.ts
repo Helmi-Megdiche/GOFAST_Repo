@@ -7,6 +7,7 @@ import {
   type DriversReportOut,
   type OrdersReportOut,
   type ReportPeriod,
+  type ResultsReportOut,
 } from "./reports.service.ts";
 
 /** BO-17: the reports of screen A29. The guard has already checked the role (DR32) and the query against the contract. */
@@ -52,6 +53,20 @@ export class ReportsController {
   ): Promise<DelaysReportOut> {
     const report = await this.reports.delaysReport(req.actor!, { from: query.from, to: query.to });
     // The same rule for every report.
+    void reply.header("Cache-Control", "no-store");
+    return report;
+  }
+
+  @Get("results")
+  @HttpCode(200)
+  @Operation("getResultsReport")
+  async resultsReport(
+    @Query() query: ReportPeriod,
+    @Req() req: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ): Promise<ResultsReportOut> {
+    const report = await this.reports.resultsReport(req.actor!, { from: query.from, to: query.to });
+    // Names of people, as above.
     void reply.header("Cache-Control", "no-store");
     return report;
   }
