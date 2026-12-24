@@ -170,6 +170,17 @@ test("APP-01 a kept proof the server no longer takes: said, and a new code", asy
   await expect.poll(() => api.sent("POST /v1/phone-checks")).toHaveLength(2);
 });
 
+test("APP-01 a proof refused right after the code opens a fresh code step", async ({ page }) => {
+  const api = await fakeApi(page);
+  api.answers["POST /v1/app/sessions"] = () => refusal(422, "invalid", "phone_check_id");
+  await page.goto("/fr/connexion");
+  await askCode(page);
+  await typeCode(page, "123456");
+  await expect(page.getByRole("main")).toContainText(t.clientApp.signIn.newCode);
+  await expect.poll(() => api.sent("POST /v1/phone-checks")).toHaveLength(2);
+  await expect(page.getByRole("textbox")).toHaveValue("");
+});
+
 test("APP-01 another number drops the kept proof", async ({ page }) => {
   const api = await fakeApi(page);
   api.answers["POST /v1/app/sessions"] = () => "lost";

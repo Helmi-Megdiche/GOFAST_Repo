@@ -47,7 +47,8 @@ export function SignInScreen() {
   const [errors, setErrors] = useState<{ phone?: string; terms?: string }>({});
   const [code, setCode] = useState<string | null>(null);
   const [problem, setProblem] = useState<Problem>(null);
-  const [newCode, setNewCode] = useState(false);
+  /** Raised when a proof is refused: it opens a fresh code step, which sends a new code. */
+  const [refused, setRefused] = useState(0);
   const [busy, setBusy] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const form = useRef<HTMLFormElement>(null);
@@ -82,7 +83,7 @@ export function SignInScreen() {
     }
     setErrors({});
     setProblem(null);
-    setNewCode(false);
+    setRefused(0);
     const number = normalizePhone(phone);
     if (proof && proof.phone === number) {
       setBusy(true);
@@ -102,8 +103,7 @@ export function SignInScreen() {
         ? { phone: number, checkId }
         : null;
     if (result.status === "proofInvalid") {
-      // The code step sends a new code when it opens.
-      setNewCode(true);
+      setRefused((count) => count + 1);
       setCode(number);
       return;
     }
@@ -141,10 +141,11 @@ export function SignInScreen() {
         <ScreenHeader />
         <main id="main" className="flex flex-1 flex-col gap-4 px-4 pb-6 text-center">
           <Heading className="font-display text-2xl font-bold">{t("auth.code.title")}</Heading>
-          {newCode ? <Alert tone="info">{t("clientApp.signIn.newCode")}</Alert> : null}
+          {refused > 0 ? <Alert tone="info">{t("clientApp.signIn.newCode")}</Alert> : null}
           {/* The website's step; its "send again" link gets a 48 px target here. */}
           <div className="[&_p_button]:inline-flex [&_p_button]:min-h-12 [&_p_button]:items-center">
             <CodeVerification
+              key={refused}
               target={{ channel: "sms", value: code }}
               maskedTarget={maskPhone(code)}
               purpose="appSignIn"

@@ -9,6 +9,7 @@ import {
   MISSION_ACTIVE,
   holdReasonsOf,
   type HoldReason,
+  normalizePhone,
 } from "@fastgo/domain";
 import { PROVISIONAL } from "../provisional.ts";
 import { sql, type SQL } from "drizzle-orm";
@@ -392,6 +393,18 @@ export class OrdersRepo implements OrdersPort {
     return plan.customer ? this.definer(run) : run();
   }
 
+  /** APP-01: an account made by the Android app has no name; its first order gives it the sender's, if the phone is its own (0158). */
+  private async nameCustomer(
+    tx: Tx,
+    account: string,
+    sender: OrderPlan["body"]["sender"],
+    at: Date,
+  ): Promise<void> {
+    await tx.execute(
+      sql`select core.name_customer_from_order(${account}::uuid, ${normalizePhone(sender.phone)}, ${sender.name}, ${at.toISOString()}::timestamptz)`,
+    );
+  }
+
   /** The insert of `insert`, inside a transaction that already acts as `plan.actor`. */
   private async insertIn(tx: Tx, plan: OrderPlan): Promise<OrderOut> {
     const { actor, body, quote, at } = plan;
@@ -409,20 +422,14 @@ export class OrdersRepo implements OrdersPort {
         c.role === "merchant"
           ? { account: null, company: c.companyId }
           : { account: c.id, company: null };
+      if (owner.account) await this.nameCustomer(tx, owner.account, body.sender, at);
     } else {
       owner =
         actor.role === "merchant"
           ? { account: null, company: actor.accountId }
           : { account: actor.userId, company: null };
-      // APP-01: an account made by the Android app has no name, so its invoice would be issued to '-': the first order (with the bearer, or
-      // as a guest on a light account) names it, never over a name. Before the FOR SHARE below: two first orders at once must not both
-      // hold the share lock and then ask for this one.
-      if (actor.role === "individual")
-        await tx.execute(
-          sql`update core.accounts set full_name = btrim(${body.sender.name}), updated_at = ${at.toISOString()}::timestamptz
-                where id = ${actor.userId}::uuid and status = 'active' and coalesce(btrim(full_name), '') = ''
-                  and btrim(${body.sender.name}) <> ''`,
-        );
+      // Before the FOR SHARE below: two first orders at once must not both hold the share lock and then ask for this one.
+      if (owner.account) await this.nameCustomer(tx, owner.account, body.sender, at);
       // B1 (GH-23, RV-20): the status of the account is read again FOR SHARE inside the write transaction, before anything is written. The
       // read of the service is the early answer; this one is the guard: a close that committed in between is seen here, and one that comes
       // later waits for this transaction (the account row is always locked first).

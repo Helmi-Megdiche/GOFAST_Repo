@@ -480,6 +480,7 @@ describe("definer functions", () => {
       "mission_rounds", // BO-15 A07 (0138): the ordered rounds
       "move_parcel",
       "move_parcel_apply", // GH-38 SUI-04 (0058): the shared SQL of the staff return and the R503 return, internal
+      "name_customer_from_order", // APP-01 (0158): the first order names a nameless private account, fastgo_account_writer
       "offer_due", // BO-15 (0132): internal
       "offer_next_driver", // BO-15 (0132): internal, the offer the server makes
       "open_driver_registration",
@@ -942,6 +943,7 @@ describe("definer functions", () => {
           "guest_order_owner",
           "light_account_for_order",
           "order_phone_account",
+          "name_customer_from_order", // APP-01 (0158): the first order names a nameless private account of the sender's phone
           "app_customer_account", // APP-01 (0158): finds or makes the private account of a proved phone
           // MER6 (0076, PRO-01, EX12): the team definers, called by the app.
           "invite_member",

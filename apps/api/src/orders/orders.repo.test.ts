@@ -129,8 +129,7 @@ describe("GH-23 B1 RV-20: the account is read FOR SHARE inside the write transac
     await expect(closed.repo.insert(plan())).rejects.toMatchObject({ code: "ACCESS_DENIED" });
     expect(closed.statements.filter((t) => t.includes("insert into"))).toEqual([]);
     // APP-01: the one statement before it locks the same account row (it names an account that has no name), and only an active one.
-    expect(closed.statements[0]).toContain("update core.accounts set full_name");
-    expect(closed.statements[0]).toContain("status = 'active'");
+    expect(closed.statements[0]).toContain("core.name_customer_from_order");
     expect(closed.statements[1]).toContain("for share");
     // CONTROL: the same plan on an active account reaches the order insert.
     const active = planWith(pgError("23514", "x"));

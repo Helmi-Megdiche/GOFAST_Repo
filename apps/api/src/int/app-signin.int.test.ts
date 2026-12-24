@@ -356,6 +356,39 @@ describe("APP-01: POST /v1/app/sessions", () => {
     expect(await invoicedBuyer(first)).toBe("Premier Expéditeur");
   });
 
+  it("APP-01 an order sent for someone else does not name the account after them", async () => {
+    const [phone, other] = [nextPhone(), nextPhone()];
+    const { token } = await appSession(phone);
+    const place = async (sender: string, name: string, extra = {}) => {
+      const body = await orderBody(sender, extra);
+      body.sender.name = name;
+      const res = await call("POST", "/v1/orders", { body, bearer: token, key: randomUUID() });
+      expect(res.statusCode, res.body).toBe(201);
+    };
+    await place(other, "Une Autre Personne", { phone_check_id: await proof(other, "order") });
+    expect(await nameOf(phone)).toBeNull();
+    await place(phone, "Titulaire Test");
+    expect(await nameOf(phone)).toBe("Titulaire Test");
+  });
+
+  it("APP-01 a phone order typed by an agent names the account too, and its invoice", async () => {
+    const phone = nextPhone();
+    const { me } = await appSession(phone);
+    const agent = (
+      await q(
+        `insert into core.accounts (kind, role, full_name, phone_e164) values ('staff', 'agent', 'Agent Test', $1)
+         returning id, extract(epoch from sessions_valid_from)::text as valid_from`,
+        [nextPhone()],
+      )
+    ).rows[0];
+    const cookie = await new SessionStore(redis).create(agent.id, true, agent.valid_from);
+    const body = await orderBody(phone, { customer_id: me.user_id });
+    const res = await call("POST", "/v1/orders", { body, cookie, key: randomUUID() });
+    expect(res.statusCode, res.body).toBe(201);
+    expect(await nameOf(phone)).toBe("Expéditeur Test");
+    expect(await invoicedBuyer(res.json().id)).toBe("Expéditeur Test");
+  });
+
   it("APP-01 an order keeps the name an account already has", async () => {
     const who = await webAccount();
     const { token } = await appSession(who.phone);
