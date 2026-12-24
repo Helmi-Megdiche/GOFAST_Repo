@@ -94,6 +94,7 @@ export const driver = (over: Partial<S["RoundDriver"]> = {}): S["RoundDriver"] =
   active_missions: 1,
   eligible: true,
   refusals: [],
+  on_leave: false,
   ...over,
 });
 export const DRIVERS = {

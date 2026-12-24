@@ -729,6 +729,9 @@ function ConfirmPanel({
           code: () => <Ltr mono>{code}</Ltr>,
         })}
       </p>
+      {confirm.driver.reasons.includes("onLeave") ? (
+        <Alert tone="warning">{t("onLeave")}</Alert>
+      ) : null}
       {cash ? (
         <>
           <CashFigures cash={cash} confirm />

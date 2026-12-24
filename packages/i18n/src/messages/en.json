@@ -2970,6 +2970,7 @@
         "onDuty": "On duty",
         "free": "Free",
         "busy": "On a mission",
+        "onLeave": "On leave that day",
         "offDuty": "Off duty",
         "notAvailable": "No recent sign",
         "positionLost": "Position lost (iPhone)",
@@ -2995,6 +2996,7 @@
         "retry": "Send the same request again",
         "textOfferDelivery": "Offer the delivery of order <code></code> to {name} in the app. The driver has to accept it.",
         "textPhoneDelivery": "Record that {name} accepted the delivery of order <code></code> by phone. The parcels go out for delivery at once.",
+        "onLeave": "This driver has an approved leave on the day of this mission. You can still give it to them.",
         "titleApproval": "Approve going over the ceiling",
         "excess": "Excess",
         "approvalReason": "Reason for the approval",
@@ -7193,6 +7195,7 @@
         "others": "Cannot take it",
         "none": "No active driver account.",
         "noneEligible": "No driver can take it.",
+        "onLeave": "This driver has an approved leave on the day of this round. You can still give it to them.",
         "current": "Current driver",
         "blocked": "<reason></reason>: {count, plural, one {# stop} other {# stops}}",
         "missions": "{count, plural, one {# mission in progress} other {# missions in progress}}",
@@ -7208,7 +7211,8 @@
         "created": "Round created.",
         "saved": "Round saved.",
         "removed": "Round deleted.",
-        "given": "Round given to {name}."
+        "given": "Round given to {name}.",
+        "givenStillWaiting": "Round given to {name}. {count, plural, one {# stop is still waiting} other {# stops are still waiting}}: give it again."
       },
       "stopRefusal": "Stop {position}, <code></code>: <reason></reason>",
       "approveAlone": "The logistics manager can approve this order alone in Dispatch.",

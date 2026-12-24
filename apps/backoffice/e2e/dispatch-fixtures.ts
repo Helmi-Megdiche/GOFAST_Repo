@@ -128,6 +128,12 @@ export const D_OFF = driver({
   reasons: ["offDuty", "insuranceExpired"],
   vehicle_kind: "voiture",
 });
+export const D_LEAVE = driver({
+  driver_id: DRV_OK,
+  name: "Sami T.",
+  phone: "+21620111222",
+  reasons: ["onDuty", "free", "onLeave"],
+});
 export const DRIVERS = { items: [D_OK, D_CALL, D_LOST, D_OFF] };
 
 // R304 D8: a driver whom this mission takes over the merchant ceiling, one whose phone cannot be reached, one with room, one who has not
