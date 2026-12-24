@@ -28,7 +28,7 @@ export function HoursChart({ hours }: { hours: Hours }) {
             {t("today")}
           </span>
           <span className="flex items-center gap-1.5">
-            <span aria-hidden className="size-2.5 rounded-sm bg-line" />
+            <span aria-hidden className="size-2.5 rounded-sm bg-bar-past" />
             {t("lastWeek")}
           </span>
         </p>
@@ -38,7 +38,7 @@ export function HoursChart({ hours }: { hours: Hours }) {
           {hours.map((h) => (
             <div key={h.hour} className="flex h-full min-w-0 flex-1 items-end gap-px">
               <div
-                className="min-w-0 flex-1 bg-line"
+                className="min-w-0 flex-1 bg-bar-past"
                 style={{ height: h.last_week === null ? 0 : pct(h.last_week) }}
               />
               <div

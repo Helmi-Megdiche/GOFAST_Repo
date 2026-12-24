@@ -1,16 +1,18 @@
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { useLocale, useTranslations } from "use-intl";
-import { Alert, Avatar, Button, Icon } from "@fastgo/ui";
+import { Alert, Avatar, Button, Icon, useTheme } from "@fastgo/ui";
 import { useSession } from "@/components/require-session";
 import { driverAuthPort } from "@/lib/data";
 
 const ROW =
   "flex min-h-16 w-full items-center gap-3 border-0 border-b border-row-line bg-surface px-4 py-2.5 text-start text-ink no-underline";
 
-/** AL20, minimal in D0: the first name, the language row to AL22, sign out. */
+/** AL20, minimal in D0: the first name, the language row to AL22, the appearance row to AL21, sign out. */
 export function ProfileScreen() {
   const t = useTranslations("driverApp");
+  const theme = useTranslations("theme");
+  const { choice } = useTheme();
   const locale = useLocale();
   const navigate = useNavigate();
   const { pathname, search } = useLocation();
@@ -48,6 +50,19 @@ export function ProfileScreen() {
               <span className="text-xs text-muted" lang={locale}>
                 {t(`language.options.${locale}`)}
               </span>
+            </span>
+            <Icon name="cr" className="text-muted" />
+          </Link>
+        </li>
+        <li>
+          <Link
+            to={`/${locale}/apparence`}
+            state={{ from: `${pathname}${search}` }}
+            className={ROW}
+          >
+            <span className="flex flex-1 flex-col">
+              <span className="font-medium">{theme("title")}</span>
+              <span className="text-xs text-muted">{theme(choice)}</span>
             </span>
             <Icon name="cr" className="text-muted" />
           </Link>

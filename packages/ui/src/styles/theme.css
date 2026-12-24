@@ -102,6 +102,14 @@
   --color-on-inverse: var(--fg-on-inverse);
   --color-on-inverse-muted: var(--fg-on-inverse-muted);
   --color-accent-on-inverse: var(--fg-accent-on-inverse);
+  --color-inverse-edge: var(--fg-inverse-edge);
+  --color-sidebar: var(--fg-sidebar);
+  --color-sidebar-edge: var(--fg-sidebar-edge);
+  --color-selected: var(--fg-selected);
+  --color-on-selected: var(--fg-on-selected);
+  --color-solid: var(--fg-solid);
+  --color-bar: var(--fg-bar);
+  --color-bar-past: var(--fg-bar-past);
 
   --color-map: var(--fg-map);
   --color-map-road: var(--fg-map-road);

@@ -30,7 +30,7 @@ Icons in the sources are written `{i:name}`; the SVG paths are Lucide-style, 24 
 | `AL01` to `AL22`, `IP03` to `IP06` | Driver app | ml | L1 | Engineer 3 |
 | `AC01` to `AC23`, `IP01`, `IP02` | Client Android app | mc | L2 | later |
 
-Variants: `-Sombre` = dark mode (L2), `-EN` / `-AR` / `D1EN` / `D1AR` = language versions showing how English and RTL Arabic should look.
+Variants: `-Sombre` = dark mode (ESP-07, built), `-EN` / `-AR` / `D1EN` / `D1AR` = language versions showing how English and RTL Arabic should look.
 
 ## Mockup tokens (from `fg.css`)
 

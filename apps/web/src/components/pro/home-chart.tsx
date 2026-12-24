@@ -41,7 +41,7 @@ export function DeliveriesChart({ days }: { days: MerchantDashboard["deliveries_
                 <div
                   className={cn(
                     "relative w-full max-w-7 rounded-t-sm",
-                    index === best ? "bg-orange" : "bg-inverse",
+                    index === best ? "bg-orange" : "bg-bar",
                   )}
                   style={{ height: `${(day.delivered / top) * 100}%` }}
                 >

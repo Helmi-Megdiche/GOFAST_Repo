@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import type * as MapLibreModule from "maplibre-gl";
 import type { GeoJSONSource, Map as GlMap, Marker } from "maplibre-gl";
+import { useTheme } from "@fastgo/ui";
 import { nameKeys, ROADS_LAYER, streetStyle } from "@/lib/map/style";
 import { hasTiles } from "@/lib/map/tiles";
 import { TUNISIA_BOUNDS, type Pin } from "@/lib/order/map-pin";
@@ -131,6 +132,10 @@ function markerButton(): HTMLButtonElement {
   return button;
 }
 
+/** The colour of a token in the mode in force. */
+const tokenColor = (token: string) =>
+  getComputedStyle(document.documentElement).getPropertyValue(token).trim();
+
 const ZOOM_BUTTON =
   "flex size-10 items-center justify-center rounded-md border border-field-border bg-surface text-xl font-semibold text-ink hover:bg-fill-subtle";
 
@@ -185,17 +190,12 @@ export default function StreetMap({
       if (!hasWebGl() || !(await hasTiles())) return give();
       const gl = await loadMapLibre();
       if (!active || !box.current) return;
-      const tokens = getComputedStyle(document.documentElement);
       const { marker: pin, outline: shown, bounds: all, label: name } = latest.current;
       const fit = boundsOf([shown]) ?? all ?? TUNISIA_BOUNDS;
       viewed.current = shown;
       const created = new gl.Map({
         container: box.current,
-        style: streetStyle(
-          (token) => tokens.getPropertyValue(token).trim(),
-          locale,
-          window.location.origin,
-        ),
+        style: streetStyle(tokenColor, locale, window.location.origin),
         ...(pin
           ? { center: [pin.position.x, pin.position.y], zoom: PIN_ZOOM }
           : { bounds: corners(fit), fitBoundsOptions: { padding: 16 } }),
@@ -237,7 +237,7 @@ export default function StreetMap({
           type: "line",
           source: "outline",
           paint: {
-            "line-color": tokens.getPropertyValue("--fg-orange").trim(),
+            "line-color": tokenColor("--fg-orange"),
             "line-width": 1.5,
           },
         });
@@ -254,6 +254,16 @@ export default function StreetMap({
       setState(null);
     };
   }, [locale, t]);
+
+  // ESP-07: light or dark in place. The map keeps its view, its marker and its outline, whose orange is the same in both.
+  const { mode } = useTheme();
+  useEffect(() => {
+    if (!state) return;
+    for (const layer of streetStyle(tokenColor, locale, window.location.origin).layers)
+      for (const [name, value] of Object.entries(layer.paint ?? {}))
+        if (name.endsWith("-color"))
+          state.map.setPaintProperty(layer.id, name as "line-color", value);
+  }, [state, mode, locale]);
 
   const has = marker != null;
   const x = marker?.position.x;

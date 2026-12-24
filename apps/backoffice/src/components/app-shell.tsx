@@ -12,6 +12,7 @@ import { LiveProvider } from "./live";
 import { LocaleSwitcher } from "./locale-switcher";
 import { SignOutFailed } from "./guard-pages";
 import { useSession } from "./session";
+import { ThemeToggle } from "./theme-toggle";
 
 /**
  * The shell of every back-office page: the sidebar of the role (only what its DR rows allow, with no count badges: they are example
@@ -42,7 +43,10 @@ export function AppShell({
         closeLabel={t("shell.closeMenu")}
         footer={
           <UserMenu name={name} roleLabel={t(`roles.${role}`)} label={t("shell.user")}>
-            <LocaleSwitcher />
+            <div className="flex items-center justify-between gap-2">
+              <LocaleSwitcher />
+              <ThemeToggle />
+            </div>
             <Button
               size="sm"
               variant="secondary"

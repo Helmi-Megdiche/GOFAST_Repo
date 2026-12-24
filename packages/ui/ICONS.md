@@ -61,3 +61,5 @@ every Lucide icon and measuring pixel overlap, then reviewing the doubtful ones 
 | `ok`     | CircleCheck   | not in the mockup              | used by `Alert`                                |
 | `err`    | CircleAlert   | not in the mockup              | used by `Alert`                                |
 | `menu`   | Menu          | not in the mockup              | mobile menu (public site)                      |
+| `moon`   | Moon          | same idea (`.thb`)             | dark mode button                               |
+| `sun`    | Sun           | not in the mockup              | the same button, in dark mode                  |

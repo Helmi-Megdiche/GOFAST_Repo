@@ -595,12 +595,18 @@ test.describe("without JavaScript", () => {
   });
 });
 
-test("cmd chrome: no site nav, no footer, no dark-mode button", async ({ page }) => {
+test("cmd chrome: no site nav, no footer, the light or dark button from 720 px only", async ({
+  page,
+}) => {
   await page.goto("/fr/commander/expediteur");
   await expect(page.locator("header nav")).toHaveCount(0);
   await expect(page.locator("footer")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: /sombre|dark/i })).toHaveCount(0);
+  // ESP-07: the mockups W11 to W17 show it; a phone has no room beside the language and "Enregistrer et quitter".
+  const theme = page.getByRole("button", { name: /mode (sombre|clair)/ });
+  await expect(theme).toBeVisible();
   await shot(page, "cmd-chrome-fr-1440");
+  await page.setViewportSize({ width: 360, height: 800 });
+  await expect(theme).toBeHidden();
 });
 
 // ── Order logic (review of PR #5) ────────────────────────────────────────────────────────────

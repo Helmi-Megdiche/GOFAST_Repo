@@ -24,6 +24,8 @@ import {
   LocateFixed,
   Maximize,
   Menu,
+  Moon,
+  Sun,
   MapPin,
   Minus,
   MessageSquare,
@@ -109,6 +111,8 @@ export const ICONS = {
   ok: CircleCheck,
   err: CircleAlert,
   menu: Menu,
+  moon: Moon,
+  sun: Sun,
 } as const satisfies Record<string, LucideIcon>;
 
 export type IconName = keyof typeof ICONS;

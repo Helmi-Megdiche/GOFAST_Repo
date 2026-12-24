@@ -34,7 +34,7 @@ function ShellFrame() {
   const isStep = inMission || inHandover || inPermissions;
   return (
     <div className="flex min-h-dvh flex-col bg-page">
-      <header className="sticky top-0 z-30 flex h-[calc(3.5rem+var(--inset-top))] flex-none items-center bg-navy px-4 pt-[var(--inset-top)]">
+      <header className="sticky top-0 z-30 flex h-[calc(3.5rem+var(--inset-top))] flex-none items-center bg-inverse px-4 pt-[var(--inset-top)] shadow-[inset_0_-1px_0_var(--fg-inverse-edge)]">
         <Logo variant="on-dark" alt={t("logoAlt")} className="h-8" />
       </header>
       <main id="main" className="mx-auto flex w-full max-w-xl flex-1 flex-col">

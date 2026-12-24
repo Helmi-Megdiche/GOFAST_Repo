@@ -71,7 +71,7 @@ export function OffersSection({
           </Button>
         </div>
         {state === "unavailable" ? <Alert tone="warning">{c("pricesUnavailable")}</Alert> : null}
-        <ul className="grid border-t-2 border-navy sm:grid-cols-3">
+        <ul className="grid border-t-2 border-ink sm:grid-cols-3">
           {offers.map((offer) => (
             <li
               key={offer.code}
@@ -117,7 +117,7 @@ export function StepsSection() {
                 <span
                   aria-hidden="true"
                   className={`inline-flex size-9 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${
-                    index === 3 ? "bg-orange text-navy-deep" : "bg-navy text-white"
+                    index === 3 ? "bg-orange text-navy-deep" : "bg-solid text-white"
                   }`}
                 >
                   {index + 1}

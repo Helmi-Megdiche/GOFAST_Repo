@@ -4,7 +4,7 @@ import { Icon } from "@fastgo/ui";
 import { DRIVER_PIN_LENGTH } from "@fastgo/domain";
 
 const KEY =
-  "flex h-15 items-center justify-center rounded-lg border-0 bg-neutral-light text-2xl font-medium text-navy " +
+  "flex h-15 items-center justify-center rounded-lg border-0 bg-neutral-light text-2xl font-medium text-ink " +
   "cursor-pointer disabled:cursor-not-allowed disabled:opacity-50";
 
 export type PinEntry = {
@@ -117,7 +117,7 @@ export function PinPad({
           <span
             key={index}
             aria-hidden="true"
-            className={`flex h-16 w-14 items-center justify-center rounded-lg bg-white font-mono text-2xl text-navy ${
+            className={`flex h-16 w-14 items-center justify-center rounded-lg bg-surface font-mono text-2xl text-ink ${
               index === count && !locked
                 ? "border-2 border-orange"
                 : "border-[1.5px] border-field-border"

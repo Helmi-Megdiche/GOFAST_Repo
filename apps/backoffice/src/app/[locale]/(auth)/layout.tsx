@@ -9,7 +9,7 @@ export default async function AuthLayout({
 }: { children: ReactNode } & PageParams) {
   await resolveLocale(params);
   return (
-    <main id="main" className="flex min-h-screen items-center justify-center bg-navy-deep p-4">
+    <main id="main" className="flex min-h-screen items-center justify-center bg-inverse-deep p-4">
       <Card className="flex w-full max-w-[420px] flex-col gap-6 p-6 sm:p-8">
         <Logo variant="on-light" className="h-10 w-auto self-start" />
         {children}

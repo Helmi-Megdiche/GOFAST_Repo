@@ -132,6 +132,8 @@ const NAV_LABEL = {
   en: "Main navigation",
   ar: "التنقل الرئيسي",
 } as const;
+/** The header has another button, light or dark (ESP-07). */
+const burger = (page: Page) => page.locator('header button[aria-controls="mobile-menu"]');
 for (const code of ["fr", "ar", "en"] as const) {
   for (const width of [900, 1000, 1100, 1200, 1440]) {
     test(`header: one row, no overlap, no overflow at ${width}px (${code})`, async ({ page }) => {
@@ -173,10 +175,10 @@ for (const code of ["fr", "ar", "en"] as const) {
 
       const nav = page.getByRole("navigation", { name: NAV_LABEL[code] });
       if (width < 1100) {
-        await expect(page.locator("header").getByRole("button")).toBeVisible();
+        await expect(burger(page)).toBeVisible();
         await expect(nav).toBeHidden();
       } else {
-        await expect(page.locator("header").getByRole("button")).toBeHidden();
+        await expect(burger(page)).toBeHidden();
         await expect(nav.getByRole("link")).toHaveCount(5);
         expect(info.buttons).toHaveLength(2);
         expect(Math.round(info.logo)).toBe(width >= 1200 ? 42 : 32);
@@ -203,7 +205,7 @@ for (const code of ["fr", "ar"] as const) {
   test(`the mobile menu opens, shows links and closes with Escape (${code})`, async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 800 });
     await page.goto(`/${code}`);
-    const toggle = page.locator("header").getByRole("button");
+    const toggle = burger(page);
     await expect(toggle).toHaveAttribute("aria-expanded", "false");
     await toggle.click();
     await expect(toggle).toHaveAttribute("aria-expanded", "true");

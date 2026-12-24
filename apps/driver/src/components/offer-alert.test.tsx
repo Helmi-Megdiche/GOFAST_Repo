@@ -400,7 +400,7 @@ describe("AL05 alert component (LIV-03)", () => {
     it("shows no countdown and no progress bar, but still Accepter and Refuser", async () => {
       await render();
       expect(dialog()?.querySelector('[role="timer"]')).toBeNull();
-      expect(dialog()?.querySelector(".bg-navy-deep")).toBeNull();
+      expect(dialog()?.querySelector(".bg-inverse-deep")).toBeNull();
       expect(button(t.alert.accept)).toBeDefined();
       expect(button(t.alert.refuse)).toBeDefined();
     });

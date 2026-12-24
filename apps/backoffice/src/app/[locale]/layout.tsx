@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { hasLocale, NextIntlClientProvider } from "next-intl";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { localeDir } from "@fastgo/i18n";
+import { THEME_SCRIPT, ThemeSync } from "@fastgo/ui";
 import { SessionProvider } from "@/components/session";
 import { routing } from "@/i18n/routing";
 import { fontVariables } from "../fonts";
@@ -35,8 +36,13 @@ export default async function LocaleLayout({ children, params }: Props) {
 
   return (
     // The only place where lang and dir are set: dir="rtl" for Arabic, ltr otherwise.
-    <html lang={locale} dir={localeDir(locale)} className={fontVariables}>
+    <html lang={locale} dir={localeDir(locale)} className={fontVariables} suppressHydrationWarning>
+      <head>
+        {/* Light or dark before the first paint (ESP-07): it writes data-theme on <html>, hence suppressHydrationWarning. */}
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
       <body>
+        <ThemeSync />
         <a
           href="#main"
           className="sr-only focus:not-sr-only focus:fixed focus:start-2 focus:top-2 focus:z-50 focus:rounded-md focus:bg-surface focus:px-4 focus:py-2 focus:text-ink"
