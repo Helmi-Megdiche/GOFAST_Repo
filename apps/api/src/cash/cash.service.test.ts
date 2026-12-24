@@ -373,6 +373,10 @@ describe("LIV-08 R703 enterMissionCash", () => {
       [{ name: "reason_note", reason: "required" }],
     ]);
     expect(of("P0002")[0]).toBe("NOT_FOUND");
+    expect(of("22023", "monthClosed")).toEqual([
+      "STATE_CONFLICT",
+      [{ name: "status", reason: "notOpen" }],
+    ]); // GES-05: collected in a closed month
     expect(missionCashErrorOf(pg("55000"))?.fields).toEqual([
       { name: "status", reason: "notCancellable" },
     ]);

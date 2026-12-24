@@ -102,6 +102,7 @@ describe("refusalOf", () => {
     expect(refusalOf(422, body("RULE_REFUSED", "exceedsInvoice"))).toBe("exceedsInvoice");
     expect(refusalOf(422, body("RULE_REFUSED", "exceedsDue"))).toBe("exceedsDue");
     expect(refusalOf(422, body("RULE_REFUSED", "futureDate"))).toBe("futureDate");
+    expect(refusalOf(422, body("RULE_REFUSED", "monthClosed"))).toBe("monthClosed");
     expect(refusalOf(422, body("RULE_REFUSED", "cashSessionPayment"))).toBe("cashSessionPayment");
     expect(refusalOf(422, body("RULE_REFUSED", "infected"))).toBe("infected");
     expect(refusalOf(400, body("VALIDATION_FAILED", "tooLarge"))).toBe("tooLarge");

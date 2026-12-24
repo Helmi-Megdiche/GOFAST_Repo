@@ -117,3 +117,89 @@ export const LEDGER: Ledger = {
   ],
   next_cursor: null,
 };
+
+// XA10: the trial balance and the month closing. The clock of the specs is in November 2026.
+
+type Balance = components["schemas"]["AccountingBalance"];
+type BalanceLine = components["schemas"]["AccountingBalanceLine"];
+type Months = components["schemas"]["AccountingMonths"];
+type Closing = components["schemas"]["AccountingClosing"];
+type Checks = components["schemas"]["AccountingMonthChecks"];
+type Account = BalanceLine["account"];
+
+/** A debit balance is positive, a credit one negative. */
+const standing = (net: number): BalanceLine["opening"] => ({
+  amount_millimes: Math.abs(net),
+  side: net === 0 ? null : net > 0 ? "debit" : "credit",
+});
+const ROWS: [Account, string | null, number, number, number][] = [
+  ["customers", "411", 12_450_000, 1_638_000, 400_000],
+  ["bank", "532", 8_200_500, 400_000, 1_150_000],
+  ["revenue", "706", -15_300_000, 0, 1_375_630],
+  ["vat", "4366", -2_907_000, 0, 261_370],
+  ["stamp", "4367", -24_000, 0, 1_000],
+  ["cashDesk", null, 640_000, 312_500, 200_000],
+  ["driverCash", null, 215_000, 148_500, 312_500],
+  ["cashToAllocate", null, -93_000, 93_000, 148_500],
+  ["merchantCod", null, -3_181_500, 1_257_000, 0],
+  ["cashGap", null, 0, 0, 0],
+];
+const sides = (nets: number[]) => ({
+  debit_millimes: nets.filter((n) => n > 0).reduce((a, b) => a + b, 0),
+  credit_millimes: -nets.filter((n) => n < 0).reduce((a, b) => a + b, 0),
+});
+const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
+
+export const BALANCE: Balance = {
+  items: ROWS.map(([account, account_code, opening, debit, credit]) => ({
+    account,
+    account_code,
+    opening: standing(opening),
+    debit_millimes: debit,
+    credit_millimes: credit,
+    closing: standing(opening + debit - credit),
+  })),
+  opening: sides(ROWS.map((r) => r[2])),
+  movements: {
+    debit_millimes: sum(ROWS.map((r) => r[3])),
+    credit_millimes: sum(ROWS.map((r) => r[4])),
+  },
+  closing: sides(ROWS.map((r) => r[2] + r[3] - r[4])),
+};
+
+export const CLEAN: Checks = { open_cash_sessions: 0, undecided_counts: 0, ttn_pending: 0 };
+const party = (name: string) => ({ id: "b1000000-0000-4000-8000-000000000001", name });
+
+export const closing = (month: string, over: Partial<Closing> = {}): Closing => ({
+  month,
+  closed_by: party("Sami K."),
+  closed_at: "2026-11-05T09:30:00Z",
+  checks: CLEAN,
+  reopened: null,
+  ...over,
+});
+
+/** October is over and next to close; August and September are closed. */
+export const MONTHS: Months = {
+  closed_through: "2026-09-30",
+  next: { month: "2026-10", ended: true, checks: { ...CLEAN, ttn_pending: 2 } },
+  closings: [
+    closing("2026-09", { closed_at: "2026-10-06T08:15:00Z" }),
+    closing("2026-08", { closed_at: "2026-09-04T10:00:00Z" }),
+  ],
+};
+
+/** October was reopened, then nothing since: September is the newest month still closed. */
+export const REOPENED_MONTHS: Months = {
+  ...MONTHS,
+  closings: [
+    closing("2026-10", {
+      reopened: {
+        by: party("Leila M."),
+        at: "2026-11-09T14:05:00Z",
+        reason: "Avoir oublié sur la facture de Maison Rim.",
+      },
+    }),
+    ...MONTHS.closings,
+  ],
+};

@@ -46,7 +46,7 @@ PaymentCreateRequest:
     paid_on:
       type: string
       format: date
-      description: The day the money was received, a date in Africa/Tunis. Never after today (422 `futureDate`).
+      description: The day the money was received, a date in Africa/Tunis. Never after today (422 `futureDate`), nor in a closed accounting month (`monthClosed`).
 PaymentCancelRequest:
   type: object
   description: R608. Why the payment is canceled (a bounced cheque, an entry error). Kept with the payment.

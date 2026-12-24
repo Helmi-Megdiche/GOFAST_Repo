@@ -75,6 +75,10 @@ describe("FIN-08 refusals of contracts and payouts", () => {
       expect(merchantRefusalOf(409, error("STATE_CONFLICT", reason))).toBe(reason);
     expect(merchantRefusalOf(409, error("STATE_CONFLICT"))).toBe("stale");
     expect(merchantRefusalOf(422, error("RULE_REFUSED", "futureDate"))).toBe("futureDate");
+    expect(merchantRefusalOf(422, error("RULE_REFUSED", "monthClosed"))).toBe("monthClosed");
+    expect(merchantRefusalOf(409, error("STATE_CONFLICT", "monthClosed"))).toBe(
+      "tuesdayMonthClosed",
+    );
     expect(merchantRefusalOf(400, error("VALIDATION_FAILED", "required"))).toBe("required");
     expect(merchantRefusalOf(400, error("VALIDATION_FAILED", "other"))).toBe("invalid");
     expect(merchantRefusalOf(500, undefined)).toBeNull();

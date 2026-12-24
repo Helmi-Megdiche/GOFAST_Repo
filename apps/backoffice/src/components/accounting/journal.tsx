@@ -16,11 +16,11 @@ import { MoreFooter, usePagedList } from "../list";
 import { useRead } from "../orders/use-read";
 import { BAND, ReadCard, SourceLabel, TotalFigures } from "./parts";
 
-export function Journal({ filters }: { filters: BooksFilters }) {
+export function Journal({ filters, version }: { filters: BooksFilters; version: number }) {
   const query = journalQuery(filters);
   const { answer, reload } = useRead(
     (client) => fetchJournal(client, query),
-    `accounting-journal:${JSON.stringify(query)}`,
+    `accounting-journal:${version}:${JSON.stringify(query)}`,
   );
   return (
     <ReadCard answer={answer} reload={reload}>

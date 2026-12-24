@@ -14,11 +14,11 @@ import { MoreFooter, usePagedList } from "../list";
 import { useRead } from "../orders/use-read";
 import { BAND, Balance, Figure, ReadCard, SourceLabel, TotalFigures } from "./parts";
 
-export function Ledger({ filters }: { filters: BooksFilters }) {
+export function Ledger({ filters, version }: { filters: BooksFilters; version: number }) {
   const query = ledgerQuery(filters);
   const { answer, reload } = useRead(
     (client) => fetchLedger(client, query),
-    `accounting-ledger:${JSON.stringify(query)}`,
+    `accounting-ledger:${version}:${JSON.stringify(query)}`,
   );
   return (
     <ReadCard answer={answer} reload={reload}>
