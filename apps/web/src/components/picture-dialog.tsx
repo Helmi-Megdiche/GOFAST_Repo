@@ -27,7 +27,9 @@ export function PictureDialog({
 
   useEffect(() => {
     // After the dialog's own effect has opened it: the safe button takes the focus.
-    actions.current?.querySelector<HTMLButtonElement>('button[type="submit"]')?.focus();
+    actions.current
+      ?.querySelector<HTMLButtonElement>('button[type="submit"]:last-of-type')
+      ?.focus();
   }, []);
 
   return (

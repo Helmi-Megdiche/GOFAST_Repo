@@ -69,9 +69,8 @@ export function MessageFiles({ reference, files }: { reference: string; files: A
     }
     setOpening(null);
   };
-  /** The app: a `blob:` link does nothing in a WebView, so the phone's viewer opens the picture. */
+  /** The app: a `blob:` link does nothing in a WebView, so the phone's viewer opens the picture. The dialog closes itself (submit). */
   const openPicture = ({ name, blob }: Picture) => {
-    setPicture(null);
     setError(null);
     saveBlob(name, blob).catch((cause: unknown) => {
       if (alive.current) setError(saveError(cause));
@@ -130,7 +129,7 @@ export function MessageFiles({ reference, files }: { reference: string; files: A
           failedText={t("openFailed")}
           action={
             apiTransport()?.openFile ? (
-              <Button type="button" variant="ghost" onClick={() => openPicture(picture)}>
+              <Button type="submit" variant="ghost" onClick={() => openPicture(picture)}>
                 <Icon name="dl" />
                 {t("save")}
               </Button>

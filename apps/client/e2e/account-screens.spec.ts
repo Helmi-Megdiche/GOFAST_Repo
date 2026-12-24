@@ -218,9 +218,14 @@ test("APP-06 ESP-06: the picture of a claim is handed to the phone, not to a lin
   await openSignedIn(page, `/compte/reclamations/${claim.ref}`);
   await page.getByRole("button", { name: /colis\.jpg/ }).click();
   const save = page.getByRole("dialog").getByRole("button", { name: t.claims.detail.save });
+  await expect(
+    page.getByRole("dialog").getByRole("button", { name: t.claims.detail.close }),
+  ).toBeFocused();
   const saved = page.waitForEvent("download");
   await save.click();
   expect((await saved).suggestedFilename()).toBe("colis.jpg");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /colis\.jpg/ })).toBeFocused();
 });
 
 test("APP-06 R804: reply to a claim, and reopen a resolved one", async ({ page }) => {

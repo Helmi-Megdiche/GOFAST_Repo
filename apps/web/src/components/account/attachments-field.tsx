@@ -67,7 +67,7 @@ export function AttachmentsField({
         // Gone meanwhile (left, or signed out): nothing is queued or sent.
         if (!mounted.current) return false;
         setPhoto(null);
-        // A picture that cannot be read is queued as it is: refused, its row says so and stops the send.
+        // A picture that cannot be read is queued as it is: the API checks it, and a refused row stops the send.
         const name = `photo-${Date.now()}.jpg`;
         attachments.add([blob ? new File([blob], name, { type: "image/jpeg" }) : file]);
         return true;
