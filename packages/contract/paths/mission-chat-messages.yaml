@@ -1,0 +1,33 @@
+post:
+  operationId: sendMissionChatMessage
+  summary: Write to the customer
+  description: >-
+    ESP-07 (level 2). Addition to the cahier. Same scope as `getMissionChat`. Refusals, nothing written: 409 STATE_CONFLICT on `chat`,
+    `chatClosed` (no delivery is under way) or `chatFull` (this side has written 100 messages during this delivery); 429 after 20
+    messages in a minute from one account. All PROVISIONAL, the cahier is silent.
+  tags: [missions]
+  x-roles: [driver]
+  x-replay: key
+  x-cahier: addition
+  security: [{ sessionCookie: [] }, { driverBearer: [] }]
+  parameters:
+    - $ref: "../parameters.yaml#/MissionId"
+    - $ref: "../parameters.yaml#/IdempotencyKey"
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema: { $ref: "../schemas/chat.yaml#/ChatMessageInput" }
+  responses:
+    "201":
+      description: The message is stored.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/chat.yaml#/ChatMessageSent" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "404": { $ref: "../responses/errors.yaml#/NotFound" }
+    "409": { $ref: "../responses/errors.yaml#/StateConflictOrKeyReused" }
+    "429": { $ref: "../responses/errors.yaml#/TooManyAttempts" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

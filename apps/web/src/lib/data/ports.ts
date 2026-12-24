@@ -1,3 +1,4 @@
+import type { OrderChatView, SendChatResult } from "./chat";
 import type { Pin } from "../order/map-pin";
 import type { components } from "@fastgo/contract";
 import type { DriverDocumentCode, VehicleCode } from "./driver";
@@ -148,6 +149,20 @@ export interface OrdersPort {
    * another refusal reads as none. A cut, a 429 or a 5xx throws: the read failed.
    */
   getOrderDriver(session: Session, code: string): Promise<DeliveryDriverView | null>;
+  /**
+   * ESP-07: the chat with the driver of one order. Null and refusals as getOrderDriver; another
+   * refusal reads as a closed chat with nothing in it.
+   */
+  getOrderChat(session: Session, code: string): Promise<OrderChatView | null>;
+  /** Writes to the driver. `key` is the Idempotency-Key of this text. Never throws. */
+  sendOrderChatMessage(
+    session: Session,
+    code: string,
+    text: string,
+    key: string,
+  ): Promise<SendChatResult>;
+  /** Marks the driver's messages read up to `upTo`. Replay by state. Throws when it was not done. */
+  readOrderChat(session: Session, code: string, upTo: string): Promise<void>;
   /** R208: the tracking numbers of the orders whose new price waits for the merchant (P01). */
   listPricesToAnswer(session: Session): Promise<string[]>;
   /** SUI-01, public. Never throws: a failure is `unavailable`. */

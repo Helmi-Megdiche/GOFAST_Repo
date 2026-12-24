@@ -443,7 +443,12 @@ for (const locale of LOCALES) {
       await page.locator("#delivery-photo").setInputFiles(PHOTO);
       await expect(page.getByRole("img", { name: t.deliveryProof.photoPreview })).toBeVisible();
     }
-    const panel = (page: Page) => page.getByRole("status").first();
+    // The shell's chat notice (XC4) is a status too: not that one.
+    const panel = (page: Page) =>
+      page
+        .getByRole("status")
+        .filter({ hasNot: page.getByRole("link", { name: t.chat.read }) })
+        .first();
     const ask = (page: Page) => page.getByRole("button", { name: t.deliveryProof.agent.ask });
     const waitingSend = (page: Page) =>
       page.getByRole("button", { name: t.deliveryProof.agent.waiting });

@@ -1,0 +1,95 @@
+# ESP-07 (XC4, level 2; mockups AC13 "Écrire au livreur", C03 "Contacter le livreur"): the chat between the customer who ordered and the
+# driver during a delivery. PROVISIONAL (the cahier says "chat" and nothing else): 500 characters, 100 messages a side and a delivery,
+# 20 a minute, open during the delivery only, kept 30 days.
+ChatSide:
+  type: string
+  description: Who wrote. `customer` is the account that ordered, or anyone of the company that did (never which one).
+  enum: [customer, driver]
+ChatState:
+  type: string
+  description: >-
+    `open` from the departure (the driver accepts the delivery mission, LIV-05) until that mission ends (handed over, failed or taken back)
+    or the order ends. `closed` at any other time: nobody writes.
+  enum: [open, closed]
+OrderChatMessage:
+  type: object
+  required: [id, from, text, sent_at, earlier]
+  additionalProperties: false
+  properties:
+    id: { $ref: "common.yaml#/ResourceId" }
+    from: { $ref: "#/ChatSide" }
+    text: { type: string, minLength: 1, maxLength: 500 }
+    sent_at: { $ref: "common.yaml#/UtcTimestamp" }
+    earlier:
+      type: boolean
+      description: Written during an earlier delivery attempt of the order than the latest one that has messages or is open. Its driver may be another person.
+OrderChat:
+  type: object
+  description: The chat as the customer reads it. Never the driver's full name, phone or id.
+  required: [state, driver_first_name, unread, messages]
+  additionalProperties: false
+  properties:
+    state: { $ref: "#/ChatState" }
+    driver_first_name:
+      type: [string, "null"]
+      description: While `open`, as `DeliveryDriver.first_name`; null otherwise.
+    unread:
+      {
+        type: integer,
+        minimum: 0,
+        description: The driver's messages nobody on the customer's side has read.,
+      }
+    messages:
+      type: array
+      description: Every message of the order's deliveries still kept, oldest first.
+      items: { $ref: "#/OrderChatMessage" }
+MissionChatMessage:
+  type: object
+  required: [id, from, text, sent_at]
+  additionalProperties: false
+  properties:
+    id: { $ref: "common.yaml#/ResourceId" }
+    from: { $ref: "#/ChatSide" }
+    text: { type: string, minLength: 1, maxLength: 500 }
+    sent_at: { $ref: "common.yaml#/UtcTimestamp" }
+MissionChat:
+  type: object
+  description: >-
+    The chat as the driver reads it: this mission's messages only, never those another driver exchanged. No name, phone or account of the
+    customer. Once `closed`, `messages` is empty: the driver keeps nothing of it.
+  required: [state, unread, messages]
+  additionalProperties: false
+  properties:
+    state: { $ref: "#/ChatState" }
+    unread:
+      { type: integer, minimum: 0, description: The customer's messages the driver has not read. }
+    messages:
+      type: array
+      description: Oldest first.
+      items: { $ref: "#/MissionChatMessage" }
+ChatMessageInput:
+  type: object
+  required: [text]
+  additionalProperties: false
+  properties:
+    text:
+      type: string
+      minLength: 1
+      maxLength: 500
+      description: Trimmed by the server; blank after trimming answers 400 `required`.
+ChatMessageSent:
+  type: object
+  description: The message is stored. The text is not repeated, so the kept answer of the Idempotency-Key holds none of it.
+  required: [id, sent_at]
+  additionalProperties: false
+  properties:
+    id: { $ref: "common.yaml#/ResourceId" }
+    sent_at: { $ref: "common.yaml#/UtcTimestamp" }
+ChatReadInput:
+  type: object
+  required: [up_to]
+  additionalProperties: false
+  properties:
+    up_to:
+      allOf: [{ $ref: "common.yaml#/ResourceId" }]
+      description: The last message shown. Those of the other side up to it are read. An id that is not of this chat changes nothing.

@@ -21,7 +21,7 @@ import {
 } from "@/lib/data";
 import { liveChannel } from "@/lib/data/live-channel";
 import { usesApi } from "@/lib/data/api-domains";
-import { useLiveMissions } from "@/lib/live-missions";
+import { useLiveMissions, type LiveSignal } from "@/lib/live-missions";
 import { LIVE_POLL_MS, POLL_MS } from "@/lib/poll";
 
 type MissionsState = {
@@ -44,6 +44,10 @@ type MissionsState = {
   noteServerTime(serverNowIso: string): void;
   /** LIV-06, R402: the settled parcels (memory) and the offline queue, stored per driver (LIV-10), which sign-out keeps. */
   delivery: DeliveryMemory;
+  /** True while the live channel is up (always false on the mock). */
+  live: boolean;
+  /** XC4: hears the channel's `ready`, `resync` and other events through the one socket. Returns the way to stop. */
+  subscribeLive(listener: (signal: LiveSignal) => void): () => void;
 };
 
 const MissionsContext = createContext<MissionsState | null>(null);
@@ -107,10 +111,20 @@ export function MissionsProvider({ children }: { children: ReactNode }) {
     }
   }, [driverId, clock]);
 
+  const [listeners] = useState(() => new Set<(signal: LiveSignal) => void>());
+  const subscribeLive = useCallback(
+    (listener: (signal: LiveSignal) => void) => {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
+    },
+    [listeners],
+  );
+
   const live = useLiveMissions({
     enabled: usesApi("missions"),
     refresh,
     onSessionEnded: () => void driverAuthPort().restore(),
+    onSignal: (signal) => listeners.forEach((listener) => listener(signal)),
     ...liveChannel(),
   });
 
@@ -174,6 +188,8 @@ export function MissionsProvider({ children }: { children: ReactNode }) {
       serverNowMs,
       noteServerTime,
       delivery,
+      live,
+      subscribeLive,
     }),
     [
       duty,
@@ -187,6 +203,8 @@ export function MissionsProvider({ children }: { children: ReactNode }) {
       serverNowMs,
       noteServerTime,
       delivery,
+      live,
+      subscribeLive,
     ],
   );
   return <MissionsContext value={value}>{children}</MissionsContext>;

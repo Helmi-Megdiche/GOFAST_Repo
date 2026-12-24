@@ -8,6 +8,8 @@ import type { FileReader } from "../files/file-store.ts";
 import { ON_INVALID_INPUT, type InvalidInputHooks } from "../http/tokens.ts";
 import { PricingRepo } from "../pricing/pricing.repo.ts";
 import { PricingService } from "../pricing/pricing.service.ts";
+import { OrderChatController } from "./chat.controller.ts";
+import { OrderChatService } from "./chat.service.ts";
 import { OrderDriverController } from "./driver-view.controller.ts";
 import { OrderDriverService } from "./driver-view.service.ts";
 import { GUEST_SESSIONS, guestSessions } from "./guest-sessions.ts";
@@ -83,6 +85,7 @@ export function ordersOptions(deps: {
       OrdersController,
       OrderRatingsController,
       OrderDriverController,
+      OrderChatController,
       ...(proofs ? [OrderProofsController] : []),
     ],
     providers: [
@@ -90,6 +93,14 @@ export function ordersOptions(deps: {
       { provide: OrdersService, useValue: service },
       { provide: OrderRatingsService, useValue: new OrderRatingsService(deps.db, deps.now) },
       { provide: OrderDriverService, useValue: new OrderDriverService(deps.db, deps.now) },
+      {
+        provide: OrderChatService,
+        useValue: new OrderChatService(
+          deps.db,
+          { limiter: new RateLimiter(deps.redis), keys: new Keys(deps.authSecret) },
+          deps.now,
+        ),
+      },
       { provide: ON_INVALID_INPUT, useValue: hooks },
       ...(deps.guest
         ? [

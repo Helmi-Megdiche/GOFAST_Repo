@@ -2574,6 +2574,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/missions/{id}/chat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the chat with the customer
+         * @description ESP-07 (level 2, mockups AC13 and C03). Addition to the cahier (its route table names no chat). Only the signed-in driver's own delivery missions; another driver's, a pickup and an unknown one answer 404 alike. The staff have no access. The live channel says when to read again (`driver.message`). Answers `Cache-Control: no-store`.
+         */
+        get: operations["getMissionChat"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/missions/{id}/chat/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Write to the customer
+         * @description ESP-07 (level 2). Addition to the cahier. Same scope as `getMissionChat`. Refusals, nothing written: 409 STATE_CONFLICT on `chat`, `chatClosed` (no delivery is under way) or `chatFull` (this side has written 100 messages during this delivery); 429 after 20 messages in a minute from one account. All PROVISIONAL, the cahier is silent.
+         */
+        post: operations["sendMissionChatMessage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/missions/{id}/chat/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Mark the messages of the customer as read
+         * @description ESP-07 (level 2). Addition to the cahier. Same scope as `getMissionChat`. Replay by state. The other side is never told what was read.
+         */
+        put: operations["readMissionChat"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/missions/{id}/events": {
         parameters: {
             query?: never;
@@ -2740,6 +2800,66 @@ export interface paths {
          * @description R212. Free before the driver arrived, with a fee after, and after the pickup a claim instead. Replay by state: an order that is already canceled answers 200 again with no new event. Refusals, all with nothing written: 422 RULE_REFUSED `feeRequired` when `accepted_fee` is not the fee that applies now, or `accepted_fee_millimes` is not its amount (missing with `applies`, sent with `none`, or another number); 409 STATE_CONFLICT with the field `status` and the reason `claimOnly` (after the pickup) or `notCancellable` (a final state).
          */
         post: operations["cancelOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orders/{id}/chat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the chat with the driver
+         * @description ESP-07 (level 2, mockups AC13 and C03). Addition to the cahier (its route table names no chat). Same scope as `getOrder` for the two customer roles: an individual reads the orders of the account, a merchant those of the company; another account's order answers 404 like an unknown one. The recipient's link and the staff have no access. The live channel says when to read again (`order.message`). Answers `Cache-Control: no-store`.
+         */
+        get: operations["getOrderChat"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orders/{id}/chat/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Write to the driver
+         * @description ESP-07 (level 2). Addition to the cahier. Same scope as `getOrderChat`. Refusals, nothing written: 409 STATE_CONFLICT on `chat`, `chatClosed` (no delivery is under way) or `chatFull` (this side has written 100 messages during this delivery); 429 after 20 messages in a minute from one account. All PROVISIONAL, the cahier is silent.
+         */
+        post: operations["sendOrderChatMessage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orders/{id}/chat/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Mark the messages of the driver as read
+         * @description ESP-07 (level 2). Addition to the cahier. Same scope as `getOrderChat`. Replay by state. The other side is never told what was read.
+         */
+        put: operations["readOrderChat"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -5746,6 +5866,29 @@ export interface components {
             freight_millimes: components["schemas"]["Money"];
             total_millimes: components["schemas"]["Money"];
         };
+        ChatMessageInput: {
+            /** @description Trimmed by the server; blank after trimming answers 400 `required`. */
+            text: string;
+        };
+        /** @description The message is stored. The text is not repeated, so the kept answer of the Idempotency-Key holds none of it. */
+        ChatMessageSent: {
+            id: components["schemas"]["ResourceId"];
+            sent_at: components["schemas"]["UtcTimestamp"];
+        };
+        ChatReadInput: {
+            /** @description The last message shown. Those of the other side up to it are read. An id that is not of this chat changes nothing. */
+            up_to: components["schemas"]["ResourceId"];
+        };
+        /**
+         * @description Who wrote. `customer` is the account that ordered, or anyone of the company that did (never which one).
+         * @enum {string}
+         */
+        ChatSide: "customer" | "driver";
+        /**
+         * @description `open` from the departure (the driver accepts the delivery mission, LIV-05) until that mission ends (handed over, failed or taken back) or the order ends. `closed` at any other time: nobody writes.
+         * @enum {string}
+         */
+        ChatState: "open" | "closed";
         /**
          * @description H13 and R804. `archived` is derived: a resolved claim is archived from exactly 30 days after its closing (packages/domain claimStateOf), and is then read-only.
          * @enum {string}
@@ -7716,6 +7859,12 @@ export interface components {
             recipient_role: "agent" | "operations" | "logistics" | "customer_service" | "accountant" | "management";
             state: components["schemas"]["StaffAlertState"];
         };
+        /** @description `driver.message`: a message was written in the chat of one of the driver's own missions, by either side. Sent to that driver only. The app reads `GET /v1/missions/{id}/chat` again. */
+        LiveDriverMessage: {
+            from: components["schemas"]["ChatSide"];
+            /** Format: uuid */
+            mission_id: string;
+        };
         /** @description `driver.mission`: one of the signed-in driver's missions was created or changed state (an offer came in, was accepted, refused or expired, the driver arrived, the mission finished or staff removed him), or an agent validated a delivery of the mission by phone. Sent to that driver only. The app reads `GET /v1/missions` again at once: the offer, its stops and its countdown come from that read (`expires_at`, on the server's time), never from this frame. `expires_at` is here so a client can tell an offer with a delay from one without (null, R303 setting off). */
         LiveDriverMission: {
             /**
@@ -7765,7 +7914,7 @@ export interface components {
          * @description The names of `LiveEvent.name` sent today. A client ignores a name it does not know. `driver.mission` is the driver app's (LIVE3).
          * @enum {string}
          */
-        LiveEventName: "order.status" | "parcel.status" | "mission.status" | "alert.created" | "alert.updated" | "driver.mission" | "driver.position";
+        LiveEventName: "order.status" | "parcel.status" | "mission.status" | "alert.created" | "alert.updated" | "driver.mission" | "driver.position" | "order.message" | "driver.message";
         /** @description Sent every `heartbeat_seconds`. The session is checked again at the same time; an ended session closes the socket with 4401. */
         LiveHeartbeat: {
             /** Format: date-time */
@@ -7787,6 +7936,12 @@ export interface components {
             /** Format: uuid */
             order_id: string;
             status: components["schemas"]["MissionStatus"];
+        };
+        /** @description `order.message`: a message was written in the chat of one of the customer's orders, by either side. Sent to the account that ordered, or to everyone of the company that did. The page reads `GET /v1/orders/{id}/chat` again. */
+        LiveOrderMessage: {
+            from: components["schemas"]["ChatSide"];
+            /** Format: uuid */
+            order_id: string;
         };
         /** @description `order.status`: an order changed state (a row of its history). `from_status` is null for a first state. */
         LiveOrderStatus: {
@@ -8148,6 +8303,20 @@ export interface components {
             reason?: components["schemas"]["MissionCashReason"];
             reason_note?: string;
         };
+        /** @description The chat as the driver reads it: this mission's messages only, never those another driver exchanged. No name, phone or account of the customer. Once `closed`, `messages` is empty: the driver keeps nothing of it. */
+        MissionChat: {
+            /** @description Oldest first. */
+            messages: components["schemas"]["MissionChatMessage"][];
+            state: components["schemas"]["ChatState"];
+            /** @description The customer's messages the driver has not read. */
+            unread: number;
+        };
+        MissionChatMessage: {
+            from: components["schemas"]["ChatSide"];
+            id: components["schemas"]["ResourceId"];
+            sent_at: components["schemas"]["UtcTimestamp"];
+            text: string;
+        };
         /** @description The missions finished with a result, pickups and deliveries, counted as `DriverPerformance.missions`. */
         MissionCount: number;
         /** @description The driver is at the address. Moves the mission from `accepted` to `arrived`. */
@@ -8388,6 +8557,24 @@ export interface components {
             fee: components["schemas"]["CancelFee"];
             /** @description The amount charged, as stored when the order was canceled. Set exactly when `fee` is `applies`, otherwise null. */
             fee_millimes: components["schemas"]["Money"] | null;
+        };
+        /** @description The chat as the customer reads it. Never the driver's full name, phone or id. */
+        OrderChat: {
+            /** @description While `open`, as `DeliveryDriver.first_name`; null otherwise. */
+            driver_first_name: string | null;
+            /** @description Every message of the order's deliveries still kept, oldest first. */
+            messages: components["schemas"]["OrderChatMessage"][];
+            state: components["schemas"]["ChatState"];
+            /** @description The driver's messages nobody on the customer's side has read. */
+            unread: number;
+        };
+        OrderChatMessage: {
+            /** @description Written during an earlier delivery attempt of the order than the latest one that has messages or is open. Its driver may be another person. */
+            earlier: boolean;
+            from: components["schemas"]["ChatSide"];
+            id: components["schemas"]["ResourceId"];
+            sent_at: components["schemas"]["UtcTimestamp"];
+            text: string;
         };
         /** @description What "Valider la commande" sends. The server recomputes everything from the quote and the settings (RV-05): `accepted_total_millimes` must equal the total the customer saw, or the answer is QUOTE_EXPIRED (410) or RULE_REFUSED `quoteChanged`. */
         OrderCreate: {
@@ -16487,6 +16674,98 @@ export interface operations {
             500: components["responses"]["InternalError"];
         };
     };
+    getMissionChat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["MissionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The chat. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MissionChat"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    sendMissionChatMessage: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID chosen by the client for one attempt. Kept 24 h with a fingerprint of the request. Same key and same content returns the first answer and does nothing again (R202). Same key and other content gives 409 KEY_REUSED. A second call that arrives while the first is running waits for it and gets the same answer; if the first is still running after the wait (30 s), 409 STATE_CONFLICT with the field `request` and the reason `busy` (#193): ask again with the same key. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: components["parameters"]["MissionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatMessageInput"];
+            };
+        };
+        responses: {
+            /** @description The message is stored. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatMessageSent"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflictOrKeyReused"];
+            429: components["responses"]["TooManyAttempts"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    readMissionChat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["MissionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatReadInput"];
+            };
+        };
+        responses: {
+            /** @description Read. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
     createMissionEvent: {
         parameters: {
             query?: never;
@@ -16838,6 +17117,98 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["StateConflict"];
             422: components["responses"]["RuleRefused"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getOrderChat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["OrderId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The chat. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderChat"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    sendOrderChatMessage: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID chosen by the client for one attempt. Kept 24 h with a fingerprint of the request. Same key and same content returns the first answer and does nothing again (R202). Same key and other content gives 409 KEY_REUSED. A second call that arrives while the first is running waits for it and gets the same answer; if the first is still running after the wait (30 s), 409 STATE_CONFLICT with the field `request` and the reason `busy` (#193): ask again with the same key. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: components["parameters"]["OrderId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatMessageInput"];
+            };
+        };
+        responses: {
+            /** @description The message is stored. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatMessageSent"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["StateConflictOrKeyReused"];
+            429: components["responses"]["TooManyAttempts"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    readOrderChat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["OrderId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatReadInput"];
+            };
+        };
+        responses: {
+            /** @description Read. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
             500: components["responses"]["InternalError"];
         };
     };

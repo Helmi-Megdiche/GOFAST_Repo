@@ -91,6 +91,8 @@ LiveEventName:
       alert.updated,
       driver.mission,
       driver.position,
+      order.message,
+      driver.message,
     ]
 LiveOrderStatus:
   type: object
@@ -273,3 +275,26 @@ LiveDriverMission:
       type: [string, "null"]
       format: date-time
       description: The end of the offer (R303, offered + `mission_offer_seconds`); null when no delay is set or the mission was assigned by phone.
+
+# ---- ESP-07 (XC4): the chat of a delivery -----------------------------------------------------------------------------------------------------
+# Written by the database in the transaction of the message. Never the text nor a name: the app reads the chat again by REST.
+LiveOrderMessage:
+  type: object
+  description: >-
+    `order.message`: a message was written in the chat of one of the customer's orders, by either side. Sent to the account that ordered, or to
+    everyone of the company that did. The page reads `GET /v1/orders/{id}/chat` again.
+  required: [order_id, from]
+  additionalProperties: false
+  properties:
+    order_id: { type: string, format: uuid }
+    from: { $ref: "chat.yaml#/ChatSide" }
+LiveDriverMessage:
+  type: object
+  description: >-
+    `driver.message`: a message was written in the chat of one of the driver's own missions, by either side. Sent to that driver only. The app
+    reads `GET /v1/missions/{id}/chat` again.
+  required: [mission_id, from]
+  additionalProperties: false
+  properties:
+    mission_id: { type: string, format: uuid }
+    from: { $ref: "chat.yaml#/ChatSide" }

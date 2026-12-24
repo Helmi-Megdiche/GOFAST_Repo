@@ -1445,6 +1445,13 @@
    "prs": [551]
   },
   {
+   "id": "XC4",
+   "group": "borest",
+   "title": "Chat between the customer who ordered and the driver, during the delivery",
+   "state": "done",
+   "prs": [562]
+  },
+  {
    "id": "XC6",
    "group": "borest",
    "title": "Tracking notices by WhatsApp first, SMS as the fallback, on a fake (SUI-07)",

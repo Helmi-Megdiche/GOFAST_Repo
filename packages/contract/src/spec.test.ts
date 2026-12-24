@@ -1280,6 +1280,9 @@ describe("GH-49 driver routes", () => {
         "getDriverHistoryDay",
         "getDriverPlanning",
         "getDriverSession",
+        "getMissionChat", // ESP-07 (XC4), as the two below
+        "readMissionChat",
+        "sendMissionChatMessage",
         "listCashSessions",
         "listDevices",
         "listMissions",
@@ -2918,6 +2921,49 @@ describe("GH-223 P1b dispatch queue, driver suggestions, driver profile, phone a
     expect(Object.keys(props("RecipientRating"))).toEqual(["state", "stars"]);
   });
 
+  it("ESP-07 XC4: the chat is between the customer who ordered and the driver of the mission; no staff, no link, no phone, no name of the customer", () => {
+    for (const [side, who] of [
+      ["Order", ["individual", "merchant"]],
+      ["Mission", ["driver"]],
+    ] as const) {
+      const base = `/v1/${side.toLowerCase()}s/{id}/chat`;
+      const all = [
+        [`get${side}Chat`, "GET", base, "none"],
+        [`send${side}ChatMessage`, "POST", `${base}/messages`, "key"],
+        [`read${side}Chat`, "PUT", `${base}/read`, "state"],
+      ];
+      for (const [id, method, path, replay] of all) {
+        const o = find(id!);
+        expect([o.method, o.path, o.op["x-replay"], o.op["x-cahier"]]).toEqual([
+          method,
+          path,
+          replay,
+          "addition",
+        ]);
+        expect([...(rolesOf(id!) as string[])].sort(), id).toEqual([...who]);
+      }
+    }
+    expect(Object.keys(props("OrderChat"))).toEqual([
+      "state",
+      "driver_first_name",
+      "unread",
+      "messages",
+    ]);
+    expect(Object.keys(props("OrderChatMessage"))).toEqual([
+      "id",
+      "from",
+      "text",
+      "sent_at",
+      "earlier",
+    ]);
+    expect(Object.keys(props("MissionChat"))).toEqual(["state", "unread", "messages"]);
+    expect(Object.keys(props("MissionChatMessage"))).toEqual(["id", "from", "text", "sent_at"]);
+    // The answer kept for the Idempotency-Key and the live events hold no text.
+    expect(Object.keys(props("ChatMessageSent"))).toEqual(["id", "sent_at"]);
+    expect(Object.keys(props("LiveOrderMessage"))).toEqual(["order_id", "from"]);
+    expect(Object.keys(props("LiveDriverMessage"))).toEqual(["mission_id", "from"]);
+  });
+
   it("SUI-06: the driver of a delivery under way is read by the two customer roles or the recipient's link, never by the tracking", () => {
     const mine = find("getOrderDriver");
     const link = find("getRecipientLinkDriver");
@@ -4199,7 +4245,7 @@ describe("LIVE2: the events of the back office on /v1/live (BO-05, BO-06, R303, 
     created_at: "2026-12-18T19:00:00Z",
   };
 
-  it("the names sent today are the four of LIVE2, RA7's, the driver's of LIVE3 and the map's of BOR1, and each matches the name pattern of LiveEvent", () => {
+  it("the names sent today are the four of LIVE2, RA7's, the driver's of LIVE3, the map's of BOR1 and the chat's of XC4, and each matches the name pattern of LiveEvent", () => {
     expect(schemas.LiveEventName?.enum).toEqual([
       "order.status",
       "parcel.status",
@@ -4208,6 +4254,8 @@ describe("LIVE2: the events of the back office on /v1/live (BO-05, BO-06, R303, 
       "alert.updated",
       "driver.mission",
       "driver.position",
+      "order.message",
+      "driver.message",
     ]);
     for (const n of schemas.LiveEventName?.enum as string[])
       expect(n).toMatch(/^[a-z][a-z_]*(\.[a-z][a-z_]*)+$/);

@@ -1,6 +1,16 @@
 import { expect, test } from "@playwright/test";
 import { FIXTURE_MISSIONS } from "../src/lib/data/fixtures/missions";
-import { LOCALES, SAMI, checkScreen, fill, goOnDuty, putMissions, signIn, text } from "./helpers";
+import {
+  LOCALES,
+  SAMI,
+  checkScreen,
+  fill,
+  goOnDuty,
+  putMissions,
+  signIn,
+  text,
+  noChat,
+} from "./helpers";
 
 /** Hrefs written out here on purpose: a test that built them with the app's own helper would agree with any bug in it. */
 const ROUTES = {
@@ -26,6 +36,7 @@ for (const locale of LOCALES) {
       page,
     }) => {
       await signIn(page, locale.code);
+      await noChat(page);
       await goOnDuty(page, locale.code);
 
       const current = page.getByRole("article");

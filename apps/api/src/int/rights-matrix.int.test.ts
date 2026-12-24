@@ -610,6 +610,40 @@ async function agentParcel() {
       ),
   };
 }
+/** ESP-07: a new order of `owner` with an accepted delivery mission of a new driver, and one message of `from` in its chat. */
+async function openChat(owner: Actor, from: "customer" | "driver") {
+  const order = await newOrder(owner);
+  const d = await driverActor();
+  const mission = (
+    await q(
+      `insert into core.missions (order_id, driver_id, kind, status, offered_at, accepted_at)
+       values ($1, $2, 'delivery', 'accepted', now(), now()) returning id`,
+      [order.id, d.id],
+    )
+  ).rows[0].id as string;
+  const message = (
+    await q(
+      `insert into core.delivery_messages (order_id, mission_id, sender, author_id, body, sent_at)
+       values ($1, $2, $3, $4, 'Message', $5) returning id`,
+      [
+        order.id,
+        mission,
+        from,
+        from === "driver" ? d.id : owner.id,
+        new Date(clock.now).toISOString(),
+      ],
+    )
+  ).rows[0].id as string;
+  return { d, order: order.id, mission, message };
+}
+const chatState = async (order: string) =>
+  JSON.stringify(
+    (
+      await q("select id, read_at from core.delivery_messages where order_id = $1 order by seq", [
+        order,
+      ])
+    ).rows,
+  );
 const missionState = async (id: string) =>
   JSON.stringify(
     (
@@ -1323,6 +1357,77 @@ const DEFS: Record<string, Def> = {
       method: "GET",
       url: `/v1/orders/${(actor.role === "merchant" ? shared.merchantOrder : shared.individualOrder).id}/driver`,
     }),
+  },
+  // ESP-07: the chat of a delivery under way, the customer's side on an order of their own and the driver's on a mission of theirs.
+  getOrderChat: {
+    success: 200,
+    prepare: async (actor) => ({
+      method: "GET",
+      url: `/v1/orders/${(actor.role === "merchant" ? shared.merchantOrder : shared.individualOrder).id}/chat`,
+    }),
+  },
+  readOrderChat: {
+    success: 204,
+    prepare: async (actor) => {
+      const { order, message } = await openChat(ownerOf(actor), "driver");
+      return {
+        method: "PUT",
+        url: `/v1/orders/${order}/chat/read`,
+        body: { up_to: message },
+        snapshot: () => chatState(order),
+      };
+    },
+  },
+  sendOrderChatMessage: {
+    success: 201,
+    prepare: async (actor) => {
+      const { order } = await openChat(ownerOf(actor), "driver");
+      return {
+        method: "POST",
+        url: `/v1/orders/${order}/chat/messages`,
+        body: { text: "Bonjour" },
+        key: randomUUID(),
+        snapshot: () => chatState(order),
+      };
+    },
+  },
+  getMissionChat: {
+    success: 200,
+    prepare: async (actor) => {
+      const { d, mission } = await openChat(actors.individual!, "customer");
+      return {
+        method: "GET",
+        url: `/v1/missions/${mission}/chat`,
+        cookie: actor.role === "driver" ? d.cookie : undefined,
+      };
+    },
+  },
+  readMissionChat: {
+    success: 204,
+    prepare: async (actor) => {
+      const { d, order, mission, message } = await openChat(actors.individual!, "customer");
+      return {
+        method: "PUT",
+        url: `/v1/missions/${mission}/chat/read`,
+        body: { up_to: message },
+        cookie: actor.role === "driver" ? d.cookie : undefined,
+        snapshot: () => chatState(order),
+      };
+    },
+  },
+  sendMissionChatMessage: {
+    success: 201,
+    prepare: async (actor) => {
+      const { d, order, mission } = await openChat(actors.individual!, "customer");
+      return {
+        method: "POST",
+        url: `/v1/missions/${mission}/chat/messages`,
+        body: { text: "Bonjour" },
+        key: randomUUID(),
+        cookie: actor.role === "driver" ? d.cookie : undefined,
+        snapshot: () => chatState(order),
+      };
+    },
   },
   rateOrder: {
     success: 200,

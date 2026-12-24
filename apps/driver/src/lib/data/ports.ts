@@ -667,3 +667,31 @@ export interface ActivityPort {
   /** The whole list of the days the driver cannot work: it replaces the previous one. Replay by state. */
   setUnavailableDays(days: string[]): Promise<ActivityResult<Planning>>;
 }
+
+/** ESP-07 (XC4): the chat with the person who ordered, during a delivery (contract `MissionChat`). No name, phone or account of theirs. */
+export type ChatMessage = {
+  id: string;
+  from: "customer" | "driver";
+  text: string;
+  /** ISO UTC. */
+  sentAt: string;
+};
+export type MissionChat = {
+  state: "open" | "closed";
+  /** The customer's messages the driver has not read. */
+  unread: number;
+  /** Oldest first; empty once closed. */
+  messages: ChatMessage[];
+};
+export type ChatRefusal = "failed" | "tooMany" | "chatFull" | "chatClosed";
+export type ChatSendResult =
+  { ok: true; id: string; sentAt: string } | { ok: false; reason: ChatRefusal };
+
+export interface ChatPort {
+  /** Null: the chat could not be read (lost answer, ended session, unexpected shape). */
+  read(missionId: string): Promise<MissionChat | null>;
+  /** `key` is the Idempotency-Key: the same for a retry of the same text. Nothing is queued: `failed` is never sent later by itself. */
+  send(missionId: string, text: string, key: string): Promise<ChatSendResult>;
+  /** The customer's messages up to `upTo` are read. False: not stored, ask again. */
+  markRead(missionId: string, upTo: string): Promise<boolean>;
+}
