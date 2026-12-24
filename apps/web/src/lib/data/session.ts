@@ -85,6 +85,11 @@ export function sessionEpoch(): number {
   return epoch;
 }
 
+/** Compared before and after an await: it changes when the session ends or another person signs in. */
+export function sessionMark(): string {
+  return `${epoch}:${getSession()?.accountId ?? ""}`;
+}
+
 /**
  * Api mode: the session the server just answered. Another person than the stored copy means the
  * order draft is not theirs (personal data and a phone_check_id, GH-125): it goes. A guest who

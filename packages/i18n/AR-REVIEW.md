@@ -5424,6 +5424,7 @@ native-speaker review before release (CLAUDE.md).
 | `common.from` | ابتداءً من | À partir de | [ ] |
 | `common.home` | الرئيسية | Accueil | [ ] |
 | `common.loading` | جارٍ التحميل… | Chargement… | [ ] |
+| `common.noViewer` | لا يوجد تطبيق على هذا الهاتف يمكنه فتح هذا الملف. | Aucune application de ce téléphone ne peut ouvrir ce fichier. | [ ] |
 | `common.notAvailableYet` | هذا القسم غير متاح بعد. | Cette section n’est pas encore disponible. | [ ] |
 | `common.pricesUnavailable` | لا يمكن عرض الأسعار حاليًا. | Les prix ne peuvent pas être affichés pour le moment. | [ ] |
 | `common.skipToContent` | انتقل إلى المحتوى | Aller au contenu | [ ] |

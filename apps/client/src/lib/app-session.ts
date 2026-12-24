@@ -7,6 +7,7 @@ import { sharedAuthPort } from "@/lib/data";
 import { setTilesOrigin } from "@/lib/map/tiles";
 import { createAppFetch, isPublicRoute } from "./app-fetch";
 import { createDevTokenVault } from "./dev-token-vault";
+import { clearingFiles, clearOpenedFiles, openFile } from "./file-viewer";
 import { createMockSession } from "./mock-session";
 import { createClientSession, type ClientSession } from "./session";
 
@@ -14,9 +15,13 @@ function create(): ClientSession {
   if (__FG_MOCK__) return createMockSession();
   // A DEV build in a plain browser: same origin (the vite proxy), the token in sessionStorage.
   const browser = __FG_DEV__ && !Capacitor.isNativePlatform();
-  const tokens = createSessionToken({
-    vault: browser ? createDevTokenVault() : createKeystoreVault({ prefix: "gofast.client." }),
-  });
+  const tokens = clearingFiles(
+    createSessionToken({
+      vault: browser ? createDevTokenVault() : createKeystoreVault({ prefix: "gofast.client." }),
+    }),
+  );
+  // APP-04: a file left open when the app was killed.
+  void clearOpenedFiles();
   // Null: every call fails as "unavailable" and nothing is sent.
   const origin = browser
     ? window.location.origin
@@ -27,7 +32,11 @@ function create(): ClientSession {
   // APP-03: the street map file comes from that server too.
   if (origin) setTilesOrigin(origin);
   // Before the first client of the website's data layer is made.
-  setApiTransport({ baseUrl: origin ?? "", fetch: createAppFetch({ tokens, send }) });
+  setApiTransport({
+    baseUrl: origin ?? "",
+    fetch: createAppFetch({ tokens, send }),
+    openFile,
+  });
   return createClientSession({ tokens, auth: sharedAuthPort() });
 }
 

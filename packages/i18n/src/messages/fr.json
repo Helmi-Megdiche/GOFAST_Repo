@@ -244,7 +244,8 @@
     "from": "À partir de",
     "notAvailableYet": "Cette section n’est pas encore disponible.",
     "pricesUnavailable": "Les prix ne peuvent pas être affichés pour le moment.",
-    "breadcrumb": "Fil d'Ariane"
+    "breadcrumb": "Fil d'Ariane",
+    "noViewer": "Aucune application de ce téléphone ne peut ouvrir ce fichier."
   },
   "languageSwitcher": {
     "label": "Langue"

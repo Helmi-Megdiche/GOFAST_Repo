@@ -21,6 +21,11 @@ A Vite SPA in Capacitor, set up as apps/driver. App id `tn.gofast.client`, name 
 - A proved number whose sign-in got a 429, a 500 or no answer keeps its proof in memory (`screens/sign-in.tsx`): the next tap retries it, with no second SMS.
 - A display copy without a token is signed out. Storage keys: `fg.client.locale`, `fg.client.welcomed`, the website's `fg.mock.session` (display copy) and `fg.theme`.
 
+## Files (APP-04)
+- A link or `<img>` on `/v1` has no session here: use `ApiFileButton` / `ApiImage` (`@/components/api-file`). A caller of `createApiClient` that wants bytes sends `Accept: application/octet-stream`.
+- `lib/file-viewer.ts` and `FileViewerPlugin.java`: one file in `cache/opened/`, emptied at start and whenever the token is set or cleared.
+- Screens that need a person go under the `SignedIn` layout route.
+
 ## Screens
 AC01 to AC11 (base, home, order in five screens, confirmation), AC19, AC22, AC23, legal documents, not found.
 

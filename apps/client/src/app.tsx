@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from "react-router";
 import { getSession } from "@/lib/data/session";
 import { AndroidBack } from "~/components/android-back";
 import { LocaleLayout } from "~/components/locale-layout";
+import { SignedIn } from "~/components/signed-in";
 import { TabShell } from "~/components/tab-shell";
 import { readStoredLocale, wasWelcomed } from "~/lib/locale";
 import { AccountScreen } from "~/screens/account";
@@ -48,12 +49,18 @@ export function App({ ready }: { ready: boolean }) {
             <Route index element={<HomeScreen />} />
             <Route path="compte" element={<AccountScreen />} />
           </Route>
-          <Route path="commander" element={<OrderLayout />}>
-            <Route index element={<OrderIndex />} />
-            {ORDER_SCREENS.map(([path, screen]) => (
-              // Keyed: each screen mounts its own heading, which then takes the focus.
-              <Route key={path} path={path} element={<OrderScreen key={path} screen={screen} />} />
-            ))}
+          <Route element={<SignedIn />}>
+            <Route path="commander" element={<OrderLayout />}>
+              <Route index element={<OrderIndex />} />
+              {ORDER_SCREENS.map(([path, screen]) => (
+                // Keyed: each screen mounts its own heading, which then takes the focus.
+                <Route
+                  key={path}
+                  path={path}
+                  element={<OrderScreen key={path} screen={screen} />}
+                />
+              ))}
+            </Route>
           </Route>
           <Route path="bienvenue" element={<WelcomeScreen />} />
           <Route path="connexion" element={<SignInScreen />} />

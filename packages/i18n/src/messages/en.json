@@ -244,7 +244,8 @@
     "from": "From",
     "notAvailableYet": "This section is not available yet.",
     "pricesUnavailable": "Prices cannot be shown right now.",
-    "breadcrumb": "Breadcrumb"
+    "breadcrumb": "Breadcrumb",
+    "noViewer": "No app on this phone can open this file."
   },
   "languageSwitcher": {
     "label": "Language"
