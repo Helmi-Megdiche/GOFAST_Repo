@@ -67,7 +67,9 @@ function Form({
     setFailure(null);
     // Only the days still in the planning are sent: a day that rolled out of it is dropped.
     const days = planning.days.filter((d) => chosen.has(d.day)).map((d) => d.day);
-    const result = await activityPort().setUnavailableDays(days);
+    const result = await activityPort()
+      .setUnavailableDays(days)
+      .catch(() => ({ ok: false, reason: "unavailable" }) as const);
     if (result.ok) {
       markSaved(driverId);
       const idx = (window.history.state as { idx?: number } | null)?.idx ?? 0;

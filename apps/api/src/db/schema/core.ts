@@ -808,6 +808,42 @@ export const driverZones = core.table(
   (t) => [primaryKey({ columns: [t.driverId, t.zoneId] })],
 );
 
+/** LIV-11 (0154): the weekly hours of a driver, 1 = Monday, Africa/Tunis; written by the definers only, as the next two. */
+export const driverShifts = core.table(
+  "driver_shifts",
+  {
+    driverId: uuid("driver_id")
+      .notNull()
+      .references(() => accounts.id),
+    weekday: smallint("weekday").notNull(),
+    startTime: time("start_time").notNull(),
+    endTime: time("end_time").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.driverId, t.weekday] })],
+);
+/** LIV-11 (0154): where, on that weekday; among the driver's own zones. */
+export const driverShiftZones = core.table(
+  "driver_shift_zones",
+  {
+    driverId: uuid("driver_id").notNull(),
+    weekday: smallint("weekday").notNull(),
+    zoneId: uuid("zone_id").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.driverId, t.weekday, t.zoneId] })],
+);
+/** LIV-11 (0154): a day the driver said they cannot work. */
+export const driverUnavailableDays = core.table(
+  "driver_unavailable_days",
+  {
+    driverId: uuid("driver_id")
+      .notNull()
+      .references(() => accounts.id),
+    day: date("day").notNull(),
+    createdAt: tstz("created_at").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.driverId, t.day] })],
+);
+
 /** BOR5 R505 (0094): the decision on the fee of one failed pickup, append-only; written by the definers only. */
 export const pickupFees = core.table("pickup_fees", {
   missionId: uuid("mission_id")

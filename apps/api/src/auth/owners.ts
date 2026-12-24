@@ -399,6 +399,9 @@ const DRIVER = new Set([
   "getDriverPerformance",
   // ESP-07: `core.driver_ratings` reads the stored role (DR19) and answers 404 itself.
   "getDriverRatings",
+  // LIV-11: `core.driver_planning` and `core.set_driver_shifts` read the stored role (DR19) and answer 404 themselves.
+  "getDriverPlanningForStaff",
+  "setDriverWeeklyHours",
 ]);
 
 /**
@@ -413,6 +416,11 @@ const DUTY = new Set(["getDriverDuty", "setDriverDuty"]);
  */
 const MISSIONS = new Set([
   "listMissions",
+  // LIV-11 (0154): the history, the planning and the days a driver cannot work are the caller's own (`core.own_driver`).
+  "getDriverHistory",
+  "getDriverHistoryDay",
+  "getDriverPlanning",
+  "setDriverUnavailableDays",
   "acceptMission",
   "refuseMission",
   "createMissionEvent",

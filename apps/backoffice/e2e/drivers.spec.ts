@@ -1266,7 +1266,7 @@ test("LIV-11 A13 the planning card: the week with hours and zones, then only the
   const { api } = await open(page, "operations", D_SAMI);
   const card = planningCard(page);
   await expect(card.locator("[data-weekday]")).toHaveCount(7);
-  await expect(weekday(card, 1)).toContainText("Lundi08:00 à 17:00");
+  await expect(weekday(card, 1)).toContainText("Lundi08 h 00 à 17 h 00");
   await expect(weekday(card, 1)).toContainText("Les Berges du Lac, Zone fermée");
   await expect(weekday(card, 5)).toContainText("Repos");
   await expect(weekday(card, 6)).toContainText("Aucune zone précisée");
@@ -1412,7 +1412,7 @@ test("LIV-11 A13 closing with changes asks first; without changes it closes", as
   await dialogOf(page).getByRole("button", { name: "Annuler" }).click();
   await dialogOf(page).getByRole("button", { name: "Quitter" }).click();
   await expect(dialogOf(page)).toBeHidden();
-  await expect(weekday(planningCard(page), 2)).toContainText("08:00 à 17:00");
+  await expect(weekday(planningCard(page), 2)).toContainText("08 h 00 à 17 h 00");
   expect(puts(api)).toEqual([]);
 });
 

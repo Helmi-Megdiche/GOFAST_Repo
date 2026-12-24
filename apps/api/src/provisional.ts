@@ -195,6 +195,8 @@ export const PROVISIONAL = {
    * states it (`DriverPerformance`, `DriverCash`).
    */
   driverPageDays: 30,
+  /** LIV-11 (AL19), PROVISIONAL (cahier silent): the days of a driver's planning, today included. The contract states it (`DriverPlanning`). */
+  planningDays: 14,
   /** ESP-07, PROVISIONAL (cahier silent): the days after the end of an order during which its sender can rate the delivery. */
   ratingDays: 30,
   /** ESP-07, PROVISIONAL (cahier silent): the latest ratings of a driver the staff page reads. The contract states it (`DriverRatings`). */

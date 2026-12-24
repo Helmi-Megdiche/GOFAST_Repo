@@ -12,6 +12,7 @@ import {
   weekdayOf,
   type DriverPlanning,
   type PlanningDay,
+  timeOfDay,
 } from "@/lib/planning";
 import { DateOnly, DateTime, Name, Names } from "../format";
 import { Loading, ReadError } from "../orders/read-states";
@@ -117,8 +118,8 @@ function Week({ planning, zones }: { planning: DriverPlanning; zones: Zone[] | n
             <>
               <span>
                 {t.rich("hours", {
-                  start: () => <Ltr>{shift.start_time}</Ltr>,
-                  end: () => <Ltr>{shift.end_time}</Ltr>,
+                  start: () => <Ltr>{timeOfDay(shift.start_time, locale)}</Ltr>,
+                  end: () => <Ltr>{timeOfDay(shift.end_time, locale)}</Ltr>,
                 })}
               </span>
               <span className="text-muted">

@@ -1,4 +1,5 @@
 import type { components } from "@fastgo/contract";
+import { formatDate, type Locale } from "@fastgo/i18n";
 
 // LIV-11 (XC5, screen A13): the weekly hours of a driver and the coming days, as the card shows and the dialog edits them.
 
@@ -8,6 +9,10 @@ export type PlanningDay = components["schemas"]["PlanningDay"];
 
 /** 1 is Monday, 7 is Sunday (the contract's `Weekday`). */
 export const WEEKDAYS = [1, 2, 3, 4, 5, 6, 7] as const;
+
+/** A Tunis wall time (`HH:MM`) in the shared time format ("09 h 00" in French). */
+export const timeOfDay = (time: string, locale: Locale): string =>
+  formatDate(`2000-01-01T${time}:00+01:00`, locale, "time");
 
 /** Monday to Sunday: the shift of each weekday, null for a day off. */
 export const weekOf = (shifts: readonly WeeklyShift[]) =>

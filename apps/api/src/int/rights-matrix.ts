@@ -334,6 +334,9 @@ export const ROWS: Row[] = [
       read("getDriverPerformance"),
       // ESP-07: the latest ratings of a driver (screen A13).
       read("getDriverRatings"),
+      // LIV-11: the weekly hours and the planning of a driver (screen A13).
+      read("getDriverPlanningForStaff"),
+      write("setDriverWeeklyHours"),
     ],
     // The scans of the papers are read in the documents library: row DR31, narrowed by kind (documents.int.test.ts).
   },
@@ -623,6 +626,11 @@ export const ROWS: Row[] = [
       read("listMissions"),
       write("acceptMission"),
       write("refuseMission"),
+      // LIV-11: the driver's own history and planning.
+      read("getDriverHistory"),
+      read("getDriverHistoryDay"),
+      read("getDriverPlanning"),
+      write("setDriverUnavailableDays"),
     ],
   },
   {
