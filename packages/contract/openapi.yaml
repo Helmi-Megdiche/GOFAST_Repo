@@ -253,6 +253,10 @@ paths:
     $ref: paths/fleet-expense.yaml
   /v1/drivers/{id}/performance:
     $ref: paths/driver-performance.yaml
+  /v1/drivers/{id}/planning:
+    $ref: paths/driver-planning.yaml
+  /v1/drivers/{id}/weekly-hours:
+    $ref: paths/driver-weekly-hours.yaml
   /v1/drivers/{id}/ratings:
     $ref: paths/driver-ratings.yaml
   /v1/drivers/{id}/cash:
@@ -317,6 +321,14 @@ paths:
     $ref: paths/driver-session.yaml
   /v1/driver/duty:
     $ref: paths/driver-duty.yaml
+  /v1/driver/history:
+    $ref: paths/driver-history.yaml
+  /v1/driver/history/{day}:
+    $ref: paths/driver-history-day.yaml
+  /v1/driver/planning:
+    $ref: paths/driver-own-planning.yaml
+  /v1/driver/unavailable-days:
+    $ref: paths/driver-unavailable-days.yaml
   /v1/devices:
     $ref: paths/devices.yaml
   /v1/devices/{id}:

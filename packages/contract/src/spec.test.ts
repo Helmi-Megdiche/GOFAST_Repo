@@ -1258,6 +1258,9 @@ describe("GH-49 driver routes", () => {
         "deleteSession",
         "getCashSession",
         "getDriverDuty",
+        "getDriverHistory",
+        "getDriverHistoryDay",
+        "getDriverPlanning",
         "getDriverSession",
         "listCashSessions",
         "listDevices",
@@ -1265,6 +1268,7 @@ describe("GH-49 driver routes", () => {
         "refuseMission",
         "requestAgentValidation",
         "setDriverDuty",
+        "setDriverUnavailableDays",
       ].sort(),
     );
     expect(op("getMe")?.op.security).toBeUndefined();
@@ -2672,6 +2676,7 @@ describe("GH-223 P1b dispatch queue, driver suggestions, driver profile, phone a
       "getDriver",
       "getDriverCash",
       "getDriverPerformance",
+      "getDriverPlanningForStaff",
       "getDriverProfile",
       "getDriverRatings",
       "getDriversReport", // XB3: /v1/reports/drivers
@@ -2682,6 +2687,7 @@ describe("GH-223 P1b dispatch queue, driver suggestions, driver profile, phone a
       "listDrivers",
       "listRoundDrivers",
       "openDriverPhoneRegistration",
+      "setDriverWeeklyHours",
       "updateDriverProfile",
     ]);
   });
@@ -4196,6 +4202,7 @@ describe("LIVE2: the events of the back office on /v1/live (BO-05, BO-06, R303, 
       ["noDriverFound", "R303", "logistics"],
       ["claimAnswerLate", "R804", "customer_service"],
       ["vehiclePaperEnding", "R302", "logistics"],
+      ["driverUnavailable", "R302", "logistics"],
     ];
     expect(pairs.map((p) => p[0]).sort()).toEqual(
       [...(schemas.StaffAlertKind?.enum as string[])].sort(),
