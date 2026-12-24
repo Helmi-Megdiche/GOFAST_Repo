@@ -1,0 +1,219 @@
+RoundStatus:
+  type: string
+  description: >-
+    Worked out from the stops, never stored. `unassigned`: no driver yet ("Sans livreur"). `planned`: given to a driver, nothing started.
+    `inProgress`: at least one stop is `arrived`, `done` or `failed` and one is still to do. `done`: the round has a driver and no stop is left to do.
+  enum: [unassigned, planned, inProgress, done]
+RoundStopState:
+  type: string
+  description: >-
+    Where a stop stands. `waiting`: the order waits for a driver for this leg. `accepted`, `arrived`: the mission of the stop. `done`: the mission
+    ended with its result (parcels picked up, or all handed over). `failed`: it ended without it (failed pickup, a parcel not delivered or lost).
+    `gone`: the stop has no mission in this round and the order no longer waits (given to a driver outside the round, canceled, lost).
+  enum: [waiting, accepted, arrived, done, failed, gone]
+RoundStopRef:
+  type: object
+  required: [order_id, leg]
+  additionalProperties: false
+  properties:
+    order_id: { $ref: "common.yaml#/ResourceId" }
+    leg: { $ref: "common.yaml#/MissionKind" }
+RoundName:
+  type: string
+  minLength: 1
+  maxLength: 60
+  pattern: "\\S"
+  description: The name the dispatcher gives, "Lac" for example. Not unique. Never a customer's personal data.
+RoundWrite:
+  type: object
+  description: What the dispatcher decides about a round; the stops are in the order of the round.
+  required: [name, start_at, stops]
+  additionalProperties: false
+  properties:
+    name: { $ref: "#/RoundName" }
+    start_at:
+      description: The planned start. Its day in Africa/Tunis is the day of the round.
+      $ref: "common.yaml#/UtcTimestamp"
+    stops:
+      type: array
+      minItems: 1
+      maxItems: 50
+      description: The same order and leg twice is a 400. 50 is PROVISIONAL.
+      items: { $ref: "#/RoundStopRef" }
+RoundUpdate:
+  type: object
+  required: [name, start_at, stops, revision]
+  additionalProperties: false
+  properties:
+    name: { $ref: "#/RoundName" }
+    start_at: { $ref: "common.yaml#/UtcTimestamp" }
+    stops:
+      type: array
+      minItems: 1
+      maxItems: 50
+      items: { $ref: "#/RoundStopRef" }
+    revision: { $ref: "#/RoundRevision" }
+RoundRevision:
+  type: integer
+  minimum: 1
+  description: Goes up by one at every change of the round by staff. A write with an old one is refused (`roundChanged`).
+RoundAssignmentCreate:
+  type: object
+  required: [driver_id, revision]
+  additionalProperties: false
+  properties:
+    driver_id: { $ref: "common.yaml#/ResourceId" }
+    revision: { $ref: "#/RoundRevision" }
+RoundDriverRef:
+  type: object
+  required: [driver_id, name, vehicle_kind]
+  additionalProperties: false
+  properties:
+    driver_id: { $ref: "common.yaml#/ResourceId" }
+    name: { type: string }
+    vehicle_kind:
+      oneOf: [{ $ref: "driver.yaml#/VehicleKind" }, { type: "null" }]
+RoundSummary:
+  type: object
+  required: [id, name, start_at, status, driver, stop_count, done_count, waiting_count]
+  additionalProperties: false
+  properties:
+    id: { $ref: "common.yaml#/ResourceId" }
+    name: { $ref: "#/RoundName" }
+    start_at: { $ref: "common.yaml#/UtcTimestamp" }
+    status: { $ref: "#/RoundStatus" }
+    driver:
+      oneOf: [{ $ref: "#/RoundDriverRef" }, { type: "null" }]
+    stop_count:
+      type: integer
+      minimum: 0
+      description: Every stop but those `gone`.
+    done_count:
+      type: integer
+      minimum: 0
+      description: The stops `done`. A `failed` stop is not one.
+    waiting_count:
+      type: integer
+      minimum: 0
+      description: The stops `waiting`, which `POST /v1/rounds/{id}/driver` would give.
+RoundList:
+  type: object
+  required: [day, items]
+  additionalProperties: false
+  properties:
+    day:
+      type: string
+      format: date
+      description: The day answered, in Africa/Tunis.
+    items:
+      type: array
+      description: By start, then name.
+      items: { $ref: "#/RoundSummary" }
+RoundStop:
+  type: object
+  required:
+    [order_id, leg, tracking_number, state, place, contact_name, window, parcel_count, ended_at]
+  additionalProperties: false
+  properties:
+    order_id: { $ref: "common.yaml#/ResourceId" }
+    leg: { $ref: "common.yaml#/MissionKind" }
+    tracking_number: { $ref: "common.yaml#/TrackingNumber" }
+    state: { $ref: "#/RoundStopState" }
+    place:
+      description: Where the driver goes, the sender's address for a pickup and the recipient's for a delivery.
+      $ref: "dispatch-map.yaml#/MapStop"
+    contact_name:
+      type: string
+      description: The sender for a pickup, the recipient for a delivery. Staff only.
+    window:
+      description: The slot of the leg. On a new delivery try, the one the recipient picked (R503). Null when a delivery has none.
+      oneOf: [{ $ref: "#/RoundWindow" }, { type: "null" }]
+    parcel_count: { type: integer, minimum: 0 }
+    ended_at:
+      description: When the mission of the stop ended, for `done` and `failed`; else null.
+      oneOf: [{ $ref: "common.yaml#/UtcTimestamp" }, { type: "null" }]
+RoundWindow:
+  type: object
+  required: [start_at, end_at]
+  additionalProperties: false
+  properties:
+    start_at: { $ref: "common.yaml#/UtcTimestamp" }
+    end_at: { $ref: "common.yaml#/UtcTimestamp" }
+Round:
+  type: object
+  required: [id, name, start_at, status, driver, revision, editable, stops]
+  additionalProperties: false
+  properties:
+    id: { $ref: "common.yaml#/ResourceId" }
+    name: { $ref: "#/RoundName" }
+    start_at: { $ref: "common.yaml#/UtcTimestamp" }
+    status: { $ref: "#/RoundStatus" }
+    driver:
+      oneOf: [{ $ref: "#/RoundDriverRef" }, { type: "null" }]
+    revision: { $ref: "#/RoundRevision" }
+    editable:
+      type: boolean
+      description: False once the day of the round is over (Africa/Tunis). Every write is then refused with `roundOver`.
+    stops:
+      type: array
+      items: { $ref: "#/RoundStop" }
+RoundDriver:
+  type: object
+  description: An active driver account judged for the `waiting` stops of a round, all together.
+  required: [driver_id, name, phone, on_duty, vehicle_kind, active_missions, eligible, refusals]
+  additionalProperties: false
+  properties:
+    driver_id: { $ref: "common.yaml#/ResourceId" }
+    name: { type: string }
+    phone: { $ref: "common.yaml#/PhoneE164" }
+    on_duty: { type: boolean }
+    vehicle_kind:
+      oneOf: [{ $ref: "driver.yaml#/VehicleKind" }, { type: "null" }]
+    active_missions: { type: integer, minimum: 0 }
+    eligible:
+      type: boolean
+      description: >-
+        True when `refusals` is empty. R304 is judged here stop by stop; the total of the round is judged when it is given, so an eligible driver
+        can still be refused with `cashCeiling`.
+    refusals:
+      type: array
+      description: Why not, one row per reason, with how many of the waiting stops it blocks. Never `positionLost` or `callOnly` (the dispatcher calls the driver).
+      items: { $ref: "#/RoundDriverRefusal" }
+RoundDriverRefusal:
+  type: object
+  required: [reason, stop_count]
+  additionalProperties: false
+  properties:
+    reason: { $ref: "dispatch.yaml#/DispatchDriverReason" }
+    stop_count: { type: integer, minimum: 1 }
+RoundDriverList:
+  type: object
+  required: [items]
+  additionalProperties: false
+  properties:
+    items:
+      type: array
+      description: The eligible ones first, then on duty, then fewest missions, then name.
+      items: { $ref: "#/RoundDriver" }
+RoundLabel:
+  type: object
+  description: The open round an order is in, for the dispatch queue.
+  required: [id, name, start_at]
+  additionalProperties: false
+  properties:
+    id: { $ref: "common.yaml#/ResourceId" }
+    name: { $ref: "#/RoundName" }
+    start_at: { $ref: "common.yaml#/UtcTimestamp" }
+MissionRound:
+  type: object
+  description: BO-15. The place of a mission in the round of the driver.
+  required: [round_id, name, position, stop_count]
+  additionalProperties: false
+  properties:
+    round_id: { $ref: "common.yaml#/ResourceId" }
+    name: { $ref: "#/RoundName" }
+    position:
+      type: integer
+      minimum: 1
+      description: From 1, in the order the dispatcher set; the stops `gone` are not counted.
+    stop_count: { type: integer, minimum: 1 }
