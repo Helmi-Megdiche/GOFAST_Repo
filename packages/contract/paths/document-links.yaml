@@ -1,0 +1,38 @@
+get:
+  operationId: listDocumentLinks
+  summary: Find what a new document can be linked to
+  description: >-
+    Addition to the cahier (GES-02, DR31), for `createDocument`: at most 10 orders, customers or drivers for one kind, with a label. An
+    order: its tracking number starts with `q`. A customer: the name contains `q`, or the phone is exactly `q` (a member's phone for a
+    company), local (8 digits) or E.164; a closed private account is never here; for
+    `contract`, merchant companies only, the closed ones left out. A driver: the name contains `q`. The answer holds names and tracking numbers only, never a
+    phone. 403 for a kind the role may not add: `order_document` agent, logistics, customer_service, admin; `customer_document` agent,
+    customer_service, accountant, admin; `contract` accountant, admin; `driver_document` logistics, admin, hr; `vehicle_document` logistics,
+    admin. Management and operations get 403. PROVISIONAL: hr finds a driver by name here, to file a document (DR31),
+    although the drivers list is closed to it (DR19). It opens no document: nothing is added, removed or erased, and no period (`keep_months`)
+    applies.
+  tags: [documents]
+  x-roles: [agent, logistics, customer_service, accountant, admin, hr]
+  x-replay: none
+  x-cahier: addition
+  parameters:
+    - name: kind
+      in: query
+      required: true
+      description: The kind of the document to add.
+      schema: { $ref: "../schemas/document.yaml#/DocumentUploadKind" }
+    - name: q
+      in: query
+      required: true
+      description: The text to look for. Trimmed; only spaces finds nothing.
+      schema: { type: string, minLength: 2, maxLength: 100 }
+  responses:
+    "200":
+      description: At most 10 matches.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/document.yaml#/DocumentLinkOptionList" }
+    "400": { $ref: "../responses/errors.yaml#/ValidationFailed" }
+    "401": { $ref: "../responses/errors.yaml#/AuthRequired" }
+    "403": { $ref: "../responses/errors.yaml#/AccessDenied" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

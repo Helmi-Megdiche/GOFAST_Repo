@@ -8,6 +8,7 @@ import { formatMillimes } from "@fastgo/i18n/format";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { runStaffAlerts } from "../alerts/staff-alerts.ts";
 import { Db } from "../db/index.ts";
+import { runOfferTimeouts } from "../dispatch/offer-timeouts.ts";
 import { runWeightSms } from "../dispatch/weight-sms.ts";
 import { MemoryFileStore } from "../files/file-store.ts";
 import { bundledSpecPath } from "../http/spec.ts";
@@ -298,7 +299,7 @@ describe("R208 RA9 the hold", () => {
     const free = await refused();
     ok(await weigh(held.parcels[0]!, 5000));
     await ready((await env.driver()).id);
-    await env.q("select core.run_offer_timeouts($1::timestamptz)", [env.iso()]);
+    await runOfferTimeouts(workerDb, () => new Date(env.iso()));
     expect(await activeDelivery(free.order)).toHaveLength(1);
     expect(await activeDelivery(held.order)).toEqual([]);
   });

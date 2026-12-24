@@ -306,6 +306,7 @@ describe("definer functions", () => {
       "assign_mission", // GH-26 (0028): the staff definers of dispatch and incidents, owned by fastgo_order_writer
       "attach_claim_files", // GH-413 (0110): internal, the writers of a message call it
       "auto_confirm_order",
+      "auto_dispatch_state", // BO-15 (0132): internal, the one rule of automatic dispatch
       "can_reset_password",
       "cancel_order",
       "cash_weight_price_moved", // R208 (0129): a trigger function
@@ -340,6 +341,7 @@ describe("definer functions", () => {
       "create_contact_request",
       "create_contract", // MER1 (0068)
       "create_customer", // BOR7 (0095): owned by fastgo_account_writer, called by the app
+      "create_document", // GES-02 (0133)
       "create_driver", // RA1 (0106): the driver definers below are owned by fastgo_driver_writer
       "create_google_account",
       "create_mission_photo", // GH-230 (0036): the failure photo definers, owned by fastgo_driver_writer
@@ -360,14 +362,24 @@ describe("definer functions", () => {
       "delivery_ready_parcels", // R501 R503 (0097)
       "delivery_validatable", // RA2 (0111): internal
       "dispatch_actor", // GH-293 (0046): the dispatch reads, owned by fastgo_order_writer; the actor check and the waiting set are internal
+      "dispatch_choices", // BO-15 (0132): the app's read of the choices
       "dispatch_counts",
       "dispatch_drivers",
       "dispatch_map", // BOR1 (0081): the live map, owned by fastgo_order_writer
+      "dispatch_offer_order", // BO-15 (0132): the worker only
       "dispatch_offers", // BOR6 (0099)
+      "dispatch_offers_due", // BO-15 (0132): the worker only
       "dispatch_queue",
       "dispatch_ranked", // GH-296 (0048): internal, the ranking of the drivers, owned by fastgo_order_writer
       "dispatch_waiting",
       "dispatch_zones", // BOR1 (0081): the outlines behind the map
+      "document_links", // GES-02 (0133)
+      "document_opened", // GES-02 (0133)
+      "document_paper_of", // GES-02 (0133)
+      "document_papers", // GES-02 (0133)
+      "document_proofs", // GES-02 (0133)
+      "document_upload_key", // GES-02 (0133)
+      "document_uploads", // GES-02 (0133)
       "driver_account_exists", // GH-290 (0044): staff read, owned by fastgo_order_writer
       "driver_application_documents", // GH-62 (0121)
       "driver_application_file", // GH-62 (0121)
@@ -396,7 +408,9 @@ describe("definer functions", () => {
       "driver_sign_in_row",
       "edit_order", // BO-04 DR06 (0059): the whole write of an edit, owned by fastgo_order_writer, called by the app; it re-checks role, state and missions
       "email_order_payload", // CLX1 (0082): the confirmation e-mail, read by the worker
+      "erase_customer_documents", // GES-02 (0133)
       "expire_claim_uploads", // GH-413 (0110): the unsent uploads, as expire_proof_files
+      "expire_documents", // GES-02 (0133)
       "expire_driver_applications", // GH-62 (0121)
       "expire_proof_files", // CLX8 (0104): the erasure of old proof images, owned by fastgo_account_eraser, called by the worker
       "failed_pickups", // BOR5 (0094)
@@ -408,6 +422,8 @@ describe("definer functions", () => {
       "hold_order", // RA6 (0112): R209, owned by fastgo_order_writer
       "invite_member", // MER6 (0076): the team definers, owned by fastgo_account_writer
       "journal_phone_order",
+      "judge_drivers", // BO-15 (0132): internal
+      "keep_nobody", // BO-15 (0132): internal
       "light_account_for_order",
       "link_google",
       "live_alert_enqueue", // LIVE2 (0064): the trigger of gestion.staff_alerts, writes alert.created
@@ -435,6 +451,8 @@ describe("definer functions", () => {
       "mission_pickup_failed",
       "move_parcel",
       "move_parcel_apply", // GH-38 SUI-04 (0058): the shared SQL of the staff return and the R503 return, internal
+      "offer_due", // BO-15 (0132): internal
+      "offer_next_driver", // BO-15 (0132): internal, the offer the server makes
       "open_driver_registration",
       "order_event_actors",
       "order_phone_account",
@@ -493,6 +511,7 @@ describe("definer functions", () => {
       "refuse_mission",
       "rehash_password",
       "release_unproved_email", // 0103 (#213): internal, owned by fastgo_account_writer, called by definers only
+      "remove_document", // GES-02 (0133)
       "remove_driver_device",
       "remove_member",
       "reopen_claim",
@@ -502,6 +521,7 @@ describe("definer functions", () => {
       "reschedule_order",
       "resend_staff_invitation", // ADM5 (0089): owned by fastgo_staff_auth, called by the app
       "run_confirmation_alerts", // BOR4 (0093): the worker's R210 alerts
+      "run_no_driver_alerts", // BO-15 (0132): the worker only
       "run_offer_timeouts", // GH-296 (0048): the worker's offer timeouts
       "run_staff_alerts", // RA7 (0113): the worker's raise and close of the alerts of staff
       "run_weight_price_alerts", // BO-01 R208 (0129): the worker only
@@ -574,10 +594,22 @@ describe("definer functions", () => {
         expect(f.cfg, f.proname).toContain("search_path=pg_catalog, core");
         continue;
       }
+      // GES-02 (0133, R105): a trigger of the account's close; nobody calls it.
+      if (f.proname === "erase_customer_documents") {
+        expect(f, f.proname).toMatchObject({
+          owner: "fastgo_account_eraser",
+          app: false,
+          ro: false,
+          worker: false,
+        });
+        expect(f.cfg, f.proname).toMatch(/search_path=pg_catalog, core/);
+        continue;
+      }
       // CLX8 (0104): the erasure of old proof images belongs to the same role; only the worker calls it, never the app.
       if (
         [
           "expire_claim_uploads",
+          "expire_documents", // GES-02 (0133)
           "expire_driver_applications", // GH-62 (0121)
           "expire_proof_files",
           "finish_file_erasure",
@@ -936,6 +968,7 @@ describe("definer functions", () => {
         "driver_performance", // RB4 (0119)
         "edit_order", // BO-04 DR06 (0059)
         "dispatch_actor",
+        "dispatch_choices", // BO-15 (0132)
         "dispatch_counts",
         "dispatch_drivers",
         "dispatch_queue",
@@ -992,6 +1025,14 @@ describe("definer functions", () => {
         "phone_order_customer",
         "journal_phone_order",
         "reschedule_order",
+        "auto_dispatch_state", // BO-15 (0132): internal
+        "offer_next_driver", // BO-15: internal
+        "judge_drivers", // BO-15: internal
+        "keep_nobody", // BO-15: internal
+        "offer_due", // BO-15: internal
+        "dispatch_offers_due", // BO-15: the worker's job, as the two below
+        "dispatch_offer_order",
+        "run_no_driver_alerts",
         "run_offer_timeouts", // GH-296 (0048): the worker's job, owned by fastgo_order_writer
         "run_confirmation_alerts", // BOR4 (0093): the worker's job, owned by fastgo_order_writer
         "unassign_mission",
@@ -1018,6 +1059,16 @@ describe("definer functions", () => {
         "live_alert_update_enqueue",
         "run_staff_alerts",
         "run_weight_price_alerts",
+        // GES-02 (0133): the documents library, all called by the app
+        "create_document",
+        "document_links",
+        "document_opened",
+        "document_paper_of",
+        "document_papers",
+        "document_proofs",
+        "document_upload_key",
+        "document_uploads",
+        "remove_document",
       ].includes(f.proname);
       expect(f, f.proname).toMatchObject({
         owner: second
@@ -1039,6 +1090,14 @@ describe("definer functions", () => {
           "dispatch_waiting",
           "dispatch_ranked", // GH-296: internal, the ranking of the drivers
           "driver_last_position", // BOR1: internal, called by dispatch_map only
+          "auto_dispatch_state", // BO-15 (0132): internal
+          "offer_next_driver",
+          "judge_drivers",
+          "keep_nobody",
+          "offer_due",
+          "dispatch_offers_due", // the worker only, as the two below
+          "dispatch_offer_order",
+          "run_no_driver_alerts",
           "map_stop", // BOR1: internal, called by dispatch_map only
           "zone_outline", // ADM6: internal, called by create_zone and update_zone
           "zone_points",
@@ -1087,6 +1146,9 @@ describe("definer functions", () => {
           f.proname === "purge_recipient_positions" ||
           f.proname === "mint_recipient_link" ||
           f.proname === "run_offer_timeouts" ||
+          f.proname === "dispatch_offers_due" || // BO-15 (0132)
+          f.proname === "dispatch_offer_order" ||
+          f.proname === "run_no_driver_alerts" ||
           f.proname === "run_confirmation_alerts" || // BOR4
           f.proname === "run_staff_alerts" || // RA7
           f.proname === "run_weight_price_alerts" || // BO-01 R208 (0129)

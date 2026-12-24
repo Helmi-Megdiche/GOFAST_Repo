@@ -2243,7 +2243,8 @@
           "attemptsExhausted": "الطلب <n></n>: فشلت آخر محاولة تسليم، يجب اتخاذ قرار الإرجاع",
           "agentValidationRequested": "الطلب <n></n>: السائق ينتظر تأكيدك",
           "proofMissing": "الطلب <n></n>: وصل السائق منذ وقت طويل ولا يوجد إثبات تسليم إلى الآن",
-          "weightPriceWaiting": "الطلب <n></n>: لم يقبل التاجر السعر بعد الوزن، والتسليم في الانتظار"
+          "weightPriceWaiting": "الطلب <n></n>: لم يقبل التاجر السعر بعد الوزن، والتسليم في الانتظار",
+          "noDriverFound": "الطلب <n></n>: لم يتم العثور على سائق"
         },
         "dismissFor": "إغلاق التنبيه: {text}",
         "openOrderFor": "عرض الطلب: {text}",
@@ -2862,7 +2863,9 @@
         "approveOfferAria": "الموافقة واقتراح المهمة على {name}",
         "approvePhone": "الموافقة، إسناد بالهاتف",
         "approvePhoneAria": "الموافقة، إسناد بالهاتف: {name}",
-        "hasParcels": "الطرود بحوزته"
+        "hasParcels": "الطرود بحوزته",
+        "distancePin": "على بعد <n>{km}</n> كم من موقع الاستلام",
+        "distanceZone": "على بعد <n>{km}</n> كم تقريبًا من موقع الاستلام"
       },
       "reasons": {
         "onDuty": "في الخدمة",
@@ -2876,7 +2879,9 @@
         "insuranceExpired": "التأمين منتهٍ",
         "inspectionExpired": "الفحص الفني منتهٍ",
         "cashCeiling": "فوق سقف النقد",
-        "cashNotRemitted": "لم يسلّم الصندوق"
+        "cashNotRemitted": "لم يسلّم الصندوق",
+        "alreadyAsked": "سبق أن طُلب منه هذا الطلب",
+        "offerPending": "لديه عرض دون رد"
       },
       "confirm": {
         "titleOffer": "تأكيد العرض",
@@ -3001,7 +3006,38 @@
         "removeLabel": "سحب عرض الطلبية {code}",
         "previous": "السابق",
         "next": "التالي",
-        "pagination": "صفحات العروض"
+        "pagination": "صفحات العروض",
+        "automatic": "آلي",
+        "seeChoice": "عرض الاختيار",
+        "seeChoiceAria": "عرض الاختيار، الطلب {code}"
+      },
+      "auto": {
+        "off": "التوزيع الآلي: غير مفعّل.",
+        "atSlot": "التوزيع الآلي: مفعّل، عند بداية الفترة.",
+        "before": "التوزيع الآلي: مفعّل، ابتداءً من <n>{minutes}</n> د قبل الفترة.",
+        "state": {
+          "searching": "البحث جارٍ",
+          "nobody": "لا يوجد سائق ممكن",
+          "later": "البحث قبل الفترة",
+          "manual": "للاقتراح يدويًا",
+          "slotOver": "انتهت الفترة"
+        }
+      },
+      "choices": {
+        "title": "الاختيارات الآلية",
+        "dialogTitle": "الاختيارات الآلية، الطلب <code></code>",
+        "offeredTo": "عُرض على {name}",
+        "nobody": "لا يوجد سائق ممكن",
+        "drivers": "السائقون الذين تم فحصهم، حسب الترتيب",
+        "results": {
+          "chosen": "تم اختياره",
+          "eligible": "ممكن لكن ترتيبه أدنى",
+          "excluded": "مستبعد"
+        },
+        "loading": "جارٍ تحميل الاختيارات…",
+        "error": "تعذر تحميل الاختيارات.",
+        "empty": "لا يوجد اختيار مسجل لهذا الطلب.",
+        "close": "إغلاق"
       }
     },
     "drivers": {
@@ -4746,9 +4782,14 @@
         "account_email_verified": "تم التحقق من البريد الإلكتروني للحساب",
         "account_email_released": "أزيل من الحساب بريد إلكتروني لم يتم التحقق منه",
         "cashCeilingApproved": "الموافقة على تجاوز سقف النقود",
+        "autoDispatchOffered": "مهمة معروضة آليًا",
         "promoCodePrepared": "إعداد رمز ترويجي",
         "promoCodeApproved": "المصادقة على رمز ترويجي",
-        "promoCodeStopped": "إيقاف رمز ترويجي"
+        "promoCodeStopped": "إيقاف رمز ترويجي",
+        "document_erased": "حذف وثيقة بعد انتهاء مدة حفظها",
+        "document_added": "إضافة وثيقة",
+        "document_read": "الاطلاع على وثيقة",
+        "document_removed": "سحب وثيقة"
       },
       "entities": {
         "account": "حساب",
@@ -4771,7 +4812,8 @@
         "company": "شركة",
         "parcel": "طرد",
         "mission": "مهمة",
-        "promoCode": "رمز ترويجي"
+        "promoCode": "رمز ترويجي",
+        "document": "وثيقة"
       },
       "fields": {
         "name": "الاسم",
@@ -4850,7 +4892,13 @@
         "retry_fee_millimes": "رسوم محاولة توصيل جديدة",
         "return_fee_millimes": "رسوم الإرجاع إلى المرسل، لكل طرد",
         "travel_fee_millimes": "رسوم التنقل، تعذّر الاستلام",
-        "cash_answer_hours": "مهلة ردّ السائق على فرق الصندوق"
+        "cash_answer_hours": "مهلة ردّ السائق على فرق الصندوق",
+        "auto_dispatch_lead_minutes": "التوزيع الآلي: بدء البحث قبل الفترة",
+        "document_order_months": "مدة حفظ وثائق الطلبيات، بالأشهر",
+        "document_customer_months": "مدة حفظ وثائق الحرفاء، بالأشهر",
+        "document_contract_months": "مدة حفظ العقود المودعة، بالأشهر",
+        "document_driver_months": "مدة حفظ وثائق السائقين، بالأشهر",
+        "document_vehicle_months": "مدة حفظ وثائق المركبات، بالأشهر"
       },
       "words": {
         "state_open": "مفتوحة",
@@ -5583,7 +5631,8 @@
         "alerts": "تنبيهات الاستغلال",
         "promise": "وعد التسليم",
         "other": "أخرى",
-        "fees": "الرسوم"
+        "fees": "الرسوم",
+        "dispatch": "التوزيع"
       },
       "lastChange": "عُدّل في <date></date>",
       "initial": "القيمة الأولية",
@@ -5684,7 +5733,8 @@
         "busy": "الطلب لا يزال قيد المعالجة. أعد المحاولة بعد لحظات.",
         "unavailable": "الخدمة لا تستجيب. أعد المحاولة."
       },
-      "feesNote": "تحتفظ الطلبات وعروض الأسعار السابقة بالمبالغ المعلنة. تُطبَّق رسوم الإلغاء على عمليات الإلغاء القادمة."
+      "feesNote": "تحتفظ الطلبات وعروض الأسعار السابقة بالمبالغ المعلنة. تُطبَّق رسوم الإلغاء على عمليات الإلغاء القادمة.",
+      "autoDispatchNote": "القيمة الفارغة توقف التوزيع الآلي: أنت تقترح كل طلب."
     },
     "reports": {
       "orders": {
@@ -6215,7 +6265,8 @@
         "confirmationWaiting": "في انتظار التأكيد",
         "attemptsExhausted": "فشل آخر محاولة",
         "agentValidationRequested": "طلب تأكيد",
-        "weightPriceWaiting": "السعر بعد الوزن"
+        "weightPriceWaiting": "السعر بعد الوزن",
+        "noDriverFound": "لم يتم العثور على سائق"
       }
     }
   },

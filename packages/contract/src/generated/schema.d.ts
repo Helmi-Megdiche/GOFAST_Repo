@@ -789,6 +789,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/dispatch/choices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What automatic dispatch decided for one order, and why
+         * @description BO-15, R303. Addition to the cahier. DR08 roles (Logistique, Opérations, Admin), as `GET /v1/dispatch/drivers`. The choices of the order in `order_id`, both legs, newest first, at most 50, empty when the server made none. Any order state. Unknown order: 404. Each choice lists every driver who was active then, with the reason for each one passed over. Choices are deleted after 90 days (provisional), because a distance says where a driver was (D9).
+         */
+        get: operations["listDispatchChoices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/dispatch/drivers": {
         parameters: {
             query?: never;
@@ -881,6 +901,101 @@ export interface paths {
          * @description BO-02, DR07. Addition to the cahier: the background of the map, read from our own zones, so no address and no position goes to a map provider. `GET /v1/zones` has no outline and DR18 refuses it to Agent, who sees the map. The outlines change only when a zone does. They come from OpenStreetMap (ODbL): a screen that shows them shows "© OpenStreetMap contributors".
          */
         get: operations["listDispatchZones"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/document-links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Find what a new document can be linked to
+         * @description Addition to the cahier (GES-02, DR31), for `createDocument`: at most 10 orders, customers or drivers for one kind, with a label. An order: its tracking number starts with `q`. A customer: the name contains `q`, or the phone is exactly `q` (a member's phone for a company), local (8 digits) or E.164; a closed private account is never here; for `contract`, merchant companies only, the closed ones left out. A driver: the name contains `q`. The answer holds names and tracking numbers only, never a phone. 403 for a kind the role may not add: `order_document` agent, logistics, customer_service, admin; `customer_document` agent, customer_service, accountant, admin; `contract` accountant, admin; `driver_document` logistics, admin, hr; `vehicle_document` logistics, admin. Management and operations get 403. PROVISIONAL: hr finds a driver by name here, to file a document (DR31), although the drivers list is closed to it (DR19). It opens no document: nothing is added, removed or erased, and no period (`keep_months`) applies.
+         */
+        get: operations["listDocumentLinks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the documents the platform holds
+         * @description Addition to the cahier (GES-02, DR31, screen A28). One list of the documents of five sources; nothing is stored twice. A role reads, and finds here, only these; the rest is absent from the list and answers 404 when opened or removed:
+         *     - `invoice`, `credit_note` (issued only): management, operations, customer_service, accountant, admin (DR25). - `delivery_proof` (a photo or a signature of a proof the server accepted; an image of a refused proof is never here): operations, agent,
+         *       customer_service, admin, as for `getTicketProofs`.
+         *     - The papers of an accepted driver application (`source` `driver_application`, kinds `driver_document` and `vehicle_document`):
+         *       management, operations, logistics, admin, never hr (DR19).
+         *     - Uploads (`source` `upload`): `order_document` operations, agent, logistics, customer_service, admin (DR03); `customer_document`
+         *       management, operations, agent, customer_service, accountant, admin (DR12); `contract` management, operations, accountant, admin (DR14);
+         *       `driver_document` management, operations, logistics, admin, hr (DR19, DR36); `vehicle_document` management, operations, logistics,
+         *       admin (DR19).
+         *
+         *     Who adds: `order_document` agent, logistics, customer_service, admin; `customer_document` agent, customer_service, accountant, admin; `contract` accountant, admin; `driver_document` logistics, admin, hr; `vehicle_document` logistics, admin. Management and operations add and remove nothing. Who removes an upload: admin any; hr any `driver_document`; the other roles that add a kind, their own uploads of it. The documents of the other sources are never added or removed here. Removing does not erase the file at once (`removeDocument`). Every opening (`getDocumentFile`), addition and removal is written in the audit log. `keep_months` null means no period is decided and nothing is erased; the periods of the uploads are settings (`createSettingChange`), all null at first. Closing a private account (`closeMe`, R105) erases its `customer_document` uploads at once, whatever the period. Newest first (`added_at`, then `id`), cursor pagination.
+         *     PROVISIONAL (cahier silent): a role reads a kind only when it sees what the document is linked to; removing keeps the file until its period; the papers of a vehicle are linked to the driver until vehicles have a record.
+         */
+        get: operations["listDocuments"];
+        put?: never;
+        /**
+         * Add a document to an order, a customer or a driver
+         * @description Addition to the cahier (GES-02, DR31). Staff add one file and link it: `order_document` to an order (agent, logistics, customer_service, admin); `customer_document` to a customer record, company or private (agent, customer_service, accountant, admin); `contract` to a merchant company (accountant, admin); `driver_document` to a driver (logistics, admin, hr); `vehicle_document` to a driver, vehicles have no record yet (logistics, admin). One jpeg, png, webp or pdf (read from the first bytes), 5 MB at most. The answer comes after the scan (ClamAV). The order of the answers, the first that applies: 1. replay of the `Idempotency-Key`; 2. 400 VALIDATION_FAILED (`file`: `required`, `tooMany`, `tooLarge`, `badType`; `expires_on`: `invalid` for a kind without an expiry date); 3. 403 (account not active, or a role that may not add this kind); 422 RULE_REFUSED on `link_id`, `linkNotFound` (unknown, a closed private account, a closed company for `contract`, a driver who is not active); 4. the scan (422 `infected`, 503); 5. the store (503). Limited per IP and in the number of uploads read at once (429). No storage ceiling: staff only. The file is kept for the period of its kind; while that setting is null nothing is erased, except at the closing of a private account (R105). Written in the audit log (`document.added`, no file name and no person's name). PROVISIONAL: only `contract`, `driver_document` and `vehicle_document` take an expiry date.
+         */
+        post: operations["createDocument"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/documents/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove an uploaded document
+         * @description Addition to the cahier (GES-02, DR31). Uploads only (`source` `upload`). Admin removes any; hr any `driver_document`; agent, logistics, customer_service and accountant, their own uploads of a kind they may add. Management and operations get 403. The document leaves the list and can no longer be opened. The file is not erased by this call: it goes with the retention period of its kind, and stays while that period is null, except that closing a private account erases its `customer_document` uploads, removed ones included (R105). Written in the audit log once (`document.removed`, with no file name and no person's name). Sent again by someone who may remove it, the answer is 204 again and nothing is written; to a reader who may not, 403 as before. PROVISIONAL: the file is kept. 404 for a document that is unknown or that the role may not read; 403 for one the role reads but may not remove.
+         */
+        delete: operations["removeDocument"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/documents/{source}/{id}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Open a document
+         * @description Addition to the cahier (GES-02, DR31). The bytes, to be saved (`Content-Disposition: attachment`), never cached. `source` and `id` are those of the item of `listDocuments`. Who reads each kind is the same as there: `invoice` and `credit_note` management, operations, customer_service, accountant, admin; `delivery_proof` operations, agent, customer_service, admin (404 for an image of a proof the server refused); the papers of an accepted driver application management, operations, logistics, admin; the uploads `order_document` operations, agent, logistics, customer_service, admin; `customer_document` management, operations, agent, customer_service, accountant, admin; `contract` management, operations, accountant, admin; `driver_document` management, operations, logistics, admin, hr; `vehicle_document` management, operations, logistics, admin. The document is added and removed only as `listDocuments` says, and a removed upload can no longer be opened although its file is not erased yet (`removeDocument`). Every opening is written in the audit log (`document.read`, with the source and the kind, no file name and no person's name); a paper of a driver application keeps its own entry only (`getDriverApplicationDocument`), not two. 404 for a document that is unknown, that the role may not read, or that is removed or erased (`keep_months`: null means never erased by a period); 503 when the store is down.
+         */
+        get: operations["getDocumentFile"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1561,7 +1676,7 @@ export interface paths {
         post?: never;
         /**
          * Close the account
-         * @description Addition to the cahier. R105: the person's name, phone, e-mail and sign-in are erased, and so are their own saved addresses and recipients that no order uses. Orders keep their names and addresses, except the delivery instructions of the person's own orders, which are blanked; the accounting records stay. Orders created for a company and the company's saved addresses and recipients are not changed: they are company records. The stored responses of the person's own idempotent calls are purged (RV-18). Refused with 409 STATE_CONFLICT (field `orders`, reason `activeOrder`) while an order this person created is not final, and (field `amount_due`, reason `amountDue`) while the person owes an amount (today only the return balance, R605, GH-182), and (field `claims`, reason `openClaim`) while a claim this person opened is open or to_complete (GH-24, PROVISIONAL until G-26; a resolved claim does not block, and its messages are kept), and (field `role`, reason `lastAdmin`) while this person is the last `admin` of a company that still has other members (MER6, PROVISIONAL: they name another admin or remove the others first; the only person of a company can close). After it every writer scoped by the account refuses it and the sessions end. A second call answers 401.
+         * @description Addition to the cahier. R105: the person's name, phone, e-mail and sign-in are erased, and so are their own saved addresses and recipients that no order uses. Orders keep their names and addresses, except the delivery instructions of the person's own orders, which are blanked; the accounting records stay. Orders created for a company and the company's saved addresses and recipients are not changed: they are company records. The stored responses of the person's own idempotent calls are purged (RV-18), and the documents staff filed on the person (`customer_document`, GES-02) are erased. Refused with 409 STATE_CONFLICT (field `orders`, reason `activeOrder`) while an order this person created is not final, and (field `amount_due`, reason `amountDue`) while the person owes an amount (today only the return balance, R605, GH-182), and (field `claims`, reason `openClaim`) while a claim this person opened is open or to_complete (GH-24, PROVISIONAL until G-26; a resolved claim does not block, and its messages are kept), and (field `role`, reason `lastAdmin`) while this person is the last `admin` of a company that still has other members (MER6, PROVISIONAL: they name another admin or remove the others first; the only person of a company can close). After it every writer scoped by the account refuses it and the sessions end. A second call answers 401.
          */
         delete: operations["closeMe"];
         options?: never;
@@ -3564,6 +3679,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/zone-outlines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The served zones with their outline, for the public coverage map
+         * @description FE-10 (screen W05). Addition to the cahier. The active zones only, the same ones as `zones` of `GET /v1/services`, and nothing about drivers, orders or customers. The map is for display: only a zone check says whether an address is served (R201). Délégation outlines come from OpenStreetMap (ODbL): a screen that shows them shows "© OpenStreetMap contributors". Reads are limited per IP (`TOO_MANY_ATTEMPTS`).
+         */
+        get: operations["listZoneOutlines"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/zones": {
         parameters: {
             query?: never;
@@ -3845,6 +3980,55 @@ export interface components {
                 code?: "AUTH_REQUIRED";
             };
         };
+        /** @description One active driver as judged at the time of the choice. */
+        AutoDispatchCandidate: {
+            active_missions: number;
+            /** @description As `DispatchDriver.distance_m`, at the time of the choice. */
+            distance_m: number | null;
+            distance_precision: ("pin" | "zone") | null;
+            driver_id: components["schemas"]["ResourceId"];
+            /** @description The name of the driver today, read with the answer and not kept with the choice. Null once the identity is erased (R105). */
+            name: string | null;
+            reasons: (components["schemas"]["DispatchDriverReason"] | components["schemas"]["AutoDispatchReason"])[];
+            /**
+             * @description `chosen`: got the offer. `eligible`: could have, but ranked lower. `excluded`: could not, see `reasons`.
+             * @enum {string}
+             */
+            result: "chosen" | "eligible" | "excluded";
+        };
+        /** @description BO-15. One decision of automatic dispatch for one leg of an order. A run of searches that find nobody is one row: it changes only when the drivers or their reasons change, and `decided_at` stays the time of the first. */
+        AutoDispatchChoice: {
+            /** @description Every driver who was active then, in rank order. */
+            candidates: components["schemas"]["AutoDispatchCandidate"][];
+            decided_at: components["schemas"]["UtcTimestamp"];
+            /**
+             * Format: uuid
+             * @description The driver offered. Null when `outcome` is `nobody`.
+             */
+            driver_id: string | null;
+            id: components["schemas"]["ResourceId"];
+            leg: components["schemas"]["MissionKind"];
+            /**
+             * Format: uuid
+             * @description The mission offered. Null when `outcome` is `nobody`.
+             */
+            mission_id: string | null;
+            /** @enum {string} */
+            outcome: "offered" | "nobody";
+        };
+        AutoDispatchChoiceList: {
+            items: components["schemas"]["AutoDispatchChoice"][];
+        };
+        /**
+         * @description BO-15. Why automatic dispatch passed over a driver, beside the codes of `DispatchDriverReason`. `alreadyAsked`: this driver was already asked for this leg. `offerPending`: the driver has an offer with a time limit, not yet answered, on another order.
+         * @enum {string}
+         */
+        AutoDispatchReason: "alreadyAsked" | "offerPending";
+        /**
+         * @description BO-15, R303. `later`: the window starts in more than the lead, the server waits. `searching`: the server offers it at its next pass, or an offer after a refusal or a timeout follows. `nobody`: the last search found no driver it could offer to; the server keeps trying. `manual`: the dispatcher handles it (staff took the mission back, an offer with no end was refused or expired, the driver of the pickup still has the parcels, or a `large` parcel would leave and no offer has been refused or has expired yet: the server makes no first offer for it). `slotOver`: the window ended, the server does not start a search.
+         * @enum {string}
+         */
+        AutoDispatchState: "later" | "searching" | "nobody" | "manual" | "slotOver";
         /**
          * @description R212. `none` before the driver arrived; `applies` after (fee from the settings); `backOfficeDecides` after a failed pickup (R505).
          * @enum {string}
@@ -4628,6 +4812,10 @@ export interface components {
             cash: components["schemas"]["DispatchDriverCash"] | null;
             /** @description The platform of the driver's device with the most recent `last_seen_at` (`ios` needs the app open to send positions, R305). A device's platform is the one recorded when it was enrolled (`driver:enrol --platform`). Null when no device is enrolled. */
             device_platform: ("android" | "ios") | null;
+            /** @description Straight line from the driver to the pickup, in metres, rounded to 100 m. Pickup only. Null for a delivery (the place of the depot is not in the data), and when the driver is off duty or has no position within `driver_presence_seconds`. */
+            distance_m: number | null;
+            /** @description What `distance_m` is measured to: `pin`, the point of the pickup address; `zone`, a point inside the pickup délégation when there is no pin, so only a rough figure. Null with `distance_m`. */
+            distance_precision: ("pin" | "zone") | null;
             driver_id: components["schemas"]["ResourceId"];
             /** @description True when `POST /v1/dispatch/assignments` with `via: app` would be accepted: no reason of `reasons` that refuses `via: app` (see `DispatchDriverReason`). A driver with only `positionLost` or `callOnly` is not eligible, and can still be assigned `via: phone`. */
             eligible: boolean;
@@ -4657,7 +4845,7 @@ export interface components {
             /** @description What the mission of this order would collect. */
             to_collect_millimes: components["schemas"]["Money"];
         };
-        /** @description All active driver accounts, ranked. Order: `eligible` first, then `free` before `busy`, then the fewest `active_missions`, then `name`. No distance (positions are not used for ranking) and no new threshold. Not paged: the fleet is small and the screen ranks it whole. */
+        /** @description All active driver accounts, ranked. Order: `eligible` first, then `free` before `busy`, then the fewest `active_missions`, then the nearest (`distance_m`, null last), then `name`. Automatic dispatch (BO-15) uses the same order. Not paged: the fleet is small and the screen ranks it whole. */
         DispatchDriverList: {
             items: components["schemas"]["DispatchDriver"][];
         };
@@ -4679,6 +4867,8 @@ export interface components {
         };
         /** @description A mission offered to a driver who has not answered (DR08, R303). */
         DispatchOffer: {
+            /** @description BO-15. True when the server made this offer as an automatic choice (`GET /v1/dispatch/choices` shows why). */
+            automatic: boolean;
             driver_name: string | null;
             /** @description Null when the offer has no end. */
             expires_at: components["schemas"]["UtcTimestamp"] | null;
@@ -4696,6 +4886,8 @@ export interface components {
         };
         /** @description One page of the queue and the counts of the header. */
         DispatchQueue: {
+            /** @description BO-15. The admin setting of the same name: how many minutes before the start of its window an order is first offered by the server. Null when automatic dispatch is off, which is the value the platform comes with. */
+            auto_dispatch_lead_minutes: number | null;
             counts: components["schemas"]["DispatchQueueCounts"];
             items: components["schemas"]["DispatchQueueItem"][];
             /** @description Pass it as `cursor` for the next page. Null on the last page. */
@@ -4715,6 +4907,8 @@ export interface components {
         /** @description BO-06. An order waiting for a driver. `leg: pickup`: `confirmed`, with no active pickup mission (R301). `leg: delivery` (R501, R503): the order is picked up or in transit, no delivery mission is active, and at least one parcel can leave: `at_depot` with an attempt left, or still `taken` because the driver of the pickup refused the delivery, or was not offered it (R304: it collects cash and the cash rule blocks him). In both cases he still has the parcels: see `held_by`. For a delivery, `parcel_count`, `cod_total_millimes` and `bulky` cover the parcels that can leave, not the whole order. */
         DispatchQueueItem: {
             arrival: components["schemas"]["QuoteZone"];
+            /** @description BO-15. What automatic dispatch does with this order. Null when it is off (`DispatchQueue.auto_dispatch_lead_minutes` is null). */
+            auto_dispatch: components["schemas"]["AutoDispatchState"] | null;
             /** @description True when any parcel of the order is of type `large` (the dispatcher sees it before choosing a vehicle). */
             bulky: boolean;
             cod_total_millimes: components["schemas"]["Money"];
@@ -4753,6 +4947,80 @@ export interface components {
             /** @description By French name. Not paged, the map needs all of them. */
             items: components["schemas"]["DispatchZone"][];
         };
+        Document: {
+            /** Format: date-time */
+            added_at: string;
+            /** @description True when the reader may remove it (`removeDocument`). Always false for a document that is not an upload. */
+            can_remove: boolean;
+            /** @enum {string} */
+            content_type: "image/jpeg" | "image/png" | "image/webp" | "application/pdf";
+            /**
+             * Format: date
+             * @description The last day the paper is valid, when one was given at the upload. Null otherwise.
+             */
+            expires_on: string | null;
+            /** @description The id at its source: of the invoice, the credit note, the proof image, the file of the application or the upload. With `source` it names the document. */
+            id: components["schemas"]["ResourceId"];
+            /** @description How long the document is kept, in months: 120 for an invoice and a credit note, 12 for a delivery proof, the setting of its kind for an upload (`document_*_months`). Always null for a paper of a driver application. Null: no period is decided and no period erases it. A screen shows `expires_on` first when there is one, and says that the period is not decided when both are null (for a `contract`: kept for the duration of the contract, as screen A28 writes it). */
+            keep_months: number | null;
+            kind: components["schemas"]["DocumentKind"];
+            link: components["schemas"]["DocumentLink"];
+            /** @description The file name to show. An invoice or a credit note: `<number>.pdf`. A proof: `<tracking number>-<photo or signature>.<ext>`. A paper of an application: `<reference>-<paper>.<ext>`. An upload: the sender's name, cleaned, at most 100 characters. */
+            name: string;
+            source: components["schemas"]["DocumentSource"];
+        };
+        /** @description A `multipart/form-data` body with one file part named `file`. */
+        DocumentInput: {
+            /**
+             * Format: date
+             * @description The last day the paper is valid. Refused for a kind without an expiry date (PROVISIONAL: only `contract`, `driver_document` and `vehicle_document` have one). The retention period of the upload starts at the end of this day when that is later than the upload.
+             */
+            expires_on?: string;
+            /** Format: binary */
+            file: string;
+            kind: components["schemas"]["DocumentUploadKind"];
+            /** @description The order, customer record or driver the kind is linked to. */
+            link_id: components["schemas"]["ResourceId"];
+        };
+        /**
+         * @description `invoice`, `credit_note` (issued only) and `delivery_proof` come from their own source. `driver_document` (identity card, licence, bank details) and `vehicle_document` (registration, insurance, photo of the vehicle) are uploads or papers of a driver application. The others are uploads. Who reads, adds and removes each kind: `listDocuments`.
+         * @enum {string}
+         */
+        DocumentKind: "invoice" | "credit_note" | "delivery_proof" | "order_document" | "customer_document" | "contract" | "driver_document" | "vehicle_document";
+        DocumentLink: {
+            id: components["schemas"]["ResourceId"];
+            /** @description The tracking number of the order, the name of the customer (of an invoice, its buyer as written) or the name of the driver. Empty when that name was erased. */
+            label: string;
+            type: components["schemas"]["DocumentLinkType"];
+        };
+        DocumentLinkOption: {
+            id: components["schemas"]["ResourceId"];
+            /** @description A tracking number or a name. Never a phone number. */
+            label: string;
+        };
+        DocumentLinkOptionList: {
+            items: components["schemas"]["DocumentLinkOption"][];
+        };
+        /**
+         * @description `customer` is a customer record: a merchant company or a private account.
+         * @enum {string}
+         */
+        DocumentLinkType: "order" | "customer" | "driver";
+        DocumentPage: {
+            items: components["schemas"]["Document"][];
+            /** @description Pass it as `cursor` for the next page. Null on the last page. */
+            next_cursor: string | null;
+        };
+        /**
+         * @description Where the document is held. `proof` is an image of a delivery proof; `driver_application` a paper of an accepted driver application; `upload` a file added with `createDocument`.
+         * @enum {string}
+         */
+        DocumentSource: "invoice" | "credit_note" | "proof" | "driver_application" | "upload";
+        /**
+         * @description The kinds `createDocument` takes.
+         * @enum {string}
+         */
+        DocumentUploadKind: "order_document" | "customer_document" | "contract" | "driver_document" | "vehicle_document";
         DriverApplication: {
             decided_at: components["schemas"]["UtcTimestamp"] | null;
             decided_by: {
@@ -7458,15 +7726,15 @@ export interface components {
             items: components["schemas"]["Setting"][];
         };
         /**
-         * @description One setting of the platform. Cash: `cash_ceiling_b2b_millimes` and `cash_ceiling_b2c_millimes` (R304, the cash one driver may hold for merchants and for individuals), `cash_warn_percent` (R701, the share of the ceiling that warns), `cash_handover_cutoff_hour` (R304, the hour in Africa/Tunis, the day after, when a handover is late), `cash_answer_hours` (48 at first, the hours a driver has to answer a cash count with a gap before it is settled without them). Risk: `auto_confirm_max_millimes` (an order above it waits for a manual confirmation), `auto_confirm_refusals_count` and `auto_confirm_refusals_days` (R209, BO-05, PROVISIONAL: a customer with that many orders refused by the recipient in that many days waits for a manual confirmation; a null count turns the check off), `mission_offer_seconds` and `mission_refusals_alert` (R303), `driver_presence_seconds` (R302), `proof_distance_alert_m` (R403), `driver_alerts_escalate_count` and `driver_alerts_window_hours` (R404). Delivery promise (SUI-01): `promise_express_hours` (hours after the pickup) and `promise_standard_days` (the midnight in Africa/Tunis that many days after the day of the pickup). Confirmation (R210, 15 and 60 minutes at first): `confirm_alert_express_minutes` and `confirm_alert_standard_minutes` (every service other than Express), the minutes an order may stay `received` before the agents are alerted. Express is always strictly sooner: a request that would break this with the other value in force is refused (`VALIDATION_FAILED`, field `value`, reason `invalid`), and an approval that would break it, because the other value changed since the request, is refused (`STATE_CONFLICT`, reason `outdated`). VAT and stamp are not in the list: they wait for the accountant's written answer (reponses-gofast.md). The accounting rights of DR34 come with the staff accounts (ADM5). Fees (RA3, BO-13), 0 to 100000000 millimes, 0 is free: `cancel_fee_millimes` (R212), `retry_fee_millimes` (R504, a new delivery attempt), `return_fee_millimes` (R504, one returned parcel) and `travel_fee_millimes` (R505, a pickup made impossible by the customer). A new attempt, a return and a travel fee keep the amount the customer was shown: the quote holds them (`Quote.announced_fees`) and the order takes them from the quote, or, without one, from the settings at its creation. The cancel fee is the setting at the cancel, and the cancel is refused when it is not the amount the customer saw.
+         * @description One setting of the platform. Cash: `cash_ceiling_b2b_millimes` and `cash_ceiling_b2c_millimes` (R304, the cash one driver may hold for merchants and for individuals), `cash_warn_percent` (R701, the share of the ceiling that warns), `cash_handover_cutoff_hour` (R304, the hour in Africa/Tunis, the day after, when a handover is late), `cash_answer_hours` (48 at first, the hours a driver has to answer a cash count with a gap before it is settled without them). Risk: `auto_confirm_max_millimes` (an order above it waits for a manual confirmation), `auto_confirm_refusals_count` and `auto_confirm_refusals_days` (R209, BO-05, PROVISIONAL: a customer with that many orders refused by the recipient in that many days waits for a manual confirmation; a null count turns the check off), `mission_offer_seconds` and `mission_refusals_alert` (R303), `driver_presence_seconds` (R302), `proof_distance_alert_m` (R403), `driver_alerts_escalate_count` and `driver_alerts_window_hours` (R404). Delivery promise (SUI-01): `promise_express_hours` (hours after the pickup) and `promise_standard_days` (the midnight in Africa/Tunis that many days after the day of the pickup). Confirmation (R210, 15 and 60 minutes at first): `confirm_alert_express_minutes` and `confirm_alert_standard_minutes` (every service other than Express), the minutes an order may stay `received` before the agents are alerted. Express is always strictly sooner: a request that would break this with the other value in force is refused (`VALIDATION_FAILED`, field `value`, reason `invalid`), and an approval that would break it, because the other value changed since the request, is refused (`STATE_CONFLICT`, reason `outdated`). VAT and stamp are not in the list: they wait for the accountant's written answer (reponses-gofast.md). The accounting rights of DR34 come with the staff accounts (ADM5). Fees (RA3, BO-13), 0 to 100000000 millimes, 0 is free: `cancel_fee_millimes` (R212), `retry_fee_millimes` (R504, a new delivery attempt), `return_fee_millimes` (R504, one returned parcel) and `travel_fee_millimes` (R505, a pickup made impossible by the customer). A new attempt, a return and a travel fee keep the amount the customer was shown: the quote holds them (`Quote.announced_fees`) and the order takes them from the quote, or, without one, from the settings at its creation. The cancel fee is the setting at the cancel, and the cancel is refused when it is not the amount the customer saw. Dispatch (BO-15): `auto_dispatch_lead_minutes`, 0 to 1440. Null, the value the platform comes with, switches automatic dispatch off. A number switches it on: an order is first offered that many minutes before its window starts. Documents (GES-02), in months, 1 to 1200: `document_order_months`, `document_customer_months`, `document_contract_months`, `document_driver_months` and `document_vehicle_months`, how long an uploaded document of that kind is kept after its upload, or after the end of its expiry date when that is later; then it is erased. All null at first: the periods are not decided, and while a value is null nothing of that kind is erased.
          * @enum {string}
          */
-        SettingName: "cash_ceiling_b2b_millimes" | "cash_ceiling_b2c_millimes" | "cash_warn_percent" | "cash_handover_cutoff_hour" | "cash_answer_hours" | "auto_confirm_max_millimes" | "auto_confirm_refusals_count" | "auto_confirm_refusals_days" | "mission_offer_seconds" | "mission_refusals_alert" | "driver_presence_seconds" | "proof_distance_alert_m" | "driver_alerts_escalate_count" | "driver_alerts_window_hours" | "promise_express_hours" | "promise_standard_days" | "confirm_alert_express_minutes" | "confirm_alert_standard_minutes" | "cancel_fee_millimes" | "retry_fee_millimes" | "return_fee_millimes" | "travel_fee_millimes";
+        SettingName: "cash_ceiling_b2b_millimes" | "cash_ceiling_b2c_millimes" | "cash_warn_percent" | "cash_handover_cutoff_hour" | "cash_answer_hours" | "auto_confirm_max_millimes" | "auto_confirm_refusals_count" | "auto_confirm_refusals_days" | "mission_offer_seconds" | "mission_refusals_alert" | "driver_presence_seconds" | "proof_distance_alert_m" | "driver_alerts_escalate_count" | "driver_alerts_window_hours" | "promise_express_hours" | "promise_standard_days" | "confirm_alert_express_minutes" | "confirm_alert_standard_minutes" | "cancel_fee_millimes" | "retry_fee_millimes" | "return_fee_millimes" | "travel_fee_millimes" | "auto_dispatch_lead_minutes" | "document_order_months" | "document_customer_months" | "document_contract_months" | "document_driver_months" | "document_vehicle_months";
         /**
-         * @description What the integer counts. `hour` is an hour of the day (0 to 23) in Africa/Tunis; `hours`, `days` and `minutes` are durations.
+         * @description What the integer counts. `hour` is an hour of the day (0 to 23) in Africa/Tunis; `hours`, `days`, `minutes` and `months` are durations.
          * @enum {string}
          */
-        SettingUnit: "millimes" | "percent" | "hour" | "seconds" | "count" | "meters" | "hours" | "days" | "minutes";
+        SettingUnit: "millimes" | "percent" | "hour" | "seconds" | "count" | "meters" | "hours" | "days" | "minutes" | "months";
         /** @description A whole number in the unit of the setting. Money is in millimes. Null switches the rule off, for a `nullable` setting only. */
         SettingValue: number | null;
         SignInRequest: {
@@ -7539,10 +7807,10 @@ export interface components {
             tracking_number: string | null;
         };
         /**
-         * @description What the alert is about, and the rule that raises it. Logistics: `missionRefusals` (R303, repeated refusals or expiries of one order), `ceilingWarn` (R701, a driver's cash near the ceiling), `cashCeiling` and `cashNotRemitted` (R304). Agent: `proofFar` (R403, a hand-over far from the address), `proofCodeRepeated` (R401), `proofRejected` (R402), `proofStateChanged` (R407), `proofMissing` (R407: the driver reached the recipient long ago and the server still has no proof and no failed delivery for a parcel), `confirmationWaiting` (R210: an order waits too long for its confirmation, sooner for Express), `attemptsExhausted` (R501: a delivery failed for the last time allowed, the parcel must go back to the sender), `agentValidationRequested` (R401: a driver asks an agent to validate a delivery by phone; it is not a fault of the driver and does not count for R404), `weightPriceWaiting` (R208, BO-08, PROVISIONAL: the merchant refused the price asked after weighing, or left it without an answer for too long, so the delivery stays blocked). Operations: `driverAlertsRepeated` and `proofTampered` (R404). Accountant: `cashGap`, `cashCollectionGap` (R703), `ttnDown` (R604, TTN cannot be reached: the invoices wait and are sent later) and `ttnRejected` (PROVISIONAL (INV8), from FIN-03 and R602: TTN refused one invoice; the alert names its order, its invoice is in the details), `ttnCreditNoteRejected` (the same for a credit note) and `ttnDuplicate` (R604, PROVISIONAL (RA10): TTN says it already has an invoice or credit note and cannot give it back; it is not sent again, the accountant checks with TTN). Management: `cashEscalated` (R704).
+         * @description What the alert is about, and the rule that raises it. Logistics: `missionRefusals` (R303, repeated refusals or expiries of one order), `noDriverFound` (R303, BO-15, PROVISIONAL: automatic dispatch has found no driver for an order for 10 minutes), `ceilingWarn` (R701, a driver's cash near the ceiling), `cashCeiling` and `cashNotRemitted` (R304). Agent: `proofFar` (R403, a hand-over far from the address), `proofCodeRepeated` (R401), `proofRejected` (R402), `proofStateChanged` (R407), `proofMissing` (R407: the driver reached the recipient long ago and the server still has no proof and no failed delivery for a parcel), `confirmationWaiting` (R210: an order waits too long for its confirmation, sooner for Express), `attemptsExhausted` (R501: a delivery failed for the last time allowed, the parcel must go back to the sender), `agentValidationRequested` (R401: a driver asks an agent to validate a delivery by phone; it is not a fault of the driver and does not count for R404), `weightPriceWaiting` (R208, BO-08, PROVISIONAL: the merchant refused the price asked after weighing, or left it without an answer for too long, so the delivery stays blocked). Operations: `driverAlertsRepeated` and `proofTampered` (R404). Accountant: `cashGap`, `cashCollectionGap` (R703), `ttnDown` (R604, TTN cannot be reached: the invoices wait and are sent later) and `ttnRejected` (PROVISIONAL (INV8), from FIN-03 and R602: TTN refused one invoice; the alert names its order, its invoice is in the details), `ttnCreditNoteRejected` (the same for a credit note) and `ttnDuplicate` (R604, PROVISIONAL (RA10): TTN says it already has an invoice or credit note and cannot give it back; it is not sent again, the accountant checks with TTN). Management: `cashEscalated` (R704).
          * @enum {string}
          */
-        StaffAlertKind: "missionRefusals" | "ceilingWarn" | "cashCeiling" | "cashNotRemitted" | "cashGap" | "cashCollectionGap" | "cashEscalated" | "proofFar" | "proofCodeRepeated" | "proofRejected" | "proofTampered" | "proofStateChanged" | "proofMissing" | "driverAlertsRepeated" | "ttnDown" | "ttnRejected" | "ttnCreditNoteRejected" | "ttnDuplicate" | "confirmationWaiting" | "attemptsExhausted" | "agentValidationRequested" | "weightPriceWaiting";
+        StaffAlertKind: "missionRefusals" | "ceilingWarn" | "cashCeiling" | "cashNotRemitted" | "cashGap" | "cashCollectionGap" | "cashEscalated" | "proofFar" | "proofCodeRepeated" | "proofRejected" | "proofTampered" | "proofStateChanged" | "proofMissing" | "driverAlertsRepeated" | "ttnDown" | "ttnRejected" | "ttnCreditNoteRejected" | "ttnDuplicate" | "confirmationWaiting" | "attemptsExhausted" | "agentValidationRequested" | "weightPriceWaiting" | "noDriverFound";
         StaffAlertList: {
             items: components["schemas"]["StaffAlert"][];
             /** @description Pass it as `cursor` for the next page. Null on the last page. */
@@ -7603,7 +7871,7 @@ export interface components {
         /** @description R3, B2 (26a). A staff member's free-text reason, stored as the note of the event (`reason_note`), never shown to the customer or the recipient (R405). 1 to 500 characters: a technical cap, not a business value (RV-07); a NUL character answers 400 VALIDATION_FAILED (RV-22). */
         StaffReason: string;
         /**
-         * @description ADM5 (DR33, #227). The role of a member of the internal teams, one per person, as the columns of "Rôles et droits" name them: Direction, Responsable des opérations, Agent de commandes, Responsable logistique, Service client, Comptable, Caissier, Administrateur, Gestionnaire RH (`hr`; its own routes, documents DR31 and HR files DR36, are L2). A driver is not here: a driver has a profile and signs in to the driver app.
+         * @description ADM5 (DR33, #227). The role of a member of the internal teams, one per person, as the columns of "Rôles et droits" name them: Direction, Responsable des opérations, Agent de commandes, Responsable logistique, Service client, Comptable, Caissier, Administrateur, Gestionnaire RH (`hr`; the documents routes, DR31, are open to it; its HR files, DR36, are L2). A driver is not here: a driver has a profile and signs in to the driver app.
          * @enum {string}
          */
         StaffRole: "management" | "operations" | "agent" | "logistics" | "customer_service" | "accountant" | "cashier" | "admin" | "hr";
@@ -8303,6 +8571,23 @@ export interface components {
             /** @description The exact corners, ready to edit and send back, when the zone is one shape with no hole and at most 200 corners. Null for a larger outline such as most délégations: it can only be drawn again. */
             points: components["schemas"]["ZonePoints"] | null;
         };
+        ZoneOutline: {
+            governorate: string;
+            governorate_ar: string;
+            governorate_en: string;
+            /** @description The `id` of the same zone in `ServiceCatalog.zones`, to use as `zone_id` of a zone check or a quote. */
+            id: components["schemas"]["ResourceId"];
+            /** @description The name in French. */
+            name: string;
+            name_ar: string;
+            name_en: string;
+            /** @description The coordinates of a GeoJSON MultiPolygon, simplified for display. Never use it to decide in which zone a point is. Null while the zone has no outline: it is served all the same. */
+            outline: components["schemas"]["MapPolygon"][] | null;
+        };
+        ZoneOutlines: {
+            /** @description By governorate, then by French name. Not paged, the map needs all of them. */
+            items: components["schemas"]["ZoneOutline"][];
+        };
         /** @description The corners of the zone in order, one shape with no hole. The first point is not repeated at the end: the server closes the shape. At most 200. A shape wider or higher than 2 degrees is refused. */
         ZonePoints: components["schemas"]["MapPoint"][];
         /** @description The zone after the change, and the active zones it now overlaps. */
@@ -8468,7 +8753,7 @@ export interface components {
         Cursor: string;
         CustomerRecordId: string;
         DeviceId: string;
-        /** @description The order to find a driver for. It must be `confirmed`, else 409 STATE_CONFLICT, reason `notAssignable` (the only case of that code); an order that already has an active pickup mission answers 409 STATE_CONFLICT, reason `alreadyAssigned`. */
+        /** @description The order. For `GET /v1/dispatch/drivers` it must be `confirmed`, else 409 STATE_CONFLICT, reason `notAssignable` (the only case of that code); an order that already has an active pickup mission answers 409 STATE_CONFLICT, reason `alreadyAssigned`. `GET /v1/dispatch/choices` takes an order in any state. */
         DispatchOrderId: string;
         /** @description Keeps the orders of this service. */
         DispatchService: components["schemas"]["ServiceCode"];
@@ -9918,10 +10203,38 @@ export interface operations {
             500: components["responses"]["InternalError"];
         };
     };
+    listDispatchChoices: {
+        parameters: {
+            query: {
+                /** @description The order. For `GET /v1/dispatch/drivers` it must be `confirmed`, else 409 STATE_CONFLICT, reason `notAssignable` (the only case of that code); an order that already has an active pickup mission answers 409 STATE_CONFLICT, reason `alreadyAssigned`. `GET /v1/dispatch/choices` takes an order in any state. */
+                order_id: components["parameters"]["DispatchOrderId"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The choices. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutoDispatchChoiceList"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
     listDispatchDrivers: {
         parameters: {
             query: {
-                /** @description The order to find a driver for. It must be `confirmed`, else 409 STATE_CONFLICT, reason `notAssignable` (the only case of that code); an order that already has an active pickup mission answers 409 STATE_CONFLICT, reason `alreadyAssigned`. */
+                /** @description The order. For `GET /v1/dispatch/drivers` it must be `confirmed`, else 409 STATE_CONFLICT, reason `notAssignable` (the only case of that code); an order that already has an active pickup mission answers 409 STATE_CONFLICT, reason `alreadyAssigned`. `GET /v1/dispatch/choices` takes an order in any state. */
                 order_id: components["parameters"]["DispatchOrderId"];
             };
             header?: never;
@@ -10053,6 +10366,172 @@ export interface operations {
             401: components["responses"]["AuthRequired"];
             403: components["responses"]["AccessDenied"];
             500: components["responses"]["InternalError"];
+        };
+    };
+    listDocumentLinks: {
+        parameters: {
+            query: {
+                /** @description The kind of the document to add. */
+                kind: components["schemas"]["DocumentUploadKind"];
+                /** @description The text to look for. Trimmed; only spaces finds nothing. */
+                q: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description At most 10 matches. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentLinkOptionList"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listDocuments: {
+        parameters: {
+            query?: {
+                /** @description The `next_cursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Repeatable. Keeps the documents of any of these kinds. */
+                kind?: components["schemas"]["DocumentKind"][];
+                /** @description Page size. Default 20, maximum 100. Both are provisional values of the settings; the schema keeps the provisional maximum. */
+                limit?: components["parameters"]["Limit"];
+                /** @description The id of that order, customer record or driver. Goes with `link_type`. */
+                link_id?: components["schemas"]["ResourceId"];
+                /** @description With `link_id`, keeps the documents of one order, customer or driver. One without the other is 400. */
+                link_type?: components["schemas"]["DocumentLinkType"];
+                /** @description Repeatable. The kinds whose label, in the reader's language, matches the typed text: a document of one of them matches as well as one that matches `q`. Ignored without `q`. */
+                match_kind?: components["schemas"]["DocumentKind"][];
+                /** @description Keeps the documents whose name, number or link label contains this text, letter case ignored. Trimmed; only spaces is no filter. */
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentPage"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createDocument: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID chosen by the client for one attempt. Kept 24 h with a fingerprint of the request. Same key and same content returns the first answer and does nothing again (R202). Same key and other content gives 409 KEY_REUSED. A second call that arrives while the first is running waits for it and gets the same answer; if the first is still running after the wait (30 s), 409 STATE_CONFLICT with the field `request` and the reason `busy` (#193): ask again with the same key. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["DocumentInput"];
+            };
+        };
+        responses: {
+            /** @description The file is scanned, stored and linked. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Document"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            409: components["responses"]["StateConflictOrKeyReused"];
+            422: components["responses"]["RuleRefused"];
+            429: components["responses"]["TooManyAttempts"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ProviderUnavailable"];
+        };
+    };
+    removeDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["schemas"]["ResourceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getDocumentFile: {
+        parameters: {
+            query?: {
+                /** @description The language of the document's labels (R901): `fr` (default), `ar` (right to left) or `en`. The client sends the reader's chosen language (R902); the server does not read a saved preference. The data (names, numbers, amounts) is printed as stored. */
+                lang?: components["parameters"]["DocumentLang"];
+            };
+            header?: never;
+            path: {
+                id: components["schemas"]["ResourceId"];
+                source: components["schemas"]["DocumentSource"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file. `lang` is used for `invoice` and `credit_note` only, whose PDF is made on each call. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    "Content-Disposition"?: string;
+                    "X-Content-Type-Options"?: "nosniff";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                    "image/jpeg": string;
+                    "image/png": string;
+                    "image/webp": string;
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["AuthRequired"];
+            403: components["responses"]["AccessDenied"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ProviderUnavailable"];
         };
     };
     startDriverApplication: {
@@ -14730,6 +15209,28 @@ export interface operations {
                 };
             };
             400: components["responses"]["ValidationFailed"];
+            429: components["responses"]["TooManyAttempts"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listZoneOutlines: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The served zones. Empty when none is active. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ZoneOutlines"];
+                };
+            };
             429: components["responses"]["TooManyAttempts"];
             500: components["responses"]["InternalError"];
         };

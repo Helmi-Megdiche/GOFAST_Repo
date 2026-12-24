@@ -199,6 +199,11 @@ export const PROVISIONAL = {
   /** #497: from this share of a ceiling the worker warns. */
   publicUploadsWarnRatio: 0.8,
   /**
+   * BO-15 (XA6), PROVISIONAL (mockups A01 and A06, "sans livreur depuis 10 min"): minutes an order automatic dispatch finds no driver for
+   * waits before logistics is alerted (`noDriverFound`).
+   */
+  noDriverAlertMinutes: 10,
+  /**
    * FIN-07 (XA1), PROVISIONAL (team choice, cahier silent): the reminders of an unpaid invoice leave only between these hours in Tunis,
    * from the first one (included) to the second (excluded).
    */

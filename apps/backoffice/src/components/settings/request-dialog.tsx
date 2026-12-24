@@ -52,6 +52,7 @@ export function RequestDialog({
   onClose: (sent: boolean, stale: boolean) => void;
 }) {
   const t = useTranslations("backoffice.settings.request");
+  const a = useTranslations("backoffice.settings");
   const locale = useLocale() as Locale;
   const step = useSettingStep<SettingChange>();
   const [text, setText] = useState("");
@@ -143,6 +144,7 @@ export function RequestDialog({
               onChange={(e) => setOff(e.target.checked)}
             />
           ) : null}
+          {target.setting === "auto_dispatch_lead_minutes" ? <p>{a("autoDispatchNote")}</p> : null}
           <p>{t("note")}</p>
           {step.error ? <Alert tone="error">{step.error}</Alert> : null}
         </div>

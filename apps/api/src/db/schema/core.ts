@@ -114,6 +114,12 @@ export const pricingSettings = core.table("pricing_settings", {
   returnFeeMillimes: millimes("return_fee_millimes").notNull().default(5000),
   /** BOR5 R505 (0094): the travel fee of a pickup made impossible by the customer, PROVISIONAL. */
   travelFeeMillimes: millimes("travel_fee_millimes").notNull().default(5000),
+  /** GES-02 (0133): how long an uploaded document of each kind is kept, in months. Null: not decided, nothing is erased. */
+  documentOrderMonths: integer("document_order_months"),
+  documentCustomerMonths: integer("document_customer_months"),
+  documentContractMonths: integer("document_contract_months"),
+  documentDriverMonths: integer("document_driver_months"),
+  documentVehicleMonths: integer("document_vehicle_months"),
   quoteValidityMs: millimes("quote_validity_ms").notNull().default(900000),
   maxParcels: integer("max_parcels").notNull().default(10),
   maxParcelWeightG: integer("max_parcel_weight_g"),
@@ -156,6 +162,8 @@ export const pricingSettings = core.table("pricing_settings", {
   missionRefusalsAlert: integer("mission_refusals_alert").default(3),
   /** GH-296 (0048, R303, G-32, PROVISIONAL): an offer made through the app ends this many seconds after it was made. NULL: no limit. */
   missionOfferSeconds: integer("mission_offer_seconds").default(120),
+  /** BO-15 (0132): automatic dispatch offers from this many minutes before the window. NULL (as the platform comes): off. */
+  autoDispatchLeadMinutes: integer("auto_dispatch_lead_minutes"),
   /** GH-230 (0050, R403, PROVISIONAL): a proof farther than this many metres from the recipient's address raises an alert. NULL: off. */
   proofDistanceAlertM: integer("proof_distance_alert_m").default(500),
   /** GH-230 (0050, R404, PROVISIONAL): this many delivery-proof alerts of one driver in the window escalate to operations. NULL: off. */
@@ -413,6 +421,8 @@ export const missions = core.table("missions", {
   kind: text("kind").notNull(),
   status: text("status").notNull().default("proposed"),
   endReason: text("end_reason"),
+  /** BO-15 (0132): set by `core.unassign_mission`: staff took it back, the server leaves the order to them. */
+  takenBack: boolean("taken_back").notNull().default(false),
   offeredAt: tstz("offered_at").notNull().defaultNow(),
   expiresAt: tstz("expires_at"),
   /** GH-205 DA3 (0033): set by `core.accept_mission`. */
@@ -641,6 +651,27 @@ export const driverApplicationFiles = core.table(
   },
   (t) => [primaryKey({ columns: [t.applicationId, t.kind] })],
 );
+
+/** GES-02 (0133): the uploads of the documents library; exactly one link, the one of the kind. Definers only. */
+export const documents = core.table("documents", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  kind: text("kind").notNull(),
+  orderId: uuid("order_id").references(() => orders.id),
+  companyId: uuid("company_id").references(() => companies.id),
+  accountId: uuid("account_id").references(() => accounts.id),
+  driverId: uuid("driver_id").references(() => accounts.id),
+  fileId: uuid("file_id")
+    .notNull()
+    .unique()
+    .references(() => files.id),
+  expiresOn: date("expires_on"),
+  createdBy: uuid("created_by")
+    .notNull()
+    .references(() => accounts.id),
+  createdAt: tstz("created_at").notNull(),
+  removedAt: tstz("removed_at"),
+  removedBy: uuid("removed_by").references(() => accounts.id),
+});
 
 /** GH-27 (0032): the files of a ticket (one for a contact request). */
 export const ticketFiles = core.table(

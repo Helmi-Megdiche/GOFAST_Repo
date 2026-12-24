@@ -80,6 +80,11 @@ export async function createApp(
           "createTicketAttachment",
           options.multipart?.claimUploadsMaxInFlight ?? PROVISIONAL.claimUploadsMaxInFlight,
         ],
+        // GES-02: the documents of the library have their own slots, with the limit of the claim uploads.
+        [
+          "createDocument",
+          options.multipart?.claimUploadsMaxInFlight ?? PROVISIONAL.claimUploadsMaxInFlight,
+        ],
         // GH-62: the public documents of a driver application have their own slots too.
         ["addDriverApplicationDocument", PROVISIONAL.driverApplicationUploadsMaxInFlight],
       ]),

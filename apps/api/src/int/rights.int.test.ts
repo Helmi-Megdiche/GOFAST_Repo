@@ -35,6 +35,8 @@ const EXPECTED: Record<string, Expect> = {
   "core.agent_validations": { app: [], ro: "none", rls: true },
   // RA9 (0126): the reweighed prices, read under RLS (the customer and staff, never a driver); the definers of fastgo_order_writer write them.
   "core.order_weight_prices": { app: ["SELECT"], ro: "none", rls: true },
+  // BO-15 (0132) RV-21: why automatic dispatch chose; written and read by the definers of fastgo_order_writer only.
+  "core.auto_dispatch_choices": { app: [], ro: "none", rls: true },
   "core.parcel_weight_prices": { app: [], ro: "none", rls: true },
   "core.zones": REFERENCE,
   "core.services": REFERENCE,
@@ -265,6 +267,8 @@ const EXPECTED: Record<string, Expect> = {
   // GH-62 (0121): the driver applications, names and phones: definers only.
   "core.driver_applications": { app: [], ro: "none", rls: true },
   "core.driver_application_files": { app: [], ro: "none", rls: true },
+  // GES-02 (0133): the uploads of the documents library, definers only.
+  "core.documents": { app: [], ro: "none", rls: true },
   // BO-12 (0088): the reply templates, read and written by the definers of fastgo_order_writer only.
   "gestion.ticket_templates": { app: [], ro: "none", rls: true },
   "core.idempotency_keys": {
@@ -395,6 +399,8 @@ const WORKER: Record<string, Rights> = {
   "gestion.entry_keys": { t: ["DELETE"], c: { SELECT: ["expires_at"] } },
   // GH-293 (0046, D9): the purge of the positions older than 90 days: it reads the id and the time of those (the policy shows it nothing newer) and deletes them.
   "core.driver_positions": { t: ["DELETE"], c: { SELECT: ["id", "occurred_at"] } },
+  // BO-15 (0132, D9): the same purge for the choices of automatic dispatch.
+  "core.auto_dispatch_choices": { t: ["DELETE"], c: { SELECT: ["decided_at", "id"] } },
   // ADM1 (0080): the worker links the entries: the id, the time and the fingerprint of one, never its details.
   "gestion.audit_events": { t: ["INSERT"], c: { SELECT: ["at", "fingerprint", "id"] } },
   "gestion.audit_seals": { t: ["INSERT", "SELECT"] },
@@ -495,6 +501,25 @@ const ERASER: Record<string, Rights> = {
   "core.driver_application_files": {
     t: ["DELETE"],
     c: { SELECT: ["application_id", "file_id"] },
+  },
+  // GES-02 (0133): expire_documents and the R105 erasure at the close of a private account. The UPDATE right is for FOR UPDATE.
+  "core.documents": {
+    t: ["DELETE"],
+    c: {
+      SELECT: ["account_id", "created_at", "expires_on", "file_id", "id", "kind"],
+      UPDATE: ["removed_at"],
+    },
+  },
+  "core.pricing_settings": {
+    c: {
+      SELECT: [
+        "document_contract_months",
+        "document_customer_months",
+        "document_driver_months",
+        "document_order_months",
+        "document_vehicle_months",
+      ],
+    },
   },
 };
 const PUBLIC_READER: Record<string, Rights> = {
@@ -1081,6 +1106,8 @@ const ORDER_WRITER: Record<string, Rights> = {
     t: ["INSERT", "SELECT"],
     c: { UPDATE: ["accepted_millimes", "extra_millimes"] },
   },
+  // BO-15 (0132): the choices of automatic dispatch, written and read by its definers.
+  "core.auto_dispatch_choices": { t: ["INSERT", "SELECT"], c: { UPDATE: ["candidates"] } },
   "core.order_weight_prices": {
     t: ["INSERT", "SELECT"],
     c: { UPDATE: ["answered_at", "answered_by", "status"] },
@@ -1113,7 +1140,44 @@ const ORDER_WRITER: Record<string, Rights> = {
   "core.recipient_slot_choices": { t: ["DELETE", "INSERT", "SELECT", "UPDATE"] },
   // SUI-03 (0057): the in-place landmark update checks that the address is no company's billing address.
   // BO-12 (0088): the name of a company on its claim.
-  "core.companies": { c: { SELECT: ["billing_address_id", "id", "legal_name"] } },
+  // GES-02 (0133): a contract is added to an active company only.
+  "core.companies": { c: { SELECT: ["billing_address_id", "id", "legal_name", "status"] } },
+  // GES-02 (0133): the documents library: its uploads, the proof images and the papers of the accepted applications.
+  "core.documents": {
+    c: {
+      SELECT: [
+        "account_id",
+        "company_id",
+        "created_at",
+        "created_by",
+        "driver_id",
+        "expires_on",
+        "file_id",
+        "id",
+        "kind",
+        "order_id",
+        "removed_at",
+      ],
+      INSERT: [
+        "account_id",
+        "company_id",
+        "created_at",
+        "created_by",
+        "driver_id",
+        "expires_on",
+        "file_id",
+        "id",
+        "kind",
+        "order_id",
+      ],
+      UPDATE: ["removed_at", "removed_by"],
+    },
+  },
+  "core.mission_photos": { c: { SELECT: ["created_at", "file_id", "id"] } },
+  "core.driver_applications": { c: { SELECT: ["driver_id", "id", "reference", "status"] } },
+  "core.driver_application_files": {
+    c: { SELECT: ["application_id", "created_at", "file_id", "kind"] },
+  },
   "core.orders": {
     c: {
       SELECT: [
@@ -1334,6 +1398,7 @@ const ORDER_WRITER: Record<string, Rights> = {
         "offered_at",
         "order_id",
         "status",
+        "taken_back", // BO-15 (0132): auto_dispatch_state
       ],
       // GH-26 R4: assign_mission; GH-290: accepted_at (phone); GH-296 (0048): expires_at, the end of an app offer (R303, G-32)
       INSERT: [
@@ -1345,7 +1410,7 @@ const ORDER_WRITER: Record<string, Rights> = {
         "order_id",
         "status",
       ],
-      UPDATE: ["end_reason", "finished_at", "status"],
+      UPDATE: ["end_reason", "finished_at", "status", "taken_back"], // taken_back: BO-15 (0132), unassign_mission
     },
   },
   // GH-23 (0016): UPDATE (updated_at) only so that the definers can lock the account row FOR SHARE; its UPDATE policy has WITH CHECK (false).
@@ -1489,8 +1554,14 @@ const ORDER_WRITER: Record<string, Rights> = {
   "core.pricing_settings": {
     c: {
       SELECT: [
+        "auto_dispatch_lead_minutes", // BO-15 (0132)
         "confirm_alert_express_minutes", // BOR4 (0093): the delays of core.run_confirmation_alerts
         "confirm_alert_standard_minutes",
+        "document_contract_months", // GES-02 (0133): keep_months of the library
+        "document_customer_months",
+        "document_driver_months",
+        "document_order_months",
+        "document_vehicle_months",
         "driver_presence_seconds",
         "mission_offer_seconds",
         "mission_refusals_alert",
@@ -1521,6 +1592,7 @@ const ORDER_WRITER: Record<string, Rights> = {
   "core.files": {
     c: {
       SELECT: [
+        "created_at",
         "file_name",
         "id",
         "mime_type",
@@ -1610,11 +1682,18 @@ const SETTING_COLUMNS = [
   "retry_fee_millimes",
   "return_fee_millimes",
   "travel_fee_millimes",
+  "auto_dispatch_lead_minutes", // BO-15 (0132)
   "cash_answer_hours", // GH-466 (0124)
   "cash_ceiling_b2b_millimes",
   "cash_ceiling_b2c_millimes",
   "cash_handover_cutoff_hour",
   "cash_warn_percent",
+  // GES-02 (0133): how long an uploaded document is kept, asked and approved
+  "document_contract_months",
+  "document_customer_months",
+  "document_driver_months",
+  "document_order_months",
+  "document_vehicle_months",
   "driver_alerts_escalate_count",
   "driver_alerts_window_hours",
   "driver_presence_seconds",

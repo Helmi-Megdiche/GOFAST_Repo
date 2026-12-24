@@ -153,12 +153,15 @@ export class DispatchReads {
     }
     const at = this.now().toISOString();
     try {
-      const { rows, counts } = await this.db.withActor(actor, async (tx) => ({
+      const { rows, counts, lead } = await this.db.withActor(actor, async (tx) => ({
         rows: (
           await tx.execute(
-            sql`select * from core.dispatch_queue(${q.zone ?? null}::uuid, ${q.service ?? null}::text, ${after?.[0] ?? null}::timestamptz, ${after?.[1] ?? null}::timestamptz, ${after?.[2] ?? null}::uuid, ${q.limit + 1})`,
+            sql`select * from core.dispatch_queue(${q.zone ?? null}::uuid, ${q.service ?? null}::text, ${after?.[0] ?? null}::timestamptz, ${after?.[1] ?? null}::timestamptz, ${after?.[2] ?? null}::uuid, ${q.limit + 1}, ${at}::timestamptz)`,
           )
         ).rows as Row[],
+        lead: (
+          await tx.execute(sql`select auto_dispatch_lead_minutes as m from core.pricing_settings`)
+        ).rows[0] as Row,
         counts: (
           await tx.execute(
             sql`select waiting, drivers_on_run, drivers_available, refusals_alert_after from core.dispatch_counts(${at}::timestamptz)`,
@@ -194,6 +197,7 @@ export class DispatchReads {
           waiting_since: iso(r.waiting_since),
           refusals: Number(r.refusals),
           held_by: (r.held_by as Schemas["DispatchQueueItem"]["held_by"]) ?? null,
+          auto_dispatch: (r.auto_dispatch as Schemas["DispatchQueueItem"]["auto_dispatch"]) ?? null,
         })),
         next_cursor:
           rows.length > q.limit && last
@@ -209,6 +213,7 @@ export class DispatchReads {
         },
         refusals_alert_after:
           counts.refusals_alert_after === null ? null : Number(counts.refusals_alert_after),
+        auto_dispatch_lead_minutes: lead.m === null ? null : Number(lead.m),
       };
     } catch (error) {
       if (pgCode(error) === "42501") throw new ApiError("ACCESS_DENIED");
@@ -277,6 +282,8 @@ export class DispatchReads {
           cash: cashOf(r.cash),
           eligible: r.eligible as boolean,
           reasons: r.reasons as Schemas["DispatchDriver"]["reasons"],
+          distance_m: r.distance_m == null ? null : Number(r.distance_m),
+          distance_precision: (r.distance_precision as "pin" | "zone" | null) ?? null,
         })),
       };
     } catch (error) {
@@ -504,6 +511,14 @@ export class DispatchReads {
     };
   }
 
+  /** `GET /v1/dispatch/choices` (BO-15): why automatic dispatch chose, or found nobody; 404 unknown order. */
+  async choices(actor: Actor, orderId: string): Promise<Schemas["AutoDispatchChoiceList"]> {
+    const rows = await this.read(actor, (tx) =>
+      rowsOf(tx, sql`select core.dispatch_choices(${orderId}::uuid) as items`),
+    );
+    return { items: rows[0]!.items as Schemas["AutoDispatchChoiceList"]["items"] };
+  }
+
   /** `GET /v1/dispatch/offers` (#443, DR07): the offers nobody answered and not over, oldest first. */
   async offers(
     actor: Actor,
@@ -533,6 +548,7 @@ export class DispatchReads {
         driver_name: (r.driver_name as string | null) ?? null,
         offered_at: iso(r.offered_at),
         expires_at: timeOrNull(r.expires_at),
+        automatic: r.automatic as boolean,
       }),
       (last) => encode(`o|${last.cursor_offered as string}|${last.mission_id as string}`),
     );

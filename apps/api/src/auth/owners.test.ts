@@ -149,7 +149,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
     },
   );
 
-  it("allows exactly these 180 of the operations of the contract, whatever the contract grows to", async () => {
+  it("allows exactly these 200 of the operations of the contract, whatever the contract grows to", async () => {
     const owners = new AuthOwners();
     const allowed: string[] = [];
     for (const id of OPERATION_IDS) if (await owners.allows(actor, op(id))) allowed.push(id);
@@ -178,6 +178,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "createContactRequest",
       "createContract",
       "createCustomerRecord",
+      "createDocument",
       "createDriver",
       "createDriverApplication",
       "createDriverSession",
@@ -228,6 +229,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "getCustomerRecord",
       "getDashboard",
       "getDispatchMap",
+      "getDocumentFile",
       "getDriver",
       "getDriverApplication",
       "getDriverApplicationDocument",
@@ -279,10 +281,13 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "listCreditNotes",
       "listCustomerRecords",
       "listDevices",
+      "listDispatchChoices",
       "listDispatchDrivers",
       "listDispatchOffers",
       "listDispatchQueue",
       "listDispatchZones",
+      "listDocumentLinks",
+      "listDocuments",
       "listDriverApplications",
       "listDrivers",
       "listFailedPickups",
@@ -315,6 +320,7 @@ describe("AuthOwners: deny by default (PR 4a)", () => {
       "receiveParcel",
       "refuseDriverApplication",
       "refuseMission",
+      "removeDocument",
       "removeTeamMember",
       "reopenCustomerRecord",
       "reopenTicket",

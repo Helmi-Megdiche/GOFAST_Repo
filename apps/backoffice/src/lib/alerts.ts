@@ -69,6 +69,7 @@ const FAMILIES: Record<StaffAlertKind, AlertFamily> = {
   confirmationWaiting: "order",
   attemptsExhausted: "order",
   weightPriceWaiting: "order",
+  noDriverFound: "order",
   proofFar: "delivery",
   proofCodeRepeated: "delivery",
   proofRejected: "delivery",

@@ -27,6 +27,7 @@ import { FakeScanner } from "../files/scan.ts";
 import { contactOptions } from "../contact/wiring.ts";
 import { Db } from "../db/index.ts";
 import { dispatchOptions } from "../dispatch/wiring.ts";
+import { documentsOptions } from "../documents/wiring.ts";
 import { readyDriver } from "./driver-ready.ts";
 import { codMerchant, codParcel } from "./cod-seed.ts";
 import { enrol } from "../driver/enrol-cli.ts";
@@ -157,6 +158,7 @@ beforeAll(async () => {
       scanner: new FakeScanner(),
       captcha,
     }),
+    documentsOptions({ db, files: proofFiles, scanner: new FakeScanner() }),
     usersOptions(deps),
   );
   app = await createApp(
@@ -807,6 +809,34 @@ async function newImport(merchant: Actor): Promise<string> {
   return res.json().id as string;
 }
 
+/** A kind the role reads and, when it adds anything, adds: a customer document, else (logistics, hr) a driver document. */
+const kindOf = (actor: Actor) =>
+  actor.role === "logistics" || actor.role === "hr" ? "driver_document" : "customer_document";
+/** An upload of the caller's own, inserted by the owner. */
+async function newDocument(actor: Actor): Promise<{ id: string }> {
+  const kind = kindOf(actor);
+  const key = proofFiles.newKey("document");
+  await proofFiles.put(key, SAMPLES["image/png"], "image/png");
+  const { rows } = await q(
+    `with f as (
+       insert into core.files (storage_key, mime_type, size_bytes, sha256, scanned_at, file_name)
+       values ($1, 'image/png', $2, $3, now(), 'piece.png') returning id)
+     insert into core.documents (kind, account_id, driver_id, file_id, created_by, created_at)
+     select $4, case when $4 = 'customer_document' then $5::uuid end, case when $4 = 'driver_document' then $6::uuid end,
+            f.id, $7, now() from f returning id`,
+    [
+      key,
+      SAMPLES["image/png"].length,
+      "a".repeat(64),
+      kind,
+      actors.individual!.id,
+      actors.driver!.id,
+      actor.id,
+    ],
+  );
+  return rows[0] as { id: string };
+}
+
 // ---- how each mapped operation is called ---------------------------------------------------------------------------------------------
 
 type Prepared = {
@@ -1142,6 +1172,56 @@ const DEFS: Record<string, Def> = {
       method: "GET",
       url: `/v1/driver-applications/${(await newApplication()).id}`,
     }),
+  },
+  // GES-02: no one kind is read or added by every role of the row, so each call takes a kind of the caller's.
+  listDocuments: { success: 200, prepare: async () => ({ method: "GET", url: "/v1/documents" }) },
+  getDocumentFile: {
+    success: 200,
+    prepare: async (actor) => ({
+      method: "GET",
+      url: `/v1/documents/upload/${(await newDocument(actor)).id}/file`,
+    }),
+  },
+  listDocumentLinks: {
+    success: 200,
+    prepare: async (actor) => ({
+      method: "GET",
+      url: `/v1/document-links?kind=${kindOf(actor)}&q=zz`,
+    }),
+  },
+  createDocument: {
+    success: 201,
+    prepare: async (actor) => {
+      const kind = kindOf(actor);
+      const link = kind === "driver_document" ? actors.driver!.id : actors.individual!.id;
+      const form = multipartForm({ kind, link_id: link }, [
+        { filename: "piece.pdf", type: "application/pdf", bytes: SAMPLES["application/pdf"] },
+      ]);
+      return {
+        method: "POST",
+        url: "/v1/documents",
+        body: form.payload,
+        headers: form.headers,
+        key: randomUUID(),
+        snapshot: async () =>
+          String((await q("select count(*) as n from core.documents")).rows[0].n),
+      };
+    },
+  },
+  removeDocument: {
+    success: 204,
+    prepare: async (actor) => {
+      const { id } = await newDocument(actor);
+      return {
+        method: "DELETE",
+        url: `/v1/documents/${id}`,
+        snapshot: async () =>
+          String(
+            (await q("select removed_at is null as kept from core.documents where id = $1", [id]))
+              .rows[0].kept,
+          ),
+      };
+    },
   },
   getDriverApplicationDocument: {
     success: 200,
@@ -2461,6 +2541,13 @@ const DEFS: Record<string, Def> = {
     prepare: async () => {
       const order = await confirmedOrder();
       return { method: "GET", url: `/v1/dispatch/drivers?order_id=${order}` };
+    },
+  },
+  listDispatchChoices: {
+    success: 200,
+    prepare: async () => {
+      const order = await confirmedOrder();
+      return { method: "GET", url: `/v1/dispatch/choices?order_id=${order}` };
     },
   },
   rescheduleOrder: {

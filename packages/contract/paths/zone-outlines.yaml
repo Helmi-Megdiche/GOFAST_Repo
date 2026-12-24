@@ -1,0 +1,20 @@
+get:
+  operationId: listZoneOutlines
+  summary: The served zones with their outline, for the public coverage map
+  description: >-
+    FE-10 (screen W05). Addition to the cahier. The active zones only, the same ones as `zones` of `GET /v1/services`, and nothing about
+    drivers, orders or customers. The map is for display: only a zone check says whether an address is served (R201). Délégation outlines come
+    from OpenStreetMap (ODbL): a screen that shows them shows "© OpenStreetMap contributors". Reads are limited per IP (`TOO_MANY_ATTEMPTS`).
+  tags: [pricing]
+  x-roles: [public]
+  x-replay: none
+  x-cahier: addition
+  security: []
+  responses:
+    "200":
+      description: The served zones. Empty when none is active.
+      content:
+        application/json:
+          schema: { $ref: "../schemas/zone-outlines.yaml#/ZoneOutlines" }
+    "429": { $ref: "../responses/errors.yaml#/TooManyAttempts" }
+    "500": { $ref: "../responses/errors.yaml#/InternalError" }

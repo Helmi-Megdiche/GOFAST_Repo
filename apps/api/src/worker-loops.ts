@@ -16,6 +16,7 @@ import { CASH_RECONCILE_EVERY_MS, runCashReconcile } from "./cash/cash-reconcile
 import { IDEMPOTENCY_PURGE_EVERY_MS, purgeExpiredIdempotency } from "./http/idempotency-purge.ts";
 import { POSITION_PURGE_EVERY_MS, purgeOldPositions } from "./driver/position-purge.ts";
 import { OFFER_TIMEOUT_EVERY_MS, runOfferTimeouts } from "./dispatch/offer-timeouts.ts";
+import { runAutoDispatch } from "./dispatch/auto-dispatch.ts";
 import { RECIPIENT_RETURN_EVERY_MS, runRecipientReturns } from "./dispatch/recipient-returns.ts";
 import {
   INVOICE_REMINDERS_EVERY_MS,
@@ -222,10 +223,24 @@ export function startWorkerLoops(
   );
   // GH-296 (R303): an offer nobody answered expires and goes to the next driver; one alert after the refusals of an order.
   // #298: the orders skipped by their savepoint are counted in one line (the job and the count, no personal data).
+  // BO-15: then the first offers of automatic dispatch; a failure of one job does not stop the other. Both work one order per transaction:
+  // a pass over many orders can take seconds, and the loop starts no second pass while one runs.
   loop("offers", every.offersMs, async () => {
-    const { skipped } = await runOfferTimeouts(db);
-    if (skipped)
-      logger.warn(JSON.stringify({ event: "worker_rows_skipped", job: "offers", count: skipped }));
+    const jobs = [
+      ["offers", runOfferTimeouts],
+      ["autoDispatch", runAutoDispatch],
+    ] as const;
+    let failed: unknown;
+    for (const [job, run] of jobs) {
+      try {
+        const { skipped } = await run(db);
+        if (skipped)
+          logger.warn(JSON.stringify({ event: "worker_rows_skipped", job, count: skipped }));
+      } catch (error) {
+        failed ??= error;
+      }
+    }
+    if (failed) throw failed;
   });
 
   // BOR4 (R210): an order that waits too long in `received` alerts the agents, sooner for Express.

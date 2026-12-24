@@ -144,6 +144,12 @@ export class DispatchController {
     return this.reads.offers(req.actor!, { cursor: query.cursor, limit: limitOf(query.limit) });
   }
 
+  @Get("dispatch/choices")
+  @Operation("listDispatchChoices")
+  listDispatchChoices(@Query("order_id") orderId: string, @Req() req: FastifyRequest) {
+    return this.reads.choices(req.actor!, orderId);
+  }
+
   @Get("dispatch/map")
   @Operation("getDispatchMap")
   getDispatchMap(@Req() req: FastifyRequest) {
